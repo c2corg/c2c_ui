@@ -25,10 +25,22 @@ import { useRoute } from 'vue-router';
 
 import { useUrlFilters } from '@/js/composables/url-filters';
 
-defineProps({
+const props = defineProps({
   display: {
     type: String,
     default: 'button',
+  },
+  forcedDocumentType: {
+    type: String,
+    default: null,
+  },
+  forcedQuery: {
+    type: Object,
+    default: null,
+  },
+  forcedRouteName: {
+    type: String,
+    default: null,
   },
 });
 
@@ -36,5 +48,9 @@ const route = useRoute();
 
 const { documentType } = useUrlFilters();
 
-const path = computed(() => ({ path: documentType.value + 's/print', query: route.query }));
+const path = computed(() => ({
+  path: (props.forcedDocumentType ? props.forcedDocumentType : documentType.value) + 's/print',
+  query: props.forcedQuery ? props.forcedQuery : route.query,
+  name: props.forcedRouteName ? props.forcedRouteName : null,
+}));
 </script>

@@ -63,6 +63,12 @@
         <span v-translate>Filter results</span>&nbsp;<span class="badge">{{ totalRoutes }}</span>
       </router-link>
       <add-link document-type="route" :query="query" class="button is-primary" />
+      <print-button
+        class="button is-primary"
+        forced-document-type="route"
+        :forced-query="query"
+        :forced-route-name="'routes/print'"
+      />
     </div>
   </div>
 </template>
@@ -75,6 +81,7 @@ import { useGlobalProperties } from '@/js/composables/global-properties';
 import config from '@/js/config';
 import { documentProperty } from '@/js/properties';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
+import PrintButton from '@/views/documents/utils/PrintButton.vue';
 import PartnerRouteBadge from '@/views/portals/metaskirando/PartnerRouteBadge.vue';
 import PartnerRouteLine from '@/views/portals/metaskirando/PartnerRouteLine.vue';
 import { OTHER_SITES_ROWS, routesBySite } from '@/views/portals/metaskirando/other-sites';
