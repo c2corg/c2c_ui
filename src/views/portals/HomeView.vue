@@ -3,8 +3,6 @@
     <html-header :title="$gettext('Camptocamp.org')" />
     <div class="columns">
       <div class="column is-12-mobile" :class="feed ? 'is-7-tablet is-9-widescreen' : 'is-7 is-8-widescreen'">
-        <!-- announces the app to the visitors of the website, hidden once installed -->
-        <app-banner />
         <!-- Association and website introduction -->
         <div class="box intro">
           <div class="feed-title has-cursor-pointer">
@@ -99,7 +97,6 @@ import DashboardRoutesList from './utils/DashboardRoutesList.vue';
 import ForumWidget from './utils/ForumWidget.vue';
 import UsefulLinks from './utils/UsefulLinks.vue';
 
-import AppBanner from '@/components/app/AppBanner.vue';
 import FeedWidget from '@/components/feed-widget/FeedWidget.vue';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
