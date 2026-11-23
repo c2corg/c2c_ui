@@ -2660,7 +2660,7 @@ function onFullscreenChange() {
   isFullscreen.value = fullscreen;
   showLayerSwitcher.value = false;
   // the 3D view goes back to its documents after a resize (resetCamera)
-  if (!is3d.value && !flyoverFrom) setTimeout(() => fitMapToDocuments(), 0);
+  if (!is3d.value && !flyoverFrom && !movedByUser) setTimeout(() => fitMapToDocuments(), 0);
 }
 
 // --- the elevation profile ---
@@ -2857,6 +2857,7 @@ function bounds3dOf(markers: Marker3d[], lines: FeatureCollection): Extent {
 // back to the starting view of the 3D view, on the documents
 function resetCamera() {
   if (!map || !bounds3d) return;
+  movedByUser = false;
   const camera = map.cameraForBounds(bounds3d, { ...FIT_OPTIONS_3D, bearing: 0 });
   if (camera) map.jumpTo({ ...camera, pitch: PITCH_3D });
 }
@@ -3348,8 +3349,9 @@ const resizeObserver = new ResizeObserver(([entry]) => {
   // the first call is the size at mount: nothing to reset
   // the flyover has its own camera, and the one from before it is restored when it closes
   const flyoverResize = flyoverFrom || performance.now() - flyoverClosedAt < 1000;
-  // a peak shown from the panorama: there, in 2D too (the map out of the window or the full screen of the panorama)
-  if (lastSize && size !== lastSize && (is3d.value || shownPeak) && !flyoverResize) {
+  // a peak shown from the panorama: there, in 2D too (the map out of the window or the full screen of the panorama);
+  // a camera the user moved stays where it is
+  if (lastSize && size !== lastSize && (is3d.value || shownPeak) && !flyoverResize && !movedByUser) {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => (shownPeak ? centreOnPeak(shownPeak) : resetCamera()), 200);
   }
