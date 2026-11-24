@@ -100,6 +100,18 @@ export function useMainMenuItems() {
       match: ['waypoints-map'],
       icon: 'map',
     },
+    // the outings of the other sites, next to those of c2c. Not yet on camptocamp.org either
+    ...(config.isBackendSelectable || config.urls.name !== 'prod'
+      ? [
+          {
+            key: 'metaskirando',
+            label: label($gettext('Metaskirando')),
+            to: { name: 'metaskirando' },
+            match: ['metaskirando'],
+            icon: 'mountain',
+          },
+        ]
+      : []),
     // for the moderators of the topoguide or of the forum
     ...(canModerate.value
       ? [
