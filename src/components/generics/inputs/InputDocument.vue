@@ -59,19 +59,23 @@
                 </template>
                 <div
                   v-if="
-                    document.elevation ||
-                    document.elevation_max ||
+                    shortRating(document) ||
+                    elevation(document) ||
                     document.height_diff_up ||
                     document.area_type ||
                     mainArea(document)
                   "
                   class="option-details"
                 >
-                  <span v-if="document.elevation || document.elevation_max">
+                  <span v-if="shortRating(document)" class="option-rating" :title="$gettext('ratings')">
+                    <icon-ratings class="has-text-primary" />
+                    {{ shortRating(document) }}
+                  </span>
+                  <span v-else-if="elevation(document)">
                     <span :title="$gettext('elevation_max')">
                       <fa-icon icon="sort-amount-up" class="has-text-primary" />
                     </span>
-                    {{ document.elevation || document.elevation_max }}&nbsp;m
+                    {{ elevation(document) }}&nbsp;m
                   </span>
 
                   <span v-if="document.height_diff_up">
@@ -140,6 +144,7 @@ import { useBackCloses } from '@/js/composables/back-closes';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import constants from '@/js/constants';
 import debounce from '@/js/debounce';
+import { shortRating as shortRouteRating } from '@/js/ratings';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { useAppSettingsStore } from '@/stores/app-settings';
 
@@ -368,6 +373,15 @@ const onInput = debounce(() => {
   loadOptions();
 }, 300);
 
+// a route shows its difficulty rather than its highest point, which the result of its summit already gives
+function shortRating(document: C2cDocument): string {
+  return document.type === 'r' ? shortRouteRating(document) : '';
+}
+
+function elevation(document: C2cDocument) {
+  return document.type === 'r' ? null : document.elevation || document.elevation_max;
+}
+
 // waypoints and routes share names (Côte Belle…): the range tells them apart, else the province, else the country
 const AREA_TYPES_BY_PRIORITY = ['range', 'admin_limits', 'country'];
 
@@ -496,7 +510,14 @@ div.dropdown-item-option:hover {
   /* the details in grey, under the title: 5.3:1 on white, 4.6:1 on the hovered row (WCAG AA) */
   color: var(--app-text-muted);
 }
+/* when the line is too long, the area is cut first, then the rating */
+.option-rating {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .option-area {
+  flex-shrink: 1000;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
