@@ -136,6 +136,7 @@ import { type PropType, computed, nextTick, onBeforeUnmount, ref, useTemplateRef
 import { arrayInputProps, baseInputProps } from './input-value';
 
 import c2c from '@/js/apis/c2c';
+import { useBackCloses } from '@/js/composables/back-closes';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import constants from '@/js/constants';
 import debounce from '@/js/debounce';
@@ -205,6 +206,8 @@ const appSettings = useAppSettingsStore();
 // the full screen search of the phone layout, and the height its input leaves in the page meanwhile
 const sheetOpen = ref(false);
 const placeholderHeight = ref(0);
+// the back button of the phone closes it, instead of leaving the page (a form, whose input would be lost)
+const backCloses = useBackCloses('c2cSearchSheet', () => closeSheet());
 
 function openSheet() {
   if (sheetOpen.value || !props.sheetOnPhone || !appSettings.isMobileShell) {
@@ -212,6 +215,7 @@ function openSheet() {
   }
   placeholderHeight.value = rootElement.value?.offsetHeight ?? 0;
   sheetOpen.value = true;
+  backCloses.opened();
   // the page under it does not scroll
   document.body.style.overflow = 'hidden';
   // the input is the same element, moved by CSS only: it keeps the focus, and the keyboard stays
@@ -223,6 +227,7 @@ function closeSheet() {
     return;
   }
   sheetOpen.value = false;
+  backCloses.closed();
   document.body.style.overflow = '';
   closeDropdown();
   searchText.value = '';

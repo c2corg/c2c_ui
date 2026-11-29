@@ -2,7 +2,8 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import dayjs from 'dayjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { nextTick } from 'vue';
+import { createApp, nextTick } from 'vue';
+import { createRouter, createWebHistory } from 'vue-router';
 
 import InputAddress from './InputAddress.vue';
 import InputAutocomplete from './InputAutocomplete.vue';
@@ -403,6 +404,66 @@ describe('InputDocument', () => {
       expect(wrapper.findAll('.dropdown-item-option')).toHaveLength(2);
       expect(wrapper.findAll('.dropdown-item-option')[0].find('.has-text-success').exists()).toBe(true);
       expect((wrapper.find('input').element as HTMLInputElement).value).toBe('Arête');
+    });
+
+    describe('the back button of the phone', () => {
+      // one router for all the tests: a router listens to the history for good, and resets itself when the last app
+      // using it is unmounted: an app keeps it
+      const router = createRouter({
+        history: createWebHistory(),
+        routes: [{ path: '/:path(.*)*', component: { template: '<div />' } }],
+      });
+      createApp({ render: () => null })
+        .use(router)
+        .mount(document.createElement('div'));
+      // the popstate of history.back() comes in a task of its own
+      const popstate = () => new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
+
+      const mountWithRouter = async (props: Record<string, unknown>) => {
+        await router.push(`/routes/edit/${Math.random()}`);
+        return mount(InputDocument, {
+          props: { documentType: 'route', ...props },
+          global: { ...global, plugins: [router], stubs: { ...global.stubs, Activities: true } },
+          attachTo: document.body,
+        });
+      };
+
+      it('closes the search and stays on the page', async () => {
+        const wrapper = await mountWithRouter({});
+        const page = router.currentRoute.value.fullPath;
+        const historyLength = history.length;
+        await searchIn(wrapper);
+        // jsdom sends popstate from a timer
+        vi.useRealTimers();
+        expect(history.state.c2cSearchSheet).toBe(true);
+        expect(router.listening).toBe(false);
+
+        const back = popstate();
+        history.back();
+        await back;
+        await nextTick();
+
+        expect(wrapper.find('.is-sheet').exists()).toBe(false);
+        expect(history.state.c2cSearchSheet).toBeUndefined();
+        expect(router.currentRoute.value.fullPath).toBe(page);
+        expect(router.listening).toBe(true);
+        expect(history.length).toBe(historyLength + 1);
+        wrapper.unmount();
+      });
+
+      it('leaves the history entry of the search when it is closed by its own back button', async () => {
+        const wrapper = await mountWithRouter({});
+        await searchIn(wrapper);
+        vi.useRealTimers();
+
+        const back = popstate();
+        await wrapper.find('.sheet-back').trigger('click');
+        await back;
+
+        expect(history.state.c2cSearchSheet).toBeUndefined();
+        expect(router.listening).toBe(true);
+        wrapper.unmount();
+      });
     });
 
     it('stays in place for an input already at the top of the screen', async () => {
