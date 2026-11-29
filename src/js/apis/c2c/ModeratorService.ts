@@ -19,7 +19,8 @@ import {
   type AccountRemoval,
   type AccountRemovalReason,
   type AccountRemovalSide,
-  type ExternalLinkStatus,
+  type ExternalLinkFilter,
+  type ExternalLinkReview,
 } from './schemas';
 import type { Api, DocumentId } from './types';
 
@@ -113,13 +114,20 @@ export default class ModeratorService {
   }
 
   /*
-   * The links to other sites of collaborative documents, as checked: by default the ones that need a look (dead,
-   * failing, parked, suspect, offsite); `reviewed`: those reviewed genuine or of a trusted host instead
+   * The links to other sites of collaborative documents, as checked: by default the ones that need a look (gone,
+   * dead, failing, parked, suspect, offsite); `reviewed`: those reviewed genuine or of a trusted host instead;
+   * `hand`: those of the sites the checker cannot read, to check by hand
    */
   getExternalLinks(
     offset = 0,
     limit = 30,
-    { statuses, host, reviewed }: { statuses?: ExternalLinkStatus[]; host?: string; reviewed?: boolean } = {}
+    {
+      statuses,
+      host,
+      reviewed,
+      q,
+      hand,
+    }: { statuses?: ExternalLinkFilter[]; host?: string; reviewed?: boolean; q?: string; hand?: boolean } = {}
   ) {
     return this.api.getValidated('/documents/external-links', externalLinksPage, {
       params: {
@@ -128,12 +136,16 @@ export default class ModeratorService {
         status: statuses?.length ? statuses.join(',') : undefined,
         host: host || undefined,
         reviewed: reviewed || undefined,
+        // in the address (host included)
+        q: q || undefined,
+        // the links of the sites the checker cannot read, to check by hand (whatever their status)
+        hand: hand || undefined,
       },
     });
   }
 
   // null: no review any more
-  reviewExternalLink(url: string, review: 'genuine' | 'taken_over' | null) {
+  reviewExternalLink(url: string, review: ExternalLinkReview | null) {
     return this.api.postValidated('/documents/external-links/review', externalLinkReview, { url, review });
   }
 

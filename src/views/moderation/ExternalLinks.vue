@@ -6,23 +6,59 @@
       in the texts. A link still fine can be said genuine, a whole site trusted.
     </p>
 
-    <!-- separate buttons: they wrap on a phone -->
-    <div class="buttons are-small mb-1">
-      <button
-        v-for="status of EXTERNAL_LINK_STATUSES"
-        :key="status"
-        class="button status-filter"
-        :class="{ 'is-primary': statuses.includes(status) }"
-        :aria-pressed="statuses.includes(status)"
-        @click="toggleStatus(status)"
+    <form class="field has-addons mb-2" role="search" @submit.prevent="search">
+      <div class="control is-expanded">
+        <input
+          v-model="typed"
+          type="search"
+          class="input is-small link-search"
+          :placeholder="$gettext('Site or address')"
+          :aria-label="$gettext('Site or address')"
+        />
+      </div>
+      <div class="control">
+        <button type="submit" class="button is-small" :aria-label="$gettext('Search')">
+          <fa-icon icon="search" />
+        </button>
+      </div>
+    </form>
+
+    <button
+      type="button"
+      class="button is-small mb-2 hand-filter"
+      :class="{ 'is-primary': hand }"
+      :aria-pressed="hand"
+      @click="toggleHand"
+    >
+      <fa-icon icon="user-check" class="mr-1" /><span v-translate>To check by hand</span>&nbsp;<span
+        class="has-text-weight-semibold"
+        >{{ handChecks }}</span
       >
-        {{ statusLabel(status) }}&nbsp;<span class="has-text-weight-semibold">{{ counts[status] ?? 0 }}</span>
-      </button>
-    </div>
-    <label class="checkbox is-size-7 mb-3 is-block">
-      <input v-model="reviewed" type="checkbox" class="reviewed-filter" @change="reload" />
-      <span v-translate>Reviewed (genuine, trusted site)</span>
-    </label>
+    </button>
+    <p v-if="hand" class="is-size-7 has-text-grey mb-3" v-translate>
+      The links of the sites the link checker cannot read, never checked by hand or more than a year ago, whatever their
+      status.
+    </p>
+
+    <template v-else>
+      <!-- separate buttons: they wrap on a phone -->
+      <div class="buttons are-small mb-1">
+        <button
+          v-for="status of EXTERNAL_LINK_FILTERS"
+          :key="status"
+          class="button status-filter"
+          :class="{ 'is-primary': statuses.includes(status) }"
+          :aria-pressed="statuses.includes(status)"
+          @click="toggleStatus(status)"
+        >
+          {{ statusLabel(status) }}&nbsp;<span class="has-text-weight-semibold">{{ counts[status] ?? 0 }}</span>
+        </button>
+      </div>
+      <label class="checkbox is-size-7 mb-3 is-block">
+        <input v-model="reviewed" type="checkbox" class="reviewed-filter" @change="reload" />
+        <span v-translate>Reviewed (genuine, trusted site)</span>
+      </label>
+    </template>
 
     <p v-if="host" class="mb-2">
       <span class="tag is-info is-light">
@@ -64,6 +100,23 @@
         </button>
       </div>
 
+      <div v-if="group.uncheckable" class="notification is-info is-light is-size-7 mt-2 mb-2 host-uncheckable">
+        <p class="has-text-weight-semibold" v-translate>
+          This site cannot be checked automatically: it refuses the link checker.
+        </p>
+        <p v-if="group.trusted" v-translate>
+          The site is trusted: its links are taken as genuine (followed by the search engines), unless one of them is
+          said not to be the right page any more.
+        </p>
+        <p v-else v-translate>
+          The site is not trusted: its links are not followed by the search engines until checked by hand.
+        </p>
+        <p v-translate>
+          You can check a link by hand: open it, then say whether it still leads to the right page. A check by hand
+          counts for a year.
+        </p>
+      </div>
+
       <div v-for="link of group.links" :key="link.url" class="box external-link-item mt-2">
         <div class="is-flex is-justify-content-space-between is-align-items-start">
           <div class="link-body">
@@ -77,6 +130,16 @@
               >
                 {{ reviewLabel(link.review) }}
               </span>
+            </p>
+            <p v-if="link.reviewed_at" class="is-size-7 has-text-grey mt-1 reviewed-by">
+              {{ $gettext('Checked by hand:') }} {{ $dateUtils.toLocalizedString(link.reviewed_at, 'll') }}
+              <template v-if="link.reviewed_by?.name">· {{ link.reviewed_by.name }}</template>
+              <span v-if="link.hand_check_due" class="has-text-warning-dark">
+                · {{ $gettext('more than a year ago: to check again') }}
+              </span>
+            </p>
+            <p v-else-if="link.host_uncheckable" class="is-size-7 has-text-grey mt-1 reviewed-by" v-translate>
+              Never checked by hand
             </p>
             <p class="mt-1 url">
               <a :href="link.url" target="_blank" rel="noopener noreferrer nofollow">{{ link.url }}</a>
@@ -118,23 +181,24 @@
           </div>
 
           <div class="buttons are-small is-flex-shrink-0 ml-3 is-flex-direction-column is-align-items-stretch">
-            <template v-if="link.review">
+            <!-- a link checked by hand a year ago: confirmed again -->
+            <button
+              v-if="!link.review || link.hand_check_due"
+              class="button is-success is-light review-genuine"
+              :class="{ 'is-loading': busy === link.url }"
+              :title="$gettext('The link still leads to the right page')"
+              @click="review(link, 'genuine')"
+            >
+              <fa-icon icon="check" class="mr-1" /><span v-translate>Still the right page</span>
+            </button>
+            <template v-if="!link.review">
               <button
-                class="button review-undo"
+                class="button is-danger is-light review-gone"
                 :class="{ 'is-loading': busy === link.url }"
-                @click="review(link, null)"
+                :title="$gettext('The page is gone, or the link leads to another page (a generic one...)')"
+                @click="review(link, 'gone')"
               >
-                <span v-translate>Undo the review</span>
-              </button>
-            </template>
-            <template v-else>
-              <button
-                class="button is-success is-light review-genuine"
-                :class="{ 'is-loading': busy === link.url }"
-                :title="$gettext('The link still leads to the right page')"
-                @click="review(link, 'genuine')"
-              >
-                <fa-icon icon="check" class="mr-1" /><span v-translate>Genuine</span>
+                <fa-icon icon="xmark" class="mr-1" /><span v-translate>Not the right page any more</span>
               </button>
               <button
                 class="button is-danger is-light review-taken-over"
@@ -145,6 +209,14 @@
                 <span v-translate>Taken over</span>
               </button>
             </template>
+            <button
+              v-else
+              class="button review-undo"
+              :class="{ 'is-loading': busy === link.url }"
+              @click="review(link, null)"
+            >
+              <span v-translate>Undo the review</span>
+            </button>
             <button
               class="button recheck"
               :disabled="recheckPending(link)"
@@ -182,17 +254,23 @@ import { documentRoute, documentTitle, type ListedDocument } from './deleted-doc
 
 import type { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';
-import { EXTERNAL_LINK_STATUSES, type ExternalLink, type ExternalLinkStatus } from '@/js/apis/c2c/schemas';
+import {
+  EXTERNAL_LINK_FILTERS,
+  type ExternalLink,
+  type ExternalLinkFilter,
+  type ExternalLinkReview,
+} from '@/js/apis/c2c/schemas';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import constants from '@/js/constants';
 
 const PAGE_SIZE = 30;
 
 // listed by default, as the API: the links that need a look
-const DEFAULT_STATUSES: ExternalLinkStatus[] = ['dead', 'failing', 'parked', 'suspect', 'offsite'];
+const DEFAULT_STATUSES: ExternalLinkFilter[] = ['gone', 'dead', 'failing', 'parked', 'suspect', 'offsite'];
 
 // red: gone; orange: probably no longer the site linked; yellow: elsewhere; blue: same site, another address
-const STATUS_CLASSES: Record<ExternalLinkStatus, string> = {
+const STATUS_CLASSES: Record<ExternalLinkFilter, string> = {
+  gone: 'is-danger',
   dead: 'is-danger',
   failing: 'is-danger is-light',
   parked: 'is-warning',
@@ -209,9 +287,15 @@ const { letterToDocumentType } = constants;
 
 const titleOf = (doc: ListedDocument) => documentTitle($documentUtils, doc);
 
-const statuses = ref<ExternalLinkStatus[]>([...DEFAULT_STATUSES]);
+const statuses = ref<ExternalLinkFilter[]>([...DEFAULT_STATUSES]);
 const reviewed = ref(false);
 const host = ref<string | null>(null);
+// the search typed, and the one of the list
+const typed = ref('');
+const q = ref('');
+// the links to check by hand, whatever their status
+const hand = ref(false);
+const handChecks = ref(0);
 
 const links = ref<ExternalLink[]>([]);
 const total = ref(0);
@@ -235,20 +319,27 @@ function recheckPending(link: ExternalLink): boolean {
 
 /** The links of the page by site, in the order of the API (by host) */
 const groups = computed(() => {
-  const result: { host: string; trusted: boolean; links: ExternalLink[] }[] = [];
+  const result: { host: string; trusted: boolean; uncheckable: boolean; links: ExternalLink[] }[] = [];
   for (const link of links.value) {
     const last = result[result.length - 1];
     if (last?.host === link.host) {
       last.links.push(link);
     } else {
-      result.push({ host: link.host, trusted: link.host_review === 'trusted', links: [link] });
+      result.push({
+        host: link.host,
+        trusted: link.host_review === 'trusted',
+        uncheckable: !!link.host_uncheckable,
+        links: [link],
+      });
     }
   }
   return result;
 });
 
-function statusLabel(status: ExternalLinkStatus): string {
+function statusLabel(status: ExternalLinkFilter): string {
   switch (status) {
+    case 'gone':
+      return $gettext('Not the right page (by hand)');
     case 'dead':
       return $gettext('Dead');
     case 'failing':
@@ -307,7 +398,14 @@ function detail(link: ExternalLink): string | null {
 }
 
 function reviewLabel(review: string): string {
-  return review === 'genuine' ? $gettext('Reviewed genuine') : $gettext('Reviewed taken over');
+  switch (review) {
+    case 'genuine':
+      return $gettext('Reviewed genuine');
+    case 'gone':
+      return $gettext('Not the right page any more');
+    default:
+      return $gettext('Reviewed taken over');
+  }
 }
 
 /** A page whose title has nothing in common with the first one seen (suspect) */
@@ -321,6 +419,8 @@ function load(offset: number): ApiData {
       statuses: statuses.value,
       host: host.value ?? undefined,
       reviewed: reviewed.value,
+      q: q.value || undefined,
+      hand: hand.value,
     })
     .then((response) => {
       if (asked !== generation) {
@@ -330,6 +430,7 @@ function load(offset: number): ApiData {
       links.value.push(...response.data.links.filter((link) => !known.has(link.url)));
       total.value = response.data.total;
       counts.value = response.data.counts;
+      handChecks.value = response.data.hand_checks ?? 0;
     });
 }
 
@@ -344,7 +445,17 @@ function loadMore() {
   page.value = load(links.value.length);
 }
 
-function toggleStatus(status: ExternalLinkStatus) {
+function search() {
+  q.value = typed.value.trim();
+  reload();
+}
+
+function toggleHand() {
+  hand.value = !hand.value;
+  reload();
+}
+
+function toggleStatus(status: ExternalLinkFilter) {
   const selected = statuses.value.includes(status)
     ? statuses.value.filter((s) => s !== status)
     : [...statuses.value, status];
@@ -373,16 +484,20 @@ function act(key: string, action: () => ApiData, after: () => void) {
   );
 }
 
-function review(link: ExternalLink, value: 'genuine' | 'taken_over' | null) {
+function review(link: ExternalLink, value: ExternalLinkReview | null) {
   act(
     link.url,
     () => c2c.moderator.reviewExternalLink(link.url, value),
     () => {
-      // a genuine link leaves the list of the others, and comes back to it without review
-      if ((value === 'genuine' && !reviewed.value) || (value === null && reviewed.value)) {
+      // a genuine link leaves the list of the others, and comes back to it without review; a link checked by hand
+      // leaves the links to check by hand
+      if (hand.value || (value === 'genuine' && !reviewed.value) || (value === null && reviewed.value)) {
         reload();
       } else {
         link.review = value;
+        link.reviewed_at = value ? new Date().toISOString() : null;
+        link.reviewed_by = null;
+        link.hand_check_due = false;
       }
     }
   );

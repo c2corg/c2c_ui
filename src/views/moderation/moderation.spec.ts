@@ -1038,7 +1038,18 @@ const externalLink = (url: string, extra: Partial<ExternalLink> = {}): ExternalL
   ...extra,
 });
 
-const COUNTS = { dead: 2, failing: 0, parked: 1, suspect: 1, offsite: 0, moved: 4, blocked: 0, ok: 9, unchecked: 0 };
+const COUNTS = {
+  gone: 0,
+  dead: 2,
+  failing: 0,
+  parked: 1,
+  suspect: 1,
+  offsite: 0,
+  moved: 4,
+  blocked: 0,
+  ok: 9,
+  unchecked: 0,
+};
 
 // the reason shown for a link with these fields
 const detailOf = (extra: Partial<ExternalLink>) => {
@@ -1096,9 +1107,11 @@ describe('ExternalLinks', () => {
     await flushPromises();
 
     expect(api.getExternalLinks).toHaveBeenCalledWith(0, 30, {
-      statuses: ['dead', 'failing', 'parked', 'suspect', 'offsite'],
+      statuses: ['gone', 'dead', 'failing', 'parked', 'suspect', 'offsite'],
       host: undefined,
       reviewed: false,
+      q: undefined,
+      hand: false,
     });
     const hosts = wrapper.findAll('.external-host');
     expect(hosts.map((host) => host.find('h3').text())).toEqual([
@@ -1129,6 +1142,7 @@ describe('ExternalLinks', () => {
     const filters = wrapper.findAll('.status-filter');
     expect(filters.map((f) => f.text().replace(/\s+/g, ' '))).toContain('Moved 4');
     expect(filters.filter((f) => f.classes('is-primary')).map((f) => f.text().replace(/\s+/g, ' '))).toEqual([
+      'Not the right page (by hand) 0',
       'Dead 2',
       'Failing 0',
       'Domain for sale 1',
@@ -1145,11 +1159,13 @@ describe('ExternalLinks', () => {
     const wrapper = mount(ExternalLinks, { global: global() });
     await flushPromises();
 
-    await wrapper.findAll('.status-filter')[5]!.trigger('click');
+    await wrapper.findAll('.status-filter')[6]!.trigger('click');
     expect(api.getExternalLinks).toHaveBeenLastCalledWith(0, 30, {
-      statuses: ['dead', 'failing', 'parked', 'suspect', 'offsite', 'moved'],
+      statuses: ['gone', 'dead', 'failing', 'parked', 'suspect', 'offsite', 'moved'],
       host: undefined,
       reviewed: false,
+      q: undefined,
+      hand: false,
     });
     await flushPromises();
     await wrapper.find('.host-name').trigger('click');
@@ -1160,6 +1176,91 @@ describe('ExternalLinks', () => {
     await flushPromises();
     await wrapper.find('.host-clear').trigger('click');
     expect(api.getExternalLinks.mock.lastCall![2].host).toBeUndefined();
+    await flushPromises();
+    // a search in the addresses, sent when submitted
+    await wrapper.find('.link-search').setValue(' bpt6k ');
+    expect(api.getExternalLinks).toHaveBeenCalledTimes(5);
+    await wrapper.find('form[role="search"]').trigger('submit');
+    expect(api.getExternalLinks.mock.lastCall![2].q).toBe('bpt6k');
+  });
+
+  it('lists the links to check by hand of the sites the checker cannot read', async () => {
+    const gallica = (url: string, extra: Partial<ExternalLink> = {}) =>
+      externalLink(url, {
+        status: 'unchecked',
+        error: null,
+        http_status: 403,
+        failures: 0,
+        host_uncheckable: true,
+        hand_check_due: true,
+        ...extra,
+      });
+    api.getExternalLinks.mockReturnValue(
+      answer({
+        total: 2,
+        counts: COUNTS,
+        hand_checks: 2,
+        links: [
+          gallica('http://gallica.example/1'),
+          gallica('http://gallica.example/2', {
+            review: 'genuine',
+            reviewed_at: '2025-10-01T10:00:00+00:00',
+            reviewed_by: { user_id: 3, name: 'Marie', forum_username: 'marie' },
+          }),
+        ],
+      })
+    );
+    api.reviewExternalLink.mockReturnValue(answer({ url: 'http://gallica.example/1', review: 'gone' }));
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    expect(wrapper.find('.hand-filter').text().replace(/\s+/g, ' ')).toBe('To check by hand 2');
+
+    await wrapper.find('.hand-filter').trigger('click');
+    expect(api.getExternalLinks.mock.lastCall![2].hand).toBe(true);
+    await flushPromises();
+    // no status filters meanwhile
+    expect(wrapper.findAll('.status-filter')).toHaveLength(0);
+    // the case said plainly, trusted or not
+    const notice = wrapper.find('.host-uncheckable').text();
+    expect(notice).toContain('This site cannot be checked automatically');
+    expect(notice).toContain('The site is not trusted');
+    const items = wrapper.findAll('.external-link-item');
+    expect(items[0]!.find('.reviewed-by').text()).toBe('Never checked by hand');
+    expect(items[1]!.find('.reviewed-by').text()).toContain('Marie');
+    expect(items[1]!.find('.reviewed-by').text()).toContain('to check again');
+    // checked a year ago: confirmed again, or undone
+    expect(items[1]!.find('.review-genuine').exists()).toBe(true);
+    expect(items[1]!.find('.review-undo').exists()).toBe(true);
+
+    await items[0]!.find('.review-gone').trigger('click');
+    await flushPromises();
+    expect(api.reviewExternalLink).toHaveBeenCalledWith('http://gallica.example/1', 'gone');
+    // it leaves the links to check by hand
+    expect(api.getExternalLinks).toHaveBeenCalledTimes(3);
+  });
+
+  it('says a trusted site that cannot be checked is taken as genuine', async () => {
+    api.getExternalLinks.mockReturnValue(
+      answer({
+        total: 1,
+        counts: COUNTS,
+        links: [
+          externalLink('http://gallica.example/1', {
+            review: 'gone',
+            reviewed_at: '2026-11-29T10:00:00+00:00',
+            host_review: 'trusted',
+            host_uncheckable: true,
+          }),
+        ],
+      })
+    );
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    expect(wrapper.find('.host-uncheckable').text()).toContain('The site is trusted');
+    const item = wrapper.find('.external-link-item');
+    expect(item.text()).toContain('Not the right page any more');
+    expect(item.find('.review-genuine').exists()).toBe(false);
+    expect(item.find('.review-undo').exists()).toBe(true);
   });
 
   it('reviews a link, trusts a site, asks for a check again', async () => {
