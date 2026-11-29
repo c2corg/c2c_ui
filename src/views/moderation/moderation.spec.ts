@@ -1263,6 +1263,24 @@ describe('ExternalLinks', () => {
     expect(item.find('.review-undo').exists()).toBe(true);
   });
 
+  it('loads the list again when a gone review is undone', async () => {
+    api.getExternalLinks.mockReturnValue(
+      answer({
+        total: 1,
+        counts: COUNTS,
+        links: [externalLink('http://ok.example/', { status: 'ok', review: 'gone' })],
+      })
+    );
+    api.reviewExternalLink.mockReturnValue(answer({ url: 'http://ok.example/', review: null }));
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    await wrapper.find('.review-undo').trigger('click');
+    await flushPromises();
+    expect(api.reviewExternalLink).toHaveBeenCalledWith('http://ok.example/', null);
+    // an ok link without review: out of the gone status
+    expect(api.getExternalLinks).toHaveBeenCalledTimes(2);
+  });
+
   it('reviews a link, trusts a site, asks for a check again', async () => {
     api.getExternalLinks.mockReturnValue(
       answer({
@@ -1325,6 +1343,24 @@ describe('ExternalLinks', () => {
     await flushPromises();
     expect(wrapper.find('.recheck').attributes('disabled')).toBeUndefined();
     expect(wrapper.text()).not.toContain('to be checked again');
+  });
+
+  it('shows a check done when the server clock is behind the browser', async () => {
+    const link = externalLink('http://dead.example/a', { last_checked_at: '2020-01-01T00:00:00+00:00' });
+    api.getExternalLinks.mockReturnValueOnce(answer({ total: 1, counts: COUNTS, links: [link] }));
+    api.recheckExternalLink.mockReturnValue(answer({ url: link.url, next_check_at: null }));
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    await wrapper.find('.recheck').trigger('click');
+    await flushPromises();
+
+    // checked since, at a time before the browser's clock
+    api.getExternalLinks.mockReturnValueOnce(
+      answer({ total: 1, counts: COUNTS, links: [{ ...link, last_checked_at: '2020-01-02T00:00:00+00:00' }] })
+    );
+    await wrapper.find('.reviewed-filter').setValue(true);
+    await flushPromises();
+    expect(wrapper.find('.recheck').attributes('disabled')).toBeUndefined();
   });
 
   it('drops the answer of a query replaced meanwhile', async () => {

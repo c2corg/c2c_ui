@@ -308,13 +308,13 @@ const page = shallowRef<ApiData>(load(0));
 // the action going on: a URL (review), 'recheck:' + URL, 'host:' + host
 const busy = ref<string | null>(null);
 const actionError = ref(false);
-// when a moderator asked to check a link again: until the list shows a later check
-const rechecked = reactive(new Map<string, Date>());
+// when a moderator asked to check a link again: the last check the server had then (its clock, not the browser's),
+// until the list shows another one
+const rechecked = reactive(new Map<string, string | null>());
 
 /** A check asked for and not shown yet */
 function recheckPending(link: ExternalLink): boolean {
-  const asked = rechecked.get(link.url);
-  return !!asked && (!link.last_checked_at || new Date(link.last_checked_at) < asked);
+  return rechecked.has(link.url) && rechecked.get(link.url) === (link.last_checked_at ?? null);
 }
 
 /** The links of the page by site, in the order of the API (by host) */
@@ -490,8 +490,14 @@ function review(link: ExternalLink, value: ExternalLinkReview | null) {
     () => c2c.moderator.reviewExternalLink(link.url, value),
     () => {
       // a genuine link leaves the list of the others, and comes back to it without review; a link checked by hand
-      // leaves the links to check by hand
-      if (hand.value || (value === 'genuine' && !reviewed.value) || (value === null && reviewed.value)) {
+      // leaves the links to check by hand; set or undone, "gone" moves the link between the gone status and its own
+      if (
+        hand.value ||
+        (value === 'genuine' && !reviewed.value) ||
+        (value === null && reviewed.value) ||
+        value === 'gone' ||
+        link.review === 'gone'
+      ) {
         reload();
       } else {
         link.review = value;
@@ -515,7 +521,7 @@ function recheck(link: ExternalLink) {
   act(
     'recheck:' + link.url,
     () => c2c.moderator.recheckExternalLink(link.url),
-    () => rechecked.set(link.url, new Date())
+    () => rechecked.set(link.url, link.last_checked_at ?? null)
   );
 }
 </script>
