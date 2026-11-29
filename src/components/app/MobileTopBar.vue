@@ -16,6 +16,7 @@
           :document-type="['waypoint', 'route', 'article', 'book']"
           propose-creation
           show-more-results-link
+          :sheet-on-phone="false"
           clear-input-on-toggle
         />
       </div>
@@ -373,6 +374,29 @@ watch(picked, (document) => {
     width: 100%;
     height: 36px;
     font-size: 16px; /* iOS zooms in on smaller inputs */
+  }
+}
+
+/* in landscape the list, as wide as it can be from the input, fits the screen */
+@media (orientation: portrait) {
+  .search-wrap {
+    /* in portrait, the results span the whole screen, under the bar: the fixed bar is the containing block of the menu
+    (it was as wide as the window but started at the input, so its right side was cut off) */
+    :deep(.dropdown) {
+      position: static;
+    }
+
+    :deep(.dropdown-menu) {
+      top: 100%;
+      left: 0;
+      right: 0;
+      width: auto;
+      padding-top: 0;
+    }
+
+    :deep(.dropdown-content) {
+      border-radius: 0;
+    }
   }
 }
 </style>

@@ -124,13 +124,13 @@ import 'swiper/css/zoom';
 import virtualStyles from 'swiper/element/css/virtual?inline';
 import { Keyboard, Navigation, Pagination, Virtual, Zoom } from 'swiper/modules';
 import { nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
-import { useRouter } from 'vue-router';
 import ZingTouch from 'zingtouch';
 
 import ImageInfo from './ImageInfo.vue';
 
 import '@/js/swiper-element';
 
+import { useBackCloses } from '@/js/composables/back-closes';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { editableFromListing, loadEditableImage, saveImageTitle, titleLang } from '@/js/image-title';
 import { fallBackToBasicImage, getImageUrl } from '@/js/image-urls';
@@ -165,60 +165,9 @@ const exitFullscreen = function () {
 };
 
 const { $screen, $user, $gettext, $language } = useGlobalProperties();
-const router = useRouter();
 
-// The open viewer is a history entry of its own, on the same URL: the back button (browser, phone) closes it instead
-// of leaving the page. The router must not see this entry, it would take going back from it for a navigation to the
-// same page (route watchers, scroll to the top): it doesn't listen to the history while the viewer holds it.
-// - 'none': no entry
-// - 'open': the entry is the current one, the viewer is shown
-// - 'leaving': the viewer was closed by a button, Escape, the wheel or a swipe: history.back() is on its way
-const HISTORY_MARK = 'c2cImageViewer';
-let historyEntry: 'none' | 'open' | 'leaving' = 'none';
-
-function pushHistoryEntry() {
-  if (historyEntry !== 'none') {
-    return;
-  }
-  // the router's state is kept (position, scroll), so that it finds its way when it listens again
-  history.pushState({ ...history.state, [HISTORY_MARK]: true }, '');
-  historyEntry = 'open';
-  router.listening = false;
-  window.addEventListener('popstate', onPopstate);
-}
-
-function releaseHistoryEntry() {
-  historyEntry = 'none';
-  window.removeEventListener('popstate', onPopstate);
-  router.listening = true;
-}
-
-// the router's popstate listener, added first, has already ignored the event
-function onPopstate() {
-  const closedByBack = historyEntry === 'open';
-  releaseHistoryEntry();
-  if (closedByBack) {
-    close();
-  }
-}
-
-const removeNavigationGuard = router.beforeEach((to, from) => {
-  if (historyEntry === 'open') {
-    // a link of the viewer (document, edit) or of the page: the new page takes the place of the viewer's entry, back
-    // then goes to the page the viewer was opened on, as without the viewer
-    releaseHistoryEntry();
-    close();
-    // the router keeps the state of the entry it replaces
-    const state = { ...history.state };
-    delete state[HISTORY_MARK];
-    history.replaceState(state, '');
-    return { path: to.path, query: to.query, hash: to.hash, replace: true };
-  }
-  if (historyEntry === 'none' && history.state?.[HISTORY_MARK] && to.fullPath === from.fullPath) {
-    // forward to the entry of a closed viewer: cancelled, the router then goes back to the page's entry
-    return false;
-  }
-});
+// the back button (browser, phone) closes the viewer instead of leaving the page
+const backCloses = useBackCloses('c2cImageViewer', () => close());
 
 const visible = ref(false);
 const images = ref<ShownImage[]>([]);
@@ -278,11 +227,7 @@ function close() {
     zt = null;
   }
   hideButtons.value = false;
-  if (historyEntry === 'open') {
-    // closed in the viewer: its history entry goes, the router listens again once back on the page's entry
-    historyEntry = 'leaving';
-    history.back();
-  }
+  backCloses.closed();
 }
 
 function toggleButtons() {
@@ -299,7 +244,7 @@ function show(image: ViewerImage) {
 
   activeDocument.value = images.value[initialSlide];
   visible.value = true;
-  pushHistoryEntry();
+  backCloses.opened();
 
   nextTick(() => {
     const element = swiper.value!;
@@ -491,12 +436,8 @@ document.addEventListener('webkitfullscreenchange', onFullscreenChange);
 
 onBeforeUnmount(() => {
   registerImageViewer(null);
-  removeNavigationGuard();
   document.removeEventListener('fullscreenchange', onFullscreenChange);
   document.removeEventListener('webkitfullscreenchange', onFullscreenChange);
-  if (historyEntry !== 'none') {
-    releaseHistoryEntry();
-  }
 });
 </script>
 
