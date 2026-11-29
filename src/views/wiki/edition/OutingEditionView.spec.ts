@@ -6,7 +6,7 @@ import { mountEdition } from './edition-test-utils';
 import { encodeTrack } from './utils/route-proposals';
 
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
-import { OFFLINE_MODE } from '@/pwa/offline-store';
+import { OFFLINE_MODE, type SavedMode } from '@/pwa/offline-store';
 import { useOfflineStore } from '@/stores/offline';
 
 const api = vi.hoisted(() => ({ getAll: vi.fn(), suggestRoutes: vi.fn() }));
@@ -152,6 +152,49 @@ describe('OutingEditionView', () => {
     await vi.waitFor(() => expect(savedOffline()).toBe(true));
   });
 
+  it('fills from all the linked routes, again on each link or unlink, never over what the user entered', async () => {
+    api.suggestRoutes.mockResolvedValue({ data: { documents: [], total: 0 } });
+    const edition = mountEdition(OutingEditionView, 'outing');
+    const offline = useOfflineStore();
+    offline.online = true;
+    const saved = (doc: C2cDocument) => ({
+      type: 'route' as const,
+      id: doc.document_id!,
+      lang: 'fr',
+      data: doc,
+      title: '',
+      folderId: null,
+      mode: OFFLINE_MODE as SavedMode,
+      savedAt: 0,
+      downloadedAt: 0,
+    });
+    offline.savedDocs = [
+      saved({ ...route(7), height_diff_up: 1500, elevation_max: 3000, geometry: { geom: 'seven' } }),
+      saved({ ...route(8), height_diff_up: 1800, elevation_max: 2800, geometry: { geom: 'eight' } }),
+    ];
+    edition.setDocument({ ...outing(null), locales: [{ lang: 'fr', title: '' }] } as C2cDocument);
+    const checkboxes = () =>
+      edition.wrapper
+        .findAll('.field')
+        .find((field) => field.text().includes('My routes saved offline'))
+        ?.findAllComponents({ name: 'InputCheckbox' }) ?? [];
+    await vi.waitFor(() => expect(checkboxes().length).toBe(2));
+    edition.hooks().afterLoad!();
+    const doc = edition.document();
+    const filled = () => [doc.height_diff_up, doc.elevation_max, doc.locales![0].title, doc.geometry!.geom];
+
+    checkboxes()[0].vm.$emit('update:model-value', true);
+    await vi.waitFor(() => expect(filled()).toEqual([1500, 3000, '7', 'seven']));
+    checkboxes()[1].vm.$emit('update:model-value', true);
+    expect(filled()).toEqual([1800, 3000, '7', 'seven']);
+    doc.height_diff_up = 2000;
+
+    checkboxes()[0].vm.$emit('update:model-value', false);
+    expect(filled()).toEqual([2000, 2800, '8', 'eight']);
+    checkboxes()[1].vm.$emit('update:model-value', false);
+    expect(filled()).toEqual([2000, null, null, null]);
+  });
+
   describe('filled by a track', () => {
     const activity = {
       id: 1,
@@ -207,7 +250,7 @@ describe('OutingEditionView', () => {
       expect([doc.date_start, doc.date_end]).toEqual(['2026-10-29', '2026-10-29']);
       // the points of TRACK have no elevation: no gain
       expect(doc.length_total).toBeGreaterThan(0);
-      expect(doc.height_diff_up).toBeUndefined();
+      expect(doc.height_diff_up).toBeNull();
       expect(doc.activities).toEqual([]);
       await vi.waitFor(() => expect(api.suggestRoutes).toHaveBeenCalledOnce());
     });
@@ -234,8 +277,12 @@ describe('OutingEditionView', () => {
     });
 
     it('replaces what the links that opened the form or the routes gave, which comes back without the track', async () => {
-      // opened from a route: its elevation gain and activities are in the new outing
-      const edition = await open({ ...outing(null), height_diff_up: 1000, activities: ['snowshoeing'] });
+      // opened from a route, with an activity: the route fills the elevation gain, not over the activity of the link
+      const doc = outing(null);
+      doc.associations!.routes!.push({ ...route(1), height_diff_up: 1000 });
+      const edition = await open({ ...doc, activities: ['snowshoeing'] });
+      expect(edition.document().height_diff_up).toBe(1000);
+      expect(edition.document().activities).toEqual(['snowshoeing']);
 
       readTrack(edition, TRACK, { activity });
       expect(edition.document().height_diff_up).toBe(900);

@@ -353,7 +353,7 @@ import type { Activity, Geometry } from '@/js/apis/tracking-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { CONFIDENT_FIT } from '@/js/geo/locate-images';
 import { hasTimedTrack, locateOutingImages } from '@/js/locate-outing-images';
-import { OutingFill, trackFacts, type TrackTimes } from '@/js/outing-fill';
+import { OutingFill, ROUTE_FIELDS, routeFacts, trackFacts, type TrackTimes } from '@/js/outing-fill';
 import { notify, toast } from '@/js/toast';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { OFFLINE_MODE } from '@/pwa/offline-store';
@@ -458,13 +458,16 @@ function fillFromTrack({ activity, ...times }: TrackTimes & { activity: Activity
   trackerPick.value = activity ? { id: activity.id, geom: doc.geometry?.geom_detail } : null;
 }
 
-// the properties of a linked route, where empty: remembered as filled, a track replaces them
-function propagateRoute(doc: C2cDocument, route: C2cDocument) {
-  const before = fill?.snapshot();
-  $documentUtils.propagateProperties(doc, route);
-  if (before) {
-    fill!.record('route', before);
-  }
+// the fields the linked routes fill, recomputed from all of them on each link or unlink: what they filled before goes
+// back first (see routeFacts())
+function fillFromRoutes() {
+  const doc = document.value!;
+  fill ??= new OutingFill(doc);
+  fill.giveBack('route');
+  fill.write(
+    'route',
+    routeFacts(routes(), (route) => $documentUtils.getDocumentTitle(route, doc.locales?.[0]?.lang))
+  );
 }
 
 const routes = () => document.value!.associations!.routes!;
@@ -508,10 +511,16 @@ async function loadRecentPartners(): Promise<C2cDocument[]> {
 let loadedTrack: string | null | undefined;
 
 function afterLoad() {
-  fill = new OutingFill(document.value!);
-  // a new outing: what the links that opened the form gave (routes, activities) was filled, not entered
+  const doc = document.value!;
+  fill = new OutingFill(doc);
+  // a new outing: what the links that opened the form gave was filled, not entered. The routes they link, in their
+  // order (not the one of the answers), fill it as any linked route
   if (mode.value === 'add' && !draftId.value) {
+    const linked = String(pageRoute.query.r ?? '').split(',');
+    routes().sort((a, b) => linked.indexOf(String(a.document_id)) - linked.indexOf(String(b.document_id)));
+    fill.clear(ROUTE_FIELDS.filter((field) => field !== 'activities'));
     fill.record('prefill', Object.fromEntries(Object.keys(fill.snapshot()).map((field) => [field, null])));
+    fillFromRoutes();
   }
   loadedTrack = document.value!.geometry?.geom_detail;
   showBothDates.value = document.value!.date_start !== document.value!.date_end;
@@ -552,20 +561,17 @@ function changeRouteAssociation(addRoute: boolean, route: C2cDocument) {
     if (routes().length === 1) {
       nextTick(async () => {
         // for first association, force the localization to be the route localization
-        propagateRoute(doc, route);
+        fillFromRoutes();
         // the search follows the map
         await fitMapToDocuments();
       });
     } else {
-      propagateRoute(doc, route);
+      fillFromRoutes();
     }
   } else {
     doc.associations!.routes = routes().filter((r) => r.document_id !== route.document_id);
-
-    if (!routes().length) {
-      // if there is no more route associated, the localization is obsolete
-      doc.geometry!.geom = null;
-    }
+    // the location, title... of the route go, those of the routes left come
+    fillFromRoutes();
   }
 }
 
@@ -625,9 +631,7 @@ function giveBackTrack() {
     return;
   }
   followDays(fill.giveBack('track'));
-  for (const route of routes()) {
-    propagateRoute(doc, route);
-  }
+  fillFromRoutes();
   trackerPick.value = null;
 }
 

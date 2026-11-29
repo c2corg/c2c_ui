@@ -1,7 +1,7 @@
 import { fromLonLat } from 'ol/proj';
 import { describe, expect, it } from 'vitest';
 
-import { OutingFill, trackFacts, trackFigures } from './outing-fill';
+import { OutingFill, routeFacts, trackFacts, trackFigures } from './outing-fill';
 
 import type { Activity } from '@/js/apis/tracking-service';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
@@ -80,6 +80,62 @@ describe('trackFacts', () => {
   });
 });
 
+describe('routeFacts', () => {
+  const route = (values: object) => ({ type: 'r', activities: ['skitouring'], ...values }) as unknown as C2cDocument;
+  const title = (doc: C2cDocument) => String(doc.document_id);
+
+  it('takes the extreme elevations, the largest gains, the hardest ratings, and the first route title and location', () => {
+    const facts = routeFacts(
+      [
+        route({
+          document_id: 1,
+          elevation_min: 1200,
+          elevation_max: 3000,
+          height_diff_up: 1800,
+          ski_rating: '4.1',
+          geometry: { geom: 'one' },
+        }),
+        route({
+          document_id: 2,
+          elevation_min: 1000,
+          elevation_max: 2800,
+          height_diff_up: 1500,
+          ski_rating: '3.3',
+          geometry: { geom: 'two' },
+        }),
+        route({ document_id: 3, height_diff_up: null, ski_rating: '5.1' }),
+      ],
+      title
+    );
+
+    expect(facts).toEqual({
+      elevation_min: 1000,
+      elevation_max: 3000,
+      height_diff_up: 1800,
+      ski_rating: '5.1',
+      activities: ['skitouring'],
+      title: '1',
+      geom: 'one',
+    });
+  });
+
+  it('gives the activity only when the routes all share a single one', () => {
+    const activities = (...lists: string[][]) =>
+      routeFacts(
+        lists.map((list, i) => route({ document_id: i, activities: list })),
+        title
+      ).activities;
+
+    expect(activities(['skitouring', 'snowshoeing'], ['skitouring'])).toEqual(['skitouring']);
+    expect(activities(['skitouring', 'snowshoeing'], ['snowshoeing', 'skitouring'])).toBeUndefined();
+    expect(activities(['skitouring'], ['hiking'])).toBeUndefined();
+  });
+
+  it('gives nothing without routes', () => {
+    expect(routeFacts([], title)).toEqual({});
+  });
+});
+
 describe('OutingFill', () => {
   const outing = (values: object = {}) =>
     ({
@@ -125,6 +181,29 @@ describe('OutingFill', () => {
     // the route's value is still a filled one
     fill.write('track', { height_diff_up: 800 });
     expect(doc.height_diff_up).toBe(800);
+  });
+
+  it('never replaces with the routes what a track or the links that opened the form filled', () => {
+    const doc = outing();
+    const fill = new OutingFill(doc);
+    fill.write('route', { height_diff_up: 1000 });
+    fill.write('track', { height_diff_up: 900 });
+    fill.write('prefill', { activities: ['hiking'] });
+
+    fill.giveBack('route');
+    expect(fill.write('route', { height_diff_up: 1200, activities: ['skitouring'] })).toEqual([]);
+    expect(doc).toMatchObject({ height_diff_up: 900, activities: ['hiking'] });
+  });
+
+  it('fills the title of the first locale and the location point', () => {
+    const doc = { ...outing(), locales: [{ title: '' }], geometry: { geom: null } } as unknown as C2cDocument;
+    const fill = new OutingFill(doc);
+
+    fill.write('route', { title: 'Mont Blanc', geom: 'point' });
+    expect([doc.locales![0].title, doc.geometry!.geom]).toEqual(['Mont Blanc', 'point']);
+    doc.locales![0].title = 'Mont Blanc in a day';
+    fill.giveBack('route');
+    expect([doc.locales![0].title, doc.geometry!.geom]).toEqual(['Mont Blanc in a day', null]);
   });
 
   it('gives back nothing the user changed since: it is theirs', () => {
