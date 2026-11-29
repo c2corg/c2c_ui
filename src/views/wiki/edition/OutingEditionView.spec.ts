@@ -5,6 +5,8 @@ import { mountEdition } from './edition-test-utils';
 import { encodeTrack } from './utils/route-proposals';
 
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
+import { OFFLINE_MODE } from '@/pwa/offline-store';
+import { useOfflineStore } from '@/stores/offline';
 
 const api = vi.hoisted(() => ({ getAll: vi.fn(), suggestRoutes: vi.fn() }));
 
@@ -114,6 +116,39 @@ describe('OutingEditionView', () => {
     await button()!.trigger('click');
     expect(button()).toBeUndefined();
     expect(errors).toEqual([]);
+  });
+
+  it('lists the routes saved offline until the outing has a track, unless the network is gone', async () => {
+    api.suggestRoutes.mockResolvedValue({ data: { documents: [], total: 0 } });
+    const edition = mountEdition(OutingEditionView, 'outing');
+    const offline = useOfflineStore();
+    offline.online = true;
+    offline.savedDocs = [
+      {
+        type: 'route',
+        id: 7,
+        lang: 'fr',
+        data: route(7),
+        title: 'Arête',
+        folderId: null,
+        mode: OFFLINE_MODE,
+        savedAt: 0,
+        downloadedAt: 0,
+      },
+    ];
+    const savedOffline = () =>
+      edition.wrapper.findAll('label').some((l) => l.text().includes('My routes saved offline'));
+
+    edition.setDocument(outing(null));
+    await vi.waitFor(() => expect(savedOffline()).toBe(true));
+
+    // the routes the track followed are proposed: those of Favourites would be noise above them
+    edition.document().geometry!.geom_detail = TRACK;
+    await vi.waitFor(() => expect(savedOffline()).toBe(false));
+
+    // without a network nothing is proposed: they are the only routes at hand
+    offline.online = false;
+    await vi.waitFor(() => expect(savedOffline()).toBe(true));
   });
 
   it('prefills the activities of the tracking device activity whose track is used', async () => {

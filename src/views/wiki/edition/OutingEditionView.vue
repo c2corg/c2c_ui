@@ -389,11 +389,14 @@ const dataAvalancheLinks = computed(() => {
   };
 });
 
-// the routes saved offline in Favourites
+// the routes saved offline in Favourites. Not once the outing has a track, while online: the routes it followed are
+// proposed then, and those of Favourites are noise above them
 const offlineRoutes = computed(() =>
-  offline.savedDocs
-    .filter((entry) => entry.type === 'route' && entry.mode === OFFLINE_MODE && entry.data)
-    .map((entry) => entry.data as C2cDocument)
+  document.value?.geometry?.geom_detail && offline.online
+    ? []
+    : offline.savedDocs
+        .filter((entry) => entry.type === 'route' && entry.mode === OFFLINE_MODE && entry.data)
+        .map((entry) => entry.data as C2cDocument)
 );
 
 // an outing whose route cannot be linked: a note, and it waits on the phone. Offered at once without a network
