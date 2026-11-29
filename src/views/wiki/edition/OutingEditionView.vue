@@ -41,6 +41,7 @@
         <outing-trace-picker
           v-if="mode === 'add' && (!document.geometry?.geom_detail || pickedActivityId !== null)"
           :picked-id="pickedActivityId"
+          :day="document.date_start"
           @pick="useTrackerActivity"
         />
 
