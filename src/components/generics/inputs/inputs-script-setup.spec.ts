@@ -24,6 +24,7 @@ const globalProperties = {
   $documentUtils: {
     isInArray: (array: { document_id: number }[], document: { document_id: number }) =>
       array.some((item) => item.document_id === document.document_id),
+    getLocaleSmart: (document: { locales?: { title: string }[] }) => document.locales?.[0],
   },
   $dateUtils: {
     parseDate: (value: string) => dayjs(value).toDate(),
@@ -155,6 +156,62 @@ describe('InputDocument', () => {
     await search(wrapper);
     await wrapper.findAll('.dropdown-item-option')[0].trigger('mousedown');
     expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([[]]);
+  });
+
+  it('shows the area of each waypoint and route: its range, else its province, else its country', async () => {
+    const area = (document_id: number, area_type: string, title: string) => ({
+      document_id,
+      type: 'a',
+      area_type,
+      locales: [{ lang: 'fr', title }],
+    });
+    const waypoints = [
+      {
+        document_id: 3,
+        type: 'w',
+        waypoint_type: 'summit',
+        elevation: 2395,
+        areas: [area(10, 'country', 'France'), area(11, 'admin_limits', 'Isère'), area(12, 'range', 'Belledonne')],
+      },
+      {
+        document_id: 4,
+        type: 'w',
+        waypoint_type: 'summit',
+        areas: [area(10, 'country', 'France'), area(11, 'admin_limits', 'Isère')],
+      },
+      { document_id: 5, type: 'w', waypoint_type: 'summit', areas: [area(10, 'country', 'France')] },
+      { document_id: 6, type: 'w', waypoint_type: 'summit' },
+      {
+        document_id: 7,
+        type: 'r',
+        activities: ['skitouring'],
+        areas: [area(13, 'range', 'Mont-Blanc'), area(10, 'country', 'France'), area(14, 'range', 'Valais W')],
+      },
+    ];
+    const wrapper = mount(InputDocument, {
+      props: { documentType: 'waypoint' },
+      global: { ...global, stubs: { ...global.stubs, IconWaypointType: true, IconArea: true, Activities: true } },
+      attachTo: document.body,
+    });
+    vi.useFakeTimers();
+    vi.spyOn(c2c, 'search').mockReturnValue(
+      new ApiData(Promise.resolve({ data: { waypoints: { documents: waypoints } } } as never))
+    );
+    await wrapper.find('input').setValue('Côte Belle');
+    await vi.advanceTimersByTimeAsync(300);
+    await flushPromises();
+
+    const options = wrapper.findAll('.dropdown-item-option');
+    expect(options[0].text()).toContain('Belledonne');
+    expect(options[0].text()).not.toContain('Isère');
+    expect(options[0].text()).not.toContain('France');
+    expect(options[1].text()).toContain('Isère');
+    expect(options[1].text()).not.toContain('France');
+    expect(options[2].text()).toContain('France');
+    expect(options[3].find('.option-details').exists()).toBe(false);
+    // a route across several ranges shows them all
+    expect(options[4].find('.option-area').text()).toBe('Mont-Blanc, Valais W');
+    expect(options[4].find('.option-area').attributes('title')).toBe('Mont-Blanc, Valais W');
   });
 
   it('closes on a click outside, and can be focused by its parent', async () => {

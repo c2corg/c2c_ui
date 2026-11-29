@@ -32,16 +32,22 @@
               <fa-icon icon="check-circle" />
             </div>
 
-            <div class="column is-size-6">
+            <div class="column is-size-6 option-text">
               <document-title :document="document" />
               <template v-if="document.forum_username">
                 <span class="has-text-grey-light">·</span>
                 <span class="is-italic">@{{ document.forum_username }}</span>
               </template>
-              <template
-                v-if="document.elevation || document.elevation_max || document.height_diff_up || document.area_type"
+              <div
+                v-if="
+                  document.elevation ||
+                  document.elevation_max ||
+                  document.height_diff_up ||
+                  document.area_type ||
+                  mainArea(document)
+                "
+                class="option-details"
               >
-                <br />
                 <span v-if="document.elevation || document.elevation_max">
                   <span :title="$gettext('elevation_max')">
                     <fa-icon icon="sort-amount-up" class="has-text-primary" />
@@ -53,10 +59,15 @@
                   <icon-height-diff-up class="has-text-primary" />
                   {{ document.height_diff_up }}&nbsp;m
                 </span>
+                <!-- the full name in a tooltip, as a long one is cut -->
+                <span v-if="mainArea(document)" class="option-area" :title="mainArea(document)">
+                  <icon-area class="has-text-primary" />
+                  {{ mainArea(document) }}
+                </span>
                 <span v-if="document.area_type" class="is-italic">
                   {{ $filters.uppercaseFirstLetter($gettext(document.area_type, 'area_types')) }}
                 </span>
-              </template>
+              </div>
             </div>
 
             <div class="column has-text-primary is-size-2 is-narrow">
@@ -297,6 +308,26 @@ const onInput = debounce(() => {
   loadOptions();
 }, 300);
 
+// waypoints and routes share names (Côte Belle…): the range tells them apart, else the province, else the country
+const AREA_TYPES_BY_PRIORITY = ['range', 'admin_limits', 'country'];
+
+function mainArea(document: C2cDocument): string | undefined {
+  if ((document.type !== 'w' && document.type !== 'r') || !document.areas) {
+    return undefined;
+  }
+  for (const areaType of AREA_TYPES_BY_PRIORITY) {
+    const titles = document.areas
+      .filter((area) => area.area_type === areaType)
+      .map((area) => $documentUtils.getLocaleSmart(area)?.title)
+      .filter((title): title is string => !!title);
+    if (titles.length) {
+      // a route may cross several ranges
+      return titles.join(', ');
+    }
+  }
+  return undefined;
+}
+
 function isSelected(value: C2cDocument) {
   if (props.multiple) {
     return $documentUtils.isInArray(value_.value as C2cDocument[], value);
@@ -371,6 +402,24 @@ div.dropdown-item-option:hover {
 
 .columns {
   margin-bottom: 0 !important;
+}
+
+/* the text column may shrink, so that a long area name is cut with an ellipsis */
+.option-text {
+  min-width: 0;
+}
+.option-details {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4em;
+  white-space: nowrap;
+  /* the details in grey, under the title: 5.3:1 on white, 4.6:1 on the hovered row (WCAG AA) */
+  color: var(--app-text-muted);
+}
+.option-area {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* the icon, on the right of the text */
