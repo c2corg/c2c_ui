@@ -1,7 +1,7 @@
 // the inputs moved to <script setup lang="ts"> by hand: what their scripts do
 import { flushPromises, mount } from '@vue/test-utils';
 import dayjs from 'dayjs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 
 import InputAddress from './InputAddress.vue';
@@ -115,7 +115,17 @@ describe('InputAutocomplete', () => {
   });
 });
 
+// the layout of the app: the desktop one, or the phone one (a phone held upright) when `phone`
+const stubShell = (phone: boolean) =>
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.includes('prefers-color-scheme') ? false : !phone,
+    addEventListener: () => {},
+  }));
+
 describe('InputDocument', () => {
+  beforeEach(() => stubShell(false));
+  afterEach(() => vi.unstubAllGlobals());
+
   const routes = [
     { document_id: 1, type: 'r' },
     { document_id: 2, type: 'r' },
@@ -350,6 +360,57 @@ describe('InputDocument', () => {
 
       expect(loadSuggestions).toHaveBeenCalledTimes(2);
       expect(listed(wrapper)).toEqual(['@anna']);
+    });
+  });
+
+  describe('full screen search on a phone held upright', () => {
+    beforeEach(() => stubShell(true));
+
+    const searchIn = async (wrapper: ReturnType<typeof mountInput>) => {
+      await wrapper.find('input').trigger('focus');
+      await search(wrapper);
+    };
+
+    it('fills the screen while searching, and the back button closes it', async () => {
+      const wrapper = mountInput({});
+      await searchIn(wrapper);
+
+      expect(wrapper.find('.is-sheet').exists()).toBe(true);
+      expect(document.body.style.overflow).toBe('hidden');
+
+      await wrapper.find('.sheet-back').trigger('click');
+      expect(wrapper.find('.is-sheet').exists()).toBe(false);
+      expect(wrapper.find('.dropdown-menu').exists()).toBe(false);
+      expect(document.body.style.overflow).toBe('');
+    });
+
+    it('closes when one document is picked', async () => {
+      const wrapper = mountInput({});
+      await searchIn(wrapper);
+
+      await wrapper.findAll('.dropdown-item-option')[1].trigger('mousedown');
+      expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([routes[1]]);
+      expect(wrapper.find('.is-sheet').exists()).toBe(false);
+    });
+
+    it('stays open with its results to pick several documents', async () => {
+      const wrapper = mountInput({ multiple: true, modelValue: [], clearInputOnToggle: true });
+      await searchIn(wrapper);
+
+      await wrapper.findAll('.dropdown-item-option')[0].trigger('mousedown');
+      await wrapper.setProps({ modelValue: [routes[0]] });
+      expect(wrapper.find('.is-sheet').exists()).toBe(true);
+      expect(wrapper.findAll('.dropdown-item-option')).toHaveLength(2);
+      expect(wrapper.findAll('.dropdown-item-option')[0].find('.has-text-success').exists()).toBe(true);
+      expect((wrapper.find('input').element as HTMLInputElement).value).toBe('Arête');
+    });
+
+    it('stays in place for an input already at the top of the screen', async () => {
+      const wrapper = mountInput({ sheetOnPhone: false });
+      await searchIn(wrapper);
+
+      expect(wrapper.find('.is-sheet').exists()).toBe(false);
+      expect(wrapper.find('.dropdown-menu').exists()).toBe(true);
     });
   });
 });
