@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
 
 import OutingEditionView from './OutingEditionView.vue';
 import { mountEdition } from './edition-test-utils';
@@ -151,48 +152,128 @@ describe('OutingEditionView', () => {
     await vi.waitFor(() => expect(savedOffline()).toBe(true));
   });
 
-  it('prefills the activities of the tracking device activity whose track is used', async () => {
-    api.suggestRoutes.mockResolvedValue({ data: { documents: [], total: 0 } });
-    const edition = mountEdition(OutingEditionView, 'outing');
-    edition.setDocument(outing(null));
-    await vi.waitFor(() => expect(edition.wrapper.findComponent({ name: 'MapInputRow' }).exists()).toBe(true));
+  describe('filled by a track', () => {
+    const activity = {
+      id: 1,
+      date: '2026-10-29T08:00:00Z',
+      duration: 30 * 3600,
+      length: 12345.6,
+      heightDiffUp: 900.4,
+      c2cActivities: ['skitouring'],
+    };
+    const mapRow = (edition: ReturnType<typeof mountEdition>) => edition.wrapper.findComponent({ name: 'MapInputRow' });
+    const open = async (doc: C2cDocument) => {
+      api.suggestRoutes.mockResolvedValue({ data: { documents: [], total: 0 } });
+      const edition = mountEdition(OutingEditionView, 'outing');
+      edition.setDocument(doc);
+      await vi.waitFor(() => expect(mapRow(edition).exists()).toBe(true));
+      edition.hooks().afterLoad!();
+      return edition;
+    };
+    // a whole new track read by the map
+    const readTrack = (edition: ReturnType<typeof mountEdition>, geom: string, track: object) => {
+      edition.document().geometry!.geom_detail = geom;
+      mapRow(edition).vm.$emit('track', { activity: null, ...track });
+    };
+    const filled = (doc: C2cDocument) => ({
+      date_start: doc.date_start,
+      date_end: doc.date_end,
+      length_total: doc.length_total,
+      height_diff_up: doc.height_diff_up,
+      activities: doc.activities,
+    });
 
-    edition.wrapper.findComponent({ name: 'MapInputRow' }).vm.$emit('activities', ['skitouring']);
+    it('fills the days, figures and activities of a tracker activity', async () => {
+      const edition = await open(outing(null));
 
-    expect(edition.document().activities).toEqual(['skitouring']);
-  });
+      readTrack(edition, TRACK, { activity });
 
-  it('keeps the activities already chosen', async () => {
-    api.suggestRoutes.mockResolvedValue({ data: { documents: [], total: 0 } });
-    const edition = mountEdition(OutingEditionView, 'outing');
-    edition.setDocument({ ...outing(null), activities: ['hiking'] });
-    await vi.waitFor(() => expect(edition.wrapper.findComponent({ name: 'MapInputRow' }).exists()).toBe(true));
+      expect(filled(edition.document())).toEqual({
+        date_start: '2026-10-29',
+        date_end: '2026-10-30',
+        length_total: 12346,
+        height_diff_up: 900,
+        activities: ['skitouring'],
+      });
+      await vi.waitFor(() => expect(api.suggestRoutes).toHaveBeenCalledOnce());
+    });
 
-    edition.wrapper.findComponent({ name: 'MapInputRow' }).vm.$emit('activities', ['skitouring']);
+    it('fills the days from the times of a GPS file, and its figures from its points', async () => {
+      const edition = await open(outing(null));
 
-    expect(edition.document().activities).toEqual(['hiking']);
-  });
+      readTrack(edition, TRACK, { start: Date.parse('2026-10-29T08:00:00Z'), end: Date.parse('2026-10-29T15:00:00Z') });
 
-  it('gives back what a picked activity wrote when a GPS file replaces its trace', async () => {
-    api.suggestRoutes.mockResolvedValue({ data: { documents: [], total: 0 } });
-    const edition = mountEdition(OutingEditionView, 'outing');
-    edition.setDocument(outing(null));
-    const picker = () => edition.wrapper.findComponent({ name: 'OutingTracePicker' });
-    await vi.waitFor(() => expect(picker().exists()).toBe(true));
-    edition.setGeometry.mockImplementation(() => (edition.document().geometry!.geom_detail = TRACK));
+      const doc = edition.document();
+      expect([doc.date_start, doc.date_end]).toEqual(['2026-10-29', '2026-10-29']);
+      // the points of TRACK have no elevation: no gain
+      expect(doc.length_total).toBeGreaterThan(0);
+      expect(doc.height_diff_up).toBeUndefined();
+      expect(doc.activities).toEqual([]);
+      await vi.waitFor(() => expect(api.suggestRoutes).toHaveBeenCalledOnce());
+    });
 
-    picker().vm.$emit('pick', { activity: { id: 1, date: '2026-10-29T08:00:00Z', heightDiffUp: 900 }, geometry: {} });
-    await vi.waitFor(() => expect(edition.document().date_start).toBe('2026-10-29'));
-    expect(edition.document().height_diff_up).toBe(900);
+    it('never replaces what the user entered', async () => {
+      const edition = await open(outing(null));
+      Object.assign(edition.document(), {
+        date_start: '2026-10-01',
+        date_end: '2026-10-01',
+        height_diff_up: 500,
+        activities: ['hiking'],
+      });
 
-    // the map row tells of a whole new track before setting it
-    edition.wrapper.findComponent({ name: 'MapInputRow' }).vm.$emit('replace');
-    edition.document().geometry!.geom_detail = TRACK.replace('763000', '764000');
+      readTrack(edition, TRACK, { activity });
 
-    expect(edition.document().date_start).toBeUndefined();
-    expect(edition.document().height_diff_up).toBeUndefined();
-    // the routes of the last track asked for (once, after a pause): nothing left running for the next test
-    await vi.waitFor(() => expect(api.suggestRoutes).toHaveBeenCalledOnce());
+      expect(filled(edition.document())).toEqual({
+        date_start: '2026-10-01',
+        date_end: '2026-10-01',
+        length_total: 12346,
+        height_diff_up: 500,
+        activities: ['hiking'],
+      });
+      await vi.waitFor(() => expect(api.suggestRoutes).toHaveBeenCalledOnce());
+    });
+
+    it('replaces what the links that opened the form or the routes gave, which comes back without the track', async () => {
+      // opened from a route: its elevation gain and activities are in the new outing
+      const edition = await open({ ...outing(null), height_diff_up: 1000, activities: ['snowshoeing'] });
+
+      readTrack(edition, TRACK, { activity });
+      expect(edition.document().height_diff_up).toBe(900);
+      expect(edition.document().activities).toEqual(['skitouring']);
+      await nextTick();
+
+      edition.document().geometry!.geom_detail = null;
+      await vi.waitFor(() => expect(edition.document().height_diff_up).toBe(1000));
+      expect(edition.document().activities).toEqual(['snowshoeing']);
+      expect(edition.document().date_start).toBeUndefined();
+    });
+
+    it('gives back what a track filled when another replaces it, but not what the user changed since', async () => {
+      const edition = await open(outing(null));
+      readTrack(edition, TRACK, { activity });
+      edition.document().height_diff_up = 950;
+
+      // a GPS file without times nor elevations
+      readTrack(edition, TRACK.replace('763000', '764000'), {});
+
+      const doc = edition.document();
+      expect([doc.date_start, doc.date_end]).toEqual([undefined, undefined]);
+      expect(doc.height_diff_up).toBe(950);
+      expect(doc.activities).toEqual([]);
+      expect(doc.length_total).not.toBe(12346);
+      // the routes of the last track asked for (once, after a pause): nothing left running for the next test
+      await vi.waitFor(() => expect(api.suggestRoutes).toHaveBeenCalledOnce());
+    });
+
+    it('reads the trace picked in the tracker activities through the map', async () => {
+      const edition = await open(outing(null));
+      const picker = () => edition.wrapper.findComponent({ name: 'OutingTracePicker' });
+      await vi.waitFor(() => expect(picker().exists()).toBe(true));
+
+      picker().vm.$emit('pick', { activity, geometry: { type: 'LineString' } });
+
+      expect(edition.setGeometry).toHaveBeenCalledWith({ type: 'LineString' }, activity);
+    });
   });
 
   it('does not draw the proposed routes on the map', async () => {

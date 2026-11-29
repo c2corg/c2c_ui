@@ -54,8 +54,7 @@
               geom-detail-editable
               ref="mapInput"
               @move="updateBbox"
-              @activities="prefillActivities"
-              @replace="giveBackTrackerPick"
+              @track="fillFromTrack"
               :initial-extent="initialExtent"
             />
           </div>
@@ -353,10 +352,10 @@ import type { Activity, Geometry } from '@/js/apis/tracking-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { CONFIDENT_FIT } from '@/js/geo/locate-images';
 import { hasTimedTrack, locateOutingImages } from '@/js/locate-outing-images';
+import { OutingFill, trackFacts, type TrackTimes } from '@/js/outing-fill';
 import { notify, toast } from '@/js/toast';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { OFFLINE_MODE } from '@/pwa/offline-store';
-import { giveBackTracePick, readTracePick, writeTracePick, type TracePick } from '@/pwa/outing-trace-pick';
 import { useOfflineStore } from '@/stores/offline';
 
 const { $documentUtils, $dateUtils, $user, $gettext, $language } = useGlobalProperties();
@@ -422,27 +421,49 @@ function saveWithoutRoute() {
   );
 }
 
-// the tracker activity whose trace is in the form, as long as it is (src/pwa/outing-trace-pick.ts)
-const trackerPick = ref<(TracePick & { geom?: string | null }) | null>(null);
+// the fields filled for the user (src/js/outing-fill.ts): by the links that opened the form, the routes, the track
+let fill: OutingFill | null = null;
+
+// the tracker activity whose trace is in the form, as long as it is
+const trackerPick = ref<{ id: number; geom?: string | null } | null>(null);
 const pickedActivityId = computed(() => {
   const geom = document.value?.geometry?.geom_detail;
   return geom && trackerPick.value?.geom === geom ? trackerPick.value.id : null;
 });
 
-async function useTrackerActivity({ activity, geometry }: { activity: Activity; geometry: Geometry }) {
-  const doc = document.value!;
-  if (doc.geometry?.geom_detail) {
-    // through null, as clearing it: the previous pick gives back what it wrote
-    doc.geometry.geom = null;
-    doc.geometry.geom_detail = null;
-    await nextTick();
+// the trace picker: the track of a tracker activity
+function useTrackerActivity({ activity, geometry }: { activity: Activity; geometry: Geometry }) {
+  mapInput.value!.setGeometry(geometry, activity);
+}
+
+// the days follow the dates filled or given back
+function followDays(fields: string[]) {
+  if (fields.includes('date_start') || fields.includes('date_end')) {
+    const doc = document.value!;
+    showBothDates.value = !!doc.date_end && doc.date_start !== doc.date_end;
   }
-  const day = $dateUtils.toLocalizedString(activity.date, 'YYYY-MM-DD');
-  const pick = readTracePick(doc, activity, day, showBothDates.value);
-  mapInput.value!.setGeometry(geometry);
-  showBothDates.value = false;
-  writeTracePick(pick);
-  trackerPick.value = { ...pick, geom: doc.geometry?.geom_detail };
+}
+
+// a whole new track (a GPS file, a tracker activity, through the map or the trace picker): what the previous one
+// filled goes back, then it fills the days, figures and activities the user did not enter
+function fillFromTrack({ activity, ...times }: TrackTimes & { activity: Activity | null }) {
+  const doc = document.value!;
+  fill ??= new OutingFill(doc);
+  const givenBack = fill.giveBack('track');
+  const facts = trackFacts(doc.geometry?.geom_detail, times, activity, (date) =>
+    $dateUtils.toLocalizedString(date, 'YYYY-MM-DD')
+  );
+  followDays([...givenBack, ...fill.write('track', facts)]);
+  trackerPick.value = activity ? { id: activity.id, geom: doc.geometry?.geom_detail } : null;
+}
+
+// the properties of a linked route, where empty: remembered as filled, a track replaces them
+function propagateRoute(doc: C2cDocument, route: C2cDocument) {
+  const before = fill?.snapshot();
+  $documentUtils.propagateProperties(doc, route);
+  if (before) {
+    fill!.record('route', before);
+  }
 }
 
 const routes = () => document.value!.associations!.routes!;
@@ -486,6 +507,11 @@ async function loadRecentPartners(): Promise<C2cDocument[]> {
 let loadedTrack: string | null | undefined;
 
 function afterLoad() {
+  fill = new OutingFill(document.value!);
+  // a new outing: what the links that opened the form gave (routes, activities) was filled, not entered
+  if (mode.value === 'add' && !draftId.value) {
+    fill.record('prefill', Object.fromEntries(Object.keys(fill.snapshot()).map((field) => [field, null])));
+  }
   loadedTrack = document.value!.geometry?.geom_detail;
   showBothDates.value = document.value!.date_start !== document.value!.date_end;
   // on creation, the user is already a participant
@@ -511,14 +537,6 @@ async function fitMapToDocuments() {
   moveMap((await mapInput.value!.fitMapToDocuments()) as number[], false);
 }
 
-// the activities of the tracking device activity whose track is used, unless already chosen
-function prefillActivities(activities: string[]) {
-  const doc = document.value!;
-  if (!doc.activities?.length) {
-    doc.activities = [...activities] as typeof doc.activities;
-  }
-}
-
 function changeRouteAssociation(addRoute: boolean, route: C2cDocument) {
   // Adding a route still present, or removing a route not present?
   if ((!addRoute && !routeIsAssociated(route.document_id!)) || (addRoute && routeIsAssociated(route.document_id!))) {
@@ -533,12 +551,12 @@ function changeRouteAssociation(addRoute: boolean, route: C2cDocument) {
     if (routes().length === 1) {
       nextTick(async () => {
         // for first association, force the localization to be the route localization
-        $documentUtils.propagateProperties(doc, route);
+        propagateRoute(doc, route);
         // the search follows the map
         await fitMapToDocuments();
       });
     } else {
-      $documentUtils.propagateProperties(doc, route);
+      propagateRoute(doc, route);
     }
   } else {
     doc.associations!.routes = routes().filter((r) => r.document_id !== route.document_id);
@@ -599,20 +617,15 @@ function getCurrentDateString() {
 
 watch(showBothDates, handleDates);
 
-// the picked trace cleared, or replaced by another track (a GPS file, another activity): the date and figures it
-// wrote go back, where not edited since, and the linked routes fill what is empty again. Not for an edit of the
-// trace on the map: it is still the outing of that activity
-function giveBackTrackerPick() {
-  const pick = trackerPick.value;
-  if (!pick) {
+// the track removed: what it filled goes back where not edited since, and the linked routes fill what is empty again
+function giveBackTrack() {
+  const doc = document.value;
+  if (!fill || !doc) {
     return;
   }
-  const doc = document.value;
-  if (doc === pick.doc) {
-    showBothDates.value = giveBackTracePick(pick, showBothDates.value);
-    for (const route of routes()) {
-      $documentUtils.propagateProperties(doc!, route);
-    }
+  followDays(fill.giveBack('track'));
+  for (const route of routes()) {
+    propagateRoute(doc, route);
   }
   trackerPick.value = null;
 }
@@ -625,7 +638,7 @@ watch(
       return;
     }
     if (!to) {
-      giveBackTrackerPick();
+      giveBackTrack();
     }
     suggest(to);
     if (from === null && to) {

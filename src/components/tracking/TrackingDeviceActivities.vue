@@ -34,7 +34,7 @@ import trackingService, { type Activity } from '@/js/apis/tracking-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { toast } from '@/js/toast';
 
-const emit = defineEmits(['geojson']);
+const emit = defineEmits<{ geojson: [geometry: unknown, activity: Activity] }>();
 
 const { $gettext, $user } = useGlobalProperties();
 
@@ -61,7 +61,7 @@ function fetch(activity: Activity) {
     .getActivityGeometry($user.id!, activity.id)
     .then(
       ({ data }) => {
-        emit('geojson', data, activity.c2cActivities ?? []);
+        emit('geojson', data, activity);
       },
       () => {
         toast({

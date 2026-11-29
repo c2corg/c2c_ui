@@ -34,6 +34,7 @@ export function mountEdition(view: Component, documentType: string, errors: unkn
       promise,
       fields,
       saving: ref(false),
+      draftId: ref(null),
       modified: ref(false),
       mode: computed(() => 'add'),
       documentType: computed(() => documentType),
@@ -76,7 +77,7 @@ export function mountEdition(view: Component, documentType: string, errors: unkn
           $user: { isModerator: false, id: 7 },
           $language: language,
           $filters: { uppercaseFirstLetter: (text: string) => text },
-          $dateUtils: { toLocalizedString: () => '2026-10-29' },
+          $dateUtils: { toLocalizedString: (date: Date | string) => new Date(date).toISOString().slice(0, 10) },
           $documentUtils: {
             getDocumentsBbox: () => null,
             getDocumentTitle: (doc: C2cDocument) => String(doc.document_id),
