@@ -55,9 +55,9 @@
           <p v-if="image.last_unlink" class="is-size-7 has-text-grey mt-1">
             <span v-translate>Unlinked from</span>
             <icon-document :document-type="letterToDocumentType[image.last_unlink.document_type]" fixed-width />
-            <router-link :to="documentRoute(image.last_unlink.document_type, image.last_unlink.document_id)"
-              >#{{ image.last_unlink.document_id }}</router-link
-            >
+            <router-link :to="documentRoute(image.last_unlink.document_type, image.last_unlink.document_id)">{{
+              fullTitle(image.last_unlink)
+            }}</router-link>
             <template v-if="image.last_unlink.by">
               <span v-translate>by</span> <contributor-link :contributor="image.last_unlink.by" /></template
             ><span>, {{ $dateUtils.toLocalizedString(image.last_unlink.at, 'll') }}</span>
@@ -67,7 +67,7 @@
             <p v-for="document of image.embedded_in" :key="document.document_id" class="embedded-in is-clipped">
               <icon-document :document-type="letterToDocumentType[document.document_type]" fixed-width />
               <router-link :to="documentRoute(document.document_type, document.document_id, document.langs[0])">
-                {{ document.title || '#' + document.document_id }}
+                {{ fullTitle(document) }}
               </router-link>
               <span v-for="lang of document.langs" :key="lang" class="tag is-white ml-1">{{ lang }}</span>
             </p>
@@ -77,7 +77,7 @@
             <p v-for="document of image.linked_from" :key="document.document_id" class="embedded-in is-clipped">
               <icon-document :document-type="letterToDocumentType[document.document_type]" fixed-width />
               <router-link :to="documentRoute(document.document_type, document.document_id, document.langs[0])">
-                {{ document.title || '#' + document.document_id }}
+                {{ fullTitle(document) }}
               </router-link>
               <span v-for="lang of document.langs" :key="lang" class="tag is-white ml-1">{{ lang }}</span>
             </p>
@@ -155,6 +155,12 @@ const deleting = reactive(new Set<number>());
 const deleteError = ref<number | null>(null);
 
 /** Shown in a text, or linked from one: used, to link again rather than delete */
+// the title of a document, after the main waypoint of a route (as everywhere else), or its id
+const fullTitle = (document: { document_id: number; title?: string | null; title_prefix?: string | null }) =>
+  document.title
+    ? (document.title_prefix ? document.title_prefix + ' : ' : '') + document.title
+    : '#' + document.document_id;
+
 const isUsed = (image: OrphanImage) => !!(image.embedded_in?.length || image.linked_from?.length);
 
 function load(offset: number): ApiData {
