@@ -37,6 +37,7 @@
     v-else-if="field.type == 'markdown'"
     v-show="visible"
     :placeholder="placeholder"
+    :images="document.associations?.images ?? []"
     v-model="object[field.name]"
   />
 

@@ -25,9 +25,21 @@
 
         <span>&nbsp;</span>
 
-        <editor-button icon="image" :disabled="preview" @click="handleImage" :tooltip="$gettext('Insert image')" />
+        <editor-button
+          icon="image"
+          :disabled="preview"
+          :class="{ 'is-selected': panel === 'image' }"
+          @click="togglePanel('image')"
+          :tooltip="$gettext('Insert image')"
+        />
         <editor-button icon="link" :disabled="preview" @click="handleLink" :tooltip="$gettext('Insert link')" />
-        <editor-button icon="grin" :disabled="preview" @click="handleEmoji" :tooltip="$gettext('Insert emoji')" />
+        <editor-button
+          icon="grin"
+          :disabled="preview"
+          :class="{ 'is-selected': panel === 'emoji' }"
+          @click="togglePanel('emoji')"
+          :tooltip="$gettext('Insert emoji')"
+        />
 
         <span>&nbsp;</span>
 
@@ -49,6 +61,55 @@
           :text="preview ? $gettext('Back to code') : $gettext('Preview')"
           @click="preview = !preview"
         />
+      </div>
+    </div>
+
+    <!-- the images of the document: a click inserts one, with its id -->
+    <div v-if="panel === 'image' && !preview" class="helper-panel">
+      <div v-if="images.length !== 0" class="choices">
+        <button
+          v-for="image of images"
+          :key="image.document_id"
+          type="button"
+          class="image-choice"
+          :title="imageTitle(image)"
+          @click="insertImage(image)"
+        >
+          <thumbnail :img="image" size="SI" :alt="imageTitle(image)" loading="lazy" />
+        </button>
+      </div>
+      <p v-else class="note">
+        {{ $gettext('This document has no image yet. Add them from its page (“Add images”), then insert them here.') }}
+      </p>
+      <button type="button" class="button is-small is-text" @click="insertImage(null)">
+        {{ $gettext('An image of another document: insert the code, then put its number') }}
+      </button>
+    </div>
+
+    <div v-if="panel === 'emoji' && !preview" class="helper-panel">
+      <div class="choices">
+        <button
+          v-for="(codePoint, name) of smileys"
+          :key="name"
+          type="button"
+          class="emoji-choice"
+          :title="`:${name}:`"
+          @click="insertEmoji(name)"
+        >
+          {{ toCharacter(codePoint) }}
+        </button>
+      </div>
+      <div class="choices">
+        <button
+          v-for="activity of activities"
+          :key="activity"
+          type="button"
+          class="emoji-choice"
+          :title="`:${activity}:`"
+          @click="insertEmoji(activity)"
+        >
+          <icon-activity :activity="activity" />
+        </button>
       </div>
     </div>
 
@@ -78,14 +139,19 @@
 </template>
 
 <script setup lang="ts">
-import { computed, markRaw, onMounted, ref, useTemplateRef, watch } from 'vue';
+import { computed, markRaw, onMounted, ref, useTemplateRef, watch, type PropType } from 'vue';
 
 import EditorButton from './EditorButton.vue';
 import LinkHelper from './LinkHelper.vue';
+import { activities, smileys, toCharacter } from './emojis';
 import Selection from './selection';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import cooker from '@/js/cooker';
+import type { Image } from '@/js/image-urls';
+
+// an image document associated to the edited one: its title is the legend
+type EditorImage = Image & { locales?: { title?: string | null }[] };
 
 const props = defineProps({
   modelValue: {
@@ -96,6 +162,11 @@ const props = defineProps({
     type: String,
     default: undefined,
   },
+  // the images of the edited document, offered by the image button
+  images: {
+    type: Array as PropType<EditorImage[]>,
+    default: () => [],
+  },
 });
 
 const emit = defineEmits(['update:modelValue']);
@@ -105,6 +176,8 @@ const { $gettext } = useGlobalProperties();
 const focus = ref(false);
 const preview = ref(false);
 const fullScreen = ref(false);
+// the helper open under the buttons
+const panel = ref<'image' | 'emoji' | null>(null);
 const cookerPromise = ref<ReturnType<typeof cooker.cook> & { loading?: boolean; error?: unknown }>(
   {} as ReturnType<typeof cooker.cook>
 );
@@ -216,15 +289,32 @@ function insertLink(chunk: string, url: string) {
   focusTextarea();
 }
 
-function handleImage() {
+function togglePanel(name: 'image' | 'emoji') {
+  panel.value = panel.value === name ? null : name;
+}
+
+const imageTitle = (image: EditorImage) => image.locales?.[0]?.title || '';
+
+// an image of the document: its title as the legend, the cursor after it. Without one, the code with the id to put,
+// selected
+function insertImage(image: EditorImage | null) {
+  panel.value = null;
   selection.set(selection.start, selection.start);
-  selection.setText('IMAGE_ID', '\n\n[img=', ' right]Legend[/img]\n\n');
+  if (image) {
+    const legend = imageTitle(image) || $gettext('Legend');
+    selection.setText(`[img=${image.document_id} right]${legend}[/img]`, '\n\n', '\n\n');
+    selection.set(selection.end + 2);
+  } else {
+    selection.setText('IMAGE_ID', '\n\n[img=', ` right]${$gettext('Legend')}[/img]\n\n`);
+  }
   focusTextarea();
 }
 
-function handleEmoji() {
+function insertEmoji(name: string) {
+  panel.value = null;
   selection.set(selection.start, selection.start);
-  selection.setText('smile', ':', ':');
+  selection.setText(`:${name}:`);
+  selection.set(selection.end);
   focusTextarea();
 }
 
@@ -283,6 +373,56 @@ function handleQuote() {
 
   .buttons {
     margin: 0;
+  }
+
+  .helper-panel {
+    padding: 0.5rem;
+    background: var(--c2c-grey-lightest);
+    border-bottom: 1px dashed lightgrey;
+
+    .choices {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem;
+      margin-bottom: 0.25rem;
+    }
+
+    .image-choice {
+      padding: 0;
+      border: 2px solid transparent;
+      background: none;
+      cursor: pointer;
+
+      &:hover {
+        border-color: var(--c2c-color-base-c2c);
+      }
+
+      :deep(img) {
+        display: block;
+        height: 5rem;
+        width: auto;
+      }
+    }
+
+    .emoji-choice {
+      font-size: 1.25rem;
+      line-height: 1;
+      padding: 0.25rem;
+      border: 1px solid transparent;
+      border-radius: 3px;
+      background: none;
+      cursor: pointer;
+
+      &:hover {
+        border-color: lightgrey;
+        background: white;
+      }
+    }
+
+    .note {
+      font-size: 0.875rem;
+      margin-bottom: 0.25rem;
+    }
   }
 
   .markdown-editor-content {
