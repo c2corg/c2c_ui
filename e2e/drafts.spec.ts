@@ -41,15 +41,21 @@ const writeDrafts = (page: Page, drafts: unknown[]) =>
     [KEY, drafts] as const
   );
 
+// a page whose requests are all answered: leaving one while its requests run fails the test (fixtures.ts)
+async function openQuietly(page: Page, path: string) {
+  await page.goto(path);
+  await page.waitForLoadState('networkidle');
+}
+
 test.describe('signed in', () => {
   test.use({ loggedIn: true });
 
   test('a partial outing is kept as a draft, continued, proposed again, then deleted', async ({ page, data }) => {
-    await page.goto('/');
+    await openQuietly(page, '/drafts');
     await writeDrafts(page, []);
 
     // only a date and an activity: the form keeps it without asking for the rest
-    await page.goto('/outings/add/fr');
+    await openQuietly(page, '/outings/add/fr');
     const dates = page.locator('input[type=date]');
     await dates.first().fill('2026-11-28');
     await page.getByText('Randonnée / Trail').first().click();
@@ -80,11 +86,11 @@ test.describe('signed in', () => {
     expect(draft!.missing).not.toContain('title');
 
     // a new outing from nowhere proposes it
-    await page.goto('/outings/add/fr');
+    await openQuietly(page, '/outings/add/fr');
     await expect(page.locator('.drafts-proposal')).toContainText('Brouillon e2e');
 
     // from a route's page: the draft without a route is continued with that route
-    await page.goto(`/outings/add/fr?r=${data.route}`);
+    await openQuietly(page, `/outings/add/fr?r=${data.route}`);
     await page.locator('.drafts-proposal a.button').click();
     await expect(page).toHaveURL(new RegExp(`draft=${draft!.id}.*r=${data.route}`));
     await page.locator('.keep-on-phone button').click();
@@ -106,7 +112,7 @@ test.describe('signed in', () => {
 });
 
 test('signed out, the drafts page says drafts wait on the device for their author', async ({ page }) => {
-  await page.goto('/');
+  await openQuietly(page, '/drafts');
   await writeDrafts(page, [
     {
       id: 'pending_e2e',
@@ -125,7 +131,7 @@ test('signed out, the drafts page says drafts wait on the device for their autho
     },
   ]);
 
-  await page.goto('/drafts');
+  await openQuietly(page, '/drafts');
   await expect(page.locator('.drafts-view')).toContainText('1');
   await expect(page.locator('.draft')).toHaveCount(0);
   expect(await page.locator('.drafts-view').textContent()).not.toContain('Autre compte');
