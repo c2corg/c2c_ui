@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
 
 import legacy from '@vitejs/plugin-legacy';
@@ -259,6 +260,16 @@ function htmlConfig(): Plugin {
   };
 }
 
+// The folder of the build, as resolved (vite build --outDir, the e2e tests' dist-e2e): the service worker's list of
+// files is read from its index.html
+let outDir = fileURLToPath(new URL('./dist', import.meta.url));
+const rememberOutDir: Plugin = {
+  name: 'c2c-remember-out-dir',
+  configResolved(resolved) {
+    outDir = resolve(resolved.root, resolved.build.outDir);
+  },
+};
+
 export default defineConfig({
   base,
 
@@ -294,6 +305,7 @@ export default defineConfig({
     }),
     // The app, installable on a phone: web manifest, and the service worker (src/pwa/service-worker.ts) given the list
     // of the files to keep for starting without a network. Registered by src/pwa/register-service-worker.ts
+    rememberOutDir,
     VitePWA({
       strategies: 'injectManifest',
       srcDir: 'src/pwa',
@@ -326,7 +338,7 @@ export default defineConfig({
         globPatterns: ['assets/*.{js,css}'],
         manifestTransforms: [
           async (entries) => {
-            const html = await readFile(fileURLToPath(new URL('./dist/index.html', import.meta.url)), 'utf8');
+            const html = await readFile(resolve(outDir, 'index.html'), 'utf8');
             return { manifest: entries.filter((entry) => html.includes(entry.url)), warnings: [] };
           },
         ],
