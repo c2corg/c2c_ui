@@ -11,7 +11,8 @@ export function shortRating(document: C2cDocument): string {
   // rock: the hardest move, and the hardest one that can't be avoided (6c>5a); a boulder's grade is in upper case
   const free =
     document.climbing_outdoor_type === 'bloc' ? document.rock_free_rating?.toUpperCase() : document.rock_free_rating;
-  const required = document.rock_required_rating;
+  // 4b>4b is shown as 4b: the full ratings, on the route page, keep it
+  const required = document.rock_required_rating === document.rock_free_rating ? null : document.rock_required_rating;
   if (free || required) {
     parts.push(`${free ?? ''}${required ? `>${required}` : ''}`);
   }

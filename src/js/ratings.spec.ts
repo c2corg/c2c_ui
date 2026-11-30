@@ -37,6 +37,10 @@ describe('shortRating', () => {
     expect(shortRating({ labande_global_rating: 'PD+' })).toBe('PD+');
   });
 
+  it('drops a required rock rating equal to the free one', () => {
+    expect(shortRating({ global_rating: 'PD+', rock_free_rating: '4b', rock_required_rating: '4b' })).toBe('PD+ 4b');
+  });
+
   it('joins the ratings of several activities', () => {
     expect(shortRating({ ski_rating: '3.1', labande_ski_rating: 'S3', hiking_rating: 'T5' })).toBe('3.1 / S3 T5');
   });
