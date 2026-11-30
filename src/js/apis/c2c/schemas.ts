@@ -770,6 +770,78 @@ export const brokenLinksPage = z.object({
   links: z.array(brokenLink),
 });
 
+// GET /documents/external-links: the links to other sites of the collaborative documents, as the link checker of the
+// API found them, by host (moderators). By default the ones that need a look
+export const EXTERNAL_LINK_STATUSES = [
+  'dead',
+  'failing',
+  'parked',
+  'suspect',
+  'offsite',
+  'moved',
+  'blocked',
+  'ok',
+  'unchecked',
+] as const;
+export type ExternalLinkStatus = (typeof EXTERNAL_LINK_STATUSES)[number];
+// the statuses of the list: 'gone' too, a link a moderator said is not the right page any more
+export const EXTERNAL_LINK_FILTERS = ['gone', ...EXTERNAL_LINK_STATUSES] as const;
+export type ExternalLinkFilter = (typeof EXTERNAL_LINK_FILTERS)[number];
+
+const externalLinkDocument = z.object({
+  document_id: z.number(),
+  document_type: z.string(),
+  title: z.nullable(z.string()),
+  title_prefix: z.nullish(z.string()),
+  langs: z.array(z.string()),
+});
+
+const externalLink = z.object({
+  url: z.string(),
+  host: z.string(),
+  // 'trusted': its links are genuine
+  host_review: z.nullable(z.string()),
+  status: z.enum(EXTERNAL_LINK_STATUSES),
+  http_status: z.nullable(z.number()),
+  // the kind of error: dns, tls, refused, timeout, private, home (sent to the home page), login (to a login page)...
+  error: z.nullable(z.string()),
+  // where the redirections led
+  final_url: z.nullable(z.string()),
+  first_title: z.nullable(z.string()),
+  last_title: z.nullable(z.string()),
+  failures: z.number(),
+  first_failure_at: z.nullable(z.string()),
+  last_ok_at: z.nullable(z.string()),
+  last_checked_at: z.nullable(z.string()),
+  next_check_at: z.nullable(z.string()),
+  // by a moderator: 'genuine', 'gone' (not the right page any more) or 'taken_over'; when, by whom
+  review: z.nullable(z.string()),
+  reviewed_at: z.nullable(z.string()),
+  reviewed_by: z.nullish(deletedDocumentUser),
+  // a site the checker cannot read (it refuses robots): its links are checked by hand
+  host_uncheckable: z.nullish(z.boolean()),
+  // of such a site: never checked by hand, or more than a year ago
+  hand_check_due: z.nullish(z.boolean()),
+  documents_count: z.number(),
+  documents: z.array(externalLinkDocument),
+});
+
+export type ExternalLink = z.input<typeof externalLink>;
+
+export const externalLinksPage = z.object({
+  total: z.number(),
+  counts: z.record(z.string(), z.number()),
+  // the links to check by hand (of the site and search asked)
+  hand_checks: z.nullish(z.number()),
+  links: z.array(externalLink),
+});
+
+export type ExternalLinkReview = 'genuine' | 'gone' | 'taken_over';
+
+export const externalLinkReview = z.object({ url: z.string(), review: z.nullable(z.string()) });
+export const externalHostReview = z.object({ host: z.string(), review: z.nullable(z.string()) });
+export const externalLinkRecheck = z.object({ url: z.string(), next_check_at: z.nullable(z.string()) });
+
 // GET /images/duplicates: the sets of images with the same file (size, dimensions, EXIF date), the last uploaded
 // first (moderators)
 const duplicateImageLink = z.object({
