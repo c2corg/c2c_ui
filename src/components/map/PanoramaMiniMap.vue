@@ -97,6 +97,10 @@ onMounted(() => {
     return;
   }
   map.touchZoomRotate.disableRotation();
+  map.once('load', () => {
+    styleLoaded = true;
+    showLayer();
+  });
   // choosing a point: the point of now stays drawn (the view from it), the centre is the new one
   if (props.picker) return;
   marker = new Marker({ color: COLOR, draggable: true }).setLngLat([props.lon, props.lat]).addTo(map);
@@ -129,21 +133,19 @@ watch(
   () => (map?.getSource('view') as GeoJSONSource | undefined)?.setData(viewWedge())
 );
 
-// another base layer chosen meanwhile (the map of the page goes back in the history): its tiles
-watch(
-  () => props.layer,
-  (layer) => {
-    const replace = () => {
-      if (!map) return;
-      map.removeLayer('base');
-      map.removeSource('base');
-      map.addSource('base', rasterSource(layer));
-      map.addLayer({ id: 'base', type: 'raster', source: 'base' }, 'view');
-    };
-    if (map?.isStyleLoaded()) replace();
-    else map?.once('load', replace);
-  }
-);
+// another base layer chosen meanwhile (the map of the page goes back in the history): its tiles, once the style is
+// loaded (`load` comes once; `isStyleLoaded()` is also false while tiles load, it cannot tell)
+let styleLoaded = false;
+let shownLayer: MapLayer = props.layer;
+function showLayer() {
+  if (!map || !styleLoaded || shownLayer === props.layer) return;
+  shownLayer = props.layer;
+  map.removeLayer('base');
+  map.removeSource('base');
+  map.addSource('base', rasterSource(props.layer));
+  map.addLayer({ id: 'base', type: 'raster', source: 'base' }, 'view');
+}
+watch(() => props.layer, showLayer);
 
 onBeforeUnmount(() => map?.remove());
 </script>
