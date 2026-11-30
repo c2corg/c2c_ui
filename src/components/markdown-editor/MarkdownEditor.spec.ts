@@ -48,6 +48,21 @@ describe('MarkdownEditor', () => {
     expect(textarea.value).toBe('Other text');
   });
 
+  it('gives its text while it is typed, the caret staying where it is when the parent gives it back', async () => {
+    const wrapper = mountEditor('Avant');
+    const textarea = wrapper.get('textarea').element as HTMLTextAreaElement;
+
+    textarea.value = 'Avant, tapé';
+    textarea.setSelectionRange(3, 3);
+    await wrapper.get('textarea').trigger('input');
+    expect(wrapper.emitted('update:modelValue')).toEqual([['Avant, tapé']]);
+
+    // v-model: the same text back
+    await wrapper.setProps({ modelValue: 'Avant, tapé' });
+    expect(textarea.selectionStart).toBe(3);
+    wrapper.unmount();
+  });
+
   it('puts the selected text in bold, then back', async () => {
     const wrapper = mountEditor('a bold word');
     const textarea = wrapper.find('textarea').element;

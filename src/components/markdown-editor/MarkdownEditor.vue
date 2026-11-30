@@ -57,6 +57,7 @@
         ref="textarea"
         class="textarea"
         :placeholder="placeholder"
+        @input="onInput"
         @change="onInput"
         @focus="focus = true"
         @blur="focus = false"
@@ -121,8 +122,11 @@ const cooked = computed(() => {
   return cookerPromise.value.loading ? '<em>Loading...</em>' : (cookerPromise.value.response?.data.value as string);
 });
 
+// the textarea may be gone: a focused one removed with its form (back button) still fires change
 function onInput() {
-  emit('update:modelValue', textarea.value!.value);
+  if (textarea.value) {
+    emit('update:modelValue', textarea.value.value);
+  }
 }
 
 watch(preview, () => {
@@ -133,10 +137,13 @@ watch(preview, () => {
   cookerPromise.value = cooker.cook({ value: props.modelValue });
 });
 
+// the value given back by the parent for each typed key is the one already there: set again, the caret would jump
 watch(
   () => props.modelValue,
   () => {
-    textarea.value!.value = props.modelValue;
+    if (textarea.value!.value !== props.modelValue) {
+      textarea.value!.value = props.modelValue;
+    }
   }
 );
 

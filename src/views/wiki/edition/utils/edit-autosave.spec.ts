@@ -108,21 +108,31 @@ describe('useEditAutosave', () => {
     expect(stored.has(KEY)).toBe(false);
   });
 
-  it('writes at once when the form is left, with the text of the field still being typed in', async () => {
-    const { wrapper, router } = await mountForm();
+  it('writes at once when the form is left, without waiting for the delay', async () => {
+    const { router } = await mountForm();
     await load(route());
-    // the field gives its text on change only, as MarkdownEditor.vue; browsers fire change on blur, jsdom does not:
-    // its blur stands for it (e2e/autosave.spec.ts checks the browser's)
-    const field = wrapper.get('textarea').element as HTMLTextAreaElement;
-    field.addEventListener('blur', () => (data.value!.locales![0]!.description = field.value));
-    field.focus();
-    field.value = 'Tapé sans quitter le champ';
-    field.dispatchEvent(new Event('input'));
+    data.value!.locales![0]!.description = 'Tapé juste avant de partir';
+    await nextTick();
 
     await router.push('/elsewhere');
     await flushPromises();
 
-    expect(stored.get(KEY)?.document.locales![0]!.description).toBe('Tapé sans quitter le champ');
+    expect(stored.get(KEY)?.document.locales![0]!.description).toBe('Tapé juste avant de partir');
+  });
+
+  it('writes each document under its own key when the form goes from one to another', async () => {
+    await mountForm();
+    await load(route());
+    data.value!.locales![0]!.description = 'Changement de A';
+    await nextTick();
+
+    // another route in the same form, before the write of the first one
+    key.value = 'autosave:7:route:13:fr';
+    await load({ ...route(), document_id: 13, locales: [{ lang: 'fr', version: 1, title: 'B', description: 'B' }] });
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY * 2);
+
+    expect(stored.get(KEY)?.document.locales![0]!.description).toBe('Changement de A');
+    expect(stored.has('autosave:7:route:13:fr')).toBe(false);
   });
 
   it('offers a copy kept, restores it on the versions of the document as loaded, or discards it', async () => {

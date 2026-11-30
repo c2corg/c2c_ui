@@ -61,8 +61,10 @@ function applyCopy(doc: C2cDocument, copy: C2cDocument) {
 export function useEditAutosave(document: ComputedRef<C2cDocument | null | undefined>, key: () => string | null) {
   const offer = ref<AutosaveOffer | null>(null);
   // the edition under way: its key, the document as loaded, and the copy offered
-  // dirty: changed since, back to as loaded or not
+  // doc: the document edited, written under its own key even once the form shows another one. dirty: changed since,
+  // back to as loaded or not
   let current: {
+    doc: C2cDocument;
     key: string;
     baseline: string;
     version: number | null;
@@ -73,11 +75,10 @@ export function useEditAutosave(document: ComputedRef<C2cDocument | null | undef
 
   function write() {
     timer = null;
-    const doc = document.value;
-    if (!current || !doc) {
+    if (!current) {
       return;
     }
-    const text = snapshot(doc);
+    const text = snapshot(current.doc);
     const { key: target, baseline, version, dirty } = current;
     if (text !== baseline) {
       writeAutosave(target, { savedAt: Date.now(), version, document: JSON.parse(text) as C2cDocument }).catch(
@@ -89,16 +90,11 @@ export function useEditAutosave(document: ComputedRef<C2cDocument | null | undef
     }
   }
 
-  // written now, the form being left or the tab hidden. The field being typed in gives its text on change only
-  // (MarkdownEditor.vue): blurred first, a phone's back button or a closed app keeps what was typed
+  // written now, the form being left or the tab hidden: a phone's back button or a closed app keeps what was typed
   function flush() {
     if (timer) {
       clearTimeout(timer);
       timer = null;
-    }
-    const focused = window.document.activeElement;
-    if (focused instanceof HTMLTextAreaElement || focused instanceof HTMLInputElement) {
-      focused.blur();
     }
     write();
   }
@@ -119,7 +115,7 @@ export function useEditAutosave(document: ComputedRef<C2cDocument | null | undef
     if (document.value !== doc) {
       return;
     }
-    current = { key: target, baseline: snapshot(doc), version: doc.version ?? null, copy: null, dirty: false };
+    current = { doc, key: target, baseline: snapshot(doc), version: doc.version ?? null, copy: null, dirty: false };
     const kept = await readAutosave(target).catch(() => null);
     if (!kept || current?.key !== target || snapshot(kept.document) === current.baseline) {
       return;
