@@ -481,7 +481,7 @@ function drawPeaks(context: CanvasRenderingContext2D) {
     const label = `${title}${elevation}`;
     text(context, label, 0, 0, peak.type === 'summit' ? colors.value.text : colors.value.pass);
     context.restore();
-    placed.push({ id: peak.id, x: peak.x, top, peakY: peak.y, width: context.measureText(label).width });
+    placed.push({ id: peak.id, x: peak.x, top, width: context.measureText(label).width });
   }
 }
 
@@ -554,7 +554,7 @@ function onPointerCancel(event: PointerEvent) {
   tap = false;
 }
 
-// the name under (x, y), in pixels of the canvas: its text or its line
+// the name under (x, y), in pixels of the canvas: its text, not its line
 const labelAt = (x: number, y: number) =>
   placed.find((label) =>
     labelHit(label, x, y, { slant: LABEL_SLANT, gap: px(4), height: px(LABEL_SIZE), margin: px(LABEL_MARGIN) })

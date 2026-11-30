@@ -119,8 +119,8 @@ describe('peak names', () => {
 });
 
 describe('name hit', () => {
-  // a name 100 px long, its line from the summit at y 300 up to 200, slanted 60° up to the right
-  const label = { id: 1, x: 100, top: 200, peakY: 300, width: 100 };
+  // a name 100 px long over its line up to y 200, slanted 60° up to the right
+  const label = { id: 1, x: 100, top: 200, width: 100 };
   const options = { slant: 60 * RAD, gap: 4, height: 13, margin: 6 };
   // a point along the baseline of the text, and above it (across, towards the top of its letters: up to the left)
   const along = (s: number, above = 0): [number, number] => [
@@ -133,8 +133,8 @@ describe('name hit', () => {
     expect(labelHit(label, ...along(50, 0), options)).toBe(true);
   });
 
-  it('is on the line down to the summit', () => {
-    expect(labelHit(label, 102, 250, options)).toBe(true);
+  it('is not on the line down to the summit', () => {
+    expect(labelHit(label, 102, 250, options)).toBe(false);
   });
 
   it('is not beside the text, nor beyond it, nor on its mirror up to the left', () => {
