@@ -45,13 +45,19 @@ test('an edit form opened and left unchanged keeps no copy', async ({ page, data
   }
 });
 
+// the path and query of the page: compared as they are, no pattern to escape
+const at = (page: Page) => {
+  const url = new URL(page.url());
+  return url.pathname + url.search;
+};
+
 // to another page within the app, as a link does: back is then the app's own navigation, as on a phone
 async function goInApp(page: Page, path: string) {
   await page.evaluate((target) => {
     window.history.pushState(window.history.state, '', target);
     window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }));
   }, path);
-  await expect(page).toHaveURL(new RegExp(`${path.replace(/[/?]/g, '\\$&')}$`));
+  await expect.poll(() => at(page)).toBe(path);
   await page.waitForLoadState('networkidle');
 }
 
@@ -71,7 +77,7 @@ test('a change left unsaved is offered back, restored, then discarded', async ({
   await description.fill('Changed, then left by mistake');
   page.once('dialog', (dialog) => dialog.accept());
   await page.goBack();
-  await expect(page).toHaveURL(new RegExp(`${QUIET}$`));
+  await expect.poll(() => at(page)).toBe(QUIET);
   await expect.poll(() => autosaveKeys(page)).toHaveLength(1);
 
   // back in the form: the copy is offered, the form shows the document as on the site until restored
@@ -85,7 +91,7 @@ test('a change left unsaved is offered back, restored, then discarded', async ({
   // left again, then discarded: no copy any more, the document as on the site
   page.once('dialog', (dialog) => dialog.accept());
   await page.goBack();
-  await expect(page).toHaveURL(new RegExp(`${QUIET}$`));
+  await expect.poll(() => at(page)).toBe(QUIET);
   await goInApp(page, path);
   await page.locator('.autosave-offer .button.is-text').click();
   await expect(page.locator('.autosave-offer')).toHaveCount(0);
