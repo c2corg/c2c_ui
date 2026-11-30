@@ -43,7 +43,14 @@ describe('panorama peaks', () => {
     expect(getAll).not.toHaveBeenCalled();
   });
 
+  it('asks the listing of the waypoints when the API made for it fails, without an answer (CORS)', async () => {
+    getMapPeaks.mockRejectedValueOnce(new Error('Network Error'));
+    getAll.mockResolvedValueOnce({ data: { documents: [waypoint(7)], total: 1 } });
+    expect((await fetchPeaks(6.35, 44.98, 'fr')).map((peak) => peak.id)).toEqual([7]);
+  });
+
   it('asks the listing of the waypoints, page after page, to an API without it', async () => {
+    getAll.mockReset();
     getMapPeaks.mockRejectedValueOnce({ response: { status: 404 } });
     getAll
       .mockResolvedValueOnce({ data: { documents: [waypoint(1), waypoint(2)], total: 700 } })

@@ -17,6 +17,7 @@ let lastId = 0;
 const pending = new Map<number, { resolve: (result: never) => void; reject: (error: Error) => void }>();
 // without a worker: the last panorama, for its peaks
 let last: Panorama | null = null;
+let lastAsked = 0;
 
 function getWorker(): Worker | null {
   if (typeof Worker === 'undefined') return null;
@@ -54,8 +55,11 @@ function ask<T>(target: Worker, request: Request): Promise<T> {
 export async function requestPanorama(options: PanoramaOptions): Promise<Panorama> {
   const target = getWorker();
   if (target) return ask<Panorama>(target, { type: 'panorama', options });
-  last = await computePanorama(options);
-  return last;
+  const asked = ++lastAsked;
+  const panorama = await computePanorama(options);
+  // an older one finishing later does not replace the newest
+  if (asked === lastAsked) last = panorama;
+  return panorama;
 }
 
 /** The peaks of `peaks` seen in the last panorama */

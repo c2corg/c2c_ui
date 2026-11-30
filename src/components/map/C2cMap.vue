@@ -2580,7 +2580,14 @@ const MapFlyover = defineAsyncComponent(loadFlyover);
 const panoramaFrom = ref<[number, number] | null>(null);
 // from a summit: from the highest terrain next to its point, often a little off the top
 const panoramaSnap = ref(false);
-const MapPanorama = defineAsyncComponent(() => import('./MapPanorama.vue'));
+// its chunk not loaded (network): the map as it was, out of the full screen or the window; asked again on the next click
+const MapPanorama = defineAsyncComponent({
+  loader: () => import('./MapPanorama.vue'),
+  onError: (_error, _retry, fail) => {
+    fail();
+    closePanorama();
+  },
+});
 // the map under the panorama: the base layer shown (the 2D one in 3D), OpenTopoMap where there is none
 const panoramaLayer = computed(() => baseLayers.find((layer) => layer.title === shownBase.value) ?? baseLayers[0]);
 

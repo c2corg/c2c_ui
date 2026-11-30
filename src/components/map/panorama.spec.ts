@@ -59,6 +59,8 @@ describe('panorama', () => {
       { id: 1, title: 'on the ridge', type: 'summit', elevation: 2000, lon: km(2), lat: LAT },
       { id: 2, title: 'behind the ridge', type: 'summit', elevation: 1500, lon: km(8), lat: LAT },
       { id: 3, title: 'in the west', type: 'pass', elevation: 1000, lon: km(-5), lat: LAT },
+      // in the corner of the box asked to the API, beyond the names
+      { id: 4, title: 'too far', type: 'summit', elevation: 4000, lon: km(-25), lat: LAT + 25_000 / 111_195 },
     ];
     const seen = await seenPeaks(panorama, peaks);
     expect(seen.map((peak) => peak.title)).toEqual(['on the ridge', 'in the west']);

@@ -1,13 +1,13 @@
 // The summits and passes of camptocamp around a point, to name in the panorama (MapPanorama.vue)
 
-import type { Peak } from './panorama';
+import { NAMES_RADIUS, type Peak } from './panorama';
 
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { fromLonLat, toLonLat } from '@/js/geo/projection';
 
-// the peaks named: up to this distance (m), at most PAGES pages of the API (the API gives 500 documents a page)
-export const PEAKS_RADIUS = 30_000;
+// the peaks named: within NAMES_RADIUS, at most PAGES pages of the listing (500 documents a page)
+export const PEAKS_RADIUS = NAMES_RADIUS;
 const PAGE = 500;
 const PAGES = 6;
 
@@ -46,8 +46,9 @@ function boxAround(lon: number, lat: number, radius: number): string {
 
 /**
  * The summits and passes within `radius` (m) of [lon, lat], their titles in `lang` when they have one: from the short
- * answer of the API made for it (one request, about ten times lighter), else from the listing of the waypoints (an API
- * without it, until it is deployed)
+ * answer of the API made for it (one request, about ten times lighter), else from the listing of the waypoints. An API
+ * without it (until it is deployed) answers 404, or nothing a browser can read: a logged in user sends a header that
+ * needs a preflight request, which an API without the route refuses (a CORS error, with no answer)
  */
 export async function fetchPeaks(lon: number, lat: number, lang: string, radius = PEAKS_RADIUS): Promise<Peak[]> {
   const bbox = boxAround(lon, lat, radius);
@@ -63,8 +64,8 @@ export async function fetchPeaks(lon: number, lat: number, lang: string, radius 
         lat: peakLat,
         title: title!,
       }));
-  } catch (error) {
-    if ((error as { response?: { status?: number } }).response?.status !== 404) throw error;
+  } catch {
+    // whatever the error: the listing, which an error of the API too would fail
   }
   return fetchPeaksFromListing(bbox, lang);
 }

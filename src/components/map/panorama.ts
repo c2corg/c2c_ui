@@ -216,6 +216,9 @@ export async function computePanorama(options: PanoramaOptions): Promise<Panoram
   };
 }
 
+/** The peaks named up to this distance (m) from the point */
+export const NAMES_RADIUS = 30_000;
+
 /** A summit or a pass to name in the panorama */
 export type Peak = { id: number; title: string; type: string; elevation: number | null; lon: number; lat: number };
 
@@ -232,6 +235,8 @@ const PEAK_ELEVATION_MARGIN = 30;
  * position and of their elevation (minus a margin).
  */
 export async function seenPeaks(panorama: Panorama, peaks: Peak[]): Promise<SeenPeak[]> {
+  // within NAMES_RADIUS: the API is asked a box, whose corners are further
+  peaks = peaks.filter((peak) => angleOf(panorama, peak.lon, peak.lat, 0).distance <= NAMES_RADIUS);
   if (!peaks.length) return [];
   // the terrain under each peak from the tiles the panorama read at its distance: no other tile (the z13 tiles of
   // 1000 peaks within 30 km were 30 MB)

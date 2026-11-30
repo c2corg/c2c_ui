@@ -10,7 +10,7 @@
 
 <script setup lang="ts">
 import type { Feature, Polygon } from 'geojson';
-import { type GeoJSONSource, Map as MapLibreMap, Marker } from 'maplibre-gl';
+import { type GeoJSONSource, Map as MapLibreMap, Marker, type RasterSourceSpecification } from 'maplibre-gl';
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import type { MapLayer } from './map-layers';
@@ -38,6 +38,18 @@ const mapElement = ref<HTMLDivElement>();
 // not reactive: Vue proxies break WebGL map objects
 let map: MapLibreMap | null = null;
 let marker: Marker | null = null;
+
+// the tiles of a base layer of the map
+function rasterSource(layer: MapLayer): RasterSourceSpecification {
+  return {
+    type: 'raster',
+    tiles: layer.tiles,
+    tileSize: layer.tileSize ?? 256,
+    maxzoom: layer.maxzoom,
+    ...(layer.minzoom !== undefined ? { minzoom: layer.minzoom } : {}),
+    ...(layer.bounds ? { bounds: layer.bounds } : {}),
+  };
+}
 
 // the wedge of the view, from the point
 function viewWedge(): Feature<Polygon> {
@@ -69,14 +81,7 @@ onMounted(() => {
       style: {
         version: 8,
         sources: {
-          base: {
-            type: 'raster',
-            tiles: layer.tiles,
-            tileSize: layer.tileSize ?? 256,
-            maxzoom: layer.maxzoom,
-            ...(layer.minzoom !== undefined ? { minzoom: layer.minzoom } : {}),
-            ...(layer.bounds ? { bounds: layer.bounds } : {}),
-          },
+          base: rasterSource(layer),
           view: { type: 'geojson', data: viewWedge() },
         },
         layers: [
@@ -122,6 +127,22 @@ watch(
 watch(
   () => [props.lon, props.lat, props.azimuth, props.field],
   () => (map?.getSource('view') as GeoJSONSource | undefined)?.setData(viewWedge())
+);
+
+// another base layer chosen meanwhile (the map of the page goes back in the history): its tiles
+watch(
+  () => props.layer,
+  (layer) => {
+    const replace = () => {
+      if (!map) return;
+      map.removeLayer('base');
+      map.removeSource('base');
+      map.addSource('base', rasterSource(layer));
+      map.addLayer({ id: 'base', type: 'raster', source: 'base' }, 'view');
+    };
+    if (map?.isStyleLoaded()) replace();
+    else map?.once('load', replace);
+  }
 );
 
 onBeforeUnmount(() => map?.remove());

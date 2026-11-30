@@ -56,7 +56,7 @@ describe('sun position', () => {
 
 describe('refraction', () => {
   it('raises the sun on the horizon by about half a degree, barely when high', () => {
-    expect(apparentAltitude(0) * DEG).toBeCloseTo(0.575, 2);
+    expect(apparentAltitude(0) * DEG).toBeCloseTo(0.483, 2);
     expect((apparentAltitude(45 / DEG) - 45 / DEG) * DEG).toBeLessThan(0.02);
   });
 });

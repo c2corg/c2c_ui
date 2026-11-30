@@ -6,7 +6,7 @@
       @pointerdown="onPointerDown"
       @pointermove="onPointerMove"
       @pointerup="onPointerUp"
-      @pointercancel="onPointerUp"
+      @pointercancel="onPointerCancel"
       @dblclick="onDoubleClick"
     />
 
@@ -14,6 +14,9 @@
       <fa-icon icon="circle-notch" spin /> {{ $gettext('Computing the panorama') }}
     </p>
     <p v-else-if="failed" class="map-panorama-status">{{ $gettext('The panorama could not be computed') }}</p>
+    <p v-else-if="namesFailed" class="map-panorama-status">
+      {{ $gettext('The names of the summits could not be loaded') }}
+    </p>
 
     <!-- wide screen: where the panorama is seen from, and what is in view, in a corner; a click or a drag of the point
          there moves it -->
@@ -198,8 +201,14 @@ const COLORS = {
 const colors = computed(() => COLORS[appSettings.effectiveTheme]);
 
 // the point seen from: moved with the small map
-const point = ref<[number, number]>([props.lon, props.lat]);
-const moveTo = (lon: number, lat: number) => (point.value = [lon, lat]);
+// (replaced, never changed in place: a shallow ref keeps the array assigned, which `snapped` compares)
+const point = shallowRef<[number, number]>([props.lon, props.lat]);
+// the point of a summit is moved to the highest terrain next to it, until the point is moved by hand
+let snapAllowed = !!props.snap;
+const moveTo = (lon: number, lat: number) => {
+  snapAllowed = false;
+  point.value = [lon, lat];
+};
 // a wide screen has the small map in a corner, a narrow one a map of the whole screen to move the point
 const WIDE = 600;
 const wide = ref(window.innerWidth >= WIDE);
@@ -237,9 +246,16 @@ const failed = ref(false);
 const panorama = shallowRef<Panorama | null>(null);
 const seen = shallowRef<SeenPeak[]>([]);
 
-const dayDate = computed(() => {
-  const [y, m, d] = day.value.split('-').map(Number);
-  return Number.isFinite(y) ? new Date(y, m - 1, d) : new Date();
+// the day of the input, the last complete one while it is being typed or emptied (an invalid date breaks the times)
+function parseDay(value: string): Date | null {
+  const [y, m, d] = value.split('-').map(Number);
+  const date = new Date(y, m - 1, d);
+  return y > 0 && Number.isFinite(date.getTime()) ? date : null;
+}
+const dayDate = shallowRef(parseDay(day.value) ?? new Date(now.getFullYear(), now.getMonth(), now.getDate()));
+watch(day, (value) => {
+  const parsed = parseDay(value);
+  if (parsed) dayDate.value = parsed;
 });
 const time = computed(
   () => new Date(dayDate.value.getFullYear(), dayDate.value.getMonth(), dayDate.value.getDate(), 0, minute.value)
@@ -249,8 +265,12 @@ const formatTime = (date: Date) => timeFormat.format(date);
 const formatDuration = (minutes: number) => `${Math.floor(minutes / 60)} h ${pad(Math.round(minutes % 60))}`;
 
 // the paths of the day, every 2 minutes, and where they cross the terrain
-const sunPath = computed(() => dayPath('sun', dayDate.value, point.value[0], point.value[1], 2));
-const moonPath = computed(() => dayPath('moon', dayDate.value, point.value[0], point.value[1], 2));
+// the sky of the point of the terrain shown (the point asked can be another one, being computed)
+const skyPoint = computed<[number, number]>(() =>
+  panorama.value ? [panorama.value.lon, panorama.value.lat] : point.value
+);
+const sunPath = computed(() => dayPath('sun', dayDate.value, skyPoint.value[0], skyPoint.value[1], 2));
+const moonPath = computed(() => dayPath('moon', dayDate.value, skyPoint.value[0], skyPoint.value[1], 2));
 const sunEdges = computed(() => (panorama.value ? skyEdges(panorama.value, sunPath.value) : null));
 const moonEdges = computed(() => (panorama.value ? skyEdges(panorama.value, moonPath.value) : null));
 const sunshine = computed(() => {
@@ -415,7 +435,7 @@ function drawBody(
     text(context, `${edge.up ? '↑' : '↓'} ${formatTime(edge.date)}`, x, y - px(10), color);
   }
 
-  const current = apparentPosition(body, time.value, point.value[0], point.value[1]);
+  const current = apparentPosition(body, time.value, skyPoint.value[0], skyPoint.value[1]);
   if (margin(current) <= 0) return;
   context.beginPath();
   context.arc(xOf(view, current.azimuth), yOf(view, current.altitude), px(body === 'sun' ? 9 : 7), 0, 2 * Math.PI);
@@ -508,11 +528,21 @@ function onWheel(event: WheelEvent) {
   zoom(event.deltaY < 0 ? 1.15 : 1 / 1.15, (event.clientX - rect.left) * ratio, (event.clientY - rect.top) * ratio);
 }
 
+// a click (or a tap) on a name: a single pointer, down and up without moving nor being cancelled
+let tap = false;
+
 function onPointerDown(event: PointerEvent) {
   canvasElement.value!.setPointerCapture(event.pointerId);
   pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  tap = pointers.size === 1;
   moved = 0;
   pinch = 0;
+}
+
+function onPointerCancel(event: PointerEvent) {
+  pointers.delete(event.pointerId);
+  pinch = 0;
+  tap = false;
 }
 
 function onPointerMove(event: PointerEvent) {
@@ -541,7 +571,7 @@ function onPointerMove(event: PointerEvent) {
 function onPointerUp(event: PointerEvent) {
   pointers.delete(event.pointerId);
   pinch = 0;
-  if (moved > 5 || pointers.size) return;
+  if (!tap || moved > 5 || pointers.size) return;
   // a click on a name, or on its line: the page of the peak
   const rect = canvasElement.value!.getBoundingClientRect();
   const [x, y] = [(event.clientX - rect.left) * ratio, (event.clientY - rect.top) * ratio];
@@ -559,17 +589,31 @@ let request = 0;
 let snapped: [number, number] | null = null;
 // the peaks of the API around where they were last asked: asked again beyond PEAKS_REFRESH (m) from there
 const PEAKS_REFRESH = 5_000;
+const PEAKS_RETRY = 2_000;
+const namesFailed = ref(false);
 let peaksAround: { lon: number; lat: number; peaks: Promise<Peak[]> } | null = null;
 function peaksNear(lon: number, lat: number): Promise<Peak[]> {
   const far =
     !peaksAround ||
     Math.hypot((lon - peaksAround.lon) * Math.cos(lat * RAD), lat - peaksAround.lat) * 111_195 > PEAKS_REFRESH;
   if (far) {
-    const asked = { lon, lat, peaks: fetchPeaks(lon, lat, $language.current ?? 'fr') };
+    const lang = $language.current ?? 'fr';
+    // once more after a while (the API refuses too many requests in a row, 429)
+    const asked = {
+      lon,
+      lat,
+      peaks: fetchPeaks(lon, lat, lang).catch(
+        () => new Promise<Peak[]>((resolve) => setTimeout(() => resolve(fetchPeaks(lon, lat, lang)), PEAKS_RETRY))
+      ),
+    };
     peaksAround = asked;
-    // the names are a plus: the panorama without them when the API does not answer, asked again next time
+    namesFailed.value = false;
+    // the names are a plus: the panorama without them when the API does not answer, said, asked again next time
     asked.peaks = asked.peaks.catch(() => {
-      if (peaksAround === asked) peaksAround = null;
+      if (peaksAround === asked) {
+        peaksAround = null;
+        namesFailed.value = true;
+      }
       return [];
     });
   }
@@ -586,14 +630,18 @@ async function load() {
   const peaks = peaksNear(lon, lat);
   try {
     // the point of the document, the first time only: a point moved by hand is where it is asked
-    const snap = props.snap && !framed;
+    const snap = snapAllowed && !framed;
     const result = await requestPanorama({ lon, lat, snapRadius: snap ? SNAP_RADIUS : undefined });
     // another point was asked meanwhile
     if (current !== request) return;
     panorama.value = result;
     seen.value = [];
     void nameThePeaks(current, peaks);
-    if (snap) point.value = snapped = [result.lon, result.lat];
+    if (snap) {
+      snapAllowed = false;
+      snapped = [result.lon, result.lat];
+      point.value = snapped;
+    }
     // the view stays as it is when the point moves
     if (framed) return;
     framed = true;
@@ -607,7 +655,11 @@ async function load() {
     skyline.sort((a, b) => a - b);
     view.angle = skyline[Math.floor(skyline.length / 2)] + (view.height * 0.1) / view.scale;
   } catch {
-    if (current === request) failed.value = true;
+    if (current === request) {
+      failed.value = true;
+      panorama.value = null;
+      seen.value = [];
+    }
   } finally {
     if (current === request) {
       loading.value = false;

@@ -74,11 +74,14 @@ export function moonPosition(date: Date, lon: number, lat: number): SkyPosition 
   return position;
 }
 
-/** The altitude as seen (radians), raised by the refraction of the air (Bennett, for 10 °C and 1010 hPa) */
+/**
+ * The altitude as seen (radians), raised by the refraction of the air: Sæmundsson's formula, which takes the geometric
+ * altitude (Bennett's takes the apparent one), for 10 °C and 1010 hPa
+ */
 export function apparentAltitude(altitude: number): number {
   const degrees = altitude / RAD;
   if (degrees < -2) return altitude;
-  const minutes = 1 / Math.tan((degrees + 7.31 / (degrees + 4.4)) * RAD);
+  const minutes = 1.02 / Math.tan((degrees + 10.3 / (degrees + 5.11)) * RAD);
   return altitude + (minutes / 60) * RAD;
 }
 
