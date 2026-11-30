@@ -103,8 +103,9 @@ const hasTrackingActivities = ref(false);
 // no tracking device account linked, not even one whose token was lost: invited to link one
 const trackingLinked = ref<boolean | null>(null);
 
+// the tracker activities and the GPS files; without a tracker linked, there is no such window
 function openGPSModal() {
-  gpsUploadModal.value!.show();
+  gpsUploadModal.value?.show();
 }
 
 // the tracker activity whose track is being read by the map, if any
@@ -177,7 +178,7 @@ function fitMapToDocuments() {
 }
 
 // the edition views fit the map to the associated documents
-defineExpose({ fitMapToDocuments, setGeometry });
+defineExpose({ fitMapToDocuments, setGeometry, openGPSModal });
 </script>
 
 <style scoped>

@@ -8,7 +8,7 @@
     <router-link :to="{ name: 'trackers' }">{{ $gettext('Connect my account') }}</router-link>
   </div>
   <!-- the activities of one day: the start day the user entered, else today, else yesterday. Older ones, or a GPS
-       file: "Upload a GPS track" on the map -->
+       file: the "Upload a GPS track" window of the map, opened from here too -->
   <div v-else-if="state === 'list' && shown" class="field trace-picker">
     <p id="trace-picker-label" class="label">
       <fa-icon icon="route" />
@@ -39,6 +39,9 @@
       {{
         $gettext('Its track fills the date, distance, elevation gain and activity, where you have not entered them.')
       }}
+      <a href="#" role="button" class="trace-picker-more" @click.prevent="emit('more')">
+        {{ $gettext('Pick an older activity, or upload a GPS file') }}
+      </a>
     </p>
   </div>
 </template>
@@ -56,7 +59,11 @@ const props = defineProps<{
   // the start day of the outing (YYYY-MM-DD), if there is one
   day?: string | null;
 }>();
-const emit = defineEmits<{ pick: [{ activity: Activity; geometry: Geometry }] }>();
+const emit = defineEmits<{
+  pick: [{ activity: Activity; geometry: Geometry }];
+  // the other activities of the tracker, or a GPS file
+  more: [];
+}>();
 
 const { $gettext, $user, $language, $dateUtils } = useGlobalProperties();
 

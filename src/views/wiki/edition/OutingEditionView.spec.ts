@@ -320,6 +320,9 @@ describe('OutingEditionView', () => {
       picker().vm.$emit('pick', { activity, geometry: { type: 'LineString' } });
 
       expect(edition.setGeometry).toHaveBeenCalledWith({ type: 'LineString' }, activity);
+      // an older activity, or a GPS file: the window of the map
+      picker().vm.$emit('more');
+      expect(edition.openGPSModal).toHaveBeenCalledOnce();
     });
   });
 

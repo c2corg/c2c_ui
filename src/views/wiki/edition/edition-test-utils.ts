@@ -48,10 +48,11 @@ export function mountEdition(view: Component, documentType: string, errors: unkn
 
   const fitMapToDocuments = vi.fn(() => Promise.resolve([600000, 5600000, 800000, 5800000]));
   const setGeometry = vi.fn();
+  const openGPSModal = vi.fn();
   const MapInputRow = defineComponent({
     name: 'MapInputRow',
     setup(_, { expose }) {
-      expose({ fitMapToDocuments, setGeometry });
+      expose({ fitMapToDocuments, setGeometry, openGPSModal });
       return () => h('div');
     },
   });
@@ -92,6 +93,7 @@ export function mountEdition(view: Component, documentType: string, errors: unkn
     wrapper,
     fitMapToDocuments,
     setGeometry,
+    openGPSModal,
     fields,
     language,
     hooks: () => hooks,

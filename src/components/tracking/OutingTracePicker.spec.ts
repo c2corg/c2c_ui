@@ -89,6 +89,14 @@ describe('OutingTracePicker', () => {
     expect(wrapper.find('.trace-picker').exists()).toBe(false);
   });
 
+  it('opens the upload window for an older activity or a GPS file', async () => {
+    const wrapper = await mountPicker([TODAY_1]);
+
+    await wrapper.find('.trace-picker-more').trigger('click');
+
+    expect(wrapper.emitted('more')).toHaveLength(1);
+  });
+
   it('invites to connect an account', async () => {
     const wrapper = await mountPicker([], null, false);
 

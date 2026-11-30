@@ -43,6 +43,7 @@
           :picked-id="pickedActivityId"
           :day="document.date_start"
           @pick="useTrackerActivity"
+          @more="openGpsUpload"
         />
 
         <div class="columns is-multiline">
@@ -435,6 +436,11 @@ const pickedActivityId = computed(() => {
 // the trace picker: the track of a tracker activity
 function useTrackerActivity({ activity, geometry }: { activity: Activity; geometry: Geometry }) {
   mapInput.value!.setGeometry(geometry, activity);
+}
+
+// an older tracker activity, or a GPS file: the window of the map
+function openGpsUpload() {
+  mapInput.value!.openGPSModal();
 }
 
 // the days follow the dates filled or given back
