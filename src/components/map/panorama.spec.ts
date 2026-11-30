@@ -1,0 +1,83 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { angleOf, azimuthOf, columnOf, computePanorama, highestAround, seenPeaks } from './panorama';
+
+type Height = (lon: number, lat: number) => number;
+const { terrain } = vi.hoisted(() => ({ terrain: { height: (() => 1000) as Height } }));
+vi.mock('./map-3d-terrain', () => ({
+  sampleTerrain: (points: [number, number][]) =>
+    Promise.resolve(Float64Array.from(points, ([lon, lat]) => terrain.height(lon, lat))),
+}));
+
+const [LON, LAT] = [6.35, 44.98];
+const DEG = 180 / Math.PI;
+// a ridge 2 km east of the point, 1000 m above it, and the plain at 1000 m elsewhere
+const ridge: Height = (lon) => (Math.abs((lon - LON) * 111_195 * Math.cos(LAT / DEG) - 2000) < 100 ? 2000 : 1000);
+
+describe('panorama', () => {
+  beforeEach(() => {
+    terrain.height = () => 1000;
+  });
+
+  it('finds the column of a direction, all the way round', () => {
+    const panorama = { columns: 360 };
+    expect(columnOf(panorama, 0)).toBe(0);
+    expect(columnOf(panorama, Math.PI)).toBe(180);
+    expect(columnOf(panorama, -0.5 / DEG)).toBe(359);
+    expect(columnOf(panorama, 2 * Math.PI + 1.5 / DEG)).toBe(1);
+    expect(azimuthOf(panorama, 90) * DEG).toBeCloseTo(90.5, 6);
+  });
+
+  it('sees a plain under the horizontal, its skyline a crest', async () => {
+    const panorama = await computePanorama({ lon: LON, lat: LAT, columns: 36, maxDistance: 20_000 });
+    expect(panorama.eye).toBe(1002);
+    expect(panorama.offsets).toHaveLength(37);
+    for (let c = 0; c < 36; c++) {
+      expect(panorama.skyline[c]).toBeLessThan(0);
+      expect(panorama.crests[panorama.offsets[c + 1] - 1]).toBe(1);
+    }
+  });
+
+  it('sees a ridge in the east: its height, and the plain hidden behind it', async () => {
+    terrain.height = ridge;
+    const panorama = await computePanorama({ lon: LON, lat: LAT, columns: 360, maxDistance: 20_000 });
+    const east = columnOf(panorama, Math.PI / 2);
+    // 998 m above the eye, about 2 km away
+    expect(panorama.skyline[east] * DEG).toBeCloseTo(Math.atan2(998, 1950) * DEG, 0);
+    const last = panorama.offsets[east + 1] - 1;
+    expect(panorama.distances[last]).toBeGreaterThan(1800);
+    expect(panorama.distances[last]).toBeLessThan(2200);
+    // the west: the plain
+    expect(panorama.skyline[columnOf(panorama, (3 * Math.PI) / 2)]).toBeLessThan(0);
+  });
+
+  it('names the peaks that no nearer terrain hides', async () => {
+    terrain.height = ridge;
+    const panorama = await computePanorama({ lon: LON, lat: LAT, columns: 360, maxDistance: 20_000 });
+    const km = (east: number) => LON + (east * 1000) / (111_195 * Math.cos(LAT / DEG));
+    const peaks = [
+      { id: 1, title: 'on the ridge', type: 'summit', elevation: 2000, lon: km(2), lat: LAT },
+      { id: 2, title: 'behind the ridge', type: 'summit', elevation: 1500, lon: km(8), lat: LAT },
+      { id: 3, title: 'in the west', type: 'pass', elevation: 1000, lon: km(-5), lat: LAT },
+    ];
+    const seen = await seenPeaks(panorama, peaks);
+    expect(seen.map((peak) => peak.title)).toEqual(['on the ridge', 'in the west']);
+    expect(seen[0].azimuth * DEG).toBeCloseTo(90, 0);
+    expect(angleOf(panorama, km(2), LAT, 2000).distance).toBeCloseTo(2000, -1);
+  });
+
+  it('is seen from the highest terrain around the point when asked', async () => {
+    // a top 60 m east of the point
+    const top = LON + 60 / (111_195 * Math.cos(LAT / DEG));
+    terrain.height = (lon, lat) =>
+      3000 - Math.hypot((lon - top) * 111_195 * Math.cos(LAT / DEG), (lat - LAT) * 111_195);
+    const [lon, lat] = await highestAround(LON, LAT, 150);
+    expect((lon - top) * 111_195 * Math.cos(LAT / DEG)).toBeCloseTo(0, -1);
+    expect(lat).toBeCloseTo(LAT, 6);
+    const panorama = await computePanorama({ lon: LON, lat: LAT, columns: 36, maxDistance: 2000, snapRadius: 150 });
+    expect(panorama.lon).toBeCloseTo(lon, 9);
+    expect(panorama.eye).toBeGreaterThan(3000);
+    // without: from the point itself
+    expect((await computePanorama({ lon: LON, lat: LAT, columns: 36, maxDistance: 2000 })).lon).toBe(LON);
+  });
+});

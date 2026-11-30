@@ -7,7 +7,15 @@ import FeedService from './FeedService';
 import ForumService from './ForumService';
 import ModeratorService from './ModeratorService';
 import UserProfileService from './UserProfileService';
-import { densityHeatmap, densityTracks, documentChanges, documentsPage, rotatedImage, searchResults } from './schemas';
+import {
+  densityHeatmap,
+  densityTracks,
+  documentChanges,
+  documentsPage,
+  mapPeaks,
+  rotatedImage,
+  searchResults,
+} from './schemas';
 import { type SessionRefusal, sentWithFormerToken, sessionRefusal } from './session-refusal';
 import type { Params } from './types';
 
@@ -128,6 +136,11 @@ export class CamptocampApi extends BaseApi {
 
   getRoutesTracks(params?: Params, signal?: AbortSignal) {
     return this.getValidated('/routes/map/tracks', densityTracks, { params, signal });
+  }
+
+  // the summits and passes of a box (EPSG:3857), short, for the names of the panorama
+  getMapPeaks(params?: Params) {
+    return this.getValidated('/waypoints/map/peaks', mapPeaks, { params });
   }
 
   /* image service, I'm lazy. TODO :

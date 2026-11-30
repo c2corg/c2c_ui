@@ -452,6 +452,15 @@ export const densityTrack = z.looseObject({
   date_start: z.optional(z.string()),
   date_end: z.optional(z.string()),
 });
+// GET /waypoints/map/peaks: the summits and passes of a box, for the names of the panorama, each one as
+// [document_id, waypoint_type, elevation, lon, lat, title] (EPSG:4326, the title in the language asked when it exists)
+export const mapPeaks = z.object({
+  peaks: z.array(
+    z.tuple([z.number(), z.string(), z.nullable(z.number()), z.number(), z.number(), z.nullable(z.string())])
+  ),
+  truncated: z.boolean(),
+});
+
 export const densityTracks = z.object({
   documents: z.array(densityTrack),
   truncated: z.boolean(),
