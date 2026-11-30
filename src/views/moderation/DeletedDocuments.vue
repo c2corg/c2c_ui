@@ -47,7 +47,9 @@
           v-model="filters.deleted_since"
           class="input"
           type="date"
-          @change="reload"
+          :min="DATE_INPUT_MIN"
+          :max="DATE_INPUT_MAX"
+          @change="reloadOnSettledDates"
         />
       </div>
       <div class="column is-narrow">
@@ -57,7 +59,9 @@
           v-model="filters.deleted_until"
           class="input"
           type="date"
-          @change="reload"
+          :min="DATE_INPUT_MIN"
+          :max="DATE_INPUT_MAX"
+          @change="reloadOnSettledDates"
         />
       </div>
       <div v-if="isFiltered" class="column is-narrow is-flex is-align-items-flex-end">
@@ -151,6 +155,7 @@ import type {
   UnmergeResult,
 } from '@/js/apis/c2c/schemas';
 import constants from '@/js/constants';
+import { DATE_INPUT_MAX, DATE_INPUT_MIN, isSettledDate } from '@/js/date-input';
 
 const PAGE_SIZE = 30;
 
@@ -208,6 +213,13 @@ function reload() {
   documents.value = [];
   total.value = 0;
   page.value = load(0);
+}
+
+// a date input changes at each digit of its year (Chromium): only once it is a whole date, or none
+function reloadOnSettledDates() {
+  if (isSettledDate(filters.deleted_since) && isSettledDate(filters.deleted_until)) {
+    reload();
+  }
 }
 
 function setUser(role: UserFilter, user: { document_id: number; name: string } | null) {
