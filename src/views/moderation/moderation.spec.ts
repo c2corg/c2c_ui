@@ -23,6 +23,7 @@ import type {
   MergedDocument,
   OrphanImage,
 } from '@/js/apis/c2c/schemas';
+import { DATE_INPUT_SEARCH_DELAY } from '@/js/date-input';
 import documentUtils from '@/js/vue-plugins/document-utils';
 import { isForumModerator } from '@/stores/forum-role';
 import RemoveAccountWindow from '@/views/document/utils/windows/RemoveAccountWindow.vue';
@@ -293,9 +294,12 @@ describe('DeletedDocuments', () => {
       name: 'alice',
     });
     const [since, until] = wrapper.findAll('input[type="date"]');
+    vi.useFakeTimers();
     await since!.setValue('2026-11-01');
     await until!.setValue('2026-11-15');
+    await vi.advanceTimersByTimeAsync(DATE_INPUT_SEARCH_DELAY);
     await flushPromises();
+    vi.useRealTimers();
 
     expect(lastQuery()).toEqual([
       0,
@@ -314,20 +318,35 @@ describe('DeletedDocuments', () => {
     expect(wrapper.find('.user-filter .tag').exists()).toBe(false);
   });
 
-  it('searches once a date is whole, and gets the next page with the dates of the documents shown', async () => {
+  it('searches once a date is whole and the input still, and gets the next page with the dates shown', async () => {
     api.getDeletedDocuments.mockReturnValue(answer({ total: 3, documents: [outing(1)] }));
     const wrapper = mount(DeletedDocuments, { global: global() });
     await flushPromises();
     const [since] = wrapper.findAll('input[type="date"]');
+    const calls = () => api.getDeletedDocuments.mock.calls.length;
+    vi.useFakeTimers();
 
+    // two dates in a row: one search, once the input is still
+    const before = calls();
+    await since!.setValue('2026-11-02');
     await since!.setValue('2026-11-20');
+    await vi.advanceTimersByTimeAsync(DATE_INPUT_SEARCH_DELAY - 100);
+    expect(calls()).toBe(before);
+    await vi.advanceTimersByTimeAsync(100);
     await flushPromises();
-    const calls = api.getDeletedDocuments.mock.calls.length;
-    // its year typed again, digit after digit
-    await since!.setValue('0202-11-20');
-    await flushPromises();
-    expect(api.getDeletedDocuments.mock.calls).toHaveLength(calls);
+    expect(calls()).toBe(before + 1);
+    expect(api.getDeletedDocuments).toHaveBeenLastCalledWith(
+      0,
+      30,
+      expect.objectContaining({ deleted_since: '2026-11-20' })
+    );
 
+    // its year typed again, digit after digit: no search
+    await since!.setValue('0202-11-20');
+    await vi.advanceTimersByTimeAsync(DATE_INPUT_SEARCH_DELAY);
+    expect(calls()).toBe(before + 1);
+
+    // the next page has the dates of the documents shown
     await moreButton(wrapper)!.trigger('click');
     await flushPromises();
     expect(api.getDeletedDocuments).toHaveBeenLastCalledWith(
@@ -335,6 +354,17 @@ describe('DeletedDocuments', () => {
       30,
       expect.objectContaining({ deleted_since: '2026-11-20' })
     );
+
+    // a cleared date searches again
+    await since!.setValue('');
+    await vi.advanceTimersByTimeAsync(DATE_INPUT_SEARCH_DELAY);
+    await flushPromises();
+    expect(api.getDeletedDocuments).toHaveBeenLastCalledWith(
+      0,
+      30,
+      expect.objectContaining({ deleted_since: undefined })
+    );
+    vi.useRealTimers();
   });
 
   it('drops a page answered after the filters changed', async () => {

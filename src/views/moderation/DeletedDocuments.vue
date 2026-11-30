@@ -49,7 +49,6 @@
           type="date"
           :min="DATE_INPUT_MIN"
           :max="DATE_INPUT_MAX"
-          @change="reloadOnSettledDates"
         />
       </div>
       <div class="column is-narrow">
@@ -61,7 +60,6 @@
           type="date"
           :min="DATE_INPUT_MIN"
           :max="DATE_INPUT_MAX"
-          @change="reloadOnSettledDates"
         />
       </div>
       <div v-if="isFiltered" class="column is-narrow is-flex is-align-items-flex-end">
@@ -138,7 +136,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, shallowRef } from 'vue';
+import { computed, reactive, ref, shallowRef, watch } from 'vue';
 
 import DeletedDocumentItem from './DeletedDocumentItem.vue';
 import MergedDocumentItem from './MergedDocumentItem.vue';
@@ -155,7 +153,7 @@ import type {
   UnmergeResult,
 } from '@/js/apis/c2c/schemas';
 import constants from '@/js/constants';
-import { DATE_INPUT_MAX, DATE_INPUT_MIN, isSettledDate } from '@/js/date-input';
+import { DATE_INPUT_MAX, DATE_INPUT_MIN, DATE_INPUT_SEARCH_DELAY, isSettledDate } from '@/js/date-input';
 
 const PAGE_SIZE = 30;
 
@@ -222,12 +220,17 @@ function reload() {
   page.value = load(0);
 }
 
-// a date input changes at each digit of its year (Chromium): only once it is a whole date, or none
-function reloadOnSettledDates() {
-  if (isSettledDate(filters.deleted_since) && isSettledDate(filters.deleted_until)) {
-    reload();
+// a date input changes at each digit (Chromium): search once its date is whole, or none, and the inputs are still. The
+// next change, or leaving the page, cancels the wait; the dates already searched (cleared filters) are not searched again
+watch(
+  () => [filters.deleted_since, filters.deleted_until],
+  ([since, until], _old, onCleanup) => {
+    if (!isSettledDate(since) || !isSettledDate(until)) return;
+    if (since === searchedDates.deleted_since && until === searchedDates.deleted_until) return;
+    const timeout = setTimeout(reload, DATE_INPUT_SEARCH_DELAY);
+    onCleanup(() => clearTimeout(timeout));
   }
-}
+);
 
 function setUser(role: UserFilter, user: { document_id: number; name: string } | null) {
   users[role] = user;
