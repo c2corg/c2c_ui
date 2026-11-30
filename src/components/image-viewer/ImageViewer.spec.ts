@@ -42,6 +42,20 @@ vi.mock('@/js/image-title', async (importOriginal) => ({
 }));
 vi.mock('@/js/toast', () => ({ toast: vi.fn() }));
 
+// the vertical swipe that closes the viewer, as ZingTouch reports it: jsdom has no touch gestures
+const zingTouch = vi.hoisted(() => ({ swipe: null as ((event: unknown) => void) | null }));
+vi.mock('zingtouch', () => ({
+  default: {
+    Region: class {
+      bind(_element: Element, _gesture: string, handler: (event: unknown) => void) {
+        zingTouch.swipe = handler;
+      }
+      unbind() {}
+    },
+  },
+}));
+const swipe = (currentDirection: number) => zingTouch.swipe!({ detail: { data: [{ currentDirection }] } });
+
 // one router for all the tests: a router listens to the history for good
 const router = createRouter({
   history: createWebHistory(),
@@ -66,6 +80,7 @@ type SwiperElement = HTMLElement & {
   swiper: {
     params: { keyboard: { enabled: boolean }; zoom: { enabled: boolean } };
     slideTo(index: number, speed: number): void;
+    zoom: { scale: number };
     emit(event: string, ...args: unknown[]): void;
   };
 };
@@ -139,6 +154,30 @@ describe('ImageViewer', () => {
     await flushPromises();
 
     expect(wrapper.find('.image-viewer').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('closes on a vertical swipe', async () => {
+    const { wrapper } = await showViewer();
+
+    const back = popstate();
+    swipe(90);
+    await back;
+    await flushPromises();
+
+    expect(wrapper.find('.image-viewer').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('stays open on a vertical swipe that pans a zoomed image', async () => {
+    const { wrapper, swiperElement } = await showViewer();
+    swiperElement.swiper.zoom.scale = 2;
+
+    swipe(90);
+    swipe(270);
+    await flushPromises();
+
+    expect(wrapper.find('.image-viewer').exists()).toBe(true);
     wrapper.unmount();
   });
 

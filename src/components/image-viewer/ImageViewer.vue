@@ -278,6 +278,10 @@ function show(image: ViewerImage) {
       // close on vertical swipe
       zt = new ZingTouch.Region(element);
       zt.bind(element, 'swipe', (event) => {
+        // a zoomed image is panned by the finger, also by a quick flick up or down: the viewer stays
+        if (element.swiper.zoom.scale > 1) {
+          return;
+        }
         const {
           detail: {
             data: [{ currentDirection }],
