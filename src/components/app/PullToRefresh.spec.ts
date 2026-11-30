@@ -76,6 +76,22 @@ describe('PullToRefresh', () => {
     expect(refresh).not.toHaveBeenCalled();
   });
 
+  it('lets a finger pan an image of the viewer down, without refreshing the page', async () => {
+    const refresh = vi.fn();
+    mountOnPage(page(refresh));
+    const arrow = mountOnPage(PullToRefresh);
+    const image = content('image-viewer');
+
+    touch(image, 'touchstart', 10);
+    touch(image, 'touchmove', 110);
+    await flushPromises();
+    expect(arrow.classes()).not.toContain('is-pulling');
+    touch(image, 'touchend');
+    await flushPromises();
+
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
   it('does not refresh a pull the system cancels', async () => {
     const reload = vi.fn();
     vi.stubGlobal('location', { ...window.location, reload });

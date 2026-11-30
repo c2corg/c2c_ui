@@ -38,7 +38,8 @@ const indicatorStyle = computed(() => {
 });
 
 // a finger dragging a map pans it, even down from the top of the page
-const NO_PULL_SELECTOR = '.c2c-map';
+// the image viewer covers the page: a finger there swipes or pans a zoomed image, the arrow would be hidden under it
+const NO_PULL_SELECTOR = '.c2c-map, .image-viewer';
 
 const atTop = () => (document.scrollingElement?.scrollTop ?? window.scrollY) <= 0;
 
