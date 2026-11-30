@@ -120,6 +120,8 @@ const addDocumentTypeView = function (def: DocumentDefinition, viewComponent: Co
     path: prefix,
     name: def.documentType + 's',
     component: DocumentsView,
+    // the view emits trigger-scroll once its data are there, for the router to restore the saved position
+    meta: { triggersScroll: true },
   });
 
   routes.push({
@@ -132,12 +134,14 @@ const addDocumentTypeView = function (def: DocumentDefinition, viewComponent: Co
     path: prefix + '/:id(\\d+)/:lang?/:title?',
     name: def.documentType,
     component: viewComponent,
+    meta: { triggersScroll: true },
   });
 
   routes.push({
     path: prefix + '/version/:id(\\d+)/:lang/:version',
     name: def.documentType + '-version',
     component: viewComponent,
+    meta: { triggersScroll: true },
   });
 
   routes.push({
@@ -233,6 +237,10 @@ const router = createRouter({
       //   position.offset = { y: 50 }; // navbar height
 
       return false;
+    } else if (savedPosition && !to.meta.triggersScroll) {
+      // a view that does not trigger the scroll (home, portals…) would leave the page at the position of the previous
+      // one: its saved position at once
+      return savedPosition;
     } else if (savedPosition) {
       position = savedPosition;
     } else {
