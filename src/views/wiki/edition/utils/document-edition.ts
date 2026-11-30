@@ -410,11 +410,16 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
     return queue()
       .publishFromForm(id, async () => (await service('outing').create(doc)).data.document_id)
       .then((result) => {
-        if (result === 'gone') {
+        if (result === 'gone' || result === 'unanswered') {
           saving.value = false;
           modified.value = false;
           toast({
-            message: globals.$gettext('This outing is no longer waiting: it was published or removed meanwhile.'),
+            message:
+              result === 'gone'
+                ? globals.$gettext('This outing is no longer waiting: it was published or removed meanwhile.')
+                : globals.$gettext(
+                    'This outing may be published already: a send of it got no answer. Check on Camptocamp, then decide from My drafts.'
+                  ),
             type: 'is-warning',
             position: 'center',
           });

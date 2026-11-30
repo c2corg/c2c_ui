@@ -398,6 +398,21 @@ describe('outing drafts', () => {
     expect(router.currentRoute.value.name).toBe('drafts');
   });
 
+  it('sends nothing for a draft whose last send got no answer, and says to check first', async () => {
+    api.queueGet.mockResolvedValue({ id: 'd1', payload: structuredClone(outing) });
+    api.queuePublish.mockResolvedValue('unanswered');
+    const { vm } = await mountAt('/outings/add/fr?draft=d1');
+
+    vm.save('');
+    await flushPromises();
+
+    expect(api.create).not.toHaveBeenCalled();
+    expect(api.toast).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ type: 'is-warning', message: expect.stringContaining('may be published already') })
+    );
+    expect(router.currentRoute.value.name).toBe('drafts');
+  });
+
   it('says to delete a published draft the device could not remove', async () => {
     api.queueGet.mockResolvedValue({ id: 'd1', payload: structuredClone(outing) });
     api.queuePublish.mockResolvedValue({ documentId: 99, removed: false });

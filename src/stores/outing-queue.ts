@@ -130,14 +130,20 @@ export const useOutingQueueStore = defineStore('outing-queue', () => {
   // sent by the form without an answer: as a publication from here without one (classifyFailure)
   const sentWithoutAnswer = { conflict: true, freezeReason: 'unanswered' as const, ambiguous: true };
 
-  // reserved for this tab, read again from the device: another tab may have published it, or be sending it.
-  // byUser: published from its form, the user's own decision: a frozen or route-less copy on the device does not
-  // stop it (the form has its route, and was checked)
+  // Reserved for this tab, read again from the device: another tab may have published it, be sending it, or have
+  // saved an incomplete edit of it. byUser: published from its form, which has its route and was checked: refused or
+  // route-less on the device does not stop it. Sent without an answer does: it may be on the site already, the user
+  // checks first (Try again on the drafts page)
+  const blocked = (entry: PendingOuting, byUser: boolean) =>
+    byUser
+      ? entry.freezeReason === 'unanswered'
+      : entry.conflict || entry.needsRouteAssoc || Boolean(entry.missing?.length);
+
   async function claim(id: string, byUser = false) {
     let claimed: PendingOuting | undefined;
     await change((queue) =>
       queue.map((entry) => {
-        if (entry.id !== id || entry.sending || (!byUser && (entry.conflict || entry.needsRouteAssoc))) {
+        if (entry.id !== id || entry.sending || blocked(entry, byUser)) {
           return entry;
         }
         claimed = entry;
@@ -163,20 +169,24 @@ export const useOutingQueueStore = defineStore('outing-queue', () => {
     });
 
   // A draft published from its form (src/views/wiki/edition/utils/document-edition.ts), under the same lock as the
-  // drafts page: two tabs never send it together. 'gone' when another tab published or removed it meanwhile: nothing
-  // sent. create gives the id of the new outing; a failure frees the draft and is thrown to the form. removed: false
+  // drafts page: two tabs never send it together. 'gone' when another tab published or removed it meanwhile, and
+  // 'unanswered' when a send of it got no answer: nothing sent. create gives the id of the new outing; a failure frees the draft and is thrown to the form. removed: false
   // when the device could not drop the draft, published all the same: the user must delete it, not publish it again
   const publishFromForm = (id: string, create: () => PromiseLike<number>) =>
     whileSending(id, async () => {
       if (!(await claim(id, true))) {
-        return 'gone' as const;
+        const left = (await listPending()).find((entry) => entry.id === id);
+        return left?.freezeReason === 'unanswered' ? ('unanswered' as const) : ('gone' as const);
       }
       sendingHere.add(id);
       let documentId: number;
       try {
         documentId = await create();
       } catch (error) {
-        await update(id, () => ({ sending: false })).catch(() => {});
+        // no answer: it may have arrived. Frozen before the lock goes, so that a send waiting for it does not repeat it
+        const { response } = (error ?? {}) as { response?: { status?: number } };
+        const unanswered = response?.status === undefined;
+        await update(id, () => ({ sending: false, ...(unanswered ? sentWithoutAnswer : {}) })).catch(() => {});
         throw error;
       } finally {
         sendingHere.delete(id);

@@ -308,11 +308,43 @@ describe('the outing drafts of the device', () => {
       expect(fromForm).not.toHaveBeenCalled();
     });
 
-    it("is the user's decision: a draft frozen or kept without a route is sent too", async () => {
+    it("is the user's decision: a draft refused, or kept without a route, is sent", async () => {
       const queue = useOutingQueueStore();
-      const item = await queue.add(outing('Sans réponse'), { unanswered: true, routeNote: 'face nord' });
+      const item = await queue.add(outing('Sans itinéraire'), { routeNote: 'face nord' });
+      create.mockRejectedValueOnce({ response: { status: 400 } });
+      await queue.publish();
+      expect(queue.pending[0]).toMatchObject({ freezeReason: null, needsRouteAssoc: true });
 
       expect(await queue.publishFromForm(item.id, async () => 99)).toEqual({ documentId: 99, removed: true });
+    });
+
+    it('is not sent again after a send without an answer: the user checks first', async () => {
+      const queue = useOutingQueueStore();
+      const item = await queue.add(outing('Sans réponse'), { unanswered: true });
+      const fromForm = vi.fn(async () => 99);
+
+      expect(await queue.publishFromForm(item.id, fromForm)).toBe('unanswered');
+      expect(fromForm).not.toHaveBeenCalled();
+      expect(queue.pending).toHaveLength(1);
+    });
+
+    it('freezes a send without an answer before another send waiting for the lock can repeat it', async () => {
+      const queue = useOutingQueueStore();
+      const item = await queue.add(outing('Réseau perdu'));
+      const other = await otherTab();
+      let fail!: (error: unknown) => void;
+      const fromForm = queue.publishFromForm(item.id, () => new Promise<number>((_, reject) => (fail = reject)));
+      await vi.waitFor(() => expect(fail).toBeDefined());
+
+      // the drafts page of another tab publishes meanwhile: it waits for the lock
+      const fromPage = other.publish();
+      fail({ code: 'ERR_NETWORK', message: 'Network Error' });
+      await expect(fromForm).rejects.toMatchObject({ code: 'ERR_NETWORK' });
+      await fromPage;
+
+      expect(create).not.toHaveBeenCalled();
+      await queue.refresh();
+      expect(queue.pending[0]).toMatchObject({ freezeReason: 'unanswered', ambiguous: true, sending: false });
     });
 
     it('is freed for another try when the creation fails', async () => {
@@ -326,5 +358,16 @@ describe('the outing drafts of the device', () => {
       ).rejects.toThrow('400');
       expect(queue.pending[0]).toMatchObject({ id: item.id, sending: false });
     });
+  });
+
+  it('does not send a draft another tab saved incomplete since the list was read', async () => {
+    const queue = useOutingQueueStore();
+    const item = await queue.add(outing('Complète'));
+    expect(queue.ready).toHaveLength(1);
+    const other = await otherTab();
+    await other.edit(item.id, outing(''), { missing: ['title'] });
+
+    await queue.publish();
+    expect(create).not.toHaveBeenCalled();
   });
 });
