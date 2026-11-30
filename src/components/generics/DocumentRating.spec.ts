@@ -64,4 +64,11 @@ describe('DocumentRating', () => {
 
     expect(wrapper.find('[title="rock_free_rating"]').text()).toBe('6A');
   });
+
+  it('hides a required rock rating equal to the free one, except on the document page', () => {
+    const document = { ...route, rock_free_rating: '4b', rock_required_rating: '4b' };
+
+    expect(ratingsText(mountRating({ document }))).toBe('AD 4b II');
+    expect(ratingsText(mountRating({ document, showHelper: true }))).toContain('AD 4b>4b II');
+  });
 });

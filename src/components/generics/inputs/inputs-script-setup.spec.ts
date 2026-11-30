@@ -196,12 +196,27 @@ describe('InputDocument', () => {
         document_id: 7,
         type: 'r',
         activities: ['skitouring'],
+        elevation_max: 4015,
+        height_diff_up: 1500,
+        ski_rating: '3.1',
+        labande_ski_rating: 'S3',
+        ski_exposition: 'E1',
         areas: [area(13, 'range', 'Mont-Blanc'), area(10, 'country', 'France'), area(14, 'range', 'Valais W')],
       },
     ];
     const wrapper = mount(InputDocument, {
       props: { documentType: 'waypoint' },
-      global: { ...global, stubs: { ...global.stubs, IconWaypointType: true, IconArea: true, Activities: true } },
+      global: {
+        ...global,
+        stubs: {
+          ...global.stubs,
+          IconWaypointType: true,
+          IconArea: true,
+          IconRatings: true,
+          IconHeightDiffUp: true,
+          Activities: true,
+        },
+      },
       attachTo: document.body,
     });
     vi.useFakeTimers();
@@ -220,6 +235,11 @@ describe('InputDocument', () => {
     expect(options[1].text()).not.toContain('France');
     expect(options[2].text()).toContain('France');
     expect(options[3].find('.option-details').exists()).toBe(false);
+    // a route shows its difficulty, not its highest point
+    expect(options[4].find('.option-rating').text()).toBe('3.1 / S3');
+    expect(options[4].text()).toContain('1500');
+    expect(options[4].text()).not.toContain('4015');
+    expect(options[4].text()).not.toContain('E1');
     // a route across several ranges shows them all
     expect(options[4].find('.option-area').text()).toBe('Mont-Blanc, Valais W');
     expect(options[4].find('.option-area').attributes('title')).toBe('Mont-Blanc, Valais W');
