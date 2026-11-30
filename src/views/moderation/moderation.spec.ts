@@ -1132,6 +1132,9 @@ describe('ExternalLinks', () => {
     expect(items[0]!.find('.documents a').attributes('href')).toBe('/waypoints/37/fr');
     expect(items[1]!.text()).toContain('Sent to the home page');
     expect(await detailOf({ error: 'closed' })).toBe('Site closed by its host');
+    expect(await detailOf({ error: 'login', http_status: 401 })).toBe('Password required');
+    expect(await detailOf({ error: 'local_file' })).toBe('A file of a computer, not a web page');
+    expect(await detailOf({ error: 'malformed' })).toBe('Malformed address');
     expect(items[1]!.text()).toContain('→ http://dead.example/');
     expect(items[2]!.text()).toContain('Domain for sale');
     expect(items[3]!.text().replace(/\s+/g, ' ')).toContain('Title then: « Topo du Vercors » now: « Best casino »');

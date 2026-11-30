@@ -389,9 +389,13 @@ function detail(link: ExternalLink): string | null {
     case 'home':
       return $gettext('Sent to the home page');
     case 'login':
-      return $gettext('Sent to a login page');
+      return link.http_status === 401 ? $gettext('Password required') : $gettext('Sent to a login page');
     case 'closed':
       return $gettext('Site closed by its host');
+    case 'local_file':
+      return $gettext('A file of a computer, not a web page');
+    case 'malformed':
+      return $gettext('Malformed address');
     default:
       return link.http_status && link.http_status !== 200 ? `HTTP ${link.http_status}` : null;
   }
