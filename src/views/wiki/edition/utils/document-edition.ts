@@ -189,10 +189,12 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
 
   async function loadDraft(id: string) {
     promise.value = { data: null, loading: 1 };
+    // the address asked for: another one meanwhile (another draft, another route) wins
+    const requested = route.fullPath;
     const item = await queue()
       .get(id)
       .catch(() => null);
-    if (String(route.query.draft) !== id) {
+    if (route.fullPath !== requested) {
       return;
     }
     if (!item) {
@@ -209,7 +211,7 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
     // continued from a route's page (?r=<its id>): a draft saved without a route gets that one
     if (route.query.r && !draft.associations?.routes?.length) {
       await addRouteOf(draft, Number(route.query.r));
-      if (String(route.query.draft) !== id) {
+      if (route.fullPath !== requested) {
         return;
       }
     }
@@ -402,11 +404,35 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
     void keepOnPhone(globals.$gettext('Draft saved on this device, not published. Find it in My drafts.'));
   }
 
-  // a draft published from the form: no longer a draft. Kept when another tab is sending it meanwhile
-  async function dropPublishedDraft(id: string) {
-    await queue()
-      .remove(id)
-      .catch(() => undefined);
+  // A draft published from the form, under its lock (src/stores/outing-queue.ts): another tab that published it
+  // meanwhile means nothing is sent again, the user is told and sent to the drafts
+  function publishDraft(id: string, doc: C2cDocument) {
+    return queue()
+      .publishFromForm(id, async () => (await service('outing').create(doc)).data.document_id)
+      .then((result) => {
+        if (result === 'gone') {
+          saving.value = false;
+          modified.value = false;
+          toast({
+            message: globals.$gettext('This outing is no longer waiting: it was published or removed meanwhile.'),
+            type: 'is-warning',
+            position: 'center',
+          });
+          router.replace({ name: 'drafts' });
+          return;
+        }
+        modified.value = false;
+        if (!result.removed) {
+          toast({
+            message: globals.$gettext(
+              'Outing published, but its draft could not be removed from this device: delete it from My drafts, do not publish it again.'
+            ),
+            type: 'is-warning',
+            position: 'center',
+          });
+        }
+        goToDocument(result.documentId);
+      });
   }
 
   function save(comment: string) {
@@ -450,14 +476,13 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
           await Promise.resolve(hooks.afterSaved?.(doc)).catch(() => undefined);
           goToDocument(doc.document_id!);
         });
+    } else if (publishedDraft) {
+      request = publishDraft(publishedDraft, doc);
     } else {
       request = service(documentType.value)
         .create(doc)
-        .then(async (response) => {
+        .then((response) => {
           modified.value = false;
-          if (publishedDraft) {
-            await dropPublishedDraft(publishedDraft);
-          }
           goToDocument(response.data.document_id);
         });
     }

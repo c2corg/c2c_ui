@@ -130,12 +130,14 @@ export const useOutingQueueStore = defineStore('outing-queue', () => {
   // sent by the form without an answer: as a publication from here without one (classifyFailure)
   const sentWithoutAnswer = { conflict: true, freezeReason: 'unanswered' as const, ambiguous: true };
 
-  // reserved for this tab, read again from the device: another tab may have published it, or be sending it
-  async function claim(id: string) {
+  // reserved for this tab, read again from the device: another tab may have published it, or be sending it.
+  // byUser: published from its form, the user's own decision: a frozen or route-less copy on the device does not
+  // stop it (the form has its route, and was checked)
+  async function claim(id: string, byUser = false) {
     let claimed: PendingOuting | undefined;
     await change((queue) =>
       queue.map((entry) => {
-        if (entry.id !== id || entry.sending || entry.conflict || entry.needsRouteAssoc) {
+        if (entry.id !== id || entry.sending || (!byUser && (entry.conflict || entry.needsRouteAssoc))) {
           return entry;
         }
         claimed = entry;
@@ -158,6 +160,32 @@ export const useOutingQueueStore = defineStore('outing-queue', () => {
       } finally {
         sendingHere.delete(item.id);
       }
+    });
+
+  // A draft published from its form (src/views/wiki/edition/utils/document-edition.ts), under the same lock as the
+  // drafts page: two tabs never send it together. 'gone' when another tab published or removed it meanwhile: nothing
+  // sent. create gives the id of the new outing; a failure frees the draft and is thrown to the form. removed: false
+  // when the device could not drop the draft, published all the same: the user must delete it, not publish it again
+  const publishFromForm = (id: string, create: () => PromiseLike<number>) =>
+    whileSending(id, async () => {
+      if (!(await claim(id, true))) {
+        return 'gone' as const;
+      }
+      sendingHere.add(id);
+      let documentId: number;
+      try {
+        documentId = await create();
+      } catch (error) {
+        await update(id, () => ({ sending: false })).catch(() => {});
+        throw error;
+      } finally {
+        sendingHere.delete(id);
+      }
+      const removed = await change((queue) => queue.filter((entry) => entry.id !== id)).then(
+        () => true,
+        () => false
+      );
+      return { documentId, removed };
     });
 
   async function send(item: PendingOuting) {
@@ -239,6 +267,7 @@ export const useOutingQueueStore = defineStore('outing-queue', () => {
     ready,
     refresh,
     publish,
+    publishFromForm,
     // a draft opened by its address (?draft=): the user's own only
     get: async (id: string) => (await listPending()).find((item) => item.id === id && mine(item)) ?? null,
 

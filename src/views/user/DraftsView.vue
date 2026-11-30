@@ -126,6 +126,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 
+import { formatDay } from '@/js/calendar-date';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { usePullRefresh } from '@/js/composables/pull-refresh';
 import { notify } from '@/js/toast';
@@ -150,12 +151,7 @@ const drafts = computed(() => [...queue.pending].sort((a, b) => b.queuedAt - a.q
 
 const isOld = (item: PendingOuting) => Date.now() - item.queuedAt > OLD_AFTER_DAYS * 24 * 3600 * 1000;
 
-const formatDate = (date: string | number) =>
-  new Date(date).toLocaleDateString($language.current ?? undefined, {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
+const formatDate = (date: string | number) => formatDay(date, $language.current ?? undefined);
 
 // the outing whose route is being linked
 const linking = ref<string | null>(null);

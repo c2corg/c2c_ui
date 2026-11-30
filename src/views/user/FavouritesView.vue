@@ -318,7 +318,7 @@ const favourites = useFavouritesStore();
 const offline = useOfflineStore();
 const queue = useOutingQueueStore();
 // what another tab or device changed meanwhile
-usePullRefresh(() => favourites.refresh().catch(() => {}));
+usePullRefresh(() => Promise.all([favourites.refresh(), queue.refresh()]).catch(() => {}));
 
 // Safari on iOS clears the data of a site not opened for 7 days, unless it is installed
 const iosBrowser = computed(() => devicePlatform() === 'ios' && !install.installed);

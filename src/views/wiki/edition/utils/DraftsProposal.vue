@@ -32,6 +32,7 @@
 import { computed, ref } from 'vue';
 import { type RouteLocationRaw, useRoute } from 'vue-router';
 
+import { formatDay } from '@/js/calendar-date';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import type { PendingOuting } from '@/pwa/outing-queue';
 import { useOutingQueueStore } from '@/stores/outing-queue';
@@ -77,7 +78,7 @@ const proposals = computed<Proposal[]>(() => {
 const shown = computed(() => proposals.value.slice(0, MAX_SHOWN));
 
 const formatDate = (date: string) =>
-  new Date(date).toLocaleDateString($language.current ?? undefined, { day: 'numeric', month: 'short' });
+  formatDay(date, $language.current ?? undefined, { day: 'numeric', month: 'short' });
 </script>
 
 <style scoped>

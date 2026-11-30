@@ -267,4 +267,64 @@ describe('the outing drafts of the device', () => {
     expect(signedOut.pending).toEqual([]);
     expect(signedOut.onDevice).toBe(1);
   });
+
+  describe('a draft published from its form', () => {
+    it('is sent once, under its lock, then removed', async () => {
+      const queue = useOutingQueueStore();
+      const item = await queue.add(outing('Depuis le formulaire'));
+      const create = vi.fn(async () => 99);
+
+      expect(await queue.publishFromForm(item.id, create)).toEqual({ documentId: 99, removed: true });
+      expect(create).toHaveBeenCalledOnce();
+      expect(queue.pending).toEqual([]);
+    });
+
+    it('sends nothing when another tab published or removed it meanwhile', async () => {
+      const queue = useOutingQueueStore();
+      const item = await queue.add(outing('Déjà publiée'));
+      const other = await otherTab();
+      await other.remove(item.id);
+      const create = vi.fn(async () => 99);
+
+      expect(await queue.publishFromForm(item.id, create)).toBe('gone');
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it('waits for the drafts page sending it in another tab, then sends nothing again', async () => {
+      const queue = useOutingQueueStore();
+      const item = await queue.add(outing('Deux onglets'));
+      const other = await otherTab();
+      let answer!: (value: unknown) => void;
+      create.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+      const fromPage = other.publish();
+      await vi.waitFor(() => expect(create).toHaveBeenCalledOnce());
+
+      const fromForm = vi.fn(async () => 100);
+      const formResult = queue.publishFromForm(item.id, fromForm);
+      answer({ data: { document_id: 99 } });
+      await fromPage;
+
+      expect(await formResult).toBe('gone');
+      expect(fromForm).not.toHaveBeenCalled();
+    });
+
+    it("is the user's decision: a draft frozen or kept without a route is sent too", async () => {
+      const queue = useOutingQueueStore();
+      const item = await queue.add(outing('Sans réponse'), { unanswered: true, routeNote: 'face nord' });
+
+      expect(await queue.publishFromForm(item.id, async () => 99)).toEqual({ documentId: 99, removed: true });
+    });
+
+    it('is freed for another try when the creation fails', async () => {
+      const queue = useOutingQueueStore();
+      const item = await queue.add(outing('Refusée'));
+
+      await expect(
+        queue.publishFromForm(item.id, async () => {
+          throw new Error('400');
+        })
+      ).rejects.toThrow('400');
+      expect(queue.pending[0]).toMatchObject({ id: item.id, sending: false });
+    });
+  });
 });
