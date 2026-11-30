@@ -736,10 +736,20 @@ describe('OrphanImages', () => {
   it('lists the orphan images with their type, uploader and last link removed', async () => {
     api.getOrphanImages.mockReturnValue(
       answer({
-        total: 2,
+        total: 3,
         images: [
           orphan(1, { image_type: 'personal' }),
-          orphan(2, { last_unlink: { document_id: 12, document_type: 'r', by: user(9, 'bob'), at: '2026-11-02' } }),
+          orphan(2, {
+            last_unlink: {
+              document_id: 12,
+              document_type: 'r',
+              title: 'Inizio del tratto più aperto',
+              title_prefix: 'Pizzo Badile',
+              by: user(9, 'bob'),
+              at: '2026-11-02',
+            },
+          }),
+          orphan(3, { last_unlink: { document_id: 13, document_type: 'w', by: null, at: '2026-11-02' } }),
         ],
       })
     );
@@ -748,12 +758,16 @@ describe('OrphanImages', () => {
 
     expect(api.getOrphanImages).toHaveBeenCalledWith(0, 30, '');
     const cards = wrapper.findAll('.orphan-image');
-    expect(cards).toHaveLength(2);
+    expect(cards).toHaveLength(3);
     expect(cards[0]!.find('.tag').text()).toBe('personal');
     expect(cards[0]!.text()).toContain('alice');
     expect(cards[1]!.text()).toContain('Unlinked from');
+    // the full title of a route: after its main waypoint
+    expect(cards[1]!.text()).toContain('Pizzo Badile : Inizio del tratto più aperto');
     expect(cards[1]!.text()).toContain('bob');
-    expect(wrapper.text()).toContain('Found: 2');
+    // no title (older API): the id
+    expect(cards[2]!.text()).toContain('#13');
+    expect(wrapper.text()).toContain('Found: 3');
   });
 
   it('filters by image type, from the first page', async () => {
@@ -787,7 +801,10 @@ describe('OrphanImages', () => {
   });
 
   it('shows the documents showing an image in their texts, and does not delete it', async () => {
-    const embeddedIn = [{ document_id: 1063876, document_type: 'c', title: 'Nidification', langs: ['fr', 'it'] }];
+    const embeddedIn = [
+      { document_id: 1063876, document_type: 'c', title: 'Nidification', langs: ['fr', 'it'] },
+      { document_id: 57, document_type: 'r', title: 'Face nord', title_prefix: 'Mont Blanc', langs: ['fr'] },
+    ];
     api.getOrphanImages.mockReturnValue(
       answer({ total: 2, images: [orphan(1, { embedded_in: embeddedIn }), orphan(2)] })
     );
@@ -797,7 +814,8 @@ describe('OrphanImages', () => {
     const cards = wrapper.findAll('.orphan-image');
     expect(cards[0]!.text()).toContain('Shown in the text of:');
     expect(cards[0]!.find('.embedded-in a').attributes('href')).toBe('/articles/1063876/fr');
-    expect(cards[0]!.findAll('.embedded-in .tag').map((tag) => tag.text())).toEqual(['fr', 'it']);
+    expect(cards[0]!.findAll('.embedded-in .tag').map((tag) => tag.text())).toEqual(['fr', 'it', 'fr']);
+    expect(cards[0]!.findAll('.embedded-in')[1]!.text()).toContain('Mont Blanc : Face nord');
     expect(deleteButtons(wrapper)[0]!.attributes('disabled')).toBeDefined();
     expect(cards[1]!.text()).not.toContain('Shown in the text of:');
     expect(deleteButtons(wrapper)[1]!.attributes('disabled')).toBeUndefined();

@@ -657,6 +657,8 @@ const embeddingDocument = z.object({
   document_id: z.number(),
   document_type: z.string(),
   title: z.nullable(z.string()),
+  // the title of the main waypoint of a route (optional: older API)
+  title_prefix: z.nullish(z.string()),
   langs: z.array(z.string()),
 });
 
@@ -678,6 +680,9 @@ const orphanImage = z.object({
     z.object({
       document_id: z.number(),
       document_type: z.string(),
+      // its title, with the main waypoint of a route (optional: older API)
+      title: z.nullish(z.string()),
+      title_prefix: z.nullish(z.string()),
       by: z.nullable(deletedDocumentUser),
       at: z.string(),
     })
