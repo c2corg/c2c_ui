@@ -166,7 +166,7 @@ const props = defineProps<{
   /** Seen from the highest terrain around the point (that of a document, often a little off its top) */
   snap?: boolean;
 }>();
-defineEmits<{ close: [] }>();
+const emit = defineEmits<{ close: [] }>();
 
 const { $language } = useGlobalProperties();
 const router = useRouter();
@@ -595,11 +595,13 @@ function onPointerUp(event: PointerEvent) {
   pointers.delete(event.pointerId);
   pinch = 0;
   if (!tap || moved > 5 || pointers.size) return;
-  // a click on a name, or on its line: the page of the peak
+  // a click on a name: the page of the peak, without the panorama (from a waypoint, the page and its map stay)
   const rect = canvasElement.value!.getBoundingClientRect();
   const [x, y] = [(event.clientX - rect.left) * ratio, (event.clientY - rect.top) * ratio];
   const hit = labelAt(x, y);
-  if (hit) void router.push({ name: 'waypoint', params: { id: hit.id } });
+  if (!hit) return;
+  emit('close');
+  void router.push({ name: 'waypoint', params: { id: hit.id } });
 }
 
 // --- loading ---
