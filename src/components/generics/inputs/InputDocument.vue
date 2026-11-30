@@ -510,14 +510,15 @@ div.dropdown-item-option:hover {
   /* the details in grey, under the title: 5.3:1 on white, 4.6:1 on the hovered row (WCAG AA) */
   color: var(--app-text-muted);
 }
-/* when the line is too long, the area is cut first, then the rating */
+/* when the line is too long, the area is cut first, then the rating: the area has no width of its own (flex-basis 0),
+   it only takes what the rating and D+ leave, so they never share the overflow with it */
 .option-rating {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .option-area {
-  flex-shrink: 1000;
+  flex: 1 1 0;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
