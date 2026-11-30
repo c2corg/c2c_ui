@@ -125,6 +125,10 @@ function getQueryFromUserPreferences(documentType: string) {
         query.bbox = undefined;
       }
 
+      // the langs of the feed: the outings in at least one of them, as in the feed (none: all the outings)
+      const langs = preferences.langs.join(',');
+      query.l = langs === '' ? undefined : langs;
+
       resolve(query);
     });
   });
