@@ -147,7 +147,6 @@
     "Communication of the individual objectives and expectations, the thoughts and observations during the outing, discussions on new strategies, the way the group conducted itself and divided responsibilities, was the group used to working together, core aspirations, etc.": "A személyes célok és elvárások, a kiruccanás alatti gondolatok és megfigyelések leírása, új stratégiák megvitatása, a csoport viselkedésének és a felelősség megosztásának leírása, szokva volt-e a csoport a csapatmunkához, főbb törekvések, stb.",
     "Compare selected versions": "Kiválasztott verziók összehasonlítása",
     "Compute risk": "Rizikó számítása",
-    "Computing the panorama": "Panoráma számítása",
     "Conditions": "Körülmények",
     "Configure cookies": "Sütibeállítások",
     "Confirm": "Megerősítés",
@@ -190,7 +189,6 @@
     "Danger rating - moderate": "Veszélyességi besorolás - mérsékelt",
     "Danger rating - very high": "Veszélyességi besorolás - nagyon magas",
     "Data like orientation, rock type, route type (such as return trip or loop) and route configuration type (such as ridge or gully).": "Adatok, mint például orientáció, szikla típus, út típus (pl. oda-vissza, vagy körtúra) és út körülmények (pl. gerinc vagy vízmosás).",
-    "Day": "Nap",
     "Delete": {
       "$$noContext": "Törlés",
       "yeti": "Törlés"
@@ -382,8 +380,6 @@
     },
     "More info": "További információk",
     "More routes are available. You can move the map, specify the name or set an activity to filter them out.": "További utak elérhetők. Mozgathatod a térképet, megadhatod a nevet vagy beállíthatsz egy tevékenységtípust a szűréshez.",
-    "Move the map to put the point under the cross": "Mozgasd a térképet, hogy a pont a kereszt alá kerüljön",
-    "Move the point": "Pont áthelyezése",
     "Multi-criteria search": "Több kritérium alapján történő keresés",
     "My account": "Fiókom",
     "My changes": "Változtatásaim",
@@ -411,7 +407,6 @@
     "No result found": "Nem található eredmény",
     "No route right now": "Jelenleg nincs útvonal",
     "No selected hazard potential. Set danger level first.": "Nincs kiválasztva a veszélyesség. Először állítsd meg a veszélyszintet.",
-    "No sun": "Nincs napsütés",
     "No user with this email": {
       "API message": "Nincs ezzel az email címmel rendelkező felhasználó"
     },
@@ -432,9 +427,6 @@
     "Oups! something went wrong...": "Hoppácska, valami félresikerült...",
     "Outings statistics": "Kiruccanások statisztikája",
     "Page not found": "Az oldal nem található",
-    "Panorama": {
-      "Map controls": "Panoráma"
-    },
     "Paragliding outings": "Siklóernyős kiruccanások",
     "Parameters of the Digital Camera": "A digitális kamera paraméterei",
     "Parent": "Szülő",
@@ -503,7 +495,6 @@
     "Save": "Mentés",
     "Search ...": "Keresés ...",
     "Search a document to associate...": "Társítandó dokumentum keresése...",
-    "See from here": "Megtekintés innen",
     "See more results": "További eredmények megtekintése",
     "See other documents nearby": "Egyéb közeli dokumentumok megtekintése",
     "See profile based on:": "A következőkön alapuló profil megtekintése:",
@@ -544,9 +535,7 @@
     "Terrain": "Terep",
     "Thanks to the statistical cookies provided by ourselves and other companies, we can evaluate the visit on our website and know the sources of traffic. Data we obtain help us understand what visitors like and improve our website. If you reject them, we cannot improve your experience.": "Az általunk és más cégek által kibocsátott sütiknek köszönhetően a weboldalunk látogatottságát, és a forgalom forrását ki tudjuk értékelni. Az így nyert adatok segítenek megérteni a látogatók ízlését, és ezáltal javítani a weboldalunkat. Ha elutasítod ezeket, nem fogunk tudni javítani a weboldal látogatása során szerzett tapasztalatodon.",
     "The hazard potential is calculated from the danger level of the avalanche bulletin. It can be fine-tuned by selecting a potential within the danger level’s corresponding range. For example: the avalanche bulletin evokes a danger 3 just after a period in danger 4. We can then indicate a hazard potential of 12 instead of 8.": "A kockázat mértékét a lavinajelentés szerinti veszély-szint alapján számoljuk. Ez módosulhat a veszély-szinthez tartozó tartományon belül. Például: a lavinajelentés 3-as lavinaveszélyt jelez egy 4-es lavinaveszélyű időszak után. Ebben az esetben 12-es kockázati szintet tüntethetünk fel a 8-as kockázati szint helyett.",
-    "The names of the summits could not be loaded": "Nem sikerült betölteni a csúcsok nevét",
     "The page you are looking for does not exist or is broken.": "A keresett oldal nem található, vagy hibás.",
-    "The panorama could not be computed": "Nem sikerült kiszámítani a panorámát",
     "The slope must be between 0 and 80 deg": "A lejtésnek 0 és 80 fok közé kell esnie ",
     "The slope must be between 50 and 3000m high": "A lejtő magasságának 50 és 3000 m közé kell esnie.",
     "The “slope traveled frequently” factor is not taken into account by the application, as it is often difficult to ascertain when preparing for an outing.": "A \"gyakran bejárt lejtő\" faktort az alkalmazás nem veszi figyelembe, mivel sokszor ezt nem lehet biztosítottnak venni egy kiruccanásra való felkészüléskor.",
@@ -621,7 +610,6 @@
     "Zoom out": {
       "Map controls": "Kicsinyítés"
     },
-    "Zoomed: click to go back to the whole view": "Nagyítva: kattints a teljes nézethez való visszatéréshez",
     "a new point on an existing line": "Új pont egy meglevő vonal mentén",
     "access": {
       "$$noContext": "közúti / tömegközelekedéssel való megközelítés",
