@@ -12,7 +12,6 @@ import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import { DATE_INPUT_MAX, DATE_INPUT_MIN, DATE_INPUT_SEARCH_DELAY, isSettledDate } from '@/js/date-input';
-import debounce from '@/js/debounce';
 
 const route = useRoute();
 const router = useRouter();
@@ -39,7 +38,12 @@ function compute() {
   urlValue.value = value.value ? value.value : undefined;
 }
 
-watch(value, debounce(compute, DATE_INPUT_SEARCH_DELAY));
+// once the input is still: the next change, or leaving the page, cancels the wait (else the date would be added to the
+// query of the next page)
+watch(value, (_value, _old, onCleanup) => {
+  const timeout = setTimeout(compute, DATE_INPUT_SEARCH_DELAY);
+  onCleanup(() => clearTimeout(timeout));
+});
 
 // created
 value.value = urlValue.value;

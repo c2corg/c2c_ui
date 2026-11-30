@@ -177,6 +177,10 @@ const documents = ref<DeletedEntry[]>([]);
 const total = ref(0);
 // a page answered after the filters changed is dropped
 let generation = 0;
+// the dates of the documents shown: those of the last search, not one which year is being typed (the next page must
+// have the same filters)
+const searchedDates = { deleted_since: '', deleted_until: '' };
+
 const page = shallowRef<ApiData>(load(0));
 const restored = ref<{ title: string; document_type: string; result: RestoreResult } | null>(null);
 
@@ -192,8 +196,8 @@ function query(): DeletedDocumentsFilters {
     type: filters.type || undefined,
     author: users.author?.document_id,
     deleted_by: users.deleted_by?.document_id,
-    deleted_since: filters.deleted_since || undefined,
-    deleted_until: filters.deleted_until || undefined,
+    deleted_since: searchedDates.deleted_since || undefined,
+    deleted_until: searchedDates.deleted_until || undefined,
   };
 }
 
@@ -209,6 +213,9 @@ function load(offset: number): ApiData {
 }
 
 function reload() {
+  for (const key of ['deleted_since', 'deleted_until'] as const) {
+    if (isSettledDate(filters[key])) searchedDates[key] = filters[key];
+  }
   generation += 1;
   documents.value = [];
   total.value = 0;

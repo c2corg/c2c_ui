@@ -17,7 +17,6 @@ import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import { DATE_INPUT_MAX, DATE_INPUT_MIN, DATE_INPUT_SEARCH_DELAY, isSettledDate } from '@/js/date-input';
-import debounce from '@/js/debounce';
 
 const route = useRoute();
 const router = useRouter();
@@ -68,8 +67,16 @@ function pushQueryObjectToUrl(queryObject: Record<string, string | undefined>) {
   });
 }
 
-// deep 1: also when a date of the array changes, as Vue 2 array watchers did
-watch(value, debounce(updateDateInUrl, DATE_INPUT_SEARCH_DELAY), { deep: 1 });
+// deep 1: also when a date of the array changes, as Vue 2 array watchers did. Once the inputs are still: the next
+// change, or leaving the page, cancels the wait (else the dates would be added to the query of the next page)
+watch(
+  value,
+  (_value, _old, onCleanup) => {
+    const timeout = setTimeout(updateDateInUrl, DATE_INPUT_SEARCH_DELAY);
+    onCleanup(() => clearTimeout(timeout));
+  },
+  { deep: 1 }
+);
 watch(usePeriodFilter, switchFilterInUrl);
 
 // after the watchers, as the created() of the options component was

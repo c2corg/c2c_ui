@@ -112,6 +112,20 @@ describe('QueryItem', () => {
     expect(pushes).toEqual(['2026-11-30']);
   });
 
+  it('does not add a date typed just before leaving the page to the next one', async () => {
+    const { wrapper, router } = await mountItem('dates');
+    vi.useFakeTimers();
+    const pushes: unknown[] = [];
+    router.afterEach((to) => pushes.push(to.query.date));
+
+    await wrapper.find('input[type="date"]').setValue('2026-11-30');
+    wrapper.unmount();
+    await vi.advanceTimersByTimeAsync(DATE_INPUT_SEARCH_DELAY);
+    await flushPromises();
+
+    expect(pushes).toEqual([]);
+  });
+
   it('searches a start date once its day is typed, when the year is first', async () => {
     const { wrapper, router } = await mountItem('date_start');
     vi.useFakeTimers();

@@ -314,6 +314,29 @@ describe('DeletedDocuments', () => {
     expect(wrapper.find('.user-filter .tag').exists()).toBe(false);
   });
 
+  it('searches once a date is whole, and gets the next page with the dates of the documents shown', async () => {
+    api.getDeletedDocuments.mockReturnValue(answer({ total: 3, documents: [outing(1)] }));
+    const wrapper = mount(DeletedDocuments, { global: global() });
+    await flushPromises();
+    const [since] = wrapper.findAll('input[type="date"]');
+
+    await since!.setValue('2026-11-20');
+    await flushPromises();
+    const calls = api.getDeletedDocuments.mock.calls.length;
+    // its year typed again, digit after digit
+    await since!.setValue('0202-11-20');
+    await flushPromises();
+    expect(api.getDeletedDocuments.mock.calls).toHaveLength(calls);
+
+    await moreButton(wrapper)!.trigger('click');
+    await flushPromises();
+    expect(api.getDeletedDocuments).toHaveBeenLastCalledWith(
+      1,
+      30,
+      expect.objectContaining({ deleted_since: '2026-11-20' })
+    );
+  });
+
   it('drops a page answered after the filters changed', async () => {
     let answerFirst!: (value: unknown) => void;
     api.getDeletedDocuments
