@@ -47,7 +47,8 @@
           v-model="filters.deleted_since"
           class="input"
           type="date"
-          @change="reload"
+          :min="DATE_INPUT_MIN"
+          :max="DATE_INPUT_MAX"
         />
       </div>
       <div class="column is-narrow">
@@ -57,7 +58,8 @@
           v-model="filters.deleted_until"
           class="input"
           type="date"
-          @change="reload"
+          :min="DATE_INPUT_MIN"
+          :max="DATE_INPUT_MAX"
         />
       </div>
       <div v-if="isFiltered" class="column is-narrow is-flex is-align-items-flex-end">
@@ -134,7 +136,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, shallowRef } from 'vue';
+import { computed, reactive, ref, shallowRef, watch } from 'vue';
 
 import DeletedDocumentItem from './DeletedDocumentItem.vue';
 import MergedDocumentItem from './MergedDocumentItem.vue';
@@ -151,6 +153,7 @@ import type {
   UnmergeResult,
 } from '@/js/apis/c2c/schemas';
 import constants from '@/js/constants';
+import { DATE_INPUT_MAX, DATE_INPUT_MIN, DATE_INPUT_SEARCH_DELAY, isSettledDate } from '@/js/date-input';
 
 const PAGE_SIZE = 30;
 
@@ -172,6 +175,10 @@ const documents = ref<DeletedEntry[]>([]);
 const total = ref(0);
 // a page answered after the filters changed is dropped
 let generation = 0;
+// the dates of the documents shown: those of the last search, not one which year is being typed (the next page must
+// have the same filters)
+const searchedDates = { deleted_since: '', deleted_until: '' };
+
 const page = shallowRef<ApiData>(load(0));
 const restored = ref<{ title: string; document_type: string; result: RestoreResult } | null>(null);
 
@@ -187,8 +194,8 @@ function query(): DeletedDocumentsFilters {
     type: filters.type || undefined,
     author: users.author?.document_id,
     deleted_by: users.deleted_by?.document_id,
-    deleted_since: filters.deleted_since || undefined,
-    deleted_until: filters.deleted_until || undefined,
+    deleted_since: searchedDates.deleted_since || undefined,
+    deleted_until: searchedDates.deleted_until || undefined,
   };
 }
 
@@ -204,11 +211,26 @@ function load(offset: number): ApiData {
 }
 
 function reload() {
+  for (const key of ['deleted_since', 'deleted_until'] as const) {
+    if (isSettledDate(filters[key])) searchedDates[key] = filters[key];
+  }
   generation += 1;
   documents.value = [];
   total.value = 0;
   page.value = load(0);
 }
+
+// a date input changes at each digit (Chromium): search once its date is whole, or none, and the inputs are still. The
+// next change, or leaving the page, cancels the wait; the dates already searched (cleared filters) are not searched again
+watch(
+  () => [filters.deleted_since, filters.deleted_until],
+  ([since, until], _old, onCleanup) => {
+    if (!isSettledDate(since) || !isSettledDate(until)) return;
+    if (since === searchedDates.deleted_since && until === searchedDates.deleted_until) return;
+    const timeout = setTimeout(reload, DATE_INPUT_SEARCH_DELAY);
+    onCleanup(() => clearTimeout(timeout));
+  }
+);
 
 function setUser(role: UserFilter, user: { document_id: number; name: string } | null) {
   users[role] = user;
