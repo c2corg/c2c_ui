@@ -20,10 +20,12 @@
     },
     "Comments": "Iruzkinak",
     "Compare selected versions": "Aukeratutako bertsioak alderatu",
+    "Computing the panorama": "Panorama kalkulatzen",
     "Contact": "Kontaktua",
     "Created on": "Sortze data",
     "Current password": "Oraingo pasahitza",
     "Date": "Data",
+    "Day": "Eguna",
     "Describe access": "Abiagunea deskribatu",
     "Describe access period": "Sarbidearen denboraldia zehaztu",
     "Describe here the gear needed for this route": "Ohizko ekipamenduaz gain hartu behar den material espezifikoa. Aipatu behar ez den ekipamenduaren adibibe batzu: ARVA, pala, sonda, pioleta etabar.",
@@ -69,11 +71,14 @@
     "Logout": "Deskonektatu",
     "Make profile page public": "Profilaren orria publikoa egin",
     "More": "Gehiago",
+    "Move the map to put the point under the cross": "Mugitu mapa puntua gurutzearen azpian jartzeko",
+    "Move the point": "Mugitu puntua",
     "My account": "Nire kontua",
     "My preferences": "Nire lehentasunak",
     "My profile": "Nire profila",
     "New password": "Pasahitz berria",
     "No account yet?": "Konturik ez al duzu ?",
+    "No sun": "Eguzkirik ez",
     "NoDerivatives — If you remix, transform, or build upon the material, you may not distribute the modified material.": "Aldaketarik ez — Aldaketa edo konposiziorik egin ezkero ez duzu banatzeko eskubiderik",
     "NonCommercial — You may not use the material for commercial purposes.": "Erabilera komertzialik ez — Ez duzu lan honen erabilera komertzialik egiteko eskubiderik.",
     "Numbers": "Datuak",
@@ -107,6 +112,7 @@
     "Routes": "Ibilbideak",
     "Save": "Gorde",
     "Search ...": "Bilatu ...",
+    "See from here": "Ikusi hemendik",
     "See the activity of this contributor in your feed": "Kolaboratzaile honen aktibitateak zure web-jarioan ikusi",
     "See the latest version": "Azken bertsioa ikusi",
     "Send reset email": "Berrasiera email-a bidali",
@@ -120,7 +126,9 @@
       "Map controls": "Abiadura"
     },
     "Stop following this contributor": "Kolaboratzaile hau ez jarraitu",
+    "The names of the summits could not be loaded": "Ezin izan dira gailurren izenak kargatu",
     "The page you are looking for does not exist or is broken.": "Eskatutako orria ez dago",
+    "The panorama could not be computed": "Ezin izan da panorama kalkulatu",
     "This picture depicts a book cover. It is the property of its editor and/or author. It is presented here only for illustration purposes.": "Irudi honek liburuaren azala erakusten du. Irudia editore edo/eta egileaeren jabetza da.",
     "This profile is only available to authenticated users.": "Profil hau izenpetutako erabiltzaileentzat soilik dago eskuragai",
     "Time": "Ordua",
@@ -135,6 +143,13 @@
     "View details": "Xehetasunak ikusi",
     "View in other lang": "Beste hizkuntza batean ikusi",
     "We sent you an email, please click on the link to reset password.": "Laster email bat jasoko duzu. Bertan dagoen loturan klik egin pasahiotza berrasierazteko",
+    "Zoom in": {
+      "Map controls": "Handiagotu"
+    },
+    "Zoom out": {
+      "Map controls": "Txikiagotu"
+    },
+    "Zoomed: click to go back to the whole view": "Handiagotuta: egin klik ikuspegi osora itzultzeko",
     "access": {
       "$$noContext": "abiapuntua",
       "waypoint_types": "abiapuntua"

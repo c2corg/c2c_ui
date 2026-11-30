@@ -78,8 +78,8 @@
       <button
         type="button"
         class="ol-zoom-in"
-        :title="$gettext('Zoom in')"
-        :aria-label="$gettext('Zoom in')"
+        :title="$gettext('Zoom in', 'Map controls')"
+        :aria-label="$gettext('Zoom in', 'Map controls')"
         @click="zoomBy(ZOOM_STEP)"
       >
         +
@@ -87,8 +87,8 @@
       <button
         type="button"
         class="ol-zoom-out"
-        :title="$gettext('Zoom out')"
-        :aria-label="$gettext('Zoom out')"
+        :title="$gettext('Zoom out', 'Map controls')"
+        :aria-label="$gettext('Zoom out', 'Map controls')"
         @click="zoomBy(1 / ZOOM_STEP)"
       >
         −
