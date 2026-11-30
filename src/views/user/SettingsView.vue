@@ -140,36 +140,35 @@
               {{
                 preferences.followed_only
                   ? $gettext(
-                      'The feed then ignores the activities, areas and languages. The activities and areas still serve the “My preferences” button of the lists.'
+                      'The feed then ignores the activities, areas and languages. They still filter the outings of the home page, and the activities and areas the “My preferences” button of the lists.'
                     )
                   : $gettext('Status updates from followed users are always shown.')
               }}
             </p>
 
-            <!-- the languages only filter the feed: not used when it shows only the followed users -->
-            <template v-if="!preferences.followed_only">
-              <h3 class="section-label">{{ $gettext('Languages of the feed') }}</h3>
-              <p class="note">
-                {{
-                  $gettext(
-                    'Only for the home page feed: the dashboard and the “My preferences” button of the lists ignore them.'
-                  )
-                }}
-              </p>
-              <div class="buttons">
-                <button
-                  v-for="(language, key) of $language.availableUI"
-                  :key="key"
-                  :class="{ 'is-primary': preferences.langs.includes(key) }"
-                  :aria-pressed="preferences.langs.includes(key)"
-                  type="button"
-                  class="button"
-                  @click="toggle(key, preferences.langs)"
-                >
-                  {{ language }}
-                </button>
-              </div>
-            </template>
+            <!-- the languages filter the feed and the outings of the home page: still used when the feed shows only
+                 the followed users -->
+            <h3 class="section-label">{{ $gettext('Languages of the feed') }}</h3>
+            <p class="note">
+              {{
+                $gettext(
+                  'Only for the home page: its feed and its outings. The “My preferences” button of the lists ignores them.'
+                )
+              }}
+            </p>
+            <div class="buttons">
+              <button
+                v-for="(language, key) of $language.availableUI"
+                :key="key"
+                :class="{ 'is-primary': preferences.langs.includes(key) }"
+                :aria-pressed="preferences.langs.includes(key)"
+                type="button"
+                class="button"
+                @click="toggle(key, preferences.langs)"
+              >
+                {{ language }}
+              </button>
+            </div>
           </template>
         </template>
       </section>
