@@ -43,7 +43,12 @@
           />
         </div>
       </dropdown-button>
-      <dropdown-button key="multi-search" class="query-item-component is-hidden-tablet">
+      <!-- only the lists with association filters have one: else its menu would open empty -->
+      <dropdown-button
+        v-if="associations.length !== 0"
+        key="multi-search"
+        class="query-item-component is-hidden-tablet"
+      >
         <template #button>
           <span class="button is-size-7-mobile">
             <fa-icon :icon="categoryIcon['MultiSearch']" />

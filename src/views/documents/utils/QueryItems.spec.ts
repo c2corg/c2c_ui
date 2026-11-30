@@ -17,7 +17,10 @@ const articles = c2c.article as DocumentService;
 const mountItems = async (path: string, stubs: Record<string, boolean> = {}) => {
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/outings', name: 'outings', component: { render: () => h('div') } }],
+    routes: [
+      { path: '/outings', name: 'outings', component: { render: () => h('div') } },
+      { path: '/articles', name: 'articles', component: { render: () => h('div') } },
+    ],
   });
   await router.push(path);
 
@@ -110,5 +113,15 @@ describe('QueryItems', () => {
 
     expect(tag().text()).not.toContain('1947801');
     expect(tag().find('document-title-stub').exists()).toBe(true);
+  });
+
+  it('has no multi-criteria menu on mobile for a list without association filters', async () => {
+    // the menus of the mobile toolbar, but its "more" menu
+    const multiSearch = (wrapper: Awaited<ReturnType<typeof mountItems>>['wrapper']) =>
+      wrapper.findAll('dropdown-button-stub.is-hidden-tablet:not(.is-pulled-right)');
+
+    expect(multiSearch((await mountItems('/outings')).wrapper)).toHaveLength(1);
+    // its menu would open empty: a blank box over the first result
+    expect(multiSearch((await mountItems('/articles')).wrapper)).toHaveLength(0);
   });
 });
