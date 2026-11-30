@@ -14,7 +14,7 @@ const EditorButton = defineComponent({
       h('button', { class: props.icon, onClick: () => emit('click') }),
 });
 
-const mountEditor = (modelValue: string, images: object[] = []) =>
+const mountEditor = (modelValue: string, images: { document_id: number; locales?: { title: string }[] }[] = []) =>
   mount(MarkdownEditor, {
     props: { modelValue, images },
     attachTo: document.body,
