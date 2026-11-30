@@ -154,6 +154,16 @@ const sections = computed<Section[]>(() => {
         to: accountTo('changes'),
       },
     ];
+    const drafts = accountLinks.value.find((link) => link.key === 'drafts');
+    if (drafts) {
+      contributions.splice(1, 0, {
+        key: 'drafts',
+        label: `${drafts.text} (${drafts.count})`,
+        desc: $gettext('Outings in progress on this device, not published yet'),
+        icon: 'file-lines',
+        to: drafts.to,
+      });
+    }
     if (router.hasRoute('offline')) {
       contributions.push({
         key: 'offline',

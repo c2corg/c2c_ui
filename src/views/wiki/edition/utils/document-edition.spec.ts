@@ -15,6 +15,10 @@ const api = vi.hoisted(() => ({
   profile: vi.fn(),
   toast: vi.fn(),
   queueAdd: vi.fn(),
+  queueEdit: vi.fn(),
+  queueGet: vi.fn(),
+  queueRemove: vi.fn(),
+  route: vi.fn(),
 }));
 
 vi.mock('@/js/apis/c2c', () => ({
@@ -23,11 +27,14 @@ vi.mock('@/js/apis/c2c', () => ({
     outing: { create: api.create },
     waypoint: { get: api.get },
     profile: { get: api.profile },
+    route: { get: api.route },
   },
 }));
 vi.mock('@/js/toast', () => ({ toast: api.toast }));
 // the outings kept on the phone (keepOnPhone)
-vi.mock('@/stores/outing-queue', () => ({ useOutingQueueStore: () => ({ add: api.queueAdd }) }));
+vi.mock('@/stores/outing-queue', () => ({
+  useOutingQueueStore: () => ({ add: api.queueAdd, edit: api.queueEdit, get: api.queueGet, remove: api.queueRemove }),
+}));
 
 const response = (data: unknown) => new ApiData(Promise.resolve({ data } as never));
 const failure = (data: unknown) => new ApiData(Promise.reject({ response: { data } }));
@@ -69,6 +76,7 @@ async function mountAt(path: string, { isLogged = true } = {}) {
       { path: '/books/add/:lang', name: 'book-add', component: View },
       { path: '/outings/add/:lang', name: 'outing-add', component: View },
       { path: '/outings/:id(\d+)/:lang?', name: 'outing', component: Empty },
+      { path: '/drafts', name: 'drafts', component: Empty },
     ],
   });
   await router.push(path);
@@ -85,9 +93,10 @@ async function mountAt(path: string, { isLogged = true } = {}) {
             $documentUtils: {
               buildDocument: (type: string, lang: string) => ({ type, locales: [{ lang }], associations: {} }),
               buildLocale: (type: string, lang: string) => ({ lang }),
-              getDocumentType: (letter: string) => ({ w: 'waypoint' })[letter],
+              getDocumentType: (letter: string) => ({ w: 'waypoint', r: 'route' })[letter],
               addAssociation: (doc: C2cDocument, child: C2cDocument) => {
-                doc.associations!.waypoints = [...(doc.associations!.waypoints ?? []), child];
+                const kind = child.type === 'r' ? 'routes' : 'waypoints';
+                doc.associations![kind] = [...(doc.associations![kind] ?? []), child] as never;
               },
             },
           } as never,
@@ -202,7 +211,7 @@ describe('useDocumentEdition', () => {
 
     await vm.keepOnPhone('Kept');
 
-    expect(api.queueAdd).toHaveBeenCalledWith(vm.document, '', 7, false);
+    expect(api.queueAdd).toHaveBeenCalledWith(vm.document, expect.objectContaining({ owner: 7, unanswered: false }));
   });
 
   it('keeps an outing sent without an answer to be checked, not published again blindly', async () => {
@@ -223,7 +232,7 @@ describe('useDocumentEdition', () => {
     await flushPromises();
 
     expect(api.create).toHaveBeenCalledOnce();
-    expect(api.queueAdd).toHaveBeenCalledWith(vm.document, '', 7, true);
+    expect(api.queueAdd).toHaveBeenCalledWith(vm.document, expect.objectContaining({ owner: 7, unanswered: true }));
   });
 
   it('does not save a document with errors', async () => {
@@ -282,6 +291,112 @@ describe('useDocumentEdition', () => {
 });
 
 // leaving an edit form with unsaved changes asks for a confirmation
+describe('outing drafts', () => {
+  const outing = {
+    locales: [{ lang: 'fr', title: 'Pic de Pièle de Mil' }],
+    activities: ['hiking'],
+    date_start: '2026-11-29',
+    date_end: '2026-11-29',
+    associations: { routes: [{ document_id: 52184, type: 'r' }], users: [{ document_id: 7, type: 'u' }] },
+  };
+
+  beforeEach(() => {
+    api.profile.mockImplementation(() => response({ document_id: 7, type: 'u' }));
+    api.queueAdd.mockResolvedValue({});
+    api.queueEdit.mockResolvedValue(true);
+    api.queueRemove.mockResolvedValue(undefined);
+  });
+
+  it('saves whatever is filled in, without the errors of a publication, and says what is missing', async () => {
+    const { vm } = await mountAt('/outings/add/fr');
+    Object.assign(vm.document!, { activities: ['hiking'], date_start: '2026-11-29' });
+
+    vm.saveWithoutPublishing();
+    await flushPromises();
+
+    const [, options] = api.queueAdd.mock.calls[0]!;
+    expect(options.missing).toEqual(expect.arrayContaining(['title', 'routes']));
+    expect(hooks.beforeSave).toHaveBeenCalledOnce();
+    expect(vm.fields.title.error).toBeNull();
+    expect(api.toast).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ type: 'is-success' }));
+    expect(router.currentRoute.value.name).toBe('drafts');
+  });
+
+  it('does not save an empty draft, which nobody could recognize', async () => {
+    const { vm } = await mountAt('/outings/add/fr');
+
+    vm.saveWithoutPublishing();
+    await flushPromises();
+
+    expect(api.queueAdd).not.toHaveBeenCalled();
+    expect(api.toast).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ type: 'is-warning' }));
+  });
+
+  it('saves a complete draft as ready to publish', async () => {
+    const { vm } = await mountAt('/outings/add/fr');
+    Object.assign(vm.document!, structuredClone(outing));
+
+    vm.saveWithoutPublishing();
+    await flushPromises();
+
+    expect(api.queueAdd.mock.calls[0]![1].missing).toEqual([]);
+  });
+
+  it('keeps the changes of a draft as a draft, complete or not', async () => {
+    api.queueGet.mockResolvedValue({
+      id: 'd1',
+      payload: { locales: [{ lang: 'fr', title: '' }], activities: ['hiking'] },
+    });
+    const { vm } = await mountAt('/outings/add/fr?draft=d1');
+    expect(vm.draftId).toBe('d1');
+
+    vm.saveWithoutPublishing();
+    await flushPromises();
+
+    expect(api.queueAdd).not.toHaveBeenCalled();
+    expect(api.queueEdit).toHaveBeenCalledWith('d1', vm.document, expect.objectContaining({ unanswered: false }));
+    expect(api.queueEdit.mock.calls[0]![2].missing).toContain('title');
+  });
+
+  it('publishes a draft from the form, which is then no longer a draft', async () => {
+    api.queueGet.mockResolvedValue({ id: 'd1', payload: structuredClone(outing) });
+    api.create.mockImplementation(() => response({ document_id: 99 }));
+    const { vm } = await mountAt('/outings/add/fr?draft=d1');
+
+    vm.save('');
+    await flushPromises();
+
+    expect(api.create).toHaveBeenCalledOnce();
+    expect(api.queueRemove).toHaveBeenCalledExactlyOnceWith('d1');
+    expect(api.queueEdit).not.toHaveBeenCalled();
+    expect(router.currentRoute.value.fullPath).toBe('/outings/99/fr');
+  });
+
+  it('does not publish an incomplete draft from the form', async () => {
+    api.queueGet.mockResolvedValue({
+      id: 'd1',
+      payload: { locales: [{ lang: 'fr', title: '' }], activities: ['hiking'] },
+    });
+    const { vm } = await mountAt('/outings/add/fr?draft=d1');
+
+    vm.save('');
+    await flushPromises();
+
+    expect(api.create).not.toHaveBeenCalled();
+    expect(api.queueRemove).not.toHaveBeenCalled();
+    expect(vm.fields.title.error).not.toBeNull();
+  });
+
+  it('gives a draft without a route the route of the page it is continued from', async () => {
+    api.queueGet.mockResolvedValue({ id: 'd1', payload: { locales: [{ lang: 'fr', title: '' }], associations: {} } });
+    api.route.mockImplementation(() => response({ document_id: 52184, type: 'r' }));
+    const { vm } = await mountAt('/outings/add/fr?draft=d1&r=52184');
+
+    expect(api.route).toHaveBeenCalledWith(52184);
+    expect(vm.document!.associations!.routes).toEqual([{ document_id: 52184, type: 'r' }]);
+  });
+});
+
 describe('document edition, leaving the form', () => {
   const gettext = (text: string) => text;
 

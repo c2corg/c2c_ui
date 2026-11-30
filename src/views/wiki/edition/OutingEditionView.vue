@@ -5,10 +5,12 @@
       <div v-if="draftId" class="notification is-info is-light">
         {{
           $gettext(
-            'You are editing an outing saved on the phone, not published yet. Save updates it; publish it from Favourites.'
+            'You are editing a draft saved on this device. Save publishes it; Save without publishing keeps your changes as a draft.'
           )
         }}
       </div>
+      <!-- the drafts of the device that this new outing may be: continued rather than written twice -->
+      <drafts-proposal v-else-if="mode === 'add'" />
       <form-section
         :title="$gettext('General information')"
         :sub-title="$gettext('Main informations about your outing')"
@@ -117,7 +119,7 @@
         </div>
 
         <!-- No route to link (none offline, or not on Camptocamp yet): a note says which one it is, and the outing waits
-             on the phone until it is linked from Favourites -->
+             as a draft until it is linked from My drafts -->
         <template v-if="mode === 'add' && !document.associations?.routes?.length">
           <p v-if="!showRouteNote" class="help mb-3">
             <a @click="routeNoteOpened = true">{{ $gettext('Route not found? Save without a route') }}</a>
@@ -127,7 +129,7 @@
               {{ offline.online ? $gettext('Route not found') : $gettext('No route available offline') }}
             </p>
             <p class="mb-2">
-              {{ $gettext('Note which route this outing is: you will link it later from Favourites.') }}
+              {{ $gettext('Note which route this outing is: you will link it later from My drafts.') }}
             </p>
             <textarea
               v-model="routeNote"
@@ -319,7 +321,7 @@
           -->
       <cotometer-window ref="cotometer" v-if="document" v-model="document.ski_rating" />
 
-      <div v-if="mode === 'add' && !draftId" class="keep-on-phone">
+      <div v-if="mode === 'add'" class="keep-on-phone">
         <button
           type="button"
           class="button is-fullwidth"
@@ -328,7 +330,9 @@
         >
           {{ $gettext('Save without publishing') }}
         </button>
-        <p class="help">{{ $gettext('The outing stays on the phone: complete and publish it from Favourites.') }}</p>
+        <p class="help">
+          {{ $gettext('A draft on this device, complete or not: finish and publish it later from My drafts.') }}
+        </p>
       </div>
     </template>
   </edition-container>
@@ -340,6 +344,7 @@ import { useRoute } from 'vue-router';
 
 import AssociationsInputRow from './utils/AssociationsInputRow.vue';
 import CotometerWindow from './utils/CotometerWindow.vue';
+import DraftsProposal from './utils/DraftsProposal.vue';
 import EditionContainer from './utils/EditionContainer.vue';
 import FormField from './utils/FormField.vue';
 import FormSection from './utils/FormSection.vue';
@@ -400,7 +405,7 @@ const offlineRoutes = computed(() =>
         .map((entry) => entry.data as C2cDocument)
 );
 
-// an outing whose route cannot be linked: a note, and it waits on the phone. Offered at once without a network
+// an outing whose route cannot be linked: a note, and it waits as a draft. Offered at once without a network
 const routeNote = ref('');
 const routeNoteOpened = ref(false);
 const showRouteNote = computed(() => !offline.online || routeNoteOpened.value);
@@ -417,7 +422,7 @@ function saveWithoutRoute() {
   }
   handleDates();
   void keepOnPhone(
-    $gettext('Outing saved on the phone. Link its route from Favourites to publish it.'),
+    $gettext('Draft saved on this device. Link its route from My drafts to publish it.'),
     'is-success',
     routeNote.value
   );

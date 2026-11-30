@@ -28,7 +28,7 @@ const otherTab = async () => {
   return queue;
 };
 
-describe('outings waiting on the phone', () => {
+describe('the outing drafts of the device', () => {
   beforeEach(async () => {
     await clear();
     setActivePinia(createPinia());
@@ -67,7 +67,7 @@ describe('outings waiting on the phone', () => {
   it('keeps an outing to the author given, though the session went meanwhile', async () => {
     // the API refused the session while saving: the user is signed out when the outing is kept
     user.id = null;
-    const item = await useOutingQueueStore().add(outing('Après le 401'), '', 42);
+    const item = await useOutingQueueStore().add(outing('Après le 401'), { owner: 42 });
     expect(item.owner).toBe(42);
 
     // signed in again: theirs
@@ -81,7 +81,7 @@ describe('outings waiting on the phone', () => {
   it('publishes the ready ones when asked, with their author', async () => {
     const queue = useOutingQueueStore();
     await queue.add(outing('Dent du Requin'));
-    await queue.add(outing('Sans itinéraire', []), 'face sud');
+    await queue.add(outing('Sans itinéraire', []), { routeNote: 'face sud' });
     expect(queue.pending).toHaveLength(2);
     expect(queue.ready).toHaveLength(1);
 
@@ -145,11 +145,11 @@ describe('outings waiting on the phone', () => {
 
   it('keeps to be checked an outing the form sent without an answer', async () => {
     const queue = useOutingQueueStore();
-    const sent = await queue.add(outing('Formulaire sans réponse'), '', 42, true);
+    const sent = await queue.add(outing('Formulaire sans réponse'), { owner: 42, unanswered: true });
     expect(sent).toMatchObject({ conflict: true, freezeReason: 'unanswered', ambiguous: true });
 
     const draft = await queue.add(outing('Brouillon'));
-    await queue.edit(draft.id, outing('Brouillon envoyé'), true);
+    await queue.edit(draft.id, outing('Brouillon envoyé'), { unanswered: true });
     expect(queue.pending.find((item) => item.id === draft.id)).toMatchObject({ freezeReason: 'unanswered' });
     expect(queue.ready).toEqual([]);
   });
@@ -211,5 +211,60 @@ describe('outings waiting on the phone', () => {
     expect((await queue.get(item.id))?.title).toBe('Brouillon modifié');
     await queue.remove(item.id);
     expect(await queue.edit(item.id, outing('Trop tard'))).toBe(false);
+  });
+
+  it('keeps an incomplete draft out of the publication until it is completed', async () => {
+    const queue = useOutingQueueStore();
+    const partial = await queue.add(outing('', []), { missing: ['title', 'routes'] });
+    expect(partial.title).toBe('Untitled outing');
+    expect(queue.ready).toEqual([]);
+    await queue.publish();
+    expect(create).not.toHaveBeenCalled();
+
+    // its route linked from the drafts page: only the title left
+    await queue.attachRoute(partial.id, { document_id: 5 });
+    expect(queue.pending[0]!.missing).toEqual(['title']);
+    expect(queue.ready).toEqual([]);
+
+    // completed in the form: ready
+    await queue.edit(partial.id, outing('Pic de Pièle de Mil'), { missing: [] });
+    expect(queue.ready.map((item) => item.title)).toEqual(['Pic de Pièle de Mil']);
+  });
+
+  it('publishes the drafts kept before they could be incomplete, which the form had checked', async () => {
+    await writePending([
+      {
+        id: 'old',
+        queuedAt: 1,
+        owner: 42,
+        payload: {
+          type: 'o',
+          locales: [{ lang: 'fr', title: 'Ancienne' }],
+          associations: { routes: [{ document_id: 1 }] },
+        },
+        title: 'Ancienne',
+        attempts: 0,
+        lastError: null,
+        needsRouteAssoc: false,
+        routeNote: '',
+        conflict: false,
+        freezeReason: null,
+        ambiguous: false,
+      },
+    ]);
+    const queue = useOutingQueueStore();
+    await queue.refresh();
+    expect(queue.ready.map((item) => item.id)).toEqual(['old']);
+  });
+
+  it('counts the drafts of everyone on the device, for a signed out page to mention them', async () => {
+    await useOutingQueueStore().add(outing('La mienne'));
+    user.id = null;
+    user.isLogged = false;
+    setActivePinia(createPinia());
+    const signedOut = useOutingQueueStore();
+    await signedOut.refresh();
+    expect(signedOut.pending).toEqual([]);
+    expect(signedOut.onDevice).toBe(1);
   });
 });

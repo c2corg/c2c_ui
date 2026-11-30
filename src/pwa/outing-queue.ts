@@ -1,6 +1,6 @@
-// The outings written on the phone and not published yet, in IndexedDB: without a network, or kept on purpose
-// ("Save without publishing"). Nothing goes out by itself: the user publishes them from Favourites
-// (src/stores/outing-queue.ts), which follows the rules below when the API refuses one.
+// The outings written on the device and not published yet (the drafts), in IndexedDB: without a network, or kept on
+// purpose ("Save without publishing"), complete or not. Nothing goes out by itself: the user publishes them from their
+// drafts page (src/stores/outing-queue.ts), which follows the rules below when the API refuses one.
 import { get, set } from 'idb-keyval';
 
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
@@ -22,6 +22,9 @@ export interface PendingOuting {
   lastError: string | null;
   // saved without a route, found back later from the note
   needsRouteAssoc: boolean;
+  // the fields the form found missing or wrong when it was saved (their ids: title, routes...): not published until
+  // completed. Absent on the outings kept before drafts could be incomplete, which the form had checked
+  missing?: string[];
   routeNote: string;
   // frozen: not tried again until the user decides
   conflict: boolean;
@@ -70,7 +73,13 @@ export async function heldLocks(): Promise<Set<string> | null> {
   return new Set(held.map((lock) => lock.name ?? ''));
 }
 
-export function newPending(payload: C2cDocument, title: string, owner: number | null, routeNote = ''): PendingOuting {
+export function newPending(
+  payload: C2cDocument,
+  title: string,
+  owner: number | null,
+  routeNote = '',
+  missing: string[] = []
+): PendingOuting {
   return {
     id: `pending_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
     queuedAt: Date.now(),
@@ -81,6 +90,7 @@ export function newPending(payload: C2cDocument, title: string, owner: number | 
     lastError: null,
     needsRouteAssoc: !!routeNote,
     routeNote,
+    missing,
     conflict: false,
     freezeReason: null,
     ambiguous: false,

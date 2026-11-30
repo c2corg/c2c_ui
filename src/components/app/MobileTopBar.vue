@@ -131,6 +131,7 @@ const title = computed(() => {
     topoguide: $gettext('Topoguide'),
     home: $gettext('Home'),
     offline: $gettext('Favourites'),
+    drafts: $gettext('My drafts'),
     me: $gettext('Me'),
     settings: $gettext('Settings'),
     'app-guide': $gettext('App guide'),
