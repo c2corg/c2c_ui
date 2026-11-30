@@ -385,7 +385,7 @@ describe('outing drafts', () => {
     expect(router.currentRoute.value.fullPath).toBe('/outings/99/fr');
   });
 
-  it('sends nothing again for a draft another tab published meanwhile', async () => {
+  it('sends nothing again for a draft another tab published meanwhile, and keeps the form with its changes', async () => {
     api.queueGet.mockResolvedValue({ id: 'd1', payload: structuredClone(outing) });
     api.queuePublish.mockResolvedValue('gone');
     const { vm } = await mountAt('/outings/add/fr?draft=d1');
@@ -394,19 +394,29 @@ describe('outing drafts', () => {
     await flushPromises();
 
     expect(api.create).not.toHaveBeenCalled();
-    expect(api.toast).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ type: 'is-warning' }));
-    expect(router.currentRoute.value.name).toBe('drafts');
+    expect(api.toast).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ type: 'is-danger', message: expect.stringContaining('copy them') })
+    );
+    expect(router.currentRoute.value.fullPath).toBe('/outings/add/fr?draft=d1');
+    expect(vm.modified).toBe(true);
+    expect(vm.saving).toBe(false);
   });
 
-  it('sends nothing for a draft whose last send got no answer, and says to check first', async () => {
+  it('keeps the changes of a draft whose last send got no answer, still to be checked, sending nothing', async () => {
     api.queueGet.mockResolvedValue({ id: 'd1', payload: structuredClone(outing) });
     api.queuePublish.mockResolvedValue('unanswered');
     const { vm } = await mountAt('/outings/add/fr?draft=d1');
+    vm.document!.locales![0]!.title = 'Titre corrigé';
 
     vm.save('');
     await flushPromises();
 
     expect(api.create).not.toHaveBeenCalled();
+    expect(api.queueEdit).toHaveBeenCalledWith(
+      'd1',
+      expect.objectContaining({ locales: [expect.objectContaining({ title: 'Titre corrigé' })] }),
+      expect.objectContaining({ unanswered: true })
+    );
     expect(api.toast).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ type: 'is-warning', message: expect.stringContaining('may be published already') })
     );

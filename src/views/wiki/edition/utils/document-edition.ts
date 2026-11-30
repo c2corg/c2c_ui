@@ -410,20 +410,29 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
     return queue()
       .publishFromForm(id, async () => (await service('outing').create(doc)).data.document_id)
       .then((result) => {
-        if (result === 'gone' || result === 'unanswered') {
+        // a send of it got no answer: not sent again, the changes of the form kept in the draft, still to be checked
+        if (result === 'unanswered') {
           saving.value = false;
-          modified.value = false;
+          void keepOnPhone(
+            globals.$gettext(
+              'This outing may be published already: a send of it got no answer. Your changes are kept in the draft: check on Camptocamp, then decide from My drafts.'
+            ),
+            'is-warning',
+            '',
+            true
+          );
+          return;
+        }
+        // published or removed by another tab: nowhere to keep the changes, the form stays open with them
+        if (result === 'gone') {
+          saving.value = false;
           toast({
-            message:
-              result === 'gone'
-                ? globals.$gettext('This outing is no longer waiting: it was published or removed meanwhile.')
-                : globals.$gettext(
-                    'This outing may be published already: a send of it got no answer. Check on Camptocamp, then decide from My drafts.'
-                  ),
-            type: 'is-warning',
+            message: globals.$gettext(
+              'This outing is no longer waiting: it was published or removed meanwhile. Your changes are not saved: copy them before leaving the page.'
+            ),
+            type: 'is-danger',
             position: 'center',
           });
-          router.replace({ name: 'drafts' });
           return;
         }
         modified.value = false;
