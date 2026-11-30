@@ -1,5 +1,5 @@
-// The outings waiting on the phone (src/pwa/outing-queue.ts) as the pages show them, and their publication: only
-// when the user asks ("Publish now" in Favourites), never by itself, so that nothing leaves the phone unexpectedly
+// The outing drafts of the device (src/pwa/outing-queue.ts) as the pages show them, and their publication: only when
+// the user asks ("Publish now" on the drafts page, or the form), never by itself, so that nothing leaves unexpectedly
 import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
 
@@ -39,6 +39,11 @@ function readableError(error: unknown) {
   return response?.status ? `${response.status} — ${detail}` : detail;
 }
 
+interface DraftOptions {
+  unanswered?: boolean;
+  missing?: string[];
+}
+
 export const useOutingQueueStore = defineStore('outing-queue', () => {
   // named $gettext: the extraction of the messages to translate (tools/extract-messages.ts) looks for it
   const { gettext: $gettext } = useLanguageStore();
@@ -50,10 +55,12 @@ export const useOutingQueueStore = defineStore('outing-queue', () => {
   const all = ref<PendingOuting[]>([]);
   const mine = (item: PendingOuting) => user.id !== null && item.owner === user.id;
   const pending = computed(() => all.value.filter(mine));
+  // the drafts of everyone on the device: signed out, the page says some wait for their author to sign in
+  const onDevice = computed(() => all.value.length);
   const syncing = ref(false);
-  // ready to go: not frozen, with a route, not being sent by a tab
+  // ready to go: complete, not frozen, with a route, not being sent by a tab
   const ready = computed(() =>
-    pending.value.filter((item) => !item.conflict && !item.needsRouteAssoc && !item.sending)
+    pending.value.filter((item) => !item.missing?.length && !item.conflict && !item.needsRouteAssoc && !item.sending)
   );
   // the outings this tab is sending now
   const sendingHere = new Set<string>();
@@ -93,7 +100,7 @@ export const useOutingQueueStore = defineStore('outing-queue', () => {
     () => offline.online,
     (online) => {
       if (online && ready.value.length) {
-        notify($gettext('Outings are ready to be published: open Favourites to send them.'), 'is-info');
+        notify($gettext('Outings are ready to be published: open My drafts to send them.'), 'is-info');
       }
     }
   );
@@ -123,12 +130,20 @@ export const useOutingQueueStore = defineStore('outing-queue', () => {
   // sent by the form without an answer: as a publication from here without one (classifyFailure)
   const sentWithoutAnswer = { conflict: true, freezeReason: 'unanswered' as const, ambiguous: true };
 
-  // reserved for this tab, read again from the device: another tab may have published it, or be sending it
-  async function claim(id: string) {
+  // Reserved for this tab, read again from the device: another tab may have published it, be sending it, or have
+  // saved an incomplete edit of it. byUser: published from its form, which has its route and was checked: refused or
+  // route-less on the device does not stop it. Sent without an answer does: it may be on the site already, the user
+  // checks first (Try again on the drafts page)
+  const blocked = (entry: PendingOuting, byUser: boolean) =>
+    byUser
+      ? entry.freezeReason === 'unanswered'
+      : entry.conflict || entry.needsRouteAssoc || Boolean(entry.missing?.length);
+
+  async function claim(id: string, byUser = false) {
     let claimed: PendingOuting | undefined;
     await change((queue) =>
       queue.map((entry) => {
-        if (entry.id !== id || entry.sending || entry.conflict || entry.needsRouteAssoc) {
+        if (entry.id !== id || entry.sending || blocked(entry, byUser)) {
           return entry;
         }
         claimed = entry;
@@ -151,6 +166,36 @@ export const useOutingQueueStore = defineStore('outing-queue', () => {
       } finally {
         sendingHere.delete(item.id);
       }
+    });
+
+  // A draft published from its form (src/views/wiki/edition/utils/document-edition.ts), under the same lock as the
+  // drafts page: two tabs never send it together. 'gone' when another tab published or removed it meanwhile, and
+  // 'unanswered' when a send of it got no answer: nothing sent. create gives the id of the new outing; a failure frees the draft and is thrown to the form. removed: false
+  // when the device could not drop the draft, published all the same: the user must delete it, not publish it again
+  const publishFromForm = (id: string, create: () => PromiseLike<number>) =>
+    whileSending(id, async () => {
+      if (!(await claim(id, true))) {
+        const left = (await listPending()).find((entry) => entry.id === id);
+        return left?.freezeReason === 'unanswered' ? ('unanswered' as const) : ('gone' as const);
+      }
+      sendingHere.add(id);
+      let documentId: number;
+      try {
+        documentId = await create();
+      } catch (error) {
+        // no answer: it may have arrived. Frozen before the lock goes, so that a send waiting for it does not repeat it
+        const { response } = (error ?? {}) as { response?: { status?: number } };
+        const unanswered = response?.status === undefined;
+        await update(id, () => ({ sending: false, ...(unanswered ? sentWithoutAnswer : {}) })).catch(() => {});
+        throw error;
+      } finally {
+        sendingHere.delete(id);
+      }
+      const removed = await change((queue) => queue.filter((entry) => entry.id !== id)).then(
+        () => true,
+        () => false
+      );
+      return { documentId, removed };
     });
 
   async function send(item: PendingOuting) {
@@ -187,7 +232,7 @@ export const useOutingQueueStore = defineStore('outing-queue', () => {
       return;
     }
     if (!user.isLogged) {
-      notify($gettext('Sign in to publish your outings. They stay saved on the phone.'), 'is-warning');
+      notify($gettext('Sign in to publish your outings. They stay saved on this device.'), 'is-warning');
       return;
     }
     // not sent at all: a failure would say it may have arrived, and freeze them for nothing
@@ -217,31 +262,35 @@ export const useOutingQueueStore = defineStore('outing-queue', () => {
       notify($gettext('Outings published:') + ' ' + count('published'), 'is-success');
     }
     if (count('frozen')) {
-      notify($gettext('Some outings need your decision: see Favourites.'), 'is-warning');
+      notify($gettext('Some outings need your decision: see My drafts.'), 'is-warning');
     } else if (!count('published') && count('unavailable') === results.length) {
       notify($gettext('Camptocamp is unavailable for now. Your outings stay waiting: try again later.'), 'is-warning');
     } else if (!count('published')) {
-      notify($gettext('Publishing failed. Your outings stay waiting: try again from Favourites.'), 'is-warning');
+      notify($gettext('Publishing failed. Your outings stay waiting: try again from My drafts.'), 'is-warning');
     }
   }
 
   return {
     pending,
+    onDevice,
     syncing,
     ready,
     refresh,
     publish,
+    publishFromForm,
     // a draft opened by its address (?draft=): the user's own only
     get: async (id: string) => (await listPending()).find((item) => item.id === id && mine(item)) ?? null,
 
-    // on the phone, to publish later; with a note when its route could not be found. owner: its author, as the form
-    // knew them when it opened (a session refused while saving has already signed the user out)
-    // unanswered: the form sent it and got no answer: it may be published already, it waits for the user's check
-    async add(payload: C2cDocument, routeNote = '', owner: number | null = user.id, unanswered = false) {
-      // the browser may otherwise clear the site's data when the phone is short of space
+    // on the device, to complete or publish later. routeNote: its route could not be found, the note says which one.
+    // owner: its author, as the form knew them when it opened (a session refused while saving has already signed the
+    // user out). unanswered: the form sent it and got no answer: it may be published already, it waits for the user's
+    // check. missing: the fields to complete before publishing it
+    async add(payload: C2cDocument, options: DraftOptions & { routeNote?: string; owner?: number | null } = {}) {
+      const { routeNote = '', owner = user.id, unanswered = false, missing = [] } = options;
+      // the browser may otherwise clear the site's data when the device is short of space
       navigator.storage?.persist?.().catch(() => {});
       const item = {
-        ...newPending(plain(payload), titleOf(payload), owner, routeNote.trim()),
+        ...newPending(plain(payload), titleOf(payload), owner, routeNote.trim(), missing),
         ...(unanswered ? sentWithoutAnswer : {}),
       };
       await change((queue) => [...queue, item]);
@@ -249,13 +298,14 @@ export const useOutingQueueStore = defineStore('outing-queue', () => {
     },
 
     // the draft edited again in the form: null when it was published or removed meanwhile
-    async edit(id: string, payload: C2cDocument, unanswered = false) {
+    async edit(id: string, payload: C2cDocument, { unanswered = false, missing = [] }: DraftOptions = {}) {
       let found = false;
       await update(id, (item) => {
         found = true;
         return {
           payload: plain(payload),
           title: titleOf(payload),
+          missing,
           needsRouteAssoc: item.needsRouteAssoc && !payload.associations?.routes?.length,
           ...(unanswered ? sentWithoutAnswer : {}),
         };
@@ -271,6 +321,7 @@ export const useOutingQueueStore = defineStore('outing-queue', () => {
         return {
           ...unfrozen,
           needsRouteAssoc: false,
+          missing: (item.missing ?? []).filter((field) => field !== 'routes'),
           payload: {
             ...item.payload,
             associations: {

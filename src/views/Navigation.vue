@@ -159,6 +159,7 @@
             <span>
               {{ item.text }}
             </span>
+            <span v-if="item.count" class="tag is-rounded is-warning is-light ml-2">{{ item.count }}</span>
           </router-link>
 
           <hr class="dropdown-divider" />

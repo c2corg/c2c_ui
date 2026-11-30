@@ -14,6 +14,7 @@ import IconXreport from '@/components/generics/icons/document/IconXreport.vue';
 import { EUROPE_BBOX } from '@/components/map/default-extents';
 import config from '@/js/config';
 import { uppercaseFirstLetter } from '@/js/vue-plugins/filters';
+import { useOutingQueueStore } from '@/stores/outing-queue';
 
 export interface MainMenuItem {
   key: string;
@@ -132,6 +133,8 @@ export interface AccountLink {
   to: RouteLocationRaw;
   icon?: string;
   iconComponent?: string;
+  // a count shown next to the text, when not zero
+  count?: number;
 }
 
 /**
@@ -140,6 +143,7 @@ export interface AccountLink {
  */
 export function useAccountLinks() {
   const { $gettext, $user } = useGlobalProperties();
+  const queue = useOutingQueueStore();
 
   return computed<AccountLink[]>(() => [
     { key: 'profile', to: { name: 'profile', params: { id: $user.id } }, text: $gettext('My profile'), icon: 'user' },
@@ -153,6 +157,18 @@ export function useAccountLinks() {
       text: $gettext('My outings'),
       iconComponent: 'icon-outing',
     },
+    // the outings in progress on this device: only when there are some
+    ...(queue.pending.length
+      ? [
+          {
+            key: 'drafts',
+            to: { name: 'drafts' },
+            text: $gettext('My drafts'),
+            icon: 'file-lines',
+            count: queue.pending.length,
+          },
+        ]
+      : []),
     {
       key: 'statistics',
       to: { name: 'outings-stats', query: { u: $user.id } },

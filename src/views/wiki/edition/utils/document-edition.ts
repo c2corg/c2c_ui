@@ -57,7 +57,7 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
   const fields = ref<Record<string, Field>>({});
   const saving = ref(false);
   const modified = ref(false);
-  // an outing waiting on the phone (src/stores/outing-queue.ts), edited again: ?draft=<its id>
+  // an outing draft of the device (src/stores/outing-queue.ts), edited again: ?draft=<its id>
   const draftId = ref<string | null>(null);
   // who writes, read when the form opens: a session refused while saving signs the user out (user.id null) before the
   // outing is kept on the phone, which must still be theirs
@@ -189,10 +189,12 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
 
   async function loadDraft(id: string) {
     promise.value = { data: null, loading: 1 };
+    // the address asked for: another one meanwhile (another draft, another route) wins
+    const requested = route.fullPath;
     const item = await queue()
       .get(id)
       .catch(() => null);
-    if (String(route.query.draft) !== id) {
+    if (route.fullPath !== requested) {
       return;
     }
     if (!item) {
@@ -201,15 +203,34 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
         type: 'is-warning',
         position: 'center',
       });
-      router.replace({ name: 'offline' });
+      router.replace({ name: 'drafts' });
       return;
     }
     draftId.value = id;
-    promise.value = {
-      data: Object.assign(globals.$documentUtils.buildDocument(documentType.value, lang.value), item.payload),
-    };
+    const draft = Object.assign(globals.$documentUtils.buildDocument(documentType.value, lang.value), item.payload);
+    // continued from a route's page (?r=<its id>): a draft saved without a route gets that one
+    if (route.query.r && !draft.associations?.routes?.length) {
+      await addRouteOf(draft, Number(route.query.r));
+      if (route.fullPath !== requested) {
+        return;
+      }
+    }
+    promise.value = { data: draft };
     modified.value = true;
     hooks.afterLoad?.();
+  }
+
+  async function addRouteOf(draft: C2cDocument, id: number) {
+    let found: C2cDocument | undefined;
+    try {
+      found = (await service('route').get(id)).data as C2cDocument;
+    } catch {
+      // without a network, the copy of Favourites if it was saved offline
+      found = offline.find('route', id)?.data;
+    }
+    if (found) {
+      globals.$documentUtils.addAssociation(draft, found);
+    }
   }
 
   // display a popup with info from fields that contains an error
@@ -313,9 +334,17 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
     return !displayErrors();
   }
 
-  // The outing on the phone instead of on Camptocamp (src/stores/outing-queue.ts): published later from Favourites.
-  // routeNote: the route could not be found, the user says which one it is
-  // unanswered: sent to the API without an answer, it may be published already (see classifyFailure)
+  // the fields to complete before the document can be published: checked without showing errors, a draft may be partial
+  function missingFields() {
+    const doc = document.value!;
+    return Object.values(fields.value)
+      .filter((field) => field.getError(doc, editedLocale.value!) !== null)
+      .map((field) => field.name);
+  }
+
+  // The outing as a draft on the device instead of on Camptocamp (src/stores/outing-queue.ts), complete or not:
+  // published later from the drafts page or the form. routeNote: the route could not be found, the user says which
+  // one it is. unanswered: sent to the API without an answer, it may be published already (see classifyFailure)
   async function keepOnPhone(
     message: string,
     type: 'is-success' | 'is-warning' = 'is-success',
@@ -327,9 +356,10 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
       return;
     }
     saving.value = true;
+    const missing = missingFields();
     try {
       if (draftId.value) {
-        if (!(await queue().edit(draftId.value, document.value!, unanswered))) {
+        if (!(await queue().edit(draftId.value, document.value!, { unanswered, missing }))) {
           toast({
             message: globals.$gettext(
               'This outing is no longer waiting: it was published or removed meanwhile. Your changes are not saved: copy them before leaving the page.'
@@ -340,14 +370,14 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
           return;
         }
       } else {
-        await queue().add(document.value!, routeNote, author ?? globals.$user.id, unanswered);
+        await queue().add(document.value!, { routeNote, owner: author ?? globals.$user.id, unanswered, missing });
       }
       modified.value = false;
       toast({ message, type, position: 'center', duration: 6000 });
-      router.push({ name: 'offline' });
+      router.push({ name: 'drafts' });
     } catch {
       toast({
-        message: globals.$gettext('Could not save your outing on the phone. Please try again.'),
+        message: globals.$gettext('Could not save your outing on this device. Please try again.'),
         type: 'is-danger',
         position: 'center',
       });
@@ -356,10 +386,58 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
     }
   }
 
+  // a draft, whatever is filled in: something to recognize it by is enough
   function saveWithoutPublishing() {
-    if (isValid()) {
-      void keepOnPhone(globals.$gettext('Outing saved on the phone, not published. Publish it from Favourites.'));
+    const doc = document.value!;
+    const filled =
+      editedLocale.value?.title || doc.activities?.length || doc.date_start || doc.associations?.routes?.length;
+    if (!filled) {
+      toast({
+        message: globals.$gettext('Fill in the title, the date, the activity or the route before saving a draft.'),
+        type: 'is-warning',
+        position: 'center',
+      });
+      return;
     }
+    hooks.beforeSave?.();
+    cleanErrors();
+    void keepOnPhone(globals.$gettext('Draft saved on this device, not published. Find it in My drafts.'));
+  }
+
+  // A draft published from the form, under its lock (src/stores/outing-queue.ts): another tab that published it
+  // meanwhile means nothing is sent again, the user is told and sent to the drafts
+  function publishDraft(id: string, doc: C2cDocument) {
+    return queue()
+      .publishFromForm(id, async () => (await service('outing').create(doc)).data.document_id)
+      .then((result) => {
+        if (result === 'gone' || result === 'unanswered') {
+          saving.value = false;
+          modified.value = false;
+          toast({
+            message:
+              result === 'gone'
+                ? globals.$gettext('This outing is no longer waiting: it was published or removed meanwhile.')
+                : globals.$gettext(
+                    'This outing may be published already: a send of it got no answer. Check on Camptocamp, then decide from My drafts.'
+                  ),
+            type: 'is-warning',
+            position: 'center',
+          });
+          router.replace({ name: 'drafts' });
+          return;
+        }
+        modified.value = false;
+        if (!result.removed) {
+          toast({
+            message: globals.$gettext(
+              'Outing published, but its draft could not be removed from this device: delete it from My drafts, do not publish it again.'
+            ),
+            type: 'is-warning',
+            position: 'center',
+          });
+        }
+        goToDocument(result.documentId);
+      });
   }
 
   function save(comment: string) {
@@ -380,18 +458,16 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
     }
     const doc = document.value!;
 
-    if (draftId.value) {
-      void keepOnPhone(globals.$gettext('Outing updated on the phone. Publish it from Favourites when it is ready.'));
-      return;
-    }
-    // a new outing without a network: on the phone, published later
+    // a new outing or a draft without a network: a draft on the device, published later
     const keepable = mode.value === 'add' && documentType.value === 'outing';
     if (keepable && !offline.online) {
       void keepOnPhone(
-        globals.$gettext('Outing saved on the phone. Publish it from Favourites once the network is back.')
+        globals.$gettext('Outing saved on this device. Publish it from My drafts once the network is back.')
       );
       return;
     }
+    // a draft published from the form, by its id when it was sent: the address may change before the answer
+    const publishedDraft = draftId.value;
 
     let request;
 
@@ -405,6 +481,8 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
           await Promise.resolve(hooks.afterSaved?.(doc)).catch(() => undefined);
           goToDocument(doc.document_id!);
         });
+    } else if (publishedDraft) {
+      request = publishDraft(publishedDraft, doc);
     } else {
       request = service(documentType.value)
         .create(doc)
@@ -424,7 +502,7 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
       if (keepable && status === 401) {
         void keepOnPhone(
           globals.$gettext(
-            'Your session expired: the outing is saved on the phone. Sign in, then publish it from Favourites.'
+            'Your session expired: the outing is saved on this device. Sign in, then publish it from My drafts.'
           ),
           'is-warning'
         );
@@ -433,7 +511,7 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
       if (keepable && status === undefined) {
         void keepOnPhone(
           globals.$gettext(
-            'No answer from Camptocamp: the outing may be published already. It is saved on the phone: check on the site, then decide from Favourites.'
+            'No answer from Camptocamp: the outing may be published already. It is saved on this device: check on the site, then decide from My drafts.'
           ),
           'is-warning',
           '',
