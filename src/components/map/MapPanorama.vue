@@ -319,6 +319,8 @@ function draw() {
     const sky = colors.value.palette.sky;
     context.fillStyle = `rgb(${sky}, ${sky}, ${sky})`;
     context.fillRect(0, 0, view.width, view.height);
+    // no names to click either
+    placed = [];
     return;
   }
   // the terrain, soft greys, at a pixel of the screen (CSS), 4 times fewer than the canvas on a sharp screen: then
