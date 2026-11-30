@@ -7,61 +7,72 @@
     {{ $gettext('Find here the traces of your Strava, Garmin, Suunto... activities.') }}
     <router-link :to="{ name: 'trackers' }">{{ $gettext('Connect my account') }}</router-link>
   </div>
-  <div v-else-if="state === 'list'" class="field trace-picker">
-    <p id="trace-picker-label" class="label">{{ $gettext('Trace of the outing') }}</p>
+  <!-- the activities of one day: the start day the user entered, else today, else yesterday. Older ones, or a GPS
+       file: the "Upload a GPS track" window of the map, opened from here too -->
+  <div v-else-if="state === 'list' && shown" class="field trace-picker">
+    <p id="trace-picker-label" class="label">
+      <fa-icon icon="route" />
+      {{ title }}
+    </p>
     <ul aria-labelledby="trace-picker-label">
-      <li v-for="activity of activities" :key="activity.id">
+      <li v-for="activity of shown.activities" :key="activity.id" :class="{ 'is-picked': activity.id === pickedId }">
+        <span class="trace-picker-time">{{ $dateUtils.toLocalizedString(activity.date, 'HH:mm') }}</span>
+        <span class="trace-picker-name">{{ activity.name || activity.type[$language.current ?? ''] }}</span>
+        <span class="trace-picker-figures">{{ figuresOf(activity) }}</span>
         <button
           type="button"
-          class="trace-picker-row"
-          :class="{ 'is-picked': activity.id === pickedId }"
+          class="button is-small"
+          :class="activity.id === pickedId ? 'is-primary' : 'is-primary is-light'"
           :aria-pressed="activity.id === pickedId"
+          :disabled="loadingId !== null"
           @click="pick(activity)"
         >
           <fa-icon
             :icon="loadingId === activity.id ? 'spinner' : activity.id === pickedId ? 'circle-check' : 'route'"
             :spin="loadingId === activity.id"
-            fixed-width
           />
-          <span class="trace-picker-day">{{ $dateUtils.toLocalizedString(activity.date, 'ddd D MMM') }}</span>
-          <span class="trace-picker-name">{{ activity.name || activity.type[$language.current ?? ''] }}</span>
-          <span class="trace-picker-figures">{{ figuresOf(activity) }}</span>
+          <span>{{ activity.id === pickedId ? $gettext('Track used') : $gettext('Use this track') }}</span>
         </button>
       </li>
     </ul>
-    <p v-if="pickedId !== null" class="help">
+    <p class="help">
       {{
-        $gettext(
-          'Trace and date taken from this activity, distance and elevation gain too when known. Check them before publishing.'
-        )
+        $gettext('Its track fills the date, distance, elevation gain and activity, where you have not entered them.')
       }}
+      <a href="#" role="button" class="trace-picker-more" @click.prevent="emit('more')">
+        {{ $gettext('Pick an older activity, or upload a GPS file') }}
+      </a>
     </p>
   </div>
-  <p v-else-if="state === 'empty'" class="trace-picker-hint">
-    <fa-icon icon="route" />
-    {{ $gettext('No activity received from your account yet: it will show here once your watch is synchronized.') }}
-  </p>
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, ref } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 
 import trackingService, { type Activity, type Geometry } from '@/js/apis/tracking-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { formatLength, formatNumber } from '@/js/length-format';
 import { toast } from '@/js/toast';
 
-defineProps<{ pickedId: number | null }>();
-const emit = defineEmits<{ pick: [{ activity: Activity; geometry: Geometry }] }>();
+const props = defineProps<{
+  pickedId: number | null;
+  // the start day of the outing (YYYY-MM-DD), if there is one
+  day?: string | null;
+}>();
+const emit = defineEmits<{
+  pick: [{ activity: Activity; geometry: Geometry }];
+  // the other activities of the tracker, or a GPS file
+  more: [];
+}>();
 
-const { $gettext, $user, $language } = useGlobalProperties();
+const { $gettext, $user, $language, $dateUtils } = useGlobalProperties();
 
-const SHOWN_ACTIVITIES = 3;
 // new lines push the form under a finger that was aiming at it: no pick that soon after they appear
 const SETTLE_MS = 1000;
 
-const state = ref<'connect' | 'list' | 'empty' | null>(null);
+const state = ref<'connect' | 'list' | null>(null);
 const activities = ref<Activity[]>([]);
+const today = ref(new Date());
 const loadingId = ref<number | null>(null);
 let shownAt = 0;
 let loads = 0;
@@ -82,16 +93,50 @@ async function load() {
     if (n !== loads) {
       return;
     }
-    const shown = [...(list ?? [])].sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).slice(0, SHOWN_ACTIVITIES);
-    if (String(shown.map((a) => a.id)) !== String(activities.value.map((a) => a.id))) {
-      shownAt = Date.now();
-    }
-    activities.value = shown;
-    state.value = shown.length ? 'list' : 'empty';
+    today.value = new Date();
+    activities.value = [...(list ?? [])].sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+    state.value = 'list';
   } catch {
     // no network, service unavailable: nothing shown, the file import stays
   }
 }
+
+const dayOf = (date: Date | string) => $dateUtils.toLocalizedString(date, 'YYYY-MM-DD');
+
+// the activities of the start day of the outing if there is one, else of today, else of yesterday: latest first
+const shown = computed(() => {
+  const yesterday = new Date(today.value);
+  yesterday.setDate(yesterday.getDate() - 1);
+  const [todayDay, yesterdayDay] = [dayOf(today.value), dayOf(yesterday)];
+  for (const day of props.day ? [props.day] : [todayDay, yesterdayDay]) {
+    const list = activities.value.filter((activity) => dayOf(activity.date) === day);
+    if (list.length) {
+      return { activities: list, when: day === todayDay ? 'today' : day === yesterdayDay ? 'yesterday' : 'day' };
+    }
+  }
+  return null;
+});
+
+const title = computed(() => {
+  switch (shown.value?.when) {
+    case 'today':
+      return $gettext('Recorded today by your activity tracker');
+    case 'yesterday':
+      return $gettext('Recorded yesterday by your activity tracker');
+    default:
+      return (
+        $gettext('Recorded by your activity tracker on') +
+        ' ' +
+        $dateUtils.toLocalizedString(shown.value?.activities[0].date ?? '', 'dddd D MMMM')
+      );
+  }
+});
+
+// new lines push the form: no pick that soon after they appear
+watch(
+  () => String(shown.value?.activities.map((activity) => activity.id)),
+  () => (shownAt = Date.now())
+);
 
 // back from the watch's app, the new activity is there
 function onVisibilityChange() {
@@ -149,33 +194,33 @@ function figuresOf(activity: Activity) {
   gap: 0.25rem;
 }
 
-.trace-picker-row {
+.trace-picker li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
-  width: 100%;
+  gap: 0.25rem 0.5rem;
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--c2c-grey-lighter);
   border-radius: 6px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
 
   &.is-picked {
     border-color: var(--c2c-primary);
-    color: var(--c2c-primary);
+  }
+
+  .button {
+    gap: 0.4em;
+    margin-left: auto;
   }
 }
 
-.trace-picker-day {
+.trace-picker-time {
   flex-shrink: 0;
   font-weight: 600;
 }
 
 .trace-picker-name {
   flex: 1;
+  min-width: 6rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

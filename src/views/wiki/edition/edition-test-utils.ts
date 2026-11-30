@@ -34,6 +34,7 @@ export function mountEdition(view: Component, documentType: string, errors: unkn
       promise,
       fields,
       saving: ref(false),
+      draftId: ref(null),
       modified: ref(false),
       mode: computed(() => 'add'),
       documentType: computed(() => documentType),
@@ -47,10 +48,11 @@ export function mountEdition(view: Component, documentType: string, errors: unkn
 
   const fitMapToDocuments = vi.fn(() => Promise.resolve([600000, 5600000, 800000, 5800000]));
   const setGeometry = vi.fn();
+  const openGPSModal = vi.fn();
   const MapInputRow = defineComponent({
     name: 'MapInputRow',
     setup(_, { expose }) {
-      expose({ fitMapToDocuments, setGeometry });
+      expose({ fitMapToDocuments, setGeometry, openGPSModal });
       return () => h('div');
     },
   });
@@ -76,7 +78,7 @@ export function mountEdition(view: Component, documentType: string, errors: unkn
           $user: { isModerator: false, id: 7 },
           $language: language,
           $filters: { uppercaseFirstLetter: (text: string) => text },
-          $dateUtils: { toLocalizedString: () => '2026-10-29' },
+          $dateUtils: { toLocalizedString: (date: Date | string) => new Date(date).toISOString().slice(0, 10) },
           $documentUtils: {
             getDocumentsBbox: () => null,
             getDocumentTitle: (doc: C2cDocument) => String(doc.document_id),
@@ -91,6 +93,7 @@ export function mountEdition(view: Component, documentType: string, errors: unkn
     wrapper,
     fitMapToDocuments,
     setGeometry,
+    openGPSModal,
     fields,
     language,
     hooks: () => hooks,

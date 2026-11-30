@@ -27,8 +27,9 @@ import { ref, useTemplateRef } from 'vue';
 
 import GpsFileUpload from '@/components/map/GpsFileUpload.vue';
 import TrackingDeviceActivities from '@/components/tracking/TrackingDeviceActivities.vue';
+import type { Activity } from '@/js/apis/tracking-service';
 
-const emit = defineEmits(['data']);
+const emit = defineEmits<{ data: [geometry: unknown, activity?: Activity] }>();
 
 const activeTab = ref('tracking-devices');
 const modal = useTemplateRef<{ show(): void; hide(): void }>('modal');
@@ -41,9 +42,9 @@ function hide() {
   modal.value!.hide();
 }
 
-// with the c2c activities of the tracking device activity, if any
-function setGeometry(geometry: unknown, c2cActivities: string[] = []) {
-  emit('data', geometry, c2cActivities);
+// with the tracking device activity, if it comes from one
+function setGeometry(geometry: unknown, activity?: Activity) {
+  emit('data', geometry, activity);
   hide();
 }
 
