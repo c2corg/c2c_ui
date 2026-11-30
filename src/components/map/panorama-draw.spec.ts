@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Panorama, SeenPeak } from './panorama';
-import { crestSegments, DARK_PALETTE, drawTerrain, placePeaks, skyEdges, type View, xOf, yOf } from './panorama-draw';
+import {
+  crestSegments,
+  DARK_PALETTE,
+  drawTerrain,
+  labelHit,
+  placePeaks,
+  skyEdges,
+  type View,
+  xOf,
+  yOf,
+} from './panorama-draw';
 import type { PathSample } from './sun-position';
 
 const RAD = Math.PI / 180;
@@ -105,5 +115,32 @@ describe('peak names', () => {
       20
     );
     expect(placed.map((p) => p.title)).toEqual(['high', 'pass']);
+  });
+});
+
+describe('name hit', () => {
+  // a name 100 px long, its line from the summit at y 300 up to 200, slanted 60° up to the right
+  const label = { id: 1, x: 100, top: 200, peakY: 300, width: 100 };
+  const options = { slant: 60 * RAD, gap: 4, height: 13, margin: 6 };
+  // a point along the baseline of the text, and above it (across, towards the top of its letters: up to the left)
+  const along = (s: number, above = 0): [number, number] => [
+    100 + s * Math.cos(60 * RAD) - above * Math.sin(60 * RAD),
+    196 - s * Math.sin(60 * RAD) - above * Math.cos(60 * RAD),
+  ];
+
+  it('is on the text, along all its length and in the height of its letters', () => {
+    for (const s of [0, 50, 100]) expect(labelHit(label, ...along(s, 6), options)).toBe(true);
+    expect(labelHit(label, ...along(50, 0), options)).toBe(true);
+  });
+
+  it('is on the line down to the summit', () => {
+    expect(labelHit(label, 102, 250, options)).toBe(true);
+  });
+
+  it('is not beside the text, nor beyond it, nor on its mirror up to the left', () => {
+    expect(labelHit(label, ...along(130, 6), options)).toBe(false);
+    expect(labelHit(label, ...along(50, 40), options)).toBe(false);
+    expect(labelHit(label, ...along(50, -30), options)).toBe(false);
+    expect(labelHit(label, 100 - 50 * Math.cos(60 * RAD), 196 - 50 * Math.sin(60 * RAD), options)).toBe(false);
   });
 });

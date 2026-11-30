@@ -145,6 +145,8 @@ import {
   LIGHT_PALETTE,
   placePeaks,
   skyEdges,
+  type DrawnLabel,
+  labelHit,
   type View,
   xOf,
   yOf,
@@ -449,12 +451,16 @@ function drawBody(
 }
 
 // the names of the peaks: slanted, over a line down to the peak
-let placed: { id: number; x: number; baseline: number }[] = [];
+let placed: DrawnLabel[] = [];
+// the names: slanted by this, their letters this high (CSS pixels), clickable this far around (a finger's width)
+const LABEL_SLANT = 60 * RAD;
+const LABEL_SIZE = 13;
+const LABEL_MARGIN = 6;
 function drawPeaks(context: CanvasRenderingContext2D) {
   const peaks = placePeaks(seen.value, view, px(LABEL_GAP));
   const highest = Math.min(...peaks.map((peak) => peak.y), view.height);
   const baseline = Math.max(px(LABEL_ROOM), Math.min(highest - px(30), view.height * 0.6));
-  context.font = `${px(13)}px sans-serif`;
+  context.font = `${px(LABEL_SIZE)}px sans-serif`;
   context.textAlign = 'left';
   placed = [];
   for (const peak of peaks) {
@@ -469,12 +475,13 @@ function drawPeaks(context: CanvasRenderingContext2D) {
     context.stroke();
     context.save();
     context.translate(peak.x, top - px(4));
-    context.rotate(-60 * RAD);
+    context.rotate(-LABEL_SLANT);
     const elevation = peak.elevation ? ` ${peak.elevation} m` : '';
     const title = peak.title.length > LABEL_LENGTH ? `${peak.title.slice(0, LABEL_LENGTH - 1)}…` : peak.title;
-    text(context, `${title}${elevation}`, 0, 0, peak.type === 'summit' ? colors.value.text : colors.value.pass);
+    const label = `${title}${elevation}`;
+    text(context, label, 0, 0, peak.type === 'summit' ? colors.value.text : colors.value.pass);
     context.restore();
-    placed.push({ id: peak.id, x: peak.x, baseline: top });
+    placed.push({ id: peak.id, x: peak.x, top, peakY: peak.y, width: context.measureText(label).width });
   }
 }
 
@@ -547,9 +554,23 @@ function onPointerCancel(event: PointerEvent) {
   tap = false;
 }
 
+// the name under (x, y), in pixels of the canvas: its text or its line
+const labelAt = (x: number, y: number) =>
+  placed.find((label) =>
+    labelHit(label, x, y, { slant: LABEL_SLANT, gap: px(4), height: px(LABEL_SIZE), margin: px(LABEL_MARGIN) })
+  );
+
 function onPointerMove(event: PointerEvent) {
   const last = pointers.get(event.pointerId);
-  if (!last) return;
+  if (!last) {
+    // a mouse over a name: the hand of a link
+    if (event.pointerType === 'mouse') {
+      const rect = canvasElement.value!.getBoundingClientRect();
+      const hit = labelAt((event.clientX - rect.left) * ratio, (event.clientY - rect.top) * ratio);
+      canvasElement.value!.style.cursor = hit ? 'pointer' : '';
+    }
+    return;
+  }
   if (pointers.size === 2) {
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     const [a, b] = [...pointers.values()];
@@ -577,9 +598,7 @@ function onPointerUp(event: PointerEvent) {
   // a click on a name, or on its line: the page of the peak
   const rect = canvasElement.value!.getBoundingClientRect();
   const [x, y] = [(event.clientX - rect.left) * ratio, (event.clientY - rect.top) * ratio];
-  const hit = placed.find(
-    (label) => y < label.baseline && Math.abs(x + (label.baseline - y) * 0.58 - label.x) < px(12)
-  );
+  const hit = labelAt(x, y);
   if (hit) void router.push({ name: 'waypoint', params: { id: hit.id } });
 }
 

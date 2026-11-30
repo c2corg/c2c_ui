@@ -168,3 +168,25 @@ export function placePeaks(seen: SeenPeak[], view: View, gap: number): PlacedPea
   }
   return placed.sort((a, b) => a.x - b.x);
 }
+
+/** A name drawn: its summit at (x, peakY), its line from there up to `top`, its text `width` long from `gap` above */
+export type DrawnLabel = { id: number; x: number; top: number; peakY: number; width: number };
+
+/**
+ * Whether (x, y) is on a name or on its line, within `margin` pixels: the text goes up to the right at `slant` (radians
+ * above the horizontal), its letters `height` above its baseline
+ */
+export function labelHit(
+  label: DrawnLabel,
+  x: number,
+  y: number,
+  { slant, gap, height, margin }: { slant: number; gap: number; height: number; margin: number }
+): boolean {
+  // the line
+  if (Math.abs(x - label.x) <= margin && y >= label.top - gap && y <= label.peakY) return true;
+  // the text: the point in the frame of its baseline (u along it, v across it, negative above)
+  const [dx, dy] = [x - label.x, y - (label.top - gap)];
+  const u = dx * Math.cos(slant) - dy * Math.sin(slant);
+  const v = dx * Math.sin(slant) + dy * Math.cos(slant);
+  return u >= -margin && u <= label.width + margin && v >= -height - margin && v <= margin;
+}
