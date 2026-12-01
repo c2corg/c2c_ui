@@ -71,7 +71,7 @@
       <p v-else class="map-panorama-picker-hint">{{ $gettext('Move the map to put the point under the cross') }}</p>
       <div class="map-panorama-picker-buttons">
         <!-- a phone is often where the user stands: seen from the position of the device -->
-        <button type="button" class="button map-panorama-picker-position" @click="seeFromPosition">
+        <button v-if="touch" type="button" class="button map-panorama-picker-position" @click="seeFromPosition">
           <fa-icon icon="bullseye" :spin="locating" />&nbsp;{{ $gettext('See from my position') }}
         </button>
         <button type="button" class="button" @click="closePicker">{{ $gettext('Cancel') }}</button>
@@ -570,6 +570,8 @@ function drawCompass(context: CanvasRenderingContext2D) {
 
 // --- seen from the position of the device (the map to choose the point, narrow screen) ---
 
+// a phone or a tablet (a finger, not a mouse), not a narrow window of a computer
+const touch = window.matchMedia?.('(pointer: coarse)').matches ?? false;
 const locating = ref(false);
 const positionFailed = ref('');
 // the last position asked: an answer to another one (the map closed meanwhile, or asked again) is not used
