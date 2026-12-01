@@ -299,6 +299,8 @@ const LABEL_GAP = 20;
 const LABEL_LENGTH = 28;
 const LABEL_ROOM = 210;
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+// the band of the directions (CSS pixels): at the bottom, at the top on a narrow screen (--panorama-top in the styles)
+const COMPASS_HEIGHT = 26;
 
 const canvasElement = ref<HTMLCanvasElement>();
 const loading = ref(true);
@@ -413,7 +415,8 @@ function draw() {
   drawBody(context, moonPath.value, moonEdges.value!.edges, colors.value.moon, 'moon');
   drawBody(context, sunPath.value, sunEdges.value!.edges, colors.value.sun, 'sun');
   drawPeaks(context);
-  if (!large.value) drawCompass(context);
+  // under the thumb on a phone the bar, the directions at the top
+  if (!large.value) drawCompass(context, !wide.value);
 }
 
 const px = (n: number) => n * ratio;
@@ -553,10 +556,11 @@ function drawPeaks(context: CanvasRenderingContext2D) {
 }
 
 // the directions, at the bottom
-function drawCompass(context: CanvasRenderingContext2D) {
-  const y = view.height - px(8);
+function drawCompass(context: CanvasRenderingContext2D, top: boolean) {
+  const band = top ? 0 : view.height - px(COMPASS_HEIGHT);
+  const y = band + px(COMPASS_HEIGHT - 8);
   context.fillStyle = colors.value.compass;
-  context.fillRect(0, view.height - px(26), view.width, px(26));
+  context.fillRect(0, band, view.width, px(COMPASS_HEIGHT));
   context.font = `${px(11)}px sans-serif`;
   context.textAlign = 'center';
   const step = view.scale * 10 * RAD < px(40) ? 30 : 10;
@@ -852,6 +856,9 @@ onBeforeUnmount(() => {
 <style scoped>
 /* white, as the site; the surfaces and texts of the dark theme of the app with it (App.vue) */
 .map-panorama {
+  /* the band of the directions at the top (narrow screen): the controls under it */
+  --panorama-top: 0px;
+
   position: absolute;
   inset: 0;
   z-index: 20;
@@ -874,7 +881,7 @@ html[data-theme='dark'] .map-panorama {
 
 .map-panorama-status {
   position: absolute;
-  top: 0.5em;
+  top: calc(var(--panorama-top) + 0.5em);
   left: 50%;
   transform: translateX(-50%);
   margin: 0;
@@ -900,13 +907,13 @@ html[data-theme='dark'] .map-panorama {
 }
 
 .map-panorama-close {
-  top: 0.5em;
+  top: calc(var(--panorama-top) + 0.5em);
   right: 0.5em;
 }
 
 /* under the button that closes; the zoom buttons as those of the map, the icons in the middle of the others */
 .map-panorama-zoom {
-  top: calc(1em + var(--map-button-size));
+  top: calc(var(--panorama-top) + 1em + var(--map-button-size));
   right: 0.5em;
 }
 
@@ -918,11 +925,11 @@ html[data-theme='dark'] .map-panorama {
 
 /* under the zoom buttons, under the button that closes for a finger (no zoom buttons) */
 .map-panorama-zoomed {
-  top: calc(1.5em + 3 * var(--map-button-size));
+  top: calc(var(--panorama-top) + 1.5em + 3 * var(--map-button-size));
   right: 0.5em;
 
   @media (pointer: coarse) {
-    top: calc(1em + var(--map-button-size));
+    top: calc(var(--panorama-top) + 1em + var(--map-button-size));
   }
 
   button {
@@ -935,13 +942,13 @@ html[data-theme='dark'] .map-panorama {
 }
 
 .map-panorama-move {
-  top: 0.5em;
+  top: calc(var(--panorama-top) + 0.5em);
   left: 0.5em;
 }
 
 /* under the button that moves the point */
 .map-panorama-position {
-  top: calc(1em + var(--map-button-size));
+  top: calc(var(--panorama-top) + 1em + var(--map-button-size));
   left: 0.5em;
 }
 
@@ -1014,6 +1021,15 @@ html[data-theme='dark'] .map-panorama {
   font-variant-numeric: tabular-nums;
   text-align: center;
   text-shadow: 0 0 3px var(--app-surface);
+}
+
+/* narrow screen: the band of the directions at the top (drawCompass), the controls under it, the bar at the bottom */
+.map-panorama:not(.map-panorama--wide) {
+  --panorama-top: 26px;
+
+  .map-panorama-bar {
+    bottom: 0.5em;
+  }
 }
 
 .map-panorama--large {
