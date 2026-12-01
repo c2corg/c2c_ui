@@ -49,8 +49,8 @@
           <dt v-translate>Reviewed (genuine, trusted site)</dt>
           <dd v-translate>
             Shows the links already settled (said still the right page, or of a trusted site), instead of those waiting
-            for a decision. Those a review does not make followed are shown either way: dead, failing, for sale,
-            changed, not the right page any more.
+            for a decision. Unticked, the list also keeps the reviewed links still not followed: dead, failing, for
+            sale, changed, not the right page any more.
           </dd>
         </dl>
       </div>
@@ -598,6 +598,11 @@ function settle(changed: ExternalLink[]) {
   const left = new Set(changed.filter((link) => !stillListed(link)).map((link) => link.url));
   if (left.size) {
     links.value = links.value.filter((link) => !left.has(link.url));
+    if (page.value.loading) {
+      // a page asked for before: its offset counted the rows removed, it could skip one; asked again
+      generation++;
+      page.value = load(links.value.length);
+    }
   }
   refreshCounts();
 }
@@ -657,12 +662,17 @@ function review(link: ExternalLink, value: ExternalLinkReview | null) {
     link.url,
     () => c2c.moderator.reviewExternalLink(link.url, value),
     () => {
-      link.review = value;
-      link.reviewed_at = value ? new Date().toISOString() : null;
-      link.reviewed_by = null;
+      // the row shown now: the list may have been loaded again meanwhile
+      const shown = links.value.find((l) => l.url === link.url);
+      if (!shown) {
+        return;
+      }
+      shown.review = value;
+      shown.reviewed_at = value ? new Date().toISOString() : null;
+      shown.reviewed_by = null;
       // a review is the check by hand; undone, a link of a site that cannot be checked is to check again
-      link.hand_check_due = value === null && !!link.host_uncheckable;
-      settle([link]);
+      shown.hand_check_due = value === null && !!shown.host_uncheckable;
+      settle([shown]);
     }
   );
 }
