@@ -307,10 +307,12 @@ export function drawMoonPhase(
   context.fillStyle = colors.lit;
   context.fill();
   // its edge: drawn where it is lit (the half towards the sun, all of it when full), dotted where it is dark
-  context.lineWidth = radius * 0.15;
   context.strokeStyle = colors.lit;
+  // round dots: dashes of almost no length, with round ends
   const edge = (from: number, to: number, dotted: boolean) => {
-    context.setLineDash(dotted ? [radius * 0.2, radius * 0.25] : []);
+    context.setLineDash(dotted ? [radius * 0.001, radius * 0.25] : []);
+    context.lineWidth = radius * (dotted ? 0.1 : 0.15);
+    context.lineCap = dotted ? 'round' : 'butt';
     context.beginPath();
     context.arc(0, 0, radius, from, to);
     context.stroke();
