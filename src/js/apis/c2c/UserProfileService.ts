@@ -1,6 +1,8 @@
 import { account, loginResponse } from './schemas';
 import type { Api, DocumentId } from './types';
 
+import { isStandalone } from '@/pwa/install';
+
 // what the account form changes: the current password, and the fields not left null
 type AccountChanges = {
   currentpassword: string;
@@ -17,6 +19,8 @@ type LoginPayload = {
   accept_tos: boolean;
   // "remember me": a token of 14 days, renewed by the UI; else of a day
   remember: boolean;
+  // signed in from the installed app: the API keeps the session longer (a year, 90 days in a browser)
+  installed: boolean;
   discourse?: boolean;
   sso?: string;
   sig?: string;
@@ -112,6 +116,7 @@ export default class UserProfileService {
       password,
       accept_tos: acceptTos,
       remember,
+      installed: isStandalone(),
     };
 
     // present when the login was reached via a Discourse-initiated SSO
