@@ -43,13 +43,34 @@ const NO_PULL_SELECTOR = '.c2c-map, .image-viewer';
 
 const atTop = () => (document.scrollingElement?.scrollTop ?? window.scrollY) <= 0;
 
+// the top bar of the phone (src/components/app/MobileTopBar.vue), and its search with the results under it
+const TOP_BAR_SELECTOR = '.mobile-top-bar';
+const SEARCH_SELECTOR = '.search-wrap';
+
+// a finger in a box of its own pulls that box, not the page: a list that scrolls in the page (the tracker
+// activities), or a layer over the page (a modal, the quick search results filling the screen, the bottom bar)
+function inOwnBox(target: EventTarget | null) {
+  if (!(target instanceof Element)) {
+    return false;
+  }
+  if (target.closest(NO_PULL_SELECTOR)) {
+    return true;
+  }
+  for (let element: Element | null = target; element && element !== document.body; element = element.parentElement) {
+    const { overflowY, position } = getComputedStyle(element);
+    if (position === 'fixed') {
+      // the top bar is the top of the page, as long as the quick search does not fill the screen from it
+      return !(element.matches(TOP_BAR_SELECTOR) && !element.querySelector(SEARCH_SELECTOR));
+    }
+    if (/auto|scroll|overlay/.test(overflowY) && element.scrollHeight > element.clientHeight) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function onTouchStart(event: TouchEvent) {
-  if (
-    refreshing.value ||
-    !atTop() ||
-    event.touches.length !== 1 ||
-    (event.target instanceof Element && event.target.closest(NO_PULL_SELECTOR))
-  ) {
+  if (refreshing.value || !atTop() || event.touches.length !== 1 || inOwnBox(event.target)) {
     return;
   }
   startY = event.touches[0].clientY;
