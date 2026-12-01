@@ -6,6 +6,56 @@
       in the texts. A link still fine can be said genuine, a whole site trusted.
     </p>
 
+    <details class="mb-4 link-help">
+      <summary class="has-text-link is-size-7" v-translate>What do the statuses and the reviews mean?</summary>
+      <div class="content is-size-7 mt-2">
+        <p v-translate>
+          A followed link has no rel="nofollow": the search engines credit the site linked. Every other link of the
+          texts is not followed, so that a domain taken over gains nothing from camptocamp. A link checked fine lately
+          is followed without anything to do; one not checked fine for three months is not any more.
+        </p>
+        <dl>
+          <template v-for="status of EXTERNAL_LINK_FILTERS" :key="status">
+            <dt>
+              <span class="tag" :class="tagClass(status)">{{ statusLabel(status) }}</span>
+            </dt>
+            <dd>{{ statusHelp(status) }}</dd>
+          </template>
+        </dl>
+        <p class="has-text-weight-semibold" v-translate>The reviews</p>
+        <dl>
+          <dt v-translate>Still the right page</dt>
+          <dd v-translate>
+            The link is followed, unless dead, failing or for sale (a changed page too: its title becomes the one of
+            reference, it is checked again at the next run). It stays reviewed until its title changes completely. For a
+            site that cannot be checked automatically, it is the check by hand, for a year.
+          </dd>
+          <dt v-translate>Not the right page any more</dt>
+          <dd v-translate>
+            The site is fine, but this page is gone, or replaced by a generic one. Never followed, even of a trusted
+            site, until undone. To correct in the texts.
+          </dd>
+          <dt v-translate>Taken over</dt>
+          <dd v-translate>
+            The domain belongs to someone else now. Never followed, until undone. To remove from the texts.
+          </dd>
+          <dt v-translate>Trust this site</dt>
+          <dd v-translate>
+            All the links of the site are followed, even those not checked or redirected to another site, but the dead,
+            failing, for sale, changed ones, and those said not the right page any more or taken over.
+          </dd>
+          <dt v-translate>Check again</dt>
+          <dd v-translate>The link is checked at the next run of the link checker (every 10 minutes), first.</dd>
+          <dt v-translate>Reviewed (genuine, trusted site)</dt>
+          <dd v-translate>
+            Shows the links already settled (said still the right page, or of a trusted site), instead of those waiting
+            for a decision. Unticked, the list also keeps the reviewed links still not followed: dead, failing, for
+            sale, changed, not the right page any more.
+          </dd>
+        </dl>
+      </div>
+    </details>
+
     <form class="field has-addons mb-2" role="search" @submit.prevent="search">
       <div class="control is-expanded">
         <input
@@ -47,11 +97,14 @@
           v-for="status of EXTERNAL_LINK_FILTERS"
           :key="status"
           class="button status-filter"
-          :class="{ 'is-primary': statuses.includes(status) }"
+          :class="filterClass(status)"
           :aria-pressed="statuses.includes(status)"
           @click="toggleStatus(status)"
         >
-          {{ statusLabel(status) }}&nbsp;<span class="has-text-weight-semibold">{{ counts[status] ?? 0 }}</span>
+          <fa-icon v-if="statuses.includes(status)" icon="check" class="mr-1" />{{ statusLabel(status) }}&nbsp;<span
+            class="has-text-weight-semibold"
+            >{{ counts[status] ?? 0 }}</span
+          >
         </button>
       </div>
       <label class="checkbox is-size-7 mb-3 is-block">
@@ -121,7 +174,7 @@
         <div class="is-flex is-justify-content-space-between is-align-items-start">
           <div class="link-body">
             <p class="is-size-7">
-              <span class="tag mr-2" :class="STATUS_CLASSES[link.status]">{{ statusLabel(link.status) }}</span>
+              <span class="tag mr-2" :class="tagClass(link.status)">{{ statusLabel(link.status) }}</span>
               <span v-if="detail(link)" class="has-text-grey mr-2">{{ detail(link) }}</span>
               <span
                 v-if="link.review"
@@ -191,6 +244,9 @@
             >
               <fa-icon icon="check" class="mr-1" /><span v-translate>Still the right page</span>
             </button>
+            <p v-if="!link.review || link.hand_check_due" class="is-size-7 has-text-grey action-help" v-translate>
+              Followed, unless it fails
+            </p>
             <template v-if="!link.review">
               <button
                 class="button is-danger is-light review-gone"
@@ -200,6 +256,7 @@
               >
                 <fa-icon icon="xmark" class="mr-1" /><span v-translate>Not the right page any more</span>
               </button>
+              <p class="is-size-7 has-text-grey action-help" v-translate>Never followed: to correct</p>
               <button
                 class="button is-danger is-light review-taken-over"
                 :class="{ 'is-loading': busy === link.url }"
@@ -208,6 +265,7 @@
               >
                 <span v-translate>Taken over</span>
               </button>
+              <p class="is-size-7 has-text-grey action-help" v-translate>Never followed: to remove</p>
             </template>
             <button
               v-else
@@ -268,19 +326,35 @@ const PAGE_SIZE = 30;
 // listed by default, as the API: the links that need a look
 const DEFAULT_STATUSES: ExternalLinkFilter[] = ['gone', 'dead', 'failing', 'parked', 'suspect', 'offsite'];
 
-// red: gone; orange: probably no longer the site linked; yellow: elsewhere; blue: same site, another address
-const STATUS_CLASSES: Record<ExternalLinkFilter, string> = {
+// by what is to do: red, to correct or remove; yellow, to look at; blue, fine, the address could be updated; green,
+// fine; grey, nothing to do (or nothing the checker can tell)
+const STATUS_COLORS: Record<ExternalLinkFilter, string | null> = {
   gone: 'is-danger',
   dead: 'is-danger',
-  failing: 'is-danger is-light',
-  parked: 'is-warning',
+  parked: 'is-danger',
+  failing: 'is-warning',
   suspect: 'is-warning',
-  offsite: 'is-warning is-light',
-  moved: 'is-info is-light',
-  blocked: 'is-light',
-  ok: 'is-success is-light',
-  unchecked: 'is-light',
+  offsite: 'is-warning',
+  moved: 'is-info',
+  ok: 'is-success',
+  blocked: null,
+  unchecked: null,
 };
+
+/** A status filter: its color, solid when selected, light otherwise */
+function filterClass(status: ExternalLinkFilter): string {
+  const color = STATUS_COLORS[status];
+  if (statuses.value.includes(status)) {
+    return color ?? 'is-dark';
+  }
+  return color ? `${color} is-light` : '';
+}
+
+/** The tag of a status: its color, light (grey: none) */
+function tagClass(status: ExternalLinkFilter): string {
+  const color = STATUS_COLORS[status];
+  return color ? `${color} is-light` : 'is-light';
+}
 
 const { $gettext, $documentUtils } = useGlobalProperties();
 const { letterToDocumentType } = constants;
@@ -361,6 +435,49 @@ function statusLabel(status: ExternalLinkFilter): string {
   }
 }
 
+function statusHelp(status: ExternalLinkFilter): string {
+  switch (status) {
+    case 'gone':
+      return $gettext(
+        'Said by a moderator: the page is gone, or the link leads to another page now. Never followed, even of a trusted site. To correct in the texts.'
+      );
+    case 'dead':
+      return $gettext(
+        'Failed at least 3 times over 2 weeks, or no web address (a file of a computer, a malformed address). Not followed. Checked again every 3 months. To correct or remove in the texts.'
+      );
+    case 'failing':
+      return $gettext(
+        'Failed lately: page not found, no such domain, invalid certificate, sent to the home page or a login page, password asked... Not followed. Checked again every week: dead after 3 failures over 2 weeks, back to fine at the first good answer.'
+      );
+    case 'parked':
+      return $gettext(
+        'The domain is for sale, or parked. Never followed, even reviewed or of a trusted site. To remove, or to say taken over.'
+      );
+    case 'suspect':
+      return $gettext(
+        'The title of the page changed completely since the link was first checked, or looks like spam. Not followed. To open: still the right page, or not.'
+      );
+    case 'offsite':
+      return $gettext(
+        'Redirected to another site. Followed only once said still the right page, or of a trusted site. To open.'
+      );
+    case 'moved':
+      return $gettext(
+        'Redirected to another page of the same site, or to the same page on a new domain. Followed. The address could be updated in the texts.'
+      );
+    case 'blocked':
+      return $gettext(
+        'The site forbids the link checkers (robots.txt): never asked. Followed only once said still the right page, or of a trusted site.'
+      );
+    case 'ok':
+      return $gettext('Fine. Followed. Checked again every month.');
+    default:
+      return $gettext(
+        'Not checked yet, or the site gave only answers telling nothing (refused, overloaded...). Followed only once said still the right page, or of a trusted site.'
+      );
+  }
+}
+
 /** Why it failed, or the HTTP status of the answer */
 function detail(link: ExternalLink): string | null {
   switch (link.error) {
@@ -416,26 +533,78 @@ function reviewLabel(review: string): string {
 const titleChanged = (link: ExternalLink) =>
   link.status === 'suspect' && !!link.first_title && !!link.last_title && link.first_title !== link.last_title;
 
+function filters() {
+  return {
+    statuses: statuses.value,
+    host: host.value ?? undefined,
+    reviewed: reviewed.value,
+    q: q.value || undefined,
+    hand: hand.value,
+  };
+}
+
 function load(offset: number): ApiData {
   const asked = generation;
-  return c2c.moderator
-    .getExternalLinks(offset, PAGE_SIZE, {
-      statuses: statuses.value,
-      host: host.value ?? undefined,
-      reviewed: reviewed.value,
-      q: q.value || undefined,
-      hand: hand.value,
-    })
-    .then((response) => {
-      if (asked !== generation) {
-        return;
+  return c2c.moderator.getExternalLinks(offset, PAGE_SIZE, filters()).then((response) => {
+    if (asked !== generation) {
+      return;
+    }
+    const known = new Set(links.value.map((link) => link.url));
+    links.value.push(...response.data.links.filter((link) => !known.has(link.url)));
+    setCounts(response.data);
+  });
+}
+
+function setCounts(data: { total: number; counts: Record<string, number>; hand_checks?: number | null }) {
+  total.value = data.total;
+  counts.value = data.counts;
+  handChecks.value = data.hand_checks ?? 0;
+}
+
+/** The counts again, after a change made here: the list stays as it is (no jump to the top) */
+function refreshCounts() {
+  const asked = generation;
+  c2c.moderator.getExternalLinks(0, 1, filters()).then(
+    (response) => {
+      if (asked === generation) {
+        setCounts(response.data);
       }
-      const known = new Set(links.value.map((link) => link.url));
-      links.value.push(...response.data.links.filter((link) => !known.has(link.url)));
-      total.value = response.data.total;
-      counts.value = response.data.counts;
-      handChecks.value = response.data.hand_checks ?? 0;
-    });
+    },
+    () => undefined
+  );
+}
+
+/** Whether a link changed here still belongs to the list, as the API filters it */
+function stillListed(link: ExternalLink): boolean {
+  if (hand.value) {
+    return !!link.hand_check_due;
+  }
+  const listed: ExternalLinkFilter = link.review === 'gone' ? 'gone' : link.status;
+  if (!statuses.value.includes(listed)) {
+    return false;
+  }
+  // a link a review or a trusted site does not credit is listed either way: dead, failing, parked, gone, and
+  // suspect (but reviewed genuine since)
+  const settled = link.review === 'genuine' || link.host_review === 'trusted';
+  const failed =
+    ['dead', 'failing', 'parked'].includes(link.status) ||
+    (link.status === 'suspect' && link.review !== 'genuine') ||
+    link.review === 'gone';
+  return reviewed.value ? settled : !settled || failed;
+}
+
+/** After a change: the links that left the list removed from it, the counts refreshed */
+function settle(changed: ExternalLink[]) {
+  const left = new Set(changed.filter((link) => !stillListed(link)).map((link) => link.url));
+  if (left.size) {
+    links.value = links.value.filter((link) => !left.has(link.url));
+    if (page.value.loading) {
+      // a page asked for before: its offset counted the rows removed, it could skip one; asked again
+      generation++;
+      page.value = load(links.value.length);
+    }
+  }
+  refreshCounts();
 }
 
 function reload() {
@@ -493,22 +662,17 @@ function review(link: ExternalLink, value: ExternalLinkReview | null) {
     link.url,
     () => c2c.moderator.reviewExternalLink(link.url, value),
     () => {
-      // a genuine link leaves the list of the others, and comes back to it without review; a link checked by hand
-      // leaves the links to check by hand; set or undone, "gone" moves the link between the gone status and its own
-      if (
-        hand.value ||
-        (value === 'genuine' && !reviewed.value) ||
-        (value === null && reviewed.value) ||
-        value === 'gone' ||
-        link.review === 'gone'
-      ) {
-        reload();
-      } else {
-        link.review = value;
-        link.reviewed_at = value ? new Date().toISOString() : null;
-        link.reviewed_by = null;
-        link.hand_check_due = false;
+      // the row shown now: the list may have been loaded again meanwhile
+      const shown = links.value.find((l) => l.url === link.url);
+      if (!shown) {
+        return;
       }
+      shown.review = value;
+      shown.reviewed_at = value ? new Date().toISOString() : null;
+      shown.reviewed_by = null;
+      // a review is the check by hand; undone, a link of a site that cannot be checked is to check again
+      shown.hand_check_due = value === null && !!shown.host_uncheckable;
+      settle([shown]);
     }
   );
 }
@@ -517,7 +681,13 @@ function trustHost(name: string, trusted: boolean) {
   act(
     'host:' + name,
     () => c2c.moderator.reviewExternalHost(name, trusted ? 'trusted' : null),
-    () => reload()
+    () => {
+      const ofHost = links.value.filter((link) => link.host === name);
+      for (const link of ofHost) {
+        link.host_review = trusted ? 'trusted' : null;
+      }
+      settle(ofHost);
+    }
   );
 }
 
@@ -531,6 +701,12 @@ function recheck(link: ExternalLink) {
 </script>
 
 <style scoped>
+.action-help {
+  margin-top: -0.25rem;
+  margin-bottom: 0.5rem;
+  max-width: 14rem;
+}
+
 .url {
   overflow-wrap: anywhere;
 }

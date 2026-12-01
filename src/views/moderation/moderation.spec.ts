@@ -1215,7 +1215,9 @@ describe('ExternalLinks', () => {
     // the counts of the filters, the default ones selected
     const filters = wrapper.findAll('.status-filter');
     expect(filters.map((f) => f.text().replace(/\s+/g, ' '))).toContain('Moved 4');
-    expect(filters.filter((f) => f.classes('is-primary')).map((f) => f.text().replace(/\s+/g, ' '))).toEqual([
+    expect(
+      filters.filter((f) => f.attributes('aria-pressed') === 'true').map((f) => f.text().replace(/\s+/g, ' '))
+    ).toEqual([
       'Not the right page (by hand) 0',
       'Dead 2',
       'Failing 0',
@@ -1383,16 +1385,120 @@ describe('ExternalLinks', () => {
     expect(items()[0]!.text()).toContain('to be checked again at the next run');
     expect(items()[0]!.find('.recheck').attributes('disabled')).toBeDefined();
 
-    // genuine: it leaves the list
+    // genuine, trusted: a dead link stays listed (a review does not keep a page from being gone)
     await items()[0]!.find('.review-genuine').trigger('click');
     await flushPromises();
     expect(api.reviewExternalLink).toHaveBeenLastCalledWith('http://dead.example/a', 'genuine');
-    expect(api.getExternalLinks).toHaveBeenCalledTimes(2);
-
     await wrapper.find('.host-trust').trigger('click');
     await flushPromises();
     expect(api.reviewExternalHost).toHaveBeenCalledWith('dead.example', 'trusted');
-    expect(api.getExternalLinks).toHaveBeenCalledTimes(3);
+    expect(items()).toHaveLength(2);
+    expect(wrapper.find('.external-host').text()).toContain('Trusted site');
+    // the list never loaded again: only the counts, after each change
+    const offsets = api.getExternalLinks.mock.calls.map((call) => [call[0], call[1]]);
+    expect(offsets).toEqual([
+      [0, 30],
+      [0, 1],
+      [0, 1],
+      [0, 1],
+    ]);
+  });
+
+  it('colors the filters by what is to do, explains the statuses and the reviews', async () => {
+    api.getExternalLinks.mockReturnValue(answer({ total: 0, counts: COUNTS, links: [] }));
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    const filter = (label: string) => wrapper.findAll('.status-filter').find((f) => f.text().startsWith(label))!;
+    // selected: solid, with a check; the others light
+    expect(filter('Dead').classes()).toEqual(expect.arrayContaining(['is-danger']));
+    expect(filter('Dead').classes()).not.toContain('is-light');
+    expect(filter('Moved').classes()).toEqual(expect.arrayContaining(['is-info', 'is-light']));
+    expect(filter('OK').classes()).toEqual(expect.arrayContaining(['is-success', 'is-light']));
+    expect(filter('Failing').classes()).toContain('is-warning');
+    expect(filter('Not checkable').classes()).not.toContain('is-light');
+    await filter('Not checkable').trigger('click');
+    expect(filter('Not checkable').classes()).toContain('is-dark');
+
+    const help = wrapper.find('.link-help').text();
+    expect(help).toContain('Never followed, even reviewed or of a trusted site');
+    expect(help).toContain('The domain belongs to someone else now');
+    expect(help).toContain('rel="nofollow"');
+  });
+
+  it('shows a review on the row loaded meanwhile', async () => {
+    // new rows at each load
+    api.getExternalLinks.mockImplementation(() =>
+      answer({ total: 1, counts: COUNTS, links: [externalLink('http://dead.example/a')] })
+    );
+    let stored: (value: unknown) => void = () => undefined;
+    api.reviewExternalLink.mockReturnValue(new ApiData(new Promise((resolve) => (stored = resolve)) as never));
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    await wrapper.find('.review-genuine').trigger('click');
+    // the list loaded again before the review is stored: new rows
+    await wrapper.find('.reviewed-filter').setValue(false);
+    await wrapper.find('.reviewed-filter').trigger('change');
+    await flushPromises();
+    stored({ data: { url: 'http://dead.example/a', review: 'genuine' } });
+    await flushPromises();
+    // a dead link stays listed, reviewed
+    expect(wrapper.find('.external-link-item').text()).toContain('Reviewed genuine');
+    expect(wrapper.find('.review-genuine').exists()).toBe(false);
+  });
+
+  it('asks again for a page asked before a row left the list', async () => {
+    const first = Array.from({ length: 30 }, (_, i) => externalLink(`http://a.example/${i}`, { status: 'offsite' }));
+    api.getExternalLinks.mockReturnValueOnce(answer({ total: 40, counts: COUNTS, links: first }));
+    let more: (value: unknown) => void = () => undefined;
+    api.getExternalLinks.mockReturnValueOnce(new ApiData(new Promise((resolve) => (more = resolve)) as never));
+    api.getExternalLinks.mockReturnValue(answer({ total: 39, counts: COUNTS, links: [] }));
+    api.reviewExternalLink.mockReturnValue(answer({ url: 'http://a.example/0', review: 'genuine' }));
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'More')!
+      .trigger('click');
+    // a link settled while the next page is on its way: that page dropped, asked again from the new offset
+    await wrapper.find('.review-genuine').trigger('click');
+    await flushPromises();
+    more({ data: { total: 40, counts: COUNTS, links: [externalLink('http://late.example/x')] } });
+    await flushPromises();
+    const calls = api.getExternalLinks.mock.calls.map((call) => [call[0], call[1]]);
+    expect(calls).toContainEqual([29, 30]);
+    expect(wrapper.text()).not.toContain('late.example');
+  });
+
+  it('takes a link settled here out of the list, the others staying', async () => {
+    api.getExternalLinks.mockReturnValueOnce(
+      answer({
+        total: 3,
+        counts: COUNTS,
+        links: [
+          externalLink('http://a.example/x', { status: 'offsite' }),
+          externalLink('http://b.example/y', { status: 'suspect' }),
+          externalLink('http://b.example/z', { status: 'offsite' }),
+        ],
+      })
+    );
+    api.getExternalLinks.mockReturnValue(answer({ total: 1, counts: { ...COUNTS, offsite: 0 }, links: [] }));
+    api.reviewExternalLink.mockReturnValue(answer({ url: 'http://a.example/x', review: 'genuine' }));
+    api.reviewExternalHost.mockReturnValue(answer({ host: 'b.example', review: 'trusted' }));
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    const urls = () => wrapper.findAll('.external-link-item .url a').map((a) => a.text());
+
+    await wrapper.findAll('.external-link-item')[0]!.find('.review-genuine').trigger('click');
+    await flushPromises();
+    expect(urls()).toEqual(['http://b.example/y', 'http://b.example/z']);
+    // the counts of the answer, the list kept
+    expect(wrapper.text()).toContain('Found: 1');
+
+    // trusting a site: its offsite link settled, its changed page still to look at
+    const hosts = wrapper.findAll('.host-trust');
+    await hosts[0]!.trigger('click');
+    await flushPromises();
+    expect(urls()).toEqual(['http://b.example/y']);
   });
 
   it('shows a check asked for until a later one is loaded', async () => {
