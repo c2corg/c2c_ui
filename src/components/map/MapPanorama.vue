@@ -270,7 +270,7 @@ const moveTo = (lon: number, lat: number) => {
 // a wide screen has the small map in a corner, a narrow one a map of the whole screen to move the point
 const WIDE = 600;
 const wide = ref(window.innerWidth >= WIDE);
-// a large one has room for a rose of the directions, instead of the band at the bottom
+// a large one has room for a rose of the directions too
 const LARGE = 1000;
 const large = ref(window.innerWidth >= LARGE);
 const miniMapShown = ref(true);
@@ -300,7 +300,7 @@ const LABEL_GAP = 20;
 const LABEL_LENGTH = 28;
 const LABEL_ROOM = 210;
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-// the band of the directions (CSS pixels): at the bottom, at the top on a narrow screen (--panorama-top in the styles)
+// the band of the directions at the top (CSS pixels): the controls under it (--panorama-top in the styles)
 const COMPASS_HEIGHT = 26;
 
 const canvasElement = ref<HTMLCanvasElement>();
@@ -416,8 +416,7 @@ function draw() {
   drawBody(context, moonPath.value, moonEdges.value!.edges, colors.value.moon, 'moon');
   drawBody(context, sunPath.value, sunEdges.value!.edges, colors.value.sun, 'sun');
   drawPeaks(context);
-  // under the thumb on a phone the bar, the directions at the top
-  if (!large.value) drawCompass(context, !wide.value);
+  drawCompass(context);
 }
 
 const px = (n: number) => n * ratio;
@@ -571,12 +570,11 @@ function drawPeaks(context: CanvasRenderingContext2D) {
   }
 }
 
-// the directions, at the bottom
-function drawCompass(context: CanvasRenderingContext2D, top: boolean) {
-  const band = top ? 0 : view.height - px(COMPASS_HEIGHT);
-  const y = band + px(COMPASS_HEIGHT - 8);
+// the directions, in a band at the top
+function drawCompass(context: CanvasRenderingContext2D) {
+  const y = px(COMPASS_HEIGHT - 8);
   context.fillStyle = colors.value.compass;
-  context.fillRect(0, band, view.width, px(COMPASS_HEIGHT));
+  context.fillRect(0, 0, view.width, px(COMPASS_HEIGHT));
   context.font = `${px(11)}px sans-serif`;
   context.textAlign = 'center';
   const step = view.scale * 10 * RAD < px(40) ? 30 : 10;
@@ -872,8 +870,8 @@ onBeforeUnmount(() => {
 <style scoped>
 /* white, as the site; the surfaces and texts of the dark theme of the app with it (App.vue) */
 .map-panorama {
-  /* the band of the directions at the top (narrow screen): the controls under it */
-  --panorama-top: 0px;
+  /* the band of the directions at the top (drawCompass): the controls under it */
+  --panorama-top: 26px;
 
   position: absolute;
   inset: 0;
@@ -968,7 +966,7 @@ html[data-theme='dark'] .map-panorama {
   left: 0.5em;
 }
 
-/* large screen: the rose in the bottom left corner, no band of directions under the bar and the small map */
+/* large screen: the rose in the bottom left corner, the direction in degrees under it */
 .map-panorama-rose {
   position: absolute;
   left: 0.5em;
@@ -1039,32 +1037,11 @@ html[data-theme='dark'] .map-panorama {
   text-shadow: 0 0 3px var(--app-surface);
 }
 
-/* narrow screen: the band of the directions at the top (drawCompass), the controls under it, the bar at the bottom */
-.map-panorama:not(.map-panorama--wide) {
-  --panorama-top: 26px;
-
-  .map-panorama-bar {
-    bottom: 0.5em;
-  }
-}
-
-.map-panorama--large {
-  .map-panorama-bar,
-  .map-panorama-mini-map,
-  .map-panorama-mini-map-toggle {
-    bottom: 0.5em;
-  }
-
-  .map-panorama-mini-map-toggle--open {
-    bottom: calc(0.5em + 12em - var(--map-button-size) - 0.2em);
-  }
-}
-
-/* wide screen: the small map in the bottom right corner, above the directions, its button on its top right corner */
+/* wide screen: the small map in the bottom right corner, its button on its top right corner */
 .map-panorama-mini-map {
   position: absolute;
   right: 0.5em;
-  bottom: 2.4em;
+  bottom: 0.5em;
   width: 16em;
   height: 12em;
   overflow: hidden;
@@ -1076,12 +1053,12 @@ html[data-theme='dark'] .map-panorama {
 /* on the top right corner of the small map, the map button alone when it is folded */
 .map-panorama-mini-map-toggle {
   right: 0.5em;
-  bottom: 2.4em;
+  bottom: 0.5em;
 }
 
 .map-panorama-mini-map-toggle--open {
   right: 0.7em;
-  bottom: calc(2.4em + 12em - var(--map-button-size) - 0.2em);
+  bottom: calc(0.5em + 12em - var(--map-button-size) - 0.2em);
 }
 
 /* narrow screen: the point moved on a map of the whole panorama, under a cross */
@@ -1121,7 +1098,7 @@ html[data-theme='dark'] .map-panorama {
   position: absolute;
   left: 0.5em;
   right: 0.5em;
-  bottom: 2.4em;
+  bottom: 0.5em;
 
   display: flex;
   flex-wrap: wrap;
