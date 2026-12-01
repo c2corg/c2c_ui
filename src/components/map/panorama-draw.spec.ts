@@ -6,7 +6,10 @@ import {
   DARK_PALETTE,
   drawTerrain,
   labelHit,
+  LIGHT_PALETTE,
   placePeaks,
+  RELIEF,
+  terrainGreys,
   skyEdges,
   type View,
   xOf,
@@ -43,6 +46,8 @@ function panorama(): Panorama {
     distances: Float32Array.from(distances),
     crests,
     skyline,
+    // flat
+    normals: new Int8Array(2 * angles.length),
   };
 }
 
@@ -63,6 +68,26 @@ describe('panorama view', () => {
     expect(pixel(0, 50)).toBeGreaterThan(40);
     expect(pixel(399, 50)).toBe(34);
     expect(pixel(399, 150)).toBeGreaterThan(40);
+  });
+
+  it('lights the slopes facing the left of each direction, the same way whatever the direction', () => {
+    const data = panorama();
+    // the first point of two columns, a quarter of a turn apart: its slope faces the left of the view, then the right
+    const tilt = Math.round(0.5 * 127);
+    const facing = (c: number, side: 1 | -1) => {
+      const azimuth = ((c + 0.5) / data.columns) * 2 * Math.PI - (side * Math.PI) / 2;
+      const k = data.offsets[c];
+      data.normals[2 * k] = Math.round(Math.sin(azimuth) * tilt);
+      data.normals[2 * k + 1] = Math.round(Math.cos(azimuth) * tilt);
+      return k;
+    };
+    const [leftA, rightA, leftB] = [facing(10, 1), facing(11, -1), facing(100, 1)];
+    const flat = terrainGreys(data, LIGHT_PALETTE);
+    const greys = terrainGreys(data, LIGHT_PALETTE, RELIEF);
+    expect(greys[leftA]).toBeGreaterThan(greys[rightA]);
+    expect(greys[rightA]).toBeLessThan(flat[rightA]);
+    // in another direction, the same slope against the view, the same grey (both 100 m away)
+    expect(greys[leftB]).toBe(greys[leftA]);
   });
 
   it('joins the crests of the same ridge from one column to the next', () => {

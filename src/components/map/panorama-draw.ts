@@ -26,11 +26,15 @@ export function xOf(view: View, azimuth: number): number {
 
 export const yOf = (view: View, angle: number) => view.height / 2 - (angle - view.angle) * view.scale;
 
-/** The grey levels of the panorama (0-255): the sky, the terrain near the point and far from it */
-export type Palette = { sky: number; near: number; far: number };
+/**
+ * The grey levels of the panorama (0-255): the sky, the terrain near the point and far from it; and its slopes, from
+ * away from the light to facing it: `relief` grey levels apart, the slopes `pivot` of the way to facing it at the grey
+ * of their distance (darker in a light theme, lighter in a dark one)
+ */
+export type Palette = { sky: number; near: number; far: number; relief: number; pivot: number };
 // white, as the site; dark in the dark theme of the app
-export const LIGHT_PALETTE: Palette = { sky: 255, near: 178, far: 228 };
-export const DARK_PALETTE: Palette = { sky: 34, near: 52, far: 86 };
+export const LIGHT_PALETTE: Palette = { sky: 255, near: 178, far: 228, relief: 100, pivot: 0.7 };
+export const DARK_PALETTE: Palette = { sky: 34, near: 52, far: 86, relief: 90, pivot: 0.3 };
 // the terrain, from near to far (the air between): lighter far
 const shade = (palette: Palette, distance: number) =>
   Math.round(palette.near + (palette.far - palette.near) * Math.min(1, Math.max(0, Math.log10(distance / 100) / 3)));
@@ -39,38 +43,115 @@ const crestAlpha = (distance: number) => Math.max(0.3, 1 - Math.log10(Math.max(d
 // two crests of neighbour columns are the same ridge when their distances are this close
 const SAME_RIDGE = 0.12;
 
-/** Draws the terrain in view into `image` (its size is that of the view): the sky, and the terrain shaded */
-export function drawTerrain(panorama: Panorama, view: View, image: ImageData, palette: Palette = LIGHT_PALETTE) {
+/** Where the light comes from: towards the east, the north and up (a unit vector) */
+export type Light = [number, number, number];
+/** The light of a body at `azimuth` and `altitude` (radians) */
+export const lightFrom = (azimuth: number, altitude: number): Light => [
+  Math.sin(azimuth) * Math.cos(altitude),
+  Math.cos(azimuth) * Math.cos(altitude),
+  Math.sin(altitude),
+];
+
+/**
+ * The light of a direction of the panorama: from its left and a little behind the eye, as the light of the shading of a
+ * map comes from its top left; the slopes then show the most relief wherever the view turns
+ */
+export const RELIEF = 'relief';
+const RELIEF_AZIMUTH = -120 * (Math.PI / 180);
+const RELIEF_ALTITUDE = 35 * (Math.PI / 180);
+
+/**
+ * The grey of each point seen of the panorama: lighter far (the air between), and, with a light, darker on the slopes
+ * away from it: from a body (the sun), or the relief one of each direction. Once for a light: the drawing of a frame
+ * only reads it
+ */
+export function terrainGreys(
+  panorama: Panorama,
+  palette: Palette = LIGHT_PALETTE,
+  light?: Light | typeof RELIEF
+): Uint8Array {
+  const { distances, normals, offsets, columns } = panorama;
+  const greys = new Uint8Array(distances.length);
+  let [lx, ly, lz] = light && light !== RELIEF ? light : [0, 0, 1];
+  for (let c = 0; c < columns; c++) {
+    if (light === RELIEF)
+      [lx, ly, lz] = lightFrom(((c + 0.5) / columns) * 2 * Math.PI + RELIEF_AZIMUTH, RELIEF_ALTITUDE);
+    for (let k = offsets[c]; k < offsets[c + 1]; k++) {
+      const distance = distances[k];
+      const base = shade(palette, distance);
+      if (!light) {
+        greys[k] = base;
+        continue;
+      }
+      const [east, north] = [normals[2 * k] / 127, normals[2 * k + 1] / 127];
+      const up = Math.sqrt(Math.max(0, 1 - east * east - north * north));
+      const facing = Math.max(0, east * lx + north * ly + up * lz);
+      const haze = Math.min(1, Math.max(0, Math.log10(distance / 100) / 3));
+      // less relief far, in the haze
+      const relief = palette.relief * (facing - palette.pivot) * (1 - 0.7 * haze);
+      greys[k] = Math.max(0, Math.min(255, Math.round(base + relief)));
+    }
+  }
+  return greys;
+}
+
+/**
+ * Draws the terrain in view into `image` (its size is that of the view): the sky, and the terrain in `greys`. Smooth:
+ * each pixel between the two columns on each side of it, and in a column, between the two points seen on each side (not
+ * across a crest: the terrain behind it is further), so that neither the columns nor the steps along them show
+ */
+export function drawTerrain(
+  panorama: Panorama,
+  view: View,
+  image: ImageData,
+  palette: Palette = LIGHT_PALETTE,
+  greys: Uint8Array = terrainGreys(panorama, palette)
+) {
   const { width, height } = view;
+  const { offsets, angles, crests } = panorama;
   // a pixel in one write (RGBA in the order of the memory: little endian, as all the platforms of the site)
   const pixels = new Uint32Array(image.data.buffer, image.data.byteOffset, width * height);
   const grey = (value: number) => (255 << 24) | (value << 16) | (value << 8) | value;
   const sky = grey(palette.sky);
-  const fill = (x: number, from: number, to: number, value: number) => {
-    for (let i = Math.max(0, from) * width + x, end = Math.min(height, to) * width; i < end; i += width)
-      pixels[i] = value;
+  // the greys of a column, row by row, up to the top of the view (its last point above its skyline); the two last ones
+  // kept, a column being a few pixels wide
+  const rows = [new Float32Array(height), new Float32Array(height)];
+  const rowsOf = [-1, -1];
+  let next = 0;
+  const columnRows = (c: number): Float32Array => {
+    const found = rowsOf.indexOf(c);
+    if (found >= 0) return rows[found];
+    const buffer = rows[next];
+    rowsOf[next] = c;
+    next = 1 - next;
+    const [from, to] = [offsets[c], offsets[c + 1]];
+    let below = height;
+    let [lowY, lowGrey] = [Infinity, to > from ? greys[from] : palette.sky];
+    for (let k = from; k < to && below > 0; k++) {
+      const y = yOf(view, angles[k]);
+      const value = greys[k];
+      const row = Math.max(0, Math.ceil(y));
+      // from this point down to the one before: between their greys, but across a crest
+      const graded = k > from && !crests[k - 1] && lowY - y > 1e-6;
+      for (let r = row; r < below; r++) buffer[r] = graded ? value + ((lowGrey - value) * (r - y)) / (lowY - y) : value;
+      below = Math.min(below, row);
+      [lowY, lowGrey] = [y, value];
+    }
+    buffer.fill(lowGrey, 0, below);
+    return buffer;
   };
   for (let x = 0; x < width; x++) {
-    // between the middles of two columns: the skyline from both, so that it does not go by steps when zoomed in
+    // between the middles of two columns
     const position = ((view.azimuth + (x + 0.5 - width / 2) / view.scale) / (2 * Math.PI)) * panorama.columns - 0.5;
     const t = position - Math.floor(position);
-    const c = columnOf(panorama, ((Math.round(position) + 0.5) / panorama.columns) * 2 * Math.PI);
     const c0 = columnOf(panorama, ((Math.floor(position) + 0.5) / panorama.columns) * 2 * Math.PI);
     const c1 = (c0 + 1) % panorama.columns;
     const skyline = panorama.skyline[c0] * (1 - t) + panorama.skyline[c1] * t;
     const top = Math.max(0, Math.min(height, Math.ceil(yOf(view, skyline))));
-    fill(x, 0, top, sky);
-    // the terrain of the nearest column, from the bottom: each point seen fills up to it from the one before
-    const [from, to] = [panorama.offsets[c], panorama.offsets[c + 1]];
-    let below = height;
-    for (let k = from; k < to && below > top; k++) {
-      const y = Math.max(top, Math.ceil(yOf(view, panorama.angles[k])));
-      if (y >= below) continue;
-      fill(x, y, below, grey(shade(palette, panorama.distances[k])));
-      below = y;
-    }
-    // up to the skyline drawn
-    if (below > top && to > from) fill(x, top, below, grey(shade(palette, panorama.distances[to - 1])));
+    for (let i = x, end = top * width; i < end; i += width) pixels[i] = sky;
+    const [a, b] = [columnRows(c0), columnRows(c1)];
+    for (let r = top, i = top * width + x; r < height; r++, i += width)
+      pixels[i] = grey(Math.round(a[r] * (1 - t) + b[r] * t));
   }
 }
 

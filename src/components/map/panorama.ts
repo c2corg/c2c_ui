@@ -63,6 +63,11 @@ export type Panorama = {
   crests: Uint8Array;
   /** The highest angle of the terrain in each column (radians) */
   skyline: Float32Array;
+  /**
+   * The slope of the terrain at each point seen: its normal towards the east and towards the north, times 127 (the up
+   * part is the rest of a unit vector), to light it
+   */
+  normals: Int8Array;
 };
 
 const drop = (d: number) => ((d * d) / (2 * EARTH_RADIUS)) * (1 - REFRACTION_COEFFICIENT);
@@ -171,6 +176,29 @@ export async function computePanorama(options: PanoramaOptions): Promise<Panoram
   }
 
   const drops = Float64Array.from(distances, drop);
+  // the slope at a point: from the heights on each side of it, along the column and across, two pixels of its tiles
+  // apart at least (closer, the slope of the bilinear terrain goes by steps, pixel by pixel)
+  const pixelOf = (k: number) => (2 * Math.PI * EARTH_RADIUS * cosLat) / (512 * 2 ** zoomAt(distances[k]));
+  const normals: number[] = [];
+  const normalAt = (c: number, k: number) => {
+    const at = (column: number, step: number) => heights[(((column % columns) + columns) % columns) * steps + step];
+    const spacing = 2 * pixelOf(k);
+    const d = distances[k];
+    const m = Math.max(1, Math.ceil(Math.log(1 + spacing / d) / Math.log(stepFactor)));
+    const n = Math.max(1, Math.round(spacing / ((d * 2 * Math.PI) / columns)));
+    const [k0, k1] = [Math.max(0, k - m), Math.min(steps - 1, k + m)];
+    let along = (at(c, k1) - at(c, k0)) / (distances[k1] - distances[k0]);
+    let side = (at(c + n, k) - at(c - n, k)) / ((2 * n * 2 * Math.PI * d) / columns);
+    if (!Number.isFinite(along)) along = 0;
+    if (!Number.isFinite(side)) side = 0;
+    // along: away from the eye; side: to the right (clockwise)
+    const azimuth = azimuthOf({ columns }, c);
+    const [sin, cos] = [Math.sin(azimuth), Math.cos(azimuth)];
+    const east = along * sin + side * cos;
+    const north = along * cos - side * sin;
+    const length = Math.hypot(east, north, 1);
+    normals.push(Math.round((-east / length) * 127), Math.round((-north / length) * 127));
+  };
   const offsets = new Uint32Array(columns + 1);
   const angles: number[] = [];
   const seenDistances: number[] = [];
@@ -194,6 +222,7 @@ export async function computePanorama(options: PanoramaOptions): Promise<Panoram
       angles.push(angle);
       seenDistances.push(d);
       crests.push(0);
+      normalAt(c, k);
       top = angle;
       hidden = false;
     }
@@ -213,6 +242,7 @@ export async function computePanorama(options: PanoramaOptions): Promise<Panoram
     distances: Float32Array.from(seenDistances),
     crests: Uint8Array.from(crests),
     skyline,
+    normals: Int8Array.from(normals),
   };
 }
 
@@ -229,14 +259,56 @@ export type SeenPeak = Peak & { azimuth: number; angle: number; distance: number
 const PEAK_TOLERANCE = 0.15 * RAD;
 // the position of a peak can be a little off its top: the terrain there, or the elevation of the document minus this
 const PEAK_ELEVATION_MARGIN = 30;
+/**
+ * A summit is moved to the highest terrain this close (m), where it is a top: its point is often a little off it.
+ * Benchmarked on 2291 summits of camptocamp, by how far the terrain at their point is from their elevation: 17 m
+ * (median) as they are, 11 m moved, as with 40 to 100 m; further, more of them go up a higher neighbour
+ */
+export const SUMMIT_SNAP = 60;
+// a highest terrain this far out of the radius is not a top, but the slope up to a higher one: the point stays
+const SNAP_EDGE = 0.9;
+
+/**
+ * The tops of the terrain next to `points`: the highest terrain within `radius` (m) of each one, where it is a top (not
+ * on the edge of the radius, going up further), else the point as it is; and its height
+ */
+export async function topsAround(
+  points: [number, number][],
+  zoom: number,
+  radius: number
+): Promise<{ point: [number, number]; height: number }[]> {
+  const grid: [number, number][] = [];
+  for (let i = -SNAP_STEPS; i <= SNAP_STEPS; i++)
+    for (let j = -SNAP_STEPS; j <= SNAP_STEPS; j++)
+      if (Math.hypot(i, j) <= SNAP_STEPS) grid.push([(i * radius) / SNAP_STEPS, (j * radius) / SNAP_STEPS]);
+  const candidates = points.flatMap(([lon, lat]) =>
+    grid.map(([east, north]): [number, number] => [
+      lon + east / (METERS_PER_DEGREE * Math.cos(lat * RAD)),
+      lat + north / METERS_PER_DEGREE,
+    ])
+  );
+  const heights = await sampleTerrain(candidates, zoom);
+  const centre = grid.findIndex(([east, north]) => !east && !north);
+  return points.map((point, p) => {
+    let best = p * grid.length + centre;
+    for (let k = p * grid.length; k < (p + 1) * grid.length; k++) if (heights[k] > heights[best]) best = k;
+    const [east, north] = grid[best - p * grid.length];
+    return Math.hypot(east, north) < SNAP_EDGE * radius
+      ? { point: candidates[best], height: heights[best] }
+      : { point, height: heights[p * grid.length + centre] };
+  });
+}
 
 /**
  * The peaks seen from the eye: those that no nearer terrain hides. Their height: the highest of the terrain at their
  * position and of their elevation (minus a margin).
  */
-export async function seenPeaks(panorama: Panorama, peaks: Peak[]): Promise<SeenPeak[]> {
+export async function seenPeaks(panorama: Panorama, peaks: Peak[], snap = SUMMIT_SNAP): Promise<SeenPeak[]> {
   // within NAMES_RADIUS: the API is asked a box, whose corners are further
-  peaks = peaks.filter((peak) => angleOf(panorama, peak.lon, peak.lat, 0).distance <= NAMES_RADIUS);
+  // copies: the summits are moved
+  peaks = peaks
+    .filter((peak) => angleOf(panorama, peak.lon, peak.lat, 0).distance <= NAMES_RADIUS)
+    .map((peak) => ({ ...peak }));
   if (!peaks.length) return [];
   // the terrain under each peak from the tiles the panorama read at its distance: no other tile (the z13 tiles of
   // 1000 peaks within 30 km were 30 MB)
@@ -248,13 +320,27 @@ export async function seenPeaks(panorama: Panorama, peaks: Peak[]): Promise<Seen
     if (indices) indices.push(i);
     else byZoom.set(zoom, [i]);
   });
+  // the summits on their top (not the passes), from the tiles of their distance
   await Promise.all(
     [...byZoom].map(async ([zoom, indices]) => {
-      const heights = await sampleTerrain(
-        indices.map((i) => [peaks[i].lon, peaks[i].lat]),
-        zoom
-      );
-      indices.forEach((i, k) => (terrain[i] = heights[k]));
+      const summits = snap ? indices.filter((i) => peaks[i].type === 'summit') : [];
+      const others = indices.filter((i) => !summits.includes(i));
+      const [tops, heights] = await Promise.all([
+        topsAround(
+          summits.map((i) => [peaks[i].lon, peaks[i].lat]),
+          zoom,
+          snap
+        ),
+        sampleTerrain(
+          others.map((i) => [peaks[i].lon, peaks[i].lat]),
+          zoom
+        ),
+      ]);
+      summits.forEach((i, k) => {
+        terrain[i] = tops[k].height;
+        [peaks[i].lon, peaks[i].lat] = tops[k].point;
+      });
+      others.forEach((i, k) => (terrain[i] = heights[k]));
     })
   );
   const seen: SeenPeak[] = [];

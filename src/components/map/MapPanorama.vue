@@ -1,5 +1,10 @@
 <template>
-  <div class="map-panorama" :class="{ 'map-panorama--wide': wide }" @click.stop @wheel.stop.prevent="onWheel">
+  <div
+    class="map-panorama"
+    :class="{ 'map-panorama--wide': wide, 'map-panorama--large': large }"
+    @click.stop
+    @wheel.stop.prevent="onWheel"
+  >
     <canvas
       ref="canvasElement"
       class="map-panorama-canvas"
@@ -10,10 +15,15 @@
       @dblclick="onDoubleClick"
     />
 
-    <p v-if="loading" class="map-panorama-status">
-      <fa-icon icon="circle-notch" spin /> {{ $gettext('Computing the panorama') }}
+    <!-- in the middle: nothing to see meanwhile -->
+    <p v-if="loading" class="map-panorama-status map-panorama-status--centred">
+      <fa-icon icon="circle-notch" spin size="2x" />
+      <span>{{ $gettext('Computing the panorama') }}</span>
     </p>
-    <p v-else-if="failed" class="map-panorama-status">{{ $gettext('The panorama could not be computed') }}</p>
+    <p v-else-if="failed" class="map-panorama-status map-panorama-status--centred">
+      {{ $gettext('The panorama could not be computed') }}
+    </p>
+    <p v-else-if="positionFailed" class="map-panorama-status">{{ positionFailed }}</p>
     <p v-else-if="namesFailed" class="map-panorama-status">
       {{ $gettext('The names of the summits could not be loaded') }}
     </p>
@@ -51,6 +61,12 @@
     <div v-else class="ol-control map-panorama-move" :title="$gettext('Move the point')">
       <button type="button" :aria-label="$gettext('Move the point')" @click="picking = true">
         <fa-icon icon="location-crosshairs" />
+      </button>
+    </div>
+    <!-- narrow screen (a phone, often where the user stands): seen from the position of the device -->
+    <div v-if="!wide" class="ol-control map-panorama-position" :title="$gettext('See from my position')">
+      <button type="button" :aria-label="$gettext('See from my position')" @click="seeFromPosition">
+        <fa-icon icon="bullseye" :spin="locating" />
       </button>
     </div>
     <div v-if="picking" class="map-panorama-picker" @pointerdown.stop @wheel.stop @dblclick.stop>
@@ -112,6 +128,42 @@
       </button>
     </div>
 
+    <!-- a large screen: the directions on a rose, as the orientations of the routes (InputOrientation.vue), what is in
+         view on it; a click on a direction turns the view to it -->
+    <svg v-if="large" class="map-panorama-rose" viewBox="-20 -20 494 494" role="img" :aria-label="heading">
+      <circle cx="227" cy="227" r="246" class="map-panorama-rose-disc" />
+      <path :d="roseWedge" class="map-panorama-rose-view" />
+      <g transform="translate(227 227) scale(0.82) translate(-227 -227)">
+        <path
+          v-for="petal in ROSE"
+          :key="petal.name"
+          :d="petal.path"
+          :class="{ 'map-panorama-rose-seen': roseSeen(petal.degrees) }"
+          @click="turnTo(petal.degrees)"
+        >
+          <title>{{ petal.name }}</title>
+        </path>
+      </g>
+      <line
+        v-for="degrees in ROSE_TICKS"
+        :key="degrees"
+        v-bind="roseTick(degrees)"
+        class="map-panorama-rose-tick"
+        :class="{ 'map-panorama-rose-tick--major': degrees % 30 === 0 }"
+      />
+      <text
+        v-for="petal in ROSE.slice(0, 4)"
+        :key="petal.name"
+        v-bind="roseLetter(petal.degrees)"
+        class="map-panorama-rose-letter"
+        @click="turnTo(petal.degrees)"
+      >
+        {{ petal.name }}
+      </text>
+      <line v-bind="roseTick(viewDegrees, 0, 236)" class="map-panorama-rose-needle" />
+    </svg>
+    <p v-if="large" class="map-panorama-heading">{{ heading }}</p>
+
     <div class="map-panorama-bar">
       <input v-model="day" type="date" :aria-label="$gettext('Day')" required />
       <label class="map-panorama-time">
@@ -144,6 +196,8 @@ import {
   drawTerrain,
   LIGHT_PALETTE,
   placePeaks,
+  RELIEF,
+  terrainGreys,
   skyEdges,
   type DrawnLabel,
   labelHit,
@@ -155,6 +209,7 @@ import { fetchPeaks } from './panorama-peaks';
 import { apparentPosition, dayPath, type PathSample } from './sun-position';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { getPosition } from '@/js/geolocation';
 import { useAppSettingsStore } from '@/stores/app-settings';
 
 const props = defineProps<{
@@ -168,7 +223,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ close: [] }>();
 
-const { $language } = useGlobalProperties();
+const { $gettext, $language } = useGlobalProperties();
 const router = useRouter();
 const appSettings = useAppSettingsStore();
 
@@ -214,6 +269,9 @@ const moveTo = (lon: number, lat: number) => {
 // a wide screen has the small map in a corner, a narrow one a map of the whole screen to move the point
 const WIDE = 600;
 const wide = ref(window.innerWidth >= WIDE);
+// a large one has room for a rose of the directions, instead of the band at the bottom
+const LARGE = 1000;
+const large = ref(window.innerWidth >= LARGE);
 const miniMapShown = ref(true);
 const picking = ref(false);
 const pickerMap = ref<InstanceType<typeof PanoramaMiniMap>>();
@@ -282,6 +340,10 @@ const sunshine = computed(() => {
   return { spans: edges.spans, minutes };
 });
 
+// the greys of the terrain, lit to show its relief the same way in every direction (not by the sun of the time: its
+// slopes would show more or less relief by the time and the direction)
+const greys = computed(() => (panorama.value ? terrainGreys(panorama.value, colors.value.palette, RELIEF) : null));
+
 // --- the view ---
 
 const view: View = { width: 0, height: 0, azimuth: Math.PI, angle: 5 * RAD, scale: 1 };
@@ -303,6 +365,7 @@ function resize() {
   canvas.width = Math.round(canvas.clientWidth * ratio);
   canvas.height = Math.round(canvas.clientHeight * ratio);
   wide.value = canvas.clientWidth >= WIDE;
+  large.value = canvas.clientWidth >= LARGE;
   view.width = canvas.width;
   view.height = canvas.height;
   view.scale = view.width / field;
@@ -337,7 +400,7 @@ function draw() {
     image = new ImageData(shading.width, shading.height);
     shadingCanvas = new OffscreenCanvas(shading.width, shading.height);
   }
-  drawTerrain(data, shading, image, colors.value.palette);
+  drawTerrain(data, shading, image, colors.value.palette, greys.value!);
   shadingCanvas!.getContext('2d')!.putImageData(image, 0, 0);
   context.imageSmoothingEnabled = true;
   context.drawImage(shadingCanvas!, 0, 0, shading.width * ratio, shading.height * ratio);
@@ -346,7 +409,7 @@ function draw() {
   drawBody(context, moonPath.value, moonEdges.value!.edges, colors.value.moon, 'moon');
   drawBody(context, sunPath.value, sunEdges.value!.edges, colors.value.sun, 'sun');
   drawPeaks(context);
-  drawCompass(context);
+  if (!large.value) drawCompass(context);
 }
 
 const px = (n: number) => n * ratio;
@@ -499,6 +562,72 @@ function drawCompass(context: CanvasRenderingContext2D) {
     const name = degrees % 45 === 0 ? COMPASS[degrees / 45] : `${degrees}°`;
     context.fillStyle = degrees % 45 === 0 ? colors.value.compassText : colors.value.compassMinor;
     context.fillText(name, x, y);
+  }
+}
+
+// --- the rose of the directions (large screen) ---
+
+// the petals of InputOrientation.vue: the 4 main ones first
+const ROSE = [
+  { name: 'N', degrees: 0, path: 'm285.19 83.727-58.18 142.14-58.19-142.14v-0.005l58.19-83.725z' },
+  { name: 'E', degrees: 90, path: 'm370.28 168.82-142.14 58.18 142.14 58.185h0.005l83.722-58.185z' },
+  { name: 'S', degrees: 180, path: 'm285.19 370.28-58.18-142.14-58.185 142.14v0.005l58.185 83.722z' },
+  { name: 'W', degrees: 270, path: 'm83.727 168.82 142.14 58.18-142.14 58.185h-0.0046l-83.725-58.18z' },
+  { name: 'NE', degrees: 45, path: 'm369.46 166.83-141.65 59.371 59.368-141.65 0.002-0.002 100.34-18.058z' },
+  { name: 'SE', degrees: 135, path: 'm369.46 287.17-141.65-59.371 59.368 141.65 0.002 0.002 100.34 18.058z' },
+  { name: 'SW', degrees: 225, path: 'm166.83 369.46 59.371-141.65-141.65 59.368-0.0032 0.002-18.058 100.34z' },
+  { name: 'NW', degrees: 315, path: 'm166.83 84.55 59.371 141.65-141.65-59.368-0.0032-0.002l-18.058-100.34z' },
+];
+const ROSE_TICKS = Array.from({ length: 36 }, (_, i) => i * 10);
+const ROSE_CENTRE = 227;
+const roseAt = (degrees: number, radius: number) => [
+  ROSE_CENTRE + radius * Math.sin(degrees * RAD),
+  ROSE_CENTRE - radius * Math.cos(degrees * RAD),
+];
+const roseTick = (degrees: number, from = degrees % 30 === 0 ? 200 : 212, to = 227) => {
+  const [[x1, y1], [x2, y2]] = [roseAt(degrees, from), roseAt(degrees, to)];
+  return { x1, y1, x2, y2 };
+};
+const roseLetter = (degrees: number) => {
+  const [x, y] = roseAt(degrees, 120);
+  return { x, y };
+};
+const viewDegrees = computed(() => (((viewState.value.azimuth / RAD) % 360) + 360) % 360);
+// the view on the rose: a wedge as wide as it, from the centre
+const roseWedge = computed(() => {
+  const field = Math.min(viewState.value.field / RAD, 359.9);
+  const [from, to] = [viewDegrees.value - field / 2, viewDegrees.value + field / 2];
+  const [[x1, y1], [x2, y2]] = [roseAt(from, 227), roseAt(to, 227)];
+  return `M${ROSE_CENTRE} ${ROSE_CENTRE}L${x1} ${y1}A227 227 0 ${field > 180 ? 1 : 0} 1 ${x2} ${y2}z`;
+});
+// a direction in view
+const roseSeen = (degrees: number) => {
+  const delta = Math.abs(((degrees - viewDegrees.value + 540) % 360) - 180);
+  return delta <= viewState.value.field / RAD / 2;
+};
+// the direction in the middle of the view, with its degrees
+const heading = computed(
+  () => `${COMPASS[Math.round(viewDegrees.value / 45) % 8]} ${Math.round(viewDegrees.value) % 360}°`
+);
+function turnTo(degrees: number) {
+  view.azimuth = degrees * RAD;
+  scheduleDraw();
+}
+
+// --- seen from the position of the device (narrow screen) ---
+
+const locating = ref(false);
+const positionFailed = ref('');
+async function seeFromPosition() {
+  locating.value = true;
+  positionFailed.value = '';
+  try {
+    const { longitude, latitude } = await getPosition($gettext);
+    moveTo(longitude, latitude);
+  } catch (error) {
+    positionFailed.value = (error as Error).message;
+  } finally {
+    locating.value = false;
   }
 }
 
@@ -755,6 +884,17 @@ html[data-theme='dark'] .map-panorama {
   font-weight: bold;
 }
 
+.map-panorama-status--centred {
+  top: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6em;
+  padding: 1em 1.5em;
+  transform: translate(-50%, -50%);
+  font-size: 1rem;
+}
+
 .map-panorama-close {
   top: 0.5em;
   right: 0.5em;
@@ -793,6 +933,95 @@ html[data-theme='dark'] .map-panorama {
 .map-panorama-move {
   top: 0.5em;
   left: 0.5em;
+}
+
+/* under the button that moves the point */
+.map-panorama-position {
+  top: calc(1em + var(--map-button-size));
+  left: 0.5em;
+}
+
+/* large screen: the rose in the bottom left corner, no band of directions under the bar and the small map */
+.map-panorama-rose {
+  position: absolute;
+  left: 0.5em;
+  bottom: 2em;
+  width: 8.5em;
+  height: 8.5em;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.3));
+
+  path {
+    fill: var(--c2c-grey-lighter);
+    cursor: pointer;
+    transition: fill 0.1s;
+  }
+
+  .map-panorama-rose-view {
+    fill: rgba(255, 153, 51, 0.3);
+    stroke: #f93;
+    stroke-width: 4;
+    cursor: default;
+  }
+
+  path.map-panorama-rose-seen {
+    fill: var(--c2c-primary);
+  }
+}
+
+.map-panorama-rose-disc {
+  fill: var(--app-surface);
+  opacity: 0.85;
+}
+
+.map-panorama-rose-tick {
+  stroke: var(--c2c-text);
+  stroke-width: 3;
+}
+
+.map-panorama-rose-tick--major {
+  stroke-width: 6;
+}
+
+.map-panorama-rose-needle {
+  stroke: #f93;
+  stroke-width: 8;
+  stroke-linecap: round;
+}
+
+.map-panorama-rose-letter {
+  fill: var(--c2c-text);
+  font-size: 64px;
+  font-weight: bold;
+  text-anchor: middle;
+  dominant-baseline: central;
+  paint-order: stroke;
+  stroke: var(--app-surface);
+  stroke-width: 10px;
+  cursor: pointer;
+}
+
+.map-panorama-heading {
+  position: absolute;
+  left: 0.5em;
+  bottom: 0.5em;
+  width: 8.5em;
+  margin: 0;
+  font-weight: bold;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  text-shadow: 0 0 3px var(--app-surface);
+}
+
+.map-panorama--large {
+  .map-panorama-bar,
+  .map-panorama-mini-map,
+  .map-panorama-mini-map-toggle {
+    bottom: 0.5em;
+  }
+
+  .map-panorama-mini-map-toggle--open {
+    bottom: calc(0.5em + 12em - var(--map-button-size) - 0.2em);
+  }
 }
 
 /* wide screen: the small map in the bottom right corner, above the directions, its button on its top right corner */
