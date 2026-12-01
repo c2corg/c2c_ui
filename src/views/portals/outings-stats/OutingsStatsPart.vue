@@ -1,5 +1,20 @@
 <template>
   <div>
+    <!-- a multi-day outing counts once, or for each of its days in its month and its year -->
+    <div class="buttons has-addons" role="group" :aria-label="$gettext('Count')">
+      <button
+        v-for="option of UNITS"
+        :key="option"
+        type="button"
+        class="button is-small"
+        :class="{ 'is-primary': unit === option }"
+        :aria-pressed="unit === option"
+        @click="unit = option"
+      >
+        {{ unitLabel(option) }}
+      </button>
+    </div>
+
     <div class="columns result-section">
       <div class="column">
         <h2 class="title is-4" v-translate>By year</h2>
@@ -59,10 +74,10 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, useTemplateRef, watch, type PropType } from 'vue';
+import { onMounted, ref, useTemplateRef, watch, type PropType } from 'vue';
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router';
 
-import { StackedHistogram } from './outings-stats';
+import { outingDays, StackedHistogram } from './outings-stats';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import constants from '@/js/constants';
@@ -189,6 +204,26 @@ const route = useRoute();
 const router = useRouter();
 const { $gettext, $dateUtils, $language } = useGlobalProperties();
 
+// what the graphs by year and by month count: the outings, or their days
+const UNITS = ['outings', 'days'] as const;
+const unit = ref<(typeof UNITS)[number]>('outings');
+
+function unitLabel(option: (typeof UNITS)[number]) {
+  // 'days' is a lowercase word of the translations
+  const label = option === 'days' ? $gettext('days') : $gettext('Outings');
+  return label.charAt(0).toLocaleUpperCase() + label.slice(1);
+}
+
+// one item per outing, or per day of each outing
+function repartitionItems(): Outing[] {
+  if (unit.value === 'outings') {
+    return props.outings;
+  }
+  return props.outings.flatMap((outing) =>
+    outingDays(outing).map((day) => ({ date_start: day, activities: outing.activities }))
+  );
+}
+
 // the elements of the graphs
 const graphs = {
   year_repartition: useTemplateRef<HTMLDivElement>('year_repartition'),
@@ -280,12 +315,13 @@ function urlBuilder(fields: Record<string, unknown>) {
   return router.resolve({ name: 'outings', query }).fullPath;
 }
 
-function createGraphs() {
+function createRepartitionGraphs() {
   // we can't filter outings containing two activities
   // so we display a filter on legend only for the first part (all activities)
   const categoryUrlGetter = props.activity ? null : (category: string) => urlBuilder({ activities: category });
+  const items = repartitionItems();
 
-  new StackedHistogram(props.outings, graphs.year_repartition.value!, getOutingYear)
+  new StackedHistogram(items, graphs.year_repartition.value!, getOutingYear)
     .y((d: Outing) => d.activities)
     .color(getActivityColor)
     .categoryUrl(categoryUrlGetter)
@@ -294,7 +330,7 @@ function createGraphs() {
     .dataUrl(props.activity ? null : (year: number, category: string) => urlBuilder({ year, activities: category }))
     .draw();
 
-  new StackedHistogram(props.outings, graphs.month_repartition.value!, getOutingMonth)
+  new StackedHistogram(items, graphs.month_repartition.value!, getOutingMonth)
     .y((d: Outing) => d.activities)
     .color(getActivityColor)
     .xTickLabel($dateUtils.month)
@@ -302,6 +338,10 @@ function createGraphs() {
     .categoryLabel((activity: string) => $gettext(activity, 'activities'))
     .xDomain([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) // always display all months
     .draw();
+}
+
+function createGraphs() {
+  createRepartitionGraphs();
 
   new StackedHistogram(props.outings, graphs.height_diff_up.value!, getOutingYear)
     .y((outing: Outing) => activitySplittedValue(outing, outing.height_diff_up))
@@ -385,6 +425,7 @@ function createGraphs() {
 }
 
 watch(() => props.outings, createGraphs);
+watch(unit, createRepartitionGraphs);
 
 onMounted(createGraphs);
 </script>
