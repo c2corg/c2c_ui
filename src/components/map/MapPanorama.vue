@@ -74,7 +74,7 @@
         <button type="button" class="button map-panorama-picker-position" @click="seeFromPosition">
           <fa-icon icon="bullseye" :spin="locating" />&nbsp;{{ $gettext('See from my position') }}
         </button>
-        <button type="button" class="button" @click="picking = false">{{ $gettext('Cancel') }}</button>
+        <button type="button" class="button" @click="closePicker">{{ $gettext('Cancel') }}</button>
         <button type="button" class="button is-primary" @click="pick">
           <fa-icon icon="mountain" />&nbsp;{{ $gettext('See from here') }}
         </button>
@@ -234,9 +234,15 @@ function openPicker() {
   positionFailed.value = '';
   picking.value = true;
 }
+// closed: a position of the device asked meanwhile is not used
+function closePicker() {
+  locating.value = false;
+  positionAsked++;
+  picking.value = false;
+}
 function pick() {
   const center = pickerMap.value?.center();
-  picking.value = false;
+  closePicker();
   if (center) moveTo(...center);
 }
 
@@ -566,17 +572,21 @@ function drawCompass(context: CanvasRenderingContext2D) {
 
 const locating = ref(false);
 const positionFailed = ref('');
+// the last position asked: an answer to another one (the map closed meanwhile, or asked again) is not used
+let positionAsked = 0;
 async function seeFromPosition() {
+  const asked = ++positionAsked;
   locating.value = true;
   positionFailed.value = '';
   try {
     const { longitude, latitude } = await getPosition($gettext);
-    picking.value = false;
+    if (asked !== positionAsked) return;
+    closePicker();
     moveTo(longitude, latitude);
   } catch (error) {
-    positionFailed.value = (error as Error).message;
+    if (asked === positionAsked) positionFailed.value = (error as Error).message;
   } finally {
-    locating.value = false;
+    if (asked === positionAsked) locating.value = false;
   }
 }
 
