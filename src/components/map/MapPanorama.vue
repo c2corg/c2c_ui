@@ -18,7 +18,6 @@
     <p v-else-if="failed" class="map-panorama-status map-panorama-status--centred">
       {{ $gettext('The panorama could not be computed') }}
     </p>
-    <p v-else-if="positionFailed" class="map-panorama-status">{{ positionFailed }}</p>
     <p v-else-if="namesFailed" class="map-panorama-status">
       {{ $gettext('The names of the summits could not be loaded') }}
     </p>
@@ -54,14 +53,8 @@
 
     <!-- narrow screen: the point is moved on a map of the whole screen, under a cross -->
     <div v-else class="ol-control map-panorama-move" :title="$gettext('Move the point')">
-      <button type="button" :aria-label="$gettext('Move the point')" @click="picking = true">
+      <button type="button" :aria-label="$gettext('Move the point')" @click="openPicker">
         <fa-icon icon="location-crosshairs" />
-      </button>
-    </div>
-    <!-- narrow screen (a phone, often where the user stands): seen from the position of the device -->
-    <div v-if="!wide" class="ol-control map-panorama-position" :title="$gettext('See from my position')">
-      <button type="button" :aria-label="$gettext('See from my position')" @click="seeFromPosition">
-        <fa-icon icon="bullseye" :spin="locating" />
       </button>
     </div>
     <div v-if="picking" class="map-panorama-picker" @pointerdown.stop @wheel.stop @dblclick.stop>
@@ -74,8 +67,13 @@
         :azimuth="viewState.azimuth"
         :field="viewState.field"
       />
-      <p class="map-panorama-picker-hint">{{ $gettext('Move the map to put the point under the cross') }}</p>
+      <p v-if="positionFailed" class="map-panorama-picker-hint map-panorama-picker-hint--error">{{ positionFailed }}</p>
+      <p v-else class="map-panorama-picker-hint">{{ $gettext('Move the map to put the point under the cross') }}</p>
       <div class="map-panorama-picker-buttons">
+        <!-- a phone is often where the user stands: seen from the position of the device -->
+        <button type="button" class="button map-panorama-picker-position" @click="seeFromPosition">
+          <fa-icon icon="bullseye" :spin="locating" />&nbsp;{{ $gettext('See from my position') }}
+        </button>
         <button type="button" class="button" @click="picking = false">{{ $gettext('Cancel') }}</button>
         <button type="button" class="button is-primary" @click="pick">
           <fa-icon icon="mountain" />&nbsp;{{ $gettext('See from here') }}
@@ -232,6 +230,10 @@ const wide = ref(window.innerWidth >= WIDE);
 const miniMapShown = ref(true);
 const picking = ref(false);
 const pickerMap = ref<InstanceType<typeof PanoramaMiniMap>>();
+function openPicker() {
+  positionFailed.value = '';
+  picking.value = true;
+}
 function pick() {
   const center = pickerMap.value?.center();
   picking.value = false;
@@ -560,7 +562,7 @@ function drawCompass(context: CanvasRenderingContext2D) {
   context.stroke();
 }
 
-// --- seen from the position of the device (narrow screen) ---
+// --- seen from the position of the device (the map to choose the point, narrow screen) ---
 
 const locating = ref(false);
 const positionFailed = ref('');
@@ -569,6 +571,7 @@ async function seeFromPosition() {
   positionFailed.value = '';
   try {
     const { longitude, latitude } = await getPosition($gettext);
+    picking.value = false;
     moveTo(longitude, latitude);
   } catch (error) {
     positionFailed.value = (error as Error).message;
@@ -884,12 +887,6 @@ html[data-theme='dark'] .map-panorama {
   left: 0.5em;
 }
 
-/* under the button that moves the point */
-.map-panorama-position {
-  top: calc(var(--panorama-top) + 1em + var(--map-button-size));
-  left: 0.5em;
-}
-
 /* wide screen: the small map in the bottom right corner, its button on its top right corner */
 .map-panorama-mini-map {
   position: absolute;
@@ -937,14 +934,24 @@ html[data-theme='dark'] .map-panorama {
   text-align: center;
 }
 
+.map-panorama-picker-hint--error {
+  color: var(--c2c-danger);
+}
+
+/* the position of the device on a line of its own, above the two others */
 .map-panorama-picker-buttons {
   position: absolute;
   right: 0.5em;
   bottom: 2em;
   left: 0.5em;
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 0.5em;
+}
+
+.map-panorama-picker-position {
+  flex: 0 0 100%;
 }
 
 .map-panorama-bar {
