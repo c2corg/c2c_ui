@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { angleOf, azimuthOf, columnOf, computePanorama, highestAround, seenPeaks } from './panorama';
+import { angleOf, azimuthOf, columnOf, computePanorama, highestAround, seenPeaks, topsAround } from './panorama';
 
 type Height = (lon: number, lat: number) => number;
 const { terrain } = vi.hoisted(() => ({ terrain: { height: (() => 1000) as Height } }));
@@ -17,6 +17,33 @@ const ridge: Height = (lon) => (Math.abs((lon - LON) * 111_195 * Math.cos(LAT / 
 describe('panorama', () => {
   beforeEach(() => {
     terrain.height = () => 1000;
+  });
+
+  it('moves a point to the top next to it, not up a higher one further, nor off a flat top', async () => {
+    const metres = (lon: number, lat: number) => [(lon - LON) * 111_195 * Math.cos(LAT / DEG), (lat - LAT) * 111_195];
+    // a top 30 m east of the point
+    terrain.height = (lon, lat) => {
+      const [east, north] = metres(lon, lat);
+      return 2000 - Math.hypot(east - 30, north);
+    };
+    const [top] = await topsAround([[LON, LAT]], 14, 60);
+    expect(metres(...top.point)[0]).toBeCloseTo(30, 0);
+    expect(top.height).toBeCloseTo(2000, 0);
+    // the terrain still rising at the edge of the radius: the slope of a higher top, the point stays
+    terrain.height = (lon, lat) => 2000 + metres(lon, lat)[0];
+    const [slope] = await topsAround([[LON, LAT]], 14, 60);
+    expect(slope.point).toEqual([LON, LAT]);
+    // a flat top: the point stays
+    terrain.height = () => 2000;
+    const [flat] = await topsAround([[LON, LAT]], 14, 60);
+    expect(flat.point).toEqual([LON, LAT]);
+    // no height at the point (a missing tile), one next to it
+    terrain.height = (lon, lat) => {
+      const [east, north] = metres(lon, lat);
+      return Math.hypot(east, north) < 1 ? NaN : 2000 - Math.hypot(east - 30, north);
+    };
+    const [missing] = await topsAround([[LON, LAT]], 14, 60);
+    expect(metres(...missing.point)[0]).toBeCloseTo(30, 0);
   });
 
   it('finds the column of a direction, all the way round', () => {

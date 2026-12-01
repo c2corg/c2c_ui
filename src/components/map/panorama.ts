@@ -290,9 +290,10 @@ export async function topsAround(
   const heights = await sampleTerrain(candidates, zoom);
   const centre = grid.findIndex(([east, north]) => !east && !north);
   return points.map((point, p) => {
-    // the highest of the heights known (a point in a missing tile has none)
+    // the highest of the heights known (a point in a missing tile has none); the point itself when it is as high (a
+    // flat top)
     const first = p * grid.length;
-    let best = -1;
+    let best = Number.isFinite(heights[first + centre]) ? first + centre : -1;
     for (let k = first; k < first + grid.length; k++)
       if (Number.isFinite(heights[k]) && (best < 0 || heights[k] > heights[best])) best = k;
     if (best < 0) return { point, height: heights[first + centre] };
