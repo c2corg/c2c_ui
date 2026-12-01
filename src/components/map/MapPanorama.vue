@@ -322,7 +322,11 @@ const time = computed(
 );
 const timeFormat = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' });
 const formatTime = (date: Date) => timeFormat.format(date);
-const formatDuration = (minutes: number) => `${Math.floor(minutes / 60)} h ${pad(Math.round(minutes % 60))}`;
+// rounded first: 119.7 minutes is 2 h 00, not 1 h 60
+const formatDuration = (minutes: number) => {
+  const total = Math.round(minutes);
+  return `${Math.floor(total / 60)} h ${pad(total % 60)}`;
+};
 
 // the paths of the day, every 2 minutes, and where they cross the terrain
 // the sky of the point of the terrain shown (the point asked can be another one, being computed)
