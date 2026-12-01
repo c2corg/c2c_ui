@@ -8,6 +8,7 @@ import {
   duplicateImagesPage,
   externalHostReview,
   externalLinkRecheck,
+  externalLinkReplace,
   externalLinkReview,
   externalLinksPage,
   imagesOfDeletion,
@@ -157,6 +158,14 @@ export default class ModeratorService {
   // checked again at the next run of the checker (every 10 minutes)
   recheckExternalLink(url: string) {
     return this.api.postValidated('/documents/external-links/recheck', externalLinkRecheck, { url });
+  }
+
+  // the link checked again first: replaced only if still redirected permanently to newUrl, a page that answers
+  replaceExternalLink(url: string, newUrl: string) {
+    return this.api.postValidated('/documents/external-links/replace', externalLinkReplace, {
+      url,
+      new_url: newUrl,
+    });
   }
 
   /*
