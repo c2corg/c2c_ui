@@ -32,6 +32,14 @@ vi.mock('@/js/apis/c2c', () => ({
   },
 }));
 vi.mock('@/js/toast', () => ({ toast: api.toast }));
+// the autosave of the form (edit-autosave.spec.ts): its key, and done() once saved
+const autosave = vi.hoisted(() => ({ done: vi.fn(), key: null as null | (() => string | null) }));
+vi.mock('./edit-autosave', () => ({
+  useEditAutosave: (_document: unknown, key: () => string | null) => {
+    autosave.key = key;
+    return { done: autosave.done };
+  },
+}));
 // the outings kept on the phone (keepOnPhone)
 vi.mock('@/stores/outing-queue', () => ({
   useOutingQueueStore: () => ({
@@ -385,7 +393,7 @@ describe('outing drafts', () => {
     expect(router.currentRoute.value.fullPath).toBe('/outings/99/fr');
   });
 
-  it('sends nothing again for a draft another tab published meanwhile', async () => {
+  it('sends nothing again for a draft another tab published meanwhile, and keeps the form with its changes', async () => {
     api.queueGet.mockResolvedValue({ id: 'd1', payload: structuredClone(outing) });
     api.queuePublish.mockResolvedValue('gone');
     const { vm } = await mountAt('/outings/add/fr?draft=d1');
@@ -394,19 +402,29 @@ describe('outing drafts', () => {
     await flushPromises();
 
     expect(api.create).not.toHaveBeenCalled();
-    expect(api.toast).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ type: 'is-warning' }));
-    expect(router.currentRoute.value.name).toBe('drafts');
+    expect(api.toast).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ type: 'is-danger', message: expect.stringContaining('copy them') })
+    );
+    expect(router.currentRoute.value.fullPath).toBe('/outings/add/fr?draft=d1');
+    expect(vm.modified).toBe(true);
+    expect(vm.saving).toBe(false);
   });
 
-  it('sends nothing for a draft whose last send got no answer, and says to check first', async () => {
+  it('keeps the changes of a draft whose last send got no answer, still to be checked, sending nothing', async () => {
     api.queueGet.mockResolvedValue({ id: 'd1', payload: structuredClone(outing) });
     api.queuePublish.mockResolvedValue('unanswered');
     const { vm } = await mountAt('/outings/add/fr?draft=d1');
+    vm.document!.locales![0]!.title = 'Titre corrigé';
 
     vm.save('');
     await flushPromises();
 
     expect(api.create).not.toHaveBeenCalled();
+    expect(api.queueEdit).toHaveBeenCalledWith(
+      'd1',
+      expect.objectContaining({ locales: [expect.objectContaining({ title: 'Titre corrigé' })] }),
+      expect.objectContaining({ unanswered: true })
+    );
     expect(api.toast).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ type: 'is-warning', message: expect.stringContaining('may be published already') })
     );
@@ -486,6 +504,60 @@ describe('outing drafts', () => {
     await flushPromises();
 
     expect(vm.document!.associations!.routes).toEqual([{ document_id: 6, type: 'r' }]);
+  });
+});
+
+describe('the autosave of the form', () => {
+  beforeEach(() => {
+    api.profile.mockImplementation(() => response({ document_id: 7, type: 'u' }));
+    api.queueAdd.mockResolvedValue({});
+  });
+
+  it('keeps the copy of a document by its id, of a new one by its type, of a draft by the draft', async () => {
+    await mountAt('/books/edit/12/fr');
+    expect(autosave.key!()).toBe('autosave:7:book:12:fr');
+
+    await mountAt('/books/add/fr');
+    expect(autosave.key!()).toBe('autosave:7:book:new:fr');
+
+    api.queueGet.mockResolvedValue({ id: 'd1', payload: { locales: [{ lang: 'fr', title: 'Brouillon' }] } });
+    await mountAt('/outings/add/fr?draft=d1');
+    expect(autosave.key!()).toBe('autosave:7:outing:draft-d1:fr');
+  });
+
+  it('keeps no copy signed out', async () => {
+    await mountAt('/books/edit/12/fr', { isLogged: false });
+    expect(autosave.key!()).toBeNull();
+  });
+
+  it('drops the copy once the document is saved', async () => {
+    api.save.mockImplementation(() => response({}));
+    const { vm } = await mountAt('/books/edit/12/fr');
+
+    vm.save('typo');
+    await flushPromises();
+
+    expect(autosave.done).toHaveBeenCalledOnce();
+  });
+
+  it('drops the copy once the outing is kept as a draft: the draft is the copy', async () => {
+    const { vm } = await mountAt('/outings/add/fr');
+    Object.assign(vm.document!, { activities: ['hiking'] });
+
+    vm.saveWithoutPublishing();
+    await flushPromises();
+
+    expect(autosave.done).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the copy when saving fails', async () => {
+    api.save.mockImplementation(() => new ApiData(Promise.reject(new Error('Network Error'))));
+    const { vm } = await mountAt('/books/edit/12/fr');
+
+    vm.save('typo');
+    await flushPromises();
+
+    expect(autosave.done).not.toHaveBeenCalled();
   });
 });
 

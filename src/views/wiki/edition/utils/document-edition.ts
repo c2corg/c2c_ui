@@ -26,8 +26,10 @@ import constants from '@/js/constants';
 import type Field from '@/js/constants/Field';
 import { toast } from '@/js/toast';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
+import { autosaveKey } from '@/pwa/edit-autosave';
 import { useOfflineStore } from '@/stores/offline';
 import { useOutingQueueStore } from '@/stores/outing-queue';
+import { useEditAutosave } from '@/views/wiki/edition/utils/edit-autosave';
 
 export type EditionHooks = {
   afterLoad?: () => void;
@@ -77,6 +79,16 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
   const editedLocale = computed(() => (document.value ? document.value.locales![0] : null));
 
   const service = (type: string) => c2c[type] as DocumentService;
+
+  // a copy of the form while it is edited, offered back if it is left by mistake (src/pwa/edit-autosave.ts). A new
+  // document has none of its own id: its copy is the one of its type and language, until saved
+  const autosave = useEditAutosave(document, () => {
+    if (author === null) {
+      return null;
+    }
+    const id = mode.value === 'edit' ? documentId.value : draftId.value ? `draft-${draftId.value}` : 'new';
+    return autosaveKey(author, documentType.value, id, lang.value);
+  });
 
   function cleanErrors() {
     for (const field of Object.values(fields.value)) {
@@ -313,6 +325,7 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
   // after saving, go to document
   // when it's a creation, id is in request's response.
   function goToDocument(id: number) {
+    autosave.done();
     router.push({
       name: documentType.value,
       params: {
@@ -373,6 +386,8 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
         await queue().add(document.value!, { routeNote, owner: author ?? globals.$user.id, unanswered, missing });
       }
       modified.value = false;
+      // kept as a draft: the draft is the copy now
+      autosave.done();
       toast({ message, type, position: 'center', duration: 6000 });
       router.push({ name: 'drafts' });
     } catch {
@@ -410,20 +425,29 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
     return queue()
       .publishFromForm(id, async () => (await service('outing').create(doc)).data.document_id)
       .then((result) => {
-        if (result === 'gone' || result === 'unanswered') {
+        // a send of it got no answer: not sent again, the changes of the form kept in the draft, still to be checked
+        if (result === 'unanswered') {
           saving.value = false;
-          modified.value = false;
+          void keepOnPhone(
+            globals.$gettext(
+              'This outing may be published already: a send of it got no answer. Your changes are kept in the draft: check on Camptocamp, then decide from My drafts.'
+            ),
+            'is-warning',
+            '',
+            true
+          );
+          return;
+        }
+        // published or removed by another tab: nowhere to keep the changes, the form stays open with them
+        if (result === 'gone') {
+          saving.value = false;
           toast({
-            message:
-              result === 'gone'
-                ? globals.$gettext('This outing is no longer waiting: it was published or removed meanwhile.')
-                : globals.$gettext(
-                    'This outing may be published already: a send of it got no answer. Check on Camptocamp, then decide from My drafts.'
-                  ),
-            type: 'is-warning',
+            message: globals.$gettext(
+              'This outing is no longer waiting: it was published or removed meanwhile. Your changes are not saved: copy them before leaving the page.'
+            ),
+            type: 'is-danger',
             position: 'center',
           });
-          router.replace({ name: 'drafts' });
           return;
         }
         modified.value = false;
