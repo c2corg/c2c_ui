@@ -49,6 +49,21 @@ describe('terrain', () => {
     vi.restoreAllMocks();
   });
 
+  it('asks the tiles of the points, given as pairs or one after the other', async () => {
+    const fetch = vi.fn().mockResolvedValue({ status: 404, ok: false });
+    vi.stubGlobal('fetch', fetch);
+    // at z5: Chamonix in the tile 16/11, Lima 9/17
+    const sampled = await sampleTerrain(Float64Array.of(6.87, 45.92, -77.03, -12.05), 5);
+    expect(Array.from(sampled)).toEqual([NaN, NaN]);
+    const asked = fetch.mock.calls.map(([url]) => (url as string).split('/').slice(-3).join('/'));
+    expect(asked).toContain('5/16/11.webp');
+    expect(asked).toContain('5/9/17.webp');
+    // the pairs: the same tiles, already known as missing (no other request)
+    const calls = fetch.mock.calls.length;
+    expect(Array.from(await sampleTerrain([[6.87, 45.92]], 5))).toEqual([NaN]);
+    expect(fetch.mock.calls.length).toBe(calls);
+  });
+
   it('fails on another error', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ status: 403, ok: false }));
     await expect(getTerrainTile(12, 0, 0)).rejects.toThrow('403');

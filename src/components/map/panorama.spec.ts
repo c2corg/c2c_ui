@@ -5,8 +5,13 @@ import { angleOf, azimuthOf, columnOf, computePanorama, highestAround, seenPeaks
 type Height = (lon: number, lat: number) => number;
 const { terrain } = vi.hoisted(() => ({ terrain: { height: (() => 1000) as Height } }));
 vi.mock('./map-3d-terrain', () => ({
-  sampleTerrain: (points: [number, number][]) =>
-    Promise.resolve(Float64Array.from(points, ([lon, lat]) => terrain.height(lon, lat))),
+  // pairs, or longitudes and latitudes one after the other
+  sampleTerrain: (points: [number, number][] | Float64Array) =>
+    Promise.resolve(
+      points instanceof Float64Array
+        ? Float64Array.from({ length: points.length / 2 }, (_, i) => terrain.height(points[2 * i], points[2 * i + 1]))
+        : Float64Array.from(points, ([lon, lat]) => terrain.height(lon, lat))
+    ),
 }));
 
 const [LON, LAT] = [6.35, 44.98];

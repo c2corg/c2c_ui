@@ -164,10 +164,14 @@ export async function computePanorama(options: PanoramaOptions): Promise<Panoram
     const count = last - first;
     for (let from = 0; from < columns; from += COLUMNS_AT_ONCE) {
       const to = Math.min(from + COLUMNS_AT_ONCE, columns);
-      const points: [number, number][] = [];
-      for (let c = from; c < to; c++) {
+      // longitudes and latitudes one after the other: no pair to allocate for each point
+      const points = new Float64Array(2 * (to - from) * count);
+      for (let c = from, i = 0; c < to; c++) {
         const [east, north] = direction(c);
-        for (let k = first; k < last; k++) points.push([lon + distances[k] * east, lat + distances[k] * north]);
+        for (let k = first; k < last; k++, i += 2) {
+          points[i] = lon + distances[k] * east;
+          points[i + 1] = lat + distances[k] * north;
+        }
       }
       const sampled = await sampleTerrain(points, zoom);
       for (let c = from; c < to; c++)
@@ -177,23 +181,30 @@ export async function computePanorama(options: PanoramaOptions): Promise<Panoram
 
   const drops = Float64Array.from(distances, drop);
   // the slope at a point: from the heights on each side of it, along the column and across, two pixels of its tiles
-  // apart at least (closer, the slope of the bilinear terrain goes by steps, pixel by pixel)
-  const pixelOf = (k: number) => (2 * Math.PI * EARTH_RADIUS * cosLat) / (512 * 2 ** zoomAt(distances[k]));
-  const normals: number[] = [];
-  const normalAt = (c: number, k: number) => {
-    const at = (column: number, step: number) => heights[(((column % columns) + columns) % columns) * steps + step];
-    const spacing = 2 * pixelOf(k);
+  // apart at least (closer, the slope of the bilinear terrain goes by steps, pixel by pixel). What depends on the
+  // distance only, once for each step: the steps before and after it, the columns on each side, and how far apart
+  const [alongFrom, alongTo, across] = [new Int32Array(steps), new Int32Array(steps), new Int32Array(steps)];
+  const [alongLength, acrossLength] = [new Float64Array(steps), new Float64Array(steps)];
+  for (let k = 0; k < steps; k++) {
     const d = distances[k];
+    const spacing = (2 * (2 * Math.PI * EARTH_RADIUS * cosLat)) / (512 * 2 ** zoomAt(d));
     const m = Math.max(1, Math.ceil(Math.log(1 + spacing / d) / Math.log(stepFactor)));
     const n = Math.max(1, Math.round(spacing / ((d * 2 * Math.PI) / columns)));
-    const [k0, k1] = [Math.max(0, k - m), Math.min(steps - 1, k + m)];
-    let along = (at(c, k1) - at(c, k0)) / (distances[k1] - distances[k0]);
-    let side = (at(c + n, k) - at(c - n, k)) / ((2 * n * 2 * Math.PI * d) / columns);
+    alongFrom[k] = Math.max(0, k - m);
+    alongTo[k] = Math.min(steps - 1, k + m);
+    alongLength[k] = distances[alongTo[k]] - distances[alongFrom[k]];
+    across[k] = n;
+    acrossLength[k] = (2 * n * 2 * Math.PI * d) / columns;
+  }
+  const normals: number[] = [];
+  const normalAt = (c: number, k: number, sin: number, cos: number) => {
+    const n = across[k];
+    const [left, right] = [(c - n + columns) % columns, (c + n) % columns];
+    let along = (heights[c * steps + alongTo[k]] - heights[c * steps + alongFrom[k]]) / alongLength[k];
+    let side = (heights[right * steps + k] - heights[left * steps + k]) / acrossLength[k];
     if (!Number.isFinite(along)) along = 0;
     if (!Number.isFinite(side)) side = 0;
     // along: away from the eye; side: to the right (clockwise)
-    const azimuth = azimuthOf({ columns }, c);
-    const [sin, cos] = [Math.sin(azimuth), Math.cos(azimuth)];
     const east = along * sin + side * cos;
     const north = along * cos - side * sin;
     const length = Math.hypot(east, north, 1);
@@ -206,29 +217,32 @@ export async function computePanorama(options: PanoramaOptions): Promise<Panoram
   const skyline = new Float32Array(columns);
   for (let c = 0; c < columns; c++) {
     offsets[c] = angles.length;
-    let top = -Math.PI / 2;
+    const azimuth = azimuthOf({ columns }, c);
+    const [sin, cos] = [Math.sin(azimuth), Math.cos(azimuth)];
+    // the highest seen so far, as the tangent of its angle: a point under it is hidden, without its angle
+    let top = -Infinity;
     let hidden = false;
     for (let k = 0; k < steps; k++) {
       const height = heights[c * steps + k];
       if (!Number.isFinite(height)) continue;
       const d = distances[k];
-      const angle = Math.atan2(height - drops[k] - eye, d);
-      if (angle <= top) {
+      const rise = (height - drops[k] - eye) / d;
+      if (rise <= top) {
         hidden = true;
         continue;
       }
       const last = angles.length - 1;
       if (hidden && last >= offsets[c] && d > seenDistances[last] * CREST_DEPTH_RATIO) crests[last] = 1;
-      angles.push(angle);
+      angles.push(Math.atan(rise));
       seenDistances.push(d);
       crests.push(0);
-      normalAt(c, k);
-      top = angle;
+      normalAt(c, k, sin, cos);
+      top = rise;
       hidden = false;
     }
     // the skyline is a crest
     if (angles.length > offsets[c]) crests[angles.length - 1] = 1;
-    skyline[c] = top;
+    skyline[c] = top === -Infinity ? -Math.PI / 2 : Math.atan(top);
   }
   offsets[columns] = angles.length;
 
