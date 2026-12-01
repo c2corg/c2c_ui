@@ -95,18 +95,6 @@ class Forum extends BaseApi {
     return result;
   }
 
-  // Resolves with the topic and its first post: /t/<id>.json gives the topic with its first posts
-  getFirstPost(topicId: number) {
-    return this.axios.get(`/t/${topicId}.json`).then(({ data }) => {
-      const topic = checkResponse(topicWithPosts, data, `GET /t/${topicId}.json`);
-      const post = topic.post_stream.posts[0];
-      if (!post) {
-        throw new Error(`Forum topic ${topicId} has no post`);
-      }
-      return { topic, post };
-    });
-  }
-
   // Resolves with the topic and its last regular post, skipping the posts Discourse adds for moderation actions.
   // Discourse redirects /t/-/<id>/last to a topic window ending with the last post, wherever it is in the topic
   getLastPost(topicId: number) {
@@ -122,10 +110,10 @@ class Forum extends BaseApi {
     });
   }
 
-  // The banner of the topoguide is the first post of its topic, as the banner of the forum (pinned "à la une"):
-  // the moderators edit it, and the moderation actions on the topic do not change it
+  // The banner of the topoguide is the last regular post of its topic: a new post for each announcement, or the edit
+  // of the current one
   readAnnouncement(lang: string) {
-    return this.getFirstPost(ANNOUNCEMENT_TOPIC_IDS[lang] || ANNOUNCEMENT_TOPIC_IDS[ANNOUNCEMENT_FALLBACK_LANG]);
+    return this.getLastPost(ANNOUNCEMENT_TOPIC_IDS[lang] || ANNOUNCEMENT_TOPIC_IDS[ANNOUNCEMENT_FALLBACK_LANG]);
   }
 
   // The board posts a new message in its topic for each announcement: the last one is shown

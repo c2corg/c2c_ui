@@ -12,15 +12,15 @@ describe('forum announcements', () => {
     vi.restoreAllMocks();
   });
 
-  it('shows the first post of the topoguide announcement topic, whatever follows it', async () => {
+  it('shows the last regular post of the topoguide announcement topic, skipping the moderation actions after it', async () => {
     vi.spyOn(forum.axios, 'get').mockResolvedValue({
-      data: { tags: visible, post_stream: { posts: [regular(1), smallAction, regular(2)] } },
+      data: { tags: visible, post_stream: { posts: [regular(1), regular(2), smallAction] } },
     });
 
     const { topic, post } = await forum.readAnnouncement('fr');
 
-    expect(forum.axios.get).toHaveBeenCalledWith('/t/198328.json');
-    expect(post.cooked).toBe('<p>post 1</p>');
+    expect(forum.axios.get).toHaveBeenCalledWith('/t/-/198328/last.json');
+    expect(post.cooked).toBe('<p>post 2</p>');
     expect(forum.hasTag(topic, 'visible')).toBe(true);
   });
 
@@ -29,7 +29,7 @@ describe('forum announcements', () => {
 
     await forum.readAnnouncement('zh_CN');
 
-    expect(forum.axios.get).toHaveBeenCalledWith('/t/198331.json');
+    expect(forum.axios.get).toHaveBeenCalledWith('/t/-/198331/last.json');
   });
 
   it('shows the last regular post of the board topic, skipping the moderation actions after it', async () => {
