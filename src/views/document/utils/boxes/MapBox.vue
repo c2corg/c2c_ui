@@ -38,6 +38,7 @@
           remember-settings
           :pinned-side="pinnedSide"
           :show3d="show3d"
+          :show-panorama="document.type === 'w'"
           @has-protection-area="$emit('has-protection-area')"
           @pin-to-top-clicked="onPinClicked"
         />

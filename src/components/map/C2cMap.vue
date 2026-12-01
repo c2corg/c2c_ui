@@ -102,9 +102,10 @@
     </div>
 
     <!-- the panorama seen from the point of the document, or from the centre of the map (MapPanorama.vue, loaded when
-         opened); the terrain tiles are not downloaded with the offline topos -->
+         opened): on the map of a waypoint only (showPanorama); the terrain tiles are not downloaded with the offline
+         topos -->
     <div
-      v-if="show3d && online && !flyover"
+      v-if="showPanorama && show3d && online && !flyover"
       class="ol-control ol-control-panorama"
       :class="{ 'ol-control-panorama--above-play': canPlay }"
       :title="$gettext('Panorama', 'Map controls')"
@@ -638,6 +639,11 @@ const props = defineProps({
   },
   // the 3D button
   show3d: {
+    type: Boolean,
+    default: false,
+  },
+  // the button of the panorama (with the 3D view): the map of a waypoint, seen from it
+  showPanorama: {
     type: Boolean,
     default: false,
   },
