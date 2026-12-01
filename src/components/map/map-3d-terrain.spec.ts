@@ -64,6 +64,15 @@ describe('terrain', () => {
     expect(fetch.mock.calls.length).toBe(calls);
   });
 
+  it('gives no height off the grid of the tiles, without asking another tile', async () => {
+    const fetch = vi.fn().mockResolvedValue({ status: 404, ok: false });
+    vi.stubGlobal('fetch', fetch);
+    // beyond 85° of latitude, and a longitude out of range
+    const sampled = await sampleTerrain(Float64Array.of(10, 89, -200, 45), 5);
+    expect(Array.from(sampled)).toEqual([NaN, NaN]);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('fails on another error', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ status: 403, ok: false }));
     await expect(getTerrainTile(12, 0, 0)).rejects.toThrow('403');

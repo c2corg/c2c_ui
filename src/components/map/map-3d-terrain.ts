@@ -82,7 +82,11 @@ export async function sampleTerrain(points: [number, number][] | Float64Array, z
     const wy = 0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI);
     worldX[i] = wx;
     worldY[i] = wy;
-    const key = Math.floor(wx * tiles) * tiles + Math.floor(wy * tiles);
+    // off the grid of the tiles (beyond 85° of latitude, or a longitude out of range): no height, and not under the
+    // key of another tile
+    const [x, y] = [Math.floor(wx * tiles), Math.floor(wy * tiles)];
+    if (!(x >= 0 && x < tiles && y >= 0 && y < tiles)) continue;
+    const key = x * tiles + y;
     const indices = byTile.get(key);
     if (indices) indices.push(i);
     else byTile.set(key, [i]);

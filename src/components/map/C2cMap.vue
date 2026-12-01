@@ -2619,6 +2619,27 @@ const panoramaWindow = ref(false);
 // in full screen for the panorama, or already before it (the button of the map, kept when the panorama is closed)
 let panoramaFullscreen = false;
 let panoramaKeptFullscreen = false;
+
+// Over the whole window (the flyover or the panorama without the Fullscreen API): an ancestor with a z-index of its own
+// (the map pinned to the top of a waypoint, under the navigation bar) would keep the map under the bar and the menu,
+// whatever the z-index of the map. Raised meanwhile, its own z-index back after
+let raisedAncestors: { element: HTMLElement; zIndex: string }[] = [];
+function lowerAncestors() {
+  raisedAncestors.forEach(({ element, zIndex }) => (element.style.zIndex = zIndex));
+  raisedAncestors = [];
+}
+watch(
+  () => flyoverWindow.value || panoramaWindow.value,
+  (overWindow) => {
+    lowerAncestors();
+    if (!overWindow) return;
+    for (let element = rootElementEl.value?.parentElement; element; element = element.parentElement) {
+      if (getComputedStyle(element).zIndex === 'auto') continue;
+      raisedAncestors.push({ element, zIndex: element.style.zIndex });
+      element.style.zIndex = '2000';
+    }
+  }
+);
 function enterPanoramaScreen() {
   const root = rootElementEl.value!;
   // the map in full screen already (its button): it stays so
@@ -3093,6 +3114,8 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  // the page left while the map covered the window (a peak of the panorama clicked)
+  lowerAncestors();
   if (flyoverFrom?.fullscreen && document.fullscreenElement === rootElementEl.value) {
     document.exitFullscreen().catch(() => undefined);
   }
