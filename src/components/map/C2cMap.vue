@@ -2,7 +2,11 @@
   <div
     ref="rootElement"
     class="c2c-map"
-    :class="{ 'ol-touch': isTouchDevice, 'c2c-map--flyover': flyover, 'c2c-map--flyover-window': flyoverWindow }"
+    :class="{
+      'ol-touch': isTouchDevice,
+      'c2c-map--flyover': flyover,
+      'c2c-map--flyover-window': flyoverWindow || panoramaWindow,
+    }"
   >
     <div ref="mapElement" class="c2c-map-canvas" @click="showLayerSwitcher = false" />
 
@@ -96,6 +100,28 @@
         <span>{{ is3d ? '2D' : '3D' }}</span>
       </button>
     </div>
+
+    <!-- the panorama seen from the point of the document, or from the centre of the map (MapPanorama.vue, loaded when
+         opened): on the map of a waypoint only (showPanorama); the terrain tiles are not downloaded with the offline
+         topos -->
+    <div
+      v-if="showPanorama && show3d && online && !flyover"
+      class="ol-control ol-control-panorama"
+      :class="{ 'ol-control-panorama--above-play': canPlay }"
+      :title="$gettext('Panorama', 'Map controls')"
+    >
+      <button :aria-label="$gettext('Panorama', 'Map controls')" @click.stop="openPanorama">
+        <fa-icon icon="mountain" />
+      </button>
+    </div>
+    <map-panorama
+      v-if="panoramaFrom"
+      :lon="panoramaFrom[0]"
+      :lat="panoramaFrom[1]"
+      :layer="panoramaLayer"
+      :snap="panoramaSnap"
+      @close="closePanorama"
+    />
 
     <!-- the flyover of the track of an outing: in 3D, in full screen (MapFlyover.vue, loaded on the first play) -->
     <div v-if="canPlay" class="ol-control ol-control-play" :title="$gettext('Play the track', 'Map controls')">
@@ -613,6 +639,11 @@ const props = defineProps({
   },
   // the 3D button
   show3d: {
+    type: Boolean,
+    default: false,
+  },
+  // the button of the panorama (with the 3D view): the map of a waypoint, seen from it
+  showPanorama: {
     type: Boolean,
     default: false,
   },
@@ -2220,8 +2251,13 @@ function toggleFullscreen() {
 }
 
 function onFullscreenChange() {
-  // the full screen of the flyover left (Esc, the system), or that the map was in: the flyover with it
+  // the full screen of the panorama left (Esc, the system), its own or that of the map before it: the panorama with it
   const root = rootElementEl.value;
+  if ((panoramaFullscreen || panoramaKeptFullscreen) && !(root && document.fullscreenElement?.contains(root))) {
+    panoramaFullscreen = false;
+    closePanorama();
+  }
+  // the full screen of the flyover left (Esc, the system), or that the map was in: the flyover with it
   if (
     (flyoverFrom?.fullscreen && document.fullscreenElement !== root) ||
     (flyoverFrom?.keptFullscreen && !(root && document.fullscreenElement?.contains(root)))
@@ -2543,6 +2579,97 @@ const loadFlyover = () =>
     throw error;
   }));
 const MapFlyover = defineAsyncComponent(loadFlyover);
+
+// --- the panorama (MapPanorama.vue) ---
+
+// where it is seen from, null when closed
+const panoramaFrom = ref<[number, number] | null>(null);
+// from a summit: from the highest terrain next to its point, often a little off the top
+const panoramaSnap = ref(false);
+// its chunk not loaded (network): the map as it was, out of the full screen or the window; asked again on the next click
+const MapPanorama = defineAsyncComponent({
+  loader: () => import('./MapPanorama.vue'),
+  onError: (_error, _retry, fail) => {
+    fail();
+    closePanorama();
+  },
+});
+// the map under the panorama: the base layer shown (the 2D one in 3D), OpenTopoMap where there is none
+const panoramaLayer = computed(() => baseLayers.find((layer) => layer.title === shownBase.value) ?? baseLayers[0]);
+
+// from the point of a single document (a summit, a hut...), else from the centre of the map
+function openPanorama() {
+  if (!map) return;
+  const single = !isList.value ? props.documents?.[0] : undefined;
+  const geom = single?.geometry?.geom;
+  const point = geom ? (JSON.parse(geom) as Geometry) : null;
+  panoramaSnap.value = point?.type === 'Point' && single?.waypoint_type === 'summit';
+  if (point?.type === 'Point') panoramaFrom.value = toLonLat(point.coordinates) as [number, number];
+  else {
+    const { lng, lat } = map.getCenter();
+    panoramaFrom.value = [lng, lat];
+  }
+  enterPanoramaScreen();
+}
+
+// The panorama over the whole screen: the map in full screen, asked on the click (a browser only allows it then),
+// else over the whole window (an iPhone has no full screen for a page). Left with the panorama, and the panorama with
+// it (Esc).
+const panoramaWindow = ref(false);
+// in full screen for the panorama, or already before it (the button of the map, kept when the panorama is closed)
+let panoramaFullscreen = false;
+let panoramaKeptFullscreen = false;
+
+// Over the whole window (the flyover or the panorama without the Fullscreen API): an ancestor with a z-index of its own
+// (the map pinned to the top of a waypoint, under the navigation bar) would keep the map under the bar and the menu,
+// whatever the z-index of the map. Raised meanwhile, its own z-index back after
+let raisedAncestors: { element: HTMLElement; zIndex: string }[] = [];
+function lowerAncestors() {
+  raisedAncestors.forEach(({ element, zIndex }) => (element.style.zIndex = zIndex));
+  raisedAncestors = [];
+}
+watch(
+  () => flyoverWindow.value || panoramaWindow.value,
+  (overWindow) => {
+    lowerAncestors();
+    if (!overWindow) return;
+    for (let element = rootElementEl.value?.parentElement; element; element = element.parentElement) {
+      if (getComputedStyle(element).zIndex === 'auto') continue;
+      raisedAncestors.push({ element, zIndex: element.style.zIndex });
+      element.style.zIndex = '2000';
+    }
+  }
+);
+function enterPanoramaScreen() {
+  const root = rootElementEl.value!;
+  // the map in full screen already (its button): it stays so
+  panoramaKeptFullscreen = !!document.fullscreenElement?.contains(root);
+  if (panoramaKeptFullscreen) return;
+  if (!document.fullscreenEnabled) {
+    panoramaWindow.value = true;
+    return;
+  }
+  root.requestFullscreen().then(
+    () => {
+      // granted after the panorama was closed: left at once
+      if (panoramaFrom.value) panoramaFullscreen = true;
+      else if (document.fullscreenElement === root) document.exitFullscreen().catch(() => undefined);
+    },
+    () => {
+      if (panoramaFrom.value) panoramaWindow.value = true;
+    }
+  );
+}
+
+function closePanorama() {
+  panoramaFrom.value = null;
+  panoramaWindow.value = false;
+  if (panoramaFullscreen && document.fullscreenElement === rootElementEl.value) {
+    document.exitFullscreen().catch(() => undefined);
+  }
+  panoramaFullscreen = false;
+  panoramaKeptFullscreen = false;
+}
 
 // the track of an outing (a single document), with the 3D view
 const canPlay = computed(
@@ -2987,6 +3114,8 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  // the page left while the map covered the window (a peak of the panorama clicked)
+  lowerAncestors();
   if (flyoverFrom?.fullscreen && document.fullscreenElement === rootElementEl.value) {
     document.exitFullscreen().catch(() => undefined);
   }
@@ -3266,7 +3395,16 @@ defineExpose({
   left: 0.5em;
 }
 
-/* just above the layer switcher button */
+/* above the 3D button, and above the play button when there is one */
+.ol-control-panorama {
+  bottom: calc(1.5em + 2 * var(--map-button-size) + var(--map-inset-bottom));
+  left: 0.5em;
+}
+
+.ol-control-panorama--above-play {
+  bottom: calc(2em + 3 * var(--map-button-size) + var(--map-inset-bottom));
+}
+
 .ol-control-3d {
   bottom: calc(1em + var(--map-button-size) + var(--map-inset-bottom));
   left: 0.5em;

@@ -61,39 +61,56 @@ async function tileAt(z: number, x: number, y: number): Promise<[number, Elevati
   return null;
 }
 
-/** The terrain elevation at points [lon, lat], from the z12 tiles (about 20-40 m per pixel in the Alps) */
-export async function sampleTerrain(points: [number, number][], zoom = 12): Promise<Float64Array> {
-  const result = new Float64Array(points.length).fill(NaN);
-  const world = (lon: number, lat: number): [number, number] => {
+/**
+ * The terrain elevation at points [lon, lat], from the z12 tiles (about 20-40 m per pixel in the Alps): pairs, or
+ * longitudes and latitudes one after the other in a typed array (no pair to allocate for each of thousands of points)
+ */
+export async function sampleTerrain(points: [number, number][] | Float64Array, zoom = 12): Promise<Float64Array> {
+  const flat = points instanceof Float64Array;
+  const count = flat ? points.length / 2 : points.length;
+  const result = new Float64Array(count).fill(NaN);
+  // each point on the world (0 to 1, web mercator) once, and its tile: a number for a key, not a string
+  const tiles = 2 ** zoom;
+  const worldX = new Float64Array(count);
+  const worldY = new Float64Array(count);
+  const byTile = new Map<number, number[]>();
+  for (let i = 0; i < count; i++) {
+    const lon = flat ? points[2 * i] : points[i][0];
+    const lat = flat ? points[2 * i + 1] : points[i][1];
     const sin = Math.sin((lat * Math.PI) / 180);
-    return [(lon + 180) / 360, 0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)];
-  };
-  const byTile = new Map<string, number[]>();
-  points.forEach(([lon, lat], i) => {
-    const [wx, wy] = world(lon, lat);
-    const key = `${Math.floor(wx * 2 ** zoom)}/${Math.floor(wy * 2 ** zoom)}`;
+    const wx = (lon + 180) / 360;
+    const wy = 0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI);
+    worldX[i] = wx;
+    worldY[i] = wy;
+    // off the grid of the tiles (beyond 85° of latitude, or a longitude out of range): no height, and not under the
+    // key of another tile
+    const [x, y] = [Math.floor(wx * tiles), Math.floor(wy * tiles)];
+    if (!(x >= 0 && x < tiles && y >= 0 && y < tiles)) continue;
+    const key = x * tiles + y;
     const indices = byTile.get(key);
     if (indices) indices.push(i);
     else byTile.set(key, [i]);
-  });
+  }
   await Promise.all(
     [...byTile].map(async ([key, indices]) => {
-      const [x, y] = key.split('/').map(Number);
-      const found = await tileAt(zoom, x, y);
+      const found = await tileAt(zoom, Math.floor(key / tiles), key % tiles);
       if (!found) return;
       const [z, { size, values }] = found;
+      const scale = 2 ** z;
       for (const i of indices) {
-        const [wx, wy] = world(...points[i]);
         // bilinear, between pixel centres
-        const scale = 2 ** z;
-        const px = Math.min(Math.max((wx * scale - Math.floor(wx * scale)) * size - 0.5, 0), size - 1.001);
-        const py = Math.min(Math.max((wy * scale - Math.floor(wy * scale)) * size - 0.5, 0), size - 1.001);
+        const sx = worldX[i] * scale;
+        const sy = worldY[i] * scale;
+        const px = Math.min(Math.max((sx - Math.floor(sx)) * size - 0.5, 0), size - 1.001);
+        const py = Math.min(Math.max((sy - Math.floor(sy)) * size - 0.5, 0), size - 1.001);
         const x0 = Math.floor(px);
         const y0 = Math.floor(py);
         const fx = px - x0;
         const fy = py - y0;
-        const at = (dx: number, dy: number) => values[(y0 + dy) * size + x0 + dx];
-        result[i] = (at(0, 0) * (1 - fx) + at(1, 0) * fx) * (1 - fy) + (at(0, 1) * (1 - fx) + at(1, 1) * fx) * fy;
+        const k = y0 * size + x0;
+        result[i] =
+          (values[k] * (1 - fx) + values[k + 1] * fx) * (1 - fy) +
+          (values[k + size] * (1 - fx) + values[k + size + 1] * fx) * fy;
       }
     })
   );
