@@ -272,7 +272,8 @@ export function labelHit(
 
 /**
  * The moon at (x, y) as it is seen: the part `lit` (0 to 1) in the colour `lit`, on its side `towardsSun` (radians, 0
- * to the right, π/2 up), the rest in the colour `dark`, in a circle of the colour `lit` with a halo
+ * to the right, π/2 up), the rest in the colour `dark`; its edge of the colour `lit`, dotted on its dark side, with a
+ * halo
  */
 export function drawMoonPhase(
   context: CanvasRenderingContext2D,
@@ -305,9 +306,18 @@ export function drawMoonPhase(
   else context.ellipse(0, 0, terminator, radius, 0, Math.PI / 2, (3 * Math.PI) / 2);
   context.fillStyle = colors.lit;
   context.fill();
-  disc();
+  // its edge: drawn where it is lit (the half towards the sun, all of it when full), dotted where it is dark
   context.lineWidth = radius * 0.15;
   context.strokeStyle = colors.lit;
-  context.stroke();
+  const edge = (from: number, to: number, dotted: boolean) => {
+    context.setLineDash(dotted ? [radius * 0.2, radius * 0.25] : []);
+    context.beginPath();
+    context.arc(0, 0, radius, from, to);
+    context.stroke();
+  };
+  const [full, empty] = [lit >= 0.98, lit <= 0.02];
+  edge(-Math.PI / 2, Math.PI / 2, empty);
+  edge(Math.PI / 2, (3 * Math.PI) / 2, !full);
+  context.setLineDash([]);
   context.restore();
 }
