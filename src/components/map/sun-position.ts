@@ -112,3 +112,25 @@ export function apparentPosition(body: 'sun' | 'moon', date: Date, lon: number, 
   const { azimuth, altitude } = (body === 'sun' ? sunPosition : moonPosition)(date, lon, lat);
   return { date, azimuth, altitude: apparentAltitude(altitude) };
 }
+
+/**
+ * The moon as it is seen, from its position and that of the sun (in the sky of the same point): the fraction of its
+ * disc lit (0 new, 1 full), and the direction of its lit side, the side towards the sun (radians, 0 towards the
+ * increasing azimuths, π/2 straight up)
+ */
+export function moonPhase(moon: SkyPosition, sun: SkyPosition): { lit: number; towardsSun: number } {
+  // unit vectors towards the east, the north and up
+  const vector = ({ azimuth, altitude }: SkyPosition) => [
+    Math.sin(azimuth) * Math.cos(altitude),
+    Math.cos(azimuth) * Math.cos(altitude),
+    Math.sin(altitude),
+  ];
+  const [m, s] = [vector(moon), vector(sun)];
+  const cosine = Math.max(-1, Math.min(1, m[0] * s[0] + m[1] * s[1] + m[2] * s[2]));
+  // the sky around the moon: towards the increasing azimuths, and up
+  const [sinAz, cosAz] = [Math.sin(moon.azimuth), Math.cos(moon.azimuth)];
+  const [sinAlt, cosAlt] = [Math.sin(moon.altitude), Math.cos(moon.altitude)];
+  const across = s[0] * cosAz - s[1] * sinAz;
+  const up = -s[0] * sinAz * sinAlt - s[1] * cosAz * sinAlt + s[2] * cosAlt;
+  return { lit: (1 - cosine) / 2, towardsSun: Math.atan2(up, across) };
+}

@@ -269,3 +269,45 @@ export function labelHit(
   const v = dx * Math.sin(slant) + dy * Math.cos(slant);
   return u >= -margin && u <= label.width + margin && v >= -height - margin && v <= margin;
 }
+
+/**
+ * The moon at (x, y) as it is seen: the part `lit` (0 to 1) in the colour `lit`, on its side `towardsSun` (radians, 0
+ * to the right, π/2 up), the rest in the colour `dark`, in a circle of the colour `lit` with a halo
+ */
+export function drawMoonPhase(
+  context: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  radius: number,
+  { lit, towardsSun }: { lit: number; towardsSun: number },
+  colors: { lit: string; dark: string; halo: string }
+) {
+  const disc = () => {
+    context.beginPath();
+    context.arc(0, 0, radius, 0, 2 * Math.PI);
+  };
+  context.save();
+  context.translate(x, y);
+  // the sun to the right (the canvas goes down where the sky goes up)
+  context.rotate(-towardsSun);
+  disc();
+  context.fillStyle = colors.dark;
+  context.fill();
+  context.lineWidth = radius * 0.4;
+  context.strokeStyle = colors.halo;
+  context.stroke();
+  // the half towards the sun, then the terminator back: on the side of the sun for a crescent, beyond the middle for
+  // a gibbous moon
+  context.beginPath();
+  context.arc(0, 0, radius, -Math.PI / 2, Math.PI / 2);
+  const terminator = radius * Math.abs(1 - 2 * lit);
+  if (lit < 0.5) context.ellipse(0, 0, terminator, radius, 0, Math.PI / 2, -Math.PI / 2, true);
+  else context.ellipse(0, 0, terminator, radius, 0, Math.PI / 2, (3 * Math.PI) / 2);
+  context.fillStyle = colors.lit;
+  context.fill();
+  disc();
+  context.lineWidth = radius * 0.15;
+  context.strokeStyle = colors.lit;
+  context.stroke();
+  context.restore();
+}

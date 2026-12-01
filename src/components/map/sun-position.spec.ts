@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { apparentAltitude, dayPath, moonPosition, startOfDay, sunPosition } from './sun-position';
+import { apparentAltitude, dayPath, moonPhase, moonPosition, startOfDay, sunPosition } from './sun-position';
 
 const DEG = 180 / Math.PI;
 // Chamonix
@@ -79,5 +79,31 @@ describe('day path', () => {
     expect(path[0].date).toEqual(startOfDay(new Date(2026, 5, 21)));
     expect(path[path.length - 1].date).toEqual(new Date(2026, 5, 22));
     expect(path).toHaveLength(24 * 6 + 1);
+  });
+});
+
+describe('moon phase', () => {
+  const RAD = Math.PI / 180;
+  const at = (azimuth: number, altitude: number) => ({ azimuth: azimuth * RAD, altitude: altitude * RAD });
+
+  it('is lit on the side of the sun, as much as the sun is away from it', () => {
+    // the sun a quarter of a turn to the right (west of a moon in the south): a half moon, lit on the right
+    const half = moonPhase(at(180, 0), at(270, 0));
+    expect(half.lit).toBeCloseTo(0.5, 6);
+    expect(half.towardsSun).toBeCloseTo(0, 6);
+    // the sun above it: a crescent lit on the top
+    const crescent = moonPhase(at(180, 0), at(180, 60));
+    expect(crescent.lit).toBeCloseTo(0.25, 6);
+    expect(crescent.towardsSun).toBeCloseTo(Math.PI / 2, 6);
+    // the sun to the left
+    expect(moonPhase(at(180, 0), at(150, 0)).towardsSun).toBeCloseTo(Math.PI, 6);
+    // opposite: full
+    expect(moonPhase(at(180, 10), at(0, -10)).lit).toBeCloseTo(1, 6);
+  });
+
+  it('is full on the full moon of 23 April 2024, new on the eclipse of 8 April 2024', () => {
+    const phase = (date: Date) => moonPhase(moonPosition(date, 6, 45), sunPosition(date, 6, 45)).lit;
+    expect(phase(new Date(Date.UTC(2024, 3, 23, 23, 49)))).toBeGreaterThan(0.99);
+    expect(phase(new Date(Date.UTC(2024, 3, 8, 18, 21)))).toBeLessThan(0.01);
   });
 });

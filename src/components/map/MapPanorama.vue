@@ -193,6 +193,7 @@ import { requestPanorama, requestSeenPeaks } from './panorama-client';
 import {
   crestSegments,
   DARK_PALETTE,
+  drawMoonPhase,
   drawTerrain,
   LIGHT_PALETTE,
   placePeaks,
@@ -206,7 +207,7 @@ import {
   yOf,
 } from './panorama-draw';
 import { fetchPeaks } from './panorama-peaks';
-import { apparentPosition, dayPath, type PathSample } from './sun-position';
+import { apparentPosition, dayPath, moonPhase, type PathSample } from './sun-position';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { getPosition } from '@/js/geolocation';
@@ -511,6 +512,10 @@ function drawBody(
 
   const current = apparentPosition(body, time.value, skyPoint.value[0], skyPoint.value[1]);
   if (margin(current) <= 0) return;
+  if (body === 'moon') {
+    drawMoon(context, current, color);
+    return;
+  }
   context.beginPath();
   context.arc(xOf(view, current.azimuth), yOf(view, current.altitude), px(body === 'sun' ? 9 : 7), 0, 2 * Math.PI);
   context.fillStyle = color;
@@ -518,6 +523,17 @@ function drawBody(
   context.lineWidth = px(1.5);
   context.fill();
   context.stroke();
+}
+
+// the moon as it is seen, larger than the sun to show its phase
+function drawMoon(context: CanvasRenderingContext2D, moon: PathSample, color: string) {
+  const sun = apparentPosition('sun', time.value, skyPoint.value[0], skyPoint.value[1]);
+  const sky = colors.value.palette.sky;
+  drawMoonPhase(context, xOf(view, moon.azimuth), yOf(view, moon.altitude), px(11), moonPhase(moon, sun), {
+    lit: color,
+    dark: `rgb(${sky}, ${sky}, ${sky})`,
+    halo: colors.value.halo,
+  });
 }
 
 // the names of the peaks: slanted, over a line down to the peak
