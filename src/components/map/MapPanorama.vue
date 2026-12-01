@@ -930,6 +930,8 @@ html[data-theme='dark'] .map-panorama {
 
 /* narrow screen, phone or tablet: the point moved on a map of the whole panorama, under a cross */
 .map-panorama-picker {
+  /* its buttons lay out by its box */
+  container: panorama-picker / size;
   position: absolute;
   inset: 0;
   z-index: 1;
@@ -965,7 +967,7 @@ html[data-theme='dark'] .map-panorama {
   margin: 0;
 
   /* a phone held upright: one above the other, as wide, the point under the cross on top */
-  @media (orientation: portrait) and (max-width: 599px) {
+  @container panorama-picker (orientation: portrait) and (max-width: 599px) {
     flex-direction: column-reverse;
     align-items: stretch;
     max-width: 20em;
