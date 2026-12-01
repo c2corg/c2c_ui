@@ -19,8 +19,11 @@ type Topic = z.input<typeof topic>;
 
 const latestTopics = z.object({ users: z.array(forumUser), topic_list: z.object({ topics: z.array(topic) }) });
 
-// the announcements show the last post of their topic, when the topic has the visible tag
-const post = z.object({ cooked: z.string(), updated_at: z.string() });
+// the announcements show a post of their topic, when the topic has the visible tag
+// post_type: 1 for a regular post; Discourse adds a small action post (3) for each moderation action on the topic
+// (unlisted, pinned, closed...), and moderator action posts (2) for some
+const REGULAR_POST_TYPE = 1;
+const post = z.object({ cooked: z.string(), updated_at: z.string(), post_type: z.optional(z.number()) });
 const topicWithPosts = z.extend(z.pick(topic, { tags: true }), { post_stream: z.object({ posts: z.array(post) }) });
 
 // Discourse does not resolve a topic from its slug alone (/t/annonce-fr.json) anymore: the id is required.
@@ -92,20 +95,28 @@ class Forum extends BaseApi {
     return result;
   }
 
-  // Resolves with the topic and its last post.
-  // Discourse redirects /t/-/<id>/last to a topic window ending with the last post
+  // Resolves with the topic and its last regular post, skipping the posts Discourse adds for moderation actions.
+  // Discourse redirects /t/-/<id>/last to a topic window ending with the last post, wherever it is in the topic
   getLastPost(topicId: number) {
     return this.axios.get(`/t/-/${topicId}/last.json`).then(({ data }) => {
       const topic = checkResponse(topicWithPosts, data, `GET /t/-/${topicId}/last.json`);
-      const { posts } = topic.post_stream;
-      return { topic, post: posts[posts.length - 1] };
+      const post = [...topic.post_stream.posts]
+        .reverse()
+        .find((post) => post.post_type === undefined || post.post_type === REGULAR_POST_TYPE);
+      if (!post) {
+        throw new Error(`Forum topic ${topicId} has no regular post at its end`);
+      }
+      return { topic, post };
     });
   }
 
+  // The banner of the topoguide is the last regular post of its topic: a new post for each announcement, or the edit
+  // of the current one
   readAnnouncement(lang: string) {
     return this.getLastPost(ANNOUNCEMENT_TOPIC_IDS[lang] || ANNOUNCEMENT_TOPIC_IDS[ANNOUNCEMENT_FALLBACK_LANG]);
   }
 
+  // The board posts a new message in its topic for each announcement: the last one is shown
   readBoardAnnouncement() {
     return this.getLastPost(BOARD_ANNOUNCEMENT_TOPIC_ID);
   }
