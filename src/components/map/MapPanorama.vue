@@ -22,7 +22,7 @@
       {{ $gettext('The names of the summits could not be loaded') }}
     </p>
 
-    <!-- wide screen: where the panorama is seen from, and what is in view, in a corner; a click or a drag of the point
+    <!-- wide screen of a computer: where the panorama is seen from, and what is in view, in a corner; a click or a drag of the point
          there moves it -->
     <template v-if="wide">
       <div v-if="miniMapShown" class="map-panorama-mini-map" @pointerdown.stop @wheel.stop @dblclick.stop>
@@ -51,7 +51,7 @@
       </div>
     </template>
 
-    <!-- narrow screen: the point is moved on a map of the whole screen, under a cross -->
+    <!-- narrow screen, phone or tablet: the point is moved on a map of the whole screen, under a cross -->
     <div v-else class="ol-control map-panorama-move" :title="$gettext('Move the point')">
       <button type="button" :aria-label="$gettext('Move the point')" @click="openPicker">
         <fa-icon icon="location-crosshairs" />
@@ -69,14 +69,18 @@
       />
       <p v-if="positionFailed" class="map-panorama-picker-hint map-panorama-picker-hint--error">{{ positionFailed }}</p>
       <p v-else class="map-panorama-picker-hint">{{ $gettext('Move the map to put the point under the cross') }}</p>
-      <div class="map-panorama-picker-buttons">
-        <!-- a phone is often where the user stands: seen from the position of the device -->
-        <button v-if="touch" type="button" class="button map-panorama-picker-position" @click="seeFromPosition">
-          <fa-icon icon="bullseye" :spin="locating" />&nbsp;{{ $gettext('See from my position') }}
-        </button>
+      <!-- as the buttons of the site: Cancel plain, the two ways to choose the point in the colour of the site; in a
+           row, in a column on a phone held upright, the point under the cross on top -->
+      <div class="buttons map-panorama-picker-buttons">
         <button type="button" class="button" @click="closePicker">{{ $gettext('Cancel') }}</button>
+        <!-- a phone is often where the user stands: seen from the position of the device -->
+        <button v-if="touch" type="button" class="button is-primary" @click="seeFromPosition">
+          <fa-icon icon="bullseye" :spin="locating" />
+          <span class="ml-1">{{ $gettext('See from my position') }}</span>
+        </button>
         <button type="button" class="button is-primary" @click="pick">
-          <fa-icon icon="mountain" />&nbsp;{{ $gettext('See from here') }}
+          <fa-icon icon="mountain" />
+          <span class="ml-1">{{ $gettext('See from here') }}</span>
         </button>
       </div>
     </div>
@@ -224,9 +228,12 @@ const moveTo = (lon: number, lat: number) => {
   snapAllowed = false;
   point.value = [lon, lat];
 };
-// a wide screen has the small map in a corner, a narrow one a map of the whole screen to move the point
+// a phone or a tablet (a finger, not a mouse), not a narrow window of a computer
+const touch = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+// a wide screen of a computer has the small map in a corner; a narrow one, a phone or a tablet, a map of the whole
+// screen to move the point (a finger moves a map that small badly, a phone held sideways has no room for it)
 const WIDE = 600;
-const wide = ref(window.innerWidth >= WIDE);
+const wide = ref(!touch && window.innerWidth >= WIDE);
 const miniMapShown = ref(true);
 const picking = ref(false);
 const pickerMap = ref<InstanceType<typeof PanoramaMiniMap>>();
@@ -335,7 +342,7 @@ function resize() {
   ratio = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = Math.round(canvas.clientWidth * ratio);
   canvas.height = Math.round(canvas.clientHeight * ratio);
-  wide.value = canvas.clientWidth >= WIDE;
+  wide.value = !touch && canvas.clientWidth >= WIDE;
   view.width = canvas.width;
   view.height = canvas.height;
   view.scale = view.width / field;
@@ -568,10 +575,8 @@ function drawCompass(context: CanvasRenderingContext2D) {
   context.stroke();
 }
 
-// --- seen from the position of the device (the map to choose the point, narrow screen) ---
+// --- seen from the position of the device (the map to choose the point, phone or tablet) ---
 
-// a phone or a tablet (a finger, not a mouse), not a narrow window of a computer
-const touch = window.matchMedia?.('(pointer: coarse)').matches ?? false;
 const locating = ref(false);
 const positionFailed = ref('');
 // the last position asked: an answer to another one (the map closed meanwhile, or asked again) is not used
@@ -923,7 +928,7 @@ html[data-theme='dark'] .map-panorama {
   bottom: calc(0.5em + 12em - var(--map-button-size) - 0.2em);
 }
 
-/* narrow screen: the point moved on a map of the whole panorama, under a cross */
+/* narrow screen, phone or tablet: the point moved on a map of the whole panorama, under a cross */
 .map-panorama-picker {
   position: absolute;
   inset: 0;
@@ -950,20 +955,28 @@ html[data-theme='dark'] .map-panorama {
   color: var(--c2c-danger);
 }
 
-/* the position of the device on a line of its own, above the two others */
 .map-panorama-picker-buttons {
   position: absolute;
   right: 0.5em;
-  bottom: 2em;
+  bottom: 1.5em;
   left: 0.5em;
-  display: flex;
-  flex-wrap: wrap;
   justify-content: center;
   gap: 0.5em;
+  margin: 0;
+
+  /* a phone held upright: one above the other, as wide, the point under the cross on top */
+  @media (orientation: portrait) and (max-width: 599px) {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    max-width: 20em;
+    margin: 0 auto;
+  }
 }
 
-.map-panorama-picker-position {
-  flex: 0 0 100%;
+/* the gap between them, not the margins of .buttons */
+.buttons.map-panorama-picker-buttons .button:not(:last-child),
+.buttons.map-panorama-picker-buttons .button {
+  margin: 0;
 }
 
 .map-panorama-bar {
