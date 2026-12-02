@@ -1023,12 +1023,20 @@ const EMPTY: Extent = [Infinity, Infinity, -Infinity, -Infinity];
 
 // the map was shown before the documents of a search: it fits them when they come, if the search is still the same
 let fitOnFirstDocuments = false;
+// a peak of the panorama shown on the map (showFromPanorama)
+let shownPeak: [number, number] | null = null;
 
 const queryIds = (value: unknown) =>
   (Array.isArray(value) ? value.map(String) : String(value).split(',')).map(Number).filter(Boolean);
 
 async function fitMapToDocuments(force?: boolean) {
   if (filterDocumentsWithMap.value && !force) {
+    return rounded(getExtent());
+  }
+  // a peak of the panorama shown on the map: there, not back on the documents (the full screen left, the window of a
+  // phone resized by it, the side the map is pinned to...)
+  if (shownPeak && !force) {
+    centreOnPeak(shownPeak);
     return rounded(getExtent());
   }
   // the 3D view (pinned to a side or unpinned): back to its tilted view of the documents
@@ -2286,19 +2294,12 @@ function onFullscreenChange() {
   ) {
     void stopFlyover();
   }
-  // a peak of the panorama shown on the map as its full screen is left: there, not on the documents
-  const peak = peakAfterScreen;
-  peakAfterScreen = null;
   const fullscreen = !!document.fullscreenElement && document.fullscreenElement === fullScreenElement();
-  if (fullscreen === isFullscreen.value) {
-    if (peak) centreOnPeak(peak);
-    return;
-  }
+  if (fullscreen === isFullscreen.value) return;
   isFullscreen.value = fullscreen;
   showLayerSwitcher.value = false;
   // the 3D view goes back to its documents after a resize (resetCamera)
-  if (!is3d.value && !flyoverFrom) setTimeout(() => (peak ? centreOnPeak(peak) : fitMapToDocuments()), 0);
-  else if (peak) centreOnPeak(peak);
+  if (!is3d.value && !flyoverFrom) setTimeout(() => fitMapToDocuments(), 0);
 }
 
 // --- the elevation profile ---
@@ -2644,7 +2645,7 @@ function dismissPanoramaTip() {
 function openPanorama() {
   if (!map) return;
   dismissPanoramaTip();
-  peakOnResize = null;
+  shownPeak = null;
   const single = !isList.value ? props.documents?.[0] : undefined;
   const geom = single?.geometry?.geom;
   const point = geom ? (JSON.parse(geom) as Geometry) : null;
@@ -2657,20 +2658,14 @@ function openPanorama() {
   enterPanoramaScreen();
 }
 
-// a peak of the panorama on the map: the panorama closed, the map centred on it
-// the full screen of the panorama being left: once left (onFullscreenChange), else the map going back to its documents
-// after it would stop the move
-let peakAfterScreen: [number, number] | null = null;
-// and in 3D, where the resizes of the map that follow go, instead of back to the documents (resetCamera), as a phone
-// gets its size back in several steps: until the map is moved by the user or the panorama opened again
-let peakOnResize: [number, number] | null = null;
+// a peak of the panorama on the map: the panorama closed, the map centred on it, now and after the changes of size that
+// follow (the full screen or the window of the panorama left, a phone getting its size back in several steps), which
+// would otherwise bring it back to its documents (fitMapToDocuments, resetCamera): until the map is moved by the user
+// or the panorama opened again
 function showFromPanorama(lonLat: [number, number]) {
-  peakOnResize = lonLat;
-  const leavingFullscreen = panoramaFullscreen && document.fullscreenElement === rootElementEl.value;
-  if (leavingFullscreen) peakAfterScreen = lonLat;
+  shownPeak = lonLat;
   closePanorama();
-  // out of the window of the panorama: once the map has its size back
-  if (!leavingFullscreen) setTimeout(() => centreOnPeak(lonLat), 0);
+  centreOnPeak(lonLat);
 }
 
 function centreOnPeak(lonLat: [number, number]) {
@@ -2889,13 +2884,10 @@ const resizeObserver = new ResizeObserver(([entry]) => {
   // the first call is the size at mount: nothing to reset
   // the flyover has its own camera, and the one from before it is restored when it closes
   const flyoverResize = flyoverFrom || performance.now() - flyoverClosedAt < 1000;
-  if (lastSize && size !== lastSize && is3d.value && !flyoverResize) {
+  // a peak shown from the panorama: there, in 2D too (the map out of the window or the full screen of the panorama)
+  if (lastSize && size !== lastSize && (is3d.value || shownPeak) && !flyoverResize) {
     clearTimeout(resizeTimer);
-    // a peak just shown from the panorama: there, not back to the documents (the map out of its full screen)
-    resizeTimer = setTimeout(() => {
-      if (peakOnResize) centreOnPeak(peakOnResize);
-      else resetCamera();
-    }, 200);
+    resizeTimer = setTimeout(() => (shownPeak ? centreOnPeak(shownPeak) : resetCamera()), 200);
   }
   lastSize = size;
 });
@@ -3144,7 +3136,7 @@ onMounted(() => {
   // the results that come later do not move it back
   created.on('movestart', (event) => {
     if (event.originalEvent) {
-      peakOnResize = null;
+      shownPeak = null;
       fitOnFirstDocuments = false;
       automaticBbox = false;
       if (followingPosition.value === 'centred') followingPosition.value = 'moved';
