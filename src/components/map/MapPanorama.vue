@@ -57,6 +57,21 @@
         <fa-icon icon="location-crosshairs" />
       </button>
     </div>
+    <!-- a phone: the names over its camera, seen from its position -->
+    <div v-if="cameraPossible" class="ol-control map-panorama-camera" :title="$gettext('Names over the camera')">
+      <button type="button" :aria-label="$gettext('Names over the camera')" @click="openCamera">
+        <fa-icon icon="camera" />
+      </button>
+    </div>
+    <panorama-camera
+      v-if="cameraOpen"
+      :panorama="panorama"
+      :seen="seen"
+      :loading="loading || locating"
+      :error="cameraError"
+      @close="closeCamera"
+      @open="openPeak"
+    />
     <div v-if="picking" class="map-panorama-picker" @pointerdown.stop @wheel.stop @dblclick.stop>
       <panorama-mini-map
         ref="pickerMap"
@@ -194,9 +209,11 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
+import PanoramaCamera from './PanoramaCamera.vue';
 import PanoramaMiniMap from './PanoramaMiniMap.vue';
 import type { MapLayer } from './map-layers';
 import { columnOf, type Panorama, type Peak, type SeenPeak } from './panorama';
+import { askOrientationPermission } from './panorama-camera';
 import { requestPanorama, requestSeenPeaks } from './panorama-client';
 import {
   crestSegments,
@@ -645,6 +662,47 @@ async function seeFromPosition() {
   }
 }
 
+// --- the names over the camera of a phone, seen from its position ---
+
+const cameraPossible = touch && !!navigator.mediaDevices?.getUserMedia;
+const cameraOpen = ref(false);
+const cameraPositionFailed = ref('');
+const cameraError = computed(
+  () =>
+    cameraPositionFailed.value ||
+    (failed.value && !loading.value && !locating.value ? $gettext('The panorama could not be computed') : '')
+);
+function openCamera() {
+  // in the tap: iOS asks it there only
+  void askOrientationPermission();
+  cameraOpen.value = true;
+  void locateForCamera();
+}
+async function locateForCamera() {
+  const asked = ++positionAsked;
+  locating.value = true;
+  cameraPositionFailed.value = '';
+  try {
+    const { longitude, latitude } = await getPosition($gettext);
+    if (asked === positionAsked) moveTo(longitude, latitude);
+  } catch (error) {
+    if (asked === positionAsked) cameraPositionFailed.value = (error as Error).message;
+  } finally {
+    if (asked === positionAsked) locating.value = false;
+  }
+}
+function closeCamera() {
+  positionAsked++;
+  locating.value = false;
+  cameraOpen.value = false;
+}
+// a name tapped: the page of the peak, without the panorama
+function openPeak(id: number) {
+  closeCamera();
+  emit('close');
+  void router.push({ name: 'waypoint', params: { id } });
+}
+
 // --- moving the view: drag, wheel, pinch ---
 
 const pointers = new Map<number, { x: number; y: number }>();
@@ -976,6 +1034,12 @@ html[data-theme='dark'] .map-panorama {
 
 .map-panorama-move {
   top: calc(var(--panorama-top) + 0.5em);
+  left: 0.5em;
+}
+
+/* under the button that moves the point */
+.map-panorama-camera {
+  top: calc(var(--panorama-top) + 1em + var(--map-button-size));
   left: 0.5em;
 }
 
