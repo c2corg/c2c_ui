@@ -56,6 +56,19 @@ describe('Markdown', () => {
     expect(links[1]!.attributes('href')).toBe('/routes/12');
   });
 
+  it('shows the emojis from their folder only', async () => {
+    const { wrapper } = await mountMarkdown(
+      '<img c2c:role="emoji" c2c:emoji-db="emojione" c2c:svg-name="1f604">' +
+        '<img c2c:role="emoji" c2c:emoji-db="emojione" c2c:svg-name="../../evil">' +
+        '<img c2c:role="emoji" c2c:emoji-db="emojione" c2c:svg-name="../../evil" src="https://evil.example/a.svg">'
+    );
+    const emojis = wrapper.findAll('img');
+
+    expect(emojis[0]!.attributes('src')).toBe('https://cdn.jsdelivr.net/emojione/assets/svg/1f604.svg');
+    expect(emojis[1]!.attributes('src')).toBeUndefined();
+    expect(emojis[2]!.attributes('src')).toBeUndefined();
+  });
+
   it('gives the embedded images to the image viewer, and opens it on click', async () => {
     const { wrapper, imageViewer } = await mountMarkdown(
       '<figure c2c:role="embedded-figure"><img c2c:role="embedded-image" c2c:document-id="34" c2c:url-proxy="/images/proxy/34" c2c:size="MI" /></figure>'
