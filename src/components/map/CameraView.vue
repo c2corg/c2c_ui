@@ -102,7 +102,7 @@
 <script lang="ts">
 // the compass lined up by hand, where it was: kept for the next openings around there (the error of a compass
 // depends on the place: a rock, a pylon). Out of the setup, which runs again at each opening
-let kept: { position: [number, number]; turn: number } | null = null;
+let kept: { position: [number, number]; turn: number; tilt: number } | null = null;
 </script>
 
 <script setup lang="ts">
@@ -128,6 +128,7 @@ import {
   smoothAngle,
   smoothQuaternion,
   stackLabels,
+  tiltFrame,
   type Vector,
 } from './panorama-camera';
 import { requestSeenPeaks, requestSeenTrack, requestSkyline } from './panorama-client';
@@ -135,7 +136,7 @@ import { type CameraTerrain, crestAlpha, type DrawnLabel, labelHit } from './pan
 import { fetchPeaks } from './panorama-peaks';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
-import { formatLength } from '@/js/length-format';
+import { formatLength, formatNumber } from '@/js/length-format';
 
 const props = defineProps<{
   /** The position followed, [lon, lat] */
@@ -161,6 +162,8 @@ const COMPASS_SMOOTHING = 0.05;
 const SENSOR_WAIT = 2_000;
 // the terrain read again once the device moved this far (m) from where it was read
 const RELOAD_DISTANCE = 500;
+// the tilt lined up by hand: this much at most (radians), more is no error of the sensors
+const MAX_TILT = 10 * RAD;
 // the compass lined up by hand: kept for the next openings within this distance (m)
 const KEPT_DISTANCE = 2_000;
 // the points of the lines this far apart at most (m)
@@ -255,11 +258,13 @@ let compass: 'absolute' | 'ios' | null = null;
 // the turn that brings the camera of iOS on its compass; that of the hand of the user, over the compass
 let compassTurn: number | null = null;
 let handTurn = 0;
+// the tilt lined up by hand, up (radians): the height of the eye a little off, the lens a little off the axis
+let handTilt = 0;
 const sensorFailed = ref('');
 const sensed = ref(false);
 
 function keepTurn() {
-  kept = { position: props.position, turn: handTurn };
+  kept = { position: props.position, turn: handTurn, tilt: handTilt };
 }
 
 type OrientationEvent = DeviceOrientationEvent & { webkitCompassHeading?: number };
@@ -436,7 +441,7 @@ function resize() {
 }
 
 const currentView = () =>
-  cameraFrame(rotation!, screenAngle(), (compass === 'ios' ? (compassTurn ?? 0) : 0) + handTurn);
+  tiltFrame(cameraFrame(rotation!, screenAngle(), (compass === 'ios' ? (compassTurn ?? 0) : 0) + handTurn), handTilt);
 
 function draw() {
   frame = 0;
@@ -828,15 +833,30 @@ const pointers = new Map<number, { x: number; y: number }>();
 let pinch = 0;
 let moved = 0;
 let tap = false;
+// what a drag lines up: the compass (across) or the tilt (up and down), by where it first goes, not both at once
+let dragAxis: 'turn' | 'tilt' | null = null;
+let [dragX, dragY] = [0, 0];
 
+// the corrections in degrees, to a tenth (a tilt is a fraction of a degree)
+const degreesOf = (angle: number) =>
+  formatNumber(Math.abs(angle / RAD), $language.current, { maximumFractionDigits: 1 });
 function showCorrection() {
-  const degrees = Math.round(handTurn / RAD);
-  const side = degrees < 0 ? $gettext('Compass corrected to the left:') : $gettext('Compass corrected to the right:');
-  correction.value = degrees ? `${side} ${Math.abs(degrees)}°. ${$gettext('Kept while you stay around here.')}` : '';
+  const parts: string[] = [];
+  if (degreesOf(handTurn) !== '0') {
+    const side =
+      handTurn < 0 ? $gettext('Compass corrected to the left:') : $gettext('Compass corrected to the right:');
+    parts.push(`${side} ${degreesOf(handTurn)}°.`);
+  }
+  if (degreesOf(handTilt) !== '0') {
+    const side = handTilt > 0 ? $gettext('Tilt corrected upwards:') : $gettext('Tilt corrected downwards:');
+    parts.push(`${side} ${degreesOf(handTilt)}°.`);
+  }
+  correction.value = parts.length ? `${parts.join(' ')} ${$gettext('Kept while you stay around here.')}` : '';
 }
 
 function backToCompass() {
   handTurn = 0;
+  handTilt = 0;
   kept = null;
   correction.value = '';
   aligning.value = false;
@@ -848,6 +868,8 @@ function onPointerDown(event: PointerEvent) {
   tap = pointers.size === 1;
   moved = 0;
   pinch = 0;
+  dragAxis = null;
+  [dragX, dragY] = [0, 0];
 }
 
 function onPointerCancel(event: PointerEvent) {
@@ -872,11 +894,16 @@ function onPointerMove(event: PointerEvent) {
     pinch = distance;
     moved += 10;
   } else {
-    const dx = event.clientX - last.x;
-    moved += Math.abs(dx) + Math.abs(event.clientY - last.y);
+    const [dx, dy] = [event.clientX - last.x, event.clientY - last.y];
+    moved += Math.abs(dx) + Math.abs(dy);
+    dragX += dx;
+    dragY += dy;
     if (moved <= 5) return;
-    // dragged to the right: the names follow, the camera as if turned to the left
-    handTurn -= (dx * ratio) / currentScreen(canvas).focal;
+    dragAxis ??= Math.abs(dragX) >= Math.abs(dragY) ? 'turn' : 'tilt';
+    const focal = currentScreen(canvas).focal;
+    // dragged to the right: the names follow, the camera as if turned to the left; dragged down: as if tilted up
+    if (dragAxis === 'turn') handTurn -= (dx * ratio) / focal;
+    else handTilt = Math.max(-MAX_TILT, Math.min(MAX_TILT, handTilt + (dy * ratio) / focal));
     if (!aligning.value) {
       aligning.value = true;
       selected.value = null;
@@ -935,6 +962,7 @@ onMounted(() => {
   // lined up by hand around here before
   if (kept && distanceTo(kept.position, props.position) < KEPT_DISTANCE) {
     handTurn = kept.turn;
+    handTilt = kept.tilt;
     showCorrection();
   }
   resize();

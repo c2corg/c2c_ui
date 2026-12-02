@@ -107,6 +107,52 @@ describe('CameraView', () => {
     wrapper.unmount();
   });
 
+  it('lines up the tilt by a drag up or down, the compass by a drag across, not both at once', async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    const canvas = wrapper.find('.camera-view-canvas').element;
+    const drag = (points: [number, number][]) => {
+      points.forEach(([clientX, clientY], i) => {
+        const type = i === 0 ? 'pointerdown' : i === points.length - 1 ? 'pointerup' : 'pointermove';
+        const event = new MouseEvent(type, { clientX, clientY, bubbles: true });
+        Object.defineProperty(event, 'pointerId', { value: 1 });
+        canvas.dispatchEvent(event);
+      });
+    };
+    // down, a little to the right: the tilt only (the names down, as if the camera looked up)
+    drag([
+      [200, 400],
+      [202, 420],
+      [204, 440],
+      [204, 440],
+    ]);
+    await flushPromises();
+    const card = () => wrapper.find('.camera-view-align').text();
+    expect(card()).toContain('Tilt corrected upwards:');
+    expect(card()).not.toContain('Compass corrected');
+
+    // across: the compass, the tilt as it was
+    drag([
+      [200, 400],
+      [260, 404],
+      [300, 404],
+    ]);
+    await flushPromises();
+    expect(card()).toContain('Compass corrected to the left:');
+    expect(card()).toContain('Tilt corrected upwards:');
+    wrapper.unmount();
+
+    // kept for the next opening, until back to the compass
+    const again = mountView();
+    await flushPromises();
+    await again.find('.camera-view-chip').trigger('click');
+    expect(again.find('.camera-view-align').text()).toContain('Tilt corrected upwards:');
+    await again.find('.camera-view-align .button:not(.is-primary)').trigger('click');
+    await again.find('.camera-view-chip').trigger('click');
+    expect(again.find('.camera-view-align').text()).not.toContain('corrected');
+    again.unmount();
+  });
+
   it('keeps the compass lined up by hand for the next openings around there, not far from there', async () => {
     const wrapper = mountView();
     await flushPromises();

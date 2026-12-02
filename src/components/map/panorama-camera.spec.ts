@@ -18,6 +18,7 @@ import {
   smoothAngle,
   smoothQuaternion,
   stackLabels,
+  tiltFrame,
   type Vector,
 } from './panorama-camera';
 
@@ -63,6 +64,16 @@ describe('panorama camera', () => {
     expect(azimuthOfVector(frame.forward) / RAD).toBeCloseTo(30);
     expect(azimuthOfVector(frame.right) / RAD).toBeCloseTo(120);
     close(frame.up, [0, 0, 1]);
+  });
+
+  it('tilts the frame up about the right of the screen', () => {
+    const frame = tiltFrame(cameraFrame(orientationQuaternion(0, 90, 0), 0), 3 * RAD);
+    expect(elevationOfVector(frame.forward) / RAD).toBeCloseTo(3);
+    expect(azimuthOfVector(frame.forward) / RAD).toBeCloseTo(0);
+    close(frame.right, [1, 0, 0]);
+    // the horizon 3° under the middle of the screen
+    const screen = { width: 400, height: 800, focal: 500 };
+    expect(project(frame, screen, 0, 0)![1]).toBeCloseTo(400 + 500 * Math.tan(3 * RAD));
   });
 
   it('puts a direction on the screen as a camera does', () => {

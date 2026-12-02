@@ -72,6 +72,20 @@ export function cameraFrame(rotation: Quaternion, screenAngle: number, offset = 
   };
 }
 
+/**
+ * The frame of the camera tilted up by `angle` (radians) about the right of the screen: the tilt measured by the
+ * sensors corrected by hand (the height of the eye, the lens a little off the axis of the device)
+ */
+export function tiltFrame({ forward, right, up }: CameraFrame, angle: number): CameraFrame {
+  if (!angle) return { forward, right, up };
+  const [c, s] = [Math.cos(angle), Math.sin(angle)];
+  return {
+    forward: [forward[0] * c + up[0] * s, forward[1] * c + up[1] * s, forward[2] * c + up[2] * s],
+    right,
+    up: [up[0] * c - forward[0] * s, up[1] * c - forward[1] * s, up[2] * c - forward[2] * s],
+  };
+}
+
 /** The azimuth (radians from the north, clockwise, 0 to 2π) of a vector of the earth frame */
 export const azimuthOfVector = ([e, n]: Vector) => (Math.atan2(e, n) + 2 * Math.PI) % (2 * Math.PI);
 
