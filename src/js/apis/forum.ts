@@ -63,6 +63,9 @@ const currentSession = z.object({
 });
 export type CurrentForumUser = z.input<typeof currentSession>['current_user'];
 
+// the CSRF token of the browser's forum session, required by the forum's write requests
+const csrfToken = z.object({ csrf: z.string() });
+
 const messageBusMessages = z.array(z.object({ channel: z.string(), message_id: z.number(), data: z.unknown() }));
 export type MessageBusMessage = z.input<typeof messageBusMessages>[number];
 
@@ -131,6 +134,19 @@ class Forum extends BaseApi {
     return this.axios
       .get('/session/current.json', { withCredentials: true })
       .then(({ data }) => checkResponse(currentSession, data, 'GET /session/current.json').current_user);
+  }
+
+  // Closes the forum session of this browser only, as the forum's own sign out does: the sessions of the user on their
+  // other devices stay open. As an XHR (X-Requested-With), Discourse answers in JSON instead of redirecting to its
+  // logout_redirect, the page that signs out of camptocamp.org. Discourse ignores the username in the path.
+  async logout(username: string) {
+    const headers = { 'X-Requested-With': 'XMLHttpRequest' };
+    const { data } = await this.axios.get('/session/csrf', { withCredentials: true, headers });
+    const { csrf } = checkResponse(csrfToken, data, 'GET /session/csrf');
+    await this.axios.delete(`/session/${encodeURIComponent(username)}`, {
+      withCredentials: true,
+      headers: { ...headers, 'X-CSRF-Token': csrf },
+    });
   }
 
   // One poll of Discourse's MessageBus, with the forum cookie: the messages published on the channels after the given

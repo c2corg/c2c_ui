@@ -146,8 +146,10 @@ export default class UserProfileService {
     return this.api.postValidated('/users/renew', loginResponse);
   }
 
+  // the forum session of this browser is closed by the UI (see the user store): `discourse` would make the API close the
+  // forum sessions of the user on all their devices
   logout() {
-    return this.api.post('/users/logout', { discourse: true });
+    return this.api.post('/users/logout', {});
   }
 
   update_preferred_language(lang: string) {

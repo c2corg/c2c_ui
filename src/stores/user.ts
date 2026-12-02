@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue';
 
 import c2c from '@/js/apis/c2c';
 import type { SessionRefusal } from '@/js/apis/c2c/session-refusal';
+import forum from '@/js/apis/forum';
 import trackingService from '@/js/apis/tracking-service';
 import config from '@/js/config';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
@@ -38,8 +39,8 @@ type StoredUser = {
   remember: boolean;
 };
 
-// An expired session is forgotten: the API refuses its token (401), so it cannot even be logged out. The API closes the
-// forum session of the users whose token expired.
+// An expired session is forgotten: the API refuses its token (401), so it cannot even be logged out. The forum session
+// of this browser is closed with it (signOutOfForum).
 function isExpired(expire: number | null): boolean {
   return !expire || Date.now() / 1000 > expire;
 }
@@ -71,6 +72,10 @@ export const useUserStore = defineStore('user', () => {
   const expire = ref(expired ? null : (data.expire ?? null));
   // "remember me" at the sign in: the session is renewed (the sessions stored before it was asked are remembered)
   const remember = ref(data.remember ?? true);
+
+  if (expired && data.token) {
+    signOutOfForum(data.forumUsername ?? null);
+  }
 
   // why the API refused the session, until the next sign in: the navigation tells the user
   const sessionEnded = ref<SessionRefusal | null>(null);
@@ -204,8 +209,16 @@ export const useUserStore = defineStore('user', () => {
       }
     }
     c2c.userProfile.logout();
+    signOutOfForum(forumUsername.value);
     forget();
     return true;
+  }
+
+  // The forum session of this browser ends with the camptocamp.org one: the sign in opened both (SSO), and the forum's
+  // own sign out signs out of camptocamp.org (its logout_redirect). The other devices of the user keep theirs. Errors
+  // are ignored: the camptocamp.org session ends anyway.
+  function signOutOfForum(username: string | null) {
+    forum.logout(username ?? 'current').catch(() => undefined);
   }
 
   // forget the session here, and in the other tabs through the storage
@@ -247,7 +260,7 @@ export const useUserStore = defineStore('user', () => {
     }
   }
 
-  // the API refused the token, or the account is blocked: the session is over, no logout to send
+  // the API refused the token, or the account is blocked: the session is over, no logout to send to the API
   c2c.onSessionRefused((reason) => {
     if (!isLogged.value) {
       return;
@@ -258,6 +271,7 @@ export const useUserStore = defineStore('user', () => {
     if (token.value !== refused) {
       return;
     }
+    signOutOfForum(forumUsername.value);
     forget();
     sessionEnded.value = reason;
   });
