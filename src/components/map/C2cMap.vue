@@ -171,6 +171,9 @@
       @show="showFromPanorama"
     />
 
+    <!-- TEMPORARY (investigation): why the camera view is offered or not, with camera-debug in the address -->
+    <pre v-if="cameraConditions" class="c2c-map-camera-debug">{{ cameraConditions }}</pre>
+
     <camera-view
       v-if="cameraPosition"
       :position="cameraPosition"
@@ -2810,6 +2813,30 @@ const CameraView = defineAsyncComponent({
 });
 watch(cameraOffered, (offered) => offered && void loadCamera().catch(() => undefined), { immediate: true });
 
+// TEMPORARY (investigation): the conditions of the camera view on a device, with camera-debug in the address
+const cameraDebug = location.href.includes('camera-debug');
+const cameraConditions = computed(() =>
+  cameraDebug
+    ? JSON.stringify(
+        {
+          offered: cameraOffered.value,
+          touch: isTouchDevice,
+          mediaDevices: typeof navigator.mediaDevices,
+          getUserMedia: typeof navigator.mediaDevices?.getUserMedia,
+          secure: window.isSecureContext,
+          followPosition: props.followPosition,
+          show3d: props.show3d,
+          online: online.value,
+          is3d: is3d.value,
+          flyover: !!flyover.value,
+          following: followingPosition.value,
+        },
+        null,
+        1
+      )
+    : null
+);
+
 // open: the position followed, given as it moves
 const cameraPosition = shallowRef<[number, number] | null>(null);
 // the lines of the document of the map (a route, an outing), [lon, lat]
@@ -3429,6 +3456,22 @@ defineExpose({
 
 .ol-control-center-on-geolocation button:focus:not(:focus-visible) {
   outline: none;
+}
+
+/* TEMPORARY (investigation): the conditions of the camera view, at the bottom of the map */
+.c2c-map-camera-debug {
+  position: absolute;
+  right: 0.5em;
+  bottom: 2.5em;
+  z-index: 30;
+  max-width: 60%;
+  margin: 0;
+  padding: 0.3em 0.5em;
+  background: rgba(255, 255, 255, 0.9);
+  color: black;
+  font-size: 10px;
+  line-height: 1.2;
+  pointer-events: none;
 }
 
 /* the camera view, under the button of the position: its button, and its tip on the right of it the first time */
