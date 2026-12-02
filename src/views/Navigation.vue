@@ -13,9 +13,10 @@
         :to="HELP_ROUTE"
         class="navigation-item has-text-centered"
         :class="{ 'is-hidden-mobile': !hideSearchInput }"
+        :title="$filters.uppercaseFirstLetter($gettext('help'))"
       >
         <icon-help fixed-width />
-        <span class="is-hidden-mobile"> {{ $filters.uppercaseFirstLetter($gettext('help')) }} </span>
+        <span class="navigation-label is-hidden-mobile"> {{ $filters.uppercaseFirstLetter($gettext('help')) }} </span>
       </router-link>
       <div ref="searchInputContainer" class="search-input-container">
         <input-document
@@ -67,7 +68,9 @@
       <div class="navigation-item">
         <join-us-link class="has-text-centered button c2c-color" :class="{ 'is-hidden-mobile': !hideSearchInput }">
           <icon-join-us fixed-width />
-          <span class="is-hidden-mobile">{{ $filters.uppercaseFirstLetter($gettext('Join us')) }}</span>
+          <span class="navigation-label is-hidden-mobile">{{
+            $filters.uppercaseFirstLetter($gettext('Join us'))
+          }}</span>
         </join-us-link>
       </div>
 
@@ -104,7 +107,7 @@
       <div v-else class="navigation-item">
         <dropdown-button ref="userMenu">
           <template #button>
-            <span class="button user-menu-button">
+            <span class="button user-menu-button" :title="$user.name ?? undefined">
               <span
                 class="forum-avatar"
                 :class="{
@@ -127,7 +130,7 @@
               <span v-for="link of forumLinks" :key="link.kind" class="is-sr-only">
                 {{ link.text }}: {{ link.count }}
               </span>
-              <span class="has-text-weight-bold is-hidden-mobile"> &nbsp;{{ $user.name }} </span>
+              <span class="navigation-label has-text-weight-bold is-hidden-mobile"> &nbsp;{{ $user.name }} </span>
             </span>
           </template>
 
@@ -481,8 +484,12 @@ nav {
   height: var(--c2c-navbarad-height);
   margin-left: var(--c2c-sidemenu-width);
 
+  /* the room the ad leaves (none when it has none, DfmAdLarge.vue), not the width of the buttons: the container of the
+     queries below */
   .navigation-end {
-    flex-shrink: 1;
+    flex: 1 1 0;
+    min-width: 0;
+    container: navigation-buttons / inline-size;
     margin-right: 1rem;
     flex-wrap: wrap-reverse;
     align-content: center;
@@ -553,6 +560,27 @@ nav {
 
   .search-input:hover {
     width: 300px;
+    margin-right: 0;
+  }
+}
+
+/* Beside the large ad, the buttons wrap on two lines when they need: the search input and help under the others. Where
+   their labels would wrap them on three lines, higher than the bar (a window just wide enough for the large ad, the
+   side menu pinned, a long user name or translation), only their icons are left: the labels stay for screen readers,
+   and as titles under the pointer. */
+@container navigation-buttons (max-width: 32rem) {
+  .navigation-label {
+    position: absolute !important;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .search-input,
+  .search-input:hover {
+    width: 170px;
     margin-right: 0;
   }
 }
