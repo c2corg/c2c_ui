@@ -106,13 +106,33 @@
          topos -->
     <div
       v-if="showPanorama && show3d && online && !flyover"
-      class="ol-control ol-control-panorama"
-      :class="{ 'ol-control-panorama--above-play': canPlay }"
-      :title="$gettext('Panorama', 'Map controls')"
+      class="c2c-map-panorama"
+      :class="{ 'c2c-map-panorama--above-play': canPlay }"
     >
-      <button :aria-label="$gettext('Panorama', 'Map controls')" @click.stop="openPanorama">
-        <fa-icon icon="mountain" />
-      </button>
+      <div class="ol-control ol-control-panorama" :title="$gettext('Panorama', 'Map controls')">
+        <button :aria-label="$gettext('Panorama', 'Map controls')" @click.stop="openPanorama">
+          <fa-icon icon="mountain" />
+        </button>
+      </div>
+      <!-- a tip the first time, on the right of the button (as that of the camera view) -->
+      <div
+        v-if="showPanoramaTip"
+        class="c2c-map-panorama-tip"
+        role="dialog"
+        :aria-label="$gettext('Which summits are around?')"
+        @click.stop
+      >
+        <p class="c2c-map-panorama-tip-title">{{ $gettext('Which summits are around?') }}</p>
+        <p>{{ $gettext('See the summits and passes around this point, named, and the sun of the day.') }}</p>
+        <div class="c2c-map-panorama-tip-buttons">
+          <button type="button" class="button is-small is-white" @click.stop="dismissPanoramaTip">
+            {{ $gettext('Got it') }}
+          </button>
+          <button type="button" class="button is-small is-primary" @click.stop="openPanorama">
+            {{ $gettext('Try it') }}
+          </button>
+        </div>
+      </div>
     </div>
     <map-panorama
       v-if="panoramaFrom"
@@ -121,6 +141,7 @@
       :layer="panoramaLayer"
       :snap="panoramaSnap"
       @close="closePanorama"
+      @show="showFromPanorama"
     />
 
     <!-- the flyover of the track of an outing: in 3D, in full screen (MapFlyover.vue, loaded on the first play) -->
@@ -487,6 +508,7 @@ import { replaceRoute } from '@/js/replace-route';
 import { notify, toast } from '@/js/toast';
 import { tracksOverlayEnabled } from '@/js/tracks-overlay';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
+import { getPreferences } from '@/js/vue-plugins/local-storage';
 import { useOfflineStore } from '@/stores/offline';
 
 setWorkerUrl(workerUrl);
@@ -2264,12 +2286,19 @@ function onFullscreenChange() {
   ) {
     void stopFlyover();
   }
+  // a peak of the panorama shown on the map as its full screen is left: there, not on the documents
+  const peak = peakAfterScreen;
+  peakAfterScreen = null;
   const fullscreen = !!document.fullscreenElement && document.fullscreenElement === fullScreenElement();
-  if (fullscreen === isFullscreen.value) return;
+  if (fullscreen === isFullscreen.value) {
+    if (peak) centreOnPeak(peak);
+    return;
+  }
   isFullscreen.value = fullscreen;
   showLayerSwitcher.value = false;
   // the 3D view goes back to its documents after a resize (resetCamera)
-  if (!is3d.value && !flyoverFrom) setTimeout(() => fitMapToDocuments(), 0);
+  if (!is3d.value && !flyoverFrom) setTimeout(() => (peak ? centreOnPeak(peak) : fitMapToDocuments()), 0);
+  else if (peak) centreOnPeak(peak);
 }
 
 // --- the elevation profile ---
@@ -2597,9 +2626,24 @@ const MapPanorama = defineAsyncComponent({
 // the map under the panorama: the base layer shown (the 2D one in 3D), OpenTopoMap where there is none
 const panoramaLayer = computed(() => baseLayers.find((layer) => layer.title === shownBase.value) ?? baseLayers[0]);
 
+// the tip on the button, until it was answered once on this device
+const panoramaTipPreferences = getPreferences('MapPanoramaTip');
+const panoramaTipSeen = ref(panoramaTipPreferences.get<boolean>('seen', false));
+const showPanoramaTip = computed(() => !panoramaTipSeen.value && !panoramaFrom.value);
+
+function dismissPanoramaTip() {
+  panoramaTipSeen.value = true;
+  try {
+    panoramaTipPreferences.set('seen', true);
+  } catch {
+    // storage blocked: it shows again next visit, nothing worse
+  }
+}
+
 // from the point of a single document (a summit, a hut...), else from the centre of the map
 function openPanorama() {
   if (!map) return;
+  dismissPanoramaTip();
   const single = !isList.value ? props.documents?.[0] : undefined;
   const geom = single?.geometry?.geom;
   const point = geom ? (JSON.parse(geom) as Geometry) : null;
@@ -2610,6 +2654,22 @@ function openPanorama() {
     panoramaFrom.value = [lng, lat];
   }
   enterPanoramaScreen();
+}
+
+// a peak of the panorama on the map: the panorama closed, the map centred on it
+// the full screen of the panorama being left: once left (onFullscreenChange), else the map going back to its documents
+// after it would stop the move
+let peakAfterScreen: [number, number] | null = null;
+function showFromPanorama(lonLat: [number, number]) {
+  const leavingFullscreen = panoramaFullscreen && document.fullscreenElement === rootElementEl.value;
+  if (leavingFullscreen) peakAfterScreen = lonLat;
+  closePanorama();
+  // out of the window of the panorama: once the map has its size back
+  if (!leavingFullscreen) setTimeout(() => centreOnPeak(lonLat), 0);
+}
+
+function centreOnPeak(lonLat: [number, number]) {
+  map?.easeTo({ center: lonLat, zoom: Math.max(map.getZoom(), 14), duration: 500 });
 }
 
 // The panorama over the whole screen: the map in full screen, asked on the click (a browser only allows it then),
@@ -3395,14 +3455,62 @@ defineExpose({
   left: 0.5em;
 }
 
-/* above the 3D button, and above the play button when there is one */
-.ol-control-panorama {
+/* above the 3D button, and above the play button when there is one: the button, and its tip on the right of it the
+   first time (as the camera view) */
+.c2c-map-panorama {
+  position: absolute;
   bottom: calc(1.5em + 2 * var(--map-button-size) + var(--map-inset-bottom));
   left: 0.5em;
+
+  > .ol-control {
+    position: relative;
+  }
 }
 
-.ol-control-panorama--above-play {
+.c2c-map-panorama--above-play {
   bottom: calc(2em + 3 * var(--map-button-size) + var(--map-inset-bottom));
+}
+
+.c2c-map-panorama-tip {
+  position: absolute;
+  z-index: 2;
+  bottom: -0.4em;
+  left: calc(100% + 0.8em);
+  width: 15rem;
+  max-width: calc(100vw - 6rem);
+  padding: 0.75rem 0.9rem;
+  border-radius: 8px;
+  background: var(--app-surface, white);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.25);
+  color: var(--c2c-text);
+  font-size: 0.85rem;
+  line-height: 1.4;
+
+  /* towards the button: near the bottom, the tip growing upwards from it (the button low in the map) */
+  &::before {
+    content: '';
+    position: absolute;
+    bottom: 1.1em;
+    left: -6px;
+    width: 12px;
+    height: 12px;
+    background: inherit;
+    transform: rotate(45deg);
+  }
+
+  p {
+    margin: 0 0 0.5rem;
+  }
+}
+
+.c2c-map-panorama-tip-title {
+  font-weight: 700;
+}
+
+.c2c-map-panorama-tip-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
 }
 
 .ol-control-3d {
