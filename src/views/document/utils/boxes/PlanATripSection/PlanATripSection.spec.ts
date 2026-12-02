@@ -177,4 +177,18 @@ describe('PlanATripSection', () => {
 
     expect(wrapper.find('.navitia-unknown-error-title').text()).toBe('An unknown error occurred.');
   });
+
+  it('tells when the public transport searches of the day are used up', async () => {
+    getJourneys.mockRejectedValue({
+      response: { status: 503, data: { errors: [{ description: 'navitia_budget_exceeded' }] } },
+    });
+    const wrapper = await mountSection();
+    await fillForm(wrapper, '2026-10-30', '08:00');
+
+    await calculate(wrapper);
+
+    expect(wrapper.find('.navitia-unknown-error-title').text()).toBe(
+      'Public transport search is unavailable until tomorrow.'
+    );
+  });
 });
