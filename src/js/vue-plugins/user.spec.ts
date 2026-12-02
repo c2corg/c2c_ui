@@ -15,6 +15,7 @@ vi.mock('@/js/apis/c2c', () => ({
   },
 }));
 vi.mock('@/js/apis/tracking-service', () => ({ default: { setAuthorizationToken: vi.fn() } }));
+vi.mock('@/js/apis/forum', () => ({ default: { logout: vi.fn(() => Promise.resolve()) } }));
 
 const NOW = new Date('2026-10-19T12:00:00Z').getTime();
 const IN_A_DAY = NOW / 1000 + 24 * 3600;
@@ -38,6 +39,7 @@ const installUser = async () => {
   const { default: user } = await import('./user');
   const { default: c2c } = await import('@/js/apis/c2c');
   const { default: trackingService } = await import('@/js/apis/tracking-service');
+  const { default: forum } = await import('@/js/apis/forum');
   const { default: config } = await import('@/js/config');
   const { mount } = await import('@vue/test-utils');
   const { createApp, h, nextTick } = await import('vue');
@@ -55,7 +57,7 @@ const installUser = async () => {
   app.use(user);
 
   const stored = () => JSON.parse(window.localStorage.getItem('User.preferences') ?? '{}')[config.urls.api];
-  return { app, $user: globals.$user, globals, c2c, trackingService, config, h, mount, nextTick, stored };
+  return { app, $user: globals.$user, globals, c2c, trackingService, forum, config, h, mount, nextTick, stored };
 };
 
 const storeSession = async (session: Record<string, unknown>) => {
@@ -87,7 +89,7 @@ describe('$user', () => {
   });
 
   it('is logged out without a stored session, in the current language', async () => {
-    const { $user, c2c, trackingService } = await installUser();
+    const { $user, c2c, trackingService, forum } = await installUser();
 
     expect($user.isLogged).toBe(false);
     expect($user.isModerator).toBe(false);
@@ -95,6 +97,7 @@ describe('$user', () => {
     expect($user.lang).toBe('fr');
     expect(c2c.setAuthorizationToken).toHaveBeenCalledWith(null);
     expect(trackingService.setAuthorizationToken).toHaveBeenCalledWith(null);
+    expect(forum.logout).not.toHaveBeenCalled();
   });
 
   it('restores a valid session, from the key existing users already have', async () => {
@@ -109,13 +112,15 @@ describe('$user', () => {
 
   it('logs out an expired session, and keeps its language', async () => {
     await storeSession({ ...session, expire: NOW / 1000 - 60 });
-    const { $user, c2c, stored } = await installUser();
+    const { $user, c2c, forum, stored } = await installUser();
 
     expect($user.isLogged).toBe(false);
     expect($user.id).toBe(null);
     expect($user.lang).toBe('it');
     // the API refuses an expired token (401): it cannot be logged out
     expect(c2c.userProfile.logout).not.toHaveBeenCalled();
+    // the forum session of this browser ends with it
+    expect(forum.logout).toHaveBeenCalledExactlyOnceWith('alice_forum');
     expect(stored()).toMatchObject({ token: null, lang: 'it' });
   });
 
@@ -164,11 +169,13 @@ describe('$user', () => {
 
   it('signs out: clears the session but keeps the language', async () => {
     await storeSession(session);
-    const { $user, c2c, stored } = await installUser();
+    const { $user, c2c, forum, stored } = await installUser();
 
     $user.signout();
 
     expect(c2c.userProfile.logout).toHaveBeenCalled();
+    // this browser only: the forum sessions of the other devices stay open, as the camptocamp.org ones
+    expect(forum.logout).toHaveBeenCalledExactlyOnceWith('alice_forum');
     expect($user.isLogged).toBe(false);
     expect($user.id).toBe(null);
     expect(stored()).toEqual({
@@ -346,36 +353,39 @@ describe('$user', () => {
       callback(reason);
     };
 
-    it.each(['invalid', 'blocked'])('forgets the session (%s), without a logout', async (reason) => {
+    it.each(['invalid', 'blocked'])('forgets the session (%s), signing out of the forum here', async (reason) => {
       await storeSession(session);
-      const { $user, c2c, stored } = await installUser();
+      const { $user, c2c, forum, stored } = await installUser();
 
       refuse(c2c, reason);
 
       expect($user.isLogged).toBe(false);
       expect($user.sessionEnded).toBe(reason);
       expect(c2c.userProfile.logout).not.toHaveBeenCalled();
+      expect(forum.logout).toHaveBeenCalledExactlyOnceWith('alice_forum');
       expect(stored()).toMatchObject({ token: null, lang: 'it' });
     });
 
     it('takes the session another tab renewed instead (the renewal revoked this token)', async () => {
       await storeSession(session);
-      const { $user, c2c, stored } = await installUser();
+      const { $user, c2c, forum, stored } = await installUser();
       // the other tab renewed; this tab was not told yet
       await storeSession({ ...session, token: 'renewed-elsewhere' });
 
       refuse(c2c, 'invalid');
 
       expect($user).toMatchObject({ isLogged: true, token: 'renewed-elsewhere', sessionEnded: null });
+      expect(forum.logout).not.toHaveBeenCalled();
       expect(stored().token).toBe('renewed-elsewhere');
     });
 
     it('ignores it when signed out', async () => {
-      const { $user, c2c } = await installUser();
+      const { $user, c2c, forum } = await installUser();
 
       refuse(c2c, 'invalid');
 
       expect($user.sessionEnded).toBe(null);
+      expect(forum.logout).not.toHaveBeenCalled();
     });
 
     it('forgets the reason at the next sign in', async () => {

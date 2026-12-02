@@ -49,3 +49,31 @@ describe('forum announcements', () => {
     await expect(forum.readBoardAnnouncement()).rejects.toThrow('no regular post');
   });
 });
+
+describe('forum logout', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("closes the browser's forum session as an XHR, with the CSRF token of that session", async () => {
+    vi.spyOn(forum.axios, 'get').mockResolvedValue({ data: { csrf: 'the-token' } });
+    vi.spyOn(forum.axios, 'delete').mockResolvedValue({ data: { redirect_url: '/' } });
+
+    await forum.logout('alice forum');
+
+    const xhr = { 'X-Requested-With': 'XMLHttpRequest' };
+    expect(forum.axios.get).toHaveBeenCalledWith('/session/csrf', { withCredentials: true, headers: xhr });
+    expect(forum.axios.delete).toHaveBeenCalledWith('/session/alice%20forum', {
+      withCredentials: true,
+      headers: { ...xhr, 'X-CSRF-Token': 'the-token' },
+    });
+  });
+
+  it('does not sign out without a CSRF token', async () => {
+    vi.spyOn(forum.axios, 'get').mockRejectedValue(new Error('network'));
+    vi.spyOn(forum.axios, 'delete');
+
+    await expect(forum.logout('alice')).rejects.toThrow('network');
+    expect(forum.axios.delete).not.toHaveBeenCalled();
+  });
+});
