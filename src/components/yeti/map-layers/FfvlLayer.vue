@@ -13,13 +13,13 @@
     <span v-translate>FFVL</span>
     <template #overlay>
       <p class="overlay-title">
-        <a :href="overlay.url" target="_blank">
+        <a :href="httpUrl(overlay.url)" target="_blank">
           {{ overlay.title }}
           <fa-icon icon="external-link-alt" />
         </a>
       </p>
       <div class="overlay-icons">
-        <a :href="overlay.urlHisto" target="_blank">
+        <a :href="httpUrl(overlay.urlHisto)" target="_blank">
           <div class="overlay-icons-imgs">
             <img :src="iconHisto" alt="" />
             <fa-icon icon="external-link-alt" class="overlay-link-icon" />
@@ -42,6 +42,7 @@ import IconLayer from './IconLayer.vue';
 import { useIconLayer } from './icon-layer';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { httpUrl } from '@/js/http-url';
 
 defineEmits(['layer']);
 

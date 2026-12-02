@@ -51,7 +51,7 @@
     <div class="is-size-7 px-3 pt-2 pb-2 bulletins-footer" v-if="overlayUrls.length">
       <p v-for="(url, i) in overlayUrls" :key="i">
         <strong>©{{ url.title }}</strong>
-        <a :href="url.url" target="_blank">
+        <a :href="httpUrl(url.url)" target="_blank">
           <fa-icon icon="external-link-alt" />
           <span v-translate>Full bulletin</span>
         </a>
@@ -90,6 +90,7 @@ import yetixEvents from '@/components/yeti/yetix-events';
 import type { BulletinMountain } from '@/components/yeti/yetix-types';
 import avalancheBulletins from '@/js/apis/avalanche-bulletin-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { httpUrl } from '@/js/http-url';
 import ol from '@/js/libs/ol';
 
 const Yetix = useYetixStore();
