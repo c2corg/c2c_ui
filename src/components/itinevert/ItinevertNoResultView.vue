@@ -23,6 +23,10 @@ const { $gettext } = useGlobalProperties();
 
 const errorMessages: Record<string, string> = {
   date_out_of_bounds: $gettext('Public transport schedules are not yet known for this period.'),
+  // the API refuses the calls to Navitia: daily budget reached, switched off, or not counted
+  navitia_budget_exceeded: $gettext('Public transport search is unavailable until tomorrow.'),
+  navitia_disabled: $gettext('Public transport data is currently unavailable.'),
+  navitia_budget_unavailable: $gettext('Public transport data is currently unavailable.'),
 };
 </script>
 
