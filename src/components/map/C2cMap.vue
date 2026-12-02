@@ -93,23 +93,17 @@
             <fa-icon icon="camera" />
           </button>
         </div>
-        <div v-if="cameraTip" class="c2c-map-camera-tip" role="dialog" :aria-label="$gettext('Which summit is that?')">
-          <p class="c2c-map-camera-tip-title">{{ $gettext('Which summit is that?') }}</p>
-          <p v-if="cameraLines.length">
-            {{
-              $gettext('Hold up your phone: the camera names the summits and passes around you, and draws the route.')
-            }}
-          </p>
-          <p v-else>{{ $gettext('Hold up your phone: the camera names the summits and passes around you.') }}</p>
-          <div class="c2c-map-camera-tip-buttons">
-            <button type="button" class="button is-small is-white" @click.stop="dismissCameraTip">
-              {{ $gettext('Got it') }}
-            </button>
-            <button type="button" class="button is-small is-primary" @click.stop="openCamera">
-              {{ $gettext('Try it') }}
-            </button>
-          </div>
-        </div>
+        <map-tip
+          v-if="!cameraTipSeen"
+          :title="$gettext('Which summit is that?')"
+          :text="
+            cameraLines.length
+              ? $gettext('Hold up your phone: the camera names the summits and passes around you, and draws the route.')
+              : $gettext('Hold up your phone: the camera names the summits and passes around you.')
+          "
+          @dismiss="dismissCameraTip"
+          @try="openCamera"
+        />
       </div>
     </div>
 
@@ -141,25 +135,15 @@
           <fa-icon icon="mountain" />
         </button>
       </div>
-      <!-- a tip the first time, on the right of the button (as that of the camera view) -->
-      <div
+      <!-- a tip the first time, on the right of the button, upwards (the button low in the map) -->
+      <map-tip
         v-if="showPanoramaTip"
-        class="c2c-map-panorama-tip"
-        role="dialog"
-        :aria-label="$gettext('Which summits are around?')"
-        @click.stop
-      >
-        <p class="c2c-map-panorama-tip-title">{{ $gettext('Which summits are around?') }}</p>
-        <p>{{ $gettext('See the summits and passes around this point, named, and the sun of the day.') }}</p>
-        <div class="c2c-map-panorama-tip-buttons">
-          <button type="button" class="button is-small is-white" @click.stop="dismissPanoramaTip">
-            {{ $gettext('Got it') }}
-          </button>
-          <button type="button" class="button is-small is-primary" @click.stop="openPanorama">
-            {{ $gettext('Try it') }}
-          </button>
-        </div>
-      </div>
+        opens="up"
+        :title="$gettext('Which summits are around?')"
+        :text="$gettext('See the summits and passes around this point, named, and the sun of the day.')"
+        @dismiss="dismissPanoramaTip"
+        @try="openPanorama"
+      />
     </div>
     <map-panorama
       v-if="panoramaFrom"
@@ -461,6 +445,7 @@ import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router';
 import './map-controls.css';
 import BiodivInformation from './BiodivInformation.vue';
 import LayerButton from './LayerButton.vue';
+import MapTip from './MapTip.vue';
 import SwissProtectionAreaInformation from './SwissProtectionAreaInformation.vue';
 import {
   DENSITY_FETCH_DEBOUNCE,
@@ -518,6 +503,7 @@ import {
   swissProtectionLayers,
   worldLayer,
 } from './map-layers';
+import { tipPreference } from './map-tip';
 import { MAP_URL_KEYS, withoutDisplaySettings } from './map-url-keys';
 import { parseMapUrl, storedLayerCategory, storedMapSettings, storeMapSettings, withMapUrl } from './map-url-state';
 import { scrollPassthrough } from './scroll-passthrough';
@@ -544,7 +530,6 @@ import { replaceRoute } from '@/js/replace-route';
 import { notify, toast } from '@/js/toast';
 import { tracksOverlayEnabled } from '@/js/tracks-overlay';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
-import { getPreferences } from '@/js/vue-plugins/local-storage';
 import { useOfflineStore } from '@/stores/offline';
 
 setWorkerUrl(workerUrl);
@@ -2666,18 +2651,8 @@ const MapPanorama = defineAsyncComponent({
 const panoramaLayer = computed(() => baseLayers.find((layer) => layer.title === shownBase.value) ?? baseLayers[0]);
 
 // the tip on the button, until it was answered once on this device
-const panoramaTipPreferences = getPreferences('MapPanoramaTip');
-const panoramaTipSeen = ref(panoramaTipPreferences.get<boolean>('seen', false));
+const { seen: panoramaTipSeen, dismiss: dismissPanoramaTip } = tipPreference('MapPanoramaTip');
 const showPanoramaTip = computed(() => !panoramaTipSeen.value && !panoramaFrom.value);
-
-function dismissPanoramaTip() {
-  panoramaTipSeen.value = true;
-  try {
-    panoramaTipPreferences.set('seen', true);
-  } catch {
-    // storage blocked: it shows again next visit, nothing worse
-  }
-}
 
 // from the point of a single document (a summit, a hut...), else from the centre of the map
 function openPanorama() {
@@ -2827,23 +2802,7 @@ const cameraLines = computed<[number, number][][]>(() => {
 });
 
 // the tip, until it was answered once on this device
-const CAMERA_TIP_KEY = 'camera-view-tip';
-const cameraTip = ref(readCameraTip());
-function readCameraTip() {
-  try {
-    return !localStorage.getItem(CAMERA_TIP_KEY);
-  } catch {
-    return false;
-  }
-}
-function dismissCameraTip() {
-  cameraTip.value = false;
-  try {
-    localStorage.setItem(CAMERA_TIP_KEY, '1');
-  } catch {
-    // shown again next time
-  }
-}
+const { seen: cameraTipSeen, dismiss: dismissCameraTip } = tipPreference('CameraViewTip');
 
 function openCamera() {
   if (!lastPosition) return;
@@ -3444,47 +3403,6 @@ defineExpose({
   }
 }
 
-.c2c-map-camera-tip {
-  position: absolute;
-  top: -0.4em;
-  left: calc(100% + 0.8em);
-  width: 15rem;
-  max-width: calc(100vw - 6rem);
-  padding: 0.75rem 0.9rem;
-  border-radius: 8px;
-  background: var(--app-surface, white);
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.25);
-  color: var(--c2c-text);
-  font-size: 0.85rem;
-  line-height: 1.4;
-
-  /* towards the button */
-  &::before {
-    content: '';
-    position: absolute;
-    top: 1.1em;
-    left: -6px;
-    width: 12px;
-    height: 12px;
-    background: inherit;
-    transform: rotate(45deg);
-  }
-
-  p {
-    margin: 0 0 0.5rem;
-  }
-}
-
-.c2c-map-camera-tip-title {
-  font-weight: 700;
-}
-
-.c2c-map-camera-tip-buttons {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
-}
-
 /* above the map, under the buttons; it catches no pointer */
 .c2c-map-position-line {
   position: absolute;
@@ -3669,48 +3587,6 @@ defineExpose({
 
 .c2c-map-panorama--above-play {
   bottom: calc(2em + 3 * var(--map-button-size) + var(--map-inset-bottom));
-}
-
-.c2c-map-panorama-tip {
-  position: absolute;
-  z-index: 2;
-  bottom: -0.4em;
-  left: calc(100% + 0.8em);
-  width: 15rem;
-  max-width: calc(100vw - 6rem);
-  padding: 0.75rem 0.9rem;
-  border-radius: 8px;
-  background: var(--app-surface, white);
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.25);
-  color: var(--c2c-text);
-  font-size: 0.85rem;
-  line-height: 1.4;
-
-  /* towards the button: near the bottom, the tip growing upwards from it (the button low in the map) */
-  &::before {
-    content: '';
-    position: absolute;
-    bottom: 1.1em;
-    left: -6px;
-    width: 12px;
-    height: 12px;
-    background: inherit;
-    transform: rotate(45deg);
-  }
-
-  p {
-    margin: 0 0 0.5rem;
-  }
-}
-
-.c2c-map-panorama-tip-title {
-  font-weight: 700;
-}
-
-.c2c-map-panorama-tip-buttons {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
 }
 
 .ol-control-3d {
