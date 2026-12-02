@@ -17,7 +17,10 @@
       <span v-else-if="value === 'copyright'">{{ $gettext(value, field.i18nContext) }}</span>
     </template>
 
-    <a v-else-if="field.type === 'url'" :href="value">{{ value }}</a>
+    <template v-else-if="field.type === 'url'">
+      <a v-if="urlHref" :href="urlHref">{{ value }}</a>
+      <span v-else>{{ value }}</span>
+    </template>
 
     <span v-else-if="field.type === 'date_time'">{{ $dateUtils.toLocalizedString(value, 'lll') }}</span>
 
@@ -91,6 +94,21 @@ const shown = computed(() => {
   }
 
   return { value: props.divisor ? Math.round(value.value / props.divisor) : value.value, unit };
+});
+
+// the link of a url field: http(s) only, https for a bare domain; else (an email address, a text) no link
+const urlHref = computed(() => {
+  if (props.field.type !== 'url' || typeof value.value !== 'string') {
+    return null;
+  }
+  const url = value.value.trim();
+  if (/^https?:\/\/\S+$/i.test(url)) {
+    return url;
+  }
+  if (/^[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(url)) {
+    return `https://${url}`;
+  }
+  return null;
 });
 
 const isArray = computed(() => Array.isArray(value.value));

@@ -38,4 +38,27 @@ describe('DocumentField', () => {
   it('rounds other divided values', () => {
     expect(fieldText({ name: 'file_size' }, { file_size: 3000 }, { divisor: 1024, unit: 'ko' })).toBe('3\u00a0ko');
   });
+
+  it.each([
+    ['https://example.org/a', 'https://example.org/a'],
+    ['  HTTP://example.org', 'HTTP://example.org'],
+    ['www.example.org/page', 'https://www.example.org/page'],
+    ['example.org', 'https://example.org'],
+  ])('links the url %j to %j', (url, href) => {
+    const wrapper = mount(DocumentField, {
+      props: { document: { url }, field: { name: 'url', type: 'url' } as never },
+    });
+    expect(wrapper.find('a').attributes('href')).toBe(href);
+  });
+
+  it.each(['javascript:alert(1)', 'data:text/html,x', 'someone@example.org', 'in renovation', '[a](https://x.org)'])(
+    'shows %j as text, without link',
+    (url) => {
+      const wrapper = mount(DocumentField, {
+        props: { document: { url }, field: { name: 'url', type: 'url' } as never },
+      });
+      expect(wrapper.find('a').exists()).toBe(false);
+      expect(wrapper.text()).toBe(url);
+    }
+  );
 });
