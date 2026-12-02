@@ -374,6 +374,11 @@ function signin() {
     });
 }
 
+// the page to open after the sign in: a path of this site only. //host and /\host are other sites for the browsers.
+function pageOfThisSite(redirect: unknown) {
+  return typeof redirect === 'string' && /^\/(?![/\\])/.test(redirect) ? redirect : '/';
+}
+
 function onSuccessSigin(data: { data: { redirect?: string } }) {
   // present when Discourse itself initiated the SSO handshake (see
   // signin()) - the user came from there and expects to land back on
@@ -384,7 +389,7 @@ function onSuccessSigin(data: { data: { redirect?: string } }) {
     return;
   }
 
-  const target = router.resolve(String(to?.query?.redirect ?? '/')).href;
+  const target = router.resolve(pageOfThisSite(to?.query?.redirect)).href;
 
   // The forum sends the browser back only to the hosts of its own site (see isForumSite): elsewhere (a dev server on
   // localhost, a preview) the user would be left on the forum, or on an error page when the forum is not reachable.
