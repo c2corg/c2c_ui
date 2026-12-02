@@ -248,6 +248,12 @@ export function ridgeLines(panorama: Panorama): RidgeLines {
   return { offsets, angles: Float32Array.from(angles), distances: Float32Array.from(distances), next };
 }
 
+/** The names of the directions every 45°, from the north */
+export const COMPASS_NAMES = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+
+/** The name of the direction of an azimuth (degrees): N, NE... */
+export const compassName = (degrees: number) => COMPASS_NAMES[Math.round((((degrees % 360) + 360) % 360) / 45) % 8];
+
 /** What the camera view draws of a panorama: its skyline, and its ridge lines */
 export type CameraTerrain = Skyline & { ridges: RidgeLines };
 

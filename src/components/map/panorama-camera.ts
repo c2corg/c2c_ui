@@ -3,6 +3,8 @@
 // screen. The earth frame: x towards the east, y towards the north, z up. The device frame (W3C DeviceOrientation):
 // x to the right of the screen held upright, y to its top, z out of the screen; the camera at the back looks along -z.
 
+import { COMPASS_NAMES } from './panorama-draw';
+
 const RAD = Math.PI / 180;
 
 export type Vector = [number, number, number];
@@ -219,8 +221,6 @@ export function densifyLines(lines: [number, number][][], step: number): { point
 /** A mark of the compass strip: a tick, its label if any (a name every 45°, else the degrees) */
 export type CompassMark = { degrees: number; label: string | null; name: boolean; long: boolean };
 
-const COMPASS_NAMES = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-
 /**
  * The marks of the compass strip from `from` to `to` degrees (`to` > `from`, beyond 360 or under 0 as they come): a
  * tick every 5°, the degrees as far apart as `perDegree` pixels for a degree leaves `gap` pixels between them, and not
@@ -238,9 +238,6 @@ export function compassMarks(from: number, to: number, perDegree: number, gap: n
   }
   return marks;
 }
-
-/** The name of the direction of an azimuth (degrees): N, NE... */
-export const compassName = (degrees: number) => COMPASS_NAMES[Math.round((((degrees % 360) + 360) % 360) / 45) % 8];
 
 /**
  * Upright names on `rows` rows (the camera held sideways): each one centred on its x, on the first row where it touches

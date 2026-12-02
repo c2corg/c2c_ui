@@ -57,45 +57,15 @@
     </button>
 
     <!-- a name tapped -->
-    <section v-if="selected" class="camera-view-sheet" :aria-label="selected.title">
-      <div class="camera-view-sheet-head">
-        <span class="camera-view-sheet-icon" aria-hidden="true">
-          <icon-waypoint-type :waypoint-type="selected.type" />
-        </span>
-        <div class="camera-view-sheet-title">
-          <h2>{{ selected.title }}</h2>
-          <span>
-            {{ selected.type === 'pass' ? $gettext('Pass') : $gettext('Summit') }}
-            <template v-if="selected.elevation">· {{ selected.elevation }} m</template>
-          </span>
-        </div>
-        <button type="button" class="camera-view-sheet-close" :aria-label="$gettext('Close')" @click="selected = null">
-          <fa-icon icon="xmark" />
-        </button>
-      </div>
-      <dl class="camera-view-sheet-facts">
-        <div>
-          <dt>{{ $gettext('Distance') }}</dt>
-          <dd>{{ facts!.distance }}</dd>
-        </div>
-        <div v-if="facts!.above">
-          <dt>{{ $gettext('Above you') }}</dt>
-          <dd>{{ facts!.above }}</dd>
-        </div>
-        <div>
-          <dt>{{ $gettext('Direction') }}</dt>
-          <dd>{{ facts!.direction }}</dd>
-        </div>
-      </dl>
-      <div class="camera-view-sheet-buttons">
-        <button type="button" class="button" @click="$emit('show', [selected.lon, selected.lat])">
-          {{ $gettext('Show on the map') }}
-        </button>
-        <button type="button" class="button is-primary" @click="$emit('open', selected.id)">
-          {{ $gettext('Open its page') }}
-        </button>
-      </div>
-    </section>
+    <peak-sheet
+      v-if="selected"
+      :peak="selected"
+      :eye="skyline?.eye ?? null"
+      from-device
+      @close="selected = null"
+      @show="$emit('show', $event)"
+      @open="$emit('open', $event)"
+    />
   </div>
 </template>
 
@@ -108,6 +78,7 @@ let kept: { position: [number, number]; turn: number; tilt: number } | null = nu
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 
+import PeakSheet from './PeakSheet.vue';
 import { columnOf, type Peak, type SeenPeak, type SeenTrack, type Skyline } from './panorama';
 import {
   askOrientationPermission,
@@ -116,7 +87,6 @@ import {
   cameraFrame,
   type CameraFrame,
   compassMarks,
-  compassName,
   compassOffset,
   densifyLines,
   elevationOfVector,
@@ -138,7 +108,7 @@ import { type CameraTerrain, crestAlpha, type DrawnLabel, labelHit } from './pan
 import { fetchPeaks } from './panorama-peaks';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
-import { formatLength, formatNumber } from '@/js/length-format';
+import { formatNumber } from '@/js/length-format';
 
 const props = defineProps<{
   /** The position followed, [lon, lat] */
@@ -949,21 +919,6 @@ function onPointerUp(event: PointerEvent) {
 
 watch([aligning, selected], redraw);
 
-// what the sheet of a name tells: how far, how much higher than the eye, in which direction
-const facts = computed(() => {
-  const peak = selected.value;
-  if (!peak) return null;
-  const lang = $language.current;
-  const { value, unit } = formatLength(peak.distance, lang);
-  const above = peak.elevation !== null && skyline.value ? Math.round(peak.elevation - skyline.value.eye) : null;
-  const degrees = peak.azimuth / RAD;
-  return {
-    distance: `${value} ${unit}`,
-    above: above === null ? '' : `${above > 0 ? '+' : above < 0 ? '−' : ''}${Math.abs(above)} m`,
-    direction: `${compassName(degrees)} ${Math.round(degrees) % 360}°`,
-  };
-});
-
 // --- what is said at the top ---
 
 const message = computed<{ text: string; error?: boolean } | null>(() => {
@@ -1182,99 +1137,5 @@ onBeforeUnmount(() => {
   background: rgba(0, 60, 136, 0.85);
   color: white;
   font-size: 0.8rem;
-}
-
-.camera-view-sheet {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.9rem;
-  max-width: 30rem;
-  margin: 0 auto;
-  padding: 1rem 1.1rem calc(env(safe-area-inset-bottom) + 1.2rem);
-  border-radius: 16px 16px 0 0;
-  background: var(--app-surface, white);
-  box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.3);
-  color: var(--c2c-text);
-}
-
-.camera-view-sheet-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
-}
-
-.camera-view-sheet-icon {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: 50%;
-  background: var(--c2c-white-ter);
-}
-
-.camera-view-sheet-title {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 0.2rem;
-  min-width: 0;
-
-  h2 {
-    margin: 0;
-    font-size: 1.25rem;
-    font-weight: 700;
-  }
-}
-
-.camera-view-sheet-close {
-  width: 2.75rem;
-  height: 2.75rem;
-  margin: -0.5rem -0.6rem 0 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font-size: 1.1rem;
-  cursor: pointer;
-}
-
-.camera-view-sheet-facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
-  gap: 0.5rem;
-  margin: 0;
-
-  div {
-    display: flex;
-    flex-direction: column;
-    gap: 0.1rem;
-    padding: 0.6rem;
-    border-radius: 8px;
-    background: var(--c2c-white-ter);
-  }
-
-  dt {
-    font-size: 0.75rem;
-  }
-
-  dd {
-    margin: 0;
-    font-size: 1.05rem;
-    font-weight: 700;
-  }
-}
-
-.camera-view-sheet-buttons {
-  display: flex;
-  gap: 0.6rem;
-
-  .button {
-    flex: 1;
-  }
 }
 </style>

@@ -5,7 +5,6 @@ import {
   azimuthSpan,
   cameraFrame,
   compassMarks,
-  compassName,
   compassOffset,
   densifyLines,
   directionOf,
@@ -22,6 +21,7 @@ import {
   tiltFrame,
   type Vector,
 } from './panorama-camera';
+import { compassName } from './panorama-draw';
 
 const RAD = Math.PI / 180;
 const close = (actual: Vector, expected: Vector) =>

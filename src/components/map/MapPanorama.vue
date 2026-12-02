@@ -126,51 +126,15 @@
     </div>
 
     <!-- a name clicked: what it is, then its page or the map (as the camera view); hidden under the point picker -->
-    <section
+    <peak-sheet
       v-if="selected && !picking"
       class="map-panorama-sheet"
-      :aria-label="selected.title"
-      @pointerdown.stop
-      @wheel.stop
-    >
-      <div class="map-panorama-sheet-head">
-        <span class="map-panorama-sheet-icon" aria-hidden="true">
-          <icon-waypoint-type :waypoint-type="selected.type" />
-        </span>
-        <div class="map-panorama-sheet-title">
-          <h2>{{ selected.title }}</h2>
-          <span>
-            {{ selected.type === 'pass' ? $gettext('Pass') : $gettext('Summit') }}
-            <template v-if="selected.elevation">· {{ selected.elevation }} m</template>
-          </span>
-        </div>
-        <button type="button" class="map-panorama-sheet-close" :aria-label="$gettext('Close')" @click="selected = null">
-          <fa-icon icon="xmark" />
-        </button>
-      </div>
-      <dl class="map-panorama-sheet-facts">
-        <div>
-          <dt>{{ $gettext('Distance') }}</dt>
-          <dd>{{ facts!.distance }}</dd>
-        </div>
-        <div v-if="facts!.above">
-          <dt>{{ $gettext('Above the point') }}</dt>
-          <dd>{{ facts!.above }}</dd>
-        </div>
-        <div>
-          <dt>{{ $gettext('Direction') }}</dt>
-          <dd>{{ facts!.direction }}</dd>
-        </div>
-      </dl>
-      <div class="map-panorama-sheet-buttons">
-        <button type="button" class="button" @click="$emit('show', [selected.lon, selected.lat])">
-          {{ $gettext('Show on the map') }}
-        </button>
-        <button type="button" class="button is-primary" @click="openPage(selected.id)">
-          {{ $gettext('Open its page') }}
-        </button>
-      </div>
-    </section>
+      :peak="selected"
+      :eye="panorama?.eye ?? null"
+      @close="selected = null"
+      @show="$emit('show', $event)"
+      @open="openPage"
+    />
 
     <div class="map-panorama-bar">
       <input v-model="day" type="date" :aria-label="$gettext('Day')" required />
@@ -195,10 +159,12 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vu
 import { useRouter } from 'vue-router';
 
 import PanoramaMiniMap from './PanoramaMiniMap.vue';
+import PeakSheet from './PeakSheet.vue';
 import type { MapLayer } from './map-layers';
 import { columnOf, type Panorama, type Peak, type SeenPeak } from './panorama';
 import { requestPanorama, requestSeenPeaks } from './panorama-client';
 import {
+  COMPASS_NAMES,
   crestSegments,
   DARK_PALETTE,
   drawMoonPhase,
@@ -219,7 +185,6 @@ import { apparentPosition, dayPath, moonPhase, type PathSample } from './sun-pos
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { getPosition } from '@/js/geolocation';
-import { formatLength } from '@/js/length-format';
 import { useAppSettingsStore } from '@/stores/app-settings';
 
 const props = defineProps<{
@@ -318,7 +283,6 @@ const LABEL_GAP = 20;
 // the names: at most so many characters, and room for them above the peaks (CSS pixels)
 const LABEL_LENGTH = 28;
 const LABEL_ROOM = 210;
-const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 // the band of the directions at the top (CSS pixels): the controls under it (--panorama-top in the styles)
 const COMPASS_HEIGHT = 26;
 
@@ -614,7 +578,7 @@ function drawCompass(context: CanvasRenderingContext2D) {
     if (labelled && (named || !nearName)) {
       context.fillStyle = named ? colors.value.compassText : colors.value.compassMinor;
       context.font = `${named ? 'bold ' : ''}${px(11)}px sans-serif`;
-      context.fillText(named ? COMPASS[degrees / 45] : `${degrees}°`, x, height - px(10));
+      context.fillText(named ? COMPASS_NAMES[degrees / 45] : `${degrees}°`, x, height - px(10));
     }
     const length = labelled ? 6 : degrees % 5 === 0 ? 4 : 2.5;
     context.moveTo(x, height);
@@ -751,21 +715,6 @@ const selected = shallowRef<SeenPeak | null>(null);
 // the peaks seen again (the point moved): no longer the one of another point
 watch(seen, (peaks) => {
   if (selected.value && !peaks.some((peak) => peak.id === selected.value!.id)) selected.value = null;
-});
-
-// what the sheet of a name tells: how far, how much higher than the point, in which direction
-const facts = computed(() => {
-  const peak = selected.value;
-  if (!peak) return null;
-  const { value, unit } = formatLength(peak.distance, $language.current);
-  const eye = panorama.value?.eye;
-  const above = peak.elevation !== null && eye !== undefined ? Math.round(peak.elevation - eye) : null;
-  const degrees = ((Math.round(peak.azimuth / RAD) % 360) + 360) % 360;
-  return {
-    distance: `${value} ${unit}`,
-    above: above === null ? '' : `${above > 0 ? '+' : above < 0 ? '−' : ''}${Math.abs(above)} m`,
-    direction: `${COMPASS[Math.round(degrees / 45) % 8]} ${degrees}°`,
-  };
 });
 
 // the page of the peak, without the panorama (from a waypoint, the page and its map stay)
@@ -1080,106 +1029,13 @@ html[data-theme='dark'] .map-panorama {
   right: 17em;
 }
 
-/* a name clicked: from the bottom, over the bar (as the camera view) */
+/* a name clicked (PeakSheet.vue): over the bar, beside the small map on a wide screen */
 .map-panorama-sheet {
-  position: absolute;
   z-index: 1;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.9rem;
-  max-width: 30rem;
-  margin: 0 auto;
-  padding: 1rem 1.1rem calc(env(safe-area-inset-bottom) + 1.2rem);
-  border-radius: 16px 16px 0 0;
-  background: var(--app-surface, white);
-  box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.3);
-  color: var(--c2c-text);
-  touch-action: auto;
-  user-select: text;
 }
 
 .map-panorama--wide .map-panorama-sheet {
   right: 17em;
-}
-
-.map-panorama-sheet-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
-}
-
-.map-panorama-sheet-icon {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: 50%;
-  background: var(--c2c-white-ter);
-}
-
-.map-panorama-sheet-title {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 0.2rem;
-  min-width: 0;
-
-  h2 {
-    margin: 0;
-    font-size: 1.25rem;
-    font-weight: 700;
-  }
-}
-
-.map-panorama-sheet-close {
-  width: 2.75rem;
-  height: 2.75rem;
-  margin: -0.5rem -0.6rem 0 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font-size: 1.1rem;
-  cursor: pointer;
-}
-
-.map-panorama-sheet-facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
-  gap: 0.5rem;
-  margin: 0;
-
-  div {
-    display: flex;
-    flex-direction: column;
-    gap: 0.1rem;
-    padding: 0.6rem;
-    border-radius: 8px;
-    background: var(--c2c-white-ter);
-  }
-
-  dt {
-    font-size: 0.75rem;
-  }
-
-  dd {
-    margin: 0;
-    font-size: 1.05rem;
-    font-weight: 700;
-  }
-}
-
-.map-panorama-sheet-buttons {
-  display: flex;
-  gap: 0.6rem;
-
-  .button {
-    flex: 1;
-  }
 }
 
 .map-panorama-time {
