@@ -64,7 +64,7 @@
 
     <div v-else-if="field.queryMode === 'checkbox'" class="control">
       <input-checkbox v-model="value">
-        {{ $gettext(field.name) }}
+        {{ $gettext(field.label ?? field.name) }}
       </input-checkbox>
     </div>
 

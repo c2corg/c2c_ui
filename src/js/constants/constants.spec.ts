@@ -54,6 +54,23 @@ describe('has_track', () => {
   });
 });
 
+describe('public_transport_access', () => {
+  it('is a checkbox filter of the routes list, not an attribute of the documents', () => {
+    expect(constants.objectDefinitions.route.fields.public_transport_access).toMatchObject({
+      parent: 'query',
+      url: 'rtp',
+      queryMode: 'checkbox',
+      label: 'Accessible by public transport',
+      defaultUrlQuery: 'false',
+    });
+    for (const type of ['outing', 'waypoint']) {
+      expect(constants.objectDefinitions[type].fields.public_transport_access).toBeUndefined();
+    }
+    expect(constants.categorizedFieldsDefault.Miscs).toContain('public_transport_access');
+    expect(routeField('public_transport_access').getError({ type: 'r' }, {})).toBeNull();
+  });
+});
+
 describe('Field', () => {
   it('derives its query mode and default URL query from its type', () => {
     expect(routeField('elevation_max')).toMatchObject({

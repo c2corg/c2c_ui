@@ -5,6 +5,7 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 
 import QueryItem from './QueryItem.vue';
 
+import InputCheckbox from '@/components/generics/inputs/InputCheckbox.vue';
 import constants from '@/js/constants';
 import { DATE_INPUT_SEARCH_DELAY } from '@/js/date-input';
 
@@ -179,5 +180,34 @@ describe('QueryItem', () => {
     expect(inputs.map((input) => (input.element as HTMLInputElement).value)).toEqual(['2026-11-30', '2026-11-30']);
     // not rewritten as a range from this date on: the link still searches this very day
     expect(router.currentRoute.value.query.date).toBe('2026-11-30');
+  });
+
+  it('lists the routes accessible by public transport once checked, under the text of the route box', async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/routes', name: 'routes', component: { render: () => h('div') } }],
+    });
+    await router.push('/routes');
+    const wrapper = mount(QueryItem, {
+      props: { field: constants.objectDefinitions.route.fields.public_transport_access },
+      global: {
+        plugins: [router],
+        components: { InputCheckbox },
+        config: { globalProperties: { $gettext: (text: string) => text } as never },
+      },
+    });
+    await flushPromises();
+
+    expect(wrapper.find('label').text()).toBe('Accessible by public transport');
+    const checkbox = wrapper.find<HTMLInputElement>('input[type="checkbox"]');
+    expect(checkbox.element.checked).toBe(false);
+
+    await checkbox.setValue(true);
+    await flushPromises();
+    expect(router.currentRoute.value.query.rtp).toBe('true');
+
+    await checkbox.setValue(false);
+    await flushPromises();
+    expect(router.currentRoute.value.query.rtp).toBeUndefined();
   });
 });
