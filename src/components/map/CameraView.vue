@@ -99,6 +99,12 @@
   </div>
 </template>
 
+<script lang="ts">
+// the compass lined up by hand, where it was: kept for the next openings around there (the error of a compass
+// depends on the place: a rock, a pylon). Out of the setup, which runs again at each opening
+let kept: { position: [number, number]; turn: number } | null = null;
+</script>
+
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 
@@ -249,9 +255,6 @@ let handTurn = 0;
 const sensorFailed = ref('');
 const sensed = ref(false);
 
-// the compass lined up by hand, where it was: kept for the next openings around there (the error of a compass
-// depends on the place: a rock, a pylon)
-let kept: { position: [number, number]; turn: number } | null = null;
 function keepTurn() {
   kept = { position: props.position, turn: handTurn };
 }
@@ -321,8 +324,12 @@ const ordered = computed(() =>
 );
 
 let request = 0;
+// where the terrain was last asked from, read or not: asked again after as many metres from there (not at each
+// position after a failure, on a weak signal)
+let attempted: [number, number] | null = null;
 async function load([lon, lat]: [number, number]) {
   const current = ++request;
+  attempted = [lon, lat];
   loading.value = true;
   failed.value = false;
   namesFailed.value = false;
@@ -341,7 +348,8 @@ async function load([lon, lat]: [number, number]) {
     seen.value = [];
     track.value = null;
     // the lines first (no API), then the names: each drawn as it comes
-    await placeLines(current);
+    // the lines are a plus: the names without them
+    await placeLines(current).catch(() => undefined);
     await nameThePeaks(current, peaks);
   } catch {
     if (current === request) failed.value = true;
@@ -367,12 +375,11 @@ async function nameThePeaks(current: number, peaks: Promise<Peak[]>) {
   redraw();
 }
 
-// moved far from where the terrain was read: read again from there (what was drawn stays meanwhile)
+// moved far from where the terrain was last asked from: read again from there (what was drawn stays meanwhile)
 watch(
   () => props.position,
   (position) => {
-    const from = skyline.value ? ([skyline.value.lon, skyline.value.lat] as [number, number]) : null;
-    if (from && !loading.value && distanceTo(from, position) > RELOAD_DISTANCE) void load(position);
+    if (attempted && !loading.value && distanceTo(attempted, position) > RELOAD_DISTANCE) void load(position);
     else scheduleMiniMap();
   }
 );
@@ -434,7 +441,9 @@ function draw() {
   if (!canvas || !canvas.width || !rotation) return;
   const view = currentView();
   const still = !changed && drawn && dot(view.forward, drawn.forward) > STILL && dot(view.up, drawn.up) > STILL;
-  if (!still || miniMapChanged) drawMiniMap(azimuthOfVector(view.forward));
+  // the field across the screen (the picture is cropped to cover it)
+  if (!still || miniMapChanged)
+    drawMiniMap(azimuthOfVector(view.forward), Math.atan(canvas.width / 2 / currentScreen(canvas).focal));
   if (still) return;
   changed = false;
   drawn = view;
@@ -647,7 +656,7 @@ function drawCompass(context: CanvasRenderingContext2D, view: CameraFrame, size:
 
 // the small map: the lines of the document around the position, turned with the device (up where it looks), what it
 // sees in a cone, the north on the edge
-function drawMiniMap(heading: number) {
+function drawMiniMap(heading: number, halfField: number) {
   miniMapChanged = false;
   const canvas = miniMapElement.value;
   if (!canvas || !canvas.width) return;
@@ -665,7 +674,6 @@ function drawMiniMap(heading: number) {
     centre - (east * sin + north * cos) * scale,
   ];
   const cone = new Path2D();
-  const halfField = field / 2;
   cone.moveTo(centre, centre);
   cone.arc(centre, centre, size, -Math.PI / 2 - halfField, -Math.PI / 2 + halfField);
   cone.closePath();

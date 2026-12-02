@@ -1,0 +1,142 @@
+import { flushPromises, mount } from '@vue/test-utils';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import CameraView from './CameraView.vue';
+
+const { client, peaks } = vi.hoisted(() => ({
+  client: { requestSkyline: vi.fn(), requestSeenTrack: vi.fn(), requestSeenPeaks: vi.fn() },
+  peaks: { fetchPeaks: vi.fn() },
+}));
+vi.mock('./panorama-client', () => client);
+vi.mock('./panorama-peaks', () => peaks);
+
+// metres to the north of a point, in degrees of latitude
+const north = (metres: number) => metres / 111_195;
+const HERE: [number, number] = [6.84, 45.93];
+const skyline = (lon: number, lat: number) => ({ lon, lat, eye: 2527, columns: 4, skyline: new Float32Array(4) });
+
+const mountView = (position: [number, number] = HERE, lines: [number, number][][] = []) =>
+  mount(CameraView, {
+    props: { position, lines },
+    attachTo: document.body,
+    global: {
+      config: { globalProperties: { $gettext: (text: string) => text, $language: { current: 'en' } } as never },
+      stubs: { FaIcon: true, IconWaypointType: true },
+    },
+  });
+
+describe('CameraView', () => {
+  beforeEach(() => {
+    // no camera, no sensors (jsdom): what the view does with the terrain is what is tested
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      }
+    );
+    // a screen of 400 × 800 (the drags turn the view by the focal length of the screen)
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(800);
+    HTMLElement.prototype.setPointerCapture = () => undefined;
+    client.requestSkyline.mockImplementation(({ lon, lat }: { lon: number; lat: number }) =>
+      Promise.resolve(skyline(lon, lat))
+    );
+    client.requestSeenTrack.mockResolvedValue(null);
+    client.requestSeenPeaks.mockResolvedValue([]);
+    peaks.fetchPeaks.mockResolvedValue([]);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    Reflect.deleteProperty(HTMLElement.prototype, 'setPointerCapture');
+    document.body.innerHTML = '';
+  });
+
+  it('names the peaks even when the line of the document could not be placed', async () => {
+    client.requestSeenTrack.mockRejectedValue(new Error('worker'));
+    const wrapper = mountView(HERE, [
+      [
+        [6.85, 45.9],
+        [6.86, 45.91],
+      ],
+    ]);
+    await flushPromises();
+
+    expect(client.requestSeenTrack).toHaveBeenCalled();
+    expect(client.requestSeenPeaks).toHaveBeenCalled();
+    expect(wrapper.text()).not.toContain('The terrain around you could not be read');
+    expect(wrapper.find('.camera-view-loading').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('reads the terrain again far from where it was last asked, not at each position after a failure', async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    expect(client.requestSkyline).toHaveBeenCalledTimes(1);
+
+    // 600 m away: read again, and that fails
+    client.requestSkyline.mockRejectedValue(new Error('network'));
+    await wrapper.setProps({ position: [HERE[0], HERE[1] + north(600)] });
+    await flushPromises();
+    expect(client.requestSkyline).toHaveBeenCalledTimes(2);
+    expect(wrapper.text()).toContain('The terrain around you could not be read');
+
+    // 100 m further: not again
+    await wrapper.setProps({ position: [HERE[0], HERE[1] + north(700)] });
+    await flushPromises();
+    expect(client.requestSkyline).toHaveBeenCalledTimes(2);
+
+    // 600 m from the failed try: again
+    await wrapper.setProps({ position: [HERE[0], HERE[1] + north(1200)] });
+    await flushPromises();
+    expect(client.requestSkyline).toHaveBeenCalledTimes(3);
+    wrapper.unmount();
+  });
+
+  it('asks again later when the first reading failed', async () => {
+    client.requestSkyline.mockRejectedValueOnce(new Error('network'));
+    const wrapper = mountView();
+    await flushPromises();
+    expect(wrapper.text()).toContain('The terrain around you could not be read');
+
+    await wrapper.setProps({ position: [HERE[0], HERE[1] + north(600)] });
+    await flushPromises();
+    expect(client.requestSkyline).toHaveBeenCalledTimes(2);
+    expect(wrapper.text()).not.toContain('The terrain around you could not be read');
+    wrapper.unmount();
+  });
+
+  it('keeps the compass lined up by hand for the next openings around there, not far from there', async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    // jsdom has no PointerEvent: a mouse event with the id of a pointer
+    const canvas = wrapper.find('.camera-view-canvas').element;
+    const pointer = (type: string, clientX: number) => {
+      const event = new MouseEvent(type, { clientX, clientY: 400, bubbles: true });
+      Object.defineProperty(event, 'pointerId', { value: 1 });
+      canvas.dispatchEvent(event);
+    };
+    pointer('pointerdown', 100);
+    pointer('pointermove', 200);
+    pointer('pointerup', 200);
+    await flushPromises();
+    // dragged to the right: the camera as if turned to the left
+    expect(wrapper.find('.camera-view-align').text()).toContain('Compass corrected to the left:');
+    wrapper.unmount();
+
+    // opened again 1 km away: lined up as before
+    const again = mountView([HERE[0], HERE[1] + north(1000)]);
+    await flushPromises();
+    await again.find('.camera-view-chip').trigger('click');
+    expect(again.find('.camera-view-align').text()).toContain('Compass corrected to the left:');
+    again.unmount();
+
+    // 10 km away: the compass as it is
+    const far = mountView([HERE[0], HERE[1] + north(10_000)]);
+    await flushPromises();
+    await far.find('.camera-view-chip').trigger('click');
+    expect(far.find('.camera-view-align').text()).not.toContain('Compass corrected');
+    far.unmount();
+  });
+});

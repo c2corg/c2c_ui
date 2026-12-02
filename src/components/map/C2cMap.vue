@@ -2335,12 +2335,19 @@ function onFullscreenChange() {
   ) {
     void stopFlyover();
   }
+  // a peak of the camera view shown on the map as its full screen is left: there, not on the documents
+  const peak = peakAfterScreen;
+  peakAfterScreen = null;
   const fullscreen = !!document.fullscreenElement && document.fullscreenElement === fullScreenElement();
-  if (fullscreen === isFullscreen.value) return;
+  if (fullscreen === isFullscreen.value) {
+    if (peak) centreOnPeak(peak);
+    return;
+  }
   isFullscreen.value = fullscreen;
   showLayerSwitcher.value = false;
   // the 3D view goes back to its documents after a resize (resetCamera)
-  if (!is3d.value && !flyoverFrom) setTimeout(() => fitMapToDocuments(), 0);
+  if (!is3d.value && !flyoverFrom) setTimeout(() => (peak ? centreOnPeak(peak) : fitMapToDocuments()), 0);
+  else if (peak) centreOnPeak(peak);
 }
 
 // --- the elevation profile ---
@@ -2890,9 +2897,18 @@ function closeCamera() {
 }
 
 // a peak of the camera view on the map: the map no longer follows the position, to show it
+// the full screen of the camera view being left: once left (onFullscreenChange), else the map going back to its
+// documents after it would stop the move
+let peakAfterScreen: [number, number] | null = null;
 function showFromCamera(lonLat: [number, number]) {
-  closeCamera();
   if (followingPosition.value === 'centred') followingPosition.value = 'moved';
+  const leavingFullscreen = panoramaFullscreen && document.fullscreenElement === rootElementEl.value;
+  if (leavingFullscreen) peakAfterScreen = lonLat;
+  closeCamera();
+  if (!leavingFullscreen) centreOnPeak(lonLat);
+}
+
+function centreOnPeak(lonLat: [number, number]) {
   map?.easeTo({ center: lonLat, zoom: Math.max(map.getZoom(), 14), duration: 500 });
 }
 

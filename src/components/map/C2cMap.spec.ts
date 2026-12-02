@@ -2344,6 +2344,39 @@ describe('C2cMap', () => {
         wrapper.unmount();
       });
 
+      it('shows a peak on the map once the full screen of the camera view is left, not the documents', async () => {
+        const { wrapper, map } = await mountCamera();
+        const root = wrapper.element as HTMLElement;
+        let fullscreenElement: Element | null = null;
+        const change = (element: Element | null) => {
+          fullscreenElement = element;
+          document.dispatchEvent(new Event('fullscreenchange'));
+          return Promise.resolve();
+        };
+        root.requestFullscreen = vi.fn(() => change(root));
+        Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => fullscreenElement });
+        Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: true });
+        Object.defineProperty(document, 'exitFullscreen', { configurable: true, value: vi.fn(() => change(null)) });
+        try {
+          await follow(wrapper);
+          await cameraButton(wrapper).trigger('click');
+          await flushPromises();
+          expect(fullscreenElement).toBe(root);
+
+          wrapper.findComponent({ name: 'CameraView' }).vm.$emit('show', [6.9, 46]);
+          await flushPromises();
+          // after the resize of the map out of the full screen, where the documents were fitted
+          await new Promise((resolve) => setTimeout(resolve, 0));
+          expect(fullscreenElement).toBeNull();
+          expect(map.cameras.at(-1)).toMatchObject({ center: [6.9, 46] });
+        } finally {
+          for (const key of ['fullscreenElement', 'fullscreenEnabled', 'exitFullscreen']) {
+            delete (document as unknown as Record<string, unknown>)[key];
+          }
+          wrapper.unmount();
+        }
+      });
+
       it('shows a peak on the map, no longer following the position there, or opens its page', async () => {
         const { wrapper, map } = await mountCamera();
         await follow(wrapper);
