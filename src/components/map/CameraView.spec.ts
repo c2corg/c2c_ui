@@ -196,6 +196,16 @@ describe('CameraView', () => {
     await wrapper.find('.camera-view-chip').trigger('click');
     expect(wrapper.find('.camera-view-align').text()).not.toContain('Tilt corrected');
 
+    // a second finger put down and lifted at once, then the first one moved down: nothing either
+    pointer('pointerdown', 4, 200, 400);
+    pointer('pointerdown', 5, 250, 400);
+    pointer('pointerup', 5, 250, 400);
+    pointer('pointermove', 4, 200, 430);
+    pointer('pointermove', 4, 200, 470);
+    pointer('pointerup', 4, 200, 470);
+    await flushPromises();
+    expect(wrapper.find('.camera-view-align').text()).not.toContain('Tilt corrected');
+
     // a new drag with one finger lines up the tilt again
     pointer('pointerdown', 3, 200, 400);
     pointer('pointermove', 3, 200, 430);

@@ -879,6 +879,8 @@ function onPointerDown(event: PointerEvent) {
   canvasElement.value!.setPointerCapture(event.pointerId);
   pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
   tap = pointers.size === 1;
+  // a second finger: a pinch, even lifted before either finger moved
+  if (pointers.size > 1) pinched = true;
   moved = 0;
   pinch = 0;
   dragAxis = null;
