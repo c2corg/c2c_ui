@@ -30,6 +30,16 @@ export function shouldTrack(
   return to.name !== from.name || String(to.params.id) !== String(from.params.id);
 }
 
+// The address given to Google Analytics: without the query, which may hold a nonce (password reset, email
+// validation), but the campaign parameters
+export function trackedLocation(href: string): string {
+  const url = new URL(href);
+  const campaign = [...url.searchParams].filter(([name]) => name.startsWith('utm_'));
+  url.search = new URLSearchParams(campaign).toString();
+  url.hash = '';
+  return url.href;
+}
+
 export default function install(app: App, { id, router }: { id?: string; router: Router }) {
   // a GA4 measurement ID; anything else (an empty key, a former Universal Analytics UA- key) turns analytics off
   const valid = /^G-[A-Z0-9]+$/.test(id ?? '');
@@ -44,9 +54,14 @@ export default function install(app: App, { id, router }: { id?: string; router:
     window.dataLayer.push(arguments);
   }
 
+  const locationOf = (route: RouteLocationNormalized) =>
+    trackedLocation(window.location.origin + router.resolve(route.fullPath).href);
+
   function load() {
     window.dataLayer = window.dataLayer || [];
     gtag('js', new Date());
+    // for every hit, the automatic ones included (they would read the address of the page)
+    gtag('set', { page_location: locationOf(router.currentRoute.value) });
     gtag('config', id, {
       send_page_view: false, // sent on route changes
       // cookies on this host only, as before (GA4 would set them on the parent domain)
@@ -63,11 +78,14 @@ export default function install(app: App, { id, router }: { id?: string; router:
   function sendPageView(route: RouteLocationNormalized) {
     gtag('event', 'page_view', {
       page_title: 'Camptocamp.org',
-      page_location: window.location.origin + router.resolve(route.fullPath).href,
+      page_location: locationOf(route),
     });
   }
 
   router.afterEach((to, from) => {
+    if (enabled) {
+      gtag('set', { page_location: locationOf(to) });
+    }
     if (!from.matched.length || shouldTrack(to, from)) {
       if (enabled) {
         sendPageView(to);
