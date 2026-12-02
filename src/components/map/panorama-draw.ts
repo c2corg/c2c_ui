@@ -1,7 +1,7 @@
 // The drawing of the panorama (MapPanorama.vue): the terrain, pixel by pixel for the part in view, so that it follows
 // a drag or a zoom at once; the paths of the sun and of the moon, and the names of the peaks, over it.
 
-import { columnOf, type Panorama, type SeenPeak } from './panorama';
+import { columnOf, type Panorama, type SeenPeak, type Skyline, skylineOf } from './panorama';
 import type { PathSample } from './sun-position';
 
 /** What is in view, in pixels of the canvas */
@@ -39,7 +39,7 @@ export const DARK_PALETTE: Palette = { sky: 34, near: 52, far: 86, relief: 90, p
 const shade = (palette: Palette, distance: number) =>
   Math.round(palette.near + (palette.far - palette.near) * Math.min(1, Math.max(0, Math.log10(distance / 100) / 3)));
 // the crests of the ridges, fainter far
-const crestAlpha = (distance: number) => Math.max(0.3, 1 - Math.log10(Math.max(distance, 300) / 300) / 3);
+export const crestAlpha = (distance: number) => Math.max(0.3, 1 - Math.log10(Math.max(distance, 300) / 300) / 3);
 // two crests of neighbour columns are the same ridge when their distances are this close
 const SAME_RIDGE = 0.12;
 
@@ -187,6 +187,74 @@ export function crestSegments(panorama: Panorama, view: View): CrestSegment[] {
   }
   return segments;
 }
+
+/**
+ * The ridge lines of a panorama, its crests only (the camera view, which draws them at each move of the device): the
+ * crests of the column c (not those under the feet, nor the bumps of a plain) from offsets[c] to offsets[c + 1], nearer
+ * ones first, their angle above the horizontal (radians) and their distance (m), and the crest of the same ridge in the
+ * next column (-1: none), as crestSegments joins them
+ */
+export type RidgeLines = { offsets: Uint32Array; angles: Float32Array; distances: Float32Array; next: Int32Array };
+
+// closer than this (m), the crests are the ground under the feet, not ridges
+const RIDGE_NEAR = 200;
+// a ridge across fewer columns than this (a degree) is a bump of a plain, not a ridge
+const RIDGE_COLUMNS = 10;
+
+export function ridgeLines(panorama: Panorama): RidgeLines {
+  const { columns } = panorama;
+  // the crests, and the crest of the same ridge in the next column, among the points seen
+  const crest = (k: number) => !!panorama.crests[k] && panorama.distances[k] >= RIDGE_NEAR;
+  const following = new Int32Array(panorama.angles.length).fill(-1);
+  for (let c = 0; c < columns; c++) {
+    const next = (c + 1) % columns;
+    for (let k = panorama.offsets[c]; k < panorama.offsets[c + 1]; k++) {
+      if (!crest(k)) continue;
+      for (let j = panorama.offsets[next]; j < panorama.offsets[next + 1]; j++)
+        if (crest(j) && Math.abs(panorama.distances[j] / panorama.distances[k] - 1) < SAME_RIDGE) following[k] = j;
+    }
+  }
+  // how many columns each ridge goes across: those after a crest (the last column first), those before it
+  const after = new Uint32Array(panorama.angles.length);
+  const before = new Uint32Array(panorama.angles.length);
+  for (let c = columns - 1; c >= 0; c--)
+    for (let k = panorama.offsets[c]; k < panorama.offsets[c + 1]; k++)
+      if (crest(k)) after[k] = 1 + (following[k] >= 0 && c < columns - 1 ? after[following[k]] : 0);
+  for (let c = 0; c < columns; c++)
+    for (let k = panorama.offsets[c]; k < panorama.offsets[c + 1]; k++) {
+      if (!crest(k)) continue;
+      before[k] ||= 1;
+      const j = following[k];
+      if (j >= 0 && c < columns - 1) before[j] = Math.max(before[j], before[k] + 1);
+    }
+  // the crests of the ridges kept, and their links among them
+  const crestIndex = new Int32Array(panorama.angles.length).fill(-1);
+  const offsets = new Uint32Array(columns + 1);
+  const angles: number[] = [];
+  const distances: number[] = [];
+  for (let c = 0; c < columns; c++) {
+    offsets[c] = angles.length;
+    for (let k = panorama.offsets[c]; k < panorama.offsets[c + 1]; k++) {
+      if (!crest(k) || before[k] + after[k] - 1 < RIDGE_COLUMNS) continue;
+      crestIndex[k] = angles.length;
+      angles.push(panorama.angles[k]);
+      distances.push(panorama.distances[k]);
+    }
+  }
+  offsets[columns] = angles.length;
+  const next = new Int32Array(angles.length).fill(-1);
+  for (let k = 0; k < panorama.angles.length; k++)
+    if (crestIndex[k] >= 0 && following[k] >= 0) next[crestIndex[k]] = crestIndex[following[k]];
+  return { offsets, angles: Float32Array.from(angles), distances: Float32Array.from(distances), next };
+}
+
+/** What the camera view draws of a panorama: its skyline, and its ridge lines */
+export type CameraTerrain = Skyline & { ridges: RidgeLines };
+
+export const cameraTerrainOf = (panorama: Panorama): CameraTerrain => ({
+  ...skylineOf(panorama),
+  ridges: ridgeLines(panorama),
+});
 
 /** A time the sun or the moon comes out of the terrain (up) or goes behind it */
 export type SkyEdge = { date: Date; up: boolean; azimuth: number; altitude: number };

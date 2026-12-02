@@ -122,6 +122,7 @@ import {
   offsetMetres,
   orientationQuaternion,
   project,
+  projectAll,
   type Quaternion,
   type Screen,
   smoothAngle,
@@ -130,7 +131,7 @@ import {
   type Vector,
 } from './panorama-camera';
 import { requestSeenPeaks, requestSeenTrack, requestSkyline } from './panorama-client';
-import { type DrawnLabel, labelHit } from './panorama-draw';
+import { type CameraTerrain, crestAlpha, type DrawnLabel, labelHit } from './panorama-draw';
 import { fetchPeaks } from './panorama-peaks';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
@@ -175,6 +176,8 @@ const LABEL_SIZE = 13;
 const LABEL_ROWS = 2;
 const LABEL_ROW_TOP = 56;
 const LABEL_ROW_HEIGHT = 24;
+// the ridge lines: as white as this at most (over the picture of the camera)
+const RIDGE_STRENGTH = 0.7;
 // the skyline: a point every so many radians
 const SKYLINE_STEP = 0.2 * RAD;
 // the strip of the directions at the bottom (CSS pixels); its degrees at least this far apart
@@ -312,7 +315,7 @@ const loading = ref(true);
 const progress = ref(0);
 const failed = ref(false);
 const namesFailed = ref(false);
-const skyline = shallowRef<Skyline | null>(null);
+const skyline = shallowRef<CameraTerrain | null>(null);
 const seen = shallowRef<SeenPeak[]>([]);
 // the points of the lines seen from the eye, and where each line starts
 const track = shallowRef<(SeenTrack & { starts: number[] }) | null>(null);
@@ -452,6 +455,7 @@ function draw() {
   placed = [];
   const size = currentScreen(canvas);
   if (skyline.value) {
+    drawRidges(context, skyline.value, view, size);
     drawTrack(context, view, size);
     drawSkyline(context, skyline.value, view, size);
     drawPeaks(context, skyline.value, view, size);
@@ -467,6 +471,104 @@ function cased(context: CanvasRenderingContext2D, path: Path2D, width: number, c
   context.lineWidth = px(width);
   context.strokeStyle = color;
   context.stroke(path);
+}
+
+// the ridge lines of the panorama (the crests, each one joined to the same ridge in the next column), thin, fainter far
+// away, in a few batches of whiteness; brighter while the compass is lined up by hand (more to line up with). At each
+// move, thousands of crests: their directions computed once for a terrain, only those of the columns on the screen
+// projected, and each ridge drawn as one line from its first column on the screen (not a piece for each column)
+let ridgeCache: {
+  terrain: CameraTerrain;
+  directions: Float32Array;
+  // a crest the same ridge comes to from the column before
+  joined: Uint8Array;
+  xs: Float32Array;
+  ys: Float32Array;
+  // the crests drawn at a drawing (its number): two ridges meeting are drawn once from there
+  drawnAt: Uint32Array;
+  drawing: number;
+} | null = null;
+
+function ridgeCacheOf(data: CameraTerrain) {
+  if (ridgeCache?.terrain === data) return ridgeCache;
+  const { offsets, angles, next } = data.ridges;
+  const count = angles.length;
+  const directions = new Float32Array(3 * count);
+  for (let c = 0; c < data.columns; c++) {
+    const azimuth = ((c + 0.5) / data.columns) * 2 * Math.PI;
+    const [sin, cos] = [Math.sin(azimuth), Math.cos(azimuth)];
+    for (let k = offsets[c]; k < offsets[c + 1]; k++) {
+      const flat = Math.cos(angles[k]);
+      directions.set([sin * flat, cos * flat, Math.sin(angles[k])], 3 * k);
+    }
+  }
+  const joined = new Uint8Array(count);
+  for (let k = 0; k < count; k++) if (next[k] >= 0) joined[next[k]] = 1;
+  ridgeCache = {
+    terrain: data,
+    directions,
+    joined,
+    xs: new Float32Array(count),
+    ys: new Float32Array(count),
+    drawnAt: new Uint32Array(count),
+    drawing: 0,
+  };
+  return ridgeCache;
+}
+
+function drawRidges(context: CanvasRenderingContext2D, data: CameraTerrain, view: CameraFrame, size: Screen) {
+  const { offsets, distances, next } = data.ridges;
+  const cache = ridgeCacheOf(data);
+  const { xs, ys, joined, drawnAt } = cache;
+  const drawing = ++cache.drawing;
+  const columnAngle = (2 * Math.PI) / data.columns;
+  const middle = azimuthOfVector(view.forward);
+  const half = Math.atan(Math.hypot(size.width, size.height) / 2 / size.focal);
+  const first = Math.floor((middle - half) / columnAngle) - 1;
+  const last = Math.ceil((middle + half) / columnAngle) + 1;
+  const column = (n: number) => ((n % data.columns) + data.columns) % data.columns;
+  for (let n = first; n <= last; n++) {
+    const c = column(n);
+    projectAll(view, size, cache.directions, offsets[c], offsets[c + 1], xs, ys);
+  }
+  const batches = new Map<number, Path2D>();
+  const seen = (k: number) => !Number.isNaN(xs[k]);
+  for (let n = first; n <= last; n++) {
+    const c = column(n);
+    for (let k = offsets[c]; k < offsets[c + 1]; k++) {
+      // a ridge starts on the screen where nothing comes to it from the column before (or at the first column)
+      if ((n > first && joined[k]) || drawnAt[k] === drawing) continue;
+      const alpha = Math.round(crestAlpha(distances[k]) * 10);
+      let path = batches.get(alpha);
+      if (!path) batches.set(alpha, (path = new Path2D()));
+      let open = false;
+      for (let crest = k, m = n; ;) {
+        const again = drawnAt[crest] === drawing;
+        drawnAt[crest] = drawing;
+        if (!seen(crest)) open = false;
+        else {
+          if (open) path.lineTo(xs[crest], ys[crest]);
+          else path.moveTo(xs[crest], ys[crest]);
+          open = true;
+        }
+        const following = next[crest];
+        // the end of the ridge, of the screen, or a ridge already drawn from there
+        if (again || following < 0 || m >= last) break;
+        // a jump (behind the camera, at the side): no line across the screen
+        if (seen(crest) && seen(following) && Math.abs(xs[following] - xs[crest]) > size.width / 4) open = false;
+        crest = following;
+        m++;
+      }
+    }
+  }
+  context.lineCap = 'round';
+  context.lineJoin = 'round';
+  context.lineWidth = px(1.2);
+  const strength = aligning.value ? 0.95 : RIDGE_STRENGTH;
+  for (const [alpha, path] of batches) {
+    context.strokeStyle = `rgba(255, 255, 255, ${(alpha / 10) * strength})`;
+    context.stroke(path);
+  }
 }
 
 // the skyline computed, across the whole screen: what the hand lines up with the ridges (thicker meanwhile)

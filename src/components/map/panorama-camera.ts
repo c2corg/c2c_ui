@@ -102,6 +102,34 @@ export function project(frame: CameraFrame, screen: Screen, azimuth: number, ang
 }
 
 /**
+ * Where many points are on the screen, without a pair to allocate for each one (thousands at each move of the device):
+ * those `from` to `to` of `directions` (x, y, z in the earth frame one after the other) into `xs` and `ys`, NaN behind
+ * the camera or at its side, as `project`
+ */
+export function projectAll(
+  frame: CameraFrame,
+  screen: Screen,
+  directions: Float32Array,
+  from: number,
+  to: number,
+  xs: Float32Array,
+  ys: Float32Array
+) {
+  const [f, r, u] = [frame.forward, frame.right, frame.up];
+  const limit = Math.cos(80 * RAD);
+  for (let k = from; k < to; k++) {
+    const [x, y, z] = [directions[3 * k], directions[3 * k + 1], directions[3 * k + 2]];
+    const ahead = x * f[0] + y * f[1] + z * f[2];
+    if (ahead < limit) {
+      xs[k] = ys[k] = NaN;
+      continue;
+    }
+    xs[k] = screen.width / 2 + (screen.focal * (x * r[0] + y * r[1] + z * r[2])) / ahead;
+    ys[k] = screen.height / 2 - (screen.focal * (x * u[0] + y * u[1] + z * u[2])) / ahead;
+  }
+}
+
+/**
  * The focal length on the screen (pixels) of a video `videoWidth` × `videoHeight` covering a screen `width` × `height`
  * (cropped, as CSS object-fit: cover), from the field of view of the camera along the long side of the video (radians)
  */

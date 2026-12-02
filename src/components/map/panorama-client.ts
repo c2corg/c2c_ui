@@ -11,9 +11,8 @@ import {
   seenPeaks as seenPeaksIn,
   type SeenTrack,
   seenTrack as seenTrackIn,
-  type Skyline,
-  skylineOf,
 } from './panorama';
+import { type CameraTerrain, cameraTerrainOf } from './panorama-draw';
 import type { WorkerRequest } from './panorama.worker';
 
 type Pending = {
@@ -81,13 +80,16 @@ export async function requestPanorama(options: PanoramaOptions): Promise<Panoram
 }
 
 /**
- * The skyline from [lon, lat] (the camera view): the panorama kept in the worker for the peaks and the lines, only its
- * skyline copied out of it; the share of the work done told to `onProgress` as it goes
+ * The skyline and the ridge lines from [lon, lat] (the camera view): the panorama kept in the worker for the peaks and
+ * the lines, only those copied out of it; the share of the work done told to `onProgress` as it goes
  */
-export async function requestSkyline(options: PanoramaOptions, onProgress?: (done: number) => void): Promise<Skyline> {
+export async function requestSkyline(
+  options: PanoramaOptions,
+  onProgress?: (done: number) => void
+): Promise<CameraTerrain> {
   const target = getWorker();
-  if (target) return ask<Skyline>(target, { type: 'panorama', options, skyline: true }, onProgress);
-  return skylineOf(await computeHere(options, onProgress));
+  if (target) return ask<CameraTerrain>(target, { type: 'panorama', options, skyline: true }, onProgress);
+  return cameraTerrainOf(await computeHere(options, onProgress));
 }
 
 /** The peaks of `peaks` seen in the last panorama */

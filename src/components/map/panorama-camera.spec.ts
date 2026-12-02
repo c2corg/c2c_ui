@@ -7,11 +7,13 @@ import {
   compassName,
   compassOffset,
   densifyLines,
+  directionOf,
   elevationOfVector,
   focalLength,
   offsetMetres,
   orientationQuaternion,
   project,
+  projectAll,
   rotate,
   smoothAngle,
   smoothQuaternion,
@@ -75,6 +77,30 @@ describe('panorama camera', () => {
     // behind, and at the side
     expect(project(frame, screen, Math.PI, 0)).toBeNull();
     expect(project(frame, screen, 85 * RAD, 0)).toBeNull();
+  });
+
+  it('puts many directions on the screen at once, as one by one', () => {
+    const frame = cameraFrame(orientationQuaternion(30, 95, 3), 0);
+    const screen = { width: 400, height: 800, focal: 500 };
+    // ahead, to the right, behind
+    const points: [number, number][] = [
+      [-30 * RAD, 2 * RAD],
+      [-10 * RAD, 8 * RAD],
+      [150 * RAD, 0],
+    ];
+    const directions = Float32Array.from(points.flatMap(([azimuth, angle]) => directionOf(azimuth, angle)));
+    const [xs, ys] = [new Float32Array(3), new Float32Array(3)];
+    projectAll(frame, screen, directions, 0, 3, xs, ys);
+    points.forEach(([azimuth, angle], k) => {
+      const one = project(frame, screen, azimuth, angle);
+      if (!one) {
+        expect(xs[k]).toBeNaN();
+        return;
+      }
+      expect(xs[k]).toBeCloseTo(one[0], 2);
+      expect(ys[k]).toBeCloseTo(one[1], 2);
+    });
+    expect(xs[2]).toBeNaN();
   });
 
   it('has the focal length of a video cropped to cover the screen', () => {
