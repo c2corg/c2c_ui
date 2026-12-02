@@ -148,6 +148,7 @@ class Constants {
         'lang',
         'frequentation',
         'public_transport',
+        'public_transport_access',
         'has_track',
         'lift_access',
         'access_time',
