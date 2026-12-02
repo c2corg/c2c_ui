@@ -2,7 +2,7 @@
 # Writes the runtime configuration of the app (/config.js) from the C2C_* environment variables, so that one image
 # can serve any backend, and inlines it in index.html (see the end of this script). Variables that are not set keep the value baked at build time.
 #
-#   C2C_BACKEND            name of one of the backends of the build (prod, demo...), as the starting point
+#   C2C_BACKEND            name of one of the backends of the build (prod, preprod...), as the starting point
 #   C2C_API_URL            https://api.example.org
 #   C2C_MEDIA_URL          https://media.example.org/active
 #   C2C_IMAGE_BACKEND_URL  https://images.example.org
