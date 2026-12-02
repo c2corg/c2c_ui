@@ -30,7 +30,6 @@
         <fa-icon icon="compass" />
       </button>
     </div>
-    <p v-if="heading !== null" class="panorama-camera-heading">{{ heading }}</p>
   </div>
 </template>
 
@@ -51,6 +50,7 @@ import {
   type Screen,
   smoothAngle,
   smoothQuaternion,
+  type Vector,
 } from './panorama-camera';
 import { type DrawnLabel, labelHit } from './panorama-draw';
 
@@ -88,6 +88,8 @@ const LABEL_SIZE = 14;
 // the skyline: a point every so many radians
 const SKYLINE_STEP = 0.2 * RAD;
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+// the azimuth this high above the bottom of the screen (CSS pixels)
+const HEADING_BOTTOM = 16;
 
 const videoElement = ref<HTMLVideoElement>();
 const canvasElement = ref<HTMLCanvasElement>();
@@ -133,7 +135,7 @@ async function startCamera() {
     stream = media;
     const video = videoElement.value!;
     video.srcObject = media;
-    video.onresize = scheduleDraw;
+    video.onresize = redraw;
     await video.play().catch(() => undefined);
   } catch (error) {
     cameraFailed.value =
@@ -169,6 +171,8 @@ function orient(event: OrientationEvent, source: 'absolute' | 'ios' | null) {
       COMPASS_SMOOTHING
     );
   sensed.value = true;
+  // a device slow to start its sensors: no longer said to have none
+  sensorFailed.value = '';
   scheduleDraw();
 }
 
@@ -201,9 +205,6 @@ async function startSensors() {
   }, SENSOR_WAIT);
 }
 
-// the azimuth of the middle of the screen, written at the top
-const heading = ref<string | null>(null);
-
 // --- the drawing ---
 
 let ratio = 1;
@@ -211,6 +212,15 @@ let frame = 0;
 let placed: DrawnLabel[] = [];
 const scheduleDraw = () => {
   frame ||= requestAnimationFrame(draw);
+};
+// what was drawn last: drawn again when something else changed (the names, the size, the field), or when the view
+// turned by more than a pixel or so (not for the noise of the sensors of a device lying still)
+let changed = true;
+let drawn: CameraFrame | null = null;
+const STILL = Math.cos(0.02 * RAD);
+const redraw = () => {
+  changed = true;
+  scheduleDraw();
 };
 const px = (n: number) => n * ratio;
 
@@ -233,27 +243,47 @@ function resize() {
   ratio = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = Math.round(canvas.clientWidth * ratio);
   canvas.height = Math.round(canvas.clientHeight * ratio);
-  scheduleDraw();
+  redraw();
 }
 
+const dot = (a: Vector, b: Vector) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+// on the canvas, not in the page: a text of the page changed at each move restyles the whole page (its :has()
+// selectors), tens of milliseconds a time on a phone
 function draw() {
   frame = 0;
   const canvas = canvasElement.value;
-  if (!canvas || !canvas.width) return;
+  if (!canvas || !canvas.width || !rotation) return;
+  const view = cameraFrame(rotation, screenAngle(), (compass === 'ios' ? (compassTurn ?? 0) : 0) + handTurn.value);
+  if (!changed && drawn && dot(view.forward, drawn.forward) > STILL && dot(view.up, drawn.up) > STILL) return;
+  changed = false;
+  drawn = view;
   const context = canvas.getContext('2d')!;
   context.clearRect(0, 0, canvas.width, canvas.height);
   placed = [];
-  if (!rotation) {
-    heading.value = null;
-    return;
-  }
-  const view = cameraFrame(rotation, screenAngle(), (compass === 'ios' ? (compassTurn ?? 0) : 0) + handTurn.value);
   const screenSize = currentScreen(canvas);
-  const azimuth = azimuthOfVector(view.forward) / RAD;
-  heading.value = `${COMPASS[Math.round(azimuth / 45) % 8]} ${Math.round(azimuth) % 360}°`;
-  if (!props.panorama) return;
-  drawSkyline(context, props.panorama, view, screenSize);
-  drawPeaks(context, props.panorama, view, screenSize);
+  if (props.panorama) {
+    drawSkyline(context, props.panorama, view, screenSize);
+    drawPeaks(context, props.panorama, view, screenSize);
+  }
+  drawHeading(context, azimuthOfVector(view.forward) / RAD);
+}
+
+// the azimuth of the middle of the screen, at the bottom
+function drawHeading(context: CanvasRenderingContext2D, azimuth: number) {
+  const label = `${COMPASS[Math.round(azimuth / 45) % 8]} ${Math.round(azimuth) % 360}°`;
+  context.font = `bold ${px(15)}px sans-serif`;
+  const [width, height] = [context.measureText(label).width + px(22), px(28)];
+  const [x, y] = [context.canvas.width / 2, context.canvas.height - px(HEADING_BOTTOM) - height];
+  context.fillStyle = 'rgba(0, 0, 0, 0.55)';
+  context.beginPath();
+  context.roundRect(x - width / 2, y, width, height, height / 2);
+  context.fill();
+  context.fillStyle = 'white';
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.fillText(label, x, y + height / 2);
+  context.textBaseline = 'alphabetic';
 }
 
 function line(context: CanvasRenderingContext2D, draw: () => void, width: number, color: string) {
@@ -302,12 +332,15 @@ function text(context: CanvasRenderingContext2D, value: string, color: string) {
 }
 
 // the names: the summits first, the highest first, one every LABEL_GAP; slanted, over a line down to the peak
-function drawPeaks(context: CanvasRenderingContext2D, data: Panorama, view: CameraFrame, size: Screen) {
-  const ordered = [...props.seen].sort(
+// (sorted once for all the drawings)
+const ordered = computed(() =>
+  [...props.seen].sort(
     (a, b) => Number(a.type !== 'summit') - Number(b.type !== 'summit') || (b.elevation ?? 0) - (a.elevation ?? 0)
-  );
+  )
+);
+function drawPeaks(context: CanvasRenderingContext2D, data: Panorama, view: CameraFrame, size: Screen) {
   const shown: { peak: SeenPeak; x: number; y: number }[] = [];
-  for (const peak of ordered) {
+  for (const peak of ordered.value) {
     // on the skyline when it is a little above it (its elevation and the terrain differ by a few tens of metres)
     const angle = Math.max(peak.angle, data.skyline[columnOf(data, peak.azimuth)]);
     const point = project(view, size, peak.azimuth, angle);
@@ -388,7 +421,7 @@ function onPointerMove(event: PointerEvent) {
     handTurn.value -= (dx * ratio) / currentScreen(canvas).focal;
   }
   if (moved > 5) hintShown.value = false;
-  scheduleDraw();
+  redraw();
 }
 
 function onPointerUp(event: PointerEvent) {
@@ -407,7 +440,7 @@ function resetAlignment() {
   handTurn.value = 0;
   field = FIELD;
   saveField();
-  scheduleDraw();
+  redraw();
 }
 
 // --- what is said at the top ---
@@ -422,7 +455,7 @@ const message = computed<{ text: string; error?: boolean; busy?: boolean } | nul
 });
 
 let observer: ResizeObserver | null = null;
-const onScreenTurn = () => scheduleDraw();
+const onScreenTurn = () => redraw();
 onMounted(() => {
   resize();
   observer = new ResizeObserver(resize);
@@ -444,7 +477,7 @@ onBeforeUnmount(() => {
 });
 
 // a new panorama or new names: drawn at once, not at the next move of the device
-watch(() => [props.panorama, props.seen], scheduleDraw);
+watch(() => [props.panorama, props.seen], redraw);
 </script>
 
 <style scoped>
@@ -506,19 +539,5 @@ watch(() => [props.panorama, props.seen], scheduleDraw);
   display: flex;
   align-items: center;
   justify-content: center;
-}
-
-.panorama-camera-heading {
-  position: absolute;
-  bottom: calc(env(safe-area-inset-bottom) + 1em);
-  left: 50%;
-  transform: translateX(-50%);
-  margin: 0;
-  padding: 0.2em 0.7em;
-  border-radius: 1em;
-  background: rgba(0, 0, 0, 0.55);
-  color: white;
-  font-weight: bold;
-  font-variant-numeric: tabular-nums;
 }
 </style>
