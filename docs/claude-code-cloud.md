@@ -70,7 +70,6 @@ c2corg.github.io
 
 # images of the dev database (also media.camptocamp.org), 3D terrain and public transport tiles (media.camptocamp.org)
 sos-ch-dk-2.exo.io
-images.demov6.camptocamp.org
 
 # place search (photon), emojis of the Markdown
 photon.komoot.io

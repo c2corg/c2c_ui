@@ -44,7 +44,7 @@ npm run serve
 ⚠️ The dev server starts on the **production** backend. To use a local API ([v6_api](https://github.com/c2corg/v6_api),
 on `http://localhost:6543`, whose dev configuration allows this origin): `C2C_BACKEND=localhost npm run serve`.
 
-The backend (`prod`, `preprod`, `demo`, `localhost`), by precedence:
+The backend (`prod`, `preprod`, `localhost`), by precedence:
 
 1. `?backend=<name>` in the URL (also what the backend selector of the navigation bar does);
 2. the one chosen earlier **in this tab** (session storage: other tabs keep theirs; GitHub Pages previews opened in the
@@ -61,7 +61,7 @@ can serve any backend. Variables that are not set keep the production urls.
 
 | Variable                 | Meaning                                                                                |
 | ------------------------ | -------------------------------------------------------------------------------------- |
-| `C2C_BACKEND`            | A backend known to the build (`prod`, `demo`)                                          |
+| `C2C_BACKEND`            | A backend known to the build (`prod`, `preprod`, `localhost`)                          |
 | `C2C_API_URL`            | API, e.g. `https://api.example.org`                                                    |
 | `C2C_MEDIA_URL`          | Media (images) storage                                                                 |
 | `C2C_IMAGE_BACKEND_URL`  | Image upload backend                                                                   |
