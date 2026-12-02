@@ -2644,6 +2644,7 @@ function dismissPanoramaTip() {
 function openPanorama() {
   if (!map) return;
   dismissPanoramaTip();
+  peakOnResize = null;
   const single = !isList.value ? props.documents?.[0] : undefined;
   const geom = single?.geometry?.geom;
   const point = geom ? (JSON.parse(geom) as Geometry) : null;
@@ -2660,7 +2661,11 @@ function openPanorama() {
 // the full screen of the panorama being left: once left (onFullscreenChange), else the map going back to its documents
 // after it would stop the move
 let peakAfterScreen: [number, number] | null = null;
+// and in 3D, where the resizes of the map that follow go, instead of back to the documents (resetCamera), as a phone
+// gets its size back in several steps: until the map is moved by the user or the panorama opened again
+let peakOnResize: [number, number] | null = null;
 function showFromPanorama(lonLat: [number, number]) {
+  peakOnResize = lonLat;
   const leavingFullscreen = panoramaFullscreen && document.fullscreenElement === rootElementEl.value;
   if (leavingFullscreen) peakAfterScreen = lonLat;
   closePanorama();
@@ -2886,7 +2891,11 @@ const resizeObserver = new ResizeObserver(([entry]) => {
   const flyoverResize = flyoverFrom || performance.now() - flyoverClosedAt < 1000;
   if (lastSize && size !== lastSize && is3d.value && !flyoverResize) {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(resetCamera, 200);
+    // a peak just shown from the panorama: there, not back to the documents (the map out of its full screen)
+    resizeTimer = setTimeout(() => {
+      if (peakOnResize) centreOnPeak(peakOnResize);
+      else resetCamera();
+    }, 200);
   }
   lastSize = size;
 });
@@ -3135,6 +3144,7 @@ onMounted(() => {
   // the results that come later do not move it back
   created.on('movestart', (event) => {
     if (event.originalEvent) {
+      peakOnResize = null;
       fitOnFirstDocuments = false;
       automaticBbox = false;
       if (followingPosition.value === 'centred') followingPosition.value = 'moved';
