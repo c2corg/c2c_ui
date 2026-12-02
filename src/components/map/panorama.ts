@@ -28,6 +28,8 @@ const MIN_DISTANCE = 20;
 // seen again after hidden terrain, this much further: the last point seen before was the crest of a ridge
 const CREST_DEPTH_RATIO = 1.15;
 const COLUMNS_AT_ONCE = 200;
+// the points that touch the tiles, read in parts of this many: the progress as they come
+const WARM_PART = 500;
 // about 1° apart: a few kilometres at the far end of a band, less than a tile of its zoom
 const WARM_STEP = 10;
 
@@ -118,7 +120,14 @@ export async function highestAround(lon: number, lat: number, radius: number): P
   return best < 0 ? [lon, lat] : points[best];
 }
 
-export async function computePanorama(options: PanoramaOptions): Promise<Panorama> {
+// the share of the work in reading the tiles (downloaded the first time, decoded): the rest, the heights sampled
+const TILES_SHARE = 0.8;
+
+/** The panorama; `onProgress` told the share of the work done (0 to 1) as it goes, a few dozen times */
+export async function computePanorama(
+  options: PanoramaOptions,
+  onProgress?: (done: number) => void
+): Promise<Panorama> {
   const [lon, lat] = options.snapRadius
     ? await highestAround(options.lon, options.lat, options.snapRadius)
     : [options.lon, options.lat];
@@ -148,16 +157,34 @@ export async function computePanorama(options: PanoramaOptions): Promise<Panoram
   };
   // all the tiles at once (one column in WARM_STEP, one step in 4 are enough to touch them all), then the columns from
   // them
+  // (in parts of a few hundred points: the progress as the tiles come)
+  const warms = bands.map(({ first, last, zoom }) => {
+    const warm: [number, number][] = [];
+    for (let c = 0; c < columns; c += WARM_STEP) {
+      const [east, north] = direction(c);
+      for (let k = first; k < last; k += 4) warm.push([lon + distances[k] * east, lat + distances[k] * north]);
+    }
+    return { warm, zoom };
+  });
+  const warmTotal = warms.reduce((sum, { warm }) => sum + warm.length, 0);
+  let warmed = 0;
   await Promise.all(
-    bands.map(({ first, last, zoom }) => {
-      const warm: [number, number][] = [];
-      for (let c = 0; c < columns; c += WARM_STEP) {
-        const [east, north] = direction(c);
-        for (let k = first; k < last; k += 4) warm.push([lon + distances[k] * east, lat + distances[k] * north]);
+    warms.flatMap(({ warm, zoom }) => {
+      const parts: Promise<void>[] = [];
+      for (let from = 0; from < warm.length; from += WARM_PART) {
+        const part = warm.slice(from, from + WARM_PART);
+        parts.push(
+          sampleTerrain(part, zoom).then(() => {
+            warmed += part.length;
+            onProgress?.((TILES_SHARE * warmed) / warmTotal);
+          })
+        );
       }
-      return sampleTerrain(warm, zoom);
+      return parts;
     })
   );
+  const chunks = bands.length * Math.ceil(columns / COLUMNS_AT_ONCE);
+  let sampledChunks = 0;
   // the heights, column by column, a few columns at a time (the points of a whole band would weigh hundreds of MB)
   const heights = new Float32Array(columns * steps);
   for (const { first, last, zoom } of bands) {
@@ -174,6 +201,7 @@ export async function computePanorama(options: PanoramaOptions): Promise<Panoram
         }
       }
       const sampled = await sampleTerrain(points, zoom);
+      onProgress?.(TILES_SHARE + ((1 - TILES_SHARE) * ++sampledChunks) / chunks);
       for (let c = from; c < to; c++)
         for (let k = 0; k < count; k++) heights[c * steps + first + k] = sampled[(c - from) * count + k];
     }
@@ -259,6 +287,17 @@ export async function computePanorama(options: PanoramaOptions): Promise<Panoram
     normals: Int8Array.from(normals),
   };
 }
+
+/** What the camera view needs of a panorama: where it is seen from, and its skyline */
+export type Skyline = Pick<Panorama, 'lon' | 'lat' | 'eye' | 'columns' | 'skyline'>;
+
+export const skylineOf = ({ lon, lat, eye, columns, skyline }: Panorama): Skyline => ({
+  lon,
+  lat,
+  eye,
+  columns,
+  skyline,
+});
 
 /** The peaks named up to this distance (m) from the point */
 export const NAMES_RADIUS = 30_000;
@@ -376,4 +415,69 @@ export async function seenPeaks(panorama: Panorama, peaks: Peak[], snap = SUMMIT
     if (angle >= hiding - PEAK_TOLERANCE) seen.push({ ...peak, azimuth, angle, distance });
   });
   return seen;
+}
+
+/** The points of a line seen from the eye (`seenTrack`): where each one is, and whether nearer terrain hides it */
+export type SeenTrack = {
+  /** Radians from the north; above the horizontal; NaN where the terrain is unknown */
+  azimuths: Float32Array;
+  angles: Float32Array;
+  /** Metres from the eye */
+  distances: Float32Array;
+  /** 1 where it is seen, 0 where nearer terrain hides it */
+  seen: Uint8Array;
+};
+
+// a point of a line hidden by less than this is seen: the terrain under it and the terrain in front of it are sampled
+// at different places, a little apart
+const TRACK_TOLERANCE = 0.3 * RAD;
+// the line drawn this high above the terrain (m): on it, not in it
+const TRACK_ABOVE = 1;
+
+/**
+ * Where the points of a line (longitudes and latitudes one after the other) are seen from the eye, on the terrain, from
+ * the tiles the panorama read at their distance, and which ones nearer terrain hides
+ */
+export async function seenTrack(panorama: Panorama, points: Float64Array): Promise<SeenTrack> {
+  const count = points.length / 2;
+  const track: SeenTrack = {
+    azimuths: new Float32Array(count).fill(NaN),
+    angles: new Float32Array(count).fill(NaN),
+    distances: new Float32Array(count).fill(NaN),
+    seen: new Uint8Array(count),
+  };
+  const byZoom = new Map<number, number[]>();
+  for (let i = 0; i < count; i++) {
+    const { distance } = angleOf(panorama, points[2 * i], points[2 * i + 1], 0);
+    if (distance > NAMES_RADIUS) continue;
+    const zoom = zoomAt(distance);
+    const indices = byZoom.get(zoom);
+    if (indices) indices.push(i);
+    else byZoom.set(zoom, [i]);
+  }
+  const heights = new Float64Array(count).fill(NaN);
+  await Promise.all(
+    [...byZoom].map(async ([zoom, indices]) => {
+      const flat = new Float64Array(2 * indices.length);
+      indices.forEach((i, k) => {
+        flat[2 * k] = points[2 * i];
+        flat[2 * k + 1] = points[2 * i + 1];
+      });
+      const sampled = await sampleTerrain(flat, zoom);
+      indices.forEach((i, k) => (heights[i] = sampled[k]));
+    })
+  );
+  for (let i = 0; i < count; i++) {
+    if (!Number.isFinite(heights[i])) continue;
+    const { azimuth, angle, distance } = angleOf(panorama, points[2 * i], points[2 * i + 1], heights[i] + TRACK_ABOVE);
+    const c = columnOf(panorama, azimuth);
+    let hiding = -Math.PI / 2;
+    for (let k = panorama.offsets[c]; k < panorama.offsets[c + 1]; k++)
+      if (panorama.distances[k] < distance * 0.95) hiding = Math.max(hiding, panorama.angles[k]);
+    track.azimuths[i] = azimuth;
+    track.angles[i] = angle;
+    track.distances[i] = distance;
+    track.seen[i] = angle >= hiding - TRACK_TOLERANCE ? 1 : 0;
+  }
+  return track;
 }

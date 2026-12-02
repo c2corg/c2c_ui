@@ -9,12 +9,22 @@ import {
   type Peak,
   type SeenPeak,
   seenPeaks as seenPeaksIn,
+  type SeenTrack,
+  seenTrack as seenTrackIn,
+  type Skyline,
+  skylineOf,
 } from './panorama';
 import type { WorkerRequest } from './panorama.worker';
 
+type Pending = {
+  resolve: (result: never) => void;
+  reject: (error: Error) => void;
+  onProgress?: (done: number) => void;
+};
+
 let worker: Worker | null = null;
 let lastId = 0;
-const pending = new Map<number, { resolve: (result: never) => void; reject: (error: Error) => void }>();
+const pending = new Map<number, Pending>();
 // without a worker: the last panorama, for its peaks
 let last: Panorama | null = null;
 let lastAsked = 0;
@@ -23,11 +33,15 @@ function getWorker(): Worker | null {
   if (typeof Worker === 'undefined') return null;
   if (!worker) {
     worker = new Worker(new URL('./panorama.worker.ts', import.meta.url), { type: 'module' });
-    worker.onmessage = (event: MessageEvent<{ id: number; result?: unknown; error?: string }>) => {
-      const { id, result, error } = event.data;
+    worker.onmessage = (event: MessageEvent<{ id: number; result?: unknown; error?: string; progress?: number }>) => {
+      const { id, result, error, progress } = event.data;
       const request = pending.get(id);
-      pending.delete(id);
       if (!request) return;
+      if (progress !== undefined) {
+        request.onProgress?.(progress);
+        return;
+      }
+      pending.delete(id);
       if (error !== undefined) request.reject(new Error(error));
       else request.resolve(result as never);
     };
@@ -43,23 +57,37 @@ function getWorker(): Worker | null {
 
 type Request = WorkerRequest extends infer R ? (R extends { id: number } ? Omit<R, 'id'> : never) : never;
 
-function ask<T>(target: Worker, request: Request): Promise<T> {
+function ask<T>(target: Worker, request: Request, onProgress?: (done: number) => void): Promise<T> {
   const id = ++lastId;
   return new Promise<T>((resolve, reject) => {
-    pending.set(id, { resolve: resolve as (result: never) => void, reject });
+    pending.set(id, { resolve: resolve as (result: never) => void, reject, onProgress });
     target.postMessage({ ...request, id });
   });
+}
+
+async function computeHere(options: PanoramaOptions, onProgress?: (done: number) => void): Promise<Panorama> {
+  const asked = ++lastAsked;
+  const panorama = await computePanorama(options, onProgress);
+  // an older one finishing later does not replace the newest
+  if (asked === lastAsked) last = panorama;
+  return panorama;
 }
 
 /** The panorama from [lon, lat] */
 export async function requestPanorama(options: PanoramaOptions): Promise<Panorama> {
   const target = getWorker();
   if (target) return ask<Panorama>(target, { type: 'panorama', options });
-  const asked = ++lastAsked;
-  const panorama = await computePanorama(options);
-  // an older one finishing later does not replace the newest
-  if (asked === lastAsked) last = panorama;
-  return panorama;
+  return computeHere(options);
+}
+
+/**
+ * The skyline from [lon, lat] (the camera view): the panorama kept in the worker for the peaks and the lines, only its
+ * skyline copied out of it; the share of the work done told to `onProgress` as it goes
+ */
+export async function requestSkyline(options: PanoramaOptions, onProgress?: (done: number) => void): Promise<Skyline> {
+  const target = getWorker();
+  if (target) return ask<Skyline>(target, { type: 'panorama', options, skyline: true }, onProgress);
+  return skylineOf(await computeHere(options, onProgress));
 }
 
 /** The peaks of `peaks` seen in the last panorama */
@@ -67,4 +95,11 @@ export async function requestSeenPeaks(peaks: Peak[]): Promise<SeenPeak[]> {
   const target = getWorker();
   if (target) return ask<SeenPeak[]>(target, { type: 'peaks', peaks });
   return last ? seenPeaksIn(last, peaks) : [];
+}
+
+/** The points of a line (longitudes and latitudes one after the other) seen from the last panorama, null without one */
+export async function requestSeenTrack(points: Float64Array): Promise<SeenTrack | null> {
+  const target = getWorker();
+  if (target) return ask<SeenTrack | null>(target, { type: 'track', points });
+  return last ? seenTrackIn(last, points) : null;
 }

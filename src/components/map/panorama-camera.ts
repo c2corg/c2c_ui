@@ -135,6 +135,76 @@ export function smoothAngle(previous: number | null, next: number, amount: numbe
   return previous + delta * amount;
 }
 
+// --- what is drawn over the camera ---
+
+const METERS_PER_DEGREE = 111_195;
+
+/** A point east and north of another one (metres): close enough for a few kilometres */
+export function offsetMetres([lon, lat]: [number, number], [toLon, toLat]: [number, number]): [number, number] {
+  return [(toLon - lon) * METERS_PER_DEGREE * Math.cos(lat * RAD), (toLat - lat) * METERS_PER_DEGREE];
+}
+
+/**
+ * The points of lines ([lon, lat] each) every `step` metres at most, longitudes and latitudes one after the other, and
+ * the index of the first point of each line (no segment drawn across two lines)
+ */
+export function densifyLines(lines: [number, number][][], step: number): { points: Float64Array; starts: number[] } {
+  const flat: number[] = [];
+  const starts: number[] = [];
+  for (const line of lines) {
+    if (!line.length) continue;
+    starts.push(flat.length / 2);
+    flat.push(...line[0]);
+    for (let i = 1; i < line.length; i++) {
+      const [from, to] = [line[i - 1], line[i]];
+      const parts = Math.max(1, Math.ceil(Math.hypot(...offsetMetres(from, to)) / step));
+      for (let k = 1; k <= parts; k++)
+        flat.push(from[0] + ((to[0] - from[0]) * k) / parts, from[1] + ((to[1] - from[1]) * k) / parts);
+    }
+  }
+  return { points: Float64Array.from(flat), starts };
+}
+
+/** A mark of the compass strip: a tick, its label if any (a name every 45°, else the degrees) */
+export type CompassMark = { degrees: number; label: string | null; name: boolean; long: boolean };
+
+const COMPASS_NAMES = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+
+/**
+ * The marks of the compass strip from `from` to `to` degrees (`to` > `from`, beyond 360 or under 0 as they come): a
+ * tick every 5°, the degrees as far apart as `perDegree` pixels for a degree leaves `gap` pixels between them, and not
+ * next to a name
+ */
+export function compassMarks(from: number, to: number, perDegree: number, gap: number): CompassMark[] {
+  const step = [5, 10, 15, 30, 45].find((s) => s * perDegree >= gap) ?? 90;
+  const marks: CompassMark[] = [];
+  for (let degrees = Math.ceil(from / 5) * 5; degrees <= to; degrees += 5) {
+    const turn = ((degrees % 360) + 360) % 360;
+    const name = turn % 45 === 0;
+    const nearName = Math.abs(((turn + 22.5) % 45) - 22.5) * perDegree < gap * 0.75;
+    const label = name ? COMPASS_NAMES[turn / 45] : turn % step === 0 && !nearName ? `${turn}°` : null;
+    marks.push({ degrees, label, name, long: label !== null });
+  }
+  return marks;
+}
+
+/** The name of the direction of an azimuth (degrees): N, NE... */
+export const compassName = (degrees: number) => COMPASS_NAMES[Math.round((((degrees % 360) + 360) % 360) / 45) % 8];
+
+/**
+ * Upright names on `rows` rows (the camera held sideways): each one centred on its x, on the first row where it touches
+ * no other one (`gap` pixels between them), in their order (the first ones first); -1 where none is free
+ */
+export function stackLabels(labels: { x: number; width: number }[], rows: number, gap: number): number[] {
+  const taken: [number, number][][] = Array.from({ length: rows }, () => []);
+  return labels.map(({ x, width }) => {
+    const [left, right] = [x - width / 2 - gap, x + width / 2 + gap];
+    const row = taken.findIndex((spans) => spans.every(([a, b]) => right <= a || left >= b));
+    if (row >= 0) taken[row].push([left, right]);
+    return row;
+  });
+}
+
 // --- the sensors: the permission of iOS, asked on a tap (no other time) ---
 
 type OrientationEventWithPermission = typeof DeviceOrientationEvent & {

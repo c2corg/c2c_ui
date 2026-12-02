@@ -3,14 +3,19 @@ import { describe, expect, it } from 'vitest';
 import {
   azimuthOfVector,
   cameraFrame,
+  compassMarks,
+  compassName,
   compassOffset,
+  densifyLines,
   elevationOfVector,
   focalLength,
+  offsetMetres,
   orientationQuaternion,
   project,
   rotate,
   smoothAngle,
   smoothQuaternion,
+  stackLabels,
   type Vector,
 } from './panorama-camera';
 
@@ -100,5 +105,61 @@ describe('panorama camera', () => {
     expect(smoothQuaternion(null, b, 0.1)).toBe(b);
     expect(smoothAngle(350 * RAD, 10 * RAD, 0.5) / RAD).toBeCloseTo(360);
     expect(smoothAngle(null, 1, 0.5)).toBe(1);
+  });
+});
+
+describe('what is drawn over the camera', () => {
+  it('puts points along the lines every few metres, each line on its own', () => {
+    // 100 m to the north, then a point alone
+    const { points, starts } = densifyLines(
+      [
+        [
+          [6, 45],
+          [6, 45 + 100 / 111_195],
+        ],
+        [[7, 46]],
+      ],
+      25
+    );
+    expect(points.length / 2).toBe(6);
+    expect(starts).toEqual([0, 5]);
+    expect(points[3]).toBeCloseTo(45 + 25 / 111_195, 9);
+    expect([points[10], points[11]]).toEqual([7, 46]);
+    const [east, north] = offsetMetres([6, 45], [6 + 1 / 111_195 / Math.cos(45 * RAD), 45 + 2 / 111_195]);
+    expect(east).toBeCloseTo(1);
+    expect(north).toBeCloseTo(2);
+  });
+
+  it('marks the compass: the names every 45°, the degrees as far apart as they fit, not next to a name', () => {
+    // 6 pixels for a degree: the degrees every 10° (60 px) with a gap of 50 px
+    const marks = compassMarks(190, 240, 6, 50);
+    expect(marks.map(({ degrees }) => degrees)).toEqual([190, 195, 200, 205, 210, 215, 220, 225, 230, 235, 240]);
+    expect(marks.filter(({ label }) => label).map(({ label }) => label)).toEqual([
+      '190°',
+      '200°',
+      '210°',
+      'SW',
+      '240°',
+    ]);
+    expect(marks.find(({ degrees }) => degrees === 225)).toMatchObject({ name: true, long: true });
+    // across the north, and under it
+    expect(compassMarks(350, 370, 6, 50).find(({ degrees }) => degrees === 360)?.label).toBe('N');
+    expect(compassMarks(-10, 10, 6, 50).find(({ degrees }) => degrees === -10)?.label).toBe('350°');
+    expect(compassName(213)).toBe('SW');
+    expect(compassName(-10)).toBe('N');
+  });
+
+  it('stacks upright names on rows, the first ones first, none where no row is free', () => {
+    const rows = stackLabels(
+      [
+        { x: 100, width: 80 },
+        { x: 150, width: 80 },
+        { x: 120, width: 40 },
+        { x: 300, width: 80 },
+      ],
+      2,
+      4
+    );
+    expect(rows).toEqual([0, 1, -1, 0]);
   });
 });

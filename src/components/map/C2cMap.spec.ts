@@ -17,6 +17,25 @@ import { extentToLonLat, fromLonLat } from '@/js/geo/projection';
 import { useOfflineStore } from '@/stores/offline';
 
 vi.mock('maplibre-gl', () => import('./maplibre-mock'));
+// the camera view (its own specs: panorama-camera.spec.ts, panorama.spec.ts): what it is given, its events
+vi.mock('./CameraView.vue', async () => {
+  const { defineComponent, h } = await import('vue');
+  return {
+    // a module, as the import of a component: defineAsyncComponent takes its default
+    __esModule: true,
+    default: defineComponent({
+      name: 'CameraView',
+      props: { position: { type: Array, required: true }, lines: { type: Array, required: true } },
+      emits: ['close', 'show', 'open'],
+      setup: (props) => () =>
+        h('div', {
+          class: 'camera-view-stub',
+          'data-position': JSON.stringify(props.position),
+          'data-lines': JSON.stringify(props.lines),
+        }),
+    }),
+  };
+});
 vi.mock('@/js/apis/biodivsports-service', () => ({ default: { fetchData: vi.fn() } }));
 vi.mock('@/js/apis/respectercestproteger-service', () => ({ default: { hasArea: vi.fn(), identify: vi.fn() } }));
 // the specs don't load Font Awesome: a plain icon
@@ -2208,6 +2227,145 @@ describe('C2cMap', () => {
       await flushPromises();
       expect(button(wrapper).classes()).toContain('c2c-map-position-centred');
       wrapper.unmount();
+    });
+
+    describe('the camera view', () => {
+      const routeWithLine = {
+        document_id: 1,
+        type: 'r',
+        geometry: { geom: point(6.8, 45.9), geom_detail: line([6.8, 45.9], [6.81, 45.91]) },
+      };
+      const mountCamera = (props: Record<string, unknown> = {}) =>
+        mountMap({
+          showCenterOnGeolocation: true,
+          followPosition: true,
+          show3d: true,
+          documents: [routeWithLine],
+          ...props,
+        });
+      const cameraButton = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) =>
+        wrapper.find('.ol-control-camera button');
+      const follow = async (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) => {
+        await button(wrapper).trigger('click');
+        fix({ longitude: 6.85, latitude: 45.9 });
+        await flushPromises();
+      };
+
+      beforeEach(() => {
+        // a touch screen with a camera
+        Object.defineProperty(window, 'ontouchstart', { value: null, configurable: true });
+        Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: vi.fn() }, configurable: true });
+        localStorage.setItem('camera-view-tip', '1');
+      });
+      afterEach(() => {
+        Reflect.deleteProperty(window, 'ontouchstart');
+        Reflect.deleteProperty(navigator, 'mediaDevices');
+        localStorage.removeItem('camera-view-tip');
+      });
+
+      it('is offered while the position is followed, online, on a touch screen with a camera', async () => {
+        const { wrapper } = await mountCamera();
+        expect(cameraButton(wrapper).exists()).toBe(false);
+
+        await follow(wrapper);
+        expect(cameraButton(wrapper).exists()).toBe(true);
+
+        // no network: no terrain, no names
+        const offline = useOfflineStore();
+        offline.online = false;
+        await flushPromises();
+        expect(cameraButton(wrapper).exists()).toBe(false);
+        offline.online = true;
+        await flushPromises();
+        expect(cameraButton(wrapper).exists()).toBe(true);
+
+        // following stopped
+        await button(wrapper).trigger('click');
+        await flushPromises();
+        expect(cameraButton(wrapper).exists()).toBe(false);
+        wrapper.unmount();
+      });
+
+      it('is not offered without a camera, nor without the 3D terrain', async () => {
+        Reflect.deleteProperty(navigator, 'mediaDevices');
+        const { wrapper } = await mountCamera();
+        await follow(wrapper);
+        expect(cameraButton(wrapper).exists()).toBe(false);
+        wrapper.unmount();
+
+        Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: vi.fn() }, configurable: true });
+        const { wrapper: without3d } = await mountCamera({ show3d: false });
+        await follow(without3d);
+        expect(cameraButton(without3d).exists()).toBe(false);
+        without3d.unmount();
+      });
+
+      it('tells of it the first time, until the tip is answered', async () => {
+        localStorage.removeItem('camera-view-tip');
+        const { wrapper } = await mountCamera();
+        await follow(wrapper);
+        const tip = wrapper.find('.c2c-map-camera-tip');
+        expect(tip.text()).toContain('and draws the route');
+
+        await tip.findAll('button')[0].trigger('click');
+        expect(wrapper.find('.c2c-map-camera-tip').exists()).toBe(false);
+        expect(localStorage.getItem('camera-view-tip')).toBe('1');
+        wrapper.unmount();
+
+        const { wrapper: again } = await mountCamera();
+        await follow(again);
+        expect(cameraButton(again).exists()).toBe(true);
+        expect(again.find('.c2c-map-camera-tip').exists()).toBe(false);
+        again.unmount();
+      });
+
+      it('opens from the position followed, with the lines of the document, the position given as it moves', async () => {
+        const { wrapper } = await mountCamera();
+        await follow(wrapper);
+
+        await cameraButton(wrapper).trigger('click');
+        await flushPromises();
+        const view = () => wrapper.find('.camera-view-stub');
+        expect(JSON.parse(view().attributes('data-position')!)).toEqual([6.85, 45.9]);
+        const [[start, end]] = JSON.parse(view().attributes('data-lines')!) as [number, number][][];
+        expect(start[0]).toBeCloseTo(6.8, 6);
+        expect(end[1]).toBeCloseTo(45.91, 6);
+        // over the whole window (no Fullscreen API in jsdom)
+        expect(wrapper.classes()).toContain('c2c-map--flyover-window');
+
+        fix({ longitude: 6.86, latitude: 45.91 });
+        await flushPromises();
+        expect(JSON.parse(view().attributes('data-position')!)).toEqual([6.86, 45.91]);
+
+        wrapper.findComponent({ name: 'CameraView' }).vm.$emit('close');
+        await flushPromises();
+        expect(view().exists()).toBe(false);
+        expect(wrapper.classes()).not.toContain('c2c-map--flyover-window');
+        wrapper.unmount();
+      });
+
+      it('shows a peak on the map, no longer following the position there, or opens its page', async () => {
+        const { wrapper, map } = await mountCamera();
+        await follow(wrapper);
+        await cameraButton(wrapper).trigger('click');
+        await flushPromises();
+
+        wrapper.findComponent({ name: 'CameraView' }).vm.$emit('show', [6.9, 46]);
+        await flushPromises();
+        expect(wrapper.find('.camera-view-stub').exists()).toBe(false);
+        expect(map.cameras.at(-1)).toMatchObject({ center: [6.9, 46] });
+        expect(button(wrapper).classes()).toContain('c2c-map-position-moved');
+
+        // not followed: the router of the specs has no page of a waypoint
+        const push = vi.spyOn(wrapper.vm.$router, 'push').mockResolvedValue(undefined);
+        await cameraButton(wrapper).trigger('click');
+        await flushPromises();
+        wrapper.findComponent({ name: 'CameraView' }).vm.$emit('open', 42);
+        await flushPromises();
+        expect(push).toHaveBeenCalledWith({ name: 'waypoint', params: { id: 42 } });
+        expect(wrapper.find('.camera-view-stub').exists()).toBe(false);
+        wrapper.unmount();
+      });
     });
   });
 });
