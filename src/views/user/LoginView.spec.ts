@@ -170,6 +170,19 @@ describe('LoginView', () => {
     expect(router.currentRoute.value.path).toBe('/done');
   });
 
+  it.each(['%2F%2Fevil.example', '%2F%5Cevil.example', 'https%3A%2F%2Fevil.example'])(
+    'opens the home page once signed in, for a page of another site (%s)',
+    async (redirect) => {
+      const $user = { isLogged: false, signIn: vi.fn(() => Promise.resolve({ data: {} })) };
+      const { wrapper, router } = await mountLogin(`/auth?redirect=${redirect}`, $user);
+
+      await wrapper.findAll('form')[0].trigger('submit');
+      await flushPromises();
+
+      expect(router.currentRoute.value.path).toBe('/');
+    }
+  );
+
   describe('remember me', () => {
     // the sign in stays pending: signed in, the view leaves for the forum session (window.location), which jsdom
     // cannot do
