@@ -66,6 +66,7 @@
       </div>
 
       <query-items class="filter-section" :list-mode="listMode" @documents-load="onQueryDocumentsLoad" />
+      <hub-search-form v-if="documentType === 'route'" />
     </div>
 
     <div
@@ -165,6 +166,7 @@
 </template>
 
 <script setup lang="ts">
+import type { AxiosResponse } from 'axios';
 import { computed, defineAsyncComponent, nextTick, ref, useTemplateRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
@@ -177,12 +179,14 @@ import QueryItems from './utils/QueryItems.vue';
 import { normalizedPageQuery } from './utils/page-query';
 import { MAX_RESULTS_WIDTH, MIN_RESULTS_WIDTH, useResultsSplitter } from './utils/results-splitter';
 
+import HubSearchForm from '@/components/itinevert/HubSearchForm.vue';
 import { searchOverlayFilters } from '@/components/map/density-overlays';
 import { VIEW_URL_KEY, withoutDisplaySettings } from '@/components/map/map-url-keys';
-import type { ApiData } from '@/js/apis/BaseApi';
+import { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { ensureItinevertSearch } from '@/js/composables/itinevert-search';
 import { usePullRefresh } from '@/js/composables/pull-refresh';
 import constants from '@/js/constants';
 import bus from '@/js/event-bus';
@@ -298,20 +302,25 @@ function load() {
   }
 
   const requested = searchKey.value;
-  promise.value = (c2c as unknown as Record<string, DocumentService>)[documentType.value]
-    .getAll(searchQuery.value)
-    .then((response) => {
-      // past the last page, which happens when the map is moved to a sparser area: show the last page instead
-      const lastPageQuery = normalizedPageQuery(route, response.data.total);
-      if (lastPageQuery && searchKey.value === requested) {
-        router.replace(lastPageQuery);
-        // the route watcher will call load
-        return;
-      }
+  // the routes reachable by public transport: their search computed before the listing reads it
+  const itinevert = documentType.value === 'route' ? ensureItinevertSearch(route.query) : Promise.resolve(null);
+  const service = (c2c as unknown as Record<string, DocumentService>)[documentType.value];
+  promise.value = new ApiData(
+    itinevert.then(
+      () => new Promise<AxiosResponse>((resolve, reject) => service.getAll(searchQuery.value).then(resolve, reject))
+    )
+  ).then((response) => {
+    // past the last page, which happens when the map is moved to a sparser area: show the last page instead
+    const lastPageQuery = normalizedPageQuery(route, response.data.total);
+    if (lastPageQuery && searchKey.value === requested) {
+      router.replace(lastPageQuery);
+      // the route watcher will call load
+      return;
+    }
 
-      // the list has its height: back from a document, the router can restore the scroll position
-      bus.emit('trigger-scroll');
-    });
+    // the list has its height: back from a document, the router can restore the scroll position
+    bus.emit('trigger-scroll');
+  });
 }
 
 // as soon as another page is asked for, not once its results are loaded
