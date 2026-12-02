@@ -112,12 +112,14 @@ import { columnOf, type Peak, type SeenPeak, type SeenTrack, type Skyline } from
 import {
   askOrientationPermission,
   azimuthOfVector,
+  azimuthSpan,
   cameraFrame,
   type CameraFrame,
   compassMarks,
   compassName,
   compassOffset,
   densifyLines,
+  elevationOfVector,
   focalLength,
   offsetMetres,
   orientationQuaternion,
@@ -365,6 +367,10 @@ async function load([lon, lat]: [number, number]) {
     if (current === request) loading.value = false;
     redraw();
   }
+  // moved far meanwhile (the position is not read again while loading): from there now. Not after a failure, which
+  // waits for another move (a weak signal)
+  if (current === request && !failed.value && distanceTo([lon, lat], props.position) > RELOAD_DISTANCE)
+    void load(props.position);
 }
 
 async function placeLines(current: number) {
@@ -521,6 +527,10 @@ function ridgeCacheOf(data: CameraTerrain) {
   return ridgeCache;
 }
 
+// the azimuths of the screen either side of its middle: within the circle of its corners around the axis of the camera
+const screenSpan = (view: CameraFrame, size: Screen) =>
+  azimuthSpan(elevationOfVector(view.forward), Math.atan(Math.hypot(size.width, size.height) / 2 / size.focal));
+
 function drawRidges(context: CanvasRenderingContext2D, data: CameraTerrain, view: CameraFrame, size: Screen) {
   const { offsets, distances, next } = data.ridges;
   const cache = ridgeCacheOf(data);
@@ -528,9 +538,10 @@ function drawRidges(context: CanvasRenderingContext2D, data: CameraTerrain, view
   const drawing = ++cache.drawing;
   const columnAngle = (2 * Math.PI) / data.columns;
   const middle = azimuthOfVector(view.forward);
-  const half = Math.atan(Math.hypot(size.width, size.height) / 2 / size.focal);
-  const first = Math.floor((middle - half) / columnAngle) - 1;
-  const last = Math.ceil((middle + half) / columnAngle) + 1;
+  // the directions on the screen, wider in azimuth looking up or down (all round near the zenith or the nadir)
+  const span = screenSpan(view, size);
+  const first = Math.floor((middle - span) / columnAngle) - 1;
+  const last = Math.min(first + data.columns - 1, Math.ceil((middle + span) / columnAngle) + 1);
   const column = (n: number) => ((n % data.columns) + data.columns) % data.columns;
   for (let n = first; n <= last; n++) {
     const c = column(n);
@@ -579,7 +590,7 @@ function drawRidges(context: CanvasRenderingContext2D, data: CameraTerrain, view
 // the skyline computed, across the whole screen: what the hand lines up with the ridges (thicker meanwhile)
 function drawSkyline(context: CanvasRenderingContext2D, data: Skyline, view: CameraFrame, size: Screen) {
   const middle = azimuthOfVector(view.forward);
-  const half = Math.atan(Math.hypot(size.width, size.height) / 2 / size.focal) + 2 * SKYLINE_STEP;
+  const half = Math.min(Math.PI, screenSpan(view, size) + 2 * SKYLINE_STEP);
   const path = new Path2D();
   let open = false;
   for (let a = middle - half; a <= middle + half; a += SKYLINE_STEP) {
@@ -835,6 +846,8 @@ let moved = 0;
 let tap = false;
 // what a drag lines up: the compass (across) or the tilt (up and down), by where it first goes, not both at once
 let dragAxis: 'turn' | 'tilt' | null = null;
+// a pinch: the finger left once the other one is lifted lines up nothing, until it is lifted too
+let pinched = false;
 let [dragX, dragY] = [0, 0];
 
 // the corrections in degrees, to a tenth (a tilt is a fraction of a degree)
@@ -876,6 +889,7 @@ function onPointerCancel(event: PointerEvent) {
   pointers.delete(event.pointerId);
   pinch = 0;
   tap = false;
+  if (!pointers.size) pinched = false;
 }
 
 function onPointerMove(event: PointerEvent) {
@@ -884,6 +898,7 @@ function onPointerMove(event: PointerEvent) {
   if (!last || !canvas) return;
   pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
   if (pointers.size === 2) {
+    pinched = true;
     const [a, b] = [...pointers.values()];
     const distance = Math.hypot(a.x - b.x, a.y - b.y);
     // spread apart: the names spread too, the field narrower
@@ -894,6 +909,7 @@ function onPointerMove(event: PointerEvent) {
     pinch = distance;
     moved += 10;
   } else {
+    if (pinched) return;
     const [dx, dy] = [event.clientX - last.x, event.clientY - last.y];
     moved += Math.abs(dx) + Math.abs(dy);
     dragX += dx;
@@ -916,6 +932,7 @@ function onPointerMove(event: PointerEvent) {
 function onPointerUp(event: PointerEvent) {
   pointers.delete(event.pointerId);
   pinch = 0;
+  if (!pointers.size) pinched = false;
   if (moved > 5) {
     keepTurn();
     showCorrection();

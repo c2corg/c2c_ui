@@ -214,19 +214,19 @@ export function ridgeLines(panorama: Panorama): RidgeLines {
         if (crest(j) && Math.abs(panorama.distances[j] / panorama.distances[k] - 1) < SAME_RIDGE) following[k] = j;
     }
   }
-  // how many columns each ridge goes across: those after a crest (the last column first), those before it
-  const after = new Uint32Array(panorama.angles.length);
-  const before = new Uint32Array(panorama.angles.length);
-  for (let c = columns - 1; c >= 0; c--)
-    for (let k = panorama.offsets[c]; k < panorama.offsets[c + 1]; k++)
-      if (crest(k)) after[k] = 1 + (following[k] >= 0 && c < columns - 1 ? after[following[k]] : 0);
-  for (let c = 0; c < columns; c++)
-    for (let k = panorama.offsets[c]; k < panorama.offsets[c + 1]; k++) {
-      if (!crest(k)) continue;
-      before[k] ||= 1;
-      const j = following[k];
-      if (j >= 0 && c < columns - 1) before[j] = Math.max(before[j], before[k] + 1);
-    }
+  // how many columns each ridge goes across, round the turn (a ridge across the north is one ridge): walked from where
+  // it starts (no crest of the same ridge before it), once round at most; a ridge all round has no start
+  const count = panorama.angles.length;
+  const joined = new Uint8Array(count);
+  for (let k = 0; k < count; k++) if (following[k] >= 0) joined[following[k]] = 1;
+  const span = new Uint32Array(count);
+  const walk = (start: number) => {
+    let length = 0;
+    for (let k = start; k >= 0 && length < columns; k = following[k]) length++;
+    for (let k = start, n = 0; k >= 0 && n < length; k = following[k], n++) span[k] = Math.max(span[k], length);
+  };
+  for (let k = 0; k < count; k++) if (crest(k) && !joined[k]) walk(k);
+  for (let k = 0; k < count; k++) if (crest(k) && !span[k]) walk(k);
   // the crests of the ridges kept, and their links among them
   const crestIndex = new Int32Array(panorama.angles.length).fill(-1);
   const offsets = new Uint32Array(columns + 1);
@@ -235,7 +235,7 @@ export function ridgeLines(panorama: Panorama): RidgeLines {
   for (let c = 0; c < columns; c++) {
     offsets[c] = angles.length;
     for (let k = panorama.offsets[c]; k < panorama.offsets[c + 1]; k++) {
-      if (!crest(k) || before[k] + after[k] - 1 < RIDGE_COLUMNS) continue;
+      if (!crest(k) || span[k] < RIDGE_COLUMNS) continue;
       crestIndex[k] = angles.length;
       angles.push(panorama.angles[k]);
       distances.push(panorama.distances[k]);

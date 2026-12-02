@@ -86,6 +86,15 @@ export function tiltFrame({ forward, right, up }: CameraFrame, angle: number): C
   };
 }
 
+/**
+ * How far in azimuth, either side (radians), the directions within `radius` of a direction `pitch` above the horizontal
+ * go: `radius` level, wider looking up or down, all round (π) when the circle reaches the zenith or the nadir
+ */
+export function azimuthSpan(pitch: number, radius: number): number {
+  if (Math.abs(pitch) + radius >= Math.PI / 2) return Math.PI;
+  return Math.asin(Math.min(1, Math.sin(radius) / Math.cos(Math.abs(pitch))));
+}
+
 /** The azimuth (radians from the north, clockwise, 0 to 2π) of a vector of the earth frame */
 export const azimuthOfVector = ([e, n]: Vector) => (Math.atan2(e, n) + 2 * Math.PI) % (2 * Math.PI);
 

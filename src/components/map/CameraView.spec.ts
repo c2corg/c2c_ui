@@ -94,6 +94,27 @@ describe('CameraView', () => {
     wrapper.unmount();
   });
 
+  it('reads the terrain again from where the device moved to while it was read', async () => {
+    let finish: () => void = () => undefined;
+    client.requestSkyline.mockImplementationOnce(
+      ({ lon, lat }: { lon: number; lat: number }) =>
+        new Promise((resolve) => (finish = () => resolve(skyline(lon, lat))))
+    );
+    const wrapper = mountView();
+    await flushPromises();
+    // 600 m away while it is read: not read again meanwhile
+    const moved: [number, number] = [HERE[0], HERE[1] + north(600)];
+    await wrapper.setProps({ position: moved });
+    await flushPromises();
+    expect(client.requestSkyline).toHaveBeenCalledTimes(1);
+
+    finish();
+    await flushPromises();
+    expect(client.requestSkyline).toHaveBeenCalledTimes(2);
+    expect(client.requestSkyline.mock.calls[1][0]).toMatchObject({ lon: moved[0], lat: moved[1] });
+    wrapper.unmount();
+  });
+
   it('asks again later when the first reading failed', async () => {
     client.requestSkyline.mockRejectedValueOnce(new Error('network'));
     const wrapper = mountView();
@@ -151,6 +172,39 @@ describe('CameraView', () => {
     await again.find('.camera-view-chip').trigger('click');
     expect(again.find('.camera-view-align').text()).not.toContain('corrected');
     again.unmount();
+  });
+
+  it('lines up nothing with the finger left after a pinch', async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    const canvas = wrapper.find('.camera-view-canvas').element;
+    const pointer = (type: string, id: number, clientX: number, clientY: number) => {
+      const event = new MouseEvent(type, { clientX, clientY, bubbles: true });
+      Object.defineProperty(event, 'pointerId', { value: id });
+      canvas.dispatchEvent(event);
+    };
+    // two fingers spread apart, one lifted, the other moved down, then lifted
+    pointer('pointerdown', 1, 200, 400);
+    pointer('pointerdown', 2, 200, 500);
+    pointer('pointermove', 2, 200, 560);
+    pointer('pointermove', 1, 200, 340);
+    pointer('pointerup', 2, 200, 560);
+    pointer('pointermove', 1, 200, 380);
+    pointer('pointermove', 1, 200, 440);
+    pointer('pointerup', 1, 200, 440);
+    await flushPromises();
+    await wrapper.find('.camera-view-chip').trigger('click');
+    expect(wrapper.find('.camera-view-align').text()).not.toContain('Tilt corrected');
+
+    // a new drag with one finger lines up the tilt again
+    pointer('pointerdown', 3, 200, 400);
+    pointer('pointermove', 3, 200, 430);
+    pointer('pointermove', 3, 200, 460);
+    pointer('pointerup', 3, 200, 460);
+    await flushPromises();
+    expect(wrapper.find('.camera-view-align').text()).toContain('Tilt corrected upwards:');
+    await wrapper.find('.camera-view-align .button:not(.is-primary)').trigger('click');
+    wrapper.unmount();
   });
 
   it('keeps the compass lined up by hand for the next openings around there, not far from there', async () => {

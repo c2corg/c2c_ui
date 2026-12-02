@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   azimuthOfVector,
+  azimuthSpan,
   cameraFrame,
   compassMarks,
   compassName,
@@ -88,6 +89,19 @@ describe('panorama camera', () => {
     // behind, and at the side
     expect(project(frame, screen, Math.PI, 0)).toBeNull();
     expect(project(frame, screen, 85 * RAD, 0)).toBeNull();
+  });
+
+  it('widens the directions of the screen in azimuth looking up or down', () => {
+    expect(azimuthSpan(0, 30 * RAD) / RAD).toBeCloseTo(30);
+    expect(azimuthSpan(45 * RAD, 20 * RAD) / RAD).toBeCloseTo(Math.asin(Math.sin(20 * RAD) / Math.cos(45 * RAD)) / RAD);
+    expect(azimuthSpan(-45 * RAD, 20 * RAD)).toBeCloseTo(azimuthSpan(45 * RAD, 20 * RAD));
+    // up to the zenith: all round
+    expect(azimuthSpan(60 * RAD, 30 * RAD)).toBe(Math.PI);
+    // a point 60° up, 60° to the right, seen from a camera looking north 60° up within 40° of its axis
+    const span = azimuthSpan(60 * RAD, 40 * RAD);
+    expect(span).toBe(Math.PI);
+    const frame = tiltFrame(cameraFrame(orientationQuaternion(0, 90, 0), 0), 60 * RAD);
+    expect(project(frame, { width: 600, height: 800, focal: 600 }, 60 * RAD, 60 * RAD)).not.toBeNull();
   });
 
   it('puts many directions on the screen at once, as one by one', () => {
