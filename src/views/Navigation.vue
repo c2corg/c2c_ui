@@ -567,10 +567,11 @@ nav {
 /* Beside the large ad, the buttons wrap on two lines when they need: the search input and help under the others. Where
    their labels would wrap them on three lines, higher than the bar (a window just wide enough for the large ad, the
    side menu pinned, a long user name or translation), only their icons are left: the labels stay for screen readers,
-   and as titles under the pointer. */
-@container navigation-buttons (max-width: 32rem) {
+   and as titles under the pointer. The icons by default, the labels in the container query: browsers without
+   container queries (iOS 15) keep the layout that fits (media.css). After the search input of the wide screens, and above it (nav). */
+nav.with-ad {
   .navigation-label {
-    position: absolute !important;
+    position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
@@ -582,6 +583,29 @@ nav {
   .search-input:hover {
     width: 170px;
     margin-right: 0;
+  }
+}
+
+@container navigation-buttons (min-width: 32rem) {
+  nav.with-ad {
+    .navigation-label {
+      position: static;
+      width: auto;
+      height: auto;
+      overflow: visible;
+      clip-path: none;
+    }
+
+    /* the wider search input of the wide screens, wider still under the pointer (above) */
+    .search-input {
+      width: 250px;
+      margin-right: 50px;
+    }
+
+    .search-input:hover {
+      width: 300px;
+      margin-right: 0;
+    }
   }
 }
 
