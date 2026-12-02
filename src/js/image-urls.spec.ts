@@ -184,6 +184,14 @@ describe('getEmbeddedImageUrl', () => {
     expect(getEmbeddedImageUrl({ url: untrusted, urlProxy }, 'avif')).toBe(`${API}${urlProxy}&extension=avif`);
   });
 
+  it.each(['@evil.example/x.png', '.evil.example/x.png', '/images/proxy/1/../../users', '//evil.example/x.png'])(
+    'gives no url for an untrusted proxy %j',
+    (untrusted) => {
+      expect(getEmbeddedImageUrl({ urlProxy: untrusted })).toBe('');
+      expect(getEmbeddedImageUrl({ urlProxy: untrusted }, 'avif')).toBe('');
+    }
+  );
+
   it('falls back to the proxy when no media url is configured', () => {
     config.urls.media = '';
     expect(getEmbeddedImageUrl({ url: '/1526229189_1504164474MI.jpg', urlProxy })).toBe(`${API}${urlProxy}`);

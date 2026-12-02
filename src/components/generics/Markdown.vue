@@ -51,7 +51,8 @@ const getFontAwesomeSrc = function (prefix: string, iconeName: string) {
 
 const getEmojiSrc = function (emojiSource: string, svgName: string) {
   if (emojiSource === 'emojione') {
-    return `https://cdn.jsdelivr.net/emojione/assets/svg/${svgName}.svg`;
+    // the API gives the code points of the emoji: written otherwise, the path could leave the emoji folder
+    return /^[0-9a-f-]+$/.test(svgName) ? `https://cdn.jsdelivr.net/emojione/assets/svg/${svgName}.svg` : undefined;
   }
 
   if (emojiSource === 'c2c-activities') {
@@ -130,7 +131,10 @@ function computeEmojis(emojis: Iterable<HTMLImageElement>) {
   for (const emoji of emojis) {
     const emojiSource = emoji.attributes.getNamedItem('c2c:emoji-db')!.value;
     const svgName = emoji.attributes.getNamedItem('c2c:svg-name')!.value;
-    emoji.src = getEmojiSrc(emojiSource, svgName)!; // `${svgCdns[emojiSource]}${svgName}.svg`
+    const src = getEmojiSrc(emojiSource, svgName); // `${svgCdns[emojiSource]}${svgName}.svg`
+    if (src) {
+      emoji.src = src;
+    }
   }
 }
 

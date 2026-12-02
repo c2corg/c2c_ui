@@ -150,8 +150,14 @@ export const getEmbeddedImageUrl = function (
     }
   }
 
+  // the API gives /images/proxy/ID, with a size: written otherwise, it would point anywhere once after the API URL
+  if (!PROXY_PATH.test(urlProxy)) {
+    return '';
+  }
   return config.urls.api + urlProxy + (format ? `&extension=${format}` : '');
 };
+
+const PROXY_PATH = /^\/images\/proxy\/\d+(\?size=(SI|MI|BI))?$/;
 
 /**
  * The image document of an embedded image ([img=ID] tag cooked by the API), as the image viewer and the offline copy
