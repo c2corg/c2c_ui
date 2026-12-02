@@ -59,12 +59,14 @@ describe('Markdown', () => {
   it('shows the emojis from their folder only', async () => {
     const { wrapper } = await mountMarkdown(
       '<img c2c:role="emoji" c2c:emoji-db="emojione" c2c:svg-name="1f604">' +
-        '<img c2c:role="emoji" c2c:emoji-db="emojione" c2c:svg-name="../../evil">'
+        '<img c2c:role="emoji" c2c:emoji-db="emojione" c2c:svg-name="../../evil">' +
+        '<img c2c:role="emoji" c2c:emoji-db="emojione" c2c:svg-name="../../evil" src="https://evil.example/a.svg">'
     );
     const emojis = wrapper.findAll('img');
 
     expect(emojis[0]!.attributes('src')).toBe('https://cdn.jsdelivr.net/emojione/assets/svg/1f604.svg');
     expect(emojis[1]!.attributes('src')).toBeUndefined();
+    expect(emojis[2]!.attributes('src')).toBeUndefined();
   });
 
   it('gives the embedded images to the image viewer, and opens it on click', async () => {

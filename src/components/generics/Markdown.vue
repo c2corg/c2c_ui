@@ -134,6 +134,9 @@ function computeEmojis(emojis: Iterable<HTMLImageElement>) {
     const src = getEmojiSrc(emojiSource, svgName); // `${svgCdns[emojiSource]}${svgName}.svg`
     if (src) {
       emoji.src = src;
+    } else {
+      // no source of the HTML received either
+      emoji.removeAttribute('src');
     }
   }
 }
