@@ -146,6 +146,7 @@
     "Communication of the individual objectives and expectations, the thoughts and observations during the outing, discussions on new strategies, the way the group conducted itself and divided responsibilities, was the group used to working together, core aspirations, etc.": "Обмен целями , ожиданиями, наблюдениями, соображениями членов группы во время мероприятия. Обсуждение новых стратегий, разделение ответственностей, слаженно ли группа функционирует итп.",
     "Compare selected versions": "Сравнить с выбранной версией",
     "Compute risk": "Вычислить уровень риска",
+    "Computing the panorama": "Вычисление панорамы",
     "Conditions": "Состояние",
     "Configure activity trackers": "Настроить трекер активности",
     "Configure cookies": "Настроить cookies",
@@ -170,6 +171,7 @@
     "Danger level": "Уровень опасности",
     "Danger level from the avalanche bulletin applies to all orientations. The compass rose distinguishes the most critical sectors presenting an increased risk.": "Уровень опасности из лавинного бюллетеня распространяется на любую ориентацию. Роза ветров определяет наиболее важные сектора, представляющие повышенный риск.",
     "Data like orientation, rock type, route type (such as return trip or loop) and route configuration type (such as ridge or gully).": "Технические данные, такие как ориентация, тип скал или общая конфигурация маршрута (гребень, кулуар, стена)",
+    "Day": "День",
     "Delete": {
       "$$noContext": "Удалить",
       "yeti": "Удалить"
@@ -301,6 +303,8 @@
     },
     "More info": "Подробнее",
     "More routes are available. You can move the map, specify the name or set an activity to filter them out.": "Доступны другие маршруты. Вы можете переместить карту, ввести имя или выбрать вид активности для их отображения.",
+    "Move the map to put the point under the cross": "Передвиньте карту, чтобы поместить точку под крестик",
+    "Move the point": "Переместить точку",
     "Multi-criteria search": "Многокритериальный поиск",
     "My account": "мой аккаунт",
     "My changes": "мои вклады",
@@ -320,6 +324,7 @@
     "No result found": "Результат не найден",
     "No route right now": "В данный момент маршрут не найден",
     "No selected hazard potential. Set danger level first.": "Уровень опасности не выбран. Сначала введите уровень опасности.",
+    "No sun": "Нет солнца",
     "NoDerivatives — If you remix, transform, or build upon the material, you may not distribute the modified material.": "«Без производных» —  Если вы делаете ремиксы, трансформируете или дополняете материал, то вы не имеете права распространять измененный материал.",
     "NonCommercial — You may not use the material for commercial purposes.": "Некоммерческий — вы не можете использовать материал в коммерческих целях.",
     "Note that comments have to be transferred manually in Discourse before merging.": "Комментарии должны быть вручную загружены в Discourse перед слиянием документов.",
@@ -335,6 +340,9 @@
     "Oups! something went wrong...": "Ой! Что-то пошло не так...",
     "Our website uses cookies provided by ourselves and third parties. Some cookies are necessary for the website, while you can adjust others at any time, in particular those that allow us to understand the performance of our website and to tailor the advertising you see. You can accept or reject all, or": "Наш веб-сайт использует файлы cookie, предоставленные нами и третьими сторонами. Некоторые файлы cookie необходимы для работы веб-сайта, в то время как настройки других могут быть изменены вами в любое время, особенно тех, которые позволяют нам оценить производительность нашего веб-сайта и адаптировать показываемую вам рекламу. Вы можете принять или отклонить их все или",
     "Page not found": "Страница не найдена",
+    "Panorama": {
+      "Map controls": "Панорама"
+    },
     "Paragliding outings": "Выход с парапланом",
     "Parameters of the Digital Camera": "Параметры цифровой камеры",
     "Parent": "Родитель",
@@ -395,6 +403,8 @@
     "Save": "Сохранить",
     "Search ...": "Поиск ...",
     "Search a document to associate...": "Искать документ, с которым надо ассоциировать",
+    "See from here": "Смотреть отсюда",
+    "See from my position": "Вид с моего местоположения",
     "See more results": "Показать больше результатов",
     "Service is inactive right now": "Сервис временно недоступен",
     "Settings": "настройки",
@@ -405,7 +415,9 @@
     },
     "Statistics": "Статистика",
     "Target:": "Сохраняемый документ",
+    "The names of the summits could not be loaded": "Не удалось загрузить названия вершин",
     "The page you are looking for does not exist or is broken.": "Запрашиваемая вами страница отсутствует или не работает",
+    "The panorama could not be computed": "Не удалось вычислить панораму",
     "The “slope traveled frequently” factor is not taken into account by the application, as it is often difficult to ascertain when preparing for an outing.": "Фактор частоты прохождения склона не принят во внимание, приложением, так как его трудно оценить при подготовке маршрута",
     "There are sensitive areas on this route. Please refer to the map.": "Этот маршрутпроходит черея или находится близко с защищаемой прирдной зоной. Проконсультируйтесь с картой.",
     "This content is licensed under Creative Commons BY-NC-ND 3.0": "Данный контент распространяется под лицензией Creative Commons BY-NC-ND 3.0",
@@ -457,6 +469,7 @@
     "Zoom out": {
       "Map controls": "уменьшить"
     },
+    "Zoomed: click to go back to the whole view": "Увеличено: нажмите, чтобы вернуться к общему виду",
     "a new point on an existing line": "новый пункт на уже существующей линии",
     "access": {
       "$$noContext": "доступ к дороге / общественный транспорт",

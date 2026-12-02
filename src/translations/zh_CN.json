@@ -157,6 +157,7 @@
     "Communication of the individual objectives and expectations, the thoughts and observations during the outing, discussions on new strategies, the way the group conducted itself and divided responsibilities, was the group used to working together, core aspirations, etc.": "交流个人目标和期望，出行期间的所想和所看，关于新策略的讨论，小组自我执行和分工的方式，小组共同工作，核心愿望等。",
     "Compare selected versions": "比较选中的版本",
     "Compute risk": "计算风险",
+    "Computing the panorama": "正在计算全景",
     "Conditions": "条件",
     "Configure activity trackers": "设置活动追踪器",
     "Configure cookies": "设置 cookies",
@@ -213,6 +214,7 @@
     "Danger rating - very high": "危险等级 - 非常高",
     "Danger:": "危险:",
     "Data like orientation, rock type, route type (such as return trip or loop) and route configuration type (such as ridge or gully).": "朝向、岩石类型、路线类型(如原路返回或环线)以及线路地形类型(如山脊或冲沟)",
+    "Day": "日期",
     "Delete": {
       "$$noContext": "删除",
       "yeti": "删除"
@@ -454,6 +456,8 @@
     },
     "More info": "更多信息",
     "More routes are available. You can move the map, specify the name or set an activity to filter them out.": "更多路线可供选择。您可以移动地图、指定名称或设置活动以筛选它们。",
+    "Move the map to put the point under the cross": "移动地图，将该点置于十字下方",
+    "Move the point": "移动该点",
     "Multi-criteria search": "多条件搜索",
     "My account": "我的账号",
     "My changes": "我的贡献",
@@ -485,6 +489,7 @@
     "No result found": "没有找到结果",
     "No route right now": "目前没有路线",
     "No selected hazard potential. Set danger level first.": "没有选定的潜在危险。首先设置危险等级。",
+    "No sun": "无日照",
     "No title": "没有标题",
     "No user with this email": {
       "API message": "没有与该邮箱关联的用户"
@@ -509,6 +514,9 @@
     "Our website uses cookies provided by ourselves and third parties. Some cookies are necessary for the website, while you can adjust others at any time, in particular those that allow us to understand the performance of our website and to tailor the advertising you see. You can accept or reject all, or": "我们的网站使用我们自己和第三方提供的 cookie。 有些 cookie 是网站所必需的，而您可以随时调整其他 cookie，尤其是那些能让我们了解网站性能和为您定制所见广告的 cookie。 你可以接受或拒绝所有，或",
     "Outings statistics": "出行统计",
     "Page not found": "页面未找到",
+    "Panorama": {
+      "Map controls": "全景"
+    },
     "Paragliding outings": "滑翔伞出行记录",
     "Parameters of the Digital Camera": "数码相机的参数",
     "Parent": "父节点",
@@ -600,6 +608,8 @@
     "Save": "保存",
     "Search ...": "搜索 ...",
     "Search a document to associate...": "搜索文档进行关联",
+    "See from here": "从这里看",
+    "See from my position": "从我的位置查看",
     "See more results": "查看更多结果",
     "See other documents nearby": "查看附近其他文档",
     "See profile based on:": "查看数据图表：",
@@ -652,7 +662,9 @@
     "Thanks to the statistical cookies provided by ourselves and other companies, we can evaluate the visit on our website and know the sources of traffic. Data we obtain help us understand what visitors like and improve our website. If you reject them, we cannot improve your experience.": "由于我们自己和其他公司提供的统计 cookie，我们可以评估对我们网站的访问并了解流量来源。我们获得的数据有助于我们了解访问者的喜好并改进我们的网站。 如果您拒绝它们，我们将无法改善您的体验。",
     "The MRD method (beginner) is allowed when danger is 3 maximum. Choose another method: MRE or MRP.": "当危险等级最大为3时，允许使用MRD方法（初学者）。选择另一种方法：MRE或MRP。",
     "The hazard potential is calculated from the danger level of the avalanche bulletin. It can be fine-tuned by selecting a potential within the danger level’s corresponding range. For example: the avalanche bulletin evokes a danger 3 just after a period in danger 4. We can then indicate a hazard potential of 12 instead of 8.": "潜在危险是根据雪崩公告的危险等级计算出来的。可以通过选择危险等级对应范围内的危险高低进行微调。例如：雪崩公告在危险等级4后立即变为危险等级3。然后我们可以表明潜在危险为12而不是8。",
+    "The names of the summits could not be loaded": "无法加载山峰名称",
     "The page you are looking for does not exist or is broken.": "您查找的页面不存在或已损坏。",
+    "The panorama could not be computed": "无法计算全景",
     "The slope must be between 0 and 80 deg": "坡度必须在0到80度之间",
     "The slope must be between 50 and 3000m high": "坡高必须在50到3000米之间",
     "The “slope traveled frequently” factor is not taken into account by the application, as it is often difficult to ascertain when preparing for an outing.": "该应用没有考虑“经常经过的坡道”因素，因为在准备出行时通常很难确定。",
@@ -750,6 +762,7 @@
     "Zoom out": {
       "Map controls": "缩小"
     },
+    "Zoomed: click to go back to the whole view": "已放大：点击返回完整视图",
     "a new point on an existing line": "已有线上的新点",
     "access": {
       "$$noContext": "交通节点",
