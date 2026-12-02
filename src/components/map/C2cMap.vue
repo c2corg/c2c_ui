@@ -2664,6 +2664,8 @@ function openPanorama() {
 // or the panorama opened again
 function showFromPanorama(lonLat: [number, number]) {
   shownPeak = lonLat;
+  // the position followed would move the map back to it
+  if (followingPosition.value === 'centred') followingPosition.value = 'moved';
   closePanorama();
   centreOnPeak(lonLat);
 }

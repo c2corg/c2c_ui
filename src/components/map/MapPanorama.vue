@@ -125,8 +125,14 @@
       </button>
     </div>
 
-    <!-- a name clicked: what it is, then its page or the map (as the camera view) -->
-    <section v-if="selected" class="map-panorama-sheet" :aria-label="selected.title" @pointerdown.stop @wheel.stop>
+    <!-- a name clicked: what it is, then its page or the map (as the camera view); hidden under the point picker -->
+    <section
+      v-if="selected && !picking"
+      class="map-panorama-sheet"
+      :aria-label="selected.title"
+      @pointerdown.stop
+      @wheel.stop
+    >
       <div class="map-panorama-sheet-head">
         <span class="map-panorama-sheet-icon" aria-hidden="true">
           <icon-waypoint-type :waypoint-type="selected.type" />
