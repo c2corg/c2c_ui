@@ -304,8 +304,9 @@ function show(image: ViewerImage) {
   });
 }
 
-// The title changed here, without the edit form: offered once the image is known to be editable by the user (a
-// personal image: by its creator or a moderator), which needs the image itself (the pages give its title only)
+// The title changed here, without the edit form: offered once the image is known to be editable by the user, which
+// needs the image itself (the pages give its title only). Only by its creator (its uploader) and the moderators, even
+// a collaborative one: the others change it with its edit form (see creatorOnly in image-title)
 const editableImages = new Map<number, Promise<{ image: C2cDocument; editable: boolean } | null>>();
 const titleEditable = ref<Record<number, boolean>>({});
 const titleEdition = ref<{ documentId: number; title: string; saving: boolean } | null>(null);
@@ -315,7 +316,7 @@ function editableImage(image: ShownImage) {
   let loaded = editableImages.get(image.document_id);
   if (!loaded) {
     const lang = titleLang(image as Parameters<typeof titleLang>[0], $language.current ?? 'fr');
-    loaded = loadEditableImage(image.document_id, lang, $user).catch(() => {
+    loaded = loadEditableImage(image.document_id, lang, $user, { creatorOnly: true }).catch(() => {
       // not known (the network): asked again the next time the image is shown
       editableImages.delete(image.document_id);
       return null;
@@ -332,8 +333,8 @@ watch(
     if (!image || titleEditable.value[image.document_id] !== undefined) {
       return;
     }
-    // known from the page's image (collaborative, or a moderator): loaded only to save its title
-    const known = editableFromListing(image, $user);
+    // known from the page's image (a moderator, a protected image): loaded only to save its title
+    const known = editableFromListing(image, $user, { creatorOnly: true });
     if (known !== undefined) {
       titleEditable.value = { ...titleEditable.value, [image.document_id]: known };
     } else {
