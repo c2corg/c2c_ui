@@ -548,6 +548,59 @@ describe('CameraView', () => {
     wrapper.unmount();
   });
 
+  it('turns the screen with the device in full screen, and lets it go when closed', async () => {
+    const lock = vi.fn().mockResolvedValue(undefined);
+    const unlock = vi.fn();
+    const orientation = { angle: 0, lock, unlock, addEventListener() {}, removeEventListener() {} };
+    Object.defineProperty(screen, 'orientation', { value: orientation, configurable: true });
+    Object.defineProperty(document, 'fullscreenElement', { value: document.body, configurable: true });
+    try {
+      const wrapper = mountView();
+      await flushPromises();
+      expect(lock).toHaveBeenCalledWith('any');
+      wrapper.unmount();
+      expect(unlock).toHaveBeenCalled();
+    } finally {
+      Reflect.deleteProperty(screen, 'orientation');
+      Reflect.deleteProperty(document, 'fullscreenElement');
+    }
+  });
+
+  it('asks to turn the screen when the device is held sideways on a screen that did not turn', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      vi.stubGlobal('DeviceOrientationEvent', class {});
+      vi.stubGlobal('requestAnimationFrame', () => 1);
+      // a camera: no message of its own
+      vi.stubGlobal('navigator', {
+        ...navigator,
+        mediaDevices: { getUserMedia: () => Promise.resolve({ getTracks: () => [] }) },
+      });
+      vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+      const wrapper = mountView([HERE[0], HERE[1] + north(70_000)]);
+      await flushPromises();
+      const vm = wrapper.vm as unknown as { currentView: () => object; checkSideways: (view: object) => void };
+      const hold = async (beta: number, gamma: number) => {
+        const event = Object.assign(new Event('deviceorientationabsolute'), { alpha: 0, beta, gamma, absolute: true });
+        for (let i = 0; i < 40; i++) window.dispatchEvent(event);
+        vm.checkSideways(vm.currentView());
+        vi.advanceTimersByTime(1_000);
+        await flushPromises();
+      };
+      const asked = () => wrapper.text().includes('Turn on the rotation of the screen');
+      await hold(90, 0);
+      expect(asked()).toBe(false);
+      // held sideways, the screen upright still
+      await hold(0, -90);
+      expect(asked()).toBe(true);
+      await hold(90, 0);
+      expect(asked()).toBe(false);
+      wrapper.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   describe('keeps no correction by a gesture that lined up nothing', () => {
     const pointerOn = (wrapper: ReturnType<typeof mountView>) => {
       const canvas = wrapper.find('.camera-view-canvas').element;

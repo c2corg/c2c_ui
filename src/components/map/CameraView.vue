@@ -619,6 +619,7 @@ function draw() {
   if (!canvas || !canvas.width || !rotation) return;
   if (settle()) scheduleDraw();
   const view = currentView();
+  checkSideways(view);
   const still = !changed && drawn && dot(view.forward, drawn.forward) > STILL && dot(view.up, drawn.up) > STILL;
   // the field across the screen (the picture is cropped to cover it)
   if (!still || miniMapChanged)
@@ -1337,8 +1338,62 @@ const message = computed<{ text: string; error?: boolean } | null>(() => {
   if (cameraFailed.value) return { text: cameraFailed.value, error: true };
   if (namesFailed.value) return { text: $gettext('The names of the summits could not be loaded'), error: true };
   if (!sensed.value && !loading.value) return { text: $gettext('Waiting for the orientation of the device') };
+  if (sideways.value) return { text: $gettext('Turn on the rotation of the screen, or hold your phone upright') };
   return null;
 });
+
+// --- the screen turned with the device ---
+
+// in full screen, the screen turns with the device even when its rotation is locked (Chrome on Android): else the
+// view, drawn from the sensors, is sideways on a screen that is not, and the strip, the badges and the upright names
+// are wrong. Where it cannot (no full screen, iOS), a message asks to turn the screen
+type LockableOrientation = ScreenOrientation & { lock?: (type: string) => Promise<void>; unlock?: () => void };
+let screenLocked = false;
+function lockScreen() {
+  const orientation = screen.orientation as LockableOrientation | undefined;
+  // full screen left: unlocked with it
+  if (!document.fullscreenElement) screenLocked = false;
+  if (!document.fullscreenElement || !orientation?.lock || screenLocked) return;
+  orientation.lock('any').then(
+    () => {
+      screenLocked = true;
+      // closed meanwhile
+      if (closed) unlockScreen();
+    },
+    () => undefined
+  );
+}
+function unlockScreen() {
+  if (!screenLocked) return;
+  screenLocked = false;
+  try {
+    (screen.orientation as LockableOrientation | undefined)?.unlock?.();
+  } catch {
+    // left full screen meanwhile: unlocked with it
+  }
+}
+
+// the device held sideways on a screen that did not turn: the vertical across the screen, for a second (not while the
+// screen turns)
+const sideways = ref(false);
+let sidewaysTimer = 0;
+const SIDEWAYS = Math.sin(60 * RAD);
+const UPRIGHT = Math.sin(30 * RAD);
+function checkSideways(view: CameraFrame) {
+  // looking down or up: the vertical tells nothing
+  if (Math.abs(view.forward[2]) > 0.8) return;
+  const across = Math.abs(view.right[2]) / Math.hypot(view.right[2], view.up[2]);
+  if (across > SIDEWAYS && !sideways.value && !sidewaysTimer)
+    sidewaysTimer = window.setTimeout(() => {
+      sidewaysTimer = 0;
+      sideways.value = true;
+    }, 1_000);
+  else if (across < UPRIGHT) {
+    clearTimeout(sidewaysTimer);
+    sidewaysTimer = 0;
+    sideways.value = false;
+  }
+}
 
 let observer: ResizeObserver | null = null;
 const onScreenTurn = () => redraw();
@@ -1355,6 +1410,9 @@ onMounted(() => {
   observer = new ResizeObserver(resize);
   observer.observe(canvasElement.value!);
   screen.orientation?.addEventListener('change', onScreenTurn);
+  // the full screen asked for by the map, granted now or soon
+  lockScreen();
+  document.addEventListener('fullscreenchange', lockScreen);
   void startCamera();
   void startSensors();
   void load(props.position);
@@ -1365,6 +1423,9 @@ onBeforeUnmount(() => {
   request++;
   observer?.disconnect();
   screen.orientation?.removeEventListener('change', onScreenTurn);
+  document.removeEventListener('fullscreenchange', lockScreen);
+  unlockScreen();
+  clearTimeout(sidewaysTimer);
   window.removeEventListener('deviceorientationabsolute', onAbsolute);
   window.removeEventListener('deviceorientation', onOrientation);
   clearTimeout(sensorTimer);
