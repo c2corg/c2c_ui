@@ -1,8 +1,28 @@
 <template>
   <div class="section">
-    <h1 class="title is-1 has-text-centered">
-      <router-link :to="{ name: 'article', params: { id: 1204369 } }" v-translate>Sophie Picture Contest</router-link>
-    </h1>
+    <h1 class="title is-1 has-text-centered" v-translate>Sophie Picture Contest</h1>
+    <!-- the introduction of the article of the contests, with its links: placeholders in the message, links here -->
+    <p class="intro is-italic has-text-centered">
+      <template
+        v-for="(part, i) of messageParts(
+          $gettext(
+            '%{contests} are in memory of %{sophie}, who represents both all the friends who have died in the mountains (see also %{tribute}) and all those who keep Camptocamp alive.'
+          )
+        )"
+        :key="i"
+      >
+        <router-link v-if="part.placeholder === 'contests'" :to="{ name: 'article', params: { id: 1204369 } }">{{
+          $gettext('The Sophie Picture Contests')
+        }}</router-link>
+        <router-link v-else-if="part.placeholder === 'sophie'" :to="{ name: 'profile', params: { id: 8602 } }"
+          >Sophie Gratalon</router-link
+        >
+        <router-link v-else-if="part.placeholder === 'tribute'" :to="{ name: 'article', params: { id: 136015 } }">{{
+          $gettext('Tribute to the departed contributors')
+        }}</router-link>
+        <template v-else>{{ part.text }}</template>
+      </template>
+    </p>
     <div class="buttons is-centered">
       <router-link
         v-for="item of Object.values(years)"
@@ -81,6 +101,17 @@ import { useRoute } from 'vue-router';
 import type { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
+
+/** A translated message cut at its %{placeholders}, which the template replaces with links */
+function messageParts(message: string): { text: string; placeholder?: string }[] {
+  return message
+    .split(/(%\{\w+\})/)
+    .filter(Boolean)
+    .map((text) => {
+      const placeholder = /^%\{(\w+)\}$/.exec(text)?.[1];
+      return placeholder ? { text, placeholder } : { text };
+    });
+}
 
 type Image = { document_id: number; type?: string };
 type Winner = { title?: string; author: string; image: Image; category: string };
@@ -651,6 +682,10 @@ function onLoadBatch(batch: Association[], offset: number, load: number) {
 </script>
 
 <style scoped>
+.intro {
+  max-width: 50rem;
+  margin: 0 auto 1.5rem;
+}
 .separator {
   background-color: var(--c2c-color-base-c2c-lighter);
 }
