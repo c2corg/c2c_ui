@@ -605,6 +605,38 @@ const years: Record<number, Year> = {
   2026: {
     year: 2026,
     documentId: 1949947,
+    winners: [
+      {
+        title: 'Sur le Fil',
+        author: 'gizotso',
+        image: { document_id: 1962919 },
+        category: 'Action',
+      },
+      {
+        title: "L'orage gronde",
+        author: 'Zorglub',
+        image: { document_id: 1961869 },
+        category: 'Paysage',
+      },
+      {
+        title: 'Monsieur long nez (tour du Viso)',
+        author: 'absent',
+        image: { document_id: 1961803 },
+        category: 'Faune / Flore',
+      },
+      {
+        title: 'En route vers le Chourum Olympique',
+        author: 'AdrieD',
+        image: { document_id: 1961372 },
+        category: 'Mobilité douce',
+      },
+      {
+        title: 'Vous avez dit un peu de gaz ?',
+        author: 'Emile_Prl',
+        image: { document_id: 1951236 },
+        category: 'Prix du public',
+      },
+    ],
   },
 };
 

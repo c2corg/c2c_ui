@@ -99,10 +99,23 @@ describe('SophiePictureContestView', () => {
     expect(active.map((card) => card.text())).toEqual(['2025']);
     expect(active[0].find('img').attributes('data-id')).toBe('1820998');
 
-    const pending = wrapper.findAll('.year-card.is-pending');
-    expect(pending.map((card) => card.find('.year-card-year').text())).toEqual(['2026']);
-    expect(pending[0].find('img').exists()).toBe(false);
-    expect(pending[0].find('.year-card-pending-label').text()).toBe('In progress');
+    // the results of 2026 are out: its card shows the winning picture of the first category
+    const last = cards[cards.length - 1];
+    expect(last.text()).toBe('2026');
+    expect(last.find('img').attributes('data-id')).toBe('1962919');
+    expect(wrapper.findAll('.year-card.is-pending')).toHaveLength(0);
+  });
+
+  it('shows the 2026 winners', async () => {
+    const { wrapper } = await mountView('/sophie-picture-contest/2026');
+
+    expect(wrapper.findAll('.winner-image').map((image) => image.attributes('data-id'))).toEqual([
+      '1962919',
+      '1961869',
+      '1961803',
+      '1961372',
+      '1951236',
+    ]);
   });
 
   it('has a title without link, and the introduction of the article with its links', async () => {
