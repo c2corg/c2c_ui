@@ -39,6 +39,9 @@
 
     <div v-if="aligning" class="camera-view-card camera-view-align">
       <span class="camera-view-card-title">{{ $gettext('Line up the white line with the ridges') }}</span>
+      <span class="camera-view-card-text">
+        {{ $gettext('Drag to move it. Summits too close together or too far apart? Pinch to fit them.') }}
+      </span>
       <span v-if="correction" class="camera-view-card-text">{{ correction }}</span>
       <div class="camera-view-align-buttons">
         <button type="button" class="button is-small" @click="backToCompass">
@@ -116,6 +119,8 @@ import {
   spreadBadges,
   stackLabels,
   tiltFrame,
+  turnAbout,
+  turnBetween,
   type Vector,
   wayOut,
 } from './panorama-camera';
@@ -266,8 +271,23 @@ let handTilt = 0;
 const sensorFailed = ref('');
 const sensed = ref(false);
 
+// once lined up by hand, the gyroscope followed from the north of the compass then, no longer the compass: it drifts by
+// tens of degrees near metal, as the device turns (the gyroscope drifts by a degree or so in minutes). Chrome gives the
+// gyroscope (its north anywhere) beside the compass; on iOS, the turn of its compass no longer followed
+let gyroscope: Quaternion | null = null;
+// the turn from the gyroscope to the north of the compass, once lined up (null: the compass followed)
+let gyroscopeTurn: number | null = null;
+let byHand = false;
+
+function followGyroscope() {
+  byHand = true;
+  if (gyroscopeTurn === null && gyroscope && rotation && compass === 'absolute')
+    gyroscopeTurn = turnBetween(rotation, gyroscope);
+}
+
 function keepTurn() {
   kept = { position: props.position, turn: handTurn, tilt: handTilt };
+  followGyroscope();
 }
 
 type OrientationEvent = DeviceOrientationEvent & { webkitCompassHeading?: number };
@@ -276,7 +296,8 @@ function orient(event: OrientationEvent, source: 'absolute' | 'ios' | null) {
   if (event.alpha === null || event.beta === null || event.gamma === null) return;
   compass = source;
   rotation = smoothQuaternion(rotation, orientationQuaternion(event.alpha, event.beta, event.gamma), SMOOTHING);
-  if (source === 'ios')
+  // lined up by hand: the turn of the compass kept as it was then
+  if (source === 'ios' && !(byHand && compassTurn !== null))
     compassTurn = smoothAngle(
       compassTurn,
       compassOffset(rotation, event.webkitCompassHeading! * RAD),
@@ -299,10 +320,21 @@ function onAbsolute(event: Event) {
 }
 // Safari (its compass beside), Firefox (absolute itself), else relative to where the device was at the start
 function onOrientation(event: Event) {
-  if (absoluteSeen) return;
   const orientation = event as OrientationEvent;
+  if (absoluteSeen) {
+    if (!orientation.absolute) onGyroscope(orientation);
+    return;
+  }
   if (Number.isFinite(orientation.webkitCompassHeading)) orient(orientation, 'ios');
   else orient(orientation, orientation.absolute ? 'absolute' : null);
+}
+
+// the gyroscope beside the compass (Chrome): followed once lined up by hand
+function onGyroscope(event: OrientationEvent) {
+  if (event.alpha === null || event.beta === null || event.gamma === null) return;
+  gyroscope = smoothQuaternion(gyroscope, orientationQuaternion(event.alpha, event.beta, event.gamma), SMOOTHING);
+  if (byHand) followGyroscope();
+  if (gyroscopeTurn !== null) scheduleDraw();
 }
 
 let sensorTimer = 0;
@@ -529,8 +561,13 @@ function resize() {
   redraw();
 }
 
+// the gyroscope once lined up (Chrome), else the compass
+const deviceRotation = () => (gyroscopeTurn !== null && gyroscope ? turnAbout(gyroscopeTurn, gyroscope) : rotation!);
 const currentView = () =>
-  tiltFrame(cameraFrame(rotation!, screenAngle(), (compass === 'ios' ? (compassTurn ?? 0) : 0) + handTurn), handTilt);
+  tiltFrame(
+    cameraFrame(deviceRotation(), screenAngle(), (compass === 'ios' ? (compassTurn ?? 0) : 0) + handTurn),
+    handTilt
+  );
 
 function draw() {
   frame = 0;
@@ -1149,6 +1186,8 @@ function backToCompass() {
   handTurn = 0;
   handTilt = 0;
   kept = null;
+  byHand = false;
+  gyroscopeTurn = null;
   correction.value = '';
   aligning.value = false;
 }
@@ -1260,6 +1299,8 @@ onMounted(() => {
     handTurn = kept.turn;
     handTilt = kept.tilt;
     showCorrection();
+    // from the compass at the first readings
+    byHand = true;
   }
   resize();
   observer = new ResizeObserver(resize);
