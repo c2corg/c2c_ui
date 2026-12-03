@@ -177,6 +177,13 @@ export const useOfflineStore = defineStore('offline', () => {
 
   // The entries saved before they had owners. A device where one account only had its favourites sent: the copies are
   // that user's. Otherwise nobody's: the favourites of the device, which the next user signing in is asked about
+  // the incident reports saved with the personal information of their author, before it was left out
+  async function removePersonalData() {
+    if (await idb.removePersonalData()) {
+      await refresh();
+    }
+  }
+
   async function migrateOwners() {
     const legacy = savedDocs.value.filter((entry) => !entry.owners);
     const users = await syncedUsers();
@@ -200,6 +207,7 @@ export const useOfflineStore = defineStore('offline', () => {
 
   // no IndexedDB (a private window of an old browser): no saved documents. No Cache API: nothing to migrate or check
   const ready = refresh()
+    .then(removePersonalData)
     .then(migrateOwners)
     .then(migrateLegacy)
     .then(checkAssets)
