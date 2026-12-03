@@ -816,6 +816,8 @@ const externalLink = z.object({
   error: z.nullable(z.string()),
   // where the redirections led
   final_url: z.nullable(z.string()),
+  // by permanent redirections only (301, 308); null: not known yet (checked before the API recorded it)
+  permanent: z.nullish(z.boolean()),
   // it may be replaced by final_url in the texts (moved, or another site reviewed genuine)
   replaceable: z.nullish(z.boolean()),
   first_title: z.nullable(z.string()),

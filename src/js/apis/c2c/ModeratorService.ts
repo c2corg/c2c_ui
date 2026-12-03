@@ -160,11 +160,13 @@ export default class ModeratorService {
     return this.api.postValidated('/documents/external-links/recheck', externalLinkRecheck, { url });
   }
 
-  // the link checked again first: replaced only if still redirected permanently to newUrl, a page that answers
-  replaceExternalLink(url: string, newUrl: string) {
+  // the link checked again first: replaced only if still redirected to newUrl, a page that answers, permanently
+  // unless temporary (a temporary redirection accepted by the moderator)
+  replaceExternalLink(url: string, newUrl: string, temporary = false) {
     return this.api.postValidated('/documents/external-links/replace', externalLinkReplace, {
       url,
       new_url: newUrl,
+      temporary,
     });
   }
 

@@ -49,8 +49,9 @@
           <dt v-translate>Use the new address</dt>
           <dd v-translate>
             For a link redirected to another address: the texts of the documents get the new address, each document a
-            new version in your name (undone from its history). The link is checked again first: only a permanent
-            redirection to a page that answers is used, not a temporary one, nor one to a home or login page.
+            new version in your name (undone from its history). The link is checked again first: only a redirection to a
+            page that answers is used, not one to a home or login page. A temporary redirection is used once you confirm
+            the new address is the right one.
           </dd>
           <dt v-translate>Reviewed (genuine, trusted site)</dt>
           <dd v-translate>
@@ -206,6 +207,9 @@
             <p v-if="link.final_url" class="is-size-7 url">
               <span class="has-text-grey">→</span>
               <a :href="link.final_url" target="_blank" rel="noopener noreferrer nofollow">{{ link.final_url }}</a>
+              <span v-if="link.permanent === false" class="has-text-grey temporary-redirection" v-translate>
+                (temporary redirection)
+              </span>
             </p>
             <div
               v-if="confirming === link.url && link.final_url"
@@ -215,6 +219,14 @@
                 The texts of the documents below get the new address. Each document gets a new version in your name.
               </p>
               <p class="is-size-7 mt-1 url">{{ link.url }} → {{ link.final_url }}</p>
+              <p
+                v-if="temporaryRedirection(link)"
+                class="is-size-7 mt-1 has-text-weight-semibold replace-temporary"
+                v-translate
+              >
+                The site redirects this link temporarily only: open the new address and replace only if it is the right
+                page.
+              </p>
               <p class="is-size-7 mt-1">{{ $gettext('Documents to change:') }} {{ link.documents_count }}</p>
               <div class="buttons are-small mt-2">
                 <button
@@ -769,8 +781,6 @@ function replaceError(error: unknown): string {
   switch (description) {
     case 'the link is not redirected any more':
       return $gettext('The link is not redirected any more.');
-    case 'the link is redirected temporarily only':
-      return $gettext('The site redirects the link temporarily only: change it by hand if the new address is right.');
     case 'the new address does not answer':
       return $gettext('The new address does not answer.');
     case 'the new address is not the page any more':
@@ -788,6 +798,14 @@ function replaceError(error: unknown): string {
   }
 }
 
+// the links whose temporary redirection the API reported (checked before it recorded whether it is)
+const temporaryLinks = reactive(new Set<string>());
+
+/** Whether the replacement of a link follows a temporary redirection (confirmed by the moderator) */
+function temporaryRedirection(link: ExternalLink): boolean {
+  return link.permanent === false || temporaryLinks.has(link.url);
+}
+
 function askReplace(link: ExternalLink) {
   confirming.value = link.url;
   replaceErrors.delete(link.url);
@@ -800,7 +818,7 @@ function replaceLink(link: ExternalLink) {
   }
   busy.value = 'replace:' + link.url;
   replaceErrors.delete(link.url);
-  c2c.moderator.replaceExternalLink(link.url, newUrl).then(
+  c2c.moderator.replaceExternalLink(link.url, newUrl, temporaryRedirection(link)).then(
     ({ data }) => {
       busy.value = null;
       confirming.value = null;
@@ -819,6 +837,14 @@ function replaceLink(link: ExternalLink) {
     },
     (error: unknown) => {
       busy.value = null;
+      if (
+        apiErrors(error)[0]?.description === 'the link is redirected temporarily only' &&
+        !temporaryRedirection(link)
+      ) {
+        // a temporary redirection: replaced once the moderator confirms it again, knowing it
+        temporaryLinks.add(link.url);
+        return;
+      }
       confirming.value = null;
       replaceErrors.set(link.url, replaceError(error));
     }
