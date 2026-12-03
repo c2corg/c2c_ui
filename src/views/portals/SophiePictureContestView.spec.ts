@@ -38,6 +38,7 @@ const mountView = async (path: string) => {
         component: { render: () => null },
       },
       { path: '/articles/:id', name: 'article', component: { render: () => null } },
+      { path: '/profiles/:id', name: 'profile', component: { render: () => null } },
     ],
   });
   await router.push(path);
@@ -82,6 +83,22 @@ describe('SophiePictureContestView', () => {
           });
         }) as never
     );
+  });
+
+  it('has a title without link, and the introduction of the article with its links', async () => {
+    const { wrapper } = await mountView('/sophie-picture-contest');
+
+    expect(wrapper.find('h1').find('a').exists()).toBe(false);
+    const intro = wrapper.find('.intro');
+    expect(intro.text()).toBe(
+      'The Sophie Picture Contests are in memory of Sophie Gratalon, who represents both all the friends who have died' +
+        ' in the mountains (see also Tribute to the departed contributors) and all those who keep Camptocamp alive.'
+    );
+    expect(intro.findAll('a').map((link) => [link.text(), link.attributes('href')])).toEqual([
+      ['The Sophie Picture Contests', '/articles/1204369'],
+      ['Sophie Gratalon', '/profiles/8602'],
+      ['Tribute to the departed contributors', '/articles/136015'],
+    ]);
   });
 
   it('lists the images added to the contest of the year, oldest first', async () => {
