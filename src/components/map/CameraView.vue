@@ -1339,8 +1339,12 @@ let sidewaysTimer = 0;
 const SIDEWAYS = Math.sin(60 * RAD);
 const UPRIGHT = Math.sin(30 * RAD);
 function checkSideways(view: CameraFrame) {
-  // looking down or up: the vertical tells nothing
-  if (Math.abs(view.forward[2]) > 0.8) return;
+  // looking down or up: the vertical tells nothing, nor about the pose held until now
+  if (Math.abs(view.forward[2]) > 0.8) {
+    clearTimeout(sidewaysTimer);
+    sidewaysTimer = 0;
+    return;
+  }
   const across = Math.abs(view.right[2]) / Math.hypot(view.right[2], view.up[2]);
   if (across > SIDEWAYS && !sideways.value && !sidewaysTimer)
     sidewaysTimer = window.setTimeout(() => {

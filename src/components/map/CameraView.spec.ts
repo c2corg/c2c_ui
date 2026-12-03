@@ -512,15 +512,19 @@ describe('CameraView', () => {
       const wrapper = mountView([HERE[0], HERE[1] + north(70_000)]);
       await flushPromises();
       const vm = wrapper.vm as unknown as { currentView: () => object; checkSideways: (view: object) => void };
-      const hold = async (beta: number, gamma: number) => {
+      const hold = async (beta: number, gamma: number, time = 1_000) => {
         const event = Object.assign(new Event('deviceorientationabsolute'), { alpha: 0, beta, gamma, absolute: true });
         for (let i = 0; i < 40; i++) window.dispatchEvent(event);
         vm.checkSideways(vm.currentView());
-        vi.advanceTimersByTime(1_000);
+        vi.advanceTimersByTime(time);
         await flushPromises();
       };
       const asked = () => wrapper.text().includes('Turn on the rotation of the screen');
       await hold(90, 0);
+      expect(asked()).toBe(false);
+      // sideways for a moment only, then looking down
+      await hold(0, -90, 500);
+      await hold(0, 0);
       expect(asked()).toBe(false);
       // held sideways, the screen upright still
       await hold(0, -90);
