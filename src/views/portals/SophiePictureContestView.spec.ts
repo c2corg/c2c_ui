@@ -56,7 +56,7 @@ const mountView = async (path: string) => {
       stubs: {
         FaIcon: true,
         DocumentLink: { template: '<a><slot /></a>' },
-        Thumbnail: true,
+        Thumbnail: { props: ['img'], template: '<img :data-id="img.document_id" />' },
         LoadingNotification: true,
       },
     },
@@ -83,6 +83,26 @@ describe('SophiePictureContestView', () => {
           });
         }) as never
     );
+  });
+
+  it('shows a card for each year, with its first winning picture, or a dashed one without winner', async () => {
+    const { wrapper } = await mountView('/sophie-picture-contest/2025');
+
+    const cards = wrapper.findAll('.year-card');
+    expect(cards[0].text()).toBe('2009');
+    expect(cards[0].attributes('href')).toBe('/sophie-picture-contest/2009');
+    expect(cards[0].find('img').attributes('data-id')).toBe('189178');
+    // the frame drawn in the 2009 picture is zoomed out of the card
+    expect(cards[0].find('img').attributes('style')).toContain('--cover-zoom: 1.3');
+
+    const active = wrapper.findAll('.year-card.is-active');
+    expect(active.map((card) => card.text())).toEqual(['2025']);
+    expect(active[0].find('img').attributes('data-id')).toBe('1820998');
+
+    const pending = wrapper.findAll('.year-card.is-pending');
+    expect(pending.map((card) => card.find('.year-card-year').text())).toEqual(['2026']);
+    expect(pending[0].find('img').exists()).toBe(false);
+    expect(pending[0].find('.year-card-pending-label').text()).toBe('In progress');
   });
 
   it('has a title without link, and the introduction of the article with its links', async () => {

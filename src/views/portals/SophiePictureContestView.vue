@@ -23,17 +23,31 @@
         <template v-else>{{ part.text }}</template>
       </template>
     </p>
-    <div class="buttons is-centered">
+    <!-- each year: a card with a winning picture, or a dashed one while there is no winner yet -->
+    <nav class="year-cards">
       <router-link
         v-for="item of Object.values(years)"
         :key="item.year"
         :to="{ name: $route.name, params: { year: item.year } }"
-        class="button"
-        :class="{ 'is-primary': year === item.year }"
+        class="year-card"
+        :class="{ 'is-active': year === item.year, 'is-pending': !item.winners?.length }"
       >
-        {{ item.year }}
+        <thumbnail
+          v-if="item.winners?.length"
+          :img="item.winners[0].image"
+          size="SI"
+          alt=""
+          class="year-card-image"
+          :style="item.coverZoom ? { '--cover-zoom': item.coverZoom } : undefined"
+          loading="lazy"
+        />
+        <span v-else class="year-card-pending">
+          <fa-icon icon="camera" />
+          <span class="year-card-pending-label" v-translate>In progress</span>
+        </span>
+        <span class="year-card-year">{{ item.year }}</span>
       </router-link>
-    </div>
+    </nav>
     <div v-if="winners">
       <div class="columns is-centered is-multiline">
         <div v-for="winner of winners" :key="`${winner.image.document_id}-${winner.category}`" class="column is-4">
@@ -115,7 +129,8 @@ function messageParts(message: string): { text: string; placeholder?: string }[]
 
 type Image = { document_id: number; type?: string };
 type Winner = { title?: string; author: string; image: Image; category: string };
-type Year = { year: number; documentId: number; winners?: Winner[] };
+/** CoverZoom: zooms the picture of the year card, to hide a frame drawn in the picture */
+type Year = { year: number; documentId: number; winners?: Winner[]; coverZoom?: number };
 type Association = {
   child_document: Image;
   parent_document: Image;
@@ -137,6 +152,8 @@ const years: Record<number, Year> = {
   2009: {
     year: 2009,
     documentId: 187913,
+    // the picture has a black frame and a caption in it
+    coverZoom: 1.3,
     winners: [
       {
         title: 'Ombres et courbes sous la Pierra Menta (Beaufortain)',
@@ -682,6 +699,92 @@ function onLoadBatch(batch: Association[], offset: number, load: number) {
 </script>
 
 <style scoped>
+@import '@/assets/css/media.css';
+
+.year-cards {
+  display: grid;
+  /* 4 columns on phones, 2 rows of 9 cards on desktops */
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 8px;
+  max-width: 1000px;
+  margin: 0 auto 1.5rem;
+}
+@media screen and (--c2c-min-tablet) {
+  .year-cards {
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  }
+}
+.year-card {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--c2c-radius);
+  overflow: hidden;
+  background: var(--c2c-grey-lighter);
+  box-shadow: 0 0 0 1px var(--c2c-grey-lighter);
+  transition:
+    box-shadow 0.15s,
+    transform 0.15s;
+  :deep(picture),
+  :deep(img) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  :deep(img) {
+    transform: scale(var(--cover-zoom, 1));
+  }
+  &:hover {
+    transform: translateY(-2px);
+  }
+  &.is-active {
+    box-shadow: 0 0 0 3px var(--c2c-primary);
+  }
+}
+.year-card-year {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 14px 6px 4px;
+  color: white;
+  font-weight: bold;
+  font-size: var(--c2c-size-5);
+  text-align: center;
+  background: linear-gradient(transparent, rgb(0 0 0 / 70%));
+}
+.year-card.is-pending {
+  background: transparent;
+  box-shadow: none;
+  border: 2px dashed var(--c2c-grey-light);
+  /* the icon, the label and the year one under the other, whatever the size of the card: no year over the label */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  .year-card-year {
+    position: static;
+    padding: 0;
+    color: var(--c2c-text);
+    background: none;
+    line-height: 1.2;
+  }
+  &.is-active {
+    border-color: var(--c2c-primary);
+  }
+}
+.year-card-pending {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.2;
+  color: var(--c2c-grey);
+  font-size: var(--c2c-size-4);
+}
+.year-card-pending-label {
+  font-size: var(--c2c-size-7);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
 .intro {
   max-width: 50rem;
   margin: 0 auto 1.5rem;
