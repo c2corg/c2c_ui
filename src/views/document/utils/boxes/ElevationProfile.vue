@@ -534,15 +534,20 @@ onBeforeUnmount(() => {
 :deep(.elevation-profile-chart) {
   height: 300px; /* default height on page */
 
+  /* the axes, their ticks (currentColor in d3) and the texts follow the theme: dark text, light on the dark theme */
+  .axis {
+    color: var(--c2c-grey-darker);
+  }
+
   .axis path,
   .axis line {
     fill: none;
-    stroke: black;
+    stroke: currentColor;
     shape-rendering: crispEdges;
   }
 
   .axis .legend {
-    fill: black;
+    fill: currentColor;
   }
 
   .line {
@@ -564,6 +569,7 @@ onBeforeUnmount(() => {
 
   .bubble {
     font-size: 12px;
+    fill: var(--c2c-grey-darker);
   }
 
   .overlay {
@@ -583,7 +589,7 @@ onBeforeUnmount(() => {
   max-height: 350px;
   min-height: 200px;
   width: 100%;
-  background-color: white;
+  background-color: var(--app-surface, white);
   box-shadow: 1px -4px 5px rgb(0 0 0 / 20%);
 
   &.hidden {
@@ -601,7 +607,7 @@ onBeforeUnmount(() => {
     right: 0;
     margin: 0 auto;
     text-align: center;
-    background-color: white;
+    background-color: var(--app-surface, white);
     cursor: pointer;
     border-radius: 8px 8px 0 0;
     border: 0;
