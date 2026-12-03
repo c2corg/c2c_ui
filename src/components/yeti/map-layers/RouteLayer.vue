@@ -410,7 +410,13 @@ function addFeaturesFromGpx(gpx: string | null) {
   } catch {
     gpxFeatures = [];
   }
-  if (!gpxFeatures.length) {
+  // addFeature() keeps only the lines of 2 points or more: a file with none would clear the route and add nothing
+  const hasLine = (feature: Feature<Geometry>) => {
+    const geometry = feature.getGeometry();
+    const lines = geometry instanceof MultiLineString ? geometry.getLineStrings() : [geometry];
+    return lines.some((line) => line instanceof ol.geom.LineString && line.getCoordinates().length >= 2);
+  };
+  if (!gpxFeatures.some(hasLine)) {
     toast({ message: $gettext('No data could be extracted from GPS file'), type: 'is-danger' });
     return;
   }
