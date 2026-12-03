@@ -124,6 +124,30 @@ import constants from '@/js/constants';
 
 const PAGE_SIZE = 30;
 
+// the type of document a link shows, by the type written in it, as the API (LINK_TYPES and URL_TYPES of v6_api)
+const LINK_TYPES: Record<string, string> = {
+  areas: 'a',
+  articles: 'c',
+  books: 'b',
+  images: 'i',
+  maps: 'm',
+  outings: 'o',
+  profiles: 'u',
+  routes: 'r',
+  waypoints: 'w',
+  xreports: 'x',
+};
+// the addresses of the site have more
+const URL_TYPES: Record<string, string> = {
+  ...LINK_TYPES,
+  huts: 'w',
+  parkings: 'w',
+  products: 'w',
+  sites: 'w',
+  summits: 'w',
+  users: 'u',
+};
+
 // red: the link leads nowhere (the Restore button tells the deleted ones); yellow: the type in the text is wrong or
 // old, the API leads the link to the document of its id all the same
 const REASON_CLASSES: Record<BrokenLink['reason'], string> = {
@@ -147,6 +171,8 @@ const targetTitle = (link: BrokenLink) =>
 
 const links = ref<BrokenLink[]>([]);
 const total = ref(0);
+// the list the answers are for: a page asked before a row left the list is dropped
+let generation = 0;
 const page = shallowRef<ApiData>(load(0));
 
 const confirmation = useTemplateRef<{ show: () => void; hide: () => void }>('confirmation');
@@ -182,7 +208,11 @@ function corrected(link: BrokenLink): string {
 }
 
 function load(offset: number): ApiData {
+  const asked = generation;
   return c2c.moderator.getBrokenLinks(offset, PAGE_SIZE).then((response) => {
+    if (asked !== generation) {
+      return;
+    }
     // a restore meanwhile shifts the pages: no link twice
     const known = new Set(links.value.map(key));
     links.value.push(...response.data.links.filter((link) => !known.has(key(link))));
@@ -190,10 +220,49 @@ function load(offset: number): ApiData {
   });
 }
 
-function reload() {
-  links.value = [];
-  total.value = 0;
-  page.value = load(0);
+/** The count again, after a restore: the list stays as it is (no jump to the top) */
+function refreshTotal() {
+  const asked = generation;
+  c2c.moderator.getBrokenLinks(0, 1).then(
+    (response) => {
+      if (asked === generation) {
+        total.value = response.data.total;
+      }
+    },
+    () => undefined
+  );
+}
+
+/**
+ * After a restore: the links to the documents back taken out of the list, those of another type than written shown as
+ * wrong; the count refreshed
+ */
+function settle(entryId: number, documentId: number, documentType: string) {
+  const left = new Set<string>();
+  for (const link of links.value) {
+    if (link.deleted?.entry_id !== entryId) {
+      continue;
+    }
+    // a document deleted with the restored one: its type is not known here, the type written taken as right (a
+    // list loaded again shows it otherwise)
+    const expected = (link.is_url ? URL_TYPES : LINK_TYPES)[link.target_type];
+    if (link.target_id !== documentId || expected === documentType) {
+      left.add(key(link));
+      continue;
+    }
+    link.reason = expected ? 'wrong_type' : 'unknown_type';
+    link.target_document_type = documentType;
+    link.deleted = null;
+  }
+  if (left.size) {
+    links.value = links.value.filter((link) => !left.has(key(link)));
+    if (page.value.loading) {
+      // a page asked for before: its offset counted the rows removed, it could skip one; asked again
+      generation++;
+      page.value = load(links.value.length);
+    }
+  }
+  refreshTotal();
 }
 
 function loadMore() {
@@ -213,7 +282,7 @@ function restore() {
   restoring.value = c2c.moderator.restoreDeletedDocument(deleted.entry_id).then(() => {
     confirmation.value!.hide();
     restored.value = { document_id: deleted.document_id, document_type: deleted.document_type };
-    reload();
+    settle(deleted.entry_id, deleted.document_id, deleted.document_type);
   });
 }
 </script>
