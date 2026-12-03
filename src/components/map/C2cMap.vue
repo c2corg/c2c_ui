@@ -87,8 +87,8 @@
       <!-- the summits seen from the position followed, named over the camera (CameraView.vue, its code fetched once
            following): online, on a device with a camera -->
       <div v-if="cameraOffered" class="c2c-map-camera">
-        <div class="ol-control ol-control-camera" :title="$gettext('Name the summits with the camera')">
-          <button :aria-label="$gettext('Name the summits with the camera')" @click.stop="openCamera">
+        <div class="ol-control ol-control-camera" :title="$gettext('See the surroundings with the camera')">
+          <button :aria-label="$gettext('See the surroundings with the camera')" @click.stop="openCamera">
             <fa-icon icon="camera" />
           </button>
         </div>
