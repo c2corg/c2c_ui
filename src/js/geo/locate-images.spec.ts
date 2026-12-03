@@ -4,6 +4,7 @@ import {
   CONFIDENT_FIT,
   estimateClockShift,
   hasDefaultLocation,
+  isPhone,
   locateImages,
   positionAt,
   readTrack,
@@ -156,5 +157,50 @@ describe('locateImages', () => {
       camera_name: 'glasses',
     }));
     expect(locateImages(images, track, [outingGeom])).toEqual([null, null, null, null]);
+  });
+
+  // shot 52 minutes before starting the GPS, and during the track: an hour later, both would be within the track
+  const beforeAndDuring = (cameraName: string) =>
+    [-52, 250].map((minutes) => ({ geom: outingGeom, date_time: iso(T0 + minutes * 60), camera_name: cameraName }));
+
+  it('does not shift a camera to bring in an image shot before starting the GPS, when another camera is on time', () => {
+    // outing 1882716: the summit image of one camera was put an hour later, on the way down
+    const images = [
+      ...beforeAndDuring('Canon EOS R6'),
+      ...[110, 112].map((minutes) => ({
+        geom: outingGeom,
+        date_time: iso(T0 + minutes * 60),
+        camera_name: 'Canon PowerShot G7 X',
+      })),
+    ];
+    expect(locateImages(images, track, [outingGeom])).toEqual([
+      { geom: point(700000, 5600000), elevation: 2000 },
+      { geom: point(702500, 5600000), elevation: 2250 },
+      { geom: point(701100, 5600000), elevation: 2110 },
+      { geom: point(701120, 5600000), elevation: 2112 },
+    ]);
+  });
+
+  it('does not shift a phone to bring in an image shot before starting the GPS', () => {
+    expect(locateImages(beforeAndDuring('samsung Galaxy A54 5G'), track, [outingGeom])).toEqual([
+      { geom: point(700000, 5600000), elevation: 2000 },
+      { geom: point(702500, 5600000), elevation: 2250 },
+    ]);
+  });
+
+  it('still shifts a lone camera by the hour that brings all its images within the track', () => {
+    expect(locateImages(beforeAndDuring('Canon EOS R6'), track, [outingGeom])).toEqual([
+      { geom: point(700080, 5600000), elevation: 2008 },
+      { geom: point(703000, 5600000), elevation: 2300 },
+    ]);
+  });
+});
+
+describe('isPhone', () => {
+  it('tells the phones from the cameras by their make and model', () => {
+    const phones = ['samsung Galaxy A54 5G', 'samsung SM-A528B', 'Apple iPhone 15', 'Google Pixel 8', 'Sony XQ-DQ54'];
+    const cameras = ['Canon EOS R6', 'SONY ILCE-7M4', 'SAMSUNG NX300', 'GoPro HERO12 Black', '', null];
+    expect(phones.filter(isPhone)).toEqual(phones);
+    expect(cameras.filter(isPhone)).toEqual([]);
   });
 });
