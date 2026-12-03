@@ -45,6 +45,7 @@ import { toLonLat } from '@/js/geo/projection';
 import { formatNumber } from '@/js/length-format';
 import d3 from '@/js/libs/d3';
 import { documentProperty } from '@/js/properties';
+import { formatTimeOfDay, timeZoneOf } from '@/js/time-zone';
 
 // what the elevation profile tells the map (OlMap) and the map box (MapBox), through the event bus
 export function emitCursorEndEvent() {
@@ -128,6 +129,8 @@ let lines: number[][][] = [];
 let coords: number[][] = [];
 /** Graph data */
 let data: Point[] = [];
+/** The time zone of the place of the document, for the times of day: local time while unknown */
+let timeZone: string | null = null;
 let margin = { top: 0, right: 0, bottom: 0, left: 0 };
 // d3 selections, scales, axes and line generators (d3 is untyped)
 let svg: any = null;
@@ -188,6 +191,9 @@ function computeCoords() {
   }
 
   timeAvailable.value = coords.every((coord) => coord.length > 3);
+  if (timeAvailable.value) {
+    void timeZoneOf(props.document.geometry!.geom).then((zone) => (timeZone = zone));
+  }
   hasData.value = true;
   emit('has-data');
 }
@@ -441,7 +447,6 @@ function setCursor(mouseMoveEvent: MouseEvent) {
 
   const formatDistance = (km: number) =>
     formatNumber(km, $language?.current, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const formatDate = d3.timeFormat('%H:%M');
   const formatMinutes = d3.format('02d');
   const formatElevation = (m: number) => formatNumber(m, $language?.current);
 
@@ -482,7 +487,7 @@ function setCursor(mouseMoveEvent: MouseEvent) {
     bubble2.text(
       i18n_.time +
         ' ' +
-        formatDate(d.date) +
+        formatTimeOfDay(d.date!, $language?.current ?? 'en', timeZone) +
         ' / ' +
         i18n_.duration +
         ' ' +

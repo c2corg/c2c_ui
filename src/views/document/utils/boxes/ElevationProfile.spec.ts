@@ -98,9 +98,9 @@ describe('ElevationProfile', () => {
       ],
     });
 
-  const mountProfile = (geom_detail: string) =>
+  const mountProfile = (geom_detail: string, geom?: string) =>
     mount(ElevationProfile, {
-      props: { document: { type: 'o', geometry: { geom_detail } } },
+      props: { document: { type: 'o', geometry: { geom_detail, geom } } },
       attachTo: document.body,
       global: {
         directives: { translate: {} },
@@ -127,6 +127,36 @@ describe('ElevationProfile', () => {
     });
     expect(wrapper.findAll('input[type=radio]')).toHaveLength(2);
     wrapper.unmount();
+    vi.unstubAllGlobals();
+  });
+
+  it('gives the times of day in the time zone of the outing, with its offset when it is not the local one', async () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+      }
+    );
+    const timezone = process.env.TZ;
+    process.env.TZ = 'Europe/Paris';
+    // in Quebec, UTC−4 on 2020-09-13 (1600000000 = 12:26:40 UTC), read in France; no language: English
+    const wrapper = mountProfile(track(), JSON.stringify({ type: 'Point', coordinates: [-8015003, 5860000] }));
+    await vi.waitFor(() => expect(wrapper.find('.elevation-profile-chart rect.overlay').exists()).toBe(true), {
+      timeout: 10000,
+    });
+    await wrapper.find('input[value=time]').setValue();
+
+    await vi.waitFor(() => {
+      wrapper.find('rect.overlay').element.dispatchEvent(new MouseEvent('mousemove'));
+      expect(wrapper.findAll('text.bubble')[1]!.text()).toContain('Time 08:26 GMT-4');
+    });
+
+    wrapper.unmount();
+    process.env.TZ = timezone;
+    if (timezone === undefined) {
+      delete process.env.TZ;
+    }
     vi.unstubAllGlobals();
   });
 
