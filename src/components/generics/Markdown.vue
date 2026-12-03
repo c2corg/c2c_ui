@@ -51,7 +51,8 @@ const getFontAwesomeSrc = function (prefix: string, iconeName: string) {
 
 const getEmojiSrc = function (emojiSource: string, svgName: string) {
   if (emojiSource === 'emojione') {
-    return `https://cdn.jsdelivr.net/emojione/assets/svg/${svgName}.svg`;
+    // the API gives the code points of the emoji: written otherwise, the path could leave the emoji folder
+    return /^[0-9a-f-]+$/.test(svgName) ? `https://cdn.jsdelivr.net/emojione/assets/svg/${svgName}.svg` : undefined;
   }
 
   if (emojiSource === 'c2c-activities') {
@@ -130,7 +131,13 @@ function computeEmojis(emojis: Iterable<HTMLImageElement>) {
   for (const emoji of emojis) {
     const emojiSource = emoji.attributes.getNamedItem('c2c:emoji-db')!.value;
     const svgName = emoji.attributes.getNamedItem('c2c:svg-name')!.value;
-    emoji.src = getEmojiSrc(emojiSource, svgName)!; // `${svgCdns[emojiSource]}${svgName}.svg`
+    const src = getEmojiSrc(emojiSource, svgName); // `${svgCdns[emojiSource]}${svgName}.svg`
+    if (src) {
+      emoji.src = src;
+    } else {
+      // no source of the HTML received either
+      emoji.removeAttribute('src');
+    }
   }
 }
 
@@ -248,15 +255,23 @@ function computeAnchors(anchors: Iterable<HTMLAnchorElement>) {
   for (const anchor of anchors) {
     const attribute = (name: string) => anchor.attributes.getNamedItem(name)?.value;
 
-    const { fullPath, href } = router.resolve({
-      name: attribute('c2c:document-type')!.slice(0, -1),
-      params: {
-        id: parseInt(attribute('c2c:document-id')!, 10),
-        lang: attribute('c2c:lang'),
-        title: attribute('c2c:slug'),
-      },
-      hash: attribute('c2c:anchor') ? '#' + attribute('c2c:anchor') : undefined,
-    });
+    let resolved: ReturnType<typeof router.resolve>;
+    try {
+      resolved = router.resolve({
+        name: attribute('c2c:document-type')!.slice(0, -1),
+        params: {
+          id: parseInt(attribute('c2c:document-id')!, 10),
+          lang: attribute('c2c:lang'),
+          title: attribute('c2c:slug'),
+        },
+        hash: attribute('c2c:anchor') ? '#' + attribute('c2c:anchor') : undefined,
+      });
+    } catch {
+      // a type the site does not know ([[parkings/12|…]] of v5, a typo) and an id the API did not find: no page to
+      // lead to, the next links are built all the same
+      continue;
+    }
+    const { fullPath, href } = resolved;
 
     anchor.href = href;
     anchor.addEventListener('click', (e) => {

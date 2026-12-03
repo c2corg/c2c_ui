@@ -43,7 +43,12 @@
           />
         </div>
       </dropdown-button>
-      <dropdown-button key="multi-search" class="query-item-component is-hidden-tablet">
+      <!-- only the lists with association filters have one: else its menu would open empty -->
+      <dropdown-button
+        v-if="associations.length !== 0"
+        key="multi-search"
+        class="query-item-component is-hidden-tablet"
+      >
         <template #button>
           <span class="button is-size-7-mobile">
             <fa-icon :icon="categoryIcon['MultiSearch']" />
@@ -99,7 +104,7 @@ const documentsCache: Record<string, CachedDocument> = {};
 </script>
 
 <script setup lang="ts">
-import { computed, ref, useTemplateRef, watch } from 'vue';
+import { computed, reactive, ref, useTemplateRef, watch } from 'vue';
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router';
 
 import AssociationQueryItem from './AssociationQueryItem.vue';
@@ -165,7 +170,7 @@ const tags = ref<CachedDocument[]>([]);
 
 const associations = computed(() => {
   if (documentType.value === 'outing') {
-    return ['area', 'route', 'waypoint', 'profile'];
+    return ['area', 'route', 'waypoint', 'profile', 'article'];
   }
 
   if (documentType.value === 'route') {
@@ -261,10 +266,13 @@ function getDocument(documentType: string, documentId: number) {
   const key = `${documentType}#${documentId}`;
 
   if (documentsCache[key] === undefined) {
-    documentsCache[key] = {
+    // reactive: the tags show the title as soon as the document is loaded, not only when the page is displayed again
+    documentsCache[key] = reactive({
       document_id: documentId,
+      // the type is needed to remove the tag before the document is loaded
+      type: constants.objectDefinitions[documentType].letter,
       loading: true,
-    };
+    });
 
     (c2c as unknown as Record<string, DocumentService>)[documentType].get(documentId).then((response) => {
       documentsCache[key].loading = false;
@@ -359,14 +367,6 @@ watch(() => JSON.stringify([route.path, withoutDisplaySettings(route.query), rou
 @media screen and (--c2c-max-tablet) {
   .query-item-component {
     margin-right: 0.25em;
-  }
-
-  .query-items-filters {
-    position: relative; /* important, to force drop down on the left */
-  }
-
-  .dropdown {
-    position: unset; /* important, to force drop down on the left */
   }
 }
 </style>

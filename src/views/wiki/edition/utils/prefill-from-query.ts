@@ -19,7 +19,9 @@ const SKIPPED_TYPES = ['document', 'dates', 'Array'];
 const SKIPPED_FIELDS = ['lang'];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
+/** Fills the document from the query; returns the names of the fields it filled */
 export function prefillFromQuery(document: C2cDocument, fields: Record<string, Field>, query: LocationQuery) {
+  const filled: string[] = [];
   for (const field of Object.values(fields)) {
     const text = queryText(query, field.name);
     if (text === undefined || SKIPPED_FIELDS.includes(field.name)) {
@@ -34,10 +36,13 @@ export function prefillFromQuery(document: C2cDocument, fields: Record<string, F
 
     if (field.parent === 'document') {
       document[field.name] = value;
+      filled.push(field.name);
     } else if (field.parent === 'locales' && document.locales?.[0]) {
       (document.locales[0] as Record<string, unknown>)[field.name] = value;
+      filled.push(field.name);
     }
   }
+  return filled;
 }
 
 /** The value of a field from the text of its query parameter, or undefined when it does not fit the field */

@@ -6,6 +6,7 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 import LoginView from './LoginView.vue';
 
 import c2c from '@/js/apis/c2c';
+import * as toasts from '@/js/toast';
 
 // the names of the fields focused
 const focused: string[] = [];
@@ -100,6 +101,20 @@ describe('LoginView', () => {
     expect(focused).toEqual(['password', 'username']);
   });
 
+  it('does not say whether an account uses the address of a reset request', async () => {
+    vi.spyOn(c2c.userProfile, 'requestPasswordChange').mockResolvedValue({ data: {} } as never);
+    const toast = vi.spyOn(toasts, 'toast').mockImplementation(() => undefined as never);
+    const { wrapper } = await mountLogin('/auth');
+
+    await wrapper.findAll('form')[2].trigger('submit');
+    await flushPromises();
+
+    expect(c2c.userProfile.requestPasswordChange).toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'If an account uses this address, an email has been sent to it.' })
+    );
+  });
+
   describe('new password', () => {
     // the answer of the API to a password change, as BaseApi's ApiData gives it: then() and catch() return itself
     // (the request is made when the view chains its callbacks: a rejection made sooner would be unhandled)
@@ -169,6 +184,19 @@ describe('LoginView', () => {
 
     expect(router.currentRoute.value.path).toBe('/done');
   });
+
+  it.each(['%2F%2Fevil.example', '%2F%5Cevil.example', 'https%3A%2F%2Fevil.example'])(
+    'opens the home page once signed in, for a page of another site (%s)',
+    async (redirect) => {
+      const $user = { isLogged: false, signIn: vi.fn(() => Promise.resolve({ data: {} })) };
+      const { wrapper, router } = await mountLogin(`/auth?redirect=${redirect}`, $user);
+
+      await wrapper.findAll('form')[0].trigger('submit');
+      await flushPromises();
+
+      expect(router.currentRoute.value.path).toBe('/');
+    }
+  );
 
   describe('remember me', () => {
     // the sign in stays pending: signed in, the view leaves for the forum session (window.location), which jsdom

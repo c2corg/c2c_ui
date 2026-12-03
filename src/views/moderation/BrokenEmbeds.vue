@@ -25,7 +25,7 @@
           <p>
             <icon-document :document-type="letterToDocumentType[embed.document_type]" fixed-width />
             <router-link :to="documentRoute(embed.document_type, embed.document_id, embed.langs[0])">
-              {{ embed.title || '#' + embed.document_id }}
+              {{ titleOf(embed) }}
             </router-link>
             <span v-for="lang of embed.langs" :key="lang" class="tag is-light ml-1">{{ lang }}</span>
           </p>
@@ -115,7 +115,7 @@
 <script setup lang="ts">
 import { ref, shallowRef, useTemplateRef } from 'vue';
 
-import { daysLeft, documentRoute } from './deleted-documents';
+import { daysLeft, documentRoute, documentTitle, type ListedDocument } from './deleted-documents';
 
 import type { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';
@@ -125,15 +125,17 @@ import constants from '@/js/constants';
 
 const PAGE_SIZE = 30;
 
-// red: restorable, before its purge; grey: gone, only an edit of the text helps; orange: a wrong id in the text
+// red: the image shows nowhere (the Restore button tells the deleted ones); yellow: a wrong id in the text
 const REASON_CLASSES: Record<BrokenEmbed['reason'], string> = {
   deleted: 'is-danger is-light',
-  missing: '',
+  missing: 'is-danger is-light',
   not_image: 'is-warning is-light',
 };
 
-const { $gettext } = useGlobalProperties();
+const { $gettext, $documentUtils } = useGlobalProperties();
 const { letterToDocumentType } = constants;
+
+const titleOf = (doc: ListedDocument) => documentTitle($documentUtils, doc);
 
 const embeds = ref<BrokenEmbed[]>([]);
 const total = ref(0);

@@ -90,6 +90,7 @@ import yetixEvents from '@/components/yeti/yetix-events';
 import type { BulletinMountain } from '@/components/yeti/yetix-types';
 import avalancheBulletins from '@/js/apis/avalanche-bulletin-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { httpUrl } from '@/js/http-url';
 import ol from '@/js/libs/ol';
 
 const Yetix = useYetixStore();
@@ -330,13 +331,16 @@ const overlayOrientationsComment = computed(() => overlayData.value.orientations
 const overlayRegionId = computed(() => overlayData.value.regionId);
 
 const overlayUrls = computed(() => {
+  // the addresses of the data: http(s) ones only
+  const dataUrls = overlayData.value.urls.map((url) => ({ ...url, url: httpUrl(url.url) }));
   if (!overlayRegionId.value?.startsWith('FR-')) {
-    return overlayData.value.urls;
+    return dataUrls;
   }
-  // the official PDF through the c2c API, instead of the page of metaskirando (gone after 2026-12-16)
+  // the official PDF through the c2c API (relative with the dev proxy), instead of the page of metaskirando (gone after
+  // 2026-12-16)
   return [
     { title: 'Météo-France', url: avalancheBulletins.pdfUrl(overlayRegionId.value) },
-    ...overlayData.value.urls.filter((url) => !url.url.includes('metaskirando')),
+    ...dataUrls.filter((url) => !url.url?.includes('metaskirando')),
   ];
 });
 

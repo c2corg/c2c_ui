@@ -72,21 +72,23 @@ describe('the edition map', () => {
     const pt = (tag: string, lat: number, lon: number) => `<${tag} lat="${lat}" lon="${lon}"><ele>1000</ele></${tag}>`;
     const segment = (lat: number) => `<trkseg>${pt('trkpt', lat, 6.8)}${pt('trkpt', lat + 0.01, 6.81)}</trkseg>`;
 
-    const readFile = async (file: string, type = 'o', dateStart?: string) => {
+    const readFile = async (file: string, type = 'o') => {
       const editedDocument = reactive({
         type,
-        date_start: dateStart,
+        date_start: undefined as string | undefined,
         geometry: { geom: null, geom_detail: null } as Record<string, unknown>,
       });
       const { wrapper, vm } = await mountMap({ editedDocument, geomDetailEditable: true });
 
       vm.setDocumentGeometryFromGeoFile(file);
+      const times = wrapper.emitted('track')?.[0]?.[0];
 
       wrapper.unmount();
       const parse = <T>(value: unknown) =>
         value ? (JSON.parse(value as string) as { type: string; coordinates: T }) : null;
       return {
-        dateStart: editedDocument.date_start,
+        // the times of the track read, for the outing days
+        times,
         geom: parse<number[]>(editedDocument.geometry.geom),
         // a LineString (number[][]) for a GPX route
         geomDetail: parse<number[][][]>(editedDocument.geometry.geom_detail),
@@ -177,36 +179,35 @@ describe('the edition map', () => {
       });
     });
 
-    describe('the outing date', () => {
+    describe('the times of the track, for the outing days', () => {
       const timedTrack = (lat: number, day: string) =>
         `<trk><trkseg><trkpt lat="${lat}" lon="6.8"><ele>1000</ele><time>${day}T12:00:00Z</time></trkpt>
         <trkpt lat="${lat + 0.01}" lon="6.81"><ele>1100</ele><time>${day}T13:00:00Z</time></trkpt></trkseg></trk>`;
 
-      it('is read from the first timed track, when another track has no times', async () => {
-        const { dateStart, geomDetail } = await readFile(
+      it('are read from the timed tracks, when another track has no times', async () => {
+        const { times, geomDetail } = await readFile(
           gpx(`<trk>${segment(45.8)}</trk>${timedTrack(45.9, '2026-01-01')}${timedTrack(46.1, '2026-02-01')}`)
         );
 
-        // the merged track has no times (the first track has none): the date still comes from the tracks
+        // the merged track has no times (the first track has none): they still come from the tracks
         expect(geomDetail!.coordinates.flat().every((coord) => coord.length === 3)).toBe(true);
-        // the specs' $dateUtils.toLocalizedString gives the date back as is
-        expect(dateStart).toEqual(new Date('2026-01-01T12:00:00Z'));
+        expect(times).toEqual({ start: Date.parse('2026-01-01T12:00:00Z'), end: Date.parse('2026-02-01T13:00:00Z') });
       });
 
-      it('is read from the earliest track, when the tracks of the file are not in order', async () => {
-        const { dateStart } = await readFile(gpx(`${timedTrack(46.1, '2026-02-01')}${timedTrack(45.9, '2026-01-01')}`));
+      it('start with the earliest track and end with the latest, when the tracks of the file are not in order', async () => {
+        const { times } = await readFile(gpx(`${timedTrack(46.1, '2026-02-01')}${timedTrack(45.9, '2026-01-01')}`));
 
-        expect(dateStart).toEqual(new Date('2026-01-01T12:00:00Z'));
+        expect(times).toEqual({ start: Date.parse('2026-01-01T12:00:00Z'), end: Date.parse('2026-02-01T13:00:00Z') });
       });
 
-      it('is not set when no track has times', async () => {
-        const { dateStart } = await readFile(gpx(`<trk>${segment(45.9)}</trk><trk>${segment(46.1)}</trk>`));
+      it('are none when no track has times', async () => {
+        const { times } = await readFile(gpx(`<trk>${segment(45.9)}</trk><trk>${segment(46.1)}</trk>`));
 
-        expect(dateStart).toBeUndefined();
+        expect(times).toEqual({});
       });
 
       // the text of a GPS file given in the url of the form (#geom=): a GeoJSON in degrees, its times in seconds
-      it('is read from the times of a GeoJSON track', async () => {
+      it('are read from a GeoJSON track, its times in seconds', async () => {
         const track = JSON.stringify({
           type: 'LineString',
           coordinates: [
@@ -215,16 +216,10 @@ describe('the edition map', () => {
           ],
         });
 
-        const { dateStart, geomDetail } = await readFile(track);
+        const { times, geomDetail } = await readFile(track);
 
         expect(geomDetail!.type).toBe('LineString');
-        expect(dateStart).toEqual(new Date(1792825200 * 1000));
-      });
-
-      it('is kept when the outing already has one (the date given in the url)', async () => {
-        const { dateStart } = await readFile(gpx(timedTrack(45.9, '2026-01-01')), 'o', '2026-11-26');
-
-        expect(dateStart).toBe('2026-11-26');
+        expect(times).toEqual({ start: 1792825200 * 1000, end: 1792828800 * 1000 });
       });
     });
 

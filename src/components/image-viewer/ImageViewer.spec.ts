@@ -31,6 +31,31 @@ const config = vi.hoisted(() => ({
 }));
 vi.mock('@/js/config', () => ({ default: config }));
 
+// the image as its edit form gets it, and its save: the API is not called
+const imageTitle = vi.hoisted(() => ({
+  loadEditableImage: vi.fn(),
+  saveImageTitle: vi.fn(),
+}));
+vi.mock('@/js/image-title', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...imageTitle,
+}));
+vi.mock('@/js/toast', () => ({ toast: vi.fn() }));
+
+// the vertical swipe that closes the viewer, as ZingTouch reports it: jsdom has no touch gestures
+const zingTouch = vi.hoisted(() => ({ swipe: null as ((event: unknown) => void) | null }));
+vi.mock('zingtouch', () => ({
+  default: {
+    Region: class {
+      bind(_element: Element, _gesture: string, handler: (event: unknown) => void) {
+        zingTouch.swipe = handler;
+      }
+      unbind() {}
+    },
+  },
+}));
+const swipe = (currentDirection: number) => zingTouch.swipe!({ detail: { data: [{ currentDirection }] } });
+
 // one router for all the tests: a router listens to the history for good
 const router = createRouter({
   history: createWebHistory(),
@@ -55,6 +80,7 @@ type SwiperElement = HTMLElement & {
   swiper: {
     params: { keyboard: { enabled: boolean }; zoom: { enabled: boolean } };
     slideTo(index: number, speed: number): void;
+    zoom: { scale: number };
     emit(event: string, ...args: unknown[]): void;
   };
 };
@@ -63,7 +89,10 @@ type SwiperElement = HTMLElement & {
 // a page of its own for each test
 let page = 0;
 
-async function showViewer({ isMobile = false, shown = image(2) as ViewerImage } = {}) {
+type User = { isLogged: boolean; isModerator: boolean; id: number | null };
+const loggedOut: User = { isLogged: false, isModerator: false, id: null };
+
+async function showViewer({ isMobile = false, shown = image(2) as ViewerImage, user = loggedOut } = {}) {
   await router.push(`/articles/${++page}`);
   const wrapper = mount(ImageViewer, {
     attachTo: document.body,
@@ -75,7 +104,14 @@ async function showViewer({ isMobile = false, shown = image(2) as ViewerImage } 
         FaIcon: true,
         ImageInfo: { template: '<div />', methods: { hide() {}, toggle() {} } },
       },
-      config: { globalProperties: { $screen: { isMobile } } as never },
+      config: {
+        globalProperties: {
+          $screen: { isMobile },
+          $user: user,
+          $language: { current: 'fr' },
+          $gettext: (text: string) => text,
+        } as never,
+      },
     },
   });
   const viewer = wrapper.vm as unknown as ImageViewerApi;
@@ -118,6 +154,30 @@ describe('ImageViewer', () => {
     await flushPromises();
 
     expect(wrapper.find('.image-viewer').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('closes on a vertical swipe', async () => {
+    const { wrapper } = await showViewer();
+
+    const back = popstate();
+    swipe(90);
+    await back;
+    await flushPromises();
+
+    expect(wrapper.find('.image-viewer').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('stays open on a vertical swipe that pans a zoomed image', async () => {
+    const { wrapper, swiperElement } = await showViewer();
+    swiperElement.swiper.zoom.scale = 2;
+
+    swipe(90);
+    swipe(270);
+    await flushPromises();
+
+    expect(wrapper.find('.image-viewer').exists()).toBe(true);
     wrapper.unmount();
   });
 
@@ -365,5 +425,181 @@ describe('ImageViewer', () => {
     img.dispatchEvent(new Event('error'));
     expect(img.getAttribute('src')).toBe('https://media.example.org/1588000000_2MI.jpg');
     wrapper.unmount();
+  });
+
+  describe('title', () => {
+    const user: User = { isLogged: true, isModerator: false, id: 7 };
+
+    it('is not offered to change when logged out', async () => {
+      imageTitle.loadEditableImage.mockClear();
+      const { wrapper } = await showViewer();
+      expect(wrapper.find('.image-viewer-edit-title').exists()).toBe(false);
+      expect(imageTitle.loadEditableImage).not.toHaveBeenCalled();
+      wrapper.unmount();
+    });
+
+    it('is not offered to change when the user may not edit the image', async () => {
+      imageTitle.loadEditableImage.mockResolvedValue({ image: {}, editable: false });
+      const { wrapper } = await showViewer({ user, shown: image(30) });
+      await flushPromises();
+      expect(wrapper.find('.image-viewer-edit-title').exists()).toBe(false);
+      wrapper.unmount();
+    });
+
+    it('is changed in the viewer, and in the page', async () => {
+      const loaded = { document_id: 31, locales: [{ lang: 'fr', title: 'image 31' }] };
+      imageTitle.loadEditableImage.mockResolvedValue({ image: loaded, editable: true });
+      imageTitle.saveImageTitle.mockResolvedValue(undefined);
+      const shown = image(31);
+      const { wrapper } = await showViewer({ user, shown });
+      await flushPromises();
+      expect(imageTitle.loadEditableImage).toHaveBeenCalledWith(31, 'fr', user, { creatorOnly: true });
+
+      await wrapper.find('.image-viewer-edit-title').trigger('click');
+      const input = wrapper.find<HTMLInputElement>('.image-viewer-title-form input');
+      expect(input.element.value).toBe('image 31');
+      await input.setValue('  Sunrise on the ridge ');
+      await wrapper.find('.image-viewer-title-form').trigger('submit');
+      await flushPromises();
+
+      expect(imageTitle.saveImageTitle).toHaveBeenCalledWith(loaded, 'Sunrise on the ridge', expect.any(String));
+      expect(wrapper.find('.image-viewer-title-form').exists()).toBe(false);
+      expect(wrapper.find('.image-viewer-title').text()).toContain('Sunrise on the ridge');
+      // the locale of the page's image
+      expect(shown.locales[0].title).toBe('Sunrise on the ridge');
+      wrapper.unmount();
+    });
+
+    it('offers to add a title to an untitled image, with words by the icon', async () => {
+      const shown = { ...image(36), locales: [{ title: null }], image_type: 'collaborative' } as ViewerImage;
+      const { wrapper } = await showViewer({ user, shown });
+      await flushPromises();
+      const button = wrapper.find('.image-viewer-edit-title');
+      expect(button.attributes('aria-label')).toBe('Add a title');
+      expect(button.find('.image-viewer-add-title').text()).toBe('Add a title');
+      wrapper.unmount();
+    });
+
+    it('marks the title of an untitled image, hidden with the buttons, and not the one being added', async () => {
+      const shown = { ...image(38), locales: [{ title: null }], image_type: 'collaborative' } as ViewerImage;
+      const { wrapper } = await showViewer({ user, shown });
+      await flushPromises();
+      expect(wrapper.find('.image-viewer-title').classes()).toContain('is-untitled');
+      await wrapper.find('.image-viewer-edit-title').trigger('click');
+      expect(wrapper.find('.image-viewer-title').classes()).not.toContain('is-untitled');
+      wrapper.unmount();
+    });
+
+    it('does not mark a title as untitled', async () => {
+      const { wrapper } = await showViewer({
+        user,
+        shown: { ...image(39), image_type: 'collaborative' } as ViewerImage,
+      });
+      await flushPromises();
+      expect(wrapper.find('.image-viewer-title').classes()).not.toContain('is-untitled');
+      wrapper.unmount();
+    });
+
+    it('shows only the icon by a title', async () => {
+      const { wrapper } = await showViewer({
+        user,
+        shown: { ...image(37), image_type: 'collaborative' } as ViewerImage,
+      });
+      await flushPromises();
+      const button = wrapper.find('.image-viewer-edit-title');
+      expect(button.attributes('aria-label')).toBe('Change the title');
+      expect(button.find('.image-viewer-add-title').exists()).toBe(false);
+      wrapper.unmount();
+    });
+
+    it('is offered on a collaborative image to its uploader only, not to the other users', async () => {
+      for (const [id, editable] of [
+        [40, true],
+        [41, false],
+      ] as const) {
+        imageTitle.loadEditableImage.mockReset();
+        imageTitle.loadEditableImage.mockResolvedValue({ image: {}, editable });
+        const { wrapper } = await showViewer({
+          user,
+          shown: { ...image(id), image_type: 'collaborative' } as ViewerImage,
+        });
+        await flushPromises();
+        // its uploader is in the image only
+        expect(imageTitle.loadEditableImage).toHaveBeenCalledWith(id, 'fr', user, { creatorOnly: true });
+        expect(wrapper.find('.image-viewer-edit-title').exists()).toBe(editable);
+        // the edit form stays offered
+        expect(wrapper.findComponent({ name: 'EditLink' }).exists()).toBe(true);
+        wrapper.unmount();
+      }
+    });
+
+    it('is offered on a collaborative image to a moderator without loading it first', async () => {
+      imageTitle.loadEditableImage.mockReset();
+      imageTitle.loadEditableImage.mockResolvedValue({ image: {}, editable: true });
+      const moderator: User = { ...user, isModerator: true };
+      const { wrapper } = await showViewer({
+        user: moderator,
+        shown: { ...image(33), image_type: 'collaborative' } as ViewerImage,
+      });
+      await flushPromises();
+
+      expect(wrapper.find('.image-viewer-edit-title').exists()).toBe(true);
+      expect(imageTitle.loadEditableImage).not.toHaveBeenCalled();
+
+      await wrapper.find('.image-viewer-edit-title').trigger('click');
+      expect(imageTitle.loadEditableImage).toHaveBeenCalledWith(33, 'fr', moderator, { creatorOnly: true });
+      wrapper.unmount();
+    });
+
+    it('asks again the next time when the image could not be loaded', async () => {
+      imageTitle.loadEditableImage.mockReset();
+      imageTitle.loadEditableImage.mockRejectedValueOnce(new Error('network'));
+      imageTitle.loadEditableImage.mockResolvedValue({ image: {}, editable: true });
+      const { wrapper, swiperElement } = await showViewer({ user, shown: image(34) });
+      await flushPromises();
+      expect(wrapper.find('.image-viewer-edit-title').exists()).toBe(false);
+
+      swiperElement.swiper.slideTo(0, 0);
+      await flushPromises();
+      swiperElement.swiper.slideTo(1, 0);
+      await flushPromises();
+
+      expect(imageTitle.loadEditableImage).toHaveBeenCalledWith(34, 'fr', user, { creatorOnly: true });
+      expect(wrapper.find('.image-viewer-edit-title').exists()).toBe(true);
+      wrapper.unmount();
+    });
+
+    it('loads the image again for a second change (its new versions)', async () => {
+      imageTitle.loadEditableImage.mockReset();
+      imageTitle.loadEditableImage.mockImplementation(async () => ({ image: {}, editable: true }));
+      imageTitle.saveImageTitle.mockResolvedValue(undefined);
+      const { wrapper } = await showViewer({ user, shown: image(35) });
+      await flushPromises();
+
+      for (const title of ['first', 'second']) {
+        await wrapper.find('.image-viewer-edit-title').trigger('click');
+        await wrapper.find('.image-viewer-title-form input').setValue(title);
+        await wrapper.find('.image-viewer-title-form').trigger('submit');
+        await flushPromises();
+      }
+
+      const loads = imageTitle.loadEditableImage.mock.calls.filter(([id]) => id === 35);
+      expect(loads).toHaveLength(2);
+      wrapper.unmount();
+    });
+
+    it('keeps the arrows and Escape in the field', async () => {
+      imageTitle.loadEditableImage.mockResolvedValue({ image: {}, editable: true });
+      const { wrapper } = await showViewer({ user, shown: image(32) });
+      await flushPromises();
+      await wrapper.find('.image-viewer-edit-title').trigger('click');
+
+      await wrapper.find('.image-viewer-title-form input').trigger('keydown', { key: 'Escape' });
+
+      // the edition is cancelled, the viewer stays
+      expect(wrapper.find('.image-viewer-title-form').exists()).toBe(false);
+      expect(wrapper.find('.image-viewer').exists()).toBe(true);
+      wrapper.unmount();
+    });
   });
 });

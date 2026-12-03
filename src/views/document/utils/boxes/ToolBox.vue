@@ -121,6 +121,24 @@
       :label="$gettext('Locate images on the GPS track')"
     />
 
+    <!-- a sideways image: a moderator turns any image, its author a personal one (v6_api POST /images/rotate) -->
+    <template v-if="canRotateImage">
+      <tool-box-button
+        @click="rotateImage(-90)"
+        :icon="rotatingImage ? 'spinner' : 'undo-alt'"
+        :icon-class="rotatingImage ? 'fa-spin' : undefined"
+        :label="$gettext('Rotate image left')"
+        :disabled="rotatingImage"
+      />
+      <tool-box-button
+        @click="rotateImage(90)"
+        :icon="rotatingImage ? 'spinner' : 'redo-alt'"
+        :icon-class="rotatingImage ? 'fa-spin' : undefined"
+        :label="$gettext('Rotate image right')"
+        :disabled="rotatingImage"
+      />
+    </template>
+
     <tool-box-button
       v-if="isEditable && hasMissingLangs"
       @click="translateModal!.show()"
@@ -200,6 +218,8 @@
         @click="deleteDocumentModal!.show()"
         :icon="['fas', 'trash']"
         :label="$gettext('Delete this document')"
+        :disabled="!!deletion?.blocked"
+        :title="deletionTitle ?? undefined"
       />
     </template>
 
@@ -263,11 +283,27 @@ const reportingIssueMail = 'topo-fr@camptocamp.org';
 const props = defineProps({ ...cookedDocumentProperty });
 
 const route = useRoute();
-const { $gettext, $language, $user, $documentUtils } = useGlobalProperties();
+const { $gettext, $language, $user, $documentUtils, $dateUtils } = useGlobalProperties();
 const offline = useOfflineStore();
 const favourites = useFavouritesStore();
 // the view mode too: isDraftView, isVersionView...
-const { isNormalView, isEditable, isDeletable } = useEditable(() => props.document);
+const { isNormalView, isEditable, isDeletable, deletion } = useEditable(() => props.document);
+// why the delete button is disabled, or until when it works (the authors only: 30 days)
+const deletionTitle = computed(() => {
+  const state = deletion.value;
+  if (!state) {
+    return null;
+  }
+  if (state.blocked === 'too_old') {
+    return $gettext('More than 30 days old');
+  }
+  if (state.blocked === 'other_participants') {
+    return $gettext('Other participants: unlink them first');
+  }
+  return state.until
+    ? $gettext('Deletable until') + ' ' + $dateUtils.toLocalizedString(state.until.toISOString(), 'll')
+    : null;
+});
 const { documentType } = useDocumentType(props);
 const { any: canModerate } = useModerationRoles();
 // a moderator's own profile is not removable: the API refuses it too
@@ -496,6 +532,33 @@ const linkToGoogleMapsDirections = computed(() => {
   const coords = `${lat.toFixed(4)},${lon.toFixed(4)}`;
   return `https://www.google.com/maps/dir/?api=1&destination=${coords}`;
 });
+
+const rotatingImage = ref(false);
+const canRotateImage = computed(() => {
+  const image = props.document;
+  return (
+    documentType.value === 'image' &&
+    isEditable.value &&
+    !(image.filename ?? '').toLowerCase().endsWith('.svg') &&
+    ($user.isModerator || (image.image_type === 'personal' && image.creator?.user_id === $user.id))
+  );
+});
+
+async function rotateImage(rotation: 90 | -90) {
+  if (rotatingImage.value) {
+    return;
+  }
+  rotatingImage.value = true;
+  try {
+    const { data } = await c2c.rotateImage(props.document.document_id!, rotation);
+    // a new file: the page shows it at once, without any cache of the old one
+    props.document.filename = data.filename;
+  } catch {
+    notify($gettext('The image could not be rotated'), 'is-warning');
+  } finally {
+    rotatingImage.value = false;
+  }
+}
 
 function lockDocumentAction() {
   const document = props.document;

@@ -206,9 +206,13 @@ const props = defineProps({
   },
 });
 
-const emit = defineEmits(['move']);
+const emit = defineEmits<{
+  move: [bounds: number[]];
+  // a whole track read from a GPS file (or a tracker activity): the times of its first and last points, if any
+  track: [times: { start?: number; end?: number }];
+}>();
 
-const { $dateUtils, $documentUtils, $gettext, $language } = useGlobalProperties();
+const { $documentUtils, $gettext, $language } = useGlobalProperties();
 
 // OpenLayers objects must not be wrapped in Vue 3 reactive proxies, or OpenLayers
 // does not render them. Their visibility is tracked through layersRevision instead.
@@ -442,46 +446,57 @@ function setDocumentGeometryFromGeoFileFeatures(features: Feature[]) {
   const isLine = (feature: Feature) =>
     feature.getGeometry() instanceof ol.geom.LineString || feature.getGeometry() instanceof MultiLineString;
   const lineFeatures = features.filter(isLine);
+  const lines = lineFeatures
+    .map((feature) => feature.getGeometry() as SimpleGeometry)
+    .flatMap((geometry) =>
+      geometry instanceof MultiLineString
+        ? geometry.getLineStrings()
+        : [geometry as InstanceType<typeof ol.geom.LineString>]
+    )
+    // an empty segment (<trkseg/>) is kept as an empty line: it has no ends to close a ring, and its layout without
+    // elevations would drop those of the other tracks
+    .filter((line) => line.getCoordinates().length);
 
   features.filter((feature) => !isLine(feature)).forEach(setDocumentGeometryFromFeature);
   // a single line is kept as it is. The segments of a single track go through the same checks as several tracks: empty
   // segments skipped, put in the order of their times
   if (lineFeatures.length === 1 && !(lineFeatures[0].getGeometry() instanceof MultiLineString)) {
     setDocumentGeometryFromFeature(lineFeatures[0]);
-  } else if (lineFeatures.length) {
-    const geometries = lineFeatures.map((feature) => feature.getGeometry() as SimpleGeometry);
-    const lines = geometries
-      .flatMap((geometry) =>
-        geometry instanceof MultiLineString
-          ? geometry.getLineStrings()
-          : [geometry as InstanceType<typeof ol.geom.LineString>]
-      )
-      // an empty segment (<trkseg/>) is kept as an empty line: it has no ends to close a ring, and its layout without
-      // elevations would drop those of the other tracks
-      .filter((line) => line.getCoordinates().length);
-    if (!lines.length) {
-      return;
-    }
+  } else if (lines.length) {
     // the tracks of a file are not always in the order they were recorded (files joined by hand): when they all have
     // times, they are put in order. Otherwise, they stay in the order of the file
     if (lines.every((line) => startTime(line) !== undefined)) {
       lines.sort((line1, line2) => startTime(line1)! - startTime(line2)!);
     }
-    // the merged track drops the times when a track has none: the outing date is read from each track, the first
-    // timed one gives it
-    lines.forEach((line) => setOutingStartDate(props.editedDocument!, line));
     // an area is a polygon: as rings of one polygon, the other tracks would be holes, outside of it most of the time.
     // Each track is a polygon of its own instead
     setDocumentGeometryFromFeature(
       new ol.Feature(props.editedDocument!.type === 'a' ? linesToPolygons(lines) : mergeLines(lines))
     );
   }
+  if (lines.length) {
+    // the merged track drops the times when a track has none: they are read from each track
+    emit('track', trackTimes(lines));
+  }
+}
+
+// the times of the first and last points of the lines of a GPS file, in ms: the earliest and the latest
+function trackTimes(lines: InstanceType<typeof ol.geom.LineString>[]): { start?: number; end?: number } {
+  const starts = lines.map(startTime).filter((time) => time !== undefined);
+  const ends = lines.map(endTime).filter((time) => time !== undefined);
+  return starts.length ? { start: Math.min(...starts) * 1000, end: Math.max(...starts, ...ends) * 1000 } : {};
 }
 
 /** The time of the first point of a line, when it has times */
 function startTime(line: InstanceType<typeof ol.geom.LineString>) {
   const layout = line.getLayout();
   return layout.endsWith('M') ? line.getFirstCoordinate()[layout.length - 1] || undefined : undefined;
+}
+
+/** The time of the last point of a line, when it has times */
+function endTime(line: InstanceType<typeof ol.geom.LineString>) {
+  const layout = line.getLayout();
+  return layout.endsWith('M') ? line.getLastCoordinate()[layout.length - 1] || undefined : undefined;
 }
 
 function linesToPolygons(lines: InstanceType<typeof ol.geom.LineString>[]) {
@@ -522,32 +537,6 @@ function setDocumentGeometryFromFeature(feature: FeatureLike) {
   setDocumentGeometry(geometry);
   drawDocumentMarkers();
   setDrawInteraction();
-  setOutingStartDate(props.editedDocument!, geometry);
-}
-
-function setOutingStartDate(document: C2cDocument, geometry: SimpleGeometry) {
-  if (document.type !== 'o' || document.date_start) {
-    return;
-  }
-
-  const firstCoordinate = geometry.getFirstCoordinate()!;
-  let timestamp;
-  switch (geometry.getLayout()) {
-    case 'XYZM':
-      timestamp = firstCoordinate[3];
-      break;
-    case 'XYM':
-      timestamp = firstCoordinate[2];
-      break;
-    default:
-      return;
-  }
-
-  if (!timestamp) {
-    return;
-  }
-
-  document.date_start = $dateUtils.toLocalizedString(new Date(timestamp * 1000), 'YYYY-MM-DD');
 }
 
 function setElevationProfileInteraction() {

@@ -205,6 +205,7 @@ import DangerLevel from '@/components/yeti/map-layers/DangerLevel.vue';
 import type { SelectedBulletin } from '@/components/yeti/yetix-types';
 import avalancheBulletins, { type AvalancheBulletin, type Elevation } from '@/js/apis/avalanche-bulletin-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { httpUrl } from '@/js/http-url';
 
 const props = defineProps({
   selected: {
@@ -224,6 +225,11 @@ const props = defineProps({
   },
   // in a box of a page: no title nor close button of the YETI panel
   embedded: {
+    type: Boolean,
+    default: false,
+  },
+  // the bulletin of a past day (an outing): expired by nature, not flagged
+  historical: {
     type: Boolean,
     default: false,
   },
@@ -265,11 +271,11 @@ const tendency = computed(() => bulletin.value?.tendency?.[0]);
 const officialUrl = computed(() =>
   props.selected.regionId.startsWith('FR-')
     ? avalancheBulletins.pdfUrl(props.selected.regionId)
-    : bulletin.value?.source?.provider?.website
+    : httpUrl(bulletin.value?.source?.provider?.website)
 );
 const expired = computed(() => {
   const end = bulletin.value?.validTime?.endTime;
-  return !!end && Date.now() > new Date(end).getTime();
+  return !props.historical && !!end && Date.now() > new Date(end).getTime();
 });
 
 const problemNames = computed<Record<string, string>>(() => ({

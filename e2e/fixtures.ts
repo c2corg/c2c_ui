@@ -1,7 +1,7 @@
 // The page every test gets:
 // - the UI's API requests (to http://localhost:6543, set at build time) go to E2E_API, and its answers carry the CORS
 //   headers for the UI's origin (the local API allows only http://localhost:6553)
-// - the UI uses the local API (BUILD_ENV=local builds default to production's); production's and the demo's APIs are
+// - the UI uses the local API (BUILD_ENV=local builds default to production's); production's and the preprod's APIs are
 //   blocked, so that no test reaches them
 // - ads, analytics and the forum are blocked; the forum SSO after a login goes straight back to the UI
 // - the other external requests (map tiles, Yeti layers) go through: blocking them hid the blank maps of #4728
@@ -11,7 +11,7 @@ import { type Page, test as base, expect } from '@playwright/test';
 import { API, type E2eData, readData } from './api.ts';
 
 const BLOCKED =
-  /^https?:\/\/([^/]*\.)?(googletagmanager|google-analytics|doubleclick|admysports|forum\.camptocamp|forum\.demov6\.camptocamp|api\.camptocamp|api\.demov6\.camptocamp)\./;
+  /^https?:\/\/([^/]*\.)?(googletagmanager|google-analytics|doubleclick|admysports|forum\.camptocamp|forum\.preprod\.camptocamp|api\.camptocamp|api\.preprod\.camptocamp)\./;
 
 // the API of BUILD_ENV=local builds (vite.config.ts)
 const UI_API = 'http://localhost:6543';

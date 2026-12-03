@@ -172,6 +172,7 @@ describe('ApplicationCard', () => {
 
     const links = wrapper.findAll('.card-footer-item');
     expect(links.map((link) => link.text())).toEqual(['Connect']);
+    expect(links.map((link) => link.element.tagName)).toEqual(['BUTTON']);
     await links[0].trigger('click');
     expect(wrapper.emitted('configure')).toHaveLength(1);
   });
@@ -184,6 +185,7 @@ describe('ApplicationCard', () => {
 
     const links = wrapper.findAll('.card-footer-item');
     expect(links.map((link) => link.text())).toEqual(['Refresh', 'Revoke']);
+    expect(links.map((link) => link.attributes('type'))).toEqual(['button', 'button']);
     await links[1].trigger('click');
     expect(wrapper.emitted('revoke')).toHaveLength(1);
   });
@@ -205,10 +207,10 @@ describe('TrackingDeviceActivities', () => {
     await flushPromises();
 
     expect(getActivityGeometry).toHaveBeenCalledWith(42, 7);
-    expect(wrapper.emitted('geojson')).toEqual([[{ type: 'LineString' }, []]]);
+    expect(wrapper.emitted('geojson')).toEqual([[{ type: 'LineString' }, { id: 7 }]]);
   });
 
-  it('emits the c2c activities of the chosen one with its track', async () => {
+  it('emits the chosen activity with its track: its c2c activities, days and figures fill the outing', async () => {
     vi.spyOn(trackingService, 'getActivities').mockResolvedValue({
       data: [{ id: 7, c2cActivities: ['skitouring'] }],
     } as never);
@@ -221,7 +223,7 @@ describe('TrackingDeviceActivities', () => {
     await wrapper.find('button').trigger('click');
     await flushPromises();
 
-    expect(wrapper.emitted('geojson')).toEqual([[{ type: 'LineString' }, ['skitouring']]]);
+    expect(wrapper.emitted('geojson')).toEqual([[{ type: 'LineString' }, { id: 7, c2cActivities: ['skitouring'] }]]);
   });
 
   it('tells the user that there is no activity', async () => {

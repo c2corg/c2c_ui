@@ -1,114 +1,152 @@
 <template>
-  <div ref="root" class="dropdown control" :class="{ 'is-active': isOpen }">
-    <div class="control has-icons-left input-container">
-      <input
-        ref="input"
-        class="input"
-        :class="{ 'is-danger': hasError, 'is-small': isSmall }"
-        type="text"
-        :placeholder="placeholder || $gettext('Search ...')"
-        @input="onFocus"
-        @focus="onFocus"
-        v-model="searchText"
-      />
-      <span class="icon is-left">
-        <fa-icon icon="search" />
-      </span>
-    </div>
-    <div class="dropdown-menu" role="menu" v-if="isOpen && showOptions">
-      <div class="dropdown-content">
-        <div v-for="group of groups" :key="group.key">
-          <div v-if="group.header" class="dropdown-item has-text-weight-bold is-size-5">
-            <!-- if several type are requested, add an header -->
-            {{ $filters.uppercaseFirstLetter($gettext(group.type + 's')) }}
-          </div>
-          <div
-            v-for="document of group.documents"
-            :key="document.document_id"
-            @mousedown="toggle(document)"
-            class="dropdown-item dropdown-item-option columns is-mobile is-gapless is-vcentered has-cursor-pointer"
-          >
-            <div v-if="isSelected(document)" class="column has-text-success is-size-1 is-narrow">
-              <fa-icon icon="check-circle" />
-            </div>
-
-            <div class="column is-size-6">
-              <document-title :document="document" />
-              <template v-if="document.forum_username">
-                <span class="has-text-grey-light">·</span>
-                <span class="is-italic">@{{ document.forum_username }}</span>
-              </template>
-              <template
-                v-if="document.elevation || document.elevation_max || document.height_diff_up || document.area_type"
-              >
-                <br />
-                <span v-if="document.elevation || document.elevation_max">
-                  <span :title="$gettext('elevation_max')">
-                    <fa-icon icon="sort-amount-up" class="has-text-primary" />
-                  </span>
-                  {{ document.elevation || document.elevation_max }}&nbsp;m
-                </span>
-
-                <span v-if="document.height_diff_up">
-                  <icon-height-diff-up class="has-text-primary" />
-                  {{ document.height_diff_up }}&nbsp;m
-                </span>
-                <span v-if="document.area_type" class="is-italic">
-                  {{ $filters.uppercaseFirstLetter($gettext(document.area_type, 'area_types')) }}
-                </span>
-              </template>
-            </div>
-
-            <div class="column has-text-primary is-size-2 is-narrow">
-              <!-- the icon of the type only tells something when several types are searched -->
-              <template v-if="document.type == 'u' || document.type == 'a'">
-                <icon-document
-                  v-if="documentTypes_.length > 1"
-                  :document-type="document.type == 'u' ? 'profile' : 'area'"
-                />
-              </template>
-              <activities v-else-if="document.activities" :activities="document.activities" />
-              <icon-waypoint-type v-else-if="document.waypoint_type" :waypoint-type="document.waypoint_type" />
-            </div>
-          </div>
-          <router-link
-            v-if="showMoreResultsLink && group.searched"
-            :to="{ name: group.type + 's', query: { q: searchText } }"
-            class="dropdown-item is-italic has-text-centered"
-            @click="closeDropdown"
-            v-translate
-          >
-            See more results
-          </router-link>
-        </div>
-
-        <div v-if="proposeCreation">
-          <hr v-if="groups.length > 0" class="dropdown-divider" />
-          <div class="dropdown-item has-text-weight-bold is-size-5" v-translate>No match?</div>
-          <add-link
-            v-for="type of documentTypes_"
-            :key="type + '_add'"
-            :document-type="type"
-            class="dropdown-item dropdown-item-option is-size-6"
+  <div
+    ref="root"
+    class="dropdown control"
+    :class="{ 'is-active': isOpen }"
+    :style="sheetOpen ? { height: `${placeholderHeight}px` } : undefined"
+  >
+    <!-- on a phone held upright, the search fills the screen: the input at the top, the results under it, above the
+    keyboard (in a form, the input is often low on the screen, and the keyboard hid the results) -->
+    <div class="input-document-body" :class="{ 'is-sheet': sheetOpen }">
+      <div class="sheet-bar">
+        <button
+          v-if="sheetOpen"
+          type="button"
+          class="sheet-back"
+          :aria-label="$gettext('Close the search')"
+          @click="closeSheet"
+        >
+          <fa-icon icon="chevron-left" />
+        </button>
+        <div class="control has-icons-left input-container">
+          <input
+            ref="input"
+            class="input"
+            :class="{ 'is-danger': hasError, 'is-small': isSmall }"
+            type="text"
+            :placeholder="placeholder || $gettext('Search ...')"
+            @input="onFocus"
+            @focus="onFocus"
+            v-model="searchText"
           />
+          <span class="icon is-left">
+            <fa-icon icon="search" />
+          </span>
         </div>
+      </div>
+      <div class="dropdown-menu" role="menu" v-if="isOpen && showOptions">
+        <div class="dropdown-content">
+          <div v-for="group of groups" :key="group.key">
+            <div v-if="group.header" class="dropdown-item has-text-weight-bold is-size-5">
+              <!-- if several type are requested, add an header -->
+              {{ $filters.uppercaseFirstLetter($gettext(group.type + 's')) }}
+            </div>
+            <div
+              v-for="document of group.documents"
+              :key="document.document_id"
+              @mousedown="onOptionMousedown($event, document)"
+              class="dropdown-item dropdown-item-option columns is-mobile is-gapless is-vcentered has-cursor-pointer"
+            >
+              <div v-if="isSelected(document)" class="column has-text-success is-size-1 is-narrow">
+                <fa-icon icon="check-circle" />
+              </div>
 
-        <div v-else-if="groups.length == 0" class="dropdown-item is-size-6" v-translate>No result found</div>
+              <div class="column is-size-6 option-text">
+                <document-title :document="document" />
+                <template v-if="document.forum_username">
+                  <span class="has-text-grey-light">·</span>
+                  <span class="is-italic">@{{ document.forum_username }}</span>
+                </template>
+                <div
+                  v-if="
+                    shortRating(document) ||
+                    elevation(document) ||
+                    document.height_diff_up ||
+                    document.area_type ||
+                    mainArea(document)
+                  "
+                  class="option-details"
+                >
+                  <span v-if="shortRating(document)" class="option-rating" :title="$gettext('ratings')">
+                    <icon-ratings class="has-text-primary" />
+                    {{ shortRating(document) }}
+                  </span>
+                  <span v-else-if="elevation(document)">
+                    <span :title="$gettext('elevation_max')">
+                      <fa-icon icon="sort-amount-up" class="has-text-primary" />
+                    </span>
+                    {{ elevation(document) }}&nbsp;m
+                  </span>
+
+                  <span v-if="document.height_diff_up">
+                    <icon-height-diff-up class="has-text-primary" />
+                    {{ document.height_diff_up }}&nbsp;m
+                  </span>
+                  <!-- the full name in a tooltip, as a long one is cut -->
+                  <span v-if="mainArea(document)" class="option-area" :title="mainArea(document)">
+                    <icon-area class="has-text-primary" />
+                    {{ mainArea(document) }}
+                  </span>
+                  <span v-if="document.area_type" class="is-italic">
+                    {{ $filters.uppercaseFirstLetter($gettext(document.area_type, 'area_types')) }}
+                  </span>
+                </div>
+              </div>
+
+              <div class="column has-text-primary is-size-2 is-narrow">
+                <!-- the icon of the type only tells something when several types are searched -->
+                <template v-if="document.type == 'u' || document.type == 'a'">
+                  <icon-document
+                    v-if="documentTypes_.length > 1"
+                    :document-type="document.type == 'u' ? 'profile' : 'area'"
+                  />
+                </template>
+                <activities v-else-if="document.activities" :activities="document.activities" />
+                <icon-waypoint-type v-else-if="document.waypoint_type" :waypoint-type="document.waypoint_type" />
+              </div>
+            </div>
+            <router-link
+              v-if="showMoreResultsLink && group.searched"
+              :to="{ name: group.type + 's', query: { q: searchText } }"
+              class="dropdown-item is-italic has-text-centered"
+              @click="closeDropdown"
+              v-translate
+            >
+              See more results
+            </router-link>
+          </div>
+
+          <div v-if="proposeCreation">
+            <hr v-if="groups.length > 0" class="dropdown-divider" />
+            <div class="dropdown-item has-text-weight-bold is-size-5" v-translate>No match?</div>
+            <add-link
+              v-for="type of documentTypes_"
+              :key="type + '_add'"
+              :document-type="type"
+              class="dropdown-item dropdown-item-option is-size-6"
+            />
+          </div>
+
+          <div v-else-if="groups.length == 0" class="dropdown-item is-size-6" v-translate>No result found</div>
+        </div>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { type PropType, computed, onBeforeUnmount, ref, useTemplateRef } from 'vue';
+import { type PropType, computed, nextTick, onBeforeUnmount, ref, useTemplateRef } from 'vue';
 
 import { arrayInputProps, baseInputProps } from './input-value';
 
 import c2c from '@/js/apis/c2c';
+import { useBackCloses } from '@/js/composables/back-closes';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import constants from '@/js/constants';
 import debounce from '@/js/debounce';
+import { shortRating as shortRouteRating } from '@/js/ratings';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
+import { useAppSettingsStore } from '@/stores/app-settings';
 
 type SearchResults = Record<string, { documents: C2cDocument[] } | undefined>;
 
@@ -153,6 +191,11 @@ const props = defineProps({
     type: Function as PropType<() => Promise<C2cDocument[]>>,
     default: null,
   },
+  // on a phone held upright, fill the screen while searching (not for an input already at the top of the screen)
+  sheetOnPhone: {
+    type: Boolean,
+    default: true,
+  },
 });
 
 const emit = defineEmits(['add', 'update:modelValue', 'load-options']);
@@ -163,6 +206,38 @@ const searchText = ref('');
 const promise = ref<{ data?: SearchResults | null }>({});
 const input = useTemplateRef<HTMLInputElement>('input');
 const rootElement = useTemplateRef<HTMLElement>('root');
+const appSettings = useAppSettingsStore();
+
+// the full screen search of the phone layout, and the height its input leaves in the page meanwhile
+const sheetOpen = ref(false);
+const placeholderHeight = ref(0);
+// the back button of the phone closes it, instead of leaving the page (a form, whose input would be lost)
+const backCloses = useBackCloses('c2cSearchSheet', () => closeSheet());
+
+function openSheet() {
+  if (sheetOpen.value || !props.sheetOnPhone || !appSettings.isMobileShell) {
+    return;
+  }
+  placeholderHeight.value = rootElement.value?.offsetHeight ?? 0;
+  sheetOpen.value = true;
+  backCloses.opened();
+  // the page under it does not scroll
+  document.body.style.overflow = 'hidden';
+  // the input is the same element, moved by CSS only: it keeps the focus, and the keyboard stays
+  void nextTick(() => input.value?.focus());
+}
+
+function closeSheet() {
+  if (!sheetOpen.value) {
+    return;
+  }
+  sheetOpen.value = false;
+  backCloses.closed();
+  document.body.style.overflow = '';
+  closeDropdown();
+  searchText.value = '';
+  input.value?.blur();
+}
 
 const value_ = computed({
   get: () => (props.multiple ? (props.modelValue ?? []) : props.modelValue) as C2cDocument[] | C2cDocument | null,
@@ -248,6 +323,7 @@ function closeDropdown() {
 }
 
 function onFocus() {
+  openSheet();
   if (props.loadSuggestions) {
     showSuggestions.value = true;
     if (!suggestionsRequested) {
@@ -268,7 +344,7 @@ function onFocus() {
 
 function onWindowClick(event: MouseEvent) {
   // close dropdown when clicked outside
-  if (!rootElement.value?.contains(event.target as Node)) {
+  if (!sheetOpen.value && !rootElement.value?.contains(event.target as Node)) {
     closeDropdown();
   }
 }
@@ -296,6 +372,35 @@ const onInput = debounce(() => {
 
   loadOptions();
 }, 300);
+
+// a route shows its difficulty rather than its highest point, which the result of its summit already gives
+function shortRating(document: C2cDocument): string {
+  return document.type === 'r' ? shortRouteRating(document) : '';
+}
+
+function elevation(document: C2cDocument) {
+  return document.type === 'r' ? null : document.elevation || document.elevation_max;
+}
+
+// waypoints and routes share names (Côte Belle…): the range tells them apart, else the province, else the country
+const AREA_TYPES_BY_PRIORITY = ['range', 'admin_limits', 'country'];
+
+function mainArea(document: C2cDocument): string | undefined {
+  if ((document.type !== 'w' && document.type !== 'r') || !document.areas) {
+    return undefined;
+  }
+  for (const areaType of AREA_TYPES_BY_PRIORITY) {
+    const titles = document.areas
+      .filter((area) => area.area_type === areaType)
+      .map((area) => $documentUtils.getLocaleSmart(area)?.title)
+      .filter((title): title is string => !!title);
+    if (titles.length) {
+      // a route may cross several ranges
+      return titles.join(', ');
+    }
+  }
+  return undefined;
+}
 
 function isSelected(value: C2cDocument) {
   if (props.multiple) {
@@ -330,16 +435,36 @@ function toggle(value: C2cDocument) {
 
     value_.value = newValue;
   }
+  // in the full screen search, several documents are picked one after the other from the same results, their check
+  // marks showing what is picked; one document ends the search
+  if (sheetOpen.value) {
+    if (props.multiple) {
+      return;
+    }
+    closeSheet();
+    return;
+  }
   closeDropdown();
   if (props.clearInputOnToggle) {
     searchText.value = '';
   }
 }
 
+function onOptionMousedown(event: MouseEvent, document: C2cDocument) {
+  // in the full screen search, the input keeps the focus, so that the keyboard stays to search the next one
+  if (sheetOpen.value && props.multiple) {
+    event.preventDefault();
+  }
+  toggle(document);
+}
+
 window.addEventListener('click', onWindowClick);
 
 onBeforeUnmount(() => {
   window.removeEventListener('click', onWindowClick);
+  if (sheetOpen.value) {
+    document.body.style.overflow = '';
+  }
 });
 
 defineExpose({ focus });
@@ -371,6 +496,98 @@ div.dropdown-item-option:hover {
 
 .columns {
   margin-bottom: 0 !important;
+}
+
+/* the text column may shrink, so that a long area name is cut with an ellipsis */
+.option-text {
+  min-width: 0;
+}
+.option-details {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4em;
+  white-space: nowrap;
+  /* the details in grey, under the title: 5.3:1 on white, 4.6:1 on the hovered row (WCAG AA) */
+  color: var(--app-text-muted);
+}
+/* when the line is too long, the area is cut first, then the rating: the area has no width of its own (flex-basis 0),
+   it only takes what the rating and D+ leave, so they never share the overflow with it */
+.option-rating {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.option-area {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.input-document-body {
+  width: 100%;
+}
+
+/* the full screen search of the phone layout, above the top and bottom bars of the app */
+.input-document-body.is-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  padding-top: env(safe-area-inset-top);
+  background: var(--app-surface);
+
+  .sheet-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: 52px;
+    padding: 0 0.5rem 0 0.25rem;
+    background: var(--app-bar);
+    border-bottom: 1px solid var(--app-border);
+  }
+
+  .input-container {
+    flex: 1;
+  }
+
+  .input {
+    height: 36px;
+    font-size: 16px; /* iOS zooms in on smaller inputs */
+  }
+
+  .dropdown-menu {
+    position: static;
+    display: block;
+    flex: 1;
+    min-height: 0;
+    width: auto;
+    padding-top: 0;
+  }
+
+  .dropdown-content {
+    height: 100%;
+    max-height: none;
+    border-radius: 0;
+    box-shadow: none;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+.sheet-back {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  color: var(--c2c-color-text);
+  font-size: 1.1rem;
+  cursor: pointer;
 }
 
 /* the icon, on the right of the text */

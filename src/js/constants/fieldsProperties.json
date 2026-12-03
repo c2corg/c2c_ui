@@ -699,6 +699,12 @@
     "type": "boolean",
     "default": false
   },
+  "public_transport_access": {
+    "type": "boolean",
+    "parent": "query",
+    "label": "Accessible by public transport",
+    "default": false
+  },
   "public_transportation_rating": {
     "values": "public_transportation_ratings"
   },

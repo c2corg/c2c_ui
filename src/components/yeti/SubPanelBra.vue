@@ -97,7 +97,7 @@
               </dt>
               <div class="yetimountains-list px-4 py-3">
                 <dd v-for="mountain of mountainsForMassif" :key="mountain.name">
-                  <a :href="mountain.urls[0].url" target="_blank">
+                  <a :href="httpUrl(mountain.urls[0]?.url)" target="_blank">
                     <fa-icon icon="external-link-alt" />
                     {{ mountain.name }}
                   </a>
@@ -123,6 +123,7 @@ import Info from '@/components/yeti/Info.vue';
 import SubPanelTitle from '@/components/yeti/SubPanelTitle.vue';
 import { useYetixStore } from '@/components/yeti/yetix';
 import type { BulletinMountain } from '@/components/yeti/yetix-types';
+import { httpUrl } from '@/js/http-url';
 
 const Yetix = useYetixStore();
 

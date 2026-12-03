@@ -66,6 +66,7 @@
     "5min": {
       "access_times": "5 perc"
     },
+    "Above the point": "A pont felett",
     "Accident database": "Események és balesetek",
     "Action": {
       "Sophie picture context": "Művelet"
@@ -137,13 +138,17 @@
     "Checking...": "Ellenőrzés. alatt..",
     "Child": "Gyermek",
     "Clear": "Törlés",
-    "Close": "Bezár",
+    "Close": {
+      "$$noContext": "Bezár",
+      "Map controls": "Bezár"
+    },
     "Collapse": "Elrejt",
     "Comments": "Megjegyzések",
     "Comments are disabled.": "Megjegyzések nincsenek engedélyezve ehhez a dokumentumhoz.",
     "Communication of the individual objectives and expectations, the thoughts and observations during the outing, discussions on new strategies, the way the group conducted itself and divided responsibilities, was the group used to working together, core aspirations, etc.": "A személyes célok és elvárások, a kiruccanás alatti gondolatok és megfigyelések leírása, új stratégiák megvitatása, a csoport viselkedésének és a felelősség megosztásának leírása, szokva volt-e a csoport a csapatmunkához, főbb törekvések, stb.",
     "Compare selected versions": "Kiválasztott verziók összehasonlítása",
     "Compute risk": "Rizikó számítása",
+    "Computing the panorama": "Panoráma számítása",
     "Conditions": "Körülmények",
     "Configure cookies": "Sütibeállítások",
     "Confirm": "Megerősítés",
@@ -186,6 +191,7 @@
     "Danger rating - moderate": "Veszélyességi besorolás - mérsékelt",
     "Danger rating - very high": "Veszélyességi besorolás - nagyon magas",
     "Data like orientation, rock type, route type (such as return trip or loop) and route configuration type (such as ridge or gully).": "Adatok, mint például orientáció, szikla típus, út típus (pl. oda-vissza, vagy körtúra) és út körülmények (pl. gerinc vagy vízmosás).",
+    "Day": "Nap",
     "Delete": {
       "$$noContext": "Törlés",
       "yeti": "Törlés"
@@ -220,6 +226,7 @@
     "Details on participants and event context": "Résztvevők és az esemény körülményeinek részletei",
     "Differences between versions": "Verziók közti különbségek",
     "Different high/low danger?": "Különböző veszélyek magasság szerint?",
+    "Direction": "Irány",
     "Directions (Google Maps)": "Útvonaltervezés (Google Maps)",
     "Disclaimer": "Jogi nyilatkozat",
     "Distance": "Távolság",
@@ -258,6 +265,9 @@
     "FAQ?": "GYIK",
     "Feel free to edit it.": "Szabadon szerkeszthető.",
     "Filter results": "Szűrési eredmények",
+    "Follow the track": {
+      "Map controls": "Útvonal követése"
+    },
     "Followed users": "Követett felhasználók",
     "Forgot password?": "Elfelejtett jelszó?",
     "Forum": "Fórum",
@@ -272,6 +282,7 @@
     "Geolocation": "Geolokáció",
     "Go back to YETI": "Menj vissza a YETI-hez",
     "Go to the previous page": "Menj az előző oldalra",
+    "Got it": "Értem",
     "Group": "Csoport",
     "Group size": "Csoport mérete",
     "Had a timetable for the route been foreseen? Did you maintain the schedule? Was time a factor in causing the incident?": "Volt az úthoz tervezett időbeosztás? Sikerült tartani a tervet? Az időfaktor okozta az eseményt?",
@@ -349,7 +360,6 @@
     "Logout": "Kijelentkezés",
     "Longitude": "földrajzi hosszúság",
     "Low danger level from the avalanche bulletin": "A lavinajelentés szerint alacsony veszély",
-    "Mail has been sent": "Email elküldve",
     "Main information about the route, such as title, activity, GPS, and waypoint (which mountain, place).": "Az útra vonatkozó fő információk, mint például név, tevékenység, GPS és útvonalpontok (melyik hegység, stb)",
     "Main informations about your outing": "A kiruccanásra vonatkozó fő információk",
     "Make profile page public": "A profil oldal nyilvánossá tétele",
@@ -374,6 +384,8 @@
     },
     "More info": "További információk",
     "More routes are available. You can move the map, specify the name or set an activity to filter them out.": "További utak elérhetők. Mozgathatod a térképet, megadhatod a nevet vagy beállíthatsz egy tevékenységtípust a szűréshez.",
+    "Move the map to put the point under the cross": "Mozgasd a térképet, hogy a pont a kereszt alá kerüljön",
+    "Move the point": "Pont áthelyezése",
     "Multi-criteria search": "Több kritérium alapján történő keresés",
     "My account": "Fiókom",
     "My changes": "Változtatásaim",
@@ -401,6 +413,7 @@
     "No result found": "Nem található eredmény",
     "No route right now": "Jelenleg nincs útvonal",
     "No selected hazard potential. Set danger level first.": "Nincs kiválasztva a veszélyesség. Először állítsd meg a veszélyszintet.",
+    "No sun": "Nincs napsütés",
     "No user with this email": {
       "API message": "Nincs ezzel az email címmel rendelkező felhasználó"
     },
@@ -411,22 +424,27 @@
     "Numbers": "Számok",
     "Ok": "Rendben",
     "On a drawn line": "Egy rajzolt vonalon",
-    "Only document less than 24h old can be deleted": {
-      "API message": "Csak 24 óránál frissebb dokumentumokat lehet törölni"
-    },
     "Ooops": "Hoppácska",
     "Open fields to deeply explain the event circumstances.": "Szabad mező az esemény körülményeinek igen részletes leírására",
     "Open fields to detail the picture's context": "Szabad mező a kép körülményeinek leírására",
     "Open in a new tab": "Megnyitás új fülben",
+    "Open its page": "Oldal megnyitása",
     "Ordered list": "Rendezett lista",
     "Orientations": "Tájolások",
     "Oups! Something went wrong with forum. Here is the message :": "Hoppácska! Valami hiba történt a fórumban. Ez az üzenet:",
     "Oups! something went wrong...": "Hoppácska, valami félresikerült...",
     "Outings statistics": "Kiruccanások statisztikája",
     "Page not found": "Az oldal nem található",
+    "Panorama": {
+      "Map controls": "Panoráma"
+    },
     "Paragliding outings": "Siklóernyős kiruccanások",
     "Parameters of the Digital Camera": "A digitális kamera paraméterei",
     "Parent": "Szülő",
+    "Pass": "Hágó",
+    "Pause": {
+      "Map controls": "Szünet"
+    },
     "People who were with you, and your feelings about this outing": "A veled levő személyek, és a kiruccanásra vonatkozó érzéseid",
     "Period of protection": "Védett időszak",
     "Personal data are confidential": "A személyes adatok bizalmasak",
@@ -434,6 +452,12 @@
     "Personal feed on": "Személyes hírfolyam bekapcsolva",
     "Personal informations": "Személyes információk",
     "Pitch description tag": "Kötélhosszt jellemző címke",
+    "Play": {
+      "Map controls": "Lejátszás"
+    },
+    "Play the track": {
+      "Map controls": "Útvonal lejátszása"
+    },
     "Please describe your technical and experience level related to the chosen goal, your level of fitness, prior tiredness accumulated, acclimatization if in altitude, etc.": "Írd le a technikai szintedet és jártasságodat a kiválasztott céllal összefüggésben, a fizikai állapotodat, az előzetesen felhalmozott fáradtságot, nagy magasságok esetén az akklimatizációdat, stb.",
     "Please move the map, or change the route's name.": "Mozgasd a térképet, vagy változtasd meg az út nevét.",
     "Please select a method before computing.": "Válassz egy módszert a számítás előtt.",
@@ -446,6 +470,9 @@
     "Press enter to select": "Nyomj Entert a kiválasztáshoz",
     "Preview": "Előnézet",
     "Professional Reduction Method": "Professzionális Redukciós Módszer",
+    "Progress": {
+      "Map controls": "Haladás"
+    },
     "Protect document": "A dokumentum védelme",
     "Protection area:": "Védett terület:",
     "Protection areas": "Védett területek",
@@ -458,6 +485,9 @@
     "Recenter on...": "Újrapozicionálás...",
     "Register": "Regisztráció",
     "Remove": "Eltávolít",
+    "Replay": {
+      "Map controls": "Újrajátszás"
+    },
     "Report an issue": "Probléma jelentése",
     "Report title, activity, linked routes or outings.": "Jelentés címe, tevékenység, társított utak vagy kiruccanások.",
     "Required": {
@@ -477,12 +507,15 @@
     "Save": "Mentés",
     "Search ...": "Keresés ...",
     "Search a document to associate...": "Társítandó dokumentum keresése...",
+    "See from here": "Megtekintés innen",
+    "See from my position": "Nézet a saját helyzetemből",
     "See more results": "További eredmények megtekintése",
     "See other documents nearby": "Egyéb közeli dokumentumok megtekintése",
     "See profile based on:": "A következőkön alapuló profil megtekintése:",
     "See the activity of this contributor in your feed": "Ezen közreműködő tevékenységének megtekintése a hírfolyamodban",
     "See the analysis of the submitted stories": "A beküldött történetek elemzésének megtekintése",
     "See the latest version": "Utolsó verzió megtekintése",
+    "See the summits and passes around this point, named, and the sun of the day.": "Nézd meg a pont körüli csúcsokat és hágókat a nevükkel, és a nap járását aznap.",
     "Seems fine! :)": "Jónak tűnik! :)",
     "Select option": "Opció kiválasztása",
     "Select tolerance (preview result on map)": "Hibatűrés kiválasztása (előnézet a térképen)",
@@ -494,6 +527,7 @@
     "Several days?": "Több nap?",
     "Share": "Megosztás",
     "ShareAlike — If you remix, transform, or build upon the material, you must distribute your contributions under the same license as the original.": "ShareAlike - ha más anyagokkal kevered, átalakítod ezt az anyagot, vagy erre alapozva újat hozol létre, ezt az eredetivel azonos felhasználási feltételekkel kell megtenned. ",
+    "Show on the map": "Megjelenítés a térképen",
     "Show only updates from followed users in the homepage feed": "Csak a követett felhasználók bejegyzéseinek követése a hírfolyamban",
     "Simplify": "Egyszerűsítés",
     "Skiability": "Síelhetőség",
@@ -504,17 +538,23 @@
     "Small group without distance": "Kis csoport távolságtartás nélkül",
     "Sort by": "Rendezés",
     "Source:": "Forrás:",
+    "Speed": {
+      "Map controls": "Sebesség"
+    },
     "Statistical cookies": "Statisztikai sütik",
     "Statistics": "Statisztika",
     "Stay careful while skiing": "Légy óvatos sízés közben",
     "Stop following this contributor": "Ezen közreműködő követésének leállítása",
     "Submit": "Elküldés",
     "Suggested rating": "Javasolt besorolás",
+    "Summit": "Csúcs",
     "Target:": "Cél:",
     "Terrain": "Terep",
     "Thanks to the statistical cookies provided by ourselves and other companies, we can evaluate the visit on our website and know the sources of traffic. Data we obtain help us understand what visitors like and improve our website. If you reject them, we cannot improve your experience.": "Az általunk és más cégek által kibocsátott sütiknek köszönhetően a weboldalunk látogatottságát, és a forgalom forrását ki tudjuk értékelni. Az így nyert adatok segítenek megérteni a látogatók ízlését, és ezáltal javítani a weboldalunkat. Ha elutasítod ezeket, nem fogunk tudni javítani a weboldal látogatása során szerzett tapasztalatodon.",
     "The hazard potential is calculated from the danger level of the avalanche bulletin. It can be fine-tuned by selecting a potential within the danger level’s corresponding range. For example: the avalanche bulletin evokes a danger 3 just after a period in danger 4. We can then indicate a hazard potential of 12 instead of 8.": "A kockázat mértékét a lavinajelentés szerinti veszély-szint alapján számoljuk. Ez módosulhat a veszély-szinthez tartozó tartományon belül. Például: a lavinajelentés 3-as lavinaveszélyt jelez egy 4-es lavinaveszélyű időszak után. Ebben az esetben 12-es kockázati szintet tüntethetünk fel a 8-as kockázati szint helyett.",
+    "The names of the summits could not be loaded": "Nem sikerült betölteni a csúcsok nevét",
     "The page you are looking for does not exist or is broken.": "A keresett oldal nem található, vagy hibás.",
+    "The panorama could not be computed": "Nem sikerült kiszámítani a panorámát",
     "The slope must be between 0 and 80 deg": "A lejtésnek 0 és 80 fok közé kell esnie ",
     "The slope must be between 50 and 3000m high": "A lejtő magasságának 50 és 3000 m közé kell esnie.",
     "The “slope traveled frequently” factor is not taken into account by the application, as it is often difficult to ascertain when preparing for an outing.": "A \"gyakran bejárt lejtő\" faktort az alkalmazás nem veszi figyelembe, mivel sokszor ezt nem lehet biztosítottnak venni egy kiruccanásra való felkészüléskor.",
@@ -548,6 +588,7 @@
     },
     "Trace": "Nyomvonal",
     "Transport & road or PT access": "Közúti vagy tömegközlekedéssel történő megközelítés",
+    "Try it": "Kipróbálom",
     "Types and styles": "Típusok és stílusok",
     "Types of belay and protection used, verifications between climbers, snowpack stability tests, testing of avalanche transceivers, etc.": "Használt biztosítás és védőfelszerelések típusa, a mászók közti ellenőrzés, a hótakaró stabilitástesztjei, lavina adó-vevők tesztje, stb.",
     "Unblock account": "Fiók blokkolásának feloldása",
@@ -572,6 +613,7 @@
     "Weather & conditions": "Időjárás és körülmények",
     "Weather forecast (meteoblue)": "Időjárás előrejelzés (meteoblue)",
     "Wet snow: orientation not taken into account": "Nedves hó: a tájolást nem vesszük figyelembe",
+    "Which summits are around?": "Milyen csúcsok vannak körülötte?",
     "Why did you choose this outing? When did you decide to engage. What influenced your decision (holiday time, long journey, hotel/hut bookings, time spent already in preparation, limited possibilities, etc.)?": "Miért választottad ezt a kiruccanást? Mikor döntöttél mellette? Mi befolyásolta a döntésedet (szabadság időzítése, hosszú utazás, hotel/szállás foglalás, készülődéssel töltött idő, korlátozott lehetőségek, stb)?",
     "Wide and constant": "Széles és állandó",
     "With the": "Avval",
@@ -589,6 +631,7 @@
     "Zoom out": {
       "Map controls": "Kicsinyítés"
     },
+    "Zoomed: click to go back to the whole view": "Nagyítva: kattints a teljes nézethez való visszatéréshez",
     "a new point on an existing line": "Új pont egy meglevő vonal mentén",
     "access": {
       "$$noContext": "közúti / tömegközelekedéssel való megközelítés",
@@ -801,7 +844,6 @@
     },
     "code": "kód",
     "collab": {
-      "$$noContext": "együttműködés",
       "article_types": "együttműködés"
     },
     "collaborative": {
@@ -817,7 +859,6 @@
     "contact": "kapcsolat",
     "contributor": "közreműködő",
     "copyright": {
-      "$$noContext": "szerzői jog",
       "image_types": "szerzői jog"
     },
     "corridor": {
@@ -1282,7 +1323,6 @@
       "event_types": "személy_zuhanás"
     },
     "personal": {
-      "$$noContext": "személyes",
       "article_types": "személyes",
       "image_types": "személyes"
     },

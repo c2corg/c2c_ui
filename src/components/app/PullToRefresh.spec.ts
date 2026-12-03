@@ -76,6 +76,85 @@ describe('PullToRefresh', () => {
     expect(refresh).not.toHaveBeenCalled();
   });
 
+  it('lets a finger pan an image of the viewer down, without refreshing the page', async () => {
+    const refresh = vi.fn();
+    mountOnPage(page(refresh));
+    const arrow = mountOnPage(PullToRefresh);
+    const image = content('image-viewer');
+
+    touch(image, 'touchstart', 10);
+    touch(image, 'touchmove', 110);
+    await flushPromises();
+    expect(arrow.classes()).not.toContain('is-pulling');
+    touch(image, 'touchend');
+    await flushPromises();
+
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  // jsdom lays nothing out: the box says how high it is
+  const box = (style: string, contentHeight: number) => {
+    const element = content('box');
+    const parent = element.parentElement!;
+    parent.setAttribute('style', style);
+    Object.defineProperty(parent, 'scrollHeight', { value: contentHeight });
+    Object.defineProperty(parent, 'clientHeight', { value: 300 });
+    return element;
+  };
+
+  it('lets a finger scroll a list in the page, without refreshing the page', async () => {
+    const refresh = vi.fn();
+    mountOnPage(page(refresh));
+    const arrow = mountOnPage(PullToRefresh);
+    const list = box('overflow-y: auto', 900);
+
+    touch(list, 'touchstart', 10);
+    touch(list, 'touchmove', 110);
+    await flushPromises();
+    expect(arrow.classes()).not.toContain('is-pulling');
+    touch(list, 'touchend');
+    await flushPromises();
+
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('refreshes the page pulled from a box that does not scroll', async () => {
+    const refresh = vi.fn();
+    mountOnPage(page(refresh));
+    mountOnPage(PullToRefresh);
+
+    await pull(box('overflow-y: auto', 200));
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not refresh the page under a layer, as the quick search results or a modal', async () => {
+    const refresh = vi.fn();
+    mountOnPage(page(refresh));
+    mountOnPage(PullToRefresh);
+
+    await pull(box('position: fixed', 200));
+
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('refreshes the page pulled from the top bar, not from its search', async () => {
+    const refresh = vi.fn();
+    mountOnPage(page(refresh));
+    mountOnPage(PullToRefresh);
+    const bar = box('position: fixed', 52);
+    bar.parentElement!.classList.add('mobile-top-bar');
+
+    await pull(bar);
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    const search = document.createElement('div');
+    search.className = 'search-wrap';
+    bar.parentElement!.appendChild(search);
+    await pull(bar);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
   it('does not refresh a pull the system cancels', async () => {
     const reload = vi.fn();
     vi.stubGlobal('location', { ...window.location, reload });

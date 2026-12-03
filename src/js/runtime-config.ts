@@ -5,7 +5,7 @@
  * build output (public/config.js). When the Docker container starts, it is rewritten from the C2C_* environment
  * variables and inlined in index.html, in place of its <script src="config.js"> (docker/runtime-config.sh):
  *
- * { backend: 'demo', urls: { api: 'https://api.example.org', ... } }
+ * { backend: 'preprod', urls: { api: 'https://api.example.org', ... } }
  *
  * - `backend` picks one of the `urlsConfigurations` of the build as the starting point;
  * - `urls` then overrides single entries of it (api, media, imageBackend, tracking, miniatures, forum, recaptchaKey...).

@@ -308,6 +308,10 @@ const errorMessages: Record<string, string> = {
   navitia_internal_error: $gettext('Public transport data is currently unavailable.'),
   auth_error: $gettext('Authentication to public transport data service error.'),
   invalid_param: $gettext('Invalid parameters were sent to public transport data service.'),
+  // the API refuses the calls to Navitia: daily budget reached, switched off, or not counted
+  navitia_budget_exceeded: $gettext('Public transport search is unavailable until tomorrow.'),
+  navitia_disabled: $gettext('Public transport data is currently unavailable.'),
+  navitia_budget_unavailable: $gettext('Public transport data is currently unavailable.'),
 };
 
 /** Returns the outbound or return data */

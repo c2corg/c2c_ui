@@ -1,7 +1,9 @@
-import { mount } from '@vue/test-utils';
-import { describe, expect, it } from 'vitest';
+import { flushPromises, mount } from '@vue/test-utils';
+import { describe, expect, it, vi } from 'vitest';
 
 import DocumentField from './DocumentField.vue';
+
+import dateUtils from '@/js/vue-plugins/date-utils';
 
 const fieldText = (
   field: { name: string; prefix?: string; unit?: string },
@@ -37,5 +39,53 @@ describe('DocumentField', () => {
 
   it('rounds other divided values', () => {
     expect(fieldText({ name: 'file_size' }, { file_size: 3000 }, { divisor: 1024, unit: 'ko' })).toBe('3\u00a0ko');
+  });
+
+  it.each([
+    ['https://example.org/a', 'https://example.org/a'],
+    ['  HTTP://example.org', 'HTTP://example.org'],
+    ['www.example.org/page', 'https://www.example.org/page'],
+    ['example.org', 'https://example.org'],
+  ])('links the url %j to %j', (url, href) => {
+    const wrapper = mount(DocumentField, {
+      props: { document: { url }, field: { name: 'url', type: 'url' } as never },
+    });
+    expect(wrapper.find('a').attributes('href')).toBe(href);
+  });
+
+  it.each(['javascript:alert(1)', 'data:text/html,x', 'someone@example.org', 'in renovation', '[a](https://x.org)'])(
+    'shows %j as text, without link',
+    (url) => {
+      const wrapper = mount(DocumentField, {
+        props: { document: { url }, field: { name: 'url', type: 'url' } as never },
+      });
+      expect(wrapper.find('a').exists()).toBe(false);
+      expect(wrapper.text()).toBe(url);
+    }
+  );
+
+  it('shows the time of an image shot abroad in the time zone of its place, with the offset', async () => {
+    vi.stubEnv('TZ', 'Europe/Paris');
+    const wrapper = mount(DocumentField, {
+      props: {
+        // in Quebec
+        document: {
+          date_time: '2026-03-11T13:00:00+00:00',
+          geometry: { geom: JSON.stringify({ type: 'Point', coordinates: [-8015003, 5860000] }) },
+        },
+        field: { name: 'date_time', type: 'date_time' } as never,
+      },
+      global: {
+        plugins: [dateUtils],
+        config: { globalProperties: { $language: { current: 'fr' } } as never },
+      },
+    });
+    // local time while the time zone is looked up
+    expect(wrapper.text()).toBe('11 mars 2026 14:00');
+    await vi.waitFor(async () => {
+      await flushPromises();
+      expect(wrapper.text()).toBe('11 mars 2026 09:00 UTC−4');
+    });
+    vi.unstubAllEnvs();
   });
 });

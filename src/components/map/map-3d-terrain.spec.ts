@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { getTerrainTile, terrainSource } from './map-3d-terrain';
+import { getTerrainTile, sampleTerrain, terrainSource } from './map-3d-terrain';
 
 const TILES = 'https://media.camptocamp.org/c2corg-dem/tiles/mapterhorn-0.0.13';
 
@@ -23,6 +23,54 @@ describe('terrain', () => {
   it('has no tile where the zoom has none (404)', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ status: 404, ok: false }));
     await expect(getTerrainTile(14, 0, 0)).resolves.toBeUndefined();
+  });
+
+  it('gives up a tile that does not come, as one that failed: no wait without end for the terrain', async () => {
+    const timeouts: AbortController[] = [];
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => {
+      const controller = new AbortController();
+      timeouts.push(controller);
+      return controller.signal;
+    });
+    // never answers, but to an abort
+    const fetch = vi.fn(
+      (_url: string, { signal }: { signal: AbortSignal }) =>
+        new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason)))
+    );
+    vi.stubGlobal('fetch', fetch);
+    const sampled = sampleTerrain([[-170.5, -80.5]], 2);
+    await vi.waitFor(() => expect(timeouts).toHaveLength(1));
+    // the tile at its zoom, then its parents, each given up in turn
+    for (let zoom = 2; zoom >= 0; zoom--) {
+      await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(3 - zoom));
+      timeouts.at(-1)!.abort();
+    }
+    expect(Array.from(await sampled)).toEqual([NaN]);
+    vi.restoreAllMocks();
+  });
+
+  it('asks the tiles of the points, given as pairs or one after the other', async () => {
+    const fetch = vi.fn().mockResolvedValue({ status: 404, ok: false });
+    vi.stubGlobal('fetch', fetch);
+    // at z5: Chamonix in the tile 16/11, Lima 9/17
+    const sampled = await sampleTerrain(Float64Array.of(6.87, 45.92, -77.03, -12.05), 5);
+    expect(Array.from(sampled)).toEqual([NaN, NaN]);
+    const asked = fetch.mock.calls.map(([url]) => (url as string).split('/').slice(-3).join('/'));
+    expect(asked).toContain('5/16/11.webp');
+    expect(asked).toContain('5/9/17.webp');
+    // the pairs: the same tiles, already known as missing (no other request)
+    const calls = fetch.mock.calls.length;
+    expect(Array.from(await sampleTerrain([[6.87, 45.92]], 5))).toEqual([NaN]);
+    expect(fetch.mock.calls.length).toBe(calls);
+  });
+
+  it('gives no height off the grid of the tiles, without asking another tile', async () => {
+    const fetch = vi.fn().mockResolvedValue({ status: 404, ok: false });
+    vi.stubGlobal('fetch', fetch);
+    // beyond 85° of latitude, and a longitude out of range
+    const sampled = await sampleTerrain(Float64Array.of(10, 89, -200, 45), 5);
+    expect(Array.from(sampled)).toEqual([NaN, NaN]);
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it('fails on another error', async () => {

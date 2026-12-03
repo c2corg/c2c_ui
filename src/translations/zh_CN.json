@@ -66,6 +66,7 @@
     "5min": {
       "access_times": "5分钟"
     },
+    "Above the point": "高于该点",
     "Accident database": "事故数据库",
     "Account": "账号",
     "Action": {
@@ -147,13 +148,17 @@
     "Child": "子节点",
     "Choose file": "选择文件",
     "Clear": "清除所有",
-    "Close": "关闭",
+    "Close": {
+      "$$noContext": "关闭",
+      "Map controls": "关闭"
+    },
     "Collapse": "折叠",
     "Comments": "评论",
     "Comments are disabled.": "评论关闭",
     "Communication of the individual objectives and expectations, the thoughts and observations during the outing, discussions on new strategies, the way the group conducted itself and divided responsibilities, was the group used to working together, core aspirations, etc.": "交流个人目标和期望，出行期间的所想和所看，关于新策略的讨论，小组自我执行和分工的方式，小组共同工作，核心愿望等。",
     "Compare selected versions": "比较选中的版本",
     "Compute risk": "计算风险",
+    "Computing the panorama": "正在计算全景",
     "Conditions": "条件",
     "Configure activity trackers": "设置活动追踪器",
     "Configure cookies": "设置 cookies",
@@ -210,6 +215,7 @@
     "Danger rating - very high": "危险等级 - 非常高",
     "Danger:": "危险:",
     "Data like orientation, rock type, route type (such as return trip or loop) and route configuration type (such as ridge or gully).": "朝向、岩石类型、路线类型(如原路返回或环线)以及线路地形类型(如山脊或冲沟)",
+    "Day": "日期",
     "Delete": {
       "$$noContext": "删除",
       "yeti": "删除"
@@ -247,6 +253,7 @@
     "Details on participants and event context": "详细的参与者和事件背景信息",
     "Differences between versions": "不同版本之间的差异",
     "Different high/low danger?": "不同的高或低危险等级？",
+    "Direction": "方向",
     "Directions (Google Maps)": "导航（谷歌地图）",
     "Disclaimer": "免责声明",
     "Dispositions": "规定",
@@ -306,6 +313,9 @@
     "FlowCapt sensor": "FlowCapt 传感器",
     "FlowCapt sensors": "FlowCapt 传感器",
     "Fold section": "折叠章节",
+    "Follow the track": {
+      "Map controls": "跟随航迹"
+    },
     "Followed users": "关注的用户",
     "Forgot password?": "忘记密码？",
     "Forum": "论坛",
@@ -323,6 +333,7 @@
     "Go back to YETI": "返回YETI",
     "Go to the previous page": "回到上一页",
     "Go to website": "前往网站",
+    "Got it": "知道了",
     "Group": "团队",
     "Group size": "团队大小",
     "Had a timetable for the route been foreseen? Did you maintain the schedule? Was time a factor in causing the incident?": "你对预见的路线有时间计划吗？你保持了这个时间计划吗？时间是造成事故的因素吗？",
@@ -422,7 +433,6 @@
     "Logout": "登出",
     "Longitude": "经度",
     "Low danger level from the avalanche bulletin": "雪崩公告给出的低危险等级",
-    "Mail has been sent": "邮件已发送",
     "Main information about the route, such as title, activity, GPS, and waypoint (which mountain, place).": "有关路线的主要信息，例如标题、运动、GPS航迹和路点（哪个山、地方）。",
     "Main informations about your outing": "你的出行记录的主要信息",
     "Make profile page public": "公开个人资料页面",
@@ -448,6 +458,8 @@
     },
     "More info": "更多信息",
     "More routes are available. You can move the map, specify the name or set an activity to filter them out.": "更多路线可供选择。您可以移动地图、指定名称或设置活动以筛选它们。",
+    "Move the map to put the point under the cross": "移动地图，将该点置于十字下方",
+    "Move the point": "移动该点",
     "Multi-criteria search": "多条件搜索",
     "My account": "我的账号",
     "My changes": "我的贡献",
@@ -479,6 +491,7 @@
     "No result found": "没有找到结果",
     "No route right now": "目前没有路线",
     "No selected hazard potential. Set danger level first.": "没有选定的潜在危险。首先设置危险等级。",
+    "No sun": "无日照",
     "No title": "没有标题",
     "No user with this email": {
       "API message": "没有与该邮箱关联的用户"
@@ -491,13 +504,11 @@
     "Numbers": "数据",
     "Ok": "OK",
     "On a drawn line": "在一条画出的线上",
-    "Only document less than 24h old can be deleted": {
-      "API message": "只能删除24小时内的文档"
-    },
     "Ooops": "哎呀",
     "Open fields to deeply explain the event circumstances.": "展开以深入解释事件情况。",
     "Open fields to detail the picture's context": "展开以详细说明图片背景",
     "Open in a new tab": "在新标签页中打开",
+    "Open its page": "打开其页面",
     "Ordered list": "有序列表",
     "Orientations": "朝向",
     "Other options": "其他选项",
@@ -506,13 +517,20 @@
     "Our website uses cookies provided by ourselves and third parties. Some cookies are necessary for the website, while you can adjust others at any time, in particular those that allow us to understand the performance of our website and to tailor the advertising you see. You can accept or reject all, or": "我们的网站使用我们自己和第三方提供的 cookie。 有些 cookie 是网站所必需的，而您可以随时调整其他 cookie，尤其是那些能让我们了解网站性能和为您定制所见广告的 cookie。 你可以接受或拒绝所有，或",
     "Outings statistics": "出行统计",
     "Page not found": "页面未找到",
+    "Panorama": {
+      "Map controls": "全景"
+    },
     "Paragliding outings": "滑翔伞出行记录",
     "Parameters of the Digital Camera": "数码相机的参数",
     "Parent": "父节点",
     "Participants and context": "参与者和背景",
+    "Pass": "山道",
     "Password": "密码",
     "Password too short": {
       "API message": "密码太短"
+    },
+    "Pause": {
+      "Map controls": "暂停"
     },
     "Paysage": {
       "Sophie picture context": "风景"
@@ -527,6 +545,12 @@
     "Personal feed on": "个人订阅设置开启",
     "Personal informations": "个人信息",
     "Pitch description tag": "攀爬段描述标签",
+    "Play": {
+      "Map controls": "播放"
+    },
+    "Play the track": {
+      "Map controls": "播放航迹"
+    },
     "Please describe your technical and experience level related to the chosen goal, your level of fitness, prior tiredness accumulated, acclimatization if in altitude, etc.": "请描述您与所选目标相关的技术和经验水平，您的身体素质水平，先前的疲劳程度以及在高海拔上的适应程度等。",
     "Please move the map, or change the route's name.": "请移动地图，或更改路线名称。",
     "Please select a method before computing.": "请在计算前选择一种方法。",
@@ -543,6 +567,9 @@
     "Print a selection of documents": "打印一系列文件",
     "Printing": "打印中",
     "Professional Reduction Method": "专业风险降低方法",
+    "Progress": {
+      "Map controls": "进度"
+    },
     "Protect document": "保护文档",
     "Protection area:": "保护区：",
     "Protection areas": "保护区",
@@ -558,6 +585,9 @@
     "Refresh": "刷新",
     "Register": "注册",
     "Remove": "移除",
+    "Replay": {
+      "Map controls": "重播"
+    },
     "Report an issue": "报告问题",
     "Report title, activity, linked routes or outings.": "报告标题、运动、关联的路线或者出行记录。",
     "Required": {
@@ -582,12 +612,15 @@
     "Save": "保存",
     "Search ...": "搜索 ...",
     "Search a document to associate...": "搜索文档进行关联",
+    "See from here": "从这里看",
+    "See from my position": "从我的位置查看",
     "See more results": "查看更多结果",
     "See other documents nearby": "查看附近其他文档",
     "See profile based on:": "查看数据图表：",
     "See the activity of this contributor in your feed": "在我的订阅里查看此贡献者的动态",
     "See the analysis of the submitted stories": "查看提交的故事的分析",
     "See the latest version": "查看最新版本",
+    "See the summits and passes around this point, named, and the sun of the day.": "查看此点周围的山峰和山道及其名称，以及当天的太阳轨迹。",
     "Seems fine! :)": "看起来不错！:)",
     "Select an activity to load geographical data into document.": "选择一个活动以将地理数据加载到文档中。",
     "Select option": "选择选项",
@@ -601,6 +634,7 @@
     "Share": "分享",
     "ShareAlike — If you remix, transform, or build upon the material, you must distribute your contributions under the same license as the original.": "相同方式共享 - 如果您重新组合，转换或在该材料上进行构建，则必须以与原始文件相同的许可分发您的贡献。",
     "Show document history": "显示文档历史",
+    "Show on the map": "在地图上显示",
     "Show only updates from followed users in the homepage feed": "在主页订阅仅显示关注用户的更新",
     "Sign in to camptocamp today, it's free": "立即登录 camptocamp，它是免费的",
     "Simplify": "简化",
@@ -614,6 +648,9 @@
     "Sophie Picture Contest": "Sophie 摄影比赛",
     "Sort by": "排序方式",
     "Source:": "来源：",
+    "Speed": {
+      "Map controls": "速度"
+    },
     "Statistical cookies": "统计 Cookies",
     "Statistics": "统计",
     "Stay careful while skiing": "滑雪时小心",
@@ -623,6 +660,7 @@
     "Submit": "提交",
     "Suggested rating": "建议定级",
     "Summary": "总结",
+    "Summit": "山峰",
     "SwissTopo Slopes": {
       "Map slopes layer": "Switzerland (SwissTopo)"
     },
@@ -631,7 +669,9 @@
     "Thanks to the statistical cookies provided by ourselves and other companies, we can evaluate the visit on our website and know the sources of traffic. Data we obtain help us understand what visitors like and improve our website. If you reject them, we cannot improve your experience.": "由于我们自己和其他公司提供的统计 cookie，我们可以评估对我们网站的访问并了解流量来源。我们获得的数据有助于我们了解访问者的喜好并改进我们的网站。 如果您拒绝它们，我们将无法改善您的体验。",
     "The MRD method (beginner) is allowed when danger is 3 maximum. Choose another method: MRE or MRP.": "当危险等级最大为3时，允许使用MRD方法（初学者）。选择另一种方法：MRE或MRP。",
     "The hazard potential is calculated from the danger level of the avalanche bulletin. It can be fine-tuned by selecting a potential within the danger level’s corresponding range. For example: the avalanche bulletin evokes a danger 3 just after a period in danger 4. We can then indicate a hazard potential of 12 instead of 8.": "潜在危险是根据雪崩公告的危险等级计算出来的。可以通过选择危险等级对应范围内的危险高低进行微调。例如：雪崩公告在危险等级4后立即变为危险等级3。然后我们可以表明潜在危险为12而不是8。",
+    "The names of the summits could not be loaded": "无法加载山峰名称",
     "The page you are looking for does not exist or is broken.": "您查找的页面不存在或已损坏。",
+    "The panorama could not be computed": "无法计算全景",
     "The slope must be between 0 and 80 deg": "坡度必须在0到80度之间",
     "The slope must be between 50 and 3000m high": "坡高必须在50到3000米之间",
     "The “slope traveled frequently” factor is not taken into account by the application, as it is often difficult to ascertain when preparing for an outing.": "该应用没有考虑“经常经过的坡道”因素，因为在准备出行时通常很难确定。",
@@ -676,6 +716,7 @@
     "Trace": "轨迹",
     "Tracking devices": "追踪设备",
     "Transport & road or PT access": "交通节点",
+    "Try it": "试试",
     "Types and styles": "类型和风格",
     "Types of belay and protection used, verifications between climbers, snowpack stability tests, testing of avalanche transceivers, etc.": "所使用的保护方式和保护点类型，登山者之间的互相检查，雪堆稳定性测试，雪崩收发器测试等。",
     "URL": "网址",
@@ -709,6 +750,7 @@
     "Weather & conditions": "天气和条件",
     "Weather forecast (meteoblue)": "天气预报 (meteoblue)",
     "Wet snow: orientation not taken into account": "湿雪：未考虑朝向",
+    "Which summits are around?": "周围有哪些山峰？",
     "Why did you choose this outing? When did you decide to engage. What influenced your decision (holiday time, long journey, hotel/hut bookings, time spent already in preparation, limited possibilities, etc.)?": "您为什么选择这次出行？您何时决定要去。是什么影响了您的决定（假期，长途旅行，酒店/登山小屋预订，准备工作所花费的时间，有限的可能性等）？",
     "Wide and constant": "宽敞且角度不变的雪坡",
     "With the": "使用",
@@ -729,6 +771,7 @@
     "Zoom out": {
       "Map controls": "缩小"
     },
+    "Zoomed: click to go back to the whole view": "已放大：点击返回完整视图",
     "a new point on an existing line": "已有线上的新点",
     "access": {
       "$$noContext": "交通节点",
@@ -950,7 +993,6 @@
     },
     "code": "代码",
     "collab": {
-      "$$noContext": "协作",
       "article_types": "可协作编辑"
     },
     "collaborative": {
@@ -968,7 +1010,6 @@
     "contact": "联系",
     "contributor": "贡献者",
     "copyright": {
-      "$$noContext": "版权",
       "image_types": "版权"
     },
     "coros": "Coros",
@@ -1510,7 +1551,6 @@
       "event_types": "滑坠"
     },
     "personal": {
-      "$$noContext": "个人",
       "article_types": "仅个人编辑",
       "image_types": "个人"
     },

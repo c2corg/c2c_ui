@@ -1,7 +1,11 @@
 name: 'Lint PR'
 
+# `pull_request`, not `pull_request_target`: since December 2026 GitHub blocks
+# `pull_request_target` on public repositories unless an Actions policy allows
+# it (https://gh.io/securely-using-pull_request_target), and this workflow needs
+# no secret, only the GITHUB_TOKEN.
 on:
-  pull_request_target:
+  pull_request:
     types:
       - opened
       - edited
@@ -11,10 +15,10 @@ jobs:
   main:
     name: Validate PR title
     runs-on: ubuntu-latest
-    # This workflow runs on pull_request_target, which grants GITHUB_TOKEN
-    # elevated (write) permissions and access to secrets even for PRs coming
-    # from forks. Declare the minimum this job actually needs explicitly,
-    # instead of relying on the repo/org default token permissions.
+    # Declare the minimum this job needs, instead of relying on the repo/org
+    # default token permissions. The GITHUB_TOKEN stays read-only for pull
+    # requests from forks and from Dependabot: the steps that write (comment,
+    # labels) are skipped there, the title is still checked.
     permissions:
       contents: read
       pull-requests: write # sticky-pull-request-comment and srvaroa/labeler
@@ -38,7 +42,7 @@ jobs:
       - uses: marocchino/sticky-pull-request-comment@v3
         # When the previous steps fails, the workflow would stop. By adding this
         # condition you can continue the execution with the populated error message.
-        if: always() && (steps.lint_pr_title.outputs.error_message != null)
+        if: always() && steps.lint_pr_title.outputs.error_message != null && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
         with:
           header: pr-title-lint-error
           message: |
@@ -52,13 +56,14 @@ jobs:
             ${{ steps.lint_pr_title.outputs.error_message }}
             ```
       # Delete a previous comment when the issue has been resolved
-      - if: ${{ steps.lint_pr_title.outputs.error_message == null }}
+      - if: steps.lint_pr_title.outputs.error_message == null && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
         uses: marocchino/sticky-pull-request-comment@v3
         with:
           header: pr-title-lint-error
           delete: true
       # Add label corresponding to conventional commit type
       - uses: srvaroa/labeler@v1.11
+        if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
         with:
           config_path: .github/semantic-labels.yml
         env:

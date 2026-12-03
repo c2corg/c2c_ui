@@ -1,8 +1,9 @@
 // the inputs moved to <script setup lang="ts"> by hand: what their scripts do
 import { flushPromises, mount } from '@vue/test-utils';
 import dayjs from 'dayjs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { nextTick } from 'vue';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createApp, nextTick } from 'vue';
+import { createRouter, createWebHistory } from 'vue-router';
 
 import InputAddress from './InputAddress.vue';
 import InputAutocomplete from './InputAutocomplete.vue';
@@ -24,6 +25,7 @@ const globalProperties = {
   $documentUtils: {
     isInArray: (array: { document_id: number }[], document: { document_id: number }) =>
       array.some((item) => item.document_id === document.document_id),
+    getLocaleSmart: (document: { locales?: { title: string }[] }) => document.locales?.[0],
   },
   $dateUtils: {
     parseDate: (value: string) => dayjs(value).toDate(),
@@ -114,7 +116,17 @@ describe('InputAutocomplete', () => {
   });
 });
 
+// the layout of the app: the desktop one, or the phone one (a phone held upright) when `phone`
+const stubShell = (phone: boolean) =>
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.includes('prefers-color-scheme') ? false : !phone,
+    addEventListener: () => {},
+  }));
+
 describe('InputDocument', () => {
+  beforeEach(() => stubShell(false));
+  afterEach(() => vi.unstubAllGlobals());
+
   const routes = [
     { document_id: 1, type: 'r' },
     { document_id: 2, type: 'r' },
@@ -155,6 +167,82 @@ describe('InputDocument', () => {
     await search(wrapper);
     await wrapper.findAll('.dropdown-item-option')[0].trigger('mousedown');
     expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([[]]);
+  });
+
+  it('shows the area of each waypoint and route: its range, else its province, else its country', async () => {
+    const area = (document_id: number, area_type: string, title: string) => ({
+      document_id,
+      type: 'a',
+      area_type,
+      locales: [{ lang: 'fr', title }],
+    });
+    const waypoints = [
+      {
+        document_id: 3,
+        type: 'w',
+        waypoint_type: 'summit',
+        elevation: 2395,
+        areas: [area(10, 'country', 'France'), area(11, 'admin_limits', 'Isère'), area(12, 'range', 'Belledonne')],
+      },
+      {
+        document_id: 4,
+        type: 'w',
+        waypoint_type: 'summit',
+        areas: [area(10, 'country', 'France'), area(11, 'admin_limits', 'Isère')],
+      },
+      { document_id: 5, type: 'w', waypoint_type: 'summit', areas: [area(10, 'country', 'France')] },
+      { document_id: 6, type: 'w', waypoint_type: 'summit' },
+      {
+        document_id: 7,
+        type: 'r',
+        activities: ['skitouring'],
+        elevation_max: 4015,
+        height_diff_up: 1500,
+        ski_rating: '3.1',
+        labande_ski_rating: 'S3',
+        ski_exposition: 'E1',
+        areas: [area(13, 'range', 'Mont-Blanc'), area(10, 'country', 'France'), area(14, 'range', 'Valais W')],
+      },
+    ];
+    const wrapper = mount(InputDocument, {
+      props: { documentType: 'waypoint' },
+      global: {
+        ...global,
+        stubs: {
+          ...global.stubs,
+          IconWaypointType: true,
+          IconArea: true,
+          IconRatings: true,
+          IconHeightDiffUp: true,
+          Activities: true,
+        },
+      },
+      attachTo: document.body,
+    });
+    vi.useFakeTimers();
+    vi.spyOn(c2c, 'search').mockReturnValue(
+      new ApiData(Promise.resolve({ data: { waypoints: { documents: waypoints } } } as never))
+    );
+    await wrapper.find('input').setValue('Côte Belle');
+    await vi.advanceTimersByTimeAsync(300);
+    await flushPromises();
+
+    const options = wrapper.findAll('.dropdown-item-option');
+    expect(options[0].text()).toContain('Belledonne');
+    expect(options[0].text()).not.toContain('Isère');
+    expect(options[0].text()).not.toContain('France');
+    expect(options[1].text()).toContain('Isère');
+    expect(options[1].text()).not.toContain('France');
+    expect(options[2].text()).toContain('France');
+    expect(options[3].find('.option-details').exists()).toBe(false);
+    // a route shows its difficulty, not its highest point
+    expect(options[4].find('.option-rating').text()).toBe('3.1 / S3');
+    expect(options[4].text()).toContain('1500');
+    expect(options[4].text()).not.toContain('4015');
+    expect(options[4].text()).not.toContain('E1');
+    // a route across several ranges shows them all
+    expect(options[4].find('.option-area').text()).toBe('Mont-Blanc, Valais W');
+    expect(options[4].find('.option-area').attributes('title')).toBe('Mont-Blanc, Valais W');
   });
 
   it('closes on a click outside, and can be focused by its parent', async () => {
@@ -293,6 +381,117 @@ describe('InputDocument', () => {
 
       expect(loadSuggestions).toHaveBeenCalledTimes(2);
       expect(listed(wrapper)).toEqual(['@anna']);
+    });
+  });
+
+  describe('full screen search on a phone held upright', () => {
+    beforeEach(() => stubShell(true));
+
+    const searchIn = async (wrapper: ReturnType<typeof mountInput>) => {
+      await wrapper.find('input').trigger('focus');
+      await search(wrapper);
+    };
+
+    it('fills the screen while searching, and the back button closes it', async () => {
+      const wrapper = mountInput({});
+      await searchIn(wrapper);
+
+      expect(wrapper.find('.is-sheet').exists()).toBe(true);
+      expect(document.body.style.overflow).toBe('hidden');
+
+      await wrapper.find('.sheet-back').trigger('click');
+      expect(wrapper.find('.is-sheet').exists()).toBe(false);
+      expect(wrapper.find('.dropdown-menu').exists()).toBe(false);
+      expect(document.body.style.overflow).toBe('');
+    });
+
+    it('closes when one document is picked', async () => {
+      const wrapper = mountInput({});
+      await searchIn(wrapper);
+
+      await wrapper.findAll('.dropdown-item-option')[1].trigger('mousedown');
+      expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([routes[1]]);
+      expect(wrapper.find('.is-sheet').exists()).toBe(false);
+    });
+
+    it('stays open with its results to pick several documents', async () => {
+      const wrapper = mountInput({ multiple: true, modelValue: [], clearInputOnToggle: true });
+      await searchIn(wrapper);
+
+      await wrapper.findAll('.dropdown-item-option')[0].trigger('mousedown');
+      await wrapper.setProps({ modelValue: [routes[0]] });
+      expect(wrapper.find('.is-sheet').exists()).toBe(true);
+      expect(wrapper.findAll('.dropdown-item-option')).toHaveLength(2);
+      expect(wrapper.findAll('.dropdown-item-option')[0].find('.has-text-success').exists()).toBe(true);
+      expect((wrapper.find('input').element as HTMLInputElement).value).toBe('Arête');
+    });
+
+    describe('the back button of the phone', () => {
+      // one router for all the tests: a router listens to the history for good, and resets itself when the last app
+      // using it is unmounted: an app keeps it
+      const router = createRouter({
+        history: createWebHistory(),
+        routes: [{ path: '/:path(.*)*', component: { template: '<div />' } }],
+      });
+      createApp({ render: () => null })
+        .use(router)
+        .mount(document.createElement('div'));
+      // the popstate of history.back() comes in a task of its own
+      const popstate = () => new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
+
+      const mountWithRouter = async (props: Record<string, unknown>) => {
+        await router.push(`/routes/edit/${Math.random()}`);
+        return mount(InputDocument, {
+          props: { documentType: 'route', ...props },
+          global: { ...global, plugins: [router], stubs: { ...global.stubs, Activities: true } },
+          attachTo: document.body,
+        });
+      };
+
+      it('closes the search and stays on the page', async () => {
+        const wrapper = await mountWithRouter({});
+        const page = router.currentRoute.value.fullPath;
+        const historyLength = history.length;
+        await searchIn(wrapper);
+        // jsdom sends popstate from a timer
+        vi.useRealTimers();
+        expect(history.state.c2cSearchSheet).toBe(true);
+        expect(router.listening).toBe(false);
+
+        const back = popstate();
+        history.back();
+        await back;
+        await nextTick();
+
+        expect(wrapper.find('.is-sheet').exists()).toBe(false);
+        expect(history.state.c2cSearchSheet).toBeUndefined();
+        expect(router.currentRoute.value.fullPath).toBe(page);
+        expect(router.listening).toBe(true);
+        expect(history.length).toBe(historyLength + 1);
+        wrapper.unmount();
+      });
+
+      it('leaves the history entry of the search when it is closed by its own back button', async () => {
+        const wrapper = await mountWithRouter({});
+        await searchIn(wrapper);
+        vi.useRealTimers();
+
+        const back = popstate();
+        await wrapper.find('.sheet-back').trigger('click');
+        await back;
+
+        expect(history.state.c2cSearchSheet).toBeUndefined();
+        expect(router.listening).toBe(true);
+        wrapper.unmount();
+      });
+    });
+
+    it('stays in place for an input already at the top of the screen', async () => {
+      const wrapper = mountInput({ sheetOnPhone: false });
+      await searchIn(wrapper);
+
+      expect(wrapper.find('.is-sheet').exists()).toBe(false);
+      expect(wrapper.find('.dropdown-menu').exists()).toBe(true);
     });
   });
 });

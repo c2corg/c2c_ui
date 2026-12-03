@@ -40,8 +40,8 @@ describe('SettingsView', () => {
   beforeEach(() => setActivePinia(createPinia()));
   afterEach(() => vi.restoreAllMocks());
 
-  // the lists use them too, whatever the feed shows
-  it('shows the activities and the areas when the feed shows only the followed users', () => {
+  // the lists and the outings of the home page use them too, whatever the feed shows
+  it('shows the activities, the areas and the languages when the feed shows only the followed users', () => {
     const { wrapper } = mountView({
       followed_only: true,
       langs: [],
@@ -51,14 +51,14 @@ describe('SettingsView', () => {
 
     expect(wrapper.find('input-activity-stub').exists()).toBe(true);
     expect(wrapper.findAll('document-card-stub')).toHaveLength(1);
-    expect(wrapper.text()).not.toContain('Languages of the feed');
+    expect(wrapper.text()).toContain('Languages of the feed');
   });
 
   it('shows the languages of the feed when it is not limited to the followed users', () => {
     const { wrapper } = mountView({ followed_only: false, langs: ['fr'], activities: [], areas: [] });
 
     expect(wrapper.text()).toContain('Languages of the feed');
-    expect(wrapper.text()).toContain('Only for the home page feed');
+    expect(wrapper.text()).toContain('Only for the home page: its feed and its outings');
     expect(wrapper.find('input-activity-stub').exists()).toBe(true);
   });
 

@@ -156,7 +156,6 @@
     "Itinevert": "Itinévert",
     "Login": "Sign in",
     "Logout": "Sign out",
-    "Mail has been sent": "An e-mail has been sent",
     "Main information about the route, such as title, activity, GPS, and waypoint (which mountain, place).": "Main information about the route, such as title, activity, GPS data, and environment.",
     "Map, guidebook, known route, planning for a plan B, (re) evaluation of route during trip?": "Map, guidebook, known route, planning for a plan B, (re)evaluation of a route during a trip?",
     "Meteo": "Weather forecast ",
@@ -169,9 +168,6 @@
     "Narration": "Textual description",
     "No user with this email": {
       "API message": "There is no user with this email"
-    },
-    "Only document less than 24h old can be deleted": {
-      "API message": "Only recent documents (less than 24h old) can be deleted. Please contact moderators to delete this document."
     },
     "Ordnance Survey (uk)": {
       "Map layer": "Ordn. Survey"
@@ -263,6 +259,9 @@
     },
     "already used username": {
       "API message": "This username is already in use"
+    },
+    "already-linked": {
+      "tracking": "This account of the service is already linked to another camptocamp account"
     },
     "always_accessible": {
       "custodianship_types": "always accessible"
