@@ -60,13 +60,20 @@ export function findSamePhoto<T extends ListedImage>(uploaded: ListedImage, imag
 export const titleLang = (image: ListedImage & { available_langs?: string[] | null }, fallback: string) =>
   image.locales?.[0]?.lang ?? image.available_langs?.[0] ?? fallback;
 
+// Options of the rules below. creatorOnly: the image may be changed by its creator (its uploader) and the moderators only,
+// even a collaborative one. The quick changes of the image viewer take it: a user who does not know the tool well could
+// change by mistake the title of a collaborative image, which is hard to notice and to correct afterwards. Anyone may
+// still change a collaborative image with its edit form.
+type Rule = { creatorOnly?: boolean };
+
 /**
  * Whether the user may change an image, from what the lists of the API give (image_type, protected, no creator): known
- * for a moderator and for a collaborative image, undefined for a personal one (its creator is in the image only)
+ * for a moderator and for a collaborative image, undefined when it depends on its creator (who is in the image only)
  */
 export function editableFromListing(
   image: { image_type?: string | null; protected?: boolean | null },
-  user: User
+  user: User,
+  { creatorOnly = false }: Rule = {}
 ): boolean | undefined {
   if (user.isLogged === false || user.id === null) {
     return false;
@@ -75,16 +82,25 @@ export function editableFromListing(
     return true;
   }
   if (image.image_type === 'collaborative') {
-    return !image.protected;
+    return image.protected ? false : creatorOnly ? undefined : true;
   }
   return undefined;
 }
 
 /** The image as its edit form gets it, with whether the user may change it (personal: its creator, or a moderator) */
-export async function loadEditableImage(documentId: number, lang: string, user: User) {
+export async function loadEditableImage(
+  documentId: number,
+  lang: string,
+  user: User,
+  { creatorOnly = false }: Rule = {}
+) {
   const { data } = await (c2c.image as DocumentService).get(documentId, lang);
   const image = data as C2cDocument & { image_type?: string | null; creator?: { user_id: number } | null };
-  const editable = user.isLogged !== false && user.id !== null && isEditable(image, 'image', user, true);
+  const editable =
+    user.isLogged !== false &&
+    user.id !== null &&
+    isEditable(image, 'image', user, true) &&
+    (!creatorOnly || user.isModerator || image.creator?.user_id === user.id);
   return { image, editable };
 }
 
