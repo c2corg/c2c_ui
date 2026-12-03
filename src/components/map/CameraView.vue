@@ -418,6 +418,9 @@ const ordered = computed(() =>
     )
 );
 
+// the names asked from the API waited for so long at most from when they are asked (its listing too, after a failure)
+const NAMES_DEADLINE = 20_000;
+
 let request = 0;
 // where the terrain was last asked from, read or not: asked again after as many metres from there (not at each
 // position after a failure, on a weak signal)
@@ -429,11 +432,17 @@ async function load([lon, lat]: [number, number]) {
   failed.value = false;
   namesFailed.value = false;
   progress.value = 0;
-  // the names from the API while the terrain is read
-  const peaks = fetchPeaks(lon, lat, $language.current ?? 'fr').catch(() => {
+  // the names from the API while the terrain is read, given up after a while from now (the terrain is not read again
+  // while they are waited for)
+  const gaveUp = () => {
     if (current === request) namesFailed.value = true;
-    return [];
-  });
+    return [] as Peak[];
+  };
+  let timer = 0;
+  const late = new Promise<Peak[]>((resolve) => (timer = window.setTimeout(() => resolve(gaveUp()), NAMES_DEADLINE)));
+  const peaks = Promise.race([fetchPeaks(lon, lat, $language.current ?? 'fr').catch(gaveUp), late]).finally(() =>
+    clearTimeout(timer)
+  );
   try {
     const result = await requestSkyline({ lon, lat }, (done) => {
       if (current === request) progress.value = done;
@@ -490,20 +499,8 @@ async function markWaypoints(current: number) {
   redraw();
 }
 
-// the names asked from the API waited for so long at most (its listing too, after a failure): the terrain is not
-// read again meanwhile
-const NAMES_DEADLINE = 20_000;
-
 async function nameThePeaks(current: number, peaks: Promise<Peak[]>) {
-  let timer = 0;
-  const late = new Promise<Peak[]>((resolve) => {
-    timer = window.setTimeout(() => {
-      if (current === request) namesFailed.value = true;
-      resolve([]);
-    }, NAMES_DEADLINE);
-  });
-  const named = await Promise.race([peaks, late]).finally(() => clearTimeout(timer));
-  const found = await requestSeenPeaks(named).catch(() => []);
+  const found = await requestSeenPeaks(await peaks).catch(() => []);
   if (current !== request) return;
   seen.value = found;
   redraw();

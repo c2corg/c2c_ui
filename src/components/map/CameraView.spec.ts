@@ -223,6 +223,29 @@ describe('CameraView', () => {
     }
   });
 
+  it('counts the time given to the names from when they are asked, not from when the terrain is read', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      peaks.fetchPeaks.mockReturnValue(new Promise(() => undefined));
+      let finish: () => void = () => undefined;
+      client.requestSkyline.mockImplementationOnce(
+        ({ lon, lat }: { lon: number; lat: number }) =>
+          new Promise((resolve) => (finish = () => resolve(skyline(lon, lat))))
+      );
+      const wrapper = mountView();
+      await flushPromises();
+      await wrapper.setProps({ position: [HERE[0], HERE[1] + north(600)] });
+      // the terrain read in 30 s: the names given up meanwhile, the terrain read again at once
+      vi.advanceTimersByTime(30_000);
+      finish();
+      await flushPromises();
+      expect(client.requestSkyline).toHaveBeenCalledTimes(2);
+      wrapper.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('tells the camera could not be played, and lets it go', async () => {
     const stop = vi.fn();
     vi.stubGlobal('navigator', {
