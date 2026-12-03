@@ -56,7 +56,7 @@
       <p v-if="activeSearch" class="hub-search-help">
         {{
           $gettext(
-            'The times are approximate: they come from a computation kept in cache for a kind of day (day of the week, school holidays or season). Use the "Check" button of a route to check them on this date.'
+            'The times are approximate: they come from a computation kept in cache for a kind of day (day of the week, school holidays or season). Use the "Check accessibility" button of a route to check them on this date.'
           )
         }}
       </p>

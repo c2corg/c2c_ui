@@ -28,3 +28,10 @@ const { panelOpen } = useItinevertSearch();
 /** A search is applied to the listing */
 const active = computed(() => parseQueryValue(route.query[ITINEVERT_QUERY_KEY]) !== null);
 </script>
+
+<style scoped>
+/* the space between the icons and the text */
+.button {
+  gap: 0.5rem;
+}
+</style>
