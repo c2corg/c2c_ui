@@ -6,6 +6,7 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 import LoginView from './LoginView.vue';
 
 import c2c from '@/js/apis/c2c';
+import * as toasts from '@/js/toast';
 
 // the names of the fields focused
 const focused: string[] = [];
@@ -98,6 +99,20 @@ describe('LoginView', () => {
     await router.push('/auth');
     await flushPromises();
     expect(focused).toEqual(['password', 'username']);
+  });
+
+  it('does not say whether an account uses the address of a reset request', async () => {
+    vi.spyOn(c2c.userProfile, 'requestPasswordChange').mockResolvedValue({ data: {} } as never);
+    const toast = vi.spyOn(toasts, 'toast').mockImplementation(() => undefined as never);
+    const { wrapper } = await mountLogin('/auth');
+
+    await wrapper.findAll('form')[2].trigger('submit');
+    await flushPromises();
+
+    expect(c2c.userProfile.requestPasswordChange).toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'If an account uses this address, an email has been sent to it.' })
+    );
   });
 
   describe('new password', () => {
