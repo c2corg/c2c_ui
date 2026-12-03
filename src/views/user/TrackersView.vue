@@ -53,7 +53,8 @@
     <h2 class="title is-2" v-translate>Last activities</h2>
     <template v-if="activities.length">
       <div v-for="activity in activities" :key="activity.id">
-        {{ $dateUtils.toTechnicalString(activity.date) }}&hairsp;&bull;&hairsp;<template v-if="activity.name"
+        {{ $dateUtils.toTechnicalString(ownWallClock(activity.date)) }}&hairsp;&bull;&hairsp;<template
+          v-if="activity.name"
           >{{ activity.name }}&hairsp;&bull;&hairsp;</template
         >{{ activity.type[$user.lang] }}&hairsp;&bull;&hairsp;{{ activity.vendors
         }}<template v-if="activity.deviceName"
@@ -89,6 +90,7 @@ import { activityDevice, activitySources } from '@/components/tracking/activity-
 import trackingService, { type Activity, type Status, type Vendor } from '@/js/apis/tracking-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import config from '@/js/config';
+import { ownWallClock } from '@/js/time-zone';
 import { toast } from '@/js/toast';
 import { forgetReturnUrl, oauthStart, rememberReturnUrl, usesRelay } from '@/js/trackers-oauth-relay';
 

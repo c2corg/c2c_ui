@@ -76,3 +76,56 @@ export function formatTimeOfDay(date: Date, language: string, timeZone: string |
   }).format(date);
   return offset ? `${time} ${offset}` : time;
 }
+
+/** The day (YYYY-MM-DD) of the date in the time zone, or the local one */
+export function dayIn(date: Date, timeZone: string | null = null): string {
+  const day = (zone?: string) => {
+    const parts = new Intl.DateTimeFormat('en', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' })
+      .formatToParts(date)
+      .reduce<Record<string, string>>((all, { type, value }) => ({ ...all, [type]: value }), {});
+    return `${parts.year}-${parts.month}-${parts.day}`;
+  };
+  try {
+    return day(timeZone ?? undefined);
+  } catch {
+    // a time zone the browser does not know
+    return day();
+  }
+}
+
+// the offset written in an ISO 8601 date (+01:00, -0500), in minutes: none for Z (UTC, not the time of the place)
+const ownOffset = (date: string) => {
+  const match = /([+-])(\d{2}):?(\d{2})$/.exec(date);
+  return match ? (match[1] === '-' ? -1 : 1) * (Number(match[2]) * 60 + Number(match[3])) : null;
+};
+
+/**
+ * The time of a tracker activity as its date writes it, with the offset of its place (2026-10-31T13:47:32+01:00:
+ * 13:47:32), for dayjs to read as a local time; a date without its own offset (Z) as it is.
+ */
+export const ownWallClock = (date: string) => (ownOffset(date) === null ? date : date.slice(0, 19));
+
+/**
+ * The day of a date some seconds later: in the offset the date is written with (a tracker activity: the time of its
+ * place), else in the time zone, or the local one.
+ */
+export function dayAfter(date: string, seconds: number, timeZone: string | null = null): string {
+  const time = Date.parse(date) + seconds * 1000;
+  const offset = ownOffset(date);
+  return offset === null ? dayIn(new Date(time), timeZone) : new Date(time + offset * 60000).toISOString().slice(0, 10);
+}
+
+/** The time zone of the start of a track (geom_detail: GeoJSON in EPSG:3857), or null (see timeZoneOf()) */
+export function trackTimeZone(geomDetail: string | null | undefined): Promise<string | null> {
+  let start: unknown;
+  try {
+    const { type, coordinates } = JSON.parse(geomDetail ?? '') as { type: string; coordinates: unknown[] };
+    start =
+      type === 'LineString' ? coordinates[0] : type === 'MultiLineString' ? (coordinates[0] as unknown[])?.[0] : null;
+  } catch {
+    return Promise.resolve(null);
+  }
+  return Array.isArray(start)
+    ? timeZoneOf(JSON.stringify({ type: 'Point', coordinates: start.slice(0, 2) }))
+    : Promise.resolve(null);
+}

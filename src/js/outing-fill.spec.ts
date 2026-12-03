@@ -9,8 +9,6 @@ import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 // a line north from 45.9° N, 6.8° E, one point per 0.001° (111 m), at these elevations
 const line = (elevations: number[]) => elevations.map((z, i) => [...fromLonLat([6.8, 45.9 + i * 0.001]), z]);
 const geoJson = (type: string, coordinates: unknown) => JSON.stringify({ type, coordinates });
-const toDay = (date: Date | string) => new Date(date).toISOString().slice(0, 10);
-
 describe('trackFigures', () => {
   it('measures the distance on the ground and the climbs, not the noise of the elevations', () => {
     const figures = trackFigures(geoJson('LineString', line([1000, 1004, 1001, 1100, 1095, 1102, 1050, 1200])));
@@ -46,7 +44,7 @@ describe('trackFacts', () => {
       geom,
       { start: Date.parse('2026-01-01T20:00:00Z'), end: Date.parse('2026-01-02T08:00:00Z') },
       null,
-      toDay
+      'UTC'
     );
 
     expect(facts).toEqual({
@@ -66,7 +64,7 @@ describe('trackFacts', () => {
       c2cActivities: ['skitouring'],
     } as Activity;
 
-    expect(trackFacts(geom, {}, activity, toDay)).toEqual({
+    expect(trackFacts(geom, {}, activity, 'UTC')).toEqual({
       date_start: '2026-01-01',
       date_end: '2026-01-01',
       length_total: 5000,
@@ -75,8 +73,26 @@ describe('trackFacts', () => {
     });
   });
 
+  it('takes the days of the place of the track', () => {
+    // 03:00 in Nepal, 22:15 the day before in UTC
+    const times = { start: Date.parse('2026-04-09T21:15:00Z'), end: Date.parse('2026-04-10T09:15:00Z') };
+    expect(trackFacts(geom, times, null, 'Asia/Kathmandu')).toMatchObject({
+      date_start: '2026-04-10',
+      date_end: '2026-04-10',
+    });
+  });
+
+  it('takes the days of a tracker activity in the offset of its date, the time of its place', () => {
+    // 23:30 to 01:30 in Canada: 04:30 to 06:30 the next day in UTC
+    const activity = { date: '2026-01-01T23:30:00-05:00', duration: 7200 } as Activity;
+    expect(trackFacts(geom, {}, activity, 'Europe/Paris')).toMatchObject({
+      date_start: '2026-01-01',
+      date_end: '2026-01-02',
+    });
+  });
+
   it('gives no days without times nor tracker activity', () => {
-    expect(trackFacts(geom, {}, null, toDay)).not.toHaveProperty('date_start');
+    expect(trackFacts(geom, {}, null, 'UTC')).not.toHaveProperty('date_start');
   });
 });
 
