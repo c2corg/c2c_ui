@@ -148,6 +148,39 @@ describe('CameraView', () => {
     wrapper.unmount();
   });
 
+  it('drops the line placed on the last terrain, answered once the next one is read', async () => {
+    const line: [number, number][][] = [
+      [
+        [6.85, 45.9],
+        [6.86, 45.91],
+      ],
+    ];
+    const wrapper = mountView(HERE, line);
+    await flushPromises();
+    const view = () => (wrapper.vm as unknown as { track: { points: string } | null }).track;
+
+    // moved far: the terrain read again, held
+    let read: (result: unknown) => void = () => undefined;
+    client.requestSkyline.mockImplementationOnce(({ lon, lat }: { lon: number; lat: number }) => {
+      return new Promise((resolve) => (read = () => resolve(skyline(lon, lat))));
+    });
+    await wrapper.setProps({ position: [HERE[0], HERE[1] + north(600)] });
+    // another document meanwhile: placed on the last terrain, answered late
+    let late: (track: unknown) => void = () => undefined;
+    client.requestSeenTrack.mockImplementationOnce(() => new Promise((resolve) => (late = resolve)));
+    await wrapper.setProps({ lines: [[...line[0]].reverse()] });
+    // the new terrain, its line placed
+    client.requestSeenTrack.mockResolvedValueOnce({ points: 'new terrain' });
+    read(undefined);
+    await flushPromises();
+    expect(view()?.points).toBe('new terrain');
+
+    late({ points: 'last terrain' });
+    await flushPromises();
+    expect(view()?.points).toBe('new terrain');
+    wrapper.unmount();
+  });
+
   it('marks no waypoint, and offers no button, without a route', async () => {
     const wrapper = mountView();
     await flushPromises();

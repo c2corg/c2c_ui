@@ -424,24 +424,28 @@ async function load([lon, lat]: [number, number]) {
     void load(props.position);
 }
 
-// the document shown: its lines and its waypoints answered for another one dropped
+// the document shown: its lines and its waypoints answered for another one, or on another terrain, dropped
 let documents = 0;
+const answers = (current: number) => {
+  const [asked, terrain] = [documents, skyline.value];
+  return () => current === request && asked === documents && terrain === skyline.value;
+};
 
 async function placeLines(current: number) {
   if (!props.lines.length) return;
-  const asked = documents;
+  const still = answers(current);
   const { points, starts } = densifyLines(props.lines, TRACK_STEP);
   const result = await requestSeenTrack(points);
-  if (current !== request || asked !== documents || !result) return;
+  if (!still() || !result) return;
   track.value = { ...result, starts };
   redraw();
 }
 
 async function markWaypoints(current: number) {
   if (!routePeaks.value.length) return;
-  const asked = documents;
+  const still = answers(current);
   const found = await requestSeenPeaks(routePeaks.value, true);
-  if (current !== request || asked !== documents) return;
+  if (!still()) return;
   marked.value = found;
   redraw();
 }
