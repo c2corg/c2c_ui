@@ -36,6 +36,7 @@ import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import iconSvg from '@/js/icon-svg';
 import ol from '@/js/libs/ol';
+import { toast } from '@/js/toast';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
 const Yetix = useYetixStore();
@@ -402,13 +403,24 @@ function addFeaturesFromGpx(gpx: string | null) {
   if (!gpx) {
     return;
   }
-  // first, clear geometry
+  // read first: a file without a track (iOS lets any file be chosen) keeps the current one
+  let gpxFeatures: Line[];
+  try {
+    gpxFeatures = new ol.format.GPX().readFeatures(gpx, { featureProjection: 'EPSG:3857' }) as Line[];
+  } catch {
+    gpxFeatures = [];
+  }
+  if (!gpxFeatures.length) {
+    toast({ message: $gettext('No data could be extracted from GPS file'), type: 'is-danger' });
+    return;
+  }
+
+  // then, clear geometry
   featuresLayerSource.clear();
 
-  // before reading gpx, set what we are doing
+  // before adding the features, set what we are doing
   loadingExternalFeatures = true;
 
-  const gpxFeatures = new ol.format.GPX().readFeatures(gpx, { featureProjection: 'EPSG:3857' }) as Line[];
   gpxFeatures.forEach(addFeature);
   // update store
   Yetix.setFeaturesTitle(getFeaturesTitleFromGpx(gpxFeatures));

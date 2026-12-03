@@ -95,6 +95,24 @@ describe('RouteLayer', () => {
     wrapper.unmount();
   });
 
+  it('keeps the drawn route when the imported file holds no track', async () => {
+    const { wrapper, map } = await mountRouteLayer();
+    yetixEvents.emit('addFeature', line([0, 0], [1, 1]));
+    // the route layer: the one with the drawn line
+    const routeSource = () =>
+      (map.getLayers().getArray() as VectorLayer[])
+        .map((layer) => layer.getSource())
+        .find((source) => source?.getFeatures?.().length);
+
+    yetixEvents.emit('gpx', '%PDF-1.7 not a GPS file');
+    expect(routeSource()?.getFeatures()).toHaveLength(1);
+
+    yetixEvents.emit('gpx', '<gpx><trk><trkseg><trkpt lat="1" lon="1"/><trkpt lat="2" lon="2"/></trkseg></trk></gpx>');
+    expect(routeSource()?.getFeatures()).toHaveLength(1);
+    expect(routeSource()?.getFeatures()[0].getGeometry()?.getExtent()[0]).toBeGreaterThan(1);
+    wrapper.unmount();
+  });
+
   it('stops listening to the panels and the profile once the page is left', async () => {
     const { wrapper } = await mountRouteLayer();
     const events = ['addFeature', 'removeFeature', 'gpx', 'simplify', 'elevationProfile', 'fit-map-to-features'];

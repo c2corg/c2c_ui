@@ -39,6 +39,8 @@
 <script setup lang="ts">
 import { reactive, ref, watch } from 'vue';
 
+import isIosDevice from '@/js/is-ios';
+
 const props = defineProps({
   fullwidth: { type: Boolean, default: false },
   placeholder: { type: String, default: '' },
@@ -58,15 +60,7 @@ const localData = reactive({
 const inputValue = ref(props.defaultValue ? props.formatSuggestion(props.defaultValue) : '');
 let searchTimeout: ReturnType<typeof setTimeout> | null = null;
 
-const isIos = (() => {
-  const ua = navigator.userAgent || '';
-  const platform = navigator.platform || '';
-  // Old iPhones/iPads/iPods
-  if (/iPad|iPhone|iPod/i.test(ua) || /iPad|iPhone|iPod/i.test(platform)) return true;
-  // iPadOS 13+ reports MacIntel but has touch points > 1
-  if (platform === 'MacIntel' && navigator.maxTouchPoints > 1) return true;
-  return false;
-})();
+const isIos = isIosDevice();
 
 watch(
   () => localData.selectedValue,

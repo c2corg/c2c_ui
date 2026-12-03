@@ -115,7 +115,7 @@
         </button>
       </div>
       <div class="control upload-button">
-        <input ref="gpxFileInput" type="file" @change="uploadGpx" accept=".gpx" />
+        <input ref="gpxFileInput" type="file" @change="uploadGpx" :accept="gpxAccept" />
       </div>
     </div>
 
@@ -168,6 +168,7 @@ import { useYetixStore } from '@/components/yeti/yetix';
 import yetixEvents from '@/components/yeti/yetix-events';
 import type { SelectorLayer } from '@/components/yeti/yetix-types';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import isIos from '@/js/is-ios';
 import ol from '@/js/libs/ol';
 import utils from '@/js/utils';
 
@@ -183,6 +184,8 @@ const format = ref('GPX');
 const featuresTitleInput = useTemplateRef<HTMLElement>('featuresTitleInput');
 const simplifyToolPanel = useTemplateRef<{ initialize(): void }>('simplifyToolPanel');
 const gpxFileInput = useTemplateRef<HTMLInputElement>('gpxFileInput');
+// iOS has no file type for GPX: its picker would grey out GPX files
+const gpxAccept = isIos() ? undefined : '.gpx,application/gpx+xml';
 
 const features = computed(() => Yetix.features as Feature<LineString>[]);
 const featuresTitle = computed(() => Yetix.featuresTitle as string);
