@@ -1214,14 +1214,18 @@ function onPointerMove(event: PointerEvent) {
 function onPointerUp(event: PointerEvent) {
   pointers.delete(event.pointerId);
   pinch = 0;
-  if (!pointers.size) pinched = false;
+  const lined = aligned;
+  // the gesture over: what it lined up, if anything, kept now or never
+  if (!pointers.size) {
+    pinched = false;
+    aligned = false;
+  }
   if (moved > 5) {
     // a drag lined up the compass or the tilt: kept for around here (a pinch alone keeps only its field)
-    if (aligned) {
+    if (lined) {
       keepTurn();
       showCorrection();
     }
-    if (!pointers.size) aligned = false;
     return;
   }
   if (!tap || pointers.size) return;

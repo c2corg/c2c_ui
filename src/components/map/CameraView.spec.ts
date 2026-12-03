@@ -406,5 +406,26 @@ describe('CameraView', () => {
       wrapper.unmount();
       expect(await keptFurther()).toBe(false);
     });
+
+    it('a pinch after a drag ended by a second finger, cancelled, and the first lifted still', async () => {
+      await lineUp();
+      const wrapper = mountView([HERE[0], HERE[1] + north(1500)]);
+      await flushPromises();
+      const pointer = pointerOn(wrapper);
+      pointer('pointerdown', 1, 200, 400);
+      pointer('pointermove', 1, 200, 390);
+      pointer('pointermove', 1, 200, 380);
+      pointer('pointerdown', 2, 300, 400);
+      pointer('pointercancel', 2, 300, 400);
+      pointer('pointerup', 1, 200, 380);
+      // a pinch
+      pointer('pointerdown', 3, 200, 400);
+      pointer('pointerdown', 4, 200, 500);
+      pointer('pointermove', 4, 200, 560);
+      pointer('pointerup', 4, 200, 560);
+      pointer('pointerup', 3, 200, 400);
+      wrapper.unmount();
+      expect(await keptFurther()).toBe(false);
+    });
   });
 });
