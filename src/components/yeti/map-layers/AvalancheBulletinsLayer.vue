@@ -51,7 +51,7 @@
     <div class="is-size-7 px-3 pt-2 pb-2 bulletins-footer" v-if="overlayUrls.length">
       <p v-for="(url, i) in overlayUrls" :key="i">
         <strong>©{{ url.title }}</strong>
-        <a :href="httpUrl(url.url)" target="_blank">
+        <a :href="url.url" target="_blank">
           <fa-icon icon="external-link-alt" />
           <span v-translate>Full bulletin</span>
         </a>
@@ -331,13 +331,16 @@ const overlayOrientationsComment = computed(() => overlayData.value.orientations
 const overlayRegionId = computed(() => overlayData.value.regionId);
 
 const overlayUrls = computed(() => {
+  // the addresses of the data: http(s) ones only
+  const dataUrls = overlayData.value.urls.map((url) => ({ ...url, url: httpUrl(url.url) }));
   if (!overlayRegionId.value?.startsWith('FR-')) {
-    return overlayData.value.urls;
+    return dataUrls;
   }
-  // the official PDF through the c2c API, instead of the page of metaskirando (gone after 2026-12-16)
+  // the official PDF through the c2c API (relative with the dev proxy), instead of the page of metaskirando (gone after
+  // 2026-12-16)
   return [
     { title: 'Météo-France', url: avalancheBulletins.pdfUrl(overlayRegionId.value) },
-    ...overlayData.value.urls.filter((url) => !url.url.includes('metaskirando')),
+    ...dataUrls.filter((url) => !url.url?.includes('metaskirando')),
   ];
 });
 
