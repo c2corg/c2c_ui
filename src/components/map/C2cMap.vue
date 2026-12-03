@@ -1964,7 +1964,8 @@ const showPositionTip = computed(
 );
 
 function onPositionButton() {
-  dismissPositionTip();
+  // answered where it is shown (not by a map that only centres once)
+  if (showPositionTip.value) dismissPositionTip();
   centerOnGeolocation();
 }
 
@@ -2759,7 +2760,8 @@ function enterPanoramaScreen() {
 
 function closePanorama() {
   panoramaFrom.value = null;
-  leaveOverScreen();
+  // the camera view still open over the same screen: kept so
+  if (!cameraPosition.value) leaveOverScreen();
 }
 
 // the panorama or the camera view open: over the whole screen
@@ -2805,6 +2807,9 @@ const CameraView = defineAsyncComponent({
   },
 });
 watch(cameraOffered, (offered) => offered && void loadCamera().catch(() => undefined), { immediate: true });
+// the position no longer followed (refused, stopped, 3D, the flyover): the camera view closed. Not offline: the terrain
+// read stays good, the network comes and goes in the mountains
+watch(followingPosition, (following) => following === 'off' && closeCamera());
 
 // open: the position followed, given as it moves
 const cameraPosition = shallowRef<[number, number] | null>(null);
@@ -2824,9 +2829,12 @@ const cameraLines = computed<[number, number][][]>(() => {
 
 // the waypoints of the document of the map (those of a route: its summits, passes, huts, accesses): marked on the
 // terrain
-const cameraWaypoints = computed<CameraWaypoint[]>(() =>
-  !isList.value ? ((props.documents?.[0]?.associations?.waypoints ?? []) as CameraWaypoint[]) : []
-);
+const cameraWaypoints = computed<CameraWaypoint[]>(() => {
+  const associations = !isList.value ? props.documents?.[0]?.associations : undefined;
+  // those of a route; those of the routes of an outing; each once
+  const all = [...(associations?.waypoints ?? []), ...(associations?.route_waypoints ?? [])] as CameraWaypoint[];
+  return all.filter((waypoint, i) => all.findIndex(({ document_id }) => document_id === waypoint.document_id) === i);
+});
 
 // the tip, until it was answered once on this device
 const { seen: cameraTipSeen, dismiss: dismissCameraTip } = tipPreference('CameraViewTip');

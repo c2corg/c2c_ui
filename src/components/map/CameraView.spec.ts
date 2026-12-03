@@ -100,6 +100,31 @@ describe('CameraView', () => {
     localStorage.removeItem('camera-view-waypoints');
   });
 
+  it('places the lines and the waypoints of another document on the same terrain', async () => {
+    const line: [number, number][][] = [
+      [
+        [6.85, 45.9],
+        [6.86, 45.91],
+      ],
+    ];
+    const wrapper = mountView(HERE, line);
+    await flushPromises();
+    expect(client.requestSeenTrack).toHaveBeenCalledTimes(1);
+
+    const hut = {
+      document_id: 7,
+      locales: [{ title: 'Refuge' }],
+      geometry: { geom: JSON.stringify({ type: 'Point', coordinates: [761_434, 5_768_543] }) },
+    };
+    await wrapper.setProps({ lines: [[...line[0]].reverse()], waypoints: [hut] });
+    await flushPromises();
+    // the terrain not read again
+    expect(client.requestSkyline).toHaveBeenCalledTimes(1);
+    expect(client.requestSeenTrack).toHaveBeenCalledTimes(2);
+    expect(client.requestSeenPeaks.mock.calls.at(-1)).toEqual([[expect.objectContaining({ id: 7 })], true]);
+    wrapper.unmount();
+  });
+
   it('marks no waypoint, and offers no button, without a route', async () => {
     const wrapper = mountView();
     await flushPromises();

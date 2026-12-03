@@ -10,7 +10,7 @@
         <h2>{{ peak.title }}</h2>
         <span>
           {{ typeName }}
-          <template v-if="peak.elevation">· {{ peak.elevation }} m</template>
+          <template v-if="peak.elevation !== null">· {{ peak.elevation }} m</template>
         </span>
       </div>
       <button type="button" class="peak-sheet-close" :aria-label="$gettext('Close')" @click="$emit('close')">

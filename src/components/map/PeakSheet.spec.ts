@@ -54,6 +54,12 @@ describe('PeakSheet', () => {
       'Direction',
     ]);
     expect(factsOf(mountSheet({ eye: null }))).toHaveLength(2);
+    // at the sea
+    expect(
+      mountSheet({ peak: { ...peak, elevation: 0 } })
+        .find('.peak-sheet-title span')
+        .text()
+    ).toBe('Summit · 0 m');
     // a waypoint of a route: its type
     expect(
       mountSheet({ peak: { ...peak, type: 'hut' } })

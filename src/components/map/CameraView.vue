@@ -290,9 +290,12 @@ function orient(event: OrientationEvent, source: 'absolute' | 'ios' | null) {
 
 // Chrome on Android: towards the north in an event of its own
 let absoluteSeen = false;
+// (from its first complete reading: one without its angles, absolute orientation unknown, leaves the relative one)
 function onAbsolute(event: Event) {
+  const orientation = event as OrientationEvent;
+  if (orientation.alpha === null || orientation.beta === null || orientation.gamma === null) return;
   absoluteSeen = true;
-  orient(event as OrientationEvent, 'absolute');
+  orient(orientation, 'absolute');
 }
 // Safari (its compass beside), Firefox (absolute itself), else relative to where the device was at the start
 function onOrientation(event: Event) {
@@ -400,6 +403,10 @@ async function load([lon, lat]: [number, number]) {
     seen.value = [];
     marked.value = [];
     track.value = null;
+    // a name tapped was seen from the last place: its sheet closed (its height above you, its distance changed)
+    selected.value = null;
+    // the skyline drawn at once, before the lines and the names
+    redraw();
     // the lines and the waypoints of the route first (no API), then the names: each drawn as it comes
     // the lines and the waypoints are a plus: the names without them
     await placeLines(current).catch(() => undefined);
@@ -440,6 +447,19 @@ async function nameThePeaks(current: number, peaks: Promise<Peak[]>) {
   seen.value = found;
   redraw();
 }
+
+// another document (its lines, its waypoints) on the same terrain: placed again, those of the last one dropped
+watch([() => props.lines, () => props.waypoints], () => {
+  if (!skyline.value || loading.value) return;
+  const current = ++request;
+  track.value = null;
+  marked.value = [];
+  redraw();
+  void (async () => {
+    await placeLines(current).catch(() => undefined);
+    await markWaypoints(current).catch(() => undefined);
+  })();
+});
 
 // moved far from where the terrain was last asked from: read again from there (what was drawn stays meanwhile)
 watch(
@@ -1093,6 +1113,8 @@ let tap = false;
 let dragAxis: 'turn' | 'tilt' | null = null;
 // a pinch: the finger left once the other one is lifted lines up nothing, until it is lifted too
 let pinched = false;
+// a drag of this gesture changed the alignment
+let aligned = false;
 let [dragX, dragY] = [0, 0];
 
 // the corrections in degrees, to a tenth (a tilt is a fraction of a degree)
@@ -1165,6 +1187,7 @@ function onPointerMove(event: PointerEvent) {
     dragAxis ??= Math.abs(dragX) >= Math.abs(dragY) ? 'turn' : 'tilt';
     const focal = currentScreen(canvas).focal;
     // dragged to the right: the names follow, the camera as if turned to the left; dragged down: as if tilted up
+    aligned = true;
     if (dragAxis === 'turn') handTurn -= (dx * ratio) / focal;
     else handTilt = Math.max(-MAX_TILT, Math.min(MAX_TILT, handTilt + (dy * ratio) / focal));
     if (!aligning.value) {
@@ -1181,8 +1204,12 @@ function onPointerUp(event: PointerEvent) {
   pinch = 0;
   if (!pointers.size) pinched = false;
   if (moved > 5) {
-    keepTurn();
-    showCorrection();
+    // a drag lined up the compass or the tilt: kept for around here (a pinch alone keeps only its field)
+    if (aligned) {
+      keepTurn();
+      showCorrection();
+    }
+    if (!pointers.size) aligned = false;
     return;
   }
   if (!tap || pointers.size) return;

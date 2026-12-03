@@ -25,13 +25,18 @@ vi.mock('./CameraView.vue', async () => {
     __esModule: true,
     default: defineComponent({
       name: 'CameraView',
-      props: { position: { type: Array, required: true }, lines: { type: Array, required: true } },
+      props: {
+        position: { type: Array, required: true },
+        lines: { type: Array, required: true },
+        waypoints: { type: Array, default: () => [] },
+      },
       emits: ['close', 'show', 'open'],
       setup: (props) => () =>
         h('div', {
           class: 'camera-view-stub',
           'data-position': JSON.stringify(props.position),
           'data-lines': JSON.stringify(props.lines),
+          'data-waypoints': JSON.stringify((props.waypoints as { document_id: number }[]).map((w) => w.document_id)),
         }),
     }),
   };
@@ -2123,6 +2128,14 @@ describe('C2cMap', () => {
       localStorage.removeItem('MapPanoramaTip.preferences');
     });
 
+    it('leaves its tip unanswered on a map that only centres once', async () => {
+      const { wrapper } = await mountMap({ showCenterOnGeolocation: true });
+      await button(wrapper).trigger('click');
+      expect(geolocation.getCurrentPosition).toHaveBeenCalled();
+      expect(localStorage.getItem('MapPositionTip.preferences')).toBeNull();
+      wrapper.unmount();
+    });
+
     it('answers its tip with a tap on the button itself', async () => {
       const { wrapper } = await mountFollowing();
       expect(wrapper.find('.c2c-map-locate .map-tip').exists()).toBe(true);
@@ -2404,6 +2417,43 @@ describe('C2cMap', () => {
         expect(JSON.parse(view().attributes('data-position')!)).toEqual([6.86, 45.91]);
 
         wrapper.findComponent({ name: 'CameraView' }).vm.$emit('close');
+        await flushPromises();
+        expect(view().exists()).toBe(false);
+        expect(wrapper.classes()).not.toContain('c2c-map--flyover-window');
+        wrapper.unmount();
+      });
+
+      it('is given the waypoints of the route, or of the routes of an outing, each once', async () => {
+        const hut = { ...waypoint(5, 'hut', 6.81), document_id: 5 };
+        const access = { ...waypoint(6, 'access', 6.79), document_id: 6 };
+        const outing = {
+          ...routeWithLine,
+          type: 'o',
+          associations: { waypoints: [hut], route_waypoints: [hut, access] },
+        };
+        const { wrapper } = await mountCamera({ documents: [outing] });
+        await follow(wrapper);
+        await cameraButton(wrapper).trigger('click');
+        await flushPromises();
+        expect(JSON.parse(wrapper.find('.camera-view-stub').attributes('data-waypoints')!)).toEqual([5, 6]);
+        wrapper.unmount();
+      });
+
+      it('closes once the position is no longer followed, not offline', async () => {
+        const { wrapper } = await mountCamera();
+        await follow(wrapper);
+        await cameraButton(wrapper).trigger('click');
+        await flushPromises();
+        const view = () => wrapper.find('.camera-view-stub');
+
+        // the terrain read stays good without the network
+        useOfflineStore().online = false;
+        await flushPromises();
+        expect(view().exists()).toBe(true);
+        useOfflineStore().online = true;
+
+        // the location refused meanwhile
+        fail(1);
         await flushPromises();
         expect(view().exists()).toBe(false);
         expect(wrapper.classes()).not.toContain('c2c-map--flyover-window');
