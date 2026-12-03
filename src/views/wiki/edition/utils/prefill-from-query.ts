@@ -122,6 +122,52 @@ export function trackFromHash(hash: string | undefined): string | null {
   }
 }
 
+// The track of a form opened logged out waits in the tab's storage, not in the url of the sign-in (?redirect=): on
+// camptocamp.org the sign-in goes through the forum, which takes that url back as a query (return_path=), too long
+// with a track. The url comes back with an id in its fragment instead (#track=<id>), and only the form opened from it
+// gets the track: a new outing started any other way does not, and forgets it.
+const TRACK_ASIDE_KEY = 'c2c.edition.track';
+
+type TrackAside = { id: string; fragment: string };
+
+/** The url to come back to after the sign-in: when its fragment holds a track, the track is set aside for an id */
+export function setTrackAside(fullPath: string, storage = window.sessionStorage): string {
+  const hashIndex = fullPath.indexOf('#');
+  if (hashIndex < 0) {
+    return fullPath;
+  }
+  // still percent-encoded, as trackFromHash() reads it
+  const fragment = fullPath.slice(hashIndex);
+  if (trackFromHash(fragment) === null) {
+    return fullPath;
+  }
+  const aside: TrackAside = { id: Math.random().toString(36).slice(2), fragment };
+  try {
+    storage.setItem(TRACK_ASIDE_KEY, JSON.stringify(aside));
+  } catch {
+    // no storage (full, or refused): the track stays in the url
+    return fullPath;
+  }
+  return `${fullPath.slice(0, hashIndex)}#track=${aside.id}`;
+}
+
+/** The track set aside for the id of this fragment (#track=<id>), or null; another one is forgotten */
+export function takeTrackSetAside(hash: string, storage = window.sessionStorage): string | null {
+  const id = new URLSearchParams(hash.replace(/^#/, '')).get('track');
+  let aside: Partial<TrackAside> | null;
+  try {
+    aside = JSON.parse(storage.getItem(TRACK_ASIDE_KEY) ?? 'null');
+  } catch {
+    aside = null;
+  }
+  if (aside === null || id === null || aside.id !== id || typeof aside.fragment !== 'string') {
+    storage.removeItem(TRACK_ASIDE_KEY);
+    return null;
+  }
+  // kept for this url: a reload of the form gives it again, as a track in the url would
+  return trackFromHash(aside.fragment);
+}
+
 // a parameter given twice keeps its first value; an empty one is not given
 function queryText(query: LocationQuery, name: string) {
   const value = query[name];

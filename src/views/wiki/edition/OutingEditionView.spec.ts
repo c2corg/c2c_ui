@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import OutingEditionView from './OutingEditionView.vue';
 import { mountEdition } from './edition-test-utils';
+import { setTrackAside } from './utils/prefill-from-query';
 import { encodeTrack } from './utils/route-proposals';
 
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
@@ -163,6 +164,7 @@ describe('OutingEditionView', () => {
   describe('opened from a link', () => {
     afterEach(() => {
       window.history.replaceState(null, '', '/');
+      window.sessionStorage.clear();
     });
 
     it('makes a one-day outing of a day given alone', async () => {
@@ -191,6 +193,29 @@ describe('OutingEditionView', () => {
       edition.hooks().afterLoad!();
 
       await vi.waitFor(() => expect(edition.setGeometry).toHaveBeenCalledWith(gpx));
+    });
+
+    it('reads the track set aside while the user signed in', async () => {
+      const gpx = '<gpx><name>Col &amp; pointe</name></gpx>';
+      const redirect = setTrackAside(`/outings/add/fr?date_start=2026-10-24#geom=${encodeURIComponent(gpx)}`);
+      window.history.replaceState(null, '', redirect);
+      const edition = mountEdition(OutingEditionView, 'outing');
+      edition.setDocument(outing(null));
+      edition.hooks().afterLoad!();
+
+      await vi.waitFor(() => expect(edition.setGeometry).toHaveBeenCalledWith(gpx));
+    });
+
+    it('does not give that track to a new outing started otherwise, the sign-in abandoned', async () => {
+      setTrackAside(`/outings/add/fr#geom=${encodeURIComponent('<gpx></gpx>')}`);
+      window.history.replaceState(null, '', '/outings/add/fr');
+      const edition = mountEdition(OutingEditionView, 'outing');
+      edition.setDocument(outing(null));
+      edition.hooks().afterLoad!();
+
+      await vi.waitFor(() => expect(edition.wrapper.findComponent({ name: 'MapInputRow' }).exists()).toBe(true));
+      expect(edition.setGeometry).not.toHaveBeenCalled();
+      expect(window.sessionStorage.length).toBe(0);
     });
   });
 

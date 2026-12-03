@@ -1,12 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { createRouter, createWebHistory } from 'vue-router';
 
-import { prefillFromQuery, trackFromHash } from './prefill-from-query';
+import { prefillFromQuery, setTrackAside, takeTrackSetAside, trackFromHash } from './prefill-from-query';
 
 import constants from '@/js/constants';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
 const fields = constants.objectDefinitions.outing.fields;
+// a page of the routers of these specs
+const empty = { render: () => null };
 
 function prefilled(query: Record<string, string | string[]>) {
   const document: C2cDocument = { type: 'o', locales: [{ lang: 'fr' }] };
@@ -126,26 +128,78 @@ describe('trackFromHash', () => {
 
   // the router decodes route.hash, and keeps the address bar as it was given: on the way in, and on the way back from
   // the login form (LoginView.vue: router.resolve() of its ?redirect=, then router.push())
-  it('reads the track of a url the router went to, directly or through the login form', async () => {
+  it('reads the track of a url the router went to', async () => {
     const gpx = '<gpx><name>Col &amp; pointe</name><time>2026-10-24T09:00:00+02:00</time></gpx>';
     const url = `/outings/add/fr?date_start=2026-10-24#geom=${encodeURIComponent(gpx)}`;
-    const router = createRouter({
-      history: createWebHistory(),
-      routes: [
-        { path: '/', component: { render: () => null } },
-        { path: '/outings/add/:lang', component: { render: () => null } },
-        { path: '/auth', component: { render: () => null } },
-      ],
+    const router = createRouter({ history: createWebHistory(), routes: [{ path: '/:path(.*)', component: empty }] });
+
+    await router.push(url);
+
+    expect(trackFromHash(window.location.hash)).toBe(gpx);
+    expect(trackFromHash(router.currentRoute.value.hash)).not.toBe(gpx);
+  });
+});
+
+describe('a track given to a user who is not logged in', () => {
+  const gpx = '<gpx><name>Col &amp; pointe</name><time>2026-10-24T09:00:00+02:00</time></gpx>';
+  const url = `/outings/add/fr?date_start=2026-10-24#geom=${encodeURIComponent(gpx)}`;
+
+  afterEach(() => {
+    window.sessionStorage.clear();
+  });
+
+  it('waits in the storage of the tab, out of the url of the sign-in, through the forum too', async () => {
+    let logged = false;
+    const router = createRouter({ history: createWebHistory(), routes: [{ path: '/:path(.*)', component: empty }] });
+    // as addAuthenticationGuard()
+    router.beforeEach((to) => {
+      if (to.path.startsWith('/outings/add') && !logged) {
+        return { path: '/auth', query: { redirect: setTrackAside(to.fullPath) } };
+      }
     });
 
     await router.push(url);
-    expect(trackFromHash(window.location.hash)).toBe(gpx);
-    expect(trackFromHash(router.currentRoute.value.hash)).not.toBe(gpx);
+    expect(router.currentRoute.value.path).toBe('/auth');
+    const redirect = String(router.currentRoute.value.query.redirect);
+    expect(redirect).toMatch(/^\/outings\/add\/fr\?date_start=2026-10-24#track=\w+$/);
+    // the url the forum takes back (LoginView.vue): as short as without a track
+    const returnPath = new URL(router.resolve(redirect).href, window.location.origin).href;
+    expect(returnPath).not.toContain('geom');
 
-    await router.push('/');
-    await router.push({ path: '/auth', query: { redirect: url } });
-    await router.push(router.resolve(String(router.currentRoute.value.query.redirect)).href);
-    expect(router.currentRoute.value.path).toBe('/outings/add/fr');
-    expect(trackFromHash(window.location.hash)).toBe(gpx);
+    logged = true;
+    await router.push(router.resolve(redirect).href);
+    expect(router.currentRoute.value.query.date_start).toBe('2026-10-24');
+    expect(trackFromHash(window.location.hash)).toBeNull();
+    expect(takeTrackSetAside(window.location.hash)).toBe(gpx);
+  });
+
+  it('is given to the form opened from the sign-in alone, reloaded too, never to a new outing started otherwise', () => {
+    const redirect = setTrackAside(url);
+    const hash = redirect.slice(redirect.indexOf('#'));
+
+    expect(takeTrackSetAside('#track=another')).toBeNull();
+    expect(takeTrackSetAside(hash)).toBeNull();
+
+    setTrackAside(url);
+    expect(takeTrackSetAside(hash)).toBeNull();
+
+    const again = setTrackAside(url);
+    const againHash = again.slice(again.indexOf('#'));
+    expect(takeTrackSetAside(againHash)).toBe(gpx);
+    expect(takeTrackSetAside(againHash)).toBe(gpx);
+    expect(takeTrackSetAside('')).toBeNull();
+    expect(takeTrackSetAside(againHash)).toBeNull();
+  });
+
+  it('stays in the url when the tab has no storage for it, and a url without a track is kept as it is', () => {
+    const full = {
+      setItem: () => {
+        throw new DOMException('full', 'QuotaExceededError');
+      },
+    } as unknown as Storage;
+
+    expect(setTrackAside(url, full)).toBe(url);
+    expect(setTrackAside('/outings/add/fr#x=1')).toBe('/outings/add/fr#x=1');
+    expect(window.sessionStorage.length).toBe(0);
   });
 });
