@@ -1,5 +1,5 @@
 <template>
-  <div class="hub-search">
+  <div v-if="panelOpen" class="hub-search">
     <p v-if="activeSearch && !editing" class="hub-search-active">
       <fa-icon icon="bus" aria-hidden="true" />
       <span>
@@ -23,30 +23,40 @@
         />
       </div>
 
+      <div v-if="hubs.length" class="hub-search-field">
+        <label :for="`${id}-hub`">{{ $gettext('Leaving from') }}</label>
+        <span class="hub-search-hub">
+          <span v-if="hubs.length === 1" :id="`${id}-hub`" class="hub-search-single">{{ hubLabel(hubs[0]) }}</span>
+          <span v-else class="select">
+            <select :id="`${id}-hub`" v-model="origin">
+              <option v-for="hub of hubs" :key="hub.id" :value="hub.id">{{ hubLabel(hub) }}</option>
+            </select>
+          </span>
+          <span
+            v-if="selectedHub && !selectedHub.cached"
+            class="hub-search-new"
+            tabindex="0"
+            role="img"
+            :title="notComputedTitle"
+            :aria-label="notComputedTitle"
+          >
+            <fa-icon icon="clock" aria-hidden="true" />
+          </span>
+        </span>
+      </div>
+      <p v-else-if="hubsLoading" class="hub-search-field hub-search-loading">
+        <fa-icon icon="circle-notch" spin aria-hidden="true" /> {{ $gettext('Looking for the transport hubs') }}
+      </p>
+
       <div class="hub-search-field">
         <label :for="`${id}-date`">{{ $gettext('On') }}</label>
         <input :id="`${id}-date`" v-model="date" type="date" class="input" :min="today" required />
       </div>
 
-      <fieldset v-if="hubs.length" class="hub-search-field hub-search-hubs">
-        <legend>{{ $gettext('Leaving from') }}</legend>
-        <label v-for="hub of hubs" :key="hub.id" class="hub-search-hub">
-          <input v-model="origin" type="radio" name="hub" :value="hub.id" />
-          <span>
-            {{ hub.name }}
-            <span class="hub-search-lines">{{ hubDescription(hub) }}</span>
-            <span v-if="hub.cached" class="hub-search-cached">{{ $gettext('immediate result') }}</span>
-          </span>
-        </label>
-      </fieldset>
-      <p v-else-if="hubsLoading" class="hub-search-field">
-        <fa-icon icon="circle-notch" spin aria-hidden="true" /> {{ $gettext('Looking for the transport hubs') }}
-      </p>
-
       <div class="hub-search-actions">
         <button type="submit" class="button is-primary" :disabled="!origin || !date || searching">
           <fa-icon v-if="searching" icon="circle-notch" spin aria-hidden="true" />
-          <span>{{ $gettext('Search the reachable routes') }}</span>
+          <span>{{ $gettext('Search') }}</span>
         </button>
         <button v-if="activeSearch" type="button" class="button" @click="editing = false">
           {{ $gettext('Cancel') }}
@@ -80,7 +90,7 @@ const { $gettext, $language } = useGlobalProperties();
 const route = useRoute();
 const router = useRouter();
 const id = `hub-search-${useId()}`;
-const { search: itinevert } = useItinevertSearch();
+const { search: itinevert, panelOpen } = useItinevertSearch();
 
 const today = todayInFrance();
 
@@ -124,13 +134,14 @@ function formatDate(value: string): string {
   });
 }
 
-function hubDescription(hub: Hub): string {
-  const modes = Object.entries(hub.modes)
-    .sort(([, a], [, b]) => b - a)
-    .map(([mode]) => mode)
-    .join(', ');
-  return `${hub.lines} ${$gettext('lines')}: ${modes}`;
+/** The text of a hub in the list: its name and number of lines */
+function hubLabel(hub: Hub): string {
+  return `${hub.name} (${hub.lines} ${$gettext('lines')})`;
 }
+
+const notComputedTitle = computed(() =>
+  $gettext('Not computed yet for this kind of day: the first search takes up to half a minute')
+);
 
 function errorMessageOf(error: unknown): string {
   switch (errorId(error)) {
@@ -199,6 +210,7 @@ async function search() {
     // computed before the listing reads it
     await ensureItinevertSearch({ [ITINEVERT_QUERY_KEY]: value });
     editing.value = false;
+    panelOpen.value = false;
     const query: LocationQuery = { ...route.query, [ITINEVERT_QUERY_KEY]: value };
     delete query.offset;
     await router.push({ query });
@@ -213,6 +225,7 @@ function clearSearch() {
   const query = { ...route.query };
   delete query[ITINEVERT_QUERY_KEY];
   delete query.offset;
+  panelOpen.value = false;
   void router.push({ query });
 }
 </script>
@@ -249,31 +262,24 @@ function clearSearch() {
   }
 }
 
-.hub-search-hubs {
-  border: none;
-  padding: 0;
-  margin: 0;
-  width: 100%;
-}
-
 .hub-search-hub {
   display: flex;
-  align-items: baseline;
-  gap: 0.375rem;
-  font-weight: normal !important;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
 }
 
-.hub-search-lines {
+.hub-search-single {
+  font-weight: normal;
+}
+
+.hub-search-new {
   color: var(--c2c-grey-dark);
-  font-size: var(--c2c-size-7);
+  cursor: help;
 }
 
-.hub-search-cached {
-  margin-left: 0.25rem;
-  padding: 0 0.375rem;
-  border-radius: var(--c2c-radius);
-  background: var(--c2c-white-ter);
-  font-size: var(--c2c-size-7);
+.hub-search-loading {
+  align-self: center;
 }
 
 .hub-search-actions {
