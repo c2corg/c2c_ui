@@ -53,7 +53,7 @@
         <div v-for="winner of winners" :key="`${winner.image.document_id}-${winner.category}`" class="column is-4">
           <div class="has-text-centered has-text-weight-bold title is-2">
             <fa-icon icon="star" class="star-icon" />
-            {{ $gettext(winner.category) }}
+            {{ $gettext(winner.category, 'Sophie picture context') }}
           </div>
           <div class="has-text-centered">
             <document-link :document="{ ...winner.image, type: 'i' }">
@@ -139,15 +139,23 @@ type Association = {
   written_at: string;
 };
 
+// the categories, translated with this context: each one used below must be listed here, for the extraction
 // $gettext('Action', 'Sophie picture context')
 // $gettext('Action - prix du jury', 'Sophie picture context')
 // $gettext('Action - prix du public', 'Sophie picture context')
 // $gettext('Paysage', 'Sophie picture context')
 // $gettext('Paysage - prix du jury et du public', 'Sophie picture context')
-// $gettext('Coup de coeur', 'Sophie picture context')
 // $gettext('Topoguide', 'Sophie picture context')
 // $gettext('Topoguide - prix du jury', 'Sophie picture context')
 // $gettext('Topoguide - prix du public', 'Sophie picture context')
+// $gettext('Faune / Flore / Inclassable', 'Sophie picture context')
+// $gettext('Faune / Flore', 'Sophie picture context')
+// $gettext('Mobilité douce', 'Sophie picture context')
+// $gettext('Coup de coeur', 'Sophie picture context')
+// $gettext('Prix du public', 'Sophie picture context')
+// $gettext('Prix de la Meilleure Photo', 'Sophie picture context')
+// $gettext('Prix de la Participation au Topoguide', 'Sophie picture context')
+// $gettext('Prix Spécial du Jury', 'Sophie picture context')
 const years: Record<number, Year> = {
   2009: {
     year: 2009,
@@ -159,7 +167,7 @@ const years: Record<number, Year> = {
         title: 'Ombres et courbes sous la Pierra Menta (Beaufortain)',
         author: 'Astier.V',
         image: { document_id: 189178 },
-        category: 'Prix du Public',
+        category: 'Prix du public',
       },
     ],
   },
@@ -237,7 +245,7 @@ const years: Record<number, Year> = {
         title: 'Lumières naturelles à deux spatules du stratus',
         author: 'Rem',
         image: { document_id: 470596 },
-        category: 'Prix du Public',
+        category: 'Prix du public',
       },
       {
         title: 'Arrivée au sommet du Gletschhorn (région Furka, Suisse)',
@@ -261,7 +269,7 @@ const years: Record<number, Year> = {
         title: 'Vallee Blanche',
         author: 'Dorota',
         image: { document_id: 565423 },
-        category: 'Prix du Public',
+        category: 'Prix du public',
       },
       {
         title: 'Escalade historique dans les Calanques : Le bidule.',
@@ -443,7 +451,7 @@ const years: Record<number, Year> = {
         title: 'Que la lumière soit! (dent blanche, 13 sept 2021)',
         author: 'vincent71',
         image: { document_id: 1356886 },
-        category: 'Prix du Public',
+        category: 'Prix du public',
       },
     ],
   },
@@ -484,13 +492,13 @@ const years: Record<number, Year> = {
         title: 'Peu d’audace à l’Androsace',
         author: 'SEBonhomme_de_neige',
         image: { document_id: 1476379 },
-        category: 'Prix du Public',
+        category: 'Prix du public',
       },
       {
         title: 'Lyskamm - le Mangeur d’Hommes',
         author: 'Apoutsiak',
         image: { document_id: 1467500 },
-        category: 'Prix du Public',
+        category: 'Prix du public',
       },
     ],
   },
@@ -526,7 +534,7 @@ const years: Record<number, Year> = {
         title: "Epée d'Entrèves",
         author: 'Roland-V',
         image: { document_id: 1588823 },
-        category: 'Prix du Public',
+        category: 'Prix du public',
       },
     ],
   },
@@ -562,7 +570,7 @@ const years: Record<number, Year> = {
         title: 'ça gaz dans le piller sommital (L26)',
         author: 'Loic Blondeau',
         image: { document_id: 1675966 },
-        category: 'Prix du Public',
+        category: 'Prix du public',
       },
     ],
   },

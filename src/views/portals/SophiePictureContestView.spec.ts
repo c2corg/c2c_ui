@@ -11,6 +11,7 @@ vi.mock('@/js/apis/c2c', () => ({
 }));
 
 const getHistory = vi.mocked(c2c.association.getHistory);
+const gettext = vi.fn((text: string) => text);
 
 // documentId of the contest article of each year
 const ARTICLE_2024 = 1590020;
@@ -48,7 +49,7 @@ const mountView = async (path: string) => {
       plugins: [router],
       config: {
         globalProperties: {
-          $gettext: (text: string) => text,
+          $gettext: gettext,
           $documentUtils: { getDocumentTitle: () => 'title' },
         } as never,
       },
@@ -163,6 +164,13 @@ describe('SophiePictureContestView', () => {
 
     expect(wrapper.findAll('.card-image')).toHaveLength(1);
     expect(answers.filter((a) => a.documentId === ARTICLE_2024)).toHaveLength(1);
+  });
+
+  it('translates the categories with their context, where their translations are', async () => {
+    await mountView('/sophie-picture-contest/2026');
+
+    expect(gettext).toHaveBeenCalledWith('Mobilité douce', 'Sophie picture context');
+    expect(gettext).not.toHaveBeenCalledWith('Mobilité douce');
   });
 
   it('shows each winner of a year, an image winning two prizes twice', async () => {
