@@ -188,6 +188,10 @@ describe('locateImages', () => {
     ]);
   });
 
+  it('locates nothing without a timed track', () => {
+    expect(locateImages(beforeAndDuring('samsung Galaxy A54 5G'), [], [outingGeom])).toEqual([null, null]);
+  });
+
   it('still shifts a lone camera by the hour that brings all its images within the track', () => {
     expect(locateImages(beforeAndDuring('Canon EOS R6'), track, [outingGeom])).toEqual([
       { geom: point(700080, 5600000), elevation: 2008 },
