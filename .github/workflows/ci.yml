@@ -20,6 +20,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     permissions:
       contents: read
     strategy:
@@ -108,6 +109,7 @@ jobs:
     # github.actor is whoever triggered the run (e.g. a maintainer re-running it).
     if: "!github.event.pull_request.head.repo.fork && github.actor != 'dependabot[bot]' && !startsWith(github.head_ref, 'dependabot/')"
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     # No concurrency group shared with gh-pages-cleanup.yml: GitHub keeps one pending run per group and cancels the
     # older one, which dropped previews and clean-ups of other pull requests. Pushes are retried instead (below). Not
     # a group per pull request either: a deploy waiting for its approval would hold the clean-up back
@@ -236,6 +238,7 @@ jobs:
     needs: build
     if: "startsWith(github.ref, 'refs/tags/v')"
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
@@ -253,6 +256,7 @@ jobs:
     needs: build
     if: "github.ref == 'refs/heads/master' && github.repository == 'c2corg/c2c_ui'"
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
       pull-requests: write

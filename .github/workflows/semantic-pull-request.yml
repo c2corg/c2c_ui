@@ -11,6 +11,7 @@ jobs:
   main:
     name: Validate PR title
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     # This workflow runs on pull_request_target, which grants GITHUB_TOKEN
     # elevated (write) permissions and access to secrets even for PRs coming
     # from forks. Declare the minimum this job actually needs explicitly,
