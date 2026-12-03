@@ -699,12 +699,20 @@ function onLoadBatch(batch: Association[], offset: number, load: number) {
 </script>
 
 <style scoped>
+@import '@/assets/css/media.css';
+
 .year-cards {
   display: grid;
+  /* 4 columns on phones, 2 rows of 9 cards on desktops */
   grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
   gap: 8px;
   max-width: 1000px;
   margin: 0 auto 1.5rem;
+}
+@media screen and (--c2c-min-tablet) {
+  .year-cards {
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  }
 }
 .year-card {
   position: relative;
@@ -748,9 +756,17 @@ function onLoadBatch(batch: Association[], offset: number, load: number) {
   background: transparent;
   box-shadow: none;
   border: 2px dashed var(--c2c-grey-light);
+  /* the icon, the label and the year one under the other, whatever the size of the card: no year over the label */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   .year-card-year {
+    position: static;
+    padding: 0;
     color: var(--c2c-text);
     background: none;
+    line-height: 1.2;
   }
   &.is-active {
     border-color: var(--c2c-primary);
@@ -760,7 +776,7 @@ function onLoadBatch(batch: Association[], offset: number, load: number) {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding-top: 8px;
+  line-height: 1.2;
   color: var(--c2c-grey);
   font-size: var(--c2c-size-4);
 }
