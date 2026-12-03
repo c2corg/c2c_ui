@@ -881,9 +881,39 @@ function drawWaypoints(context: CanvasRenderingContext2D, view: CameraFrame, siz
     sides.get(side)!.push({ waypoint, wanted: size.height / 2 + (slope * size.width) / 2, slope });
   }
 
-  // in view: the nearest first, each badge raised until it covers none of those before it
-  inView.sort((a, b) => a.waypoint.distance - b.waypoint.distance);
+  // out of view, first (those in view move for them): on the sides, the arrow on the outer end, towards the waypoint
+  // (from far beyond the side)
   const taken: [number, number, number, number][] = [];
+  for (const [side, waypoints] of sides) {
+    const ys = spreadBadges(
+      waypoints.map(({ wanted }) => wanted),
+      waypoints.map(({ waypoint }) => waypoint.distance),
+      height + px(4),
+      px(WAYPOINT_SIDE_TOP),
+      size.height - px(side < 0 ? WAYPOINT_LEFT_CLEAR : WAYPOINT_RIGHT_CLEAR)
+    );
+    waypoints.forEach(({ waypoint, slope }, i) => {
+      const middle = ys[i];
+      if (Number.isNaN(middle)) return;
+      const width = badgeWidth(context, waypoint, true) + height - px(4);
+      const left = side < 0 ? px(6) : size.width - px(6) - width;
+      const [arrowX, far] = [side < 0 ? left + height / 2 : left + width - height / 2, 2 * size.width];
+      const angle = Math.atan2(size.height / 2 + slope * far - middle, size.width / 2 + side * far - arrowX);
+      badge(context, waypoint, left, middle, width, { end: side < 0 ? 'left' : 'right', angle });
+      taken.push([left, middle - height / 2, left + width, middle + height / 2]);
+      placed.unshift({
+        peak: waypoint,
+        hit: (hx, hy) =>
+          hx >= left - px(4) &&
+          hx <= left + width + px(4) &&
+          hy >= middle - height / 2 - px(4) &&
+          hy <= middle + height / 2 + px(4),
+      });
+    });
+  }
+
+  // in view: the nearest first, each badge raised until it covers none of those before it, nor those of the sides
+  inView.sort((a, b) => a.waypoint.distance - b.waypoint.distance);
   for (const { waypoint, x, y } of inView) {
     const width = badgeWidth(context, waypoint);
     const left = Math.max(px(4), Math.min(size.width - width - px(4), x - width / 2));
@@ -930,34 +960,6 @@ function drawWaypoints(context: CanvasRenderingContext2D, view: CameraFrame, siz
       hit: (hx, hy) =>
         dotHit(hx, hy) ||
         (hx >= left && hx <= left + width && hy >= middle - height / 2 - px(4) && hy <= middle + height / 2 + px(4)),
-    });
-  }
-
-  // out of view: on the sides, the arrow on the outer end, towards the waypoint (from far beyond the side)
-  for (const [side, waypoints] of sides) {
-    const ys = spreadBadges(
-      waypoints.map(({ wanted }) => wanted),
-      waypoints.map(({ waypoint }) => waypoint.distance),
-      height + px(4),
-      px(WAYPOINT_SIDE_TOP),
-      size.height - px(side < 0 ? WAYPOINT_LEFT_CLEAR : WAYPOINT_RIGHT_CLEAR)
-    );
-    waypoints.forEach(({ waypoint, slope }, i) => {
-      const middle = ys[i];
-      if (Number.isNaN(middle)) return;
-      const width = badgeWidth(context, waypoint, true) + height - px(4);
-      const left = side < 0 ? px(6) : size.width - px(6) - width;
-      const [arrowX, far] = [side < 0 ? left + height / 2 : left + width - height / 2, 2 * size.width];
-      const angle = Math.atan2(size.height / 2 + slope * far - middle, size.width / 2 + side * far - arrowX);
-      badge(context, waypoint, left, middle, width, { end: side < 0 ? 'left' : 'right', angle });
-      placed.unshift({
-        peak: waypoint,
-        hit: (hx, hy) =>
-          hx >= left - px(4) &&
-          hx <= left + width + px(4) &&
-          hy >= middle - height / 2 - px(4) &&
-          hy <= middle + height / 2 + px(4),
-      });
     });
   }
   context.restore();
