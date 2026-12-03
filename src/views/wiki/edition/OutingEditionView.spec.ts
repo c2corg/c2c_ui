@@ -160,6 +160,40 @@ describe('OutingEditionView', () => {
     await vi.waitFor(() => expect(api.suggestRoutes).toHaveBeenCalledOnce());
   });
 
+  describe('opened from a link', () => {
+    afterEach(() => {
+      window.history.replaceState(null, '', '/');
+    });
+
+    it('makes a one-day outing of a day given alone', async () => {
+      const edition = mountEdition(OutingEditionView, 'outing');
+      edition.setDocument({ ...outing(null), date_start: '2026-11-26' });
+      edition.hooks().afterLoad!();
+
+      expect(edition.document().date_end).toBe('2026-11-26');
+      await vi.waitFor(() => expect(edition.wrapper.findComponent({ name: 'MapInputRow' }).exists()).toBe(true));
+      expect(edition.setGeometry).not.toHaveBeenCalled();
+    });
+
+    it('keeps the two days given', () => {
+      const edition = mountEdition(OutingEditionView, 'outing');
+      edition.setDocument({ ...outing(null), date_start: '2026-11-26', date_end: '2026-11-28' });
+      edition.hooks().afterLoad!();
+
+      expect(edition.document().date_end).toBe('2026-11-28');
+    });
+
+    it('reads the track of the fragment as a GPS file, as it is in the address bar', async () => {
+      const gpx = '<gpx><name>Col &amp; pointe</name><time>2026-10-24T09:00:00+02:00</time></gpx>';
+      window.history.replaceState(null, '', `/outings/add/fr#geom=${encodeURIComponent(gpx)}`);
+      const edition = mountEdition(OutingEditionView, 'outing');
+      edition.setDocument(outing(null));
+      edition.hooks().afterLoad!();
+
+      await vi.waitFor(() => expect(edition.setGeometry).toHaveBeenCalledWith(gpx));
+    });
+  });
+
   it('does not draw the proposed routes on the map', async () => {
     api.suggestRoutes.mockResolvedValue({ data: { documents: [route(1)], total: 1 } });
     const edition = mountEdition(OutingEditionView, 'outing');

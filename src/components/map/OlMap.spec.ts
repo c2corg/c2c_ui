@@ -72,10 +72,10 @@ describe('the edition map', () => {
     const pt = (tag: string, lat: number, lon: number) => `<${tag} lat="${lat}" lon="${lon}"><ele>1000</ele></${tag}>`;
     const segment = (lat: number) => `<trkseg>${pt('trkpt', lat, 6.8)}${pt('trkpt', lat + 0.01, 6.81)}</trkseg>`;
 
-    const readFile = async (file: string, type = 'o') => {
+    const readFile = async (file: string, type = 'o', dateStart?: string) => {
       const editedDocument = reactive({
         type,
-        date_start: undefined as string | undefined,
+        date_start: dateStart,
         geometry: { geom: null, geom_detail: null } as Record<string, unknown>,
       });
       const { wrapper, vm } = await mountMap({ editedDocument, geomDetailEditable: true });
@@ -203,6 +203,28 @@ describe('the edition map', () => {
         const { dateStart } = await readFile(gpx(`<trk>${segment(45.9)}</trk><trk>${segment(46.1)}</trk>`));
 
         expect(dateStart).toBeUndefined();
+      });
+
+      // the text of a GPS file given in the url of the form (#geom=): a GeoJSON in degrees, its times in seconds
+      it('is read from the times of a GeoJSON track', async () => {
+        const track = JSON.stringify({
+          type: 'LineString',
+          coordinates: [
+            [6.8, 45.9, 1000, 1792825200],
+            [6.81, 45.91, 1100, 1792828800],
+          ],
+        });
+
+        const { dateStart, geomDetail } = await readFile(track);
+
+        expect(geomDetail!.type).toBe('LineString');
+        expect(dateStart).toEqual(new Date(1792825200 * 1000));
+      });
+
+      it('is kept when the outing already has one (the date given in the url)', async () => {
+        const { dateStart } = await readFile(gpx(timedTrack(45.9, '2026-01-01')), 'o', '2026-11-26');
+
+        expect(dateStart).toBe('2026-11-26');
       });
     });
 

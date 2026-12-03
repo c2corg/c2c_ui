@@ -26,7 +26,8 @@ export function prefillFromQuery(document: C2cDocument, fields: Record<string, F
       continue;
     }
 
-    const value = parseQueryValue(field, text);
+    // the document as filled so far: the dates come before the numbers, and give the maximum of a multi-day outing
+    const value = parseQueryValue(field, text, document);
     if (value === undefined) {
       continue;
     }
@@ -40,7 +41,7 @@ export function prefillFromQuery(document: C2cDocument, fields: Record<string, F
 }
 
 /** The value of a field from the text of its query parameter, or undefined when it does not fit the field */
-export function parseQueryValue(field: Field, text: string): unknown {
+export function parseQueryValue(field: Field, text: string, document: C2cDocument): unknown {
   if (SKIPPED_TYPES.includes(field.type)) {
     return undefined;
   }
@@ -56,34 +57,69 @@ export function parseQueryValue(field: Field, text: string): unknown {
 
   switch (field.type) {
     case 'number':
-      return parseNumber(field, text);
+      return parseNumber(field, text, document);
     case 'date':
-      return DATE.test(text) && !Number.isNaN(Date.parse(text)) ? text : undefined;
+      return isDate(text) ? text : undefined;
     case 'boolean':
-      return { true: true, false: false }[text];
+      return text === 'true' ? true : text === 'false' ? false : undefined;
     default:
-      return text;
+      return fitsLength(field, text) ? text : undefined;
   }
 }
 
-function parseNumber(field: Field, text: string) {
+function parseNumber(field: Field, text: string, document: C2cDocument) {
   const number = Number(text);
   if (!Number.isFinite(number)) {
     return undefined;
   }
-  if ((field.min !== undefined && number < field.min) || (field.max !== undefined && number > field.max)) {
+  const max = field.maxFor(document);
+  if ((field.min !== undefined && number < field.min) || (max !== undefined && number > max)) {
     return undefined;
   }
   return number;
 }
 
-/** The track given in the fragment of the form's url (#geom=…): the text of a GPS file, or null without one */
+// a day of the calendar: Date.parse() takes 2014-02-30 for 2014-03-02
+function isDate(text: string) {
+  if (!DATE.test(text)) {
+    return false;
+  }
+  const date = new Date(text);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === text;
+}
+
+// the lengths Field.getError() checks
+function fitsLength(field: Field, text: string) {
+  const short =
+    field.minLength !== undefined &&
+    text.length < field.minLength &&
+    (field.minLengthChinese === undefined || !/[\u3400-\u9FFF]/.test(text) || text.length < field.minLengthChinese);
+  const long = field.maxLength !== undefined && text.length > field.maxLength;
+  return !short && !long;
+}
+
+/**
+ * The track given in the fragment of the form's url (#geom=…): the text of a GPS file, or null without one.
+ *
+ * The fragment as the address bar holds it (window.location.hash), still percent-encoded: the router decodes its own
+ * (route.hash), after which an "&" of the GPS file would end the track. Not URLSearchParams either, which reads a "+"
+ * as a space: a link written by hand can keep the "+" of its times (2026-10-24T09:00:00+02:00)
+ */
 export function trackFromHash(hash: string | undefined): string | null {
-  if (!hash) {
+  const parameter = (hash ?? '')
+    .replace(/^#/, '')
+    .split('&')
+    .find((part) => part.startsWith('geom='));
+  if (parameter === undefined) {
     return null;
   }
-  const track = new URLSearchParams(hash.replace(/^#/, '')).get('geom');
-  return track === null || track === '' ? null : track;
+  try {
+    const track = decodeURIComponent(parameter.slice('geom='.length));
+    return track === '' ? null : track;
+  } catch {
+    // a "%" not followed by two hexadecimal digits
+    return null;
+  }
 }
 
 // a parameter given twice keeps its first value; an empty one is not given

@@ -493,7 +493,8 @@ function afterLoad() {
   showBothDates.value = doc.date_start !== doc.date_end;
   // on creation, the user is already a participant
   proposePartners.value = (doc.associations?.users ?? []).some((user) => user.document_id === $user.id);
-  const track = mode.value === 'add' ? trackFromHash(pageRoute.hash) : null;
+  // the fragment still percent-encoded, not route.hash: see trackFromHash()
+  const track = mode.value === 'add' ? trackFromHash(window.location.hash) : null;
   if (track !== null) {
     void setGeometryFromUrl(track);
   }
