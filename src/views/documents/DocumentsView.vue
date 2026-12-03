@@ -190,6 +190,7 @@ import { ensureItinevertSearch } from '@/js/composables/itinevert-search';
 import { usePullRefresh } from '@/js/composables/pull-refresh';
 import constants from '@/js/constants';
 import bus from '@/js/event-bus';
+import { ITINEVERT_QUERY_KEY, parseQueryValue } from '@/js/itinevert-search';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
 
@@ -302,13 +303,20 @@ function load() {
   }
 
   const requested = searchKey.value;
-  // the routes reachable by public transport: their search computed before the listing reads it
-  const itinevert = documentType.value === 'route' ? ensureItinevertSearch(route.query) : Promise.resolve(null);
   const service = (c2c as unknown as Record<string, DocumentService>)[documentType.value];
-  promise.value = new ApiData(
-    itinevert.then(
-      () => new Promise<AxiosResponse>((resolve, reject) => service.getAll(searchQuery.value).then(resolve, reject))
-    )
+  const getAll = () => service.getAll(searchQuery.value);
+
+  // the routes reachable by public transport (itv=): the listing reads their search, computed first (up to half a
+  // minute the first time), whose wait and errors are those of the listing. Without one, the shared search is cleared
+  const itinevert = documentType.value === 'route' ? ensureItinevertSearch(route.query) : null;
+  const withSearch = documentType.value === 'route' && parseQueryValue(route.query[ITINEVERT_QUERY_KEY]) !== null;
+
+  promise.value = (
+    withSearch && itinevert
+      ? new ApiData(
+          itinevert.then(() => new Promise<AxiosResponse>((resolve, reject) => getAll().then(resolve, reject)))
+        )
+      : getAll()
   ).then((response) => {
     // past the last page, which happens when the map is moved to a sparser area: show the last page instead
     const lastPageQuery = normalizedPageQuery(route, response.data.total);
