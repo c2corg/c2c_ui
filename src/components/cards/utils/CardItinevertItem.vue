@@ -7,16 +7,26 @@
     </template>
     <template v-else-if="checked?.answer">{{ $gettext('No public transport that day') }}</template>
 
-    <fa-icon v-if="checked?.answer" icon="check" class="card-itinevert-checked" :title="$gettext('Checked')" />
+    <span
+      v-if="checked?.answer && shown"
+      class="tag is-medium card-itinevert-result"
+      :class="fits === false ? 'is-danger' : 'is-success'"
+    >
+      <fa-icon :icon="fits === false ? 'xmark' : 'check'" aria-hidden="true" />
+      <span>{{
+        fits === false ? $gettext('Not enough time on site by public transport') : $gettext('This route is accessible')
+      }}</span>
+    </span>
     <fa-icon v-else-if="checked?.loading" icon="circle-notch" spin :aria-label="$gettext('Checking')" />
     <button
       v-else
       type="button"
-      class="button is-small is-light card-itinevert-check"
+      class="button is-small is-info card-itinevert-check"
       :title="$gettext('Check the times with the real timetables of this date')"
       @click.prevent.stop="checkRoute(access)"
     >
-      {{ checked?.failed ? $gettext('Try again') : $gettext('Check') }}
+      <fa-icon icon="bus" aria-hidden="true" />
+      <span>{{ checked?.failed ? $gettext('Try again') : $gettext('Check accessibility') }}</span>
     </button>
   </span>
 </template>
@@ -81,11 +91,17 @@ const title = computed(() => {
   color: var(--c2c-danger);
 }
 
-.card-itinevert-checked {
-  color: var(--c2c-green);
+.card-itinevert-result {
+  margin-left: 0.25rem;
 }
 
 .card-itinevert-check {
   margin-left: 0.25rem;
+}
+
+/* the space between the icon and the text of the button and of the result */
+.card-itinevert-check,
+.card-itinevert-result {
+  gap: 0.4rem;
 }
 </style>
