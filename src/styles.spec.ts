@@ -164,10 +164,12 @@ describe('styles', () => {
     expect(uses).toEqual(['App.vue #1', 'views/Navigation.vue #1']);
   });
 
-  // a data URL cannot use a custom property
-  it('draws the external link icon in the color of the links', () => {
+  // the icon is a mask filled with the color of the link: no color in the data URL, which cannot use a custom property
+  it('draws the external link icon in the color of the link', () => {
     const css = readFileSync(join(src, 'assets/css/external-links.css'), 'utf8');
-    expect(css).toContain(`fill='${encodeURIComponent(tokens.get('color-link')!)}'`);
+    expect(css).toContain('background-color: currentColor');
+    expect(css).toMatch(/mask: url\("data:image\/svg\+xml/);
+    expect(css).not.toMatch(/fill='/);
   });
 
   it('uses only tokens that exist', () => {
