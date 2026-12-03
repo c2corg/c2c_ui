@@ -258,15 +258,11 @@ export function locateImages(
         shift && spread > MAX_SHIFT_SPREAD ? 0 : fitCount(camera.times, track, shift, END_MARGIN) / camera.times.length;
     }
   }
-  // A camera on time (a phone, or another camera of the outing within the track unshifted) is not shifted when all its
-  // images are within the track give or take an hour unshifted: the shift would only bring in the images shot before
-  // starting the GPS or after stopping it (outing 1882716: a summit image put an hour later, on the way down)
-  // (no track: no shift to reset, and fitCount needs a point)
-  const onTime = track.length
-    ? [...cameras].filter(
-        ([, camera]) => camera.times.length && !camera.shift && fitCount(camera.times, track, 0, SHIFT_MARGIN)
-      )
-    : [];
+  // A camera on time (a phone, or another camera of the outing whose images fit the track unshifted, most of them: one
+  // fitting image tells nothing of its clock) is not shifted when all its images are within the track give or take an
+  // hour unshifted: the shift would only bring in the images shot before starting the GPS or after stopping it (outing
+  // 1882716: a summit image put an hour later, on the way down). No track: no camera has a shift to reset.
+  const onTime = [...cameras].filter(([, camera]) => !camera.shift && camera.fit >= CONFIDENT_FIT);
   for (const [name, camera] of cameras) {
     if (
       camera.shift &&

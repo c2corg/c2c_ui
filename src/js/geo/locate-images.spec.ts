@@ -181,6 +181,19 @@ describe('locateImages', () => {
     ]);
   });
 
+  it('still shifts a camera next to another one with only some images within the track', () => {
+    // two images the evening before: its clock tells nothing
+    const partly = [-12, -10, 1, 2].map((hours) => ({
+      geom: outingGeom,
+      date_time: iso(T0 + hours * 3600),
+      camera_name: 'Canon PowerShot G7 X',
+    }));
+    expect(locateImages([...beforeAndDuring('Canon EOS R6'), ...partly], track, [outingGeom]).slice(0, 2)).toEqual([
+      { geom: point(700080, 5600000), elevation: 2008 },
+      { geom: point(703000, 5600000), elevation: 2300 },
+    ]);
+  });
+
   it('does not shift a phone to bring in an image shot before starting the GPS', () => {
     expect(locateImages(beforeAndDuring('samsung Galaxy A54 5G'), track, [outingGeom])).toEqual([
       { geom: point(700000, 5600000), elevation: 2000 },
