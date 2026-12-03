@@ -2780,11 +2780,14 @@ function leaveOverScreen() {
 // camera, the lines of the document drawn on the terrain ---
 
 const cameraDevice = isTouchDevice && !!navigator.mediaDevices?.getUserMedia;
+// on a route only: what is ahead of you (an outing is told after the day)
+const cameraRoute = computed(() => !isList.value && props.documents?.[0]?.type === 'r');
 // the terrain tiles and the names come from the network (not downloaded with the offline topos); not in 3D (no
 // position followed there)
 const cameraOffered = computed(
   () =>
     cameraDevice &&
+    cameraRoute.value &&
     props.followPosition &&
     props.show3d &&
     online.value &&
@@ -2816,9 +2819,9 @@ watch(
 
 // open: the position followed, given as it moves
 const cameraPosition = shallowRef<[number, number] | null>(null);
-// the lines of the document of the map (a route, an outing), [lon, lat]
+// the lines of the route, [lon, lat]
 const cameraLines = computed<[number, number][][]>(() => {
-  const geom = !isList.value ? props.documents?.[0]?.geometry?.geom_detail : null;
+  const geom = cameraRoute.value ? props.documents?.[0]?.geometry?.geom_detail : null;
   if (!geom) return [];
   const geometry = geometryToLonLat(JSON.parse(geom) as Geometry);
   const lines =
@@ -2830,14 +2833,10 @@ const cameraLines = computed<[number, number][][]>(() => {
   return lines.map((line) => line.map(([lon, lat]): [number, number] => [lon, lat]));
 });
 
-// the waypoints of the document of the map (those of a route: its summits, passes, huts, accesses): marked on the
-// terrain
-const cameraWaypoints = computed<CameraWaypoint[]>(() => {
-  const associations = !isList.value ? props.documents?.[0]?.associations : undefined;
-  // those of a route; those of the routes of an outing; each once
-  const all = [...(associations?.waypoints ?? []), ...(associations?.route_waypoints ?? [])] as CameraWaypoint[];
-  return all.filter((waypoint, i) => all.findIndex(({ document_id }) => document_id === waypoint.document_id) === i);
-});
+// the waypoints of the route (its summits, passes, huts, accesses): marked on the terrain
+const cameraWaypoints = computed<CameraWaypoint[]>(() =>
+  cameraRoute.value ? ((props.documents?.[0]?.associations?.waypoints ?? []) as CameraWaypoint[]) : []
+);
 
 // the tip, until it was answered once on this device
 const { seen: cameraTipSeen, dismiss: dismissCameraTip } = tipPreference('CameraViewTip');

@@ -129,7 +129,7 @@ import { formatLength, formatNumber } from '@/js/length-format';
 const props = defineProps<{
   /** The position followed, [lon, lat] */
   position: [number, number];
-  /** The lines of the document of the map (a route, an outing), [lon, lat]: drawn on the terrain */
+  /** The lines of the route, [lon, lat]: drawn on the terrain */
   lines: [number, number][][];
   /** The waypoints of the document of the map (those of a route): marked on the terrain, wherever they are */
   waypoints?: Waypoint[];
