@@ -39,18 +39,40 @@ const wallClock = (date: Date, timeZone?: string) =>
     minute: 'numeric',
   }).format(date);
 
+/** Intl wants a BCP 47 language: zh-CN, not zh_CN */
+const intlLanguage = (language: string) => language.replace('_', '-');
+
+/**
+ * The offset of the time zone at that date (UTC−4, GMT-4 in English), when it is not the local one then: null with the
+ * local offset (summer time included) or an unknown time zone.
+ */
+export function offsetLabel(date: Date, language: string, timeZone: string | null): string | null {
+  try {
+    if (!timeZone || wallClock(date, timeZone) === wallClock(date)) {
+      return null;
+    }
+    return (
+      new Intl.DateTimeFormat(intlLanguage(language), { timeZone, timeZoneName: 'shortOffset' })
+        .formatToParts(date)
+        .find((part) => part.type === 'timeZoneName')?.value ?? null
+    );
+  } catch {
+    // a time zone the browser does not know
+    return null;
+  }
+}
+
 /**
  * The time of day of the date (14:05), in the time zone of the place, followed by its offset (09:00 UTC−4) when it is
  * not the local one at that date. Local time without time zone, or with an unknown one.
  */
 export function formatTimeOfDay(date: Date, language: string, timeZone: string | null = null): string {
-  const options: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
-  try {
-    if (timeZone && wallClock(date, timeZone) !== wallClock(date)) {
-      return new Intl.DateTimeFormat(language, { ...options, timeZone, timeZoneName: 'shortOffset' }).format(date);
-    }
-  } catch {
-    // a time zone the browser does not know: local time
-  }
-  return new Intl.DateTimeFormat(language, options).format(date);
+  const offset = offsetLabel(date, language, timeZone);
+  const time = new Intl.DateTimeFormat(intlLanguage(language), {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    ...(offset ? { timeZone: timeZone! } : {}),
+  }).format(date);
+  return offset ? `${time} ${offset}` : time;
 }
