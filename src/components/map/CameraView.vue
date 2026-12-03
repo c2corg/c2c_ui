@@ -115,6 +115,7 @@ import {
   type Quaternion,
   type Screen,
   smoothAngle,
+  followAmount,
   smoothQuaternion,
   spreadBadges,
   stackLabels,
@@ -144,14 +145,15 @@ defineEmits<{ close: []; show: [lonLat: [number, number]]; open: [id: number] }>
 const { $gettext, $language } = useGlobalProperties();
 
 const RAD = Math.PI / 180;
-// the field of view of the main camera of a phone along the long side of its picture (a lens of 26 mm in 24 × 36):
-// fitted by a pinch, kept on the device
-const FIELD = 67 * RAD;
+// the field of view of the main camera of a phone along the long side of its picture (as measured on a phone in the
+// field, under the 67° of a lens of 26 mm in 24 × 36: the picture cropped): fitted by a pinch, kept on the device
+const FIELD = 62 * RAD;
 const [FIELD_MIN, FIELD_MAX] = [20 * RAD, 120 * RAD];
 const FIELD_KEY = 'camera-view-field';
-// the sensors: each new orientation this much of the way from the last one (shake and noise smoothed); the compass of
-// iOS, slower (it jumps by a few degrees)
+// the sensors: each new orientation this much of the way from the last one (shake and noise smoothed), all of it once
+// it is FAST away (turned quickly: no lag behind the camera); the compass of iOS, slower (it jumps by a few degrees)
 const SMOOTHING = 0.3;
+const FAST = 3 * RAD;
 const COMPASS_SMOOTHING = 0.05;
 // no orientation after this (ms): no sensor
 const SENSOR_WAIT = 2_000;
@@ -303,7 +305,8 @@ type OrientationEvent = DeviceOrientationEvent & { webkitCompassHeading?: number
 function orient(event: OrientationEvent, source: 'absolute' | 'ios' | null) {
   if (event.alpha === null || event.beta === null || event.gamma === null) return;
   compass = source;
-  rotation = smoothQuaternion(rotation, orientationQuaternion(event.alpha, event.beta, event.gamma), SMOOTHING);
+  const next = orientationQuaternion(event.alpha, event.beta, event.gamma);
+  rotation = smoothQuaternion(rotation, next, followAmount(rotation, next, SMOOTHING, FAST));
   // lined up by hand: the turn of the compass kept as it was then
   if (source === 'ios' && !(byHand && compassTurn !== null))
     compassTurn = smoothAngle(
@@ -340,7 +343,8 @@ function onOrientation(event: Event) {
 // the gyroscope beside the compass (Chrome): followed once lined up by hand
 function onGyroscope(event: OrientationEvent) {
   if (event.alpha === null || event.beta === null || event.gamma === null) return;
-  gyroscope = smoothQuaternion(gyroscope, orientationQuaternion(event.alpha, event.beta, event.gamma), SMOOTHING);
+  const next = orientationQuaternion(event.alpha, event.beta, event.gamma);
+  gyroscope = smoothQuaternion(gyroscope, next, followAmount(gyroscope, next, SMOOTHING, FAST));
   if (byHand) followGyroscope();
   if (gyroscopeTurn !== null) scheduleDraw();
 }

@@ -70,46 +70,28 @@
         </button>
       </div>
 
-      <!-- the position: its button, and a tip on the right of it the first time, while it is not followed -->
+      <!-- the position: its button -->
       <div v-show="showCenterOnGeolocation && !is3d" class="c2c-map-locate">
         <div :title="$gettext('Recenter on your current position')" class="ol-control ol-control-center-on-geolocation">
           <button
             :aria-label="$gettext('Recenter on your current position')"
             :aria-pressed="followingPosition !== 'off'"
             :class="['c2c-map-position-' + followingPosition, { 'c2c-map-position-blocked': positionBlocked }]"
-            @click="onPositionButton"
+            @click="centerOnGeolocation"
           >
             <fa-icon icon="bullseye" />
           </button>
         </div>
-        <map-tip
-          v-if="showPositionTip"
-          :title="$gettext('Where am I?')"
-          :text="$gettext('Follow your position on the map, and the direction you are facing.')"
-          @dismiss="dismissPositionTip"
-          @try="onPositionButton"
-        />
       </div>
 
       <!-- the summits seen from the position followed, named over the camera (CameraView.vue, its code fetched once
-           following): online, on a device with a camera; a tip the first time -->
+           following): online, on a device with a camera -->
       <div v-if="cameraOffered" class="c2c-map-camera">
         <div class="ol-control ol-control-camera" :title="$gettext('Name the summits with the camera')">
           <button :aria-label="$gettext('Name the summits with the camera')" @click.stop="openCamera">
             <fa-icon icon="camera" />
           </button>
         </div>
-        <map-tip
-          v-if="!cameraTipSeen"
-          :title="$gettext('Which summit is that?')"
-          :text="
-            cameraLines.length
-              ? $gettext('Hold up your phone: the camera names the summits and passes around you, and draws the route.')
-              : $gettext('Hold up your phone: the camera names the summits and passes around you.')
-          "
-          @dismiss="dismissCameraTip"
-          @try="openCamera"
-        />
       </div>
     </div>
 
@@ -141,15 +123,6 @@
           <fa-icon icon="mountain" />
         </button>
       </div>
-      <!-- a tip the first time, on the right of the button, upwards (the button low in the map) -->
-      <map-tip
-        v-if="showPanoramaTip"
-        opens="up"
-        :title="$gettext('Which summits are around?')"
-        :text="$gettext('See the summits and passes around this point, named, and the sun of the day.')"
-        @dismiss="dismissPanoramaTip"
-        @try="openPanorama"
-      />
     </div>
     <map-panorama
       v-if="panoramaFrom"
@@ -452,7 +425,6 @@ import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router';
 import './map-controls.css';
 import BiodivInformation from './BiodivInformation.vue';
 import LayerButton from './LayerButton.vue';
-import MapTip from './MapTip.vue';
 import SwissProtectionAreaInformation from './SwissProtectionAreaInformation.vue';
 import {
   DENSITY_FETCH_DEBOUNCE,
@@ -510,7 +482,6 @@ import {
   swissProtectionLayers,
   worldLayer,
 } from './map-layers';
-import { tipPreference } from './map-tip';
 import { MAP_URL_KEYS, withoutDisplaySettings } from './map-url-keys';
 import { parseMapUrl, storedLayerCategory, storedMapSettings, storeMapSettings, withMapUrl } from './map-url-state';
 import type { Waypoint as CameraWaypoint } from './panorama-peaks';
@@ -1955,25 +1926,6 @@ async function watchPositionPermission() {
   }
 }
 
-// the tip on the button of the position, until it was answered once on this device: while the position is not followed,
-// on a map that follows it (else the button only centres the map once). Not in 3D, where the button is hidden (nor
-// does it hold back the tip of the panorama there)
-const { seen: positionTipSeen, dismiss: dismissPositionTip } = tipPreference('MapPositionTip');
-const showPositionTip = computed(
-  () =>
-    !positionTipSeen.value &&
-    props.followPosition &&
-    props.showCenterOnGeolocation &&
-    followingPosition.value === 'off' &&
-    !is3d.value
-);
-
-function onPositionButton() {
-  // answered where it is shown (not by a map that only centres once)
-  if (showPositionTip.value) dismissPositionTip();
-  centerOnGeolocation();
-}
-
 function centerOnGeolocation() {
   if (!props.followPosition) {
     navigator.geolocation.getCurrentPosition(
@@ -2677,14 +2629,9 @@ const MapPanorama = defineAsyncComponent({
 // the map under the panorama: the base layer shown (the 2D one in 3D), OpenTopoMap where there is none
 const panoramaLayer = computed(() => baseLayers.find((layer) => layer.title === shownBase.value) ?? baseLayers[0]);
 
-// the tip on the button, until it was answered once on this device
-const { seen: panoramaTipSeen, dismiss: dismissPanoramaTip } = tipPreference('MapPanoramaTip');
-const showPanoramaTip = computed(() => !panoramaTipSeen.value && !panoramaFrom.value && !showPositionTip.value);
-
 // from the point of a single document (a summit, a hut...), else from the centre of the map
 function openPanorama() {
   if (!map) return;
-  dismissPanoramaTip();
   shownPeak = null;
   const single = !isList.value ? props.documents?.[0] : undefined;
   const geom = single?.geometry?.geom;
@@ -2843,16 +2790,12 @@ const cameraWaypoints = computed<CameraWaypoint[]>(() =>
   cameraRoute.value ? ((props.documents?.[0]?.associations?.waypoints ?? []) as CameraWaypoint[]) : []
 );
 
-// the tip, until it was answered once on this device
-const { seen: cameraTipSeen, dismiss: dismissCameraTip } = tipPreference('CameraViewTip');
-
 function openCamera() {
   if (!lastPosition) return;
   // in the tap: iOS asks for the sensors there only (allowed already when the position is followed with its compass)
   (
     globalThis as { DeviceOrientationEvent?: { requestPermission?: () => Promise<string> } }
   ).DeviceOrientationEvent?.requestPermission?.().catch(() => undefined);
-  dismissCameraTip();
   shownPeak = null;
   cameraPosition.value = [lastPosition.longitude, lastPosition.latitude];
   enterPanoramaScreen();
@@ -3435,7 +3378,7 @@ defineExpose({
   outline: none;
 }
 
-/* the position, and the camera view under it: their button, and its tip on the right of it the first time */
+/* the position, and the camera view under it */
 .c2c-map-locate,
 .c2c-map-camera {
   position: relative;
@@ -3616,8 +3559,7 @@ defineExpose({
   left: 0.5em;
 }
 
-/* above the 3D button, and above the play button when there is one: the button, and its tip on the right of it the
-   first time (as the camera view) */
+/* above the 3D button, and above the play button when there is one */
 .c2c-map-panorama {
   position: absolute;
   bottom: calc(1.5em + 2 * var(--map-button-size) + var(--map-inset-bottom));

@@ -16,6 +16,7 @@ import {
   projectAll,
   rotate,
   smoothAngle,
+  followAmount,
   smoothQuaternion,
   spreadBadges,
   stackLabels,
@@ -159,6 +160,11 @@ describe('panorama camera', () => {
     const azimuth = azimuthOfVector(cameraFrame(half, 0).forward) / RAD;
     expect(azimuth).toBeCloseTo(345, 0);
     expect(smoothQuaternion(null, b, 0.1)).toBe(b);
+    // held still: smoothed; turned quickly: followed at once
+    const turned = (degrees: number) => orientationQuaternion(30 + degrees, 80, 0);
+    expect(followAmount(null, b, 0.3, 3 * RAD)).toBe(1);
+    expect(followAmount(turned(0), turned(0.1), 0.3, 3 * RAD)).toBeCloseTo(0.3 + 0.7 / 30, 3);
+    expect(followAmount(turned(0), turned(5), 0.3, 3 * RAD)).toBe(1);
     expect(smoothAngle(350 * RAD, 10 * RAD, 0.5) / RAD).toBeCloseTo(360);
     expect(smoothAngle(null, 1, 0.5)).toBe(1);
   });

@@ -86,8 +86,6 @@ beforeEach(() => {
 afterEach(() => {
   document.body.innerHTML = '';
   vi.restoreAllMocks();
-  // a tap on the button of the position answers its tip for the next maps
-  localStorage.removeItem('MapPositionTip.preferences');
 });
 
 describe('C2cMap', () => {
@@ -2032,28 +2030,6 @@ describe('C2cMap', () => {
     });
   });
 
-  describe('the panorama button', () => {
-    afterEach(() => localStorage.removeItem('MapPanoramaTip.preferences'));
-
-    it('has a tip the first time, upwards from it, until it is answered', async () => {
-      const summit = waypoint(1, 'summit', 6.8);
-      const { wrapper } = await mountMap({ documents: [summit], show3d: true, showPanorama: true });
-      const tip = () => wrapper.find('.c2c-map-panorama .map-tip');
-      expect(tip().classes()).toContain('map-tip--up');
-      expect(tip().text()).toContain('Which summits are around?');
-
-      await tip().findAll('button')[0].trigger('click');
-      expect(tip().exists()).toBe(false);
-      expect(JSON.parse(localStorage.getItem('MapPanoramaTip.preferences')!)).toEqual({ seen: true });
-      wrapper.unmount();
-
-      const { wrapper: again } = await mountMap({ documents: [summit], show3d: true, showPanorama: true });
-      expect(again.find('.c2c-map-panorama .ol-control-panorama').exists()).toBe(true);
-      expect(again.find('.c2c-map-panorama .map-tip').exists()).toBe(false);
-      again.unmount();
-    });
-  });
-
   describe('the position of the device', () => {
     type Watcher = { ok: PositionCallback; error: PositionErrorCallback };
     let watchers: Map<number, Watcher>;
@@ -2093,73 +2069,6 @@ describe('C2cMap', () => {
     afterEach(() => {
       Reflect.deleteProperty(navigator, 'geolocation');
       Reflect.deleteProperty(navigator, 'permissions');
-    });
-
-    it('has a tip the first time on a map that follows the position, until it is answered or followed', async () => {
-      const summit = waypoint(1, 'summit', 6.8);
-      const tip = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) =>
-        wrapper.find('.c2c-map-locate .map-tip');
-      // the maps of the lists only centre once: none
-      const { wrapper: list } = await mountMap({ showCenterOnGeolocation: true });
-      expect(tip(list).exists()).toBe(false);
-      list.unmount();
-
-      // one tip at a time: the panorama's after it
-      const { wrapper } = await mountMap({
-        showCenterOnGeolocation: true,
-        followPosition: true,
-        documents: [summit],
-        show3d: true,
-        showPanorama: true,
-      });
-      expect(tip(wrapper).text()).toContain('Where am I?');
-      expect(wrapper.find('.c2c-map-panorama .map-tip').exists()).toBe(false);
-      // tried: following, the tip answered for good
-      await tip(wrapper).findAll('button')[1].trigger('click');
-      expect(geolocation.watchPosition).toHaveBeenCalled();
-      expect(tip(wrapper).exists()).toBe(false);
-      expect(JSON.parse(localStorage.getItem('MapPositionTip.preferences')!)).toEqual({ seen: true });
-      expect(wrapper.find('.c2c-map-panorama .map-tip').exists()).toBe(true);
-      wrapper.unmount();
-
-      const { wrapper: again } = await mountFollowing();
-      expect(tip(again).exists()).toBe(false);
-      again.unmount();
-      localStorage.removeItem('MapPanoramaTip.preferences');
-    });
-
-    it('holds back no tip of the panorama in 3D, where its own is hidden with the button', async () => {
-      const { wrapper } = await mountMap({
-        showCenterOnGeolocation: true,
-        followPosition: true,
-        documents: [waypoint(1, 'summit', 6.8)],
-        show3d: true,
-        showPanorama: true,
-      });
-      expect(wrapper.find('.c2c-map-panorama .map-tip').exists()).toBe(false);
-      await wrapper.find('.ol-control-3d button').trigger('click');
-      await flushPromises();
-      expect(wrapper.find('.c2c-map-locate .map-tip').exists()).toBe(false);
-      expect(wrapper.find('.c2c-map-panorama .map-tip').exists()).toBe(true);
-      wrapper.unmount();
-      localStorage.removeItem('MapPanoramaTip.preferences');
-    });
-
-    it('leaves its tip unanswered on a map that only centres once', async () => {
-      const { wrapper } = await mountMap({ showCenterOnGeolocation: true });
-      await button(wrapper).trigger('click');
-      expect(geolocation.getCurrentPosition).toHaveBeenCalled();
-      expect(localStorage.getItem('MapPositionTip.preferences')).toBeNull();
-      wrapper.unmount();
-    });
-
-    it('answers its tip with a tap on the button itself', async () => {
-      const { wrapper } = await mountFollowing();
-      expect(wrapper.find('.c2c-map-locate .map-tip').exists()).toBe(true);
-      await button(wrapper).trigger('click');
-      expect(wrapper.find('.c2c-map-locate .map-tip').exists()).toBe(false);
-      expect(localStorage.getItem('MapPositionTip.preferences')).toContain('true');
-      wrapper.unmount();
     });
 
     it('centres the maps of the lists once, without following the position', async () => {
@@ -2351,12 +2260,10 @@ describe('C2cMap', () => {
         // a touch screen with a camera
         Object.defineProperty(window, 'ontouchstart', { value: null, configurable: true });
         Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: vi.fn() }, configurable: true });
-        localStorage.setItem('CameraViewTip.preferences', JSON.stringify({ seen: true }));
       });
       afterEach(() => {
         Reflect.deleteProperty(window, 'ontouchstart');
         Reflect.deleteProperty(navigator, 'mediaDevices');
-        localStorage.removeItem('CameraViewTip.preferences');
       });
 
       it('is offered while the position is followed, online, on a touch screen with a camera', async () => {
@@ -2394,25 +2301,6 @@ describe('C2cMap', () => {
         await follow(without3d);
         expect(cameraButton(without3d).exists()).toBe(false);
         without3d.unmount();
-      });
-
-      it('tells of it the first time, until the tip is answered', async () => {
-        localStorage.removeItem('CameraViewTip.preferences');
-        const { wrapper } = await mountCamera();
-        await follow(wrapper);
-        const tip = wrapper.find('.c2c-map-camera .map-tip');
-        expect(tip.text()).toContain('and draws the route');
-
-        await tip.findAll('button')[0].trigger('click');
-        expect(wrapper.find('.c2c-map-camera .map-tip').exists()).toBe(false);
-        expect(JSON.parse(localStorage.getItem('CameraViewTip.preferences')!)).toEqual({ seen: true });
-        wrapper.unmount();
-
-        const { wrapper: again } = await mountCamera();
-        await follow(again);
-        expect(cameraButton(again).exists()).toBe(true);
-        expect(again.find('.c2c-map-camera .map-tip').exists()).toBe(false);
-        again.unmount();
       });
 
       it('opens from the position followed, with the lines of the document, the position given as it moves', async () => {

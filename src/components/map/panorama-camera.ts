@@ -40,6 +40,18 @@ export function smoothQuaternion(previous: Quaternion | null, next: Quaternion, 
   return mixed.map((value) => value / length) as Quaternion;
 }
 
+/**
+ * How much of the way to go from `previous` to `next` (see `smoothQuaternion`): `still` for the noise of a device held
+ * still, up to all of it when they are `fast` radians apart or more (the device turned quickly: followed at once, not
+ * lagging behind the camera)
+ */
+export function followAmount(previous: Quaternion | null, next: Quaternion, still: number, fast: number): number {
+  if (!previous) return 1;
+  const dot = Math.abs(previous.reduce((sum, value, i) => sum + value * next[i], 0));
+  const angle = 2 * Math.acos(Math.min(1, dot));
+  return still + (1 - still) * Math.min(1, angle / fast);
+}
+
 /** The vector of the device frame `v` in the earth frame */
 export function rotate([w, x, y, z]: Quaternion, [vx, vy, vz]: Vector): Vector {
   // v + 2 q × (q × v + w v), q the vector part
