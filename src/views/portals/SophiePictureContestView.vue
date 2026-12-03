@@ -23,17 +23,29 @@
         <template v-else>{{ part.text }}</template>
       </template>
     </p>
-    <div class="buttons is-centered">
+    <nav class="year-cards" :class="{ 'is-muted': muted }">
       <router-link
         v-for="item of Object.values(years)"
         :key="item.year"
         :to="{ name: $route.name, params: { year: item.year } }"
-        class="button"
-        :class="{ 'is-primary': year === item.year }"
+        class="year-card"
+        :class="{ 'is-active': year === item.year, 'is-pending': !item.winners?.length }"
       >
-        {{ item.year }}
+        <thumbnail
+          v-if="item.winners?.length"
+          :img="item.winners[0].image"
+          size="SI"
+          alt=""
+          class="year-card-image"
+          loading="lazy"
+        />
+        <span v-else class="year-card-pending">
+          <fa-icon icon="camera" />
+          <span class="year-card-pending-label" v-translate>In progress</span>
+        </span>
+        <span class="year-card-year">{{ item.year }}</span>
       </router-link>
-    </div>
+    </nav>
     <div v-if="winners">
       <div class="columns is-centered is-multiline">
         <div v-for="winner of winners" :key="`${winner.image.document_id}-${winner.category}`" class="column is-4">
@@ -592,6 +604,8 @@ const years: Record<number, Year> = {
 };
 
 const route = useRoute();
+// PROTOTYPE: ?muted to compare
+const muted = computed(() => route.query.muted !== undefined);
 
 const promise = ref<ApiData | null>(null);
 const images = ref<Image[] | null>(null);
@@ -682,6 +696,77 @@ function onLoadBatch(batch: Association[], offset: number, load: number) {
 </script>
 
 <style scoped>
+.year-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 8px;
+  max-width: 1000px;
+  margin: 0 auto 1.5rem;
+}
+.year-card {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--c2c-radius);
+  overflow: hidden;
+  background: var(--c2c-grey-lighter);
+  box-shadow: 0 0 0 1px var(--c2c-grey-lighter);
+  transition:
+    box-shadow 0.15s,
+    transform 0.15s;
+  :deep(picture),
+  :deep(img) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: filter 0.2s;
+  }
+  &:hover {
+    transform: translateY(-2px);
+  }
+  &.is-active {
+    box-shadow: 0 0 0 3px var(--c2c-primary);
+  }
+}
+.is-muted .year-card:not(.is-active, :hover) :deep(img) {
+  filter: grayscale(1) brightness(0.85);
+}
+.year-card-year {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 14px 6px 4px;
+  color: white;
+  font-weight: bold;
+  font-size: var(--c2c-size-5);
+  text-align: center;
+  background: linear-gradient(transparent, rgb(0 0 0 / 70%));
+}
+.year-card.is-pending {
+  background: transparent;
+  box-shadow: none;
+  border: 2px dashed var(--c2c-grey-light);
+  .year-card-year {
+    color: var(--c2c-text);
+    background: none;
+  }
+  &.is-active {
+    border-color: var(--c2c-primary);
+  }
+}
+.year-card-pending {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 8px;
+  color: var(--c2c-grey);
+  font-size: var(--c2c-size-4);
+}
+.year-card-pending-label {
+  font-size: var(--c2c-size-7);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
 .intro {
   max-width: 50rem;
   margin: 0 auto 1.5rem;
