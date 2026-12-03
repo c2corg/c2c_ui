@@ -56,6 +56,20 @@
       <span class="camera-view-map-badge" aria-hidden="true"><fa-icon icon="map" /></span>
     </button>
 
+    <!-- the waypoints of the route marked, or not: above the strip of the directions, on the right -->
+    <button
+      v-if="routePeaks.length && skyline"
+      type="button"
+      class="camera-view-waypoints"
+      :class="{ 'camera-view-waypoints--on': showWaypoints }"
+      :aria-pressed="showWaypoints"
+      :aria-label="$gettext('The waypoints of the route')"
+      :title="$gettext('The waypoints of the route')"
+      @click="showWaypoints = !showWaypoints"
+    >
+      <fa-icon icon="route" />
+    </button>
+
     <!-- a name tapped -->
     <peak-sheet
       v-if="selected"
@@ -99,22 +113,26 @@ import {
   type Screen,
   smoothAngle,
   smoothQuaternion,
+  spreadBadges,
   stackLabels,
   tiltFrame,
   type Vector,
+  wayOut,
 } from './panorama-camera';
 import { requestSeenPeaks, requestSeenTrack, requestSkyline } from './panorama-client';
 import { type CameraTerrain, crestAlpha, type DrawnLabel, labelHit } from './panorama-draw';
-import { fetchPeaks } from './panorama-peaks';
+import { fetchPeaks, peakOf, type Waypoint } from './panorama-peaks';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
-import { formatNumber } from '@/js/length-format';
+import { formatLength, formatNumber } from '@/js/length-format';
 
 const props = defineProps<{
   /** The position followed, [lon, lat] */
   position: [number, number];
   /** The lines of the document of the map (a route, an outing), [lon, lat]: drawn on the terrain */
   lines: [number, number][][];
+  /** The waypoints of the document of the map (those of a route): marked on the terrain, wherever they are */
+  waypoints?: Waypoint[];
 }>();
 defineEmits<{ close: []; show: [lonLat: [number, number]]; open: [id: number] }>();
 
@@ -163,6 +181,19 @@ const MINI_MAP_RADIUS = 2_000;
 // the colours of the lines of the documents on the map (map-documents.ts): yellow on dark grey
 const LINE_COLOR = 'yellow';
 const LINE_CASING = '#404040';
+// the waypoints of the route: orange; their badge so high (CSS pixels), its name this long at most (shorter on the
+// sides); the badges on the sides under the messages at the top, clear of the small map (on the left) and of the
+// button of the waypoints (on the right) from the bottom
+const WAYPOINT_COLOR = '#f93';
+const WAYPOINT_DISTANCE_COLOR = '#ffc58f';
+const WAYPOINT_HEIGHT = 20;
+const WAYPOINT_LENGTH = 14;
+const WAYPOINT_SIDE_LENGTH = 10;
+const WAYPOINT_SIDE_TOP = 96;
+const WAYPOINT_TEXT = 11;
+const WAYPOINT_LEFT_CLEAR = 160;
+const WAYPOINT_RIGHT_CLEAR = 112;
+const WAYPOINTS_KEY = 'camera-view-waypoints';
 
 const videoElement = ref<HTMLVideoElement>();
 const canvasElement = ref<HTMLCanvasElement>();
@@ -296,11 +327,52 @@ const skyline = shallowRef<CameraTerrain | null>(null);
 const seen = shallowRef<SeenPeak[]>([]);
 // the points of the lines seen from the eye, and where each line starts
 const track = shallowRef<(SeenTrack & { starts: number[] }) | null>(null);
+// the waypoints of the route, where they are seen from the eye (hidden ones too), and whether they are shown (kept on
+// the device)
+const routePeaks = computed(() => (props.waypoints ?? []).map(peakOf).filter((peak): peak is Peak => !!peak));
+const marked = shallowRef<SeenPeak[]>([]);
+function readShowWaypoints(): boolean {
+  try {
+    return localStorage.getItem(WAYPOINTS_KEY) !== 'false';
+  } catch {
+    return true;
+  }
+}
+const showWaypoints = ref(readShowWaypoints());
+watch(showWaypoints, (shown) => {
+  try {
+    localStorage.setItem(WAYPOINTS_KEY, String(shown));
+  } catch {
+    // not kept: shown next time
+  }
+  scheduleMiniMap();
+  redraw();
+});
+// their name and their distance, written once for all the drawings
+const waypointLabels = computed(
+  () =>
+    new Map(
+      marked.value.map((waypoint) => {
+        const { value, unit } = formatLength(waypoint.distance, $language.current);
+        const short = (length: number) =>
+          waypoint.title.length > length ? `${waypoint.title.slice(0, length - 1)}…` : waypoint.title;
+        return [
+          waypoint.id,
+          { name: short(WAYPOINT_LENGTH), side: short(WAYPOINT_SIDE_LENGTH), distance: `${value} ${unit}` },
+        ];
+      })
+    )
+);
+// the names of the other peaks: those of the route are marked instead
+const markedIds = computed(() => new Set(showWaypoints.value ? marked.value.map(({ id }) => id) : []));
+
 // the names sorted once for all the drawings: the summits first, the highest first
 const ordered = computed(() =>
-  [...seen.value].sort(
-    (a, b) => Number(a.type !== 'summit') - Number(b.type !== 'summit') || (b.elevation ?? 0) - (a.elevation ?? 0)
-  )
+  [...seen.value]
+    .filter(({ id }) => !markedIds.value.has(id))
+    .sort(
+      (a, b) => Number(a.type !== 'summit') - Number(b.type !== 'summit') || (b.elevation ?? 0) - (a.elevation ?? 0)
+    )
 );
 
 let request = 0;
@@ -326,10 +398,12 @@ async function load([lon, lat]: [number, number]) {
     if (current !== request) return;
     skyline.value = result;
     seen.value = [];
+    marked.value = [];
     track.value = null;
-    // the lines first (no API), then the names: each drawn as it comes
-    // the lines are a plus: the names without them
+    // the lines and the waypoints of the route first (no API), then the names: each drawn as it comes
+    // the lines and the waypoints are a plus: the names without them
     await placeLines(current).catch(() => undefined);
+    await markWaypoints(current).catch(() => undefined);
     await nameThePeaks(current, peaks);
   } catch {
     if (current === request) failed.value = true;
@@ -349,6 +423,14 @@ async function placeLines(current: number) {
   const result = await requestSeenTrack(points);
   if (current !== request || !result) return;
   track.value = { ...result, starts };
+  redraw();
+}
+
+async function markWaypoints(current: number) {
+  if (!routePeaks.value.length) return;
+  const found = await requestSeenPeaks(routePeaks.value, true);
+  if (current !== request) return;
+  marked.value = found;
   redraw();
 }
 
@@ -440,6 +522,7 @@ function draw() {
     drawTrack(context, view, size);
     drawSkyline(context, skyline.value, view, size);
     drawPeaks(context, skyline.value, view, size);
+    drawWaypoints(context, view, size);
   }
   drawCompass(context, view, size);
 }
@@ -704,6 +787,182 @@ function drawPeaks(context: CanvasRenderingContext2D, data: Skyline, view: Camer
   context.globalAlpha = 1;
 }
 
+// a box with round ends
+function pill(context: CanvasRenderingContext2D, left: number, top: number, width: number, height: number) {
+  const radius = height / 2;
+  context.beginPath();
+  context.moveTo(left + radius, top);
+  context.arcTo(left + width, top, left + width, top + height, radius);
+  context.arcTo(left + width, top + height, left, top + height, radius);
+  context.arcTo(left, top + height, left, top, radius);
+  context.arcTo(left, top, left + width, top, radius);
+  context.closePath();
+}
+
+// a badge of a waypoint: its name and its distance in a dark box edged in orange (dashed, fainter, where nearer terrain
+// hides it), from `left`, with an arrow at one end towards `arrow` (out of the screen)
+function badge(
+  context: CanvasRenderingContext2D,
+  waypoint: SeenPeak,
+  left: number,
+  middle: number,
+  width: number,
+  arrow?: { end: 'left' | 'right'; angle: number }
+) {
+  const label = waypointLabels.value.get(waypoint.id)!;
+  const name = arrow ? label.side : label.name;
+  const height = px(WAYPOINT_HEIGHT);
+  const top = middle - height / 2;
+  context.save();
+  if (waypoint.hidden) context.globalAlpha *= 0.8;
+  pill(context, left, top, width, height);
+  context.fillStyle = 'rgba(20, 28, 36, 0.62)';
+  context.fill();
+  context.setLineDash(waypoint.hidden ? [px(3), px(2)] : []);
+  context.lineWidth = px(1.5);
+  context.strokeStyle = WAYPOINT_COLOR;
+  context.stroke();
+  context.setLineDash([]);
+  let x = left + px(7);
+  if (arrow) {
+    const centre = arrow.end === 'left' ? left + height / 2 : left + width - height / 2;
+    context.save();
+    context.translate(centre, middle);
+    context.rotate(arrow.angle);
+    context.beginPath();
+    context.moveTo(px(5), 0);
+    context.lineTo(-px(3.5), -px(4));
+    context.lineTo(-px(3.5), px(4));
+    context.closePath();
+    context.fillStyle = WAYPOINT_COLOR;
+    context.fill();
+    context.restore();
+    if (arrow.end === 'left') x = left + height;
+  }
+  context.textAlign = 'left';
+  context.textBaseline = 'middle';
+  context.fillStyle = 'white';
+  context.fillText(name, x, middle);
+  context.fillStyle = WAYPOINT_DISTANCE_COLOR;
+  context.fillText(label.distance, x + context.measureText(`${name} `).width, middle);
+  context.textBaseline = 'alphabetic';
+  context.restore();
+}
+
+// the width of the badge of a waypoint, in view or on a side (its arrow aside)
+function badgeWidth(context: CanvasRenderingContext2D, waypoint: SeenPeak, side = false) {
+  const label = waypointLabels.value.get(waypoint.id)!;
+  return context.measureText(`${side ? label.side : label.name} ${label.distance}`).width + px(14);
+}
+
+// The waypoints of the route, in orange: in view, a dot on the terrain (a dashed ring where nearer terrain hides it)
+// and its badge above it, raised over the badges of nearer ones; out of view, its badge on the side to turn to, as high
+// as the way to it, the badges stacked and their arrow towards it from where they are. As many as there is room for on
+// each side, the nearest first
+function drawWaypoints(context: CanvasRenderingContext2D, view: CameraFrame, size: Screen) {
+  if (!showWaypoints.value || !marked.value.length) return;
+  context.save();
+  context.globalAlpha = aligning.value ? 0.35 : 1;
+  context.font = `bold ${px(WAYPOINT_TEXT)}px sans-serif`;
+  const height = px(WAYPOINT_HEIGHT);
+  const [top, bottom] = [px(LABEL_ROW_TOP), size.height - px(COMPASS_HEIGHT + 8)];
+  const inView: { waypoint: SeenPeak; x: number; y: number }[] = [];
+  const sides = new Map<-1 | 1, { waypoint: SeenPeak; wanted: number; slope: number }[]>([
+    [-1, []],
+    [1, []],
+  ]);
+  for (const waypoint of marked.value) {
+    const point = project(view, size, waypoint.azimuth, waypoint.angle);
+    if (point && point[0] >= 0 && point[0] <= size.width && point[1] >= top && point[1] <= bottom) {
+      inView.push({ waypoint, x: point[0], y: point[1] });
+      continue;
+    }
+    const { side, slope } = wayOut(view, waypoint.azimuth, waypoint.angle);
+    sides.get(side)!.push({ waypoint, wanted: size.height / 2 + (slope * size.width) / 2, slope });
+  }
+
+  // in view: the nearest first, each badge raised until it covers none of those before it
+  inView.sort((a, b) => a.waypoint.distance - b.waypoint.distance);
+  const taken: [number, number, number, number][] = [];
+  for (const { waypoint, x, y } of inView) {
+    const width = badgeWidth(context, waypoint);
+    const left = Math.max(px(4), Math.min(size.width - width - px(4), x - width / 2));
+    let middle = y - px(10) - height / 2;
+    let free = false;
+    for (let attempt = 0; attempt < 6 && !free; attempt++) {
+      free = !taken.some(
+        ([l, t, r, b]) => left < r && left + width > l && middle - height / 2 < b && middle + height / 2 > t
+      );
+      if (!free) middle -= height + px(3);
+    }
+    // the dot
+    context.beginPath();
+    context.arc(x, y, px(5), 0, 2 * Math.PI);
+    if (waypoint.hidden) {
+      context.lineWidth = px(2);
+      context.setLineDash([px(2.5), px(2)]);
+      context.strokeStyle = WAYPOINT_COLOR;
+      context.stroke();
+      context.setLineDash([]);
+    } else {
+      context.fillStyle = WAYPOINT_COLOR;
+      context.fill();
+      context.lineWidth = px(1.5);
+      context.strokeStyle = 'white';
+      context.stroke();
+    }
+    const dotHit = (hx: number, hy: number) => Math.hypot(hx - x, hy - y) < px(16);
+    if (!free) {
+      placed.unshift({ peak: waypoint, hit: dotHit });
+      continue;
+    }
+    taken.push([left, middle - height / 2, left + width, middle + height / 2]);
+    // raised: a stem down to its dot
+    if (middle + height / 2 < y - px(8)) {
+      const stem = new Path2D();
+      stem.moveTo(x, y - px(6));
+      stem.lineTo(x, middle + height / 2);
+      cased(context, stem, 1, WAYPOINT_COLOR, 'rgba(0, 0, 0, 0.3)');
+    }
+    badge(context, waypoint, left, middle, width);
+    placed.unshift({
+      peak: waypoint,
+      hit: (hx, hy) =>
+        dotHit(hx, hy) ||
+        (hx >= left && hx <= left + width && hy >= middle - height / 2 - px(4) && hy <= middle + height / 2 + px(4)),
+    });
+  }
+
+  // out of view: on the sides, the arrow on the outer end, towards the waypoint (from far beyond the side)
+  for (const [side, waypoints] of sides) {
+    const ys = spreadBadges(
+      waypoints.map(({ wanted }) => wanted),
+      waypoints.map(({ waypoint }) => waypoint.distance),
+      height + px(4),
+      px(WAYPOINT_SIDE_TOP),
+      size.height - px(side < 0 ? WAYPOINT_LEFT_CLEAR : WAYPOINT_RIGHT_CLEAR)
+    );
+    waypoints.forEach(({ waypoint, slope }, i) => {
+      const middle = ys[i];
+      if (Number.isNaN(middle)) return;
+      const width = badgeWidth(context, waypoint, true) + height - px(4);
+      const left = side < 0 ? px(6) : size.width - px(6) - width;
+      const [arrowX, far] = [side < 0 ? left + height / 2 : left + width - height / 2, 2 * size.width];
+      const angle = Math.atan2(size.height / 2 + slope * far - middle, size.width / 2 + side * far - arrowX);
+      badge(context, waypoint, left, middle, width, { end: side < 0 ? 'left' : 'right', angle });
+      placed.unshift({
+        peak: waypoint,
+        hit: (hx, hy) =>
+          hx >= left - px(4) &&
+          hx <= left + width + px(4) &&
+          hy >= middle - height / 2 - px(4) &&
+          hy <= middle + height / 2 + px(4),
+      });
+    });
+  }
+  context.restore();
+}
+
 // the directions, in a strip at the bottom: each one under the direction it names (as the camera sees it, not evenly
 // spaced), the direction of the middle written under its mark
 function drawCompass(context: CanvasRenderingContext2D, view: CameraFrame, size: Screen) {
@@ -783,6 +1042,20 @@ function drawMiniMap(heading: number, halfField: number) {
   context.lineWidth = size / 30;
   context.strokeStyle = LINE_COLOR;
   context.stroke(path);
+  // the waypoints of the route, orange dots
+  if (showWaypoints.value) {
+    context.fillStyle = WAYPOINT_COLOR;
+    context.strokeStyle = 'white';
+    context.lineWidth = size / 60;
+    for (const waypoint of routePeaks.value) {
+      const [x, y] = toCanvas(offsetMetres(props.position, [waypoint.lon, waypoint.lat]));
+      if (Math.hypot(x - centre, y - centre) > centre) continue;
+      context.beginPath();
+      context.arc(x, y, size / 22, 0, 2 * Math.PI);
+      context.fill();
+      context.stroke();
+    }
+  }
   context.beginPath();
   context.arc(centre, centre, size / 15, 0, 2 * Math.PI);
   context.fillStyle = 'rgba(0, 60, 136, 0.85)';
@@ -1092,6 +1365,33 @@ onBeforeUnmount(() => {
   display: flex;
   justify-content: flex-end;
   gap: 0.5rem;
+}
+
+/* the waypoints of the route shown or not: a round button above the strip of the directions, on the right; orange
+   while they are */
+.camera-view-waypoints {
+  position: absolute;
+  right: 12px;
+  bottom: calc(env(safe-area-inset-bottom) + 58px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: rgba(20, 28, 36, 0.6);
+  color: white;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  cursor: pointer;
+
+  @media (orientation: landscape) {
+    bottom: calc(env(safe-area-inset-bottom) + 52px);
+  }
+}
+
+.camera-view-waypoints--on {
+  background: #f93;
 }
 
 /* the small map: a round button above the strip of the directions, its badge says it goes back to the map */

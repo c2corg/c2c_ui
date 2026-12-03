@@ -92,11 +92,11 @@ export async function requestSkyline(
   return cameraTerrainOf(await computeHere(options, onProgress));
 }
 
-/** The peaks of `peaks` seen in the last panorama */
-export async function requestSeenPeaks(peaks: Peak[]): Promise<SeenPeak[]> {
+/** The peaks of `peaks` seen in the last panorama; with `hidden`, all of them, those hidden said so */
+export async function requestSeenPeaks(peaks: Peak[], hidden = false): Promise<SeenPeak[]> {
   const target = getWorker();
-  if (target) return ask<SeenPeak[]>(target, { type: 'peaks', peaks });
-  return last ? seenPeaksIn(last, peaks) : [];
+  if (target) return ask<SeenPeak[]>(target, { type: 'peaks', peaks, hidden });
+  return last ? seenPeaksIn(last, peaks, undefined, hidden) : [];
 }
 
 /** The points of a line (longitudes and latitudes one after the other) seen from the last panorama, null without one */

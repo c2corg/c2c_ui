@@ -108,6 +108,13 @@ describe('panorama', () => {
     expect(seen.map((peak) => peak.title)).toEqual(['on the ridge', 'in the west']);
     expect(seen[0].azimuth * DEG).toBeCloseTo(90, 0);
     expect(angleOf(panorama, km(2), LAT, 2000).distance).toBeCloseTo(2000, -1);
+    // the waypoints of a route: the hidden ones too, said so
+    const all = await seenPeaks(panorama, peaks, undefined, true);
+    expect(all.map(({ title, hidden }) => [title, !!hidden])).toEqual([
+      ['on the ridge', false],
+      ['behind the ridge', true],
+      ['in the west', false],
+    ]);
   });
 
   it('is seen from the highest terrain around the point when asked', async () => {

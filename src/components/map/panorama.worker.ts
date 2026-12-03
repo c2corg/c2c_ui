@@ -8,7 +8,8 @@ export type WorkerRequest =
   // skyline: its skyline and its ridge lines only (the camera view), not the terrain seen to shade it, many times
   // lighter to copy
   | { id: number; type: 'panorama'; options: PanoramaOptions; skyline?: boolean }
-  | { id: number; type: 'peaks'; peaks: Peak[] }
+  // hidden: those that nearer terrain hides too, said so
+  | { id: number; type: 'peaks'; peaks: Peak[]; hidden?: boolean }
   | { id: number; type: 'track'; points: Float64Array };
 
 let last: Panorama | null = null;
@@ -32,7 +33,10 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       // copied, not handed over: the worker keeps it for the peaks and the lines
       self.postMessage({ id: request.id, result: request.skyline ? cameraTerrainOf(panorama) : panorama });
     } else if (request.type === 'peaks') {
-      self.postMessage({ id: request.id, result: last ? await seenPeaks(last, request.peaks) : [] });
+      self.postMessage({
+        id: request.id,
+        result: last ? await seenPeaks(last, request.peaks, undefined, request.hidden) : [],
+      });
     } else {
       const track = last ? await seenTrack(last, request.points) : null;
       self.postMessage({ id: request.id, result: track });

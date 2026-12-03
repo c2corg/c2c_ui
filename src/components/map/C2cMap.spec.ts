@@ -81,6 +81,8 @@ beforeEach(() => {
 afterEach(() => {
   document.body.innerHTML = '';
   vi.restoreAllMocks();
+  // a tap on the button of the position answers its tip for the next maps
+  localStorage.removeItem('MapPositionTip.preferences');
 });
 
 describe('C2cMap', () => {
@@ -2086,6 +2088,48 @@ describe('C2cMap', () => {
     afterEach(() => {
       Reflect.deleteProperty(navigator, 'geolocation');
       Reflect.deleteProperty(navigator, 'permissions');
+    });
+
+    it('has a tip the first time on a map that follows the position, until it is answered or followed', async () => {
+      const summit = waypoint(1, 'summit', 6.8);
+      const tip = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) =>
+        wrapper.find('.c2c-map-locate .map-tip');
+      // the maps of the lists only centre once: none
+      const { wrapper: list } = await mountMap({ showCenterOnGeolocation: true });
+      expect(tip(list).exists()).toBe(false);
+      list.unmount();
+
+      // one tip at a time: the panorama's after it
+      const { wrapper } = await mountMap({
+        showCenterOnGeolocation: true,
+        followPosition: true,
+        documents: [summit],
+        show3d: true,
+        showPanorama: true,
+      });
+      expect(tip(wrapper).text()).toContain('Where am I?');
+      expect(wrapper.find('.c2c-map-panorama .map-tip').exists()).toBe(false);
+      // tried: following, the tip answered for good
+      await tip(wrapper).findAll('button')[1].trigger('click');
+      expect(geolocation.watchPosition).toHaveBeenCalled();
+      expect(tip(wrapper).exists()).toBe(false);
+      expect(JSON.parse(localStorage.getItem('MapPositionTip.preferences')!)).toEqual({ seen: true });
+      expect(wrapper.find('.c2c-map-panorama .map-tip').exists()).toBe(true);
+      wrapper.unmount();
+
+      const { wrapper: again } = await mountFollowing();
+      expect(tip(again).exists()).toBe(false);
+      again.unmount();
+      localStorage.removeItem('MapPanoramaTip.preferences');
+    });
+
+    it('answers its tip with a tap on the button itself', async () => {
+      const { wrapper } = await mountFollowing();
+      expect(wrapper.find('.c2c-map-locate .map-tip').exists()).toBe(true);
+      await button(wrapper).trigger('click');
+      expect(wrapper.find('.c2c-map-locate .map-tip').exists()).toBe(false);
+      expect(localStorage.getItem('MapPositionTip.preferences')).toContain('true');
+      wrapper.unmount();
     });
 
     it('centres the maps of the lists once, without following the position', async () => {

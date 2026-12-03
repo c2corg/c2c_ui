@@ -70,19 +70,25 @@
         </button>
       </div>
 
-      <div
-        v-show="showCenterOnGeolocation && !is3d"
-        :title="$gettext('Recenter on your current position')"
-        class="ol-control ol-control-center-on-geolocation"
-      >
-        <button
-          :aria-label="$gettext('Recenter on your current position')"
-          :aria-pressed="followingPosition !== 'off'"
-          :class="['c2c-map-position-' + followingPosition, { 'c2c-map-position-blocked': positionBlocked }]"
-          @click="centerOnGeolocation"
-        >
-          <fa-icon icon="bullseye" />
-        </button>
+      <!-- the position: its button, and a tip on the right of it the first time, while it is not followed -->
+      <div v-show="showCenterOnGeolocation && !is3d" class="c2c-map-locate">
+        <div :title="$gettext('Recenter on your current position')" class="ol-control ol-control-center-on-geolocation">
+          <button
+            :aria-label="$gettext('Recenter on your current position')"
+            :aria-pressed="followingPosition !== 'off'"
+            :class="['c2c-map-position-' + followingPosition, { 'c2c-map-position-blocked': positionBlocked }]"
+            @click="onPositionButton"
+          >
+            <fa-icon icon="bullseye" />
+          </button>
+        </div>
+        <map-tip
+          v-if="showPositionTip"
+          :title="$gettext('Where am I?')"
+          :text="$gettext('Follow your position on the map, and the direction you are facing.')"
+          @dismiss="dismissPositionTip"
+          @try="onPositionButton"
+        />
       </div>
 
       <!-- the summits seen from the position followed, named over the camera (CameraView.vue, its code fetched once
@@ -159,6 +165,7 @@
       v-if="cameraPosition"
       :position="cameraPosition"
       :lines="cameraLines"
+      :waypoints="cameraWaypoints"
       @close="closeCamera"
       @show="showFromCamera"
       @open="openFromCamera"
@@ -506,6 +513,7 @@ import {
 import { tipPreference } from './map-tip';
 import { MAP_URL_KEYS, withoutDisplaySettings } from './map-url-keys';
 import { parseMapUrl, storedLayerCategory, storedMapSettings, storeMapSettings, withMapUrl } from './map-url-state';
+import type { Waypoint as CameraWaypoint } from './panorama-peaks';
 import { scrollPassthrough } from './scroll-passthrough';
 
 import biodivSportsService from '@/js/apis/biodivsports-service';
@@ -1947,6 +1955,19 @@ async function watchPositionPermission() {
   }
 }
 
+// the tip on the button of the position, until it was answered once on this device: while the position is not followed,
+// on a map that follows it (else the button only centres the map once)
+const { seen: positionTipSeen, dismiss: dismissPositionTip } = tipPreference('MapPositionTip');
+const showPositionTip = computed(
+  () =>
+    !positionTipSeen.value && props.followPosition && props.showCenterOnGeolocation && followingPosition.value === 'off'
+);
+
+function onPositionButton() {
+  dismissPositionTip();
+  centerOnGeolocation();
+}
+
 function centerOnGeolocation() {
   if (!props.followPosition) {
     navigator.geolocation.getCurrentPosition(
@@ -2652,7 +2673,7 @@ const panoramaLayer = computed(() => baseLayers.find((layer) => layer.title === 
 
 // the tip on the button, until it was answered once on this device
 const { seen: panoramaTipSeen, dismiss: dismissPanoramaTip } = tipPreference('MapPanoramaTip');
-const showPanoramaTip = computed(() => !panoramaTipSeen.value && !panoramaFrom.value);
+const showPanoramaTip = computed(() => !panoramaTipSeen.value && !panoramaFrom.value && !showPositionTip.value);
 
 // from the point of a single document (a summit, a hut...), else from the centre of the map
 function openPanorama() {
@@ -2800,6 +2821,12 @@ const cameraLines = computed<[number, number][][]>(() => {
         : [];
   return lines.map((line) => line.map(([lon, lat]): [number, number] => [lon, lat]));
 });
+
+// the waypoints of the document of the map (those of a route: its summits, passes, huts, accesses): marked on the
+// terrain
+const cameraWaypoints = computed<CameraWaypoint[]>(() =>
+  !isList.value ? ((props.documents?.[0]?.associations?.waypoints ?? []) as CameraWaypoint[]) : []
+);
 
 // the tip, until it was answered once on this device
 const { seen: cameraTipSeen, dismiss: dismissCameraTip } = tipPreference('CameraViewTip');
@@ -3393,7 +3420,8 @@ defineExpose({
   outline: none;
 }
 
-/* the camera view, under the button of the position: its button, and its tip on the right of it the first time */
+/* the position, and the camera view under it: their button, and its tip on the right of it the first time */
+.c2c-map-locate,
 .c2c-map-camera {
   position: relative;
   pointer-events: auto;

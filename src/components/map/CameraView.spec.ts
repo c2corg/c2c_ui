@@ -2,22 +2,23 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import CameraView from './CameraView.vue';
+import type { Waypoint } from './panorama-peaks';
 
 const { client, peaks } = vi.hoisted(() => ({
   client: { requestSkyline: vi.fn(), requestSeenTrack: vi.fn(), requestSeenPeaks: vi.fn() },
   peaks: { fetchPeaks: vi.fn() },
 }));
 vi.mock('./panorama-client', () => client);
-vi.mock('./panorama-peaks', () => peaks);
+vi.mock('./panorama-peaks', async (importOriginal) => ({ ...(await importOriginal<object>()), ...peaks }));
 
 // metres to the north of a point, in degrees of latitude
 const north = (metres: number) => metres / 111_195;
 const HERE: [number, number] = [6.84, 45.93];
 const skyline = (lon: number, lat: number) => ({ lon, lat, eye: 2527, columns: 4, skyline: new Float32Array(4) });
 
-const mountView = (position: [number, number] = HERE, lines: [number, number][][] = []) =>
+const mountView = (position: [number, number] = HERE, lines: [number, number][][] = [], waypoints: Waypoint[] = []) =>
   mount(CameraView, {
-    props: { position, lines },
+    props: { position, lines, waypoints },
     attachTo: document.body,
     global: {
       config: { globalProperties: { $gettext: (text: string) => text, $language: { current: 'en' } } as never },
@@ -67,6 +68,43 @@ describe('CameraView', () => {
     expect(client.requestSeenPeaks).toHaveBeenCalled();
     expect(wrapper.text()).not.toContain('The terrain around you could not be read');
     expect(wrapper.find('.camera-view-loading').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('marks the waypoints of the route, hidden ones too, until they are hidden on the device', async () => {
+    // a hut of the route (its point in the projection of the API), and one without a point
+    const hut = {
+      document_id: 7,
+      waypoint_type: 'hut',
+      elevation: 2700,
+      locales: [{ title: 'Refuge' }],
+      geometry: { geom: JSON.stringify({ type: 'Point', coordinates: [761_434, 5_768_543] }) },
+    };
+    const wrapper = mountView(HERE, [], [hut, { document_id: 8, locales: [{ title: 'Nowhere' }] }]);
+    await flushPromises();
+    const [asked, hidden] = client.requestSeenPeaks.mock.calls.find(([, all]) => all === true)!;
+    expect(hidden).toBe(true);
+    expect(asked).toEqual([expect.objectContaining({ id: 7, title: 'Refuge', type: 'hut', elevation: 2700 })]);
+
+    const button = wrapper.find('.camera-view-waypoints');
+    expect(button.attributes('aria-pressed')).toBe('true');
+    await button.trigger('click');
+    expect(button.attributes('aria-pressed')).toBe('false');
+    expect(localStorage.getItem('camera-view-waypoints')).toBe('false');
+    wrapper.unmount();
+    // hidden at the next opening too
+    const again = mountView(HERE, [], [hut]);
+    await flushPromises();
+    expect(again.find('.camera-view-waypoints').attributes('aria-pressed')).toBe('false');
+    again.unmount();
+    localStorage.removeItem('camera-view-waypoints');
+  });
+
+  it('marks no waypoint, and offers no button, without a route', async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    expect(client.requestSeenPeaks.mock.calls.some(([, all]) => all === true)).toBe(false);
+    expect(wrapper.find('.camera-view-waypoints').exists()).toBe(false);
     wrapper.unmount();
   });
 

@@ -305,8 +305,8 @@ export const NAMES_RADIUS = 30_000;
 /** A summit or a pass to name in the panorama */
 export type Peak = { id: number; title: string; type: string; elevation: number | null; lon: number; lat: number };
 
-/** A peak seen from the eye: where, and how far */
-export type SeenPeak = Peak & { azimuth: number; angle: number; distance: number };
+/** A peak seen from the eye: where, and how far; hidden by nearer terrain (asked with `hidden`) */
+export type SeenPeak = Peak & { azimuth: number; angle: number; distance: number; hidden?: boolean };
 
 // a peak hidden by less than this is seen: its position and the terrain are not exact
 const PEAK_TOLERANCE = 0.15 * RAD;
@@ -358,10 +358,16 @@ export async function topsAround(
 }
 
 /**
- * The peaks seen from the eye: those that no nearer terrain hides. Their height: the highest of the terrain at their
- * position and of their elevation (minus a margin).
+ * The peaks seen from the eye: those that no nearer terrain hides, or all of them with `hidden`, those hidden said so
+ * (the waypoints of a route, shown wherever they are). Their height: the highest of the terrain at their position and
+ * of their elevation (minus a margin).
  */
-export async function seenPeaks(panorama: Panorama, peaks: Peak[], snap = SUMMIT_SNAP): Promise<SeenPeak[]> {
+export async function seenPeaks(
+  panorama: Panorama,
+  peaks: Peak[],
+  snap = SUMMIT_SNAP,
+  hidden = false
+): Promise<SeenPeak[]> {
   // within NAMES_RADIUS: the API is asked a box, whose corners are further
   // copies: the summits are moved
   peaks = peaks
@@ -412,7 +418,9 @@ export async function seenPeaks(panorama: Panorama, peaks: Peak[], snap = SUMMIT
     let hiding = -Math.PI / 2;
     for (let k = panorama.offsets[c]; k < panorama.offsets[c + 1]; k++)
       if (panorama.distances[k] < distance * 0.95) hiding = Math.max(hiding, panorama.angles[k]);
-    if (angle >= hiding - PEAK_TOLERANCE) seen.push({ ...peak, azimuth, angle, distance });
+    const visible = angle >= hiding - PEAK_TOLERANCE;
+    if (visible) seen.push({ ...peak, azimuth, angle, distance });
+    else if (hidden) seen.push({ ...peak, azimuth, angle, distance, hidden: true });
   });
   return seen;
 }

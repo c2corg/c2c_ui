@@ -9,7 +9,7 @@
       <div class="peak-sheet-title">
         <h2>{{ peak.title }}</h2>
         <span>
-          {{ peak.type === 'pass' ? $gettext('Pass') : $gettext('Summit') }}
+          {{ typeName }}
           <template v-if="peak.elevation">· {{ peak.elevation }} m</template>
         </span>
       </div>
@@ -60,7 +60,15 @@ const props = defineProps<{
 }>();
 defineEmits<{ close: []; show: [lonLat: [number, number]]; open: [id: number] }>();
 
-const { $language } = useGlobalProperties();
+const { $gettext, $language } = useGlobalProperties();
+
+// a summit, a pass; else the type of a waypoint of a route (a hut, an access...)
+const typeName = computed(() => {
+  if (props.peak.type === 'pass') return $gettext('Pass');
+  if (props.peak.type === 'summit') return $gettext('Summit');
+  const name = $gettext(props.peak.type, 'waypoint_types');
+  return name.charAt(0).toUpperCase() + name.slice(1);
+});
 
 const RAD = Math.PI / 180;
 

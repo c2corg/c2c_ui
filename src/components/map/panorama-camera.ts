@@ -253,6 +253,46 @@ export function stackLabels(labels: { x: number; width: number }[], rows: number
   });
 }
 
+/**
+ * Where a point out of the screen is, from its middle: the side to turn to (-1 left, 1 right), and the slope of the way
+ * to it (down per across), as the angles to turn the camera by (behind it too: a turn mostly, little up or down)
+ */
+export function wayOut(frame: CameraFrame, azimuth: number, angle: number): { side: -1 | 1; slope: number } {
+  const direction = directionOf(azimuth, angle);
+  const [ahead, across, down] = [dot(direction, frame.forward), dot(direction, frame.right), -dot(direction, frame.up)];
+  const turn = Math.atan2(across, ahead);
+  const tilt = Math.atan2(down, Math.hypot(across, ahead));
+  return { side: turn < 0 ? -1 : 1, slope: tilt / Math.max(Math.abs(turn), 1e-3) };
+}
+
+/**
+ * The badges on a side of the screen, each as near as possible to where it is wanted (its middle), none over another:
+ * `height` apart at least, between `top` and `bottom`, in the order wanted. Those that do not fit are left out (NaN),
+ * the furthest first by `priority` (the lower first)
+ */
+export function spreadBadges(
+  wanted: number[],
+  priority: number[],
+  height: number,
+  top: number,
+  bottom: number
+): number[] {
+  const room = Math.max(0, Math.floor((bottom - top) / height));
+  const kept = wanted
+    .map((_, i) => i)
+    .sort((a, b) => priority[a] - priority[b])
+    .slice(0, room)
+    .sort((a, b) => wanted[a] - wanted[b]);
+  const placed: number[] = wanted.map(() => NaN);
+  const ys = kept.map((i) => Math.max(top + height / 2, Math.min(bottom - height / 2, wanted[i])));
+  // down from the top, then up from the bottom: each one pushed by the one before it
+  for (let k = 1; k < ys.length; k++) ys[k] = Math.max(ys[k], ys[k - 1] + height);
+  if (ys.length) ys[ys.length - 1] = Math.min(ys[ys.length - 1], bottom - height / 2);
+  for (let k = ys.length - 2; k >= 0; k--) ys[k] = Math.min(ys[k], ys[k + 1] - height);
+  kept.forEach((i, k) => (placed[i] = ys[k]));
+  return placed;
+}
+
 // --- the sensors: the permission of iOS, asked on a tap (no other time) ---
 
 type OrientationEventWithPermission = typeof DeviceOrientationEvent & {

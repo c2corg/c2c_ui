@@ -17,9 +17,11 @@ import {
   rotate,
   smoothAngle,
   smoothQuaternion,
+  spreadBadges,
   stackLabels,
   tiltFrame,
   type Vector,
+  wayOut,
 } from './panorama-camera';
 import { compassName } from './panorama-draw';
 
@@ -212,5 +214,30 @@ describe('what is drawn over the camera', () => {
       4
     );
     expect(rows).toEqual([0, 1, -1, 0]);
+  });
+
+  it('tells the side to turn to for a point out of the screen, and how high the way to it goes', () => {
+    // upright, towards the north
+    const frame = cameraFrame(orientationQuaternion(0, 90, 0), 0);
+    expect(wayOut(frame, 90 * RAD, 0)).toEqual({ side: 1, slope: expect.closeTo(0, 6) });
+    expect(wayOut(frame, 270 * RAD, 0).side).toBe(-1);
+    // up in the east (y down on the screen: a slope up is negative): 45° up for a turn of 90°
+    expect(wayOut(frame, 90 * RAD, 45 * RAD).slope).toBeCloseTo(-0.5, 6);
+    // behind on the left, a little below: to the left, a little down (a turn mostly, not straight down)
+    const behind = wayOut(frame, 200 * RAD, -10 * RAD);
+    expect(behind.side).toBe(-1);
+    expect(behind.slope).toBeCloseTo(10 / 160, 6);
+  });
+
+  it('spreads the badges of a side where they are wanted, none over another, the nearest kept', () => {
+    // apart: where wanted; within the band
+    expect(spreadBadges([100, 300], [1, 2], 20, 0, 400)).toEqual([100, 300]);
+    expect(spreadBadges([-50, 500], [1, 2], 20, 0, 400)).toEqual([10, 390]);
+    // together: pushed apart, in their order
+    expect(spreadBadges([205, 200, 210], [1, 2, 3], 20, 0, 400)).toEqual([220, 200, 240]);
+    // at the bottom: pushed up
+    expect(spreadBadges([395, 398], [1, 2], 20, 0, 400)).toEqual([370, 390]);
+    // room for two: the furthest left out
+    expect(spreadBadges([10, 20, 30], [3, 1, 2], 20, 0, 40)).toEqual([NaN, 10, 30]);
   });
 });
