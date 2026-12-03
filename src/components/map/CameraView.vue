@@ -1455,10 +1455,12 @@ onBeforeUnmount(() => {
   }
 }
 
+/* low on the screen, above the small map: the middle and the top, where the skyline is lined up, left clear; held
+   sideways, between the small map and the button of the waypoints */
 .camera-view-card {
   position: absolute;
-  top: calc(env(safe-area-inset-top) + 0.75rem);
   right: 0.75rem;
+  bottom: calc(env(safe-area-inset-bottom) + 162px);
   left: 0.75rem;
   display: flex;
   flex-direction: column;
@@ -1468,6 +1470,12 @@ onBeforeUnmount(() => {
   padding: 0.8rem 0.9rem;
   border-radius: 12px;
   background: rgba(20, 28, 36, 0.85);
+
+  @media (orientation: landscape) {
+    right: 68px;
+    bottom: calc(env(safe-area-inset-bottom) + 52px);
+    left: 100px;
+  }
 }
 
 .camera-view-card-title {
