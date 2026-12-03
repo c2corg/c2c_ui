@@ -1,7 +1,9 @@
-import { mount } from '@vue/test-utils';
-import { describe, expect, it } from 'vitest';
+import { flushPromises, mount } from '@vue/test-utils';
+import { describe, expect, it, vi } from 'vitest';
 
 import DocumentField from './DocumentField.vue';
+
+import dateUtils from '@/js/vue-plugins/date-utils';
 
 const fieldText = (
   field: { name: string; prefix?: string; unit?: string },
@@ -61,4 +63,29 @@ describe('DocumentField', () => {
       expect(wrapper.text()).toBe(url);
     }
   );
+
+  it('shows the time of an image shot abroad in the time zone of its place, with the offset', async () => {
+    vi.stubEnv('TZ', 'Europe/Paris');
+    const wrapper = mount(DocumentField, {
+      props: {
+        // in Quebec
+        document: {
+          date_time: '2026-03-11T13:00:00+00:00',
+          geometry: { geom: JSON.stringify({ type: 'Point', coordinates: [-8015003, 5860000] }) },
+        },
+        field: { name: 'date_time', type: 'date_time' } as never,
+      },
+      global: {
+        plugins: [dateUtils],
+        config: { globalProperties: { $language: { current: 'fr' } } as never },
+      },
+    });
+    // local time while the time zone is looked up
+    expect(wrapper.text()).toBe('11 mars 2026 14:00');
+    await vi.waitFor(async () => {
+      await flushPromises();
+      expect(wrapper.text()).toBe('11 mars 2026 09:00 UTC−4');
+    });
+    vi.unstubAllEnvs();
+  });
 });

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from 'vue';
 
 import dateUtils from './date-utils';
@@ -87,5 +87,37 @@ describe('$dateUtils', () => {
     expect(utils.hasSinglePeriod([false, true, true, true, false, false])).toBe(true);
     expect(utils.hasSinglePeriod([true, false, true, false])).toBe(false);
     expect(utils.hasSinglePeriod([false, true, false])).toBe(false);
+  });
+
+  describe('in the time zone of a place', () => {
+    // the reader is in France
+    let timezone: string | undefined;
+    beforeAll(() => {
+      timezone = process.env.TZ;
+      process.env.TZ = 'Europe/Paris';
+    });
+    afterAll(() => {
+      if (timezone === undefined) {
+        delete process.env.TZ;
+      } else {
+        process.env.TZ = timezone;
+      }
+    });
+
+    // 2026-03-11 13:00 UTC
+    const shot = '2026-03-11T13:00:00+00:00';
+
+    it('formats the date in the time zone of the place, with its offset when it is not the local one', () => {
+      expect(install('fr').toLocalizedStringAt(shot, 'lll', 'America/Toronto')).toBe('11 mars 2026 09:00 UTC−4');
+      // late in the evening in Canada: the next day in France
+      expect(install('fr').toLocalizedStringAt('2026-03-12T02:30:00+00:00', 'll', 'America/Vancouver')).toBe(
+        '11 mars 2026 UTC−7'
+      );
+    });
+
+    it('formats the date as before with the local offset or without time zone', () => {
+      expect(install('fr').toLocalizedStringAt(shot, 'lll', 'Europe/Oslo')).toBe('11 mars 2026 14:00');
+      expect(install('fr').toLocalizedStringAt(shot, 'lll', null)).toBe('11 mars 2026 14:00');
+    });
   });
 });
