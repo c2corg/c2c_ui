@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Panorama, SeenPeak } from './panorama';
 import {
+  cameraTerrainOf,
   crestSegments,
   DARK_PALETTE,
   drawTerrain,
@@ -9,6 +10,7 @@ import {
   LIGHT_PALETTE,
   placePeaks,
   RELIEF,
+  ridgeLines,
   terrainGreys,
   skyEdges,
   type View,
@@ -167,5 +169,89 @@ describe('name hit', () => {
     expect(labelHit(label, ...along(50, 40), options)).toBe(false);
     expect(labelHit(label, ...along(50, -30), options)).toBe(false);
     expect(labelHit(label, 100 - 50 * Math.cos(60 * RAD), 196 - 50 * Math.sin(60 * RAD), options)).toBe(false);
+  });
+
+  it('keeps the ridge lines for the camera view: the crests only, each one joined to the same ridge in the next column', () => {
+    const ridges = ridgeLines(panorama());
+    // one crest a column (the second point seen, the first one is no crest)
+    expect(ridges.offsets[0]).toBe(0);
+    expect(ridges.offsets[360]).toBe(360);
+    expect(ridges.angles[100] / RAD).toBeCloseTo(10);
+    expect(ridges.distances[100]).toBe(5000);
+    // the ridge 5 km away goes on to the next column, not from its last column to the plain 1 km away
+    expect(ridges.next[100]).toBe(101);
+    expect(ridges.next[179]).toBe(-1);
+    expect(ridges.next[89]).toBe(-1);
+    // round the turn: the last column to the first one
+    expect(ridges.next[359]).toBe(0);
+  });
+
+  it('leaves out of the ridge lines the bumps of a plain, a few columns wide', () => {
+    const data = panorama();
+    // a bump 3 km away across 5 columns only, under the plain 1 km away of columns 10 to 14
+    const offsets = new Uint32Array(data.columns + 1);
+    const [angles, distances, crests]: number[][] = [[], [], []];
+    for (let c = 0; c < data.columns; c++) {
+      offsets[c] = angles.length;
+      for (let k = data.offsets[c]; k < data.offsets[c + 1]; k++) {
+        angles.push(data.angles[k]);
+        distances.push(data.distances[k]);
+        crests.push(data.crests[k]);
+        if (c >= 10 && c < 15 && k === data.offsets[c]) {
+          angles.push(-2 * RAD);
+          distances.push(3000);
+          crests.push(1);
+        }
+      }
+    }
+    offsets[data.columns] = angles.length;
+    const ridges = ridgeLines({
+      ...data,
+      offsets,
+      angles: Float32Array.from(angles),
+      distances: Float32Array.from(distances),
+      crests: Uint8Array.from(crests),
+    });
+    expect([...ridges.distances.subarray(ridges.offsets[10], ridges.offsets[15])]).not.toContain(3000);
+    // the plain and the ridge stay, one crest a column
+    expect(ridges.offsets[360]).toBe(360);
+  });
+
+  it('counts a ridge across the north as one ridge', () => {
+    const data = panorama();
+    // a ridge 3 km away from column 354 to column 5 (12 columns, 6 either side of the north), under the plain
+    const across = (c: number) => c >= 354 || c < 6;
+    const offsets = new Uint32Array(data.columns + 1);
+    const [angles, distances, crests]: number[][] = [[], [], []];
+    for (let c = 0; c < data.columns; c++) {
+      offsets[c] = angles.length;
+      for (let k = data.offsets[c]; k < data.offsets[c + 1]; k++) {
+        angles.push(data.angles[k]);
+        distances.push(data.distances[k]);
+        crests.push(data.crests[k]);
+        if (across(c) && k === data.offsets[c]) {
+          angles.push(-2 * RAD);
+          distances.push(3000);
+          crests.push(1);
+        }
+      }
+    }
+    offsets[data.columns] = angles.length;
+    const ridges = ridgeLines({
+      ...data,
+      offsets,
+      angles: Float32Array.from(angles),
+      distances: Float32Array.from(distances),
+      crests: Uint8Array.from(crests),
+    });
+    const ridgeAt = (c: number) => [...ridges.distances.subarray(ridges.offsets[c], ridges.offsets[c + 1])];
+    expect(ridgeAt(355)).toContain(3000);
+    expect(ridgeAt(2)).toContain(3000);
+    expect(ridgeAt(100)).not.toContain(3000);
+  });
+
+  it('gives the camera view the skyline and the ridge lines, not the shaded terrain', () => {
+    const terrain = cameraTerrainOf(panorama());
+    expect(Object.keys(terrain).sort()).toEqual(['columns', 'eye', 'lat', 'lon', 'ridges', 'skyline']);
   });
 });

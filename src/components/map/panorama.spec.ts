@@ -1,6 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { angleOf, azimuthOf, columnOf, computePanorama, highestAround, seenPeaks, topsAround } from './panorama';
+import {
+  angleOf,
+  azimuthOf,
+  columnOf,
+  computePanorama,
+  highestAround,
+  seenPeaks,
+  seenTrack,
+  skylineOf,
+  topsAround,
+} from './panorama';
 
 type Height = (lon: number, lat: number) => number;
 const { terrain } = vi.hoisted(() => ({ terrain: { height: (() => 1000) as Height } }));
@@ -98,6 +108,13 @@ describe('panorama', () => {
     expect(seen.map((peak) => peak.title)).toEqual(['on the ridge', 'in the west']);
     expect(seen[0].azimuth * DEG).toBeCloseTo(90, 0);
     expect(angleOf(panorama, km(2), LAT, 2000).distance).toBeCloseTo(2000, -1);
+    // the waypoints of a route: the hidden ones too, said so
+    const all = await seenPeaks(panorama, peaks, undefined, true);
+    expect(all.map(({ title, hidden }) => [title, !!hidden])).toEqual([
+      ['on the ridge', false],
+      ['behind the ridge', true],
+      ['in the west', false],
+    ]);
   });
 
   it('is seen from the highest terrain around the point when asked', async () => {
@@ -113,5 +130,33 @@ describe('panorama', () => {
     expect(panorama.eye).toBeGreaterThan(3000);
     // without: from the point itself
     expect((await computePanorama({ lon: LON, lat: LAT, columns: 36, maxDistance: 2000 })).lon).toBe(LON);
+  });
+
+  it('tells its progress, up to all of it', async () => {
+    const progress: number[] = [];
+    await computePanorama({ lon: LON, lat: LAT, columns: 36, maxDistance: 20_000 }, (done) => progress.push(done));
+    expect(progress.length).toBeGreaterThan(2);
+    expect(progress).toEqual([...progress].sort((a, b) => a - b));
+    expect(progress.at(-1)).toBeCloseTo(1);
+  });
+
+  it('keeps its skyline only for the camera view', async () => {
+    const panorama = await computePanorama({ lon: LON, lat: LAT, columns: 36, maxDistance: 2000 });
+    expect(Object.keys(skylineOf(panorama)).sort()).toEqual(['columns', 'eye', 'lat', 'lon', 'skyline']);
+  });
+
+  it('sees the points of a line on the terrain, those behind a ridge hidden', async () => {
+    terrain.height = ridge;
+    const panorama = await computePanorama({ lon: LON, lat: LAT, columns: 360, maxDistance: 20_000 });
+    const km = (east: number) => LON + (east * 1000) / (111_195 * Math.cos(LAT / DEG));
+    // in front of the ridge, behind it, on the other side, out of the terrain read (beyond 30 km)
+    const track = await seenTrack(panorama, Float64Array.from([km(1), LAT, km(3), LAT, km(-3), LAT, km(40), LAT]));
+    expect(Array.from(track.seen)).toEqual([1, 0, 1, 0]);
+    expect(track.azimuths[0] * DEG).toBeCloseTo(90, 0);
+    expect(track.azimuths[2] * DEG).toBeCloseTo(270, 0);
+    expect(track.distances[0]).toBeCloseTo(1000, -1);
+    // on the plain 1 km away, 1 m above it: 1 m under the eye
+    expect(track.angles[0] * DEG).toBeCloseTo(Math.atan2(-1, 1000) * DEG, 1);
+    expect(track.angles[3]).toBeNaN();
   });
 });
