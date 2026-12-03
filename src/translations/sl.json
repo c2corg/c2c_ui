@@ -667,7 +667,6 @@
     },
     "Longitude": "Zemljepisna dolžina",
     "Low danger level from the avalanche bulletin": "Nizka stopnja nevarnosti iz plazovnega biltena",
-    "Mail has been sent": "Email poslan",
     "Main information about the route, such as title, activity, GPS, and waypoint (which mountain, place).": "Glavne informacije o smeri, kot so ime, dejavnosti, točka (katera gora, kraj) in geolokacija (GPS). ",
     "Main informations about your outing": "Glavne informacije o vaši turi",
     "Main navigation": "Glavna navigacija",
@@ -1632,7 +1631,6 @@
     },
     "code": "koda",
     "collab": {
-      "$$noContext": "sodelovalna (CC by-sa)",
       "article_types": "sodelovalni (CC by-sa)"
     },
     "collaborative": {
@@ -2202,7 +2200,6 @@
       "event_types": "padec ali zdrs"
     },
     "personal": {
-      "$$noContext": "osebna (CC by-nc-nd)",
       "article_types": "osebni (CC by-nc-nd)",
       "image_types": "osebna"
     },

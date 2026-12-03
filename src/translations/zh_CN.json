@@ -433,7 +433,6 @@
     "Logout": "登出",
     "Longitude": "经度",
     "Low danger level from the avalanche bulletin": "雪崩公告给出的低危险等级",
-    "Mail has been sent": "邮件已发送",
     "Main information about the route, such as title, activity, GPS, and waypoint (which mountain, place).": "有关路线的主要信息，例如标题、运动、GPS航迹和路点（哪个山、地方）。",
     "Main informations about your outing": "你的出行记录的主要信息",
     "Make profile page public": "公开个人资料页面",
@@ -994,7 +993,6 @@
     },
     "code": "代码",
     "collab": {
-      "$$noContext": "协作",
       "article_types": "可协作编辑"
     },
     "collaborative": {
@@ -1012,7 +1010,6 @@
     "contact": "联系",
     "contributor": "贡献者",
     "copyright": {
-      "$$noContext": "版权",
       "image_types": "版权"
     },
     "coros": "Coros",
@@ -1554,7 +1551,6 @@
       "event_types": "滑坠"
     },
     "personal": {
-      "$$noContext": "个人",
       "article_types": "仅个人编辑",
       "image_types": "个人"
     },

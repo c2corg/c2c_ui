@@ -94,6 +94,7 @@
     "Add to my outing": "Aggiungi alla mia gita",
     "Added to favourites.": "Aggiunto ai preferiti.",
     "Additional information": "Informazioni supplementari",
+    "Address replaced, documents changed:": "Indirizzo sostituito, documenti modificati:",
     "Advertisement cookies": "Cookie pubblicitari",
     "All": "Tutto",
     "All in store for you:": "Tutto quello che c'è per te:",
@@ -391,6 +392,7 @@
     "Document quality": "Qualità del documento",
     "Document types": "Tipi di documento",
     "Documents I bookmarked, and their offline copies": "Documenti salvati nei preferiti e le loro copie offline",
+    "Documents to change:": "Documenti da modificare:",
     "Domain for sale": "Dominio in vendita",
     "Domain not found for now": "Dominio non trovato per ora",
     "Donate": "Fai una donazione",
@@ -489,6 +491,7 @@
     "Followed users": "Utenti seguiti",
     "Followed, unless it fails": "Seguito, salvo in caso di errore",
     "Following": "Persone seguite",
+    "For a link redirected to another address: the texts of the documents get the new address, each document a new version in your name (undone from its history). The link is checked again first: only a permanent redirection to a page that answers is used, not a temporary one, nor one to a home or login page.": "Per un link reindirizzato verso un altro indirizzo: i testi dei documenti ricevono il nuovo indirizzo, ogni documento una nuova versione a tuo nome (annullabile dalla sua cronologia). Il link viene prima riverificato: si usa solo un reindirizzamento permanente verso una pagina che risponde, non uno temporaneo, né uno verso una pagina iniziale o di accesso.",
     "For the moderators": "Per i moderatori",
     "For the moderators of the topoguide": "Per i moderatori della guida degli itinerari",
     "Forgot password?": "Password dimenticata?",
@@ -584,6 +587,7 @@
       "Map layer": "IGN satellite"
     },
     "Ice and dry climbing gear": "Cascata di ghiaccio e dry-tooling",
+    "If an account uses this address, an email has been sent to it.": "Se un account usa questo indirizzo, gli è stata inviata un'email.",
     "If the route does not exists in our base, you can create it.": "Se l'itinerario non esiste, puoi crearlo.",
     "If you can't see this email, please check your spam folder.": "Se non vedi l'email, controlla la cartella spam.",
     "If you change your email, a message will be sent to the new address provided. You have to follow the link within to confirm the email address change.": "Cambiando il proprio indirizzo mail, un messaggio sarà inviato al nuovo indirizzo indicato. Sarà necessario cliccare il link in esso contenuto al fine di confermare il cambio di indirizzo mail.",
@@ -608,6 +612,7 @@
     "In favourites, saved offline: incomplete, download it again from Favourites": "Nei preferiti, salvato offline: copia incompleta, scaricala di nuovo da Preferiti",
     "In progress": "In corso",
     "In the outing form, Save without publishing keeps the outing here, complete or not.": "Nel modulo della gita, Salva senza pubblicare tiene la gita qui, completa o no.",
+    "In the texts: a new version of each document": "Nei testi: una nuova versione di ogni documento",
     "Incidents and accidents": "Incidenti e infortuni",
     "Include image section": "Includere la sezione d'immagine",
     "Include summary": "Includere il riassunto",
@@ -727,7 +732,6 @@
     },
     "Longitude": "Longitudine",
     "Low danger level from the avalanche bulletin": "Grado di pericolo del bollettino in bassa quota",
-    "Mail has been sent": "La mail è stata spedita",
     "Main information about the route, such as title, activity, GPS, and waypoint (which mountain, place).": "Informazioni principali sull'itinerario (nome, attività, traccia GPS, punto di passaggio...).",
     "Main informations about your outing": "Dati principali sulla tua gita",
     "Main navigation": "Navigazione principale",
@@ -892,6 +896,7 @@
     "Not duplicates": "Non sono duplicati",
     "Not logged in": "Non hai effettuato l’accesso",
     "Not removed before": "Non eliminato prima del",
+    "Not replaced in these texts, where the address is written otherwise: to change by hand.": "Non sostituito in questi testi, dove l'indirizzo è scritto diversamente: da modificare a mano.",
     "Not simplified yet": "Non ancora semplificato",
     "Not the right page (by hand)": "Non più la pagina giusta (a mano)",
     "Not the right page any more": "Non più la pagina giusta",
@@ -1095,6 +1100,7 @@
     "Remove this account": "Elimina questo account",
     "Removed from favourites.": "Rimosso dai preferiti.",
     "Rename folder": "Rinomina cartella",
+    "Replace": "Sostituisci",
     "Replay": {
       "Map controls": "Rivedere"
     },
@@ -1352,6 +1358,9 @@
     "The link could not be copied": "Impossibile copiare il link",
     "The link is checked at the next run of the link checker (every 10 minutes), first.": "Il link viene verificato al prossimo passaggio del verificatore di link (ogni 10 minuti), per primo.",
     "The link is followed, unless dead, failing or for sale (a changed page too: its title becomes the one of reference, it is checked again at the next run). It stays reviewed until its title changes completely. For a site that cannot be checked automatically, it is the check by hand, for a year.": "Il link è seguito, salvo se morto, in errore o in vendita (anche una pagina cambiata: il suo titolo diventa quello di riferimento, viene riverificata al prossimo passaggio). Resta verificato finché il suo titolo non cambia del tutto. Per un sito che non può essere verificato automaticamente, vale la verifica a mano, per un anno.",
+    "The link is not redirected any more.": "Il link non è più reindirizzato.",
+    "The link now leads to another address: check it again first.": "Il link ora porta a un altro indirizzo: riverificalo prima.",
+    "The link now leads to another page (a home page, a login page, another site...).": "Il link ora porta a un'altra pagina (una pagina iniziale, una pagina di accesso, un altro sito...).",
     "The link still leads to the right page": "Il link porta ancora alla pagina giusta",
     "The links could not be loaded.": "Impossibile caricare i link.",
     "The links in the texts of the collaborative documents ([[type/id|…]] or an address of the site) that are wrong: to a deleted or never existing document (they lead nowhere), or with a wrong or old type (they lead to the document all the same, to correct). Those that can still be restored come first.": "I collegamenti errati nei testi dei documenti collaborativi ([[type/id|…]] o un indirizzo del sito): verso un documento eliminato o mai esistito (non portano da nessuna parte), o con un tipo errato o vecchio (portano comunque al documento, da correggere). Quelli che si possono ancora ripristinare vengono per primi.",
@@ -1363,6 +1372,8 @@
     "The merged document comes back with its associations, favourites and the routes it was the main waypoint of. What was changed on the other document since the merge stays with it.": "Il documento unito torna con le sue associazioni, i preferiti e gli itinerari di cui era il punto di passaggio principale. Ciò che è stato modificato nell'altro documento dopo l'unione resta a quest'ultimo.",
     "The merges into it before are listed again:": "Le unioni precedenti a esso sono di nuovo elencate:",
     "The names of the summits could not be loaded": "Non è stato possibile caricare i nomi delle cime",
+    "The new address cannot be written in a text: change it by hand.": "Il nuovo indirizzo non può essere scritto in un testo: modificalo a mano.",
+    "The new address does not answer.": "Il nuovo indirizzo non risponde.",
     "The orphan images could not be loaded.": "Impossibile caricare le immagini orfane.",
     "The other account of the user: its forum account is found by the API.": "L'altro account dell'utente: il suo account del forum viene trovato dall'API.",
     "The outings I took part in": "Le gite a cui ho partecipato",
@@ -1375,10 +1386,13 @@
     "The request goes back in progress, until a moderator of this side validates it again.": "La richiesta torna in corso, finché un moderatore di questa parte non la convalida di nuovo.",
     "The results displayed take into account your departure date and time.": "I risultati mostrati tengono conto della data e dell'ora di partenza.",
     "The reviews": "Le verifiche",
+    "The site does not answer: try later.": "Il sito non risponde: riprova più tardi.",
     "The site forbids the link checkers (robots.txt): never asked. Followed only once said still the right page, or of a trusted site.": "Il sito vieta i verificatori di link (robots.txt): mai interrogato. Seguito solo una volta segnalato come ancora la pagina giusta, o se è di un sito affidabile.",
     "The site is fine, but this page is gone, or replaced by a generic one. Never followed, even of a trusted site, until undone. To correct in the texts.": "Il sito funziona, ma questa pagina non esiste più, o è sostituita da una pagina generica. Mai seguito, nemmeno per un sito affidabile, finché non annullato. Da correggere nei testi.",
     "The site is not trusted: its links are not followed by the search engines until checked by hand.": "Il sito non è affidabile: i suoi link non sono seguiti dai motori di ricerca finché non sono verificati a mano.",
     "The site is trusted: its links are taken as genuine (followed by the search engines), unless one of them is said not to be the right page any more.": "Il sito è affidabile: i suoi link sono considerati autentici (seguiti dai motori di ricerca), salvo se uno di essi è segnalato come non più la pagina giusta.",
+    "The site redirects the link temporarily only: change it by hand if the new address is right.": "Il sito reindirizza il link solo temporaneamente: modificalo a mano se il nuovo indirizzo è quello giusto.",
+    "The site refuses the link checker: change the link by hand.": "Il sito rifiuta il verificatore di link: modifica il link a mano.",
     "The slope must be between 0 and 80 deg": "La pendenza deve essere compresa tra 0 e 80 deg",
     "The slope must be between 50 and 3000m high": "L'altezza del pendio deve essere compresa tra 50 e 3000m",
     "The source no longer redirects to the target": {
@@ -1394,6 +1408,7 @@
     "The target was merged since into another document: undo that first": {
       "API message": "La destinazione è stata poi unita a un altro documento: annulla prima quell'unione"
     },
+    "The texts of the documents below get the new address. Each document gets a new version in your name.": "I testi dei documenti qui sotto ricevono il nuovo indirizzo. Ogni documento riceve una nuova versione a tuo nome.",
     "The texts of these documents show it or link to it:": "I testi di questi documenti lo mostrano o vi rimandano:",
     "The title of the page changed completely since the link was first checked, or looks like spam. Not followed. To open: still the right page, or not.": "Il titolo della pagina è cambiato del tutto dalla prima verifica del link, o sembra spam. Non seguito. Da aprire: ancora la pagina giusta, o no.",
     "The topoguide and the latest outings at hand, the whole screen: install it on your phone, free and without an app store.": "La guida degli itinerari e le ultime gite a portata di mano, a tutto schermo: installala sul telefono, gratis e senza app store.",
@@ -1550,6 +1565,7 @@
     "Uploaded within": "Caricate in",
     "Use YETI to better analyze avalanche risk": "Usa YETI per analizzare meglio il rischio di valanghe",
     "Use current location": "Usa la posizione attuale",
+    "Use the new address": "Usa il nuovo indirizzo",
     "Use this track": "Usa questa traccia",
     "Use track": "Usa la traccia",
     "Useful links": "Link utili",
@@ -1618,6 +1634,7 @@
     "Without a network, Save keeps the outing as a draft on the phone. With one, Save without publishing does the same, even with fields left to fill in.": "Senza rete, Salva tiene la gita come bozza sul telefono. Con la rete, Salva senza pubblicare fa lo stesso, anche con campi da compilare.",
     "Without a network, open it from Favourites: it opens as with one.": "Senza rete, aprilo da Preferiti: si apre come con la rete.",
     "Without c2c account": "Partecipanti senza account c2c",
+    "Write the address the link leads to now in the texts": "Scrivere nei testi l'indirizzo a cui il link porta ora",
     "Written by": "Scritto da",
     "Wrong type": "Tipo errato",
     "YETI Risk": "Rischio YETI",
@@ -1879,7 +1896,6 @@
     },
     "code": "codice",
     "collab": {
-      "$$noContext": "collaborativo",
       "article_types": "collaborativo"
     },
     "collaborative": {
@@ -2455,7 +2471,6 @@
       "event_types": "caduta di una persona"
     },
     "personal": {
-      "$$noContext": "personale",
       "article_types": "personale",
       "image_types": "personale"
     },
