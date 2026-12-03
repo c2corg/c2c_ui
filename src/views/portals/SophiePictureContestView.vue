@@ -23,7 +23,8 @@
         <template v-else>{{ part.text }}</template>
       </template>
     </p>
-    <nav class="year-cards" :class="{ 'is-muted': muted }">
+    <!-- each year: a card with a winning picture, or a dashed one while there is no winner yet -->
+    <nav class="year-cards">
       <router-link
         v-for="item of Object.values(years)"
         :key="item.year"
@@ -37,6 +38,7 @@
           size="SI"
           alt=""
           class="year-card-image"
+          :style="item.coverZoom ? { '--cover-zoom': item.coverZoom } : undefined"
           loading="lazy"
         />
         <span v-else class="year-card-pending">
@@ -127,7 +129,8 @@ function messageParts(message: string): { text: string; placeholder?: string }[]
 
 type Image = { document_id: number; type?: string };
 type Winner = { title?: string; author: string; image: Image; category: string };
-type Year = { year: number; documentId: number; winners?: Winner[] };
+/** CoverZoom: zooms the picture of the year card, to hide a frame drawn in the picture */
+type Year = { year: number; documentId: number; winners?: Winner[]; coverZoom?: number };
 type Association = {
   child_document: Image;
   parent_document: Image;
@@ -149,6 +152,8 @@ const years: Record<number, Year> = {
   2009: {
     year: 2009,
     documentId: 187913,
+    // the picture has a black frame and a caption in it
+    coverZoom: 1.3,
     winners: [
       {
         title: 'Ombres et courbes sous la Pierra Menta (Beaufortain)',
@@ -604,8 +609,6 @@ const years: Record<number, Year> = {
 };
 
 const route = useRoute();
-// PROTOTYPE: ?muted to compare
-const muted = computed(() => route.query.muted !== undefined);
 
 const promise = ref<ApiData | null>(null);
 const images = ref<Image[] | null>(null);
@@ -720,7 +723,9 @@ function onLoadBatch(batch: Association[], offset: number, load: number) {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    transition: filter 0.2s;
+  }
+  :deep(img) {
+    transform: scale(var(--cover-zoom, 1));
   }
   &:hover {
     transform: translateY(-2px);
@@ -728,9 +733,6 @@ function onLoadBatch(batch: Association[], offset: number, load: number) {
   &.is-active {
     box-shadow: 0 0 0 3px var(--c2c-primary);
   }
-}
-.is-muted .year-card:not(.is-active, :hover) :deep(img) {
-  filter: grayscale(1) brightness(0.85);
 }
 .year-card-year {
   position: absolute;
