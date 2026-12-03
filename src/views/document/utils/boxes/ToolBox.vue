@@ -91,6 +91,11 @@
       <span>{{ quality.i18nName }}</span> {{ quality.i18nValue }}
     </div>
 
+    <div class="view-count" v-if="viewCount">
+      <icon-view-count fixed-width></icon-view-count>
+      <span>{{ viewCount.i18nName }}</span> {{ viewCount.value }}
+    </div>
+
     <tool-box-button
       v-if="isEditable"
       :to="{ name: documentType + '-edit', params: { id: document.document_id, lang: lang } }"
@@ -264,6 +269,7 @@ import ToolBoxButton from './ToolBoxButton.vue';
 
 import AssociationsWindow from '@/components/association-editor/AssociationsWindow.vue';
 import IconQuality from '@/components/generics/icons/IconQuality.vue';
+import IconViewCount from '@/components/generics/icons/IconViewCount.vue';
 import c2c from '@/js/apis/c2c';
 import { useEditable } from '@/js/composables/editable';
 import { useGlobalProperties } from '@/js/composables/global-properties';
@@ -447,6 +453,23 @@ const quality = computed(() => {
   };
 });
 
+const viewCount = computed(() => {
+  const fields = constants.objectDefinitions[documentType.value].fields;
+  if (!fields.view_count) {
+    return undefined;
+  }
+  // null when the API hides the counter (disabled on this outing, viewer not associated with it)
+  const value = (props.document as Record<string, unknown>)[fields.view_count.name];
+  if (value === null || value === undefined) {
+    return undefined;
+  }
+  return {
+    ...fields.view_count,
+    value,
+    i18nName: $gettext(fields.view_count.name),
+  };
+});
+
 const fundraiser = computed(() => getFundraiser(props.document as Parameters<typeof getFundraiser>[0]));
 
 const hasMissingLangs = computed(() => missingLangs.value.length > 0);
@@ -616,7 +639,8 @@ if ($user.isModerator && documentType.value === 'profile') {
 }
 
 /* a colon after the label, with a non-breaking space before it in French */
-.quality span:nth-of-type(1) {
+.quality span:nth-of-type(1),
+.view-count span:nth-of-type(1) {
   :lang(fr) &::after {
     content: '\00a0:';
   }
