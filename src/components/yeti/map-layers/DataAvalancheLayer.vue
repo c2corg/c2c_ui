@@ -20,7 +20,7 @@
           </span>
         </p>
         <p class="is-size-7 is-italic">
-          <a :href="overlay.url" target="_blank">
+          <a :href="httpUrl(overlay.url)" target="_blank">
             {{ overlay.localisation }}
             <fa-icon icon="external-link-alt" />
           </a>
@@ -46,6 +46,7 @@ import DataAvalancheLayerContent from '@/components/yeti/map-layers/DataAvalanch
 import DataAvalancheLayerContentTitle from '@/components/yeti/map-layers/DataAvalancheLayerContentTitle.vue';
 import { useYetixStore } from '@/components/yeti/yetix';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { httpUrl } from '@/js/http-url';
 import ol from '@/js/libs/ol';
 
 const Yetix = useYetixStore();

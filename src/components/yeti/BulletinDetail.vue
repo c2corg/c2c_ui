@@ -205,6 +205,7 @@ import DangerLevel from '@/components/yeti/map-layers/DangerLevel.vue';
 import type { SelectedBulletin } from '@/components/yeti/yetix-types';
 import avalancheBulletins, { type AvalancheBulletin, type Elevation } from '@/js/apis/avalanche-bulletin-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { httpUrl } from '@/js/http-url';
 
 const props = defineProps({
   selected: {
@@ -270,7 +271,7 @@ const tendency = computed(() => bulletin.value?.tendency?.[0]);
 const officialUrl = computed(() =>
   props.selected.regionId.startsWith('FR-')
     ? avalancheBulletins.pdfUrl(props.selected.regionId)
-    : bulletin.value?.source?.provider?.website
+    : httpUrl(bulletin.value?.source?.provider?.website)
 );
 const expired = computed(() => {
   const end = bulletin.value?.validTime?.endTime;
