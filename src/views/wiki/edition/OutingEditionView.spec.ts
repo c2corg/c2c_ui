@@ -214,9 +214,12 @@ describe('OutingEditionView', () => {
       return edition;
     };
     // a whole new track read by the map
-    const readTrack = (edition: ReturnType<typeof mountEdition>, geom: string, track: object) => {
+    const readTrack = async (edition: ReturnType<typeof mountEdition>, geom: string, track: object) => {
       edition.document().geometry!.geom_detail = geom;
       mapRow(edition).vm.$emit('track', { activity: null, ...track });
+      // the time zone of the track is looked up first
+      await vi.dynamicImportSettled();
+      await new Promise((resolve) => setTimeout(resolve));
     };
     const filled = (doc: C2cDocument) => ({
       date_start: doc.date_start,
@@ -229,7 +232,7 @@ describe('OutingEditionView', () => {
     it('fills the days, figures and activities of a tracker activity', async () => {
       const edition = await open(outing(null));
 
-      readTrack(edition, TRACK, { activity });
+      await readTrack(edition, TRACK, { activity });
 
       expect(filled(edition.document())).toEqual({
         date_start: '2026-10-29',
@@ -244,7 +247,10 @@ describe('OutingEditionView', () => {
     it('fills the days from the times of a GPS file, and its figures from its points', async () => {
       const edition = await open(outing(null));
 
-      readTrack(edition, TRACK, { start: Date.parse('2026-10-29T08:00:00Z'), end: Date.parse('2026-10-29T15:00:00Z') });
+      await readTrack(edition, TRACK, {
+        start: Date.parse('2026-10-29T08:00:00Z'),
+        end: Date.parse('2026-10-29T15:00:00Z'),
+      });
 
       const doc = edition.document();
       expect([doc.date_start, doc.date_end]).toEqual(['2026-10-29', '2026-10-29']);
@@ -264,7 +270,7 @@ describe('OutingEditionView', () => {
         activities: ['hiking'],
       });
 
-      readTrack(edition, TRACK, { activity });
+      await readTrack(edition, TRACK, { activity });
 
       expect(filled(edition.document())).toEqual({
         date_start: '2026-10-01',
@@ -284,7 +290,7 @@ describe('OutingEditionView', () => {
       expect(edition.document().height_diff_up).toBe(1000);
       expect(edition.document().activities).toEqual(['snowshoeing']);
 
-      readTrack(edition, TRACK, { activity });
+      await readTrack(edition, TRACK, { activity });
       expect(edition.document().height_diff_up).toBe(900);
       expect(edition.document().activities).toEqual(['skitouring']);
       await nextTick();
@@ -297,11 +303,11 @@ describe('OutingEditionView', () => {
 
     it('gives back what a track filled when another replaces it, but not what the user changed since', async () => {
       const edition = await open(outing(null));
-      readTrack(edition, TRACK, { activity });
+      await readTrack(edition, TRACK, { activity });
       edition.document().height_diff_up = 950;
 
       // a GPS file without times nor elevations
-      readTrack(edition, TRACK.replace('763000', '764000'), {});
+      await readTrack(edition, TRACK.replace('763000', '764000'), {});
 
       const doc = edition.document();
       expect([doc.date_start, doc.date_end]).toEqual([undefined, undefined]);

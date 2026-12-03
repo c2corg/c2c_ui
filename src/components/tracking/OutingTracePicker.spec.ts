@@ -89,6 +89,15 @@ describe('OutingTracePicker', () => {
     expect(wrapper.find('.trace-picker').exists()).toBe(false);
   });
 
+  it('lists an activity abroad on the day and at the time of its place', async () => {
+    // 22:30 in Canada, the next day in Europe
+    const abroad = { ...activity(5, NOW), date: '2026-11-20T22:30:00-05:00' } as Activity;
+    const wrapper = await mountPicker([abroad], '2026-11-20');
+
+    expect(names(wrapper)).toEqual(['activity 5']);
+    expect(wrapper.find('.trace-picker-time').text()).toBe('22:30');
+  });
+
   it('opens the upload window for an older activity or a GPS file', async () => {
     const wrapper = await mountPicker([TODAY_1]);
 

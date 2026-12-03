@@ -16,7 +16,7 @@
     </p>
     <ul aria-labelledby="trace-picker-label">
       <li v-for="activity of shown.activities" :key="activity.id" :class="{ 'is-picked': activity.id === pickedId }">
-        <span class="trace-picker-time">{{ $dateUtils.toLocalizedString(activity.date, 'HH:mm') }}</span>
+        <span class="trace-picker-time">{{ $dateUtils.toLocalizedString(ownWallClock(activity.date), 'HH:mm') }}</span>
         <span class="trace-picker-name">{{ activity.name || activity.type[$language.current ?? ''] }}</span>
         <span class="trace-picker-figures">{{ figuresOf(activity) }}</span>
         <button
@@ -52,6 +52,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import trackingService, { type Activity, type Geometry } from '@/js/apis/tracking-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { formatLength, formatNumber } from '@/js/length-format';
+import { ownWallClock } from '@/js/time-zone';
 import { toast } from '@/js/toast';
 
 const props = defineProps<{
@@ -109,7 +110,8 @@ const shown = computed(() => {
   yesterday.setDate(yesterday.getDate() - 1);
   const [todayDay, yesterdayDay] = [dayOf(today.value), dayOf(yesterday)];
   for (const day of props.day ? [props.day] : [todayDay, yesterdayDay]) {
-    const list = activities.value.filter((activity) => dayOf(activity.date) === day);
+    // the day of an activity at its place, like the days of the outing
+    const list = activities.value.filter((activity) => dayOf(ownWallClock(activity.date)) === day);
     if (list.length) {
       return { activities: list, when: day === todayDay ? 'today' : day === yesterdayDay ? 'yesterday' : 'day' };
     }
@@ -127,7 +129,7 @@ const title = computed(() => {
       return (
         $gettext('Recorded by your activity tracker on') +
         ' ' +
-        $dateUtils.toLocalizedString(shown.value?.activities[0].date ?? '', 'dddd D MMMM')
+        $dateUtils.toLocalizedString(ownWallClock(shown.value?.activities[0].date ?? ''), 'dddd D MMMM')
       );
   }
 });

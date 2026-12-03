@@ -360,6 +360,7 @@ import { useGlobalProperties } from '@/js/composables/global-properties';
 import { CONFIDENT_FIT } from '@/js/geo/locate-images';
 import { hasTimedTrack, locateOutingImages } from '@/js/locate-outing-images';
 import { OutingFill, ROUTE_FIELDS, routeFacts, trackFacts, type TrackTimes } from '@/js/outing-fill';
+import { trackTimeZone } from '@/js/time-zone';
 import { notify, toast } from '@/js/toast';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { OFFLINE_MODE } from '@/pwa/offline-store';
@@ -458,13 +459,18 @@ function followDays(fields: string[]) {
 
 // a whole new track (a GPS file, a tracker activity, through the map or the trace picker): what the previous one
 // filled goes back, then it fills the days, figures and activities the user did not enter
-function fillFromTrack({ activity, ...times }: TrackTimes & { activity: Activity | null }) {
+async function fillFromTrack({ activity, ...times }: TrackTimes & { activity: Activity | null }) {
   const doc = document.value!;
+  const geomDetail = doc.geometry?.geom_detail;
+  // the days of the place of the track: an early start in Nepal is the day before in France
+  const timeZone = await trackTimeZone(geomDetail);
+  if (document.value !== doc || doc.geometry?.geom_detail !== geomDetail) {
+    // another track came meanwhile: it fills the outing
+    return;
+  }
   fill ??= new OutingFill(doc);
   const givenBack = fill.giveBack('track');
-  const facts = trackFacts(doc.geometry?.geom_detail, times, activity, (date) =>
-    $dateUtils.toLocalizedString(date, 'YYYY-MM-DD')
-  );
+  const facts = trackFacts(geomDetail, times, activity, timeZone);
   followDays([...givenBack, ...fill.write('track', facts)]);
   trackerPick.value = activity ? { id: activity.id, geom: doc.geometry?.geom_detail } : null;
 }

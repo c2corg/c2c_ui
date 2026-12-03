@@ -4,7 +4,7 @@
     <div class="activity-top px-2">
       <div class="is-flex is-justify-content-space-between is-size-7 is-italic">
         <div>{{ activity.type[$user.lang] }}</div>
-        <div class="has-text-right">{{ $dateUtils.toTechnicalString(activity.date) }}</div>
+        <div class="has-text-right">{{ $dateUtils.toTechnicalString(ownWallClock(activity.date)) }}</div>
       </div>
       <div v-if="activity.name">{{ activity.name }}</div>
     </div>
@@ -47,6 +47,7 @@ import { activityDevice, activitySources } from './activity-device';
 import type { Activity, ActivitySource } from '@/js/apis/tracking-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import config from '@/js/config';
+import { ownWallClock } from '@/js/time-zone';
 
 const props = defineProps({
   activity: {
