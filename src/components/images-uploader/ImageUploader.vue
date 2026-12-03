@@ -129,7 +129,7 @@
 
           <div class="columns is-mobile is-gapless licence-select">
             <div
-              v-for="[licence, label] in Array.from(licences)"
+              v-for="[licence, shortName] in Array.from(licences)"
               class="column has-text-centered"
               :class="{
                 'has-background-success': document.image_type == licence,
@@ -139,7 +139,10 @@
               :key="licence"
               @click="document.image_type = licence"
             >
-              <label>{{ $filters.uppercaseFirstLetter(label) }}</label>
+              <label>
+                <span>{{ $filters.uppercaseFirstLetter($gettext(licence, 'image_types')) }}</span>
+                <span class="licence-name">{{ shortName }}</span>
+              </label>
             </div>
           </div>
         </div>
@@ -219,12 +222,13 @@ const emit = defineEmits(['delete-image', 'retry-upload', 'rotate-image', 'choos
 
 const { $gettext, $user } = useGlobalProperties();
 
+// image type -> licence, shown on a second line (licence names are not translated)
 const licences = new Map([
-  ['collaborative', $gettext('collab')],
-  ['personal', $gettext('personal')],
+  ['collaborative', 'CC BY-SA'],
+  ['personal', 'CC BY-NC-ND'],
 ]);
 if ($user.isModerator) {
-  licences.set('copyright', $gettext('copyright'));
+  licences.set('copyright', '©');
 }
 
 const rotate = ref(0);
@@ -381,13 +385,21 @@ function applyRotation(angle: number) {
     }
 
     label {
-      padding: 19px 0.5rem;
+      padding: 0.6rem 0.5rem;
       display: inherit;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
       cursor: pointer;
       user-select: none;
+
+      span {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+
+    .licence-name {
+      font-size: 0.85em;
     }
   }
 }
