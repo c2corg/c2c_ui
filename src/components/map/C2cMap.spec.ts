@@ -2128,6 +2128,23 @@ describe('C2cMap', () => {
       localStorage.removeItem('MapPanoramaTip.preferences');
     });
 
+    it('holds back no tip of the panorama in 3D, where its own is hidden with the button', async () => {
+      const { wrapper } = await mountMap({
+        showCenterOnGeolocation: true,
+        followPosition: true,
+        documents: [waypoint(1, 'summit', 6.8)],
+        show3d: true,
+        showPanorama: true,
+      });
+      expect(wrapper.find('.c2c-map-panorama .map-tip').exists()).toBe(false);
+      await wrapper.find('.ol-control-3d button').trigger('click');
+      await flushPromises();
+      expect(wrapper.find('.c2c-map-locate .map-tip').exists()).toBe(false);
+      expect(wrapper.find('.c2c-map-panorama .map-tip').exists()).toBe(true);
+      wrapper.unmount();
+      localStorage.removeItem('MapPanoramaTip.preferences');
+    });
+
     it('leaves its tip unanswered on a map that only centres once', async () => {
       const { wrapper } = await mountMap({ showCenterOnGeolocation: true });
       await button(wrapper).trigger('click');

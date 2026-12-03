@@ -51,6 +51,8 @@ describe('CameraView', () => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     Reflect.deleteProperty(HTMLElement.prototype, 'setPointerCapture');
+    // the field fitted by a pinch: not for the next test
+    localStorage.removeItem('camera-view-field');
     document.body.innerHTML = '';
   });
 
@@ -178,6 +180,60 @@ describe('CameraView', () => {
     late({ points: 'last terrain' });
     await flushPromises();
     expect(view()?.points).toBe('new terrain');
+    wrapper.unmount();
+  });
+
+  it('closes the sheet of a waypoint of the last route, not that of a name of the terrain', async () => {
+    const named = { id: 9, title: 'Pointe', type: 'summit' };
+    client.requestSeenPeaks.mockImplementation((_, all?: boolean) => Promise.resolve(all ? [] : [named]));
+    const wrapper = mountView();
+    await flushPromises();
+    const vm = wrapper.vm as unknown as { selected: { id: number } | null };
+
+    // a hut of the route tapped, then another route
+    vm.selected = { id: 7 };
+    await wrapper.setProps({ lines: [[[6.85, 45.9]]] });
+    expect(vm.selected).toBeNull();
+
+    // a name of the terrain tapped: still there on the same terrain
+    vm.selected = named;
+    await wrapper.setProps({ lines: [] });
+    expect(vm.selected).toEqual(named);
+    wrapper.unmount();
+  });
+
+  it('gives up the names after a while, and reads the terrain again where the device moved to meanwhile', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      peaks.fetchPeaks.mockReturnValue(new Promise(() => undefined));
+      const wrapper = mountView();
+      await flushPromises();
+      expect(wrapper.find('.camera-view-loading').exists()).toBe(true);
+      await wrapper.setProps({ position: [HERE[0], HERE[1] + north(600)] });
+      await flushPromises();
+      expect(client.requestSkyline).toHaveBeenCalledTimes(1);
+
+      vi.advanceTimersByTime(20_000);
+      await flushPromises();
+      expect(client.requestSkyline).toHaveBeenCalledTimes(2);
+      expect(client.requestSkyline.mock.calls[1][0]).toMatchObject({ lat: HERE[1] + north(600) });
+      wrapper.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('tells the camera could not be played, and lets it go', async () => {
+    const stop = vi.fn();
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      mediaDevices: { getUserMedia: () => Promise.resolve({ getTracks: () => [{ stop }] }) },
+    });
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockRejectedValue(new Error('NotAllowedError'));
+    const wrapper = mountView();
+    await flushPromises();
+    expect(wrapper.text()).toContain('The camera could not be started.');
+    expect(stop).toHaveBeenCalled();
     wrapper.unmount();
   });
 

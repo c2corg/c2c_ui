@@ -124,6 +124,7 @@ describe('panorama camera', () => {
       const one = project(frame, screen, azimuth, angle);
       if (!one) {
         expect(xs[k]).toBeNaN();
+        expect(ys[k]).toBeNaN();
         return;
       }
       expect(xs[k]).toBeCloseTo(one[0], 2);
@@ -170,10 +171,12 @@ describe('the gyroscope beside the compass', () => {
     const gyroscope = orientationQuaternion(60, 80, 10);
     const turn = turnBetween(compass, gyroscope);
     expect(turn).toBeCloseTo(40 * (Math.PI / 180), 6);
+    // the gyroscope turned by it: the compass
+    const look = (q: [number, number, number, number]) => rotate(q, [0, 0, -1]);
+    look(turnAbout(turn, gyroscope)).forEach((value, i) => expect(value).toBeCloseTo(look(compass)[i]!, 6));
     // the device turned since: followed by the gyroscope, from the north of the compass
     const turned = turnAbout(turn, orientationQuaternion(75, 70, -5));
     const expected = orientationQuaternion(115, 70, -5);
-    const look = (q: [number, number, number, number]) => rotate(q, [0, 0, -1]);
     look(turned).forEach((value, i) => expect(value).toBeCloseTo(look(expected)[i]!, 6));
   });
 });
@@ -231,6 +234,27 @@ describe('what is drawn over the camera', () => {
       4
     );
     expect(rows).toEqual([0, 1, -1, 0]);
+    // the gap once between two names: 5 pixels between these, 4 asked
+    expect(
+      stackLabels(
+        [
+          { x: 20, width: 20 },
+          { x: 45, width: 20 },
+        ],
+        1,
+        4
+      )
+    ).toEqual([0, 0]);
+    expect(
+      stackLabels(
+        [
+          { x: 20, width: 20 },
+          { x: 43, width: 20 },
+        ],
+        1,
+        4
+      )
+    ).toEqual([0, -1]);
   });
 
   it('tells the side to turn to for a point out of the screen, and how high the way to it goes', () => {

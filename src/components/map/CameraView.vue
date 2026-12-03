@@ -248,8 +248,16 @@ async function startCamera() {
     const video = videoElement.value!;
     video.srcObject = media;
     video.onresize = redraw;
-    await video.play().catch(() => undefined);
+    await video.play().catch((error: Error) => {
+      // closed meanwhile (the play aborted): nothing to say
+      if (closed) return;
+      throw error;
+    });
   } catch (error) {
+    // the stream opened but not played: let go
+    stream?.getTracks().forEach((track) => track.stop());
+    stream = null;
+    if (videoElement.value) videoElement.value.srcObject = null;
     cameraFailed.value =
       (error as Error).name === 'NotAllowedError'
         ? $gettext('Camera refused. Allow it in the settings of the browser, then try again.')
@@ -482,8 +490,20 @@ async function markWaypoints(current: number) {
   redraw();
 }
 
+// the names asked from the API waited for so long at most (its listing too, after a failure): the terrain is not
+// read again meanwhile
+const NAMES_DEADLINE = 20_000;
+
 async function nameThePeaks(current: number, peaks: Promise<Peak[]>) {
-  const found = await requestSeenPeaks(await peaks).catch(() => []);
+  let timer = 0;
+  const late = new Promise<Peak[]>((resolve) => {
+    timer = window.setTimeout(() => {
+      if (current === request) namesFailed.value = true;
+      resolve([]);
+    }, NAMES_DEADLINE);
+  });
+  const named = await Promise.race([peaks, late]).finally(() => clearTimeout(timer));
+  const found = await requestSeenPeaks(named).catch(() => []);
   if (current !== request) return;
   seen.value = found;
   redraw();
@@ -497,6 +517,8 @@ watch([() => props.lines, () => props.waypoints], () => {
   const current = request;
   track.value = null;
   marked.value = [];
+  // a waypoint of the last route tapped: its sheet closed, unless it is named on the terrain too
+  if (selected.value) selected.value = seen.value.find(({ id }) => id === selected.value!.id) ?? null;
   redraw();
   void (async () => {
     await placeLines(current).catch(() => undefined);
@@ -508,8 +530,9 @@ watch([() => props.lines, () => props.waypoints], () => {
 watch(
   () => props.position,
   (position) => {
+    // the mini-map around the new position at once, the terrain read again or not
+    scheduleMiniMap();
     if (attempted && !loading.value && distanceTo(attempted, position) > RELOAD_DISTANCE) void load(position);
-    else scheduleMiniMap();
   }
 );
 
@@ -738,26 +761,30 @@ function drawTrack(context: CanvasRenderingContext2D, view: CameraFrame, size: S
   if (!data) return;
   const [seenPath, hiddenPath] = [new Path2D(), new Path2D()];
   let last: { x: number; y: number; seen: boolean } | null = null;
+  // the path whose subpath ends at the last point: went on (a new subpath would start the dashes again, and short
+  // hidden segments would all be the first dash)
+  let open: Path2D | null = null;
   let start = 0;
   for (let i = 0; i < data.azimuths.length; i++) {
     if (data.starts[start + 1] === i) {
       start++;
       last = null;
     }
-    if (!Number.isFinite(data.angles[i]) || data.distances[i] < TRACK_NEAR) {
-      last = null;
-      continue;
-    }
-    const point = project(view, size, data.azimuths[i], data.angles[i]);
+    const point =
+      Number.isFinite(data.angles[i]) && data.distances[i] >= TRACK_NEAR
+        ? project(view, size, data.azimuths[i], data.angles[i])
+        : null;
     if (!point) {
       last = null;
       continue;
     }
     const current = { x: point[0], y: point[1], seen: data.seen[i] === 1 };
-    if (last) {
+    if (!last) open = null;
+    else {
       const path = last.seen && current.seen ? seenPath : hiddenPath;
-      path.moveTo(last.x, last.y);
+      if (path !== open) path.moveTo(last.x, last.y);
       path.lineTo(current.x, current.y);
+      open = path;
     }
     last = current;
   }

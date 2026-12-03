@@ -1956,11 +1956,16 @@ async function watchPositionPermission() {
 }
 
 // the tip on the button of the position, until it was answered once on this device: while the position is not followed,
-// on a map that follows it (else the button only centres the map once)
+// on a map that follows it (else the button only centres the map once). Not in 3D, where the button is hidden (nor
+// does it hold back the tip of the panorama there)
 const { seen: positionTipSeen, dismiss: dismissPositionTip } = tipPreference('MapPositionTip');
 const showPositionTip = computed(
   () =>
-    !positionTipSeen.value && props.followPosition && props.showCenterOnGeolocation && followingPosition.value === 'off'
+    !positionTipSeen.value &&
+    props.followPosition &&
+    props.showCenterOnGeolocation &&
+    followingPosition.value === 'off' &&
+    !is3d.value
 );
 
 function onPositionButton() {

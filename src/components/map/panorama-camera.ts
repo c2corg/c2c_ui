@@ -182,10 +182,12 @@ export function compassOffset(rotation: Quaternion, heading: number): number {
 }
 
 /**
- * The turn about the vertical (radians) that brings the orientation `from` on `to`: two readings of the same device
- * sharing the vertical (that of the gyroscope alone, its north anywhere, and that of the compass)
+ * The turn about the vertical (radians) that brings the orientation `from` on `to` (`to` first: `turnAbout` of it on
+ * `from` gives `to`): two readings of the same device sharing the vertical (that of the gyroscope alone, its north
+ * anywhere, and that of the compass)
  */
-export function turnBetween([w1, x1, y1, z1]: Quaternion, [w2, x2, y2, z2]: Quaternion): number {
+export function turnBetween(to: Quaternion, from: Quaternion): number {
+  const [[w1, x1, y1, z1], [w2, x2, y2, z2]] = [to, from];
   // to × from⁻¹: a rotation about the vertical
   const w = w1 * w2 + x1 * x2 + y1 * y2 + z1 * z2;
   const z = -w1 * z2 - x1 * y2 + y1 * x2 + z1 * w2;
@@ -263,7 +265,8 @@ export function compassMarks(from: number, to: number, perDegree: number, gap: n
 export function stackLabels(labels: { x: number; width: number }[], rows: number, gap: number): number[] {
   const taken: [number, number][][] = Array.from({ length: rows }, () => []);
   return labels.map(({ x, width }) => {
-    const [left, right] = [x - width / 2 - gap, x + width / 2 + gap];
+    // half the gap on each side: the whole of it between two names
+    const [left, right] = [x - (width + gap) / 2, x + (width + gap) / 2];
     const row = taken.findIndex((spans) => spans.every(([a, b]) => right <= a || left >= b));
     if (row >= 0) taken[row].push([left, right]);
     return row;
