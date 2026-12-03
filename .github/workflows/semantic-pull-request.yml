@@ -19,6 +19,7 @@ jobs:
   main:
     name: Validate PR title
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     # Declare the minimum this job needs, instead of relying on the repo/org
     # default token permissions. The GITHUB_TOKEN stays read-only for pull
     # requests from forks and from Dependabot: the steps that write (comment,
