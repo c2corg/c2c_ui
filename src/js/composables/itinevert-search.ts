@@ -1,4 +1,4 @@
-import { computed, shallowRef } from 'vue';
+import { computed, ref, shallowRef } from 'vue';
 
 import {
   getReachable,
@@ -12,6 +12,9 @@ import {
 /** The search of the url, shared by the listing, its form and the cards */
 const current = shallowRef<ReachableAnswer | null>(null);
 let pending: { key: string; promise: Promise<ReachableAnswer | null> } | null = null;
+
+/** Whether the form of the search is unfolded: shared by its button (in the filters) and the form (below them) */
+const panelOpen = ref(false);
 
 const routes = computed(() => new Map((current.value?.routes ?? []).map((access) => [access.id, access])));
 
@@ -50,6 +53,7 @@ export function useItinevertSearch() {
   return {
     /** The search of the url, null when there is none */
     search: current,
+    panelOpen,
     /** The access of a route in the search, undefined when it is not reachable or there is no search */
     routeAccess: (id: number | undefined): RouteAccess | undefined =>
       id === undefined ? undefined : routes.value.get(id),

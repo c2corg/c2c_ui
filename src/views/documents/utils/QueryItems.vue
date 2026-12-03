@@ -151,6 +151,7 @@
         :document-types="associations"
         @add="addTag"
       />
+      <transport-button v-if="documentType === 'route'" class="query-item-component" />
       <div class="is-hidden-mobile" style="display: inline">
         <export-csv-button v-if="listMode" class="is-small-mobile query-item-component"></export-csv-button>
         <print-button v-show="showPrintButton" class="query-item-component" />
@@ -194,6 +195,7 @@ import QuerySortOptions from './QuerySortOptions.vue';
 import QueryTags from './QueryTags.vue';
 
 import BottomSheet from '@/components/bottom-sheet/BottomSheet.vue';
+import TransportButton from '@/components/itinevert/TransportButton.vue';
 import { withoutDisplaySettings } from '@/components/map/map-url-keys';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
