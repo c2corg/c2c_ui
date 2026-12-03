@@ -28,7 +28,9 @@
     <div class="columns">
       <div class="column is-3">
         <a href="https://outdoorvision.fr/" rel="noreferrer noopener">
-          <img src="@/assets/img/outdoorvision.svg" loading="lazy" />
+          <!-- the logo of the French Republic is black text, and a white Marianne: white text on the dark theme -->
+          <img src="@/assets/img/outdoorvision.svg" class="outdoorvision-light" loading="lazy" />
+          <img src="@/assets/img/outdoorvision-dark.svg" class="outdoorvision-dark" loading="lazy" />
         </a>
       </div>
       <div class="column is-9">
@@ -290,6 +292,18 @@ onMounted(load);
 </script>
 
 <style scoped>
+.outdoorvision-dark {
+  display: none;
+}
+
+html[data-theme='dark'] .outdoorvision-light {
+  display: none;
+}
+
+html[data-theme='dark'] .outdoorvision-dark {
+  display: inline;
+}
+
 .title.is-2 {
   border-bottom: 1px solid var(--c2c-grey-lighter);
 }
