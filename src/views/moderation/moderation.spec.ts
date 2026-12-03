@@ -48,6 +48,7 @@ const api = vi.hoisted(() => ({
   reviewExternalLink: vi.fn(),
   reviewExternalHost: vi.fn(),
   recheckExternalLink: vi.fn(),
+  replaceExternalLink: vi.fn(),
   deleteDocument: vi.fn(),
 }));
 
@@ -1137,6 +1138,7 @@ describe('ExternalLinks', () => {
     api.reviewExternalLink.mockReset();
     api.reviewExternalHost.mockReset();
     api.recheckExternalLink.mockReset();
+    api.replaceExternalLink.mockReset();
   });
 
   it('lists the links by site, with their status, why, titles and documents', async () => {
@@ -1583,5 +1585,116 @@ describe('ExternalLinks', () => {
     const empty = mount(ExternalLinks, { global: global() });
     await flushPromises();
     expect(empty.text()).toContain('No link.');
+  });
+
+  describe('replacing a link that moved', () => {
+    const moved = () =>
+      externalLink('http://moved.example/old', {
+        status: 'moved',
+        error: null,
+        failures: 0,
+        final_url: 'https://moved.example/new',
+        replaceable: true,
+        documents_count: 2,
+        documents: [
+          { document_id: 37, document_type: 'w', title: 'Refuge', title_prefix: null, langs: ['fr'] },
+          { document_id: 38, document_type: 'r', title: 'Voie', title_prefix: null, langs: ['fr', 'de'] },
+        ],
+      });
+
+    const mountMoved = async () => {
+      api.getExternalLinks.mockReturnValue(
+        answer({ total: 2, counts: COUNTS, links: [moved(), externalLink('http://dead.example/a')] })
+      );
+      const wrapper = mount(ExternalLinks, { global: global() });
+      await flushPromises();
+      return wrapper;
+    };
+
+    it('is offered for a link the API says replaceable only', async () => {
+      const wrapper = await mountMoved();
+      const items = wrapper.findAll('.external-link-item');
+      expect(items[0]!.find('.replace').exists()).toBe(true);
+      expect(items[1]!.find('.replace').exists()).toBe(false);
+    });
+
+    it('asks a confirmation, replaces, and removes the row', async () => {
+      api.replaceExternalLink.mockReturnValue(
+        answer({
+          url: 'http://moved.example/old',
+          new_url: 'https://moved.example/new',
+          documents: [37, 38],
+          skipped: [],
+        })
+      );
+      const wrapper = await mountMoved();
+      await wrapper.find('.replace').trigger('click');
+      expect(api.replaceExternalLink).not.toHaveBeenCalled();
+      expect(wrapper.find('.replace-confirm').text()).toContain('https://moved.example/new');
+      expect(wrapper.find('.replace').attributes('disabled')).toBeDefined();
+
+      // cancelled: nothing asked
+      await wrapper.find('.replace-cancel').trigger('click');
+      expect(wrapper.find('.replace-confirm').exists()).toBe(false);
+
+      await wrapper.find('.replace').trigger('click');
+      await wrapper.find('.replace-confirm-button').trigger('click');
+      await flushPromises();
+      expect(api.replaceExternalLink).toHaveBeenCalledWith('http://moved.example/old', 'https://moved.example/new');
+      expect(wrapper.findAll('.external-link-item').map((item) => item.find('.url a').text())).toEqual([
+        'http://dead.example/a',
+      ]);
+      expect(wrapper.find('.replaced').text()).toContain('2');
+      // the counts asked again
+      expect(api.getExternalLinks).toHaveBeenLastCalledWith(0, 1, expect.anything());
+    });
+
+    it('keeps the row of a link still written otherwise in some texts', async () => {
+      api.replaceExternalLink.mockReturnValue(
+        answer({
+          url: 'http://moved.example/old',
+          new_url: 'https://moved.example/new',
+          documents: [37],
+          skipped: [{ document_id: 38, lang: 'de' }],
+        })
+      );
+      const wrapper = await mountMoved();
+      await wrapper.find('.replace').trigger('click');
+      await wrapper.find('.replace-confirm-button').trigger('click');
+      await flushPromises();
+      const item = wrapper.findAll('.external-link-item')[0]!;
+      expect(item.find('.url a').text()).toBe('http://moved.example/old');
+      expect(item.find('.replace').exists()).toBe(false);
+      const skipped = item.find('.replace-skipped');
+      expect(skipped.text()).toContain('Voie');
+      expect(skipped.find('a').attributes('href')).toBe('/routes/38/de');
+    });
+
+    it('shows why the API refused', async () => {
+      api.replaceExternalLink.mockReturnValue(
+        new ApiData(
+          Promise.reject({
+            response: {
+              status: 400,
+              data: {
+                status: 'error',
+                errors: [
+                  { location: 'body', name: 'Bad Request', description: 'the link is redirected temporarily only' },
+                ],
+              },
+            },
+          })
+        )
+      );
+      const wrapper = await mountMoved();
+      await wrapper.find('.replace').trigger('click');
+      await wrapper.find('.replace-confirm-button').trigger('click');
+      await flushPromises();
+      const item = wrapper.findAll('.external-link-item')[0]!;
+      expect(item.find('.replace-error').text()).toContain('temporarily only');
+      expect(item.find('.replace-confirm').exists()).toBe(false);
+      // the row stays, the button too (to try again later)
+      expect(item.find('.replace').attributes('disabled')).toBeUndefined();
+    });
   });
 });

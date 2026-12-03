@@ -816,6 +816,8 @@ const externalLink = z.object({
   error: z.nullable(z.string()),
   // where the redirections led
   final_url: z.nullable(z.string()),
+  // it may be replaced by final_url in the texts (moved, or another site reviewed genuine)
+  replaceable: z.nullish(z.boolean()),
   first_title: z.nullable(z.string()),
   last_title: z.nullable(z.string()),
   failures: z.number(),
@@ -850,6 +852,13 @@ export type ExternalLinkReview = 'genuine' | 'gone' | 'taken_over';
 export const externalLinkReview = z.object({ url: z.string(), review: z.nullable(z.string()) });
 export const externalHostReview = z.object({ host: z.string(), review: z.nullable(z.string()) });
 export const externalLinkRecheck = z.object({ url: z.string(), next_check_at: z.nullable(z.string()) });
+// the documents changed (a new version each), the languages whose texts write the address otherwise (left as they were)
+export const externalLinkReplace = z.object({
+  url: z.string(),
+  new_url: z.string(),
+  documents: z.array(z.number()),
+  skipped: z.array(z.object({ document_id: z.number(), lang: z.string() })),
+});
 
 // GET /images/duplicates: the sets of images with the same file (size, dimensions, EXIF date), the last uploaded
 // first (moderators)
