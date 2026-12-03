@@ -1,10 +1,12 @@
 import { computed, ref, shallowRef } from 'vue';
 
 import {
+  getCheck,
   getReachable,
   ITINEVERT_QUERY_KEY,
   parseQueryValue,
   toQueryValue,
+  type CheckAnswer,
   type ReachableAnswer,
   type RouteAccess,
 } from '@/js/itinevert-search';
@@ -15,6 +17,10 @@ let pending: { key: string; promise: Promise<ReachableAnswer | null> } | null = 
 
 /** Whether the form of the search is unfolded: shared by its button (in the filters) and the form (below them) */
 const panelOpen = ref(false);
+
+/** The checks of the routes of the search, by route: loading, answered or failed */
+export type RouteCheck = { loading: boolean; answer: CheckAnswer | null; failed: boolean };
+const checks = ref<Record<number, RouteCheck>>({});
 
 const routes = computed(() => new Map((current.value?.routes ?? []).map((access) => [access.id, access])));
 
@@ -38,6 +44,8 @@ export function ensureItinevertSearch(query: Record<string, unknown>): Promise<R
   const promise = getReachable(search)
     .then(({ data }) => {
       current.value = data;
+      // the checks are those of another search
+      checks.value = {};
       return data;
     })
     .finally(() => {
@@ -49,11 +57,33 @@ export function ensureItinevertSearch(query: Record<string, unknown>): Promise<R
   return promise;
 }
 
+/** Check a route with the real timetables of the date of the search */
+async function checkRoute(access: RouteAccess) {
+  const search = current.value;
+  if (!search || checks.value[access.id]?.loading) {
+    return;
+  }
+  checks.value[access.id] = { loading: true, answer: null, failed: false };
+  try {
+    const { data } = await getCheck(
+      { origin: search.origin, date: search.date },
+      access.arrival_waypoint_id,
+      access.departure_waypoint_id
+    );
+    checks.value[access.id] = { loading: false, answer: data, failed: false };
+  } catch {
+    checks.value[access.id] = { loading: false, answer: null, failed: true };
+  }
+}
+
 export function useItinevertSearch() {
   return {
     /** The search of the url, null when there is none */
     search: current,
     panelOpen,
+    /** The check of a route, undefined until it is asked */
+    routeCheck: (id: number | undefined): RouteCheck | undefined => (id === undefined ? undefined : checks.value[id]),
+    checkRoute,
     /** The access of a route in the search, undefined when it is not reachable or there is no search */
     routeAccess: (id: number | undefined): RouteAccess | undefined =>
       id === undefined ? undefined : routes.value.get(id),

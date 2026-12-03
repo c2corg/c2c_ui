@@ -13,6 +13,9 @@ const ITV = 'stop_area:1,2026-12-05';
 const answer = {
   origin: 'stop_area:1',
   origin_name: 'Grenoble',
+  origin_lon: 5.7146,
+  origin_lat: 45.1914,
+  origin_insee: '38185',
   date: '2026-12-05',
   day_class: '2026:winter:saturday',
   computed_on: '2026-12-05',
