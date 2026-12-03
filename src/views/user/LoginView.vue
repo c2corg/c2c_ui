@@ -437,7 +437,10 @@ function signup() {
 function resetPassword() {
   promise.value = c2c.userProfile
     .requestPasswordChange(email.value)
-    .then(() => toast({ message: $gettext('Mail has been sent'), type: 'is-danger' }));
+    // the same answer whatever the address: the API does not tell whether an account uses it
+    .then(() =>
+      toast({ message: $gettext('If an account uses this address, an email has been sent to it.'), type: 'is-danger' })
+    );
 }
 
 function validateNewPassword() {
