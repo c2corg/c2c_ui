@@ -2807,9 +2807,12 @@ const CameraView = defineAsyncComponent({
   },
 });
 watch(cameraOffered, (offered) => offered && void loadCamera().catch(() => undefined), { immediate: true });
-// the position no longer followed (refused, stopped, 3D, the flyover): the camera view closed. Not offline: the terrain
-// read stays good, the network comes and goes in the mountains
-watch(followingPosition, (following) => following === 'off' && closeCamera());
+// the position no longer followed (refused, stopped), the 3D view or the flyover opened: the camera view closed. Not
+// offline: the terrain read stays good, the network comes and goes in the mountains
+watch(
+  () => followingPosition.value === 'off' || is3d.value || flyover.value,
+  (closed) => closed && closeCamera()
+);
 
 // open: the position followed, given as it moves
 const cameraPosition = shallowRef<[number, number] | null>(null);

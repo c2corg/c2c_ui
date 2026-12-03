@@ -424,19 +424,24 @@ async function load([lon, lat]: [number, number]) {
     void load(props.position);
 }
 
+// the document shown: its lines and its waypoints answered for another one dropped
+let documents = 0;
+
 async function placeLines(current: number) {
   if (!props.lines.length) return;
+  const asked = documents;
   const { points, starts } = densifyLines(props.lines, TRACK_STEP);
   const result = await requestSeenTrack(points);
-  if (current !== request || !result) return;
+  if (current !== request || asked !== documents || !result) return;
   track.value = { ...result, starts };
   redraw();
 }
 
 async function markWaypoints(current: number) {
   if (!routePeaks.value.length) return;
+  const asked = documents;
   const found = await requestSeenPeaks(routePeaks.value, true);
-  if (current !== request) return;
+  if (current !== request || asked !== documents) return;
   marked.value = found;
   redraw();
 }
@@ -448,10 +453,12 @@ async function nameThePeaks(current: number, peaks: Promise<Peak[]>) {
   redraw();
 }
 
-// another document (its lines, its waypoints) on the same terrain: placed again, those of the last one dropped
+// another document (its lines, its waypoints) on the same terrain: placed again, those of the last one dropped, also
+// while loading (the names go on). Before any terrain, or on a terrain replaced meanwhile, the load places them
 watch([() => props.lines, () => props.waypoints], () => {
-  if (!skyline.value || loading.value) return;
-  const current = ++request;
+  documents++;
+  if (!skyline.value) return;
+  const current = request;
   track.value = null;
   marked.value = [];
   redraw();
@@ -1158,7 +1165,10 @@ function onPointerCancel(event: PointerEvent) {
   pointers.delete(event.pointerId);
   pinch = 0;
   tap = false;
-  if (!pointers.size) pinched = false;
+  if (!pointers.size) {
+    pinched = false;
+    aligned = false;
+  }
 }
 
 function onPointerMove(event: PointerEvent) {
@@ -1187,9 +1197,11 @@ function onPointerMove(event: PointerEvent) {
     dragAxis ??= Math.abs(dragX) >= Math.abs(dragY) ? 'turn' : 'tilt';
     const focal = currentScreen(canvas).focal;
     // dragged to the right: the names follow, the camera as if turned to the left; dragged down: as if tilted up
-    aligned = true;
+    const [turn, tilt] = [handTurn, handTilt];
     if (dragAxis === 'turn') handTurn -= (dx * ratio) / focal;
     else handTilt = Math.max(-MAX_TILT, Math.min(MAX_TILT, handTilt + (dy * ratio) / focal));
+    // against the tilt limit: nothing lined up
+    if (handTurn !== turn || handTilt !== tilt) aligned = true;
     if (!aligning.value) {
       aligning.value = true;
       selected.value = null;

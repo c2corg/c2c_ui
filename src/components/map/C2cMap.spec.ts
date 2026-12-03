@@ -2460,6 +2460,19 @@ describe('C2cMap', () => {
         wrapper.unmount();
       });
 
+      it('closes when the 3D view opens (by the keyboard, under the camera view)', async () => {
+        const { wrapper } = await mountCamera();
+        await follow(wrapper);
+        await cameraButton(wrapper).trigger('click');
+        await flushPromises();
+        expect(wrapper.find('.camera-view-stub').exists()).toBe(true);
+
+        await wrapper.find('.ol-control-3d button').trigger('click');
+        await flushPromises();
+        expect(wrapper.find('.camera-view-stub').exists()).toBe(false);
+        wrapper.unmount();
+      });
+
       it('shows a peak on the map once the full screen of the camera view is left, not the documents', async () => {
         const { wrapper, map } = await mountCamera();
         const root = wrapper.element as HTMLElement;

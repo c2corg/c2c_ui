@@ -125,6 +125,29 @@ describe('CameraView', () => {
     wrapper.unmount();
   });
 
+  it('drops the line of the last document answered while the terrain is still loading', async () => {
+    const line: [number, number][][] = [
+      [
+        [6.85, 45.9],
+        [6.86, 45.91],
+      ],
+    ];
+    let answer: (track: unknown) => void = () => undefined;
+    client.requestSeenTrack.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    // the names still asked: still loading
+    peaks.fetchPeaks.mockReturnValue(new Promise(() => undefined));
+    const wrapper = mountView(HERE, line);
+    await flushPromises();
+    expect(client.requestSeenTrack).toHaveBeenCalledTimes(1);
+
+    // another document meanwhile, without lines: the line of the first one, answered late, not drawn
+    await wrapper.setProps({ lines: [] });
+    answer({ points: [], seen: [] });
+    await flushPromises();
+    expect((wrapper.vm as unknown as { track: unknown }).track).toBeNull();
+    wrapper.unmount();
+  });
+
   it('marks no waypoint, and offers no button, without a route', async () => {
     const wrapper = mountView();
     await flushPromises();
@@ -311,5 +334,77 @@ describe('CameraView', () => {
     await far.find('.camera-view-chip').trigger('click');
     expect(far.find('.camera-view-align').text()).not.toContain('Compass corrected');
     far.unmount();
+  });
+
+  describe('keeps no correction by a gesture that lined up nothing', () => {
+    const pointerOn = (wrapper: ReturnType<typeof mountView>) => {
+      const canvas = wrapper.find('.camera-view-canvas').element;
+      return (type: string, id: number, clientX: number, clientY: number) => {
+        const event = new MouseEvent(type, { clientX, clientY, bubbles: true });
+        Object.defineProperty(event, 'pointerId', { value: id });
+        canvas.dispatchEvent(event);
+      };
+    };
+    // the tilt lined up as far as it goes, here
+    const lineUp = async () => {
+      const wrapper = mountView();
+      await flushPromises();
+      const pointer = pointerOn(wrapper);
+      pointer('pointerdown', 1, 200, 0);
+      pointer('pointermove', 1, 200, 400);
+      pointer('pointermove', 1, 200, 4000);
+      pointer('pointerup', 1, 200, 4000);
+      await flushPromises();
+      expect(wrapper.find('.camera-view-align').text()).toContain('Tilt corrected upwards:');
+      wrapper.unmount();
+    };
+    // 3 km from here, 1.5 km from where the gesture was: lined up only if the gesture kept it there
+    const keptFurther = async () => {
+      const far = mountView([HERE[0], HERE[1] + north(3000)]);
+      await flushPromises();
+      await far.find('.camera-view-chip').trigger('click');
+      const text = far.find('.camera-view-align').text();
+      far.unmount();
+      // back to the compass for the next tests
+      const here = mountView();
+      await flushPromises();
+      await here.find('.camera-view-chip').trigger('click');
+      await here.find('.camera-view-align .button:not(.is-primary)').trigger('click');
+      here.unmount();
+      return text.includes('corrected');
+    };
+
+    it('a drag against the limit of the tilt', async () => {
+      await lineUp();
+      const wrapper = mountView([HERE[0], HERE[1] + north(1500)]);
+      await flushPromises();
+      const pointer = pointerOn(wrapper);
+      pointer('pointerdown', 1, 200, 400);
+      pointer('pointermove', 1, 200, 430);
+      pointer('pointermove', 1, 200, 600);
+      pointer('pointerup', 1, 200, 600);
+      wrapper.unmount();
+      expect(await keptFurther()).toBe(false);
+    });
+
+    it('a pinch after a cancelled drag', async () => {
+      await lineUp();
+      const wrapper = mountView([HERE[0], HERE[1] + north(1500)]);
+      await flushPromises();
+      const pointer = pointerOn(wrapper);
+      // dragged up then cancelled (taken by the system): not kept
+      pointer('pointerdown', 1, 200, 400);
+      pointer('pointermove', 1, 200, 390);
+      pointer('pointermove', 1, 200, 380);
+      pointer('pointercancel', 1, 200, 380);
+      // a pinch
+      pointer('pointerdown', 2, 200, 400);
+      pointer('pointerdown', 3, 200, 500);
+      pointer('pointermove', 3, 200, 560);
+      pointer('pointerup', 3, 200, 560);
+      pointer('pointerup', 2, 200, 400);
+      wrapper.unmount();
+      expect(await keptFurther()).toBe(false);
+    });
   });
 });
