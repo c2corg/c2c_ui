@@ -827,7 +827,7 @@
     "Open fields to detail the picture's context": "Prosto polje za podroben opis konteksta slike",
     "Open in YETI": "Odpri v YETI",
     "Open in a new tab": "Odpri v novem zavihku",
-    "Open its page": "Odpri njegovo stran",
+    "Open its page": "Odpri stran",
     "Opens an email with the context filled in": "Odpre e-poštno sporočilo z že izpolnjenimi podatki o kontekstu",
     "Operator": "Operater",
     "Ordered list": "Oštevilčen seznam",
@@ -941,6 +941,7 @@
     },
     "Public transport data is currently unavailable.": "Podatki o javnem prevozu trenutno niso na voljo.",
     "Public transport schedules are not yet known for this period.": "Vozni redi javnega prevoza za to obdobje še niso znani.",
+    "Public transport search is unavailable until tomorrow.": "Iskanje javnega prevoza je na voljo šele od jutri.",
     "Publish the complete ones": "Objavi tisto, kar je popolno",
     "Publishing failed. Your outings stay waiting: try again from My drafts.": "Objavljanje ni uspelo. Vaši vzponi ostajajo na čakanju: poskusite znova iz razdelka »Moji osnutki«.",
     "Publishing…": "Objavljanje ...",
@@ -1635,7 +1636,7 @@
       "article_types": "sodelovalni (CC by-sa)"
     },
     "collaborative": {
-      "image_types": "sodelovalna (CC by-sa)"
+      "image_types": "sodelovalna"
     },
     "comment": "Komentar",
     "condition_rating": "Ocenjevanje razmer",
@@ -2203,7 +2204,7 @@
     "personal": {
       "$$noContext": "osebna (CC by-nc-nd)",
       "article_types": "osebni (CC by-nc-nd)",
-      "image_types": "osebna (CC by-nc-nd)"
+      "image_types": "osebna"
     },
     "personal comments": "Osebni komentarji",
     "phone": "Telefon",
