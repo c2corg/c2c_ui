@@ -5,6 +5,10 @@ on:
   schedule:
     - cron: '0 */6 * * *'
 
+# read only by default; each job declares what it writes
+permissions:
+  contents: read
+
 jobs:
   retrieve-18n:
     runs-on: ubuntu-latest
