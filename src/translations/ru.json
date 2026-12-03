@@ -289,7 +289,6 @@
     },
     "Longitude": "Долгота",
     "Low danger level from the avalanche bulletin": "Нижний уровень опасности из лавинного бюллетеня",
-    "Mail has been sent": "отправленное сообщение",
     "Main information about the route, such as title, activity, GPS, and waypoint (which mountain, place).": "Основная информация о маршруте: название, способ прохождения, общая локализация, GPS",
     "Make profile page public": "Сделать мой профайл публичным",
     "Map filter off": "Выключить фильтр карты",
@@ -692,7 +691,6 @@
     "configure your choices": "Параметры выбора",
     "contact": "контакт",
     "copyright": {
-      "$$noContext": "Авторское право",
       "image_types": "Авторское право"
     },
     "coros": "Coros",

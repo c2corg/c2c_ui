@@ -316,7 +316,6 @@
       "user_categories": "kluba"
     },
     "collab": {
-      "$$noContext": "elkarlanean",
       "article_types": "elkarlanean"
     },
     "collaborative": {
@@ -743,7 +742,6 @@
       "image_categories": "nortasuna"
     },
     "personal": {
-      "$$noContext": "pribatua",
       "article_types": "pribatua",
       "image_types": "pribatua"
     },

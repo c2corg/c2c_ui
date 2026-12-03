@@ -360,7 +360,6 @@
     "Logout": "Kijelentkezés",
     "Longitude": "földrajzi hosszúság",
     "Low danger level from the avalanche bulletin": "A lavinajelentés szerint alacsony veszély",
-    "Mail has been sent": "Email elküldve",
     "Main information about the route, such as title, activity, GPS, and waypoint (which mountain, place).": "Az útra vonatkozó fő információk, mint például név, tevékenység, GPS és útvonalpontok (melyik hegység, stb)",
     "Main informations about your outing": "A kiruccanásra vonatkozó fő információk",
     "Make profile page public": "A profil oldal nyilvánossá tétele",
@@ -845,7 +844,6 @@
     },
     "code": "kód",
     "collab": {
-      "$$noContext": "együttműködés",
       "article_types": "együttműködés"
     },
     "collaborative": {
@@ -861,7 +859,6 @@
     "contact": "kapcsolat",
     "contributor": "közreműködő",
     "copyright": {
-      "$$noContext": "szerzői jog",
       "image_types": "szerzői jog"
     },
     "corridor": {
@@ -1326,7 +1323,6 @@
       "event_types": "személy_zuhanás"
     },
     "personal": {
-      "$$noContext": "személyes",
       "article_types": "személyes",
       "image_types": "személyes"
     },
