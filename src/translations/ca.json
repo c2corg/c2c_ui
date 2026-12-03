@@ -44,6 +44,7 @@
     "A special character (e.g. ! ? - _ @ #)": "Un caràcter especial (p. ex. ! ? - _ @ #)",
     "A to Z": "De la A a la Z",
     "A to Z: sort recent first": "De la A a la Z: ordena els més recents primer",
+    "Above the point": "Per sobre del punt",
     "Access by public transport": "Accés amb transport públic",
     "Access points": "Punts d'accés",
     "Accessible by public transport": "Accessible amb transport públic",
@@ -501,6 +502,7 @@
     "Go back to YETI": "Torna a YETI",
     "Go to the previous page": "Torna a la pàgina anterior",
     "Go to website": "Accedeix al lloc web",
+    "Got it": "Entesos",
     "Greater than maximum value": {
       "$$noContext": "Valor massa alt, màxim:",
       "API message": "Valor massa alt, màxim:"
@@ -893,6 +895,7 @@
     "Open fields to detail the picture's context": "Camps lliures per descriure el context de la imatge",
     "Open in YETI": "Obre a YETI",
     "Open in a new tab": "Obre a una pestanya nova",
+    "Open its page": "Obre la seva pàgina",
     "Opens an email with the context filled in": "Obre un correu electrònic amb el context ja emplenat",
     "Operator": "Operador",
     "Ordered list": "Llista ordenada",
@@ -921,6 +924,7 @@
     "Parameters of the Digital Camera": "Detalls de la càmera digital",
     "Parent": "Progenitor",
     "Participants and context": "Participants i context",
+    "Pass": "Coll",
     "Password": "Contrasenya",
     "Password must be at least 10 characters long and contain a lowercase letter, an uppercase letter, a digit and a special character": {
       "API message": "La contrasenya ha de tenir almenys 10 caràcters i contenir una minúscula, una majúscula, una xifra i un caràcter especial"
@@ -1117,6 +1121,7 @@
     "See the analysis of the submitted stories": "Llegiu les anàlisis de les narracions ja lliurades",
     "See the introduction again": "Torna a veure la introducció",
     "See the latest version": "Mostra la darrera versió",
+    "See the summits and passes around this point, named, and the sun of the day.": "Mira els cims i els colls al voltant d'aquest punt, amb els seus noms, i el sol del dia.",
     "Seems fine! :)": "Sembla tot correcte! :)",
     "Select an activity to load geographical data into document.": "Selecciona una activitat per pujar informació geogràfica al document.",
     "Select one or more winter routes on the map": "Selecciona una o més rutes hivernals al mapa",
@@ -1144,6 +1149,7 @@
     "Show document history": "Mostra l'històric del document",
     "Show more routes": "Mostra més itineraris",
     "Show nearby stops": "Mostra les parades més properes",
+    "Show on the map": "Mostra-ho al mapa",
     "Show only updates from followed users in the homepage feed": "Mostra al fil de la pàgina d'inici només les actualitzacions dels participants seguits.",
     "Show results": "Mostra els resultats",
     "Show the full content of the listed results, one after the other (to read or print)": "Mostra el contingut complet dels resultats de la llista, l'un darrere l'altre (per llegir o imprimir)",
@@ -1199,6 +1205,7 @@
     "Suggested rating": "Dificultat suggerida",
     "Summary": "Sumari",
     "Summary of camptocamp's articles": "Recull d'articles a camptocamp",
+    "Summit": "Cim",
     "Sustainable mobility on Camptocamp": "Mobilitat sostenible a Camptocamp",
     "SwissTopo Slopes": {
       "Map slopes layer": "Pendents SwissTopo"
@@ -1408,6 +1415,7 @@
     "Triggered avalanches": "Allaus provocades",
     "Try again": "Torna-ho a provar",
     "Try again later or": "Torneu-ho a provar més tard o",
+    "Try it": "Prova-ho",
     "Type": "Tipus",
     "Types and styles": "Tipus i estils",
     "Types of belay and protection used, verifications between climbers, snowpack stability tests, testing of avalanche transceivers, etc.": "Tipus d'assegurança i de proteccions, verificacions entre escaladors, tests d'estabilitat del mantell nivós, tests dels ARVAs, etc.",
@@ -1481,6 +1489,7 @@
     "What the app gives you": "El que us ofereix l'aplicació",
     "What they are used for": "Per a què serveixen",
     "When the user asked for it": "Quan ho va sol·licitar l'usuari",
+    "Which summits are around?": "Quins cims hi ha al voltant?",
     "Why did you choose this outing? When did you decide to engage. What influenced your decision (holiday time, long journey, hotel/hut bookings, time spent already in preparation, limited possibilities, etc.)?": "Why did you choose this outing? When did you decide to commit to it. What influenced your decision, (holiday time, long journey, hotel/hut bookings, time spent already in preparation, limited possibilities, etc.)",
     "Why install it?": "Per què instal·lar-la?",
     "Wide and constant": "Ample i regular",

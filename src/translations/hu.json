@@ -66,6 +66,7 @@
     "5min": {
       "access_times": "5 perc"
     },
+    "Above the point": "A pont felett",
     "Accident database": "Események és balesetek",
     "Action": {
       "Sophie picture context": "Művelet"
@@ -225,6 +226,7 @@
     "Details on participants and event context": "Résztvevők és az esemény körülményeinek részletei",
     "Differences between versions": "Verziók közti különbségek",
     "Different high/low danger?": "Különböző veszélyek magasság szerint?",
+    "Direction": "Irány",
     "Directions (Google Maps)": "Útvonaltervezés (Google Maps)",
     "Disclaimer": "Jogi nyilatkozat",
     "Distance": "Távolság",
@@ -280,6 +282,7 @@
     "Geolocation": "Geolokáció",
     "Go back to YETI": "Menj vissza a YETI-hez",
     "Go to the previous page": "Menj az előző oldalra",
+    "Got it": "Értem",
     "Group": "Csoport",
     "Group size": "Csoport mérete",
     "Had a timetable for the route been foreseen? Did you maintain the schedule? Was time a factor in causing the incident?": "Volt az úthoz tervezett időbeosztás? Sikerült tartani a tervet? Az időfaktor okozta az eseményt?",
@@ -426,6 +429,7 @@
     "Open fields to deeply explain the event circumstances.": "Szabad mező az esemény körülményeinek igen részletes leírására",
     "Open fields to detail the picture's context": "Szabad mező a kép körülményeinek leírására",
     "Open in a new tab": "Megnyitás új fülben",
+    "Open its page": "Oldal megnyitása",
     "Ordered list": "Rendezett lista",
     "Orientations": "Tájolások",
     "Oups! Something went wrong with forum. Here is the message :": "Hoppácska! Valami hiba történt a fórumban. Ez az üzenet:",
@@ -438,6 +442,7 @@
     "Paragliding outings": "Siklóernyős kiruccanások",
     "Parameters of the Digital Camera": "A digitális kamera paraméterei",
     "Parent": "Szülő",
+    "Pass": "Hágó",
     "Pause": {
       "Map controls": "Szünet"
     },
@@ -511,6 +516,7 @@
     "See the activity of this contributor in your feed": "Ezen közreműködő tevékenységének megtekintése a hírfolyamodban",
     "See the analysis of the submitted stories": "A beküldött történetek elemzésének megtekintése",
     "See the latest version": "Utolsó verzió megtekintése",
+    "See the summits and passes around this point, named, and the sun of the day.": "Nézd meg a pont körüli csúcsokat és hágókat a nevükkel, és a nap járását aznap.",
     "Seems fine! :)": "Jónak tűnik! :)",
     "Select option": "Opció kiválasztása",
     "Select tolerance (preview result on map)": "Hibatűrés kiválasztása (előnézet a térképen)",
@@ -522,6 +528,7 @@
     "Several days?": "Több nap?",
     "Share": "Megosztás",
     "ShareAlike — If you remix, transform, or build upon the material, you must distribute your contributions under the same license as the original.": "ShareAlike - ha más anyagokkal kevered, átalakítod ezt az anyagot, vagy erre alapozva újat hozol létre, ezt az eredetivel azonos felhasználási feltételekkel kell megtenned. ",
+    "Show on the map": "Megjelenítés a térképen",
     "Show only updates from followed users in the homepage feed": "Csak a követett felhasználók bejegyzéseinek követése a hírfolyamban",
     "Simplify": "Egyszerűsítés",
     "Skiability": "Síelhetőség",
@@ -541,6 +548,7 @@
     "Stop following this contributor": "Ezen közreműködő követésének leállítása",
     "Submit": "Elküldés",
     "Suggested rating": "Javasolt besorolás",
+    "Summit": "Csúcs",
     "Target:": "Cél:",
     "Terrain": "Terep",
     "Thanks to the statistical cookies provided by ourselves and other companies, we can evaluate the visit on our website and know the sources of traffic. Data we obtain help us understand what visitors like and improve our website. If you reject them, we cannot improve your experience.": "Az általunk és más cégek által kibocsátott sütiknek köszönhetően a weboldalunk látogatottságát, és a forgalom forrását ki tudjuk értékelni. Az így nyert adatok segítenek megérteni a látogatók ízlését, és ezáltal javítani a weboldalunkat. Ha elutasítod ezeket, nem fogunk tudni javítani a weboldal látogatása során szerzett tapasztalatodon.",
@@ -581,6 +589,7 @@
     },
     "Trace": "Nyomvonal",
     "Transport & road or PT access": "Közúti vagy tömegközlekedéssel történő megközelítés",
+    "Try it": "Kipróbálom",
     "Types and styles": "Típusok és stílusok",
     "Types of belay and protection used, verifications between climbers, snowpack stability tests, testing of avalanche transceivers, etc.": "Használt biztosítás és védőfelszerelések típusa, a mászók közti ellenőrzés, a hótakaró stabilitástesztjei, lavina adó-vevők tesztje, stb.",
     "Unblock account": "Fiók blokkolásának feloldása",
@@ -605,6 +614,7 @@
     "Weather & conditions": "Időjárás és körülmények",
     "Weather forecast (meteoblue)": "Időjárás előrejelzés (meteoblue)",
     "Wet snow: orientation not taken into account": "Nedves hó: a tájolást nem vesszük figyelembe",
+    "Which summits are around?": "Milyen csúcsok vannak körülötte?",
     "Why did you choose this outing? When did you decide to engage. What influenced your decision (holiday time, long journey, hotel/hut bookings, time spent already in preparation, limited possibilities, etc.)?": "Miért választottad ezt a kiruccanást? Mikor döntöttél mellette? Mi befolyásolta a döntésedet (szabadság időzítése, hosszú utazás, hotel/szállás foglalás, készülődéssel töltött idő, korlátozott lehetőségek, stb)?",
     "Wide and constant": "Széles és állandó",
     "With the": "Avval",

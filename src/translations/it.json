@@ -44,6 +44,7 @@
     "A special character (e.g. ! ? - _ @ #)": "Un carattere speciale (ad es. ! ? - _ @ #)",
     "A to Z": "Dalla A alla Z",
     "A to Z: sort recent first": "Dalla A alla Z: ordina dai più recenti",
+    "Above the point": "Sopra il punto",
     "Access by public transport": "Accesso con i mezzi pubblici",
     "Access points": "Punti di accesso",
     "Accessible by public transport": "Accessibile con i mezzi pubblici",
@@ -493,6 +494,7 @@
     "Go back to YETI": "Tornare a YETI",
     "Go to the previous page": "Tornare alla pagina precedente",
     "Go to website": "Vai al sito internet",
+    "Got it": "Ho capito",
     "Greater than maximum value": {
       "$$noContext": "Valore troppo alto, massimo:",
       "API message": "Valore troppo alto, massimo:"
@@ -876,6 +878,7 @@
     "Open fields to detail the picture's context": "Campo libero per descrivere il contesto della foto",
     "Open in YETI": "Apri in YETI",
     "Open in a new tab": "Aprire in una nuova scheda",
+    "Open its page": "Apri la sua pagina",
     "Opens an email with the context filled in": "Apre un'email con il contesto già compilato",
     "Operator": "Operatore",
     "Ordered list": "Lista ordinata",
@@ -907,6 +910,7 @@
     "Parameters of the Digital Camera": "Dettagli sulla macchina fotografica",
     "Parent": "Padre",
     "Participants and context": "Partecipanti e contesto",
+    "Pass": "Colle",
     "Password must be at least 10 characters long and contain a lowercase letter, an uppercase letter, a digit and a special character": {
       "API message": "La password deve contenere almeno 10 caratteri, una lettera minuscola, una lettera maiuscola, una cifra e un carattere speciale"
     },
@@ -1101,6 +1105,7 @@
     "See the analysis of the submitted stories": "Vedere l'analisi delle storie presentate",
     "See the introduction again": "Rivedi l'introduzione",
     "See the latest version": "Vedere l'ultima versione",
+    "See the summits and passes around this point, named, and the sun of the day.": "Guarda le cime e i colli intorno a questo punto, con i loro nomi, e il sole del giorno.",
     "Seems fine! :)": "Il calcolo è possibile! :)",
     "Select an activity to load geographical data into document.": "Selezionare un'attività per caricare i dati geografici nel documento.",
     "Select one or more winter routes on the map": "Seleziona sulla mappa uno o più itinerari invernali",
@@ -1128,6 +1133,7 @@
     "Show document history": "Mostrare la cronologia del documento",
     "Show more routes": "Mostra più itinerari",
     "Show nearby stops": "Mostra le fermate vicine",
+    "Show on the map": "Mostra sulla mappa",
     "Show only updates from followed users in the homepage feed": "Vedere solo le modifiche degli utenti che stai seguendo",
     "Show results": "Mostra i risultati",
     "Show the full content of the listed results, one after the other (to read or print)": "Mostra tutto il contenuto dei risultati elencati, uno dopo l’altro (per leggere o stampare)",
@@ -1183,6 +1189,7 @@
     "Suggested rating": "Grado proposto",
     "Summary": "Riassunto",
     "Summary of camptocamp's articles": "Riassunto degli articoli di camptocamp",
+    "Summit": "Cima",
     "Sustainable mobility on Camptocamp": "Mobilità sostenibile su Camptocamp",
     "SwissTopo Slopes": {
       "Map slopes layer": "Pendenze SwissTopo"
@@ -1392,6 +1399,7 @@
     "Triggered avalanches": "Valanghe provocate",
     "Try again": "Riprova",
     "Try again later or": "Riprova più tardi oppure",
+    "Try it": "Prova",
     "Type": "Tipo",
     "Types and styles": "Tipi e stili",
     "Types of belay and protection used, verifications between climbers, snowpack stability tests, testing of avalanche transceivers, etc.": "Tipi di assicurazione e protezione utilizzati, verifiche tra gli arrampicatori, test di stabilità del manto nevoso, test degli apparecchi di ricerca in valanga, ecc.",
@@ -1467,6 +1475,7 @@
     "What the app gives you": "Cosa offre l’app",
     "What they are used for": "A cosa servono",
     "When the user asked for it": "Quando l'utente l'ha richiesta",
+    "Which summits are around?": "Quali cime ci sono intorno?",
     "Why did you choose this outing? When did you decide to engage. What influenced your decision (holiday time, long journey, hotel/hut bookings, time spent already in preparation, limited possibilities, etc.)?": "Perché hai scelto questa gita? Quando hai deciso di impegnarti. Che cosa ha influenzato la tua decisione (vacanze, lungo viaggio, prenotazioni di hotel/rifugi, tempo già speso nella preparazione, possibilità limitate, ecc.)?",
     "Why install it?": "Perché installarla?",
     "Wide and constant": "Largo e regolare",
