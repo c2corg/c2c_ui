@@ -504,6 +504,50 @@ describe('CameraView', () => {
     wrapper.unmount();
   });
 
+  it('goes on to the last reading of the gyroscope without more events (none while the device is still)', async () => {
+    vi.stubGlobal('DeviceOrientationEvent', class {});
+    vi.stubGlobal('requestAnimationFrame', () => 1);
+    const wrapper = mountView([HERE[0], HERE[1] + north(60_000)]);
+    await flushPromises();
+    const vm = wrapper.vm as unknown as { currentView: () => { forward: number[] }; settle: () => boolean };
+    const sense = (type: string, alpha: number, times = 40) => {
+      const event = Object.assign(new Event(type), {
+        alpha,
+        beta: 90,
+        gamma: 0,
+        absolute: type !== 'deviceorientation',
+      });
+      for (let i = 0; i < times; i++) window.dispatchEvent(event);
+    };
+    const heading = () => {
+      const { forward } = vm.currentView();
+      return ((Math.atan2(forward[0]!, forward[1]!) * 180) / Math.PI + 360) % 360;
+    };
+    sense('deviceorientationabsolute', 100);
+    sense('deviceorientation', 40);
+    // lined up by a drag across
+    const canvas = wrapper.find('.camera-view-canvas').element;
+    for (const [type, clientX] of [
+      ['pointerdown', 100],
+      ['pointermove', 150],
+      ['pointerup', 150],
+    ] as const) {
+      const event = new MouseEvent(type, { clientX, clientY: 400, bubbles: true });
+      Object.defineProperty(event, 'pointerId', { value: 1 });
+      canvas.dispatchEvent(event);
+    }
+    const lined = heading();
+    // the last event of a turn of 1°: smoothed, part of the way
+    sense('deviceorientation', 39, 1);
+    expect(Math.abs(heading() - lined - 1)).toBeGreaterThan(0.2);
+    // the frames go on to it
+    let frames = 0;
+    while (vm.settle() && frames < 100) frames++;
+    expect(heading() - lined).toBeCloseTo(1, 2);
+    expect(vm.settle()).toBe(false);
+    wrapper.unmount();
+  });
+
   describe('keeps no correction by a gesture that lined up nothing', () => {
     const pointerOn = (wrapper: ReturnType<typeof mountView>) => {
       const canvas = wrapper.find('.camera-view-canvas').element;

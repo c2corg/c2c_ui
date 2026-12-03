@@ -154,6 +154,8 @@ const FIELD_KEY = 'camera-view-field';
 // it is FAST away (turned quickly: no lag behind the camera); the compass of iOS, slower (it jumps by a few degrees)
 const SMOOTHING = 0.3;
 const FAST = 3 * RAD;
+// close enough to the last reading: no longer drawn again for it
+const SETTLED = 0.01 * RAD;
 const COMPASS_SMOOTHING = 0.05;
 // no orientation after this (ms): no sensor
 const SENSOR_WAIT = 2_000;
@@ -269,8 +271,10 @@ async function startCamera() {
 
 // --- the orientation ---
 
-// smoothed, in the earth frame (alpha towards the north or not, by the source)
+// smoothed, in the earth frame (alpha towards the north or not, by the source); the last reading, which the smoothed
+// one goes on towards at each frame (Chrome sends no event while the device is still: it would stop short of it)
 let rotation: Quaternion | null = null;
+let rotationRead: Quaternion | null = null;
 // the source of the north: the sensors themselves (absolute), the compass of iOS, or none (lined up by hand)
 let compass: 'absolute' | 'ios' | null = null;
 // the turn that brings the camera of iOS on its compass; that of the hand of the user, over the compass
@@ -285,6 +289,7 @@ const sensed = ref(false);
 // tens of degrees near metal, as the device turns (the gyroscope drifts by a degree or so in minutes). Chrome gives the
 // gyroscope (its north anywhere) beside the compass; on iOS, the turn of its compass no longer followed
 let gyroscope: Quaternion | null = null;
+let gyroscopeRead: Quaternion | null = null;
 // the turn from the gyroscope to the north of the compass, once lined up (null: the compass followed)
 let gyroscopeTurn: number | null = null;
 let byHand = false;
@@ -305,8 +310,8 @@ type OrientationEvent = DeviceOrientationEvent & { webkitCompassHeading?: number
 function orient(event: OrientationEvent, source: 'absolute' | 'ios' | null) {
   if (event.alpha === null || event.beta === null || event.gamma === null) return;
   compass = source;
-  const next = orientationQuaternion(event.alpha, event.beta, event.gamma);
-  rotation = smoothQuaternion(rotation, next, followAmount(rotation, next, SMOOTHING, FAST));
+  rotationRead = orientationQuaternion(event.alpha, event.beta, event.gamma);
+  rotation = smoothQuaternion(rotation, rotationRead, followAmount(rotation, rotationRead, SMOOTHING, FAST));
   // lined up by hand: the turn of the compass kept as it was then
   if (source === 'ios' && !(byHand && compassTurn !== null))
     compassTurn = smoothAngle(
@@ -343,8 +348,8 @@ function onOrientation(event: Event) {
 // the gyroscope beside the compass (Chrome): followed once lined up by hand
 function onGyroscope(event: OrientationEvent) {
   if (event.alpha === null || event.beta === null || event.gamma === null) return;
-  const next = orientationQuaternion(event.alpha, event.beta, event.gamma);
-  gyroscope = smoothQuaternion(gyroscope, next, followAmount(gyroscope, next, SMOOTHING, FAST));
+  gyroscopeRead = orientationQuaternion(event.alpha, event.beta, event.gamma);
+  gyroscope = smoothQuaternion(gyroscope, gyroscopeRead, followAmount(gyroscope, gyroscopeRead, SMOOTHING, FAST));
   if (byHand) followGyroscope();
   if (gyroscopeTurn !== null) scheduleDraw();
 }
@@ -593,10 +598,26 @@ const currentView = () =>
     handTilt
   );
 
+// the smoothed orientations a step further towards the last readings: true while they are not there yet
+function settle(): boolean {
+  let moving = false;
+  const step = (smoothed: Quaternion | null, read: Quaternion | null) => {
+    if (!smoothed || !read) return smoothed;
+    // under SETTLED apart: there
+    if (followAmount(smoothed, read, 0, SETTLED) < 1) return read;
+    moving = true;
+    return smoothQuaternion(smoothed, read, followAmount(smoothed, read, SMOOTHING, FAST));
+  };
+  rotation = step(rotation, rotationRead);
+  if (gyroscopeTurn !== null) gyroscope = step(gyroscope, gyroscopeRead);
+  return moving;
+}
+
 function draw() {
   frame = 0;
   const canvas = canvasElement.value;
   if (!canvas || !canvas.width || !rotation) return;
+  if (settle()) scheduleDraw();
   const view = currentView();
   const still = !changed && drawn && dot(view.forward, drawn.forward) > STILL && dot(view.up, drawn.up) > STILL;
   // the field across the screen (the picture is cropped to cover it)
