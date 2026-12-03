@@ -44,12 +44,32 @@ export type ReachableAnswer = {
   origin: string;
   /** The name of the hub, null for a hub proposed before the API gave it */
   origin_name: string | null;
+  /** Where the hub is, and the INSEE code of its town */
+  origin_lon: number;
+  origin_lat: number;
+  origin_insee: string;
   date: string;
   day_class: string;
   /** The date the class of days was computed on */
   computed_on: string;
   waypoints: { id: number; arrival: number | null; departure: number | null }[];
   routes: RouteAccess[];
+};
+
+/** A journey of the check, in minutes from the midnight of the date */
+export type CheckedJourney = { departure: number; arrival: number; transfers: number };
+
+/** The access of a route with the real timetables of the date (/itinevert/check) */
+export type CheckAnswer = {
+  origin: string;
+  date: string;
+  waypoint: number;
+  return_waypoint: number;
+  arrival: number | null;
+  departure: number | null;
+  time_on_site: number | null;
+  outbound: CheckedJourney | null;
+  return: CheckedJourney | null;
 };
 
 export type ItinevertSearch = { origin: string; date: string };
@@ -66,6 +86,13 @@ export function getHubs(lon: number, lat: number, date?: string, insee?: string)
     params.insee = insee;
   }
   return api.get<HubsAnswer>('/itinevert/hubs', { params });
+}
+
+/** The real timetables of the date for the access waypoints of a route: two light requests of the API */
+export function getCheck(search: ItinevertSearch, waypoint: number, returnWaypoint: number) {
+  return api.get<CheckAnswer>('/itinevert/check', {
+    params: { ...search, waypoint, return_waypoint: returnWaypoint },
+  });
 }
 
 export function getReachable(search: ItinevertSearch) {

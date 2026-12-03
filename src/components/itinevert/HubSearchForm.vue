@@ -1,24 +1,14 @@
 <template>
   <div v-if="panelOpen" class="hub-search">
-    <p v-if="activeSearch && !editing" class="hub-search-active">
-      <fa-icon icon="bus" aria-hidden="true" />
-      <span>
-        {{ $gettext('Reachable by public transport') }}
-        <template v-if="activeHubName">· {{ $gettext('Leaving from') }} {{ activeHubName }}</template>
-        ·
-        {{ formatDate(activeSearch.date) }}
-      </span>
-      <button type="button" class="button is-small" @click="editing = true">{{ $gettext('Change') }}</button>
-      <button type="button" class="button is-small" @click="clearSearch">{{ $gettext('Remove') }}</button>
-    </p>
-
-    <form v-else class="hub-search-form" @submit.prevent="search">
+    <form class="hub-search-form" @submit.prevent="search">
       <div class="hub-search-field">
         <!-- the input of input-address takes no id: a caption, not a label -->
         <span class="hub-search-caption">{{ $gettext('From the town') }}</span>
         <input-address
+          :key="townKey"
           :placeholder="$gettext('Enter a town')"
           :show-address-propositions="true"
+          :default-address="townProposition"
           @update:props="selectTown"
         />
       </div>
@@ -58,14 +48,18 @@
           <fa-icon v-if="searching" icon="circle-notch" spin aria-hidden="true" />
           <span>{{ $gettext('Search') }}</span>
         </button>
-        <button v-if="activeSearch" type="button" class="button" @click="editing = false">
-          {{ $gettext('Cancel') }}
+        <button v-if="activeSearch" type="button" class="button" @click="clearSearch">
+          {{ $gettext('Remove') }}
         </button>
       </div>
-      <p v-if="searching && !selectedHub?.cached" class="hub-search-help">
-        {{ $gettext('The timetables of the day are computed: up to half a minute for the first search of a day.') }}
-      </p>
       <p v-if="errorMessage" class="hub-search-error">{{ errorMessage }}</p>
+      <p v-if="activeSearch" class="hub-search-help">
+        {{
+          $gettext(
+            'The times are approximate: they come from a computation kept in cache for a kind of day (day of the week, school holidays or season). Use the "Check" button of a route to check them on this date.'
+          )
+        }}
+      </p>
     </form>
   </div>
 </template>
@@ -86,7 +80,7 @@ import {
   toQueryValue,
 } from '@/js/itinevert-search';
 
-const { $gettext, $language } = useGlobalProperties();
+const { $gettext } = useGlobalProperties();
 const route = useRoute();
 const router = useRouter();
 const id = `hub-search-${useId()}`;
@@ -103,7 +97,11 @@ function nextSaturday(): string {
 
 const activeSearch = computed(() => parseQueryValue(route.query[ITINEVERT_QUERY_KEY]));
 
-const editing = ref(false);
+// arriving with a search in the url (a link, a reload): the form is shown, to change or remove it
+if (activeSearch.value) {
+  panelOpen.value = true;
+}
+
 const town = ref<{ lon: number; lat: number } | null>(null);
 const insee = ref<string | null>(null);
 const date = ref(activeSearch.value?.date ?? nextSaturday());
@@ -114,33 +112,43 @@ const searching = ref(false);
 const errorMessage = ref<string | null>(null);
 
 const selectedHub = computed(() => hubs.value.find((hub) => hub.id === origin.value));
-const activeHubName = computed(() => {
-  const active = activeSearch.value;
-  if (!active) {
-    return null;
-  }
-  // from the computed search, which a link or a reload gives without the hubs of the town
-  if (itinevert.value?.origin === active.origin && itinevert.value.origin_name) {
-    return itinevert.value.origin_name;
-  }
-  return hubs.value.find((hub) => hub.id === active.origin)?.name ?? null;
-});
-
-function formatDate(value: string): string {
-  return new Date(`${value}T12:00:00`).toLocaleDateString($language.current ?? undefined, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  });
-}
-
 /** The text of a hub in the list: its name and number of lines */
 function hubLabel(hub: Hub): string {
   return `${hub.name} (${hub.lines} ${$gettext('lines')})`;
 }
 
-const notComputedTitle = computed(() =>
-  $gettext('Not computed yet for this kind of day: the first search takes up to half a minute')
+const notComputedTitle = computed(() => $gettext('Result not cached yet: computing it can take up to 30 seconds'));
+
+// The town field shows the town of the search of the url, which a link or a reload gives with the hub only: it is
+// built again (the key) when the search is known
+const townKey = ref(0);
+const townProposition = computed(() => {
+  const answer = itinevert.value;
+  if (!activeSearch.value || answer?.origin !== activeSearch.value.origin) {
+    return null;
+  }
+  return {
+    properties: { name: answer.origin_name ?? '' },
+    geometry: { coordinates: [answer.origin_lon, answer.origin_lat] },
+  };
+});
+
+// the form follows the search of the url: its town, hub and date, to change any of them
+watch(
+  itinevert,
+  (answer) => {
+    const inForm = answer?.origin === origin.value && answer?.date === date.value && town.value !== null;
+    if (!answer || answer.origin !== activeSearch.value?.origin || inForm) {
+      return;
+    }
+    town.value = { lon: answer.origin_lon, lat: answer.origin_lat };
+    insee.value = answer.origin_insee;
+    origin.value = answer.origin;
+    date.value = answer.date;
+    townKey.value += 1;
+    void loadHubs();
+  },
+  { immediate: true }
 );
 
 function errorMessageOf(error: unknown): string {
@@ -209,8 +217,6 @@ async function search() {
   try {
     // computed before the listing reads it
     await ensureItinevertSearch({ [ITINEVERT_QUERY_KEY]: value });
-    editing.value = false;
-    panelOpen.value = false;
     const query: LocationQuery = { ...route.query, [ITINEVERT_QUERY_KEY]: value };
     delete query.offset;
     await router.push({ query });
