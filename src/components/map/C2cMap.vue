@@ -2732,8 +2732,8 @@ function leaveOverScreen() {
 // camera, the lines of the document drawn on the terrain ---
 
 const cameraDevice = isTouchDevice && !!navigator.mediaDevices?.getUserMedia;
-// on a route only: what is ahead of you (an outing is told after the day)
-const cameraRoute = computed(() => !isList.value && props.documents?.[0]?.type === 'r');
+// on a route or an outing: its line on the terrain
+const cameraRoute = computed(() => !isList.value && ['r', 'o'].includes(props.documents?.[0]?.type ?? ''));
 // the terrain tiles and the names come from the network (not downloaded with the offline topos); not in 3D (no
 // position followed there)
 const cameraOffered = computed(
@@ -2771,7 +2771,7 @@ watch(
 
 // open: the position followed, given as it moves
 const cameraPosition = shallowRef<[number, number] | null>(null);
-// the lines of the route, [lon, lat]
+// the lines of the route or of the outing, [lon, lat]
 const cameraLines = computed<[number, number][][]>(() => {
   const geom = cameraRoute.value ? props.documents?.[0]?.geometry?.geom_detail : null;
   if (!geom) return [];
@@ -2785,10 +2785,13 @@ const cameraLines = computed<[number, number][][]>(() => {
   return lines.map((line) => line.map(([lon, lat]): [number, number] => [lon, lat]));
 });
 
-// the waypoints of the route (its summits, passes, huts, accesses): marked on the terrain
-const cameraWaypoints = computed<CameraWaypoint[]>(() =>
-  cameraRoute.value ? ((props.documents?.[0]?.associations?.waypoints ?? []) as CameraWaypoint[]) : []
-);
+// the waypoints of the route (its summits, passes, huts, accesses), or of the routes of an outing, each once: marked
+// on the terrain
+const cameraWaypoints = computed<CameraWaypoint[]>(() => {
+  const associations = cameraRoute.value ? props.documents?.[0]?.associations : undefined;
+  const all = [...(associations?.waypoints ?? []), ...(associations?.route_waypoints ?? [])] as CameraWaypoint[];
+  return all.filter((waypoint, i) => all.findIndex(({ document_id }) => document_id === waypoint.document_id) === i);
+});
 
 function openCamera() {
   if (!lastPosition) return;

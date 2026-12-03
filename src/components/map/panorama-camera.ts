@@ -193,25 +193,6 @@ export function compassOffset(rotation: Quaternion, heading: number): number {
   return Math.atan2(Math.sin(offset), Math.cos(offset));
 }
 
-/**
- * The turn about the vertical (radians) that brings the orientation `from` on `to` (`to` first: `turnAbout` of it on
- * `from` gives `to`): two readings of the same device sharing the vertical (that of the gyroscope alone, its north
- * anywhere, and that of the compass)
- */
-export function turnBetween(to: Quaternion, from: Quaternion): number {
-  const [[w1, x1, y1, z1], [w2, x2, y2, z2]] = [to, from];
-  // to × from⁻¹: a rotation about the vertical
-  const w = w1 * w2 + x1 * x2 + y1 * y2 + z1 * z2;
-  const z = -w1 * z2 - x1 * y2 + y1 * x2 + z1 * w2;
-  return 2 * Math.atan2(z, w);
-}
-
-/** The orientation `rotation` turned by `angle` (radians) about the vertical */
-export function turnAbout(angle: number, [w, x, y, z]: Quaternion): Quaternion {
-  const [c, s] = [Math.cos(angle / 2), Math.sin(angle / 2)];
-  return [c * w - s * z, c * x - s * y, c * y + s * x, c * z + s * w];
-}
-
 /** `next` angle (radians) drawn `amount` of the way from `previous`, the short way round */
 export function smoothAngle(previous: number | null, next: number, amount: number): number {
   if (previous === null) return next;

@@ -448,74 +448,18 @@ describe('CameraView', () => {
     far.unmount();
   });
 
-  it('follows the gyroscope, not the compass, once lined up by hand, until back to the compass', async () => {
-    vi.stubGlobal('DeviceOrientationEvent', class {});
-    // nothing drawn (no canvas in jsdom): where the camera looks is read
-    vi.stubGlobal('requestAnimationFrame', () => 1);
-    // far from where earlier tests lined up
-    const wrapper = mountView([HERE[0], HERE[1] + north(50_000)]);
-    await flushPromises();
-    const sense = (type: string, alpha: number) => {
-      const event = Object.assign(new Event(type), {
-        alpha,
-        beta: 90,
-        gamma: 0,
-        absolute: type !== 'deviceorientation',
-      });
-      // read a few times: smoothed
-      for (let i = 0; i < 40; i++) window.dispatchEvent(event);
-    };
-    // where the camera looks, in degrees from the north
-    const heading = () => {
-      const { forward } = (wrapper.vm as unknown as { currentView: () => { forward: number[] } }).currentView();
-      return Math.round(((Math.atan2(forward[0]!, forward[1]!) * 180) / Math.PI + 360) % 360);
-    };
-    sense('deviceorientationabsolute', 100);
-    // the gyroscope, its north anywhere
-    sense('deviceorientation', 40);
-    const before = heading();
-    // the compass drifts: followed, not lined up yet
-    sense('deviceorientationabsolute', 110);
-    expect(heading()).toBe((before + 350) % 360);
-
-    // lined up by a drag across
-    const canvas = wrapper.find('.camera-view-canvas').element;
-    for (const [type, clientX] of [
-      ['pointerdown', 100],
-      ['pointermove', 150],
-      ['pointerup', 150],
-    ] as const) {
-      const event = new MouseEvent(type, { clientX, clientY: 400, bubbles: true });
-      Object.defineProperty(event, 'pointerId', { value: 1 });
-      canvas.dispatchEvent(event);
-    }
-    const lined = heading();
-    // the compass drifts again: no longer followed
-    sense('deviceorientationabsolute', 130);
-    expect(heading()).toBe(lined);
-    // the device turned by 10°: followed by the gyroscope
-    sense('deviceorientation', 30);
-    expect(heading()).toBe((lined + 10) % 360);
-
-    // back to the compass: followed again, without the hand
-    await flushPromises();
-    await wrapper.find('.camera-view-align .button:not(.is-primary)').trigger('click');
-    expect(heading()).toBe((before + 330) % 360);
-    wrapper.unmount();
-  });
-
-  it('goes on to the last reading of the gyroscope without more events (none while the device is still)', async () => {
+  it('goes on to the last reading of the compass without more events (none while the device is still)', async () => {
     vi.stubGlobal('DeviceOrientationEvent', class {});
     vi.stubGlobal('requestAnimationFrame', () => 1);
     const wrapper = mountView([HERE[0], HERE[1] + north(60_000)]);
     await flushPromises();
     const vm = wrapper.vm as unknown as { currentView: () => { forward: number[] }; settle: () => boolean };
-    const sense = (type: string, alpha: number, times = 40) => {
-      const event = Object.assign(new Event(type), {
+    const sense = (alpha: number, times = 40) => {
+      const event = Object.assign(new Event('deviceorientationabsolute'), {
         alpha,
         beta: 90,
         gamma: 0,
-        absolute: type !== 'deviceorientation',
+        absolute: true,
       });
       for (let i = 0; i < times; i++) window.dispatchEvent(event);
     };
@@ -523,27 +467,15 @@ describe('CameraView', () => {
       const { forward } = vm.currentView();
       return ((Math.atan2(forward[0]!, forward[1]!) * 180) / Math.PI + 360) % 360;
     };
-    sense('deviceorientationabsolute', 100);
-    sense('deviceorientation', 40);
-    // lined up by a drag across
-    const canvas = wrapper.find('.camera-view-canvas').element;
-    for (const [type, clientX] of [
-      ['pointerdown', 100],
-      ['pointermove', 150],
-      ['pointerup', 150],
-    ] as const) {
-      const event = new MouseEvent(type, { clientX, clientY: 400, bubbles: true });
-      Object.defineProperty(event, 'pointerId', { value: 1 });
-      canvas.dispatchEvent(event);
-    }
-    const lined = heading();
+    sense(100);
+    const before = heading();
     // the last event of a turn of 1°: smoothed, part of the way
-    sense('deviceorientation', 39, 1);
-    expect(Math.abs(heading() - lined - 1)).toBeGreaterThan(0.2);
+    sense(99, 1);
+    expect(Math.abs(heading() - before - 1)).toBeGreaterThan(0.2);
     // the frames go on to it
     let frames = 0;
     while (vm.settle() && frames < 100) frames++;
-    expect(heading() - lined).toBeCloseTo(1, 2);
+    expect(heading() - before).toBeCloseTo(1, 2);
     expect(vm.settle()).toBe(false);
     wrapper.unmount();
   });

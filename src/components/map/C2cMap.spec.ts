@@ -2328,12 +2328,15 @@ describe('C2cMap', () => {
         wrapper.unmount();
       });
 
-      it('is given the waypoints of the route', async () => {
+      it('is given the waypoints of the route, or of the routes of an outing, each once', async () => {
         const hut = { ...waypoint(5, 'hut', 6.81), document_id: 5 };
         const access = { ...waypoint(6, 'access', 6.79), document_id: 6 };
-        const { wrapper } = await mountCamera({
-          documents: [{ ...routeWithLine, associations: { waypoints: [hut, access] } }],
-        });
+        const outing = {
+          ...routeWithLine,
+          type: 'o',
+          associations: { waypoints: [hut], route_waypoints: [hut, access] },
+        };
+        const { wrapper } = await mountCamera({ documents: [outing] });
         await follow(wrapper);
         await cameraButton(wrapper).trigger('click');
         await flushPromises();
@@ -2341,8 +2344,8 @@ describe('C2cMap', () => {
         wrapper.unmount();
       });
 
-      it('is not offered on an outing', async () => {
-        const { wrapper } = await mountCamera({ documents: [{ ...routeWithLine, type: 'o' }] });
+      it('is not offered on a waypoint', async () => {
+        const { wrapper } = await mountCamera({ documents: [{ ...routeWithLine, type: 'w' }] });
         await follow(wrapper);
         expect(cameraButton(wrapper).exists()).toBe(false);
         wrapper.unmount();

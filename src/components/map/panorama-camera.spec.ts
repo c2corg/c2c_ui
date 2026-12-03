@@ -21,8 +21,6 @@ import {
   spreadBadges,
   stackLabels,
   tiltFrame,
-  turnAbout,
-  turnBetween,
   type Vector,
   wayOut,
 } from './panorama-camera';
@@ -167,23 +165,6 @@ describe('panorama camera', () => {
     expect(followAmount(turned(0), turned(5), 0.3, 3 * RAD)).toBe(1);
     expect(smoothAngle(350 * RAD, 10 * RAD, 0.5) / RAD).toBeCloseTo(360);
     expect(smoothAngle(null, 1, 0.5)).toBe(1);
-  });
-});
-
-describe('the gyroscope beside the compass', () => {
-  it('turns a reading without north on that of the compass', () => {
-    // the same device, held up and tilted, its gyroscope 40° off the compass
-    const compass = orientationQuaternion(100, 80, 10);
-    const gyroscope = orientationQuaternion(60, 80, 10);
-    const turn = turnBetween(compass, gyroscope);
-    expect(turn).toBeCloseTo(40 * (Math.PI / 180), 6);
-    // the gyroscope turned by it: the compass
-    const look = (q: [number, number, number, number]) => rotate(q, [0, 0, -1]);
-    look(turnAbout(turn, gyroscope)).forEach((value, i) => expect(value).toBeCloseTo(look(compass)[i]!, 6));
-    // the device turned since: followed by the gyroscope, from the north of the compass
-    const turned = turnAbout(turn, orientationQuaternion(75, 70, -5));
-    const expected = orientationQuaternion(115, 70, -5);
-    look(turned).forEach((value, i) => expect(value).toBeCloseTo(look(expected)[i]!, 6));
   });
 });
 
