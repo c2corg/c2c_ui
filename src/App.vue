@@ -27,8 +27,12 @@
 
     <!-- keep router view in last -->
     <div class="page-content is-block-print">
-      <!-- without a network: what still opens -->
-      <div v-if="!offline.online && !offlineBannerClosed" class="offline-banner no-print" role="status">
+      <!-- without a network: what still opens. Not over the ski game, reached from there -->
+      <div
+        v-if="!offline.online && !offlineBannerClosed && route.name !== 'schuss'"
+        class="offline-banner no-print"
+        role="status"
+      >
         <router-link :to="{ name: 'offline' }">
           <fa-icon icon="plug" />&nbsp;{{ $gettext('Offline: open Favourites') }}
         </router-link>
@@ -54,6 +58,7 @@
 
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 
 import AlertWindow from './components/alert-window/AlertWindow.vue';
 import BottomNav from './components/app/BottomNav.vue';
@@ -99,6 +104,7 @@ const sideMenuKeptOpen = computed(() => sideMenuCanPin.value && homePage.value);
 const appSettings = useAppSettingsStore();
 const standalone = isStandalone();
 
+const route = useRoute();
 const offline = useOfflineStore();
 // started at once: a logged in user's favourites of the device are sent to the account, the changes made without a
 // network too
