@@ -1,25 +1,59 @@
 <template>
   <div class="section">
-    <h1 class="title is-1 has-text-centered">
-      <router-link :to="{ name: 'article', params: { id: 1204369 } }" v-translate>Sophie Picture Contest</router-link>
-    </h1>
-    <div class="buttons is-centered">
+    <h1 class="title is-1 has-text-centered" v-translate>Sophie Picture Contest</h1>
+    <!-- the introduction of the article of the contests, with its links: placeholders in the message, links here -->
+    <p class="intro is-italic has-text-centered">
+      <template
+        v-for="(part, i) of messageParts(
+          $gettext(
+            '%{contests} are in memory of %{sophie}, who represents both all the friends who have died in the mountains (see also %{tribute}) and all those who keep Camptocamp alive.'
+          )
+        )"
+        :key="i"
+      >
+        <router-link v-if="part.placeholder === 'contests'" :to="{ name: 'article', params: { id: 1204369 } }">{{
+          $gettext('The Sophie Picture Contests')
+        }}</router-link>
+        <router-link v-else-if="part.placeholder === 'sophie'" :to="{ name: 'profile', params: { id: 8602 } }"
+          >Sophie Gratalon</router-link
+        >
+        <router-link v-else-if="part.placeholder === 'tribute'" :to="{ name: 'article', params: { id: 136015 } }">{{
+          $gettext('Tribute to the departed contributors')
+        }}</router-link>
+        <template v-else>{{ part.text }}</template>
+      </template>
+    </p>
+    <!-- each year: a card with a winning picture, or a dashed one while there is no winner yet -->
+    <nav class="year-cards">
       <router-link
         v-for="item of Object.values(years)"
         :key="item.year"
         :to="{ name: $route.name, params: { year: item.year } }"
-        class="button"
-        :class="{ 'is-primary': year === item.year }"
+        class="year-card"
+        :class="{ 'is-active': year === item.year, 'is-pending': !item.winners?.length }"
       >
-        {{ item.year }}
+        <thumbnail
+          v-if="item.winners?.length"
+          :img="item.winners[0].image"
+          size="SI"
+          alt=""
+          class="year-card-image"
+          :style="item.coverZoom ? { '--cover-zoom': item.coverZoom } : undefined"
+          loading="lazy"
+        />
+        <span v-else class="year-card-pending">
+          <fa-icon icon="camera" />
+          <span class="year-card-pending-label" v-translate>In progress</span>
+        </span>
+        <span class="year-card-year">{{ item.year }}</span>
       </router-link>
-    </div>
+    </nav>
     <div v-if="winners">
       <div class="columns is-centered is-multiline">
         <div v-for="winner of winners" :key="`${winner.image.document_id}-${winner.category}`" class="column is-4">
           <div class="has-text-centered has-text-weight-bold title is-2">
             <fa-icon icon="star" class="star-icon" />
-            {{ $gettext(winner.category) }}
+            {{ $gettext(winner.category, 'Sophie picture context') }}
           </div>
           <div class="has-text-centered">
             <document-link :document="{ ...winner.image, type: 'i' }">
@@ -82,9 +116,21 @@ import type { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 
+/** A translated message cut at its %{placeholders}, which the template replaces with links */
+function messageParts(message: string): { text: string; placeholder?: string }[] {
+  return message
+    .split(/(%\{\w+\})/)
+    .filter(Boolean)
+    .map((text) => {
+      const placeholder = /^%\{(\w+)\}$/.exec(text)?.[1];
+      return placeholder ? { text, placeholder } : { text };
+    });
+}
+
 type Image = { document_id: number; type?: string };
 type Winner = { title?: string; author: string; image: Image; category: string };
-type Year = { year: number; documentId: number; winners?: Winner[] };
+/** CoverZoom: zooms the picture of the year card, to hide a frame drawn in the picture */
+type Year = { year: number; documentId: number; winners?: Winner[]; coverZoom?: number };
 type Association = {
   child_document: Image;
   parent_document: Image;
@@ -93,25 +139,35 @@ type Association = {
   written_at: string;
 };
 
+// the categories, translated with this context: each one used below must be listed here, for the extraction
 // $gettext('Action', 'Sophie picture context')
 // $gettext('Action - prix du jury', 'Sophie picture context')
 // $gettext('Action - prix du public', 'Sophie picture context')
 // $gettext('Paysage', 'Sophie picture context')
 // $gettext('Paysage - prix du jury et du public', 'Sophie picture context')
-// $gettext('Coup de coeur', 'Sophie picture context')
 // $gettext('Topoguide', 'Sophie picture context')
 // $gettext('Topoguide - prix du jury', 'Sophie picture context')
 // $gettext('Topoguide - prix du public', 'Sophie picture context')
+// $gettext('Faune / Flore / Inclassable', 'Sophie picture context')
+// $gettext('Faune / Flore', 'Sophie picture context')
+// $gettext('Mobilité douce', 'Sophie picture context')
+// $gettext('Coup de coeur', 'Sophie picture context')
+// $gettext('Prix du public', 'Sophie picture context')
+// $gettext('Prix de la Meilleure Photo', 'Sophie picture context')
+// $gettext('Prix de la Participation au Topoguide', 'Sophie picture context')
+// $gettext('Prix Spécial du Jury', 'Sophie picture context')
 const years: Record<number, Year> = {
   2009: {
     year: 2009,
     documentId: 187913,
+    // the picture has a black frame and a caption in it
+    coverZoom: 1.3,
     winners: [
       {
         title: 'Ombres et courbes sous la Pierra Menta (Beaufortain)',
         author: 'Astier.V',
         image: { document_id: 189178 },
-        category: 'Prix du Public',
+        category: 'Prix du public',
       },
     ],
   },
@@ -189,7 +245,7 @@ const years: Record<number, Year> = {
         title: 'Lumières naturelles à deux spatules du stratus',
         author: 'Rem',
         image: { document_id: 470596 },
-        category: 'Prix du Public',
+        category: 'Prix du public',
       },
       {
         title: 'Arrivée au sommet du Gletschhorn (région Furka, Suisse)',
@@ -213,7 +269,7 @@ const years: Record<number, Year> = {
         title: 'Vallee Blanche',
         author: 'Dorota',
         image: { document_id: 565423 },
-        category: 'Prix du Public',
+        category: 'Prix du public',
       },
       {
         title: 'Escalade historique dans les Calanques : Le bidule.',
@@ -395,7 +451,7 @@ const years: Record<number, Year> = {
         title: 'Que la lumière soit! (dent blanche, 13 sept 2021)',
         author: 'vincent71',
         image: { document_id: 1356886 },
-        category: 'Prix du Public',
+        category: 'Prix du public',
       },
     ],
   },
@@ -436,13 +492,13 @@ const years: Record<number, Year> = {
         title: 'Peu d’audace à l’Androsace',
         author: 'SEBonhomme_de_neige',
         image: { document_id: 1476379 },
-        category: 'Prix du Public',
+        category: 'Prix du public',
       },
       {
         title: 'Lyskamm - le Mangeur d’Hommes',
         author: 'Apoutsiak',
         image: { document_id: 1467500 },
-        category: 'Prix du Public',
+        category: 'Prix du public',
       },
     ],
   },
@@ -478,7 +534,7 @@ const years: Record<number, Year> = {
         title: "Epée d'Entrèves",
         author: 'Roland-V',
         image: { document_id: 1588823 },
-        category: 'Prix du Public',
+        category: 'Prix du public',
       },
     ],
   },
@@ -514,7 +570,7 @@ const years: Record<number, Year> = {
         title: 'ça gaz dans le piller sommital (L26)',
         author: 'Loic Blondeau',
         image: { document_id: 1675966 },
-        category: 'Prix du Public',
+        category: 'Prix du public',
       },
     ],
   },
@@ -557,6 +613,38 @@ const years: Record<number, Year> = {
   2026: {
     year: 2026,
     documentId: 1949947,
+    winners: [
+      {
+        title: 'Sur le Fil',
+        author: 'gizotso',
+        image: { document_id: 1962919 },
+        category: 'Action',
+      },
+      {
+        title: "L'orage gronde",
+        author: 'Zorglub',
+        image: { document_id: 1961869 },
+        category: 'Paysage',
+      },
+      {
+        title: 'Monsieur long nez (tour du Viso)',
+        author: 'absent',
+        image: { document_id: 1961803 },
+        category: 'Faune / Flore',
+      },
+      {
+        title: 'En route vers le Chourum Olympique',
+        author: 'AdrieD',
+        image: { document_id: 1961372 },
+        category: 'Mobilité douce',
+      },
+      {
+        title: 'Vous avez dit un peu de gaz ?',
+        author: 'Emile_Prl',
+        image: { document_id: 1951236 },
+        category: 'Prix du public',
+      },
+    ],
   },
 };
 
@@ -651,6 +739,96 @@ function onLoadBatch(batch: Association[], offset: number, load: number) {
 </script>
 
 <style scoped>
+@import '@/assets/css/media.css';
+
+.year-cards {
+  display: grid;
+  /* 4 columns on phones, 2 rows of 9 cards on desktops */
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 8px;
+  max-width: 1000px;
+  margin: 0 auto 1.5rem;
+}
+@media screen and (--c2c-min-tablet) {
+  .year-cards {
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  }
+}
+.year-card {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--c2c-radius);
+  overflow: hidden;
+  background: var(--c2c-grey-lighter);
+  box-shadow: 0 0 0 1px var(--c2c-grey-lighter);
+  transition:
+    box-shadow 0.15s,
+    transform 0.15s;
+  :deep(picture),
+  :deep(img) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  :deep(img) {
+    transform: scale(var(--cover-zoom, 1));
+  }
+  &:hover {
+    transform: translateY(-2px);
+  }
+  &.is-active {
+    box-shadow: 0 0 0 3px var(--c2c-primary);
+  }
+}
+.year-card-year {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 14px 6px 4px;
+  color: white;
+  font-weight: bold;
+  font-size: var(--c2c-size-5);
+  text-align: center;
+  background: linear-gradient(transparent, rgb(0 0 0 / 70%));
+}
+.year-card.is-pending {
+  background: transparent;
+  box-shadow: none;
+  border: 2px dashed var(--c2c-grey-light);
+  /* the icon, the label and the year one under the other, whatever the size of the card: no year over the label */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  .year-card-year {
+    position: static;
+    padding: 0;
+    color: var(--c2c-text);
+    background: none;
+    line-height: 1.2;
+  }
+  &.is-active {
+    border-color: var(--c2c-primary);
+  }
+}
+.year-card-pending {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.2;
+  color: var(--c2c-grey);
+  font-size: var(--c2c-size-4);
+}
+.year-card-pending-label {
+  font-size: var(--c2c-size-7);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.intro {
+  max-width: 50rem;
+  margin: 0 auto 1.5rem;
+}
 .separator {
   background-color: var(--c2c-color-base-c2c-lighter);
 }

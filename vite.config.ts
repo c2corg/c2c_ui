@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
 
 import legacy from '@vitejs/plugin-legacy';
@@ -15,28 +16,6 @@ import { VitePWA } from 'vite-plugin-pwa';
  */
 
 const urlsConfigurations: Record<string, UrlsConfiguration> = {
-  demo: {
-    name: 'demo',
-    api: 'https://api.demov6.camptocamp.org',
-    media: 'https://sos-ch-dk-2.exo.io/c2corg-demov6-active',
-    imageBackend: 'https://images.demov6.camptocamp.org',
-    tracking: 'https://tracking.demov6.camptocamp.org',
-    miniatures: 'https://sos-ch-dk-2.exo.io/c2corg-demov6-tracking',
-    forum: 'https://forum.demov6.camptocamp.org',
-    recaptchaKey: '6LfWUwoUAAAAAAxud1qqok6wOJJlCUsYXxHizRhc',
-    modernThumbnailsTimestamp: 0,
-    modernThumbnailsId: 0,
-    stravaConnectAuthUrl: 'https://www.strava.com/oauth/authorize',
-    stravaClientId: '99246',
-    decathlonConnectAuthUrl: 'https://api-global.decathlon.net/connect/oauth/authorize',
-    decathlonClientId: 'b708af3b-fd46-41ab-af73-5176a0a56f92',
-    suuntoConnectAuthUrl: 'https://cloudapi-oauth.suunto.com/oauth/authorize',
-    suuntoClientId: '2928e564-85eb-4aef-92fb-2a0259589c9c',
-    polarConnectAuthUrl: 'https://flow.polar.com/oauth2/authorization',
-    polarClientId: '65d10592-5abf-41d6-a5ce-b16a28174849',
-    corosConnectAuthUrl: 'https://opentest.coros.com/oauth2/authorize',
-    corosClientId: 'f263ed9257c74e808befaf548a27852c',
-  },
   prod: {
     name: 'prod',
     api: 'https://api.camptocamp.org',
@@ -64,9 +43,10 @@ const urlsConfigurations: Record<string, UrlsConfiguration> = {
   localhost: {
     name: 'localhost',
     api: 'http://localhost:6543',
+    // the images of the dev database; the image backend and the forum of the preprod (the demo ones are gone)
     media: 'https://sos-ch-dk-2.exo.io/c2corg-demov6-active',
-    imageBackend: 'https://images.demov6.camptocamp.org',
-    forum: 'https://forum.demov6.camptocamp.org',
+    imageBackend: 'https://images.preprod.camptocamp.org',
+    forum: 'https://forum.preprod.camptocamp.org',
     modernThumbnailsTimestamp: 0,
     modernThumbnailsId: 0,
   },
@@ -122,8 +102,8 @@ if (process.env.BUILD_ENV === 'local' || process.env.BUILD_ENV === undefined) {
     name: 'localhost',
     api: process.env.C2C_API_URL ?? 'http://localhost:6543',
     media: process.env.C2C_MEDIA_URL ?? 'https://sos-ch-dk-2.exo.io/c2corg-demov6-active',
-    imageBackend: process.env.C2C_IMAGE_BACKEND_URL ?? 'https://images.demov6.camptocamp.org',
-    forum: process.env.C2C_FORUM_URL ?? 'https://forum.demov6.camptocamp.org',
+    imageBackend: process.env.C2C_IMAGE_BACKEND_URL ?? 'https://images.preprod.camptocamp.org',
+    forum: process.env.C2C_FORUM_URL ?? 'https://forum.preprod.camptocamp.org',
     modernThumbnailsTimestamp: 0,
     modernThumbnailsId: 0,
   };
@@ -140,8 +120,9 @@ if (process.env.BUILD_ENV === 'local' || process.env.BUILD_ENV === undefined) {
   config.branchName = process.env.GITHUB_PAGES_BRANCH;
   base = `/c2c_ui/${config.branchName}/`;
 
-  // generate a report on bundle size
-  bundleReport = true;
+  // generate a report on bundle size, for master only: 1.5 MB in every preview folder of gh-pages, which GitHub caps
+  // at 1 GB for the whole site
+  bundleReport = config.branchName === 'master';
 } else if (process.env.BUILD_ENV === 'camptocamp') {
   config.urls = config.urlsConfigurations.prod;
 
@@ -259,6 +240,16 @@ function htmlConfig(): Plugin {
   };
 }
 
+// The folder of the build, as resolved (vite build --outDir, the e2e tests' dist-e2e): the service worker's list of
+// files is read from its index.html
+let outDir = fileURLToPath(new URL('./dist', import.meta.url));
+const rememberOutDir: Plugin = {
+  name: 'c2c-remember-out-dir',
+  configResolved(resolved) {
+    outDir = resolve(resolved.root, resolved.build.outDir);
+  },
+};
+
 export default defineConfig({
   base,
 
@@ -294,6 +285,7 @@ export default defineConfig({
     }),
     // The app, installable on a phone: web manifest, and the service worker (src/pwa/service-worker.ts) given the list
     // of the files to keep for starting without a network. Registered by src/pwa/register-service-worker.ts
+    rememberOutDir,
     VitePWA({
       strategies: 'injectManifest',
       srcDir: 'src/pwa',
@@ -326,7 +318,7 @@ export default defineConfig({
         globPatterns: ['assets/*.{js,css}'],
         manifestTransforms: [
           async (entries) => {
-            const html = await readFile(fileURLToPath(new URL('./dist/index.html', import.meta.url)), 'utf8');
+            const html = await readFile(resolve(outDir, 'index.html'), 'utf8');
             return { manifest: entries.filter((entry) => html.includes(entry.url)), warnings: [] };
           },
         ],

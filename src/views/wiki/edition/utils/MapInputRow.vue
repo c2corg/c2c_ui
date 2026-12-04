@@ -39,6 +39,7 @@
           show-center-on-geolocation
           show-recenter-on
           @move="$emit('move', $event)"
+          @track="onTrack"
         />
       </div>
       <div class="column is-6">
@@ -66,7 +67,7 @@ import GpsUploadModal from '@/components/map/GpsUploadModal.vue';
 // chunk is lazy anyway (#4876)
 import OlMap from '@/components/map/OlMap.vue';
 import TrackingInvite from '@/components/tracking/TrackingInvite.vue';
-import trackingService from '@/js/apis/tracking-service';
+import trackingService, { type Activity } from '@/js/apis/tracking-service';
 import { useFormField } from '@/js/composables/form-registration';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { fixGeometryElevations } from '@/js/geo/elevation';
@@ -96,7 +97,12 @@ const props = defineProps({
   },
 });
 
-const emit = defineEmits(['move', 'activities', 'replace']);
+const emit = defineEmits<{
+  move: [bounds: number[]];
+  // a whole new track (a GPS file, a tracker activity), not an edit of the current one on the map: the times of its
+  // first and last points, and the tracker activity it comes from
+  track: [track: { start?: number; end?: number; activity: Activity | null }];
+}>();
 
 const { $user, $gettext } = useGlobalProperties();
 
@@ -112,17 +118,21 @@ const hasTrackingActivities = ref(false);
 // no tracking device account linked, not even one whose token was lost: invited to link one
 const trackingLinked = ref<boolean | null>(null);
 
+// the tracker activities and the GPS files; without a tracker linked, there is no such window
 function openGPSModal() {
-  gpsUploadModal.value!.show();
+  gpsUploadModal.value?.show();
 }
 
-// with the c2c activities of the tracking device activity, if any
-function setGeometry(geometry: unknown, c2cActivities: string[] = []) {
-  // a whole new track (a GPS file, a tracker activity), not an edit of the current one on the map
-  emit('replace');
-  map.value!.setDocumentGeometryFromGeoFile(geometry as never);
-  if (c2cActivities.length) {
-    emit('activities', c2cActivities);
+// the tracker activity whose track is being read by the map, if any
+let readActivity: Activity | null = null;
+
+// a GPS file, or the track of a tracking device activity
+function setGeometry(geometry: unknown, activity?: Activity) {
+  readActivity = activity ?? null;
+  try {
+    map.value!.setDocumentGeometryFromGeoFile(geometry as never);
+  } finally {
+    readActivity = null;
   }
 }
 
@@ -158,6 +168,11 @@ async function fixElevation() {
   } finally {
     fixingElevation.value = false;
   }
+}
+
+// read by the map: from setGeometry(), or dropped on it
+function onTrack(times: { start?: number; end?: number }) {
+  emit('track', { ...times, activity: readActivity });
 }
 
 function setGeometryPoint() {
@@ -212,7 +227,7 @@ function fitMapToDocuments() {
 }
 
 // the edition views fit the map to the associated documents
-defineExpose({ fitMapToDocuments, setGeometry });
+defineExpose({ fitMapToDocuments, setGeometry, openGPSModal });
 </script>
 
 <style scoped>

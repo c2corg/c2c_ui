@@ -76,21 +76,21 @@
           <li>
             {{
               $gettext(
-                'Without a network, Save keeps the outing on the phone. With one, Save without publishing does the same.'
+                'Without a network, Save keeps the outing as a draft on the phone. With one, Save without publishing does the same, even with fields left to fill in.'
               )
             }}
           </li>
           <li>
             {{
               $gettext(
-                'Route not found? Save without a route, with a note saying which one it is: link it later from Favourites.'
+                'Route not found? Save without a route, with a note saying which one it is: link it later from My drafts.'
               )
             }}
           </li>
           <li>
             {{
               $gettext(
-                'Back with a network, open Favourites and tap Publish now: nothing is sent without you. The number on the Favourites tab counts the outings waiting.'
+                'Back with a network, open My drafts (in your account menu) and publish: nothing is sent without you. A new outing form also offers to continue your drafts.'
               )
             }}
           </li>
@@ -129,11 +129,7 @@
             }}
           </li>
           <li>
-            {{
-              $gettext(
-                'To report a problem: Me → Report a bug of the mobile app, the email leaves with the useful information.'
-              )
-            }}
+            {{ $gettext('To report a problem: Me → Report a bug, the email leaves with the useful information.') }}
           </li>
         </ul>
       </div>

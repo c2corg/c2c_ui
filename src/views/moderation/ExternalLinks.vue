@@ -1,0 +1,910 @@
+<template>
+  <div>
+    <p class="mb-4" v-translate>
+      The links to other sites in the texts of the collaborative documents, as the link checker of the site found them,
+      by site. A dead or parked domain, a page that changed completely, or sent to the home page: to correct or remove
+      in the texts. A link still fine can be said genuine, a whole site trusted.
+    </p>
+
+    <details class="mb-4 link-help">
+      <summary class="has-text-link is-size-7" v-translate>What do the statuses and the reviews mean?</summary>
+      <div class="content is-size-7 mt-2">
+        <p v-translate>
+          A followed link has no rel="nofollow": the search engines credit the site linked. Every other link of the
+          texts is not followed, so that a domain taken over gains nothing from camptocamp. A link checked fine lately
+          is followed without anything to do; one not checked fine for three months is not any more.
+        </p>
+        <dl>
+          <template v-for="status of EXTERNAL_LINK_FILTERS" :key="status">
+            <dt>
+              <span class="tag" :class="tagClass(status)">{{ statusLabel(status) }}</span>
+            </dt>
+            <dd>{{ statusHelp(status) }}</dd>
+          </template>
+        </dl>
+        <p class="has-text-weight-semibold" v-translate>The reviews</p>
+        <dl>
+          <dt v-translate>Still the right page</dt>
+          <dd v-translate>
+            The link is followed, unless dead, failing or for sale (a changed page too: its title becomes the one of
+            reference, it is checked again at the next run). It stays reviewed until its title changes completely. For a
+            site that cannot be checked automatically, it is the check by hand, for a year.
+          </dd>
+          <dt v-translate>Not the right page any more</dt>
+          <dd v-translate>
+            The site is fine, but this page is gone, or replaced by a generic one. Never followed, even of a trusted
+            site, until undone. To correct in the texts.
+          </dd>
+          <dt v-translate>Taken over</dt>
+          <dd v-translate>
+            The domain belongs to someone else now. Never followed, until undone. To remove from the texts.
+          </dd>
+          <dt v-translate>Trust this site</dt>
+          <dd v-translate>
+            All the links of the site are followed, even those not checked or redirected to another site, but the dead,
+            failing, for sale, changed ones, and those said not the right page any more or taken over.
+          </dd>
+          <dt v-translate>Check again</dt>
+          <dd v-translate>The link is checked at the next run of the link checker (every 10 minutes), first.</dd>
+          <dt v-translate>Use the new address</dt>
+          <dd v-translate>
+            For a link redirected to another address: the texts of the documents get the new address, each document a
+            new version in your name (undone from its history). The link is checked again first: only a redirection to a
+            page that answers is used, not one to a home or login page. A temporary redirection is used once you confirm
+            the new address is the right one.
+          </dd>
+          <dt v-translate>Reviewed (genuine, trusted site)</dt>
+          <dd v-translate>
+            Shows the links already settled (said still the right page, or of a trusted site), instead of those waiting
+            for a decision. Unticked, the list also keeps the reviewed links still not followed: dead, failing, for
+            sale, changed, not the right page any more.
+          </dd>
+        </dl>
+      </div>
+    </details>
+
+    <form class="field has-addons mb-2" role="search" @submit.prevent="search">
+      <div class="control is-expanded">
+        <input
+          v-model="typed"
+          type="search"
+          class="input is-small link-search"
+          :placeholder="$gettext('Site or address')"
+          :aria-label="$gettext('Site or address')"
+        />
+      </div>
+      <div class="control">
+        <button type="submit" class="button is-small" :aria-label="$gettext('Search')">
+          <fa-icon icon="search" />
+        </button>
+      </div>
+    </form>
+
+    <button
+      type="button"
+      class="button is-small mb-2 hand-filter"
+      :class="{ 'is-primary': hand }"
+      :aria-pressed="hand"
+      @click="toggleHand"
+    >
+      <fa-icon icon="user-check" class="mr-1" /><span v-translate>To check by hand</span>&nbsp;<span
+        class="has-text-weight-semibold"
+        >{{ handChecks }}</span
+      >
+    </button>
+    <p v-if="hand" class="is-size-7 has-text-grey mb-3" v-translate>
+      The links of the sites the link checker cannot read, never checked by hand or more than a year ago, whatever their
+      status.
+    </p>
+
+    <template v-else>
+      <!-- separate buttons: they wrap on a phone -->
+      <div class="buttons are-small mb-1">
+        <button
+          v-for="status of EXTERNAL_LINK_FILTERS"
+          :key="status"
+          class="button status-filter"
+          :class="filterClass(status)"
+          :aria-pressed="statuses.includes(status)"
+          @click="toggleStatus(status)"
+        >
+          <fa-icon v-if="statuses.includes(status)" icon="check" class="mr-1" />{{ statusLabel(status) }}&nbsp;<span
+            class="has-text-weight-semibold"
+            >{{ counts[status] ?? 0 }}</span
+          >
+        </button>
+      </div>
+      <label class="checkbox is-size-7 mb-3 is-block">
+        <input v-model="reviewed" type="checkbox" class="reviewed-filter" @change="reload" />
+        <span v-translate>Reviewed (genuine, trusted site)</span>
+      </label>
+    </template>
+
+    <p v-if="host" class="mb-2">
+      <span class="tag is-info is-light">
+        <fa-icon icon="globe" class="mr-1" />{{ host }}
+        <button class="delete is-small host-clear" :aria-label="$gettext('All sites')" @click="setHost(null)" />
+      </span>
+    </p>
+
+    <div v-if="page.error" class="notification is-danger" v-translate>The links could not be loaded.</div>
+    <p v-else-if="!page.loading && links.length === 0" class="has-text-grey" v-translate>No link.</p>
+    <p v-else-if="!page.loading || links.length" class="has-text-grey is-size-7 mb-2">
+      {{ $gettext('Found:') }} {{ total }}
+    </p>
+
+    <section v-for="group of groups" :key="group.host" class="mb-5 external-host">
+      <div class="is-flex is-align-items-center is-justify-content-space-between host-header">
+        <h3 class="is-size-6 has-text-weight-semibold">
+          <fa-icon icon="globe" class="mr-1 has-text-grey" />
+          <!-- a button, as a link: reached with Tab, pressed with Enter -->
+          <button
+            v-if="!host"
+            type="button"
+            class="host-name"
+            :title="$gettext('Only this site')"
+            @click="setHost(group.host)"
+          >
+            {{ group.host }}
+          </button>
+          <span v-else>{{ group.host }}</span>
+          <span v-if="group.trusted" class="tag is-success is-light ml-2" v-translate>Trusted site</span>
+        </h3>
+        <button
+          class="button is-small host-trust"
+          :class="{ 'is-loading': busy === 'host:' + group.host }"
+          @click="trustHost(group.host, !group.trusted)"
+        >
+          <span v-if="group.trusted" v-translate>Do not trust this site</span>
+          <span v-else v-translate>Trust this site</span>
+        </button>
+      </div>
+
+      <div v-if="group.uncheckable" class="notification is-info is-light is-size-7 mt-2 mb-2 host-uncheckable">
+        <p class="has-text-weight-semibold" v-translate>
+          This site cannot be checked automatically: it refuses the link checker.
+        </p>
+        <p v-if="group.trusted" v-translate>
+          The site is trusted: its links are taken as genuine (followed by the search engines), unless one of them is
+          said not to be the right page any more.
+        </p>
+        <p v-else v-translate>
+          The site is not trusted: its links are not followed by the search engines until checked by hand.
+        </p>
+        <p v-translate>
+          You can check a link by hand: open it, then say whether it still leads to the right page. A check by hand
+          counts for a year.
+        </p>
+      </div>
+
+      <div v-for="link of group.links" :key="link.url" class="box external-link-item mt-2">
+        <div class="is-flex is-justify-content-space-between is-align-items-start">
+          <div class="link-body">
+            <p class="is-size-7">
+              <span class="tag mr-2" :class="tagClass(link.status)">{{ statusLabel(link.status) }}</span>
+              <span v-if="detail(link)" class="has-text-grey mr-2">{{ detail(link) }}</span>
+              <span
+                v-if="link.review"
+                class="tag is-light"
+                :class="link.review === 'genuine' ? 'is-success' : 'is-danger'"
+              >
+                {{ reviewLabel(link.review) }}
+              </span>
+            </p>
+            <p v-if="link.reviewed_at" class="is-size-7 has-text-grey mt-1 reviewed-by">
+              {{ $gettext('Checked by hand:') }} {{ $dateUtils.toLocalizedString(link.reviewed_at, 'll') }}
+              <template v-if="link.reviewed_by?.name">· {{ link.reviewed_by.name }}</template>
+              <span v-if="link.hand_check_due" class="has-text-warning-dark">
+                · {{ $gettext('more than a year ago: to check again') }}
+              </span>
+            </p>
+            <p v-else-if="link.host_uncheckable" class="is-size-7 has-text-grey mt-1 reviewed-by" v-translate>
+              Never checked by hand
+            </p>
+            <p class="mt-1 url">
+              <a :href="link.url" target="_blank" rel="noopener noreferrer nofollow">{{ link.url }}</a>
+            </p>
+            <p v-if="link.final_url" class="is-size-7 url">
+              <span class="has-text-grey">→</span>
+              <a :href="link.final_url" target="_blank" rel="noopener noreferrer nofollow">{{ link.final_url }}</a>
+              <span v-if="link.permanent === false" class="has-text-grey temporary-redirection" v-translate>
+                (temporary redirection)
+              </span>
+            </p>
+            <div
+              v-if="confirming === link.url && link.final_url"
+              class="notification is-info is-light mt-2 replace-confirm"
+            >
+              <p v-translate>
+                The texts of the documents below get the new address. Each document gets a new version in your name.
+              </p>
+              <p class="is-size-7 mt-1 url">{{ link.url }} → {{ link.final_url }}</p>
+              <p
+                v-if="temporaryRedirection(link)"
+                class="is-size-7 mt-1 has-text-weight-semibold replace-temporary"
+                v-translate
+              >
+                The site redirects this link temporarily only: open the new address and replace only if it is the right
+                page.
+              </p>
+              <p class="is-size-7 mt-1">{{ $gettext('Documents to change:') }} {{ link.documents_count }}</p>
+              <div class="buttons are-small mt-2">
+                <button
+                  class="button is-info replace-confirm-button"
+                  :class="{ 'is-loading': busy === 'replace:' + link.url }"
+                  @click="replaceLink(link)"
+                  v-translate
+                >
+                  Replace
+                </button>
+                <button class="button replace-cancel" @click="confirming = null" v-translate>Cancel</button>
+              </div>
+            </div>
+            <p v-if="replaceErrors.get(link.url)" class="notification is-danger is-light is-size-7 mt-2 replace-error">
+              {{ replaceErrors.get(link.url) }}
+            </p>
+            <div
+              v-if="skippedBy.get(link.url)?.length"
+              class="notification is-warning is-light is-size-7 mt-2 replace-skipped"
+            >
+              <p v-translate>Not replaced in these texts, where the address is written otherwise: to change by hand.</p>
+              <ul>
+                <li v-for="skipped of skippedBy.get(link.url)" :key="skipped.document_id + skipped.lang">
+                  <router-link :to="skippedRoute(link, skipped)">{{ skippedTitle(link, skipped) }}</router-link>
+                  <span class="tag is-light ml-1">{{ skipped.lang }}</span>
+                </li>
+              </ul>
+            </div>
+            <p v-if="titleChanged(link)" class="is-size-7 mt-1">
+              <span class="has-text-grey">{{ $gettext('Title then:') }}</span> « {{ link.first_title }} »
+              <span class="has-text-grey">{{ $gettext('now:') }}</span> « {{ link.last_title }} »
+            </p>
+            <p v-else-if="link.last_title" class="is-size-7 mt-1">
+              <span class="has-text-grey">{{ $gettext('Title:') }}</span> « {{ link.last_title }} »
+            </p>
+            <p class="is-size-7 has-text-grey mt-1">
+              <template v-if="link.failures && link.first_failure_at">
+                {{ $gettext('Failures:') }} {{ link.failures }}, {{ $gettext('since') }}
+                {{ $dateUtils.toLocalizedString(link.first_failure_at, 'll') }} ·
+              </template>
+              <template v-if="link.last_checked_at">
+                {{ $gettext('Checked') }} {{ $dateUtils.timeAgo(link.last_checked_at) }}
+              </template>
+              <template v-else>{{ $gettext('Not checked yet') }}</template>
+              <template v-if="recheckPending(link)"> · {{ $gettext('to be checked again at the next run') }}</template>
+            </p>
+            <ul class="mt-2 documents">
+              <li v-for="doc of link.documents" :key="doc.document_id">
+                <icon-document :document-type="letterToDocumentType[doc.document_type]" fixed-width />
+                <router-link :to="documentRoute(doc.document_type, doc.document_id, doc.langs[0])">
+                  {{ titleOf(doc) }}
+                </router-link>
+                <span v-for="lang of doc.langs" :key="lang" class="tag is-light ml-1">{{ lang }}</span>
+              </li>
+              <li v-if="link.documents_count > link.documents.length" class="has-text-grey is-size-7">
+                {{ $gettext('and others:') }} {{ link.documents_count - link.documents.length }}
+              </li>
+            </ul>
+          </div>
+
+          <div class="buttons are-small is-flex-shrink-0 ml-3 is-flex-direction-column is-align-items-stretch">
+            <!-- a link checked by hand a year ago: confirmed again -->
+            <button
+              v-if="!link.review || link.hand_check_due"
+              class="button is-success is-light review-genuine"
+              :class="{ 'is-loading': busy === link.url }"
+              :title="$gettext('The link still leads to the right page')"
+              @click="review(link, 'genuine')"
+            >
+              <fa-icon icon="check" class="mr-1" /><span v-translate>Still the right page</span>
+            </button>
+            <p v-if="!link.review || link.hand_check_due" class="is-size-7 has-text-grey action-help" v-translate>
+              Followed, unless it fails
+            </p>
+            <template v-if="!link.review">
+              <button
+                class="button is-danger is-light review-gone"
+                :class="{ 'is-loading': busy === link.url }"
+                :title="$gettext('The page is gone, or the link leads to another page (a generic one...)')"
+                @click="review(link, 'gone')"
+              >
+                <fa-icon icon="xmark" class="mr-1" /><span v-translate>Not the right page any more</span>
+              </button>
+              <p class="is-size-7 has-text-grey action-help" v-translate>Never followed: to correct</p>
+              <button
+                class="button is-danger is-light review-taken-over"
+                :class="{ 'is-loading': busy === link.url }"
+                :title="$gettext('The domain was taken over: the link must be removed')"
+                @click="review(link, 'taken_over')"
+              >
+                <span v-translate>Taken over</span>
+              </button>
+              <p class="is-size-7 has-text-grey action-help" v-translate>Never followed: to remove</p>
+            </template>
+            <button
+              v-else
+              class="button review-undo"
+              :class="{ 'is-loading': busy === link.url }"
+              @click="review(link, null)"
+            >
+              <span v-translate>Undo the review</span>
+            </button>
+            <template v-if="link.replaceable && link.final_url">
+              <button
+                class="button is-info is-light replace"
+                :disabled="confirming === link.url"
+                :title="$gettext('Write the address the link leads to now in the texts')"
+                @click="askReplace(link)"
+              >
+                <fa-icon icon="pen" class="mr-1" /><span v-translate>Use the new address</span>
+              </button>
+              <p class="is-size-7 has-text-grey action-help" v-translate>
+                In the texts: a new version of each document
+              </p>
+            </template>
+            <button
+              class="button recheck"
+              :disabled="recheckPending(link)"
+              :class="{ 'is-loading': busy === 'recheck:' + link.url }"
+              @click="recheck(link)"
+            >
+              <fa-icon icon="rotate" class="mr-1" /><span v-translate>Check again</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div v-if="actionError" class="notification is-danger" v-translate>The change could not be saved.</div>
+    <div v-if="replaced" class="notification is-success is-light replaced">
+      <button class="delete" :aria-label="$gettext('Close')" @click="replaced = null" />
+      {{ $gettext('Address replaced, documents changed:') }} {{ replaced.documents }}
+      <p class="is-size-7 url">{{ replaced.url }} → {{ replaced.new_url }}</p>
+    </div>
+
+    <div class="has-text-centered mt-4">
+      <button
+        v-if="links.length < total"
+        class="button"
+        :class="{ 'is-loading': page.loading }"
+        @click="loadMore"
+        v-translate
+      >
+        More
+      </button>
+      <span v-else-if="page.loading" class="button is-loading is-white" />
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, reactive, ref, shallowRef } from 'vue';
+
+import { documentRoute, documentTitle, type ListedDocument } from './deleted-documents';
+
+import type { ApiData } from '@/js/apis/BaseApi';
+import c2c from '@/js/apis/c2c';
+import { apiErrors } from '@/js/apis/c2c/api-errors';
+import {
+  EXTERNAL_LINK_FILTERS,
+  type ExternalLink,
+  type ExternalLinkFilter,
+  type ExternalLinkReview,
+} from '@/js/apis/c2c/schemas';
+import { useGlobalProperties } from '@/js/composables/global-properties';
+import constants from '@/js/constants';
+
+const PAGE_SIZE = 30;
+
+// listed by default, as the API: the links that need a look
+const DEFAULT_STATUSES: ExternalLinkFilter[] = ['gone', 'dead', 'failing', 'parked', 'suspect', 'offsite'];
+
+// by what is to do: red, to correct or remove; yellow, to look at; blue, fine, the address could be updated; green,
+// fine; grey, nothing to do (or nothing the checker can tell)
+const STATUS_COLORS: Record<ExternalLinkFilter, string | null> = {
+  gone: 'is-danger',
+  dead: 'is-danger',
+  parked: 'is-danger',
+  failing: 'is-warning',
+  suspect: 'is-warning',
+  offsite: 'is-warning',
+  moved: 'is-info',
+  ok: 'is-success',
+  blocked: null,
+  unchecked: null,
+};
+
+/** A status filter: its color, solid when selected, light otherwise */
+function filterClass(status: ExternalLinkFilter): string {
+  const color = STATUS_COLORS[status];
+  if (statuses.value.includes(status)) {
+    return color ?? 'is-dark';
+  }
+  return color ? `${color} is-light` : '';
+}
+
+/** The tag of a status: its color, light (grey: none) */
+function tagClass(status: ExternalLinkFilter): string {
+  const color = STATUS_COLORS[status];
+  return color ? `${color} is-light` : 'is-light';
+}
+
+const { $gettext, $documentUtils } = useGlobalProperties();
+const { letterToDocumentType } = constants;
+
+const titleOf = (doc: ListedDocument) => documentTitle($documentUtils, doc);
+
+const statuses = ref<ExternalLinkFilter[]>([...DEFAULT_STATUSES]);
+const reviewed = ref(false);
+const host = ref<string | null>(null);
+// the search typed, and the one of the list
+const typed = ref('');
+const q = ref('');
+// the links to check by hand, whatever their status
+const hand = ref(false);
+const handChecks = ref(0);
+
+const links = ref<ExternalLink[]>([]);
+const total = ref(0);
+const counts = ref<Record<string, number>>({});
+// the query the list shows: an answer to an earlier one (filters changed meanwhile) is dropped
+let generation = 0;
+
+const page = shallowRef<ApiData>(load(0));
+
+// the action going on: a URL (review), 'recheck:' + URL, 'host:' + host, 'replace:' + URL
+const busy = ref<string | null>(null);
+const actionError = ref(false);
+// when a moderator asked to check a link again: the last check the server had then (its clock, not the browser's),
+// until the list shows another one
+const rechecked = reactive(new Map<string, string | null>());
+
+/** A check asked for and not shown yet */
+function recheckPending(link: ExternalLink): boolean {
+  return rechecked.has(link.url) && rechecked.get(link.url) === (link.last_checked_at ?? null);
+}
+
+/** The links of the page by site, in the order of the API (by host) */
+const groups = computed(() => {
+  const result: { host: string; trusted: boolean; uncheckable: boolean; links: ExternalLink[] }[] = [];
+  for (const link of links.value) {
+    const last = result[result.length - 1];
+    if (last?.host === link.host) {
+      last.links.push(link);
+    } else {
+      result.push({
+        host: link.host,
+        trusted: link.host_review === 'trusted',
+        uncheckable: !!link.host_uncheckable,
+        links: [link],
+      });
+    }
+  }
+  return result;
+});
+
+function statusLabel(status: ExternalLinkFilter): string {
+  switch (status) {
+    case 'gone':
+      return $gettext('Not the right page (by hand)');
+    case 'dead':
+      return $gettext('Dead');
+    case 'failing':
+      return $gettext('Failing');
+    case 'parked':
+      return $gettext('Domain for sale');
+    case 'suspect':
+      return $gettext('Changed page');
+    case 'offsite':
+      return $gettext('Redirected to another site');
+    case 'moved':
+      return $gettext('Moved');
+    case 'blocked':
+      return $gettext('Not checkable');
+    case 'ok':
+      return $gettext('OK');
+    default:
+      return $gettext('Not checked yet');
+  }
+}
+
+function statusHelp(status: ExternalLinkFilter): string {
+  switch (status) {
+    case 'gone':
+      return $gettext(
+        'Said by a moderator: the page is gone, or the link leads to another page now. Never followed, even of a trusted site. To correct in the texts.'
+      );
+    case 'dead':
+      return $gettext(
+        'Failed at least 3 times over 2 weeks, or no web address (a file of a computer, a malformed address). Not followed. Checked again every 3 months. To correct or remove in the texts.'
+      );
+    case 'failing':
+      return $gettext(
+        'Failed lately: page not found, no such domain, invalid certificate, sent to the home page or a login page, password asked... Not followed. Checked again every week: dead after 3 failures over 2 weeks, back to fine at the first good answer.'
+      );
+    case 'parked':
+      return $gettext(
+        'The domain is for sale, or parked. Never followed, even reviewed or of a trusted site. To remove, or to say taken over.'
+      );
+    case 'suspect':
+      return $gettext(
+        'The title of the page changed completely since the link was first checked, or looks like spam. Not followed. To open: still the right page, or not.'
+      );
+    case 'offsite':
+      return $gettext(
+        'Redirected to another site. Followed only once said still the right page, or of a trusted site. To open.'
+      );
+    case 'moved':
+      return $gettext(
+        'Redirected to another page of the same site, or to the same page on a new domain. Followed. The address could be updated in the texts.'
+      );
+    case 'blocked':
+      return $gettext(
+        'The site forbids the link checkers (robots.txt): never asked. Followed only once said still the right page, or of a trusted site.'
+      );
+    case 'ok':
+      return $gettext('Fine. Followed. Checked again every month.');
+    default:
+      return $gettext(
+        'Not checked yet, or the site gave only answers telling nothing (refused, overloaded...). Followed only once said still the right page, or of a trusted site.'
+      );
+  }
+}
+
+/** Why it failed, or the HTTP status of the answer */
+function detail(link: ExternalLink): string | null {
+  switch (link.error) {
+    case 'dns':
+      return $gettext('No such domain');
+    case 'dns_temporary':
+      return $gettext('Domain not found for now');
+    case 'private':
+      return $gettext('Private address');
+    case 'tls':
+      return $gettext('Invalid certificate');
+    case 'tls_chain':
+      return $gettext('Incomplete certificate');
+    case 'refused':
+      return $gettext('Connection refused');
+    case 'connection':
+      return $gettext('Connection error');
+    case 'timeout':
+      return $gettext('No answer');
+    case 'too_many_redirects':
+      return $gettext('Too many redirections');
+    case 'port':
+      return $gettext('Unusual port');
+    case 'scheme':
+      return $gettext('Redirected out of the web');
+    case 'home':
+      return $gettext('Sent to the home page');
+    case 'login':
+      return link.http_status === 401 ? $gettext('Password required') : $gettext('Sent to a login page');
+    case 'closed':
+      return $gettext('Site closed by its host');
+    case 'local_file':
+      return $gettext('A file of a computer, not a web page');
+    case 'malformed':
+      return $gettext('Malformed address');
+    default:
+      return link.http_status && link.http_status !== 200 ? `HTTP ${link.http_status}` : null;
+  }
+}
+
+function reviewLabel(review: string): string {
+  switch (review) {
+    case 'genuine':
+      return $gettext('Reviewed genuine');
+    case 'gone':
+      return $gettext('Not the right page any more');
+    default:
+      return $gettext('Reviewed taken over');
+  }
+}
+
+/** A page whose title has nothing in common with the first one seen (suspect) */
+const titleChanged = (link: ExternalLink) =>
+  link.status === 'suspect' && !!link.first_title && !!link.last_title && link.first_title !== link.last_title;
+
+function filters() {
+  return {
+    statuses: statuses.value,
+    host: host.value ?? undefined,
+    reviewed: reviewed.value,
+    q: q.value || undefined,
+    hand: hand.value,
+  };
+}
+
+function load(offset: number): ApiData {
+  const asked = generation;
+  return c2c.moderator.getExternalLinks(offset, PAGE_SIZE, filters()).then((response) => {
+    if (asked !== generation) {
+      return;
+    }
+    const known = new Set(links.value.map((link) => link.url));
+    links.value.push(...response.data.links.filter((link) => !known.has(link.url)));
+    setCounts(response.data);
+  });
+}
+
+function setCounts(data: { total: number; counts: Record<string, number>; hand_checks?: number | null }) {
+  total.value = data.total;
+  counts.value = data.counts;
+  handChecks.value = data.hand_checks ?? 0;
+}
+
+/** The counts again, after a change made here: the list stays as it is (no jump to the top) */
+function refreshCounts() {
+  const asked = generation;
+  c2c.moderator.getExternalLinks(0, 1, filters()).then(
+    (response) => {
+      if (asked === generation) {
+        setCounts(response.data);
+      }
+    },
+    () => undefined
+  );
+}
+
+/** Whether a link changed here still belongs to the list, as the API filters it */
+function stillListed(link: ExternalLink): boolean {
+  if (hand.value) {
+    return !!link.hand_check_due;
+  }
+  const listed: ExternalLinkFilter = link.review === 'gone' ? 'gone' : link.status;
+  if (!statuses.value.includes(listed)) {
+    return false;
+  }
+  // a link a review or a trusted site does not credit is listed either way: dead, failing, parked, gone, and
+  // suspect (but reviewed genuine since)
+  const settled = link.review === 'genuine' || link.host_review === 'trusted';
+  const failed =
+    ['dead', 'failing', 'parked'].includes(link.status) ||
+    (link.status === 'suspect' && link.review !== 'genuine') ||
+    link.review === 'gone';
+  return reviewed.value ? settled : !settled || failed;
+}
+
+/** After a change: the links that left the list removed from it, the counts refreshed */
+function settle(changed: ExternalLink[]) {
+  const left = new Set(changed.filter((link) => !stillListed(link)).map((link) => link.url));
+  if (left.size) {
+    links.value = links.value.filter((link) => !left.has(link.url));
+    if (page.value.loading) {
+      // a page asked for before: its offset counted the rows removed, it could skip one; asked again
+      generation++;
+      page.value = load(links.value.length);
+    }
+  }
+  refreshCounts();
+}
+
+function reload() {
+  generation++;
+  links.value = [];
+  total.value = 0;
+  page.value = load(0);
+}
+
+function loadMore() {
+  page.value = load(links.value.length);
+}
+
+function search() {
+  q.value = typed.value.trim();
+  reload();
+}
+
+function toggleHand() {
+  hand.value = !hand.value;
+  reload();
+}
+
+function toggleStatus(status: ExternalLinkFilter) {
+  const selected = statuses.value.includes(status)
+    ? statuses.value.filter((s) => s !== status)
+    : [...statuses.value, status];
+  // none selected: the default ones (as the API)
+  statuses.value = selected.length ? selected : [...DEFAULT_STATUSES];
+  reload();
+}
+
+function setHost(value: string | null) {
+  host.value = value;
+  reload();
+}
+
+function act(key: string, action: () => ApiData, after: () => void) {
+  busy.value = key;
+  actionError.value = false;
+  action().then(
+    () => {
+      busy.value = null;
+      after();
+    },
+    () => {
+      busy.value = null;
+      actionError.value = true;
+    }
+  );
+}
+
+function review(link: ExternalLink, value: ExternalLinkReview | null) {
+  act(
+    link.url,
+    () => c2c.moderator.reviewExternalLink(link.url, value),
+    () => {
+      // the row shown now: the list may have been loaded again meanwhile
+      const shown = links.value.find((l) => l.url === link.url);
+      if (!shown) {
+        return;
+      }
+      shown.review = value;
+      shown.reviewed_at = value ? new Date().toISOString() : null;
+      shown.reviewed_by = null;
+      // a review is the check by hand; undone, a link of a site that cannot be checked is to check again
+      shown.hand_check_due = value === null && !!shown.host_uncheckable;
+      settle([shown]);
+    }
+  );
+}
+
+function trustHost(name: string, trusted: boolean) {
+  act(
+    'host:' + name,
+    () => c2c.moderator.reviewExternalHost(name, trusted ? 'trusted' : null),
+    () => {
+      const ofHost = links.value.filter((link) => link.host === name);
+      for (const link of ofHost) {
+        link.host_review = trusted ? 'trusted' : null;
+      }
+      settle(ofHost);
+    }
+  );
+}
+
+// the link whose replacement is asked, waiting for a confirmation
+const confirming = ref<string | null>(null);
+// why a replacement was refused, by link
+const replaceErrors = reactive(new Map<string, string>());
+// the texts that write the address otherwise (not replaced), by link
+const skippedBy = reactive(new Map<string, ReplaceSkipped[]>());
+// the last replacement done (its row left the list)
+const replaced = ref<{ url: string; new_url: string; documents: number } | null>(null);
+
+type ReplaceSkipped = { document_id: number; lang: string };
+
+/** Why the API refused to replace a link (its message), translated */
+function replaceError(error: unknown): string {
+  const description = apiErrors(error)[0]?.description;
+  switch (description) {
+    case 'the link is not redirected any more':
+      return $gettext('The link is not redirected any more.');
+    case 'the new address does not answer':
+      return $gettext('The new address does not answer.');
+    case 'the new address is not the page any more':
+      return $gettext('The link now leads to another page (a home page, a login page, another site...).');
+    case 'the new address cannot be written in a text':
+      return $gettext('The new address cannot be written in a text: change it by hand.');
+    case 'the link now leads to another address':
+      return $gettext('The link now leads to another address: check it again first.');
+    case 'the site refuses the link checker':
+      return $gettext('The site refuses the link checker: change the link by hand.');
+    case 'the site does not answer, try later':
+      return $gettext('The site does not answer: try later.');
+    default:
+      return $gettext('The change could not be saved.');
+  }
+}
+
+// the links whose temporary redirection the API reported (checked before it recorded whether it is)
+const temporaryLinks = reactive(new Set<string>());
+
+/** Whether the replacement of a link follows a temporary redirection (confirmed by the moderator) */
+function temporaryRedirection(link: ExternalLink): boolean {
+  return link.permanent === false || temporaryLinks.has(link.url);
+}
+
+function askReplace(link: ExternalLink) {
+  confirming.value = link.url;
+  replaceErrors.delete(link.url);
+}
+
+function replaceLink(link: ExternalLink) {
+  const newUrl = link.final_url;
+  if (!newUrl) {
+    return;
+  }
+  busy.value = 'replace:' + link.url;
+  replaceErrors.delete(link.url);
+  c2c.moderator.replaceExternalLink(link.url, newUrl, temporaryRedirection(link)).then(
+    ({ data }) => {
+      busy.value = null;
+      confirming.value = null;
+      replaced.value = { url: data.url, new_url: data.new_url, documents: data.documents.length };
+      if (data.skipped.length) {
+        // still linked by these texts: the row stays
+        skippedBy.set(link.url, data.skipped);
+        const shown = links.value.find((l) => l.url === link.url);
+        if (shown) {
+          shown.replaceable = false;
+        }
+        return;
+      }
+      links.value = links.value.filter((l) => l.url !== link.url);
+      refreshCounts();
+    },
+    (error: unknown) => {
+      busy.value = null;
+      if (
+        apiErrors(error)[0]?.description === 'the link is redirected temporarily only' &&
+        !temporaryRedirection(link)
+      ) {
+        // a temporary redirection: replaced once the moderator confirms it again, knowing it
+        temporaryLinks.add(link.url);
+        return;
+      }
+      confirming.value = null;
+      replaceErrors.set(link.url, replaceError(error));
+    }
+  );
+}
+
+function skippedDocument(link: ExternalLink, skipped: ReplaceSkipped) {
+  return link.documents.find((doc) => doc.document_id === skipped.document_id);
+}
+
+function skippedRoute(link: ExternalLink, skipped: ReplaceSkipped) {
+  const doc = skippedDocument(link, skipped);
+  return documentRoute(doc?.document_type ?? 'w', skipped.document_id, skipped.lang);
+}
+
+function skippedTitle(link: ExternalLink, skipped: ReplaceSkipped): string {
+  const doc = skippedDocument(link, skipped);
+  return doc ? titleOf(doc) : String(skipped.document_id);
+}
+
+function recheck(link: ExternalLink) {
+  act(
+    'recheck:' + link.url,
+    () => c2c.moderator.recheckExternalLink(link.url),
+    () => rechecked.set(link.url, link.last_checked_at ?? null)
+  );
+}
+</script>
+
+<style scoped>
+.action-help {
+  margin-top: -0.25rem;
+  margin-bottom: 0.5rem;
+  max-width: 14rem;
+}
+
+.url {
+  overflow-wrap: anywhere;
+}
+
+.link-body {
+  min-width: 0;
+}
+
+.documents {
+  list-style: none;
+}
+
+.host-header {
+  border-bottom: 1px solid var(--c2c-grey-lightest);
+  padding-bottom: 0.25rem;
+}
+
+/* a button that looks like the links */
+.host-name {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c2c-color-link);
+  font: inherit;
+  cursor: pointer;
+}
+</style>

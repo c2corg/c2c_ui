@@ -34,7 +34,7 @@
             :lang="lang!"
             :title="title"
           />
-          <social-network-sharing v-if="documentType != 'profile' && isNormalView" :document="document" />
+          <social-network-sharing v-if="isNormalView" :document="document" />
 
           <span :title="$gettext('Add images')" v-if="isEditable && documentType !== 'image'" @click="uploader?.show()">
             <fa-layers>

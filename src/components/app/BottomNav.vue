@@ -48,7 +48,6 @@ import { useGlobalProperties } from '@/js/composables/global-properties';
 import config from '@/js/config';
 import type { useForumNotificationsStore } from '@/stores/forum-notifications';
 import { useMobileMenuStore } from '@/stores/mobile-menu';
-import { useOutingQueueStore } from '@/stores/outing-queue';
 
 defineOptions({ name: 'BottomNav' });
 
@@ -71,7 +70,6 @@ const { $gettext, $user } = useGlobalProperties();
 const route = useRoute();
 const router = useRouter();
 
-const queue = useOutingQueueStore();
 const menu = useMobileMenuStore();
 
 // the unread forum notifications of the signed in user: the store that the navigation starts (Navigation.vue, mounted
@@ -125,8 +123,6 @@ const tabs = computed<Tab[]>(() =>
       icon: 'bookmark',
       to: { name: 'offline' },
       match: ['offline'],
-      badge: queue.pending.length,
-      badgeLabel: $gettext('Outings waiting for you to publish them:') + ' ' + queue.pending.length,
     },
     {
       key: 'forum',

@@ -41,6 +41,41 @@ describe('offline store', () => {
     expect(await only()).toMatchObject({ mode: 'online', data: null, downloadedAt: null, folderId: 'f1' });
   });
 
+  // as the API answers its author or a moderator
+  const xreport = (mode: store.SavedMode) => ({
+    type: 'xreport',
+    id: 7,
+    lang: 'fr',
+    data: { document_id: 7, event_type: 'stone_ice_fall', age: 34, gender: 'female', previous_injuries: 'no' },
+    title: 'Chute de pierres',
+    folderId: null,
+    mode,
+  });
+
+  it('keeps an incident report offline without the personal information of its author', async () => {
+    await store.saveDocument(xreport('offline'));
+
+    expect((await only()).data).toEqual({ document_id: 7, event_type: 'stone_ice_fall' });
+  });
+
+  it('removes the personal information of the incident reports saved before', async () => {
+    const { set } = await import('idb-keyval');
+    await store.saveDocument(route('offline'));
+    // as saved before: with it
+    await set(store.docKey('xreport', 7), { ...xreport('offline'), owners: [3], savedAt: 1, downloadedAt: 1 });
+
+    expect(await store.removePersonalData()).toBe(true);
+
+    const entries = await store.listDocuments();
+    expect(entries.find((entry) => entry.type === 'xreport')).toMatchObject({
+      data: { document_id: 7, event_type: 'stone_ice_fall' },
+      owners: [3],
+    });
+    expect(entries.find((entry) => entry.type === 'route')?.data).toEqual({ document_id: 12 });
+    // once only
+    expect(await store.removePersonalData()).toBe(false);
+  });
+
   it('keeps the documents of a deleted folder, without folder', async () => {
     await store.saveFolder({ id: 'f1', name: 'Mont Blanc', section: 'online' });
     await store.saveDocument({ ...route('online'), folderId: 'f1' });

@@ -137,3 +137,55 @@ describe('DfmAdSmall', () => {
     wrapper.unmount();
   });
 });
+
+describe('DfmAdLarge', () => {
+  const slot = () => document.getElementById('camptocamp_htad')!;
+
+  beforeEach(() => {
+    vi.mocked(watchAdSlot).mockReset();
+  });
+
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('gives its width back to the navigation bar while the slot has no ad, and stops watching it once removed', async () => {
+    const stopWatching = vi.fn();
+    vi.mocked(watchAdSlot).mockReturnValue(stopWatching);
+    const wrapper = await mountAt(DfmAdLarge);
+    expect(watchAdSlot).toHaveBeenCalledWith('camptocamp_htad', expect.any(Function));
+    const onRender = vi.mocked(watchAdSlot).mock.calls[0]![1];
+    expect(slot().classList).not.toContain('is-empty');
+
+    onRender(false);
+    await flushPromises();
+    expect(slot().classList).toContain('is-empty');
+
+    // a refresh of the slot brings an ad
+    onRender(true);
+    await flushPromises();
+    expect(slot().classList).not.toContain('is-empty');
+
+    wrapper.unmount();
+    expect(stopWatching).toHaveBeenCalledOnce();
+  });
+
+  it('leaves the width again on the next page, after a page without ad, and watches its new slot', async () => {
+    const stopWatching = vi.fn();
+    vi.mocked(watchAdSlot).mockReturnValue(stopWatching);
+    const wrapper = await mountAt(DfmAdLarge);
+    const onRender = vi.mocked(watchAdSlot).mock.calls[0]![1];
+
+    onRender(false);
+    await flushPromises();
+    expect(slot().classList).toContain('is-empty');
+
+    await wrapper.router.push('/routes/2');
+    await flushPromises();
+    expect(slot().classList).not.toContain('is-empty');
+    expect(stopWatching).toHaveBeenCalledOnce();
+    expect(watchAdSlot).toHaveBeenCalledTimes(2);
+
+    wrapper.unmount();
+  });
+});

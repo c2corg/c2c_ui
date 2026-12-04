@@ -28,7 +28,9 @@
     <div class="columns">
       <div class="column is-3">
         <a href="https://outdoorvision.fr/" rel="noreferrer noopener">
-          <img src="@/assets/img/outdoorvision.svg" loading="lazy" />
+          <!-- the logo of the French Republic is black text, and a white Marianne: white text on the dark theme -->
+          <img src="@/assets/img/outdoorvision.svg" class="outdoorvision-light" loading="lazy" />
+          <img src="@/assets/img/outdoorvision-dark.svg" class="outdoorvision-dark" loading="lazy" />
         </a>
       </div>
       <div class="column is-9">
@@ -53,10 +55,14 @@
     <h2 class="title is-2" v-translate>Last activities</h2>
     <template v-if="activities.length">
       <div v-for="activity in activities" :key="activity.id">
-        {{ $dateUtils.toTechnicalString(activity.date) }}&hairsp;&bull;&hairsp;<template v-if="activity.name"
+        {{ $dateUtils.toTechnicalString(ownWallClock(activity.date)) }}&hairsp;&bull;&hairsp;<template
+          v-if="activity.name"
           >{{ activity.name }}&hairsp;&bull;&hairsp;</template
-        >{{ activity.type[$user.lang] }}&hairsp;&bull;&hairsp;{{ $gettext(activity.vendor)
-        }}<template v-if="activity.duration"
+        >{{ activity.type[$user.lang] }}&hairsp;&bull;&hairsp;{{ activity.vendors
+        }}<template v-if="activity.deviceName"
+          >&#32;(<span :title="activity.fullDeviceName">{{ activity.deviceName }}</span
+          >)</template
+        ><template v-if="activity.duration"
           >&hairsp;&bull;&hairsp;<span role="img" :title="$gettext('Duration')" :aria-label="$gettext('Duration')"
             ><fa-icon :icon="['far', 'clock']" /></span
           >&hairsp;<span v-html="activity.duration"></span></template
@@ -82,9 +88,11 @@ import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import ApplicationCard from '@/components/tracking/ApplicationCard.vue';
+import { activityDevice, activitySources } from '@/components/tracking/activity-device';
 import trackingService, { type Activity, type Status, type Vendor } from '@/js/apis/tracking-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import config from '@/js/config';
+import { ownWallClock } from '@/js/time-zone';
 import { toast } from '@/js/toast';
 import { forgetReturnUrl, oauthStart, rememberReturnUrl, usesRelay } from '@/js/trackers-oauth-relay';
 
@@ -95,6 +103,8 @@ type ShownActivity = Omit<Activity, 'duration' | 'length' | 'heightDiffUp'> & {
   duration?: number | string;
   length?: number | string;
   heightDiffUp?: number | string;
+  vendors: string;
+  fullDeviceName?: string;
 };
 
 const route = useRoute();
@@ -190,6 +200,7 @@ function load() {
     // $gettext('auth-denied', 'tracking')
     // $gettext('unsufficient-scopes', 'tracking')
     // $gettext('setup-failed', 'tracking')
+    // $gettext('already-linked', 'tracking')
     // $gettext('unknown', 'tracking')
     toast({ message: $gettext(String(error), 'tracking'), type: 'is-danger', position: 'center' });
   }
@@ -210,14 +221,22 @@ function loadActivities() {
       trackingService.getActivities($user.id!, $user.lang ?? undefined).then(
         ({ data }) => {
           activitiesLoading.value = false;
-          activities.value = data.slice(0, 5).map((activity) => ({
-            ...activity,
-            ...(activity.duration && { duration: $dateUtils.durationToTimeString(activity.duration) }),
-            ...(activity.heightDiffUp && {
-              heightDiffUp: $documentUtils.heightDiffUpWithUnit(activity.heightDiffUp),
-            }),
-            ...(activity.length && { length: $documentUtils.lengthWithUnit(activity.length) }),
-          }));
+          activities.value = data.slice(0, 5).map((activity) => {
+            // a grouped activity: every vendor, Strava first, then the device once
+            const sources = activitySources(activity);
+            const device = activityDevice(sources, $gettext);
+            return {
+              ...activity,
+              vendors: sources.map(({ vendor }) => $gettext(vendor)).join(', '),
+              deviceName: device.name,
+              fullDeviceName: device.fullName,
+              ...(activity.duration && { duration: $dateUtils.durationToTimeString(activity.duration) }),
+              ...(activity.heightDiffUp && {
+                heightDiffUp: $documentUtils.heightDiffUpWithUnit(activity.heightDiffUp),
+              }),
+              ...(activity.length && { length: $documentUtils.lengthWithUnit(activity.length) }),
+            };
+          });
         },
         () => {
           activitiesLoading.value = false;
@@ -273,6 +292,18 @@ onMounted(load);
 </script>
 
 <style scoped>
+.outdoorvision-dark {
+  display: none;
+}
+
+html[data-theme='dark'] .outdoorvision-light {
+  display: none;
+}
+
+html[data-theme='dark'] .outdoorvision-dark {
+  display: inline;
+}
+
 .title.is-2 {
   border-bottom: 1px solid var(--c2c-grey-lighter);
 }

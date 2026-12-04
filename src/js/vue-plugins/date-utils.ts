@@ -3,7 +3,11 @@ import customParseFormat from 'dayjs/plugin/customParseFormat';
 import localeData from 'dayjs/plugin/localeData';
 import localizedFormat from 'dayjs/plugin/localizedFormat';
 import relativeTime from 'dayjs/plugin/relativeTime';
+import timezone from 'dayjs/plugin/timezone';
+import utc from 'dayjs/plugin/utc';
 import type { App } from 'vue';
+
+import { offsetLabel } from '@/js/time-zone';
 import 'dayjs/locale/ca';
 import 'dayjs/locale/es';
 import 'dayjs/locale/eu';
@@ -19,6 +23,8 @@ dayjs.extend(customParseFormat);
 dayjs.extend(localeData);
 dayjs.extend(localizedFormat);
 dayjs.extend(relativeTime);
+dayjs.extend(utc);
+dayjs.extend(timezone);
 
 const locales: Record<string, string> = {
   ca: 'ca',
@@ -128,6 +134,19 @@ const dateUtils = (app: App) => {
         }
       }
       return dayjs(arg).locale(current()).format(formatString);
+    },
+
+    /**
+     * The date in the time zone of the place of the document (an image shot in Canada, read in France), followed by its
+     * offset when it is not the local one at that date: "11 mars 2026 09:00 UTC−4". Local time without time zone.
+     */
+    toLocalizedStringAt(arg: ConfigType, formatString: string, timeZone: string | null) {
+      const date = dayjs(arg);
+      const offset = date.isValid() ? offsetLabel(date.toDate(), languageOf(app).current ?? 'en', timeZone) : null;
+      if (!offset) {
+        return this.toLocalizedString(arg, formatString);
+      }
+      return `${date.tz(timeZone!).locale(current()).format(formatString)} ${offset}`;
     },
 
     // "5–7 oct. 2026", "28 sept. – 2 oct. 2026": an en dash, without spaces between two days of the same month

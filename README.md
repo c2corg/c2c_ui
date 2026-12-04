@@ -1,18 +1,21 @@
 # [camptocamp.org](https://www.camptocamp.org)
 
-[![GitHub license](https://img.shields.io/github/license/c2corg/c2c_ui.svg)](https://github.com/c2corg/c2c_ui/blob/master/LICENSE) ![Continuous integration](https://github.com/c2corg/c2c_ui/workflows/Continuous%20integration/badge.svg?branch=master) ![Github Code scanning](https://github.com/c2corg/c2c_ui/workflows/Github%20Code%20scanning/badge.svg?branch=master) [![Codacy Badge](https://app.codacy.com/project/badge/Grade/659b18a55fcd4f638fa36c4aa2976de8)](https://www.codacy.com/gh/c2corg/c2c_ui/dashboard?utm_source=github.com&utm_medium=referral&utm_content=c2corg/c2c_ui&utm_campaign=Badge_Grade)
+[![GitHub license](https://img.shields.io/github/license/c2corg/c2c_ui.svg)](https://github.com/c2corg/c2c_ui/blob/master/LICENSE)
+![Continuous integration](https://github.com/c2corg/c2c_ui/workflows/Continuous%20integration/badge.svg?branch=master)
+![Github Code scanning](https://github.com/c2corg/c2c_ui/workflows/Github%20Code%20scanning/badge.svg?branch=master)
+[![Codacy Badge](https://app.codacy.com/project/badge/Grade/659b18a55fcd4f638fa36c4aa2976de8)](https://www.codacy.com/gh/c2corg/c2c_ui/dashboard?utm_source=github.com&utm_medium=referral&utm_content=c2corg/c2c_ui&utm_campaign=Badge_Grade)
 
 ## Architecture
 
 This is the Vue3-based responsive web frontend of camptocamp.
 
-_(Click for the interactive version)_
+Click a diagram for its interactive version.
 
-#### Frontend (c2c_ui)
+### Frontend (c2c_ui)
 
 [![Frontend (c2c_ui)](docs/architecture/frontend.png)](https://c2corg.github.io/v6_api/architecture/frontend.html)
 
-#### Local development
+### Local development
 
 [![Local development](docs/architecture/local-dev.png)](https://c2corg.github.io/v6_api/architecture/local-dev.html)
 
@@ -41,7 +44,7 @@ npm run serve
 ⚠️ The dev server starts on the **production** backend. To use a local API ([v6_api](https://github.com/c2corg/v6_api),
 on `http://localhost:6543`, whose dev configuration allows this origin): `C2C_BACKEND=localhost npm run serve`.
 
-The backend (`prod`, `preprod`, `demo`, `localhost`), by precedence:
+The backend (`prod`, `preprod`, `localhost`), by precedence:
 
 1. `?backend=<name>` in the URL (also what the backend selector of the navigation bar does);
 2. the one chosen earlier **in this tab** (session storage: other tabs keep theirs; GitHub Pages previews opened in the
@@ -58,7 +61,7 @@ can serve any backend. Variables that are not set keep the production urls.
 
 | Variable                 | Meaning                                                                                |
 | ------------------------ | -------------------------------------------------------------------------------------- |
-| `C2C_BACKEND`            | A backend known to the build (`prod`, `demo`)                                          |
+| `C2C_BACKEND`            | A backend known to the build (`prod`, `preprod`, `localhost`)                          |
 | `C2C_API_URL`            | API, e.g. `https://api.example.org`                                                    |
 | `C2C_MEDIA_URL`          | Media (images) storage                                                                 |
 | `C2C_IMAGE_BACKEND_URL`  | Image upload backend                                                                   |
@@ -103,8 +106,13 @@ pas quelque chose qu'un commit peut faire) :
 2. "Required reviewers" → ajouter les mainteneurs habilités à approuver une
    preview (l'équipe qui merge d'habitude sur ce repo).
 3. Ne rien configurer sur l'environnement `github-pages-deploy` (utilisé pour
-   les push sur `master`/tags, donc du code déjà relu au moment du merge —
+   les push sur `master`, donc du code déjà relu au moment du merge —
    pas de friction supplémentaire à ajouter là).
+
+Les tags (releases) ne sont pas publiés : rien ne supprimait leur dossier, et
+un par release a fait dépasser au site la limite de 1 Go de GitHub Pages, ce
+qui faisait échouer ses déploiements. Les previews d'une PR sont supprimées à
+sa fermeture (`.github/workflows/gh-pages-cleanup.yml`).
 
 Sans cette étape, GitHub crée l'environnement `pr-preview` sans aucune règle
 de protection au premier run et le déploiement continue de partir sans

@@ -27,8 +27,12 @@
 
     <!-- keep router view in last -->
     <div class="page-content is-block-print">
-      <!-- without a network: what still opens -->
-      <div v-if="!offline.online && !offlineBannerClosed" class="offline-banner no-print" role="status">
+      <!-- without a network: what still opens. Not over the ski game, reached from there -->
+      <div
+        v-if="!offline.online && !offlineBannerClosed && route.name !== 'schuss'"
+        class="offline-banner no-print"
+        role="status"
+      >
         <router-link :to="{ name: 'offline' }">
           <fa-icon icon="plug" />&nbsp;{{ $gettext('Offline: open Favourites') }}
         </router-link>
@@ -46,13 +50,15 @@
     <template v-if="appSettings.isMobileShell">
       <bottom-nav />
       <onboarding-tour />
-      <pull-to-refresh />
+      <!-- the browser has its own; the installed app has none -->
+      <pull-to-refresh v-if="standalone" />
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 
 import AlertWindow from './components/alert-window/AlertWindow.vue';
 import BottomNav from './components/app/BottomNav.vue';
@@ -73,7 +79,9 @@ import { useGlobalProperties } from '@/js/composables/global-properties';
 import { useHasTopAd, useIsHomePage } from '@/js/composables/home-page';
 import { useSideMenuCanPin, useSideMenuPinned } from '@/js/composables/side-menu';
 import { imageViewerRequested } from '@/js/vue-plugins/image-viewer';
+import { isStandalone } from '@/pwa/install';
 import { remind, shouldRemind } from '@/pwa/offline-reminder';
+import { keepSchussOffline } from '@/pwa/schuss-offline';
 import { useAppSettingsStore } from '@/stores/app-settings';
 import { useFavouritesStore } from '@/stores/favourites';
 import { useOfflineStore } from '@/stores/offline';
@@ -94,7 +102,9 @@ const sideMenuCanPin = useSideMenuCanPin();
 const sideMenuKeptOpen = computed(() => sideMenuCanPin.value && homePage.value);
 
 const appSettings = useAppSettingsStore();
+const standalone = isStandalone();
 
+const route = useRoute();
 const offline = useOfflineStore();
 // started at once: a logged in user's favourites of the device are sent to the account, the changes made without a
 // network too
@@ -108,6 +118,21 @@ watch(
       offlineBannerClosed.value = false;
     }
   }
+);
+
+// phones: the game for the hut (src/pwa/schuss-offline.ts), kept for offline once online. Not on wide screens, where
+// it is only at /schuss
+let schussKept = false;
+watch(
+  () => appSettings.isMobileShell && offline.online,
+  (online) => {
+    if (online && !schussKept) {
+      schussKept = true;
+      // after the page, not before
+      setTimeout(() => void keepSchussOffline().catch(() => (schussKept = false)), 5000);
+    }
+  },
+  { immediate: true }
 );
 
 // once a day, online: the offline topos to download again (incomplete or old), before leaving
@@ -261,6 +286,40 @@ button.dropdown-item {
   }
 }
 
+/* in a window too low for it (a phone held sideways), the page scrolls: the part that fills the window takes its height
+   under the navigation instead of what the headers leave, a strip of a few lines */
+@media screen and (--c2c-short-window) {
+  #app:has(.fills-window) {
+    height: auto;
+
+    .page-content,
+    .page-content :has(.fills-window) {
+      flex: none;
+    }
+  }
+
+  .fills-window {
+    flex: none;
+    height: calc(100dvh - var(--c2c-header-height));
+  }
+}
+
+@media screen and (--c2c-min-tablet) and (--c2c-short-window) {
+  #app:has(.fills-window-from-tablet) {
+    height: auto;
+
+    .page-content,
+    .page-content :has(.fills-window-from-tablet) {
+      flex: none;
+    }
+  }
+
+  .fills-window-from-tablet {
+    flex: none;
+    height: calc(100dvh - var(--c2c-header-height));
+  }
+}
+
 /* without the ad under the navigation, which leaves its room (.top-bar-room below), the page leaves it */
 .no-top-ad .page-content,
 .nav-dfm .page-content {
@@ -360,8 +419,6 @@ html[data-shell='mobile'] {
   /* their offsets (listing header, pinned map) follow our top bar, whose height does not follow the text size */
   --c2c-navbar-height: var(--app-top-bar-height);
   --c2c-bottom-bar-height: var(--app-bottom-bar-height);
-  /* pulling the top of the page refreshes what it shows (PullToRefresh.vue), not the whole page as the browser would */
-  overscroll-behavior-y: contain;
 
   .side-menu,
   .navigation {
@@ -444,13 +501,14 @@ html[data-theme='dark'] {
     background: var(--app-dark-surface-hover);
     color: var(--app-dark-text-strong);
   }
+  /* the links to other sites (.external-link, "Go to website" of the activity trackers) stay links: blue */
   .card div,
   .card p,
   .card span,
   .card
-    a:not(.button):not(.tag):not(.has-text-primary):not(.has-text-info):not(.has-text-link):not(.has-text-success):not(
-      .has-text-warning
-    ):not(.has-text-danger) {
+    a:not(.button):not(.tag):not(.external-link):not(.has-text-primary):not(.has-text-info):not(.has-text-link):not(
+      .has-text-success
+    ):not(.has-text-warning):not(.has-text-danger) {
     color: var(--app-dark-text-strong);
   }
   .card .has-text-grey,

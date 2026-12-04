@@ -10,7 +10,7 @@ import { NavigationRoute, registerRoute } from 'workbox-routing';
 import { CacheFirst } from 'workbox-strategies';
 
 import { networkFirst } from '@/pwa/network-first';
-import { docKey, isOfflineEntry, type SavedEntry } from '@/pwa/offline-store';
+import { docKey, isOfflineEntry, type SavedEntry, withoutPersonal } from '@/pwa/offline-store';
 import { keptAsset } from '@/pwa/saved-assets';
 import { keepShell, SHELL_CACHE, shellKey } from '@/pwa/shell';
 
@@ -75,14 +75,19 @@ registerRoute(
       request,
       async () => {
         const entry = await saved();
+        // filtered here too: a copy saved before the personal fields were left out is cleaned at startup only
         return isOfflineEntry(entry)
-          ? new Response(JSON.stringify(entry.data), { headers: { 'Content-Type': 'application/json' } })
+          ? new Response(JSON.stringify(withoutPersonal(type, entry.data)), {
+              headers: { 'Content-Type': 'application/json' },
+            })
           : undefined;
       },
       async (response) => {
         const entry = await saved();
         if (isOfflineEntry(entry) && url.searchParams.get('cook') === entry.lang) {
-          await set(key, { ...entry, data: await response.json(), downloadedAt: Date.now() } satisfies SavedEntry);
+          // the API answers the personal fields to the author and the moderators: never kept offline
+          const data = withoutPersonal(type, await response.json());
+          await set(key, { ...entry, data, downloadedAt: Date.now() } satisfies SavedEntry);
         }
       }
     );

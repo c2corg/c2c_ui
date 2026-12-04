@@ -12,6 +12,7 @@
     "4": {
       "paragliding_ratings": "P4"
     },
+    "%{contests} are in memory of %{sophie}, who represents both all the friends who have died in the mountains (see also %{tribute}) and all those who keep Camptocamp alive.": "%{contests} проводятся в память о %{sophie}, которая олицетворяет одновременно всех друзей, погибших в горах (см. также %{tribute}), и всех, кто поддерживает жизнь Camptocamp.",
     "(MRD), you do not have to enter any parameters other than the danger level(s) given by the avalanche bulletin.": "(MRD), Вы должны ввести только уровень/уровни опасности из лавинной сводки",
     "(MRE), you can enter the sectors of the compass rose that are reported as critical in the avalanche bulletin.": "(MRE), Вы должны ввести сектора розы направлений критических согласно лавинной сводке",
     "(MRP), you can refine the hazard potential, set group size and any precautionary measures being considered.": "(MRP), Вы можете уточнить уровени потенциальной опасности с учетом размера группы и принятых предосторожностей",
@@ -66,6 +67,7 @@
     "5min": {
       "access_times": "5мин"
     },
+    "Above the point": "Выше точки",
     "Accident database": "База данных неудачных случаев",
     "Account": "Аккаунт",
     "Action": {
@@ -136,13 +138,17 @@
     "Child": "ребенок",
     "Choose file": "Выберите файл",
     "Clear": "стереть",
-    "Close": "закрыть",
+    "Close": {
+      "$$noContext": "закрыть",
+      "Map controls": "закрыть"
+    },
     "Collapse": "Свернуть",
     "Comments": "комментарии",
     "Comments are disabled.": "комментарии отключены",
     "Communication of the individual objectives and expectations, the thoughts and observations during the outing, discussions on new strategies, the way the group conducted itself and divided responsibilities, was the group used to working together, core aspirations, etc.": "Обмен целями , ожиданиями, наблюдениями, соображениями членов группы во время мероприятия. Обсуждение новых стратегий, разделение ответственностей, слаженно ли группа функционирует итп.",
     "Compare selected versions": "Сравнить с выбранной версией",
     "Compute risk": "Вычислить уровень риска",
+    "Computing the panorama": "Вычисление панорамы",
     "Conditions": "Состояние",
     "Configure activity trackers": "Настроить трекер активности",
     "Configure cookies": "Настроить cookies",
@@ -167,6 +173,7 @@
     "Danger level": "Уровень опасности",
     "Danger level from the avalanche bulletin applies to all orientations. The compass rose distinguishes the most critical sectors presenting an increased risk.": "Уровень опасности из лавинного бюллетеня распространяется на любую ориентацию. Роза ветров определяет наиболее важные сектора, представляющие повышенный риск.",
     "Data like orientation, rock type, route type (such as return trip or loop) and route configuration type (such as ridge or gully).": "Технические данные, такие как ориентация, тип скал или общая конфигурация маршрута (гребень, кулуар, стена)",
+    "Day": "День",
     "Delete": {
       "$$noContext": "Удалить",
       "yeti": "Удалить"
@@ -188,6 +195,8 @@
     "Details of the actual outing and the incident. If you have already written up your outing, you only need to describe the incident, then link it to your outing report (after first uploading it)": "Опишите ваш выход и происшествие/несчастный случай. Если вы уже создали описание выхода, то можете описать лишь происшествие, а затем связать этот отчет с выходом (после его загрузки).",
     "Details on participants and event context": "Подробная информация об участниках и контексте вашего мероприятия.",
     "Different high/low danger?": "Уровень опасности наверху/внизу разнится?",
+    "Direction": "Направление",
+    "Distance": "Расстояние",
     "Do you really want to leave? you have unsaved changes!": "Вы действительно хотите выйти? У вас есть несохраненные данные!",
     "Donate": "Внести пожертвование для Camptocamp",
     "Drop images here or click to upload": "Перетащите изображения сюда, или кликните чтобы выбрать их\nДанные изображения буду распространяться под лицензией <a href=\"https://www.camptocamp.org/articles/106728\">Creative Commons</a>.\nЕсли вы не являетесь автором изображения, вы не можете загрузить его, если автор не дал свое согласие на его выпуск под соответствующей лицензией Creative-Commons.\nИзображения размером свыше двух 2 Мб будут сжаты перед отправкой.",
@@ -203,9 +212,18 @@
     "Expand": "Развернуть ",
     "Export to CSV": "Экспортировать в CSV",
     "Fauna protection areas": "Зоны заповедника",
+    "Faune / Flore": {
+      "Sophie picture context": "Фауна / Флора"
+    },
+    "Faune / Flore / Inclassable": {
+      "Sophie picture context": "Фауна / Флора / Разное"
+    },
     "Feel free to edit it.": "Отредактировать",
     "Filter on map extent": "Ограничить поиск видимой картой",
     "Filter results": "Фильтровать результаты",
+    "Follow the track": {
+      "Map controls": "Следовать за треком"
+    },
     "Forgot password?": "забыли пароль ?",
     "Forum": "Форум",
     "Forum username": "Имя ползователи на форуме",
@@ -244,6 +262,7 @@
     "Image could not be processed": "Изображение не может быт обработано",
     "Image count": "Количество изображений",
     "Improve our understanding of risks": "Улучшить наше понимание рисков",
+    "In progress": "В процессе",
     "Incidents and accidents": "Происшествия и несчастные случаи",
     "Information about the terrain, like elevations, lengths...": "Данные о местности, такие как высоты, протяженность",
     "Information on the location of the incident. Mark the location on the map above, even if you cannot do very accurately, (in which case give more details here). After completing the report, you can associate it to a route, a climbing site or an outing.": "Информация о месте происшествия. Укажите место на карте ниже, даже если вы не можете сделать это точно (в этом случае дайте больше деталей). После заполнения отчета вы сможете привязать его к маршруту, сайту или выходу.",
@@ -277,7 +296,6 @@
     },
     "Longitude": "Долгота",
     "Low danger level from the avalanche bulletin": "Нижний уровень опасности из лавинного бюллетеня",
-    "Mail has been sent": "отправленное сообщение",
     "Main information about the route, such as title, activity, GPS, and waypoint (which mountain, place).": "Основная информация о маршруте: название, способ прохождения, общая локализация, GPS",
     "Make profile page public": "Сделать мой профайл публичным",
     "Map filter off": "Выключить фильтр карты",
@@ -290,11 +308,16 @@
     "Methods": "Способы",
     "Misc data about the waypoint": "Различные данные о путевых точках",
     "Miscs": "Разное",
+    "Mobilité douce": {
+      "Sophie picture context": "Экологичный транспорт"
+    },
     "Modified the": {
       "modification date": "Изменён"
     },
     "More info": "Подробнее",
     "More routes are available. You can move the map, specify the name or set an activity to filter them out.": "Доступны другие маршруты. Вы можете переместить карту, ввести имя или выбрать вид активности для их отображения.",
+    "Move the map to put the point under the cross": "Передвиньте карту, чтобы поместить точку под крестик",
+    "Move the point": "Переместить точку",
     "Multi-criteria search": "Многокритериальный поиск",
     "My account": "мой аккаунт",
     "My changes": "мои вклады",
@@ -314,31 +337,38 @@
     "No result found": "Результат не найден",
     "No route right now": "В данный момент маршрут не найден",
     "No selected hazard potential. Set danger level first.": "Уровень опасности не выбран. Сначала введите уровень опасности.",
+    "No sun": "Нет солнца",
     "NoDerivatives — If you remix, transform, or build upon the material, you may not distribute the modified material.": "«Без производных» —  Если вы делаете ремиксы, трансформируете или дополняете материал, то вы не имеете права распространять измененный материал.",
     "NonCommercial — You may not use the material for commercial purposes.": "Некоммерческий — вы не можете использовать материал в коммерческих целях.",
     "Note that comments have to be transferred manually in Discourse before merging.": "Комментарии должны быть вручную загружены в Discourse перед слиянием документов.",
     "Numbers": "данные",
     "On a drawn line": "На линии",
-    "Only document less than 24h old can be deleted": {
-      "API message": "Документ не может быть удален по прошествии 24 часов. Обратитесь к модератору если это необходимо."
-    },
     "Ooops": "ойй",
     "Open fields to deeply explain the event circumstances.": "Поле, чтобы подробнее описать событие в свободной форме.",
     "Open fields to detail the picture's context": "Поле для детализации содержимого изображения в свободной форме",
     "Open in a new tab": "Открыть на новой вкладке",
+    "Open its page": "Открыть страницу",
     "Ordered list": "Сортированный список",
     "Orientations": "Ориентации",
     "Oups! Something went wrong with forum. Here is the message :": "Ох! Что-то пошло не так с форумом. Сообщение об ошибке:",
     "Oups! something went wrong...": "Ой! Что-то пошло не так...",
     "Our website uses cookies provided by ourselves and third parties. Some cookies are necessary for the website, while you can adjust others at any time, in particular those that allow us to understand the performance of our website and to tailor the advertising you see. You can accept or reject all, or": "Наш веб-сайт использует файлы cookie, предоставленные нами и третьими сторонами. Некоторые файлы cookie необходимы для работы веб-сайта, в то время как настройки других могут быть изменены вами в любое время, особенно тех, которые позволяют нам оценить производительность нашего веб-сайта и адаптировать показываемую вам рекламу. Вы можете принять или отклонить их все или",
     "Page not found": "Страница не найдена",
+    "Panorama": {
+      "Map controls": "Панорама"
+    },
     "Paragliding outings": "Выход с парапланом",
     "Parameters of the Digital Camera": "Параметры цифровой камеры",
     "Parent": "Родитель",
     "Participants and context": "Участники и контекст",
+    "Pass": "Перевал",
     "Password": "Пароль",
     "Password too short": {
       "API message": "Слишком короткий пароль"
+    },
+    "Pause": {
+      "$$noContext": "Пауза",
+      "Map controls": "Пауза"
     },
     "Paysage": {
       "Sophie picture context": "Пейзаж"
@@ -353,6 +383,12 @@
     "Personal feed on": "Личная лента включена",
     "Personal informations": "Персональная информация",
     "Pitch description tag": "Тэг описания питча",
+    "Play": {
+      "Map controls": "Воспроизвести"
+    },
+    "Play the track": {
+      "Map controls": "Воспроизвести трек"
+    },
     "Please describe your technical and experience level related to the chosen goal, your level of fitness, prior tiredness accumulated, acclimatization if in altitude, etc.": "Опишите свой технический уровень и опыт в отношении выбранной цели, ваше физическое состояние, усталость, накопленную перед  выходом, уровень акклиматизации, etc",
     "Please move the map, or change the route's name.": "Переместите карту или поменяйте имя маршрута",
     "Please select a method before computing.": "Пожалуйста выберите метод расчета ",
@@ -364,12 +400,30 @@
     "Precise location of the event.": "Точная локализация события",
     "Press enter to select": "Нажмите \"Ввод\" чтобы выбрать",
     "Preview": "Предпросмотр",
+    "Prix Spécial du Jury": {
+      "Sophie picture context": "Специальный приз жюри"
+    },
+    "Prix de la Meilleure Photo": {
+      "Sophie picture context": "Приз за лучшую фотографию"
+    },
+    "Prix de la Participation au Topoguide": {
+      "Sophie picture context": "Приз за вклад в путеводитель"
+    },
+    "Prix du public": {
+      "Sophie picture context": "Приз зрителей"
+    },
     "Professional Reduction Method": "метод для профессионалов",
+    "Progress": {
+      "Map controls": "Прогресс"
+    },
     "Protect document": "Защитить документ",
     "Protection area:": "Охраняемая зона:",
     "Protection areas": "Охраняемые зоны",
     "Protection status": "Статус охраны",
     "Register": "записываться",
+    "Replay": {
+      "Map controls": "Повторить"
+    },
     "Rotate image left": "Поверните налево",
     "Rotate image right": "Поверните направо",
     "SERAC": "Серак",
@@ -377,14 +431,24 @@
     "Save": "Сохранить",
     "Search ...": "Поиск ...",
     "Search a document to associate...": "Искать документ, с которым надо ассоциировать",
+    "See from here": "Смотреть отсюда",
+    "See from my position": "Вид с моего местоположения",
     "See more results": "Показать больше результатов",
     "Service is inactive right now": "Сервис временно недоступен",
     "Settings": "настройки",
+    "Show on the map": "Показать на карте",
     "Skitouring gear": "снаряжение для скитуринга",
     "Small group = 2 to 4 people": "Небольшая группа - от 2 до 4 человек",
+    "Speed": {
+      "Map controls": "Скорость"
+    },
     "Statistics": "Статистика",
+    "Summit": "Вершина",
     "Target:": "Сохраняемый документ",
+    "The Sophie Picture Contests": "Фотоконкурсы имени Софи",
+    "The names of the summits could not be loaded": "Не удалось загрузить названия вершин",
     "The page you are looking for does not exist or is broken.": "Запрашиваемая вами страница отсутствует или не работает",
+    "The panorama could not be computed": "Не удалось вычислить панораму",
     "The “slope traveled frequently” factor is not taken into account by the application, as it is often difficult to ascertain when preparing for an outing.": "Фактор частоты прохождения склона не принят во внимание, приложением, так как его трудно оценить при подготовке маршрута",
     "There are sensitive areas on this route. Please refer to the map.": "Этот маршрутпроходит черея или находится близко с защищаемой прирдной зоной. Проконсультируйтесь с картой.",
     "This content is licensed under Creative Commons BY-NC-ND 3.0": "Данный контент распространяется под лицензией Creative Commons BY-NC-ND 3.0",
@@ -401,8 +465,19 @@
       "Map Controls": "Полноэкранная мода"
     },
     "Toggle fullscreen": "Переключиться в полноэкранный режим",
+    "Topoguide": {
+      "$$noContext": "Путеводитель",
+      "Sophie picture context": "Путеводитель"
+    },
+    "Topoguide - prix du jury": {
+      "Sophie picture context": "Путеводитель - приз жюри"
+    },
+    "Topoguide - prix du public": {
+      "Sophie picture context": "Путеводитель - приз зрителей"
+    },
     "Trace": "Линия маршрута",
     "Transport & road or PT access": "Проезд на автомобиле или общественном транспортею",
+    "Tribute to the departed contributors": "Памяти ушедших участников",
     "Types and styles": "Типы и стили",
     "URL": "ссылка",
     "Unblock account": "Разблокировать этого пользователя",
@@ -436,6 +511,7 @@
     "Zoom out": {
       "Map controls": "уменьшить"
     },
+    "Zoomed: click to go back to the whole view": "Увеличено: нажмите, чтобы вернуться к общему виду",
     "a new point on an existing line": "новый пункт на уже существующей линии",
     "access": {
       "$$noContext": "доступ к дороге / общественный транспорт",
@@ -647,7 +723,6 @@
     "configure your choices": "Параметры выбора",
     "contact": "контакт",
     "copyright": {
-      "$$noContext": "Авторское право",
       "image_types": "Авторское право"
     },
     "coros": "Coros",
@@ -814,7 +889,6 @@
     "key_needed": {
       "custodianship_types": "чтобы от крыть необходим ключ"
     },
-    "kilometers": "километры",
     "labande_global_rating": "Общий лыжный рейтинг",
     "labande_ski_rating": "Уточненный лыжный рейтинг",
     "lake": {
@@ -850,7 +924,6 @@
     "medium": {
       "quality_types": "cредний"
     },
-    "meters": "метр",
     "migmatite": {
       "rock_types": "мигматит"
     },

@@ -4,12 +4,24 @@ import {
   accountRemovalsPage,
   deletedDocumentDetails,
   deletedDocumentsPage,
+  dismissedDuplicates,
+  duplicateImagesPage,
+  externalHostReview,
+  externalLinkRecheck,
+  externalLinkReplace,
+  externalLinkReview,
+  externalLinksPage,
   imagesOfDeletion,
+  brokenEmbedsPage,
+  brokenLinksPage,
   orphanImagesPage,
   restoreResult,
+  unmergeResult,
   type AccountRemoval,
   type AccountRemovalReason,
   type AccountRemovalSide,
+  type ExternalLinkFilter,
+  type ExternalLinkReview,
 } from './schemas';
 import type { Api, DocumentId } from './types';
 
@@ -46,7 +58,7 @@ export default class ModeratorService {
   }
 
   /*
-   * Deleted documents, kept 29 days by the API to be restored
+   * Deleted documents and merges, kept 29 days by the API to be restored or undone
    */
   getDeletedDocuments(offset = 0, limit = 30, filters: DeletedDocumentsFilters = {}) {
     return this.api.getValidated('/documents/deleted', deletedDocumentsPage, {
@@ -67,12 +79,112 @@ export default class ModeratorService {
     return this.api.postValidated('/documents/deleted/' + id + '/restore', restoreResult, {});
   }
 
+  unmergeDocument(id: number) {
+    // $gettext('This merge was already undone', 'API message')
+    // $gettext('This merge was done too long ago', 'API message')
+    // $gettext('Unknown format of the merge', 'API message')
+    // $gettext('The target was deleted: restore it first', 'API message')
+    // $gettext('The source was deleted: restore it first', 'API message')
+    // $gettext('The target was merged since into another document: undo that first', 'API message')
+    // $gettext('The source no longer redirects to the target', 'API message')
+    return this.api.postValidated('/documents/merged/' + id + '/unmerge', unmergeResult, {});
+  }
+
   /*
    * Images linked to no document
    */
   getOrphanImages(offset = 0, limit = 30, imageType?: string) {
     return this.api.getValidated('/images/orphans', orphanImagesPage, {
       params: { offset, limit, image_type: imageType || undefined },
+    });
+  }
+
+  /*
+   * The images shown in the texts of documents ([img=ID]) that do not show: deleted, missing or not an image
+   */
+  getBrokenEmbeds(offset = 0, limit = 30) {
+    return this.api.getValidated('/images/broken-embeds', brokenEmbedsPage, { params: { offset, limit } });
+  }
+
+  /*
+   * The links in the texts of collaborative documents whose page does not show the document: deleted, missing, of
+   * another type, or of an unknown type
+   */
+  getBrokenLinks(offset = 0, limit = 30) {
+    return this.api.getValidated('/documents/broken-links', brokenLinksPage, { params: { offset, limit } });
+  }
+
+  /*
+   * The links to other sites of collaborative documents, as checked: by default the ones that need a look (gone,
+   * dead, failing, parked, suspect, offsite); `reviewed`: those reviewed genuine or of a trusted host instead;
+   * `hand`: those of the sites the checker cannot read, to check by hand
+   */
+  getExternalLinks(
+    offset = 0,
+    limit = 30,
+    {
+      statuses,
+      host,
+      reviewed,
+      q,
+      hand,
+    }: { statuses?: ExternalLinkFilter[]; host?: string; reviewed?: boolean; q?: string; hand?: boolean } = {}
+  ) {
+    return this.api.getValidated('/documents/external-links', externalLinksPage, {
+      params: {
+        offset,
+        limit,
+        status: statuses?.length ? statuses.join(',') : undefined,
+        host: host || undefined,
+        reviewed: reviewed || undefined,
+        // in the address (host included)
+        q: q || undefined,
+        // the links of the sites the checker cannot read, to check by hand (whatever their status)
+        hand: hand || undefined,
+      },
+    });
+  }
+
+  // null: no review any more
+  reviewExternalLink(url: string, review: ExternalLinkReview | null) {
+    return this.api.postValidated('/documents/external-links/review', externalLinkReview, { url, review });
+  }
+
+  // a trusted host: its links are genuine, even those its robots.txt keeps from being checked
+  reviewExternalHost(host: string, review: 'trusted' | null) {
+    return this.api.postValidated('/documents/external-links/review-host', externalHostReview, { host, review });
+  }
+
+  // checked again at the next run of the checker (every 10 minutes)
+  recheckExternalLink(url: string) {
+    return this.api.postValidated('/documents/external-links/recheck', externalLinkRecheck, { url });
+  }
+
+  // the link checked again first: replaced only if still redirected to newUrl, a page that answers, permanently
+  // unless temporary (a temporary redirection accepted by the moderator)
+  replaceExternalLink(url: string, newUrl: string, temporary = false) {
+    return this.api.postValidated('/documents/external-links/replace', externalLinkReplace, {
+      url,
+      new_url: newUrl,
+      temporary,
+    });
+  }
+
+  /*
+   * Images uploaded more than once: merged with POST /documents/merge, deleted, or dismissed
+   */
+  getDuplicateImages(offset = 0, limit = 30, sameDocument = false) {
+    return this.api.getValidated('/images/duplicates', duplicateImagesPage, {
+      params: { offset, limit, same_document: sameDocument || undefined },
+    });
+  }
+
+  // without `against`: all the images of `imageIds` are not copies of each other. With `against`: each image of
+  // `imageIds` is not a copy of those of `against`
+  dismissDuplicateImages(imageIds: DocumentId[], against?: DocumentId[]) {
+    return this.api.postValidated('/images/duplicates/dismiss', dismissedDuplicates, {
+      image_ids: imageIds,
+      ...(against ? { against } : {}),
     });
   }
 
@@ -175,6 +287,8 @@ export interface DeletedDocumentsFilters {
   deleted_by?: number;
   deleted_since?: string;
   deleted_until?: string;
+  // only the deletions, or only the merges
+  kind?: 'deleted' | 'merged';
 }
 
 // POST /users/removals: the API finds the forum accounts; an anonymization and a spam go to the closed account

@@ -148,6 +148,17 @@ describe('GpsFileUpload', () => {
     await vi.waitFor(() => expect(wrapper.emitted('click')).toEqual([['<gpx />']]));
     expect(input.element.value).toBe('');
   });
+
+  it('lets only GPS files be chosen, but any file on iOS, which has no file type for GPX', () => {
+    expect(mount(GpsFileUpload, { global }).find('input').attributes('accept')).toContain('.gpx');
+
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', platform: '' });
+    try {
+      expect(mount(GpsFileUpload, { global }).find('input').attributes('accept')).toBeUndefined();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
 
 describe('LayerButton', () => {

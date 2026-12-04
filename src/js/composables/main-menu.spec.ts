@@ -8,6 +8,10 @@ import { ApiData } from '@/js/apis/BaseApi';
 import { isForumModerator } from '@/stores/forum-role';
 import { clearModerationCount } from '@/stores/moderation-count';
 
+// the outing drafts of the device: none unless a test adds some
+const drafts = vi.hoisted(() => ({ pending: [] as unknown[] }));
+vi.mock('@/stores/outing-queue', () => ({ useOutingQueueStore: () => drafts }));
+
 const countAccountRemovals = vi.hoisted(() => vi.fn());
 vi.mock('@/js/apis/c2c', () => ({ default: { moderator: { countAccountRemovals } } }));
 countAccountRemovals.mockImplementation(
@@ -104,5 +108,35 @@ describe('the map in the main menu', () => {
   it('is the last section, before the moderation', () => {
     expect(keysFor({ isLogged: false }).menu.at(-1)).toBe('map');
     expect(keysFor({ isLogged: true, isModerator: true, id: 1 }).menu.slice(-2)).toEqual(['map', 'moderation']);
+  });
+});
+
+describe('the drafts in the user menu', () => {
+  afterEach(() => {
+    drafts.pending = [];
+  });
+
+  it('are only there when the device has drafts of the user, with their number', () => {
+    expect(keysFor({ isLogged: true, id: 1 }).account).not.toContain('drafts');
+
+    drafts.pending = [{ id: 'a' }, { id: 'b' }];
+    let link: { key: string; count?: number; to: unknown } | undefined;
+    mount(
+      defineComponent({
+        setup() {
+          link = useAccountLinks().value.find((l) => l.key === 'drafts');
+          return () => h('div');
+        },
+      }),
+      {
+        global: {
+          config: { globalProperties: { $gettext: (t: string) => t, $user: { isLogged: true, id: 1 } } as never },
+        },
+      }
+    );
+    expect(link).toMatchObject({ count: 2, to: { name: 'drafts' } });
+    // after My outings
+    const keys = keysFor({ isLogged: true, id: 1 }).account;
+    expect(keys.indexOf('drafts')).toBe(keys.indexOf('outings') + 1);
   });
 });

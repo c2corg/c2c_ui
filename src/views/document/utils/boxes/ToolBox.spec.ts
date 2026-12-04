@@ -31,7 +31,11 @@ const route = (): CookedDocument =>
     associations: { waypoints: [], waypoint_children: [] },
   });
 
-const mountToolBox = async (document: CookedDocument, stubs: Record<string, unknown> = {}) => {
+const mountToolBox = async (
+  document: CookedDocument,
+  stubs: Record<string, unknown> = {},
+  globals: Record<string, unknown> = {}
+) => {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [{ path: '/:pathMatch(.*)*', name: 'route', component: { render: () => h('div') } }],
@@ -61,9 +65,11 @@ const mountToolBox = async (document: CookedDocument, stubs: Record<string, unkn
         globalProperties: {
           $gettext: (text: string) => text,
           $filters: { uppercaseFirstLetter: (text: string) => text },
-          $documentUtils: { getDocumentType: () => 'route' },
+          $documentUtils: { getDocumentType: (type: string) => ({ o: 'outing', i: 'image' })[type] ?? 'route' },
           $language: { current: 'fr' },
           $user: { isLogged: true, isModerator: true, id: 1 },
+          $dateUtils: { toLocalizedString: (value: string) => value.slice(0, 10) },
+          ...globals,
         } as never,
       },
     },
@@ -91,6 +97,35 @@ describe('ToolBox', () => {
     await button(wrapper, label).trigger('click');
 
     expect(shown).toEqual([name]);
+  });
+
+  it('shows until when its author may delete an outing, then disables the button with why', async () => {
+    const author = { $user: { isLogged: true, isModerator: false, id: 7 } };
+    const outing = (createdAt: string, users = [{ document_id: 7 }]) =>
+      reactive({
+        ...route(),
+        type: 'o',
+        author: { user_id: 7, name: 'Lionel', created_at: createdAt },
+        associations: { users, routes: [] },
+      }) as unknown as CookedDocument;
+    const recent = new Date(Date.now() - 2 * 24 * 3600 * 1000);
+    const until = new Date(recent.getTime() + 30 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+
+    let deleteButton = button(await mountToolBox(outing(recent.toISOString()), {}, author), 'Delete this document');
+    expect(deleteButton.attributes('title')).toBe('Deletable until ' + until);
+    await deleteButton.trigger('click');
+    expect(shown).toEqual(['delete document']);
+
+    shown.length = 0;
+    deleteButton = button(await mountToolBox(outing('2026-01-01T00:00:00Z'), {}, author), 'Delete this document');
+    expect(deleteButton.attributes('title')).toBe('More than 30 days old');
+    expect(deleteButton.classes()).toContain('is-disabled');
+    await deleteButton.trigger('click');
+    expect(shown).toEqual([]);
+
+    const shared = outing(recent.toISOString(), [{ document_id: 7 }, { document_id: 8 }]);
+    deleteButton = button(await mountToolBox(shared, {}, author), 'Delete this document');
+    expect(deleteButton.attributes('title')).toBe('Other participants: unlink them first');
   });
 
   it('protects the document', async () => {
@@ -136,5 +171,54 @@ describe('ToolBox', () => {
       name: 'routes',
       query: { bbox: '720000,5740000,740000,5760000' },
     });
+  });
+
+  const image = (imageType: string, filename = '1764000000_123.jpg') =>
+    reactive({
+      ...route(),
+      type: 'i',
+      image_type: imageType,
+      filename,
+      creator: { user_id: 7, name: 'Lionel' },
+      associations: {},
+    }) as unknown as CookedDocument;
+  const user = (id: number, isModerator = false) => ({ $user: { isLogged: true, isModerator, id } });
+  const rotateButtons = (wrapper: Awaited<ReturnType<typeof mountToolBox>>) =>
+    ['Rotate image left', 'Rotate image right'].filter((label) => button(wrapper, label));
+
+  it.each([
+    ['a moderator, a collaborative image', image('collaborative'), user(1, true), 2],
+    ['its author, a personal image', image('personal'), user(7), 2],
+    ['its author, a collaborative image', image('collaborative'), user(7), 0],
+    ['another user, a personal image', image('personal'), user(8), 0],
+    ['a moderator, an SVG image', image('collaborative', '1764000000_123.svg'), user(1, true), 0],
+  ])('offers to rotate: %s', async (_, document, globals, count) => {
+    expect(rotateButtons(await mountToolBox(document, {}, globals))).toHaveLength(count);
+  });
+
+  it('rotates the image, then shows its new file', async () => {
+    const rotate = vi
+      .spyOn(c2c, 'rotateImage')
+      .mockResolvedValue({ data: { filename: '1764000001_456.jpg' } } as never);
+    const document = image('personal');
+    const wrapper = await mountToolBox(document, {}, user(7));
+
+    await button(wrapper, 'Rotate image left').trigger('click');
+    await flushPromises();
+
+    expect(rotate).toHaveBeenCalledWith(12, -90);
+    expect((document as unknown as { filename: string }).filename).toBe('1764000001_456.jpg');
+  });
+
+  it('keeps the image when the rotation fails', async () => {
+    vi.spyOn(c2c, 'rotateImage').mockRejectedValue(new Error('500'));
+    const document = image('collaborative');
+    const wrapper = await mountToolBox(document, {}, user(1, true));
+
+    await button(wrapper, 'Rotate image right').trigger('click');
+    await flushPromises();
+
+    expect((document as unknown as { filename: string }).filename).toBe('1764000000_123.jpg');
+    expect(button(wrapper, 'Rotate image right').classes()).not.toContain('is-disabled');
   });
 });

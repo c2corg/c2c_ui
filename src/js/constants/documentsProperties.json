@@ -267,6 +267,7 @@
       { "id": "external_resources" },
       { "id": "lang", "properties": { "url": "l" } },
       { "id": "has_track", "properties": { "url": "trk" } },
+      { "id": "public_transport_access", "properties": { "url": "rtp" } },
 
       { "id": "activities", "properties": { "url": "act" } },
       { "id": "aid_rating", "properties": { "url": "arat", "activities": ["rock_climbing", "mountain_climbing"] } },

@@ -1,10 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
 
 import OutingEditionView from './OutingEditionView.vue';
 import { mountEdition } from './edition-test-utils';
+import { setTrackAside } from './utils/prefill-from-query';
 import { encodeTrack } from './utils/route-proposals';
 
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
+import { OFFLINE_MODE, type SavedMode } from '@/pwa/offline-store';
+import { useOfflineStore } from '@/stores/offline';
 
 const api = vi.hoisted(() => ({ getAll: vi.fn(), suggestRoutes: vi.fn() }));
 
@@ -55,6 +59,47 @@ describe('OutingEditionView', () => {
     expect(opened).toEqual(['General information', 'Weather & conditions']);
   });
 
+  it('links avalanche reports for natural or accidental avalanches in the interface language', async () => {
+    const edition = mountEdition(OutingEditionView, 'outing');
+    const document = outing(null);
+    edition.setDocument(document);
+    const reportLink = () => edition.wrapper.findAll('a').find((link) => link.text().trim() === 'Add a report');
+    const homeLink = () => edition.wrapper.findAll('a').find((link) => link.text().trim() === 'data-avalanche.org');
+
+    expect(reportLink()).toBeUndefined();
+    expect(homeLink()).toBeUndefined();
+
+    edition.document().avalanche_signs = ['natural_avalanche'];
+    await vi.waitFor(() =>
+      expect(reportLink()?.attributes('href')).toBe('https://www.data-avalanche.org/ReportAnAvalanche?lang=fr')
+    );
+    expect(homeLink()?.attributes('href')).toBe('https://www.data-avalanche.org/?lang=fr');
+    expect(reportLink()?.classes()).not.toContain('external-link');
+    expect(homeLink()?.classes()).toContain('external-link');
+    const description = edition.wrapper.findAll('p.help span').find((span) => span.text().includes('dedicated'));
+    expect(description?.text().startsWith(',')).toBe(true);
+    expect(description?.text().length).toBeLessThanOrEqual(200);
+
+    edition.document().avalanche_signs = ['danger_sign', 'accidental_avalanche'];
+    edition.language.current = 'it';
+    await vi.waitFor(() =>
+      expect(reportLink()?.attributes('href')).toBe('https://www.data-avalanche.org/ReportAnAvalanche?lang=it')
+    );
+    expect(homeLink()?.attributes('href')).toBe('https://www.data-avalanche.org/?lang=it');
+
+    edition.language.current = 'de';
+    await vi.waitFor(() =>
+      expect(reportLink()?.attributes('href')).toBe('https://www.data-avalanche.org/ReportAnAvalanche?lang=en')
+    );
+    expect(homeLink()?.attributes('href')).toBe('https://www.data-avalanche.org/?lang=en');
+
+    edition.document().avalanche_signs = ['danger_sign'];
+    await vi.waitFor(() => {
+      expect(reportLink()).toBeUndefined();
+      expect(homeLink()).toBeUndefined();
+    });
+  });
+
   it('lists the routes the track followed, 10 first, then more on demand', async () => {
     const suggested = Array.from({ length: 25 }, (_, i) => route(i + 1));
     api.suggestRoutes.mockResolvedValue({ data: { documents: suggested, total: 25 } });
@@ -75,48 +120,309 @@ describe('OutingEditionView', () => {
     expect(errors).toEqual([]);
   });
 
-  it('prefills the activities of the tracking device activity whose track is used', async () => {
+  it('lists the routes saved offline until the outing has a track, unless the network is gone', async () => {
     api.suggestRoutes.mockResolvedValue({ data: { documents: [], total: 0 } });
     const edition = mountEdition(OutingEditionView, 'outing');
+    const offline = useOfflineStore();
+    offline.online = true;
+    offline.savedDocs = [
+      {
+        type: 'route',
+        id: 7,
+        lang: 'fr',
+        data: route(7),
+        title: 'Arête',
+        folderId: null,
+        mode: OFFLINE_MODE,
+        savedAt: 0,
+        downloadedAt: 0,
+      },
+    ];
+    const savedOffline = () =>
+      edition.wrapper.findAll('label').some((l) => l.text().includes('My routes saved offline'));
+
     edition.setDocument(outing(null));
-    await vi.waitFor(() => expect(edition.wrapper.findComponent({ name: 'MapInputRow' }).exists()).toBe(true));
+    await vi.waitFor(() => expect(savedOffline()).toBe(true));
 
-    edition.wrapper.findComponent({ name: 'MapInputRow' }).vm.$emit('activities', ['skitouring']);
+    // the routes the track followed are proposed: those of Favourites would be noise above them
+    edition.document().geometry!.geom_detail = TRACK;
+    await vi.waitFor(() => expect(savedOffline()).toBe(false));
 
-    expect(edition.document().activities).toEqual(['skitouring']);
+    // without a network nothing is proposed: they are the only routes at hand
+    offline.online = false;
+    await vi.waitFor(() => expect(savedOffline()).toBe(true));
   });
 
-  it('keeps the activities already chosen', async () => {
+  it('fills from all the linked routes, again on each link or unlink, never over what the user entered', async () => {
     api.suggestRoutes.mockResolvedValue({ data: { documents: [], total: 0 } });
     const edition = mountEdition(OutingEditionView, 'outing');
-    edition.setDocument({ ...outing(null), activities: ['hiking'] });
-    await vi.waitFor(() => expect(edition.wrapper.findComponent({ name: 'MapInputRow' }).exists()).toBe(true));
+    const offline = useOfflineStore();
+    offline.online = true;
+    const saved = (doc: C2cDocument) => ({
+      type: 'route' as const,
+      id: doc.document_id!,
+      lang: 'fr',
+      data: doc,
+      title: '',
+      folderId: null,
+      mode: OFFLINE_MODE as SavedMode,
+      savedAt: 0,
+      downloadedAt: 0,
+    });
+    offline.savedDocs = [
+      saved({ ...route(7), height_diff_up: 1500, elevation_max: 3000, geometry: { geom: 'seven' } }),
+      saved({ ...route(8), height_diff_up: 1800, elevation_max: 2800, geometry: { geom: 'eight' } }),
+    ];
+    edition.setDocument({ ...outing(null), locales: [{ lang: 'fr', title: '' }] } as C2cDocument);
+    const checkboxes = () =>
+      edition.wrapper
+        .findAll('.field')
+        .find((field) => field.text().includes('My routes saved offline'))
+        ?.findAllComponents({ name: 'InputCheckbox' }) ?? [];
+    await vi.waitFor(() => expect(checkboxes().length).toBe(2));
+    edition.hooks().afterLoad!();
+    const doc = edition.document();
+    const filled = () => [doc.height_diff_up, doc.elevation_max, doc.locales![0].title, doc.geometry!.geom];
 
-    edition.wrapper.findComponent({ name: 'MapInputRow' }).vm.$emit('activities', ['skitouring']);
+    checkboxes()[0].vm.$emit('update:model-value', true);
+    await vi.waitFor(() => expect(filled()).toEqual([1500, 3000, '7', 'seven']));
+    checkboxes()[1].vm.$emit('update:model-value', true);
+    expect(filled()).toEqual([1800, 3000, '7', 'seven']);
+    doc.height_diff_up = 2000;
 
-    expect(edition.document().activities).toEqual(['hiking']);
+    checkboxes()[0].vm.$emit('update:model-value', false);
+    expect(filled()).toEqual([2000, 2800, '8', 'eight']);
+    checkboxes()[1].vm.$emit('update:model-value', false);
+    expect(filled()).toEqual([2000, null, null, null]);
   });
 
-  it('gives back what a picked activity wrote when a GPS file replaces its trace', async () => {
-    api.suggestRoutes.mockResolvedValue({ data: { documents: [], total: 0 } });
-    const edition = mountEdition(OutingEditionView, 'outing');
-    edition.setDocument(outing(null));
-    const picker = () => edition.wrapper.findComponent({ name: 'OutingTracePicker' });
-    await vi.waitFor(() => expect(picker().exists()).toBe(true));
-    edition.setGeometry.mockImplementation(() => (edition.document().geometry!.geom_detail = TRACK));
+  describe('filled by a track', () => {
+    const activity = {
+      id: 1,
+      date: '2026-10-29T08:00:00Z',
+      duration: 30 * 3600,
+      length: 12345.6,
+      heightDiffUp: 900.4,
+      c2cActivities: ['skitouring'],
+    };
+    const mapRow = (edition: ReturnType<typeof mountEdition>) => edition.wrapper.findComponent({ name: 'MapInputRow' });
+    // given: the fields given in the url of the form
+    const open = async (doc: C2cDocument, given: string[] = []) => {
+      api.suggestRoutes.mockResolvedValue({ data: { documents: [], total: 0 } });
+      const edition = mountEdition(OutingEditionView, 'outing');
+      edition.setDocument(doc, given);
+      await vi.waitFor(() => expect(mapRow(edition).exists()).toBe(true));
+      edition.hooks().afterLoad!();
+      return edition;
+    };
+    // a whole new track read by the map
+    const readTrack = async (edition: ReturnType<typeof mountEdition>, geom: string, track: object) => {
+      edition.document().geometry!.geom_detail = geom;
+      mapRow(edition).vm.$emit('track', { activity: null, ...track });
+      // the time zone of the track is looked up first
+      await vi.dynamicImportSettled();
+      await new Promise((resolve) => setTimeout(resolve));
+    };
+    const filled = (doc: C2cDocument) => ({
+      date_start: doc.date_start,
+      date_end: doc.date_end,
+      length_total: doc.length_total,
+      height_diff_up: doc.height_diff_up,
+      activities: doc.activities,
+    });
 
-    picker().vm.$emit('pick', { activity: { id: 1, date: '2026-10-29T08:00:00Z', heightDiffUp: 900 }, geometry: {} });
-    await vi.waitFor(() => expect(edition.document().date_start).toBe('2026-10-29'));
-    expect(edition.document().height_diff_up).toBe(900);
+    it('fills the days, figures and activities of a tracker activity', async () => {
+      const edition = await open(outing(null));
 
-    // the map row tells of a whole new track before setting it
-    edition.wrapper.findComponent({ name: 'MapInputRow' }).vm.$emit('replace');
-    edition.document().geometry!.geom_detail = TRACK.replace('763000', '764000');
+      await readTrack(edition, TRACK, { activity });
 
-    expect(edition.document().date_start).toBeUndefined();
-    expect(edition.document().height_diff_up).toBeUndefined();
-    // the routes of the last track asked for (once, after a pause): nothing left running for the next test
-    await vi.waitFor(() => expect(api.suggestRoutes).toHaveBeenCalledOnce());
+      expect(filled(edition.document())).toEqual({
+        date_start: '2026-10-29',
+        date_end: '2026-10-30',
+        length_total: 12346,
+        height_diff_up: 900,
+        activities: ['skitouring'],
+      });
+      await vi.waitFor(() => expect(api.suggestRoutes).toHaveBeenCalledOnce());
+    });
+
+    it('fills the days from the times of a GPS file, and its figures from its points', async () => {
+      const edition = await open(outing(null));
+
+      await readTrack(edition, TRACK, {
+        start: Date.parse('2026-10-29T08:00:00Z'),
+        end: Date.parse('2026-10-29T15:00:00Z'),
+      });
+
+      const doc = edition.document();
+      expect([doc.date_start, doc.date_end]).toEqual(['2026-10-29', '2026-10-29']);
+      // the points of TRACK have no elevation: no gain
+      expect(doc.length_total).toBeGreaterThan(0);
+      expect(doc.height_diff_up).toBeNull();
+      expect(doc.activities).toEqual([]);
+      await vi.waitFor(() => expect(api.suggestRoutes).toHaveBeenCalledOnce());
+    });
+
+    it('never replaces what the user entered', async () => {
+      const edition = await open(outing(null));
+      Object.assign(edition.document(), {
+        date_start: '2026-10-01',
+        date_end: '2026-10-01',
+        height_diff_up: 500,
+        activities: ['hiking'],
+      });
+
+      await readTrack(edition, TRACK, { activity });
+
+      expect(filled(edition.document())).toEqual({
+        date_start: '2026-10-01',
+        date_end: '2026-10-01',
+        length_total: 12346,
+        height_diff_up: 500,
+        activities: ['hiking'],
+      });
+      await vi.waitFor(() => expect(api.suggestRoutes).toHaveBeenCalledOnce());
+    });
+
+    it('never replaces what the url of the form gave, nor do the routes', async () => {
+      const doc = outing(null);
+      doc.associations!.routes!.push({ ...route(1), height_diff_up: 1000 });
+      const edition = await open({ ...doc, date_start: '2026-11-26', height_diff_up: 1200 }, [
+        'date_start',
+        'height_diff_up',
+      ]);
+      expect(edition.document().height_diff_up).toBe(1200);
+
+      await readTrack(edition, TRACK, { activity });
+
+      expect(filled(edition.document())).toEqual({
+        date_start: '2026-11-26',
+        date_end: '2026-11-26',
+        length_total: 12346,
+        height_diff_up: 1200,
+        activities: ['skitouring'],
+      });
+    });
+
+    it('replaces what the links that opened the form or the routes gave, which comes back without the track', async () => {
+      // opened from a route, with an activity: the route fills the elevation gain, not over the activity of the link
+      const doc = outing(null);
+      doc.associations!.routes!.push({ ...route(1), height_diff_up: 1000 });
+      const edition = await open({ ...doc, activities: ['snowshoeing'] });
+      expect(edition.document().height_diff_up).toBe(1000);
+      expect(edition.document().activities).toEqual(['snowshoeing']);
+
+      await readTrack(edition, TRACK, { activity });
+      expect(edition.document().height_diff_up).toBe(900);
+      expect(edition.document().activities).toEqual(['skitouring']);
+      await nextTick();
+
+      edition.document().geometry!.geom_detail = null;
+      await vi.waitFor(() => expect(edition.document().height_diff_up).toBe(1000));
+      expect(edition.document().activities).toEqual(['snowshoeing']);
+      expect(edition.document().date_start).toBeUndefined();
+    });
+
+    it('gives back what a track filled when another replaces it, but not what the user changed since', async () => {
+      const edition = await open(outing(null));
+      await readTrack(edition, TRACK, { activity });
+      edition.document().height_diff_up = 950;
+
+      // a GPS file without times nor elevations
+      await readTrack(edition, TRACK.replace('763000', '764000'), {});
+
+      const doc = edition.document();
+      expect([doc.date_start, doc.date_end]).toEqual([undefined, undefined]);
+      expect(doc.height_diff_up).toBe(950);
+      expect(doc.activities).toEqual([]);
+      expect(doc.length_total).not.toBe(12346);
+      // the routes of the last track asked for (once, after a pause): nothing left running for the next test
+      await vi.waitFor(() => expect(api.suggestRoutes).toHaveBeenCalledOnce());
+    });
+
+    it('reads the trace picked in the tracker activities through the map', async () => {
+      const edition = await open(outing(null));
+      const picker = () => edition.wrapper.findComponent({ name: 'OutingTracePicker' });
+      await vi.waitFor(() => expect(picker().exists()).toBe(true));
+
+      picker().vm.$emit('pick', { activity, geometry: { type: 'LineString' } });
+
+      expect(edition.setGeometry).toHaveBeenCalledWith({ type: 'LineString' }, activity);
+      // an older activity, or a GPS file: the window of the map
+      picker().vm.$emit('more');
+      expect(edition.openGPSModal).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('opened from a link', () => {
+    afterEach(() => {
+      window.history.replaceState(null, '', '/');
+      window.sessionStorage.clear();
+    });
+
+    it('makes a one-day outing of a day given alone', async () => {
+      const edition = mountEdition(OutingEditionView, 'outing');
+      edition.setDocument({ ...outing(null), date_start: '2026-11-26' });
+      edition.hooks().afterLoad!();
+
+      expect(edition.document().date_end).toBe('2026-11-26');
+      await vi.waitFor(() => expect(edition.wrapper.findComponent({ name: 'MapInputRow' }).exists()).toBe(true));
+      expect(edition.setGeometry).not.toHaveBeenCalled();
+    });
+
+    it('keeps the two days given', () => {
+      const edition = mountEdition(OutingEditionView, 'outing');
+      edition.setDocument({ ...outing(null), date_start: '2026-11-26', date_end: '2026-11-28' });
+      edition.hooks().afterLoad!();
+
+      expect(edition.document().date_end).toBe('2026-11-28');
+    });
+
+    it('reads the track of the fragment as a GPS file, as it is in the address bar', async () => {
+      const gpx = '<gpx><name>Col &amp; pointe</name><time>2026-10-24T09:00:00+02:00</time></gpx>';
+      window.history.replaceState(null, '', `/outings/add/fr#geom=${encodeURIComponent(gpx)}`);
+      const edition = mountEdition(OutingEditionView, 'outing');
+      edition.setDocument(outing(null));
+      edition.hooks().afterLoad!();
+
+      await vi.waitFor(() => expect(edition.setGeometry).toHaveBeenCalledWith(gpx));
+    });
+
+    it('reads the track set aside while the user signed in', async () => {
+      const gpx = '<gpx><name>Col &amp; pointe</name></gpx>';
+      const redirect = setTrackAside(`/outings/add/fr?date_start=2026-10-24#geom=${encodeURIComponent(gpx)}`);
+      window.history.replaceState(null, '', redirect);
+      const edition = mountEdition(OutingEditionView, 'outing');
+      edition.setDocument(outing(null));
+      edition.hooks().afterLoad!();
+
+      await vi.waitFor(() => expect(edition.setGeometry).toHaveBeenCalledWith(gpx));
+    });
+
+    it('forgets a track set aside for another form when the url gives its own', async () => {
+      const redirect = setTrackAside(`/outings/add/fr#geom=${encodeURIComponent('<gpx><name>A</name></gpx>')}`);
+      const gpx = '<gpx><name>B</name></gpx>';
+      window.history.replaceState(null, '', `/outings/add/fr#geom=${encodeURIComponent(gpx)}`);
+      const edition = mountEdition(OutingEditionView, 'outing');
+      edition.setDocument(outing(null));
+      edition.hooks().afterLoad!();
+
+      await vi.waitFor(() => expect(edition.setGeometry).toHaveBeenCalledWith(gpx));
+      expect(window.sessionStorage.length).toBe(0);
+      expect(redirect).toMatch(/#track=\w+$/);
+    });
+
+    it('does not give that track to a new outing started otherwise, the sign-in abandoned', async () => {
+      setTrackAside(`/outings/add/fr#geom=${encodeURIComponent('<gpx></gpx>')}`);
+      window.history.replaceState(null, '', '/outings/add/fr');
+      const edition = mountEdition(OutingEditionView, 'outing');
+      edition.setDocument(outing(null));
+      edition.hooks().afterLoad!();
+
+      await vi.waitFor(() => expect(edition.wrapper.findComponent({ name: 'MapInputRow' }).exists()).toBe(true));
+      expect(edition.setGeometry).not.toHaveBeenCalled();
+      expect(window.sessionStorage.length).toBe(0);
+    });
   });
 
   it('does not draw the proposed routes on the map', async () => {

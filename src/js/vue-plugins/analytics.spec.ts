@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from 'vue';
 import { createRouter, createWebHistory } from 'vue-router';
 
-import analytics, { shouldTrack } from './analytics';
+import analytics, { shouldTrack, trackedLocation } from './analytics';
 
 const ID = 'G-TEST123';
 
@@ -25,6 +25,7 @@ const install = async ({ id = ID, statistics }: { id?: string | null; statistics
       { path: '/', name: 'home', component },
       { path: '/routes', name: 'routes', component },
       { path: '/routes/:id', name: 'route', component },
+      { path: '/auth', name: 'auth', component },
     ],
   });
   app.config.globalProperties.$gdpr = { gdprValue: statistics === undefined ? undefined : { statistics } } as never;
@@ -111,6 +112,17 @@ describe('analytics', () => {
     expect(gtagScripts()).toHaveLength(1);
   });
 
+  it('gives Google Analytics no nonce of the address, for every hit', async () => {
+    window.history.replaceState(null, '', '/auth?change_password=a-nonce');
+    const { router } = await install({ statistics: true });
+    await router.push('/auth?change_password=a-nonce');
+    await router.push('/auth?validate_register_email=another-nonce');
+
+    expect(JSON.stringify(window.dataLayer)).not.toMatch(/nonce/);
+    expect(pageViews()).toContain('http://localhost:3000/auth');
+    expect(calls()).toContainEqual(['set', { page_location: 'http://localhost:3000/auth' }]);
+  });
+
   it.each(['', null, 'UA-2814179-1'])('does nothing without a GA4 measurement ID (%s)', async (id) => {
     const { $ga, router } = await install({ id, statistics: true });
     $ga.enable();
@@ -129,5 +141,18 @@ describe('analytics', () => {
     expect(shouldTrack(location('route', 12), location('route', '12'))).toBe(false);
     expect(shouldTrack(location('route', 13), location('route', 12))).toBe(true);
     expect(shouldTrack(location('routes'), location('home'))).toBe(true);
+  });
+});
+
+describe('trackedLocation', () => {
+  it.each([
+    ['https://www.camptocamp.org/auth?change_password=a-nonce', 'https://www.camptocamp.org/auth'],
+    ['https://www.camptocamp.org/routes/12?lang=fr#top', 'https://www.camptocamp.org/routes/12'],
+    [
+      'https://www.camptocamp.org/?utm_source=newsletter&validate_change_email=a-nonce&utm_medium=email',
+      'https://www.camptocamp.org/?utm_source=newsletter&utm_medium=email',
+    ],
+  ])('keeps only the campaign parameters of %s', (href, expected) => {
+    expect(trackedLocation(href)).toBe(expected);
   });
 });

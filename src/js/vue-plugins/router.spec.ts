@@ -9,7 +9,8 @@ import bus from '@/js/event-bus';
 type ScrollResult = Awaited<ReturnType<RouterScrollBehavior>>;
 
 const scrollBehavior = router.options.scrollBehavior!;
-const route = (hash = '', query = {}, path = '/routes/1') => ({ hash, query, path }) as RouteLocationNormalized;
+const route = (hash = '', query = {}, path = '/routes/1') =>
+  ({ hash, query, path, meta: router.resolve(path).meta }) as RouteLocationNormalized;
 // the saved position, given back once the view triggers the scroll
 const savedPosition = (top: number) => scrollBehavior(route(), route(), { left: 0, top }) as Promise<ScrollResult>;
 
@@ -61,6 +62,20 @@ describe('router scroll behavior', () => {
     expect(bus.all.get('trigger-scroll')).toEqual([]);
   });
 
+  it('restores the saved position at once on a view that does not trigger the scroll', () => {
+    const saved = { left: 0, top: 0 };
+    expect(scrollBehavior(route('', {}, '/'), route(), saved)).toEqual(saved);
+    expect(scrollBehavior(route('', {}, '/topoguide'), route(), { left: 0, top: 400 })).toEqual({ left: 0, top: 400 });
+    expect(bus.all.get('trigger-scroll') ?? []).toEqual([]);
+  });
+
+  it('waits for the trigger on the lists and the versions of documents', () => {
+    for (const path of ['/routes', '/outings/version/1/fr/2']) {
+      expect(scrollBehavior(route('', {}, path), route(), { left: 0, top: 400 })).toBeInstanceOf(Promise);
+    }
+    bus.all.delete('trigger-scroll');
+  });
+
   it('does not give the saved position to the next page when the previous one never triggered the scroll', async () => {
     let resolved: ScrollResult | null = null;
     savedPosition(1200).then((position) => (resolved = position));
@@ -96,5 +111,15 @@ describe('the paths of the topographic maps', () => {
     expect(redirect(router.resolve('/maps/12/fr/a-title?x=1#h') as RouteLocationNormalized)).toBe(
       '/papermaps/12/fr/a-title?x=1#h'
     );
+  });
+});
+
+describe('the ski game', () => {
+  it('is at /schuss, loaded when opened only', () => {
+    const record = router.getRoutes().find((route) => route.name === 'schuss')!;
+
+    expect(router.resolve('/schuss').name).toBe('schuss');
+    // a function importing the view: not in the start of the app
+    expect(typeof record.components!.default).toBe('function');
   });
 });

@@ -1,11 +1,6 @@
 <template>
   <div class="control">
-    <input
-      ref="geoFileInput"
-      type="file"
-      @change="uploadGeoFile"
-      accept=".gpx,.kml,.fit,.tcx,application/gpx+xml,application/vnd.ant.fit,application/vnd.google-earth.kml+xml,application/vnd.garmin.tcx+xml"
-    />
+    <input ref="geoFileInput" type="file" @change="uploadGeoFile" :accept="accept" />
     <button class="button is-primary is-small" @click="geoFileInput?.click()">
       <slot><span v-translate>Choose file</span></slot>
     </button>
@@ -14,6 +9,14 @@
 
 <script setup lang="ts">
 import { useTemplateRef } from 'vue';
+
+import isIos from '@/js/is-ios';
+
+// iOS turns these extensions into its file types, and has none for GPX (nor FIT, TCX): its picker would grey out GPX
+// files, and let only KML ones be chosen. There, any file can be chosen: the map says when it holds no track
+const accept = isIos()
+  ? undefined
+  : '.gpx,.kml,.fit,.tcx,application/gpx+xml,application/vnd.ant.fit,application/vnd.google-earth.kml+xml,application/vnd.garmin.tcx+xml';
 
 const emit = defineEmits(['click']);
 

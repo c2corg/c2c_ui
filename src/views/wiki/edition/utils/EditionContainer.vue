@@ -54,6 +54,25 @@
     <div v-show="!isPreview" class="has-edition-width">
       <hr />
 
+      <!-- the copy of an edition left unsaved (edit-autosave.ts): put back, or dropped -->
+      <div v-if="autosave?.offer.value" class="notification is-warning is-light autosave-offer">
+        <p>
+          {{ $gettext('Unsaved changes from your last edit were kept on this device:') }}
+          {{ formatSavedAt(autosave.offer.value.savedAt) }}.
+        </p>
+        <p v-if="autosave.offer.value.changedSince" class="has-text-weight-semibold">
+          {{ $gettext('The document changed on Camptocamp since: restoring replaces those changes.') }}
+        </p>
+        <div class="buttons mt-2">
+          <button type="button" class="button is-small is-warning" @click="autosave.restore()">
+            {{ $gettext('Restore my changes') }}
+          </button>
+          <button type="button" class="button is-small is-text" @click="autosave.discard()">
+            {{ $gettext('Discard them') }}
+          </button>
+        </div>
+      </div>
+
       <slot> ... </slot>
 
       <save-document-row @save="$emit('save', $event)" @preview="isPreview = true" :is-loading="isLoading" />
@@ -73,10 +92,11 @@ let htmlBanners: Banners = { initialized: false };
 </script>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch, type Component, type PropType } from 'vue';
+import { computed, inject, onMounted, ref, watch, type Component, type PropType } from 'vue';
 import { useRoute } from 'vue-router';
 
 import SaveDocumentRow from './SaveDocumentRow.vue';
+import { EDIT_AUTOSAVE } from './edit-autosave';
 
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
@@ -130,6 +150,15 @@ const route = useRoute();
 const { $documentUtils, $language } = useGlobalProperties();
 
 const isPreview = ref(false);
+// given by useDocumentEdition() of the view
+const autosave = inject(EDIT_AUTOSAVE, null);
+const formatSavedAt = (savedAt: number) =>
+  new Date(savedAt).toLocaleString($language.current ?? undefined, {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 const banners = ref<Banners>(htmlBanners);
 
 const documentType = computed(() => $documentUtils.getDocumentType(props.document.type));

@@ -58,6 +58,8 @@ const associatedDocuments = z.optional(z.array(document));
 export const associations = z.object({
   waypoints: associatedDocuments,
   waypoint_children: associatedDocuments,
+  // an outing: the waypoints of its routes (not associated with it), for its map
+  route_waypoints: associatedDocuments,
   routes: associatedDocuments,
   outings: associatedDocuments,
   images: associatedDocuments,
@@ -220,9 +222,14 @@ export const route = fullDocument(
   }
 );
 
+// who created a document, and when (its first version: the author may delete it for 30 days, v6_api #2747)
+const user = z.object({ user_id: z.number(), name: z.string(), created_at: z.optional(z.string()) });
+
 // GET /outings/:id (v6_api models/outing.py)
 export const outing = fullDocument(
   {
+    // who created it (v6_api #2747; not in the listings of older APIs)
+    author: z.nullish(user),
     activities: z.array(oneOf('activities')),
     date_start: z.string(),
     date_end: z.string(),
@@ -279,8 +286,6 @@ export type Route = z.input<typeof route>;
 export type Outing = z.input<typeof outing>;
 
 // a user, as the author of an article or an xreport, or the creator of an image
-const user = z.object({ user_id: z.number(), name: z.string() });
-
 // GET /areas/:id (v6_api models/area.py)
 export const area = fullDocument(
   {
@@ -447,6 +452,15 @@ export const densityTrack = z.looseObject({
   date_start: z.optional(z.string()),
   date_end: z.optional(z.string()),
 });
+// GET /waypoints/map/peaks: the summits and passes of a box, for the names of the panorama, each one as
+// [document_id, waypoint_type, elevation, lon, lat, title] (EPSG:4326, the title in the language asked when it exists)
+export const mapPeaks = z.object({
+  peaks: z.array(
+    z.tuple([z.number(), z.string(), z.nullable(z.number()), z.number(), z.number(), z.nullable(z.string())])
+  ),
+  truncated: z.boolean(),
+});
+
 export const densityTracks = z.object({
   documents: z.array(densityTrack),
   truncated: z.boolean(),
@@ -537,6 +551,8 @@ const deletedDocumentUser = z.object({
 export type DeletedDocumentUser = z.input<typeof deletedDocumentUser>;
 
 const deletedDocument = z.object({
+  // the merges are listed with the deletions (absent from older API versions: a deletion)
+  kind: z.optional(z.literal('deleted')),
   id: z.number(),
   document_id: z.number(),
   document_type: z.string(),
@@ -557,9 +573,44 @@ const deletedDocument = z.object({
 
 export type DeletedDocument = z.input<typeof deletedDocument>;
 
+// A merge a moderator can undo (POST /documents/merged/{id}/unmerge), listed with the deleted documents: the source
+// document, merged into the target. Listed while the source redirects to the target only: not when one of them was
+// deleted since (listed again once restored), nor when the target was merged since into another document.
+const mergedDocument = z.object({
+  kind: z.literal('merged'),
+  id: z.number(),
+  // the source
+  document_id: z.number(),
+  document_type: z.string(),
+  lang: z.null(),
+  title: z.nullable(z.string()),
+  author: z.nullable(deletedDocumentUser),
+  target_document_id: z.number(),
+  target_title: z.nullable(z.string()),
+  // when merged, by whom (the names of a deletion, for one list)
+  deleted_at: z.string(),
+  deleted_by: z.nullable(deletedDocumentUser),
+  expires_at: z.string(),
+  // what the merge moved and removed: associations_moved, associations_removed, favourites_moved...
+  counts: z.record(z.string(), z.number()),
+  // the merges into the source before, hidden while this one is not undone, the nearest first
+  earlier_merges: z.array(
+    z.object({
+      id: z.number(),
+      document_id: z.number(),
+      title: z.nullable(z.string()),
+      target_document_id: z.number(),
+    })
+  ),
+});
+
+export type MergedDocument = z.input<typeof mergedDocument>;
+
+export type DeletedEntry = DeletedDocument | MergedDocument;
+
 export const deletedDocumentsPage = z.object({
   total: z.number(),
-  documents: z.array(deletedDocument),
+  documents: z.array(z.union([mergedDocument, deletedDocument])),
 });
 
 export const deletedDocumentDetails = z.extend(deletedDocument, {
@@ -599,6 +650,29 @@ export const restoreResult = z.object({
 
 export type RestoreResult = z.input<typeof restoreResult>;
 
+export const unmergeResult = z.object({
+  source_document_id: z.number(),
+  target_document_id: z.number(),
+  // what could not be moved back (changed since the merge) or inserted again, by table
+  skipped: z.record(z.string(), z.number()),
+  // the image files without a version left in the bucket
+  missing_files: z.array(z.string()),
+});
+
+export type UnmergeResult = z.input<typeof unmergeResult>;
+
+// A document showing an image in the texts of some of its locales ([img=ID] tag)
+const embeddingDocument = z.object({
+  document_id: z.number(),
+  document_type: z.string(),
+  title: z.nullable(z.string()),
+  // the title of the main waypoint of a route (optional: older API)
+  title_prefix: z.nullish(z.string()),
+  langs: z.array(z.string()),
+});
+
+export type EmbeddingDocument = z.input<typeof embeddingDocument>;
+
 // GET /images/orphans: the images linked to no document, the last created first (moderators)
 export const ORPHAN_IMAGE_TYPES = ['collaborative', 'personal', 'copyright'] as const;
 
@@ -615,10 +689,17 @@ const orphanImage = z.object({
     z.object({
       document_id: z.number(),
       document_type: z.string(),
+      // its title, with the main waypoint of a route (optional: older API)
+      title: z.nullish(z.string()),
+      title_prefix: z.nullish(z.string()),
       by: z.nullable(deletedDocumentUser),
       at: z.string(),
     })
   ),
+  // the documents showing it in their texts: it is used, to link again rather than delete (optional: older API)
+  embedded_in: z.optional(z.array(embeddingDocument)),
+  // the documents linking to it in their texts ([[images/ID|label]] or a URL): same (optional: older API)
+  linked_from: z.optional(z.array(embeddingDocument)),
 });
 
 export type OrphanImage = z.input<typeof orphanImage>;
@@ -628,12 +709,218 @@ export const orphanImagesPage = z.object({
   images: z.array(orphanImage),
 });
 
+// GET /images/broken-embeds: the images shown in the texts of documents that do not show (moderators). Those that
+// can still be restored first, with the deleted entry bringing them back (the image, or the document it was deleted
+// with)
+export const BROKEN_EMBED_REASONS = ['deleted', 'missing', 'not_image'] as const;
+
+// the deleted entry bringing a target back: the target itself, or the document it was deleted with
+const deletedTarget = z.object({
+  entry_id: z.number(),
+  document_id: z.number(),
+  document_type: z.string(),
+  deleted_at: z.string(),
+  expires_at: z.string(),
+  by: z.nullable(deletedDocumentUser),
+});
+
+export type DeletedTarget = z.input<typeof deletedTarget>;
+
+const brokenEmbed = z.object({
+  document_id: z.number(),
+  document_type: z.string(),
+  title: z.nullable(z.string()),
+  // a route: the title of its main waypoint, shown before its title (optional: older API)
+  title_prefix: z.nullish(z.string()),
+  langs: z.array(z.string()),
+  image_id: z.number(),
+  reason: z.enum(BROKEN_EMBED_REASONS),
+  // the type of the document of this id, when it is not an image
+  image_document_type: z.nullable(z.string()),
+  image_document_title: z.optional(z.nullable(z.string())),
+  deleted: z.nullable(deletedTarget),
+});
+
+export type BrokenEmbed = z.input<typeof brokenEmbed>;
+
+export const brokenEmbedsPage = z.object({
+  total: z.number(),
+  embeds: z.array(brokenEmbed),
+});
+
+// GET /documents/broken-links: the links in the texts of collaborative documents ([[type/id|label]] or a URL of the
+// site) whose page does not show the document (moderators). Those that can still be restored first
+export const BROKEN_LINK_REASONS = ['deleted', 'missing', 'wrong_type', 'unknown_type'] as const;
+
+const brokenLink = z.object({
+  document_id: z.number(),
+  document_type: z.string(),
+  title: z.nullable(z.string()),
+  // a route: the title of its main waypoint, shown before its title (optional: older API)
+  title_prefix: z.nullish(z.string()),
+  langs: z.array(z.string()),
+  target_id: z.number(),
+  // the type as written in the link: "routes", "summits" (v5)...
+  target_type: z.string(),
+  // written as a URL of the site, not as [[type/id|label]]
+  is_url: z.boolean(),
+  reason: z.enum(BROKEN_LINK_REASONS),
+  // the document of this id, when it exists
+  target_document_type: z.nullable(z.string()),
+  target_document_title: z.nullable(z.string()),
+  target_document_title_prefix: z.nullish(z.string()),
+  deleted: z.nullable(deletedTarget),
+});
+
+export type BrokenLink = z.input<typeof brokenLink>;
+
+export const brokenLinksPage = z.object({
+  total: z.number(),
+  links: z.array(brokenLink),
+});
+
+// GET /documents/external-links: the links to other sites of the collaborative documents, as the link checker of the
+// API found them, by host (moderators). By default the ones that need a look
+export const EXTERNAL_LINK_STATUSES = [
+  'dead',
+  'failing',
+  'parked',
+  'suspect',
+  'offsite',
+  'moved',
+  'blocked',
+  'ok',
+  'unchecked',
+] as const;
+export type ExternalLinkStatus = (typeof EXTERNAL_LINK_STATUSES)[number];
+// the statuses of the list: 'gone' too, a link a moderator said is not the right page any more
+export const EXTERNAL_LINK_FILTERS = ['gone', ...EXTERNAL_LINK_STATUSES] as const;
+export type ExternalLinkFilter = (typeof EXTERNAL_LINK_FILTERS)[number];
+
+const externalLinkDocument = z.object({
+  document_id: z.number(),
+  document_type: z.string(),
+  title: z.nullable(z.string()),
+  title_prefix: z.nullish(z.string()),
+  langs: z.array(z.string()),
+});
+
+const externalLink = z.object({
+  url: z.string(),
+  host: z.string(),
+  // 'trusted': its links are genuine
+  host_review: z.nullable(z.string()),
+  status: z.enum(EXTERNAL_LINK_STATUSES),
+  http_status: z.nullable(z.number()),
+  // the kind of error: dns, tls, refused, timeout, private, home (sent to the home page), login (to a login page)...
+  error: z.nullable(z.string()),
+  // where the redirections led
+  final_url: z.nullable(z.string()),
+  // by permanent redirections only (301, 308); null: not known yet (checked before the API recorded it)
+  permanent: z.nullish(z.boolean()),
+  // it may be replaced by final_url in the texts (moved, or another site reviewed genuine)
+  replaceable: z.nullish(z.boolean()),
+  first_title: z.nullable(z.string()),
+  last_title: z.nullable(z.string()),
+  failures: z.number(),
+  first_failure_at: z.nullable(z.string()),
+  last_ok_at: z.nullable(z.string()),
+  last_checked_at: z.nullable(z.string()),
+  next_check_at: z.nullable(z.string()),
+  // by a moderator: 'genuine', 'gone' (not the right page any more) or 'taken_over'; when, by whom
+  review: z.nullable(z.string()),
+  reviewed_at: z.nullable(z.string()),
+  reviewed_by: z.nullish(deletedDocumentUser),
+  // a site the checker cannot read (it refuses robots): its links are checked by hand
+  host_uncheckable: z.nullish(z.boolean()),
+  // of such a site: never checked by hand, or more than a year ago
+  hand_check_due: z.nullish(z.boolean()),
+  documents_count: z.number(),
+  documents: z.array(externalLinkDocument),
+});
+
+export type ExternalLink = z.input<typeof externalLink>;
+
+export const externalLinksPage = z.object({
+  total: z.number(),
+  counts: z.record(z.string(), z.number()),
+  // the links to check by hand (of the site and search asked)
+  hand_checks: z.nullish(z.number()),
+  links: z.array(externalLink),
+});
+
+export type ExternalLinkReview = 'genuine' | 'gone' | 'taken_over';
+
+export const externalLinkReview = z.object({ url: z.string(), review: z.nullable(z.string()) });
+export const externalHostReview = z.object({ host: z.string(), review: z.nullable(z.string()) });
+export const externalLinkRecheck = z.object({ url: z.string(), next_check_at: z.nullable(z.string()) });
+// the documents changed (a new version each), the languages whose texts write the address otherwise (left as they were)
+export const externalLinkReplace = z.object({
+  url: z.string(),
+  new_url: z.string(),
+  documents: z.array(z.number()),
+  skipped: z.array(z.object({ document_id: z.number(), lang: z.string() })),
+});
+
+// GET /images/duplicates: the sets of images with the same file (size, dimensions, EXIF date), the last uploaded
+// first (moderators)
+const duplicateImageLink = z.object({
+  document_id: z.number(),
+  document_type: z.string(),
+  title: z.nullable(z.string()),
+  // a route: the title of its main waypoint, shown before its title (optional: older API)
+  title_prefix: z.nullish(z.string()),
+});
+
+const duplicateImage = z.object({
+  document_id: z.number(),
+  filename: z.string(),
+  image_type: z.nullable(z.enum(ORPHAN_IMAGE_TYPES)),
+  title: z.nullable(z.string()),
+  file_size: z.nullable(z.number()),
+  width: z.nullable(z.number()),
+  height: z.nullable(z.number()),
+  date_time: z.nullable(z.string()),
+  camera_name: z.nullable(z.string()),
+  created_at: z.nullable(z.string()),
+  // who uploaded it
+  author: z.nullable(deletedDocumentUser),
+  // the documents it is linked to
+  documents: z.array(duplicateImageLink),
+  // the texts showing it with an [img=ID] tag, also through an image merged into it (`image_id`): deleting it
+  // breaks them, merging it keeps them
+  embedded_in: z.array(z.extend(duplicateImageLink, { lang: z.string(), image_id: z.number() })),
+  // the texts linking to it ([[images/ID|label]] or a URL), the same way (optional: older API)
+  linked_from: z.optional(z.array(z.extend(duplicateImageLink, { lang: z.string(), image_id: z.number() }))),
+});
+
+export type DuplicateImage = z.input<typeof duplicateImage>;
+
+const duplicateImageSet = z.object({
+  // two of the images are linked to the same document
+  same_document: z.boolean(),
+  images: z.array(duplicateImage),
+});
+
+export type DuplicateImageSet = z.input<typeof duplicateImageSet>;
+
+export const duplicateImagesPage = z.object({
+  total: z.number(),
+  sets: z.array(duplicateImageSet),
+});
+
+export const dismissedDuplicates = z.object({ dismissed: z.number() });
+
 // GET /documents/delete/{id}/images: what deleting a document does to its images, asked before deleting it. The
 // personal images of its author linked to it only are deleted with it; the other images linked to it only stay,
 // linked to no document, by type
 export const imagesOfDeletion = z.object({
   deleted: z.number(),
   orphaned: z.record(z.string(), z.number()),
+  // the texts of other documents that break: showing this image ([img=ID]), linking to it ([[type/ID|…]], a URL)
+  // (optional: v6_api #2748)
+  embedded_in: z.optional(z.array(embeddingDocument)),
+  linked_from: z.optional(z.array(embeddingDocument)),
 });
 
 export type ImagesOfDeletion = z.input<typeof imagesOfDeletion>;
@@ -709,4 +996,9 @@ export const accountRemovalsCount = z.object({
   // the open requests the user can validate now; missing before v6_api#2669
   actionable: z.optional(z.number()),
   roles: accountRemovalRoles,
+});
+
+// POST /images/rotate: the new file of the image
+export const rotatedImage = z.object({
+  filename: z.string(),
 });

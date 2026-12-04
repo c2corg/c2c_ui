@@ -6,7 +6,7 @@
       <p v-if="document.date_time">
         <fa-icon icon="calendar" />
         <label>
-          {{ $dateUtils.toLocalizedString(document.date_time, 'lll') }}
+          {{ $dateUtils.toLocalizedStringAt(document.date_time, 'lll', timeZone) }}
         </label>
       </p>
 
@@ -57,6 +57,7 @@ import type { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { useTimeZone } from '@/js/composables/time-zone';
 
 const { $language } = useGlobalProperties();
 
@@ -64,6 +65,8 @@ const promise = ref<Partial<ApiData>>({});
 const visible = ref(false);
 
 const document = computed(() => promise.value.data ?? null);
+// the time of the image in the time zone of its place
+const timeZone = useTimeZone(() => (document.value?.date_time ? document.value.geometry?.geom : null));
 const author = computed(() => (document.value!.author ? document.value!.author : document.value!.creator?.name));
 
 function show(documentId: number) {

@@ -36,7 +36,7 @@ npx playwright show-report e2e-report    # the last report, with traces of the f
 - `global-setup.ts` logs the e2e user in once (the API limits logins to 20 per 15 minutes), puts its language back
   to French, and creates a waypoint, a route and two outings, reused from one run to the next (`e2e/.data.json`,
   not committed)
-- `fixtures.ts` gives each test a page that uses the local API, never production's or the demo's (blocked), with
+- `fixtures.ts` gives each test a page that uses the local API, never production's or the preprod's (blocked), with
   ads, analytics and the forum blocked, and the other external requests (map tiles, Yeti layers) let through
 - page errors, console errors and Vue warnings fail the test
 - `test.use({ loggedIn: true })`: logged in from the start; `test.use({ gdprChosen: false })`: with the GDPR banner

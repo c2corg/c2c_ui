@@ -17,9 +17,12 @@
       <span v-else-if="value === 'copyright'">{{ $gettext(value, field.i18nContext) }}</span>
     </template>
 
-    <a v-else-if="field.type === 'url'" :href="value">{{ value }}</a>
+    <template v-else-if="field.type === 'url'">
+      <a v-if="urlHref" :href="urlHref">{{ value }}</a>
+      <span v-else>{{ value }}</span>
+    </template>
 
-    <span v-else-if="field.type === 'date_time'">{{ $dateUtils.toLocalizedString(value, 'lll') }}</span>
+    <span v-else-if="field.type === 'date_time'">{{ $dateUtils.toLocalizedStringAt(value, 'lll', timeZone) }}</span>
 
     <best-periods v-else-if="field.name === 'best_periods'" :months="value" />
 
@@ -52,6 +55,7 @@
 import { computed } from 'vue';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { useTimeZone } from '@/js/composables/time-zone';
 import { formatLength } from '@/js/length-format';
 import { documentProperty, fieldProperty } from '@/js/properties';
 
@@ -79,6 +83,10 @@ const props = defineProps({
 // the value of the field, of any type (string, number, list...)
 
 const value = computed<any>(() => props.document[props.field.name]);
+// a date and time (the shot of an image) in the time zone of the place of the document: looked up for those only
+const timeZone = useTimeZone(() =>
+  props.field.type === 'date_time' && value.value ? props.document.geometry?.geom : null
+);
 
 const { $language } = useGlobalProperties();
 
@@ -91,6 +99,21 @@ const shown = computed(() => {
   }
 
   return { value: props.divisor ? Math.round(value.value / props.divisor) : value.value, unit };
+});
+
+// the link of a url field: http(s) only, https for a bare domain; else (an email address, a text) no link
+const urlHref = computed(() => {
+  if (props.field.type !== 'url' || typeof value.value !== 'string') {
+    return null;
+  }
+  const url = value.value.trim();
+  if (/^https?:\/\/\S+$/i.test(url)) {
+    return url;
+  }
+  if (/^[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(url)) {
+    return `https://${url}`;
+  }
+  return null;
 });
 
 const isArray = computed(() => Array.isArray(value.value));

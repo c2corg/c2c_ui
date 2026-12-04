@@ -19,7 +19,8 @@ The Vue.js frontend of camptocamp.org: Vue 3, Vue Router, Pinia, Bulma (CSS), Ty
 ## Commands
 
 - `npm ci`; `npm run serve` (dev server on :8080, on the production API by default: see the README for the backend).
-- `npm run lint` fixes; `npm run lint:no-fix` checks (Prettier, Stylelint, ESLint, `type-check`).
+- `npm run lint` fixes; `npm run lint:no-fix` checks (Prettier, Stylelint, ESLint, markdownlint, `type-check`).
+  Markdown: 120 columns outside code blocks (`.markdownlint.json`, also what Codacy checks on the pull requests).
 - `npm test` (Vitest, `*.spec.ts` next to the code); `npm run e2e` (Playwright, see [e2e/README.md](e2e/README.md)).
 - Before a pull request, what CI runs: `npm run lint:no-fix && npm test && npm run build`.
 
@@ -27,6 +28,8 @@ The Vue.js frontend of camptocamp.org: Vue 3, Vue Router, Pinia, Bulma (CSS), Ty
 
 - Branch from `master`. Title `<type>(<scope>): ...`, types: feat, fix, docs, style, refactor, perf, test, chore,
   revert, i18n (`semantic-pull-request.yml`). Releases follow SemVer (`package.json` version = tag).
+- Name branches after the change, `<type>/<short-description>` (e.g. `fix/mobile-more-menu-alignment`), never the
+  generated `ccr-...` names of Claude Code cloud sessions.
 
 ## Local API and demo database
 
@@ -40,9 +43,10 @@ The e2e user: [e2e/README.md](e2e/README.md) (from another container: `python - 
 - UI only: `.claude/settings.json` runs `npm ci` at startup (`tools/cloud-session-start.sh`).
 - UI + API: attach both repositories to the session. Hooks don't run then: run `npm ci` here, and the v6_api README
   steps there (Docker is available).
-- Network: the default **Limited** level is enough (npm, PyPI, ghcr.io, Docker Hub). Not reachable: the production
-  API, map tiles, Transifex (the `i18n-translate` skill stops before pushing), Playwright's browser CDN (`CHROME_PATH`,
-  the preinstalled Chrome, is used instead).
+- The environment (allowed domains, Navitia and Météo-France secrets, setup script):
+  [docs/claude-code-cloud.md](docs/claude-code-cloud.md). The Transifex MCP server is a claude.ai connector.
+- Running v6_api's stack (Docker daemon, Elasticsearch and certificate fixes) and pushing a branch (record
+  `origin/<branch>`, or the stop hook reports it unpushed): [docs/claude-code-cloud.md](docs/claude-code-cloud.md).
 - `gh pr` / `gh issue` (GraphQL) are blocked by the GitHub proxy: use `gh api`.
 
 ## Testing (lessons learned)

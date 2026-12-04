@@ -7,18 +7,23 @@ on:
   pull_request:
     types: [closed]
 
+# read only by default; each job declares what it writes
+permissions:
+  contents: read
+
 jobs:
   remove-preview:
     # Previews are never deployed for forks or dependabot (see ci.yml)
     if: "!github.event.pull_request.head.repo.fork && !startsWith(github.head_ref, 'dependabot/')"
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     # No concurrency group shared with ci.yml's deploy: GitHub keeps one pending run per group and cancels the older
     # one, which left previews behind. The push is retried instead (below)
     permissions:
       contents: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: gh-pages
       - name: Remove preview folder

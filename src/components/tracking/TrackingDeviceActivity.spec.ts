@@ -52,7 +52,7 @@ describe('TrackingDeviceActivity', () => {
     ]);
   });
 
-  it('names the vendors without activity page', () => {
+  it('names the vendors without activity page, Strava first', () => {
     const wrapper = mount(TrackingDeviceActivity, {
       props: {
         activity: {
@@ -67,5 +67,73 @@ describe('TrackingDeviceActivity', () => {
     });
 
     expect(wrapper.find('.activity-sources').text()).toBe('strava · coros');
+  });
+
+  it('shows device names without the vendor names', () => {
+    const wrapper = mount(TrackingDeviceActivity, {
+      props: {
+        activity: {
+          ...activity,
+          sources: [
+            { id: 2, vendor: 'garmin', vendorId: '24919339767', deviceName: 'Garmin Forerunner 965' },
+            { id: 3, vendor: 'strava', vendorId: '20806619230', deviceName: 'STRAVA' },
+          ],
+        },
+      },
+      global,
+    });
+
+    expect(wrapper.find('.activity-sources').text()).toBe('strava · garmin (Forerunner 965)');
+  });
+
+  it('removes the name of any vendor of the group from a device name', () => {
+    const wrapper = mount(TrackingDeviceActivity, {
+      props: {
+        activity: {
+          ...activity,
+          sources: [
+            { id: 3, vendor: 'strava', vendorId: '20806619230', deviceName: 'Garmin Forerunner 965' },
+            { id: 4, vendor: 'garmin', vendorId: '24919339767', deviceName: 'Forerunner 965' },
+          ],
+        },
+      },
+      global,
+    });
+
+    expect(wrapper.find('.activity-sources').text()).toBe('strava · garmin (Forerunner 965)');
+  });
+
+  it('names the device once, after the vendors', () => {
+    const wrapper = mount(TrackingDeviceActivity, {
+      props: {
+        activity: {
+          ...activity,
+          sources: [
+            { id: 3, vendor: 'coros', vendorId: '3', deviceName: 'COROS APEX 4 46mm' },
+            { id: 2, vendor: 'strava', vendorId: '20806619230', deviceName: 'APEX 4' },
+          ],
+        },
+      },
+      global,
+    });
+
+    expect(wrapper.find('.activity-sources').text()).toBe('strava · coros (APEX 4 46mm)');
+    expect(wrapper.find('.activity-device-name').attributes('title')).toBe('COROS APEX 4 46mm');
+  });
+
+  it('keeps the full device name available when the card label is truncated', () => {
+    const deviceName = 'Garmin Forerunner 965 with an exceptionally long model description';
+    const wrapper = mount(TrackingDeviceActivity, {
+      props: {
+        activity: {
+          ...activity,
+          sources: [{ id: 2, vendor: 'garmin', vendorId: '24919339767', deviceName }],
+        },
+      },
+      global,
+    });
+
+    const deviceLabel = wrapper.find('.activity-device-name');
+    expect(deviceLabel.attributes('title')).toBe(deviceName);
   });
 });

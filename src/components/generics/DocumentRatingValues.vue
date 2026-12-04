@@ -13,7 +13,7 @@
         {{ rockFreeRating }}<!--
           --></span
       ><!--
-          --><span v-if="document.rock_required_rating" :title="$gettext('rock_required_rating')"
+          --><span v-if="showRequiredRating" :title="$gettext('rock_required_rating')"
         ><!--
           -->&gt;{{ document.rock_required_rating }}
       </span>
@@ -88,7 +88,18 @@ const props = defineProps({
     type: Object,
     required: true,
   },
+  // the required rock rating even when it equals the free one (4b>4b): on the document page, not in summaries
+  full: {
+    type: Boolean,
+    default: false,
+  },
 });
+
+const showRequiredRating = computed(
+  () =>
+    !!props.document.rock_required_rating &&
+    (props.full || props.document.rock_required_rating !== props.document.rock_free_rating)
+);
 
 const rockFreeRating = computed(() => {
   const rating = props.document.rock_free_rating;

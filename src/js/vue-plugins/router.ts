@@ -14,6 +14,7 @@ import { documentPathPrefix } from '@/js/document-paths';
 import { once } from '@/js/event-bus';
 import { forgetReturnUrl, relayTarget } from '@/js/trackers-oauth-relay';
 import NotFoundView from '@/views/static-views/NotFoundView.vue';
+import { setTrackAside } from '@/views/wiki/edition/utils/prefill-from-query';
 
 // The views are loaded with their first navigation, not in the startup bundle (#4875). NotFoundView stays in it:
 // LoadingNotification, a global component, shows it.
@@ -36,6 +37,7 @@ const SophiePictureContestView = () => import('@/views/portals/SophiePictureCont
 const OutingsStatsView = () => import('@/views/portals/outings-stats/OutingsStatsView.vue');
 const LocateImagesView = () => import('@/views/user/LocateImagesView.vue');
 const SeracView = () => import('@/views/static-views/SeracView.vue');
+const SchussView = () => import('@/views/SchussView.vue');
 const TopoguideView = () => import('@/views/static-views/TopoguideView.vue');
 const AccountView = () => import('@/views/user/AccountView.vue');
 const FollowingView = () => import('@/views/user/FollowingView.vue');
@@ -62,6 +64,7 @@ const YetiView = () => import(`@/views/portals/YetiView.vue`);
 const MeView = () => import('@/views/user/MeView.vue');
 const SettingsView = () => import('@/views/user/SettingsView.vue');
 const FavouritesView = () => import('@/views/user/FavouritesView.vue');
+const DraftsView = () => import('@/views/user/DraftsView.vue');
 const AppGuideView = () => import('@/views/static-views/AppGuideView.vue');
 
 const routes: RouteRecordRaw[] = [
@@ -72,6 +75,8 @@ const routes: RouteRecordRaw[] = [
   // the topographic maps were at /maps (links of the API, of other sites)
   { path: '/maps/:rest(.*)*', redirect: (to) => '/papermaps' + to.fullPath.slice('/maps'.length) },
   { path: '/serac', name: 'serac', component: SeracView },
+  // a small ski game for the hut, linked from Favourites on phones without a network (src/pwa/schuss-offline.ts)
+  { path: '/schuss', name: 'schuss', component: SchussView },
   { path: '/whatsnew', name: 'whatsnew', component: WhatsNewView },
   { path: '/associations-history', name: 'associations-history', component: AssociationsHistoryView },
   { path: '/auth', name: 'auth', component: LoginView },
@@ -99,6 +104,8 @@ const routes: RouteRecordRaw[] = [
   // the favourites, and their offline copies (src/stores/favourites.ts). Its former name and URL kept: the service
   // worker, the reminders and the links of the app use them
   { path: '/offline', alias: '/favourites', name: 'offline', component: FavouritesView },
+  // the outing drafts of the device (src/stores/outing-queue.ts); signed out, it says some wait for their author
+  { path: '/drafts', name: 'drafts', component: DraftsView },
   { path: '/app-guide', name: 'app-guide', component: AppGuideView },
 
   // leaves the UI for the forum before any component is needed: vue-router's types want one on every route
@@ -120,6 +127,8 @@ const addDocumentTypeView = function (def: DocumentDefinition, viewComponent: Co
     path: prefix,
     name: def.documentType + 's',
     component: DocumentsView,
+    // the view emits trigger-scroll once its data are there, for the router to restore the saved position
+    meta: { triggersScroll: true },
   });
 
   routes.push({
@@ -132,12 +141,14 @@ const addDocumentTypeView = function (def: DocumentDefinition, viewComponent: Co
     path: prefix + '/:id(\\d+)/:lang?/:title?',
     name: def.documentType,
     component: viewComponent,
+    meta: { triggersScroll: true },
   });
 
   routes.push({
     path: prefix + '/version/:id(\\d+)/:lang/:version',
     name: def.documentType + '-version',
     component: viewComponent,
+    meta: { triggersScroll: true },
   });
 
   routes.push({
@@ -233,6 +244,10 @@ const router = createRouter({
       //   position.offset = { y: 50 }; // navbar height
 
       return false;
+    } else if (savedPosition && !to.meta.triggersScroll) {
+      // a view that does not trigger the scroll (home, portals…) would leave the page at the position of the previous
+      // one: its saved position at once
+      return savedPosition;
     } else if (savedPosition) {
       position = savedPosition;
     } else {
@@ -271,7 +286,8 @@ router.beforeEach((to) => {
 export function addAuthenticationGuard(user: { readonly isLogged: boolean }) {
   router.beforeEach((to) => {
     if (to.matched.some((record) => record.meta.requiresAuth) && !user.isLogged) {
-      return { name: 'auth', query: { redirect: to.fullPath } };
+      // a track given in the fragment (#geom=) waits in the tab's storage: see setTrackAside()
+      return { name: 'auth', query: { redirect: setTrackAside(to.fullPath) } };
     }
   });
 }

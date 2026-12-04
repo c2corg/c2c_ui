@@ -17,9 +17,14 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# read only by default; each job declares what it writes
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     permissions:
       contents: read
     strategy:
@@ -27,7 +32,7 @@ jobs:
         node-version: [lts/*]
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Check the tag matches the package.json version
         # health.json reports the package.json version: a tag pushed without `npm version` (see the wiki's "Make a
         # release") would ship an image reporting the previous one. Fail before the image and the release are made
@@ -41,7 +46,7 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
       - name: Use Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node-version }}
           cache: 'npm'
@@ -63,27 +68,26 @@ jobs:
       - name: Docker meta
         id: docker_meta
         if: "contains(github.ref, 'refs/tags/') || github.ref == 'refs/heads/master'"
-        uses: docker/metadata-action@v6.2.0
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           # list of Docker images to use as base name for tags
           images: c2corg/c2c_ui
       - name: Login to DockerHub
         if: "contains(github.ref, 'refs/tags/') || github.ref == 'refs/heads/master'"
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
       - name: Build and push Docker images
         if: "contains(github.ref, 'refs/tags/') || github.ref == 'refs/heads/master'"
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          # the classic Docker manifest, without attestation: the Docker 1.12 of the production hosts cannot pull an OCI
-          # index ("missing signature key", v7.42.0), as for the v6_api images
-          provenance: false
-          outputs: type=image,push=true,oci-mediatypes=false
+          push: true
           tags: ${{ steps.docker_meta.outputs.tags }}
           labels: ${{ steps.docker_meta.outputs.labels }}
+      # Releases are not previewed (see the github-pages job): no GitHub Pages build for tags
       - name: Get branch name
+        if: "!startsWith(github.ref, 'refs/tags/')"
         id: branch-name
         # tj-actions/branch-names@v9 (v9.0.2), pinned by commit SHA rather than
         # the mutable "v9" tag: the tj-actions org suffered a supply-chain
@@ -91,16 +95,19 @@ jobs:
         # to malicious commits, so trusting a floating tag here is unsafe.
         uses: tj-actions/branch-names@5250492686b253f06fa55861556d1027b067aeb5 # v9.0.2
       - name: Create clean branch name
+        if: "!startsWith(github.ref, 'refs/tags/')"
         id: clean_branch
         run: echo "CLEAN_BRANCH=${BRANCH/\//-}" >> $GITHUB_OUTPUT
         env:
           BRANCH: ${{ steps.branch-name.outputs.current_branch }}
       - name: Build for github pages
+        if: "!startsWith(github.ref, 'refs/tags/')"
         run: npm run build:github
         env:
           GITHUB_PAGES_BRANCH: ${{ steps.clean_branch.outputs.CLEAN_BRANCH }}
       - name: Upload artifact for github pages
-        uses: actions/upload-artifact@v7
+        if: "!startsWith(github.ref, 'refs/tags/')"
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: github-pages
           path: dist/*
@@ -109,12 +116,15 @@ jobs:
     needs: build
     # Dependabot PRs are never previewed: checking the branch name too, since
     # github.actor is whoever triggered the run (e.g. a maintainer re-running it).
-    if: "!github.event.pull_request.head.repo.fork && github.actor != 'dependabot[bot]' && !startsWith(github.head_ref, 'dependabot/')"
+    # Releases are not previewed either: nothing removes a tag's folder, and one per release took the site over the
+    # 1 GB GitHub Pages limit, failing every deploy past it. master's preview shows the released code.
+    if: "!github.event.pull_request.head.repo.fork && github.actor != 'dependabot[bot]' && !startsWith(github.head_ref, 'dependabot/') && !startsWith(github.ref, 'refs/tags/')"
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     # No concurrency group shared with gh-pages-cleanup.yml: GitHub keeps one pending run per group and cancels the
     # older one, which dropped previews and clean-ups of other pull requests. Pushes are retried instead (below). Not
     # a group per pull request either: a deploy waiting for its approval would hold the clean-up back
-    # Pushes to the same branch or tag (e.g. master merges in a row) deploy one at a time, the latest last: run in
+    # Pushes to master (e.g. merges in a row) deploy one at a time, the latest last: run in
     # parallel, an older build could finish after a newer one and overwrite it. Pull requests are already handled by
     # the workflow concurrency group above
     concurrency:
@@ -130,7 +140,7 @@ jobs:
     #   requis (à configurer une fois dans Settings > Environments - cf.
     #   ../../README.md, section "Previews de PR"). Le déploiement attend
     #   qu'un mainteneur clique "Approve" avant de s'exécuter.
-    # - push (master/tag, donc déjà relu et mergé) -> "github-pages-deploy",
+    # - push (master, donc déjà relu et mergé) -> "github-pages-deploy",
     #   sans règle de protection : pas de friction pour du code déjà validé.
     environment: ${{ github.event_name == 'pull_request' && 'pr-preview' || 'github-pages-deploy' }}
     steps:
@@ -155,15 +165,15 @@ jobs:
         id: clean_branch
         run: echo CLEAN_BRANCH=${BRANCH/\//-} >> $GITHUB_OUTPUT
         env:
-          BRANCH: ${{ steps.branch-name.outputs.current_branch || steps.branch-name.outputs.tag }}
+          BRANCH: ${{ steps.branch-name.outputs.current_branch }}
       - name: Checkout repository
         if: steps.branch-name.outcome == 'success'
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: gh-pages
       - name: Retrieve github pages artifact
         if: steps.branch-name.outcome == 'success'
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: github-pages
           path: ${{ runner.temp }}/site
@@ -205,7 +215,7 @@ jobs:
             publish "Remove $BRANCH branch preview (pull request closed during the deploy)" remove
           fi
         env:
-          BRANCH: ${{ steps.branch-name.outputs.current_branch || steps.branch-name.outputs.tag }}
+          BRANCH: ${{ steps.branch-name.outputs.current_branch }}
           FOLDER: ${{ steps.clean_branch.outputs.CLEAN_BRANCH }}
           SITE: ${{ runner.temp }}/site
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -239,15 +249,16 @@ jobs:
     needs: build
     if: "startsWith(github.ref, 'refs/tags/v')"
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - name: Create or update release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           generate_release_notes: true
           token: ${{ secrets.GITHUB_TOKEN }}
@@ -256,12 +267,13 @@ jobs:
     needs: build
     if: "github.ref == 'refs/heads/master' && github.repository == 'c2corg/c2c_ui'"
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
       pull-requests: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Push translations to Transifex
         run: |
           echo "::add-mask::$TOKEN"

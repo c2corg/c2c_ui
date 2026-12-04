@@ -4,7 +4,7 @@
     <div class="activity-top px-2">
       <div class="is-flex is-justify-content-space-between is-size-7 is-italic">
         <div>{{ activity.type[$user.lang] }}</div>
-        <div class="has-text-right">{{ $dateUtils.toTechnicalString(activity.date) }}</div>
+        <div class="has-text-right">{{ $dateUtils.toTechnicalString(ownWallClock(activity.date)) }}</div>
       </div>
       <div v-if="activity.name">{{ activity.name }}</div>
     </div>
@@ -15,6 +15,9 @@
           <a v-if="vendorUrl(source)" :href="vendorUrl(source)">{{ $gettext(source.vendor) }}</a>
           <template v-else>{{ $gettext(source.vendor) }}</template>
         </template>
+        <template v-if="device.name"
+          >&#32;<span class="activity-device-name" :title="device.fullName">({{ device.name }})</span></template
+        >
       </div>
       <div class="is-flex is-justify-content-space-between">
         <div v-if="duration" class="stat">
@@ -39,9 +42,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 
-import type { ActivitySource } from '@/js/apis/tracking-service';
+import { activityDevice, activitySources } from './activity-device';
+
+import type { Activity, ActivitySource } from '@/js/apis/tracking-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import config from '@/js/config';
+import { ownWallClock } from '@/js/time-zone';
 
 const props = defineProps({
   activity: {
@@ -50,7 +56,7 @@ const props = defineProps({
   },
 });
 
-const { $dateUtils, $documentUtils } = useGlobalProperties();
+const { $dateUtils, $documentUtils, $gettext } = useGlobalProperties();
 
 const hover = ref(false);
 const miniaturesBaseUrl = config.urls.miniatures;
@@ -61,8 +67,10 @@ const duration = computed(() =>
 const heightDiffUp = computed(() => $documentUtils.heightDiffUpWithUnit(props.activity.heightDiffUp));
 const length = computed(() => $documentUtils.lengthWithUnit(props.activity.length));
 
-// the vendors that have this outing (tracking before 3.4.0 sends none)
-const sources = computed<ActivitySource[]>(() => props.activity.sources ?? [props.activity as ActivitySource]);
+// the vendors that have this outing, Strava first
+const sources = computed(() => activitySources(props.activity as Activity));
+// the device, once after the vendors: the whole name on hover, the short one may be truncated
+const device = computed(() => activityDevice(sources.value, $gettext));
 
 const vendorUrl = ({ vendor, vendorId }: ActivitySource): string | undefined => {
   switch (vendor) {
@@ -107,6 +115,15 @@ a {
 
 .activity-bottom {
   bottom: 0;
+}
+
+.activity-device-name {
+  display: inline-block;
+  max-width: 12em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  white-space: nowrap;
 }
 
 .stat {

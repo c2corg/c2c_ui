@@ -5,14 +5,28 @@ import { createMemoryHistory, createRouter, type Router } from 'vue-router';
 
 import AccountRemovalItem from './AccountRemovalItem.vue';
 import AccountRemovals from './AccountRemovals.vue';
+import BrokenEmbeds from './BrokenEmbeds.vue';
+import BrokenLinks from './BrokenLinks.vue';
 import DeletedDocumentItem from './DeletedDocumentItem.vue';
 import DeletedDocuments from './DeletedDocuments.vue';
+import ExternalLinks from './ExternalLinks.vue';
+import MergedDocumentItem from './MergedDocumentItem.vue';
 import ModerationView from './ModerationView.vue';
 import OrphanImages from './OrphanImages.vue';
 import { daysLeft, documentRoute } from './deleted-documents';
 
 import { ApiData } from '@/js/apis/BaseApi';
-import type { AccountRemoval, DeletedDocument, OrphanImage } from '@/js/apis/c2c/schemas';
+import type {
+  AccountRemoval,
+  BrokenEmbed,
+  BrokenLink,
+  DeletedDocument,
+  ExternalLink,
+  MergedDocument,
+  OrphanImage,
+} from '@/js/apis/c2c/schemas';
+import { DATE_INPUT_SEARCH_DELAY } from '@/js/date-input';
+import documentUtils from '@/js/vue-plugins/document-utils';
 import { isForumModerator } from '@/stores/forum-role';
 import RemoveAccountWindow from '@/views/document/utils/windows/RemoveAccountWindow.vue';
 
@@ -20,6 +34,7 @@ const api = vi.hoisted(() => ({
   getDeletedDocuments: vi.fn(),
   getDeletedDocument: vi.fn(),
   restoreDeletedDocument: vi.fn(),
+  unmergeDocument: vi.fn(),
   getAccountRemovals: vi.fn(),
   validateAccountRemoval: vi.fn(),
   unvalidateAccountRemoval: vi.fn(),
@@ -27,6 +42,13 @@ const api = vi.hoisted(() => ({
   updateAccountRemoval: vi.fn(),
   requestAccountRemoval: vi.fn(),
   getOrphanImages: vi.fn(),
+  getBrokenEmbeds: vi.fn(),
+  getBrokenLinks: vi.fn(),
+  getExternalLinks: vi.fn(),
+  reviewExternalLink: vi.fn(),
+  reviewExternalHost: vi.fn(),
+  recheckExternalLink: vi.fn(),
+  replaceExternalLink: vi.fn(),
   deleteDocument: vi.fn(),
 }));
 
@@ -82,6 +104,24 @@ const outing = (id: number, extra: Partial<DeletedDocument> = {}): DeletedDocume
   ...extra,
 });
 
+const merge = (id: number, extra: Partial<MergedDocument> = {}): MergedDocument => ({
+  kind: 'merged',
+  id,
+  document_id: 2000 + id,
+  document_type: 'r',
+  lang: null,
+  title: 'Route ' + id,
+  author: user(3, 'alice'),
+  target_document_id: 3000 + id,
+  target_title: 'Target ' + id,
+  deleted_at: '2026-11-12T10:00:00+00:00',
+  deleted_by: user(9, 'bob'),
+  expires_at: '2026-12-11T10:00:00+00:00',
+  counts: { associations_moved: 3, associations_removed: 0, favourites_moved: 1, routes: 0, redirected: 0, files: 0 },
+  earlier_merges: [],
+  ...extra,
+});
+
 const Empty = { render: () => null };
 
 // the button loading the next page
@@ -106,13 +146,15 @@ beforeEach(async () => {
       { path: '/routes/:id/:lang?', name: 'route', component: Empty },
       { path: '/profiles/:id/:lang?', name: 'profile', component: Empty },
       { path: '/images/:id/:lang?', name: 'image', component: Empty },
+      { path: '/articles/:id/:lang?', name: 'article', component: Empty },
+      { path: '/waypoints/:id/:lang?', name: 'waypoint', component: Empty },
     ],
   });
   await router.push('/moderation');
 });
 
 const global = (isModerator = true) => ({
-  plugins: [router],
+  plugins: [router, documentUtils],
   stubs: {
     HtmlHeader: true,
     FaIcon: true,
@@ -136,7 +178,7 @@ const global = (isModerator = true) => ({
       $gettext: (s: string) => s,
       $filters: { uppercaseFirstLetter: (s: string) => s },
       $user: { isLogged: true, isModerator },
-      $dateUtils: { toLocalizedString: (value: string) => 'date:' + value },
+      $dateUtils: { toLocalizedString: (value: string) => 'date:' + value, timeAgo: () => '2 hours ago' },
     } as never,
   },
 });
@@ -172,10 +214,48 @@ describe('ModerationView', () => {
     expect(wrapper.findAll('.tabs li').map((li) => li.text())).toEqual([
       'Deleted documents',
       'Orphan images',
+      'Broken links',
+      'Duplicate images',
       'Accounts',
       'Edits to check',
     ]);
     expect(wrapper.findAll('.tabs a.is-disabled')).toHaveLength(1);
+  });
+
+  it('shows the broken links, the broken images by a toggle and by the address of their former tab', async () => {
+    api.getBrokenLinks.mockReturnValue(answer({ total: 0, links: [] }));
+    api.getBrokenEmbeds.mockReturnValue(answer({ total: 0, embeds: [] }));
+    await router.push('/moderation/broken-links');
+    const wrapper = mount(ModerationView, { global: global() });
+    await flushPromises();
+
+    expect(wrapper.find('.tabs li.is-active').text()).toBe('Broken links');
+    expect(wrapper.findComponent(BrokenLinks).exists()).toBe(true);
+    expect(wrapper.findComponent(BrokenEmbeds).exists()).toBe(false);
+
+    await router.push('/moderation/broken-links?kind=images');
+    await flushPromises();
+    expect(wrapper.findComponent(BrokenEmbeds).exists()).toBe(true);
+    expect(wrapper.find('.buttons .is-selected').text()).toContain('[img]');
+
+    await router.push('/moderation/broken-images');
+    await flushPromises();
+    expect(wrapper.find('.tabs li.is-active').text()).toBe('Broken links');
+    expect(wrapper.findComponent(BrokenEmbeds).exists()).toBe(true);
+    await router.push('/moderation');
+  });
+
+  it('shows the links to other sites by a third toggle', async () => {
+    api.getBrokenLinks.mockReturnValue(answer({ total: 0, links: [] }));
+    api.getExternalLinks.mockReturnValue(answer({ total: 0, counts: {}, links: [] }));
+    await router.push('/moderation/broken-links?kind=external');
+    const wrapper = mount(ModerationView, { global: global() });
+    await flushPromises();
+
+    expect(wrapper.findComponent(ExternalLinks).exists()).toBe(true);
+    expect(wrapper.findComponent(BrokenLinks).exists()).toBe(false);
+    expect(wrapper.find('.buttons .is-selected').text()).toBe('Other sites');
+    await router.push('/moderation');
   });
 
   it('opens on the accounts for a moderator of the forum only, without the deleted documents', async () => {
@@ -188,6 +268,8 @@ describe('ModerationView', () => {
     expect(wrapper.findComponent(DeletedDocuments).exists()).toBe(false);
     expect(wrapper.findComponent(AccountRemovals).exists()).toBe(true);
     expect(wrapper.findAll('.tabs a.is-disabled').map((a) => a.attributes('title'))).toEqual([
+      'For the moderators of the topoguide',
+      'For the moderators of the topoguide',
       'For the moderators of the topoguide',
       'For the moderators of the topoguide',
       'Coming soon',
@@ -226,15 +308,18 @@ describe('DeletedDocuments', () => {
       return [offset, Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== undefined))];
     };
 
-    await wrapper.find('select').setValue('o');
+    await wrapper.find('select.type-filter').setValue('o');
     await (wrapper.findAllComponents(InputDocumentStub)[0] as ReturnType<typeof mount>).vm.$emit('update:modelValue', {
       document_id: 3,
       name: 'alice',
     });
     const [since, until] = wrapper.findAll('input[type="date"]');
+    vi.useFakeTimers();
     await since!.setValue('2026-11-01');
     await until!.setValue('2026-11-15');
+    await vi.advanceTimersByTimeAsync(DATE_INPUT_SEARCH_DELAY);
     await flushPromises();
+    vi.useRealTimers();
 
     expect(lastQuery()).toEqual([
       0,
@@ -253,6 +338,55 @@ describe('DeletedDocuments', () => {
     expect(wrapper.find('.user-filter .tag').exists()).toBe(false);
   });
 
+  it('searches once a date is whole and the input still, and gets the next page with the dates shown', async () => {
+    api.getDeletedDocuments.mockReturnValue(answer({ total: 3, documents: [outing(1)] }));
+    const wrapper = mount(DeletedDocuments, { global: global() });
+    await flushPromises();
+    const [since] = wrapper.findAll('input[type="date"]');
+    const calls = () => api.getDeletedDocuments.mock.calls.length;
+    vi.useFakeTimers();
+
+    // two dates in a row: one search, once the input is still
+    const before = calls();
+    await since!.setValue('2026-11-02');
+    await since!.setValue('2026-11-20');
+    await vi.advanceTimersByTimeAsync(DATE_INPUT_SEARCH_DELAY - 100);
+    expect(calls()).toBe(before);
+    await vi.advanceTimersByTimeAsync(100);
+    await flushPromises();
+    expect(calls()).toBe(before + 1);
+    expect(api.getDeletedDocuments).toHaveBeenLastCalledWith(
+      0,
+      30,
+      expect.objectContaining({ deleted_since: '2026-11-20' })
+    );
+
+    // its year typed again, digit after digit: no search
+    await since!.setValue('0202-11-20');
+    await vi.advanceTimersByTimeAsync(DATE_INPUT_SEARCH_DELAY);
+    expect(calls()).toBe(before + 1);
+
+    // the next page has the dates of the documents shown
+    await moreButton(wrapper)!.trigger('click');
+    await flushPromises();
+    expect(api.getDeletedDocuments).toHaveBeenLastCalledWith(
+      1,
+      30,
+      expect.objectContaining({ deleted_since: '2026-11-20' })
+    );
+
+    // a cleared date searches again
+    await since!.setValue('');
+    await vi.advanceTimersByTimeAsync(DATE_INPUT_SEARCH_DELAY);
+    await flushPromises();
+    expect(api.getDeletedDocuments).toHaveBeenLastCalledWith(
+      0,
+      30,
+      expect.objectContaining({ deleted_since: undefined })
+    );
+    vi.useRealTimers();
+  });
+
   it('drops a page answered after the filters changed', async () => {
     let answerFirst!: (value: unknown) => void;
     api.getDeletedDocuments
@@ -260,7 +394,7 @@ describe('DeletedDocuments', () => {
       .mockReturnValueOnce(answer({ total: 1, documents: [outing(2)] }));
     const wrapper = mount(DeletedDocuments, { global: global() });
 
-    await wrapper.find('select').setValue('o');
+    await wrapper.find('select.type-filter').setValue('o');
     await flushPromises();
     answerFirst({ data: { total: 1, documents: [outing(1)] } });
     await flushPromises();
@@ -273,7 +407,7 @@ describe('DeletedDocuments', () => {
     const wrapper = mount(DeletedDocuments, { global: global() });
     await flushPromises();
 
-    expect(wrapper.text()).toContain('No deleted document to restore.');
+    expect(wrapper.text()).toContain('No deleted document to restore, nor merge to undo.');
   });
 
   it('removes a restored document from the list, and links to it', async () => {
@@ -289,10 +423,143 @@ describe('DeletedDocuments', () => {
     await flushPromises();
 
     expect(api.restoreDeletedDocument).toHaveBeenCalledWith(1);
-    expect(wrapper.findAllComponents(DeletedDocumentItem)).toHaveLength(1);
+    // the list from the start: the merges of a restored document are listed again
+    expect(api.getDeletedDocuments).toHaveBeenCalledTimes(2);
+    expect(api.getDeletedDocuments).toHaveBeenLastCalledWith(0, 30, expect.any(Object));
     const notification = wrapper.find('.notification.is-success');
     expect(notification.find('a').attributes('href')).toBe('/outings/1001');
     expect(notification.text()).toContain('Outing 1');
+  });
+});
+
+describe('DeletedDocuments with merges', () => {
+  it('lists the merges with the deletions, each tagged, the same ids apart', async () => {
+    api.getDeletedDocuments.mockReturnValue(answer({ total: 2, documents: [merge(1), outing(1)] }));
+    const wrapper = mount(DeletedDocuments, { global: global() });
+    await flushPromises();
+
+    expect(wrapper.findAllComponents(MergedDocumentItem)).toHaveLength(1);
+    expect(wrapper.findAllComponents(DeletedDocumentItem)).toHaveLength(1);
+    expect(wrapper.findComponent(MergedDocumentItem).find('.tag').text()).toBe('merged');
+    expect(wrapper.findComponent(DeletedDocumentItem).find('.tag').text()).toBe('deleted');
+  });
+
+  it('filters the deletions or the merges', async () => {
+    api.getDeletedDocuments.mockReturnValue(answer({ total: 1, documents: [merge(1)] }));
+    const wrapper = mount(DeletedDocuments, { global: global() });
+    await flushPromises();
+
+    await wrapper.find('select.kind-filter').setValue('merged');
+    await flushPromises();
+
+    expect(api.getDeletedDocuments).toHaveBeenLastCalledWith(0, 30, expect.objectContaining({ kind: 'merged' }));
+    expect(wrapper.text()).toContain('Found: 1');
+  });
+
+  it('removes an undone merge from the list, and links to the document back', async () => {
+    api.getDeletedDocuments.mockReturnValue(answer({ total: 2, documents: [merge(1), outing(1)] }));
+    api.unmergeDocument.mockReturnValue(
+      answer({ source_document_id: 2001, target_document_id: 3001, skipped: { associations: 1 }, missing_files: [] })
+    );
+    const wrapper = mount(DeletedDocuments, { global: global() });
+    await flushPromises();
+
+    await (
+      wrapper.findComponent(MergedDocumentItem).findComponent('.confirmation') as ReturnType<typeof mount>
+    ).vm.$emit('confirm');
+    await flushPromises();
+
+    expect(api.unmergeDocument).toHaveBeenCalledWith(1);
+    expect(wrapper.findAllComponents(MergedDocumentItem)).toHaveLength(0);
+    // the deletion with the same id stays
+    expect(wrapper.findAllComponents(DeletedDocumentItem)).toHaveLength(1);
+    const notification = wrapper.find('.notification.is-success');
+    expect(notification.find('a').attributes('href')).toBe('/routes/2001');
+    expect(notification.text()).toContain('Route 1');
+    expect(notification.text()).toContain('Left with the other document, changed since the merge: 1');
+  });
+
+  it('drops a next page asked before an undo: its offset counted the undone merge', async () => {
+    let answerPage!: (value: unknown) => void;
+    api.getDeletedDocuments
+      .mockReturnValueOnce(answer({ total: 3, documents: [merge(1), outing(1)] }))
+      .mockReturnValueOnce(new ApiData(new Promise((resolve) => (answerPage = resolve)) as never))
+      .mockReturnValueOnce(answer({ total: 2, documents: [outing(2)] }));
+    api.unmergeDocument.mockReturnValue(
+      answer({ source_document_id: 2001, target_document_id: 3001, skipped: {}, missing_files: [] })
+    );
+    const wrapper = mount(DeletedDocuments, { global: global() });
+    await flushPromises();
+
+    await moreButton(wrapper)!.trigger('click');
+    await (wrapper.findComponent('.confirmation') as ReturnType<typeof mount>).vm.$emit('confirm');
+    await flushPromises();
+    // the page asked at offset 2 is answered after the undo, one entry too far
+    answerPage({ data: { total: 2, documents: [outing(3)] } });
+    await flushPromises();
+
+    expect(wrapper.findAllComponents(DeletedDocumentItem).map((item) => item.props('document').id)).toEqual([1]);
+    await moreButton(wrapper)!.trigger('click');
+    await flushPromises();
+
+    expect(api.getDeletedDocuments).toHaveBeenLastCalledWith(1, 30, expect.any(Object));
+    expect(wrapper.findAllComponents(DeletedDocumentItem).map((item) => item.props('document').id)).toEqual([1, 2]);
+  });
+
+  it('reloads the list once a merge with earlier merges is undone: the next one is listed', async () => {
+    const chained = merge(1, {
+      earlier_merges: [{ id: 7, document_id: 2007, title: 'Route 7', target_document_id: 2001 }],
+    });
+    api.getDeletedDocuments
+      .mockReturnValueOnce(answer({ total: 1, documents: [chained] }))
+      .mockReturnValueOnce(answer({ total: 1, documents: [merge(7)] }));
+    api.unmergeDocument.mockReturnValue(
+      answer({ source_document_id: 2001, target_document_id: 3001, skipped: {}, missing_files: [] })
+    );
+    const wrapper = mount(DeletedDocuments, { global: global() });
+    await flushPromises();
+
+    await (wrapper.findComponent('.confirmation') as ReturnType<typeof mount>).vm.$emit('confirm');
+    await flushPromises();
+
+    expect(api.getDeletedDocuments).toHaveBeenCalledTimes(2);
+    expect(wrapper.findComponent(MergedDocumentItem).props('merge').id).toBe(7);
+    expect(wrapper.find('.notification.is-success').text()).toContain('The merges into it before are listed again: 1');
+  });
+});
+
+describe('MergedDocumentItem', () => {
+  it('shows the source, the target linked, what was moved, who merged and the days left', () => {
+    const wrapper = mount(MergedDocumentItem, { props: { merge: merge(1) }, global: global() });
+
+    const text = wrapper.text();
+    expect(text).toContain('Route 1');
+    expect(wrapper.find('a[href="/routes/3001"]').text()).toBe('Target 1');
+    expect(text).toContain('links moved: 3 · favourites moved: 1');
+    // the counts at 0 are not shown
+    expect(text).not.toContain('routes of this main waypoint');
+    expect(wrapper.findAll('.contributor').map((c) => c.text())).toEqual(['alice', 'bob']);
+    expect(text).toContain('date:2026-11-12T10:00:00+00:00');
+    expect(text).toContain('days left to undo it:');
+    expect(wrapper.find('.earlier-merges').exists()).toBe(false);
+  });
+
+  it('hints the chain of the merges into its source before, nearest first', () => {
+    const wrapper = mount(MergedDocumentItem, {
+      props: {
+        merge: merge(1, {
+          earlier_merges: [
+            { id: 7, document_id: 2007, title: 'Route 7', target_document_id: 2001 },
+            { id: 8, document_id: 2008, title: null, target_document_id: 2007 },
+          ],
+        }),
+      },
+      global: global(),
+    });
+
+    expect(wrapper.find('.earlier-merges').text()).toContain(
+      'Merged into it before, to undo after this one: Route 7, #2008'
+    );
   });
 });
 
@@ -489,10 +756,20 @@ describe('OrphanImages', () => {
   it('lists the orphan images with their type, uploader and last link removed', async () => {
     api.getOrphanImages.mockReturnValue(
       answer({
-        total: 2,
+        total: 3,
         images: [
           orphan(1, { image_type: 'personal' }),
-          orphan(2, { last_unlink: { document_id: 12, document_type: 'r', by: user(9, 'bob'), at: '2026-11-02' } }),
+          orphan(2, {
+            last_unlink: {
+              document_id: 12,
+              document_type: 'r',
+              title: 'Inizio del tratto più aperto',
+              title_prefix: 'Pizzo Badile',
+              by: user(9, 'bob'),
+              at: '2026-11-02',
+            },
+          }),
+          orphan(3, { last_unlink: { document_id: 13, document_type: 'w', by: null, at: '2026-11-02' } }),
         ],
       })
     );
@@ -501,12 +778,16 @@ describe('OrphanImages', () => {
 
     expect(api.getOrphanImages).toHaveBeenCalledWith(0, 30, '');
     const cards = wrapper.findAll('.orphan-image');
-    expect(cards).toHaveLength(2);
+    expect(cards).toHaveLength(3);
     expect(cards[0]!.find('.tag').text()).toBe('personal');
     expect(cards[0]!.text()).toContain('alice');
     expect(cards[1]!.text()).toContain('Unlinked from');
+    // the full title of a route: after its main waypoint
+    expect(cards[1]!.text()).toContain('Pizzo Badile : Inizio del tratto più aperto');
     expect(cards[1]!.text()).toContain('bob');
-    expect(wrapper.text()).toContain('Found: 2');
+    // no title (older API): the id
+    expect(cards[2]!.text()).toContain('#13');
+    expect(wrapper.text()).toContain('Found: 3');
   });
 
   it('filters by image type, from the first page', async () => {
@@ -539,6 +820,43 @@ describe('OrphanImages', () => {
     expect(wrapper.text()).toContain('Found: 1');
   });
 
+  it('shows the documents showing an image in their texts, and does not delete it', async () => {
+    const embeddedIn = [
+      { document_id: 1063876, document_type: 'c', title: 'Nidification', langs: ['fr', 'it'] },
+      { document_id: 57, document_type: 'r', title: 'Face nord', title_prefix: 'Mont Blanc', langs: ['fr'] },
+    ];
+    api.getOrphanImages.mockReturnValue(
+      answer({ total: 2, images: [orphan(1, { embedded_in: embeddedIn }), orphan(2)] })
+    );
+    const wrapper = mount(OrphanImages, { global: global() });
+    await flushPromises();
+
+    const cards = wrapper.findAll('.orphan-image');
+    expect(cards[0]!.text()).toContain('Shown in the text of:');
+    expect(cards[0]!.find('.embedded-in a').attributes('href')).toBe('/articles/1063876/fr');
+    expect(cards[0]!.findAll('.embedded-in .tag').map((tag) => tag.text())).toEqual(['fr', 'it', 'fr']);
+    expect(cards[0]!.findAll('.embedded-in')[1]!.text()).toContain('Mont Blanc : Face nord');
+    expect(deleteButtons(wrapper)[0]!.attributes('disabled')).toBeDefined();
+    expect(cards[1]!.text()).not.toContain('Shown in the text of:');
+    expect(deleteButtons(wrapper)[1]!.attributes('disabled')).toBeUndefined();
+  });
+
+  it('shows the documents linking to an image in their texts, and does not delete it', async () => {
+    const linkedFrom = [{ document_id: 37, document_type: 'w', title: 'Refuge', langs: ['de'] }];
+    api.getOrphanImages.mockReturnValue(answer({ total: 1, images: [orphan(1, { linked_from: linkedFrom })] }));
+    const wrapper = mount(OrphanImages, { global: global() });
+    await flushPromises();
+
+    const card = wrapper.find('.orphan-image');
+    expect(card.text()).toContain('Linked from the text of:');
+    expect(card.text()).not.toContain('Shown in the text of:');
+    expect(card.find('.embedded-in a').attributes('href')).toBe('/waypoints/37/de');
+    expect(deleteButtons(wrapper)[0]!.attributes('disabled')).toBeDefined();
+    expect(deleteButtons(wrapper)[0]!.attributes('title')).toBe(
+      'Shown in or linked from the text of a document: link it instead'
+    );
+  });
+
   it('arms one button at a time, and tells when a deletion fails', async () => {
     api.getOrphanImages.mockReturnValue(answer({ total: 2, images: [orphan(1), orphan(2)] }));
     api.deleteDocument.mockReturnValue(new ApiData(Promise.reject(new Error('403'))));
@@ -567,5 +885,937 @@ describe('DeletedDocumentItem with images', () => {
     });
     expect(wrapper.find('.tag.is-info').text()).toMatch(/images deleted with it:\s3/);
     expect(wrapper.text()).toContain('The images deleted with it are restored too: 3');
+  });
+});
+
+const broken = (imageId: number, extra: Partial<BrokenEmbed> = {}): BrokenEmbed => ({
+  document_id: 1063876,
+  document_type: 'c',
+  title: 'Nidification',
+  langs: ['fr'],
+  image_id: imageId,
+  reason: 'missing',
+  image_document_type: null,
+  deleted: null,
+  ...extra,
+});
+
+const deletedWith = (documentId: number, documentType: string) => ({
+  entry_id: 55,
+  document_id: documentId,
+  document_type: documentType,
+  deleted_at: '2026-11-20T10:00:00+00:00',
+  expires_at: new Date(Date.now() + 3 * 24 * 3600 * 1000).toISOString(),
+  by: user(9, 'bob'),
+});
+
+describe('BrokenEmbeds', () => {
+  it('lists the broken images with their reason, who deleted them and the days left', async () => {
+    api.getBrokenEmbeds.mockReturnValue(
+      answer({
+        total: 4,
+        embeds: [
+          broken(1854248, { reason: 'deleted', deleted: deletedWith(1854248, 'i') }),
+          broken(9999999),
+          broken(37, { reason: 'not_image', image_document_type: 'w', image_document_title: 'Refuge' }),
+          broken(1063876, { reason: 'not_image', image_document_type: 'c' }),
+        ],
+      })
+    );
+    const wrapper = mount(BrokenEmbeds, { global: global() });
+    await flushPromises();
+
+    expect(api.getBrokenEmbeds).toHaveBeenCalledWith(0, 30);
+    const rows = wrapper.findAll('.broken-embed');
+    expect(rows).toHaveLength(4);
+    expect(rows[0]!.find('a').attributes('href')).toBe('/articles/1063876/fr');
+    expect(rows[0]!.text()).toContain('[img=1854248]');
+    expect(rows[0]!.text()).toContain('Deleted image');
+    expect(rows[0]!.text()).toContain('bob');
+    expect(rows[0]!.text()).toContain('days left to restore it: 3');
+    expect(rows[0]!.find('button.is-primary').exists()).toBe(true);
+    expect(rows[1]!.text()).toContain('No such image');
+    expect(rows[1]!.find('button').exists()).toBe(false);
+    expect(rows[2]!.text()).toContain('Not an image');
+    expect(rows[2]!.text()).toContain('it is the id of:');
+    expect(rows[2]!.findAll('a')[1]!.text()).toBe('waypoint #37');
+    expect(rows[2]!.text()).toContain('« Refuge »');
+    expect(rows[2]!.findAll('a')[1]!.attributes('href')).toBe('/waypoints/37');
+    expect(rows[3]!.text()).toContain('it is the id of this document itself');
+    // one colour per reason
+    expect(rows.map((row) => row.find('.tag.ml-2').classes())).toEqual([
+      ['tag', 'ml-2', 'is-danger', 'is-light'],
+      ['tag', 'ml-2', 'is-danger', 'is-light'],
+      ['tag', 'ml-2', 'is-warning', 'is-light'],
+      ['tag', 'ml-2', 'is-warning', 'is-light'],
+    ]);
+    expect(wrapper.text()).toContain('Found: 4');
+  });
+
+  it('says when no image is broken', async () => {
+    api.getBrokenEmbeds.mockReturnValue(answer({ total: 0, embeds: [] }));
+    const wrapper = mount(BrokenEmbeds, { global: global() });
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('No broken image.');
+  });
+
+  it('restores the document an image was deleted with, then reloads', async () => {
+    api.getBrokenEmbeds.mockReturnValueOnce(
+      answer({ total: 1, embeds: [broken(24, { reason: 'deleted', deleted: deletedWith(1001, 'o') })] })
+    );
+    api.getBrokenEmbeds.mockReturnValueOnce(answer({ total: 0, embeds: [] }));
+    api.restoreDeletedDocument.mockReturnValue(
+      answer({ document_id: 1001, lang: null, skipped: {}, missing_files: [] })
+    );
+    const wrapper = mount(BrokenEmbeds, { global: global() });
+    await flushPromises();
+
+    expect(wrapper.find('.broken-embed').text()).toContain('with');
+    await wrapper.find('.broken-embed button').trigger('click');
+    expect(wrapper.find('.confirmation').text()).toContain('both come back');
+    await (wrapper.findComponent('.confirmation') as ReturnType<typeof mount>).vm.$emit('confirm');
+    await flushPromises();
+
+    expect(api.restoreDeletedDocument).toHaveBeenCalledWith(55);
+    expect(api.getBrokenEmbeds).toHaveBeenCalledTimes(2);
+    expect(wrapper.find('.notification.is-success a').attributes('href')).toBe('/outings/1001');
+    expect(wrapper.text()).toContain('No broken image.');
+  });
+});
+
+const brokenLink = (targetId: number, extra: Partial<BrokenLink> = {}): BrokenLink => ({
+  document_id: 37,
+  document_type: 'w',
+  title: 'Refuge',
+  langs: ['fr', 'it'],
+  target_id: targetId,
+  target_type: 'routes',
+  is_url: false,
+  reason: 'missing',
+  target_document_type: null,
+  target_document_title: null,
+  deleted: null,
+  ...extra,
+});
+
+describe('BrokenLinks', () => {
+  it('lists the broken links with their reason, the document of the id and how to write it', async () => {
+    api.getBrokenLinks.mockReturnValue(
+      answer({
+        total: 5,
+        links: [
+          brokenLink(56, { target_type: 'waypoints', reason: 'deleted', deleted: deletedWith(56, 'w') }),
+          brokenLink(9999999),
+          brokenLink(38, { reason: 'wrong_type', target_document_type: 'w', target_document_title: 'Aiguille' }),
+          brokenLink(39, {
+            document_type: 'r',
+            title: 'Face nord',
+            title_prefix: 'Mont Blanc',
+            target_type: 'route',
+            reason: 'unknown_type',
+            target_document_type: 'r',
+            target_document_title: 'Arête',
+            target_document_title_prefix: 'Ben Nevis',
+          }),
+          brokenLink(40, { is_url: true, target_type: 'outings' }),
+        ],
+      })
+    );
+    const wrapper = mount(BrokenLinks, { global: global() });
+    await flushPromises();
+
+    expect(api.getBrokenLinks).toHaveBeenCalledWith(0, 30);
+    const rows = wrapper.findAll('.broken-link');
+    expect(rows).toHaveLength(5);
+    expect(rows[0]!.find('a').attributes('href')).toBe('/waypoints/37/fr');
+    expect(rows[0]!.text()).toContain('[[waypoints/56|…]]');
+    expect(rows[0]!.text()).toContain('Deleted document');
+    expect(rows[0]!.text()).toContain('days left to restore it: 3');
+    expect(rows[0]!.find('button.is-primary').exists()).toBe(true);
+    expect(rows[1]!.text()).toContain('No such document');
+    expect(rows[1]!.text()).not.toContain('To write instead');
+    expect(rows[1]!.find('button').exists()).toBe(false);
+    expect(rows[2]!.text()).toContain('Wrong type');
+    expect(rows[2]!.findAll('a')[1]!.text()).toBe('waypoint #38');
+    expect(rows[2]!.findAll('a')[1]!.attributes('href')).toBe('/waypoints/38');
+    expect(rows[2]!.text()).toContain('« Aiguille »');
+    expect(rows[2]!.text()).toContain('To write instead: [[waypoints/38|…]]');
+    // a route: the title of its main waypoint before its title
+    expect(rows[3]!.find('a').text()).toBe('Mont Blanc : Face nord');
+    expect(rows[3]!.text()).toContain('[[route/39|…]]');
+    expect(rows[3]!.text()).toContain('Unknown type');
+    expect(rows[3]!.text()).toContain('« Ben Nevis : Arête »');
+    expect(rows[3]!.text()).toContain('To write instead: [[routes/39|…]]');
+    expect(rows[4]!.text()).toContain('camptocamp.org/outings/40');
+    // one colour per reason
+    expect(rows.map((row) => row.find('.tag.ml-2').classes())).toEqual([
+      ['tag', 'ml-2', 'is-danger', 'is-light'],
+      ['tag', 'ml-2', 'is-danger', 'is-light'],
+      ['tag', 'ml-2', 'is-warning', 'is-light'],
+      ['tag', 'ml-2', 'is-warning', 'is-light'],
+      ['tag', 'ml-2', 'is-danger', 'is-light'],
+    ]);
+    expect(wrapper.text()).toContain('Found: 5');
+  });
+
+  it('says when no link is broken', async () => {
+    api.getBrokenLinks.mockReturnValue(answer({ total: 0, links: [] }));
+    const wrapper = mount(BrokenLinks, { global: global() });
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('No broken link.');
+  });
+
+  it('restores a deleted document, and takes its links out of the list without loading it again', async () => {
+    api.getBrokenLinks.mockReturnValueOnce(
+      answer({
+        total: 4,
+        links: [
+          brokenLink(56, { target_type: 'waypoints', reason: 'deleted', deleted: deletedWith(56, 'w') }),
+          // written as an address of the site: a summit is a waypoint
+          brokenLink(56, { target_type: 'summits', is_url: true, reason: 'deleted', deleted: deletedWith(56, 'w') }),
+          // a document deleted with it: back too
+          brokenLink(57, { target_type: 'images', reason: 'deleted', deleted: deletedWith(56, 'w') }),
+          brokenLink(9999999),
+        ],
+      })
+    );
+    api.getBrokenLinks.mockReturnValueOnce(answer({ total: 1, links: [] }));
+    api.restoreDeletedDocument.mockReturnValue(answer({ document_id: 56, lang: null, skipped: {}, missing_files: [] }));
+    const wrapper = mount(BrokenLinks, { global: global() });
+    await flushPromises();
+
+    await wrapper.find('.broken-link button').trigger('click');
+    expect(wrapper.find('.confirmation').text()).toContain('comes back with its history');
+    await (wrapper.findComponent('.confirmation') as ReturnType<typeof mount>).vm.$emit('confirm');
+    await flushPromises();
+
+    expect(api.restoreDeletedDocument).toHaveBeenCalledWith(55);
+    // the count only
+    expect(api.getBrokenLinks.mock.calls).toEqual([
+      [0, 30],
+      [0, 1],
+    ]);
+    expect(wrapper.find('.notification.is-success a').attributes('href')).toBe('/waypoints/56');
+    const rows = wrapper.findAll('.broken-link');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.text()).toContain('[[routes/9999999|…]]');
+    expect(wrapper.text()).toContain('Found: 1');
+  });
+
+  it('shows a link of another type than the document restored as wrong', async () => {
+    api.getBrokenLinks.mockReturnValueOnce(
+      answer({
+        total: 2,
+        links: [
+          brokenLink(56, { reason: 'deleted', deleted: deletedWith(56, 'w') }),
+          brokenLink(56, { target_type: 'peaks', reason: 'deleted', deleted: deletedWith(56, 'w') }),
+        ],
+      })
+    );
+    api.getBrokenLinks.mockReturnValueOnce(answer({ total: 2, links: [] }));
+    api.restoreDeletedDocument.mockReturnValue(answer({ document_id: 56, lang: null, skipped: {}, missing_files: [] }));
+    const wrapper = mount(BrokenLinks, { global: global() });
+    await flushPromises();
+
+    await wrapper.find('.broken-link button').trigger('click');
+    await (wrapper.findComponent('.confirmation') as ReturnType<typeof mount>).vm.$emit('confirm');
+    await flushPromises();
+
+    const rows = wrapper.findAll('.broken-link');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]!.text()).toContain('Wrong type');
+    expect(rows[0]!.text()).toContain('To write instead: [[waypoints/56|…]]');
+    expect(rows[1]!.text()).toContain('Unknown type');
+    expect(wrapper.find('.broken-link button').exists()).toBe(false);
+  });
+
+  it('asks again for a page asked before a restore took rows out of the list', async () => {
+    const first = Array.from({ length: 30 }, (_, i) => brokenLink(100 + i));
+    first[0] = brokenLink(56, { target_type: 'waypoints', reason: 'deleted', deleted: deletedWith(56, 'w') });
+    api.getBrokenLinks.mockReturnValueOnce(answer({ total: 40, links: first }));
+    let more: (value: unknown) => void = () => undefined;
+    api.getBrokenLinks.mockReturnValueOnce(new ApiData(new Promise((resolve) => (more = resolve)) as never));
+    api.getBrokenLinks.mockReturnValue(answer({ total: 39, links: [] }));
+    api.restoreDeletedDocument.mockReturnValue(answer({ document_id: 56, lang: null, skipped: {}, missing_files: [] }));
+    const wrapper = mount(BrokenLinks, { global: global() });
+    await flushPromises();
+
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'More')!
+      .trigger('click');
+    await wrapper.find('.broken-link button.is-primary').trigger('click');
+    await (wrapper.findComponent('.confirmation') as ReturnType<typeof mount>).vm.$emit('confirm');
+    await flushPromises();
+    more({ data: { total: 40, links: [brokenLink(8888888)] } });
+    await flushPromises();
+
+    expect(api.getBrokenLinks.mock.calls).toContainEqual([29, 30]);
+    expect(wrapper.text()).not.toContain('8888888');
+  });
+});
+
+const externalLink = (url: string, extra: Partial<ExternalLink> = {}): ExternalLink => ({
+  url,
+  host: new URL(url).hostname,
+  host_review: null,
+  status: 'dead',
+  http_status: null,
+  error: 'dns',
+  final_url: null,
+  first_title: null,
+  last_title: null,
+  failures: 3,
+  first_failure_at: '2026-11-01T10:00:00+00:00',
+  last_ok_at: null,
+  last_checked_at: '2026-11-27T10:00:00+00:00',
+  next_check_at: '2027-02-25T10:00:00+00:00',
+  review: null,
+  reviewed_at: null,
+  documents_count: 1,
+  documents: [{ document_id: 37, document_type: 'w', title: 'Refuge', title_prefix: null, langs: ['fr'] }],
+  ...extra,
+});
+
+const COUNTS = {
+  gone: 0,
+  dead: 2,
+  failing: 0,
+  parked: 1,
+  suspect: 1,
+  offsite: 0,
+  moved: 4,
+  blocked: 0,
+  ok: 9,
+  unchecked: 0,
+};
+
+// the reason shown for a link with these fields
+const detailOf = (extra: Partial<ExternalLink>) => {
+  api.getExternalLinks.mockReturnValueOnce(
+    answer({ total: 1, counts: {}, links: [externalLink('http://x.example/', extra)] })
+  );
+  const wrapper = mount(ExternalLinks, { global: global() });
+  return flushPromises().then(() => wrapper.find('.external-link-item .has-text-grey').text());
+};
+
+describe('ExternalLinks', () => {
+  beforeEach(() => {
+    api.getExternalLinks.mockReset();
+    api.reviewExternalLink.mockReset();
+    api.reviewExternalHost.mockReset();
+    api.recheckExternalLink.mockReset();
+    api.replaceExternalLink.mockReset();
+  });
+
+  it('lists the links by site, with their status, why, titles and documents', async () => {
+    api.getExternalLinks.mockReturnValue(
+      answer({
+        total: 4,
+        counts: COUNTS,
+        links: [
+          externalLink('http://dead.example/a'),
+          externalLink('http://dead.example/b', {
+            status: 'failing',
+            error: 'home',
+            final_url: 'http://dead.example/',
+          }),
+          externalLink('http://parked.example/', { status: 'parked', error: null, http_status: 200, failures: 0 }),
+          externalLink('http://blog.example/', {
+            status: 'suspect',
+            error: null,
+            http_status: 200,
+            failures: 0,
+            first_title: 'Topo du Vercors',
+            last_title: 'Best casino',
+            host_review: 'trusted',
+            documents_count: 25,
+            documents: [
+              {
+                document_id: 39,
+                document_type: 'r',
+                title: 'Face nord',
+                title_prefix: 'Mont Blanc',
+                langs: ['de', 'fr'],
+              },
+            ],
+          }),
+        ],
+      })
+    );
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+
+    expect(api.getExternalLinks).toHaveBeenCalledWith(0, 30, {
+      statuses: ['gone', 'dead', 'failing', 'parked', 'suspect', 'offsite'],
+      host: undefined,
+      reviewed: false,
+      q: undefined,
+      hand: false,
+    });
+    const hosts = wrapper.findAll('.external-host');
+    expect(hosts.map((host) => host.find('h3').text())).toEqual([
+      'dead.example',
+      'parked.example',
+      'blog.example Trusted site',
+    ]);
+    expect(hosts[2]!.find('.host-trust').text()).toBe('Do not trust this site');
+    const items = wrapper.findAll('.external-link-item');
+    expect(items).toHaveLength(4);
+    expect(items[0]!.text()).toContain('Dead');
+    expect(items[0]!.text()).toContain('No such domain');
+    expect(items[0]!.text()).toContain('Failures: 3');
+    expect(items[0]!.find('.url a').attributes()).toMatchObject({
+      href: 'http://dead.example/a',
+      rel: 'noopener noreferrer nofollow',
+    });
+    expect(items[0]!.find('.documents a').attributes('href')).toBe('/waypoints/37/fr');
+    expect(items[1]!.text()).toContain('Sent to the home page');
+    expect(await detailOf({ error: 'closed' })).toBe('Site closed by its host');
+    expect(await detailOf({ error: 'login', http_status: 401 })).toBe('Password required');
+    expect(await detailOf({ error: 'local_file' })).toBe('A file of a computer, not a web page');
+    expect(await detailOf({ error: 'malformed' })).toBe('Malformed address');
+    expect(items[1]!.text()).toContain('→ http://dead.example/');
+    expect(items[2]!.text()).toContain('Domain for sale');
+    expect(items[3]!.text().replace(/\s+/g, ' ')).toContain('Title then: « Topo du Vercors » now: « Best casino »');
+    // a route: the title of its main waypoint before its title; the documents not shown are counted
+    expect(items[3]!.find('.documents a').text()).toBe('Mont Blanc : Face nord');
+    expect(items[3]!.text()).toContain('and others: 24');
+    // the counts of the filters, the default ones selected
+    const filters = wrapper.findAll('.status-filter');
+    expect(filters.map((f) => f.text().replace(/\s+/g, ' '))).toContain('Moved 4');
+    expect(
+      filters.filter((f) => f.attributes('aria-pressed') === 'true').map((f) => f.text().replace(/\s+/g, ' '))
+    ).toEqual([
+      'Not the right page (by hand) 0',
+      'Dead 2',
+      'Failing 0',
+      'Domain for sale 1',
+      'Changed page 1',
+      'Redirected to another site 0',
+    ]);
+    expect(wrapper.text()).toContain('Found: 4');
+  });
+
+  it('filters by status, site and review', async () => {
+    api.getExternalLinks.mockReturnValue(
+      answer({ total: 1, counts: COUNTS, links: [externalLink('http://dead.example/a')] })
+    );
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+
+    await wrapper.findAll('.status-filter')[6]!.trigger('click');
+    expect(api.getExternalLinks).toHaveBeenLastCalledWith(0, 30, {
+      statuses: ['gone', 'dead', 'failing', 'parked', 'suspect', 'offsite', 'moved'],
+      host: undefined,
+      reviewed: false,
+      q: undefined,
+      hand: false,
+    });
+    await flushPromises();
+    await wrapper.find('.host-name').trigger('click');
+    expect(api.getExternalLinks.mock.lastCall![2].host).toBe('dead.example');
+    await flushPromises();
+    await wrapper.find('.reviewed-filter').setValue(true);
+    expect(api.getExternalLinks.mock.lastCall![2].reviewed).toBe(true);
+    await flushPromises();
+    await wrapper.find('.host-clear').trigger('click');
+    expect(api.getExternalLinks.mock.lastCall![2].host).toBeUndefined();
+    await flushPromises();
+    // a search in the addresses, sent when submitted
+    await wrapper.find('.link-search').setValue(' bpt6k ');
+    expect(api.getExternalLinks).toHaveBeenCalledTimes(5);
+    await wrapper.find('form[role="search"]').trigger('submit');
+    expect(api.getExternalLinks.mock.lastCall![2].q).toBe('bpt6k');
+  });
+
+  it('lists the links to check by hand of the sites the checker cannot read', async () => {
+    const gallica = (url: string, extra: Partial<ExternalLink> = {}) =>
+      externalLink(url, {
+        status: 'unchecked',
+        error: null,
+        http_status: 403,
+        failures: 0,
+        host_uncheckable: true,
+        hand_check_due: true,
+        ...extra,
+      });
+    api.getExternalLinks.mockReturnValue(
+      answer({
+        total: 2,
+        counts: COUNTS,
+        hand_checks: 2,
+        links: [
+          gallica('http://gallica.example/1'),
+          gallica('http://gallica.example/2', {
+            review: 'genuine',
+            reviewed_at: '2025-10-01T10:00:00+00:00',
+            reviewed_by: { user_id: 3, name: 'Marie', forum_username: 'marie' },
+          }),
+        ],
+      })
+    );
+    api.reviewExternalLink.mockReturnValue(answer({ url: 'http://gallica.example/1', review: 'gone' }));
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    expect(wrapper.find('.hand-filter').text().replace(/\s+/g, ' ')).toBe('To check by hand 2');
+
+    await wrapper.find('.hand-filter').trigger('click');
+    expect(api.getExternalLinks.mock.lastCall![2].hand).toBe(true);
+    await flushPromises();
+    // no status filters meanwhile
+    expect(wrapper.findAll('.status-filter')).toHaveLength(0);
+    // the case said plainly, trusted or not
+    const notice = wrapper.find('.host-uncheckable').text();
+    expect(notice).toContain('This site cannot be checked automatically');
+    expect(notice).toContain('The site is not trusted');
+    const items = wrapper.findAll('.external-link-item');
+    expect(items[0]!.find('.reviewed-by').text()).toBe('Never checked by hand');
+    expect(items[1]!.find('.reviewed-by').text()).toContain('Marie');
+    expect(items[1]!.find('.reviewed-by').text()).toContain('to check again');
+    // checked a year ago: confirmed again, or undone
+    expect(items[1]!.find('.review-genuine').exists()).toBe(true);
+    expect(items[1]!.find('.review-undo').exists()).toBe(true);
+
+    await items[0]!.find('.review-gone').trigger('click');
+    await flushPromises();
+    expect(api.reviewExternalLink).toHaveBeenCalledWith('http://gallica.example/1', 'gone');
+    // it leaves the links to check by hand
+    expect(api.getExternalLinks).toHaveBeenCalledTimes(3);
+  });
+
+  it('says a trusted site that cannot be checked is taken as genuine', async () => {
+    api.getExternalLinks.mockReturnValue(
+      answer({
+        total: 1,
+        counts: COUNTS,
+        links: [
+          externalLink('http://gallica.example/1', {
+            review: 'gone',
+            reviewed_at: '2026-11-29T10:00:00+00:00',
+            host_review: 'trusted',
+            host_uncheckable: true,
+          }),
+        ],
+      })
+    );
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    expect(wrapper.find('.host-uncheckable').text()).toContain('The site is trusted');
+    const item = wrapper.find('.external-link-item');
+    expect(item.text()).toContain('Not the right page any more');
+    expect(item.find('.review-genuine').exists()).toBe(false);
+    expect(item.find('.review-undo').exists()).toBe(true);
+  });
+
+  it('loads the list again when a gone review is undone', async () => {
+    api.getExternalLinks.mockReturnValue(
+      answer({
+        total: 1,
+        counts: COUNTS,
+        links: [externalLink('http://ok.example/', { status: 'ok', review: 'gone' })],
+      })
+    );
+    api.reviewExternalLink.mockReturnValue(answer({ url: 'http://ok.example/', review: null }));
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    await wrapper.find('.review-undo').trigger('click');
+    await flushPromises();
+    expect(api.reviewExternalLink).toHaveBeenCalledWith('http://ok.example/', null);
+    // an ok link without review: out of the gone status
+    expect(api.getExternalLinks).toHaveBeenCalledTimes(2);
+  });
+
+  it('reviews a link, trusts a site, asks for a check again', async () => {
+    api.getExternalLinks.mockReturnValue(
+      answer({
+        total: 2,
+        counts: COUNTS,
+        links: [externalLink('http://dead.example/a'), externalLink('http://parked.example/')],
+      })
+    );
+    api.reviewExternalLink.mockReturnValue(answer({ url: 'http://parked.example/', review: 'taken_over' }));
+    api.reviewExternalHost.mockReturnValue(answer({ host: 'dead.example', review: 'trusted' }));
+    api.recheckExternalLink.mockReturnValue(answer({ url: 'http://dead.example/a', next_check_at: null }));
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+
+    const items = () => wrapper.findAll('.external-link-item');
+    await items()[1]!.find('.review-taken-over').trigger('click');
+    await flushPromises();
+    expect(api.reviewExternalLink).toHaveBeenCalledWith('http://parked.example/', 'taken_over');
+    // taken over: still listed, until removed from the texts
+    expect(items()[1]!.text()).toContain('Reviewed taken over');
+    expect(items()[1]!.find('.review-undo').exists()).toBe(true);
+
+    await items()[0]!.find('.recheck').trigger('click');
+    await flushPromises();
+    expect(api.recheckExternalLink).toHaveBeenCalledWith('http://dead.example/a');
+    expect(items()[0]!.text()).toContain('to be checked again at the next run');
+    expect(items()[0]!.find('.recheck').attributes('disabled')).toBeDefined();
+
+    // genuine, trusted: a dead link stays listed (a review does not keep a page from being gone)
+    await items()[0]!.find('.review-genuine').trigger('click');
+    await flushPromises();
+    expect(api.reviewExternalLink).toHaveBeenLastCalledWith('http://dead.example/a', 'genuine');
+    await wrapper.find('.host-trust').trigger('click');
+    await flushPromises();
+    expect(api.reviewExternalHost).toHaveBeenCalledWith('dead.example', 'trusted');
+    expect(items()).toHaveLength(2);
+    expect(wrapper.find('.external-host').text()).toContain('Trusted site');
+    // the list never loaded again: only the counts, after each change
+    const offsets = api.getExternalLinks.mock.calls.map((call) => [call[0], call[1]]);
+    expect(offsets).toEqual([
+      [0, 30],
+      [0, 1],
+      [0, 1],
+      [0, 1],
+    ]);
+  });
+
+  it('colors the filters by what is to do, explains the statuses and the reviews', async () => {
+    api.getExternalLinks.mockReturnValue(answer({ total: 0, counts: COUNTS, links: [] }));
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    const filter = (label: string) => wrapper.findAll('.status-filter').find((f) => f.text().startsWith(label))!;
+    // selected: solid, with a check; the others light
+    expect(filter('Dead').classes()).toEqual(expect.arrayContaining(['is-danger']));
+    expect(filter('Dead').classes()).not.toContain('is-light');
+    expect(filter('Moved').classes()).toEqual(expect.arrayContaining(['is-info', 'is-light']));
+    expect(filter('OK').classes()).toEqual(expect.arrayContaining(['is-success', 'is-light']));
+    expect(filter('Failing').classes()).toContain('is-warning');
+    expect(filter('Not checkable').classes()).not.toContain('is-light');
+    await filter('Not checkable').trigger('click');
+    expect(filter('Not checkable').classes()).toContain('is-dark');
+
+    const help = wrapper.find('.link-help').text();
+    expect(help).toContain('Never followed, even reviewed or of a trusted site');
+    expect(help).toContain('The domain belongs to someone else now');
+    expect(help).toContain('rel="nofollow"');
+  });
+
+  it('shows a review on the row loaded meanwhile', async () => {
+    // new rows at each load
+    api.getExternalLinks.mockImplementation(() =>
+      answer({ total: 1, counts: COUNTS, links: [externalLink('http://dead.example/a')] })
+    );
+    let stored: (value: unknown) => void = () => undefined;
+    api.reviewExternalLink.mockReturnValue(new ApiData(new Promise((resolve) => (stored = resolve)) as never));
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    await wrapper.find('.review-genuine').trigger('click');
+    // the list loaded again before the review is stored: new rows
+    await wrapper.find('.reviewed-filter').setValue(false);
+    await wrapper.find('.reviewed-filter').trigger('change');
+    await flushPromises();
+    stored({ data: { url: 'http://dead.example/a', review: 'genuine' } });
+    await flushPromises();
+    // a dead link stays listed, reviewed
+    expect(wrapper.find('.external-link-item').text()).toContain('Reviewed genuine');
+    expect(wrapper.find('.review-genuine').exists()).toBe(false);
+  });
+
+  it('asks again for a page asked before a row left the list', async () => {
+    const first = Array.from({ length: 30 }, (_, i) => externalLink(`http://a.example/${i}`, { status: 'offsite' }));
+    api.getExternalLinks.mockReturnValueOnce(answer({ total: 40, counts: COUNTS, links: first }));
+    let more: (value: unknown) => void = () => undefined;
+    api.getExternalLinks.mockReturnValueOnce(new ApiData(new Promise((resolve) => (more = resolve)) as never));
+    api.getExternalLinks.mockReturnValue(answer({ total: 39, counts: COUNTS, links: [] }));
+    api.reviewExternalLink.mockReturnValue(answer({ url: 'http://a.example/0', review: 'genuine' }));
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'More')!
+      .trigger('click');
+    // a link settled while the next page is on its way: that page dropped, asked again from the new offset
+    await wrapper.find('.review-genuine').trigger('click');
+    await flushPromises();
+    more({ data: { total: 40, counts: COUNTS, links: [externalLink('http://late.example/x')] } });
+    await flushPromises();
+    const calls = api.getExternalLinks.mock.calls.map((call) => [call[0], call[1]]);
+    expect(calls).toContainEqual([29, 30]);
+    expect(wrapper.text()).not.toContain('late.example');
+  });
+
+  it('takes a link settled here out of the list, the others staying', async () => {
+    api.getExternalLinks.mockReturnValueOnce(
+      answer({
+        total: 3,
+        counts: COUNTS,
+        links: [
+          externalLink('http://a.example/x', { status: 'offsite' }),
+          externalLink('http://b.example/y', { status: 'suspect' }),
+          externalLink('http://b.example/z', { status: 'offsite' }),
+        ],
+      })
+    );
+    api.getExternalLinks.mockReturnValue(answer({ total: 1, counts: { ...COUNTS, offsite: 0 }, links: [] }));
+    api.reviewExternalLink.mockReturnValue(answer({ url: 'http://a.example/x', review: 'genuine' }));
+    api.reviewExternalHost.mockReturnValue(answer({ host: 'b.example', review: 'trusted' }));
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    const urls = () => wrapper.findAll('.external-link-item .url a').map((a) => a.text());
+
+    await wrapper.findAll('.external-link-item')[0]!.find('.review-genuine').trigger('click');
+    await flushPromises();
+    expect(urls()).toEqual(['http://b.example/y', 'http://b.example/z']);
+    // the counts of the answer, the list kept
+    expect(wrapper.text()).toContain('Found: 1');
+
+    // trusting a site: its offsite link settled, its changed page still to look at
+    const hosts = wrapper.findAll('.host-trust');
+    await hosts[0]!.trigger('click');
+    await flushPromises();
+    expect(urls()).toEqual(['http://b.example/y']);
+  });
+
+  it('shows a check asked for until a later one is loaded', async () => {
+    const link = externalLink('http://dead.example/a', { last_checked_at: '2020-01-01T00:00:00+00:00' });
+    api.getExternalLinks.mockReturnValueOnce(answer({ total: 1, counts: COUNTS, links: [link] }));
+    api.recheckExternalLink.mockReturnValue(answer({ url: link.url, next_check_at: null }));
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    await wrapper.find('.recheck').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('.recheck').attributes('disabled')).toBeDefined();
+
+    // the list again, the link checked since
+    api.getExternalLinks.mockReturnValueOnce(
+      answer({
+        total: 1,
+        counts: COUNTS,
+        links: [{ ...link, last_checked_at: new Date(Date.now() + 1000).toISOString() }],
+      })
+    );
+    await wrapper.find('.reviewed-filter').setValue(true);
+    await flushPromises();
+    expect(wrapper.find('.recheck').attributes('disabled')).toBeUndefined();
+    expect(wrapper.text()).not.toContain('to be checked again');
+  });
+
+  it('shows a check done when the server clock is behind the browser', async () => {
+    const link = externalLink('http://dead.example/a', { last_checked_at: '2020-01-01T00:00:00+00:00' });
+    api.getExternalLinks.mockReturnValueOnce(answer({ total: 1, counts: COUNTS, links: [link] }));
+    api.recheckExternalLink.mockReturnValue(answer({ url: link.url, next_check_at: null }));
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    await wrapper.find('.recheck').trigger('click');
+    await flushPromises();
+
+    // checked since, at a time before the browser's clock
+    api.getExternalLinks.mockReturnValueOnce(
+      answer({ total: 1, counts: COUNTS, links: [{ ...link, last_checked_at: '2020-01-02T00:00:00+00:00' }] })
+    );
+    await wrapper.find('.reviewed-filter').setValue(true);
+    await flushPromises();
+    expect(wrapper.find('.recheck').attributes('disabled')).toBeUndefined();
+  });
+
+  it('drops the answer of a query replaced meanwhile', async () => {
+    let resolveFirst: (value: unknown) => void = () => {};
+    api.getExternalLinks.mockReturnValueOnce(new ApiData(new Promise((resolve) => (resolveFirst = resolve)) as never));
+    api.getExternalLinks.mockReturnValueOnce(
+      answer({ total: 1, counts: COUNTS, links: [externalLink('http://new.example/')] })
+    );
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await wrapper.find('.reviewed-filter').setValue(true);
+    await flushPromises();
+    resolveFirst({ data: { total: 9, counts: COUNTS, links: [externalLink('http://old.example/')] } });
+    await flushPromises();
+    expect(wrapper.findAll('.external-link-item .url a').map((a) => a.text())).toEqual(['http://new.example/']);
+    expect(wrapper.text()).toContain('Found: 1');
+  });
+
+  it('filters by site with a button (keyboard)', async () => {
+    api.getExternalLinks.mockReturnValue(
+      answer({ total: 1, counts: COUNTS, links: [externalLink('http://dead.example/a')] })
+    );
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    expect(wrapper.find('.host-name').element.tagName).toBe('BUTTON');
+    expect(wrapper.find('.host-name').attributes('type')).toBe('button');
+  });
+
+  it('says when a review cannot be saved, and when no link is listed', async () => {
+    api.getExternalLinks.mockReturnValue(
+      answer({ total: 1, counts: COUNTS, links: [externalLink('http://dead.example/a')] })
+    );
+    api.reviewExternalLink.mockReturnValue(new ApiData(Promise.reject(new Error('500'))));
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    await wrapper.find('.review-genuine').trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('The change could not be saved.');
+
+    api.getExternalLinks.mockReturnValue(answer({ total: 0, counts: {}, links: [] }));
+    const empty = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    expect(empty.text()).toContain('No link.');
+  });
+
+  describe('replacing a link that moved', () => {
+    const moved = () =>
+      externalLink('http://moved.example/old', {
+        status: 'moved',
+        error: null,
+        failures: 0,
+        final_url: 'https://moved.example/new',
+        replaceable: true,
+        documents_count: 2,
+        documents: [
+          { document_id: 37, document_type: 'w', title: 'Refuge', title_prefix: null, langs: ['fr'] },
+          { document_id: 38, document_type: 'r', title: 'Voie', title_prefix: null, langs: ['fr', 'de'] },
+        ],
+      });
+
+    const mountMoved = async () => {
+      api.getExternalLinks.mockReturnValue(
+        answer({ total: 2, counts: COUNTS, links: [moved(), externalLink('http://dead.example/a')] })
+      );
+      const wrapper = mount(ExternalLinks, { global: global() });
+      await flushPromises();
+      return wrapper;
+    };
+
+    it('is offered for a link the API says replaceable only', async () => {
+      const wrapper = await mountMoved();
+      const items = wrapper.findAll('.external-link-item');
+      expect(items[0]!.find('.replace').exists()).toBe(true);
+      expect(items[1]!.find('.replace').exists()).toBe(false);
+    });
+
+    it('asks a confirmation, replaces, and removes the row', async () => {
+      api.replaceExternalLink.mockReturnValue(
+        answer({
+          url: 'http://moved.example/old',
+          new_url: 'https://moved.example/new',
+          documents: [37, 38],
+          skipped: [],
+        })
+      );
+      const wrapper = await mountMoved();
+      await wrapper.find('.replace').trigger('click');
+      expect(api.replaceExternalLink).not.toHaveBeenCalled();
+      expect(wrapper.find('.replace-confirm').text()).toContain('https://moved.example/new');
+      expect(wrapper.find('.replace').attributes('disabled')).toBeDefined();
+
+      // cancelled: nothing asked
+      await wrapper.find('.replace-cancel').trigger('click');
+      expect(wrapper.find('.replace-confirm').exists()).toBe(false);
+
+      await wrapper.find('.replace').trigger('click');
+      await wrapper.find('.replace-confirm-button').trigger('click');
+      await flushPromises();
+      expect(api.replaceExternalLink).toHaveBeenCalledWith(
+        'http://moved.example/old',
+        'https://moved.example/new',
+        false
+      );
+      expect(wrapper.findAll('.external-link-item').map((item) => item.find('.url a').text())).toEqual([
+        'http://dead.example/a',
+      ]);
+      expect(wrapper.find('.replaced').text()).toContain('2');
+      // the counts asked again
+      expect(api.getExternalLinks).toHaveBeenLastCalledWith(0, 1, expect.anything());
+    });
+
+    it('keeps the row of a link still written otherwise in some texts', async () => {
+      api.replaceExternalLink.mockReturnValue(
+        answer({
+          url: 'http://moved.example/old',
+          new_url: 'https://moved.example/new',
+          documents: [37],
+          skipped: [{ document_id: 38, lang: 'de' }],
+        })
+      );
+      const wrapper = await mountMoved();
+      await wrapper.find('.replace').trigger('click');
+      await wrapper.find('.replace-confirm-button').trigger('click');
+      await flushPromises();
+      const item = wrapper.findAll('.external-link-item')[0]!;
+      expect(item.find('.url a').text()).toBe('http://moved.example/old');
+      expect(item.find('.replace').exists()).toBe(false);
+      const skipped = item.find('.replace-skipped');
+      expect(skipped.text()).toContain('Voie');
+      expect(skipped.find('a').attributes('href')).toBe('/routes/38/de');
+    });
+
+    const refused = (description: string) =>
+      new ApiData(
+        Promise.reject({
+          response: {
+            status: 400,
+            data: { status: 'error', errors: [{ location: 'body', name: 'Bad Request', description }] },
+          },
+        })
+      );
+
+    it('shows why the API refused', async () => {
+      api.replaceExternalLink.mockReturnValue(refused('the new address does not answer'));
+      const wrapper = await mountMoved();
+      await wrapper.find('.replace').trigger('click');
+      await wrapper.find('.replace-confirm-button').trigger('click');
+      await flushPromises();
+      const item = wrapper.findAll('.external-link-item')[0]!;
+      expect(item.find('.replace-error').text()).toContain('does not answer');
+      expect(item.find('.replace-confirm').exists()).toBe(false);
+      // the row stays, the button too (to try again later)
+      expect(item.find('.replace').attributes('disabled')).toBeUndefined();
+    });
+
+    it('asks to confirm a temporary redirection the API reported, then replaces', async () => {
+      api.replaceExternalLink.mockReturnValueOnce(refused('the link is redirected temporarily only'));
+      const wrapper = await mountMoved();
+      await wrapper.find('.replace').trigger('click');
+      expect(wrapper.find('.replace-temporary').exists()).toBe(false);
+      await wrapper.find('.replace-confirm-button').trigger('click');
+      await flushPromises();
+      const item = wrapper.findAll('.external-link-item')[0]!;
+      // no error: the confirmation stays, saying the redirection is temporary
+      expect(item.find('.replace-error').exists()).toBe(false);
+      expect(item.find('.replace-temporary').text()).toContain('temporarily only');
+
+      api.replaceExternalLink.mockReturnValueOnce(
+        answer({
+          url: 'http://moved.example/old',
+          new_url: 'https://moved.example/new',
+          documents: [37, 38],
+          skipped: [],
+        })
+      );
+      await item.find('.replace-confirm-button').trigger('click');
+      await flushPromises();
+      expect(api.replaceExternalLink).toHaveBeenLastCalledWith(
+        'http://moved.example/old',
+        'https://moved.example/new',
+        true
+      );
+      expect(wrapper.find('.replaced').exists()).toBe(true);
+    });
+
+    it('says a redirection recorded temporary at once', async () => {
+      api.getExternalLinks.mockReturnValue(
+        answer({ total: 1, counts: COUNTS, links: [{ ...moved(), permanent: false }] })
+      );
+      api.replaceExternalLink.mockReturnValue(
+        answer({ url: 'http://moved.example/old', new_url: 'https://moved.example/new', documents: [37], skipped: [] })
+      );
+      const wrapper = mount(ExternalLinks, { global: global() });
+      await flushPromises();
+      expect(wrapper.find('.temporary-redirection').exists()).toBe(true);
+      await wrapper.find('.replace').trigger('click');
+      expect(wrapper.find('.replace-temporary').exists()).toBe(true);
+      await wrapper.find('.replace-confirm-button').trigger('click');
+      await flushPromises();
+      expect(api.replaceExternalLink).toHaveBeenCalledTimes(1);
+      expect(api.replaceExternalLink).toHaveBeenCalledWith(
+        'http://moved.example/old',
+        'https://moved.example/new',
+        true
+      );
+    });
   });
 });

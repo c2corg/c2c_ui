@@ -14,14 +14,14 @@
         <strong>{{ overlay.title }}</strong> - <em>{{ overlay.massif }}</em>
       </p>
       <div class="overlay-nivoses-icons">
-        <a :href="overlay.url1" target="_blank">
+        <a :href="httpUrl(overlay.url1)" target="_blank">
           <div class="overlay-nivoses-icons-imgs">
             <img :src="icon" alt="" />
             <fa-icon icon="external-link-alt" class="overlay-link-icon" />
           </div>
           <p>3 <span v-translate>months</span></p>
         </a>
-        <a :href="overlay.url2" target="_blank">
+        <a :href="httpUrl(overlay.url2)" target="_blank">
           <div class="overlay-nivoses-icons-imgs">
             <img :src="icon" alt="" />
             <fa-icon icon="external-link-alt" class="overlay-link-icon" />
@@ -41,6 +41,7 @@ import IconLayer from './IconLayer.vue';
 import { useIconLayer } from './icon-layer';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { httpUrl } from '@/js/http-url';
 
 defineEmits(['layer']);
 

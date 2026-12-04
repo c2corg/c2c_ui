@@ -2,7 +2,7 @@
   <!-- the plain span can't receive named slots: the ratings are its children, not a #button slot -->
   <dropdown-button v-if="showHelper">
     <template #button>
-      <document-rating-values :document="document">
+      <document-rating-values :document="document" full>
         <fa-icon icon="info-circle" class="marker-helper has-text-info no-print" />
       </document-rating-values>
     </template>
