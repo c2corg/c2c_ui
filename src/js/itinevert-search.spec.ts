@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import axios from 'axios';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   errorId,
@@ -6,8 +7,10 @@ import {
   formatDuration,
   formatMinutes,
   maxSearchDate,
+  parsePositionValue,
   parseQueryValue,
   todayInFrance,
+  toPositionValue,
   toQueryValue,
   type RouteAccess,
 } from './itinevert-search';
@@ -35,6 +38,32 @@ describe('itinevert search', () => {
     expect(parseQueryValue('admin:fr:38185,2026-12-05')).toBeNull();
     expect(parseQueryValue('stop_area:1,05/12/2026')).toBeNull();
     expect(parseQueryValue('stop_area:1')).toBeNull();
+  });
+
+  it('rounds the address of the search to 3 decimals (about 100 m) in the url', () => {
+    expect(toPositionValue({ lon: 5.714639, lat: 45.191412 })).toBe('5.715,45.191');
+    expect(toPositionValue({ lon: -0.0004, lat: 45.5 })).toBe('-0.000,45.500');
+    expect(parsePositionValue('5.715,45.191')).toEqual({ lon: 5.715, lat: 45.191 });
+  });
+
+  it('ignores an invalid position', () => {
+    expect(parsePositionValue(undefined)).toBeNull();
+    expect(parsePositionValue(['5.7,45.1'])).toBeNull();
+    expect(parsePositionValue('5.7')).toBeNull();
+    expect(parsePositionValue('a,b')).toBeNull();
+    expect(parsePositionValue('181,45')).toBeNull();
+    expect(parsePositionValue('5,91')).toBeNull();
+  });
+
+  it('sends the address, the date and the waypoints to the check', async () => {
+    const get = vi.fn().mockResolvedValue({ data: {} });
+    vi.spyOn(axios, 'create').mockReturnValueOnce({ get } as never);
+    vi.resetModules();
+    const { getCheck } = await import('./itinevert-search');
+    await getCheck('2026-12-05', { lon: 5.715, lat: 45.191 }, 2, 3);
+    expect(get).toHaveBeenCalledWith('/itinevert/check', {
+      params: { lon: 5.715, lat: 45.191, date: '2026-12-05', waypoint: 2, return_waypoint: 3 },
+    });
   });
 
   it('formats the times and the durations', () => {

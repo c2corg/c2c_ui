@@ -22,7 +22,7 @@
       v-else
       type="button"
       class="button is-small is-info card-itinevert-check"
-      :title="$gettext('Check the times with the real timetables of this date')"
+      :title="$gettext('Check the times with the real timetables, from your address, on this date')"
       @click.prevent.stop="checkRoute(access)"
     >
       <fa-icon icon="bus" aria-hidden="true" />

@@ -122,13 +122,14 @@ describe('DocumentsView', () => {
       .mockImplementation((query) =>
         query.itv ? new Promise((resolve) => (computed = resolve)) : Promise.resolve(null)
       );
-    const { wrapper, getAll } = await mountView('/routes?itv=stop_area:1,2026-12-05', 100);
+    const { wrapper, getAll } = await mountView('/routes?itv=stop_area:1,2026-12-05&itvp=5.715,45.191', 100);
 
     expect(ensure).toHaveBeenCalledWith(expect.objectContaining({ itv: 'stop_area:1,2026-12-05' }));
     // the listing waits for the search
     expect(getAll).not.toHaveBeenCalled();
     computed(null);
     await flushPromises();
+    // the address of the search is for the UI only: not sent to the listing
     expect(getAll).toHaveBeenCalledWith({ itv: 'stop_area:1,2026-12-05' });
     expect(wrapper.findComponent(PageNavigation).props('documents')).toMatchObject({ total: 100 });
   });

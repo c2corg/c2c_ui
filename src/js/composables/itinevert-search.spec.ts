@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const getReachable = vi.fn();
+const getCheck = vi.fn();
 
 vi.mock('@/js/itinevert-search', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/js/itinevert-search')>()),
   getReachable: (...args: unknown[]) => getReachable(...args),
+  getCheck: (...args: unknown[]) => getCheck(...args),
 }));
 
 const { ensureItinevertSearch, useItinevertSearch } = await import('./itinevert-search');
@@ -36,6 +38,8 @@ const answer = {
 describe('the itinevert search of the url', () => {
   beforeEach(async () => {
     getReachable.mockReset();
+    getCheck.mockReset();
+    getCheck.mockResolvedValue({ data: { arrival: 540 } });
     await ensureItinevertSearch({});
   });
 
@@ -67,6 +71,42 @@ describe('the itinevert search of the url', () => {
     await ensureItinevertSearch({ itv: ITV });
     expect(await ensureItinevertSearch({ other: 'value' })).toBeNull();
     expect(useItinevertSearch().routeAccess(10)).toBeUndefined();
+  });
+
+  it('checks a route from the address of the url', async () => {
+    getReachable.mockResolvedValue({ data: answer });
+    await ensureItinevertSearch({ itv: ITV, itvp: '5.715,45.191' });
+    const { routeAccess, checkRoute, routeCheck } = useItinevertSearch();
+    await checkRoute(routeAccess(10)!);
+    expect(getCheck).toHaveBeenCalledWith('2026-12-05', { lon: 5.715, lat: 45.191 }, 2, 2);
+    expect(routeCheck(10)?.answer).toEqual({ arrival: 540 });
+    // kept in memory: no second call for the same route
+    await checkRoute(routeAccess(10)!);
+    expect(getCheck).toHaveBeenCalledTimes(1);
+  });
+
+  it('checks from the position of the hub without address in the url (old link)', async () => {
+    getReachable.mockResolvedValue({ data: answer });
+    await ensureItinevertSearch({ itv: ITV });
+    const { routeAccess, checkRoute } = useItinevertSearch();
+    await checkRoute(routeAccess(10)!);
+    expect(getCheck).toHaveBeenCalledWith('2026-12-05', { lon: 5.7146, lat: 45.1914 }, 2, 2);
+  });
+
+  it('forgets the checks when the search or the address changes', async () => {
+    getReachable.mockResolvedValue({ data: answer });
+    await ensureItinevertSearch({ itv: ITV, itvp: '5.715,45.191' });
+    const { routeAccess, checkRoute, routeCheck } = useItinevertSearch();
+    await checkRoute(routeAccess(10)!);
+    expect(routeCheck(10)).toBeDefined();
+    await ensureItinevertSearch({ itv: ITV, itvp: '5.715,45.191' });
+    expect(routeCheck(10)).toBeDefined();
+    await ensureItinevertSearch({ itv: ITV, itvp: '6.000,45.000' });
+    expect(routeCheck(10)).toBeUndefined();
+    await checkRoute(routeAccess(10)!);
+    expect(getCheck).toHaveBeenLastCalledWith('2026-12-05', { lon: 6, lat: 45 }, 2, 2);
+    await ensureItinevertSearch({ other: 'value' });
+    expect(routeCheck(10)).toBeUndefined();
   });
 
   it('computes the search again after a failure', async () => {

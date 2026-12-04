@@ -37,10 +37,17 @@ describe('CardItinevertItem', () => {
     getReachable.mockReset();
     getCheck.mockReset();
     getReachable.mockResolvedValue({
-      data: { origin: 'stop_area:1', date: '2026-12-05', routes: [access], waypoints: [] },
+      data: {
+        origin: 'stop_area:1',
+        origin_lon: 5.7146,
+        origin_lat: 45.1914,
+        date: '2026-12-05',
+        routes: [access],
+        waypoints: [],
+      },
     });
     await ensureItinevertSearch({});
-    await ensureItinevertSearch({ itv: 'stop_area:1,2026-12-05' });
+    await ensureItinevertSearch({ itv: 'stop_area:1,2026-12-05', itvp: '5.715,45.191' });
   });
 
   it('shows the approximate times, with a button to check them', () => {
@@ -55,7 +62,8 @@ describe('CardItinevertItem', () => {
     await wrapper.find('button').trigger('click');
     await flushPromises();
 
-    expect(getCheck).toHaveBeenCalledWith({ origin: 'stop_area:1', date: '2026-12-05' }, 2, 3);
+    // from the address of the search, on its date
+    expect(getCheck).toHaveBeenCalledWith('2026-12-05', { lon: 5.715, lat: 45.191 }, 2, 3);
     expect(wrapper.text()).toContain('09:00 → 17:00');
     expect(wrapper.find('button').exists()).toBe(false);
   });
