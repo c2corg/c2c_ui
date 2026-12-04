@@ -6,6 +6,7 @@ import type { ExpressionSpecification, LayerSpecification, Map as MapLibreMap } 
 
 import { geometryToLonLat } from '@/js/geo/projection';
 import iconSvg from '@/js/icon-svg';
+import { isApproximateQuality, isOtherSite, sourceColor } from '@/js/partner-sources';
 import utils from '@/js/utils';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
@@ -269,6 +270,28 @@ function markerStyle(svgSrc: string, color: string, highlight: boolean, compact 
   };
 }
 
+/**
+ * An outing of another site (a partner outing): a disc in the colour of its site, a ring only when its place is rough
+ * (the centre of its area, its summit); its track in the same colour, on white
+ */
+function otherSiteStyle(
+  document: C2cDocument,
+  part: Part,
+  title: string,
+  highlight: boolean
+): { style: Style; label?: Label } {
+  const color = sourceColor(document.source!);
+  if (part === 'detail') {
+    return { style: casedLine(highlight ? 'red' : color, 'white', highlight), label: lineLabel(title, highlight) };
+  }
+  const radius = highlight ? 10 : 7;
+  const sort = highlight ? 101 : 40;
+  const style = isApproximateQuality(document.geometry?.quality)
+    ? circle(radius, 'rgba(255, 255, 255, 0.6)', highlight ? 'red' : color, 3)
+    : circle(radius, highlight ? 'red' : color, 'white', 2);
+  return { style: { ...style, circleSort: sort }, label: label(title, highlight) };
+}
+
 function pointStyle(document: C2cDocument, highlight: boolean, compact: boolean, monochrome: boolean): Style | null {
   const properties = (document.properties ?? {}) as FeatureProperties;
   const type = document.type as string;
@@ -372,8 +395,9 @@ export type Part = 'point' | 'detail';
 export type DocumentFeatureProperties = Style & { key: string; group: Group };
 
 /** The key of the feature of a part of a document, in a group */
+// a document of another site has no document_id: its id there (partner-outings-service.ts)
 export const featureKey = (group: Group | Diff, document: C2cDocument, part: Part) =>
-  `${group}:${document.type}:${document.document_id}:${part}`;
+  `${group}:${document.type}:${isOtherSite(document) ? document.id : document.document_id}:${part}`;
 
 export type DocumentFeature = {
   key: string;
@@ -426,6 +450,9 @@ export function featureStyle(
     return { style: diffStyle(diff === 'old') };
   }
   const properties = document.properties as FeatureProperties | null | undefined;
+  if (isOtherSite(document)) {
+    return otherSiteStyle(document, part, title, highlight);
+  }
   if (part === 'point') {
     return { style: pointStyle(document, highlight, compact, monochrome), label: label(title, highlight) };
   }

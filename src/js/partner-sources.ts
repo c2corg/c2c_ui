@@ -1,5 +1,6 @@
 // The sources of the partner outings (GET /partner-outings) as the site shows them: the colour of each, and which
 // locations are rough. Read by the list of /metaskirando and by the maps of the site (components/map/map-documents.ts).
+import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
 // the colour of the markers of a source: the text colour of its badge (SourceBadge.vue); c2c outings have the colour of
 // the outings on the maps of the site
@@ -23,3 +24,6 @@ export const APPROXIMATE_QUALITIES = ['area_centroid', 'summit', 'summit_match']
 
 export const isApproximateQuality = (quality: string | null | undefined) =>
   !!quality && APPROXIMATE_QUALITIES.includes(quality);
+
+/** Whether a document of the site comes from another site (a partner outing), and not from camptocamp.org */
+export const isOtherSite = (document: C2cDocument) => !!document.source && document.source !== 'c2c';
