@@ -60,13 +60,19 @@ for (const [type, table] of [
     await page.goto(`/${type}`);
     const cards = page.locator('.document-card');
     await expect(cards.first()).toBeVisible();
-    const hrefs = await cards.evaluateAll((elements) =>
-      elements.map((card) => card.querySelector('a[href]')?.getAttribute('href') ?? null)
-    );
-    expect(hrefs.length).toBeGreaterThan(0);
-    for (const href of hrefs) {
-      expect(href).toMatch(new RegExp(`^/${type}/\\d+`));
-    }
+    // polled: the list renders again when the search answers
+    await expect
+      .poll(() =>
+        cards.evaluateAll(
+          (elements, pattern) =>
+            elements.length > 0 &&
+            elements.every((card) =>
+              new RegExp(pattern).test(card.querySelector('a[href]')?.getAttribute('href') ?? '')
+            ),
+          `^/${type}/\\d+`
+        )
+      )
+      .toBe(true);
 
     if (!table) return;
     await page.locator('[data-icon="table-list"]').first().click();
@@ -83,6 +89,8 @@ for (const [type, table] of [
         ),
       `^/${type}/\\d+`
     );
-    expect(rowLinks).toEqual(hrefs.map(() => true));
+    // AG Grid renders the rows in view only: each of them, not as many as the cards
+    expect(rowLinks.length).toBeGreaterThan(0);
+    expect(rowLinks.every(Boolean)).toBe(true);
   });
 }

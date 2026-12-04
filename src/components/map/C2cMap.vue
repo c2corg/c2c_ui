@@ -1580,13 +1580,13 @@ function onClick(event: MapMouseEvent) {
   ]);
   const documentHit = hits.find((hit) => hoverableLayerIds.includes(hit.layer.id));
   const clickedTracks = documentHit?.geometry.type === 'Point' ? [] : tracksIn(hits);
+  closeDocumentSheet();
   // several tracks under the click, or one under a finger: choose one, or see what it is
   if (clickedTracks.length > 1 || (clickedTracks.length === 1 && touch)) {
     openTrackPanel(clickedTracks, touch);
     return;
   }
   closeTrackPanel();
-  closeDocumentSheet();
   // a track is thin: clicking next to it counts
   const hit = clickedTracks.length ? null : hits.find((h) => !trackLayerIds.includes(h.layer.id));
   const document =
