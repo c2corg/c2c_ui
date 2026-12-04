@@ -453,7 +453,8 @@ onMounted(() => {
     top: calc(var(--c2c-header-height) + var(--c2c-itinevert-header-height));
     left: 0;
     right: 0;
-    z-index: 24;
+    /* under the site notice (20, App.vue) */
+    z-index: 19;
     background-color: var(--c2c-body-background-color);
     padding-top: 0.5rem;
   }
