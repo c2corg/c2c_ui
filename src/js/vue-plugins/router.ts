@@ -24,6 +24,7 @@ const BookView = () => import('@/views/document/BookView.vue');
 const ImageView = () => import('@/views/document/ImageView.vue');
 const MapView = () => import('@/views/document/MapView.vue');
 const OutingView = () => import('@/views/document/OutingView.vue');
+const OutingStatisticsView = () => import('@/views/document/OutingStatisticsView.vue');
 const ProfileView = () => import('@/views/document/ProfileView.vue');
 const RouteView = () => import('@/views/document/RouteView.vue');
 const WaypointView = () => import('@/views/document/WaypointView.vue');
@@ -184,6 +185,12 @@ addDocumentTypeView(constants.objectDefinitions.book, BookView, BookEditionView)
 addDocumentTypeView(constants.objectDefinitions.image, ImageView, ImageEditionView);
 addDocumentTypeView(constants.objectDefinitions.map, MapView, MapEditionView);
 addDocumentTypeView(constants.objectDefinitions.outing, OutingView, OutingEditionView);
+// the statistics of the GPS track of an outing (#5427): its static segment ranks above the :lang of the outing page
+routes.push({
+  path: documentPathPrefix('outing') + '/:id(\\d+)/statistics/:lang?',
+  name: 'outing-statistics',
+  component: OutingStatisticsView,
+});
 addDocumentTypeView(constants.objectDefinitions.profile, ProfileView, ProfileEditionView);
 addDocumentTypeView(constants.objectDefinitions.route, RouteView, RouteEditionView);
 addDocumentTypeView(constants.objectDefinitions.waypoint, WaypointView, WaypointEditionView);
