@@ -5,6 +5,7 @@ import {
   errorId,
   fitsDuration,
   formatDuration,
+  formatKilometers,
   formatMinutes,
   maxSearchDate,
   parsePositionValue,
@@ -26,6 +27,12 @@ const access = (time_on_site: number, duration: number | null): RouteAccess => (
 });
 
 describe('itinevert search', () => {
+  it('writes a distance in kilometers', () => {
+    expect(formatKilometers(2130)).toBe('2.1 km');
+    expect(formatKilometers(420)).toBe('0.4 km');
+    expect(formatKilometers(15400)).toBe('15 km');
+  });
+
   it('writes and reads the search of the url', () => {
     const search = { origin: 'stop_area:SNC:StopArea:OCE87747006', date: '2026-12-05' };
     expect(toQueryValue(search)).toBe('stop_area:SNC:StopArea:OCE87747006,2026-12-05');
