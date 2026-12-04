@@ -17,9 +17,7 @@
         </li>
         <li>
           {{
-            $gettext(
-              'It shows the slope at one spot or along one line, not the steepest part of the slope, nor the slopes above you.'
-            )
+            $gettext('It shows the slope at one spot, not the steepest part of the slope, nor the slopes above you.')
           }}
         </li>
         <li>
@@ -445,10 +443,12 @@ onBeforeUnmount(() => {
 .inclinometer-gauge {
   width: 100%;
   max-width: 340px;
+  /* leaves room for the value and the buttons on a phone screen */
+  max-height: 30vh;
 }
 
 .inclinometer-value {
-  font-size: 5rem;
+  font-size: clamp(3rem, 10vh, 5rem);
   line-height: 1;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -485,7 +485,13 @@ onBeforeUnmount(() => {
 }
 
 .inclinometer-actions {
+  /* always in view, above the bottom bar of the app, however long the page */
+  position: sticky;
+  bottom: var(--c2c-bottom-bar-height, 0px);
+  z-index: 1;
   width: 100%;
+  padding: 0.5rem 0;
+  background-color: var(--c2c-body-background-color, #fff);
   display: flex;
   gap: 0.5rem;
 }
