@@ -76,6 +76,7 @@ import { useSideMenuCanPin, useSideMenuPinned } from '@/js/composables/side-menu
 import { imageViewerRequested } from '@/js/vue-plugins/image-viewer';
 import { isStandalone } from '@/pwa/install';
 import { remind, shouldRemind } from '@/pwa/offline-reminder';
+import { keepSchussOffline } from '@/pwa/schuss-offline';
 import { useAppSettingsStore } from '@/stores/app-settings';
 import { useFavouritesStore } from '@/stores/favourites';
 import { useOfflineStore } from '@/stores/offline';
@@ -111,6 +112,21 @@ watch(
       offlineBannerClosed.value = false;
     }
   }
+);
+
+// phones: the game for the hut (src/pwa/schuss-offline.ts), kept for offline once online. Not on wide screens, where
+// it is only at /schuss
+let schussKept = false;
+watch(
+  () => appSettings.isMobileShell && offline.online,
+  (online) => {
+    if (online && !schussKept) {
+      schussKept = true;
+      // after the page, not before
+      setTimeout(() => void keepSchussOffline().catch(() => (schussKept = false)), 5000);
+    }
+  },
+  { immediate: true }
 );
 
 // once a day, online: the offline topos to download again (incomplete or old), before leaving

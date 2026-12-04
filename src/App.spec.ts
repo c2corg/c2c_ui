@@ -6,6 +6,9 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 
 import App from './App.vue';
 
+const keepSchussOffline = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock('@/pwa/schuss-offline', () => ({ keepSchussOffline }));
+
 const page = { render: () => h('div') };
 
 // window.matchMedia for a window this wide: the screen and app settings stores read it (no dark scheme)
@@ -67,6 +70,8 @@ describe('App', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
+    keepSchussOffline.mockClear();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
@@ -114,5 +119,19 @@ describe('App', () => {
     expect(wrapper.findComponent({ name: 'BottomNav' }).exists()).toBe(true);
     expect(wrapper.findComponent({ name: 'MobileMenu' }).exists()).toBe(true);
     expect(wrapper.findComponent({ name: 'OnboardingTour' }).exists()).toBe(true);
+  });
+
+  it('keeps the ski game for offline on a phone, a moment after the start; not on a wide screen', async () => {
+    vi.useFakeTimers();
+    await mountApp();
+    vi.advanceTimersByTime(5000);
+    expect(keepSchussOffline).not.toHaveBeenCalled();
+
+    screenWidth(390);
+    setActivePinia(createPinia());
+    await mountApp();
+    expect(keepSchussOffline).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(5000);
+    expect(keepSchussOffline).toHaveBeenCalledOnce();
   });
 });
