@@ -144,6 +144,16 @@ export function todayInFrance(now = new Date()): string {
   return now.toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
 }
 
+/**
+ * The last day a search can ask for, YYYY-MM-DD: `days` after `today` (calendar days, no time zone involved). The API
+ * refuses the dates beyond ITINEVERT_MAX_DAYS_AHEAD, which `config.itinevertMaxDaysAhead` must stay aligned with.
+ */
+export function maxSearchDate(today: string, days = config.itinevertMaxDaysAhead ?? 90): string {
+  const day = new Date(`${today}T12:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + days);
+  return day.toISOString().slice(0, 10);
+}
+
 /** The id of the error of the API, as its views raise them (date_out_of_range, unknown_hub...) */
 export function errorId(error: unknown): string | null {
   const data = (error as { response?: { data?: { errors?: { description?: string }[] } } })?.response?.data;

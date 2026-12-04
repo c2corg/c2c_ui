@@ -40,7 +40,7 @@
 
       <div class="hub-search-field">
         <label :for="`${id}-date`">{{ $gettext('On') }}</label>
-        <input :id="`${id}-date`" v-model="date" type="date" class="input" :min="today" required />
+        <input :id="`${id}-date`" v-model="date" type="date" class="input" :min="today" :max="maxDate" required />
       </div>
 
       <div class="hub-search-actions">
@@ -75,6 +75,7 @@ import {
   getHubs,
   type Hub,
   ITINEVERT_QUERY_KEY,
+  maxSearchDate,
   parseQueryValue,
   todayInFrance,
   toQueryValue,
@@ -87,6 +88,7 @@ const id = `hub-search-${useId()}`;
 const { search: itinevert, panelOpen } = useItinevertSearch();
 
 const today = todayInFrance();
+const maxDate = maxSearchDate(today);
 
 /** The next Saturday, today if it is one: the default date */
 function nextSaturday(): string {
