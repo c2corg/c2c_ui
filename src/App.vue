@@ -479,13 +479,14 @@ html[data-theme='dark'] {
     background: var(--app-dark-surface-hover);
     color: var(--app-dark-text-strong);
   }
+  /* the links to other sites (.external-link, "Go to website" of the activity trackers) stay links: blue */
   .card div,
   .card p,
   .card span,
   .card
-    a:not(.button):not(.tag):not(.has-text-primary):not(.has-text-info):not(.has-text-link):not(.has-text-success):not(
-      .has-text-warning
-    ):not(.has-text-danger) {
+    a:not(.button):not(.tag):not(.external-link):not(.has-text-primary):not(.has-text-info):not(.has-text-link):not(
+      .has-text-success
+    ):not(.has-text-warning):not(.has-text-danger) {
     color: var(--app-dark-text-strong);
   }
   .card .has-text-grey,

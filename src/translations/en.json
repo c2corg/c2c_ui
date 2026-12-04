@@ -124,6 +124,12 @@
     "Enter a massif name": "Enter mountain range name",
     "Everything about ratings : difficulties, exposition...": "Fill in all ratings and grades of the route (difficulties, exposure...)",
     "FF Vol Libre": "FFVL",
+    "Faune / Flore": {
+      "Sophie picture context": "Fauna / Flora"
+    },
+    "Faune / Flore / Inclassable": {
+      "Sophie picture context": "Fauna / Flora / Unclassifiable"
+    },
     "Fullname": "Topoguide username",
     "Have you (re)evaluated the risks at each change in the situation? What factors might have affected your awareness, such as tiredness, stress, relaxing having passed the main difficulties or on the descent, on a section reputed to be easy, presence of footprints or other people, complete confidence in the leader of the group, etc.": "Have you (re) evaluated the risks at each change in the situation?\nWhat factors might have affected your awareness, such as tiredness, stress, relaxing having passed the main difficulties or on the descent, on a section reputed to be easy, presence of footprints or other people, complete confidence in the group, etc.",
     "Hiking gear": "Summer hiking",
@@ -156,12 +162,14 @@
     "Itinevert": "Itinévert",
     "Login": "Sign in",
     "Logout": "Sign out",
-    "Mail has been sent": "An e-mail has been sent",
     "Main information about the route, such as title, activity, GPS, and waypoint (which mountain, place).": "Main information about the route, such as title, activity, GPS data, and environment.",
     "Map, guidebook, known route, planning for a plan B, (re) evaluation of route during trip?": "Map, guidebook, known route, planning for a plan B, (re)evaluation of a route during a trip?",
     "Meteo": "Weather forecast ",
     "Meter(s)": "meters",
     "Miscs": "Miscellaneous",
+    "Mobilité douce": {
+      "Sophie picture context": "Soft mobility"
+    },
     "Modified the": {
       "modification date": "Modified on"
     },
@@ -187,6 +195,18 @@
     },
     "Please describe your technical and experience level related to the chosen goal, your level of fitness, prior tiredness accumulated, acclimatization if in altitude, etc.": "Please describe your technical and experience level related to the chosen goal, your level of fitness, priorly accumulated tiredness, acclimatization if in altitude, etc. ",
     "Precise location of the event.": "Precise location of the event",
+    "Prix Spécial du Jury": {
+      "Sophie picture context": "Special Jury Prize"
+    },
+    "Prix de la Meilleure Photo": {
+      "Sophie picture context": "Best Picture Prize"
+    },
+    "Prix de la Participation au Topoguide": {
+      "Sophie picture context": "Topoguide Contribution Prize"
+    },
+    "Prix du public": {
+      "Sophie picture context": "Public prize"
+    },
     "Put it back": "Restore",
     "Register": "Sign up",
     "See other documents nearby": "Other documents nearby...",

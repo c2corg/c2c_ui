@@ -78,8 +78,9 @@ defineOptions({ name: 'SkeletonCard' });
   }
 }
 
-/* dark theme of the app */
-:global(html[data-theme='dark']) .skeleton-block {
-  background: #2c2c2c;
+/* dark theme of the app: the shimmer in greys a little lighter than the dark cards (#2a2a2a). Not
+   :global(html[...]) .skeleton-block: Vue compiles it to html[data-theme='dark'] alone, which colored the page */
+html[data-theme='dark'] .skeleton-block {
+  background-image: linear-gradient(90deg, #383838 25%, #444 37%, #383838 63%);
 }
 </style>

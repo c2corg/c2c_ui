@@ -40,7 +40,7 @@
       <hr />
       <p v-if="overlayData?.contact" v-html="overlayData.contact" class="contact mb-2 mt-5"></p>
       <p v-if="overlayData?.url">
-        <a :href="overlayData.url" target="_blank">
+        <a :href="httpUrl(overlayData.url)" target="_blank">
           <fa-icon icon="external-link-alt" />
           <span v-translate>Learn more</span>
         </a>
@@ -61,6 +61,7 @@ import { protectionAreasLayers } from '@/components/map/map-layers-ol';
 import { useYetixStore } from '@/components/yeti/yetix';
 import respecterCestProtegerService from '@/js/apis/respectercestproteger-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { httpUrl } from '@/js/http-url';
 import ol from '@/js/libs/ol';
 import { sanitizeHtml } from '@/js/sanitize-html';
 import utils from '@/js/utils';

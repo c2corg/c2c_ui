@@ -28,7 +28,9 @@
     <div class="columns">
       <div class="column is-3">
         <a href="https://outdoorvision.fr/" rel="noreferrer noopener">
-          <img src="@/assets/img/outdoorvision.svg" loading="lazy" />
+          <!-- the logo of the French Republic is black text, and a white Marianne: white text on the dark theme -->
+          <img src="@/assets/img/outdoorvision.svg" class="outdoorvision-light" loading="lazy" />
+          <img src="@/assets/img/outdoorvision-dark.svg" class="outdoorvision-dark" loading="lazy" />
         </a>
       </div>
       <div class="column is-9">
@@ -53,7 +55,8 @@
     <h2 class="title is-2" v-translate>Last activities</h2>
     <template v-if="activities.length">
       <div v-for="activity in activities" :key="activity.id">
-        {{ $dateUtils.toTechnicalString(activity.date) }}&hairsp;&bull;&hairsp;<template v-if="activity.name"
+        {{ $dateUtils.toTechnicalString(ownWallClock(activity.date)) }}&hairsp;&bull;&hairsp;<template
+          v-if="activity.name"
           >{{ activity.name }}&hairsp;&bull;&hairsp;</template
         >{{ activity.type[$user.lang] }}&hairsp;&bull;&hairsp;{{ activity.vendors
         }}<template v-if="activity.deviceName"
@@ -89,6 +92,7 @@ import { activityDevice, activitySources } from '@/components/tracking/activity-
 import trackingService, { type Activity, type Status, type Vendor } from '@/js/apis/tracking-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import config from '@/js/config';
+import { ownWallClock } from '@/js/time-zone';
 import { toast } from '@/js/toast';
 import { forgetReturnUrl, oauthStart, rememberReturnUrl, usesRelay } from '@/js/trackers-oauth-relay';
 
@@ -288,6 +292,18 @@ onMounted(load);
 </script>
 
 <style scoped>
+.outdoorvision-dark {
+  display: none;
+}
+
+html[data-theme='dark'] .outdoorvision-light {
+  display: none;
+}
+
+html[data-theme='dark'] .outdoorvision-dark {
+  display: inline;
+}
+
 .title.is-2 {
   border-bottom: 1px solid var(--c2c-grey-lighter);
 }

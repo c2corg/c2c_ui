@@ -123,8 +123,9 @@ if (process.env.BUILD_ENV === 'local' || process.env.BUILD_ENV === undefined) {
   config.branchName = process.env.GITHUB_PAGES_BRANCH;
   base = `/c2c_ui/${config.branchName}/`;
 
-  // generate a report on bundle size
-  bundleReport = true;
+  // generate a report on bundle size, for master only: 1.5 MB in every preview folder of gh-pages, which GitHub caps
+  // at 1 GB for the whole site
+  bundleReport = config.branchName === 'master';
 } else if (process.env.BUILD_ENV === 'camptocamp') {
   config.urls = config.urlsConfigurations.prod;
 

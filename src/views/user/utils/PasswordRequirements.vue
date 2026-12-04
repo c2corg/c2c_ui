@@ -6,14 +6,19 @@
       {{ rule.label }}
       <span class="is-sr-only">{{ rule.ok ? $gettext('requirement met') : $gettext('requirement not met') }}</span>
     </li>
+    <li v-if="pwned" class="pwned-password">
+      <fa-icon icon="triangle-exclamation" fixed-width />
+      <span v-translate>This password appears in data breaches: better choose another one.</span>
+    </li>
   </ul>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import checkPasswordRules from '@/js/password-rules';
+import isPasswordPwned from '@/js/pwned-password';
 
 const props = defineProps({
   password: {
@@ -24,12 +29,40 @@ const props = defineProps({
 
 const { $gettext } = useGlobalProperties();
 
+// a warning only: a password of data breaches is accepted. Checked once the rules are met and the typing pauses
+const PWNED_CHECK_DELAY_MS = 500;
+const pwned = ref(false);
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+watch(
+  () => props.password,
+  (password) => {
+    clearTimeout(timer);
+    pwned.value = false;
+    const checks = checkPasswordRules(password);
+    if (!Object.values(checks).every(Boolean)) {
+      return;
+    }
+    timer = setTimeout(() => {
+      void isPasswordPwned(password).then((result) => {
+        // the answer of the password still typed only
+        if (password === props.password) {
+          pwned.value = result === true;
+        }
+      });
+    }, PWNED_CHECK_DELAY_MS);
+  },
+  { immediate: true }
+);
+
+onBeforeUnmount(() => clearTimeout(timer));
+
 const rules = computed(() => {
   const checks = checkPasswordRules(props.password);
 
   return [
     // literal string (not built from MINIMUM_PASSWORD_LENGTH) so it can be extracted for translation
-    { key: 'length', ok: checks.length, label: $gettext('At least 10 characters') },
+    { key: 'length', ok: checks.length, label: $gettext('At least 12 characters') },
     { key: 'lower', ok: checks.lower, label: $gettext('A lowercase letter') },
     { key: 'upper', ok: checks.upper, label: $gettext('An uppercase letter') },
     { key: 'digit', ok: checks.digit, label: $gettext('A digit') },
@@ -42,6 +75,11 @@ const rules = computed(() => {
 .password-requirements {
   li {
     transition: color 0.15s;
+  }
+
+  /* the dark warning colour of Bulma (has-text-warning-dark is not in the vendored CSS): readable on white */
+  .pwned-password {
+    color: hsl(44deg 100% 29%);
   }
 }
 </style>

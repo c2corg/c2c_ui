@@ -125,6 +125,17 @@
       </button>
     </div>
 
+    <!-- a name clicked: what it is, then its page or the map (as the camera view); hidden under the point picker -->
+    <peak-sheet
+      v-if="selected && !picking"
+      class="map-panorama-sheet"
+      :peak="selected"
+      :eye="panorama?.eye ?? null"
+      @close="selected = null"
+      @show="$emit('show', $event)"
+      @open="openPage"
+    />
+
     <div class="map-panorama-bar">
       <input v-model="day" type="date" :aria-label="$gettext('Day')" required />
       <label class="map-panorama-time">
@@ -148,10 +159,12 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vu
 import { useRouter } from 'vue-router';
 
 import PanoramaMiniMap from './PanoramaMiniMap.vue';
+import PeakSheet from './PeakSheet.vue';
 import type { MapLayer } from './map-layers';
 import { columnOf, type Panorama, type Peak, type SeenPeak } from './panorama';
 import { requestPanorama, requestSeenPeaks } from './panorama-client';
 import {
+  COMPASS_NAMES,
   crestSegments,
   DARK_PALETTE,
   drawMoonPhase,
@@ -167,6 +180,7 @@ import {
   xOf,
   yOf,
 } from './panorama-draw';
+import { type DragSample, inertiaStep, keepRecent, releaseVelocity, type Velocity } from './panorama-inertia';
 import { fetchPeaks } from './panorama-peaks';
 import { apparentPosition, dayPath, moonPhase, type PathSample } from './sun-position';
 
@@ -183,7 +197,7 @@ const props = defineProps<{
   /** Seen from the highest terrain around the point (that of a document, often a little off its top) */
   snap?: boolean;
 }>();
-const emit = defineEmits<{ close: [] }>();
+const emit = defineEmits<{ close: []; show: [lonLat: [number, number]] }>();
 
 const { $gettext, $language } = useGlobalProperties();
 const router = useRouter();
@@ -270,7 +284,6 @@ const LABEL_GAP = 20;
 // the names: at most so many characters, and room for them above the peaks (CSS pixels)
 const LABEL_LENGTH = 28;
 const LABEL_ROOM = 210;
-const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 // the band of the directions at the top (CSS pixels): the controls under it (--panorama-top in the styles)
 const COMPASS_HEIGHT = 26;
 
@@ -566,7 +579,7 @@ function drawCompass(context: CanvasRenderingContext2D) {
     if (labelled && (named || !nearName)) {
       context.fillStyle = named ? colors.value.compassText : colors.value.compassMinor;
       context.font = `${named ? 'bold ' : ''}${px(11)}px sans-serif`;
-      context.fillText(named ? COMPASS[degrees / 45] : `${degrees}°`, x, height - px(10));
+      context.fillText(named ? COMPASS_NAMES[degrees / 45] : `${degrees}°`, x, height - px(10));
     }
     const length = labelled ? 6 : degrees % 5 === 0 ? 4 : 2.5;
     context.moveTo(x, height);
@@ -602,6 +615,50 @@ async function seeFromPosition() {
 const pointers = new Map<number, { x: number; y: number }>();
 let moved = 0;
 let pinch = 0;
+// the last moves of a drag of a single pointer, for its momentum when released
+let samples: DragSample[] = [];
+
+// the view turned and tilted by a move of the pointer (CSS pixels): false when the tilt is at its limit
+function pan(dx: number, dy: number): boolean {
+  view.azimuth -= (dx * ratio) / view.scale;
+  const angle = view.angle + (dy * ratio) / view.scale;
+  view.angle = Math.max(-60 * RAD, Math.min(80 * RAD, angle));
+  scheduleDraw();
+  return view.angle === angle;
+}
+
+// released while moving: the view goes on a little, slower and slower (not with reduced motion)
+const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+let inertiaFrame = 0;
+function stopInertia() {
+  if (inertiaFrame) cancelAnimationFrame(inertiaFrame);
+  inertiaFrame = 0;
+}
+// asked while it goes on: stopped
+const onReducedMotion = () => {
+  if (reducedMotion?.matches) stopInertia();
+};
+reducedMotion?.addEventListener?.('change', onReducedMotion);
+function startInertia(velocity: Velocity, start: number) {
+  stopInertia();
+  if (reducedMotion?.matches || (!velocity.vx && !velocity.vy)) return;
+  let current = velocity;
+  let last = start;
+  const step = (now: number) => {
+    // a frame timed before the release (the clocks of the frames and of the events): no move back
+    const { dx, dy, velocity: next } = inertiaStep(current, Math.max(0, now - last));
+    last = Math.max(last, now);
+    const free = pan(dx, dy);
+    if (!next || (!free && !next.vx)) {
+      inertiaFrame = 0;
+      return;
+    }
+    // the tilt at its limit: on along the horizon only
+    current = free ? next : { vx: next.vx, vy: 0 };
+    inertiaFrame = requestAnimationFrame(step);
+  };
+  inertiaFrame = requestAnimationFrame(step);
+}
 
 function zoom(factor: number, x: number, y: number) {
   const field = view.width / (view.scale * factor);
@@ -638,7 +695,10 @@ let tap = false;
 function onPointerDown(event: PointerEvent) {
   canvasElement.value!.setPointerCapture(event.pointerId);
   pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-  tap = pointers.size === 1;
+  // a tap that stops the view moving on is not a click on a name
+  tap = pointers.size === 1 && !inertiaFrame;
+  stopInertia();
+  samples = pointers.size === 1 ? [{ t: event.timeStamp, x: event.clientX, y: event.clientY }] : [];
   moved = 0;
   pinch = 0;
 }
@@ -647,6 +707,7 @@ function onPointerCancel(event: PointerEvent) {
   pointers.delete(event.pointerId);
   pinch = 0;
   tap = false;
+  samples = [];
 }
 
 // the name under (x, y), in pixels of the canvas: its text, not its line
@@ -676,27 +737,46 @@ function onPointerMove(event: PointerEvent) {
     }
     pinch = distance;
     moved += 10;
+    samples = [];
     return;
   }
   const [dx, dy] = [event.clientX - last.x, event.clientY - last.y];
   pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
   moved += Math.abs(dx) + Math.abs(dy);
-  view.azimuth -= (dx * ratio) / view.scale;
-  view.angle = Math.max(-60 * RAD, Math.min(80 * RAD, view.angle + (dy * ratio) / view.scale));
-  scheduleDraw();
+  samples = keepRecent([...samples, { t: event.timeStamp, x: event.clientX, y: event.clientY }], event.timeStamp);
+  pan(dx, dy);
 }
 
 function onPointerUp(event: PointerEvent) {
   pointers.delete(event.pointerId);
   pinch = 0;
-  if (!tap || moved > 5 || pointers.size) return;
-  // a click on a name: the page of the peak, without the panorama (from a waypoint, the page and its map stay)
+  // the last finger of a pinch: its moves after it are those of a drag
+  if (pointers.size) {
+    samples = [];
+    return;
+  }
+  if (moved > 5) startInertia(releaseVelocity(samples, event.timeStamp), event.timeStamp);
+  samples = [];
+  if (!tap || moved > 5) return;
+  // a click on a name: what it is (selected), elsewhere: closed
   const rect = canvasElement.value!.getBoundingClientRect();
   const [x, y] = [(event.clientX - rect.left) * ratio, (event.clientY - rect.top) * ratio];
   const hit = labelAt(x, y);
-  if (!hit) return;
+  selected.value = (hit && seen.value.find((peak) => peak.id === hit.id)) || null;
+}
+
+// --- a name clicked ---
+
+const selected = shallowRef<SeenPeak | null>(null);
+// the peaks seen again (the point moved): no longer the one of another point
+watch(seen, (peaks) => {
+  if (selected.value && !peaks.some((peak) => peak.id === selected.value!.id)) selected.value = null;
+});
+
+// the page of the peak, without the panorama (from a waypoint, the page and its map stay)
+function openPage(id: number) {
   emit('close');
-  void router.push({ name: 'waypoint', params: { id: hit.id } });
+  void router.push({ name: 'waypoint', params: { id } });
 }
 
 // --- loading ---
@@ -808,6 +888,8 @@ onMounted(() => {
 onBeforeUnmount(() => {
   observer?.disconnect();
   if (frame) cancelAnimationFrame(frame);
+  stopInertia();
+  reducedMotion?.removeEventListener?.('change', onReducedMotion);
 });
 </script>
 
@@ -1002,6 +1084,15 @@ html[data-theme='dark'] .map-panorama {
 
 /* beside the small map, on a wide screen */
 .map-panorama--wide .map-panorama-bar {
+  right: 17em;
+}
+
+/* a name clicked (PeakSheet.vue): over the bar, beside the small map on a wide screen */
+.map-panorama-sheet {
+  z-index: 1;
+}
+
+.map-panorama--wide .map-panorama-sheet {
   right: 17em;
 }
 

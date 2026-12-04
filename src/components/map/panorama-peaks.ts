@@ -11,7 +11,8 @@ export const PEAKS_RADIUS = NAMES_RADIUS;
 const PAGE = 500;
 const PAGES = 6;
 
-type Waypoint = {
+/** A waypoint of the API, as listed or associated to a document */
+export type Waypoint = {
   document_id: number;
   waypoint_type?: string;
   elevation?: number | null;

@@ -12,6 +12,7 @@
     "4": {
       "paragliding_ratings": "P4"
     },
+    "%{contests} are in memory of %{sophie}, who represents both all the friends who have died in the mountains (see also %{tribute}) and all those who keep Camptocamp alive.": "%{contests} %{sophie} emlékére jöttek létre, aki egyszerre képviseli a hegyekben elhunyt összes barátot (lásd még: %{tribute}) és mindazokat, akik életben tartják a Camptocampot.",
     "(MRD), you do not have to enter any parameters other than the danger level(s) given by the avalanche bulletin.": "(MRD), semmi más paramétert nem kell megadnod, csak a lavinajelentésben foglalt veszélyszinteket. ",
     "(MRE), you can enter the sectors of the compass rose that are reported as critical in the avalanche bulletin.": "(MRE), megadhatod a szélrózsa szektorait, amit a lavinajelentés kritikusként jelölt meg.",
     "(MRP), you can refine the hazard potential, set group size and any precautionary measures being considered.": "(MRP), részletezheted a veszélylehetőségeket, a csoport méretét és a tervezett megelőző intézkedéseket.",
@@ -66,6 +67,7 @@
     "5min": {
       "access_times": "5 perc"
     },
+    "Above the point": "A pont felett",
     "Accident database": "Események és balesetek",
     "Action": {
       "Sophie picture context": "Művelet"
@@ -225,6 +227,7 @@
     "Details on participants and event context": "Résztvevők és az esemény körülményeinek részletei",
     "Differences between versions": "Verziók közti különbségek",
     "Different high/low danger?": "Különböző veszélyek magasság szerint?",
+    "Direction": "Irány",
     "Directions (Google Maps)": "Útvonaltervezés (Google Maps)",
     "Disclaimer": "Jogi nyilatkozat",
     "Distance": "Távolság",
@@ -261,6 +264,12 @@
     "Export route": "Útvonal exportálása",
     "Export to CSV": "Exportálás CSV formátumban",
     "FAQ?": "GYIK",
+    "Faune / Flore": {
+      "Sophie picture context": "Állatvilág / Növényvilág"
+    },
+    "Faune / Flore / Inclassable": {
+      "Sophie picture context": "Állatvilág / Növényvilág / Egyéb"
+    },
     "Feel free to edit it.": "Szabadon szerkeszthető.",
     "Filter results": "Szűrési eredmények",
     "Follow the track": {
@@ -317,6 +326,7 @@
     "Image could not be processed": "A képet nem tudtuk feldolgozni",
     "Image count": "Képek száma",
     "Improve our understanding of risks": "A veszélyek megértésének javulása",
+    "In progress": "Folyamatban",
     "Incidents and accidents": "Események és balesetek",
     "Information about the terrain, like elevations, lengths...": "A terepre vonatkozó információk, mint például magasságok, távolságok...",
     "Information on the location of the incident. Mark the location on the map above, even if you cannot do very accurately, (in which case give more details here). After completing the report, you can associate it to a route, a climbing site or an outing.": "Az esemény helyszínére vonatkozó információk. Jelöld be a helyszínt a fenti térképen, még ha nem is tudod nagyon pontosan (ez esetben itt adj meg további információkat). A jelentés befejezése után társíthatod egy úthoz, egy mászóhelyhez vagy egy kiruccanáshoz.",
@@ -357,7 +367,6 @@
     "Logout": "Kijelentkezés",
     "Longitude": "földrajzi hosszúság",
     "Low danger level from the avalanche bulletin": "A lavinajelentés szerint alacsony veszély",
-    "Mail has been sent": "Email elküldve",
     "Main information about the route, such as title, activity, GPS, and waypoint (which mountain, place).": "Az útra vonatkozó fő információk, mint például név, tevékenység, GPS és útvonalpontok (melyik hegység, stb)",
     "Main informations about your outing": "A kiruccanásra vonatkozó fő információk",
     "Make profile page public": "A profil oldal nyilvánossá tétele",
@@ -377,6 +386,9 @@
     },
     "Missing danger level": "Hiányzó veszély-fokozat",
     "Missing method": "Hiányzó módszer",
+    "Mobilité douce": {
+      "Sophie picture context": "Környezetbarát közlekedés"
+    },
     "Modified the": {
       "modification date": "Módosította"
     },
@@ -426,6 +438,7 @@
     "Open fields to deeply explain the event circumstances.": "Szabad mező az esemény körülményeinek igen részletes leírására",
     "Open fields to detail the picture's context": "Szabad mező a kép körülményeinek leírására",
     "Open in a new tab": "Megnyitás új fülben",
+    "Open its page": "Oldal megnyitása",
     "Ordered list": "Rendezett lista",
     "Orientations": "Tájolások",
     "Oups! Something went wrong with forum. Here is the message :": "Hoppácska! Valami hiba történt a fórumban. Ez az üzenet:",
@@ -438,8 +451,15 @@
     "Paragliding outings": "Siklóernyős kiruccanások",
     "Parameters of the Digital Camera": "A digitális kamera paraméterei",
     "Parent": "Szülő",
+    "Pass": "Hágó",
     "Pause": {
       "Map controls": "Szünet"
+    },
+    "Paysage": {
+      "Sophie picture context": "Táj"
+    },
+    "Paysage - prix du jury et du public": {
+      "Sophie picture context": "Táj - zsűri díj és közönségdíj"
     },
     "People who were with you, and your feelings about this outing": "A veled levő személyek, és a kiruccanásra vonatkozó érzéseid",
     "Period of protection": "Védett időszak",
@@ -465,6 +485,18 @@
     "Precise location of the event.": "Az esemény pontos helyszíne",
     "Press enter to select": "Nyomj Entert a kiválasztáshoz",
     "Preview": "Előnézet",
+    "Prix Spécial du Jury": {
+      "Sophie picture context": "A zsűri különdíja"
+    },
+    "Prix de la Meilleure Photo": {
+      "Sophie picture context": "A legjobb fotó díja"
+    },
+    "Prix de la Participation au Topoguide": {
+      "Sophie picture context": "Díj a Topoguide-hoz való hozzájárulásért"
+    },
+    "Prix du public": {
+      "Sophie picture context": "Közönségdíj"
+    },
     "Professional Reduction Method": "Professzionális Redukciós Módszer",
     "Progress": {
       "Map controls": "Haladás"
@@ -522,6 +554,7 @@
     "Several days?": "Több nap?",
     "Share": "Megosztás",
     "ShareAlike — If you remix, transform, or build upon the material, you must distribute your contributions under the same license as the original.": "ShareAlike - ha más anyagokkal kevered, átalakítod ezt az anyagot, vagy erre alapozva újat hozol létre, ezt az eredetivel azonos felhasználási feltételekkel kell megtenned. ",
+    "Show on the map": "Megjelenítés a térképen",
     "Show only updates from followed users in the homepage feed": "Csak a követett felhasználók bejegyzéseinek követése a hírfolyamban",
     "Simplify": "Egyszerűsítés",
     "Skiability": "Síelhetőség",
@@ -541,9 +574,11 @@
     "Stop following this contributor": "Ezen közreműködő követésének leállítása",
     "Submit": "Elküldés",
     "Suggested rating": "Javasolt besorolás",
+    "Summit": "Csúcs",
     "Target:": "Cél:",
     "Terrain": "Terep",
     "Thanks to the statistical cookies provided by ourselves and other companies, we can evaluate the visit on our website and know the sources of traffic. Data we obtain help us understand what visitors like and improve our website. If you reject them, we cannot improve your experience.": "Az általunk és más cégek által kibocsátott sütiknek köszönhetően a weboldalunk látogatottságát, és a forgalom forrását ki tudjuk értékelni. Az így nyert adatok segítenek megérteni a látogatók ízlését, és ezáltal javítani a weboldalunkat. Ha elutasítod ezeket, nem fogunk tudni javítani a weboldal látogatása során szerzett tapasztalatodon.",
+    "The Sophie Picture Contests": "A Sophie fotópályázatok",
     "The hazard potential is calculated from the danger level of the avalanche bulletin. It can be fine-tuned by selecting a potential within the danger level’s corresponding range. For example: the avalanche bulletin evokes a danger 3 just after a period in danger 4. We can then indicate a hazard potential of 12 instead of 8.": "A kockázat mértékét a lavinajelentés szerinti veszély-szint alapján számoljuk. Ez módosulhat a veszély-szinthez tartozó tartományon belül. Például: a lavinajelentés 3-as lavinaveszélyt jelez egy 4-es lavinaveszélyű időszak után. Ebben az esetben 12-es kockázati szintet tüntethetünk fel a 8-as kockázati szint helyett.",
     "The names of the summits could not be loaded": "Nem sikerült betölteni a csúcsok nevét",
     "The page you are looking for does not exist or is broken.": "A keresett oldal nem található, vagy hibás.",
@@ -576,11 +611,15 @@
     },
     "Toggle fullscreen": "Váltás tejles képernyős módra, vagy vissza",
     "Too many results: please refine your search.": "Túl sok eredmény: pontosítsd a keresési feltételeket",
+    "Topoguide - prix du jury": {
+      "Sophie picture context": "Topoguide - zsűri díj"
+    },
     "Topoguide - prix du public": {
       "Sophie picture context": "Topoguide - közönségdíj"
     },
     "Trace": "Nyomvonal",
     "Transport & road or PT access": "Közúti vagy tömegközlekedéssel történő megközelítés",
+    "Tribute to the departed contributors": "Tisztelgés az elhunyt közreműködők előtt",
     "Types and styles": "Típusok és stílusok",
     "Types of belay and protection used, verifications between climbers, snowpack stability tests, testing of avalanche transceivers, etc.": "Használt biztosítás és védőfelszerelések típusa, a mászók közti ellenőrzés, a hótakaró stabilitástesztjei, lavina adó-vevők tesztje, stb.",
     "Unblock account": "Fiók blokkolásának feloldása",
@@ -835,7 +874,6 @@
     },
     "code": "kód",
     "collab": {
-      "$$noContext": "együttműködés",
       "article_types": "együttműködés"
     },
     "collaborative": {
@@ -851,7 +889,6 @@
     "contact": "kapcsolat",
     "contributor": "közreműködő",
     "copyright": {
-      "$$noContext": "szerzői jog",
       "image_types": "szerzői jog"
     },
     "corridor": {
@@ -1316,7 +1353,6 @@
       "event_types": "személy_zuhanás"
     },
     "personal": {
-      "$$noContext": "személyes",
       "article_types": "személyes",
       "image_types": "személyes"
     },

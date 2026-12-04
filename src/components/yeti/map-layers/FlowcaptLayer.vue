@@ -10,7 +10,7 @@
   >
     <span v-translate>FlowCapt sensor</span>
     <template #overlay>
-      <a :href="overlay.url" target="_blank">
+      <a :href="httpUrl(overlay.url)" target="_blank">
         {{ overlay.title }}
         <fa-icon icon="external-link-alt" class="overlay-link-icon" />
       </a>
@@ -26,6 +26,7 @@ import IconLayer from './IconLayer.vue';
 import { useIconLayer } from './icon-layer';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { httpUrl } from '@/js/http-url';
 
 defineEmits(['layer']);
 

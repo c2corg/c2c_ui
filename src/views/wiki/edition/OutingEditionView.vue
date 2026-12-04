@@ -351,6 +351,7 @@ import FormSection from './utils/FormSection.vue';
 import MapInputRow from './utils/MapInputRow.vue';
 import QualityField from './utils/QualityField.vue';
 import { useDocumentEdition } from './utils/document-edition';
+import { forgetTrackSetAside, takeTrackSetAside, trackFromHash } from './utils/prefill-from-query';
 import { useRouteProposals } from './utils/route-proposals';
 
 import OutingTracePicker from '@/components/tracking/OutingTracePicker.vue';
@@ -360,6 +361,7 @@ import { useGlobalProperties } from '@/js/composables/global-properties';
 import { CONFIDENT_FIT } from '@/js/geo/locate-images';
 import { hasTimedTrack, locateOutingImages } from '@/js/locate-outing-images';
 import { OutingFill, ROUTE_FIELDS, routeFacts, trackFacts, type TrackTimes } from '@/js/outing-fill';
+import { trackTimeZone } from '@/js/time-zone';
 import { notify, toast } from '@/js/toast';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { OFFLINE_MODE } from '@/pwa/offline-store';
@@ -368,11 +370,12 @@ import { useOfflineStore } from '@/stores/offline';
 const { $documentUtils, $dateUtils, $user, $gettext, $language } = useGlobalProperties();
 const pageRoute = useRoute();
 
-const { fields, saving, mode, document, save, draftId, keepOnPhone, saveWithoutPublishing } = useDocumentEdition({
-  afterLoad,
-  beforeSave,
-  afterSaved,
-});
+const { fields, saving, mode, document, save, draftId, givenInUrl, keepOnPhone, saveWithoutPublishing } =
+  useDocumentEdition({
+    afterLoad,
+    beforeSave,
+    afterSaved,
+  });
 const offline = useOfflineStore();
 
 const mapInput = useTemplateRef<InstanceType<typeof MapInputRow>>('mapInput');
@@ -458,13 +461,18 @@ function followDays(fields: string[]) {
 
 // a whole new track (a GPS file, a tracker activity, through the map or the trace picker): what the previous one
 // filled goes back, then it fills the days, figures and activities the user did not enter
-function fillFromTrack({ activity, ...times }: TrackTimes & { activity: Activity | null }) {
+async function fillFromTrack({ activity, ...times }: TrackTimes & { activity: Activity | null }) {
   const doc = document.value!;
+  const geomDetail = doc.geometry?.geom_detail;
+  // the days of the place of the track: an early start in Nepal is the day before in France
+  const timeZone = await trackTimeZone(geomDetail);
+  if (document.value !== doc || doc.geometry?.geom_detail !== geomDetail) {
+    // another track came meanwhile: it fills the outing
+    return;
+  }
   fill ??= new OutingFill(doc);
   const givenBack = fill.giveBack('track');
-  const facts = trackFacts(doc.geometry?.geom_detail, times, activity, (date) =>
-    $dateUtils.toLocalizedString(date, 'YYYY-MM-DD')
-  );
+  const facts = trackFacts(geomDetail, times, activity, timeZone);
   followDays([...givenBack, ...fill.write('track', facts)]);
   trackerPick.value = activity ? { id: activity.id, geom: doc.geometry?.geom_detail } : null;
 }
@@ -523,20 +531,52 @@ let loadedTrack: string | null | undefined;
 
 function afterLoad() {
   const doc = document.value!;
+  // the fields given in the url (?date_start=, ?title=…) count as entered: neither the routes nor a track replace them
+  const given = [...givenInUrl.value];
+  // a day given in the url alone (?date_start=): the outing lasts that day
+  if (mode.value === 'add' && !draftId.value && doc.date_start && !doc.date_end) {
+    doc.date_end = doc.date_start;
+    if (given.includes('date_start')) {
+      given.push('date_end');
+    }
+  }
   fill = new OutingFill(doc);
   // a new outing: what the links that opened the form gave was filled, not entered. The routes they link, in their
   // order (not the one of the answers), fill it as any linked route
   if (mode.value === 'add' && !draftId.value) {
     const linked = String(pageRoute.query.r ?? '').split(',');
     routes().sort((a, b) => linked.indexOf(String(a.document_id)) - linked.indexOf(String(b.document_id)));
-    fill.clear(ROUTE_FIELDS.filter((field) => field !== 'activities'));
-    fill.record('prefill', Object.fromEntries(Object.keys(fill.snapshot()).map((field) => [field, null])));
+    fill.clear(ROUTE_FIELDS.filter((field) => field !== 'activities' && !given.includes(field)));
+    const filled = Object.keys(fill.snapshot()).filter((field) => !given.includes(field));
+    fill.record('prefill', Object.fromEntries(filled.map((field) => [field, null])));
     fillFromRoutes();
   }
-  loadedTrack = document.value!.geometry?.geom_detail;
-  showBothDates.value = document.value!.date_start !== document.value!.date_end;
+  loadedTrack = doc.geometry?.geom_detail;
+  showBothDates.value = doc.date_start !== doc.date_end;
   // on creation, the user is already a participant
-  proposePartners.value = (document.value!.associations?.users ?? []).some((user) => user.document_id === $user.id);
+  proposePartners.value = (doc.associations?.users ?? []).some((user) => user.document_id === $user.id);
+  // the fragment still percent-encoded, not route.hash: see trackFromHash(). Or the track set aside while signing in
+  let track: string | null = null;
+  if (mode.value === 'add') {
+    track = trackFromHash(window.location.hash);
+    if (track === null) {
+      track = takeTrackSetAside(window.location.hash);
+    } else {
+      // the url gives its own track: one set aside for another form is forgotten
+      forgetTrackSetAside();
+    }
+  }
+  if (track !== null) {
+    void setGeometryFromUrl(track);
+  }
+}
+
+// the track given in the url (#geom=): what a GPS file holds, as its text (GeoJSON in degrees, GPX, KML), read as
+// that file would be. With times, it gives the date when the url did not
+async function setGeometryFromUrl(geom: string) {
+  // the map is drawn with the document, after this hook
+  await nextTick();
+  mapInput.value?.setGeometry(geom);
 }
 
 function updateBbox(newBbox: number[]) {

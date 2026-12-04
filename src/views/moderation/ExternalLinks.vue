@@ -46,6 +46,13 @@
           </dd>
           <dt v-translate>Check again</dt>
           <dd v-translate>The link is checked at the next run of the link checker (every 10 minutes), first.</dd>
+          <dt v-translate>Use the new address</dt>
+          <dd v-translate>
+            For a link redirected to another address: the texts of the documents get the new address, each document a
+            new version in your name (undone from its history). The link is checked again first: only a redirection to a
+            page that answers is used, not one to a home or login page. A temporary redirection is used once you confirm
+            the new address is the right one.
+          </dd>
           <dt v-translate>Reviewed (genuine, trusted site)</dt>
           <dd v-translate>
             Shows the links already settled (said still the right page, or of a trusted site), instead of those waiting
@@ -200,7 +207,54 @@
             <p v-if="link.final_url" class="is-size-7 url">
               <span class="has-text-grey">→</span>
               <a :href="link.final_url" target="_blank" rel="noopener noreferrer nofollow">{{ link.final_url }}</a>
+              <span v-if="link.permanent === false" class="has-text-grey temporary-redirection" v-translate>
+                (temporary redirection)
+              </span>
             </p>
+            <div
+              v-if="confirming === link.url && link.final_url"
+              class="notification is-info is-light mt-2 replace-confirm"
+            >
+              <p v-translate>
+                The texts of the documents below get the new address. Each document gets a new version in your name.
+              </p>
+              <p class="is-size-7 mt-1 url">{{ link.url }} → {{ link.final_url }}</p>
+              <p
+                v-if="temporaryRedirection(link)"
+                class="is-size-7 mt-1 has-text-weight-semibold replace-temporary"
+                v-translate
+              >
+                The site redirects this link temporarily only: open the new address and replace only if it is the right
+                page.
+              </p>
+              <p class="is-size-7 mt-1">{{ $gettext('Documents to change:') }} {{ link.documents_count }}</p>
+              <div class="buttons are-small mt-2">
+                <button
+                  class="button is-info replace-confirm-button"
+                  :class="{ 'is-loading': busy === 'replace:' + link.url }"
+                  @click="replaceLink(link)"
+                  v-translate
+                >
+                  Replace
+                </button>
+                <button class="button replace-cancel" @click="confirming = null" v-translate>Cancel</button>
+              </div>
+            </div>
+            <p v-if="replaceErrors.get(link.url)" class="notification is-danger is-light is-size-7 mt-2 replace-error">
+              {{ replaceErrors.get(link.url) }}
+            </p>
+            <div
+              v-if="skippedBy.get(link.url)?.length"
+              class="notification is-warning is-light is-size-7 mt-2 replace-skipped"
+            >
+              <p v-translate>Not replaced in these texts, where the address is written otherwise: to change by hand.</p>
+              <ul>
+                <li v-for="skipped of skippedBy.get(link.url)" :key="skipped.document_id + skipped.lang">
+                  <router-link :to="skippedRoute(link, skipped)">{{ skippedTitle(link, skipped) }}</router-link>
+                  <span class="tag is-light ml-1">{{ skipped.lang }}</span>
+                </li>
+              </ul>
+            </div>
             <p v-if="titleChanged(link)" class="is-size-7 mt-1">
               <span class="has-text-grey">{{ $gettext('Title then:') }}</span> « {{ link.first_title }} »
               <span class="has-text-grey">{{ $gettext('now:') }}</span> « {{ link.last_title }} »
@@ -275,6 +329,19 @@
             >
               <span v-translate>Undo the review</span>
             </button>
+            <template v-if="link.replaceable && link.final_url">
+              <button
+                class="button is-info is-light replace"
+                :disabled="confirming === link.url"
+                :title="$gettext('Write the address the link leads to now in the texts')"
+                @click="askReplace(link)"
+              >
+                <fa-icon icon="pen" class="mr-1" /><span v-translate>Use the new address</span>
+              </button>
+              <p class="is-size-7 has-text-grey action-help" v-translate>
+                In the texts: a new version of each document
+              </p>
+            </template>
             <button
               class="button recheck"
               :disabled="recheckPending(link)"
@@ -289,6 +356,11 @@
     </section>
 
     <div v-if="actionError" class="notification is-danger" v-translate>The change could not be saved.</div>
+    <div v-if="replaced" class="notification is-success is-light replaced">
+      <button class="delete" :aria-label="$gettext('Close')" @click="replaced = null" />
+      {{ $gettext('Address replaced, documents changed:') }} {{ replaced.documents }}
+      <p class="is-size-7 url">{{ replaced.url }} → {{ replaced.new_url }}</p>
+    </div>
 
     <div class="has-text-centered mt-4">
       <button
@@ -312,6 +384,7 @@ import { documentRoute, documentTitle, type ListedDocument } from './deleted-doc
 
 import type { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';
+import { apiErrors } from '@/js/apis/c2c/api-errors';
 import {
   EXTERNAL_LINK_FILTERS,
   type ExternalLink,
@@ -379,7 +452,7 @@ let generation = 0;
 
 const page = shallowRef<ApiData>(load(0));
 
-// the action going on: a URL (review), 'recheck:' + URL, 'host:' + host
+// the action going on: a URL (review), 'recheck:' + URL, 'host:' + host, 'replace:' + URL
 const busy = ref<string | null>(null);
 const actionError = ref(false);
 // when a moderator asked to check a link again: the last check the server had then (its clock, not the browser's),
@@ -689,6 +762,107 @@ function trustHost(name: string, trusted: boolean) {
       settle(ofHost);
     }
   );
+}
+
+// the link whose replacement is asked, waiting for a confirmation
+const confirming = ref<string | null>(null);
+// why a replacement was refused, by link
+const replaceErrors = reactive(new Map<string, string>());
+// the texts that write the address otherwise (not replaced), by link
+const skippedBy = reactive(new Map<string, ReplaceSkipped[]>());
+// the last replacement done (its row left the list)
+const replaced = ref<{ url: string; new_url: string; documents: number } | null>(null);
+
+type ReplaceSkipped = { document_id: number; lang: string };
+
+/** Why the API refused to replace a link (its message), translated */
+function replaceError(error: unknown): string {
+  const description = apiErrors(error)[0]?.description;
+  switch (description) {
+    case 'the link is not redirected any more':
+      return $gettext('The link is not redirected any more.');
+    case 'the new address does not answer':
+      return $gettext('The new address does not answer.');
+    case 'the new address is not the page any more':
+      return $gettext('The link now leads to another page (a home page, a login page, another site...).');
+    case 'the new address cannot be written in a text':
+      return $gettext('The new address cannot be written in a text: change it by hand.');
+    case 'the link now leads to another address':
+      return $gettext('The link now leads to another address: check it again first.');
+    case 'the site refuses the link checker':
+      return $gettext('The site refuses the link checker: change the link by hand.');
+    case 'the site does not answer, try later':
+      return $gettext('The site does not answer: try later.');
+    default:
+      return $gettext('The change could not be saved.');
+  }
+}
+
+// the links whose temporary redirection the API reported (checked before it recorded whether it is)
+const temporaryLinks = reactive(new Set<string>());
+
+/** Whether the replacement of a link follows a temporary redirection (confirmed by the moderator) */
+function temporaryRedirection(link: ExternalLink): boolean {
+  return link.permanent === false || temporaryLinks.has(link.url);
+}
+
+function askReplace(link: ExternalLink) {
+  confirming.value = link.url;
+  replaceErrors.delete(link.url);
+}
+
+function replaceLink(link: ExternalLink) {
+  const newUrl = link.final_url;
+  if (!newUrl) {
+    return;
+  }
+  busy.value = 'replace:' + link.url;
+  replaceErrors.delete(link.url);
+  c2c.moderator.replaceExternalLink(link.url, newUrl, temporaryRedirection(link)).then(
+    ({ data }) => {
+      busy.value = null;
+      confirming.value = null;
+      replaced.value = { url: data.url, new_url: data.new_url, documents: data.documents.length };
+      if (data.skipped.length) {
+        // still linked by these texts: the row stays
+        skippedBy.set(link.url, data.skipped);
+        const shown = links.value.find((l) => l.url === link.url);
+        if (shown) {
+          shown.replaceable = false;
+        }
+        return;
+      }
+      links.value = links.value.filter((l) => l.url !== link.url);
+      refreshCounts();
+    },
+    (error: unknown) => {
+      busy.value = null;
+      if (
+        apiErrors(error)[0]?.description === 'the link is redirected temporarily only' &&
+        !temporaryRedirection(link)
+      ) {
+        // a temporary redirection: replaced once the moderator confirms it again, knowing it
+        temporaryLinks.add(link.url);
+        return;
+      }
+      confirming.value = null;
+      replaceErrors.set(link.url, replaceError(error));
+    }
+  );
+}
+
+function skippedDocument(link: ExternalLink, skipped: ReplaceSkipped) {
+  return link.documents.find((doc) => doc.document_id === skipped.document_id);
+}
+
+function skippedRoute(link: ExternalLink, skipped: ReplaceSkipped) {
+  const doc = skippedDocument(link, skipped);
+  return documentRoute(doc?.document_type ?? 'w', skipped.document_id, skipped.lang);
+}
+
+function skippedTitle(link: ExternalLink, skipped: ReplaceSkipped): string {
+  const doc = skippedDocument(link, skipped);
+  return doc ? titleOf(doc) : String(skipped.document_id);
 }
 
 function recheck(link: ExternalLink) {

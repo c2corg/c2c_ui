@@ -1,0 +1,1610 @@
+<template>
+  <!-- over the map (C2cMap.vue, in full screen or over the whole window): the camera, and over it what is drawn of the
+       terrain seen from the position followed. Everything that moves with the device is drawn on the canvases, never
+       in the page: a text of the page changed at each move restyles the whole page (its :has() selectors) -->
+  <div class="camera-view" :class="{ 'camera-view--aligning': aligning }" @click.stop @wheel.stop.prevent>
+    <video ref="videoElement" class="camera-view-video" autoplay muted playsinline />
+    <canvas
+      ref="canvasElement"
+      class="camera-view-canvas"
+      @pointerdown="onPointerDown"
+      @pointermove="onPointerMove"
+      @pointerup="onPointerUp"
+      @pointercancel="onPointerCancel"
+    />
+
+    <!-- what went wrong; under the card of the alignment while it is there -->
+    <p v-if="message && !aligning" class="camera-view-message" :class="{ 'camera-view-message--error': message.error }">
+      {{ message.text }}
+    </p>
+
+    <!-- the terrain read: the camera, the compass and the small map are there meanwhile -->
+    <div v-if="loading" class="camera-view-loading" role="status">
+      <fa-icon icon="circle-notch" spin size="lg" />
+      <span class="camera-view-loading-title">{{ $gettext('Reading the terrain around you') }}</span>
+      <span class="camera-view-progress"><span :style="{ transform: `scaleX(${progress})` }" /></span>
+      <span class="camera-view-loading-hint">{{ $gettext('The names come next.') }}</span>
+    </div>
+
+    <!-- the compass off: a drag lines up the white line with the ridges -->
+    <button
+      v-else-if="skyline && !aligning && !selected"
+      type="button"
+      class="camera-view-chip"
+      @click="aligning = true"
+    >
+      <fa-icon icon="compass" />
+      <span>{{ $gettext('Off? Drag to line up the white line') }}</span>
+    </button>
+
+    <div v-if="aligning" class="camera-view-card camera-view-align">
+      <span class="camera-view-card-title">{{ $gettext('Line up the white line with the ridges') }}</span>
+      <span class="camera-view-card-text">
+        {{ $gettext('Drag to move it. Summits too close together or too far apart? Pinch to fit them.') }}
+      </span>
+      <span v-if="correction" class="camera-view-card-text">{{ correction }}</span>
+      <div class="camera-view-align-buttons">
+        <button type="button" class="button is-small" @click="backToCompass">
+          {{ $gettext('Back to the compass') }}
+        </button>
+        <button type="button" class="button is-small is-primary" @click="aligning = false">
+          {{ $gettext('Done') }}
+        </button>
+      </div>
+    </div>
+
+    <!-- the map, small, turned with the device: a compass, and the way back to the map -->
+    <button type="button" class="camera-view-map" :aria-label="$gettext('Back to the map')" @click="$emit('close')">
+      <canvas ref="miniMapElement" class="camera-view-map-canvas" />
+      <span class="camera-view-map-badge" aria-hidden="true"><fa-icon icon="map" /></span>
+    </button>
+
+    <!-- the waypoints of the route marked, or not: above the strip of the directions, on the right -->
+    <button
+      v-if="routePeaks.length && skyline"
+      type="button"
+      class="camera-view-waypoints"
+      :class="{ 'camera-view-waypoints--on': showWaypoints }"
+      :aria-pressed="showWaypoints"
+      :aria-label="$gettext('The waypoints of the route')"
+      :title="$gettext('The waypoints of the route')"
+      @click="showWaypoints = !showWaypoints"
+    >
+      <fa-icon icon="route" />
+    </button>
+
+    <!-- a name tapped -->
+    <peak-sheet
+      v-if="selected"
+      :peak="selected"
+      :eye="skyline?.eye ?? null"
+      from-device
+      @close="selected = null"
+      @show="$emit('show', $event)"
+      @open="$emit('open', $event)"
+    />
+  </div>
+</template>
+
+<script lang="ts">
+// the compass lined up by hand, where it was: kept for the next openings around there (the error of a compass
+// depends on the place: a rock, a pylon). Out of the setup, which runs again at each opening
+let kept: { position: [number, number]; turn: number; tilt: number } | null = null;
+</script>
+
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+
+import PeakSheet from './PeakSheet.vue';
+import { columnOf, type Peak, type SeenPeak, type SeenTrack, type Skyline } from './panorama';
+import {
+  askOrientationPermission,
+  azimuthOfVector,
+  azimuthSpan,
+  cameraFrame,
+  type CameraFrame,
+  compassMarks,
+  compassOffset,
+  densifyLines,
+  elevationOfVector,
+  focalLength,
+  offsetMetres,
+  orientationQuaternion,
+  project,
+  projectAll,
+  type Quaternion,
+  type Screen,
+  smoothAngle,
+  followAmount,
+  smoothQuaternion,
+  spreadBadges,
+  stackLabels,
+  tiltFrame,
+  type Vector,
+  wayOut,
+} from './panorama-camera';
+import { requestSeenPeaks, requestSeenTrack, requestSkyline } from './panorama-client';
+import { type CameraTerrain, crestAlpha, type DrawnLabel, labelHit } from './panorama-draw';
+import { fetchPeaks, peakOf, type Waypoint } from './panorama-peaks';
+
+import { useGlobalProperties } from '@/js/composables/global-properties';
+import { formatLength, formatNumber } from '@/js/length-format';
+
+const props = defineProps<{
+  /** The position followed, [lon, lat] */
+  position: [number, number];
+  /** The lines of the route or of the outing, [lon, lat]: drawn on the terrain */
+  lines: [number, number][][];
+  /** The waypoints of the document of the map (those of a route): marked on the terrain, wherever they are */
+  waypoints?: Waypoint[];
+}>();
+defineEmits<{ close: []; show: [lonLat: [number, number]]; open: [id: number] }>();
+
+const { $gettext, $language } = useGlobalProperties();
+
+const RAD = Math.PI / 180;
+// the field of view of the main camera of a phone along the long side of its picture (as measured on a phone in the
+// field, under the 67° of a lens of 26 mm in 24 × 36: the picture cropped): fitted by a pinch, kept on the device
+const FIELD = 62 * RAD;
+const [FIELD_MIN, FIELD_MAX] = [20 * RAD, 120 * RAD];
+const FIELD_KEY = 'camera-view-field';
+// the sensors: each new orientation this much of the way from the last one (shake and noise smoothed), all of it once
+// it is FAST away (turned quickly: no lag behind the camera); the compass of iOS, slower (it jumps by a few degrees)
+const SMOOTHING = 0.3;
+const FAST = 3 * RAD;
+// close enough to the last reading: no longer drawn again for it
+const SETTLED = 0.01 * RAD;
+const COMPASS_SMOOTHING = 0.05;
+// no orientation after this (ms): no sensor
+const SENSOR_WAIT = 2_000;
+// the terrain read again once the device moved this far (m) from where it was read
+const RELOAD_DISTANCE = 500;
+// the tilt lined up by hand: this much at most (radians), more is no error of the sensors
+const MAX_TILT = 10 * RAD;
+// the compass lined up by hand: kept for the next openings within this distance (m)
+const KEPT_DISTANCE = 2_000;
+// the points of the lines this far apart at most (m)
+const TRACK_STEP = 25;
+// the points of the lines closer than this (m) are not drawn: under the feet, far out of the picture
+const TRACK_NEAR = 15;
+// the names: a peak every so many pixels (CSS) at most, this long at most, slanted (upright), so high
+const LABEL_GAP = 22;
+const LABEL_LENGTH = 28;
+const LABEL_SLANT = 60 * RAD;
+const LABEL_SIZE = 13;
+// held sideways (the screen wider than high): upright, on this many rows from this far below the top (CSS pixels)
+const LABEL_ROWS = 2;
+const LABEL_ROW_TOP = 56;
+const LABEL_ROW_HEIGHT = 24;
+// the ridge lines: as white as this at most (over the picture of the camera)
+const RIDGE_STRENGTH = 0.7;
+// the skyline: a point every so many radians
+const SKYLINE_STEP = 0.2 * RAD;
+// the strip of the directions at the bottom (CSS pixels); its degrees at least this far apart
+const COMPASS_HEIGHT = 44;
+const COMPASS_GAP = 50;
+// the small map: as wide as this (CSS pixels, its border included) shows this far around (m)
+const MINI_MAP_RADIUS = 2_000;
+// the colours of the lines of the documents on the map (map-documents.ts): yellow on dark grey
+const LINE_COLOR = 'yellow';
+const LINE_CASING = '#404040';
+// the waypoints of the route: orange; their badge so high (CSS pixels), its name this long at most (shorter on the
+// sides); the badges on the sides under the messages at the top, clear of the small map (on the left) and of the
+// button of the waypoints (on the right) from the bottom
+const WAYPOINT_COLOR = '#f93';
+const WAYPOINT_DISTANCE_COLOR = '#ffc58f';
+const WAYPOINT_HEIGHT = 20;
+const WAYPOINT_LENGTH = 14;
+const WAYPOINT_SIDE_LENGTH = 10;
+const WAYPOINT_SIDE_TOP = 96;
+const WAYPOINT_TEXT = 11;
+const WAYPOINT_LEFT_CLEAR = 160;
+const WAYPOINT_RIGHT_CLEAR = 112;
+const WAYPOINTS_KEY = 'camera-view-waypoints';
+
+const videoElement = ref<HTMLVideoElement>();
+const canvasElement = ref<HTMLCanvasElement>();
+const miniMapElement = ref<HTMLCanvasElement>();
+
+function readField(): number {
+  try {
+    const value = Number(localStorage.getItem(FIELD_KEY));
+    return value >= FIELD_MIN && value <= FIELD_MAX ? value : FIELD;
+  } catch {
+    return FIELD;
+  }
+}
+let field = readField();
+function saveField() {
+  try {
+    localStorage.setItem(FIELD_KEY, String(field));
+  } catch {
+    // not kept: the default next time
+  }
+}
+
+const distanceTo = (a: [number, number], b: [number, number]) => Math.hypot(...offsetMetres(a, b));
+
+// --- the camera ---
+
+const cameraFailed = ref('');
+let stream: MediaStream | null = null;
+let closed = false;
+
+async function startCamera() {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    cameraFailed.value = $gettext('This browser cannot use the camera.');
+    return;
+  }
+  try {
+    const media = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+      audio: false,
+    });
+    // closed meanwhile
+    if (closed) {
+      media.getTracks().forEach((track) => track.stop());
+      return;
+    }
+    stream = media;
+    const video = videoElement.value!;
+    video.srcObject = media;
+    video.onresize = redraw;
+    await video.play().catch((error: Error) => {
+      // closed meanwhile (the play aborted): nothing to say
+      if (closed) return;
+      throw error;
+    });
+  } catch (error) {
+    // the stream opened but not played: let go
+    stream?.getTracks().forEach((track) => track.stop());
+    stream = null;
+    if (videoElement.value) videoElement.value.srcObject = null;
+    cameraFailed.value =
+      (error as Error).name === 'NotAllowedError'
+        ? $gettext('Camera refused. Allow it in the settings of the browser, then try again.')
+        : $gettext('The camera could not be started.');
+  }
+}
+
+// --- the orientation ---
+
+// smoothed, in the earth frame (alpha towards the north or not, by the source); the last reading, which the smoothed
+// one goes on towards at each frame (Chrome sends no event while the device is still: it would stop short of it)
+let rotation: Quaternion | null = null;
+let rotationRead: Quaternion | null = null;
+// the source of the north: the sensors themselves (absolute), the compass of iOS, or none (lined up by hand)
+let compass: 'absolute' | 'ios' | null = null;
+// the turn that brings the camera of iOS on its compass; that of the hand of the user, over the compass
+let compassTurn: number | null = null;
+let handTurn = 0;
+// the tilt lined up by hand, up (radians): the height of the eye a little off, the lens a little off the axis
+let handTilt = 0;
+const sensorFailed = ref('');
+const sensed = ref(false);
+
+function keepTurn() {
+  kept = { position: props.position, turn: handTurn, tilt: handTilt };
+}
+
+type OrientationEvent = DeviceOrientationEvent & { webkitCompassHeading?: number };
+
+function orient(event: OrientationEvent, source: 'absolute' | 'ios' | null) {
+  if (event.alpha === null || event.beta === null || event.gamma === null) return;
+  compass = source;
+  rotationRead = orientationQuaternion(event.alpha, event.beta, event.gamma);
+  rotation = smoothQuaternion(rotation, rotationRead, followAmount(rotation, rotationRead, SMOOTHING, FAST));
+  if (source === 'ios')
+    compassTurn = smoothAngle(
+      compassTurn,
+      compassOffset(rotation, event.webkitCompassHeading! * RAD),
+      COMPASS_SMOOTHING
+    );
+  sensed.value = true;
+  // a device slow to start its sensors: no longer said to have none
+  sensorFailed.value = '';
+  scheduleDraw();
+}
+
+// Chrome on Android: towards the north in an event of its own
+let absoluteSeen = false;
+// (from its first complete reading: one without its angles, absolute orientation unknown, leaves the relative one)
+function onAbsolute(event: Event) {
+  const orientation = event as OrientationEvent;
+  if (orientation.alpha === null || orientation.beta === null || orientation.gamma === null) return;
+  absoluteSeen = true;
+  orient(orientation, 'absolute');
+}
+// Safari (its compass beside), Firefox (absolute itself), else relative to where the device was at the start
+function onOrientation(event: Event) {
+  const orientation = event as OrientationEvent;
+  if (absoluteSeen) return;
+  if (Number.isFinite(orientation.webkitCompassHeading)) orient(orientation, 'ios');
+  else orient(orientation, orientation.absolute ? 'absolute' : null);
+}
+
+let sensorTimer = 0;
+async function startSensors() {
+  const granted = await askOrientationPermission();
+  if (closed) return;
+  if (!granted) {
+    sensorFailed.value = $gettext('The orientation of the device is refused or unknown: the names cannot follow it.');
+    return;
+  }
+  window.addEventListener('deviceorientationabsolute', onAbsolute);
+  window.addEventListener('deviceorientation', onOrientation);
+  sensorTimer = window.setTimeout(() => {
+    if (!sensed.value) sensorFailed.value = $gettext('This device does not tell its orientation.');
+  }, SENSOR_WAIT);
+}
+
+// --- the terrain, the names and the lines, from the position followed ---
+
+const loading = ref(true);
+const progress = ref(0);
+const failed = ref(false);
+const namesFailed = ref(false);
+const skyline = shallowRef<CameraTerrain | null>(null);
+const seen = shallowRef<SeenPeak[]>([]);
+// the points of the lines seen from the eye, and where each line starts
+const track = shallowRef<(SeenTrack & { starts: number[] }) | null>(null);
+// the waypoints of the route, where they are seen from the eye (hidden ones too), and whether they are shown (kept on
+// the device)
+const routePeaks = computed(() => (props.waypoints ?? []).map(peakOf).filter((peak): peak is Peak => !!peak));
+const marked = shallowRef<SeenPeak[]>([]);
+function readShowWaypoints(): boolean {
+  try {
+    return localStorage.getItem(WAYPOINTS_KEY) !== 'false';
+  } catch {
+    return true;
+  }
+}
+const showWaypoints = ref(readShowWaypoints());
+watch(showWaypoints, (shown) => {
+  try {
+    localStorage.setItem(WAYPOINTS_KEY, String(shown));
+  } catch {
+    // not kept: shown next time
+  }
+  scheduleMiniMap();
+  redraw();
+});
+// their name and their distance, written once for all the drawings
+const waypointLabels = computed(
+  () =>
+    new Map(
+      marked.value.map((waypoint) => {
+        const { value, unit } = formatLength(waypoint.distance, $language.current);
+        const short = (length: number) =>
+          waypoint.title.length > length ? `${waypoint.title.slice(0, length - 1)}…` : waypoint.title;
+        return [
+          waypoint.id,
+          { name: short(WAYPOINT_LENGTH), side: short(WAYPOINT_SIDE_LENGTH), distance: `${value} ${unit}` },
+        ];
+      })
+    )
+);
+// the names of the other peaks: those of the route are marked instead
+const markedIds = computed(() => new Set(showWaypoints.value ? marked.value.map(({ id }) => id) : []));
+
+// the names sorted once for all the drawings: the summits first, the highest first
+const ordered = computed(() =>
+  [...seen.value]
+    .filter(({ id }) => !markedIds.value.has(id))
+    .sort(
+      (a, b) => Number(a.type !== 'summit') - Number(b.type !== 'summit') || (b.elevation ?? 0) - (a.elevation ?? 0)
+    )
+);
+
+// the names asked from the API waited for so long at most from when they are asked (its listing too, after a failure)
+const NAMES_DEADLINE = 20_000;
+
+let request = 0;
+// where the terrain was last asked from, read or not: asked again after as many metres from there (not at each
+// position after a failure, on a weak signal)
+let attempted: [number, number] | null = null;
+async function load([lon, lat]: [number, number]) {
+  const current = ++request;
+  attempted = [lon, lat];
+  loading.value = true;
+  failed.value = false;
+  namesFailed.value = false;
+  progress.value = 0;
+  // the names from the API while the terrain is read, given up after a while from now (the terrain is not read again
+  // while they are waited for)
+  const gaveUp = () => {
+    if (current === request) namesFailed.value = true;
+    return [] as Peak[];
+  };
+  let timer = 0;
+  const late = new Promise<Peak[]>((resolve) => (timer = window.setTimeout(() => resolve(gaveUp()), NAMES_DEADLINE)));
+  const peaks = Promise.race([fetchPeaks(lon, lat, $language.current ?? 'fr').catch(gaveUp), late]).finally(() =>
+    clearTimeout(timer)
+  );
+  try {
+    const result = await requestSkyline({ lon, lat }, (done) => {
+      if (current === request) progress.value = done;
+    });
+    if (current !== request) return;
+    skyline.value = result;
+    seen.value = [];
+    marked.value = [];
+    track.value = null;
+    // a name tapped was seen from the last place: its sheet closed (its height above you, its distance changed)
+    selected.value = null;
+    // the skyline drawn at once, before the lines and the names
+    redraw();
+    // the lines and the waypoints of the route first (no API), then the names: each drawn as it comes
+    // the lines and the waypoints are a plus: the names without them
+    await placeLines(current).catch(() => undefined);
+    await markWaypoints(current).catch(() => undefined);
+    await nameThePeaks(current, peaks);
+  } catch {
+    if (current === request) failed.value = true;
+  } finally {
+    if (current === request) loading.value = false;
+    redraw();
+  }
+  // moved far meanwhile (the position is not read again while loading): from there now. Not after a failure, which
+  // waits for another move (a weak signal)
+  if (current === request && !failed.value && distanceTo([lon, lat], props.position) > RELOAD_DISTANCE)
+    void load(props.position);
+}
+
+// the document shown: its lines and its waypoints answered for another one, or on another terrain, dropped
+let documents = 0;
+const answers = (current: number) => {
+  const [asked, terrain] = [documents, skyline.value];
+  return () => current === request && asked === documents && terrain === skyline.value;
+};
+
+async function placeLines(current: number) {
+  if (!props.lines.length) return;
+  const still = answers(current);
+  const { points, starts } = densifyLines(props.lines, TRACK_STEP);
+  const result = await requestSeenTrack(points);
+  if (!still() || !result) return;
+  track.value = { ...result, starts };
+  redraw();
+}
+
+async function markWaypoints(current: number) {
+  if (!routePeaks.value.length) return;
+  const still = answers(current);
+  const found = await requestSeenPeaks(routePeaks.value, true);
+  if (!still()) return;
+  marked.value = found;
+  redraw();
+}
+
+async function nameThePeaks(current: number, peaks: Promise<Peak[]>) {
+  const found = await requestSeenPeaks(await peaks).catch(() => []);
+  if (current !== request) return;
+  seen.value = found;
+  redraw();
+}
+
+// another document (its lines, its waypoints) on the same terrain: placed again, those of the last one dropped, also
+// while loading (the names go on). Before any terrain, or on a terrain replaced meanwhile, the load places them
+watch([() => props.lines, () => props.waypoints], () => {
+  documents++;
+  if (!skyline.value) return;
+  const current = request;
+  track.value = null;
+  marked.value = [];
+  // a waypoint of the last route tapped: its sheet closed, unless it is named on the terrain too
+  if (selected.value) selected.value = seen.value.find(({ id }) => id === selected.value!.id) ?? null;
+  redraw();
+  void (async () => {
+    await placeLines(current).catch(() => undefined);
+    await markWaypoints(current).catch(() => undefined);
+  })();
+});
+
+// moved far from where the terrain was last asked from: read again from there (what was drawn stays meanwhile)
+watch(
+  () => props.position,
+  (position) => {
+    // the mini-map around the new position at once, the terrain read again or not
+    scheduleMiniMap();
+    if (attempted && !loading.value && distanceTo(attempted, position) > RELOAD_DISTANCE) void load(position);
+  }
+);
+
+// --- the drawing ---
+
+let ratio = 1;
+let frame = 0;
+// what was drawn last: drawn again when something else changed (the names, the size, the field), or when the view
+// turned by more than a pixel or so (not for the noise of the sensors of a device lying still)
+let changed = true;
+let drawn: CameraFrame | null = null;
+const STILL = Math.cos(0.02 * RAD);
+const scheduleDraw = () => {
+  frame ||= requestAnimationFrame(draw);
+};
+const redraw = () => {
+  changed = true;
+  scheduleDraw();
+};
+let miniMapChanged = true;
+const scheduleMiniMap = () => {
+  miniMapChanged = true;
+  scheduleDraw();
+};
+const px = (n: number) => n * ratio;
+const dot = (a: Vector, b: Vector) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+function screenAngle(): number {
+  const angle = screen.orientation?.angle ?? (window as { orientation?: number }).orientation ?? 0;
+  return ((angle % 360) + 360) % 360;
+}
+
+function currentScreen(canvas: HTMLCanvasElement): Screen {
+  const video = videoElement.value;
+  const size = { width: canvas.width, height: canvas.height };
+  // the video not there yet: as large as the screen
+  const picture = video?.videoWidth ? { width: video.videoWidth, height: video.videoHeight } : size;
+  return { ...size, focal: focalLength(picture, size, field) };
+}
+
+function resize() {
+  ratio = Math.min(window.devicePixelRatio || 1, 2);
+  for (const canvas of [canvasElement.value, miniMapElement.value]) {
+    if (!canvas) continue;
+    canvas.width = Math.round(canvas.clientWidth * ratio);
+    canvas.height = Math.round(canvas.clientHeight * ratio);
+  }
+  miniMapChanged = true;
+  redraw();
+}
+
+const currentView = () =>
+  tiltFrame(cameraFrame(rotation!, screenAngle(), (compass === 'ios' ? (compassTurn ?? 0) : 0) + handTurn), handTilt);
+
+// the smoothed orientation a step further towards the last reading: true while it is not there yet
+function settle(): boolean {
+  if (!rotation || !rotationRead) return false;
+  // under SETTLED apart: there
+  if (followAmount(rotation, rotationRead, 0, SETTLED) < 1) {
+    rotation = rotationRead;
+    return false;
+  }
+  rotation = smoothQuaternion(rotation, rotationRead, followAmount(rotation, rotationRead, SMOOTHING, FAST));
+  return true;
+}
+
+function draw() {
+  frame = 0;
+  const canvas = canvasElement.value;
+  if (!canvas || !canvas.width || !rotation) return;
+  if (settle()) scheduleDraw();
+  const view = currentView();
+  checkSideways(view);
+  const still = !changed && drawn && dot(view.forward, drawn.forward) > STILL && dot(view.up, drawn.up) > STILL;
+  // the field across the screen (the picture is cropped to cover it)
+  if (!still || miniMapChanged)
+    drawMiniMap(azimuthOfVector(view.forward), Math.atan(canvas.width / 2 / currentScreen(canvas).focal));
+  if (still) return;
+  changed = false;
+  drawn = view;
+  const context = canvas.getContext('2d')!;
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  placed = [];
+  const size = currentScreen(canvas);
+  if (skyline.value) {
+    drawRidges(context, skyline.value, view, size);
+    drawTrack(context, view, size);
+    drawSkyline(context, skyline.value, view, size);
+    drawPeaks(context, skyline.value, view, size);
+    drawWaypoints(context, view, size);
+  }
+  drawCompass(context, view, size);
+}
+
+// a line with a dark edge under it
+function cased(context: CanvasRenderingContext2D, path: Path2D, width: number, color: string, casing: string) {
+  context.lineWidth = px(width + 3);
+  context.strokeStyle = casing;
+  context.stroke(path);
+  context.lineWidth = px(width);
+  context.strokeStyle = color;
+  context.stroke(path);
+}
+
+// the ridge lines of the panorama (the crests, each one joined to the same ridge in the next column), thin, fainter far
+// away, in a few batches of whiteness; brighter while the compass is lined up by hand (more to line up with). At each
+// move, thousands of crests: their directions computed once for a terrain, only those of the columns on the screen
+// projected, and each ridge drawn as one line from its first column on the screen (not a piece for each column)
+let ridgeCache: {
+  terrain: CameraTerrain;
+  directions: Float32Array;
+  // a crest the same ridge comes to from the column before
+  joined: Uint8Array;
+  xs: Float32Array;
+  ys: Float32Array;
+  // the crests drawn at a drawing (its number): two ridges meeting are drawn once from there
+  drawnAt: Uint32Array;
+  drawing: number;
+} | null = null;
+
+function ridgeCacheOf(data: CameraTerrain) {
+  if (ridgeCache?.terrain === data) return ridgeCache;
+  const { offsets, angles, next } = data.ridges;
+  const count = angles.length;
+  const directions = new Float32Array(3 * count);
+  for (let c = 0; c < data.columns; c++) {
+    const azimuth = ((c + 0.5) / data.columns) * 2 * Math.PI;
+    const [sin, cos] = [Math.sin(azimuth), Math.cos(azimuth)];
+    for (let k = offsets[c]; k < offsets[c + 1]; k++) {
+      const flat = Math.cos(angles[k]);
+      directions.set([sin * flat, cos * flat, Math.sin(angles[k])], 3 * k);
+    }
+  }
+  const joined = new Uint8Array(count);
+  for (let k = 0; k < count; k++) if (next[k] >= 0) joined[next[k]] = 1;
+  ridgeCache = {
+    terrain: data,
+    directions,
+    joined,
+    xs: new Float32Array(count),
+    ys: new Float32Array(count),
+    drawnAt: new Uint32Array(count),
+    drawing: 0,
+  };
+  return ridgeCache;
+}
+
+// the azimuths of the screen either side of its middle: within the circle of its corners around the axis of the camera
+const screenSpan = (view: CameraFrame, size: Screen) =>
+  azimuthSpan(elevationOfVector(view.forward), Math.atan(Math.hypot(size.width, size.height) / 2 / size.focal));
+
+function drawRidges(context: CanvasRenderingContext2D, data: CameraTerrain, view: CameraFrame, size: Screen) {
+  const { offsets, distances, next } = data.ridges;
+  const cache = ridgeCacheOf(data);
+  const { xs, ys, joined, drawnAt } = cache;
+  const drawing = ++cache.drawing;
+  const columnAngle = (2 * Math.PI) / data.columns;
+  const middle = azimuthOfVector(view.forward);
+  // the directions on the screen, wider in azimuth looking up or down (all round near the zenith or the nadir)
+  const span = screenSpan(view, size);
+  const first = Math.floor((middle - span) / columnAngle) - 1;
+  const last = Math.min(first + data.columns - 1, Math.ceil((middle + span) / columnAngle) + 1);
+  const column = (n: number) => ((n % data.columns) + data.columns) % data.columns;
+  for (let n = first; n <= last; n++) {
+    const c = column(n);
+    projectAll(view, size, cache.directions, offsets[c], offsets[c + 1], xs, ys);
+  }
+  const batches = new Map<number, Path2D>();
+  const seen = (k: number) => !Number.isNaN(xs[k]);
+  for (let n = first; n <= last; n++) {
+    const c = column(n);
+    for (let k = offsets[c]; k < offsets[c + 1]; k++) {
+      // a ridge starts on the screen where nothing comes to it from the column before (or at the first column)
+      if ((n > first && joined[k]) || drawnAt[k] === drawing) continue;
+      const alpha = Math.round(crestAlpha(distances[k]) * 10);
+      let path = batches.get(alpha);
+      if (!path) batches.set(alpha, (path = new Path2D()));
+      let open = false;
+      for (let crest = k, m = n; ;) {
+        const again = drawnAt[crest] === drawing;
+        drawnAt[crest] = drawing;
+        if (!seen(crest)) open = false;
+        else {
+          if (open) path.lineTo(xs[crest], ys[crest]);
+          else path.moveTo(xs[crest], ys[crest]);
+          open = true;
+        }
+        const following = next[crest];
+        // the end of the ridge, of the screen, or a ridge already drawn from there
+        if (again || following < 0 || m >= last) break;
+        // a jump (behind the camera, at the side): no line across the screen
+        if (seen(crest) && seen(following) && Math.abs(xs[following] - xs[crest]) > size.width / 4) open = false;
+        crest = following;
+        m++;
+      }
+    }
+  }
+  context.lineCap = 'round';
+  context.lineJoin = 'round';
+  context.lineWidth = px(1.2);
+  const strength = aligning.value ? 0.95 : RIDGE_STRENGTH;
+  for (const [alpha, path] of batches) {
+    context.strokeStyle = `rgba(255, 255, 255, ${(alpha / 10) * strength})`;
+    context.stroke(path);
+  }
+}
+
+// the skyline computed, across the whole screen: what the hand lines up with the ridges (thicker meanwhile)
+function drawSkyline(context: CanvasRenderingContext2D, data: Skyline, view: CameraFrame, size: Screen) {
+  const middle = azimuthOfVector(view.forward);
+  const half = Math.min(Math.PI, screenSpan(view, size) + 2 * SKYLINE_STEP);
+  const path = new Path2D();
+  let open = false;
+  for (let a = middle - half; a <= middle + half; a += SKYLINE_STEP) {
+    const azimuth = (a + 2 * Math.PI) % (2 * Math.PI);
+    const point = project(view, size, azimuth, data.skyline[columnOf(data, azimuth)]);
+    if (!point) {
+      open = false;
+      continue;
+    }
+    if (open) path.lineTo(...point);
+    else path.moveTo(...point);
+    open = true;
+  }
+  context.lineJoin = 'round';
+  context.lineCap = 'round';
+  if (aligning.value) cased(context, path, 4, 'white', 'rgba(0, 0, 0, 0.5)');
+  else cased(context, path, 1.5, 'rgba(255, 255, 255, 0.85)', 'rgba(0, 0, 0, 0.35)');
+}
+
+// the lines of the document on the terrain, as on the map (yellow on dark grey); dotted where nearer terrain hides
+// them
+function drawTrack(context: CanvasRenderingContext2D, view: CameraFrame, size: Screen) {
+  const data = track.value;
+  if (!data) return;
+  const [seenPath, hiddenPath] = [new Path2D(), new Path2D()];
+  let last: { x: number; y: number; seen: boolean } | null = null;
+  // the path whose subpath ends at the last point: went on (a new subpath would start the dashes again, and short
+  // hidden segments would all be the first dash)
+  let open: Path2D | null = null;
+  let start = 0;
+  for (let i = 0; i < data.azimuths.length; i++) {
+    if (data.starts[start + 1] === i) {
+      start++;
+      last = null;
+    }
+    const point =
+      Number.isFinite(data.angles[i]) && data.distances[i] >= TRACK_NEAR
+        ? project(view, size, data.azimuths[i], data.angles[i])
+        : null;
+    if (!point) {
+      last = null;
+      continue;
+    }
+    const current = { x: point[0], y: point[1], seen: data.seen[i] === 1 };
+    if (!last) open = null;
+    else {
+      const path = last.seen && current.seen ? seenPath : hiddenPath;
+      if (path !== open) path.moveTo(last.x, last.y);
+      path.lineTo(current.x, current.y);
+      open = path;
+    }
+    last = current;
+  }
+  context.lineJoin = 'round';
+  context.lineCap = 'round';
+  context.globalAlpha = aligning.value ? 0.35 : 1;
+  context.setLineDash([px(2), px(7)]);
+  context.lineWidth = px(3);
+  context.strokeStyle = LINE_COLOR;
+  context.stroke(hiddenPath);
+  context.setLineDash([]);
+  cased(context, seenPath, 4, LINE_COLOR, LINE_CASING);
+  context.globalAlpha = 1;
+}
+
+function text(context: CanvasRenderingContext2D, value: string, color: string, x = 0, y = 0) {
+  context.lineWidth = px(3);
+  context.strokeStyle = 'rgba(0, 0, 0, 0.7)';
+  context.strokeText(value, x, y);
+  context.fillStyle = color;
+  context.fillText(value, x, y);
+}
+
+// the names drawn: where a tap finds them
+type Placed = { peak: SeenPeak; hit: (x: number, y: number) => boolean };
+let placed: Placed[] = [];
+
+// the names: all alike, the summits white, the passes light blue; slanted over a line down to their peak, or upright
+// on rows when the screen is wider than high (slanted, they would leave its top)
+function drawPeaks(context: CanvasRenderingContext2D, data: Skyline, view: CameraFrame, size: Screen) {
+  const shown: { peak: SeenPeak; x: number; y: number; label: string }[] = [];
+  for (const peak of ordered.value) {
+    // on the skyline when it is a little above it (its elevation and the terrain differ by a few tens of metres)
+    const angle = Math.max(peak.angle, data.skyline[columnOf(data, peak.azimuth)]);
+    const point = project(view, size, peak.azimuth, angle);
+    if (!point) continue;
+    const [x, y] = point;
+    if (x < 0 || x > size.width || y < px(LABEL_ROW_TOP) || y > size.height - px(COMPASS_HEIGHT)) continue;
+    if (shown.some((other) => Math.abs(other.x - x) < px(LABEL_GAP))) continue;
+    const title = peak.title.length > LABEL_LENGTH ? `${peak.title.slice(0, LABEL_LENGTH - 1)}…` : peak.title;
+    shown.push({ peak, x, y, label: `${title}${peak.elevation ? ` ${peak.elevation} m` : ''}` });
+  }
+  context.font = `bold ${px(LABEL_SIZE)}px sans-serif`;
+  context.globalAlpha = aligning.value ? 0.35 : 1;
+  const color = (peak: SeenPeak) => (peak.type === 'pass' ? '#d6e8ff' : 'white');
+  const stem = (x: number, from: number, to: number, peak: SeenPeak) => {
+    const path = new Path2D();
+    path.moveTo(x, from);
+    path.lineTo(x, to);
+    cased(context, path, 1, 'rgba(255, 255, 255, 0.85)', 'rgba(0, 0, 0, 0.3)');
+    if (selected.value?.id !== peak.id) return;
+    context.beginPath();
+    context.arc(x, from + px(3), px(14), 0, 2 * Math.PI);
+    context.lineWidth = px(3);
+    context.strokeStyle = 'white';
+    context.stroke();
+  };
+  if (size.width > size.height) {
+    const widths = shown.map(({ label }) => context.measureText(label).width);
+    const rows = stackLabels(
+      shown.map(({ x }, i) => ({ x, width: widths[i] })),
+      LABEL_ROWS,
+      px(8)
+    );
+    context.textAlign = 'center';
+    shown.forEach(({ peak, x, y, label }, i) => {
+      if (rows[i] < 0) return;
+      const baseline = px(LABEL_ROW_TOP + LABEL_ROW_HEIGHT * rows[i]);
+      if (y - px(4) > baseline + px(4)) stem(x, y - px(3), baseline + px(5), peak);
+      text(context, label, color(peak), x, baseline);
+      const [left, top, width, height] = [x - widths[i] / 2, baseline - px(LABEL_SIZE), widths[i], px(LABEL_SIZE + 6)];
+      placed.push({
+        peak,
+        hit: (hx, hy) => hx >= left - px(6) && hx <= left + width + px(6) && hy >= top - px(6) && hy <= top + height,
+      });
+    });
+  } else {
+    // the names start together, above the highest peak in view, low enough for their length
+    const highest = Math.min(...shown.map(({ y }) => y), size.height);
+    const baseline = Math.max(px(220), highest - px(30));
+    context.textAlign = 'left';
+    for (const { peak, x, y, label } of shown) {
+      const top = Math.min(baseline, y - px(12));
+      stem(x, y - px(3), top, peak);
+      context.save();
+      context.translate(x, top - px(4));
+      context.rotate(-LABEL_SLANT);
+      text(context, label, color(peak));
+      context.restore();
+      const drawnLabel: DrawnLabel = { id: peak.id, x, top, width: context.measureText(label).width };
+      const shape = { slant: LABEL_SLANT, gap: px(4), height: px(LABEL_SIZE), margin: px(6) };
+      placed.push({ peak, hit: (hx, hy) => labelHit(drawnLabel, hx, hy, shape) });
+    }
+  }
+  context.globalAlpha = 1;
+}
+
+// a box with round ends
+function pill(context: CanvasRenderingContext2D, left: number, top: number, width: number, height: number) {
+  const radius = height / 2;
+  context.beginPath();
+  context.moveTo(left + radius, top);
+  context.arcTo(left + width, top, left + width, top + height, radius);
+  context.arcTo(left + width, top + height, left, top + height, radius);
+  context.arcTo(left, top + height, left, top, radius);
+  context.arcTo(left, top, left + width, top, radius);
+  context.closePath();
+}
+
+// a badge of a waypoint: its name and its distance in a dark box edged in orange (dashed, fainter, where nearer terrain
+// hides it), from `left`, with an arrow at one end towards `arrow` (out of the screen)
+function badge(
+  context: CanvasRenderingContext2D,
+  waypoint: SeenPeak,
+  left: number,
+  middle: number,
+  width: number,
+  arrow?: { end: 'left' | 'right'; angle: number }
+) {
+  const label = waypointLabels.value.get(waypoint.id)!;
+  const name = arrow ? label.side : label.name;
+  const height = px(WAYPOINT_HEIGHT);
+  const top = middle - height / 2;
+  context.save();
+  if (waypoint.hidden) context.globalAlpha *= 0.8;
+  pill(context, left, top, width, height);
+  context.fillStyle = 'rgba(20, 28, 36, 0.62)';
+  context.fill();
+  context.setLineDash(waypoint.hidden ? [px(3), px(2)] : []);
+  context.lineWidth = px(1.5);
+  context.strokeStyle = WAYPOINT_COLOR;
+  context.stroke();
+  context.setLineDash([]);
+  let x = left + px(7);
+  if (arrow) {
+    const centre = arrow.end === 'left' ? left + height / 2 : left + width - height / 2;
+    context.save();
+    context.translate(centre, middle);
+    context.rotate(arrow.angle);
+    context.beginPath();
+    context.moveTo(px(5), 0);
+    context.lineTo(-px(3.5), -px(4));
+    context.lineTo(-px(3.5), px(4));
+    context.closePath();
+    context.fillStyle = WAYPOINT_COLOR;
+    context.fill();
+    context.restore();
+    if (arrow.end === 'left') x = left + height;
+  }
+  context.textAlign = 'left';
+  context.textBaseline = 'middle';
+  context.fillStyle = 'white';
+  context.fillText(name, x, middle);
+  context.fillStyle = WAYPOINT_DISTANCE_COLOR;
+  context.fillText(label.distance, x + context.measureText(`${name} `).width, middle);
+  context.textBaseline = 'alphabetic';
+  context.restore();
+}
+
+// the width of the badge of a waypoint, in view or on a side (its arrow aside)
+function badgeWidth(context: CanvasRenderingContext2D, waypoint: SeenPeak, side = false) {
+  const label = waypointLabels.value.get(waypoint.id)!;
+  return context.measureText(`${side ? label.side : label.name} ${label.distance}`).width + px(14);
+}
+
+// The waypoints of the route, in orange: in view, a dot on the terrain (a dashed ring where nearer terrain hides it)
+// and its badge above it, raised over the badges of nearer ones; out of view, its badge on the side to turn to, as high
+// as the way to it, the badges stacked and their arrow towards it from where they are. As many as there is room for on
+// each side, the nearest first
+function drawWaypoints(context: CanvasRenderingContext2D, view: CameraFrame, size: Screen) {
+  if (!showWaypoints.value || !marked.value.length) return;
+  context.save();
+  context.globalAlpha = aligning.value ? 0.35 : 1;
+  context.font = `bold ${px(WAYPOINT_TEXT)}px sans-serif`;
+  const height = px(WAYPOINT_HEIGHT);
+  const [top, bottom] = [px(LABEL_ROW_TOP), size.height - px(COMPASS_HEIGHT + 8)];
+  const inView: { waypoint: SeenPeak; x: number; y: number }[] = [];
+  const sides = new Map<-1 | 1, { waypoint: SeenPeak; wanted: number; slope: number }[]>([
+    [-1, []],
+    [1, []],
+  ]);
+  for (const waypoint of marked.value) {
+    const point = project(view, size, waypoint.azimuth, waypoint.angle);
+    if (point && point[0] >= 0 && point[0] <= size.width && point[1] >= top && point[1] <= bottom) {
+      inView.push({ waypoint, x: point[0], y: point[1] });
+      continue;
+    }
+    const { side, slope } = wayOut(view, waypoint.azimuth, waypoint.angle);
+    sides.get(side)!.push({ waypoint, wanted: size.height / 2 + (slope * size.width) / 2, slope });
+  }
+
+  // out of view, first (those in view move for them): on the sides, the arrow on the outer end, towards the waypoint
+  // (from far beyond the side)
+  const taken: [number, number, number, number][] = [];
+  for (const [side, waypoints] of sides) {
+    const ys = spreadBadges(
+      waypoints.map(({ wanted }) => wanted),
+      waypoints.map(({ waypoint }) => waypoint.distance),
+      height + px(4),
+      px(WAYPOINT_SIDE_TOP),
+      size.height - px(side < 0 ? WAYPOINT_LEFT_CLEAR : WAYPOINT_RIGHT_CLEAR)
+    );
+    waypoints.forEach(({ waypoint, slope }, i) => {
+      const middle = ys[i];
+      if (Number.isNaN(middle)) return;
+      const width = badgeWidth(context, waypoint, true) + height - px(4);
+      const left = side < 0 ? px(6) : size.width - px(6) - width;
+      const [arrowX, far] = [side < 0 ? left + height / 2 : left + width - height / 2, 2 * size.width];
+      const angle = Math.atan2(size.height / 2 + slope * far - middle, size.width / 2 + side * far - arrowX);
+      badge(context, waypoint, left, middle, width, { end: side < 0 ? 'left' : 'right', angle });
+      taken.push([left, middle - height / 2, left + width, middle + height / 2]);
+      placed.unshift({
+        peak: waypoint,
+        hit: (hx, hy) =>
+          hx >= left - px(4) &&
+          hx <= left + width + px(4) &&
+          hy >= middle - height / 2 - px(4) &&
+          hy <= middle + height / 2 + px(4),
+      });
+    });
+  }
+
+  // in view: the nearest first, each badge raised until it covers none of those before it, nor those of the sides
+  inView.sort((a, b) => a.waypoint.distance - b.waypoint.distance);
+  for (const { waypoint, x, y } of inView) {
+    const width = badgeWidth(context, waypoint);
+    const left = Math.max(px(4), Math.min(size.width - width - px(4), x - width / 2));
+    let middle = y - px(10) - height / 2;
+    let free = false;
+    for (let attempt = 0; attempt < 6 && !free; attempt++) {
+      free = !taken.some(
+        ([l, t, r, b]) => left < r && left + width > l && middle - height / 2 < b && middle + height / 2 > t
+      );
+      if (!free) middle -= height + px(3);
+    }
+    // the dot
+    context.beginPath();
+    context.arc(x, y, px(5), 0, 2 * Math.PI);
+    if (waypoint.hidden) {
+      context.lineWidth = px(2);
+      context.setLineDash([px(2.5), px(2)]);
+      context.strokeStyle = WAYPOINT_COLOR;
+      context.stroke();
+      context.setLineDash([]);
+    } else {
+      context.fillStyle = WAYPOINT_COLOR;
+      context.fill();
+      context.lineWidth = px(1.5);
+      context.strokeStyle = 'white';
+      context.stroke();
+    }
+    const dotHit = (hx: number, hy: number) => Math.hypot(hx - x, hy - y) < px(16);
+    if (!free) {
+      placed.unshift({ peak: waypoint, hit: dotHit });
+      continue;
+    }
+    taken.push([left, middle - height / 2, left + width, middle + height / 2]);
+    // raised: a stem down to its dot
+    if (middle + height / 2 < y - px(8)) {
+      const stem = new Path2D();
+      stem.moveTo(x, y - px(6));
+      stem.lineTo(x, middle + height / 2);
+      cased(context, stem, 1, WAYPOINT_COLOR, 'rgba(0, 0, 0, 0.3)');
+    }
+    badge(context, waypoint, left, middle, width);
+    placed.unshift({
+      peak: waypoint,
+      hit: (hx, hy) =>
+        dotHit(hx, hy) ||
+        (hx >= left && hx <= left + width && hy >= middle - height / 2 - px(4) && hy <= middle + height / 2 + px(4)),
+    });
+  }
+  context.restore();
+}
+
+// the directions, in a strip at the bottom: each one under the direction it names (as the camera sees it, not evenly
+// spaced), the direction of the middle written under its mark
+function drawCompass(context: CanvasRenderingContext2D, view: CameraFrame, size: Screen) {
+  const height = px(COMPASS_HEIGHT);
+  const top = size.height - height;
+  context.fillStyle = 'rgba(20, 28, 36, 0.55)';
+  context.fillRect(0, top, size.width, height);
+  const heading = azimuthOfVector(view.forward) / RAD;
+  const half = Math.atan(size.width / 2 / size.focal) / RAD;
+  const xOf = (degrees: number) => size.width / 2 + size.focal * Math.tan((degrees - heading) * RAD);
+  context.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+  context.lineWidth = px(1);
+  context.textAlign = 'center';
+  context.fillStyle = 'white';
+  context.beginPath();
+  const marks = compassMarks(heading - half, heading + half, (size.focal * RAD) / ratio, COMPASS_GAP);
+  for (const mark of marks) {
+    const x = xOf(mark.degrees);
+    context.moveTo(x, top);
+    context.lineTo(x, top + px(mark.name ? 12 : mark.long ? 10 : 6));
+    if (!mark.label) continue;
+    context.font = mark.name ? `bold ${px(13)}px sans-serif` : `${px(11)}px sans-serif`;
+    context.fillText(mark.label, x, top + px(mark.name ? 28 : 26));
+  }
+  context.stroke();
+  // the middle: an orange mark, its direction under it
+  const middle = size.width / 2;
+  context.fillStyle = '#f93';
+  context.beginPath();
+  context.moveTo(middle - px(6), top);
+  context.lineTo(middle + px(6), top);
+  context.lineTo(middle, top + px(7));
+  context.fill();
+  context.font = `bold ${px(12)}px sans-serif`;
+  context.fillStyle = 'white';
+  context.fillText(`${Math.round(heading) % 360}°`, middle, top + px(38));
+}
+
+// the small map: the lines of the document around the position, turned with the device (up where it looks), what it
+// sees in a cone, the north on the edge
+function drawMiniMap(heading: number, halfField: number) {
+  miniMapChanged = false;
+  const canvas = miniMapElement.value;
+  if (!canvas || !canvas.width) return;
+  const context = canvas.getContext('2d')!;
+  const size = canvas.width;
+  const centre = size / 2;
+  const scale = centre / MINI_MAP_RADIUS;
+  context.clearRect(0, 0, size, size);
+  context.fillStyle = '#eef0e4';
+  context.fillRect(0, 0, size, size);
+  const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
+  // east and north (m) to the canvas, turned so that the direction looked at is up
+  const toCanvas = ([east, north]: [number, number]): [number, number] => [
+    centre + (east * cos - north * sin) * scale,
+    centre - (east * sin + north * cos) * scale,
+  ];
+  const cone = new Path2D();
+  cone.moveTo(centre, centre);
+  cone.arc(centre, centre, size, -Math.PI / 2 - halfField, -Math.PI / 2 + halfField);
+  cone.closePath();
+  context.fillStyle = 'rgba(0, 60, 136, 0.22)';
+  context.fill(cone);
+  const path = new Path2D();
+  for (const line of props.lines) {
+    line.forEach((point, i) => {
+      const [x, y] = toCanvas(offsetMetres(props.position, point));
+      if (i) path.lineTo(x, y);
+      else path.moveTo(x, y);
+    });
+  }
+  context.lineJoin = 'round';
+  context.lineCap = 'round';
+  context.lineWidth = size / 30 + 2;
+  context.strokeStyle = LINE_CASING;
+  context.stroke(path);
+  context.lineWidth = size / 30;
+  context.strokeStyle = LINE_COLOR;
+  context.stroke(path);
+  // the waypoints of the route, orange dots
+  if (showWaypoints.value) {
+    context.fillStyle = WAYPOINT_COLOR;
+    context.strokeStyle = 'white';
+    context.lineWidth = size / 60;
+    for (const waypoint of routePeaks.value) {
+      const [x, y] = toCanvas(offsetMetres(props.position, [waypoint.lon, waypoint.lat]));
+      if (Math.hypot(x - centre, y - centre) > centre) continue;
+      context.beginPath();
+      context.arc(x, y, size / 22, 0, 2 * Math.PI);
+      context.fill();
+      context.stroke();
+    }
+  }
+  context.beginPath();
+  context.arc(centre, centre, size / 15, 0, 2 * Math.PI);
+  context.fillStyle = 'rgba(0, 60, 136, 0.85)';
+  context.fill();
+  context.lineWidth = size / 45;
+  context.strokeStyle = 'white';
+  context.stroke();
+  // the north, on the edge
+  const [nx, ny] = toCanvas([0, MINI_MAP_RADIUS * 0.78]);
+  context.beginPath();
+  context.arc(nx, ny, size / 10, 0, 2 * Math.PI);
+  context.fillStyle = '#1f2a36';
+  context.fill();
+  context.fillStyle = 'white';
+  context.font = `bold ${size / 8}px sans-serif`;
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.fillText('N', nx, ny);
+  context.textBaseline = 'alphabetic';
+}
+
+// --- the hand: a drag lines up the compass, a pinch fits the field of view, a tap on a name tells of it ---
+
+const aligning = ref(false);
+// what the drag changed, written once the finger is lifted (not at each move: see the template)
+const correction = ref('');
+const selected = shallowRef<SeenPeak | null>(null);
+const pointers = new Map<number, { x: number; y: number }>();
+let pinch = 0;
+let moved = 0;
+let tap = false;
+// what a drag lines up: the compass (across) or the tilt (up and down), by where it first goes, not both at once
+let dragAxis: 'turn' | 'tilt' | null = null;
+// a pinch: the finger left once the other one is lifted lines up nothing, until it is lifted too
+let pinched = false;
+// a drag of this gesture changed the alignment
+let aligned = false;
+let [dragX, dragY] = [0, 0];
+
+// the corrections in degrees, to a tenth (a tilt is a fraction of a degree)
+const degreesOf = (angle: number) =>
+  formatNumber(Math.abs(angle / RAD), $language.current, { maximumFractionDigits: 1 });
+function showCorrection() {
+  const parts: string[] = [];
+  if (degreesOf(handTurn) !== '0') {
+    const side =
+      handTurn < 0 ? $gettext('Compass corrected to the left:') : $gettext('Compass corrected to the right:');
+    parts.push(`${side} ${degreesOf(handTurn)}°.`);
+  }
+  if (degreesOf(handTilt) !== '0') {
+    const side = handTilt > 0 ? $gettext('Tilt corrected upwards:') : $gettext('Tilt corrected downwards:');
+    parts.push(`${side} ${degreesOf(handTilt)}°.`);
+  }
+  correction.value = parts.length ? `${parts.join(' ')} ${$gettext('Kept while you stay around here.')}` : '';
+}
+
+function backToCompass() {
+  handTurn = 0;
+  handTilt = 0;
+  kept = null;
+  correction.value = '';
+  aligning.value = false;
+}
+
+function onPointerDown(event: PointerEvent) {
+  canvasElement.value!.setPointerCapture(event.pointerId);
+  pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  tap = pointers.size === 1;
+  // a second finger: a pinch, even lifted before either finger moved
+  if (pointers.size > 1) pinched = true;
+  moved = 0;
+  pinch = 0;
+  dragAxis = null;
+  [dragX, dragY] = [0, 0];
+}
+
+function onPointerCancel(event: PointerEvent) {
+  pointers.delete(event.pointerId);
+  pinch = 0;
+  tap = false;
+  if (!pointers.size) {
+    pinched = false;
+    aligned = false;
+  }
+}
+
+function onPointerMove(event: PointerEvent) {
+  const last = pointers.get(event.pointerId);
+  const canvas = canvasElement.value;
+  if (!last || !canvas) return;
+  pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  if (pointers.size === 2) {
+    pinched = true;
+    const [a, b] = [...pointers.values()];
+    const distance = Math.hypot(a.x - b.x, a.y - b.y);
+    // spread apart: the names spread too, the field narrower
+    if (pinch) {
+      field = Math.max(FIELD_MIN, Math.min(FIELD_MAX, 2 * Math.atan(Math.tan(field / 2) * (pinch / distance))));
+      saveField();
+    }
+    pinch = distance;
+    moved += 10;
+  } else {
+    if (pinched) return;
+    const [dx, dy] = [event.clientX - last.x, event.clientY - last.y];
+    moved += Math.abs(dx) + Math.abs(dy);
+    dragX += dx;
+    dragY += dy;
+    if (moved <= 5) return;
+    dragAxis ??= Math.abs(dragX) >= Math.abs(dragY) ? 'turn' : 'tilt';
+    const focal = currentScreen(canvas).focal;
+    // dragged to the right: the names follow, the camera as if turned to the left; dragged down: as if tilted up
+    const [turn, tilt] = [handTurn, handTilt];
+    if (dragAxis === 'turn') handTurn -= (dx * ratio) / focal;
+    else handTilt = Math.max(-MAX_TILT, Math.min(MAX_TILT, handTilt + (dy * ratio) / focal));
+    // against the tilt limit: nothing lined up
+    if (handTurn !== turn || handTilt !== tilt) aligned = true;
+    if (!aligning.value) {
+      aligning.value = true;
+      selected.value = null;
+    }
+  }
+  scheduleMiniMap();
+  redraw();
+}
+
+function onPointerUp(event: PointerEvent) {
+  pointers.delete(event.pointerId);
+  pinch = 0;
+  const lined = aligned;
+  // the gesture over: what it lined up, if anything, kept now or never
+  if (!pointers.size) {
+    pinched = false;
+    aligned = false;
+  }
+  if (moved > 5) {
+    // a drag lined up the compass or the tilt: kept for around here (a pinch alone keeps only its field)
+    if (lined) {
+      keepTurn();
+      showCorrection();
+    }
+    return;
+  }
+  if (!tap || pointers.size) return;
+  const rect = canvasElement.value!.getBoundingClientRect();
+  const [x, y] = [(event.clientX - rect.left) * ratio, (event.clientY - rect.top) * ratio];
+  const hit = placed.find((label) => label.hit(x, y));
+  selected.value = hit ? hit.peak : null;
+}
+
+watch([aligning, selected], redraw);
+
+// --- what is said at the top ---
+
+const message = computed<{ text: string; error?: boolean } | null>(() => {
+  if (failed.value) return { text: $gettext('The terrain around you could not be read'), error: true };
+  if (sensorFailed.value) return { text: sensorFailed.value, error: true };
+  if (cameraFailed.value) return { text: cameraFailed.value, error: true };
+  if (namesFailed.value) return { text: $gettext('The names of the summits could not be loaded'), error: true };
+  if (!sensed.value && !loading.value) return { text: $gettext('Waiting for the orientation of the device') };
+  if (sideways.value) return { text: $gettext('Turn on the rotation of the screen, or hold your phone upright') };
+  return null;
+});
+
+// --- the screen turned with the device ---
+
+// in full screen, the screen turns with the device even when its rotation is locked (Chrome on Android): else the
+// view, drawn from the sensors, is sideways on a screen that is not, and the strip, the badges and the upright names
+// are wrong. Where it cannot (no full screen, iOS), a message asks to turn the screen
+type LockableOrientation = ScreenOrientation & { lock?: (type: string) => Promise<void>; unlock?: () => void };
+let screenLocked = false;
+function lockScreen() {
+  const orientation = screen.orientation as LockableOrientation | undefined;
+  // full screen left: unlocked with it
+  if (!document.fullscreenElement) screenLocked = false;
+  if (!document.fullscreenElement || !orientation?.lock || screenLocked) return;
+  orientation.lock('any').then(
+    () => {
+      screenLocked = true;
+      // closed meanwhile
+      if (closed) unlockScreen();
+    },
+    () => undefined
+  );
+}
+function unlockScreen() {
+  if (!screenLocked) return;
+  screenLocked = false;
+  try {
+    (screen.orientation as LockableOrientation | undefined)?.unlock?.();
+  } catch {
+    // left full screen meanwhile: unlocked with it
+  }
+}
+
+// the device held sideways on a screen that did not turn: the vertical across the screen, for a second (not while the
+// screen turns)
+const sideways = ref(false);
+let sidewaysTimer = 0;
+const SIDEWAYS = Math.sin(60 * RAD);
+const UPRIGHT = Math.sin(30 * RAD);
+function checkSideways(view: CameraFrame) {
+  // looking down or up: the vertical tells nothing, nor about the pose held until now
+  if (Math.abs(view.forward[2]) > 0.8) {
+    clearTimeout(sidewaysTimer);
+    sidewaysTimer = 0;
+    return;
+  }
+  const across = Math.abs(view.right[2]) / Math.hypot(view.right[2], view.up[2]);
+  if (across > SIDEWAYS && !sideways.value && !sidewaysTimer)
+    sidewaysTimer = window.setTimeout(() => {
+      sidewaysTimer = 0;
+      sideways.value = true;
+    }, 1_000);
+  else if (across < UPRIGHT) {
+    clearTimeout(sidewaysTimer);
+    sidewaysTimer = 0;
+    sideways.value = false;
+  }
+}
+
+let observer: ResizeObserver | null = null;
+const onScreenTurn = () => redraw();
+onMounted(() => {
+  // lined up by hand around here before
+  if (kept && distanceTo(kept.position, props.position) < KEPT_DISTANCE) {
+    handTurn = kept.turn;
+    handTilt = kept.tilt;
+    showCorrection();
+  }
+  resize();
+  observer = new ResizeObserver(resize);
+  observer.observe(canvasElement.value!);
+  screen.orientation?.addEventListener('change', onScreenTurn);
+  // the full screen asked for by the map, granted now or soon
+  lockScreen();
+  document.addEventListener('fullscreenchange', lockScreen);
+  void startCamera();
+  void startSensors();
+  void load(props.position);
+});
+
+onBeforeUnmount(() => {
+  closed = true;
+  request++;
+  observer?.disconnect();
+  screen.orientation?.removeEventListener('change', onScreenTurn);
+  document.removeEventListener('fullscreenchange', lockScreen);
+  unlockScreen();
+  clearTimeout(sidewaysTimer);
+  window.removeEventListener('deviceorientationabsolute', onAbsolute);
+  window.removeEventListener('deviceorientation', onOrientation);
+  clearTimeout(sensorTimer);
+  if (frame) cancelAnimationFrame(frame);
+  stream?.getTracks().forEach((track) => track.stop());
+});
+</script>
+
+<style scoped>
+.camera-view {
+  --camera-surface: rgba(20, 28, 36, 0.78);
+
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  overflow: hidden;
+  background: black;
+  color: white;
+  touch-action: none;
+  user-select: none;
+}
+
+.camera-view-video,
+.camera-view-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.camera-view-video {
+  object-fit: cover;
+}
+
+.camera-view-message,
+.camera-view-chip {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 0.75rem);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 2rem);
+  margin: 0;
+  padding: 0.35rem 0.8rem;
+  border-radius: 1rem;
+  background: rgba(20, 28, 36, 0.6);
+  color: white;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.camera-view-message--error {
+  background: rgba(160, 20, 20, 0.85);
+}
+
+/* under the message, when there is one */
+.camera-view-message ~ .camera-view-chip {
+  top: calc(env(safe-area-inset-top) + 3rem);
+}
+
+.camera-view-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2rem;
+  border: 0;
+  cursor: pointer;
+}
+
+.camera-view-loading {
+  position: absolute;
+  top: 36%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  width: min(20rem, calc(100% - 4rem));
+  padding: 1.1rem;
+  border-radius: 12px;
+  background: var(--camera-surface);
+  text-align: center;
+}
+
+.camera-view-loading-title {
+  font-weight: 700;
+}
+
+.camera-view-loading-hint {
+  color: #c9d3dd;
+  font-size: 0.85rem;
+}
+
+.camera-view-progress {
+  width: 100%;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.2);
+
+  span {
+    display: block;
+    height: 100%;
+    background: #f93;
+    transform-origin: left;
+    transition: transform 0.2s;
+  }
+}
+
+/* low on the screen, above the small map: the middle and the top, where the skyline is lined up, left clear; held
+   sideways, between the small map and the button of the waypoints */
+.camera-view-card {
+  position: absolute;
+  right: 0.75rem;
+  bottom: calc(env(safe-area-inset-bottom) + 162px);
+  left: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  max-width: 26rem;
+  margin: 0 auto;
+  padding: 0.8rem 0.9rem;
+  border-radius: 12px;
+  background: rgba(20, 28, 36, 0.85);
+
+  @media (orientation: landscape) {
+    right: 68px;
+    bottom: calc(env(safe-area-inset-bottom) + 52px);
+    left: 100px;
+  }
+}
+
+.camera-view-card-title {
+  font-weight: 700;
+}
+
+.camera-view-card-text {
+  color: #c9d3dd;
+  font-size: 0.85rem;
+}
+
+.camera-view-align-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+/* the waypoints of the route shown or not: a round button above the strip of the directions, on the right; orange
+   while they are */
+.camera-view-waypoints {
+  position: absolute;
+  right: 12px;
+  bottom: calc(env(safe-area-inset-bottom) + 58px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: rgba(20, 28, 36, 0.6);
+  color: white;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  cursor: pointer;
+
+  @media (orientation: landscape) {
+    bottom: calc(env(safe-area-inset-bottom) + 52px);
+  }
+}
+
+.camera-view-waypoints--on {
+  background: #f93;
+}
+
+/* the small map: a round button above the strip of the directions, its badge says it goes back to the map */
+.camera-view-map {
+  position: absolute;
+  bottom: calc(env(safe-area-inset-bottom) + 58px);
+  left: 12px;
+  width: 92px;
+  height: 92px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+
+  @media (orientation: landscape) {
+    bottom: calc(env(safe-area-inset-bottom) + 52px);
+    width: 76px;
+    height: 76px;
+  }
+}
+
+.camera-view-map-canvas {
+  width: 100%;
+  height: 100%;
+  border: 3px solid white;
+  border-radius: 50%;
+  box-sizing: border-box;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+.camera-view-map-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 2px solid white;
+  border-radius: 50%;
+  box-sizing: border-box;
+  background: rgba(0, 60, 136, 0.85);
+  color: white;
+  font-size: 0.8rem;
+}
+</style>

@@ -70,19 +70,28 @@
         </button>
       </div>
 
-      <div
-        v-show="showCenterOnGeolocation && !is3d"
-        :title="$gettext('Recenter on your current position')"
-        class="ol-control ol-control-center-on-geolocation"
-      >
-        <button
-          :aria-label="$gettext('Recenter on your current position')"
-          :aria-pressed="followingPosition !== 'off'"
-          :class="['c2c-map-position-' + followingPosition, { 'c2c-map-position-blocked': positionBlocked }]"
-          @click="centerOnGeolocation"
-        >
-          <fa-icon icon="bullseye" />
-        </button>
+      <!-- the position: its button -->
+      <div v-show="showCenterOnGeolocation && !is3d" class="c2c-map-locate">
+        <div :title="$gettext('Recenter on your current position')" class="ol-control ol-control-center-on-geolocation">
+          <button
+            :aria-label="$gettext('Recenter on your current position')"
+            :aria-pressed="followingPosition !== 'off'"
+            :class="['c2c-map-position-' + followingPosition, { 'c2c-map-position-blocked': positionBlocked }]"
+            @click="centerOnGeolocation"
+          >
+            <fa-icon icon="bullseye" />
+          </button>
+        </div>
+      </div>
+
+      <!-- the summits seen from the position followed, named over the camera (CameraView.vue, its code fetched once
+           following): online, on a device with a camera -->
+      <div v-if="cameraOffered" class="c2c-map-camera">
+        <div class="ol-control ol-control-camera" :title="$gettext('See the surroundings with the camera')">
+          <button :aria-label="$gettext('See the surroundings with the camera')" @click.stop="openCamera">
+            <fa-icon icon="camera" />
+          </button>
+        </div>
       </div>
     </div>
 
@@ -106,13 +115,14 @@
          topos -->
     <div
       v-if="showPanorama && show3d && online && !flyover"
-      class="ol-control ol-control-panorama"
-      :class="{ 'ol-control-panorama--above-play': canPlay }"
-      :title="$gettext('Panorama', 'Map controls')"
+      class="c2c-map-panorama"
+      :class="{ 'c2c-map-panorama--above-play': canPlay }"
     >
-      <button :aria-label="$gettext('Panorama', 'Map controls')" @click.stop="openPanorama">
-        <fa-icon icon="mountain" />
-      </button>
+      <div class="ol-control ol-control-panorama" :title="$gettext('Panorama', 'Map controls')">
+        <button :aria-label="$gettext('Panorama', 'Map controls')" @click.stop="openPanorama">
+          <fa-icon icon="mountain" />
+        </button>
+      </div>
     </div>
     <map-panorama
       v-if="panoramaFrom"
@@ -121,6 +131,17 @@
       :layer="panoramaLayer"
       :snap="panoramaSnap"
       @close="closePanorama"
+      @show="showFromPanorama"
+    />
+
+    <camera-view
+      v-if="cameraPosition"
+      :position="cameraPosition"
+      :lines="cameraLines"
+      :waypoints="cameraWaypoints"
+      @close="closeCamera"
+      @show="showFromCamera"
+      @open="openFromCamera"
     />
 
     <!-- the flyover of the track of an outing: in 3D, in full screen (MapFlyover.vue, loaded on the first play) -->
@@ -463,6 +484,7 @@ import {
 } from './map-layers';
 import { MAP_URL_KEYS, withoutDisplaySettings } from './map-url-keys';
 import { parseMapUrl, storedLayerCategory, storedMapSettings, storeMapSettings, withMapUrl } from './map-url-state';
+import type { Waypoint as CameraWaypoint } from './panorama-peaks';
 import { scrollPassthrough } from './scroll-passthrough';
 
 import biodivSportsService from '@/js/apis/biodivsports-service';
@@ -1001,12 +1023,20 @@ const EMPTY: Extent = [Infinity, Infinity, -Infinity, -Infinity];
 
 // the map was shown before the documents of a search: it fits them when they come, if the search is still the same
 let fitOnFirstDocuments = false;
+// a peak of the panorama shown on the map (showFromPanorama)
+let shownPeak: [number, number] | null = null;
 
 const queryIds = (value: unknown) =>
   (Array.isArray(value) ? value.map(String) : String(value).split(',')).map(Number).filter(Boolean);
 
 async function fitMapToDocuments(force?: boolean) {
   if (filterDocumentsWithMap.value && !force) {
+    return rounded(getExtent());
+  }
+  // a peak of the panorama shown on the map: there, not back on the documents (the full screen left, the window of a
+  // phone resized by it, the side the map is pinned to...)
+  if (shownPeak && !force) {
+    centreOnPeak(shownPeak);
     return rounded(getExtent());
   }
   // the 3D view (pinned to a side or unpinned): back to its tilted view of the documents
@@ -1924,6 +1954,7 @@ function onPosition({ coords }: GeolocationPosition) {
   const first = followingPosition.value === 'waiting';
   positionBlocked.value = false;
   lastPosition = coords;
+  if (cameraPosition.value) cameraPosition.value = [coords.longitude, coords.latitude];
   positionMarker ??= new Marker({ element: positionMarkerElement(), rotationAlignment: 'map', pitchAlignment: 'map' });
   positionMarker.setLngLat([coords.longitude, coords.latitude]).addTo(map);
   sizePositionAccuracy();
@@ -2256,6 +2287,7 @@ function onFullscreenChange() {
   if ((panoramaFullscreen || panoramaKeptFullscreen) && !(root && document.fullscreenElement?.contains(root))) {
     panoramaFullscreen = false;
     closePanorama();
+    closeCamera();
   }
   // the full screen of the flyover left (Esc, the system), or that the map was in: the flyover with it
   if (
@@ -2600,6 +2632,7 @@ const panoramaLayer = computed(() => baseLayers.find((layer) => layer.title === 
 // from the point of a single document (a summit, a hut...), else from the centre of the map
 function openPanorama() {
   if (!map) return;
+  shownPeak = null;
   const single = !isList.value ? props.documents?.[0] : undefined;
   const geom = single?.geometry?.geom;
   const point = geom ? (JSON.parse(geom) as Geometry) : null;
@@ -2610,6 +2643,22 @@ function openPanorama() {
     panoramaFrom.value = [lng, lat];
   }
   enterPanoramaScreen();
+}
+
+// a peak of the panorama on the map: the panorama closed, the map centred on it, now and after the changes of size that
+// follow (the full screen or the window of the panorama left, a phone getting its size back in several steps), which
+// would otherwise bring it back to its documents (fitMapToDocuments, resetCamera): until the map is moved by the user
+// or the panorama opened again
+function showFromPanorama(lonLat: [number, number]) {
+  shownPeak = lonLat;
+  // the position followed would move the map back to it
+  if (followingPosition.value === 'centred') followingPosition.value = 'moved';
+  closePanorama();
+  centreOnPeak(lonLat);
+}
+
+function centreOnPeak(lonLat: [number, number]) {
+  map?.easeTo({ center: lonLat, zoom: Math.max(map.getZoom(), 14), duration: 500 });
 }
 
 // The panorama over the whole screen: the map in full screen, asked on the click (a browser only allows it then),
@@ -2652,23 +2701,128 @@ function enterPanoramaScreen() {
   root.requestFullscreen().then(
     () => {
       // granted after the panorama was closed: left at once
-      if (panoramaFrom.value) panoramaFullscreen = true;
+      if (overScreenOpen()) panoramaFullscreen = true;
       else if (document.fullscreenElement === root) document.exitFullscreen().catch(() => undefined);
     },
     () => {
-      if (panoramaFrom.value) panoramaWindow.value = true;
+      if (overScreenOpen()) panoramaWindow.value = true;
     }
   );
 }
 
 function closePanorama() {
   panoramaFrom.value = null;
+  // the camera view still open over the same screen: kept so
+  if (!cameraPosition.value) leaveOverScreen();
+}
+
+// the panorama or the camera view open: over the whole screen
+const overScreenOpen = () => !!panoramaFrom.value || !!cameraPosition.value;
+
+function leaveOverScreen() {
   panoramaWindow.value = false;
   if (panoramaFullscreen && document.fullscreenElement === rootElementEl.value) {
     document.exitFullscreen().catch(() => undefined);
   }
   panoramaFullscreen = false;
   panoramaKeptFullscreen = false;
+}
+
+// --- the camera view (CameraView.vue): the summits and the passes seen from the position followed, named over the
+// camera, the lines of the document drawn on the terrain ---
+
+const cameraDevice = isTouchDevice && !!navigator.mediaDevices?.getUserMedia;
+// on a route or an outing: its line on the terrain
+const cameraRoute = computed(() => !isList.value && ['r', 'o'].includes(props.documents?.[0]?.type ?? ''));
+// the terrain tiles and the names come from the network (not downloaded with the offline topos); not in 3D (no
+// position followed there)
+const cameraOffered = computed(
+  () =>
+    cameraDevice &&
+    cameraRoute.value &&
+    props.followPosition &&
+    props.show3d &&
+    online.value &&
+    !is3d.value &&
+    !flyover.value &&
+    (followingPosition.value === 'centred' || followingPosition.value === 'moved')
+);
+// a chunk of its own, fetched once offered (a tap opens it at once), again after a failure (network)
+let cameraModule: Promise<typeof import('./CameraView.vue')> | null = null;
+const loadCamera = () =>
+  (cameraModule ??= import('./CameraView.vue').catch((error: unknown) => {
+    cameraModule = null;
+    throw error;
+  }));
+const CameraView = defineAsyncComponent({
+  loader: loadCamera,
+  onError: (_error, _retry, fail) => {
+    fail();
+    closeCamera();
+  },
+});
+watch(cameraOffered, (offered) => offered && void loadCamera().catch(() => undefined), { immediate: true });
+// the position no longer followed (refused, stopped), the 3D view or the flyover opened: the camera view closed. Not
+// offline: the terrain read stays good, the network comes and goes in the mountains
+watch(
+  () => followingPosition.value === 'off' || is3d.value || flyover.value,
+  (closed) => closed && closeCamera()
+);
+
+// open: the position followed, given as it moves
+const cameraPosition = shallowRef<[number, number] | null>(null);
+// the lines of the route or of the outing, [lon, lat]
+const cameraLines = computed<[number, number][][]>(() => {
+  const geom = cameraRoute.value ? props.documents?.[0]?.geometry?.geom_detail : null;
+  if (!geom) return [];
+  const geometry = geometryToLonLat(JSON.parse(geom) as Geometry);
+  const lines =
+    geometry.type === 'LineString'
+      ? [geometry.coordinates]
+      : geometry.type === 'MultiLineString'
+        ? geometry.coordinates
+        : [];
+  return lines.map((line) => line.map(([lon, lat]): [number, number] => [lon, lat]));
+});
+
+// the waypoints of the route (its summits, passes, huts, accesses), or of the routes of an outing, each once: marked
+// on the terrain
+const cameraWaypoints = computed<CameraWaypoint[]>(() => {
+  const associations = cameraRoute.value ? props.documents?.[0]?.associations : undefined;
+  const all = [...(associations?.waypoints ?? []), ...(associations?.route_waypoints ?? [])] as CameraWaypoint[];
+  return all.filter((waypoint, i) => all.findIndex(({ document_id }) => document_id === waypoint.document_id) === i);
+});
+
+function openCamera() {
+  if (!lastPosition) return;
+  // in the tap: iOS asks for the sensors there only (allowed already when the position is followed with its compass)
+  (
+    globalThis as { DeviceOrientationEvent?: { requestPermission?: () => Promise<string> } }
+  ).DeviceOrientationEvent?.requestPermission?.().catch(() => undefined);
+  shownPeak = null;
+  cameraPosition.value = [lastPosition.longitude, lastPosition.latitude];
+  enterPanoramaScreen();
+}
+
+function closeCamera() {
+  if (!cameraPosition.value) return;
+  cameraPosition.value = null;
+  if (!panoramaFrom.value) leaveOverScreen();
+}
+
+// a peak of the camera view on the map, as one of the panorama (showFromPanorama): the camera view closed, the map
+// centred on it, now and after the changes of size that follow (shownPeak), and no longer following the position
+function showFromCamera(lonLat: [number, number]) {
+  shownPeak = lonLat;
+  if (followingPosition.value === 'centred') followingPosition.value = 'moved';
+  closeCamera();
+  centreOnPeak(lonLat);
+}
+
+// the page of a peak of the camera view
+function openFromCamera(id: number) {
+  closeCamera();
+  void router.push({ name: 'waypoint', params: { id } });
 }
 
 // the track of an outing (a single document), with the 3D view
@@ -2824,9 +2978,10 @@ const resizeObserver = new ResizeObserver(([entry]) => {
   // the first call is the size at mount: nothing to reset
   // the flyover has its own camera, and the one from before it is restored when it closes
   const flyoverResize = flyoverFrom || performance.now() - flyoverClosedAt < 1000;
-  if (lastSize && size !== lastSize && is3d.value && !flyoverResize) {
+  // a peak shown from the panorama: there, in 2D too (the map out of the window or the full screen of the panorama)
+  if (lastSize && size !== lastSize && (is3d.value || shownPeak) && !flyoverResize) {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(resetCamera, 200);
+    resizeTimer = setTimeout(() => (shownPeak ? centreOnPeak(shownPeak) : resetCamera()), 200);
   }
   lastSize = size;
 });
@@ -3075,6 +3230,7 @@ onMounted(() => {
   // the results that come later do not move it back
   created.on('movestart', (event) => {
     if (event.originalEvent) {
+      shownPeak = null;
       fitOnFirstDocuments = false;
       automaticBbox = false;
       if (followingPosition.value === 'centred') followingPosition.value = 'moved';
@@ -3223,6 +3379,17 @@ defineExpose({
 
 .ol-control-center-on-geolocation button:focus:not(:focus-visible) {
   outline: none;
+}
+
+/* the position, and the camera view under it */
+.c2c-map-locate,
+.c2c-map-camera {
+  position: relative;
+  pointer-events: auto;
+
+  > .ol-control {
+    position: relative;
+  }
 }
 
 /* above the map, under the buttons; it catches no pointer */
@@ -3396,12 +3563,17 @@ defineExpose({
 }
 
 /* above the 3D button, and above the play button when there is one */
-.ol-control-panorama {
+.c2c-map-panorama {
+  position: absolute;
   bottom: calc(1.5em + 2 * var(--map-button-size) + var(--map-inset-bottom));
   left: 0.5em;
+
+  > .ol-control {
+    position: relative;
+  }
 }
 
-.ol-control-panorama--above-play {
+.c2c-map-panorama--above-play {
   bottom: calc(2em + 3 * var(--map-button-size) + var(--map-inset-bottom));
 }
 

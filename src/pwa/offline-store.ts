@@ -62,6 +62,31 @@ export interface Folder {
 }
 
 export const docKey = (type: string, id: number | string) => `doc:${type}/${id}`;
+
+// The personal information of an incident report, which the API shows to its author and the moderators only (PERSONAL_FIELDS
+// in v6_api, c2corg_api/schemas/xreport.py): never kept on the device, which shows its copies to whoever uses it once
+// signed out (a session may end in the mountains)
+export const XREPORT_PERSONAL_FIELDS = [
+  'author_status',
+  'activity_rate',
+  'age',
+  'gender',
+  'previous_injuries',
+  'autonomy',
+  'supervision',
+  'qualification',
+];
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function withoutPersonal(type: string, data: any): any {
+  if (type !== 'xreport' || !data) {
+    return data;
+  }
+  return Object.fromEntries(Object.entries(data).filter(([name]) => !XREPORT_PERSONAL_FIELDS.includes(name)));
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const hasPersonal = (data: any) => !!data && XREPORT_PERSONAL_FIELDS.some((name) => name in data);
 const folderKey = (id: string) => `folder:${id}`;
 const isKeyOf = (prefix: string) => (key: IDBValidKey) => typeof key === 'string' && key.startsWith(prefix);
 
@@ -87,7 +112,7 @@ export async function saveDocument(
   const offline = entry.mode === OFFLINE_MODE;
   await set(key, {
     ...entry,
-    data: offline ? entry.data : null,
+    data: offline ? withoutPersonal(entry.type, entry.data) : null,
     // the owners of the copy it replaces stay, unless given
     // a plain copy: IndexedDB cannot clone the reactive proxies
     owners: [...(entry.owners ?? previous?.owners ?? [])],
@@ -121,6 +146,15 @@ export const setFolder = (type: string, id: number, folderId: string | null) =>
   update(docKey(type, id), () => ({ folderId }));
 
 export const deleteDocument = (type: string, id: number) => del(docKey(type, id));
+
+// The incident reports saved with their personal information, before it was left out: without it now. Whether any changed
+export async function removePersonalData() {
+  const reports = (await listDocuments()).filter((entry) => entry.type === 'xreport' && hasPersonal(entry.data));
+  for (const entry of reports) {
+    await update(docKey(entry.type, entry.id), (stored) => ({ data: withoutPersonal(stored.type, stored.data) }));
+  }
+  return reports.length > 0;
+}
 
 async function list<T>(prefix: string) {
   const values = await Promise.all((await keys()).filter(isKeyOf(prefix)).map((key) => get<T>(key)));

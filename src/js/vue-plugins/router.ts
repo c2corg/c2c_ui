@@ -14,6 +14,7 @@ import { documentPathPrefix } from '@/js/document-paths';
 import { once } from '@/js/event-bus';
 import { forgetReturnUrl, relayTarget } from '@/js/trackers-oauth-relay';
 import NotFoundView from '@/views/static-views/NotFoundView.vue';
+import { setTrackAside } from '@/views/wiki/edition/utils/prefill-from-query';
 
 // The views are loaded with their first navigation, not in the startup bundle (#4875). NotFoundView stays in it:
 // LoadingNotification, a global component, shows it.
@@ -282,7 +283,8 @@ router.beforeEach((to) => {
 export function addAuthenticationGuard(user: { readonly isLogged: boolean }) {
   router.beforeEach((to) => {
     if (to.matched.some((record) => record.meta.requiresAuth) && !user.isLogged) {
-      return { name: 'auth', query: { redirect: to.fullPath } };
+      // a track given in the fragment (#geom=) waits in the tab's storage: see setTrackAside()
+      return { name: 'auth', query: { redirect: setTrackAside(to.fullPath) } };
     }
   });
 }

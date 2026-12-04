@@ -18,6 +18,8 @@ import {
 } from 'vue';
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
 
+import { prefillFromQuery } from './prefill-from-query';
+
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { apiErrors, errorText, type ShownApiError } from '@/js/apis/c2c/api-errors';
@@ -61,6 +63,8 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
   const modified = ref(false);
   // an outing draft of the device (src/stores/outing-queue.ts), edited again: ?draft=<its id>
   const draftId = ref<string | null>(null);
+  // the fields of a new document given in its url (?date_start=, ?title=…): see prefillFromQuery()
+  const givenInUrl = ref<string[]>([]);
   // who writes, read when the form opens: a session refused while saving signs the user out (user.id null) before the
   // outing is kept on the phone, which must still be theirs
   let author: number | null = null;
@@ -110,6 +114,7 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
     author = globals.$user.id;
 
     draftId.value = null;
+    givenInUrl.value = [];
     if (documentType.value === 'outing' && route.query.draft) {
       void loadDraft(String(route.query.draft));
     } else if (mode.value === 'edit') {
@@ -194,6 +199,9 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
       if (route.query.act) {
         newDocument.activities = String(route.query.act).split(',');
       }
+
+      // the fields given in the url by their names (?date_start=, ?height_diff_up=, ?title=…)
+      givenInUrl.value = prefillFromQuery(newDocument, fields.value, route.query);
 
       onload();
     }
@@ -581,6 +589,7 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
     editedLocale,
     save,
     draftId,
+    givenInUrl,
     keepOnPhone,
     saveWithoutPublishing,
   };

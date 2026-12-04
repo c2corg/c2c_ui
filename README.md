@@ -106,8 +106,13 @@ pas quelque chose qu'un commit peut faire) :
 2. "Required reviewers" → ajouter les mainteneurs habilités à approuver une
    preview (l'équipe qui merge d'habitude sur ce repo).
 3. Ne rien configurer sur l'environnement `github-pages-deploy` (utilisé pour
-   les push sur `master`/tags, donc du code déjà relu au moment du merge —
+   les push sur `master`, donc du code déjà relu au moment du merge —
    pas de friction supplémentaire à ajouter là).
+
+Les tags (releases) ne sont pas publiés : rien ne supprimait leur dossier, et
+un par release a fait dépasser au site la limite de 1 Go de GitHub Pages, ce
+qui faisait échouer ses déploiements. Les previews d'une PR sont supprimées à
+sa fermeture (`.github/workflows/gh-pages-cleanup.yml`).
 
 Sans cette étape, GitHub crée l'environnement `pr-preview` sans aucune règle
 de protection au premier run et le déploiement continue de partir sans

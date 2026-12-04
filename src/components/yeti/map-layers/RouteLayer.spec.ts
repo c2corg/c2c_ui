@@ -95,6 +95,28 @@ describe('RouteLayer', () => {
     wrapper.unmount();
   });
 
+  it('keeps the drawn route when the imported file holds no track', async () => {
+    const { wrapper, map } = await mountRouteLayer();
+    yetixEvents.emit('addFeature', line([0, 0], [1, 1]));
+    const routeLayer = (map.getLayers().getArray() as VectorLayer[]).find(
+      (layer) => layer.get('name') === 'routeLayer'
+    );
+    const routeSource = routeLayer!.getSource()!;
+    const [drawn] = routeSource.getFeatures();
+
+    yetixEvents.emit('gpx', '%PDF-1.7 not a GPS file');
+    expect(routeSource.getFeatures()).toEqual([drawn]);
+
+    // a track of a single point draws no line
+    yetixEvents.emit('gpx', '<gpx><trk><trkseg><trkpt lat="1" lon="1"/></trkseg></trk></gpx>');
+    expect(routeSource.getFeatures()).toEqual([drawn]);
+
+    yetixEvents.emit('gpx', '<gpx><trk><trkseg><trkpt lat="1" lon="1"/><trkpt lat="2" lon="2"/></trkseg></trk></gpx>');
+    expect(routeSource.getFeatures()).toHaveLength(1);
+    expect(routeSource.getFeatures()[0]).not.toBe(drawn);
+    wrapper.unmount();
+  });
+
   it('stops listening to the panels and the profile once the page is left', async () => {
     const { wrapper } = await mountRouteLayer();
     const events = ['addFeature', 'removeFeature', 'gpx', 'simplify', 'elevationProfile', 'fit-map-to-features'];

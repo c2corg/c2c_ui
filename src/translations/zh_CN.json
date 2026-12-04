@@ -12,6 +12,7 @@
     "4": {
       "paragliding_ratings": "P4"
     },
+    "%{contests} are in memory of %{sophie}, who represents both all the friends who have died in the mountains (see also %{tribute}) and all those who keep Camptocamp alive.": "%{contests}是为了纪念%{sophie}，她既代表了所有在山中遇难的朋友（另见%{tribute}），也代表了所有让 Camptocamp 充满活力的人。",
     "(MRD), you do not have to enter any parameters other than the danger level(s) given by the avalanche bulletin.": "(MRD), 你不需要填写除了雪崩公告给出的危险等级以外的其他任何参数。",
     "(MRE), you can enter the sectors of the compass rose that are reported as critical in the avalanche bulletin.": "(MRE), 您可以输入在雪崩公告中报告为严重的罗盘区域。",
     "(MRP), you can refine the hazard potential, set group size and any precautionary measures being considered.": "(MRP), 您可以细化潜在危险，给出团队规模和任何考虑到的预防措施。",
@@ -66,6 +67,7 @@
     "5min": {
       "access_times": "5分钟"
     },
+    "Above the point": "高于该点",
     "Accident database": "事故数据库",
     "Account": "账号",
     "Action": {
@@ -252,6 +254,7 @@
     "Details on participants and event context": "详细的参与者和事件背景信息",
     "Differences between versions": "不同版本之间的差异",
     "Different high/low danger?": "不同的高或低危险等级？",
+    "Direction": "方向",
     "Directions (Google Maps)": "导航（谷歌地图）",
     "Disclaimer": "免责声明",
     "Dispositions": "规定",
@@ -302,6 +305,12 @@
     "FAQ?": "常问问题？",
     "Fauna protection areas": "动物保护区",
     "Fauna protection site:": "动物保护区",
+    "Faune / Flore": {
+      "Sophie picture context": "动物 / 植物"
+    },
+    "Faune / Flore / Inclassable": {
+      "Sophie picture context": "动物 / 植物 / 其他"
+    },
     "Feel free to edit it.": "请尽管编辑。",
     "Filter on map extent": "过滤目前地图范围",
     "Filter results": "过滤结果",
@@ -379,6 +388,7 @@
     "Image could not be processed": "无法处理图片",
     "Image count": "图片计数",
     "Improve our understanding of risks": "提高我们对风险的理解",
+    "In progress": "进行中",
     "Incidents and accidents": "事故报告",
     "Include image section": "包含图像部分",
     "Include summary": "包含摘要",
@@ -430,7 +440,6 @@
     "Logout": "登出",
     "Longitude": "经度",
     "Low danger level from the avalanche bulletin": "雪崩公告给出的低危险等级",
-    "Mail has been sent": "邮件已发送",
     "Main information about the route, such as title, activity, GPS, and waypoint (which mountain, place).": "有关路线的主要信息，例如标题、运动、GPS航迹和路点（哪个山、地方）。",
     "Main informations about your outing": "你的出行记录的主要信息",
     "Make profile page public": "公开个人资料页面",
@@ -451,6 +460,9 @@
     },
     "Missing danger level": "缺少危险等级",
     "Missing method": "缺少方法",
+    "Mobilité douce": {
+      "Sophie picture context": "绿色出行"
+    },
     "Modified the": {
       "modification date": "修改于"
     },
@@ -506,6 +518,7 @@
     "Open fields to deeply explain the event circumstances.": "展开以深入解释事件情况。",
     "Open fields to detail the picture's context": "展开以详细说明图片背景",
     "Open in a new tab": "在新标签页中打开",
+    "Open its page": "打开其页面",
     "Ordered list": "有序列表",
     "Orientations": "朝向",
     "Other options": "其他选项",
@@ -521,6 +534,7 @@
     "Parameters of the Digital Camera": "数码相机的参数",
     "Parent": "父节点",
     "Participants and context": "参与者和背景",
+    "Pass": "山道",
     "Password": "密码",
     "Password too short": {
       "API message": "密码太短"
@@ -562,6 +576,18 @@
     "Print": "打印",
     "Print a selection of documents": "打印一系列文件",
     "Printing": "打印中",
+    "Prix Spécial du Jury": {
+      "Sophie picture context": "评审团特别奖"
+    },
+    "Prix de la Meilleure Photo": {
+      "Sophie picture context": "最佳照片奖"
+    },
+    "Prix de la Participation au Topoguide": {
+      "Sophie picture context": "路线指南贡献奖"
+    },
+    "Prix du public": {
+      "Sophie picture context": "公众奖"
+    },
     "Professional Reduction Method": "专业风险降低方法",
     "Progress": {
       "Map controls": "进度"
@@ -629,6 +655,7 @@
     "Share": "分享",
     "ShareAlike — If you remix, transform, or build upon the material, you must distribute your contributions under the same license as the original.": "相同方式共享 - 如果您重新组合，转换或在该材料上进行构建，则必须以与原始文件相同的许可分发您的贡献。",
     "Show document history": "显示文档历史",
+    "Show on the map": "在地图上显示",
     "Show only updates from followed users in the homepage feed": "在主页订阅仅显示关注用户的更新",
     "Sign in to camptocamp today, it's free": "立即登录 camptocamp，它是免费的",
     "Simplify": "简化",
@@ -654,6 +681,7 @@
     "Submit": "提交",
     "Suggested rating": "建议定级",
     "Summary": "总结",
+    "Summit": "山峰",
     "SwissTopo Slopes": {
       "Map slopes layer": "Switzerland (SwissTopo)"
     },
@@ -661,6 +689,7 @@
     "Terrain": "地形",
     "Thanks to the statistical cookies provided by ourselves and other companies, we can evaluate the visit on our website and know the sources of traffic. Data we obtain help us understand what visitors like and improve our website. If you reject them, we cannot improve your experience.": "由于我们自己和其他公司提供的统计 cookie，我们可以评估对我们网站的访问并了解流量来源。我们获得的数据有助于我们了解访问者的喜好并改进我们的网站。 如果您拒绝它们，我们将无法改善您的体验。",
     "The MRD method (beginner) is allowed when danger is 3 maximum. Choose another method: MRE or MRP.": "当危险等级最大为3时，允许使用MRD方法（初学者）。选择另一种方法：MRE或MRP。",
+    "The Sophie Picture Contests": "Sophie 摄影比赛",
     "The hazard potential is calculated from the danger level of the avalanche bulletin. It can be fine-tuned by selecting a potential within the danger level’s corresponding range. For example: the avalanche bulletin evokes a danger 3 just after a period in danger 4. We can then indicate a hazard potential of 12 instead of 8.": "潜在危险是根据雪崩公告的危险等级计算出来的。可以通过选择危险等级对应范围内的危险高低进行微调。例如：雪崩公告在危险等级4后立即变为危险等级3。然后我们可以表明潜在危险为12而不是8。",
     "The names of the summits could not be loaded": "无法加载山峰名称",
     "The page you are looking for does not exist or is broken.": "您查找的页面不存在或已损坏。",
@@ -709,6 +738,7 @@
     "Trace": "轨迹",
     "Tracking devices": "追踪设备",
     "Transport & road or PT access": "交通节点",
+    "Tribute to the departed contributors": "缅怀已故的贡献者",
     "Types and styles": "类型和风格",
     "Types of belay and protection used, verifications between climbers, snowpack stability tests, testing of avalanche transceivers, etc.": "所使用的保护方式和保护点类型，登山者之间的互相检查，雪堆稳定性测试，雪崩收发器测试等。",
     "URL": "网址",
@@ -984,7 +1014,6 @@
     },
     "code": "代码",
     "collab": {
-      "$$noContext": "协作",
       "article_types": "可协作编辑"
     },
     "collaborative": {
@@ -1002,7 +1031,6 @@
     "contact": "联系",
     "contributor": "贡献者",
     "copyright": {
-      "$$noContext": "版权",
       "image_types": "版权"
     },
     "coros": "Coros",
@@ -1544,7 +1572,6 @@
       "event_types": "滑坠"
     },
     "personal": {
-      "$$noContext": "个人",
       "article_types": "仅个人编辑",
       "image_types": "个人"
     },

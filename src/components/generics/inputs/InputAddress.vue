@@ -47,6 +47,7 @@ import photon from '@/js/apis/photon';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { toLonLat } from '@/js/geo/projection';
 import { getPosition } from '@/js/geolocation';
+import isIosDevice from '@/js/is-ios';
 import { toast } from '@/js/toast';
 
 type Proposition = {
@@ -124,15 +125,7 @@ const localData = reactive({
 });
 let searchTimeout: ReturnType<typeof setTimeout> | undefined;
 
-const isIos = (() => {
-  const ua = navigator.userAgent || '';
-  const platform = navigator.platform || '';
-  // Old iPhones/iPads/iPods
-  if (/iPad|iPhone|iPod/i.test(ua) || /iPad|iPhone|iPod/i.test(platform)) return true;
-  // iPadOS 13+ reports MacIntel but has touch points > 1
-  if (platform === 'MacIntel' && navigator.maxTouchPoints > 1) return true;
-  return false;
-})();
+const isIos = isIosDevice();
 
 function notifyParent() {
   emit('update:props', localData.selectedAddress);

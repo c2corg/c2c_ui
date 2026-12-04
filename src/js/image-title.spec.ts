@@ -59,6 +59,14 @@ describe('editableFromListing', () => {
   ])('knows %s', (_, image, who, expected) => {
     expect(editableFromListing(image, who)).toBe(expected);
   });
+
+  it.each([
+    ['a collaborative image: its creator is unknown', { image_type: 'collaborative' }, user, undefined],
+    ['a protected collaborative image', { image_type: 'collaborative', protected: true }, user, false],
+    ['a collaborative image, for a moderator', { image_type: 'collaborative' }, { ...user, isModerator: true }, true],
+  ])('knows, for its creator only, %s', (_, image, who, expected) => {
+    expect(editableFromListing(image, who, { creatorOnly: true })).toBe(expected);
+  });
 });
 
 describe('image title', () => {
@@ -75,6 +83,28 @@ describe('image title', () => {
     const user = { isLogged: id !== null, isModerator: false, id };
     expect((await loadEditableImage(5, 'fr', user)).editable).toBe(editable);
     expect(service().get).toHaveBeenCalledWith(5, 'fr');
+  });
+
+  it.each([
+    ['a collaborative image, by its creator', { image_type: 'collaborative', creator: { user_id: 7 } }, false, true],
+    [
+      'a collaborative image, not by another user',
+      { image_type: 'collaborative', creator: { user_id: 1 } },
+      false,
+      false,
+    ],
+    ['a collaborative image, by a moderator', { image_type: 'collaborative', creator: { user_id: 1 } }, true, true],
+    ['a personal image, not by another user', { image_type: 'personal', creator: { user_id: 1 } }, false, false],
+    [
+      'a protected collaborative image, not by its creator',
+      { image_type: 'collaborative', protected: true, creator: { user_id: 7 } },
+      false,
+      false,
+    ],
+  ])('may change, for its creator only, %s', async (_, image, isModerator, editable) => {
+    vi.spyOn(service(), 'get').mockResolvedValue({ data: { document_id: 5, ...image } } as never);
+    const user = { isLogged: true, isModerator, id: 7 };
+    expect((await loadEditableImage(5, 'fr', user, { creatorOnly: true })).editable).toBe(editable);
   });
 
   it('saves the image with its new title, without its associations', async () => {

@@ -205,6 +205,22 @@ describe('the edition map', () => {
 
         expect(times).toEqual({});
       });
+
+      // the text of a GPS file given in the url of the form (#geom=): a GeoJSON in degrees, its times in seconds
+      it('are read from a GeoJSON track, its times in seconds', async () => {
+        const track = JSON.stringify({
+          type: 'LineString',
+          coordinates: [
+            [6.8, 45.9, 1000, 1792825200],
+            [6.81, 45.91, 1100, 1792828800],
+          ],
+        });
+
+        const { times, geomDetail } = await readFile(track);
+
+        expect(geomDetail!.type).toBe('LineString');
+        expect(times).toEqual({ start: 1792825200 * 1000, end: 1792828800 * 1000 });
+      });
     });
 
     describe('of an area', () => {

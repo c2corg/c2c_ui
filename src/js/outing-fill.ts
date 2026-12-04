@@ -7,6 +7,7 @@ import { toLonLat } from 'ol/proj';
 
 import type { Activity } from '@/js/apis/tracking-service';
 import constants from '@/js/constants';
+import { dayAfter, dayIn } from '@/js/time-zone';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
 export type FillSource = 'prefill' | 'route' | 'track';
@@ -237,12 +238,14 @@ export function trackFigures(
 }
 
 // what a new track tells of its outing: its days (from its times, else the tracker activity's start and duration),
-// distance and elevation gain (the tracker's figures, else computed from the track) and activities (the tracker's)
+// distance and elevation gain (the tracker's figures, else computed from the track) and activities (the tracker's).
+// The days are those of the place: in the time zone of the track (local without one), or in the offset the tracker
+// wrote the date with
 export function trackFacts(
   geomDetail: string | null | undefined,
   times: TrackTimes,
   activity: Activity | null | undefined,
-  toDay: (date: Date | string) => string
+  timeZone: string | null = null
 ): TrackFacts {
   const facts: TrackFacts = { ...trackFigures(geomDetail) };
   if (activity?.length) {
@@ -251,11 +254,11 @@ export function trackFacts(
   if (activity?.heightDiffUp) {
     facts.height_diff_up = Math.round(activity.heightDiffUp);
   }
-  let start = times.start !== undefined ? toDay(new Date(times.start)) : undefined;
-  let end = times.end !== undefined ? toDay(new Date(times.end)) : start;
+  let start = times.start !== undefined ? dayIn(new Date(times.start), timeZone) : undefined;
+  let end = times.end !== undefined ? dayIn(new Date(times.end), timeZone) : start;
   if (activity) {
-    start = toDay(activity.date);
-    end = activity.duration ? toDay(new Date(Date.parse(activity.date) + activity.duration * 1000)) : start;
+    start = dayAfter(activity.date, 0, timeZone);
+    end = dayAfter(activity.date, activity.duration ?? 0, timeZone);
   }
   if (start) {
     facts.date_start = start;

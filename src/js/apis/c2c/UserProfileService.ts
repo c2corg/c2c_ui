@@ -160,6 +160,11 @@ export default class UserProfileService {
     return this.api.post('/users/request_password_change', { email });
   }
 
+  // the breached passwords (Have I Been Pwned) of a SHA-1 prefix: `SUFFIX:COUNT` lines
+  pwnedRange(prefix: string) {
+    return this.api.get<string>(`/users/pwned_range/${prefix}`, { responseType: 'text' });
+  }
+
   validateNewPassword(nonce: string, password: string) {
     return this.api.post('/users/validate_new_password/' + nonce, { password });
   }

@@ -3,6 +3,7 @@ import { nextTick } from 'vue';
 
 import OutingEditionView from './OutingEditionView.vue';
 import { mountEdition } from './edition-test-utils';
+import { setTrackAside } from './utils/prefill-from-query';
 import { encodeTrack } from './utils/route-proposals';
 
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
@@ -205,18 +206,22 @@ describe('OutingEditionView', () => {
       c2cActivities: ['skitouring'],
     };
     const mapRow = (edition: ReturnType<typeof mountEdition>) => edition.wrapper.findComponent({ name: 'MapInputRow' });
-    const open = async (doc: C2cDocument) => {
+    // given: the fields given in the url of the form
+    const open = async (doc: C2cDocument, given: string[] = []) => {
       api.suggestRoutes.mockResolvedValue({ data: { documents: [], total: 0 } });
       const edition = mountEdition(OutingEditionView, 'outing');
-      edition.setDocument(doc);
+      edition.setDocument(doc, given);
       await vi.waitFor(() => expect(mapRow(edition).exists()).toBe(true));
       edition.hooks().afterLoad!();
       return edition;
     };
     // a whole new track read by the map
-    const readTrack = (edition: ReturnType<typeof mountEdition>, geom: string, track: object) => {
+    const readTrack = async (edition: ReturnType<typeof mountEdition>, geom: string, track: object) => {
       edition.document().geometry!.geom_detail = geom;
       mapRow(edition).vm.$emit('track', { activity: null, ...track });
+      // the time zone of the track is looked up first
+      await vi.dynamicImportSettled();
+      await new Promise((resolve) => setTimeout(resolve));
     };
     const filled = (doc: C2cDocument) => ({
       date_start: doc.date_start,
@@ -229,7 +234,7 @@ describe('OutingEditionView', () => {
     it('fills the days, figures and activities of a tracker activity', async () => {
       const edition = await open(outing(null));
 
-      readTrack(edition, TRACK, { activity });
+      await readTrack(edition, TRACK, { activity });
 
       expect(filled(edition.document())).toEqual({
         date_start: '2026-10-29',
@@ -244,7 +249,10 @@ describe('OutingEditionView', () => {
     it('fills the days from the times of a GPS file, and its figures from its points', async () => {
       const edition = await open(outing(null));
 
-      readTrack(edition, TRACK, { start: Date.parse('2026-10-29T08:00:00Z'), end: Date.parse('2026-10-29T15:00:00Z') });
+      await readTrack(edition, TRACK, {
+        start: Date.parse('2026-10-29T08:00:00Z'),
+        end: Date.parse('2026-10-29T15:00:00Z'),
+      });
 
       const doc = edition.document();
       expect([doc.date_start, doc.date_end]).toEqual(['2026-10-29', '2026-10-29']);
@@ -264,7 +272,7 @@ describe('OutingEditionView', () => {
         activities: ['hiking'],
       });
 
-      readTrack(edition, TRACK, { activity });
+      await readTrack(edition, TRACK, { activity });
 
       expect(filled(edition.document())).toEqual({
         date_start: '2026-10-01',
@@ -276,6 +284,26 @@ describe('OutingEditionView', () => {
       await vi.waitFor(() => expect(api.suggestRoutes).toHaveBeenCalledOnce());
     });
 
+    it('never replaces what the url of the form gave, nor do the routes', async () => {
+      const doc = outing(null);
+      doc.associations!.routes!.push({ ...route(1), height_diff_up: 1000 });
+      const edition = await open({ ...doc, date_start: '2026-11-26', height_diff_up: 1200 }, [
+        'date_start',
+        'height_diff_up',
+      ]);
+      expect(edition.document().height_diff_up).toBe(1200);
+
+      await readTrack(edition, TRACK, { activity });
+
+      expect(filled(edition.document())).toEqual({
+        date_start: '2026-11-26',
+        date_end: '2026-11-26',
+        length_total: 12346,
+        height_diff_up: 1200,
+        activities: ['skitouring'],
+      });
+    });
+
     it('replaces what the links that opened the form or the routes gave, which comes back without the track', async () => {
       // opened from a route, with an activity: the route fills the elevation gain, not over the activity of the link
       const doc = outing(null);
@@ -284,7 +312,7 @@ describe('OutingEditionView', () => {
       expect(edition.document().height_diff_up).toBe(1000);
       expect(edition.document().activities).toEqual(['snowshoeing']);
 
-      readTrack(edition, TRACK, { activity });
+      await readTrack(edition, TRACK, { activity });
       expect(edition.document().height_diff_up).toBe(900);
       expect(edition.document().activities).toEqual(['skitouring']);
       await nextTick();
@@ -297,11 +325,11 @@ describe('OutingEditionView', () => {
 
     it('gives back what a track filled when another replaces it, but not what the user changed since', async () => {
       const edition = await open(outing(null));
-      readTrack(edition, TRACK, { activity });
+      await readTrack(edition, TRACK, { activity });
       edition.document().height_diff_up = 950;
 
       // a GPS file without times nor elevations
-      readTrack(edition, TRACK.replace('763000', '764000'), {});
+      await readTrack(edition, TRACK.replace('763000', '764000'), {});
 
       const doc = edition.document();
       expect([doc.date_start, doc.date_end]).toEqual([undefined, undefined]);
@@ -323,6 +351,77 @@ describe('OutingEditionView', () => {
       // an older activity, or a GPS file: the window of the map
       picker().vm.$emit('more');
       expect(edition.openGPSModal).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('opened from a link', () => {
+    afterEach(() => {
+      window.history.replaceState(null, '', '/');
+      window.sessionStorage.clear();
+    });
+
+    it('makes a one-day outing of a day given alone', async () => {
+      const edition = mountEdition(OutingEditionView, 'outing');
+      edition.setDocument({ ...outing(null), date_start: '2026-11-26' });
+      edition.hooks().afterLoad!();
+
+      expect(edition.document().date_end).toBe('2026-11-26');
+      await vi.waitFor(() => expect(edition.wrapper.findComponent({ name: 'MapInputRow' }).exists()).toBe(true));
+      expect(edition.setGeometry).not.toHaveBeenCalled();
+    });
+
+    it('keeps the two days given', () => {
+      const edition = mountEdition(OutingEditionView, 'outing');
+      edition.setDocument({ ...outing(null), date_start: '2026-11-26', date_end: '2026-11-28' });
+      edition.hooks().afterLoad!();
+
+      expect(edition.document().date_end).toBe('2026-11-28');
+    });
+
+    it('reads the track of the fragment as a GPS file, as it is in the address bar', async () => {
+      const gpx = '<gpx><name>Col &amp; pointe</name><time>2026-10-24T09:00:00+02:00</time></gpx>';
+      window.history.replaceState(null, '', `/outings/add/fr#geom=${encodeURIComponent(gpx)}`);
+      const edition = mountEdition(OutingEditionView, 'outing');
+      edition.setDocument(outing(null));
+      edition.hooks().afterLoad!();
+
+      await vi.waitFor(() => expect(edition.setGeometry).toHaveBeenCalledWith(gpx));
+    });
+
+    it('reads the track set aside while the user signed in', async () => {
+      const gpx = '<gpx><name>Col &amp; pointe</name></gpx>';
+      const redirect = setTrackAside(`/outings/add/fr?date_start=2026-10-24#geom=${encodeURIComponent(gpx)}`);
+      window.history.replaceState(null, '', redirect);
+      const edition = mountEdition(OutingEditionView, 'outing');
+      edition.setDocument(outing(null));
+      edition.hooks().afterLoad!();
+
+      await vi.waitFor(() => expect(edition.setGeometry).toHaveBeenCalledWith(gpx));
+    });
+
+    it('forgets a track set aside for another form when the url gives its own', async () => {
+      const redirect = setTrackAside(`/outings/add/fr#geom=${encodeURIComponent('<gpx><name>A</name></gpx>')}`);
+      const gpx = '<gpx><name>B</name></gpx>';
+      window.history.replaceState(null, '', `/outings/add/fr#geom=${encodeURIComponent(gpx)}`);
+      const edition = mountEdition(OutingEditionView, 'outing');
+      edition.setDocument(outing(null));
+      edition.hooks().afterLoad!();
+
+      await vi.waitFor(() => expect(edition.setGeometry).toHaveBeenCalledWith(gpx));
+      expect(window.sessionStorage.length).toBe(0);
+      expect(redirect).toMatch(/#track=\w+$/);
+    });
+
+    it('does not give that track to a new outing started otherwise, the sign-in abandoned', async () => {
+      setTrackAside(`/outings/add/fr#geom=${encodeURIComponent('<gpx></gpx>')}`);
+      window.history.replaceState(null, '', '/outings/add/fr');
+      const edition = mountEdition(OutingEditionView, 'outing');
+      edition.setDocument(outing(null));
+      edition.hooks().afterLoad!();
+
+      await vi.waitFor(() => expect(edition.wrapper.findComponent({ name: 'MapInputRow' }).exists()).toBe(true));
+      expect(edition.setGeometry).not.toHaveBeenCalled();
+      expect(window.sessionStorage.length).toBe(0);
     });
   });
 

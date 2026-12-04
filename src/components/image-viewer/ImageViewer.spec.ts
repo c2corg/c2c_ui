@@ -453,7 +453,7 @@ describe('ImageViewer', () => {
       const shown = image(31);
       const { wrapper } = await showViewer({ user, shown });
       await flushPromises();
-      expect(imageTitle.loadEditableImage).toHaveBeenCalledWith(31, 'fr', user);
+      expect(imageTitle.loadEditableImage).toHaveBeenCalledWith(31, 'fr', user, { creatorOnly: true });
 
       await wrapper.find('.image-viewer-edit-title').trigger('click');
       const input = wrapper.find<HTMLInputElement>('.image-viewer-title-form input');
@@ -512,11 +512,33 @@ describe('ImageViewer', () => {
       wrapper.unmount();
     });
 
-    it('loads a collaborative image only when its title is changed', async () => {
+    it('is offered on a collaborative image to its uploader only, not to the other users', async () => {
+      for (const [id, editable] of [
+        [40, true],
+        [41, false],
+      ] as const) {
+        imageTitle.loadEditableImage.mockReset();
+        imageTitle.loadEditableImage.mockResolvedValue({ image: {}, editable });
+        const { wrapper } = await showViewer({
+          user,
+          shown: { ...image(id), image_type: 'collaborative' } as ViewerImage,
+        });
+        await flushPromises();
+        // its uploader is in the image only
+        expect(imageTitle.loadEditableImage).toHaveBeenCalledWith(id, 'fr', user, { creatorOnly: true });
+        expect(wrapper.find('.image-viewer-edit-title').exists()).toBe(editable);
+        // the edit form stays offered
+        expect(wrapper.findComponent({ name: 'EditLink' }).exists()).toBe(true);
+        wrapper.unmount();
+      }
+    });
+
+    it('is offered on a collaborative image to a moderator without loading it first', async () => {
       imageTitle.loadEditableImage.mockReset();
       imageTitle.loadEditableImage.mockResolvedValue({ image: {}, editable: true });
+      const moderator: User = { ...user, isModerator: true };
       const { wrapper } = await showViewer({
-        user,
+        user: moderator,
         shown: { ...image(33), image_type: 'collaborative' } as ViewerImage,
       });
       await flushPromises();
@@ -525,7 +547,7 @@ describe('ImageViewer', () => {
       expect(imageTitle.loadEditableImage).not.toHaveBeenCalled();
 
       await wrapper.find('.image-viewer-edit-title').trigger('click');
-      expect(imageTitle.loadEditableImage).toHaveBeenCalledWith(33, 'fr', user);
+      expect(imageTitle.loadEditableImage).toHaveBeenCalledWith(33, 'fr', moderator, { creatorOnly: true });
       wrapper.unmount();
     });
 
@@ -542,7 +564,7 @@ describe('ImageViewer', () => {
       swiperElement.swiper.slideTo(1, 0);
       await flushPromises();
 
-      expect(imageTitle.loadEditableImage).toHaveBeenCalledWith(34, 'fr', user);
+      expect(imageTitle.loadEditableImage).toHaveBeenCalledWith(34, 'fr', user, { creatorOnly: true });
       expect(wrapper.find('.image-viewer-edit-title').exists()).toBe(true);
       wrapper.unmount();
     });
