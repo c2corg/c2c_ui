@@ -9,6 +9,15 @@ import { UI_API, expect, test } from './fixtures.ts';
 
 const VANOISE = 14409;
 
+// the query of the outings the page lists first: the last 7 days in the time zone of the browser, as the store asks
+// (weekRange in src/stores/partner-outings.ts), with its rows per request
+const localDay = (date: Date) =>
+  new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+const today = new Date();
+const FIRST_WEEK = `/partner-outings?date=${localDay(
+  new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6, 12)
+)},${localDay(today)}&limit=200`;
+
 type Row = { source: string; activities: string[]; areas: { document_id: number }[] };
 
 test.beforeAll(async () => {
@@ -44,7 +53,7 @@ test('the menu entry opens the list, grouped by date, with a badge and an extern
 });
 
 test('the area filter keeps the outings of the area, and the URL follows', async ({ page }) => {
-  const all = (await call('/partner-outings?limit=100')) as { items: Row[] };
+  const all = (await call(FIRST_WEEK)) as { items: Row[] };
   const inArea = all.items.filter((item) => item.areas.some((area) => area.document_id === VANOISE));
   expect(inArea.length, `rows in the area ${VANOISE} of the demo data`).toBeGreaterThan(0);
   expect(inArea.length).toBeLessThan(all.items.length);
@@ -68,7 +77,7 @@ test('the area filter keeps the outings of the area, and the URL follows', async
 });
 
 test('the activity filter keeps the outings of the activity', async ({ page }) => {
-  const all = (await call('/partner-outings?limit=100')) as { items: Row[] };
+  const all = (await call(FIRST_WEEK)) as { items: Row[] };
   const snowshoeing = all.items.filter((item) => item.activities.includes('snowshoeing'));
   expect(snowshoeing.length).toBeGreaterThan(0);
   expect(snowshoeing.length).toBeLessThan(all.items.length);
@@ -105,7 +114,7 @@ test('the sources footer shows the health of each source', async ({ page }) => {
 });
 
 test('the activity icon of a non-ski row follows its activity', async ({ page }) => {
-  const all = (await call('/partner-outings?limit=100')) as { items: (Row & { title: string; author: unknown })[] };
+  const all = (await call(FIRST_WEEK)) as { items: (Row & { title: string; author: unknown })[] };
   await page.goto('/metaskirando');
   const rows = page.locator('.partner-outing-row');
   await expect(rows).toHaveCount(all.items.length);
@@ -119,7 +128,7 @@ test('the activity icon of a non-ski row follows its activity', async ({ page })
   }
 });
 
-// The page has no date filter and the API shows the last 14 days, while the demo database stops in July 2026: its c2c
+// The page lists the last week first, while the demo database stops in July 2026: its c2c
 // outings never fall in that window. One of July is given the date of the newest partner outings in the answers of the
 // API, as the API merges them (when the request asks for c2c).
 async function withRecentC2cOuting(page: Page, baseURL: string) {
@@ -174,7 +183,7 @@ type Located = Row & { id: string; title: string; geometry: { geom: string; qual
 const APPROXIMATE = ['summit', 'summit_match', 'area_centroid'];
 
 test('the map has a marker per located outing, coloured by source, the approximate ones apart', async ({ page }) => {
-  const all = (await call('/partner-outings?limit=100')) as { items: Located[] };
+  const all = (await call(FIRST_WEEK)) as { items: Located[] };
   const located = all.items.filter((item) => item.geometry);
   const approximate = located.filter((item) => APPROXIMATE.includes(item.geometry!.quality));
   expect(located.length, 'located outings in the demo data').toBeGreaterThan(0);
@@ -222,7 +231,7 @@ test('the map has a marker per located outing, coloured by source, the approxima
 test('hovering a row highlights its marker and the other way round, a click on a marker scrolls to its row', async ({
   page,
 }) => {
-  const all = (await call('/partner-outings?limit=100')) as { items: Located[] };
+  const all = (await call(FIRST_WEEK)) as { items: Located[] };
   const located = all.items.filter((item) => item.geometry);
   const target = located[located.length - 1];
 
@@ -248,10 +257,10 @@ test('hovering a row highlights its marker and the other way round, a click on a
 });
 
 test('the extent of the map filters the outings, and the URL follows', async ({ page }) => {
-  const all = (await call('/partner-outings?limit=100')) as { items: Located[]; total: number };
+  const all = (await call(FIRST_WEEK)) as { items: Located[]; total: number };
   // a small extent in the Alps (EPSG:3857): some outings of the demo data, not all
   const bbox = '650000,5600000,800000,5700000';
-  const inside = (await call(`/partner-outings?limit=100&bbox=${bbox}`)) as { items: Located[] };
+  const inside = (await call(`${FIRST_WEEK}&bbox=${bbox}`)) as { items: Located[] };
   expect(inside.items.length).toBeGreaterThan(0);
   expect(inside.items.length).toBeLessThan(all.items.length);
 
@@ -281,8 +290,8 @@ type Item = Located & {
 const normalize = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 test('the steep toggle keeps the steep outings, and the URL follows', async ({ page }) => {
-  const all = (await call('/partner-outings?limit=100')) as { items: Item[] };
-  const { items: steep } = (await call('/partner-outings?limit=100&steep=true')) as { items: Item[] };
+  const all = (await call(FIRST_WEEK)) as { items: Item[] };
+  const { items: steep } = (await call(`${FIRST_WEEK}&steep=true`)) as { items: Item[] };
   expect(steep.length, 'steep outings in the demo data').toBeGreaterThan(0);
   expect(steep.length).toBeLessThan(all.items.length);
 
@@ -309,8 +318,8 @@ test('the source chips list the sources of the API, and filter on them', async (
   const { sources } = (await call('/partner-outings/sources')) as { sources: { source: string }[] };
   const kept = ['c2c', ...sources.map((s) => s.source).filter((source) => source !== 'skitour')];
   expect(kept, 'the sources of the demo data include skitour').toHaveLength(sources.length);
-  const gulliver = (await call(`/partner-outings?limit=100&sources=${kept.join(',')}`)) as { items: Item[] };
-  const all = (await call('/partner-outings?limit=100')) as { items: Item[] };
+  const gulliver = (await call(`${FIRST_WEEK}&sources=${kept.join(',')}`)) as { items: Item[] };
+  const all = (await call(FIRST_WEEK)) as { items: Item[] };
   expect(gulliver.items.length).toBeLessThan(all.items.length);
 
   await page.goto('/metaskirando');
@@ -335,7 +344,7 @@ test('the source chips list the sources of the API, and filter on them', async (
 });
 
 test('the text filter works on the loaded outings, without a request, and the URL follows', async ({ page }) => {
-  const all = (await call('/partner-outings?limit=100')) as { items: Item[] };
+  const all = (await call(FIRST_WEEK)) as { items: Item[] };
   const word = 'cima';
   const matching = all.items.filter((item) => normalize(item.title).includes(word));
   expect(matching.length, `titles with "${word}" in the demo data`).toBeGreaterThan(0);
@@ -359,12 +368,12 @@ test('the text filter works on the loaded outings, without a request, and the UR
   // together with another filter, from a link
   await page.goto(`/metaskirando?q=${word}&steep=1`);
   await expect(page.locator('[data-test=text-filter]')).toHaveValue(word);
-  const { items: steep } = (await call('/partner-outings?limit=100&steep=true')) as { items: Item[] };
+  const { items: steep } = (await call(`${FIRST_WEEK}&steep=true`)) as { items: Item[] };
   await expect(rows).toHaveCount(steep.filter((item) => normalize(item.title).includes(word)).length);
 });
 
 test('the default view covers every activity, not only skiing', async ({ page }) => {
-  const all = (await call('/partner-outings?limit=100')) as { items: Row[] };
+  const all = (await call(FIRST_WEEK)) as { items: Row[] };
   const others = all.items.filter((item) => !item.activities.includes('skitouring'));
   expect(others.length, 'outings of another activity in the demo data').toBeGreaterThan(0);
 
@@ -375,7 +384,7 @@ test('the default view covers every activity, not only skiing', async ({ page })
 });
 
 test('an anonymous visitor remembers default areas in the browser', async ({ page }) => {
-  const all = (await call('/partner-outings?limit=100')) as { items: Row[] };
+  const all = (await call(FIRST_WEEK)) as { items: Row[] };
   const inArea = all.items.filter((item) => item.areas.some((area) => area.document_id === VANOISE));
   expect(inArea.length).toBeGreaterThan(0);
   expect(inArea.length).toBeLessThan(all.items.length);
@@ -418,7 +427,7 @@ test('a blocked local storage does not break the page', async ({ page }) => {
       } as never;
     }
   });
-  const all = (await call('/partner-outings?limit=100')) as { items: Row[] };
+  const all = (await call(FIRST_WEEK)) as { items: Row[] };
   await page.goto('/metaskirando');
   await expect(page.locator('.partner-outing-row')).toHaveCount(all.items.length);
 });
@@ -427,7 +436,7 @@ test.describe('logged in', () => {
   test.use({ loggedIn: true });
 
   test('opens on the preferred areas of the account', async ({ page, data }) => {
-    const all = (await call('/partner-outings?limit=100')) as { items: Row[] };
+    const all = (await call(FIRST_WEEK)) as { items: Row[] };
     const inArea = all.items.filter((item) => item.areas.some((area) => area.document_id === VANOISE));
     expect(inArea.length).toBeGreaterThan(0);
     expect(inArea.length).toBeLessThan(all.items.length);
@@ -462,7 +471,7 @@ test.describe('logged in', () => {
 test('"new since last visit": nothing at the first visit, then what the source did not show before', async ({
   page,
 }) => {
-  const all = (await call('/partner-outings?limit=100')) as { items: Item[] };
+  const all = (await call(FIRST_WEEK)) as { items: Item[] };
   const { sources } = (await call('/partner-outings/sources')) as { sources: { source: string }[] };
   const rows = page.locator('.partner-outing-row');
 
@@ -497,7 +506,7 @@ test('"new since last visit": nothing at the first visit, then what the source d
 });
 
 test('a row with a GPX track links its file, in a new tab', async ({ page }) => {
-  const all = (await call('/partner-outings?limit=100')) as { items: { id: string; gpx_url?: string | null }[] };
+  const all = (await call(FIRST_WEEK)) as { items: { id: string; gpx_url?: string | null }[] };
   const withGpx = all.items.filter((item) => item.gpx_url?.startsWith('https://'));
   // gpx_url is in the answers of the API from the version that harvests the GPX tracks of gulliver.it
   test.skip(!withGpx.length, 'no outing with a GPX track in the demo data');
@@ -514,7 +523,7 @@ test('a row with a GPX track links its file, in a new tab', async ({ page }) => 
 });
 
 test('hovering a row with a stored track draws it on the map, with its credit', async ({ page }) => {
-  const all = (await call('/partner-outings?limit=100')) as { items: { id: string; has_track?: boolean }[] };
+  const all = (await call(FIRST_WEEK)) as { items: { id: string; has_track?: boolean }[] };
   const withTrack = all.items.filter((item) => item.has_track);
   // has_track is in the answers of the API from the version that stores the tracks of the sources
   test.skip(!withTrack.length, 'no outing with a stored track in the demo data');

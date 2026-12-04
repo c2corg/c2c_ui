@@ -109,7 +109,32 @@ describe('MetaskirandoView', () => {
     route.query = { a: '14,15', act: 'skitouring' };
     mountView();
     await flushPromises();
-    expect(getAll).toHaveBeenCalledWith({ a: [14, 15], act: ['skitouring'], pl: 'fr' }, expect.anything());
+    expect(getAll).toHaveBeenCalledWith(
+      {
+        a: [14, 15],
+        act: ['skitouring'],
+        date: expect.stringMatching(/^\d{4}-\d\d-\d\d,\d{4}-\d\d-\d\d$/),
+        limit: 200,
+        pl: 'fr',
+      },
+      expect.anything()
+    );
+  });
+
+  it('loads one more week on a click, under the list', async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    expect(wrapper.find('[data-test="since"]').exists()).toBe(true);
+    const first = getAll.mock.calls[0][0].date as string;
+
+    getAll.mockResolvedValue(answer([partnerOuting({ id: 'skitour:9', source: 'skitour', date: '2026-02-01' })]));
+    await wrapper.find('[data-test="more-week"]').trigger('click');
+    await flushPromises();
+    const second = getAll.mock.calls[1][0].date as string;
+    // the 7 days before the first week
+    expect(second.split(',')[1] < first.split(',')[0]).toBe(true);
+    expect(wrapper.findAll('.row').map((r) => r.text())).toContain('skitour:9');
+    expect(wrapper.findAll('.row')).toHaveLength(4);
   });
 
   it('shows a loading state, then the list', async () => {

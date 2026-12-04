@@ -52,6 +52,23 @@ function bboxOf(value: LocationQuery[string] | undefined): number[] | null {
   return bbox.length === 4 && bbox.every(Number.isFinite) && bbox[0] < bbox[2] && bbox[1] < bbox[3] ? bbox : null;
 }
 
+// the outings are listed by weeks: the last 7 days, then one more week on demand
+export const WEEK_DAYS = 7;
+// the rows of one request (the API accepts 200 at most), and the requests of a week at most
+export const PAGE_SIZE = 200;
+export const MAX_PAGES = 5;
+
+/** YYYY-MM-DD of a date, in the time zone of the browser */
+export const localDay = (date: Date) =>
+  new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+
+/** The `date` parameter of a week: `index` 0 is the last 7 days to `today`, 1 the 7 days before... */
+export function weekRange(index: number, today = new Date()): string {
+  const day = (offset: number) =>
+    localDay(new Date(today.getFullYear(), today.getMonth(), today.getDate() - offset, 12));
+  return `${day((index + 1) * WEEK_DAYS - 1)},${day(index * WEEK_DAYS)}`;
+}
+
 // the point the outings of a day are sorted from, before the map or the browser tells a better one: the Alps
 export const DEFAULT_CENTER: [number, number] = [6.5, 45.8];
 
@@ -64,6 +81,11 @@ export const usePartnerOutingsStore = defineStore('partner-outings', () => {
   const sourceSites = ref<Record<string, PartnerSourceHealth>>({});
   const loading = ref(false);
   const error = ref<unknown>(null);
+  // the weeks loaded (see `weekRange`), and the load of one more running
+  const weeks = ref(0);
+  const loadingMore = ref(false);
+  // the oldest day listed, YYYY-MM-DD
+  const since = computed(() => (weeks.value ? weekRange(weeks.value - 1).split(',')[0] : null));
 
   let controller: AbortController | null = null;
 
@@ -140,30 +162,53 @@ export const usePartnerOutingsStore = defineStore('partner-outings', () => {
     return Object.fromEntries(Object.entries(groups).sort(([a], [b]) => (a < b ? 1 : a > b ? -1 : 0)));
   });
 
-  /** Loads the outings of the filters. A request still running is aborted: its answer never reaches the state. */
+  /**
+   * The outings of the filters in one week: a first request, then the next pages at once when the week has more than
+   * one, `MAX_PAGES` at most.
+   */
+  async function fetchWeek(index: number, lang: string | undefined, signal: AbortSignal) {
+    const query = {
+      a: filters.value.areas,
+      act: filters.value.activities,
+      bbox: filters.value.bbox ?? undefined,
+      steep: filters.value.steep || undefined,
+      sources: filters.value.sources.length ? filters.value.sources : undefined,
+      date: weekRange(index),
+      limit: PAGE_SIZE,
+      pl: lang,
+    };
+    const first = await service.getAll(query, signal);
+    const pages = first.items.length < PAGE_SIZE ? 1 : Math.min(MAX_PAGES, Math.ceil(first.total / PAGE_SIZE));
+    const next = await Promise.all(
+      Array.from({ length: pages - 1 }, (_, i) => service.getAll({ ...query, offset: (i + 1) * PAGE_SIZE }, signal))
+    );
+    // a page may repeat an outing the harvest added meanwhile
+    const seen = new Set<string>();
+    const all = [first, ...next]
+      .flatMap((answer) => answer.items)
+      .filter((item) => !seen.has(item.id) && seen.add(item.id));
+    return { items: all, total: first.total, sources: first.sources };
+  }
+
+  /**
+   * Loads the last week of outings of the filters. A request still running, or a load of one more week, is aborted: its
+   * answer never reaches the state.
+   */
   async function load(lang?: string) {
     controller?.abort();
     const current = (controller = new AbortController());
     loading.value = true;
+    loadingMore.value = false;
     error.value = null;
     try {
-      const answer = await service.getAll(
-        {
-          a: filters.value.areas,
-          act: filters.value.activities,
-          bbox: filters.value.bbox ?? undefined,
-          steep: filters.value.steep || undefined,
-          sources: filters.value.sources.length ? filters.value.sources : undefined,
-          pl: lang,
-        },
-        current.signal
-      );
+      const answer = await fetchWeek(0, lang, current.signal);
       if (controller !== current) {
         return;
       }
       items.value = answer.items;
       total.value = answer.total;
       sources.value = answer.sources;
+      weeks.value = 1;
       recordShown();
     } catch (e) {
       // replaced by a newer load (or aborted by it): that one owns the state
@@ -173,9 +218,37 @@ export const usePartnerOutingsStore = defineStore('partner-outings', () => {
       error.value = e;
       items.value = [];
       total.value = 0;
+      weeks.value = 0;
     } finally {
       if (controller === current) {
         loading.value = false;
+        controller = null;
+      }
+    }
+  }
+
+  /** Adds the week before the ones listed. A new load of the filters aborts it; a failure leaves the list as it is. */
+  async function loadMoreWeek(lang?: string) {
+    if (loading.value || loadingMore.value || !weeks.value) {
+      return;
+    }
+    const current = (controller = new AbortController());
+    loadingMore.value = true;
+    try {
+      const answer = await fetchWeek(weeks.value, lang, current.signal);
+      if (controller !== current) {
+        return;
+      }
+      const known = new Set(items.value.map((item) => item.id));
+      items.value = [...items.value, ...answer.items.filter((item) => !known.has(item.id))];
+      total.value += answer.total;
+      weeks.value++;
+      recordShown();
+    } catch {
+      // the button stays: one more click tries again
+    } finally {
+      if (controller === current) {
+        loadingMore.value = false;
         controller = null;
       }
     }
@@ -275,6 +348,9 @@ export const usePartnerOutingsStore = defineStore('partner-outings', () => {
     sources,
     sourceSites,
     loading,
+    loadingMore,
+    weeks,
+    since,
     error,
     visibleItems,
     itemsByDate,
@@ -285,6 +361,7 @@ export const usePartnerOutingsStore = defineStore('partner-outings', () => {
     tracks,
     toggleSource,
     load,
+    loadMoreWeek,
     loadTrack,
     loadSources,
     fromRouteQuery,
