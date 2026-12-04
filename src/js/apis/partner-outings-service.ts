@@ -1,6 +1,8 @@
 import axios, { type AxiosInstance } from 'axios';
 
 import config from '@/js/config';
+import { fromLonLat } from '@/js/geo/projection';
+import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
 // The outings of the partner sites (skitour.fr, gulliver.it...) harvested by the API, merged with those of c2c:
 // GET /partner-outings and GET /partner-outings/sources.
@@ -108,6 +110,43 @@ export type PartnerOutingsQuery = {
   // the language of the titles of c2c and of the area names
   pl?: string;
 };
+
+/** Whether a document of the site comes from another site (a partner outing), and not from camptocamp.org */
+export const isOtherSite = (document: C2cDocument) => !!document.source && document.source !== 'c2c';
+
+/**
+ * A partner outing as a document of the site, for the maps (C2cMap.vue): its point (GeoJSON in EPSG:3857, as the
+ * documents) and how precise it is, its title, date and activities. A c2c outing of the answer keeps its document_id:
+ * it is drawn and opened as the other c2c outings. The rest of the answer (author, rating, credit...) is for the
+ * lists.
+ */
+export function toDocument(outing: PartnerOuting): C2cDocument {
+  return {
+    type: 'o',
+    ...(outing.document_id !== null ? { document_id: outing.document_id } : {}),
+    id: outing.id,
+    source: outing.source,
+    url: outing.url,
+    title: outing.title,
+    date_start: outing.date,
+    date_end: outing.date,
+    activities: outing.activities as C2cDocument['activities'],
+    geometry: outing.geometry ? { geom: outing.geometry.geom, quality: outing.geometry.quality } : null,
+  };
+}
+
+/**
+ * The track of a partner outing as a line of the same document (same id: under the pointer, it is the outing). The
+ * track comes in longitude, latitude; the documents are in EPSG:3857.
+ */
+export function trackDocument(outing: PartnerOuting, track: PartnerTrack): C2cDocument {
+  const toMercator = (line: number[][]) => line.map(([lon, lat]) => fromLonLat([lon, lat]));
+  const geometry =
+    track.geometry.type === 'LineString'
+      ? { type: 'LineString', coordinates: toMercator(track.geometry.coordinates) }
+      : { type: 'MultiLineString', coordinates: track.geometry.coordinates.map(toMercator) };
+  return { ...toDocument(outing), geometry: { geom_detail: JSON.stringify(geometry) } };
+}
 
 class PartnerOutingsService {
   axios: AxiosInstance;
