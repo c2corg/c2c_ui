@@ -215,7 +215,9 @@ const placeholderHeight = ref(0);
 const backCloses = useBackCloses('c2cSearchSheet', () => closeSheet());
 
 function openSheet() {
-  if (sheetOpen.value || !props.sheetOnPhone || !appSettings.isMobileShell) {
+  // without its own results (the merge window lists them itself, under the input), the sheet would be empty and hide
+  // them
+  if (sheetOpen.value || !props.sheetOnPhone || !props.showOptions || !appSettings.isMobileShell) {
     return;
   }
   placeholderHeight.value = rootElement.value?.offsetHeight ?? 0;
@@ -231,12 +233,14 @@ function closeSheet() {
   if (!sheetOpen.value) {
     return;
   }
+  // the blur first: it ends the word the phone keyboard is still composing, whose input event would write the text
+  // back after it is cleared (and open the sheet again)
+  input.value?.blur();
   sheetOpen.value = false;
   backCloses.closed();
   document.body.style.overflow = '';
   closeDropdown();
   searchText.value = '';
-  input.value?.blur();
 }
 
 const value_ = computed({
