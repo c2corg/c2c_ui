@@ -221,10 +221,72 @@ describe('C2cMap', () => {
       ];
 
       click(map);
-      click(map, { ctrlKey: true });
-
       expect(push).toHaveBeenCalledWith({ name: 'route', params: { id: 2 } });
+      expect(open).not.toHaveBeenCalled();
+
+      // Ctrl, Cmd (Mac), Shift: as on a link
+      for (const modifier of ['ctrlKey', 'metaKey', 'shiftKey']) {
+        open.mockClear();
+        click(map, { [modifier]: true });
+        expect(open).toHaveBeenCalledWith(expect.stringMatching(/\/routes\/2$/), '_blank');
+      }
+      expect(push).toHaveBeenCalledTimes(1);
+      wrapper.unmount();
+    });
+
+    it('opens the document under the middle button in a new tab, nothing elsewhere', async () => {
+      const { wrapper, map } = await mountMap({ documents: [route, { ...route, document_id: 2 }] });
+      const open = vi.spyOn(window, 'open').mockReturnValue(null);
+      const canvas = document.createElement('canvas');
+      wrapper.find('.c2c-map-canvas').element.appendChild(canvas);
+      const middle = (type: string) => {
+        const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 1, clientX: 10, clientY: 10 });
+        canvas.dispatchEvent(event);
+        return event;
+      };
+
+      map.rendered = [];
+      expect(middle('mousedown').defaultPrevented).toBe(false);
+      middle('auxclick');
+      expect(open).not.toHaveBeenCalled();
+
+      map.rendered = [
+        { layer: { id: 'documents-icon' }, geometry: { type: 'Point' }, properties: { key: 'documents:r:2:point' } },
+      ];
+      // not the automatic scroll of the middle button
+      expect(middle('mousedown').defaultPrevented).toBe(true);
+      middle('auxclick');
       expect(open).toHaveBeenCalledWith(expect.stringMatching(/\/routes\/2$/), '_blank');
+      wrapper.unmount();
+    });
+
+    it('on a touch screen, shows the card of the point tapped, whose title links to its page', async () => {
+      vi.useFakeTimers();
+      const { wrapper, map } = await mountMap({
+        documents: [route, { ...route, document_id: 2, elevation_max: 3842, height_diff_up: 1200 }],
+      });
+      const push = vi.spyOn(wrapper.vm.$router, 'push');
+      map.rendered = [
+        { layer: { id: 'documents-icon' }, geometry: { type: 'Point' }, properties: { key: 'documents:r:2:point' } },
+      ];
+
+      click(map, { pointerType: 'touch' });
+      await vi.advanceTimersByTimeAsync(250);
+
+      expect(push).not.toHaveBeenCalled();
+      const sheet = wrapper.find('.c2c-map-document-sheet');
+      expect(sheet.find('h2 a').attributes('href')).toBe('/routes/2');
+      expect(sheet.find('.map-sheet-buttons a').attributes('href')).toBe('/routes/2');
+      expect(sheet.findAll('dd').map((fact) => fact.text())).toEqual(['3842 m', '1200 m']);
+      // its point stays highlighted
+      expect(drawn(map)[1].properties).toMatchObject({ circleRadius: 19 });
+
+      // a tap elsewhere closes it
+      map.rendered = [];
+      click(map, { pointerType: 'touch' });
+      await vi.advanceTimersByTimeAsync(250);
+      expect(wrapper.find('.c2c-map-document-sheet').exists()).toBe(false);
+      vi.useRealTimers();
       wrapper.unmount();
     });
   });
@@ -1311,6 +1373,34 @@ describe('C2cMap', () => {
       expect(map.cameras.at(-1)).toMatchObject({ zoom: 11, pitch: 0, bearing: 0 });
       expect(map.dragRotate.enabled).toBe(false);
       expect(map.layout['documents-icon'].visibility).toBe('visible');
+      wrapper.unmount();
+    });
+
+    it('opens the page of a marker, in a new tab with Ctrl, Cmd, Shift or the middle button', async () => {
+      const documents = [route, { ...route, document_id: 2, geometry: { geom: point(6.9, 45.9) } }];
+      const { wrapper } = await mountMap({ documents, show3d: true });
+      await open3d(wrapper);
+      const push = vi.spyOn(wrapper.vm.$router, 'push').mockResolvedValue(undefined);
+      const open = vi.spyOn(window, 'open').mockReturnValue(null);
+      const element = shownMarkers().find((marker) => marker.element?.tagName)!.element!;
+      const fire = (type: string, init: MouseEventInit = {}) => {
+        const event = new MouseEvent(type, { bubbles: true, cancelable: true, ...init });
+        element.dispatchEvent(event);
+        return event;
+      };
+
+      fire('click');
+      expect(push).toHaveBeenCalledTimes(1);
+      for (const init of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }]) fire('click', init);
+      expect(open).toHaveBeenCalledTimes(3);
+      expect(fire('mousedown', { button: 1 }).defaultPrevented).toBe(true);
+      fire('auxclick', { button: 1 });
+      expect(open).toHaveBeenCalledTimes(4);
+      expect(open).toHaveBeenLastCalledWith(expect.stringMatching(/^\/routes\/\d$/), '_blank');
+      // the right button: the menu of the browser, not a page
+      fire('auxclick', { button: 2 });
+      expect(open).toHaveBeenCalledTimes(4);
+      expect(push).toHaveBeenCalledTimes(1);
       wrapper.unmount();
     });
 
