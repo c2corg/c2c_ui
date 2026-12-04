@@ -149,6 +149,23 @@
           </div>
         </div>
 
+        <!-- the list goes back one week at a time -->
+        <div v-if="!store.loading && !starting && !store.error && store.weeks" class="has-text-centered more-weeks">
+          <p v-if="store.since" class="is-size-7 has-text-grey" data-test="since">
+            {{ $gettext('Outings since {date}').replace('{date}', $dateUtils.toLocalizedString(store.since, 'LL')) }}
+          </p>
+          <button
+            type="button"
+            class="button is-primary is-small"
+            :class="{ 'is-loading': store.loadingMore }"
+            :disabled="store.loadingMore"
+            data-test="more-week"
+            @click="loadMoreWeek"
+          >
+            {{ $gettext('Load one more week') }}
+          </button>
+        </div>
+
         <hr />
         <ul class="sources is-size-7" data-test="sources">
           <li v-for="source of store.sources" :key="source.source" :class="{ 'has-text-danger': !isHealthy(source) }">
@@ -342,6 +359,10 @@ function reload() {
   return store.load($language?.current);
 }
 
+function loadMoreWeek() {
+  return store.loadMoreWeek($language?.current);
+}
+
 // the areas of the query that the input does not hold yet; the id stands for the title of one that cannot be read
 async function loadAreas() {
   const missing = store.filters.areas.filter((id) => !areas.value.some((area) => area.document_id === id));
@@ -517,6 +538,14 @@ onBeforeUnmount(() => {
 
 .filters {
   margin-bottom: var(--c2c-size-6);
+}
+
+.more-weeks {
+  margin-top: var(--c2c-size-6);
+}
+
+.more-weeks .button {
+  margin-top: var(--c2c-size-7);
 }
 
 .default-areas {

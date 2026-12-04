@@ -2,7 +2,7 @@ import axios, { AxiosError, type AxiosResponse } from 'axios';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { emptyFilters, usePartnerOutingsStore } from './partner-outings';
+import { emptyFilters, MAX_PAGES, PAGE_SIZE, usePartnerOutingsStore, weekRange } from './partner-outings';
 
 import service, { type PartnerOuting, type PartnerOutingsAnswer } from '@/js/apis/partner-outings-service';
 import { fromLonLat } from '@/js/geo/projection';
@@ -45,7 +45,16 @@ describe('partner outings store', () => {
     expect(store.loading).toBe(true);
     await loading;
 
-    expect(getAll).toHaveBeenCalledWith({ a: [1, 2], act: ['skitouring'], pl: 'fr' }, expect.any(AbortSignal));
+    expect(getAll).toHaveBeenCalledWith(
+      {
+        a: [1, 2],
+        act: ['skitouring'],
+        date: expect.stringMatching(/^\d{4}-\d\d-\d\d,\d{4}-\d\d-\d\d$/),
+        limit: 200,
+        pl: 'fr',
+      },
+      expect.any(AbortSignal)
+    );
     expect(store.loading).toBe(false);
     expect(store.items.map((item) => item.id)).toEqual(['skitour:1']);
     expect(store.total).toBe(57);
@@ -133,6 +142,70 @@ describe('partner outings store', () => {
     // from where the map was moved to
     store.center = [8, 46];
     expect(day()).toEqual(['skitour:far', 'gulliver:mid', 'c2c:close', 'skitour:nowhere', 'gulliver:nowhere']);
+  });
+
+  it('has weeks of 7 days, back from today', () => {
+    const today = new Date(2026, 11, 4, 9);
+    expect(weekRange(0, today)).toBe('2026-11-28,2026-12-04');
+    expect(weekRange(1, today)).toBe('2026-11-21,2026-11-27');
+    // across a month
+    expect(weekRange(0, new Date(2026, 2, 3))).toBe('2026-02-25,2026-03-03');
+  });
+
+  it('loads the pages of a week that has more outings than one request, up to a limit', async () => {
+    const page = (offset: number, count: number) =>
+      Array.from({ length: count }, (_, i) => outing(`skitour:${offset + i}`, '2026-11-23'));
+    getAll.mockImplementation(async (query) => answer(page(query?.offset ?? 0, PAGE_SIZE), 450));
+    const store = usePartnerOutingsStore();
+    await store.load();
+    expect(getAll.mock.calls.map(([query]) => query?.offset)).toEqual([undefined, PAGE_SIZE, 2 * PAGE_SIZE]);
+    expect(store.items).toHaveLength(3 * PAGE_SIZE);
+
+    getAll.mockClear();
+    getAll.mockImplementation(async (query) => answer(page(query?.offset ?? 0, PAGE_SIZE), 100_000));
+    await store.load();
+    expect(getAll).toHaveBeenCalledTimes(MAX_PAGES);
+  });
+
+  it('adds one more week to the outings listed, and starts from one week when the filters change', async () => {
+    getAll.mockResolvedValueOnce(answer([outing('skitour:1', '2026-11-30')]));
+    const store = usePartnerOutingsStore();
+    await store.load();
+    expect(store.weeks).toBe(1);
+    expect(store.since).toBe(weekRange(0).split(',')[0]);
+
+    getAll.mockResolvedValueOnce(answer([outing('skitour:1', '2026-11-30'), outing('gulliver:2', '2026-11-25')]));
+    await store.loadMoreWeek('fr');
+    expect(getAll.mock.calls[1][0]).toMatchObject({ date: weekRange(1), pl: 'fr' });
+    expect(store.items.map((item) => item.id)).toEqual(['skitour:1', 'gulliver:2']);
+    expect(store.weeks).toBe(2);
+    expect(store.since).toBe(weekRange(1).split(',')[0]);
+
+    // a failure keeps the list
+    getAll.mockRejectedValueOnce(new Error('boom'));
+    await store.loadMoreWeek();
+    expect(store.weeks).toBe(2);
+    expect(store.error).toBeNull();
+    expect(store.loadingMore).toBe(false);
+
+    getAll.mockResolvedValueOnce(answer([outing('c2c:3', '2026-12-01')]));
+    await store.load();
+    expect(store.weeks).toBe(1);
+    expect(store.items.map((item) => item.id)).toEqual(['c2c:3']);
+  });
+
+  it('drops one more week still loading when the filters load again', async () => {
+    getAll.mockResolvedValueOnce(answer([outing('skitour:1', '2026-11-30')]));
+    const store = usePartnerOutingsStore();
+    await store.load();
+
+    getAll.mockImplementationOnce((_query, signal) => deferred(signal).promise);
+    const more = store.loadMoreWeek();
+    getAll.mockResolvedValueOnce(answer([outing('c2c:3', '2026-12-01')]));
+    await store.load();
+    await more;
+    expect(store.items.map((item) => item.id)).toEqual(['c2c:3']);
+    expect(store.weeks).toBe(1);
   });
 
   it('groups the outings by date, newest first, keeping the order of the API', async () => {
