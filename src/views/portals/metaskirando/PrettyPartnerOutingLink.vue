@@ -1,11 +1,8 @@
 <template>
   <!-- the line of a c2c outing in the boxes of the documents (PrettyOutingLink), the site of the outing at the end -->
   <component
-    :is="outing.url ? 'a' : 'span'"
-    :href="outing.url ?? undefined"
-    :target="outing.url ? '_blank' : undefined"
-    :rel="outing.url ? 'noopener external' : undefined"
-    :title="$gettext('Open on {site}').replace('{site}', outing.credit.site)"
+    :is="isC2c ? 'router-link' : isPartner ? 'a' : 'span'"
+    v-bind="linkProps"
     class="pretty-partner-outing-link has-hover-background"
     data-test="partner-outing"
   >
@@ -24,23 +21,45 @@
       &hairsp;&bull;&hairsp;
       <source-badge :source="outing.source" :title="outing.credit.site" :site-name="outing.credit.site" />
       <!-- the arrow of the rows of /metaskirando (PartnerOutingRow): the page is on another site -->
-      <fa-icon v-if="outing.url" icon="external-link-alt" class="external-icon" data-test="external" />
+      <fa-icon v-if="isPartner" icon="external-link-alt" class="external-icon" data-test="external" />
     </span>
   </component>
 </template>
 
 <script setup lang="ts">
-import type { PropType } from 'vue';
+import { computed, type PropType } from 'vue';
 
 import SourceBadge from './SourceBadge.vue';
 
 import type { PartnerOuting } from '@/js/apis/partner-outings-service';
+import { useGlobalProperties } from '@/js/composables/global-properties';
 
-defineProps({
+const props = defineProps({
   outing: {
     type: Object as PropType<PartnerOuting>,
     required: true,
   },
+});
+
+const { $gettext } = useGlobalProperties();
+
+// an outing of c2c opens in the site; one of another site opens its page there in a new tab
+const isC2c = computed(() => props.outing.source === 'c2c' && props.outing.document_id !== null);
+const isPartner = computed(() => !isC2c.value && !!props.outing.url);
+
+const linkProps = computed(() => {
+  if (isC2c.value) {
+    return { to: { name: 'outing', params: { id: props.outing.document_id } } };
+  }
+  if (isPartner.value) {
+    return {
+      href: props.outing.url,
+      target: '_blank',
+      rel: 'noopener external',
+      title: $gettext('Open on {site}').replace('{site}', props.outing.credit.site),
+    };
+  }
+  return {};
 });
 </script>
 

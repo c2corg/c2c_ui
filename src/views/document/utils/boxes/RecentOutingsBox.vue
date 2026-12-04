@@ -12,9 +12,9 @@
       <pretty-outing-link :outing="outing" />
     </div>
 
-    <!-- the outings of the partner sites close to a route or a waypoint (not on camptocamp.org yet) -->
+    <!-- the outings close to a route or a waypoint, of the partner sites and of c2c (not on camptocamp.org yet) -->
     <div v-if="partnerOutings.length" class="partner-outings" data-test="partner-outings">
-      <p class="partner-outings-title has-text-grey">{{ $gettext('nearby, from other sites') }}</p>
+      <p class="partner-outings-title has-text-grey">{{ $gettext('nearby, including other sites') }}</p>
       <div v-for="outing of partnerOutings" :key="outing.id">
         <pretty-partner-outing-link :outing="outing" />
       </div>
@@ -65,12 +65,20 @@ const { $documentUtils, $language } = useGlobalProperties();
 const { documentType } = useDocumentType(props);
 const { isDraftView } = useViewMode();
 
-const { outings: partnerOutings } = useClosePartnerOutings(toRef(props, 'document'), () => $language?.current);
-
 // the outings of a document, and for a waypoint the routes of the area: a page of the documents, and their total
 type Page = { documents: C2cDocument[]; total: number };
 const associations = computed(
   () => props.document.associations as { outings?: C2cDocument[]; recent_outings?: Page; all_routes?: Page }
+);
+
+// the outings close by, c2c ones included, but those of the list above
+const { outings: partnerOutings } = useClosePartnerOutings(
+  toRef(props, 'document'),
+  () => $language?.current,
+  () =>
+    (associations.value.recent_outings?.documents || associations.value.outings || [])
+      .map((outing) => outing.document_id)
+      .filter((id): id is number => id !== undefined)
 );
 
 const outings = computed(() => {
