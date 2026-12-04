@@ -334,7 +334,7 @@ describe('C2cMap', () => {
     });
   });
 
-  it('draws an outing of another site in the colour of its site, as a ring when its place is rough', async () => {
+  it('draws an outing of another site in the colour of its site, smaller and lighter when its place is rough', async () => {
     const outing = (id: string, quality: string, lon: number) => ({
       type: 'o',
       id,
@@ -349,8 +349,11 @@ describe('C2cMap', () => {
     const byKey = (key: string) => drawn(map).find((feature) => feature.properties!.key === key)!.properties!;
 
     expect(byKey('documents:o:skitour:1:point')).toMatchObject({ circleFill: '#1c5a8c', circleStroke: 'white' });
-    expect(byKey('documents:o:skitour:2:point')).toMatchObject({ circleStroke: '#1c5a8c' });
-    expect(byKey('documents:o:skitour:2:point')!.circleFill).not.toBe('#1c5a8c');
+    // #1c5a8c at 55 % on white, and smaller
+    expect(byKey('documents:o:skitour:2:point')).toMatchObject({ circleFill: '#82a4c0', circleStroke: 'white' });
+    expect(byKey('documents:o:skitour:2:point').circleRadius as number).toBeLessThan(
+      byKey('documents:o:skitour:1:point').circleRadius as number
+    );
     // the track of the outing, its line, under the same id
     expect(byKey('documents:o:skitour:1:detail')).toMatchObject({ stroke: '#1c5a8c', casing: 'white' });
     wrapper.unmount();

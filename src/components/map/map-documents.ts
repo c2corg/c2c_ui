@@ -274,9 +274,19 @@ function markerStyle(svgSrc: string, color: string, highlight: boolean, zoomScal
   };
 }
 
+// a colour of the form #rgb or #rrggbb, mixed with white: `ratio` of the colour
+function lighten(hex: string, ratio: number) {
+  const digits = hex.length === 4 ? [...hex.slice(1)].map((d) => d + d).join('') : hex.slice(1);
+  const channel = (i: number) =>
+    Math.round(parseInt(digits.slice(2 * i, 2 * i + 2), 16) * ratio + 255 * (1 - ratio))
+      .toString(16)
+      .padStart(2, '0');
+  return `#${channel(0)}${channel(1)}${channel(2)}`;
+}
+
 /**
- * An outing of another site (a partner outing): a disc in the colour of its site, a ring only when its place is rough
- * (the centre of its area, its summit); its track in the same colour, on white
+ * An outing of another site (a partner outing): a disc in the colour of its site, smaller and lighter when its place is
+ * rough (the centre of its area, its summit); its track in the same colour, on white
  */
 function otherSiteStyle(
   document: C2cDocument,
@@ -288,11 +298,11 @@ function otherSiteStyle(
   if (part === 'detail') {
     return { style: casedLine(highlight ? 'red' : color, 'white', highlight), label: lineLabel(title, highlight) };
   }
-  const radius = highlight ? 10 : 7;
   const sort = highlight ? 101 : 40;
+  const stroke = highlight ? 'red' : 'white';
   const style = isApproximateQuality(document.geometry?.quality)
-    ? circle(radius, 'rgba(255, 255, 255, 0.6)', highlight ? 'red' : color, 3)
-    : circle(radius, highlight ? 'red' : color, 'white', 2);
+    ? circle(highlight ? 8 : 5, lighten(color, 0.55), stroke, 1)
+    : circle(highlight ? 10 : 7, color, stroke, 2);
   return { style: { ...style, circleSort: sort }, label: label(title, highlight) };
 }
 

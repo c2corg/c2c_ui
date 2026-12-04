@@ -1,5 +1,5 @@
-// The outings close to a route or a waypoint, of the partner sites and of c2c (close-partner-outings.ts), for the "Last outings"
-// box of their page: one GET /partner-outings when the document is shown, nothing elsewhere.
+// The outings close to a route or a waypoint, of the partner sites and of c2c (close-partner-outings.ts), for the
+// "Last outings" box of their page: one GET /partner-outings when the document is shown, nothing elsewhere.
 import { computed, onBeforeUnmount, ref, watch, type Ref } from 'vue';
 
 import partnerOutingsService, { type PartnerOuting } from '@/js/apis/partner-outings-service';

@@ -1,5 +1,5 @@
-// What the map of /metaskirando draws, apart from the map library (PartnerOutingsMap.vue): where an outing is, how
-// precisely, and in which colour. Nothing here knows OpenLayers or MapLibre, only the positions.
+// What /metaskirando knows of the places of the outings, apart from the map (PartnerOutingsMap.vue): where an outing
+// is, how precisely, and in which colour. Nothing here knows OpenLayers or MapLibre, only the positions.
 import type { PartnerOuting } from '@/js/apis/partner-outings-service';
 import { toLonLat } from '@/js/geo/projection';
 import { isApproximateQuality } from '@/js/partner-sources';
@@ -68,6 +68,3 @@ export function markersOf(outings: PartnerOuting[]): { markers: OutingMarker[]; 
   }
   return { markers, withoutLocation: outings.length - markers.length };
 }
-
-/** The bbox parameter of the API: an extent in EPSG:3857, rounded to the metre */
-export const bboxParam = (extent: number[]) => extent.map(Math.round);

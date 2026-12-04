@@ -111,12 +111,7 @@
       class="columns result-section"
       :class="['mobile-mode-' + displayMode, displayMode === 'map' ? 'fills-window' : 'fills-window-from-tablet']"
     >
-      <div
-        v-if="showResults"
-        ref="list"
-        class="column documents-container"
-        :class="showMap ? 'is-8 is-7-widescreen' : 'is-12'"
-      >
+      <div v-if="showResults" class="column documents-container" :class="showMap ? 'is-8 is-7-widescreen' : 'is-12'">
         <div v-if="store.loading || starting" class="loading has-text-centered" data-test="loading">
           <spinner-icon />
         </div>
@@ -141,7 +136,7 @@
                 :outing="outing"
                 :is-new="store.newIds.includes(outing.id)"
                 :data-outing-id="outing.id"
-                :class="{ 'is-highlighted': outing.id === highlightedId, 'is-selected': outing.id === selectedId }"
+                :class="{ 'is-highlighted': outing.id === highlightedId }"
                 @mouseenter="highlightedId = outing.id"
                 @mouseleave="highlightedId = null"
               />
@@ -183,16 +178,14 @@
       <div v-if="showMap" class="column map-container">
         <partner-outings-map
           ref="map"
-          :markers="markers"
+          :outings="store.visibleItems"
           :highlighted-id="highlightedId"
-          :filter-by-extent="filterByExtent"
           :initial-extent="initialExtent"
           :track="track"
+          :track-outing="trackOuting"
           @highlight="highlightedId = $event"
-          @select="onSelect"
-          @extent-change="onExtentChange"
+          @move="initialExtent = $event"
           @center-change="onCenterChange"
-          @update:filter-by-extent="onFilterByExtent"
         />
       </div>
     </div>
@@ -211,7 +204,7 @@ import { loadDefaultAreas } from './default-areas';
 import { readDefaultAreaIds, writeDefaultAreaIds } from './metaskirando-storage';
 import { markersOf } from './partner-outings-map';
 
-import { VIEW_URL_KEY } from '@/components/map/map-url-keys';
+import { MAP_URL_KEYS, VIEW_URL_KEY } from '@/components/map/map-url-keys';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import type { PartnerSourceHealth } from '@/js/apis/partner-outings-service';
@@ -239,23 +232,20 @@ const showMap = computed(() => ['both', 'map'].includes(displayMode.value));
 const showResults = computed(() => ['result', 'both'].includes(displayMode.value));
 
 const mapComponent = useTemplateRef<{ resize(): void }>('map');
-const list = useTemplateRef<HTMLElement>('list');
 
-// the outing under the pointer, in the list or on the map, and the one a click on its marker brought to the list
+// the outing under the pointer, in the list or on the map
 const highlightedId = ref<string | null>(null);
-const selectedId = ref<string | null>(null);
 
-// the track of the outing under the pointer, else of the one selected, when the API stores one (loaded once)
-const trackId = computed(() => {
-  const id = highlightedId.value ?? selectedId.value;
-  return id && store.items.some((item) => item.id === id && item.has_track) ? id : null;
-});
+// the track of the outing under the pointer, when the API stores one (loaded once)
+const trackOuting = computed(
+  () => store.items.find((item) => item.id === highlightedId.value && item.has_track) ?? null
+);
+const trackId = computed(() => trackOuting.value?.id ?? null);
 const track = computed(() => (trackId.value ? (store.tracks[trackId.value] ?? null) : null));
 watch(trackId, (id) => id && store.loadTrack(id));
 
-// the map filters the outings with its extent (bbox of the URL, in EPSG:3857) when asked to, or when the link has one
-const filterByExtent = ref(false);
-// the extent the map opens at when it is shown again: the extent of the link, then the last one of the map
+// the map (C2cMap) filters the outings with its extent when asked to: it writes it in the link (bbox), which the page
+// follows as its other filters. The extent the map opens at when it is shown again: the last one of the map
 const initialExtent = ref<number[] | null>(null);
 
 // the user changed the page: a request of the defaults still running does not apply to it any more
@@ -264,7 +254,6 @@ let pageEpoch = 0;
 let mounted = true;
 
 const located = computed(() => markersOf(store.visibleItems));
-const markers = computed(() => located.value.markers);
 const withoutLocation = computed(() => located.value.withoutLocation);
 const withoutLocationText = computed(() =>
   withoutLocation.value === 1
@@ -285,30 +274,6 @@ function setDisplayMode(value: string) {
   nextTick(() => mapComponent.value?.resize());
 }
 
-// a click on a marker: the row comes into view, when the list is shown
-function onSelect(id: string) {
-  highlightedId.value = id;
-  selectedId.value = id;
-  const row = [...(list.value?.querySelectorAll<HTMLElement>('[data-outing-id]') ?? [])].find(
-    (element) => element.dataset.outingId === id
-  );
-  row?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  setTimeout(() => selectedId.value === id && (selectedId.value = null), 2000);
-}
-
-// the extent of the map changed: the outings of the extent, with a pause for a map being dragged
-let extentTimer: ReturnType<typeof setTimeout> | undefined;
-function onExtentChange(extent: number[]) {
-  pageEpoch++;
-  initialExtent.value = extent;
-  clearTimeout(extentTimer);
-  extentTimer = setTimeout(() => {
-    store.filters = { ...store.filters, bbox: extent };
-    writeQuery();
-    reload();
-  }, 300);
-}
-
 // the outings of a day are sorted from the centre of the map once the user moved it, else from the position the
 // browser gives without asking, else from the Alps (the default of the store)
 let centerMoved = false;
@@ -324,21 +289,11 @@ async function centerOnBrowser() {
   }
 }
 
-function onFilterByExtent(value: boolean) {
-  pageEpoch++;
-  filterByExtent.value = value;
-  if (!value) {
-    clearTimeout(extentTimer);
-    store.filters = { ...store.filters, bbox: null };
-    writeQuery();
-    reload();
-  }
-}
-
-// the query of the filters (a list can be shared) and the display mode
+// the query of the filters (a list can be shared), the display mode, and the layers of the map as it wrote them
 function writeQuery() {
   const view = displayMode.value === 'both' ? undefined : displayMode.value;
-  router.replace({ query: { ...store.toRouteQuery(), [VIEW_URL_KEY]: view } });
+  const mapSettings = Object.fromEntries(Object.entries(route.query).filter(([key]) => MAP_URL_KEYS.includes(key)));
+  router.replace({ query: { ...mapSettings, ...store.toRouteQuery(), [VIEW_URL_KEY]: view } });
 }
 
 // a source that answered recently enough to be shown
@@ -457,7 +412,6 @@ function syncFromRoute(defaults: Awaited<ReturnType<typeof loadDefaultAreas>> | 
     store.filters = { ...store.filters, areas: defaults.ids };
     writeQuery();
   }
-  filterByExtent.value = store.filters.bbox !== null;
   if (store.filters.bbox) {
     initialExtent.value = store.filters.bbox;
   }
@@ -512,7 +466,6 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   mounted = false;
   pageEpoch++;
-  clearTimeout(extentTimer);
 });
 </script>
 
@@ -608,10 +561,6 @@ onBeforeUnmount(() => {
 
 .partner-outing-row.is-highlighted {
   background-color: var(--c2c-grey-lighter);
-}
-
-.partner-outing-row.is-selected {
-  outline: 2px solid var(--c2c-primary);
 }
 
 .sources > li {
