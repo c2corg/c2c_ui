@@ -265,9 +265,13 @@
             >
               <p v-translate>Not replaced in these texts, where the address is written otherwise: to change by hand.</p>
               <ul>
-                <li v-for="skipped of skippedBy.get(link.url)" :key="skipped.document_id + skipped.lang">
+                <li
+                  v-for="skipped of skippedBy.get(link.url)"
+                  :key="skipped.document_id + (skipped.lang ?? '') + (skipped.field ?? '')"
+                >
                   <router-link :to="skippedRoute(link, skipped)">{{ skippedTitle(link, skipped) }}</router-link>
-                  <span class="tag is-light ml-1">{{ skipped.lang }}</span>
+                  <span v-if="skipped.field" class="tag is-info is-light ml-1">{{ $gettext('Website') }}</span>
+                  <span v-else class="tag is-light ml-1">{{ skipped.lang }}</span>
                 </li>
               </ul>
             </div>
@@ -296,6 +300,10 @@
                   {{ titleOf(doc) }}
                 </router-link>
                 <span v-for="lang of doc.langs" :key="lang" class="tag is-light ml-1">{{ lang }}</span>
+                <!-- the address field of the document, not a text -->
+                <span v-for="field of doc.fields ?? []" :key="field" class="tag is-info is-light ml-1 field-tag">{{
+                  $gettext('Website')
+                }}</span>
                 <span v-if="doc.added_at" class="is-size-7 has-text-grey ml-1 added">
                   {{ $gettext('added') }} {{ $dateUtils.toLocalizedString(doc.added_at, 'll') }}
                   <template v-if="doc.added_by">
@@ -816,7 +824,7 @@ const skippedBy = reactive(new Map<string, ReplaceSkipped[]>());
 // the last replacement done (its row left the list)
 const replaced = ref<{ url: string; new_url: string; documents: number } | null>(null);
 
-type ReplaceSkipped = { document_id: number; lang: string };
+type ReplaceSkipped = { document_id: number; lang?: string | null; field?: string | null };
 
 /** Why the API refused to replace a link (its message), translated */
 function replaceError(error: unknown): string {
