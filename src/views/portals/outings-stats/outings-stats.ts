@@ -336,3 +336,26 @@ export class StackedHistogram<T> extends Histogram<T, StackedBar> {
       .style('fill', (d) => d.color);
   }
 }
+
+const DAY_LENGTH = 24 * 60 * 60 * 1000;
+
+/**
+ * The days of an outing, from its start to its end (its start when it has no end), as YYYY-MM-DD dates: the statistics
+ * by days count each of them in its own month and year.
+ */
+export function outingDays(outing: { date_start?: string | null; date_end?: string | null }): string[] {
+  if (!outing.date_start) {
+    return [];
+  }
+
+  // UTC midnights: no daylight saving shift between two days
+  const start = Date.parse(`${outing.date_start}T00:00:00Z`);
+  const end = outing.date_end ? Date.parse(`${outing.date_end}T00:00:00Z`) : start;
+  const days = [outing.date_start];
+
+  for (let day = start + DAY_LENGTH; day <= end; day += DAY_LENGTH) {
+    days.push(new Date(day).toISOString().substring(0, 10));
+  }
+
+  return days;
+}
