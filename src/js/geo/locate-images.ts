@@ -213,6 +213,11 @@ const MIN_DEFAULT_SHARE = 0.5;
 const MAX_SHIFT_SPREAD = 2 * 3600;
 // to locate the images without the user asking for it, most images of their camera must fit the track
 export const CONFIDENT_FIT = 0.8;
+// The camera name (EXIF make and model) of a phone: its clock is set by the network, the time of its images is right
+const PHONE =
+  /^(apple iphone|samsung (galaxy|sm-)|google pixel|xiaomi|redmi|poco|oneplus|huawei|honor|motorola|oppo|vivo|realme|nothing|fairphone|nokia|hmd|sony xq-)/i;
+
+export const isPhone = (cameraName: string | null | undefined) => !!cameraName && PHONE.test(cameraName.trim());
 
 type Camera = { times: number[]; images: number; defaults: number; shift: number; fit: number };
 
@@ -251,6 +256,16 @@ export function locateImages(
       // a guessed shift: its images are not located
       camera.fit =
         shift && spread > MAX_SHIFT_SPREAD ? 0 : fitCount(camera.times, track, shift, END_MARGIN) / camera.times.length;
+    }
+  }
+  // A phone (its clock is set by the network) is not shifted when all its images are within the track give or take an
+  // hour unshifted: the shift would only bring in the images shot before starting the GPS or after stopping it (outing
+  // 1882716: a summit image put an hour later, on the way down). The clock of another camera is its own: it keeps its
+  // shift. No track: no camera has a shift to reset.
+  for (const [name, camera] of cameras) {
+    if (camera.shift && isPhone(name) && fitCount(camera.times, track, 0, END_MARGIN) === camera.times.length) {
+      camera.shift = 0;
+      camera.fit = 1;
     }
   }
 
