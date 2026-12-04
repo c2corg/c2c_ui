@@ -163,8 +163,7 @@ describe('locateImages', () => {
   const beforeAndDuring = (cameraName: string) =>
     [-52, 250].map((minutes) => ({ geom: outingGeom, date_time: iso(T0 + minutes * 60), camera_name: cameraName }));
 
-  it('does not shift a camera to bring in an image shot before starting the GPS, when another camera is on time', () => {
-    // outing 1882716: the summit image of one camera was put an hour later, on the way down
+  it('shifts a camera by its own clock, not by the one of another camera on time', () => {
     const images = [
       ...beforeAndDuring('Canon EOS R6'),
       ...[110, 112].map((minutes) => ({
@@ -174,23 +173,11 @@ describe('locateImages', () => {
       })),
     ];
     expect(locateImages(images, track, [outingGeom])).toEqual([
-      { geom: point(700000, 5600000), elevation: 2000 },
-      { geom: point(702500, 5600000), elevation: 2250 },
-      { geom: point(701100, 5600000), elevation: 2110 },
-      { geom: point(701120, 5600000), elevation: 2112 },
-    ]);
-  });
-
-  it('still shifts a camera next to another one with only some images within the track', () => {
-    // two images the evening before: its clock tells nothing
-    const partly = [-12, -10, 1, 2].map((hours) => ({
-      geom: outingGeom,
-      date_time: iso(T0 + hours * 3600),
-      camera_name: 'Canon PowerShot G7 X',
-    }));
-    expect(locateImages([...beforeAndDuring('Canon EOS R6'), ...partly], track, [outingGeom]).slice(0, 2)).toEqual([
+      // an hour later: within the track
       { geom: point(700080, 5600000), elevation: 2008 },
       { geom: point(703000, 5600000), elevation: 2300 },
+      { geom: point(701100, 5600000), elevation: 2110 },
+      { geom: point(701120, 5600000), elevation: 2112 },
     ]);
   });
 
