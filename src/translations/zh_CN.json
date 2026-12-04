@@ -12,6 +12,7 @@
     "4": {
       "paragliding_ratings": "P4"
     },
+    "%{contests} are in memory of %{sophie}, who represents both all the friends who have died in the mountains (see also %{tribute}) and all those who keep Camptocamp alive.": "%{contests}是为了纪念%{sophie}，她既代表了所有在山中遇难的朋友（另见%{tribute}），也代表了所有让 Camptocamp 充满活力的人。",
     "(MRD), you do not have to enter any parameters other than the danger level(s) given by the avalanche bulletin.": "(MRD), 你不需要填写除了雪崩公告给出的危险等级以外的其他任何参数。",
     "(MRE), you can enter the sectors of the compass rose that are reported as critical in the avalanche bulletin.": "(MRE), 您可以输入在雪崩公告中报告为严重的罗盘区域。",
     "(MRP), you can refine the hazard potential, set group size and any precautionary measures being considered.": "(MRP), 您可以细化潜在危险，给出团队规模和任何考虑到的预防措施。",
@@ -304,6 +305,12 @@
     "FAQ?": "常问问题？",
     "Fauna protection areas": "动物保护区",
     "Fauna protection site:": "动物保护区",
+    "Faune / Flore": {
+      "Sophie picture context": "动物 / 植物"
+    },
+    "Faune / Flore / Inclassable": {
+      "Sophie picture context": "动物 / 植物 / 其他"
+    },
     "Feel free to edit it.": "请尽管编辑。",
     "Filter on map extent": "过滤目前地图范围",
     "Filter results": "过滤结果",
@@ -333,7 +340,6 @@
     "Go back to YETI": "返回YETI",
     "Go to the previous page": "回到上一页",
     "Go to website": "前往网站",
-    "Got it": "知道了",
     "Group": "团队",
     "Group size": "团队大小",
     "Had a timetable for the route been foreseen? Did you maintain the schedule? Was time a factor in causing the incident?": "你对预见的路线有时间计划吗？你保持了这个时间计划吗？时间是造成事故的因素吗？",
@@ -382,6 +388,7 @@
     "Image could not be processed": "无法处理图片",
     "Image count": "图片计数",
     "Improve our understanding of risks": "提高我们对风险的理解",
+    "In progress": "进行中",
     "Incidents and accidents": "事故报告",
     "Include image section": "包含图像部分",
     "Include summary": "包含摘要",
@@ -453,6 +460,9 @@
     },
     "Missing danger level": "缺少危险等级",
     "Missing method": "缺少方法",
+    "Mobilité douce": {
+      "Sophie picture context": "绿色出行"
+    },
     "Modified the": {
       "modification date": "修改于"
     },
@@ -566,6 +576,18 @@
     "Print": "打印",
     "Print a selection of documents": "打印一系列文件",
     "Printing": "打印中",
+    "Prix Spécial du Jury": {
+      "Sophie picture context": "评审团特别奖"
+    },
+    "Prix de la Meilleure Photo": {
+      "Sophie picture context": "最佳照片奖"
+    },
+    "Prix de la Participation au Topoguide": {
+      "Sophie picture context": "路线指南贡献奖"
+    },
+    "Prix du public": {
+      "Sophie picture context": "公众奖"
+    },
     "Professional Reduction Method": "专业风险降低方法",
     "Progress": {
       "Map controls": "进度"
@@ -620,7 +642,6 @@
     "See the activity of this contributor in your feed": "在我的订阅里查看此贡献者的动态",
     "See the analysis of the submitted stories": "查看提交的故事的分析",
     "See the latest version": "查看最新版本",
-    "See the summits and passes around this point, named, and the sun of the day.": "查看此点周围的山峰和山道及其名称，以及当天的太阳轨迹。",
     "Seems fine! :)": "看起来不错！:)",
     "Select an activity to load geographical data into document.": "选择一个活动以将地理数据加载到文档中。",
     "Select option": "选择选项",
@@ -668,6 +689,7 @@
     "Terrain": "地形",
     "Thanks to the statistical cookies provided by ourselves and other companies, we can evaluate the visit on our website and know the sources of traffic. Data we obtain help us understand what visitors like and improve our website. If you reject them, we cannot improve your experience.": "由于我们自己和其他公司提供的统计 cookie，我们可以评估对我们网站的访问并了解流量来源。我们获得的数据有助于我们了解访问者的喜好并改进我们的网站。 如果您拒绝它们，我们将无法改善您的体验。",
     "The MRD method (beginner) is allowed when danger is 3 maximum. Choose another method: MRE or MRP.": "当危险等级最大为3时，允许使用MRD方法（初学者）。选择另一种方法：MRE或MRP。",
+    "The Sophie Picture Contests": "Sophie 摄影比赛",
     "The hazard potential is calculated from the danger level of the avalanche bulletin. It can be fine-tuned by selecting a potential within the danger level’s corresponding range. For example: the avalanche bulletin evokes a danger 3 just after a period in danger 4. We can then indicate a hazard potential of 12 instead of 8.": "潜在危险是根据雪崩公告的危险等级计算出来的。可以通过选择危险等级对应范围内的危险高低进行微调。例如：雪崩公告在危险等级4后立即变为危险等级3。然后我们可以表明潜在危险为12而不是8。",
     "The names of the summits could not be loaded": "无法加载山峰名称",
     "The page you are looking for does not exist or is broken.": "您查找的页面不存在或已损坏。",
@@ -716,7 +738,7 @@
     "Trace": "轨迹",
     "Tracking devices": "追踪设备",
     "Transport & road or PT access": "交通节点",
-    "Try it": "试试",
+    "Tribute to the departed contributors": "缅怀已故的贡献者",
     "Types and styles": "类型和风格",
     "Types of belay and protection used, verifications between climbers, snowpack stability tests, testing of avalanche transceivers, etc.": "所使用的保护方式和保护点类型，登山者之间的互相检查，雪堆稳定性测试，雪崩收发器测试等。",
     "URL": "网址",
@@ -750,7 +772,6 @@
     "Weather & conditions": "天气和条件",
     "Weather forecast (meteoblue)": "天气预报 (meteoblue)",
     "Wet snow: orientation not taken into account": "湿雪：未考虑朝向",
-    "Which summits are around?": "周围有哪些山峰？",
     "Why did you choose this outing? When did you decide to engage. What influenced your decision (holiday time, long journey, hotel/hut bookings, time spent already in preparation, limited possibilities, etc.)?": "您为什么选择这次出行？您何时决定要去。是什么影响了您的决定（假期，长途旅行，酒店/登山小屋预订，准备工作所花费的时间，有限的可能性等）？",
     "Wide and constant": "宽敞且角度不变的雪坡",
     "With the": "使用",

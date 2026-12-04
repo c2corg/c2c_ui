@@ -12,6 +12,7 @@
     "4": {
       "paragliding_ratings": "P4"
     },
+    "%{contests} are in memory of %{sophie}, who represents both all the friends who have died in the mountains (see also %{tribute}) and all those who keep Camptocamp alive.": "%{contests} son en memoria de %{sophie}, que representa a la vez a todos los amigos desaparecidos en la montaña (ver también %{tribute}) y a todos los que dan vida a Camptocamp.",
     "(MRD), you do not have to enter any parameters other than the danger level(s) given by the avalanche bulletin.": "(MRD), no necesitas introducir ningún parámetro aparte del nivel o los niveles de peligro indicados por el boletín de avalanchas.",
     "(MRE), you can enter the sectors of the compass rose that are reported as critical in the avalanche bulletin.": "(MRE), puedes introducir los sectores de la rosa de los vientos que el boletín de avalanchas indica como críticos.",
     "(MRP), you can refine the hazard potential, set group size and any precautionary measures being considered.": "(MRP), puedes afinar el potencial de peligro, establecer el tamaño del grupo y las medidas de precaución que se estén considerando.",
@@ -48,6 +49,7 @@
     "A to Z": "De la A a la Z",
     "A to Z: sort recent first": "De la A a la Z: ordenar los más recientes primero",
     "Above the point": "Por encima del punto",
+    "Above you": "Por encima de ti",
     "Access by public transport": "Acceso en transporte público",
     "Access points": "Puntos de acceso",
     "Accessible by public transport": "Accesible en transporte público",
@@ -143,7 +145,6 @@
     "Associated routes cotations": "Cotaciones de las rutas asociadas",
     "Association": "Asociación",
     "Associations history": "Historia de las asociaciones",
-    "At least 12 characters": "Al menos 12 caracteres",
     "At least one access point in the route do not have a public transport stop within 5km.": "Al menos un punto de acceso de la ruta no dispone de parada de transporte público en un radio de 5 kilómetros.",
     "At least one access point in the waypoint do not have a public transport stop within 5km.": "Al menos un punto de acceso del punto de ruta no tiene una parada de transporte público en un radio de 5 km.",
     "Attempts:": "Intentos:",
@@ -165,6 +166,8 @@
     "Back": "Atrás",
     "Back to code": "Volver al código",
     "Back to edit mode": "Volver al modo de edición",
+    "Back to the compass": "Volver a la brújula",
+    "Back to the map": "Volver al mapa",
     "Back to the top": "Volver arriba",
     "Back with a network, open My drafts (in your account menu) and publish: nothing is sent without you. A new outing form also offers to continue your drafts.": "De vuelta con red, abre Mis borradores (en el menú de tu cuenta) y publica: no se envía nada sin ti. Un nuevo formulario de salida también te propone continuar tus borradores.",
     "Base layer": "Capa base",
@@ -199,6 +202,7 @@
     "Calculate my outbound trip": "Calcular mi viaje de ida",
     "Calculate my return trip": "Calcular mi viaje de regreso",
     "Calculate my trip": "Calcular mi viaje",
+    "Camera refused. Allow it in the settings of the browser, then try again.": "Cámara rechazada. Permítela en los ajustes del navegador y vuelve a intentarlo.",
     "Camptocamp Association": "Asociación Camptocamp",
     "Camptocamp app": "Aplicación Camptocamp",
     "Camptocamp app guide": "Guía de la aplicación Camptocamp",
@@ -242,6 +246,8 @@
     "Comments are disabled.": "Los comentarios están desactivados.",
     "Communication of the individual objectives and expectations, the thoughts and observations during the outing, discussions on new strategies, the way the group conducted itself and divided responsibilities, was the group used to working together, core aspirations, etc.": "Comunicación de los objetivos y expectativas, pensamientos y observaciones durante la salida, discusiones sobre nuevas estrategias, la forma en que el grupo se condujo y dividió las responsabilidades, estaba el grupo acostumbrado a trabajar en conjunto, aspiraciones centrales, etc.",
     "Compare selected versions": "Comparar versiones seleccionadas",
+    "Compass corrected to the left:": "Brújula corregida hacia la izquierda:",
+    "Compass corrected to the right:": "Brújula corregida hacia la derecha:",
     "Compute one for a specific zone from the “Risk” tab": "Calcula uno para una zona específica desde la pestaña «Riesgo»",
     "Compute risk": "Calcular el riesgo",
     "Computer: open camptocamp.org on your phone and follow the steps above.": "Computadora: abre camptocamp.org en tu teléfono y sigue los pasos anteriores.",
@@ -411,6 +417,7 @@
     "Download outings": "Descargar las salidas",
     "Draft saved on this device, not published. Find it in My drafts.": "Borrador guardado en este dispositivo, sin publicar. Lo encontrarás en Mis borradores.",
     "Draft saved on this device. Link its route from My drafts to publish it.": "Borrador guardado en este dispositivo. Vincula su ruta desde Mis borradores para publicarlo.",
+    "Drag to move it. Summits too close together or too far apart? Pinch to fit them.": "Arrastra para moverla. ¿Cumbres demasiado juntas o demasiado separadas? Pellizca para ajustarlas.",
     "Drag to resize the map, double-click to reset": "Arrastra para redimensionar el mapa, haz doble clic para restablecerlo",
     "Draw": {
       "yeti": "Dibujar"
@@ -465,6 +472,12 @@
     "Failures:": "Fallos:",
     "Fauna protection areas": "Zonas de protección de la fauna",
     "Fauna protection site:": "Sector protegido de fauna:",
+    "Faune / Flore": {
+      "Sophie picture context": "Fauna / Flora"
+    },
+    "Faune / Flore / Inclassable": {
+      "Sophie picture context": "Fauna / Flora / Inclasificable"
+    },
     "Favourable situation": "Situación favorable",
     "Favourites": "Favoritos",
     "Favourites saved on this device": "Favoritos guardados en este dispositivo",
@@ -495,7 +508,6 @@
     "Followed users": "Usuarios seguidos",
     "Followed, unless it fails": "Seguido, salvo si falla",
     "Following": "Siguiendo",
-    "For a link redirected to another address: the texts of the documents get the new address, each document a new version in your name (undone from its history). The link is checked again first: only a permanent redirection to a page that answers is used, not a temporary one, nor one to a home or login page.": "Para un enlace redirigido a otra dirección: los textos de los documentos reciben la nueva dirección, cada documento una nueva versión a tu nombre (se puede deshacer desde su historial). Primero se vuelve a verificar el enlace: solo se usa una redirección permanente a una página que responde, no una temporal, ni una a una página de inicio o de inicio de sesión.",
     "For the moderators": "Para los moderadores",
     "For the moderators of the topoguide": "Para los moderadores de la topoguía",
     "Forgot password?": "¿Olvidaste la contraseña?",
@@ -533,7 +545,6 @@
     "Go back to YETI": "Volver a YETI",
     "Go to the previous page": "Ir a la página anterior",
     "Go to website": "Ir al sitio web",
-    "Got it": "Entendido",
     "Greater than maximum value": {
       "$$noContext": "Valor demasiado alto, máximo:",
       "API message": "Valor demasiado alto, máximo:"
@@ -651,6 +662,7 @@
     "Keep the menu open": "Mantener el menú abierto",
     "Kept": "Conservada",
     "Kept on this device, they stay visible to anyone logged out.": "Si los conservas en este dispositivo, quedan visibles para cualquiera que no haya iniciado sesión.",
+    "Kept while you stay around here.": "Se mantiene mientras sigas por aquí.",
     "Know more about SERAC": "Más información sobre SERAC",
     "Language, theme, text size": "Idioma, tema, tamaño del texto",
     "Language, theme, text size, my activities and areas": "Idioma, tema, tamaño del texto, mis actividades y regiones",
@@ -694,6 +706,7 @@
     "Light": "Claro",
     "Limit the number of connections": "Limitar el número de conexiones",
     "Line": "Línea",
+    "Line up the white line with the ridges": "Alinea la línea blanca con las crestas",
     "Lines chunks": "Tramos de línea",
     "Link an account": "Vincular una cuenta",
     "Link copied": "Enlace copiado",
@@ -777,6 +790,9 @@
     },
     "Missing danger level": "Nivel de peligro faltante",
     "Missing method": "Falta el método",
+    "Mobilité douce": {
+      "Sophie picture context": "Movilidad suave"
+    },
     "Moderation": "Moderación",
     "Moderator role required": {
       "API message": "Se requiere rol de moderador"
@@ -909,6 +925,7 @@
     "Nothing else: they hide nothing elsewhere on the site.": "Nada más: no ocultan nada en el resto del sitio.",
     "Number of documents": "Número de documentos",
     "Numbers": "Números",
+    "Off? Drag to line up the white line": "¿Desplazada? Arrastra para alinear la línea blanca",
     "Offline": "Sin conexión",
     "Offline copies of other people on this device": "Copias sin conexión de otras personas en este dispositivo",
     "Offline copy removed. The topo stays in your favourites.": "Copia sin conexión eliminada. El topo sigue en tus favoritos.",
@@ -980,9 +997,6 @@
     "Participants and context": "Participantes y contexto",
     "Pass": "Paso",
     "Password": "Contraseña",
-    "Password must be at least 12 characters long and contain a lowercase letter, an uppercase letter, a digit and a special character": {
-      "API message": "La contraseña debe tener al menos 12 caracteres y contener una letra minúscula, una letra mayúscula, un dígito y un carácter especial"
-    },
     "Password required": "Contraseña requerida",
     "Password too short": {
       "API message": "Contraseña demasiado corta"
@@ -1041,6 +1055,18 @@
     "Printed on": "Impreso el",
     "Printing": "Impresión",
     "Private address": "Dirección privada",
+    "Prix Spécial du Jury": {
+      "Sophie picture context": "Premio especial del jurado"
+    },
+    "Prix de la Meilleure Photo": {
+      "Sophie picture context": "Premio a la mejor foto"
+    },
+    "Prix de la Participation au Topoguide": {
+      "Sophie picture context": "Premio a la participación en la Topoguía"
+    },
+    "Prix du public": {
+      "Sophie picture context": "Premio del público"
+    },
     "Processed from:": "Procesada a partir del:",
     "Professional Reduction Method": "Método de reducción profesional",
     "Progress": {
@@ -1069,6 +1095,7 @@
     "Radius around your position:": "Radio alrededor de tu posición:",
     "Rain-snow limit": "Cota de nieve",
     "Read the app guide": "Lee la guía de la aplicación",
+    "Reading the terrain around you": "Leyendo el terreno a tu alrededor",
     "Ready to publish": "Lista para publicar",
     "Reason of the request": "Motivo de la solicitud",
     "Recent changes": "Cambios recientes",
@@ -1196,7 +1223,7 @@
     "See the analysis of the submitted stories": "Ver el análisis de los relatos enviados",
     "See the introduction again": "Ver la introducción nuevamente",
     "See the latest version": "Ver la última versión",
-    "See the summits and passes around this point, named, and the sun of the day.": "Mira las cumbres y los pasos alrededor de este punto, con sus nombres, y el sol del día.",
+    "See the surroundings with the camera": "Ver los alrededores con la cámara",
     "Seems fine! :)": "¡Parece correcto! :)",
     "Select an activity to load geographical data into document.": "Selecciona una actividad para cargar datos geográficos en el documento.",
     "Select one or more winter routes on the map": "Selecciona una o más rutas invernales en el mapa",
@@ -1320,6 +1347,7 @@
     "The MRD method (beginner) is allowed when danger is 3 maximum. Choose another method: MRE or MRP.": "El método MRD (principiante) está permitido cuando el peligro es 3 como máximo. Elige otro método: MRE o MRP.",
     "The Outings and Routes overlays are temporarily unavailable": "Las superposiciones de Salidas y Rutas no están disponibles temporalmente",
     "The Recent feed: the latest outings and their photos.": "El feed Recientes: las últimas salidas y sus fotos.",
+    "The Sophie Picture Contests": "Los concursos fotográficos Sophie",
     "The account will not be removed. The request is kept, cancelled, and a new one can be made.": "La cuenta no se eliminará. La solicitud se conserva, cancelada, y se puede hacer una nueva.",
     "The action failed for the image:": "La acción ha fallado para la imagen:",
     "The app is installed on this device.": "La aplicación está instalada en este dispositivo.",
@@ -1327,6 +1355,7 @@
     "The broken images could not be loaded.": "No se han podido cargar las imágenes rotas.",
     "The broken links could not be loaded.": "No se han podido cargar los enlaces rotos.",
     "The bulletin could not be loaded": "No se pudo cargar el boletín",
+    "The camera could not be started.": "No se pudo iniciar la cámara.",
     "The change could not be saved.": "No se pudo guardar el cambio.",
     "The closed account (&quot;Compte fermé&quot;), in the topoguide and in the forum.": "La cuenta cerrada (&quot;Compte fermé&quot;), en la topoguía y en el foro.",
     "The current criteria will be retained": "Se mantendrán los criterios actuales.",
@@ -1374,9 +1403,11 @@
     },
     "The merged document comes back with its associations, favourites and the routes it was the main waypoint of. What was changed on the other document since the merge stays with it.": "El documento fusionado vuelve con sus asociaciones, favoritos y las rutas de las que era el punto de ruta principal. Lo que se ha modificado en el otro documento desde la fusión se queda en él.",
     "The merges into it before are listed again:": "Las fusiones anteriores con él vuelven a aparecer en la lista:",
+    "The names come next.": "Los nombres vienen después.",
     "The names of the summits could not be loaded": "No se han podido cargar los nombres de las cimas",
     "The new address cannot be written in a text: change it by hand.": "La nueva dirección no se puede escribir en un texto: cámbiala a mano.",
     "The new address does not answer.": "La nueva dirección no responde.",
+    "The orientation of the device is refused or unknown: the names cannot follow it.": "La orientación del dispositivo está rechazada o es desconocida: los nombres no pueden seguirla.",
     "The orphan images could not be loaded.": "No se han podido cargar las imágenes huérfanas.",
     "The other account of the user: its forum account is found by the API.": "La otra cuenta del usuario: la API encuentra su cuenta del foro.",
     "The outings I took part in": "Las salidas en las que participé",
@@ -1394,7 +1425,6 @@
     "The site is fine, but this page is gone, or replaced by a generic one. Never followed, even of a trusted site, until undone. To correct in the texts.": "El sitio funciona, pero esta página ya no existe o se ha reemplazado por una genérica. Nunca seguido, aunque sea de un sitio de confianza, hasta que se anule. Hay que corregirlo en los textos.",
     "The site is not trusted: its links are not followed by the search engines until checked by hand.": "El sitio no es de confianza: los motores de búsqueda no siguen sus enlaces hasta que se verifican a mano.",
     "The site is trusted: its links are taken as genuine (followed by the search engines), unless one of them is said not to be the right page any more.": "El sitio es de confianza: sus enlaces se consideran auténticos (los siguen los motores de búsqueda), salvo si de uno de ellos se indica que ya no es la página correcta.",
-    "The site redirects the link temporarily only: change it by hand if the new address is right.": "El sitio solo redirige el enlace temporalmente: cámbialo a mano si la nueva dirección es la correcta.",
     "The site refuses the link checker: change the link by hand.": "El sitio rechaza el verificador de enlaces: cambia el enlace a mano.",
     "The slope must be between 0 and 80 deg": "La pendiente debe estar entre 0 y 80 grados",
     "The slope must be between 50 and 3000m high": "La pendiente debe tener entre 50 y 3000 m de altura",
@@ -1411,6 +1441,7 @@
     "The target was merged since into another document: undo that first": {
       "API message": "El destino se ha fusionado después con otro documento: deshaz esa fusión primero"
     },
+    "The terrain around you could not be read": "No se pudo leer el terreno a tu alrededor",
     "The texts of the documents below get the new address. Each document gets a new version in your name.": "Los textos de los documentos siguientes reciben la nueva dirección. Cada documento recibe una nueva versión a tu nombre.",
     "The texts of these documents show it or link to it:": "Los textos de estos documentos lo muestran o enlazan a él:",
     "The title of the page changed completely since the link was first checked, or looks like spam. Not followed. To open: still the right page, or not.": "El título de la página ha cambiado por completo desde la primera verificación del enlace, o parece spam. No seguido. Hay que abrirlo: todavía es la página correcta, o no.",
@@ -1418,6 +1449,7 @@
     "The topoguide at hand: search, map, filters.": "La topoguía al alcance de la mano: búsqueda, mapa y filtros.",
     "The user asks for the anonymization of the account": "El usuario solicita la anonimización de la cuenta",
     "The user asks for the merge with another of their accounts": "El usuario solicita la fusión con otra de sus cuentas",
+    "The waypoints of the route": "Los puntos de paso del itinerario",
     "The “slope traveled frequently” factor is not taken into account by the application, as it is often difficult to ascertain when preparing for an outing.": "La aplicación no tiene en cuenta el factor \"pendiente recorrida con frecuencia\", ya que a menudo es difícil determinarlo al preparar una salida.",
     "Their activity in your feed": "Su actividad en tu feed",
     "Theme": "Tema",
@@ -1429,9 +1461,11 @@
     "They stay in your favourites.": "Siguen en tus favoritos.",
     "This activity has no GPS trace.": "Esta actividad no tiene rastro GPS.",
     "This book cover is the property of its editor and/or author": "La portada de este libro es propiedad de su editor y/o autor",
+    "This browser cannot use the camera.": "Este navegador no puede usar la cámara.",
     "This content is licensed under Creative Commons BY-NC-ND 3.0": "Este contenido está bajo licencia Creative Commons BY-NC-ND 3.0",
     "This content is licensed under Creative Commons BY-SA 3.0": "Este contenido está bajo una licencia Creative Commons BY-SA 3.0",
     "This device": "Este dispositivo",
+    "This device does not tell its orientation.": "Este dispositivo no indica su orientación.",
     "This device is supported by the Petzl Foundation": "Este dispositivo cuenta con el apoyo de la Fundación Petzl",
     "This document has no image yet. Add them from its page (“Add images”), then insert them here.": "Este documento aún no tiene imágenes. Agrégalas desde su página («Agregar imágenes») y luego insértalas aquí.",
     "This document is a draft.": "Este documento es un borrador.",
@@ -1486,6 +1520,8 @@
       "API message": "Este punto de ruta no se puede eliminar porque es el único punto de ruta asociado a algunas rutas."
     },
     "This waypoint is partially accessible by public transport.": "Este punto de ruta es parcialmente accesible en transporte público.",
+    "Tilt corrected downwards:": "Inclinación corregida hacia abajo:",
+    "Tilt corrected upwards:": "Inclinación corregida hacia arriba:",
     "Time": "Hora",
     "Title changed from the image uploader": "Título cambiado desde la subida de imágenes",
     "Title changed from the image viewer": "Título cambiado desde el visor de imágenes",
@@ -1535,13 +1571,14 @@
     "Translate": "Traducir",
     "Transport & road or PT access": "Acceso por carretera/transporte público",
     "Trend": "Tendencia",
+    "Tribute to the departed contributors": "Homenaje a los colaboradores desaparecidos",
     "Tricky sections": "Secciones complicadas",
     "Triggered avalanches": "Aludes provocados",
     "Trust this site": "Confiar en este sitio",
     "Trusted site": "Sitio de confianza",
     "Try again": "Intentar otra vez",
     "Try again later or": "Vuelve a intentarlo más tarde o",
-    "Try it": "Probar",
+    "Turn on the rotation of the screen, or hold your phone upright": "Activa la rotación de la pantalla, o sujeta el teléfono en vertical",
     "Type": "Tipo",
     "Types and styles": "Tipos y estilos",
     "Types of belay and protection used, verifications between climbers, snowpack stability tests, testing of avalanche transceivers, etc.": "Tipos de aseguramiento y protección utilizados, verificaciones entre escaladores, pruebas de estabilidad del manto de nieve, pruebas de transceptores de aludes, etc.",
@@ -1596,6 +1633,7 @@
     "Visible layer": "Capa visible",
     "Visible on map": "Visible en el mapa",
     "Waiting": "En espera",
+    "Waiting for the orientation of the device": "Esperando la orientación del dispositivo",
     "Want to contribute financially (hosting, developing...)? Donate!": "¿Quieres contribuir económicamente (alojamiento, desarrollo...)? ¡Dona!",
     "Want to join us? Or donate?": "¿Quieres unirte a nosotros? ¿O donar?",
     "Want to take part or get involved? Join us!": "¿Quieres participar o involucrarte? ¡Únete a nosotros!",
@@ -1621,7 +1659,6 @@
     "What the app gives you": "Lo que ofrece la aplicación",
     "What they are used for": "Para qué sirven",
     "When the user asked for it": "Fecha de la solicitud del usuario",
-    "Which summits are around?": "¿Qué cumbres hay alrededor?",
     "Why did you choose this outing? When did you decide to engage. What influenced your decision (holiday time, long journey, hotel/hut bookings, time spent already in preparation, limited possibilities, etc.)?": "¿Por qué elegiste esta salida? ¿Cuándo decidiste comprometerte? ¿Qué influyó en tu decisión (tiempo de vacaciones, viaje largo, reservas de hotel/refugio, tiempo dedicado a la preparación, posibilidades limitadas, etc.)?",
     "Why install it?": "¿Por qué instalarla?",
     "Wide and constant": "Amplio y regular",

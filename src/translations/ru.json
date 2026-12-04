@@ -12,6 +12,7 @@
     "4": {
       "paragliding_ratings": "P4"
     },
+    "%{contests} are in memory of %{sophie}, who represents both all the friends who have died in the mountains (see also %{tribute}) and all those who keep Camptocamp alive.": "%{contests} проводятся в память о %{sophie}, которая олицетворяет одновременно всех друзей, погибших в горах (см. также %{tribute}), и всех, кто поддерживает жизнь Camptocamp.",
     "(MRD), you do not have to enter any parameters other than the danger level(s) given by the avalanche bulletin.": "(MRD), Вы должны ввести только уровень/уровни опасности из лавинной сводки",
     "(MRE), you can enter the sectors of the compass rose that are reported as critical in the avalanche bulletin.": "(MRE), Вы должны ввести сектора розы направлений критических согласно лавинной сводке",
     "(MRP), you can refine the hazard potential, set group size and any precautionary measures being considered.": "(MRP), Вы можете уточнить уровени потенциальной опасности с учетом размера группы и принятых предосторожностей",
@@ -211,6 +212,12 @@
     "Expand": "Развернуть ",
     "Export to CSV": "Экспортировать в CSV",
     "Fauna protection areas": "Зоны заповедника",
+    "Faune / Flore": {
+      "Sophie picture context": "Фауна / Флора"
+    },
+    "Faune / Flore / Inclassable": {
+      "Sophie picture context": "Фауна / Флора / Разное"
+    },
     "Feel free to edit it.": "Отредактировать",
     "Filter on map extent": "Ограничить поиск видимой картой",
     "Filter results": "Фильтровать результаты",
@@ -225,7 +232,6 @@
     "General information": "общая информация",
     "Geolocation": "Геолокация",
     "Go back to YETI": "Вернуться к YETI",
-    "Got it": "Понятно",
     "Group": "Группа",
     "Had a timetable for the route been foreseen? Did you maintain the schedule? Was time a factor in causing the incident?": "Был ли составлен график? Выдерживался ли он? Было ли время фактором влияющим на происшествия?",
     "Has this experience changed your habits? Describe the lessons you have learned from this experience": "Изменило ли это событие ваши привычки? Какие уроки вы извлекли из него?",
@@ -256,6 +262,7 @@
     "Image could not be processed": "Изображение не может быт обработано",
     "Image count": "Количество изображений",
     "Improve our understanding of risks": "Улучшить наше понимание рисков",
+    "In progress": "В процессе",
     "Incidents and accidents": "Происшествия и несчастные случаи",
     "Information about the terrain, like elevations, lengths...": "Данные о местности, такие как высоты, протяженность",
     "Information on the location of the incident. Mark the location on the map above, even if you cannot do very accurately, (in which case give more details here). After completing the report, you can associate it to a route, a climbing site or an outing.": "Информация о месте происшествия. Укажите место на карте ниже, даже если вы не можете сделать это точно (в этом случае дайте больше деталей). После заполнения отчета вы сможете привязать его к маршруту, сайту или выходу.",
@@ -301,6 +308,9 @@
     "Methods": "Способы",
     "Misc data about the waypoint": "Различные данные о путевых точках",
     "Miscs": "Разное",
+    "Mobilité douce": {
+      "Sophie picture context": "Экологичный транспорт"
+    },
     "Modified the": {
       "modification date": "Изменён"
     },
@@ -389,6 +399,18 @@
     "Precise location of the event.": "Точная локализация события",
     "Press enter to select": "Нажмите \"Ввод\" чтобы выбрать",
     "Preview": "Предпросмотр",
+    "Prix Spécial du Jury": {
+      "Sophie picture context": "Специальный приз жюри"
+    },
+    "Prix de la Meilleure Photo": {
+      "Sophie picture context": "Приз за лучшую фотографию"
+    },
+    "Prix de la Participation au Topoguide": {
+      "Sophie picture context": "Приз за вклад в путеводитель"
+    },
+    "Prix du public": {
+      "Sophie picture context": "Приз зрителей"
+    },
     "Professional Reduction Method": "метод для профессионалов",
     "Progress": {
       "Map controls": "Прогресс"
@@ -411,7 +433,6 @@
     "See from here": "Смотреть отсюда",
     "See from my position": "Вид с моего местоположения",
     "See more results": "Показать больше результатов",
-    "See the summits and passes around this point, named, and the sun of the day.": "Вершины и перевалы вокруг этой точки с их названиями, а также путь солнца в течение дня.",
     "Service is inactive right now": "Сервис временно недоступен",
     "Settings": "настройки",
     "Show on the map": "Показать на карте",
@@ -423,6 +444,7 @@
     "Statistics": "Статистика",
     "Summit": "Вершина",
     "Target:": "Сохраняемый документ",
+    "The Sophie Picture Contests": "Фотоконкурсы имени Софи",
     "The names of the summits could not be loaded": "Не удалось загрузить названия вершин",
     "The page you are looking for does not exist or is broken.": "Запрашиваемая вами страница отсутствует или не работает",
     "The panorama could not be computed": "Не удалось вычислить панораму",
@@ -442,9 +464,19 @@
       "Map Controls": "Полноэкранная мода"
     },
     "Toggle fullscreen": "Переключиться в полноэкранный режим",
+    "Topoguide": {
+      "$$noContext": "Путеводитель",
+      "Sophie picture context": "Путеводитель"
+    },
+    "Topoguide - prix du jury": {
+      "Sophie picture context": "Путеводитель - приз жюри"
+    },
+    "Topoguide - prix du public": {
+      "Sophie picture context": "Путеводитель - приз зрителей"
+    },
     "Trace": "Линия маршрута",
     "Transport & road or PT access": "Проезд на автомобиле или общественном транспортею",
-    "Try it": "Попробовать",
+    "Tribute to the departed contributors": "Памяти ушедших участников",
     "Types and styles": "Типы и стили",
     "URL": "ссылка",
     "Unblock account": "Разблокировать этого пользователя",
@@ -463,7 +495,6 @@
     "Weather & conditions": "Метеоусловия",
     "Weather forecast (meteoblue)": "Прогноз погоды ( источник meteoblue)",
     "Wet snow: orientation not taken into account": "Мокрый снег: ориентация не принимается во внимание",
-    "Which summits are around?": "Какие вершины вокруг?",
     "With the": "С",
     "Without c2c account": "Участники без аккаунта с2с",
     "You are using a custom sort": "Вы можете выбрать ключ для сортировки",
