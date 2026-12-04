@@ -20,6 +20,7 @@
     "(forecast)": "(Vorhersage)",
     "(north)": "(Nord)",
     "(south)": "(Süd)",
+    "(temporary redirection)": "(vorübergehende Weiterleitung)",
     ", an association dedicated to improving and sharing knowledge about avalanches.": ", ein Verein, der sich der Verbesserung und dem Austausch von Wissen über Lawinen widmet.",
     "0 °C isotherm": "Nullgradgrenze",
     "1 or 2 complications (steeper or narrow section...)": "1 oder 2 Schwierigkeiten (steile oder enge Passage …)",
@@ -184,6 +185,7 @@
     "Associated routes cotations": "Schwierigkeitsgrade der verbundenen Routen",
     "Association": "Verein Camptocamp",
     "Associations history": "Geschichte der Verbindungen",
+    "At least 12 characters": "Mindestens 12 Zeichen",
     "At least one access point in the route do not have a public transport stop within 5km.": "Mindestens ein Zugangspunkt der Route hat keine Haltestelle öffentlicher Verkehrsmittel im Umkreis von 5 km.",
     "At least one access point in the waypoint do not have a public transport stop within 5km.": "Mindestens ein Zugangspunkt des Wegpunkts hat keine Haltestelle öffentlicher Verkehrsmittel im Umkreis von 5 km.",
     "Attempts:": "Versuche:",
@@ -547,6 +549,7 @@
     "Followed users": "Gefolgte Benutzer",
     "Followed, unless it fails": "Verfolgt, außer bei Fehlschlag",
     "Following": "Folgend",
+    "For a link redirected to another address: the texts of the documents get the new address, each document a new version in your name (undone from its history). The link is checked again first: only a redirection to a page that answers is used, not one to a home or login page. A temporary redirection is used once you confirm the new address is the right one.": "Für einen Link, der zu einer anderen Adresse weitergeleitet wird: Die Texte der Dokumente erhalten die neue Adresse, jedes Dokument eine neue Version in Ihrem Namen (über seine Versionsgeschichte rückgängig zu machen). Der Link wird zuerst erneut geprüft: Nur eine Weiterleitung zu einer Seite, die antwortet, wird verwendet, nicht zu einer Start- oder Anmeldeseite. Eine vorübergehende Weiterleitung wird erst verwendet, wenn Sie bestätigen, dass die neue Adresse die richtige ist.",
     "For the moderators": "Für die Moderatoren",
     "For the moderators of the topoguide": "Für die Moderatoren des Tourenportals",
     "Forgot password?": "Passwort vergessen?",
@@ -1044,6 +1047,9 @@
     "Participants and context": "Teilnehmer und Kontext",
     "Pass": "Hochpass",
     "Password": "Passwort",
+    "Password must be at least 12 characters long and contain a lowercase letter, an uppercase letter, a digit and a special character": {
+      "API message": "Das Passwort muss mindestens 12 Zeichen lang sein und einen Kleinbuchstaben, einen Großbuchstaben, eine Ziffer und ein Sonderzeichen enthalten"
+    },
     "Password required": "Passwort erforderlich",
     "Password too short": {
       "API message": "Passwort zu kurz"
@@ -1471,6 +1477,7 @@
     "The site is fine, but this page is gone, or replaced by a generic one. Never followed, even of a trusted site, until undone. To correct in the texts.": "Die Website funktioniert, aber diese Seite existiert nicht mehr oder wurde durch eine allgemeine Seite ersetzt. Nie verfolgt, auch nicht bei einer vertrauenswürdigen Website, bis dies rückgängig gemacht wird. In den Texten zu korrigieren.",
     "The site is not trusted: its links are not followed by the search engines until checked by hand.": "Die Website ist nicht vertrauenswürdig: Ihre Links werden von Suchmaschinen erst dann verfolgt, wenn sie manuell überprüft wurden.",
     "The site is trusted: its links are taken as genuine (followed by the search engines), unless one of them is said not to be the right page any more.": "Die Website ist vertrauenswürdig: Ihre Links gelten als echt (und werden von Suchmaschinen verfolgt), es sei denn, bei einem dieser Links wird angegeben, dass er nicht mehr zur richtigen Seite führt.",
+    "The site redirects this link temporarily only: open the new address and replace only if it is the right page.": "Die Website leitet diesen Link nur vorübergehend weiter: Öffnen Sie die neue Adresse und ersetzen Sie nur, wenn es die richtige Seite ist.",
     "The site refuses the link checker: change the link by hand.": "Die Website blockiert den Link-Checker: Ändern Sie den Link manuell.",
     "The slope must be between 0 and 80 deg": "Die Steigung muss zwischen 0 und 80 Grad liegen",
     "The slope must be between 50 and 3000m high": "Die Höhe des Hanges muss zwischen 50 und 3000 m betragen",
@@ -1544,6 +1551,7 @@
     "This outing is no longer waiting: it was published or removed meanwhile. Your changes are not saved: copy them before leaving the page.": "Dieser Tourenbericht wartet nicht mehr: Er wurde inzwischen veröffentlicht oder entfernt. Ihre Änderungen wurden nicht gespeichert: Kopieren Sie sie, bevor Sie die Seite verlassen.",
     "This outing may be published already: a send of it got no answer. Your changes are kept in the draft: check on Camptocamp, then decide from My drafts.": "Diese Tour wurde möglicherweise bereits veröffentlicht: Auf einen Sendeversuch kam keine Antwort. Ihre Änderungen bleiben im Entwurf erhalten. Überprüfen Sie den Status auf Camptocamp und entscheiden Sie anschließend unter „Meine Entwürfe“, wie Sie weiter vorgehen möchten.",
     "This page is reserved to the moderators.": "Diese Seite ist den Moderatoren vorbehalten.",
+    "This password appears in data breaches: better choose another one.": "Dieses Passwort kommt in Datenlecks vor: Wählen Sie besser ein anderes.",
     "This password reset link is no longer valid": "Dieser Link zum Zurücksetzen des Passworts ist nicht mehr gültig",
     "This photo is already on this page": "Dieses Foto ist bereits auf dieser Seite",
     "This picture depicts a book cover. It is the property of its editor and/or author. It is presented here only for illustration purposes.": "Dieses Bild zeigt ein Buchcover. Es ist Eigentum des Herausgebers und/oder des Autors. Es wird hier nur zwecks Veranschaulichung vorgestellt.",
