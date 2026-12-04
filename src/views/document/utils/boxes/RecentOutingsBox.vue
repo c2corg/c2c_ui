@@ -12,6 +12,15 @@
       <pretty-outing-link :outing="outing" />
     </div>
 
+    <!-- the outings of the partner sites close to a route or a waypoint (not on camptocamp.org yet) -->
+    <div v-if="partnerOutings.length" class="partner-outings" data-test="partner-outings">
+      <p class="partner-outings-title has-text-grey">{{ $gettext('nearby, from other sites') }}</p>
+      <div v-for="outing of partnerOutings" :key="outing.id">
+        <pretty-partner-outing-link :outing="outing" />
+      </div>
+    </div>
+
+    <!-- the buttons end the box, under the outings close by -->
     <div
       v-if="(!hideSeeAllResultsButton && outings.length) || showAddOutingButton"
       class="has-text-centered add-section"
@@ -26,14 +35,6 @@
       <add-link v-if="showAddOutingButton" document-type="outing" :query="addOutingQuery" class="button is-primary">
         <span v-translate v-if="outings.length === 0">Add the first outing</span>
       </add-link>
-    </div>
-
-    <!-- the outings of the partner sites close to a route or a waypoint (not on camptocamp.org yet) -->
-    <div v-if="partnerOutings.length" class="partner-outings" data-test="partner-outings">
-      <p class="partner-outings-title has-text-grey">{{ $gettext('nearby, from other sites') }}</p>
-      <div v-for="outing of partnerOutings" :key="outing.id">
-        <pretty-partner-outing-link :outing="outing" />
-      </div>
     </div>
   </div>
 </template>

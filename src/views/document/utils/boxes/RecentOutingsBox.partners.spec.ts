@@ -115,8 +115,9 @@ describe('RecentOutingsBox, the partner outings', () => {
     expect(titles[0]).toContain('At the summit');
     expect(titles[1]).toContain('Below');
     expect(wrapper.html().indexOf('c2c-outing')).toBeLessThan(wrapper.html().indexOf('partner-outings-title'));
-    // no button for them
+    // no button for them, and the buttons of the box at its bottom
     expect(wrapper.findAll('.partner-outings .button')).toHaveLength(0);
+    expect(wrapper.html().indexOf('data-test="partner-outings"')).toBeLessThan(wrapper.html().indexOf('add-section'));
   });
 
   it('shows the box for partner outings alone, and asks those of the activities of a route', async () => {
