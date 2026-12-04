@@ -11,6 +11,7 @@ vi.mock('@/js/apis/c2c', () => ({
 }));
 
 const getHistory = vi.mocked(c2c.association.getHistory);
+const gettext = vi.fn((text: string) => text);
 
 // documentId of the contest article of each year
 const ARTICLE_2024 = 1590020;
@@ -48,7 +49,7 @@ const mountView = async (path: string) => {
       plugins: [router],
       config: {
         globalProperties: {
-          $gettext: (text: string) => text,
+          $gettext: gettext,
           $documentUtils: { getDocumentTitle: () => 'title' },
         } as never,
       },
@@ -99,10 +100,23 @@ describe('SophiePictureContestView', () => {
     expect(active.map((card) => card.text())).toEqual(['2025']);
     expect(active[0].find('img').attributes('data-id')).toBe('1820998');
 
-    const pending = wrapper.findAll('.year-card.is-pending');
-    expect(pending.map((card) => card.find('.year-card-year').text())).toEqual(['2026']);
-    expect(pending[0].find('img').exists()).toBe(false);
-    expect(pending[0].find('.year-card-pending-label').text()).toBe('In progress');
+    // the results of 2026 are out: its card shows the winning picture of the first category
+    const last = cards[cards.length - 1];
+    expect(last.text()).toBe('2026');
+    expect(last.find('img').attributes('data-id')).toBe('1962919');
+    expect(wrapper.findAll('.year-card.is-pending')).toHaveLength(0);
+  });
+
+  it('shows the 2026 winners', async () => {
+    const { wrapper } = await mountView('/sophie-picture-contest/2026');
+
+    expect(wrapper.findAll('.winner-image').map((image) => image.attributes('data-id'))).toEqual([
+      '1962919',
+      '1961869',
+      '1961803',
+      '1961372',
+      '1951236',
+    ]);
   });
 
   it('has a title without link, and the introduction of the article with its links', async () => {
@@ -150,6 +164,13 @@ describe('SophiePictureContestView', () => {
 
     expect(wrapper.findAll('.card-image')).toHaveLength(1);
     expect(answers.filter((a) => a.documentId === ARTICLE_2024)).toHaveLength(1);
+  });
+
+  it('translates the categories with their context, where their translations are', async () => {
+    await mountView('/sophie-picture-contest/2026');
+
+    expect(gettext).toHaveBeenCalledWith('Mobilité douce', 'Sophie picture context');
+    expect(gettext).not.toHaveBeenCalledWith('Mobilité douce');
   });
 
   it('shows each winner of a year, an image winning two prizes twice', async () => {
