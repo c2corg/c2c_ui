@@ -1,15 +1,23 @@
 // Outings as GET /partner-outings answers them, for the specs of the page.
 import type { PartnerOuting, PartnerSourceHealth, PartnerTrack } from '@/js/apis/partner-outings-service';
 
-export const partnerOuting = (overrides: Partial<PartnerOuting> = {}): PartnerOuting => ({
+// a partner outing is one day: date_start and date_end follow `date`, unless given
+export const partnerOuting = (overrides: Partial<PartnerOuting> = {}): PartnerOuting => {
+  const date = overrides.date ?? '2026-02-14';
+  return oneOuting({ date, date_start: date, date_end: date, ...overrides });
+};
+
+const oneOuting = (overrides: Partial<PartnerOuting>): PartnerOuting => ({
+  type: 'o',
   id: 'gulliver:1',
   source: 'gulliver',
-  document_id: null,
   url: 'https://gulliver.it/gita/1/',
   title: 'Monte Rosa',
   lang: 'it',
   date: '2026-02-14',
-  author: { name: 'Marco', url: null },
+  date_start: '2026-02-14',
+  date_end: '2026-02-14',
+  author: { name: 'Marco' },
   activities: ['skitouring'],
   source_activity: null,
   rating: { ski_rating_min: null, ski_rating_max: null, raw: 'BS', system: 'cai' },
@@ -34,7 +42,7 @@ export const c2cOuting = (overrides: Partial<PartnerOuting> = {}): PartnerOuting
     url: null,
     title: 'Pointe de Chalune',
     lang: 'fr',
-    author: { name: 'Alice', url: null },
+    author: { user_id: 5, name: 'Alice' },
     rating: { ski_rating_min: '2.1', ski_rating_max: '3.2', raw: null, system: 'c2c_ski' },
     areas: [{ document_id: 3, area_type: 'admin_limits', title: 'Haute-Savoie' }],
     credit: { site: 'camptocamp.org', site_url: 'https://www.camptocamp.org' },

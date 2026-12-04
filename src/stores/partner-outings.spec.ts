@@ -337,7 +337,7 @@ describe('partner outings store', () => {
           titled('skitour:1', "Pic de l'Étendard par le glacier"),
           titled('skitour:2', 'Pointe de Chalune'),
           titled('gulliver:3', 'Monte Rosa', { areas: [{ document_id: 1, area_type: 'range', title: 'Étendard' }] }),
-          titled('gulliver:4', 'Canalone', { author: { name: 'Etienne', url: null }, region: 'Valle Etendard' }),
+          titled('gulliver:4', 'Canalone', { author: { name: 'Etienne' }, region: 'Valle Etendard' }),
         ])
       );
       const store = usePartnerOutingsStore();

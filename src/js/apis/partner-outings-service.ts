@@ -1,5 +1,7 @@
 import axios, { type AxiosInstance } from 'axios';
 
+import { asDocument } from './partner-outings-adapter';
+
 import config from '@/js/config';
 import { fromLonLat } from '@/js/geo/projection';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
@@ -22,20 +24,27 @@ export type PartnerOutingSnow = {
   top_cm?: number | null;
 };
 
+// An item of GET /partner-outings: shaped as a c2c outing where the fields are the same (type, document_id, title,
+// date_start, date_end, author, activities, geometry), the fields of the lists besides
 export type PartnerOuting = {
+  // an outing
+  type: 'o';
   // '<source>:<id on the source>', 'c2c:<document_id>' for the outings of c2c
   id: string;
   // name of a source of the registry, or 'c2c'
   source: string;
-  // set for the outings of c2c only
-  document_id: number | null;
+  // the outings of c2c only: a partner outing is no document
+  document_id?: number;
   // the page on the partner site; null for the outings of c2c (the UI routes to the outing)
   url: string | null;
   title: string;
   lang: string | null;
-  // YYYY-MM-DD
+  // YYYY-MM-DD: the last day (date_end), by which the lists group the outings
   date: string;
-  author: { name: string | null; url: string | null } | null;
+  date_start: string;
+  date_end: string;
+  // a c2c user for the outings of c2c; a name on its site for a partner outing
+  author: { name: string; user_id?: number } | null;
   activities: string[];
   // the activity as the source names it, when it maps to none of ours
   source_activity: string | null;
@@ -112,27 +121,7 @@ export type PartnerOutingsQuery = {
 };
 
 export { isOtherSite } from '@/js/partner-sources';
-
-/**
- * A partner outing as a document of the site, for the maps (C2cMap.vue): its point (GeoJSON in EPSG:3857, as the
- * documents) and how precise it is, its title, date and activities. A c2c outing of the answer keeps its document_id:
- * it is drawn and opened as the other c2c outings. The rest of the answer (author, rating, credit...) is for the
- * lists.
- */
-export function toDocument(outing: PartnerOuting): C2cDocument {
-  return {
-    type: 'o',
-    ...(outing.document_id !== null ? { document_id: outing.document_id } : {}),
-    id: outing.id,
-    source: outing.source,
-    url: outing.url,
-    title: outing.title,
-    date_start: outing.date,
-    date_end: outing.date,
-    activities: outing.activities as C2cDocument['activities'],
-    geometry: outing.geometry ? { geom: outing.geometry.geom, quality: outing.geometry.quality } : null,
-  };
-}
+export { asDocument } from './partner-outings-adapter';
 
 /**
  * The track of a partner outing as a line of the same document (same id: under the pointer, it is the outing). The
@@ -144,7 +133,7 @@ export function trackDocument(outing: PartnerOuting, track: PartnerTrack): C2cDo
     track.geometry.type === 'LineString'
       ? { type: 'LineString', coordinates: toMercator(track.geometry.coordinates) }
       : { type: 'MultiLineString', coordinates: track.geometry.coordinates.map(toMercator) };
-  return { ...toDocument(outing), geometry: { geom_detail: JSON.stringify(geometry) } };
+  return { ...asDocument(outing), geometry: { geom_detail: JSON.stringify(geometry) } };
 }
 
 class PartnerOutingsService {

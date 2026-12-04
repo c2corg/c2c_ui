@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import service, { isOtherSite, type PartnerOutingsAnswer, toDocument, trackDocument } from './partner-outings-service';
+import service, { asDocument, isOtherSite, type PartnerOutingsAnswer, trackDocument } from './partner-outings-service';
 
 import { fromLonLat } from '@/js/geo/projection';
 import { c2cOuting, geometry, partnerOuting, track } from '@/views/portals/metaskirando/fixtures';
@@ -96,30 +96,21 @@ describe('partner outings service', () => {
 });
 
 describe('partner outings as documents', () => {
-  it('keeps what a map draws: the point and its precision, the title, the site and its page', () => {
-    const document = toDocument(partnerOuting({ geometry: geometry('summit') }));
-    expect(document).toEqual({
-      type: 'o',
-      id: 'gulliver:1',
-      source: 'gulliver',
-      url: 'https://gulliver.it/gita/1/',
-      title: 'Monte Rosa',
-      date_start: '2026-02-14',
-      date_end: '2026-02-14',
-      activities: ['skitouring'],
-      geometry: { geom: geometry().geom, quality: 'summit' },
-    });
+  it('are documents as the API gives them: an outing, with its point and site', () => {
+    const outing = partnerOuting({ geometry: geometry('summit') });
+    const document = asDocument(outing);
+    // the same object: the adapter only types it
+    expect(document).toBe(outing);
+    expect(document).toMatchObject({ type: 'o', id: 'gulliver:1', source: 'gulliver', title: 'Monte Rosa' });
+    expect(document.document_id).toBeUndefined();
     expect(isOtherSite(document)).toBe(true);
-    // its title as the documents without locales have it
-    expect(document.locales).toBeUndefined();
   });
 
-  it('keeps the document_id of a c2c outing, which is not of another site', () => {
-    const document = toDocument(c2cOuting());
+  it('keeps a c2c outing of the answer a c2c document', () => {
+    const document = asDocument(c2cOuting());
     expect(document.document_id).toBe(77);
     expect(isOtherSite(document)).toBe(false);
     expect(isOtherSite({ type: 'o', document_id: 1 })).toBe(false);
-    expect(toDocument(partnerOuting()).geometry).toBeNull();
   });
 
   it('gives the track as the line of the same outing, in EPSG:3857', () => {

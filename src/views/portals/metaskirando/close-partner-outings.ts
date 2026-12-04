@@ -147,7 +147,7 @@ export function closeOutings(
     if (result.length >= max) {
       break;
     }
-    if (outing.source === 'c2c' && (outing.document_id === null || exclude.includes(outing.document_id))) {
+    if (outing.source === 'c2c' && (outing.document_id === undefined || exclude.includes(outing.document_id))) {
       continue;
     }
     if (!outing.geometry || FAR_QUALITIES.includes(outing.geometry.quality)) {

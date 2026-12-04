@@ -283,7 +283,7 @@ test('the extent of the map filters the outings, and the URL follows', async ({ 
 type Item = Located & {
   steep: boolean | null;
   author: { name: string | null } | null;
-  document_id: number | null;
+  document_id?: number;
   date: string;
 };
 
