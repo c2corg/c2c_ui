@@ -117,7 +117,8 @@ export default class ModeratorService {
   /*
    * The links to other sites of collaborative documents, as checked: by default the ones that need a look (gone,
    * dead, failing, parked, suspect, offsite); `reviewed`: those reviewed genuine or of a trusted host instead;
-   * `hand`: those of the sites the checker cannot read, to check by hand
+   * `hand`: those of the sites the checker cannot read, to check by hand; `newLinks`: those added lately by
+   * contributors and not reviewed, the last added first
    */
   getExternalLinks(
     offset = 0,
@@ -128,7 +129,15 @@ export default class ModeratorService {
       reviewed,
       q,
       hand,
-    }: { statuses?: ExternalLinkFilter[]; host?: string; reviewed?: boolean; q?: string; hand?: boolean } = {}
+      newLinks,
+    }: {
+      statuses?: ExternalLinkFilter[];
+      host?: string;
+      reviewed?: boolean;
+      q?: string;
+      hand?: boolean;
+      newLinks?: boolean;
+    } = {}
   ) {
     return this.api.getValidated('/documents/external-links', externalLinksPage, {
       params: {
@@ -141,6 +150,8 @@ export default class ModeratorService {
         q: q || undefined,
         // the links of the sites the checker cannot read, to check by hand (whatever their status)
         hand: hand || undefined,
+        // the links added in the last 30 days by contributors, not reviewed (whatever their status)
+        new: newLinks || undefined,
       },
     });
   }
