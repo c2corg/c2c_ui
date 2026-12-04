@@ -3,7 +3,14 @@
     <canvas ref="canvas" class="schuss-canvas" :aria-label="$gettext('Ski slope')" />
     <div class="schuss-hud">
       <b>{{ score }}</b>
-      <button type="button" class="schuss-pause" :aria-label="$gettext('Pause')" @click="togglePause">II</button>
+      <!-- drawn in CSS: the pixel font has no good pause or play glyph -->
+      <button
+        type="button"
+        class="schuss-pause"
+        :class="{ 'is-paused': screen === 'paused' }"
+        :aria-label="screen === 'paused' ? $gettext('Resume') : $gettext('Pause')"
+        @click="togglePause"
+      />
     </div>
     <div
       v-for="popup of popups"
@@ -248,6 +255,7 @@ onBeforeUnmount(() => {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
+  z-index: 1;
   pointer-events: none;
   color: #10223d;
   text-shadow: 2px 2px 0 #fff;
@@ -259,6 +267,7 @@ onBeforeUnmount(() => {
 }
 
 .schuss-pause {
+  position: relative;
   pointer-events: auto;
   width: 44px;
   height: 44px;
@@ -268,6 +277,20 @@ onBeforeUnmount(() => {
   font: inherit;
   box-shadow: 3px 3px 0 #10223d;
   cursor: pointer;
+}
+
+/* two bars, or a play triangle when paused */
+.schuss-pause::before {
+  content: '';
+  position: absolute;
+  inset: 11px 12px;
+  background: linear-gradient(to right, #10223d 35%, transparent 35% 65%, #10223d 65%);
+}
+
+.schuss-pause.is-paused::before {
+  inset: 10px 11px 10px 13px;
+  background: #10223d;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
 
 .schuss-popup {

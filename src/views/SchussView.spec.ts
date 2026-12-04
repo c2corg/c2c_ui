@@ -88,9 +88,13 @@ describe('SchussView', () => {
 
     await wrapper.find('.schuss-pause').trigger('click');
     expect(wrapper.find('h2').text()).toBe('Paused');
+    // the button turns to play
+    expect(wrapper.find('.schuss-pause').classes()).toContain('is-paused');
+    expect(wrapper.find('.schuss-pause').attributes('aria-label')).toBe('Resume');
     await wrapper.find('.schuss-button').trigger('click');
     expect(fake.resume).toHaveBeenCalledOnce();
     expect(wrapper.find('.schuss-overlay').exists()).toBe(false);
+    expect(wrapper.find('.schuss-pause').attributes('aria-label')).toBe('Pause');
 
     vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
     document.dispatchEvent(new Event('visibilitychange'));
