@@ -120,8 +120,7 @@ function fitsLength(field: Field, text: string) {
  * as a space: a link written by hand can keep the "+" of its times (2026-10-24T09:00:00+02:00)
  */
 export function trackFromHash(hash: string | undefined): string | null {
-  const parameter = (hash ?? '')
-    .replace(/^#/, '')
+  const parameter = pageFragment(hash ?? '')
     .split('&')
     .find((part) => part.startsWith('geom='));
   if (parameter === undefined) {
@@ -134,6 +133,16 @@ export function trackFromHash(hash: string | undefined): string | null {
     // a "%" not followed by two hexadecimal digits
     return null;
   }
+}
+
+// The fragment of the page, without its "#": in hash history (the GitHub Pages build), the address bar's fragment
+// holds the route first, the page's fragment after a second "#" (#/outings/add/fr?date_start=…#geom=…)
+function pageFragment(hash: string) {
+  if (!hash.startsWith('#/')) {
+    return hash.replace(/^#/, '');
+  }
+  const index = hash.indexOf('#', 1);
+  return index < 0 ? '' : hash.slice(index + 1);
 }
 
 // The track of a form opened logged out waits in the tab's storage, not in the url of the sign-in (?redirect=): on
@@ -176,7 +185,7 @@ export function setTrackAside(fullPath: string, storage = tabStorage()): string 
 
 /** The track set aside for the id of this fragment (#track=<id>), or null; another one is forgotten */
 export function takeTrackSetAside(hash: string, storage = tabStorage()): string | null {
-  const id = new URLSearchParams(hash.replace(/^#/, '')).get('track');
+  const id = new URLSearchParams(pageFragment(hash)).get('track');
   let aside: Partial<TrackAside> | null;
   try {
     aside = JSON.parse(storage?.getItem(TRACK_ASIDE_KEY) ?? 'null');

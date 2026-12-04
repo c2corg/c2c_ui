@@ -133,6 +133,16 @@ describe('trackFromHash', () => {
     expect(trackFromHash(`#geom=${encodeURIComponent(gpx).replaceAll('%2B', '+')}`)).toBe(gpx);
   });
 
+  it('reads the fragment of the page after the route in hash history (the GitHub Pages build)', () => {
+    const gpx = '<gpx><name>Col &amp; pointe</name></gpx>';
+
+    expect(trackFromHash(`#/outings/add/fr?date_start=2026-10-24&lang=fr#geom=${encodeURIComponent(gpx)}`)).toBe(gpx);
+    expect(trackFromHash('#/outings/add/fr?geom=x')).toBeNull();
+    const redirect = setTrackAside(`/outings/add/fr?date_start=2026-10-24#geom=${encodeURIComponent(gpx)}`);
+    expect(takeTrackSetAside(`#${redirect}`)).toBe(gpx);
+    window.sessionStorage.clear();
+  });
+
   it('finds the track among other parameters of the fragment', () => {
     expect(trackFromHash('#lang=fr&geom=%7B%7D&zoom=3')).toBe('{}');
   });
