@@ -5,6 +5,7 @@ import {
   fitsDuration,
   formatDuration,
   formatMinutes,
+  maxSearchDate,
   parseQueryValue,
   todayInFrance,
   toQueryValue,
@@ -53,6 +54,15 @@ describe('itinevert search', () => {
   it('gives the day in France', () => {
     // 23:30 UTC is already the next day in Paris
     expect(todayInFrance(new Date('2026-12-04T23:30:00Z'))).toBe('2026-12-05');
+  });
+
+  it('gives the last day of a search', () => {
+    expect(maxSearchDate('2026-12-02', 90)).toBe('2027-03-02');
+    // across a year end and a leap day
+    expect(maxSearchDate('2027-12-31', 1)).toBe('2028-01-01');
+    expect(maxSearchDate('2028-02-28', 1)).toBe('2028-02-29');
+    // the default is the setting of the build
+    expect(maxSearchDate('2026-12-02')).toBe(maxSearchDate('2026-12-02', 90));
   });
 
   it('reads the id of an error of the API', () => {
