@@ -227,6 +227,59 @@ describe('C2cMap', () => {
       expect(open).toHaveBeenCalledWith(expect.stringMatching(/\/routes\/2$/), '_blank');
       wrapper.unmount();
     });
+
+    it('opens an outing of another site on its page there, in a new tab', async () => {
+      const outing = {
+        type: 'o',
+        id: 'skitour:9',
+        source: 'skitour',
+        url: 'https://skitour.fr/sorties/9',
+        title: 'Croix Van Botte',
+        geometry: { geom: point(6.8, 45.9), quality: 'start' },
+      };
+      const { wrapper, map } = await mountMap({ documents: [route, outing] });
+      const push = vi.spyOn(wrapper.vm.$router, 'push');
+      const open = vi.spyOn(window, 'open').mockReturnValue(null);
+      expect(drawnKeys(map)).toContain('documents:o:skitour:9:point');
+      map.rendered = [
+        {
+          layer: { id: 'documents-icon' },
+          geometry: { type: 'Point' },
+          properties: { key: 'documents:o:skitour:9:point' },
+        },
+      ];
+
+      click(map);
+
+      expect(open).toHaveBeenCalledWith('https://skitour.fr/sorties/9', '_blank', 'noopener');
+      expect(push).not.toHaveBeenCalled();
+      wrapper.unmount();
+    });
+  });
+
+  it('draws an outing of another site in the colour of its site, smaller and lighter when its place is rough', async () => {
+    const outing = (id: string, quality: string, lon: number) => ({
+      type: 'o',
+      id,
+      source: 'skitour',
+      title: id,
+      geometry: { geom: point(lon, 45.9), quality },
+    });
+    const track = { ...outing('skitour:1', 'start', 6.8), geometry: { geom_detail: line([6.8, 45.9], [6.9, 46]) } };
+    const { wrapper, map } = await mountMap({
+      documents: [outing('skitour:1', 'start', 6.8), outing('skitour:2', 'summit', 6.9), track],
+    });
+    const byKey = (key: string) => drawn(map).find((feature) => feature.properties!.key === key)!.properties!;
+
+    expect(byKey('documents:o:skitour:1:point')).toMatchObject({ circleFill: '#1c5a8c', circleStroke: 'white' });
+    // #1c5a8c at 55 % on white, and smaller
+    expect(byKey('documents:o:skitour:2:point')).toMatchObject({ circleFill: '#82a4c0', circleStroke: 'white' });
+    expect(byKey('documents:o:skitour:2:point').circleRadius as number).toBeLessThan(
+      byKey('documents:o:skitour:1:point').circleRadius as number
+    );
+    // the track of the outing, its line, under the same id
+    expect(byKey('documents:o:skitour:1:detail')).toMatchObject({ stroke: '#1c5a8c', casing: 'white' });
+    wrapper.unmount();
   });
 
   it('highlights a stop with its name, then not', async () => {
@@ -768,6 +821,17 @@ describe('C2cMap', () => {
       expect(stored()).toEqual({ layer: 'es' });
       wrapper.unmount();
     });
+  });
+
+  it('tells after a move whether the user made it', async () => {
+    const { wrapper, map } = await mountMap({ documents: [route] });
+    const moves = () => (wrapper.emitted('move') ?? []).map(([, byUser]) => byUser);
+    map.fire('movestart');
+    map.fire('moveend');
+    map.fire('movestart', { originalEvent: {} });
+    map.fire('moveend');
+    expect(moves().slice(-2)).toEqual([false, true]);
+    wrapper.unmount();
   });
 
   it('draws the waypoints in the colour of their category when not monochrome', async () => {
