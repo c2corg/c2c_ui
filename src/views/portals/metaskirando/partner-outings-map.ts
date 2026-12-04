@@ -2,19 +2,10 @@
 // precisely, and in which colour. Nothing here knows OpenLayers or MapLibre, only the positions.
 import type { PartnerOuting } from '@/js/apis/partner-outings-service';
 import { toLonLat } from '@/js/geo/projection';
+import { isApproximateQuality } from '@/js/partner-sources';
 
-// the colour of the markers of a source: the text colour of its badge (SourceBadge.vue); c2c outings have the colour of
-// the outings on the maps of the site
-export const SOURCE_COLORS: Record<string, string> = {
-  c2c: '#f93',
-  skitour: '#1c5a8c',
-  gulliver: '#1f6a35',
-  gipfelbuch: '#54308a',
-  bivouak: '#8a4100',
-  skitourenportal: '#8f1c48',
-  onice: '#0b5f6b',
-};
-export const OTHER_SOURCE_COLOR = '#444';
+// the colours of the sources, shared with the maps of the site
+export { OTHER_SOURCE_COLOR, SOURCE_COLORS, sourceColor } from '@/js/partner-sources';
 
 // the short label of the sources of the registry (c2c by the name of the site, as the old metaskirando); another source
 // shows the name of its site if known, else its id
@@ -30,15 +21,7 @@ export const SOURCE_LABELS: Record<string, string> = {
 
 export const sourceLabel = (source: string, siteName?: string) => SOURCE_LABELS[source] ?? (siteName || source);
 
-export const sourceColor = (source: string) => SOURCE_COLORS[source] ?? OTHER_SOURCE_COLOR;
-
-// the qualities of `geometry.quality` that tell the place of the outing only roughly: the centre of its area, its
-// summit as the partner gives it, or the c2c summit the API resolved its name to (the start of the outing is somewhere
-// around)
-const APPROXIMATE_QUALITIES = ['area_centroid', 'summit', 'summit_match'];
-
-export const isApproximate = (outing: PartnerOuting) =>
-  !!outing.geometry && APPROXIMATE_QUALITIES.includes(outing.geometry.quality);
+export const isApproximate = (outing: PartnerOuting) => isApproximateQuality(outing.geometry?.quality);
 
 type Coordinates = number | Coordinates[];
 

@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import service, { type PartnerOutingsAnswer } from './partner-outings-service';
+import service, { isOtherSite, type PartnerOutingsAnswer, toDocument, trackDocument } from './partner-outings-service';
+
+import { fromLonLat } from '@/js/geo/projection';
+import { c2cOuting, geometry, partnerOuting, track } from '@/views/portals/metaskirando/fixtures';
 
 const answer: PartnerOutingsAnswer = { total: 0, items: [], sources: [] };
 
@@ -89,5 +92,60 @@ describe('partner outings service', () => {
     vi.spyOn(service.axios, 'get').mockRejectedValue(new Error('503'));
 
     await expect(service.getAll({})).rejects.toThrow('503');
+  });
+});
+
+describe('partner outings as documents', () => {
+  it('keeps what a map draws: the point and its precision, the title, the site and its page', () => {
+    const document = toDocument(partnerOuting({ geometry: geometry('summit') }));
+    expect(document).toEqual({
+      type: 'o',
+      id: 'gulliver:1',
+      source: 'gulliver',
+      url: 'https://gulliver.it/gita/1/',
+      title: 'Monte Rosa',
+      date_start: '2026-02-14',
+      date_end: '2026-02-14',
+      activities: ['skitouring'],
+      geometry: { geom: geometry().geom, quality: 'summit' },
+    });
+    expect(isOtherSite(document)).toBe(true);
+    // its title as the documents without locales have it
+    expect(document.locales).toBeUndefined();
+  });
+
+  it('keeps the document_id of a c2c outing, which is not of another site', () => {
+    const document = toDocument(c2cOuting());
+    expect(document.document_id).toBe(77);
+    expect(isOtherSite(document)).toBe(false);
+    expect(isOtherSite({ type: 'o', document_id: 1 })).toBe(false);
+    expect(toDocument(partnerOuting()).geometry).toBeNull();
+  });
+
+  it('gives the track as the line of the same outing, in EPSG:3857', () => {
+    const document = trackDocument(partnerOuting({ geometry: geometry() }), track());
+    expect(document.id).toBe('gulliver:1');
+    expect(document.geometry!.geom).toBeUndefined();
+    const line = JSON.parse(document.geometry!.geom_detail!);
+    expect(line.type).toBe('LineString');
+    expect(line.coordinates[0][0]).toBeCloseTo(fromLonLat([7.86, 45.92])[0], 3);
+    expect(line.coordinates[0][1]).toBeCloseTo(fromLonLat([7.86, 45.92])[1], 3);
+
+    const multi = trackDocument(
+      partnerOuting(),
+      track(
+        {},
+        {
+          type: 'MultiLineString',
+          coordinates: [
+            [
+              [7.86, 45.92],
+              [7.87, 45.93],
+            ],
+          ],
+        }
+      )
+    );
+    expect(JSON.parse(multi.geometry!.geom_detail!).type).toBe('MultiLineString');
   });
 });

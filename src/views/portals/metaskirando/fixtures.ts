@@ -53,15 +53,18 @@ export const geometry = (quality = 'start', x = 700000, y = 5750000) => ({
 });
 
 // GET /partner-outings/{id}/track: a GeoJSON Feature in EPSG:4326
-export const track = (properties: Partial<PartnerTrack['properties']> = {}): PartnerTrack => ({
-  type: 'Feature',
-  geometry: {
+export const track = (
+  properties: Partial<PartnerTrack['properties']> = {},
+  geometry: PartnerTrack['geometry'] = {
     type: 'LineString',
     coordinates: [
       [7.86, 45.92],
       [7.87, 45.93],
     ],
-  },
+  }
+): PartnerTrack => ({
+  type: 'Feature',
+  geometry,
   properties: {
     source: 'gulliver',
     url: 'https://gulliver.it/gita/1/',
