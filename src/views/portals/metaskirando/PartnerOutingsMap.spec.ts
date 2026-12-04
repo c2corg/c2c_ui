@@ -144,6 +144,16 @@ describe('PartnerOutingsMap', () => {
     expect(wrapper.emitted('extent-change')).toBeUndefined();
   });
 
+  it('tells its centre after a move of the user only, the filter on or off', () => {
+    const wrapper = mountMap();
+    map().fire('moveend', {});
+    expect(wrapper.emitted('center-change')).toBeUndefined();
+    map().fire('moveend', { originalEvent: new Event('mouseup') });
+    const [center] = wrapper.emitted('center-change')![0] as [number[]];
+    expect(center).toHaveLength(2);
+    expect(center.every(Number.isFinite)).toBe(true);
+  });
+
   it('gives its extent when the filter is turned on, and tells when the user changes it', async () => {
     const wrapper = mountMap();
     const input = wrapper.find<HTMLInputElement>('[data-test=filter-extent]');
