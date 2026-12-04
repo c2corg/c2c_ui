@@ -10,7 +10,9 @@ import service, {
   type PartnerSourceHealth,
   type PartnerTrack,
 } from '@/js/apis/partner-outings-service';
+import { distance } from '@/views/portals/metaskirando/close-partner-outings';
 import { createVisitTracker } from '@/views/portals/metaskirando/new-since-visit';
+import { outingPosition } from '@/views/portals/metaskirando/partner-outings-map';
 import { filterByText, toId } from '@/views/portals/metaskirando/text-filter';
 
 // `bbox`: the extent of the map, [xmin, ymin, xmax, ymax] in EPSG:3857, or null
@@ -49,6 +51,9 @@ function bboxOf(value: LocationQuery[string] | undefined): number[] | null {
   const bbox = listOf(value).map(Number);
   return bbox.length === 4 && bbox.every(Number.isFinite) && bbox[0] < bbox[2] && bbox[1] < bbox[3] ? bbox : null;
 }
+
+// the point the outings of a day are sorted from, before the map or the browser tells a better one: the Alps
+export const DEFAULT_CENTER: [number, number] = [6.5, 45.8];
 
 export const usePartnerOutingsStore = defineStore('partner-outings', () => {
   const filters = ref<PartnerOutingsFilters>(emptyFilters());
@@ -106,11 +111,31 @@ export const usePartnerOutingsStore = defineStore('partner-outings', () => {
     ]),
   ]);
 
-  // the outings per date (YYYY-MM-DD), the newest date first, the order of the API kept inside a date
+  // the point the outings of a day are sorted from, in longitude, latitude: the centre of the map once the user moved
+  // it, else the position the browser gives, else the Alps (see the page)
+  const center = ref<[number, number]>(DEFAULT_CENTER);
+
+  // the distance of each loaded outing to the centre, in metres; Infinity without a location
+  const distances = computed(() => {
+    const result = new Map<string, number>();
+    for (const item of items.value) {
+      const position = outingPosition(item);
+      result.set(item.id, position ? distance(position, center.value) : Infinity);
+    }
+    return result;
+  });
+
+  // the outings per date (YYYY-MM-DD), the newest date first; inside a date the closest to the centre first, those
+  // without a location last in the order of the API
   const itemsByDate = computed(() => {
     const groups: Record<string, PartnerOuting[]> = {};
     for (const item of visibleItems.value) {
       (groups[item.date] ??= []).push(item);
+    }
+    const far = (item: PartnerOuting) => distances.value.get(item.id) ?? Infinity;
+    for (const group of Object.values(groups)) {
+      // a stable sort: the outings at the same distance keep the order of the API
+      group.sort((a, b) => (far(a) === far(b) ? 0 : far(a) < far(b) ? -1 : 1));
     }
     return Object.fromEntries(Object.entries(groups).sort(([a], [b]) => (a < b ? 1 : a > b ? -1 : 0)));
   });
@@ -253,6 +278,7 @@ export const usePartnerOutingsStore = defineStore('partner-outings', () => {
     error,
     visibleItems,
     itemsByDate,
+    center,
     sourceIds,
     newIds,
     onlyNew,

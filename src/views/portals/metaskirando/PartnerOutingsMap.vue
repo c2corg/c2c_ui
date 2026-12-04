@@ -101,6 +101,8 @@ const emit = defineEmits<{
   select: [id: string];
   // the extent of the map in EPSG:3857, after the user moved it
   'extent-change': [extent: number[]];
+  // the centre of the map in longitude, latitude, after the user moved it: the outings of a day are sorted from there
+  'center-change': [center: [number, number]];
   'update:filterByExtent': [value: boolean];
 }>();
 
@@ -266,7 +268,10 @@ onMounted(() => {
   });
   // only the moves of the user (they have an original event) filter the outings: not the ones the page makes
   map.on('moveend', (event: { originalEvent?: unknown }) => {
-    if (event.originalEvent && props.filterByExtent) emit('extent-change', extent());
+    if (!event.originalEvent) return;
+    const { lng, lat } = map!.getCenter();
+    emit('center-change', [lng, lat]);
+    if (props.filterByExtent) emit('extent-change', extent());
   });
   drawMarkers();
 });

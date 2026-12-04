@@ -174,6 +174,7 @@
           @highlight="highlightedId = $event"
           @select="onSelect"
           @extent-change="onExtentChange"
+          @center-change="onCenterChange"
           @update:filter-by-extent="onFilterByExtent"
         />
       </div>
@@ -188,6 +189,7 @@ import { useRoute, useRouter } from 'vue-router';
 import PartnerOutingRow from './PartnerOutingRow.vue';
 import PartnerOutingsMap from './PartnerOutingsMap.vue';
 import SourceBadge from './SourceBadge.vue';
+import { grantedPosition } from './browser-position';
 import { loadDefaultAreas } from './default-areas';
 import { readDefaultAreaIds, writeDefaultAreaIds } from './metaskirando-storage';
 import { markersOf } from './partner-outings-map';
@@ -288,6 +290,21 @@ function onExtentChange(extent: number[]) {
     writeQuery();
     reload();
   }, 300);
+}
+
+// the outings of a day are sorted from the centre of the map once the user moved it, else from the position the
+// browser gives without asking, else from the Alps (the default of the store)
+let centerMoved = false;
+function onCenterChange(center: [number, number]) {
+  centerMoved = true;
+  store.center = center;
+}
+
+async function centerOnBrowser() {
+  const position = await grantedPosition();
+  if (position && mounted && !centerMoved) {
+    store.center = position;
+  }
 }
 
 function onFilterByExtent(value: boolean) {
@@ -460,6 +477,7 @@ onMounted(async () => {
   mounted = true;
   store.startVisit();
   store.loadSources();
+  centerOnBrowser();
   const epoch = pageEpoch;
   const defaults = await defaultAreasOfLink();
   starting.value = false;

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { emptyFilters, usePartnerOutingsStore } from './partner-outings';
 
 import service, { type PartnerOuting, type PartnerOutingsAnswer } from '@/js/apis/partner-outings-service';
+import { fromLonLat } from '@/js/geo/projection';
 import { track } from '@/views/portals/metaskirando/fixtures';
 
 vi.mock('@/js/apis/partner-outings-service', () => ({ default: { getAll: vi.fn(), getTrack: vi.fn() } }));
@@ -107,6 +108,31 @@ describe('partner outings store', () => {
     getAll.mockResolvedValueOnce(answer([]));
     await store.load();
     expect(store.error).toBeNull();
+  });
+
+  it('sorts the outings of a day from the centre, those without a location last in the order of the API', async () => {
+    const at = (id: string, lonLat: number[]) => ({
+      ...outing(id, '2026-11-23'),
+      geometry: { geom: JSON.stringify({ type: 'Point', coordinates: fromLonLat(lonLat) }), quality: 'start' },
+    });
+    getAll.mockResolvedValue(
+      answer([
+        outing('skitour:nowhere', '2026-11-23'),
+        at('skitour:far', [8, 46]),
+        outing('gulliver:nowhere', '2026-11-23'),
+        at('c2c:close', [6.6, 45.8]),
+        at('gulliver:mid', [7, 45.8]),
+      ])
+    );
+    const store = usePartnerOutingsStore();
+    await store.load();
+    const day = () => store.itemsByDate['2026-11-23'].map((item) => item.id);
+
+    // from the Alps, by default
+    expect(day()).toEqual(['c2c:close', 'gulliver:mid', 'skitour:far', 'skitour:nowhere', 'gulliver:nowhere']);
+    // from where the map was moved to
+    store.center = [8, 46];
+    expect(day()).toEqual(['skitour:far', 'gulliver:mid', 'c2c:close', 'skitour:nowhere', 'gulliver:nowhere']);
   });
 
   it('groups the outings by date, newest first, keeping the order of the API', async () => {
