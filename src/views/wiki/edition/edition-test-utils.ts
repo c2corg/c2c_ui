@@ -25,6 +25,8 @@ export function mountEdition(view: Component, documentType: string, errors: unkn
   const promise = ref<{ data?: C2cDocument | null }>({});
   const document = computed(() => promise.value.data ?? undefined);
   const fields = ref({ ...constants.objectDefinitions[documentType].fields });
+  // the fields of the document given in the url of its form
+  const givenInUrl = ref<string[]>([]);
   const language = reactive({ current: 'fr' });
   let hooks: EditionHooks = {};
 
@@ -35,6 +37,7 @@ export function mountEdition(view: Component, documentType: string, errors: unkn
       fields,
       saving: ref(false),
       draftId: ref(null),
+      givenInUrl,
       modified: ref(false),
       mode: computed(() => 'add'),
       documentType: computed(() => documentType),
@@ -98,8 +101,9 @@ export function mountEdition(view: Component, documentType: string, errors: unkn
     language,
     hooks: () => hooks,
     document: () => document.value!,
-    setDocument: (doc: C2cDocument | null) => {
+    setDocument: (doc: C2cDocument | null, given: string[] = []) => {
       promise.value = { data: doc };
+      givenInUrl.value = given;
     },
   };
 }
