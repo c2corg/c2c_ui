@@ -66,6 +66,7 @@
       </div>
 
       <query-items class="filter-section" :list-mode="listMode" @documents-load="onQueryDocumentsLoad" />
+      <hub-search-form v-if="documentType === 'route'" />
     </div>
 
     <div
@@ -165,6 +166,7 @@
 </template>
 
 <script setup lang="ts">
+import type { AxiosResponse } from 'axios';
 import { computed, defineAsyncComponent, nextTick, ref, useTemplateRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
@@ -177,15 +179,18 @@ import QueryItems from './utils/QueryItems.vue';
 import { normalizedPageQuery } from './utils/page-query';
 import { MAX_RESULTS_WIDTH, MIN_RESULTS_WIDTH, useResultsSplitter } from './utils/results-splitter';
 
+import HubSearchForm from '@/components/itinevert/HubSearchForm.vue';
 import { searchOverlayFilters } from '@/components/map/density-overlays';
 import { VIEW_URL_KEY, withoutDisplaySettings } from '@/components/map/map-url-keys';
-import type { ApiData } from '@/js/apis/BaseApi';
+import { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { ensureItinevertSearch } from '@/js/composables/itinevert-search';
 import { usePullRefresh } from '@/js/composables/pull-refresh';
 import constants from '@/js/constants';
 import bus from '@/js/event-bus';
+import { ITINEVERT_QUERY_KEY, parseQueryValue } from '@/js/itinevert-search';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
 
@@ -298,20 +303,32 @@ function load() {
   }
 
   const requested = searchKey.value;
-  promise.value = (c2c as unknown as Record<string, DocumentService>)[documentType.value]
-    .getAll(searchQuery.value)
-    .then((response) => {
-      // past the last page, which happens when the map is moved to a sparser area: show the last page instead
-      const lastPageQuery = normalizedPageQuery(route, response.data.total);
-      if (lastPageQuery && searchKey.value === requested) {
-        router.replace(lastPageQuery);
-        // the route watcher will call load
-        return;
-      }
+  const service = (c2c as unknown as Record<string, DocumentService>)[documentType.value];
+  const getAll = () => service.getAll(searchQuery.value);
 
-      // the list has its height: back from a document, the router can restore the scroll position
-      bus.emit('trigger-scroll');
-    });
+  // the routes reachable by public transport (itv=): the listing reads their search, computed first (up to half a
+  // minute the first time), whose wait and errors are those of the listing. Without one, the shared search is cleared
+  const itinevert = documentType.value === 'route' ? ensureItinevertSearch(route.query) : null;
+  const withSearch = documentType.value === 'route' && parseQueryValue(route.query[ITINEVERT_QUERY_KEY]) !== null;
+
+  promise.value = (
+    withSearch && itinevert
+      ? new ApiData(
+          itinevert.then(() => new Promise<AxiosResponse>((resolve, reject) => getAll().then(resolve, reject)))
+        )
+      : getAll()
+  ).then((response) => {
+    // past the last page, which happens when the map is moved to a sparser area: show the last page instead
+    const lastPageQuery = normalizedPageQuery(route, response.data.total);
+    if (lastPageQuery && searchKey.value === requested) {
+      router.replace(lastPageQuery);
+      // the route watcher will call load
+      return;
+    }
+
+    // the list has its height: back from a document, the router can restore the scroll position
+    bus.emit('trigger-scroll');
+  });
 }
 
 // as soon as another page is asked for, not once its results are loaded
