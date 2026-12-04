@@ -140,6 +140,7 @@
     "Articles, waypoints or routes to be linked.": "Artículos, puntos de ruta o rutas a enlazar.",
     "Articles, waypoints, routes or books to be linked.": "Artículos, puntos de ruta, rutas o libros a enlazar.",
     "As the name suggests, this method is intended for beginners. Therefore, the safety margin must be particularly important. No parameter other than the danger level is specified. Orientation is ignored.": "Como su nombre indica, este método está destinado a principiantes. Por tanto, el margen de seguridad debe ser especialmente importante. No se especifica ningún parámetro aparte del nivel de peligro. Se ignora la orientación.",
+    "Ask the hut keeper about tomorrow’s forecast.": "Pregunta al guarda del refugio el tiempo de mañana.",
     "Asked by the user on:": "Solicitado por el usuario el:",
     "Associated outings": "Salidas asociadas",
     "Associated routes": "Rutas asociadas",
@@ -185,6 +186,7 @@
     "Be mindful of the departure time for your return trip!": "¡Ten en cuenta la hora de salida para tu viaje de regreso!",
     "Beginner": "Principiante",
     "Beginner Reduction Method": "Método de reducción para principiantes",
+    "Best score:": "Récord:",
     "Beware of case-sensitive login and password": "Cuidado con el usuario y la contraseña que distinguen entre mayúsculas y minúsculas",
     "Block account": "Bloquear cuenta",
     "Bolted rock climbing gear": "Escalada deportiva de varios largos",
@@ -225,6 +227,8 @@
     "Changed page": "Página cambiada",
     "Changes sync when the network is back": "Los cambios se sincronizan cuando vuelve la red",
     "Check again": "Volver a verificar",
+    "Check the clouds. Still grey? One more run.": "¿Y las nubes? ¿Siguen grises? Otra bajada.",
+    "Check your transceiver batteries.": "Revisa las pilas de tu ARVA.",
     "Checked": "Verificado",
     "Checked by hand:": "Verificado a mano:",
     "Checking...": "Verificando...",
@@ -426,6 +430,7 @@
     },
     "Drawing tips": "Consejos de dibujo",
     "Drop images here or click to upload": "Arrastra imágenes aquí o haz clic para enviarlas",
+    "Dry your skins by the stove.": "Seca las pieles junto a la estufa.",
     "Duplicate images": "Imágenes duplicadas",
     "Duration": "Duración",
     "Duration (hrs)": "Duración (horas)",
@@ -487,12 +492,14 @@
     "Favourites: the topos you saved, and the ones taken offline.": "Favoritos: los topos que has guardado y los que te has llevado sin conexión.",
     "Feature temporarily unavailable": "Función no disponible temporalmente",
     "Feel free to edit it.": "Siéntete libre de modificarlo.",
+    "Fell into a crevasse": "Caíste en una grieta",
     "Files no longer on this device:": "Archivos que ya no están en este dispositivo:",
     "Fill in the title, the date, the activity or the route before saving a draft.": "Rellena el título, la fecha, la actividad o la ruta antes de guardar un borrador.",
     "Filter on map extent": "Filtrar por la extensión del mapa",
     "Filter results": "Filtrar",
     "Filter with my activities and areas": "Filtrar por mis actividades y regiones",
     "Find here the traces of your Strava, Garmin, Suunto... activities.": "Encuentra aquí los rastros de tus actividades en Strava, Garmin, Suunto...",
+    "Find that peak on the wall map.": "Busca esa cumbre en el mapa de la pared.",
     "Fine. Followed. Checked again every month.": "Bien. Seguido. Se vuelve a verificar cada mes.",
     "First character is invalid": {
       "API message": "El primer carácter no es válido"
@@ -548,6 +555,7 @@
     "Go back to YETI": "Volver a YETI",
     "Go to the previous page": "Ir a la página anterior",
     "Go to website": "Ir al sitio web",
+    "Good time to wax your skis.": "Buen momento para encerar los esquís.",
     "Greater than maximum value": {
       "$$noContext": "Valor demasiado alto, máximo:",
       "API message": "Valor demasiado alto, máximo:"
@@ -557,6 +565,7 @@
     "Had a timetable for the route been foreseen? Did you maintain the schedule? Was time a factor in causing the incident?": "¿Se había previsto un calendario para la ruta? ¿Mantuviste el horario? ¿Fue el tiempo un factor que provocó el incidente?",
     "Has this experience changed your habits? Describe the lessons you have learned from this experience": "¿Esta experiencia ha cambiado tus hábitos? Describe las lecciones que has aprendido de esta experiencia",
     "Have an account?": "¿Tienes una cuenta?",
+    "Have another tea. The mountain will wait.": "Otro té. La montaña esperará.",
     "Have you (re)evaluated the risks at each change in the situation? What factors might have affected your awareness, such as tiredness, stress, relaxing having passed the main difficulties or on the descent, on a section reputed to be easy, presence of footprints or other people, complete confidence in the leader of the group, etc.": "¿Has (re)evaluado los riesgos en cada cambio de situación? ¿Qué factores han podido afectar a tu conciencia, como cansancio, estrés, relajación al haber superado las principales dificultades o en el descenso, en un tramo que se considera fácil, presencia de huellas u otras personas, confianza total en el líder del grupo, etc.?",
     "Hazard potential": "Potencial de peligro",
     "Heading": "Título",
@@ -578,11 +587,14 @@
       "yeti": "Historia"
     },
     "History is missing, please provide it if you have information.": "Falta la historia de la ruta; indícala si tienes información.",
+    "Hit a rock": "Chocaste con una roca",
+    "Hold your thumb left or right of the skier": "Pulgar a la izquierda o a la derecha del esquiador",
     "Home": "Inicio",
     "Home page feed": "Hilo de la página de inicio",
     "Home page: its feed shows the news of these activities, in these areas.": "Página de inicio: su hilo muestra las novedades de estas actividades, en estas regiones.",
     "How is my testimony used ? How / why is it useful ?": "¿Cómo se usa mi testimonio? ¿Cómo / por qué es útil?",
     "How to install it?": "¿Cómo instalarlo?",
+    "Hugged a tree": "Abrazaste un árbol",
     "I choose to cancel the outing": "Prefiero cancelar la salida",
     "I contribute": "Contribuyo",
     "I have read and agree to the": "He leído y acepto las",
@@ -653,6 +665,7 @@
     },
     "Invalid parameters were sent to public transport data service.": "Se enviaron parámetros no válidos al servicio de datos del transporte público.",
     "Invalid value": "Valor no válido",
+    "Is the cloud base lifting? Go and see.": "¿Sube el techo de nubes? Ve a mirar.",
     "Issue report": "Informar de un problema",
     "It comes back with its history, associations and comments, as it was when deleted. The links to documents deleted since are not restored.": "Vuelve con su historial, asociaciones y comentarios, tal como estaba al eliminarlo. Los enlaces a documentos eliminados desde entonces no se restauran.",
     "It has already been used, has expired, or was replaced by a more recent request: only the link of the last email sent works.": "Ya ha sido utilizado, ha caducado o ha sido sustituido por una solicitud más reciente: sólo funciona el enlace del último correo electrónico enviado.",
@@ -749,6 +762,7 @@
       "API message": "Texto demasiado largo, máximo:"
     },
     "Longitude": "Longitud",
+    "Look outside: maybe the sun is back.": "Mira fuera: quizá ha vuelto el sol.",
     "Low danger level from the avalanche bulletin": "Nivel de peligro bajo según el boletín de avalanchas",
     "Main information about the route, such as title, activity, GPS, and waypoint (which mountain, place).": "Información principal de la ruta, como título, actividad, GPS y punto de ruta (qué montaña, lugar).",
     "Main informations about your outing": "Información principal sobre tu salida",
@@ -841,6 +855,7 @@
     "Never checked by hand": "Nunca verificado a mano",
     "Never followed: to correct": "Nunca seguido: a corregir",
     "Never followed: to remove": "Nunca seguido: a quitar",
+    "New best score!": "¡Nuevo récord!",
     "New folder": "Nueva carpeta",
     "New outing": "Nueva salida",
     "New password": "Nueva contraseña",
@@ -1009,8 +1024,10 @@
     },
     "Past days": "Días anteriores",
     "Pause": {
+      "$$noContext": "Pausa",
       "Map controls": "Pausa"
     },
+    "Paused": "Pausa",
     "Paysage": {
       "Sophie picture context": "Paisaje"
     },
@@ -1033,6 +1050,7 @@
     "Play": {
       "Map controls": "Reproducir"
     },
+    "Play Schuss, a small ski game": "Juega a Schuss, un pequeño juego de esquí",
     "Play the track": {
       "Map controls": "Reproducir la traza"
     },
@@ -1101,6 +1119,7 @@
     "Radius around your position:": "Radio alrededor de tu posición:",
     "Rain-snow limit": "Cota de nieve",
     "Read the app guide": "Lee la guía de la aplicación",
+    "Read the route description again. Twice.": "Vuelve a leer la descripción de la ruta. Dos veces.",
     "Reading the terrain around you": "Leyendo el terreno a tu alrededor",
     "Ready to publish": "Lista para publicar",
     "Reason of the request": "Motivo de la solicitud",
@@ -1135,6 +1154,7 @@
     "Remove this account": "Eliminar esta cuenta",
     "Removed from favourites.": "Quitado de favoritos.",
     "Rename folder": "Cambiar nombre de carpeta",
+    "Repack your bag. Something is always missing.": "Rehaz la mochila. Siempre falta algo.",
     "Replace": "Sustituir",
     "Replay": {
       "Map controls": "Volver a reproducir"
@@ -1165,6 +1185,7 @@
     "Restore this version": "Restaurar esta versión",
     "Restored:": "Restaurado:",
     "Results shown alone": "Resultados mostrados solos",
+    "Resume": "Seguir",
     "Retry": "Inténtalo de nuevo",
     "Return trip": "Trayecto de vuelta",
     "Reviewed (genuine, trusted site)": "Revisado (auténtico, sitio de confianza)",
@@ -1277,7 +1298,11 @@
     "Simplify": "Simplificar",
     "Site closed by its host": "Sitio cerrado por su alojamiento",
     "Site or address": "Sitio o dirección",
+    "Ski again": "Otra bajada",
+    "Ski down. Dodge trees, rocks and crevasses. Pass between the gates for a bonus. Beware of the yeti.": "Baja esquiando. Esquiva árboles, rocas y grietas. Pasa entre las puertas para un bonus. Cuidado con el yeti.",
+    "Ski slope": "Pista de esquí",
     "Skiability": "Esquiabilidad",
+    "Skied off a cliff": "Caíste por un cortado",
     "Skip": "Saltar",
     "Skip the file next time: link your Strava, Garmin, Suunto, Polar, Coros or Decathlon account and pick your outings directly, with the activity prefilled.": "La próxima vez salta el archivo: vincula tu cuenta de Strava, Garmin, Suunto, Polar, Coros o Decathlon y elige tus salidas directamente, con la actividad precargada.",
     "Skitouring gear": "Esquí y snowboard de montaña, raquetas",
@@ -1307,6 +1332,7 @@
       "Map controls": "Velocidad"
     },
     "Split line": "Dividir línea",
+    "Start": "¡Vamos!",
     "Start a new outing": "Empezar una nueva salida",
     "Start a search again": "Iniciar una búsqueda nuevamente",
     "Static map images": "Imágenes de mapas estáticos",
@@ -1318,6 +1344,7 @@
     "Still the right page": "Todavía es la página correcta",
     "Stop": "Detener",
     "Stop following this contributor": "Dejar de seguir a este colaborador",
+    "Stretch your legs. Real ones.": "Estira las piernas. Las de verdad.",
     "Subcription revokal failed": "Error al revocar la suscripción",
     "Subcription revoked": "Suscripción revocada",
     "Submit": "Enviar",
@@ -1340,6 +1367,7 @@
     "Tap Also save offline (in the message that follows, or in Favourites): the topo, its photos and the map around it are downloaded. Its bookmark gets a green arrow.": "Toca Guardar también sin conexión (en el mensaje siguiente o en Favoritos): se descargan el topo, sus fotos y el mapa de alrededor. Su marcador recibe una flecha verde.",
     "Tap the download button of a favourite to take it to the mountain.": "Toca el botón de descarga de un favorito para llevártelo a la montaña.",
     "Tap the menu": "Toca el menú",
+    "Tap to jump over cliffs": "Toca para saltar los cortados",
     "Target:": "Objetivo:",
     "Terms of Service need to be accepted": {
       "API message": "Es necesario aceptar las Condiciones Generales de Uso"
@@ -1457,6 +1485,7 @@
     "The user asks for the anonymization of the account": "El usuario solicita la anonimización de la cuenta",
     "The user asks for the merge with another of their accounts": "El usuario solicita la fusión con otra de sus cuentas",
     "The waypoints of the route": "Los puntos de paso del itinerario",
+    "The yeti got you": "El yeti te atrapó",
     "The “slope traveled frequently” factor is not taken into account by the application, as it is often difficult to ascertain when preparing for an outing.": "La aplicación no tiene en cuenta el factor \"pendiente recorrida con frecuencia\", ya que a menudo es difícil determinarlo al preparar una salida.",
     "Their activity in your feed": "Su actividad en tu feed",
     "Theme": "Tema",
@@ -1641,6 +1670,7 @@
     "Visible layer": "Capa visible",
     "Visible on map": "Visible en el mapa",
     "Waiting": "En espera",
+    "Waiting for the network?": "¿Esperando la red?",
     "Waiting for the orientation of the device": "Esperando la orientación del dispositivo",
     "Want to contribute financially (hosting, developing...)? Donate!": "¿Quieres contribuir económicamente (alojamiento, desarrollo...)? ¡Dona!",
     "Want to join us? Or donate?": "¿Quieres unirte a nosotros? ¿O donar?",
@@ -1682,9 +1712,11 @@
     "Without a network, open it from Favourites: it opens as with one.": "Sin red, ábrelo desde Favoritos: se abre como con red.",
     "Without c2c account": "Participantes sin cuenta c2c",
     "Write the address the link leads to now in the texts": "Escribir en los textos la dirección a la que lleva ahora el enlace",
+    "Write yesterday’s outing report.": "Escribe la reseña de la salida de ayer.",
     "Written by": "Escrito por",
     "Wrong type": "Tipo erróneo",
     "YETI Risk": "Riesgo YETI",
+    "YETI!": "¡YETI!",
     "Yeti: a tool to assess the avalanche risk": "Yeti: una herramienta para evaluar el riesgo de avalanchas",
     "You are editing a draft saved on this device. Save publishes it; Save without publishing keeps your changes as a draft.": "Estás editando un borrador guardado en este dispositivo. Guardar lo publica; Guardar sin publicar conserva tus cambios como borrador.",
     "You are looking for ____ accessible by public transport": "Buscas ____ accesible en transporte público",
@@ -1693,6 +1725,7 @@
     "You are using a custom sort": "Estás usando una clasificación personalizada",
     "You can check a link by hand: open it, then say whether it still leads to the right page. A check by hand counts for a year.": "Puedes verificar un enlace a mano: ábrelo y luego indica si todavía lleva a la página correcta. Una verificación a mano vale durante un año.",
     "You can choose to remain anonymous": "Puedes elegir permanecer en el anonimato",
+    "You clipped a gate": "Tocaste una puerta",
     "You have no activity nor area in your preferences.": "No tienes ninguna actividad ni región en tus preferencias.",
     "You have to be authorized. Please contact administrators of the service if interested.": "Tienes que estar autorizado. Ponte en contacto con los administradores del servicio si te interesa.",
     "You may add associated waypoints, books and articles": "Puedes añadir puntos de ruta, libros y artículos asociados",
@@ -2352,6 +2385,7 @@
       "image_categories": "misceláneos",
       "waypoint_types": "misceláneos"
     },
+    "missed": "fallada",
     "missing field": "campo faltante",
     "missing fields": "campos faltantes",
     "mixed_rating": "Cotación mixto",

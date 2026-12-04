@@ -540,6 +540,7 @@
       "API message": "密码太短"
     },
     "Pause": {
+      "$$noContext": "暂停",
       "Map controls": "暂停"
     },
     "Paysage": {

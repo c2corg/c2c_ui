@@ -140,6 +140,7 @@
     "Articles, waypoints or routes to be linked.": "Articles, punts de pas o itineraris associats",
     "Articles, waypoints, routes or books to be linked.": "Articles, punts de pas, itineraris o llibres associats",
     "As the name suggests, this method is intended for beginners. Therefore, the safety margin must be particularly important. No parameter other than the danger level is specified. Orientation is ignored.": "Com el nom indica, aquest mètode està pensat per als debutants. Per tant, el marge de seguretat ha de ser particularment important. No s'especifica sinó el nivell de perill del butlletí d'allaus. No es té en compte l'orientació.",
+    "Ask the hut keeper about tomorrow’s forecast.": "Pregunta al guarda del refugi la previsió de demà.",
     "Asked by the user on:": "Sol·licitat per l'usuari el:",
     "Associated outings": "Sortides associades",
     "Associated routes": "Itineraris associats",
@@ -184,6 +185,7 @@
     "Be mindful of the departure time for your return trip!": "Pareu atenció a l'hora de sortida del trajecte de tornada!",
     "Beginner": "Debutant",
     "Beginner Reduction Method": "mètode de reducció per a debutant",
+    "Best score:": "Rècord:",
     "Beware of case-sensitive login and password": "Pareu compte amb les majúscules i minúscules al nom d'usuari i a la contrasenya",
     "Block account": "Bloqueja aquest usuari",
     "Bolted rock climbing gear": "Escalada esportiva de diversos llargs",
@@ -224,6 +226,8 @@
     "Changed page": "Pàgina canviada",
     "Changes sync when the network is back": "Els canvis se sincronitzen quan torna la xarxa",
     "Check again": "Torna a verificar",
+    "Check the clouds. Still grey? One more run.": "I els núvols? Encara grisos? Una altra baixada.",
+    "Check your transceiver batteries.": "Comprova les piles de l'ARVA.",
     "Checked": "Verificat",
     "Checked by hand:": "Verificat a mà:",
     "Checking...": "S'està verificant...",
@@ -427,6 +431,7 @@
     },
     "Drawing tips": "Consells de dibuix",
     "Drop images here or click to upload": "Arrossegueu imatges aquí o cliqueu per carregar-ne",
+    "Dry your skins by the stove.": "Asseca les pells a prop de l'estufa.",
     "Duplicate images": "Imatges duplicades",
     "Duration": "Durada",
     "Duration (hrs)": "Durada (h)",
@@ -491,12 +496,14 @@
     "Favourites: the topos you saved, and the ones taken offline.": "Preferits: les ressenyes que heu desat, i les que us heu emportat fora de línia.",
     "Feature temporarily unavailable": "Funcionalitat no disponible temporalment",
     "Feel free to edit it.": "Editeu-ho",
+    "Fell into a crevasse": "Has caigut en una esquerda",
     "Files no longer on this device:": "Fitxers que ja no són en aquest dispositiu:",
     "Fill in the title, the date, the activity or the route before saving a draft.": "Ompliu el títol, la data, l'activitat o l'itinerari abans de desar un esborrany.",
     "Filter on map extent": "Limita la cerca al mapa visible",
     "Filter results": "Filtra",
     "Filter with my activities and areas": "Filtra amb les meves activitats i regions",
     "Find here the traces of your Strava, Garmin, Suunto... activities.": "Trobeu aquí les traces de les vostres activitats de Strava, Garmin, Suunto...",
+    "Find that peak on the wall map.": "Busca aquest cim al mapa de la paret.",
     "Fine. Followed. Checked again every month.": "Correcte. Seguit. Es torna a verificar cada mes.",
     "First character is invalid": {
       "API message": "El primer caràcter ha de ser alfanumèric de l'alfabet llatí, inclòs el guió baix"
@@ -552,6 +559,7 @@
     "Go back to YETI": "Torna a YETI",
     "Go to the previous page": "Torna a la pàgina anterior",
     "Go to website": "Accedeix al lloc web",
+    "Good time to wax your skis.": "Bon moment per encerar els esquís.",
     "Greater than maximum value": {
       "$$noContext": "Valor massa alt, màxim:",
       "API message": "Valor massa alt, màxim:"
@@ -561,6 +569,7 @@
     "Had a timetable for the route been foreseen? Did you maintain the schedule? Was time a factor in causing the incident?": "S'havia establert un horari? S'havia respectat? La gestió del temps ha tingut influència sobre el desencadenament de l'esdeveniment?",
     "Has this experience changed your habits? Describe the lessons you have learned from this experience": "Aquest esdeveniment ha modificat els vostres hàbits? Què n'heu après?",
     "Have an account?": "Ja teniu un compte?",
+    "Have another tea. The mountain will wait.": "Un altre te. La muntanya esperarà.",
     "Have you (re)evaluated the risks at each change in the situation? What factors might have affected your awareness, such as tiredness, stress, relaxing having passed the main difficulties or on the descent, on a section reputed to be easy, presence of footprints or other people, complete confidence in the leader of the group, etc.": "Heu reavaluat els riscos a cada canvi de situació?\nConsidereu els factors que hagin pogut influir en el vostre nivell d'atenció, com la fatiga, l'estrès, la baixa atenció un cop superades les dificultats o bé a la baixada, un sector conegut o amb reputació de fàcil, la presència de traces o d'altra gent, una confiança total en el responsable del grup, etc.",
     "Hazard potential": "Potencial de perill",
     "Heading": "Títol",
@@ -582,11 +591,14 @@
       "yeti": "Versions"
     },
     "History is missing, please provide it if you have information.": "L'històric no hi consta, no dubteu a aportar la informació que en tingueu",
+    "Hit a rock": "Has topat amb una roca",
+    "Hold your thumb left or right of the skier": "Polze a l'esquerra o a la dreta de l'esquiador",
     "Home": "Pàgina d'inici",
     "Home page feed": "Fil de la pàgina d'inici",
     "Home page: its feed shows the news of these activities, in these areas.": "Pàgina d'inici: el seu fil mostra les novetats d'aquestes activitats, en aquestes regions.",
     "How is my testimony used ? How / why is it useful ?": "De què serveix el meu testimoni?",
     "How to install it?": "Com s'instal·la?",
+    "Hugged a tree": "Has abraçat un arbre",
     "I choose to cancel the outing": "Renuncio a sortir",
     "I contribute": "Hi participo",
     "I have read and agree to the": "He llegit i accepto les",
@@ -666,6 +678,7 @@
     },
     "Invalid parameters were sent to public transport data service.": "S'han enviat paràmetres no vàlids al servei de dades de transport públic.",
     "Invalid value": "Valor no vàlid",
+    "Is the cloud base lifting? Go and see.": "S'aixeca el sostre de núvols? Vés a veure.",
     "Issue report": "Alerta d'un problema",
     "It comes back with its history, associations and comments, as it was when deleted. The links to documents deleted since are not restored.": "Torna amb el seu historial, associacions i comentaris, tal com era quan es va suprimir. Els enllaços a documents suprimits des de llavors no es restauren.",
     "It has already been used, has expired, or was replaced by a more recent request: only the link of the last email sent works.": "Ja s'ha utilitzat, ha caducat o s'ha substituït per una sol·licitud més recent: només funciona l'enllaç de l'últim correu enviat.",
@@ -762,6 +775,7 @@
       "API message": "Text massa llarg, màxim:"
     },
     "Longitude": "Longitud",
+    "Look outside: maybe the sun is back.": "Mira a fora: potser ha tornat el sol.",
     "Low danger level from the avalanche bulletin": "Nivell de perill baix del butlletí d'allaus",
     "Main information about the route, such as title, activity, GPS, and waypoint (which mountain, place).": "Informació principal sobre l'itinerari, com el nom, les activitats, la geolocalització i l'entorn proper.",
     "Main informations about your outing": "Dades principals de la vostra sortida",
@@ -853,6 +867,7 @@
     "Never checked by hand": "Mai verificat a mà",
     "Never followed: to correct": "Mai seguit: cal corregir-lo",
     "Never followed: to remove": "Mai seguit: cal treure'l",
+    "New best score!": "Nou rècord!",
     "New folder": "Nova carpeta",
     "New outing": "Nova sortida",
     "New password": "Nova contrasenya",
@@ -1022,8 +1037,10 @@
     },
     "Past days": "Dies anteriors",
     "Pause": {
+      "$$noContext": "Pausa",
       "Map controls": "Pausa"
     },
+    "Paused": "Pausa",
     "Paysage": {
       "Sophie picture context": "Paisatge"
     },
@@ -1046,6 +1063,7 @@
     "Play": {
       "Map controls": "Reprodueix"
     },
+    "Play Schuss, a small ski game": "Jugueu a Schuss, un petit joc d'esquí",
     "Play the track": {
       "Map controls": "Reprodueix la traça"
     },
@@ -1114,6 +1132,7 @@
     "Radius around your position:": "Radi al voltant de la vostra posició:",
     "Rain-snow limit": "Cota de neu",
     "Read the app guide": "Llegiu la guia de l'aplicació",
+    "Read the route description again. Twice.": "Torna a llegir la descripció de l'itinerari. Dues vegades.",
     "Reading the terrain around you": "Llegint el terreny al vostre voltant",
     "Ready to publish": "A punt per publicar",
     "Reason of the request": "Motiu de la sol·licitud",
@@ -1148,6 +1167,7 @@
     "Remove this account": "Elimina aquest compte",
     "Removed from favourites.": "Tret dels preferits.",
     "Rename folder": "Canvia el nom de la carpeta",
+    "Repack your bag. Something is always missing.": "Refés la motxilla. Sempre hi falta alguna cosa.",
     "Replace": "Substitueix",
     "Replay": {
       "Map controls": "Torna a reproduir"
@@ -1178,6 +1198,7 @@
     "Restore this version": "Restaura aquesta versió",
     "Restored:": "Restaurat:",
     "Results shown alone": "Només resultats",
+    "Resume": "Continua",
     "Retry": "Torna-ho a provar",
     "Return trip": "Camí de tornada",
     "Reviewed (genuine, trusted site)": "Revisat (autèntic, lloc de confiança)",
@@ -1290,7 +1311,11 @@
     "Simplify": "Simplifica",
     "Site closed by its host": "Lloc tancat pel seu allotjador",
     "Site or address": "Lloc o adreça",
+    "Ski again": "Una altra baixada",
+    "Ski down. Dodge trees, rocks and crevasses. Pass between the gates for a bonus. Beware of the yeti.": "Baixa esquiant. Esquiva arbres, roques i esquerdes. Passa entre les portes per a un bonus. Compte amb el ieti.",
+    "Ski slope": "Pista d'esquí",
     "Skiability": "Esquiabilitat",
+    "Skied off a cliff": "Has caigut per un cingle",
     "Skip": "Omet",
     "Skip the file next time: link your Strava, Garmin, Suunto, Polar, Coros or Decathlon account and pick your outings directly, with the activity prefilled.": "La propera vegada estalvieu-vos el fitxer: enllaceu el vostre compte de Strava, Garmin, Suunto, Polar, Coros o Decathlon i trieu les sortides directament, amb l'activitat ja emplenada.",
     "Skitouring gear": "Esquí, surf de neu i raquetes",
@@ -1320,6 +1345,7 @@
       "Map controls": "Velocitat"
     },
     "Split line": "Divideix la línia",
+    "Start": "Som-hi!",
     "Start a new outing": "Comença una sortida nova",
     "Start a search again": "Torna a començar una cerca",
     "Static map images": "Imatges estàtiques del mapa",
@@ -1331,6 +1357,7 @@
     "Still the right page": "Encara és la bona pàgina",
     "Stop": "Parada",
     "Stop following this contributor": "Deixa de seguir aquest participant",
+    "Stretch your legs. Real ones.": "Estira les cames. Les de veritat.",
     "Subcription revokal failed": "No s'ha pogut revocar la subscripció",
     "Subcription revoked": "Subscripció revocada",
     "Submit": "Desa els canvis i continua",
@@ -1353,6 +1380,7 @@
     "Tap Also save offline (in the message that follows, or in Favourites): the topo, its photos and the map around it are downloaded. Its bookmark gets a green arrow.": "Toqueu «Desa també fora de línia» (al missatge que apareix a continuació o a Preferits): es descarreguen la ressenya, les seves fotos i el mapa del voltant. El seu marcador mostra una fletxa verda.",
     "Tap the download button of a favourite to take it to the mountain.": "Toqueu el botó de descàrrega d'un preferit per endur-vos-el a la muntanya.",
     "Tap the menu": "Toqueu el menú",
+    "Tap to jump over cliffs": "Toca per saltar els cingles",
     "Target:": "Document a conservar (diana):",
     "Terms of Service need to be accepted": {
       "API message": "Les condicions del servei han de ser acceptades"
@@ -1470,6 +1498,7 @@
     "The user asks for the anonymization of the account": "L'usuari demana l'anonimització del compte",
     "The user asks for the merge with another of their accounts": "L'usuari demana la fusió amb un altre dels seus comptes",
     "The waypoints of the route": "Els punts de pas de l'itinerari",
+    "The yeti got you": "El ieti t'ha atrapat",
     "The “slope traveled frequently” factor is not taken into account by the application, as it is often difficult to ascertain when preparing for an outing.": "L'aplicació no té en compte el factor \"vessant recorregut freqüentment\", donat que sovint és difícil d'assegurar-se'n en el moment de preparar la sortida.",
     "Their activity in your feed": "La seva activitat al vostre fil",
     "Theme": "Tema",
@@ -1653,6 +1682,7 @@
     "Visible layer": "Capa visible",
     "Visible on map": "Visible al mapa",
     "Waiting": "Pendent",
+    "Waiting for the network?": "Esperant la xarxa?",
     "Waiting for the orientation of the device": "Esperant l'orientació del dispositiu",
     "Want to contribute financially (hosting, developing...)? Donate!": "Vols contribuir econòmicament (allotjament web, desenvolupament...)? Dona!",
     "Want to join us? Or donate?": "Vols unir-te? O fer donacions? ",
@@ -1694,8 +1724,10 @@
     "Without a network, open it from Favourites: it opens as with one.": "Sense xarxa, obriu-la des de Preferits: s'obre igual que amb xarxa.",
     "Without c2c account": "Participants sense compte c2c",
     "Write the address the link leads to now in the texts": "Escriure als textos l'adreça a la qual porta ara l'enllaç",
+    "Write yesterday’s outing report.": "Escriu la ressenya de la sortida d'ahir.",
     "Written by": "Escrit per",
     "Wrong type": "Tipus erroni",
+    "YETI!": "IETI!",
     "Yeti: a tool to assess the avalanche risk": "Yeti: una eina per avaluar el perill d'allaus",
     "You are editing a draft saved on this device. Save publishes it; Save without publishing keeps your changes as a draft.": "Esteu modificant un esborrany desat en aquest dispositiu. Desa el publica; Desa sense publicar guarda els vostres canvis com a esborrany.",
     "You are looking for ____ accessible by public transport": "Busqueu ____ accessibles amb transport públic",
@@ -1704,6 +1736,7 @@
     "You are using a custom sort": "Esteu fent servir un ordre personalitzat",
     "You can check a link by hand: open it, then say whether it still leads to the right page. A check by hand counts for a year.": "Podeu verificar un enllaç a mà: obriu-lo i després indiqueu si encara porta a la bona pàgina. Una verificació a mà val per a un any.",
     "You can choose to remain anonymous": "Podeu escollir restar en l'anonimat",
+    "You clipped a gate": "Has tocat una porta",
     "You have no activity nor area in your preferences.": "No teniu cap activitat ni regió a les vostres preferències.",
     "You have to be authorized. Please contact administrators of the service if interested.": "Heu de tenir autorització. Si us interessa, si us plau, contacteu amb els administradors del servei.",
     "You may add associated waypoints, books and articles": "Associeu d'altres documents de camptocamp a aquest punt de pas",
@@ -2358,6 +2391,7 @@
       "image_categories": "varis",
       "waypoint_types": "varis"
     },
+    "missed": "fallada",
     "missing field": "camp que falta",
     "missing fields": "camps que falten",
     "mixed_rating": "Dificultat en mixt",

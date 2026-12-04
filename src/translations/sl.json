@@ -430,7 +430,7 @@
       "Sophie picture context": "Favna / Flora"
     },
     "Faune / Flore / Inclassable": {
-      "Sophie picture context": "Favna / Flora / Drugo"
+      "Sophie picture context": "Favna / Flora / Neuvrstljivo"
     },
     "Favourable situation": "Ugoden položaj",
     "Favourites": "Priljubljene",
@@ -895,6 +895,7 @@
     },
     "Past days": "Pretekli dnevi",
     "Pause": {
+      "$$noContext": "Premor",
       "Map controls": "Premor"
     },
     "Paysage": {
@@ -1271,6 +1272,7 @@
     "This outing is no longer waiting: it was published or removed meanwhile. Your changes are not saved: copy them before leaving the page.": "Ta Vzpon ni več na čakanju: medtem je bil objavljen ali odstranjen. Tvoje spremembe niso shranjene: kopiraj jih preden zapustiš stran.",
     "This outing may be published already: a send of it got no answer. Your changes are kept in the draft: check on Camptocamp, then decide from My drafts.": "Ta vzpon je morda že objavljen; poskus objave je ostal brez odziva. Vaše spremembe so shranjene v osnutku: preverite na Camptocampu in se nato odločite v razdelku »Moji osnutki«.",
     "This page is reserved to the moderators.": "Ta stran je namenjena moderatorjem.",
+    "This password appears in data breaches: better choose another one.": "To geslo se pojavlja v primerih kršitve varnostih podatkov: raje izberite drugega.",
     "This password reset link is no longer valid": "Ta povezava za ponastavitev gesla ni več veljavna",
     "This photo is already on this page": "Ta fotografija je že na tej strani",
     "This picture depicts a book cover. It is the property of its editor and/or author. It is presented here only for illustration purposes.": "Ta slika prikazuje platnico knjige. Je last založnika in/ali avtorja. Tukaj je predstavljena samo za ilustracijo.",
