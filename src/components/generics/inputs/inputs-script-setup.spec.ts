@@ -403,6 +403,28 @@ describe('InputDocument', () => {
       expect(wrapper.find('.is-sheet').exists()).toBe(false);
       expect(wrapper.find('.dropdown-menu').exists()).toBe(false);
       expect(document.body.style.overflow).toBe('');
+      expect((wrapper.find('input').element as HTMLInputElement).value).toBe('');
+    });
+
+    it('empties the input when closed during a word the keyboard is still composing', async () => {
+      const wrapper = mountInput({});
+      await searchIn(wrapper);
+      const input = wrapper.find('input');
+      await input.trigger('compositionstart');
+      // a phone keyboard ends the composition on the blur, and v-model then reads the input
+      input.element.addEventListener('blur', () => input.element.dispatchEvent(new Event('compositionend')));
+
+      await wrapper.find('.sheet-back').trigger('click');
+      expect((input.element as HTMLInputElement).value).toBe('');
+      expect(wrapper.find('.is-sheet').exists()).toBe(false);
+    });
+
+    it('stays in place for an input whose results are listed by its parent', async () => {
+      const wrapper = mountInput({ showOptions: false });
+      await searchIn(wrapper);
+
+      expect(wrapper.find('.is-sheet').exists()).toBe(false);
+      expect(wrapper.emitted('load-options')).toHaveLength(1);
     });
 
     it('closes when one document is picked', async () => {
