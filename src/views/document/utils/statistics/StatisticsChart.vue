@@ -1,7 +1,15 @@
 <template>
   <div class="statistics-chart">
     <div ref="graph" class="statistics-chart-graph" />
-    <div v-if="tooltip" class="statistics-chart-tooltip" :style="{ left: tooltip.left + 'px' }" role="status">
+    <!-- after a touch, a tap on the tooltip hides it (it would otherwise move the cursor to the point under it) -->
+    <div
+      v-if="tooltip"
+      class="statistics-chart-tooltip"
+      :class="{ 'is-touch': tooltip.touch }"
+      :style="{ left: tooltip.left + 'px' }"
+      role="status"
+      @pointerdown.stop="tooltip.touch && hideCursor?.()"
+    >
       <div v-for="row of tooltip.rows" :key="row.label">
         <span v-if="row.color" class="statistics-chart-swatch" :style="{ background: row.color }" />
         {{ row.label }}&nbsp;: <strong>{{ row.value }}</strong>
@@ -39,7 +47,9 @@ const { $gettext, $language } = useGlobalProperties();
 const graph = useTemplateRef<HTMLDivElement>('graph');
 
 type Row = { label: string; value: string; color?: string };
-const tooltip = ref<{ left: number; rows: Row[] } | null>(null);
+const tooltip = ref<{ left: number; rows: Row[]; touch: boolean } | null>(null);
+// hides the cursor of the chart, its tooltip and the marker on the map (set by draw)
+let hideCursor: (() => void) | null = null;
 
 const format = (value: number, digits = 0) =>
   formatNumber(value, $language?.current, { maximumFractionDigits: digits, minimumFractionDigits: digits });
@@ -226,7 +236,7 @@ function draw() {
 
   const bisect = d3.bisector((v: number) => v).left;
 
-  function show(index: number) {
+  function show(index: number, touch: boolean) {
     const cx = x(xs[index]);
     cursor.attr('x1', cx).attr('x2', cx).style('display', null);
     scales.forEach(({ line, y }, k) => {
@@ -253,7 +263,7 @@ function draw() {
     ];
     // the tooltip on the side of the cursor with the most room
     const left = margin.left + cx;
-    tooltip.value = { left: left > width / 2 ? left - 190 : left + 12, rows };
+    tooltip.value = { left: left > width / 2 ? left - 190 : left + 12, rows, touch };
 
     emitCursorMoveEvent(props.coords[index]);
   }
@@ -264,13 +274,14 @@ function draw() {
     tooltip.value = null;
     emitCursorEndEvent();
   }
+  hideCursor = hide;
 
   function onPointer(event: PointerEvent) {
     const [px] = d3.pointer(event, container.node());
     const value = x.invert(px);
     let index = Math.min(xs.length - 1, Math.max(0, bisect(xs, value)));
     if (index > 0 && value - xs[index - 1] < xs[index] - value) index--;
-    show(index);
+    show(index, event.pointerType !== 'mouse');
   }
 
   container
@@ -361,6 +372,10 @@ onBeforeUnmount(() => {
   font-size: 0.75rem;
   pointer-events: none;
   background: var(--app-surface, white);
+
+  &.is-touch {
+    pointer-events: auto;
+  }
   border: 1px solid var(--c2c-grey-lighter, #ddd);
   border-radius: 4px;
   box-shadow: 0 1px 4px rgb(0 0 0 / 20%);
