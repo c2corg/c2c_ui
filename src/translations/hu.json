@@ -12,6 +12,7 @@
     "4": {
       "paragliding_ratings": "P4"
     },
+    "%{contests} are in memory of %{sophie}, who represents both all the friends who have died in the mountains (see also %{tribute}) and all those who keep Camptocamp alive.": "%{contests} %{sophie} emlékére jöttek létre, aki egyszerre képviseli a hegyekben elhunyt összes barátot (lásd még: %{tribute}) és mindazokat, akik életben tartják a Camptocampot.",
     "(MRD), you do not have to enter any parameters other than the danger level(s) given by the avalanche bulletin.": "(MRD), semmi más paramétert nem kell megadnod, csak a lavinajelentésben foglalt veszélyszinteket. ",
     "(MRE), you can enter the sectors of the compass rose that are reported as critical in the avalanche bulletin.": "(MRE), megadhatod a szélrózsa szektorait, amit a lavinajelentés kritikusként jelölt meg.",
     "(MRP), you can refine the hazard potential, set group size and any precautionary measures being considered.": "(MRP), részletezheted a veszélylehetőségeket, a csoport méretét és a tervezett megelőző intézkedéseket.",
@@ -263,6 +264,12 @@
     "Export route": "Útvonal exportálása",
     "Export to CSV": "Exportálás CSV formátumban",
     "FAQ?": "GYIK",
+    "Faune / Flore": {
+      "Sophie picture context": "Állatvilág / Növényvilág"
+    },
+    "Faune / Flore / Inclassable": {
+      "Sophie picture context": "Állatvilág / Növényvilág / Egyéb"
+    },
     "Feel free to edit it.": "Szabadon szerkeszthető.",
     "Filter results": "Szűrési eredmények",
     "Follow the track": {
@@ -282,7 +289,6 @@
     "Geolocation": "Geolokáció",
     "Go back to YETI": "Menj vissza a YETI-hez",
     "Go to the previous page": "Menj az előző oldalra",
-    "Got it": "Értem",
     "Group": "Csoport",
     "Group size": "Csoport mérete",
     "Had a timetable for the route been foreseen? Did you maintain the schedule? Was time a factor in causing the incident?": "Volt az úthoz tervezett időbeosztás? Sikerült tartani a tervet? Az időfaktor okozta az eseményt?",
@@ -320,6 +326,7 @@
     "Image could not be processed": "A képet nem tudtuk feldolgozni",
     "Image count": "Képek száma",
     "Improve our understanding of risks": "A veszélyek megértésének javulása",
+    "In progress": "Folyamatban",
     "Incidents and accidents": "Események és balesetek",
     "Information about the terrain, like elevations, lengths...": "A terepre vonatkozó információk, mint például magasságok, távolságok...",
     "Information on the location of the incident. Mark the location on the map above, even if you cannot do very accurately, (in which case give more details here). After completing the report, you can associate it to a route, a climbing site or an outing.": "Az esemény helyszínére vonatkozó információk. Jelöld be a helyszínt a fenti térképen, még ha nem is tudod nagyon pontosan (ez esetben itt adj meg további információkat). A jelentés befejezése után társíthatod egy úthoz, egy mászóhelyhez vagy egy kiruccanáshoz.",
@@ -379,6 +386,9 @@
     },
     "Missing danger level": "Hiányzó veszély-fokozat",
     "Missing method": "Hiányzó módszer",
+    "Mobilité douce": {
+      "Sophie picture context": "Környezetbarát közlekedés"
+    },
     "Modified the": {
       "modification date": "Módosította"
     },
@@ -445,6 +455,12 @@
     "Pause": {
       "Map controls": "Szünet"
     },
+    "Paysage": {
+      "Sophie picture context": "Táj"
+    },
+    "Paysage - prix du jury et du public": {
+      "Sophie picture context": "Táj - zsűri díj és közönségdíj"
+    },
     "People who were with you, and your feelings about this outing": "A veled levő személyek, és a kiruccanásra vonatkozó érzéseid",
     "Period of protection": "Védett időszak",
     "Personal data are confidential": "A személyes adatok bizalmasak",
@@ -469,6 +485,18 @@
     "Precise location of the event.": "Az esemény pontos helyszíne",
     "Press enter to select": "Nyomj Entert a kiválasztáshoz",
     "Preview": "Előnézet",
+    "Prix Spécial du Jury": {
+      "Sophie picture context": "A zsűri különdíja"
+    },
+    "Prix de la Meilleure Photo": {
+      "Sophie picture context": "A legjobb fotó díja"
+    },
+    "Prix de la Participation au Topoguide": {
+      "Sophie picture context": "Díj a Topoguide-hoz való hozzájárulásért"
+    },
+    "Prix du public": {
+      "Sophie picture context": "Közönségdíj"
+    },
     "Professional Reduction Method": "Professzionális Redukciós Módszer",
     "Progress": {
       "Map controls": "Haladás"
@@ -515,7 +543,6 @@
     "See the activity of this contributor in your feed": "Ezen közreműködő tevékenységének megtekintése a hírfolyamodban",
     "See the analysis of the submitted stories": "A beküldött történetek elemzésének megtekintése",
     "See the latest version": "Utolsó verzió megtekintése",
-    "See the summits and passes around this point, named, and the sun of the day.": "Nézd meg a pont körüli csúcsokat és hágókat a nevükkel, és a nap járását aznap.",
     "Seems fine! :)": "Jónak tűnik! :)",
     "Select option": "Opció kiválasztása",
     "Select tolerance (preview result on map)": "Hibatűrés kiválasztása (előnézet a térképen)",
@@ -551,6 +578,7 @@
     "Target:": "Cél:",
     "Terrain": "Terep",
     "Thanks to the statistical cookies provided by ourselves and other companies, we can evaluate the visit on our website and know the sources of traffic. Data we obtain help us understand what visitors like and improve our website. If you reject them, we cannot improve your experience.": "Az általunk és más cégek által kibocsátott sütiknek köszönhetően a weboldalunk látogatottságát, és a forgalom forrását ki tudjuk értékelni. Az így nyert adatok segítenek megérteni a látogatók ízlését, és ezáltal javítani a weboldalunkat. Ha elutasítod ezeket, nem fogunk tudni javítani a weboldal látogatása során szerzett tapasztalatodon.",
+    "The Sophie Picture Contests": "A Sophie fotópályázatok",
     "The hazard potential is calculated from the danger level of the avalanche bulletin. It can be fine-tuned by selecting a potential within the danger level’s corresponding range. For example: the avalanche bulletin evokes a danger 3 just after a period in danger 4. We can then indicate a hazard potential of 12 instead of 8.": "A kockázat mértékét a lavinajelentés szerinti veszély-szint alapján számoljuk. Ez módosulhat a veszély-szinthez tartozó tartományon belül. Például: a lavinajelentés 3-as lavinaveszélyt jelez egy 4-es lavinaveszélyű időszak után. Ebben az esetben 12-es kockázati szintet tüntethetünk fel a 8-as kockázati szint helyett.",
     "The names of the summits could not be loaded": "Nem sikerült betölteni a csúcsok nevét",
     "The page you are looking for does not exist or is broken.": "A keresett oldal nem található, vagy hibás.",
@@ -583,12 +611,15 @@
     },
     "Toggle fullscreen": "Váltás tejles képernyős módra, vagy vissza",
     "Too many results: please refine your search.": "Túl sok eredmény: pontosítsd a keresési feltételeket",
+    "Topoguide - prix du jury": {
+      "Sophie picture context": "Topoguide - zsűri díj"
+    },
     "Topoguide - prix du public": {
       "Sophie picture context": "Topoguide - közönségdíj"
     },
     "Trace": "Nyomvonal",
     "Transport & road or PT access": "Közúti vagy tömegközlekedéssel történő megközelítés",
-    "Try it": "Kipróbálom",
+    "Tribute to the departed contributors": "Tisztelgés az elhunyt közreműködők előtt",
     "Types and styles": "Típusok és stílusok",
     "Types of belay and protection used, verifications between climbers, snowpack stability tests, testing of avalanche transceivers, etc.": "Használt biztosítás és védőfelszerelések típusa, a mászók közti ellenőrzés, a hótakaró stabilitástesztjei, lavina adó-vevők tesztje, stb.",
     "Unblock account": "Fiók blokkolásának feloldása",
@@ -613,7 +644,6 @@
     "Weather & conditions": "Időjárás és körülmények",
     "Weather forecast (meteoblue)": "Időjárás előrejelzés (meteoblue)",
     "Wet snow: orientation not taken into account": "Nedves hó: a tájolást nem vesszük figyelembe",
-    "Which summits are around?": "Milyen csúcsok vannak körülötte?",
     "Why did you choose this outing? When did you decide to engage. What influenced your decision (holiday time, long journey, hotel/hut bookings, time spent already in preparation, limited possibilities, etc.)?": "Miért választottad ezt a kiruccanást? Mikor döntöttél mellette? Mi befolyásolta a döntésedet (szabadság időzítése, hosszú utazás, hotel/szállás foglalás, készülődéssel töltött idő, korlátozott lehetőségek, stb)?",
     "Wide and constant": "Széles és állandó",
     "With the": "Avval",

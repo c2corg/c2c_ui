@@ -1,8 +1,18 @@
 {
   "eu": {
+    "%{contests} are in memory of %{sophie}, who represents both all the friends who have died in the mountains (see also %{tribute}) and all those who keep Camptocamp alive.": "%{contests} %{sophie}-ren oroimenez egiten dira; mendian galdutako lagun guztiak (ikus baita ere %{tribute}) eta Camptocamp bizirik mantentzen duten guztiak ordezkatzen ditu.",
     "10 meters minimum while ascending": "Gutxienez 10 metro goraka",
     "Above the point": "Puntuaren gainetik",
     "Accident database": "Istripu datu-basea",
+    "Action": {
+      "Sophie picture context": "Ekintza"
+    },
+    "Action - prix du jury": {
+      "Sophie picture context": "Ekintza - epaimahaiaren saria"
+    },
+    "Action - prix du public": {
+      "Sophie picture context": "Ekintza - publikoaren saria"
+    },
     "Activity feed": "aktibitate jarioa",
     "Add here maps not automatically referenced": "Automatikoki kargatu ez diren mapak hemen gehitu",
     "Add images": "Irudia gehitu",
@@ -23,6 +33,9 @@
     "Compare selected versions": "Aukeratutako bertsioak alderatu",
     "Computing the panorama": "Panorama kalkulatzen",
     "Contact": "Kontaktua",
+    "Coup de coeur": {
+      "Sophie picture context": "Gogokoena"
+    },
     "Created on": "Sortze data",
     "Current password": "Oraingo pasahitza",
     "Date": "Data",
@@ -44,6 +57,12 @@
       "yeti": "Aldatu"
     },
     "Email": "email helbidea",
+    "Faune / Flore": {
+      "Sophie picture context": "Fauna / Flora"
+    },
+    "Faune / Flore / Inclassable": {
+      "Sophie picture context": "Fauna / Flora / Sailkaezina"
+    },
     "Filter on map extent": "bilaketa mapan ikusten den eremura mugatu",
     "Follow the track": {
       "Map controls": "Hurratsari jarraitu"
@@ -54,7 +73,6 @@
     "Fullname": "Izena",
     "General": "Orokorra",
     "Go to the previous page": "Aurreko orrira itzuli",
-    "Got it": "Ulertuta",
     "Have an account?": "Kontua ba al duzu ?",
     "History": {
       "$$noContext": "Bertsioak",
@@ -63,6 +81,7 @@
     "Home": "Sarrera orria",
     "Ice and dry climbing gear": "Escalada en hielo y dry-tooling",
     "Images": "Irudiak",
+    "In progress": "Abian",
     "Infos": "Argibideak",
     "Invalid email address": {
       "API message": "Email helbidea ez da egokia"
@@ -73,6 +92,9 @@
     "Login": "Konektatu",
     "Logout": "Deskonektatu",
     "Make profile page public": "Profilaren orria publikoa egin",
+    "Mobilité douce": {
+      "Sophie picture context": "Mugikortasun leuna"
+    },
     "More": "Gehiago",
     "Move the map to put the point under the cross": "Mugitu mapa puntua gurutzearen azpian jartzeko",
     "Move the point": "Mugitu puntua",
@@ -93,6 +115,12 @@
     "Pause": {
       "Map controls": "Pausatu"
     },
+    "Paysage": {
+      "Sophie picture context": "Paisaia"
+    },
+    "Paysage - prix du jury et du public": {
+      "Sophie picture context": "Paisaia - epaimahaiaren eta publikoaren saria"
+    },
     "Personal feed off": "Jario pertsonala geldirik dago",
     "Personal feed on": "Jario pertsonala martxan dago",
     "Play": {
@@ -103,6 +131,18 @@
     },
     "Post the first comment": "Lehen iruzkina eman",
     "Preview": "Aurreikusi",
+    "Prix Spécial du Jury": {
+      "Sophie picture context": "Epaimahaiaren sari berezia"
+    },
+    "Prix de la Meilleure Photo": {
+      "Sophie picture context": "Argazki onenaren saria"
+    },
+    "Prix de la Participation au Topoguide": {
+      "Sophie picture context": "Topogidan parte hartzeagatiko saria"
+    },
+    "Prix du public": {
+      "Sophie picture context": "Publikoaren saria"
+    },
     "Progress": {
       "Map controls": "Aurrerapena"
     },
@@ -121,7 +161,6 @@
     "See from my position": "Ikusi nire kokapenetik",
     "See the activity of this contributor in your feed": "Kolaboratzaile honen aktibitateak zure web-jarioan ikusi",
     "See the latest version": "Azken bertsioa ikusi",
-    "See the summits and passes around this point, named, and the sun of the day.": "Ikusi puntu honen inguruko gailurrak eta lepoak, beren izenekin, eta eguneko eguzkia.",
     "Send reset email": "Berrasiera email-a bidali",
     "Settings": "Parametroak",
     "Several days?": "Egun bat baino gehiago ?",
@@ -135,6 +174,7 @@
     },
     "Stop following this contributor": "Kolaboratzaile hau ez jarraitu",
     "Summit": "Gaillurra",
+    "The Sophie Picture Contests": "Sophie argazki lehiaketak",
     "The names of the summits could not be loaded": "Ezin izan dira gailurren izenak kargatu",
     "The page you are looking for does not exist or is broken.": "Eskatutako orria ez dago",
     "The panorama could not be computed": "Ezin izan da panorama kalkulatu",
@@ -146,14 +186,19 @@
       "$$noContext": "Topogida",
       "Sophie picture context": "Topogida"
     },
-    "Try it": "Probatu",
+    "Topoguide - prix du jury": {
+      "Sophie picture context": "Topogida - epaimahaiaren saria"
+    },
+    "Topoguide - prix du public": {
+      "Sophie picture context": "Topogida - publikoaren saria"
+    },
+    "Tribute to the departed contributors": "Omenaldia galdutako laguntzaileei",
     "Types and styles": "Mota eta estiloa",
     "Upload a GPS track": "GPS hurratsa gehitu",
     "Username": "Identifikazioa",
     "View details": "Xehetasunak ikusi",
     "View in other lang": "Beste hizkuntza batean ikusi",
     "We sent you an email, please click on the link to reset password.": "Laster email bat jasoko duzu. Bertan dagoen loturan klik egin pasahiotza berrasierazteko",
-    "Which summits are around?": "Zein gailur daude inguruan?",
     "Zoom in": {
       "Map controls": "Handiagotu"
     },
