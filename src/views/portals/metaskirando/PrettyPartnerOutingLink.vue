@@ -23,6 +23,8 @@
       </template>
       &hairsp;&bull;&hairsp;
       <source-badge :source="outing.source" :title="outing.credit.site" :site-name="outing.credit.site" />
+      <!-- the arrow of the rows of /metaskirando (PartnerOutingRow): the page is on another site -->
+      <fa-icon v-if="outing.url" icon="external-link-alt" class="external-icon" data-test="external" />
     </span>
   </component>
 </template>
@@ -54,5 +56,11 @@ defineProps({
   padding: 0 0.5em;
   font-size: 0.7rem;
   vertical-align: text-bottom;
+}
+
+.external-icon {
+  margin-left: 0.35em;
+  font-size: 0.75em;
+  color: var(--c2c-grey-light);
 }
 </style>

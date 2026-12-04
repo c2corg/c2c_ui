@@ -12,7 +12,7 @@ const mountLink = (outing: PartnerOuting) =>
     props: { outing },
     global: {
       config: { globalProperties: { $gettext: (text: string) => text } as never },
-      stubs: { SourceBadge, Activities: true },
+      stubs: { SourceBadge, Activities: true, FaIcon: true },
     },
   });
 
@@ -27,13 +27,16 @@ describe('PrettyPartnerOutingLink', () => {
     const text = link.text().replace(/\s+/g, ' ');
     expect(text).toMatch(/^2026-02-14 . Monte Rosa . Marco . Gulliver$/);
     expect(wrapper.findComponent(SourceBadge).props('source')).toBe('gulliver');
-    // the badge ends the line
-    expect(link.element.lastElementChild!.lastElementChild!.classList).toContain('source-badge');
+    // the badge, then the arrow of a page on another site, end the line
+    const end = link.element.lastElementChild!;
+    expect(end.lastElementChild!.getAttribute('data-test')).toBe('external');
+    expect(end.lastElementChild!.previousElementSibling!.classList).toContain('source-badge');
   });
 
   it('has no author part without an author, and no link without a page', () => {
     const wrapper = mountLink(partnerOuting({ author: null, url: null }));
     expect(wrapper.find('a').exists()).toBe(false);
+    expect(wrapper.find('[data-test="external"]').exists()).toBe(false);
     expect(wrapper.text().replace(/\s+/g, ' ')).toMatch(/^2026-02-14 . Monte Rosa . Gulliver$/);
   });
 });
