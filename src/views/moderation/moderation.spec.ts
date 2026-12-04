@@ -1333,6 +1333,27 @@ describe('ExternalLinks', () => {
     expect(api.getExternalLinks.mock.lastCall![2].q).toBe('bpt6k');
   });
 
+  it('shows a link of the address field of a document as its website, not a language', async () => {
+    api.getExternalLinks.mockReturnValue(
+      answer({
+        total: 1,
+        counts: COUNTS,
+        links: [
+          externalLink('http://refuge.example/', {
+            documents: [
+              { document_id: 37, document_type: 'w', title: 'Refuge', title_prefix: null, langs: [], fields: ['url'] },
+            ],
+          }),
+        ],
+      })
+    );
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    const doc = wrapper.find('.documents li');
+    expect(doc.find('.field-tag').text()).toBe('Website');
+    expect(doc.findAll('.tag.is-light:not(.field-tag)')).toHaveLength(0);
+  });
+
   it('lists the new links, when and by whom they were added, and drops one once reviewed', async () => {
     api.getExternalLinks.mockReturnValue(
       answer({
