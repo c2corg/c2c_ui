@@ -56,7 +56,7 @@
       <p v-if="activeSearch" class="hub-search-help">
         {{
           $gettext(
-            'The times are approximate: they come from a computation kept in cache for a kind of day (day of the week, school holidays or season). Use the "Check accessibility" button of a route to check them on this date.'
+            'The times are approximate: they come from a computation kept in cache for a kind of day (day of the week, school holidays or season). Use the "Check accessibility" button of a route to check them on this date, from the address you entered.'
           )
         }}
       </p>
@@ -74,10 +74,13 @@ import {
   errorId,
   getHubs,
   type Hub,
+  ITINEVERT_POSITION_QUERY_KEY,
   ITINEVERT_QUERY_KEY,
   maxSearchDate,
+  parsePositionValue,
   parseQueryValue,
   todayInFrance,
+  toPositionValue,
   toQueryValue,
 } from '@/js/itinevert-search';
 
@@ -98,6 +101,8 @@ function nextSaturday(): string {
 }
 
 const activeSearch = computed(() => parseQueryValue(route.query[ITINEVERT_QUERY_KEY]));
+// the address of the search in the url, when it has one (an old link has only the hub)
+const urlPosition = computed(() => parsePositionValue(route.query[ITINEVERT_POSITION_QUERY_KEY]));
 
 // arriving with a search in the url (a link, a reload): the form is shown, to change or remove it
 if (activeSearch.value) {
@@ -131,7 +136,11 @@ const townProposition = computed(() => {
   }
   return {
     properties: { name: answer.origin_name ?? '' },
-    geometry: { coordinates: [answer.origin_lon, answer.origin_lat] },
+    geometry: {
+      coordinates: urlPosition.value
+        ? [urlPosition.value.lon, urlPosition.value.lat]
+        : [answer.origin_lon, answer.origin_lat],
+    },
   };
 });
 
@@ -143,7 +152,7 @@ watch(
     if (!answer || answer.origin !== activeSearch.value?.origin || inForm) {
       return;
     }
-    town.value = { lon: answer.origin_lon, lat: answer.origin_lat };
+    town.value = urlPosition.value ?? { lon: answer.origin_lon, lat: answer.origin_lat };
     insee.value = answer.origin_insee;
     origin.value = answer.origin;
     date.value = answer.date;
@@ -216,10 +225,17 @@ async function search() {
   searching.value = true;
   errorMessage.value = null;
   const value = toQueryValue({ origin: origin.value, date: date.value });
+  // the address, rounded (about 100 m): the exact one is not put in an url that can be shared
+  const position = town.value ? toPositionValue(town.value) : undefined;
   try {
     // computed before the listing reads it
-    await ensureItinevertSearch({ [ITINEVERT_QUERY_KEY]: value });
+    await ensureItinevertSearch({ [ITINEVERT_QUERY_KEY]: value, [ITINEVERT_POSITION_QUERY_KEY]: position });
     const query: LocationQuery = { ...route.query, [ITINEVERT_QUERY_KEY]: value };
+    if (position) {
+      query[ITINEVERT_POSITION_QUERY_KEY] = position;
+    } else {
+      delete query[ITINEVERT_POSITION_QUERY_KEY];
+    }
     delete query.offset;
     await router.push({ query });
   } catch (error) {
@@ -232,6 +248,7 @@ async function search() {
 function clearSearch() {
   const query = { ...route.query };
   delete query[ITINEVERT_QUERY_KEY];
+  delete query[ITINEVERT_POSITION_QUERY_KEY];
   delete query.offset;
   panelOpen.value = false;
   void router.push({ query });

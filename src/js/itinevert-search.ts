@@ -12,6 +12,15 @@ import config from '@/js/config';
 /** The parameter of the route listings */
 export const ITINEVERT_QUERY_KEY = 'itv';
 
+/**
+ * The position of the address of the search, `lon,lat`: a parameter of the UI only (never sent to the listings), kept
+ * in the url so that a reload or a link can still check a route from the address. Rounded to 3 decimals (about 100 m)
+ * so that the exact address of someone is not in a url that can be shared.
+ */
+export const ITINEVERT_POSITION_QUERY_KEY = 'itvp';
+
+export type Position = { lon: number; lat: number };
+
 export type Hub = {
   /** The Navitia stop area: the origin of a search */
   id: string;
@@ -61,7 +70,9 @@ export type CheckedJourney = { departure: number; arrival: number; transfers: nu
 
 /** The access of a route with the real timetables of the date (/itinevert/check) */
 export type CheckAnswer = {
-  origin: string;
+  /** The address the route is checked from */
+  lon: number;
+  lat: number;
   date: string;
   waypoint: number;
   return_waypoint: number;
@@ -88,10 +99,13 @@ export function getHubs(lon: number, lat: number, date?: string, insee?: string)
   return api.get<HubsAnswer>('/itinevert/hubs', { params });
 }
 
-/** The real timetables of the date for the access waypoints of a route: two light requests of the API */
-export function getCheck(search: ItinevertSearch, waypoint: number, returnWaypoint: number) {
+/**
+ * The real timetables of the date for the access waypoints of a route, from the address: two light requests of the API,
+ * not cached by it
+ */
+export function getCheck(date: string, position: Position, waypoint: number, returnWaypoint: number) {
   return api.get<CheckAnswer>('/itinevert/check', {
-    params: { ...search, waypoint, return_waypoint: returnWaypoint },
+    params: { lon: position.lon, lat: position.lat, date, waypoint, return_waypoint: returnWaypoint },
   });
 }
 
@@ -114,6 +128,20 @@ export function parseQueryValue(value: unknown): ItinevertSearch | null {
     return null;
   }
   return { origin, date };
+}
+
+/** The value of the `itvp` parameter: the position rounded to 3 decimals (about 100 m) */
+export function toPositionValue(position: Position): string {
+  return `${position.lon.toFixed(3)},${position.lat.toFixed(3)}`;
+}
+
+/** The position of an `itvp` parameter, null when there is none or it is invalid */
+export function parsePositionValue(value: unknown): Position | null {
+  if (typeof value !== 'string' || !/^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(value)) {
+    return null;
+  }
+  const [lon, lat] = value.split(',').map(Number);
+  return Math.abs(lon) <= 180 && Math.abs(lat) <= 90 ? { lon, lat } : null;
 }
 
 /** "08:35" from minutes from midnight, "+1 08:35" the next day */

@@ -3,16 +3,22 @@ import { computed, ref, shallowRef } from 'vue';
 import {
   getCheck,
   getReachable,
+  ITINEVERT_POSITION_QUERY_KEY,
   ITINEVERT_QUERY_KEY,
+  parsePositionValue,
   parseQueryValue,
+  toPositionValue,
   toQueryValue,
   type CheckAnswer,
+  type Position,
   type ReachableAnswer,
   type RouteAccess,
 } from '@/js/itinevert-search';
 
 /** The search of the url, shared by the listing, its form and the cards */
 const current = shallowRef<ReachableAnswer | null>(null);
+/** The address of the search (`itvp` of the url), the checks are made from it */
+let position: Position | null = null;
 let pending: { key: string; promise: Promise<ReachableAnswer | null> } | null = null;
 
 /** Whether the form of the search is unfolded: shared by its button (in the filters) and the form (below them) */
@@ -30,6 +36,12 @@ const routes = computed(() => new Map((current.value?.routes ?? []).map((access)
  */
 export function ensureItinevertSearch(query: Record<string, unknown>): Promise<ReachableAnswer | null> {
   const search = parseQueryValue(query[ITINEVERT_QUERY_KEY]);
+  // the checks are those of another address
+  const newPosition = parsePositionValue(query[ITINEVERT_POSITION_QUERY_KEY]);
+  if ((newPosition && toPositionValue(newPosition)) !== (position && toPositionValue(position))) {
+    checks.value = {};
+  }
+  position = newPosition;
   if (!search) {
     current.value = null;
     return Promise.resolve(null);
@@ -57,19 +69,20 @@ export function ensureItinevertSearch(query: Record<string, unknown>): Promise<R
   return promise;
 }
 
-/** Check a route with the real timetables of the date of the search */
+/**
+ * Check a route with the real timetables of the date of the search, from its address: the one of the url, else (an old
+ * link) the position of the hub. Kept by route: a route checked is not asked again.
+ */
 async function checkRoute(access: RouteAccess) {
   const search = current.value;
-  if (!search || checks.value[access.id]?.loading) {
+  const checked = checks.value[access.id];
+  if (!search || checked?.loading || checked?.answer) {
     return;
   }
+  const from = position ?? { lon: search.origin_lon, lat: search.origin_lat };
   checks.value[access.id] = { loading: true, answer: null, failed: false };
   try {
-    const { data } = await getCheck(
-      { origin: search.origin, date: search.date },
-      access.arrival_waypoint_id,
-      access.departure_waypoint_id
-    );
+    const { data } = await getCheck(search.date, from, access.arrival_waypoint_id, access.departure_waypoint_id);
     checks.value[access.id] = { loading: false, answer: data, failed: false };
   } catch {
     checks.value[access.id] = { loading: false, answer: null, failed: true };
