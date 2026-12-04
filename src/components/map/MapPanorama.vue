@@ -628,15 +628,20 @@ function pan(dx: number, dy: number): boolean {
 }
 
 // released while moving: the view goes on a little, slower and slower (not with reduced motion)
-const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
 let inertiaFrame = 0;
 function stopInertia() {
   if (inertiaFrame) cancelAnimationFrame(inertiaFrame);
   inertiaFrame = 0;
 }
+// asked while it goes on: stopped
+const onReducedMotion = () => {
+  if (reducedMotion?.matches) stopInertia();
+};
+reducedMotion?.addEventListener?.('change', onReducedMotion);
 function startInertia(velocity: Velocity, start: number) {
   stopInertia();
-  if (reducedMotion || (!velocity.vx && !velocity.vy)) return;
+  if (reducedMotion?.matches || (!velocity.vx && !velocity.vy)) return;
   let current = velocity;
   let last = start;
   const step = (now: number) => {
@@ -884,6 +889,7 @@ onBeforeUnmount(() => {
   observer?.disconnect();
   if (frame) cancelAnimationFrame(frame);
   stopInertia();
+  reducedMotion?.removeEventListener?.('change', onReducedMotion);
 });
 </script>
 

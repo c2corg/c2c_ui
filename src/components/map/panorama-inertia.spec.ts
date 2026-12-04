@@ -32,6 +32,14 @@ describe('panorama inertia', () => {
     expect(velocity.vy).toBe(0);
   });
 
+  it('measures the speed of moves far apart, from the start of the window', () => {
+    const samples = [
+      { t: 0, x: 0, y: 0 },
+      { t: 80, x: 80, y: 40 },
+    ];
+    expect(releaseVelocity(samples, 120)).toEqual({ vx: 1, vy: 0.5 });
+  });
+
   it('has no speed when held still before the release, or not moved', () => {
     expect(releaseVelocity(drag(1.5, 480), 480 + VELOCITY_WINDOW)).toEqual({ vx: 0, vy: 0 });
     expect(releaseVelocity([{ t: 0, x: 10, y: 10 }], 5)).toEqual({ vx: 0, vy: 0 });

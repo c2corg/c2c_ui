@@ -27,7 +27,19 @@ export function releaseVelocity(samples: DragSample[], now: number): Velocity {
   const none = { vx: 0, vy: 0 };
   const last = samples.at(-1);
   if (!last || now - last.t > VELOCITY_WINDOW / 2) return none;
-  const first = samples.find((sample) => now - sample.t <= VELOCITY_WINDOW) ?? last;
+  // from where the pointer was at the start of the window: between the sample before it and the next one
+  const start = now - VELOCITY_WINDOW;
+  const next = samples.findIndex((sample) => sample.t >= start);
+  const before = samples[next - 1];
+  let first = samples[next] ?? last;
+  if (before && first.t > before.t) {
+    const k = Math.max(0, (start - before.t) / (first.t - before.t));
+    first = {
+      t: before.t + k * (first.t - before.t),
+      x: before.x + k * (first.x - before.x),
+      y: before.y + k * (first.y - before.y),
+    };
+  }
   const dt = last.t - first.t;
   if (dt <= 0) return none;
   let [vx, vy] = [(last.x - first.x) / dt, (last.y - first.y) / dt];
