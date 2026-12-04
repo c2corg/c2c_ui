@@ -111,8 +111,7 @@ export type PartnerOutingsQuery = {
   pl?: string;
 };
 
-/** Whether a document of the site comes from another site (a partner outing), and not from camptocamp.org */
-export const isOtherSite = (document: C2cDocument) => !!document.source && document.source !== 'c2c';
+export { isOtherSite } from '@/js/partner-sources';
 
 /**
  * A partner outing as a document of the site, for the maps (C2cMap.vue): its point (GeoJSON in EPSG:3857, as the

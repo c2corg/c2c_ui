@@ -640,6 +640,7 @@ import type { EditGeometry } from '@/js/geo/track-edit/track-ops';
 import { positionError } from '@/js/geolocation';
 import { formatDistance } from '@/js/length-format';
 import { opensInNewTab } from '@/js/new-tab';
+import { isOtherSite } from '@/js/partner-sources';
 import { replaceRoute } from '@/js/replace-route';
 import { dayIn, formatTimeOfDay, timeZoneOf } from '@/js/time-zone';
 import { notify, toast } from '@/js/toast';
@@ -851,6 +852,7 @@ const emit = defineEmits([
   'highlight-document',
   // the id of the GPS file track under the pointer, or null
   'highlight-user-track',
+  // the extent after a move (EPSG:3857, rounded), and whether the user made it
   'move',
   // the routes and outings drawn by the overlays (from DENSITY_TRACKS_MIN_ZOOM), sorted, or none
   'overlay-tracks',
@@ -1460,8 +1462,10 @@ function recenterOnDocuments() {
   map.fitBounds(extentToLonLat(padded), { duration: 1000, maxZoom: MAX_ZOOM - 1, padding: 0 });
 }
 
+// the extent after a move, and whether the user made it (dragged, zoomed): not the map placing itself on the documents
+let movedByUser = false;
 function emitMoveEvent() {
-  emit('move', rounded(getExtent()));
+  emit('move', rounded(getExtent()), movedByUser);
 }
 
 // in 3D, the top of the box lowered with the tilt: from the top of the screen at the first, to its middle at the second
@@ -1962,6 +1966,11 @@ function openTab(location: RouteLocationRaw) {
 }
 
 function openDocument(document: C2cDocument, newTab: boolean) {
+  // an outing of another site: its page there, in a new tab
+  if (isOtherSite(document)) {
+    if (document.url) window.open(document.url, '_blank', 'noopener');
+    return;
+  }
   const location = documentLocation(document);
   if (newTab || props.openInNewTab) {
     openTab(location);
@@ -4047,6 +4056,7 @@ onMounted(() => {
   // moved by the user (a move by code has no original event, the place search and the geolocation say it themselves):
   // the results that come later do not move it back
   created.on('movestart', (event) => {
+    movedByUser = !!event.originalEvent;
     if (event.originalEvent) {
       shownPeak = null;
       fitOnFirstDocuments = false;
