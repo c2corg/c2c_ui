@@ -367,6 +367,7 @@
       "API message": "Слишком короткий пароль"
     },
     "Pause": {
+      "$$noContext": "Пауза",
       "Map controls": "Пауза"
     },
     "Paysage": {

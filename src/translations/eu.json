@@ -113,6 +113,7 @@
     "Pass": "Lepoa",
     "Password": "Pasahitza",
     "Pause": {
+      "$$noContext": "Pausatu",
       "Map controls": "Pausatu"
     },
     "Paysage": {

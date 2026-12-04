@@ -453,6 +453,7 @@
     "Parent": "Szülő",
     "Pass": "Hágó",
     "Pause": {
+      "$$noContext": "Szünet",
       "Map controls": "Szünet"
     },
     "Paysage": {
