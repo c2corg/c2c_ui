@@ -40,26 +40,6 @@
 
     <template v-else>
       <div class="inclinometer-toolbar">
-        <div class="inclinometer-modes" role="tablist" :aria-label="$gettext('Mode')">
-          <button
-            type="button"
-            role="tab"
-            :aria-selected="mode === 'contact'"
-            :class="{ 'is-active': mode === 'contact' }"
-            @click="setMode('contact')"
-          >
-            {{ $gettext('Contact') }}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            :aria-selected="mode === 'sighting'"
-            :class="{ 'is-active': mode === 'sighting' }"
-            @click="setMode('sighting')"
-          >
-            {{ $gettext('Sighting') }}
-          </button>
-        </div>
         <button
           type="button"
           class="inclinometer-about"
@@ -84,7 +64,7 @@
       </p>
 
       <!-- contact: the phone on a pole, or on the snow -->
-      <div v-if="mode === 'contact'" class="inclinometer-contact">
+      <div class="inclinometer-contact">
         <div class="inclinometer-supports">
           <button
             type="button"
@@ -191,64 +171,6 @@
         </div>
       </div>
 
-      <!-- sighting: through the rear camera, at a point as high above the snow as the eyes -->
-      <div v-else class="inclinometer-sighting">
-        <div class="inclinometer-camera">
-          <video ref="video" autoplay muted playsinline></video>
-          <svg class="inclinometer-crosshair" viewBox="0 0 100 100" aria-hidden="true">
-            <circle cx="50" cy="50" r="9" fill="none" stroke="#fff" stroke-width="0.6" />
-            <line x1="50" y1="36" x2="50" y2="46" stroke="#fff" stroke-width="0.6" />
-            <line x1="50" y1="54" x2="50" y2="64" stroke="#fff" stroke-width="0.6" />
-            <line x1="36" y1="50" x2="46" y2="50" stroke="#fff" stroke-width="0.6" />
-            <line x1="54" y1="50" x2="64" y2="50" stroke="#fff" stroke-width="0.6" />
-          </svg>
-          <div class="inclinometer-camera-value">{{ format(held ?? liveAngle) }}</div>
-          <p v-if="cameraError" class="inclinometer-camera-error">
-            {{ $gettext('No camera: aim along the top edge of the phone instead.') }}
-          </p>
-        </div>
-
-        <template v-if="held === null">
-          <p class="inclinometer-hint">
-            {{
-              $gettext(
-                'Face up or down the fall line. Aim at a point as high above the snow as your eyes: your partner’s eyes, or a mark on a pole. 15 m or more away.'
-              )
-            }}
-          </p>
-          <div class="inclinometer-actions">
-            <button
-              type="button"
-              class="button is-primary is-medium"
-              :class="{ 'is-holding': holding }"
-              :disabled="live === null"
-              @pointerdown.prevent="holding = true"
-              @pointerup="release"
-              @pointercancel="holding = false"
-              @pointerleave="holding = false"
-              @contextmenu.prevent
-            >
-              {{ holding ? $gettext('Release when steady') : $gettext('Hold to measure') }}
-            </button>
-          </div>
-        </template>
-        <template v-else>
-          <p class="inclinometer-status">{{ $gettext('Steadiness while held') }}: ± {{ format(heldSpread) }}</p>
-          <p class="notification is-light">
-            {{
-              $gettext(
-                'This is the average slope along your line of sight. A steeper band or a convex roll between you and the target does not show.'
-              )
-            }}
-          </p>
-          <div class="inclinometer-actions">
-            <button type="button" class="button is-primary is-medium" @click="reset">
-              {{ $gettext('Measure again') }}
-            </button>
-          </div>
-        </template>
-      </div>
-
       <p class="inclinometer-footer">
         {{ $gettext('Indicative only. Can be wrong by several degrees. Not a safety device.') }}
         <span v-if="source">({{ source }})</span>
@@ -258,14 +180,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import {
   GravitySampler,
   flipCheck,
   poleSlope,
-  sightingAngle,
   surfaceSlope,
   upFromOrientation,
   type Reading,
@@ -279,15 +200,12 @@ const { $gettext } = useGlobalProperties();
 const DISCLAIMER_KEY = 'inclinometer-disclaimer-accepted';
 // the window averaged for the live value and for a held one
 const WINDOW = 1000;
-const SIGHTING_WINDOW = 500;
 // the largest move of the phone in the window, in degrees, to call it still
 const STEADY = 0.5;
 
-type Mode = 'contact' | 'sighting';
 type Support = 'pole' | 'snow';
 
 const showDisclaimer = ref(!readAccepted());
-const mode = ref<Mode>('contact');
 const support = ref<Support>('pole');
 
 const sampler = new GravitySampler();
@@ -298,13 +216,7 @@ const needsPermission = ref(false);
 const noSensor = ref(false);
 
 const held = ref<number | null>(null);
-const heldSpread = ref(0);
 const flip = ref<{ first: number; second: number | null } | null>(null);
-const holding = ref(false);
-
-const video = useTemplateRef<HTMLVideoElement>('video');
-const cameraError = ref(false);
-let stream: MediaStream | null = null;
 
 let lastMotion = -Infinity;
 let refreshTimer: number | undefined;
@@ -319,9 +231,6 @@ function readAccepted(): boolean {
 }
 
 function angleOf(up: Vector): number {
-  if (mode.value === 'sighting') {
-    return sightingAngle(up);
-  }
   return support.value === 'pole' ? poleSlope(up) : surfaceSlope(up);
 }
 
@@ -425,11 +334,6 @@ function reset() {
   flip.value = null;
 }
 
-function setMode(value: Mode) {
-  mode.value = value;
-  reset();
-}
-
 function setSupport(value: Support) {
   support.value = value;
   reset();
@@ -455,42 +359,6 @@ function startFlip() {
   held.value = null;
 }
 
-// the mean of the moments before the release: the release itself shakes the phone
-function release() {
-  if (!holding.value) {
-    return;
-  }
-  holding.value = false;
-  const reading = sampler.reading(SIGHTING_WINDOW);
-  if (reading) {
-    held.value = sightingAngle(reading.up);
-    heldSpread.value = reading.spread;
-  }
-}
-
-async function startCamera() {
-  cameraError.value = false;
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
-    await nextTick();
-    if (video.value) {
-      video.value.srcObject = stream;
-    }
-  } catch {
-    cameraError.value = true;
-  }
-}
-
-function stopCamera() {
-  stream?.getTracks().forEach((track) => track.stop());
-  stream = null;
-}
-
-watch(
-  () => mode.value === 'sighting' && !showDisclaimer.value,
-  (sighting) => (sighting ? void startCamera() : stopCamera())
-);
-
 onMounted(() => {
   if (!showDisclaimer.value) {
     // iOS: a tap first
@@ -507,7 +375,6 @@ onBeforeUnmount(() => {
   window.removeEventListener('deviceorientation', onOrientation);
   window.clearInterval(refreshTimer);
   window.clearTimeout(noSensorTimer);
-  stopCamera();
 });
 </script>
 
@@ -532,35 +399,9 @@ onBeforeUnmount(() => {
 
 .inclinometer-toolbar {
   display: flex;
+  justify-content: flex-end;
   align-items: center;
   gap: 0.5rem;
-}
-
-.inclinometer-modes {
-  flex-grow: 1;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
-  padding: 4px;
-  border-radius: 8px;
-  background: var(--c2c-light, #f5f5f5);
-}
-
-.inclinometer-modes button,
-.inclinometer-supports button {
-  min-height: 44px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-.inclinometer-modes button.is-active {
-  background: #fff;
-  font-weight: 600;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
 }
 
 .inclinometer-about {
@@ -583,6 +424,10 @@ onBeforeUnmount(() => {
   padding: 0 14px;
   border: 1px solid #ccc;
   border-radius: 18px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
 
 .inclinometer-supports button.is-active {
@@ -647,67 +492,6 @@ onBeforeUnmount(() => {
 
 .inclinometer-actions .button {
   flex: 1;
-}
-
-.inclinometer-actions .button.is-holding {
-  filter: brightness(0.85);
-}
-
-.inclinometer-sighting {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.inclinometer-camera {
-  position: relative;
-  aspect-ratio: 3 / 4;
-  max-height: 45vh;
-  border-radius: 8px;
-  overflow: hidden;
-  background: #1b232b;
-}
-
-.inclinometer-camera video {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.inclinometer-crosshair {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.inclinometer-camera-value {
-  position: absolute;
-  top: 0.75rem;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 0.25rem 1rem;
-  border-radius: 10px;
-  background: rgba(20, 26, 32, 0.72);
-  color: #fff;
-  font-size: 2.75rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.inclinometer-camera-error {
-  position: absolute;
-  bottom: 0.75rem;
-  left: 0.75rem;
-  right: 0.75rem;
-  margin: 0;
-  color: #fff;
-  text-align: center;
-}
-
-.inclinometer-sighting .button {
-  user-select: none;
-  touch-action: none;
 }
 
 .inclinometer-footer {

@@ -5,7 +5,6 @@ import {
   angleBetween,
   flipCheck,
   poleSlope,
-  sightingAngle,
   surfaceSlope,
   upFromOrientation,
   type Vector,
@@ -45,20 +44,10 @@ describe('inclinometer maths', () => {
     expect(poleSlope(upOnSlope(35, 20))).toBeCloseTo(32.61, 1);
   });
 
-  it('reads the angle of the camera axis with the horizontal', () => {
-    // phone upright, camera level
-    expect(sightingAngle({ x: 0, y: 9.81, z: 0 })).toBeCloseTo(0, 6);
-    // camera 34° up, then the phone rolled around the camera axis
-    const up = { x: 0, y: Math.cos(34 * RAD), z: -Math.sin(34 * RAD) };
-    expect(sightingAngle(up)).toBeCloseTo(34, 6);
-    expect(sightingAngle({ x: up.y * Math.sin(0.4), y: up.y * Math.cos(0.4), z: up.z })).toBeCloseTo(34, 6);
-  });
-
   it('gives the up direction from the orientation angles', () => {
     expect(upFromOrientation(0, 0)).toEqual({ x: -0, y: 0, z: 1 });
     expect(poleSlope(upFromOrientation(30, 0))).toBeCloseTo(30, 6);
     expect(surfaceSlope(upFromOrientation(20, 15))).toBeGreaterThan(20);
-    expect(sightingAngle(upFromOrientation(90 - 34, 0))).toBeCloseTo(34, 6);
   });
 
   it('measures the angle between two directions', () => {

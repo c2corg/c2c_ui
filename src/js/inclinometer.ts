@@ -38,14 +38,6 @@ export function poleSlope(up: Vector): number {
   return Math.atan2(Math.abs(up.y), Math.hypot(up.x, up.z)) * DEGREES;
 }
 
-/**
- * Sighting through the rear camera: the angle of the camera axis (-z) with the horizontal. Rolling the phone around
- * that axis does not change it.
- */
-export function sightingAngle(up: Vector): number {
-  return Math.atan2(Math.abs(up.z), Math.hypot(up.x, up.y)) * DEGREES;
-}
-
 /** The angle between two directions, in degrees. */
 export function angleBetween(a: Vector, b: Vector): number {
   const cross = Math.hypot(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
