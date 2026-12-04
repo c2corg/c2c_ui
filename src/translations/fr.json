@@ -20,6 +20,7 @@
     "(forecast)": "(prévision)",
     "(north)": "(nord)",
     "(south)": "(sud)",
+    "(temporary redirection)": "(redirection temporaire)",
     ", an association dedicated to improving and sharing knowledge about avalanches.": ", une association pour l’amélioration et le partage de connaissances sur les avalanches",
     "0 °C isotherm": "Isotherme 0 °C",
     "1 or 2 complications (steeper or narrow section...)": "1 ou 2 complications (plus pentu ou étroiture…)",
@@ -136,6 +137,7 @@
     "Associated routes cotations": "Cotations des itinéraires associés au point de passage",
     "Association": "Camptocamp Association",
     "Associations history": "Historique des associations",
+    "At least 12 characters": "Au moins 12 caractères",
     "At least one access point in the route do not have a public transport stop within 5km.": "Au moins un point d'accès du topo ne dispose pas d'arrêt de transport en commun à moins de 5km.",
     "At least one access point in the waypoint do not have a public transport stop within 5km.": "Au moins un point d'accès du point de passage ne dispose pas d'arrêt de transport en commun à moins de 5km.",
     "Attempts:": "Tentatives :",
@@ -475,6 +477,7 @@
     "Followed users": "Contributeurs suivis",
     "Followed, unless it fails": "Suivi, sauf en cas d'échec",
     "Following": "Personnes suivies",
+    "For a link redirected to another address: the texts of the documents get the new address, each document a new version in your name (undone from its history). The link is checked again first: only a redirection to a page that answers is used, not one to a home or login page. A temporary redirection is used once you confirm the new address is the right one.": "Pour un lien redirigé vers une autre adresse : les textes des documents reçoivent la nouvelle adresse, chaque document une nouvelle version à votre nom (annulable depuis son historique). Le lien est d'abord vérifié à nouveau : seule une redirection vers une page qui répond est utilisée, pas vers une page d'accueil ou de connexion. Une redirection temporaire n'est utilisée qu'une fois que vous avez confirmé que la nouvelle adresse est la bonne.",
     "For the moderators": "Pour les modérateurs",
     "For the moderators of the topoguide": "Pour les modérateurs du topoguide",
     "Forgot password?": "Mot de passe oublié ?",
@@ -966,6 +969,9 @@
     "Participants and context": "Participants et contexte",
     "Pass": "Col",
     "Password": "Mot de passe",
+    "Password must be at least 12 characters long and contain a lowercase letter, an uppercase letter, a digit and a special character": {
+      "API message": "Le mot de passe doit contenir au moins 12 caractères, dont une lettre minuscule, une lettre majuscule, un chiffre et un caractère spécial"
+    },
     "Password required": "Mot de passe requis",
     "Password too short": {
       "API message": "Le mot de passe est trop court"
@@ -1372,6 +1378,7 @@
     "The site is fine, but this page is gone, or replaced by a generic one. Never followed, even of a trusted site, until undone. To correct in the texts.": "Le site va bien, mais cette page n'existe plus, ou est remplacée par une page générique. Jamais suivi, même pour un site de confiance, jusqu'à annulation. À corriger dans les textes.",
     "The site is not trusted: its links are not followed by the search engines until checked by hand.": "Le site n'est pas de confiance : ses liens ne sont pas suivis par les moteurs de recherche avant d'être vérifiés à la main.",
     "The site is trusted: its links are taken as genuine (followed by the search engines), unless one of them is said not to be the right page any more.": "Le site est de confiance : ses liens sont pris pour authentiques (suivis par les moteurs de recherche), sauf si l'un d'eux est dit plus la bonne page.",
+    "The site redirects this link temporarily only: open the new address and replace only if it is the right page.": "Le site ne redirige ce lien que temporairement : ouvrez la nouvelle adresse et ne remplacez que si c'est la bonne page.",
     "The site refuses the link checker: change the link by hand.": "Le site refuse le vérificateur de liens : modifiez le lien à la main.",
     "The slope must be between 0 and 80 deg": "La pente doit être comprise entre 0 et 80 deg",
     "The slope must be between 50 and 3000m high": "La hauteur de la pente doit être comprise entre 50 et 3000m",
@@ -1445,6 +1452,7 @@
     "This outing is no longer waiting: it was published or removed meanwhile. Your changes are not saved: copy them before leaving the page.": "Cette sortie n’est plus en attente : elle a été publiée ou supprimée entre-temps. Vos modifications ne sont pas enregistrées : copiez-les avant de quitter la page.",
     "This outing may be published already: a send of it got no answer. Your changes are kept in the draft: check on Camptocamp, then decide from My drafts.": "Cette sortie est peut-être déjà publiée : un envoi n'a pas reçu de réponse. Vos modifications sont gardées dans le brouillon : vérifiez sur Camptocamp, puis décidez depuis Mes brouillons.",
     "This page is reserved to the moderators.": "Cette page est réservée aux modérateurs.",
+    "This password appears in data breaches: better choose another one.": "Ce mot de passe figure dans des fuites de données : mieux vaut en choisir un autre.",
     "This password reset link is no longer valid": "Ce lien de réinitialisation de mot de passe n'est plus valide",
     "This photo is already on this page": "Cette photo est déjà sur cette page",
     "This picture depicts a book cover. It is the property of its editor and/or author. It is presented here only for illustration purposes.": "Cette image montre une couverture de livre. Elle est la propriété de l'éditeur et/ou de l'auteur et n'est présentée ici qu'à des fins d'illustration.",

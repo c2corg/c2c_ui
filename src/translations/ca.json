@@ -20,6 +20,7 @@
     "(forecast)": "(previsió)",
     "(north)": "(nord)",
     "(south)": "(sud)",
+    "(temporary redirection)": "(redirecció temporal)",
     ", an association dedicated to improving and sharing knowledge about avalanches.": ", una associació dedicada a millorar i compartir el coneixement sobre les allaus.",
     "0 °C isotherm": "Isoterma de 0 °C",
     "1 or 2 complications (steeper or narrow section...)": "1 o 2 complicacions (més dret o escanyall)",
@@ -145,6 +146,7 @@
     "Associated routes cotations": "Dificultat dels itineraris associats al punt de pas",
     "Association": "Associació",
     "Associations history": "Històric d'associacions",
+    "At least 12 characters": "Com a mínim 12 caràcters",
     "At least one access point in the route do not have a public transport stop within 5km.": "Com a mínim un punt d'accés a la carretera no té una parada de transport públic en un radi de 5 km.  ",
     "At least one access point in the waypoint do not have a public transport stop within 5km.": "Almenys un punt d'accés del punt de pas no té cap parada de transport públic a menys de 5 km.",
     "Attempts:": "Intents:",
@@ -512,6 +514,7 @@
     "Followed users": "Usuaris seguits",
     "Followed, unless it fails": "Seguit, tret que falli",
     "Following": "Persones seguides",
+    "For a link redirected to another address: the texts of the documents get the new address, each document a new version in your name (undone from its history). The link is checked again first: only a redirection to a page that answers is used, not one to a home or login page. A temporary redirection is used once you confirm the new address is the right one.": "Per a un enllaç redirigit a una altra adreça: els textos dels documents reben la nova adreça, cada document una nova versió al vostre nom (es pot desfer des del seu historial). Primer es torna a comprovar l'enllaç: només s'utilitza una redirecció a una pàgina que respon, no a una pàgina d'inici o d'accés. Una redirecció temporal només s'utilitza un cop hàgiu confirmat que la nova adreça és la bona.",
     "For the moderators": "Per als moderadors",
     "For the moderators of the topoguide": "Per als moderadors de la guia de ressenyes",
     "Forgot password?": "Contrasenya oblidada?",
@@ -1010,6 +1013,9 @@
     "Participants and context": "Participants i context",
     "Pass": "Coll",
     "Password": "Contrasenya",
+    "Password must be at least 12 characters long and contain a lowercase letter, an uppercase letter, a digit and a special character": {
+      "API message": "La contrasenya ha de tenir com a mínim 12 caràcters i contenir una lletra minúscula, una lletra majúscula, un dígit i un caràcter especial"
+    },
     "Password required": "Cal contrasenya",
     "Password too short": {
       "API message": "La contrasenya és massa curta"
@@ -1438,6 +1444,7 @@
     "The site is fine, but this page is gone, or replaced by a generic one. Never followed, even of a trusted site, until undone. To correct in the texts.": "El lloc funciona, però aquesta pàgina ja no existeix, o l'ha substituïda una de genèrica. Mai seguit, ni tan sols si és d'un lloc de confiança, fins que es desfaci. Cal corregir-lo als textos.",
     "The site is not trusted: its links are not followed by the search engines until checked by hand.": "El lloc no és de confiança: els motors de cerca no en segueixen els enllaços fins que es verifiquen a mà.",
     "The site is trusted: its links are taken as genuine (followed by the search engines), unless one of them is said not to be the right page any more.": "El lloc és de confiança: els seus enllaços es consideren autèntics (seguits pels motors de cerca), tret que se'n marqui un com a pàgina que ja no és la bona.",
+    "The site redirects this link temporarily only: open the new address and replace only if it is the right page.": "El lloc només redirigeix aquest enllaç temporalment: obriu la nova adreça i substituïu només si és la pàgina bona.",
     "The site refuses the link checker: change the link by hand.": "El lloc refusa el verificador d'enllaços: canvieu l'enllaç a mà.",
     "The slope must be between 0 and 80 deg": "El pendent ha d'estar entre 0 i 80 graus",
     "The slope must be between 50 and 3000m high": "L'alçada del pendent ha d'estar entre 50 i 3000m",
@@ -1511,6 +1518,7 @@
     "This outing is no longer waiting: it was published or removed meanwhile. Your changes are not saved: copy them before leaving the page.": "Aquesta sortida ja no està pendent: s'ha publicat o eliminat mentrestant. Els vostres canvis no s'han desat: copieu-los abans de sortir de la pàgina.",
     "This outing may be published already: a send of it got no answer. Your changes are kept in the draft: check on Camptocamp, then decide from My drafts.": "Potser aquesta sortida ja està publicada: un enviament no ha rebut resposta. Els vostres canvis es guarden a l'esborrany: comproveu-ho a Camptocamp i després decidiu des d'Els meus esborranys.",
     "This page is reserved to the moderators.": "Aquesta pàgina està reservada als moderadors.",
+    "This password appears in data breaches: better choose another one.": "Aquesta contrasenya apareix en filtracions de dades: més val triar-ne una altra.",
     "This password reset link is no longer valid": "Aquest enllaç per restablir la contrasenya ja no és vàlid",
     "This photo is already on this page": "Aquesta foto ja és en aquesta pàgina",
     "This picture depicts a book cover. It is the property of its editor and/or author. It is presented here only for illustration purposes.": "Aquesta imatge mostra la coberta d'un llibre. És propietat de l'editor i/o de l'autor i no es presenta sinó amb la finalitat d'il·lustrar.",
