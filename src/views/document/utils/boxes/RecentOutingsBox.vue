@@ -17,7 +17,12 @@
           v-if="conditionsOf(outing)"
           class="outing-conditions"
           :class="{ 'is-unfolded': unfolded.has(outing.document_id!) }"
+          role="button"
+          tabindex="0"
+          :aria-expanded="unfolded.has(outing.document_id!)"
           @click="toggle(outing.document_id!)"
+          @keydown.enter.self.prevent="toggle(outing.document_id!)"
+          @keydown.space.self.prevent="toggle(outing.document_id!)"
         >
           <div class="outing-conditions-text">
             <span v-html="renderInlineMarkdown(conditionsOf(outing)!.text)" />
