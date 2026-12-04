@@ -400,11 +400,12 @@ watch(() => [route.query.offset, route.query.limit], scrollResultsToTop);
 }
 
 @media screen and (--c2c-max-tablet) {
-  /* sticky, not fixed: a fixed bar would hide the top of the ad, which is in the flow above the page */
+  /* sticky, not fixed: a fixed bar would hide the top of the ad, which is in the flow above the page. Above the results,
+     under the site notice (20, App.vue), else it hides the notice and its close button */
   .search-infos {
     position: sticky;
     top: var(--c2c-header-height);
-    z-index: 24;
+    z-index: 19;
     background-color: var(--c2c-body-background-color);
     padding-top: 0.5rem;
   }
