@@ -180,6 +180,7 @@ import {
   xOf,
   yOf,
 } from './panorama-draw';
+import { type DragSample, inertiaStep, keepRecent, releaseVelocity, type Velocity } from './panorama-inertia';
 import { fetchPeaks } from './panorama-peaks';
 import { apparentPosition, dayPath, moonPhase, type PathSample } from './sun-position';
 
@@ -614,6 +615,45 @@ async function seeFromPosition() {
 const pointers = new Map<number, { x: number; y: number }>();
 let moved = 0;
 let pinch = 0;
+// the last moves of a drag of a single pointer, for its momentum when released
+let samples: DragSample[] = [];
+
+// the view turned and tilted by a move of the pointer (CSS pixels): false when the tilt is at its limit
+function pan(dx: number, dy: number): boolean {
+  view.azimuth -= (dx * ratio) / view.scale;
+  const angle = view.angle + (dy * ratio) / view.scale;
+  view.angle = Math.max(-60 * RAD, Math.min(80 * RAD, angle));
+  scheduleDraw();
+  return view.angle === angle;
+}
+
+// released while moving: the view goes on a little, slower and slower (not with reduced motion)
+const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+let inertiaFrame = 0;
+function stopInertia() {
+  if (inertiaFrame) cancelAnimationFrame(inertiaFrame);
+  inertiaFrame = 0;
+}
+function startInertia(velocity: Velocity, start: number) {
+  stopInertia();
+  if (reducedMotion || (!velocity.vx && !velocity.vy)) return;
+  let current = velocity;
+  let last = start;
+  const step = (now: number) => {
+    // a frame timed before the release (the clocks of the frames and of the events): no move back
+    const { dx, dy, velocity: next } = inertiaStep(current, Math.max(0, now - last));
+    last = Math.max(last, now);
+    const free = pan(dx, dy);
+    if (!next || (!free && !next.vx)) {
+      inertiaFrame = 0;
+      return;
+    }
+    // the tilt at its limit: on along the horizon only
+    current = free ? next : { vx: next.vx, vy: 0 };
+    inertiaFrame = requestAnimationFrame(step);
+  };
+  inertiaFrame = requestAnimationFrame(step);
+}
 
 function zoom(factor: number, x: number, y: number) {
   const field = view.width / (view.scale * factor);
@@ -650,7 +690,10 @@ let tap = false;
 function onPointerDown(event: PointerEvent) {
   canvasElement.value!.setPointerCapture(event.pointerId);
   pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-  tap = pointers.size === 1;
+  // a tap that stops the view moving on is not a click on a name
+  tap = pointers.size === 1 && !inertiaFrame;
+  stopInertia();
+  samples = pointers.size === 1 ? [{ t: event.timeStamp, x: event.clientX, y: event.clientY }] : [];
   moved = 0;
   pinch = 0;
 }
@@ -659,6 +702,7 @@ function onPointerCancel(event: PointerEvent) {
   pointers.delete(event.pointerId);
   pinch = 0;
   tap = false;
+  samples = [];
 }
 
 // the name under (x, y), in pixels of the canvas: its text, not its line
@@ -688,20 +732,27 @@ function onPointerMove(event: PointerEvent) {
     }
     pinch = distance;
     moved += 10;
+    samples = [];
     return;
   }
   const [dx, dy] = [event.clientX - last.x, event.clientY - last.y];
   pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
   moved += Math.abs(dx) + Math.abs(dy);
-  view.azimuth -= (dx * ratio) / view.scale;
-  view.angle = Math.max(-60 * RAD, Math.min(80 * RAD, view.angle + (dy * ratio) / view.scale));
-  scheduleDraw();
+  samples = keepRecent([...samples, { t: event.timeStamp, x: event.clientX, y: event.clientY }], event.timeStamp);
+  pan(dx, dy);
 }
 
 function onPointerUp(event: PointerEvent) {
   pointers.delete(event.pointerId);
   pinch = 0;
-  if (!tap || moved > 5 || pointers.size) return;
+  // the last finger of a pinch: its moves after it are those of a drag
+  if (pointers.size) {
+    samples = [];
+    return;
+  }
+  if (moved > 5) startInertia(releaseVelocity(samples, event.timeStamp), event.timeStamp);
+  samples = [];
+  if (!tap || moved > 5) return;
   // a click on a name: what it is (selected), elsewhere: closed
   const rect = canvasElement.value!.getBoundingClientRect();
   const [x, y] = [(event.clientX - rect.left) * ratio, (event.clientY - rect.top) * ratio];
@@ -832,6 +883,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   observer?.disconnect();
   if (frame) cancelAnimationFrame(frame);
+  stopInertia();
 });
 </script>
 
