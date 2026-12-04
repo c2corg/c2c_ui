@@ -16,7 +16,7 @@ export const CLOSE_RADIUS = 2000;
 export const CLOSE_DAYS = 30;
 // the rows of the box
 export const CLOSE_MAX = 10;
-// the rows asked to the API: c2c outings and outings in the corners of the extent are dropped after
+// the rows asked to the API: outings already listed and outings in the corners of the extent are dropped after
 const QUERY_LIMIT = 100;
 
 // the centre of an area is no place: an outing located there is not "close" to anything
@@ -133,21 +133,24 @@ export function closeQuery(
 export type CloseOuting = { outing: PartnerOuting; distance: number };
 
 /**
- * The partner outings within `radius` metres of one of the points, with their distance to the nearest one, in the order
- * of the API (the newest first), `max` at most. The outings of c2c are left out (the page lists them already), and
- * those located only by the centre of their area.
+ * The outings within `radius` metres of one of the points, with their distance to the nearest one, in the order of the
+ * API (the newest first), `max` at most: those of the partner sites and those of c2c, but the c2c outings of `exclude`
+ * (the document ids the page lists already) and the outings located only by the centre of their area.
  */
 export function closeOutings(
   items: PartnerOuting[],
   points: LonLat[],
-  { radius = CLOSE_RADIUS, max = CLOSE_MAX } = {}
+  { radius = CLOSE_RADIUS, max = CLOSE_MAX, exclude = [] as number[] } = {}
 ): CloseOuting[] {
   const result: CloseOuting[] = [];
   for (const outing of items) {
     if (result.length >= max) {
       break;
     }
-    if (outing.source === 'c2c' || !outing.geometry || FAR_QUALITIES.includes(outing.geometry.quality)) {
+    if (outing.source === 'c2c' && (outing.document_id === null || exclude.includes(outing.document_id))) {
+      continue;
+    }
+    if (!outing.geometry || FAR_QUALITIES.includes(outing.geometry.quality)) {
       continue;
     }
     const position = outingPosition(outing);

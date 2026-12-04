@@ -1,4 +1,4 @@
-// The outings of the partner sites close to a route or a waypoint (close-partner-outings.ts), for the "Last outings"
+// The outings close to a route or a waypoint, of the partner sites and of c2c (close-partner-outings.ts), for the "Last outings"
 // box of their page: one GET /partner-outings when the document is shown, nothing elsewhere.
 import { computed, onBeforeUnmount, ref, watch, type Ref } from 'vue';
 
@@ -15,10 +15,15 @@ import { closeOutings, closeQuery, referencePoints } from '@/views/portals/metas
 export const partnerOutingsEnabled = () => config.isBackendSelectable || config.urls.name !== 'prod';
 
 /**
- * The partner outings close to the document, the newest first: none for another document than a route or a waypoint,
- * outside of the normal view (edit preview, version, printing), and when the API fails or predates them (404).
+ * The outings close to the document, the newest first, but the c2c outings of `exclude` (those the box lists already):
+ * none for another document than a route or a waypoint, outside of the normal view (edit preview, version, printing),
+ * and when the API fails or predates them (404).
  */
-export function useClosePartnerOutings(document: Ref<C2cDocument>, lang: () => string | undefined) {
+export function useClosePartnerOutings(
+  document: Ref<C2cDocument>,
+  lang: () => string | undefined,
+  exclude: () => number[] = () => []
+) {
   const { isNormalView } = useViewMode();
 
   const isRoute = computed(() => document.value.type === 'r');
@@ -34,12 +39,16 @@ export function useClosePartnerOutings(document: Ref<C2cDocument>, lang: () => s
     })
   );
 
-  const outings = ref<PartnerOuting[]>([]);
+  // the answer of the API, then the close ones of it
+  const items = ref<PartnerOuting[]>([]);
+  const outings = computed(() =>
+    closeOutings(items.value, points.value, { exclude: exclude() }).map(({ outing }) => outing)
+  );
   let controller: AbortController | null = null;
 
   async function load() {
     controller?.abort();
-    outings.value = [];
+    items.value = [];
     if (!query.value) {
       return;
     }
@@ -47,7 +56,7 @@ export function useClosePartnerOutings(document: Ref<C2cDocument>, lang: () => s
     try {
       const answer = await partnerOutingsService.getAll(query.value, current.signal);
       if (current === controller) {
-        outings.value = closeOutings(answer.items ?? [], points.value).map(({ outing }) => outing);
+        items.value = answer.items ?? [];
       }
     } catch {
       // no partner outing: the box is the same as before

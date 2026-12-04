@@ -1,9 +1,9 @@
-import { shallowMount } from '@vue/test-utils';
+import { RouterLinkStub, shallowMount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 
 import PrettyPartnerOutingLink from './PrettyPartnerOutingLink.vue';
 import SourceBadge from './SourceBadge.vue';
-import { partnerOuting } from './fixtures';
+import { c2cOuting, partnerOuting } from './fixtures';
 
 import type { PartnerOuting } from '@/js/apis/partner-outings-service';
 
@@ -12,7 +12,7 @@ const mountLink = (outing: PartnerOuting) =>
     props: { outing },
     global: {
       config: { globalProperties: { $gettext: (text: string) => text } as never },
-      stubs: { SourceBadge, Activities: true, FaIcon: true },
+      stubs: { SourceBadge, Activities: true, FaIcon: true, RouterLink: RouterLinkStub },
     },
   });
 
@@ -31,6 +31,14 @@ describe('PrettyPartnerOutingLink', () => {
     const end = link.element.lastElementChild!;
     expect(end.lastElementChild!.getAttribute('data-test')).toBe('external');
     expect(end.lastElementChild!.previousElementSibling!.classList).toContain('source-badge');
+  });
+
+  it('opens a c2c outing in the site, without the arrow of the other sites', () => {
+    const wrapper = mountLink(c2cOuting());
+    expect(wrapper.findComponent(RouterLinkStub).props('to')).toEqual({ name: 'outing', params: { id: 77 } });
+    expect(wrapper.find('a[target="_blank"]').exists()).toBe(false);
+    expect(wrapper.find('[data-test="external"]').exists()).toBe(false);
+    expect(wrapper.findComponent(SourceBadge).props('source')).toBe('c2c');
   });
 
   it('has no author part without an author, and no link without a page', () => {

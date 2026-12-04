@@ -89,11 +89,13 @@ describe('RecentOutingsBox, the partner outings', () => {
     vi.restoreAllMocks();
   });
 
-  it('lists the close partner outings of a waypoint under its c2c outings, from one request', async () => {
+  it('lists the close outings of a waypoint under its own outings, from one request', async () => {
     getAll.mockResolvedValue(
       answer([
         located('At the summit', north(5)),
-        c2cOuting({ geometry: { geom: point(SUMMIT), quality: 'start' } }),
+        // listed above already
+        c2cOuting({ id: 'c2c:9', document_id: 9, geometry: { geom: point(SUMMIT), quality: 'start' } }),
+        c2cOuting({ title: 'Close c2c', geometry: { geom: point(north(300)), quality: 'start' } }),
         located('Below', north(1200), 'start'),
         located('Far', north(5000), 'start'),
       ])
@@ -109,11 +111,17 @@ describe('RecentOutingsBox, the partner outings', () => {
 
     // the c2c outings first, as before, then the subtitle and the partner outings
     expect(wrapper.find('.c2c-outing').text()).toBe('9');
-    expect(wrapper.find('.partner-outings-title').text()).toBe('nearby, from other sites');
+    expect(wrapper.find('.partner-outings-title').text()).toBe('nearby, including other sites');
     const titles = partnerTitles(wrapper);
-    expect(titles).toHaveLength(2);
+    expect(titles).toHaveLength(3);
     expect(titles[0]).toContain('At the summit');
-    expect(titles[1]).toContain('Below');
+    expect(titles[1]).toContain('Close c2c');
+    expect(titles[2]).toContain('Below');
+    // a c2c outing opens in the site, without the arrow of the other sites
+    const lines = wrapper.findAll('[data-test="partner-outing"]');
+    expect(lines[1].findComponent(RouterLinkStub).props('to')).toEqual({ name: 'outing', params: { id: 77 } });
+    expect(lines[1].find('[data-test="external"]').exists()).toBe(false);
+    expect(lines[0].find('[data-test="external"]').exists()).toBe(true);
     expect(wrapper.html().indexOf('c2c-outing')).toBeLessThan(wrapper.html().indexOf('partner-outings-title'));
     // no button for them, and the buttons of the box at its bottom
     expect(wrapper.findAll('.partner-outings .button')).toHaveLength(0);

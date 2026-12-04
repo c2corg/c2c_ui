@@ -121,9 +121,19 @@ describe('closeOutings', () => {
     expect(close[0].distance).toBeCloseTo(500, 0);
   });
 
-  it('leaves out the c2c outings, the centres of areas and the outings without a location', () => {
+  it('keeps the close c2c outings but those listed already', () => {
     const items = [
       c2cOuting({ geometry: { geom: point(SUMMIT), quality: 'start' } }),
+      c2cOuting({ id: 'c2c:78', document_id: 78, geometry: { geom: point(north(100)), quality: 'start' } }),
+      located('a', north(10)),
+    ];
+    expect(closeOutings(items, [SUMMIT]).map(({ outing }) => outing.id)).toEqual(['c2c:77', 'c2c:78', 'a']);
+    expect(closeOutings(items, [SUMMIT], { exclude: [77] }).map(({ outing }) => outing.id)).toEqual(['c2c:78', 'a']);
+  });
+
+  it('leaves out the centres of areas and the outings without a location', () => {
+    const items = [
+      c2cOuting({ geometry: { geom: point(SUMMIT), quality: 'area_centroid' } }),
       located('centroid', SUMMIT, 'area_centroid'),
       partnerOuting({ id: 'nowhere', geometry: null }),
       partnerOuting({ id: 'bad', geometry: geometry('start', 1e308, 0) }),
