@@ -72,6 +72,7 @@ import { useGlobalProperties } from '@/js/composables/global-properties';
 import { ensureItinevertSearch, useItinevertSearch } from '@/js/composables/itinevert-search';
 import {
   errorId,
+  formatKilometers,
   getHubs,
   type Hub,
   ITINEVERT_POSITION_QUERY_KEY,
@@ -119,9 +120,10 @@ const searching = ref(false);
 const errorMessage = ref<string | null>(null);
 
 const selectedHub = computed(() => hubs.value.find((hub) => hub.id === origin.value));
-/** The text of a hub in the list: its name and number of lines */
+/** The text of a hub in the list: its name, number of lines and distance from the address */
 function hubLabel(hub: Hub): string {
-  return `${hub.name} (${hub.lines} ${$gettext('lines')})`;
+  const distance = hub.distance === undefined ? '' : `, ${formatKilometers(hub.distance)}`;
+  return `${hub.name} (${hub.lines} ${$gettext('lines')}${distance})`;
 }
 
 const notComputedTitle = computed(() => $gettext('Result not cached yet: computing it can take up to 30 seconds'));
@@ -191,9 +193,10 @@ async function loadHubs() {
     const { data } = await getHubs(town.value.lon, town.value.lat, date.value, insee.value ?? undefined);
     insee.value = data.insee;
     hubs.value = data.hubs;
-    // the hub chosen stays chosen; else the first already computed, else the first
+    // the hub chosen stays chosen; else the first: the API puts first the best for the address (a gate already
+    // computed when it is nearly as good)
     if (!data.hubs.some((hub) => hub.id === origin.value)) {
-      origin.value = (data.hubs.find((hub) => hub.cached) ?? data.hubs[0])?.id ?? null;
+      origin.value = data.hubs[0]?.id ?? null;
     }
     if (!data.hubs.length) {
       errorMessage.value = $gettext('No public transport stop found in this town.');

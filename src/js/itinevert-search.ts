@@ -33,6 +33,8 @@ export type Hub = {
   modes: Record<string, number>;
   /** Whether the search of the date is already computed: an immediate answer */
   cached?: boolean;
+  /** The distance from the address of the search, in meters */
+  distance?: number;
 };
 
 export type HubsAnswer = { insee: string | null; hubs: Hub[]; day_class?: string };
@@ -165,6 +167,12 @@ export function formatDuration(minutes: number): string {
 /** Whether the time on site covers the duration of the route: null when the duration is unknown */
 export function fitsDuration(access: RouteAccess): boolean | null {
   return access.duration === null ? null : access.time_on_site >= access.duration;
+}
+
+/** A distance in meters, in kilometers with one decimal: 2.1 km (no decimal from 10 km) */
+export function formatKilometers(meters: number): string {
+  const km = meters / 1000;
+  return `${km < 10 ? km.toFixed(1) : Math.round(km)} km`;
 }
 
 /** Today in France (the day of the timetables), YYYY-MM-DD */
