@@ -1,5 +1,8 @@
 <template>
-  <div class="box no-print" v-if="!isDraftView && (showAddOutingButton || outings.length !== 0)">
+  <div
+    class="box no-print"
+    v-if="!isDraftView && (showAddOutingButton || outings.length !== 0 || partnerOutings.length !== 0)"
+  >
     <div class="title is-2">
       <span v-if="['image', 'article'].includes(documentType)" v-translate>Associated outings</span>
       <span v-else v-translate>Last outings</span>
@@ -9,6 +12,15 @@
       <pretty-outing-link :outing="outing" />
     </div>
 
+    <!-- the outings close to a route or a waypoint, of the partner sites and of c2c (not on camptocamp.org yet) -->
+    <div v-if="partnerOutings.length" class="partner-outings" data-test="partner-outings">
+      <p class="partner-outings-title has-text-grey">{{ $gettext('nearby, including other sites') }}</p>
+      <div v-for="outing of partnerOutings" :key="outing.id">
+        <pretty-partner-outing-link :outing="outing" />
+      </div>
+    </div>
+
+    <!-- the buttons end the box, under the outings close by -->
     <div
       v-if="(!hideSeeAllResultsButton && outings.length) || showAddOutingButton"
       class="has-text-centered add-section"
@@ -28,12 +40,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, toRef } from 'vue';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { useViewMode } from '@/js/composables/view-mode';
 import { documentProperty, useDocumentType } from '@/js/properties';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
+import PrettyPartnerOutingLink from '@/views/portals/metaskirando/PrettyPartnerOutingLink.vue';
+import { useClosePartnerOutings } from '@/views/portals/metaskirando/use-close-partner-outings';
 
 const props = defineProps({
   ...documentProperty,
@@ -47,7 +61,7 @@ const props = defineProps({
   },
 });
 
-const { $documentUtils } = useGlobalProperties();
+const { $documentUtils, $language } = useGlobalProperties();
 const { documentType } = useDocumentType(props);
 const { isDraftView } = useViewMode();
 
@@ -55,6 +69,16 @@ const { isDraftView } = useViewMode();
 type Page = { documents: C2cDocument[]; total: number };
 const associations = computed(
   () => props.document.associations as { outings?: C2cDocument[]; recent_outings?: Page; all_routes?: Page }
+);
+
+// the outings close by, c2c ones included, but those of the list above
+const { outings: partnerOutings } = useClosePartnerOutings(
+  toRef(props, 'document'),
+  () => $language?.current,
+  () =>
+    (associations.value.recent_outings?.documents || associations.value.outings || [])
+      .map((outing) => outing.document_id)
+      .filter((id): id is number => id !== undefined)
 );
 
 const outings = computed(() => {
@@ -112,6 +136,15 @@ const showAddOutingButton = computed(() => {
 
 .add-section {
   margin-top: 1.5rem;
+}
+
+.partner-outings {
+  margin-top: 1.5rem;
+}
+
+.partner-outings-title {
+  font-size: 0.875rem;
+  margin-bottom: 0.25rem;
 }
 
 .badge {
