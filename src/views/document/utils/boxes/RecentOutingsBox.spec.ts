@@ -63,17 +63,14 @@ describe('RecentOutingsBox', () => {
     expect(wrapper.find('.outing-conditions').exists()).toBe(false);
   });
 
-  it('shows the conditions of each outing once checked, and keeps the choice', async () => {
+  it('shows the conditions of each outing once checked, nothing without, and keeps the choice', async () => {
     const wrapper = mountBox(route([outing(2, '**Powder** on the top'), outing(3, null), outing(4, '')]));
 
     await wrapper.find('.conditions-checkbox input').setValue(true);
 
     const blocks = wrapper.findAll('.outing-conditions');
-    expect(blocks).toHaveLength(3);
+    expect(blocks).toHaveLength(1);
     expect(blocks[0].html()).toContain('<strong>Powder</strong> on the top');
-    expect(blocks[1].classes()).toContain('is-empty');
-    expect(blocks[1].text()).toBe('(no conditions given)');
-    expect(blocks[2].classes()).toContain('is-empty');
     expect(localStorage.getItem(KEY)).toBe('true');
 
     await wrapper.find('.conditions-checkbox input').setValue(false);
