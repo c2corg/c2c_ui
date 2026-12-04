@@ -166,59 +166,37 @@ test('an outing of c2c shows in the list, among the partner ones, and on the map
   await expect(link).toHaveAttribute('href', `/outings/${outing!.document_id}`);
   await expect(link).not.toHaveAttribute('target', '_blank');
 
-  // its marker, with the outing icon, and the legend names the site
-  const marker = page.locator(`.outing-marker--c2c[data-outing-id="${outing!.id}"]`);
-  await expect(marker).toHaveCount(1);
-  await expect(marker.locator('img')).toHaveCount(1);
+  // the legend of the map names the site
   await expect(page.locator('[data-test=legend]')).toContainText('camptocamp.org');
 
   // the source chips filter it as the others
   await page.locator('.source-chip[data-source=c2c]').click();
   await expect(row).toHaveCount(0);
-  await expect(marker).toHaveCount(0);
 });
 
-// the map beside the list: one marker per outing that has a geometry, coloured by source
+// the map beside the list: the map of the site (C2cMap), its layers, its filter on the extent. It draws the outings in
+// WebGL: their colours, approximate style and highlight are checked by the unit tests (C2cMap.spec.ts,
+// PartnerOutingsMap.spec.ts), here only what is in the page around it
 type Located = Row & { id: string; title: string; geometry: { geom: string; quality: string } | null };
 const APPROXIMATE = ['summit', 'summit_match', 'area_centroid'];
 
-test('the map has a marker per located outing, coloured by source, the approximate ones apart', async ({ page }) => {
+test('the map of the site, with its layers, and a legend of the colours of the sources', async ({ page }) => {
   const all = (await call(FIRST_WEEK)) as { items: Located[] };
   const located = all.items.filter((item) => item.geometry);
-  const approximate = located.filter((item) => APPROXIMATE.includes(item.geometry!.quality));
   expect(located.length, 'located outings in the demo data').toBeGreaterThan(0);
-  expect(approximate.length, 'approximate outings (summit) in the demo data').toBeGreaterThan(0);
-  expect(approximate.length).toBeLessThan(located.length);
 
   await page.goto('/metaskirando');
-  const markers = page.locator('.outing-marker');
-  await expect(markers).toHaveCount(located.length);
-  await expect(markers.and(page.locator('.is-approximate'))).toHaveCount(approximate.length);
+  const map = page.locator('[data-test=map]');
+  await expect(map.locator('.c2c-map-canvas canvas')).toBeVisible();
+  // the layer switcher of the site, its layer in the link
+  await map.locator('.ol-control-layer-switcher-button button').click();
+  await expect(map.locator('.ol-control-layer-switcher')).toBeVisible();
 
-  // the colours of the badges, per source
-  const colorOf = (marker: ReturnType<typeof page.locator>) =>
-    marker.locator('.outing-marker-dot').evaluate((el) => el.style.getPropertyValue('--marker-color'));
-  expect(await colorOf(page.locator('.outing-marker[data-source=skitour]').first())).toBe('#1c5a8c');
-  expect(await colorOf(page.locator('.outing-marker[data-source=gulliver]').first())).toBe('#1f6a35');
-
-  // the tooltip says the location is approximate, and the legend explains it
-  const rough = page.locator(`.outing-marker[data-outing-id="${approximate[0].id}"]`);
-  await expect(rough).toHaveAttribute('title', /approximate|approximative/i);
-  await expect(page.locator('[data-test=legend-approximate]')).toBeVisible();
-  // a plain circle, smaller than an exact marker, without dashes
-  const dot = (marker: ReturnType<typeof page.locator>) => marker.locator('.outing-marker-dot');
-  const style = (marker: ReturnType<typeof page.locator>) =>
-    dot(marker).evaluate((el) => ({
-      border: getComputedStyle(el).borderStyle,
-      width: el.getBoundingClientRect().width,
-    }));
-  const exact = page.locator('.outing-marker.outing-marker--partner:not(.is-approximate)').first();
-  const [roughStyle, exactStyle] = [await style(rough), await style(exact)];
-  expect(roughStyle.border).toBe('solid');
-  expect(roughStyle.width).toBeLessThan(exactStyle.width);
-  expect(
-    await page.locator('[data-test=legend-approximate] .legend-dot').evaluate((el) => getComputedStyle(el).borderStyle)
-  ).toBe('solid');
+  // an entry per source on the map, and one for the approximate locations when there are some
+  const sources = new Set(located.map((item) => item.source));
+  const approximate = located.some((item) => APPROXIMATE.includes(item.geometry!.quality));
+  await expect(page.locator('[data-test=legend] li')).toHaveCount(sources.size + (approximate ? 1 : 0));
+  await expect(page.locator('[data-test=legend-approximate]')).toHaveCount(approximate ? 1 : 0);
 
   // the rows without a location stay in the list, and are counted
   const without = all.items.length - located.length;
@@ -228,54 +206,23 @@ test('the map has a marker per located outing, coloured by source, the approxima
   }
 });
 
-test('hovering a row highlights its marker and the other way round, a click on a marker scrolls to its row', async ({
-  page,
-}) => {
+test('the filter of the map on its extent filters the outings, and the URL follows', async ({ page }) => {
   const all = (await call(FIRST_WEEK)) as { items: Located[] };
-  const located = all.items.filter((item) => item.geometry);
-  const target = located[located.length - 1];
+  const rows = page.locator('.partner-outing-row');
 
-  await page.goto('/metaskirando');
-  await expect(page.locator('.outing-marker')).toHaveCount(located.length);
-  const row = page.locator(`.partner-outing-row[data-outing-id="${target.id}"]`);
-  const marker = page.locator(`.outing-marker[data-outing-id="${target.id}"]`);
-
-  await row.hover();
-  await expect(marker).toHaveClass(/is-highlighted/);
-  await page.locator('.metaskirando .subtitle').hover();
-  await expect(marker).not.toHaveClass(/is-highlighted/);
-
-  // a marker may be under another one: the event is what the page listens to
-  await marker.dispatchEvent('mouseenter');
-  await expect(row).toHaveClass(/is-highlighted/);
-  await marker.dispatchEvent('mouseleave');
-  await expect(row).not.toHaveClass(/is-highlighted/);
-
-  await marker.dispatchEvent('click');
-  await expect(row).toBeInViewport();
-  await expect(row).toHaveClass(/is-selected/);
-});
-
-test('the extent of the map filters the outings, and the URL follows', async ({ page }) => {
-  const all = (await call(FIRST_WEEK)) as { items: Located[]; total: number };
-  // a small extent in the Alps (EPSG:3857): some outings of the demo data, not all
-  const bbox = '650000,5600000,800000,5700000';
-  const inside = (await call(`${FIRST_WEEK}&bbox=${bbox}`)) as { items: Located[] };
-  expect(inside.items.length).toBeGreaterThan(0);
-  expect(inside.items.length).toBeLessThan(all.items.length);
-
-  await page.goto(`/metaskirando?bbox=${bbox}`);
-  await expect(page.locator('[data-test=filter-extent]')).toBeChecked();
-  await expect(page.locator('.partner-outing-row')).toHaveCount(inside.items.length);
-  await expect(page.locator('.outing-marker')).toHaveCount(inside.items.length);
+  // a small extent in the Alps (EPSG:3857): the map fits it, and writes the extent it shows
+  await page.goto('/metaskirando?bbox=650000,5600000,800000,5700000');
+  await expect(page.locator('#filter-documents-with-map')).toBeChecked();
+  await expect(page).toHaveURL(/[?&]bbox=-?\d+,-?\d+,-?\d+,-?\d+/);
+  await expect.poll(() => rows.count()).toBeLessThan(all.items.length);
 
   // off: all the outings, and no bbox in the URL
-  await page.locator('label[for=partner-outings-filter-extent]').click();
+  await page.locator('label[for=filter-documents-with-map]').click();
   await expect(page).not.toHaveURL(/bbox=/);
-  await expect(page.locator('.partner-outing-row')).toHaveCount(all.items.length);
+  await expect(rows).toHaveCount(all.items.length);
 
   // on: the extent of the map as it is
-  await page.locator('label[for=partner-outings-filter-extent]').click();
+  await page.locator('label[for=filter-documents-with-map]').click();
   await expect(page).toHaveURL(/[?&]bbox=-?\d+,-?\d+,-?\d+,-?\d+/);
 });
 
@@ -307,7 +254,6 @@ test('the steep toggle keeps the steep outings, and the URL follows', async ({ p
   await page.goto('/metaskirando?steep=1');
   await expect(page.locator('[data-test=steep]')).toBeChecked();
   await expect(rows).toHaveCount(steep.length);
-  await expect(page.locator('.outing-marker')).toHaveCount(steep.filter((item) => item.geometry).length);
 
   await page.locator('label[for=partner-outings-steep]').click();
   await expect(page).not.toHaveURL(/steep=/);
@@ -360,7 +306,6 @@ test('the text filter works on the loaded outings, without a request, and the UR
   await expect(rows).toHaveCount(matching.length);
   await expect(page).toHaveURL(new RegExp(`[?&]q=${word}`, 'i'));
   expect(requests).toEqual([]);
-  await expect(page.locator('.outing-marker')).toHaveCount(matching.filter((item) => item.geometry).length);
 
   await page.locator('[data-test=text-filter]').fill('zzzz no such outing');
   await expect(page.locator('[data-test=empty]')).toBeVisible();

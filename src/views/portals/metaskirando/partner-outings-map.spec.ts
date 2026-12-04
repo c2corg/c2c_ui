@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { c2cOuting, geometry, partnerOuting } from './fixtures';
-import { bboxParam, isApproximate, markersOf, outingPosition, sourceColor, sourceLabel } from './partner-outings-map';
+import { isApproximate, markersOf, outingPosition, sourceColor, sourceLabel } from './partner-outings-map';
 
 import { fromLonLat } from '@/js/geo/projection';
 
@@ -83,9 +83,5 @@ describe('partner outings map helpers', () => {
     expect(sourceLabel('bivouak', 'x')).toBe('Bivouak');
     expect(sourceLabel('newsite', 'New Site')).toBe('New Site');
     expect(sourceLabel('newsite')).toBe('newsite');
-  });
-
-  it('rounds the extent to the metre', () => {
-    expect(bboxParam([1.4, 2.6, 3.5, 4.49])).toEqual([1, 3, 4, 4]);
   });
 });
