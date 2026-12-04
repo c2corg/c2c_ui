@@ -351,7 +351,7 @@ import FormSection from './utils/FormSection.vue';
 import MapInputRow from './utils/MapInputRow.vue';
 import QualityField from './utils/QualityField.vue';
 import { useDocumentEdition } from './utils/document-edition';
-import { takeTrackSetAside, trackFromHash } from './utils/prefill-from-query';
+import { forgetTrackSetAside, takeTrackSetAside, trackFromHash } from './utils/prefill-from-query';
 import { useRouteProposals } from './utils/route-proposals';
 
 import OutingTracePicker from '@/components/tracking/OutingTracePicker.vue';
@@ -556,8 +556,16 @@ function afterLoad() {
   // on creation, the user is already a participant
   proposePartners.value = (doc.associations?.users ?? []).some((user) => user.document_id === $user.id);
   // the fragment still percent-encoded, not route.hash: see trackFromHash(). Or the track set aside while signing in
-  const track =
-    mode.value === 'add' ? (trackFromHash(window.location.hash) ?? takeTrackSetAside(window.location.hash)) : null;
+  let track: string | null = null;
+  if (mode.value === 'add') {
+    track = trackFromHash(window.location.hash);
+    if (track === null) {
+      track = takeTrackSetAside(window.location.hash);
+    } else {
+      // the url gives its own track: one set aside for another form is forgotten
+      forgetTrackSetAside();
+    }
+  }
   if (track !== null) {
     void setGeometryFromUrl(track);
   }

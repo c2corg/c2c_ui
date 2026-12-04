@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRouter, createWebHistory } from 'vue-router';
 
 import { prefillFromQuery, setTrackAside, takeTrackSetAside, trackFromHash } from './prefill-from-query';
@@ -59,6 +59,24 @@ describe('prefillFromQuery', () => {
     expect(prefilled({ date_start: '2024-02-29' }).date_start).toBe('2024-02-29');
   });
 
+  it('takes a time of an image as its form writes it, in the calendar', () => {
+    const image: C2cDocument = { type: 'i', locales: [{ lang: 'fr' }] };
+    const imageFields = constants.objectDefinitions.image.fields;
+    const dateTime = (text: string) => {
+      const document = { ...image };
+      prefillFromQuery(document, imageFields, { date_time: text });
+      return document.date_time;
+    };
+
+    expect(dateTime('2026-10-24T09:00:00+02:00')).toBe('2026-10-24T09:00:00+02:00');
+    expect(dateTime('2026-10-24T07:00:00Z')).toBe('2026-10-24T07:00:00Z');
+    expect(dateTime('not-a-date')).toBeUndefined();
+    // a "+" left as it is in the query: read as a space
+    expect(dateTime('2026-10-24T09:00:00 02:00')).toBeUndefined();
+    expect(dateTime('2026-02-30T09:00:00Z')).toBeUndefined();
+    expect(dateTime('2026-10-24T24:00:00Z')).toBeUndefined();
+  });
+
   it('takes "true" and "false" alone for a boolean', () => {
     expect(prefilled({ partial_trip: 'constructor' })).not.toHaveProperty('partial_trip');
     expect(prefilled({ partial_trip: 'toString' })).not.toHaveProperty('partial_trip');
@@ -112,7 +130,7 @@ describe('trackFromHash', () => {
     const gpx = '<gpx><metadata><name>Col &amp; pointe</name></metadata><time>2026-10-24T09:00:00+02:00</time></gpx>';
 
     expect(trackFromHash(`#geom=${encodeURIComponent(gpx)}`)).toBe(gpx);
-    expect(trackFromHash(`#geom=${encodeURIComponent(gpx).replace('%2B', '+')}`)).toBe(gpx);
+    expect(trackFromHash(`#geom=${encodeURIComponent(gpx).replaceAll('%2B', '+')}`)).toBe(gpx);
   });
 
   it('finds the track among other parameters of the fragment', () => {
@@ -201,5 +219,19 @@ describe('a track given to a user who is not logged in', () => {
     expect(setTrackAside(url, full)).toBe(url);
     expect(setTrackAside('/outings/add/fr#x=1')).toBe('/outings/add/fr#x=1');
     expect(window.sessionStorage.length).toBe(0);
+  });
+
+  it('neither stops the sign-in nor the form when the browser refuses the storage (cookies blocked)', () => {
+    const refused = vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(() => {
+      throw new DOMException('refused', 'SecurityError');
+    });
+    try {
+      expect(setTrackAside(url)).toBe(url);
+      expect(setTrackAside('/outings/add/fr')).toBe('/outings/add/fr');
+      expect(takeTrackSetAside('#track=abc')).toBeNull();
+      expect(takeTrackSetAside('')).toBeNull();
+    } finally {
+      refused.mockRestore();
+    }
   });
 });

@@ -18,6 +18,8 @@ const SKIPPED_TYPES = ['document', 'dates', 'Array'];
 // the language is the one of the form's url
 const SKIPPED_FIELDS = ['lang'];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+// as InputDatetime writes it (YYYY-MM-DD[T]HH:mm:ssZ): 2026-10-24T09:00:00+02:00, its "+" percent-encoded (%2B)
+const DATE_TIME = /^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(Z|[+-]([01]\d|2[0-3]):[0-5]\d)$/;
 
 /** Fills the document from the query; returns the names of the fields it filled */
 export function prefillFromQuery(document: C2cDocument, fields: Record<string, Field>, query: LocationQuery) {
@@ -65,6 +67,8 @@ export function parseQueryValue(field: Field, text: string, document: C2cDocumen
       return parseNumber(field, text, document);
     case 'date':
       return isDate(text) ? text : undefined;
+    case 'date_time':
+      return isDateTime(text) ? text : undefined;
     case 'boolean':
       return text === 'true' ? true : text === 'false' ? false : undefined;
     default:
@@ -91,6 +95,11 @@ function isDate(text: string) {
   }
   const date = new Date(text);
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === text;
+}
+
+function isDateTime(text: string) {
+  const match = DATE_TIME.exec(text);
+  return match !== null && isDate(match[1]!);
 }
 
 // the lengths Field.getError() checks
@@ -135,10 +144,19 @@ const TRACK_ASIDE_KEY = 'c2c.edition.track';
 
 type TrackAside = { id: string; fragment: string };
 
+// the storage of the tab, or null: a browser that refuses it (cookies blocked) throws on reading window.sessionStorage
+function tabStorage(): Storage | null {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
 /** The url to come back to after the sign-in: when its fragment holds a track, the track is set aside for an id */
-export function setTrackAside(fullPath: string, storage = window.sessionStorage): string {
+export function setTrackAside(fullPath: string, storage = tabStorage()): string {
   const hashIndex = fullPath.indexOf('#');
-  if (hashIndex < 0) {
+  if (hashIndex < 0 || storage === null) {
     return fullPath;
   }
   // still percent-encoded, as trackFromHash() reads it
@@ -157,20 +175,29 @@ export function setTrackAside(fullPath: string, storage = window.sessionStorage)
 }
 
 /** The track set aside for the id of this fragment (#track=<id>), or null; another one is forgotten */
-export function takeTrackSetAside(hash: string, storage = window.sessionStorage): string | null {
+export function takeTrackSetAside(hash: string, storage = tabStorage()): string | null {
   const id = new URLSearchParams(hash.replace(/^#/, '')).get('track');
   let aside: Partial<TrackAside> | null;
   try {
-    aside = JSON.parse(storage.getItem(TRACK_ASIDE_KEY) ?? 'null');
+    aside = JSON.parse(storage?.getItem(TRACK_ASIDE_KEY) ?? 'null');
   } catch {
     aside = null;
   }
   if (aside === null || id === null || aside.id !== id || typeof aside.fragment !== 'string') {
-    storage.removeItem(TRACK_ASIDE_KEY);
+    forgetTrackSetAside(storage);
     return null;
   }
   // kept for this url: a reload of the form gives it again, as a track in the url would
   return trackFromHash(aside.fragment);
+}
+
+/** Forgets the track set aside: a new outing got its own, or none */
+export function forgetTrackSetAside(storage = tabStorage()) {
+  try {
+    storage?.removeItem(TRACK_ASIDE_KEY);
+  } catch {
+    // nothing to forget in a storage that cannot be read
+  }
 }
 
 // a parameter given twice keeps its first value; an empty one is not given

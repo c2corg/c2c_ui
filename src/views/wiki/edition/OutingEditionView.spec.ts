@@ -399,6 +399,19 @@ describe('OutingEditionView', () => {
       await vi.waitFor(() => expect(edition.setGeometry).toHaveBeenCalledWith(gpx));
     });
 
+    it('forgets a track set aside for another form when the url gives its own', async () => {
+      const redirect = setTrackAside(`/outings/add/fr#geom=${encodeURIComponent('<gpx><name>A</name></gpx>')}`);
+      const gpx = '<gpx><name>B</name></gpx>';
+      window.history.replaceState(null, '', `/outings/add/fr#geom=${encodeURIComponent(gpx)}`);
+      const edition = mountEdition(OutingEditionView, 'outing');
+      edition.setDocument(outing(null));
+      edition.hooks().afterLoad!();
+
+      await vi.waitFor(() => expect(edition.setGeometry).toHaveBeenCalledWith(gpx));
+      expect(window.sessionStorage.length).toBe(0);
+      expect(redirect).toMatch(/#track=\w+$/);
+    });
+
     it('does not give that track to a new outing started otherwise, the sign-in abandoned', async () => {
       setTrackAside(`/outings/add/fr#geom=${encodeURIComponent('<gpx></gpx>')}`);
       window.history.replaceState(null, '', '/outings/add/fr');
