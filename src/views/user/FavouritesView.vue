@@ -217,6 +217,15 @@
         <p class="is-size-7 has-text-grey mt-1">{{ $gettext('They stay in your favourites.') }}</p>
       </div>
 
+      <!-- phones without a network: the game for the hut, a discreet line (src/pwa/schuss-offline.ts) -->
+      <p
+        v-if="filter === 'offline' && !offline.online && appSettings.isMobileShell"
+        class="is-size-7 has-text-centered mt-4"
+      >
+        {{ $gettext('Waiting for the network?') }}
+        <router-link :to="{ name: 'schuss' }">{{ $gettext('Play Schuss, a small ski game') }}</router-link>
+      </p>
+
       <!-- a shared computer: the copies of the other people only take space, their titles are theirs -->
       <div v-if="favourites.othersCopies.length" class="remove-all-offline">
         <p class="is-size-7 has-text-grey">
@@ -306,6 +315,7 @@ import { usePullRefresh } from '@/js/composables/pull-refresh';
 import { notify, notifyWithAction, toast } from '@/js/toast';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
 import install, { devicePlatform } from '@/pwa/install';
+import { useAppSettingsStore } from '@/stores/app-settings';
 import { useFavouritesStore, type FavouriteFolder } from '@/stores/favourites';
 import { useOfflineStore } from '@/stores/offline';
 import { useOutingQueueStore } from '@/stores/outing-queue';
@@ -316,6 +326,7 @@ const { $gettext, $language, $user } = useGlobalProperties();
 
 const favourites = useFavouritesStore();
 const offline = useOfflineStore();
+const appSettings = useAppSettingsStore();
 const queue = useOutingQueueStore();
 // what another tab or device changed meanwhile
 usePullRefresh(() => Promise.all([favourites.refresh(), queue.refresh()]).catch(() => {}));

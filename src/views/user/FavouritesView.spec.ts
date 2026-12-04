@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({
     removeOthersCopies: () => Promise<void>;
   },
   offline: null as unknown as { online: boolean; entries: SavedEntry[] },
+  mobileShell: false,
 }));
 
 vi.mock('@/stores/favourites', () => ({ useFavouritesStore: () => state.favourites }));
@@ -33,6 +34,13 @@ vi.mock('@/stores/offline', () => ({
     find: (type: string, id: number) => state.offline.entries.find((entry) => entry.type === type && entry.id === id),
     isDownloading: () => false,
     checkAssets: async () => {},
+  }),
+}));
+vi.mock('@/stores/app-settings', () => ({
+  useAppSettingsStore: () => ({
+    get isMobileShell() {
+      return state.mobileShell;
+    },
   }),
 }));
 vi.mock('@/stores/outing-queue', () => ({
@@ -118,6 +126,7 @@ describe('FavouritesView', () => {
       removeOthersCopies: vi.fn(async () => {}),
     });
     state.offline = reactive({ online: true, entries: [offlineCopy('route', 1), offlineCopy('outing', 3)] });
+    state.mobileShell = false;
   });
 
   it('shows all the favourites in their folders, the empty ones too, No folder last', () => {
@@ -160,6 +169,25 @@ describe('FavouritesView', () => {
 
     await needNetwork.find('button').trigger('click');
     expect(cardTitles(wrapper)).toEqual(['route 1', 'outing 3', 'waypoint 2']);
+  });
+
+  it('links to the ski game at the end of the offline copies, on a phone without a network only', async () => {
+    const schussLink = (wrapper: ReturnType<typeof mountPage>) =>
+      wrapper
+        .findAllComponents(RouterLinkStub)
+        .find((link) => (link.props('to') as { name?: string }).name === 'schuss');
+
+    state.offline.online = false;
+    expect(schussLink(mountPage())).toBeUndefined();
+
+    state.mobileShell = true;
+    const wrapper = mountPage();
+    expect(schussLink(wrapper)?.text()).toBe('Play Schuss, a small ski game');
+
+    // the network back: out of sight
+    state.offline.online = true;
+    await nextTick();
+    expect(schussLink(wrapper)).toBeUndefined();
   });
 
   it('goes to the offline copies when the network goes', async () => {
