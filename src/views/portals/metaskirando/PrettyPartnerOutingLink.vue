@@ -44,7 +44,7 @@ const props = defineProps({
 const { $gettext } = useGlobalProperties();
 
 // an outing of c2c opens in the site; one of another site opens its page there in a new tab
-const isC2c = computed(() => props.outing.source === 'c2c' && props.outing.document_id !== null);
+const isC2c = computed(() => props.outing.source === 'c2c' && props.outing.document_id !== undefined);
 const isPartner = computed(() => !isC2c.value && !!props.outing.url);
 
 const linkProps = computed(() => {
