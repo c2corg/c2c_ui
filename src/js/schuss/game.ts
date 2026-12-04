@@ -35,7 +35,7 @@ const SKIER_SCREEN_Y = 0.28; // fraction of the screen height
 
 // steering: the direction steps towards the thumb, -2 (traverse left) .. 2 (traverse right)
 const STEER_STEP_SECONDS = 0.09;
-const THUMB_DEAD_ZONE = 3; // slope pixels: a thumb this close to the skier's x means straight
+const THUMB_DEAD_ZONE = 4; // slope pixels: a thumb this close to the skier's x means straight
 const THUMB_FULL_TURN = 12; // further than this: full traverse
 // index = |direction|: speed kept downhill and sideways, ski angle from straight downhill (radians)
 const DOWNHILL_SPEED_FACTOR = [1, 0.92, 0.75];
@@ -239,7 +239,9 @@ export function createSchuss(canvas: HTMLCanvasElement, events: SchussEvents, ra
 
   /** The next row of obstacles at nextSpawnY */
   function spawnRow() {
-    const y = nextSpawnY;
+    // on a whole pixel of the slope, as the track points: all scroll in step with the camera. At fractional heights,
+    // each one moved its pixel on a different frame, and neighbours bobbed up and down against each other
+    const y = Math.round(nextSpawnY);
     const metres = y / PIXELS_PER_METRE;
 
     if (gatesLeftInSlalom > 0) {
@@ -320,8 +322,8 @@ export function createSchuss(canvas: HTMLCanvasElement, events: SchussEvents, ra
 
   function recordTracks() {
     const { acrossX, acrossY } = skiVectors(direction);
-    const left: TrackPoint = { x: skier.x - acrossX * 1.5, y: skier.y - acrossY * 1.5 };
-    const right: TrackPoint = { x: skier.x + acrossX * 1.5, y: skier.y + acrossY * 1.5 };
+    const left: TrackPoint = { x: Math.round(skier.x - acrossX * 1.5), y: Math.round(skier.y - acrossY * 1.5) };
+    const right: TrackPoint = { x: Math.round(skier.x + acrossX * 1.5), y: Math.round(skier.y + acrossY * 1.5) };
     const last = leftTrack[leftTrack.length - 1];
     // in the air the points are kept but not drawn: the track breaks
     const inAir = jumpTimer > 0;
