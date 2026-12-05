@@ -567,6 +567,7 @@
     "Sort by": "Rendezés",
     "Source:": "Forrás:",
     "Speed": {
+      "$$noContext": "Sebesség",
       "Map controls": "Sebesség"
     },
     "Statistical cookies": "Statisztikai sütik",

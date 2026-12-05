@@ -671,6 +671,7 @@
     "Sort by": "排序方式",
     "Source:": "来源：",
     "Speed": {
+      "$$noContext": "速度",
       "Map controls": "速度"
     },
     "Statistical cookies": "统计 Cookies",

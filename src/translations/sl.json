@@ -1158,6 +1158,7 @@
     "Spam": "Neželena pošta",
     "Species zone": "Območje vrste",
     "Speed": {
+      "$$noContext": "Hitrost",
       "Map controls": "Hitrost"
     },
     "Split line": "Razdeli črto",
