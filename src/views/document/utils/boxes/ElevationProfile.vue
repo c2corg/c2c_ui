@@ -39,6 +39,7 @@
 import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { useMapTrackCursor } from '@/js/composables/map-track-cursor';
 import debounce from '@/js/debounce';
 import bus from '@/js/event-bus';
 import { toLonLat } from '@/js/geo/projection';
@@ -49,7 +50,7 @@ import { documentProperty } from '@/js/properties';
 import { formatTimeOfDay, timeZoneOf } from '@/js/time-zone';
 
 // what the elevation profile tells the map (C2cMap) and the map box (MapBox), through the event bus; the map tells it
-// where the pointer is on the track, 'map_track_cursor' (onMapTrackCursor)
+// where the pointer is on the track (map-track-cursor.ts)
 export function emitCursorEndEvent() {
   bus.emit('elevation_profile', { action: 'cursor_end' });
 }
@@ -501,32 +502,21 @@ function showPoint(index: number) {
   emitCursorMoveEvent(coords[index]);
 }
 
-/**
- * The pointer on the track of the map, or on a time label of the track (C2cMap): the cursor of the profile on the point
- * of that time, else the nearest one
- */
-function onMapTrackCursor(event: unknown) {
-  const { action, coord, time } = event as { action: string; coord?: number[]; time?: number };
-  // not drawn yet
-  if (!focus) return;
-  if (action !== 'move' || !coord) {
+// the pointer on the track of the map, or on one of its time labels (C2cMap): the cursor on the point under it
+useMapTrackCursor(
+  () => coords,
+  (index) => {
+    // not drawn yet
+    if (!focus) return;
+    showFocus(true);
+    showPoint(index);
+  },
+  () => {
+    if (!focus) return;
     showFocus(false);
     emitCursorEndEvent();
-    return;
   }
-  const byTime = time !== undefined && timeAvailable.value;
-  let nearest = 0;
-  let best = Infinity;
-  coords.forEach((point, i) => {
-    const gap = byTime ? Math.abs(point[3] - time) : (point[0] - coord[0]) ** 2 + (point[1] - coord[1]) ** 2;
-    if (gap < best) {
-      best = gap;
-      nearest = i;
-    }
-  });
-  showFocus(true);
-  showPoint(nearest);
-}
+);
 
 function updateChartXAxis() {
   const nLine = mode.value === 'distance' ? dLine : tLine;
@@ -551,12 +541,10 @@ onMounted(() => {
   }
 
   debouncedOnResize = debounce(onResize, 100);
-  bus.on('map_track_cursor', onMapTrackCursor);
 });
 
 onBeforeUnmount(() => {
   resizeObserver?.unobserve(graph.value!);
-  bus.off('map_track_cursor', onMapTrackCursor);
 });
 </script>
 

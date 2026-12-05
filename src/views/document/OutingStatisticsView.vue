@@ -89,6 +89,7 @@ import {
   SMOOTHING_RADIUS,
   type TrackProfile,
 } from '@/js/geo/track-statistics';
+import { linesWithSeconds } from '@/js/geo/track-time';
 import { formatNumber } from '@/js/length-format';
 
 useNoRobots();
@@ -143,7 +144,9 @@ function load() {
   });
 }
 
-function showProfile(lines: number[][][]) {
+function showProfile(rawLines: number[][][]) {
+  // the times in seconds (some tracks have milliseconds, some points 0)
+  const lines = linesWithSeconds(rawLines) ?? rawLines;
   coords.value = lines.flat();
   const computed = computeProfile(lines);
   profile.value = computed;

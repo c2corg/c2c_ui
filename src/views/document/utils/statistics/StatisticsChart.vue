@@ -21,12 +21,14 @@
 <script setup lang="ts">
 // The chart of the statistics page of an outing (OutingStatisticsView), drawn by d3 as the small elevation profile of
 // the outing page (ElevationProfile.vue): its series, each on its own axis (the slopes of the track and of the terrain
-// on the same one), the pauses as vertical lines, and a cursor that tells the map where it is (the event bus)
+// on the same one), the pauses as vertical lines, and a cursor that tells the map where it is (the event bus), and
+// follows the pointer on the track of the map
 import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch, type PropType } from 'vue';
 
 import { SERIES_COLORS, formatDuration, xValues, type SeriesKey, type XMode } from './statistics-series';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { useMapTrackCursor } from '@/js/composables/map-track-cursor';
 import debounce from '@/js/debounce';
 import type { TrackProfile } from '@/js/geo/track-statistics';
 import { formatNumber } from '@/js/length-format';
@@ -50,8 +52,16 @@ const graph = useTemplateRef<HTMLDivElement>('graph');
 
 type Row = { label: string; value: string; color?: string };
 const tooltip = ref<{ left: number; rows: Row[]; touch: boolean } | null>(null);
-// hides the cursor of the chart, its tooltip and the marker on the map (set by draw)
+// hides the cursor of the chart, its tooltip and the marker on the map; shows it on a point (set by draw)
 let hideCursor: (() => void) | null = null;
+let showCursor: ((index: number) => void) | null = null;
+
+// the pointer on the track of the map, or on one of its time labels (C2cMap): the cursor on the point under it
+useMapTrackCursor(
+  () => props.coords,
+  (index) => showCursor?.(index),
+  () => hideCursor?.()
+);
 
 const format = (value: number, digits = 0) =>
   formatNumber(value, $language?.current, { maximumFractionDigits: digits, minimumFractionDigits: digits });
@@ -120,6 +130,7 @@ function draw() {
   // the cursor of the previous chart, and its marker on the map, go with it
   hideCursor?.();
   hideCursor = null;
+  showCursor = null;
   d3.select(element).selectAll('*').remove();
   tooltip.value = null;
 
@@ -283,6 +294,7 @@ function draw() {
     emitCursorEndEvent();
   }
   hideCursor = hide;
+  showCursor = (index: number) => show(index, false);
 
   function onPointer(event: PointerEvent) {
     const [px] = d3.pointer(event, container.node());

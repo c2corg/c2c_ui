@@ -6,6 +6,7 @@
       'ol-touch': isTouchDevice,
       'c2c-map--flyover': flyover,
       'c2c-map--track-times': bigEnoughForTrackTimes || isFullscreen,
+      [`c2c-map--cursor-${pointerCursor}`]: !!pointerCursor,
       'c2c-map--flyover-window': flyoverWindow || panoramaWindow,
     }"
   >
@@ -495,6 +496,7 @@ import type DocumentService from '@/js/apis/c2c/DocumentService';
 import photon from '@/js/apis/photon';
 import respecterCestProtegerService from '@/js/apis/respectercestproteger-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { emitMapTrackCursor } from '@/js/composables/map-track-cursor';
 import debounce from '@/js/debounce';
 import bus from '@/js/event-bus';
 import {
@@ -1024,9 +1026,9 @@ async function drawTrackTimes() {
     const visit = point.visits[0];
     // hovered: the profile shows the point (by its time: a place passed twice has another one)
     element.addEventListener('mouseenter', () =>
-      bus.emit('map_track_cursor', { action: 'move', coord: point.coordinate, time: visit.departure })
+      emitMapTrackCursor({ coord: point.coordinate, time: visit.departure })
     );
-    element.addEventListener('mouseleave', () => bus.emit('map_track_cursor', { action: 'end' }));
+    element.addEventListener('mouseleave', () => emitMapTrackCursor(null));
     // clicked: its callout stays open, until another click
     element.addEventListener('click', (event) => {
       event.stopPropagation();
@@ -1045,17 +1047,22 @@ function closeTrackTimeCallouts() {
   trackTimeMarkers.forEach((marker) => marker.getElement().classList.remove('is-open'));
 }
 
-// the pointer on the track of the outing: the elevation profile follows it (it shows the point under its own cursor)
+// the pointer on the track of the outing: the profiles follow it (they show the point under their own cursor)
 let trackCursorShown = false;
 function moveTrackCursor(lngLat: { lng: number; lat: number } | null) {
   if (lngLat) {
     trackCursorShown = true;
-    bus.emit('map_track_cursor', { action: 'move', coord: fromLonLat([lngLat.lng, lngLat.lat]) });
+    emitMapTrackCursor({ coord: fromLonLat([lngLat.lng, lngLat.lat]) });
   } else if (trackCursorShown) {
     trackCursorShown = false;
-    bus.emit('map_track_cursor', { action: 'end' });
+    emitMapTrackCursor(null);
   }
 }
+
+// The cursor of the map over what is under it: a crosshair on the track of the outing, whose point under it the map
+// shows (a small yellow dot, that the hand of MapLibre would hide); a hand with a finger over what a click opens;
+// else the hand of MapLibre, to drag the map
+const pointerCursor = ref<'crosshair' | 'pointer' | null>(null);
 
 function setHoveredKey(key: string | null) {
   if (key === hoveredKey.value) return;
@@ -1623,6 +1630,10 @@ function onPointerMove(event: MapLayerMouseEvent) {
   const onOutingTrack =
     !!key && !!outing && featuresByKey.get(key)?.document === outing && documentHit?.geometry.type !== 'Point';
   moveTrackCursor(onOutingTrack ? event.lngLat : null);
+  // a click opens a document, but the one of the page; the tracks of the overlays
+  const opens =
+    !!track || (!!key && !(props.documents?.length === 1 && featuresByKey.get(key)?.document === props.documents[0]));
+  pointerCursor.value = onOutingTrack ? 'crosshair' : opens ? 'pointer' : null;
   // not over the panel of the tracks, which tells it all
   if (track && !trackPanelEntries.value.length) {
     trackTooltip.value = { document: track.document, others: hoveredTracks.length - 1 };
@@ -1635,6 +1646,7 @@ function onPointerMove(event: MapLayerMouseEvent) {
 function onPointerOut() {
   setHoveredKey(null);
   moveTrackCursor(null);
+  pointerCursor.value = null;
   hideTrackTooltip();
 }
 
@@ -3429,6 +3441,15 @@ defineExpose({
   /* MapLibre sets a 12px font on its map: the page's one, so that the controls placed in em (the scale) are where
      they are with the others */
   font: inherit;
+}
+
+/* the cursor over what is under the pointer (pointerCursor), not while dragging the map */
+.c2c-map--cursor-crosshair :deep(.maplibregl-canvas-container.maplibregl-interactive:not(:active)) {
+  cursor: crosshair;
+}
+
+.c2c-map--cursor-pointer :deep(.maplibregl-canvas-container.maplibregl-interactive:not(:active)) {
+  cursor: pointer;
 }
 
 /* while the page scrolls, a touch on the map scrolls the page (see scroll-passthrough.ts): MapLibre's own touch-action

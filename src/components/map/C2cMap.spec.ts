@@ -492,6 +492,40 @@ describe('C2cMap', () => {
       wrapper.unmount();
     });
 
+    it('shows a crosshair on the track of the outing, not to hide its point, and a pointer on what a click opens', async () => {
+      const summit = waypoint(3, 'summit', 6.82);
+      const { wrapper, map } = await mountMap({
+        documents: [{ ...outing, associations: { waypoints: [summit] } }],
+      });
+      const move = () =>
+        map.fire('mousemove', { point: { x: 10, y: 10 }, lngLat: { lng: 6.81, lat: 45.9 }, originalEvent: {} });
+      const cursor = () => wrapper.classes().find((name) => name.startsWith('c2c-map--cursor-')) ?? null;
+
+      map.rendered = [
+        {
+          layer: { id: 'documents-stroke' },
+          geometry: { type: 'LineString' },
+          properties: { key: 'documents:o:5:detail' },
+        },
+      ];
+      move();
+      await flushPromises();
+      expect(cursor()).toBe('c2c-map--cursor-crosshair');
+
+      map.rendered = [
+        { layer: { id: 'waypoints-icon' }, geometry: { type: 'Point' }, properties: { key: 'waypoints:w:3:point' } },
+      ];
+      move();
+      await flushPromises();
+      expect(cursor()).toBe('c2c-map--cursor-pointer');
+
+      map.rendered = [];
+      move();
+      await flushPromises();
+      expect(cursor()).toBeNull();
+      wrapper.unmount();
+    });
+
     it('labels nothing for a track without times, nor in a list', async () => {
       const untimed = {
         ...outing,
