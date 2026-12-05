@@ -325,9 +325,9 @@ onBeforeUnmount(() => {
 .statistics-chart-graph {
   /* the page sets it on a phone: the graph fills the screen under the map */
   height: var(--statistics-chart-height, 280px);
-  /* a finger dragged on the chart moves its cursor, whichever way it goes, and the page scrolls from outside it (on
-     the element of the page: the browsers do not apply it to the elements of the SVG, the overlay) */
-  touch-action: none;
+  /* a finger dragged across the chart moves its cursor, up or down it scrolls the page (on the element of the page:
+     the browsers do not apply it to the elements of the SVG, the overlay) */
+  touch-action: pan-y;
   color: var(--c2c-grey-darker);
 
   :deep(.axis) {

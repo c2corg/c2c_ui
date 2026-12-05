@@ -11,17 +11,21 @@
       </div>
 
       <div class="section outing-statistics-panel">
-        <h1 class="title is-5">
-          <router-link :to="outingLink">
-            <icon-outing />
-            {{ documentTitle }}
-          </router-link>
-          <span class="has-text-grey"> · {{ $gettext('Statistics') }}</span>
-        </h1>
+        <!-- on a phone, the title and the chart fill the screen under the map, the rest scrolling under them -->
+        <div class="outing-statistics-head">
+          <h1 class="title is-5">
+            <router-link :to="outingLink">
+              <icon-outing />
+              {{ documentTitle }}
+            </router-link>
+            <span class="has-text-grey"> · {{ $gettext('Statistics') }}</span>
+          </h1>
 
-        <p v-if="!profile" v-translate>This outing has no GPS track.</p>
+          <p v-if="!profile" v-translate>This outing has no GPS track.</p>
+          <statistics-chart v-else-if="$screen.isMobile" v-bind="chartProps" />
+        </div>
 
-        <template v-else>
+        <template v-if="profile">
           <div class="key-figures">
             <div v-for="figure of figures" :key="figure.label" class="key-figure">
               <div class="key-figure-value">{{ figure.value }}</div>
@@ -43,13 +47,7 @@
             <chart-settings-fields v-else />
           </div>
 
-          <statistics-chart
-            :profile="profile"
-            :coords="coords"
-            :terrain-slopes="terrainSlopeSeries"
-            :series="settings.series"
-            :x-mode="settings.xMode"
-          />
+          <statistics-chart v-if="!$screen.isMobile" v-bind="chartProps" />
         </template>
       </div>
     </template>
@@ -206,6 +204,15 @@ const figures = computed(() => {
 const settings = reactive(loadChartSettings());
 watch(settings, () => storeChartSettings({ series: { ...settings.series }, xMode: settings.xMode }), { deep: true });
 
+// the chart, under the title on a phone and under the settings on a computer
+const chartProps = computed(() => ({
+  profile: profile.value!,
+  coords: coords.value,
+  terrainSlopes: terrainSlopeSeries.value,
+  series: settings.series,
+  xMode: settings.xMode,
+}));
+
 const seriesLabels = computed<Record<SeriesKey, string>>(() => ({
   elevation: $gettext('Elevation'),
   slope: $gettext('Track slope'),
@@ -285,6 +292,11 @@ html[data-theme='dark'] .outing-statistics-map {
 
 .outing-statistics-panel {
   padding-top: 1rem;
+}
+
+/* Bulma leaves it out on the last child of its box, which the title is on a computer */
+.outing-statistics-head > .title {
+  margin-bottom: 1.5rem;
 }
 
 .key-figures {
@@ -380,33 +392,35 @@ html[data-theme='dark'] .outing-statistics-map {
     flex-direction: column;
     padding: 0.75rem;
 
-    > .title {
+    /* the title, as long as it is, and the chart fill the screen under the map: the padding of the panel at its
+       bottom shows only scrolled down */
+    > .outing-statistics-head {
       flex: none;
-      height: 2rem;
-      margin-bottom: 0;
-      line-height: 2rem;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
+      display: flex;
+      flex-direction: column;
+      height: calc(100% + 0.75rem);
+      min-height: 200px;
 
-    /* the height of the panel, which scrolls, under the title: its padding at the bottom shows only scrolled down */
-    > .statistics-chart {
-      order: 1;
-      flex: none;
-      height: calc(100% - 2rem + 0.75rem);
-      min-height: 160px;
-      --statistics-chart-height: 100%;
+      > .title {
+        flex: none;
+        margin-bottom: 0.25rem;
+      }
+
+      > .statistics-chart {
+        flex: 1 1 0;
+        min-height: 0;
+        --statistics-chart-height: 100%;
+      }
     }
 
     > .chart-settings {
-      order: 2;
+      order: 1;
       flex: none;
       margin-top: 0.5rem;
     }
 
     > .key-figures {
-      order: 3;
+      order: 2;
       flex: none;
     }
   }
