@@ -56,7 +56,7 @@
               "
               @keydown.down.prevent="focusSibling($event, 1)"
               @keydown.up.prevent="focusSibling($event, -1)"
-              class="dropdown-item dropdown-item-option columns is-mobile is-gapless is-vcentered has-cursor-pointer"
+              class="dropdown-item dropdown-item-option dropdown-item-result columns is-mobile is-gapless is-vcentered has-cursor-pointer"
             >
               <div v-if="isSelected(document)" class="column has-text-success is-size-1 is-narrow">
                 <fa-icon icon="check-circle" />
@@ -493,9 +493,10 @@ function onOptionClick(event: MouseEvent, document: C2cDocument) {
   toggle(document);
 }
 
-// the keyboard: Down from the input to the first result, then Up and Down between the results (Enter follows the link)
+// the keyboard: Down from the input to the first result, then Up and Down between the results, not the creation links
+// (Enter picks it)
 function options(): HTMLElement[] {
-  return [...(rootElement.value?.querySelectorAll<HTMLElement>('.dropdown-item-option') ?? [])];
+  return [...(rootElement.value?.querySelectorAll<HTMLElement>('.dropdown-item-result') ?? [])];
 }
 
 function focusFirstOption(event: KeyboardEvent) {

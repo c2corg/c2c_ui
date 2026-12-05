@@ -25,9 +25,9 @@
     <template #subtitle>{{ subtitle }}</template>
 
     <template #tile-value="{ tile }">
-      <document-rating v-if="tile.key === 'ratings'" :document="document" />
+      <document-rating v-if="tile.key === 'ratings'" :document="merged" />
       <template v-else-if="tile.key === 'condition'">
-        <marker-condition :condition="document.condition_rating" />
+        <marker-condition :condition="merged.condition_rating" />
         {{ tile.value }}
       </template>
       <template v-else>{{ tile.value }}</template>
@@ -35,22 +35,26 @@
 
     <template v-if="hasMeta" #meta>
       <activities
-        v-if="document.activities?.length"
-        :activities="document.activities"
+        v-if="merged.activities?.length"
+        :activities="merged.activities"
         class="is-size-4 has-text-secondary"
       />
-      <span v-if="document.orientations?.length" :title="$gettext('orientations')">
+      <span v-if="merged.orientations?.length" :title="$gettext('orientations')">
         <fa-icon icon="compass" />
-        {{ document.orientations.join(', ') }}
+        {{ merged.orientations.join(', ') }}
       </span>
-      <marker-gps-trace v-if="document.geometry?.has_geom_detail" />
-      <span v-if="document.img_count">
-        <marker-image-count :image-count="document.img_count" />
-        {{ document.img_count }}
+      <marker-gps-trace v-if="merged.geometry?.has_geom_detail" />
+      <span v-if="merged.img_count">
+        <marker-image-count :image-count="merged.img_count" />
+        {{ merged.img_count }}
       </span>
-      <span v-if="reachable || (document.type === 'o' && document.public_transport)" class="map-document-sheet-transit">
+      <span v-if="reachable || (document.type === 'o' && merged.public_transport)" class="map-document-sheet-transit">
         <img src="@/assets/img/boxes/public_transport.svg" alt="" />
-        {{ document.type === 'o' ? $gettext('Soft mobility outing') : $gettext('Accessible by public transport') }}
+        {{
+          document.type === 'o' && merged.public_transport
+            ? $gettext('Soft mobility outing')
+            : $gettext('Accessible by public transport')
+        }}
       </span>
     </template>
 
@@ -63,6 +67,7 @@
         :to="{ name: 'route', params: { id: routeDoc.document_id } }"
         :target="target"
         class="map-document-sheet-row"
+        @click="onLinkClick"
       >
         <span class="map-document-sheet-row-icon">
           <icon-activity v-if="routeDoc.activities?.length" :activity="routeDoc.activities[0]" />
@@ -82,6 +87,7 @@
         :to="{ name: 'routes', query: { w: document.document_id } }"
         :target="target"
         class="map-document-sheet-all"
+        @click="onLinkClick"
       >
         {{ $gettext('show all') }} <fa-icon icon="angle-right" />
       </router-link>
@@ -96,6 +102,7 @@
         :to="{ name: 'outing', params: { id: outing.document_id } }"
         :target="target"
         class="map-document-sheet-row"
+        @click="onLinkClick"
       >
         <span class="map-document-sheet-row-icon"><marker-condition :condition="outing.condition_rating" /></span>
         <span class="map-document-sheet-row-text">
@@ -115,6 +122,7 @@
         :to="{ name: 'outings', query: { [document.type!]: document.document_id } }"
         :target="target"
         class="map-document-sheet-all"
+        @click="onLinkClick"
       >
         {{ $gettext('show all') }} <fa-icon icon="angle-right" />
       </router-link>
@@ -136,6 +144,7 @@ import transportService from '@/js/apis/transport-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import type { Image } from '@/js/image-urls';
 import { renderInlineMarkdown } from '@/js/inline-markdown';
+import { opensInNewTab } from '@/js/new-tab';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
 const props = defineProps<{
@@ -145,7 +154,7 @@ const props = defineProps<{
   /** Just opened by a tap: the click that follows it is ignored */
   opening?: boolean;
 }>();
-defineEmits<{ close: []; open: [] }>();
+const emit = defineEmits<{ close: []; open: [] }>();
 
 defineSlots<{ actions?: () => unknown }>();
 
@@ -159,6 +168,10 @@ const SHOWN_OUTINGS = 2;
 const documentType = computed(() => $documentUtils.getDocumentType(props.document.type));
 const location = computed(() => ({ name: documentType.value, params: { id: props.document.document_id } }));
 const target = computed(() => (props.openInNewTab ? '_blank' : undefined));
+// a link followed here: the parents are told (the map closes the sheet, which may stay on the same list page)
+function onLinkClick(event: MouseEvent) {
+  if (!props.openInNewTab && !opensInNewTab(event)) emit('open');
+}
 const lang = () => route.params.lang as string | undefined;
 const title = computed(() => $documentUtils.getDocumentTitle(props.document, lang()));
 const titleOf = (document: C2cDocument) => $documentUtils.getDocumentTitle(document, lang());
@@ -171,6 +184,13 @@ const full = shallowRef<C2cDocument | null>(null);
 const reachable = ref(false);
 let request: AbortController | undefined;
 
+// the map gives a short document (an associated one has no capacity, no prominence...): the full one once it comes,
+// with the map's geometry (has_geom_detail is a flag of the lists)
+const merged = computed<C2cDocument>(() =>
+  full.value
+    ? { ...props.document, ...full.value, geometry: props.document.geometry ?? full.value.geometry }
+    : props.document
+);
 const associations = computed(
   () => (full.value?.associations ?? {}) as { images?: Image[]; recent_outings?: Page; all_routes?: Page }
 );
@@ -265,7 +285,7 @@ const range = (min: unknown, max: unknown, unit = '') =>
 // at most 3 facts, the first of what a page of this type starts with; none is shown empty (the altitude of a
 // waypoint is in its subtitle)
 const tiles = computed<SheetTile[]>(() => {
-  const d = props.document;
+  const d = merged.value;
   const candidates: [string, string, string | undefined][] = [];
   const ratings: [string, string, string | undefined] = [
     'ratings',
@@ -312,7 +332,7 @@ const tiles = computed<SheetTile[]>(() => {
 });
 
 const hasMeta = computed(() => {
-  const d = props.document;
+  const d = merged.value;
   return (
     !!d.activities?.length ||
     !!d.orientations?.length ||

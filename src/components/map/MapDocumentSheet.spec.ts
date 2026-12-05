@@ -186,6 +186,40 @@ describe('MapDocumentSheet', () => {
     expect(wrapper.find('.map-document-sheet-transit').exists()).toBe(false);
   });
 
+  it('fills the tiles from the full document: an associated waypoint has no prominence', async () => {
+    stubFull({ prominence: 600 });
+    const wrapper = mountSheet(route(10, 'Pointe', { type: 'w', waypoint_type: 'summit', elevation: 3000 }));
+    expect(tileLabels(wrapper)).toEqual([]);
+    await flushPromises();
+
+    expect(tileLabels(wrapper)).toEqual(['prominence']);
+    expect(wrapper.text()).toContain('600 m');
+  });
+
+  it('calls an outing soft mobility only when it says so, not when its access is served', async () => {
+    stubFull({ associations: { waypoints: [{ document_id: 5, waypoint_type: 'access' }] } });
+    vi.spyOn(transportService, 'isAnyReachable').mockResolvedValue(true);
+    const wrapper = mountSheet(outing(3, 'Brenva', { public_transport: false }));
+    await flushPromises();
+
+    expect(wrapper.find('.map-document-sheet-transit').text()).toContain('Accessible by public transport');
+    await wrapper.setProps({ document: outing(4, 'Brenva', { public_transport: true }) });
+    await flushPromises();
+    expect(wrapper.find('.map-document-sheet-transit').text()).toContain('Soft mobility outing');
+  });
+
+  it('tells the map that a link of a list is followed here, not when it opens elsewhere', async () => {
+    stubFull({ associations: { all_routes: { total: 9, documents: [1, 2, 3, 4].map((id) => route(id, `R${id}`)) } } });
+    const wrapper = mountSheet(route(10, 'Refuge', { type: 'w', waypoint_type: 'hut' }));
+    await flushPromises();
+
+    await wrapper.find('.map-document-sheet-all').trigger('click', { ctrlKey: true });
+    expect(wrapper.emitted('open')).toBeUndefined();
+    await wrapper.find('.map-document-sheet-all').trigger('click');
+    await wrapper.find('.map-document-sheet-row').trigger('click');
+    expect(wrapper.emitted('open')).toHaveLength(2);
+  });
+
   it('drops the answer of a document tapped before', async () => {
     let resolveFirst: (value: unknown) => void = () => {};
     vi.spyOn(c2c.route as DocumentService, 'get')
