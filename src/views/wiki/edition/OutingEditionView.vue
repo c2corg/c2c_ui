@@ -59,6 +59,7 @@
               ref="mapInput"
               @move="updateBbox"
               @track="fillFromTrack"
+              @elevation="followElevation"
               :initial-extent="initialExtent"
             />
           </div>
@@ -464,9 +465,16 @@ function followDays(fields: string[]) {
 async function fillFromTrack({ activity, ...times }: TrackTimes & { activity: Activity | null }) {
   const doc = document.value!;
   const geomDetail = doc.geometry?.geom_detail;
+  // each track read, even one with the same points as the previous one (another tracker activity)
+  const read = ++tracksRead;
+  // the corrections of the track before this one do not matter
+  elevationChanges.clear();
   // the days of the place of the track: an early start in Nepal is the day before in France
   const timeZone = await trackTimeZone(geomDetail);
-  if (document.value !== doc || doc.geometry?.geom_detail !== geomDetail) {
+  const current = doc.geometry?.geom_detail;
+  // the same track with its elevations corrected meanwhile still fills the outing
+  const corrected = !!geomDetail && correctedTo(geomDetail) === current;
+  if (document.value !== doc || read !== tracksRead || (current !== geomDetail && !corrected)) {
     // another track came meanwhile: it fills the outing
     return;
   }
@@ -475,6 +483,35 @@ async function fillFromTrack({ activity, ...times }: TrackTimes & { activity: Ac
   const facts = trackFacts(geomDetail, times, activity, timeZone);
   followDays([...givenBack, ...fill.write('track', facts)]);
   trackerPick.value = activity ? { id: activity.id, geom: doc.geometry?.geom_detail } : null;
+}
+
+// the tracks read so far: only the last one fills the outing
+let tracksRead = 0;
+
+// the corrections of the elevations of the track: the same track, each geom_detail to the next one
+const elevationChanges = new Map<string, string>();
+
+// the geom_detail of a track after the corrections of its elevations, if any
+function correctedTo(geomDetail: string) {
+  const seen = new Set([geomDetail]);
+  let current = geomDetail;
+  for (
+    let next = elevationChanges.get(current);
+    next !== undefined && !seen.has(next);
+    next = elevationChanges.get(current)
+  ) {
+    seen.add(next);
+    current = next;
+  }
+  return current;
+}
+
+// the elevations of the track corrected: still the track of the tracker activity it came from
+function followElevation({ from, to }: { from: string; to: string }) {
+  elevationChanges.set(from, to);
+  if (trackerPick.value?.geom === from) {
+    trackerPick.value = { ...trackerPick.value, geom: to };
+  }
 }
 
 // the fields the linked routes fill, recomputed from all of them on each link or unlink: what they filled before goes

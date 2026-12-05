@@ -10,6 +10,18 @@
           <span v-translate>Upload a GPS track</span>
         </gps-file-upload>
       </div>
+      <div class="column is-narrow" v-if="canFixElevation">
+        <button
+          class="button is-small"
+          :class="{ 'is-loading': fixingElevation }"
+          :title="
+            $gettext('Fill the missing elevations, remove the offset and the spikes, with a digital elevation model')
+          "
+          @click="fixElevation"
+        >
+          <span v-translate>Correct elevation</span>
+        </button>
+      </div>
       <div class="column">
         <em v-translate>You may also drag, draw or edit the track on the map.</em>
       </div>
@@ -47,7 +59,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref, useTemplateRef, watch, type PropType } from 'vue';
+import { computed, onMounted, reactive, ref, useTemplateRef, watch, type PropType } from 'vue';
 
 import GpsFileUpload from '@/components/map/GpsFileUpload.vue';
 import GpsUploadModal from '@/components/map/GpsUploadModal.vue';
@@ -58,8 +70,11 @@ import TrackingInvite from '@/components/tracking/TrackingInvite.vue';
 import trackingService, { type Activity } from '@/js/apis/tracking-service';
 import { useFormField } from '@/js/composables/form-registration';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { DEM_ZOOM, fixGeometryElevations, markDemElevation } from '@/js/geo/elevation';
+import { geometryToLonLat } from '@/js/geo/projection';
 import ol from '@/js/libs/ol';
 import { documentProperty } from '@/js/properties';
+import { notify } from '@/js/toast';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
 const geoJSONFormat = new ol.format.GeoJSON();
@@ -87,9 +102,11 @@ const emit = defineEmits<{
   // a whole new track (a GPS file, a tracker activity), not an edit of the current one on the map: the times of its
   // first and last points, and the tracker activity it comes from
   track: [track: { start?: number; end?: number; activity: Activity | null }];
+  // the same track with the elevations of the terrain model: its geom_detail before and after
+  elevation: [change: { from: string; to: string }];
 }>();
 
-const { $user } = useGlobalProperties();
+const { $user, $gettext } = useGlobalProperties();
 
 // registered with the FormSection containing it: always visible, never in error
 useFormField('formSection', reactive({ visible: true, hasError: false }));
@@ -121,8 +138,65 @@ function setGeometry(geometry: unknown, activity?: Activity) {
   }
 }
 
+// a track (not an area) to correct with the terrain model: no API needed, it is sampled here and saved with the document
+const canFixElevation = computed(
+  () => props.document.type !== 'a' && /LineString/.test(props.document.geometry?.geom_detail ?? '')
+);
+const fixingElevation = ref(false);
+// the import of the corrected track, which the map reads as a file
+let correcting = false;
+
+async function fixElevation() {
+  const edited = props.document;
+  const detail = edited.geometry?.geom_detail;
+  if (!detail || fixingElevation.value) {
+    return;
+  }
+  fixingElevation.value = true;
+  try {
+    const { sampleTerrain } = await import('@/components/map/map-3d-terrain');
+    const geometry = JSON.parse(detail) as { type: string; coordinates: number[][] };
+    const { coordinates, offset, replaced, filled } = await fixGeometryElevations(geometry.coordinates, (points) =>
+      sampleTerrain(points, DEM_ZOOM)
+    );
+    // another track came meanwhile (a file, the map, another document): the correction of the former one is dropped
+    if (props.document !== edited || edited.geometry?.geom_detail !== detail) {
+      return;
+    }
+    // through the import of a file, which draws the new track and keeps the document consistent; GeoJSON files are lon/lat.
+    // Not a new track: what the former one filled (a tracker activity, its figures) stays
+    const fixed = geometryToLonLat({ ...geometry, coordinates });
+    correcting = true;
+    try {
+      map.value!.setDocumentGeometryFromGeoFile(JSON.stringify(fixed));
+    } finally {
+      correcting = false;
+    }
+    emit('elevation', { from: detail, to: edited.geometry?.geom_detail ?? '' });
+    // after the import, which forgets the mark of the former track: the history of the document tells where they came from
+    markDemElevation(edited);
+    notify(
+      filled
+        ? $gettext('Elevations filled from the terrain model')
+        : $gettext('Elevations corrected with the terrain model:') +
+            ` ${replaced} ${$gettext('points replaced')}, ${$gettext('offset removed')}: ${offset} m`,
+      'is-success'
+    );
+  } catch (error) {
+    console.error('Elevation correction failed:', error);
+    notify($gettext('The terrain model could not be loaded'), 'is-warning');
+  } finally {
+    fixingElevation.value = false;
+  }
+}
+
 // read by the map: from setGeometry(), or dropped on it
 function onTrack(times: { start?: number; end?: number }) {
+  if (correcting) {
+    return;
+  }
+  // a new track: its elevations are its own, until corrected
+  markDemElevation(props.document, false);
   emit('track', { ...times, activity: readActivity });
 }
 

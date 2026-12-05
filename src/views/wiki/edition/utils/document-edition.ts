@@ -26,6 +26,7 @@ import { apiErrors, errorText, type ShownApiError } from '@/js/apis/c2c/api-erro
 import { useNoRobots } from '@/js/composables/head';
 import constants from '@/js/constants';
 import type Field from '@/js/constants/Field';
+import { markDemElevation, withDemElevationMessage } from '@/js/geo/elevation';
 import { toast } from '@/js/toast';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { autosaveKey } from '@/pwa/edit-autosave';
@@ -506,10 +507,15 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
     saving.value = true;
 
     if (mode.value === 'edit') {
+      // a correction of the elevations that ends while it is sent is not in it: it stays to save
+      const savedDetail = doc.geometry?.geom_detail;
       request = service(documentType.value)
-        .save(doc as { document_id: number }, comment)
+        .save(doc as { document_id: number }, withDemElevationMessage(doc, comment))
         .then(async () => {
-          modified.value = false;
+          if (doc.geometry?.geom_detail === savedDetail) {
+            modified.value = false;
+            markDemElevation(doc, false);
+          }
           await Promise.resolve(hooks.afterSaved?.(doc)).catch(() => undefined);
           goToDocument(doc.document_id!);
         });
