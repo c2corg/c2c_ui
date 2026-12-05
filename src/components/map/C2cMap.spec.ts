@@ -278,7 +278,14 @@ describe('C2cMap', () => {
       expect(sheet.find('h2 a').attributes('href')).toBe('/routes/2');
       expect(sheet.find('.map-sheet-buttons a').attributes('href')).toBe('/routes/2');
       expect(sheet.findAll('dd').map((fact) => fact.text())).toEqual(['3842 m', '1200 m']);
-      // its point stays highlighted
+      // its point stays highlighted, also when a mouse (a touch laptop) moves away or over another point
+      expect(drawn(map)[1].properties).toMatchObject({ circleRadius: 19 });
+      map.fire('mouseout', {});
+      map.rendered = [
+        { layer: { id: 'documents-icon' }, geometry: { type: 'Point' }, properties: { key: 'documents:r:1:point' } },
+      ];
+      map.fire('mousemove', { point: { x: 10, y: 10 }, originalEvent: { buttons: 0 } });
+      await vi.advanceTimersByTimeAsync(0);
       expect(drawn(map)[1].properties).toMatchObject({ circleRadius: 19 });
 
       // a tap elsewhere closes it

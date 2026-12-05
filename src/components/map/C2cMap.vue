@@ -902,6 +902,8 @@ let features: DocumentFeature[] = [];
 const featuresByKey = new Map<string, DocumentFeature>();
 // the feature under the pointer (or of the list item hovered), and the stop highlighted by the page
 const hoveredKey = ref<string | null>(null);
+// the feature of the document whose sheet is open (on touch): highlighted until the sheet closes, whatever the hover
+const sheetKey = ref<string | null>(null);
 const stopKey = ref<string | null>(null);
 let labelMarkers: Marker[] = [];
 
@@ -947,7 +949,8 @@ async function renderDocuments() {
   const labels: { label: Label; at: [number, number] }[] = [];
   const geoJson: Feature[] = [];
   for (const feature of features) {
-    const highlight = feature.key === hoveredKey.value || feature.key === stopKey.value;
+    const highlight =
+      feature.key === hoveredKey.value || feature.key === sheetKey.value || feature.key === stopKey.value;
     // a stop is named after its stop area
     const name = feature.key === stopKey.value ? (feature.document.stoparea_name as string) : title(feature.document);
     const { style, label } = featureStyle(feature, name, highlight, {
@@ -1676,7 +1679,8 @@ function openDocumentSheet(document: C2cDocument, key: string | null) {
   hideTrackTooltip();
   sheetDocument.value = document;
   // its point stays highlighted meanwhile
-  setHoveredKey(key);
+  sheetKey.value = key;
+  renderDocuments();
   clearTimeout(sheetTimeout);
   sheetReady.value = false;
   sheetTimeout = setTimeout(() => (sheetReady.value = true), 500);
@@ -1685,7 +1689,8 @@ function openDocumentSheet(document: C2cDocument, key: string | null) {
 function closeDocumentSheet() {
   if (!sheetDocument.value) return;
   sheetDocument.value = null;
-  setHoveredKey(null);
+  sheetKey.value = null;
+  renderDocuments();
 }
 
 // with a finger, the second tap of a double tap zooms: wait for it

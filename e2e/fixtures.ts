@@ -122,19 +122,27 @@ export const test = base.extend<{ loggedIn: boolean; gdprChosen: boolean }, { da
           problems.push(`console ${message.type()}: ${text.slice(0, 300)}`);
         }
       });
-      tab.on('response', (response) => {
-        if (isOwn(response.url()) && response.status() >= 400 && !PRODUCTION_ONLY.test(response.url())) {
-          problems.push(`${response.status()} ${response.request().method()} ${response.url()}`);
-        }
-      });
-      tab.on('requestfailed', (request) => {
-        if (isOwn(request.url()) && !tab.isClosed()) {
-          problems.push(`failed ${request.method()} ${request.url()}: ${request.failure()?.errorText}`);
-        }
-      });
     };
     watch(page);
     context.on('page', watch);
+    // on the context, which also sees the first response of a tab it opens (before its 'page' event)
+    context.on('response', (response) => {
+      if (isOwn(response.url()) && response.status() >= 400 && !PRODUCTION_ONLY.test(response.url())) {
+        problems.push(`${response.status()} ${response.request().method()} ${response.url()}`);
+      }
+    });
+    context.on('requestfailed', (request) => {
+      // a request of a closed tab is dropped
+      let closed = false;
+      try {
+        closed = request.frame().page().isClosed();
+      } catch {
+        // a service worker's request: no frame
+      }
+      if (isOwn(request.url()) && !closed) {
+        problems.push(`failed ${request.method()} ${request.url()}: ${request.failure()?.errorText}`);
+      }
+    });
 
     await use(page);
 
