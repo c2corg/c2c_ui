@@ -11,12 +11,22 @@ import { OFFLINE_MODE, type SavedMode } from '@/pwa/offline-store';
 import { useOfflineStore } from '@/stores/offline';
 
 const api = vi.hoisted(() => ({ getAll: vi.fn(), suggestRoutes: vi.fn() }));
+// the time zone of a track: the real lookup, unless a test holds it
+const timeZones = vi.hoisted(() => ({ held: null as null | ((geomDetail: unknown) => Promise<string | null>) }));
 
 vi.mock('./utils/document-edition', async (importOriginal) => {
   const { fakeEdition } = await import('./edition-test-utils');
   return { ...(await importOriginal<object>()), useDocumentEdition: fakeEdition.use };
 });
 vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }) }));
+vi.mock('@/js/time-zone', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/js/time-zone')>();
+  return {
+    ...original,
+    trackTimeZone: (geomDetail: string | null | undefined) =>
+      timeZones.held ? timeZones.held(geomDetail) : original.trackTimeZone(geomDetail),
+  };
+});
 vi.mock('@/js/apis/c2c', () => ({ default: { route: { getAll: api.getAll }, suggestRoutes: api.suggestRoutes } }));
 
 const TRACK = JSON.stringify({
@@ -43,6 +53,7 @@ describe('OutingEditionView', () => {
 
   afterEach(() => {
     vi.clearAllMocks();
+    timeZones.held = null;
   });
 
   it('opens the general informations and the weather & conditions, the other sections stay closed', async () => {
@@ -338,6 +349,70 @@ describe('OutingEditionView', () => {
       expect(doc.length_total).not.toBe(12346);
       // the routes of the last track asked for (once, after a pause): nothing left running for the next test
       await vi.waitFor(() => expect(api.suggestRoutes).toHaveBeenCalledOnce());
+    });
+
+    it('still fills from the tracker activity when its elevations are corrected meanwhile', async () => {
+      const edition = await open(outing(null));
+      const corrected = TRACK.replace('[763000,5765000]', '[763000,5765000,1500]');
+      edition.document().geometry!.geom_detail = TRACK;
+      mapRow(edition).vm.$emit('track', { activity });
+      // corrected while the time zone of the track is looked up
+      edition.document().geometry!.geom_detail = corrected;
+      mapRow(edition).vm.$emit('elevation', { from: TRACK, to: corrected });
+      await vi.dynamicImportSettled();
+      await new Promise((resolve) => setTimeout(resolve));
+
+      expect(filled(edition.document())).toMatchObject({ date_start: '2026-10-29', activities: ['skitouring'] });
+      const picker = edition.wrapper.findComponent({ name: 'OutingTracePicker' });
+      await vi.waitFor(() => expect(picker.props('pickedId')).toBe(1));
+    });
+
+    it('still fills after several corrections meanwhile, the last one changing nothing; not after another track', async () => {
+      const edition = await open(outing(null));
+      const once = TRACK.replace('[763000,5765000]', '[763000,5765000,1500]');
+      const twice = TRACK.replace('[763000,5765000]', '[763000,5765000,1510]');
+      edition.document().geometry!.geom_detail = TRACK;
+      mapRow(edition).vm.$emit('track', { activity });
+      for (const [from, to] of [
+        [TRACK, once],
+        [once, twice],
+        [twice, twice],
+      ]) {
+        edition.document().geometry!.geom_detail = to;
+        mapRow(edition).vm.$emit('elevation', { from, to });
+      }
+      await vi.dynamicImportSettled();
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(filled(edition.document())).toMatchObject({ date_start: '2026-10-29', activities: ['skitouring'] });
+
+      // another outing: a track replaced meanwhile cancels its filling
+      const other = await open(outing(null));
+      other.document().geometry!.geom_detail = TRACK;
+      mapRow(other).vm.$emit('track', { activity });
+      mapRow(other).vm.$emit('elevation', { from: TRACK, to: once });
+      other.document().geometry!.geom_detail = TRACK.replace('763000', '764000');
+      await vi.dynamicImportSettled();
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(filled(other.document()).activities).toEqual([]);
+    });
+
+    it('fills from the last track read, even one with the same points read meanwhile', async () => {
+      const edition = await open(outing(null));
+      // the time zone of the first track comes last
+      const lookups: ((zone: string) => void)[] = [];
+      timeZones.held = () => new Promise((resolve) => lookups.push(resolve));
+      edition.document().geometry!.geom_detail = TRACK;
+      mapRow(edition).vm.$emit('track', { activity });
+      // the same points, from a GPS file this time, read while the time zone of the first one is looked up
+      mapRow(edition).vm.$emit('track', { activity: null });
+      await vi.waitFor(() => expect(lookups).toHaveLength(2));
+      lookups[1]('Europe/Paris');
+      await new Promise((resolve) => setTimeout(resolve));
+      lookups[0]('Europe/Paris');
+      await new Promise((resolve) => setTimeout(resolve));
+
+      // the GPS file has no times and no activity: nothing of the tracker activity
+      expect(filled(edition.document())).toMatchObject({ date_start: undefined, activities: [] });
     });
 
     it('reads the trace picked in the tracker activities through the map', async () => {
