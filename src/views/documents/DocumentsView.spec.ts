@@ -8,6 +8,7 @@ import PageNavigation from './utils/PageNavigation.vue';
 
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
+import * as itinevertSearch from '@/js/composables/itinevert-search';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
 
 const mountView = async (
@@ -16,11 +17,12 @@ const mountView = async (
   documents: object[] = [],
   $screen = { isMobile: false, isTablet: false }
 ) => {
-  // what the API service returns: the response once loaded, and then(), which gives the object back, to be told when
+  // what the API service returns: the response once loaded, and then(), which gives the response to its callback and
+  // the object back, as ApiData
   const apiData = {
     data: { documents, total },
     then(callback: (loaded: { data: { total: number } }) => void) {
-      callback(apiData);
+      callback({ data: apiData.data });
       return apiData;
     },
   };
@@ -111,6 +113,25 @@ describe('DocumentsView', () => {
     expect(filter(await map('/routes?view=map'))).toEqual({ control: false, byDefault: true, forced: true });
     // the phone layout: the map is hidden under the results
     expect(filter(await map('/routes', true))).toEqual({ control: true, byDefault: false, forced: false });
+  });
+
+  it('reads the routes reachable by public transport once their search is computed', async () => {
+    let computed: (value: null) => void = () => {};
+    const ensure = vi
+      .spyOn(itinevertSearch, 'ensureItinevertSearch')
+      .mockImplementation((query) =>
+        query.itv ? new Promise((resolve) => (computed = resolve)) : Promise.resolve(null)
+      );
+    const { wrapper, getAll } = await mountView('/routes?itv=stop_area:1,2026-12-05&itvp=5.715,45.191', 100);
+
+    expect(ensure).toHaveBeenCalledWith(expect.objectContaining({ itv: 'stop_area:1,2026-12-05' }));
+    // the listing waits for the search
+    expect(getAll).not.toHaveBeenCalled();
+    computed(null);
+    await flushPromises();
+    // the address of the search is for the UI only: not sent to the listing
+    expect(getAll).toHaveBeenCalledWith({ itv: 'stop_area:1,2026-12-05' });
+    expect(wrapper.findComponent(PageNavigation).props('documents')).toMatchObject({ total: 100 });
   });
 
   it('shows the pagination below the results, when there are several pages', async () => {

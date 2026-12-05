@@ -71,6 +71,9 @@ const config: BuildConfiguration = {
   isBackendSelectable: true,
   // Google Analytics 4 measurement ID (G-...). Universal Analytics (UA-2814179-1) stopped collecting in July 2024
   googleAnalyticsKey: '',
+  // Itinevert: the last day a public transport search can ask for, in days from today (the data of the transport API
+  // cover about three months). Keep it aligned with ITINEVERT_MAX_DAYS_AHEAD of the API
+  itinevertMaxDaysAhead: 90,
   urlsConfigurations,
   urls: urlsConfigurations.prod, // default: prod
   publicPath: '/', // set below
