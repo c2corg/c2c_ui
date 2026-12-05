@@ -40,6 +40,8 @@ const props = defineProps({
   terrainSlopes: { type: Array as PropType<(number | null)[] | null>, default: null },
   series: { type: Object as PropType<Record<SeriesKey, boolean>>, required: true },
   xMode: { type: String as PropType<XMode>, required: true },
+  // only the longest pauses are drawn: all of them are unreadable
+  maxPauses: { type: Number, default: 15 },
 });
 
 const { $gettext, $language } = useGlobalProperties();
@@ -95,6 +97,8 @@ function axes(): Axis[] {
 }
 
 const AXIS_WIDTH = 48;
+// the chart is never higher than this times its width (a phone held upright would stretch it)
+const MAX_ASPECT_RATIO = 1.2;
 
 // d3 selections and scales (d3 is untyped)
 
@@ -124,7 +128,7 @@ function draw() {
   xs = xValues(profile, mode);
   const shown = axes();
   const width = element.clientWidth;
-  const height = element.clientHeight;
+  const height = Math.min(element.clientHeight, width * MAX_ASPECT_RATIO);
   const margin = { top: 18, right: 12 + AXIS_WIDTH * Math.max(0, shown.length - 1), bottom: 34, left: AXIS_WIDTH + 4 };
   const innerWidth = Math.max(10, width - margin.left - margin.right);
   const innerHeight = Math.max(10, height - margin.top - margin.bottom);
@@ -153,7 +157,8 @@ function draw() {
   if (props.series.pauses && profile.hasTime) {
     // the labels of pauses close to each other one under the other
     let [labelX, labelY] = [-Infinity, 10];
-    for (const pause of profile.pauses) {
+    const longest = [...profile.pauses].sort((a, b) => b.duration - a.duration).slice(0, props.maxPauses);
+    for (const pause of longest.sort((a, b) => a.start - b.start)) {
       const px = x(xs[pause.start]);
       labelY = px - labelX < 32 ? labelY + 12 : 10;
       labelX = px;
@@ -302,7 +307,7 @@ function draw() {
 
 const redraw = () => d3.then(draw);
 
-watch(() => [props.profile, props.terrainSlopes, props.xMode, props.series], redraw, { deep: true });
+watch(() => [props.profile, props.terrainSlopes, props.xMode, props.series, props.maxPauses], redraw, { deep: true });
 
 onMounted(() => {
   redraw();

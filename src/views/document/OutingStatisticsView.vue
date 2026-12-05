@@ -1,6 +1,6 @@
 <template>
-  <!-- on a phone, the page fills the screen: the map on the top, the rest scrolling under it (App.vue) -->
-  <div class="outing-statistics" :class="{ 'fills-window': $screen.isMobile }">
+  <!-- the page fills the screen (App.vue): the panel under the map has the height it needs, the map takes the rest -->
+  <div class="outing-statistics fills-window">
     <html-header :title="title" />
     <loading-notification :promise="promise" />
 
@@ -77,6 +77,7 @@ import { sampleTerrain } from '@/components/map/map-3d-terrain';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import type { Outing } from '@/js/apis/c2c/schemas';
+import { isEditable } from '@/js/composables/editable';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { useNoRobots } from '@/js/composables/head';
 import {
@@ -93,7 +94,7 @@ import { formatNumber } from '@/js/length-format';
 useNoRobots();
 
 const route = useRoute();
-const { $gettext, $language, $documentUtils } = useGlobalProperties();
+const { $gettext, $language, $documentUtils, $screen, $user } = useGlobalProperties();
 
 const promise = ref<any>({});
 const document = computed<Outing | undefined>(() => promise.value?.data);
@@ -136,11 +137,45 @@ function load() {
       (line: number[][]) => line.length
     );
     if (lines.flat().length < 2) return;
-    coords.value = lines.flat();
-    const computed = computeProfile(lines);
-    profile.value = computed;
-    void loadTerrainSlopes(computed);
+    showProfile(lines);
+    // a track without elevation: those of the terrain model, kept with the outing when the user may edit it
+    if (profile.value!.elevations.every((elevation) => !elevation)) void backfillElevations(geometry, lines);
   });
+}
+
+function showProfile(lines: number[][][]) {
+  coords.value = lines.flat();
+  const computed = computeProfile(lines);
+  profile.value = computed;
+  void loadTerrainSlopes(computed);
+}
+
+/** The elevation of the terrain under each point, as the elevation of the track: shown, and saved if allowed */
+async function backfillElevations(geometry: { type: string; coordinates: unknown }, lines: number[][][]) {
+  const outing = document.value!;
+  try {
+    const terrain = await sampleTerrain(profile.value!.positions);
+    if (document.value !== outing || terrain.some((elevation) => !Number.isFinite(elevation))) return;
+    let index = 0;
+    // [x, y, elevation, time?]: a track without elevation has none, or 0
+    const filled = lines.map((line) =>
+      line.map(([x, y, , ...time]) => [x, y, Math.round(terrain[index++]), ...(time.length ? time : [])])
+    );
+    showProfile(filled);
+
+    if (!$user.isLogged || !isEditable(outing, 'outing', $user, true)) return;
+    const service = c2c.outing as DocumentService;
+    // the outing as the edition form gets it: it is saved as it is
+    const { data } = await service.get(outing.document_id!, lang.value);
+    const saved = data as Outing & { document_id: number };
+    saved.geometry!.geom_detail = JSON.stringify({
+      ...geometry,
+      coordinates: geometry.type === 'LineString' ? filled[0] : filled,
+    });
+    await service.save(saved, 'Elevations of the track added from the terrain model');
+  } catch {
+    // no terrain tiles, or not saved: the elevations are only shown
+  }
 }
 
 async function loadTerrainSlopes(forProfile: TrackProfile) {
@@ -211,6 +246,8 @@ const chartProps = computed(() => ({
   terrainSlopes: terrainSlopeSeries.value,
   series: settings.series,
   xMode: settings.xMode,
+  // the longest pauses only: all of them are unreadable
+  maxPauses: $screen.isMobile ? 5 : 15,
 }));
 
 const seriesLabels = computed<Record<SeriesKey, string>>(() => ({
@@ -280,8 +317,15 @@ const ChartSettingsFields = defineComponent({
 <style scoped>
 @import '@/assets/css/media.css';
 
+/* the panel has the height it needs, the map takes the rest of the window (a low window scrolls) */
+.outing-statistics {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
 .outing-statistics-map {
-  height: 42vh;
+  flex: 1 1 0;
   min-height: 240px;
   background: beige;
 }
@@ -291,6 +335,7 @@ html[data-theme='dark'] .outing-statistics-map {
 }
 
 .outing-statistics-panel {
+  flex: none;
   padding-top: 1rem;
 }
 
@@ -373,11 +418,6 @@ html[data-theme='dark'] .outing-statistics-map {
    the rest of the screen, the buttons and the key figures under them, scrolling: the finger on the chart moves its marker
    on the map, both in sight */
 @media (--c2c-mobile) {
-  .outing-statistics.fills-window {
-    display: flex;
-    flex-direction: column;
-  }
-
   .outing-statistics-map {
     flex: none;
     height: 40%;

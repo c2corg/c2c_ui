@@ -47,20 +47,18 @@
       <elevation-profile :document="document" v-if="showElevationProfile" @has-data="elevationProfileHasData = true" />
     </div>
 
-    <!-- the statistics of the track of an outing, on their page (OutingStatisticsView), with the settings of the map -->
-    <div v-if="showStatisticsLink" class="has-text-centered statistics-link">
+    <div class="buttons is-centered">
+      <button v-if="showDownloadTraceButtons" class="button is-primary is-small" @click="downloadGpx">GPX</button>
+      <button v-if="showDownloadTraceButtons" class="button is-primary is-small" @click="downloadKml">KML</button>
+      <!-- the statistics of the track of an outing, on their page (OutingStatisticsView), with the settings of the map -->
       <router-link
+        v-if="showStatisticsLink"
         :to="{ name: 'outing-statistics', params: { id: document.document_id }, query: route.query }"
         class="button is-small"
       >
         <fa-icon icon="chart-bar" />
         <span v-translate>Statistics</span>
       </router-link>
-    </div>
-
-    <div class="buttons is-centered">
-      <button v-if="showDownloadTraceButtons" class="button is-primary is-small" @click="downloadGpx">GPX</button>
-      <button v-if="showDownloadTraceButtons" class="button is-primary is-small" @click="downloadKml">KML</button>
       <button
         v-if="hasMapLinks"
         class="button is-small"
@@ -249,12 +247,9 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.statistics-link {
-  margin-bottom: 0.75rem;
-
-  .button span {
-    margin-left: 0.4rem;
-  }
+.buttons .button span + span,
+.buttons .button .fa-icon + span {
+  margin-left: 0.4rem;
 }
 
 .map-container {
