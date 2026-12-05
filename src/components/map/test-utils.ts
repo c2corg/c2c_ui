@@ -48,10 +48,13 @@ export const mountMap = async (props: Record<string, unknown> = {}, component: C
           $language: { current: 'fr' },
           $documentUtils: {
             getDocumentTitle: () => '',
+            getSortedAreaList: () => '',
+            getLocaleSmart: () => null,
             hasSameGeolocation: () => false,
             getDocumentType: (type: string) =>
               (({ w: 'waypoint', r: 'route', o: 'outing' }) as Record<string, string | undefined>)[type],
           },
+          $filters: { uppercaseFirstLetter: (text: string) => text, stripMarkdown: (text: string) => text },
           $dateUtils: { toLocalizedString: (date: string) => date },
         } as never,
       },
