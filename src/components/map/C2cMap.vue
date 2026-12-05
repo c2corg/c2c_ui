@@ -5,6 +5,7 @@
     :class="{
       'ol-touch': isTouchDevice,
       'c2c-map--flyover': flyover,
+      'c2c-map--track-times': bigEnoughForTrackTimes || isFullscreen,
       'c2c-map--flyover-window': flyoverWindow || panoramaWindow,
     }"
   >
@@ -486,6 +487,7 @@ import { MAP_URL_KEYS, withoutDisplaySettings } from './map-url-keys';
 import { parseMapUrl, storedLayerCategory, storedMapSettings, storeMapSettings, withMapUrl } from './map-url-state';
 import type { Waypoint as CameraWaypoint } from './panorama-peaks';
 import { scrollPassthrough } from './scroll-passthrough';
+import { trackTimeElement, trackTimePoints } from './track-times';
 
 import biodivSportsService from '@/js/apis/biodivsports-service';
 import c2c from '@/js/apis/c2c';
@@ -506,6 +508,7 @@ import {
 import { positionError } from '@/js/geolocation';
 import { formatDistance } from '@/js/length-format';
 import { replaceRoute } from '@/js/replace-route';
+import { dayIn, formatTimeOfDay, timeZoneOf } from '@/js/time-zone';
 import { notify, toast } from '@/js/toast';
 import { tracksOverlayEnabled } from '@/js/tracks-overlay';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
@@ -953,6 +956,105 @@ async function renderDocuments() {
 function drawDocumentMarkers() {
   collectFeatures();
   renderDocuments();
+  void drawTrackTimes();
+}
+
+// --- the times of the track of an outing at its main points (track-times.ts) ---
+
+// the labels are shown on a map big enough: on a phone in full screen, not on the small map of a document page
+const TRACK_TIMES_MIN_SIZE = 500;
+const bigEnoughForTrackTimes = ref(false);
+let trackTimeMarkers: Marker[] = [];
+// the track and language of the labels drawn: drawn again only when they change
+let trackTimesKey = '';
+
+// the outing the map is about, alone on it: its track goes with the elevation profile under the map
+function pageOuting(): C2cDocument | null {
+  const documents = props.documents ?? [];
+  return documents.length === 1 && documents[0].type === 'o' && documents[0].geometry?.geom_detail
+    ? documents[0]
+    : null;
+}
+
+function removeTrackTimes() {
+  trackTimeMarkers.forEach((marker) => marker.remove());
+  trackTimeMarkers = [];
+}
+
+async function drawTrackTimes() {
+  const outing = pageOuting();
+  const key = outing ? `${outing.geometry!.geom_detail}|${$language.current}` : '';
+  if (!map || key === trackTimesKey) return;
+  trackTimesKey = key;
+  removeTrackTimes();
+  if (!outing) return;
+  const created = map;
+  let lines: number[][][] = [];
+  try {
+    const { type, coordinates } = JSON.parse(outing.geometry!.geom_detail!) as { type: string; coordinates: unknown };
+    if (type === 'LineString') lines = [coordinates as number[][]];
+    else if (type === 'MultiLineString') lines = coordinates as number[][][];
+  } catch {
+    return;
+  }
+  const points = trackTimePoints(lines);
+  if (!points.length) return;
+  // the times of day of the place, as the elevation profile
+  const timeZone = await timeZoneOf(outing.geometry!.geom);
+  if (map !== created || key !== trackTimesKey) return;
+  const language = $language.current ?? 'en';
+  const start = points[0].visits[0].arrival;
+  const startDay = Date.parse(dayIn(new Date(start * 1000), timeZone));
+  const texts = {
+    // after the first day, the day of the track: +1
+    time: (seconds: number) => {
+      const date = new Date(seconds * 1000);
+      const days = Math.round((Date.parse(dayIn(date, timeZone)) - startDay) / 86400000);
+      return formatTimeOfDay(date, language, timeZone) + (days > 0 ? ` +${days}` : '');
+    },
+    departure: $gettext('Departure').trim(),
+    arrival: $gettext('Arrival').trim(),
+    high: $gettext('High point', 'Track times'),
+    low: $gettext('Low point', 'Track times'),
+    elevation: $gettext('Elevation'),
+    duration: $gettext('Duration'),
+  };
+  trackTimeMarkers = points.map((point) => {
+    const element = trackTimeElement(point, start, texts);
+    const visit = point.visits[0];
+    // hovered: the profile shows the point (by its time: a place passed twice has another one)
+    element.addEventListener('mouseenter', () =>
+      bus.emit('map_track_cursor', { action: 'move', coord: point.coordinate, time: visit.departure })
+    );
+    element.addEventListener('mouseleave', () => bus.emit('map_track_cursor', { action: 'end' }));
+    // clicked: its callout stays open, until another click
+    element.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const open = !element.classList.contains('is-open');
+      closeTrackTimeCallouts();
+      element.classList.toggle('is-open', open);
+    });
+    // the dot on the point, as the circle of a waypoint
+    return new Marker({ element, anchor: 'bottom', offset: [0, 4], subpixelPositioning: true })
+      .setLngLat(toLonLat(point.coordinate) as [number, number])
+      .addTo(created);
+  });
+}
+
+function closeTrackTimeCallouts() {
+  trackTimeMarkers.forEach((marker) => marker.getElement().classList.remove('is-open'));
+}
+
+// the pointer on the track of the outing: the elevation profile follows it (it shows the point under its own cursor)
+let trackCursorShown = false;
+function moveTrackCursor(lngLat: { lng: number; lat: number } | null) {
+  if (lngLat) {
+    trackCursorShown = true;
+    bus.emit('map_track_cursor', { action: 'move', coord: fromLonLat([lngLat.lng, lngLat.lat]) });
+  } else if (trackCursorShown) {
+    trackCursorShown = false;
+    bus.emit('map_track_cursor', { action: 'end' });
+  }
 }
 
 function setHoveredKey(key: string | null) {
@@ -1503,6 +1605,8 @@ const trackLayerIds = DENSITY_TYPES.flatMap((type) => [`tracks-${type}-casing`, 
 function onPointerMove(event: MapLayerMouseEvent) {
   // no hit detection while panning, nor in 3D (its markers are HTML)
   if ((event.originalEvent as MouseEvent).buttons || is3d.value) return;
+  // over a time label of the track, which tells the profile itself
+  if ((event.originalEvent.target as Element | null)?.closest?.('.track-time')) return;
   const hits = hitsAt(event.point, HIT_TOLERANCE, [...hoverableLayerIds, ...trackLayerIds]);
   // the topmost feature of the documents: the markers come before the tracks
   const documentHit = hits.find((hit) => !trackLayerIds.includes(hit.layer.id));
@@ -1515,6 +1619,10 @@ function onPointerMove(event: MapLayerMouseEvent) {
     highlightTrack(track);
     emit('highlight-document', track?.document ?? (key ? featuresByKey.get(key)!.document : null));
   }
+  const outing = pageOuting();
+  const onOutingTrack =
+    !!key && !!outing && featuresByKey.get(key)?.document === outing && documentHit?.geometry.type !== 'Point';
+  moveTrackCursor(onOutingTrack ? event.lngLat : null);
   // not over the panel of the tracks, which tells it all
   if (track && !trackPanelEntries.value.length) {
     trackTooltip.value = { document: track.document, others: hoveredTracks.length - 1 };
@@ -1526,6 +1634,7 @@ function onPointerMove(event: MapLayerMouseEvent) {
 
 function onPointerOut() {
   setHoveredKey(null);
+  moveTrackCursor(null);
   hideTrackTooltip();
 }
 
@@ -1609,6 +1718,7 @@ function onClick(event: MapMouseEvent) {
 let tapTimeout: ReturnType<typeof setTimeout> | undefined;
 function onMapClick(event: MapMouseEvent) {
   clearTimeout(tapTimeout);
+  closeTrackTimeCallouts();
   if (isTouch(event)) {
     tapTimeout = setTimeout(() => onClick(event), 250);
   } else {
@@ -2975,6 +3085,7 @@ let stopScrollPassthrough: (() => void) | null = null;
 let lastSize = '';
 const resizeObserver = new ResizeObserver(([entry]) => {
   const size = `${Math.round(entry.contentRect.width)}x${Math.round(entry.contentRect.height)}`;
+  bigEnoughForTrackTimes.value = Math.max(entry.contentRect.width, entry.contentRect.height) >= TRACK_TIMES_MIN_SIZE;
   // the first call is the size at mount: nothing to reset
   // the flyover has its own camera, and the one from before it is restored when it closes
   const flyoverResize = flyoverFrom || performance.now() - flyoverClosedAt < 1000;
@@ -3284,6 +3395,7 @@ onBeforeUnmount(() => {
   stopScrollPassthrough?.();
   stopScrollPassthrough = null;
   bus.off('elevation_profile', onElevationProfile);
+  removeTrackTimes();
   stopFollowingPosition();
   flightLayers?.remove();
   flightLayers = null;
@@ -3808,6 +3920,87 @@ defineExpose({
   &.c2c-map-label-large {
     font-size: 17px;
   }
+}
+
+/* the times of the track of an outing at its main points (track-times.ts): its times in black on a white halo, as the
+   names of the documents, over a dot on the point; a callout over them on hover, or after a click (is-open). Hidden on
+   a small map, where they would cover the track. HTML markers created outside the template: :deep */
+:deep(.track-time) {
+  display: none;
+  /* over the markers of the waypoints, the pins of the 3D view: a summit or a car park is often at the same place */
+  z-index: 1;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+
+  .track-time-label {
+    white-space: nowrap;
+    color: black;
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+    text-shadow:
+      -1.5px -1.5px 0 white,
+      0 -1.5px 0 white,
+      1.5px -1.5px 0 white,
+      1.5px 0 0 white,
+      1.5px 1.5px 0 white,
+      0 1.5px 0 white,
+      -1.5px 1.5px 0 white,
+      -1.5px 0 0 white;
+  }
+
+  .track-time-dot {
+    width: 8px;
+    height: 8px;
+    margin-top: 1px;
+    border: 1.5px solid #404040;
+    border-radius: 50%;
+    background: white;
+  }
+
+  .track-time-callout {
+    display: none;
+    position: absolute;
+    bottom: calc(100% + 6px);
+    padding: 4px 8px;
+    border-radius: 4px;
+    background: var(--app-surface, white);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 40%);
+    color: var(--c2c-grey-darker);
+    font-size: 12px;
+    white-space: nowrap;
+    cursor: auto;
+
+    &::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      bottom: -5px;
+      margin-left: -5px;
+      border: 5px solid transparent;
+      border-bottom: 0;
+      border-top-color: var(--app-surface, white);
+    }
+  }
+
+  &:hover,
+  &.is-open {
+    z-index: 2;
+
+    .track-time-callout {
+      display: block;
+    }
+
+    .track-time-dot {
+      border-color: red;
+    }
+  }
+}
+
+.c2c-map--track-times :deep(.track-time) {
+  display: flex;
 }
 
 /* the document markers of the 3D view (map-3d-markers.ts): the icon and colours of the 2D ones, 20px icon, light

@@ -185,6 +185,43 @@ describe('ElevationProfile', () => {
     vi.unstubAllGlobals();
   });
 
+  it('shows the point the pointer is at on the track of the map, or of the time of a label of the map', async () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+      }
+    );
+    const wrapper = mountProfile(track());
+    await vi.waitFor(() => expect(wrapper.find('.elevation-profile-chart rect.overlay').exists()).toBe(true), {
+      timeout: 10000,
+    });
+    const cursors: unknown[] = [];
+    bus.on('elevation_profile', (event) => cursors.push(event));
+    const bubble = () => wrapper.findAll('text.bubble')[1]!;
+
+    // near the second point
+    bus.emit('map_track_cursor', { action: 'move', coord: [700090, 5700110] });
+    expect(bubble().text()).toMatch(/Duration 0:10$/);
+    expect(bubble().attributes('style')).not.toContain('none');
+    // at the time of the third one (the place does not count: a place passed twice has two times)
+    bus.emit('map_track_cursor', { action: 'move', coord: [700000, 5700000], time: 1600001200 });
+    expect(bubble().text()).toMatch(/Duration 0:20$/);
+    bus.emit('map_track_cursor', { action: 'end' });
+    expect(bubble().attributes('style')).toContain('display: none');
+
+    // the map shows the points, as for the pointer on the profile
+    expect(cursors).toEqual([
+      { action: 'cursor_move', coord: [700100, 5700100, 1100, 1600000600] },
+      { action: 'cursor_move', coord: [700200, 5700200, 1250, 1600001200] },
+      { action: 'cursor_end' },
+    ]);
+    wrapper.unmount();
+    bus.all.clear();
+    vi.unstubAllGlobals();
+  });
+
   it('reads a track whose first line is empty', async () => {
     vi.stubGlobal(
       'ResizeObserver',

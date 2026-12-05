@@ -48,7 +48,8 @@ import d3 from '@/js/libs/d3';
 import { documentProperty } from '@/js/properties';
 import { formatTimeOfDay, timeZoneOf } from '@/js/time-zone';
 
-// what the elevation profile tells the map (OlMap) and the map box (MapBox), through the event bus
+// what the elevation profile tells the map (C2cMap) and the map box (MapBox), through the event bus; the map tells it
+// where the pointer is on the track, 'map_track_cursor' (onMapTrackCursor)
 export function emitCursorEndEvent() {
   bus.emit('elevation_profile', { action: 'cursor_end' });
 }
@@ -346,25 +347,11 @@ function createChart() {
     .attr('class', 'overlay')
     .attr('width', width)
     .attr('height', height)
-    .on(
-      'mouseover',
-      () => {
-        focus.style('display', null);
-        focush.style('display', null);
-        focusv.style('display', null);
-        bubble1.style('display', null);
-        bubble2.style('display', null);
-      },
-      { passive: true }
-    )
+    .on('mouseover', () => showFocus(true), { passive: true })
     .on(
       'mouseout',
       () => {
-        focus.style('display', 'none');
-        focush.style('display', 'none');
-        focusv.style('display', 'none');
-        bubble1.style('display', 'none');
-        bubble2.style('display', 'none');
+        showFocus(false);
         emitCursorEndEvent();
       },
       { passive: true }
@@ -414,11 +401,14 @@ function onResize(graphWidth: number, graphHeight: number) {
     // while on fullscreen, the x axis switch is displayed in top right corner
     .attr('height', !isFullView() ? graphHeight : graphHeight + margin.top);
 
-  focus.style('display', 'none');
-  focush.style('display', 'none');
-  focusv.style('display', 'none');
-  bubble1.style('display', 'none');
-  bubble2.style('display', 'none');
+  showFocus(false);
+}
+
+/** Shows or hides the cursor of the profile: its point, its lines and what it tells */
+function showFocus(visible: boolean) {
+  for (const element of [focus, focush, focusv, bubble1, bubble2]) {
+    element.style('display', visible ? null : 'none');
+  }
 }
 
 // in the OS full screen, or in the map box pinned to the whole window (MapBox.vue)
@@ -450,11 +440,6 @@ function setCursor(mouseMoveEvent: MouseEvent) {
   const bisectDistance = d3.bisector((d: Point) => d.d).left;
   const bisectDate = d3.bisector((d: Point) => d.elapsed).left;
 
-  const formatDistance = (km: number) =>
-    formatNumber(km, $language?.current, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const formatMinutes = d3.format('02d');
-  const formatElevation = (m: number) => formatNumber(m, $language?.current);
-
   const bisect = mode.value === 'distance' ? bisectDistance : bisectDate;
   const x0 =
     mode.value === 'distance'
@@ -467,6 +452,17 @@ function setCursor(mouseMoveEvent: MouseEvent) {
 
   const d =
     mode.value === 'distance' ? (x0 - d0.d > d1.d - x0 ? d1 : d0) : x0 - d0.elapsed! > d1.elapsed! - x0 ? d1 : d0;
+
+  showPoint(d === d0 ? i - 1 : i);
+}
+
+/** The cursor on a point of the profile (its index), with its figures; the map shows it too */
+function showPoint(index: number) {
+  const formatDistance = (km: number) =>
+    formatNumber(km, $language?.current, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const formatMinutes = d3.format('02d');
+  const formatElevation = (m: number) => formatNumber(m, $language?.current);
+  const d = data[index];
 
   const dy = y(d.ele);
   const dx = mode.value === 'distance' ? x1(d.d) : x2(d.elapsed);
@@ -502,7 +498,34 @@ function setCursor(mouseMoveEvent: MouseEvent) {
     );
   }
 
-  emitCursorMoveEvent(coords[d === d0 ? i - 1 : i]);
+  emitCursorMoveEvent(coords[index]);
+}
+
+/**
+ * The pointer on the track of the map, or on a time label of the track (C2cMap): the cursor of the profile on the point
+ * of that time, else the nearest one
+ */
+function onMapTrackCursor(event: unknown) {
+  const { action, coord, time } = event as { action: string; coord?: number[]; time?: number };
+  // not drawn yet
+  if (!focus) return;
+  if (action !== 'move' || !coord) {
+    showFocus(false);
+    emitCursorEndEvent();
+    return;
+  }
+  const byTime = time !== undefined && timeAvailable.value;
+  let nearest = 0;
+  let best = Infinity;
+  coords.forEach((point, i) => {
+    const gap = byTime ? Math.abs(point[3] - time) : (point[0] - coord[0]) ** 2 + (point[1] - coord[1]) ** 2;
+    if (gap < best) {
+      best = gap;
+      nearest = i;
+    }
+  });
+  showFocus(true);
+  showPoint(nearest);
 }
 
 function updateChartXAxis() {
@@ -528,10 +551,12 @@ onMounted(() => {
   }
 
   debouncedOnResize = debounce(onResize, 100);
+  bus.on('map_track_cursor', onMapTrackCursor);
 });
 
 onBeforeUnmount(() => {
   resizeObserver?.unobserve(graph.value!);
+  bus.off('map_track_cursor', onMapTrackCursor);
 });
 </script>
 
