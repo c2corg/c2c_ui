@@ -59,6 +59,7 @@
               ref="mapInput"
               @move="updateBbox"
               @track="fillFromTrack"
+              @elevation="followElevation"
               :initial-extent="initialExtent"
             />
           </div>
@@ -475,6 +476,13 @@ async function fillFromTrack({ activity, ...times }: TrackTimes & { activity: Ac
   const facts = trackFacts(geomDetail, times, activity, timeZone);
   followDays([...givenBack, ...fill.write('track', facts)]);
   trackerPick.value = activity ? { id: activity.id, geom: doc.geometry?.geom_detail } : null;
+}
+
+// the elevations of the track corrected: still the track of the tracker activity it came from
+function followElevation({ from, to }: { from: string; to: string }) {
+  if (trackerPick.value?.geom === from) {
+    trackerPick.value = { ...trackerPick.value, geom: to };
+  }
 }
 
 // the fields the linked routes fill, recomputed from all of them on each link or unlink: what they filled before goes

@@ -507,11 +507,15 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
     saving.value = true;
 
     if (mode.value === 'edit') {
+      // a correction of the elevations that ends while it is sent is not in it: it stays to save
+      const savedDetail = doc.geometry?.geom_detail;
       request = service(documentType.value)
         .save(doc as { document_id: number }, withDemElevationMessage(doc, comment))
         .then(async () => {
-          modified.value = false;
-          markDemElevation(doc, false);
+          if (doc.geometry?.geom_detail === savedDetail) {
+            modified.value = false;
+            markDemElevation(doc, false);
+          }
           await Promise.resolve(hooks.afterSaved?.(doc)).catch(() => undefined);
           goToDocument(doc.document_id!);
         });
