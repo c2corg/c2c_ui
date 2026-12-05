@@ -160,6 +160,31 @@ describe('ElevationProfile', () => {
     vi.unstubAllGlobals();
   });
 
+  it('reads the times of a track in milliseconds as seconds: a duration in hours, not thousands of hours', async () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+      }
+    );
+    const coordinates = JSON.parse(track()).coordinates.map((coord: number[]) => [
+      ...coord.slice(0, 3),
+      coord[3] * 1000,
+    ]);
+    const wrapper = mountProfile(JSON.stringify({ type: 'LineString', coordinates }));
+    await vi.waitFor(() => expect(wrapper.find('.elevation-profile-chart rect.overlay').exists()).toBe(true), {
+      timeout: 10000,
+    });
+
+    // jsdom has no layout: the chart has a negative width, a pointer far on the left is past the end, 20 minutes on
+    wrapper.find('rect.overlay').element.dispatchEvent(new MouseEvent('mousemove', { clientX: -1000 }));
+    await vi.waitFor(() => expect(wrapper.findAll('text.bubble')[1]!.text()).toMatch(/Duration 0:20$/));
+
+    wrapper.unmount();
+    vi.unstubAllGlobals();
+  });
+
   it('reads a track whose first line is empty', async () => {
     vi.stubGlobal(
       'ResizeObserver',

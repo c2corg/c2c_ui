@@ -42,6 +42,7 @@ import { useGlobalProperties } from '@/js/composables/global-properties';
 import debounce from '@/js/debounce';
 import bus from '@/js/event-bus';
 import { toLonLat } from '@/js/geo/projection';
+import { linesWithSeconds } from '@/js/geo/track-time';
 import { formatNumber } from '@/js/length-format';
 import d3 from '@/js/libs/d3';
 import { documentProperty } from '@/js/properties';
@@ -190,8 +191,12 @@ function computeCoords() {
     return;
   }
 
-  timeAvailable.value = coords.every((coord) => coord.length > 3);
-  if (timeAvailable.value) {
+  // the times in seconds (some tracks have milliseconds, some points 0)
+  const timed = linesWithSeconds(lines);
+  timeAvailable.value = !!timed;
+  if (timed) {
+    lines = timed;
+    coords = lines.flat();
     void timeZoneOf(props.document.geometry!.geom).then((zone) => (timeZone = zone));
   }
   hasData.value = true;
