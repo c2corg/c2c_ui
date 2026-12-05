@@ -102,6 +102,8 @@ const emit = defineEmits<{
   // a whole new track (a GPS file, a tracker activity), not an edit of the current one on the map: the times of its
   // first and last points, and the tracker activity it comes from
   track: [track: { start?: number; end?: number; activity: Activity | null }];
+  // the same track with the elevations of the terrain model: its geom_detail before and after
+  elevation: [change: { from: string; to: string }];
 }>();
 
 const { $user, $gettext } = useGlobalProperties();
@@ -141,6 +143,8 @@ const canFixElevation = computed(
   () => props.document.type !== 'a' && /LineString/.test(props.document.geometry?.geom_detail ?? '')
 );
 const fixingElevation = ref(false);
+// the import of the corrected track, which the map reads as a file
+let correcting = false;
 
 async function fixElevation() {
   const edited = props.document;
@@ -159,9 +163,16 @@ async function fixElevation() {
     if (props.document !== edited || edited.geometry?.geom_detail !== detail) {
       return;
     }
-    // through the import of a file, which draws the new track and keeps the document consistent; GeoJSON files are lon/lat
+    // through the import of a file, which draws the new track and keeps the document consistent; GeoJSON files are lon/lat.
+    // Not a new track: what the former one filled (a tracker activity, its figures) stays
     const fixed = geometryToLonLat({ ...geometry, coordinates });
-    map.value!.setDocumentGeometryFromGeoFile(JSON.stringify(fixed));
+    correcting = true;
+    try {
+      map.value!.setDocumentGeometryFromGeoFile(JSON.stringify(fixed));
+    } finally {
+      correcting = false;
+    }
+    emit('elevation', { from: detail, to: edited.geometry?.geom_detail ?? '' });
     // after the import, which forgets the mark of the former track: the history of the document tells where they came from
     markDemElevation(edited);
     notify(
@@ -181,6 +192,9 @@ async function fixElevation() {
 
 // read by the map: from setGeometry(), or dropped on it
 function onTrack(times: { start?: number; end?: number }) {
+  if (correcting) {
+    return;
+  }
   // a new track: its elevations are its own, until corrected
   markDemElevation(props.document, false);
   emit('track', { ...times, activity: readActivity });
