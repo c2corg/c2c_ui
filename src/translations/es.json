@@ -1329,6 +1329,7 @@
     "Spam: its contributions are deleted, its forum account too": "Spam: se eliminan sus contribuciones, y también su cuenta del foro",
     "Species zone": "Zona de especies",
     "Speed": {
+      "$$noContext": "Velocidad",
       "Map controls": "Velocidad"
     },
     "Split line": "Dividir línea",

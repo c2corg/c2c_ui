@@ -440,6 +440,7 @@
     "Skitouring gear": "снаряжение для скитуринга",
     "Small group = 2 to 4 people": "Небольшая группа - от 2 до 4 человек",
     "Speed": {
+      "$$noContext": "Скорость",
       "Map controls": "Скорость"
     },
     "Statistics": "Статистика",
