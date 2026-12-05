@@ -188,7 +188,13 @@
           />
         </div>
         <!-- no tiles without a network for the other layers, nor for the overlays: not offered -->
-        <header v-if="shownSlopeButtons.length" v-translate>Slopes</header>
+        <header v-if="shownSlopeButtons.length" class="slopes-header">
+          <span v-translate>Slopes</span>
+          <label v-if="shownSlopes.length" class="grey-map-toggle">
+            <input v-model="greyMap" type="checkbox" />
+            {{ $gettext('Grey map') }}
+          </label>
+        </header>
         <div v-if="shownSlopeButtons.length" class="layer-group">
           <layer-button
             v-for="layer of shownSlopeButtons"
@@ -302,6 +308,17 @@
         <fa-icon icon="plug" />
         {{ $gettext('Offline') }}
       </button>
+    </div>
+
+    <!-- the ramp of the expert slopes, while they are shown -->
+    <div
+      v-if="shownSlopes.includes(expertSlopesLayer.title) && !flyover"
+      class="ol-control c2c-map-slopes-legend"
+      :title="$gettext('Expert slopes', 'Map slopes layer')"
+    >
+      <span>{{ ESLOPE_PALETTE[0][0] }}°</span>
+      <span class="c2c-map-slopes-ramp" :style="{ background: slopesRamp }" />
+      <span>{{ ESLOPE_PALETTE.at(-1)![0] }}°+</span>
     </div>
 
     <!-- the credits of the visible layers, collapsed at first -->
@@ -471,19 +488,29 @@ import {
   baseLayers,
   categoryOf,
   countryOfAreas,
+  expertSlopesLayer,
   layerCovers,
   OFFLINE_BASE_LAYER,
   type MapLayer,
   nationalOrthoLayers,
   orthoLayers,
+  mapSlopeLayers,
   rasterSource,
-  slopeLayers,
   swissExtent,
   swissProtectionLayers,
   worldLayer,
 } from './map-layers';
+import { ESLOPE_PALETTE, registerSlopesProtocol } from './map-slopes';
 import { MAP_URL_KEYS, withoutDisplaySettings } from './map-url-keys';
-import { parseMapUrl, storedLayerCategory, storedMapSettings, storeMapSettings, withMapUrl } from './map-url-state';
+import {
+  parseMapUrl,
+  storedGreyMap,
+  storedLayerCategory,
+  storedMapSettings,
+  storeGreyMap,
+  storeMapSettings,
+  withMapUrl,
+} from './map-url-state';
 import type { Waypoint as CameraWaypoint } from './panorama-peaks';
 import { scrollPassthrough } from './scroll-passthrough';
 
@@ -513,6 +540,7 @@ import { useOfflineStore } from '@/stores/offline';
 
 setWorkerUrl(workerUrl);
 registerNoBlankProtocol();
+registerSlopesProtocol();
 
 // in EPSG:3857, as the extents given by and to the pages
 const DEFAULT_EXTENT: Extent = [-400000, 5200000, 1200000, 6000000];
@@ -712,8 +740,15 @@ const base = ref(
 const base3d = ref(worldLayer.title);
 const slopes = ref<string[]>(initialSettings.slopes ?? []);
 const slopesOpacity = ref<Record<string, number>>(
-  Object.fromEntries(slopeLayers.map((layer) => [layer.title, layer.opacity ?? 1]))
+  Object.fromEntries(mapSlopeLayers.map((layer) => [layer.title, layer.opacity ?? 1]))
 );
+// the legend of the expert slopes: their colours side by side
+const slopesRamp = `linear-gradient(to right, ${ESLOPE_PALETTE.map(
+  ([, color], i) => `${color} ${(i * 100) / ESLOPE_PALETTE.length}% ${((i + 1) * 100) / ESLOPE_PALETTE.length}%`
+).join(', ')})`;
+// the base map in grey under the slopes, which read better on it
+const greyMap = ref(storedGreyMap());
+watch(greyMap, storeGreyMap);
 const protectionAreasVisible = ref(props.showProtectionAreas && initialSettings.protection !== false);
 const protectionAreasOpacity = ref(swissProtectionLayers[0].opacity ?? 1);
 const shading = ref(false);
@@ -825,7 +860,7 @@ const vectorLayers = baseLayers.filter((layer) => layer.title in vectorMaps && !
 const baseLayers3d = [...orthoLayers, ...vectorLayers, worldLayer];
 
 // the slope buttons, with their opacity slider
-const slopeButtons = slopeLayers.map((layer) => ({
+const slopeButtons = mapSlopeLayers.map((layer) => ({
   ...layer,
   get: (name: string) =>
     name === 'configurable' ? true : name === 'opacity' ? slopesOpacity.value[layer.title] : undefined,
@@ -863,7 +898,7 @@ const attributions = computed(() => {
     : baseLayers.filter((layer) => layer.title === shownBase.value);
   // the flyover shows no overlay (showLayers)
   if (!flyover.value) {
-    shown.push(...slopeLayers.filter((layer) => shownSlopes.value.includes(layer.title)));
+    shown.push(...mapSlopeLayers.filter((layer) => shownSlopes.value.includes(layer.title)));
     if (props.showProtectionAreas && protectionAreasVisible.value && online.value) shown.push(...swissProtectionLayers);
   }
   const credits = shown.filter(inView).map((layer) => layer.attribution);
@@ -1218,10 +1253,11 @@ function showLayers() {
   const overlays = !flyover.value;
   set('shading', is3d.value && shading.value && overlays);
   map.setPaintProperty('shading', 'hillshade-exaggeration', shadingStrength.value);
-  for (const layer of slopeLayers) {
+  for (const layer of mapSlopeLayers) {
     set(layer.title, overlays && shownSlopes.value.includes(layer.title));
     map.setPaintProperty(layer.title, 'raster-opacity', slopesOpacity.value[layer.title]);
   }
+  set('grey-map', overlays && greyMap.value && shownSlopes.value.length > 0);
   // the protection areas: lighter in 3D, multiplied onto the ground, which keeps its texture under their colours
   const protection = overlays && props.showProtectionAreas && protectionAreasVisible.value && online.value;
   const opacity = protectionAreasOpacity.value;
@@ -1318,7 +1354,8 @@ async function showVectorMap() {
     shown.sources.push(id);
   }
   for (const layer of prepared.ground) {
-    created.addLayer(layer, 'shading');
+    // under the grey of the slopes (showLayers)
+    created.addLayer(layer, 'grey-map');
     shown.layers.push(layer.id);
   }
   for (const layer of prepared.labels) {
@@ -1340,13 +1377,33 @@ const raster = (layer: MapLayer, id = layer.title): LayerSpecification => ({
   type: 'raster',
   source: id,
   layout: { visibility: 'none' },
-  paint: { 'raster-opacity': layer.opacity ?? 1 },
+  paint: {
+    'raster-opacity': layer.opacity ?? 1,
+    // the expert slopes multiplied onto the map, whose lines and shading stay readable under their colours
+    ...(layer === expertSlopesLayer && { 'raster-layer-blend': 'multiply' }),
+  },
 });
 
 const { documents: documentsLayers, waypoints: waypointsLayers } = documentLayers('documents');
 const documentLayerIds = [...documentsLayers, ...waypointsLayers, { id: 'profile' }].map((layer) => layer.id);
 const hoverableLayerIds = [...documentsLayers, ...waypointsLayers].map((layer) => layer.id);
 const EMPTY_COLLECTION: FeatureCollection = { type: 'FeatureCollection', features: [] };
+const WORLD_POLYGON: Feature = {
+  type: 'Feature',
+  properties: {},
+  geometry: {
+    type: 'Polygon',
+    coordinates: [
+      [
+        [-180, -85.06],
+        [180, -85.06],
+        [180, 85.06],
+        [-180, 85.06],
+        [-180, -85.06],
+      ],
+    ],
+  },
+};
 
 function style() {
   const sources: Record<string, SourceSpecification> = {
@@ -1355,12 +1412,13 @@ function style() {
     shading: terrainSource,
     world: rasterSource(worldLayer),
     ...Object.fromEntries(
-      [...baseLayers, ...slopeLayers, ...swissProtectionLayers].map((layer) => [layer.title, rasterSource(layer)])
+      [...baseLayers, ...mapSlopeLayers, ...swissProtectionLayers].map((layer) => [layer.title, rasterSource(layer)])
     ),
     ...Object.fromEntries(
       baseLayers3dTiles.map((layer) => [layer3dId(layer), rasterSource({ ...layer, ...layer.tiles3d! })])
     ),
     protection: { type: 'geojson', data: EMPTY_COLLECTION },
+    'grey-map': { type: 'geojson', data: WORLD_POLYGON },
     documents: { type: 'geojson', data: EMPTY_COLLECTION },
     profile: { type: 'geojson', data: EMPTY_COLLECTION },
     'documents-3d': { type: 'geojson', data: EMPTY_COLLECTION },
@@ -1379,6 +1437,14 @@ function style() {
     raster(worldLayer, 'world'),
     ...baseLayers.map((layer) => raster(layer)),
     ...baseLayers3dTiles.map((layer) => raster(layer, layer3dId(layer))),
+    // over the base map (raster or vector, map-3d-vector.ts), white in 'color' blending: its luminosity, no colour
+    {
+      id: 'grey-map',
+      type: 'fill',
+      source: 'grey-map',
+      layout: { visibility: 'none' },
+      paint: { 'fill-color': 'white', 'fill-layer-blend': 'color' },
+    },
     {
       id: 'shading',
       type: 'hillshade',
@@ -1387,7 +1453,7 @@ function style() {
       // igor: the softest method, the closest to the swisstopo relief shading; its strength in showLayers()
       paint: { 'hillshade-method': 'igor' },
     },
-    ...slopeLayers.map((layer) => raster(layer)),
+    ...mapSlopeLayers.map((layer) => raster(layer)),
     ...swissProtectionLayers.map((layer) => raster(layer)),
     {
       id: 'protection-fill',
@@ -2994,6 +3060,7 @@ watch(
     base3d,
     slopes,
     slopesOpacity,
+    greyMap,
     protectionAreasVisible,
     protectionAreasOpacity,
     shading,
@@ -3550,6 +3617,41 @@ defineExpose({
   .ol-control-layer-switcher-layers {
     width: 300px;
   }
+}
+
+/* the grey map toggle at the right of the Slopes heading */
+.slopes-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-right: 10px;
+
+  gap: 0.3em;
+
+  .grey-map-toggle {
+    font-weight: normal;
+    font-size: 0.85em;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+}
+
+.c2c-map-slopes-legend {
+  bottom: calc(2.3em + var(--map-inset-bottom, 0px));
+  right: 0.5em;
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  padding: 0.1em 0.4em;
+  font-size: 0.75em;
+  color: #333333;
+  background-color: rgba(255, 255, 255, 0.8);
+}
+
+.c2c-map-slopes-ramp {
+  width: 8em;
+  height: 0.7em;
+  border-radius: 2px;
 }
 
 /* the layer thumbnails are cropped to the button */

@@ -12,7 +12,7 @@
 import type { LocationQuery, LocationQueryRaw } from 'vue-router';
 
 import { DENSITY_TYPES, type DensityType } from './density-overlays';
-import { baseLayers, categoryOf, LAYER_CATEGORIES, slopeLayers, type LayerCategory } from './map-layers';
+import { baseLayers, categoryOf, LAYER_CATEGORIES, mapSlopeLayers, type LayerCategory } from './map-layers';
 import { MAP_URL_KEYS } from './map-url-keys';
 
 import { getPreferences } from '@/js/vue-plugins/local-storage';
@@ -47,6 +47,7 @@ const BASE_IDS: Record<string, string> = {
   'Ordnance Survey (uk)': 'uk',
 };
 const SLOPE_IDS: Record<string, string> = {
+  'Expert slopes': 'expert',
   'IGN Slopes': 'ign',
   'SwissTopo Slopes': 'swiss',
 };
@@ -74,7 +75,7 @@ export function parseMapUrl(query: LocationQuery): Partial<MapUrlState> {
   if (base && baseLayers.some((layer) => layer.title === base)) state.base = base;
 
   if (query.slopes !== undefined) {
-    const known = new Set(slopeLayers.map((layer) => layer.title));
+    const known = new Set(mapSlopeLayers.map((layer) => layer.title));
     state.slopes = list(query.slopes)
       .map((id) => slopeTitles[id])
       .filter((title) => title && known.has(title));
@@ -134,6 +135,16 @@ export function storePin(side: string) {
     preferences().set('settings', query);
   } catch {
     // no storage: the side lasts as long as the page
+  }
+}
+
+// the base map in grey under the slopes, kept on this device only (not in the URL): on unless turned off
+export const storedGreyMap = () => preferences().get('greyMap') !== false;
+export function storeGreyMap(grey: boolean) {
+  try {
+    preferences().set('greyMap', grey);
+  } catch {
+    // no storage: the choice lasts as long as the page
   }
 }
 
