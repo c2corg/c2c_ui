@@ -465,6 +465,8 @@ function followDays(fields: string[]) {
 async function fillFromTrack({ activity, ...times }: TrackTimes & { activity: Activity | null }) {
   const doc = document.value!;
   const geomDetail = doc.geometry?.geom_detail;
+  // each track read, even one with the same points as the previous one (another tracker activity)
+  const read = ++tracksRead;
   // the corrections of the track before this one do not matter
   elevationChanges.clear();
   // the days of the place of the track: an early start in Nepal is the day before in France
@@ -472,7 +474,7 @@ async function fillFromTrack({ activity, ...times }: TrackTimes & { activity: Ac
   const current = doc.geometry?.geom_detail;
   // the same track with its elevations corrected meanwhile still fills the outing
   const corrected = !!geomDetail && correctedTo(geomDetail) === current;
-  if (document.value !== doc || (current !== geomDetail && !corrected)) {
+  if (document.value !== doc || read !== tracksRead || (current !== geomDetail && !corrected)) {
     // another track came meanwhile: it fills the outing
     return;
   }
@@ -482,6 +484,9 @@ async function fillFromTrack({ activity, ...times }: TrackTimes & { activity: Ac
   followDays([...givenBack, ...fill.write('track', facts)]);
   trackerPick.value = activity ? { id: activity.id, geom: doc.geometry?.geom_detail } : null;
 }
+
+// the tracks read so far: only the last one fills the outing
+let tracksRead = 0;
 
 // the corrections of the elevations of the track: the same track, each geom_detail to the next one
 const elevationChanges = new Map<string, string>();
