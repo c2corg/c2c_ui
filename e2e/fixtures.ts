@@ -6,6 +6,7 @@
 // - ads, analytics and the forum are blocked; the forum SSO after a login goes straight back to the UI
 // - the other external requests (map tiles, Yeti layers) go through: blocking them hid the blank maps of #4728
 // - page errors, console errors, Vue warnings, and failed requests to the UI or the API fail the test
+// all of it for every tab of the test's browser context: the tabs it opens (Ctrl/Cmd+click) too
 import { type Page, test as base, expect } from '@playwright/test';
 
 import { API, type E2eData, readData } from './api.ts';
@@ -37,17 +38,17 @@ export const test = base.extend<{ loggedIn: boolean; gdprChosen: boolean }, { da
   // the GDPR choice already made: until then, its banner covers the page top
   gdprChosen: [true, { option: true }],
 
-  page: async ({ page, baseURL, data, loggedIn, gdprChosen }, use) => {
+  page: async ({ page, context, baseURL, data, loggedIn, gdprChosen }, use) => {
     const origin = new URL(baseURL!).origin;
 
-    await page.route(BLOCKED, (route) => route.abort());
-    await page.route(/\/session\/sso\?/, (route) =>
+    await context.route(BLOCKED, (route) => route.abort());
+    await context.route(/\/session\/sso\?/, (route) =>
       route.fulfill({
         status: 302,
         headers: { location: new URL(route.request().url()).searchParams.get('return_path')! },
       })
     );
-    await page.route(`${UI_API}/**`, async (route) => {
+    await context.route(`${UI_API}/**`, async (route) => {
       const request = route.request();
       const cors = {
         'access-control-allow-origin': origin,
@@ -70,8 +71,14 @@ export const test = base.extend<{ loggedIn: boolean; gdprChosen: boolean }, { da
       );
     });
 
-    await page.addInitScript(
+    await context.addInitScript(
       ({ api, user, loggedIn, gdprChosen }) => {
+        // not in a document without storage: the blank one a tab opened by the test starts with, a sandboxed frame
+        try {
+          window.sessionStorage.getItem('e2e-initialized');
+        } catch {
+          return;
+        }
         // this tab on the local API, whatever the default of the server (E2E_REUSE_SERVER: npm run serve is on prod)
         window.sessionStorage.setItem('SiteConfiguration.backend', 'localhost');
         if (window.sessionStorage.getItem('e2e-initialized')) {
@@ -102,26 +109,37 @@ export const test = base.extend<{ loggedIn: boolean; gdprChosen: boolean }, { da
     );
 
     const problems: string[] = [];
-    page.on('pageerror', (error) => {
-      if (!IGNORED.some((re) => re.test(error.message))) {
-        problems.push(`page error: ${error.message}`);
-      }
-    });
-    page.on('console', (message) => {
-      const text = message.text();
-      if ((message.type() === 'error' || text.includes('[Vue warn]')) && !IGNORED.some((re) => re.test(text))) {
-        problems.push(`console ${message.type()}: ${text.slice(0, 300)}`);
-      }
-    });
-
     const isOwn = (url: string) => url.startsWith(origin) || url.startsWith(UI_API);
-    page.on('response', (response) => {
+    const watch = (tab: Page) => {
+      tab.on('pageerror', (error) => {
+        if (!IGNORED.some((re) => re.test(error.message))) {
+          problems.push(`page error: ${error.message}`);
+        }
+      });
+      tab.on('console', (message) => {
+        const text = message.text();
+        if ((message.type() === 'error' || text.includes('[Vue warn]')) && !IGNORED.some((re) => re.test(text))) {
+          problems.push(`console ${message.type()}: ${text.slice(0, 300)}`);
+        }
+      });
+    };
+    watch(page);
+    context.on('page', watch);
+    // on the context, which also sees the first response of a tab it opens (before its 'page' event)
+    context.on('response', (response) => {
       if (isOwn(response.url()) && response.status() >= 400 && !PRODUCTION_ONLY.test(response.url())) {
         problems.push(`${response.status()} ${response.request().method()} ${response.url()}`);
       }
     });
-    page.on('requestfailed', (request) => {
-      if (isOwn(request.url()) && !page.isClosed()) {
+    context.on('requestfailed', (request) => {
+      // a request of a closed tab is dropped
+      let closed = false;
+      try {
+        closed = request.frame().page().isClosed();
+      } catch {
+        // a service worker's request: no frame
+      }
+      if (isOwn(request.url()) && !closed) {
         problems.push(`failed ${request.method()} ${request.url()}: ${request.failure()?.errorText}`);
       }
     });

@@ -16,6 +16,7 @@
           :document-type="['waypoint', 'route', 'article', 'book']"
           propose-creation
           show-more-results-link
+          options-as-links
           :sheet-on-phone="false"
           clear-input-on-toggle
         />

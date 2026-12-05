@@ -41,10 +41,15 @@
               <!-- if several type are requested, add an header -->
               {{ $filters.uppercaseFirstLetter($gettext(group.type + 's')) }}
             </div>
-            <div
+            <!-- in the search of the site, a result is a link: Ctrl/Cmd+click, the middle button or a long press open it
+            in a new tab, and the keyboard reaches it (Tab, then Enter) -->
+            <component
+              :is="optionsAsLinks ? 'a' : 'div'"
               v-for="document of group.documents"
               :key="document.document_id"
+              :href="optionsAsLinks ? $router.resolve(documentLocation(document)).href : undefined"
               @mousedown="onOptionMousedown($event, document)"
+              @click="onOptionClick($event, document)"
               class="dropdown-item dropdown-item-option columns is-mobile is-gapless is-vcentered has-cursor-pointer"
             >
               <div v-if="isSelected(document)" class="column has-text-success is-size-1 is-narrow">
@@ -104,7 +109,7 @@
                 <activities v-else-if="document.activities" :activities="document.activities" />
                 <icon-waypoint-type v-else-if="document.waypoint_type" :waypoint-type="document.waypoint_type" />
               </div>
-            </div>
+            </component>
             <router-link
               v-if="showMoreResultsLink && group.searched"
               :to="{ name: group.type + 's', query: { q: searchText } }"
@@ -190,6 +195,12 @@ const props = defineProps({
   loadSuggestions: {
     type: Function as PropType<() => Promise<C2cDocument[]>>,
     default: null,
+  },
+  // the options are links to the documents (the search of the site): a plain click picks the document as before, the
+  // browser opens the others (Ctrl/Cmd/Shift+click, middle button, long press) in a new tab
+  optionsAsLinks: {
+    type: Boolean,
+    default: false,
   },
   // on a phone held upright, fill the screen while searching (not for an input already at the top of the screen)
   sheetOnPhone: {
@@ -454,11 +465,29 @@ function toggle(value: C2cDocument) {
   }
 }
 
+// the page of a document (the router is only needed then: the other inputs don't have one in the specs)
+function documentLocation(document: C2cDocument) {
+  return { name: $documentUtils.getDocumentType(document.type), params: { id: document.document_id } };
+}
+
 function onOptionMousedown(event: MouseEvent, document: C2cDocument) {
   // in the full screen search, the input keeps the focus, so that the keyboard stays to search the next one
   if (sheetOpen.value && props.multiple) {
     event.preventDefault();
   }
+  // a link is followed on the click: the mouse down of a middle click or of a Ctrl+click must not pick it
+  if (!props.optionsAsLinks) {
+    toggle(document);
+  }
+}
+
+function onOptionClick(event: MouseEvent, document: C2cDocument) {
+  // a new tab (Ctrl, Cmd, Shift, Alt to download): the browser's, the dropdown stays to open others
+  if (!props.optionsAsLinks || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button) {
+    return;
+  }
+  // a plain click (or Enter): picked as before, the page opens it (the same route, with its own options)
+  event.preventDefault();
   toggle(document);
 }
 
@@ -480,7 +509,13 @@ defineExpose({ focus });
   padding: 0.2rem 1rem; /* 0.375rem 1rem */
 }
 
-div.dropdown-item-option:hover {
+/* a link (optionsAsLinks): in the colour of the text, its long title on several lines, as a div */
+a.dropdown-item-option {
+  color: inherit;
+  white-space: normal;
+}
+
+.dropdown-item-option:hover {
   background: var(--c2c-grey-lightest); /* TODO variables */
 }
 
