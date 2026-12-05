@@ -27,6 +27,7 @@
             :placeholder="placeholder || $gettext('Search ...')"
             @input="onFocus"
             @focus="onFocus"
+            @keydown.down="focusFirstOption"
             v-model="searchText"
           />
           <span class="icon is-left">
@@ -41,10 +42,19 @@
               <!-- if several type are requested, add an header -->
               {{ $filters.uppercaseFirstLetter($gettext(group.type + 's')) }}
             </div>
-            <div
+            <!-- a link (linkOptions: the search of the top bar): Ctrl, Cmd, middle click and long press open it elsewhere -->
+            <component
+              :is="linkOptions ? RouterLink : 'div'"
               v-for="document of group.documents"
               :key="document.document_id"
-              @mousedown="onOptionMousedown($event, document)"
+              :to="linkOptions ? documentLocation(document) : undefined"
+              v-on="
+                linkOptions
+                  ? { click: (event: MouseEvent) => onOptionClick(event, document) }
+                  : { mousedown: (event: MouseEvent) => onOptionMousedown(event, document) }
+              "
+              @keydown.down.prevent="focusSibling($event, 1)"
+              @keydown.up.prevent="focusSibling($event, -1)"
               class="dropdown-item dropdown-item-option columns is-mobile is-gapless is-vcentered has-cursor-pointer"
             >
               <div v-if="isSelected(document)" class="column has-text-success is-size-1 is-narrow">
@@ -104,7 +114,7 @@
                 <activities v-else-if="document.activities" :activities="document.activities" />
                 <icon-waypoint-type v-else-if="document.waypoint_type" :waypoint-type="document.waypoint_type" />
               </div>
-            </div>
+            </component>
             <router-link
               v-if="showMoreResultsLink && group.searched"
               :to="{ name: group.type + 's', query: { q: searchText } }"
@@ -136,6 +146,7 @@
 
 <script setup lang="ts">
 import { type PropType, computed, nextTick, onBeforeUnmount, ref, useTemplateRef } from 'vue';
+import { RouterLink } from 'vue-router';
 
 import { arrayInputProps, baseInputProps } from './input-value';
 
@@ -195,6 +206,11 @@ const props = defineProps({
   sheetOnPhone: {
     type: Boolean,
     default: true,
+  },
+  // the results are links to the documents (the search of the top bar), not only options to pick
+  linkOptions: {
+    type: Boolean,
+    default: false,
   },
 });
 
@@ -462,6 +478,44 @@ function onOptionMousedown(event: MouseEvent, document: C2cDocument) {
   toggle(document);
 }
 
+function documentLocation(document: C2cDocument) {
+  return { name: $documentUtils.getDocumentType(document.type), params: { id: document.document_id } };
+}
+
+// a plain click picks the document (the parent goes to it); with a modifier or the middle button, the browser opens
+// the link in another tab and the search stays as it is
+function onOptionClick(event: MouseEvent, document: C2cDocument) {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) {
+    return;
+  }
+  toggle(document);
+}
+
+// the keyboard: Down from the input to the first result, then Up and Down between the results (Enter follows the link)
+function options(): HTMLElement[] {
+  return [...(rootElement.value?.querySelectorAll<HTMLElement>('.dropdown-item-option') ?? [])];
+}
+
+function focusFirstOption(event: KeyboardEvent) {
+  if (!props.linkOptions) return;
+  const first = options()[0];
+  if (first) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
+function focusSibling(event: KeyboardEvent, step: number) {
+  if (!props.linkOptions) return;
+  const all = options();
+  const index = all.indexOf(event.currentTarget as HTMLElement) + step;
+  if (index < 0) {
+    input.value?.focus();
+  } else {
+    all[index]?.focus();
+  }
+}
+
 window.addEventListener('click', onWindowClick);
 
 onBeforeUnmount(() => {
@@ -480,8 +534,13 @@ defineExpose({ focus });
   padding: 0.2rem 1rem; /* 0.375rem 1rem */
 }
 
-div.dropdown-item-option:hover {
+.dropdown-item-option:hover {
   background: var(--c2c-grey-lightest); /* TODO variables */
+}
+
+/* the results that are links keep the text colour of the others */
+a.dropdown-item-option {
+  color: inherit;
 }
 
 .input-container {

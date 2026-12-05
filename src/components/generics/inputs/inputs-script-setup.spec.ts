@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import dayjs from 'dayjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, nextTick } from 'vue';
-import { createRouter, createWebHistory } from 'vue-router';
+import { createMemoryHistory, createRouter, createWebHistory } from 'vue-router';
 
 import InputAddress from './InputAddress.vue';
 import InputAutocomplete from './InputAutocomplete.vue';
@@ -154,6 +154,45 @@ describe('InputDocument', () => {
     expect(c2c.search).toHaveBeenCalledWith({ q: 'Arête', t: 'r', limit: 7, l: 'fr', pl: 'fr' });
     expect(wrapper.findAll('.dropdown-item-option')).toHaveLength(2);
     expect(wrapper.emitted('load-options')).toHaveLength(1);
+  });
+
+  it('lists the results as links to the documents, picked by a plain click only', async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', component: { template: '<div />' } },
+        { path: '/routes/:id', name: 'route', component: { template: '<div />' } },
+      ],
+    });
+    await router.push('/');
+    const wrapper = mount(InputDocument, {
+      props: { documentType: 'route', linkOptions: true },
+      global: {
+        ...global,
+        plugins: [router],
+        config: {
+          globalProperties: {
+            ...(globalProperties as object),
+            $documentUtils: {
+              ...(globalProperties as { $documentUtils: object }).$documentUtils,
+              getDocumentType: () => 'route',
+            },
+          } as never,
+        },
+        stubs: { ...global.stubs, Activities: true, IconHeightDiffUp: true },
+      },
+      attachTo: document.body,
+    });
+    await search(wrapper);
+
+    const links = wrapper.findAll('a.dropdown-item-option');
+    expect(links.map((link) => link.attributes('href'))).toEqual(['/routes/1', '/routes/2']);
+    // Ctrl+click and middle click are the browser's: nothing is picked
+    await links[0].trigger('click', { ctrlKey: true });
+    await links[0].trigger('click', { button: 1 });
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+    await links[1].trigger('click');
+    expect(wrapper.emitted('update:modelValue')).toEqual([[routes[1]]]);
   });
 
   it('adds and removes the chosen documents of a multiple input', async () => {

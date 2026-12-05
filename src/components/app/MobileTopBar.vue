@@ -15,6 +15,7 @@
           v-model="picked"
           :document-type="['waypoint', 'route', 'article', 'book']"
           propose-creation
+          link-options
           show-more-results-link
           :sheet-on-phone="false"
           clear-input-on-toggle
