@@ -80,6 +80,7 @@ import type { Outing } from '@/js/apis/c2c/schemas';
 import { isEditable } from '@/js/composables/editable';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { useNoRobots } from '@/js/composables/head';
+import { DEM_ELEVATION_MESSAGE, DEM_ZOOM, fixGeometryElevations } from '@/js/geo/elevation';
 import {
   computeKeyFigures,
   computeProfile,
@@ -132,15 +133,22 @@ function load() {
     if (promise.value !== request) return;
     const geomDetail = response.data?.geometry?.geom_detail;
     if (!geomDetail) return;
-    const geometry = JSON.parse(geomDetail);
-    const lines: number[][][] = (geometry.type === 'LineString' ? [geometry.coordinates] : geometry.coordinates).filter(
-      (line: number[][]) => line.length
-    );
+    const geometry = JSON.parse(geomDetail) as Track;
+    const lines = linesOf(geometry);
     if (lines.flat().length < 2) return;
     showProfile(lines);
     // a track without elevation: those of the terrain model, kept with the outing when the user may edit it
-    if (profile.value!.elevations.every((elevation) => !elevation)) void backfillElevations(geometry, lines);
+    if (profile.value!.elevations.every((elevation) => !elevation)) void backfillElevations(geometry);
   });
+}
+
+type Track = { type: string; coordinates: number[][] | number[][][] };
+
+// the lines of a track, without the empty ones
+function linesOf(track: Track) {
+  return (track.type === 'LineString' ? [track.coordinates as number[][]] : (track.coordinates as number[][][])).filter(
+    (line) => line.length
+  );
 }
 
 function showProfile(lines: number[][][]) {
@@ -150,31 +158,30 @@ function showProfile(lines: number[][][]) {
   void loadTerrainSlopes(computed);
 }
 
-/** The elevation of the terrain under each point, as the elevation of the track: shown, and saved if allowed */
-async function backfillElevations(geometry: { type: string; coordinates: unknown }, lines: number[][][]) {
+/**
+ * The elevations of the terrain model under the track, as the edition form fills them (fixGeometryElevations, at
+ * DEM_ZOOM): shown, and saved if the user may edit the outing, with DEM_ELEVATION_MESSAGE in its history
+ */
+async function backfillElevations(geometry: Track) {
   const outing = document.value!;
   try {
-    const terrain = await sampleTerrain(profile.value!.positions);
-    if (document.value !== outing || terrain.some((elevation) => !Number.isFinite(elevation))) return;
-    let index = 0;
-    // [x, y, elevation, time?]: a track without elevation has none, or 0
-    const filled = lines.map((line) =>
-      line.map(([x, y, , ...time]) => [x, y, Math.round(terrain[index++]), ...(time.length ? time : [])])
+    const { coordinates } = await fixGeometryElevations(geometry.coordinates, (points) =>
+      sampleTerrain(points, DEM_ZOOM)
     );
-    showProfile(filled);
+    if (document.value !== outing) return;
+    const filled = { ...geometry, coordinates };
+    showProfile(linesOf(filled));
 
     if (!$user.isLogged || !isEditable(outing, 'outing', $user, true)) return;
     const service = c2c.outing as DocumentService;
     // the outing as the edition form gets it: it is saved as it is
     const { data } = await service.get(outing.document_id!, lang.value);
     const saved = data as Outing & { document_id: number };
-    saved.geometry!.geom_detail = JSON.stringify({
-      ...geometry,
-      coordinates: geometry.type === 'LineString' ? filled[0] : filled,
-    });
-    await service.save(saved, 'Elevations of the track added from the terrain model');
-  } catch {
+    saved.geometry!.geom_detail = JSON.stringify(filled);
+    await service.save(saved, DEM_ELEVATION_MESSAGE);
+  } catch (error) {
     // no terrain tiles, or not saved: the elevations are only shown
+    console.warn('Elevations of the terrain model not saved:', error);
   }
 }
 
