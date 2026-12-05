@@ -25,8 +25,9 @@ const IGNORED = [
   /Missing required parameters: sitekey/,
 ];
 
-// documents the UI asks for by id, which only production has: the edit forms' banners (EditionContainer.vue)
-const PRODUCTION_ONLY = /\/articles\/1110927\b/;
+// what only production has: documents the UI asks for by id, the edit forms' banners (EditionContainer.vue); the
+// files of the images of the demo database, whose thumbnails the API proxy can't serve (a demo document opened in a tab)
+const PRODUCTION_ONLY = /\/articles\/1110927\b|\/images\/proxy\//;
 
 export const test = base.extend<{ loggedIn: boolean; gdprChosen: boolean }, { data: E2eData }>({
   // the documents created by global-setup.ts, and the logged in e2e user
