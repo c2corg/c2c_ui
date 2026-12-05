@@ -7,6 +7,13 @@ import { mapPositions, toLonLat } from './projection';
 export const OFFSET_THRESHOLD = 10;
 /** A point further from the DEM than this (m), once the offset is removed, is a spike: it takes the DEM elevation */
 export const SPIKE_THRESHOLD = 50;
+/** The zoom of the terrain tiles sampled: the finest there is (about 5 m per pixel in the Alps), z12 is 20 m */
+export const DEM_ZOOM = 14;
+/**
+ * The message of the version which takes elevations from the DEM, the same in every language: its history then tells,
+ * later on, which tracks have elevations of the terrain model (the geometry keeps only the coordinates)
+ */
+export const DEM_ELEVATION_MESSAGE = '[DEM elevation] Elevations of the track from the terrain model';
 
 export type ElevationFix = {
   elevations: number[];
@@ -49,12 +56,13 @@ export function fixElevations(gps: (number | undefined)[], dem: ArrayLike<number
     return last ?? elevation ?? 0;
   });
 
-  if (!known.length) {
+  if (!gps.some(isGood)) {
     const elevations = fallback.map((elevation) => Math.round(elevation));
-    return { elevations, offset: 0, replaced: gps.filter((elevation) => !isGood(elevation)).length, filled: true };
+    return { elevations, offset: 0, replaced: gps.length, filled: true };
   }
 
-  const medianOffset = median(known);
+  // no point with both a GPS and a DEM elevation: no offset is known, the GPS elevations are kept
+  const medianOffset = known.length ? median(known) : 0;
   const offset = Math.abs(medianOffset) >= OFFSET_THRESHOLD ? Math.round(medianOffset) : 0;
   let replaced = 0;
   const elevations = gps.map((elevation, i) => {
@@ -75,7 +83,8 @@ export function fixElevations(gps: (number | undefined)[], dem: ArrayLike<number
 
 /**
  * The coordinates (EPSG:3857, as in geom_detail) of a track with the elevations fixed: the times after the elevation
- * are kept. The result has the same nesting. `sample` gives the DEM elevations of points [longitude, latitude].
+ * are kept. The result has the same nesting. `sample` gives the DEM elevations of points [longitude, latitude], at
+ * DEM_ZOOM. It throws when the DEM has none at all (no tile could be read).
  */
 export async function fixGeometryElevations<T extends Positions>(
   coordinates: T,
@@ -87,6 +96,10 @@ export async function fixGeometryElevations<T extends Positions>(
     return position;
   });
   const dem = await sample(positions.map((position) => toLonLat(position).slice(0, 2) as [number, number]));
+  // no tile could be read: nothing to correct with, and not a success
+  if (!Array.from(dem).some((elevation) => Number.isFinite(elevation))) {
+    throw new Error('The terrain model has no elevation for this track');
+  }
   const { elevations, ...stats } = fixElevations(
     positions.map((position) => (hasTimeOnly(position) ? undefined : position[2])),
     dem
@@ -98,4 +111,19 @@ export async function fixGeometryElevations<T extends Positions>(
     return [x, y, elevations[index++], ...(hasTimeOnly(position) ? rest : rest.slice(1))];
   });
   return { coordinates: fixed, ...stats };
+}
+
+// the documents edited whose track took elevations from the DEM, until saved or given another track
+const demElevated = new WeakSet<object>();
+
+/** Records that the track of the document being edited took (or no longer has) elevations of the DEM */
+export function markDemElevation(document: object, marked = true) {
+  if (marked) demElevated.add(document);
+  else demElevated.delete(document);
+}
+
+/** The message of the saved version: DEM_ELEVATION_MESSAGE after the user's own when its track took DEM elevations */
+export function withDemElevationMessage(document: object, comment: string) {
+  if (!demElevated.has(document)) return comment;
+  return comment.trim() ? `${comment.trim()} ${DEM_ELEVATION_MESSAGE}` : DEM_ELEVATION_MESSAGE;
 }

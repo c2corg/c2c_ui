@@ -70,7 +70,7 @@ import TrackingInvite from '@/components/tracking/TrackingInvite.vue';
 import trackingService, { type Activity } from '@/js/apis/tracking-service';
 import { useFormField } from '@/js/composables/form-registration';
 import { useGlobalProperties } from '@/js/composables/global-properties';
-import { fixGeometryElevations } from '@/js/geo/elevation';
+import { DEM_ZOOM, fixGeometryElevations, markDemElevation } from '@/js/geo/elevation';
 import { geometryToLonLat } from '@/js/geo/projection';
 import ol from '@/js/libs/ol';
 import { documentProperty } from '@/js/properties';
@@ -143,7 +143,8 @@ const canFixElevation = computed(
 const fixingElevation = ref(false);
 
 async function fixElevation() {
-  const detail = props.document.geometry?.geom_detail;
+  const edited = props.document;
+  const detail = edited.geometry?.geom_detail;
   if (!detail || fixingElevation.value) {
     return;
   }
@@ -151,10 +152,18 @@ async function fixElevation() {
   try {
     const { sampleTerrain } = await import('@/components/map/map-3d-terrain');
     const geometry = JSON.parse(detail) as { type: string; coordinates: number[][] };
-    const { coordinates, offset, replaced, filled } = await fixGeometryElevations(geometry.coordinates, sampleTerrain);
+    const { coordinates, offset, replaced, filled } = await fixGeometryElevations(geometry.coordinates, (points) =>
+      sampleTerrain(points, DEM_ZOOM)
+    );
+    // another track came meanwhile (a file, the map, another document): the correction of the former one is dropped
+    if (props.document !== edited || edited.geometry?.geom_detail !== detail) {
+      return;
+    }
     // through the import of a file, which draws the new track and keeps the document consistent; GeoJSON files are lon/lat
     const fixed = geometryToLonLat({ ...geometry, coordinates });
     map.value!.setDocumentGeometryFromGeoFile(JSON.stringify(fixed));
+    // after the import, which forgets the mark of the former track: the history of the document tells where they came from
+    markDemElevation(edited);
     notify(
       filled
         ? $gettext('Elevations filled from the terrain model')
@@ -172,6 +181,8 @@ async function fixElevation() {
 
 // read by the map: from setGeometry(), or dropped on it
 function onTrack(times: { start?: number; end?: number }) {
+  // a new track: its elevations are its own, until corrected
+  markDemElevation(props.document, false);
   emit('track', { ...times, activity: readActivity });
 }
 

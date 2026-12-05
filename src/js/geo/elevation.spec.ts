@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { fixElevations, fixGeometryElevations } from './elevation';
+import {
+  DEM_ELEVATION_MESSAGE,
+  fixElevations,
+  fixGeometryElevations,
+  markDemElevation,
+  withDemElevationMessage,
+} from './elevation';
 import { fromLonLat } from './projection';
 
 describe('fixElevations', () => {
@@ -33,9 +39,19 @@ describe('fixElevations', () => {
     const result = fixElevations([undefined, undefined, undefined], [NaN, 500, NaN]);
     expect(result.elevations).toEqual([0, 500, 500]);
   });
+
+  it('keeps the GPS elevations when no point has both a GPS and a DEM elevation', () => {
+    const result = fixElevations([undefined, 1500], [1000, NaN]);
+    expect(result).toMatchObject({ elevations: [1000, 1500], offset: 0, replaced: 1, filled: false });
+  });
 });
 
 describe('fixGeometryElevations', () => {
+  it('fails when the DEM has no elevation at all (no tile read)', async () => {
+    const [x, y] = fromLonLat([6, 45]);
+    await expect(fixGeometryElevations([[x, y, 1200]], async (points) => points.map(() => NaN))).rejects.toThrow();
+  });
+
   const [x1, y1] = fromLonLat([6, 45]);
   const [x2, y2] = fromLonLat([6.01, 45.01]);
 
@@ -75,5 +91,17 @@ describe('fixGeometryElevations', () => {
       [x1, y1, 1500, 1600000000],
       [x2, y2, 1500, 1600000010],
     ]);
+  });
+});
+
+describe('withDemElevationMessage', () => {
+  it('tells in the message of the version that the elevations come from the DEM', () => {
+    const document = {};
+    expect(withDemElevationMessage(document, 'typo')).toBe('typo');
+    markDemElevation(document);
+    expect(withDemElevationMessage(document, ' typo ')).toBe(`typo ${DEM_ELEVATION_MESSAGE}`);
+    expect(withDemElevationMessage(document, '')).toBe(DEM_ELEVATION_MESSAGE);
+    markDemElevation(document, false);
+    expect(withDemElevationMessage(document, '')).toBe('');
   });
 });
