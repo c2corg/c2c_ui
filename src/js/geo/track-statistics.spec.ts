@@ -120,6 +120,30 @@ describe('computeKeyFigures', () => {
     expect(figures.descentRate).toBeCloseTo(1000, 6);
   });
 
+  it('counts no climb nor descent across the gap between the lines of a MultiLineString', () => {
+    const low = [point(0, 0, 1000), point(500, 0, 1000)];
+    const high = [point(1000, 0, 2000), point(1500, 0, 2000)];
+    const figures = computeKeyFigures(computeProfile([low, high]));
+    expect(figures.heightDiffUp).toBe(0);
+    expect(figures.heightDiffDown).toBe(0);
+    // within each line, as before
+    const climbs = computeKeyFigures(computeProfile([low.concat([point(600, 0, 1100)]), high]));
+    expect(climbs.heightDiffUp).toBe(100);
+  });
+
+  it('times the climb and the descent without the flat parts between them', () => {
+    // 100 m up in 10 min, 1 h on the flat, 100 m down in 10 min
+    const coords = [
+      point(0, 0, 1000, 0),
+      point(500, 0, 1100, 600),
+      point(5500, 0, 1100, 4200),
+      point(6000, 0, 1000, 4800),
+    ];
+    const figures = computeKeyFigures(computeProfile([coords]));
+    expect(figures.climbRate).toBeCloseTo(600, 6);
+    expect(figures.descentRate).toBeCloseTo(600, 6);
+  });
+
   it('has no time figures without timestamps', () => {
     const profile = computeProfile([fixture(false)]);
     expect(profile.hasTime).toBe(false);

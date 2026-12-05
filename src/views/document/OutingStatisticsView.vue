@@ -125,8 +125,11 @@ const terrainSlopeSeries = computed(() =>
 function load() {
   profile.value = null;
   rawTerrainSlopes.value = null;
-  promise.value = (c2c.outing as DocumentService).getCooked(documentId.value, lang.value);
+  const request = (c2c.outing as DocumentService).getCooked(documentId.value, lang.value);
+  promise.value = request;
   promise.value.then((response: { data?: Outing }) => {
+    // the answer for another outing, asked before this one
+    if (promise.value !== request) return;
     const geomDetail = response.data?.geometry?.geom_detail;
     if (!geomDetail) return;
     const geometry = JSON.parse(geomDetail);

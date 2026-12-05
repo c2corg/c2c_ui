@@ -113,6 +113,9 @@ function xLabel(mode: XMode) {
 function draw() {
   const element = graph.value;
   if (!element) return;
+  // the cursor of the previous chart, and its marker on the map, go with it
+  hideCursor?.();
+  hideCursor = null;
   d3.select(element).selectAll('*').remove();
   tooltip.value = null;
 

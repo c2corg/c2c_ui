@@ -51,6 +51,8 @@ export type TrackProfile = {
   cumulativeTime: number[];
   /** The time from the start without the pauses (seconds) */
   cumulativeMovingTime: number[];
+  /** The index of the first point of each line of a MultiLineString, the first one included */
+  lineStarts: number[];
   pauses: Pause[];
   /** Whether each point has a time, and the track lasts */
   hasTime: boolean;
@@ -220,6 +222,7 @@ export function computeProfile(lines: number[][][], smoothingRadius = SMOOTHING_
     times,
     cumulativeTime,
     cumulativeMovingTime,
+    lineStarts: n ? [0, ...lineStarts] : [],
     pauses,
     hasTime,
   };
@@ -264,25 +267,39 @@ export function elevationTurningPoints(elevations: (number | null)[], threshold 
 /** The key figures of a profile */
 export function computeKeyFigures(profile: TrackProfile, threshold = ELEVATION_THRESHOLD): KeyFigures {
   const n = profile.distances.length;
-  const turns = elevationTurningPoints(profile.elevations, threshold);
   let heightDiffUp = 0;
   let heightDiffDown = 0;
   let timeUp = 0;
   let timeDown = 0;
-  for (let k = 1; k < turns.length; k++) {
-    const [a, b] = [turns[k - 1], turns[k]];
-    const dh = profile.elevations[b]! - profile.elevations[a]!;
-    const dt = profile.cumulativeMovingTime[b] - profile.cumulativeMovingTime[a];
-    // the noise at the end of the track, less than the threshold, is not a climb nor a descent
-    if (Math.abs(dh) < threshold) continue;
-    if (dh > 0) {
-      heightDiffUp += dh;
-      timeUp += dt;
-    } else {
-      heightDiffDown -= dh;
-      timeDown += dt;
+  // each line of a MultiLineString on its own: the gap between two lines is neither a climb nor a descent
+  const starts = profile.lineStarts.length ? profile.lineStarts : [0];
+  starts.forEach((start, l) => {
+    const end = l + 1 < starts.length ? starts[l + 1] : n;
+    const turns = elevationTurningPoints(profile.elevations.slice(start, end), threshold).map((i) => i + start);
+    for (let k = 1; k < turns.length; k++) {
+      const [a, b] = [turns[k - 1], turns[k]];
+      const dh = profile.elevations[b]! - profile.elevations[a]!;
+      // the noise at the end of the track, less than the threshold, is not a climb nor a descent
+      if (Math.abs(dh) < threshold) continue;
+      // the moving time going up (or down) only: not the flat parts, nor the counter-slopes of the climb (or descent)
+      let dt = 0;
+      let previous = a;
+      for (let i = a + 1; i <= b; i++) {
+        if (profile.elevations[i] === null) continue;
+        if ((profile.elevations[i]! - profile.elevations[previous]!) * dh > 0) {
+          dt += profile.cumulativeMovingTime[i] - profile.cumulativeMovingTime[previous];
+        }
+        previous = i;
+      }
+      if (dh > 0) {
+        heightDiffUp += dh;
+        timeUp += dt;
+      } else {
+        heightDiffDown -= dh;
+        timeDown += dt;
+      }
     }
-  }
+  });
 
   const withTime = <T>(value: T): T | null => (profile.hasTime ? value : null);
   return {
