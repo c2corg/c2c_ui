@@ -140,6 +140,12 @@ export function detectPauses(
     return ea === null || eb === null || Math.abs(eb - ea) <= height;
   };
   const near = (a: number, b: number) => haversineKm(positions[a], positions[b]) * 1000 <= radius && level(a, b);
+  // the last point from `from` on whose elevation, and all those before it, stay within `height` of point a
+  const levelUntil = (a: number, from: number, to: number) => {
+    let k = from;
+    while (k <= to && level(a, k)) k++;
+    return k - 1;
+  };
   const pauses: Pause[] = [];
   let start = 0;
   while (start < positions.length - 1) {
@@ -150,13 +156,15 @@ export function detectPauses(
     // the stretch may begin and end walking to and from where the track stopped: these segments are not the pause
     let [first, last] = [start, end];
     while (first < last && isMoving(positions, times, first)) first++;
+    // within `height` of the elevation where the track stopped, not where the stretch began
+    last = levelUntil(first, first + 1, last);
     while (last > first && isMoving(positions, times, last - 1)) last--;
     if (last > first && times[last] - times[first] >= minDuration) {
       [start, end] = [first, last];
       // the track leaves the place at the next point: the time to it is part of the pause only up to where it stopped
       // one pause with the previous one if it ends here, unless the track went up or down since: a climb, slowly
       const previous = pauses[pauses.length - 1];
-      if (previous && previous.end === start && level(previous.start, end)) {
+      if (previous && previous.end === start && levelUntil(previous.start, start + 1, end) === end) {
         previous.end = end;
         previous.duration = times[end] - times[previous.start];
       } else {

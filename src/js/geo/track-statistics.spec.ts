@@ -203,6 +203,32 @@ describe('detectPauses', () => {
     ]);
   });
 
+  it('bounds the elevation from where the track stopped', () => {
+    // 30 m walked in a minute, then two stops of 10 minutes, 30 m lower than where the track stopped
+    const positions = [
+      [7, 46],
+      [7 + 30 * M_LON, 46],
+      [7 + 30 * M_LON, 46],
+      [7 + 30 * M_LON, 46],
+    ];
+    expect(detectPauses(positions, [0, 60, 660, 1260], [1000, 1015, 985, 985])).toEqual([
+      { start: 2, end: 3, duration: 600 },
+    ]);
+  });
+
+  it('does not join stops when the track rose too high in between', () => {
+    const positions = [
+      [7, 46],
+      [7, 46],
+      [7, 46],
+      [7, 46],
+    ];
+    expect(detectPauses(positions, [0, 600, 1200, 1800], [1000, 1010, 1020, 1005])).toEqual([
+      { start: 0, end: 1, duration: 600 },
+      { start: 1, end: 3, duration: 1200 },
+    ]);
+  });
+
   it('does not join the stops of a slow climb', () => {
     // a stop, then 20 m higher another one, right after
     const positions = [
