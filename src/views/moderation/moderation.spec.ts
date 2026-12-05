@@ -1254,6 +1254,7 @@ describe('ExternalLinks', () => {
       reviewed: false,
       q: undefined,
       hand: false,
+      newLinks: false,
     });
     const hosts = wrapper.findAll('.external-host');
     expect(hosts.map((host) => host.find('h3').text())).toEqual([
@@ -1313,6 +1314,7 @@ describe('ExternalLinks', () => {
       reviewed: false,
       q: undefined,
       hand: false,
+      newLinks: false,
     });
     await flushPromises();
     await wrapper.find('.host-name').trigger('click');
@@ -1329,6 +1331,58 @@ describe('ExternalLinks', () => {
     expect(api.getExternalLinks).toHaveBeenCalledTimes(5);
     await wrapper.find('form[role="search"]').trigger('submit');
     expect(api.getExternalLinks.mock.lastCall![2].q).toBe('bpt6k');
+  });
+
+  it('lists the new links, when and by whom they were added, and drops one once reviewed', async () => {
+    api.getExternalLinks.mockReturnValue(
+      answer({
+        total: 1,
+        counts: COUNTS,
+        new_links: 1,
+        links: [
+          externalLink('http://shop.example/topo', {
+            status: 'ok',
+            error: null,
+            http_status: 200,
+            failures: 0,
+            documents: [
+              {
+                document_id: 37,
+                document_type: 'w',
+                title: 'Refuge',
+                title_prefix: null,
+                langs: ['fr'],
+                added_at: '2026-12-03T10:00:00+00:00',
+                added_by: { user_id: 5, name: 'Paul', forum_username: 'paul' },
+              },
+            ],
+          }),
+        ],
+      })
+    );
+    api.reviewExternalLink.mockReturnValue(answer({ url: 'http://shop.example/topo', review: 'genuine' }));
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    expect(wrapper.find('.new-filter').text().replace(/\s+/g, ' ')).toBe('New links 1');
+
+    await wrapper.find('.new-filter').trigger('click');
+    expect(api.getExternalLinks.mock.lastCall![2]).toMatchObject({ newLinks: true, hand: false });
+    await flushPromises();
+    // no status filters meanwhile, whatever their status
+    expect(wrapper.findAll('.status-filter')).toHaveLength(0);
+    const added = wrapper.find('.documents .added').text().replace(/\s+/g, ' ');
+    expect(added).toContain('added date:2026-12-03T10:00:00+00:00');
+    expect(wrapper.find('.documents .added .contributor').text()).toBe('Paul');
+
+    // reviewed: off the list
+    await wrapper.find('.review-genuine').trigger('click');
+    await flushPromises();
+    expect(api.reviewExternalLink).toHaveBeenCalledWith('http://shop.example/topo', 'genuine');
+    expect(wrapper.findAll('.external-link-item')).toHaveLength(0);
+
+    // the two special lists exclude each other
+    await wrapper.find('.hand-filter').trigger('click');
+    expect(api.getExternalLinks.mock.lastCall![2]).toMatchObject({ newLinks: false, hand: true });
   });
 
   it('lists the links to check by hand of the sites the checker cannot read', async () => {

@@ -82,6 +82,18 @@
 
     <button
       type="button"
+      class="button is-small mb-2 mr-2 new-filter"
+      :class="{ 'is-primary': newOnly }"
+      :aria-pressed="newOnly"
+      @click="toggleNew"
+    >
+      <fa-icon icon="clock" class="mr-1" /><span v-translate>New links</span>&nbsp;<span
+        class="has-text-weight-semibold"
+        >{{ newLinks }}</span
+      >
+    </button>
+    <button
+      type="button"
       class="button is-small mb-2 hand-filter"
       :class="{ 'is-primary': hand }"
       :aria-pressed="hand"
@@ -92,7 +104,11 @@
         >{{ handChecks }}</span
       >
     </button>
-    <p v-if="hand" class="is-size-7 has-text-grey mb-3" v-translate>
+    <p v-if="newOnly" class="is-size-7 has-text-grey mb-3" v-translate>
+      The links added to the texts in the last 30 days by contributors and not reviewed yet, whatever their status, the
+      last added first. A review takes a link off this list.
+    </p>
+    <p v-else-if="hand" class="is-size-7 has-text-grey mb-3" v-translate>
       The links of the sites the link checker cannot read, never checked by hand or more than a year ago, whatever their
       status.
     </p>
@@ -280,6 +296,12 @@
                   {{ titleOf(doc) }}
                 </router-link>
                 <span v-for="lang of doc.langs" :key="lang" class="tag is-light ml-1">{{ lang }}</span>
+                <span v-if="doc.added_at" class="is-size-7 has-text-grey ml-1 added">
+                  {{ $gettext('added') }} {{ $dateUtils.toLocalizedString(doc.added_at, 'll') }}
+                  <template v-if="doc.added_by">
+                    {{ $gettext('by') }} <contributor-link :contributor="doc.added_by" />
+                  </template>
+                </span>
               </li>
               <li v-if="link.documents_count > link.documents.length" class="has-text-grey is-size-7">
                 {{ $gettext('and others:') }} {{ link.documents_count - link.documents.length }}
@@ -443,6 +465,9 @@ const q = ref('');
 // the links to check by hand, whatever their status
 const hand = ref(false);
 const handChecks = ref(0);
+// the links added lately by contributors, not reviewed, whatever their status
+const newOnly = ref(false);
+const newLinks = ref(0);
 
 const links = ref<ExternalLink[]>([]);
 const total = ref(0);
@@ -613,6 +638,7 @@ function filters() {
     reviewed: reviewed.value,
     q: q.value || undefined,
     hand: hand.value,
+    newLinks: newOnly.value,
   };
 }
 
@@ -628,10 +654,16 @@ function load(offset: number): ApiData {
   });
 }
 
-function setCounts(data: { total: number; counts: Record<string, number>; hand_checks?: number | null }) {
+function setCounts(data: {
+  total: number;
+  counts: Record<string, number>;
+  hand_checks?: number | null;
+  new_links?: number | null;
+}) {
   total.value = data.total;
   counts.value = data.counts;
   handChecks.value = data.hand_checks ?? 0;
+  newLinks.value = data.new_links ?? 0;
 }
 
 /** The counts again, after a change made here: the list stays as it is (no jump to the top) */
@@ -649,6 +681,10 @@ function refreshCounts() {
 
 /** Whether a link changed here still belongs to the list, as the API filters it */
 function stillListed(link: ExternalLink): boolean {
+  if (newOnly.value) {
+    // a review takes it off, so does trusting its site
+    return !link.review && link.host_review !== 'trusted';
+  }
   if (hand.value) {
     return !!link.hand_check_due;
   }
@@ -698,6 +734,13 @@ function search() {
 
 function toggleHand() {
   hand.value = !hand.value;
+  newOnly.value = false;
+  reload();
+}
+
+function toggleNew() {
+  newOnly.value = !newOnly.value;
+  hand.value = false;
   reload();
 }
 
