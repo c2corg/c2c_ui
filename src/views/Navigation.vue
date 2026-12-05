@@ -26,6 +26,7 @@
           :document-type="['waypoint', 'route', 'article', 'book']"
           propose-creation
           show-more-results-link
+          options-as-links
           clear-input-on-toggle
           @update:model-value="go"
         />

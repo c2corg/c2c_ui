@@ -1,0 +1,98 @@
+/* The sheets of the map, from the bottom: a summit tapped in the panorama or the camera view (PeakSheet.vue), a point
+   tapped on a touch screen (MapDocumentSheet.vue). Not scoped: both share it */
+.map-sheet {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  max-width: 30rem;
+  margin: 0 auto;
+  padding: 1rem 1.1rem calc(env(safe-area-inset-bottom) + 1.2rem);
+  border-radius: 16px 16px 0 0;
+  background: var(--app-surface, white);
+  box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.3);
+  color: var(--c2c-text);
+  /* over views that take the pointers and forbid selecting */
+  touch-action: auto;
+  user-select: text;
+}
+
+.map-sheet-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.map-sheet-icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: var(--c2c-white-ter);
+}
+
+.map-sheet-title {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+
+  h2 {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+}
+
+.map-sheet-close {
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: -0.5rem -0.6rem 0 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+
+.map-sheet-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+
+  div {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    padding: 0.6rem;
+    border-radius: 8px;
+    background: var(--c2c-white-ter);
+  }
+
+  dt {
+    font-size: 0.75rem;
+  }
+
+  dd {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+  }
+}
+
+.map-sheet-buttons {
+  display: flex;
+  gap: 0.6rem;
+
+  .button {
+    flex: 1;
+  }
+}

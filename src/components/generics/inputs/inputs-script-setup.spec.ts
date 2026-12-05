@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import dayjs from 'dayjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, nextTick } from 'vue';
-import { createRouter, createWebHistory } from 'vue-router';
+import { createMemoryHistory, createRouter, createWebHistory } from 'vue-router';
 
 import InputAddress from './InputAddress.vue';
 import InputAutocomplete from './InputAutocomplete.vue';
@@ -243,6 +243,55 @@ describe('InputDocument', () => {
     // a route across several ranges shows them all
     expect(options[4].find('.option-area').text()).toBe('Mont-Blanc, Valais W');
     expect(options[4].find('.option-area').attributes('title')).toBe('Mont-Blanc, Valais W');
+  });
+
+  it('with options as links: links to the documents, a plain click picks one, the others are left to the browser', async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', component: { template: '<div />' } },
+        { path: '/routes/:id/:lang?', name: 'route', component: { template: '<div />' } },
+      ],
+    });
+    const properties = globalProperties as unknown as Record<string, Record<string, unknown>>;
+    const wrapper = mount(InputDocument, {
+      props: { documentType: 'route', optionsAsLinks: true },
+      global: {
+        ...global,
+        plugins: [router],
+        config: {
+          globalProperties: {
+            ...properties,
+            $documentUtils: { ...properties.$documentUtils, getDocumentType: () => 'route' },
+          } as never,
+        },
+        stubs: { ...global.stubs, Activities: true },
+      },
+      attachTo: document.body,
+    });
+    await search(wrapper);
+
+    const options = wrapper.findAll('.dropdown-item-option');
+    expect(options.map((option) => [option.element.tagName, option.attributes('href')])).toEqual([
+      ['A', '/routes/1'],
+      ['A', '/routes/2'],
+    ]);
+
+    // the mouse down of a middle click, a Ctrl/Cmd+click: a new tab, by the browser; the dropdown stays
+    await options[0].trigger('mousedown');
+    for (const modifiers of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { button: 1 }]) {
+      const event = new MouseEvent('click', { bubbles: true, cancelable: true, ...modifiers });
+      options[0].element.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+    }
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+
+    // a plain click (or Enter on the link): picked, the page opens it
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    options[1].element.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(true);
+    expect(wrapper.emitted('update:modelValue')).toEqual([[routes[1]]]);
+    wrapper.unmount();
   });
 
   it('closes on a click outside, and can be focused by its parent', async () => {
