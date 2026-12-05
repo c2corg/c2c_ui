@@ -42,3 +42,26 @@ describe('transport.getStopareasForDocuments', () => {
     expect(get).not.toHaveBeenCalled();
   });
 });
+
+describe('transport.isAnyReachable', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('asks the waypoints one after the other, up to the first reachable', async () => {
+    const isReachable = vi
+      .spyOn(transport, 'isReachable')
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    expect(await transport.isAnyReachable([1, 2, 3])).toBe(true);
+    expect(isReachable.mock.calls).toEqual([[1], [2]]);
+  });
+
+  it('is false for no waypoint, or none reachable', async () => {
+    vi.spyOn(transport, 'isReachable').mockResolvedValue(false);
+
+    expect(await transport.isAnyReachable([])).toBe(false);
+    expect(await transport.isAnyReachable([1, 2])).toBe(false);
+  });
+});

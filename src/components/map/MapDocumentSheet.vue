@@ -1,7 +1,7 @@
 <template>
-  <!-- the sheet of a document tapped in the map (DocumentSheet.vue), by type: what the list the map comes from gives is
-       shown at once; the full document then brings the first image, the summary, and for a waypoint the public
-       transport and its routes -->
+  <!-- the sheet of a document tapped in the map (DocumentSheet.vue), by type, with what its page answers first: how
+       hard, how high, is it in condition (the last outings), how to get there (public transport), and for a waypoint
+       which routes start there. The map's data shows at once; the full document (one request) brings the rest -->
   <document-sheet
     class="map-document-sheet"
     :title="title"
@@ -34,12 +34,12 @@
     </template>
 
     <template v-if="hasMeta" #meta>
-      <activities v-if="document.activities" :activities="document.activities" class="is-size-5" />
-      <span
-        v-if="document.orientations && document.orientations.length"
-        :title="$gettext('orientations')"
-        class="document-sheet-orientations"
-      >
+      <activities
+        v-if="document.activities?.length"
+        :activities="document.activities"
+        class="is-size-4 has-text-secondary"
+      />
+      <span v-if="document.orientations?.length" :title="$gettext('orientations')">
         <fa-icon icon="compass" />
         {{ document.orientations.join(', ') }}
       </span>
@@ -48,42 +48,76 @@
         <marker-image-count :image-count="document.img_count" />
         {{ document.img_count }}
       </span>
-      <marker-soft-mobility v-if="document.type === 'o' && document.public_transport" />
-      <span v-if="reachable" class="map-document-sheet-transit" :title="$gettext('Accessible by public transport')">
-        <fa-icon icon="bus" />
+      <span v-if="reachable || (document.type === 'o' && document.public_transport)" class="map-document-sheet-transit">
+        <img src="@/assets/img/boxes/public_transport.svg" alt="" />
+        {{ document.type === 'o' ? $gettext('Soft mobility outing') : $gettext('Accessible by public transport') }}
       </span>
-      <marker-quality v-if="document.quality" :quality="document.quality" />
     </template>
 
-    <section v-if="document.type === 'w'" class="map-document-sheet-routes">
-      <h3 v-if="routes.length">{{ $gettext('Routes') }}</h3>
-      <ul v-if="routes.length">
-        <li v-for="routeDoc of routes" :key="routeDoc.document_id">
-          <router-link
-            :to="{ name: 'route', params: { id: routeDoc.document_id } }"
-            :target="openInNewTab ? '_blank' : undefined"
-            >{{ routeTitle(routeDoc) }}</router-link
-          >
-          <span class="map-document-sheet-route-facts">
+    <!-- the routes that start from a waypoint -->
+    <section v-if="routes.length" class="map-document-sheet-section">
+      <h3>{{ $gettext('Routes') }} · {{ routesTotal }}</h3>
+      <router-link
+        v-for="routeDoc of routes.slice(0, SHOWN)"
+        :key="routeDoc.document_id"
+        :to="{ name: 'route', params: { id: routeDoc.document_id } }"
+        :target="target"
+        class="map-document-sheet-row"
+      >
+        <span class="map-document-sheet-row-icon">
+          <icon-activity v-if="routeDoc.activities?.length" :activity="routeDoc.activities[0]" />
+        </span>
+        <span class="map-document-sheet-row-text">
+          <span class="map-document-sheet-row-title">{{ titleOf(routeDoc) }}</span>
+          <small>
             <document-rating :document="routeDoc" />
-            <span v-if="routeDoc.height_diff_up" :title="$gettext('height_diff_up')">
-              <icon-height-diff-up />
-              {{ routeDoc.height_diff_up }}&nbsp;m
-            </span>
+            <span v-if="routeDoc.height_diff_up"
+              >&ensp;<icon-height-diff-up /> {{ routeDoc.height_diff_up }}&nbsp;m</span
+            >
+          </small>
+        </span>
+      </router-link>
+      <router-link
+        v-if="routesTotal > SHOWN"
+        :to="{ name: 'routes', query: { w: document.document_id } }"
+        :target="target"
+        class="map-document-sheet-all"
+      >
+        {{ $gettext('show all') }} <fa-icon icon="angle-right" />
+      </router-link>
+    </section>
+
+    <!-- is it in condition: the last outings, with the first words of their conditions -->
+    <section v-if="outings.length" class="map-document-sheet-section">
+      <h3>{{ $gettext('Last outings') }} · {{ outingsTotal }}</h3>
+      <router-link
+        v-for="outing of outings.slice(0, SHOWN_OUTINGS)"
+        :key="outing.document_id"
+        :to="{ name: 'outing', params: { id: outing.document_id } }"
+        :target="target"
+        class="map-document-sheet-row"
+      >
+        <span class="map-document-sheet-row-icon"><marker-condition :condition="outing.condition_rating" /></span>
+        <span class="map-document-sheet-row-text">
+          <!-- in the sheet of a route, the outings have its title: who went there instead -->
+          <span v-if="document.type === 'r'" class="map-document-sheet-row-title">
+            {{ $dateUtils.toLocalizedString(outing.date_end, 'll') }}
+            <span v-if="authorOf(outing)" class="map-document-sheet-author">· {{ authorOf(outing) }}</span>
           </span>
-        </li>
-        <li v-if="hasMoreRoutes" class="map-document-sheet-more">
-          <button
-            ref="moreButton"
-            type="button"
-            class="button is-small"
-            :disabled="loadingRoutes"
-            @click="loadRoutes(MORE_ROUTES)"
-          >
-            {{ $gettext('More routes') }}
-          </button>
-        </li>
-      </ul>
+          <span v-else class="map-document-sheet-row-title">{{ titleOf(outing) }}</span>
+          <!-- eslint-disable-next-line vue/no-v-html: sanitized by renderInlineMarkdown -->
+          <small v-if="conditionsOf(outing)" v-html="conditionsOf(outing)" class="map-document-sheet-conditions" />
+        </span>
+        <span v-if="document.type !== 'r'" class="map-document-sheet-row-end">{{ shortDate(outing.date_end) }}</span>
+      </router-link>
+      <router-link
+        v-if="outingsTotal > SHOWN_OUTINGS"
+        :to="{ name: 'outings', query: { [document.type!]: document.document_id } }"
+        :target="target"
+        class="map-document-sheet-all"
+      >
+        {{ $gettext('show all') }} <fa-icon icon="angle-right" />
+      </router-link>
     </section>
 
     <template v-if="$slots.actions" #actions><slot name="actions" /></template>
@@ -91,7 +125,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
 import DocumentSheet, { type SheetTile } from './DocumentSheet.vue';
@@ -101,6 +135,7 @@ import type DocumentService from '@/js/apis/c2c/DocumentService';
 import transportService from '@/js/apis/transport-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import type { Image } from '@/js/image-urls';
+import { renderInlineMarkdown } from '@/js/inline-markdown';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
 const props = defineProps<{
@@ -117,254 +152,279 @@ defineSlots<{ actions?: () => unknown }>();
 const { $gettext, $documentUtils, $dateUtils, $filters, $language } = useGlobalProperties();
 const route = useRoute();
 
-// the routes of a waypoint: the first ones, then more by pages
-const FIRST_ROUTES = 3;
-const MORE_ROUTES = 10;
+// the first routes and outings; the others in their list
+const SHOWN = 3;
+const SHOWN_OUTINGS = 2;
 
 const documentType = computed(() => $documentUtils.getDocumentType(props.document.type));
 const location = computed(() => ({ name: documentType.value, params: { id: props.document.document_id } }));
+const target = computed(() => (props.openInNewTab ? '_blank' : undefined));
 const lang = () => route.params.lang as string | undefined;
 const title = computed(() => $documentUtils.getDocumentTitle(props.document, lang()));
-const routeTitle = (document: C2cDocument) => $documentUtils.getDocumentTitle(document, lang());
+const titleOf = (document: C2cDocument) => $documentUtils.getDocumentTitle(document, lang());
+const shortDate = (date: unknown) => (date ? $dateUtils.toLocalizedString(date as string, 'D MMM YY') : '');
 
 // --- the full document, and what comes of it ---
 
+type Page = { documents: C2cDocument[]; total: number };
 const full = shallowRef<C2cDocument | null>(null);
 const reachable = ref(false);
-const routes = shallowRef<C2cDocument[]>([]);
-const routesTotal = ref<number | null>(null);
-const loadingRoutes = ref(false);
-let fullRequest: AbortController | undefined;
-let routesRequest: AbortController | undefined;
+let request: AbortController | undefined;
 
-const thumbnail = computed(() => (full.value?.associations?.images?.[0] as Image | undefined) ?? null);
+const associations = computed(
+  () => (full.value?.associations ?? {}) as { images?: Image[]; recent_outings?: Page; all_routes?: Page }
+);
+const thumbnail = computed(() => associations.value.images?.[0] ?? null);
 
+// the routes of a waypoint (as its page: no single-pitch crag, unless it is a climbing site)
+const routes = computed(() =>
+  (associations.value.all_routes?.documents ?? []).filter(
+    (routeDoc) => props.document.waypoint_type === 'climbing_outdoor' || routeDoc.climbing_outdoor_type !== 'single'
+  )
+);
+const routesTotal = computed(() => associations.value.all_routes?.total ?? 0);
+const outings = computed(() =>
+  (associations.value.recent_outings?.documents ?? []).filter((outing) => outing.quality !== 'empty')
+);
+const outingsTotal = computed(() => associations.value.recent_outings?.total ?? 0);
+
+const authorOf = (outing: C2cDocument) => (outing.author as { name?: string } | null | undefined)?.name;
+const conditionsOf = (outing: C2cDocument) =>
+  renderInlineMarkdown((outing.locales?.[0] as { conditions?: string | null } | undefined)?.conditions);
+
+// an outing: its conditions, what one reads it for; the others: their summary
 const summary = computed(() => {
-  const locale = $documentUtils.getLocaleSmart(full.value ?? props.document, lang()) as { summary?: string } | null;
-  return locale?.summary ? $filters.stripMarkdown(locale.summary) : '';
+  const locale = $documentUtils.getLocaleSmart(full.value ?? props.document, lang()) as {
+    summary?: string | null;
+    conditions?: string | null;
+  } | null;
+  const text = props.document.type === 'o' ? locale?.conditions || locale?.summary : locale?.summary;
+  return text ? $filters.stripMarkdown(text) : '';
 });
 
-const hasMoreRoutes = computed(() => routesTotal.value !== null && routes.value.length < routesTotal.value);
-
-// the waypoints (the document, or those associated to it) a stop can be near: the access ones
-function accessWaypoints(waypoint: C2cDocument): number[] {
-  if (waypoint.waypoint_type === 'access') return [waypoint.document_id!];
-  const associations = waypoint.associations;
-  return [...(associations?.waypoints ?? []), ...(associations?.waypoint_children ?? [])]
-    .filter((associated) => associated.waypoint_type === 'access')
-    .map((associated) => associated.document_id!);
+// the access waypoints whose stops tell whether public transport goes there: the waypoint, or those of the route
+function accessWaypoints(document: C2cDocument): number[] {
+  if (document.type === 'w') return document.waypoint_type === 'access' ? [document.document_id!] : [];
+  return (document.associations?.waypoints ?? [])
+    .filter((waypoint) => waypoint.waypoint_type === 'access')
+    .map((waypoint) => waypoint.document_id!);
 }
 
-async function checkTransport(waypoint: C2cDocument, signal: AbortSignal) {
-  for (const id of accessWaypoints(waypoint)) {
-    try {
-      if (await transportService.isReachable(id)) {
-        if (!signal.aborted) reachable.value = true;
-        return;
-      }
-    } catch {
-      // the next one
-    }
-    if (signal.aborted) return;
-  }
-}
-
-function loadFull() {
-  const { document } = props;
-  const service = c2c[documentType.value] as DocumentService | undefined;
-  if (!service?.get) return;
-  const request = (fullRequest = new AbortController());
-  service.get(document.document_id!, $language.current, request.signal).then(({ data }) => {
-    // a request for the document tapped before
-    if (request.signal.aborted) return;
-    full.value = data as C2cDocument;
-    if (document.type === 'w') void checkTransport({ ...document, ...full.value }, request.signal);
-  });
-}
-
-function loadRoutes(count: number) {
-  if (loadingRoutes.value) return;
-  const request = (routesRequest ??= new AbortController());
-  loadingRoutes.value = true;
-  (c2c.route as DocumentService)
-    .getAll(
-      { w: props.document.document_id, offset: routes.value.length, limit: count, pl: $language.current },
-      request.signal
-    )
-    .then(({ data }) => {
-      if (request.signal.aborted) return;
-      routes.value = [...routes.value, ...data.documents];
-      routesTotal.value = data.total;
-      loadingRoutes.value = false;
-    })
-    .catch(() => {
-      if (!request.signal.aborted) {
-        // the end of the list: no more tries until the next tap
-        routesTotal.value = routes.value.length;
-        loadingRoutes.value = false;
-      }
-    });
-}
-
-// a new document (another point tapped): the answers of the previous one are dropped
-function reset() {
-  fullRequest?.abort();
-  routesRequest?.abort();
-  routesRequest = undefined;
+async function load() {
+  request?.abort();
   full.value = null;
   reachable.value = false;
-  routes.value = [];
-  routesTotal.value = null;
-  loadingRoutes.value = false;
-  loadFull();
-  if (props.document.type === 'w') loadRoutes(FIRST_ROUTES);
+  const service = c2c[documentType.value] as DocumentService | undefined;
+  if (!service?.get) return;
+  const current = (request = new AbortController());
+  let data: C2cDocument;
+  try {
+    ({ data } = await service.get(props.document.document_id!, $language.current, current.signal));
+  } catch {
+    // what the map gives stays shown
+    return;
+  }
+  // a request for the document tapped before
+  if (current.signal.aborted) return;
+  full.value = data;
+  const ids = accessWaypoints({ ...props.document, ...full.value });
+  if (ids.length && (await transportService.isAnyReachable(ids)) && !current.signal.aborted) reachable.value = true;
 }
 
-watch(() => `${props.document.type}-${props.document.document_id}`, reset, { immediate: true });
-onBeforeUnmount(() => {
-  fullRequest?.abort();
-  routesRequest?.abort();
-});
-
-// the button "More routes" comes into view as the list is scrolled: the next page
-const moreButton = useTemplateRef<HTMLElement>('moreButton');
-let observer: IntersectionObserver | undefined;
-onMounted(() => {
-  if (typeof IntersectionObserver === 'undefined') return;
-  observer = new IntersectionObserver((entries) => {
-    if (entries.some((entry) => entry.isIntersecting) && hasMoreRoutes.value) loadRoutes(MORE_ROUTES);
-  });
-  watch(moreButton, (element, previous) => {
-    if (previous) observer!.unobserve(previous);
-    if (element) observer!.observe(element);
-  });
-  if (moreButton.value) observer.observe(moreButton.value);
-});
-onBeforeUnmount(() => observer?.disconnect());
+watch(() => `${props.document.type}-${props.document.document_id}`, load, { immediate: true });
+onBeforeUnmount(() => request?.abort());
 
 // --- what is shown, by type ---
-
-const area = computed(() => $documentUtils.getSortedAreaList(props.document));
 
 const subtitle = computed(() => {
   const { document } = props;
   const parts: string[] = [];
   if (document.type === 'w') {
     parts.push($filters.uppercaseFirstLetter($gettext(document.waypoint_type!, 'waypoint_types')));
-  } else if (documentType.value) {
+    if (document.elevation) parts.push(`${document.elevation} m`);
+  } else if (document.type !== 'o' && documentType.value) {
     parts.push($filters.uppercaseFirstLetter($gettext(documentType.value)));
   }
   if (document.type === 'o') {
     if (document.date_end) parts.push($dateUtils.toLocalizedString(document.date_end, 'll'));
-    const author = (document.author as { name?: string } | null | undefined)?.name;
-    if (author) parts.push($filters.uppercaseFirstLetter(author));
-  } else if (area.value) {
-    parts.push(area.value);
+    const author = authorOf(document);
+    if (author) parts.push(author);
+  } else {
+    // the range, the most precise area: the others are on the page (an associated document's areas may be bare ids)
+    const area = document.areas?.find((a) => a.area_type === 'range') ?? document.areas?.[0];
+    const name = area ? $documentUtils.getDocumentTitle(area as C2cDocument, lang()) : '';
+    if (name) parts.push(name);
   }
   return parts.join(' · ');
 });
 
-const metres = (value: number | null | undefined) => (value || value === 0 ? `${value} m` : undefined);
+const metres = (value: unknown) => (typeof value === 'number' && value !== 0 ? `${value} m` : undefined);
+const range = (min: unknown, max: unknown, unit = '') =>
+  min && max && min !== max ? `${min}–${max}${unit}` : min || max ? `${min || max}${unit}` : undefined;
 
+// at most 3 facts, the first of what a page of this type starts with; none is shown empty (the altitude of a
+// waypoint is in its subtitle)
 const tiles = computed<SheetTile[]>(() => {
-  const { document } = props;
-  const tile = (key: string, label: string, value: string | undefined): SheetTile[] =>
-    value === undefined ? [] : [{ key, label, value }];
-  switch (document.type) {
+  const d = props.document;
+  const candidates: [string, string, string | undefined][] = [];
+  const ratings: [string, string, string | undefined] = [
+    'ratings',
+    $gettext('ratings'),
+    $documentUtils.hasRating(d) ? '' : undefined,
+  ];
+  switch (d.type) {
     case 'r':
-      return [
-        { key: 'ratings', label: $gettext('ratings') },
-        ...tile('elevation_max', $gettext('elevation_max'), metres(document.elevation_max)),
-        ...tile(
-          'height_diff_up',
-          $gettext('height_diff_up'),
-          document.height_diff_up ? metres(document.height_diff_up) : undefined
-        ),
-      ];
+      candidates.push(
+        ratings,
+        ['height_diff_up', $gettext('height_diff_up'), metres(d.height_diff_up)],
+        ['height_diff_difficulties', $gettext('height_diff_difficulties'), metres(d.height_diff_difficulties)],
+        ['elevation_max', $gettext('elevation_max'), metres(d.elevation_max)],
+        ['durations', $gettext('durations'), range(d.durations?.[0], d.durations?.at(-1), ` ${$gettext('day(s)')}`)]
+      );
+      break;
     case 'o':
-      return [
-        ...tile(
+      candidates.push(
+        [
           'condition',
-          $gettext('condition_rating'),
-          document.condition_rating ? $gettext(document.condition_rating, 'condition_ratings') : undefined
-        ),
-        { key: 'ratings', label: $gettext('ratings') },
-        ...tile(
-          'height_diff_up',
-          $gettext('height_diff_up'),
-          document.height_diff_up ? metres(document.height_diff_up) : undefined
-        ),
-      ];
+          $filters.uppercaseFirstLetter($gettext('conditions')),
+          d.condition_rating ? $gettext(d.condition_rating, 'condition_ratings') : undefined,
+        ],
+        ratings,
+        ['height_diff_up', $gettext('height_diff_up'), metres(d.height_diff_up)],
+        ['elevation_max', $gettext('elevation_max'), metres(d.elevation_max)]
+      );
+      break;
     case 'w':
-      return [
-        ...tile('elevation', $gettext('elevation'), metres(document.elevation)),
-        ...tile(
-          'quality',
-          $gettext('quality'),
-          document.quality ? $gettext(document.quality, 'quality_types') : undefined
-        ),
-      ];
-    default:
-      return [];
+      candidates.push(
+        ['prominence', $gettext('prominence'), metres(d.prominence)],
+        d.capacity_staffed
+          ? ['capacity', $gettext('capacity_staffed'), String(d.capacity_staffed)]
+          : ['capacity', $gettext('capacity'), d.capacity?.toString()],
+        ['climbing_rating', $gettext('climbing rating'), range(d.climbing_rating_min, d.climbing_rating_max)],
+        ['height', $gettext('height'), range(d.height_min, d.height_max, ' m')]
+      );
+      break;
   }
+  return candidates
+    .filter(([, , value]) => value !== undefined)
+    .slice(0, 3)
+    .map(([key, label, value]) => ({ key, label, value }));
 });
 
-// the markers under the tiles (a waypoint shows its quality as a tile)
 const hasMeta = computed(() => {
-  const { document } = props;
+  const d = props.document;
   return (
-    !!document.activities ||
-    !!document.orientations?.length ||
-    !!document.geometry?.has_geom_detail ||
-    !!document.img_count ||
-    !!document.public_transport ||
+    !!d.activities?.length ||
+    !!d.orientations?.length ||
+    !!d.geometry?.has_geom_detail ||
+    !!d.img_count ||
     reachable.value ||
-    (document.type !== 'w' && !!document.quality)
+    (d.type === 'o' && !!d.public_transport)
   );
 });
 </script>
 
 <style scoped>
-.map-document-sheet-routes {
-  h3 {
-    margin: 0 0 0.3rem;
-    font-size: 0.85rem;
-    font-weight: 700;
-  }
+.map-document-sheet-transit {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.1rem 0.6rem 0.1rem 0.15rem;
+  border-radius: 1rem;
+  background: var(--c2c-green);
+  color: white;
+  font-size: 0.8rem;
+  font-weight: 600;
 
-  /* three rows, the others by scrolling */
-  ul {
-    max-height: 7.5rem;
-    margin: 0;
-    padding: 0;
-    overflow-y: auto;
-    list-style: none;
-  }
-
-  li {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0 0.8rem;
-    min-height: 2.5rem;
-    padding: 0.35rem 0;
-    border-bottom: 1px solid var(--c2c-white-ter);
+  img {
+    width: 1.4rem;
+    height: 1.4rem;
+    padding: 0.15rem;
   }
 }
 
-.map-document-sheet-route-facts {
+.map-document-sheet-section {
+  h3 {
+    margin: 0 0 0.2rem;
+    color: var(--c2c-grey);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+}
+
+/* a row per document, a finger high: icon, title (two lines at most) and a line of facts under it, a date at the end */
+.map-document-sheet-row {
   display: flex;
-  gap: 0.8rem;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--c2c-white-ter);
+  color: var(--c2c-text);
+
+  &:hover .map-document-sheet-row-title {
+    color: var(--c2c-link);
+  }
+}
+
+.map-document-sheet-row-icon {
+  flex: none;
+  width: 1.5rem;
+  color: var(--c2c-secondary);
+  font-size: 1.15rem;
+  text-align: center;
+}
+
+.map-document-sheet-row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+
+  small {
+    overflow: hidden;
+    color: var(--c2c-grey-dark);
+    font-size: 0.8rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.map-document-sheet-row-title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.3;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.map-document-sheet-author {
+  font-weight: 400;
+}
+
+.map-document-sheet-conditions :deep(br) {
+  display: none;
+}
+
+.map-document-sheet-row-end {
+  flex: none;
+  color: var(--c2c-grey-dark);
   font-size: 0.85rem;
   white-space: nowrap;
 }
 
-.map-document-sheet-more {
-  justify-content: center;
-}
-
-.map-document-sheet-transit {
-  color: var(--c2c-green);
+.map-document-sheet-all {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.3rem;
+  min-height: 2.5rem;
+  font-size: 0.9rem;
+  font-weight: 600;
 }
 </style>

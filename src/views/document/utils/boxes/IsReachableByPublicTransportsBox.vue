@@ -37,60 +37,12 @@ const accessWaypoints = computed<C2cDocument[]>(() => {
   }
 });
 
-/** Returns true if at least one of the waypoints is served */
-function checkAccessibility() {
-  if (accessWaypoints.value.length === 0) {
-    showAccessibilityInfo.value = false;
-    return;
-  }
-
-  checkWaypointsReachability(accessWaypoints.value);
-}
-
-/** For all waypoints, looks at which ones are served */
-function checkWaypointsReachability(waypoints: C2cDocument[]) {
-  if (!waypoints || waypoints.length === 0) {
-    showAccessibilityInfo.value = false;
-    return;
-  }
-
-  const waypointIds = waypoints.map((wp) => wp.document_id).filter((id): id is number => Boolean(id));
-
-  if (waypointIds.length === 0) {
-    showAccessibilityInfo.value = false;
-    return;
-  }
-
-  checkMultipleWaypointsReachability(waypointIds);
-}
-
-/** Calls the backend service to check if waypoints have associated transports */
-function checkMultipleWaypointsReachability(waypointIds: number[]) {
-  const checkNextWaypoint = (index: number) => {
-    if (index >= waypointIds.length) {
-      showAccessibilityInfo.value = false;
-      return;
-    }
-
-    transportService
-      .isReachable(waypointIds[index])
-      .then((isReachable) => {
-        if (isReachable === true) {
-          showAccessibilityInfo.value = true;
-        } else {
-          checkNextWaypoint(index + 1);
-        }
-      })
-      .catch((error) => {
-        console.error(
-          `Erreur lors de la vérification de l'accessibilité pour le waypoint ${waypointIds[index]} :`,
-          error
-        );
-        checkNextWaypoint(index + 1);
-      });
-  };
-
-  checkNextWaypoint(0);
+/** Whether one of the access waypoints is served (the answer of an older document is dropped) */
+async function checkAccessibility() {
+  const document = props.document;
+  const ids = accessWaypoints.value.map((wp) => wp.document_id).filter((id): id is number => Boolean(id));
+  const reachable = ids.length !== 0 && (await transportService.isAnyReachable(ids));
+  if (document === props.document) showAccessibilityInfo.value = reachable;
 }
 
 watch(() => props.document, checkAccessibility, { deep: true, immediate: true });

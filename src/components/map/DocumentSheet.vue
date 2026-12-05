@@ -81,6 +81,7 @@ function onLinkClick(event: MouseEvent) {
 </script>
 
 <style scoped>
+/* from the bottom of the view, as high as its content up to most of the view: the sheet scrolls, nothing in it does */
 .document-sheet {
   position: absolute;
   right: 0;
@@ -88,19 +89,33 @@ function onLinkClick(event: MouseEvent) {
   left: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
+  gap: 0.75rem;
   max-width: 30rem;
-  max-height: 80%;
+  max-height: min(75vh, calc(100% - 1.5rem));
   margin: 0 auto;
-  padding: 1rem 1.1rem calc(env(safe-area-inset-bottom) + 1.2rem);
+  padding: 1.1rem 1rem calc(env(safe-area-inset-bottom) + 0.9rem);
   overflow-y: auto;
+  overscroll-behavior: contain;
   border-radius: 16px 16px 0 0;
   background: var(--app-surface, white);
-  box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 -2px 20px rgba(0, 0, 0, 0.25);
   color: var(--c2c-text);
   /* over views that take the pointers and forbid selecting */
   touch-action: auto;
   user-select: text;
+
+  /* the handle of a bottom sheet */
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0.4rem;
+    left: 50%;
+    width: 2.5rem;
+    height: 4px;
+    transform: translateX(-50%);
+    border-radius: 2px;
+    background: var(--c2c-grey-lighter);
+  }
 }
 
 .document-sheet.is-opening {
@@ -109,8 +124,8 @@ function onLinkClick(event: MouseEvent) {
 
 .document-sheet-head {
   display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
+  align-items: center;
+  gap: 0.7rem;
 }
 
 .document-sheet-icon {
@@ -118,28 +133,46 @@ function onLinkClick(event: MouseEvent) {
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: 2.5rem;
+  height: 2.5rem;
   border-radius: 50%;
-  background: var(--c2c-white-ter);
+  background: rgba(255, 153, 51, 0.14);
+  color: var(--c2c-secondary);
+  font-size: 1.15rem;
 }
 
 .document-sheet-title {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 0.2rem;
+  gap: 0.1rem;
   min-width: 0;
 
+  /* two lines at most */
   h2 {
+    display: -webkit-box;
     margin: 0;
-    font-size: 1.25rem;
+    overflow: hidden;
+    font-size: 1.1rem;
     font-weight: 700;
+    line-height: 1.3;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
   }
 
   a {
     color: var(--c2c-link, inherit);
   }
+}
+
+/* one line: the type, the range or the date */
+.document-sheet-subtitle {
+  overflow: hidden;
+  color: var(--c2c-grey-dark);
+  font-size: 0.85rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .document-sheet-thumbnail {
@@ -175,39 +208,53 @@ function onLinkClick(event: MouseEvent) {
 }
 
 .document-sheet-close {
-  width: 2.75rem;
-  height: 2.75rem;
-  margin: -0.5rem -0.6rem 0 0;
+  flex: none;
+  align-self: flex-start;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin: -0.4rem -0.5rem 0 -0.3rem;
   border: 0;
   background: none;
-  color: inherit;
+  color: var(--c2c-grey);
   font-size: 1.1rem;
   cursor: pointer;
 }
 
+/* the facts, side by side: the value first, what it is under it */
 .document-sheet-facts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
-  gap: 0.5rem;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   margin: 0;
+  border-radius: 10px;
+  background: var(--c2c-white-ter);
 
   div {
     display: flex;
-    flex-direction: column;
+    flex-direction: column-reverse;
+    justify-content: flex-end;
     gap: 0.1rem;
-    padding: 0.6rem;
-    border-radius: 8px;
-    background: var(--c2c-white-ter);
+    padding: 0.5rem 0.7rem;
+    min-width: 0;
+  }
+
+  div + div {
+    border-left: 1px solid var(--app-surface, white);
   }
 
   dt {
-    font-size: 0.75rem;
+    color: var(--c2c-grey-dark);
+    font-size: 0.72rem;
+    line-height: 1.2;
   }
 
   dd {
     margin: 0;
-    font-size: 1.05rem;
+    overflow: hidden;
+    font-size: 1rem;
     font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 
@@ -215,18 +262,21 @@ function onLinkClick(event: MouseEvent) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.2rem 0.8rem;
+  gap: 0.3rem 0.9rem;
+  color: var(--c2c-grey-darker);
   font-size: 0.9rem;
 }
 
-/* two lines at most */
+/* three lines at most */
 .document-sheet-summary {
   display: -webkit-box;
   margin: 0;
   overflow: hidden;
+  color: var(--c2c-grey-darker);
+  font-size: 0.9rem;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
 }
 
 .document-sheet-buttons {

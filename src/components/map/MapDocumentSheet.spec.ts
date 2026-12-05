@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
 import MapDocumentSheet from './MapDocumentSheet.vue';
@@ -13,6 +13,8 @@ import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 const router = createRouter({
   history: createMemoryHistory(),
   routes: [
+    { path: '/routes', name: 'routes', component: { render: () => null } },
+    { path: '/outings', name: 'outings', component: { render: () => null } },
     { path: '/routes/:id', name: 'route', component: { render: () => null } },
     { path: '/waypoints/:id', name: 'waypoint', component: { render: () => null } },
     { path: '/outings/:id', name: 'outing', component: { render: () => null } },
@@ -28,20 +30,16 @@ const globalProperties = {
   $dateUtils: { toLocalizedString: (date: string) => `on ${date}` },
   $documentUtils: {
     getDocumentType: (type: string) => names[type],
-    getDocumentTitle: (document: { locales?: { title: string }[] }) => document.locales?.[0].title ?? '',
-    getSortedAreaList: (document: { areas?: { title: string }[] }) => document.areas?.[0]?.title ?? '',
+    getDocumentTitle: (document: { locales?: { title: string }[]; title?: string }) =>
+      document.locales?.[0].title ?? document.title ?? '',
     getLocaleSmart: (document: { locales?: unknown[] }) => document.locales?.[0] ?? null,
+    hasRating: (document: { global_rating?: string }) => !!document.global_rating,
   },
 };
 
 const route = (id: number, title: string, extra = {}): C2cDocument =>
   ({ document_id: id, type: 'r', locales: [{ lang: 'fr', title }], ...extra }) as never;
-const waypoint = route(10, 'Mont Blanc du Tacul', {
-  type: 'w',
-  waypoint_type: 'summit',
-  elevation: 4248,
-  quality: 'good',
-});
+const outing = (id: number, title: string, extra = {}) => route(id, title, { type: 'o', ...extra });
 
 const mountSheet = (document: C2cDocument, props = {}) =>
   mount(MapDocumentSheet, {
@@ -50,213 +48,155 @@ const mountSheet = (document: C2cDocument, props = {}) =>
       plugins: [router],
       config: { globalProperties: globalProperties as never },
       stubs: {
-        FaIcon: { props: ['icon'], template: '<i class="fa-stub" :data-icon="icon" />' },
+        FaIcon: true,
         Thumbnail: { template: '<img class="thumbnail-stub" />' },
         IconDocument: true,
         IconWaypointType: true,
+        IconActivity: true,
         IconHeightDiffUp: true,
         DocumentRating: { template: '<span class="rating-stub" />' },
         MarkerCondition: true,
         Activities: true,
         MarkerGpsTrace: true,
         MarkerImageCount: true,
-        MarkerSoftMobility: true,
-        MarkerQuality: true,
       },
     },
   });
 
 const answer = <T>(data: T) => new ApiData(Promise.resolve({ data } as never));
+const stubFull = (full: Record<string, unknown> = {}) => {
+  for (const type of ['route', 'waypoint', 'outing'] as const) {
+    vi.spyOn(c2c[type] as DocumentService, 'get').mockReturnValue(answer(full) as never);
+  }
+};
+const tileLabels = (wrapper: ReturnType<typeof mountSheet>) =>
+  wrapper.findAll('.document-sheet-facts dt').map((dt) => dt.text());
 
-let observed: ((entries: { isIntersecting: boolean }[]) => void) | undefined;
-
-beforeEach(() => {
-  observed = undefined;
-  vi.stubGlobal(
-    'IntersectionObserver',
-    class {
-      constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
-        observed = callback;
-      }
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  );
-});
 afterEach(() => vi.restoreAllMocks());
 
 describe('MapDocumentSheet', () => {
-  const stubServices = (full: Record<string, unknown> = {}) => {
-    vi.spyOn(c2c.route as DocumentService, 'get').mockReturnValue(answer(full) as never);
-    vi.spyOn(c2c.waypoint as DocumentService, 'get').mockReturnValue(answer(full) as never);
-    vi.spyOn(c2c.outing as DocumentService, 'get').mockReturnValue(answer(full) as never);
-  };
-
-  it('shows a route at once: link, tiles, meta', async () => {
-    stubServices();
+  it('shows a route at once: link, subtitle with its range, the tiles it has, meta', () => {
+    stubFull();
     const wrapper = mountSheet(
       route(7, 'Éperon de la Brenva', {
-        elevation_max: 4810,
+        global_rating: 'D',
         height_diff_up: 1142,
+        elevation_max: 4810,
         activities: ['mountain_climbing'],
         orientations: ['SE'],
         quality: 'great',
-        geometry: { has_geom_detail: true },
-        areas: [{ title: 'Massif du Mont-Blanc' }],
+        areas: [
+          { area_type: 'country', title: 'France' },
+          { area_type: 'range', title: 'Massif du Mont-Blanc' },
+        ],
       })
     );
 
     expect(wrapper.find('h2 a').attributes('href')).toBe('/routes/7');
     expect(wrapper.find('.document-sheet-subtitle').text()).toBe('route · Massif du Mont-Blanc');
-    expect(wrapper.findAll('.document-sheet-facts > div').map((tile) => tile.find('dt').text())).toEqual([
-      'ratings',
-      'elevation_max',
-      'height_diff_up',
-    ]);
+    expect(tileLabels(wrapper)).toEqual(['ratings', 'height_diff_up', 'elevation_max']);
     expect(wrapper.find('.rating-stub').exists()).toBe(true);
-    expect(wrapper.text()).toContain('4810 m');
-    expect(wrapper.text()).toContain('1142 m');
     expect(wrapper.find('.document-sheet-meta').text()).toContain('SE');
-    expect(wrapper.find('marker-gps-trace-stub').exists()).toBe(true);
-    expect(wrapper.find('.document-sheet-buttons').exists()).toBe(false);
-    expect(wrapper.find('.document-sheet-thumbnail').exists()).toBe(false);
+    // no quality: what a reader can't act on
+    expect(wrapper.text()).not.toContain('quality');
   });
 
-  it('shows an outing with its condition, date and author', () => {
-    stubServices();
-    const wrapper = mountSheet({
-      document_id: 5,
-      type: 'o',
-      locales: [{ lang: 'fr', title: 'Orpierre' }],
-      condition_rating: 'good',
-      height_diff_up: 160,
-      date_end: '2026-10-12',
-      author: { name: 'les3asup' },
-      img_count: 4,
-    } as never);
+  it('shows no empty tile: no ratings tile for a route without ratings', () => {
+    stubFull();
+    const wrapper = mountSheet(route(7, 'Tour des Cerces', { height_diff_up: 900, durations: ['2', '3'] }));
 
-    expect(wrapper.find('.document-sheet-subtitle').text()).toBe('outing · on 2026-10-12 · les3asup');
-    expect(wrapper.findAll('.document-sheet-facts dt').map((label) => label.text())).toEqual([
-      'condition_rating',
-      'ratings',
-      'height_diff_up',
-    ]);
-    expect(wrapper.find('marker-condition-stub').exists()).toBe(true);
-    expect(wrapper.find('.document-sheet-meta').text()).toContain('4');
+    expect(tileLabels(wrapper)).toEqual(['height_diff_up', 'durations']);
+    expect(wrapper.text()).toContain('2–3 day(s)');
   });
 
-  it('fills in the thumbnail and the summary when the full document comes', async () => {
-    stubServices({
-      locales: [{ lang: 'fr', title: 'Éperon', summary: 'A great classic.' }],
-      associations: { images: [{ document_id: 3, filename: 'a.jpg' }] },
+  it('lists the last outings of a route with the date, author and conditions, and a link to all', async () => {
+    stubFull({
+      associations: {
+        recent_outings: {
+          total: 5,
+          documents: [
+            outing(1, 'Brenva', { date_end: '2026-06-13', author: { name: 'felix' }, condition_rating: 'excellent' }),
+            outing(2, 'Brenva', { date_end: '2026-06-01', quality: 'empty' }),
+            outing(3, 'Brenva', {
+              date_end: '2026-05-20',
+              locales: [{ title: 'Brenva', conditions: '**Bonne** neige' }],
+            }),
+          ],
+        },
+      },
     });
-    const wrapper = mountSheet(route(7, 'Éperon'));
-    expect(wrapper.find('.document-sheet-thumbnail').exists()).toBe(false);
-
+    const wrapper = mountSheet(route(7, 'Brenva'));
     await flushPromises();
-    expect((c2c.route as DocumentService).get).toHaveBeenCalledWith(7, 'fr', expect.any(AbortSignal));
-    expect(wrapper.find('a.document-sheet-thumbnail').attributes('href')).toBe('/routes/7');
-    expect(wrapper.find('.document-sheet-summary').text()).toBe('A great classic.');
+
+    const rows = wrapper.findAll('.map-document-sheet-row');
+    // an empty outing is not one to read
+    expect(rows.map((row) => row.attributes('href'))).toEqual(['/outings/1', '/outings/3']);
+    expect(rows[0].text()).toContain('on 2026-06-13');
+    expect(rows[0].text()).toContain('felix');
+    expect(rows[1].find('.map-document-sheet-conditions').html()).toContain('<strong>Bonne</strong> neige');
+    expect(wrapper.find('.map-document-sheet-all').attributes('href')).toBe('/outings?r=7');
+  });
+
+  it('shows an outing with its conditions tile, date and author, and its conditions as summary', async () => {
+    stubFull({ locales: [{ title: 'Brenva', conditions: 'Neige dure', summary: 'Belle course' }] });
+    const wrapper = mountSheet(
+      outing(3, 'Brenva', {
+        condition_rating: 'good',
+        date_end: '2026-06-13',
+        author: { name: 'felix' },
+        height_diff_up: 1200,
+      })
+    );
+    await flushPromises();
+
+    expect(wrapper.find('.document-sheet-subtitle').text()).toBe('on 2026-06-13 · felix');
+    expect(tileLabels(wrapper)).toEqual(['conditions', 'height_diff_up']);
+    expect(wrapper.find('.document-sheet-summary').text()).toBe('Neige dure');
+  });
+
+  it('shows a waypoint with its altitude in the subtitle, its routes and a link to all of them', async () => {
+    const routes = [1, 2, 3, 4].map((id) => route(id, `Route ${id}`));
+    stubFull({ associations: { all_routes: { total: 12, documents: routes }, images: [{ filename: 'a.jpg' }] } });
+    const wrapper = mountSheet(route(10, 'Refuge', { type: 'w', waypoint_type: 'hut', elevation: 2135 }));
+    await flushPromises();
+
+    expect(wrapper.find('.document-sheet-subtitle').text()).toBe('hut · 2135 m');
+    expect(wrapper.find('.thumbnail-stub').exists()).toBe(true);
+    expect(wrapper.find('.map-document-sheet-section h3').text()).toBe('Routes · 12');
+    expect(wrapper.findAll('.map-document-sheet-row').map((row) => row.attributes('href'))).toEqual([
+      '/routes/1',
+      '/routes/2',
+      '/routes/3',
+    ]);
+    expect(wrapper.find('.map-document-sheet-all').attributes('href')).toBe('/routes?w=10');
+  });
+
+  it('shows the public transport of an access waypoint when it is reachable, and only then', async () => {
+    stubFull();
+    const isAnyReachable = vi.spyOn(transportService, 'isAnyReachable').mockResolvedValue(true);
+    const wrapper = mountSheet(route(10, 'Parking', { type: 'w', waypoint_type: 'access' }));
+    await flushPromises();
+
+    expect(isAnyReachable).toHaveBeenCalledWith([10]);
+    expect(wrapper.find('.map-document-sheet-transit').text()).toContain('Accessible by public transport');
+
+    isAnyReachable.mockResolvedValue(false);
+    await wrapper.setProps({ document: route(11, 'Col', { type: 'w', waypoint_type: 'access' }) });
+    await flushPromises();
+    expect(wrapper.find('.map-document-sheet-transit').exists()).toBe(false);
   });
 
   it('drops the answer of a document tapped before', async () => {
-    let resolveFirst!: (value: unknown) => void;
-    const get = vi
-      .spyOn(c2c.route as DocumentService, 'get')
-      .mockReturnValueOnce(new ApiData(new Promise<never>((resolve) => (resolveFirst = resolve as never))) as never)
-      .mockReturnValueOnce(answer({ associations: { images: [{ document_id: 9 }] } }) as never);
-    const wrapper = mountSheet(route(7, 'First'));
-    await wrapper.setProps({ document: route(8, 'Second') });
+    let resolveFirst: (value: unknown) => void = () => {};
+    vi.spyOn(c2c.route as DocumentService, 'get')
+      .mockReturnValueOnce(new ApiData(new Promise((resolve) => (resolveFirst = resolve)) as never) as never)
+      .mockReturnValueOnce(answer({ locales: [{ title: 'B', summary: 'second' }] }) as never);
+    const wrapper = mountSheet(route(1, 'A'));
+    await wrapper.setProps({ document: route(2, 'B') });
+    await flushPromises();
+    resolveFirst({ data: { locales: [{ title: 'A', summary: 'first' }] } });
     await flushPromises();
 
-    expect(get).toHaveBeenCalledTimes(2);
-    expect((get.mock.calls[0][2] as AbortSignal).aborted).toBe(true);
-    resolveFirst({ data: { associations: { images: [{ document_id: 1 }] } } });
-    await flushPromises();
-    expect(wrapper.find('h2 a').attributes('href')).toBe('/routes/8');
-    expect(wrapper.find('.thumbnail-stub').exists()).toBe(true);
-  });
-
-  describe('a waypoint', () => {
-    const routes = (from: number, count: number) =>
-      Array.from({ length: count }, (_, index) =>
-        route(from + index, `Route ${from + index}`, { height_diff_up: 300 })
-      );
-
-    it('shows its altitude and quality, and its type with its area', async () => {
-      stubServices();
-      vi.spyOn(c2c.route as DocumentService, 'getAll').mockReturnValue(answer({ documents: [], total: 0 }) as never);
-      const wrapper = mountSheet({ ...waypoint, areas: [{ title: 'Massif du Mont-Blanc' }] } as never);
-
-      expect(wrapper.find('.document-sheet-subtitle').text()).toBe('summit · Massif du Mont-Blanc');
-      expect(wrapper.findAll('.document-sheet-facts > div').map((tile) => tile.text())).toEqual([
-        'elevation 4248 m',
-        'quality good',
-      ]);
-    });
-
-    it('lists its routes, 3 first and more when scrolling, as links', async () => {
-      stubServices();
-      const getAll = vi.spyOn(c2c.route as DocumentService, 'getAll');
-      getAll
-        .mockReturnValueOnce(answer({ documents: routes(1, 3), total: 25 }) as never)
-        .mockReturnValueOnce(answer({ documents: routes(4, 10), total: 25 }) as never);
-      const wrapper = mountSheet(waypoint);
-      await flushPromises();
-
-      expect(getAll).toHaveBeenCalledWith({ w: 10, offset: 0, limit: 3, pl: 'fr' }, expect.any(AbortSignal));
-      const links = () => wrapper.findAll('.map-document-sheet-routes li a');
-      expect(links()).toHaveLength(3);
-      expect(links()[0].attributes('href')).toBe('/routes/1');
-      expect(wrapper.find('.map-document-sheet-routes').text()).toMatch(/300\s+m/);
-
-      // the end of the list comes into view
-      observed!([{ isIntersecting: true }]);
-      await flushPromises();
-      expect(getAll).toHaveBeenLastCalledWith({ w: 10, offset: 3, limit: 10, pl: 'fr' }, expect.any(AbortSignal));
-      expect(links()).toHaveLength(13);
-    });
-
-    it('has no more button when the routes are all there', async () => {
-      stubServices();
-      vi.spyOn(c2c.route as DocumentService, 'getAll').mockReturnValue(
-        answer({ documents: routes(1, 2), total: 2 }) as never
-      );
-      const wrapper = mountSheet(waypoint);
-      await flushPromises();
-      expect(wrapper.find('.map-document-sheet-more').exists()).toBe(false);
-    });
-
-    it('shows the public transport icon when an access waypoint is reachable, and only then', async () => {
-      vi.spyOn(c2c.route as DocumentService, 'getAll').mockReturnValue(answer({ documents: [], total: 0 }) as never);
-      const full = {
-        associations: {
-          waypoints: [
-            { document_id: 11, waypoint_type: 'parking' },
-            { document_id: 12, waypoint_type: 'access' },
-          ],
-        },
-      };
-      stubServices(full);
-      const isReachable = vi.spyOn(transportService, 'isReachable').mockResolvedValue(true);
-      const wrapper = mountSheet(waypoint);
-      await flushPromises();
-      expect(isReachable).toHaveBeenCalledWith(12);
-      expect(wrapper.find('.map-document-sheet-transit [data-icon="bus"]').exists()).toBe(true);
-
-      isReachable.mockResolvedValue(false);
-      const other = mountSheet({ ...waypoint, document_id: 13 } as never);
-      await flushPromises();
-      expect(other.find('.map-document-sheet-transit').exists()).toBe(false);
-
-      // an access waypoint is checked itself
-      isReachable.mockClear().mockResolvedValue(true);
-      stubServices({});
-      const access = mountSheet({ ...waypoint, document_id: 14, waypoint_type: 'access' } as never);
-      await flushPromises();
-      expect(isReachable).toHaveBeenCalledWith(14);
-      expect(access.find('.map-document-sheet-transit').exists()).toBe(true);
-    });
+    expect(wrapper.find('.document-sheet-summary').text()).toBe('second');
   });
 });

@@ -48,6 +48,18 @@ class TransportService {
     );
   }
 
+  /** Whether one of the waypoints is accessible by public transport: asked one after the other, up to the first */
+  async isAnyReachable(waypointIds: DocumentId[]): Promise<boolean> {
+    for (const id of waypointIds) {
+      try {
+        if (await this.isReachable(id)) return true;
+      } catch (error) {
+        console.error(`Cannot check whether waypoint ${id} is accessible by public transport`, error);
+      }
+    }
+    return false;
+  }
+
   /** Retrieves stops for multiple waypoints and determines if all are reachable */
   getStopareasForDocuments(documents?: ({ document_id?: DocumentId } | null)[]): Promise<DocumentsStopareas> {
     if (!documents || documents.length === 0) {
