@@ -50,6 +50,15 @@
     <div class="buttons is-centered">
       <button v-if="showDownloadTraceButtons" class="button is-primary is-small" @click="downloadGpx">GPX</button>
       <button v-if="showDownloadTraceButtons" class="button is-primary is-small" @click="downloadKml">KML</button>
+      <!-- the statistics of the track of an outing, on their page (OutingStatisticsView), with the settings of the map -->
+      <router-link
+        v-if="showStatisticsLink"
+        :to="{ name: 'outing-statistics', params: { id: document.document_id }, query: route.query }"
+        class="button is-small"
+      >
+        <fa-icon icon="chart-bar" />
+        <span v-translate>Statistics</span>
+      </router-link>
       <button
         v-if="hasMapLinks"
         class="button is-small"
@@ -109,6 +118,8 @@ const pinnedSide = ref('');
 const fullWindow = computed(() => pinnedSide.value === 'window');
 
 const showElevationProfile = computed(() => documentType.value === 'outing');
+
+const showStatisticsLink = computed(() => documentType.value === 'outing' && !!props.document.geometry?.geom_detail);
 
 const showDownloadTraceButtons = computed(
   () => props.document.geometry && (props.document.geometry.geom_detail || documentType.value === 'waypoint')
@@ -236,6 +247,11 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.buttons .button span + span,
+.buttons .button .fa-icon + span {
+  margin-left: 0.4rem;
+}
+
 .map-container {
   margin-top: 1rem;
   margin-bottom: 1rem;
