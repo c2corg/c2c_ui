@@ -42,12 +42,13 @@
               <!-- if several type are requested, add an header -->
               {{ $filters.uppercaseFirstLetter($gettext(group.type + 's')) }}
             </div>
-            <!-- a link (linkOptions: the search of the top bar): Ctrl, Cmd, middle click and long press open it elsewhere -->
+            <!-- a link (linkOptions: the search of the top bar): Ctrl, Cmd, middle click and long press open it elsewhere;
+                 a plain click picks it, and the parent goes to it (not the link too: one navigation) -->
             <component
-              :is="linkOptions ? RouterLink : 'div'"
+              :is="linkOptions ? 'a' : 'div'"
               v-for="document of group.documents"
               :key="document.document_id"
-              :to="linkOptions ? documentLocation(document) : undefined"
+              :href="linkOptions ? $router.resolve(documentLocation(document)).href : undefined"
               v-on="
                 linkOptions
                   ? { click: (event: MouseEvent) => onOptionClick(event, document) }
@@ -146,7 +147,6 @@
 
 <script setup lang="ts">
 import { type PropType, computed, nextTick, onBeforeUnmount, ref, useTemplateRef } from 'vue';
-import { RouterLink } from 'vue-router';
 
 import { arrayInputProps, baseInputProps } from './input-value';
 
@@ -155,6 +155,7 @@ import { useBackCloses } from '@/js/composables/back-closes';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import constants from '@/js/constants';
 import debounce from '@/js/debounce';
+import { opensInNewTab } from '@/js/new-tab';
 import { shortRating as shortRouteRating } from '@/js/ratings';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { useAppSettingsStore } from '@/stores/app-settings';
@@ -482,12 +483,13 @@ function documentLocation(document: C2cDocument) {
   return { name: $documentUtils.getDocumentType(document.type), params: { id: document.document_id } };
 }
 
-// a plain click picks the document (the parent goes to it); with a modifier or the middle button, the browser opens
-// the link in another tab and the search stays as it is
+// a plain click (or Enter) picks the document, and the parent goes to it: the link is not followed too; with a
+// modifier or the middle button, the browser opens the link in another tab and the search stays as it is
 function onOptionClick(event: MouseEvent, document: C2cDocument) {
-  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) {
+  if (opensInNewTab(event) || event.altKey || event.button !== 0) {
     return;
   }
+  event.preventDefault();
   toggle(document);
 }
 

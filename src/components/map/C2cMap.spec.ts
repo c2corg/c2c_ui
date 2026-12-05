@@ -283,12 +283,15 @@ describe('C2cMap', () => {
       expect(wrapper.find('.document-sheet').classes()).toContain('is-opening');
       await vi.advanceTimersByTimeAsync(500);
       expect(wrapper.find('.document-sheet').classes()).not.toContain('is-opening');
+      // its point stays highlighted while the sheet is open
+      expect(drawn(map).find((f) => f.properties?.key === 'documents:r:2:point')?.properties?.highlight).toBe(true);
 
       // a tap elsewhere closes it
       map.rendered = [];
       click(map, { pointerType: 'touch' });
       await vi.advanceTimersByTimeAsync(250);
       expect(wrapper.find('.document-sheet').exists()).toBe(false);
+      expect(drawn(map).some((f) => f.properties?.highlight)).toBe(false);
       vi.useRealTimers();
       wrapper.unmount();
     });

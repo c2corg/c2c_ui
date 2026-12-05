@@ -904,6 +904,8 @@ let features: DocumentFeature[] = [];
 const featuresByKey = new Map<string, DocumentFeature>();
 // the feature under the pointer (or of the list item hovered), and the stop highlighted by the page
 const hoveredKey = ref<string | null>(null);
+// the feature whose sheet is open (a tap): highlighted until the sheet closes, whatever the hover
+const sheetKey = ref<string | null>(null);
 const stopKey = ref<string | null>(null);
 let labelMarkers: Marker[] = [];
 
@@ -949,7 +951,8 @@ async function renderDocuments() {
   const labels: { label: Label; at: [number, number] }[] = [];
   const geoJson: Feature[] = [];
   for (const feature of features) {
-    const highlight = feature.key === hoveredKey.value || feature.key === stopKey.value;
+    const highlight =
+      feature.key === hoveredKey.value || feature.key === sheetKey.value || feature.key === stopKey.value;
     // a stop is named after its stop area
     const name = feature.key === stopKey.value ? (feature.document.stoparea_name as string) : title(feature.document);
     const { style, label } = featureStyle(feature, name, highlight, {
@@ -1564,9 +1567,11 @@ const sheetDocument = shallowRef<C2cDocument | null>(null);
 const sheetReady = ref(true);
 let sheetTimeout: ReturnType<typeof setTimeout> | undefined;
 
-function openSheet(document: C2cDocument) {
+function openSheet(document: C2cDocument, key: string | null) {
   hideTrackTooltip();
   sheetDocument.value = document;
+  sheetKey.value = key;
+  renderDocuments();
   clearTimeout(sheetTimeout);
   sheetReady.value = false;
   sheetTimeout = setTimeout(() => (sheetReady.value = true), 500);
@@ -1575,7 +1580,10 @@ function openSheet(document: C2cDocument) {
 function closeSheet() {
   clearTimeout(sheetTimeout);
   sheetReady.value = true;
+  if (!sheetDocument.value) return;
   sheetDocument.value = null;
+  sheetKey.value = null;
+  renderDocuments();
 }
 
 // whether a click on this document goes to its page (not a lookup in the page, a stop, the document shown)
@@ -1653,7 +1661,7 @@ function onClick(event: MapMouseEvent) {
       emit('stop-clicked', document.document_id);
     } else if (isNavigable(document as C2cDocument)) {
       // a finger cannot open a link in another tab, nor ask for the menu of the system on a canvas: a sheet of links
-      if (touch) openSheet(document as C2cDocument);
+      if (touch) openSheet(document as C2cDocument, (hit?.properties?.key as string | undefined) ?? null);
       else openDocument(document as C2cDocument, opensInNewTab(event.originalEvent as MouseEvent));
     }
   } else if (hit?.layer.id === 'protection-fill') {
@@ -2520,7 +2528,10 @@ function addMarkers(created: MapLibreMap, markers: Marker3d[]) {
             router.push(to);
           }
         });
-        // the middle button
+        // the middle button: a new tab, not the scrolling cursor
+        element.addEventListener('mousedown', (event) => {
+          if (event.button === 1) event.preventDefault();
+        });
         element.addEventListener('auxclick', (event) => {
           if (event.button === 1) window.open(router.resolve(to).href, '_blank');
         });

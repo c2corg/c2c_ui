@@ -191,7 +191,12 @@ describe('InputDocument', () => {
     await links[0].trigger('click', { ctrlKey: true });
     await links[0].trigger('click', { button: 1 });
     expect(wrapper.emitted('update:modelValue')).toBeUndefined();
-    await links[1].trigger('click');
+    // a plain click picks it, the parent goes there: the link is not followed too (one navigation)
+    const push = vi.spyOn(router, 'push');
+    const plain = new MouseEvent('click', { bubbles: true, cancelable: true });
+    links[1].element.dispatchEvent(plain);
+    expect(plain.defaultPrevented).toBe(true);
+    expect(push).not.toHaveBeenCalled();
     expect(wrapper.emitted('update:modelValue')).toEqual([[routes[1]]]);
   });
 
