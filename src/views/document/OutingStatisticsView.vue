@@ -1,5 +1,6 @@
 <template>
-  <div class="outing-statistics">
+  <!-- on a phone, the page fills the screen: the map on the top, the rest scrolling under it (App.vue) -->
+  <div class="outing-statistics" :class="{ 'fills-window': $screen.isMobile }">
     <html-header :title="title" />
     <loading-notification :promise="promise" />
 
@@ -356,13 +357,58 @@ html[data-theme='dark'] .outing-statistics-map {
   align-items: flex-start;
 }
 
+/* On a phone the page fills the screen (.fills-window): the map on the top, and under it the title and the chart fill
+   the rest of the screen, the buttons and the key figures under them, scrolling: the finger on the chart moves its marker
+   on the map, both in sight */
 @media (--c2c-mobile) {
+  .outing-statistics.fills-window {
+    display: flex;
+    flex-direction: column;
+  }
+
   .outing-statistics-map {
-    height: 40vh;
+    flex: none;
+    height: 40%;
+    min-height: 0;
   }
 
   .outing-statistics-panel {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
     padding: 0.75rem;
+
+    > .title {
+      flex: none;
+      height: 2rem;
+      margin-bottom: 0;
+      line-height: 2rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* the height of the panel, which scrolls, under the title: its padding at the bottom shows only scrolled down */
+    > .statistics-chart {
+      order: 1;
+      flex: none;
+      height: calc(100% - 2rem + 0.75rem);
+      min-height: 160px;
+      --statistics-chart-height: 100%;
+    }
+
+    > .chart-settings {
+      order: 2;
+      flex: none;
+      margin-top: 0.5rem;
+    }
+
+    > .key-figures {
+      order: 3;
+      flex: none;
+    }
   }
 
   /* the 8 key figures in 2 columns of 4 */
