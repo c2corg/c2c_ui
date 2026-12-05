@@ -356,6 +356,35 @@ describe('OutingEditionView', () => {
       await vi.waitFor(() => expect(picker.props('pickedId')).toBe(1));
     });
 
+    it('still fills after several corrections meanwhile, the last one changing nothing; not after another track', async () => {
+      const edition = await open(outing(null));
+      const once = TRACK.replace('[763000,5765000]', '[763000,5765000,1500]');
+      const twice = TRACK.replace('[763000,5765000]', '[763000,5765000,1510]');
+      edition.document().geometry!.geom_detail = TRACK;
+      mapRow(edition).vm.$emit('track', { activity });
+      for (const [from, to] of [
+        [TRACK, once],
+        [once, twice],
+        [twice, twice],
+      ]) {
+        edition.document().geometry!.geom_detail = to;
+        mapRow(edition).vm.$emit('elevation', { from, to });
+      }
+      await vi.dynamicImportSettled();
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(filled(edition.document())).toMatchObject({ date_start: '2026-10-29', activities: ['skitouring'] });
+
+      // another outing: a track replaced meanwhile cancels its filling
+      const other = await open(outing(null));
+      other.document().geometry!.geom_detail = TRACK;
+      mapRow(other).vm.$emit('track', { activity });
+      mapRow(other).vm.$emit('elevation', { from: TRACK, to: once });
+      other.document().geometry!.geom_detail = TRACK.replace('763000', '764000');
+      await vi.dynamicImportSettled();
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(filled(other.document()).activities).toEqual([]);
+    });
+
     it('reads the trace picked in the tracker activities through the map', async () => {
       const edition = await open(outing(null));
       const picker = () => edition.wrapper.findComponent({ name: 'OutingTracePicker' });
