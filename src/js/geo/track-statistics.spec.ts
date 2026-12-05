@@ -181,6 +181,41 @@ describe('detectPauses', () => {
     ];
     expect(detectPauses(positions, [0, 300, 600, 900])).toEqual([{ start: 0, end: 3, duration: 900 }]);
   });
+
+  it('is not a climb up a face, slow and barely moving on the map', () => {
+    // a climbing route: 10 m east and 30 m up every 20 minutes
+    const positions = Array.from({ length: 6 }, (_, i) => [7 + i * 10 * M_LON, 46]);
+    const times = positions.map((_, i) => i * 1200);
+    const elevations = positions.map((_, i) => 1800 + i * 30);
+    expect(detectPauses(positions, times)).toHaveLength(1);
+    expect(detectPauses(positions, times, elevations)).toEqual([]);
+  });
+
+  it('keeps the drift of the elevation at rest', () => {
+    const positions = [
+      [7, 46],
+      [7, 46],
+      [7, 46.0001],
+      [7, 46.0001],
+    ];
+    expect(detectPauses(positions, [0, 600, 1200, 1800], [2000, 2008, 1995, 2010])).toEqual([
+      { start: 0, end: 3, duration: 1800 },
+    ]);
+  });
+
+  it('does not join the stops of a slow climb', () => {
+    // a stop, then 20 m higher another one, right after
+    const positions = [
+      [7, 46],
+      [7, 46],
+      [7, 46],
+      [7, 46],
+    ];
+    expect(detectPauses(positions, [0, 600, 1200, 1800], [2000, 2005, 2025, 2030])).toEqual([
+      { start: 0, end: 1, duration: 600 },
+      { start: 2, end: 3, duration: 600 },
+    ]);
+  });
 });
 
 describe('smoothArray and clampTo90th', () => {

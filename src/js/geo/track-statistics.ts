@@ -10,6 +10,8 @@
 // from each other, and a gap of 5 minutes can be a straight stretch walked at a steady pace. Here a pause is a stretch
 // of the track that stays within PAUSE_RADIUS of its first point for PAUSE_MIN_DURATION or more, whatever the number
 // of points in it: a gap of the recording without moving is one, a gap while moving is not.
+// Nor does it rise or fall by more than PAUSE_HEIGHT: on a climbing route the track barely moves on the map while it
+// goes up the face, a few metres every few minutes, and this is not a pause.
 
 import { toLonLat } from '@/js/geo/projection';
 
@@ -17,6 +19,8 @@ import { toLonLat } from '@/js/geo/projection';
 export const PAUSE_MIN_DURATION = 5 * 60;
 /** During a pause, the track stays this close to where it stopped (metres): the drift of a GPS at rest */
 export const PAUSE_RADIUS = 50;
+/** During a pause, the elevation stays within this of where it stopped (metres): the drift of a GPS at rest */
+export const PAUSE_HEIGHT = 15;
 /** The elevation changes less than this are noise, not a climb nor a descent (metres) */
 export const ELEVATION_THRESHOLD = 10;
 /** The noisy series (slopes, speeds) are averaged over this many points on each side */
@@ -119,20 +123,28 @@ function isMoving(positions: number[][], times: number[], i: number) {
 }
 
 /**
- * The pauses of a track: the stretches that stay within `radius` metres of their first point for `minDuration` seconds
- * or more
+ * The pauses of a track: the stretches that stay within `radius` metres of their first point, and within `height`
+ * metres of its elevation (where both are known), for `minDuration` seconds or more
  */
 export function detectPauses(
   positions: number[][],
   times: number[],
+  elevations: (number | null)[] = [],
   minDuration = PAUSE_MIN_DURATION,
-  radius = PAUSE_RADIUS
+  radius = PAUSE_RADIUS,
+  height = PAUSE_HEIGHT
 ): Pause[] {
+  // the elevations of points a and b, where both are known, are within `height` of each other
+  const level = (a: number, b: number) => {
+    const [ea, eb] = [elevations[a] ?? null, elevations[b] ?? null];
+    return ea === null || eb === null || Math.abs(eb - ea) <= height;
+  };
+  const near = (a: number, b: number) => haversineKm(positions[a], positions[b]) * 1000 <= radius && level(a, b);
   const pauses: Pause[] = [];
   let start = 0;
   while (start < positions.length - 1) {
     let end = start;
-    while (end + 1 < positions.length && haversineKm(positions[start], positions[end + 1]) * 1000 <= radius) {
+    while (end + 1 < positions.length && near(start, end + 1)) {
       end++;
     }
     // the stretch may begin and end walking to and from where the track stopped: these segments are not the pause
@@ -142,8 +154,9 @@ export function detectPauses(
     if (last > first && times[last] - times[first] >= minDuration) {
       [start, end] = [first, last];
       // the track leaves the place at the next point: the time to it is part of the pause only up to where it stopped
+      // one pause with the previous one if it ends here, unless the track went up or down since: a climb, slowly
       const previous = pauses[pauses.length - 1];
-      if (previous && previous.end === start) {
+      if (previous && previous.end === start && level(previous.start, end)) {
         previous.end = end;
         previous.duration = times[end] - times[previous.start];
       } else {
@@ -177,7 +190,7 @@ export function computeProfile(lines: number[][][], smoothingRadius = SMOOTHING_
   const hasTime = n > 1 && coords.every((coord) => coord.length > 3 && coord[3] > 0) && coords[n - 1][3] > coords[0][3];
   const times = coords.map((coord) => (hasTime ? coord[3] : null));
 
-  const pauses = hasTime ? detectPauses(positions, times as number[]) : [];
+  const pauses = hasTime ? detectPauses(positions, times as number[], elevations) : [];
   // the segments (to point i) in a pause
   const paused = new Array<boolean>(n).fill(false);
   for (const pause of pauses) {
