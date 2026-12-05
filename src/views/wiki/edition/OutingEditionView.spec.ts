@@ -340,6 +340,22 @@ describe('OutingEditionView', () => {
       await vi.waitFor(() => expect(api.suggestRoutes).toHaveBeenCalledOnce());
     });
 
+    it('still fills from the tracker activity when its elevations are corrected meanwhile', async () => {
+      const edition = await open(outing(null));
+      const corrected = TRACK.replace('[763000,5765000]', '[763000,5765000,1500]');
+      edition.document().geometry!.geom_detail = TRACK;
+      mapRow(edition).vm.$emit('track', { activity });
+      // corrected while the time zone of the track is looked up
+      edition.document().geometry!.geom_detail = corrected;
+      mapRow(edition).vm.$emit('elevation', { from: TRACK, to: corrected });
+      await vi.dynamicImportSettled();
+      await new Promise((resolve) => setTimeout(resolve));
+
+      expect(filled(edition.document())).toMatchObject({ date_start: '2026-10-29', activities: ['skitouring'] });
+      const picker = edition.wrapper.findComponent({ name: 'OutingTracePicker' });
+      await vi.waitFor(() => expect(picker.props('pickedId')).toBe(1));
+    });
+
     it('reads the trace picked in the tracker activities through the map', async () => {
       const edition = await open(outing(null));
       const picker = () => edition.wrapper.findComponent({ name: 'OutingTracePicker' });
