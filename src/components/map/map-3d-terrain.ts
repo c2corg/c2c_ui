@@ -5,22 +5,25 @@
 
 // a new build goes to a new prefix: only this changes
 const TILES = 'https://media.camptocamp.org/c2corg-dem/tiles/mapterhorn-0.0.13';
+// where ours have none (z11 outside the mountains, z12-z14 outside Europe): Mapterhorn's own tiles, z0-z12 everywhere,
+// finer where a finer source exists (https://mapterhorn.com/faq: free to use, no rate limit, CORS for all)
+const FALLBACK_TILES = 'https://tiles.mapterhorn.com';
+const FALLBACK_MINZOOM = 11;
 
-/** The terrain tile z/x/y, undefined where there is none at this zoom */
+/** The terrain tile z/x/y, ours or else Mapterhorn's; undefined where neither has one at this zoom */
 export async function getTerrainTile(
   z: number,
   x: number,
   y: number,
   signal?: AbortSignal
 ): Promise<ArrayBuffer | undefined> {
-  const response = await fetch(`${TILES}/${z}/${x}/${y}.webp`, { signal });
-  if (response.status === 404) {
-    return undefined;
+  for (const tiles of z >= FALLBACK_MINZOOM ? [TILES, FALLBACK_TILES] : [TILES]) {
+    const response = await fetch(`${tiles}/${z}/${x}/${y}.webp`, { signal });
+    if (response.status === 404) continue;
+    if (!response.ok) throw new Error(`terrain tile ${z}/${x}/${y}: HTTP ${response.status}`);
+    return response.arrayBuffer();
   }
-  if (!response.ok) {
-    throw new Error(`terrain tile ${z}/${x}/${y}: HTTP ${response.status}`);
-  }
-  return response.arrayBuffer();
+  return undefined;
 }
 
 // a tile that does not come within this time: none, as a tile that failed (its parent then), not a wait without end

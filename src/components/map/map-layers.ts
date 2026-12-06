@@ -400,7 +400,7 @@ export const expertSlopesLayer: MapLayer = {
   attribution:
     `Slopes: ${link('https://github.com/eslopemap/eslope', 'eSlope')} palette (CC0), ` +
     link('https://mapterhorn.com/attribution', '© Mapterhorn'),
-  opacity: 0.6,
+  opacity: 0.5,
   in3d: true,
 };
 

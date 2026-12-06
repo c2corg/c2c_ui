@@ -20,9 +20,31 @@ describe('terrain', () => {
     expect(fetch.mock.calls[0][0]).toBe(`${TILES}/12/2125/1459.webp`);
   });
 
-  it('has no tile where the zoom has none (404)', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ status: 404, ok: false }));
+  it("has no tile where the zoom has none (404), ours nor Mapterhorn's", async () => {
+    const fetch = vi.fn().mockResolvedValue({ status: 404, ok: false });
+    vi.stubGlobal('fetch', fetch);
     await expect(getTerrainTile(14, 0, 0)).resolves.toBeUndefined();
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      `${TILES}/14/0/0.webp`,
+      'https://tiles.mapterhorn.com/14/0/0.webp',
+    ]);
+  });
+
+  it("reads Mapterhorn's tile where we have none, from z11 only: ours cover the world below", async () => {
+    const data = new ArrayBuffer(8);
+    const fetch = vi.fn((url: string) =>
+      Promise.resolve(
+        url.startsWith(TILES)
+          ? { status: 404, ok: false }
+          : { status: 200, ok: true, arrayBuffer: () => Promise.resolve(data) }
+      )
+    );
+    vi.stubGlobal('fetch', fetch);
+    await expect(getTerrainTile(13, 4100, 2900)).resolves.toBe(data);
+    expect(fetch).toHaveBeenLastCalledWith('https://tiles.mapterhorn.com/13/4100/2900.webp', { signal: undefined });
+    fetch.mockClear();
+    await expect(getTerrainTile(10, 500, 300)).resolves.toBeUndefined();
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it('gives up a tile that does not come, as one that failed: no wait without end for the terrain', async () => {
@@ -67,11 +89,11 @@ describe('terrain', () => {
   it('keeps the 128 tiles used last, for the heights and the slopes', async () => {
     const fetch = vi.fn().mockResolvedValue({ status: 404, ok: false });
     vi.stubGlobal('fetch', fetch);
-    await expect(terrainBitmap(13, 0, 0)).resolves.toBeNull();
-    await terrainBitmap(13, 0, 0);
+    await expect(terrainBitmap(10, 0, 0)).resolves.toBeNull();
+    await terrainBitmap(10, 0, 0);
     expect(fetch).toHaveBeenCalledTimes(1);
-    for (let x = 1; x <= 128; x++) await terrainBitmap(13, x, 0);
-    await terrainBitmap(13, 0, 0);
+    for (let x = 1; x <= 128; x++) await terrainBitmap(10, x, 0);
+    await terrainBitmap(10, 0, 0);
     expect(fetch).toHaveBeenCalledTimes(130);
   });
 

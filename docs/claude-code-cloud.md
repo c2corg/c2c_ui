@@ -70,6 +70,9 @@ c2corg.github.io
 
 # images of the dev database (also media.camptocamp.org), 3D terrain and public transport tiles (media.camptocamp.org)
 sos-ch-dk-2.exo.io
+# terrain tiles where ours have none (src/components/map/map-3d-terrain.ts); the site, for its docs and FAQ
+tiles.mapterhorn.com
+mapterhorn.com
 
 # place search (photon), emojis of the Markdown
 photon.komoot.io
