@@ -46,7 +46,7 @@ const mountView = async (url: string, isMobile = false) => {
       stubs: {
         MapView: {
           name: 'MapView',
-          props: { documents: Array, forceFilter: Boolean, compactMarkers: Boolean, monochromeMarkers: Boolean },
+          props: { documents: Array, forceFilter: Boolean, markerSize: String, monochromeMarkers: Boolean },
           render: () => null,
         },
       },
@@ -79,7 +79,7 @@ describe('WaypointsMapView', () => {
   it('shows the waypoints of the view from zoom 11 (OpenLayers, 10 of MapLibre), up to 500, with the filters of the link', async () => {
     const { getAll, answers } = mockRequests();
     const { map, zoomTo, hint } = await mountView('/map?bbox=1,2,3,4&wtyp=summit&overlays=outing');
-    expect(map().props()).toMatchObject({ forceFilter: true, compactMarkers: true, monochromeMarkers: false });
+    expect(map().props()).toMatchObject({ forceFilter: true, markerSize: 'small', monochromeMarkers: false });
 
     await zoomTo(9.4);
     expect(getAll).not.toHaveBeenCalled();

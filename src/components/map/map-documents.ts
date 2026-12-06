@@ -244,32 +244,26 @@ export function waypointCategoryLook(document: C2cDocument): { color: string; sv
   return { color: look.color, ...(look.icon ? { svgSrc: iconSvg(look.icon as IconLookup) } : {}) };
 }
 
-// a document icon on a light circle, bigger when highlighted. Compact: smaller, a disc of the colour of the icon with
-// the icon in white on it: it reads on any background and hides less of the map
-const COMPACT_SCALE = 0.63;
-const COMPACT_ICON_RATIO = 0.6;
-function markerStyle(svgSrc: string, color: string, highlight: boolean, compact = false): Style {
+// A document marker: a disc of the colour of its icon, the icon in white on it, bigger when highlighted. It reads on any
+// background and hides little of the map. Its size: a scale of the 15 px radius (20 px highlighted) of the markers of
+// old, small on the map of the waypoints (many of them), bigger elsewhere (a few documents)
+export const MARKER_SCALES = { small: 0.63, medium: 0.8 };
+export type MarkerSize = keyof typeof MARKER_SCALES;
+const MARKER_ICON_RATIO = 0.6;
+function markerStyle(svgSrc: string, color: string, highlight: boolean, scale: number): Style {
   const bus = svgSrc.includes('bus');
   const zIndex = highlight ? 101 : 1;
   const busFill = highlight ? '#4baf50' : '#337ab7';
-  if (compact) {
-    const radius = (highlight ? 20 : 15) * COMPACT_SCALE;
-    return {
-      ...circle(radius, bus ? busFill : color),
-      circleSort: zIndex,
-      icon: svgIcon(svgSrc, 'white', Math.round(2 * radius * COMPACT_ICON_RATIO)),
-      iconSort: zIndex + 1,
-    };
-  }
+  const radius = (highlight ? 20 : 15) * scale;
   return {
-    ...circle(highlight ? 20 : 15, bus ? busFill : 'rgba(255, 255, 255, 0.5)', '#ddd', 2),
+    ...circle(radius, bus ? busFill : color),
     circleSort: zIndex,
-    icon: svgIcon(svgSrc, color, highlight ? 30 : 20),
+    icon: svgIcon(svgSrc, 'white', Math.round(2 * radius * MARKER_ICON_RATIO)),
     iconSort: zIndex + 1,
   };
 }
 
-function pointStyle(document: C2cDocument, highlight: boolean, compact: boolean, monochrome: boolean): Style | null {
+function pointStyle(document: C2cDocument, highlight: boolean, scale: number, monochrome: boolean): Style | null {
   const properties = (document.properties ?? {}) as FeatureProperties;
   const type = document.type as string;
 
@@ -295,20 +289,21 @@ function pointStyle(document: C2cDocument, highlight: boolean, compact: boolean,
   if (icon) {
     if (!monochrome && document.type === 'w') {
       const look = waypointCategoryLook(document);
-      return markerStyle(look.svgSrc ?? icon.svgSrc, look.color, highlight, compact);
+      return markerStyle(look.svgSrc ?? icon.svgSrc, look.color, highlight, scale);
     }
-    return markerStyle(icon.svgSrc, icon.color, highlight, compact);
+    return markerStyle(icon.svgSrc, icon.color, highlight, scale);
   }
   if (type === 'z') {
+    // a stop area: the icon in its colour on a white disc ringed with green
     const color =
       document.public_transportation_rating && document.public_transportation_rating !== 'no service'
         ? '#4baf50'
         : '#F93';
+    const radius = (highlight ? 20 : 15) * scale;
     return {
-      ...markerStyle(getSvgSrcByDocumentType()['z'], color, highlight),
-      circleFill: 'rgba(255, 255, 255, 1)',
-      circleStroke: '#4baf50',
+      ...circle(radius, 'white', '#4baf50', 2),
       circleSort: highlight ? 101 : 50,
+      icon: svgIcon(getSvgSrcByDocumentType()['z'], color, Math.round(2 * radius * MARKER_ICON_RATIO)),
       iconSort: highlight ? 102 : 51,
     };
   }
@@ -413,21 +408,24 @@ export function documentFeatures(document: C2cDocument | null, group: Group, dif
 }
 
 /**
- * How a feature is drawn, and its label when highlighted. Compact: the markers smaller, as discs. Not monochrome: the
- * waypoints in the colour of their category
+ * How a feature is drawn, and its label when highlighted. markerSize: the size of the markers (MARKER_SCALES).
+ * Monochrome: the waypoints all in the colour of the site, not in the one of their category
  */
 export function featureStyle(
   { document, part, geometry, diff }: DocumentFeature,
   title: string,
   highlight: boolean,
-  { compact = false, monochrome = true }: { compact?: boolean; monochrome?: boolean } = {}
+  { markerSize = 'medium', monochrome = false }: { markerSize?: MarkerSize; monochrome?: boolean } = {}
 ): { style: Style | null; label?: Label } {
   if (diff) {
     return { style: diffStyle(diff === 'old') };
   }
   const properties = document.properties as FeatureProperties | null | undefined;
   if (part === 'point') {
-    return { style: pointStyle(document, highlight, compact, monochrome), label: label(title, highlight) };
+    return {
+      style: pointStyle(document, highlight, MARKER_SCALES[markerSize], monochrome),
+      label: label(title, highlight),
+    };
   }
   if (geometry.type === 'Polygon' || geometry.type === 'MultiPolygon') {
     return {

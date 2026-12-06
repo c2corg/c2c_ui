@@ -536,6 +536,7 @@ import {
   getDocumentIcon,
   type Label,
   LINE_CASING_COLOR,
+  type MarkerSize,
   labelAnchor,
   loadIcons,
   toGeoJson,
@@ -644,15 +645,15 @@ const props = defineProps({
     type: Array as PropType<C2cDocument[]>,
     default: null,
   },
-  // the markers of the documents smaller, their icon alone: for many of them
-  compactMarkers: {
-    type: Boolean,
-    default: false,
+  // the size of the markers of the documents (MARKER_SCALES of map-documents): small for many of them
+  markerSize: {
+    type: String as PropType<MarkerSize>,
+    default: 'medium',
   },
-  // off: the waypoints in the colour of their category, not all in the one of the site
+  // on: the waypoints all in the colour of the site, not in the one of their category
   monochromeMarkers: {
     type: Boolean,
-    default: true,
+    default: false,
   },
   showFilterControl: {
     type: Boolean,
@@ -1076,7 +1077,7 @@ async function renderDocuments() {
     // a stop is named after its stop area
     const name = feature.key === stopKey.value ? (feature.document.stoparea_name as string) : title(feature.document);
     const { style, label } = featureStyle(feature, name, highlight, {
-      compact: props.compactMarkers,
+      markerSize: props.markerSize,
       monochrome: props.monochromeMarkers,
     });
     if (style) geoJson.push(toGeoJson(feature, style, highlight));
@@ -3436,7 +3437,7 @@ watch(
 // the choice of the user, to give back when the filter is not forced anymore (the checkbox is hidden meanwhile)
 let filterBeforeForce = filterDocumentsWithMap.value && !props.forceFilter;
 watch(filterDocumentsWithMap, () => sendBoundsToUrl());
-watch(() => props.monochromeMarkers, renderDocuments);
+watch([() => props.monochromeMarkers, () => props.markerSize], renderDocuments);
 watch(
   () => props.forceFilter,
   (force) => {

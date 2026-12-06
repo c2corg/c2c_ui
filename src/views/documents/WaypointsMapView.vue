@@ -11,7 +11,7 @@
       :routes-filters="overlayFilters.route"
       sync-url
       force-filter
-      compact-markers
+      marker-size="small"
       :monochrome-markers="route.query[MONOCHROME_URL_KEY] === 'true'"
       show-center-on-geolocation
       show-recenter-on
