@@ -476,6 +476,142 @@ describe('C2cMap', () => {
     bus.emit('elevation_profile', { action: 'cursor_move', coord: fromLonLat([6.8, 45.9]) });
   });
 
+  describe('the times of the track of an outing', () => {
+    // up 1000 m from a car park at 8:00 (UTC+2) to a summit at 11:00, back at 13:00; a point every 100 m
+    const START = Date.UTC(2026, 7, 14, 6) / 1000;
+    const coordinates = Array.from({ length: 61 }, (_, i) => {
+      const k = i <= 30 ? i : 60 - i;
+      const minutes = i <= 30 ? i * 6 : 180 + (i - 30) * 4;
+      return [...fromLonLat([6.8 + k * 0.0013, 45.9]), 1000 + (k * 1000) / 30, START + minutes * 60];
+    });
+    const outing = {
+      document_id: 5,
+      type: 'o',
+      geometry: { geom: point(6.8, 45.9), geom_detail: JSON.stringify({ type: 'LineString', coordinates }) },
+    };
+    const labels = () =>
+      state.markers
+        .filter((marker) => marker.added && !marker.removed && marker.element?.classList.contains('track-time'))
+        .map((marker) => marker.element!.querySelector('.track-time-label')!.textContent);
+    let timezone: string | undefined;
+    beforeEach(() => {
+      timezone = process.env.TZ;
+      process.env.TZ = 'Europe/Paris';
+    });
+    afterEach(() => {
+      process.env.TZ = timezone;
+      if (timezone === undefined) delete process.env.TZ;
+    });
+
+    it('labels the start and end at the same car park once, and the summit, with their callouts', async () => {
+      const { wrapper } = await mountMap({ documents: [outing] });
+      await vi.waitFor(() => expect(labels()).toEqual(['08:00 · 13:00', '11:00']));
+
+      const summit = state.markers.find((marker) => marker.element?.textContent?.includes('High point'))!.element!;
+      expect(summit.querySelector('.track-time-callout')!.textContent).toBe(
+        'High point11:00 (Duration 3:00)Elevation 2000\u00a0m'
+      );
+      // a click keeps the callout open, until another one
+      summit.click();
+      expect(summit.classList.contains('is-open')).toBe(true);
+      summit.click();
+      expect(summit.classList.contains('is-open')).toBe(false);
+      wrapper.unmount();
+    });
+
+    it('tells the elevation profile the point of a label hovered', async () => {
+      const { wrapper } = await mountMap({ documents: [outing] });
+      await vi.waitFor(() => expect(labels()).toHaveLength(2));
+      const events: unknown[] = [];
+      bus.on('map_track_cursor', (event) => events.push(event));
+
+      const summit = state.markers.find((marker) => marker.element?.textContent?.includes('High point'))!.element!;
+      summit.dispatchEvent(new MouseEvent('mouseenter'));
+      summit.dispatchEvent(new MouseEvent('mouseleave'));
+
+      expect(events).toEqual([
+        { action: 'move', coord: coordinates[30].slice(0, 2), time: START + 180 * 60 },
+        { action: 'end' },
+      ]);
+      bus.all.delete('map_track_cursor');
+      wrapper.unmount();
+    });
+
+    it('tells the elevation profile where the pointer is on the track', async () => {
+      const { wrapper, map } = await mountMap({ documents: [outing] });
+      const events: unknown[] = [];
+      bus.on('map_track_cursor', (event) => events.push(event));
+      const move = () =>
+        map.fire('mousemove', { point: { x: 10, y: 10 }, lngLat: { lng: 6.81, lat: 45.9 }, originalEvent: {} });
+      map.rendered = [
+        {
+          layer: { id: 'documents-stroke' },
+          geometry: { type: 'LineString' },
+          properties: { key: 'documents:o:5:detail' },
+        },
+      ];
+
+      move();
+      map.rendered = [];
+      move();
+
+      expect(events).toEqual([{ action: 'move', coord: fromLonLat([6.81, 45.9]) }, { action: 'end' }]);
+      bus.all.delete('map_track_cursor');
+      wrapper.unmount();
+    });
+
+    it('shows a crosshair on the track of the outing, not to hide its point, and a pointer on what a click opens', async () => {
+      const summit = waypoint(3, 'summit', 6.82);
+      const { wrapper, map } = await mountMap({
+        documents: [{ ...outing, associations: { waypoints: [summit] } }],
+      });
+      const move = () =>
+        map.fire('mousemove', { point: { x: 10, y: 10 }, lngLat: { lng: 6.81, lat: 45.9 }, originalEvent: {} });
+      const cursor = () => wrapper.classes().find((name) => name.startsWith('c2c-map--cursor-')) ?? null;
+
+      map.rendered = [
+        {
+          layer: { id: 'documents-stroke' },
+          geometry: { type: 'LineString' },
+          properties: { key: 'documents:o:5:detail' },
+        },
+      ];
+      move();
+      await flushPromises();
+      expect(cursor()).toBe('c2c-map--cursor-crosshair');
+
+      map.rendered = [
+        { layer: { id: 'waypoints-icon' }, geometry: { type: 'Point' }, properties: { key: 'waypoints:w:3:point' } },
+      ];
+      move();
+      await flushPromises();
+      expect(cursor()).toBe('c2c-map--cursor-pointer');
+
+      map.rendered = [];
+      move();
+      await flushPromises();
+      expect(cursor()).toBeNull();
+      wrapper.unmount();
+    });
+
+    it('labels nothing for a track without times, nor in a list', async () => {
+      const untimed = {
+        ...outing,
+        geometry: {
+          ...outing.geometry,
+          geom_detail: JSON.stringify({ type: 'LineString', coordinates: coordinates.map((c) => c.slice(0, 3)) }),
+        },
+      };
+      const first = await mountMap({ documents: [untimed] });
+      const second = await mountMap({ documents: [outing, { ...outing, document_id: 6 }] });
+      await flushPromises();
+
+      expect(labels()).toEqual([]);
+      first.wrapper.unmount();
+      second.wrapper.unmount();
+    });
+  });
+
   it('shows the density of the Outings overlay, and turns the overlays off when the API does (503)', async () => {
     const heatmap = vi
       .spyOn(c2c, 'getOutingsHeatmap')
