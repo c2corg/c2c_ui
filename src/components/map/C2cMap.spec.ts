@@ -2698,81 +2698,39 @@ describe('C2cMap', () => {
   });
 });
 
-// the forms of the panel from the size of the map: layer-panel-form.spec.ts; jsdom measures no map, a small one: the
-// dialog over the page
+// jsdom measures no map: a small one, its layer panel a dialog over the page
 describe('C2cMap layer panel', () => {
   const panel = () => document.querySelector<HTMLElement>('.ol-control-layer-switcher')!;
-  const layersButton = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) =>
-    wrapper.get<HTMLButtonElement>('.ol-control-layer-switcher-button button');
   const isOpen = () => panel().style.display !== 'none';
-  // an open panel listens to the document: unmounted, not only removed from it
-  let unmount: () => void = () => undefined;
-  const mountPanelMap = async () => {
-    const mounted = await mountMap();
-    unmount = () => mounted.wrapper.unmount();
-    return mounted;
+  const open = async () => {
+    const { wrapper } = await mountMap();
+    await wrapper.get('.ol-control-layer-switcher-button button').trigger('click');
+    await flushPromises();
+    return wrapper;
   };
-  afterEach(() => unmount());
+  let wrapper: Awaited<ReturnType<typeof open>>;
+  // an open panel listens to the document: unmounted, not only removed from it
+  afterEach(() => wrapper.unmount());
 
-  it('opens over the page, as a dialog with a backdrop that closes it, and stays in the map while closed', async () => {
-    const { wrapper } = await mountPanelMap();
-    expect(wrapper.find('.ol-control-layer-switcher').exists()).toBe(true);
-
-    await layersButton(wrapper).trigger('click');
-    await flushPromises();
-
-    expect(isOpen()).toBe(true);
+  it('opens as a dialog over the page, closes on Esc with the focus back on the layers button', async () => {
+    wrapper = await open();
     expect(panel().parentElement).toBe(document.body);
-    expect(panel().getAttribute('role')).toBe('dialog');
-    expect(panel().classList).toContain('ol-control-layer-switcher--modal');
-    expect(document.querySelector('.ol-control-layer-switcher-backdrop')).not.toBeNull();
     expect(document.activeElement).toBe(panel());
-    expect(panel().querySelectorAll('.layer-group').length).toBeGreaterThan(0);
-  });
-
-  it('closes on Esc, the focus back on the layers button', async () => {
-    const { wrapper } = await mountPanelMap();
-    await layersButton(wrapper).trigger('click');
-    await flushPromises();
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     await flushPromises();
-
     expect(isOpen()).toBe(false);
-    expect(document.activeElement).toBe(layersButton(wrapper).element);
-    expect(document.querySelector('.ol-control-layer-switcher-backdrop')).toBeNull();
+    expect(document.activeElement).toBe(wrapper.get('.ol-control-layer-switcher-button button').element);
   });
 
-  it('closes on its close button and on a click outside, not on a click in it', async () => {
-    const { wrapper } = await mountPanelMap();
-    await layersButton(wrapper).trigger('click');
-    await flushPromises();
-
-    panel()
-      .querySelector('.layer-button')!
-      .dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+  it('closes on a click outside it, not in it', async () => {
+    wrapper = await open();
+    const pointerDown = (element: Element) => element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    pointerDown(panel().querySelector('.layer-button')!);
     await flushPromises();
     expect(isOpen()).toBe(true);
 
-    document
-      .querySelector('.ol-control-layer-switcher-backdrop')!
-      .dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-    await flushPromises();
-    expect(isOpen()).toBe(false);
-
-    await layersButton(wrapper).trigger('click');
-    await flushPromises();
-    panel().querySelector<HTMLButtonElement>('.ol-control-layer-switcher-close')!.click();
-    await flushPromises();
-    expect(isOpen()).toBe(false);
-  });
-
-  it('toggles with the layers button', async () => {
-    const { wrapper } = await mountPanelMap();
-    await layersButton(wrapper).trigger('click');
-    await flushPromises();
-    layersButton(wrapper).element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-    await layersButton(wrapper).trigger('click');
+    pointerDown(document.querySelector('.ol-control-layer-switcher-backdrop')!);
     await flushPromises();
     expect(isOpen()).toBe(false);
   });

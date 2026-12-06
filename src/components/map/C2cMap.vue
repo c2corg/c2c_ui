@@ -108,7 +108,6 @@
       <button
         ref="layerSwitcherButton"
         :aria-label="$gettext('Layers', 'Map controls')"
-        :aria-expanded="showLayerSwitcher"
         @click.stop="showLayerSwitcher = !showLayerSwitcher"
       >
         <fa-icon icon="layer-group" />
@@ -180,30 +179,31 @@
       @close="stopFlyover"
     />
 
-    <!-- the layer panel: a drawer in a big map, else a dialog over the page or the whole screen on a phone
-         (layer-panel-form.ts), out of the map box then, unless the map is the full screen -->
-    <!-- its own teleport: a v-if under a teleport moved at the same time fails to patch -->
+    <!-- the layer panel: a drawer in a big map, over the page for a small one (layerPanelForm); the backdrop of the
+         dialog in a teleport of its own, a v-if under a teleport moved at the same time failing to patch -->
     <teleport to="body">
       <div
-        v-if="showLayerSwitcher && layerPanelLayout.form === 'modal' && !isFullscreen"
+        v-if="showLayerSwitcher && layerPanelForm === 'modal'"
         class="ol-control-layer-switcher-backdrop"
-        @click="closeLayerSwitcher"
+        @click="showLayerSwitcher = false"
       />
     </teleport>
-    <teleport to="body" :disabled="!layerPanelTeleported">
+    <teleport to="body" :disabled="!showLayerSwitcher || layerPanelInMap || isFullscreen">
       <div
         v-show="showLayerSwitcher"
         ref="layerSwitcher"
         class="ol-control-layer-switcher"
-        :class="`ol-control-layer-switcher--${layerPanelLayout.form}`"
-        :style="layerPanelStyle"
-        :role="layerPanelIsDrawer ? 'region' : 'dialog'"
-        :aria-modal="layerPanelIsDrawer ? undefined : 'true'"
+        :class="[
+          `ol-control-layer-switcher--${layerPanelForm}`,
+          { 'ol-control-layer-switcher--low': mapSize.height < 450 },
+        ]"
+        :style="{ '--map-right': `${mapRight}px` }"
+        :role="layerPanelInMap ? undefined : 'dialog'"
         :aria-label="$gettext('Layers', 'Map controls')"
         tabindex="-1"
         @click.stop=""
       >
-        <header v-if="!layerPanelIsDrawer" class="ol-control-layer-switcher-title">
+        <header v-if="!layerPanelInMap" class="ol-control-layer-switcher-title">
           {{ $gettext('Layers', 'Map controls') }}
         </header>
         <div class="ol-control-layer-switcher-layers">
@@ -286,9 +286,9 @@
           class="ol-control-layer-switcher-close"
           :title="$gettext('Close')"
           :aria-label="$gettext('Close')"
-          @click.stop="closeLayerSwitcher"
+          @click.stop="showLayerSwitcher = false"
         >
-          <fa-icon :icon="layerPanelCloseIcon" />
+          <fa-icon :icon="layerPanelInMap ? 'chevron-left' : 'xmark'" />
         </button>
       </div>
     </teleport>
@@ -514,7 +514,6 @@ import {
   sortTracks,
   trackHighlightLayers,
 } from './density-overlays';
-import { isDrawer, layerPanelLayout as layoutOfLayerPanel, modalLeft, modalWidth } from './layer-panel-form';
 import {
   addFlightLayers,
   type FlightLayers,
@@ -599,6 +598,7 @@ import { notify, toast } from '@/js/toast';
 import { tracksOverlayEnabled } from '@/js/tracks-overlay';
 import { documentLocation, type C2cDocument } from '@/js/vue-plugins/document-utils';
 import { useOfflineStore } from '@/stores/offline';
+import { PHONE_BREAKPOINT } from '@/stores/screen';
 
 setWorkerUrl(workerUrl);
 registerNoBlankProtocol();
@@ -882,94 +882,52 @@ const offlineStatus = computed(() => {
 
 const showLayerSwitcher = ref(false);
 
-// --- the form of the layer panel (layer-panel-form.ts): from the size of the map, measured by resizeObserver ---
-
+// the form of the layer panel, from the size of the map (resizeObserver): a drawer in a big map, on its left or at its
+// bottom, the layers chosen seen on it; over the page for a small one (a document page), a dialog on the right of the
+// map, the whole screen on a phone (c2corg/c2c_ui#5429)
 const mapSize = ref({ width: 0, height: 0 });
-const viewportSize = ref({ width: window.innerWidth, height: window.innerHeight });
-const onWindowResize = () => {
-  viewportSize.value = { width: window.innerWidth, height: window.innerHeight };
-  if (showLayerSwitcher.value) mapRight.value = rootElementEl.value?.getBoundingClientRect().right ?? 0;
-};
-// the tiles in each section of the panel, as the template shows them: the width of the panel follows them
-const layerPanelSections = computed(() =>
-  [
-    (is3d.value ? baseLayers3d : online.value ? baseLayers : offlineBaseLayers.value).length,
-    shownSlopeButtons.value.length,
-    props.showProtectionAreas && online.value ? 1 : 0,
-    showDensityOverlays.value && !densityUnavailable.value && online.value ? DENSITY_TYPES.length : 0,
-    is3d.value ? 1 : 0,
-  ].filter((tiles) => tiles > 0)
-);
-const layerPanelLayout = computed(() =>
-  layoutOfLayerPanel(mapSize.value, viewportSize.value, layerPanelSections.value)
-);
-const layerPanelIsDrawer = computed(() => isDrawer(layerPanelLayout.value.form));
-// over the page while open, unless the map is the full screen (the page under it is not shown); closed, in the map
-const layerPanelTeleported = computed(
-  () => showLayerSwitcher.value && !layerPanelIsDrawer.value && !isFullscreen.value
-);
-const layerPanelCloseIcon = computed(
-  () =>
-    ({ 'drawer-left': 'chevron-left', 'drawer-bottom': 'chevron-down', modal: 'xmark', fullscreen: 'xmark' })[
-      layerPanelLayout.value.form
-    ]
-);
-// the dialog pushed on the right of the map, where the window allows (layer-panel-form.ts); the left of the map read
-// when the panel opens and when the window is resized
-const mapRight = ref(0);
-const layerPanelStyle = computed(() => {
-  const { form, columns } = layerPanelLayout.value;
-  if (form === 'drawer-left') return { '--layer-columns': columns };
-  if (form === 'modal') {
-    const width = modalWidth(columns!, viewportSize.value);
-    return {
-      left: `${modalLeft({ right: mapRight.value }, width, viewportSize.value)}px`,
-      width: `${width}px`,
-    };
-  }
-  return undefined;
+const layerPanelForm = computed(() => {
+  const { width, height } = mapSize.value;
+  if (Math.min(width, height) >= 300) return width >= height ? 'drawer-left' : 'drawer-bottom';
+  return window.innerWidth < PHONE_BREAKPOINT || window.innerHeight < 500 ? 'fullscreen' : 'modal';
 });
+const layerPanelInMap = computed(() => layerPanelForm.value.startsWith('drawer'));
+// where the dialog goes, on the right of the map
+const mapRight = ref(0);
 const layerSwitcherEl = useTemplateRef<HTMLElement>('layerSwitcher');
 const layerSwitcherButtonEl = useTemplateRef<HTMLElement>('layerSwitcherButton');
 
-function closeLayerSwitcher() {
+// closed by a click outside it (the button and the offline chip toggle it themselves) and by Esc
+function onPointerDownOutsideLayerSwitcher(event: PointerEvent) {
+  const target = event.target as Element;
+  if (layerSwitcherEl.value?.contains(target)) return;
+  if (target.closest?.('.ol-control-layer-switcher-button, .c2c-map-offline-chip')) return;
   showLayerSwitcher.value = false;
 }
-
-// closed by a click outside the panel (the backdrop of the dialog, the page, the other controls of the map); the layers
-// button and the offline chip open and close it themselves
-function onPointerDownOutsideLayerSwitcher(event: PointerEvent) {
-  const target = event.target as Node | null;
-  if (!target || layerSwitcherEl.value?.contains(target)) return;
-  if ((target as Element).closest?.('.ol-control-layer-switcher-button, .c2c-map-offline-chip')) return;
-  closeLayerSwitcher();
-}
-
-function onKeyDownWhileLayerSwitcherOpen(event: KeyboardEvent) {
+function onEscapeLayerSwitcher(event: KeyboardEvent) {
   if (event.key !== 'Escape') return;
-  closeLayerSwitcher();
+  showLayerSwitcher.value = false;
   layerSwitcherButtonEl.value?.focus({ preventScroll: true });
 }
-
 watch(
   showLayerSwitcher,
   (open) => {
-    if (open) {
-      mapRight.value = rootElementEl.value?.getBoundingClientRect().right ?? 0;
-      document.addEventListener('pointerdown', onPointerDownOutsideLayerSwitcher, true);
-      document.addEventListener('keydown', onKeyDownWhileLayerSwitcherOpen);
-      // the focus in the dialog and the full-screen panel, which cover the layers button
-      if (!layerPanelIsDrawer.value) void nextTick(() => layerSwitcherEl.value?.focus({ preventScroll: true }));
-      return;
-    }
     document.removeEventListener('pointerdown', onPointerDownOutsideLayerSwitcher, true);
-    document.removeEventListener('keydown', onKeyDownWhileLayerSwitcherOpen);
-    // before the panel is hidden: the focus back on the layers button when it was in the panel
-    const active = document.activeElement;
-    if (active && layerSwitcherEl.value?.contains(active)) layerSwitcherButtonEl.value?.focus({ preventScroll: true });
+    document.removeEventListener('keydown', onEscapeLayerSwitcher);
+    if (open) {
+      document.addEventListener('pointerdown', onPointerDownOutsideLayerSwitcher, true);
+      document.addEventListener('keydown', onEscapeLayerSwitcher);
+      mapRight.value = rootElementEl.value!.getBoundingClientRect().right;
+      // in the dialog and the full-screen panel, which cover the layers button
+      if (!layerPanelInMap.value) void nextTick(() => layerSwitcherEl.value?.focus({ preventScroll: true }));
+    } else if (layerSwitcherEl.value?.contains(document.activeElement)) {
+      // before the panel is hidden: the focus back on the layers button
+      layerSwitcherButtonEl.value?.focus({ preventScroll: true });
+    }
   },
   { flush: 'pre' }
 );
+
 const isFullscreen = ref(false);
 const bearing = ref(0);
 const attributionCollapsed = ref(true);
@@ -3382,6 +3340,7 @@ const resizeObserver = new ResizeObserver(([entry]) => {
   const size = `${Math.round(entry.contentRect.width)}x${Math.round(entry.contentRect.height)}`;
   bigEnoughForTrackTimes.value = Math.max(entry.contentRect.width, entry.contentRect.height) >= TRACK_TIMES_MIN_SIZE;
   mapSize.value = { width: entry.contentRect.width, height: entry.contentRect.height };
+  mapRight.value = entry.target.getBoundingClientRect().right;
   // the first call is the size at mount: nothing to reset
   // the flyover has its own camera, and the one from before it is restored when it closes
   const flyoverResize = flyoverFrom || performance.now() - flyoverClosedAt < 1000;
@@ -3673,7 +3632,6 @@ onMounted(() => {
   updateEditMapLink();
 
   document.addEventListener('fullscreenchange', onFullscreenChange);
-  window.addEventListener('resize', onWindowResize);
   // scrolling the page past the map does not zoom or pan it; nothing to scroll in full screen
   stopScrollPassthrough = scrollPassthrough(
     mapElementEl.value!,
@@ -3698,10 +3656,7 @@ onBeforeUnmount(() => {
   clearTimeout(tapTimeout);
   clearTimeout(sheetTimeout);
   document.removeEventListener('fullscreenchange', onFullscreenChange);
-  window.removeEventListener('resize', onWindowResize);
   showLayerSwitcher.value = false;
-  document.removeEventListener('pointerdown', onPointerDownOutsideLayerSwitcher, true);
-  document.removeEventListener('keydown', onKeyDownWhileLayerSwitcherOpen);
   stopScrollPassthrough?.();
   stopScrollPassthrough = null;
   bus.off('elevation_profile', onElevationProfile);
@@ -3927,15 +3882,12 @@ defineExpose({
   box-shadow: 0 0 3px rgba(0, 0, 0, 0.5);
 }
 
-/* the layer panel, in one of the forms of layer-panel-form.ts (the sizes there are the ones here): in the map, or over
-   the page (teleported to the body, where the styles of the map do not apply). A column of sections, the tiles of each
-   wrapped in rows: as wide as --layer-columns tiles at most, as high as its sections, scrolled when there is less room */
+/* the layer panel (layerPanelForm): sections of tiles wrapped in rows, as wide as --layer-columns tiles at most, as
+   high as its tiles, scrolled when there is less room; teleported over the page, where the styles of the map don't apply */
 .ol-control-layer-switcher {
-  --layer-tile-gap: 8px;
-  --layer-panel-padding: 10px;
-  --layer-panel-background: rgb(0, 59, 136, 0.8);
-  --layer-panel-close-size: 44px;
   --layer-columns: 4;
+  --layer-panel-width: calc(var(--layer-columns) * 86px + 12px);
+  --layer-panel-background: rgb(0, 59, 136, 0.8);
 
   position: absolute;
   z-index: 4;
@@ -3950,45 +3902,53 @@ defineExpose({
   }
 }
 
-/* in a big map, at the bottom left, where the layers button is: just big enough for its tiles */
 .ol-control-layer-switcher--drawer-left {
   left: 0;
   bottom: 0;
   width: max-content;
-  max-width: calc(
-    var(--layer-columns) * (78px + var(--layer-tile-gap)) - var(--layer-tile-gap) + 2 * var(--layer-panel-padding)
-  );
+  max-width: var(--layer-panel-width);
+
+  /* wider rather than scrolled in a low map (a phone on its side) */
+  &.ol-control-layer-switcher--low {
+    max-width: 70%;
+  }
 }
 
-/* at the bottom of a portrait map, as wide as it, the map visible above it */
 .ol-control-layer-switcher--drawer-bottom {
   left: 0;
   right: 0;
   bottom: 0;
 }
 
-/* over the page, every section seen at once (the width and the left: layerPanelStyle); the page not dimmed under it,
-   the layers chosen seen on the map. The backdrop catches the click that closes it */
+/* the page not dimmed: the layers chosen seen on the map */
 .ol-control-layer-switcher-backdrop {
   position: fixed;
   inset: 0;
   z-index: 1500;
 }
 
+/* on the right of the map, in the window: over the map when there is no room for it */
 .ol-control-layer-switcher--modal {
   --layer-panel-background: rgb(0, 59, 136);
 
   position: fixed;
   z-index: 1500;
   top: 50%;
+  left: clamp(1rem, var(--map-right) + 1rem, 100% - 1rem - var(--layer-panel-width));
   transform: translateY(-50%);
-  /* fixed: a percentage of the window */
+  width: var(--layer-panel-width);
+  max-width: calc(100% - 2rem);
   max-height: calc(100% - 2rem);
   border-radius: 6px;
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.5);
+
+  /* wider rather than scrolled in a low window */
+  @media (max-height: 760px) {
+    --layer-columns: 7;
+  }
 }
 
-/* the whole screen, on a phone: translucent, the map seen under it */
+/* translucent, the map seen under it; 3 columns on a phone */
 .ol-control-layer-switcher--fullscreen {
   --layer-panel-background: rgb(0, 59, 136, 0.55);
 
@@ -3996,28 +3956,30 @@ defineExpose({
   z-index: 1500;
   inset: 0;
 
-  /* the tiles scrolled under the title and the headings blurred */
   .ol-control-layer-switcher-title,
-  .ol-control-layer-switcher-layers header {
+  header {
     backdrop-filter: blur(6px);
+  }
+
+  .ol-control-layer-switcher-layers .layer-group {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    justify-items: center;
   }
 }
 
-/* the title bar of the dialog and of the full-screen panel, out of the scrolled sections */
 .ol-control-layer-switcher-title {
-  flex: none;
-  padding: 0.6em var(--layer-panel-padding);
+  padding: 0.6em 10px;
   font-size: 1.1em;
   font-weight: bold;
   border-bottom: 1px solid rgba(255, 255, 255, 0.3);
 }
 
 .ol-control-layer-switcher-layers {
-  flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;
-  /* room under the tiles for the close button over them */
-  padding: 0 var(--layer-panel-padding) calc(var(--layer-panel-close-size) + 1em);
+  /* room under the tiles for the close button */
+  padding: 0 10px 60px;
 
   header {
     padding: 0.5em 0 0.3em;
@@ -4027,7 +3989,7 @@ defineExpose({
   .layer-group {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--layer-tile-gap);
+    gap: 8px;
   }
 
   :deep(.layer-button) {
@@ -4035,55 +3997,30 @@ defineExpose({
   }
 }
 
-/* the section headings stay in sight while scrolling, the panel opaque under them */
-.ol-control-layer-switcher--modal,
-.ol-control-layer-switcher--fullscreen {
-  .ol-control-layer-switcher-layers header {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    background-color: var(--layer-panel-background);
-  }
-
-  /* the rows of tiles in the middle; the last one from the left, under the others */
-  .layer-group {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, 78px);
-    justify-content: center;
-  }
+/* the headings in sight while scrolling */
+.ol-control-layer-switcher--modal header,
+.ol-control-layer-switcher--fullscreen header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background-color: var(--layer-panel-background);
 }
 
-/* 3 columns on a phone, more on its side */
-.ol-control-layer-switcher--fullscreen .ol-control-layer-switcher-layers .layer-group {
-  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
-  justify-items: center;
-}
-
-/* at the place of the layers button, in every form; big enough for a finger */
+/* at the place of the layers button, big enough for a finger */
 button.ol-control-layer-switcher-close {
   position: absolute;
   left: 0.5em;
   bottom: calc(0.5em + var(--map-inset-bottom, 0px));
   z-index: 2;
-  width: var(--layer-panel-close-size);
-  height: var(--layer-panel-close-size);
-  margin: 0;
+  width: 44px;
+  height: 44px;
   padding: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   font-size: 1.2em;
   color: white;
   background-color: rgb(0, 59, 136);
   border: 2px solid white;
   border-radius: 50%;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
   cursor: pointer;
-
-  &:hover,
-  &:focus-visible {
-    background-color: rgb(0, 79, 176);
-  }
 }
 
 /* the grey map toggle at the right of the Slopes heading */
