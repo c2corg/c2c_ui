@@ -27,6 +27,7 @@
             :placeholder="placeholder || $gettext('Search ...')"
             @input="onFocus"
             @focus="onFocus"
+            @keydown.down="focusFirstOption"
             v-model="searchText"
           />
           <span class="icon is-left">
@@ -41,11 +42,21 @@
               <!-- if several type are requested, add an header -->
               {{ $filters.uppercaseFirstLetter($gettext(group.type + 's')) }}
             </div>
-            <div
+            <!-- a link (linkOptions: the search of the top bar): Ctrl, Cmd, middle click and long press open it elsewhere;
+                 a plain click picks it, and the parent goes to it (not the link too: one navigation) -->
+            <component
+              :is="linkOptions ? 'a' : 'div'"
               v-for="document of group.documents"
               :key="document.document_id"
-              @mousedown="onOptionMousedown($event, document)"
-              class="dropdown-item dropdown-item-option columns is-mobile is-gapless is-vcentered has-cursor-pointer"
+              :href="linkOptions ? $router.resolve(documentLocation(document)).href : undefined"
+              v-on="
+                linkOptions
+                  ? { click: (event: MouseEvent) => onOptionClick(event, document) }
+                  : { mousedown: (event: MouseEvent) => onOptionMousedown(event, document) }
+              "
+              @keydown.down.prevent="focusSibling($event, 1)"
+              @keydown.up.prevent="focusSibling($event, -1)"
+              class="dropdown-item dropdown-item-option dropdown-item-result columns is-mobile is-gapless is-vcentered has-cursor-pointer"
             >
               <div v-if="isSelected(document)" class="column has-text-success is-size-1 is-narrow">
                 <fa-icon icon="check-circle" />
@@ -104,7 +115,7 @@
                 <activities v-else-if="document.activities" :activities="document.activities" />
                 <icon-waypoint-type v-else-if="document.waypoint_type" :waypoint-type="document.waypoint_type" />
               </div>
-            </div>
+            </component>
             <router-link
               v-if="showMoreResultsLink && group.searched"
               :to="{ name: group.type + 's', query: { q: searchText } }"
@@ -144,8 +155,9 @@ import { useBackCloses } from '@/js/composables/back-closes';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import constants from '@/js/constants';
 import debounce from '@/js/debounce';
+import { opensInNewTab } from '@/js/new-tab';
 import { shortRating as shortRouteRating } from '@/js/ratings';
-import type { C2cDocument } from '@/js/vue-plugins/document-utils';
+import { documentLocation, type C2cDocument } from '@/js/vue-plugins/document-utils';
 import { useAppSettingsStore } from '@/stores/app-settings';
 
 type SearchResults = Record<string, { documents: C2cDocument[] } | undefined>;
@@ -195,6 +207,11 @@ const props = defineProps({
   sheetOnPhone: {
     type: Boolean,
     default: true,
+  },
+  // the results are links to the documents (the search of the top bar), not only options to pick
+  linkOptions: {
+    type: Boolean,
+    default: false,
   },
 });
 
@@ -462,6 +479,42 @@ function onOptionMousedown(event: MouseEvent, document: C2cDocument) {
   toggle(document);
 }
 
+// a plain click (or Enter) picks the document, and the parent goes to it: the link is not followed too; with a
+// modifier or the middle button, the browser opens the link in another tab and the search stays as it is
+function onOptionClick(event: MouseEvent, document: C2cDocument) {
+  if (opensInNewTab(event) || event.altKey || event.button !== 0) {
+    return;
+  }
+  event.preventDefault();
+  toggle(document);
+}
+
+// the keyboard: Down from the input to the first result, then Up and Down between the results, not the creation links
+// (Enter picks it)
+function options(): HTMLElement[] {
+  return [...(rootElement.value?.querySelectorAll<HTMLElement>('.dropdown-item-result') ?? [])];
+}
+
+function focusFirstOption(event: KeyboardEvent) {
+  if (!props.linkOptions) return;
+  const first = options()[0];
+  if (first) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
+function focusSibling(event: KeyboardEvent, step: number) {
+  if (!props.linkOptions) return;
+  const all = options();
+  const index = all.indexOf(event.currentTarget as HTMLElement) + step;
+  if (index < 0) {
+    input.value?.focus();
+  } else {
+    all[index]?.focus();
+  }
+}
+
 window.addEventListener('click', onWindowClick);
 
 onBeforeUnmount(() => {
@@ -480,8 +533,13 @@ defineExpose({ focus });
   padding: 0.2rem 1rem; /* 0.375rem 1rem */
 }
 
-div.dropdown-item-option:hover {
+.dropdown-item-option:hover {
   background: var(--c2c-grey-lightest); /* TODO variables */
+}
+
+/* the results that are links keep the text colour of the others */
+a.dropdown-item-option {
+  color: inherit;
 }
 
 .input-container {

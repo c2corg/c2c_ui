@@ -25,6 +25,7 @@
           :class="{ 'is-hidden-mobile': hideSearchInput }"
           :document-type="['waypoint', 'route', 'article', 'book']"
           propose-creation
+          link-options
           show-more-results-link
           clear-input-on-toggle
           @update:model-value="go"

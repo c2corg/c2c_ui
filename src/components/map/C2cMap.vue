@@ -8,7 +8,13 @@
       'c2c-map--flyover-window': flyoverWindow || panoramaWindow,
     }"
   >
-    <div ref="mapElement" class="c2c-map-canvas" @click="showLayerSwitcher = false" />
+    <div
+      ref="mapElement"
+      class="c2c-map-canvas"
+      @click="showLayerSwitcher = false"
+      @mousedown="onMiddleMouseDown"
+      @auxclick="onAuxClick"
+    />
 
     <!-- the map moved away from the position followed: a line from the centre to it, and how far it is -->
     <template v-if="positionLine">
@@ -378,6 +384,17 @@
       </ul>
     </div>
 
+    <!-- the document tapped, on a touch screen: what it is, its first image, links to its page -->
+    <map-document-sheet
+      v-if="sheetDocument"
+      :key="`${sheetDocument.type}-${sheetDocument.document_id}`"
+      :document="sheetDocument"
+      :open-in-new-tab="openInNewTab"
+      :opening="!sheetReady"
+      @close="closeSheet"
+      @open="closeSheet"
+    />
+
     <biodiv-information v-if="protectionAreasVisible" ref="biodivWindow" :data="biodivData" />
 
     <swiss-protection-area-information
@@ -420,11 +437,12 @@ import {
   useTemplateRef,
   watch,
 } from 'vue';
-import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router';
+import { useRoute, useRouter, type LocationQueryRaw, type RouteLocationRaw } from 'vue-router';
 
 import './map-controls.css';
 import BiodivInformation from './BiodivInformation.vue';
 import LayerButton from './LayerButton.vue';
+import MapDocumentSheet from './MapDocumentSheet.vue';
 import SwissProtectionAreaInformation from './SwissProtectionAreaInformation.vue';
 import {
   DENSITY_FETCH_DEBOUNCE,
@@ -505,10 +523,11 @@ import {
 } from '@/js/geo/projection';
 import { positionError } from '@/js/geolocation';
 import { formatDistance } from '@/js/length-format';
+import { opensInNewTab } from '@/js/new-tab';
 import { replaceRoute } from '@/js/replace-route';
 import { notify, toast } from '@/js/toast';
 import { tracksOverlayEnabled } from '@/js/tracks-overlay';
-import type { C2cDocument } from '@/js/vue-plugins/document-utils';
+import { documentLocation, type C2cDocument } from '@/js/vue-plugins/document-utils';
 import { useOfflineStore } from '@/stores/offline';
 
 setWorkerUrl(workerUrl);
@@ -885,6 +904,8 @@ let features: DocumentFeature[] = [];
 const featuresByKey = new Map<string, DocumentFeature>();
 // the feature under the pointer (or of the list item hovered), and the stop highlighted by the page
 const hoveredKey = ref<string | null>(null);
+// the feature whose sheet is open (a tap): highlighted until the sheet closes, whatever the hover
+const sheetKey = ref<string | null>(null);
 const stopKey = ref<string | null>(null);
 let labelMarkers: Marker[] = [];
 
@@ -930,7 +951,8 @@ async function renderDocuments() {
   const labels: { label: Label; at: [number, number] }[] = [];
   const geoJson: Feature[] = [];
   for (const feature of features) {
-    const highlight = feature.key === hoveredKey.value || feature.key === stopKey.value;
+    const highlight =
+      feature.key === hoveredKey.value || feature.key === sheetKey.value || feature.key === stopKey.value;
     // a stop is named after its stop area
     const name = feature.key === stopKey.value ? (feature.document.stoparea_name as string) : title(feature.document);
     const { style, label } = featureStyle(feature, name, highlight, {
@@ -1529,12 +1551,81 @@ function onPointerOut() {
   hideTrackTooltip();
 }
 
+function openTab(location: RouteLocationRaw) {
+  window.open(window.location.origin + router.resolve(location).href, '_blank');
+}
+
 function openDocument(document: C2cDocument, newTab: boolean) {
-  const location = { name: $documentUtils.getDocumentType(document.type), params: { id: document.document_id } };
+  const location = documentLocation(document);
   if (newTab || props.openInNewTab) {
-    window.open(window.location.origin + router.resolve(location).href, '_blank');
+    openTab(location);
   } else {
     router.push(location);
+  }
+}
+
+// --- the sheet of a document, on a touch screen ---
+
+const sheetDocument = shallowRef<C2cDocument | null>(null);
+// false just after a tap opened the sheet: the click that follows it would land on its links
+const sheetReady = ref(true);
+let sheetTimeout: ReturnType<typeof setTimeout> | undefined;
+
+function openSheet(document: C2cDocument, key: string | null) {
+  hideTrackTooltip();
+  sheetDocument.value = document;
+  sheetKey.value = key;
+  renderDocuments();
+  clearTimeout(sheetTimeout);
+  sheetReady.value = false;
+  sheetTimeout = setTimeout(() => (sheetReady.value = true), 500);
+}
+
+function closeSheet() {
+  clearTimeout(sheetTimeout);
+  sheetReady.value = true;
+  if (!sheetDocument.value) return;
+  sheetDocument.value = null;
+  sheetKey.value = null;
+  renderDocuments();
+}
+
+// whether a click on this document goes to its page (not a lookup in the page, a stop, the document shown)
+function isNavigable(document: C2cDocument) {
+  const properties = document.properties as { nonInteractive?: boolean } | undefined;
+  return (
+    !properties?.nonInteractive &&
+    (document.type as string) !== 'z' &&
+    document.type !== 's' &&
+    !(props.documents?.length === 1 && document.document_id === props.documents[0].document_id)
+  );
+}
+
+// what is at a point: a marker, else the tracks there (a track is thin: next to it counts), else another layer
+function pickAt(point: { x: number; y: number }, tolerance: number, otherLayerIds: string[] = []) {
+  const hits = hitsAt(point, tolerance, [...hoverableLayerIds, ...trackLayerIds, ...otherLayerIds]);
+  const documentHit = hits.find((hit) => hoverableLayerIds.includes(hit.layer.id));
+  const clickedTracks = documentHit?.geometry.type === 'Point' ? [] : tracksIn(hits);
+  const hit = clickedTracks.length ? null : hits.find((h) => !trackLayerIds.includes(h.layer.id));
+  // the most recent track, else the marker
+  const document =
+    clickedTracks[0]?.document ?? (hit ? featuresByKey.get(hit.properties?.key as string)?.document : undefined);
+  return { clickedTracks, hit, document };
+}
+
+// the middle button does not click: it opens the document under it in another tab, as a link
+function onMiddleMouseDown(event: MouseEvent) {
+  // no scrolling cursor
+  if (event.button === 1 && event.target instanceof HTMLCanvasElement) event.preventDefault();
+}
+
+function onAuxClick(event: MouseEvent) {
+  if (event.button !== 1 || is3d.value || !map || !(event.target instanceof HTMLCanvasElement)) return;
+  const rect = event.target.getBoundingClientRect();
+  const { document } = pickAt({ x: event.clientX - rect.left, y: event.clientY - rect.top }, HIT_TOLERANCE);
+  if (document && isNavigable(document as C2cDocument)) {
+    event.preventDefault();
+    openDocument(document as C2cDocument, true);
   }
 }
 
@@ -1542,24 +1633,17 @@ function onClick(event: MapMouseEvent) {
   if (is3d.value) return;
   // a lookup of the most recent documents, still running, is for an older click
   recentRequest?.abort();
+  closeSheet();
   const touch = isTouch(event);
-  const hits = hitsAt(event.point, touch ? TOUCH_HIT_TOLERANCE : HIT_TOLERANCE, [
-    ...hoverableLayerIds,
-    ...trackLayerIds,
+  const { clickedTracks, hit, document } = pickAt(event.point, touch ? TOUCH_HIT_TOLERANCE : HIT_TOLERANCE, [
     'protection-fill',
   ]);
-  const documentHit = hits.find((hit) => hoverableLayerIds.includes(hit.layer.id));
-  const clickedTracks = documentHit?.geometry.type === 'Point' ? [] : tracksIn(hits);
   // several tracks under the click, or one under a finger: choose one, or see what it is
   if (clickedTracks.length > 1 || (clickedTracks.length === 1 && touch)) {
     openTrackPanel(clickedTracks, touch);
     return;
   }
   closeTrackPanel();
-  // a track is thin: clicking next to it counts
-  const hit = clickedTracks.length ? null : hits.find((h) => !trackLayerIds.includes(h.layer.id));
-  const document =
-    clickedTracks[0]?.document ?? (hit ? featuresByKey.get(hit.properties?.key as string)?.document : undefined);
 
   if (document) {
     const properties = document.properties as { nonInteractive?: boolean } | undefined;
@@ -1571,8 +1655,10 @@ function onClick(event: MapMouseEvent) {
       emit('waypoint-clicked', document);
     } else if (document.type === 's') {
       emit('stop-clicked', document.document_id);
-    } else if (!(props.documents?.length === 1 && document.document_id === props.documents[0].document_id)) {
-      openDocument(document as C2cDocument, (event.originalEvent as MouseEvent).ctrlKey);
+    } else if (isNavigable(document as C2cDocument)) {
+      // a finger cannot open a link in another tab, nor ask for the menu of the system on a canvas: a sheet of links
+      if (touch) openSheet(document as C2cDocument, (hit?.properties?.key as string | undefined) ?? null);
+      else openDocument(document as C2cDocument, opensInNewTab(event.originalEvent as MouseEvent));
     }
   } else if (hit?.layer.id === 'protection-fill') {
     biodivData.value = JSON.parse(hit.properties.biodivData as string);
@@ -1798,6 +1884,7 @@ let trackPanelTimeout: ReturnType<typeof setTimeout> | undefined;
 let recentRequest: AbortController | undefined;
 
 function openTrackPanel(entries: TrackEntry[], touch: boolean) {
+  closeSheet();
   trackPanelEntries.value = entries;
   trackPanelTruncated.value = false;
   trackPanelCount.value = null;
@@ -2385,9 +2472,7 @@ function marker3d(feature: DocumentFeature, interactive: boolean): Marker3d | nu
     lonLat: (feature.geometry as Point).coordinates as [number, number],
     title: title(document),
     ...icon,
-    to: interactive
-      ? { name: $documentUtils.getDocumentType(document.type), params: { id: document.document_id } }
-      : null,
+    to: interactive ? documentLocation(document) : null,
   };
 }
 
@@ -2431,11 +2516,20 @@ function addMarkers(created: MapLibreMap, markers: Marker3d[]) {
       if (marker.to) {
         const to = marker.to;
         element.addEventListener('click', (event) => {
-          if (event.ctrlKey || event.metaKey) {
-            window.open(router.resolve(to).href, '_blank');
+          if (opensInNewTab(event)) {
+            openTab(to);
           } else {
             router.push(to);
           }
+        });
+        // the middle button: a new tab, not the scrolling cursor
+        element.addEventListener('mousedown', (event) => {
+          if (event.button === 1) event.preventDefault();
+        });
+        element.addEventListener('auxclick', (event) => {
+          if (event.button !== 1) return;
+          event.preventDefault();
+          openTab(to);
         });
       }
       return new Marker({ element, anchor: 'bottom', subpixelPositioning: true })
@@ -2544,6 +2638,7 @@ function open3d() {
     orthoLayerAt((bounds3d[0] + bounds3d[2]) / 2, (bounds3d[1] + bounds3d[3]) / 2) ??
     worldLayer
   ).title;
+  closeSheet();
   is3d.value = true;
   setHoveredKey(null);
   closeTrackPanel();
@@ -3280,6 +3375,7 @@ onBeforeUnmount(() => {
   resizeObserver.disconnect();
   clearTimeout(resizeTimer);
   clearTimeout(tapTimeout);
+  clearTimeout(sheetTimeout);
   document.removeEventListener('fullscreenchange', onFullscreenChange);
   stopScrollPassthrough?.();
   stopScrollPassthrough = null;
@@ -3781,6 +3877,10 @@ defineExpose({
   .ol-track-panel li {
     min-height: 44px;
   }
+}
+
+.c2c-map > .map-document-sheet {
+  z-index: 3;
 }
 
 .ol-track-panel.is-opening {

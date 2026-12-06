@@ -9,8 +9,9 @@ export default class DocumentService {
     private documentType: string
   ) {}
 
-  getAll(params?: Params) {
-    return this.api.getValidated('/' + this.documentType + 's', documentsPage, { params });
+  // `signal` cancels the request (a page showing the latest answer only)
+  getAll(params?: Params, signal?: AbortSignal) {
+    return this.api.getValidated('/' + this.documentType + 's', documentsPage, { params, signal });
   }
 
   fullDownload(params: Params, limit?: number, onProgress?: (loaded: number, total: number) => void) {
@@ -74,9 +75,10 @@ export default class DocumentService {
     return z.union([fullDocuments[this.documentType] ?? document, redirection]) as unknown as typeof document;
   }
 
-  get(id: DocumentId, lang?: string) {
+  get(id: DocumentId, lang?: string, signal?: AbortSignal) {
     return this.api.getValidated('/' + this.documentType + 's/' + id, this.documentSchema, {
       params: { l: this.api.getApiLang(lang) },
+      signal,
     });
   }
 

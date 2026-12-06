@@ -107,6 +107,12 @@ export type CookedDocument = C2cDocument & { cooked: Locale };
 
 export type DocumentUtils = ReturnType<typeof createDocumentUtils>;
 
+/** The route of a document's page, in the language of the current page */
+export const documentLocation = (document: Pick<C2cDocument, 'type' | 'document_id'>) => ({
+  name: constants.letterToDocumentType[document.type ?? ''],
+  params: { id: document.document_id },
+});
+
 declare module 'vue' {
   interface ComponentCustomProperties {
     $documentUtils: DocumentUtils;

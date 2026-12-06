@@ -8,6 +8,7 @@ import C2cMap from './C2cMap.vue';
 import { type FakeMap, resetMocks, state } from './maplibre-mock';
 import { mountMap as mount } from './test-utils';
 
+import { ApiData } from '@/js/apis/BaseApi';
 import biodivSportsService from '@/js/apis/biodivsports-service';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
@@ -225,6 +226,73 @@ describe('C2cMap', () => {
 
       expect(push).toHaveBeenCalledWith({ name: 'route', params: { id: 2 } });
       expect(open).toHaveBeenCalledWith(expect.stringMatching(/\/routes\/2$/), '_blank');
+      wrapper.unmount();
+    });
+
+    it('opens a new tab with Cmd or Shift too, not with Alt', async () => {
+      const { wrapper, map } = await mountMap({ documents: [route, { ...route, document_id: 2 }] });
+      const push = vi.spyOn(wrapper.vm.$router, 'push');
+      const open = vi.spyOn(window, 'open').mockReturnValue(null);
+      map.rendered = [
+        { layer: { id: 'documents-icon' }, geometry: { type: 'Point' }, properties: { key: 'documents:r:2:point' } },
+      ];
+
+      click(map, { metaKey: true });
+      click(map, { shiftKey: true });
+      expect(open).toHaveBeenCalledTimes(2);
+      click(map, { altKey: true });
+      expect(push).toHaveBeenCalledTimes(1);
+      wrapper.unmount();
+    });
+
+    it('opens a new tab on a middle click on the canvas, not on the controls', async () => {
+      const { wrapper, map } = await mountMap({ documents: [route, { ...route, document_id: 2 }] });
+      const push = vi.spyOn(wrapper.vm.$router, 'push');
+      const open = vi.spyOn(window, 'open').mockReturnValue(null);
+      map.rendered = [
+        { layer: { id: 'documents-icon' }, geometry: { type: 'Point' }, properties: { key: 'documents:r:2:point' } },
+      ];
+      const canvas = document.createElement('canvas');
+      wrapper.find('.c2c-map-canvas').element.append(canvas);
+      const auxclick = (target: Element, button: number) =>
+        target.dispatchEvent(new MouseEvent('auxclick', { button, bubbles: true, cancelable: true }));
+
+      auxclick(wrapper.find('.c2c-map-canvas').element, 1);
+      auxclick(canvas, 2);
+      expect(open).not.toHaveBeenCalled();
+      expect(auxclick(canvas, 1)).toBe(false);
+      expect(open).toHaveBeenCalledWith(expect.stringMatching(/\/routes\/2$/), '_blank');
+      expect(push).not.toHaveBeenCalled();
+      wrapper.unmount();
+    });
+
+    it('opens the document sheet on a tap, not the page, and ignores the click that follows', async () => {
+      vi.useFakeTimers();
+      const { wrapper, map } = await mountMap({ documents: [route, { ...route, document_id: 2 }] });
+      const push = vi.spyOn(wrapper.vm.$router, 'push');
+      vi.spyOn(c2c.route as DocumentService, 'get').mockReturnValue(new ApiData(new Promise(() => {})));
+      map.rendered = [
+        { layer: { id: 'documents-icon' }, geometry: { type: 'Point' }, properties: { key: 'documents:r:2:point' } },
+      ];
+
+      click(map, { pointerType: 'touch' });
+      await vi.advanceTimersByTimeAsync(250);
+
+      expect(push).not.toHaveBeenCalled();
+      expect(wrapper.find('.document-sheet').exists()).toBe(true);
+      expect(wrapper.find('.document-sheet').classes()).toContain('is-opening');
+      await vi.advanceTimersByTimeAsync(500);
+      expect(wrapper.find('.document-sheet').classes()).not.toContain('is-opening');
+      // its point stays highlighted while the sheet is open
+      expect(drawn(map).find((f) => f.properties?.key === 'documents:r:2:point')?.properties?.highlight).toBe(true);
+
+      // a tap elsewhere closes it
+      map.rendered = [];
+      click(map, { pointerType: 'touch' });
+      await vi.advanceTimersByTimeAsync(250);
+      expect(wrapper.find('.document-sheet').exists()).toBe(false);
+      expect(drawn(map).some((f) => f.properties?.highlight)).toBe(false);
+      vi.useRealTimers();
       wrapper.unmount();
     });
   });
