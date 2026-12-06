@@ -62,15 +62,20 @@ describe('CameraView', () => {
     await flushPromises();
     await wrapper.find('.camera-view-close').trigger('click');
     expect(wrapper.emitted('close')).toHaveLength(1);
+    // never in a small window over the home screen, else closed
+    const video = wrapper.find('.camera-view-video');
+    expect(video.attributes()).toHaveProperty('disablepictureinpicture');
+    await video.trigger('enterpictureinpicture');
+    expect(wrapper.emitted('close')).toHaveLength(2);
     const visibility = vi.spyOn(document, 'visibilityState', 'get');
     try {
       // back in view: still open
       visibility.mockReturnValue('visible');
       document.dispatchEvent(new Event('visibilitychange'));
-      expect(wrapper.emitted('close')).toHaveLength(1);
+      expect(wrapper.emitted('close')).toHaveLength(2);
       visibility.mockReturnValue('hidden');
       document.dispatchEvent(new Event('visibilitychange'));
-      expect(wrapper.emitted('close')).toHaveLength(2);
+      expect(wrapper.emitted('close')).toHaveLength(3);
       // closed: hidden no more listened to
       const removed = vi.spyOn(document, 'removeEventListener');
       wrapper.unmount();

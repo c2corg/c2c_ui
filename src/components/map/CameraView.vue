@@ -10,7 +10,17 @@
     @wheel.stop.prevent
   >
     <!-- the picture of the camera, turned with the device by the browser, always as the screen -->
-    <video ref="videoElement" class="camera-view-video" autoplay muted playsinline />
+    <!-- never in a small window (Chrome on Android puts a video playing in full screen in one when the home screen is
+         shown, the page still visible): closed instead, the camera with it -->
+    <video
+      ref="videoElement"
+      class="camera-view-video"
+      autoplay
+      muted
+      playsinline
+      disablepictureinpicture
+      @enterpictureinpicture="$emit('close')"
+    />
     <!-- the rest, turned a quarter when the device is held sideways on a screen that did not turn -->
     <div class="camera-view-layer" :class="{ 'camera-view-layer--turned': turn }" :style="layerStyle">
       <canvas
