@@ -949,9 +949,10 @@ defineExpose({ fitMapToDocuments, setDocumentGeometryFromGeoFile });
 </script>
 
 <style>
-/* disable mobile CSS for controls. */
-.ol-touch .ol-control button,
-.ol-touch .ol-control a {
+/* disable mobile CSS for controls. Global styles, loaded once in the page: only in the OpenLayers maps (.ol-viewport),
+   not in the MapLibre one (C2cMap.vue), whose controls share the class names */
+.ol-viewport.ol-touch .ol-control button,
+.ol-viewport.ol-touch .ol-control a {
   font-size: 1.14em !important;
 }
 </style>
@@ -1146,7 +1147,8 @@ defineExpose({ fitMapToDocuments, setDocumentGeometryFromGeoFile });
 </style>
 
 <style>
-/* the controls are 0.5em from the edges of the map */
+/* the controls are 0.5em from the edges of the map. Global styles, loaded once in the page: only in the OpenLayers
+   maps (.ol-viewport), not in the MapLibre one (C2cMap.vue), whose controls share the class names */
 
 /*
  * outer size of an OpenLayers button: 1.375em plus 1px margin on each side,
@@ -1162,33 +1164,33 @@ defineExpose({ fitMapToDocuments, setDocumentGeometryFromGeoFile });
   --map-button-size: calc(1.14 * 1.375em + 2px);
 }
 
-.ol-attribution ul,
-.ol-scale-line {
+.ol-viewport .ol-attribution ul,
+.ol-viewport .ol-scale-line {
   --ol-subtle-foreground-color: #666666;
   --ol-foreground-color: var(--c2c-grey-darker);
 }
 
-.ol-attribution ul {
+.ol-viewport .ol-attribution ul {
   display: flex;
   flex-direction: column;
 }
 
 /* the › of the open attribution in the middle of its button (OpenLayers draws it high) */
-.ol-attribution button {
+.ol-viewport .ol-attribution button {
   display: flex;
   align-items: center;
   justify-content: center;
   line-height: 1;
 }
 
-.ol-scale-line {
+.ol-viewport .ol-scale-line {
   bottom: calc(0.5em + 1px);
   right: calc(1em + var(--map-button-size));
   left: initial;
   line-height: 1.3;
 }
 
-.ol-full-screen {
+.ol-viewport .ol-full-screen {
   right: auto;
   left: 0.5em;
   top: calc(1em + 2 * var(--map-button-size));
