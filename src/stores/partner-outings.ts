@@ -118,6 +118,14 @@ export const usePartnerOutingsStore = defineStore('partner-outings', () => {
     newIds.value = [];
   }
 
+  /** Leaves the page: a request still running is aborted, its answer is never recorded as shown. */
+  function leave() {
+    controller?.abort();
+    controller = null;
+    loading.value = false;
+    loadingMore.value = false;
+  }
+
   // the outings the filters keep: the loaded ones, narrowed by the text and, when asked, to the new ones
   const visibleItems = computed(() =>
     filterByText(items.value, filters.value.q).filter((item) => !onlyNew.value || newIds.value.includes(item.id))
@@ -368,5 +376,6 @@ export const usePartnerOutingsStore = defineStore('partner-outings', () => {
     toRouteQuery,
     recordShown,
     startVisit,
+    leave,
   };
 });

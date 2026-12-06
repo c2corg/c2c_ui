@@ -63,6 +63,11 @@ describe('referencePoints', () => {
 });
 
 describe('closeBbox', () => {
+  it('takes a track of a million positions', () => {
+    const track = Array.from({ length: 1_000_000 }, (): [number, number] => SUMMIT);
+    expect(closeBbox(track)).toEqual(closeBbox([SUMMIT]));
+  });
+
   it('widens the extent of the points by the radius on the ground', () => {
     const [xmin, ymin, xmax, ymax] = closeBbox([SUMMIT])!;
     const [west, south] = toLonLat([xmin, ymin]);

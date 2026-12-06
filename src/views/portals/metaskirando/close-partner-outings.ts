@@ -97,9 +97,12 @@ export function closeBbox(points: LonLat[], radius = CLOSE_RADIUS): number[] | n
   if (!points.length) {
     return null;
   }
-  const lons = points.map(([lon]) => lon);
-  const lats = points.map(([, lat]) => lat);
-  const [west, east, south, north] = [Math.min(...lons), Math.max(...lons), Math.min(...lats), Math.max(...lats)];
+  // loops, not Math.min(...): a long track has more positions than a call accepts arguments
+  let [west, east, south, north] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (const [lon, lat] of points) {
+    [west, east] = [Math.min(west, lon), Math.max(east, lon)];
+    [south, north] = [Math.min(south, lat), Math.max(north, lat)];
+  }
   const dLat = radius / METRES_PER_DEGREE;
   // a degree of longitude is shortest at the latitude furthest from the equator
   const widest = Math.max(Math.abs(south), Math.abs(north)) + dLat;
@@ -157,7 +160,10 @@ export function closeOutings(
     if (!position) {
       continue;
     }
-    const nearest = Math.min(...points.map((point) => distance(position, point)));
+    let nearest = Infinity;
+    for (const point of points) {
+      nearest = Math.min(nearest, distance(position, point));
+    }
     if (nearest <= radius) {
       result.push({ outing, distance: nearest });
     }

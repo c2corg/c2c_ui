@@ -100,6 +100,23 @@ describe('partner outings store', () => {
     expect(store.loading).toBe(false);
   });
 
+  it('aborts a load still running when the page is left, and records nothing of it', async () => {
+    const store = usePartnerOutingsStore();
+    let signal: AbortSignal | undefined;
+    const request = deferred();
+    getAll.mockImplementationOnce((_query, s) => {
+      signal = s;
+      return request.promise;
+    });
+    const loading = store.load();
+    store.leave();
+    expect(signal?.aborted).toBe(true);
+    expect(store.loading).toBe(false);
+    request.resolve(answer([outing('skitour:1', '2026-11-23')]));
+    await loading;
+    expect(store.items).toEqual([]);
+  });
+
   it('keeps the error, with no outings', async () => {
     const store = usePartnerOutingsStore();
     getAll.mockResolvedValueOnce(answer([outing('skitour:1', '2026-11-23')]));

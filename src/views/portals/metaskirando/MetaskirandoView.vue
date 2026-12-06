@@ -320,22 +320,23 @@ function loadMoreWeek() {
 
 // the areas of the query that the input does not hold yet; the id stands for the title of one that cannot be read
 async function loadAreas() {
-  const missing = store.filters.areas.filter((id) => !areas.value.some((area) => area.document_id === id));
+  const placeholder = (id: number) =>
+    ({ document_id: id, type: 'a', locales: [{ lang: 'en', title: `#${id}` }] }) as C2cDocument;
+  const held = new Set(areas.value.map((area) => area.document_id));
+  const missing = store.filters.areas.filter((id) => !held.has(id));
+  // at once: the areas no longer selected go, and a missing one shows by its id until its document arrives
+  areas.value = store.filters.areas.map((id) => areas.value.find((area) => area.document_id === id) ?? placeholder(id));
   const loaded = await Promise.all(
     missing.map(async (id) => {
       try {
         return (await (c2c.area as DocumentService).get(id)).data as unknown as C2cDocument;
       } catch {
-        return { document_id: id, type: 'a', locales: [{ lang: 'en', title: `#${id}` }] } as C2cDocument;
+        return placeholder(id);
       }
     })
   );
-  // the selection may have changed while the areas loaded, and two loads may have fetched the same one
-  const selected = store.filters.areas;
-  const merged = [...areas.value, ...loaded].filter((area) => selected.includes(area.document_id!));
-  areas.value = merged.filter(
-    (area, index) => merged.findIndex((other) => other.document_id === area.document_id) === index
-  );
+  // the document replaces its placeholder, if the id is still selected
+  areas.value = areas.value.map((area) => loaded.find((doc) => doc.document_id === area.document_id) ?? area);
 }
 
 // the page opened, and the default areas are not known yet
@@ -385,7 +386,10 @@ function setText(value: string) {
   pageEpoch++;
   store.filters = { ...store.filters, q: value.trim() };
   // the outings the text now shows are the ones seen by this visit
-  store.recordShown();
+  // (not while the outings reload: the ones of the list are those of the previous filters, and hidden)
+  if (!store.loading) {
+    store.recordShown();
+  }
   writeQuery();
 }
 
@@ -465,6 +469,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   mounted = false;
+  store.leave();
   pageEpoch++;
 });
 </script>
