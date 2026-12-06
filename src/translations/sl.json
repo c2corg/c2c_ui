@@ -418,6 +418,9 @@
     "Everything about ratings : difficulties, exposition...": "Tukaj vnesite vse ocene (težavnost, izpostavljenost, opremljenost itd.)",
     "Expand": "Odpri",
     "Expert": "Strokovnjak",
+    "Expert slopes": {
+      "Map slopes layer": "Pobočja za eksperte"
+    },
     "Export": "Izvoz",
     "Export route": "Izvozi itinerar",
     "Export to CSV": "Izvoz v CSV",
@@ -493,6 +496,7 @@
       "$$noContext": "Večje od največje vrednosti",
       "API message": "Večje od največje vrednosti"
     },
+    "Grey map": "Posivi zemljevid",
     "Group": "Skupina",
     "Group size": "Velikost skupine",
     "Had a timetable for the route been foreseen? Did you maintain the schedule? Was time a factor in causing the incident?": "Ste imeli načrtovan urnik? Ste se držali urnika? Je bil čas dejavnik za nastanek incidenta?",
@@ -1346,7 +1350,6 @@
     "Triggered avalanches": "Sproženi plazovi",
     "Try again": "Poskusi znova",
     "Try again later or": "Poskusi znova pozneje ali",
-    "Turn on the rotation of the screen, or hold your phone upright": "Vklopite vrtenje zaslona ali telefon držite pokončno",
     "Types and styles": "Vrste in slogi",
     "Types of belay and protection used, verifications between climbers, snowpack stability tests, testing of avalanche transceivers, etc.": "Vrste uporabljenih varoval in zaščite, preverjanje med plezalci, preskusi stabilnosti snežne odeje, testiranje plazovnih žoln itd.",
     "Unblock account": "Odblokirajte tega uporabnika",
