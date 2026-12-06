@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import CameraView from './CameraView.vue';
+import { cameraFrame, orientationQuaternion } from './panorama-camera';
 import type { Waypoint } from './panorama-peaks';
 
 const { client, peaks } = vi.hoisted(() => ({
@@ -498,9 +499,9 @@ describe('CameraView', () => {
     }
   });
 
-  it('asks to turn the screen when the device is held sideways on a screen that did not turn', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    try {
+  describe('turns with the device held sideways on a screen that did not turn', () => {
+    type View = { forward: number[]; right: number[]; up: number[] };
+    const setUp = async () => {
       vi.stubGlobal('DeviceOrientationEvent', class {});
       vi.stubGlobal('requestAnimationFrame', () => 1);
       // a camera: no message of its own
@@ -511,30 +512,79 @@ describe('CameraView', () => {
       vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
       const wrapper = mountView([HERE[0], HERE[1] + north(70_000)]);
       await flushPromises();
-      const vm = wrapper.vm as unknown as { currentView: () => object; checkSideways: (view: object) => void };
+      const vm = wrapper.vm as unknown as { currentView: () => View; checkTurn: (screen: View) => void; turn: number };
       const hold = async (beta: number, gamma: number, time = 1_000) => {
         const event = Object.assign(new Event('deviceorientationabsolute'), { alpha: 0, beta, gamma, absolute: true });
         for (let i = 0; i < 40; i++) window.dispatchEvent(event);
-        vm.checkSideways(vm.currentView());
+        // the frame of the screen, upright (as drawn)
+        vm.checkTurn(cameraFrame(orientationQuaternion(0, beta, gamma), 0));
         vi.advanceTimersByTime(time);
         await flushPromises();
       };
-      const asked = () => wrapper.text().includes('Turn on the rotation of the screen');
-      await hold(90, 0);
-      expect(asked()).toBe(false);
-      // sideways for a moment only, then looking down
-      await hold(0, -90, 500);
-      await hold(0, 0);
-      expect(asked()).toBe(false);
-      // held sideways, the screen upright still
-      await hold(0, -90);
-      expect(asked()).toBe(true);
-      await hold(90, 0);
-      expect(asked()).toBe(false);
-      wrapper.unmount();
-    } finally {
-      vi.useRealTimers();
-    }
+      const layer = () => wrapper.find('.camera-view-layer');
+      return { wrapper, vm, hold, layer };
+    };
+
+    it('turns the layer over the camera a quarter, the vertical up again', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        const { wrapper, vm, hold, layer } = await setUp();
+        await hold(90, 0);
+        expect(vm.turn).toBe(0);
+        expect(layer().classes()).not.toContain('camera-view-layer--turned');
+        // sideways for a moment only, then looking down
+        await hold(0, -90, 500);
+        await hold(0, 0);
+        expect(vm.turn).toBe(0);
+        // held sideways, one way then the other: the top of the view up again
+        for (const gamma of [-90, 90]) {
+          await hold(0, gamma);
+          expect(vm.turn).not.toBe(0);
+          expect(layer().classes()).toContain('camera-view-layer--turned');
+          expect(layer().attributes('style')).toContain(`rotate(${vm.turn}deg)`);
+          expect(vm.currentView().up[2]).toBeGreaterThan(0.9);
+        }
+        await hold(90, 0);
+        expect(vm.turn).toBe(0);
+        // never asked to turn the screen
+        expect(wrapper.text()).not.toContain('Turn on the rotation of the screen');
+        wrapper.unmount();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('takes a drag across the screen as along the turned view', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        const { wrapper, vm, hold } = await setUp();
+        await hold(0, -90);
+        const canvas = wrapper.find('.camera-view-canvas').element as HTMLCanvasElement;
+        // the screen 400 × 800, the canvas 800 × 400 turned in it
+        vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 800));
+        Object.defineProperty(canvas, 'clientWidth', { value: 800 });
+        Object.defineProperty(canvas, 'clientHeight', { value: 400 });
+        canvas.setPointerCapture = () => undefined;
+        const pointer = (type: string, clientX: number, clientY: number) => {
+          const event = new MouseEvent(type, { clientX, clientY, bubbles: true });
+          Object.defineProperty(event, 'pointerId', { value: 1 });
+          canvas.dispatchEvent(event);
+        };
+        // down the screen: along the view turned a quarter clockwise, across it the other way
+        const along = vm.turn === 90 ? 1 : -1;
+        pointer('pointerdown', 200, 400);
+        for (let y = 1; y <= 10; y++) pointer('pointermove', 200, 400 + y * 10);
+        pointer('pointerup', 200, 500);
+        await flushPromises();
+        expect(wrapper.text()).toContain(
+          along > 0 ? 'Compass corrected to the left:' : 'Compass corrected to the right:'
+        );
+        expect(wrapper.text()).not.toContain('Tilt corrected');
+        wrapper.unmount();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   describe('keeps no correction by a gesture that lined up nothing', () => {
