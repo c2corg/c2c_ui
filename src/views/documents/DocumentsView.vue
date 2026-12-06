@@ -326,11 +326,13 @@ function setListMode(value: boolean) {
 
 // kept for this document type, and in the URL of the list to share it (the page is the same: replaced, not added to the
 // history), but for the default view
-function setDisplayMode(value: string) {
-  displayMode.value = value;
+// the view is in the URL before the map is told the results are hidden or shown: the bbox it then writes in the URL
+// (the filter forced or released) starts from the query with the new view, which it would otherwise undo
+async function setDisplayMode(value: string) {
   preferences.set(`${documentType.value}.displayMode`, value);
   const view = value === 'both' ? undefined : value;
-  if (view !== route.query[VIEW_URL_KEY]) router.replace({ query: { ...route.query, [VIEW_URL_KEY]: view } });
+  if (view !== route.query[VIEW_URL_KEY]) await router.replace({ query: { ...route.query, [VIEW_URL_KEY]: view } });
+  displayMode.value = value;
 }
 
 function getDocumentTypeTitle(documentType: string) {

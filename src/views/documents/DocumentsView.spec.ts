@@ -1,5 +1,6 @@
 import { flushPromises, shallowMount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { watch } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
 import DocumentsView from './DocumentsView.vue';
@@ -112,6 +113,25 @@ describe('DocumentsView', () => {
     expect(filter(await map('/routes', true))).toEqual({ control: true, forced: false });
   });
 
+  it('writes the view in the URL before the map is told the results are hidden or shown', async () => {
+    // the map writes its bbox in the URL when the filter is forced or released: from the query with the new view
+    const { wrapper, router } = await mountView('/routes?act=hiking');
+    const displayModeSwitch = wrapper.findComponent(DisplayModeSwitch);
+    const seen: unknown[] = [];
+    watch(
+      () => wrapper.findComponent({ ref: 'olMap' }).vm.$attrs['force-filter'],
+      () => seen.push(router.currentRoute.value.query.view),
+      { flush: 'sync' }
+    );
+
+    displayModeSwitch.vm.$emit('update:modelValue', 'map');
+    await flushPromises();
+    displayModeSwitch.vm.$emit('update:modelValue', 'both');
+    await flushPromises();
+
+    expect(seen).toEqual(['map', undefined]);
+  });
+
   it('shows the pagination below the results, when there are several pages', async () => {
     const { wrapper } = await mountView('/routes', 100);
 
@@ -154,6 +174,8 @@ describe('DocumentsView', () => {
 
     expect(toggle().attributes('title')).toBe('Show the map');
     await toggle().trigger('click');
+    // the view is written in the URL first
+    await flushPromises();
     expect(wrapper.find('.result-section').classes()).toContain('mobile-mode-map');
     expect(toggle().attributes('title')).toBe('Show results');
   });
