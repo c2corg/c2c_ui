@@ -329,12 +329,28 @@ describe('C2cMap', () => {
     expect(map.layout['ESRI World Imagery'].visibility).toBe('visible');
     expect(map.layout.OpenTopoMap.visibility).toBe('none');
 
-    await slopesLayers.findAll(':scope > *')[0].trigger('click');
+    await slopesLayers.findAll(':scope > *')[1].trigger('click');
     expect(selectedTitles(wrapper)[1]).toBe('IGN Slopes');
     expect(map.layout['IGN Slopes'].visibility).toBe('visible');
 
-    await slopesLayers.findAll(':scope > *')[0].trigger('click');
+    await slopesLayers.findAll(':scope > *')[1].trigger('click');
     expect(selectedTitles(wrapper)[1]).toBe('');
+    wrapper.unmount();
+  });
+
+  it('greys the base map under the expert slopes, with its legend, unless turned off', async () => {
+    const { wrapper, map } = await mountMap();
+    const [, slopesLayers] = wrapper.findAll('.ol-control-layer-switcher .layer-group');
+    expect(wrapper.find('.grey-map-toggle').exists()).toBe(false);
+
+    await slopesLayers.findAll(':scope > *')[0].trigger('click');
+    expect(map.layout['Expert slopes'].visibility).toBe('visible');
+    expect(map.layout['grey-map'].visibility).toBe('visible');
+    expect(wrapper.find('.c2c-map-slopes-legend').exists()).toBe(true);
+
+    await wrapper.find('.grey-map-toggle input').setValue(false);
+    expect(map.layout['grey-map'].visibility).toBe('none');
+    window.localStorage.removeItem('DocumentMap.preferences');
     wrapper.unmount();
   });
 
@@ -342,7 +358,7 @@ describe('C2cMap', () => {
     const { wrapper, map } = await mountMap({ show3d: true, showRecenterOn: true });
     const [baseLayers, slopesLayers] = wrapper.findAll('.ol-control-layer-switcher .layer-group');
     await baseLayers.findAll(':scope > *')[3].trigger('click');
-    await slopesLayers.findAll(':scope > *')[0].trigger('click');
+    await slopesLayers.findAll(':scope > *')[1].trigger('click');
     expect(map.layout['IGN maps'].visibility).toBe('visible');
     expect(wrapper.find('.ol-control-3d').exists()).toBe(true);
     expect(wrapper.find('.c2c-map-offline-chip').exists()).toBe(false);
@@ -770,7 +786,7 @@ describe('C2cMap', () => {
       const [baseLayers, slopesLayers] = wrapper.findAll('.ol-control-layer-switcher .layer-group');
 
       await baseLayers.findAll(':scope > *')[1].trigger('click');
-      await slopesLayers.findAll(':scope > *')[0].trigger('click');
+      await slopesLayers.findAll(':scope > *')[1].trigger('click');
       await wrapper
         .findAll('.layer-button')
         .find((button) => button.text() === 'Outings')!
@@ -827,7 +843,7 @@ describe('C2cMap', () => {
       const { wrapper, map } = await mountMap({ rememberSettings: true }, '/routes/1/fr?layer=es&overlays=outing');
       const [, slopesLayers] = wrapper.findAll('.ol-control-layer-switcher .layer-group');
 
-      await slopesLayers.findAll(':scope > *')[0].trigger('click');
+      await slopesLayers.findAll(':scope > *')[1].trigger('click');
       await flushPromises();
       expect(map.layout['IGN raster (es)'].visibility).toBe('visible');
       expect(stored()).toEqual({ slopes: 'ign', protection: '0' });
@@ -1163,7 +1179,7 @@ describe('C2cMap', () => {
       const [baseLayers, slopesLayers] = wrapper.findAll('.ol-control-layer-switcher .layer-group');
 
       await baseLayers.findAll(':scope > *')[1].trigger('click');
-      await slopesLayers.findAll(':scope > *')[0].trigger('click');
+      await slopesLayers.findAll(':scope > *')[1].trigger('click');
       await wrapper
         .findAll('.layer-button')
         .find((button) => button.text() === 'Routes')!
@@ -1660,7 +1676,7 @@ describe('C2cMap', () => {
       it('flies over the orthophoto alone, without the slopes, and shows them again after', async () => {
         const { wrapper, map } = await mountMap({ documents: [outing], show3d: true });
         const [, slopesLayers] = wrapper.findAll('.ol-control-layer-switcher .layer-group');
-        await slopesLayers.findAll(':scope > *')[0].trigger('click');
+        await slopesLayers.findAll(':scope > *')[1].trigger('click');
         expect(map.layout['IGN Slopes'].visibility).toBe('visible');
 
         await play(wrapper);
@@ -1935,6 +1951,7 @@ describe('C2cMap', () => {
       });
       expect(map.paint['protection-fill']).toMatchObject({ 'fill-opacity': 0.4, 'fill-layer-blend': 'multiply' });
       expect(map.paint['IGN Slopes']).toEqual({ 'raster-opacity': 0.4 });
+      expect(map.getLayer('Expert slopes')).toMatchObject({ paint: { 'raster-layer-blend': 'multiply' } });
       wrapper.unmount();
     });
 

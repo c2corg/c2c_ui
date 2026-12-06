@@ -20,8 +20,8 @@ export type MapLayer = {
   // the kind of a base layer
   category?: LayerCategory;
   tiles: string[];
-  // 128: tiles of the next zoom shown at half their size, for a sharper text (swisstopo maps)
-  tileSize?: 128 | 256;
+  // 128: tiles of the next zoom shown at half their size, for a sharper text (swisstopo maps); 512: the expert slopes
+  tileSize?: 128 | 256 | 512;
   minzoom?: number;
   maxzoom: number;
   // [west, south, east, north]: no tile request outside
@@ -386,6 +386,26 @@ export const slopeLayers: MapLayer[] = [
     in3d: true,
   },
 ];
+
+// computed in the browser from our terrain tiles (map-slopes.ts), wherever they are: on the MapLibre maps only
+export const expertSlopesLayer: MapLayer = {
+  // $gettext('Expert slopes', 'Map slopes layer')
+  title: 'Expert slopes',
+  image: 'expertslopes.jpg',
+  tiles: ['c2c-slope://{z}/{x}/{y}'],
+  tileSize: 512,
+  // coarser pixels flatten the slopes; past the terrain tiles, MapLibre enlarges those of z14
+  minzoom: 11,
+  maxzoom: 14,
+  attribution:
+    `Slopes: ${link('https://github.com/eslopemap/eslope', 'eSlope')} palette (CC0), ` +
+    link('https://mapterhorn.com/attribution', '© Mapterhorn'),
+  opacity: 0.5,
+  in3d: true,
+};
+
+// the slopes of the MapLibre maps (C2cMap): the expert ones first, they cover more than the national ones
+export const mapSlopeLayers = [expertSlopesLayer, ...slopeLayers];
 
 // the protection areas of Switzerland; the biodiv-sports ones are features loaded by the map
 export const swissProtectionLayers: MapLayer[] = [
