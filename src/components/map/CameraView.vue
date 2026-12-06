@@ -1271,7 +1271,8 @@ function onPointerDown(event: PointerEvent) {
 }
 
 function onPointerCancel(event: PointerEvent) {
-  pointers.delete(event.pointerId);
+  // a finger of a gesture ended meanwhile (the view turned): nothing to do with the next one
+  if (!pointers.delete(event.pointerId)) return;
   pinch = 0;
   tap = false;
   if (!pointers.size) {
@@ -1322,7 +1323,8 @@ function onPointerMove(event: PointerEvent) {
 }
 
 function onPointerUp(event: PointerEvent) {
-  pointers.delete(event.pointerId);
+  // a finger of a gesture ended meanwhile (the view turned): nothing to do with the next one
+  if (!pointers.delete(event.pointerId)) return;
   pinch = 0;
   const lined = aligned;
   // the gesture over: what it lined up, if anything, kept now or never

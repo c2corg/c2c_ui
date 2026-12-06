@@ -610,6 +610,35 @@ describe('CameraView', () => {
       }
     });
 
+    it('lets the finger of a gesture it ended change nothing of the next one', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        const { wrapper, hold } = await setUp();
+        await hold(90, 0);
+        const vm = wrapper.vm as unknown as { selected: object | null };
+        const canvas = wrapper.find('.camera-view-canvas').element as HTMLCanvasElement;
+        canvas.setPointerCapture = () => undefined;
+        const pointer = (type: string, pointerId: number) => {
+          const event = new MouseEvent(type, { clientX: 100, clientY: 100, bubbles: true });
+          Object.defineProperty(event, 'pointerId', { value: pointerId });
+          canvas.dispatchEvent(event);
+        };
+        // a finger down, the view turned under it; another one taps a name, its sheet open
+        pointer('pointerdown', 1);
+        await hold(0, -90);
+        pointer('pointerdown', 2);
+        pointer('pointerup', 2);
+        const named = { id: 9, title: 'Pointe', type: 'summit' };
+        vm.selected = named;
+        // the first finger lifted: the sheet still open
+        pointer('pointerup', 1);
+        expect(vm.selected).toEqual(named);
+        wrapper.unmount();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('takes a drag across the screen as along the turned view', async () => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       try {
