@@ -97,6 +97,20 @@ describe('terrain', () => {
     expect(fetch).toHaveBeenCalledTimes(130);
   });
 
+  it('keeps the newer request of a tile when an evicted one fails after it', async () => {
+    let fail: (error: Error) => void = () => {};
+    const first = new Promise((_resolve, reject) => (fail = reject));
+    const fetch = vi.fn().mockReturnValueOnce(first).mockResolvedValue({ status: 404, ok: false });
+    vi.stubGlobal('fetch', fetch);
+    const evicted = terrainBitmap(10, 0, 1);
+    for (let x = 1; x <= 128; x++) await terrainBitmap(10, x, 1);
+    const replacement = terrainBitmap(10, 0, 1);
+    fail(new Error('network'));
+    await expect(evicted).rejects.toThrow('network');
+    expect(terrainBitmap(10, 0, 1)).toBe(replacement);
+    expect(fetch).toHaveBeenCalledTimes(130);
+  });
+
   it('gives no height off the grid of the tiles, without asking another tile', async () => {
     const fetch = vi.fn().mockResolvedValue({ status: 404, ok: false });
     vi.stubGlobal('fetch', fetch);

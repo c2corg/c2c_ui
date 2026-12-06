@@ -46,7 +46,8 @@ export function terrainBitmap(z: number, x: number, y: number): Promise<ImageBit
         })
       : null
   );
-  tile.catch(() => bitmaps.delete(key));
+  // a failed tile is asked again, unless a newer request already replaced it (this one was evicted meanwhile)
+  tile.catch(() => bitmaps.get(key) === tile && bitmaps.delete(key));
   bitmaps.set(key, tile);
   if (bitmaps.size > CACHE_SIZE) bitmaps.delete(bitmaps.keys().next().value!);
   return tile;
