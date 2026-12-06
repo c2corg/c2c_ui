@@ -645,15 +645,10 @@ const props = defineProps({
     type: Array as PropType<C2cDocument[]>,
     default: null,
   },
-  // the markers of the documents smaller, their icon alone: for many of them
-  compactMarkers: {
-    type: Boolean,
-    default: false,
-  },
-  // off: the waypoints in the colour of their category, not all in the one of the site
+  // on: the waypoints all in the colour of the site, not in the one of their category
   monochromeMarkers: {
     type: Boolean,
-    default: true,
+    default: false,
   },
   showFilterControl: {
     type: Boolean,
@@ -1077,7 +1072,6 @@ async function renderDocuments() {
     // a stop is named after its stop area
     const name = feature.key === stopKey.value ? (feature.document.stoparea_name as string) : title(feature.document);
     const { style, label } = featureStyle(feature, name, highlight, {
-      compact: props.compactMarkers,
       monochrome: props.monochromeMarkers,
     });
     if (style) geoJson.push(toGeoJson(feature, style, highlight));

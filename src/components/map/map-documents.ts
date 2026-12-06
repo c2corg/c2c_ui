@@ -99,6 +99,8 @@ type Style = {
   circleSort?: number;
   icon?: string;
   iconSort?: number;
+  // the circle and the icon drawn smaller zoomed out (MARKER_ZOOMS): their sizes are the ones zoomed in
+  zoomScaled?: boolean;
 };
 
 // the name of a highlighted feature, on its right
@@ -244,32 +246,27 @@ export function waypointCategoryLook(document: C2cDocument): { color: string; sv
   return { color: look.color, ...(look.icon ? { svgSrc: iconSvg(look.icon as IconLookup) } : {}) };
 }
 
-// a document icon on a light circle, bigger when highlighted. Compact: smaller, a disc of the colour of the icon with
-// the icon in white on it: it reads on any background and hides less of the map
-const COMPACT_SCALE = 0.63;
-const COMPACT_ICON_RATIO = 0.6;
-function markerStyle(svgSrc: string, color: string, highlight: boolean, compact = false): Style {
+// A document marker: a disc of the colour of its icon, translucent, the icon in white on it, bigger when highlighted (by
+// a third). It reads on any background and hides little of the map. Its radius grows with the zoom (MARKER_ZOOMS): this
+// one is its radius zoomed in
+const MARKER_RADIUS = 14;
+const MARKER_ICON_RATIO = 0.6;
+const markerRadius = (highlight: boolean) => (highlight ? (MARKER_RADIUS * 4) / 3 : MARKER_RADIUS);
+function markerStyle(svgSrc: string, color: string, highlight: boolean): Style {
   const bus = svgSrc.includes('bus');
   const zIndex = highlight ? 101 : 1;
   const busFill = highlight ? '#4baf50' : '#337ab7';
-  if (compact) {
-    const radius = (highlight ? 20 : 15) * COMPACT_SCALE;
-    return {
-      ...circle(radius, bus ? busFill : color),
-      circleSort: zIndex,
-      icon: svgIcon(svgSrc, 'white', Math.round(2 * radius * COMPACT_ICON_RATIO)),
-      iconSort: zIndex + 1,
-    };
-  }
+  const radius = markerRadius(highlight);
   return {
-    ...circle(highlight ? 20 : 15, bus ? busFill : 'rgba(255, 255, 255, 0.5)', '#ddd', 2),
+    ...circle(radius, bus ? busFill : color),
     circleSort: zIndex,
-    icon: svgIcon(svgSrc, color, highlight ? 30 : 20),
+    icon: svgIcon(svgSrc, 'white', Math.round(2 * radius * MARKER_ICON_RATIO)),
     iconSort: zIndex + 1,
+    zoomScaled: true,
   };
 }
 
-function pointStyle(document: C2cDocument, highlight: boolean, compact: boolean, monochrome: boolean): Style | null {
+function pointStyle(document: C2cDocument, highlight: boolean, monochrome: boolean): Style | null {
   const properties = (document.properties ?? {}) as FeatureProperties;
   const type = document.type as string;
 
@@ -295,21 +292,23 @@ function pointStyle(document: C2cDocument, highlight: boolean, compact: boolean,
   if (icon) {
     if (!monochrome && document.type === 'w') {
       const look = waypointCategoryLook(document);
-      return markerStyle(look.svgSrc ?? icon.svgSrc, look.color, highlight, compact);
+      return markerStyle(look.svgSrc ?? icon.svgSrc, look.color, highlight);
     }
-    return markerStyle(icon.svgSrc, icon.color, highlight, compact);
+    return markerStyle(icon.svgSrc, icon.color, highlight);
   }
   if (type === 'z') {
+    // a stop area: the icon in its colour on a white disc ringed with green
     const color =
       document.public_transportation_rating && document.public_transportation_rating !== 'no service'
         ? '#4baf50'
         : '#F93';
+    const radius = markerRadius(highlight);
     return {
-      ...markerStyle(getSvgSrcByDocumentType()['z'], color, highlight),
-      circleFill: 'rgba(255, 255, 255, 1)',
-      circleStroke: '#4baf50',
+      ...circle(radius, 'white', '#4baf50', 2),
       circleSort: highlight ? 101 : 50,
+      icon: svgIcon(getSvgSrcByDocumentType()['z'], color, Math.round(2 * radius * MARKER_ICON_RATIO)),
       iconSort: highlight ? 102 : 51,
+      zoomScaled: true,
     };
   }
   if (type === 'a') {
@@ -413,21 +412,24 @@ export function documentFeatures(document: C2cDocument | null, group: Group, dif
 }
 
 /**
- * How a feature is drawn, and its label when highlighted. Compact: the markers smaller, as discs. Not monochrome: the
- * waypoints in the colour of their category
+ * How a feature is drawn, and its label when highlighted. Monochrome: the waypoints all in the colour of the site, not
+ * in the one of their category
  */
 export function featureStyle(
   { document, part, geometry, diff }: DocumentFeature,
   title: string,
   highlight: boolean,
-  { compact = false, monochrome = true }: { compact?: boolean; monochrome?: boolean } = {}
+  { monochrome = false }: { monochrome?: boolean } = {}
 ): { style: Style | null; label?: Label } {
   if (diff) {
     return { style: diffStyle(diff === 'old') };
   }
   const properties = document.properties as FeatureProperties | null | undefined;
   if (part === 'point') {
-    return { style: pointStyle(document, highlight, compact, monochrome), label: label(title, highlight) };
+    return {
+      style: pointStyle(document, highlight, monochrome),
+      label: label(title, highlight),
+    };
   }
   if (geometry.type === 'Polygon' || geometry.type === 'MultiPolygon') {
     return {
@@ -518,6 +520,23 @@ function lineLayers(prefix: 'casing' | 'stroke', source: string): LayerSpecifica
   ] as LayerSpecification[];
 }
 
+// The markers drawn smaller zoomed out: a radius of 9 px up to the first zoom (where the waypoints appear on the map of
+// the waypoints), the whole one from the second, in between in proportion. MapLibre zooms, the ones of OpenLayers (the
+// URL, the levels of the map) minus one: 11 and 13.
+const MARKER_ZOOMS = [10, 12];
+const MARKER_ZOOMED_OUT = 9 / MARKER_RADIUS;
+// the discs of the markers translucent: the map shows through them, their icon does not
+const MARKER_DISC_OPACITY = 0.65;
+const zoomScaled = (value: number | ExpressionSpecification): ExpressionSpecification => [
+  'interpolate',
+  ['linear'],
+  ['zoom'],
+  MARKER_ZOOMS[0],
+  ['case', has('zoomScaled'), ['*', MARKER_ZOOMED_OUT, value], value],
+  MARKER_ZOOMS[1],
+  value,
+];
+
 // The circles of the points are drawn in one layer, their icons in the next one: the icon of a point is above the circle
 // of any other. The highlighted points have their own layers, above all the others: the icon of a neighbour would
 // otherwise be drawn on the bigger circle of the highlighted point.
@@ -536,10 +555,11 @@ function pointLayers(id: Group | 'highlighted', source: string): LayerSpecificat
       filter: ['all', inGroup, has('circleRadius')],
       layout: { 'circle-sort-key': get('circleSort') },
       paint: {
-        'circle-radius': get('circleRadius'),
+        'circle-radius': zoomScaled(get('circleRadius')),
         'circle-color': get('circleFill'),
         'circle-stroke-color': ['coalesce', get('circleStroke'), 'transparent'],
         'circle-stroke-width': ['coalesce', get('circleStrokeWidth'), 0],
+        'circle-opacity': ['case', has('zoomScaled'), MARKER_DISC_OPACITY, 1],
       },
     },
     {
@@ -552,6 +572,7 @@ function pointLayers(id: Group | 'highlighted', source: string): LayerSpecificat
         'icon-allow-overlap': true,
         'icon-ignore-placement': true,
         'symbol-sort-key': get('iconSort'),
+        'icon-size': zoomScaled(1),
       },
     },
   ] as LayerSpecification[];
