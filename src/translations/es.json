@@ -240,6 +240,7 @@
     "Clear": "Limpiar",
     "Clear the filters": "Borrar los filtros",
     "Click on the map to get weather forecasts": "Haz clic en el mapa para obtener previsiones meteorológicas",
+    "Climb rate": "Velocidad de subida",
     "Close": {
       "$$noContext": "Cerrar",
       "Map controls": "Cerrar"
@@ -365,6 +366,7 @@
     "Deleted until": "Eliminado hasta",
     "Deny all": "Rechazar todo",
     "Departure": "Salida",
+    "Descent rate": "Velocidad de bajada",
     "Describe access": "Describir acceso",
     "Describe access period": "Describir periodo de acceso",
     "Describe access restrictions": "Describe las limitaciones de acceso",
@@ -453,6 +455,7 @@
     "Elementary Reduction Method": "Método de reducción elemental",
     "Elevation": "Altitud",
     "Elevation (m)": "Altitud (m)",
+    "Elevation gain / loss": "Desnivel positivo / negativo",
     "Elevation profile": "Perfil de elevación",
     "Email": "Correo electrónico",
     "Email, password, settings": "Correo electrónico, contraseña, configuración",
@@ -777,6 +780,7 @@
     "Map, guidebook, known route, planning for a plan B, (re) evaluation of route during trip?": "¿Mapa, guía, ruta conocida, planificación de un plan B, (re)evaluación de la ruta durante el viaje?",
     "Masked": "Enmascarado",
     "Massifs could not be loaded": "No se han podido cargar los macizos",
+    "Max terrain slope": "Pendiente máx. del terreno",
     "Me": "Yo",
     "Me → App settings: light or dark theme, text size, and the introduction to see again. These settings stay on this device.": "Yo → Configuración de la aplicación: tema claro u oscuro, tamaño del texto y la introducción para volver a ver. Estas configuraciones permanecen en este dispositivo.",
     "Me: your account, your outings, the settings of the app and the help.": "Yo: tu cuenta, tus salidas, la configuración de la app y la ayuda.",
@@ -828,6 +832,7 @@
     "Move the map to put the point under the cross": "Mueve el mapa para colocar el punto bajo la cruz",
     "Move the point": "Mover el punto",
     "Moved": "Movido",
+    "Moving time": "Tiempo en movimiento",
     "Multi-criteria search": "Búsqueda multicriterio",
     "My account": "Mi cuenta",
     "My activities and areas": "Mis actividades y regiones",
@@ -1028,6 +1033,8 @@
       "Map controls": "Pausa"
     },
     "Paused": "Pausa",
+    "Pauses": "Pausas",
+    "Pauses (> 5 min)": "Pausas (> 5 min)",
     "Paysage": {
       "Sophie picture context": "Paisaje"
     },
@@ -1329,6 +1336,7 @@
     "Spam: its contributions are deleted, its forum account too": "Spam: se eliminan sus contribuciones, y también su cuenta del foro",
     "Species zone": "Zona de especies",
     "Speed": {
+      "$$noContext": "Velocidad",
       "Map controls": "Velocidad"
     },
     "Split line": "Dividir línea",
@@ -1374,6 +1382,7 @@
     },
     "Terms of use": "Condiciones de uso",
     "Terrain": "Terreno",
+    "Terrain slope": "Pendiente del terreno",
     "Text size": "Tamaño del texto",
     "Thanks to the statistical cookies provided by ourselves and other companies, we can evaluate the visit on our website and know the sources of traffic. Data we obtain help us understand what visitors like and improve our website. If you reject them, we cannot improve your experience.": "Gracias a las cookies estadísticas proporcionadas por nosotros mismos y otras empresas, podemos evaluar la visita en nuestro sitio web y conocer las fuentes de tráfico. Los datos que obtenemos nos ayudan a comprender qué les gusta a los visitantes y a mejorar nuestro sitio web. Si las rechaza, no podremos mejorar su experiencia.",
     "The + button at the top right adds an outing, a route, a waypoint…": "El botón + arriba a la derecha añade una salida, una ruta, un punto de ruta…",
@@ -1527,6 +1536,7 @@
       "API message": "Esta fusión se hizo hace demasiado tiempo"
     },
     "This needs a network: try again once online.": "Se necesita red: vuelve a intentarlo cuando haya conexión.",
+    "This outing has no GPS track.": "Esta salida no tiene traza GPS.",
     "This outing has other participants: unlink them first": {
       "API message": "Esta salida tiene otros participantes: desvincúlalos primero"
     },
@@ -1601,7 +1611,9 @@
     "Topos to download again": "Topos que volver a descargar",
     "Topos without a network": "Topos sin conexión",
     "Topos, outings, conditions and stories of the mountains, in your pocket.": "Topos, salidas, condiciones e historias de la montaña, en tu bolsillo.",
+    "Total time": "Tiempo total",
     "Trace": "Traza GPS",
+    "Track slope": "Pendiente de la traza",
     "Track used": "Traza usada",
     "Tracking devices": "Dispositivos GPS",
     "Tracks here": "Trayectos aquí",
@@ -1660,6 +1672,7 @@
     "Validity date expired": "Fecha de validez vencida",
     "Validity date:": "Fecha de validez:",
     "Versions": "Versiones",
+    "Vertical speed": "Velocidad vertical",
     "Very complex (steps, narrow sections, ridges...)": "Muy complejo (escalones, tramos estrechos, crestas...)",
     "View all avalanche history": "Ver todo el historial de avalanchas",
     "View details": "Ver detalles",
@@ -1715,6 +1728,7 @@
     "Write yesterday’s outing report.": "Escribe la reseña de la salida de ayer.",
     "Written by": "Escrito por",
     "Wrong type": "Tipo erróneo",
+    "X axis": "Eje X",
     "YETI Risk": "Riesgo YETI",
     "YETI!": "¡YETI!",
     "Yeti: a tool to assess the avalanche risk": "Yeti: una herramienta para evaluar el riesgo de avalanchas",
