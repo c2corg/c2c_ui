@@ -129,10 +129,9 @@
 
 /*
  * Document pages with a map (Route, Outing, Waypoint, Area, Book, Image, Profile, Xreport): the left column (map and
- * the boxes under it) and the content column. 25 / 75 on tablets as Bulma's is-3 / is-9; from 1024px the left column
- * grows without steps from 33% to 50% at 1920px, then stays 50/50 (#5450).
+ * the boxes under it) and the content column. From the tablet breakpoint (769px), where they are side by side, the left
+ * column grows without steps from 30% to 50% at ~1920px, then stays 50/50 (#5450). Print: 25 / 75 as is-3 / is-9.
  */
-/* print as is-3 / is-9 (the content column is is-12-print) */
 @media screen and (--c2c-min-tablet), print {
   .column.document-side {
     flex: none;
@@ -142,11 +141,24 @@
   .column.document-main {
     flex: 1;
     min-width: 0;
+    container-type: inline-size;
   }
 }
 
-@media screen and (--c2c-min-desktop) {
+@media screen and (--c2c-min-tablet) {
   .column.document-side {
-    width: clamp(33.333%, calc(33.333% + (100vw - 1024px) * 0.34), 50%);
+    width: clamp(30%, calc(30% + (100vw - 769px) * 0.32), 50%);
+  }
+}
+
+/* the 3 columns of the info header (route, outing, waypoint): 2 per row where the content column is too narrow */
+@container (max-width: 640px) {
+  .columns.document-info-columns {
+    flex-wrap: wrap;
+
+    > .column {
+      flex: none;
+      width: 50%;
+    }
   }
 }

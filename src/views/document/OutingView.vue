@@ -35,7 +35,7 @@
 
           <hr />
 
-          <div class="columns">
+          <div class="columns document-info-columns">
             <div class="column is-4">
               <activities-field :document="document" />
               <field-view :document="document" :field="fields.frequentation" />

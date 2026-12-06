@@ -21,7 +21,7 @@
 
       <div class="column document-main is-12-print">
         <div class="box">
-          <div class="columns is-multiline">
+          <div class="columns is-multiline document-info-columns">
             <div class="column is-4">
               <!-- General -->
               <field-view :document="document" :field="fields.elevation" />

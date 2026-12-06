@@ -20,7 +20,7 @@
         <!-- CONTENT -->
 
         <div class="box">
-          <div class="columns">
+          <div class="columns document-info-columns">
             <div class="column is-4">
               <activities-field :document="document" />
               <field-view :document="document" :field="fields.route_types" />
