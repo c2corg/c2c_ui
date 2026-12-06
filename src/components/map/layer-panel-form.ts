@@ -15,15 +15,21 @@ export const LAYER_PANEL_PADDING = 10;
 
 // a drawer is offered when it holds this many tiles
 export const DRAWER_MIN_TILES = 8;
-// the most columns of the drawer on the left: the map keeps most of its width
-export const DRAWER_MAX_COLUMNS = 5;
-// the part of the map a drawer may cover: the map stays visible beside it
+// the columns of the drawer on the left and of the dialog, more only when its sections are higher than the room
+// (wider rather than scrolled, a phone on its side)
+export const PREFERRED_COLUMNS = 4;
+// the part of the map a drawer on the left covers to be offered, and the most it covers when widened: the map stays
+// visible beside it
 export const DRAWER_MAX_WIDTH_RATIO = 0.5;
+export const DRAWER_WIDENED_WIDTH_RATIO = 0.7;
+// a drawer at the bottom shows at least this many rows of tiles in this part of the map, else the panel takes the
+// whole screen; it is then as high as its tiles (the whole map at most)
 export const DRAWER_MAX_HEIGHT_RATIO = 0.65;
-// a drawer at the bottom shows at least this many rows of tiles, else the panel takes the whole screen
 export const BOTTOM_DRAWER_MIN_ROWS = 5;
 // under this height (a phone on its side), a dialog over the page has no room either: the full-screen panel
 export const MODAL_MIN_HEIGHT = 500;
+// the distance of the dialog from the map and from the edges of the window
+export const MODAL_MARGIN = 16;
 
 export type LayerPanelForm = 'drawer-left' | 'drawer-bottom' | 'modal' | 'fullscreen';
 
@@ -36,42 +42,62 @@ export interface Size {
 const tilesIn = (length: number) =>
   Math.max(0, Math.floor((length - 2 * LAYER_PANEL_PADDING + LAYER_TILE_GAP) / LAYER_TILE_SLOT));
 
+// the height of the sections of the panel (their heading, their rows of tiles) and of the room under them for the
+// close button, estimated: the font sizes of the headings are those of LayerSwitcher's styles in C2cMap.vue
+export const SECTION_HEADING = 30;
+export const CLOSE_ROOM = 60;
+// the title bar of the dialog
+export const MODAL_TITLE = 46;
+export const sectionsHeight = (sections: number[], columns: number) =>
+  sections.reduce(
+    (height, tiles) => height + SECTION_HEADING + Math.ceil(tiles / columns) * LAYER_TILE_SLOT - LAYER_TILE_GAP,
+    CLOSE_ROOM
+  );
+
+// the columns of the panel: the preferred ones, more while its sections are higher than the room and the width allows,
+// never more than the tiles of its largest section
+export function columnsToFit(sections: number[], height: number, maxColumns: number, preferred = PREFERRED_COLUMNS) {
+  const most = Math.min(maxColumns, Math.max(preferred, ...sections));
+  let columns = Math.min(preferred, maxColumns);
+  while (columns < most && sectionsHeight(sections, columns) > height) columns++;
+  return Math.max(1, columns);
+}
+
 export interface LayerPanelLayout {
   form: LayerPanelForm;
-  // the columns of the drawer on the left; the other forms fill their width
+  // the columns of the drawer on the left and of the dialog; the other forms fill their width
   columns?: number;
 }
 
-export function layerPanelLayout(map: Size, viewport: Size): LayerPanelLayout {
+// sections: the tiles in each section of the panel
+export function layerPanelLayout(map: Size, viewport: Size, sections: number[] = []): LayerPanelLayout {
   if (map.width >= map.height) {
-    const columns = Math.min(DRAWER_MAX_COLUMNS, tilesIn(map.width * DRAWER_MAX_WIDTH_RATIO));
+    const columns = Math.min(PREFERRED_COLUMNS, tilesIn(map.width * DRAWER_MAX_WIDTH_RATIO));
     const rows = tilesIn(map.height);
-    if (columns * rows >= DRAWER_MIN_TILES) return { form: 'drawer-left', columns };
+    if (columns * rows >= DRAWER_MIN_TILES) {
+      const widest = Math.max(columns, tilesIn(map.width * DRAWER_WIDENED_WIDTH_RATIO));
+      return { form: 'drawer-left', columns: columnsToFit(sections, map.height, widest, columns) };
+    }
   } else {
     const columns = tilesIn(map.width);
     const rows = tilesIn(map.height * DRAWER_MAX_HEIGHT_RATIO);
     if (rows >= BOTTOM_DRAWER_MIN_ROWS && columns * rows >= DRAWER_MIN_TILES) return { form: 'drawer-bottom' };
   }
   const phone = viewport.width < PHONE_BREAKPOINT || viewport.height < MODAL_MIN_HEIGHT;
-  return { form: phone ? 'fullscreen' : 'modal' };
+  if (phone) return { form: 'fullscreen' };
+  const room = viewport.height - 2 * MODAL_MARGIN - MODAL_TITLE;
+  return { form: 'modal', columns: columnsToFit(sections, room, tilesIn(viewport.width - 2 * MODAL_MARGIN)) };
 }
 
 // the drawer is in the map; the dialog and the full-screen panel over the page
 export const isDrawer = (form: LayerPanelForm) => form === 'drawer-left' || form === 'drawer-bottom';
 
-// the dialog: 6 columns, narrower on a narrow window, the same width as the CSS gives it
-export const MODAL_COLUMNS = 6;
-// its distance from the map and from the edges of the window
-export const MODAL_MARGIN = 16;
-export const modalWidth = (viewport: Size) =>
-  Math.min(
-    viewport.width - 2 * MODAL_MARGIN,
-    MODAL_COLUMNS * LAYER_TILE_SLOT - LAYER_TILE_GAP + 2 * LAYER_PANEL_PADDING
-  );
+// the width of the dialog: its columns, narrower on a narrow window
+export const modalWidth = (columns: number, viewport: Size) =>
+  Math.min(viewport.width - 2 * MODAL_MARGIN, columns * LAYER_TILE_SLOT - LAYER_TILE_GAP + 2 * LAYER_PANEL_PADDING);
 
 // the left of the dialog, in the window: pushed on the right of the map so that the layers chosen are seen on it, as
 // far as the window allows (never resized: against the right edge of the window, over the map when there is no room)
-export function modalLeft(map: { right: number }, viewport: Size) {
-  const width = modalWidth(viewport);
+export function modalLeft(map: { right: number }, width: number, viewport: Size) {
   return Math.max(MODAL_MARGIN, Math.min(map.right + MODAL_MARGIN, viewport.width - width - MODAL_MARGIN));
 }

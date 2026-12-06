@@ -890,7 +890,19 @@ const onWindowResize = () => {
   viewportSize.value = { width: window.innerWidth, height: window.innerHeight };
   if (showLayerSwitcher.value) mapRight.value = rootElementEl.value?.getBoundingClientRect().right ?? 0;
 };
-const layerPanelLayout = computed(() => layoutOfLayerPanel(mapSize.value, viewportSize.value));
+// the tiles in each section of the panel, as the template shows them: the width of the panel follows them
+const layerPanelSections = computed(() =>
+  [
+    (is3d.value ? baseLayers3d : online.value ? baseLayers : offlineBaseLayers.value).length,
+    shownSlopeButtons.value.length,
+    props.showProtectionAreas && online.value ? 1 : 0,
+    showDensityOverlays.value && !densityUnavailable.value && online.value ? DENSITY_TYPES.length : 0,
+    is3d.value ? 1 : 0,
+  ].filter((tiles) => tiles > 0)
+);
+const layerPanelLayout = computed(() =>
+  layoutOfLayerPanel(mapSize.value, viewportSize.value, layerPanelSections.value)
+);
 const layerPanelIsDrawer = computed(() => isDrawer(layerPanelLayout.value.form));
 // over the page while open, unless the map is the full screen (the page under it is not shown); closed, in the map
 const layerPanelTeleported = computed(
@@ -909,9 +921,10 @@ const layerPanelStyle = computed(() => {
   const { form, columns } = layerPanelLayout.value;
   if (form === 'drawer-left') return { '--layer-columns': columns };
   if (form === 'modal') {
+    const width = modalWidth(columns!, viewportSize.value);
     return {
-      left: `${modalLeft({ right: mapRight.value }, viewportSize.value)}px`,
-      width: `${modalWidth(viewportSize.value)}px`,
+      left: `${modalLeft({ right: mapRight.value }, width, viewportSize.value)}px`,
+      width: `${width}px`,
     };
   }
   return undefined;
@@ -3915,17 +3928,20 @@ defineExpose({
 }
 
 /* the layer panel, in one of the forms of layer-panel-form.ts (the sizes there are the ones here): in the map, or over
-   the page (teleported to the body, where the styles of the map do not apply) */
+   the page (teleported to the body, where the styles of the map do not apply). A column of sections, the tiles of each
+   wrapped in rows: as wide as --layer-columns tiles at most, as high as its sections, scrolled when there is less room */
 .ol-control-layer-switcher {
   --layer-tile-gap: 8px;
   --layer-panel-padding: 10px;
   --layer-panel-background: rgb(0, 59, 136, 0.8);
   --layer-panel-close-size: 44px;
+  --layer-columns: 4;
 
   position: absolute;
   z-index: 4;
   display: flex;
   flex-direction: column;
+  max-height: 100%;
   color: white;
   background-color: var(--layer-panel-background);
 
@@ -3934,26 +3950,25 @@ defineExpose({
   }
 }
 
-/* on the left of a landscape map, as many columns as computed */
+/* in a big map, at the bottom left, where the layers button is: just big enough for its tiles */
 .ol-control-layer-switcher--drawer-left {
-  top: 0;
-  bottom: 0;
   left: 0;
-  width: calc(
+  bottom: 0;
+  width: max-content;
+  max-width: calc(
     var(--layer-columns) * (78px + var(--layer-tile-gap)) - var(--layer-tile-gap) + 2 * var(--layer-panel-padding)
   );
 }
 
-/* at the bottom of a portrait map, the map visible above it */
+/* at the bottom of a portrait map, as wide as it, the map visible above it */
 .ol-control-layer-switcher--drawer-bottom {
   left: 0;
   right: 0;
   bottom: 0;
-  max-height: 65%;
 }
 
-/* over the page, every section seen at once, 6 columns (the width and the left: layerPanelStyle); the page not dimmed
-   under it, the layers chosen seen on the map. The backdrop catches the click that closes it */
+/* over the page, every section seen at once (the width and the left: layerPanelStyle); the page not dimmed under it,
+   the layers chosen seen on the map. The backdrop catches the click that closes it */
 .ol-control-layer-switcher-backdrop {
   position: fixed;
   inset: 0;
@@ -3981,15 +3996,10 @@ defineExpose({
   z-index: 1500;
   inset: 0;
 
-  /* the tiles scrolled under the title and the headings blurred; 3 columns on a phone, more on its side */
+  /* the tiles scrolled under the title and the headings blurred */
   .ol-control-layer-switcher-title,
   .ol-control-layer-switcher-layers header {
     backdrop-filter: blur(6px);
-  }
-
-  .ol-control-layer-switcher-layers .layer-group {
-    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
-    justify-items: center;
   }
 }
 
@@ -4003,7 +4013,7 @@ defineExpose({
 }
 
 .ol-control-layer-switcher-layers {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;
   /* room under the tiles for the close button over them */
@@ -4015,8 +4025,8 @@ defineExpose({
   }
 
   .layer-group {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, 78px);
+    display: flex;
+    flex-wrap: wrap;
     gap: var(--layer-tile-gap);
   }
 
@@ -4035,9 +4045,18 @@ defineExpose({
     background-color: var(--layer-panel-background);
   }
 
+  /* the rows of tiles in the middle; the last one from the left, under the others */
   .layer-group {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, 78px);
     justify-content: center;
   }
+}
+
+/* 3 columns on a phone, more on its side */
+.ol-control-layer-switcher--fullscreen .ol-control-layer-switcher-layers .layer-group {
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  justify-items: center;
 }
 
 /* at the place of the layers button, in every form; big enough for a finger */
