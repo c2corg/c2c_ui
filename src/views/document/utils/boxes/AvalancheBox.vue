@@ -58,7 +58,7 @@
             :bulletins="current.bulletins ?? null"
             :failed="current.failed"
             embedded
-            :historical="isOuting && !isToday"
+            :historical="isOuting"
             :compact="!$screen.isMobile"
             @more="fullBulletin?.show()"
           />
@@ -89,7 +89,7 @@
         :bulletins="current.bulletins ?? null"
         :failed="current.failed"
         embedded
-        :historical="isOuting && !isToday"
+        :historical="isOuting"
       />
       <template #footer>
         <a
@@ -130,7 +130,6 @@ const { $gettext, $language } = useGlobalProperties();
 const isOuting = computed(() => props.document.type === 'o');
 // the day of an outing (when it lasts several, the first): its bulletins, not the latest ones
 const day = computed<string>(() => props.document.date_start as string);
-const isToday = computed(() => day.value === new Date().toISOString().slice(0, 10));
 
 const regions = ref<Region[] | null>(null);
 
@@ -187,21 +186,21 @@ const selected = (region: Region): SelectedBulletin => ({ regionId: region.regio
 // the PDF of Météo-France, else the website of the service, else the link of the zone (not the ENSG page of the
 // French massifs, which goes away)
 function officialUrl(region: Region) {
-  // the PDF and the pages of the services are the ones of today
-  if (isOuting.value && !isToday.value) return undefined;
+  // the PDF and the pages of the services are the latest bulletins: not the one of the day of an outing
+  if (isOuting.value) return undefined;
   if (region.regionId?.startsWith('FR-')) return avalancheBulletins.pdfUrl(region.regionId);
   const website = regionBulletin(region)?.source?.provider?.website;
   const zoneUrl = region.bra.urls[0]?.url;
   return website ?? (zoneUrl && !zoneUrl.includes('showbra.php') ? zoneUrl : undefined);
 }
 
-// YETI shows the latest bulletin: not for the day of an outing in the past
-const showYeti = computed(() => !isOuting.value || isToday.value);
+// YETI shows the latest bulletin: not the one of the day of an outing
+const showYeti = computed(() => !isOuting.value);
 
-// YETI on the route (not on an outing), its bulletin tab on the most dangerous region
+// YETI on the route, its bulletin tab on the most dangerous region
 const yetiUrl = computed(() => ({
   name: 'yeti',
-  params: isOuting.value ? {} : { document_id: props.document.document_id },
+  params: { document_id: props.document.document_id },
   query: withBulletins.value.length ? { bulletin: withBulletins.value[0].regionId } : {},
 }));
 
