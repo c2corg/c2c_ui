@@ -1,0 +1,2 @@
+import{$i as e,Bi as t,Ei as n,Oi as r,Si as i,Ui as a,Wi as o}from"./vendor-DhSndfzY.js";import{en as s}from"./index-DC_KKU6E.js";var c=s(r({__name:`TopoguideViewSmallLink`,props:{to:{type:Object,required:!0}},setup(r){return(s,c)=>{let l=o(`router-link`);return t(),i(`div`,null,[n(l,{to:r.to},{default:e(()=>[a(s.$slots,`default`,{},void 0,!0)]),_:3},8,[`to`])])}}}),[[`__scopeId`,`data-v-3728c177`]]);export{c as t};
+//# sourceMappingURL=TopoguideViewSmallLink-DdgX2n7N.js.map

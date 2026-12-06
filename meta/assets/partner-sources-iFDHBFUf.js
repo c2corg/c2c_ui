@@ -1,0 +1,2 @@
+var e={c2c:`#f93`,skitour:`#1c5a8c`,gulliver:`#1f6a35`,gipfelbuch:`#54308a`,bivouak:`#8a4100`,skitourenportal:`#8f1c48`,onice:`#0b5f6b`},t=t=>e[t]??`#444`,n=[`area_centroid`,`summit`,`summit_match`],r=e=>!!e&&n.includes(e),i=e=>!!e.source&&e.source!==`c2c`;export{i as n,t as r,r as t};
+//# sourceMappingURL=partner-sources-iFDHBFUf.js.map

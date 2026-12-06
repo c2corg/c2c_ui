@@ -1,0 +1,2 @@
+import{Hi as e,Mi as t,Ri as n,ca as r}from"./vendor-ChwxJ8yN.js";function i(t){let n=r([]);return e(t,{register:e=>n.value.push(e),unregister:e=>{let t=n.value.indexOf(e);t!==-1&&n.value.splice(t,1)}}),{formFields:n}}function a(e,r){let i=t(e,null);i&&(i.register(r),n(()=>i.unregister(r)))}export{a as n,i as t};
+//# sourceMappingURL=form-registration-C5iwjxZv.js.map
