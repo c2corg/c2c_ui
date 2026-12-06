@@ -1914,6 +1914,142 @@ describe('C2cMap', () => {
       });
     });
 
+    it('goes back to the 2D view as the user left it: moved or not', async () => {
+      const { wrapper } = await mountMap({ documents: [route], show3d: true });
+      const isMovedByUser = () => (wrapper.vm as unknown as { isMovedByUser(): boolean }).isMovedByUser();
+      const close = () => wrapper.find('.ol-control-3d button').trigger('click');
+
+      // zoomed in 2D, then 3D and back without a move in 3D: still moved
+      (state.maps.at(-1) as FakeMap).fire('movestart', { originalEvent: {} });
+      await open3d(wrapper);
+      expect(isMovedByUser()).toBe(false);
+      await close();
+      expect(isMovedByUser()).toBe(true);
+
+      // an untouched 2D map stays untouched
+      const untouched = await mountMap({ documents: [route], show3d: true });
+      await open3d(untouched.wrapper);
+      await untouched.wrapper.find('.ol-control-3d button').trigger('click');
+      expect((untouched.wrapper.vm as unknown as { isMovedByUser(): boolean }).isMovedByUser()).toBe(false);
+      wrapper.unmount();
+      untouched.wrapper.unmount();
+    });
+
+    describe('when the window is resized', () => {
+      // the size the observer of the map reports: its callback is kept to call it here
+      let resized: (width: number) => void;
+      // the stub of test-utils, back after these tests
+      const observer = globalThis.ResizeObserver;
+      beforeEach(() => {
+        vi.stubGlobal(
+          'ResizeObserver',
+          class {
+            constructor(
+              callback: (entries: { contentRect: { width: number; height: number }; target: Element }[]) => void
+            ) {
+              resized = (width) =>
+                callback([{ contentRect: { width, height: 600 }, target: document.createElement('div') }]);
+            }
+            observe() {}
+            disconnect() {}
+          }
+        );
+      });
+      afterEach(() => vi.stubGlobal('ResizeObserver', observer));
+      // the reset of the 3D view waits 200 ms
+      const wait = () => new Promise((resolve) => setTimeout(resolve, 250));
+
+      it('in 3D, refits the center and the zoom of an untouched map, keeping its tilt and bearing', async () => {
+        const { wrapper, map } = await mountMap({ documents: [route], show3d: true });
+        await open3d(wrapper);
+        map.bearing = 30;
+        resized(800);
+        map.cameras.length = 0;
+        resized(700);
+        await wait();
+        // the fit sets the center and the zoom only: no pitch, no bearing
+        expect(map.cameras.at(-1)).toEqual({ center: expect.any(Array), zoom: expect.any(Number) });
+        expect(map.pitch).toBe(60);
+        expect(map.bearing).toBe(30);
+        wrapper.unmount();
+      });
+
+      it('in 2D, refits the documents of an untouched map', async () => {
+        const { wrapper, map } = await mountMap({ documents: [route] });
+        resized(800);
+        map.cameras.length = 0;
+        resized(700);
+        await wait();
+        expect(map.cameras.at(-1)).toEqual({ center: expect.any(Array), zoom: expect.any(Number) });
+        wrapper.unmount();
+      });
+
+      it('in 2D, keeps the view the user moved', async () => {
+        const { wrapper, map } = await mountMap({ documents: [route] });
+        map.fire('movestart', { originalEvent: {} });
+        resized(800);
+        map.cameras.length = 0;
+        resized(700);
+        await wait();
+        expect(map.cameras).toHaveLength(0);
+        wrapper.unmount();
+      });
+
+      it('keeps the view of a map that is the filter of the search, in 2D and in 3D', async () => {
+        const { wrapper, map } = await mountMap({ documents: [route], show3d: true }, '/routes?bbox=1,2,3,4');
+        resized(800);
+        map.cameras.length = 0;
+        resized(700);
+        await wait();
+        expect(map.cameras).toHaveLength(0);
+        await open3d(wrapper);
+        map.cameras.length = 0;
+        resized(600);
+        await wait();
+        expect(map.cameras).toHaveLength(0);
+        expect(map.pitch).toBe(60);
+        wrapper.unmount();
+      });
+
+      it('keeps the 3D view the user moved', async () => {
+        const { wrapper, map } = await mountMap({ documents: [route], show3d: true });
+        await open3d(wrapper);
+        resized(800);
+        map.fire('movestart', { originalEvent: {} });
+        map.cameras.length = 0;
+        resized(700);
+        await wait();
+        expect(map.cameras).toHaveLength(0);
+        wrapper.unmount();
+      });
+
+      it('does not refit the 2D map when the 3D view is closed during the delay of a resize', async () => {
+        const { wrapper, map } = await mountMap({ documents: [route], show3d: true });
+        await open3d(wrapper);
+        resized(800);
+        resized(700);
+        await wrapper.find('.ol-control-3d button').trigger('click');
+        const cameras = map.cameras.length;
+        await wait();
+        expect(map.cameras).toHaveLength(cameras);
+        expect(map.pitch).toBe(0);
+        wrapper.unmount();
+      });
+
+      it('keeps the 3D view the user moves during the delay of the reset', async () => {
+        const { wrapper, map } = await mountMap({ documents: [route], show3d: true });
+        await open3d(wrapper);
+        resized(800);
+        map.cameras.length = 0;
+        resized(700);
+        map.fire('movestart', { originalEvent: {} });
+        await wait();
+        expect(map.cameras).toHaveLength(0);
+        expect((wrapper.vm as unknown as { isMovedByUser(): boolean }).isMovedByUser()).toBe(true);
+        wrapper.unmount();
+      });
+    });
+
     it('tilts the view with the rotation of the mouse (right button or Ctrl + drag)', async () => {
       const { wrapper, map } = await mountMap({ documents: [route], show3d: true });
       // MapLibre's default (true): with false, the mouse would only turn the view around the vertical
@@ -1935,7 +2071,9 @@ describe('C2cMap', () => {
       // the page fits the map to its documents once pinned: the 3D view stays tilted on them
       map.cameras.length = 0;
       await (wrapper.vm as unknown as { fitMapToDocuments(): Promise<unknown> }).fitMapToDocuments();
-      expect(map.cameras.at(-1)).toMatchObject({ pitch: 60 });
+      // the fit moves the center and the zoom only: the tilt is kept
+      expect(map.cameras.at(-1)).toEqual({ center: expect.any(Array), zoom: expect.any(Number) });
+      expect(map.pitch).toBe(60);
       wrapper.unmount();
     });
 
