@@ -105,7 +105,12 @@
 
     <div class="ol-control ol-control-layer-switcher-button" :title="$gettext('Layers', 'Map controls')">
       <!-- the title of the control, also the name of its button for screen readers -->
-      <button :aria-label="$gettext('Layers', 'Map controls')" @click.stop="showLayerSwitcher = !showLayerSwitcher">
+      <button
+        ref="layerSwitcherButton"
+        :aria-label="$gettext('Layers', 'Map controls')"
+        :aria-expanded="showLayerSwitcher"
+        @click.stop="showLayerSwitcher = !showLayerSwitcher"
+      >
         <fa-icon icon="layer-group" />
       </button>
     </div>
@@ -175,86 +180,118 @@
       @close="stopFlyover"
     />
 
-    <div v-show="showLayerSwitcher" class="ol-control ol-control-layer-switcher" @click.stop="">
-      <div class="ol-control-layer-switcher-layers">
-        <div v-if="offlineStatus.length" class="c2c-map-offline-status" role="status">
-          <header><fa-icon icon="plug" /> {{ $gettext('Offline') }}</header>
-          <p v-for="line of offlineStatus" :key="line.title">
-            <strong>{{ $gettext(line.title, 'Map layer') }}</strong>: {{ line.status }}
-          </p>
-        </div>
-        <header v-translate>Base layer</header>
-        <div class="layer-group">
-          <layer-button
-            v-for="layer of is3d ? baseLayers3d : online ? baseLayers : offlineBaseLayers"
-            :key="layer.title"
-            :layer="layer"
-            :selected="layer.title === (is3d ? base3d : shownBase)"
-            :outside="!appliesHere(layer)"
-            title-context="Map layer"
-            @click="chooseBase(layer.title)"
-          />
-        </div>
-        <!-- no tiles without a network for the other layers, nor for the overlays: not offered -->
-        <header v-if="shownSlopeButtons.length" class="slopes-header">
-          <span v-translate>Slopes</span>
-          <label v-if="shownSlopes.length" class="grey-map-toggle">
-            <input v-model="greyMap" type="checkbox" />
-            {{ $gettext('Grey map') }}
-          </label>
+    <!-- the layer panel: a drawer in a big map, else a dialog over the page or the whole screen on a phone
+         (layer-panel-form.ts), out of the map box then, unless the map is the full screen -->
+    <!-- its own teleport: a v-if under a teleport moved at the same time fails to patch -->
+    <teleport to="body">
+      <div
+        v-if="showLayerSwitcher && layerPanelLayout.form === 'modal' && !isFullscreen"
+        class="ol-control-layer-switcher-backdrop"
+        @click="closeLayerSwitcher"
+      />
+    </teleport>
+    <teleport to="body" :disabled="!layerPanelTeleported">
+      <div
+        v-show="showLayerSwitcher"
+        ref="layerSwitcher"
+        class="ol-control-layer-switcher"
+        :class="`ol-control-layer-switcher--${layerPanelLayout.form}`"
+        :style="layerPanelStyle"
+        :role="layerPanelIsDrawer ? 'region' : 'dialog'"
+        :aria-modal="layerPanelIsDrawer ? undefined : 'true'"
+        :aria-label="$gettext('Layers', 'Map controls')"
+        tabindex="-1"
+        @click.stop=""
+      >
+        <header v-if="!layerPanelIsDrawer" class="ol-control-layer-switcher-title">
+          {{ $gettext('Layers', 'Map controls') }}
         </header>
-        <div v-if="shownSlopeButtons.length" class="layer-group">
-          <layer-button
-            v-for="layer of shownSlopeButtons"
-            :key="layer.title"
-            :layer="layer"
-            :selected="slopes.includes(layer.title)"
-            :outside="!appliesHere(layer)"
-            title-context="Map slopes layer"
-            @click="toggleSlope(layer.title)"
-          />
-        </div>
-        <template v-if="showProtectionAreas && online">
-          <header v-translate>Protection areas</header>
-          <!-- $gettext('Fauna protection areas') -->
+        <div class="ol-control-layer-switcher-layers">
+          <div v-if="offlineStatus.length" class="c2c-map-offline-status" role="status">
+            <header><fa-icon icon="plug" /> {{ $gettext('Offline') }}</header>
+            <p v-for="line of offlineStatus" :key="line.title">
+              <strong>{{ $gettext(line.title, 'Map layer') }}</strong>: {{ line.status }}
+            </p>
+          </div>
+          <header v-translate>Base layer</header>
           <div class="layer-group">
             <layer-button
-              :layer="protectionAreasLayerButton"
-              :selected="protectionAreasVisible"
-              @click="protectionAreasVisible = !protectionAreasVisible"
+              v-for="layer of is3d ? baseLayers3d : online ? baseLayers : offlineBaseLayers"
+              :key="layer.title"
+              :layer="layer"
+              :selected="layer.title === (is3d ? base3d : shownBase)"
+              :outside="!appliesHere(layer)"
+              title-context="Map layer"
+              @click="chooseBase(layer.title)"
             />
           </div>
-        </template>
-        <template v-if="showDensityOverlays && !densityUnavailable && online">
-          <header v-translate>Overlays</header>
-          <!-- $gettext('Outings') $gettext('Routes') -->
-          <div class="layer-group">
+          <!-- no tiles without a network for the other layers, nor for the overlays: not offered -->
+          <header v-if="shownSlopeButtons.length" class="slopes-header">
+            <span v-translate>Slopes</span>
+            <label v-if="shownSlopes.length" class="grey-map-toggle">
+              <input v-model="greyMap" type="checkbox" />
+              {{ $gettext('Grey map') }}
+            </label>
+          </header>
+          <div v-if="shownSlopeButtons.length" class="layer-group">
             <layer-button
-              v-for="type of DENSITY_TYPES"
-              :key="type"
-              @click="toggleDensityOverlay(type)"
-              :selected="densityEnabled[type]"
-              :layer="{ title: DENSITY_OVERLAYS[type].title, color: DENSITY_OVERLAYS[type].trackColor }"
-            ></layer-button>
+              v-for="layer of shownSlopeButtons"
+              :key="layer.title"
+              :layer="layer"
+              :selected="slopes.includes(layer.title)"
+              :outside="!appliesHere(layer)"
+              title-context="Map slopes layer"
+              @click="toggleSlope(layer.title)"
+            />
           </div>
-        </template>
-        <template v-if="is3d">
-          <header v-translate>Terrain</header>
-          <div class="layer-group">
-            <layer-button :layer="shadingButton" :selected="shading" title-context="Map layer" @click="toggleShading" />
-          </div>
-        </template>
+          <template v-if="showProtectionAreas && online">
+            <header v-translate>Protection areas</header>
+            <!-- $gettext('Fauna protection areas') -->
+            <div class="layer-group">
+              <layer-button
+                :layer="protectionAreasLayerButton"
+                :selected="protectionAreasVisible"
+                @click="protectionAreasVisible = !protectionAreasVisible"
+              />
+            </div>
+          </template>
+          <template v-if="showDensityOverlays && !densityUnavailable && online">
+            <header v-translate>Overlays</header>
+            <!-- $gettext('Outings') $gettext('Routes') -->
+            <div class="layer-group">
+              <layer-button
+                v-for="type of DENSITY_TYPES"
+                :key="type"
+                @click="toggleDensityOverlay(type)"
+                :selected="densityEnabled[type]"
+                :layer="{ title: DENSITY_OVERLAYS[type].title, color: DENSITY_OVERLAYS[type].trackColor }"
+              ></layer-button>
+            </div>
+          </template>
+          <template v-if="is3d">
+            <header v-translate>Terrain</header>
+            <div class="layer-group">
+              <layer-button
+                :layer="shadingButton"
+                :selected="shading"
+                title-context="Map layer"
+                @click="toggleShading"
+              />
+            </div>
+          </template>
+        </div>
+        <!-- at the place of the layers button, in every form -->
+        <button
+          type="button"
+          class="ol-control-layer-switcher-close"
+          :title="$gettext('Close')"
+          :aria-label="$gettext('Close')"
+          @click.stop="closeLayerSwitcher"
+        >
+          <fa-icon :icon="layerPanelCloseIcon" />
+        </button>
       </div>
-      <button
-        type="button"
-        class="ol-control-layer-switcher-close"
-        :title="$gettext('Close')"
-        :aria-label="$gettext('Close')"
-        @click.stop="showLayerSwitcher = false"
-      >
-        <fa-icon icon="chevron-left" />
-      </button>
-    </div>
+    </teleport>
 
     <div v-show="filterControlShown && online" class="ol-control ol-control-use-map-as-filter">
       <input
@@ -477,6 +514,7 @@ import {
   sortTracks,
   trackHighlightLayers,
 } from './density-overlays';
+import { isDrawer, layerPanelLayout as layoutOfLayerPanel, modalLeft, modalWidth } from './layer-panel-form';
 import {
   addFlightLayers,
   type FlightLayers,
@@ -843,6 +881,82 @@ const offlineStatus = computed(() => {
 });
 
 const showLayerSwitcher = ref(false);
+
+// --- the form of the layer panel (layer-panel-form.ts): from the size of the map, measured by resizeObserver ---
+
+const mapSize = ref({ width: 0, height: 0 });
+const viewportSize = ref({ width: window.innerWidth, height: window.innerHeight });
+const onWindowResize = () => {
+  viewportSize.value = { width: window.innerWidth, height: window.innerHeight };
+  if (showLayerSwitcher.value) mapRight.value = rootElementEl.value?.getBoundingClientRect().right ?? 0;
+};
+const layerPanelLayout = computed(() => layoutOfLayerPanel(mapSize.value, viewportSize.value));
+const layerPanelIsDrawer = computed(() => isDrawer(layerPanelLayout.value.form));
+// over the page while open, unless the map is the full screen (the page under it is not shown); closed, in the map
+const layerPanelTeleported = computed(
+  () => showLayerSwitcher.value && !layerPanelIsDrawer.value && !isFullscreen.value
+);
+const layerPanelCloseIcon = computed(
+  () =>
+    ({ 'drawer-left': 'chevron-left', 'drawer-bottom': 'chevron-down', modal: 'xmark', fullscreen: 'xmark' })[
+      layerPanelLayout.value.form
+    ]
+);
+// the dialog pushed on the right of the map, where the window allows (layer-panel-form.ts); the left of the map read
+// when the panel opens and when the window is resized
+const mapRight = ref(0);
+const layerPanelStyle = computed(() => {
+  const { form, columns } = layerPanelLayout.value;
+  if (form === 'drawer-left') return { '--layer-columns': columns };
+  if (form === 'modal') {
+    return {
+      left: `${modalLeft({ right: mapRight.value }, viewportSize.value)}px`,
+      width: `${modalWidth(viewportSize.value)}px`,
+    };
+  }
+  return undefined;
+});
+const layerSwitcherEl = useTemplateRef<HTMLElement>('layerSwitcher');
+const layerSwitcherButtonEl = useTemplateRef<HTMLElement>('layerSwitcherButton');
+
+function closeLayerSwitcher() {
+  showLayerSwitcher.value = false;
+}
+
+// closed by a click outside the panel (the backdrop of the dialog, the page, the other controls of the map); the layers
+// button and the offline chip open and close it themselves
+function onPointerDownOutsideLayerSwitcher(event: PointerEvent) {
+  const target = event.target as Node | null;
+  if (!target || layerSwitcherEl.value?.contains(target)) return;
+  if ((target as Element).closest?.('.ol-control-layer-switcher-button, .c2c-map-offline-chip')) return;
+  closeLayerSwitcher();
+}
+
+function onKeyDownWhileLayerSwitcherOpen(event: KeyboardEvent) {
+  if (event.key !== 'Escape') return;
+  closeLayerSwitcher();
+  layerSwitcherButtonEl.value?.focus({ preventScroll: true });
+}
+
+watch(
+  showLayerSwitcher,
+  (open) => {
+    if (open) {
+      mapRight.value = rootElementEl.value?.getBoundingClientRect().right ?? 0;
+      document.addEventListener('pointerdown', onPointerDownOutsideLayerSwitcher, true);
+      document.addEventListener('keydown', onKeyDownWhileLayerSwitcherOpen);
+      // the focus in the dialog and the full-screen panel, which cover the layers button
+      if (!layerPanelIsDrawer.value) void nextTick(() => layerSwitcherEl.value?.focus({ preventScroll: true }));
+      return;
+    }
+    document.removeEventListener('pointerdown', onPointerDownOutsideLayerSwitcher, true);
+    document.removeEventListener('keydown', onKeyDownWhileLayerSwitcherOpen);
+    // before the panel is hidden: the focus back on the layers button when it was in the panel
+    const active = document.activeElement;
+    if (active && layerSwitcherEl.value?.contains(active)) layerSwitcherButtonEl.value?.focus({ preventScroll: true });
+  },
+  { flush: 'pre' }
+);
 const isFullscreen = ref(false);
 const bearing = ref(0);
 const attributionCollapsed = ref(true);
@@ -3254,6 +3368,7 @@ let lastSize = '';
 const resizeObserver = new ResizeObserver(([entry]) => {
   const size = `${Math.round(entry.contentRect.width)}x${Math.round(entry.contentRect.height)}`;
   bigEnoughForTrackTimes.value = Math.max(entry.contentRect.width, entry.contentRect.height) >= TRACK_TIMES_MIN_SIZE;
+  mapSize.value = { width: entry.contentRect.width, height: entry.contentRect.height };
   // the first call is the size at mount: nothing to reset
   // the flyover has its own camera, and the one from before it is restored when it closes
   const flyoverResize = flyoverFrom || performance.now() - flyoverClosedAt < 1000;
@@ -3545,6 +3660,7 @@ onMounted(() => {
   updateEditMapLink();
 
   document.addEventListener('fullscreenchange', onFullscreenChange);
+  window.addEventListener('resize', onWindowResize);
   // scrolling the page past the map does not zoom or pan it; nothing to scroll in full screen
   stopScrollPassthrough = scrollPassthrough(
     mapElementEl.value!,
@@ -3569,6 +3685,10 @@ onBeforeUnmount(() => {
   clearTimeout(tapTimeout);
   clearTimeout(sheetTimeout);
   document.removeEventListener('fullscreenchange', onFullscreenChange);
+  window.removeEventListener('resize', onWindowResize);
+  showLayerSwitcher.value = false;
+  document.removeEventListener('pointerdown', onPointerDownOutsideLayerSwitcher, true);
+  document.removeEventListener('keydown', onKeyDownWhileLayerSwitcherOpen);
   stopScrollPassthrough?.();
   stopScrollPassthrough = null;
   bus.off('elevation_profile', onElevationProfile);
@@ -3794,59 +3914,156 @@ defineExpose({
   box-shadow: 0 0 3px rgba(0, 0, 0, 0.5);
 }
 
+/* the layer panel, in one of the forms of layer-panel-form.ts (the sizes there are the ones here): in the map, or over
+   the page (teleported to the body, where the styles of the map do not apply) */
 .ol-control-layer-switcher {
+  --layer-tile-gap: 8px;
+  --layer-panel-padding: 10px;
+  --layer-panel-background: rgb(0, 59, 136, 0.8);
+  --layer-panel-close-size: 44px;
+
+  position: absolute;
   z-index: 4;
+  display: flex;
+  flex-direction: column;
+  color: white;
+  background-color: var(--layer-panel-background);
+
+  &:focus {
+    outline: none;
+  }
+}
+
+/* on the left of a landscape map, as many columns as computed */
+.ol-control-layer-switcher--drawer-left {
+  top: 0;
   bottom: 0;
   left: 0;
-  height: 100%;
-  width: 225px;
-  color: white;
-  text-decoration: none;
-  border: none;
-  display: flex;
-  align-items: flex-end;
-  background-color: initial;
+  width: calc(
+    var(--layer-columns) * (78px + var(--layer-tile-gap)) - var(--layer-tile-gap) + 2 * var(--layer-panel-padding)
+  );
+}
+
+/* at the bottom of a portrait map, the map visible above it */
+.ol-control-layer-switcher--drawer-bottom {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: 65%;
+}
+
+/* over the page, every section seen at once, 6 columns (the width and the left: layerPanelStyle); the page not dimmed
+   under it, the layers chosen seen on the map. The backdrop catches the click that closes it */
+.ol-control-layer-switcher-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+}
+
+.ol-control-layer-switcher--modal {
+  --layer-panel-background: rgb(0, 59, 136);
+
+  position: fixed;
+  z-index: 1500;
+  top: 50%;
+  transform: translateY(-50%);
+  /* fixed: a percentage of the window */
+  max-height: calc(100% - 2rem);
+  border-radius: 6px;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.5);
+}
+
+/* the whole screen, on a phone: translucent, the map seen under it */
+.ol-control-layer-switcher--fullscreen {
+  --layer-panel-background: rgb(0, 59, 136, 0.55);
+
+  position: fixed;
+  z-index: 1500;
+  inset: 0;
+
+  /* the tiles scrolled under the title and the headings blurred; 3 columns on a phone, more on its side */
+  .ol-control-layer-switcher-title,
+  .ol-control-layer-switcher-layers header {
+    backdrop-filter: blur(6px);
+  }
+
+  .ol-control-layer-switcher-layers .layer-group {
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    justify-items: center;
+  }
+}
+
+/* the title bar of the dialog and of the full-screen panel, out of the scrolled sections */
+.ol-control-layer-switcher-title {
+  flex: none;
+  padding: 0.6em var(--layer-panel-padding);
+  font-size: 1.1em;
+  font-weight: bold;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.3);
 }
 
 .ol-control-layer-switcher-layers {
-  width: 205px;
-  height: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
-  padding: 10px 0 10px 10px;
-  background-color: rgb(0, 59, 136, 0.7);
+  /* room under the tiles for the close button over them */
+  padding: 0 var(--layer-panel-padding) calc(var(--layer-panel-close-size) + 1em);
 
   header {
+    padding: 0.5em 0 0.3em;
     font-weight: bold;
   }
 
   .layer-group {
-    display: flex;
-    flex-flow: row wrap;
-    margin-left: -10px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, 78px);
+    gap: var(--layer-tile-gap);
+  }
+
+  :deep(.layer-button) {
+    margin: 0;
   }
 }
 
-/* a button: beat the .ol-control button rules */
-.ol-control button.ol-control-layer-switcher-close {
-  background-color: rgb(0, 59, 136, 0.7);
-  color: white;
-  width: 20px;
-  height: 30px;
-  margin: 0 0 5px;
-  border-radius: 0 10px 10px 0;
-  cursor: pointer;
+/* the section headings stay in sight while scrolling, the panel opaque under them */
+.ol-control-layer-switcher--modal,
+.ol-control-layer-switcher--fullscreen {
+  .ol-control-layer-switcher-layers header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background-color: var(--layer-panel-background);
+  }
+
+  .layer-group {
+    justify-content: center;
+  }
+}
+
+/* at the place of the layers button, in every form; big enough for a finger */
+button.ol-control-layer-switcher-close {
+  position: absolute;
+  left: 0.5em;
+  bottom: calc(0.5em + var(--map-inset-bottom, 0px));
+  z-index: 2;
+  width: var(--layer-panel-close-size);
+  height: var(--layer-panel-close-size);
+  margin: 0;
+  padding: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-}
+  font-size: 1.2em;
+  color: white;
+  background-color: rgb(0, 59, 136);
+  border: 2px solid white;
+  border-radius: 50%;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+  cursor: pointer;
 
-:fullscreen {
-  .ol-control-layer-switcher {
-    width: 320px;
-  }
-  /* as high as the map, with or without the elevation profile under it (MapBox.vue) */
-  .ol-control-layer-switcher-layers {
-    width: 300px;
+  &:hover,
+  &:focus-visible {
+    background-color: rgb(0, 79, 176);
   }
 }
 
@@ -3855,8 +4072,6 @@ defineExpose({
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding-right: 10px;
-
   gap: 0.3em;
 
   .grey-map-toggle {
