@@ -213,18 +213,22 @@ describe('C2cMap', () => {
     const click = (map: FakeMap, originalEvent: Record<string, unknown> = {}) =>
       map.fire('click', { point: { x: 10, y: 10 }, lngLat: { lng: 6.8, lat: 45.9 }, originalEvent });
 
-    it('opens the document clicked, in a new tab with ctrl', async () => {
+    it('opens the sheet of the document clicked, at once, or the document in a new tab with ctrl', async () => {
       const { wrapper, map } = await mountMap({ documents: [route, { ...route, document_id: 2 }] });
       const push = vi.spyOn(wrapper.vm.$router, 'push');
       const open = vi.spyOn(window, 'open').mockReturnValue(null);
+      vi.spyOn(c2c.route as DocumentService, 'get').mockReturnValue(new ApiData(new Promise(() => {})));
       map.rendered = [
         { layer: { id: 'documents-icon' }, geometry: { type: 'Point' }, properties: { key: 'documents:r:2:point' } },
       ];
 
       click(map);
-      click(map, { ctrlKey: true });
+      await flushPromises();
+      expect(push).not.toHaveBeenCalled();
+      expect(wrapper.find('.document-sheet').exists()).toBe(true);
+      expect(wrapper.find('.document-sheet').classes()).not.toContain('is-opening');
 
-      expect(push).toHaveBeenCalledWith({ name: 'route', params: { id: 2 } });
+      click(map, { ctrlKey: true });
       expect(open).toHaveBeenCalledWith(expect.stringMatching(/\/routes\/2$/), '_blank');
       wrapper.unmount();
     });
@@ -241,7 +245,8 @@ describe('C2cMap', () => {
       click(map, { shiftKey: true });
       expect(open).toHaveBeenCalledTimes(2);
       click(map, { altKey: true });
-      expect(push).toHaveBeenCalledTimes(1);
+      expect(open).toHaveBeenCalledTimes(2);
+      expect(push).not.toHaveBeenCalled();
       wrapper.unmount();
     });
 
