@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { fetchPeaks, peakOf } from './panorama-peaks';
 
-const { getAll, getMapPeaks } = vi.hoisted(() => ({ getAll: vi.fn(), getMapPeaks: vi.fn() }));
-vi.mock('@/js/apis/c2c', () => ({ default: { waypoint: { getAll }, getMapPeaks } }));
+const { getMapPeaks } = vi.hoisted(() => ({ getMapPeaks: vi.fn() }));
+vi.mock('@/js/apis/c2c', () => ({ default: { getMapPeaks } }));
 
 const waypoint = (id: number, title: string | null = 'Pointe') => ({
   document_id: id,
@@ -40,29 +40,14 @@ describe('panorama peaks', () => {
       { id: 2, type: 'pass', elevation: null, lon: 6.38, lat: 44.95, title: 'Brèche' },
     ]);
     expect(getMapPeaks.mock.calls[0][0]).toMatchObject({ pl: 'fr' });
-    expect(getAll).not.toHaveBeenCalled();
-  });
-
-  it('asks the listing of the waypoints when the API made for it fails, without an answer (CORS)', async () => {
-    getMapPeaks.mockRejectedValueOnce(new Error('Network Error'));
-    getAll.mockResolvedValueOnce({ data: { documents: [waypoint(7)], total: 1 } });
-    expect((await fetchPeaks(6.35, 44.98, 'fr')).map((peak) => peak.id)).toEqual([7]);
-  });
-
-  it('asks the listing of the waypoints, page after page, to an API without it', async () => {
-    getAll.mockReset();
-    getMapPeaks.mockRejectedValueOnce({ response: { status: 404 } });
-    getAll
-      .mockResolvedValueOnce({ data: { documents: [waypoint(1), waypoint(2)], total: 700 } })
-      .mockResolvedValueOnce({ data: { documents: [waypoint(3)], total: 700 } });
-    const peaks = await fetchPeaks(6.35, 44.98, 'fr');
-    expect(peaks.map((peak) => peak.id)).toEqual([1, 2, 3]);
-    expect(getAll).toHaveBeenCalledTimes(2);
-    expect(getAll.mock.calls[0][0]).toMatchObject({ wtyp: 'summit,pass', limit: 500, offset: 0, pl: 'fr' });
-    expect(getAll.mock.calls[1][0]).toMatchObject({ offset: 500 });
-    const [west, south, east, north] = (getAll.mock.calls[0][0].bbox as string).split(',').map(Number);
+    const [west, south, east, north] = (getMapPeaks.mock.calls[0][0].bbox as string).split(',').map(Number);
     // 30 km around: 60 km across, more in the projection at this latitude
     expect((east - west) / 1000).toBeCloseTo(60 / Math.cos((44.98 * Math.PI) / 180), -1);
     expect(north).toBeGreaterThan(south);
+  });
+
+  it('fails when the API fails', async () => {
+    getMapPeaks.mockRejectedValueOnce(new Error('Network Error'));
+    await expect(fetchPeaks(6.35, 44.98, 'fr')).rejects.toThrow('Network Error');
   });
 });
