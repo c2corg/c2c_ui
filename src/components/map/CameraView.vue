@@ -432,7 +432,7 @@ const ordered = computed(() =>
     )
 );
 
-// the names asked from the API waited for so long at most from when they are asked (its listing too, after a failure)
+// the names asked from the API waited for so long at most from when they are asked
 const NAMES_DEADLINE = 20_000;
 
 let request = 0;
