@@ -125,13 +125,16 @@ function pieceBounds(shape: Shape, rotation: number) {
 export function createBarda(canvas: HTMLCanvasElement, events: BardaEvents, random: () => number = Math.random) {
   const ctx = canvas.getContext('2d')!;
   const pictures = makePictures();
-  // facing the bag from its left side, mirrored on its right side
-  const marmotSprites = MARMOT.map((rows) => makeSprite(rows, PALETTE));
-  const marmotSpritesMirrored = MARMOT.map((rows) => {
-    const { canvas: mirrored, context } = newCanvas(rows[0].length, rows.length);
-    paintRows(context, rows, PALETTE, 0, 0, true);
-    return mirrored;
-  });
+  // facing the bag from its left side, mirrored on its right side; a light outline sets it off the wood and the bag
+  const MARMOT_OUTLINE = '#f3f7fb';
+  const marmotSprites = MARMOT.map((rows) => makeSprite(rows, PALETTE, MARMOT_OUTLINE));
+  const marmotSpritesMirrored = MARMOT.map((rows) =>
+    makeSprite(
+      rows.map((row) => [...row].reverse().join('')),
+      PALETTE,
+      MARMOT_OUTLINE
+    )
+  );
 
   let viewWidth = FRAME_WIDTH;
   let viewHeight = FRAME_HEIGHT;
@@ -301,12 +304,13 @@ export function createBarda(canvas: HTMLCanvasElement, events: BardaEvents, rand
   // --- the marmot ---
 
   const marmotBox = (m: Marmot) => {
-    const width = MARMOT[0][0].length;
+    const { width, height } = marmotSprites[0];
     const out = m.phase === 'leave' ? Math.max(0, 1 - m.timer / 0.3) : Math.min(1, m.timer / 0.2);
-    // out of the pocket on the side of the bag, its nose over the cell it wants
-    const x =
-      m.side === 'left' ? BOARD_X - width + 3 + Math.round(out * 4) : BOARD_X + COLS * C - 3 - Math.round(out * 4);
-    return { x, y: BOARD_Y + m.y * C - 3, width, height: MARMOT[0].length };
+    // leaning out of the pocket on the side of the bag, up and over it: its body on the strap and the wall, its nose
+    // over the cell it wants
+    const lean = Math.round(out * 7);
+    const x = m.side === 'left' ? BOARD_X - width - 2 + lean : BOARD_X + COLS * C + 2 - lean;
+    return { x, y: BOARD_Y + m.y * C - 3 - Math.round(out * 3), width, height };
   };
 
   function maybeMarmot(dt: number) {
