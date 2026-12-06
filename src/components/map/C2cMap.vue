@@ -270,16 +270,24 @@
               />
             </div>
           </template>
-          <template v-if="showDensityOverlays && !densityUnavailable && online">
+          <template v-if="((showDensityOverlays && !densityUnavailable) || showWaypointsOverlay) && online">
             <header v-translate>Overlays</header>
-            <!-- $gettext('Outings') $gettext('Routes') -->
+            <!-- $gettext('Outings') $gettext('Routes') $gettext('Waypoints') -->
             <div class="layer-group">
+              <template v-if="showDensityOverlays && !densityUnavailable">
+                <layer-button
+                  v-for="type of DENSITY_TYPES"
+                  :key="type"
+                  @click="toggleDensityOverlay(type)"
+                  :selected="densityEnabled[type]"
+                  :layer="{ title: DENSITY_OVERLAYS[type].title, color: DENSITY_OVERLAYS[type].trackColor }"
+                ></layer-button>
+              </template>
               <layer-button
-                v-for="type of DENSITY_TYPES"
-                :key="type"
-                @click="toggleDensityOverlay(type)"
-                :selected="densityEnabled[type]"
-                :layer="{ title: DENSITY_OVERLAYS[type].title, color: DENSITY_OVERLAYS[type].trackColor }"
+                v-if="showWaypointsOverlay"
+                @click="toggleWaypointsOverlay"
+                :selected="waypointsEnabled"
+                :layer="{ title: 'Waypoints', color: WAYPOINTS_OVERLAY_COLOR }"
               ></layer-button>
             </div>
           </template>
@@ -397,6 +405,9 @@
         <li v-for="attribution of attributions" :key="attribution" v-html="attribution" />
       </ul>
     </div>
+
+    <!-- the "Waypoints" overlay, too far out or with too many waypoints in the view -->
+    <div v-if="waypointsHint" class="c2c-map-hint" role="status">{{ waypointsHint }}</div>
 
     <div v-if="showDensityOverlays" ref="trackTooltip" class="ol-track-tooltip" v-show="trackTooltip">
       <template v-if="trackTooltip">
@@ -595,6 +606,15 @@ import type { Waypoint as CameraWaypoint } from './panorama-peaks';
 import { scrollPassthrough } from './scroll-passthrough';
 import { TrackEditor, type TrackEditorState } from './track-editor';
 import { trackTimeElement, trackTimePoints } from './track-times';
+import {
+  overlayWaypoints,
+  storedWaypointsOverlay,
+  storeWaypointsOverlay,
+  WAYPOINTS_LIMIT,
+  WAYPOINTS_OVERLAY,
+  waypointsZoomedIn,
+  type WaypointsOverlayScope,
+} from './waypoints-overlay';
 
 import biodivSportsService from '@/js/apis/biodivsports-service';
 import c2c from '@/js/apis/c2c';
@@ -746,6 +766,12 @@ const props = defineProps({
   },
   routesFilters: {
     type: Object as PropType<DensityFilters>,
+    default: null,
+  },
+  // the type of page the map is on (waypoints-overlay.ts), whose on/off state of the "Waypoints" overlay it shows and
+  // keeps; without one, the overlay is not offered (the page of /map, which shows them all, the edition maps)
+  overlayScope: {
+    type: String as PropType<WaypointsOverlayScope | null>,
     default: null,
   },
   biodivSportsActivities: {
@@ -1094,6 +1120,13 @@ function collectFeatures() {
         .forEach((image) => features.push(...documentFeatures(image, 'images')));
     }
   }
+  // the waypoints of the overlay, but those already drawn
+  if (waypointsEnabled.value) {
+    const drawn = features.map((feature) => feature.document.document_id).filter((id) => id !== undefined);
+    overlayWaypoints(nearbyWaypoints.value, drawn).forEach((waypoint) =>
+      features.push(...documentFeatures(waypoint, 'nearby'))
+    );
+  }
   featuresByKey.clear();
   features.forEach((feature) => featuresByKey.set(feature.key, feature));
 }
@@ -1248,10 +1281,13 @@ function setHoveredKey(key: string | null) {
 }
 
 // the feature of a document in the list: its point, or its line when it has one
+// (or a waypoint of the "Waypoints" overlay, hovered on the map: the page gives it back)
 const documentKey = (document: C2cDocument) =>
-  [featureKey('documents', document, 'point'), featureKey('documents', document, 'detail')].find(
-    (key) => featuresByKey.get(key)?.document.type !== 'a' && featuresByKey.has(key)
-  ) ?? null;
+  [
+    featureKey('documents', document, 'point'),
+    featureKey('documents', document, 'detail'),
+    featureKey('nearby', document, 'point'),
+  ].find((key) => featuresByKey.get(key)?.document.type !== 'a' && featuresByKey.has(key)) ?? null;
 
 // --- the view ---
 
@@ -1353,9 +1389,9 @@ async function fitMapToDocuments(force?: boolean) {
   }
   drawDocumentMarkers();
 
-  // the documents and their waypoints, not their images
+  // the documents and their waypoints, not their images nor the waypoints of the overlay
   let extent = features
-    .filter((feature) => feature.group !== 'images')
+    .filter((feature) => feature.group !== 'images' && feature.group !== 'nearby')
     .map((feature) => geometryExtent(feature.geometry))
     .reduce(extend, editExtent());
   extent = isFiniteExtent(extent) ? extentFromLonLat(extent) : EMPTY;
@@ -2100,6 +2136,102 @@ function onMapClick(event: MapMouseEvent) {
     onClick(event);
   }
 }
+
+// --- the "Waypoints" overlay (waypoints-overlay.ts) ---
+
+// green, as the summits
+const WAYPOINTS_OVERLAY_COLOR = '#008000';
+// offered with a type of page, but when comparing two versions of a document
+const showWaypointsOverlay = computed(() => !!props.overlayScope && !props.oldDocument && !props.newDocument);
+
+// the state asked for by the link of the page (its overlays), else the one kept on this device for this type of page
+function initialWaypointsOverlay(overlays: string[] | undefined) {
+  if (!showWaypointsOverlay.value) return false;
+  if (overlays !== undefined && (props.syncUrl || props.rememberSettings)) return overlays.includes(WAYPOINTS_OVERLAY);
+  return storedWaypointsOverlay(props.overlayScope!);
+}
+const waypointsEnabled = ref(initialWaypointsOverlay(initialSettings.overlays));
+// the waypoints of the view, and how many there are in all (the API gives at most WAYPOINTS_LIMIT)
+const nearbyWaypoints = shallowRef<C2cDocument[]>([]);
+const nearbyTotal = ref(0);
+// the zoom of the map (MapLibre), after each move
+const mapZoom = ref<number | null>(null);
+// the box of the waypoints shown, and the request that runs and its box: only the answer to the latest one is displayed
+let shownWaypoints: string | null = null;
+let waypointsRequest: AbortController | null = null;
+let requestedWaypoints: string | null = null;
+
+const waypointsHint = computed(() => {
+  if (!waypointsEnabled.value || !online.value || is3d.value || flyover.value || mapZoom.value === null) return null;
+  if (!waypointsZoomedIn(mapZoom.value)) return $gettext('Zoom in to see the waypoints');
+  if (nearbyTotal.value > nearbyWaypoints.value.length) {
+    return `${$gettext('Zoom in to see all the waypoints')} (${nearbyWaypoints.value.length} / ${nearbyTotal.value})`;
+  }
+  return null;
+});
+
+// no waypoint of the overlay on the map (turned off, too far out, the flyover)
+function clearWaypointsOverlay() {
+  waypointsRequest?.abort();
+  waypointsRequest = null;
+  requestedWaypoints = null;
+  shownWaypoints = null;
+  nearbyTotal.value = 0;
+  if (!nearbyWaypoints.value.length) return;
+  nearbyWaypoints.value = [];
+  collectFeatures();
+  renderDocuments();
+}
+
+// the waypoints of the snapped box of the view, once zoomed in enough. Those shown stay until the next ones come: the
+// map does not blink at each move
+async function updateWaypointsOverlay() {
+  // the flyover moves the camera at each frame, the 3D view has its own markers: read again when they close
+  if (!waypointsEnabled.value || !map || flyoverFrom || is3d.value || !online.value) return;
+  if (!waypointsZoomedIn(map.getZoom())) {
+    clearWaypointsOverlay();
+    return;
+  }
+  const bbox = snapExtent(getExtent()).join(',');
+  const key = `${bbox}|${$language.current}`;
+  // shown, or on its way
+  if (key === shownWaypoints || (waypointsRequest && key === requestedWaypoints)) return;
+  waypointsRequest?.abort();
+  const request = (waypointsRequest = new AbortController());
+  requestedWaypoints = key;
+  try {
+    const { data } = await (c2c.waypoint as DocumentService).getAll(
+      { bbox, limit: WAYPOINTS_LIMIT, pl: $language.current },
+      request.signal
+    );
+    if (request !== waypointsRequest || !waypointsEnabled.value || !map) return;
+    waypointsRequest = null;
+    shownWaypoints = key;
+    nearbyWaypoints.value = data.documents as C2cDocument[];
+    nearbyTotal.value = data.total;
+    collectFeatures();
+    renderDocuments();
+  } catch {
+    // cancelled by a newer one, or failed: the overlay is not critical, the map stays usable (the next move asks again)
+    if (request === waypointsRequest) waypointsRequest = null;
+  }
+}
+
+function setWaypointsOverlay(enabled: boolean) {
+  if (waypointsEnabled.value === enabled) return;
+  waypointsEnabled.value = enabled;
+  if (enabled) updateWaypointsOverlay();
+  else clearWaypointsOverlay();
+}
+
+// a click on the button: kept for this type of page only, and written in the URL with the other overlays
+function toggleWaypointsOverlay() {
+  setWaypointsOverlay(!waypointsEnabled.value);
+  storeWaypointsOverlay(props.overlayScope!, waypointsEnabled.value);
+  writeSettingsToUrl();
+}
+// back online: the waypoints of the view
+watch(online, (value) => value && updateWaypointsOverlay());
 
 // --- the "Tracks" and "Routes" overlays ---
 
@@ -3221,6 +3353,7 @@ function close3d() {
   userMoved = moved;
   bounds3d = null;
   updateDensityOverlays();
+  updateWaypointsOverlay();
 }
 
 // --- the flyover of the track (MapFlyover.vue) ---
@@ -3510,6 +3643,7 @@ async function startFlyover() {
     cancelDensityRequest(type);
     hideDensity(type);
   });
+  clearWaypointsOverlay();
   closeTrackPanel();
   showFilterOutline(null);
   cursorEvent++;
@@ -3586,6 +3720,7 @@ async function stopFlyover() {
   restoreView(from);
   // the overlays read again, over the view restored
   updateDensityOverlays();
+  updateWaypointsOverlay();
 }
 
 function restoreView(from: NonNullable<typeof flyoverFrom>) {
@@ -3727,7 +3862,7 @@ watch(
 
 // what the user changes is kept on this device, for the next document pages: only that setting, not the others the page
 // shows (those of its link: a link someone shared does not change the settings of who opens it). The base layer (its
-// category), the slopes and the protection areas change only by a click. The overlays are not kept: they are turned on to explore an area. The layers the map shows by itself (in 3D,
+// category), the slopes and the protection areas change only by a click. The overlays are not kept: they are turned on to explore an area (the "Waypoints" one is kept for each type of page, toggleWaypointsOverlay). The layers the map shows by itself (in 3D,
 // without a network, in the country of a document) are not stored
 function storeSetting(change: Parameters<typeof storeMapSettings>[0]) {
   if (props.rememberSettings) storeMapSettings(change, baseLayers[0].title);
@@ -3773,7 +3908,10 @@ function writeSettingsToUrl() {
     {
       base: base.value,
       slopes: slopes.value,
-      overlays: DENSITY_TYPES.filter((type) => densityEnabled[type]),
+      overlays: [
+        ...DENSITY_TYPES.filter((type) => densityEnabled[type]),
+        ...(waypointsEnabled.value ? [WAYPOINTS_OVERLAY] : []),
+      ],
       protection: !props.showProtectionAreas || protectionAreasVisible.value,
       pin: props.pinnedSide,
     },
@@ -3806,6 +3944,7 @@ watch(settingsInUrl, () => {
   protectionAreasVisible.value = props.showProtectionAreas && settings.protection;
   for (const type of DENSITY_TYPES)
     setDensityOverlay(type, showDensityOverlays.value && settings.overlays.includes(type));
+  setWaypointsOverlay(initialWaypointsOverlay(parseMapUrl(route.query).overlays));
 });
 
 // the filters are compared by content: the parent may give a new (but identical) object each time the route changes
@@ -3871,12 +4010,15 @@ onMounted(() => {
     loadProtectionAreas();
     // the overlays asked for by the URL
     updateDensityOverlays();
+    updateWaypointsOverlay();
+    mapZoom.value = created.getZoom();
     emit('zoom', created.getZoom());
   });
   created.on('moveend', () => {
     updateViewPlace();
     // in 3D, the box of what is seen, not too far from the center; not that of the flyover, which moves at each frame
     if (!flyoverFrom) sendBoundsToUrl();
+    mapZoom.value = created.getZoom();
     emit('zoom', created.getZoom());
     if (is3d.value) return;
     updateEditMapLink();
@@ -3890,6 +4032,7 @@ onMounted(() => {
     trackTooltipMarker = new Marker({ element: trackTooltipEl.value!, anchor: 'bottom', offset: [0, -12] });
     created.on('moveend', debounce(updateDensityOverlays, DENSITY_FETCH_DEBOUNCE));
   }
+  if (showWaypointsOverlay.value) created.on('moveend', debounce(updateWaypointsOverlay, DENSITY_FETCH_DEBOUNCE));
   // moved by the user (a move by code has no original event, the place search and the geolocation say it themselves):
   // the results that come later do not move it back
   created.on('movestart', (event) => {
@@ -3944,6 +4087,7 @@ onBeforeUnmount(() => {
   }
   flyoverFrom = null;
   DENSITY_TYPES.forEach(cancelDensityRequest);
+  waypointsRequest?.abort();
   resizeObserver.disconnect();
   clearTimeout(resizeTimer);
   clearTimeout(tapTimeout);
@@ -4470,6 +4614,25 @@ button.ol-control-layer-switcher-close {
 
 .ol-control-recenter-on-propositions_on-top {
   top: calc(27px + var(--map-inset-top));
+}
+
+/* the hint of the "Waypoints" overlay (zoom in), at the bottom, out of the way of the controls; the map stays usable
+   under it */
+.c2c-map-hint {
+  position: absolute;
+  bottom: calc(0.5em + var(--map-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  max-width: calc(100% - 2 * var(--map-button-size) - 3em);
+  padding: 0.25rem 0.75rem;
+  border-radius: 4px;
+  background: var(--c2c-white);
+  color: var(--c2c-text);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  font-size: 0.9rem;
+  text-align: center;
+  pointer-events: none;
 }
 
 /* discreet: smaller and paler than the other buttons, not to be taken for the draw button of the geometry editor */

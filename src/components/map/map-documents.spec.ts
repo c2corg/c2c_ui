@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { documentLayers } from './map-documents';
+import { documentFeatures, documentLayers, featureStyle, toGeoJson } from './map-documents';
+
+import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
 describe('documentLayers', () => {
   it('draws the highlighted points last, out of the layers of their group', () => {
@@ -44,5 +46,32 @@ describe('documentLayers', () => {
     ]);
     expect(circle['circle-opacity']).toEqual(['case', ['has', 'marker'], 0.65, 1]);
     expect(layer('waypoints-icon').paint).toBeUndefined();
+  });
+});
+
+describe('the waypoints of the "Waypoints" overlay', () => {
+  const waypoint = {
+    document_id: 1,
+    type: 'w',
+    waypoint_type: 'hut',
+    geometry: { geom: '{"type":"Point","coordinates":[700000,5700000]}' },
+  } as unknown as C2cDocument;
+
+  it('are drawn in their own layers, under the documents of the page', () => {
+    const { documents } = documentLayers('documents');
+    const ids = documents.map((layer) => layer.id);
+    expect(ids.slice(0, 2)).toEqual(['nearby-circle', 'nearby-icon']);
+    expect(ids.indexOf('nearby-icon')).toBeLessThan(ids.indexOf('documents-circle'));
+  });
+
+  it('look like the markers of /map, in the colour of their category even on a monochrome map', () => {
+    const [nearby] = documentFeatures(waypoint, 'nearby');
+    const [own] = documentFeatures(waypoint, 'waypoints');
+    for (const highlight of [false, true]) {
+      expect(featureStyle(nearby, 'Hut', highlight, { monochrome: true })).toEqual(
+        featureStyle(own, 'Hut', highlight)
+      );
+    }
+    expect(toGeoJson(nearby, featureStyle(nearby, 'Hut', false).style!).properties).toMatchObject({ group: 'nearby' });
   });
 });

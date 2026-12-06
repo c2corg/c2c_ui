@@ -28,6 +28,7 @@
           :show-protection-areas="['r', 'w'].includes(document.type!)"
           :tracks-filters="overlayFilters.outing"
           :routes-filters="overlayFilters.route"
+          :overlay-scope="documentOverlayScope(document.type)"
           :biodiv-sports-activities="document.activities"
           :full-screen-element-id="
             !$screen.isMobile && showElevationProfile && elevationProfileHasData ? 'fullscreen-map-container' : null
@@ -83,6 +84,7 @@ import MapLinks from './MapLinks.vue';
 
 import { documentOverlayFilters } from '@/components/map/density-overlays';
 import { parseMapUrl, storedPin, storePin } from '@/components/map/map-url-state';
+import { documentOverlayScope } from '@/components/map/waypoints-overlay';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import bus from '@/js/event-bus';
 import { writeGpx, writeKml, type ExportedFeature } from '@/js/geo/formats';

@@ -66,6 +66,7 @@ import MapTracksPanel from '@/components/map/MapTracksPanel.vue';
 import { EUROPE_BBOX, WIDE_BBOX } from '@/components/map/default-extents';
 import { type DensityTrack, searchOverlayFilters } from '@/components/map/density-overlays';
 import { MONOCHROME_URL_KEY, withoutDisplaySettings } from '@/components/map/map-url-keys';
+import { WAYPOINTS_LIMIT, waypointsZoomedIn } from '@/components/map/waypoints-overlay';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { useFileDrop } from '@/js/composables/file-drop';
@@ -76,11 +77,8 @@ import type { EditGeometry } from '@/js/geo/track-edit/track-ops';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { useGpsFilesStore } from '@/stores/gps-files';
 
-// the waypoints are shown from this zoom, at most this many (those of a view of a dense area fit); further out, the
-// overlays show where the routes and the outings are. In OpenLayers zooms, as the other levels of the map (the tracks of
-// the overlays from 13): the one of MapLibre plus one
-const WAYPOINTS_MIN_ZOOM = 11;
-const WAYPOINTS_LIMIT = 500;
+// the waypoints are shown from a zoom, at most a number of them (waypoints-overlay.ts, shared with the "Waypoints" overlay
+// of the other maps); further out, the overlays show where the routes and the outings are
 const ROUTE_NAME = 'waypoints-map';
 
 const route = useRoute();
@@ -115,7 +113,7 @@ watch(
   { immediate: true }
 );
 
-const zoomedIn = computed(() => zoom.value !== null && Math.round(zoom.value + 1) >= WAYPOINTS_MIN_ZOOM);
+const zoomedIn = computed(() => waypointsZoomedIn(zoom.value));
 const searchQuery = computed(() => withoutDisplaySettings(route.query));
 // the search, once zoomed in enough
 const search = computed(() =>

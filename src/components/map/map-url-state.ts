@@ -3,9 +3,10 @@
 // engine): they follow the user from a document to the next one, and survive a reload and a new tab.
 // Of the base layer, only its category is kept (map-layers.ts): each document shows the layer of that category in its
 // country, an IGN map in France and a swisstopo one in Switzerland. The "Tracks" and "Routes" overlays are not kept: they
-// are turned on to explore an area, and each one fetches data as the map moves.
+// are turned on to explore an area, and each one fetches data as the map moves. The "Waypoints" one is kept apart, for
+// each type of page (waypoints-overlay.ts).
 // What a map shows is also written in the URL of its page, with the same ids
-// (?layer=ign&slopes=ign,swiss&overlays=outing,route&pin=top), to share it or bookmark it: a link with them shows them on
+// (?layer=ign&slopes=ign,swiss&overlays=outing,route,waypoint&pin=top), to share it or bookmark it: a link with them shows them on
 // its page, without changing what the device keeps. On the lists of documents (/outings, /routes...), the URL is the only
 // place of the settings: they are not stored.
 
@@ -14,13 +15,18 @@ import type { LocationQuery, LocationQueryRaw } from 'vue-router';
 import { DENSITY_TYPES, type DensityType } from './density-overlays';
 import { baseLayers, categoryOf, LAYER_CATEGORIES, mapSlopeLayers, type LayerCategory } from './map-layers';
 import { MAP_URL_KEYS } from './map-url-keys';
+import { WAYPOINTS_OVERLAY } from './waypoints-overlay';
 
 import { getPreferences } from '@/js/vue-plugins/local-storage';
+
+// the overlays of the map: the density of the outings and of the routes, the waypoints
+export type MapOverlay = DensityType | typeof WAYPOINTS_OVERLAY;
+export const MAP_OVERLAYS: MapOverlay[] = [...DENSITY_TYPES, WAYPOINTS_OVERLAY];
 
 export type MapUrlState = {
   base: string;
   slopes: string[];
-  overlays: DensityType[];
+  overlays: MapOverlay[];
   // false when the protection areas are hidden (they are shown by default where offered)
   protection: boolean;
   // '' when the map is not pinned, 'window' when it fills the window
@@ -82,7 +88,7 @@ export function parseMapUrl(query: LocationQuery): Partial<MapUrlState> {
   }
 
   if (query.overlays !== undefined) {
-    state.overlays = DENSITY_TYPES.filter((type) => list(query.overlays).includes(type));
+    state.overlays = MAP_OVERLAYS.filter((type) => list(query.overlays).includes(type));
   }
 
   if (first(query.protection) === '0') state.protection = false;

@@ -29,6 +29,14 @@ describe('parseMapUrl', () => {
     expect(parseMapUrl({ bbox: '1,2,3,4' })).toEqual({});
   });
 
+  it('reads the "Waypoints" overlay with the other ones, and writes it back', () => {
+    expect(parseMapUrl({ overlays: 'waypoint,outing' })).toEqual({ overlays: ['outing', 'waypoint'] });
+    expect(parseMapUrl({ overlays: 'waypoint' })).toEqual({ overlays: ['waypoint'] });
+    // an empty list: the link turns them all off
+    expect(parseMapUrl({ overlays: '' })).toEqual({ overlays: [] });
+    expect(withMapUrl({}, state({ overlays: ['route', 'waypoint'] }), DEFAULT)).toEqual({ overlays: 'route,waypoint' });
+  });
+
   it('reads the layers, the overlays, the protection areas and the pinned side', () => {
     expect(
       parseMapUrl({ layer: 'swiss', slopes: 'ign,swiss', overlays: 'route,outing', protection: '0', pin: 'right' })
