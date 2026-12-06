@@ -1033,8 +1033,8 @@ describe('C2cMap', () => {
     const queryOf = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) =>
       (wrapper.vm as unknown as { $route: { query: Record<string, unknown> } }).$route.query;
 
-    it('on by default: placed on the first results, then filters them in place of the page', async () => {
-      const { wrapper, map } = await mountMap({ documents: [], filterByDefault: true }, '/routes?act=hiking');
+    it('on when forced at load: placed on the first results, then filters them in place of the page', async () => {
+      const { wrapper, map } = await mountMap({ documents: [], forceFilter: true }, '/routes?act=hiking');
       const push = vi.spyOn(wrapper.vm.$router, 'push');
       const replace = vi.spyOn(wrapper.vm.$router, 'replace');
 
@@ -1096,6 +1096,39 @@ describe('C2cMap', () => {
       await flushPromises();
       expect(queryOf(wrapper).bbox).toEqual(expect.any(String));
       expect((wrapper.find('#filter-documents-with-map').element as HTMLInputElement).checked).toBe(true);
+      wrapper.unmount();
+    });
+
+    it('off by default, even with results', async () => {
+      const { wrapper, map } = await mountMap({ documents: [route], showFilterControl: true }, '/routes');
+      map.fire('moveend');
+      await flushPromises();
+      expect(queryOf(wrapper).bbox).toBeUndefined();
+      expect((wrapper.find('#filter-documents-with-map').element as HTMLInputElement).checked).toBe(false);
+      wrapper.unmount();
+    });
+
+    it('gives back the choice of the user when the results are shown again', async () => {
+      const checkbox = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) =>
+        wrapper.find('#filter-documents-with-map').element as HTMLInputElement;
+      const { wrapper, map } = await mountMap({ documents: [route], showFilterControl: true }, '/routes');
+      map.fire('moveend');
+      await flushPromises();
+
+      await wrapper.setProps({ forceFilter: true });
+      await flushPromises();
+      expect(checkbox(wrapper).checked).toBe(true);
+      await wrapper.setProps({ forceFilter: false });
+      await flushPromises();
+      expect(checkbox(wrapper).checked).toBe(false);
+      expect(queryOf(wrapper).bbox).toBeUndefined();
+
+      // the user had ticked it
+      await wrapper.find('#filter-documents-with-map').setValue(true);
+      await wrapper.setProps({ forceFilter: true });
+      await wrapper.setProps({ forceFilter: false });
+      await flushPromises();
+      expect(checkbox(wrapper).checked).toBe(true);
       wrapper.unmount();
     });
   });

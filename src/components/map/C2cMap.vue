@@ -592,12 +592,7 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
-  // the documents are filtered with the extent of the map when it opens, though its link has no bbox
-  filterByDefault: {
-    type: Boolean,
-    default: false,
-  },
-  // the results are not shown, only the map: it always filters them
+  // the results are not shown, only the map: it always filters them, until they are shown again
   forceFilter: {
     type: Boolean,
     default: false,
@@ -816,7 +811,7 @@ const showLayerSwitcher = ref(false);
 const isFullscreen = ref(false);
 const bearing = ref(0);
 const attributionCollapsed = ref(true);
-const filterDocumentsWithMap = ref(Boolean(route.query.bbox) || props.filterByDefault || props.forceFilter);
+const filterDocumentsWithMap = ref(Boolean(route.query.bbox) || props.forceFilter);
 // until the user moves the map or turns the filter on or off, the extent it writes replaces the page: it is not one more
 // step of the history (back would come to the page without it, which would write it again)
 let automaticBbox = true;
@@ -3284,12 +3279,19 @@ watch(
   () => (fitOnFirstDocuments = false)
 );
 
+// the choice of the user, to give back when the filter is not forced anymore (the checkbox is hidden meanwhile)
+let filterBeforeForce = filterDocumentsWithMap.value && !props.forceFilter;
 watch(filterDocumentsWithMap, () => sendBoundsToUrl());
 watch(() => props.monochromeMarkers, renderDocuments);
 watch(
   () => props.forceFilter,
   (force) => {
-    if (force) filterDocumentsWithMap.value = true;
+    if (force) {
+      filterBeforeForce = filterDocumentsWithMap.value;
+      filterDocumentsWithMap.value = true;
+    } else {
+      filterDocumentsWithMap.value = filterBeforeForce;
+    }
   }
 );
 
