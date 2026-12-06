@@ -1,5 +1,6 @@
 // Pixel art of the Schuss game (SchussView.vue): sprites drawn from rows of palette characters, and the crevasses and
 // cliffs drawn pixel by pixel with a mask of the pixels that end a run
+import { makeSprite, newCanvas, paintRows } from '@/js/pixel-games/sprite';
 
 // One character per pixel; '.' is transparent
 const PALETTE: Record<string, string> = {
@@ -28,48 +29,35 @@ export const TRACK_COLOUR = '#d9e4ef';
 export const SHADOW_COLOUR = PALETTE.s;
 export const POLE_COLOUR = PALETTE.p;
 
-function newCanvas(width: number, height: number) {
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  return { canvas, context: canvas.getContext('2d')! };
-}
+/** A sprite of the Schuss palette */
+const sprite = (rows: string[], outlineColour?: string) => makeSprite(rows, PALETTE, outlineColour);
 
-/** An offscreen canvas from rows of palette characters, with an optional 1 px outline */
-export function makeSprite(rows: string[], outlineColour?: string): HTMLCanvasElement {
-  const margin = outlineColour ? 1 : 0;
-  const width = rows[0].length;
-  const height = rows.length;
-  const { canvas, context } = newCanvas(width + 2 * margin, height + 2 * margin);
-  const isFilled = (i: number, j: number) => j >= 0 && j < height && i >= 0 && i < width && !!PALETTE[rows[j][i]];
+// seen from above, facing downhill; the skis are drawn apart
+const SKIER = ['...w...', '..hhh..', '..fff..', '.jjjjj.', 'jjjjjjj', 'p.jjj.p', 'p.bbb.p', '..b.b..'];
 
-  if (outlineColour) {
-    context.fillStyle = outlineColour;
-    for (let j = -1; j <= height; j++) {
-      for (let i = -1; i <= width; i++) {
-        const touchesSprite = isFilled(i - 1, j) || isFilled(i + 1, j) || isFilled(i, j - 1) || isFilled(i, j + 1);
-        if (!isFilled(i, j) && touchesSprite) {
-          context.fillRect(i + margin, j + margin, 1, 1);
-        }
-      }
-    }
-  }
-
-  rows.forEach((row, j) => {
-    [...row].forEach((char, i) => {
-      if (PALETTE[char]) {
-        context.fillStyle = PALETTE[char];
-        context.fillRect(i + margin, j + margin, 1, 1);
-      }
-    });
-  });
-
+/** The game's icon in the hut games' chooser (GamesView.vue): the skier between its tracks, by a fir */
+export function makeSkierIcon() {
+  const { canvas, context } = newCanvas(16, 16);
+  context.fillStyle = '#f3f7fb';
+  context.fillRect(0, 0, 16, 16);
+  context.fillStyle = TRACK_COLOUR;
+  context.fillRect(6, 0, 1, 7);
+  context.fillRect(9, 0, 1, 7);
+  context.fillStyle = '#1d5b3b';
+  context.fillRect(13, 2, 2, 4);
+  context.fillStyle = SKI_COLOUR;
+  context.fillRect(6, 6, 1, 10);
+  context.fillRect(9, 6, 1, 10);
+  context.fillStyle = SKI_TIP_COLOUR;
+  context.fillRect(6, 15, 1, 1);
+  context.fillRect(9, 15, 1, 1);
+  paintRows(context, SKIER, PALETTE, 4, 4);
   return canvas;
 }
 
 export function makeSprites() {
   return {
-    tree: makeSprite([
+    tree: sprite([
       '.....g.....',
       '....gwg....',
       '....gGg....',
@@ -85,7 +73,7 @@ export function makeSprites() {
       '.....t.....',
       '...sssss...',
     ]),
-    smallTree: makeSprite([
+    smallTree: sprite([
       '....g....',
       '...gwg...',
       '...gGg...',
@@ -99,14 +87,13 @@ export function makeSprites() {
       '....t....',
       '..sssss..',
     ]),
-    rock: makeSprite(['...ddd...', '..dLLld..', '.dLLllld.', 'dLlllllld', '.ddddddd.', '..sssss..']),
-    stone: makeSprite(['.dLd..', 'dLlld.', 'ddddd.', '.ssss.']),
-    // seen from above, facing downhill; the skis are drawn apart
-    skier: makeSprite(['...w...', '..hhh..', '..fff..', '.jjjjj.', 'jjjjjjj', 'p.jjj.p', 'p.bbb.p', '..b.b..']),
-    fallenSkier: makeSprite(['.....p....', 'bb.jjjjjfh', 'bb.jjjjjfh', '....p....w']),
+    rock: sprite(['...ddd...', '..dLLld..', '.dLLllld.', 'dLlllllld', '.ddddddd.', '..sssss..']),
+    stone: sprite(['.dLd..', 'dLlld.', 'ddddd.', '.ssss.']),
+    skier: sprite(SKIER),
+    fallenSkier: sprite(['.....p....', 'bb.jjjjjfh', 'bb.jjjjjfh', '....p....w']),
     // two walking frames
     yeti: [
-      makeSprite(
+      sprite(
         [
           '.....FFFF.....',
           '....FFFFFF....',
@@ -124,7 +111,7 @@ export function makeSprites() {
         ],
         '#3d5a80'
       ),
-      makeSprite(
+      sprite(
         [
           '.....FFFF.....',
           '....FFFFFF....',

@@ -29,7 +29,7 @@
     <div class="page-content is-block-print">
       <!-- without a network: what still opens. Not over the ski game, reached from there -->
       <div
-        v-if="!offline.online && !offlineBannerClosed && route.name !== 'schuss'"
+        v-if="!offline.online && !offlineBannerClosed && !GAME_ROUTES.includes(route.name as string)"
         class="offline-banner no-print"
         role="status"
       >
@@ -79,9 +79,9 @@ import { useGlobalProperties } from '@/js/composables/global-properties';
 import { useHasTopAd, useIsHomePage } from '@/js/composables/home-page';
 import { useSideMenuCanPin, useSideMenuPinned } from '@/js/composables/side-menu';
 import { imageViewerRequested } from '@/js/vue-plugins/image-viewer';
+import { keepGamesOffline } from '@/pwa/games-offline';
 import { isStandalone } from '@/pwa/install';
 import { remind, shouldRemind } from '@/pwa/offline-reminder';
-import { keepSchussOffline } from '@/pwa/schuss-offline';
 import { useAppSettingsStore } from '@/stores/app-settings';
 import { useFavouritesStore } from '@/stores/favourites';
 import { useOfflineStore } from '@/stores/offline';
@@ -105,6 +105,8 @@ const appSettings = useAppSettingsStore();
 const standalone = isStandalone();
 
 const route = useRoute();
+// the hut games take the whole page: no offline banner over them
+const GAME_ROUTES = ['games', 'schuss', 'barda'];
 const offline = useOfflineStore();
 // started at once: a logged in user's favourites of the device are sent to the account, the changes made without a
 // network too
@@ -120,16 +122,16 @@ watch(
   }
 );
 
-// phones: the game for the hut (src/pwa/schuss-offline.ts), kept for offline once online. Not on wide screens, where
-// it is only at /schuss
-let schussKept = false;
+// phones: the games for the hut (src/pwa/games-offline.ts), kept for offline once online. Not on wide screens, where
+// they are only at /games
+let gamesKept = false;
 watch(
   () => appSettings.isMobileShell && offline.online,
   (online) => {
-    if (online && !schussKept) {
-      schussKept = true;
+    if (online && !gamesKept) {
+      gamesKept = true;
       // after the page, not before
-      setTimeout(() => void keepSchussOffline().catch(() => (schussKept = false)), 5000);
+      setTimeout(() => void keepGamesOffline().catch(() => (gamesKept = false)), 5000);
     }
   },
   { immediate: true }

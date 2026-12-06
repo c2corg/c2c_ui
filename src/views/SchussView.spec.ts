@@ -1,6 +1,6 @@
 // The screens of the ski game: start, pause, game over with its reason, best score and tip. The game itself
 // (src/js/schuss/game.ts) draws on a canvas, which jsdom has not: it is replaced here by a fake driven by its events
-import { mount } from '@vue/test-utils';
+import { mount, RouterLinkStub } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 
@@ -44,7 +44,10 @@ vi.mock('@/js/schuss/game', () => ({
 const mountGame = () =>
   mount(SchussView, {
     attachTo: document.body,
-    global: { config: { globalProperties: { $gettext: (text: string) => text } as never } },
+    global: {
+      config: { globalProperties: { $gettext: (text: string) => text } as never },
+      stubs: { RouterLink: RouterLinkStub },
+    },
   });
 
 describe('SchussView', () => {
@@ -70,31 +73,32 @@ describe('SchussView', () => {
     const wrapper = mountGame();
     expect(wrapper.find('h1').text()).toBe('SCHUSS');
     expect(wrapper.text()).toContain('Tap to jump over cliffs');
+    expect((wrapper.findComponent(RouterLinkStub).props('to') as { name: string }).name).toBe('games');
 
-    await wrapper.find('.schuss-button').trigger('click');
+    await wrapper.find('.pixel-button').trigger('click');
     expect(fake.start).toHaveBeenCalledOnce();
-    expect(wrapper.find('.schuss-overlay').exists()).toBe(false);
+    expect(wrapper.find('.pixel-overlay').exists()).toBe(false);
 
     fake.events.score(42);
     await nextTick();
-    expect(wrapper.find('.schuss-hud b').text()).toBe('42');
+    expect(wrapper.find('.pixel-hud b').text()).toBe('42');
     wrapper.unmount();
     expect(fake.destroy).toHaveBeenCalledOnce();
   });
 
   it('pauses and resumes with its button, and pauses when the page is hidden', async () => {
     const wrapper = mountGame();
-    await wrapper.find('.schuss-button').trigger('click');
+    await wrapper.find('.pixel-button').trigger('click');
 
-    await wrapper.find('.schuss-pause').trigger('click');
+    await wrapper.find('.pixel-pause').trigger('click');
     expect(wrapper.find('h2').text()).toBe('Paused');
     // the button turns to play
-    expect(wrapper.find('.schuss-pause').classes()).toContain('is-paused');
-    expect(wrapper.find('.schuss-pause').attributes('aria-label')).toBe('Resume');
-    await wrapper.find('.schuss-button').trigger('click');
+    expect(wrapper.find('.pixel-pause').classes()).toContain('is-paused');
+    expect(wrapper.find('.pixel-pause').attributes('aria-label')).toBe('Resume');
+    await wrapper.find('.pixel-button').trigger('click');
     expect(fake.resume).toHaveBeenCalledOnce();
-    expect(wrapper.find('.schuss-overlay').exists()).toBe(false);
-    expect(wrapper.find('.schuss-pause').attributes('aria-label')).toBe('Pause');
+    expect(wrapper.find('.pixel-overlay').exists()).toBe(false);
+    expect(wrapper.find('.pixel-pause').attributes('aria-label')).toBe('Pause');
 
     vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
     document.dispatchEvent(new Event('visibilitychange'));
@@ -108,7 +112,7 @@ describe('SchussView', () => {
     localStorage.setItem('c2c.schussBest', '100');
     const wrapper = mountGame();
     expect(wrapper.text()).toContain('Best score: 100');
-    await wrapper.find('.schuss-button').trigger('click');
+    await wrapper.find('.pixel-button').trigger('click');
 
     fake.events.score(80);
     fake.events.crash('cliff');
@@ -116,19 +120,19 @@ describe('SchussView', () => {
     await nextTick();
     expect(wrapper.find('h2').text()).toBe('Skied off a cliff');
     expect(wrapper.text()).toContain('Best score: 100');
-    expect(wrapper.find('.schuss-tip').text()).not.toBe('');
+    expect(wrapper.find('.pixel-tip').text()).not.toBe('');
     // a thumb still on the screen does not start again at once
-    expect(wrapper.find('.schuss-button').attributes('disabled')).toBeDefined();
+    expect(wrapper.find('.pixel-button').attributes('disabled')).toBeDefined();
     vi.advanceTimersByTime(600);
     await nextTick();
-    expect(wrapper.find('.schuss-button').attributes('disabled')).toBeUndefined();
+    expect(wrapper.find('.pixel-button').attributes('disabled')).toBeUndefined();
 
-    await wrapper.find('.schuss-button').trigger('click');
+    await wrapper.find('.pixel-button').trigger('click');
     fake.events.crash('yeti');
     fake.events.gameOver(150);
     await nextTick();
     expect(wrapper.find('h2').text()).toBe('The yeti got you');
-    expect(wrapper.find('.schuss-new-best').exists()).toBe(true);
+    expect(wrapper.find('.pixel-new-best').exists()).toBe(true);
     expect(localStorage.getItem('c2c.schussBest')).toBe('150');
     wrapper.unmount();
   });
@@ -140,13 +144,13 @@ describe('SchussView', () => {
     fake.events.popup('yeti', 30, 200, 0);
     await nextTick();
 
-    const popups = wrapper.findAll('.schuss-popup');
+    const popups = wrapper.findAll('.pixel-popup');
     expect(popups.map((popup) => popup.text())).toEqual(['+50', 'YETI!']);
     expect(popups[0].attributes('style')).toContain('left: 120px');
     expect(popups[1].classes()).toContain('is-warning');
     vi.advanceTimersByTime(900);
     await nextTick();
-    expect(wrapper.findAll('.schuss-popup')).toHaveLength(0);
+    expect(wrapper.findAll('.pixel-popup')).toHaveLength(0);
     wrapper.unmount();
   });
 });

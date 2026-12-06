@@ -217,13 +217,13 @@
         <p class="is-size-7 has-text-grey mt-1">{{ $gettext('They stay in your favourites.') }}</p>
       </div>
 
-      <!-- phones without a network: the game for the hut, a discreet line (src/pwa/schuss-offline.ts) -->
+      <!-- phones without a network: the games for the hut, a discreet line (src/pwa/games-offline.ts) -->
       <p
         v-if="filter === 'offline' && !offline.online && appSettings.isMobileShell"
         class="is-size-7 has-text-centered mt-4"
       >
         {{ $gettext('Waiting for the network?') }}
-        <router-link :to="{ name: 'schuss' }">{{ $gettext('Play Schuss, a small ski game') }}</router-link>
+        <router-link :to="{ name: 'games' }">{{ $gettext('Play a small game') }}</router-link>
       </p>
 
       <!-- a shared computer: the copies of the other people only take space, their titles are theirs -->

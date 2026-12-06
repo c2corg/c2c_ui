@@ -6,8 +6,8 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 
 import App from './App.vue';
 
-const keepSchussOffline = vi.hoisted(() => vi.fn(async () => {}));
-vi.mock('@/pwa/schuss-offline', () => ({ keepSchussOffline }));
+const keepGamesOffline = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock('@/pwa/games-offline', () => ({ keepGamesOffline }));
 
 const page = { render: () => h('div') };
 
@@ -31,7 +31,9 @@ const mountApp = async (path = '/routes', { screen = 'isWidescreen' } = {}) => {
       { path: '/routes/:id', name: 'route', component: page },
       { path: '/routes/edit/:id', name: 'route-edit', component: page },
       { path: '/outings', name: 'outings', component: page },
+      { path: '/games', name: 'games', component: page },
       { path: '/schuss', name: 'schuss', component: page },
+      { path: '/barda', name: 'barda', component: page },
       { path: '/offline', name: 'offline', component: page },
     ],
   });
@@ -73,7 +75,7 @@ describe('App', () => {
 
   afterEach(() => {
     vi.useRealTimers();
-    keepSchussOffline.mockClear();
+    keepGamesOffline.mockClear();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
@@ -123,29 +125,31 @@ describe('App', () => {
     expect(wrapper.findComponent({ name: 'OnboardingTour' }).exists()).toBe(true);
   });
 
-  it('says what still opens without a network, except over the ski game', async () => {
+  it('says what still opens without a network, except over the games', async () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     const { wrapper, router } = await mountApp('/routes');
     expect(wrapper.find('.offline-banner').exists()).toBe(true);
 
-    await router.push('/schuss');
-    expect(wrapper.find('.offline-banner').exists()).toBe(false);
+    for (const game of ['/games', '/schuss', '/barda']) {
+      await router.push(game);
+      expect(wrapper.find('.offline-banner').exists()).toBe(false);
+    }
     // back on the page left
     await router.push('/routes');
     expect(wrapper.find('.offline-banner').exists()).toBe(true);
   });
 
-  it('keeps the ski game for offline on a phone, a moment after the start; not on a wide screen', async () => {
+  it('keeps the games for offline on a phone, a moment after the start; not on a wide screen', async () => {
     vi.useFakeTimers();
     await mountApp();
     vi.advanceTimersByTime(5000);
-    expect(keepSchussOffline).not.toHaveBeenCalled();
+    expect(keepGamesOffline).not.toHaveBeenCalled();
 
     screenWidth(390);
     setActivePinia(createPinia());
     await mountApp();
-    expect(keepSchussOffline).not.toHaveBeenCalled();
+    expect(keepGamesOffline).not.toHaveBeenCalled();
     vi.advanceTimersByTime(5000);
-    expect(keepSchussOffline).toHaveBeenCalledOnce();
+    expect(keepGamesOffline).toHaveBeenCalledOnce();
   });
 });

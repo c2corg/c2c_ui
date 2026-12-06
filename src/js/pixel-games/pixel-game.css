@@ -1,0 +1,195 @@
+/* The look of the hut games (SchussView.vue, BardaView.vue, GamesView.vue): navy cards with a white border, red
+   buttons with a hard shadow, all in the pixel font (font.ts). Each view sets its own background and HUD ink */
+.pixel-game {
+  position: relative;
+  overflow: hidden;
+  min-height: 300px;
+  font:
+    11px/1.7 'Press Start 2P',
+    ui-monospace,
+    monospace;
+  color: #fff;
+  user-select: none;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+
+.pixel-hud {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  z-index: 1;
+  pointer-events: none;
+  color: var(--pixel-hud-ink, #10223d);
+  text-shadow: 2px 2px 0 var(--pixel-hud-shadow, #fff);
+}
+
+.pixel-hud b {
+  font-size: 18px;
+  font-weight: 400;
+}
+
+/* drawn in CSS: the pixel font has no good pause or play glyph. Two bars, or a play triangle when paused */
+.pixel-pause {
+  position: relative;
+  pointer-events: auto;
+  width: 44px;
+  height: 44px;
+  border: 3px solid #10223d;
+  background: #fff;
+  color: #10223d;
+  font: inherit;
+  box-shadow: 3px 3px 0 #10223d;
+  cursor: pointer;
+}
+
+.pixel-pause::before {
+  content: '';
+  position: absolute;
+  inset: 11px 12px;
+  background: linear-gradient(to right, #10223d 35%, transparent 35% 65%, #10223d 65%);
+}
+
+.pixel-pause.is-paused::before {
+  inset: 10px 11px 10px 13px;
+  background: #10223d;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+.pixel-popup {
+  position: absolute;
+  z-index: 1;
+  font-size: 10px;
+  color: #d8312a;
+  text-shadow:
+    1px 1px 0 #fff,
+    -1px -1px 0 #fff;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, 0);
+  animation: pixel-float-up 0.9s steps(6) forwards;
+}
+
+.pixel-popup.is-warning {
+  font-size: 12px;
+  color: #10223d;
+}
+
+@keyframes pixel-float-up {
+  to {
+    transform: translate(-50%, -40px);
+    opacity: 0;
+  }
+}
+
+.pixel-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: end center;
+  padding: 24px 16px 9vh;
+  background: linear-gradient(transparent 30%, rgb(16 34 61 / 35%));
+}
+
+.pixel-card {
+  width: min(100%, 340px);
+  padding: 22px 18px 20px;
+  background: #10223d;
+  border: 4px solid #fff;
+  box-shadow: 6px 6px 0 rgb(16 34 61 / 35%);
+  text-align: center;
+}
+
+.pixel-card h1 {
+  margin: 0 0 16px;
+  font-size: 32px;
+  line-height: 1.05;
+  font-weight: 400;
+  color: #fff;
+  text-shadow: 3px 3px 0 #d8312a;
+}
+
+.pixel-card h2,
+.pixel-card .pixel-new-best {
+  margin: 0 0 12px;
+  font-size: 16px;
+  line-height: 1.3;
+  font-weight: 400;
+  color: #ffcc2f;
+}
+
+.pixel-card p {
+  margin: 0 0 14px;
+  color: #d7e3f2;
+}
+
+.pixel-card .pixel-tip {
+  font-size: 10px;
+  color: #9fd0ea;
+}
+
+.pixel-final {
+  margin: 4px 0 6px;
+  font-size: 22px;
+  line-height: 1.3;
+}
+
+.pixel-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+.pixel-controls span {
+  padding: 10px 4px;
+  border: 2px dashed #7d93b2;
+}
+
+.pixel-button {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  border: 3px solid #fff;
+  background: #d8312a;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  box-shadow: 4px 4px 0 #000;
+  cursor: pointer;
+}
+
+.pixel-button:disabled {
+  opacity: 0.5;
+}
+
+.pixel-back {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 12px 6px;
+  font-size: 9px;
+  color: #9fd0ea;
+}
+
+.pixel-back:hover,
+.pixel-back:focus-visible {
+  color: #fff;
+}
+
+.pixel-button:focus-visible,
+.pixel-pause:focus-visible,
+.pixel-back:focus-visible {
+  outline: 3px solid #ffcc2f;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pixel-popup {
+    animation: none;
+  }
+}

@@ -38,7 +38,9 @@ const SophiePictureContestView = () => import('@/views/portals/SophiePictureCont
 const OutingsStatsView = () => import('@/views/portals/outings-stats/OutingsStatsView.vue');
 const LocateImagesView = () => import('@/views/user/LocateImagesView.vue');
 const SeracView = () => import('@/views/static-views/SeracView.vue');
+const GamesView = () => import('@/views/GamesView.vue');
 const SchussView = () => import('@/views/SchussView.vue');
+const BardaView = () => import('@/views/BardaView.vue');
 const TopoguideView = () => import('@/views/static-views/TopoguideView.vue');
 const AccountView = () => import('@/views/user/AccountView.vue');
 const FollowingView = () => import('@/views/user/FollowingView.vue');
@@ -76,8 +78,10 @@ const routes: RouteRecordRaw[] = [
   // the topographic maps were at /maps (links of the API, of other sites)
   { path: '/maps/:rest(.*)*', redirect: (to) => '/papermaps' + to.fullPath.slice('/maps'.length) },
   { path: '/serac', name: 'serac', component: SeracView },
-  // a small ski game for the hut, linked from Favourites on phones without a network (src/pwa/schuss-offline.ts)
+  // small games for the hut, linked from Favourites on phones without a network (src/pwa/games-offline.ts)
+  { path: '/games', name: 'games', component: GamesView },
   { path: '/schuss', name: 'schuss', component: SchussView },
+  { path: '/barda', name: 'barda', component: BardaView },
   { path: '/whatsnew', name: 'whatsnew', component: WhatsNewView },
   { path: '/associations-history', name: 'associations-history', component: AssociationsHistoryView },
   { path: '/auth', name: 'auth', component: LoginView },

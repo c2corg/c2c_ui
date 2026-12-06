@@ -171,23 +171,23 @@ describe('FavouritesView', () => {
     expect(cardTitles(wrapper)).toEqual(['route 1', 'outing 3', 'waypoint 2']);
   });
 
-  it('links to the ski game at the end of the offline copies, on a phone without a network only', async () => {
-    const schussLink = (wrapper: ReturnType<typeof mountPage>) =>
+  it('links to the games at the end of the offline copies, on a phone without a network only', async () => {
+    const gamesLink = (wrapper: ReturnType<typeof mountPage>) =>
       wrapper
         .findAllComponents(RouterLinkStub)
-        .find((link) => (link.props('to') as { name?: string }).name === 'schuss');
+        .find((link) => (link.props('to') as { name?: string }).name === 'games');
 
     state.offline.online = false;
-    expect(schussLink(mountPage())).toBeUndefined();
+    expect(gamesLink(mountPage())).toBeUndefined();
 
     state.mobileShell = true;
     const wrapper = mountPage();
-    expect(schussLink(wrapper)?.text()).toBe('Play Schuss, a small ski game');
+    expect(gamesLink(wrapper)?.text()).toBe('Play a small game');
 
     // the network back: out of sight
     state.offline.online = true;
     await nextTick();
-    expect(schussLink(wrapper)).toBeUndefined();
+    expect(gamesLink(wrapper)).toBeUndefined();
   });
 
   it('goes to the offline copies when the network goes', async () => {

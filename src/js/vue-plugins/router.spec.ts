@@ -114,11 +114,11 @@ describe('the paths of the topographic maps', () => {
   });
 });
 
-describe('the ski game', () => {
-  it('is at /schuss, loaded when opened only', () => {
-    const record = router.getRoutes().find((route) => route.name === 'schuss')!;
+describe('the hut games', () => {
+  it.each(['games', 'schuss', 'barda'])('has /%s, loaded when opened only', (name) => {
+    const record = router.getRoutes().find((route) => route.name === name)!;
 
-    expect(router.resolve('/schuss').name).toBe('schuss');
+    expect(router.resolve(`/${name}`).name).toBe(name);
     // a function importing the view: not in the start of the app
     expect(typeof record.components!.default).toBe('function');
   });
