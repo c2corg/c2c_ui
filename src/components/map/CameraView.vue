@@ -1422,8 +1422,20 @@ function checkTurn(screen: CameraFrame) {
     turn.value = wanted;
   }, 1_000);
 }
-// the layer turned: the canvases resized (the observer), and drawn again
+// the layer turned: the canvases resized (the observer), and drawn again. A gesture under way ends there, its points
+// in the frame of before (what it lined up kept)
 watch(turn, () => {
+  if (pointers.size) {
+    if (aligned) {
+      keepTurn();
+      showCorrection();
+    }
+    pointers.clear();
+    pinch = 0;
+    tap = false;
+    pinched = false;
+    aligned = false;
+  }
   miniMapChanged = true;
   redraw();
 });

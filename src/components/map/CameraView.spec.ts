@@ -577,6 +577,34 @@ describe('CameraView', () => {
       }
     });
 
+    it('ends a gesture under way when it turns', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        const { wrapper, hold } = await setUp();
+        await hold(90, 0);
+        const canvas = wrapper.find('.camera-view-canvas').element as HTMLCanvasElement;
+        vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 800));
+        Object.defineProperty(canvas, 'clientWidth', { value: 800 });
+        Object.defineProperty(canvas, 'clientHeight', { value: 400 });
+        canvas.setPointerCapture = () => undefined;
+        const pointer = (type: string, clientX: number, clientY: number) => {
+          const event = new MouseEvent(type, { clientX, clientY, bubbles: true });
+          Object.defineProperty(event, 'pointerId', { value: 1 });
+          canvas.dispatchEvent(event);
+        };
+        // a finger down upright, the view turned under it: its next move no jump across the frames
+        pointer('pointerdown', 200, 400);
+        await hold(0, -90);
+        pointer('pointermove', 201, 400);
+        pointer('pointerup', 201, 400);
+        await flushPromises();
+        expect(wrapper.text()).not.toContain('corrected');
+        wrapper.unmount();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('takes a drag across the screen as along the turned view', async () => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       try {
