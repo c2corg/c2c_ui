@@ -518,7 +518,6 @@
     "Open fields to deeply explain the event circumstances.": "展开以深入解释事件情况。",
     "Open fields to detail the picture's context": "展开以详细说明图片背景",
     "Open in a new tab": "在新标签页中打开",
-    "Open its page": "打开其页面",
     "Ordered list": "有序列表",
     "Orientations": "朝向",
     "Other options": "其他选项",
@@ -671,6 +670,7 @@
     "Sort by": "排序方式",
     "Source:": "来源：",
     "Speed": {
+      "$$noContext": "速度",
       "Map controls": "速度"
     },
     "Statistical cookies": "统计 Cookies",

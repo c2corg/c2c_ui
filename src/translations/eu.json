@@ -107,7 +107,6 @@
     "NoDerivatives — If you remix, transform, or build upon the material, you may not distribute the modified material.": "Aldaketarik ez — Aldaketa edo konposiziorik egin ezkero ez duzu banatzeko eskubiderik",
     "NonCommercial — You may not use the material for commercial purposes.": "Erabilera komertzialik ez — Ez duzu lan honen erabilera komertzialik egiteko eskubiderik.",
     "Numbers": "Datuak",
-    "Open its page": "Ireki bere orria",
     "Outings": "Irteerak",
     "Page not found": "Orria ez da aurkitu",
     "Pass": "Lepoa",
@@ -171,6 +170,7 @@
     "Show results": "Emaitzak ikusi",
     "Skitouring gear": "Esquí y snowboard de montaña, raquetas",
     "Speed": {
+      "$$noContext": "Abiadura",
       "Map controls": "Abiadura"
     },
     "Stop following this contributor": "Kolaboratzaile hau ez jarraitu",

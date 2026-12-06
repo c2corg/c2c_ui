@@ -438,7 +438,6 @@
     "Open fields to deeply explain the event circumstances.": "Szabad mező az esemény körülményeinek igen részletes leírására",
     "Open fields to detail the picture's context": "Szabad mező a kép körülményeinek leírására",
     "Open in a new tab": "Megnyitás új fülben",
-    "Open its page": "Oldal megnyitása",
     "Ordered list": "Rendezett lista",
     "Orientations": "Tájolások",
     "Oups! Something went wrong with forum. Here is the message :": "Hoppácska! Valami hiba történt a fórumban. Ez az üzenet:",
@@ -567,6 +566,7 @@
     "Sort by": "Rendezés",
     "Source:": "Forrás:",
     "Speed": {
+      "$$noContext": "Sebesség",
       "Map controls": "Sebesség"
     },
     "Statistical cookies": "Statisztikai sütik",
