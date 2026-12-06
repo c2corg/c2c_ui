@@ -157,7 +157,7 @@ import constants from '@/js/constants';
 import debounce from '@/js/debounce';
 import { opensInNewTab } from '@/js/new-tab';
 import { shortRating as shortRouteRating } from '@/js/ratings';
-import type { C2cDocument } from '@/js/vue-plugins/document-utils';
+import { documentLocation, type C2cDocument } from '@/js/vue-plugins/document-utils';
 import { useAppSettingsStore } from '@/stores/app-settings';
 
 type SearchResults = Record<string, { documents: C2cDocument[] } | undefined>;
@@ -477,10 +477,6 @@ function onOptionMousedown(event: MouseEvent, document: C2cDocument) {
     event.preventDefault();
   }
   toggle(document);
-}
-
-function documentLocation(document: C2cDocument) {
-  return { name: $documentUtils.getDocumentType(document.type), params: { id: document.document_id } };
 }
 
 // a plain click (or Enter) picks the document, and the parent goes to it: the link is not followed too; with a

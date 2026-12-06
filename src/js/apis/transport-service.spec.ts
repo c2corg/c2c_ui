@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import transport from './transport-service';
+import transport, { accessWaypointIds } from './transport-service';
 
 const answer = (stopareas: object[]) => Promise.resolve({ data: { stopareas } });
 
@@ -63,5 +63,22 @@ describe('transport.isAnyReachable', () => {
 
     expect(await transport.isAnyReachable([])).toBe(false);
     expect(await transport.isAnyReachable([1, 2])).toBe(false);
+  });
+});
+
+describe('accessWaypointIds', () => {
+  const access = (id: number) => ({ document_id: id, waypoint_type: 'access' as const });
+
+  it('is an access waypoint itself', () => {
+    expect(accessWaypointIds({ type: 'w', ...access(1), associations: { waypoints: [access(2)] } })).toEqual([1]);
+  });
+
+  it('is the access waypoints associated with a route, an outing or another waypoint', () => {
+    const waypoints = [access(2), { document_id: 3, waypoint_type: 'summit' as const }, access(4)];
+    expect(accessWaypointIds({ type: 'r', document_id: 1, associations: { waypoints } })).toEqual([2, 4]);
+    expect(
+      accessWaypointIds({ type: 'w', document_id: 1, waypoint_type: 'summit', associations: { waypoints } })
+    ).toEqual([2, 4]);
+    expect(accessWaypointIds({ type: 'o', document_id: 1 })).toEqual([]);
   });
 });

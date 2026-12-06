@@ -140,12 +140,12 @@ import DocumentSheet, { type SheetTile } from './DocumentSheet.vue';
 
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
-import transportService from '@/js/apis/transport-service';
+import transportService, { accessWaypointIds } from '@/js/apis/transport-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import type { Image } from '@/js/image-urls';
 import { renderInlineMarkdown } from '@/js/inline-markdown';
 import { opensInNewTab } from '@/js/new-tab';
-import type { C2cDocument } from '@/js/vue-plugins/document-utils';
+import { documentLocation, type C2cDocument } from '@/js/vue-plugins/document-utils';
 
 const props = defineProps<{
   /** What the list gives: a route, an outing, a waypoint... */
@@ -166,7 +166,7 @@ const SHOWN = 3;
 const SHOWN_OUTINGS = 2;
 
 const documentType = computed(() => $documentUtils.getDocumentType(props.document.type));
-const location = computed(() => ({ name: documentType.value, params: { id: props.document.document_id } }));
+const location = computed(() => documentLocation(props.document));
 const target = computed(() => (props.openInNewTab ? '_blank' : undefined));
 // a link followed here: the parents are told (the map closes the sheet, which may stay on the same list page)
 function onLinkClick(event: MouseEvent) {
@@ -222,14 +222,6 @@ const summary = computed(() => {
   return text ? $filters.stripMarkdown(text) : '';
 });
 
-// the access waypoints whose stops tell whether public transport goes there: the waypoint, or those of the route
-function accessWaypoints(document: C2cDocument): number[] {
-  if (document.type === 'w') return document.waypoint_type === 'access' ? [document.document_id!] : [];
-  return (document.associations?.waypoints ?? [])
-    .filter((waypoint) => waypoint.waypoint_type === 'access')
-    .map((waypoint) => waypoint.document_id!);
-}
-
 async function load() {
   request?.abort();
   full.value = null;
@@ -247,8 +239,9 @@ async function load() {
   // a request for the document tapped before
   if (current.signal.aborted) return;
   full.value = data;
-  const ids = accessWaypoints({ ...props.document, ...full.value });
-  if (ids.length && (await transportService.isAnyReachable(ids)) && !current.signal.aborted) reachable.value = true;
+  // the associated waypoints of the full document: those of the map may be missing
+  const ids = accessWaypointIds({ ...props.document, ...full.value });
+  if ((await transportService.isAnyReachable(ids)) && !current.signal.aborted) reachable.value = true;
 }
 
 watch(() => `${props.document.type}-${props.document.document_id}`, load, { immediate: true });

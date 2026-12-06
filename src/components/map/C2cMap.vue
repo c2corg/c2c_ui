@@ -437,7 +437,7 @@ import {
   useTemplateRef,
   watch,
 } from 'vue';
-import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router';
+import { useRoute, useRouter, type LocationQueryRaw, type RouteLocationRaw } from 'vue-router';
 
 import './map-controls.css';
 import BiodivInformation from './BiodivInformation.vue';
@@ -527,7 +527,7 @@ import { opensInNewTab } from '@/js/new-tab';
 import { replaceRoute } from '@/js/replace-route';
 import { notify, toast } from '@/js/toast';
 import { tracksOverlayEnabled } from '@/js/tracks-overlay';
-import type { C2cDocument } from '@/js/vue-plugins/document-utils';
+import { documentLocation, type C2cDocument } from '@/js/vue-plugins/document-utils';
 import { useOfflineStore } from '@/stores/offline';
 
 setWorkerUrl(workerUrl);
@@ -1551,10 +1551,14 @@ function onPointerOut() {
   hideTrackTooltip();
 }
 
+function openTab(location: RouteLocationRaw) {
+  window.open(window.location.origin + router.resolve(location).href, '_blank');
+}
+
 function openDocument(document: C2cDocument, newTab: boolean) {
-  const location = { name: $documentUtils.getDocumentType(document.type), params: { id: document.document_id } };
+  const location = documentLocation(document);
   if (newTab || props.openInNewTab) {
-    window.open(window.location.origin + router.resolve(location).href, '_blank');
+    openTab(location);
   } else {
     router.push(location);
   }
@@ -1597,16 +1601,16 @@ function isNavigable(document: C2cDocument) {
   );
 }
 
-// the document at a point: a marker, else the most recent track there
-function documentAtPoint(point: { x: number; y: number }, tolerance: number): C2cDocument | undefined {
-  const hits = hitsAt(point, tolerance, [...hoverableLayerIds, ...trackLayerIds]);
+// what is at a point: a marker, else the tracks there (a track is thin: next to it counts), else another layer
+function pickAt(point: { x: number; y: number }, tolerance: number, otherLayerIds: string[] = []) {
+  const hits = hitsAt(point, tolerance, [...hoverableLayerIds, ...trackLayerIds, ...otherLayerIds]);
   const documentHit = hits.find((hit) => hoverableLayerIds.includes(hit.layer.id));
   const clickedTracks = documentHit?.geometry.type === 'Point' ? [] : tracksIn(hits);
   const hit = clickedTracks.length ? null : hits.find((h) => !trackLayerIds.includes(h.layer.id));
-  return (
-    (clickedTracks[0]?.document as C2cDocument | undefined) ??
-    (hit ? (featuresByKey.get(hit.properties?.key as string)?.document as C2cDocument | undefined) : undefined)
-  );
+  // the most recent track, else the marker
+  const document =
+    clickedTracks[0]?.document ?? (hit ? featuresByKey.get(hit.properties?.key as string)?.document : undefined);
+  return { clickedTracks, hit, document };
 }
 
 // the middle button does not click: it opens the document under it in another tab, as a link
@@ -1618,10 +1622,10 @@ function onMiddleMouseDown(event: MouseEvent) {
 function onAuxClick(event: MouseEvent) {
   if (event.button !== 1 || is3d.value || !map || !(event.target instanceof HTMLCanvasElement)) return;
   const rect = event.target.getBoundingClientRect();
-  const document = documentAtPoint({ x: event.clientX - rect.left, y: event.clientY - rect.top }, HIT_TOLERANCE);
-  if (document && isNavigable(document)) {
+  const { document } = pickAt({ x: event.clientX - rect.left, y: event.clientY - rect.top }, HIT_TOLERANCE);
+  if (document && isNavigable(document as C2cDocument)) {
     event.preventDefault();
-    openDocument(document, true);
+    openDocument(document as C2cDocument, true);
   }
 }
 
@@ -1631,23 +1635,15 @@ function onClick(event: MapMouseEvent) {
   recentRequest?.abort();
   closeSheet();
   const touch = isTouch(event);
-  const hits = hitsAt(event.point, touch ? TOUCH_HIT_TOLERANCE : HIT_TOLERANCE, [
-    ...hoverableLayerIds,
-    ...trackLayerIds,
+  const { clickedTracks, hit, document } = pickAt(event.point, touch ? TOUCH_HIT_TOLERANCE : HIT_TOLERANCE, [
     'protection-fill',
   ]);
-  const documentHit = hits.find((hit) => hoverableLayerIds.includes(hit.layer.id));
-  const clickedTracks = documentHit?.geometry.type === 'Point' ? [] : tracksIn(hits);
   // several tracks under the click, or one under a finger: choose one, or see what it is
   if (clickedTracks.length > 1 || (clickedTracks.length === 1 && touch)) {
     openTrackPanel(clickedTracks, touch);
     return;
   }
   closeTrackPanel();
-  // a track is thin: clicking next to it counts
-  const hit = clickedTracks.length ? null : hits.find((h) => !trackLayerIds.includes(h.layer.id));
-  const document =
-    clickedTracks[0]?.document ?? (hit ? featuresByKey.get(hit.properties?.key as string)?.document : undefined);
 
   if (document) {
     const properties = document.properties as { nonInteractive?: boolean } | undefined;
@@ -2476,9 +2472,7 @@ function marker3d(feature: DocumentFeature, interactive: boolean): Marker3d | nu
     lonLat: (feature.geometry as Point).coordinates as [number, number],
     title: title(document),
     ...icon,
-    to: interactive
-      ? { name: $documentUtils.getDocumentType(document.type), params: { id: document.document_id } }
-      : null,
+    to: interactive ? documentLocation(document) : null,
   };
 }
 
@@ -2523,7 +2517,7 @@ function addMarkers(created: MapLibreMap, markers: Marker3d[]) {
         const to = marker.to;
         element.addEventListener('click', (event) => {
           if (opensInNewTab(event)) {
-            window.open(router.resolve(to).href, '_blank');
+            openTab(to);
           } else {
             router.push(to);
           }
@@ -2533,7 +2527,9 @@ function addMarkers(created: MapLibreMap, markers: Marker3d[]) {
           if (event.button === 1) event.preventDefault();
         });
         element.addEventListener('auxclick', (event) => {
-          if (event.button === 1) window.open(router.resolve(to).href, '_blank');
+          if (event.button !== 1) return;
+          event.preventDefault();
+          openTab(to);
         });
       }
       return new Marker({ element, anchor: 'bottom', subpixelPositioning: true })
