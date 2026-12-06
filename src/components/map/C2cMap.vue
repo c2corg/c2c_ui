@@ -440,7 +440,7 @@
       </ul>
     </div>
 
-    <!-- the document tapped, on a touch screen: what it is, its first image, links to its page -->
+    <!-- the document clicked or tapped: what it is, its first image, links to its page -->
     <map-document-sheet
       v-if="sheetDocument"
       :key="`${sheetDocument.type}-${sheetDocument.document_id}`"
@@ -1844,21 +1844,26 @@ function openDocument(document: C2cDocument, newTab: boolean) {
   }
 }
 
-// --- the sheet of a document, on a touch screen ---
+// --- the sheet of a document clicked or tapped ---
 
 const sheetDocument = shallowRef<C2cDocument | null>(null);
 // false just after a tap opened the sheet: the click that follows it would land on its links
 const sheetReady = ref(true);
 let sheetTimeout: ReturnType<typeof setTimeout> | undefined;
 
-function openSheet(document: C2cDocument, key: string | null) {
+function openSheet(document: C2cDocument, key: string | null, touch: boolean) {
   hideTrackTooltip();
   sheetDocument.value = document;
   sheetKey.value = key;
   renderDocuments();
   clearTimeout(sheetTimeout);
-  sheetReady.value = false;
-  sheetTimeout = setTimeout(() => (sheetReady.value = true), 500);
+  sheetReady.value = !touch;
+  if (touch) sheetTimeout = setTimeout(() => (sheetReady.value = true), 500);
+}
+
+// Escape closes it, as a dialog
+function onSheetKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && sheetDocument.value) closeSheet();
 }
 
 function closeSheet() {
@@ -1936,9 +1941,10 @@ function onClick(event: MapMouseEvent) {
     } else if (document.type === 's') {
       emit('stop-clicked', document.document_id);
     } else if (isNavigable(document as C2cDocument)) {
-      // a finger cannot open a link in another tab, nor ask for the menu of the system on a canvas: a sheet of links
-      if (touch) openSheet(document as C2cDocument, (hit?.properties?.key as string | undefined) ?? null);
-      else openDocument(document as C2cDocument, opensInNewTab(event.originalEvent as MouseEvent));
+      // Ctrl, Cmd, Shift: another tab, as a link. Otherwise a sheet of what the page answers first, with links to it
+      // (on a canvas, a finger can neither open another tab nor ask for the menu of the system)
+      if (!touch && opensInNewTab(event.originalEvent as MouseEvent)) openDocument(document as C2cDocument, true);
+      else openSheet(document as C2cDocument, (hit?.properties?.key as string | undefined) ?? null, touch);
     }
   } else if (hit?.layer.id === 'protection-fill') {
     biodivData.value = JSON.parse(hit.properties.biodivData as string);
@@ -3648,6 +3654,7 @@ onMounted(() => {
   updateEditMapLink();
 
   document.addEventListener('fullscreenchange', onFullscreenChange);
+  document.addEventListener('keydown', onSheetKeydown);
   // scrolling the page past the map does not zoom or pan it; nothing to scroll in full screen
   stopScrollPassthrough = scrollPassthrough(
     mapElementEl.value!,
@@ -3671,6 +3678,7 @@ onBeforeUnmount(() => {
   clearTimeout(resizeTimer);
   clearTimeout(tapTimeout);
   clearTimeout(sheetTimeout);
+  document.removeEventListener('keydown', onSheetKeydown);
   document.removeEventListener('fullscreenchange', onFullscreenChange);
   showLayerSwitcher.value = false;
   stopScrollPassthrough?.();

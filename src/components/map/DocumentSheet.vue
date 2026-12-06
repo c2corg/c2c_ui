@@ -1,7 +1,7 @@
 <template>
-  <!-- a document tapped in the map, the panorama or the camera view: what it is, a few facts, its first image; from
-       the bottom. The title and the thumbnail are real links (long press: the menu of the system; Ctrl, Cmd, middle
-       click: another tab). Its own pointers and wheel, not those of the view under it -->
+  <!-- a document clicked or tapped in the map, the panorama or the camera view: what it is, a few facts, its first
+       image; from the bottom. The title and the thumbnail are real links (long press: the menu of the system; Ctrl,
+       Cmd, middle click: another tab). Its own pointers and wheel, not those of the view under it -->
   <section class="document-sheet" :class="{ 'is-opening': opening }" :aria-label="title" @pointerdown.stop @wheel.stop>
     <div class="document-sheet-head">
       <span class="document-sheet-icon" aria-hidden="true">

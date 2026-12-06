@@ -1,7 +1,8 @@
 <template>
-  <!-- the sheet of a document tapped in the map (DocumentSheet.vue), by type, with what its page answers first: how
-       hard, how high, is it in condition (the last outings), how to get there (public transport), and for a waypoint
-       which routes start there. The map's data shows at once; the full document (one request) brings the rest -->
+  <!-- the sheet of a document clicked or tapped in the map (DocumentSheet.vue), by type, with what its page answers
+       first: how hard, how high, is it in condition (the last outings), how to get there (public transport), and for a
+       waypoint which routes start there. The map's data shows at once; the full document (one request) brings the
+       rest -->
   <document-sheet
     class="map-document-sheet"
     :title="title"
