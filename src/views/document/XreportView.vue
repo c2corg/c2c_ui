@@ -8,7 +8,7 @@
     ></masked-document-version-info>
     <document-view-header v-if="document" :document="document" :version="version" />
     <div v-if="document" class="columns is-block-print">
-      <div class="column is-3 is-12-print">
+      <div class="column document-side is-12-print">
         <div class="box">
           <event-activity-field :document="document" />
           <label-value v-if="document.author" :label="$gettext('contributor')">
@@ -38,7 +38,7 @@
         <tool-box :document="document" v-if="!$screen.isMobile" />
       </div>
 
-      <div class="column is-9 is-12-print">
+      <div class="column document-main is-12-print">
         <div class="box">
           <markdown-section :document="document" :field="fields.summary" />
           <markdown-section :document="document" :field="fields.description" />

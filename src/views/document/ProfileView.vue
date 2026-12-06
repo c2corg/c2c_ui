@@ -13,7 +13,7 @@
     </div>
 
     <div v-if="document && !('not_authorized' in document)" class="columns">
-      <div class="column is-3">
+      <div class="column document-side">
         <div class="box">
           <activities-field v-if="document.activities && document.activities.length" :document="document" />
 
@@ -32,7 +32,7 @@
         <tool-box :document="document" />
       </div>
 
-      <div class="column is-9">
+      <div class="column document-main">
         <div class="box" v-if="locale!.summary || locale!.description">
           <markdown-section :document="document" :field="fields.summary" />
           <markdown-section :document="document" :field="fields.description" hide-title />

@@ -126,3 +126,27 @@
 .is-non-production-backend {
   background-image: repeating-linear-gradient(-45deg, rgb(255 140 0 / 55%) 0 8px, transparent 8px 16px);
 }
+
+/*
+ * Document pages with a map (Route, Outing, Waypoint, Area, Book, Image, Profile, Xreport): the left column (map and
+ * the boxes under it) and the content column. 25 / 75 on tablets as Bulma's is-3 / is-9; from 1024px the left column
+ * grows without steps from 33% to 50% at 1920px, then stays 50/50 (#5450).
+ */
+/* print as is-3 / is-9 (the content column is is-12-print) */
+@media screen and (--c2c-min-tablet), print {
+  .column.document-side {
+    flex: none;
+    width: 25%;
+  }
+
+  .column.document-main {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+@media screen and (--c2c-min-desktop) {
+  .column.document-side {
+    width: clamp(33.333%, calc(33.333% + (100vw - 1024px) * 0.34), 50%);
+  }
+}

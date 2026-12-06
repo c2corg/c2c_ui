@@ -1,5 +1,5 @@
 <template>
-  <div class="box no-print">
+  <div class="box no-print map-box">
     <div v-if="document.areas && document.areas.length" class="has-text-centered">
       <icon-area />
       <span>&nbsp;</span>
@@ -249,6 +249,8 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+@import '@/assets/css/media.css';
+
 .buttons .button span + span,
 .buttons .button .fa-icon + span {
   margin-left: 0.4rem;
@@ -259,8 +261,32 @@ onBeforeUnmount(() => {
   margin-bottom: 1rem;
   background: beige;
 
+  /* the height follows the width (3:2), between 275px and half the window (#5450) */
   &.fill-parent {
-    height: 275px;
+    width: 100%;
+    aspect-ratio: 3 / 2;
+    min-height: 275px;
+    max-height: 50vh;
+  }
+}
+
+/* phones: the map from edge to edge of the window, out of the box, a little higher */
+@media screen and (--c2c-mobile) {
+  .map-box {
+    /* out of the paddings of the section and of the column: the column is centred in the window */
+    margin-inline: calc(50% - 50vw);
+    padding: 0.5rem 0 0;
+    box-shadow: none;
+    background: none;
+
+    .map-container {
+      margin-top: 0.5rem;
+    }
+
+    .map-container.fill-parent {
+      aspect-ratio: 5 / 4;
+      max-height: 60vh;
+    }
   }
 }
 
