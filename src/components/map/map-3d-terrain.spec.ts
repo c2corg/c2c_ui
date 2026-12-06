@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { getTerrainTile, sampleTerrain, terrainSource } from './map-3d-terrain';
+import { getTerrainTile, sampleTerrain, terrainBitmap, terrainSource } from './map-3d-terrain';
 
 const TILES = 'https://media.camptocamp.org/c2corg-dem/tiles/mapterhorn-0.0.13';
 
@@ -62,6 +62,17 @@ describe('terrain', () => {
     const calls = fetch.mock.calls.length;
     expect(Array.from(await sampleTerrain([[6.87, 45.92]], 5))).toEqual([NaN]);
     expect(fetch.mock.calls.length).toBe(calls);
+  });
+
+  it('keeps the 128 tiles used last, for the heights and the slopes', async () => {
+    const fetch = vi.fn().mockResolvedValue({ status: 404, ok: false });
+    vi.stubGlobal('fetch', fetch);
+    await expect(terrainBitmap(13, 0, 0)).resolves.toBeNull();
+    await terrainBitmap(13, 0, 0);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    for (let x = 1; x <= 128; x++) await terrainBitmap(13, x, 0);
+    await terrainBitmap(13, 0, 0);
+    expect(fetch).toHaveBeenCalledTimes(130);
   });
 
   it('gives no height off the grid of the tiles, without asking another tile', async () => {

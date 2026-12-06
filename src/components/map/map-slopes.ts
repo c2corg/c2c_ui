@@ -3,7 +3,7 @@
 // blending (raster-layer-blend) and the draping in 3D. WebGL 2 or nothing: without it, the tiles fail.
 import { addProtocol } from 'maplibre-gl';
 
-import { getTerrainTile } from './map-3d-terrain';
+import { terrainBitmap } from './map-3d-terrain';
 
 export const SLOPES_PROTOCOL = 'c2c-slope';
 const SIZE = 512;
@@ -129,30 +129,13 @@ function createRenderer(): Renderer {
   };
 }
 
-// the decoded terrain tiles, the most recent last: a tile serves its 8 neighbours too
-const decoded = new Map<string, Promise<ImageBitmap | null>>();
-const CACHE_SIZE = 36;
-
-function terrainTile(z: number, x: number, y: number): Promise<ImageBitmap | null> {
-  const key = `${z}/${x}/${y}`;
-  let tile = decoded.get(key);
-  decoded.delete(key);
-  tile ??= getTerrainTile(z, x, y, AbortSignal.timeout(10_000)).then((data) =>
-    data ? createImageBitmap(new Blob([data]), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }) : null
-  );
-  tile.catch(() => decoded.delete(key));
-  decoded.set(key, tile);
-  if (decoded.size > CACHE_SIZE) decoded.delete(decoded.keys().next().value!);
-  return tile;
-}
-
 let render: Renderer | undefined;
 
 /** Registers the protocol of the slope tiles: c2c-slope://{z}/{x}/{y} */
 export function registerSlopesProtocol(): void {
   addProtocol(SLOPES_PROTOCOL, async ({ url }, { signal }) => {
     const [z, x, y] = url.slice(`${SLOPES_PROTOCOL}://`.length).split('/').map(Number);
-    const center = await terrainTile(z, x, y);
+    const center = await terrainBitmap(z, x, y);
     // none at this zoom: MapLibre then shows the parent tile, as for the terrain
     if (!center) throw Object.assign(new Error(`no terrain tile ${z}/${x}/${y}`), { status: 404 });
     const n = 2 ** z;
@@ -163,7 +146,7 @@ export function registerSlopesProtocol(): void {
             ? center
             : y + dy < 0 || y + dy >= n
               ? null
-              : terrainTile(z, (x + dx + n) % n, y + dy).catch(() => null)
+              : terrainBitmap(z, (x + dx + n) % n, y + dy).catch(() => null)
         )
       )
     );

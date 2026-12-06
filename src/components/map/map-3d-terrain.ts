@@ -23,20 +23,42 @@ export async function getTerrainTile(
   return response.arrayBuffer();
 }
 
+// a tile that does not come within this time: none, as a tile that failed (its parent then), not a wait without end
+const TILE_TIMEOUT = 10_000;
+// the decoded terrain tiles, the most recent last, shared by the elevations of points (sampleTerrain) and the expert
+// slopes (map-slopes.ts): 1 MB each. null where there is none at this zoom; a tile that failed is asked again
+const bitmaps = new Map<string, Promise<ImageBitmap | null>>();
+const CACHE_SIZE = 128;
+
+/** The terrain tile z/x/y decoded, its colours as they are (the elevations), null where there is none at this zoom */
+export function terrainBitmap(z: number, x: number, y: number): Promise<ImageBitmap | null> {
+  const key = `${z}/${x}/${y}`;
+  let tile = bitmaps.get(key);
+  bitmaps.delete(key);
+  tile ??= getTerrainTile(z, x, y, AbortSignal.timeout(TILE_TIMEOUT)).then((data) =>
+    data
+      ? createImageBitmap(new Blob([data], { type: 'image/webp' }), {
+          premultiplyAlpha: 'none',
+          colorSpaceConversion: 'none',
+        })
+      : null
+  );
+  tile.catch(() => bitmaps.delete(key));
+  bitmaps.set(key, tile);
+  if (bitmaps.size > CACHE_SIZE) bitmaps.delete(bitmaps.keys().next().value!);
+  return tile;
+}
+
 // the elevations of a decoded terrain tile (terrarium: R * 256 + G + B / 256 - 32768)
 type Elevations = { size: number; values: Float32Array };
 const decoded = new Map<string, Promise<Elevations | null>>();
-// a tile that does not come within this time: none, as a tile that failed (its parent then), not a wait without end
-const TILE_TIMEOUT = 10_000;
 
 async function elevations(z: number, x: number, y: number): Promise<Elevations | null> {
-  const data = await getTerrainTile(z, x, y, AbortSignal.timeout(TILE_TIMEOUT));
-  if (!data) return null;
-  const bitmap = await createImageBitmap(new Blob([data], { type: 'image/webp' }));
+  const bitmap = await terrainBitmap(z, x, y);
+  if (!bitmap) return null;
   const size = bitmap.width;
   const context = new OffscreenCanvas(size, size).getContext('2d', { willReadFrequently: true })!;
   context.drawImage(bitmap, 0, 0);
-  bitmap.close();
   const rgba = context.getImageData(0, 0, size, size).data;
   const values = new Float32Array(size * size);
   for (let i = 0; i < values.length; i++) {
