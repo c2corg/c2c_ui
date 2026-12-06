@@ -27,6 +27,16 @@ const mountView = (position: [number, number] = HERE, lines: [number, number][][
     },
   });
 
+// jsdom has no PointerEvent: a mouse event with the id of a pointer, on the canvas of the view
+const pointerOn = (wrapper: ReturnType<typeof mountView>) => {
+  const canvas = wrapper.find('.camera-view-canvas').element;
+  return (type: string, id: number, clientX: number, clientY: number) => {
+    const event = new MouseEvent(type, { clientX, clientY, bubbles: true });
+    Object.defineProperty(event, 'pointerId', { value: id });
+    canvas.dispatchEvent(event);
+  };
+};
+
 describe('CameraView', () => {
   beforeEach(() => {
     // no camera, no sensors (jsdom): what the view does with the terrain is what is tested
@@ -404,12 +414,7 @@ describe('CameraView', () => {
   it('lines up nothing with the finger left after a pinch', async () => {
     const wrapper = mountView();
     await flushPromises();
-    const canvas = wrapper.find('.camera-view-canvas').element;
-    const pointer = (type: string, id: number, clientX: number, clientY: number) => {
-      const event = new MouseEvent(type, { clientX, clientY, bubbles: true });
-      Object.defineProperty(event, 'pointerId', { value: id });
-      canvas.dispatchEvent(event);
-    };
+    const pointer = pointerOn(wrapper);
     // two fingers spread apart, one lifted, the other moved down, then lifted
     pointer('pointerdown', 1, 200, 400);
     pointer('pointerdown', 2, 200, 500);
@@ -447,16 +452,10 @@ describe('CameraView', () => {
   it('keeps the compass lined up by hand for the next openings around there, not far from there', async () => {
     const wrapper = mountView();
     await flushPromises();
-    // jsdom has no PointerEvent: a mouse event with the id of a pointer
-    const canvas = wrapper.find('.camera-view-canvas').element;
-    const pointer = (type: string, clientX: number) => {
-      const event = new MouseEvent(type, { clientX, clientY: 400, bubbles: true });
-      Object.defineProperty(event, 'pointerId', { value: 1 });
-      canvas.dispatchEvent(event);
-    };
-    pointer('pointerdown', 100);
-    pointer('pointermove', 200);
-    pointer('pointerup', 200);
+    const pointer = pointerOn(wrapper);
+    pointer('pointerdown', 1, 100, 400);
+    pointer('pointermove', 1, 200, 400);
+    pointer('pointerup', 1, 200, 400);
     await flushPromises();
     // dragged to the right: the camera as if turned to the left
     expect(wrapper.find('.camera-view-align').text()).toContain('Compass corrected to the left:');
@@ -528,6 +527,14 @@ describe('CameraView', () => {
   });
 
   describe('turns with the device held sideways on a screen that did not turn', () => {
+    // the screen 400 × 800, the canvas 800 × 400 turned in it
+    const turnedPointerOn = (wrapper: ReturnType<typeof mountView>) => {
+      const canvas = wrapper.find('.camera-view-canvas').element;
+      vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 800));
+      Object.defineProperty(canvas, 'clientWidth', { value: 800 });
+      Object.defineProperty(canvas, 'clientHeight', { value: 400 });
+      return pointerOn(wrapper);
+    };
     type View = { forward: number[]; right: number[]; up: number[] };
     const setUp = async () => {
       vi.stubGlobal('DeviceOrientationEvent', class {});
@@ -587,21 +594,12 @@ describe('CameraView', () => {
       try {
         const { wrapper, hold } = await setUp();
         await hold(90, 0);
-        const canvas = wrapper.find('.camera-view-canvas').element as HTMLCanvasElement;
-        vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 800));
-        Object.defineProperty(canvas, 'clientWidth', { value: 800 });
-        Object.defineProperty(canvas, 'clientHeight', { value: 400 });
-        canvas.setPointerCapture = () => undefined;
-        const pointer = (type: string, clientX: number, clientY: number) => {
-          const event = new MouseEvent(type, { clientX, clientY, bubbles: true });
-          Object.defineProperty(event, 'pointerId', { value: 1 });
-          canvas.dispatchEvent(event);
-        };
+        const pointer = turnedPointerOn(wrapper);
         // a finger down upright, the view turned under it: its next move no jump across the frames
-        pointer('pointerdown', 200, 400);
+        pointer('pointerdown', 1, 200, 400);
         await hold(0, -90);
-        pointer('pointermove', 201, 400);
-        pointer('pointerup', 201, 400);
+        pointer('pointermove', 1, 201, 400);
+        pointer('pointerup', 1, 201, 400);
         await flushPromises();
         expect(wrapper.text()).not.toContain('corrected');
         wrapper.unmount();
@@ -616,13 +614,8 @@ describe('CameraView', () => {
         const { wrapper, hold } = await setUp();
         await hold(90, 0);
         const vm = wrapper.vm as unknown as { selected: object | null };
-        const canvas = wrapper.find('.camera-view-canvas').element as HTMLCanvasElement;
-        canvas.setPointerCapture = () => undefined;
-        const pointer = (type: string, pointerId: number) => {
-          const event = new MouseEvent(type, { clientX: 100, clientY: 100, bubbles: true });
-          Object.defineProperty(event, 'pointerId', { value: pointerId });
-          canvas.dispatchEvent(event);
-        };
+        const finger = pointerOn(wrapper);
+        const pointer = (type: string, id: number) => finger(type, id, 100, 100);
         // a finger down, the view turned under it; another one taps a name, its sheet open
         pointer('pointerdown', 1);
         await hold(0, -90);
@@ -644,22 +637,12 @@ describe('CameraView', () => {
       try {
         const { wrapper, vm, hold } = await setUp();
         await hold(0, -90);
-        const canvas = wrapper.find('.camera-view-canvas').element as HTMLCanvasElement;
-        // the screen 400 × 800, the canvas 800 × 400 turned in it
-        vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 800));
-        Object.defineProperty(canvas, 'clientWidth', { value: 800 });
-        Object.defineProperty(canvas, 'clientHeight', { value: 400 });
-        canvas.setPointerCapture = () => undefined;
-        const pointer = (type: string, clientX: number, clientY: number) => {
-          const event = new MouseEvent(type, { clientX, clientY, bubbles: true });
-          Object.defineProperty(event, 'pointerId', { value: 1 });
-          canvas.dispatchEvent(event);
-        };
+        const pointer = turnedPointerOn(wrapper);
         // down the screen: along the view turned a quarter clockwise, across it the other way
         const along = vm.turn === 90 ? 1 : -1;
-        pointer('pointerdown', 200, 400);
-        for (let y = 1; y <= 10; y++) pointer('pointermove', 200, 400 + y * 10);
-        pointer('pointerup', 200, 500);
+        pointer('pointerdown', 1, 200, 400);
+        for (let y = 1; y <= 10; y++) pointer('pointermove', 1, 200, 400 + y * 10);
+        pointer('pointerup', 1, 200, 500);
         await flushPromises();
         expect(wrapper.text()).toContain(
           along > 0 ? 'Compass corrected to the left:' : 'Compass corrected to the right:'
@@ -673,14 +656,6 @@ describe('CameraView', () => {
   });
 
   describe('keeps no correction by a gesture that lined up nothing', () => {
-    const pointerOn = (wrapper: ReturnType<typeof mountView>) => {
-      const canvas = wrapper.find('.camera-view-canvas').element;
-      return (type: string, id: number, clientX: number, clientY: number) => {
-        const event = new MouseEvent(type, { clientX, clientY, bubbles: true });
-        Object.defineProperty(event, 'pointerId', { value: id });
-        canvas.dispatchEvent(event);
-      };
-    };
     // the tilt lined up as far as it goes, here
     const lineUp = async () => {
       const wrapper = mountView();
