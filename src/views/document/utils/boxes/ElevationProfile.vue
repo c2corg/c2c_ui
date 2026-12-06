@@ -236,6 +236,7 @@ function createChart() {
     .scale(y)
     .tickFormat((t: number) => formatNumber(t, $language?.current));
   y.domain(d3.extent(data, (d: Point) => d.ele)).nice();
+  updateYAxisTicks(height);
 
   x1 = d3.scaleLinear().range([0, width]);
   x1Axis = d3
@@ -389,13 +390,15 @@ function onResize(graphWidth: number, graphHeight: number) {
   container.select('.x.axis .legend').attr('x', width);
 
   y.range([height, 0]);
+  updateYAxisTicks(height);
   container.select('.y.axis').call(yAxis);
 
   line.attr('d', mode.value === 'distance' ? dLine : tLine);
   focush.attr('x2', width);
   bubble1.attr('x', (width - margin.left - margin.right) / 2);
   bubble2.attr('x', (width - margin.left - margin.right) / 2);
-  container.select('rect.overlay').attr('width', width);
+  container.select('rect.overlay').attr('width', width).attr('height', height);
+  focusv.attr('y2', height);
   svg
     .attr('width', graphWidth)
     // while on fullscreen, the x axis switch is displayed in top right corner
@@ -414,6 +417,11 @@ function showFocus(visible: boolean) {
 // in the OS full screen, or in the map box pinned to the whole window (MapBox.vue)
 function isFullView() {
   return !!window.document.fullscreenElement || !!graph.value?.closest('.full-window');
+}
+
+// about a tick every 40px of height, at least 3: 3 or 4 on the page (150px), as before (10) in full screen
+function updateYAxisTicks(height: number) {
+  yAxis?.ticks(Math.max(3, Math.floor(height / 40)));
 }
 
 function updateXAxisTicks(width: number) {

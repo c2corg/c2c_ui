@@ -107,7 +107,9 @@
     .is-5,
     .is-6,
     .is-7,
-    .is-9 {
+    .is-9,
+    .column.document-side,
+    .column.document-main {
       width: 100%;
     }
   }
@@ -142,6 +144,13 @@
     flex: 1;
     min-width: 0;
     container-type: inline-size;
+  }
+}
+
+/* in print, as is-3 / is-9 where the columns are blocks (is-block-print); is-12-print and print-no-columns win */
+@media print {
+  .column.document-main {
+    width: 75%;
   }
 }
 
