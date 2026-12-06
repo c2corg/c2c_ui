@@ -138,7 +138,8 @@ onBeforeUnmount(() => {
   position: fixed;
   top: calc(52px + env(safe-area-inset-top));
   left: 50%;
-  z-index: 27;
+  /* above the top bar (MobileTopBar.vue, 28) and its search results, which can leave some page below them to pull */
+  z-index: 29;
   display: inline-flex;
   align-items: center;
   justify-content: center;
