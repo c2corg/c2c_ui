@@ -2697,3 +2697,41 @@ describe('C2cMap', () => {
     });
   });
 });
+
+// jsdom measures no map: a small one, its layer panel a dialog over the page
+describe('C2cMap layer panel', () => {
+  const panel = () => document.querySelector<HTMLElement>('.ol-control-layer-switcher')!;
+  const isOpen = () => panel().style.display !== 'none';
+  const open = async () => {
+    const { wrapper } = await mountMap();
+    await wrapper.get('.ol-control-layer-switcher-button button').trigger('click');
+    await flushPromises();
+    return wrapper;
+  };
+  let wrapper: Awaited<ReturnType<typeof open>>;
+  // an open panel listens to the document: unmounted, not only removed from it
+  afterEach(() => wrapper.unmount());
+
+  it('opens as a dialog over the page, closes on Esc with the focus back on the layers button', async () => {
+    wrapper = await open();
+    expect(panel().parentElement).toBe(document.body);
+    expect(document.activeElement).toBe(panel());
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await flushPromises();
+    expect(isOpen()).toBe(false);
+    expect(document.activeElement).toBe(wrapper.get('.ol-control-layer-switcher-button button').element);
+  });
+
+  it('closes on a click outside it, not in it', async () => {
+    wrapper = await open();
+    const pointerDown = (element: Element) => element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    pointerDown(panel().querySelector('.layer-button')!);
+    await flushPromises();
+    expect(isOpen()).toBe(true);
+
+    pointerDown(document.querySelector('.ol-control-layer-switcher-backdrop')!);
+    await flushPromises();
+    expect(isOpen()).toBe(false);
+  });
+});
