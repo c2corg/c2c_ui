@@ -4,6 +4,7 @@ import { ref } from 'vue';
 
 import RecentOutingsBox from './RecentOutingsBox.vue';
 
+import InputCheckbox from '@/components/generics/inputs/InputCheckbox.vue';
 import service, { type PartnerOuting } from '@/js/apis/partner-outings-service';
 import { fromLonLat } from '@/js/geo/projection';
 import { c2cOuting, partnerOuting } from '@/views/portals/metaskirando/fixtures';
@@ -51,10 +52,12 @@ const mountBox = async (document: object = waypoint()) => {
   const wrapper = mount(RecentOutingsBox, {
     props: { document: document as never },
     global: {
+      components: { InputCheckbox },
       config: {
         globalProperties: {
           $gettext: (text: string) => text,
           $language: { current: 'en' },
+          $filters: { uppercaseFirstLetter: (text: string) => text.charAt(0).toUpperCase() + text.slice(1) },
           $documentUtils: {
             getDocumentsBbox: () => null,
             getDocumentType: (type: string) => ({ w: 'waypoint', r: 'route', i: 'image' })[type],
