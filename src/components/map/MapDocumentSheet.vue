@@ -9,7 +9,7 @@
     :to="location"
     :tiles="tiles"
     :summary="summary"
-    :thumbnail="thumbnail"
+    :thumbnail="picture ? null : firstImage"
     :open-in-new-tab="openInNewTab"
     :opening="opening"
     @close="$emit('close')"
@@ -67,6 +67,18 @@
         }}
       </span>
     </template>
+
+    <!-- an image: itself, as large as the sheet, a link to its page -->
+    <router-link
+      v-if="picture"
+      :to="location"
+      :target="target"
+      class="map-document-sheet-picture"
+      :aria-label="title"
+      @click="onLinkClick"
+    >
+      <thumbnail :img="picture" size="MI" sizes="(max-width: 30rem) 100vw, 30rem" alt="" />
+    </router-link>
 
     <!-- the routes that start from a waypoint -->
     <section v-if="routes.length" class="map-document-sheet-section">
@@ -148,6 +160,7 @@ import { useRoute } from 'vue-router';
 
 import DocumentSheet, { type SheetTile } from './DocumentSheet.vue';
 
+import Thumbnail from '@/components/generics/Thumbnail.vue';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { useGlobalProperties } from '@/js/composables/global-properties';
@@ -207,7 +220,11 @@ const associations = computed(
 // the document: https://github.com/c2corg/v6_api/issues/2853
 const SERVED = ['good service', 'seasonal service', 'poor service', 'nearby service'];
 const reachable = computed(() => SERVED.includes(merged.value.public_transportation_rating ?? ''));
-const thumbnail = computed(() => associations.value.images?.[0] ?? null);
+const firstImage = computed(() => associations.value.images?.[0] ?? null);
+// an image document is its own picture (the list gives its file)
+const picture = computed(() =>
+  props.document.type === 'i' && merged.value.filename ? (merged.value as unknown as Image) : null
+);
 
 // the routes of a waypoint (as its page: no single-pitch crag, unless it is a climbing site)
 const routes = computed(() =>
@@ -336,6 +353,19 @@ const hasMeta = computed(() => reachable.value || (merged.value.type === 'o' && 
 </script>
 
 <style scoped>
+/* centred, its own shape, as large as the sheet and the MI thumbnail allow */
+.map-document-sheet-picture {
+  display: block;
+
+  :deep(img) {
+    display: block;
+    max-width: 100%;
+    max-height: 22rem;
+    margin: 0 auto;
+    border-radius: 8px;
+  }
+}
+
 /* the activity icons are round already: one fills the circle of the icon */
 .map-document-sheet :deep(.document-sheet-icon:has(.map-document-sheet-activity)) {
   background: none;
