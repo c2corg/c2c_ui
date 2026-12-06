@@ -66,6 +66,17 @@
         </div>
       </div>
 
+      <!-- closed: back to the map -->
+      <button
+        type="button"
+        class="camera-view-close"
+        :title="$gettext('Close', 'Map controls')"
+        :aria-label="$gettext('Close', 'Map controls')"
+        @click="$emit('close')"
+      >
+        <fa-icon icon="xmark" />
+      </button>
+
       <!-- the map, small, turned with the device: a compass, and the way back to the map -->
       <button type="button" class="camera-view-map" :aria-label="$gettext('Back to the map')" @click="$emit('close')">
         <canvas ref="miniMapElement" class="camera-view-map-canvas" />
@@ -152,7 +163,7 @@ const props = defineProps<{
   /** The waypoints of the document of the map (those of a route): marked on the terrain, wherever they are */
   waypoints?: Waypoint[];
 }>();
-defineEmits<{ close: []; show: [lonLat: [number, number]]; open: [id: number] }>();
+const emit = defineEmits<{ close: []; show: [lonLat: [number, number]]; open: [id: number] }>();
 
 const { $gettext, $language } = useGlobalProperties();
 
@@ -1417,6 +1428,11 @@ watch(turn, () => {
   redraw();
 });
 
+// the app or the browser hidden (another app, the screen off): closed, the camera with it
+const onVisibility = () => {
+  if (document.visibilityState === 'hidden') emit('close');
+};
+
 let observer: ResizeObserver | null = null;
 const onScreenTurn = () => redraw();
 onMounted(() => {
@@ -1434,6 +1450,7 @@ onMounted(() => {
   // the full screen asked for by the map, granted now or soon
   lockScreen();
   document.addEventListener('fullscreenchange', lockScreen);
+  document.addEventListener('visibilitychange', onVisibility);
   void startCamera();
   void startSensors();
   void load(props.position);
@@ -1445,6 +1462,7 @@ onBeforeUnmount(() => {
   observer?.disconnect();
   screen.orientation?.removeEventListener('change', onScreenTurn);
   document.removeEventListener('fullscreenchange', lockScreen);
+  document.removeEventListener('visibilitychange', onVisibility);
   unlockScreen();
   clearTimeout(turnTimer);
   window.removeEventListener('deviceorientationabsolute', onAbsolute);
@@ -1502,7 +1520,8 @@ onBeforeUnmount(() => {
   left: 50%;
   transform: translateX(-50%);
   width: max-content;
-  max-width: calc(100% - 2rem);
+  /* clear of the button to close, on the right (and so on the left) */
+  max-width: calc(100% - 2 * (12px + 44px + 8px));
   margin: 0;
   padding: 0.35rem 0.8rem;
   border-radius: 1rem;
@@ -1612,10 +1631,10 @@ onBeforeUnmount(() => {
 
 /* the waypoints of the route shown or not: a round button above the strip of the directions, on the right; orange
    while they are */
+.camera-view-close,
 .camera-view-waypoints {
   position: absolute;
   right: 12px;
-  bottom: calc(env(safe-area-inset-bottom) + 58px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1627,6 +1646,14 @@ onBeforeUnmount(() => {
   color: white;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
   cursor: pointer;
+}
+
+.camera-view-close {
+  top: calc(env(safe-area-inset-top) + 12px);
+}
+
+.camera-view-waypoints {
+  bottom: calc(env(safe-area-inset-bottom) + 58px);
 
   @container (orientation: landscape) {
     bottom: calc(env(safe-area-inset-bottom) + 52px);

@@ -57,6 +57,29 @@ describe('CameraView', () => {
     document.body.innerHTML = '';
   });
 
+  it('closes with its button, and when the app or the browser is hidden', async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.find('.camera-view-close').trigger('click');
+    expect(wrapper.emitted('close')).toHaveLength(1);
+    const visibility = vi.spyOn(document, 'visibilityState', 'get');
+    try {
+      // back in view: still open
+      visibility.mockReturnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(wrapper.emitted('close')).toHaveLength(1);
+      visibility.mockReturnValue('hidden');
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(wrapper.emitted('close')).toHaveLength(2);
+      // closed: hidden no more listened to
+      const removed = vi.spyOn(document, 'removeEventListener');
+      wrapper.unmount();
+      expect(removed).toHaveBeenCalledWith('visibilitychange', expect.any(Function));
+    } finally {
+      visibility.mockRestore();
+    }
+  });
+
   it('names the peaks even when the line of the document could not be placed', async () => {
     client.requestSeenTrack.mockRejectedValue(new Error('worker'));
     const wrapper = mountView(HERE, [
