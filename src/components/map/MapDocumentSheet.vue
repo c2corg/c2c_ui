@@ -19,10 +19,33 @@
         v-if="document.type === 'w' && document.waypoint_type"
         :waypoint-type="document.waypoint_type"
       />
+      <!-- a route, an outing: its main activity tells more than its type -->
+      <icon-activity
+        v-else-if="merged.activities?.length"
+        :activity="merged.activities[0]"
+        class="map-document-sheet-activity"
+      />
       <icon-document v-else-if="documentType" :document-type="documentType" />
     </template>
 
-    <template #subtitle>{{ subtitle }}</template>
+    <!-- one line, if it fits: the range or the date, then the small facts as icons -->
+    <template #subtitle>
+      <span v-if="subtitle" class="map-document-sheet-subtitle-text">{{ subtitle }}</span>
+      <activities
+        v-if="(merged.activities?.length ?? 0) > 1"
+        :activities="merged.activities!.slice(1)"
+        class="has-text-secondary"
+      />
+      <span v-if="merged.orientations?.length" :title="$gettext('orientations')">
+        <fa-icon icon="compass" />
+        {{ merged.orientations.join(', ') }}
+      </span>
+      <marker-gps-trace v-if="merged.geometry?.has_geom_detail" />
+      <span v-if="merged.img_count">
+        <marker-image-count :image-count="merged.img_count" />
+        {{ merged.img_count }}
+      </span>
+    </template>
 
     <template #tile-value="{ tile }">
       <document-rating v-if="tile.key === 'ratings'" :document="merged" />
@@ -34,21 +57,7 @@
     </template>
 
     <template v-if="hasMeta" #meta>
-      <activities
-        v-if="merged.activities?.length"
-        :activities="merged.activities"
-        class="is-size-4 has-text-secondary"
-      />
-      <span v-if="merged.orientations?.length" :title="$gettext('orientations')">
-        <fa-icon icon="compass" />
-        {{ merged.orientations.join(', ') }}
-      </span>
-      <marker-gps-trace v-if="merged.geometry?.has_geom_detail" />
-      <span v-if="merged.img_count">
-        <marker-image-count :image-count="merged.img_count" />
-        {{ merged.img_count }}
-      </span>
-      <span v-if="reachable || (document.type === 'o' && merged.public_transport)" class="map-document-sheet-transit">
+      <span class="map-document-sheet-transit">
         <img src="@/assets/img/boxes/public_transport.svg" alt="" />
         {{
           document.type === 'o' && merged.public_transport
@@ -254,8 +263,6 @@ const subtitle = computed(() => {
   if (document.type === 'w') {
     parts.push($filters.uppercaseFirstLetter($gettext(document.waypoint_type!, 'waypoint_types')));
     if (document.elevation) parts.push(`${document.elevation} m`);
-  } else if (document.type !== 'o' && documentType.value) {
-    parts.push($filters.uppercaseFirstLetter($gettext(documentType.value)));
   }
   if (document.type === 'o') {
     if (document.date_end) parts.push($dateUtils.toLocalizedString(document.date_end, 'll'));
@@ -323,20 +330,17 @@ const tiles = computed<SheetTile[]>(() => {
     .map(([key, label, value]) => ({ key, label, value }));
 });
 
-const hasMeta = computed(() => {
-  const d = merged.value;
-  return (
-    !!d.activities?.length ||
-    !!d.orientations?.length ||
-    !!d.geometry?.has_geom_detail ||
-    !!d.img_count ||
-    reachable.value ||
-    (d.type === 'o' && !!d.public_transport)
-  );
-});
+// the meta row: public transport only, the other facts are icons in the subtitle
+const hasMeta = computed(() => reachable.value || (merged.value.type === 'o' && !!merged.value.public_transport));
 </script>
 
 <style scoped>
+/* the activity icons are round already: one fills the circle of the icon */
+.map-document-sheet :deep(.document-sheet-icon:has(.map-document-sheet-activity)) {
+  background: none;
+  font-size: 2.3rem;
+}
+
 .map-document-sheet-transit {
   display: inline-flex;
   align-items: center;

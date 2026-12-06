@@ -166,13 +166,21 @@ function onLinkClick(event: MouseEvent) {
   }
 }
 
-/* one line: the type, the range or the date */
+/* the type, the range or the date, and small facts after it: one line if it fits */
 .document-sheet-subtitle {
-  overflow: hidden;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.1rem 0.7rem;
   color: var(--c2c-grey-dark);
   font-size: 0.85rem;
-  text-overflow: ellipsis;
   white-space: nowrap;
+
+  > :first-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 
 .document-sheet-thumbnail {

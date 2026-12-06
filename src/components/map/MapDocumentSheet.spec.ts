@@ -74,7 +74,7 @@ const tileLabels = (wrapper: ReturnType<typeof mountSheet>) =>
 afterEach(() => vi.restoreAllMocks());
 
 describe('MapDocumentSheet', () => {
-  it('shows a route at once: link, subtitle with its range, the tiles it has, meta', () => {
+  it('shows a route at once: its activity, link, subtitle with its range and small facts, the tiles it has', () => {
     stubFull();
     const wrapper = mountSheet(
       route(7, 'Éperon de la Brenva', {
@@ -92,10 +92,13 @@ describe('MapDocumentSheet', () => {
     );
 
     expect(wrapper.find('h2 a').attributes('href')).toBe('/routes/7');
-    expect(wrapper.find('.document-sheet-subtitle').text()).toBe('route · Massif du Mont-Blanc');
+    expect(wrapper.find('.document-sheet-icon').html()).toContain('mountain_climbing');
+    expect(wrapper.find('.map-document-sheet-subtitle-text').text()).toBe('Massif du Mont-Blanc');
+    expect(wrapper.find('.document-sheet-subtitle').text()).toContain('SE');
     expect(tileLabels(wrapper)).toEqual(['ratings', 'height_diff_up', 'elevation_max']);
     expect(wrapper.find('.rating-stub').exists()).toBe(true);
-    expect(wrapper.find('.document-sheet-meta').text()).toContain('SE');
+    // the row under the tiles is for public transport only
+    expect(wrapper.find('.document-sheet-meta').exists()).toBe(false);
     // no quality: what a reader can't act on
     expect(wrapper.text()).not.toContain('quality');
   });
