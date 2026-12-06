@@ -513,6 +513,9 @@
     "Hide results": "Skrij rezultate",
     "Hide the map": "Skrij zemljevid",
     "High danger level from the avalanche bulletin": "Visoka stopnja nevarnosti iz plazovnega biltena",
+    "High point": {
+      "Track times": "Najvišja točka"
+    },
     "Hiking gear": "Planinarjenje",
     "History": {
       "$$noContext": "Različice",
@@ -683,6 +686,9 @@
     },
     "Longitude": "Zemljepisna dolžina",
     "Low danger level from the avalanche bulletin": "Nizka stopnja nevarnosti iz plazovnega biltena",
+    "Low point": {
+      "Track times": "Najnižja točka"
+    },
     "Main information about the route, such as title, activity, GPS, and waypoint (which mountain, place).": "Glavne informacije o smeri, kot so ime, dejavnosti, točka (katera gora, kraj) in geolokacija (GPS). ",
     "Main informations about your outing": "Glavne informacije o vaši turi",
     "Main navigation": "Glavna navigacija",
@@ -846,7 +852,7 @@
     "Open fields to detail the picture's context": "Prosto polje za podroben opis konteksta slike",
     "Open in YETI": "Odpri v YETI",
     "Open in a new tab": "Odpri v novem zavihku",
-    "Open its page": "Odpri stran",
+    "Open the document": "Odpri dokument",
     "Opens an email with the context filled in": "Odpre e-poštno sporočilo z že izpolnjenimi podatki o kontekstu",
     "Operator": "Operater",
     "Ordered list": "Oštevilčen seznam",
