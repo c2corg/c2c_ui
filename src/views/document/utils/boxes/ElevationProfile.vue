@@ -549,7 +549,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 :deep(.elevation-profile-chart) {
-  height: 300px; /* default height on page */
+  height: 150px; /* on the page, under the map (#5450) */
 
   /* the axes, their ticks (currentColor in d3) and the texts follow the theme: dark text, light on the dark theme */
   .axis {

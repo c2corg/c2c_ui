@@ -261,32 +261,25 @@ onBeforeUnmount(() => {
   margin-bottom: 1rem;
   background: beige;
 
-  /* the height follows the width (3:2), between 275px and half the window (#5450) */
+  /* taller with the window: ~3:2 for the width of the map column (#5450); no aspect-ratio, whose min/max-height
+     Safari does not pass on to the map (blank band under it, or the map over the elevation profile) */
   &.fill-parent {
-    width: 100%;
-    aspect-ratio: 3 / 2;
-    min-height: 275px;
-    max-height: 50vh;
+    height: clamp(275px, 28vw, 50vh);
   }
 }
 
-/* phones: the map from edge to edge of the window, out of the box, a little higher */
+/* phones: the map from edge to edge, out of the box, a little higher */
 @media screen and (--c2c-mobile) {
   .map-box {
-    /* out of the paddings of the section and of the column: the column is centred in the window */
-    margin-inline: calc(50% - 50vw);
+    margin-inline: -0.75rem; /* the padding of the column (.columns cancels that of the section) */
     padding: 0.5rem 0 0;
     box-shadow: none;
     background: none;
+  }
 
-    .map-container {
-      margin-top: 0.5rem;
-    }
-
-    .map-container.fill-parent {
-      aspect-ratio: 5 / 4;
-      max-height: 60vh;
-    }
+  .map-container.fill-parent {
+    margin-top: 0.5rem;
+    height: clamp(275px, 80vw, 60vh);
   }
 }
 
