@@ -468,6 +468,7 @@
 import type { Feature, FeatureCollection, Geometry, LineString, MultiLineString, Point, Position } from 'geojson';
 import {
   type CameraOptions,
+  type ExpressionSpecification,
   type GeoJSONSource,
   type LayerSpecification,
   Map as MapLibreMap,
@@ -537,6 +538,10 @@ import {
   getDocumentIcon,
   type Label,
   LINE_CASING_COLOR,
+  LINE_CASING_WIDTH,
+  LINE_HIGHLIGHTED_CASING_WIDTH,
+  LINE_HIGHLIGHTED_WIDTH,
+  LINE_WIDTH,
   labelAnchor,
   loadIcons,
   toGeoJson,
@@ -622,6 +627,9 @@ const PITCH_3D = 60;
 // how far from a line or an icon a pointer still hits it, in pixels: the tracks are thin, a finger is not
 const HIT_TOLERANCE = 6;
 const TOUCH_HIT_TOLERANCE = 14;
+
+// a track of a GPS file dropped on the map, in degrees
+export type UserTrack = { id: string; color: string; geometry: Geometry };
 
 // an area of BiodivSports
 type BiodivResult = {
@@ -750,14 +758,29 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  // the tracks of the GPS files dropped on the map (/map): lines in degrees, each in its colour
+  userTracks: {
+    type: Array as PropType<UserTrack[] | null>,
+    default: null,
+  },
+  // the id of the one of them drawn thicker
+  highlightedUserTrack: {
+    type: String as PropType<string | null>,
+    default: null,
+  },
 });
 
 const emit = defineEmits([
   'has-protection-area',
   'highlight-document',
+  // the id of the GPS file track under the pointer, or null
+  'highlight-user-track',
   'move',
+  // the routes and outings drawn by the overlays (from DENSITY_TRACKS_MIN_ZOOM), sorted, or none
+  'overlay-tracks',
   'pin-to-top-clicked',
   'stop-clicked',
+  'user-track-clicked',
   'waypoint-clicked',
   // the zoom of the map, when it is loaded and after each move
   'zoom',
@@ -1605,6 +1628,34 @@ const raster = (layer: MapLayer, id = layer.title): LayerSpecification => ({
 
 const { documents: documentsLayers, waypoints: waypointsLayers } = documentLayers('documents');
 const documentLayerIds = [...documentsLayers, ...waypointsLayers, { id: 'profile' }].map((layer) => layer.id);
+// the tracks of the GPS files dropped: in their colour on a dark casing, thicker when highlighted
+const userTrackWidth = (normal: number, highlighted: number): ExpressionSpecification => [
+  'case',
+  ['boolean', ['get', 'highlighted'], false],
+  highlighted,
+  normal,
+];
+const userTracksLayers: LayerSpecification[] = [
+  {
+    id: 'user-tracks-casing',
+    type: 'line',
+    source: 'user-tracks',
+    layout: { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': ['case', ['get', 'highlighted'], 1, 0] },
+    paint: {
+      'line-color': LINE_CASING_COLOR,
+      'line-width': userTrackWidth(LINE_CASING_WIDTH, LINE_HIGHLIGHTED_CASING_WIDTH),
+    },
+  },
+  {
+    id: 'user-tracks-line',
+    type: 'line',
+    source: 'user-tracks',
+    layout: { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': ['case', ['get', 'highlighted'], 1, 0] },
+    paint: { 'line-color': ['get', 'color'], 'line-width': userTrackWidth(LINE_WIDTH, LINE_HIGHLIGHTED_WIDTH) },
+  },
+];
+const userTrackLayerIds = userTracksLayers.map((layer) => layer.id);
+
 const hoverableLayerIds = [...documentsLayers, ...waypointsLayers].map((layer) => layer.id);
 const EMPTY_COLLECTION: FeatureCollection = { type: 'FeatureCollection', features: [] };
 const WORLD_POLYGON: Feature = {
@@ -1643,6 +1694,7 @@ function style() {
     'documents-3d': { type: 'geojson', data: EMPTY_COLLECTION },
     'flight-shadows': { type: 'geojson', data: EMPTY_COLLECTION },
     'track-highlight': { type: 'geojson', data: EMPTY_COLLECTION },
+    'user-tracks': { type: 'geojson', data: EMPTY_COLLECTION },
     'filter-outline': { type: 'geojson', data: EMPTY_COLLECTION },
     ...Object.fromEntries(
       DENSITY_TYPES.flatMap((type) => [
@@ -1696,6 +1748,7 @@ function style() {
     },
     ...DENSITY_TYPES.flatMap(densityLayers),
     ...documentsLayers,
+    ...userTracksLayers,
     // over the lines, under the waypoints
     ...trackHighlightLayers(),
     ...waypointsLayers,
@@ -1790,6 +1843,11 @@ function onPointerMove(event: MapLayerMouseEvent) {
   if ((event.originalEvent as MouseEvent).buttons || is3d.value) return;
   // over a time label of the track, which tells the profile itself
   if ((event.originalEvent.target as Element | null)?.closest?.('.track-time')) return;
+  const userTrack = userTrackAt(event.point, HIT_TOLERANCE);
+  if (userTrack !== hoveredUserTrack) {
+    hoveredUserTrack = userTrack;
+    emit('highlight-user-track', userTrack);
+  }
   const hits = hitsAt(event.point, HIT_TOLERANCE, [...hoverableLayerIds, ...trackLayerIds]);
   // the topmost feature of the documents: the markers come before the tracks
   const documentHit = hits.find((hit) => !trackLayerIds.includes(hit.layer.id));
@@ -1809,7 +1867,7 @@ function onPointerMove(event: MapLayerMouseEvent) {
   // a click opens a document, but the one of the page; the tracks of the overlays
   const opens =
     !!track || (!!key && !(props.documents?.length === 1 && featuresByKey.get(key)?.document === props.documents[0]));
-  pointerCursor.value = onOutingTrack ? 'crosshair' : opens ? 'pointer' : null;
+  pointerCursor.value = onOutingTrack ? 'crosshair' : opens || userTrack ? 'pointer' : null;
   // not over the panel of the tracks, which tells it all
   if (track && !trackPanelEntries.value.length) {
     trackTooltip.value = { document: track.document, others: hoveredTracks.length - 1 };
@@ -1821,6 +1879,10 @@ function onPointerMove(event: MapLayerMouseEvent) {
 
 function onPointerOut() {
   setHoveredKey(null);
+  if (hoveredUserTrack) {
+    hoveredUserTrack = null;
+    emit('highlight-user-track', null);
+  }
   moveTrackCursor(null);
   pointerCursor.value = null;
   hideTrackTooltip();
@@ -1935,6 +1997,13 @@ function onClick(event: MapMouseEvent) {
   const { clickedTracks, hit, document } = pickAt(event.point, touch ? TOUCH_HIT_TOLERANCE : HIT_TOLERANCE, [
     'protection-fill',
   ]);
+  // a track of a GPS file, unless a marker is over it: the page shows it
+  const userTrack = userTrackAt(event.point, touch ? TOUCH_HIT_TOLERANCE : HIT_TOLERANCE);
+  if (userTrack && !(document && hit?.geometry.type === 'Point')) {
+    closeTrackPanel();
+    emit('user-track-clicked', userTrack);
+    return;
+  }
   // several tracks under the click, or one under a finger: choose one, or see what it is
   if (clickedTracks.length > 1 || (clickedTracks.length === 1 && touch)) {
     openTrackPanel(clickedTracks, touch);
@@ -2027,6 +2096,48 @@ const trackPanelReady = ref(true);
 const trackTooltip = ref<{ document: DensityTrack; others: number } | null>(null);
 let trackTooltipMarker: Marker | null = null;
 let highlightedTrack: TrackEntry | null = null;
+
+// the tracks of the GPS files dropped
+let hoveredUserTrack: string | null = null;
+
+function userTrackAt(point: { x: number; y: number }, tolerance: number): string | null {
+  if (!props.userTracks?.length || is3d.value) return null;
+  const hit = hitsAt(point, tolerance, userTrackLayerIds)[0];
+  return (hit?.properties?.id as string | undefined) ?? null;
+}
+
+function drawUserTracks() {
+  (map?.getSource('user-tracks') as GeoJSONSource | undefined)?.setData({
+    type: 'FeatureCollection',
+    features: (props.userTracks ?? []).map((track) => ({
+      type: 'Feature',
+      geometry: track.geometry,
+      properties: { id: track.id, color: track.color, highlighted: track.id === props.highlightedUserTrack },
+    })),
+  });
+}
+
+// the routes and outings drawn by each overlay, for the page to list them
+const overlayTracks: Record<DensityType, DensityTrack[]> = { outing: [], route: [] };
+
+function setOverlayTracks(type: DensityType, documents: DensityTrack[]) {
+  if (!overlayTracks[type].length && !documents.length) return;
+  overlayTracks[type] = documents;
+  emit('overlay-tracks', sortTracks([...overlayTracks.outing, ...overlayTracks.route]));
+}
+
+/** The track of an overlay drawn thicker, as when hovered: `type` is the one of the document ('o' or 'r') */
+function highlightOverlayTrack(type: string | null, documentId: number | null) {
+  const entry =
+    type && documentId !== null ? tracks.get(`track:${type === 'o' ? 'outing' : 'route'}:${documentId}`) : undefined;
+  highlightTrack(entry ?? null);
+}
+
+/** The view fits this extent, in degrees ([west, south, east, north]) */
+function fitLonLat(extent: number[]) {
+  if (!map || !isFiniteExtent(extent)) return;
+  map.fitBounds(extent as Extent, { padding: 40, maxZoom: 15 });
+}
 // what each overlay shows (as a heatmap or as its tracks), its request, and the request that runs
 const shownDensity: Partial<Record<DensityType, string>> = {};
 const densityRequests: Partial<Record<DensityType, AbortController>> = {};
@@ -2071,6 +2182,7 @@ function showDensity(type: DensityType, heatmap: boolean) {
 }
 
 function hideDensity(type: DensityType) {
+  setOverlayTracks(type, []);
   map?.setLayoutProperty(`heatmap-${type}`, 'visibility', 'none');
   for (const part of ['casing', 'line']) map?.setLayoutProperty(`tracks-${type}-${part}`, 'visibility', 'none');
 }
@@ -2132,6 +2244,7 @@ async function updateDensityOverlay(type: DensityType) {
           })),
         });
         showDensity(type, false);
+        setOverlayTracks(type, data.documents);
         shownDensity[type] = key;
         return;
       }
@@ -2151,6 +2264,7 @@ async function updateDensityOverlay(type: DensityType) {
       })),
     });
     showDensity(type, true);
+    setOverlayTracks(type, []);
     shownDensity[type] = key;
   } catch (error) {
     // a request replaced by a newer one, or given up: nothing to tell
@@ -3574,6 +3688,10 @@ watch(
   () => updateDensityOverlay('route')
 );
 
+watch([() => props.userTracks, () => props.highlightedUserTrack], () => void loaded.then(drawUserTracks), {
+  deep: true,
+});
+
 watch(
   () => props.highlightedDocument,
   (document) => setHoveredKey(document ? documentKey(document) : null)
@@ -3611,6 +3729,7 @@ onMounted(() => {
   created.on('rotate', () => (bearing.value = created.getBearing()));
   created.on('load', () => {
     showLayers();
+    drawUserTracks();
     loadProtectionAreas();
     // the overlays asked for by the URL
     updateDensityOverlays();
@@ -3708,8 +3827,10 @@ onBeforeUnmount(() => {
 
 // what the pages use
 defineExpose({
+  fitLonLat,
   fitMapToDocuments,
   isMovedByUser: () => userMoved,
+  highlightOverlayTrack,
   getExtent,
   highlightStop,
   goAndZoomOnStop,

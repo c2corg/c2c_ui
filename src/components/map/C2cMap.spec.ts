@@ -293,6 +293,57 @@ describe('C2cMap', () => {
     });
   });
 
+  describe('the tracks of the GPS files dropped', () => {
+    const userTrack = {
+      id: 'a',
+      color: '#e6194b',
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [6.8, 45.9],
+          [6.81, 45.91],
+        ],
+      },
+    };
+    const userHit = { layer: { id: 'user-tracks-line' }, geometry: { type: 'LineString' }, properties: { id: 'a' } };
+
+    it('draws them in their colour, the highlighted one marked, and fits a view on them', async () => {
+      const { wrapper, map } = await mountMap({ userTracks: [userTrack], highlightedUserTrack: 'a' });
+
+      expect((map.data['user-tracks'] as FeatureCollection).features).toEqual([
+        {
+          type: 'Feature',
+          geometry: userTrack.geometry,
+          properties: { id: 'a', color: '#e6194b', highlighted: true },
+        },
+      ]);
+
+      await wrapper.setProps({ highlightedUserTrack: null });
+      await flushPromises();
+      expect((map.data['user-tracks'] as FeatureCollection).features[0].properties!.highlighted).toBe(false);
+
+      (wrapper.vm as unknown as { fitLonLat(extent: number[]): void }).fitLonLat([6.8, 45.9, 6.81, 45.91]);
+      expect(map.cameras.at(-1)).toEqual({ bounds: [6.8, 45.9, 6.81, 45.91] });
+      wrapper.unmount();
+    });
+
+    it('tells the page the one hovered, then none, and the one clicked', async () => {
+      const { wrapper, map } = await mountMap({ userTracks: [userTrack] });
+      map.rendered = [userHit];
+
+      map.fire('mousemove', { point: { x: 10, y: 10 }, originalEvent: { buttons: 0 } });
+      map.fire('mousemove', { point: { x: 10, y: 10 }, originalEvent: { buttons: 0 } });
+      map.rendered = [];
+      map.fire('mousemove', { point: { x: 10, y: 10 }, originalEvent: { buttons: 0 } });
+      map.rendered = [userHit];
+      map.fire('click', { point: { x: 10, y: 10 }, lngLat: { lng: 6.8, lat: 45.9 }, originalEvent: {} });
+
+      expect(wrapper.emitted('highlight-user-track')).toEqual([['a'], [null]]);
+      expect(wrapper.emitted('user-track-clicked')).toEqual([['a']]);
+      wrapper.unmount();
+    });
+  });
+
   it('highlights a stop with its name, then not', async () => {
     const stop = { document_id: 4, type: 's', stoparea_name: 'Gare', geometry: { geom: point(6.8, 45.9) } };
     const { wrapper, map } = await mountMap({ documents: [route, stop] });

@@ -1,0 +1,679 @@
+<template>
+  <!-- what the map of /map shows: the tracks of the GPS files dropped on it (kept in this browser), the routes and
+       outings drawn by the overlays, the waypoints of the view. On the right of the map, under it on a phone -->
+  <aside class="map-tracks-panel" :class="{ 'is-collapsed': collapsed }" :aria-label="$gettext('On the map')">
+    <header class="panel-header">
+      <button type="button" class="panel-toggle" :aria-expanded="!collapsed" @click="collapsed = !collapsed">
+        <fa-icon :icon="toggleIcon" fixed-width />
+        <strong>{{ $gettext('On the map') }}</strong>
+      </button>
+      <label class="button is-small is-primary panel-import" :title="importTitle">
+        <input type="file" multiple :accept="ACCEPT" class="panel-import-input" @change="onFileInput" />
+        <fa-icon icon="upload" />
+        <span>{{ $gettext('Import a track') }}</span>
+      </label>
+    </header>
+
+    <div v-show="!collapsed" ref="body" class="panel-body">
+      <!-- the GPS files: file, then its tracks -->
+      <section class="panel-section">
+        <h3 class="panel-section-title">{{ $gettext('My tracks') }}</h3>
+        <p v-if="!files.length" class="panel-hint">{{ importTitle }}</p>
+        <ul class="panel-tree">
+          <li v-for="file of files" :key="file.id">
+            <div class="panel-row panel-file">
+              <button
+                type="button"
+                class="panel-icon-button"
+                :aria-label="collapsedFiles.has(file.id) ? $gettext('Expand') : $gettext('Collapse')"
+                @click="toggleFile(file.id)"
+              >
+                <fa-icon :icon="collapsedFiles.has(file.id) ? 'chevron-right' : 'chevron-down'" fixed-width />
+              </button>
+              <input
+                type="checkbox"
+                :checked="file.visible"
+                :aria-label="$gettext('Visible on the map')"
+                @change="gpsFiles.update(() => (file.visible = !file.visible))"
+              />
+              <span class="panel-name" :title="file.name">{{ file.name }}</span>
+              <button type="button" class="panel-icon-button" :title="$gettext('Zoom to')" @click="fitFile(file)">
+                <fa-icon icon="search" />
+              </button>
+              <button
+                type="button"
+                class="panel-icon-button"
+                :title="$gettext('Download GPX')"
+                @click="exportFile(file)"
+              >
+                <fa-icon icon="download" />
+              </button>
+              <button type="button" class="panel-icon-button" :title="$gettext('Delete')" @click="removeFile(file)">
+                <fa-icon icon="trash" />
+              </button>
+            </div>
+            <ul v-if="!collapsedFiles.has(file.id)" class="panel-tree">
+              <li
+                v-for="track of file.tracks"
+                :key="track.id"
+                :ref="(element) => setItemElement(`track:${track.id}`, element)"
+                class="panel-row panel-track"
+                :class="{
+                  'is-highlighted': track.id === highlightedUserTrack,
+                  'is-selected': selected.includes(track.id),
+                  'is-hidden': !file.visible || !track.visible,
+                }"
+                @mouseenter="$emit('highlight-user-track', track.id)"
+                @mouseleave="$emit('highlight-user-track', null)"
+                @click="selectTrack(track.id, $event)"
+              >
+                <input
+                  type="checkbox"
+                  :checked="track.visible"
+                  :aria-label="$gettext('Visible on the map')"
+                  @click.stop
+                  @change="gpsFiles.update(() => (track.visible = !track.visible))"
+                />
+                <input
+                  type="color"
+                  class="panel-color"
+                  :value="track.color"
+                  :aria-label="$gettext('Colour')"
+                  @click.stop
+                  @change="gpsFiles.update(() => (track.color = ($event.target as HTMLInputElement).value))"
+                />
+                <span class="panel-name" :title="track.name">
+                  {{ track.name }}
+                  <span class="panel-meta">{{ figuresText(track) }}</span>
+                </span>
+                <button
+                  type="button"
+                  class="panel-icon-button"
+                  :title="$gettext('Zoom to')"
+                  @click.stop="$emit('fit', lonLatExtent([track]))"
+                >
+                  <fa-icon icon="search" />
+                </button>
+                <button
+                  type="button"
+                  class="panel-icon-button"
+                  :title="$gettext('Delete')"
+                  @click.stop="removeTrack(track.id)"
+                >
+                  <fa-icon icon="trash" />
+                </button>
+              </li>
+              <li v-if="file.waypoints.length" class="panel-row panel-meta">
+                <fa-icon icon="map-marker-alt" fixed-width />
+                {{ $gettext('Waypoints') }}: {{ file.waypoints.length }}
+              </li>
+            </ul>
+          </li>
+        </ul>
+        <div v-if="selectedTracks.length > 1" class="panel-merge">
+          <button type="button" class="button is-small" @click="mergeSelected">
+            <fa-icon icon="object-group" />
+            <span>{{ $gettext('Merge the selected tracks') }} ({{ selectedTracks.length }})</span>
+          </button>
+        </div>
+        <p v-else-if="trackCount > 1" class="panel-hint">
+          {{ $gettext('Ctrl-click or Shift-click the tracks to select several, and merge them') }}
+        </p>
+      </section>
+
+      <!-- the track selected: its figures, its profile, what can be done with it -->
+      <section v-if="selectedTrack" class="panel-section panel-selected">
+        <h3 class="panel-section-title">
+          <span class="panel-swatch" :style="{ background: selectedTrack.color }" />
+          {{ selectedTrack.name }}
+        </h3>
+        <dl class="panel-figures">
+          <div>
+            <dt>{{ $gettext('Distance') }}</dt>
+            <dd>{{ formatDistance(selectedFigures!.distance * 1000, $language.current) }}</dd>
+          </div>
+          <div>
+            <dt>{{ $gettext('height_diff_up') }}</dt>
+            <dd>{{ Math.round(selectedFigures!.heightDiffUp) }} m</dd>
+          </div>
+          <div>
+            <dt>{{ $gettext('height_diff_down') }}</dt>
+            <dd>{{ Math.round(selectedFigures!.heightDiffDown) }} m</dd>
+          </div>
+          <div v-if="selectedFigures!.totalTime">
+            <dt>{{ $gettext('Duration') }}</dt>
+            <dd>{{ formatDuration(selectedFigures!.totalTime) }}</dd>
+          </div>
+        </dl>
+        <elevation-profile :key="selectedTrack.id" :document="profileDocument!" class="panel-profile" />
+        <div class="buttons panel-actions">
+          <a class="button is-small is-primary" :href="outingHref" @click.prevent="createOuting">
+            <fa-icon icon="plus" />
+            <span>{{ $gettext('Create an outing with this track') }}</span>
+          </a>
+          <button type="button" class="button is-small" @click="exportTracks([selectedTrack], selectedTrack.name)">
+            <fa-icon icon="download" />
+            <span>{{ $gettext('Download GPX') }}</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- the routes and outings the overlays draw -->
+      <section class="panel-section">
+        <h3 class="panel-section-title">
+          {{ $gettext('Routes and outings') }}
+          <span v-if="overlayTracks.length" class="panel-meta">({{ overlayTracks.length }})</span>
+        </h3>
+        <p v-if="!overlayTracks.length" class="panel-hint">
+          {{ $gettext('Turn on the Routes or Outings layer and zoom in to list their tracks') }}
+        </p>
+        <ul class="panel-list">
+          <li
+            v-for="track of overlayTracks"
+            :key="`${track.type}-${track.document_id}`"
+            :ref="(element) => setItemElement(`${track.type}:${track.document_id}`, element)"
+            class="panel-row"
+            :class="{ 'is-highlighted': isHighlighted(track) }"
+            @mouseenter="$emit('highlight-document', track)"
+            @mouseleave="$emit('highlight-document', null)"
+          >
+            <span class="panel-swatch" :class="track.type === 'o' ? 'is-outing' : 'is-route'" />
+            <span class="panel-name">
+              <router-link
+                :to="{ name: $documentUtils.getDocumentType(track.type), params: { id: track.document_id } }"
+                >{{ track.title }}</router-link
+              >
+              <span v-if="track.date_end" class="panel-meta">
+                {{ $dateUtils.toLocalizedString(track.date_end, 'll') }}</span
+              >
+            </span>
+          </li>
+        </ul>
+      </section>
+
+      <!-- the waypoints of the view -->
+      <section class="panel-section">
+        <h3 class="panel-section-title">
+          {{ $gettext('Waypoints') }}
+          <span v-if="waypoints.length" class="panel-meta">({{ waypoints.length }})</span>
+        </h3>
+        <p v-if="!waypoints.length" class="panel-hint">{{ $gettext('Zoom in to see the waypoints') }}</p>
+        <ul class="panel-list">
+          <li
+            v-for="waypoint of shownWaypoints"
+            :key="waypoint.document_id"
+            :ref="(element) => setItemElement(`w:${waypoint.document_id}`, element)"
+            class="panel-row"
+            :class="{ 'is-highlighted': isHighlighted(waypoint) }"
+            @mouseenter="$emit('highlight-document', waypoint)"
+            @mouseleave="$emit('highlight-document', null)"
+          >
+            <icon-waypoint-type :waypoint-type="waypoint.waypoint_type" fixed-width />
+            <span class="panel-name">
+              <router-link :to="{ name: 'waypoint', params: { id: waypoint.document_id } }">
+                <document-title :document="waypoint" />
+              </router-link>
+              <span v-if="waypoint.elevation" class="panel-meta">{{ waypoint.elevation }} m</span>
+            </span>
+          </li>
+        </ul>
+        <p v-if="waypoints.length > shownWaypoints.length" class="panel-hint">
+          {{ $gettext('Zoom in to see all the waypoints') }}
+        </p>
+      </section>
+    </div>
+  </aside>
+</template>
+
+<script setup lang="ts">
+import { computed, type ComponentPublicInstance, onMounted, type PropType, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
+
+import type { DensityTrack } from '@/components/map/density-overlays';
+import { useGlobalProperties } from '@/js/composables/global-properties';
+import {
+  type GpsFile,
+  type GpsTrack,
+  lonLatExtent,
+  outingTrackText,
+  trackFigures,
+  trackGeometry3857,
+  tracksToGpx,
+} from '@/js/geo/gps-file';
+import { formatDistance } from '@/js/length-format';
+import { toast } from '@/js/toast';
+import type { C2cDocument } from '@/js/vue-plugins/document-utils';
+import { useGpsFilesStore } from '@/stores/gps-files';
+import ElevationProfile from '@/views/document/utils/boxes/ElevationProfile.vue';
+
+// GpsFileUpload.vue, and GeoJSON
+const ACCEPT =
+  '.gpx,.kml,.fit,.tcx,.geojson,.json,application/gpx+xml,application/vnd.ant.fit,' +
+  'application/vnd.google-earth.kml+xml,application/vnd.garmin.tcx+xml,application/geo+json';
+// the waypoints listed at most: the map shows up to 500
+const MAX_WAYPOINTS = 200;
+
+type Highlightable = { type?: string; document_id?: number };
+
+const props = defineProps({
+  waypoints: { type: Array as PropType<C2cDocument[]>, default: () => [] },
+  overlayTracks: { type: Array as PropType<DensityTrack[]>, default: () => [] },
+  highlightedDocument: { type: Object as PropType<Highlightable | null>, default: null },
+  highlightedUserTrack: { type: String as PropType<string | null>, default: null },
+  // the ids of the tracks selected: the last one is shown with its profile
+  selected: { type: Array as PropType<string[]>, default: () => [] },
+  // under the map (a phone): the panel opens and closes up and down
+  bottom: { type: Boolean, default: false },
+});
+
+const emit = defineEmits<{
+  'highlight-document': [document: Highlightable | null];
+  'highlight-user-track': [id: string | null];
+  fit: [extent: number[] | null];
+  'update:selected': [ids: string[]];
+}>();
+
+const { $gettext, $language } = useGlobalProperties();
+const router = useRouter();
+const gpsFiles = useGpsFilesStore();
+
+const collapsed = ref(false);
+const collapsedFiles = ref(new Set<string>());
+const body = ref<HTMLElement>();
+
+const files = computed(() => gpsFiles.files);
+const allTracks = computed(() => files.value.flatMap((file) => file.tracks));
+const trackCount = computed(() => allTracks.value.length);
+const selectedTracks = computed(() =>
+  props.selected.map((id) => allTracks.value.find((track) => track.id === id)).filter((t): t is GpsTrack => !!t)
+);
+const selectedTrack = computed(() => selectedTracks.value.at(-1) ?? null);
+const shownWaypoints = computed(() => props.waypoints.slice(0, MAX_WAYPOINTS));
+
+const toggleIcon = computed(() =>
+  props.bottom ? (collapsed.value ? 'chevron-up' : 'chevron-down') : collapsed.value ? 'chevron-left' : 'chevron-right'
+);
+const importTitle = computed(() =>
+  $gettext('Drop GPX, KML, GeoJSON, FIT or TCX files on the map, or import them: they stay in this browser')
+);
+
+onMounted(() => void gpsFiles.load());
+
+// --- figures and profile ---
+
+// computed once per track: the figures of a long track take a few milliseconds
+const figuresCache = new WeakMap<object, ReturnType<typeof trackFigures>>();
+function figuresOf(track: GpsTrack) {
+  let figures = figuresCache.get(track.geometry);
+  if (!figures) figuresCache.set(track.geometry, (figures = trackFigures(track)));
+  return figures;
+}
+
+function figuresText(track: GpsTrack) {
+  const { distance, heightDiffUp } = figuresOf(track);
+  return `${formatDistance(distance * 1000, $language.current)} · +${Math.round(heightDiffUp)} m`;
+}
+
+const selectedFigures = computed(() => (selectedTrack.value ? figuresOf(selectedTrack.value) : null));
+
+function formatDuration(seconds: number) {
+  const minutes = Math.round(seconds / 60);
+  return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`;
+}
+
+// ElevationProfile.vue draws the profile of a document: a track is given as the geometry of one
+const profileDocument = computed(() => {
+  const track = selectedTrack.value;
+  if (!track) return null;
+  const geometry = trackGeometry3857(track);
+  const lines = geometry.type === 'LineString' ? [geometry.coordinates] : geometry.coordinates;
+  return {
+    document_id: 0,
+    type: 'o',
+    geometry: {
+      geom_detail: JSON.stringify(geometry),
+      geom: JSON.stringify({ type: 'Point', coordinates: lines[0][0] }),
+    },
+  } as unknown as C2cDocument;
+});
+
+// --- the form of a new outing, its track given in the fragment of its url (prefill-from-query.ts) ---
+
+const outingLocation = computed(() =>
+  selectedTrack.value
+    ? router.resolve({ name: 'outing-add', params: { lang: $language.current } }).fullPath +
+      '#geom=' +
+      encodeURIComponent(outingTrackText(selectedTrack.value))
+    : ''
+);
+const outingHref = computed(() => (outingLocation.value ? router.resolve(outingLocation.value).href : undefined));
+
+function createOuting() {
+  if (outingLocation.value) void router.push(outingLocation.value);
+}
+
+// --- selection ---
+
+function selectTrack(id: string, event: MouseEvent) {
+  if (event.ctrlKey || event.metaKey || event.shiftKey) {
+    emit(
+      'update:selected',
+      props.selected.includes(id) ? props.selected.filter((other) => other !== id) : [...props.selected, id]
+    );
+  } else {
+    emit('update:selected', props.selected.length === 1 && props.selected[0] === id ? [] : [id]);
+  }
+}
+
+function mergeSelected() {
+  const merged = gpsFiles.merge(selectedTracks.value);
+  if (merged) emit('update:selected', [merged.id]);
+}
+
+// --- files ---
+
+function toggleFile(id: string) {
+  const next = new Set(collapsedFiles.value);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  collapsedFiles.value = next;
+}
+
+function fitFile(file: GpsFile) {
+  emit('fit', lonLatExtent(file.tracks, file.waypoints));
+}
+
+function removeFile(file: GpsFile) {
+  const ids = new Set(file.tracks.map((track) => track.id));
+  gpsFiles.remove(file.id);
+  emit(
+    'update:selected',
+    props.selected.filter((id) => !ids.has(id))
+  );
+}
+
+function removeTrack(id: string) {
+  gpsFiles.removeTrack(id);
+  emit(
+    'update:selected',
+    props.selected.filter((other) => other !== id)
+  );
+}
+
+function download(text: string, name: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/gpx+xml' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${name.replace(/\.[^.]+$/, '') || 'track'}.gpx`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function exportTracks(tracks: GpsTrack[], name: string) {
+  download(tracksToGpx(tracks), name);
+}
+
+function exportFile(file: GpsFile) {
+  download(tracksToGpx(file.tracks, file.waypoints), file.name);
+}
+
+async function importFiles(fileList: FileList | File[]) {
+  const { readGpsFile } = await import('@/js/geo/gps-file-read');
+  const added: GpsFile[] = [];
+  for (const file of Array.from(fileList)) {
+    const binary = file.name.toLowerCase().endsWith('.fit');
+    let content: string | ArrayBuffer;
+    try {
+      content = binary ? await file.arrayBuffer() : await file.text();
+    } catch {
+      content = '';
+    }
+    const read = readGpsFile(file.name, content);
+    if (read) {
+      gpsFiles.add(read);
+      added.push(read);
+    } else {
+      toast({ message: `${file.name}: ${$gettext('No data could be extracted from GPS file')}`, type: 'is-danger' });
+    }
+  }
+  if (!added.length) return;
+  collapsed.value = false;
+  const firstTrack = added.find((file) => file.tracks.length)?.tracks[0];
+  if (firstTrack) emit('update:selected', [firstTrack.id]);
+  emit(
+    'fit',
+    lonLatExtent(
+      added.flatMap((file) => file.tracks),
+      added.flatMap((file) => file.waypoints)
+    )
+  );
+}
+
+function onFileInput(event: Event) {
+  const input = event.target as HTMLInputElement;
+  // a copy: the list of the input empties with it
+  const files = Array.from(input.files ?? []);
+  // the same file can be chosen again
+  input.value = '';
+  if (files.length) void importFiles(files);
+}
+
+// --- the item hovered on the map, shown in the list ---
+
+const itemElements = new Map<string, HTMLElement>();
+function setItemElement(key: string, element: Element | ComponentPublicInstance | null) {
+  if (element instanceof HTMLElement) itemElements.set(key, element);
+  else itemElements.delete(key);
+}
+
+const isHighlighted = (document: Highlightable) =>
+  !!props.highlightedDocument &&
+  props.highlightedDocument.type === document.type &&
+  props.highlightedDocument.document_id === document.document_id;
+
+// the item hovered on the map scrolls into the list, unless the pointer is on the list (it hovers the item itself)
+function reveal(key: string | null) {
+  if (!key || collapsed.value || body.value?.matches(':hover')) return;
+  itemElements.get(key)?.scrollIntoView({ block: 'nearest' });
+}
+watch(
+  () => props.highlightedUserTrack,
+  (id) => reveal(id ? `track:${id}` : null)
+);
+watch(
+  () => props.highlightedDocument,
+  (document) => reveal(document?.type ? `${document.type}:${document.document_id}` : null)
+);
+
+// the track to show, from the map
+watch(
+  () => props.selected,
+  (ids) => {
+    if (ids.length) reveal(`track:${ids.at(-1)}`);
+  }
+);
+
+defineExpose({ importFiles });
+</script>
+
+<style scoped>
+.map-tracks-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--c2c-white);
+  color: var(--c2c-text);
+  font-size: 0.9rem;
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.5rem;
+  border-bottom: 1px solid var(--c2c-grey-lighter);
+}
+
+.panel-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.panel-import {
+  position: relative;
+  overflow: hidden;
+}
+
+.panel-import-input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.25rem 0.5rem 0.75rem;
+}
+
+.panel-section + .panel-section {
+  margin-top: 0.75rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--c2c-grey-lighter);
+}
+
+.panel-section-title {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 0.25rem;
+  font-weight: bold;
+}
+
+.panel-hint {
+  color: var(--c2c-grey);
+  font-size: 0.85rem;
+}
+
+.panel-tree .panel-tree {
+  margin-left: 1.25rem;
+}
+
+.panel-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.15rem 0.25rem;
+  border-radius: 3px;
+}
+
+.panel-track {
+  cursor: pointer;
+}
+
+.panel-row.is-highlighted {
+  background: var(--c2c-hover-background);
+}
+
+.panel-row.is-selected {
+  outline: 2px solid var(--c2c-primary);
+  outline-offset: -2px;
+}
+
+.panel-row.is-hidden .panel-name {
+  opacity: 0.5;
+}
+
+.panel-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel-meta {
+  margin-left: 0.25rem;
+  color: var(--c2c-grey);
+  font-size: 0.8rem;
+}
+
+.panel-icon-button {
+  padding: 0 0.15rem;
+  border: 0;
+  background: none;
+  color: var(--c2c-grey);
+  cursor: pointer;
+}
+
+.panel-icon-button:hover {
+  color: var(--c2c-text);
+}
+
+.panel-color {
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.panel-swatch {
+  display: inline-block;
+  flex: none;
+  width: 1.25rem;
+  height: 0.4rem;
+  border-radius: 2px;
+}
+
+/* the colours of the overlays (density-overlays.ts) */
+.panel-swatch.is-outing {
+  background: #ff9933;
+}
+
+.panel-swatch.is-route {
+  background: #337ab7;
+}
+
+.panel-merge {
+  margin-top: 0.4rem;
+}
+
+.panel-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-bottom: 0.25rem;
+}
+
+.panel-figures dt {
+  color: var(--c2c-grey);
+  font-size: 0.75rem;
+}
+
+.panel-figures dd {
+  font-weight: bold;
+}
+
+/* lower than on the page of a document */
+.panel-profile :deep(.elevation-profile-chart) {
+  height: 200px;
+}
+
+.panel-actions {
+  margin-top: 0.5rem;
+}
+</style>
