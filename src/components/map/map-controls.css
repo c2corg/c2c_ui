@@ -93,6 +93,10 @@
 
     > .ol-control {
       position: relative;
+      /* placed by the column alone: the OpenLayers styles (ol.css), in the page once an OpenLayers map was loaded (the
+         outing form, the pages kept offline loaded again after a deploy), give .ol-zoom and .ol-full-screen offsets
+         that would move them over the next buttons */
+      inset: auto;
       pointer-events: auto;
     }
   }
