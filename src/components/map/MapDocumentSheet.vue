@@ -133,14 +133,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
+import { computed, onBeforeUnmount, shallowRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
 import DocumentSheet, { type SheetTile } from './DocumentSheet.vue';
 
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
-import transportService, { accessWaypointIds } from '@/js/apis/transport-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import type { Image } from '@/js/image-urls';
 import { renderInlineMarkdown } from '@/js/inline-markdown';
@@ -181,7 +180,6 @@ const shortDate = (date: unknown) => (date ? $dateUtils.toLocalizedString(date a
 
 type Page = { documents: C2cDocument[]; total: number };
 const full = shallowRef<C2cDocument | null>(null);
-const reachable = ref(false);
 let request: AbortController | undefined;
 
 // the map gives a short document (an associated one has no capacity, no prominence...): the full one once it comes,
@@ -194,6 +192,11 @@ const merged = computed<C2cDocument>(() =>
 const associations = computed(
   () => (full.value?.associations ?? {}) as { images?: Image[]; recent_outings?: Page; all_routes?: Page }
 );
+// public transport: the rating of the editors (a route's comes from its access waypoints; 'unknown service' is the
+// default of a route without any). TODO: whether a stop is near, as the box of the page, once the API serves it with
+// the document: https://github.com/c2corg/v6_api/issues/2853
+const SERVED = ['good service', 'seasonal service', 'poor service', 'nearby service'];
+const reachable = computed(() => SERVED.includes(merged.value.public_transportation_rating ?? ''));
 const thumbnail = computed(() => associations.value.images?.[0] ?? null);
 
 // the routes of a waypoint (as its page: no single-pitch crag, unless it is a climbing site)
@@ -225,7 +228,6 @@ const summary = computed(() => {
 async function load() {
   request?.abort();
   full.value = null;
-  reachable.value = false;
   const service = c2c[documentType.value] as DocumentService | undefined;
   if (!service?.get) return;
   const current = (request = new AbortController());
@@ -239,9 +241,6 @@ async function load() {
   // a request for the document tapped before
   if (current.signal.aborted) return;
   full.value = data;
-  // the associated waypoints of the full document: those of the map may be missing
-  const ids = accessWaypointIds({ ...props.document, ...full.value });
-  if ((await transportService.isAnyReachable(ids)) && !current.signal.aborted) reachable.value = true;
 }
 
 watch(() => `${props.document.type}-${props.document.document_id}`, load, { immediate: true });
