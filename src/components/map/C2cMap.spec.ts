@@ -90,27 +90,18 @@ afterEach(() => {
 });
 
 describe('C2cMap', () => {
-  it('draws the markers as discs of their colour, the icon in white on them, in a size', async () => {
-    const shown = async (markerSize?: string) => {
-      const { wrapper, map } = await mountMap({ documents: [waypoint(3, 'summit', 6.8)], markerSize });
-      const { circleRadius, circleFill, circleStroke, icon } = drawn(map)[0].properties!;
-      wrapper.unmount();
-      return { circleRadius, circleFill, circleStroke, size: String(icon).split(':')[1] };
-    };
-
-    // medium by default: for a few documents
-    expect(await shown()).toEqual({
-      circleRadius: 12,
+  it('draws the markers as discs of their colour, the icon in white on them', async () => {
+    const { wrapper, map } = await mountMap({ documents: [waypoint(3, 'summit', 6.8)] });
+    const { circleRadius, circleFill, circleStroke, icon, zoomScaled } = drawn(map)[0].properties!;
+    // the radius zoomed in: the layers draw it smaller zoomed out
+    expect({ circleRadius, circleFill, circleStroke, size: String(icon).split(':')[1], zoomScaled }).toEqual({
+      circleRadius: 14,
       circleFill: '#008000',
       circleStroke: undefined,
-      size: '14',
+      size: '17',
+      zoomScaled: true,
     });
-    expect(await shown('small')).toEqual({
-      circleRadius: 9.45,
-      circleFill: '#008000',
-      circleStroke: undefined,
-      size: '11',
-    });
+    wrapper.unmount();
   });
   it('draws the images of an outing once they are located away from it', async () => {
     const outing = reactive({
@@ -146,7 +137,7 @@ describe('C2cMap', () => {
     expect(track.properties).toMatchObject({ casing: '#404040', casingWidth: 4.5, stroke: 'yellow', strokeWidth: 2.5 });
     expect(track.geometry).toMatchObject({ type: 'LineString' });
     expect((track.geometry as { coordinates: number[][] }).coordinates[0][0]).toBeCloseTo(6.8, 6);
-    expect(summit.properties).toMatchObject({ circleRadius: 12, group: 'waypoints' });
+    expect(summit.properties).toMatchObject({ circleRadius: 14, group: 'waypoints' });
     wrapper.unmount();
   });
 
@@ -196,7 +187,7 @@ describe('C2cMap', () => {
       move(map);
       move(map);
       await flushPromises();
-      expect(drawn(map)[0].properties).toMatchObject({ circleRadius: 16, circleSort: 101 });
+      expect(drawn(map)[0].properties).toMatchObject({ circleRadius: 56 / 3, circleSort: 101 });
 
       map.rendered = [];
       move(map);
@@ -204,7 +195,7 @@ describe('C2cMap', () => {
       await flushPromises();
 
       expect(wrapper.emitted('highlight-document')).toEqual([[route], [null]]);
-      expect(drawn(map)[0].properties).toMatchObject({ circleRadius: 12 });
+      expect(drawn(map)[0].properties).toMatchObject({ circleRadius: 14 });
       wrapper.unmount();
     });
   });
@@ -305,7 +296,7 @@ describe('C2cMap', () => {
     exposed.highlightStop(4);
     await flushPromises();
     // the bus of the stops is green when highlighted, above the other points: their icons would be drawn on it
-    expect(drawn(map)[1].properties).toMatchObject({ circleFill: '#4baf50', circleRadius: 16, highlight: true });
+    expect(drawn(map)[1].properties).toMatchObject({ circleFill: '#4baf50', circleRadius: 56 / 3, highlight: true });
     expect(drawn(map)[0].properties).not.toHaveProperty('highlight');
     expect(
       state.markers.filter((marker) => marker.added && !marker.removed).map((m) => m.element?.textContent)
@@ -313,7 +304,7 @@ describe('C2cMap', () => {
 
     exposed.resetStopStyles();
     await flushPromises();
-    expect(drawn(map)[1].properties).toMatchObject({ circleFill: '#337ab7', circleRadius: 12 });
+    expect(drawn(map)[1].properties).toMatchObject({ circleFill: '#337ab7', circleRadius: 14 });
     expect(drawn(map)[1].properties).not.toHaveProperty('highlight');
     wrapper.unmount();
   });
