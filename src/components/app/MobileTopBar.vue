@@ -226,7 +226,8 @@ watch(picked, (document) => {
   top: 0;
   left: 0;
   right: 0;
-  z-index: 26;
+  /* above the menu panel (MobileMenu.vue, 27): the search results and the add menu open from the bar over it */
+  z-index: 28;
   display: flex;
   align-items: center;
   gap: 0.25rem;
