@@ -1,6 +1,6 @@
 import { flushPromises } from '@vue/test-utils';
 import type { FeatureCollection } from 'geojson';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
 import type { LocationQueryRaw, Router } from 'vue-router';
 
@@ -1377,7 +1377,8 @@ describe('C2cMap', () => {
       zoomed.wrapper.unmount();
 
       const placed = await mountMap({ documents: [] }, '/outings?r=47805');
-      (placed.wrapper.vm as unknown as { recenterOn(item: unknown): void }).recenterOn({
+      // the place search (use-place-search.ts) of the map
+      (placed.wrapper.vm as unknown as { placeSearch: { recenterOn(item: unknown): void } }).placeSearch.recenterOn({
         geometry: { coordinates: [5, 45] },
         properties: {},
       });
@@ -2942,6 +2943,8 @@ describe('C2cMap layer panel', () => {
 });
 
 describe('C2cMap edition of a geometry', () => {
+  // the editor and its toolbar are chunks of their own: loaded once, as a page that edited before
+  beforeAll(() => Promise.all([import('./track-editor'), import('./MapEditToolbar.vue')]));
   const editLayers = (map: FakeMap) => map.style.layers.filter((layer) => layer.id.startsWith('edit-'));
   const emptyEdit = { geometry: { point: null, lines: [] }, pointEditable: false, linesEditable: true, key: 'new' };
   // a click at a longitude, latitude (a pixel is a thousandth of a degree in the mock)

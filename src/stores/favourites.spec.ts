@@ -57,6 +57,8 @@ vi.mock('@/js/apis/c2c', () => ({
 }));
 vi.mock('@/js/vue-plugins/router', () => ({ default: { getRoutes: () => [] } }));
 vi.mock('@/components/map/C2cMap.vue', () => ({ default: {} }));
+vi.mock('@/components/map/track-editor', () => ({}));
+vi.mock('@/components/map/MapEditToolbar.vue', () => ({ default: {} }));
 
 vi.mock('@/pwa/shell', () => ({ keepShell: async () => true }));
 
