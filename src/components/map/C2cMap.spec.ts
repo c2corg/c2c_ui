@@ -2967,12 +2967,24 @@ describe('C2cMap edition of a geometry', () => {
     const echoed = (wrapper.emitted('edit')![0] as [EditGeometry])[0];
     await wrapper.setProps({ edit: { ...emptyEdit, geometry: echoed } });
     await flushPromises();
-    expect(wrapper.find('button[title^="Undo"]').attributes('disabled')).toBeUndefined();
+    expect(wrapper.find('button[aria-label^="Undo"]').attributes('disabled')).toBeUndefined();
 
     await wrapper.setProps({ edit: { ...emptyEdit, geometry: echoed, key: 'other' } });
     await flushPromises();
 
-    expect(wrapper.find('button[title^="Undo"]').attributes('disabled')).toBeDefined();
+    expect(wrapper.find('button[aria-label^="Undo"]').attributes('disabled')).toBeDefined();
+    wrapper.unmount();
+  });
+
+  it('shows the label of a button under the mouse at once, in the hint', async () => {
+    const { wrapper } = await mountMap({ edit: emptyEdit });
+    const help = wrapper.find('button[aria-label="Help"]');
+
+    await help.trigger('mouseover');
+    expect(wrapper.find('.map-edit-hint').text()).toBe('Help');
+
+    await help.trigger('mouseout');
+    expect(wrapper.text()).not.toContain('Help');
     wrapper.unmount();
   });
 
@@ -3026,7 +3038,7 @@ describe('C2cMap edition of a geometry', () => {
     click(map, 6.8, 45.9);
     await flushPromises();
 
-    await wrapper.find('button[title^="Undo"]').trigger('click');
+    await wrapper.find('button[aria-label^="Undo"]').trigger('click');
     expect(wrapper.emitted('edit')).toHaveLength(2);
     expect((wrapper.emitted('edit')![1] as [{ lines: unknown[][] }])[0].lines.flat()).toEqual([]);
 

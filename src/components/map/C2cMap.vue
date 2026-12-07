@@ -122,6 +122,7 @@
       :point-editable="edit.pointEditable"
       :closable="editClosable"
       :resettable="!!initialEditGeometry"
+      :help-target="isFullscreen ? undefined : edit.helpTarget"
       @action="onEditAction"
     />
 
@@ -358,7 +359,7 @@
 
     <div v-show="shownBase === 'OpenTopoMap' && !is3d && online" class="ol-control ol-control-edit-map">
       <a :href="editMapLink ?? undefined" :title="$gettext('Edit and improve map on Openstreetmap.org')"
-        ><fa-icon icon="pen"
+        ><fa-icon icon="map"
       /></a>
     </div>
 
@@ -661,6 +662,8 @@ export type MapEdit = {
   linesEditable: boolean;
   color?: string;
   key?: string | number;
+  /** Where the help opens (a selector, for a Teleport): on the left of the map without it */
+  helpTarget?: string;
 };
 
 // an area of BiodivSports
@@ -2176,10 +2179,14 @@ function updateEditor() {
     editor = new TrackEditor(map, {
       ...options,
       elevations: editElevations,
-      onChange: (geometry) => emit('edit', geometry),
+      onChange: (geometry) => {
+        // the line drawn is not a document the map fits once it comes
+        fitOnFirstDocuments = false;
+        emit('edit', geometry);
+      },
       onState: (state) => (editorState.value = state),
       texts: {
-        insert: $gettext('Insert points after this one'),
+        drawHere: $gettext('Draw here'),
         tooManyPositions: $gettext('Too many points: select a shorter part, or use a wider spacing'),
       },
       onNotice: (message) => notify(message, 'is-warning'),
@@ -2243,9 +2250,6 @@ function onEditAction(action: MapEditAction) {
       break;
     case 'done':
       emit('edit-end');
-      break;
-    case 'insert':
-      editor.toggleInserting();
       break;
     case 'split':
       editor.splitSelection();
@@ -4438,9 +4442,11 @@ button.ol-control-layer-switcher-close {
 .ol-control-recenter-on {
   top: calc(35px + var(--map-inset-top));
   left: calc(1em + var(--map-button-size));
+  width: var(--map-search-width);
   opacity: 0.8;
 
   input {
+    width: 100%;
     border-radius: 4px;
     border-style: none;
   }
@@ -4466,11 +4472,14 @@ button.ol-control-layer-switcher-close {
   top: calc(27px + var(--map-inset-top));
 }
 
+/* discreet: smaller and paler than the other buttons, not to be taken for the draw button of the geometry editor */
 .ol-control-edit-map {
   bottom: calc(1em + var(--map-button-size) + var(--map-inset-bottom));
   right: 0.5em;
+  font-size: 0.8em;
+  opacity: 0.6;
 
-  /* the pen in the middle of its button */
+  /* the map in the middle of its button */
   a {
     display: flex;
     align-items: center;
