@@ -125,7 +125,9 @@ describe('OutingEditionView', () => {
     expect(suggestion()).toBeUndefined();
 
     edition.document().avalanche_signs = ['natural_avalanche'];
-    await vi.waitFor(() => expect(edition.wrapper.text()).toContain('data-avalanche.org'));
+    // the data-avalanche.org suggestion, found by its description
+    const dataAvalanche = (text: string) => text.includes('dedicated to improving and sharing knowledge');
+    await vi.waitFor(() => expect(dataAvalanche(edition.wrapper.text())).toBe(true));
     expect(suggestion()).toBeUndefined();
 
     edition.document().avalanche_signs = ['danger_sign', 'accidental_avalanche'];
@@ -138,7 +140,7 @@ describe('OutingEditionView', () => {
     // before the data-avalanche.org suggestion
     const paragraphs = edition.wrapper.findAll('p.help').map((p) => p.text());
     expect(paragraphs.findIndex((text) => text.includes('SERAC database'))).toBeLessThan(
-      paragraphs.findIndex((text) => text.includes('data-avalanche.org'))
+      paragraphs.findIndex(dataAvalanche)
     );
 
     edition.document().avalanche_signs = [];
