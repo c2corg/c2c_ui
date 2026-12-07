@@ -46,7 +46,7 @@ describe('EditionContainer', () => {
   beforeEach(() => {
     onUnhandledRejection.mockClear();
     // stub the HTTP layer only, so that requests go through the real ApiData wrapper
-    get = vi.spyOn(c2c.axios, 'get');
+    get = vi.spyOn(c2c.http, 'get');
     process.on('unhandledRejection', onUnhandledRejection);
   });
 

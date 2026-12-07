@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SiteNotice from './SiteNotice.vue';
 
 import forum from '@/js/apis/forum';
+import { httpResponse } from '@/js/apis/http-test-utils';
 
 enableAutoUnmount(afterEach);
 
@@ -25,7 +26,7 @@ describe('SiteNotice', () => {
   beforeEach(() => {
     onUnhandledRejection.mockClear();
     // stub the HTTP layer only, so that requests go through the real ApiData wrapper
-    vi.spyOn(forum.axios, 'get');
+    vi.spyOn(forum.http, 'get');
     process.on('unhandledRejection', onUnhandledRejection);
   });
 
@@ -35,12 +36,14 @@ describe('SiteNotice', () => {
   });
 
   it('shows a visible announcement', async () => {
-    vi.mocked(forum.axios.get).mockResolvedValue({
-      data: {
-        tags: ['visible'],
-        post_stream: { posts: [{ updated_at: '2026-10-18', cooked: '<p>Header</p><p>Content</p>' }] },
-      },
-    });
+    vi.mocked(forum.http.get).mockResolvedValue(
+      httpResponse({
+        data: {
+          tags: ['visible'],
+          post_stream: { posts: [{ updated_at: '2026-10-18', cooked: '<p>Header</p><p>Content</p>' }] },
+        },
+      })
+    );
 
     const wrapper = mountSiteNotice();
     await flush();
@@ -52,7 +55,7 @@ describe('SiteNotice', () => {
   });
 
   it('shows nothing, and throws nothing, when the forum is unreachable', async () => {
-    vi.mocked(forum.axios.get).mockRejectedValue(new Error('Network Error'));
+    vi.mocked(forum.http.get).mockRejectedValue(new Error('Network Error'));
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     const wrapper = mountSiteNotice();
@@ -64,12 +67,14 @@ describe('SiteNotice', () => {
   });
 
   it('remembers a closed announcement, under the key existing users have', async () => {
-    vi.mocked(forum.axios.get).mockResolvedValue({
-      data: {
-        tags: ['visible'],
-        post_stream: { posts: [{ updated_at: '2026-10-19', cooked: '<p>Closed header</p>' }] },
-      },
-    });
+    vi.mocked(forum.http.get).mockResolvedValue(
+      httpResponse({
+        data: {
+          tags: ['visible'],
+          post_stream: { posts: [{ updated_at: '2026-10-19', cooked: '<p>Closed header</p>' }] },
+        },
+      })
+    );
     const wrapper = mountSiteNotice();
     await flush();
 

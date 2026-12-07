@@ -7,7 +7,6 @@
  * - Actions call API
  */
 
-import axios from 'axios';
 import type Feature from 'ol/Feature';
 import type Geometry from 'ol/geom/Geometry';
 import type LineString from 'ol/geom/LineString';
@@ -23,6 +22,7 @@ import type {
   YetiTab,
 } from './yetix-types';
 
+import http from '@/js/apis/http';
 import ol from '@/js/libs/ol';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
 
@@ -161,12 +161,20 @@ function setOverlaysToLocalStorage(overlay: Overlays) {
  * The store: its computed getters expose the read-only state. Functions act as mutations (to mutate state) or actions
  * (api calls)
  */
+// the answer of the elevation service: the lines with their elevations, or an error
+export type WpsAltiResult = {
+  status?: string;
+  message?: string;
+  features?: { geometry: { coordinates: number[][] } }[];
+};
+
 export const useYetixStore = defineStore('yetix', () => {
   /** Read-only reactive state */
   const state = reactive(defaultState()) as State;
 
-  function fetchApi(url: string) {
-    return axios.get(state.API_URL + url);
+  // T: the data of the answer, as the caller reads it
+  function fetchApi<T = unknown>(url: string) {
+    return http.get<T>(state.API_URL + url);
   }
 
   // getters for the read-only state
@@ -425,8 +433,8 @@ export const useYetixStore = defineStore('yetix', () => {
   function fetchMountains() {
     return fetchApi('zonesbra');
   }
-  function fetchBulletins() {
-    return fetchApi('bra');
+  function fetchBulletins<T = unknown>() {
+    return fetchApi<T>('bra');
   }
   function fetchNivoses() {
     return fetchApi('nivoses');
@@ -453,7 +461,7 @@ export const useYetixStore = defineStore('yetix', () => {
         interpolate,
       },
     };
-    return axios.post(state.API_URL + 'yeti-wps-json', params);
+    return http.post<WpsAltiResult>(state.API_URL + 'yeti-wps-json', params);
   }
 
   return {

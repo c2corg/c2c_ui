@@ -50,7 +50,6 @@
 </template>
 
 <script setup lang="ts">
-import axios from 'axios';
 import type MapBrowserEvent from 'ol/MapBrowserEvent';
 import type { Coordinate } from 'ol/coordinate';
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue';
@@ -59,6 +58,7 @@ import { useLayer } from './layer';
 
 import { protectionAreasLayers } from '@/components/map/map-layers-ol';
 import { useYetixStore } from '@/components/yeti/yetix';
+import http from '@/js/apis/http';
 import respecterCestProtegerService from '@/js/apis/respectercestproteger-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { httpUrl } from '@/js/http-url';
@@ -251,8 +251,8 @@ function onMapClick(evt: MapBrowserEvent<PointerEvent>) {
     const current = $language.current;
     const lang = current && ['fr', 'en', 'it'].includes(current) ? current : 'en';
 
-    axios
-      .get(biodivGetFeatureInfoUrl)
+    http
+      .get<{ features?: unknown[] }>(biodivGetFeatureInfoUrl)
       .catch(() => {
         overlayData.value = {
           category: $gettext('Network error.'),
