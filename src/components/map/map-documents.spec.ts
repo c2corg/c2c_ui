@@ -21,9 +21,9 @@ describe('documentLayers', () => {
     type Layer = { paint?: Record<string, unknown>; layout: Record<string, unknown> };
     const layer = (id: string) => waypoints.find((layer) => layer.id === id) as unknown as Layer;
     const circle = layer('waypoints-circle').paint!;
-    const marker = (value: unknown) => ['case', ['has', 'zoomScaled'], ['*', 9 / 14, value], value];
+    const marker = (value: unknown) => ['case', ['has', 'zoomScaled'], ['*', 12 / 14, value], value];
 
-    // a radius of 9 px up to zoom 11 of OpenLayers (10 of MapLibre), the whole one (14 px) from zoom 13 (12)
+    // a radius of 12 px up to zoom 11 of OpenLayers (10 of MapLibre), the whole one (14 px) from zoom 13 (12)
     expect(circle['circle-radius']).toEqual([
       'interpolate',
       ['linear'],

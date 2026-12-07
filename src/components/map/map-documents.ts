@@ -520,11 +520,11 @@ function lineLayers(prefix: 'casing' | 'stroke', source: string): LayerSpecifica
   ] as LayerSpecification[];
 }
 
-// The markers drawn smaller zoomed out: a radius of 9 px up to the first zoom (where the waypoints appear on the map of
+// The markers drawn smaller zoomed out: a radius of 12 px up to the first zoom (where the waypoints appear on the map of
 // the waypoints), the whole one from the second, in between in proportion. MapLibre zooms, the ones of OpenLayers (the
 // URL, the levels of the map) minus one: 11 and 13.
 const MARKER_ZOOMS = [10, 12];
-const MARKER_ZOOMED_OUT = 9 / MARKER_RADIUS;
+const MARKER_ZOOMED_OUT = 12 / MARKER_RADIUS;
 // the discs of the markers translucent: the map shows through them, their icon does not
 const MARKER_DISC_OPACITY = 0.65;
 const zoomScaled = (value: number | ExpressionSpecification): ExpressionSpecification => [
