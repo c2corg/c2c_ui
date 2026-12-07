@@ -286,7 +286,8 @@ export default defineConfig({
     // polyfills. Picked by the names of the methods called, they were nearly all for calls the targets support or
     // never make (every .map() of an array brought the iterator helpers): 20 KiB (Brotli) of startup JS, for no
     // feature the code or its dependencies need. Something newer than the targets (Set methods, iterator helpers,
-    // Promise.withResolvers...) needs a check of support or an import of its core-js polyfill
+    // Promise.withResolvers...) needs a check of support or a polyfill (core-js is then a dependency again: today, only
+    // plugin-legacy's own)
     legacy({
       renderLegacyChunks: false,
       modernPolyfills: false,
