@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import { distance } from '../geometry';
-
 import {
   addLine,
   deleteSpan,
@@ -411,53 +409,52 @@ describe('mergeLines', () => {
 });
 
 describe('densify', () => {
-  it('leaves no gap longer than the maximum, interpolating the elevations and times', () => {
+  it('adds a position in the middle of each segment, interpolating the elevations and times', () => {
     const l: Line = [
       [6, 45, 1000, 0],
-      [6.001, 45, 1100, 100],
+      [6.002, 45, 1100, 100],
+      [6.004, 45, 1300, 200],
     ];
     const g = geometry([l]);
 
-    const result = densify(g, { line: 0, start: 0, end: 1 }, 10);
-    const positions = result.lines[0];
+    const positions = densify(g, { line: 0, start: 0, end: 2 }).lines[0];
 
-    expect(positions.length).toBeGreaterThan(2);
-    for (let i = 1; i < positions.length; i++) expect(distance(positions[i - 1], positions[i])).toBeLessThanOrEqual(10);
+    expect(positions.map(([lon, , elevation, time]) => [+lon.toFixed(6), elevation, time])).toEqual([
+      [6, 1000, 0],
+      [6.001, 1050, 50],
+      [6.002, 1100, 100],
+      [6.003, 1200, 150],
+      [6.004, 1300, 200],
+    ]);
     expect(positions[0]).toBe(l[0]);
-    expect(positions[positions.length - 1]).toBe(l[1]);
-    expect(positions[1][2]).toBeGreaterThan(1000);
-    expect(positions[1][3]).toBeGreaterThan(0);
-    expect(g.lines[0]).toHaveLength(2);
+    expect(densifiedLength({ line: 0, start: 0, end: 2 })).toBe(5);
+    expect(g.lines[0]).toHaveLength(3);
+  });
+
+  it('doubles the segments at each call', () => {
+    const g = geometry([line(6, 6.001, 6.002)]);
+    const span = (geometry: EditGeometry) => ({ line: 0, start: 0, end: geometry.lines[0].length - 1 });
+
+    const once = densify(g, span(g));
+    const twice = densify(once, span(once));
+
+    expect(once.lines[0]).toHaveLength(5);
+    expect(twice.lines[0]).toHaveLength(9);
   });
 
   it('leaves a span as it is when it would get too many positions', () => {
-    const g = geometry([
-      [
-        [0, 0, NaN, NaN],
-        [90, 0, NaN, NaN],
-      ],
-    ]);
+    const g = geometry([Array.from({ length: MAX_DENSIFIED / 2 + 1 }, (_, i) => [6 + i * 1e-5, 45, NaN, NaN])]);
 
-    expect(densify(g, { line: 0, start: 0, end: 1 }, 5)).toBe(g);
-    expect(MAX_DENSIFIED).toBeGreaterThan(1000);
-  });
-
-  it('counts the positions it gives, rounding each gap', () => {
-    // gaps of 5.1 m at a gap of 5 m: 1 position added each, not 0.02 of one
-    const step = 5.1 / 111195;
-    const g = geometry([Array.from({ length: 11 }, (_, i) => [6, 45 + i * step, NaN, NaN])]);
-
-    expect(densifiedLength(g, { line: 0, start: 0, end: 10 }, 5)).toBe(21);
-    expect(densify(g, { line: 0, start: 0, end: 10 }, 5).lines[0]).toHaveLength(21);
+    expect(densify(g, { line: 0, start: 0, end: MAX_DENSIFIED / 2 })).toBe(g);
   });
 
   it('only changes the span', () => {
     const g = geometry([line(6, 6.001, 7)]);
 
-    const result = densify(g, { line: 0, start: 0, end: 1 }, 10);
+    const result = densify(g, { line: 0, start: 0, end: 1 });
 
-    expect(result.lines[0][result.lines[0].length - 1]).toBe(g.lines[0][2]);
-    expect(result.lines[0].length).toBeGreaterThan(3);
+    expect(result.lines[0]).toHaveLength(4);
+    expect(result.lines[0][3]).toBe(g.lines[0][2]);
   });
 });
 

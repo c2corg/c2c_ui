@@ -43,8 +43,8 @@
         <ul class="map-edit-help-buttons">
           <li v-for="[name, icon] in BUTTON_ICONS" :key="name">
             <span class="map-edit-help-icon">
-              <fa-icon v-if="icon.length > 2" :icon="icon" />
-              <span v-else>{{ icon }}</span>
+              <span v-if="typeof icon === 'string' && icon.length < 3">{{ icon }}</span>
+              <fa-icon v-else :icon="icon" />
             </span>
             {{ buttons[name] }}
             <kbd v-if="!touch && keys[name]">{{ keys[name] }}</kbd>
@@ -83,7 +83,7 @@ const panel = useTemplateRef<HTMLElement>('panel');
 const buttons = computed<Record<string, string>>(() => editButtons($gettext, props.closed));
 const keys: Record<string, string | undefined> = { ...EDIT_KEYS, escape: 'Esc' };
 
-// [the button, its icon (a Font Awesome name, or a character)]
+// [the button, its icon (a Font Awesome name or [prefix, name], or a character)]
 const BUTTON_ICONS = [
   ['draw', 'pen'],
   ['rectangle', '⬚'],
@@ -95,7 +95,7 @@ const BUTTON_ICONS = [
   ['more', 'ellipsis-vertical'],
   ['newLine', 'plus'],
   ['simplify', '≈'],
-  ['densify', '⁝'],
+  ['densify', ['miscs', 'densify']],
   ['merge', 'object-group'],
   ['removeTimes', 'fa-regular fa-clock'],
   ['touch', 'mobile-screen'],

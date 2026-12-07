@@ -336,9 +336,15 @@ export class TrackEditor {
     return this.selection ? 'unselect' : idle;
   }
 
+  // drawing and the rectangle selection are exclusive: one turned on turns the other off
   setDrawing(drawing: boolean) {
     this.drawing = drawing && !!this.options.linesEditable;
-    if (this.drawing) this.inserting = false;
+    if (this.drawing) {
+      this.inserting = false;
+      this.selection = null;
+      this.rectangle = false;
+      this.cancelRectangle();
+    }
     this.clearHover();
     this.render();
     this.emitState();
@@ -354,7 +360,13 @@ export class TrackEditor {
   setRectangleMode(rectangle: boolean) {
     this.rectangle = rectangle;
     this.cancelRectangle();
-    this.setCursor();
+    if (rectangle) {
+      // no more dashed line to the next position, nor crosshair
+      this.drawing = false;
+      this.inserting = false;
+      this.stopMoving(true);
+    }
+    this.render();
     this.emitState();
   }
 
@@ -392,6 +404,7 @@ export class TrackEditor {
     this.inserting = !this.inserting;
     if (this.inserting) {
       this.drawing = false;
+      this.rectangle = false;
       // the position no longer follows the map (touch mode): the next tap adds one after it
       this.stopMoving(true);
     }
@@ -426,20 +439,20 @@ export class TrackEditor {
     this.changeSpans((geometry, span) => simplify(geometry, span, tolerance));
   }
 
-  /** Positions added in the span selected, or in all the lines */
-  densifySelection(maxGap?: number) {
+  /** A position added in the middle of each segment of the span selected, or of all the lines */
+  densifySelection() {
     // the whole result is counted first: too many positions would freeze the page
     const spans = this.selectedSpan()
       ? [this.selectedSpan()!]
       : this.geometry.lines.flatMap((line, i) =>
           line.length > 1 ? [{ line: i, start: 0, end: line.length - 1 }] : []
         );
-    const total = spans.reduce((sum, span) => sum + densifiedLength(this.geometry, span, maxGap), 0);
+    const total = spans.reduce((sum, span) => sum + densifiedLength(span), 0);
     if (total > MAX_DENSIFIED) {
       this.options.onNotice?.(this.options.texts?.tooManyPositions ?? 'Too many points');
       return;
     }
-    this.changeSpans((geometry, span) => densify(geometry, span, maxGap));
+    this.changeSpans(densify);
   }
 
   /** The lines joined in one */
@@ -982,7 +995,8 @@ export class TrackEditor {
   // --- rectangle selection ---
 
   private onRectanglePointerDown = (event: PointerEvent) => {
-    if (!this.rectangle || this.paused || event.button !== 0) return;
+    // not a button over the map ("Draw here"): its click would be lost
+    if (!this.rectangle || this.paused || event.button !== 0 || (event.target as Element).closest('button')) return;
     this.rectangleStart = { x: event.clientX, y: event.clientY };
     this.drawRectangle(event.clientX, event.clientY);
     this.map.dragPan?.disable();

@@ -11,15 +11,6 @@
   >
     <div class="ol-control map-edit-rail">
       <button
-        type="button"
-        :class="{ 'is-active': help }"
-        :aria-expanded="help"
-        :title="titles.help"
-        @click="help = !help"
-      >
-        <fa-icon icon="question-circle" />
-      </button>
-      <button
         v-if="linesEditable"
         type="button"
         :class="{ 'is-active': state.drawing }"
@@ -74,7 +65,7 @@
           :title="selectionTitle(titles.densify)"
           @click="$emit('action', 'densify')"
         >
-          <span class="map-edit-text">⁝</span>
+          <fa-icon :icon="['miscs', 'densify']" />
         </button>
         <button
           v-if="linesEditable && !state.closed"
@@ -109,6 +100,15 @@
           <fa-icon icon="broom" />
         </button>
       </template>
+      <button
+        type="button"
+        :class="{ 'is-active': help }"
+        :aria-expanded="help"
+        :title="titles.help"
+        @click="help = !help"
+      >
+        <fa-icon icon="question-circle" />
+      </button>
       <button v-if="closable" type="button" class="is-done" :title="titles.done" @click="$emit('action', 'done')">
         <fa-icon icon="check" />
       </button>
@@ -131,12 +131,21 @@
         :title="$gettext('Densify the selection')"
         @click="$emit('action', 'densify')"
       >
-        <span class="map-edit-text">⁝</span>
+        <fa-icon :icon="['miscs', 'densify']" />
       </button>
-      <button v-if="state.canSplit" type="button" :title="titles.split" @click="$emit('action', 'split')">
+      <button
+        v-if="state.canSplit"
+        type="button"
+        :title="state.selection === 'span' ? titles.splitSpan : titles.split"
+        @click="$emit('action', 'split')"
+      >
         <fa-icon icon="scissors" />
       </button>
-      <button type="button" :title="titles.delete" @click="$emit('action', 'delete')">
+      <button
+        type="button"
+        :title="`${deleteTitle($gettext, state.selectionCount)} (${EDIT_KEYS.delete})`"
+        @click="$emit('action', 'delete')"
+      >
         <fa-icon icon="trash" />
       </button>
     </div>
@@ -160,7 +169,7 @@
 import { computed, ref, useTemplateRef, watch, type PropType } from 'vue';
 
 import MapEditHelp from './MapEditHelp.vue';
-import { EDIT_KEYS, editButtons, editHints } from './map-edit-texts';
+import { deleteTitle, EDIT_KEYS, editButtons, editHints } from './map-edit-texts';
 import type { TrackEditorState } from './track-editor';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
@@ -252,12 +261,24 @@ const hint = computed(() => {
   gap: 2px;
   max-height: calc(100% - 6em);
   overflow-y: auto;
+  /* room for the ring of the active buttons */
+  padding: 3px;
 }
 
+/* a finger needs bigger buttons */
+.ol-touch .map-edit-rail {
+  --map-button-scale: 1.5;
+  gap: 4px;
+}
+
+/* a mode on (drawing, the rectangle selection...): unmistakable, a fluorescent green ring around a green button */
 .map-edit-rail button.is-active,
 .map-edit-selection button.is-active {
-  background-color: var(--c2c-primary, #3e8ed0);
+  background-color: #00a000;
   color: white;
+  box-shadow:
+    0 0 0 2px #39ff14,
+    0 0 8px 2px #39ff14;
 }
 
 .map-edit-rail button:disabled {

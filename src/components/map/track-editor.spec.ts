@@ -262,12 +262,13 @@ describe('TrackEditor', () => {
     expect(editor.getGeometry().lines).toHaveLength(1);
     expect(editor.getGeometry().lines[0]).toHaveLength(3);
 
-    editor.densifySelection(100);
+    // a position in the middle of each segment
+    editor.densifySelection();
     const dense = editor.getGeometry().lines[0].length;
-    expect(dense).toBeGreaterThan(3);
+    expect(dense).toBe(5);
 
     // the positions added are on the line: they go
-    editor.simplifySelection(100);
+    editor.simplifySelection(1000);
     expect(editor.getGeometry().lines[0].length).toBeLessThan(dense);
   });
 
@@ -485,18 +486,10 @@ describe('TrackEditor', () => {
   it('leaves the lines as they are, and says so, when densifying would give too many positions', () => {
     const onNotice = vi.fn();
     const editor = create({ onNotice, texts: { tooManyPositions: 'too many' } });
-    const geometry = {
-      point: null,
-      lines: [
-        [
-          [0, 0, NaN, NaN],
-          [90, 0, NaN, NaN],
-        ],
-      ],
-    };
+    const geometry = { point: null, lines: [Array.from({ length: 60000 }, (_, i) => [i * 1e-4, 0, NaN, NaN])] };
     editor.setGeometry(geometry);
 
-    editor.densifySelection(5);
+    editor.densifySelection();
 
     expect(editor.getGeometry()).toBe(geometry);
     expect(onNotice).toHaveBeenCalledWith('too many');
@@ -550,6 +543,39 @@ describe('TrackEditor', () => {
     expect(editor.getGeometry().lines[0].map((position) => position[2])).toEqual([1500]);
     editor.redo();
     expect(editor.getGeometry().lines[0]).toHaveLength(2);
+  });
+
+  it('draws or selects in a rectangle, not both', () => {
+    const onState = vi.fn();
+    const editor = create({ touch: true, onState });
+    editor.setGeometry({ point: null, lines: [[[6.8, 45.9, NaN, NaN]]] });
+    editor.setDrawing(true);
+    const crosshair = container.querySelector('.track-editor-crosshair')!;
+    expect(crosshair.classList.contains('is-visible')).toBe(true);
+    expect(features('edit-preview').length).toBeGreaterThan(0);
+
+    editor.setRectangleMode(true);
+
+    expect(editor.state).toMatchObject({ rectangle: true, drawing: false, inserting: false, action: 'rectangle' });
+    expect(crosshair.classList.contains('is-visible')).toBe(false);
+    expect(features('edit-preview')).toEqual([]);
+    expect(onState).toHaveBeenLastCalledWith(expect.objectContaining({ rectangle: true, drawing: false }));
+
+    editor.select({ kind: 'span', span: { line: 0, start: 0, end: 0 } });
+    editor.setDrawing(true);
+
+    expect(editor.state).toMatchObject({ rectangle: false, drawing: true, selection: null });
+    expect(onState).toHaveBeenLastCalledWith(expect.objectContaining({ rectangle: false, drawing: true }));
+  });
+
+  it('starts no rectangle on a button over the map ("Draw here")', () => {
+    const editor = create();
+    editor.setRectangleMode(true);
+    const button = container.appendChild(document.createElement('button'));
+
+    button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+
+    expect(map.dragPan.enabled).toBe(true);
   });
 
   it('lets the map pan again when a rectangle is given up', () => {

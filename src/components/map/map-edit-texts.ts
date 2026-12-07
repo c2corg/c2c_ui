@@ -17,7 +17,7 @@ export const editButtons = ($gettext: Gettext, closed = false) => ({
   more: $gettext('More'),
   newLine: closed ? $gettext('Draw another area') : $gettext('Draw another segment'),
   simplify: $gettext('Simplify: fewer points, the peaks and the hollows kept'),
-  densify: $gettext('Densify: a point every 5 m at least'),
+  densify: $gettext('Densify: a point added in the middle of each segment, twice as many points'),
   merge: $gettext('Join the segments in one'),
   removeTimes: $gettext('Remove the times of the track'),
   touch: $gettext('Touch mode: a tap adds a point at the centre, a point tapped follows the map'),
@@ -25,10 +25,17 @@ export const editButtons = ($gettext: Gettext, closed = false) => ({
   clear: $gettext('Clear the geometry'),
   done: $gettext('Done'),
   drawHere: $gettext('Draw here'),
-  split: $gettext('Split here'),
+  split: $gettext('Split into 2 segments, ending and starting here'),
+  splitSpan: $gettext('Split: the selection becomes a segment of its own'),
   delete: $gettext('Delete'),
   escape: $gettext('Unselect, stop drawing'),
 });
+
+/** The title of the button that deletes the selection */
+export const deleteTitle = ($gettext: Gettext, count: number) =>
+  count > 1
+    ? $gettext('Click to delete the %{count} selected points').replace('%{count}', String(count))
+    : $gettext('Click to delete the selected point');
 
 /** What a click (or a tap, in the touch mode) does where the pointer is */
 export const editHints = ($gettext: Gettext, touch: boolean): Record<EditAction, string> =>

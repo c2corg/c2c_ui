@@ -359,7 +359,7 @@
 
     <div v-show="shownBase === 'OpenTopoMap' && !is3d && online" class="ol-control ol-control-edit-map">
       <a :href="editMapLink ?? undefined" :title="$gettext('Edit and improve map on Openstreetmap.org')"
-        ><fa-icon icon="pen"
+        ><fa-icon icon="map"
       /></a>
     </div>
 
@@ -4470,11 +4470,14 @@ button.ol-control-layer-switcher-close {
   top: calc(27px + var(--map-inset-top));
 }
 
+/* discreet: smaller and paler than the other buttons, not to be taken for the draw button of the geometry editor */
 .ol-control-edit-map {
   bottom: calc(1em + var(--map-button-size) + var(--map-inset-bottom));
   right: 0.5em;
+  font-size: 0.8em;
+  opacity: 0.6;
 
-  /* the pen in the middle of its button */
+  /* the map in the middle of its button */
   a {
     display: flex;
     align-items: center;
