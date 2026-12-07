@@ -502,6 +502,7 @@ import BiodivInformation from './BiodivInformation.vue';
 import LayerButton from './LayerButton.vue';
 import MapDocumentSheet from './MapDocumentSheet.vue';
 import SwissProtectionAreaInformation from './SwissProtectionAreaInformation.vue';
+import { BIODIV_KINDS, biodivKind, isAerialArea, OTHER_KIND, type BiodivRule } from './biodiv-areas';
 import {
   DENSITY_FETCH_DEBOUNCE,
   DENSITY_OVERLAYS,
@@ -632,6 +633,15 @@ const TOUCH_HIT_TOLERANCE = 14;
 // a track of a GPS file dropped on the map, in degrees
 export type UserTrack = { id: string; color: string; geometry: Geometry };
 
+// the colour of the BiodivSports areas, by kind (nature reserve, grouse...): those that concern flying are told by
+// their thicker dark outline
+const PROTECTION_FILL_COLOR = [
+  'match',
+  ['get', 'kind'],
+  ...BIODIV_KINDS.flatMap(({ kind, color }) => [kind, color]),
+  OTHER_KIND.color,
+] as unknown as ExpressionSpecification; // the spread of pairs is valid but too loose for the tuple type
+
 // an area of BiodivSports
 type BiodivResult = {
   id: number;
@@ -641,6 +651,11 @@ type BiodivResult = {
   kml_url: string;
   period: boolean[];
   geometry: Geometry;
+  // the ids of the practices concerned (3: Aerial), the height of the area above the ground for flying, in metres,
+  // and its regulations
+  practices?: number[];
+  elevation?: number | null;
+  rules?: BiodivRule[];
 };
 
 // a place found by Photon, to recenter the map on
@@ -1510,11 +1525,14 @@ function showLayers() {
     map.setPaintProperty(layer.title, 'raster-layer-blend', is3d.value ? 'multiply' : 'normal');
   }
   set('protection-fill', protection);
-  set('protection-line', protection);
   map.setPaintProperty('protection-fill', 'fill-opacity', is3d.value ? 0.4 : opacity * 0.5);
   map.setPaintProperty('protection-fill', 'fill-layer-blend', is3d.value ? 'multiply' : 'normal');
+  set('protection-line', protection);
   map.setPaintProperty('protection-line', 'line-color', is3d.value ? 'rgb(120, 95, 0)' : 'rgb(100, 100, 100)');
   map.setPaintProperty('protection-line', 'line-opacity', is3d.value ? 0.6 : opacity * 0.5);
+  // the areas that concern flying stand out: a thicker dark outline, as opaque as the setting
+  set('protection-line-aerial', protection);
+  map.setPaintProperty('protection-line-aerial', 'line-opacity', is3d.value ? 0.9 : opacity);
   // the documents: in 3D, the lines of the 3D view and its markers
   for (const id of documentLayerIds) set(id, !is3d.value);
   // the flyover draws the track itself, as it is played
@@ -1732,14 +1750,24 @@ function style() {
       type: 'fill',
       source: 'protection',
       layout: { visibility: 'none' },
-      paint: { 'fill-color': 'rgb(251, 201, 0)' },
+      paint: { 'fill-color': PROTECTION_FILL_COLOR },
     },
     {
       id: 'protection-line',
       type: 'line',
       source: 'protection',
+      filter: ['!=', ['get', 'aerial'], true],
       layout: { visibility: 'none' },
       paint: { 'line-width': 1.5 },
+    },
+    // the areas that concern flying: a thicker dark outline
+    {
+      id: 'protection-line-aerial',
+      type: 'line',
+      source: 'protection',
+      filter: ['==', ['get', 'aerial'], true],
+      layout: { visibility: 'none' },
+      paint: { 'line-color': 'rgb(30, 30, 30)', 'line-width': 2.5 },
     },
     {
       id: 'filter-outline',
@@ -2718,17 +2746,26 @@ function loadProtectionAreas() {
     .then((response) => {
       const results = (response as { data?: { results?: BiodivResult[] } } | undefined)?.data?.results ?? [];
       for (const result of results) {
+        const kind = biodivKind(result.name);
         biodivAreas.set(result.id, {
           type: 'Feature',
           geometry: result.geometry,
           properties: {
+            // drawn with a dashed outline
+            aerial: isAerialArea(result.practices),
+            // its colour
+            kind,
             biodivData: JSON.stringify({
               source: 'biodivsports',
               title: result.name,
+              kind,
               description: result.description,
               infoUrl: result.info_url,
               kmlUrl: result.kml_url,
               period: result.period,
+              practices: result.practices ?? [],
+              elevation: result.elevation ?? null,
+              rules: result.rules ?? [],
             }),
           },
         });
