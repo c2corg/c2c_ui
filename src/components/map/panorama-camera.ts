@@ -1,4 +1,4 @@
-// The panorama over the camera of a phone (PanoramaCamera.vue): where the camera looks, from the orientation of the
+// The panorama over the camera of a phone (CameraView.vue): where the camera looks, from the orientation of the
 // device (its sensors), and where a direction of the panorama (an azimuth, an angle above the horizontal) is on the
 // screen. The earth frame: x towards the east, y towards the north, z up. The device frame (W3C DeviceOrientation):
 // x to the right of the screen held upright, y to its top, z out of the screen; the camera at the back looks along -z.

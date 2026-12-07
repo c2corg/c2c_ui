@@ -98,7 +98,7 @@ describe('DocumentsView', () => {
 
   it('offers to filter with the map, always filters when the results are hidden (without the switch)', async () => {
     const map = async (url: string, isMobile = false) =>
-      (await mountView(url, 0, [], { isMobile, isTablet: false })).wrapper.findComponent({ ref: 'olMap' });
+      (await mountView(url, 0, [], { isMobile, isTablet: false })).wrapper.findComponent({ ref: 'mapInstance' });
     const filter = (found: Awaited<ReturnType<typeof map>>) => {
       const attrs = found.vm.$attrs;
       return {
@@ -119,7 +119,7 @@ describe('DocumentsView', () => {
     const displayModeSwitch = wrapper.findComponent(DisplayModeSwitch);
     const seen: unknown[] = [];
     watch(
-      () => wrapper.findComponent({ ref: 'olMap' }).vm.$attrs['force-filter'],
+      () => wrapper.findComponent({ ref: 'mapInstance' }).vm.$attrs['force-filter'],
       () => seen.push(router.currentRoute.value.query.view),
       { flush: 'sync' }
     );

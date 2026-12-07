@@ -1,5 +1,4 @@
-// The OpenLayers layers of the catalogue (map-layers.ts), for the maps still drawn by OpenLayers: the edition map and
-// the Yeti portal
+// The OpenLayers layers of the catalogue (map-layers.ts), for the only map still drawn by OpenLayers: the Yeti portal
 import { NO_BLANK, baseLayers, slopeLayers, swissProtectionLayers, type MapLayer } from './map-layers';
 
 import { extentFromLonLat } from '@/js/geo/projection';

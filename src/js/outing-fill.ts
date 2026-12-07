@@ -3,10 +3,10 @@
 // its activities by the links that open the form. What was filled is remembered: a later fill can replace it, a value
 // the user entered (or the one of a saved outing) never is. When the track is removed or replaced, or a route unlinked,
 // the fields it filled that the user did not change since go back to what they were before it.
-import { toLonLat } from 'ol/proj';
-
 import type { Activity } from '@/js/apis/tracking-service';
 import constants from '@/js/constants';
+import { lineCoordinates } from '@/js/geo/geometry';
+import { computeKeyFigures, computeProfile, SMOOTHING_RADIUS, elevationOf } from '@/js/geo/track-statistics';
 import { dayAfter, dayIn } from '@/js/time-zone';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
@@ -163,76 +163,23 @@ export class OutingFill {
   }
 }
 
-const EARTH_RADIUS = 6371008.8;
-// a climb counts once the track went this much above its last low point: the noise of the GPS elevations does not add
-// up to hundreds of metres on a long outing
-const CLIMB_THRESHOLD = 10;
-// above the highest summit: not an elevation (the time of a tracker point without elevation, read as one)
-const MAX_ELEVATION = 9000;
-
-function distance(a: number[], b: number[]) {
-  const [lon1, lat1] = toLonLat(a).map((deg) => (deg * Math.PI) / 180);
-  const [lon2, lat2] = toLonLat(b).map((deg) => (deg * Math.PI) / 180);
-  const h = Math.sin((lat2 - lat1) / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin((lon2 - lon1) / 2) ** 2;
-  return 2 * EARTH_RADIUS * Math.asin(Math.sqrt(h));
-}
-
-function climb(elevations: number[]) {
-  let gain = 0;
-  let low = elevations[0];
-  let high = elevations[0];
-  for (const elevation of elevations) {
-    if (elevation < low) {
-      low = elevation;
-      high = elevation;
-    } else if (elevation > high) {
-      high = elevation;
-    }
-    if (high - low >= CLIMB_THRESHOLD && elevation <= high - CLIMB_THRESHOLD) {
-      // gone down from a summit: the climb to it counts, the descent starts a new low
-      gain += high - low;
-      low = elevation;
-      high = elevation;
-    }
-  }
-  return high - low >= CLIMB_THRESHOLD ? gain + high - low : gain;
-}
-
-// the distance and elevation gain of a track (geom_detail: GeoJSON in EPSG:3857), in metres. No gain without
-// elevations; the points without one (0, as a GPS gives them) are skipped
+// the distance and elevation gain of a track (geom_detail: GeoJSON in EPSG:3857), in metres: the key figures of the
+// statistics page of the outing (track-statistics.ts). No gain without elevations (0, as a GPS gives them, is none)
 export function trackFigures(
   geomDetail: string | null | undefined
 ): Pick<TrackFacts, 'length_total' | 'height_diff_up'> {
-  if (!geomDetail) {
+  const lines = geomDetail ? lineCoordinates(JSON.parse(geomDetail) as { type: string }) : [];
+  if (!lines.some((line) => line.length > 1)) {
     return {};
   }
-  const geometry = JSON.parse(geomDetail) as { type: string; coordinates: number[][] | number[][][] };
-  const lines = (
-    geometry.type === 'LineString'
-      ? [geometry.coordinates]
-      : geometry.type === 'MultiLineString'
-        ? geometry.coordinates
-        : []
-  ) as number[][][];
-  let length = 0;
-  let gain = 0;
-  let hasElevation = false;
-  for (const line of lines) {
-    for (let i = 1; i < line.length; i++) {
-      length += distance(line[i - 1], line[i]);
-    }
-    const elevations = line.map((coord) => coord[2]).filter((z) => z && Math.abs(z) < MAX_ELEVATION);
-    if (elevations.length > 1) {
-      hasElevation = true;
-      gain += climb(elevations);
-    }
-  }
+  const { distance, heightDiffUp } = computeKeyFigures(computeProfile(lines, SMOOTHING_RADIUS, { pauses: false }));
   const figures: Pick<TrackFacts, 'length_total' | 'height_diff_up'> = {};
+  const length = Math.round(distance * 1000);
   if (length) {
-    figures.length_total = Math.round(length);
+    figures.length_total = length;
   }
-  if (hasElevation) {
-    figures.height_diff_up = Math.round(gain);
+  if (lines.some((line) => line.filter((coord) => elevationOf(coord) !== null).length > 1)) {
+    figures.height_diff_up = Math.round(heightDiffUp);
   }
   return figures;
 }

@@ -43,7 +43,7 @@ vi.mock('@/js/vue-plugins/router', () => ({
   },
 }));
 vi.mock('@/components/map/C2cMap.vue', () => ({ default: {} }));
-vi.mock('@/components/map/OlMap.vue', () => ({ default: {} }));
+
 // the viewer the images of a page open in
 const imageViewer = vi.hoisted(() => vi.fn());
 vi.mock('@/components/image-viewer/ImageViewer.vue', () => {

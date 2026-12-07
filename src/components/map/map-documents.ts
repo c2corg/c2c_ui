@@ -1,5 +1,5 @@
 // The documents on the MapLibre map: each one gives GeoJSON features (longitude, latitude) that carry how they are
-// drawn, the styles of the OpenLayers map (map-utils.ts) as properties, read by the layers of documentLayers().
+// drawn (the styles of the former OpenLayers map) as properties, read by the layers of documentLayers().
 import type { Feature, Geometry, Position } from 'geojson';
 import type { ExpressionSpecification, LayerSpecification, Map as MapLibreMap } from 'maplibre-gl';
 

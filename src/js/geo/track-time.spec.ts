@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { linesWithSeconds, pointTime } from './track-time';
+import { byStartTime, endTime, linesWithSeconds, pointTime, startTime } from './track-time';
 
 describe('pointTime', () => {
   it('reads seconds, and milliseconds as seconds', () => {
@@ -63,5 +63,23 @@ describe('linesWithSeconds', () => {
       ])
     ).toBeNull();
     expect(linesWithSeconds([])).toBeNull();
+  });
+});
+
+describe('the start and end times of a line, and the order of the lines', () => {
+  const line = (...times: number[]) => times.map((time, i) => [6, 45 + i * 0.01, 1000, time]);
+
+  it('are the times of its first and last points, in seconds', () => {
+    expect(startTime(line(1796033604, 1796037204))).toBe(1796033604);
+    expect(endTime(line(1796033604000, 1796037204000))).toBe(1796037204);
+    expect(startTime(line(0, 1796037204))).toBeNull();
+    expect(endTime([])).toBeNull();
+  });
+
+  it('orders the lines by their start times when all have one, else keeps them as they are', () => {
+    const [a, b] = [line(1796037204, 1796040804), line(1796033604000)];
+
+    expect(byStartTime([a, b], startTime)).toEqual([b, a]);
+    expect(byStartTime([a, line(0)], startTime)).toEqual([a, line(0)]);
   });
 });

@@ -40,3 +40,22 @@ export function linesWithSeconds(lines: number[][][]): number[][][] | null {
   let k = 0;
   return lines.map((line) => line.map((coord) => [coord[0], coord[1], coord[2], filled[k++]]));
 }
+
+/** The time of the first point of a line, in seconds, or null */
+export const startTime = (line: number[][]): number | null => (line.length ? pointTime(line[0]) : null);
+
+/** The time of the last point of a line, in seconds, or null */
+export const endTime = (line: number[][]): number | null => (line.length ? pointTime(line[line.length - 1]) : null);
+
+/**
+ * The items (lines, tracks) in the order of their start times when all of them have one, else as they are: a copy.
+ * `start` gives the start time of an item (startTime of its first line).
+ */
+export function byStartTime<T>(items: T[], start: (item: T) => number | null): T[] {
+  const starts = items.map(start);
+  if (!starts.every((time) => time !== null)) return [...items];
+  return items
+    .map((item, i) => ({ item, time: starts[i]! }))
+    .sort((a, b) => a.time - b.time)
+    .map(({ item }) => item);
+}

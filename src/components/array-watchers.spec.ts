@@ -1,15 +1,16 @@
-import { mount } from '@vue/test-utils';
-import type VectorLayer from 'ol/layer/Vector';
+import { flushPromises, mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
 
 import Gallery from './gallery/Gallery.vue';
+import { type FakeMap, resetMocks, state } from './map/maplibre-mock';
 import { mountMap } from './map/test-utils';
 
-// the point markers draw Font Awesome icons, which the specs don't load: plain styles instead
-vi.mock('@/components/map/map-utils', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/components/map/map-utils')>()),
-  getDocumentPointStyle: () => [],
+vi.mock('maplibre-gl', () => import('./map/maplibre-mock'));
+// the specs don't load Font Awesome: a plain icon
+vi.mock('@/js/icons', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/js/icons')>()),
+  iconSvg: ({ iconName }: { iconName: string }) => `<svg data-icon="${iconName}" fill="currentColor"></svg>`,
 }));
 
 // Vue 2 array watchers ran when the array was changed in place: the watchers below must still run then (deep: 1)
@@ -40,24 +41,23 @@ describe('array watchers', () => {
     expect(push).toHaveBeenCalledWith(images[0], 0, images);
   });
 
-  it('OlMap: a document added to the list is drawn', async () => {
+  it('C2cMap: a document added to the list is drawn', async () => {
+    resetMocks();
     const documents = reactive<Record<string, unknown>[]>([]);
-    const { wrapper, vm } = await mountMap({ documents, editedDocument: { geometry: {} } });
-    const drawn = () =>
-      vm.map
-        .getLayers()
-        .getArray()
-        .some((layer) => (layer as VectorLayer).getSource?.()?.getFeatureById?.(1));
-    expect(drawn()).toBe(false);
+    const { wrapper } = await mountMap({ documents });
+    await flushPromises();
+    const map: FakeMap = state.maps[state.maps.length - 1];
+    const drawn = () => (map.data.documents as { features: unknown[] }).features.length;
+    expect(drawn()).toBe(0);
 
     documents.push({
       document_id: 1,
       type: 'w',
       geometry: { geom: '{"type":"Point","coordinates":[650000,5750000]}' },
     });
-    await nextTick();
+    await flushPromises();
 
-    expect(drawn()).toBe(true);
+    expect(drawn()).toBe(1);
     wrapper.unmount();
   });
 });

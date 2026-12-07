@@ -1,13 +1,6 @@
 <template>
   <!-- the waypoints on a map filling the page, with the density of the outings and of the routes further out -->
-  <div
-    class="waypoints-map-view fills-window"
-    :class="{ 'is-mobile': $screen.isMobile }"
-    @dragenter="onDragEnter"
-    @dragover="onDragOver"
-    @dragleave="onDragLeave"
-    @drop="onDrop"
-  >
+  <div class="waypoints-map-view fills-window" :class="{ 'is-mobile': $screen.isMobile }" v-on="dropListeners">
     <html-header :title="$gettext('map')" />
     <div class="waypoints-map-view-map">
       <map-view
@@ -26,6 +19,10 @@
         show-center-on-geolocation
         show-recenter-on
         show3d
+        :edit="edit"
+        edit-closable
+        @edit="onEdit"
+        @edit-end="endEdit"
         @highlight-document="highlightedDocument = $event"
         @highlight-user-track="highlightedUserTrack = $event"
         @user-track-clicked="selectedTracks = [$event]"
@@ -47,6 +44,10 @@
       :highlighted-document="highlightedDocument"
       :highlighted-user-track="highlightedUserTrack"
       :bottom="$screen.isMobile"
+      :edited-track="editedTrackId"
+      :drawing="editing && !editedTrackId"
+      @edit-track="editTrack"
+      @draw-track="drawTrack"
       @highlight-document="highlightFromPanel"
       @highlight-user-track="highlightedUserTrack = $event"
       @fit="fitLonLat"
@@ -55,16 +56,21 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, useTemplateRef, watch } from 'vue';
+import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
+import type { MapEdit } from '@/components/map/C2cMap.vue';
 import MapTracksPanel from '@/components/map/MapTracksPanel.vue';
 import { EUROPE_BBOX, WIDE_BBOX } from '@/components/map/default-extents';
 import { type DensityTrack, searchOverlayFilters } from '@/components/map/density-overlays';
 import { MONOCHROME_URL_KEY, withoutDisplaySettings } from '@/components/map/map-url-keys';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
+import { useFileDrop } from '@/js/composables/file-drop';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { type GpsTrack, newId, nextColor } from '@/js/geo/gps-file';
+import { gpsTrackEditGeometry, gpsTrackGeometry } from '@/js/geo/track-edit/document-geometry';
+import type { EditGeometry } from '@/js/geo/track-edit/track-ops';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { useGpsFilesStore } from '@/stores/gps-files';
 
@@ -150,12 +156,102 @@ const highlightedUserTracks = computed(() =>
 );
 const overlayTracks = ref<DensityTrack[]>([]);
 
-// the visible tracks of the visible files, the one selected drawn thicker too
+// the visible tracks of the visible files, the one selected drawn thicker too; not the one edited, the editor draws it
 const userTracks = computed(() =>
   gpsFiles.files
     .filter((file) => file.visible)
-    .flatMap((file) => file.tracks.filter((track) => track.visible))
+    .flatMap((file) => file.tracks.filter((track) => track.visible && track.id !== editedTrackId.value))
     .map((track) => ({ id: track.id, color: track.color, geometry: track.geometry }))
+);
+
+// --- a track edited on the map, or a new one drawn (track-editor.ts) ---
+
+const editing = ref(false);
+// the track edited; null while a new one has no track yet (fewer than 2 points)
+const editedTrackId = ref<string | null>(null);
+const editGeometry = shallowRef<EditGeometry>({ point: null, lines: [] });
+// each edition, its own history
+const editSession = ref(0);
+const editColor = ref<string | undefined>(undefined);
+
+const findTrack = (id: string | null) =>
+  id ? gpsFiles.files.flatMap((file) => file.tracks).find((track) => track.id === id) : undefined;
+
+const edit = computed<MapEdit | null>(() =>
+  editing.value
+    ? {
+        geometry: editGeometry.value,
+        pointEditable: false,
+        linesEditable: true,
+        // the track's own colour, which the panel may change
+        color: findTrack(editedTrackId.value)?.color ?? editColor.value,
+        key: editSession.value,
+      }
+    : null
+);
+
+function editTrack(id: string | null) {
+  const track = findTrack(id);
+  if (!track) {
+    endEdit();
+    return;
+  }
+  editing.value = true;
+  editedTrackId.value = track.id;
+  editColor.value = track.color;
+  editGeometry.value = gpsTrackEditGeometry(track.geometry);
+  editSession.value++;
+  selectedTracks.value = [track.id];
+}
+
+function drawTrack() {
+  if (editing.value && !editedTrackId.value) {
+    endEdit();
+    return;
+  }
+  editing.value = true;
+  editedTrackId.value = null;
+  editColor.value = nextColor();
+  editGeometry.value = { point: null, lines: [] };
+  editSession.value++;
+}
+
+function onEdit(geometry: EditGeometry) {
+  editGeometry.value = geometry;
+  // the store keeps [lon, lat, elevation, time], 0 where unknown
+  const trackGeometry = gpsTrackGeometry(geometry);
+  if (!trackGeometry) return;
+  if (editedTrackId.value) {
+    gpsFiles.setTrackGeometry(editedTrackId.value, trackGeometry);
+    return;
+  }
+  // a new track, once it has a line: in a file of its own
+  const name = `${$gettext('Drawn track')} ${new Date().toLocaleString($language.current ?? undefined)}`;
+  const track: GpsTrack = { id: newId(), name, geometry: trackGeometry, color: editColor.value!, visible: true };
+  gpsFiles.add({ id: newId(), name, tracks: [track], waypoints: [], visible: true, added: Date.now() });
+  editedTrackId.value = track.id;
+  selectedTracks.value = [track.id];
+}
+
+// the track hidden, or its file: it is no longer on the map to edit
+watch(
+  () => {
+    const track = findTrack(editedTrackId.value);
+    const file = gpsFiles.files.find((other) => track && other.tracks.includes(track));
+    return !!track && (!track.visible || !file?.visible);
+  },
+  (hidden) => hidden && endEdit()
+);
+
+function endEdit() {
+  editing.value = false;
+  editedTrackId.value = null;
+}
+
+// the track edited deleted from the panel
+watch(
+  () => editedTrackId.value && !findTrack(editedTrackId.value),
+  (gone) => gone && endEdit()
 );
 
 function fitLonLat(extent: number[] | null) {
@@ -170,37 +266,7 @@ function highlightFromPanel(document: { type?: string; document_id?: number } | 
 }
 
 // the files dragged over the page: the map says where to drop them
-const dragging = ref(false);
-let dragDepth = 0;
-const hasFiles = (event: DragEvent) => !!event.dataTransfer?.types.includes('Files');
-
-function onDragEnter(event: DragEvent) {
-  if (!hasFiles(event)) return;
-  event.preventDefault();
-  dragDepth++;
-  dragging.value = true;
-}
-
-function onDragOver(event: DragEvent) {
-  if (!hasFiles(event)) return;
-  event.preventDefault();
-  event.dataTransfer!.dropEffect = 'copy';
-}
-
-function onDragLeave(event: DragEvent) {
-  if (!hasFiles(event)) return;
-  dragDepth = Math.max(0, dragDepth - 1);
-  if (!dragDepth) dragging.value = false;
-}
-
-function onDrop(event: DragEvent) {
-  if (!hasFiles(event)) return;
-  event.preventDefault();
-  dragDepth = 0;
-  dragging.value = false;
-  const files = Array.from(event.dataTransfer!.files);
-  if (files.length) void panelEl.value?.importFiles(files);
-}
+const { dragging, listeners: dropListeners } = useFileDrop((files) => void panelEl.value?.importFiles(files));
 
 const hint = computed(() => {
   if (zoom.value === null) return null;

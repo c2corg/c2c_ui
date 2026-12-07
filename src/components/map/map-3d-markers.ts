@@ -1,6 +1,6 @@
-// the document markers of the 3D view (waypoints): the icon and colours of the 2D ones (map-utils
-// buildPointStyle) on a pin, bigger with its name on hover (styles in C2cMap). HTML elements placed by MapLibre
-// on the terrain: a document has a handful of them.
+// the document markers of the 3D view (waypoints): the icon and colours of the 2D ones (map-documents.ts) on a pin,
+// bigger with its name on hover (styles in C2cMap). HTML elements placed by MapLibre on the terrain: a document has a
+// handful of them.
 import type { RouteLocationRaw } from 'vue-router';
 
 export type Marker3d = {

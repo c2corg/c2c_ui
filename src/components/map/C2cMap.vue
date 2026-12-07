@@ -114,6 +114,17 @@
       </button>
     </div>
 
+    <!-- the edition of a geometry (the edit prop): its buttons -->
+    <map-edit-toolbar
+      v-if="edit && editorState && !is3d"
+      :state="editorState"
+      :lines-editable="edit.linesEditable"
+      :point-editable="edit.pointEditable"
+      :closable="editClosable"
+      :resettable="!!initialEditGeometry"
+      @action="onEditAction"
+    />
+
     <!-- 3D view: the same map, tilted on the terrain -->
     <!-- the terrain and the imagery of the 3D view are not downloaded with the offline topos -->
     <div v-if="show3d && online" class="ol-control ol-control-3d" :title="is3d ? '2D' : '3D'">
@@ -240,8 +251,10 @@
               :layer="layer"
               :selected="slopes.includes(layer.title)"
               :outside="!appliesHere(layer)"
+              :opacity="slopesOpacity[layer.title]"
               title-context="Map slopes layer"
               @click="toggleSlope(layer.title)"
+              @update:opacity="slopesOpacity = { ...slopesOpacity, [layer.title]: $event }"
             />
           </div>
           <template v-if="showProtectionAreas && online">
@@ -251,6 +264,7 @@
               <layer-button
                 :layer="protectionAreasLayerButton"
                 :selected="protectionAreasVisible"
+                v-model:opacity="protectionAreasOpacity"
                 @click="protectionAreasVisible = !protectionAreasVisible"
               />
             </div>
@@ -274,6 +288,7 @@
               <layer-button
                 :layer="shadingButton"
                 :selected="shading"
+                v-model:opacity="shadingStrength"
                 title-context="Map layer"
                 @click="toggleShading"
               />
@@ -465,7 +480,7 @@
 <script setup lang="ts">
 // THE map of the site, on MapLibre: the documents of a page, the layers of the catalogue (map-layers.ts), and a 3D view
 // on the same map (terrain, tilted camera, the paragliding flights in the air).
-import type { Feature, FeatureCollection, Geometry, LineString, MultiLineString, Point, Position } from 'geojson';
+import type { Feature, FeatureCollection, Geometry, Point, Position } from 'geojson';
 import {
   type CameraOptions,
   type ExpressionSpecification,
@@ -501,6 +516,7 @@ import './map-controls.css';
 import BiodivInformation from './BiodivInformation.vue';
 import LayerButton from './LayerButton.vue';
 import MapDocumentSheet from './MapDocumentSheet.vue';
+import MapEditToolbar, { type MapEditAction } from './MapEditToolbar.vue';
 import SwissProtectionAreaInformation from './SwissProtectionAreaInformation.vue';
 import {
   DENSITY_FETCH_DEBOUNCE,
@@ -526,7 +542,7 @@ import {
 } from './map-3d-flight-layers';
 import { orthoLayerAt, orthoLayerOf, registerNoBlankProtocol } from './map-3d-layers';
 import { type Marker3d, markerElement } from './map-3d-markers';
-import { terrainSource } from './map-3d-terrain';
+import { sampleTerrain, terrainSource } from './map-3d-terrain';
 import { fetchStyle, prepareVectorMap, vectorMaps } from './map-3d-vector';
 import {
   type Diff,
@@ -576,6 +592,7 @@ import {
 } from './map-url-state';
 import type { Waypoint as CameraWaypoint } from './panorama-peaks';
 import { scrollPassthrough } from './scroll-passthrough';
+import { TrackEditor, type TrackEditorState } from './track-editor';
 import { trackTimeElement, trackTimePoints } from './track-times';
 
 import biodivSportsService from '@/js/apis/biodivsports-service';
@@ -588,6 +605,8 @@ import { emitMapTrackCursor } from '@/js/composables/map-track-cursor';
 import { viewMode } from '@/js/composables/view-mode';
 import debounce from '@/js/debounce';
 import bus from '@/js/event-bus';
+import { DEM_ZOOM } from '@/js/geo/elevation';
+import { distance, lineCoordinates } from '@/js/geo/geometry';
 import {
   type Extent,
   extentFromLonLat,
@@ -596,6 +615,7 @@ import {
   geometryToLonLat,
   toLonLat,
 } from '@/js/geo/projection';
+import type { EditGeometry } from '@/js/geo/track-edit/track-ops';
 import { positionError } from '@/js/geolocation';
 import { formatDistance } from '@/js/length-format';
 import { opensInNewTab } from '@/js/new-tab';
@@ -631,6 +651,17 @@ const TOUCH_HIT_TOLERANCE = 14;
 
 // a track of a GPS file dropped on the map, in degrees
 export type UserTrack = { id: string; color: string; geometry: Geometry };
+
+// a geometry edited on the map (track-editor.ts), in degrees: the point of a document, its lines or the rings of its
+// area; what can be changed. A new `key`: another geometry, its history starts again (else a new geometry given is a
+// step of its history: an import, a change of the form)
+export type MapEdit = {
+  geometry: EditGeometry;
+  pointEditable: boolean;
+  linesEditable: boolean;
+  color?: string;
+  key?: string | number;
+};
 
 // an area of BiodivSports
 type BiodivResult = {
@@ -769,9 +800,23 @@ const props = defineProps({
     type: Array as PropType<string[]>,
     default: () => [],
   },
+  // a geometry to edit on the map: the clicks edit it, they no longer open the documents
+  edit: {
+    type: Object as PropType<MapEdit | null>,
+    default: null,
+  },
+  // the edition has a Done button (edit-end)
+  editClosable: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 const emit = defineEmits([
+  // the geometry edited, changed (EditGeometry)
+  'edit',
+  // the Done button of the edition (editClosable)
+  'edit-end',
   'has-protection-area',
   'highlight-document',
   // the id of the GPS file track under the pointer, or null
@@ -971,38 +1016,13 @@ const viewExtent = shallowRef<Extent | null>(null);
 const viewCenter = shallowRef<[number, number] | null>(null);
 
 // $gettext('Shading', 'Map layer')
-const shadingButton = {
-  title: 'Shading',
-  image: 'shading.jpg',
-  get: (name: string) => (name === 'configurable' ? true : name === 'opacity' ? shadingStrength.value : undefined),
-  set: (name: string, value: number) => {
-    if (name === 'opacity') shadingStrength.value = value;
-  },
-};
+const shadingButton = { title: 'Shading', image: 'shading.jpg' };
 // the national maps drawn from their vector tiles in 3D (map-3d-vector.ts), where the 2D map shows their raster maps
 const vectorLayers = baseLayers.filter((layer) => layer.title in vectorMaps && !layer.in3d);
 const baseLayers3d = [...orthoLayers, ...vectorLayers, worldLayer];
 
-// the slope buttons, with their opacity slider
-const slopeButtons = mapSlopeLayers.map((layer) => ({
-  ...layer,
-  get: (name: string) =>
-    name === 'configurable' ? true : name === 'opacity' ? slopesOpacity.value[layer.title] : undefined,
-  set: (name: string, value: number) => {
-    if (name === 'opacity') slopesOpacity.value = { ...slopesOpacity.value, [layer.title]: value };
-  },
-}));
-
-// the button of the protection areas, with the opacity of their layers
-const protectionAreasLayerButton = {
-  title: 'Fauna protection areas',
-  image: 'fauna.jpg',
-  get: (name: string) =>
-    name === 'configurable' ? true : name === 'opacity' ? protectionAreasOpacity.value : undefined,
-  set: (name: string, value: number) => {
-    if (name === 'opacity') protectionAreasOpacity.value = value;
-  },
-};
+// the button of the protection areas
+const protectionAreasLayerButton = { title: 'Fauna protection areas', image: 'fauna.jpg' };
 
 const intersects = (a: Extent, b: Extent) => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
 // the layers with tiles in the view
@@ -1147,11 +1167,9 @@ async function drawTrackTimes() {
   removeTrackTimes();
   if (!outing) return;
   const created = map;
-  let lines: number[][][] = [];
+  let lines: number[][][];
   try {
-    const { type, coordinates } = JSON.parse(outing.geometry!.geom_detail!) as { type: string; coordinates: unknown };
-    if (type === 'LineString') lines = [coordinates as number[][]];
-    else if (type === 'MultiLineString') lines = coordinates as number[][][];
+    lines = lineCoordinates(JSON.parse(outing.geometry!.geom_detail!) as Geometry);
   } catch {
     return;
   }
@@ -1292,6 +1310,14 @@ const extend = (a: Extent, b: Extent): Extent => [
 ];
 const EMPTY: Extent = [Infinity, Infinity, -Infinity, -Infinity];
 
+// the geometry edited, in longitude, latitude: the map fits it with the documents
+function editExtent(): Extent {
+  const geometry = props.edit?.geometry;
+  if (!geometry) return EMPTY;
+  const positions = [...(geometry.point ? [geometry.point] : []), ...geometry.lines.flat()];
+  return positions.reduce<Extent>((acc, [x, y]) => extend(acc, [x, y, x, y]), EMPTY);
+}
+
 // the map was shown before the documents of a search: it fits them when they come, if the search is still the same
 let fitOnFirstDocuments = false;
 // a peak of the panorama shown on the map (showFromPanorama)
@@ -1328,7 +1354,7 @@ async function fitMapToDocuments(force?: boolean) {
   let extent = features
     .filter((feature) => feature.group !== 'images')
     .map((feature) => geometryExtent(feature.geometry))
-    .reduce(extend, EMPTY);
+    .reduce(extend, editExtent());
   extent = isFiniteExtent(extent) ? extentFromLonLat(extent) : EMPTY;
 
   if (!isFiniteExtent(extent)) {
@@ -1526,7 +1552,7 @@ function showLayers() {
 
 // offline, the slopes downloaded only
 const shownSlopeButtons = computed(() =>
-  online.value ? slopeButtons : slopeButtons.filter((layer) => downloadedLayers.value.has(layer.title))
+  online.value ? mapSlopeLayers : mapSlopeLayers.filter((layer) => downloadedLayers.value.has(layer.title))
 );
 
 // a flat vector map has no relief drawn: our shading goes on with it, and off when it was put on for it alone
@@ -1980,7 +2006,7 @@ function onMiddleMouseDown(event: MouseEvent) {
 }
 
 function onAuxClick(event: MouseEvent) {
-  if (event.button !== 1 || is3d.value || !map || !(event.target instanceof HTMLCanvasElement)) return;
+  if (event.button !== 1 || is3d.value || editor || !map || !(event.target instanceof HTMLCanvasElement)) return;
   const rect = event.target.getBoundingClientRect();
   const { document } = pickAt({ x: event.clientX - rect.left, y: event.clientY - rect.top }, HIT_TOLERANCE);
   if (document && isNavigable(document as C2cDocument)) {
@@ -1990,7 +2016,8 @@ function onAuxClick(event: MouseEvent) {
 }
 
 function onClick(event: MapMouseEvent) {
-  if (is3d.value) return;
+  // the editor has the clicks
+  if (is3d.value || editor) return;
   // a lookup of the most recent documents, still running, is for an older click
   recentRequest?.abort();
   closeSheet();
@@ -2116,6 +2143,117 @@ function drawUserTracks() {
       properties: { id: track.id, color: track.color, highlighted: props.highlightedUserTracks.includes(track.id) },
     })),
   });
+}
+
+// --- the edition of a geometry (the edit prop, track-editor.ts) ---
+
+// not reactive, as the map
+let editor: TrackEditor | null = null;
+const editorState = shallowRef<TrackEditorState | null>(null);
+// the geometry given first (for a key): the reset button goes back to it
+const initialEditGeometry = shallowRef<EditGeometry | null>(null);
+let editKey: unknown = undefined;
+
+// the elevations of the positions drawn or moved, from the terrain model (online only: the tiles are not downloaded)
+async function editElevations(lngLats: [number, number][]): Promise<ArrayLike<number>> {
+  if (!online.value) return lngLats.map(() => NaN);
+  return sampleTerrain(lngLats, DEM_ZOOM);
+}
+
+function updateEditor() {
+  const edit = props.edit;
+  if (!map) return;
+  if (!edit) {
+    editor?.destroy();
+    editor = null;
+    editorState.value = null;
+    initialEditGeometry.value = null;
+    editKey = undefined;
+    return;
+  }
+  const options = { pointEditable: edit.pointEditable, linesEditable: edit.linesEditable, color: edit.color };
+  if (!editor) {
+    editor = new TrackEditor(map, {
+      ...options,
+      elevations: editElevations,
+      onChange: (geometry) => emit('edit', geometry),
+      onState: (state) => (editorState.value = state),
+      texts: {
+        insert: $gettext('Insert points after this one'),
+        tooManyPositions: $gettext('Too many points: select a shorter part, or use a wider spacing'),
+      },
+      onNotice: (message) => notify(message, 'is-warning'),
+    });
+    editor.setPaused(is3d.value);
+  } else {
+    editor.setOptions(options);
+  }
+  // the page gives back the geometry the editor gave: nothing new
+  const sameGeometry = editKey === edit.key && initialEditGeometry.value !== null;
+  if (sameGeometry && edit.geometry === editor.getGeometry()) return;
+  if (!sameGeometry) {
+    editKey = edit.key;
+    initialEditGeometry.value = edit.geometry;
+  }
+  editor.setGeometry(edit.geometry, { undoable: sameGeometry });
+}
+
+function onEditAction(action: MapEditAction) {
+  const state = editorState.value;
+  if (!editor || !state) return;
+  switch (action) {
+    case 'draw':
+      editor.setDrawing(!state.drawing);
+      break;
+    case 'rectangle':
+      editor.setRectangleMode(!state.rectangle);
+      break;
+    case 'undo':
+      editor.undo();
+      break;
+    case 'redo':
+      editor.redo();
+      break;
+    case 'new-line':
+      editor.newLine();
+      break;
+    case 'simplify':
+      editor.simplifySelection();
+      break;
+    case 'densify':
+      editor.densifySelection();
+      break;
+    case 'merge':
+      editor.mergeLines();
+      break;
+    case 'remove-times':
+      editor.removeTimes();
+      break;
+    case 'touch':
+      editor.setTouchMode(!state.touch);
+      break;
+    case 'reset':
+      if (initialEditGeometry.value) {
+        editor.setGeometry(initialEditGeometry.value, { undoable: true });
+        emit('edit', initialEditGeometry.value);
+      }
+      break;
+    case 'clear':
+      editor.clear();
+      break;
+    case 'done':
+      emit('edit-end');
+      break;
+    case 'insert':
+      editor.toggleInserting();
+      break;
+    case 'split':
+      editor.splitSelection();
+      break;
+    case 'delete':
+      editor.deleteSelection();
+      break;
+  }
 }
 
 // the routes and outings drawn by each overlay, for the page to list them
@@ -2465,15 +2603,6 @@ function onPosition({ coords }: GeolocationPosition) {
   else drawPositionLine();
 }
 
-// metres between two points (haversine): a line of a few kilometres, the sphere is close enough
-function distanceBetween([lng1, lat1]: [number, number], [lng2, lat2]: [number, number]) {
-  const radians = Math.PI / 180;
-  const a =
-    Math.sin(((lat2 - lat1) * radians) / 2) ** 2 +
-    Math.cos(lat1 * radians) * Math.cos(lat2 * radians) * Math.sin(((lng2 - lng1) * radians) / 2) ** 2;
-  return 2 * 6371008.8 * Math.asin(Math.sqrt(a));
-}
-
 function drawPositionLine() {
   if (!map || !lastPosition || followingPosition.value !== 'moved') {
     positionLine.value = null;
@@ -2517,7 +2646,7 @@ function drawPositionLine() {
           angle,
           labelX: label.x,
           labelY: label.y,
-          distance: formatDistance(distanceBetween([lng, lat], position), $language.current),
+          distance: formatDistance(distance([lng, lat], position), $language.current),
         };
 }
 
@@ -3285,14 +3414,9 @@ const cameraPosition = shallowRef<[number, number] | null>(null);
 const cameraLines = computed<[number, number][][]>(() => {
   const geom = cameraRoute.value ? props.documents?.[0]?.geometry?.geom_detail : null;
   if (!geom) return [];
-  const geometry = geometryToLonLat(JSON.parse(geom) as Geometry);
-  const lines =
-    geometry.type === 'LineString'
-      ? [geometry.coordinates]
-      : geometry.type === 'MultiLineString'
-        ? geometry.coordinates
-        : [];
-  return lines.map((line) => line.map(([lon, lat]): [number, number] => [lon, lat]));
+  return lineCoordinates(geometryToLonLat(JSON.parse(geom) as Geometry)).map((line) =>
+    line.map(([lon, lat]): [number, number] => [lon, lat])
+  );
 });
 
 // the waypoints of the route (its summits, passes, huts, accesses), or of the routes of an outing, each once: marked
@@ -3411,8 +3535,8 @@ async function startFlyover() {
   // over the ground as it is, whatever map the 3D view showed: the orthophoto of the country of the outing (its areas:
   // the boxes of the countries overlap, Chamonix is in that of Switzerland), else of the place of its track, else the
   // world one
-  const geometry = line.geometry as LineString | MultiLineString;
-  const points = geometry.type === 'LineString' ? geometry.coordinates : geometry.coordinates.flat();
+  const parts = lineCoordinates(line.geometry);
+  const points = parts.flat();
   const country = documentsCountry();
   base3d.value = (
     (country && nationalOrthoLayers.find((layer) => layer.country === country)) ||
@@ -3435,7 +3559,7 @@ async function startFlyover() {
   }
   flyoverLoading.value = false;
   flyoverWindow.value = !inFullscreen && !from.fullscreen;
-  flyoverParts.value = geometry.type === 'LineString' ? [geometry.coordinates] : geometry.coordinates;
+  flyoverParts.value = parts;
   flyover.value = true;
   showLayers();
 }
@@ -3695,6 +3819,13 @@ watch([() => props.userTracks, () => props.highlightedUserTracks], () => void lo
 });
 
 watch(
+  () => props.edit,
+  () => void loaded.then(updateEditor)
+);
+// at once: the editor must be paused before the camera moves in 3D
+watch(is3d, (value) => editor?.setPaused(value), { flush: 'sync' });
+
+watch(
   () => props.highlightedDocument,
   (document) => setHoveredKey(document ? documentKey(document) : null)
 );
@@ -3732,6 +3863,7 @@ onMounted(() => {
   created.on('load', () => {
     showLayers();
     drawUserTracks();
+    updateEditor();
     loadProtectionAreas();
     // the overlays asked for by the URL
     updateDensityOverlays();
@@ -3823,6 +3955,8 @@ onBeforeUnmount(() => {
   stopFollowingPosition();
   flightLayers?.remove();
   flightLayers = null;
+  editor?.destroy();
+  editor = null;
   map?.remove();
   map = null;
 });

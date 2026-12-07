@@ -1,5 +1,5 @@
 // The layers of the maps, as data: the 2D and 3D views and the Yeti portal build their layers from these entries
-// (map-layers-ol.ts for OpenLayers, rasterSource() for MapLibre). Web Mercator tiles only, given by URL templates:
+// (rasterSource() for MapLibre, map-layers-ol.ts for the OpenLayers map of Yeti). Web Mercator tiles only, given by URL templates:
 // {z}/{x}/{y} for XYZ and WMTS, {bbox-epsg-3857} for WMS.
 import type { RasterSourceSpecification } from 'maplibre-gl';
 

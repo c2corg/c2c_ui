@@ -2,7 +2,7 @@
 // (distance, elevation, track slope, speeds, time with and without the pauses), and its key figures.
 //
 // The model of the profile is ported from the profile of eslope (https://github.com/eslopemap/eslopemap.github.io,
-// app/js/profile.js, `computeProfile`, and `smoothArray`, `haversineKm` of app/js/utils.js; ISC license): the series
+// app/js/profile.js, `computeProfile`, and `smoothArray` of app/js/utils.js; ISC license): the series
 // computed segment by segment, the cumulative time without the pauses, the smoothing of the noisy series and the
 // clamping of their outliers (`clampTo90th`).
 // One change: eslope takes a pause for each gap of more than 5 minutes between two points. The tracks of camptocamp
@@ -13,6 +13,7 @@
 // Nor does it rise or fall by more than PAUSE_HEIGHT: on a climbing route the track barely moves on the map while it
 // goes up the face, a few metres every few minutes, and this is not a pause.
 
+import { distance, EARTH_RADIUS } from '@/js/geo/geometry';
 import { toLonLat } from '@/js/geo/projection';
 
 /** A pause lasts this long at least (seconds) */
@@ -25,8 +26,6 @@ export const PAUSE_HEIGHT = 15;
 export const ELEVATION_THRESHOLD = 10;
 /** The noisy series (slopes, speeds) are averaged over this many points on each side */
 export const SMOOTHING_RADIUS = 2;
-
-const EARTH_RADIUS = 6371008.8;
 
 export type Pause = {
   /** The index of the point where the pause starts, and of the one where the track goes on */
@@ -78,15 +77,6 @@ export type KeyFigures = {
   descentRate: number | null;
 };
 
-/** The distance between two [lon, lat] (km) */
-export function haversineKm(a: number[], b: number[]): number {
-  const rad = Math.PI / 180;
-  const dLat = (b[1] - a[1]) * rad;
-  const dLon = (b[0] - a[0]) * rad;
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[1] * rad) * Math.cos(b[1] * rad) * Math.sin(dLon / 2) ** 2;
-  return (EARTH_RADIUS / 1000) * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
-}
-
 /** The mean of each value and its `radius` neighbours on each side, missing values left out */
 export function smoothArray(data: (number | null)[], radius: number): (number | null)[] {
   if (radius < 1) return data;
@@ -119,7 +109,7 @@ export const MOVING_SPEED = 1;
 
 function isMoving(positions: number[][], times: number[], i: number) {
   const dt = times[i + 1] - times[i];
-  return dt > 0 && haversineKm(positions[i], positions[i + 1]) / (dt / 3600) >= MOVING_SPEED;
+  return dt > 0 && distance(positions[i], positions[i + 1]) / 1000 / (dt / 3600) >= MOVING_SPEED;
 }
 
 /**
@@ -139,7 +129,7 @@ export function detectPauses(
     const [ea, eb] = [elevations[a] ?? null, elevations[b] ?? null];
     return ea === null || eb === null || Math.abs(eb - ea) <= height;
   };
-  const near = (a: number, b: number) => haversineKm(positions[a], positions[b]) * 1000 <= radius && level(a, b);
+  const near = (a: number, b: number) => distance(positions[a], positions[b]) <= radius && level(a, b);
   // the last point from `from` on whose elevation, and all those before it, stay within `height` of point a
   const levelUntil = (a: number, from: number, to: number) => {
     let k = from;
@@ -178,11 +168,35 @@ export function detectPauses(
   return pauses;
 }
 
+/** Above the highest summit: not an elevation (the time of a tracker point without elevation, read as one) */
+export const MAX_ELEVATION = 9000;
+
+/**
+ * The elevation of a position (metres), or null: none, 0 (what a GPS gives for a point without one) or beyond
+ * MAX_ELEVATION
+ */
+export function elevationOf(coord: number[]): number | null {
+  const z = coord[2];
+  return typeof z === 'number' && Number.isFinite(z) && z !== 0 && Math.abs(z) < MAX_ELEVATION ? z : null;
+}
+
+export type ProfileOptions = {
+  /**
+   * The pauses are looked for (by default). Without them, the moving time and the speeds are those of a track that
+   * never stops: for the figures that do not need them (the distance, the climbs and descents, the total time)
+   */
+  pauses?: boolean;
+};
+
 /**
  * The profile of the lines of a track (one for a LineString, several for a MultiLineString), in EPSG:3857 ([x, y,
  * elevation?, time in seconds?])
  */
-export function computeProfile(lines: number[][][], smoothingRadius = SMOOTHING_RADIUS): TrackProfile {
+export function computeProfile(
+  lines: number[][][],
+  smoothingRadius = SMOOTHING_RADIUS,
+  { pauses: withPauses = true }: ProfileOptions = {}
+): TrackProfile {
   const coords = lines.filter((line) => line.length).flat();
   // the first point of each line but the first one: the distance from the previous point was not recorded
   const lineStarts = new Set<number>();
@@ -194,11 +208,11 @@ export function computeProfile(lines: number[][][], smoothingRadius = SMOOTHING_
 
   const n = coords.length;
   const positions = coords.map((coord) => toLonLat([coord[0], coord[1]]) as [number, number]);
-  const elevations = coords.map((coord) => (typeof coord[2] === 'number' ? coord[2] : null));
+  const elevations = coords.map((coord) => elevationOf(coord));
   const hasTime = n > 1 && coords.every((coord) => coord.length > 3 && coord[3] > 0) && coords[n - 1][3] > coords[0][3];
   const times = coords.map((coord) => (hasTime ? coord[3] : null));
 
-  const pauses = hasTime ? detectPauses(positions, times as number[], elevations) : [];
+  const pauses = hasTime && withPauses ? detectPauses(positions, times as number[], elevations) : [];
   // the segments (to point i) in a pause
   const paused = new Array<boolean>(n).fill(false);
   for (const pause of pauses) {
@@ -213,7 +227,7 @@ export function computeProfile(lines: number[][][], smoothingRadius = SMOOTHING_
   const cumulativeMovingTime = [0];
 
   for (let i = 1; i < n; i++) {
-    const segment = lineStarts.has(i) ? 0 : haversineKm(positions[i - 1], positions[i]);
+    const segment = lineStarts.has(i) ? 0 : distance(positions[i - 1], positions[i]) / 1000;
     distances.push(distances[i - 1] + segment);
 
     const [e0, e1] = [elevations[i - 1], elevations[i]];
