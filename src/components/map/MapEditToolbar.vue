@@ -4,6 +4,15 @@
   <div class="map-edit-toolbar" role="toolbar" :aria-label="$gettext('Edit the geometry')" @click.stop @dblclick.stop>
     <div class="ol-control map-edit-rail">
       <button
+        type="button"
+        :class="{ 'is-active': help }"
+        :aria-expanded="help"
+        :title="$gettext('Help')"
+        @click="help = !help"
+      >
+        <fa-icon icon="question-circle" />
+      </button>
+      <button
         v-if="linesEditable"
         type="button"
         :class="{ 'is-active': state.drawing }"
@@ -161,12 +170,15 @@
     </div>
 
     <div v-if="hint" class="map-edit-hint" role="status">{{ hint }}</div>
+
+    <map-edit-help v-if="help" :touch="state.touch" @close="help = false" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, type PropType } from 'vue';
+import { computed, ref, watch, type PropType } from 'vue';
 
+import MapEditHelp from './MapEditHelp.vue';
 import type { TrackEditorState } from './track-editor';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
@@ -204,6 +216,18 @@ defineEmits<{ action: [action: MapEditAction] }>();
 const { $gettext, $language } = useGlobalProperties();
 
 const more = ref(false);
+const help = ref(false);
+
+// the help opens by itself after the first point ever drawn
+const HELP_SEEN = 'MapEditHelp.seen';
+watch(
+  () => props.state.canUndo,
+  (canUndo) => {
+    if (!canUndo || localStorage.getItem(HELP_SEEN)) return;
+    localStorage.setItem(HELP_SEEN, '1');
+    help.value = true;
+  }
+);
 
 // the rail buttons act on the selection when there is one
 const selectionTitle = (title: string) =>
@@ -221,7 +245,8 @@ const hint = computed(() => {
   if (state.rectangle) return $gettext('Drag a rectangle over the points to select');
   if (state.moving) return $gettext('Pan the map to move the point, tap it again to stop');
   if (props.pointEditable && state.empty) return $gettext('Click on the map to place the point');
-  if (state.drawing && state.touch) return $gettext('Tap to add a point at the centre');
+  if (state.drawing && state.touch) return $gettext('Tap anywhere to add a point at the ✛ cross');
+  if (state.drawing && state.empty) return $gettext('Click on the map to add the first point');
   if (state.drawing) return $gettext('Click to add a point, double-click to stop drawing');
   return null;
 });
