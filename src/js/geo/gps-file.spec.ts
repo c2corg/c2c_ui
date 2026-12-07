@@ -118,6 +118,44 @@ describe('readGpsFile', () => {
     ]);
   });
 
+  it('skips the geometry collections and polygons of a GeoJSON file, and a name that is not a text', () => {
+    const line = {
+      type: 'LineString',
+      coordinates: [
+        [6, 45],
+        [6.01, 45.01],
+      ],
+    };
+    const file = readGpsFile(
+      'mixed.geojson',
+      JSON.stringify({
+        type: 'FeatureCollection',
+        features: [
+          { type: 'Feature', properties: {}, geometry: { type: 'GeometryCollection', geometries: [line] } },
+          {
+            type: 'Feature',
+            properties: {},
+            geometry: {
+              type: 'Polygon',
+              coordinates: [
+                [
+                  [6, 45],
+                  [6.1, 45],
+                  [6, 45.1],
+                  [6, 45],
+                ],
+              ],
+            },
+          },
+          { type: 'Feature', properties: { name: 123 }, geometry: line },
+        ],
+      })
+    )!;
+
+    expect(file.tracks).toHaveLength(1);
+    expect(file.tracks[0].name).toBe('mixed (3)');
+  });
+
   it('gives null for a file without tracks nor waypoints', () => {
     expect(readGpsFile('empty.gpx', gpx(''))).toBeNull();
     expect(readGpsFile('notes.txt', 'hello')).toBeNull();
@@ -138,6 +176,9 @@ describe('the tracks of the GPS files', () => {
       )
     ).toEqual([5.9, 45, 6.1, 45.2]);
     expect(lonLatExtent([])).toBeNull();
+    // more points than a function call takes arguments
+    const long = Array.from({ length: 300000 }, (_, i) => [6 + i / 1e6, 45]);
+    expect(lonLatExtent([track(long)])).toEqual([6, 45, 6 + 299999 / 1e6, 45]);
   });
 
   it('merges tracks in the order of their start times', () => {

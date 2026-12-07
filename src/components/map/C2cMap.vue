@@ -763,10 +763,10 @@ const props = defineProps({
     type: Array as PropType<UserTrack[] | null>,
     default: null,
   },
-  // the id of the one of them drawn thicker
-  highlightedUserTrack: {
-    type: String as PropType<string | null>,
-    default: null,
+  // the ids of those drawn thicker: the one hovered, the ones selected
+  highlightedUserTracks: {
+    type: Array as PropType<string[]>,
+    default: () => [],
   },
 });
 
@@ -2112,7 +2112,7 @@ function drawUserTracks() {
     features: (props.userTracks ?? []).map((track) => ({
       type: 'Feature',
       geometry: track.geometry,
-      properties: { id: track.id, color: track.color, highlighted: track.id === props.highlightedUserTrack },
+      properties: { id: track.id, color: track.color, highlighted: props.highlightedUserTracks.includes(track.id) },
     })),
   });
 }
@@ -3688,7 +3688,7 @@ watch(
   () => updateDensityOverlay('route')
 );
 
-watch([() => props.userTracks, () => props.highlightedUserTrack], () => void loaded.then(drawUserTracks), {
+watch([() => props.userTracks, () => props.highlightedUserTracks], () => void loaded.then(drawUserTracks), {
   deep: true,
 });
 

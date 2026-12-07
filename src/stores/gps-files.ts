@@ -1,65 +1,101 @@
 // The GPS files dropped on the map of /map, kept on this device (IndexedDB) from one visit to the next: they never
 // leave the browser. Without IndexedDB (storage blocked), they last as long as the page.
-import { get, set } from 'idb-keyval';
+//
+// One entry per file (GPS_FILE_KEY + its id): a change writes or deletes the entries of the files it changes, never
+// the others. So a change made before the stored files are read, or when they could not be read, or in another tab of
+// the map, does not replace files this page has not read: a file added in another tab shows here on the next visit.
+import { del, getMany, keys, set } from 'idb-keyval';
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 
 import { type GpsFile, type GpsTrack, mergeTracks } from '@/js/geo/gps-file';
 
-export const GPS_FILES_KEY = 'c2c.map.gps-files';
+export const GPS_FILE_KEY = 'c2c.map.gps-file:';
+
+// a plain copy: IndexedDB does not take the proxies of Vue
+const plain = (file: GpsFile): GpsFile => JSON.parse(JSON.stringify(file));
 
 export const useGpsFilesStore = defineStore('gps-files', () => {
   const files = ref<GpsFile[]>([]);
+  // the stored files could not be read: the page says so (they are still stored)
+  const loadFailed = ref(false);
   let loading: Promise<void> | null = null;
 
   function load() {
-    loading ??= get<GpsFile[]>(GPS_FILES_KEY)
-      .then((stored) => {
-        // a file dropped while they were read comes after them
-        if (Array.isArray(stored)) files.value = [...stored, ...files.value];
-      })
-      .catch(() => undefined);
+    loading ??= (async () => {
+      try {
+        const ids = (await keys()).filter((key): key is string => String(key).startsWith(GPS_FILE_KEY));
+        const stored = (await getMany<GpsFile | undefined>(ids)).filter((file): file is GpsFile => !!file?.id);
+        // a file dropped while they were read is already there
+        const shown = new Set(files.value.map((file) => file.id));
+        files.value = [...stored.filter((file) => !shown.has(file.id)), ...files.value].sort(
+          (a, b) => a.added - b.added
+        );
+      } catch {
+        loadFailed.value = true;
+      }
+    })();
     return loading;
   }
 
-  // a plain copy: IndexedDB does not take the proxies of Vue
-  const save = () => set(GPS_FILES_KEY, JSON.parse(JSON.stringify(files.value))).catch(() => undefined);
+  // the storage failing (blocked, full) leaves the files on the page
+  const write = (file: GpsFile) => set(GPS_FILE_KEY + file.id, plain(file)).catch(() => undefined);
+  const erase = (fileId: string) => del(GPS_FILE_KEY + fileId).catch(() => undefined);
+
+  // a file left without anything is gone
+  function saveOrDrop(file: GpsFile) {
+    if (file.tracks.length || file.waypoints.length) {
+      void write(file);
+    } else {
+      files.value = files.value.filter((other) => other.id !== file.id);
+      void erase(file.id);
+    }
+  }
+
+  const fileOf = (trackId: string) => files.value.find((file) => file.tracks.some((track) => track.id === trackId));
 
   function add(file: GpsFile) {
     files.value.push(file);
-    void save();
+    void write(file);
   }
 
   function remove(fileId: string) {
     files.value = files.value.filter((file) => file.id !== fileId);
-    void save();
+    void erase(fileId);
   }
 
   function removeTrack(trackId: string) {
-    for (const file of files.value) file.tracks = file.tracks.filter((track) => track.id !== trackId);
-    // a file left without anything is gone too
-    files.value = files.value.filter((file) => file.tracks.length || file.waypoints.length);
-    void save();
+    const file = fileOf(trackId);
+    if (!file) return;
+    file.tracks = file.tracks.filter((track) => track.id !== trackId);
+    saveOrDrop(file);
   }
 
-  function update(change: () => void) {
+  /** A change of a file (its visibility, the colour of one of its tracks...), then saved */
+  function update(file: GpsFile, change: () => void) {
     change();
-    void save();
+    void write(file);
   }
 
   /** The tracks given, merged in one, in the file of the first one, in place of the first one */
   function merge(tracks: GpsTrack[]) {
     if (tracks.length < 2) return null;
+    const target = fileOf(tracks[0].id);
+    if (!target) return null;
     const merged = mergeTracks(tracks, tracks.map((track) => track.name).join(' + '));
     const ids = new Set(tracks.map((track) => track.id));
-    const target = files.value.find((file) => file.tracks.some((track) => track.id === tracks[0].id))!;
-    const index = target.tracks.findIndex((track) => track.id === tracks[0].id);
-    target.tracks.splice(index, 0, merged);
-    for (const file of files.value) file.tracks = file.tracks.filter((track) => !ids.has(track.id));
-    files.value = files.value.filter((file) => file.tracks.length || file.waypoints.length);
-    void save();
+    const changed = new Set(tracks.map((track) => fileOf(track.id)).filter((file): file is GpsFile => !!file));
+    target.tracks.splice(
+      target.tracks.findIndex((track) => track.id === tracks[0].id),
+      0,
+      merged
+    );
+    for (const file of changed) {
+      file.tracks = file.tracks.filter((track) => !ids.has(track.id));
+      saveOrDrop(file);
+    }
     return merged;
   }
 
-  return { files, load, add, remove, removeTrack, update, merge };
+  return { files, loadFailed, load, add, remove, removeTrack, update, merge };
 });

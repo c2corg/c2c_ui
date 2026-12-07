@@ -54,9 +54,13 @@ export function readGpsFile(fileName: string, content: string | ArrayBuffer): Gp
     features.forEach((feature, index) => {
       const geometry = feature.getGeometry() as SimpleGeometry | undefined;
       if (!geometry) return;
-      const layout = geometry.getLayout();
-      const name = (feature.get('name') as string | undefined)?.trim() || '';
       const type = geometry.getType();
+      // the points and lines, not the polygons nor the collections (which have no layout)
+      if (type !== 'Point' && type !== 'LineString' && type !== 'MultiLineString') return;
+      const layout = geometry.getLayout();
+      // a GeoJSON property can be anything: a number, an object...
+      const rawName: unknown = feature.get('name');
+      const name = typeof rawName === 'string' ? rawName.trim() : '';
       if (type === 'Point') {
         waypoints.push({ name, coordinates: position(geometry.getCoordinates() as number[], layout) });
       } else if (type === 'LineString' || type === 'MultiLineString') {

@@ -1,11 +1,18 @@
 import 'fake-indexeddb/auto';
-import { clear, get } from 'idb-keyval';
+import { clear, get, set } from 'idb-keyval';
 import { createPinia, setActivePinia } from 'pinia';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { GPS_FILES_KEY, useGpsFilesStore } from './gps-files';
+import { GPS_FILE_KEY, useGpsFilesStore } from './gps-files';
 
 import type { GpsFile, GpsTrack } from '@/js/geo/gps-file';
+
+// the real store of fake-indexeddb, whose listing of the keys can fail, as with a blocked storage
+const storage = vi.hoisted(() => ({ fail: false }));
+vi.mock('idb-keyval', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('idb-keyval')>();
+  return { ...actual, keys: () => (storage.fail ? Promise.reject(new Error('blocked')) : actual.keys()) };
+});
 
 const track = (id: string, start: number): GpsTrack => ({
   id,
@@ -45,12 +52,51 @@ describe('the GPS files store', () => {
     store.add(file('f', [track('a', 1000)]));
     await settled();
 
-    expect(((await get(GPS_FILES_KEY)) as GpsFile[]).map((f) => f.id)).toEqual(['f']);
+    expect(((await get(GPS_FILE_KEY + 'f')) as GpsFile).id).toBe('f');
 
     setActivePinia(createPinia());
     const other = useGpsFilesStore();
     await other.load();
     expect(other.files.map((f) => f.id)).toEqual(['f']);
+  });
+
+  it('keeps the stored files when one is added before they are read, or by another tab', async () => {
+    await set(GPS_FILE_KEY + 'old', { ...file('old', [track('a', 1000)]), added: 1 });
+    const store = useGpsFilesStore();
+    // added before the stored files are read
+    store.add({ ...file('new', [track('b', 2000)]), added: 2 });
+    // and by another tab, which this one has not read
+    await set(GPS_FILE_KEY + 'other', { ...file('other', [track('c', 3000)]), added: 3 });
+    await store.load();
+    store.remove('new');
+    await settled();
+
+    setActivePinia(createPinia());
+    const next = useGpsFilesStore();
+    await next.load();
+    expect(next.files.map((f) => f.id)).toEqual(['old', 'other']);
+  });
+
+  it('says when the stored files cannot be read, and does not erase them', async () => {
+    await set(GPS_FILE_KEY + 'old', file('old', [track('a', 1000)]));
+    storage.fail = true;
+    const store = useGpsFilesStore();
+    await store.load();
+    storage.fail = false;
+    store.add(file('new', [track('b', 2000)]));
+    await settled();
+
+    expect(store.loadFailed).toBe(true);
+    expect(((await get(GPS_FILE_KEY + 'old')) as GpsFile).id).toBe('old');
+  });
+
+  it('saves a change of a file', async () => {
+    const store = useGpsFilesStore();
+    store.add(file('f', [track('a', 1000)]));
+    store.update(store.files[0], () => (store.files[0].tracks[0].color = '#000000'));
+    await settled();
+
+    expect(((await get(GPS_FILE_KEY + 'f')) as GpsFile).tracks[0].color).toBe('#000000');
   });
 
   it('removes a track, and its file once empty', async () => {
@@ -76,5 +122,17 @@ describe('the GPS files store', () => {
     expect(store.files[0].tracks.map((t) => t.id)).toEqual(['a', merged.id]);
     // in the order of their times: c first
     expect(merged.geometry.coordinates).toEqual([c.geometry.coordinates, b.geometry.coordinates]);
+  });
+
+  it('stores the merge: the file of the merged track, and none for the file left empty', async () => {
+    const store = useGpsFilesStore();
+    const [a, b] = [track('a', 1000), track('b', 2000)];
+    store.add(file('f', [a]));
+    store.add(file('g', [b]));
+    store.merge([a, b]);
+    await settled();
+
+    expect(((await get(GPS_FILE_KEY + 'f')) as GpsFile).tracks).toHaveLength(1);
+    expect(await get(GPS_FILE_KEY + 'g')).toBeUndefined();
   });
 });

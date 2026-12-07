@@ -17,7 +17,7 @@
         :documents="waypoints"
         :highlighted-document="highlightedWaypoint"
         :user-tracks="userTracks"
-        :highlighted-user-track="highlightedUserTrack"
+        :highlighted-user-tracks="highlightedUserTracks"
         :tracks-filters="overlayFilters.outing"
         :routes-filters="overlayFilters.route"
         sync-url
@@ -144,6 +144,10 @@ const panelEl = useTemplateRef<{ importFiles(files: FileList | File[]): Promise<
 const gpsFiles = useGpsFilesStore();
 const highlightedUserTrack = ref<string | null>(null);
 const selectedTracks = ref<string[]>([]);
+// drawn thicker on the map: the track hovered (on the map or in the panel), and the ones selected
+const highlightedUserTracks = computed(() =>
+  highlightedUserTrack.value ? [...selectedTracks.value, highlightedUserTrack.value] : selectedTracks.value
+);
 const overlayTracks = ref<DensityTrack[]>([]);
 
 // the visible tracks of the visible files, the one selected drawn thicker too

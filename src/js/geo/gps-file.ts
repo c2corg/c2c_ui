@@ -55,7 +55,10 @@ export function lonLatExtent(tracks: Pick<GpsTrack, 'geometry'>[], waypoints: Gp
   if (!positions.length) return null;
   const lons = positions.map((p) => p[0]);
   const lats = positions.map((p) => p[1]);
-  return [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)];
+  // not Math.min(...lons): a long track has more points than a call takes arguments
+  const minOf = (values: number[]) => values.reduce((a, b) => Math.min(a, b));
+  const maxOf = (values: number[]) => values.reduce((a, b) => Math.max(a, b));
+  return [minOf(lons), minOf(lats), maxOf(lons), maxOf(lats)];
 }
 
 /** Several tracks merged in one, their segments one after the other: the order of their start times when all have one */

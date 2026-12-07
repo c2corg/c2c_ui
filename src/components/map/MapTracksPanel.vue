@@ -18,6 +18,9 @@
       <!-- the GPS files: file, then its tracks -->
       <section class="panel-section">
         <h3 class="panel-section-title">{{ $gettext('My tracks') }}</h3>
+        <p v-if="gpsFiles.loadFailed" class="panel-hint">
+          {{ $gettext('The tracks kept in this browser could not be read') }}
+        </p>
         <p v-if="!files.length" class="panel-hint">{{ importTitle }}</p>
         <ul class="panel-tree">
           <li v-for="file of files" :key="file.id">
@@ -34,7 +37,7 @@
                 type="checkbox"
                 :checked="file.visible"
                 :aria-label="$gettext('Visible on the map')"
-                @change="gpsFiles.update(() => (file.visible = !file.visible))"
+                @change="gpsFiles.update(file, () => (file.visible = !file.visible))"
               />
               <span class="panel-name" :title="file.name">{{ file.name }}</span>
               <button type="button" class="panel-icon-button" :title="$gettext('Zoom to')" @click="fitFile(file)">
@@ -72,7 +75,7 @@
                   :checked="track.visible"
                   :aria-label="$gettext('Visible on the map')"
                   @click.stop
-                  @change="gpsFiles.update(() => (track.visible = !track.visible))"
+                  @change="gpsFiles.update(file, () => (track.visible = !track.visible))"
                 />
                 <input
                   type="color"
@@ -80,12 +83,22 @@
                   :value="track.color"
                   :aria-label="$gettext('Colour')"
                   @click.stop
-                  @change="gpsFiles.update(() => (track.color = ($event.target as HTMLInputElement).value))"
+                  @change="gpsFiles.update(file, () => (track.color = ($event.target as HTMLInputElement).value))"
                 />
-                <span class="panel-name" :title="track.name">
+                <!-- a button, for the keyboard: Enter or Space selects the track, with Ctrl or Shift adds it to the
+                     selection -->
+                <button
+                  type="button"
+                  class="panel-name panel-name-button"
+                  :title="track.name"
+                  :aria-pressed="selected.includes(track.id)"
+                  @click.stop="selectTrack(track.id, $event)"
+                  @keydown.enter.prevent="selectTrack(track.id, $event)"
+                  @keydown.space.prevent="selectTrack(track.id, $event)"
+                >
                   {{ track.name }}
                   <span class="panel-meta">{{ figuresText(track) }}</span>
-                </span>
+                </button>
                 <button
                   type="button"
                   class="panel-icon-button"
@@ -117,7 +130,7 @@
           </button>
         </div>
         <p v-else-if="trackCount > 1" class="panel-hint">
-          {{ $gettext('Ctrl-click or Shift-click the tracks to select several, and merge them') }}
+          {{ $gettext('Ctrl-click or Shift-click the tracks (or Ctrl+Enter) to select several, and merge them') }}
         </p>
       </section>
 
@@ -354,7 +367,7 @@ function createOuting() {
 
 // --- selection ---
 
-function selectTrack(id: string, event: MouseEvent) {
+function selectTrack(id: string, event: MouseEvent | KeyboardEvent) {
   if (event.ctrlKey || event.metaKey || event.shiftKey) {
     emit(
       'update:selected',
@@ -602,6 +615,16 @@ defineExpose({ importFiles });
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.panel-name-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 .panel-meta {

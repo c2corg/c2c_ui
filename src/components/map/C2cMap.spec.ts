@@ -308,7 +308,7 @@ describe('C2cMap', () => {
     const userHit = { layer: { id: 'user-tracks-line' }, geometry: { type: 'LineString' }, properties: { id: 'a' } };
 
     it('draws them in their colour, the highlighted one marked, and fits a view on them', async () => {
-      const { wrapper, map } = await mountMap({ userTracks: [userTrack], highlightedUserTrack: 'a' });
+      const { wrapper, map } = await mountMap({ userTracks: [userTrack], highlightedUserTracks: ['a'] });
 
       expect((map.data['user-tracks'] as FeatureCollection).features).toEqual([
         {
@@ -318,7 +318,7 @@ describe('C2cMap', () => {
         },
       ]);
 
-      await wrapper.setProps({ highlightedUserTrack: null });
+      await wrapper.setProps({ highlightedUserTracks: [] });
       await flushPromises();
       expect((map.data['user-tracks'] as FeatureCollection).features[0].properties!.highlighted).toBe(false);
 
