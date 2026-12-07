@@ -1,0 +1,143 @@
+// The geometry of a document (the API: GeoJSON strings in EPSG:3857) as the geometry editor takes it (track-ops.ts, in
+// longitude and latitude), and back; and the lines of a GPS file as the track of a document. What the edition map of
+// OpenLayers did (OlMap.vue: setDocumentGeometry, setDocumentGeometryFromGeoFileFeatures), without OpenLayers.
+import { geometryFromLonLat, geometryToLonLat, toLonLat, fromLonLat } from '../projection';
+
+import {
+  distance,
+  type EditGeometry,
+  type GeometryOptions,
+  type Line,
+  linesGeometry,
+  linesOf,
+  normalizePosition,
+} from './track-ops';
+
+type DocumentGeometry = { geom?: string | null; geom_detail?: string | null };
+type EditedDocument = { type?: string; geometry?: DocumentGeometry | null };
+
+/** What the edition map lets change in a document: its point (not for an outing, an area), its lines */
+export function editableParts(document: EditedDocument, geomDetailEditable: boolean) {
+  return {
+    pointEditable: document.type !== 'o' && document.type !== 'a',
+    linesEditable: geomDetailEditable,
+  };
+}
+
+/** The geometry of a document, to edit */
+export function documentEditGeometry(document: EditedDocument): EditGeometry {
+  const { geom, geom_detail: detail } = document.geometry ?? {};
+  const point = geom ? (toLonLat(JSON.parse(geom).coordinates as number[]).slice(0, 2) as number[]) : null;
+  const { lines, polygons } = linesOf(detail ? geometryToLonLat(JSON.parse(detail)) : null);
+  // an area without its polygon yet: rings to draw
+  const closed = polygons ?? (document.type === 'a' ? [] : undefined);
+  return { point, lines, ...(closed ? { polygons: closed } : {}) };
+}
+
+/** A position at a fraction of the length of a line */
+export function positionAlong(line: Line, fraction: number): number[] {
+  const lengths = line.slice(1).map((position, i) => distance(line[i], position));
+  let rest = lengths.reduce((a, b) => a + b, 0) * fraction;
+  for (let i = 0; i < lengths.length; i++) {
+    if (rest <= lengths[i] && lengths[i] > 0) {
+      const t = rest / lengths[i];
+      return [line[i][0] + (line[i + 1][0] - line[i][0]) * t, line[i][1] + (line[i + 1][1] - line[i][1]) * t];
+    }
+    rest -= lengths[i];
+  }
+  return line[line.length - 1].slice(0, 2);
+}
+
+/**
+ * The document geometry (geom, geom_detail) of an edited geometry, in EPSG:3857, the point in 2D. A document with a
+ * line and no point gets the middle of its first line, as before. When its point is not editable (an outing, an area),
+ * `geom` is only given for that (undefined: left as it is).
+ */
+export function documentGeometryOf(
+  geometry: EditGeometry,
+  {
+    pointEditable = true,
+    currentPoint = null,
+    ...options
+  }: GeometryOptions & { pointEditable?: boolean; currentPoint?: string | null } = {}
+): { geom?: string | null; geom_detail: string | null } {
+  const lines = linesGeometry(geometry, options);
+  const detail = lines ? JSON.stringify(geometryFromLonLat(lines as never)) : null;
+  const firstLine = geometry.polygons ? undefined : geometry.lines.find((line) => line.length > 1);
+  const middle = firstLine ? positionAlong(firstLine, 0.5) : null;
+  const pointText = (point: number[]) => JSON.stringify({ type: 'Point', coordinates: fromLonLat(point.slice(0, 2)) });
+  if (!pointEditable) {
+    return currentPoint || !middle ? { geom_detail: detail } : { geom: pointText(middle), geom_detail: detail };
+  }
+  const point = geometry.point ?? middle;
+  return { geom: point ? pointText(point) : null, geom_detail: detail };
+}
+
+/**
+ * GPS often have a bad elevation (0) for some of the points: a point without one takes the elevation of the nearest
+ * point with one, if it is less than 100 m away (OlMap.vue, cleanZeroElevationFromLineString)
+ */
+export function cleanZeroElevations(line: Line): Line {
+  const good = (position: number[]) => Number.isFinite(position[2]) && position[2] !== 0;
+  if (!line.some(good)) return line;
+  const cleaned = line.map((position) => [...position]);
+  for (let i = 0; i < cleaned.length; i++) {
+    if (good(cleaned[i])) continue;
+    let forward = -1;
+    for (let j = i + 1; j < cleaned.length; j++) {
+      if (good(cleaned[j])) {
+        forward = j;
+        break;
+      }
+    }
+    let backward = -1;
+    for (let j = i - 1; j >= 0; j--) {
+      if (good(cleaned[j])) {
+        backward = j;
+        break;
+      }
+    }
+    const distanceForward = forward >= 0 ? distance(cleaned[i], cleaned[forward]) : Infinity;
+    const distanceBackward = backward >= 0 ? distance(cleaned[i], cleaned[backward]) : Infinity;
+    if (distanceForward > 100 && distanceBackward > 100) continue;
+    cleaned[i][2] = cleaned[distanceForward < distanceBackward ? forward : backward][2];
+  }
+  return cleaned;
+}
+
+const withoutClosing = (line: Line) => {
+  const [first, last] = [line[0], line[line.length - 1]];
+  return line.length > 2 && first[0] === last[0] && first[1] === last[1] ? line.slice(0, -1) : line;
+};
+
+const startTime = (line: Line) => (Number.isFinite(line[0]?.[3]) ? line[0][3] : undefined);
+const endTime = (line: Line) => (Number.isFinite(line[line.length - 1]?.[3]) ? line[line.length - 1][3] : undefined);
+
+/** The times of the first and last points of the lines of a GPS file, in ms: the earliest and the latest */
+export function trackTimes(lines: Line[]): { start?: number; end?: number } {
+  const starts = lines.map(startTime).filter((time): time is number => time !== undefined);
+  const ends = lines.map(endTime).filter((time): time is number => time !== undefined);
+  return starts.length ? { start: Math.min(...starts) * 1000, end: Math.max(...starts, ...ends) * 1000 } : {};
+}
+
+/**
+ * The lines of a GPS file (in longitude, latitude, [lon, lat, elevation, time], 0 where unknown) as the geometry of a
+ * document: their zero elevations cleaned (not for an outing, whose GPS elevations are kept as they are), in the order
+ * of their times when they all have one; for an area, each line a polygon of its own
+ */
+export function importedGeometry(lines: number[][][], documentType: string | undefined, point: number[] | null) {
+  let read: Line[] = lines.map((line) => line.map(normalizePosition)).filter((line) => line.length);
+  if (documentType !== 'o') read = read.map(cleanZeroElevations);
+  if (read.every((line) => startTime(line) !== undefined)) {
+    read = [...read].sort((a, b) => startTime(a)! - startTime(b)!);
+  }
+  const geometry: EditGeometry =
+    documentType === 'a'
+      ? {
+          point,
+          lines: read.map((line) => withoutClosing(line).map(([lon, lat]) => [lon, lat, NaN, NaN])),
+          polygons: read.map((_, i) => i),
+        }
+      : { point, lines: read };
+  return { geometry, times: trackTimes(read) };
+}

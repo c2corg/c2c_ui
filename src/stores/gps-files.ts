@@ -166,5 +166,12 @@ export const useGpsFilesStore = defineStore('gps-files', () => {
     return merged;
   }
 
-  return { files, loadFailed, saveFailed, load, add, remove, removeTrack, update, merge };
+  /** The geometry of a track changed (edited on the map) */
+  function setTrackGeometry(trackId: string, geometry: GpsTrack['geometry']) {
+    const file = fileOf(trackId);
+    const track = file?.tracks.find((other) => other.id === trackId);
+    if (file && track) update(file, () => (track.geometry = geometry));
+  }
+
+  return { files, loadFailed, saveFailed, load, add, remove, removeTrack, update, merge, setTrackGeometry };
 });

@@ -114,6 +114,17 @@
       </button>
     </div>
 
+    <!-- the edition of a geometry (the edit prop): its buttons -->
+    <map-edit-toolbar
+      v-if="edit && editorState && !is3d"
+      :state="editorState"
+      :lines-editable="edit.linesEditable"
+      :point-editable="edit.pointEditable"
+      :closable="editClosable"
+      :resettable="!!initialEditGeometry"
+      @action="onEditAction"
+    />
+
     <!-- 3D view: the same map, tilted on the terrain -->
     <!-- the terrain and the imagery of the 3D view are not downloaded with the offline topos -->
     <div v-if="show3d && online" class="ol-control ol-control-3d" :title="is3d ? '2D' : '3D'">
@@ -501,6 +512,7 @@ import './map-controls.css';
 import BiodivInformation from './BiodivInformation.vue';
 import LayerButton from './LayerButton.vue';
 import MapDocumentSheet from './MapDocumentSheet.vue';
+import MapEditToolbar, { type MapEditAction } from './MapEditToolbar.vue';
 import SwissProtectionAreaInformation from './SwissProtectionAreaInformation.vue';
 import {
   DENSITY_FETCH_DEBOUNCE,
@@ -526,7 +538,7 @@ import {
 } from './map-3d-flight-layers';
 import { orthoLayerAt, orthoLayerOf, registerNoBlankProtocol } from './map-3d-layers';
 import { type Marker3d, markerElement } from './map-3d-markers';
-import { terrainSource } from './map-3d-terrain';
+import { sampleTerrain, terrainSource } from './map-3d-terrain';
 import { fetchStyle, prepareVectorMap, vectorMaps } from './map-3d-vector';
 import {
   type Diff,
@@ -576,6 +588,7 @@ import {
 } from './map-url-state';
 import type { Waypoint as CameraWaypoint } from './panorama-peaks';
 import { scrollPassthrough } from './scroll-passthrough';
+import { TrackEditor, type TrackEditorState } from './track-editor';
 import { trackTimeElement, trackTimePoints } from './track-times';
 
 import biodivSportsService from '@/js/apis/biodivsports-service';
@@ -587,6 +600,7 @@ import { useGlobalProperties } from '@/js/composables/global-properties';
 import { emitMapTrackCursor } from '@/js/composables/map-track-cursor';
 import debounce from '@/js/debounce';
 import bus from '@/js/event-bus';
+import { DEM_ZOOM } from '@/js/geo/elevation';
 import {
   type Extent,
   extentFromLonLat,
@@ -595,6 +609,7 @@ import {
   geometryToLonLat,
   toLonLat,
 } from '@/js/geo/projection';
+import type { EditGeometry } from '@/js/geo/track-edit/track-ops';
 import { positionError } from '@/js/geolocation';
 import { formatDistance } from '@/js/length-format';
 import { opensInNewTab } from '@/js/new-tab';
@@ -630,6 +645,17 @@ const TOUCH_HIT_TOLERANCE = 14;
 
 // a track of a GPS file dropped on the map, in degrees
 export type UserTrack = { id: string; color: string; geometry: Geometry };
+
+// a geometry edited on the map (track-editor.ts), in degrees: the point of a document, its lines or the rings of its
+// area; what can be changed. A new `key`: another geometry, its history starts again (else a new geometry given is a
+// step of its history: an import, a change of the form)
+export type MapEdit = {
+  geometry: EditGeometry;
+  pointEditable: boolean;
+  linesEditable: boolean;
+  color?: string;
+  key?: string | number;
+};
 
 // an area of BiodivSports
 type BiodivResult = {
@@ -768,9 +794,23 @@ const props = defineProps({
     type: Array as PropType<string[]>,
     default: () => [],
   },
+  // a geometry to edit on the map: the clicks edit it, they no longer open the documents
+  edit: {
+    type: Object as PropType<MapEdit | null>,
+    default: null,
+  },
+  // the edition has a Done button (edit-end)
+  editClosable: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 const emit = defineEmits([
+  // the geometry edited, changed (EditGeometry)
+  'edit',
+  // the Done button of the edition (editClosable)
+  'edit-end',
   'has-protection-area',
   'highlight-document',
   // the id of the GPS file track under the pointer, or null
@@ -1291,6 +1331,14 @@ const extend = (a: Extent, b: Extent): Extent => [
 ];
 const EMPTY: Extent = [Infinity, Infinity, -Infinity, -Infinity];
 
+// the geometry edited, in longitude, latitude: the map fits it with the documents
+function editExtent(): Extent {
+  const geometry = props.edit?.geometry;
+  if (!geometry) return EMPTY;
+  const positions = [...(geometry.point ? [geometry.point] : []), ...geometry.lines.flat()];
+  return positions.reduce<Extent>((acc, [x, y]) => extend(acc, [x, y, x, y]), EMPTY);
+}
+
 // the map was shown before the documents of a search: it fits them when they come, if the search is still the same
 let fitOnFirstDocuments = false;
 // a peak of the panorama shown on the map (showFromPanorama)
@@ -1327,7 +1375,7 @@ async function fitMapToDocuments(force?: boolean) {
   let extent = features
     .filter((feature) => feature.group !== 'images')
     .map((feature) => geometryExtent(feature.geometry))
-    .reduce(extend, EMPTY);
+    .reduce(extend, editExtent());
   extent = isFiniteExtent(extent) ? extentFromLonLat(extent) : EMPTY;
 
   if (!isFiniteExtent(extent)) {
@@ -1979,7 +2027,7 @@ function onMiddleMouseDown(event: MouseEvent) {
 }
 
 function onAuxClick(event: MouseEvent) {
-  if (event.button !== 1 || is3d.value || !map || !(event.target instanceof HTMLCanvasElement)) return;
+  if (event.button !== 1 || is3d.value || editor || !map || !(event.target instanceof HTMLCanvasElement)) return;
   const rect = event.target.getBoundingClientRect();
   const { document } = pickAt({ x: event.clientX - rect.left, y: event.clientY - rect.top }, HIT_TOLERANCE);
   if (document && isNavigable(document as C2cDocument)) {
@@ -1989,7 +2037,8 @@ function onAuxClick(event: MouseEvent) {
 }
 
 function onClick(event: MapMouseEvent) {
-  if (is3d.value) return;
+  // the editor has the clicks
+  if (is3d.value || editor) return;
   // a lookup of the most recent documents, still running, is for an older click
   recentRequest?.abort();
   closeSheet();
@@ -2115,6 +2164,113 @@ function drawUserTracks() {
       properties: { id: track.id, color: track.color, highlighted: props.highlightedUserTracks.includes(track.id) },
     })),
   });
+}
+
+// --- the edition of a geometry (the edit prop, track-editor.ts) ---
+
+// not reactive, as the map
+let editor: TrackEditor | null = null;
+const editorState = shallowRef<TrackEditorState | null>(null);
+// the geometry given first (for a key): the reset button goes back to it
+const initialEditGeometry = shallowRef<EditGeometry | null>(null);
+let editKey: unknown = undefined;
+
+// the elevations of the positions drawn or moved, from the terrain model (online only: the tiles are not downloaded)
+async function editElevations(lngLats: [number, number][]): Promise<ArrayLike<number>> {
+  if (!online.value) return lngLats.map(() => NaN);
+  return sampleTerrain(lngLats, DEM_ZOOM);
+}
+
+function updateEditor() {
+  const edit = props.edit;
+  if (!map) return;
+  if (!edit) {
+    editor?.destroy();
+    editor = null;
+    editorState.value = null;
+    initialEditGeometry.value = null;
+    editKey = undefined;
+    return;
+  }
+  const options = { pointEditable: edit.pointEditable, linesEditable: edit.linesEditable, color: edit.color };
+  if (!editor) {
+    editor = new TrackEditor(map, {
+      ...options,
+      elevations: editElevations,
+      onChange: (geometry) => emit('edit', geometry),
+      onState: (state) => (editorState.value = state),
+      texts: { insert: $gettext('Insert points after this one') },
+    });
+    editor.setPaused(is3d.value);
+  } else {
+    editor.setOptions(options);
+  }
+  // the page gives back the geometry the editor gave: nothing new
+  if (edit.geometry === editor.getGeometry()) return;
+  const sameGeometry = editKey === edit.key && initialEditGeometry.value !== null;
+  if (!sameGeometry) {
+    editKey = edit.key;
+    initialEditGeometry.value = edit.geometry;
+  }
+  editor.setGeometry(edit.geometry, { undoable: sameGeometry });
+}
+
+function onEditAction(action: MapEditAction) {
+  const state = editorState.value;
+  if (!editor || !state) return;
+  switch (action) {
+    case 'draw':
+      editor.setDrawing(!state.drawing);
+      break;
+    case 'rectangle':
+      editor.setRectangleMode(!state.rectangle);
+      break;
+    case 'undo':
+      editor.undo();
+      break;
+    case 'redo':
+      editor.redo();
+      break;
+    case 'new-line':
+      editor.newLine();
+      break;
+    case 'simplify':
+      editor.simplifySelection();
+      break;
+    case 'densify':
+      editor.densifySelection();
+      break;
+    case 'merge':
+      editor.mergeLines();
+      break;
+    case 'remove-times':
+      editor.removeTimes();
+      break;
+    case 'touch':
+      editor.setTouchMode(!state.touch);
+      break;
+    case 'reset':
+      if (initialEditGeometry.value) {
+        editor.setGeometry(initialEditGeometry.value, { undoable: true });
+        emit('edit', initialEditGeometry.value);
+      }
+      break;
+    case 'clear':
+      editor.clear();
+      break;
+    case 'done':
+      emit('edit-end');
+      break;
+    case 'insert':
+      editor.toggleInserting();
+      break;
+    case 'split':
+      editor.splitSelection();
+      break;
+    case 'delete':
+      editor.deleteSelection();
+      break;
+  }
 }
 
 // the routes and outings drawn by each overlay, for the page to list them
@@ -3693,6 +3849,12 @@ watch([() => props.userTracks, () => props.highlightedUserTracks], () => void lo
 });
 
 watch(
+  () => props.edit,
+  () => void loaded.then(updateEditor)
+);
+watch(is3d, (value) => editor?.setPaused(value));
+
+watch(
   () => props.highlightedDocument,
   (document) => setHoveredKey(document ? documentKey(document) : null)
 );
@@ -3730,6 +3892,7 @@ onMounted(() => {
   created.on('load', () => {
     showLayers();
     drawUserTracks();
+    updateEditor();
     loadProtectionAreas();
     // the overlays asked for by the URL
     updateDensityOverlays();
@@ -3821,6 +3984,8 @@ onBeforeUnmount(() => {
   stopFollowingPosition();
   flightLayers?.remove();
   flightLayers = null;
+  editor?.destroy();
+  editor = null;
   map?.remove();
   map = null;
 });

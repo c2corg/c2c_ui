@@ -7,6 +7,17 @@
         <fa-icon :icon="toggleIcon" fixed-width />
         <strong>{{ $gettext('On the map') }}</strong>
       </button>
+      <button
+        type="button"
+        class="button is-small panel-draw"
+        :class="{ 'is-primary': drawing }"
+        :aria-pressed="drawing"
+        :title="$gettext('Draw a new track on the map')"
+        @click="$emit('draw-track')"
+      >
+        <fa-icon icon="pen" />
+        <span>{{ $gettext('Draw') }}</span>
+      </button>
       <label class="button is-small is-primary panel-import" :title="importTitle">
         <input type="file" multiple :accept="ACCEPT" class="panel-import-input" @change="onFileInput" />
         <fa-icon icon="upload" />
@@ -109,6 +120,16 @@
                   @click.stop="$emit('fit', lonLatExtent([track]))"
                 >
                   <fa-icon icon="search" />
+                </button>
+                <button
+                  type="button"
+                  class="panel-icon-button"
+                  :class="{ 'is-active': track.id === editedTrack }"
+                  :aria-pressed="track.id === editedTrack"
+                  :title="$gettext('Edit on the map')"
+                  @click.stop="$emit('edit-track', track.id === editedTrack ? null : track.id)"
+                >
+                  <fa-icon icon="pen" />
                 </button>
                 <button
                   type="button"
@@ -282,6 +303,9 @@ const props = defineProps({
   selected: { type: Array as PropType<string[]>, default: () => [] },
   // under the map (a phone): the panel opens and closes up and down
   bottom: { type: Boolean, default: false },
+  // the track edited on the map, and whether a new one is drawn
+  editedTrack: { type: String as PropType<string | null>, default: null },
+  drawing: { type: Boolean, default: false },
 });
 
 const emit = defineEmits<{
@@ -289,6 +313,10 @@ const emit = defineEmits<{
   'highlight-user-track': [id: string | null];
   fit: [extent: number[] | null];
   'update:selected': [ids: string[]];
+  // a track to edit on the map, or none
+  'edit-track': [id: string | null];
+  // a new track to draw on the map
+  'draw-track': [];
 }>();
 
 const { $gettext, $language } = useGlobalProperties();
@@ -658,8 +686,13 @@ defineExpose({ importFiles });
   cursor: pointer;
 }
 
-.panel-icon-button:hover {
+.panel-icon-button:hover,
+.panel-icon-button.is-active {
   color: var(--c2c-text);
+}
+
+.panel-icon-button.is-active {
+  color: var(--c2c-primary);
 }
 
 .panel-color {

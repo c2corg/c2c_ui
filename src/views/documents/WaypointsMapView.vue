@@ -26,6 +26,10 @@
         show-center-on-geolocation
         show-recenter-on
         show3d
+        :edit="edit"
+        edit-closable
+        @edit="onEdit"
+        @edit-end="endEdit"
         @highlight-document="highlightedDocument = $event"
         @highlight-user-track="highlightedUserTrack = $event"
         @user-track-clicked="selectedTracks = [$event]"
@@ -47,6 +51,10 @@
       :highlighted-document="highlightedDocument"
       :highlighted-user-track="highlightedUserTrack"
       :bottom="$screen.isMobile"
+      :edited-track="editedTrackId"
+      :drawing="editing && !editedTrackId"
+      @edit-track="editTrack"
+      @draw-track="drawTrack"
       @highlight-document="highlightFromPanel"
       @highlight-user-track="highlightedUserTrack = $event"
       @fit="fitLonLat"
@@ -55,9 +63,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, useTemplateRef, watch } from 'vue';
+import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
+import type { MapEdit } from '@/components/map/C2cMap.vue';
 import MapTracksPanel from '@/components/map/MapTracksPanel.vue';
 import { EUROPE_BBOX, WIDE_BBOX } from '@/components/map/default-extents';
 import { type DensityTrack, searchOverlayFilters } from '@/components/map/density-overlays';
@@ -65,6 +74,8 @@ import { MONOCHROME_URL_KEY, withoutDisplaySettings } from '@/components/map/map
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { type GpsTrack, newId, nextColor } from '@/js/geo/gps-file';
+import { type EditGeometry, linesGeometry, linesOf } from '@/js/geo/track-edit/track-ops';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { useGpsFilesStore } from '@/stores/gps-files';
 
@@ -150,12 +161,100 @@ const highlightedUserTracks = computed(() =>
 );
 const overlayTracks = ref<DensityTrack[]>([]);
 
-// the visible tracks of the visible files, the one selected drawn thicker too
+// the visible tracks of the visible files, the one selected drawn thicker too; not the one edited, the editor draws it
 const userTracks = computed(() =>
   gpsFiles.files
     .filter((file) => file.visible)
-    .flatMap((file) => file.tracks.filter((track) => track.visible))
+    .flatMap((file) => file.tracks.filter((track) => track.visible && track.id !== editedTrackId.value))
     .map((track) => ({ id: track.id, color: track.color, geometry: track.geometry }))
+);
+
+// --- a track edited on the map, or a new one drawn (track-editor.ts) ---
+
+const editing = ref(false);
+// the track edited; null while a new one has no track yet (fewer than 2 points)
+const editedTrackId = ref<string | null>(null);
+const editGeometry = shallowRef<EditGeometry>({ point: null, lines: [] });
+// each edition, its own history
+const editSession = ref(0);
+const editColor = ref<string | undefined>(undefined);
+
+const findTrack = (id: string | null) =>
+  id ? gpsFiles.files.flatMap((file) => file.tracks).find((track) => track.id === id) : undefined;
+
+const edit = computed<MapEdit | null>(() =>
+  editing.value
+    ? {
+        geometry: editGeometry.value,
+        pointEditable: false,
+        linesEditable: true,
+        color: editColor.value,
+        key: editSession.value,
+      }
+    : null
+);
+
+function editTrack(id: string | null) {
+  const track = findTrack(id);
+  if (!track) {
+    endEdit();
+    return;
+  }
+  editing.value = true;
+  editedTrackId.value = track.id;
+  editColor.value = track.color;
+  editGeometry.value = { point: null, ...linesOf(track.geometry) };
+  editSession.value++;
+  selectedTracks.value = [track.id];
+}
+
+function drawTrack() {
+  if (editing.value && !editedTrackId.value) {
+    endEdit();
+    return;
+  }
+  editing.value = true;
+  editedTrackId.value = null;
+  editColor.value = nextColor();
+  editGeometry.value = { point: null, lines: [] };
+  editSession.value++;
+}
+
+// the store keeps [lon, lat, elevation, time], 0 where unknown
+function trackGeometryOf(geometry: EditGeometry): GpsTrack['geometry'] | null {
+  const lines = linesGeometry(geometry);
+  if (!lines) return null;
+  const full = (line: number[][]) => line.map(([lon, lat, elevation, time]) => [lon, lat, elevation ?? 0, time ?? 0]);
+  return lines.type === 'LineString'
+    ? { type: 'LineString', coordinates: full(lines.coordinates as number[][]) }
+    : { type: 'MultiLineString', coordinates: (lines.coordinates as number[][][]).map(full) };
+}
+
+function onEdit(geometry: EditGeometry) {
+  editGeometry.value = geometry;
+  const trackGeometry = trackGeometryOf(geometry);
+  if (!trackGeometry) return;
+  if (editedTrackId.value) {
+    gpsFiles.setTrackGeometry(editedTrackId.value, trackGeometry);
+    return;
+  }
+  // a new track, once it has a line: in a file of its own
+  const name = `${$gettext('Drawn track')} ${new Date().toLocaleString($language.current ?? undefined)}`;
+  const track: GpsTrack = { id: newId(), name, geometry: trackGeometry, color: editColor.value!, visible: true };
+  gpsFiles.add({ id: newId(), name, tracks: [track], waypoints: [], visible: true, added: Date.now() });
+  editedTrackId.value = track.id;
+  selectedTracks.value = [track.id];
+}
+
+function endEdit() {
+  editing.value = false;
+  editedTrackId.value = null;
+}
+
+// the track edited deleted from the panel
+watch(
+  () => editedTrackId.value && !findTrack(editedTrackId.value),
+  (gone) => gone && endEdit()
 );
 
 function fitLonLat(extent: number[] | null) {
