@@ -1,0 +1,61 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const loadView = vi.fn<(view: string) => Promise<void>>();
+vi.mock('@/stores/language', () => ({ useLanguageStore: () => ({ loadView }) }));
+
+const { translatedView } = await import('./view-translations');
+
+const component = { name: 'RouteView' };
+
+describe('translatedView', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    loadView.mockReset();
+  });
+
+  it('loads the view with its dictionary', async () => {
+    let translated!: () => void;
+    loadView.mockReturnValue(new Promise((resolve) => (translated = resolve)));
+    const load = vi.fn(() => Promise.resolve({ default: component }));
+    let loaded = false;
+
+    const view = translatedView('document/RouteView', load)().then((result) => {
+      loaded = true;
+      return result;
+    });
+    expect(load).toHaveBeenCalled();
+    expect(loadView).toHaveBeenCalledWith('document/RouteView');
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(loaded).toBe(false);
+
+    translated();
+    await expect(view).resolves.toEqual({ default: component });
+  });
+
+  it('waits for the dictionary a few seconds at most', async () => {
+    vi.useFakeTimers();
+    loadView.mockReturnValue(new Promise(() => {}));
+
+    const view = translatedView('document/RouteView', () => Promise.resolve(component))();
+    await vi.advanceTimersByTimeAsync(3000);
+
+    await expect(view).resolves.toBe(component);
+  });
+
+  it('loads the view untranslated when its dictionary cannot be loaded', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    loadView.mockRejectedValue(new Error('Translations: answered 500'));
+
+    await expect(translatedView('document/RouteView', () => Promise.resolve(component))()).resolves.toBe(component);
+    expect(error).toHaveBeenCalled();
+  });
+
+  it('fails as the view fails to load', async () => {
+    loadView.mockResolvedValue();
+
+    await expect(translatedView('document/RouteView', () => Promise.reject(new Error('chunk')))()).rejects.toThrow(
+      'chunk'
+    );
+  });
+});

@@ -3,24 +3,32 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Component } from 'vue';
 
-import { type Dictionary, type Messages, toDictionary } from '@/js/translations';
+import { type CoreDictionary, type Dictionary, messageKey, type Messages, toDictionary } from '@/js/translations';
 
-// the dictionaries as the build writes them (tools/vite-plugin-translations.ts), from the source files
+// the dictionaries as the build writes them (tools/vite-plugin-translations.ts), from the source files: the core, and
+// one view, test/View, with a message of its own (Cancel)
+const VIEW_MESSAGE = messageKey('Cancel');
 const dictionary = (lang: string): Dictionary =>
   toDictionary((JSON.parse(readFileSync(`src/translations/${lang}.json`, 'utf8')) as Record<string, Messages>)[lang]);
+const core = (lang: string): CoreDictionary => {
+  const messages = Object.fromEntries(Object.entries(dictionary(lang)).filter(([key]) => key !== VIEW_MESSAGE));
+  return { messages, views: { 'test/View': `/assets/translations-${lang}-test-View.json` } };
+};
+const viewDictionary = (lang: string): Dictionary => ({ [VIEW_MESSAGE]: dictionary(lang)[VIEW_MESSAGE] });
 const LANGS = ['fr', 'it', 'de', 'en', 'es', 'ca', 'eu', 'hu', 'zh_CN', 'sl'];
 
-// the server of the dictionaries: their urls, as index.html gives them, and the requests made
+// the server of the dictionaries: their urls, as index.html gives them, and the requests made. missing: urls answering
+// 404
 const serveDictionaries = (missing: string[] = []) => {
   window.c2cTranslations = {
     urls: Object.fromEntries(LANGS.map((lang) => [lang, `/assets/translations-${lang}.json`])),
   };
   const fetch = vi.fn((url: string) => {
-    const lang = /translations-(\w+)\.json$/.exec(url)![1];
+    const [, lang, view] = /translations-(\w+?)(-test-View)?\.json$/.exec(url)!;
     return Promise.resolve(
-      missing.includes(lang)
+      missing.includes(url)
         ? new Response('Not found', { status: 404 })
-        : new Response(JSON.stringify(dictionary(lang)), { status: 200 })
+        : new Response(JSON.stringify(view ? viewDictionary(lang) : core(lang)), { status: 200 })
     );
   });
   vi.stubGlobal('fetch', fetch);
@@ -159,7 +167,7 @@ describe('$language / $gettext', () => {
     window.localStorage.setItem('Language.preferences', JSON.stringify({ current: 'de' }));
     const { globals, $language, settle } = await installLanguage();
     // index.html requested German, with the app
-    window.c2cTranslations!.first = { lang: 'de', dictionary: Promise.resolve(dictionary('de')) };
+    window.c2cTranslations!.first = { lang: 'de', dictionary: Promise.resolve(core('de')) };
 
     await $language.firstLoad();
     await settle('de');
@@ -176,7 +184,7 @@ describe('$language / $gettext', () => {
   });
 
   it('keeps the messages untranslated when the dictionary cannot be loaded, and reloads after a deploy', async () => {
-    fetch = serveDictionaries(['fr', 'it']);
+    fetch = serveDictionaries(['/assets/translations-fr.json', '/assets/translations-it.json']);
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     const preloadError = vi.fn();
     window.addEventListener('vite:preloadError', preloadError);
@@ -217,17 +225,78 @@ describe('$language / $gettext', () => {
   it('keeps the page language of a language chosen while the first one was still loading', async () => {
     const { $language, settle } = await installLanguage();
     // French, requested by index.html, comes after the first render (main.ts waits a few seconds at most)
-    let resolveFrench!: (dictionary: Dictionary) => void;
+    let resolveFrench!: (dictionary: CoreDictionary) => void;
     window.c2cTranslations!.first = { lang: 'fr', dictionary: new Promise((resolve) => (resolveFrench = resolve)) };
     const first = $language.firstLoad();
 
     $language.setCurrent('de');
     await settle('de');
-    resolveFrench(dictionary('fr'));
+    resolveFrench(core('fr'));
     await first;
 
     expect($language.current).toBe('de');
     expect(document.documentElement.getAttribute('lang')).toBe('de');
+  });
+
+  it('loads the dictionary of a view, once, after the core', async () => {
+    const { globals, $language, settle } = await installLanguage();
+    // the first navigation, while the core is being loaded
+    const view = $language.loadView('test/View');
+    $language.firstLoad();
+    await settle();
+    await view;
+    await $language.loadView('test/View');
+
+    expect(globals.$gettext('Cancel')).toBe('Annuler');
+    expect(globals.$gettext('Save')).toBe('Enregistrer');
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      '/assets/translations-fr.json',
+      '/assets/translations-fr-test-View.json',
+    ]);
+  });
+
+  it('requests nothing for a view without messages of its own (or on the dev server)', async () => {
+    const { $language } = await installLanguage();
+
+    await $language.loadView('test/Other');
+
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/assets/translations-fr.json']);
+  });
+
+  it('switches language with the dictionaries of the views shown', async () => {
+    const { globals, $language, settle } = await installLanguage();
+    $language.firstLoad();
+    await settle();
+    await $language.loadView('test/View');
+
+    $language.setCurrent('de');
+    await settle('de');
+
+    expect(globals.$gettext('Cancel')).toBe('Abbrechen');
+    expect(fetch.mock.calls.map(([url]) => url).slice(2)).toEqual([
+      '/assets/translations-de.json',
+      '/assets/translations-de-test-View.json',
+    ]);
+  });
+
+  it('switches language even when the dictionary of a view cannot be loaded, and reloads after a deploy', async () => {
+    fetch = serveDictionaries(['/assets/translations-de-test-View.json']);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const preloadError = vi.fn();
+    window.addEventListener('vite:preloadError', preloadError);
+    const { globals, $language, settle } = await installLanguage();
+    await $language.loadView('test/View');
+
+    $language.setCurrent('de');
+    await settle('de');
+
+    expect(globals.$gettext('Save')).toBe('Speichern');
+    expect(globals.$gettext('Cancel')).toBe('Cancel');
+    expect(preloadError).toHaveBeenCalled();
+    // then requested again with the next navigation to the view
+    await expect($language.loadView('test/View')).rejects.toThrow('404');
+    expect(error).toHaveBeenCalled();
+    window.removeEventListener('vite:preloadError', preloadError);
   });
 
   it('uses the IANA subtag for the page language', async () => {

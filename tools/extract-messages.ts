@@ -190,6 +190,13 @@ class Process {
   }
 }
 
+/** The messages of the sources: each one with its context and the files using it (paths as given, from sourceDir) */
+export function sourceMessages(sourceDir: string): { msgid: string; msgctxt: string | undefined; files: string[] }[] {
+  const extraction = new Process();
+  extraction.compute(sourceDir);
+  return Object.values(extraction.data).map(({ msgid, msgctxt, files }) => ({ msgid, msgctxt, files: [...files] }));
+}
+
 export default function main(sourceDir: string, potFile: string) {
   const extraction = new Process();
 
