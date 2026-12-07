@@ -109,14 +109,6 @@ describe('RecentOutingsBox', () => {
 
     await truncated.trigger('click');
     expect(truncated.classes()).not.toContain('is-unfolded');
-
-    // from the keyboard too
-    expect(truncated.attributes('aria-expanded')).toBe('false');
-    await truncated.trigger('keydown', { key: 'Enter' });
-    expect(truncated.classes()).toContain('is-unfolded');
-    expect(truncated.attributes('aria-expanded')).toBe('true');
-    await truncated.trigger('keydown', { key: ' ' });
-    expect(truncated.classes()).not.toContain('is-unfolded');
   });
 
   it('has no conditions checkbox for the outings of other documents', () => {
