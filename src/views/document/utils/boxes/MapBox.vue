@@ -261,10 +261,11 @@ onBeforeUnmount(() => {
   margin-bottom: 1rem;
   background: beige;
 
-  /* taller with the window: ~3:2 for the width of the map column (#5450); no aspect-ratio, whose min/max-height
-     Safari does not pass on to the map (blank band under it, or the map over the elevation profile) */
+  /* about 3:2, with the width of the map column (its container, helpers.css: #5450); no aspect-ratio, whose
+     min/max-height Safari does not pass on to the map (blank band under it, or the map over the elevation profile) */
   &.fill-parent {
-    height: clamp(275px, 28vw, 50vh);
+    height: 275px;
+    height: clamp(275px, 62cqi, 50vh);
   }
 }
 

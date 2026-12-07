@@ -355,3 +355,11 @@ export function useDocumentView<D extends C2cDocument = C2cDocument>(props: { dr
     isDeletable: deletable,
   };
 }
+
+// climbing and ice climbing only: a smaller map (.map-column.is-small-map in helpers.css), the topo and the text matter more
+const smallMapActivities = ['rock_climbing', 'ice_climbing'];
+
+export function hasSmallMap(document: { activities?: string[] | null }): boolean {
+  const activities = document.activities ?? [];
+  return activities.length > 0 && activities.every((activity) => smallMapActivities.includes(activity));
+}

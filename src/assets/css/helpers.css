@@ -107,9 +107,7 @@
     .is-5,
     .is-6,
     .is-7,
-    .is-9,
-    .column.document-side,
-    .column.document-main {
+    .is-9 {
       width: 100%;
     }
   }
@@ -130,54 +128,25 @@
 }
 
 /*
- * Document pages with a map (Route, Outing, Waypoint, Area, Book, Image, Profile, Xreport): the left column (map and
- * the boxes under it) and the content column. From the tablet breakpoint (769px), where they are side by side, the left
- * column grows without steps from 30% to 50% at ~1920px, then stays 50/50 (#5450). Print: 25 / 75 as is-3 / is-9.
- */
-@media screen and (--c2c-min-tablet), print {
-  .column.document-side {
-    flex: none;
-    width: 25%;
-  }
-
-  .column.document-main {
-    flex: 1;
-    min-width: 0;
-    container-type: inline-size;
-  }
-}
-
-/* in print, as is-3 / is-9 where the columns are blocks (is-block-print); is-12-print and print-no-columns win */
-@media print {
-  .column.document-main {
-    width: 75%;
-  }
-}
-
-@media screen and (--c2c-min-tablet) {
-  .column.document-side {
-    width: clamp(30%, calc(30% + (100vw - 769px) * 0.32), 50%);
-  }
-}
-
-/*
- * the 3 columns of the info header (route, outing, waypoint): 2 per row by default on tablet and desktop screens (a
- * browser without container queries, iOS 15, keeps this narrow layout), 3 where the content column is wider than 640px.
- * Phones stack the columns (Bulma) and print keeps Bulma's 3 columns.
+ * Document pages with a map (#5450): the map column (is-3) and the content (is-9) share what is left beyond 500px of
+ * content, 3 parts to 2 for the map, and the map column never gets under its 25%. Climbing and ice climbing
+ * (is-small-map): as many parts as the content. Phones stack the columns, print keeps 25 / 75.
  */
 @media screen and (--c2c-min-tablet) {
-  .columns.document-info-columns {
-    flex-wrap: wrap;
+  .column.is-3.map-column {
+    flex: 3 1 0;
+    width: auto;
+    min-width: 25%;
+    container-type: inline-size; /* the height of the map follows its width (MapBox) */
 
-    > .column {
-      flex: none;
-      width: 50%;
+    &.is-small-map {
+      flex-grow: 2;
     }
   }
-}
 
-@container (min-width: 641px) {
-  .columns.document-info-columns > .column.is-4 {
-    width: 33.3333%;
+  .map-column + .column.is-9 {
+    flex: 2 1 500px;
+    width: auto;
+    min-width: 0;
   }
 }

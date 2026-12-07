@@ -13,15 +13,15 @@
     </document-view-header>
 
     <div v-if="document" class="columns">
-      <div class="column document-side no-print">
+      <div class="column is-3 map-column no-print">
         <map-box :document="document" />
         <is-reachable-by-public-transports-box v-if="showTransportBox && !isPrintingView" :document="document" />
         <tool-box :document="document" v-if="!$screen.isMobile" />
       </div>
 
-      <div class="column document-main is-12-print">
+      <div class="column is-9 is-12-print">
         <div class="box">
-          <div class="columns is-multiline document-info-columns">
+          <div class="columns is-multiline">
             <div class="column is-4">
               <!-- General -->
               <field-view :document="document" :field="fields.elevation" />

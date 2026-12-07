@@ -8,7 +8,7 @@
     ></masked-document-version-info>
     <document-view-header v-if="document" :document="document" :version="version" />
     <div v-if="document" class="columns is-block-print">
-      <div class="column document-side">
+      <div class="column is-3 map-column">
         <div class="box">
           <activities-field :document="document" />
           <field-view :document="document" :field="fields.author" />
@@ -26,7 +26,7 @@
         <tool-box :document="document" v-if="!$screen.isMobile" />
       </div>
 
-      <div class="column document-main">
+      <div class="column is-9">
         <div class="box">
           <markdown-section :document="document" :field="fields.summary" />
           <markdown-section :document="document" :field="fields.description" hide-title />
