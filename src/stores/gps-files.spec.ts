@@ -157,5 +157,11 @@ describe('the GPS files store', () => {
     expect(((await get(GPS_FILE_KEY + 'f')) as GpsFile).tracks.map((t) => t.id)).toEqual(['a']);
     expect(((await get(GPS_FILE_KEY + 'g')) as GpsFile).tracks.map((t) => t.id)).toEqual(['b', 'c']);
     expect(((await get(GPS_FILE_KEY + 'h')) as GpsFile).tracks.map((t) => t.id)).toEqual(['d']);
+    // the page says so, and shows the tracks as they were: a later change of a file stores all its tracks
+    expect(store.saveFailed).toBe(true);
+    expect(store.files.map((f) => f.tracks.map((t) => t.id))).toEqual([['a'], ['b', 'c'], ['d']]);
+    store.update(store.files[1], () => (store.files[1].visible = false));
+    await settled();
+    expect(((await get(GPS_FILE_KEY + 'g')) as GpsFile).tracks.map((t) => t.id)).toEqual(['b', 'c']);
   });
 });

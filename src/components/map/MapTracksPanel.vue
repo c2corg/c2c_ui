@@ -21,6 +21,9 @@
         <p v-if="gpsFiles.loadFailed" class="panel-hint">
           {{ $gettext('The tracks kept in this browser could not be read') }}
         </p>
+        <p v-if="gpsFiles.saveFailed" class="panel-hint">
+          {{ $gettext('A change of the tracks could not be kept in this browser') }}
+        </p>
         <p v-if="!files.length" class="panel-hint">{{ importTitle }}</p>
         <ul class="panel-tree">
           <li v-for="file of files" :key="file.id">

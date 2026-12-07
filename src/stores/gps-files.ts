@@ -19,6 +19,8 @@ export const useGpsFilesStore = defineStore('gps-files', () => {
   const files = ref<GpsFile[]>([]);
   // the stored files could not be read: the page says so (they are still stored)
   const loadFailed = ref(false);
+  // a change could not be stored: the page says so (the change lasts as long as the page)
+  const saveFailed = ref(false);
   let loading: Promise<void> | null = null;
 
   function load() {
@@ -42,7 +44,10 @@ export const useGpsFilesStore = defineStore('gps-files', () => {
   const write = (file: GpsFile) =>
     set(GPS_FILE_KEY + file.id, plain(file)).then(
       () => true,
-      () => false
+      () => {
+        saveFailed.value = true;
+        return false;
+      }
     );
   const erase = (fileId: string) => del(GPS_FILE_KEY + fileId).catch(() => undefined);
 
@@ -89,6 +94,10 @@ export const useGpsFilesStore = defineStore('gps-files', () => {
     const merged = mergeTracks(tracks, tracks.map((track) => track.name).join(' + '));
     const ids = new Set(tracks.map((track) => track.id));
     const changed = new Set(tracks.map((track) => fileOf(track.id)).filter((file): file is GpsFile => !!file));
+    // the tracks of the files before the merge, put back if the merged track cannot be stored: so a later write of one of
+    // these files (its colour, its visibility) does not remove from the storage a track that was not stored merged
+    const before = new Map([...changed].map((file) => [file, file.tracks]));
+    target.tracks = [...target.tracks];
     target.tracks.splice(
       target.tracks.findIndex((track) => track.id === tracks[0].id),
       0,
@@ -97,17 +106,20 @@ export const useGpsFilesStore = defineStore('gps-files', () => {
     for (const file of changed) {
       file.tracks = file.tracks.filter((track) => !ids.has(track.id));
     }
-    // the other files change only once the merged track is stored: a failed write loses no track (at worst, after a
-    // reload, a track shows both merged and alone)
+    const dropped = [...changed].filter((file) => !file.tracks.length && !file.waypoints.length);
+    files.value = files.value.filter((file) => !dropped.includes(file));
+    // the other files change in the storage only once the merged track is stored: a failed write loses no track
     changed.delete(target);
     void write(target).then((stored) => {
-      if (stored) changed.forEach(saveOrDrop);
+      if (stored) {
+        changed.forEach(saveOrDrop);
+        return;
+      }
+      before.forEach((previous, file) => (file.tracks = previous));
+      files.value = [...files.value, ...dropped].sort((a, b) => a.added - b.added);
     });
-    for (const file of changed) {
-      if (!file.tracks.length && !file.waypoints.length) files.value = files.value.filter((other) => other !== file);
-    }
     return merged;
   }
 
-  return { files, loadFailed, load, add, remove, removeTrack, update, merge };
+  return { files, loadFailed, saveFailed, load, add, remove, removeTrack, update, merge };
 });
