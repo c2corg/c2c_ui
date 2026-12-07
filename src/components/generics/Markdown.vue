@@ -261,8 +261,8 @@ function computeAnchors(anchors: Iterable<HTMLAnchorElement>) {
         name: attribute('c2c:document-type')!.slice(0, -1),
         params: {
           id: parseInt(attribute('c2c:document-id')!, 10),
-          lang: attribute('c2c:lang'),
-          title: attribute('c2c:slug'),
+          lang: attribute('c2c:lang') ?? null,
+          title: attribute('c2c:slug') ?? null,
         },
         hash: attribute('c2c:anchor') ? '#' + attribute('c2c:anchor') : undefined,
       });
