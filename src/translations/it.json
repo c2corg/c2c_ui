@@ -22,6 +22,7 @@
     "(south)": "(sud)",
     "(temporary redirection)": "(reindirizzamento temporaneo)",
     ", an association dedicated to improving and sharing knowledge about avalanches.": ", un’associazione dedicata a migliorare e condividere le conoscenze sulle valanghe.",
+    ", where incidents and accidents are shared so that everyone can learn from them.": ", dove incidenti e infortuni vengono condivisi affinché tutti possano trarne insegnamento.",
     "0 °C isotherm": "Zero termico",
     "1 or 2 complications (steeper or narrow section...)": "1 o 2 difficoltà puntuali (tratto ripido, strettoia...)",
     "10 meters minimum while ascending": "10 metri minimo in salita",
@@ -83,6 +84,7 @@
     "Add a document": "Aggiungi un documento",
     "Add a report": "Segnala una valanga",
     "Add a title": "Aggiungi un titolo",
+    "Add an avalanche report": "Segnala una valanga",
     "Add here maps not automatically referenced": "Aggiungi qui le carte non associate automaticamente",
     "Add images": "Aggiungi delle immagini",
     "Add more points": "Aggiungere più punti",
@@ -661,6 +663,7 @@
     "Import a track": "Importa una traccia",
     "Impossible to know whether this outing was published: the connection was lost at the wrong moment. Check on Camptocamp before trying again, so as not to publish it twice.": "Impossibile sapere se questa gita è stata pubblicata: la connessione si è persa nel momento sbagliato. Controlla Camptocamp prima di riprovare, per non pubblicarla due volte.",
     "Improve our understanding of risks": "Aiutaci a migliorare la comprensione del rischio",
+    "In addition to your outing report, you can:": "Oltre alla relazione della gita, puoi:",
     "In favourites, saved offline": "Nei preferiti, salvato offline",
     "In favourites, saved offline: an old copy, download it again from Favourites": "Nei preferiti, salvato offline: copia vecchia, scaricala di nuovo da Preferiti",
     "In favourites, saved offline: incomplete, download it again from Favourites": "Nei preferiti, salvato offline: copia incompleta, scaricala di nuovo da Preferiti",
@@ -1261,6 +1264,7 @@
     "Routes on the map": "Itinerari sulla mappa",
     "Routes to explore": "Itinerari da esplorare",
     "Routes, waypoints, images, articles I created or edited": "Itinerari, punti di passaggio, immagini e articoli creati o modificati da me",
+    "SERAC database": "banca dati SERAC",
     "SERAC is a worldwide incidents and accidents database aiming at increasing safety in rock climbing and mountain sports.": "SERAC è una base di dati mondiale sugli accidenti e incidenti in montagna. Il suo scopo è di migliorare la sicurezza delle attività di arrampicata e degli sport di montagna.",
     "SERAC is built upon a kindness mindset. We thank you to improve it": "SERAC è costruito su una mentalità di gentilezza. Ti ringraziamo di aiutarci a migliorarlo",
     "SERAC: accidents and incidents in the mountains": "SERAC: incidenti ed eventi dannosi nelle montagne",
@@ -2384,6 +2388,7 @@
     "impossible": {
       "glacier_ratings": "invalicabile - impraticabile"
     },
+    "in the": "nella",
     "including dominant slopes": "compresi i pendii sopra di me",
     "increase_impact": "fattore di aggravamento",
     "injury_without_fall": {
