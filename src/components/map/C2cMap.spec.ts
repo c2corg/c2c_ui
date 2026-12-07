@@ -103,6 +103,17 @@ describe('C2cMap', () => {
     });
     wrapper.unmount();
   });
+  it('draws the markers of the other documents with a fixed radius, their discs translucent', async () => {
+    const { wrapper, map } = await mountMap({ documents: [route] });
+    const { circleRadius, icon, marker, zoomScaled } = drawn(map)[0].properties!;
+    expect({ circleRadius, size: String(icon).split(':')[1], marker, zoomScaled }).toEqual({
+      circleRadius: 15,
+      size: '18',
+      marker: true,
+      zoomScaled: undefined,
+    });
+    wrapper.unmount();
+  });
   it('draws the images of an outing once they are located away from it', async () => {
     const outing = reactive({
       document_id: 2,
@@ -187,7 +198,7 @@ describe('C2cMap', () => {
       move(map);
       move(map);
       await flushPromises();
-      expect(drawn(map)[0].properties).toMatchObject({ circleRadius: 56 / 3, circleSort: 101 });
+      expect(drawn(map)[0].properties).toMatchObject({ circleRadius: 20, circleSort: 101 });
 
       map.rendered = [];
       move(map);
@@ -195,7 +206,7 @@ describe('C2cMap', () => {
       await flushPromises();
 
       expect(wrapper.emitted('highlight-document')).toEqual([[route], [null]]);
-      expect(drawn(map)[0].properties).toMatchObject({ circleRadius: 14 });
+      expect(drawn(map)[0].properties).toMatchObject({ circleRadius: 15 });
       wrapper.unmount();
     });
   });
@@ -352,7 +363,7 @@ describe('C2cMap', () => {
     exposed.highlightStop(4);
     await flushPromises();
     // the bus of the stops is green when highlighted, above the other points: their icons would be drawn on it
-    expect(drawn(map)[1].properties).toMatchObject({ circleFill: '#4baf50', circleRadius: 56 / 3, highlight: true });
+    expect(drawn(map)[1].properties).toMatchObject({ circleFill: '#4baf50', circleRadius: 20, highlight: true });
     expect(drawn(map)[0].properties).not.toHaveProperty('highlight');
     expect(
       state.markers.filter((marker) => marker.added && !marker.removed).map((m) => m.element?.textContent)
@@ -360,7 +371,7 @@ describe('C2cMap', () => {
 
     exposed.resetStopStyles();
     await flushPromises();
-    expect(drawn(map)[1].properties).toMatchObject({ circleFill: '#337ab7', circleRadius: 14 });
+    expect(drawn(map)[1].properties).toMatchObject({ circleFill: '#337ab7', circleRadius: 15 });
     expect(drawn(map)[1].properties).not.toHaveProperty('highlight');
     wrapper.unmount();
   });
