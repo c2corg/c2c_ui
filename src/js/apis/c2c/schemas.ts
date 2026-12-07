@@ -803,6 +803,9 @@ const externalLinkDocument = z.object({
   title: z.nullable(z.string()),
   title_prefix: z.nullish(z.string()),
   langs: z.array(z.string()),
+  // when and by whom the link was last added to the document (null: before it was recorded; optional: older API)
+  added_at: z.nullish(z.string()),
+  added_by: z.nullish(deletedDocumentUser),
 });
 
 const externalLink = z.object({
@@ -846,6 +849,8 @@ export const externalLinksPage = z.object({
   counts: z.record(z.string(), z.number()),
   // the links to check by hand (of the site and search asked)
   hand_checks: z.nullish(z.number()),
+  // the links added lately by contributors, not reviewed (optional: older API)
+  new_links: z.nullish(z.number()),
   links: z.array(externalLink),
 });
 
