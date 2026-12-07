@@ -192,12 +192,15 @@ export function spanFigures(geometry: EditGeometry, { line, start, end }: Span):
   return figures;
 }
 
-/** The figures of all the lines */
+/** The figures of all the lines (all the sides of rings) */
 export function linesFigures(geometry: EditGeometry): Figures {
   const total = { count: 0, length: 0, up: 0, down: 0 };
   geometry.lines.forEach((positions, line) => {
     const figures = spanFigures(geometry, { line, start: 0, end: positions.length - 1 });
     for (const key of ['count', 'length', 'up', 'down'] as const) total[key] += figures[key];
+    // the closing side of a ring
+    if (geometry.polygons && positions.length > 2)
+      total.length += distance(positions[positions.length - 1], positions[0]);
   });
   return total;
 }

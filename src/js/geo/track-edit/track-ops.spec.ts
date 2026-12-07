@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { distance } from '../geometry';
+
 import {
   linesFigures,
   spanFigures,
@@ -623,5 +625,18 @@ describe('spanFigures and linesFigures', () => {
     expect(totals).toMatchObject({ count: 6, up: 200, down: 100 });
     expect(totals.length).toBeCloseTo(4 * 787, -1);
     expect(spanFigures(geometry, { line: 0, start: 1, end: 2 })).toMatchObject({ count: 2, up: 0, down: 100 });
+  });
+
+  it('counts the closing side of a ring', () => {
+    const square = [
+      [6, 45, NaN, NaN],
+      [6.01, 45, NaN, NaN],
+      [6.01, 45.01, NaN, NaN],
+      [6, 45.01, NaN, NaN],
+    ];
+    const open = linesFigures({ point: null, lines: [square] }).length;
+    const ring = linesFigures({ point: null, lines: [square], polygons: [0] }).length;
+
+    expect(ring - open).toBeCloseTo(distance(square[3], square[0]));
   });
 });

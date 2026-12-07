@@ -315,6 +315,8 @@ describe('TrackEditor', () => {
       expect(elevations).toHaveBeenCalledWith([[6.8, 45.9]]);
       expect(editor.getGeometry().lines[0].map((position) => position[2])).toEqual([1234.6, 1234.6]);
       expect(onChange).toHaveBeenCalledTimes(4);
+      // the climbs and descents shown are told
+      expect(editor.state.figures.count).toBe(2);
       // one step of the history by position
       editor.undo();
       editor.undo();
@@ -543,6 +545,17 @@ describe('TrackEditor', () => {
     expect(editor.getGeometry().lines[0].map((position) => position[2])).toEqual([1500]);
     editor.redo();
     expect(editor.getGeometry().lines[0]).toHaveLength(2);
+  });
+
+  it('hides the crosshair of the point to place in the rectangle mode', () => {
+    const editor = create({ touch: true, pointEditable: true });
+    editor.setGeometry({ point: null, lines: [] });
+    const crosshair = container.querySelector('.track-editor-crosshair')!;
+    expect(crosshair.classList.contains('is-visible')).toBe(true);
+
+    editor.setRectangleMode(true);
+
+    expect(crosshair.classList.contains('is-visible')).toBe(false);
   });
 
   it('draws or selects in a rectangle, not both', () => {

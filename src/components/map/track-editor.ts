@@ -80,6 +80,8 @@ export type TrackEditorState = {
   selectionCount: number;
   /** The figures of the span selected, else of all the lines */
   figures: Figures;
+  /** The positions of all the lines */
+  positions: number;
   canSplit: boolean;
   canMerge: boolean;
   hasTimes: boolean;
@@ -303,6 +305,7 @@ export class TrackEditor {
       selection: this.selection?.kind ?? null,
       selectionCount: span ? span.end - span.start + 1 : this.selection ? 1 : 0,
       figures: span ? spanFigures(this.geometry, span) : this.linesFigures(),
+      positions: this.linesFigures().count,
       canSplit: !!span && !!split(this.geometry, span),
       canMerge: !closed && this.geometry.lines.filter((line) => line.length).length > 1,
       hasTimes: hasTimes(this.geometry),
@@ -662,6 +665,8 @@ export class TrackEditor {
     // not a step of the history: the same geometry, completed
     this.geometry = geometry;
     this.render();
+    // the climbs and descents shown change
+    this.emitState();
     this.options.onChange?.(geometry);
   }
 
@@ -1342,6 +1347,7 @@ export class TrackEditor {
       'is-visible',
       !this.paused &&
         this.touch &&
+        !this.rectangle &&
         (this.drawing || this.inserting || !!this.moving || (!!this.options.pointEditable && !this.geometry.point))
     );
     this.updateInsertMarker();
