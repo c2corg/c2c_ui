@@ -14,7 +14,8 @@
     <!-- as wide as the open menu, which the rail clips: nothing wraps or moves while it opens -->
     <div class="side-menu-content">
       <!-- the logo inline (LogoCtc): its text turns light in the dark theme -->
-      <router-link :to="{ name: 'home' }" class="menu-brand" aria-label="Camptocamp.org">
+      <!-- on the home page, its feed again -->
+      <router-link :to="{ name: 'home' }" class="menu-brand" aria-label="Camptocamp.org" @click="onLogoClick">
         <logo-ctc class="menu-logo" />
         <logo-ctc mark class="menu-logo-mark" />
       </router-link>
@@ -49,12 +50,14 @@ import { onBeforeUnmount, ref } from 'vue';
 import LogoCtc from '@/components/app/LogoCtc.vue';
 import MenuEntries from '@/components/app/MenuEntries.vue';
 import MenuFooter from '@/components/app/MenuFooter.vue';
+import { useHomeLogoClick } from '@/js/composables/home-page';
 import { useMainMenuItems } from '@/js/composables/main-menu';
 import { useSideMenu } from '@/js/composables/side-menu';
 
 defineProps<{ keptOpen?: boolean }>();
 
 const menuItems = useMainMenuItems();
+const onLogoClick = useHomeLogoClick();
 
 const {
   pinned,
