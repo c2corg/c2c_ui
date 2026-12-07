@@ -26,6 +26,11 @@ describe('toDictionary', () => {
     });
   });
 
+  it('leaves out the empty translations: their messages are shown as they are', () => {
+    const dictionary = toDictionary({ Hello: '', Map: { 'Map layer': '', $$noContext: 'Carte' } });
+    expect(dictionary).toEqual({ [messageKey('Map')]: 'Carte' });
+  });
+
   it('fails on two messages with the same key, in any of the languages read', () => {
     const messagesByKey = new Map<string, string>();
     toDictionary({ Save: 'Enregistrer' }, messagesByKey);
