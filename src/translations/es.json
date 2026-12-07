@@ -22,6 +22,7 @@
     "(south)": "(sur)",
     "(temporary redirection)": "(redirección temporal)",
     ", an association dedicated to improving and sharing knowledge about avalanches.": ", una asociación dedicada a mejorar y compartir el conocimiento sobre los aludes.",
+    ", where incidents and accidents are shared so that everyone can learn from them.": ", donde se comparten incidentes y accidentes para que todos puedan aprender de ellos.",
     "0 °C isotherm": "Isoterma 0 °C",
     "1 or 2 complications (steeper or narrow section...)": "1 o 2 complicaciones (pasajes más empinados o más estrechos...)",
     "10 meters minimum while ascending": "10 metros mínimo durante la subida",
@@ -1264,6 +1265,7 @@
     "Routes on the map": "Rutas en el mapa",
     "Routes to explore": "Rutas para explorar",
     "Routes, waypoints, images, articles I created or edited": "Rutas, puntos de ruta, imágenes, artículos que creé o edité",
+    "SERAC database": "base de datos SERAC",
     "SERAC is a worldwide incidents and accidents database aiming at increasing safety in rock climbing and mountain sports.": "SERAC es una base de datos mundial de incidentes y accidentes cuyo objetivo es aumentar la seguridad en la escalada y los deportes de montaña.",
     "SERAC is built upon a kindness mindset. We thank you to improve it": "SERAC se basa en una mentalidad de amabilidad. Gracias por ayudarnos a mejorarla",
     "SERAC: accidents and incidents in the mountains": "SERAC: accidentes e incidentes en la montaña",
@@ -2377,6 +2379,7 @@
     "impossible": {
       "glacier_ratings": "imposible"
     },
+    "in the": "en la",
     "including dominant slopes": "incluyendo pendientes dominantes",
     "increase_impact": "Elementos que agravaron las consecuencias del suceso",
     "injury_without_fall": {

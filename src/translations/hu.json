@@ -16,6 +16,7 @@
     "(MRD), you do not have to enter any parameters other than the danger level(s) given by the avalanche bulletin.": "(MRD), semmi más paramétert nem kell megadnod, csak a lavinajelentésben foglalt veszélyszinteket. ",
     "(MRE), you can enter the sectors of the compass rose that are reported as critical in the avalanche bulletin.": "(MRE), megadhatod a szélrózsa szektorait, amit a lavinajelentés kritikusként jelölt meg.",
     "(MRP), you can refine the hazard potential, set group size and any precautionary measures being considered.": "(MRP), részletezheted a veszélylehetőségeket, a csoport méretét és a tervezett megelőző intézkedéseket.",
+    ", where incidents and accidents are shared so that everyone can learn from them.": ", ahol az eseményeket és baleseteket megosztjuk, hogy mindenki tanulhasson belőlük.",
     "1 or 2 complications (steeper or narrow section...)": "1 vagy 2 nehézség (meredekebb vagy keskeny szakasz...)",
     "10 meters minimum while ascending": "Legalább 10 méter emelkedő",
     "10min": {
@@ -80,6 +81,7 @@
     },
     "Activity feed": "Tevékenységnapló",
     "Add": "Hozzáad",
+    "Add a report": "Jelentés hozzáadása",
     "Add here maps not automatically referenced": "Nem automatikusan csatolt térképek hozzáadása",
     "Add images": "Képek hozzáadása",
     "Add the first outing": "Első kiruccanás hozzáadása",
@@ -531,6 +533,7 @@
     "Rotate image left": "Kép balra forgatása",
     "Rotate image right": "Kép jobbra forgatása",
     "Route": "Útvonal",
+    "SERAC database": "SERAC-adatbázisban",
     "SERAC is a worldwide incidents and accidents database aiming at increasing safety in rock climbing and mountain sports.": "A SERAC egy világméretű esemény- és baleset-adatbázis, aminek a célja a sziklamászás és hegyi sportok biztonságának növelése. ",
     "Save": "Mentés",
     "Search ...": "Keresés ...",
@@ -1121,6 +1124,7 @@
     "impossible": {
       "glacier_ratings": "lehetetlen"
     },
+    "in the": "a",
     "including dominant slopes": "beleértve a domináns lejtőket",
     "increase_impact": "hatás_növelése",
     "injury_without_fall": {

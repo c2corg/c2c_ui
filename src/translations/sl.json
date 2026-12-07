@@ -21,6 +21,7 @@
     "(north)": "(sever)",
     "(south)": "(jug)",
     ", an association dedicated to improving and sharing knowledge about avalanches.": ", društvo, namenjeno izboljševanju in deljenju znanja o plazovih.",
+    ", where incidents and accidents are shared so that everyone can learn from them.": ", kjer si delimo incidente in nesreče, da se lahko vsi iz njih učimo.",
     "0 °C isotherm": "Izoterma 0 °C",
     "1 or 2 complications (steeper or narrow section...)": "1 ali 2 zapleta (strmejši ali ozek odsek ...)",
     "10 meters minimum while ascending": "Najmanj 10 metrov gor grede",
@@ -1062,6 +1063,7 @@
     "Routes on the map": "Smeri na zemljevidu",
     "Routes to explore": "Smeri, ki jih je treba odkriti",
     "Routes, waypoints, images, articles I created or edited": "Smeri, točke, slike in članki, ki sem jih ustvaril/-a ali uredil/-a",
+    "SERAC database": "bazo podatkov SERAC",
     "SERAC is a worldwide incidents and accidents database aiming at increasing safety in rock climbing and mountain sports.": "SERAC je svetovna baza podatkov o incidentih in nesrečah, katere cilj je povečati varnost pri plezanju in drugih gorskih športih.",
     "SERAC is built upon a kindness mindset. We thank you to improve it": "SERAC je zasnovan v duhu dobrohotnosti in deljenja, hvala da ga izboljšate.",
     "SERAC: accidents and incidents in the mountains": "SERAC: nesreče in incidenti v gorah",
@@ -1999,6 +2001,7 @@
     "impossible": {
       "glacier_ratings": "neprehoden - prehod nemogoč"
     },
+    "in the": "v",
     "including dominant slopes": "vključno s pobočji nad mano",
     "increase_impact": "Elementi, ki so poslabšali posledice dogodka",
     "injury_without_fall": {
