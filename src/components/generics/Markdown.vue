@@ -5,13 +5,12 @@
 </template>
 
 <script setup lang="ts">
-import type { IconLookup } from '@fortawesome/fontawesome-svg-core';
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import config from '@/js/config';
-import iconSvg from '@/js/icon-svg';
+import { iconSvg } from '@/js/icons';
 import {
   fallBackToBasicImage,
   getEmbeddedImage,
@@ -44,7 +43,7 @@ function guardEvent(e: MouseEvent) {
 }
 
 const getFontAwesomeSrc = function (prefix: string, iconeName: string) {
-  let svgSource = iconSvg({ prefix, iconName: iconeName } as IconLookup);
+  let svgSource = iconSvg({ prefix, iconName: iconeName });
   svgSource = svgSource.replace('fill="currentColor"', 'fill="#F93"');
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgSource);
 };

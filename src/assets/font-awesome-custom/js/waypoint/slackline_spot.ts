@@ -1,10 +1,10 @@
 // Auto-generated file by generate-icons.ts
 
-import type { IconDefinition, IconName, IconPrefix } from '@fortawesome/fontawesome-svg-core';
+import type { IconDefinition } from '@/js/icons';
 
 export default {
-  prefix: 'waypoint' as IconPrefix,
-  iconName: 'slackline_spot' as IconName,
+  prefix: 'waypoint',
+  iconName: 'slackline_spot',
   icon: [
     14,
     14,

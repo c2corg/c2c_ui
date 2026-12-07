@@ -45,8 +45,9 @@ vi.mock('./CameraView.vue', async () => {
 vi.mock('@/js/apis/biodivsports-service', () => ({ default: { fetchData: vi.fn() } }));
 vi.mock('@/js/apis/respectercestproteger-service', () => ({ default: { hasArea: vi.fn(), identify: vi.fn() } }));
 // the specs don't load Font Awesome: a plain icon
-vi.mock('@/js/icon-svg', () => ({
-  default: ({ iconName }: { iconName: string }) => `<svg data-icon="${iconName}" fill="currentColor"></svg>`,
+vi.mock('@/js/icons', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/js/icons')>()),
+  iconSvg: ({ iconName }: { iconName: string }) => `<svg data-icon="${iconName}" fill="currentColor"></svg>`,
 }));
 
 const mountMap = async (props: Record<string, unknown> = {}, path = '/') => {

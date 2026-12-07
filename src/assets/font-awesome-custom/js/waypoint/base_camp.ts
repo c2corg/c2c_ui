@@ -1,10 +1,10 @@
 // Auto-generated file by generate-icons.ts
 
-import type { IconDefinition, IconName, IconPrefix } from '@fortawesome/fontawesome-svg-core';
+import type { IconDefinition } from '@/js/icons';
 
 export default {
-  prefix: 'waypoint' as IconPrefix,
-  iconName: 'base_camp' as IconName,
+  prefix: 'waypoint',
+  iconName: 'base_camp',
   icon: [
     14,
     14,
