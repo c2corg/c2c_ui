@@ -86,8 +86,8 @@ function toggle(documentId: number) {
   }
 }
 
-// the image viewer shows and hides the infos of its current image
-defineExpose({ show, hide, toggle });
+// the image viewer shows and hides the infos of its current image, and keeps its buttons while they are shown
+defineExpose({ show, hide, toggle, visible });
 </script>
 
 <style scoped>
