@@ -14,6 +14,7 @@ describe('site links', () => {
 
   it.each([
     'https://www.camptocamp.org/routes/1/history/fr',
+    'https://www.camptocamp.org/notadocument/1',
     'https://www.camptocamp.org/routes?bbox=1,2,3,4',
     'https://forum.camptocamp.org/t/1',
     'https://www.camptocamp.org.example.com/routes/1',

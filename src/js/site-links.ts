@@ -3,8 +3,33 @@
 // the renamed documents. The same rule as the API (c2corg_api/markdown/site_links.py): only the pages of documents,
 // the query dropped (the short links have none), a lowercase anchor.
 
-const SITE_DOCUMENT_RE =
-  /^https?:\/\/(?:www\.|m\.)?camptocamp\.org\/([a-z]+)\/(\d+)(?:\/[a-z]{2}(?:\/[a-z0-9-]+)?)?\/?(?:\?[^\s#()]*)?(?:#([a-z0-9_-]+))?$/i;
+// the types of the pages of documents of the site, and those of v5 it redirects (/summits/12 to /waypoints/12): not
+// other pages (/notadocument/12). As the API (SITE_TYPES)
+const SITE_TYPES = [
+  'areas',
+  'articles',
+  'books',
+  'images',
+  'maps',
+  'outings',
+  'profiles',
+  'routes',
+  'waypoints',
+  'xreports',
+  'huts',
+  'parkings',
+  'products',
+  'sites',
+  'summits',
+  'users',
+];
+
+const SITE_DOCUMENT_RE = new RegExp(
+  '^https?://(?:www\\.|m\\.)?camptocamp\\.org/(' +
+    SITE_TYPES.join('|') +
+    ')/(\\d+)(?:/[a-z]{2}(?:/[a-z0-9-]+)?)?/?(?:\\?[^\\s#()]*)?(?:#([a-z0-9_-]+))?$',
+  'i'
+);
 
 // document ids are postgres integers
 const MAX_DOCUMENT_ID = 2 ** 31 - 1;
