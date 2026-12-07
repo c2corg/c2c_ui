@@ -18,7 +18,7 @@ dayjs.extend(timezone);
  * - Links to other sites open in a new tab, as on the forum: the reader stays on the page.
  * - The overlay of the uploaded images (file name, size, icons), shown on hover by the forum, is removed: it would show
  *   as text glued under the image.
- * - The empty anchor links of the headings are removed.
+ * - The empty anchor links of the headings are removed: their name becomes the id of the heading.
  * - The dates of the local-dates plugin, a UTC string in the HTML, are shown in the reader's time zone and language.
  * - The uploaded videos, an empty placeholder filled by the forum's scripts, become a video player.
  * - The spoilers can be focused, to reveal them with the keyboard (the styles blur them).
@@ -92,10 +92,23 @@ function openOtherSitesInNewTab(root: DocumentFragment) {
   }
 }
 
+// the names Discourse gives to the anchors of the headings of a post (p-<post id>-<slug>)
+const HEADING_ANCHOR_NAME = /^p-\d+-[\w-]+$/;
+
 function removeDiscourseDecorations(root: DocumentFragment) {
-  // file name, size and icons of the uploaded images; the headings' anchors, empty links
-  for (const element of root.querySelectorAll('.lightbox-wrapper .meta, a.anchor:empty')) {
+  // file name, size and icons of the uploaded images
+  for (const element of root.querySelectorAll('.lightbox-wrapper .meta')) {
     element.remove();
+  }
+  // the anchors of the headings, empty links: their name goes to the heading, the target of the links of the post to it.
+  // Only Discourse's names: an id taken from the post could shadow a global of the page (DOM clobbering)
+  for (const anchor of root.querySelectorAll('a.anchor:empty')) {
+    const name = anchor.getAttribute('name');
+    const heading = anchor.parentElement;
+    if (name && HEADING_ANCHOR_NAME.test(name) && heading && /^H[1-6]$/.test(heading.tagName) && !heading.id) {
+      heading.id = name;
+    }
+    anchor.remove();
   }
 }
 

@@ -79,7 +79,20 @@ describe('cookForumHtml', () => {
       '<h3><a name="p-1-clean" class="anchor" href="#p-1-clean" aria-label="Lien d\'en-tête"></a>Clean recent change</h3>'
     );
 
-    expect(container.innerHTML).toBe('<h3>Clean recent change</h3>');
+    expect(container.innerHTML).toBe('<h3 id="p-1-clean">Clean recent change</h3>');
+  });
+
+  it('keeps the headings the target of the links of the post', () => {
+    const container = cook(
+      '<p><a href="#p-1-clean">see below</a></p>' +
+        '<h3><a name="p-1-clean" class="anchor" href="#p-1-clean"></a>Clean</h3>' +
+        '<h3><a name="cookie" class="anchor" href="#cookie"></a>Other</h3>'
+    );
+    const link = container.querySelector('a[href="#p-1-clean"]')!;
+
+    expect(container.querySelector(link.getAttribute('href')!)!.textContent).toBe('Clean');
+    // not a name of Discourse: no id
+    expect(container.querySelectorAll('h3')[1].hasAttribute('id')).toBe(false);
   });
 
   it('shows the local dates in the time zone and language of the reader', () => {
