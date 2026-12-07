@@ -10,7 +10,7 @@
 
     <images-box v-if="document" :document="document" priority />
 
-    <div v-if="document" class="columns is-multiline is-block-print">
+    <div v-if="document" class="columns is-block-print">
       <div class="column is-3 map-column no-print" :class="{ 'is-small-map': hasSmallMap(document) }">
         <map-box :document="document" />
         <avalanche-box :document="document" v-if="!$screen.isMobile" />

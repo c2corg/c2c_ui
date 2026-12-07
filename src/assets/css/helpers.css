@@ -129,18 +129,19 @@
 
 /*
  * Document pages with a map (#5450): the map column (is-3) and the content (is-9) share what is left beyond 500px of
- * content, 3 parts to 2 for the map, and the map column never gets under its 25%. Climbing and ice climbing
- * (is-small-map): as many parts as the content. Phones stack the columns, print keeps 25 / 75.
+ * content, 3 parts to 2 for the map, and the map column never gets under 30%. Climbing and ice climbing
+ * (is-small-map): as many parts as the content, 25% at least. Phones stack the columns, print keeps 25 / 75.
  */
 @media screen and (--c2c-min-tablet) {
   .column.is-3.map-column {
     flex: 3 1 0;
     width: auto;
-    min-width: 25%;
+    min-width: 30%;
     container-type: inline-size; /* the height of the map follows its width (MapBox) */
 
     &.is-small-map {
       flex-grow: 2;
+      min-width: 25%;
     }
   }
 
