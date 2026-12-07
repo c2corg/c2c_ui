@@ -538,7 +538,7 @@ function statusLabel(status: ExternalLinkFilter): string {
     case 'parked':
       return $gettext('Domain for sale');
     case 'suspect':
-      return $gettext('Changed page');
+      return $gettext('Suspect page');
     case 'offsite':
       return $gettext('Redirected to another site');
     case 'moved':
@@ -630,6 +630,10 @@ function detail(link: ExternalLink): string | null {
       return $gettext('A file of a computer, not a web page');
     case 'malformed':
       return $gettext('Malformed address');
+    case 'title_changed':
+      return $gettext('Title changed completely');
+    case 'spam_title':
+      return $gettext('Spam word in the title');
     default:
       return link.http_status && link.http_status !== 200 ? `HTTP ${link.http_status}` : null;
   }

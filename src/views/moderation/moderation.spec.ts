@@ -1320,6 +1320,8 @@ describe('ExternalLinks', () => {
     expect(await detailOf({ error: 'login', http_status: 401 })).toBe('Password required');
     expect(await detailOf({ error: 'local_file' })).toBe('A file of a computer, not a web page');
     expect(await detailOf({ error: 'malformed' })).toBe('Malformed address');
+    expect(await detailOf({ status: 'suspect', error: 'title_changed' })).toBe('Title changed completely');
+    expect(await detailOf({ status: 'suspect', error: 'spam_title' })).toBe('Spam word in the title');
     expect(items[1]!.text()).toContain('→ http://dead.example/');
     expect(items[2]!.text()).toContain('Domain for sale');
     expect(items[3]!.text().replace(/\s+/g, ' ')).toContain('Title then: « Topo du Vercors » now: « Best casino »');
@@ -1336,7 +1338,7 @@ describe('ExternalLinks', () => {
       'Dead 2',
       'Failing 0',
       'Domain for sale 1',
-      'Changed page 1',
+      'Suspect page 1',
       'Redirected to another site 0',
     ]);
     expect(wrapper.text()).toContain('Found: 4');
