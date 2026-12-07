@@ -15,6 +15,7 @@ import {
   mapPeaks,
   rotatedImage,
   searchResults,
+  documentLink,
 } from './schemas';
 import { type SessionRefusal, sentWithFormerToken, sessionRefusal } from './session-refusal';
 import type { Params } from './types';
@@ -185,6 +186,12 @@ export class CamptocampApi extends BaseApi {
   // a quarter turn clockwise (90), anticlockwise (-90), or a half turn: the image gets a new file, a new version
   rotateImage(documentId: number, rotation: 90 | -90 | 180) {
     return this.postValidated('/images/rotate', rotatedImage, { document_id: documentId, rotation });
+  }
+
+  // the link of a document by its id, as a [[type/id|label]] writes it: its real type, the target of a merge, its
+  // title (404: no such document)
+  getDocumentLink(documentId: number, lang?: string) {
+    return this.getValidated(`/documents/link/${documentId}`, documentLink, { params: { lang } });
   }
 
   cooker(data: object) {

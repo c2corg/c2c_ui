@@ -779,6 +779,50 @@ export const brokenLinksPage = z.object({
   links: z.array(brokenLink),
 });
 
+// GET /documents/site-addresses: the collaborative documents writing links to documents of the site as full
+// addresses, with the [[type/id|label]] each one would become (moderators)
+const siteAddressRewrite = z.object({
+  lang: z.string(),
+  // the text of the locale: description, summary...
+  field: z.string(),
+  address: z.string(),
+  // what the address becomes in the [[...]]: routes/123, waypoints/45#acces
+  link: z.string(),
+});
+
+const siteAddressesDocument = z.object({
+  document_id: z.number(),
+  document_type: z.string(),
+  title: z.nullable(z.string()),
+  title_prefix: z.nullish(z.string()),
+  rewrites: z.array(siteAddressRewrite),
+  // the langs whose texts cannot be rewritten safely (an address in code...): to edit by hand
+  unsafe: z.array(z.string()),
+});
+
+export type SiteAddressesDocument = z.input<typeof siteAddressesDocument>;
+
+export const siteAddressesPage = z.object({
+  total: z.number(),
+  documents: z.array(siteAddressesDocument),
+});
+
+// GET /documents/link/{id}: a document as a [[type/id|label]] links it
+export const documentLink = z.object({
+  document_id: z.number(),
+  // routes/123: its real type, the target of a merge
+  link: z.string(),
+  document_type: z.string(),
+  title: z.nullable(z.string()),
+  title_prefix: z.nullish(z.string()),
+});
+
+export const siteAddressesRewrite = z.object({
+  document_id: z.number(),
+  rewritten: z.number(),
+  unsafe: z.array(z.string()),
+});
+
 // GET /documents/external-links: the links to other sites of the collaborative documents, as the link checker of the
 // API found them, by host (moderators). By default the ones that need a look
 export const EXTERNAL_LINK_STATUSES = [

@@ -120,6 +120,7 @@
         :placeholder="placeholder"
         @input="onInput"
         @change="onInput"
+        @paste="onPaste"
         @focus="focus = true"
         @blur="focus = false"
       />
@@ -147,9 +148,11 @@ import LinkHelper from './LinkHelper.vue';
 import { activities, smileys, toCharacter } from './emojis';
 import Selection from './selection';
 
+import c2c from '@/js/apis/c2c';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import cooker from '@/js/cooker';
 import type { Image } from '@/js/image-urls';
+import { parseSiteDocumentAddress, wikilink, type SiteDocumentAddress } from '@/js/site-links';
 
 // an image document associated to the edited one: its title is the legend
 type EditorImage = Image & { locales?: { title?: string | null }[] };
@@ -172,7 +175,7 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue']);
 
-const { $gettext } = useGlobalProperties();
+const { $gettext, $documentUtils, $language } = useGlobalProperties();
 
 const focus = ref(false);
 const preview = ref(false);
@@ -292,8 +295,58 @@ function handleLink() {
 }
 
 function insertLink(chunk: string, url: string) {
-  selection.setText(`[${chunk}](${url})`);
+  const start = selection.start;
+  const written = `[${chunk}](${url})`;
+  selection.setText(written);
+  const address = parseSiteDocumentAddress(url);
+  if (address) {
+    linkDocumentLater(start, written, address, chunk);
+  }
   focusTextarea();
+}
+
+// The full address of a page of a document of the site, pasted: written [[type/id|title]], as the other links to
+// documents (it then opens in the site, in the language of the reader). Pasted as is first; replaced once the API
+// gives the document's link and title, if it is still there as pasted. In the parentheses of a [label](...), it is
+// left as written.
+function onPaste(event: ClipboardEvent) {
+  const text = event.clipboardData?.getData('text/plain') ?? '';
+  const address = parseSiteDocumentAddress(text);
+  if (!address || textarea.value!.value.slice(0, selection.start).endsWith('](')) {
+    return;
+  }
+  event.preventDefault();
+  const written = text.trim();
+  const start = selection.start;
+  selection.setText(written);
+  selection.set(start + written.length);
+  linkDocumentLater(start, written, address, null);
+}
+
+// the text written at `start`, if still there, becomes [[link|label]] (label: the title of the document by default);
+// the API failing or the document unknown: left as written
+function linkDocumentLater(start: number, written: string, address: SiteDocumentAddress, label: string | null) {
+  c2c.getDocumentLink(address.documentId, $language.current).then(
+    (response) => {
+      const area = textarea.value;
+      if (!area || area.value.slice(start, start + written.length) !== written) {
+        return;
+      }
+      const doc = response.data;
+      const title =
+        label ??
+        $documentUtils.getDocumentTitle({ type: doc.document_type, title: doc.title, title_prefix: doc.title_prefix });
+      const link = wikilink(doc.link, address.anchor, title ?? '');
+      // the caret after it moves with it
+      const caret = area.selectionStart;
+      area.value = area.value.slice(0, start) + link + area.value.slice(start + written.length);
+      const shifted = caret >= start + written.length ? caret + link.length - written.length : caret;
+      area.setSelectionRange(shifted, shifted);
+      onInput();
+    },
+    // the API failing, the document unknown: the address stays as written
+    () => undefined
+  );
 }
 
 function togglePanel(name: 'image' | 'emoji') {
