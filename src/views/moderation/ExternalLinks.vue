@@ -53,15 +53,40 @@
             page that answers is used, not one to a home or login page. A temporary redirection is used once you confirm
             the new address is the right one.
           </dd>
-          <dt v-translate>Reviewed (genuine, trusted site)</dt>
-          <dd v-translate>
-            Shows the links already settled (said still the right page, or of a trusted site), instead of those waiting
-            for a decision. Unticked, the list also keeps the reviewed links still not followed: dead, failing, for
-            sale, changed, not the right page any more.
-          </dd>
+        </dl>
+        <p class="has-text-weight-semibold" v-translate>The lists</p>
+        <dl>
+          <template v-for="tab of VIEWS" :key="tab">
+            <dt>{{ viewLabel(tab) }}</dt>
+            <dd>{{ viewHelp(tab) }}</dd>
+          </template>
         </dl>
       </div>
     </details>
+
+    <!-- the lists: one at a time -->
+    <div class="tabs mb-2 link-views">
+      <ul>
+        <li v-for="tab of VIEWS" :key="tab" :class="{ 'is-active': view === tab }">
+          <a
+            href="#"
+            class="view-tab"
+            :class="'view-' + tab"
+            :aria-current="view === tab ? 'true' : undefined"
+            @click.prevent="setView(tab)"
+          >
+            {{ viewLabel(tab) }}
+            <span v-if="tab === 'new'" class="tag is-rounded ml-1" :class="{ 'is-primary': newLinks }">{{
+              newLinks
+            }}</span>
+            <span v-if="tab === 'hand'" class="tag is-rounded ml-1" :class="{ 'is-primary': handChecks }">{{
+              handChecks
+            }}</span>
+          </a>
+        </li>
+      </ul>
+    </div>
+    <p class="is-size-7 has-text-grey mb-3 view-hint">{{ viewHelp(view) }}</p>
 
     <form class="field has-addons mb-2" role="search" @submit.prevent="search">
       <div class="control is-expanded">
@@ -80,74 +105,57 @@
       </div>
     </form>
 
-    <button
-      type="button"
-      class="button is-small mb-2 mr-2 new-filter"
-      :class="{ 'is-primary': newOnly }"
-      :aria-pressed="newOnly"
-      @click="toggleNew"
-    >
-      <fa-icon icon="clock" class="mr-1" /><span v-translate>New links</span>&nbsp;<span
-        class="has-text-weight-semibold"
-        >{{ newLinks }}</span
-      >
-    </button>
-    <button
-      type="button"
-      class="button is-small mb-2 hand-filter"
-      :class="{ 'is-primary': hand }"
-      :aria-pressed="hand"
-      @click="toggleHand"
-    >
-      <fa-icon icon="user-check" class="mr-1" /><span v-translate>To check by hand</span>&nbsp;<span
-        class="has-text-weight-semibold"
-        >{{ handChecks }}</span
-      >
-    </button>
-    <p v-if="newOnly" class="is-size-7 has-text-grey mb-3" v-translate>
-      The links added to the texts in the last 30 days by contributors and not reviewed yet, whatever their status, the
-      last added first. A review takes a link off this list.
-    </p>
-    <p v-else-if="hand" class="is-size-7 has-text-grey mb-3" v-translate>
-      The links of the sites the link checker cannot read, never checked by hand or more than a year ago, whatever their
-      status.
-    </p>
-
-    <template v-else>
-      <!-- separate buttons: they wrap on a phone -->
-      <div class="buttons are-small mb-1">
+    <!-- the statuses of the two lists by status; separate buttons: they wrap on a phone -->
+    <div v-if="byStatus" class="mb-2 status-filters">
+      <p class="is-size-7 has-text-grey mb-1">
+        {{ $gettext('Statuses shown:') }}
+        <button type="button" class="link-button ml-1 statuses-all" @click="setStatuses([...EXTERNAL_LINK_FILTERS])">
+          {{ $gettext('all') }}
+        </button>
+        ·
+        <button type="button" class="link-button statuses-default" @click="setStatuses([...DEFAULT_STATUSES])">
+          {{ $gettext('those to look at') }}
+        </button>
+      </p>
+      <div class="buttons are-small mb-0">
         <button
           v-for="status of EXTERNAL_LINK_FILTERS"
           :key="status"
+          type="button"
           class="button status-filter"
           :class="filterClass(status)"
           :aria-pressed="statuses.includes(status)"
           @click="toggleStatus(status)"
         >
-          <fa-icon v-if="statuses.includes(status)" icon="check" class="mr-1" />{{ statusLabel(status) }}&nbsp;<span
-            class="has-text-weight-semibold"
-            >{{ counts[status] ?? 0 }}</span
-          >
+          <fa-icon v-if="statuses.includes(status)" icon="check" class="mr-1" />
+          <fa-icon v-else icon="circle" class="mr-1 status-dot" :class="dotClass(status)" />{{
+            statusLabel(status)
+          }}&nbsp;<span class="has-text-weight-semibold">{{ counts[status] ?? 0 }}</span>
         </button>
       </div>
-      <label class="checkbox is-size-7 mb-3 is-block">
-        <input v-model="reviewed" type="checkbox" class="reviewed-filter" @change="reload" />
-        <span v-translate>Reviewed (genuine, trusted site)</span>
-      </label>
-    </template>
+    </div>
 
-    <p v-if="host" class="mb-2">
-      <span class="tag is-info is-light">
+    <!-- what the list shows, each filter undone in one click -->
+    <p class="is-size-7 mb-2 list-summary">
+      <span class="has-text-weight-semibold">{{ viewLabel(view) }}</span>
+      <template v-if="byStatus">
+        · <span class="summary-statuses">{{ statusesSummary }}</span>
+      </template>
+      <span v-if="host" class="tag is-info is-light ml-1">
         <fa-icon icon="globe" class="mr-1" />{{ host }}
         <button class="delete is-small host-clear" :aria-label="$gettext('All sites')" @click="setHost(null)" />
+      </span>
+      <span v-if="q" class="tag is-light ml-1">
+        « {{ q }} »
+        <button class="delete is-small search-clear" :aria-label="$gettext('Clear the search')" @click="clearSearch" />
+      </span>
+      <span v-if="!page.error && (!page.loading || links.length)" class="has-text-grey">
+        — {{ $gettext('Found:') }} {{ total }}
       </span>
     </p>
 
     <div v-if="page.error" class="notification is-danger" v-translate>The links could not be loaded.</div>
     <p v-else-if="!page.loading && links.length === 0" class="has-text-grey" v-translate>No link.</p>
-    <p v-else-if="!page.loading || links.length" class="has-text-grey is-size-7 mb-2">
-      {{ $gettext('Found:') }} {{ total }}
-    </p>
 
     <section v-for="group of groups" :key="group.host" class="mb-5 external-host">
       <div class="is-flex is-align-items-center is-justify-content-space-between host-header">
@@ -201,11 +209,19 @@
               <span v-if="detail(link)" class="has-text-grey mr-2">{{ detail(link) }}</span>
               <span
                 v-if="link.review"
-                class="tag is-light"
+                class="tag is-light mr-2"
                 :class="link.review === 'genuine' ? 'is-success' : 'is-danger'"
               >
                 {{ reviewLabel(link.review) }}
               </span>
+              <!-- added lately by a contributor, not reviewed: in every list -->
+              <span v-if="link.new" class="tag is-primary is-light mr-2 new-tag">{{ $gettext('New') }}</span>
+              <!-- reviewed, but still to do: the address in the texts to update -->
+              <span
+                v-if="link.review === 'genuine' && link.replaceable && link.final_url"
+                class="tag is-info is-light new-address-tag"
+                >{{ $gettext('New address to use') }}</span
+              >
             </p>
             <p v-if="link.reviewed_at" class="is-size-7 has-text-grey mt-1 reviewed-by">
               {{ $gettext('Checked by hand:') }} {{ $dateUtils.toLocalizedString(link.reviewed_at, 'll') }}
@@ -275,10 +291,14 @@
                 </li>
               </ul>
             </div>
-            <p v-if="titleChanged(link)" class="is-size-7 mt-1">
-              <span class="has-text-grey">{{ $gettext('Title then:') }}</span> « {{ link.first_title }} »
-              <span class="has-text-grey">{{ $gettext('now:') }}</span> « {{ link.last_title }} »
-            </p>
+            <div v-if="titleChanged(link)" class="is-size-7 mt-1 title-change">
+              <p>
+                <span class="has-text-grey">{{ referenceTitleLabel(link) }}</span> « {{ link.first_title }} »
+              </p>
+              <p>
+                <span class="has-text-grey">{{ $gettext('Title now:') }}</span> « {{ link.last_title }} »
+              </p>
+            </div>
             <p v-else-if="link.last_title" class="is-size-7 mt-1">
               <span class="has-text-grey">{{ $gettext('Title:') }}</span> « {{ link.last_title }} »
             </p>
@@ -455,13 +475,18 @@ const STATUS_COLORS: Record<ExternalLinkFilter, string | null> = {
   unchecked: null,
 };
 
-/** A status filter: its color, solid when selected, light otherwise */
+/** A status filter: solid in its color when selected, plain otherwise (a dot of its color) */
 function filterClass(status: ExternalLinkFilter): string {
-  const color = STATUS_COLORS[status];
   if (statuses.value.includes(status)) {
-    return color ?? 'is-dark';
+    return STATUS_COLORS[status] ?? 'is-dark';
   }
-  return color ? `${color} is-light` : '';
+  return 'is-unselected';
+}
+
+/** The dot of a status filter not selected: its color (grey: none) */
+function dotClass(status: ExternalLinkFilter): string {
+  const color = STATUS_COLORS[status];
+  return color ? color.replace('is-', 'has-text-') : 'has-text-grey-light';
 }
 
 /** The tag of a status: its color, light (grey: none) */
@@ -470,22 +495,31 @@ function tagClass(status: ExternalLinkFilter): string {
   return color ? `${color} is-light` : 'is-light';
 }
 
-const { $gettext, $documentUtils } = useGlobalProperties();
+const { $gettext, $documentUtils, $dateUtils } = useGlobalProperties();
 const { letterToDocumentType } = constants;
 
 const titleOf = (doc: ListedDocument) => documentTitle($documentUtils, doc);
 
+// the lists: waiting for a decision (or still to do), settled, added lately, to check by hand
+const VIEWS = ['review', 'reviewed', 'new', 'hand'] as const;
+type View = (typeof VIEWS)[number];
+
+const view = ref<View>('review');
+// the links reviewed genuine or of a trusted site
+const reviewed = computed(() => view.value === 'reviewed');
+// the links to check by hand, whatever their status
+const hand = computed(() => view.value === 'hand');
+// the links added lately by contributors, not reviewed, whatever their status
+const newOnly = computed(() => view.value === 'new');
+// the lists filtered by status
+const byStatus = computed(() => view.value === 'review' || view.value === 'reviewed');
+
 const statuses = ref<ExternalLinkFilter[]>([...DEFAULT_STATUSES]);
-const reviewed = ref(false);
 const host = ref<string | null>(null);
 // the search typed, and the one of the list
 const typed = ref('');
 const q = ref('');
-// the links to check by hand, whatever their status
-const hand = ref(false);
 const handChecks = ref(0);
-// the links added lately by contributors, not reviewed, whatever their status
-const newOnly = ref(false);
 const newLinks = ref(0);
 
 const links = ref<ExternalLink[]>([]);
@@ -525,6 +559,54 @@ const groups = computed(() => {
     }
   }
   return result;
+});
+
+function viewLabel(tab: View): string {
+  switch (tab) {
+    case 'review':
+      return $gettext('To review');
+    case 'reviewed':
+      return $gettext('Reviewed');
+    case 'new':
+      return $gettext('New links');
+    default:
+      return $gettext('To check by hand');
+  }
+}
+
+function viewHelp(tab: View): string {
+  switch (tab) {
+    case 'review':
+      return $gettext(
+        'The links waiting for a decision, and the reviewed ones still to act on: not followed (dead, failing, for sale, changed, not the right page any more), or redirected to a new address to use.'
+      );
+    case 'reviewed':
+      return $gettext(
+        'The links said still the right page, or of a trusted site. There, a link redirected can still get its new address.'
+      );
+    case 'new':
+      return $gettext(
+        'The links added to the texts in the last 30 days by contributors and not reviewed yet, whatever their status, the last added first. A review takes a link off this list.'
+      );
+    default:
+      return $gettext(
+        'The links of the sites the link checker cannot read, never checked by hand or more than a year ago, whatever their status.'
+      );
+  }
+}
+
+/** The statuses shown, said in short */
+const statusesSummary = computed(() => {
+  const shown = statuses.value;
+  if (EXTERNAL_LINK_FILTERS.every((status) => shown.includes(status))) {
+    return $gettext('all statuses');
+  }
+  if (shown.length === DEFAULT_STATUSES.length && DEFAULT_STATUSES.every((status) => shown.includes(status))) {
+    return $gettext('the statuses to look at');
+  }
+  return EXTERNAL_LINK_FILTERS.filter((status) => shown.includes(status))
+    .map(statusLabel)
+    .join(', ');
 });
 
 function statusLabel(status: ExternalLinkFilter): string {
@@ -650,9 +732,17 @@ function reviewLabel(review: string): string {
   }
 }
 
-/** A page whose title has nothing in common with the first one seen (suspect) */
+/** A page whose title is not the one of reference any more (whatever its status: a little or completely) */
 const titleChanged = (link: ExternalLink) =>
-  link.status === 'suspect' && !!link.first_title && !!link.last_title && link.first_title !== link.last_title;
+  !!link.first_title && !!link.last_title && link.first_title !== link.last_title;
+
+/** The title of reference: the one of the first check, or of the review saying the link genuine */
+function referenceTitleLabel(link: ExternalLink): string {
+  if (link.review === 'genuine' && link.reviewed_at) {
+    return `${$gettext('Title when reviewed')} (${$dateUtils.toLocalizedString(link.reviewed_at, 'll')}):`;
+  }
+  return $gettext('Title at the first check:');
+}
 
 function filters() {
   return {
@@ -716,12 +806,13 @@ function stillListed(link: ExternalLink): boolean {
     return false;
   }
   // a link a review or a trusted site does not credit is listed either way: dead, failing, parked, gone, and
-  // suspect (but reviewed genuine since)
+  // suspect (but reviewed genuine since); so is one redirected to a new address to use (still to do)
   const settled = link.review === 'genuine' || link.host_review === 'trusted';
   const failed =
     ['dead', 'failing', 'parked'].includes(link.status) ||
     (link.status === 'suspect' && link.review !== 'genuine') ||
-    link.review === 'gone';
+    link.review === 'gone' ||
+    (!!link.replaceable && !!link.final_url);
   return reviewed.value ? settled : !settled || failed;
 }
 
@@ -755,25 +846,29 @@ function search() {
   reload();
 }
 
-function toggleHand() {
-  hand.value = !hand.value;
-  newOnly.value = false;
+function clearSearch() {
+  typed.value = '';
+  q.value = '';
   reload();
 }
 
-function toggleNew() {
-  newOnly.value = !newOnly.value;
-  hand.value = false;
+function setView(tab: View) {
+  if (view.value !== tab) {
+    view.value = tab;
+    reload();
+  }
+}
+
+function setStatuses(selected: ExternalLinkFilter[]) {
+  // none selected: the default ones (as the API)
+  statuses.value = selected.length ? selected : [...DEFAULT_STATUSES];
   reload();
 }
 
 function toggleStatus(status: ExternalLinkFilter) {
-  const selected = statuses.value.includes(status)
-    ? statuses.value.filter((s) => s !== status)
-    : [...statuses.value, status];
-  // none selected: the default ones (as the API)
-  statuses.value = selected.length ? selected : [...DEFAULT_STATUSES];
-  reload();
+  setStatuses(
+    statuses.value.includes(status) ? statuses.value.filter((s) => s !== status) : [...statuses.value, status]
+  );
 }
 
 function setHost(value: string | null) {
@@ -969,7 +1064,17 @@ function recheck(link: ExternalLink) {
   padding-bottom: 0.25rem;
 }
 
-/* a button that looks like the links */
+/* a status not shown: plain, its color a dot */
+.status-filter.is-unselected {
+  color: var(--c2c-grey);
+}
+
+.status-dot {
+  font-size: 0.6em;
+}
+
+/* buttons that look like the links */
+.link-button,
 .host-name {
   padding: 0;
   border: 0;

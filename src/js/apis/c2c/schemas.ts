@@ -888,6 +888,8 @@ const externalLink = z.object({
   host_uncheckable: z.nullish(z.boolean()),
   // of such a site: never checked by hand, or more than a year ago
   hand_check_due: z.nullish(z.boolean()),
+  // one of the new links (added lately by a contributor, not reviewed), whatever the list
+  new: z.nullish(z.boolean()),
   documents_count: z.number(),
   documents: z.array(externalLinkDocument),
 });
