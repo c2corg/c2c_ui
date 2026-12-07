@@ -7,7 +7,7 @@
       class="multi-select-item has-cursor-pointer"
       :checked="value_.includes(option) || null"
     >
-      {{ $filters.uppercaseFirstLetter(i18n ? $gettext(option, i18nContext) : option) }}
+      {{ $filters.uppercaseFirstLetter(i18n ? valueText(option, i18nContext) : option) }}
     </span>
   </div>
 </template>
@@ -16,6 +16,8 @@
 import type { PropType } from 'vue';
 
 import { arrayInputProps, baseInputProps, useArrayInputValue } from './input-value';
+
+import { useValueText } from '@/js/composables/value-text';
 
 const props = defineProps({
   ...baseInputProps,
@@ -36,6 +38,7 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue']);
 
 const { value_, toggle } = useArrayInputValue(props, emit);
+const valueText = useValueText();
 </script>
 
 <style scoped>

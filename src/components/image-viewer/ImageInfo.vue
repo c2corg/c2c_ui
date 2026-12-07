@@ -30,7 +30,7 @@
       <p v-if="document.image_type">
         <icon-creative-commons />
         <label>
-          {{ $gettext(document.image_type) }}
+          {{ $gettext(document.image_type, 'image_types') }}
         </label>
       </p>
 

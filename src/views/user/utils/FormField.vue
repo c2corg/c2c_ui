@@ -5,6 +5,7 @@
       <span v-if="required">*</span>
 
       <!-- $gettext('already used username', 'API message') -->
+      <!-- $gettext('This username already exists', 'API message') -->
       <!-- $gettext('Invalid email address', 'API message') -->
       <!-- $gettext('already used email', 'API message') -->
       <!-- the texts with a limit (Longer than maximum length...) are in api-errors.ts -->
@@ -17,6 +18,9 @@
       <!-- $gettext('Password too short', 'API message') -->
       <!-- $gettext('Password must be at least 12 characters long and contain a lowercase letter, an uppercase letter, a digit and a special character', 'API message') -->
       <!-- $gettext('Missing captcha', 'API message') -->
+      <!-- $gettext('Error, please retry', 'API message') -->
+      <!-- $gettext('Internal error, please retry', 'API message') -->
+      <!-- $gettext('Invalid password', 'API message') -->
       <!-- $gettext('Required', 'API message') -->
       <!-- $gettext('Login failed', 'API message') -->
       <!-- $gettext('No user with this email', 'API message') -->
@@ -44,7 +48,9 @@
       <span v-if="type === 'password'" class="icon is-small is-right is-clickable" @click="onMaskToggle">
         <fa-icon
           :icon="unmasked ? 'eye-slash' : 'eye'"
-          :title="$gettext(unmasked ? 'Hide password' : 'Show Password', 'Password prompt')"
+          :title="
+            unmasked ? $gettext('Hide password', 'Password prompt') : $gettext('Show password', 'Password prompt')
+          "
         />
       </span>
       <span class="icon is-small is-left">

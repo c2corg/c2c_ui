@@ -26,6 +26,7 @@ import { apiErrors, errorText, type ShownApiError } from '@/js/apis/c2c/api-erro
 import { useNoRobots } from '@/js/composables/head';
 import constants from '@/js/constants';
 import type Field from '@/js/constants/Field';
+import fieldsProperties from '@/js/constants/fieldsProperties.json';
 import { markDemElevation, withDemElevationMessage } from '@/js/geo/elevation';
 import { toast } from '@/js/toast';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
@@ -262,6 +263,11 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
     // list of possible API message (keep js syntax, for messages extraction)
     // $gettext('at least one route required', 'API message');
     // $gettext('at least one user required', 'API message');
+    // $gettext('at least one waypoint required', 'API message');
+    // $gettext('climbing_indoor waypoint cannot be linked to a route', 'API message');
+    // $gettext('no association to the main waypoint', 'API message');
+    // $gettext('can not be sometime in the future', 'API message');
+    // $gettext('can not be prior the starting date', 'API message');
     // $gettext('This field must be a valid ISBN.', 'API message');
 
     if (fieldsWithError.length !== 0) {
@@ -299,12 +305,7 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
       // $gettext('Conflict: version of locale \'zh_CN\' has changed')
       // $gettext('Conflict: version of document has changed')
       toast({
-        // an error without name: the request had no answer of the API; with a limit: its text is translated alone
-        message: !error.name
-          ? errorText(error, globals.$gettext, 'API message')
-          : error.limit === undefined
-            ? globals.$gettext(`${error.name}: ${error.description}`)
-            : `${error.name}: ${errorText(error, globals.$gettext, 'API message')}`,
+        message: unshownErrorText(fieldName, error, globals.$gettext),
         type: 'is-danger',
         position: 'center',
       });
@@ -622,4 +623,25 @@ export function useFitMapOnFirstGeometry(
   if (withTrack) {
     watch(() => document.value?.geometry?.geom_detail, onGeometry);
   }
+}
+
+/**
+ * The text of an error of the API that no field of the form shows, for a toast:
+ *
+ * - An HTTP error (409 Conflict...) is named after its title, capitalized: its title and text are one message;
+ * - A validation error is named after its field (`fieldName`: climbing_indoor_waypoint for
+ *   associations.climbing_indoor_waypoint): its text is translated in the context of the API's messages, after the name
+ *   of the field when it is a field of the documents;
+ * - An error without name: the request had no answer of the API.
+ */
+export function unshownErrorText(
+  fieldName: string,
+  error: ShownApiError,
+  $gettext: (text: string, context?: string) => string
+): string {
+  if (/^[A-Z]/.test(fieldName) && error.limit === undefined) {
+    return $gettext(`${fieldName}: ${error.description}`);
+  }
+  const text = errorText(error, $gettext, 'API message');
+  return Object.hasOwn(fieldsProperties, fieldName) ? `${$gettext(fieldName)}: ${text}` : text;
 }
