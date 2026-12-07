@@ -76,9 +76,7 @@ describe('OutingEditionView', () => {
     const document = outing(null);
     edition.setDocument(document);
     const reportLink = () =>
-      edition.wrapper
-        .findAll('a')
-        .find((link) => link.text().trim() === 'Add a report' && link.attributes('href')?.includes('data-avalanche'));
+      edition.wrapper.findAll('a').find((link) => link.text().trim() === 'Add an avalanche report');
     const homeLink = () => edition.wrapper.findAll('a').find((link) => link.text().trim() === 'data-avalanche.org');
 
     expect(reportLink()).toBeUndefined();

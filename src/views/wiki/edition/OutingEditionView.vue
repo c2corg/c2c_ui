@@ -217,7 +217,7 @@
           <div v-if="dataAvalancheLinks" class="column is-12">
             <p class="help is-size-6">
               <a :href="dataAvalancheLinks.report" target="_blank" rel="noopener noreferrer" v-translate
-                >Add a report</a
+                >Add an avalanche report</a
               >
               <span v-translate> on </span>
               <a
