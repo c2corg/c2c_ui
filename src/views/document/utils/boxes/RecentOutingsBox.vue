@@ -12,28 +12,31 @@
 
     <div v-for="(outing, i) of outings" :key="i" class="recent-outing">
       <pretty-outing-link :outing="outing" />
-      <div
-        v-if="hasConditions && showConditions && conditionsOf(outing)"
-        class="outing-conditions"
-        :class="{ 'is-unfolded': unfolded.has(outing.document_id!) }"
-        role="button"
-        tabindex="0"
-        :aria-expanded="unfolded.has(outing.document_id!)"
-        @click="toggle(outing.document_id!)"
-        @keydown.enter.self.prevent="toggle(outing.document_id!)"
-        @keydown.space.self.prevent="toggle(outing.document_id!)"
-      >
-        <div class="outing-conditions-text">
-          <span v-html="renderInlineMarkdown(conditionsOf(outing)!.text)" />
-          <document-link
-            v-if="unfolded.has(outing.document_id!) && conditionsOf(outing)!.truncated"
-            :document="outing"
-            class="outing-conditions-more"
-            @click.stop
-            >…</document-link
-          >
+      <template v-if="hasConditions && showConditions">
+        <div
+          v-if="conditionsOf(outing)"
+          class="outing-conditions"
+          :class="{ 'is-unfolded': unfolded.has(outing.document_id!) }"
+          role="button"
+          tabindex="0"
+          :aria-expanded="unfolded.has(outing.document_id!)"
+          @click="toggle(outing.document_id!)"
+          @keydown.enter.self.prevent="toggle(outing.document_id!)"
+          @keydown.space.self.prevent="toggle(outing.document_id!)"
+        >
+          <div class="outing-conditions-text">
+            <span v-html="renderInlineMarkdown(conditionsOf(outing)!.text)" />
+            <document-link
+              v-if="unfolded.has(outing.document_id!) && conditionsOf(outing)!.truncated"
+              :document="outing"
+              class="outing-conditions-more"
+              @click.stop
+              >…</document-link
+            >
+          </div>
         </div>
-      </div>
+        <div v-else class="outing-conditions is-empty" v-translate>(no conditions given)</div>
+      </template>
     </div>
 
     <div
@@ -205,6 +208,14 @@ const showAddOutingButton = computed(() => {
   display: block;
   -webkit-line-clamp: unset;
   line-clamp: unset;
+}
+
+.outing-conditions.is-empty {
+  border-left-color: var(--c2c-grey-lighter);
+  background: var(--c2c-white-ter);
+  color: var(--c2c-grey);
+  font-style: italic;
+  cursor: default;
 }
 
 .outing-conditions-more {
