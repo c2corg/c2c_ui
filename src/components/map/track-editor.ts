@@ -27,7 +27,8 @@ import {
   deleteSpan,
   deleteVertices,
   densify,
-  lineTotals,
+  type Figures,
+  linesFigures,
   densifiedLength,
   type EditGeometry,
   EMPTY_GEOMETRY,
@@ -48,7 +49,7 @@ import {
   simplify,
   type Span,
   spanInRectangle,
-  spanLength,
+  spanFigures,
   split,
   type VertexRef,
   withElevations,
@@ -77,9 +78,8 @@ export type TrackEditorState = {
   selection: 'vertex' | 'span' | 'point' | null;
   /** The positions selected, and their length (m) */
   selectionCount: number;
-  selectionLength: number;
-  /** The figures of all the lines, shown without a selection */
-  totals: ReturnType<typeof lineTotals>;
+  /** The figures of the span selected, else of all the lines */
+  figures: Figures;
   canSplit: boolean;
   canMerge: boolean;
   hasTimes: boolean;
@@ -302,8 +302,7 @@ export class TrackEditor {
       moving: !!this.moving,
       selection: this.selection?.kind ?? null,
       selectionCount: span ? span.end - span.start + 1 : this.selection ? 1 : 0,
-      selectionLength: span ? spanLength(this.geometry, span) : 0,
-      totals: this.totals(),
+      figures: span ? spanFigures(this.geometry, span) : this.linesFigures(),
       canSplit: !!span && !!split(this.geometry, span),
       canMerge: !closed && this.geometry.lines.filter((line) => line.length).length > 1,
       hasTimes: hasTimes(this.geometry),
@@ -615,12 +614,12 @@ export class TrackEditor {
   }
 
   // computed again only when the geometry changed (the state is emitted as the mouse moves)
-  private totalsCache: { geometry: EditGeometry; totals: ReturnType<typeof lineTotals> } | null = null;
-  private totals() {
-    if (this.totalsCache?.geometry !== this.geometry) {
-      this.totalsCache = { geometry: this.geometry, totals: lineTotals(this.geometry) };
+  private figuresCache: { geometry: EditGeometry; figures: Figures } | null = null;
+  private linesFigures() {
+    if (this.figuresCache?.geometry !== this.geometry) {
+      this.figuresCache = { geometry: this.geometry, figures: linesFigures(this.geometry) };
     }
-    return this.totalsCache.totals;
+    return this.figuresCache.figures;
   }
 
   private selectedSpan(): Span | null {

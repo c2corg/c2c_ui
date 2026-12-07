@@ -117,7 +117,7 @@
     </div>
 
     <!-- the selection: what it is, and what can be done with it; without one, the figures of the whole track -->
-    <div v-if="state.selection || state.totals.count" class="ol-control map-edit-selection" role="status">
+    <div v-if="state.selection || state.figures.count" class="ol-control map-edit-selection" role="status">
       <span class="map-edit-selection-text">{{ selectionText }}</span>
       <button
         v-if="state.selection === 'span'"
@@ -176,7 +176,7 @@ import { deleteTitle, EDIT_KEYS, editButtons, editHints } from './map-edit-texts
 import type { TrackEditorState } from './track-editor';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
-import { formatDistance, formatNumber } from '@/js/length-format';
+import { formatNumber } from '@/js/length-format';
 
 export type MapEditAction =
   | 'draw'
@@ -236,18 +236,14 @@ watch(help, (shown) => shown && localStorage.setItem(HELP_SEEN, '1'));
 const selectionTitle = (title: string) =>
   props.state.selection === 'span' ? `${title} (${$gettext('the selection')})` : title;
 
+// X points, Y km, +Z m -T m: of the span selected, else of the whole track
 const selectionText = computed(() => {
-  const { selection, selectionCount, selectionLength, totals } = props.state;
-  if (!selection) {
-    const figures = [`${totals.count} ${$gettext('points')}`, formatDistance(totals.length, $language.current)];
-    if (totals.up || totals.down) {
-      figures.push(`D+ ${formatNumber(totals.up)} m`, `D- ${formatNumber(totals.down)} m`);
-    }
-    return figures.join(' · ');
-  }
+  const { selection, figures } = props.state;
   if (selection === 'point') return $gettext('The point of the document');
-  if (selection === 'vertex' || selectionCount === 1) return $gettext('1 point');
-  return `${selectionCount} ${$gettext('points')} · ${formatDistance(selectionLength, $language.current)}`;
+  if (selection === 'vertex' || figures.count === 1) return $gettext('1 point');
+  const lang = $language.current;
+  const text = `${figures.count} ${$gettext('points')}, ${formatNumber(figures.length / 1000, lang)} km`;
+  return figures.up || figures.down ? `${text}, +${formatNumber(figures.up)}m -${formatNumber(figures.down)}m` : text;
 });
 
 // the label of a button under the mouse, at once in the place of the hint (a title would take seconds to show)

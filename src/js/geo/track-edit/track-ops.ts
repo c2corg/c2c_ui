@@ -171,34 +171,35 @@ function triangleArea(a: number[], b: number[], c: number[], refLat: number) {
   return Math.abs(pa.x * (pb.y - pc.y) + pb.x * (pc.y - pa.y) + pc.x * (pa.y - pb.y)) / 2;
 }
 
-/** The length of a span, in metres */
-export function spanLength(geometry: EditGeometry, { line, start, end }: Span): number {
-  const positions = geometry.lines[line] ?? [];
-  let length = 0;
-  for (let i = start + 1; i <= end && i < positions.length; i++) length += distance(positions[i - 1], positions[i]);
-  return length;
-}
+export type Figures = { count: number; length: number; up: number; down: number };
 
 /**
- * The figures of all the lines: positions, length (m), and the climbs and descents (m) as the track statistics count
- * them
+ * The figures of a span: positions, length (m), and the climbs and descents (m) as the track statistics count them
+ * (positions without elevation left out, the noise under the threshold neither a climb nor a descent)
  */
-export function lineTotals(geometry: EditGeometry) {
-  const totals = { count: 0, length: 0, up: 0, down: 0 };
-  for (const [line, positions] of geometry.lines.entries()) {
-    totals.count += positions.length;
-    if (positions.length) totals.length += spanLength(geometry, { line, start: 0, end: positions.length - 1 });
-    const elevations = positions.map((position) => (Number.isFinite(position[2]) ? position[2] : null));
-    const turns = elevationTurningPoints(elevations);
-    for (let k = 1; k < turns.length; k++) {
-      const dh = elevations[turns[k]]! - elevations[turns[k - 1]]!;
-      // the noise at the end of a line is neither a climb nor a descent
-      if (Math.abs(dh) < ELEVATION_THRESHOLD) continue;
-      if (dh > 0) totals.up += dh;
-      else totals.down -= dh;
-    }
+export function spanFigures(geometry: EditGeometry, { line, start, end }: Span): Figures {
+  const positions = (geometry.lines[line] ?? []).slice(start, end + 1);
+  const figures = { count: positions.length, length: 0, up: 0, down: 0 };
+  for (let i = 1; i < positions.length; i++) figures.length += distance(positions[i - 1], positions[i]);
+  const elevations = positions.map((position) => (Number.isFinite(position[2]) ? position[2] : null));
+  const turns = elevationTurningPoints(elevations);
+  for (let k = 1; k < turns.length; k++) {
+    const dh = elevations[turns[k]]! - elevations[turns[k - 1]]!;
+    if (Math.abs(dh) < ELEVATION_THRESHOLD) continue;
+    if (dh > 0) figures.up += dh;
+    else figures.down -= dh;
   }
-  return totals;
+  return figures;
+}
+
+/** The figures of all the lines */
+export function linesFigures(geometry: EditGeometry): Figures {
+  const total = { count: 0, length: 0, up: 0, down: 0 };
+  geometry.lines.forEach((positions, line) => {
+    const figures = spanFigures(geometry, { line, start: 0, end: positions.length - 1 });
+    for (const key of ['count', 'length', 'up', 'down'] as const) total[key] += figures[key];
+  });
+  return total;
 }
 
 // --- changes ---

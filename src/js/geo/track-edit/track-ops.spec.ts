@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  lineTotals,
+  linesFigures,
+  spanFigures,
   addLine,
   deleteSpan,
   deleteVertices,
@@ -599,7 +600,7 @@ describe('what is under the pointer', () => {
   });
 });
 
-describe('lineTotals', () => {
+describe('spanFigures and linesFigures', () => {
   it('counts the positions, the length, and the climbs and descents of all the lines, without the noise', () => {
     const geometry = {
       point: null,
@@ -617,9 +618,10 @@ describe('lineTotals', () => {
       ],
     };
 
-    const totals = lineTotals(geometry);
+    const totals = linesFigures(geometry);
 
     expect(totals).toMatchObject({ count: 6, up: 200, down: 100 });
     expect(totals.length).toBeCloseTo(4 * 787, -1);
+    expect(spanFigures(geometry, { line: 0, start: 1, end: 2 })).toMatchObject({ count: 2, up: 0, down: 100 });
   });
 });
