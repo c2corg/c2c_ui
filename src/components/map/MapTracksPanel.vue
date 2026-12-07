@@ -88,8 +88,8 @@
                   @click.stop
                   @change="gpsFiles.update(file, () => (track.color = ($event.target as HTMLInputElement).value))"
                 />
-                <!-- a button, for the keyboard: Enter or Space selects the track, with Ctrl or Shift adds it to the
-                     selection -->
+                <!-- a button, for the keyboard: Enter selects the track, Space adds it to the selection (or takes it
+                     off) -->
                 <button
                   type="button"
                   class="panel-name panel-name-button"
@@ -97,7 +97,7 @@
                   :aria-pressed="selected.includes(track.id)"
                   @click.stop="selectTrack(track.id, $event)"
                   @keydown.enter.prevent="selectTrack(track.id, $event)"
-                  @keydown.space.prevent="selectTrack(track.id, $event)"
+                  @keydown.space.prevent="toggleTrack(track.id)"
                 >
                   {{ track.name }}
                   <span class="panel-meta">{{ figuresText(track) }}</span>
@@ -133,7 +133,9 @@
           </button>
         </div>
         <p v-else-if="trackCount > 1" class="panel-hint">
-          {{ $gettext('Ctrl-click or Shift-click the tracks (or Ctrl+Enter) to select several, and merge them') }}
+          {{
+            $gettext('Ctrl-click or Shift-click the tracks (or press Space on them) to select several, and merge them')
+          }}
         </p>
       </section>
 
@@ -379,6 +381,14 @@ function selectTrack(id: string, event: MouseEvent | KeyboardEvent) {
   } else {
     emit('update:selected', props.selected.length === 1 && props.selected[0] === id ? [] : [id]);
   }
+}
+
+// the keyboard, without Ctrl or Shift: adds the track to the selection, or takes it off
+function toggleTrack(id: string) {
+  emit(
+    'update:selected',
+    props.selected.includes(id) ? props.selected.filter((other) => other !== id) : [...props.selected, id]
+  );
 }
 
 function mergeSelected() {

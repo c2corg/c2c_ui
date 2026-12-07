@@ -42,8 +42,9 @@ export const useGpsFilesStore = defineStore('gps-files', () => {
 
   // the files a merge took tracks from, while its merged track is being stored: their writes and deletions wait for it,
   // and then store them as the merge left them (kept, or undone)
-  const held = new Map<string, Promise<unknown>>();
-  const afterMerge = (fileId: string) => held.get(fileId) ?? Promise.resolve();
+  // (a file can be part of several merges at once: each one holds it until its own merged track is stored)
+  const held = new Map<string, Set<Promise<unknown>>>();
+  const afterMerge = (fileId: string) => Promise.all(held.get(fileId) ?? []);
   // the files deleted by the user: an undone merge brings them back with the tracks it merged only
   const removed = new Set<string>();
 
@@ -134,7 +135,11 @@ export const useGpsFilesStore = defineStore('gps-files', () => {
     // the other files change in the storage only once the merged track is stored: a failed write loses no track
     changed.delete(target);
     const done = write(target).then((stored) => {
-      [target, ...changed].forEach((file) => held.delete(file.id));
+      [target, ...changed].forEach((file) => {
+        const holds = held.get(file.id);
+        holds?.delete(done);
+        if (!holds?.size) held.delete(file.id);
+      });
       if (stored) {
         changed.forEach((file) => removed.has(file.id) || saveOrDrop(file));
         return;
@@ -153,7 +158,11 @@ export const useGpsFilesStore = defineStore('gps-files', () => {
       undone?.();
     });
     // the target too, once its write is asked: a change of it (removing the merged track) waits as well
-    [target, ...changed].forEach((file) => held.set(file.id, done));
+    [target, ...changed].forEach((file) => {
+      const holds = held.get(file.id) ?? new Set();
+      holds.add(done);
+      held.set(file.id, holds);
+    });
     return merged;
   }
 

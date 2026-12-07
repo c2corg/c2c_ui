@@ -9,14 +9,15 @@ import type { GpsFile, GpsTrack } from '@/js/geo/gps-file';
 
 // the real store of fake-indexeddb, whose listing of the keys, or the writes of one key, can fail, as with a blocked
 // or full storage
-const storage = vi.hoisted(() => ({ fail: false, failWrite: '' }));
+// (`pass` writes of the key failing are let through before it fails)
+const storage = vi.hoisted(() => ({ fail: false, failWrite: '', pass: 0 }));
 vi.mock('idb-keyval', async (importOriginal) => {
   const actual = await importOriginal<typeof import('idb-keyval')>();
   return {
     ...actual,
     keys: () => (storage.fail ? Promise.reject(new Error('blocked')) : actual.keys()),
     set: (key: IDBValidKey, value: unknown) =>
-      key === storage.failWrite
+      key === storage.failWrite && storage.pass-- <= 0
         ? new Promise((_, reject) => setTimeout(() => reject(new Error('full')), 5))
         : actual.set(key, value),
   };
@@ -51,6 +52,7 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 20));
 describe('the GPS files store', () => {
   beforeEach(async () => {
     await clear();
+    storage.pass = 0;
     setActivePinia(createPinia());
   });
 
@@ -224,6 +226,29 @@ describe('the GPS files store', () => {
     const stored = (await get(GPS_FILE_KEY + 'g')) as GpsFile;
     expect(stored.tracks.map((t) => t.id)).toEqual(['b']);
     expect(stored.waypoints).toEqual([]);
+  });
+
+  it('loses no track when a merge of the merged track of another fails to be stored', async () => {
+    const store = useGpsFilesStore();
+    const [a, b, c] = [track('a', 1000), track('b', 2000), track('c', 3000)];
+    store.add(file('f', [a]));
+    store.add(file('g', [b, c]));
+    await settled();
+    // the first merged track is stored, not the second
+    storage.failWrite = GPS_FILE_KEY + 'f';
+    storage.pass = 1;
+    const first = store.merge([a, b])!;
+    // the write of the first has taken the merged track, and is not done
+    await Promise.resolve();
+    await Promise.resolve();
+    store.merge([first, c]);
+    await settled();
+    storage.failWrite = '';
+
+    // the second merge undone: c is back in g, in the storage too
+    expect(store.files.map((f) => f.tracks.map((t) => t.id))).toEqual([[first.id], ['c']]);
+    expect(((await get(GPS_FILE_KEY + 'g')) as GpsFile).tracks.map((t) => t.id)).toEqual(['c']);
+    expect(((await get(GPS_FILE_KEY + 'f')) as GpsFile).tracks.map((t) => t.id)).toEqual([first.id]);
   });
 
   it('deletes a file of a merge once the merged track is stored', async () => {
