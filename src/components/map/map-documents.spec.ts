@@ -68,9 +68,7 @@ describe('the waypoints of the "Waypoints" overlay', () => {
     const [nearby] = documentFeatures(waypoint, 'nearby');
     const [own] = documentFeatures(waypoint, 'waypoints');
     for (const highlight of [false, true]) {
-      expect(featureStyle(nearby, 'Hut', highlight, { monochrome: true })).toEqual(
-        featureStyle(own, 'Hut', highlight)
-      );
+      expect(featureStyle(nearby, 'Hut', highlight, { monochrome: true })).toEqual(featureStyle(own, 'Hut', highlight));
     }
     expect(toGeoJson(nearby, featureStyle(nearby, 'Hut', false).style!).properties).toMatchObject({ group: 'nearby' });
   });

@@ -29,12 +29,13 @@ describe('parseMapUrl', () => {
     expect(parseMapUrl({ bbox: '1,2,3,4' })).toEqual({});
   });
 
-  it('reads the "Waypoints" overlay with the other ones, and writes it back', () => {
-    expect(parseMapUrl({ overlays: 'waypoint,outing' })).toEqual({ overlays: ['outing', 'waypoint'] });
-    expect(parseMapUrl({ overlays: 'waypoint' })).toEqual({ overlays: ['waypoint'] });
-    // an empty list: the link turns them all off
-    expect(parseMapUrl({ overlays: '' })).toEqual({ overlays: [] });
-    expect(withMapUrl({}, state({ overlays: ['route', 'waypoint'] }), DEFAULT)).toEqual({ overlays: 'route,waypoint' });
+  it('reads the "Waypoints" overlay apart from the other ones, and writes it back only when given', () => {
+    expect(parseMapUrl({ waypoints: '1' })).toEqual({ waypoints: true });
+    expect(parseMapUrl({ waypoints: '0', overlays: 'outing' })).toEqual({ waypoints: false, overlays: ['outing'] });
+    expect(parseMapUrl({ waypoints: 'yes' })).toEqual({});
+    expect(withMapUrl({}, state({ waypoints: false }), DEFAULT)).toEqual({ waypoints: '0' });
+    expect(withMapUrl({}, state({ waypoints: true }), DEFAULT)).toEqual({ waypoints: '1' });
+    expect(withMapUrl({ waypoints: '1' }, state(), DEFAULT)).toEqual({});
   });
 
   it('reads the layers, the overlays, the protection areas and the pinned side', () => {

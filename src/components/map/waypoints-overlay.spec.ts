@@ -29,27 +29,28 @@ describe('the scope of a map', () => {
 describe('the state of the overlay', () => {
   afterEach(() => window.localStorage.removeItem('DocumentMap.preferences'));
 
-  it('is on by default on the pages of the routes and of the waypoints only', () => {
-    expect(defaultWaypointsOverlay('route')).toBe(true);
+  it('is on by default on /map and on the pages of the waypoints only', () => {
+    expect(defaultWaypointsOverlay('map')).toBe(true);
     expect(defaultWaypointsOverlay('waypoint')).toBe(true);
+    expect(defaultWaypointsOverlay('route')).toBe(false);
     expect(defaultWaypointsOverlay('outing')).toBe(false);
     expect(defaultWaypointsOverlay('document')).toBe(false);
     expect(defaultWaypointsOverlay('list-route')).toBe(false);
-    expect(storedWaypointsOverlay('route')).toBe(true);
+    expect(storedWaypointsOverlay('waypoint')).toBe(true);
     expect(storedWaypointsOverlay('list-waypoint')).toBe(false);
   });
 
   it('is kept for each type of page, with the other map preferences', () => {
-    storeWaypointsOverlay('route', false);
+    storeWaypointsOverlay('waypoint', false);
     storeWaypointsOverlay('list-outing', true);
 
-    expect(storedWaypointsOverlay('route')).toBe(false);
+    expect(storedWaypointsOverlay('waypoint')).toBe(false);
     expect(storedWaypointsOverlay('list-outing')).toBe(true);
     // the other types of pages keep their default
-    expect(storedWaypointsOverlay('waypoint')).toBe(true);
+    expect(storedWaypointsOverlay('map')).toBe(true);
     expect(storedWaypointsOverlay('list-route')).toBe(false);
     expect(JSON.parse(window.localStorage.getItem('DocumentMap.preferences')!)).toEqual({
-      'waypointsOverlay.route': false,
+      'waypointsOverlay.waypoint': false,
       'waypointsOverlay.list-outing': true,
     });
   });
@@ -58,8 +59,8 @@ describe('the state of the overlay', () => {
     expect(storedWaypointsOverlay('outing')).toBe(false);
     window.localStorage.setItem('DocumentMap.preferences', JSON.stringify({ 'waypointsOverlay.outing': true }));
     expect(storedWaypointsOverlay('outing')).toBe(true);
-    window.localStorage.setItem('DocumentMap.preferences', JSON.stringify({ 'waypointsOverlay.route': 'no' }));
-    expect(storedWaypointsOverlay('route')).toBe(true);
+    window.localStorage.setItem('DocumentMap.preferences', JSON.stringify({ 'waypointsOverlay.waypoint': 'no' }));
+    expect(storedWaypointsOverlay('waypoint')).toBe(true);
   });
 });
 

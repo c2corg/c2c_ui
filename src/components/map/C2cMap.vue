@@ -607,11 +607,11 @@ import { scrollPassthrough } from './scroll-passthrough';
 import { TrackEditor, type TrackEditorState } from './track-editor';
 import { trackTimeElement, trackTimePoints } from './track-times';
 import {
+  defaultWaypointsOverlay,
   overlayWaypoints,
   storedWaypointsOverlay,
   storeWaypointsOverlay,
   WAYPOINTS_LIMIT,
-  WAYPOINTS_OVERLAY,
   waypointsZoomedIn,
   type WaypointsOverlayScope,
 } from './waypoints-overlay';
@@ -769,7 +769,8 @@ const props = defineProps({
     default: null,
   },
   // the type of page the map is on (waypoints-overlay.ts), whose on/off state of the "Waypoints" overlay it shows and
-  // keeps; without one, the overlay is not offered (the page of /map, which shows them all, the edition maps)
+  // keeps; without one, the overlay is not offered (the edition maps). On /map ('map'), the page draws the waypoints
+  // itself: the map only says whether they are shown (waypoints-overlay)
   overlayScope: {
     type: String as PropType<WaypointsOverlayScope | null>,
     default: null,
@@ -857,6 +858,8 @@ const emit = defineEmits([
   'stop-clicked',
   'user-track-clicked',
   'waypoint-clicked',
+  // the "Waypoints" overlay turned on or off (true, false), and its state when the map is created
+  'waypoints-overlay',
   // the zoom of the map, when it is loaded and after each move
   'zoom',
 ]);
@@ -2143,14 +2146,17 @@ function onMapClick(event: MapMouseEvent) {
 const WAYPOINTS_OVERLAY_COLOR = '#008000';
 // offered with a type of page, but when comparing two versions of a document
 const showWaypointsOverlay = computed(() => !!props.overlayScope && !props.oldDocument && !props.newDocument);
+// on /map, the waypoints are those of the page: the map fetches none
+const pageWaypoints = props.overlayScope === 'map';
 
-// the state asked for by the link of the page (its overlays), else the one kept on this device for this type of page
-function initialWaypointsOverlay(overlays: string[] | undefined) {
+// the state asked for by the link of the page, else the one kept on this device for this type of page
+function initialWaypointsOverlay(linked: boolean | undefined) {
   if (!showWaypointsOverlay.value) return false;
-  if (overlays !== undefined && (props.syncUrl || props.rememberSettings)) return overlays.includes(WAYPOINTS_OVERLAY);
+  if (linked !== undefined && (props.syncUrl || props.rememberSettings)) return linked;
   return storedWaypointsOverlay(props.overlayScope!);
 }
-const waypointsEnabled = ref(initialWaypointsOverlay(initialSettings.overlays));
+const waypointsEnabled = ref(initialWaypointsOverlay(initialSettings.waypoints));
+watch(waypointsEnabled, (enabled) => emit('waypoints-overlay', enabled), { immediate: true });
 // the waypoints of the view, and how many there are in all (the API gives at most WAYPOINTS_LIMIT)
 const nearbyWaypoints = shallowRef<C2cDocument[]>([]);
 const nearbyTotal = ref(0);
@@ -2162,7 +2168,8 @@ let waypointsRequest: AbortController | null = null;
 let requestedWaypoints: string | null = null;
 
 const waypointsHint = computed(() => {
-  if (!waypointsEnabled.value || !online.value || is3d.value || flyover.value || mapZoom.value === null) return null;
+  if (pageWaypoints || !waypointsEnabled.value || !online.value || is3d.value || flyover.value) return null;
+  if (mapZoom.value === null) return null;
   if (!waypointsZoomedIn(mapZoom.value)) return $gettext('Zoom in to see the waypoints');
   if (nearbyTotal.value > nearbyWaypoints.value.length) {
     return `${$gettext('Zoom in to see all the waypoints')} (${nearbyWaypoints.value.length} / ${nearbyTotal.value})`;
@@ -2187,7 +2194,7 @@ function clearWaypointsOverlay() {
 // map does not blink at each move
 async function updateWaypointsOverlay() {
   // the flyover moves the camera at each frame, the 3D view has its own markers: read again when they close
-  if (!waypointsEnabled.value || !map || flyoverFrom || is3d.value || !online.value) return;
+  if (pageWaypoints || !waypointsEnabled.value || !map || flyoverFrom || is3d.value || !online.value) return;
   if (!waypointsZoomedIn(map.getZoom())) {
     clearWaypointsOverlay();
     return;
@@ -2224,7 +2231,7 @@ function setWaypointsOverlay(enabled: boolean) {
   else clearWaypointsOverlay();
 }
 
-// a click on the button: kept for this type of page only, and written in the URL with the other overlays
+// a click on the button: kept for this type of page only, and written in the URL when not the default of the page
 function toggleWaypointsOverlay() {
   setWaypointsOverlay(!waypointsEnabled.value);
   storeWaypointsOverlay(props.overlayScope!, waypointsEnabled.value);
@@ -3862,8 +3869,9 @@ watch(
 
 // what the user changes is kept on this device, for the next document pages: only that setting, not the others the page
 // shows (those of its link: a link someone shared does not change the settings of who opens it). The base layer (its
-// category), the slopes and the protection areas change only by a click. The overlays are not kept: they are turned on to explore an area (the "Waypoints" one is kept for each type of page, toggleWaypointsOverlay). The layers the map shows by itself (in 3D,
-// without a network, in the country of a document) are not stored
+// category), the slopes and the protection areas change only by a click. The overlays are not kept: they are turned on to
+// explore an area (the "Waypoints" one is kept for each type of page, toggleWaypointsOverlay). The layers the map shows by
+// itself (in 3D, without a network, in the country of a document) are not stored
 function storeSetting(change: Parameters<typeof storeMapSettings>[0]) {
   if (props.rememberSettings) storeMapSettings(change, baseLayers[0].title);
 }
@@ -3908,10 +3916,12 @@ function writeSettingsToUrl() {
     {
       base: base.value,
       slopes: slopes.value,
-      overlays: [
-        ...DENSITY_TYPES.filter((type) => densityEnabled[type]),
-        ...(waypointsEnabled.value ? [WAYPOINTS_OVERLAY] : []),
-      ],
+      overlays: DENSITY_TYPES.filter((type) => densityEnabled[type]),
+      // only when it differs from the default of the page: no noise in the URLs of /map
+      ...(showWaypointsOverlay.value &&
+        waypointsEnabled.value !== defaultWaypointsOverlay(props.overlayScope!) && {
+          waypoints: waypointsEnabled.value,
+        }),
       protection: !props.showProtectionAreas || protectionAreasVisible.value,
       pin: props.pinnedSide,
     },
@@ -3944,7 +3954,7 @@ watch(settingsInUrl, () => {
   protectionAreasVisible.value = props.showProtectionAreas && settings.protection;
   for (const type of DENSITY_TYPES)
     setDensityOverlay(type, showDensityOverlays.value && settings.overlays.includes(type));
-  setWaypointsOverlay(initialWaypointsOverlay(parseMapUrl(route.query).overlays));
+  setWaypointsOverlay(initialWaypointsOverlay(parseMapUrl(route.query).waypoints));
 });
 
 // the filters are compared by content: the parent may give a new (but identical) object each time the route changes
@@ -4032,7 +4042,8 @@ onMounted(() => {
     trackTooltipMarker = new Marker({ element: trackTooltipEl.value!, anchor: 'bottom', offset: [0, -12] });
     created.on('moveend', debounce(updateDensityOverlays, DENSITY_FETCH_DEBOUNCE));
   }
-  if (showWaypointsOverlay.value) created.on('moveend', debounce(updateWaypointsOverlay, DENSITY_FETCH_DEBOUNCE));
+  if (showWaypointsOverlay.value && !pageWaypoints)
+    created.on('moveend', debounce(updateWaypointsOverlay, DENSITY_FETCH_DEBOUNCE));
   // moved by the user (a move by code has no original event, the place search and the geolocation say it themselves):
   // the results that come later do not move it back
   created.on('movestart', (event) => {

@@ -1,7 +1,8 @@
 // The "Waypoints" map overlay: every waypoint of the view, under the documents of the page, on the maps of the documents
-// and of the lists (the page of /map shows them all already: it is the page itself). Its on/off state is kept on this
-// device for each type of page: on for the pages of the routes and of the waypoints, where the places around matter,
-// off elsewhere. A link with `overlays=…,waypoint` shows it on its page, without changing what the device keeps.
+// and of the lists. On /map, the waypoints are the page itself: its button shows or hides them, the page fetches them.
+// Its on/off state is kept on this device for each type of page: on for /map and the pages of the waypoints, where the
+// places around matter, off elsewhere. The URL holds it (`waypoints=1` or `waypoints=0`) only when it differs from the
+// default of the page: a link with it shows it so on its page, without changing what the device keeps.
 
 import { getPreferences } from '@/js/vue-plugins/local-storage';
 
@@ -10,16 +11,13 @@ import { getPreferences } from '@/js/vue-plugins/local-storage';
 export const WAYPOINTS_MIN_ZOOM = 11;
 export const WAYPOINTS_LIMIT = 500;
 
-// the id of the overlay in the URL, next to those of the density overlays (outing, route)
-export const WAYPOINTS_OVERLAY = 'waypoint' as const;
-
 // the overlay is shown at the zoom of a MapLibre map
 export const waypointsZoomedIn = (mapLibreZoom: number | null) =>
   mapLibreZoom !== null && Math.round(mapLibreZoom + 1) >= WAYPOINTS_MIN_ZOOM;
 
-// The type of page a map is on, for its on/off state: a route, a waypoint, an outing, another document, or a list of a
-// type of documents
-export type WaypointsOverlayScope = 'route' | 'waypoint' | 'outing' | 'document' | `list-${string}`;
+// The type of page a map is on, for its on/off state: /map, a route, a waypoint, an outing, another document, or a list
+// of a type of documents
+export type WaypointsOverlayScope = 'map' | 'route' | 'waypoint' | 'outing' | 'document' | `list-${string}`;
 
 const DOCUMENT_SCOPES: Record<string, WaypointsOverlayScope> = { r: 'route', w: 'waypoint', o: 'outing' };
 
@@ -30,8 +28,8 @@ export const documentOverlayScope = (type: string | undefined): WaypointsOverlay
 /** The scope of the map of a list, from the type of its documents */
 export const listOverlayScope = (documentType: string): WaypointsOverlayScope => `list-${documentType}`;
 
-// on where the places around a document matter
-const DEFAULT_ON: WaypointsOverlayScope[] = ['route', 'waypoint'];
+// on where the waypoints are the page (/map), or where the places around a document matter
+const DEFAULT_ON: WaypointsOverlayScope[] = ['map', 'waypoint'];
 
 export const defaultWaypointsOverlay = (scope: WaypointsOverlayScope) => DEFAULT_ON.includes(scope);
 

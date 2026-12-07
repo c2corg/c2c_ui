@@ -1343,7 +1343,8 @@ describe('C2cMap', () => {
       diff.wrapper.unmount();
     });
 
-    it('shows, on a route page, the waypoints of the view under its own ones, dimmed, without duplicates', async () => {
+    it('shows, on a route page, the waypoints of the view under its own ones, without duplicates', async () => {
+      storeWaypointsOverlay('route', true);
       const getAll = answer([waypoint(3, 'summit', 6.82), waypoint(7, 'hut', 6.83), waypoint(8, 'virtual', 6.84)]);
       const { wrapper, map } = await mountMap(
         { documents: [pageRoute], overlayScope: 'route', rememberSettings: true },
@@ -1353,15 +1354,17 @@ describe('C2cMap', () => {
       expect(getAll).toHaveBeenCalledTimes(1);
       const [params, signal] = getAll.mock.calls[0];
       expect(params).toMatchObject({ limit: 500 });
-      expect(String(params!.bbox).split(',')).toHaveLength(4);
+      expect(String((params as Record<string, unknown>).bbox).split(',')).toHaveLength(4);
       expect(signal).toBeInstanceOf(AbortSignal);
       expect(nearbyKeys(map)).toEqual(['nearby:w:7:point']);
       expect(drawnKeys(map)).toContain('waypoints:w:3:point');
       const nearby = drawn(map).find((feature) => feature.properties!.key === 'nearby:w:7:point')!;
-      expect(nearby.properties).toMatchObject({ group: 'nearby', opacity: 0.6 });
+      // the markers of /map
+      expect(nearby.properties).toMatchObject({ group: 'nearby' });
+      expect(nearby.properties).not.toHaveProperty('opacity');
       expect(button(wrapper)!.classes()).toContain('selected');
-      // written in the URL with the other overlays
-      expect(queryOf(wrapper)).toEqual({ overlays: 'waypoint' });
+      // written in the URL: not the default of the route pages
+      expect(queryOf(wrapper)).toEqual({ waypoints: '1' });
 
       // the same box: no new request
       await moved(map);
@@ -1375,7 +1378,7 @@ describe('C2cMap', () => {
         .spyOn(c2c.waypoint as DocumentService, 'getAll')
         .mockReturnValueOnce(new Promise((_resolve, reject) => (fail = reject)) as never)
         .mockResolvedValue({ data: { documents: [waypoint(7, 'hut', 6.83)], total: 1 } } as never);
-      const { wrapper, map } = await mountMap({ documents: [route], overlayScope: 'route' });
+      const { wrapper, map } = await mountMap({ documents: [route], overlayScope: 'waypoint' });
       expect(getAll).toHaveBeenCalledTimes(1);
 
       await moved(map);
@@ -1417,7 +1420,7 @@ describe('C2cMap', () => {
       expect(getAll).toHaveBeenCalledTimes(1);
       expect(nearbyKeys(first.map)).toEqual(['nearby:w:7:point']);
       expect(stored()).toEqual({ 'waypointsOverlay.outing': true });
-      expect(queryOf(first.wrapper)).toEqual({ overlays: 'waypoint' });
+      expect(queryOf(first.wrapper)).toEqual({ waypoints: '1' });
 
       await button(first.wrapper)!.trigger('click');
       await flushPromises();
@@ -1441,7 +1444,7 @@ describe('C2cMap', () => {
       window.localStorage.setItem('DocumentMap.preferences', JSON.stringify({ 'waypointsOverlay.route': true }));
       const { wrapper } = await mountMap(
         { documents: [route], overlayScope: 'route', rememberSettings: true },
-        '/routes/1/fr?overlays=outing'
+        '/routes/1/fr?waypoints=0'
       );
       expect(button(wrapper)!.classes()).not.toContain('selected');
       expect(stored()).toEqual({ 'waypointsOverlay.route': true });
@@ -1453,7 +1456,7 @@ describe('C2cMap', () => {
       const results = [waypoint(3, 'summit', 6.82), waypoint(4, 'pass', 6.81)];
       const { wrapper, map } = await mountMap(
         { documents: results, overlayScope: 'list-waypoint', syncUrl: true },
-        '/waypoints?overlays=waypoint'
+        '/waypoints?waypoints=1'
       );
       expect(getAll).toHaveBeenCalledTimes(1);
       expect(nearbyKeys(map)).toEqual(['nearby:w:7:point']);
@@ -1463,6 +1466,36 @@ describe('C2cMap', () => {
       await (wrapper.vm as unknown as { $router: Router }).$router.push('/waypoints');
       await flushPromises();
       expect(nearbyKeys(map)).toEqual([]);
+      wrapper.unmount();
+    });
+  });
+
+  describe('the "Waypoints" button of /map', () => {
+    const queryOf = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) =>
+      (wrapper.vm as unknown as { $route: { query: unknown } }).$route.query;
+    const button = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) =>
+      wrapper.findAll('.layer-button').find((element) => element.text() === 'Waypoints');
+
+    beforeEach(() => window.localStorage.removeItem('DocumentMap.preferences'));
+    afterEach(() => window.localStorage.removeItem('DocumentMap.preferences'));
+
+    it('is on by default, says so to the page that draws the waypoints, and fetches none itself', async () => {
+      const getAll = vi.spyOn(c2c.waypoint as DocumentService, 'getAll');
+      const { wrapper } = await mountMap({ documents: [], overlayScope: 'map', syncUrl: true }, '/map?bbox=1,2,3,4');
+      expect(button(wrapper)!.classes()).toContain('selected');
+      expect(wrapper.emitted('waypoints-overlay')).toEqual([[true]]);
+      expect(getAll).not.toHaveBeenCalled();
+      expect(wrapper.find('.c2c-map-hint').exists()).toBe(false);
+
+      // the default: not in the URL
+      await button(wrapper)!.trigger('click');
+      await flushPromises();
+      expect(wrapper.emitted('waypoints-overlay')).toEqual([[true], [false]]);
+      expect(queryOf(wrapper)).toEqual({ bbox: '1,2,3,4', waypoints: '0' });
+      await button(wrapper)!.trigger('click');
+      await flushPromises();
+      expect(queryOf(wrapper)).toEqual({ bbox: '1,2,3,4' });
+      expect(getAll).not.toHaveBeenCalled();
       wrapper.unmount();
     });
   });

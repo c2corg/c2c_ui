@@ -13,6 +13,7 @@
         :highlighted-user-tracks="highlightedUserTracks"
         :tracks-filters="overlayFilters.outing"
         :routes-filters="overlayFilters.route"
+        overlay-scope="map"
         sync-url
         force-filter
         :monochrome-markers="route.query[MONOCHROME_URL_KEY] === 'true'"
@@ -28,6 +29,7 @@
         @user-track-clicked="selectedTracks = [$event]"
         @overlay-tracks="overlayTracks = $event"
         @zoom="zoom = $event"
+        @waypoints-overlay="waypointsShown = $event"
       />
       <div v-if="hint" class="map-hint" :class="{ 'is-bottom': editing }" role="status">{{ hint }}</div>
       <!-- a GPS file dragged over the page -->
@@ -40,6 +42,7 @@
       v-model:selected="selectedTracks"
       class="waypoints-map-view-panel"
       :waypoints="waypoints"
+      :show-waypoints="waypointsShown"
       :overlay-tracks="overlayTracks"
       :highlighted-document="highlightedDocument"
       :highlighted-user-track="highlightedUserTrack"
@@ -86,6 +89,8 @@ const router = useRouter();
 const { $gettext, $language, $screen } = useGlobalProperties();
 
 const zoom = ref<number | null>(null);
+// the "Waypoints" button of the map: off, no waypoint is fetched nor shown
+const waypointsShown = ref(true);
 const waypoints = ref<C2cDocument[]>([]);
 const total = ref(0);
 // a waypoint, or a route or an outing of the overlays (DensityTrack), hovered on the map or in the panel
@@ -117,7 +122,9 @@ const zoomedIn = computed(() => waypointsZoomedIn(zoom.value));
 const searchQuery = computed(() => withoutDisplaySettings(route.query));
 // the search, once zoomed in enough
 const search = computed(() =>
-  route.name === ROUTE_NAME && route.query.bbox && zoomedIn.value ? JSON.stringify(searchQuery.value) : null
+  route.name === ROUTE_NAME && route.query.bbox && zoomedIn.value && waypointsShown.value
+    ? JSON.stringify(searchQuery.value)
+    : null
 );
 
 // the waypoints shown stay until those of the next search come: the map does not blink at each move
@@ -270,7 +277,7 @@ function highlightFromPanel(document: { type?: string; document_id?: number } | 
 const { dragging, listeners: dropListeners } = useFileDrop((files) => void panelEl.value?.importFiles(files));
 
 const hint = computed(() => {
-  if (zoom.value === null) return null;
+  if (zoom.value === null || !waypointsShown.value) return null;
   if (!zoomedIn.value) return $gettext('Zoom in to see the waypoints');
   if (total.value > waypoints.value.length) {
     return `${$gettext('Zoom in to see all the waypoints')} (${waypoints.value.length} / ${total.value})`;
