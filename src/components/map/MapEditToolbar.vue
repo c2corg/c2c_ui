@@ -55,7 +55,8 @@
           v-if="linesEditable"
           type="button"
           :disabled="!state.lines"
-          :aria-label="selectionTitle(titles.simplify)"
+          :aria-label="titles.simplify"
+          :class="{ 'is-selection': state.selection === 'span' }"
           @click="$emit('action', 'simplify')"
         >
           <span class="map-edit-text">≈</span>
@@ -64,7 +65,8 @@
           v-if="linesEditable"
           type="button"
           :disabled="!state.lines"
-          :aria-label="selectionTitle(titles.densify)"
+          :aria-label="titles.densify"
+          :class="{ 'is-selection': state.selection === 'span' }"
           @click="$emit('action', 'densify')"
         >
           <fa-icon :icon="['miscs', 'densify']" />
@@ -117,7 +119,12 @@
     </div>
 
     <!-- the selection: what it is, and what can be done with it; without one, the figures of the whole track -->
-    <div v-if="state.selection || state.figures.count" class="ol-control map-edit-selection" role="status">
+    <div
+      v-if="state.selection || state.figures.count"
+      class="ol-control map-edit-selection"
+      :class="{ 'is-selection': state.selection === 'span' }"
+      role="status"
+    >
       <span class="map-edit-selection-text">{{ selectionText }}</span>
       <button
         v-if="state.selection === 'span'"
@@ -232,10 +239,6 @@ watch(
 );
 watch(help, (shown) => shown && localStorage.setItem(HELP_SEEN, '1'));
 
-// the rail buttons act on the selection when there is one
-const selectionTitle = (title: string) =>
-  props.state.selection === 'span' ? `${title} (${$gettext('the selection')})` : title;
-
 // X points, Y km, +Z m -T m: of the span selected, else of the whole track
 const selectionText = computed(() => {
   const { selection, figures } = props.state;
@@ -292,6 +295,13 @@ const hint = computed(() => {
   box-shadow:
     0 0 0 2px #39ff14,
     0 0 8px 2px #39ff14;
+}
+
+/* the selection, and the rail buttons that act on it: the same fluorescent green outline */
+.map-edit-selection.is-selection,
+.map-edit-rail button.is-selection {
+  outline: 2px solid #39ff14;
+  outline-offset: 1px;
 }
 
 .map-edit-rail button:disabled {
