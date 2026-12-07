@@ -47,10 +47,6 @@ export function messageKey(msgid: string, msgctxt?: string): string {
 export function toDictionary(messages: Messages, messagesByKey = new Map<string, string>()): Dictionary {
   const dictionary: Dictionary = {};
   const add = (msgid: string, msgctxt: string | undefined, translation: string) => {
-    // an empty translation is none: the message is shown as it is, as for a missing one
-    if (!translation) {
-      return;
-    }
     const key = messageKey(msgid, msgctxt);
     const message = msgctxt ? `${msgid} (context: ${msgctxt})` : msgid;
     const other = messagesByKey.get(key);
@@ -58,7 +54,11 @@ export function toDictionary(messages: Messages, messagesByKey = new Map<string,
       throw new Error(`Translations: "${message}" and "${other}" have the same key (${key}), change one of them`);
     }
     messagesByKey.set(key, message);
-    dictionary[key] = translation;
+    // an empty translation is none: the message is shown as it is, as for a missing one (checked above all the same:
+    // it would get the translation of another message of the same key)
+    if (translation) {
+      dictionary[key] = translation;
+    }
   };
   for (const [msgid, translations] of Object.entries(messages)) {
     if (typeof translations === 'string') {

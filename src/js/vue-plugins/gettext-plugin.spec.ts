@@ -197,6 +197,39 @@ describe('$language / $gettext', () => {
     window.removeEventListener('vite:preloadError', preloadError);
   });
 
+  it('reloads after a deploy when the request of the page finds no dictionary', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const preloadError = vi.fn();
+    window.addEventListener('vite:preloadError', preloadError);
+    const { globals, $language } = await installLanguage();
+    // index.html requested French: its script rejects with the status of the answer
+    const notFound = Object.assign(new Error('Translations: answered 404'), { status: 404 });
+    window.c2cTranslations!.first = { lang: 'fr', dictionary: Promise.reject(notFound) };
+
+    await $language.firstLoad();
+
+    expect(globals.$gettext('Login')).toBe('Login');
+    expect(error).toHaveBeenCalled();
+    expect(preloadError).toHaveBeenCalledOnce();
+    window.removeEventListener('vite:preloadError', preloadError);
+  });
+
+  it('keeps the page language of a language chosen while the first one was still loading', async () => {
+    const { $language, settle } = await installLanguage();
+    // French, requested by index.html, comes after the first render (main.ts waits a few seconds at most)
+    let resolveFrench!: (dictionary: Dictionary) => void;
+    window.c2cTranslations!.first = { lang: 'fr', dictionary: new Promise((resolve) => (resolveFrench = resolve)) };
+    const first = $language.firstLoad();
+
+    $language.setCurrent('de');
+    await settle('de');
+    resolveFrench(dictionary('fr'));
+    await first;
+
+    expect($language.current).toBe('de');
+    expect(document.documentElement.getAttribute('lang')).toBe('de');
+  });
+
   it('uses the IANA subtag for the page language', async () => {
     const { $language, settle } = await installLanguage();
 

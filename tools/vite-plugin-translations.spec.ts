@@ -32,9 +32,9 @@ const setUp = (dir: string, command: 'build' | 'serve') => {
 };
 
 // runs the script of the page: what it requests, and what it gives the app
-const runPageScript = (html: string) => {
+const runPageScript = (html: string, response = new Response('{"k":"v"}')) => {
   const script = /<script nonce="__CSP_NONCE__">([\s\S]*?)<\/script>/.exec(html)![1];
-  const fetch = vi.fn(() => Promise.resolve(new Response('{"k":"v"}')));
+  const fetch = vi.fn(() => Promise.resolve(response));
   vi.stubGlobal('fetch', fetch);
   new Function(script)();
   return { fetch, page: window.c2cTranslations! };
@@ -82,6 +82,13 @@ describe('translations plugin', () => {
     });
     expect(page.first?.lang).toBe('de');
     await expect(page.first?.dictionary).resolves.toEqual({ k: 'v' });
+  });
+
+  it('gives the app the status of a failed request of the page', async () => {
+    // a dictionary of a former build, after a deploy: the store reloads the page on a 404
+    const { page } = runPageScript(setUp(dir, 'build').html(), new Response('Not found', { status: 404 }));
+
+    await expect(page.first?.dictionary).rejects.toMatchObject({ status: 404 });
   });
 
   it('requests French without a stored language, or with one it has no translations for', () => {

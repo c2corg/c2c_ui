@@ -73,9 +73,10 @@ docker exec "$container" ls /usr/share/nginx/html/assets | grep -q '\.mjs$' || f
 
 # the Brotli copies of the build (tools/vite-plugin-precompress.ts, brotli_static) to the browsers accepting Brotli,
 # with the type of the file; gzip (compressed by nginx) to the others, nothing to the ones accepting neither
+# (curl apart from the pipe: sh has no pipefail, a failed request would give no headers, so no Content-Encoding)
 headers() {
-  curl -sf -o /dev/null -D - -H "Accept-Encoding: $2" "http://127.0.0.1:$ui_port$1" | tr -d '\r' |
-    tr '[:upper:]' '[:lower:]' || fail "GET $1 failed"
+  response=$(curl -sf -o /dev/null -D - -H "Accept-Encoding: $2" "http://127.0.0.1:$ui_port$1") || fail "GET $1 failed"
+  printf '%s\n' "$response" | tr -d '\r' | tr '[:upper:]' '[:lower:]'
 }
 assets=$(docker exec "$container" ls /usr/share/nginx/html/assets)
 for pattern in '^index-.*\.js$' '\.mjs$' '^translations-fr-.*\.json$' '\.css$'; do

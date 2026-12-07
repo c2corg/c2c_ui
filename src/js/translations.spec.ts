@@ -40,4 +40,9 @@ describe('toDictionary', () => {
 
     expect(() => toDictionary({ Other: 'Autre' }, messagesByKey)).toThrow(/"Other" and "Not other" have the same key/);
   });
+
+  it('fails on two messages with the same key when one of them has an empty translation', () => {
+    const messagesByKey = new Map([[messageKey('Save'), 'Not save']]);
+    expect(() => toDictionary({ Save: '' }, messagesByKey)).toThrow(/"Save" and "Not save" have the same key/);
+  });
 });

@@ -39,7 +39,14 @@ function fetchDictionary(lang: string): Promise<Dictionary> {
   const first = page?.first;
   if (first?.lang === lang) {
     page!.first = undefined;
-    return first.dictionary;
+    // its failure, with the status of the answer (see the script of index.html: tools/vite-plugin-translations.ts),
+    // reported now that the app listens for vite:preloadError
+    return first.dictionary.catch((error: unknown) => {
+      if ((error as { status?: number }).status === 404) {
+        window.dispatchEvent(new Event('vite:preloadError'));
+      }
+      throw error;
+    });
   }
   const url = page?.urls[lang];
   if (!url) {
@@ -110,7 +117,10 @@ export const useLanguageStore = defineStore('language', () => {
 
     return loadDictionary(lang).then(
       () => {
-        document.documentElement.setAttribute('lang', getIANALanguageSubtag(lang));
+        // after the first render (a slow network): another language may have been chosen meanwhile
+        if (current.value === lang) {
+          document.documentElement.setAttribute('lang', getIANALanguageSubtag(lang));
+        }
       },
       (error: unknown) => {
         console.error(error);

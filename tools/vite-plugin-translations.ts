@@ -50,10 +50,14 @@ function pageScript(urls: Record<string, string>): string {
   } catch (e) {}
   if (!Object.prototype.hasOwnProperty.call(urls, lang)) lang = ${JSON.stringify(DEFAULT_LANG)};
   var dictionary = fetch(urls[lang]).then(function (response) {
-    if (!response.ok) throw new Error('Translations: ' + urls[lang] + ' answered ' + response.status);
+    if (!response.ok) {
+      var error = new Error('Translations: ' + urls[lang] + ' answered ' + response.status);
+      error.status = response.status;
+      throw error;
+    }
     return response.json();
   });
-  // a failure is reported by the app, which uses the request
+  // a failure is reported by the app, which uses the request (a 404 reloads the page: the app listens for it)
   dictionary.catch(function () {});
   window.c2cTranslations = { urls: urls, first: { lang: lang, dictionary: dictionary } };
 })();`;
