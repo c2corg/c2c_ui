@@ -111,17 +111,20 @@
   </div>
 </template>
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue';
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue';
 
 import IconBra from '@/components/generics/icons/IconBra.vue';
 import ModalCard from '@/components/generics/modals/ModalCard.vue';
-import BulletinDetail from '@/components/yeti/BulletinDetail.vue';
 import { dangerAtElevation } from '@/components/yeti/avalanche-bulletin';
-import { type DocumentGeometry, type Region, findBulletinRegions } from '@/components/yeti/bulletin-regions';
+import type { DocumentGeometry, Region } from '@/components/yeti/bulletin-regions';
 import type { SelectedBulletin } from '@/components/yeti/yetix-types';
 import avalancheBulletins from '@/js/apis/avalanche-bulletin-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { documentProperty } from '@/js/properties';
+
+// the geometry libraries (turf, ~75 KB gzip) and the bulletin display are only loaded for the documents with
+// avalanche information, not on every outing and route page
+const BulletinDetail = defineAsyncComponent(() => import('@/components/yeti/BulletinDetail.vue'));
 
 const props = defineProps({ ...documentProperty });
 
@@ -301,6 +304,7 @@ function geometries(): DocumentGeometry[] {
 
 onMounted(async () => {
   if (!showAvalancheInfo.value) return;
+  const { findBulletinRegions } = await import('@/components/yeti/bulletin-regions');
   const found = await findBulletinRegions(geometries());
   // the day of an outing: the regions with a bulletin to look for
   regions.value = isOuting.value ? found.filter((region) => region.regionId) : found;
