@@ -1,8 +1,8 @@
 import type { App } from 'vue';
 
-import { type Language, type Lang, type Messages, useLanguageStore } from '@/stores/language';
+import { type Language, type Lang, useLanguageStore } from '@/stores/language';
 
-export type { Language, Lang, Messages };
+export type { Language, Lang };
 
 declare module 'vue' {
   interface ComponentCustomProperties {

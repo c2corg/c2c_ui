@@ -56,7 +56,11 @@ app.use(user); // vm.$user property
 addAuthenticationGuard(app.config.globalProperties.$user);
 app.use(router);
 
-app.config.globalProperties.$language.firstLoad();
-app.mount('#app-mount');
+// the first render waits for the translations (requested by index.html, with the app): not the messages untranslated
+// first. At most a few seconds: on a slow network, the app renders untranslated, then translated
+const firstTranslations = app.config.globalProperties.$language.firstLoad();
+void Promise.race([firstTranslations, new Promise((resolve) => setTimeout(resolve, 3000))]).then(() =>
+  app.mount('#app-mount')
+);
 
 registerServiceWorker(router);

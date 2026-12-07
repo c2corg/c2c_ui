@@ -10,6 +10,9 @@ import { visualizer } from 'rollup-plugin-visualizer';
 import { type Plugin, type Rolldown, defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+import precompress from './tools/vite-plugin-precompress.ts';
+import translations from './tools/vite-plugin-translations.ts';
+
 /* Please note that all key present in this file are public keys
  * They don't need to be hidden.
  * If you need to use a private key, please do NOT add it here
@@ -277,6 +280,8 @@ export default defineConfig({
     }),
     htmlConfig(),
     devProdApiProxy(),
+    // the translations: a JSON file per language, requested by index.html (tools/vite-plugin-translations.ts)
+    translations(fileURLToPath(new URL('./src/translations', import.meta.url))),
     // No legacy bundle: only usage-based core-js polyfills, as babel did for Vue CLI
     legacy({
       renderLegacyChunks: false,
@@ -325,6 +330,8 @@ export default defineConfig({
       },
     }),
     budgets.enabled && performanceBudgets(),
+    // .br and .gz copies of the text files, served by nginx as they are (tools/vite-plugin-precompress.ts)
+    precompress(),
     bundleReport &&
       visualizer({
         filename: 'dist/bundle-analyzis.html',

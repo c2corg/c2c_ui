@@ -1,5 +1,31 @@
+import { readFileSync } from 'node:fs';
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Component } from 'vue';
+
+import { type Dictionary, type Messages, toDictionary } from '@/js/translations';
+
+// the dictionaries as the build writes them (tools/vite-plugin-translations.ts), from the source files
+const dictionary = (lang: string): Dictionary =>
+  toDictionary((JSON.parse(readFileSync(`src/translations/${lang}.json`, 'utf8')) as Record<string, Messages>)[lang]);
+const LANGS = ['fr', 'it', 'de', 'en', 'es', 'ca', 'eu', 'hu', 'zh_CN', 'sl'];
+
+// the server of the dictionaries: their urls, as index.html gives them, and the requests made
+const serveDictionaries = (missing: string[] = []) => {
+  window.c2cTranslations = {
+    urls: Object.fromEntries(LANGS.map((lang) => [lang, `/assets/translations-${lang}.json`])),
+  };
+  const fetch = vi.fn((url: string) => {
+    const lang = /translations-(\w+)\.json$/.exec(url)![1];
+    return Promise.resolve(
+      missing.includes(lang)
+        ? new Response('Not found', { status: 404 })
+        : new Response(JSON.stringify(dictionary(lang)), { status: 200 })
+    );
+  });
+  vi.stubGlobal('fetch', fetch);
+  return fetch;
+};
 
 // fresh modules for each test, as for each page load: the local-storage plugin caches what it read
 const installLanguage = async () => {
@@ -29,8 +55,7 @@ const installLanguage = async () => {
       },
     });
 
-  // firstLoad() and setCurrent() apply the language once its translations are loaded (lazily, except French),
-  // and set the page language last
+  // firstLoad() and setCurrent() apply the language once its translations are loaded, and set the page language last
   const settle = (lang = 'fr') =>
     vi.waitFor(
       () => {
@@ -46,12 +71,19 @@ const installLanguage = async () => {
 const storedLanguage = () => JSON.parse(window.localStorage.getItem('Language.preferences') ?? '{}').current;
 
 describe('$language / $gettext', () => {
+  let fetch: ReturnType<typeof serveDictionaries>;
+
   beforeEach(() => {
     window.localStorage.clear();
     document.documentElement.removeAttribute('lang');
+    fetch = serveDictionaries();
   });
 
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    delete window.c2cTranslations;
+  });
 
   it('starts in French, translated once firstLoad() has run (main.ts calls it)', async () => {
     const { globals, $language, settle } = await installLanguage();
@@ -64,6 +96,9 @@ describe('$language / $gettext', () => {
     expect(globals.$gettext('Login')).toBe('Se connecter');
     expect(globals.$gettext('1', 'paragliding_ratings')).toBe('P1');
     expect(globals.$gettext('Not a known message')).toBe('Not a known message');
+    expect(globals.$gettext('1', 'not a known context')).toBe('1');
+    // the escaped messages of v-translate elements, untranslated
+    expect(globals.$gettext('Not &quot;known&quot;')).toBe('Not "known"');
   });
 
   it('starts in the stored language, under the key existing users already have', async () => {
@@ -117,6 +152,81 @@ describe('$language / $gettext', () => {
     expect(globals.$gettext('Save')).toBe('Speichern');
     expect(storedLanguage()).toBe('de');
     expect(globals.$user.saveLangPreference).toHaveBeenCalledWith('de');
+    expect(document.documentElement.getAttribute('lang')).toBe('de');
+  });
+
+  it('uses the request of the page for the first language, and requests the others', async () => {
+    window.localStorage.setItem('Language.preferences', JSON.stringify({ current: 'de' }));
+    const { globals, $language, settle } = await installLanguage();
+    // index.html requested German, with the app
+    window.c2cTranslations!.first = { lang: 'de', dictionary: Promise.resolve(dictionary('de')) };
+
+    await $language.firstLoad();
+    await settle('de');
+    expect(globals.$gettext('Login')).toBe('Einloggen');
+    expect(fetch).not.toHaveBeenCalled();
+
+    $language.setCurrent('it');
+    await settle('it');
+    $language.setCurrent('de');
+    await settle('de');
+
+    // German isn't requested again
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/assets/translations-it.json']);
+  });
+
+  it('keeps the messages untranslated when the dictionary cannot be loaded, and reloads after a deploy', async () => {
+    fetch = serveDictionaries(['fr', 'it']);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const preloadError = vi.fn();
+    window.addEventListener('vite:preloadError', preloadError);
+    const { globals, $language } = await installLanguage();
+
+    // main.ts renders the app all the same
+    await $language.firstLoad();
+    expect(globals.$gettext('Login')).toBe('Login');
+    expect(error).toHaveBeenCalled();
+    // a dictionary of a former build: reload-on-stale-chunk.ts reloads the page
+    expect(preloadError).toHaveBeenCalled();
+
+    // the language doesn't change without its translations
+    $language.setCurrent('it');
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    await new Promise((resolve) => setTimeout(resolve));
+    expect($language.current).toBe('fr');
+    window.removeEventListener('vite:preloadError', preloadError);
+  });
+
+  it('reloads after a deploy when the request of the page finds no dictionary', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const preloadError = vi.fn();
+    window.addEventListener('vite:preloadError', preloadError);
+    const { globals, $language } = await installLanguage();
+    // index.html requested French: its script rejects with the status of the answer
+    const notFound = Object.assign(new Error('Translations: answered 404'), { status: 404 });
+    window.c2cTranslations!.first = { lang: 'fr', dictionary: Promise.reject(notFound) };
+
+    await $language.firstLoad();
+
+    expect(globals.$gettext('Login')).toBe('Login');
+    expect(error).toHaveBeenCalled();
+    expect(preloadError).toHaveBeenCalledOnce();
+    window.removeEventListener('vite:preloadError', preloadError);
+  });
+
+  it('keeps the page language of a language chosen while the first one was still loading', async () => {
+    const { $language, settle } = await installLanguage();
+    // French, requested by index.html, comes after the first render (main.ts waits a few seconds at most)
+    let resolveFrench!: (dictionary: Dictionary) => void;
+    window.c2cTranslations!.first = { lang: 'fr', dictionary: new Promise((resolve) => (resolveFrench = resolve)) };
+    const first = $language.firstLoad();
+
+    $language.setCurrent('de');
+    await settle('de');
+    resolveFrench(dictionary('fr'));
+    await first;
+
+    expect($language.current).toBe('de');
     expect(document.documentElement.getAttribute('lang')).toBe('de');
   });
 
