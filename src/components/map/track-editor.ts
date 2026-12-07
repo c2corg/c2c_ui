@@ -55,6 +55,10 @@ import {
 } from '@/js/geo/track-edit/track-ops';
 import { createUndoStack } from '@/js/geo/track-edit/undo-stack';
 
+/** What a click (or a tap, in the touch mode) does where the pointer is: the hint of the page */
+export type EditAction =
+  'add' | 'add-after' | 'insert' | 'select' | 'unselect' | 'delete' | 'move' | 'place' | 'rectangle' | 'idle';
+
 export type Selection = { kind: 'vertex'; vertex: VertexRef } | { kind: 'span'; span: Span } | { kind: 'point' } | null;
 
 export type TrackEditorState = {
@@ -80,6 +84,8 @@ export type TrackEditorState = {
   empty: boolean;
   lines: number;
   closed: boolean;
+  /** Nothing with a mouse out of the map */
+  action: EditAction | null;
 };
 
 export type TrackEditorOptions = {
@@ -97,7 +103,7 @@ export type TrackEditorOptions = {
   onChange?: (geometry: EditGeometry) => void;
   onState?: (state: TrackEditorState) => void;
   /** The titles of what the editor shows on the map */
-  texts?: { insert?: string; tooManyPositions?: string };
+  texts?: { drawHere?: string; tooManyPositions?: string };
   /** Something the user must be told (an action that was not done) */
   onNotice?: (message: string) => void;
 };
@@ -174,6 +180,10 @@ export class TrackEditor {
   // the dot where a position can be inserted
   private hover: SegmentHit | null = null;
   private pointer: { lng: number; lat: number } | null = null;
+  // what is under the mouse, and whether Shift, Ctrl or Cmd is held: what a click would do
+  private pointed: { on: 'vertex' | 'point' | 'segment' | 'map'; vertex?: VertexRef } | null = null;
+  private modifier = false;
+  private emittedAction: EditAction | null = null;
   // touch mode: the position following the map, where it stays on the screen
   private moving: { vertex: VertexRef; screen: ScreenPoint; before: Snapshot; moved: boolean } | null = null;
   // rectangle selection
@@ -193,6 +203,8 @@ export class TrackEditor {
   // found while a position is dragged: published once it is dropped, not with its preview
   private elevationsWaiting = new Map<Position, number>();
   private doubleClickZoom: boolean;
+  // a tap then a drag zooms: not while the map is panned to aim at the next position
+  private tapDragZoom?: { enable(): void; disable(): void; isEnabled(): boolean };
 
   constructor(map: MapLibreMap, options: TrackEditorOptions = {}) {
     this.map = map;
@@ -218,6 +230,7 @@ export class TrackEditor {
     map.on('moveend', this.onMoveEnd);
     window.addEventListener('mouseup', this.onMouseUp);
     document.addEventListener('keydown', this.onKeyDown);
+    document.addEventListener('keyup', this.onKeyUp);
     document.addEventListener('pointerdown', this.onDocumentPointerDown, true);
     container.addEventListener('pointerdown', this.onRectanglePointerDown, true);
     window.addEventListener('pointermove', this.onRectanglePointerMove);
@@ -226,6 +239,9 @@ export class TrackEditor {
     container.addEventListener('contextmenu', this.onContextMenu);
     this.doubleClickZoom = map.doubleClickZoom?.isEnabled() ?? false;
     map.doubleClickZoom?.disable();
+    this.tapDragZoom = (map.touchZoomRotate as unknown as { _tapDragZoom?: TrackEditor['tapDragZoom'] })?._tapDragZoom;
+    if (!this.tapDragZoom?.isEnabled()) this.tapDragZoom = undefined;
+    this.tapDragZoom?.disable();
     this.render();
     this.emitState();
   }
@@ -289,7 +305,35 @@ export class TrackEditor {
       empty: !this.geometry.point && !this.geometry.lines.some((line) => line.length),
       lines: this.geometry.lines.filter((line) => line.length).length,
       closed,
+      action: this.action(),
     };
+  }
+
+  private action(): EditAction | null {
+    if (this.paused) return null;
+    if (this.rectangle) return 'rectangle';
+    const placing = this.options.pointEditable && !this.geometry.point;
+    const idle = this.geometry.lines.some((line) => line.length) ? 'idle' : null;
+    if (this.touch) {
+      if (this.moving) return 'move';
+      if (placing) return 'place';
+      return this.drawing ? 'add' : this.inserting ? 'add-after' : idle;
+    }
+    const pointed = this.pointed;
+    if (!pointed) return null;
+    if (pointed.on === 'vertex' || pointed.on === 'point') {
+      const selection = this.selection;
+      const selected =
+        pointed.on === 'point'
+          ? selection?.kind === 'point'
+          : selection?.kind === 'vertex' && sameVertex(selection.vertex, pointed.vertex!);
+      return this.modifier ? 'delete' : selected ? 'unselect' : 'select';
+    }
+    if (pointed.on === 'segment') return 'insert';
+    if (placing) return 'place';
+    if (this.drawing) return 'add';
+    if (this.inserting) return 'add-after';
+    return this.selection ? 'unselect' : idle;
   }
 
   setDrawing(drawing: boolean) {
@@ -346,7 +390,11 @@ export class TrackEditor {
   toggleInserting() {
     if (this.selection?.kind !== 'vertex' && !this.inserting) return;
     this.inserting = !this.inserting;
-    if (this.inserting) this.drawing = false;
+    if (this.inserting) {
+      this.drawing = false;
+      // the position no longer follows the map (touch mode): the next tap adds one after it
+      this.stopMoving(true);
+    }
     this.render();
     this.emitState();
   }
@@ -442,6 +490,7 @@ export class TrackEditor {
     map.off('moveend', this.onMoveEnd);
     window.removeEventListener('mouseup', this.onMouseUp);
     document.removeEventListener('keydown', this.onKeyDown);
+    document.removeEventListener('keyup', this.onKeyUp);
     document.removeEventListener('pointerdown', this.onDocumentPointerDown, true);
     const container = map.getContainer();
     container.removeEventListener('pointerdown', this.onRectanglePointerDown, true);
@@ -455,6 +504,7 @@ export class TrackEditor {
     this.crosshairElement.remove();
     map.dragPan?.enable();
     if (this.doubleClickZoom) map.doubleClickZoom?.enable();
+    this.tapDragZoom?.enable();
     // the map may be gone already (the page left)
     try {
       [...EDITOR_LAYER_IDS].reverse().forEach((id) => map.getLayer(id) && map.removeLayer(id));
@@ -768,7 +818,7 @@ export class TrackEditor {
     this.drag = { target, before: this.snapshot(), moved: false };
     this.map.dragPan?.disable();
     this.clearHover();
-    this.setCursor('grabbing');
+    this.setCursor();
   }
 
   private dragTo(lngLat: { lng: number; lat: number }) {
@@ -844,20 +894,41 @@ export class TrackEditor {
     }
     if (this.inactive() || this.touch) return;
     this.pointer = event.lngLat;
-    if (this.vertexAt(event.point) || this.pointAt(event.point)) {
-      this.clearHover();
-      this.setCursor('grab');
+    const original = event.originalEvent as MouseEvent | undefined;
+    this.modifier = !!original && (original.shiftKey || original.ctrlKey || original.metaKey);
+    const vertex = this.vertexAt(event.point);
+    if (vertex) {
+      this.hover = null;
+      this.pointed = { on: 'vertex', vertex };
+    } else if (this.pointAt(event.point)) {
+      this.hover = null;
+      this.pointed = { on: 'point' };
     } else {
-      const hover = this.segmentAt(event.point);
-      this.hover = hover;
-      this.setCursor(hover ? 'copy' : undefined);
+      this.hover = this.segmentAt(event.point);
+      this.pointed = { on: this.hover ? 'segment' : 'map' };
     }
-    this.scheduleRender();
+    this.pointerChanged();
   };
 
   private onMouseOut = () => {
     this.pointer = null;
-    this.clearHover();
+    this.hover = null;
+    this.pointed = null;
+    this.pointerChanged();
+  };
+
+  // the cursor, the dot on the line, and the hint when what a click does changed
+  private pointerChanged() {
+    this.setCursor();
+    this.scheduleRender();
+    if (this.action() !== this.emittedAction) this.emitState();
+  }
+
+  private onKeyUp = (event: KeyboardEvent) => {
+    const modifier = event.shiftKey || event.ctrlKey || event.metaKey;
+    if (modifier === this.modifier) return;
+    this.modifier = modifier;
+    this.pointerChanged();
   };
 
   private onMouseUp = () => this.endDrag();
@@ -886,6 +957,7 @@ export class TrackEditor {
   };
 
   private onKeyDown = (event: KeyboardEvent) => {
+    if (!this.modifier && (event.shiftKey || event.ctrlKey || event.metaKey)) this.onKeyUp(event);
     if (this.paused || !this.focused || isTyping(event.target)) return;
     const key = event.key.toLowerCase();
     const command = event.ctrlKey || event.metaKey;
@@ -968,17 +1040,25 @@ export class TrackEditor {
       canvas.style.cursor = cursor;
       return;
     }
+    const on = this.pointed?.on;
     canvas.style.cursor =
       this.paused || this.destroyed
         ? ''
-        : this.rectangle || this.drawing || this.inserting || (this.options.pointEditable && !this.geometry.point)
-          ? 'crosshair'
-          : '';
+        : this.drag
+          ? 'grabbing'
+          : on === 'vertex' || on === 'point'
+            ? 'pointer'
+            : on === 'segment' && this.hover
+              ? 'copy'
+              : this.rectangle || this.drawing || this.inserting || (this.options.pointEditable && !this.geometry.point)
+                ? 'crosshair'
+                : '';
   }
 
   private clearHover() {
     if (!this.hover) return;
     this.hover = null;
+    if (this.pointed?.on === 'segment') this.pointed = { on: 'map' };
     this.setCursor();
     this.scheduleRender();
   }
@@ -1268,14 +1348,15 @@ export class TrackEditor {
       const element = document.createElement('button');
       element.type = 'button';
       element.className = 'track-editor-insert';
-      element.textContent = '+';
-      element.title = this.options.texts?.insert ?? 'Insert positions after this one';
+      element.textContent = this.options.texts?.drawHere ?? 'Draw here';
       element.addEventListener('click', (event) => {
         event.stopPropagation();
         this.toggleInserting();
       });
-      // not a click on the map under it
-      element.addEventListener('mousedown', (event) => event.stopPropagation());
+      // not a click or a tap on the map under it (MapLibre listens to the container)
+      for (const type of ['mousedown', 'touchstart', 'touchend', 'dblclick']) {
+        element.addEventListener(type, (event) => event.stopPropagation());
+      }
       // placed before it is added: MapLibre places it on the map at once
       const position = this.geometry.lines[vertex.line][vertex.index];
       this.insertMarker = new Marker({ element, anchor: 'left', offset: [10, 0] }).setLngLat([
@@ -1295,7 +1376,10 @@ export class TrackEditor {
   }
 
   private emitState() {
-    if (!this.destroyed) this.options.onState?.(this.state);
+    if (this.destroyed) return;
+    const state = this.state;
+    this.emittedAction = state.action;
+    this.options.onState?.(state);
   }
 }
 

@@ -122,6 +122,7 @@
       :point-editable="edit.pointEditable"
       :closable="editClosable"
       :resettable="!!initialEditGeometry"
+      :help-target="edit.helpTarget"
       @action="onEditAction"
     />
 
@@ -661,6 +662,8 @@ export type MapEdit = {
   linesEditable: boolean;
   color?: string;
   key?: string | number;
+  /** Where the help opens (a selector, for a Teleport): on the left of the map without it */
+  helpTarget?: string;
 };
 
 // an area of BiodivSports
@@ -2176,10 +2179,14 @@ function updateEditor() {
     editor = new TrackEditor(map, {
       ...options,
       elevations: editElevations,
-      onChange: (geometry) => emit('edit', geometry),
+      onChange: (geometry) => {
+        // the line drawn is not a document the map fits once it comes
+        fitOnFirstDocuments = false;
+        emit('edit', geometry);
+      },
       onState: (state) => (editorState.value = state),
       texts: {
-        insert: $gettext('Insert points after this one'),
+        drawHere: $gettext('Draw here'),
         tooManyPositions: $gettext('Too many points: select a shorter part, or use a wider spacing'),
       },
       onNotice: (message) => notify(message, 'is-warning'),
@@ -2243,9 +2250,6 @@ function onEditAction(action: MapEditAction) {
       break;
     case 'done':
       emit('edit-end');
-      break;
-    case 'insert':
-      editor.toggleInserting();
       break;
     case 'split':
       editor.splitSelection();

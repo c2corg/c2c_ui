@@ -3,7 +3,7 @@ import type { FeatureCollection } from 'geojson';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { FakeMap, resetMocks } from './maplibre-mock';
+import { FakeMap, resetMocks, state } from './maplibre-mock';
 import { EDITOR_LAYER_IDS, TrackEditor, type TrackEditorOptions } from './track-editor';
 
 import type { EditGeometry } from '@/js/geo/track-edit/track-ops';
@@ -584,6 +584,120 @@ describe('TrackEditor', () => {
 
     expect(editor.state.inserting).toBe(false);
     expect(editor.getGeometry().lines[0]).toHaveLength(2);
+  });
+
+  describe('what a click would do (the hint), and the cursor', () => {
+    const line = [
+      [6.8, 45.9, NaN, NaN],
+      [6.9, 45.9, NaN, NaN],
+    ];
+    const move = (lng: number, lat: number, originalEvent: Record<string, unknown> = {}) =>
+      map.fire('mousemove', { point: pixel(lng, lat), lngLat: { lng, lat }, originalEvent });
+
+    it('says it over a position, a line or the map, and nothing with the mouse out of the map', () => {
+      const editor = create();
+      editor.setGeometry({ point: null, lines: [line] });
+      expect(editor.state.action).toBeNull();
+
+      move(6.9, 45.9);
+      expect(editor.state.action).toBe('select');
+      expect(map.canvas.style.cursor).toBe('pointer');
+
+      move(6.9, 45.9, { ctrlKey: true });
+      expect(editor.state.action).toBe('delete');
+
+      click(6.9, 45.9);
+      move(6.9, 45.9);
+      expect(editor.state.action).toBe('unselect');
+
+      move(6.85, 45.9);
+      expect(editor.state.action).toBe('insert');
+      expect(map.canvas.style.cursor).toBe('copy');
+
+      editor.setDrawing(true);
+      move(7, 46);
+      expect(editor.state.action).toBe('add');
+      expect(map.canvas.style.cursor).toBe('crosshair');
+
+      map.fire('mouseout', {});
+      expect(editor.state.action).toBeNull();
+    });
+
+    it('keeps the cursor of a position when it draws again', () => {
+      const editor = create();
+      editor.setGeometry({ point: null, lines: [line] });
+      editor.setDrawing(true);
+
+      move(6.9, 45.9);
+      editor.select(null);
+
+      expect(map.canvas.style.cursor).toBe('pointer');
+    });
+
+    it('adds at the centre in the touch mode, wherever the finger is', () => {
+      const editor = create({ touch: true });
+      editor.setGeometry({ point: null, lines: [] });
+
+      expect(editor.state.action).toBe('add');
+    });
+  });
+
+  it('draws after a position by its "Draw here" button, a tap on it not reaching the map', () => {
+    const editor = create({ touch: true, texts: { drawHere: 'Draw here' } });
+    editor.setGeometry({
+      point: null,
+      lines: [
+        [
+          [6.8, 45.9, NaN, NaN],
+          [6.9, 45.9, NaN, NaN],
+        ],
+      ],
+    });
+    editor.select({ kind: 'vertex', vertex: { line: 0, index: 0 } });
+    const element = state.markers.at(-1)!.getElement();
+    const reached = vi.fn();
+    container.addEventListener('touchstart', reached);
+    container.append(element);
+
+    element.dispatchEvent(new Event('touchstart', { bubbles: true }));
+    element.click();
+
+    expect(element.textContent).toBe('Draw here');
+    expect(reached).not.toHaveBeenCalled();
+    expect(editor.state.inserting).toBe(true);
+  });
+
+  it('adds after a position at the first tap once "Draw here" is tapped (touch mode)', () => {
+    const editor = create({ touch: true });
+    editor.setGeometry({
+      point: null,
+      lines: [
+        [
+          [6.8, 45.9, NaN, NaN],
+          [6.9, 45.9, NaN, NaN],
+        ],
+      ],
+    });
+    editor.setDrawing(false);
+    click(6.8, 45.9);
+    expect(editor.state.moving).toBe(true);
+
+    editor.toggleInserting();
+    expect(editor.state).toMatchObject({ moving: false, inserting: true, action: 'add-after' });
+    click(7, 46);
+
+    expect(editor.getGeometry().lines[0]).toHaveLength(3);
+  });
+
+  it('turns the zoom by a tap then a drag off, and back on', () => {
+    const tapDragZoom = { enabled: true, enable: vi.fn(), disable: vi.fn(), isEnabled: () => true };
+    map = new FakeMap({ style: { version: 8, sources: {}, layers: [] }, container });
+    Object.assign(map.touchZoomRotate, { _tapDragZoom: tapDragZoom });
+    editor = new TrackEditor(map as unknown as MapLibreMap, { touch: true });
+    expect(tapDragZoom.disable).toHaveBeenCalled();
+
+    editor.destroy();
+    expect(tapDragZoom.enable).toHaveBeenCalled();
   });
 
   describe('destroy', () => {

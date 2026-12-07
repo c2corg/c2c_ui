@@ -1,13 +1,20 @@
 <template>
   <!-- the buttons of the geometry editor (track-editor.ts): a column on the right of the map, the less used ones under
        "more"; what can be done with the selection, above the map -->
-  <div class="map-edit-toolbar" role="toolbar" :aria-label="$gettext('Edit the geometry')" @click.stop @dblclick.stop>
+  <div
+    ref="root"
+    class="map-edit-toolbar"
+    role="toolbar"
+    :aria-label="$gettext('Edit the geometry')"
+    @click.stop
+    @dblclick.stop
+  >
     <div class="ol-control map-edit-rail">
       <button
         type="button"
         :class="{ 'is-active': help }"
         :aria-expanded="help"
-        :title="$gettext('Help')"
+        :title="titles.help"
         @click="help = !help"
       >
         <fa-icon icon="question-circle" />
@@ -17,7 +24,7 @@
         type="button"
         :class="{ 'is-active': state.drawing }"
         :aria-pressed="state.drawing"
-        :title="state.closed ? $gettext('Draw the area: click to add a point') : $gettext('Draw: click to add a point')"
+        :title="titles.draw"
         @click="$emit('action', 'draw')"
       >
         <fa-icon icon="pen" />
@@ -27,50 +34,35 @@
         type="button"
         :class="{ 'is-active': state.rectangle }"
         :aria-pressed="state.rectangle"
-        :title="$gettext('Select the points in a rectangle')"
+        :title="titles.rectangle"
         @click="$emit('action', 'rectangle')"
       >
         <span class="map-edit-text">⬚</span>
       </button>
-      <button
-        type="button"
-        :disabled="!state.canUndo"
-        :title="$gettext('Undo') + ' (Ctrl+Z)'"
-        @click="$emit('action', 'undo')"
-      >
+      <button type="button" :disabled="!state.canUndo" :title="titles.undo" @click="$emit('action', 'undo')">
         <fa-icon icon="undo-alt" />
       </button>
-      <button
-        type="button"
-        :disabled="!state.canRedo"
-        :title="$gettext('Redo') + ' (Ctrl+Shift+Z)'"
-        @click="$emit('action', 'redo')"
-      >
+      <button type="button" :disabled="!state.canRedo" :title="titles.redo" @click="$emit('action', 'redo')">
         <fa-icon icon="redo-alt" />
       </button>
       <button
         type="button"
         :class="{ 'is-active': more }"
         :aria-expanded="more"
-        :title="$gettext('More')"
+        :title="titles.more"
         @click="more = !more"
       >
         <fa-icon icon="ellipsis-vertical" />
       </button>
       <template v-if="more">
-        <button
-          v-if="linesEditable"
-          type="button"
-          :title="state.closed ? $gettext('Draw another area') : $gettext('Draw another segment')"
-          @click="$emit('action', 'new-line')"
-        >
+        <button v-if="linesEditable" type="button" :title="titles.newLine" @click="$emit('action', 'new-line')">
           <fa-icon icon="plus" />
         </button>
         <button
           v-if="linesEditable"
           type="button"
           :disabled="!state.lines"
-          :title="selectionTitle($gettext('Simplify: fewer points, the peaks and the hollows kept'))"
+          :title="selectionTitle(titles.simplify)"
           @click="$emit('action', 'simplify')"
         >
           <span class="map-edit-text">≈</span>
@@ -79,7 +71,7 @@
           v-if="linesEditable"
           type="button"
           :disabled="!state.lines"
-          :title="selectionTitle($gettext('Densify: a point every 5 m at least'))"
+          :title="selectionTitle(titles.densify)"
           @click="$emit('action', 'densify')"
         >
           <span class="map-edit-text">⁝</span>
@@ -88,7 +80,7 @@
           v-if="linesEditable && !state.closed"
           type="button"
           :disabled="!state.canMerge"
-          :title="$gettext('Join the segments in one')"
+          :title="titles.merge"
           @click="$emit('action', 'merge')"
         >
           <fa-icon icon="object-group" />
@@ -96,7 +88,7 @@
         <button
           v-if="state.hasTimes"
           type="button"
-          :title="$gettext('Remove the times of the track')"
+          :title="titles.removeTimes"
           @click="$emit('action', 'remove-times')"
         >
           <fa-icon icon="fa-regular fa-clock" />
@@ -105,29 +97,19 @@
           type="button"
           :class="{ 'is-active': state.touch }"
           :aria-pressed="state.touch"
-          :title="$gettext('Touch mode: a tap adds a point at the centre, a point tapped follows the map')"
+          :title="titles.touch"
           @click="$emit('action', 'touch')"
         >
           <fa-icon icon="mobile-screen" />
         </button>
-        <button
-          v-if="resettable"
-          type="button"
-          :title="$gettext('Reset the geometry')"
-          @click="$emit('action', 'reset')"
-        >
+        <button v-if="resettable" type="button" :title="titles.reset" @click="$emit('action', 'reset')">
           <fa-icon icon="rotate" />
         </button>
-        <button
-          type="button"
-          :disabled="state.empty"
-          :title="$gettext('Clear the geometry')"
-          @click="$emit('action', 'clear')"
-        >
+        <button type="button" :disabled="state.empty" :title="titles.clear" @click="$emit('action', 'clear')">
           <fa-icon icon="broom" />
         </button>
       </template>
-      <button v-if="closable" type="button" class="is-done" :title="$gettext('Done')" @click="$emit('action', 'done')">
+      <button v-if="closable" type="button" class="is-done" :title="titles.done" @click="$emit('action', 'done')">
         <fa-icon icon="check" />
       </button>
     </div>
@@ -135,16 +117,6 @@
     <!-- the selection: what it is, and what can be done with it -->
     <div v-if="state.selection" class="ol-control map-edit-selection" role="status">
       <span class="map-edit-selection-text">{{ selectionText }}</span>
-      <button
-        v-if="state.selection === 'vertex'"
-        type="button"
-        :class="{ 'is-active': state.inserting }"
-        :aria-pressed="state.inserting"
-        :title="$gettext('Insert points after this one')"
-        @click="$emit('action', 'insert')"
-      >
-        <fa-icon icon="plus-circle" />
-      </button>
       <button
         v-if="state.selection === 'span'"
         type="button"
@@ -161,24 +133,34 @@
       >
         <span class="map-edit-text">⁝</span>
       </button>
-      <button v-if="state.canSplit" type="button" :title="$gettext('Split here')" @click="$emit('action', 'split')">
+      <button v-if="state.canSplit" type="button" :title="titles.split" @click="$emit('action', 'split')">
         <fa-icon icon="scissors" />
       </button>
-      <button type="button" :title="$gettext('Delete') + ' (Del)'" @click="$emit('action', 'delete')">
+      <button type="button" :title="titles.delete" @click="$emit('action', 'delete')">
         <fa-icon icon="trash" />
       </button>
     </div>
 
     <div v-if="hint" class="map-edit-hint" role="status">{{ hint }}</div>
 
-    <map-edit-help v-if="help" :touch="state.touch" @close="help = false" />
+    <map-edit-help
+      v-if="help"
+      :touch="state.touch"
+      :closed="state.closed"
+      :point-editable="pointEditable"
+      :lines-editable="linesEditable"
+      :target="helpTarget"
+      :map-element="root?.parentElement"
+      @close="help = false"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch, type PropType } from 'vue';
+import { computed, ref, useTemplateRef, watch, type PropType } from 'vue';
 
 import MapEditHelp from './MapEditHelp.vue';
+import { EDIT_KEYS, editButtons, editHints } from './map-edit-texts';
 import type { TrackEditorState } from './track-editor';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
@@ -198,7 +180,6 @@ export type MapEditAction =
   | 'reset'
   | 'clear'
   | 'done'
-  | 'insert'
   | 'split'
   | 'delete';
 
@@ -209,25 +190,34 @@ const props = defineProps({
   // a Done button: the page ends the edition (/map)
   closable: { type: Boolean, default: false },
   resettable: { type: Boolean, default: false },
+  // where the help opens (MapEdit.helpTarget)
+  helpTarget: { type: String, default: undefined },
 });
 
 defineEmits<{ action: [action: MapEditAction] }>();
 
 const { $gettext, $language } = useGlobalProperties();
 
+const root = useTemplateRef<HTMLElement>('root');
 const more = ref(false);
 const help = ref(false);
 
-// the help opens by itself after the first point ever drawn
+// the titles, with their keys
+const titles = computed(() => {
+  const buttons: Record<string, string> = editButtons($gettext, props.state.closed);
+  for (const [name, key] of Object.entries(EDIT_KEYS)) buttons[name] += ` (${key})`;
+  return buttons;
+});
+
+// the help opens by itself after the first point drawn, once in this browser (on any page)
 const HELP_SEEN = 'MapEditHelp.seen';
 watch(
   () => props.state.canUndo,
   (canUndo) => {
-    if (!canUndo || localStorage.getItem(HELP_SEEN)) return;
-    localStorage.setItem(HELP_SEEN, '1');
-    help.value = true;
+    if (canUndo && !localStorage.getItem(HELP_SEEN)) help.value = true;
   }
 );
+watch(help, (shown) => shown && localStorage.setItem(HELP_SEEN, '1'));
 
 // the rail buttons act on the selection when there is one
 const selectionTitle = (title: string) =>
@@ -240,15 +230,10 @@ const selectionText = computed(() => {
   return `${selectionCount} ${$gettext('points')} · ${formatDistance(selectionLength, $language.current)}`;
 });
 
+// what a click (or a tap) does where the pointer is
 const hint = computed(() => {
-  const { state } = props;
-  if (state.rectangle) return $gettext('Drag a rectangle over the points to select');
-  if (state.moving) return $gettext('Pan the map to move the point, tap it again to stop');
-  if (props.pointEditable && state.empty) return $gettext('Click on the map to place the point');
-  if (state.drawing && state.touch) return $gettext('Tap anywhere to add a point at the ✛ cross');
-  if (state.drawing && state.empty) return $gettext('Click on the map to add the first point');
-  if (state.drawing) return $gettext('Click to add a point, double-click to stop drawing');
-  return null;
+  const action = props.state.action;
+  return action && editHints($gettext, props.state.touch)[action];
 });
 </script>
 

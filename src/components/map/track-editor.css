@@ -49,17 +49,18 @@
   height: 2px;
 }
 
-/* the button next to the position selected: insert after it */
+/* the button next to the position selected: draw after it */
 .track-editor-insert {
-  width: 24px;
   height: 24px;
-  padding: 0;
+  padding: 0 0.6em;
   border: 1.5px solid #2c3e50;
-  border-radius: 50%;
+  border-radius: 12px;
   background: white;
   color: #2c3e50;
+  font-size: 0.8rem;
   font-weight: bold;
   line-height: 1;
+  white-space: nowrap;
   cursor: pointer;
 }
 

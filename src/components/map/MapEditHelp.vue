@@ -1,139 +1,143 @@
 <template>
-  <!-- the manual of the geometry editor: a panel on the left of the map, its mouse or touch version as the editor's
-       touch mode; a click outside it (on the map) closes it -->
-  <div class="map-edit-help-backdrop" @click.stop="$emit('close')" @dblclick.stop @mousedown.stop @touchstart.stop />
-  <aside class="map-edit-help" :aria-label="$gettext('Help')" @click.stop @dblclick.stop @mousedown.stop>
-    <header>
-      <strong>{{ $gettext('Edit the track') }}</strong>
-      <span class="tag is-light">{{ touch ? $gettext('Touch') : $gettext('Mouse') }}</span>
-      <button type="button" class="delete" :aria-label="$gettext('Close')" @click="$emit('close')" />
-    </header>
+  <!-- the manual of the geometry editor, in the texts of its buttons and of its hints (map-edit-texts.ts): on the left of
+       the map, or over the target of the page; its mouse or touch version as the editor's touch mode. A click out of it
+       and of the map closes it -->
+  <teleport :to="target" :disabled="!target">
+    <aside
+      ref="panel"
+      class="map-edit-help"
+      :class="{ 'is-teleported': !!target }"
+      :aria-label="buttons.help"
+      @click.stop
+      @dblclick.stop
+      @mousedown.stop
+    >
+      <header>
+        <fa-icon icon="question-circle" />
+        <strong>{{ buttons.help }}</strong>
+        <button type="button" class="delete" :aria-label="buttons.done" @click="$emit('close')" />
+      </header>
 
-    <!-- what a click or a tap does, by where it is -->
-    <section v-for="group in gestures" :key="group.title">
-      <h4><span class="map-edit-help-dot" :class="group.dot" />{{ group.title }}</h4>
-      <ul>
-        <li v-for="[gesture, text] in group.rows" :key="gesture">
-          <kbd>{{ gesture }}</kbd> {{ text }}
-        </li>
-      </ul>
-    </section>
+      <!-- what a click or a tap does, by where it is -->
+      <section v-for="group in gestures" :key="group.title">
+        <h4><span class="map-edit-help-dot" :class="group.dot" />{{ group.title }}</h4>
+        <ul>
+          <li v-for="[text, icon, chip] in group.rows" :key="text">
+            <span v-if="icon" class="map-edit-help-icon"><fa-icon :icon="icon" /></span>
+            <span v-if="chip" class="map-edit-help-chip">{{ chip }}</span>
+            <span>{{ text }}</span>
+          </li>
+        </ul>
+      </section>
 
-    <p class="map-edit-help-legend">
-      <span><span class="map-edit-help-dot is-start" />{{ $gettext('start') }}</span>
-      <span><span class="map-edit-help-dot is-end" />{{ $gettext('end') }}</span>
-      <span><span class="map-edit-help-dot is-selected" />{{ $gettext('selected') }}</span>
-      <span><span class="map-edit-help-dot is-hover" />{{ $gettext('new point') }}</span>
-    </p>
+      <p v-if="linesEditable" class="map-edit-help-legend">
+        <span><span class="map-edit-help-dot is-start" />{{ $gettext('start') }}</span>
+        <span><span class="map-edit-help-dot is-end" />{{ $gettext('end') }}</span>
+        <span><span class="map-edit-help-dot is-selected" />{{ $gettext('selected') }}</span>
+        <span v-if="!touch"><span class="map-edit-help-dot is-hover" />{{ $gettext('new point') }}</span>
+      </p>
 
-    <!-- the buttons, and their keys: closed at first -->
-    <details>
-      <summary>{{ $gettext('Buttons and keys') }}</summary>
-      <ul class="map-edit-help-buttons">
-        <li v-for="[icon, text, key] in buttons" :key="text">
-          <span class="map-edit-help-icon">
-            <span v-if="icon.length < 3">{{ icon }}</span>
-            <fa-icon v-else :icon="icon" />
-          </span>
-          {{ text }}
-          <kbd v-if="key && !touch">{{ key }}</kbd>
-        </li>
-      </ul>
-    </details>
-  </aside>
+      <!-- the buttons, and their keys: closed at first -->
+      <details>
+        <summary>{{ $gettext('Buttons and keys') }}</summary>
+        <ul class="map-edit-help-buttons">
+          <li v-for="[name, icon] in BUTTON_ICONS" :key="name">
+            <span class="map-edit-help-icon">
+              <fa-icon v-if="icon.length > 2" :icon="icon" />
+              <span v-else>{{ icon }}</span>
+            </span>
+            {{ buttons[name] }}
+            <kbd v-if="!touch && keys[name]">{{ keys[name] }}</kbd>
+          </li>
+        </ul>
+      </details>
+    </aside>
+  </teleport>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onBeforeUnmount, onMounted, useTemplateRef, type PropType } from 'vue';
+
+import { EDIT_KEYS, editButtons, editHints } from './map-edit-texts';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
 
 const props = defineProps({
   // the touch version (the editor's touch mode)
   touch: { type: Boolean, default: false },
+  closed: { type: Boolean, default: false },
+  pointEditable: { type: Boolean, default: false },
+  linesEditable: { type: Boolean, default: true },
+  // a selector: where it opens, else on the left of the map
+  target: { type: String, default: undefined },
+  // a click in it does not close the help
+  mapElement: { type: Object as PropType<HTMLElement | null>, default: null },
 });
 
-defineEmits<{ close: [] }>();
+const emit = defineEmits<{ close: [] }>();
 
 const { $gettext } = useGlobalProperties();
 
-const gestures = computed(() =>
-  props.touch
-    ? [
-        {
-          title: $gettext('On the map'),
-          dot: 'is-map',
-          rows: [
-            [$gettext('Tap'), $gettext('with Draw on, adds a point at the ✛ cross: pan the map to aim')],
-            [$gettext('Pinch'), $gettext('zoom')],
-          ],
-        },
-        {
-          title: $gettext('On a point'),
-          dot: 'is-point',
-          rows: [
-            [$gettext('Tap'), $gettext('selects it: then pan the map to move it, tap it again to drop it')],
-            [$gettext('Draw here'), $gettext('the next taps add points after it')],
-          ],
-        },
-      ]
-    : [
-        {
-          title: $gettext('On the map'),
-          dot: 'is-map',
-          rows: [
-            [$gettext('Click'), $gettext('with Draw on, adds a point at the end of the track')],
-            [$gettext('Shift+click'), $gettext('adds a point even over the track or a point')],
-            [$gettext('Double-click'), $gettext('stops drawing')],
-          ],
-        },
-        {
-          title: $gettext('On a point'),
-          dot: 'is-point',
-          rows: [
-            [$gettext('Click'), $gettext('selects it, click again to unselect')],
-            [$gettext('Draw here'), $gettext('the next clicks add points after it')],
-            [$gettext('Drag'), $gettext('moves it')],
-            [$gettext('Ctrl+click'), $gettext('deletes it')],
-          ],
-        },
-        {
-          title: $gettext('On the track'),
-          dot: 'is-hover',
-          rows: [[$gettext('Click or drag'), $gettext('adds a point there, at the grey dot')]],
-        },
-      ]
-);
+const panel = useTemplateRef<HTMLElement>('panel');
 
-// [icon (a Font Awesome name, or a character), what it does, its key]
-const buttons = computed(() => [
-  ['pen', $gettext('Draw: on, a click adds a point'), ''],
-  ['⬚', $gettext('Select the points in a rectangle'), ''],
-  ['undo-alt', $gettext('Undo'), 'Ctrl+Z'],
-  ['redo-alt', $gettext('Redo'), 'Ctrl+Shift+Z'],
-  ['trash', $gettext('Delete the selection'), 'Del'],
-  ['scissors', $gettext('Split the track at the selection'), ''],
-  ['xmark', $gettext('Unselect, stop drawing'), 'Esc'],
-  ['ellipsis-vertical', $gettext('More:'), ''],
-  ['plus', $gettext('Draw another segment'), ''],
-  ['≈', $gettext('Simplify: fewer points, the peaks and the hollows kept'), ''],
-  ['⁝', $gettext('Densify: a point every 5 m at least'), ''],
-  ['object-group', $gettext('Join the segments in one'), ''],
-  ['fa-regular fa-clock', $gettext('Remove the times of the track'), ''],
-  ['mobile-screen', $gettext('Touch mode: a tap adds a point at the centre'), ''],
-  ['rotate', $gettext('Reset the geometry'), ''],
-  ['broom', $gettext('Clear the geometry'), ''],
-]);
+const buttons = computed<Record<string, string>>(() => editButtons($gettext, props.closed));
+const keys: Record<string, string | undefined> = { ...EDIT_KEYS, escape: 'Esc' };
+
+// [the button, its icon (a Font Awesome name, or a character)]
+const BUTTON_ICONS = [
+  ['draw', 'pen'],
+  ['rectangle', '⬚'],
+  ['undo', 'undo-alt'],
+  ['redo', 'redo-alt'],
+  ['delete', 'trash'],
+  ['split', 'scissors'],
+  ['escape', 'xmark'],
+  ['more', 'ellipsis-vertical'],
+  ['newLine', 'plus'],
+  ['simplify', '≈'],
+  ['densify', '⁝'],
+  ['merge', 'object-group'],
+  ['removeTimes', 'fa-regular fa-clock'],
+  ['touch', 'mobile-screen'],
+  ['reset', 'rotate'],
+  ['clear', 'broom'],
+  ['done', 'check'],
+] as const;
+
+type Row = [text: string, icon?: string, chip?: string];
+
+const gestures = computed(() => {
+  const hints = editHints($gettext, props.touch);
+  const drawHere = buttons.value.drawHere;
+  const lines = props.linesEditable;
+  const groups: { title: string; dot: string; rows: Row[] }[] = [
+    {
+      title: $gettext('On the map'),
+      dot: 'is-map',
+      rows: [...(props.pointEditable ? [[hints.place] as Row] : []), ...(lines ? [[hints.add, 'pen'] as Row] : [])],
+    },
+    {
+      title: $gettext('On a point'),
+      dot: 'is-point',
+      rows: props.touch
+        ? [[hints.select], [hints.move], ...(lines ? [[hints['add-after'], undefined, drawHere] as Row] : [])]
+        : [[hints.select], ...(lines ? [[hints['add-after'], undefined, drawHere] as Row] : []), [hints.delete]],
+    },
+  ];
+  if (lines && !props.touch) groups.push({ title: $gettext('On the track'), dot: 'is-hover', rows: [[hints.insert]] });
+  return groups.filter((group) => group.rows.length);
+});
+
+// a click out of the help and of the map closes it
+function onPointerDown(event: PointerEvent) {
+  const target = event.target as Node;
+  if (!panel.value?.contains(target) && !props.mapElement?.contains(target)) emit('close');
+}
+onMounted(() => document.addEventListener('pointerdown', onPointerDown, true));
+onBeforeUnmount(() => document.removeEventListener('pointerdown', onPointerDown, true));
 </script>
 
 <style scoped>
-.map-edit-help-backdrop {
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  background: rgba(0, 0, 0, 0.15);
-}
-
 .map-edit-help {
   position: absolute;
   top: 0;
@@ -148,6 +152,14 @@ const buttons = computed(() => [
   font-size: 0.9rem;
 }
 
+/* over the target of the page (MapEdit.helpTarget), as large as it */
+.map-edit-help.is-teleported {
+  width: auto;
+  right: 0;
+  pointer-events: auto;
+  box-shadow: none;
+}
+
 header {
   display: flex;
   align-items: center;
@@ -159,13 +171,20 @@ header .delete {
   margin-left: auto;
 }
 
+h4:first-of-type {
+  margin-top: 0;
+}
+
 h4 {
   margin: 0.75em 0 0.25em;
   font-weight: bold;
 }
 
 li {
-  margin: 0.2em 0;
+  display: flex;
+  align-items: baseline;
+  gap: 0.5em;
+  margin: 0.3em 0;
 }
 
 kbd {
@@ -226,13 +245,21 @@ summary {
 }
 
 .map-edit-help-buttons li {
-  display: flex;
   align-items: center;
-  gap: 0.5em;
 }
 
 .map-edit-help-buttons kbd {
   margin-left: auto;
+}
+
+.map-edit-help-chip {
+  flex: none;
+  padding: 0 0.5em;
+  border: 1.5px solid #2c3e50;
+  border-radius: 1em;
+  font-size: 0.8em;
+  font-weight: bold;
+  white-space: nowrap;
 }
 
 .map-edit-help-icon {

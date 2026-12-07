@@ -52,6 +52,8 @@
       @highlight-user-track="highlightedUserTrack = $event"
       @fit="fitLonLat"
     />
+    <!-- the help of the editor, over the panel -->
+    <div class="waypoints-map-view-help" />
   </div>
 </template>
 
@@ -186,6 +188,7 @@ const edit = computed<MapEdit | null>(() =>
         // the track's own colour, which the panel may change
         color: findTrack(editedTrackId.value)?.color ?? editColor.value,
         key: editSession.value,
+        helpTarget: '.waypoints-map-view-help',
       }
     : null
 );
@@ -302,6 +305,24 @@ const hint = computed(() => {
 
 .waypoints-map-view-panel.is-collapsed {
   width: auto;
+}
+
+.waypoints-map-view-help {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: max(30%, 320px);
+  max-width: 480px;
+  pointer-events: none;
+}
+
+.is-mobile .waypoints-map-view-help {
+  top: auto;
+  left: 0;
+  width: auto;
+  max-width: none;
+  height: 35%;
 }
 
 .waypoints-map-view.is-mobile {
