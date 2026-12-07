@@ -1889,6 +1889,31 @@ describe('ExternalLinks', () => {
     expect(wrapper.find('.new-tag').exists()).toBe(false);
   });
 
+  it('takes as reference the title seen at the review, not one loaded meanwhile', async () => {
+    // dead: still listed once reviewed
+    const link = externalLink('http://topo.example/', {
+      first_title: 'Topo',
+      last_title: 'Topo 2025',
+    });
+    api.getExternalLinks.mockReturnValueOnce(answer({ total: 1, counts: COUNTS, links: [link] }));
+    let stored: (value: unknown) => void = () => undefined;
+    api.reviewExternalLink.mockReturnValue(new ApiData(new Promise((resolve) => (stored = resolve)) as never));
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    await wrapper.find('.review-genuine').trigger('click');
+    // loaded again before the review is stored: a newer title
+    api.getExternalLinks.mockReturnValue(
+      answer({ total: 1, counts: COUNTS, links: [{ ...link, last_title: 'Topo 2026' }] })
+    );
+    await wrapper.find('form[role="search"]').trigger('submit');
+    await flushPromises();
+    stored({ data: { url: link.url, review: 'genuine' } });
+    await flushPromises();
+    expect(wrapper.find('.title-change').text().replace(/\s+/g, ' ')).toMatch(
+      /^Title when reviewed \(date:.+\): « Topo 2025 » Title now: « Topo 2026 »$/
+    );
+  });
+
   it('says when the title of reference was taken: at a review', async () => {
     api.getExternalLinks.mockReturnValue(
       answer({

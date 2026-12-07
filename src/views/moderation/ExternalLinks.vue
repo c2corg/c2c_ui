@@ -928,6 +928,8 @@ function act(key: string, action: () => ApiData, after: () => void) {
 }
 
 function review(link: ExternalLink, value: ExternalLinkReview | null) {
+  // the title the moderator saw, the one the API takes as reference (not a newer one loaded meanwhile)
+  const seenTitle = link.last_title;
   act(
     link.url,
     () => c2c.moderator.reviewExternalLink(link.url, value),
@@ -944,9 +946,9 @@ function review(link: ExternalLink, value: ExternalLinkReview | null) {
         // reviewed: not new any more
         shown.new = false;
       }
-      if (value === 'genuine' && shown.last_title) {
-        // the title seen now becomes the one of reference (as the API)
-        shown.first_title = shown.last_title;
+      if (value === 'genuine' && seenTitle) {
+        // the title seen becomes the one of reference (as the API)
+        shown.first_title = seenTitle;
       }
       // a review is the check by hand; undone, a link of a site that cannot be checked is to check again
       shown.hand_check_due = value === null && !!shown.host_uncheckable;
