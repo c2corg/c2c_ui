@@ -5,12 +5,13 @@
 // with their images and map tiles
 import { get, set } from 'idb-keyval';
 import { ExpirationPlugin } from 'workbox-expiration';
-import { cleanupOutdatedCaches, precacheAndRoute } from 'workbox-precaching';
+import { cleanupOutdatedCaches, getCacheKeyForURL, precacheAndRoute } from 'workbox-precaching';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
 import { CacheFirst } from 'workbox-strategies';
 
 import { networkFirst } from '@/pwa/network-first';
 import { docKey, isOfflineEntry, type SavedEntry, withoutPersonal } from '@/pwa/offline-store';
+import { RUNS_BUILD_MESSAGE } from '@/pwa/runs-build';
 import { keptAsset } from '@/pwa/saved-assets';
 import { keepShell, SHELL_CACHE, shellKey } from '@/pwa/shell';
 
@@ -38,6 +39,15 @@ self.addEventListener('install', (event) => {
   event.waitUntil(keepShell(self.registration.scope).catch(() => false));
 });
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+
+// register-service-worker.ts asks whether a page runs this version: its entry script is in the precache, the files
+// index.html loads. A page opened after a deploy already has the new index.html (the network first), no reload then
+self.addEventListener('message', (event) => {
+  const data = event.data as { type?: string; url?: string } | undefined;
+  if (data?.type === RUNS_BUILD_MESSAGE && typeof data.url === 'string') {
+    event.ports[0]?.postMessage(getCacheKeyForURL(data.url) !== undefined);
+  }
+});
 
 // Pages: the network first, the last copy received without it. index.html isn't in the precache: the server writes
 // in it, for each request, the nonce of its Content-Security-Policy and the backend urls (shell.ts)
