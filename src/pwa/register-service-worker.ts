@@ -60,8 +60,8 @@ export function runsPageBuild(controller: ServiceWorker | null, entry: string | 
   });
 }
 
-// the entry script of index.html: the last script of type module with a src, after the polyfills, whose content (and
-// so name) may not change from a version to the next (config.js is a classic script)
+// the entry script of index.html: the last script of type module with a src, whose content (and so name) may not
+// change from a version to the next (config.js is a classic script)
 const entryScript = () => [...document.querySelectorAll<HTMLScriptElement>('script[type="module"][src]')].at(-1)?.src;
 
 /**

@@ -81,7 +81,7 @@ const config: BuildConfiguration = {
 
 let base = '/';
 
-// The oldest browsers to keep, for the JS (syntax target and polyfills) and the CSS: .browserslistrc (#4880). All
+// The oldest browsers to keep, for the JS (syntax target) and the CSS: .browserslistrc (#4880). All
 // support ES modules: no legacy (non ES module) bundle.
 const browsers = browserslist.loadConfig({ path: '.' }) ?? [];
 if (!browsers.length) {
@@ -282,10 +282,14 @@ export default defineConfig({
     devProdApiProxy(),
     // the translations: a JSON file per language, requested by index.html (tools/vite-plugin-translations.ts)
     translations(fileURLToPath(new URL('./src/translations', import.meta.url))),
-    // No legacy bundle: only usage-based core-js polyfills, as babel did for Vue CLI
+    // Only the syntax target of the browsers of .browserslistrc (build.target): no legacy bundle, and no core-js
+    // polyfills. Picked by the names of the methods called, they were nearly all for calls the targets support or
+    // never make (every .map() of an array brought the iterator helpers): 20 KiB (Brotli) of startup JS, for no
+    // feature the code or its dependencies need. Something newer than the targets (Set methods, iterator helpers,
+    // Promise.withResolvers...) needs a check of support or an import of its core-js polyfill
     legacy({
       renderLegacyChunks: false,
-      modernPolyfills: true,
+      modernPolyfills: false,
       modernTargets: browsers,
     }),
     // The app, installable on a phone: web manifest, and the service worker (src/pwa/service-worker.ts) given the list
