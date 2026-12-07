@@ -4,3 +4,4 @@ Development utilities
 - `screenshots.ts`: screenshots at exact window sizes, before/after comparison (see `.github/skills/ui-screenshots`)
 - `vite-plugin-translations.ts`: the translations in the build, one JSON dictionary per language requested by
   `index.html` (see `src/js/translations.ts`)
+- `vite-plugin-precompress.ts`: the Brotli copies of the build, served by nginx (`brotli_static`, `docker/nginx.conf`)
