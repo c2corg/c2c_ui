@@ -53,6 +53,14 @@ describe('buildUrl', () => {
   });
 });
 
+describe('buildUrl, with a fragment', () => {
+  // as axios: the fragment is left out, and its '?' is not a query
+  it('adds the params after the URL without its fragment', () => {
+    expect(buildUrl({ url: '/r#section?detail', params: { y: 2 } })).toBe('/r?y=2');
+    expect(buildUrl({ url: '/r?x=1#top', params: { y: 2 } })).toBe('/r?x=1&y=2');
+  });
+});
+
 describe('HttpClient', () => {
   afterEach(() => vi.unstubAllGlobals());
 
@@ -203,6 +211,39 @@ class FakeXhr {
   }
 }
 
+describe('HttpClient, as axios', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('gives the method of a request without one in its config: get', async () => {
+    stubFetch(fetchAnswer('', { status: 500 }));
+    const error = await new HttpClient().request({ url: 'https://api.test/routes' }).catch((e: unknown) => e);
+    expect((error as HttpError).config.method).toBe('get');
+  });
+
+  it('lets a header of the request replace the same of the instance, whatever its case', async () => {
+    const fetch = stubFetch(fetchAnswer('{}'), fetchAnswer('{}'));
+    const client = new HttpClient();
+    await client.get('https://api.test/a', { headers: { accept: undefined } });
+    expect(sentHeaders(fetch).has('Accept')).toBe(false);
+    await client.get('https://api.test/a', { headers: { accept: 'text/csv' } });
+    expect(sentHeaders(fetch, 1).get('Accept')).toBe('text/csv');
+  });
+
+  it('sends again the body it sent, not the object as the caller changed it since', async () => {
+    const fetch = stubFetch(fetchAnswer('', { status: 401 }), fetchAnswer('{}'));
+    const client = new HttpClient();
+    client.onError((error) =>
+      isHttpError(error) && error.response?.status === 401 ? client.request(error.config) : Promise.reject(error)
+    );
+    const document = { grade: '6a' };
+    const saved = client.put('https://api.test/routes/1', document);
+    document.grade = '6A';
+    await saved;
+    expect(fetch.mock.calls[1][1]?.body).toBe('{"grade":"6a"}');
+    expect(sentHeaders(fetch, 1).get('Content-Type')).toBe('application/json');
+  });
+});
+
 describe('an upload with progress', () => {
   afterEach(() => vi.unstubAllGlobals());
 
@@ -244,5 +285,18 @@ describe('an upload with progress', () => {
     const lost = http.post('https://images.test/upload', new FormData(), { onUploadProgress });
     FakeXhr.last.onerror!();
     await expect(lost).rejects.toMatchObject({ code: 'ERR_NETWORK', response: undefined });
+  });
+
+  it('sends nothing when cancelled before, as fetch', async () => {
+    vi.stubGlobal('XMLHttpRequest', FakeXhr);
+    const sentBefore = FakeXhr.last;
+    const controller = new AbortController();
+    controller.abort();
+    const upload = http.post('https://images.test/upload', new FormData(), {
+      onUploadProgress: () => {},
+      signal: controller.signal,
+    });
+    await expect(upload).rejects.toMatchObject({ code: 'ERR_CANCELED' });
+    expect(FakeXhr.last).toBe(sentBefore);
   });
 });

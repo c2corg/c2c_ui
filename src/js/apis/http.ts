@@ -113,7 +113,9 @@ export function buildUrl({ baseURL, url = '', params }: HttpRequestConfig): stri
       : url;
   const query = params ? serializeParams(params) : '';
   if (query) {
-    full = full.split('#')[0] + (full.includes('?') ? '&' : '?') + query;
+    // without the fragment, whose '?' is not the query's
+    full = full.split('#')[0];
+    full += (full.includes('?') ? '&' : '?') + query;
   }
   return full;
 }
@@ -129,6 +131,11 @@ const sentAsIs = (data: unknown) =>
 // fetch, as XMLHttpRequest: the only way to know the progress of an upload
 function fetchWithProgress(url: string, init: RequestInit, onUploadProgress: (progress: UploadProgress) => void) {
   return new Promise<Response>((resolve, reject) => {
+    // cancelled before it is sent, as fetch: nothing is sent
+    if (init.signal?.aborted) {
+      reject(new DOMException('canceled', 'AbortError'));
+      return;
+    }
     const xhr = new XMLHttpRequest();
     xhr.open(init.method!, url);
     new Headers(init.headers).forEach((value, name) => xhr.setRequestHeader(name, value));
@@ -164,6 +171,10 @@ async function send<T>(config: HttpRequestConfig): Promise<HttpResponse<T>> {
     } else {
       body = JSON.stringify(data);
       if (!sent.has('Content-Type')) sent.set('Content-Type', 'application/json');
+      // the request sent again (after a 429, a renewed token) sends the same body, as axios did, and not the
+      // object as the caller changed it meanwhile
+      config.data = body;
+      config.headers = { ...headers, 'Content-Type': sent.get('Content-Type')! };
     }
   }
   const init: RequestInit = {
@@ -215,6 +226,19 @@ async function send<T>(config: HttpRequestConfig): Promise<HttpResponse<T>> {
   return response;
 }
 
+// the headers of the instance, with the request's ones over them whatever the case of their names: accept: undefined
+// does not send the Accept of the instance
+function mergeHeaders(defaults: HttpHeaders, overrides: HttpHeaders = {}): HttpHeaders {
+  const merged = { ...defaults };
+  for (const [name, value] of Object.entries(overrides)) {
+    for (const existing of Object.keys(merged)) {
+      if (existing.toLowerCase() === name.toLowerCase()) delete merged[existing];
+    }
+    merged[name] = value;
+  }
+  return merged;
+}
+
 // called with the error of a failed request: rejects with it, or resolves with the response of another request
 export type ErrorHandler = (error: unknown) => Promise<HttpResponse>;
 
@@ -237,7 +261,9 @@ export class HttpClient {
     let response = send<T>({
       baseURL: this.defaults.baseURL,
       ...config,
-      headers: { ...this.defaults.headers, ...config.headers },
+      // in the config of an error too: the error handlers read it (retry-on-429)
+      method: (config.method ?? 'get').toLowerCase(),
+      headers: mergeHeaders(this.defaults.headers, config.headers),
     });
     for (const handler of this.errorHandlers) {
       response = response.catch(handler) as Promise<HttpResponse<T>>;
