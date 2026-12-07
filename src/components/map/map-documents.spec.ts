@@ -16,7 +16,7 @@ describe('documentLayers', () => {
     expect(filterOf('highlighted-icon')).not.toContain('"group"');
   });
 
-  it('draws the markers smaller zoomed out, their discs translucent, not the other points', () => {
+  it('draws the markers of the waypoints smaller zoomed out, their discs translucent, not the other points', () => {
     const { waypoints } = documentLayers('documents');
     type Layer = { paint?: Record<string, unknown>; layout: Record<string, unknown> };
     const layer = (id: string) => waypoints.find((layer) => layer.id === id) as unknown as Layer;
@@ -42,7 +42,7 @@ describe('documentLayers', () => {
       12,
       1,
     ]);
-    expect(circle['circle-opacity']).toEqual(['case', ['has', 'zoomScaled'], 0.65, 1]);
+    expect(circle['circle-opacity']).toEqual(['case', ['has', 'marker'], 0.65, 1]);
     expect(layer('waypoints-icon').paint).toBeUndefined();
   });
 });
