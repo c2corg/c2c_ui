@@ -98,6 +98,8 @@ const refusal = computed(() => {
   if (!status || status < 400 || status >= 500 || status === 404) {
     return null;
   }
+  // $gettext('No permission to delete this document', 'API message')
+  // $gettext('Only the initial author can delete this document', 'API message')
   return $gettext(apiErrors(error)[0]!.description, 'API message');
 });
 

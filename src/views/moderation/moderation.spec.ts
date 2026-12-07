@@ -576,6 +576,31 @@ describe('DeletedDocumentItem', () => {
     expect(wrapper.find('p.is-size-5 a').exists()).toBe(false);
   });
 
+  it('translates the values of the common attributes in their context, and shows the others as they are', () => {
+    const base = global();
+    const wrapper = mount(DeletedDocumentItem, {
+      props: {
+        document: outing(1, {
+          document_type: 'b',
+          fields: { book_types: ['novel', 'topo'], author: 'Gaston Rébuffat' },
+        }),
+      },
+      global: {
+        ...base,
+        config: {
+          globalProperties: {
+            ...(base.config.globalProperties as object),
+            $gettext: (s: string, context?: string) => (context ? `${context}:${s}` : `?${s}`),
+          } as never,
+        },
+      },
+    });
+
+    expect(wrapper.text()).toContain('book_types:novel, book_types:topo');
+    expect(wrapper.text()).toContain('Gaston Rébuffat');
+    expect(wrapper.text()).not.toContain('?Gaston');
+  });
+
   it('links a deleted locale to its document, still there', () => {
     const wrapper = mount(DeletedDocumentItem, {
       props: { document: outing(1, { lang: 'fr', fields: {} }) },

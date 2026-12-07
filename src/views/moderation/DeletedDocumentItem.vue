@@ -96,6 +96,7 @@ import type { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';
 import type { DeletedDocument, DeletedDocumentDetails as Details, RestoreResult } from '@/js/apis/c2c/schemas';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { useValueText } from '@/js/composables/value-text';
 import constants from '@/js/constants';
 
 const props = defineProps({
@@ -116,7 +117,8 @@ const restoring = shallowRef<ApiData<RestoreResult> | null>(null);
 
 const documentType = computed(() => constants.letterToDocumentType[props.document.document_type]);
 const title = computed(() => props.document.title || '#' + props.document.document_id);
-const { $gettext, $dateUtils } = useGlobalProperties();
+const { $dateUtils } = useGlobalProperties();
+const valueText = useValueText();
 
 const fields = computed(() => props.document.fields as Record<string, unknown>);
 const activities = computed(() =>
@@ -138,10 +140,11 @@ const fieldTexts = computed(() =>
     if (ELEVATION_FIELDS.has(name)) {
       return [`${String(value)} m`];
     }
-    if (Array.isArray(value)) {
-      return [value.map((v) => $gettext(String(v))).join(', ')];
-    }
-    return [$gettext(String(value))];
+    // a value of a common attribute (waypoint_type, book_types...) is translated in its context, the others (author...)
+    // are shown as they are
+    const context = constants.objectDefinitions[documentType.value]?.fields[name]?.i18nContext;
+    const text = (v: unknown) => (context ? valueText(String(v), context) : String(v));
+    return [Array.isArray(value) ? value.map(text).join(', ') : text(value)];
   })
 );
 const days = computed(() => daysLeft(props.document.expires_at));

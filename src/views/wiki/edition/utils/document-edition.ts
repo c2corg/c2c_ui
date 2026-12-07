@@ -262,6 +262,10 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
     // list of possible API message (keep js syntax, for messages extraction)
     // $gettext('at least one route required', 'API message');
     // $gettext('at least one user required', 'API message');
+    // $gettext('at least one waypoint required', 'API message');
+    // $gettext('no association to the main waypoint', 'API message');
+    // $gettext('can not be sometime in the future', 'API message');
+    // $gettext('can not be prior the starting date', 'API message');
     // $gettext('This field must be a valid ISBN.', 'API message');
 
     if (fieldsWithError.length !== 0) {
