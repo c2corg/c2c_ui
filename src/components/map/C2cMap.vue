@@ -2103,7 +2103,9 @@ function onClick(event: MapMouseEvent) {
     } else if (isNavigable(document as C2cDocument)) {
       // Ctrl, Cmd, Shift: another tab, as a link. Otherwise a sheet of what the page answers first, with links to it
       // (on a canvas, a finger can neither open another tab nor ask for the menu of the system)
-      if (!touch && opensInNewTab(event.originalEvent as MouseEvent)) openDocument(document as C2cDocument, true);
+      // an outing of another site has no sheet: its page there
+      if (isOtherSite(document as C2cDocument) || (!touch && opensInNewTab(event.originalEvent as MouseEvent)))
+        openDocument(document as C2cDocument, true);
       else openSheet(document as C2cDocument, (hit?.properties?.key as string | undefined) ?? null, touch);
     }
   } else if (hit?.layer.id === 'protection-fill') {
