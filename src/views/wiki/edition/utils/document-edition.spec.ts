@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h } from 'vue';
 import { createMemoryHistory, createRouter, type Router, RouterView } from 'vue-router';
 
-import { confirmLeave, useDocumentEdition } from './document-edition';
+import { confirmLeave, unshownErrorText, useDocumentEdition } from './document-edition';
 
 import { ApiData } from '@/js/apis/BaseApi';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
@@ -576,5 +576,36 @@ describe('document edition, leaving the form', () => {
 
     expect(confirmLeave(true, gettext)).toBe(false);
     expect(confirmLeave(true, gettext)).toBe(true);
+  });
+});
+
+describe('unshownErrorText', () => {
+  // a translation that shows the context
+  const gettext = (text: string, context?: string) => (context ? `[${context}] ${text}` : `[] ${text}`);
+  const error = (name: string, description: string, limit?: number) => ({ location: 'body', name, description, limit });
+
+  it('translates an HTTP error, its title and text, as one message', () => {
+    expect(unshownErrorText('Conflict', error('Conflict', "version of locale 'fr' has changed"), gettext)).toBe(
+      "[] Conflict: version of locale 'fr' has changed"
+    );
+  });
+
+  it('translates the text of a validation error as an API message, after the name of its field', () => {
+    expect(
+      unshownErrorText(
+        'climbing_indoor_waypoint',
+        error('associations.climbing_indoor_waypoint', 'climbing_indoor waypoint cannot be linked to a route'),
+        gettext
+      )
+    ).toBe('[API message] climbing_indoor waypoint cannot be linked to a route');
+    expect(unshownErrorText('elevation', error('elevation', 'Less than minimum value', 0), gettext)).toBe(
+      '[] elevation: [API message] Less than minimum value 0'
+    );
+  });
+
+  it('translates the text of an error without name', () => {
+    expect(unshownErrorText('', error('', 'An unexpected error occurred, please try again'), gettext)).toBe(
+      '[API message] An unexpected error occurred, please try again'
+    );
   });
 });
