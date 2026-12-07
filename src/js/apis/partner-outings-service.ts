@@ -1,7 +1,6 @@
-import axios, { type AxiosInstance } from 'axios';
-
 import { asDocument } from './partner-outings-adapter';
 
+import { HttpClient } from '@/js/apis/http';
 import config from '@/js/config';
 import { fromLonLat } from '@/js/geo/projection';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
@@ -137,10 +136,10 @@ export function trackDocument(outing: PartnerOuting, track: PartnerTrack): C2cDo
 }
 
 class PartnerOutingsService {
-  axios: AxiosInstance;
+  http: HttpClient;
 
   constructor() {
-    this.axios = axios.create({ baseURL: config.urls.api });
+    this.http = new HttpClient({ baseURL: config.urls.api });
   }
 
   /** The query parameters of the API: arrays comma separated, the empty ones left out */
@@ -174,20 +173,20 @@ class PartnerOutingsService {
   }
 
   getAll(query: PartnerOutingsQuery = {}, signal?: AbortSignal) {
-    return this.axios
+    return this.http
       .get<PartnerOutingsAnswer>('/partner-outings', { params: this.params(query), signal })
       .then((response) => response.data);
   }
 
   /** The track of an outing (its `id`, '<source>:<id on the source>'); the API answers 404 when it has none */
   getTrack(id: string, signal?: AbortSignal) {
-    return this.axios
+    return this.http
       .get<PartnerTrack>(`/partner-outings/${encodeURIComponent(id)}/track`, { signal })
       .then((response) => response.data);
   }
 
   getSources(signal?: AbortSignal) {
-    return this.axios
+    return this.http
       .get<{ sources: PartnerSourceHealth[] }>('/partner-outings/sources', { signal })
       .then((response) => response.data.sources);
   }

@@ -1,9 +1,10 @@
-import axios, { AxiosError, type AxiosResponse } from 'axios';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { emptyFilters, MAX_PAGES, PAGE_SIZE, usePartnerOutingsStore, weekRange } from './partner-outings';
 
+import { HttpError } from '@/js/apis/http';
+import { httpResponse } from '@/js/apis/http-test-utils';
 import service, { type PartnerOuting, type PartnerOutingsAnswer } from '@/js/apis/partner-outings-service';
 import { fromLonLat } from '@/js/geo/projection';
 import { track } from '@/views/portals/metaskirando/fixtures';
@@ -25,7 +26,7 @@ function deferred(signal?: AbortSignal) {
   let resolve!: (value: PartnerOutingsAnswer) => void;
   const promise = new Promise<PartnerOutingsAnswer>((res, rej) => {
     resolve = res;
-    signal?.addEventListener('abort', () => rej(new axios.CanceledError()));
+    signal?.addEventListener('abort', () => rej(new HttpError('canceled', 'ERR_CANCELED', {})));
   });
   return { promise, resolve };
 }
@@ -527,7 +528,7 @@ describe('partner outings store', () => {
 
   describe('tracks', () => {
     const httpError = (status: number) =>
-      new AxiosError('failed', String(status), undefined, undefined, { status } as AxiosResponse);
+      new HttpError('failed', 'ERR_BAD_REQUEST', {}, httpResponse({ data: null, status }));
 
     it('loads the track of an outing once, and keeps it', async () => {
       const store = usePartnerOutingsStore();

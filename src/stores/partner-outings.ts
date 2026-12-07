@@ -1,10 +1,10 @@
 // The outings of the partner sites listed by /metaskirando: the filters (kept in the URL query, so that a list can be
 // shared), the last answer of GET /partner-outings, and the state of the request.
-import axios from 'axios';
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import type { LocationQuery, LocationQueryRaw } from 'vue-router';
 
+import { isHttpError } from '@/js/apis/http';
 import service, {
   type PartnerOuting,
   type PartnerSourceHealth,
@@ -220,7 +220,7 @@ export const usePartnerOutingsStore = defineStore('partner-outings', () => {
       recordShown();
     } catch (e) {
       // replaced by a newer load (or aborted by it): that one owns the state
-      if (controller !== current || axios.isCancel(e)) {
+      if (controller !== current || (isHttpError(e) && e.code === 'ERR_CANCELED')) {
         return;
       }
       error.value = e;
@@ -286,7 +286,7 @@ export const usePartnerOutingsStore = defineStore('partner-outings', () => {
         .getTrack(id)
         .then((track) => (tracks.value[id] = track))
         .catch((e) => {
-          if (axios.isAxiosError(e) && e.response?.status === 404) {
+          if (isHttpError(e) && e.response?.status === 404) {
             return (tracks.value[id] = null);
           }
           return null;

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { httpResponse } from './http-test-utils';
 import service, { asDocument, isOtherSite, type PartnerOutingsAnswer, trackDocument } from './partner-outings-service';
 
 import { fromLonLat } from '@/js/geo/projection';
@@ -13,7 +14,7 @@ describe('partner outings service', () => {
   });
 
   it('sends arrays comma separated, with the language and the paging', async () => {
-    const get = vi.spyOn(service.axios, 'get').mockResolvedValue({ data: answer });
+    const get = vi.spyOn(service.http, 'get').mockResolvedValue(httpResponse({ data: answer }));
 
     await service.getAll({
       a: [14295, 14296],
@@ -40,7 +41,7 @@ describe('partner outings service', () => {
   });
 
   it('leaves out the empty filters', async () => {
-    const get = vi.spyOn(service.axios, 'get').mockResolvedValue({ data: answer });
+    const get = vi.spyOn(service.http, 'get').mockResolvedValue(httpResponse({ data: answer }));
 
     await service.getAll({ a: [], act: [], sources: [], date: '', pl: 'en' });
     await service.getAll({});
@@ -64,7 +65,7 @@ describe('partner outings service', () => {
   });
 
   it('passes the abort signal and returns the answer', async () => {
-    const get = vi.spyOn(service.axios, 'get').mockResolvedValue({ data: answer });
+    const get = vi.spyOn(service.http, 'get').mockResolvedValue(httpResponse({ data: answer }));
     const { signal } = new AbortController();
 
     await expect(service.getAll({}, signal)).resolves.toBe(answer);
@@ -81,7 +82,7 @@ describe('partner outings service', () => {
         last_skipped: { too_old: 1 },
       },
     ];
-    const get = vi.spyOn(service.axios, 'get').mockResolvedValue({ data: { sources: rows } });
+    const get = vi.spyOn(service.http, 'get').mockResolvedValue(httpResponse({ data: { sources: rows } }));
     const { signal } = new AbortController();
 
     await expect(service.getSources(signal)).resolves.toEqual(rows);
@@ -89,7 +90,7 @@ describe('partner outings service', () => {
   });
 
   it('rejects when the API fails', async () => {
-    vi.spyOn(service.axios, 'get').mockRejectedValue(new Error('503'));
+    vi.spyOn(service.http, 'get').mockRejectedValue(new Error('503'));
 
     await expect(service.getAll({})).rejects.toThrow('503');
   });
