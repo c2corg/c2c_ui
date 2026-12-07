@@ -163,6 +163,8 @@ describe('icons', () => {
         `role="img" viewBox="0 0 448 512" aria-hidden="true"><path fill="currentColor" d="${CHECK}"></path></svg>`
     );
     expect(new DOMParser().parseFromString(svg, 'image/svg+xml').querySelector('parsererror')).toBeNull();
-    expect(iconSvg('not-an-icon')).toBe('');
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(iconSvg('not-an-svg-icon')).toBe('');
+    expect(error).toHaveBeenCalledWith('Icon not registered: fas not-an-svg-icon');
   });
 });

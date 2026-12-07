@@ -58,6 +58,7 @@ const paths = (definition: IconDefinition) => [definition.icon[4]].flat();
 export function iconSvg(icon: IconProp): string {
   const definition = findIcon(icon);
   if (!definition) {
+    warnMissing(icon);
     return '';
   }
   const [width, height] = definition.icon;
