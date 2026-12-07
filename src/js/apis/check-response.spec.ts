@@ -5,6 +5,8 @@ import BaseApi from './BaseApi';
 import { loginResponse } from './c2c/schemas';
 import { checkResponse } from './check-response';
 
+import { httpResponse } from '@/js/apis/http-test-utils';
+
 const schema = z.object({ id: z.number(), name: z.string() });
 
 // let pending promises settle
@@ -37,9 +39,9 @@ describe('checkResponse', () => {
 
   it('checks the requests of the API clients: a wrong answer is the error of the request', async () => {
     const api = new BaseApi('http://api.test');
-    vi.spyOn(api.axios, 'get')
-      .mockResolvedValueOnce({ data: { id: 1, name: 'ok' } })
-      .mockResolvedValueOnce({ data: {} });
+    vi.spyOn(api.http, 'get')
+      .mockResolvedValueOnce(httpResponse({ data: { id: 1, name: 'ok' } }))
+      .mockResolvedValueOnce(httpResponse({ data: {} }));
 
     const ok = api.getValidated('/ok', schema);
     const wrong = api.getValidated('/wrong', schema);

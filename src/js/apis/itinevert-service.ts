@@ -1,9 +1,9 @@
-import axios, { type AxiosInstance, type AxiosResponse } from 'axios';
-
 import navitiaService from './navitia-service';
 
+import { HttpClient, type HttpResponse } from '@/js/apis/http';
 import config from '@/js/config';
 import { fromLonLat, toLonLat } from '@/js/geo/projection';
+import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
 /**
  * Constant to define the maximum number of route before going over each of their waypoint and making a Navitia API Call
@@ -61,6 +61,12 @@ export type ActiveFields = Record<
 export type NestedCoordinates = number[] | NestedCoordinates[];
 
 type DocumentsPage = { documents: unknown[]; total: number };
+// the documents a journey or the isochrones reach
+type ReachableDocuments = { documents: C2cDocument[]; total: number };
+// with the isochrones (EPSG:4326)
+type IsochronesReachableDocuments = ReachableDocuments & {
+  isochron_geom: { type: string; coordinates: NestedCoordinates[] };
+};
 
 const toSearchParams = (query: Query) =>
   new URLSearchParams(Object.entries(query).map(([key, value]) => [key, String(value)])).toString();
@@ -80,7 +86,7 @@ export interface CancelablePromise<T> extends Promise<T> {
 function getAllReachable(
   query: Query,
   onProgress: ((loaded: number, total: number) => void) | undefined,
-  queryFunction: (query: Query) => Promise<AxiosResponse<DocumentsPage>>
+  queryFunction: (query: Query) => Promise<HttpResponse<DocumentsPage>>
 ): CancelablePromise<unknown[]> {
   const MAX_SIZE = 2000;
   const API_MAX_LIMIT = 100;
@@ -194,12 +200,12 @@ function buildIsochroneReachableQuery(
 }
 
 class ItinevertService {
-  axios: AxiosInstance;
+  http: HttpClient;
   jobID: string | null = null;
   eventSource: EventSource | null = null;
 
   constructor() {
-    this.axios = axios.create({
+    this.http = new HttpClient({
       baseURL: config.urls.api,
     });
   }
@@ -207,14 +213,14 @@ class ItinevertService {
   /** --------------- Query to API --------------- */
   getCoverage(lon: number | string, lat: number | string) {
     const params = new URLSearchParams({ lon: String(lon), lat: String(lat) }).toString();
-    return this.axios.get(`/getcoverage?${params}`);
+    return this.http.get<string>(`/getcoverage?${params}`);
   }
 
   getPolygonCoverage(geom_detail: string) {
     const geometry = JSON.parse(geom_detail);
     geometry.coordinates = projectCoordinates(geometry.coordinates, 'EPSG:3857', 'EPSG:4326');
     const wkb = JSON.stringify(geometry);
-    return this.axios.post(`/getpolygoncoverage`, { geom_detail: wkb });
+    return this.http.post<string[]>(`/getpolygoncoverage`, { geom_detail: wkb });
   }
 
   /**
@@ -222,7 +228,7 @@ class ItinevertService {
    * {documents: All reachable routes, total: query.count()}
    */
   getReachableRoutes(query: Query) {
-    return this.axios.get<DocumentsPage>(`/reachableroutes?${toSearchParams(query)}`);
+    return this.http.get<DocumentsPage>(`/reachableroutes?${toSearchParams(query)}`);
   }
 
   /** Retrieves all reachable routes. */
@@ -235,7 +241,7 @@ class ItinevertService {
    * {documents: All reachable waypoints, total: query.count()}
    */
   getReachableWaypoints(query: Query) {
-    return this.axios.get<DocumentsPage>(`/reachablewaypoints?${toSearchParams(query)}`);
+    return this.http.get<DocumentsPage>(`/reachablewaypoints?${toSearchParams(query)}`);
   }
 
   /** Retrieves all reachable waypoints. */
@@ -244,11 +250,11 @@ class ItinevertService {
   }
 
   getJourneyReachableWaypoints() {
-    return this.axios.get(`/navitia/journeyreachablewaypoints/result/${this.jobID}`);
+    return this.http.get<{ result: ReachableDocuments }>(`/navitia/journeyreachablewaypoints/result/${this.jobID}`);
   }
 
   getJourneyReachableRoutes() {
-    return this.axios.get(`/navitia/journeyreachableroutes/result/${this.jobID}`);
+    return this.http.get<{ result: ReachableDocuments }>(`/navitia/journeyreachableroutes/result/${this.jobID}`);
   }
 
   /**
@@ -257,7 +263,9 @@ class ItinevertService {
    */
   async startJourneyReachableRoutesJob(query: Query, departure: Departure, from: StartingPoint) {
     const params = toSearchParams(buildJourneyReachableQuery(query, departure, from));
-    this.jobID = (await this.axios.get(`/navitia/journeyreachableroutes/start?${params}`)).data['job_id'];
+    this.jobID = (await this.http.get<{ job_id: string }>(`/navitia/journeyreachableroutes/start?${params}`)).data[
+      'job_id'
+    ];
   }
 
   /**
@@ -266,7 +274,9 @@ class ItinevertService {
    */
   async startJourneyReachableWaypointsJob(query: Query, departure: Departure, from: StartingPoint) {
     const params = toSearchParams(buildJourneyReachableQuery(query, departure, from));
-    this.jobID = (await this.axios.get(`/navitia/journeyreachablewaypoints/start?${params}`)).data['job_id'];
+    this.jobID = (await this.http.get<{ job_id: string }>(`/navitia/journeyreachablewaypoints/start?${params}`)).data[
+      'job_id'
+    ];
   }
 
   monitorProgress(
@@ -321,7 +331,7 @@ class ItinevertService {
    */
   getIsochronesReachableRoutes(query: Query, departure: Departure, duration: number, from: StartingPoint) {
     const params = toSearchParams(buildIsochroneReachableQuery(query, departure, duration, from));
-    return this.axios.get(`/navitia/isochronesreachableroutes?${params}`);
+    return this.http.get<IsochronesReachableDocuments>(`/navitia/isochronesreachableroutes?${params}`);
   }
 
   /**
@@ -330,7 +340,7 @@ class ItinevertService {
    */
   getIsochronesReachableWaypoints(query: Query, departure: Departure, duration: number, from: StartingPoint) {
     const params = toSearchParams(buildIsochroneReachableQuery(query, departure, duration, from));
-    return this.axios.get(`/navitia/isochronesreachablewaypoints?${params}`);
+    return this.http.get<IsochronesReachableDocuments>(`/navitia/isochronesreachablewaypoints?${params}`);
   }
 
   /** --------------- Helper functions for queries --------------- */

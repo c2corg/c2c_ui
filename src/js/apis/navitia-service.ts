@@ -1,5 +1,4 @@
-import axios, { type AxiosInstance } from 'axios';
-
+import { HttpClient } from '@/js/apis/http';
 import config from '@/js/config';
 
 export type DatetimeRepresents = 'departure' | 'arrival';
@@ -39,10 +38,10 @@ export type Journey = {
 };
 
 class NavitiaService {
-  axios: AxiosInstance;
+  http: HttpClient;
 
   constructor() {
-    this.axios = axios.create({
+    this.http = new HttpClient({
       baseURL: config.urls.api,
     });
   }
@@ -63,7 +62,7 @@ class NavitiaService {
       ...options, // Spread optional parameters
     };
 
-    return this.axios.get('/navitia/journeys', { params: queryParams });
+    return this.http.get('/navitia/journeys', { params: queryParams });
   }
 
   /** Retrieves journeys with simplified parameters for departure */
