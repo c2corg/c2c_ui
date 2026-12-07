@@ -4601,6 +4601,13 @@ button.ol-control-layer-switcher-close {
   }
 }
 
+/* with a mouse, the page scrolls to the whole sheet rather than the sheet scrolling in it: its content is short */
+@media (hover: hover) and (pointer: fine) {
+  .c2c-map > .map-document-sheet.is-below {
+    max-height: none;
+  }
+}
+
 .ol-track-panel.is-opening {
   pointer-events: none;
 }
