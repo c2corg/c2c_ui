@@ -1,13 +1,12 @@
-// The reading of a GPS file (gps-file.ts): the formats of the forms of the documents (OlMap.vue), GPX, KML, GeoJSON,
-// FIT and TCX, read by OpenLayers. This module pulls OpenLayers in: the map imports it when a file comes, not before.
+// The reading of a GPS file (gps-file.ts): GPX, KML, FIT and TCX read by OpenLayers, GeoJSON without it. This module
+// pulls OpenLayers in: gps-file-input.ts imports it when such a file comes, not before.
 import type Feature from 'ol/Feature';
 import type FeatureFormat from 'ol/format/Feature';
 import GPX from 'ol/format/GPX';
-import GeoJSON from 'ol/format/GeoJSON';
 import KML from 'ol/format/KML';
 import type SimpleGeometry from 'ol/geom/SimpleGeometry';
 
-import { type GpsFile, type GpsTrack, type GpsWaypoint, newId, nextColor } from './gps-file';
+import { type GpsFile, gpsFileOf, parseJsonObject, type ReadFeature, readGeoJson } from './gps-file';
 
 import { FIT } from '@/js/fit/FIT';
 import { TCX } from '@/js/tcx/TCX';
@@ -20,15 +19,14 @@ function position(coordinate: number[], layout: string): number[] {
   return [lon, lat, elevation || 0, time || 0];
 }
 
-// FIT and TCX are binary or XML formats with nothing else in them: the extension or the content tells them apart
+// FIT is binary, TCX an XML format with nothing else in it: the extension or the content tells them apart
 function formatsFor(fileName: string, content: string | ArrayBuffer): FeatureFormat[] {
   if (typeof content !== 'string') return [new FIT()];
   const name = fileName.toLowerCase();
-  const all = [new GPX(), new KML({ extractStyles: false, showPointNames: false }), new GeoJSON(), new TCX()];
+  const kml = new KML({ extractStyles: false, showPointNames: false });
   if (name.endsWith('.tcx')) return [new TCX()];
-  if (name.endsWith('.kml')) return [all[1]];
-  if (name.endsWith('.geojson') || name.endsWith('.json')) return [all[2]];
-  return all;
+  if (name.endsWith('.kml')) return [kml];
+  return [new GPX(), kml, new TCX()];
 }
 
 function readFeatures(format: FeatureFormat, content: string | ArrayBuffer): Feature[] {
@@ -40,51 +38,35 @@ function readFeatures(format: FeatureFormat, content: string | ArrayBuffer): Fea
   }
 }
 
-const baseName = (fileName: string) => fileName.replace(/\.[^.]+$/, '') || fileName;
+// a feature of OpenLayers as gps-file.ts reads it: its points and lines in [lon, lat, elevation, time], not the
+// polygons nor the collections (which have no layout)
+function readFeature(feature: Feature): ReadFeature {
+  const name: unknown = feature.get('name');
+  const geometry = feature.getGeometry() as SimpleGeometry | undefined;
+  const type = geometry?.getType();
+  if (!geometry || (type !== 'Point' && type !== 'LineString' && type !== 'MultiLineString')) return { name };
+  const layout = geometry.getLayout();
+  const read = (line: number[][]) => line.map((coordinate) => position(coordinate, layout));
+  const coordinates =
+    type === 'Point'
+      ? position(geometry.getCoordinates() as number[], layout)
+      : type === 'LineString'
+        ? read(geometry.getCoordinates() as number[][])
+        : (geometry.getCoordinates() as number[][][]).map(read);
+  return { name, geometry: { type, coordinates } };
+}
 
 /**
  * The tracks and waypoints of a GPS file, or null when it holds none. `content` is its text, or its bytes for a FIT
  * file.
  */
 export function readGpsFile(fileName: string, content: string | ArrayBuffer): GpsFile | null {
+  const json = typeof content === 'string' ? parseJsonObject(content) : undefined;
+  if (json) return readGeoJson(fileName, json);
+  if (/\.(geo)?json$/i.test(fileName)) return null;
   for (const format of formatsFor(fileName, content)) {
-    const features = readFeatures(format, content);
-    const tracks: GpsTrack[] = [];
-    const waypoints: GpsWaypoint[] = [];
-    features.forEach((feature, index) => {
-      const geometry = feature.getGeometry() as SimpleGeometry | undefined;
-      if (!geometry) return;
-      const type = geometry.getType();
-      // the points and lines, not the polygons nor the collections (which have no layout)
-      if (type !== 'Point' && type !== 'LineString' && type !== 'MultiLineString') return;
-      const layout = geometry.getLayout();
-      // a GeoJSON property can be anything: a number, an object...
-      const rawName: unknown = feature.get('name');
-      const name = typeof rawName === 'string' ? rawName.trim() : '';
-      if (type === 'Point') {
-        waypoints.push({ name, coordinates: position(geometry.getCoordinates() as number[], layout) });
-      } else if (type === 'LineString' || type === 'MultiLineString') {
-        const lines = (type === 'LineString' ? [geometry.getCoordinates()] : geometry.getCoordinates()) as number[][][];
-        const kept = lines
-          .map((line) => line.map((coordinate) => position(coordinate, layout)))
-          // an empty segment (<trkseg/>), or a line of a single point: nothing to draw
-          .filter((line) => line.length > 1);
-        if (!kept.length) return;
-        tracks.push({
-          id: newId(),
-          name: name || `${baseName(fileName)}${features.length > 1 ? ` (${index + 1})` : ''}`,
-          geometry:
-            type === 'LineString'
-              ? { type: 'LineString', coordinates: kept[0] }
-              : { type: 'MultiLineString', coordinates: kept },
-          color: nextColor(),
-          visible: true,
-        });
-      }
-    });
-    if (tracks.length || waypoints.length) {
-      return { id: newId(), name: fileName, tracks, waypoints, visible: true, added: Date.now() };
-    }
+    const file = gpsFileOf(fileName, readFeatures(format, content).map(readFeature));
+    if (file) return file;
   }
   return null;
 }

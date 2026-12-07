@@ -138,14 +138,14 @@ describe('SwissProtectionAreaInformation', () => {
 });
 
 describe('GpsFileUpload', () => {
-  it('emits the content of the chosen file, and empties the input', async () => {
+  it('emits the chosen file, its name with it, and empties the input', async () => {
     const wrapper = mount(GpsFileUpload, { global });
     const input = wrapper.find('input');
     const file = new File(['<gpx />'], 'track.gpx', { type: 'application/gpx+xml' });
     Object.defineProperty(input.element, 'files', { value: [file] });
 
     await input.trigger('change');
-    await vi.waitFor(() => expect(wrapper.emitted('click')).toEqual([['<gpx />']]));
+    expect(wrapper.emitted('file')).toEqual([[file]]);
     expect(input.element.value).toBe('');
   });
 

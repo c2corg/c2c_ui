@@ -1,13 +1,6 @@
 <template>
   <!-- the waypoints on a map filling the page, with the density of the outings and of the routes further out -->
-  <div
-    class="waypoints-map-view fills-window"
-    :class="{ 'is-mobile': $screen.isMobile }"
-    @dragenter="onDragEnter"
-    @dragover="onDragOver"
-    @dragleave="onDragLeave"
-    @drop="onDrop"
-  >
+  <div class="waypoints-map-view fills-window" :class="{ 'is-mobile': $screen.isMobile }" v-on="dropListeners">
     <html-header :title="$gettext('map')" />
     <div class="waypoints-map-view-map">
       <map-view
@@ -73,9 +66,11 @@ import { type DensityTrack, searchOverlayFilters } from '@/components/map/densit
 import { MONOCHROME_URL_KEY, withoutDisplaySettings } from '@/components/map/map-url-keys';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
+import { useFileDrop } from '@/js/composables/file-drop';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { type GpsTrack, newId, nextColor } from '@/js/geo/gps-file';
-import { type EditGeometry, linesGeometry, linesOf } from '@/js/geo/track-edit/track-ops';
+import { gpsTrackEditGeometry, gpsTrackGeometry } from '@/js/geo/track-edit/document-geometry';
+import type { EditGeometry } from '@/js/geo/track-edit/track-ops';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { useGpsFilesStore } from '@/stores/gps-files';
 
@@ -204,7 +199,7 @@ function editTrack(id: string | null) {
   editing.value = true;
   editedTrackId.value = track.id;
   editColor.value = track.color;
-  editGeometry.value = { point: null, ...linesOf(track.geometry) };
+  editGeometry.value = gpsTrackEditGeometry(track.geometry);
   editSession.value++;
   selectedTracks.value = [track.id];
 }
@@ -221,28 +216,10 @@ function drawTrack() {
   editSession.value++;
 }
 
-// the store keeps [lon, lat, elevation, time], 0 where unknown
-function trackGeometryOf(geometry: EditGeometry): GpsTrack['geometry'] | null {
-  const lines = linesGeometry(geometry);
-  if (!lines) return null;
-  // the lines kept, as they come out of linesGeometry; their times as they are, even when some positions have none
-  // (linesGeometry drops them all then): 0 where unknown
-  const kept = geometry.lines.filter((line) => line.length >= 2);
-  const full = (line: number[][], l: number) =>
-    line.map(([lon, lat, elevation], i) => [
-      lon,
-      lat,
-      elevation ?? 0,
-      Number.isFinite(kept[l][i][3]) ? kept[l][i][3] : 0,
-    ]);
-  return lines.type === 'LineString'
-    ? { type: 'LineString', coordinates: full(lines.coordinates as number[][], 0) }
-    : { type: 'MultiLineString', coordinates: (lines.coordinates as number[][][]).map(full) };
-}
-
 function onEdit(geometry: EditGeometry) {
   editGeometry.value = geometry;
-  const trackGeometry = trackGeometryOf(geometry);
+  // the store keeps [lon, lat, elevation, time], 0 where unknown
+  const trackGeometry = gpsTrackGeometry(geometry);
   if (!trackGeometry) return;
   if (editedTrackId.value) {
     gpsFiles.setTrackGeometry(editedTrackId.value, trackGeometry);
@@ -289,37 +266,7 @@ function highlightFromPanel(document: { type?: string; document_id?: number } | 
 }
 
 // the files dragged over the page: the map says where to drop them
-const dragging = ref(false);
-let dragDepth = 0;
-const hasFiles = (event: DragEvent) => !!event.dataTransfer?.types.includes('Files');
-
-function onDragEnter(event: DragEvent) {
-  if (!hasFiles(event)) return;
-  event.preventDefault();
-  dragDepth++;
-  dragging.value = true;
-}
-
-function onDragOver(event: DragEvent) {
-  if (!hasFiles(event)) return;
-  event.preventDefault();
-  event.dataTransfer!.dropEffect = 'copy';
-}
-
-function onDragLeave(event: DragEvent) {
-  if (!hasFiles(event)) return;
-  dragDepth = Math.max(0, dragDepth - 1);
-  if (!dragDepth) dragging.value = false;
-}
-
-function onDrop(event: DragEvent) {
-  if (!hasFiles(event)) return;
-  event.preventDefault();
-  dragDepth = 0;
-  dragging.value = false;
-  const files = Array.from(event.dataTransfer!.files);
-  if (files.length) void panelEl.value?.importFiles(files);
-}
+const { dragging, listeners: dropListeners } = useFileDrop((files) => void panelEl.value?.importFiles(files));
 
 const hint = computed(() => {
   if (zoom.value === null) return null;

@@ -7,6 +7,8 @@
 // elevation until the terrain model gives one, a GPS file may have no time. The lines may be the rings of polygons (an
 // area), without their closing position.
 
+import { distance } from '../geometry';
+
 export type Position = number[];
 export type Line = Position[];
 
@@ -152,16 +154,7 @@ export const hasTimes = (geometry: EditGeometry) =>
 
 // --- distances ---
 
-const RADIUS = 6371008.8;
 const radians = (degrees: number) => (degrees * Math.PI) / 180;
-
-/** The distance between two positions, in metres */
-export function distance(a: number[], b: number[]): number {
-  const dLat = radians(b[1] - a[1]);
-  const dLon = radians(b[0] - a[0]);
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(radians(a[1])) * Math.cos(radians(b[1])) * Math.sin(dLon / 2) ** 2;
-  return 2 * RADIUS * Math.asin(Math.min(1, Math.sqrt(h)));
-}
 
 // metres on a plane tangent at the latitude given
 function metres([lon, lat]: number[], refLat: number) {

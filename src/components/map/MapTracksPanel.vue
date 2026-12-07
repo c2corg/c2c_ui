@@ -19,7 +19,7 @@
         <span>{{ $gettext('Draw') }}</span>
       </button>
       <label class="button is-small is-primary panel-import" :title="importTitle">
-        <input type="file" multiple :accept="ACCEPT" class="panel-import-input" @change="onFileInput" />
+        <input type="file" multiple :accept="accept" class="panel-import-input" @change="onFileInput" />
         <fa-icon icon="upload" />
         <span>{{ $gettext('Import a track') }}</span>
       </label>
@@ -270,6 +270,7 @@ import { useRouter } from 'vue-router';
 
 import type { DensityTrack } from '@/components/map/density-overlays';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { lineCoordinates } from '@/js/geo/geometry';
 import {
   type GpsFile,
   type GpsTrack,
@@ -279,16 +280,16 @@ import {
   trackGeometry3857,
   tracksToGpx,
 } from '@/js/geo/gps-file';
+import { gpsFileAccept, loadGpsFile } from '@/js/geo/gps-file-input';
 import { formatDistance } from '@/js/length-format';
 import { toast } from '@/js/toast';
+import utils from '@/js/utils';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { useGpsFilesStore } from '@/stores/gps-files';
 import ElevationProfile from '@/views/document/utils/boxes/ElevationProfile.vue';
 
-// GpsFileUpload.vue, and GeoJSON
-const ACCEPT =
-  '.gpx,.kml,.fit,.tcx,.geojson,.json,application/gpx+xml,application/vnd.ant.fit,' +
-  'application/vnd.google-earth.kml+xml,application/vnd.garmin.tcx+xml,application/geo+json';
+// the GPS files of the import button (iOS: any file)
+const accept = gpsFileAccept();
 // the waypoints listed at most: the map shows up to 500
 const MAX_WAYPOINTS = 200;
 
@@ -372,7 +373,7 @@ const profileDocument = computed(() => {
   const track = selectedTrack.value;
   if (!track) return null;
   const geometry = trackGeometry3857(track);
-  const lines = geometry.type === 'LineString' ? [geometry.coordinates] : geometry.coordinates;
+  const lines = lineCoordinates(geometry);
   return {
     document_id: 0,
     type: 'o',
@@ -458,13 +459,9 @@ function removeTrack(id: string) {
   );
 }
 
+// a GPX file named after the file or the track
 function download(text: string, name: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/gpx+xml' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `${name.replace(/\.[^.]+$/, '') || 'track'}.gpx`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  utils.download(text, `${name.replace(/\.[^.]+$/, '') || 'track'}.gpx`, 'application/gpx+xml');
 }
 
 function exportTracks(tracks: GpsTrack[], name: string) {
@@ -476,17 +473,9 @@ function exportFile(file: GpsFile) {
 }
 
 async function importFiles(fileList: FileList | File[]) {
-  const { readGpsFile } = await import('@/js/geo/gps-file-read');
   const added: GpsFile[] = [];
   for (const file of Array.from(fileList)) {
-    const binary = file.name.toLowerCase().endsWith('.fit');
-    let content: string | ArrayBuffer;
-    try {
-      content = binary ? await file.arrayBuffer() : await file.text();
-    } catch {
-      content = '';
-    }
-    const read = readGpsFile(file.name, content);
+    const read = await loadGpsFile(file);
     if (read) {
       gpsFiles.add(read);
       added.push(read);

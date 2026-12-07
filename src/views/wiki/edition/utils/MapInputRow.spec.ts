@@ -167,7 +167,9 @@ describe('MapInputRow', () => {
       const wrapper = await mountEdited(document);
       const content = gpx(trkpt(45, 6, 1000, '2024-05-01T08:00:00Z'), trkpt(45.01, 6.01, 1100, '2024-05-01T09:00:00Z'));
 
-      await (wrapper.vm as unknown as { setGeometry(content: string): Promise<void> }).setGeometry(content);
+      await (wrapper.vm as unknown as { setGeometry(input: { text: string }): Promise<void> }).setGeometry({
+        text: content,
+      });
       await flushPromises();
 
       expect(JSON.parse(document.geometry.geom_detail!).coordinates).toHaveLength(2);
@@ -180,7 +182,9 @@ describe('MapInputRow', () => {
       const document = { type: 'r', geometry: { geom: null, geom_detail: null } };
       const wrapper = await mountEdited(document);
 
-      await (wrapper.vm as unknown as { setGeometry(content: string): Promise<void> }).setGeometry(gpx());
+      await (wrapper.vm as unknown as { setGeometry(input: { text: string }): Promise<void> }).setGeometry({
+        text: gpx(),
+      });
       await flushPromises();
 
       expect(document.geometry.geom_detail).toBeNull();

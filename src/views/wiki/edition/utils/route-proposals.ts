@@ -11,6 +11,7 @@ import { computed, ref, watch } from 'vue';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import debounce from '@/js/debounce';
+import { lineCoordinates } from '@/js/geo/geometry';
 import { encodePolyline } from '@/js/geo/polyline';
 import { toLonLat } from '@/js/geo/projection';
 import { simplify } from '@/js/geo/simplify';
@@ -38,12 +39,7 @@ export function encodeTrack(geomDetail: string | null | undefined): string | nul
   } catch {
     return null;
   }
-  const lines =
-    geometry?.type === 'LineString'
-      ? [geometry.coordinates as number[][]]
-      : geometry?.type === 'MultiLineString'
-        ? (geometry.coordinates as number[][][])
-        : [];
+  const lines = lineCoordinates(geometry);
   // the days of a multi-day outing joined: the API only needs where the track goes. Without elevation and time.
   const points = lines.flat().map(([x, y]) => [x, y]);
   if (points.length < 2) {

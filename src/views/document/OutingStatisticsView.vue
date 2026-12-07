@@ -81,6 +81,7 @@ import { isEditable } from '@/js/composables/editable';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { useNoRobots } from '@/js/composables/head';
 import { DEM_ELEVATION_MESSAGE, DEM_ZOOM, fixGeometryElevations } from '@/js/geo/elevation';
+import { lineCoordinates } from '@/js/geo/geometry';
 import {
   computeKeyFigures,
   computeProfile,
@@ -147,9 +148,7 @@ type Track = { type: string; coordinates: number[][] | number[][][] };
 
 // the lines of a track, without the empty ones
 function linesOf(track: Track) {
-  return (track.type === 'LineString' ? [track.coordinates as number[][]] : (track.coordinates as number[][][])).filter(
-    (line) => line.length
-  );
+  return lineCoordinates(track).filter((line) => line.length);
 }
 
 function showProfile(rawLines: number[][][]) {

@@ -23,14 +23,15 @@ vi.mock('idb-keyval', async (importOriginal) => {
   };
 });
 
+// started `start` seconds after 2026-06-01, 07:00 UTC
 const track = (id: string, start: number): GpsTrack => ({
   id,
   name: id,
   geometry: {
     type: 'LineString',
     coordinates: [
-      [6, 45, 0, start],
-      [6.01, 45.01, 0, start + 60],
+      [6, 45, 0, 1780297200 + start],
+      [6.01, 45.01, 0, 1780297200 + start + 60],
     ],
   },
   color: '#e6194b',

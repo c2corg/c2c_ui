@@ -42,6 +42,7 @@ import { useGlobalProperties } from '@/js/composables/global-properties';
 import { useMapTrackCursor } from '@/js/composables/map-track-cursor';
 import debounce from '@/js/debounce';
 import bus from '@/js/event-bus';
+import { lineCoordinates } from '@/js/geo/geometry';
 import { toLonLat } from '@/js/geo/projection';
 import { linesWithSeconds } from '@/js/geo/track-time';
 import { formatNumber } from '@/js/length-format';
@@ -183,9 +184,7 @@ function computeCoords() {
   const geom_detail = JSON.parse(props.document.geometry!.geom_detail!);
   // the single line of a LineString, or the lines of a MultiLineString (or equivalent splitted data), without the
   // empty ones (an empty GPX segment)
-  lines = (geom_detail.type === 'LineString' ? [geom_detail.coordinates] : geom_detail.coordinates).filter(
-    (line: number[][]) => line.length
-  );
+  lines = lineCoordinates(geom_detail).filter((line) => line.length);
   coords = lines.flat();
 
   // is there any elevation data?

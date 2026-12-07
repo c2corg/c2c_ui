@@ -6,7 +6,7 @@
           <button class="button is-primary is-small" @click="openGPSModal" v-translate>Upload a GPS track</button>
           <gps-upload-modal ref="gpsUploadModal" @data="setGeometry"></gps-upload-modal>
         </div>
-        <gps-file-upload class="upload-button" @click="setGeometry" v-else>
+        <gps-file-upload class="upload-button" @file="(file: File) => setGeometry({ file })" v-else>
           <span v-translate>Upload a GPS track</span>
         </gps-file-upload>
       </div>
@@ -30,7 +30,7 @@
 
     <div class="columns is-multiline">
       <!-- a GPS file dropped on the map is read as one uploaded -->
-      <div class="column is-12 map-container" @dragover="onDragOver" @drop="onDrop">
+      <div class="column is-12 map-container" v-on="dropListeners">
         <c2c-map
           ref="map"
           :initial-extent="initialExtent ?? undefined"
@@ -61,16 +61,19 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, shallowRef, useTemplateRef, watch, type PropType } from 'vue';
 
+// imported, not the global async map-view: the edition views call the map as soon as they load, and the edition
+// chunk is lazy anyway (#4876)
 import C2cMap, { type MapEdit } from '@/components/map/C2cMap.vue';
 import GpsFileUpload from '@/components/map/GpsFileUpload.vue';
 import GpsUploadModal from '@/components/map/GpsUploadModal.vue';
-// imported, not the global async map-view: the edition views call the map as soon as they load, and the edition
-// chunk is lazy anyway (#4876)
 import TrackingInvite from '@/components/tracking/TrackingInvite.vue';
 import trackingService, { type Activity } from '@/js/apis/tracking-service';
+import { useFileDrop } from '@/js/composables/file-drop';
 import { useFormField } from '@/js/composables/form-registration';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { DEM_ZOOM, fixGeometryElevations, markDemElevation } from '@/js/geo/elevation';
+import { trackLines } from '@/js/geo/gps-file';
+import { type GpsInput, readGpsInput } from '@/js/geo/gps-file-input';
 import { fromLonLat, toLonLat } from '@/js/geo/projection';
 import {
   documentEditGeometry,
@@ -186,20 +189,16 @@ function onEdit(geometry: EditGeometry) {
 }
 
 /**
- * A GPS file (its text, or its bytes for a FIT file; a GeoJSON geometry of a tracker activity): its lines become the
- * track of the document, its waypoint the point of a document without lines. With `track`, a whole new track: the page
- * hears of it (its times, the tracker activity)
+ * A track given (a GPS file, the text of one, the GeoJSON of a tracker activity): its lines become the track of the
+ * document, its waypoint the point of a document without lines. A whole new track: the page hears of it (its times, the
+ * tracker activity)
  */
-async function readFile(content: unknown, { name = '', activity = null as Activity | null, track = true } = {}) {
-  // the document the file is for: another one came while the reader loaded, the file is not for it
+async function setGeometry(input: GpsInput) {
+  // the document the track is for: another one came while the file was read, the track is not for it
   const target = props.document;
-  const { readGpsFile } = await import('@/js/geo/gps-file-read');
+  const file = await readGpsInput(input);
   if (props.document !== target) return;
-  const data = typeof content === 'string' || content instanceof ArrayBuffer ? content : JSON.stringify(content);
-  const file = readGpsFile(name, data);
-  const lines = file?.tracks.flatMap((gpsTrack) =>
-    gpsTrack.geometry.type === 'LineString' ? [gpsTrack.geometry.coordinates] : gpsTrack.geometry.coordinates
-  );
+  const lines = file?.tracks.flatMap(trackLines);
   const waypoint = file?.waypoints[0]?.coordinates.slice(0, 2) ?? null;
   if (!file || (!lines?.length && !(waypoint && parts.value.pointEditable))) {
     toast({ message: $gettext('No data could be extracted from GPS file'), type: 'is-danger' });
@@ -214,33 +213,16 @@ async function readFile(content: unknown, { name = '', activity = null as Activi
   const { geometry, times } = importedGeometry(lines, props.document.type, point);
   // a step of the edition: it can be undone on the map
   onEdit(geometry);
-  if (track) {
-    // a new track: its elevations are its own, until corrected
-    markDemElevation(props.document, false);
-    emit('track', { ...times, activity });
-  }
+  // a new track: its elevations are its own, until corrected
+  markDemElevation(props.document, false);
+  emit('track', { ...times, activity: ('activity' in input && input.activity) || null });
 }
 
-// a GPS file, or the track of a tracking device activity
-function setGeometry(geometry: unknown, activity?: Activity) {
-  return readFile(geometry, { activity: activity ?? null });
-}
-
-function onDragOver(event: DragEvent) {
-  if (!props.geomDetailEditable || !event.dataTransfer?.types.includes('Files')) return;
-  event.preventDefault();
-  event.dataTransfer.dropEffect = 'copy';
-}
-
-function onDrop(event: DragEvent) {
-  const file = event.dataTransfer?.files[0];
-  if (!props.geomDetailEditable || !file) return;
-  event.preventDefault();
-  const reader = new FileReader();
-  reader.onload = () => void readFile(reader.result, { name: file.name });
-  if (file.name.toLowerCase().endsWith('.fit')) reader.readAsArrayBuffer(file);
-  else reader.readAsText(file);
-}
+// a GPS file dropped on the map is read as one chosen
+const { listeners: dropListeners } = useFileDrop(
+  (files) => void setGeometry({ file: files[0] }),
+  () => props.geomDetailEditable
+);
 
 // a track (not an area) to correct with the terrain model: no API needed, it is sampled here and saved with the document
 const canFixElevation = computed(

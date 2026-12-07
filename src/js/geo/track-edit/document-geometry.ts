@@ -1,10 +1,12 @@
 // The geometry of a document (the API: GeoJSON strings in EPSG:3857) as the geometry editor takes it (track-ops.ts, in
 // longitude and latitude), and back; and the lines of a GPS file as the track of a document. What the edition map of
 // OpenLayers did (OlMap.vue: setDocumentGeometry, setDocumentGeometryFromGeoFileFeatures), without OpenLayers.
+import { distance } from '../geometry';
+import type { GpsTrack } from '../gps-file';
 import { geometryFromLonLat, geometryToLonLat, toLonLat, fromLonLat } from '../projection';
+import { byStartTime, endTime, startTime } from '../track-time';
 
 import {
-  distance,
   type EditGeometry,
   type GeometryOptions,
   type Line,
@@ -107,13 +109,13 @@ const withoutClosing = (line: Line) => {
   return line.length > 2 && first[0] === last[0] && first[1] === last[1] ? line.slice(0, -1) : line;
 };
 
-const startTime = (line: Line) => (Number.isFinite(line[0]?.[3]) ? line[0][3] : undefined);
-const endTime = (line: Line) => (Number.isFinite(line[line.length - 1]?.[3]) ? line[line.length - 1][3] : undefined);
-
-/** The times of the first and last points of the lines of a GPS file, in ms: the earliest and the latest */
+/**
+ * The times of the first and last points of the lines of a GPS file, in ms: the earliest and the latest. The times in
+ * milliseconds of some tracks are read as such (track-time.ts)
+ */
 export function trackTimes(lines: Line[]): { start?: number; end?: number } {
-  const starts = lines.map(startTime).filter((time): time is number => time !== undefined);
-  const ends = lines.map(endTime).filter((time): time is number => time !== undefined);
+  const starts = lines.map(startTime).filter((time): time is number => time !== null);
+  const ends = lines.map(endTime).filter((time): time is number => time !== null);
   return starts.length ? { start: Math.min(...starts) * 1000, end: Math.max(...starts, ...ends) * 1000 } : {};
 }
 
@@ -125,9 +127,7 @@ export function trackTimes(lines: Line[]): { start?: number; end?: number } {
 export function importedGeometry(lines: number[][][], documentType: string | undefined, point: number[] | null) {
   let read: Line[] = lines.map((line) => line.map(normalizePosition)).filter((line) => line.length);
   if (documentType !== 'o') read = read.map(cleanZeroElevations);
-  if (read.every((line) => startTime(line) !== undefined)) {
-    read = [...read].sort((a, b) => startTime(a)! - startTime(b)!);
-  }
+  read = byStartTime(read, startTime);
   const geometry: EditGeometry =
     documentType === 'a'
       ? {
@@ -137,4 +137,32 @@ export function importedGeometry(lines: number[][][], documentType: string | und
         }
       : { point, lines: read };
   return { geometry, times: trackTimes(read) };
+}
+
+/** The geometry of a track of a GPS file (gps-file.ts, 0 where unknown) to edit: its lines, no point */
+export const gpsTrackEditGeometry = (geometry: GpsTrack['geometry']): EditGeometry => ({
+  point: null,
+  ...linesOf(geometry),
+});
+
+/**
+ * The lines edited as the geometry of a track of a GPS file: [lon, lat, elevation, time], 0 where unknown; null when no
+ * line is long enough. The times are kept as they are, even when some positions have none (linesGeometry drops them all
+ * then)
+ */
+export function gpsTrackGeometry(geometry: EditGeometry): GpsTrack['geometry'] | null {
+  const lines = linesGeometry(geometry);
+  if (!lines) return null;
+  // the lines kept, as they come out of linesGeometry
+  const kept = geometry.lines.filter((line) => line.length >= 2);
+  const full = (line: number[][], l: number) =>
+    line.map(([lon, lat, elevation], i) => [
+      lon,
+      lat,
+      elevation ?? 0,
+      Number.isFinite(kept[l][i][3]) ? kept[l][i][3] : 0,
+    ]);
+  return lines.type === 'LineString'
+    ? { type: 'LineString', coordinates: full(lines.coordinates as number[][], 0) }
+    : { type: 'MultiLineString', coordinates: (lines.coordinates as number[][][]).map(full) };
 }

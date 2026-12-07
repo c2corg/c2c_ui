@@ -184,15 +184,16 @@ describe('the tracks of the GPS files', () => {
   it('merges tracks in the order of their start times', () => {
     const later = track(
       [
-        [6.1, 45.1, 0, 2000],
-        [6.2, 45.2, 0, 3000],
+        [6.1, 45.1, 0, t('2026-06-01T09:00:00Z')],
+        [6.2, 45.2, 0, t('2026-06-01T10:00:00Z')],
       ],
       { id: 'later' }
     );
+    // in milliseconds, as some tracks are
     const earlier = track(
       [
-        [6, 45, 0, 1000],
-        [6.1, 45.1, 0, 1500],
+        [6, 45, 0, t('2026-06-01T07:00:00Z') * 1000],
+        [6.1, 45.1, 0, t('2026-06-01T08:00:00Z') * 1000],
       ],
       { id: 'earlier' }
     );
@@ -204,6 +205,22 @@ describe('the tracks of the GPS files', () => {
       type: 'MultiLineString',
       coordinates: [earlier.geometry.coordinates, later.geometry.coordinates],
     });
+  });
+
+  it('merges tracks in their order when one has no time', () => {
+    const timed = track([
+      [6, 45, 0, t('2026-06-01T07:00:00Z')],
+      [6.1, 45.1, 0, t('2026-06-01T08:00:00Z')],
+    ]);
+    const untimed = track([
+      [6.1, 45.1, 0, 0],
+      [6.2, 45.2, 0, 0],
+    ]);
+
+    expect(mergeTracks([untimed, timed], 'Both').geometry.coordinates).toEqual([
+      untimed.geometry.coordinates,
+      timed.geometry.coordinates,
+    ]);
   });
 
   it('gives the distance and the climbs of a track', () => {

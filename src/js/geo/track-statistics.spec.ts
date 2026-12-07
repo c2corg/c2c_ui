@@ -5,6 +5,7 @@ import {
   computeKeyFigures,
   computeProfile,
   detectPauses,
+  elevationOf,
   elevationTurningPoints,
   smoothArray,
   terrainSamplePoints,
@@ -272,5 +273,22 @@ describe('terrain slope', () => {
 
   it('has none where the terrain is missing', () => {
     expect(terrainSlopes([1, 2, NaN, 3])).toEqual([null]);
+  });
+});
+
+describe('elevationOf', () => {
+  it('is none for 0 (a GPS point without elevation) and beyond the highest summits (a time read as one)', () => {
+    expect(elevationOf([0, 0, 1234])).toBe(1234);
+    expect(elevationOf([0, 0, -12])).toBe(-12);
+    expect(elevationOf([0, 0, 0])).toBeNull();
+    expect(elevationOf([0, 0, 1767268800])).toBeNull();
+    expect(elevationOf([0, 0])).toBeNull();
+  });
+
+  it('leaves the points without elevation out of the climbs of a track', () => {
+    const line = [1000, 0, 1100].map((z, i) => [...fromLonLat([6.8, 45.9 + i * 0.001]), z]);
+
+    expect(computeProfile([line]).elevations).toEqual([1000, null, 1100]);
+    expect(computeKeyFigures(computeProfile([line])).heightDiffUp).toBe(100);
   });
 });

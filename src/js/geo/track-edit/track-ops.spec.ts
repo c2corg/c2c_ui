@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
+import { distance } from '../geometry';
+
 import {
   addLine,
   deleteSpan,
   deleteVertices,
   densify,
-  distance,
   type EditGeometry,
   insertVertex,
   MAX_DENSIFIED,

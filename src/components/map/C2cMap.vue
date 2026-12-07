@@ -476,7 +476,7 @@
 <script setup lang="ts">
 // THE map of the site, on MapLibre: the documents of a page, the layers of the catalogue (map-layers.ts), and a 3D view
 // on the same map (terrain, tilted camera, the paragliding flights in the air).
-import type { Feature, FeatureCollection, Geometry, LineString, MultiLineString, Point, Position } from 'geojson';
+import type { Feature, FeatureCollection, Geometry, Point, Position } from 'geojson';
 import {
   type CameraOptions,
   type ExpressionSpecification,
@@ -601,6 +601,7 @@ import { emitMapTrackCursor } from '@/js/composables/map-track-cursor';
 import debounce from '@/js/debounce';
 import bus from '@/js/event-bus';
 import { DEM_ZOOM } from '@/js/geo/elevation';
+import { distance, lineCoordinates } from '@/js/geo/geometry';
 import {
   type Extent,
   extentFromLonLat,
@@ -1186,11 +1187,9 @@ async function drawTrackTimes() {
   removeTrackTimes();
   if (!outing) return;
   const created = map;
-  let lines: number[][][] = [];
+  let lines: number[][][];
   try {
-    const { type, coordinates } = JSON.parse(outing.geometry!.geom_detail!) as { type: string; coordinates: unknown };
-    if (type === 'LineString') lines = [coordinates as number[][]];
-    else if (type === 'MultiLineString') lines = coordinates as number[][][];
+    lines = lineCoordinates(JSON.parse(outing.geometry!.geom_detail!) as Geometry);
   } catch {
     return;
   }
@@ -2620,15 +2619,6 @@ function onPosition({ coords }: GeolocationPosition) {
   else drawPositionLine();
 }
 
-// metres between two points (haversine): a line of a few kilometres, the sphere is close enough
-function distanceBetween([lng1, lat1]: [number, number], [lng2, lat2]: [number, number]) {
-  const radians = Math.PI / 180;
-  const a =
-    Math.sin(((lat2 - lat1) * radians) / 2) ** 2 +
-    Math.cos(lat1 * radians) * Math.cos(lat2 * radians) * Math.sin(((lng2 - lng1) * radians) / 2) ** 2;
-  return 2 * 6371008.8 * Math.asin(Math.sqrt(a));
-}
-
 function drawPositionLine() {
   if (!map || !lastPosition || followingPosition.value !== 'moved') {
     positionLine.value = null;
@@ -2672,7 +2662,7 @@ function drawPositionLine() {
           angle,
           labelX: label.x,
           labelY: label.y,
-          distance: formatDistance(distanceBetween([lng, lat], position), $language.current),
+          distance: formatDistance(distance([lng, lat], position), $language.current),
         };
 }
 
@@ -3440,14 +3430,9 @@ const cameraPosition = shallowRef<[number, number] | null>(null);
 const cameraLines = computed<[number, number][][]>(() => {
   const geom = cameraRoute.value ? props.documents?.[0]?.geometry?.geom_detail : null;
   if (!geom) return [];
-  const geometry = geometryToLonLat(JSON.parse(geom) as Geometry);
-  const lines =
-    geometry.type === 'LineString'
-      ? [geometry.coordinates]
-      : geometry.type === 'MultiLineString'
-        ? geometry.coordinates
-        : [];
-  return lines.map((line) => line.map(([lon, lat]): [number, number] => [lon, lat]));
+  return lineCoordinates(geometryToLonLat(JSON.parse(geom) as Geometry)).map((line) =>
+    line.map(([lon, lat]): [number, number] => [lon, lat])
+  );
 });
 
 // the waypoints of the route (its summits, passes, huts, accesses), or of the routes of an outing, each once: marked
@@ -3566,8 +3551,8 @@ async function startFlyover() {
   // over the ground as it is, whatever map the 3D view showed: the orthophoto of the country of the outing (its areas:
   // the boxes of the countries overlap, Chamonix is in that of Switzerland), else of the place of its track, else the
   // world one
-  const geometry = line.geometry as LineString | MultiLineString;
-  const points = geometry.type === 'LineString' ? geometry.coordinates : geometry.coordinates.flat();
+  const parts = lineCoordinates(line.geometry);
+  const points = parts.flat();
   const country = documentsCountry();
   base3d.value = (
     (country && nationalOrthoLayers.find((layer) => layer.country === country)) ||
@@ -3590,7 +3575,7 @@ async function startFlyover() {
   }
   flyoverLoading.value = false;
   flyoverWindow.value = !inFullscreen && !from.fullscreen;
-  flyoverParts.value = geometry.type === 'LineString' ? [geometry.coordinates] : geometry.coordinates;
+  flyoverParts.value = parts;
   flyover.value = true;
   showLayers();
 }

@@ -3,13 +3,8 @@
  * when they are at the same place, the car park of a loop), and the few highest-prominence summits and lows. A basic
  * outing gets its start, its summit and its end; the bumps of a ridge get nothing.
  */
-import {
-  computeProfile,
-  elevationTurningPoints,
-  haversineKm,
-  PAUSE_MIN_DURATION,
-  PAUSE_RADIUS,
-} from '@/js/geo/track-statistics';
+import { distance } from '@/js/geo/geometry';
+import { computeProfile, elevationTurningPoints, PAUSE_MIN_DURATION, PAUSE_RADIUS } from '@/js/geo/track-statistics';
 import { linesWithSeconds } from '@/js/geo/track-time';
 
 /** The elevation the track must go up and down, around a summit (or down and up around a low), at least */
@@ -82,7 +77,7 @@ export function trackTimePoints(rawLines: number[][][]): TrackTimePoint[] {
   const times = coords.map((coord) => coord[3]);
   const n = coords.length;
   if (n < 2) return [];
-  const metres = (i: number, j: number) => haversineKm(positions[i], positions[j]) * 1000;
+  const metres = (i: number, j: number) => distance(positions[i], positions[j]);
 
   // the visit of the point: the time the track stayed around it (a pause at the summit)
   const visit = (index: number, kind: TrackTimeKind): Visit => {

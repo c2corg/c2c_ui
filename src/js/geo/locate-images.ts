@@ -4,6 +4,7 @@
  *
  * Positions are in EPSG:3857, the times of the track in seconds since 1970 (its 4th coordinate).
  */
+import { lineCoordinates } from './geometry';
 
 export type TrackPoint = { x: number; y: number; z: number; t: number };
 
@@ -60,13 +61,7 @@ export function readTrack(geomDetail: string | null | undefined): TrackPoint[] {
   } catch {
     return [];
   }
-  const lines =
-    geometry.type === 'LineString'
-      ? [geometry.coordinates as number[][]]
-      : geometry.type === 'MultiLineString'
-        ? (geometry.coordinates as number[][][])
-        : [];
-  return lines
+  return lineCoordinates(geometry)
     .flat()
     .filter(([x, y, , t]) => Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(t) && t! > 0)
     .map(([x, y, z, t]) => ({ x: x!, y: y!, z: z ?? 0, t: t! }))

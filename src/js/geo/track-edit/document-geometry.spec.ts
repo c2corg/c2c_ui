@@ -5,6 +5,8 @@ import {
   documentEditGeometry,
   documentGeometryOf,
   editableParts,
+  gpsTrackEditGeometry,
+  gpsTrackGeometry,
   importedGeometry,
   positionAlong,
   trackTimes,
@@ -117,6 +119,17 @@ describe('importedGeometry', () => {
         ])
       ).toEqual({ start: 1792825200 * 1000, end: 1792828800 * 1000 });
       expect(trackTimes([[[6, 45, 1000, NaN]]])).toEqual({});
+    });
+
+    it('are in ms, from lines in milliseconds (track-time.ts)', () => {
+      expect(
+        trackTimes([
+          [
+            [6, 45, 1000, 1792825200000],
+            [6, 45, 1100, 1792828800000],
+          ],
+        ])
+      ).toEqual({ start: 1792825200 * 1000, end: 1792828800 * 1000 });
     });
   });
 
@@ -329,5 +342,50 @@ describe('positionAlong', () => {
     expect(positionAlong(line, 1)[1]).toBeCloseTo(45.1, 6);
     // the second segment is longer than the first (a degree of longitude is shorter)
     expect(positionAlong(line, 0.5)[0]).toBeCloseTo(6.1, 1);
+  });
+});
+
+describe('the tracks of the GPS files, edited', () => {
+  it('are their lines to edit, without a point, NaN where unknown', () => {
+    expect(
+      gpsTrackEditGeometry({
+        type: 'LineString',
+        coordinates: [
+          [6, 45, 1000, 0],
+          [6.01, 45.01, 0, 1792825200],
+        ],
+      })
+    ).toEqual({
+      point: null,
+      lines: [
+        [
+          [6, 45, 1000, NaN],
+          [6.01, 45.01, 0, 1792825200],
+        ],
+      ],
+    });
+  });
+
+  it('come back as the geometry of a track, 0 where unknown, the times kept even when some are missing', () => {
+    const geometry: EditGeometry = {
+      point: null,
+      lines: [
+        [
+          [6, 45, 1000, 1792825200],
+          [6.01, 45.01, NaN, NaN],
+        ],
+        // a line of a single position: left out
+        [[6.1, 45.1, NaN, NaN]],
+      ],
+    };
+
+    expect(gpsTrackGeometry(geometry)).toEqual({
+      type: 'LineString',
+      coordinates: [
+        [6, 45, 1000, 1792825200],
+        [6.01, 45.01, 1000, 0],
+      ],
+    });
+    expect(gpsTrackGeometry({ point: null, lines: [[[6, 45, NaN, NaN]]] })).toBeNull();
   });
 });
