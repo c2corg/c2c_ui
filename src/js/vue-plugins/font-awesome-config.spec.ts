@@ -1,9 +1,10 @@
-import { findIconDefinition, type IconName, type IconPrefix } from '@fortawesome/fontawesome-svg-core';
 import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 import { createApp } from 'vue';
 
 import install from './font-awesome-config';
+
+import { findIcon } from '@/js/icons';
 
 // the custom icons, by folder: activity/hiking.svg is the icon ['activity', 'hiking']
 const svgs = Object.keys(import.meta.glob('@/assets/font-awesome-custom/svg/*/*.svg')).map((path) =>
@@ -20,7 +21,7 @@ describe('font-awesome-config', () => {
   it.each(svgs)('registers the %s icon %s', (prefix, file) => {
     const iconName = file.replace('.svg', '');
 
-    expect(findIconDefinition({ prefix: prefix as IconPrefix, iconName: iconName as IconName })).toMatchObject({
+    expect(findIcon({ prefix, iconName })).toMatchObject({
       prefix,
       iconName,
       icon: [expect.any(Number), expect.any(Number), [], '', expect.stringMatching(/^m/i)],

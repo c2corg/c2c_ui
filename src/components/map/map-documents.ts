@@ -1,11 +1,10 @@
 // The documents on the MapLibre map: each one gives GeoJSON features (longitude, latitude) that carry how they are
 // drawn (the styles of the former OpenLayers map) as properties, read by the layers of documentLayers().
-import type { IconLookup } from '@fortawesome/fontawesome-svg-core';
 import type { Feature, Geometry, Position } from 'geojson';
 import type { ExpressionSpecification, LayerSpecification, Map as MapLibreMap } from 'maplibre-gl';
 
 import { geometryToLonLat } from '@/js/geo/projection';
-import iconSvg from '@/js/icon-svg';
+import { iconSvg } from '@/js/icons';
 import utils from '@/js/utils';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
@@ -21,8 +20,7 @@ export type FeatureProperties = {
   isWalking?: boolean;
 };
 
-// the custom icons have their own prefixes, unknown to Font Awesome types
-const customIconSvg = (prefix: string, iconName: string) => iconSvg({ prefix, iconName } as IconLookup);
+const customIconSvg = (prefix: string, iconName: string) => iconSvg({ prefix, iconName });
 
 // built on first use: icons are only registered when the font-awesome plugin is installed,
 // which happens after this module is evaluated
@@ -245,7 +243,7 @@ export function waypointCategoryLook(document: C2cDocument): { color: string; sv
           ? { color: CATEGORY_COLORS.wardened, icon: { prefix: 'fas', iconName: 'house-flag' } }
           : undefined;
   if (!look) return { color: waypointCategoryColor(document) };
-  return { color: look.color, ...(look.icon ? { svgSrc: iconSvg(look.icon as IconLookup) } : {}) };
+  return { color: look.color, ...(look.icon ? { svgSrc: iconSvg(look.icon) } : {}) };
 }
 
 // A document marker: a disc of the colour of its icon, translucent, the icon in white on it, bigger when highlighted (by

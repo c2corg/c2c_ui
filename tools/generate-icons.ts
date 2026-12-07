@@ -9,11 +9,11 @@ const HEADER = '// Auto-generated file by generate-icons.ts\n\n';
 const getTsTemplate = function (prefix: string, name: string, width: string, height: string, svgPathData: string) {
   return (
     HEADER +
-    `import type { IconDefinition, IconName, IconPrefix } from '@fortawesome/fontawesome-svg-core';
+    `import type { IconDefinition } from '@/js/icons';
 
 export default {
-  prefix: '${prefix}' as IconPrefix,
-  iconName: '${name}' as IconName,
+  prefix: '${prefix}',
+  iconName: '${name}',
   icon: [
     ${width},
     ${height},
