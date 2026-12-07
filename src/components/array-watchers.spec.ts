@@ -8,8 +8,9 @@ import { mountMap } from './map/test-utils';
 
 vi.mock('maplibre-gl', () => import('./map/maplibre-mock'));
 // the specs don't load Font Awesome: a plain icon
-vi.mock('@/js/icon-svg', () => ({
-  default: ({ iconName }: { iconName: string }) => `<svg data-icon="${iconName}" fill="currentColor"></svg>`,
+vi.mock('@/js/icons', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/js/icons')>()),
+  iconSvg: ({ iconName }: { iconName: string }) => `<svg data-icon="${iconName}" fill="currentColor"></svg>`,
 }));
 
 // Vue 2 array watchers ran when the array was changed in place: the watchers below must still run then (deep: 1)

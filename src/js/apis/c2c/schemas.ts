@@ -849,6 +849,10 @@ const externalLinkDocument = z.object({
   langs: z.array(z.string()),
   // the address fields holding it: 'url' (the site of a hut, of a book...; optional: older API)
   fields: z.nullish(z.array(z.string())),
+  // the labels of the link in its texts ('': an image alone), and whether a text writes the address alone
+  // (optional: older API)
+  labels: z.nullish(z.array(z.string())),
+  bare: z.nullish(z.boolean()),
   // when and by whom the link was last added to the document (null: before it was recorded; optional: older API)
   added_at: z.nullish(z.string()),
   added_by: z.nullish(deletedDocumentUser),
@@ -884,6 +888,8 @@ const externalLink = z.object({
   host_uncheckable: z.nullish(z.boolean()),
   // of such a site: never checked by hand, or more than a year ago
   hand_check_due: z.nullish(z.boolean()),
+  // one of the new links (added lately by a contributor, not reviewed), whatever the list
+  new: z.nullish(z.boolean()),
   documents_count: z.number(),
   documents: z.array(externalLinkDocument),
 });

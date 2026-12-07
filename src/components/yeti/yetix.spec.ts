@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('axios', () => ({ default: { get: vi.fn(() => Promise.resolve({ data: 'got' })), post: vi.fn() } }));
+import { httpResponse } from '@/js/apis/http-test-utils';
 
 const stored = () => JSON.parse(window.localStorage.getItem('Yeti.preferences') ?? '{}');
 
@@ -13,9 +13,10 @@ const loadYetix = async () => {
   setActivePinia(createPinia());
   const Yetix = useYetixStore();
   const { default: ol } = await import('@/js/libs/ol');
-  const { default: axios } = await import('axios');
+  const { default: http } = await import('@/js/apis/http');
+  vi.spyOn(http, 'get').mockResolvedValue(httpResponse({ data: 'got' }));
   const { h, nextTick } = await import('vue');
-  return { Yetix, ol, axios, h, mount, nextTick };
+  return { Yetix, ol, http, h, mount, nextTick };
 };
 
 describe('Yetix store', () => {
@@ -154,10 +155,10 @@ describe('Yetix store', () => {
   });
 
   it('calls the yeti API', async () => {
-    const { Yetix, axios } = await loadYetix();
+    const { Yetix, http } = await loadYetix();
 
-    await expect(Yetix.fetchBulletins()).resolves.toEqual({ data: 'got' });
-    expect(axios.get).toHaveBeenCalledWith('https://api.ensg.eu/bra');
+    await expect(Yetix.fetchBulletins()).resolves.toEqual(httpResponse({ data: 'got' }));
+    expect(http.get).toHaveBeenCalledWith('https://api.ensg.eu/bra');
   });
 
   it('updates the components using it', async () => {

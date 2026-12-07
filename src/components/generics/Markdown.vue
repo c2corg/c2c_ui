@@ -5,13 +5,12 @@
 </template>
 
 <script setup lang="ts">
-import type { IconLookup } from '@fortawesome/fontawesome-svg-core';
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import config from '@/js/config';
-import iconSvg from '@/js/icon-svg';
+import { iconSvg } from '@/js/icons';
 import {
   fallBackToBasicImage,
   getEmbeddedImage,
@@ -44,7 +43,7 @@ function guardEvent(e: MouseEvent) {
 }
 
 const getFontAwesomeSrc = function (prefix: string, iconeName: string) {
-  let svgSource = iconSvg({ prefix, iconName: iconeName } as IconLookup);
+  let svgSource = iconSvg({ prefix, iconName: iconeName });
   svgSource = svgSource.replace('fill="currentColor"', 'fill="#F93"');
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgSource);
 };
@@ -261,8 +260,8 @@ function computeAnchors(anchors: Iterable<HTMLAnchorElement>) {
         name: attribute('c2c:document-type')!.slice(0, -1),
         params: {
           id: parseInt(attribute('c2c:document-id')!, 10),
-          lang: attribute('c2c:lang'),
-          title: attribute('c2c:slug'),
+          lang: attribute('c2c:lang') ?? null,
+          title: attribute('c2c:slug') ?? null,
         },
         hash: attribute('c2c:anchor') ? '#' + attribute('c2c:anchor') : undefined,
       });

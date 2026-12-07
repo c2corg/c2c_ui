@@ -1,10 +1,10 @@
 // Auto-generated file by generate-icons.ts
 
-import type { IconDefinition, IconName, IconPrefix } from '@fortawesome/fontawesome-svg-core';
+import type { IconDefinition } from '@/js/icons';
 
 export default {
-  prefix: 'quality' as IconPrefix,
-  iconName: 'fine' as IconName,
+  prefix: 'quality',
+  iconName: 'fine',
   icon: [
     16,
     16,

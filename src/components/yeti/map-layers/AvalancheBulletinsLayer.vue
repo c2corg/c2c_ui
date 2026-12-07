@@ -521,7 +521,7 @@ function loadAndUpdateAvalancheBulletins() {
   if (!bulletinsLoaded.value) {
     Yetix.setBulletinsLoaded(true);
     // so load them
-    Yetix.fetchBulletins().then(onBulletinsResult);
+    Yetix.fetchBulletins<{ zones: Zone[] }>().then(onBulletinsResult);
   }
   // show mountains layer group if needed
   mountainsLayerGroup.setVisible(showAvalancheBulletins.value);

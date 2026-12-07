@@ -40,7 +40,8 @@ const indicatorStyle = computed(() => {
 // a finger dragging a map pans it, even down from the top of the page
 // the image viewer covers the page: a finger there swipes or pans a zoomed image, the arrow would be hidden under it
 // a finger dragged on the chart of the statistics of an outing moves its cursor
-const NO_PULL_SELECTOR = '.c2c-map, .image-viewer, .statistics-chart-graph';
+// a finger on the slope of the ski game (src/views/SchussView.vue) steers the skier
+const NO_PULL_SELECTOR = '.c2c-map, .image-viewer, .statistics-chart-graph, .schuss';
 
 const atTop = () => (document.scrollingElement?.scrollTop ?? window.scrollY) <= 0;
 

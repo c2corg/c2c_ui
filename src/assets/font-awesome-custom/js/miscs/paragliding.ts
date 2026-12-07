@@ -1,10 +1,10 @@
 // Auto-generated file by generate-icons.ts
 
-import type { IconDefinition, IconName, IconPrefix } from '@fortawesome/fontawesome-svg-core';
+import type { IconDefinition } from '@/js/icons';
 
 export default {
-  prefix: 'miscs' as IconPrefix,
-  iconName: 'paragliding' as IconName,
+  prefix: 'miscs',
+  iconName: 'paragliding',
   icon: [
     14,
     14,

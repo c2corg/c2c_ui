@@ -46,8 +46,9 @@ vi.mock('./CameraView.vue', async () => {
 vi.mock('@/js/apis/biodivsports-service', () => ({ default: { fetchData: vi.fn() } }));
 vi.mock('@/js/apis/respectercestproteger-service', () => ({ default: { hasArea: vi.fn(), identify: vi.fn() } }));
 // the specs don't load Font Awesome: a plain icon
-vi.mock('@/js/icon-svg', () => ({
-  default: ({ iconName }: { iconName: string }) => `<svg data-icon="${iconName}" fill="currentColor"></svg>`,
+vi.mock('@/js/icons', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/js/icons')>()),
+  iconSvg: ({ iconName }: { iconName: string }) => `<svg data-icon="${iconName}" fill="currentColor"></svg>`,
 }));
 
 const mountMap = async (props: Record<string, unknown> = {}, path = '/') => {
@@ -101,6 +102,17 @@ describe('C2cMap', () => {
       circleStroke: undefined,
       size: '17',
       zoomScaled: true,
+    });
+    wrapper.unmount();
+  });
+  it('draws the markers of the other documents with a fixed radius, their discs translucent', async () => {
+    const { wrapper, map } = await mountMap({ documents: [route] });
+    const { circleRadius, icon, marker, zoomScaled } = drawn(map)[0].properties!;
+    expect({ circleRadius, size: String(icon).split(':')[1], marker, zoomScaled }).toEqual({
+      circleRadius: 15,
+      size: '18',
+      marker: true,
+      zoomScaled: undefined,
     });
     wrapper.unmount();
   });
@@ -188,7 +200,7 @@ describe('C2cMap', () => {
       move(map);
       move(map);
       await flushPromises();
-      expect(drawn(map)[0].properties).toMatchObject({ circleRadius: 56 / 3, circleSort: 101 });
+      expect(drawn(map)[0].properties).toMatchObject({ circleRadius: 20, circleSort: 101 });
 
       map.rendered = [];
       move(map);
@@ -196,7 +208,7 @@ describe('C2cMap', () => {
       await flushPromises();
 
       expect(wrapper.emitted('highlight-document')).toEqual([[route], [null]]);
-      expect(drawn(map)[0].properties).toMatchObject({ circleRadius: 14 });
+      expect(drawn(map)[0].properties).toMatchObject({ circleRadius: 15 });
       wrapper.unmount();
     });
   });
@@ -353,7 +365,7 @@ describe('C2cMap', () => {
     exposed.highlightStop(4);
     await flushPromises();
     // the bus of the stops is green when highlighted, above the other points: their icons would be drawn on it
-    expect(drawn(map)[1].properties).toMatchObject({ circleFill: '#4baf50', circleRadius: 56 / 3, highlight: true });
+    expect(drawn(map)[1].properties).toMatchObject({ circleFill: '#4baf50', circleRadius: 20, highlight: true });
     expect(drawn(map)[0].properties).not.toHaveProperty('highlight');
     expect(
       state.markers.filter((marker) => marker.added && !marker.removed).map((m) => m.element?.textContent)
@@ -361,7 +373,7 @@ describe('C2cMap', () => {
 
     exposed.resetStopStyles();
     await flushPromises();
-    expect(drawn(map)[1].properties).toMatchObject({ circleFill: '#337ab7', circleRadius: 14 });
+    expect(drawn(map)[1].properties).toMatchObject({ circleFill: '#337ab7', circleRadius: 15 });
     expect(drawn(map)[1].properties).not.toHaveProperty('highlight');
     wrapper.unmount();
   });

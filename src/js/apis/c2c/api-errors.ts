@@ -103,7 +103,7 @@ function fromValidationError({ loc, msg, type, ctx }: ValidationError): ShownApi
  * without a valid error, gives one unexpected error, without name: there is always one to show.
  */
 export function apiErrors(error: unknown): ShownApiError[] {
-  // a failed request, as axios gives it: its response, if the server answered, and its config
+  // a failed request, as the HTTP client gives it (HttpError): its response, if the server answered, and its config
   const { response, config } = (error ?? {}) as {
     response?: { data?: unknown };
     config?: { method?: string; url?: string };

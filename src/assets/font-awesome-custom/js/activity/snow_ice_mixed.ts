@@ -1,10 +1,10 @@
 // Auto-generated file by generate-icons.ts
 
-import type { IconDefinition, IconName, IconPrefix } from '@fortawesome/fontawesome-svg-core';
+import type { IconDefinition } from '@/js/icons';
 
 export default {
-  prefix: 'activity' as IconPrefix,
-  iconName: 'snow_ice_mixed' as IconName,
+  prefix: 'activity',
+  iconName: 'snow_ice_mixed',
   icon: [
     64,
     64,

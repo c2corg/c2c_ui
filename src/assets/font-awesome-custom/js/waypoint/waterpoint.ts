@@ -1,10 +1,10 @@
 // Auto-generated file by generate-icons.ts
 
-import type { IconDefinition, IconName, IconPrefix } from '@fortawesome/fontawesome-svg-core';
+import type { IconDefinition } from '@/js/icons';
 
 export default {
-  prefix: 'waypoint' as IconPrefix,
-  iconName: 'waterpoint' as IconName,
+  prefix: 'waypoint',
+  iconName: 'waterpoint',
   icon: [
     14,
     14,

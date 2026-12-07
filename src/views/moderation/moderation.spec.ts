@@ -1320,9 +1320,13 @@ describe('ExternalLinks', () => {
     expect(await detailOf({ error: 'login', http_status: 401 })).toBe('Password required');
     expect(await detailOf({ error: 'local_file' })).toBe('A file of a computer, not a web page');
     expect(await detailOf({ error: 'malformed' })).toBe('Malformed address');
+    expect(await detailOf({ status: 'suspect', error: 'title_changed' })).toBe('Title changed completely');
+    expect(await detailOf({ status: 'suspect', error: 'spam_title' })).toBe('Spam word in the title');
     expect(items[1]!.text()).toContain('→ http://dead.example/');
     expect(items[2]!.text()).toContain('Domain for sale');
-    expect(items[3]!.text().replace(/\s+/g, ' ')).toContain('Title then: « Topo du Vercors » now: « Best casino »');
+    expect(items[3]!.text().replace(/\s+/g, ' ')).toContain(
+      'Title at the first check: « Topo du Vercors » Title now: « Best casino »'
+    );
     // a route: the title of its main waypoint before its title; the documents not shown are counted
     expect(items[3]!.find('.documents a').text()).toBe('Mont Blanc : Face nord');
     expect(items[3]!.text()).toContain('and others: 24');
@@ -1336,7 +1340,7 @@ describe('ExternalLinks', () => {
       'Dead 2',
       'Failing 0',
       'Domain for sale 1',
-      'Changed page 1',
+      'Suspect page 1',
       'Redirected to another site 0',
     ]);
     expect(wrapper.text()).toContain('Found: 4');
@@ -1362,7 +1366,7 @@ describe('ExternalLinks', () => {
     await wrapper.find('.host-name').trigger('click');
     expect(api.getExternalLinks.mock.lastCall![2].host).toBe('dead.example');
     await flushPromises();
-    await wrapper.find('.reviewed-filter').setValue(true);
+    await wrapper.find('.view-reviewed').trigger('click');
     expect(api.getExternalLinks.mock.lastCall![2].reviewed).toBe(true);
     await flushPromises();
     await wrapper.find('.host-clear').trigger('click');
@@ -1396,6 +1400,40 @@ describe('ExternalLinks', () => {
     expect(doc.findAll('.tag.is-light:not(.field-tag)')).toHaveLength(0);
   });
 
+  it('shows how the texts write a link: its labels, an image, the address alone', async () => {
+    api.getExternalLinks.mockReturnValue(
+      answer({
+        total: 1,
+        counts: COUNTS,
+        links: [
+          externalLink('https://topo.example/', {
+            documents: [
+              {
+                document_id: 37,
+                document_type: 'r',
+                title: 'Voie',
+                title_prefix: null,
+                langs: ['fr', 'it'],
+                labels: ['', 'le topo'],
+                bare: true,
+              },
+              { document_id: 38, document_type: 'r', title: 'Autre', title_prefix: null, langs: ['fr'] },
+            ],
+          }),
+        ],
+      })
+    );
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    const [doc, older] = wrapper.findAll('.documents li');
+    expect(doc!.findAll('.link-label').map((label) => label.text())).toEqual(['«\u00a0le topo\u00a0»']);
+    expect(doc!.find('.image-tag').text()).toBe('Image');
+    expect(doc!.find('.bare-tag').text()).toBe('Bare address');
+    // an older API: nothing said
+    expect(older!.find('.link-label').exists()).toBe(false);
+    expect(older!.find('.bare-tag').exists()).toBe(false);
+  });
+
   it('lists the new links, when and by whom they were added, and drops one once reviewed', async () => {
     api.getExternalLinks.mockReturnValue(
       answer({
@@ -1426,9 +1464,9 @@ describe('ExternalLinks', () => {
     api.reviewExternalLink.mockReturnValue(answer({ url: 'http://shop.example/topo', review: 'genuine' }));
     const wrapper = mount(ExternalLinks, { global: global() });
     await flushPromises();
-    expect(wrapper.find('.new-filter').text().replace(/\s+/g, ' ')).toBe('New links 1');
+    expect(wrapper.find('.view-new').text().replace(/\s+/g, ' ')).toBe('New links 1');
 
-    await wrapper.find('.new-filter').trigger('click');
+    await wrapper.find('.view-new').trigger('click');
     expect(api.getExternalLinks.mock.lastCall![2]).toMatchObject({ newLinks: true, hand: false });
     await flushPromises();
     // no status filters meanwhile, whatever their status
@@ -1444,7 +1482,7 @@ describe('ExternalLinks', () => {
     expect(wrapper.findAll('.external-link-item')).toHaveLength(0);
 
     // the two special lists exclude each other
-    await wrapper.find('.hand-filter').trigger('click');
+    await wrapper.find('.view-hand').trigger('click');
     expect(api.getExternalLinks.mock.lastCall![2]).toMatchObject({ newLinks: false, hand: true });
   });
 
@@ -1477,9 +1515,9 @@ describe('ExternalLinks', () => {
     api.reviewExternalLink.mockReturnValue(answer({ url: 'http://gallica.example/1', review: 'gone' }));
     const wrapper = mount(ExternalLinks, { global: global() });
     await flushPromises();
-    expect(wrapper.find('.hand-filter').text().replace(/\s+/g, ' ')).toBe('To check by hand 2');
+    expect(wrapper.find('.view-hand').text().replace(/\s+/g, ' ')).toBe('To check by hand 2');
 
-    await wrapper.find('.hand-filter').trigger('click');
+    await wrapper.find('.view-hand').trigger('click');
     expect(api.getExternalLinks.mock.lastCall![2].hand).toBe(true);
     await flushPromises();
     // no status filters meanwhile
@@ -1597,13 +1635,14 @@ describe('ExternalLinks', () => {
     const wrapper = mount(ExternalLinks, { global: global() });
     await flushPromises();
     const filter = (label: string) => wrapper.findAll('.status-filter').find((f) => f.text().startsWith(label))!;
-    // selected: solid, with a check; the others light
-    expect(filter('Dead').classes()).toEqual(expect.arrayContaining(['is-danger']));
-    expect(filter('Dead').classes()).not.toContain('is-light');
-    expect(filter('Moved').classes()).toEqual(expect.arrayContaining(['is-info', 'is-light']));
-    expect(filter('OK').classes()).toEqual(expect.arrayContaining(['is-success', 'is-light']));
+    // selected: solid in its color, with a check; the others plain, a dot of their color
+    expect(filter('Dead').classes()).toContain('is-danger');
+    expect(filter('Dead').find('.status-dot').exists()).toBe(false);
+    expect(filter('Moved').classes()).toEqual(['button', 'status-filter', 'is-unselected']);
+    expect(filter('Moved').find('.status-dot').classes()).toContain('has-text-info');
+    expect(filter('OK').find('.status-dot').classes()).toContain('has-text-success');
     expect(filter('Failing').classes()).toContain('is-warning');
-    expect(filter('Not checkable').classes()).not.toContain('is-light');
+    expect(filter('Not checkable').find('.status-dot').classes()).toContain('has-text-grey-light');
     await filter('Not checkable').trigger('click');
     expect(filter('Not checkable').classes()).toContain('is-dark');
 
@@ -1624,8 +1663,7 @@ describe('ExternalLinks', () => {
     await flushPromises();
     await wrapper.find('.review-genuine').trigger('click');
     // the list loaded again before the review is stored: new rows
-    await wrapper.find('.reviewed-filter').setValue(false);
-    await wrapper.find('.reviewed-filter').trigger('change');
+    await wrapper.find('form[role="search"]').trigger('submit');
     await flushPromises();
     stored({ data: { url: 'http://dead.example/a', review: 'genuine' } });
     await flushPromises();
@@ -1707,7 +1745,7 @@ describe('ExternalLinks', () => {
         links: [{ ...link, last_checked_at: new Date(Date.now() + 1000).toISOString() }],
       })
     );
-    await wrapper.find('.reviewed-filter').setValue(true);
+    await wrapper.find('.view-reviewed').trigger('click');
     await flushPromises();
     expect(wrapper.find('.recheck').attributes('disabled')).toBeUndefined();
     expect(wrapper.text()).not.toContain('to be checked again');
@@ -1726,7 +1764,7 @@ describe('ExternalLinks', () => {
     api.getExternalLinks.mockReturnValueOnce(
       answer({ total: 1, counts: COUNTS, links: [{ ...link, last_checked_at: '2020-01-02T00:00:00+00:00' }] })
     );
-    await wrapper.find('.reviewed-filter').setValue(true);
+    await wrapper.find('.view-reviewed').trigger('click');
     await flushPromises();
     expect(wrapper.find('.recheck').attributes('disabled')).toBeUndefined();
   });
@@ -1738,12 +1776,195 @@ describe('ExternalLinks', () => {
       answer({ total: 1, counts: COUNTS, links: [externalLink('http://new.example/')] })
     );
     const wrapper = mount(ExternalLinks, { global: global() });
-    await wrapper.find('.reviewed-filter').setValue(true);
+    await wrapper.find('.view-reviewed').trigger('click');
     await flushPromises();
     resolveFirst({ data: { total: 9, counts: COUNTS, links: [externalLink('http://old.example/')] } });
     await flushPromises();
     expect(wrapper.findAll('.external-link-item .url a').map((a) => a.text())).toEqual(['http://new.example/']);
     expect(wrapper.text()).toContain('Found: 1');
+  });
+
+  it('shows the lists as tabs and says what the list shows', async () => {
+    api.getExternalLinks.mockReturnValue(
+      answer({ total: 1, counts: COUNTS, links: [externalLink('http://dead.example/a')] })
+    );
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    const summary = () => wrapper.find('.list-summary').text().replace(/\s+/g, ' ');
+
+    expect(wrapper.find('.link-views .is-active').text()).toBe('To review');
+    expect(wrapper.find('.view-hint').text()).toContain('the reviewed ones still to act on');
+    expect(summary()).toBe('To review · the statuses to look at — Found: 1');
+
+    // a status more: listed by name
+    await wrapper.findAll('.status-filter')[6]!.trigger('click');
+    await flushPromises();
+    expect(summary()).toContain(
+      'Not the right page (by hand), Dead, Failing, Domain for sale, Suspect page, Redirected to another site, Moved'
+    );
+    await wrapper.find('.statuses-all').trigger('click');
+    expect(api.getExternalLinks.mock.lastCall![2].statuses).toHaveLength(10);
+    await flushPromises();
+    expect(summary()).toContain('all statuses');
+    await wrapper.find('.statuses-default').trigger('click');
+    expect(api.getExternalLinks.mock.lastCall![2].statuses).toEqual([
+      'gone',
+      'dead',
+      'failing',
+      'parked',
+      'suspect',
+      'offsite',
+    ]);
+    await flushPromises();
+
+    // a search: shown, undone in one click
+    await wrapper.find('.link-search').setValue('topo');
+    await wrapper.find('form[role="search"]').trigger('submit');
+    await flushPromises();
+    expect(summary()).toContain('« topo »');
+    await wrapper.find('.search-clear').trigger('click');
+    expect(api.getExternalLinks.mock.lastCall![2].q).toBeUndefined();
+    expect((wrapper.find('.link-search').element as HTMLInputElement).value).toBe('');
+    await flushPromises();
+
+    // the reviewed links: statuses kept; the new links: no statuses
+    await wrapper.find('.view-reviewed').trigger('click');
+    expect(api.getExternalLinks.mock.lastCall![2]).toMatchObject({ reviewed: true, hand: false, newLinks: false });
+    await flushPromises();
+    expect(wrapper.find('.link-views .is-active').text()).toBe('Reviewed');
+    expect(summary()).toContain('Reviewed · the statuses to look at');
+    await wrapper.find('.view-new').trigger('click');
+    expect(api.getExternalLinks.mock.lastCall![2]).toMatchObject({ reviewed: false, newLinks: true });
+    await flushPromises();
+    expect(wrapper.find('.status-filters').exists()).toBe(false);
+    expect(summary()).toBe('New links — Found: 1');
+  });
+
+  it('tags the new links and keeps a reviewed link that moved, its titles before and after', async () => {
+    api.getExternalLinks.mockReturnValue(
+      answer({
+        total: 2,
+        counts: COUNTS,
+        links: [
+          externalLink('http://27crag.example/a', {
+            status: 'offsite',
+            error: null,
+            http_status: 200,
+            failures: 0,
+            final_url: 'https://thetopo.example/a',
+            permanent: true,
+            replaceable: true,
+            first_title: '27 Crags - Rocher',
+            last_title: 'theTopo - Rocher',
+          }),
+          externalLink('http://shop.example/', { status: 'ok', error: null, http_status: 200, new: true }),
+        ],
+      })
+    );
+    api.reviewExternalLink.mockReturnValue(answer({ url: 'http://27crag.example/a', review: 'genuine' }));
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    const items = () => wrapper.findAll('.external-link-item');
+
+    expect(items()[0]!.find('.new-tag').exists()).toBe(false);
+    expect(items()[1]!.find('.new-tag').text()).toBe('New');
+    // the title of reference and the one now, whatever the status
+    expect(items()[0]!.find('.title-change').text().replace(/\s+/g, ' ')).toBe(
+      'Title at the first check: « 27 Crags - Rocher » Title now: « theTopo - Rocher »'
+    );
+
+    // reviewed genuine: still to do, its new address to use; the title now is the one of reference (as the API)
+    await items()[0]!.find('.review-genuine').trigger('click');
+    await flushPromises();
+    expect(items()).toHaveLength(2);
+    expect(items()[0]!.find('.new-address-tag').text()).toBe('New address to use');
+    expect(items()[0]!.find('.replace').exists()).toBe(true);
+    expect(items()[0]!.find('.title-change').exists()).toBe(false);
+    expect(items()[0]!.text()).toContain('Title: « theTopo - Rocher »');
+
+    // a new link reviewed: not new any more
+    api.reviewExternalLink.mockReturnValue(answer({ url: 'http://shop.example/', review: 'genuine' }));
+    await items()[1]!.find('.review-genuine').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('.new-tag').exists()).toBe(false);
+  });
+
+  it('takes as reference the title seen at the review, not one loaded meanwhile', async () => {
+    // dead: still listed once reviewed
+    const link = externalLink('http://topo.example/', {
+      first_title: 'Topo',
+      last_title: 'Topo 2025',
+    });
+    api.getExternalLinks.mockReturnValueOnce(answer({ total: 1, counts: COUNTS, links: [link] }));
+    let stored: (value: unknown) => void = () => undefined;
+    api.reviewExternalLink.mockReturnValue(new ApiData(new Promise((resolve) => (stored = resolve)) as never));
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    await wrapper.find('.review-genuine').trigger('click');
+    // loaded again before the review is stored: a newer title
+    api.getExternalLinks.mockReturnValue(
+      answer({ total: 1, counts: COUNTS, links: [{ ...link, last_title: 'Topo 2026' }] })
+    );
+    await wrapper.find('form[role="search"]').trigger('submit');
+    await flushPromises();
+    stored({ data: { url: link.url, review: 'genuine' } });
+    await flushPromises();
+    expect(wrapper.find('.title-change').text().replace(/\s+/g, ' ')).toMatch(
+      /^Title when reviewed \(date:.+\): « Topo 2025 » Title now: « Topo 2026 »$/
+    );
+  });
+
+  it('says when the title of reference was taken: at a review', async () => {
+    api.getExternalLinks.mockReturnValue(
+      answer({
+        total: 1,
+        counts: COUNTS,
+        links: [
+          externalLink('http://topo.example/', {
+            status: 'ok',
+            error: null,
+            http_status: 200,
+            review: 'genuine',
+            reviewed_at: '2026-11-01T10:00:00+00:00',
+            first_title: 'Topo du Vercors',
+            last_title: 'Topo du Vercors - 2026',
+          }),
+        ],
+      })
+    );
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    expect(wrapper.find('.title-change').text().replace(/\s+/g, ' ')).toBe(
+      'Title when reviewed (date:2026-11-01T10:00:00+00:00): « Topo du Vercors » Title now: « Topo du Vercors - 2026 »'
+    );
+  });
+
+  it('moves between the lists with the arrow keys, as tabs', async () => {
+    api.getExternalLinks.mockReturnValue(answer({ total: 0, counts: COUNTS, links: [] }));
+    const wrapper = mount(ExternalLinks, { global: global(), attachTo: document.body });
+    await flushPromises();
+    const tabs = () => wrapper.findAll('[role="tab"]');
+    expect(wrapper.find('[role="tablist"]').exists()).toBe(true);
+    expect(tabs().map((tab) => [tab.attributes('aria-selected'), tab.attributes('tabindex')])).toEqual([
+      ['true', '0'],
+      ['false', '-1'],
+      ['false', '-1'],
+      ['false', '-1'],
+    ]);
+    expect(wrapper.find('[role="tabpanel"]').attributes('aria-labelledby')).toBe('external-links-tab-review');
+
+    await wrapper.find('[role="tablist"]').trigger('keydown', { key: 'ArrowRight' });
+    await flushPromises();
+    expect(api.getExternalLinks.mock.lastCall![2].reviewed).toBe(true);
+    expect(document.activeElement?.id).toBe('external-links-tab-reviewed');
+    await wrapper.find('[role="tablist"]').trigger('keydown', { key: 'ArrowLeft' });
+    await wrapper.find('[role="tablist"]').trigger('keydown', { key: 'ArrowLeft' });
+    await flushPromises();
+    expect(api.getExternalLinks.mock.lastCall![2].hand).toBe(true);
+    await wrapper.find('[role="tablist"]').trigger('keydown', { key: 'Home' });
+    await flushPromises();
+    expect(wrapper.find('[role="tabpanel"]').attributes('aria-labelledby')).toBe('external-links-tab-review');
+    wrapper.unmount();
   });
 
   it('filters by site with a button (keyboard)', async () => {
