@@ -8,6 +8,8 @@
     :aria-label="$gettext('Edit the geometry')"
     @click.stop
     @dblclick.stop
+    @mouseover="onMouseOver"
+    @mouseout="label = null"
   >
     <div class="ol-control map-edit-rail">
       <button
@@ -15,7 +17,7 @@
         type="button"
         :class="{ 'is-active': state.drawing }"
         :aria-pressed="state.drawing"
-        :title="titles.draw"
+        :aria-label="titles.draw"
         @click="$emit('action', 'draw')"
       >
         <fa-icon icon="pen" />
@@ -25,35 +27,35 @@
         type="button"
         :class="{ 'is-active': state.rectangle }"
         :aria-pressed="state.rectangle"
-        :title="titles.rectangle"
+        :aria-label="titles.rectangle"
         @click="$emit('action', 'rectangle')"
       >
         <span class="map-edit-text">⬚</span>
       </button>
-      <button type="button" :disabled="!state.canUndo" :title="titles.undo" @click="$emit('action', 'undo')">
+      <button type="button" :disabled="!state.canUndo" :aria-label="titles.undo" @click="$emit('action', 'undo')">
         <fa-icon icon="undo-alt" />
       </button>
-      <button type="button" :disabled="!state.canRedo" :title="titles.redo" @click="$emit('action', 'redo')">
+      <button type="button" :disabled="!state.canRedo" :aria-label="titles.redo" @click="$emit('action', 'redo')">
         <fa-icon icon="redo-alt" />
       </button>
       <button
         type="button"
         :class="{ 'is-active': more }"
         :aria-expanded="more"
-        :title="titles.more"
+        :aria-label="titles.more"
         @click="more = !more"
       >
         <fa-icon icon="ellipsis-vertical" />
       </button>
       <template v-if="more">
-        <button v-if="linesEditable" type="button" :title="titles.newLine" @click="$emit('action', 'new-line')">
+        <button v-if="linesEditable" type="button" :aria-label="titles.newLine" @click="$emit('action', 'new-line')">
           <fa-icon icon="plus" />
         </button>
         <button
           v-if="linesEditable"
           type="button"
           :disabled="!state.lines"
-          :title="selectionTitle(titles.simplify)"
+          :aria-label="selectionTitle(titles.simplify)"
           @click="$emit('action', 'simplify')"
         >
           <span class="map-edit-text">≈</span>
@@ -62,7 +64,7 @@
           v-if="linesEditable"
           type="button"
           :disabled="!state.lines"
-          :title="selectionTitle(titles.densify)"
+          :aria-label="selectionTitle(titles.densify)"
           @click="$emit('action', 'densify')"
         >
           <fa-icon :icon="['miscs', 'densify']" />
@@ -71,7 +73,7 @@
           v-if="linesEditable && !state.closed"
           type="button"
           :disabled="!state.canMerge"
-          :title="titles.merge"
+          :aria-label="titles.merge"
           @click="$emit('action', 'merge')"
         >
           <fa-icon icon="object-group" />
@@ -79,7 +81,7 @@
         <button
           v-if="state.hasTimes"
           type="button"
-          :title="titles.removeTimes"
+          :aria-label="titles.removeTimes"
           @click="$emit('action', 'remove-times')"
         >
           <fa-icon icon="fa-regular fa-clock" />
@@ -88,15 +90,15 @@
           type="button"
           :class="{ 'is-active': state.touch }"
           :aria-pressed="state.touch"
-          :title="titles.touch"
+          :aria-label="titles.touch"
           @click="$emit('action', 'touch')"
         >
           <fa-icon icon="mobile-screen" />
         </button>
-        <button v-if="resettable" type="button" :title="titles.reset" @click="$emit('action', 'reset')">
+        <button v-if="resettable" type="button" :aria-label="titles.reset" @click="$emit('action', 'reset')">
           <fa-icon icon="rotate" />
         </button>
-        <button type="button" :disabled="state.empty" :title="titles.clear" @click="$emit('action', 'clear')">
+        <button type="button" :disabled="state.empty" :aria-label="titles.clear" @click="$emit('action', 'clear')">
           <fa-icon icon="broom" />
         </button>
       </template>
@@ -104,23 +106,23 @@
         type="button"
         :class="{ 'is-active': help }"
         :aria-expanded="help"
-        :title="titles.help"
+        :aria-label="titles.help"
         @click="help = !help"
       >
         <fa-icon icon="question-circle" />
       </button>
-      <button v-if="closable" type="button" class="is-done" :title="titles.done" @click="$emit('action', 'done')">
+      <button v-if="closable" type="button" class="is-done" :aria-label="titles.done" @click="$emit('action', 'done')">
         <fa-icon icon="check" />
       </button>
     </div>
 
-    <!-- the selection: what it is, and what can be done with it -->
-    <div v-if="state.selection" class="ol-control map-edit-selection" role="status">
+    <!-- the selection: what it is, and what can be done with it; without one, the figures of the whole track -->
+    <div v-if="state.selection || state.totals.count" class="ol-control map-edit-selection" role="status">
       <span class="map-edit-selection-text">{{ selectionText }}</span>
       <button
         v-if="state.selection === 'span'"
         type="button"
-        :title="$gettext('Simplify the selection')"
+        :aria-label="$gettext('Simplify the selection')"
         @click="$emit('action', 'simplify')"
       >
         <span class="map-edit-text">≈</span>
@@ -128,7 +130,7 @@
       <button
         v-if="state.selection === 'span'"
         type="button"
-        :title="$gettext('Densify the selection')"
+        :aria-label="$gettext('Densify the selection')"
         @click="$emit('action', 'densify')"
       >
         <fa-icon :icon="['miscs', 'densify']" />
@@ -136,21 +138,22 @@
       <button
         v-if="state.canSplit"
         type="button"
-        :title="state.selection === 'span' ? titles.splitSpan : titles.split"
+        :aria-label="state.selection === 'span' ? titles.splitSpan : titles.split"
         @click="$emit('action', 'split')"
       >
         <fa-icon icon="scissors" />
       </button>
       <button
+        v-if="state.selection"
         type="button"
-        :title="`${deleteTitle($gettext, state.selectionCount)} (${EDIT_KEYS.delete})`"
+        :aria-label="`${deleteTitle($gettext, state.selectionCount)} (${EDIT_KEYS.delete})`"
         @click="$emit('action', 'delete')"
       >
         <fa-icon icon="trash" />
       </button>
     </div>
 
-    <div v-if="hint" class="map-edit-hint" role="status">{{ hint }}</div>
+    <div v-if="label || hint" class="map-edit-hint" role="status">{{ label || hint }}</div>
 
     <map-edit-help
       v-if="help"
@@ -173,7 +176,7 @@ import { deleteTitle, EDIT_KEYS, editButtons, editHints } from './map-edit-texts
 import type { TrackEditorState } from './track-editor';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
-import { formatDistance } from '@/js/length-format';
+import { formatDistance, formatNumber } from '@/js/length-format';
 
 export type MapEditAction =
   | 'draw'
@@ -234,11 +237,24 @@ const selectionTitle = (title: string) =>
   props.state.selection === 'span' ? `${title} (${$gettext('the selection')})` : title;
 
 const selectionText = computed(() => {
-  const { selection, selectionCount, selectionLength } = props.state;
+  const { selection, selectionCount, selectionLength, totals } = props.state;
+  if (!selection) {
+    const figures = [`${totals.count} ${$gettext('points')}`, formatDistance(totals.length, $language.current)];
+    if (totals.up || totals.down) {
+      figures.push(`D+ ${formatNumber(totals.up)} m`, `D- ${formatNumber(totals.down)} m`);
+    }
+    return figures.join(' · ');
+  }
   if (selection === 'point') return $gettext('The point of the document');
   if (selection === 'vertex' || selectionCount === 1) return $gettext('1 point');
   return `${selectionCount} ${$gettext('points')} · ${formatDistance(selectionLength, $language.current)}`;
 });
+
+// the label of a button under the mouse, at once in the place of the hint (a title would take seconds to show)
+const label = ref<string | null>(null);
+function onMouseOver(event: MouseEvent) {
+  label.value = (event.target as Element).closest('button')?.getAttribute('aria-label') ?? null;
+}
 
 // what a click (or a tap) does where the pointer is
 const hint = computed(() => {
@@ -306,11 +322,16 @@ const hint = computed(() => {
   gap: 2px;
   padding: 2px 2px 2px 0.6em;
   white-space: nowrap;
+  /* readable on any map, as the hint */
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--c2c-text);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
 }
 
 .map-edit-selection-text {
   margin-right: 0.4em;
   font-size: 0.85em;
+  font-weight: bold;
 }
 
 .map-edit-hint {

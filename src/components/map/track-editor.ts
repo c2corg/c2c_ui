@@ -27,6 +27,7 @@ import {
   deleteSpan,
   deleteVertices,
   densify,
+  lineTotals,
   densifiedLength,
   type EditGeometry,
   EMPTY_GEOMETRY,
@@ -77,6 +78,8 @@ export type TrackEditorState = {
   /** The positions selected, and their length (m) */
   selectionCount: number;
   selectionLength: number;
+  /** The figures of all the lines, shown without a selection */
+  totals: ReturnType<typeof lineTotals>;
   canSplit: boolean;
   canMerge: boolean;
   hasTimes: boolean;
@@ -300,6 +303,7 @@ export class TrackEditor {
       selection: this.selection?.kind ?? null,
       selectionCount: span ? span.end - span.start + 1 : this.selection ? 1 : 0,
       selectionLength: span ? spanLength(this.geometry, span) : 0,
+      totals: this.totals(),
       canSplit: !!span && !!split(this.geometry, span),
       canMerge: !closed && this.geometry.lines.filter((line) => line.length).length > 1,
       hasTimes: hasTimes(this.geometry),
@@ -608,6 +612,15 @@ export class TrackEditor {
     this.inserting = inserting && !!selection;
     this.render();
     this.emitState();
+  }
+
+  // computed again only when the geometry changed (the state is emitted as the mouse moves)
+  private totalsCache: { geometry: EditGeometry; totals: ReturnType<typeof lineTotals> } | null = null;
+  private totals() {
+    if (this.totalsCache?.geometry !== this.geometry) {
+      this.totalsCache = { geometry: this.geometry, totals: lineTotals(this.geometry) };
+    }
+    return this.totalsCache.totals;
   }
 
   private selectedSpan(): Span | null {

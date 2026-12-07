@@ -29,7 +29,7 @@
         @overlay-tracks="overlayTracks = $event"
         @zoom="zoom = $event"
       />
-      <div v-if="hint" class="map-hint" role="status">{{ hint }}</div>
+      <div v-if="hint" class="map-hint" :class="{ 'is-bottom': editing }" role="status">{{ hint }}</div>
       <!-- a GPS file dragged over the page -->
       <div v-if="dragging" class="map-drop-zone">
         <span>{{ $gettext('Drop your GPS files here: they stay in this browser') }}</span>
@@ -372,5 +372,11 @@ const hint = computed(() => {
   white-space: nowrap;
   /* the map stays usable under it */
   pointer-events: none;
+
+  /* the selection of the editor is at the top */
+  &.is-bottom {
+    top: auto;
+    bottom: 0.5rem;
+  }
 }
 </style>

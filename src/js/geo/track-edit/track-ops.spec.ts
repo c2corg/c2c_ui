@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  lineTotals,
   addLine,
   deleteSpan,
   deleteVertices,
@@ -595,5 +596,30 @@ describe('what is under the pointer', () => {
     expect(spanInRectangle(lines, [0.5, 44, 3.5, 47], project)).toEqual({ line: 1, start: 1, end: 3 });
     expect(spanInRectangle(lines, [3.5, 44, 0.5, 47], project)).toEqual({ line: 1, start: 1, end: 3 });
     expect(spanInRectangle(lines, [100, 100, 101, 101], project)).toBeNull();
+  });
+});
+
+describe('lineTotals', () => {
+  it('counts the positions, the length, and the climbs and descents of all the lines, without the noise', () => {
+    const geometry = {
+      point: null,
+      lines: [
+        [
+          [6, 45, 1000, NaN],
+          [6.01, 45, 1200, NaN],
+          [6.02, 45, 1100, NaN],
+          [6.03, 45, 1105, NaN],
+        ],
+        [
+          [7, 45, NaN, NaN],
+          [7.01, 45, NaN, NaN],
+        ],
+      ],
+    };
+
+    const totals = lineTotals(geometry);
+
+    expect(totals).toMatchObject({ count: 6, up: 200, down: 100 });
+    expect(totals.length).toBeCloseTo(4 * 787, -1);
   });
 });

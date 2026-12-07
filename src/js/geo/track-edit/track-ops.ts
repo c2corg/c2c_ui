@@ -8,6 +8,7 @@
 // area), without their closing position.
 
 import { distance } from '../geometry';
+import { ELEVATION_THRESHOLD, elevationTurningPoints } from '../track-statistics';
 
 export type Position = number[];
 export type Line = Position[];
@@ -176,6 +177,28 @@ export function spanLength(geometry: EditGeometry, { line, start, end }: Span): 
   let length = 0;
   for (let i = start + 1; i <= end && i < positions.length; i++) length += distance(positions[i - 1], positions[i]);
   return length;
+}
+
+/**
+ * The figures of all the lines: positions, length (m), and the climbs and descents (m) as the track statistics count
+ * them
+ */
+export function lineTotals(geometry: EditGeometry) {
+  const totals = { count: 0, length: 0, up: 0, down: 0 };
+  for (const [line, positions] of geometry.lines.entries()) {
+    totals.count += positions.length;
+    if (positions.length) totals.length += spanLength(geometry, { line, start: 0, end: positions.length - 1 });
+    const elevations = positions.map((position) => (Number.isFinite(position[2]) ? position[2] : null));
+    const turns = elevationTurningPoints(elevations);
+    for (let k = 1; k < turns.length; k++) {
+      const dh = elevations[turns[k]]! - elevations[turns[k - 1]]!;
+      // the noise at the end of a line is neither a climb nor a descent
+      if (Math.abs(dh) < ELEVATION_THRESHOLD) continue;
+      if (dh > 0) totals.up += dh;
+      else totals.down -= dh;
+    }
+  }
+  return totals;
 }
 
 // --- changes ---
