@@ -53,6 +53,15 @@ describe('DocumentField', () => {
     expect(wrapper.find('a').attributes('href')).toBe(href);
   });
 
+  it('credits the link only when the API knows it fine', () => {
+    const field = { name: 'url', type: 'url' } as never;
+    const rel = (document: Record<string, unknown>) =>
+      mount(DocumentField, { props: { document, field } }).find('a').attributes('rel');
+    expect(rel({ url: 'https://refuge.example/' })).toBe('nofollow ugc');
+    expect(rel({ url: 'https://refuge.example/', url_credited: false })).toBe('nofollow ugc');
+    expect(rel({ url: 'https://refuge.example/', url_credited: true })).toBeUndefined();
+  });
+
   it.each(['javascript:alert(1)', 'data:text/html,x', 'someone@example.org', 'in renovation', '[a](https://x.org)'])(
     'shows %j as text, without link',
     (url) => {

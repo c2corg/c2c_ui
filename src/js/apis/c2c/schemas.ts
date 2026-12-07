@@ -803,6 +803,8 @@ const externalLinkDocument = z.object({
   title: z.nullable(z.string()),
   title_prefix: z.nullish(z.string()),
   langs: z.array(z.string()),
+  // the address fields holding it: 'url' (the site of a hut, of a book...; optional: older API)
+  fields: z.nullish(z.array(z.string())),
   // when and by whom the link was last added to the document (null: before it was recorded; optional: older API)
   added_at: z.nullish(z.string()),
   added_by: z.nullish(deletedDocumentUser),
@@ -864,7 +866,8 @@ export const externalLinkReplace = z.object({
   url: z.string(),
   new_url: z.string(),
   documents: z.array(z.number()),
-  skipped: z.array(z.object({ document_id: z.number(), lang: z.string() })),
+  // a text (lang), or an address field (field: 'url', the site of a hut...)
+  skipped: z.array(z.object({ document_id: z.number(), lang: z.nullish(z.string()), field: z.nullish(z.string()) })),
 });
 
 // GET /images/duplicates: the sets of images with the same file (size, dimensions, EXIF date), the last uploaded
