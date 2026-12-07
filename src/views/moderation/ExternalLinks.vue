@@ -304,6 +304,17 @@
                 <span v-for="field of doc.fields ?? []" :key="field" class="tag is-info is-light ml-1 field-tag">{{
                   $gettext('Website')
                 }}</span>
+                <!-- how the texts write the link: its labels, an image, the address alone -->
+                <template v-for="label of doc.labels ?? []" :key="label">
+                  <span v-if="label" class="is-size-7 ml-1 link-label">«&nbsp;{{ label }}&nbsp;»</span>
+                  <span v-else class="tag is-light ml-1 image-tag">{{ $gettext('Image') }}</span>
+                </template>
+                <span
+                  v-if="doc.bare"
+                  class="tag is-light ml-1 bare-tag"
+                  :title="$gettext('The address is written alone in the text, with no label')"
+                  >{{ $gettext('Bare address') }}</span
+                >
                 <span v-if="doc.added_at" class="is-size-7 has-text-grey ml-1 added">
                   {{ $gettext('added') }} {{ $dateUtils.toLocalizedString(doc.added_at, 'll') }}
                   <template v-if="doc.added_by">
@@ -942,6 +953,11 @@ function recheck(link: ExternalLink) {
 
 .documents {
   list-style: none;
+}
+
+/* a label as long as the text writes it */
+.link-label {
+  overflow-wrap: anywhere;
 }
 
 .host-header {
