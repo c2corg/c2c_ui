@@ -19,6 +19,7 @@ import {
   Marker,
 } from 'maplibre-gl';
 
+import type { MapEditAction } from './MapEditToolbar.vue';
 import './track-editor.css';
 
 import {
@@ -417,6 +418,27 @@ export class TrackEditor {
     const geometry = { ...EMPTY_GEOMETRY, ...(this.geometry.polygons ? { polygons: [] } : {}) };
     this.change(this.options.pointEditable ? geometry : { ...geometry, point: this.geometry.point }, null);
     this.setDrawing(true);
+  }
+
+  /** A button of the toolbar (MapEditToolbar.vue); the reset and the end of the edition are the page's */
+  apply(action: Exclude<MapEditAction, 'reset' | 'done'>) {
+    const actions: Record<typeof action, () => void> = {
+      draw: () => this.setDrawing(!this.drawing),
+      rectangle: () => this.setRectangleMode(!this.rectangle),
+      touch: () => this.setTouchMode(!this.touch),
+      undo: () => this.undo(),
+      redo: () => this.redo(),
+      'new-line': () => this.newLine(),
+      simplify: () => this.simplifySelection(),
+      densify: () => this.densifySelection(),
+      merge: () => this.mergeLines(),
+      'remove-times': () => this.removeTimes(),
+      clear: () => this.clear(),
+      insert: () => this.toggleInserting(),
+      split: () => this.splitSelection(),
+      delete: () => this.deleteSelection(),
+    };
+    actions[action]();
   }
 
   select(selection: Selection) {
