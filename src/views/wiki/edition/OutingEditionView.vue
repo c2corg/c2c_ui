@@ -201,32 +201,37 @@
           />
           <form-field class="is-12" :document="document" :field="fields.avalanche_signs" />
           <form-field class="is-12" :document="document" :field="fields.avalanches" />
-          <div v-if="seracSuggested" class="column is-12">
-            <p class="help is-size-6">
-              <router-link :to="{ name: 'xreport-add', params: { lang: $language.current } }" target="_blank">
-                {{ $filters.uppercaseFirstLetter($gettext('add an incident/accident report')) }}
-              </router-link>
-              <span v-translate> in the </span>
-              <router-link :to="{ name: 'serac' }" target="_blank" v-translate>SERAC database</router-link
-              ><span v-translate>, where incidents and accidents are shared so that everyone can learn from them.</span>
-            </p>
-          </div>
-          <div v-if="dataAvalancheLinks" class="column is-12">
-            <p class="help is-size-6">
-              <a :href="dataAvalancheLinks.report" target="_blank" rel="noopener noreferrer" v-translate
-                >Add an avalanche report</a
-              >
-              <span v-translate> on </span>
-              <a
-                :href="dataAvalancheLinks.home"
-                class="external-link"
-                target="_blank"
-                rel="noopener noreferrer"
-                v-translate
-              >
-                data-avalanche.org </a
-              ><span v-translate>, an association dedicated to improving and sharing knowledge about avalanches.</span>
-            </p>
+          <div v-if="seracSuggested || dataAvalancheLinks" class="column is-12 avalanche-suggestions">
+            <p class="help is-size-6" v-translate>In addition to your outing report, you can:</p>
+            <ul class="help is-size-6">
+              <li v-if="seracSuggested">
+                <router-link :to="{ name: 'xreport-add', params: { lang: $language.current } }" target="_blank">
+                  {{ $filters.uppercaseFirstLetter($gettext('add an incident/accident report')) }}
+                </router-link>
+                <span v-translate> in the </span>
+                <router-link :to="{ name: 'serac' }" target="_blank" v-translate>SERAC database</router-link
+                ><span v-translate
+                  >, where incidents and accidents are shared so that everyone can learn from them.</span
+                >
+              </li>
+              <li v-if="dataAvalancheLinks">
+                <a :href="dataAvalancheLinks.report" target="_blank" rel="noopener noreferrer" v-translate
+                  >Add an avalanche report</a
+                >
+                <span v-translate> on </span>
+                <a
+                  :href="dataAvalancheLinks.home"
+                  class="external-link"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  v-translate
+                >
+                  data-avalanche.org </a
+                ><span v-translate
+                  >, an association dedicated to improving and sharing knowledge about avalanches.</span
+                >
+              </li>
+            </ul>
           </div>
         </div>
       </form-section>
@@ -757,5 +762,16 @@ watch(
 <style scoped>
 .keep-on-phone {
   margin: 1.5rem 0 0.5rem;
+}
+
+.avalanche-suggestions li {
+  margin-left: 1.25em;
+  list-style: disc outside;
+}
+
+/* a single suggestion: under the introduction, without bullet */
+.avalanche-suggestions li:only-child {
+  margin-left: 0;
+  list-style: none;
 }
 </style>

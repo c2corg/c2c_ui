@@ -89,7 +89,9 @@ describe('OutingEditionView', () => {
     expect(homeLink()?.attributes('href')).toBe('https://www.data-avalanche.org/?lang=fr');
     expect(reportLink()?.classes()).not.toContain('external-link');
     expect(homeLink()?.classes()).toContain('external-link');
-    const description = edition.wrapper.findAll('p.help span').find((span) => span.text().includes('dedicated'));
+    const description = edition.wrapper
+      .findAll('.avalanche-suggestions li span')
+      .find((span) => span.text().includes('dedicated'));
     expect(description?.text().startsWith(',')).toBe(true);
     expect(description?.text().length).toBeLessThanOrEqual(200);
 
@@ -120,7 +122,10 @@ describe('OutingEditionView', () => {
       edition.wrapper
         .findAllComponents(RouterLinkStub)
         .filter((link) => ['xreport-add', 'serac'].includes((link.props('to') as { name: string }).name));
-    const suggestion = () => edition.wrapper.findAll('p.help').find((p) => p.text().includes('SERAC database'));
+    const intro = () => edition.wrapper.find('.avalanche-suggestions p').text();
+    const itemCount = () => edition.wrapper.findAll('.avalanche-suggestions li').length;
+    const suggestion = () =>
+      edition.wrapper.findAll('.avalanche-suggestions li').find((li) => li.text().includes('SERAC database'));
 
     expect(suggestion()).toBeUndefined();
 
@@ -129,6 +134,9 @@ describe('OutingEditionView', () => {
     const dataAvalanche = (text: string) => text.includes('dedicated to improving and sharing knowledge');
     await vi.waitFor(() => expect(dataAvalanche(edition.wrapper.text())).toBe(true));
     expect(suggestion()).toBeUndefined();
+    // a single suggestion, under the introduction
+    expect(intro()).toBe('In addition to your outing report, you can:');
+    expect(itemCount()).toBe(1);
 
     edition.document().avalanche_signs = ['danger_sign', 'accidental_avalanche'];
     await vi.waitFor(() => expect(suggestion()).toBeDefined());
@@ -138,13 +146,12 @@ describe('OutingEditionView', () => {
     ]);
     expect(seracLinks().map((link) => link.attributes('target'))).toEqual(['_blank', '_blank']);
     // before the data-avalanche.org suggestion
-    const paragraphs = edition.wrapper.findAll('p.help').map((p) => p.text());
-    expect(paragraphs.findIndex((text) => text.includes('SERAC database'))).toBeLessThan(
-      paragraphs.findIndex(dataAvalanche)
-    );
+    const items = edition.wrapper.findAll('.avalanche-suggestions li').map((li) => li.text());
+    expect(items).toHaveLength(2);
+    expect(items.findIndex((text) => text.includes('SERAC database'))).toBeLessThan(items.findIndex(dataAvalanche));
 
     edition.document().avalanche_signs = [];
-    await vi.waitFor(() => expect(suggestion()).toBeUndefined());
+    await vi.waitFor(() => expect(edition.wrapper.find('.avalanche-suggestions').exists()).toBe(false));
   });
 
   it('lists the routes the track followed, 10 first, then more on demand', async () => {
