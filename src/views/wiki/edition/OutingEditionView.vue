@@ -201,6 +201,19 @@
           />
           <form-field class="is-12" :document="document" :field="fields.avalanche_signs" />
           <form-field class="is-12" :document="document" :field="fields.avalanches" />
+          <div v-if="seracSuggested" class="column is-12">
+            <p class="help is-size-6">
+              <router-link
+                :to="{ name: 'xreport-add', params: { lang: $language.current } }"
+                target="_blank"
+                v-translate
+                >Add a report</router-link
+              >
+              <span v-translate> in the </span>
+              <router-link :to="{ name: 'serac' }" target="_blank" v-translate>SERAC database</router-link
+              ><span v-translate>, where incidents and accidents are shared so that everyone can learn from them.</span>
+            </p>
+          </div>
           <div v-if="dataAvalancheLinks" class="column is-12">
             <p class="help is-size-6">
               <a :href="dataAvalancheLinks.report" target="_blank" rel="noopener noreferrer" v-translate
@@ -385,6 +398,8 @@ const cotometer = useTemplateRef<{ show(): void }>('cotometer');
 
 const showBothDates = ref(false);
 const currentDate = ref(getCurrentDateString());
+// an avalanche triggered by someone of the outing: its story is welcome in SERAC, the incidents and accidents database
+const seracSuggested = computed(() => !!document.value?.avalanche_signs?.includes('accidental_avalanche'));
 const dataAvalancheLinks = computed(() => {
   if (
     !document.value?.avalanche_signs?.some((sign) => sign === 'natural_avalanche' || sign === 'accidental_avalanche')

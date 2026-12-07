@@ -1,3 +1,4 @@
+import { RouterLinkStub } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 
@@ -74,7 +75,10 @@ describe('OutingEditionView', () => {
     const edition = mountEdition(OutingEditionView, 'outing');
     const document = outing(null);
     edition.setDocument(document);
-    const reportLink = () => edition.wrapper.findAll('a').find((link) => link.text().trim() === 'Add a report');
+    const reportLink = () =>
+      edition.wrapper
+        .findAll('a')
+        .find((link) => link.text().trim() === 'Add a report' && link.attributes('href')?.includes('data-avalanche'));
     const homeLink = () => edition.wrapper.findAll('a').find((link) => link.text().trim() === 'data-avalanche.org');
 
     expect(reportLink()).toBeUndefined();
@@ -109,6 +113,38 @@ describe('OutingEditionView', () => {
       expect(reportLink()).toBeUndefined();
       expect(homeLink()).toBeUndefined();
     });
+  });
+
+  it('suggests a report in the SERAC database for an avalanche triggered during the outing', async () => {
+    const edition = mountEdition(OutingEditionView, 'outing');
+    edition.setDocument(outing(null));
+    const seracLinks = () =>
+      edition.wrapper
+        .findAllComponents(RouterLinkStub)
+        .filter((link) => ['xreport-add', 'serac'].includes((link.props('to') as { name: string }).name));
+    const suggestion = () => edition.wrapper.findAll('p.help').find((p) => p.text().includes('SERAC database'));
+
+    expect(suggestion()).toBeUndefined();
+
+    edition.document().avalanche_signs = ['natural_avalanche'];
+    await vi.waitFor(() => expect(edition.wrapper.text()).toContain('data-avalanche.org'));
+    expect(suggestion()).toBeUndefined();
+
+    edition.document().avalanche_signs = ['danger_sign', 'accidental_avalanche'];
+    await vi.waitFor(() => expect(suggestion()).toBeDefined());
+    expect(seracLinks().map((link) => link.props('to'))).toEqual([
+      { name: 'xreport-add', params: { lang: 'fr' } },
+      { name: 'serac' },
+    ]);
+    expect(seracLinks().map((link) => link.attributes('target'))).toEqual(['_blank', '_blank']);
+    // before the data-avalanche.org suggestion
+    const paragraphs = edition.wrapper.findAll('p.help').map((p) => p.text());
+    expect(paragraphs.findIndex((text) => text.includes('SERAC database'))).toBeLessThan(
+      paragraphs.findIndex((text) => text.includes('data-avalanche.org'))
+    );
+
+    edition.document().avalanche_signs = [];
+    await vi.waitFor(() => expect(suggestion()).toBeUndefined());
   });
 
   it('lists the routes the track followed, 10 first, then more on demand', async () => {
