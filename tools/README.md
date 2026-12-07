@@ -2,3 +2,5 @@ Development utilities
 
 - `i18n.ts`: find, recover and push missing translations to Transifex (see `.github/skills/i18n-translate`)
 - `screenshots.ts`: screenshots at exact window sizes, before/after comparison (see `.github/skills/ui-screenshots`)
+- `vite-plugin-translations.ts`: the translations in the build, one JSON dictionary per language requested by
+  `index.html` (see `src/js/translations.ts`)
