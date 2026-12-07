@@ -126,7 +126,7 @@ export const useGpsFilesStore = defineStore('gps-files', () => {
     // the other files change in the storage only once the merged track is stored: a failed write loses no track
     changed.delete(target);
     const done = write(target).then((stored) => {
-      changed.forEach((file) => held.delete(file.id));
+      [target, ...changed].forEach((file) => held.delete(file.id));
       if (stored) {
         changed.forEach(saveOrDrop);
         return;
@@ -140,7 +140,8 @@ export const useGpsFilesStore = defineStore('gps-files', () => {
       const back = [...before.keys()].filter((file) => !shown.has(file.id) && !removed.has(file.id));
       files.value = [...files.value, ...back].sort((a, b) => a.added - b.added);
     });
-    changed.forEach((file) => held.set(file.id, done));
+    // the target too, once its write is asked: a change of it (removing the merged track) waits as well
+    [target, ...changed].forEach((file) => held.set(file.id, done));
     return merged;
   }
 
