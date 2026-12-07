@@ -17,7 +17,6 @@ import { computed, ref, useTemplateRef } from 'vue';
 
 import forum from '@/js/apis/forum';
 import { useGlobalProperties } from '@/js/composables/global-properties';
-import { cookForumHtml } from '@/js/forum-cooked';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
 
 // stored under the component name, as before: existing preferences are kept
@@ -46,8 +45,10 @@ const readdenPostKey = computed({
 function loadAnnouncement() {
   forum
     .readAnnouncement(lang.value)
-    .then(({ topic, post }) => {
+    .then(async ({ topic, post }) => {
       if (forum.hasTag(topic, 'visible')) {
+        // with DOMPurify, out of the startup JS (sanitizer.ts)
+        const { cookForumHtml } = await import('@/js/forum-cooked');
         updatedAt.value = post.updated_at;
 
         if (readdenPostKey.value === post.updated_at) {

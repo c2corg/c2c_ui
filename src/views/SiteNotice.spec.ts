@@ -46,9 +46,9 @@ describe('SiteNotice', () => {
     );
 
     const wrapper = mountSiteNotice();
-    await flush();
+    // shown once the module of forum-cooked.ts, with DOMPurify, is loaded (sanitizer.ts)
+    await vi.waitFor(() => expect(wrapper.isVisible()).toBe(true));
 
-    expect(wrapper.isVisible()).toBe(true);
     expect(wrapper.text()).toContain('Header');
     // the close button, an icon only, has a name for screen readers
     expect(wrapper.find('button.delete').attributes('aria-label')).toBe('Close');

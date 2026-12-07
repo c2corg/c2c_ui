@@ -7,6 +7,7 @@ import { createApp } from 'vue';
 import App from '@/App.vue';
 import config from '@/js/config';
 import reloadOnStaleChunk from '@/js/reload-on-stale-chunk';
+import { loadSanitizer } from '@/js/sanitizer';
 import analytics from '@/js/vue-plugins/analytics';
 import dateUtils from '@/js/vue-plugins/date-utils';
 import documentUtils from '@/js/vue-plugins/document-utils';
@@ -60,8 +61,10 @@ app.use(router);
 // the first render waits for the translations (requested by index.html, with the app): not the messages untranslated
 // first. At most a few seconds: on a slow network, the app renders untranslated, then translated
 const firstTranslations = app.config.globalProperties.$language.firstLoad();
-void Promise.race([firstTranslations, new Promise((resolve) => setTimeout(resolve, 3000))]).then(() =>
-  app.mount('#app-mount')
-);
+void Promise.race([firstTranslations, new Promise((resolve) => setTimeout(resolve, 3000))]).then(() => {
+  app.mount('#app-mount');
+  // DOMPurify after the first render, not before it (sanitizer.ts)
+  loadSanitizer().catch(() => undefined);
+});
 
 registerServiceWorker(router);

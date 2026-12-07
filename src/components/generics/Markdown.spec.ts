@@ -5,11 +5,19 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 
 import Markdown from './Markdown.vue';
 
+import { loadSanitizer } from '@/js/sanitizer';
+
 // '@/js/config' reads CAMPTOCAMP_CONFIG, a constant injected by Vite (see vite.config.ts)
 const config = vi.hoisted(() => ({
   urls: { api: 'https://api.example.org', media: 'https://media.example.org', modernThumbnailsId: 0 },
 }));
 vi.mock('@/js/config', () => ({ default: config }));
+
+// the content is shown once DOMPurify is loaded (sanitizer.ts)
+const rendered = async () => {
+  await loadSanitizer();
+  await flushPromises();
+};
 
 const mountMarkdown = async (content: string) => {
   const router = createRouter({
@@ -29,6 +37,7 @@ const mountMarkdown = async (content: string) => {
       config: { globalProperties: { $imageViewer: imageViewer, $language: { current: 'fr' } } as never },
     },
   });
+  await rendered();
   return { wrapper, router, imageViewer };
 };
 
@@ -177,6 +186,15 @@ describe('Markdown', () => {
     expect(wrapper.find('script').exists()).toBe(false);
 
     await wrapper.setProps({ content: '<p>Other</p>' });
+    await rendered();
     expect(wrapper.text()).toBe('Other');
+  });
+
+  it('shows the last content when it changes while the first one is sanitized', async () => {
+    const { wrapper } = await mountMarkdown('<p>First</p>');
+    await wrapper.setProps({ content: '<p>Second</p>' });
+    await wrapper.setProps({ content: '<p>Third</p>' });
+    await rendered();
+    expect(wrapper.text()).toBe('Third');
   });
 });

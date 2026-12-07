@@ -18,7 +18,7 @@ import {
   getThumbnailSize,
   type ImageSize,
 } from '@/js/image-urls';
-import { sanitizeRichHtml } from '@/js/sanitize-html';
+import { loadSanitizer } from '@/js/sanitizer';
 import type { ViewerImage } from '@/js/vue-plugins/image-viewer';
 
 // copied from vue router : https://github.com/vuejs/vue-router/blob/dev/src/components/link.js
@@ -85,8 +85,16 @@ function loadAllImages() {
   }
 }
 
-function compute() {
-  const container = containerEl.value!;
+// the last content asked: a content changed while DOMPurify loads is not shown
+let computing = 0;
+
+async function compute() {
+  const asked = ++computing;
+  const { sanitizeRichHtml } = await loadSanitizer();
+  const container = containerEl.value;
+  if (asked !== computing || !container) {
+    return;
+  }
 
   const addClasses = function (cssSelector: string, classes: string[]) {
     const nodes = container.querySelectorAll(cssSelector);
@@ -281,10 +289,13 @@ function computeAnchors(anchors: Iterable<HTMLAnchorElement>) {
   }
 }
 
-watch(() => props.content, compute);
+watch(
+  () => props.content,
+  () => void compute()
+);
 
 onMounted(() => {
-  compute();
+  void compute();
   window.addEventListener('beforeprint', loadAllImages);
 });
 
