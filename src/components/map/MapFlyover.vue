@@ -361,13 +361,17 @@ function outroCamera(): CameraOptions | null {
   return { ...camera, pitch: settings.outroPitch, elevation: (min + max) / 2 };
 }
 
+const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+
 // the end: out to the whole track
 function end() {
   playing.value = false;
   ended.value = true;
   if (!map || !track || !following.value) return;
   const camera = outroCamera();
-  if (camera) transition = { from: currentCamera(), to: camera, start: null, duration: settings.outro };
+  // at once with reduced motion, as an easeTo would
+  const duration = reducedMotion?.matches ? 0 : settings.outro;
+  if (camera) transition = { from: currentCamera(), to: camera, start: null, duration };
 }
 
 // a move of the user: the camera stops following, the track goes on
