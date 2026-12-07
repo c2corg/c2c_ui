@@ -444,7 +444,7 @@ const pickedActivityId = computed(() => {
 
 // the trace picker: the track of a tracker activity
 function useTrackerActivity({ activity, geometry }: { activity: Activity; geometry: Geometry }) {
-  mapInput.value!.setGeometry(geometry, activity);
+  mapInput.value!.setGeometry({ geojson: geometry, activity });
 }
 
 // an older tracker activity, or a GPS file: the window of the map
@@ -613,7 +613,7 @@ function afterLoad() {
 async function setGeometryFromUrl(geom: string) {
   // the map is drawn with the document, after this hook
   await nextTick();
-  mapInput.value?.setGeometry(geom);
+  mapInput.value?.setGeometry({ text: geom });
 }
 
 function updateBbox(newBbox: number[]) {

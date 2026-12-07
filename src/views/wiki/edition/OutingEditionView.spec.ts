@@ -422,7 +422,7 @@ describe('OutingEditionView', () => {
 
       picker().vm.$emit('pick', { activity, geometry: { type: 'LineString' } });
 
-      expect(edition.setGeometry).toHaveBeenCalledWith({ type: 'LineString' }, activity);
+      expect(edition.setGeometry).toHaveBeenCalledWith({ geojson: { type: 'LineString' }, activity });
       // an older activity, or a GPS file: the window of the map
       picker().vm.$emit('more');
       expect(edition.openGPSModal).toHaveBeenCalledOnce();
@@ -460,7 +460,7 @@ describe('OutingEditionView', () => {
       edition.setDocument(outing(null));
       edition.hooks().afterLoad!();
 
-      await vi.waitFor(() => expect(edition.setGeometry).toHaveBeenCalledWith(gpx));
+      await vi.waitFor(() => expect(edition.setGeometry).toHaveBeenCalledWith({ text: gpx }));
     });
 
     it('reads the track set aside while the user signed in', async () => {
@@ -471,7 +471,7 @@ describe('OutingEditionView', () => {
       edition.setDocument(outing(null));
       edition.hooks().afterLoad!();
 
-      await vi.waitFor(() => expect(edition.setGeometry).toHaveBeenCalledWith(gpx));
+      await vi.waitFor(() => expect(edition.setGeometry).toHaveBeenCalledWith({ text: gpx }));
     });
 
     it('forgets a track set aside for another form when the url gives its own', async () => {
@@ -482,7 +482,7 @@ describe('OutingEditionView', () => {
       edition.setDocument(outing(null));
       edition.hooks().afterLoad!();
 
-      await vi.waitFor(() => expect(edition.setGeometry).toHaveBeenCalledWith(gpx));
+      await vi.waitFor(() => expect(edition.setGeometry).toHaveBeenCalledWith({ text: gpx }));
       expect(window.sessionStorage.length).toBe(0);
       expect(redirect).toMatch(/#track=\w+$/);
     });

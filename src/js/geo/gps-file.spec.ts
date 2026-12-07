@@ -66,6 +66,56 @@ describe('readGpsFile', () => {
     expect(line[0]).toEqual([6, 45, 0, t('2026-06-01T07:00:00Z')]);
   });
 
+  it('reads the third value of a point as its time when it is one (a tracker point without elevation)', () => {
+    const file = readGpsFile(
+      'activity.json',
+      JSON.stringify({
+        type: 'LineString',
+        coordinates: [
+          [6, 45, 1792825200],
+          [6.01, 45.01, 1792828800],
+        ],
+      })
+    );
+
+    expect(file!.tracks[0].geometry.coordinates).toEqual([
+      [6, 45, 0, 1792825200],
+      [6.01, 45.01, 0, 1792828800],
+    ]);
+  });
+
+  it('skips what is not a position, without failing, and keeps the valid features', () => {
+    const file = readGpsFile(
+      'broken.geojson',
+      JSON.stringify({
+        type: 'FeatureCollection',
+        features: [
+          { type: 'Feature', geometry: { type: 'Point' } },
+          { type: 'Feature', geometry: { type: 'LineString', coordinates: [null, null] } },
+          { type: 'Feature', geometry: { type: 'LineString', coordinates: 'x' } },
+          {
+            type: 'Feature',
+            geometry: {
+              type: 'LineString',
+              coordinates: [
+                [6, 45],
+                ['a', 1],
+                [6.1, 45.1],
+              ],
+            },
+          },
+        ],
+      })
+    );
+
+    expect(file!.tracks).toHaveLength(1);
+    expect(file!.tracks[0].geometry.coordinates).toEqual([
+      [6, 45, 0, 0],
+      [6.1, 45.1, 0, 0],
+    ]);
+    expect(readGpsFile('broken.geojson', '{"type":"Point"}')).toBeNull();
+  });
+
   it('names a track without a name after its file', () => {
     const file = readGpsFile(
       'my-hike.gpx',
@@ -184,15 +234,16 @@ describe('the tracks of the GPS files', () => {
   it('merges tracks in the order of their start times', () => {
     const later = track(
       [
-        [6.1, 45.1, 0, 2000],
-        [6.2, 45.2, 0, 3000],
+        [6.1, 45.1, 0, t('2026-06-01T09:00:00Z')],
+        [6.2, 45.2, 0, t('2026-06-01T10:00:00Z')],
       ],
       { id: 'later' }
     );
+    // in milliseconds, as some tracks are
     const earlier = track(
       [
-        [6, 45, 0, 1000],
-        [6.1, 45.1, 0, 1500],
+        [6, 45, 0, t('2026-06-01T07:00:00Z') * 1000],
+        [6.1, 45.1, 0, t('2026-06-01T08:00:00Z') * 1000],
       ],
       { id: 'earlier' }
     );
@@ -204,6 +255,22 @@ describe('the tracks of the GPS files', () => {
       type: 'MultiLineString',
       coordinates: [earlier.geometry.coordinates, later.geometry.coordinates],
     });
+  });
+
+  it('merges tracks in their order when one has no time', () => {
+    const timed = track([
+      [6, 45, 0, t('2026-06-01T07:00:00Z')],
+      [6.1, 45.1, 0, t('2026-06-01T08:00:00Z')],
+    ]);
+    const untimed = track([
+      [6.1, 45.1, 0, 0],
+      [6.2, 45.2, 0, 0],
+    ]);
+
+    expect(mergeTracks([untimed, timed], 'Both').geometry.coordinates).toEqual([
+      untimed.geometry.coordinates,
+      timed.geometry.coordinates,
+    ]);
   });
 
   it('gives the distance and the climbs of a track', () => {

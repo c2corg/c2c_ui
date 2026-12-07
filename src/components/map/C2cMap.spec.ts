@@ -15,6 +15,7 @@ import type DocumentService from '@/js/apis/c2c/DocumentService';
 import respecterCestProtegerService from '@/js/apis/respectercestproteger-service';
 import bus from '@/js/event-bus';
 import { extentToLonLat, fromLonLat } from '@/js/geo/projection';
+import type { EditGeometry } from '@/js/geo/track-edit/track-ops';
 import { useOfflineStore } from '@/stores/offline';
 
 vi.mock('maplibre-gl', () => import('./maplibre-mock'));
@@ -2926,5 +2927,99 @@ describe('C2cMap layer panel', () => {
     pointerDown(document.querySelector('.ol-control-layer-switcher-backdrop')!);
     await flushPromises();
     expect(isOpen()).toBe(false);
+  });
+});
+
+describe('C2cMap edition of a geometry', () => {
+  const editLayers = (map: FakeMap) => map.style.layers.filter((layer) => layer.id.startsWith('edit-'));
+  const emptyEdit = { geometry: { point: null, lines: [] }, pointEditable: false, linesEditable: true, key: 'new' };
+  // a click at a longitude, latitude (a pixel is a thousandth of a degree in the mock)
+  const click = (map: FakeMap, lng: number, lat: number) =>
+    map.fire('click', { point: { x: lng * 1000, y: lat * 1000 }, lngLat: { lng, lat }, originalEvent: {} });
+
+  it('creates the editor, with its layers, when it is given a geometry to edit', async () => {
+    const { wrapper, map } = await mountMap();
+    expect(editLayers(map)).toEqual([]);
+
+    await wrapper.setProps({ edit: emptyEdit });
+    await flushPromises();
+
+    expect(editLayers(map).length).toBeGreaterThan(0);
+    expect(wrapper.find('.map-edit-toolbar').exists()).toBe(true);
+    wrapper.unmount();
+  });
+
+  it('starts a new edition, its history included, when the key changes with the same geometry', async () => {
+    const { wrapper, map } = await mountMap({ edit: emptyEdit });
+    click(map, 6.8, 45.9);
+    const echoed = (wrapper.emitted('edit')![0] as [EditGeometry])[0];
+    await wrapper.setProps({ edit: { ...emptyEdit, geometry: echoed } });
+    await flushPromises();
+    expect(wrapper.find('button[title^="Undo"]').attributes('disabled')).toBeUndefined();
+
+    await wrapper.setProps({ edit: { ...emptyEdit, geometry: echoed, key: 'other' } });
+    await flushPromises();
+
+    expect(wrapper.find('button[title^="Undo"]').attributes('disabled')).toBeDefined();
+    wrapper.unmount();
+  });
+
+  it('removes the editor when there is no longer anything to edit', async () => {
+    const { wrapper, map } = await mountMap({ edit: emptyEdit });
+    expect(editLayers(map).length).toBeGreaterThan(0);
+
+    await wrapper.setProps({ edit: null });
+    await flushPromises();
+
+    expect(editLayers(map)).toEqual([]);
+    expect(wrapper.find('.map-edit-toolbar').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('tells of each change of the geometry, which the clicks edit', async () => {
+    const { wrapper, map } = await mountMap({ edit: emptyEdit });
+
+    click(map, 6.8, 45.9);
+    click(map, 6.9, 45.9);
+
+    const changes = wrapper.emitted('edit') as [{ lines: number[][][] }][];
+    expect(changes).toHaveLength(2);
+    expect(changes[1][0].lines[0].map(([lon, lat]) => [lon, lat])).toEqual([
+      [6.8, 45.9],
+      [6.9, 45.9],
+    ]);
+    wrapper.unmount();
+  });
+
+  it('does not open the documents clicked while editing', async () => {
+    const { wrapper, map } = await mountMap({ documents: [route], edit: emptyEdit });
+    const push = vi.spyOn(wrapper.vm.$router, 'push');
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    map.rendered = [
+      { layer: { id: 'documents-icon' }, geometry: { type: 'Point' }, properties: { key: 'documents:r:1:point' } },
+    ];
+
+    click(map, 6.8, 45.9);
+    await flushPromises();
+
+    expect(wrapper.find('.document-sheet').exists()).toBe(false);
+    expect(push).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
+    expect(map.queried).toEqual([]);
+    wrapper.unmount();
+  });
+
+  it('undoes with the Undo button, and ends with Done', async () => {
+    const { wrapper, map } = await mountMap({ edit: emptyEdit, editClosable: true });
+    click(map, 6.8, 45.9);
+    await flushPromises();
+
+    await wrapper.find('button[title^="Undo"]').trigger('click');
+    expect(wrapper.emitted('edit')).toHaveLength(2);
+    expect((wrapper.emitted('edit')![1] as [{ lines: unknown[][] }])[0].lines.flat()).toEqual([]);
+
+    await wrapper.find('button.is-done').trigger('click');
+    expect(wrapper.emitted('edit-end')).toHaveLength(1);
+    wrapper.unmount();
   });
 });

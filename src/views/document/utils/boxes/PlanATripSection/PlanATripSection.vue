@@ -158,7 +158,7 @@
     <!-- the map on which documents are displayed -->
     <div class="plan-trip-map">
       <map-view
-        ref="olMap"
+        ref="mapInstance"
         :documents="filteredDocuments"
         :show-protection-areas="!!document.type && ['r', 'w'].includes(document.type)"
         :tracks-filters="overlayFilters.outing"
@@ -245,7 +245,7 @@ const { documentType } = useDocumentType(props);
 // the "Tracks" and "Routes" overlays of the map show what is linked to the document
 const overlayFilters = computed(() => documentOverlayFilters(props.document));
 
-const olMap = useTemplateRef<InstanceType<typeof C2cMap>>('olMap');
+const mapInstance = useTemplateRef<InstanceType<typeof C2cMap>>('mapInstance');
 
 /** The local date, YYYY-MM-DD: toISOString() gives the UTC one, the day before after midnight in Europe */
 function localDate(date: Date) {
@@ -781,7 +781,7 @@ function prepareRouteDocuments(scheduleRecenter = true) {
     }
   });
 
-  if (scheduleRecenter && olMap.value) {
+  if (scheduleRecenter && mapInstance.value) {
     recenterMapOnDocuments();
   }
 
@@ -1039,8 +1039,8 @@ function formatDurationForDisplay() {
 function recenterMapOnDocuments() {
   nextTick(() => {
     // Only recenter if there are documents to recenter on
-    if (olMap.value && currentData.value.journeys && currentData.value.journeys.length > 0) {
-      olMap.value.recenterOnDocuments();
+    if (mapInstance.value && currentData.value.journeys && currentData.value.journeys.length > 0) {
+      mapInstance.value.recenterOnDocuments();
     }
   });
 }

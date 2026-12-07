@@ -5,7 +5,9 @@ import {
   computeKeyFigures,
   computeProfile,
   detectPauses,
+  elevationOf,
   elevationTurningPoints,
+  PAUSE_MIN_DURATION,
   smoothArray,
   terrainSamplePoints,
   terrainSlopes,
@@ -102,6 +104,42 @@ describe('computeProfile', () => {
     ];
     const profile = computeProfile([coords]);
     expect(profile.pauses).toEqual([{ start: 1, end: 2, duration: 600 }]);
+  });
+});
+
+describe('computeProfile without the pauses', () => {
+  it('gives the same distance, climbs and total time, and looks for no pause', () => {
+    const lines = [fixture()];
+    const full = computeKeyFigures(computeProfile(lines));
+    const quick = computeProfile(lines, undefined, { pauses: false });
+
+    expect(quick.pauses).toEqual([]);
+    expect(computeProfile(lines).pauses).toHaveLength(1);
+    expect(computeKeyFigures(quick)).toMatchObject({
+      distance: full.distance,
+      heightDiffUp: full.heightDiffUp,
+      heightDiffDown: full.heightDiffDown,
+      totalTime: full.totalTime,
+    });
+  });
+});
+
+describe('detectPauses on a long track', () => {
+  it('finds the stops of a track of 20 000 points', () => {
+    // a point a second: 30 min walked (1.5 m/s), then 10 min stopped, eight times
+    const positions: number[][] = [];
+    const times: number[] = [];
+    let lon = 7;
+    for (let i = 0; i < 20000; i++) {
+      if (i % 2400 < 1800) lon += 2e-5;
+      positions.push([lon, 46]);
+      times.push(i);
+    }
+
+    const pauses = detectPauses(positions, times);
+
+    expect(pauses).toHaveLength(8);
+    pauses.forEach((pause) => expect(pause.duration).toBeGreaterThanOrEqual(PAUSE_MIN_DURATION));
   });
 });
 
@@ -272,5 +310,22 @@ describe('terrain slope', () => {
 
   it('has none where the terrain is missing', () => {
     expect(terrainSlopes([1, 2, NaN, 3])).toEqual([null]);
+  });
+});
+
+describe('elevationOf', () => {
+  it('is none for 0 (a GPS point without elevation) and beyond the highest summits (a time read as one)', () => {
+    expect(elevationOf([0, 0, 1234])).toBe(1234);
+    expect(elevationOf([0, 0, -12])).toBe(-12);
+    expect(elevationOf([0, 0, 0])).toBeNull();
+    expect(elevationOf([0, 0, 1767268800])).toBeNull();
+    expect(elevationOf([0, 0])).toBeNull();
+  });
+
+  it('leaves the points without elevation out of the climbs of a track', () => {
+    const line = [1000, 0, 1100].map((z, i) => [...fromLonLat([6.8, 45.9 + i * 0.001]), z]);
+
+    expect(computeProfile([line]).elevations).toEqual([1000, null, 1100]);
+    expect(computeKeyFigures(computeProfile([line])).heightDiffUp).toBe(100);
   });
 });

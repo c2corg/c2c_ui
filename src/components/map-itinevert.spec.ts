@@ -138,14 +138,14 @@ describe('SwissProtectionAreaInformation', () => {
 });
 
 describe('GpsFileUpload', () => {
-  it('emits the content of the chosen file, and empties the input', async () => {
+  it('emits the chosen file, its name with it, and empties the input', async () => {
     const wrapper = mount(GpsFileUpload, { global });
     const input = wrapper.find('input');
     const file = new File(['<gpx />'], 'track.gpx', { type: 'application/gpx+xml' });
     Object.defineProperty(input.element, 'files', { value: [file] });
 
     await input.trigger('change');
-    await vi.waitFor(() => expect(wrapper.emitted('click')).toEqual([['<gpx />']]));
+    expect(wrapper.emitted('file')).toEqual([[file]]);
     expect(input.element.value).toBe('');
   });
 
@@ -163,12 +163,10 @@ describe('GpsFileUpload', () => {
 
 describe('LayerButton', () => {
   it('starts from the opacity of the layer, and changes it', async () => {
-    const layer = { values: { opacity: 0.4, configurable: true, image: 'esri.jpg' } as Record<string, unknown> };
-    const olLayer = {
-      get: (key: string) => layer.values[key],
-      set: vi.fn((key: string, value: unknown) => (layer.values[key] = value)),
-    };
-    const wrapper = mount(LayerButton, { props: { layer: olLayer, selected: true }, global });
+    const wrapper = mount(LayerButton, {
+      props: { layer: { title: 'Esri', image: 'esri.jpg' }, opacity: 0.4, selected: true },
+      global,
+    });
 
     await wrapper.find('.layer-button-config').trigger('click');
     const slider = wrapper.findComponent({ name: 'InputSlider' });
@@ -176,12 +174,18 @@ describe('LayerButton', () => {
 
     slider.vm.$emit('update:modelValue', 70);
     await nextTick();
-    expect(olLayer.set).toHaveBeenCalledWith('opacity', 0.7);
+    expect(wrapper.emitted('update:opacity')).toEqual([[0.7]]);
 
     // unselected: the slider closes
     await wrapper.setProps({ selected: false });
     await flushPromises();
     expect(wrapper.findComponent({ name: 'InputSlider' }).exists()).toBe(false);
+  });
+
+  it('has no slider without an opacity', () => {
+    const wrapper = mount(LayerButton, { props: { layer: { title: 'Esri' }, selected: true }, global });
+
+    expect(wrapper.find('.layer-button-config').exists()).toBe(false);
   });
 });
 
