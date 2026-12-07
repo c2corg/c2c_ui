@@ -7,11 +7,17 @@ import { GPS_FILE_KEY, useGpsFilesStore } from './gps-files';
 
 import type { GpsFile, GpsTrack } from '@/js/geo/gps-file';
 
-// the real store of fake-indexeddb, whose listing of the keys can fail, as with a blocked storage
-const storage = vi.hoisted(() => ({ fail: false }));
+// the real store of fake-indexeddb, whose listing of the keys, or the writes of one key, can fail, as with a blocked
+// or full storage
+const storage = vi.hoisted(() => ({ fail: false, failWrite: '' }));
 vi.mock('idb-keyval', async (importOriginal) => {
   const actual = await importOriginal<typeof import('idb-keyval')>();
-  return { ...actual, keys: () => (storage.fail ? Promise.reject(new Error('blocked')) : actual.keys()) };
+  return {
+    ...actual,
+    keys: () => (storage.fail ? Promise.reject(new Error('blocked')) : actual.keys()),
+    set: (key: IDBValidKey, value: unknown) =>
+      key === storage.failWrite ? Promise.reject(new Error('full')) : actual.set(key, value),
+  };
 });
 
 const track = (id: string, start: number): GpsTrack => ({
@@ -134,5 +140,22 @@ describe('the GPS files store', () => {
 
     expect(((await get(GPS_FILE_KEY + 'f')) as GpsFile).tracks).toHaveLength(1);
     expect(await get(GPS_FILE_KEY + 'g')).toBeUndefined();
+  });
+
+  it('loses no track when the merged track cannot be stored', async () => {
+    const store = useGpsFilesStore();
+    const [a, b, c] = [track('a', 1000), track('b', 2000), track('c', 3000)];
+    store.add(file('f', [a]));
+    store.add(file('g', [b, c]));
+    store.add(file('h', [track('d', 4000)]));
+    await settled();
+    storage.failWrite = GPS_FILE_KEY + 'f';
+    store.merge([a, b, store.files[2].tracks[0]]);
+    await settled();
+    storage.failWrite = '';
+
+    expect(((await get(GPS_FILE_KEY + 'f')) as GpsFile).tracks.map((t) => t.id)).toEqual(['a']);
+    expect(((await get(GPS_FILE_KEY + 'g')) as GpsFile).tracks.map((t) => t.id)).toEqual(['b', 'c']);
+    expect(((await get(GPS_FILE_KEY + 'h')) as GpsFile).tracks.map((t) => t.id)).toEqual(['d']);
   });
 });

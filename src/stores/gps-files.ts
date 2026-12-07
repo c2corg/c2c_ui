@@ -39,7 +39,11 @@ export const useGpsFilesStore = defineStore('gps-files', () => {
   }
 
   // the storage failing (blocked, full) leaves the files on the page
-  const write = (file: GpsFile) => set(GPS_FILE_KEY + file.id, plain(file)).catch(() => undefined);
+  const write = (file: GpsFile) =>
+    set(GPS_FILE_KEY + file.id, plain(file)).then(
+      () => true,
+      () => false
+    );
   const erase = (fileId: string) => del(GPS_FILE_KEY + fileId).catch(() => undefined);
 
   // a file left without anything is gone
@@ -92,7 +96,15 @@ export const useGpsFilesStore = defineStore('gps-files', () => {
     );
     for (const file of changed) {
       file.tracks = file.tracks.filter((track) => !ids.has(track.id));
-      saveOrDrop(file);
+    }
+    // the other files change only once the merged track is stored: a failed write loses no track (at worst, after a
+    // reload, a track shows both merged and alone)
+    changed.delete(target);
+    void write(target).then((stored) => {
+      if (stored) changed.forEach(saveOrDrop);
+    });
+    for (const file of changed) {
+      if (!file.tracks.length && !file.waypoints.length) files.value = files.value.filter((other) => other !== file);
     }
     return merged;
   }
