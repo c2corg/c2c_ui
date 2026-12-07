@@ -160,8 +160,12 @@
   }
 }
 
-/* the 3 columns of the info header (route, outing, waypoint): 2 per row where the content column is too narrow */
-@container (max-width: 640px) {
+/*
+ * the 3 columns of the info header (route, outing, waypoint): 2 per row by default on tablet and desktop screens (a
+ * browser without container queries, iOS 15, keeps this narrow layout), 3 where the content column is wider than 640px.
+ * Phones stack the columns (Bulma) and print keeps Bulma's 3 columns.
+ */
+@media screen and (--c2c-min-tablet) {
   .columns.document-info-columns {
     flex-wrap: wrap;
 
@@ -169,5 +173,11 @@
       flex: none;
       width: 50%;
     }
+  }
+}
+
+@container (min-width: 641px) {
+  .columns.document-info-columns > .column.is-4 {
+    width: 33.3333%;
   }
 }
