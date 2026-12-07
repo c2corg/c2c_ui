@@ -70,7 +70,10 @@ export const useGpsFilesStore = defineStore('gps-files', () => {
       return;
     }
     files.value = files.value.filter((other) => other.id !== file.id);
-    void afterMerge(file.id).then(() => (isEmpty(file) ? erase(file.id) : write(file)));
+    void afterMerge(file.id).then(async () => {
+      if (isEmpty(file)) await erase(file.id);
+      else await write(file);
+    });
   }
 
   const fileOf = (trackId: string) => files.value.find((file) => file.tracks.some((track) => track.id === trackId));
