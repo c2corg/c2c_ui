@@ -177,7 +177,7 @@ const hideButtons = ref(false);
 
 const root = useTemplateRef<HTMLElement>('root');
 const swiper = useTemplateRef<SwiperContainer>('swiper');
-const infoPanel = useTemplateRef<{ hide(): void; toggle(documentId: number): void }>('infoPanel');
+const infoPanel = useTemplateRef<{ hide(): void; toggle(documentId: number): void; visible: boolean }>('infoPanel');
 let zt: InstanceType<typeof ZingTouch.Region> | null = null;
 
 function push(image: ViewerImage) {
@@ -231,6 +231,11 @@ function close() {
 }
 
 function toggleButtons() {
+  // with the infos shown, the buttons stay: their info button is the one that closes them (a tap on the image used to
+  // hide it, the infos staying on the screen)
+  if (infoPanel.value?.visible && !hideButtons.value) {
+    return;
+  }
   hideButtons.value = !hideButtons.value;
 }
 
