@@ -418,6 +418,9 @@
     "Everything about ratings : difficulties, exposition...": "Tukaj vnesite vse ocene (težavnost, izpostavljenost, opremljenost itd.)",
     "Expand": "Odpri",
     "Expert": "Strokovnjak",
+    "Expert slopes": {
+      "Map slopes layer": "Pobočja za eksperte"
+    },
     "Export": "Izvoz",
     "Export route": "Izvozi itinerar",
     "Export to CSV": "Izvoz v CSV",
@@ -493,6 +496,7 @@
       "$$noContext": "Večje od največje vrednosti",
       "API message": "Večje od največje vrednosti"
     },
+    "Grey map": "Posivi zemljevid",
     "Group": "Skupina",
     "Group size": "Velikost skupine",
     "Had a timetable for the route been foreseen? Did you maintain the schedule? Was time a factor in causing the incident?": "Ste imeli načrtovan urnik? Ste se držali urnika? Je bil čas dejavnik za nastanek incidenta?",
@@ -513,6 +517,9 @@
     "Hide results": "Skrij rezultate",
     "Hide the map": "Skrij zemljevid",
     "High danger level from the avalanche bulletin": "Visoka stopnja nevarnosti iz plazovnega biltena",
+    "High point": {
+      "Track times": "Najvišja točka"
+    },
     "Hiking gear": "Planinarjenje",
     "History": {
       "$$noContext": "Različice",
@@ -683,6 +690,9 @@
     },
     "Longitude": "Zemljepisna dolžina",
     "Low danger level from the avalanche bulletin": "Nizka stopnja nevarnosti iz plazovnega biltena",
+    "Low point": {
+      "Track times": "Najnižja točka"
+    },
     "Main information about the route, such as title, activity, GPS, and waypoint (which mountain, place).": "Glavne informacije o smeri, kot so ime, dejavnosti, točka (katera gora, kraj) in geolokacija (GPS). ",
     "Main informations about your outing": "Glavne informacije o vaši turi",
     "Main navigation": "Glavna navigacija",
@@ -846,7 +856,7 @@
     "Open fields to detail the picture's context": "Prosto polje za podroben opis konteksta slike",
     "Open in YETI": "Odpri v YETI",
     "Open in a new tab": "Odpri v novem zavihku",
-    "Open its page": "Odpri stran",
+    "Open the document": "Odpri dokument",
     "Opens an email with the context filled in": "Odpre e-poštno sporočilo z že izpolnjenimi podatki o kontekstu",
     "Operator": "Operater",
     "Ordered list": "Oštevilčen seznam",
@@ -1158,6 +1168,7 @@
     "Spam": "Neželena pošta",
     "Species zone": "Območje vrste",
     "Speed": {
+      "$$noContext": "Hitrost",
       "Map controls": "Hitrost"
     },
     "Split line": "Razdeli črto",
@@ -1339,7 +1350,6 @@
     "Triggered avalanches": "Sproženi plazovi",
     "Try again": "Poskusi znova",
     "Try again later or": "Poskusi znova pozneje ali",
-    "Turn on the rotation of the screen, or hold your phone upright": "Vklopite vrtenje zaslona ali telefon držite pokončno",
     "Types and styles": "Vrste in slogi",
     "Types of belay and protection used, verifications between climbers, snowpack stability tests, testing of avalanche transceivers, etc.": "Vrste uporabljenih varoval in zaščite, preverjanje med plezalci, preskusi stabilnosti snežne odeje, testiranje plazovnih žoln itd.",
     "Unblock account": "Odblokirajte tega uporabnika",
@@ -1379,6 +1389,7 @@
     "Visible": "Vidno",
     "Visible layer": "Vidna plast",
     "Visible on map": "Vidno na zemljevidu",
+    "Waiting for the network?": "Čakanje na omrežje?",
     "Waiting for the orientation of the device": "Čakanje na usmerjenost naprave",
     "Want to contribute financially (hosting, developing...)? Donate!": "Za finančno podporo (strežniki, razvoj itd.) - prispevaj!",
     "Want to join us? Or donate?": "Se bi društvu pridružili? Ali donirali?",
@@ -2564,7 +2575,7 @@
       "$$noContext": "do",
       "period": "do"
     },
-    "to start or load a new one": "da začnete ali naložite novega",
+    "to start or load a new one": "da znova začnete ali naložite novega",
     "topo": {
       "book_types": "vodnik",
       "image_categories": "diagram / vrisana črta"
