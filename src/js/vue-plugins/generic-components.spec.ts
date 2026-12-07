@@ -8,6 +8,7 @@ import install from './generic-components';
 
 import DocumentCard from '@/components/cards/DocumentCard.vue';
 import InputDate from '@/components/generics/inputs/InputDate.vue';
+import InputDocument from '@/components/generics/inputs/InputDocument.vue';
 import C2cMap from '@/components/map/C2cMap.vue';
 
 // vitest runs from the repository root
@@ -25,7 +26,6 @@ describe('generic-components', () => {
 
     const generics = [...registered.keys()].filter((name) => !['DocumentCard', 'MapView'].includes(name));
     expect(generics).toHaveLength(files.length);
-    expect(registered.get('input-date')).toBe(InputDate);
     expect(registered.has('loading-notification')).toBe(true);
     expect(registered.has('document-rating')).toBe(true);
   });
@@ -33,6 +33,15 @@ describe('generic-components', () => {
   it('registers components of sub folders under their file name only', () => {
     // components/generics/inputs/InputDate.vue => input-date
     expect([...registered.keys()].some((name) => name.includes('/') || name.startsWith('inputs'))).toBe(false);
+  });
+
+  it('loads the form inputs on first use, but the search box of the navigation bar', async () => {
+    const inputDate = registered.get('input-date') as { __asyncLoader?: () => Promise<Component> };
+    expect(inputDate).not.toBe(InputDate);
+    expect(inputDate.__asyncLoader).toBeTypeOf('function');
+    expect(await inputDate.__asyncLoader!()).toBe(InputDate);
+
+    expect(registered.get('input-document')).toBe(InputDocument);
   });
 
   it('registers the DocumentCard component', () => {
