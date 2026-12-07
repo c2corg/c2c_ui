@@ -31,6 +31,8 @@ export const mountMap = async (props: Record<string, unknown> = {}, component: C
       { path: '/routes/print', name: 'routes-print', component: { render: () => null } },
       { path: '/outings/:id', name: 'outing', component: { render: () => null } },
       { path: '/routes/:id', name: 'route', component: { render: () => null } },
+      // the form of a new waypoint, whose preview shows the map
+      { path: '/waypoints/add/:lang', name: 'waypoint-add', component: { render: () => null } },
       { path: '/:path*', name: 'waypoint', component: { render: () => null } },
     ],
   });
