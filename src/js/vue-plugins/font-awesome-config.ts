@@ -186,7 +186,6 @@ import qualityGreat from '@/assets/font-awesome-custom/js/quality/great';
 import qualityMedium from '@/assets/font-awesome-custom/js/quality/medium';
 import waypointaccess from '@/assets/font-awesome-custom/js/waypoint/access';
 import waypointbase_camp from '@/assets/font-awesome-custom/js/waypoint/base_camp';
-import waypointbergschrund from '@/assets/font-awesome-custom/js/waypoint/bergschrund';
 import waypointbisse from '@/assets/font-awesome-custom/js/waypoint/bisse';
 import waypointbivouac from '@/assets/font-awesome-custom/js/waypoint/bivouac';
 import waypointcamp_site from '@/assets/font-awesome-custom/js/waypoint/camp_site';
@@ -240,7 +239,6 @@ export default function install(app: App) {
 
     waypointaccess,
     waypointbase_camp,
-    waypointbergschrund,
     waypointbisse,
     waypointbivouac,
     waypointcamp_site,
