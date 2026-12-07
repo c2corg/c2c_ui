@@ -16,6 +16,11 @@ RUN node tools/generate-health.ts
 # v1.0.0rc tag doesn't)
 FROM openresty/openresty:1.31.9.1-1-bookworm AS brotli-module
 ARG NGX_BROTLI_COMMIT=a71f9312c2deb28875acc7bacfdd5695a111aa53
+# a failed download of ngx_brotli fails its pipe into tar
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+# a stage to build the module, thrown away: the versions of Debian's packages, which leave its mirrors at each point
+# release, are not pinned
+# hadolint ignore=DL3008
 RUN apt-get update && apt-get install -y --no-install-recommends build-essential curl ca-certificates gpg gpgv \
   libpcre2-dev zlib1g-dev
 WORKDIR /build
@@ -27,10 +32,11 @@ RUN version=$(openresty -v 2>&1 | sed -n 's|.*openresty/||p') \
   && gpgv --keyring ./openresty-release-key.gpg openresty.tar.gz.asc openresty.tar.gz \
   && mkdir openresty ngx_brotli \
   && tar xzf openresty.tar.gz --strip-components=1 -C openresty \
+  && mv openresty/bundle/nginx-[0-9]*/ nginx \
   && curl -fsSL "https://github.com/google/ngx_brotli/archive/${NGX_BROTLI_COMMIT}.tar.gz" \
     | tar xz --strip-components=1 -C ngx_brotli
-RUN cd openresty/bundle/nginx-* \
-  && ./configure --with-compat --add-dynamic-module=/build/ngx_brotli/static \
+WORKDIR /build/nginx
+RUN ./configure --with-compat --add-dynamic-module=/build/ngx_brotli/static \
   && make modules \
   && cp objs/ngx_http_brotli_static_module.so /build/
 
