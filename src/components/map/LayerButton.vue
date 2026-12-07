@@ -111,11 +111,13 @@ watch(
   position: relative;
   width: var(--layer-button-width);
   height: var(--layer-button-width);
-  margin: 10px;
+  margin: 0;
   cursor: pointer;
   border-radius: var(--layer-button-radius);
   padding: 5px;
   vertical-align: bottom;
+  /* the thumbnails cropped to the button */
+  background-size: cover;
 
   &:hover {
     filter: brightness(80%);
@@ -151,6 +153,8 @@ watch(
   border-bottom-right-radius: var(--layer-button-radius);
   font-size: 0.8em;
   text-align: center;
+  /* on its dark band, whatever the colour of the panel (MapLayerPanel.vue: white in its white mode) */
+  color: white;
   background-color: rgba(0, 0, 0, 0.5);
 }
 

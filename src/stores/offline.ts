@@ -46,9 +46,12 @@ async function loadPagesOf(type: string) {
     .filter((route) => [type, 'offline', 'outing-add'].includes(String(route.name)))
     .map((route) => route.components?.default)
     .filter((view): view is () => Promise<unknown> => typeof view === 'function');
-  // the map of the pages and of the outing form (MapLibre), and the viewer the images open in
+  // the map of the pages and of the outing form (MapLibre), its editor of geometries (chunks of their own), and the
+  // viewer the images open in
   await Promise.all([
     import('@/components/map/C2cMap.vue'),
+    import('@/components/map/track-editor'),
+    import('@/components/map/MapEditToolbar.vue'),
     import('@/components/image-viewer/ImageViewer.vue'),
     ...views.map((view) => view()),
   ]);

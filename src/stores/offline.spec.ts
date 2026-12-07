@@ -43,6 +43,8 @@ vi.mock('@/js/vue-plugins/router', () => ({
   },
 }));
 vi.mock('@/components/map/C2cMap.vue', () => ({ default: {} }));
+vi.mock('@/components/map/track-editor', () => ({}));
+vi.mock('@/components/map/MapEditToolbar.vue', () => ({ default: {} }));
 
 // the viewer the images of a page open in
 const imageViewer = vi.hoisted(() => vi.fn());

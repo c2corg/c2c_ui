@@ -16,6 +16,32 @@ vi.stubGlobal(
   }
 );
 
+// what the app gives its components: the global properties, the offline store (whether there is a network), new for
+// each component mounted
+export const mapGlobal = () => ({
+  plugins: [createPinia()],
+  config: {
+    globalProperties: {
+      $gettext: (text: string) => text,
+      $user: { isLogged: false },
+      $language: { current: 'fr' },
+      $documentUtils: {
+        getDocumentTitle: () => '',
+        getSortedAreaList: () => '',
+        hasRating: () => false,
+        getLocaleSmart: () => null,
+        hasSameGeolocation: () => false,
+        getDocumentType: (type: string) =>
+          (({ w: 'waypoint', r: 'route', o: 'outing' }) as Record<string, string | undefined>)[type],
+      },
+      $filters: { uppercaseFirstLetter: (text: string) => text, stripMarkdown: (text: string) => text },
+      $dateUtils: { toLocalizedString: (date: string) => date },
+    } as never,
+  },
+  stubs: { FaIcon: true, InputSlider: true, BiodivInformation: true, SwissProtectionAreaInformation: true },
+  directives: { translate: {} },
+});
+
 // the map, or a component rendering it
 export const mountMap = async (props: Record<string, unknown> = {}, component: Component = C2cMap, path = '/') => {
   const router = createRouter({
@@ -30,33 +56,11 @@ export const mountMap = async (props: Record<string, unknown> = {}, component: C
     ],
   });
   await router.push(path);
+  const global = mapGlobal();
   const wrapper = mount(component, {
     props,
     attachTo: document.body,
-    global: {
-      // the offline store, which says whether there is a network
-      plugins: [router, createPinia()],
-      config: {
-        globalProperties: {
-          $gettext: (text: string) => text,
-          $user: { isLogged: false },
-          $language: { current: 'fr' },
-          $documentUtils: {
-            getDocumentTitle: () => '',
-            getSortedAreaList: () => '',
-            hasRating: () => false,
-            getLocaleSmart: () => null,
-            hasSameGeolocation: () => false,
-            getDocumentType: (type: string) =>
-              (({ w: 'waypoint', r: 'route', o: 'outing' }) as Record<string, string | undefined>)[type],
-          },
-          $filters: { uppercaseFirstLetter: (text: string) => text, stripMarkdown: (text: string) => text },
-          $dateUtils: { toLocalizedString: (date: string) => date },
-        } as never,
-      },
-      stubs: { FaIcon: true, InputSlider: true, BiodivInformation: true, SwissProtectionAreaInformation: true },
-      directives: { translate: {} },
-    },
+    global: { ...global, plugins: [router, ...global.plugins] },
   });
   return { wrapper };
 };
