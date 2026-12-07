@@ -1873,13 +1873,73 @@ describe('ExternalLinks', () => {
       'Title at the first check: « 27 Crags - Rocher » Title now: « theTopo - Rocher »'
     );
 
-    // reviewed genuine: still to do, its new address to use
+    // reviewed genuine: still to do, its new address to use; the title now is the one of reference (as the API)
     await items()[0]!.find('.review-genuine').trigger('click');
     await flushPromises();
     expect(items()).toHaveLength(2);
     expect(items()[0]!.find('.new-address-tag').text()).toBe('New address to use');
     expect(items()[0]!.find('.replace').exists()).toBe(true);
-    expect(items()[0]!.find('.title-change').text()).toMatch(/^Title when reviewed \(date:.+\):/);
+    expect(items()[0]!.find('.title-change').exists()).toBe(false);
+    expect(items()[0]!.text()).toContain('Title: « theTopo - Rocher »');
+
+    // a new link reviewed: not new any more
+    api.reviewExternalLink.mockReturnValue(answer({ url: 'http://shop.example/', review: 'genuine' }));
+    await items()[1]!.find('.review-genuine').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('.new-tag').exists()).toBe(false);
+  });
+
+  it('says when the title of reference was taken: at a review', async () => {
+    api.getExternalLinks.mockReturnValue(
+      answer({
+        total: 1,
+        counts: COUNTS,
+        links: [
+          externalLink('http://topo.example/', {
+            status: 'ok',
+            error: null,
+            http_status: 200,
+            review: 'genuine',
+            reviewed_at: '2026-11-01T10:00:00+00:00',
+            first_title: 'Topo du Vercors',
+            last_title: 'Topo du Vercors - 2026',
+          }),
+        ],
+      })
+    );
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    expect(wrapper.find('.title-change').text().replace(/\s+/g, ' ')).toBe(
+      'Title when reviewed (date:2026-11-01T10:00:00+00:00): « Topo du Vercors » Title now: « Topo du Vercors - 2026 »'
+    );
+  });
+
+  it('moves between the lists with the arrow keys, as tabs', async () => {
+    api.getExternalLinks.mockReturnValue(answer({ total: 0, counts: COUNTS, links: [] }));
+    const wrapper = mount(ExternalLinks, { global: global(), attachTo: document.body });
+    await flushPromises();
+    const tabs = () => wrapper.findAll('[role="tab"]');
+    expect(wrapper.find('[role="tablist"]').exists()).toBe(true);
+    expect(tabs().map((tab) => [tab.attributes('aria-selected'), tab.attributes('tabindex')])).toEqual([
+      ['true', '0'],
+      ['false', '-1'],
+      ['false', '-1'],
+      ['false', '-1'],
+    ]);
+    expect(wrapper.find('[role="tabpanel"]').attributes('aria-labelledby')).toBe('external-links-tab-review');
+
+    await wrapper.find('[role="tablist"]').trigger('keydown', { key: 'ArrowRight' });
+    await flushPromises();
+    expect(api.getExternalLinks.mock.lastCall![2].reviewed).toBe(true);
+    expect(document.activeElement?.id).toBe('external-links-tab-reviewed');
+    await wrapper.find('[role="tablist"]').trigger('keydown', { key: 'ArrowLeft' });
+    await wrapper.find('[role="tablist"]').trigger('keydown', { key: 'ArrowLeft' });
+    await flushPromises();
+    expect(api.getExternalLinks.mock.lastCall![2].hand).toBe(true);
+    await wrapper.find('[role="tablist"]').trigger('keydown', { key: 'Home' });
+    await flushPromises();
+    expect(wrapper.find('[role="tabpanel"]').attributes('aria-labelledby')).toBe('external-links-tab-review');
+    wrapper.unmount();
   });
 
   it('filters by site with a button (keyboard)', async () => {

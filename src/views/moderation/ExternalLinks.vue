@@ -66,14 +66,18 @@
 
     <!-- the lists: one at a time -->
     <div class="tabs mb-2 link-views">
-      <ul>
-        <li v-for="tab of VIEWS" :key="tab" :class="{ 'is-active': view === tab }">
+      <!-- the tabs of the list below (not pages): one in the Tab order, the others reached with the arrow keys -->
+      <ul role="tablist" :aria-label="$gettext('Lists')" @keydown="onTabKey">
+        <li v-for="tab of VIEWS" :key="tab" role="presentation" :class="{ 'is-active': view === tab }">
           <a
-            href="#"
+            :id="'external-links-tab-' + tab"
+            role="tab"
             class="view-tab"
             :class="'view-' + tab"
-            :aria-current="view === tab ? 'true' : undefined"
-            @click.prevent="setView(tab)"
+            :aria-selected="view === tab"
+            aria-controls="external-links-panel"
+            :tabindex="view === tab ? 0 : -1"
+            @click="setView(tab)"
           >
             {{ viewLabel(tab) }}
             <span v-if="tab === 'new'" class="tag is-rounded ml-1" :class="{ 'is-primary': newLinks }">{{
@@ -86,360 +90,373 @@
         </li>
       </ul>
     </div>
-    <p class="is-size-7 has-text-grey mb-3 view-hint">{{ viewHelp(view) }}</p>
+    <div id="external-links-panel" role="tabpanel" :aria-labelledby="'external-links-tab-' + view">
+      <p class="is-size-7 has-text-grey mb-3 view-hint">{{ viewHelp(view) }}</p>
 
-    <form class="field has-addons mb-2" role="search" @submit.prevent="search">
-      <div class="control is-expanded">
-        <input
-          v-model="typed"
-          type="search"
-          class="input is-small link-search"
-          :placeholder="$gettext('Site or address')"
-          :aria-label="$gettext('Site or address')"
-        />
-      </div>
-      <div class="control">
-        <button type="submit" class="button is-small" :aria-label="$gettext('Search')">
-          <fa-icon icon="search" />
-        </button>
-      </div>
-    </form>
-
-    <!-- the statuses of the two lists by status; separate buttons: they wrap on a phone -->
-    <div v-if="byStatus" class="mb-2 status-filters">
-      <p class="is-size-7 has-text-grey mb-1">
-        {{ $gettext('Statuses shown:') }}
-        <button type="button" class="link-button ml-1 statuses-all" @click="setStatuses([...EXTERNAL_LINK_FILTERS])">
-          {{ $gettext('all') }}
-        </button>
-        ·
-        <button type="button" class="link-button statuses-default" @click="setStatuses([...DEFAULT_STATUSES])">
-          {{ $gettext('those to look at') }}
-        </button>
-      </p>
-      <div class="buttons are-small mb-0">
-        <button
-          v-for="status of EXTERNAL_LINK_FILTERS"
-          :key="status"
-          type="button"
-          class="button status-filter"
-          :class="filterClass(status)"
-          :aria-pressed="statuses.includes(status)"
-          @click="toggleStatus(status)"
-        >
-          <fa-icon v-if="statuses.includes(status)" icon="check" class="mr-1" />
-          <fa-icon v-else icon="circle" class="mr-1 status-dot" :class="dotClass(status)" />{{
-            statusLabel(status)
-          }}&nbsp;<span class="has-text-weight-semibold">{{ counts[status] ?? 0 }}</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- what the list shows, each filter undone in one click -->
-    <p class="is-size-7 mb-2 list-summary">
-      <span class="has-text-weight-semibold">{{ viewLabel(view) }}</span>
-      <template v-if="byStatus">
-        · <span class="summary-statuses">{{ statusesSummary }}</span>
-      </template>
-      <span v-if="host" class="tag is-info is-light ml-1">
-        <fa-icon icon="globe" class="mr-1" />{{ host }}
-        <button class="delete is-small host-clear" :aria-label="$gettext('All sites')" @click="setHost(null)" />
-      </span>
-      <span v-if="q" class="tag is-light ml-1">
-        « {{ q }} »
-        <button class="delete is-small search-clear" :aria-label="$gettext('Clear the search')" @click="clearSearch" />
-      </span>
-      <span v-if="!page.error && (!page.loading || links.length)" class="has-text-grey">
-        — {{ $gettext('Found:') }} {{ total }}
-      </span>
-    </p>
-
-    <div v-if="page.error" class="notification is-danger" v-translate>The links could not be loaded.</div>
-    <p v-else-if="!page.loading && links.length === 0" class="has-text-grey" v-translate>No link.</p>
-
-    <section v-for="group of groups" :key="group.host" class="mb-5 external-host">
-      <div class="is-flex is-align-items-center is-justify-content-space-between host-header">
-        <h3 class="is-size-6 has-text-weight-semibold">
-          <fa-icon icon="globe" class="mr-1 has-text-grey" />
-          <!-- a button, as a link: reached with Tab, pressed with Enter -->
-          <button
-            v-if="!host"
-            type="button"
-            class="host-name"
-            :title="$gettext('Only this site')"
-            @click="setHost(group.host)"
-          >
-            {{ group.host }}
+      <form class="field has-addons mb-2" role="search" @submit.prevent="search">
+        <div class="control is-expanded">
+          <input
+            v-model="typed"
+            type="search"
+            class="input is-small link-search"
+            :placeholder="$gettext('Site or address')"
+            :aria-label="$gettext('Site or address')"
+          />
+        </div>
+        <div class="control">
+          <button type="submit" class="button is-small" :aria-label="$gettext('Search')">
+            <fa-icon icon="search" />
           </button>
-          <span v-else>{{ group.host }}</span>
-          <span v-if="group.trusted" class="tag is-success is-light ml-2" v-translate>Trusted site</span>
-        </h3>
-        <button
-          class="button is-small host-trust"
-          :class="{ 'is-loading': busy === 'host:' + group.host }"
-          @click="trustHost(group.host, !group.trusted)"
-        >
-          <span v-if="group.trusted" v-translate>Do not trust this site</span>
-          <span v-else v-translate>Trust this site</span>
-        </button>
+        </div>
+      </form>
+
+      <!-- the statuses of the two lists by status; separate buttons: they wrap on a phone -->
+      <div v-if="byStatus" class="mb-2 status-filters">
+        <p class="is-size-7 has-text-grey mb-1">
+          {{ $gettext('Statuses shown:') }}
+          <button type="button" class="link-button ml-1 statuses-all" @click="setStatuses([...EXTERNAL_LINK_FILTERS])">
+            {{ $gettext('all') }}
+          </button>
+          ·
+          <button type="button" class="link-button statuses-default" @click="setStatuses([...DEFAULT_STATUSES])">
+            {{ $gettext('those to look at') }}
+          </button>
+        </p>
+        <div class="buttons are-small mb-0">
+          <button
+            v-for="status of EXTERNAL_LINK_FILTERS"
+            :key="status"
+            type="button"
+            class="button status-filter"
+            :class="filterClass(status)"
+            :aria-pressed="statuses.includes(status)"
+            @click="toggleStatus(status)"
+          >
+            <fa-icon v-if="statuses.includes(status)" icon="check" class="mr-1" />
+            <fa-icon v-else icon="circle" class="mr-1 status-dot" :class="dotClass(status)" />{{
+              statusLabel(status)
+            }}&nbsp;<span class="has-text-weight-semibold">{{ counts[status] ?? 0 }}</span>
+          </button>
+        </div>
       </div>
 
-      <div v-if="group.uncheckable" class="notification is-info is-light is-size-7 mt-2 mb-2 host-uncheckable">
-        <p class="has-text-weight-semibold" v-translate>
-          This site cannot be checked automatically: it refuses the link checker.
-        </p>
-        <p v-if="group.trusted" v-translate>
-          The site is trusted: its links are taken as genuine (followed by the search engines), unless one of them is
-          said not to be the right page any more.
-        </p>
-        <p v-else v-translate>
-          The site is not trusted: its links are not followed by the search engines until checked by hand.
-        </p>
-        <p v-translate>
-          You can check a link by hand: open it, then say whether it still leads to the right page. A check by hand
-          counts for a year.
-        </p>
-      </div>
+      <!-- what the list shows, each filter undone in one click -->
+      <p class="is-size-7 mb-2 list-summary">
+        <span class="has-text-weight-semibold">{{ viewLabel(view) }}</span>
+        <template v-if="byStatus">
+          · <span class="summary-statuses">{{ statusesSummary }}</span>
+        </template>
+        <span v-if="host" class="tag is-info is-light ml-1">
+          <fa-icon icon="globe" class="mr-1" />{{ host }}
+          <button class="delete is-small host-clear" :aria-label="$gettext('All sites')" @click="setHost(null)" />
+        </span>
+        <span v-if="q" class="tag is-light ml-1">
+          « {{ q }} »
+          <button
+            class="delete is-small search-clear"
+            :aria-label="$gettext('Clear the search')"
+            @click="clearSearch"
+          />
+        </span>
+        <span v-if="!page.error && (!page.loading || links.length)" class="has-text-grey">
+          — {{ $gettext('Found:') }} {{ total }}
+        </span>
+      </p>
 
-      <div v-for="link of group.links" :key="link.url" class="box external-link-item mt-2">
-        <div class="is-flex is-justify-content-space-between is-align-items-start">
-          <div class="link-body">
-            <p class="is-size-7">
-              <span class="tag mr-2" :class="tagClass(link.status)">{{ statusLabel(link.status) }}</span>
-              <span v-if="detail(link)" class="has-text-grey mr-2">{{ detail(link) }}</span>
-              <span
-                v-if="link.review"
-                class="tag is-light mr-2"
-                :class="link.review === 'genuine' ? 'is-success' : 'is-danger'"
-              >
-                {{ reviewLabel(link.review) }}
-              </span>
-              <!-- added lately by a contributor, not reviewed: in every list -->
-              <span v-if="link.new" class="tag is-primary is-light mr-2 new-tag">{{ $gettext('New') }}</span>
-              <!-- reviewed, but still to do: the address in the texts to update -->
-              <span
-                v-if="link.review === 'genuine' && link.replaceable && link.final_url"
-                class="tag is-info is-light new-address-tag"
-                >{{ $gettext('New address to use') }}</span
-              >
-            </p>
-            <p v-if="link.reviewed_at" class="is-size-7 has-text-grey mt-1 reviewed-by">
-              {{ $gettext('Checked by hand:') }} {{ $dateUtils.toLocalizedString(link.reviewed_at, 'll') }}
-              <template v-if="link.reviewed_by?.name">· {{ link.reviewed_by.name }}</template>
-              <span v-if="link.hand_check_due" class="has-text-warning-dark">
-                · {{ $gettext('more than a year ago: to check again') }}
-              </span>
-            </p>
-            <p v-else-if="link.host_uncheckable" class="is-size-7 has-text-grey mt-1 reviewed-by" v-translate>
-              Never checked by hand
-            </p>
-            <p class="mt-1 url">
-              <a :href="link.url" target="_blank" rel="noopener noreferrer nofollow">{{ link.url }}</a>
-            </p>
-            <p v-if="link.final_url" class="is-size-7 url">
-              <span class="has-text-grey">→</span>
-              <a :href="link.final_url" target="_blank" rel="noopener noreferrer nofollow">{{ link.final_url }}</a>
-              <span v-if="link.permanent === false" class="has-text-grey temporary-redirection" v-translate>
-                (temporary redirection)
-              </span>
-            </p>
-            <div
-              v-if="confirming === link.url && link.final_url"
-              class="notification is-info is-light mt-2 replace-confirm"
+      <div v-if="page.error" class="notification is-danger" v-translate>The links could not be loaded.</div>
+      <p v-else-if="!page.loading && links.length === 0" class="has-text-grey" v-translate>No link.</p>
+
+      <section v-for="group of groups" :key="group.host" class="mb-5 external-host">
+        <div class="is-flex is-align-items-center is-justify-content-space-between host-header">
+          <h3 class="is-size-6 has-text-weight-semibold">
+            <fa-icon icon="globe" class="mr-1 has-text-grey" />
+            <!-- a button, as a link: reached with Tab, pressed with Enter -->
+            <button
+              v-if="!host"
+              type="button"
+              class="host-name"
+              :title="$gettext('Only this site')"
+              @click="setHost(group.host)"
             >
-              <p v-translate>
-                The texts of the documents below get the new address. Each document gets a new version in your name.
+              {{ group.host }}
+            </button>
+            <span v-else>{{ group.host }}</span>
+            <span v-if="group.trusted" class="tag is-success is-light ml-2" v-translate>Trusted site</span>
+          </h3>
+          <button
+            class="button is-small host-trust"
+            :class="{ 'is-loading': busy === 'host:' + group.host }"
+            @click="trustHost(group.host, !group.trusted)"
+          >
+            <span v-if="group.trusted" v-translate>Do not trust this site</span>
+            <span v-else v-translate>Trust this site</span>
+          </button>
+        </div>
+
+        <div v-if="group.uncheckable" class="notification is-info is-light is-size-7 mt-2 mb-2 host-uncheckable">
+          <p class="has-text-weight-semibold" v-translate>
+            This site cannot be checked automatically: it refuses the link checker.
+          </p>
+          <p v-if="group.trusted" v-translate>
+            The site is trusted: its links are taken as genuine (followed by the search engines), unless one of them is
+            said not to be the right page any more.
+          </p>
+          <p v-else v-translate>
+            The site is not trusted: its links are not followed by the search engines until checked by hand.
+          </p>
+          <p v-translate>
+            You can check a link by hand: open it, then say whether it still leads to the right page. A check by hand
+            counts for a year.
+          </p>
+        </div>
+
+        <div v-for="link of group.links" :key="link.url" class="box external-link-item mt-2">
+          <div class="is-flex is-justify-content-space-between is-align-items-start">
+            <div class="link-body">
+              <p class="is-size-7">
+                <span class="tag mr-2" :class="tagClass(link.status)">{{ statusLabel(link.status) }}</span>
+                <span v-if="detail(link)" class="has-text-grey mr-2">{{ detail(link) }}</span>
+                <span
+                  v-if="link.review"
+                  class="tag is-light mr-2"
+                  :class="link.review === 'genuine' ? 'is-success' : 'is-danger'"
+                >
+                  {{ reviewLabel(link.review) }}
+                </span>
+                <!-- added lately by a contributor, not reviewed: in every list -->
+                <span v-if="link.new" class="tag is-primary is-light mr-2 new-tag">{{ $gettext('New') }}</span>
+                <!-- reviewed, but still to do: the address in the texts to update -->
+                <span
+                  v-if="link.review === 'genuine' && link.replaceable && link.final_url"
+                  class="tag is-info is-light new-address-tag"
+                  >{{ $gettext('New address to use') }}</span
+                >
               </p>
-              <p class="is-size-7 mt-1 url">{{ link.url }} → {{ link.final_url }}</p>
-              <p
-                v-if="temporaryRedirection(link)"
-                class="is-size-7 mt-1 has-text-weight-semibold replace-temporary"
-                v-translate
+              <p v-if="link.reviewed_at" class="is-size-7 has-text-grey mt-1 reviewed-by">
+                {{ $gettext('Checked by hand:') }} {{ $dateUtils.toLocalizedString(link.reviewed_at, 'll') }}
+                <template v-if="link.reviewed_by?.name">· {{ link.reviewed_by.name }}</template>
+                <span v-if="link.hand_check_due" class="has-text-warning-dark">
+                  · {{ $gettext('more than a year ago: to check again') }}
+                </span>
+              </p>
+              <p v-else-if="link.host_uncheckable" class="is-size-7 has-text-grey mt-1 reviewed-by" v-translate>
+                Never checked by hand
+              </p>
+              <p class="mt-1 url">
+                <a :href="link.url" target="_blank" rel="noopener noreferrer nofollow">{{ link.url }}</a>
+              </p>
+              <p v-if="link.final_url" class="is-size-7 url">
+                <span class="has-text-grey">→</span>
+                <a :href="link.final_url" target="_blank" rel="noopener noreferrer nofollow">{{ link.final_url }}</a>
+                <span v-if="link.permanent === false" class="has-text-grey temporary-redirection" v-translate>
+                  (temporary redirection)
+                </span>
+              </p>
+              <div
+                v-if="confirming === link.url && link.final_url"
+                class="notification is-info is-light mt-2 replace-confirm"
               >
-                The site redirects this link temporarily only: open the new address and replace only if it is the right
-                page.
-              </p>
-              <p class="is-size-7 mt-1">{{ $gettext('Documents to change:') }} {{ link.documents_count }}</p>
-              <div class="buttons are-small mt-2">
-                <button
-                  class="button is-info replace-confirm-button"
-                  :class="{ 'is-loading': busy === 'replace:' + link.url }"
-                  @click="replaceLink(link)"
+                <p v-translate>
+                  The texts of the documents below get the new address. Each document gets a new version in your name.
+                </p>
+                <p class="is-size-7 mt-1 url">{{ link.url }} → {{ link.final_url }}</p>
+                <p
+                  v-if="temporaryRedirection(link)"
+                  class="is-size-7 mt-1 has-text-weight-semibold replace-temporary"
                   v-translate
                 >
-                  Replace
-                </button>
-                <button class="button replace-cancel" @click="confirming = null" v-translate>Cancel</button>
+                  The site redirects this link temporarily only: open the new address and replace only if it is the
+                  right page.
+                </p>
+                <p class="is-size-7 mt-1">{{ $gettext('Documents to change:') }} {{ link.documents_count }}</p>
+                <div class="buttons are-small mt-2">
+                  <button
+                    class="button is-info replace-confirm-button"
+                    :class="{ 'is-loading': busy === 'replace:' + link.url }"
+                    @click="replaceLink(link)"
+                    v-translate
+                  >
+                    Replace
+                  </button>
+                  <button class="button replace-cancel" @click="confirming = null" v-translate>Cancel</button>
+                </div>
               </div>
-            </div>
-            <p v-if="replaceErrors.get(link.url)" class="notification is-danger is-light is-size-7 mt-2 replace-error">
-              {{ replaceErrors.get(link.url) }}
-            </p>
-            <div
-              v-if="skippedBy.get(link.url)?.length"
-              class="notification is-warning is-light is-size-7 mt-2 replace-skipped"
-            >
-              <p v-translate>Not replaced in these texts, where the address is written otherwise: to change by hand.</p>
-              <ul>
-                <li
-                  v-for="skipped of skippedBy.get(link.url)"
-                  :key="skipped.document_id + (skipped.lang ?? '') + (skipped.field ?? '')"
+              <p
+                v-if="replaceErrors.get(link.url)"
+                class="notification is-danger is-light is-size-7 mt-2 replace-error"
+              >
+                {{ replaceErrors.get(link.url) }}
+              </p>
+              <div
+                v-if="skippedBy.get(link.url)?.length"
+                class="notification is-warning is-light is-size-7 mt-2 replace-skipped"
+              >
+                <p v-translate>
+                  Not replaced in these texts, where the address is written otherwise: to change by hand.
+                </p>
+                <ul>
+                  <li
+                    v-for="skipped of skippedBy.get(link.url)"
+                    :key="skipped.document_id + (skipped.lang ?? '') + (skipped.field ?? '')"
+                  >
+                    <router-link :to="skippedRoute(link, skipped)">{{ skippedTitle(link, skipped) }}</router-link>
+                    <span v-if="skipped.field" class="tag is-info is-light ml-1">{{ $gettext('Website') }}</span>
+                    <span v-else class="tag is-light ml-1">{{ skipped.lang }}</span>
+                  </li>
+                </ul>
+              </div>
+              <div v-if="titleChanged(link)" class="is-size-7 mt-1 title-change">
+                <p>
+                  <span class="has-text-grey">{{ referenceTitleLabel(link) }}</span> « {{ link.first_title }} »
+                </p>
+                <p>
+                  <span class="has-text-grey">{{ $gettext('Title now:') }}</span> « {{ link.last_title }} »
+                </p>
+              </div>
+              <p v-else-if="link.last_title" class="is-size-7 mt-1">
+                <span class="has-text-grey">{{ $gettext('Title:') }}</span> « {{ link.last_title }} »
+              </p>
+              <p class="is-size-7 has-text-grey mt-1">
+                <template v-if="link.failures && link.first_failure_at">
+                  {{ $gettext('Failures:') }} {{ link.failures }}, {{ $gettext('since') }}
+                  {{ $dateUtils.toLocalizedString(link.first_failure_at, 'll') }} ·
+                </template>
+                <template v-if="link.last_checked_at">
+                  {{ $gettext('Checked') }} {{ $dateUtils.timeAgo(link.last_checked_at) }}
+                </template>
+                <template v-else>{{ $gettext('Not checked yet') }}</template>
+                <template v-if="recheckPending(link)">
+                  · {{ $gettext('to be checked again at the next run') }}</template
                 >
-                  <router-link :to="skippedRoute(link, skipped)">{{ skippedTitle(link, skipped) }}</router-link>
-                  <span v-if="skipped.field" class="tag is-info is-light ml-1">{{ $gettext('Website') }}</span>
-                  <span v-else class="tag is-light ml-1">{{ skipped.lang }}</span>
+              </p>
+              <ul class="mt-2 documents">
+                <li v-for="doc of link.documents" :key="doc.document_id">
+                  <icon-document :document-type="letterToDocumentType[doc.document_type]" fixed-width />
+                  <router-link :to="documentRoute(doc.document_type, doc.document_id, doc.langs[0])">
+                    {{ titleOf(doc) }}
+                  </router-link>
+                  <span v-for="lang of doc.langs" :key="lang" class="tag is-light ml-1">{{ lang }}</span>
+                  <!-- the address field of the document, not a text -->
+                  <span v-for="field of doc.fields ?? []" :key="field" class="tag is-info is-light ml-1 field-tag">{{
+                    $gettext('Website')
+                  }}</span>
+                  <!-- how the texts write the link: its labels, an image, the address alone -->
+                  <template v-for="label of doc.labels ?? []" :key="label">
+                    <span v-if="label" class="is-size-7 ml-1 link-label">«&nbsp;{{ label }}&nbsp;»</span>
+                    <span v-else class="tag is-light ml-1 image-tag">{{ $gettext('Image') }}</span>
+                  </template>
+                  <span
+                    v-if="doc.bare"
+                    class="tag is-light ml-1 bare-tag"
+                    :title="$gettext('The address is written alone in the text, with no label')"
+                    >{{ $gettext('Bare address') }}</span
+                  >
+                  <span v-if="doc.added_at" class="is-size-7 has-text-grey ml-1 added">
+                    {{ $gettext('added') }} {{ $dateUtils.toLocalizedString(doc.added_at, 'll') }}
+                    <template v-if="doc.added_by">
+                      {{ $gettext('by') }} <contributor-link :contributor="doc.added_by" />
+                    </template>
+                  </span>
+                </li>
+                <li v-if="link.documents_count > link.documents.length" class="has-text-grey is-size-7">
+                  {{ $gettext('and others:') }} {{ link.documents_count - link.documents.length }}
                 </li>
               </ul>
             </div>
-            <div v-if="titleChanged(link)" class="is-size-7 mt-1 title-change">
-              <p>
-                <span class="has-text-grey">{{ referenceTitleLabel(link) }}</span> « {{ link.first_title }} »
-              </p>
-              <p>
-                <span class="has-text-grey">{{ $gettext('Title now:') }}</span> « {{ link.last_title }} »
-              </p>
-            </div>
-            <p v-else-if="link.last_title" class="is-size-7 mt-1">
-              <span class="has-text-grey">{{ $gettext('Title:') }}</span> « {{ link.last_title }} »
-            </p>
-            <p class="is-size-7 has-text-grey mt-1">
-              <template v-if="link.failures && link.first_failure_at">
-                {{ $gettext('Failures:') }} {{ link.failures }}, {{ $gettext('since') }}
-                {{ $dateUtils.toLocalizedString(link.first_failure_at, 'll') }} ·
-              </template>
-              <template v-if="link.last_checked_at">
-                {{ $gettext('Checked') }} {{ $dateUtils.timeAgo(link.last_checked_at) }}
-              </template>
-              <template v-else>{{ $gettext('Not checked yet') }}</template>
-              <template v-if="recheckPending(link)"> · {{ $gettext('to be checked again at the next run') }}</template>
-            </p>
-            <ul class="mt-2 documents">
-              <li v-for="doc of link.documents" :key="doc.document_id">
-                <icon-document :document-type="letterToDocumentType[doc.document_type]" fixed-width />
-                <router-link :to="documentRoute(doc.document_type, doc.document_id, doc.langs[0])">
-                  {{ titleOf(doc) }}
-                </router-link>
-                <span v-for="lang of doc.langs" :key="lang" class="tag is-light ml-1">{{ lang }}</span>
-                <!-- the address field of the document, not a text -->
-                <span v-for="field of doc.fields ?? []" :key="field" class="tag is-info is-light ml-1 field-tag">{{
-                  $gettext('Website')
-                }}</span>
-                <!-- how the texts write the link: its labels, an image, the address alone -->
-                <template v-for="label of doc.labels ?? []" :key="label">
-                  <span v-if="label" class="is-size-7 ml-1 link-label">«&nbsp;{{ label }}&nbsp;»</span>
-                  <span v-else class="tag is-light ml-1 image-tag">{{ $gettext('Image') }}</span>
-                </template>
-                <span
-                  v-if="doc.bare"
-                  class="tag is-light ml-1 bare-tag"
-                  :title="$gettext('The address is written alone in the text, with no label')"
-                  >{{ $gettext('Bare address') }}</span
-                >
-                <span v-if="doc.added_at" class="is-size-7 has-text-grey ml-1 added">
-                  {{ $gettext('added') }} {{ $dateUtils.toLocalizedString(doc.added_at, 'll') }}
-                  <template v-if="doc.added_by">
-                    {{ $gettext('by') }} <contributor-link :contributor="doc.added_by" />
-                  </template>
-                </span>
-              </li>
-              <li v-if="link.documents_count > link.documents.length" class="has-text-grey is-size-7">
-                {{ $gettext('and others:') }} {{ link.documents_count - link.documents.length }}
-              </li>
-            </ul>
-          </div>
 
-          <div class="buttons are-small is-flex-shrink-0 ml-3 is-flex-direction-column is-align-items-stretch">
-            <!-- a link checked by hand a year ago: confirmed again -->
-            <button
-              v-if="!link.review || link.hand_check_due"
-              class="button is-success is-light review-genuine"
-              :class="{ 'is-loading': busy === link.url }"
-              :title="$gettext('The link still leads to the right page')"
-              @click="review(link, 'genuine')"
-            >
-              <fa-icon icon="check" class="mr-1" /><span v-translate>Still the right page</span>
-            </button>
-            <p v-if="!link.review || link.hand_check_due" class="is-size-7 has-text-grey action-help" v-translate>
-              Followed, unless it fails
-            </p>
-            <template v-if="!link.review">
+            <div class="buttons are-small is-flex-shrink-0 ml-3 is-flex-direction-column is-align-items-stretch">
+              <!-- a link checked by hand a year ago: confirmed again -->
               <button
-                class="button is-danger is-light review-gone"
+                v-if="!link.review || link.hand_check_due"
+                class="button is-success is-light review-genuine"
                 :class="{ 'is-loading': busy === link.url }"
-                :title="$gettext('The page is gone, or the link leads to another page (a generic one...)')"
-                @click="review(link, 'gone')"
+                :title="$gettext('The link still leads to the right page')"
+                @click="review(link, 'genuine')"
               >
-                <fa-icon icon="xmark" class="mr-1" /><span v-translate>Not the right page any more</span>
+                <fa-icon icon="check" class="mr-1" /><span v-translate>Still the right page</span>
               </button>
-              <p class="is-size-7 has-text-grey action-help" v-translate>Never followed: to correct</p>
-              <button
-                class="button is-danger is-light review-taken-over"
-                :class="{ 'is-loading': busy === link.url }"
-                :title="$gettext('The domain was taken over: the link must be removed')"
-                @click="review(link, 'taken_over')"
-              >
-                <span v-translate>Taken over</span>
-              </button>
-              <p class="is-size-7 has-text-grey action-help" v-translate>Never followed: to remove</p>
-            </template>
-            <button
-              v-else
-              class="button review-undo"
-              :class="{ 'is-loading': busy === link.url }"
-              @click="review(link, null)"
-            >
-              <span v-translate>Undo the review</span>
-            </button>
-            <template v-if="link.replaceable && link.final_url">
-              <button
-                class="button is-info is-light replace"
-                :disabled="confirming === link.url"
-                :title="$gettext('Write the address the link leads to now in the texts')"
-                @click="askReplace(link)"
-              >
-                <fa-icon icon="pen" class="mr-1" /><span v-translate>Use the new address</span>
-              </button>
-              <p class="is-size-7 has-text-grey action-help" v-translate>
-                In the texts: a new version of each document
+              <p v-if="!link.review || link.hand_check_due" class="is-size-7 has-text-grey action-help" v-translate>
+                Followed, unless it fails
               </p>
-            </template>
-            <button
-              class="button recheck"
-              :disabled="recheckPending(link)"
-              :class="{ 'is-loading': busy === 'recheck:' + link.url }"
-              @click="recheck(link)"
-            >
-              <fa-icon icon="rotate" class="mr-1" /><span v-translate>Check again</span>
-            </button>
+              <template v-if="!link.review">
+                <button
+                  class="button is-danger is-light review-gone"
+                  :class="{ 'is-loading': busy === link.url }"
+                  :title="$gettext('The page is gone, or the link leads to another page (a generic one...)')"
+                  @click="review(link, 'gone')"
+                >
+                  <fa-icon icon="xmark" class="mr-1" /><span v-translate>Not the right page any more</span>
+                </button>
+                <p class="is-size-7 has-text-grey action-help" v-translate>Never followed: to correct</p>
+                <button
+                  class="button is-danger is-light review-taken-over"
+                  :class="{ 'is-loading': busy === link.url }"
+                  :title="$gettext('The domain was taken over: the link must be removed')"
+                  @click="review(link, 'taken_over')"
+                >
+                  <span v-translate>Taken over</span>
+                </button>
+                <p class="is-size-7 has-text-grey action-help" v-translate>Never followed: to remove</p>
+              </template>
+              <button
+                v-else
+                class="button review-undo"
+                :class="{ 'is-loading': busy === link.url }"
+                @click="review(link, null)"
+              >
+                <span v-translate>Undo the review</span>
+              </button>
+              <template v-if="link.replaceable && link.final_url">
+                <button
+                  class="button is-info is-light replace"
+                  :disabled="confirming === link.url"
+                  :title="$gettext('Write the address the link leads to now in the texts')"
+                  @click="askReplace(link)"
+                >
+                  <fa-icon icon="pen" class="mr-1" /><span v-translate>Use the new address</span>
+                </button>
+                <p class="is-size-7 has-text-grey action-help" v-translate>
+                  In the texts: a new version of each document
+                </p>
+              </template>
+              <button
+                class="button recheck"
+                :disabled="recheckPending(link)"
+                :class="{ 'is-loading': busy === 'recheck:' + link.url }"
+                @click="recheck(link)"
+              >
+                <fa-icon icon="rotate" class="mr-1" /><span v-translate>Check again</span>
+              </button>
+            </div>
           </div>
         </div>
+      </section>
+
+      <div v-if="actionError" class="notification is-danger" v-translate>The change could not be saved.</div>
+      <div v-if="replaced" class="notification is-success is-light replaced">
+        <button class="delete" :aria-label="$gettext('Close')" @click="replaced = null" />
+        {{ $gettext('Address replaced, documents changed:') }} {{ replaced.documents }}
+        <p class="is-size-7 url">{{ replaced.url }} → {{ replaced.new_url }}</p>
       </div>
-    </section>
 
-    <div v-if="actionError" class="notification is-danger" v-translate>The change could not be saved.</div>
-    <div v-if="replaced" class="notification is-success is-light replaced">
-      <button class="delete" :aria-label="$gettext('Close')" @click="replaced = null" />
-      {{ $gettext('Address replaced, documents changed:') }} {{ replaced.documents }}
-      <p class="is-size-7 url">{{ replaced.url }} → {{ replaced.new_url }}</p>
-    </div>
-
-    <div class="has-text-centered mt-4">
-      <button
-        v-if="links.length < total"
-        class="button"
-        :class="{ 'is-loading': page.loading }"
-        @click="loadMore"
-        v-translate
-      >
-        More
-      </button>
-      <span v-else-if="page.loading" class="button is-loading is-white" />
+      <div class="has-text-centered mt-4">
+        <button
+          v-if="links.length < total"
+          class="button"
+          :class="{ 'is-loading': page.loading }"
+          @click="loadMore"
+          v-translate
+        >
+          More
+        </button>
+        <span v-else-if="page.loading" class="button is-loading is-white" />
+      </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, shallowRef } from 'vue';
+import { computed, nextTick, reactive, ref, shallowRef } from 'vue';
 
 import { documentRoute, documentTitle, type ListedDocument } from './deleted-documents';
 
@@ -859,6 +876,25 @@ function setView(tab: View) {
   }
 }
 
+/** The arrow keys, Home and End on the tabs: the tab selected, and focused */
+function onTabKey(event: KeyboardEvent) {
+  const index = VIEWS.indexOf(view.value);
+  const moves: Record<string, number> = {
+    ArrowRight: (index + 1) % VIEWS.length,
+    ArrowLeft: (index - 1 + VIEWS.length) % VIEWS.length,
+    Home: 0,
+    End: VIEWS.length - 1,
+  };
+  const next = moves[event.key];
+  if (next === undefined) {
+    return;
+  }
+  event.preventDefault();
+  const tab = VIEWS[next]!;
+  setView(tab);
+  nextTick(() => document.getElementById('external-links-tab-' + tab)?.focus());
+}
+
 function setStatuses(selected: ExternalLinkFilter[]) {
   // none selected: the default ones (as the API)
   statuses.value = selected.length ? selected : [...DEFAULT_STATUSES];
@@ -904,6 +940,14 @@ function review(link: ExternalLink, value: ExternalLinkReview | null) {
       shown.review = value;
       shown.reviewed_at = value ? new Date().toISOString() : null;
       shown.reviewed_by = null;
+      if (value) {
+        // reviewed: not new any more
+        shown.new = false;
+      }
+      if (value === 'genuine' && shown.last_title) {
+        // the title seen now becomes the one of reference (as the API)
+        shown.first_title = shown.last_title;
+      }
       // a review is the check by hand; undone, a link of a site that cannot be checked is to check again
       shown.hand_check_due = value === null && !!shown.host_uncheckable;
       settle([shown]);
