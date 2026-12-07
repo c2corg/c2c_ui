@@ -107,8 +107,11 @@ export const useGpsFilesStore = defineStore('gps-files', () => {
     void write(file);
   }
 
-  /** The tracks given, merged in one, in the file of the first one, in place of the first one */
-  function merge(tracks: GpsTrack[]) {
+  /**
+   * The tracks given, merged in one, in the file of the first one, in place of the first one. `undone` is called if the
+   * merged track cannot be stored, once the merge is undone.
+   */
+  function merge(tracks: GpsTrack[], undone?: () => void) {
     if (tracks.length < 2) return null;
     const target = fileOf(tracks[0].id);
     if (!target) return null;
@@ -140,11 +143,14 @@ export const useGpsFilesStore = defineStore('gps-files', () => {
       before.forEach((previous, file) => {
         const kept = new Set(removed.has(file.id) ? [] : file.tracks.map((track) => track.id));
         file.tracks = previous.filter((track) => ids.has(track.id) || kept.has(track.id));
+        // nor the waypoints of a file deleted
+        if (removed.has(file.id)) file.waypoints = [];
       });
       const shown = new Set(files.value.map((file) => file.id));
       const back = [...before.keys()].filter((file) => !shown.has(file.id) && !isEmpty(file));
       back.forEach((file) => removed.delete(file.id));
       files.value = [...files.value, ...back].sort((a, b) => a.added - b.added);
+      undone?.();
     });
     // the target too, once its write is asked: a change of it (removing the merged track) waits as well
     [target, ...changed].forEach((file) => held.set(file.id, done));

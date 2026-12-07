@@ -209,17 +209,21 @@ describe('the GPS files store', () => {
     const store = useGpsFilesStore();
     const [a, b, c] = [track('a', 1000), track('b', 2000), track('c', 3000)];
     store.add(file('f', [a]));
-    store.add(file('g', [b, c]));
+    store.add({ ...file('g', [b, c]), waypoints: [{ name: 'W', coordinates: [6, 45, 0, 0] }] });
     await settled();
     storage.failWrite = GPS_FILE_KEY + 'f';
-    store.merge([a, b]);
+    const undone = vi.fn();
+    store.merge([a, b], undone);
     store.remove('g');
     await settled();
     storage.failWrite = '';
 
-    // the merge undone: g is back with the track merged, not with the one deleted with it
+    // the merge undone: g is back with the track merged, not with the track and the waypoint deleted with it
+    expect(undone).toHaveBeenCalledOnce();
     expect(store.files.map((f) => f.tracks.map((t) => t.id))).toEqual([['a'], ['b']]);
-    expect(((await get(GPS_FILE_KEY + 'g')) as GpsFile).tracks.map((t) => t.id)).toEqual(['b']);
+    const stored = (await get(GPS_FILE_KEY + 'g')) as GpsFile;
+    expect(stored.tracks.map((t) => t.id)).toEqual(['b']);
+    expect(stored.waypoints).toEqual([]);
   });
 
   it('deletes a file of a merge once the merged track is stored', async () => {
@@ -228,10 +232,12 @@ describe('the GPS files store', () => {
     store.add(file('f', [a]));
     store.add(file('g', [b, c]));
     await settled();
-    store.merge([a, b]);
+    const undone = vi.fn();
+    store.merge([a, b], undone);
     store.remove('g');
     await settled();
 
+    expect(undone).not.toHaveBeenCalled();
     expect(store.files.map((f) => f.id)).toEqual(['f']);
     expect(await get(GPS_FILE_KEY + 'g')).toBeUndefined();
   });

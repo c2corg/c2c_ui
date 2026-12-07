@@ -382,7 +382,11 @@ function selectTrack(id: string, event: MouseEvent | KeyboardEvent) {
 }
 
 function mergeSelected() {
-  const merged = gpsFiles.merge(selectedTracks.value);
+  const previous = [...props.selected];
+  // a merge undone (its track could not be stored): the tracks merged selected again, unless the selection changed
+  const merged = gpsFiles.merge(selectedTracks.value, () => {
+    if (props.selected.length === 1 && props.selected[0] === merged?.id) emit('update:selected', previous);
+  });
   if (merged) emit('update:selected', [merged.id]);
 }
 
