@@ -660,6 +660,39 @@ describe('TrackEditor', () => {
       expect(map.canvas.style.cursor).toBe('pointer');
     });
 
+    it('says nothing when a modifier makes a click on the map do nothing', () => {
+      const editor = create();
+      editor.setGeometry({ point: null, lines: [line] });
+      editor.setDrawing(true);
+
+      move(7, 46, { shiftKey: true });
+
+      expect(editor.state.action).toBeNull();
+    });
+
+    it('says nothing of the rectangle with the mouse out of the map', () => {
+      const editor = create();
+      editor.setGeometry({ point: null, lines: [line] });
+      editor.setRectangleMode(true);
+      expect(editor.state.action).toBeNull();
+
+      move(7, 46);
+      expect(editor.state.action).toBe('rectangle');
+    });
+
+    it('updates under a still mouse when the position under it is deleted', () => {
+      const editor = create();
+      editor.setGeometry({ point: null, lines: [[...line, [7, 45.9, NaN, NaN]]] });
+      click(6.9, 45.9);
+      move(6.9, 45.9);
+      expect(editor.state.action).toBe('unselect');
+
+      editor.deleteSelection();
+
+      expect(editor.state.action).toBe('insert');
+      expect(map.canvas.style.cursor).toBe('copy');
+    });
+
     it('adds at the centre in the touch mode, wherever the finger is', () => {
       const editor = create({ touch: true });
       editor.setGeometry({ point: null, lines: [] });

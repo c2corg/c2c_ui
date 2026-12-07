@@ -119,8 +119,11 @@ const gestures = computed(() => {
     {
       title: $gettext('On a point'),
       dot: 'is-point',
+      // a finger moves the positions of the lines, not the point of the document
       rows: props.touch
-        ? [[hints.select], [hints.move], ...(lines ? [[hints['add-after'], undefined, drawHere] as Row] : [])]
+        ? lines
+          ? [[hints.select], [hints.move], [hints['add-after'], undefined, drawHere]]
+          : []
         : [[hints.select], ...(lines ? [[hints['add-after'], undefined, drawHere] as Row] : []), [hints.delete]],
     },
   ];

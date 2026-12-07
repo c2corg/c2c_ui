@@ -218,12 +218,13 @@ const titles = computed(() => {
   return buttons;
 });
 
-// the help opens by itself after the first point drawn, once in this browser (on any page)
+// the help opens by itself after the first point drawn (not after a deletion), once in this browser (on any page)
 const HELP_SEEN = 'MapEditHelp.seen';
 watch(
   () => props.state.canUndo,
   (canUndo) => {
-    if (canUndo && !localStorage.getItem(HELP_SEEN)) help.value = true;
+    const drawn = props.state.drawing || props.state.inserting;
+    if (canUndo && drawn && !localStorage.getItem(HELP_SEEN)) help.value = true;
   }
 );
 watch(help, (shown) => shown && localStorage.setItem(HELP_SEEN, '1'));

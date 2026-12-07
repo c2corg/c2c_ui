@@ -183,6 +183,7 @@ export class TrackEditor {
   // what is under the mouse, and whether Shift, Ctrl or Cmd is held: what a click would do
   private pointed: { on: 'vertex' | 'point' | 'segment' | 'map'; vertex?: VertexRef } | null = null;
   private modifier = false;
+  private pointerPoint: ScreenPoint | null = null;
   private emittedAction: EditAction | null = null;
   // touch mode: the position following the map, where it stays on the screen
   private moving: { vertex: VertexRef; screen: ScreenPoint; before: Snapshot; moved: boolean } | null = null;
@@ -311,7 +312,8 @@ export class TrackEditor {
 
   private action(): EditAction | null {
     if (this.paused) return null;
-    if (this.rectangle) return 'rectangle';
+    // the mouse out of the map: no hint
+    if (this.rectangle) return this.touch || this.pointed ? 'rectangle' : null;
     const placing = this.options.pointEditable && !this.geometry.point;
     const idle = this.geometry.lines.some((line) => line.length) ? 'idle' : null;
     if (this.touch) {
@@ -329,6 +331,8 @@ export class TrackEditor {
           : selection?.kind === 'vertex' && sameVertex(selection.vertex, pointed.vertex!);
       return this.modifier ? 'delete' : selected ? 'unselect' : 'select';
     }
+    // Shift, Ctrl or Cmd + click elsewhere does nothing
+    if (this.modifier) return null;
     if (pointed.on === 'segment') return 'insert';
     if (placing) return 'place';
     if (this.drawing) return 'add';
@@ -360,6 +364,9 @@ export class TrackEditor {
   setRectangleMode(rectangle: boolean) {
     this.rectangle = rectangle;
     this.cancelRectangle();
+    // the mouse is on the button: the next move over the map says what is under it
+    this.pointed = null;
+    this.pointerPoint = null;
     if (rectangle) {
       // no more dashed line to the next position, nor crosshair
       this.drawing = false;
@@ -544,6 +551,7 @@ export class TrackEditor {
     this.selection = selection;
     this.inserting = this.inserting && selection?.kind === 'vertex';
     this.stopMoving(false);
+    this.locate();
     this.render();
     this.emitState();
     this.options.onChange?.(this.geometry);
@@ -561,6 +569,7 @@ export class TrackEditor {
     this.geometry = geometry;
     this.selection = selection;
     if (selection?.kind !== 'vertex') this.inserting = false;
+    this.locate();
     this.render();
     this.emitState();
     this.options.onChange?.(geometry);
@@ -806,6 +815,9 @@ export class TrackEditor {
   private onMoveEnd = () => {
     // the dots in view of a long track
     if (this.verticesView) this.scheduleRender();
+    // what is under a still mouse changed with the view
+    this.locate();
+    this.pointerChanged();
     const moving = this.moving;
     if (!moving?.moved) return;
     const geometry = this.geometry;
@@ -905,26 +917,43 @@ export class TrackEditor {
       this.dragTo(event.lngLat);
       return;
     }
-    if (this.inactive() || this.touch) return;
+    if (this.paused || this.destroyed || this.touch) return;
+    if (this.rectangle) {
+      // only for the hint: the mouse is in the map
+      if (!this.pointed) {
+        this.pointed = { on: 'map' };
+        this.pointerChanged();
+      }
+      return;
+    }
     this.pointer = event.lngLat;
     const original = event.originalEvent as MouseEvent | undefined;
     this.modifier = !!original && (original.shiftKey || original.ctrlKey || original.metaKey);
-    const vertex = this.vertexAt(event.point);
-    if (vertex) {
-      this.hover = null;
-      this.pointed = { on: 'vertex', vertex };
-    } else if (this.pointAt(event.point)) {
-      this.hover = null;
-      this.pointed = { on: 'point' };
-    } else {
-      this.hover = this.segmentAt(event.point);
-      this.pointed = { on: this.hover ? 'segment' : 'map' };
-    }
+    this.pointerPoint = event.point;
+    this.locate();
     this.pointerChanged();
   };
 
+  // what is under the mouse, again when the geometry or the view changed under it
+  private locate() {
+    const point = this.pointerPoint;
+    if (!point || this.touch) return;
+    const vertex = this.vertexAt(point);
+    if (vertex) {
+      this.hover = null;
+      this.pointed = { on: 'vertex', vertex };
+    } else if (this.pointAt(point)) {
+      this.hover = null;
+      this.pointed = { on: 'point' };
+    } else {
+      this.hover = this.segmentAt(point);
+      this.pointed = { on: this.hover ? 'segment' : 'map' };
+    }
+  }
+
   private onMouseOut = () => {
     this.pointer = null;
+    this.pointerPoint = null;
     this.hover = null;
     this.pointed = null;
     this.pointerChanged();
@@ -1299,7 +1328,9 @@ export class TrackEditor {
 
     this.crosshairElement.classList.toggle(
       'is-visible',
-      !this.paused && this.touch && (this.drawing || this.inserting || !!this.moving)
+      !this.paused &&
+        this.touch &&
+        (this.drawing || this.inserting || !!this.moving || (!!this.options.pointEditable && !this.geometry.point))
     );
     this.updateInsertMarker();
     this.setCursor();

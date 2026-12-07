@@ -122,7 +122,7 @@
       :point-editable="edit.pointEditable"
       :closable="editClosable"
       :resettable="!!initialEditGeometry"
-      :help-target="edit.helpTarget"
+      :help-target="isFullscreen ? undefined : edit.helpTarget"
       @action="onEditAction"
     />
 
