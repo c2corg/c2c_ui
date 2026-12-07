@@ -715,7 +715,9 @@ export class TrackEditor {
       // a click: it selects (the click that follows does it)
       return;
     }
+    // the click that may follow the drag (a short one) does nothing else; MapLibre sends none after a longer one
     this.suppressClick = true;
+    setTimeout(() => (this.suppressClick = false), 0);
     const geometry = this.geometry;
     this.geometry = drag.before.geometry;
     const selection: Selection = drag.target === 'point' ? { kind: 'point' } : { kind: 'vertex', vertex: drag.target };
@@ -939,13 +941,17 @@ export class TrackEditor {
         type: 'circle',
         source: 'edit-vertices',
         paint: {
+          // by the zoom (a "zoom" expression has to be the top one): the ends and the selection bigger
           'circle-radius': [
-            'case',
-            ['get', 'selected'],
-            7,
-            ['!=', ['get', 'role'], 'middle'],
-            6,
-            ['interpolate', ['linear'], ['zoom'], 10, 2, 14, 3.5, 17, 5],
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            10,
+            ['case', ['get', 'selected'], 7, ['!=', ['get', 'role'], 'middle'], 6, 3.5],
+            14,
+            ['case', ['get', 'selected'], 7, ['!=', ['get', 'role'], 'middle'], 6, 4.5],
+            17,
+            ['case', ['get', 'selected'], 7, ['!=', ['get', 'role'], 'middle'], 6, 5.5],
           ],
           'circle-color': [
             'case',
@@ -1127,7 +1133,12 @@ export class TrackEditor {
       });
       // not a click on the map under it
       element.addEventListener('mousedown', (event) => event.stopPropagation());
-      this.insertMarker = new Marker({ element, anchor: 'left', offset: [10, 0] });
+      // placed before it is added: MapLibre places it on the map at once
+      const position = this.geometry.lines[vertex.line][vertex.index];
+      this.insertMarker = new Marker({ element, anchor: 'left', offset: [10, 0] }).setLngLat([
+        position[0],
+        position[1],
+      ]);
       this.insertMarker.addTo(this.map);
     }
     this.insertMarker.getElement().classList.toggle('is-active', this.inserting);

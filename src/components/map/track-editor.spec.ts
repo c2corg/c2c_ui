@@ -1,0 +1,371 @@
+import { flushPromises } from '@vue/test-utils';
+import type { FeatureCollection } from 'geojson';
+import type { Map as MapLibreMap } from 'maplibre-gl';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { FakeMap, resetMocks } from './maplibre-mock';
+import { EDITOR_LAYER_IDS, TrackEditor, type TrackEditorOptions } from './track-editor';
+
+import type { EditGeometry } from '@/js/geo/track-edit/track-ops';
+
+vi.mock('maplibre-gl', () => import('./maplibre-mock'));
+
+// the fake map: a pixel is a thousandth of a degree (project, unproject), the pointer tolerance 10 pixels
+const pixel = (lng: number, lat: number) => ({ x: lng * 1000, y: lat * 1000 });
+
+let container: HTMLElement;
+let map: FakeMap;
+let editor: TrackEditor | null;
+
+const create = (options: TrackEditorOptions = {}) => {
+  map = new FakeMap({ style: { version: 8, sources: {}, layers: [] }, container });
+  editor = new TrackEditor(map as unknown as MapLibreMap, { touch: false, ...options });
+  return editor;
+};
+
+// a click on the map at a longitude, latitude
+const click = (lng: number, lat: number, originalEvent: Record<string, unknown> = {}) =>
+  map.fire('click', { point: pixel(lng, lat), lngLat: { lng, lat }, originalEvent });
+
+const positions = (geometry: EditGeometry) => geometry.lines.map((line) => line.map(([lon, lat]) => [lon, lat]));
+const features = (id: string) => (map.data[id] as FeatureCollection).features;
+
+beforeEach(() => {
+  resetMocks();
+  container = document.createElement('div');
+  document.body.append(container);
+});
+afterEach(() => {
+  editor?.destroy();
+  editor = null;
+  container.remove();
+});
+
+describe('TrackEditor', () => {
+  it('adds its layers and sources to the map', () => {
+    create();
+
+    expect(EDITOR_LAYER_IDS.every((id) => map.getLayer(id))).toBe(true);
+    expect(Object.keys(map.style.sources)).toContain('edit-lines');
+  });
+
+  it('draws the geometry it is given', () => {
+    const editor = create();
+
+    editor.setGeometry({
+      point: null,
+      lines: [
+        [
+          [6.8, 45.9, 1000, NaN],
+          [6.9, 45.9, 1000, NaN],
+        ],
+      ],
+    });
+
+    expect(features('edit-lines').length).toBeGreaterThan(0);
+    expect(editor.state).toMatchObject({ empty: false, lines: 1, canUndo: false, drawing: false });
+  });
+
+  it('draws at first, when there is nothing yet', () => {
+    const editor = create();
+
+    editor.setGeometry({ point: null, lines: [] });
+
+    expect(editor.state).toMatchObject({ empty: true, drawing: true });
+  });
+
+  it('adds a position at each click while drawing, and tells of the change', () => {
+    const onChange = vi.fn();
+    const editor = create({ onChange });
+    editor.setGeometry({ point: null, lines: [] });
+
+    click(6.8, 45.9);
+    click(6.9, 45.95);
+
+    expect(positions(editor.getGeometry())).toEqual([
+      [
+        [6.8, 45.9],
+        [6.9, 45.95],
+      ],
+    ]);
+    expect(onChange).toHaveBeenCalledTimes(2);
+    expect(onChange).toHaveBeenLastCalledWith(editor.getGeometry());
+    expect(editor.state.canUndo).toBe(true);
+  });
+
+  it('does not draw when its lines are not editable', () => {
+    const editor = create({ linesEditable: false });
+    editor.setGeometry({ point: null, lines: [] });
+
+    click(6.8, 45.9);
+
+    expect(editor.getGeometry().lines).toEqual([]);
+    expect(editor.state.drawing).toBe(false);
+  });
+
+  it('places the point of the document at the first click, when it has none', () => {
+    const onChange = vi.fn();
+    const editor = create({ pointEditable: true, linesEditable: false, onChange });
+    editor.setGeometry({ point: null, lines: [] });
+
+    click(6.8, 45.9);
+
+    expect(editor.getGeometry().point).toEqual([6.8, 45.9]);
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('selects a position by a click on it, and deselects by a click on it again', () => {
+    const editor = create();
+    editor.setGeometry({
+      point: null,
+      lines: [
+        [
+          [6.8, 45.9, NaN, NaN],
+          [6.9, 45.9, NaN, NaN],
+        ],
+      ],
+    });
+
+    click(6.9, 45.9);
+    expect(editor.state.selection).toBe('vertex');
+
+    click(6.9, 45.9);
+    expect(editor.state.selection).toBeNull();
+  });
+
+  it('deletes a position by a Shift click', () => {
+    const editor = create();
+    editor.setGeometry({
+      point: null,
+      lines: [
+        [
+          [6.8, 45.9, NaN, NaN],
+          [6.9, 45.9, NaN, NaN],
+          [7, 45.9, NaN, NaN],
+        ],
+      ],
+    });
+
+    click(6.9, 45.9, { shiftKey: true });
+
+    expect(positions(editor.getGeometry())).toEqual([
+      [
+        [6.8, 45.9],
+        [7, 45.9],
+      ],
+    ]);
+  });
+
+  it('deletes the point by a Shift click on it, only when it can be edited', () => {
+    const editor = create({ pointEditable: true });
+    editor.setGeometry({ point: [6.8, 45.9], lines: [[]] });
+
+    click(6.8, 45.9, { ctrlKey: true });
+
+    expect(editor.getGeometry().point).toBeNull();
+  });
+
+  it('deletes the selection with Delete', () => {
+    const editor = create();
+    editor.setGeometry({
+      point: null,
+      lines: [
+        [
+          [6.8, 45.9, NaN, NaN],
+          [6.9, 45.9, NaN, NaN],
+          [7, 45.9, NaN, NaN],
+        ],
+      ],
+    });
+    click(6.9, 45.9);
+
+    editor.deleteSelection();
+
+    expect(editor.getGeometry().lines[0]).toHaveLength(2);
+  });
+
+  it('undoes and redoes', () => {
+    const editor = create();
+    editor.setGeometry({ point: null, lines: [] });
+    click(6.8, 45.9);
+    click(6.9, 45.9);
+
+    editor.undo();
+    expect(editor.getGeometry().lines[0]).toHaveLength(1);
+    expect(editor.state).toMatchObject({ canUndo: true, canRedo: true });
+
+    editor.redo();
+    expect(editor.getGeometry().lines[0]).toHaveLength(2);
+    expect(editor.state.canRedo).toBe(false);
+  });
+
+  it('undoes and redoes with the keyboard', () => {
+    const editor = create();
+    editor.setGeometry({ point: null, lines: [] });
+    click(6.8, 45.9);
+    // the keys act after a click in the map
+    container.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
+    expect(editor.getGeometry().lines.flat()).toHaveLength(0);
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, shiftKey: true, bubbles: true }));
+    expect(editor.getGeometry().lines.flat()).toHaveLength(1);
+  });
+
+  it('keeps the history of an undoable new geometry, and forgets it otherwise', () => {
+    const editor = create();
+    editor.setGeometry({ point: null, lines: [] });
+    click(6.8, 45.9);
+
+    editor.setGeometry({ point: [1, 1], lines: [] }, { undoable: true });
+    expect(editor.state.canUndo).toBe(true);
+    editor.undo();
+    expect(editor.getGeometry().lines.flat()).toHaveLength(1);
+
+    editor.setGeometry({ point: null, lines: [] });
+    expect(editor.state.canUndo).toBe(false);
+  });
+
+  it('does nothing while paused', () => {
+    const editor = create();
+    editor.setGeometry({ point: null, lines: [] });
+    editor.setPaused(true);
+
+    click(6.8, 45.9);
+
+    expect(editor.getGeometry().lines).toEqual([]);
+  });
+
+  it('splits, merges, densifies and simplifies', () => {
+    const editor = create();
+    editor.setGeometry({
+      point: null,
+      lines: [
+        [
+          [6.8, 45.9, NaN, NaN],
+          [6.85, 45.9, NaN, NaN],
+          [6.9, 45.9, NaN, NaN],
+        ],
+      ],
+    });
+    click(6.85, 45.9);
+    expect(editor.state.canSplit).toBe(true);
+
+    editor.splitSelection();
+    expect(editor.getGeometry().lines).toHaveLength(2);
+    expect(editor.state.canMerge).toBe(true);
+
+    editor.mergeLines();
+    expect(editor.getGeometry().lines).toHaveLength(1);
+    expect(editor.getGeometry().lines[0]).toHaveLength(3);
+
+    editor.densifySelection(100);
+    const dense = editor.getGeometry().lines[0].length;
+    expect(dense).toBeGreaterThan(3);
+
+    // the positions added are on the line: they go
+    editor.simplifySelection(100);
+    expect(editor.getGeometry().lines[0].length).toBeLessThan(dense);
+  });
+
+  it('removes the times', () => {
+    const editor = create();
+    editor.setGeometry({
+      point: null,
+      lines: [
+        [
+          [6.8, 45.9, 1000, 100],
+          [6.9, 45.9, 1000, 200],
+        ],
+      ],
+    });
+    expect(editor.state.hasTimes).toBe(true);
+
+    editor.removeTimes();
+
+    expect(editor.state.hasTimes).toBe(false);
+  });
+
+  it('tells its state to the page', () => {
+    const onState = vi.fn();
+    const editor = create({ onState });
+
+    editor.setGeometry({ point: null, lines: [] });
+    click(6.8, 45.9);
+
+    expect(onState).toHaveBeenLastCalledWith(expect.objectContaining({ canUndo: true, empty: false }));
+    expect(editor.state.lines).toBe(1);
+  });
+
+  describe('the elevations of the terrain model', () => {
+    it('fills the unknown ones of the positions drawn, without a step of the history', async () => {
+      const elevations = vi.fn(async (lngLats: [number, number][]) => lngLats.map(() => 1234.56));
+      const onChange = vi.fn();
+      const editor = create({ elevations, onChange });
+      editor.setGeometry({ point: null, lines: [] });
+
+      click(6.8, 45.9);
+      click(6.9, 45.9);
+      await flushPromises();
+
+      expect(elevations).toHaveBeenCalledWith([[6.8, 45.9]]);
+      expect(editor.getGeometry().lines[0].map((position) => position[2])).toEqual([1234.6, 1234.6]);
+      expect(onChange).toHaveBeenCalledTimes(4);
+      // one step of the history by position
+      editor.undo();
+      editor.undo();
+      expect(editor.getGeometry().lines.flat()).toHaveLength(0);
+    });
+
+    it('asks each position once, and leaves the unknown ones', async () => {
+      const elevations = vi.fn(async (lngLats: [number, number][]) => lngLats.map(() => NaN));
+      const editor = create({ elevations });
+      editor.setGeometry({ point: null, lines: [] });
+
+      click(6.8, 45.9);
+      await flushPromises();
+      click(6.9, 45.9);
+      await flushPromises();
+
+      expect(elevations).toHaveBeenCalledTimes(2);
+      expect(editor.getGeometry().lines[0][0][2]).toBeNaN();
+    });
+
+    it('ignores the answer once destroyed', async () => {
+      let answer: (values: number[]) => void = () => undefined;
+      const onChange = vi.fn();
+      const editor = create({ elevations: () => new Promise((resolve) => (answer = resolve)), onChange });
+      editor.setGeometry({ point: null, lines: [] });
+      click(6.8, 45.9);
+      onChange.mockClear();
+
+      editor.destroy();
+      answer([1000]);
+      await flushPromises();
+
+      expect(onChange).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('destroy', () => {
+    it('removes its layers and sources, and stops listening', () => {
+      const editor = create();
+      editor.setGeometry({ point: null, lines: [] });
+
+      editor.destroy();
+
+      expect(EDITOR_LAYER_IDS.some((id) => map.getLayer(id))).toBe(false);
+      expect(Object.keys(map.style.sources).filter((id) => id.startsWith('edit-'))).toEqual([]);
+      expect(container.querySelector('.track-editor-rectangle')).toBeNull();
+    });
+
+    it('can be called twice', () => {
+      const editor = create();
+
+      editor.destroy();
+
+      expect(() => editor.destroy()).not.toThrow();
+    });
+  });
+});

@@ -21,7 +21,7 @@
         :title="$gettext('Select the points in a rectangle')"
         @click="$emit('action', 'rectangle')"
       >
-        <fa-icon icon="fa-regular fa-square" />
+        <span class="map-edit-text">⬚</span>
       </button>
       <button
         type="button"
@@ -212,7 +212,7 @@ const selectionTitle = (title: string) =>
 const selectionText = computed(() => {
   const { selection, selectionCount, selectionLength } = props.state;
   if (selection === 'point') return $gettext('The point of the document');
-  if (selection === 'vertex') return $gettext('1 point');
+  if (selection === 'vertex' || selectionCount === 1) return $gettext('1 point');
   return `${selectionCount} ${$gettext('points')} · ${formatDistance(selectionLength)}`;
 });
 
