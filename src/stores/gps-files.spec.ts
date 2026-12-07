@@ -168,4 +168,23 @@ describe('the GPS files store', () => {
     await settled();
     expect(((await get(GPS_FILE_KEY + 'g')) as GpsFile).tracks.map((t) => t.id)).toEqual(['b', 'c']);
   });
+
+  it('loses no track when a file of a merge is emptied while the merged track fails to be stored', async () => {
+    const store = useGpsFilesStore();
+    const [a, b, c] = [track('a', 1000), track('b', 2000), track('c', 3000)];
+    store.add(file('f', [a]));
+    store.add(file('g', [b, c]));
+    await settled();
+    storage.failWrite = GPS_FILE_KEY + 'f';
+    store.merge([a, b]);
+    // the last track left in g, removed while the merged track is being stored: g is gone from the page
+    store.removeTrack('c');
+    expect(store.files.map((f) => f.id)).toEqual(['f']);
+    await settled();
+    storage.failWrite = '';
+
+    // the merge undone: g is back, with the track merged but not the one removed
+    expect(store.files.map((f) => f.tracks.map((t) => t.id))).toEqual([['a'], ['b']]);
+    expect(((await get(GPS_FILE_KEY + 'g')) as GpsFile).tracks.map((t) => t.id)).toEqual(['b']);
+  });
 });

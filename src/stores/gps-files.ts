@@ -40,12 +40,16 @@ export const useGpsFilesStore = defineStore('gps-files', () => {
     return loading;
   }
 
-  // the storage failing (blocked, full) leaves the files on the page
-  // the files a merge took tracks from, while its merged track is being stored: their writes wait for it, and then
-  // store them as the merge left them (kept, or undone)
+  // the files a merge took tracks from, while its merged track is being stored: their writes and deletions wait for it,
+  // and then store them as the merge left them (kept, or undone)
   const held = new Map<string, Promise<unknown>>();
+  const afterMerge = (fileId: string) => held.get(fileId) ?? Promise.resolve();
+  // the files deleted by the user: an undone merge does not bring them back
+  const removed = new Set<string>();
+
+  // the storage failing (blocked, full) leaves the files on the page
   const write = (file: GpsFile) =>
-    (held.get(file.id) ?? Promise.resolve())
+    afterMerge(file.id)
       .then(() => set(GPS_FILE_KEY + file.id, plain(file)))
       .then(
         () => true,
@@ -56,14 +60,17 @@ export const useGpsFilesStore = defineStore('gps-files', () => {
       );
   const erase = (fileId: string) => del(GPS_FILE_KEY + fileId).catch(() => undefined);
 
-  // a file left without anything is gone
+  const isEmpty = (file: GpsFile) => !file.tracks.length && !file.waypoints.length;
+
+  // a file left without anything is gone (from the storage once a merge it is part of is stored or undone, which can
+  // give it its tracks back)
   function saveOrDrop(file: GpsFile) {
-    if (file.tracks.length || file.waypoints.length) {
+    if (!isEmpty(file)) {
       void write(file);
-    } else {
-      files.value = files.value.filter((other) => other.id !== file.id);
-      void erase(file.id);
+      return;
     }
+    files.value = files.value.filter((other) => other.id !== file.id);
+    void afterMerge(file.id).then(() => (isEmpty(file) ? erase(file.id) : write(file)));
   }
 
   const fileOf = (trackId: string) => files.value.find((file) => file.tracks.some((track) => track.id === trackId));
@@ -74,6 +81,7 @@ export const useGpsFilesStore = defineStore('gps-files', () => {
   }
 
   function remove(fileId: string) {
+    removed.add(fileId);
     files.value = files.value.filter((file) => file.id !== fileId);
     void erase(fileId);
   }
@@ -111,8 +119,7 @@ export const useGpsFilesStore = defineStore('gps-files', () => {
     for (const file of changed) {
       file.tracks = file.tracks.filter((track) => !ids.has(track.id));
     }
-    const dropped = [...changed].filter((file) => !file.tracks.length && !file.waypoints.length);
-    files.value = files.value.filter((file) => !dropped.includes(file));
+    files.value = files.value.filter((file) => !isEmpty(file));
     // the other files change in the storage only once the merged track is stored: a failed write loses no track
     changed.delete(target);
     const done = write(target).then((stored) => {
@@ -121,8 +128,14 @@ export const useGpsFilesStore = defineStore('gps-files', () => {
         changed.forEach(saveOrDrop);
         return;
       }
-      before.forEach((previous, file) => (file.tracks = previous));
-      files.value = [...files.value, ...dropped].sort((a, b) => a.added - b.added);
+      // undone: each file gets back the tracks merged, not those removed since
+      before.forEach((previous, file) => {
+        const kept = new Set(file.tracks.map((track) => track.id));
+        file.tracks = previous.filter((track) => ids.has(track.id) || kept.has(track.id));
+      });
+      const shown = new Set(files.value.map((file) => file.id));
+      const back = [...before.keys()].filter((file) => !shown.has(file.id) && !removed.has(file.id));
+      files.value = [...files.value, ...back].sort((a, b) => a.added - b.added);
     });
     changed.forEach((file) => held.set(file.id, done));
     return merged;
