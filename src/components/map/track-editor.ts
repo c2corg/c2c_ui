@@ -1347,7 +1347,6 @@ export class TrackEditor {
       'is-visible',
       !this.paused &&
         this.touch &&
-        !this.rectangle &&
         (this.drawing || this.inserting || !!this.moving || (!!this.options.pointEditable && !this.geometry.point))
     );
     this.updateInsertMarker();

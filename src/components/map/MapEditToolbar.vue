@@ -311,8 +311,11 @@ const hint = computed(() => {
 
 .map-edit-selection {
   top: calc(0.5em + var(--map-inset-top, 0px));
-  left: 50%;
-  transform: translateX(-50%);
+  /* centred on the right of the search of a place (C2cMap.vue), never over it */
+  left: calc(1.5em + var(--map-button-size) + var(--map-search-width));
+  right: 0.5em;
+  width: fit-content;
+  margin-inline: auto;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -326,6 +329,8 @@ const hint = computed(() => {
 
 .map-edit-selection-text {
   margin-right: 0.4em;
+  /* on two lines on a narrow map */
+  white-space: normal;
   font-size: 0.85em;
   font-weight: bold;
 }

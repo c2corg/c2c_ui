@@ -547,17 +547,6 @@ describe('TrackEditor', () => {
     expect(editor.getGeometry().lines[0]).toHaveLength(2);
   });
 
-  it('hides the crosshair of the point to place in the rectangle mode', () => {
-    const editor = create({ touch: true, pointEditable: true });
-    editor.setGeometry({ point: null, lines: [] });
-    const crosshair = container.querySelector('.track-editor-crosshair')!;
-    expect(crosshair.classList.contains('is-visible')).toBe(true);
-
-    editor.setRectangleMode(true);
-
-    expect(crosshair.classList.contains('is-visible')).toBe(false);
-  });
-
   it('draws or selects in a rectangle, not both', () => {
     const onState = vi.fn();
     const editor = create({ touch: true, onState });

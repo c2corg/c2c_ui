@@ -4442,9 +4442,11 @@ button.ol-control-layer-switcher-close {
 .ol-control-recenter-on {
   top: calc(35px + var(--map-inset-top));
   left: calc(1em + var(--map-button-size));
+  width: var(--map-search-width);
   opacity: 0.8;
 
   input {
+    width: 100%;
     border-radius: 4px;
     border-style: none;
   }
