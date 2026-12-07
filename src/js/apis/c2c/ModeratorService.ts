@@ -14,6 +14,8 @@ import {
   imagesOfDeletion,
   brokenEmbedsPage,
   brokenLinksPage,
+  siteAddressesPage,
+  siteAddressesRewrite,
   orphanImagesPage,
   restoreResult,
   unmergeResult,
@@ -112,6 +114,21 @@ export default class ModeratorService {
    */
   getBrokenLinks(offset = 0, limit = 30) {
     return this.api.getValidated('/documents/broken-links', brokenLinksPage, { params: { offset, limit } });
+  }
+
+  /*
+   * The collaborative documents writing links to documents of the site as full addresses, with the [[type/id|label]]
+   * each would become
+   */
+  getSiteAddresses(offset = 0, limit = 30) {
+    return this.api.getValidated('/documents/site-addresses', siteAddressesPage, { params: { offset, limit } });
+  }
+
+  // a new version by the moderator; the texts that cannot be rewritten safely are left as they are (unsafe)
+  rewriteSiteAddresses(documentId: DocumentId) {
+    return this.api.postValidated('/documents/site-addresses/rewrite', siteAddressesRewrite, {
+      document_id: documentId,
+    });
   }
 
   /*

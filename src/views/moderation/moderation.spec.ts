@@ -13,6 +13,7 @@ import ExternalLinks from './ExternalLinks.vue';
 import MergedDocumentItem from './MergedDocumentItem.vue';
 import ModerationView from './ModerationView.vue';
 import OrphanImages from './OrphanImages.vue';
+import SiteAddresses from './SiteAddresses.vue';
 import { daysLeft, documentRoute } from './deleted-documents';
 
 import { ApiData } from '@/js/apis/BaseApi';
@@ -24,6 +25,7 @@ import type {
   ExternalLink,
   MergedDocument,
   OrphanImage,
+  SiteAddressesDocument,
 } from '@/js/apis/c2c/schemas';
 import { DATE_INPUT_SEARCH_DELAY } from '@/js/date-input';
 import documentUtils from '@/js/vue-plugins/document-utils';
@@ -44,6 +46,8 @@ const api = vi.hoisted(() => ({
   getOrphanImages: vi.fn(),
   getBrokenEmbeds: vi.fn(),
   getBrokenLinks: vi.fn(),
+  getSiteAddresses: vi.fn(),
+  rewriteSiteAddresses: vi.fn(),
   getExternalLinks: vi.fn(),
   reviewExternalLink: vi.fn(),
   reviewExternalHost: vi.fn(),
@@ -242,6 +246,19 @@ describe('ModerationView', () => {
     await flushPromises();
     expect(wrapper.find('.tabs li.is-active').text()).toBe('Broken links');
     expect(wrapper.findComponent(BrokenEmbeds).exists()).toBe(true);
+    await router.push('/moderation');
+  });
+
+  it('shows the addresses of the site by a fourth toggle', async () => {
+    api.getBrokenLinks.mockReturnValue(answer({ total: 0, links: [] }));
+    api.getSiteAddresses.mockReturnValue(answer({ total: 0, documents: [] }));
+    await router.push('/moderation/broken-links?kind=site');
+    const wrapper = mount(ModerationView, { global: global() });
+    await flushPromises();
+
+    expect(wrapper.findComponent(SiteAddresses).exists()).toBe(true);
+    expect(wrapper.findComponent(BrokenLinks).exists()).toBe(false);
+    expect(wrapper.find('.buttons .is-selected').text()).toBe('Site addresses');
     await router.push('/moderation');
   });
 
@@ -1892,5 +1909,85 @@ describe('ExternalLinks', () => {
         true
       );
     });
+  });
+});
+
+const siteDocument = (documentId: number, extra: Partial<SiteAddressesDocument> = {}): SiteAddressesDocument => ({
+  document_id: documentId,
+  document_type: 'r',
+  title: 'Face nord',
+  title_prefix: 'Mont Blanc',
+  rewrites: [
+    {
+      lang: 'fr',
+      field: 'description',
+      address: 'https://www.camptocamp.org/summits/12/fr/x',
+      link: 'waypoints/12',
+    },
+  ],
+  unsafe: [],
+  ...extra,
+});
+
+describe('SiteAddresses', () => {
+  beforeEach(() => {
+    api.getSiteAddresses.mockReset();
+    api.rewriteSiteAddresses.mockReset();
+  });
+
+  it('lists the documents with the links their addresses would become, and rewrites one', async () => {
+    api.getSiteAddresses.mockReturnValue(
+      answer({
+        total: 3,
+        documents: [siteDocument(1), siteDocument(2, { unsafe: ['de'] }), siteDocument(3, { rewrites: [] })],
+      })
+    );
+    api.rewriteSiteAddresses.mockReturnValueOnce(answer({ document_id: 1, rewritten: 1, unsafe: [] }));
+    api.rewriteSiteAddresses.mockReturnValueOnce(answer({ document_id: 2, rewritten: 1, unsafe: ['de'] }));
+    const wrapper = mount(SiteAddresses, { global: global() });
+    await flushPromises();
+
+    expect(api.getSiteAddresses).toHaveBeenCalledWith(0, 30);
+    const rows = () => wrapper.findAll('.site-address');
+    expect(rows()).toHaveLength(3);
+    // a route: the title of its main waypoint before its title
+    expect(rows()[0]!.find('a').text()).toBe('Mont Blanc : Face nord');
+    expect(rows()[0]!.find('.rewrites').text().replace(/\s+/g, ' ')).toBe(
+      'fr https://www.camptocamp.org/summits/12/fr/x → [[waypoints/12|…]]'
+    );
+    expect(rows()[1]!.find('.unsafe').text()).toContain('de');
+    // nothing to rewrite: no button
+    expect(rows()[2]!.find('.rewrite').exists()).toBe(false);
+    expect(rows()[2]!.text()).toContain('Nothing to rewrite');
+
+    await rows()[0]!.find('.rewrite').trigger('click');
+    await flushPromises();
+    expect(api.rewriteSiteAddresses).toHaveBeenCalledWith(1);
+    // done: off the list
+    expect(rows()).toHaveLength(2);
+    expect(wrapper.text()).toContain('Found: 2');
+
+    // a text left to edit by hand: it stays, said rewritten
+    await rows()[0]!.find('.rewrite').trigger('click');
+    await flushPromises();
+    expect(rows()).toHaveLength(2);
+    expect(rows()[0]!.find('.rewritten').text()).toContain('1');
+    expect(rows()[0]!.find('.rewrite').exists()).toBe(false);
+  });
+
+  it('says when a rewrite fails, and when no document is listed', async () => {
+    api.getSiteAddresses.mockReturnValue(answer({ total: 1, documents: [siteDocument(1)] }));
+    api.rewriteSiteAddresses.mockReturnValue(new ApiData(Promise.reject(new Error('500'))));
+    const wrapper = mount(SiteAddresses, { global: global() });
+    await flushPromises();
+    await wrapper.find('.rewrite').trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('The document could not be rewritten.');
+    expect(wrapper.findAll('.site-address')).toHaveLength(1);
+
+    api.getSiteAddresses.mockReturnValue(answer({ total: 0, documents: [] }));
+    const empty = mount(SiteAddresses, { global: global() });
+    await flushPromises();
+    expect(empty.text()).toContain('No document.');
   });
 });
