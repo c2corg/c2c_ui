@@ -138,11 +138,12 @@ export function storePin(side: string) {
   }
 }
 
-// the base map in grey under the slopes, kept on this device only (not in the URL): on unless turned off
-export const storedGreyMap = () => preferences().get('greyMap') !== false;
-export function storeGreyMap(grey: boolean) {
+// the base map in grey under the slopes, kept on this device only (not in the URL): on unless turned off. Each map
+// keeps its own (`settings`, the name of its preferences: the Yeti map has its own)
+export const storedGreyMap = (settings = 'DocumentMap') => getPreferences(settings).get('greyMap') !== false;
+export function storeGreyMap(grey: boolean, settings = 'DocumentMap') {
   try {
-    preferences().set('greyMap', grey);
+    getPreferences(settings).set('greyMap', grey);
   } catch {
     // no storage: the choice lasts as long as the page
   }
