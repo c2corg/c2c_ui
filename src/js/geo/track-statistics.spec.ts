@@ -7,6 +7,7 @@ import {
   detectPauses,
   elevationOf,
   elevationTurningPoints,
+  PAUSE_MIN_DURATION,
   smoothArray,
   terrainSamplePoints,
   terrainSlopes,
@@ -103,6 +104,42 @@ describe('computeProfile', () => {
     ];
     const profile = computeProfile([coords]);
     expect(profile.pauses).toEqual([{ start: 1, end: 2, duration: 600 }]);
+  });
+});
+
+describe('computeProfile without the pauses', () => {
+  it('gives the same distance, climbs and total time, and looks for no pause', () => {
+    const lines = [fixture()];
+    const full = computeKeyFigures(computeProfile(lines));
+    const quick = computeProfile(lines, undefined, { pauses: false });
+
+    expect(quick.pauses).toEqual([]);
+    expect(computeProfile(lines).pauses).toHaveLength(1);
+    expect(computeKeyFigures(quick)).toMatchObject({
+      distance: full.distance,
+      heightDiffUp: full.heightDiffUp,
+      heightDiffDown: full.heightDiffDown,
+      totalTime: full.totalTime,
+    });
+  });
+});
+
+describe('detectPauses on a long track', () => {
+  it('finds the stops of a track of 20 000 points', () => {
+    // a point a second: 30 min walked (1.5 m/s), then 10 min stopped, eight times
+    const positions: number[][] = [];
+    const times: number[] = [];
+    let lon = 7;
+    for (let i = 0; i < 20000; i++) {
+      if (i % 2400 < 1800) lon += 2e-5;
+      positions.push([lon, 46]);
+      times.push(i);
+    }
+
+    const pauses = detectPauses(positions, times);
+
+    expect(pauses).toHaveLength(8);
+    pauses.forEach((pause) => expect(pause.duration).toBeGreaterThanOrEqual(PAUSE_MIN_DURATION));
   });
 });
 

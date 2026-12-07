@@ -180,11 +180,23 @@ export function elevationOf(coord: number[]): number | null {
   return typeof z === 'number' && Number.isFinite(z) && z !== 0 && Math.abs(z) < MAX_ELEVATION ? z : null;
 }
 
+export type ProfileOptions = {
+  /**
+   * The pauses are looked for (by default). Without them, the moving time and the speeds are those of a track that
+   * never stops: for the figures that do not need them (the distance, the climbs and descents, the total time)
+   */
+  pauses?: boolean;
+};
+
 /**
  * The profile of the lines of a track (one for a LineString, several for a MultiLineString), in EPSG:3857 ([x, y,
  * elevation?, time in seconds?])
  */
-export function computeProfile(lines: number[][][], smoothingRadius = SMOOTHING_RADIUS): TrackProfile {
+export function computeProfile(
+  lines: number[][][],
+  smoothingRadius = SMOOTHING_RADIUS,
+  { pauses: withPauses = true }: ProfileOptions = {}
+): TrackProfile {
   const coords = lines.filter((line) => line.length).flat();
   // the first point of each line but the first one: the distance from the previous point was not recorded
   const lineStarts = new Set<number>();
@@ -200,7 +212,7 @@ export function computeProfile(lines: number[][][], smoothingRadius = SMOOTHING_
   const hasTime = n > 1 && coords.every((coord) => coord.length > 3 && coord[3] > 0) && coords[n - 1][3] > coords[0][3];
   const times = coords.map((coord) => (hasTime ? coord[3] : null));
 
-  const pauses = hasTime ? detectPauses(positions, times as number[], elevations) : [];
+  const pauses = hasTime && withPauses ? detectPauses(positions, times as number[], elevations) : [];
   // the segments (to point i) in a pause
   const paused = new Array<boolean>(n).fill(false);
   for (const pause of pauses) {

@@ -162,6 +162,31 @@ describe('MapInputRow', () => {
       expect(edit.key).toBe(2);
     });
 
+    it('starts a new history for each unsaved document', async () => {
+      const first = { type: 'r', geometry: { geom: null, geom_detail: null } };
+      const wrapper = await mountEdited(first);
+      const key = () => (wrapper.findComponent({ name: 'C2cMap' }).props('edit') as { key: unknown }).key;
+      const firstKey = key();
+
+      await wrapper.setProps({ document: { type: 'r', geometry: { geom: null, geom_detail: null } } });
+
+      expect(key()).not.toBe(firstKey);
+    });
+
+    it('tells of a file that cannot be read, as of one without data', async () => {
+      const document = { type: 'r', geometry: { geom: null, geom_detail: null } };
+      const wrapper = await mountEdited(document);
+      const setGeometry = (wrapper.vm as unknown as { setGeometry(input: unknown): Promise<void> }).setGeometry;
+
+      await setGeometry({
+        file: { name: 'x.gpx', size: 1, arrayBuffer: () => Promise.reject(new Error('unreadable')) },
+      });
+      await flushPromises();
+
+      expect(document.geometry.geom_detail).toBeNull();
+      expect(wrapper.emitted('track')).toBeUndefined();
+    });
+
     it('reads a GPS file as the track of the document, and tells of the new track and its times', async () => {
       const document = { type: 'r', geometry: { geom: null, geom_detail: null } as Record<string, string | null> };
       const wrapper = await mountEdited(document);

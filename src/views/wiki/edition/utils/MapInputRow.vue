@@ -59,7 +59,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, shallowRef, useTemplateRef, watch, type PropType } from 'vue';
+import { computed, onMounted, reactive, ref, shallowRef, toRaw, useTemplateRef, watch, type PropType } from 'vue';
 
 // imported, not the global async map-view: the edition views call the map as soon as they load, and the edition
 // chunk is lazy anyway (#4876)
@@ -148,11 +148,21 @@ const editGeometry = shallowRef<EditGeometry>(documentEditGeometry(props.documen
 // what the map wrote in the document last: the document changed by it is not read again
 let written: { document: unknown; geom?: string | null; geom_detail?: string | null } | null = null;
 
+// an unsaved document has no id: each one gets a key of its own, so the history of one is not kept for another
+const unsavedKeys = new WeakMap<object, number>();
+let unsavedCount = 0;
+function documentKey(document: C2cDocument): string | number {
+  if (document.document_id !== null && document.document_id !== undefined) return document.document_id;
+  const raw = toRaw(document);
+  if (!unsavedKeys.has(raw)) unsavedKeys.set(raw, ++unsavedCount);
+  return `new-${unsavedKeys.get(raw)}`;
+}
+
 const edit = computed<MapEdit>(() => ({
   geometry: editGeometry.value,
   ...parts.value,
   // another document: the history of the edition starts again
-  key: props.document.document_id ?? 'new',
+  key: documentKey(props.document),
 }));
 
 watch(
@@ -196,7 +206,8 @@ function onEdit(geometry: EditGeometry) {
 async function setGeometry(input: GpsInput) {
   // the document the track is for: another one came while the file was read, the track is not for it
   const target = props.document;
-  const file = await readGpsInput(input);
+  // a file the readers cannot make anything of: the same message as for a file without data
+  const file = await readGpsInput(input).catch(() => null);
   if (props.document !== target) return;
   const lines = file?.tracks.flatMap(trackLines);
   const waypoint = file?.waypoints[0]?.coordinates.slice(0, 2) ?? null;

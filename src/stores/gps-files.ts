@@ -6,14 +6,32 @@
 // the map, does not replace files this page has not read: a file added in another tab shows here on the next visit.
 import { del, getMany, keys, set } from 'idb-keyval';
 import { defineStore } from 'pinia';
-import { ref } from 'vue';
+import { markRaw, ref, toRaw } from 'vue';
 
 import { type GpsFile, type GpsTrack, mergeTracks } from '@/js/geo/gps-file';
 
 export const GPS_FILE_KEY = 'c2c.map.gps-file:';
 
-// a plain copy: IndexedDB does not take the proxies of Vue
-const plain = (file: GpsFile): GpsFile => JSON.parse(JSON.stringify(file));
+// the coordinates of a track are not reactive: a long track has tens of thousands of positions, which Vue would wrap and
+// follow one by one; a change of a track gives it a new geometry
+const rawGeometry = (track: GpsTrack) => {
+  track.geometry = markRaw(toRaw(track.geometry));
+  return track;
+};
+const withRawGeometries = (file: GpsFile) => {
+  file.tracks.forEach(rawGeometry);
+  return file;
+};
+
+// a plain copy: IndexedDB does not take the proxies of Vue (the geometries are plain already, not copied again)
+const plain = (file: GpsFile): GpsFile => {
+  const geometries = file.tracks.map((track) => toRaw(track.geometry));
+  const copy: GpsFile = JSON.parse(
+    JSON.stringify({ ...file, tracks: file.tracks.map((track) => ({ ...track, geometry: null })) })
+  );
+  copy.tracks.forEach((track, i) => (track.geometry = geometries[i]));
+  return copy;
+};
 
 export const useGpsFilesStore = defineStore('gps-files', () => {
   const files = ref<GpsFile[]>([]);
@@ -30,6 +48,7 @@ export const useGpsFilesStore = defineStore('gps-files', () => {
         const stored = (await getMany<GpsFile | undefined>(ids)).filter((file): file is GpsFile => !!file?.id);
         // a file dropped while they were read is already there
         const shown = new Set(files.value.map((file) => file.id));
+        stored.forEach(withRawGeometries);
         files.value = [...stored.filter((file) => !shown.has(file.id)), ...files.value].sort(
           (a, b) => a.added - b.added
         );
@@ -80,7 +99,7 @@ export const useGpsFilesStore = defineStore('gps-files', () => {
   const fileOf = (trackId: string) => files.value.find((file) => file.tracks.some((track) => track.id === trackId));
 
   function add(file: GpsFile) {
-    files.value.push(file);
+    files.value.push(withRawGeometries(file));
     void write(file);
   }
 
@@ -116,7 +135,7 @@ export const useGpsFilesStore = defineStore('gps-files', () => {
     if (tracks.length < 2) return null;
     const target = fileOf(tracks[0].id);
     if (!target) return null;
-    const merged = mergeTracks(tracks, tracks.map((track) => track.name).join(' + '));
+    const merged = rawGeometry(mergeTracks(tracks, tracks.map((track) => track.name).join(' + ')));
     const ids = new Set(tracks.map((track) => track.id));
     const changed = new Set(tracks.map((track) => fileOf(track.id)).filter((file): file is GpsFile => !!file));
     // the tracks of the files before the merge, put back if the merged track cannot be stored: so a later write of one of
@@ -170,7 +189,7 @@ export const useGpsFilesStore = defineStore('gps-files', () => {
   function setTrackGeometry(trackId: string, geometry: GpsTrack['geometry']) {
     const file = fileOf(trackId);
     const track = file?.tracks.find((other) => other.id === trackId);
-    if (file && track) update(file, () => (track.geometry = geometry));
+    if (file && track) update(file, () => (track.geometry = markRaw(geometry)));
   }
 
   return { files, loadFailed, saveFailed, load, add, remove, removeTrack, update, merge, setTrackGeometry };

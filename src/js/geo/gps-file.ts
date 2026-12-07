@@ -7,7 +7,7 @@
 import { writeGpx } from './formats';
 import { lineCoordinates } from './geometry';
 import { fromLonLat, geometryFromLonLat } from './projection';
-import { computeKeyFigures, computeProfile } from './track-statistics';
+import { computeKeyFigures, computeProfile, SMOOTHING_RADIUS } from './track-statistics';
 import { byStartTime, startTime } from './track-time';
 
 export type GpsLine = { type: 'LineString'; coordinates: number[][] };
@@ -49,13 +49,33 @@ export const newId = () =>
 /** A feature read from a file: its name (anything, as a GeoJSON property), its geometry */
 export type ReadFeature = { name?: unknown; geometry?: { type?: unknown; coordinates?: unknown } | null };
 
+const isPosition = (coordinate: unknown): coordinate is number[] =>
+  Array.isArray(coordinate) &&
+  coordinate.length >= 2 &&
+  Number.isFinite(coordinate[0]) &&
+  Number.isFinite(coordinate[1]);
+
 /** [lon, lat, elevation, time], 0 where unknown */
-const gpsPosition = (coordinate: number[]): number[] => [
-  coordinate[0],
-  coordinate[1],
-  coordinate[2] || 0,
-  coordinate[3] || 0,
-];
+const gpsPosition = (coordinate: number[]): number[] =>
+  // x, y and a time (XYM, a tracker point without elevation): no elevation is that high
+  coordinate.length === 3 && coordinate[2] > 1e8
+    ? [coordinate[0], coordinate[1], 0, coordinate[2]]
+    : [coordinate[0], coordinate[1], coordinate[2] || 0, coordinate[3] || 0];
+
+// the lines of a geometry read from a file (anything, as JSON): the valid positions of each, none for a geometry that
+// is not one
+function readLines(geometry: ReadFeature['geometry']): number[][][] {
+  try {
+    return (
+      lineCoordinates(geometry as { type: string } | null)
+        .map((line) => line.filter(isPosition).map(gpsPosition))
+        // an empty segment (<trkseg/>), or a line of a single point: nothing to draw
+        .filter((line) => line.length > 1)
+    );
+  } catch {
+    return [];
+  }
+}
 
 const baseName = (fileName: string) => fileName.replace(/\.[^.]+$/, '') || fileName;
 
@@ -70,13 +90,10 @@ export function gpsFileOf(fileName: string, features: ReadFeature[]): GpsFile | 
   features.forEach(({ name: rawName, geometry }, index) => {
     const name = typeof rawName === 'string' ? rawName.trim() : '';
     if (geometry?.type === 'Point') {
-      waypoints.push({ name, coordinates: gpsPosition(geometry.coordinates as number[]) });
+      if (isPosition(geometry.coordinates)) waypoints.push({ name, coordinates: gpsPosition(geometry.coordinates) });
       return;
     }
-    const lines = lineCoordinates(geometry as { type: string } | null)
-      .map((line) => line.map(gpsPosition))
-      // an empty segment (<trkseg/>), or a line of a single point: nothing to draw
-      .filter((line) => line.length > 1);
+    const lines = readLines(geometry);
     if (!lines.length) return;
     tracks.push({
       id: newId(),
@@ -160,7 +177,9 @@ export const trackGeometry3857 = (track: Pick<GpsTrack, 'geometry'>) => geometry
 
 /** The distance (km), the climbs and descents (m) and the duration (s, null without times) of a track */
 export function trackFigures(track: Pick<GpsTrack, 'geometry'>) {
-  const figures = computeKeyFigures(computeProfile(lineCoordinates(trackGeometry3857(track))));
+  const figures = computeKeyFigures(
+    computeProfile(lineCoordinates(trackGeometry3857(track)), SMOOTHING_RADIUS, { pauses: false })
+  );
   return {
     distance: figures.distance,
     heightDiffUp: figures.heightDiffUp,

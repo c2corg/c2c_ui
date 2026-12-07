@@ -412,6 +412,132 @@ describe('TrackEditor', () => {
     });
   });
 
+  it('gives the drag up when a new geometry replaces the one dragged', () => {
+    const editor = create();
+    editor.setGeometry({
+      point: null,
+      lines: [
+        [
+          [6.8, 45.9, NaN, NaN],
+          [6.9, 45.9, NaN, NaN],
+          [7, 45.9, NaN, NaN],
+        ],
+      ],
+    });
+    map.fire('mousedown', {
+      point: pixel(7, 45.9),
+      lngLat: { lng: 7, lat: 45.9 },
+      originalEvent: { button: 0 },
+      preventDefault: () => undefined,
+    });
+    expect(map.dragPan.enabled).toBe(false);
+
+    editor.setGeometry(
+      {
+        point: null,
+        lines: [
+          [
+            [1, 1, NaN, NaN],
+            [2, 2, NaN, NaN],
+          ],
+        ],
+      },
+      { undoable: true }
+    );
+
+    expect(map.dragPan.enabled).toBe(true);
+    expect(() => map.fire('mousemove', { point: pixel(8, 46), lngLat: { lng: 8, lat: 46 } })).not.toThrow();
+    expect(editor.getGeometry().lines[0][1].slice(0, 2)).toEqual([2, 2]);
+  });
+
+  it('publishes the elevations found during a drag when another change gives it up', async () => {
+    let answer: (values: number[]) => void = () => undefined;
+    const onChange = vi.fn();
+    const editor = create({ elevations: () => new Promise((resolve) => (answer = resolve)), onChange });
+    editor.setGeometry({
+      point: null,
+      lines: [
+        [
+          [6.8, 45.9, NaN, NaN],
+          [6.9, 45.9, NaN, NaN],
+          [7, 45.9, NaN, NaN],
+        ],
+      ],
+    });
+    click(7, 45.9);
+    const mouse = (type: string, lng: number, lat: number) =>
+      map.fire(type, {
+        point: pixel(lng, lat),
+        lngLat: { lng, lat },
+        originalEvent: { button: 0 },
+        preventDefault: () => undefined,
+      });
+    mouse('mousedown', 7, 45.9);
+    mouse('mousemove', 7.05, 46);
+    answer([1, 2, 3]);
+    await flushPromises();
+
+    editor.deleteSelection();
+
+    expect(editor.getGeometry().lines[0].map((position) => position[2])).toEqual([1, 2]);
+  });
+
+  it('leaves the lines as they are, and says so, when densifying would give too many positions', () => {
+    const onNotice = vi.fn();
+    const editor = create({ onNotice, texts: { tooManyPositions: 'too many' } });
+    const geometry = {
+      point: null,
+      lines: [
+        [
+          [0, 0, NaN, NaN],
+          [90, 0, NaN, NaN],
+        ],
+      ],
+    };
+    editor.setGeometry(geometry);
+
+    editor.densifySelection(5);
+
+    expect(editor.getGeometry()).toBe(geometry);
+    expect(onNotice).toHaveBeenCalledWith('too many');
+  });
+
+  describe('a long track', () => {
+    const long = (count: number): EditGeometry => ({
+      point: null,
+      lines: [Array.from({ length: count }, (_, i) => [6 + i * 1e-5, 45, 1000, NaN])],
+    });
+    const vertices = () => features('edit-vertices').length;
+
+    it('draws its positions in view when they are not too many, else only its ends', () => {
+      const editor = create();
+
+      editor.setGeometry(long(2000));
+      expect(vertices()).toBe(2000);
+
+      // 20 000 positions, all in the view of the map (6.7 to 6.9 of longitude): too many
+      editor.setGeometry(long(20000));
+      expect(vertices()).toBe(2);
+    });
+
+    it('does not set the sources of the geometry again on a move of the pointer', async () => {
+      const editor = create();
+      editor.setGeometry(long(20000));
+      const setData = vi.spyOn(map.getSource('edit-lines') as { setData: () => void }, 'setData');
+      const lines = map.data['edit-lines'];
+
+      map.fire('mousemove', { point: pixel(6.5, 45.5), lngLat: { lng: 6.5, lat: 45.5 } });
+      map.fire('mousemove', { point: pixel(6.51, 45.5), lngLat: { lng: 6.51, lat: 45.5 } });
+
+      // the frame that draws the move
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+
+      expect(setData).not.toHaveBeenCalled();
+      expect(map.data['edit-lines']).toBe(lines);
+      expect(editor.getGeometry().lines[0]).toHaveLength(20000);
+    });
+  });
+
   it('gives back the elevations found to the positions an undo restores', async () => {
     const editor = create({ elevations: async (lngLats) => lngLats.map(() => 1500) });
     editor.setGeometry({ point: null, lines: [] });

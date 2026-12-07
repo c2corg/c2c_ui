@@ -126,6 +126,7 @@ export function linesGeometry(geometry: EditGeometry, { times = true }: Geometry
       byPolygon.set(polygon, [...(byPolygon.get(polygon) ?? []), ring]);
     }
     const polygons = [...byPolygon.values()];
+    if (!polygons.length) return null;
     return polygons.length === 1
       ? { type: 'Polygon', coordinates: polygons[0] }
       : { type: 'MultiPolygon', coordinates: polygons };
@@ -323,21 +324,29 @@ function replaceSpan(geometry: EditGeometry, { line, start, end }: Span, positio
 // the most positions a span can get from a densification
 export const MAX_DENSIFIED = 100000;
 
+// the positions added between two positions
+const gapCount = (a: Position, b: Position, maxGap: number) => Math.max(0, Math.ceil(distance(a, b) / maxGap) - 1);
+
+/** The positions a span would have once densified, as densify does it */
+export function densifiedLength(geometry: EditGeometry, span: Span, maxGap = 5): number {
+  const positions = geometry.lines[span.line].slice(span.start, span.end + 1);
+  return positions.reduce((sum, position, i) => sum + 1 + (i ? gapCount(positions[i - 1], position, maxGap) : 0), 0);
+}
+
 /**
  * Positions added in the span, so that none is more than `maxGap` metres from the next; elevations and times
- * interpolated
+ * interpolated. A span that would get more than MAX_DENSIFIED positions is left as it is.
  */
 export function densify(geometry: EditGeometry, span: Span, maxGap = 5): EditGeometry {
   const positions = geometry.lines[span.line].slice(span.start, span.end + 1);
-  // a long span at a short gap would freeze the page: it is left as it is
-  const total = positions.reduce((sum, position, i) => sum + (i ? distance(positions[i - 1], position) : 0), 0);
-  if (total / maxGap > MAX_DENSIFIED) return geometry;
+  // a long span at a short gap would freeze the page
+  if (densifiedLength(geometry, span, maxGap) > MAX_DENSIFIED) return geometry;
   const dense: Line = [];
   positions.forEach((position, i) => {
     dense.push(position);
     const next = positions[i + 1];
     if (!next) return;
-    const count = Math.max(0, Math.ceil(distance(position, next) / maxGap) - 1);
+    const count = gapCount(position, next, maxGap);
     for (let k = 1; k <= count; k++) dense.push(interpolate(position, next, k / (count + 1)));
   });
   return replaceSpan(geometry, span, dense);

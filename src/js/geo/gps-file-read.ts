@@ -63,7 +63,8 @@ function readFeature(feature: Feature): ReadFeature {
 export function readGpsFile(fileName: string, content: string | ArrayBuffer): GpsFile | null {
   const json = typeof content === 'string' ? parseJsonObject(content) : undefined;
   if (json) return readGeoJson(fileName, json);
-  if (/\.(geo)?json$/i.test(fileName)) return null;
+  // a JSON file that is not GeoJSON (its bytes, for a FIT file named so, go on)
+  if (typeof content === 'string' && /\.(geo)?json$/i.test(fileName)) return null;
   for (const format of formatsFor(fileName, content)) {
     const file = gpsFileOf(fileName, readFeatures(format, content).map(readFeature));
     if (file) return file;

@@ -7,6 +7,7 @@ import {
   deleteSpan,
   deleteVertices,
   densify,
+  densifiedLength,
   type EditGeometry,
   insertVertex,
   MAX_DENSIFIED,
@@ -137,6 +138,16 @@ describe('linesOf and linesGeometry', () => {
 
     expect(result.type).toBe('Polygon');
     expect((result.coordinates as number[][][])[0][0]).toEqual([8, 45]);
+  });
+
+  it('gives null for an area whose exterior rings are all gone, though a hole is left', () => {
+    const ring = (lon: number): Line => [
+      [lon, 45, NaN, NaN],
+      [lon + 1, 45, NaN, NaN],
+      [lon + 1, 46, NaN, NaN],
+    ];
+
+    expect(linesGeometry(geometry([ring(6).slice(0, 2), ring(6.2)], { polygons: [0, 0] }))).toBeNull();
   });
 
   it('gives null when there is nothing to save', () => {
@@ -429,6 +440,15 @@ describe('densify', () => {
 
     expect(densify(g, { line: 0, start: 0, end: 1 }, 5)).toBe(g);
     expect(MAX_DENSIFIED).toBeGreaterThan(1000);
+  });
+
+  it('counts the positions it gives, rounding each gap', () => {
+    // gaps of 5.1 m at a gap of 5 m: 1 position added each, not 0.02 of one
+    const step = 5.1 / 111195;
+    const g = geometry([Array.from({ length: 11 }, (_, i) => [6, 45 + i * step, NaN, NaN])]);
+
+    expect(densifiedLength(g, { line: 0, start: 0, end: 10 }, 5)).toBe(21);
+    expect(densify(g, { line: 0, start: 0, end: 10 }, 5).lines[0]).toHaveLength(21);
   });
 
   it('only changes the span', () => {

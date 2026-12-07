@@ -6,7 +6,7 @@
 import type { Activity } from '@/js/apis/tracking-service';
 import constants from '@/js/constants';
 import { lineCoordinates } from '@/js/geo/geometry';
-import { computeKeyFigures, computeProfile, elevationOf } from '@/js/geo/track-statistics';
+import { computeKeyFigures, computeProfile, SMOOTHING_RADIUS, elevationOf } from '@/js/geo/track-statistics';
 import { dayAfter, dayIn } from '@/js/time-zone';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
@@ -172,7 +172,7 @@ export function trackFigures(
   if (!lines.some((line) => line.length > 1)) {
     return {};
   }
-  const { distance, heightDiffUp } = computeKeyFigures(computeProfile(lines));
+  const { distance, heightDiffUp } = computeKeyFigures(computeProfile(lines, SMOOTHING_RADIUS, { pauses: false }));
   const figures: Pick<TrackFacts, 'length_total' | 'height_diff_up'> = {};
   const length = Math.round(distance * 1000);
   if (length) {

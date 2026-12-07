@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import { clear, get, set } from 'idb-keyval';
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { isReactive } from 'vue';
 
 import { GPS_FILE_KEY, useGpsFilesStore } from './gps-files';
 
@@ -69,6 +70,30 @@ describe('the GPS files store', () => {
     const other = useGpsFilesStore();
     await other.load();
     expect(other.files.map((f) => f.id)).toEqual(['f']);
+  });
+
+  it('does not make the coordinates of the tracks reactive, and still stores them', async () => {
+    const store = useGpsFilesStore();
+    await store.load();
+    store.add(file('f', [track('a', 1000)]));
+    await settled();
+
+    expect(isReactive(store.files[0].tracks[0].geometry)).toBe(false);
+    expect(((await get(GPS_FILE_KEY + 'f')) as GpsFile).tracks[0].geometry.coordinates).toHaveLength(2);
+
+    const geometry = {
+      type: 'LineString' as const,
+      coordinates: [
+        [6, 45, 100, 0],
+        [6.1, 45.1, 100, 0],
+        [6.2, 45.2, 100, 0],
+      ],
+    };
+    store.setTrackGeometry('a', geometry);
+    await settled();
+
+    expect(isReactive(store.files[0].tracks[0].geometry)).toBe(false);
+    expect(((await get(GPS_FILE_KEY + 'f')) as GpsFile).tracks[0].geometry.coordinates).toHaveLength(3);
   });
 
   it('keeps the stored files when one is added before they are read, or by another tab', async () => {

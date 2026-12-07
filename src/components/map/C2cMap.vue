@@ -2177,7 +2177,11 @@ function updateEditor() {
       elevations: editElevations,
       onChange: (geometry) => emit('edit', geometry),
       onState: (state) => (editorState.value = state),
-      texts: { insert: $gettext('Insert points after this one') },
+      texts: {
+        insert: $gettext('Insert points after this one'),
+        tooManyPositions: $gettext('Too many points: select a shorter part, or use a wider spacing'),
+      },
+      onNotice: (message) => notify(message, 'is-warning'),
     });
     editor.setPaused(is3d.value);
   } else {

@@ -27,11 +27,13 @@ import {
   deleteSpan,
   deleteVertices,
   densify,
+  densifiedLength,
   type EditGeometry,
   EMPTY_GEOMETRY,
   hasTimes,
   insertVertex,
   type Line,
+  MAX_DENSIFIED,
   mergeLines,
   minPositions,
   movePoint,
@@ -95,8 +97,20 @@ export type TrackEditorOptions = {
   onChange?: (geometry: EditGeometry) => void;
   onState?: (state: TrackEditorState) => void;
   /** The titles of what the editor shows on the map */
-  texts?: { insert?: string };
+  texts?: { insert?: string; tooManyPositions?: string };
+  /** Something the user must be told (an action that was not done) */
+  onNotice?: (message: string) => void;
 };
+
+// the positions of a track drawn as dots at most (more are drawn only at the ends of the lines)
+const VERTEX_BUDGET = 3000;
+
+type VerticesArea = { key: number; mode: 'all' | 'box' | 'ends'; box?: Box };
+
+const inBox = ([lon, lat]: number[], [west, south, east, north]: Box) =>
+  lon >= west && lon <= east && lat >= south && lat <= north;
+const boxContains = (outer: Box, inner: Box) =>
+  inner[0] >= outer[0] && inner[1] >= outer[1] && inner[2] <= outer[2] && inner[3] <= outer[3];
 
 type Snapshot = { geometry: EditGeometry; selection: Selection };
 
@@ -168,6 +182,10 @@ export class TrackEditor {
   private crosshairElement: HTMLElement;
   private insertMarker: Marker | null = null;
   private frame = 0;
+  // what the sources show, to set them again only when it changes
+  private rendered = new Map<string, unknown[]>();
+  private verticesView: { geometry: EditGeometry; zoom: number; area: VerticesArea } | null = null;
+  private verticesViews = 0;
   // the positions whose elevation was asked: not asked again
   private asked = new WeakSet<Position>();
   // the elevations found, by position: the history gives them back to the positions it restores
@@ -216,6 +234,8 @@ export class TrackEditor {
 
   /** A new geometry: the history starts again, or this one is a step of it (`undoable`) */
   setGeometry(geometry: EditGeometry, { undoable = false } = {}) {
+    // a drag in progress has a target of the geometry replaced
+    this.cancelDrag();
     if (undoable) this.history.push(this.snapshot());
     else {
       this.history.clear();
@@ -360,6 +380,17 @@ export class TrackEditor {
 
   /** Positions added in the span selected, or in all the lines */
   densifySelection(maxGap?: number) {
+    // the whole result is counted first: too many positions would freeze the page
+    const spans = this.selectedSpan()
+      ? [this.selectedSpan()!]
+      : this.geometry.lines.flatMap((line, i) =>
+          line.length > 1 ? [{ line: i, start: 0, end: line.length - 1 }] : []
+        );
+    const total = spans.reduce((sum, span) => sum + densifiedLength(this.geometry, span, maxGap), 0);
+    if (total > MAX_DENSIFIED) {
+      this.options.onNotice?.(this.options.texts?.tooManyPositions ?? 'Too many points');
+      return;
+    }
     this.changeSpans((geometry, span) => densify(geometry, span, maxGap));
   }
 
@@ -471,6 +502,8 @@ export class TrackEditor {
     this.emitState();
     this.options.onChange?.(geometry);
     this.askElevations();
+    // those found while a position was dragged, if the drag was given up for this change
+    this.applyElevations();
   }
 
   private changeSpans(operation: (geometry: EditGeometry, span: Span) => EditGeometry) {
@@ -708,6 +741,8 @@ export class TrackEditor {
 
   // the position moved with the map: a step of the history once the map stops
   private onMoveEnd = () => {
+    // the dots in view of a long track
+    if (this.verticesView) this.scheduleRender();
     const moving = this.moving;
     if (!moving?.moved) return;
     const geometry = this.geometry;
@@ -1046,6 +1081,43 @@ export class TrackEditor {
     layers.forEach((layer) => map.getLayer(layer.id) || map.addLayer(layer as never));
   }
 
+  // the source set again when what it shows changed
+  private setDataWhen(id: string, deps: unknown[], build: () => GeoJSON.Feature[]) {
+    const previous = this.rendered.get(id);
+    if (previous && previous.every((dep, i) => dep === deps[i])) return;
+    this.rendered.set(id, deps);
+    this.setData(id, build());
+  }
+
+  /**
+   * The positions drawn as dots: all of them, unless there are many (a long GPS track), then those in view when they
+   * are few enough, else the ends of the lines only. Kept until the view leaves the area taken, or the zoom changes.
+   */
+  private verticesArea(): VerticesArea {
+    const total = this.geometry.lines.reduce((sum, line) => sum + line.length, 0);
+    if (total <= VERTEX_BUDGET) {
+      this.verticesView = null;
+      return { key: 0, mode: 'all' };
+    }
+    const bounds = this.map.getBounds();
+    const view: Box = [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()];
+    const zoom = Math.round(this.map.getZoom() * 2);
+    const known = this.verticesView;
+    if (known && known.geometry === this.geometry && known.zoom === zoom && boxContains(known.area.box!, view)) {
+      return known.area;
+    }
+    // the view and as much around it: a small move does not ask again
+    const [dx, dy] = [view[2] - view[0], view[3] - view[1]];
+    const box: Box = [view[0] - dx, view[1] - dy, view[2] + dx, view[3] + dy];
+    let inside = 0;
+    for (const line of this.geometry.lines) {
+      for (const position of line) if (inBox(position, box)) inside++;
+    }
+    const area: VerticesArea = { key: ++this.verticesViews, mode: inside <= VERTEX_BUDGET ? 'box' : 'ends', box };
+    this.verticesView = { geometry: this.geometry, zoom, area };
+    return area;
+  }
+
   private setData(id: string, features: GeoJSON.Feature[]) {
     (this.map.getSource(id) as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features });
   }
@@ -1062,38 +1134,50 @@ export class TrackEditor {
     });
     const editable = !this.paused && !!this.options.linesEditable;
 
+    // the sources of the geometry are set again when it, or what they show of it, changed: not on each move of the
+    // pointer (a track of 50 000 positions takes a second to set)
+    const geometry = this.geometry;
     // the lines, the rings closed, and the areas filled
-    this.setData(
-      'edit-lines',
+    this.setDataWhen('edit-lines', [geometry], () =>
       lines
         .filter((line) => line.length > 1)
         .map((line) => feature({ type: 'LineString', coordinates: (closed ? [...line, line[0]] : line).map(lngLat) }))
     );
-    this.setData('edit-areas', closed ? this.areaFeatures(feature, lngLat) : []);
+    this.setDataWhen('edit-areas', [geometry], () => (closed ? this.areaFeatures(feature, lngLat) : []));
 
     // the positions, the ends of the lines in their colours
     const selected = this.selectedSpan();
     const selectedVertex = this.selection?.kind === 'vertex' ? this.selection.vertex : null;
-    this.setData(
+    const area = editable ? this.verticesArea() : null;
+    this.setDataWhen(
       'edit-vertices',
-      editable
-        ? lines.flatMap((line, l) =>
-            line.map((position, index) =>
-              feature(
-                { type: 'Point', coordinates: lngLat(position) },
-                {
-                  line: l,
-                  index,
-                  role: closed ? 'middle' : index === 0 ? 'start' : index === line.length - 1 ? 'end' : 'middle',
-                  selected: !!selectedVertex && selectedVertex.line === l && selectedVertex.index === index,
+      [geometry, selectedVertex?.line, selectedVertex?.index, editable, area?.key],
+      () =>
+        editable
+          ? lines.flatMap((line, l) =>
+              line.flatMap((position, index) => {
+                const end = !closed && (index === 0 || index === line.length - 1);
+                const isSelected = !!selectedVertex && selectedVertex.line === l && selectedVertex.index === index;
+                // a long track: only those in view, or only the ends and the one selected when still too many
+                if (!end && !isSelected && area!.mode !== 'all') {
+                  if (area!.mode === 'ends' || !inBox(position, area!.box!)) return [];
                 }
-              )
+                return [
+                  feature(
+                    { type: 'Point', coordinates: lngLat(position) },
+                    {
+                      line: l,
+                      index,
+                      role: closed ? 'middle' : index === 0 ? 'start' : index === line.length - 1 ? 'end' : 'middle',
+                      selected: isSelected,
+                    }
+                  ),
+                ];
+              })
             )
-          )
-        : []
+          : []
     );
-    this.setData(
-      'edit-selection',
+    this.setDataWhen('edit-selection', [geometry, this.selection], () =>
       selected && selected.end > selected.start
         ? [
             feature({
@@ -1103,8 +1187,7 @@ export class TrackEditor {
           ]
         : []
     );
-    this.setData(
-      'edit-point',
+    this.setDataWhen('edit-point', [point, this.selection?.kind === 'point'], () =>
       point
         ? [feature({ type: 'Point', coordinates: lngLat(point) }, { selected: this.selection?.kind === 'point' })]
         : []
