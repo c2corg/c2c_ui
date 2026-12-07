@@ -188,7 +188,8 @@ const edit = computed<MapEdit | null>(() =>
         geometry: editGeometry.value,
         pointEditable: false,
         linesEditable: true,
-        color: editColor.value,
+        // the track's own colour, which the panel may change
+        color: findTrack(editedTrackId.value)?.color ?? editColor.value,
         key: editSession.value,
       }
     : null
@@ -224,9 +225,18 @@ function drawTrack() {
 function trackGeometryOf(geometry: EditGeometry): GpsTrack['geometry'] | null {
   const lines = linesGeometry(geometry);
   if (!lines) return null;
-  const full = (line: number[][]) => line.map(([lon, lat, elevation, time]) => [lon, lat, elevation ?? 0, time ?? 0]);
+  // the lines kept, as they come out of linesGeometry; their times as they are, even when some positions have none
+  // (linesGeometry drops them all then): 0 where unknown
+  const kept = geometry.lines.filter((line) => line.length >= 2);
+  const full = (line: number[][], l: number) =>
+    line.map(([lon, lat, elevation], i) => [
+      lon,
+      lat,
+      elevation ?? 0,
+      Number.isFinite(kept[l][i][3]) ? kept[l][i][3] : 0,
+    ]);
   return lines.type === 'LineString'
-    ? { type: 'LineString', coordinates: full(lines.coordinates as number[][]) }
+    ? { type: 'LineString', coordinates: full(lines.coordinates as number[][], 0) }
     : { type: 'MultiLineString', coordinates: (lines.coordinates as number[][][]).map(full) };
 }
 
@@ -245,6 +255,16 @@ function onEdit(geometry: EditGeometry) {
   editedTrackId.value = track.id;
   selectedTracks.value = [track.id];
 }
+
+// the track hidden, or its file: it is no longer on the map to edit
+watch(
+  () => {
+    const track = findTrack(editedTrackId.value);
+    const file = gpsFiles.files.find((other) => track && other.tracks.includes(track));
+    return !!track && (!track.visible || !file?.visible);
+  },
+  (hidden) => hidden && endEdit()
+);
 
 function endEdit() {
   editing.value = false;

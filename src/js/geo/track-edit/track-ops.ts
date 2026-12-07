@@ -108,8 +108,16 @@ export function linesGeometry(geometry: EditGeometry, { times = true }: Geometry
   const kept = geometry.lines.map((line, i) => ({ line, i })).filter(({ line }) => line.length >= min);
   if (!kept.length) return null;
   if (isClosed(geometry)) {
+    // the first ring of a polygon is its exterior one, the others are holes: a polygon whose exterior ring is not
+    // enough of a ring any more is left out, its holes would become areas
+    const exterior = new Map<number, number>();
+    geometry.lines.forEach((_, i) => {
+      const polygon = geometry.polygons![i] ?? 0;
+      if (!exterior.has(polygon)) exterior.set(polygon, i);
+    });
     const byPolygon = new Map<number, number[][][]>();
     for (const { line, i } of kept) {
+      if (!kept.some((other) => other.i === exterior.get(geometry.polygons![i] ?? 0))) continue;
       const ring = line.map(([lon, lat]) => [lon, lat]);
       ring.push([...ring[0]]);
       const polygon = geometry.polygons![i] ?? 0;
@@ -319,12 +327,18 @@ function replaceSpan(geometry: EditGeometry, { line, start, end }: Span, positio
   return withLine(geometry, line, [...old.slice(0, start), ...positions, ...old.slice(end + 1)]);
 }
 
+// the most positions a span can get from a densification
+export const MAX_DENSIFIED = 100000;
+
 /**
  * Positions added in the span, so that none is more than `maxGap` metres from the next; elevations and times
  * interpolated
  */
 export function densify(geometry: EditGeometry, span: Span, maxGap = 5): EditGeometry {
   const positions = geometry.lines[span.line].slice(span.start, span.end + 1);
+  // a long span at a short gap would freeze the page: it is left as it is
+  const total = positions.reduce((sum, position, i) => sum + (i ? distance(positions[i - 1], position) : 0), 0);
+  if (total / maxGap > MAX_DENSIFIED) return geometry;
   const dense: Line = [];
   positions.forEach((position, i) => {
     dense.push(position);
@@ -362,6 +376,8 @@ export function simplify(geometry: EditGeometry, span: Span, tolerance = 10): Ed
   const previous = positions.map((_, i) => i - 1);
   const next = positions.map((_, i) => i + 1);
   const kept = positions.map(() => true);
+  // a ring keeps 3 positions, those outside of the span included
+  let removable = isClosed(geometry) ? geometry.lines[span.line].length - 3 : Infinity;
   const area = (i: number) =>
     fixed[i] || distance(positions[previous[i]], positions[next[i]]) > maxGap
       ? Infinity
@@ -372,7 +388,8 @@ export function simplify(geometry: EditGeometry, span: Span, tolerance = 10): Ed
     for (let i = 1; i < positions.length - 1; i++) {
       if (kept[i] && (best < 0 || areas[i] < areas[best])) best = i;
     }
-    if (best < 0 || areas[best] > threshold) break;
+    if (best < 0 || areas[best] > threshold || removable <= 0) break;
+    removable--;
     kept[best] = false;
     const [p, n] = [previous[best], next[best]];
     next[p] = n;

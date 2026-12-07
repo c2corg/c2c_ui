@@ -69,6 +69,7 @@ export class FakeMap {
   // the raster sources whose tiles were asked again (setTiles)
   reloaded: string[] = [];
   listeners = new Map<string, Listener[]>();
+  dragPan = handler();
   dragRotate = handler();
   touchPitch = handler();
   keyboard = handler();
@@ -110,7 +111,11 @@ export class FakeMap {
     return this.on(type, once);
   }
 
-  off() {
+  off(type: string, listener: Listener) {
+    this.listeners.set(
+      type,
+      (this.listeners.get(type) ?? []).filter((l) => l !== listener)
+    );
     return this;
   }
 

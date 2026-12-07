@@ -2206,8 +2206,8 @@ function updateEditor() {
     editor.setOptions(options);
   }
   // the page gives back the geometry the editor gave: nothing new
-  if (edit.geometry === editor.getGeometry()) return;
   const sameGeometry = editKey === edit.key && initialEditGeometry.value !== null;
+  if (sameGeometry && edit.geometry === editor.getGeometry()) return;
   if (!sameGeometry) {
     editKey = edit.key;
     initialEditGeometry.value = edit.geometry;
@@ -3852,7 +3852,8 @@ watch(
   () => props.edit,
   () => void loaded.then(updateEditor)
 );
-watch(is3d, (value) => editor?.setPaused(value));
+// at once: the editor must be paused before the camera moves in 3D
+watch(is3d, (value) => editor?.setPaused(value), { flush: 'sync' });
 
 watch(
   () => props.highlightedDocument,

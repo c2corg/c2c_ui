@@ -143,7 +143,7 @@ const parts = computed(() => editableParts(props.document, props.geomDetailEdita
 // otherwise (the latitude and longitude fields, a route associated to an outing...)
 const editGeometry = shallowRef<EditGeometry>(documentEditGeometry(props.document));
 // what the map wrote in the document last: the document changed by it is not read again
-let written: { geom?: string | null; geom_detail?: string | null } | null = null;
+let written: { document: unknown; geom?: string | null; geom_detail?: string | null } | null = null;
 
 const edit = computed<MapEdit>(() => ({
   geometry: editGeometry.value,
@@ -155,7 +155,13 @@ const edit = computed<MapEdit>(() => ({
 watch(
   () => [props.document, props.document.geometry?.geom, props.document.geometry?.geom_detail] as const,
   ([, geom, detail]) => {
-    if (written && written.geom === (geom ?? null) && written.geom_detail === (detail ?? null)) return;
+    if (
+      written &&
+      written.document === props.document &&
+      written.geom === (geom ?? null) &&
+      written.geom_detail === (detail ?? null)
+    )
+      return;
     written = null;
     editGeometry.value = documentEditGeometry(props.document);
   }
@@ -170,7 +176,7 @@ function writeGeometry(geometry: EditGeometry) {
   });
   if (geom !== undefined) document.geometry.geom = geom;
   if (parts.value.linesEditable) document.geometry.geom_detail = detail;
-  written = { geom: document.geometry.geom ?? null, geom_detail: document.geometry.geom_detail ?? null };
+  written = { document, geom: document.geometry.geom ?? null, geom_detail: document.geometry.geom_detail ?? null };
 }
 
 // changed on the map
@@ -185,7 +191,10 @@ function onEdit(geometry: EditGeometry) {
  * hears of it (its times, the tracker activity)
  */
 async function readFile(content: unknown, { name = '', activity = null as Activity | null, track = true } = {}) {
+  // the document the file is for: another one came while the reader loaded, the file is not for it
+  const target = props.document;
   const { readGpsFile } = await import('@/js/geo/gps-file-read');
+  if (props.document !== target) return;
   const data = typeof content === 'string' || content instanceof ArrayBuffer ? content : JSON.stringify(content);
   const file = readGpsFile(name, data);
   const lines = file?.tracks.flatMap((gpsTrack) =>

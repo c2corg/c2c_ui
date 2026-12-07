@@ -132,6 +132,36 @@ describe('MapInputRow', () => {
       expect(JSON.parse(document.geometry.geom!).type).toBe('Point');
     });
 
+    it('reads the geometry of another document, even when it looks like what the map wrote', async () => {
+      const first = {
+        type: 'r',
+        document_id: 1,
+        geometry: { geom: null, geom_detail: null } as Record<string, string | null>,
+      };
+      const wrapper = await mountEdited(first);
+      const map = () => wrapper.findComponent({ name: 'C2cMap' });
+      const drawn = {
+        point: null,
+        lines: [
+          [
+            [6, 45, NaN, NaN],
+            [6.01, 45.01, NaN, NaN],
+          ],
+        ],
+      };
+      map().vm.$emit('edit', drawn);
+      await flushPromises();
+
+      // the same strings, in another document
+      const second = { type: 'r', document_id: 2, geometry: { ...first.geometry } };
+      await wrapper.setProps({ document: second });
+      await flushPromises();
+
+      const edit = map().props('edit') as { geometry: unknown; key: number };
+      expect(edit.geometry).not.toBe(drawn);
+      expect(edit.key).toBe(2);
+    });
+
     it('reads a GPS file as the track of the document, and tells of the new track and its times', async () => {
       const document = { type: 'r', geometry: { geom: null, geom_detail: null } as Record<string, string | null> };
       const wrapper = await mountEdited(document);

@@ -8,6 +8,7 @@ import {
   distance,
   type EditGeometry,
   insertVertex,
+  MAX_DENSIFIED,
   type Line,
   linesGeometry,
   linesOf,
@@ -120,6 +121,21 @@ describe('linesOf and linesGeometry', () => {
   it('reads nothing from other geometries', () => {
     expect(linesOf(null)).toEqual({ lines: [] });
     expect(linesOf({ type: 'Point', coordinates: [6, 45] })).toEqual({ lines: [] });
+  });
+
+  it('leaves out a polygon whose exterior ring is no longer one, not promoting its hole', () => {
+    const ring = (lon: number): Line => [
+      [lon, 45, NaN, NaN],
+      [lon + 1, 45, NaN, NaN],
+      [lon + 1, 46, NaN, NaN],
+    ];
+    // the exterior ring of the first polygon has two positions left, its hole is still a ring
+    const g = geometry([ring(6).slice(0, 2), ring(6.2), ring(8)], { polygons: [0, 0, 1] });
+
+    const result = linesGeometry(g)!;
+
+    expect(result.type).toBe('Polygon');
+    expect((result.coordinates as number[][][])[0][0]).toEqual([8, 45]);
   });
 
   it('gives null when there is nothing to save', () => {
@@ -402,6 +418,18 @@ describe('densify', () => {
     expect(g.lines[0]).toHaveLength(2);
   });
 
+  it('leaves a span as it is when it would get too many positions', () => {
+    const g = geometry([
+      [
+        [0, 0, NaN, NaN],
+        [90, 0, NaN, NaN],
+      ],
+    ]);
+
+    expect(densify(g, { line: 0, start: 0, end: 1 }, 5)).toBe(g);
+    expect(MAX_DENSIFIED).toBeGreaterThan(1000);
+  });
+
   it('only changes the span', () => {
     const g = geometry([line(6, 6.001, 7)]);
 
@@ -434,6 +462,20 @@ describe('simplify', () => {
 
     expect(result.lines[0]).toContain(g.lines[0][1]);
     expect(result.lines[0]).toContain(g.lines[0][3]);
+  });
+
+  it('keeps 3 positions of a ring, those outside of the span included', () => {
+    const ring = geometry([flat([1000, 1000, 1000, 1000, 1000, 1000])], { polygons: [0] });
+
+    const result = simplify(ring, { line: 0, start: 0, end: 5 }, 10);
+    const small = simplify(
+      geometry([flat([1000, 1000, 1000, 1000, 1000, 1000])], { polygons: [0] }),
+      { line: 0, start: 1, end: 3 },
+      10
+    );
+
+    expect(result.lines[0]).toHaveLength(3);
+    expect(small.lines[0].length).toBeGreaterThanOrEqual(3);
   });
 
   it('returns the geometry as it is with fewer than 3 positions', () => {

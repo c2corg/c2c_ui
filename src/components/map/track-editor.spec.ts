@@ -178,8 +178,10 @@ describe('TrackEditor', () => {
       ],
     });
     click(6.9, 45.9);
+    // the keys act after a click in the map
+    container.dispatchEvent(new Event('pointerdown', { bubbles: true }));
 
-    editor.deleteSelection();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
 
     expect(editor.getGeometry().lines[0]).toHaveLength(2);
   });
@@ -348,6 +350,116 @@ describe('TrackEditor', () => {
     });
   });
 
+  describe('while a position is dragged', () => {
+    const line = [
+      [6.8, 45.9, NaN, NaN],
+      [6.9, 45.9, NaN, NaN],
+    ];
+    const mouse = (type: string, lng: number, lat: number) =>
+      map.fire(type, {
+        point: pixel(lng, lat),
+        lngLat: { lng, lat },
+        originalEvent: { button: 0 },
+        preventDefault: () => undefined,
+      });
+
+    it('gives the drag up when the history changes under it', () => {
+      const editor = create();
+      editor.setGeometry({ point: null, lines: [] });
+      click(6.8, 45.9);
+      click(6.9, 45.9);
+      container.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      mouse('mousedown', 6.9, 45.9);
+      expect(map.dragPan.enabled).toBe(false);
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
+
+      expect(map.dragPan.enabled).toBe(true);
+      expect(() => mouse('mousemove', 7, 46)).not.toThrow();
+      expect(editor.getGeometry().lines[0]).toHaveLength(1);
+    });
+
+    it('commits a drag as one step', () => {
+      const editor = create();
+      editor.setGeometry({ point: null, lines: [line.map((p) => [...p])] });
+
+      mouse('mousedown', 6.9, 45.9);
+      mouse('mousemove', 7, 46);
+      window.dispatchEvent(new MouseEvent('mouseup'));
+
+      expect(editor.getGeometry().lines[0][1].slice(0, 2)).toEqual([7, 46]);
+      editor.undo();
+      expect(editor.getGeometry().lines[0][1].slice(0, 2)).toEqual([6.9, 45.9]);
+    });
+
+    it('publishes the elevations found once the position is dropped, not with its preview', async () => {
+      let answer: (values: number[]) => void = () => undefined;
+      const onChange = vi.fn();
+      const editor = create({ elevations: () => new Promise((resolve) => (answer = resolve)), onChange });
+      editor.setGeometry({ point: null, lines: [line.map((p) => [...p])] });
+      onChange.mockClear();
+      mouse('mousedown', 6.9, 45.9);
+      mouse('mousemove', 7, 46);
+
+      answer([1000, 1000]);
+      await flushPromises();
+      expect(onChange).not.toHaveBeenCalled();
+
+      window.dispatchEvent(new MouseEvent('mouseup'));
+      // the drop, then the elevations found
+      expect(onChange).toHaveBeenCalledTimes(2);
+      expect(editor.getGeometry().lines[0][0][2]).toBe(1000);
+    });
+  });
+
+  it('gives back the elevations found to the positions an undo restores', async () => {
+    const editor = create({ elevations: async (lngLats) => lngLats.map(() => 1500) });
+    editor.setGeometry({ point: null, lines: [] });
+    click(6.8, 45.9);
+    click(6.9, 45.9);
+    await flushPromises();
+
+    editor.undo();
+
+    expect(editor.getGeometry().lines[0].map((position) => position[2])).toEqual([1500]);
+    editor.redo();
+    expect(editor.getGeometry().lines[0]).toHaveLength(2);
+  });
+
+  it('lets the map pan again when a rectangle is given up', () => {
+    const editor = create();
+    editor.setGeometry({ point: null, lines: [[[6.8, 45.9, NaN, NaN]]] });
+    editor.setRectangleMode(true);
+    container.dispatchEvent(new PointerEvent('pointerdown', { clientX: 10, clientY: 10, button: 0 }));
+    expect(map.dragPan.enabled).toBe(false);
+
+    editor.setRectangleMode(false);
+
+    expect(map.dragPan.enabled).toBe(true);
+  });
+
+  it('stops inserting when its lines are no longer editable', () => {
+    const editor = create();
+    editor.setGeometry({
+      point: null,
+      lines: [
+        [
+          [6.8, 45.9, NaN, NaN],
+          [6.9, 45.9, NaN, NaN],
+        ],
+      ],
+    });
+    click(6.8, 45.9);
+    editor.toggleInserting();
+    expect(editor.state.inserting).toBe(true);
+
+    editor.setOptions({ linesEditable: false });
+    click(7, 46);
+
+    expect(editor.state.inserting).toBe(false);
+    expect(editor.getGeometry().lines[0]).toHaveLength(2);
+  });
+
   describe('destroy', () => {
     it('removes its layers and sources, and stops listening', () => {
       const editor = create();
@@ -358,6 +470,29 @@ describe('TrackEditor', () => {
       expect(EDITOR_LAYER_IDS.some((id) => map.getLayer(id))).toBe(false);
       expect(Object.keys(map.style.sources).filter((id) => id.startsWith('edit-'))).toEqual([]);
       expect(container.querySelector('.track-editor-rectangle')).toBeNull();
+      expect([...map.listeners.values()].flat()).toEqual([]);
+    });
+
+    it('removes the listeners of the document and the window', () => {
+      const added = vi.spyOn(document, 'addEventListener');
+      const removed = vi.spyOn(document, 'removeEventListener');
+      const windowAdded = vi.spyOn(window, 'addEventListener');
+      const windowRemoved = vi.spyOn(window, 'removeEventListener');
+      const editor = create();
+
+      editor.destroy();
+
+      for (const [spy, spyRemoved] of [
+        [added, removed],
+        [windowAdded, windowRemoved],
+      ]) {
+        const callbacks = (spyRemoved as typeof removed).mock.calls.map(([type, callback]) => [type, callback]);
+        for (const [type, callback] of (spy as typeof added).mock.calls) {
+          if (typeof callback === 'function' && String(type).match(/keydown|pointer|mouseup/)) {
+            expect(callbacks).toContainEqual([type, callback]);
+          }
+        }
+      }
     });
 
     it('can be called twice', () => {

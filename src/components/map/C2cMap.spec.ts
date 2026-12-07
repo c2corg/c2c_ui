@@ -15,6 +15,7 @@ import type DocumentService from '@/js/apis/c2c/DocumentService';
 import respecterCestProtegerService from '@/js/apis/respectercestproteger-service';
 import bus from '@/js/event-bus';
 import { extentToLonLat, fromLonLat } from '@/js/geo/projection';
+import type { EditGeometry } from '@/js/geo/track-edit/track-ops';
 import { useOfflineStore } from '@/stores/offline';
 
 vi.mock('maplibre-gl', () => import('./maplibre-mock'));
@@ -2937,6 +2938,21 @@ describe('C2cMap edition of a geometry', () => {
 
     expect(editLayers(map).length).toBeGreaterThan(0);
     expect(wrapper.find('.map-edit-toolbar').exists()).toBe(true);
+    wrapper.unmount();
+  });
+
+  it('starts a new edition, its history included, when the key changes with the same geometry', async () => {
+    const { wrapper, map } = await mountMap({ edit: emptyEdit });
+    click(map, 6.8, 45.9);
+    const echoed = (wrapper.emitted('edit')![0] as [EditGeometry])[0];
+    await wrapper.setProps({ edit: { ...emptyEdit, geometry: echoed } });
+    await flushPromises();
+    expect(wrapper.find('button[title^="Undo"]').attributes('disabled')).toBeUndefined();
+
+    await wrapper.setProps({ edit: { ...emptyEdit, geometry: echoed, key: 'other' } });
+    await flushPromises();
+
+    expect(wrapper.find('button[title^="Undo"]').attributes('disabled')).toBeDefined();
     wrapper.unmount();
   });
 

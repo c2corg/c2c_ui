@@ -201,7 +201,7 @@ const props = defineProps({
 
 defineEmits<{ action: [action: MapEditAction] }>();
 
-const { $gettext } = useGlobalProperties();
+const { $gettext, $language } = useGlobalProperties();
 
 const more = ref(false);
 
@@ -213,7 +213,7 @@ const selectionText = computed(() => {
   const { selection, selectionCount, selectionLength } = props.state;
   if (selection === 'point') return $gettext('The point of the document');
   if (selection === 'vertex' || selectionCount === 1) return $gettext('1 point');
-  return `${selectionCount} ${$gettext('points')} · ${formatDistance(selectionLength)}`;
+  return `${selectionCount} ${$gettext('points')} · ${formatDistance(selectionLength, $language.current)}`;
 });
 
 const hint = computed(() => {

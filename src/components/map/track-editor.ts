@@ -170,6 +170,10 @@ export class TrackEditor {
   private frame = 0;
   // the positions whose elevation was asked: not asked again
   private asked = new WeakSet<Position>();
+  // the elevations found, by position: the history gives them back to the positions it restores
+  private elevationsFound = new Map<Position, number>();
+  // found while a position is dragged: published once it is dropped, not with its preview
+  private elevationsWaiting = new Map<Position, number>();
   private doubleClickZoom: boolean;
 
   constructor(map: MapLibreMap, options: TrackEditorOptions = {}) {
@@ -200,6 +204,7 @@ export class TrackEditor {
     container.addEventListener('pointerdown', this.onRectanglePointerDown, true);
     window.addEventListener('pointermove', this.onRectanglePointerMove);
     window.addEventListener('pointerup', this.onRectanglePointerUp);
+    window.addEventListener('pointercancel', this.onRectanglePointerCancel);
     container.addEventListener('contextmenu', this.onContextMenu);
     this.doubleClickZoom = map.doubleClickZoom?.isEnabled() ?? false;
     map.doubleClickZoom?.disable();
@@ -212,7 +217,11 @@ export class TrackEditor {
   /** A new geometry: the history starts again, or this one is a step of it (`undoable`) */
   setGeometry(geometry: EditGeometry, { undoable = false } = {}) {
     if (undoable) this.history.push(this.snapshot());
-    else this.history.clear();
+    else {
+      this.history.clear();
+      this.elevationsFound.clear();
+      this.elevationsWaiting.clear();
+    }
     this.geometry = geometry;
     this.selection = null;
     this.inserting = false;
@@ -231,7 +240,10 @@ export class TrackEditor {
   /** What can be edited, and the colour of the lines */
   setOptions(options: Pick<TrackEditorOptions, 'pointEditable' | 'linesEditable' | 'color'>) {
     Object.assign(this.options, options);
-    if (!this.options.linesEditable) this.drawing = false;
+    if (!this.options.linesEditable) {
+      this.drawing = false;
+      this.inserting = false;
+    }
     if (options.color) this.map.setPaintProperty?.('edit-lines', 'line-color', options.color);
     this.render();
     this.emitState();
@@ -277,10 +289,16 @@ export class TrackEditor {
 
   setRectangleMode(rectangle: boolean) {
     this.rectangle = rectangle;
-    this.rectangleStart = null;
-    this.rectangleElement.style.display = 'none';
+    this.cancelRectangle();
     this.setCursor();
     this.emitState();
+  }
+
+  // a rectangle being drawn, given up (Escape, the pointer cancelled): the map pans again
+  private cancelRectangle() {
+    if (this.rectangleStart) this.map.dragPan?.enable();
+    this.rectangleStart = null;
+    this.rectangleElement.style.display = 'none';
   }
 
   /** In 3D, or while the map shows something else: the editor does nothing, its geometry stays drawn */
@@ -398,6 +416,7 @@ export class TrackEditor {
     container.removeEventListener('pointerdown', this.onRectanglePointerDown, true);
     window.removeEventListener('pointermove', this.onRectanglePointerMove);
     window.removeEventListener('pointerup', this.onRectanglePointerUp);
+    window.removeEventListener('pointercancel', this.onRectanglePointerCancel);
     container.removeEventListener('contextmenu', this.onContextMenu);
     cancelAnimationFrame(this.frame);
     this.insertMarker?.remove();
@@ -422,19 +441,28 @@ export class TrackEditor {
   }
 
   private restore({ geometry, selection }: Snapshot) {
-    this.geometry = geometry;
+    this.cancelDrag();
+    this.clearHover();
+    this.elevationsWaiting.forEach((elevation, position) => this.elevationsFound.set(position, elevation));
+    this.elevationsWaiting.clear();
+    // the elevations found since: the same geometry, completed (not a step of the history)
+    this.geometry = withElevations(geometry, this.elevationsFound);
     this.selection = selection;
     this.inserting = this.inserting && selection?.kind === 'vertex';
     this.stopMoving(false);
     this.render();
     this.emitState();
-    this.options.onChange?.(geometry);
+    this.options.onChange?.(this.geometry);
     this.askElevations();
   }
 
   /** A step of the history: the geometry changed, and the selection after it */
   private change(geometry: EditGeometry, selection: Selection, before = this.snapshot()) {
     if (geometry === before.geometry && selection === before.selection) return;
+    // an edit that is not the move's own ends it: its position may be gone
+    if (this.moving && before !== this.moving.before) this.moving = null;
+    this.cancelDrag();
+    this.clearHover();
     this.history.push(before);
     this.geometry = geometry;
     this.selection = selection;
@@ -497,16 +525,27 @@ export class TrackEditor {
     elevations(positions.map(([lon, lat]) => [lon, lat])).then(
       (values) => {
         if (this.destroyed) return;
-        const found = new Map(positions.map((position, i) => [position, values[i]]));
-        const geometry = withElevations(this.geometry, found);
-        if (geometry === this.geometry) return;
-        // not a step of the history: the same geometry, completed
-        this.geometry = geometry;
-        this.render();
-        this.options.onChange?.(geometry);
+        positions.forEach((position, i) => {
+          if (Number.isFinite(values[i])) this.elevationsWaiting.set(position, values[i]);
+        });
+        this.applyElevations();
       },
       () => undefined
     );
+  }
+
+  // the elevations found, but not while a position is dragged: its preview would be published with them
+  private applyElevations() {
+    if (this.drag?.moved || this.moving?.moved || !this.elevationsWaiting.size) return;
+    const found = this.elevationsWaiting;
+    this.elevationsWaiting = new Map();
+    found.forEach((elevation, position) => this.elevationsFound.set(position, elevation));
+    const geometry = withElevations(this.geometry, found);
+    if (geometry === this.geometry) return;
+    // not a step of the history: the same geometry, completed
+    this.geometry = geometry;
+    this.render();
+    this.options.onChange?.(geometry);
   }
 
   // --- the pointer ---
@@ -605,7 +644,7 @@ export class TrackEditor {
   private clickEmpty(lngLat: number[]) {
     if (this.options.pointEditable && !this.geometry.point) {
       this.change(movePoint(this.geometry, lngLat), null);
-    } else if (this.drawing || this.inserting) {
+    } else if ((this.drawing || this.inserting) && this.options.linesEditable) {
       this.addAt(lngLat);
     } else if (this.selection) {
       this.select(null);
@@ -652,6 +691,7 @@ export class TrackEditor {
       this.render();
       this.emitState();
     }
+    this.applyElevations();
   }
 
   private onMove = () => {
@@ -675,6 +715,7 @@ export class TrackEditor {
     this.change(geometry, this.selection, moving.before);
     moving.before = this.snapshot();
     moving.moved = false;
+    this.applyElevations();
   };
 
   private onDoubleClick = (event: MapMouseEvent) => {
@@ -705,6 +746,14 @@ export class TrackEditor {
     this.scheduleRender();
   }
 
+  // a drag given up (the geometry changed under it): its target may be gone
+  private cancelDrag() {
+    if (!this.drag) return;
+    this.drag = null;
+    this.map.dragPan?.enable();
+    this.setCursor();
+  }
+
   private endDrag() {
     const drag = this.drag;
     if (!drag) return;
@@ -713,6 +762,7 @@ export class TrackEditor {
     this.setCursor();
     if (!drag.moved) {
       // a click: it selects (the click that follows does it)
+      this.applyElevations();
       return;
     }
     // the click that may follow the drag (a short one) does nothing else; MapLibre sends none after a longer one
@@ -722,6 +772,7 @@ export class TrackEditor {
     this.geometry = drag.before.geometry;
     const selection: Selection = drag.target === 'point' ? { kind: 'point' } : { kind: 'vertex', vertex: drag.target };
     this.change(geometry, selection, drag.before);
+    this.applyElevations();
   }
 
   private onMouseDown = (event: MapMouseEvent) => {
@@ -738,7 +789,7 @@ export class TrackEditor {
       return;
     }
     // the dot between two positions: a new position, dragged
-    const hover = this.hover;
+    const hover = this.segmentAt(event.point);
     if (hover && Math.hypot(hover.point.x - event.point.x, hover.point.y - event.point.y) < SEGMENT_TOLERANCE) {
       const before = this.snapshot();
       const lngLat = this.map.unproject([hover.point.x, hover.point.y]);
@@ -835,6 +886,8 @@ export class TrackEditor {
   private onRectanglePointerMove = (event: PointerEvent) => {
     if (this.rectangleStart) this.drawRectangle(event.clientX, event.clientY);
   };
+
+  private onRectanglePointerCancel = () => this.cancelRectangle();
 
   private onRectanglePointerUp = (event: PointerEvent) => {
     const start = this.rectangleStart;
@@ -1016,14 +1069,7 @@ export class TrackEditor {
         .filter((line) => line.length > 1)
         .map((line) => feature({ type: 'LineString', coordinates: (closed ? [...line, line[0]] : line).map(lngLat) }))
     );
-    this.setData(
-      'edit-areas',
-      closed
-        ? lines
-            .filter((line) => line.length >= minPositions(this.geometry))
-            .map((line) => feature({ type: 'Polygon', coordinates: [[...line, line[0]].map(lngLat)] }))
-        : []
-    );
+    this.setData('edit-areas', closed ? this.areaFeatures(feature, lngLat) : []);
 
     // the positions, the ends of the lines in their colours
     const selected = this.selectedSpan();
@@ -1080,6 +1126,20 @@ export class TrackEditor {
     );
     this.updateInsertMarker();
     this.setCursor();
+  }
+
+  // a polygon of each area, its first ring the exterior one and the others holes (not filled)
+  private areaFeatures(
+    feature: (geometry: GeoJSON.Geometry) => GeoJSON.Feature,
+    lngLat: (position: number[]) => number[]
+  ): GeoJSON.Feature[] {
+    const rings = new Map<number, number[][][]>();
+    this.geometry.lines.forEach((line, i) => {
+      if (line.length < minPositions(this.geometry)) return;
+      const polygon = this.geometry.polygons![i] ?? 0;
+      rings.set(polygon, [...(rings.get(polygon) ?? []), [...line, line[0]].map(lngLat)]);
+    });
+    return [...rings.values()].map((coordinates) => feature({ type: 'Polygon', coordinates }));
   }
 
   private unprojected(point: ScreenPoint) {

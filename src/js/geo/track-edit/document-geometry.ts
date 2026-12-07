@@ -80,28 +80,25 @@ export function documentGeometryOf(
 export function cleanZeroElevations(line: Line): Line {
   const good = (position: number[]) => Number.isFinite(position[2]) && position[2] !== 0;
   if (!line.some(good)) return line;
-  const cleaned = line.map((position) => [...position]);
-  for (let i = 0; i < cleaned.length; i++) {
-    if (good(cleaned[i])) continue;
-    let forward = -1;
-    for (let j = i + 1; j < cleaned.length; j++) {
-      if (good(cleaned[j])) {
-        forward = j;
-        break;
-      }
-    }
-    let backward = -1;
-    for (let j = i - 1; j >= 0; j--) {
-      if (good(cleaned[j])) {
-        backward = j;
-        break;
-      }
-    }
-    const distanceForward = forward >= 0 ? distance(cleaned[i], cleaned[forward]) : Infinity;
-    const distanceBackward = backward >= 0 ? distance(cleaned[i], cleaned[backward]) : Infinity;
-    if (distanceForward > 100 && distanceBackward > 100) continue;
-    cleaned[i][2] = cleaned[distanceForward < distanceBackward ? forward : backward][2];
+  // the nearest position with an elevation after each one (as read), and the nearest one before it with one, repaired
+  // ones included (what the edition map of OpenLayers did), in one pass each
+  const forward: number[] = [];
+  let next = -1;
+  for (let i = line.length - 1; i >= 0; i--) {
+    if (good(line[i])) next = i;
+    forward[i] = next;
   }
+  const cleaned = line.map((position) => [...position]);
+  let before = -1;
+  cleaned.forEach((position, i) => {
+    if (!good(position)) {
+      const distanceForward = forward[i] >= 0 ? distance(position, cleaned[forward[i]]) : Infinity;
+      const distanceBackward = before >= 0 ? distance(position, cleaned[before]) : Infinity;
+      if (distanceForward > 100 && distanceBackward > 100) return;
+      position[2] = cleaned[distanceForward < distanceBackward ? forward[i] : before][2];
+    }
+    before = i;
+  });
   return cleaned;
 }
 
