@@ -768,10 +768,4 @@ watch(
   margin-left: 1.25em;
   list-style: disc outside;
 }
-
-/* a single suggestion: under the introduction, without bullet */
-.avalanche-suggestions li:only-child {
-  margin-left: 0;
-  list-style: none;
-}
 </style>

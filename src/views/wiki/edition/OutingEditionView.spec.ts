@@ -134,7 +134,7 @@ describe('OutingEditionView', () => {
     const dataAvalanche = (text: string) => text.includes('dedicated to improving and sharing knowledge');
     await vi.waitFor(() => expect(dataAvalanche(edition.wrapper.text())).toBe(true));
     expect(suggestion()).toBeUndefined();
-    // a single suggestion, under the introduction
+    // a single suggestion, still under the introduction
     expect(intro()).toBe('In addition to your outing report, you can:');
     expect(itemCount()).toBe(1);
 
