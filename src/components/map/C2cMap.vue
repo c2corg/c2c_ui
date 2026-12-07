@@ -585,6 +585,7 @@ import photon from '@/js/apis/photon';
 import respecterCestProtegerService from '@/js/apis/respectercestproteger-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { emitMapTrackCursor } from '@/js/composables/map-track-cursor';
+import { viewMode } from '@/js/composables/view-mode';
 import debounce from '@/js/debounce';
 import bus from '@/js/event-bus';
 import {
@@ -3631,13 +3632,14 @@ watch(protectionAreasVisible, (value) => storeSetting({ protection: value }));
 
 // What the map shows is in the query of the page, for a link to share or bookmark it (the other parameters are kept); only
 // what differs from the default. The page is replaced, not added to the history: it is still the same page. The printed page
-// is left as it is
+// is left as it is, and so is the form of a document in preview: a change of its URL loads the form again, empty
 const settingsInUrl = () => JSON.stringify(MAP_URL_KEYS.map((key) => route.query[key] ?? null));
 // the view of the map: leaving it for another one (a list, a document of another type), the map is still there for a moment
 const mapView = route.name;
 function writeSettingsToUrl() {
   if (!props.syncUrl && !props.rememberSettings) return;
-  if (route.name !== mapView || String(route.name).endsWith('-print')) return;
+  const { isDraftView, isPrintingView } = viewMode(String(route.name));
+  if (route.name !== mapView || isDraftView || isPrintingView) return;
   const query = withMapUrl(
     route.query,
     {

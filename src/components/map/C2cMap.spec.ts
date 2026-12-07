@@ -985,6 +985,14 @@ describe('C2cMap', () => {
       wrapper.unmount();
     });
 
+    it('does not write its settings in the URL of a form in preview, which would load the form again, empty', async () => {
+      window.localStorage.setItem('DocumentMap.preferences', JSON.stringify({ settings: { slopes: 'ign' } }));
+      const { wrapper } = await mountMap({ rememberSettings: true }, '/waypoints/add/fr');
+      await flushPromises();
+      expect(queryOf(wrapper)).toEqual({});
+      wrapper.unmount();
+    });
+
     it('does not write its settings in the URL of the page the user goes to from the document', async () => {
       window.localStorage.setItem('DocumentMap.preferences', JSON.stringify({ settings: { slopes: 'ign' } }));
       const { wrapper } = await mountMap({ rememberSettings: true }, '/routes/1');
