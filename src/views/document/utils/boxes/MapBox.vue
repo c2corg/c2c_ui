@@ -23,7 +23,7 @@
         }"
       >
         <map-view
-          ref="olMap"
+          ref="mapInstance"
           :documents="new Array(document)"
           :show-protection-areas="['r', 'w'].includes(document.type!)"
           :tracks-filters="overlayFilters.outing"
@@ -105,7 +105,7 @@ const { documentType } = useDocumentType(props);
 const overlayFilters = computed(() => documentOverlayFilters(props.document));
 
 // named apart from the map-view tag
-const olMap = useTemplateRef<{ fitMapToDocuments(): void; isMovedByUser(): boolean }>('olMap');
+const mapInstance = useTemplateRef<{ fitMapToDocuments(): void; isMovedByUser(): boolean }>('mapInstance');
 
 const mapLinksAreVisible = ref(false);
 const elevationProfileHasData = ref(false);
@@ -171,8 +171,8 @@ function setPinnedMode(mode: number) {
 
   setTimeout(() => {
     // deferred so that map.getSize() gets updated; a map the user moved (resize of the window, pin) keeps its view
-    if (olMap.value && !olMap.value.isMovedByUser()) {
-      olMap.value.fitMapToDocuments();
+    if (mapInstance.value && !mapInstance.value.isMovedByUser()) {
+      mapInstance.value.fitMapToDocuments();
     }
   });
 }

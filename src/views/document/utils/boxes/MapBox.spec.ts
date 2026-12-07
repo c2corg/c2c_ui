@@ -143,7 +143,7 @@ describe('MapBox', () => {
     const storedPin = () => JSON.parse(window.localStorage.getItem('DocumentMap.preferences') ?? '{}').settings?.pin;
 
     const clickPin = async (wrapper: Awaited<ReturnType<typeof mountAt>>['wrapper']) => {
-      wrapper.findComponent({ ref: 'olMap' }).vm.$emit('pin-to-top-clicked');
+      wrapper.findComponent({ ref: 'mapInstance' }).vm.$emit('pin-to-top-clicked');
       await flushPromises();
     };
 
@@ -245,7 +245,7 @@ describe('MapBox', () => {
       window.localStorage.setItem('DocumentMap.preferences', JSON.stringify({ settings: { pin: 'right' } }));
       const desktop = await mountAt('/routes/1/fr', 1400);
       expect(desktop.wrapper.find('.map-container').classes()).toContain('pinned-to-right');
-      expect(desktop.wrapper.findComponent({ ref: 'olMap' }).attributes('pinned-side')).toBe('right');
+      expect(desktop.wrapper.findComponent({ ref: 'mapInstance' }).attributes('pinned-side')).toBe('right');
       desktop.wrapper.unmount();
 
       const phone = await mountAt('/routes/1/fr', 600);

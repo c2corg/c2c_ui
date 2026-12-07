@@ -251,8 +251,10 @@
               :layer="layer"
               :selected="slopes.includes(layer.title)"
               :outside="!appliesHere(layer)"
+              :opacity="slopesOpacity[layer.title]"
               title-context="Map slopes layer"
               @click="toggleSlope(layer.title)"
+              @update:opacity="slopesOpacity = { ...slopesOpacity, [layer.title]: $event }"
             />
           </div>
           <template v-if="showProtectionAreas && online">
@@ -262,6 +264,7 @@
               <layer-button
                 :layer="protectionAreasLayerButton"
                 :selected="protectionAreasVisible"
+                v-model:opacity="protectionAreasOpacity"
                 @click="protectionAreasVisible = !protectionAreasVisible"
               />
             </div>
@@ -285,6 +288,7 @@
               <layer-button
                 :layer="shadingButton"
                 :selected="shading"
+                v-model:opacity="shadingStrength"
                 title-context="Map layer"
                 @click="toggleShading"
               />
@@ -1011,38 +1015,13 @@ const viewExtent = shallowRef<Extent | null>(null);
 const viewCenter = shallowRef<[number, number] | null>(null);
 
 // $gettext('Shading', 'Map layer')
-const shadingButton = {
-  title: 'Shading',
-  image: 'shading.jpg',
-  get: (name: string) => (name === 'configurable' ? true : name === 'opacity' ? shadingStrength.value : undefined),
-  set: (name: string, value: number) => {
-    if (name === 'opacity') shadingStrength.value = value;
-  },
-};
+const shadingButton = { title: 'Shading', image: 'shading.jpg' };
 // the national maps drawn from their vector tiles in 3D (map-3d-vector.ts), where the 2D map shows their raster maps
 const vectorLayers = baseLayers.filter((layer) => layer.title in vectorMaps && !layer.in3d);
 const baseLayers3d = [...orthoLayers, ...vectorLayers, worldLayer];
 
-// the slope buttons, with their opacity slider
-const slopeButtons = mapSlopeLayers.map((layer) => ({
-  ...layer,
-  get: (name: string) =>
-    name === 'configurable' ? true : name === 'opacity' ? slopesOpacity.value[layer.title] : undefined,
-  set: (name: string, value: number) => {
-    if (name === 'opacity') slopesOpacity.value = { ...slopesOpacity.value, [layer.title]: value };
-  },
-}));
-
-// the button of the protection areas, with the opacity of their layers
-const protectionAreasLayerButton = {
-  title: 'Fauna protection areas',
-  image: 'fauna.jpg',
-  get: (name: string) =>
-    name === 'configurable' ? true : name === 'opacity' ? protectionAreasOpacity.value : undefined,
-  set: (name: string, value: number) => {
-    if (name === 'opacity') protectionAreasOpacity.value = value;
-  },
-};
+// the button of the protection areas
+const protectionAreasLayerButton = { title: 'Fauna protection areas', image: 'fauna.jpg' };
 
 const intersects = (a: Extent, b: Extent) => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
 // the layers with tiles in the view
@@ -1572,7 +1551,7 @@ function showLayers() {
 
 // offline, the slopes downloaded only
 const shownSlopeButtons = computed(() =>
-  online.value ? slopeButtons : slopeButtons.filter((layer) => downloadedLayers.value.has(layer.title))
+  online.value ? mapSlopeLayers : mapSlopeLayers.filter((layer) => downloadedLayers.value.has(layer.title))
 );
 
 // a flat vector map has no relief drawn: our shading goes on with it, and off when it was put on for it alone

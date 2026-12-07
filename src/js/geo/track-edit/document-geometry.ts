@@ -1,6 +1,6 @@
 // The geometry of a document (the API: GeoJSON strings in EPSG:3857) as the geometry editor takes it (track-ops.ts, in
 // longitude and latitude), and back; and the lines of a GPS file as the track of a document. What the edition map of
-// OpenLayers did (OlMap.vue: setDocumentGeometry, setDocumentGeometryFromGeoFileFeatures), without OpenLayers.
+// OpenLayers did before, without OpenLayers. And the tracks of the GPS files of /map (gps-file.ts) to edit, and back.
 import { distance } from '../geometry';
 import type { GpsTrack } from '../gps-file';
 import { geometryFromLonLat, geometryToLonLat, toLonLat, fromLonLat } from '../projection';
@@ -77,7 +77,7 @@ export function documentGeometryOf(
 
 /**
  * GPS often have a bad elevation (0) for some of the points: a point without one takes the elevation of the nearest
- * point with one, if it is less than 100 m away (OlMap.vue, cleanZeroElevationFromLineString)
+ * point with one, if it is less than 100 m away (as the edition map of OpenLayers did)
  */
 export function cleanZeroElevations(line: Line): Line {
   const good = (position: number[]) => Number.isFinite(position[2]) && position[2] !== 0;
