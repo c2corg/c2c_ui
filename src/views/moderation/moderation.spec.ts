@@ -1396,6 +1396,40 @@ describe('ExternalLinks', () => {
     expect(doc.findAll('.tag.is-light:not(.field-tag)')).toHaveLength(0);
   });
 
+  it('shows how the texts write a link: its labels, an image, the address alone', async () => {
+    api.getExternalLinks.mockReturnValue(
+      answer({
+        total: 1,
+        counts: COUNTS,
+        links: [
+          externalLink('https://topo.example/', {
+            documents: [
+              {
+                document_id: 37,
+                document_type: 'r',
+                title: 'Voie',
+                title_prefix: null,
+                langs: ['fr', 'it'],
+                labels: ['', 'le topo'],
+                bare: true,
+              },
+              { document_id: 38, document_type: 'r', title: 'Autre', title_prefix: null, langs: ['fr'] },
+            ],
+          }),
+        ],
+      })
+    );
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    const [doc, older] = wrapper.findAll('.documents li');
+    expect(doc!.findAll('.link-label').map((label) => label.text())).toEqual(['«\u00a0le topo\u00a0»']);
+    expect(doc!.find('.image-tag').text()).toBe('Image');
+    expect(doc!.find('.bare-tag').text()).toBe('Bare address');
+    // an older API: nothing said
+    expect(older!.find('.link-label').exists()).toBe(false);
+    expect(older!.find('.bare-tag').exists()).toBe(false);
+  });
+
   it('lists the new links, when and by whom they were added, and drops one once reviewed', async () => {
     api.getExternalLinks.mockReturnValue(
       answer({
