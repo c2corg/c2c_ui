@@ -39,6 +39,7 @@
     },
     "50 meters while descending": "50 mètres à la descente",
     "7 days after the request of the user at the earliest.": "7 jours minimum à partir de la requête de l'utilisateur.",
+    "A change of the tracks could not be kept in this browser": "Une modification des traces n’a pas pu être conservée dans ce navigateur",
     "A digit": "Un nombre",
     "A draft on this device, complete or not: finish and publish it later from My drafts.": "Un brouillon sur cet appareil, complet ou non : terminez-le et publiez-le plus tard depuis Mes brouillons.",
     "A file of a computer, not a web page": "Un fichier d'un ordinateur, pas une page web",
@@ -233,6 +234,7 @@
     "Close the search": "Fermer la recherche",
     "Collapse": "Replier",
     "Collapse the menu": "Replier le menu",
+    "Colour": "Couleur",
     "Coming soon": "À venir",
     "Comments": "Commentaires",
     "Comments are disabled.": "Les commentaires ne sont pas autorisés sur ce document.",
@@ -285,6 +287,7 @@
     "Control the use of your personal data": "Contrôlez l'utilisation de vos données personnelles",
     "Copy of a photo already on this page": "Copie d'une photo déjà sur cette page",
     "Cornices": "Corniches",
+    "Correct elevation": "Corriger les altitudes",
     "Could not save your outing on this device. Please try again.": "Impossible d'enregistrer votre sortie sur cet appareil. Veuillez réessayer.",
     "Couldn't check whether you can change its title.": "Impossible de vérifier si vous pouvez changer son titre.",
     "Couldn't load this photo": "Impossible de charger cette photo",
@@ -296,9 +299,11 @@
     "Create a simplified version of the geometry by reducing the amount of points": "Crée une version simplifiée de la géométrie en réduisant le nombre de points",
     "Create an account": "Créer un compte",
     "Create an account to find your favourites on all your devices.": "Créez un compte pour retrouver vos favoris sur tous vos appareils.",
+    "Create an outing with this track": "Créer une sortie avec cette trace",
     "Create the first version in the following lang": "Créer la première version du document dans la langue suivante",
     "Created on": "Crée le",
     "Creation?": "Création ?",
+    "Ctrl-click or Shift-click the tracks (or press Space on them) to select several, and merge them": "Ctrl-clic ou Maj-clic sur les traces (ou Espace sur chacune) pour en sélectionner plusieurs et les fusionner",
     "Current map view is not covered by YETI. Only french mountains are as of now (determined by a dashed stroke).": "L’emprise actuelle de la carte n’est pas couverte par YETI. Seuls les massifs montagneux français le sont (délimités par des pointillés).",
     "Current map view is too large. Please zoom to level": "La zone de carte est trop grande. Zoomez au niveau",
     "Current password": "Mot de passe actuel",
@@ -391,6 +396,7 @@
     "Done": "Fait",
     "Done on:": "Fait le :",
     "Download": "Télécharger",
+    "Download GPX": "Télécharger le GPX",
     "Download again": "Télécharger à nouveau",
     "Download again once online": "Télécharger à nouveau une fois en ligne",
     "Download failed: check the network and try again": "Échec du téléchargement : vérifiez le réseau et réessayez",
@@ -403,7 +409,9 @@
       "yeti": "Dessiner"
     },
     "Drawing tips": "Astuces de dessin",
+    "Drop GPX, KML, GeoJSON, FIT or TCX files on the map, or import them: they stay in this browser": "Déposez des fichiers GPX, KML, GeoJSON, FIT ou TCX sur la carte, ou importez-les : ils restent dans ce navigateur",
     "Drop images here or click to upload": "Faites glisser des images ici ou cliquez pour les sélectionner\nCes images seront diffusées sous licence <a href=\"https://www.camptocamp.org/articles/106728\">Creative Commons</a>.\nSi vous n'êtes pas l'auteur de l'image, vous ne pouvez pas la téléverser, à moins que l'auteur n'ait donné son accord pour qu'elle soit diffusée sous la licence Creative-Commons correspondante.\nLes images de plus de 2Mo sont redimensionnées par le navigateur avant d'être envoyées.",
+    "Drop your GPS files here: they stay in this browser": "Déposez vos fichiers GPS ici : ils restent dans ce navigateur",
     "Dry your skins by the stove.": "Fais sécher tes peaux près du poêle.",
     "Duplicate images": "Images en double",
     "Duration": "Durée",
@@ -432,6 +440,8 @@
     "Elevation (m)": "Altitude (m)",
     "Elevation gain / loss": "Dénivelé positif / négatif",
     "Elevation profile": "Profil altimétrique",
+    "Elevations corrected with the terrain model:": "Altitudes corrigées avec le modèle de terrain :",
+    "Elevations filled from the terrain model": "Altitudes complétées à partir du modèle de terrain",
     "Email": "Adresse email",
     "Email, password, settings": "E-mail, mot de passe, paramètres",
     "Enable drawing and editing features on map": "Activer le mode dessin et l'édition des lignes sur la carte",
@@ -443,8 +453,14 @@
     "Enter a massif name": "Entrez un nom de massif ",
     "Enter an address": "Entrez une adresse ",
     "Error while loading data": "Erreur lors du chargement des données",
+    "Error, please retry": {
+      "API message": "Erreur, veuillez réessayer"
+    },
     "Everything about ratings : difficulties, exposition...": "Rentrez ici la totalité des cotations de l'itinéraire (difficulté, exposition, qualité de l'équipement…)",
     "Expand": "Déplier",
+    "Expert slopes": {
+      "Map slopes layer": "Expert"
+    },
     "Export route": "Exporter l'itinéraire",
     "Export to CSV": "Exporter en CSV",
     "Extent": "Couverture",
@@ -465,6 +481,7 @@
     "Fell into a crevasse": "Tombé dans une crevasse",
     "Files no longer on this device:": "Fichiers qui ne sont plus sur cet appareil :",
     "Fill in the title, the date, the activity or the route before saving a draft.": "Remplissez le titre, la date, l'activité ou l'itinéraire avant d'enregistrer un brouillon.",
+    "Fill the missing elevations, remove the offset and the spikes, with a digital elevation model": "Compléter les altitudes manquantes, supprimer le décalage et les pics, avec un modèle numérique de terrain",
     "Filter on map extent": "Limiter la recherche à la carte visible",
     "Filter results": "Filtrer",
     "Filter with my activities and areas": "Filtrer avec mes activités et régions",
@@ -530,6 +547,7 @@
       "$$noContext": "Valeur trop grande, maximum :",
       "API message": "Valeur trop grande, maximum :"
     },
+    "Grey map": "Fond de carte gris",
     "Group": "Groupe",
     "Group size": "Taille du groupe",
     "Had a timetable for the route been foreseen? Did you maintain the schedule? Was time a factor in causing the incident?": "Un horaire avait-il été prévu ? A t-il été tenu ? La gestion du temps a t-elle eu une influence sur le déclenchement de l'événement ?",
@@ -548,9 +566,15 @@
     "Here is the list of users you are following and whose activity you will see in your personal feed.": "Voici la liste des contributeurs que vous suivez et dont vous verrez les activités dans votre fil personnel.",
     "Hide details": "Masquer le détail",
     "Hide lines details": "Masquer le détail des lignes",
+    "Hide password": {
+      "Password prompt": "Masquer le mot de passe"
+    },
     "Hide results": "Masquer les résultats",
     "Hide the map": "Masquer la carte",
     "High danger level from the avalanche bulletin": "Niveau de danger haut du bulletin d'avalanche",
+    "High point": {
+      "Track times": "Point haut"
+    },
     "Hiking gear": "Randonnée pédestre estivale",
     "History": {
       "$$noContext": "Versions",
@@ -610,6 +634,7 @@
     "Images kept, linked to no document any more:": "Images conservées, liées à aucun document désormais :",
     "Images located on the GPS track of the outing:": "Images localisées sur la trace GPS de la sortie :",
     "Images without a GPS position of their own sit at the place of their outing. Where the outing has a GPS track with times, their place is read on it at the time they were shot.": "Les images sans position GPS propre sont placées à l'emplacement de leur sortie. Quand la sortie a une trace GPS horodatée, leur position y est lue à l'heure de la prise de vue.",
+    "Import a track": "Importer une trace",
     "Impossible to know whether this outing was published: the connection was lost at the wrong moment. Check on Camptocamp before trying again, so as not to publish it twice.": "Impossible de savoir si cette sortie a été publiée : la connexion a été perdue au mauvais moment. Vérifiez sur Camptocamp avant de réessayer, pour ne pas la publier deux fois.",
     "Improve our understanding of risks": "Améliorer la connaissance des risques",
     "In favourites, saved offline": "Dans les favoris, enregistré hors ligne",
@@ -634,6 +659,9 @@
     "Install the app": "Installer l'application",
     "Install, get around, settings": "Installer, se repérer, paramètres",
     "Interface language": "Langue de l'interface",
+    "Internal error, please retry": {
+      "API message": "Erreur interne, veuillez réessayer"
+    },
     "Interpolate value should be a number > 0": "La valeur d’interpolation doit être un nombre > 0",
     "Invalid certificate": "Certificat invalide",
     "Invalid date": "Date non valide",
@@ -641,6 +669,9 @@
       "API message": "Adresse email invalide"
     },
     "Invalid parameters were sent to public transport data service.": "Des paramètres invalides ont été envoyés au service de données des transports en commun.",
+    "Invalid password": {
+      "API message": "Mot de passe incorrect"
+    },
     "Invalid value": "Valeur invalide",
     "Is the cloud base lifting? Go and see.": "Le plafond se lève ? Va voir.",
     "Issue report": "Signalement d'un problème",
@@ -740,6 +771,9 @@
     },
     "Look outside: maybe the sun is back.": "Regarde dehors : le soleil est peut-être revenu.",
     "Low danger level from the avalanche bulletin": "Niveau de danger bas du bulletin d'avalanche",
+    "Low point": {
+      "Track times": "Point bas"
+    },
     "Main information about the route, such as title, activity, GPS, and waypoint (which mountain, place).": "Principales informations sur l'itinéraire, comme le nom, les activités, la géo-localisation, et l'environnement proche.",
     "Main informations about your outing": "Données principales de votre sortie",
     "Main navigation": "Navigation principale",
@@ -762,6 +796,7 @@
     "Merge documents": "Fusionner des documents",
     "Merge into": "Fusionner dans",
     "Merge into kept": "Fusionner dans la gardée",
+    "Merge the selected tracks": "Fusionner les traces sélectionnées",
     "Merge undone:": "Fusion annulée :",
     "Merge with another account": "Fusionner avec un autre compte",
     "Merge with other document": "Fusionner avec un autre document",
@@ -816,6 +851,7 @@
     "My profile": "Mon profil",
     "My routes saved offline": "Mes itinéraires hors ligne",
     "My statistics": "Mes statistiques",
+    "My tracks": "Mes traces",
     "Name of the pack?": "Nom du pack ?",
     "Narration": "Description textuelle",
     "Natural avalanches": "Départs spontanés",
@@ -831,6 +867,7 @@
     "Never followed: to remove": "Jamais suivi : à retirer",
     "New best score!": "Nouveau record !",
     "New folder": "Nouveau dossier",
+    "New links": "Nouveaux liens",
     "New outing": "Nouvelle sortie",
     "New password": "Nouveau mot de passe",
     "New request": "Nouvelle demande",
@@ -858,6 +895,7 @@
     "No deleted or merged document matches these filters.": "Aucun document supprimé ou fusionné ne correspond à ces filtres.",
     "No distinct avalanche problem": "Pas de problème avalanche marqué",
     "No document": "Aucun document",
+    "No document.": "Aucun document.",
     "No drafts": "Aucun brouillon",
     "No duplicate image.": "Aucune image en double.",
     "No favourite matches.": "Aucun favori ne correspond.",
@@ -869,6 +907,9 @@
     "No network: your outings stay waiting. Publish them once connected.": "Pas de réseau : vos sorties restent en attente. Publiez-les une fois connecté.",
     "No orientation selected": "Pas d’orientations sélectionnées",
     "No orphan image.": "Aucune image orpheline à traiter.",
+    "No permission to delete this document": {
+      "API message": "Vous n’avez pas l’autorisation de supprimer ce document"
+    },
     "No public transport found": "Aucun itinéraire trouvé",
     "No reduction factor": "Aucun facteur de réduction",
     "No request to handle.": "Aucune demande à traiter.",
@@ -916,6 +957,7 @@
     "Note that the topoguide username will be the one mentioned in the attribution of the content you contributed to.": "Le pseudo topoguide sera celui mentionné dans les attributions des contenus auxquels vous contribuez.",
     "Note which route this outing is: you will link it later from My drafts.": "Notez de quel itinéraire il s'agit : vous le lierez plus tard depuis Mes brouillons.",
     "Nothing else: they hide nothing elsewhere on the site.": "Rien d'autre : elles ne masquent rien ailleurs sur le site.",
+    "Nothing to rewrite: other pages of the site, or documents that do not exist any more.": "Rien à réécrire : d’autres pages du site, ou des documents qui n’existent plus.",
     "Number of documents": "Nombre de documents",
     "Numbers": "Données",
     "Off? Drag to line up the white line": "Décalé ? Faites glisser pour aligner la ligne blanche",
@@ -929,6 +971,7 @@
     "On a route, tap Add my outing: the form opens even without a network.": "Sur un itinéraire, touchez « Ajouter ma sortie » : le formulaire s’ouvre même sans réseau.",
     "On a topo, tap the bookmark at the top: it goes to your favourites.": "Sur un topo, touchez le marque-page en haut : il rejoint vos favoris.",
     "On iPhone, also install the app: Safari clears the data of a site not opened for 7 days.": "Sur iPhone, installez aussi l’application : Safari efface les données d’un site non ouvert depuis 7 jours.",
+    "On the map": "Sur la carte",
     "On the same document": "Sur le même document",
     "On this device only": "Sur cet appareil uniquement",
     "On this device:": "Sur cet appareil :",
@@ -941,6 +984,9 @@
     },
     "Only for the home page: its feed and its outings. The “My preferences” button of the lists ignores them.": "Seulement pour la page d'accueil : son fil d'actualité et ses sorties. Le bouton « Mes préférences » des listes les ignore.",
     "Only its author or a moderator can change its title.": "Seul son auteur ou un modérateur peut changer son titre.",
+    "Only the initial author can delete this document": {
+      "API message": "Seul l’auteur initial peut supprimer ce document"
+    },
     "Only the most recent ones are listed": "Seul les plus récentes sont listées",
     "Only the title of this photo changes.": "Seul le titre de cette photo change.",
     "Only this site": "Seulement ce site",
@@ -950,6 +996,7 @@
     "Open fields to detail the picture's context": "Champs libre pour décrire le contexte de l'image",
     "Open in YETI": "Ouvrir dans YETI",
     "Open in a new tab": "Ouvrir dans un nouvel onglet",
+    "Open the document": "Ouvrir le document",
     "Opens an email with the context filled in": "Ouvre un e-mail avec le contexte pré-rempli",
     "Operator": "Opérateur",
     "Ordered list": "Liste triée",
@@ -1143,6 +1190,8 @@
     "Reviewed genuine": "Vérifié authentique",
     "Reviewed taken over": "Vérifié racheté",
     "Revoke": "Révoquer",
+    "Rewrite": "Réécrire",
+    "Rewritten:": "Réécrit :",
     "Risk": "Risque",
     "Risky slopes": "Pentes à risque",
     "Risky slopes, increased risk due to orientation": "Pentes à risque, orientation critique",
@@ -1156,6 +1205,7 @@
     "Route on map": "Itinéraire sur la carte",
     "Route to link": "Itinéraire à relier",
     "Routes": "Itinéraires",
+    "Routes and outings": "Itinéraires et sorties",
     "Routes on the map": "Itinéraires sur la carte",
     "Routes to explore": "des itinéraires à parcourir",
     "Routes, waypoints, images, articles I created or edited": "Itinéraires, points, photos, articles que j'ai créés ou modifiés",
@@ -1233,6 +1283,9 @@
     "Show nearby stops": "Afficher les arrêts à proximité",
     "Show on the map": "Voir sur la carte",
     "Show only updates from followed users in the homepage feed": "N'afficher dans le fil de la page d'accueil que les documents qui concernent les utilisateurs suivis.",
+    "Show password": {
+      "Password prompt": "Afficher le mot de passe"
+    },
     "Show results": "Voir les résultats",
     "Show the full content of the listed results, one after the other (to read or print)": "Afficher le contenu complet des résultats listés, l’un après l’autre (pour lire ou imprimer)",
     "Show the map": "Afficher la carte",
@@ -1247,6 +1300,7 @@
     "Sign in to see your drafts.": "Connectez-vous pour voir vos brouillons.",
     "Sign in to see yours.": "Connectez-vous pour voir les vôtres.",
     "Simplify": "Simplifier",
+    "Site addresses": "Adresses du site",
     "Site closed by its host": "Site fermé par son hébergeur",
     "Site or address": "Site ou adresse",
     "Ski again": "Encore une",
@@ -1344,6 +1398,7 @@
     "The camera could not be started.": "La caméra n’a pas pu être démarrée.",
     "The change could not be saved.": "La modification n'a pas pu être enregistrée.",
     "The closed account (&quot;Compte fermé&quot;), in the topoguide and in the forum.": "Le compte fermé (« Compte fermé »), dans le topoguide et dans le forum.",
+    "The collaborative documents that link other documents of the site by their full address (https://www.camptocamp.org/…). Written [[routes/123|label]], such a link opens in the site, in the language of the reader, and follows the renamed documents. Rewrite gives each document a new version in your name; a text where the address cannot be rewritten safely (in a code block…) is left as it is, to edit by hand.": "Les documents collaboratifs qui lient d’autres documents du site par leur adresse complète (https://www.camptocamp.org/…). Écrit [[routes/123|libellé]], un tel lien s’ouvre dans le site, dans la langue du lecteur, et suit les documents renommés. Réécrire donne à chaque document une nouvelle version à votre nom ; un texte où l’adresse ne peut pas être réécrite sans risque (dans un bloc de code…) est laissé tel quel, à modifier à la main.",
     "The current criteria will be retained": "Les critères de recherche seront conservés",
     "The date of the copy shows on each topo: orange after a week, red after a month. Conditions change: download it again before leaving. Incomplete means the network cut the download: download it again.": "La date de la copie s’affiche sur chaque topo : orange après une semaine, rouge après un mois. Les conditions changent : téléchargez-le à nouveau avant de partir. Incomplet veut dire que le réseau a coupé le téléchargement : téléchargez-le à nouveau.",
     "The deleted documents could not be loaded.": "Les documents supprimés n'ont pas pu être chargés.",
@@ -1351,6 +1406,7 @@
     "The details could not be loaded.": "Les détails n'ont pas pu être chargés.",
     "The document changed on Camptocamp since: restoring replaces those changes.": "Le document a changé sur Camptocamp depuis : restaurer remplace ces modifications.",
     "The document comes back with its history and links, as it was when deleted.": "Le document revient avec son historique et ses associations, tel qu'il était lors de sa suppression.",
+    "The document could not be rewritten.": "Le document n’a pas pu être réécrit.",
     "The document exists": {
       "API message": "Le document existe"
     },
@@ -1358,6 +1414,7 @@
     "The document was deleted: restore it first": {
       "API message": "Le document a été supprimé : restaurez-le d'abord"
     },
+    "The documents could not be loaded.": "Les documents n’ont pas pu être chargés.",
     "The documents deleted or merged in the last 29 days. A moderator can restore them, with their history, associations and comments, or undo the merge.": "Les documents supprimés ou fusionnés ces 29 derniers jours. Un modérateur peut les restaurer, avec leur historique, leurs associations et leurs commentaires, ou annuler la fusion.",
     "The domain belongs to someone else now. Never followed, until undone. To remove from the texts.": "Le domaine appartient maintenant à quelqu'un d'autre. Jamais suivi, jusqu'à annulation. À retirer des textes.",
     "The domain is for sale, or parked. Never followed, even reviewed or of a trusted site. To remove, or to say taken over.": "Le domaine est à vendre, ou parqué. Jamais suivi, même vérifié ou d'un site de confiance. À retirer, ou à dire racheté.",
@@ -1380,6 +1437,7 @@
     "The link now leads to another address: check it again first.": "Le lien mène maintenant à une autre adresse : revérifiez-le d'abord.",
     "The link now leads to another page (a home page, a login page, another site...).": "Le lien mène maintenant à une autre page (une page d'accueil, une page de connexion, un autre site...).",
     "The link still leads to the right page": "Le lien mène toujours à la bonne page",
+    "The links added to the texts in the last 30 days by contributors and not reviewed yet, whatever their status, the last added first. A review takes a link off this list.": "Les liens ajoutés aux textes ces 30 derniers jours par les contributeurs et pas encore relus, quel que soit leur état, les derniers ajoutés en premier. Une relecture retire un lien de cette liste.",
     "The links could not be loaded.": "Les liens n'ont pas pu être chargés.",
     "The links in the texts of the collaborative documents ([[type/id|…]] or an address of the site) that are wrong: to a deleted or never existing document (they lead nowhere), or with a wrong or old type (they lead to the document all the same, to correct). Those that can still be restored come first.": "Les liens erronés dans les textes des documents collaboratifs ([[type/id|…]] ou une adresse du site) : vers un document supprimé ou qui n'a jamais existé (ils ne mènent nulle part), ou avec un type erroné ou ancien (ils mènent quand même au document, à corriger). Ceux qui peuvent encore être restaurés viennent en premier.",
     "The links of the sites the link checker cannot read, never checked by hand or more than a year ago, whatever their status.": "Les liens des sites que le vérificateur de liens ne peut pas lire, jamais vérifiés à la main ou il y a plus d'un an, quel que soit leur statut.",
@@ -1429,11 +1487,13 @@
       "API message": "La cible a depuis été fusionnée avec un autre document : annulez d'abord cette fusion"
     },
     "The terrain around you could not be read": "Le relief autour de vous n’a pas pu être lu",
+    "The terrain model could not be loaded": "Le modèle de terrain n’a pas pu être chargé",
     "The texts of the documents below get the new address. Each document gets a new version in your name.": "Les textes des documents ci-dessous reçoivent la nouvelle adresse. Chaque document reçoit une nouvelle version à votre nom.",
     "The texts of these documents show it or link to it:": "Les textes de ces documents l'affichent ou y font un lien :",
     "The title of the page changed completely since the link was first checked, or looks like spam. Not followed. To open: still the right page, or not.": "Le titre de la page a complètement changé depuis la première vérification du lien, ou ressemble à du spam. Non suivi. À ouvrir : toujours la bonne page, ou non.",
     "The topoguide and the latest outings at hand, the whole screen: install it on your phone, free and without an app store.": "Le topoguide et les dernières sorties sous la main, en plein écran : installez-la sur votre téléphone, gratuitement et sans passer par un magasin d'applications.",
     "The topoguide at hand: search, map, filters.": "Le topoguide sous la main : recherche, carte, filtres.",
+    "The tracks kept in this browser could not be read": "Les traces conservées dans ce navigateur n’ont pas pu être lues",
     "The user asks for the anonymization of the account": "L'utilisateur demande l'anonymisation du compte",
     "The user asks for the merge with another of their accounts": "L'utilisateur demande la fusion avec un autre de ses comptes",
     "The waypoints of the route": "Les points de passage de l’itinéraire",
@@ -1502,6 +1562,9 @@
     "This tool allows you to search for routes or access points accessible by public transport in mainland France.": "Cet outil vous permet de rechercher soit des itinéraires, soit des points d'accès, accessibles en transports en commun, en France métropolitaine.",
     "This tool estimates the technical difficulty of a ski route (ski rating).": "Cet outil permet d'estimer la difficulté technique d'un itinéraire à ski (cotation ski)",
     "This topo is saved offline": "Ce topo est enregistré hors ligne",
+    "This username already exists": {
+      "API message": "Cet identifiant est déjà utilisé."
+    },
     "This version has been masked.": "Cette version a été masquée.",
     "This waypoint cannot be deleted because it is a main waypoint.": {
       "API message": "Ce point de passage ne peut pas être supprimé car c'est un point de passage principal."
@@ -1526,6 +1589,7 @@
     "To complete": "À compléter",
     "To complete before publishing:": "À compléter avant publication :",
     "To define your destination, choose one of these 2 approaches": "Pour définir votre destination, choisissez l'une de ces 2 approches",
+    "To edit by hand, in:": "À modifier à la main, en :",
     "To go further": "Pour aller plus loin",
     "To handle": "À traiter",
     "To report a problem: Me → Report a bug, the email leaves with the useful information.": "Pour signaler un problème: Moi → Signaler un bug, l'e-mail part avec les informations utiles.",
@@ -1560,6 +1624,7 @@
     "Trusted site": "Site de confiance",
     "Try again": "Réessayer",
     "Try again later or": "Réessayez plus tard ou ",
+    "Turn on the Routes or Outings layer and zoom in to list their tracks": "Activez la couche Itinéraires ou Sorties et zoomez pour lister leurs traces",
     "Types and styles": "Types et styles",
     "Types of belay and protection used, verifications between climbers, snowpack stability tests, testing of avalanche transceivers, etc.": "Type d'assurage et de protection, vérifications entre grimpeurs, tests de stabilité du manteau neigeux, test des DVA, etc.",
     "Unblock account": "Débloquer cet utilisateur",
@@ -1612,6 +1677,7 @@
     "Visibility": "Visibilité",
     "Visible layer": "Afficher les itinéraires",
     "Visible on map": "Visibles sur la carte",
+    "Visible on the map": "Visible sur la carte",
     "Waiting": "En attente",
     "Waiting for the network?": "Le réseau se fait attendre ?",
     "Waiting for the orientation of the device": "En attente de l’orientation de l’appareil",
@@ -1622,12 +1688,14 @@
     "Warning: This action cannot be undone!": "Attention : cette action est irréversible !",
     "Waypoint's main properties": "Principales données du point de passage",
     "Waypoint's textual description": "Descriptions textuelles du point de passage",
+    "Waypoints": "Points de passage",
     "We can't find any results matching your search.": "Il n'y a pas de résultat correspondant à vos critères de recherche.",
     "We did not find any public transport stop point in a 5 km foot range from any route access point.": "Nous n'avons pas trouvé d'arrêt de transport en commun à moins de 5km à pied de l'un des points d'accès à l'itinéraire.",
     "We sent you an email, please click on the link to reset password.": "Vous allez bientôt recevoir un email. Veuillez cliquer sur le lien qu'il contient pour réinitialiser votre mot de passe.",
     "Weather": "Météo",
     "Weather & conditions": "Météo & conditions",
     "Weather forecast (meteoblue)": "Prévisions météo (meteoblue)",
+    "Website": "Site web",
     "Welcome to Camptocamp": "Bienvenue sur Camptocamp",
     "Welcome to Camptocamp, the mountain sports community!": "Bienvenue sur Camptocamp ! La communauté des sports de montagne",
     "Welcome to Itinévert, the tool for planning your outing using public transport.": "Bienvenu sur Itinévert, l'outil pour planifier votre sortie en utilisant les transports en commun.",
@@ -1695,6 +1763,7 @@
       "Map controls": "Dézoomer"
     },
     "Zoom out and it will be OK": "Dézoomer pour rendre actif",
+    "Zoom to": "Zoomer sur",
     "Zoomed: click to go back to the whole view": "Zoomé : cliquez pour revenir à la vue d’ensemble",
     "a new point on an existing line": "un nouveau point sur une ligne existante",
     "above": "au-dessus de",
@@ -1733,6 +1802,7 @@
     "add an image": "ajouter une image",
     "add an incident/accident report": "ajouter un rapport d'incident/accident",
     "add an outing": "ajouter une sortie",
+    "added": "ajouté le",
     "admin_limits": {
       "area_types": "limite administrative"
     },
@@ -1782,6 +1852,9 @@
     },
     "at least one user required": {
       "API message": "Sélectionnez au moins un itinéraire"
+    },
+    "at least one waypoint required": {
+      "API message": "Sélectionnez au moins un point de passage"
     },
     "auth-denied": {
       "tracking": "L'autorisation de connexion au service a été refusée par l'utilisateur."
@@ -1845,6 +1918,12 @@
     "camp_site": {
       "waypoint_types": "camping"
     },
+    "can not be prior the starting date": {
+      "API message": "ne peut pas être antérieure à la date de début"
+    },
+    "can not be sometime in the future": {
+      "API message": "ne peut pas être dans le futur"
+    },
     "capacity": {
       "$$noContext": "Nombre de places hors gardiennage",
       "bivouac": "Nombre de places"
@@ -1861,6 +1940,9 @@
     "climbing rating": "cotation escalade",
     "climbing_indoor": {
       "waypoint_types": "SAE"
+    },
+    "climbing_indoor waypoint cannot be linked to a route": {
+      "API message": "une SAE ne peut pas être associée à un itinéraire"
     },
     "climbing_indoor_types": "Type de SAE",
     "climbing_instructor": {
@@ -2363,6 +2445,9 @@
       "parking_fee_types": "non",
       "previous_injuries": "non"
     },
+    "no association to the main waypoint": {
+      "API message": "le point de passage principal n’est pas associé"
+    },
     "no info": "pas d'information",
     "no service": {
       "public_transportation_ratings": "pas de service"
@@ -2391,6 +2476,7 @@
     },
     "of the browser.": "du navigateur.",
     "offline on this device": "hors ligne sur cet appareil",
+    "offset removed": "décalage supprimé",
     "often": {
       "snow_clearance_ratings": "déneigement régulier"
     },
@@ -2481,6 +2567,7 @@
       "API message": "Erreur inattendue, merci de contacter dev@camptocamp.org"
     },
     "points by moving them": "les points en les déplaçant",
+    "points replaced": "points remplacés",
     "polar": "Polar",
     "poor": {
       "condition_ratings": "mauvaises",
