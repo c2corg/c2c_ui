@@ -41,14 +41,19 @@ export const useGpsFilesStore = defineStore('gps-files', () => {
   }
 
   // the storage failing (blocked, full) leaves the files on the page
+  // the files a merge took tracks from, while its merged track is being stored: their writes wait for it, and then
+  // store them as the merge left them (kept, or undone)
+  const held = new Map<string, Promise<unknown>>();
   const write = (file: GpsFile) =>
-    set(GPS_FILE_KEY + file.id, plain(file)).then(
-      () => true,
-      () => {
-        saveFailed.value = true;
-        return false;
-      }
-    );
+    (held.get(file.id) ?? Promise.resolve())
+      .then(() => set(GPS_FILE_KEY + file.id, plain(file)))
+      .then(
+        () => true,
+        () => {
+          saveFailed.value = true;
+          return false;
+        }
+      );
   const erase = (fileId: string) => del(GPS_FILE_KEY + fileId).catch(() => undefined);
 
   // a file left without anything is gone
@@ -110,7 +115,8 @@ export const useGpsFilesStore = defineStore('gps-files', () => {
     files.value = files.value.filter((file) => !dropped.includes(file));
     // the other files change in the storage only once the merged track is stored: a failed write loses no track
     changed.delete(target);
-    void write(target).then((stored) => {
+    const done = write(target).then((stored) => {
+      changed.forEach((file) => held.delete(file.id));
       if (stored) {
         changed.forEach(saveOrDrop);
         return;
@@ -118,6 +124,7 @@ export const useGpsFilesStore = defineStore('gps-files', () => {
       before.forEach((previous, file) => (file.tracks = previous));
       files.value = [...files.value, ...dropped].sort((a, b) => a.added - b.added);
     });
+    changed.forEach((file) => held.set(file.id, done));
     return merged;
   }
 

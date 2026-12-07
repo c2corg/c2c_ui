@@ -16,7 +16,9 @@ vi.mock('idb-keyval', async (importOriginal) => {
     ...actual,
     keys: () => (storage.fail ? Promise.reject(new Error('blocked')) : actual.keys()),
     set: (key: IDBValidKey, value: unknown) =>
-      key === storage.failWrite ? Promise.reject(new Error('full')) : actual.set(key, value),
+      key === storage.failWrite
+        ? new Promise((_, reject) => setTimeout(() => reject(new Error('full')), 5))
+        : actual.set(key, value),
   };
 });
 
@@ -151,6 +153,8 @@ describe('the GPS files store', () => {
     await settled();
     storage.failWrite = GPS_FILE_KEY + 'f';
     store.merge([a, b, store.files[2].tracks[0]]);
+    // a change of a file the merge took a track from, while the merged track is being stored
+    store.update(store.files[1], () => (store.files[1].tracks[0].color = '#3cb44b'));
     await settled();
     storage.failWrite = '';
 
