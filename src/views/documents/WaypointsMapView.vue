@@ -13,6 +13,7 @@
         :highlighted-user-tracks="highlightedUserTracks"
         :tracks-filters="overlayFilters.outing"
         :routes-filters="overlayFilters.route"
+        overlay-scope="map"
         sync-url
         force-filter
         :monochrome-markers="route.query[MONOCHROME_URL_KEY] === 'true'"
@@ -28,6 +29,7 @@
         @user-track-clicked="selectedTracks = [$event]"
         @overlay-tracks="overlayTracks = $event"
         @zoom="zoom = $event"
+        @waypoints-overlay="waypointsShown = $event"
       />
       <div v-if="hint" class="map-hint" :class="{ 'is-bottom': editing }" role="status">{{ hint }}</div>
       <!-- a GPS file dragged over the page -->
@@ -40,6 +42,7 @@
       v-model:selected="selectedTracks"
       class="waypoints-map-view-panel"
       :waypoints="waypoints"
+      :show-waypoints="waypointsShown"
       :overlay-tracks="overlayTracks"
       :highlighted-document="highlightedDocument"
       :highlighted-user-track="highlightedUserTrack"
@@ -66,6 +69,7 @@ import MapTracksPanel from '@/components/map/MapTracksPanel.vue';
 import { EUROPE_BBOX, WIDE_BBOX } from '@/components/map/default-extents';
 import { type DensityTrack, searchOverlayFilters } from '@/components/map/density-overlays';
 import { MONOCHROME_URL_KEY, withoutDisplaySettings } from '@/components/map/map-url-keys';
+import { WAYPOINTS_LIMIT, waypointsZoomedIn } from '@/components/map/waypoints-overlay';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { useFileDrop } from '@/js/composables/file-drop';
@@ -76,11 +80,8 @@ import type { EditGeometry } from '@/js/geo/track-edit/track-ops';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { useGpsFilesStore } from '@/stores/gps-files';
 
-// the waypoints are shown from this zoom, at most this many (those of a view of a dense area fit); further out, the
-// overlays show where the routes and the outings are. In OpenLayers zooms, as the other levels of the map (the tracks of
-// the overlays from 13): the one of MapLibre plus one
-const WAYPOINTS_MIN_ZOOM = 11;
-const WAYPOINTS_LIMIT = 500;
+// the waypoints are shown from a zoom, at most a number of them (waypoints-overlay.ts, shared with the "Waypoints" overlay
+// of the other maps); further out, the overlays show where the routes and the outings are
 const ROUTE_NAME = 'waypoints-map';
 
 const route = useRoute();
@@ -88,6 +89,8 @@ const router = useRouter();
 const { $gettext, $language, $screen } = useGlobalProperties();
 
 const zoom = ref<number | null>(null);
+// the "Waypoints" button of the map: off, no waypoint is fetched nor shown
+const waypointsShown = ref(true);
 const waypoints = ref<C2cDocument[]>([]);
 const total = ref(0);
 // a waypoint, or a route or an outing of the overlays (DensityTrack), hovered on the map or in the panel
@@ -115,11 +118,13 @@ watch(
   { immediate: true }
 );
 
-const zoomedIn = computed(() => zoom.value !== null && Math.round(zoom.value + 1) >= WAYPOINTS_MIN_ZOOM);
+const zoomedIn = computed(() => waypointsZoomedIn(zoom.value));
 const searchQuery = computed(() => withoutDisplaySettings(route.query));
 // the search, once zoomed in enough
 const search = computed(() =>
-  route.name === ROUTE_NAME && route.query.bbox && zoomedIn.value ? JSON.stringify(searchQuery.value) : null
+  route.name === ROUTE_NAME && route.query.bbox && zoomedIn.value && waypointsShown.value
+    ? JSON.stringify(searchQuery.value)
+    : null
 );
 
 // the waypoints shown stay until those of the next search come: the map does not blink at each move
@@ -272,7 +277,7 @@ function highlightFromPanel(document: { type?: string; document_id?: number } | 
 const { dragging, listeners: dropListeners } = useFileDrop((files) => void panelEl.value?.importFiles(files));
 
 const hint = computed(() => {
-  if (zoom.value === null) return null;
+  if (zoom.value === null || !waypointsShown.value) return null;
   if (!zoomedIn.value) return $gettext('Zoom in to see the waypoints');
   if (total.value > waypoints.value.length) {
     return `${$gettext('Zoom in to see all the waypoints')} (${waypoints.value.length} / ${total.value})`;

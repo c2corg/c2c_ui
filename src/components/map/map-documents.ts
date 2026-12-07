@@ -106,8 +106,9 @@ type Style = {
 // the name of a highlighted feature, on its right
 export type Label = { text: string; publicTransport: boolean };
 
-// the layers the points are drawn in: images under the documents, under the waypoints
-export type Group = 'images' | 'documents' | 'waypoints';
+// the layers the points are drawn in: the waypoints of the "Waypoints" overlay under the images, under the documents,
+// under their waypoints
+export type Group = 'nearby' | 'images' | 'documents' | 'waypoints';
 // a version of a document in the diff view: the old one in red, under the new one in green
 export type Diff = 'old' | 'new';
 
@@ -419,10 +420,11 @@ export function documentFeatures(document: C2cDocument | null, group: Group, dif
 
 /**
  * How a feature is drawn, and its label when highlighted. Monochrome: the waypoints all in the colour of the site, not
- * in the one of their category
+ * in the one of their category. The waypoints of the "Waypoints" overlay (group nearby): always in the colour of their
+ * category, as on /map
  */
 export function featureStyle(
-  { document, part, geometry, diff }: DocumentFeature,
+  { document, part, geometry, diff, group }: DocumentFeature,
   title: string,
   highlight: boolean,
   { monochrome = false }: { monochrome?: boolean } = {}
@@ -433,7 +435,7 @@ export function featureStyle(
   const properties = document.properties as FeatureProperties | null | undefined;
   if (part === 'point') {
     return {
-      style: pointStyle(document, highlight, monochrome),
+      style: pointStyle(document, highlight, monochrome && group !== 'nearby'),
       label: label(title, highlight),
     };
   }
@@ -585,12 +587,13 @@ function pointLayers(id: Group | 'highlighted', source: string): LayerSpecificat
 }
 
 /**
- * The layers of the documents, bottom to top, then the ones of the waypoints and of the highlighted points (above the
- * hovered track)
+ * The layers of the documents, bottom to top (the waypoints of the "Waypoints" overlay first, under all that is about
+ * the page), then the ones of the waypoints and of the highlighted points (above the hovered track)
  */
 export function documentLayers(source: string): { documents: LayerSpecification[]; waypoints: LayerSpecification[] } {
   return {
     documents: [
+      ...pointLayers('nearby', source),
       ...pointLayers('images', source),
       { id: 'documents-fill', type: 'fill', source, filter: has('fill'), paint: { 'fill-color': get('fill') } },
       ...lineLayers('casing', source),

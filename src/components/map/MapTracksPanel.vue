@@ -230,8 +230,8 @@
         </ul>
       </section>
 
-      <!-- the waypoints of the view -->
-      <section class="panel-section">
+      <!-- the waypoints of the view, unless the "Waypoints" button of the map hides them -->
+      <section v-if="showWaypoints" class="panel-section">
         <h3 class="panel-section-title">
           {{ $gettext('Waypoints') }}
           <span v-if="waypoints.length" class="panel-meta">({{ waypoints.length }})</span>
@@ -297,6 +297,8 @@ type Highlightable = { type?: string; document_id?: number };
 
 const props = defineProps({
   waypoints: { type: Array as PropType<C2cDocument[]>, default: () => [] },
+  // false: the waypoints are hidden on the map, their section too
+  showWaypoints: { type: Boolean, default: true },
   overlayTracks: { type: Array as PropType<DensityTrack[]>, default: () => [] },
   highlightedDocument: { type: Object as PropType<Highlightable | null>, default: null },
   highlightedUserTrack: { type: String as PropType<string | null>, default: null },

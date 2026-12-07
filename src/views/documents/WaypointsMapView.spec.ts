@@ -58,7 +58,13 @@ const mountView = async (url: string, isMobile = false) => {
       stubs: {
         MapView: {
           name: 'MapView',
-          props: { documents: Array, forceFilter: Boolean, monochromeMarkers: Boolean, edit: Object },
+          props: {
+            documents: Array,
+            forceFilter: Boolean,
+            monochromeMarkers: Boolean,
+            edit: Object,
+            overlayScope: String,
+          },
           render: () => null,
         },
       },
@@ -130,6 +136,25 @@ describe('WaypointsMapView', () => {
     await flushPromises();
     expect(map().props('documents')).toEqual([waypoint(3), waypoint(4)]);
     expect(hint()).toBe('Zoom in to see all the waypoints (2 / 900)');
+  });
+
+  it('hides the waypoints when the "Waypoints" button of the map turns them off', async () => {
+    const { getAll, answers } = mockRequests();
+    const { wrapper, map, zoomTo, hint } = await mountView('/map?bbox=1,2,3,4');
+    expect(map().props('overlayScope')).toBe('map');
+    await zoomTo(12);
+    answers[0]([waypoint(1)], 900);
+    await flushPromises();
+
+    map().vm.$emit('waypoints-overlay', false);
+    await flushPromises();
+    expect(map().props('documents')).toEqual([]);
+    expect(hint()).toBeNull();
+    expect(wrapper.findComponent({ name: 'MapTracksPanel' }).props('showWaypoints')).toBe(false);
+
+    map().vm.$emit('waypoints-overlay', true);
+    await flushPromises();
+    expect(getAll).toHaveBeenCalledTimes(2);
   });
 
   describe('a track drawn on the map', () => {
