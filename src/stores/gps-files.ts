@@ -44,7 +44,7 @@ export const useGpsFilesStore = defineStore('gps-files', () => {
   // and then store them as the merge left them (kept, or undone)
   const held = new Map<string, Promise<unknown>>();
   const afterMerge = (fileId: string) => held.get(fileId) ?? Promise.resolve();
-  // the files deleted by the user: an undone merge does not bring them back
+  // the files deleted by the user: an undone merge brings them back with the tracks it merged only
   const removed = new Set<string>();
 
   // the storage failing (blocked, full) leaves the files on the page
@@ -84,9 +84,14 @@ export const useGpsFilesStore = defineStore('gps-files', () => {
   }
 
   function remove(fileId: string) {
+    const file = files.value.find((other) => other.id === fileId);
     removed.add(fileId);
-    files.value = files.value.filter((file) => file.id !== fileId);
-    void erase(fileId);
+    files.value = files.value.filter((other) => other.id !== fileId);
+    // deleted from the storage once a merge it is part of is stored, or stored again if the merge is undone
+    void afterMerge(fileId).then(async () => {
+      if (file && files.value.some((other) => other.id === fileId)) await write(file);
+      else await erase(fileId);
+    });
   }
 
   function removeTrack(trackId: string) {
@@ -128,16 +133,17 @@ export const useGpsFilesStore = defineStore('gps-files', () => {
     const done = write(target).then((stored) => {
       [target, ...changed].forEach((file) => held.delete(file.id));
       if (stored) {
-        changed.forEach(saveOrDrop);
+        changed.forEach((file) => removed.has(file.id) || saveOrDrop(file));
         return;
       }
-      // undone: each file gets back the tracks merged, not those removed since
+      // undone: each file gets back the tracks merged, not those removed since (nor the others of a file deleted)
       before.forEach((previous, file) => {
-        const kept = new Set(file.tracks.map((track) => track.id));
+        const kept = new Set(removed.has(file.id) ? [] : file.tracks.map((track) => track.id));
         file.tracks = previous.filter((track) => ids.has(track.id) || kept.has(track.id));
       });
       const shown = new Set(files.value.map((file) => file.id));
-      const back = [...before.keys()].filter((file) => !shown.has(file.id) && !removed.has(file.id));
+      const back = [...before.keys()].filter((file) => !shown.has(file.id) && !isEmpty(file));
+      back.forEach((file) => removed.delete(file.id));
       files.value = [...files.value, ...back].sort((a, b) => a.added - b.added);
     });
     // the target too, once its write is asked: a change of it (removing the merged track) waits as well
