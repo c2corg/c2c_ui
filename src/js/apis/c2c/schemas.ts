@@ -790,6 +790,17 @@ const siteAddressRewrite = z.object({
   link: z.string(),
 });
 
+// an address left as it is, to look at by hand: the document it leads to does not exist (any more), its text cannot
+// be rewritten safely (an address in code...), or an address not understood (written oddly, another page of the site)
+const siteAddressManual = z.object({
+  lang: z.string(),
+  field: z.string(),
+  address: z.string(),
+  reason: z.string(),
+});
+
+export type SiteAddressManual = z.input<typeof siteAddressManual>;
+
 const siteAddressesDocument = z.object({
   document_id: z.number(),
   document_type: z.string(),
@@ -798,6 +809,8 @@ const siteAddressesDocument = z.object({
   rewrites: z.array(siteAddressRewrite),
   // the langs whose texts cannot be rewritten safely (an address in code...): to edit by hand
   unsafe: z.array(z.string()),
+  // missing from an API older than the list of the addresses left
+  manual: z.nullish(z.array(siteAddressManual)),
 });
 
 export type SiteAddressesDocument = z.input<typeof siteAddressesDocument>;

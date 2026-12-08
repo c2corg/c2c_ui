@@ -148,6 +148,7 @@ beforeEach(async () => {
       { path: '/moderation/:tab?', name: 'moderation', component: Empty },
       { path: '/outings/:id/:lang?', name: 'outing', component: Empty },
       { path: '/routes/:id/:lang?', name: 'route', component: Empty },
+      { path: '/routes/edit/:id/:lang', name: 'route-edit', component: Empty },
       { path: '/profiles/:id/:lang?', name: 'profile', component: Empty },
       { path: '/images/:id/:lang?', name: 'image', component: Empty },
       { path: '/articles/:id/:lang?', name: 'article', component: Empty },
@@ -2204,7 +2205,7 @@ describe('SiteAddresses', () => {
     expect(rows()[1]!.find('.unsafe').text()).toContain('de');
     // nothing to rewrite: no button
     expect(rows()[2]!.find('.rewrite').exists()).toBe(false);
-    expect(rows()[2]!.text()).toContain('Nothing to rewrite');
+    expect(rows()[2]!.find('.cannot-rewrite').text()).toBe('Cannot rewrite automatically.');
 
     await rows()[0]!.find('.rewrite').trigger('click');
     await flushPromises();
@@ -2219,6 +2220,48 @@ describe('SiteAddresses', () => {
     expect(rows()).toHaveLength(2);
     expect(rows()[0]!.find('.rewritten').text()).toContain('1');
     expect(rows()[0]!.find('.rewrite').exists()).toBe(false);
+  });
+
+  it('lists the addresses left as they are, with why and a link to edit the text', async () => {
+    const manual = [
+      {
+        lang: 'fr',
+        field: 'description',
+        address: 'https://www.camptocamp.org/routes/5/fr/x',
+        reason: 'not_understood',
+      },
+      { lang: 'de', field: 'remarks', address: 'https://www.camptocamp.org/routes/9', reason: 'missing' },
+      { lang: 'it', field: 'description', address: 'https://www.camptocamp.org/routes/7', reason: 'unsafe' },
+    ];
+    api.getSiteAddresses.mockReturnValue(
+      answer({ total: 2, documents: [siteDocument(1, { manual }), siteDocument(2, { rewrites: [], manual })] })
+    );
+    api.rewriteSiteAddresses.mockReturnValueOnce(answer({ document_id: 1, rewritten: 1, unsafe: [] }));
+    const wrapper = mount(SiteAddresses, { global: global() });
+    await flushPromises();
+
+    const rows = () => wrapper.findAll('.site-address');
+    const left = rows()[1]!.find('.manual');
+    expect(left.text()).toContain('Cannot rewrite automatically:');
+    const items = left.findAll('li');
+    expect(items.map((item) => item.find('.address').text())).toEqual(manual.map((m) => m.address));
+    expect(items.map((item) => item.find('.reason').text())).toEqual([
+      'address not understood (written oddly, or another page of the site)',
+      'the document does not exist any more',
+      'the text cannot be rewritten safely here (in code…)',
+    ]);
+    // the lang leads to the edit page of the document in that lang
+    expect(items[1]!.find('a').attributes('href')).toBe('/routes/edit/2/de');
+    // the old list of the langs to edit is not shown twice
+    expect(rows()[1]!.find('.unsafe').exists()).toBe(false);
+    expect(rows()[1]!.find('.cannot-rewrite').exists()).toBe(false);
+
+    // rewritten, with addresses left: it stays, to look at
+    await rows()[0]!.find('.rewrite').trigger('click');
+    await flushPromises();
+    expect(rows()).toHaveLength(2);
+    expect(rows()[0]!.find('.rewrite').exists()).toBe(false);
+    expect(rows()[0]!.find('.manual').exists()).toBe(true);
   });
 
   it('says when a rewrite fails, and when no document is listed', async () => {
