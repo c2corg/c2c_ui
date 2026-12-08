@@ -7,7 +7,7 @@ import vue from '@vitejs/plugin-vue';
 import browserslist from 'browserslist';
 import { browserslistToTargets } from 'lightningcss';
 import { visualizer } from 'rollup-plugin-visualizer';
-import { type Plugin, type Rolldown, defineConfig } from 'vite';
+import { type Plugin, type Rolldown, defineConfig, normalizePath } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 import precompress from './tools/vite-plugin-precompress.ts';
@@ -238,6 +238,8 @@ const OFFLINE_START_MODULES = [
   // (src/stores/offline.ts), and DOMPurify, which the texts of the documents need (src/js/sanitizer.ts)
   'src/pwa/saved-assets.ts',
   'src/js/sanitize-html.ts',
+  // the forum notifications of a signed-in user (src/views/Navigation.vue, src/components/app/BottomNav.vue)
+  'src/stores/forum-notifications.ts',
   // the pages the app opens on without a network: the home page (start_url of the web manifest), the favourites and
   // the documents saved offline, and the outing drafts of the device
   'src/views/portals/HomeView.vue',
@@ -265,7 +267,7 @@ function offlineStartFiles(): Set<string> {
   };
   const root = fileURLToPath(new URL('.', import.meta.url));
   for (const module of OFFLINE_START_MODULES) {
-    const found = [...chunks].filter(([, chunk]) => chunk.modules.includes(resolve(root, module)));
+    const found = [...chunks].filter(([, chunk]) => chunk.modules.includes(normalizePath(resolve(root, module))));
     if (!found.length) {
       throw new Error(`No chunk of ${module} (OFFLINE_START_MODULES)`);
     }
