@@ -3,10 +3,13 @@
     <html-header :title="$gettext('Metaskirando')" />
     <div class="search-infos">
       <div class="header-section">
-        <h1 class="title is-3">
-          <fa-icon icon="rss" />
-          {{ $gettext('Metaskirando') }}
-        </h1>
+        <div class="title-row">
+          <h1 class="title is-3">
+            <fa-icon icon="rss" />
+            {{ $gettext('Metaskirando') }}
+          </h1>
+          <input-activity v-model="activities" @update:model-value="onFilter" />
+        </div>
         <span class="is-flex header-right">
           <display-mode-switch
             class="header-item is-hidden-mobile"
@@ -28,30 +31,37 @@
       <p class="subtitle is-6">{{ $gettext('Outings from other sites') }}</p>
 
       <div class="filters">
-        <input-document
-          v-model="areas"
-          document-type="area"
-          multiple
-          clear-input-on-toggle
-          @update:model-value="onFilter"
-        />
-        <div v-if="areas.length" class="tags selected-areas" data-test="areas">
-          <span v-for="area of areas" :key="area.document_id" class="tag is-medium">
-            <document-title :document="area" />
-            <button type="button" class="delete is-small" :aria-label="$gettext('Remove')" @click="removeArea(area)" />
-          </span>
+        <div class="area-row">
+          <span class="area-label">{{ $gettext('Area:') }}</span>
+          <input-document
+            v-model="areas"
+            document-type="area"
+            multiple
+            clear-input-on-toggle
+            @update:model-value="onFilter"
+          />
+          <div v-if="areas.length" class="tags selected-areas" data-test="areas">
+            <span v-for="area of areas" :key="area.document_id" class="tag is-medium">
+              <document-title :document="area" />
+              <button
+                type="button"
+                class="delete is-small"
+                :aria-label="$gettext('Remove')"
+                @click="removeArea(area)"
+              />
+            </span>
+          </div>
+          <p v-if="user.isLogged" class="is-size-7 default-areas" data-test="preferred-areas">
+            <router-link :to="{ name: 'settings', hash: '#account' }">
+              {{ $gettext('Change my preferred areas') }}
+            </router-link>
+          </p>
+          <p v-else-if="rememberLabel" class="is-size-7 default-areas">
+            <button type="button" class="button is-small is-text" data-test="remember-areas" @click="toggleRemembered">
+              {{ rememberLabel }}
+            </button>
+          </p>
         </div>
-        <p v-if="user.isLogged" class="is-size-7 default-areas" data-test="preferred-areas">
-          <router-link :to="{ name: 'settings', hash: '#account' }">
-            {{ $gettext('Change my preferred areas') }}
-          </router-link>
-        </p>
-        <p v-else-if="rememberLabel" class="is-size-7 default-areas">
-          <button type="button" class="button is-small is-text" data-test="remember-areas" @click="toggleRemembered">
-            {{ rememberLabel }}
-          </button>
-        </p>
-        <input-activity v-model="activities" @update:model-value="onFilter" />
         <div class="filter-row">
           <span class="steep-filter">
             <input
@@ -520,6 +530,13 @@ onBeforeUnmount(() => {
   margin-bottom: 0;
 }
 
+.title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+}
+
 .header-item:not(:first-child) {
   margin-left: 0.75rem;
 }
@@ -536,8 +553,21 @@ onBeforeUnmount(() => {
   margin-top: var(--c2c-size-7);
 }
 
-.default-areas {
+.area-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
   margin-top: var(--c2c-size-7);
+}
+
+.area-label {
+  font-weight: 600;
+}
+
+.area-row .default-areas,
+.area-row .selected-areas {
+  margin-top: 0;
 }
 
 .filter-row {
@@ -569,10 +599,6 @@ onBeforeUnmount(() => {
 
 .source-chip.is-off {
   opacity: 0.4;
-}
-
-.selected-areas {
-  margin-top: var(--c2c-size-7);
 }
 
 .outing-date-header {
