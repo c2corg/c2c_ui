@@ -12,22 +12,164 @@
     "4": {
       "paragliding_ratings": "P4"
     },
+    "%{action} a new point on an existing line": "%{action}: einen neuen Punkt auf einer bestehenden Linie",
+    "%{action} last point with the Backspace key": "%{action}: den letzten Punkt mit der Rücktaste",
+    "%{action} new lines chunks": "%{action}: neue Linienabschnitte",
+    "%{action} points by moving them": "%{action}: Punkte, indem Sie sie verschieben",
+    "%{action} to start or load a new one": "%{action}, um eine neue zu beginnen oder zu laden",
+    "%{action} with Alt + click": "%{action} mit Alt + Klick",
+    "%{action} with Ctrl + click": "%{action} mit Strg + Klick",
+    "%{association} is a non profit organization, where volunteers manage the camptocamp.org website": "%{association} ist eine gemeinnützige Einrichtung, in der Freiwillige die Webseite camptocamp.org verwalten",
     "%{contests} are in memory of %{sophie}, who represents both all the friends who have died in the mountains (see also %{tribute}) and all those who keep Camptocamp alive.": "%{contests} sind in Erinnerung an %{sophie}, die sowohl für alle in den Bergen verstorbenen Freunde (siehe auch %{tribute}) als auch für all diejenigen steht, die Camptocamp am Leben erhalten.",
+    "%{first}-%{last} of %{total}": {
+      "1-30 of 200 results": "%{first}-%{last} von %{total}"
+    },
+    "%{n} copy": [
+      "%{n} Kopie",
+      "%{n} Kopien"
+    ],
+    "%{n} day": [
+      "%{n} Tag",
+      "%{n} Tage"
+    ],
+    "%{n} day left to restore it": [
+      "Noch %{n} Tag zur Wiederherstellung",
+      "Noch %{n} Tage zur Wiederherstellung"
+    ],
+    "%{n} day left to undo it": [
+      "Noch %{n} Tag zum Rückgängigmachen",
+      "Noch %{n} Tage zum Rückgängigmachen"
+    ],
+    "%{n} document deleted": [
+      "%{n} Dokument gelöscht",
+      "%{n} Dokumente gelöscht"
+    ],
+    "%{n} document to change": [
+      "%{n} zu änderndes Dokument",
+      "%{n} zu ändernde Dokumente"
+    ],
+    "%{n} failure since %{date}": [
+      "%{n} Fehler seit %{date}",
+      "%{n} Fehler seit %{date}"
+    ],
+    "%{n} file no longer on this device": [
+      "%{n} Datei nicht mehr auf diesem Gerät",
+      "%{n} Dateien nicht mehr auf diesem Gerät"
+    ],
+    "%{n} image": [
+      "%{n} Bild",
+      "%{n} Bilder"
+    ],
+    "%{n} image deleted with it": [
+      "%{n} mit diesem Dokument gelöschtes Bild",
+      "%{n} mit diesem Dokument gelöschte Bilder"
+    ],
+    "%{n} image kept, linked to no document any more": [
+      "%{n} Bild beibehalten, mit keinem Dokument mehr verknüpft",
+      "%{n} Bilder beibehalten, mit keinem Dokument mehr verknüpft"
+    ],
+    "%{n} image located on the GPS track of the outing": [
+      "%{n} Bild auf dem GPS-Track der Tour lokalisiert",
+      "%{n} Bilder auf dem GPS-Track der Tour lokalisiert"
+    ],
+    "%{n} item left with the other document, changed since the merge.": [
+      "%{n} Element beim anderen Dokument belassen, seit der Vereinigung geändert.",
+      "%{n} Elemente beim anderen Dokument belassen, seit der Vereinigung geändert."
+    ],
+    "%{n} link not restored, its other document was deleted since.": [
+      "%{n} Verknüpfung nicht wiederhergestellt, da das andere Dokument inzwischen gelöscht wurde.",
+      "%{n} Verknüpfungen nicht wiederhergestellt, da das andere Dokument inzwischen gelöscht wurde."
+    ],
+    "%{n} meter": [
+      "%{n} Meter",
+      "%{n} Meter"
+    ],
+    "%{n} offline topo to check.": [
+      "%{n} zu prüfendes Offline-Topo.",
+      "%{n} zu prüfende Offline-Topos."
+    ],
+    "%{n} outing draft on this device.": [
+      "%{n} Tourenentwurf auf diesem Gerät.",
+      "%{n} Tourenentwürfe auf diesem Gerät."
+    ],
+    "%{n} outing published": [
+      "%{n} Tourenbericht veröffentlicht",
+      "%{n} Tourenberichte veröffentlicht"
+    ],
+    "%{n} outing without location": [
+      "%{n} Tour ohne Ort",
+      "%{n} Touren ohne Ort"
+    ],
+    "%{n} personal image of its author also deleted": [
+      "%{n} persönliches Bild des Autors ebenfalls gelöscht",
+      "%{n} persönliche Bilder des Autors ebenfalls gelöscht"
+    ],
+    "%{n} point": [
+      "%{n} Punkt",
+      "%{n} Punkte"
+    ],
+    "%{n} route added to your outing": [
+      "%{n} Route zu Ihrem Tourenbericht hinzugefügt",
+      "%{n} Routen zu Ihrem Tourenbericht hinzugefügt"
+    ],
+    "%{previous} or try the following pages:": "%{previous} oder versuchen Sie die folgenden Seiten:",
+    "%{report} in the %{serac}, where incidents and accidents are shared so that everyone can learn from them.": "%{report} in der %{serac}, in der Vorfälle und Unfälle geteilt werden, damit alle daraus lernen können.",
+    "%{report} on %{site}, an association dedicated to improving and sharing knowledge about avalanches.": "%{report} auf %{site}, einem Verein, der sich der Verbesserung und dem Austausch von Wissen über Lawinen widmet.",
+    "%{size} offline on this device": "%{size} offline auf diesem Gerät",
+    "%{start} to %{end}": {
+      "period": "%{start} bis %{end}"
+    },
+    "%{user} has added images to the area": "%{user} hat Fotos zu einer Region hinzugefügt",
+    "%{user} has added images to the article": "%{user} hat Fotos zu einem Artikel hinzugefügt",
+    "%{user} has added images to the book": "%{user} hat Fotos zu einem Buch hinzugefügt",
+    "%{user} has added images to the outing": "%{user} hat Fotos zu einem Tourenbericht hinzugefügt",
+    "%{user} has added images to the route": "%{user} hat Fotos zu einer Route hinzugefügt",
+    "%{user} has added images to the waypoint": "%{user} hat Fotos zu einem Wegpunkt hinzugefügt",
+    "%{user} has added images to the xreport": "%{user} hat Fotos zu einem Unfallbericht hinzugefügt",
+    "%{user} has created a new article": "%{user} hat einen neuen Artikel geschrieben",
+    "%{user} has created a new book": "%{user} hat ein neues Buch verfasst",
+    "%{user} has created a new image": "%{user} hat ein neues Foto hochgeladen",
+    "%{user} has created a new outing": "%{user} hat einen neuen Tourenbericht verfasst",
+    "%{user} has created a new route": "%{user} hat eine neue Route verfasst",
+    "%{user} has created a new waypoint": "%{user} hat einen neuen Wegpunkt verfasst",
+    "%{user} has created a new xreport": "%{user} hat einen neuen Unfallbericht verfasst",
+    "%{user} has updated the area": "%{user} hat eine Region editiert",
+    "%{user} has updated the article": "%{user} hat einen Artikel editiert",
+    "%{user} has updated the book": "%{user} hat ein Buch editiert",
+    "%{user} has updated the image": "%{user} hat ein Foto editiert",
+    "%{user} has updated the outing": "%{user} hat einen Tourenbericht editiert",
+    "%{user} has updated the route": "%{user} hat eine Route editiert",
+    "%{user} has updated the waypoint": "%{user} hat einen Wegpunkt editiert",
+    "%{user} has updated the xreport": "%{user} hat einen Unfallbericht editiert",
+    "(%{n} missing field)": [
+      "(%{n} fehlendes Feld)",
+      "(%{n} fehlende Felder)"
+    ],
     "(MRD), you do not have to enter any parameters other than the danger level(s) given by the avalanche bulletin.": "(MRD) müssen Sie außer der/den im Lawinenbulletin angegebenen Gefahrenstufe(n) keine weiteren Parameter eingeben.",
     "(MRE), you can enter the sectors of the compass rose that are reported as critical in the avalanche bulletin.": "(MRE) können Sie die Sektoren der Windrose eingeben, die im Lawinenbulletin als kritisch gemeldet werden.",
     "(MRP), you can refine the hazard potential, set group size and any precautionary measures being considered.": "(MRP) können Sie das Gefahrenpotenzial verfeinern, die Gruppengröße festlegen und eventuell in Betracht gezogene Vorsichtsmaßnahmen angeben.",
+    "(after: %{n} point)": [
+      "(nachher: %{n} Punkt)",
+      "(nachher: %{n} Punkte)"
+    ],
     "(at the bottom of Safari, or next to the address).": "(unten in Safari oder neben der Adressleiste).",
     "(forecast)": "(Vorhersage)",
+    "(frees %{size})": "(gibt %{size} frei)",
     "(north)": "(Nord)",
     "(south)": "(Süd)",
     "(temporary redirection)": "(vorübergehende Weiterleitung)",
     ", an association dedicated to improving and sharing knowledge about avalanches.": ", ein Verein, der sich der Verbesserung und dem Austausch von Wissen über Lawinen widmet.",
     ", where incidents and accidents are shared so that everyone can learn from them.": ", in der Vorfälle und Unfälle geteilt werden, damit alle daraus lernen können.",
+    "/ %{n} route": [
+      "/ %{n} Route",
+      "/ %{n} Routen"
+    ],
     "0 °C isotherm": "Nullgradgrenze",
     "1 or 2 complications (steeper or narrow section...)": "1 oder 2 Schwierigkeiten (steile oder enge Passage …)",
     "1 outing without location": "1 Tour ohne Ort",
     "1 point": "1 Punkt",
     "10 meters minimum while ascending": "10 Meter Minimum beim Aufsteigen",
+    "10+ days": "10+ Tage",
     "10min": {
       "access_times": "10 min"
     },
@@ -179,6 +321,7 @@
     "Are you sure you want to revert to this version of the document?": "Sind Sie sicher, dass Sie zu dieser Version des Dokuments zurückkehren wollen?",
     "Area not covered": "Nicht abgedeckter Bereich",
     "Area too large": "Bereich zu groß",
+    "Area too large (current zoom: %{zoom}, needed: %{minimum})": "Bereich zu groß (aktueller Zoom: %{zoom}, erforderlich: %{minimum})",
     "Area:": "Region:",
     "Arrival": "Ankunft",
     "Arrive before": "Ankunft vor",
@@ -186,6 +329,7 @@
     "Articles, waypoints, routes or books to be linked.": "Artikel, Wegpunkte, Routen oder Bücher, die verknüpft werden sollen.",
     "As the name suggests, this method is intended for beginners. Therefore, the safety margin must be particularly important. No parameter other than the danger level is specified. Orientation is ignored.": "Wie der Name schon sagt, ist diese Methode für Einsteiger gedacht. Daher muss der Sicherheitsabstand besonders wichtig sein. Es wird kein anderer Parameter als die Gefahrenstufe angegeben. Die Ausrichtung wird ignoriert.",
     "Ask the hut keeper about tomorrow’s forecast.": "Fragen Sie den Hüttenwirt nach dem Wetter für morgen.",
+    "Asked by the user on %{date}": "Vom Benutzer angefragt am %{date}",
     "Asked by the user on:": "Vom Benutzer angefragt am:",
     "Associated outings": "Verbundene Tourenberichte",
     "Associated routes": "Verbundene Routen",
@@ -228,6 +372,7 @@
     },
     "Be careful,": "Achtung,",
     "Be careful, in wet snow, no factor to reduce orientation or attendance can be applied.": "Vorsicht, bei Nassschnee kann kein Reduktionsfaktor für Exposition oder Begehungshäufigkeit angewendet werden.",
+    "Be careful:": "Achtung:",
     "Be mindful of the departure time for your return trip!": "Achten Sie auf die Abfahrtszeit für Ihre Rückreise!",
     "Beginner": "Einsteiger",
     "Beginner Reduction Method": "Einsteiger-Reduktionsmethode",
@@ -265,6 +410,7 @@
     "Cancel the request": "Anfrage abbrechen",
     "Cancelled": "Abgebrochen",
     "Cancelled by": "Abgebrochen von",
+    "Cancelled by %{user}, %{date}": "Abgebrochen von %{user}, %{date}",
     "Candidates": "Alle Bilder",
     "Cannot rewrite automatically.": "Automatisches Umschreiben nicht möglich.",
     "Cannot rewrite automatically:": "Automatisches Umschreiben nicht möglich:",
@@ -279,11 +425,15 @@
     "Check the clouds. Still grey? One more run.": "Und die Wolken? Noch grau? Noch eine Fahrt.",
     "Check your transceiver batteries.": "Prüfen Sie die Batterien Ihres LVS-Geräts.",
     "Checked": "überprüft",
+    "Checked %{ago}": "Überprüft %{ago}",
+    "Checked by hand on %{date}": "Manuell überprüft am %{date}",
     "Checked by hand:": "Manuell überprüft",
     "Checking...": "Überprüfen…",
     "Child": "Kind",
     "Choice of massif": "Auswahl der Bergkette",
     "Choose": "Auswählen",
+    "Choose %{addToHome}, then Add.": "Wählen Sie %{addToHome} und dann „Hinzufügen“.",
+    "Choose %{install} or %{addToHome}.": "Wählen Sie %{install} oder %{addToHome}.",
     "Choose file": "Datei auswählen",
     "Choose the activity and the date before saving.": "Bitte vor dem Speichern die Aktivität und das Datum auswählen.",
     "Clear the filters": "Filter entfernen",
@@ -296,6 +446,10 @@
     "Click to add a point after the selected one": "Klicken, um einen Punkt nach dem ausgewählten hinzuzufügen",
     "Click to add a point, double-click to stop drawing": "Klicken, um einen Punkt hinzuzufügen, doppelklicken, um das Zeichnen zu beenden",
     "Click to delete the %{count} selected points": "Klicken, um die %{count} ausgewählten Punkte zu löschen",
+    "Click to delete the %{n} selected point": [
+      "Klicken, um den %{n} ausgewählten Punkt zu löschen",
+      "Klicken, um die %{n} ausgewählten Punkte zu löschen"
+    ],
     "Click to delete the selected point": "Klicken, um den ausgewählten Punkt zu löschen",
     "Click to deselect": "Klicken, um die Auswahl aufzuheben",
     "Click to select the point, drag to move it": "Klicken, um den Punkt auszuwählen, ziehen, um ihn zu verschieben",
@@ -386,6 +540,7 @@
     "Ctrl-click or Shift-click the tracks (or press Space on them) to select several, and merge them": "Klicken Sie mit Strg oder Umschalt auf die Tracks (oder drücken Sie darauf die Leertaste), um mehrere auszuwählen und sie zu vereinigen",
     "Current map view is not covered by YETI. Only french mountains are as of now (determined by a dashed stroke).": "Die aktuelle Kartenansicht wird nicht von YETI abgedeckt. Derzeit sind nur die französischen Berge abgedeckt (gestrichelt umrandet).",
     "Current map view is too large. Please zoom to level": "Der Kartenausschnitt ist zu groß. Bitte zoomen Sie auf Stufe",
+    "Current map view is too large. Please zoom to level %{zoom}.": "Der Kartenausschnitt ist zu groß. Bitte zoomen Sie auf Stufe %{zoom}.",
     "Current password": "Aktuelles Passwort",
     "Danger at the highest point of the outing": "Gefahr am höchsten Punkt der Tour",
     "Danger at the highest point of the route": "Gefahr am höchsten Punkt der Route",
@@ -406,6 +561,7 @@
     "Dead": "ausgefallen",
     "Define the mountain range I wish to travel to by public transport": "Definieren Sie das Gebirge, das Sie mit öffentlichen Verkehrsmitteln bereisen möchten.",
     "Deletable until": "Löschbar bis",
+    "Deletable until %{date}": "Löschbar bis %{date}",
     "Delete": {
       "$$noContext": "Löschen",
       "yeti": "Löschen"
@@ -420,6 +576,7 @@
     "Delete this folder? Its favourites go back to No folder.": "Diesen Ordner löschen? Die enthaltenen Favoriten kommen zurück in „Kein Ordner“.",
     "Delete this locale": "Sprachversion löschen",
     "Deleted": "Gelöscht",
+    "Deleted by %{user}, %{date}": "Gelöscht von %{user}, %{date}",
     "Deleted document": "Gelöschtes Dokument",
     "Deleted documents": "Gelöschte Dokumente",
     "Deleted image": "Gelöschtes Bild",
@@ -427,6 +584,9 @@
     "Deleted or merged by": "Gelöscht oder vereinigt von",
     "Deleted since": "Gelöscht seit",
     "Deleted until": "Gelöscht bis",
+    "Deleted with %{document} by %{user}, %{date}": "Gelöscht mit %{document} von %{user}, %{date}",
+    "Deleted with %{document}, %{date}": "Gelöscht mit %{document}, %{date}",
+    "Deleted, %{date}": "Gelöscht, %{date}",
     "Densify the selection": "Die Auswahl verdichten",
     "Densify: add a point in the middle of each segment": "Verdichten: in der Mitte jedes Segments einen Punkt hinzufügen",
     "Deny all": "Alles ablehnen",
@@ -485,6 +645,7 @@
       "$$noContext": "Erledigt",
       "map-edit": "Fertig"
     },
+    "Done on %{date}": "Erledigt am %{date}",
     "Done on:": "Erledigt am:",
     "Download": "Herunterladen",
     "Download GPX": "GPX herunterladen",
@@ -543,6 +704,10 @@
     "Elevation gain / loss": "Aufstieg / Abstieg",
     "Elevation profile": "Höhenprofil",
     "Elevations corrected with the terrain model:": "Höhen mit dem Geländemodell korrigiert:",
+    "Elevations corrected with the terrain model: %{n} point replaced, offset removed: %{offset} m": [
+      "Höhen mit dem Geländemodell korrigiert: %{n} Punkt ersetzt, Versatz entfernt: %{offset} m",
+      "Höhen mit dem Geländemodell korrigiert: %{n} Punkte ersetzt, Versatz entfernt: %{offset} m"
+    ],
     "Elevations filled from the terrain model": "Höhen aus dem Geländemodell ergänzt",
     "Email": "E-Mail",
     "Email, password, settings": "E-Mail, Passwort, Einstellungen",
@@ -634,6 +799,7 @@
     "Fresh snow": "Neuschnee",
     "Fresh snow in 24 h (cm)": "Neuschnee in 24 h (cm)",
     "From": "Von",
+    "From %{start} to %{end}": "Von %{start} bis %{end}",
     "From danger 3, consider the slopes which dominate the route": "Betrachten Sie ab Gefahrenstufe 3 die Hänge, die die Route dominieren",
     "From the interface": "Über die Oberfläche",
     "Full bulletin": "Vollständiges Lawinenbulletin",
@@ -705,6 +871,7 @@
     "I choose to cancel the outing": "Ich verzichte auf die Tour",
     "I contribute": "Ich mache mit",
     "I have read and agree to the": "Ich habe gelesen und akzeptiere die",
+    "I have read and agree to the %{terms}.": "Ich habe die %{terms} gelesen und akzeptiere sie.",
     "I must not use slopes > 30°": "Ich darf keine Hänge über 30° begehen",
     "I must not use slopes > 35°": "Ich darf keine Hänge über 35° begehen",
     "I must not use slopes > 40°": "Ich darf keine Hänge über 40° begehen",
@@ -737,6 +904,7 @@
     "If you change your email, a message will be sent to the new address provided. You have to follow the link within to confirm the email address change.": "Wenn Sie Ihre E-Mail-Adresse ändern, wird eine Nachricht an die angegebene neue Adresse gesendet. Sie müssen dem darin enthaltenen Link folgen, um die Änderung der E-Mail-Adresse zu bestätigen.",
     "If you know of a line serving this access point, you can indicate it in this": "Falls Sie eine Linie kennen, die diesen Zugangspunkt bedient, melden Sie sie bitte über dieses",
     "If you see any improvements or missing lines, you can provide feedback via the links provided in": "Falls Ihnen Verbesserungsmöglichkeiten oder fehlende Linien auffallen, können Sie uns Feedback geben über die Links in",
+    "If you see any improvements or missing lines, you can provide feedback via the links provided in %{message}.": "Wenn Sie Verbesserungen oder fehlende Linien bemerken, können Sie über die Links in %{message} Feedback geben.",
     "Ignore year": "Jahr ignorieren",
     "Image": "Bild",
     "Image could not be processed": "Bild konnte nicht für das Hochladen verarbeitet werden",
@@ -843,6 +1011,7 @@
     "Let's make our feedbacks valuable": "Machen wir unser Feedback wertvoll",
     "Let's preserve our playground! I create an account on Outdoorvision to share my GPS tracks for the preservation and design of my practice sites in France.": "Bewahren wir unseren Spielplatz! Ich erstelle ein Konto auf Outdoorvision, um meine GPS-Tracks für die Erhaltung und Gestaltung meiner Übungsplätze in Frankreich zu teilen.",
     "Library:": "Bibliothek:",
+    "Library: %{articles} and %{books}": "Bibliothek: %{articles} und %{books}",
     "Licenses": "Lizenzen",
     "Light": "Hell",
     "Limit the number of connections": "Anzahl der Verbindungen einschränken",
@@ -912,9 +1081,14 @@
     "Me: your account, your outings, the settings of the app and the help.": "Ich: Ihr Konto, Ihre Tourenberichte, die App-Einstellungen und die Hilfe.",
     "Menu": "Menü",
     "Merge": "Vereinigen:",
+    "Merge %{n} copy into #%{id}": [
+      "%{n} Kopie mit #%{id} vereinigen",
+      "%{n} Kopien mit #%{id} vereinigen"
+    ],
     "Merge all into kept": "Alle mit dem behaltenen vereinigen",
     "Merge documents": "Dokumente vereinigen",
     "Merge into": "Vereinigen mit",
+    "Merge into #%{id}": "Mit #%{id} vereinigen",
     "Merge into kept": "Mit dem behaltenen vereinigen",
     "Merge the selected tracks": "Ausgewählte Tracks vereinigen",
     "Merge undone:": "Vereinigung rückgängig gemacht:",
@@ -1067,6 +1241,7 @@
     "Not a copy": "Keine Kopie",
     "Not an image": "Kein Bild",
     "Not available here": "Hier nicht verfügbar",
+    "Not before %{date}": "Nicht vor %{date}",
     "Not before:": "Nicht vor:",
     "Not checkable": "Kann nicht überprüft werden",
     "Not checked yet": "Noch nicht überprüft",
@@ -1156,9 +1331,14 @@
     "Outings statistics": "Statistik der Tourenberichte",
     "Outings using sustainable transportation on Camptocamp": "Tourenberichte mit nachhaltigen Verkehrsmitteln auf Camptocamp",
     "Outings with a GPS track and images:": "Routen mit einer GPS-Aufzeichnung und Bildern",
+    "Outings with a GPS track and images: %{scanned} / %{total}": "Tourenberichte mit GPS-Track und Bildern: %{scanned} / %{total}",
     "Outings without a network": "Tourenberichte ohne Netzwerkverbindung",
     "Outings, with the latest conditions in the mountains": "Tourenberichte mit den aktuellsten Verhältnissen in den Bergen",
     "Overlays": "Kartenebenen",
+    "Pack saved offline, in Favourites: the route and its waypoints (%{n} document).": [
+      "Pack offline in den Favoriten gespeichert: Route und Wegpunkte (%{n} Dokument).",
+      "Pack offline in den Favoriten gespeichert: Route und Wegpunkte (%{n} Dokumente)."
+    ],
     "Pack saved offline, in Favourites: the route and its waypoints:": "Pack offline in den Favoriten gespeichert: Route und Wegpunkte:",
     "Page not found": "Seite nicht gefunden",
     "Pagination": "Seitennummerierung",
@@ -1229,6 +1409,7 @@
     "Print": "Ausdrucken",
     "Print a selection of documents": "Auswahl von Dokumenten ausdrucken",
     "Printed on": "Gedruckt am",
+    "Printed on %{date}": "Gedruckt am %{date}",
     "Printing": "Ausdruck",
     "Private address": "Private Adresse",
     "Prix Spécial du Jury": {
@@ -1243,6 +1424,7 @@
     "Prix du public": {
       "Sophie picture context": "Publikumspreis"
     },
+    "Processed from %{date}": "Bearbeitung ab %{date}",
     "Processed from:": "Bearbeitung ab:",
     "Professional Reduction Method": "Profi-Reduktionsmethode",
     "Progress": {
@@ -1282,6 +1464,7 @@
     "Recenter on your current position": "Auf aktuellen Standort zentrieren",
     "Recenter on...": "Zentrieren auf...",
     "Recorded by your activity tracker on": "Von Ihrem Aktivitätentracker aufgezeichnet am",
+    "Recorded by your activity tracker on %{date}": "Von Ihrem Aktivitätentracker aufgezeichnet am %{date}",
     "Recorded today by your activity tracker": "Heute von Ihrem Aktivitätentracker aufgezeichnet",
     "Recorded yesterday by your activity tracker": "Gestern von Ihrem Aktivitätentracker aufgezeichnet",
     "Redirected out of the web": "Aus dem Webbrowser heraus weitergeleitet.",
@@ -1473,6 +1656,7 @@
     "Small group = 2 to 4 people": "Kleine Gruppe = 2 bis 4 Leute",
     "Small group with load shedding distance": "Kleine Gruppe mit Entlastungsabständen",
     "Small group without distance": "Kleingruppe ohne Abstand",
+    "Snow cover from %{north} m (north), %{south} m (south)": "Schneedecke ab %{north} m (Nord), %{south} m (Süd)",
     "Snow cover from:": "Schneedecke ab:",
     "Snow quality and snow cover": "Schneequalität und Schneedecke",
     "Snowpack stability": "Stabilität der Schneedecke",
@@ -1511,6 +1695,7 @@
     "Steep": "Steil",
     "Steep outings: ski rating 4.1 or more, or very steep": "Steile Touren: Skibewertung 4.1 oder mehr, oder sehr steil",
     "Step": "Schritt",
+    "Step %{n}": "Schritt %{n}",
     "Still the right page": "weiterhin die richtige Seite",
     "Stop": "Haltestelle",
     "Stop following this contributor": "Diesem Benutzer nicht mehr folgen",
@@ -1538,11 +1723,13 @@
     "Tabs at the bottom of the screen:": "Tabs am unteren Bildschirmrand:",
     "Taken over": "Übernommen",
     "Tap": "Tippen",
+    "Tap %{share} (at the bottom of Safari, or next to the address).": "Tippen Sie auf %{share} (unten in Safari oder neben der Adressleiste).",
     "Tap Also save offline (in the message that follows, or in Favourites): the topo, its photos and the map around it are downloaded. Its bookmark gets a green arrow.": "Tippen Sie auf „Auch offline speichern“ (in der folgenden Meldung oder unter Favoriten): Das Topo, seine Fotos und die Karte der Umgebung werden heruntergeladen. Sein Lesezeichen erhält einen grünen Pfeil.",
     "Tap a point to select it and move it": "Auf einen Punkt tippen, um ihn auszuwählen und zu verschieben",
     "Tap anywhere to add a point at the ✛ cross": "Irgendwo tippen, um einen Punkt am Kreuz ✛ hinzuzufügen",
     "Tap the download button of a favourite to take it to the mountain.": "Tippen Sie bei einem Favoriten auf Herunterladen, um ihn mit in die Berge zu nehmen.",
     "Tap the menu": "Tippen Sie auf das Menü",
+    "Tap the menu %{menu} of the browser.": "Tippen Sie auf das Menü %{menu} des Browsers.",
     "Tap to deselect": "Tippen, um die Auswahl aufzuheben",
     "Tap to jump over cliffs": "Tippen, um über Felsen zu springen",
     "Tap to place the point at the ✛ cross": "Tippen, um den Punkt am Kreuz ✛ zu setzen",
@@ -1555,6 +1742,14 @@
     "Terrain slope": "Geländeneigung",
     "Text size": "Textgröße",
     "Thanks to the statistical cookies provided by ourselves and other companies, we can evaluate the visit on our website and know the sources of traffic. Data we obtain help us understand what visitors like and improve our website. If you reject them, we cannot improve your experience.": "Dank der statistischen oder analytischen Cookies, die von uns und anderen Unternehmen zur Verfügung gestellt werden, können wir die Besuche auf unserer Website zählen und die Quellen des Verkehrs kennen. Die Daten, die wir erhalten, helfen uns zu verstehen, was den Besuchern gefällt und die Website zu verbessern. Wenn Sie diese Daten nicht akzeptieren, sind wir nicht in der Lage, Ihr Erlebnis zu verbessern.",
+    "The %{n} image deleted with it is restored too.": [
+      "Das %{n} mit diesem Dokument gelöschte Bild wird ebenfalls wiederhergestellt.",
+      "Die %{n} mit diesem Dokument gelöschten Bilder werden ebenfalls wiederhergestellt."
+    ],
+    "The %{n} merge into it before is listed again.": [
+      "Die %{n} frühere Vereinigung damit wird wieder aufgeführt.",
+      "Die %{n} früheren Vereinigungen damit werden wieder aufgeführt."
+    ],
     "The + button at the top right adds an outing, a route, a waypoint…": "Mit der Schaltfläche + oben rechts fügen Sie einen Tourenbericht, eine Route, einen Wegpunkt … hinzu.",
     "The Camptocamp app is camptocamp.org installed on your phone: the same account, the same topos, the same community. Nothing to download from an app store, and it updates by itself.": "Die Camptocamp-App ist camptocamp.org auf Ihrem Telefon: dasselbe Konto, dieselben Topos, dieselbe Community. Sie müssen nichts aus einem App-Store herunterladen; die App aktualisiert sich automatisch.",
     "The MRD method (beginner) is allowed when danger is 3 maximum. Choose another method: MRE or MRP.": "Die MRD-Methode (Anfänger) ist mit einer maximalen Gefahrenstufe von 3 zulässig. Wählen Sie die MRE- oder MRP-Methode.",
@@ -1706,7 +1901,9 @@
     "This field must be a valid ISBN.": {
       "API message": "Dieses Feld muss eine gültige ISBN sein."
     },
+    "This is a preview. Geometry is not simplified yet. Map interactions and export are disabled.": "Dies ist eine Vorschau. Die Geometrie ist noch nicht vereinfacht. Interaktionen auf der Karte sowie der Export sind deaktiviert.",
     "This is an archived version of this page, as of": "Dies ist eine archivierte Version dieser Seite, Stand",
+    "This is an archived version of this page, as of %{date}": "Dies ist eine archivierte Version dieser Seite, Stand %{date}",
     "This is the first version": "Das ist die erste Version",
     "This is the last version": "Das ist die letzte Version",
     "This is where you may describe the route extensively, maybe starting with a brief summary and then developing the description (including approach, descent, etc.). Don't forget to mention the route history if you know it.": "Hier können Sie die Route ausführlich beschreiben, möglicherweise mit einer kurzen Zusammenfassung beginnen und dann die Beschreibung entwickeln (einschließlich Zustieg, Abstieg usw.). Vergessen Sie nicht, die Routengeschichte zu erwähnen, wenn Sie diese kennen.",
@@ -1734,6 +1931,7 @@
       "API message": "Diese Route kann nicht gelöscht werden, da sie die einzige mit einigen Tourenberichten verknüpfte Route ist."
     },
     "This route guide has an estimated theoretical duration of": "Diese Routenführung hat eine geschätzte theoretische Dauer von",
+    "This route guide has an estimated theoretical duration of %{duration}.": "Diese Routenführung hat eine geschätzte theoretische Dauer von %{duration}.",
     "This route is partially accessible by public transport.": "Diese Route ist nur teilweise mit öffentlichen Verkehrsmitteln erreichbar.",
     "This site cannot be checked automatically: it refuses the link checker.": "Diese Webseite kann nicht automatisch überprüft werden: sie blockiert den Link Checker",
     "This site is maintained by local actors. Support them to help keep it open!": "Dieses Gebiet wird von lokalen Akteuren betreut. Unterstützen Sie sie, damit es offen bleibt!",
@@ -1819,6 +2017,7 @@
     "Trusted site": "vertrauenswürdige Webseite",
     "Try again": "Erneut versuchen",
     "Try again later or": "Bitte später neu versuchen oder",
+    "Try again later or %{contact}.": "Bitte versuchen Sie es später erneut oder %{contact}.",
     "Turn on the Routes or Outings layer and zoom in to list their tracks": "Aktivieren Sie die Ebene Routen oder Tourenberichte und zoomen Sie hinein, um ihre Tracks aufzulisten",
     "Type": "Art",
     "Types and styles": "Art & Stile",
@@ -1838,12 +2037,14 @@
     "Unlinked from": "Verknüpfung gelöst von",
     "Unordered list": "Ungeordnete Liste",
     "Unprotect document": "Schutz des Dokuments aufheben",
+    "Unsaved changes from your last edit were kept on this device on %{date}.": "Nicht gespeicherte Änderungen Ihrer letzten Bearbeitung wurden am %{date} auf diesem Gerät gespeichert.",
     "Unsaved changes from your last edit were kept on this device:": "Nicht gespeicherte Änderungen Ihrer letzten Bearbeitung wurden auf diesem Gerät gespeichert:",
     "Untitled outing": "Tourenbericht ohne Titel",
     "Unusual port": "Ungewöhnlicher Port",
     "Upload a GPS track": "GPS-Track hochladen",
     "Upload a new version": "Neue Version hochladen",
     "Uploaded within": "Hochgeladen innerhalb von",
+    "Uploaded within %{span}": "Hochgeladen innerhalb von %{span}",
     "Use YETI to better analyze avalanche risk": "Nutzen Sie YETI, um das Lawinenrisiko besser zu analysieren",
     "Use current location": "Aktuellen Standort verwenden",
     "Use the new address": "Neue Adresse verwenden",
@@ -1914,6 +2115,9 @@
     "Winter hiking routes": "Ski/Surf Routen",
     "Winter routes": "Winterrouten",
     "With the": "Mit der",
+    "With the %{method} (MRD), you do not have to enter any parameters other than the danger level given by the avalanche bulletin.": "Mit der %{method} (MRD) müssen Sie außer der im Lawinenbulletin angegebenen Gefahrenstufe keine weiteren Parameter eingeben.",
+    "With the %{method} (MRE), you can enter the sectors of the compass rose that are reported as critical in the avalanche bulletin.": "Mit der %{method} (MRE) können Sie die Sektoren der Windrose eingeben, die im Lawinenbulletin als kritisch gemeldet werden.",
+    "With the %{method} (MRP), you can refine the hazard potential, set group size and any precautionary measures being considered.": "Mit der %{method} (MRP) können Sie das Gefahrenpotenzial verfeinern, die Gruppengröße festlegen und eventuell in Betracht gezogene Vorsichtsmaßnahmen angeben.",
     "Withdraw": "Zurückziehen",
     "Withdraw the validation": "Freigabe zurückziehen",
     "Without a network, Save keeps the outing as a draft on the phone. With one, Save without publishing does the same, even with fields left to fill in.": "Ohne Netzwerkverbindung speichert „Speichern“ den Tourenbericht als Entwurf auf dem Telefon. Mit Netzwerkverbindung bewirkt „Ohne Veröffentlichung speichern“ dasselbe, auch wenn noch Felder ausgefüllt werden müssen.",
@@ -1922,6 +2126,8 @@
     "Write the address the link leads to now in the texts": "Die Adresse, zu der der Link jetzt führt, in die Texte schreiben",
     "Write yesterday’s outing report.": "Schreiben Sie den Tourenbericht von gestern.",
     "Written by": "Geschrieben von",
+    "Written by %{user}": "Geschrieben von %{user}",
+    "Written by %{user}, %{date}": "Geschrieben von %{user}, %{date}",
     "Wrong type": "Falscher Typ",
     "X axis": "X-Achse",
     "YETI Risk": "YETI-Risiko",
@@ -1963,6 +2169,7 @@
     "Zoomed: click to go back to the whole view": "Vergrößert: klicken, um zur Gesamtansicht zurückzukehren",
     "a new point on an existing line": "ein neuer Punkt auf einer bestehenden Linie",
     "above": "oberhalb",
+    "above %{elevation}": "oberhalb %{elevation}",
     "access": {
       "$$noContext": "Zustieg",
       "waypoint_types": "Zugangspunkt"
@@ -2034,6 +2241,10 @@
       "user_categories": "Amateur"
     },
     "and": "und",
+    "and %{n} other": [
+      "und %{n} weiteres",
+      "und %{n} weitere"
+    ],
     "and others:": "und andere:",
     "anonymous": "anonymer Beitrag",
     "area": "Gebiet",
@@ -2106,6 +2317,7 @@
       "waypoint_types": "Basislager"
     },
     "below": "unterhalb",
+    "below %{elevation}": "unterhalb %{elevation}",
     "best_periods": "beste Zeit",
     "biography": {
       "book_types": "Biografie"
@@ -2228,6 +2440,7 @@
       "rock_types": "Konglomerat"
     },
     "contact": "Kontakt",
+    "contact us": "kontaktieren Sie uns",
     "contact us.": "kontaktieren Sie uns.",
     "contributor": "Beiträger",
     "copies": "Kopien",
@@ -2379,6 +2592,7 @@
       "route_configuration_types": "Wand"
     },
     "failed:": "fehgeschlagen:",
+    "failed: %{n}": "fehlgeschlagen: %{n}",
     "farm_sale": {
       "product_types": "Direktvertrieb"
     },
@@ -2744,6 +2958,7 @@
     },
     "not available offline": "Offline nicht verfügbar",
     "nothing to locate:": "Nichts zu lokalisieren",
+    "nothing to locate: %{n}": "nichts zu lokalisieren: %{n}",
     "novel": {
       "book_types": "Roman"
     },
@@ -3147,9 +3362,11 @@
     "the text cannot be rewritten safely here (in code…)": "der Text kann hier nicht sicher umgeschrieben werden (in Code…)",
     "then Add.": "und dann „Hinzufügen“.",
     "this is a preview. Geometry is not simplified yet. Map interactions and export are disabled.": "Vorschau: Die Geometrie ist noch nicht vereinfacht. Interaktionen auf der Karte sowie der Export sind deaktiviert.",
+    "this message": "diesem Beitrag",
     "this message.": "dieser Nachricht.",
     "those to look at": "die zu prüfenden",
     "through": "über",
+    "through #%{id}": "über #%{id}",
     "time_management": "Zeitmanagement",
     "timing": "Zeitpunkt",
     "title": "Titel",
