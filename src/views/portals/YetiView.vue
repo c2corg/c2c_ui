@@ -372,15 +372,14 @@ function warnAboutMethodBra(item: string) {
 
 function setCurrentError() {
   if (formError.value) {
-    currentError.value = errors.value[formError.value]['simple'];
-    if (formError.value === 'zoom') {
-      currentError.value +=
-        ' ' +
-        $gettext('(current zoom: %{zoom}, needed: %{minimum})', {
-          zoom: mapZoom.value,
-          minimum: validMinimumMapZoom.value,
-        });
-    }
+    // the zoom error, with its figures: one sentence
+    currentError.value =
+      formError.value === 'zoom'
+        ? $gettext('Area too large (current zoom: %{zoom}, needed: %{minimum})', {
+            zoom: mapZoom.value,
+            minimum: validMinimumMapZoom.value,
+          })
+        : errors.value[formError.value]['simple'];
   } else {
     currentError.value = errors.value['ok'];
   }
