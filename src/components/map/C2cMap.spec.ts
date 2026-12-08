@@ -1280,6 +1280,29 @@ describe('C2cMap', () => {
     });
   });
 
+  describe('the filter control, where the map is hidden', () => {
+    it('is shown in the place the page gives it, with the state of the filter', async () => {
+      const slot = document.createElement('div');
+      slot.id = 'map-filter-slot';
+      document.body.appendChild(slot);
+      const { wrapper, map } = await mountMap(
+        { documents: [route], showFilterControl: true, filterControlTarget: '#map-filter-slot' },
+        '/routes'
+      );
+      map.fire('moveend');
+      await flushPromises();
+
+      const checkbox = slot.querySelector('#filter-documents-with-map') as HTMLInputElement;
+      expect(checkbox).not.toBeNull();
+      expect(wrapper.find('#filter-documents-with-map').exists()).toBe(false);
+      await wrapper.setProps({ forceFilter: true });
+      await flushPromises();
+      expect(checkbox.checked).toBe(true);
+      wrapper.unmount();
+      slot.remove();
+    });
+  });
+
   describe('settings in the URL of a list (syncUrl)', () => {
     const queryOf = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) =>
       (wrapper.vm as unknown as { $route: { query: unknown } }).$route.query;
