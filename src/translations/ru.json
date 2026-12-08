@@ -12,13 +12,201 @@
     "4": {
       "paragliding_ratings": "P4"
     },
+    "%{action} a new point on an existing line": "%{action} новую точку на существующей линии",
+    "%{action} last point with the Backspace key": "%{action} последнюю точку клавишей Backspace",
+    "%{action} new lines chunks": "%{action} новые отрезки линии",
+    "%{action} points by moving them": "%{action} точки, перемещая их",
+    "%{action} to start or load a new one": "%{action}, чтобы начать новый или загрузить другой",
+    "%{action} with Alt + click": "%{action}: Alt + клик",
+    "%{action} with Ctrl + click": "%{action}: Ctrl + клик",
+    "%{association} is a non profit organization, where volunteers manage the camptocamp.org website": "%{association} — некоммерческая организация, в которой сайтом camptocamp.org управляют волонтеры",
     "%{contests} are in memory of %{sophie}, who represents both all the friends who have died in the mountains (see also %{tribute}) and all those who keep Camptocamp alive.": "%{contests} проводятся в память о %{sophie}, которая олицетворяет одновременно всех друзей, погибших в горах (см. также %{tribute}), и всех, кто поддерживает жизнь Camptocamp.",
-    "(MRD), you do not have to enter any parameters other than the danger level(s) given by the avalanche bulletin.": "(MRD), Вы должны ввести только уровень/уровни опасности из лавинной сводки",
-    "(MRE), you can enter the sectors of the compass rose that are reported as critical in the avalanche bulletin.": "(MRE), Вы должны ввести сектора розы направлений критических согласно лавинной сводке",
-    "(MRP), you can refine the hazard potential, set group size and any precautionary measures being considered.": "(MRP), Вы можете уточнить уровени потенциальной опасности с учетом размера группы и принятых предосторожностей",
-    ", where incidents and accidents are shared so that everyone can learn from them.": ", где делятся происшествиями и несчастными случаями, чтобы все могли извлечь из них уроки.",
+    "%{first}-%{last} of %{total}": {
+      "1-30 of 200 results": "%{first}-%{last} из %{total}"
+    },
+    "%{n} copy": [
+      "%{n} копия",
+      "%{n} копии",
+      "%{n} копий",
+      "%{n} копии"
+    ],
+    "%{n} day": [
+      "%{n} день",
+      "%{n} дня",
+      "%{n} дней",
+      "%{n} дня"
+    ],
+    "%{n} day left to restore it": [
+      "остался %{n} день на восстановление",
+      "осталось %{n} дня на восстановление",
+      "осталось %{n} дней на восстановление",
+      "осталось %{n} дня на восстановление"
+    ],
+    "%{n} day left to undo it": [
+      "остался %{n} день на отмену",
+      "осталось %{n} дня на отмену",
+      "осталось %{n} дней на отмену",
+      "осталось %{n} дня на отмену"
+    ],
+    "%{n} document deleted": [
+      "%{n} документ удален",
+      "%{n} документа удалено",
+      "%{n} документов удалено",
+      "%{n} документа удалено"
+    ],
+    "%{n} document to change": [
+      "%{n} документ нужно изменить",
+      "%{n} документа нужно изменить",
+      "%{n} документов нужно изменить",
+      "%{n} документа нужно изменить"
+    ],
+    "%{n} failure since %{date}": [
+      "%{n} сбой с %{date}",
+      "%{n} сбоя с %{date}",
+      "%{n} сбоев с %{date}",
+      "%{n} сбоя с %{date}"
+    ],
+    "%{n} file no longer on this device": [
+      "%{n} файл больше не хранится на этом устройстве",
+      "%{n} файла больше не хранятся на этом устройстве",
+      "%{n} файлов больше не хранятся на этом устройстве",
+      "%{n} файла больше не хранятся на этом устройстве"
+    ],
+    "%{n} image": [
+      "%{n} изображение",
+      "%{n} изображения",
+      "%{n} изображений",
+      "%{n} изображения"
+    ],
+    "%{n} image deleted with it": [
+      "%{n} изображение удалено вместе с ним",
+      "%{n} изображения удалены вместе с ним",
+      "%{n} изображений удалено вместе с ним",
+      "%{n} изображения удалено вместе с ним"
+    ],
+    "%{n} image kept, linked to no document any more": [
+      "%{n} изображение сохранено, оно больше не связано ни с одним документом",
+      "%{n} изображения сохранены, они больше не связаны ни с одним документом",
+      "%{n} изображений сохранено, они больше не связаны ни с одним документом",
+      "%{n} изображения сохранено, они больше не связаны ни с одним документом"
+    ],
+    "%{n} image located on the GPS track of the outing": [
+      "%{n} изображение размещено на GPS-треке выхода",
+      "%{n} изображения размещены на GPS-треке выхода",
+      "%{n} изображений размещено на GPS-треке выхода",
+      "%{n} изображения размещено на GPS-треке выхода"
+    ],
+    "%{n} item left with the other document, changed since the merge.": [
+      "%{n} элемент оставлен у другого документа: он изменен после слияния.",
+      "%{n} элемента оставлены у другого документа: они изменены после слияния.",
+      "%{n} элементов оставлено у другого документа: они изменены после слияния.",
+      "%{n} элемента оставлено у другого документа: они изменены после слияния."
+    ],
+    "%{n} link not restored, its other document was deleted since.": [
+      "%{n} связь не восстановлена: связанный документ с тех пор удален.",
+      "%{n} связи не восстановлены: связанные документы с тех пор удалены.",
+      "%{n} связей не восстановлено: связанные документы с тех пор удалены.",
+      "%{n} связи не восстановлено: связанные документы с тех пор удалены."
+    ],
+    "%{n} meter": [
+      "%{n} метр",
+      "%{n} метра",
+      "%{n} метров",
+      "%{n} метра"
+    ],
+    "%{n} offline topo to check.": [
+      "%{n} офлайн-описание нужно проверить.",
+      "%{n} офлайн-описания нужно проверить.",
+      "%{n} офлайн-описаний нужно проверить.",
+      "%{n} офлайн-описания нужно проверить."
+    ],
+    "%{n} outing draft on this device.": [
+      "%{n} черновик отчета на этом устройстве.",
+      "%{n} черновика отчетов на этом устройстве.",
+      "%{n} черновиков отчетов на этом устройстве.",
+      "%{n} черновика отчетов на этом устройстве."
+    ],
+    "%{n} outing published": [
+      "%{n} отчет опубликован",
+      "%{n} отчета опубликовано",
+      "%{n} отчетов опубликовано",
+      "%{n} отчета опубликовано"
+    ],
+    "%{n} outing without location": [
+      "%{n} отчет без местоположения",
+      "%{n} отчета без местоположения",
+      "%{n} отчетов без местоположения",
+      "%{n} отчета без местоположения"
+    ],
+    "%{n} personal image of its author also deleted": [
+      "%{n} личное изображение автора также удалено",
+      "%{n} личных изображения автора также удалены",
+      "%{n} личных изображений автора также удалено",
+      "%{n} личного изображения автора также удалено"
+    ],
+    "%{n} point": [
+      "%{n} точка",
+      "%{n} точки",
+      "%{n} точек",
+      "%{n} точки"
+    ],
+    "%{n} route added to your outing": [
+      "%{n} маршрут добавлен к вашему выходу",
+      "%{n} маршрута добавлены к вашему выходу",
+      "%{n} маршрутов добавлено к вашему выходу",
+      "%{n} маршрута добавлено к вашему выходу"
+    ],
+    "%{previous} or try the following pages:": "%{previous} или попробуйте следующие страницы:",
+    "%{report} in the %{serac}, where incidents and accidents are shared so that everyone can learn from them.": "%{report} (%{serac}): здесь делятся происшествиями и несчастными случаями, чтобы каждый мог извлечь из них уроки.",
+    "%{report} on %{site}, an association dedicated to improving and sharing knowledge about avalanches.": "%{report} на сайте %{site}: это ассоциация, которая совершенствует знания о лавинах и делится ими.",
+    "%{size} offline on this device": "%{size} хранится офлайн на этом устройстве",
+    "%{start} to %{end}": {
+      "period": "%{start} – %{end}"
+    },
+    "%{user} has added images to the area": "%{user} добавил изображения к зоне",
+    "%{user} has added images to the article": "%{user} добавил изображения к статье",
+    "%{user} has added images to the book": "%{user} добавил изображения к книге",
+    "%{user} has added images to the outing": "%{user} добавил изображения к отчету о выходе",
+    "%{user} has added images to the route": "%{user} добавил изображения к маршруту",
+    "%{user} has added images to the waypoint": "%{user} добавил изображения к путевой точке",
+    "%{user} has added images to the xreport": "%{user} добавил изображения к отчету о происшествии/несчастном случае",
+    "%{user} has created a new article": "%{user} создал новую статью",
+    "%{user} has created a new book": "%{user} создал новую книгу",
+    "%{user} has created a new image": "%{user} создал новое изображение",
+    "%{user} has created a new outing": "%{user} создал новый отчет о выходе",
+    "%{user} has created a new route": "%{user} создал новый маршрут",
+    "%{user} has created a new waypoint": "%{user} создал новую путевую точку",
+    "%{user} has created a new xreport": "%{user} создал новый отчет о происшествии/несчастном случае",
+    "%{user} has updated the area": "%{user} обновил зону",
+    "%{user} has updated the article": "%{user} обновил статью",
+    "%{user} has updated the book": "%{user} обновил книгу",
+    "%{user} has updated the image": "%{user} обновил изображение",
+    "%{user} has updated the outing": "%{user} обновил отчет о выходе",
+    "%{user} has updated the route": "%{user} обновил маршрут",
+    "%{user} has updated the waypoint": "%{user} обновил путевую точку",
+    "%{user} has updated the xreport": "%{user} обновил отчет о происшествии/несчастном случае",
+    "(%{n} missing field)": [
+      "(%{n} поле не заполнено)",
+      "(%{n} поля не заполнены)",
+      "(%{n} полей не заполнено)",
+      "(%{n} поля не заполнено)"
+    ],
+    "(after: %{n} point)": [
+      "(после: %{n} точка)",
+      "(после: %{n} точки)",
+      "(после: %{n} точек)",
+      "(после: %{n} точки)"
+    ],
+    "(frees %{size})": "(освободит %{size})",
+    "/ %{n} route": [
+      "/ %{n} маршрут",
+      "/ %{n} маршрута",
+      "/ %{n} маршрутов",
+      "/ %{n} маршрута"
+    ],
     "1 or 2 complications (steeper or narrow section...)": "1 или 2 более сложных части (круче или уще)",
     "10 meters minimum while ascending": "минимум 10м во время восхождения",
+    "10+ days": "10+ дней",
     "10min": {
       "access_times": "10 мин."
     },
@@ -99,9 +287,11 @@
     "Are you sure you want to revert to this version of the document?": "Вы хотите откатить данную версию документа?",
     "Area not covered": "Недоступная зона",
     "Area too large": "Слишком большая зона",
+    "Area too large (current zoom: %{zoom}, needed: %{minimum})": "Слишком большая зона (текущий масштаб: %{zoom}, нужен: %{minimum})",
     "Articles, waypoints or routes to be linked.": "Связанные статьи, путевые точки и маршруты",
     "Articles, waypoints, routes or books to be linked.": "Статьи, путевые точки, маршруты или книги для добавления",
     "As the name suggests, this method is intended for beginners. Therefore, the safety margin must be particularly important. No parameter other than the danger level is specified. Orientation is ignored.": "Как следует из названия, этот метод предназначен для новичков. Поэтому запас прочности должен быть особенно важным. Никаких других параметров, кроме уровня  лавинной опасности, не указывается. Ориентация склона не учитывается.",
+    "Asked by the user on %{date}": "Запрошено пользователем %{date}",
     "Associated outings": "связанные отчеты",
     "Associated routes": "связанные маршруты",
     "Association": "общество",
@@ -120,7 +310,7 @@
     "Basemap ortho (at)": {
       "Map layer": "Австрийские спутниковые"
     },
-    "Be careful,": "Осторожно,",
+    "Be careful:": "Осторожно:",
     "Beginner": "Начинающий",
     "Beginner Reduction Method": "Метод редукции для начинаюших",
     "Beware of case-sensitive login and password": "Внимание,  логин и пароль чувствительны к регистру.",
@@ -132,13 +322,24 @@
     "By year": "по годам",
     "Camptocamp.org aims to facilitate information sharing between mountain addicts and contribute to the safety of mountain activities.": "Camptocamp.org стремится облегчить обмен информацией между людьми практикующими горные виды спорта и внести свой вклад в безопасность в горах.",
     "Cancel": "Отменить",
+    "Cancelled by %{user}, %{date}": "Отменено: %{user}, %{date}",
     "Candidates": "Все фотографии",
     "Cards mode": "Режим карточек",
     "Change account parameters": "Изменить настройки аккаунта",
     "Change password": "Изменить пароль",
+    "Checked %{ago}": "Проверено %{ago}",
+    "Checked by hand on %{date}": "Проверено вручную %{date}",
     "Checking...": "проверка...",
     "Child": "ребенок",
+    "Choose %{addToHome}, then Add.": "Выберите %{addToHome}, затем «Добавить».",
+    "Choose %{install} or %{addToHome}.": "Выберите %{install} или %{addToHome}.",
     "Choose file": "Выберите файл",
+    "Click to delete the %{n} selected point": [
+      "Нажмите, чтобы удалить %{n} выбранную точку",
+      "Нажмите, чтобы удалить %{n} выбранные точки",
+      "Нажмите, чтобы удалить %{n} выбранных точек",
+      "Нажмите, чтобы удалить %{n} выбранной точки"
+    ],
     "Close": {
       "$$noContext": "закрыть",
       "Map controls": "закрыть"
@@ -170,17 +371,23 @@
     "Created on": "созданный",
     "Creation?": "Создание?",
     "Current map view is not covered by YETI. Only french mountains are as of now (determined by a dashed stroke).": "Данная территория не покрыта картами YETI. Нанесены только французские горы (ограничены пунктирной линией)<br>",
+    "Current map view is too large. Please zoom to level %{zoom}.": "Текущая область карты слишком велика. Приблизьте карту до уровня %{zoom}.",
     "Current password": "действующий пароль",
     "Danger level": "Уровень опасности",
     "Danger level from the avalanche bulletin applies to all orientations. The compass rose distinguishes the most critical sectors presenting an increased risk.": "Уровень опасности из лавинного бюллетеня распространяется на любую ориентацию. Роза ветров определяет наиболее важные сектора, представляющие повышенный риск.",
     "Data like orientation, rock type, route type (such as return trip or loop) and route configuration type (such as ridge or gully).": "Технические данные, такие как ориентация, тип скал или общая конфигурация маршрута (гребень, кулуар, стена)",
     "Day": "День",
+    "Deletable until %{date}": "Можно удалить до %{date}",
     "Delete": {
       "$$noContext": "Удалить",
       "yeti": "Удалить"
     },
     "Delete this document": "Удалить этот документ",
     "Delete this locale": "удалить эту языковую версию",
+    "Deleted by %{user}, %{date}": "Удалено: %{user}, %{date}",
+    "Deleted with %{document} by %{user}, %{date}": "Удалено вместе с документом %{document}: %{user}, %{date}",
+    "Deleted with %{document}, %{date}": "Удалено вместе с документом %{document}, %{date}",
+    "Deleted, %{date}": "Удалено, %{date}",
     "Describe access": "Описать подход",
     "Describe here the gear needed for this route": "Описать нужное на этом маршруте оборудование",
     "Describe here the waypoint": "Описать путевую точку",
@@ -200,6 +407,7 @@
     "Distance": "Расстояние",
     "Do you really want to leave? you have unsaved changes!": "Вы действительно хотите выйти? У вас есть несохраненные данные!",
     "Donate": "Внести пожертвование для Camptocamp",
+    "Done on %{date}": "Выполнено %{date}",
     "Drop images here or click to upload": "Перетащите изображения сюда, или кликните чтобы выбрать их\nДанные изображения буду распространяться под лицензией <a href=\"https://www.camptocamp.org/articles/106728\">Creative Commons</a>.\nЕсли вы не являетесь автором изображения, вы не можете загрузить его, если автор не дал свое согласие на его выпуск под соответствующей лицензией Creative-Commons.\nИзображения размером свыше двух 2 Мб будут сжаты перед отправкой.",
     "Duration": "Продолжительность",
     "Duration (hrs)": "Продолжительность (ч)",
@@ -209,6 +417,12 @@
     },
     "Elementary": "Простой",
     "Elementary Reduction Method": "Простой метод для начинающих",
+    "Elevations corrected with the terrain model: %{n} point replaced, offset removed: %{offset} m": [
+      "Высоты исправлены по модели рельефа: заменена %{n} точка, убрано смещение: %{offset} м",
+      "Высоты исправлены по модели рельефа: заменены %{n} точки, убрано смещение: %{offset} м",
+      "Высоты исправлены по модели рельефа: заменено %{n} точек, убрано смещение: %{offset} м",
+      "Высоты исправлены по модели рельефа: заменено %{n} точки, убрано смещение: %{offset} м"
+    ],
     "Email": "электронный адрес",
     "Expand": "Развернуть ",
     "Export to CSV": "Экспортировать в CSV",
@@ -228,6 +442,7 @@
     "Forgot password?": "забыли пароль ?",
     "Forum": "Форум",
     "Forum username": "Имя ползователи на форуме",
+    "From %{start} to %{end}": "%{start} — %{end}",
     "From the interface": "Из интерфейса",
     "GPS Track": "GPS трек",
     "General information": "общая информация",
@@ -247,6 +462,7 @@
       "yeti": "Версии"
     },
     "How is my testimony used ? How / why is it useful ?": "Для чего будут использованы мои показания? Почему они важны?",
+    "I have read and agree to the %{terms}.": "Я прочитал(а) и принимаю %{terms}.",
     "I must not use slopes > 30°": "Не показывать склоны круче 30°",
     "I must not use slopes > 35°": "Не показывать склоны круче 35°",
     "I must not use slopes > 40°": "Не показывать склоны круче 40°",
@@ -260,6 +476,7 @@
     "Ice and dry climbing gear": "Ледолазание и драй-тулинг",
     "If the route does not exists in our base, you can create it.": "Если маршрута нет в нашей базе, вы можете создать его",
     "If you can't see this email, please check your spam folder.": "Если вы не получили e-mail, проверьте папку со спамом.",
+    "If you see any improvements or missing lines, you can provide feedback via the links provided in %{message}.": "Если вы видите, что можно улучшить, или недостающие линии, оставьте отзыв по ссылкам, приведенным в %{message}.",
     "Image could not be processed": "Изображение не может быт обработано",
     "Image count": "Количество изображений",
     "Improve our understanding of risks": "Улучшить наше понимание рисков",
@@ -284,6 +501,7 @@
     "Leave fullscreen": "Выйти из полноэкранного режима",
     "Legend": "Легенда",
     "Let's make our feedbacks valuable": "Сделаем ваши отзывы ценными для всех",
+    "Library: %{articles} and %{books}": "Библиотека: %{articles} и %{books}",
     "Licenses": "Лицензия",
     "Lines chunks": "Части линии",
     "Links": "Ссылки",
@@ -304,7 +522,14 @@
     "Map filter on": "Включить фильтр карты",
     "Map, guidebook, known route, planning for a plan B, (re) evaluation of route during trip?": "Карты, гайдбуки, известные маршруты, варианты плана \"Б\", (пере)оценка маршрута во время движения.",
     "Massifs could not be loaded": "Массив не может быть загружен",
+    "Merge %{n} copy into #%{id}": [
+      "Объединить %{n} копию с #%{id}",
+      "Объединить %{n} копии с #%{id}",
+      "Объединить %{n} копий с #%{id}",
+      "Объединить %{n} копии с #%{id}"
+    ],
     "Merge documents": "документы о слиянии",
+    "Merge into #%{id}": "Объединить с #%{id}",
     "Merge with other document": "слияние с другим документом",
     "Merging a source document with a target document transfers all associations of the source document to the target document, and sets up a redirection from the source to the target document.": "Слияние исходного документа с целевым документом переносит все ссылки из исходного документа в целевой и создает перенаправление из исходного в целевой документ.",
     "Methods": "Способы",
@@ -342,6 +567,7 @@
     "No sun": "Нет солнца",
     "NoDerivatives — If you remix, transform, or build upon the material, you may not distribute the modified material.": "«Без производных» —  Если вы делаете ремиксы, трансформируете или дополняете материал, то вы не имеете права распространять измененный материал.",
     "NonCommercial — You may not use the material for commercial purposes.": "Некоммерческий — вы не можете использовать материал в коммерческих целях.",
+    "Not before %{date}": "Не ранее %{date}",
     "Note that comments have to be transferred manually in Discourse before merging.": "Комментарии должны быть вручную загружены в Discourse перед слиянием документов.",
     "Numbers": "данные",
     "On a drawn line": "На линии",
@@ -354,6 +580,13 @@
     "Oups! Something went wrong with forum. Here is the message :": "Ох! Что-то пошло не так с форумом. Сообщение об ошибке:",
     "Oups! something went wrong...": "Ой! Что-то пошло не так...",
     "Our website uses cookies provided by ourselves and third parties. Some cookies are necessary for the website, while you can adjust others at any time, in particular those that allow us to understand the performance of our website and to tailor the advertising you see. You can accept or reject all, or": "Наш веб-сайт использует файлы cookie, предоставленные нами и третьими сторонами. Некоторые файлы cookie необходимы для работы веб-сайта, в то время как настройки других могут быть изменены вами в любое время, особенно тех, которые позволяют нам оценить производительность нашего веб-сайта и адаптировать показываемую вам рекламу. Вы можете принять или отклонить их все или",
+    "Outings with a GPS track and images: %{scanned} / %{total}": "Отчеты с GPS-треком и изображениями: %{scanned} / %{total}",
+    "Pack saved offline, in Favourites: the route and its waypoints (%{n} document).": [
+      "Пакет сохранен офлайн в Избранном: маршрут и его путевые точки (%{n} документ).",
+      "Пакет сохранен офлайн в Избранном: маршрут и его путевые точки (%{n} документа).",
+      "Пакет сохранен офлайн в Избранном: маршрут и его путевые точки (%{n} документов).",
+      "Пакет сохранен офлайн в Избранном: маршрут и его путевые точки (%{n} документа)."
+    ],
     "Page not found": "Страница не найдена",
     "Panorama": {
       "Map controls": "Панорама"
@@ -401,6 +634,7 @@
     "Precise location of the event.": "Точная локализация события",
     "Press enter to select": "Нажмите \"Ввод\" чтобы выбрать",
     "Preview": "Предпросмотр",
+    "Printed on %{date}": "Напечатано %{date}",
     "Prix Spécial du Jury": {
       "Sophie picture context": "Специальный приз жюри"
     },
@@ -413,6 +647,7 @@
     "Prix du public": {
       "Sophie picture context": "Приз зрителей"
     },
+    "Processed from %{date}": "Обрабатывается с %{date}",
     "Professional Reduction Method": "метод для профессионалов",
     "Progress": {
       "Map controls": "Прогресс"
@@ -421,6 +656,7 @@
     "Protection area:": "Охраняемая зона:",
     "Protection areas": "Охраняемые зоны",
     "Protection status": "Статус охраны",
+    "Recorded by your activity tracker on %{date}": "Записано вашим трекером активности: %{date}",
     "Register": "записываться",
     "Replay": {
       "Map controls": "Повторить"
@@ -441,13 +677,29 @@
     "Show on the map": "Показать на карте",
     "Skitouring gear": "снаряжение для скитуринга",
     "Small group = 2 to 4 people": "Небольшая группа - от 2 до 4 человек",
+    "Snow cover from %{north} m (north), %{south} m (south)": "Снежный покров от %{north} м (север), %{south} м (юг)",
     "Speed": {
       "$$noContext": "Скорость",
       "Map controls": "Скорость"
     },
     "Statistics": "Статистика",
+    "Step %{n}": "Шаг %{n}",
     "Summit": "Вершина",
+    "Tap %{share} (at the bottom of Safari, or next to the address).": "Нажмите %{share} (внизу Safari или рядом с адресной строкой).",
+    "Tap the menu %{menu} of the browser.": "Нажмите на меню браузера %{menu}.",
     "Target:": "Сохраняемый документ",
+    "The %{n} image deleted with it is restored too.": [
+      "%{n} изображение, удаленное вместе с ним, тоже восстановлено.",
+      "%{n} изображения, удаленные вместе с ним, тоже восстановлены.",
+      "%{n} изображений, удаленных вместе с ним, тоже восстановлено.",
+      "%{n} изображения, удаленные вместе с ним, тоже восстановлены."
+    ],
+    "The %{n} merge into it before is listed again.": [
+      "%{n} предыдущее слияние с ним снова в списке.",
+      "%{n} предыдущих слияния с ним снова в списке.",
+      "%{n} предыдущих слияний с ним снова в списке.",
+      "%{n} предыдущих слияния с ним снова в списке."
+    ],
     "The Sophie Picture Contests": "Фотоконкурсы имени Софи",
     "The names of the summits could not be loaded": "Не удалось загрузить названия вершин",
     "The page you are looking for does not exist or is broken.": "Запрашиваемая вами страница отсутствует или не работает",
@@ -458,10 +710,13 @@
     "This content is licensed under Creative Commons BY-SA 3.0": "Данный контент распространяется под лицензией Creative Commons BY-SA 3.0",
     "This field is too long": "Слишком длинный текст",
     "This field is too short": "Слишком короткий текст",
+    "This is a preview. Geometry is not simplified yet. Map interactions and export are disabled.": "Это предварительный просмотр. Геометрия еще не упрощена. Действия на карте и экспорт отключены.",
+    "This is an archived version of this page, as of %{date}": "Это архивная версия этой страницы (%{date})",
     "This is the first version": "Это начальная версия",
     "This is the last version": "Это последняя версия",
     "This is where you may describe the route extensively, maybe starting with a brief summary and then developing the description (including approach, descent, etc.). Don't forget to mention the route history if you know it.": "Полное описание маршрута, включая подходы и спуск. Не забудьте указать его историю, если она известна.",
     "This picture depicts a book cover. It is the property of its editor and/or author. It is presented here only for illustration purposes.": "Это изображение обложки книги. Оно является собственностью издателя и/или автора и приведено с иллюстративной целью.",
+    "This route guide has an estimated theoretical duration of %{duration}.": "Расчетная теоретическая продолжительность по этому описанию: %{duration}.",
     "This tool estimates the technical difficulty of a ski route (ski rating).": "Этот инструмент позволяет оценить техническую сложность лыжного маршрута (категория лыжной сложности)",
     "Time": "Время",
     "Toggle full-screen": {
@@ -481,13 +736,16 @@
     "Trace": "Линия маршрута",
     "Transport & road or PT access": "Проезд на автомобиле или общественном транспортею",
     "Tribute to the departed contributors": "Памяти ушедших участников",
+    "Try again later or %{contact}.": "Повторите попытку позже или %{contact}.",
     "Types and styles": "Типы и стили",
     "URL": "ссылка",
     "Unblock account": "Разблокировать этого пользователя",
     "Unformatted text": "Неформатированный текст",
     "Unordered list": "Несортированный список",
+    "Unsaved changes from your last edit were kept on this device on %{date}.": "Несохраненные изменения вашей последней правки остались на этом устройстве (%{date}).",
     "Upload a GPS track": "Загрузить GPS трек",
     "Upload a new version": "Скачать новую версию",
+    "Uploaded within %{span}": "Интервал загрузки: %{span}",
     "User avatar": "Аватар",
     "Username": "Идентификатор",
     "Validity date expired": "Срок годности прошел",
@@ -500,8 +758,12 @@
     "Weather & conditions": "Метеоусловия",
     "Weather forecast (meteoblue)": "Прогноз погоды ( источник meteoblue)",
     "Wet snow: orientation not taken into account": "Мокрый снег: ориентация не принимается во внимание",
-    "With the": "С",
+    "With the %{method} (MRD), you do not have to enter any parameters other than the danger level given by the avalanche bulletin.": "%{method} (MRD): не нужно вводить никаких параметров, кроме уровня опасности из лавинной сводки.",
+    "With the %{method} (MRE), you can enter the sectors of the compass rose that are reported as critical in the avalanche bulletin.": "%{method} (MRE): можно указать секторы розы направлений, отмеченные в лавинной сводке как критические.",
+    "With the %{method} (MRP), you can refine the hazard potential, set group size and any precautionary measures being considered.": "%{method} (MRP): можно уточнить потенциал опасности, задать размер группы и планируемые меры предосторожности.",
     "Without c2c account": "Участники без аккаунта с2с",
+    "Written by %{user}": "Автор: %{user}",
+    "Written by %{user}, %{date}": "Автор: %{user}, %{date}",
     "You are using a custom sort": "Вы можете выбрать ключ для сортировки",
     "You can choose to remain anonymous": "Вы можете остаться анонимным, если пожелаете",
     "You have to be authorized. Please contact administrators of the service if interested.": "Вы авторизованы. Пожалуйста свяжитесь с администраторами сервиса если это необходимо.",
@@ -516,7 +778,7 @@
       "Map controls": "уменьшить"
     },
     "Zoomed: click to go back to the whole view": "Увеличено: нажмите, чтобы вернуться к общему виду",
-    "a new point on an existing line": "новый пункт на уже существующей линии",
+    "above %{elevation}": "выше %{elevation}",
     "access": {
       "$$noContext": "доступ к дороге / общественный транспорт",
       "waypoint_types": "доступ к дороге / общественный транспорт"
@@ -558,7 +820,6 @@
     "admin_limits": {
       "area_types": "административные границы"
     },
-    "after:": "после:",
     "age": "Возраст",
     "aid_rating": "категория ИТО",
     "already used email": {
@@ -576,6 +837,12 @@
     "amateur": {
       "user_categories": "любитель"
     },
+    "and %{n} other": [
+      "и еще %{n}",
+      "и еще %{n}",
+      "и еще %{n}",
+      "и еще %{n}"
+    ],
     "anonymous": "Анонимный вклад",
     "area": "Зона",
     "area_type": "тип зоны",
@@ -632,6 +899,7 @@
     "base_camp": {
       "waypoint_types": "базовый лагерь"
     },
+    "below %{elevation}": "ниже %{elevation}",
     "best_periods": "Лучшие периоды",
     "biography": {
       "book_types": "биография"
@@ -726,6 +994,7 @@
     "configuration": "Конфигурация",
     "configure your choices": "Параметры выбора",
     "contact": "контакт",
+    "contact us": "свяжитесь с нами",
     "copyright": {
       "image_types": "Авторское право"
     },
@@ -736,7 +1005,6 @@
     "country": {
       "area_types": "страна"
     },
-    "current zoom:": "текущее увеличение:",
     "dangerous": {
       "children_proof_types": "опасно"
     },
@@ -796,6 +1064,7 @@
     "external_witness": {
       "author_statuses": "сторонние свидетели"
     },
+    "failed: %{n}": "ошибок: %{n}",
     "farm_sale": {
       "product_types": "прямые продажи"
     },
@@ -842,17 +1111,6 @@
     },
     "ground_types": "Тип ландшафта",
     "group_management": "управление группой",
-    "has added images to area": "добавил изображения к зоне",
-    "has added images to book": "добавил изображения к книге",
-    "has added images to outing": "добавил изображения на отчете",
-    "has added images to route": "добавил изображения на маршруте",
-    "has added images to waypoint": "добавил изображения на этой путевой точке",
-    "has added images to xreport": "Добавить фото к данному отчету о происшествии/несчастном случае",
-    "has created a new article": "создал новую статью",
-    "has created a new book": "создал новую книгу",
-    "has created a new image": "создал новое изображение",
-    "has created a new xreport": "Создать новый отчёт о происшествии/несчастном случае",
-    "has updated the xreport": "обновить отчет о происшествии/несчастном случае",
     "heating_unstaffed": "Отапливаемое, неохраняемое",
     "height": "Высота",
     "height_diff_up": "Набор высоты",
@@ -871,7 +1129,6 @@
     "impossible": {
       "glacier_ratings": "Невозможно"
     },
-    "in the": "в",
     "including dominant slopes": "Учитывать вышестоящие склоны",
     "increase_impact": "Причины, усугубившие последствия события",
     "injury_without_fall": {
@@ -904,7 +1161,6 @@
     },
     "lang": "язык",
     "langs": "языки",
-    "last point with the Backspace key": "Последняя точка доступна через клавишу Backspace",
     "length_total": "Общая протяженность",
     "level_na": {
       "avalanche_levels": "уровень не указан"
@@ -958,7 +1214,6 @@
     "nb_impacted": "Число затронутых персон",
     "nb_pages": "наименование страниц",
     "nb_participants": "Число участников",
-    "new lines chunks": "новые строки",
     "nivology": {
       "image_categories": "Снеговедение и лавины"
     },
@@ -982,13 +1237,10 @@
     "non_autonomous": {
       "autonomies": "не автономно"
     },
+    "nothing to locate: %{n}": "нечего размещать: %{n}",
     "novel": {
       "book_types": "роман"
     },
-    "of": {
-      "1-30 of 200 results": "на"
-    },
-    "on": "на",
     "open": {
       "lift_status": "открытый"
     },
@@ -1000,7 +1252,6 @@
     },
     "opening_hours": "расписание работы",
     "opening_periods": "период обслуживания",
-    "or try the following pages:": "или попробуйте следующие страницы:",
     "orientations": "Ориентации",
     "other": {
       "event_activities": "Другое",
@@ -1059,7 +1310,6 @@
     "please consult the server logs": {
       "API message": "Неожиданная ошибка, пожалуйста свяжитесь с разработчиками: dev@camptocamp.org"
     },
-    "points by moving them": "точки перемещая их",
     "polar": "Polar",
     "poor": {
       "condition_ratings": "плохой",
@@ -1158,10 +1408,11 @@
       "weather_station_types": "Температура"
     },
     "text to display": "Текст для отображения",
+    "this message": "этом сообщении",
+    "through #%{id}": "через #%{id}",
     "timing": "Продолжительность",
     "title": "Название",
     "to": {
-      "$$noContext": "в",
       "period": "в"
     },
     "topo": {
@@ -1227,7 +1478,6 @@
     "wind_speed": {
       "weather_station_types": "скорость ветра"
     },
-    "with Alt + clic": "с Alt + клик",
     "write a summary": "Напишите резюме здесь",
     "write your comments": "Оставьте ваш комментарий",
     "xreport": "происшествие / несчастный случай",
