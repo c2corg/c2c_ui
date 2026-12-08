@@ -28,6 +28,26 @@ A JSON array in `/tmp/c2c-shots/shots.json`. Cover, for each component touched:
 - its states: open/closed, empty/full (`click`), and the data that changes its size (a long title, no result...).
   Documents of the local database: query the API (`curl 'localhost:6543/waypoints?wtyp=access&a=14274&limit=30'`);
 - `element` for a component, the whole page for the shell (offsets of the navigation, pinned maps, sticky headers).
+- a phone tap on a map: `tapDocument` (`{ "type": "w", "index": 0 }`: `r` route, `w` waypoint, `o` outing) taps the
+  index-th document point of the map, as a finger does, and the document sheet opens. The tool scrolls the map into
+  view and waits for its canvas first (the map is drawn lazily). Use it for the sheets of `C2cMap` and of its
+  `DocumentSheet`, and set `width` to a phone width (375).
+
+```json
+[
+  { "name": "outing-plain", "path": "/outings/1928411", "width": 375, "height": 812 },
+  {
+    "name": "outing-w-sheet",
+    "path": "/outings/1928411",
+    "width": 375,
+    "height": 812,
+    "tapDocument": { "type": "w", "index": 0 }
+  }
+]
+```
+
+The cookie banner and the onboarding tour are dismissed for every shot by the page's storage, before it loads: no
+`click` needed for them. A `click` is only for what the change needs (an open menu, a tab).
 
 Measures beat images for offsets: a `log` script printing `getBoundingClientRect()` or `getComputedStyle()` values
 gives a diff of numbers. To render a hidden state without data, `run` can add the markup, with the `data-v-` attribute
