@@ -15,7 +15,12 @@
  *
  * A shot: { name, path, width, height, wait? (ms after load, default 2500), click? (selectors, in turn),
  *   run? (a script run in the page before the shot), log? (a script whose result is printed: measures),
- *   element? (a selector: shoot only that element), fullPage?, touch? }
+ *   element? (a selector: shoot only that element), fullPage?, touch? (a phone: a finger, not a mouse),
+ *   tapDocument? ({ type: 'r' | 'w' | 'o', index? }: a finger taps the point of the map of that type, the index-th
+ *   one drawn (default 0): the document sheet opens, as on a phone) }
+ *
+ * The cookie banner and the onboarding tour are dismissed for every shot, by the storage of the page (the choices
+ * they keep), before the page loads: no click on them. --backend is the storage of the backend too.
  *
  * Needs the Chromium of Playwright: npx playwright install chromium-headless-shell. See
  * .github/skills/ui-screenshots for the before/after workflow.
@@ -39,7 +44,35 @@ type Shot = {
   element?: string;
   fullPage?: boolean;
   touch?: boolean;
+  tapDocument?: { type: 'r' | 'w' | 'o'; index?: number };
 };
+
+// in the page: the screen position of the index-th point of the map (of the documents of one type), or null. The
+// map is C2cMap, read through the component of the page's .c2c-map: an internal of the component, to update with it.
+function documentPoint(target: { type: string; index: number }) {
+  const element = document.querySelector('.c2c-map') as (Element & { __vueParentComponent?: any }) | null;
+  let component = element?.__vueParentComponent;
+  while (component && !component.setupState?.featuresByKey) component = component.parent;
+  if (!component) return null;
+  const state = component.setupState;
+  const canvas = element!.querySelector('.c2c-map-canvas')!.getBoundingClientRect();
+  const points: { x: number; y: number }[] = [];
+  for (const feature of state.featuresByKey.values()) {
+    const doc = feature.document;
+    const geom = doc.geometry?.geom ? JSON.parse(doc.geometry.geom) : null;
+    if (doc.type !== target.type || !geom || geom.type !== 'Point') continue;
+    // EPSG:3857 metres back to longitude and latitude, then to the screen
+    const [x, y] = geom.coordinates;
+    const lng = (x / 6378137) * (180 / Math.PI);
+    const lat = (2 * Math.atan(Math.exp(y / 6378137)) - Math.PI / 2) * (180 / Math.PI);
+    const p = state.map.project([lng, lat]);
+    // not under the controls at the edges of the map
+    if (p.x > 30 && p.y > 30 && p.x < canvas.width - 30 && p.y < canvas.height - 30) {
+      points.push({ x: canvas.left + p.x, y: canvas.top + p.y });
+    }
+  }
+  return points[target.index] ?? null;
+}
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -69,7 +102,7 @@ async function shoot(shotsFile: string, outDir: string) {
     const context = await browser.newContext({
       viewport: { width: shot.width, height: shot.height },
       serviceWorkers: 'block',
-      hasTouch: Boolean(shot.touch),
+      hasTouch: Boolean(shot.touch || shot.tapDocument),
     });
     await context.addInitScript((backend) => {
       sessionStorage.setItem('SiteConfiguration.backend', backend);
@@ -90,6 +123,13 @@ async function shoot(shotsFile: string, outDir: string) {
       if (shot.run) {
         await page.evaluate(shot.run);
         await page.waitForTimeout(1000);
+      }
+      if (shot.tapDocument) {
+        const { type, index = 0 } = shot.tapDocument;
+        const point = await page.evaluate(documentPoint, { type, index });
+        if (!point) throw new Error(`no point of type ${type} on the map (the map has no such document here)`);
+        await page.touchscreen.tap(point.x, point.y);
+        await page.waitForTimeout(1500);
       }
       if (shot.log) {
         print(shot.name, JSON.stringify(await page.evaluate(shot.log)));
