@@ -464,7 +464,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, reactive, ref, shallowRef } from 'vue';
+import { computed, nextTick, reactive, ref, shallowRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
 import { documentRoute, documentTitle, type ListedDocument } from './deleted-documents';
@@ -533,8 +533,15 @@ type View = (typeof VIEWS)[number];
 // opened from a link marked on a document page (link-marks.ts)
 const route = useRoute();
 
-// a link marked on a document page as to check by hand: that list
-const view = ref<View>(route.query.view === 'hand' ? 'hand' : 'review');
+/** The list and search the address asks for: a link marked on a document page, its list (to check by hand for one) */
+function fromRoute() {
+  const url = typeof route.query.q === 'string' ? route.query.q.trim() : '';
+  return { url, view: (route.query.view === 'hand' ? 'hand' : 'review') as View };
+}
+
+const routeAsked = fromRoute();
+
+const view = ref<View>(routeAsked.view);
 // the links reviewed genuine or of a trusted site
 const reviewed = computed(() => view.value === 'reviewed');
 // the links to check by hand, whatever their status
@@ -544,14 +551,12 @@ const newOnly = computed(() => view.value === 'new');
 // the lists filtered by status
 const byStatus = computed(() => view.value === 'review' || view.value === 'reviewed');
 
-// the address of a link marked on a document page (link-marks.ts): the list searched on it, every status
-const markedUrl = typeof route.query.q === 'string' ? route.query.q.trim() : '';
-
-const statuses = ref<ExternalLinkFilter[]>(markedUrl ? [...EXTERNAL_LINK_FILTERS] : [...DEFAULT_STATUSES]);
+// searched on the address of a link marked on a document page: every status
+const statuses = ref<ExternalLinkFilter[]>(routeAsked.url ? [...EXTERNAL_LINK_FILTERS] : [...DEFAULT_STATUSES]);
 const host = ref<string | null>(null);
 // the search typed, and the one of the list
-const typed = ref(markedUrl);
-const q = ref(markedUrl);
+const typed = ref(routeAsked.url);
+const q = ref(routeAsked.url);
 const handChecks = ref(0);
 const newLinks = ref(0);
 
@@ -884,6 +889,18 @@ function clearSearch() {
   q.value = '';
   reload();
 }
+
+// the address changed with the tab shown (another mark, or "Other sites" again): its list and search; the filters
+// changed here stay while it does not change
+watch([() => route.query.q, () => route.query.view], () => {
+  const { url, view: tab } = fromRoute();
+  view.value = tab;
+  typed.value = url;
+  q.value = url;
+  statuses.value = url ? [...EXTERNAL_LINK_FILTERS] : [...DEFAULT_STATUSES];
+  host.value = null;
+  reload();
+});
 
 function setView(tab: View) {
   if (view.value !== tab) {

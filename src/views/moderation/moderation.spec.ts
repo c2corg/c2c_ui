@@ -1293,6 +1293,40 @@ describe('ExternalLinks', () => {
     expect(api.getExternalLinks.mock.lastCall![2]).toMatchObject({ q: 'http://gallica.example/1', hand: true });
   });
 
+  it('follows the address when it changes while the list is shown', async () => {
+    api.getExternalLinks.mockReturnValue(answer({ total: 0, counts: COUNTS, links: [] }));
+    await router.push({
+      name: 'moderation',
+      params: { tab: 'broken-links' },
+      query: { kind: 'external', q: 'http://gallica.example/1', view: 'hand' },
+    });
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+
+    // "Other sites" again: the default list, no search
+    await router.push({ name: 'moderation', params: { tab: 'broken-links' }, query: { kind: 'external' } });
+    await flushPromises();
+    expect(api.getExternalLinks.mock.lastCall![2]).toMatchObject({
+      statuses: ['gone', 'dead', 'failing', 'parked', 'suspect', 'offsite'],
+      q: undefined,
+      hand: false,
+    });
+    expect((wrapper.find('input.link-search').element as HTMLInputElement).value).toBe('');
+
+    // another mark: its address
+    await router.push({
+      name: 'moderation',
+      params: { tab: 'broken-links' },
+      query: { kind: 'external', q: 'http://dead.example/a' },
+    });
+    await flushPromises();
+    expect(api.getExternalLinks.mock.lastCall![2]).toMatchObject({
+      statuses: [...EXTERNAL_LINK_FILTERS],
+      q: 'http://dead.example/a',
+      hand: false,
+    });
+  });
+
   it('lists the links by site, with their status, why, titles and documents', async () => {
     api.getExternalLinks.mockReturnValue(
       answer({
