@@ -97,4 +97,46 @@ describe('DocumentField', () => {
     });
     vi.unstubAllEnvs();
   });
+
+  it('marks the address for a moderator when it needs a look', async () => {
+    const { RouterLinkStub } = await import('@vue/test-utils');
+    const { LINK_MARKS_KEY } = await import('@/js/link-marks');
+    const { ref } = await import('vue');
+    const marks = ref(
+      new Map([
+        [
+          'https://www.refuge.example/',
+          {
+            url: 'https://www.refuge.example/',
+            mark: 'moved' as const,
+            status: 'moved',
+            final_url: 'https://refuge.example/',
+            langs: [],
+            fields: ['url'],
+          },
+        ],
+      ])
+    );
+    const field = { name: 'url', type: 'url' } as never;
+    const mountField = (url: string) =>
+      mount(DocumentField, {
+        props: { document: { url }, field },
+        global: {
+          stubs: { RouterLink: RouterLinkStub },
+          config: { globalProperties: { $gettext: (text: string) => text } as never },
+          provide: { [LINK_MARKS_KEY as symbol]: marks },
+        },
+      });
+
+    // a bare domain: the address the API stores
+    const tag = mountField('www.refuge.example/').findComponent(RouterLinkStub);
+    expect(tag.text()).toBe('Link moved');
+    expect(tag.props('to')).toEqual({
+      name: 'moderation',
+      params: { tab: 'broken-links' },
+      query: { kind: 'external', q: 'https://www.refuge.example/' },
+    });
+    expect(tag.classes()).toContain('is-info');
+    expect(mountField('https://other.example/').findComponent(RouterLinkStub).exists()).toBe(false);
+  });
 });

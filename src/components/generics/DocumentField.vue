@@ -20,6 +20,15 @@
     <template v-else-if="field.type === 'url'">
       <a v-if="urlHref" :href="urlHref" :rel="urlRel">{{ value }}</a>
       <span v-else>{{ value }}</span>
+      <!-- for a moderator: the address needs a look (link-marks.ts) -->
+      <router-link
+        v-if="urlMark"
+        :to="linkMarkRoute(urlMark.url)"
+        class="link-mark tag is-light ml-1"
+        :class="linkMarkClass(urlMark)"
+        :title="linkMarkTitle(urlMark, $gettext)"
+        >{{ linkMarkLabel(urlMark, $gettext) }}</router-link
+      >
     </template>
 
     <span v-else-if="field.type === 'date_time'">{{ $dateUtils.toLocalizedStringAt(value, 'lll', timeZone) }}</span>
@@ -57,6 +66,7 @@ import { computed } from 'vue';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { useTimeZone } from '@/js/composables/time-zone';
 import { formatLength } from '@/js/length-format';
+import { injectLinkMarks, linkMarkClass, linkMarkLabel, linkMarkRoute, linkMarkTitle } from '@/js/link-marks';
 import { documentProperty, fieldProperty } from '@/js/properties';
 
 const props = defineProps({
@@ -88,7 +98,7 @@ const timeZone = useTimeZone(() =>
   props.field.type === 'date_time' && value.value ? props.document.geometry?.geom : null
 );
 
-const { $language } = useGlobalProperties();
+const { $language, $gettext } = useGlobalProperties();
 
 // the value and unit shown: a length in metres shown in km gets the unit that suits its size (560 m, 4.5 km, 12 km)
 const shown = computed(() => {
@@ -119,6 +129,10 @@ const urlHref = computed(() => {
 // written by contributors: the search engines credit it only when the API knows it fine (checked, reviewed genuine,
 // trusted site: `url_credited`, given with the cooked document), as the links of the texts
 const urlRel = computed(() => (props.document[`${props.field.name}_credited`] === true ? undefined : 'nofollow ugc'));
+
+// for a moderator on a document page: the mark of the address, if it needs a look
+const linkMarks = injectLinkMarks();
+const urlMark = computed(() => (urlHref.value && linkMarks?.value.get(urlHref.value)) || null);
 
 const isArray = computed(() => Array.isArray(value.value));
 

@@ -18,6 +18,7 @@ import {
   getThumbnailSize,
   type ImageSize,
 } from '@/js/image-urls';
+import { injectLinkMarks, linkMarkRoute, markLinks } from '@/js/link-marks';
 import { loadSanitizer } from '@/js/sanitizer';
 import type { ViewerImage } from '@/js/vue-plugins/image-viewer';
 
@@ -74,7 +75,28 @@ const props = defineProps({
 });
 
 const router = useRouter();
-const { $imageViewer, $language } = useGlobalProperties();
+const { $imageViewer, $language, $gettext } = useGlobalProperties();
+
+// for a moderator on a document page: the links that need a look (link-marks.ts)
+const linkMarks = injectLinkMarks();
+
+function applyLinkMarks() {
+  const container = containerEl.value;
+  if (!linkMarks || !container) {
+    return;
+  }
+  markLinks(
+    container,
+    linkMarks.value,
+    $gettext,
+    (url, event) => {
+      if (guardEvent(event)) {
+        router.push(linkMarkRoute(url));
+      }
+    },
+    (url) => router.resolve(linkMarkRoute(url)).href
+  );
+}
 
 const containerEl = useTemplateRef<HTMLDivElement>('container');
 
@@ -121,6 +143,8 @@ async function compute() {
     addClasses('div[c2c\\:role=video]', ['no-print']);
     addClasses('table[c2c\\:role=ltag]', ['table']);
   }
+
+  applyLinkMarks();
 }
 
 function computeVideos(iframes: Iterable<Element>) {
@@ -294,6 +318,11 @@ watch(
   () => void compute()
 );
 
+// the marks arrive after the text, or change with the document
+if (linkMarks) {
+  watch(linkMarks, applyLinkMarks);
+}
+
 onMounted(() => {
   void compute();
   window.addEventListener('beforeprint', loadAllImages);
@@ -329,6 +358,14 @@ onBeforeUnmount(() => {
   hr {
     margin: 1rem 0 !important;
   }
+}
+
+/* the mark of a link that needs a look, for the moderators (link-marks.ts) */
+a.link-mark {
+  margin-left: 0.3em;
+  height: 1.6em;
+  vertical-align: baseline;
+  text-decoration: none;
 }
 
 span[c2c\:role='header-emphasis'] {

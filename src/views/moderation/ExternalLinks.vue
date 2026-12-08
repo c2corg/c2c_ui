@@ -465,6 +465,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref, shallowRef } from 'vue';
+import { useRoute } from 'vue-router';
 
 import { documentRoute, documentTitle, type ListedDocument } from './deleted-documents';
 
@@ -539,11 +540,15 @@ const newOnly = computed(() => view.value === 'new');
 // the lists filtered by status
 const byStatus = computed(() => view.value === 'review' || view.value === 'reviewed');
 
-const statuses = ref<ExternalLinkFilter[]>([...DEFAULT_STATUSES]);
+// the address of a link marked on a document page (link-marks.ts): the list searched on it, every status
+const route = useRoute();
+const markedUrl = typeof route.query.q === 'string' ? route.query.q.trim() : '';
+
+const statuses = ref<ExternalLinkFilter[]>(markedUrl ? [...EXTERNAL_LINK_FILTERS] : [...DEFAULT_STATUSES]);
 const host = ref<string | null>(null);
 // the search typed, and the one of the list
-const typed = ref('');
-const q = ref('');
+const typed = ref(markedUrl);
+const q = ref(markedUrl);
 const handChecks = ref(0);
 const newLinks = ref(0);
 
