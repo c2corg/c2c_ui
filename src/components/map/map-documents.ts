@@ -5,6 +5,7 @@ import type { ExpressionSpecification, LayerSpecification, Map as MapLibreMap } 
 
 import { geometryToLonLat } from '@/js/geo/projection';
 import { iconSvg } from '@/js/icons';
+import { isApproximateQuality, isOtherSite, sourceColor } from '@/js/partner-sources';
 import utils from '@/js/utils';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
@@ -273,6 +274,38 @@ function markerStyle(svgSrc: string, color: string, highlight: boolean, zoomScal
   };
 }
 
+// a colour of the form #rgb or #rrggbb, mixed with white: `ratio` of the colour
+function lighten(hex: string, ratio: number) {
+  const digits = hex.length === 4 ? [...hex.slice(1)].map((d) => d + d).join('') : hex.slice(1);
+  const channel = (i: number) =>
+    Math.round(parseInt(digits.slice(2 * i, 2 * i + 2), 16) * ratio + 255 * (1 - ratio))
+      .toString(16)
+      .padStart(2, '0');
+  return `#${channel(0)}${channel(1)}${channel(2)}`;
+}
+
+/**
+ * An outing of another site (a partner outing): a disc in the colour of its site, smaller and lighter when its place is
+ * rough (the centre of its area, its summit); its track in the same colour, on white
+ */
+function otherSiteStyle(
+  document: C2cDocument,
+  part: Part,
+  title: string,
+  highlight: boolean
+): { style: Style; label?: Label } {
+  const color = sourceColor(document.source!);
+  if (part === 'detail') {
+    return { style: casedLine(highlight ? 'red' : color, 'white', highlight), label: lineLabel(title, highlight) };
+  }
+  const sort = highlight ? 101 : 40;
+  const stroke = highlight ? 'red' : 'white';
+  const style = isApproximateQuality(document.geometry?.quality)
+    ? circle(highlight ? 8 : 5, lighten(color, 0.55), stroke, 1)
+    : circle(highlight ? 10 : 7, color, stroke, 2);
+  return { style: { ...style, circleSort: sort }, label: label(title, highlight) };
+}
+
 function pointStyle(document: C2cDocument, highlight: boolean, monochrome: boolean): Style | null {
   const properties = (document.properties ?? {}) as FeatureProperties;
   const type = document.type as string;
@@ -378,8 +411,9 @@ export type Part = 'point' | 'detail';
 export type DocumentFeatureProperties = Style & { key: string; group: Group };
 
 /** The key of the feature of a part of a document, in a group */
+// a document of another site has no document_id: its id there (partner-outings-service.ts)
 export const featureKey = (group: Group | Diff, document: C2cDocument, part: Part) =>
-  `${group}:${document.type}:${document.document_id}:${part}`;
+  `${group}:${document.type}:${isOtherSite(document) ? document.id : document.document_id}:${part}`;
 
 export type DocumentFeature = {
   key: string;
@@ -421,18 +455,22 @@ export function documentFeatures(document: C2cDocument | null, group: Group, dif
 /**
  * How a feature is drawn, and its label when highlighted. Monochrome: the waypoints all in the colour of the site, not
  * in the one of their category. The waypoints of the "Waypoints" overlay (group nearby): always in the colour of their
- * category, as on /map
+ * category, as on /map. Source dots: the outings of c2c as the dots of the other sites (the map of /metaskirando)
  */
 export function featureStyle(
   { document, part, geometry, diff, group }: DocumentFeature,
   title: string,
   highlight: boolean,
-  { monochrome = false }: { monochrome?: boolean } = {}
+  { monochrome = false, sourceDots = false }: { monochrome?: boolean; sourceDots?: boolean } = {}
 ): { style: Style | null; label?: Label } {
   if (diff) {
     return { style: diffStyle(diff === 'old') };
   }
   const properties = document.properties as FeatureProperties | null | undefined;
+  // the outings of another site, and with `sourceDots` (the map of /metaskirando) those of c2c too: a dot of their source
+  if (isOtherSite(document) || (sourceDots && document.type === 'o')) {
+    return otherSiteStyle(document, part, title, highlight);
+  }
   if (part === 'point') {
     return {
       style: pointStyle(document, highlight, monochrome && group !== 'nearby'),

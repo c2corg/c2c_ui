@@ -640,6 +640,7 @@ import type { EditGeometry } from '@/js/geo/track-edit/track-ops';
 import { positionError } from '@/js/geolocation';
 import { formatDistance } from '@/js/length-format';
 import { opensInNewTab } from '@/js/new-tab';
+import { isOtherSite } from '@/js/partner-sources';
 import { replaceRoute } from '@/js/replace-route';
 import { dayIn, formatTimeOfDay, timeZoneOf } from '@/js/time-zone';
 import { notify, toast } from '@/js/toast';
@@ -710,6 +711,11 @@ const props = defineProps({
   },
   // on: the waypoints all in the colour of the site, not in the one of their category
   monochromeMarkers: {
+    type: Boolean,
+    default: false,
+  },
+  // on: the outings of camptocamp.org as the dots of the other sites, in the colour of their source (/metaskirando)
+  sourceDots: {
     type: Boolean,
     default: false,
   },
@@ -851,6 +857,7 @@ const emit = defineEmits([
   'highlight-document',
   // the id of the GPS file track under the pointer, or null
   'highlight-user-track',
+  // the extent after a move (EPSG:3857, rounded), and whether the user made it
   'move',
   // the routes and outings drawn by the overlays (from DENSITY_TRACKS_MIN_ZOOM), sorted, or none
   'overlay-tracks',
@@ -1156,6 +1163,7 @@ async function renderDocuments() {
     const name = feature.key === stopKey.value ? (feature.document.stoparea_name as string) : title(feature.document);
     const { style, label } = featureStyle(feature, name, highlight, {
       monochrome: props.monochromeMarkers,
+      sourceDots: props.sourceDots,
     });
     if (style) geoJson.push(toGeoJson(feature, style, highlight));
     if (label) labels.push({ label, at: labelAnchor(feature.geometry) });
@@ -1460,8 +1468,10 @@ function recenterOnDocuments() {
   map.fitBounds(extentToLonLat(padded), { duration: 1000, maxZoom: MAX_ZOOM - 1, padding: 0 });
 }
 
+// the extent after a move, and whether the user made it (dragged, zoomed): not the map placing itself on the documents
+let movedByUser = false;
 function emitMoveEvent() {
-  emit('move', rounded(getExtent()));
+  emit('move', rounded(getExtent()), movedByUser);
 }
 
 // in 3D, the top of the box lowered with the tilt: from the top of the screen at the first, to its middle at the second
@@ -1962,6 +1972,11 @@ function openTab(location: RouteLocationRaw) {
 }
 
 function openDocument(document: C2cDocument, newTab: boolean) {
+  // an outing of another site: its page there, in a new tab
+  if (isOtherSite(document)) {
+    if (document.url) window.open(document.url, '_blank', 'noopener');
+    return;
+  }
   const location = documentLocation(document);
   if (newTab || props.openInNewTab) {
     openTab(location);
@@ -2094,7 +2109,9 @@ function onClick(event: MapMouseEvent) {
     } else if (isNavigable(document as C2cDocument)) {
       // Ctrl, Cmd, Shift: another tab, as a link. Otherwise a sheet of what the page answers first, with links to it
       // (on a canvas, a finger can neither open another tab nor ask for the menu of the system)
-      if (!touch && opensInNewTab(event.originalEvent as MouseEvent)) openDocument(document as C2cDocument, true);
+      // an outing of another site has no sheet: its page there
+      if (isOtherSite(document as C2cDocument) || (!touch && opensInNewTab(event.originalEvent as MouseEvent)))
+        openDocument(document as C2cDocument, true);
       else openSheet(document as C2cDocument, (hit?.properties?.key as string | undefined) ?? null, touch);
     }
   } else if (hit?.layer.id === 'protection-fill') {
@@ -3855,6 +3872,7 @@ watch(
 let filterBeforeForce = filterDocumentsWithMap.value && !props.forceFilter;
 watch(filterDocumentsWithMap, () => sendBoundsToUrl());
 watch(() => props.monochromeMarkers, renderDocuments);
+watch(() => props.sourceDots, renderDocuments);
 watch(
   () => props.forceFilter,
   (force) => {
@@ -4047,6 +4065,7 @@ onMounted(() => {
   // moved by the user (a move by code has no original event, the place search and the geolocation say it themselves):
   // the results that come later do not move it back
   created.on('movestart', (event) => {
+    movedByUser = !!event.originalEvent;
     if (event.originalEvent) {
       shownPeak = null;
       fitOnFirstDocuments = false;
