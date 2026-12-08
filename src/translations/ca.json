@@ -82,7 +82,6 @@
     "Add Camptocamp to your home screen: an icon like an app, the whole screen, and your data kept on the phone. On iPhone, Safari clears the data of a site that is not installed after seven days without a visit.": "Afegiu Camptocamp a la pantalla d'inici: una icona com una aplicació, tota la pantalla, i les vostres dades desades al telèfon. A l'iPhone, Safari esborra les dades d'un lloc no instal·lat després de set dies sense cap visita.",
     "Add a copy": "Afegir una còpia",
     "Add a document": "Afegeix un document",
-    "Add a report": "Informa d'una allau",
     "Add a title": "Afegir un títol",
     "Add an avalanche report": "Informa d'una allau",
     "Add here maps not automatically referenced": "Afegiu aquí els mapes no adjuntats automàticament",
@@ -226,7 +225,6 @@
     "Change its title": "Canviar-ne el títol",
     "Change password": "Canvia la contrasenya",
     "Change the title": "Canviar el títol",
-    "Changed page": "Pàgina canviada",
     "Changes sync when the network is back": "Els canvis se sincronitzen quan torna la xarxa",
     "Check again": "Torna a verificar",
     "Check the clouds. Still grey? One more run.": "I els núvols? Encara grisos? Una altra baixada.",
@@ -239,7 +237,6 @@
     "Choose": "Tria",
     "Choose file": "Escolliu un fitxer",
     "Choose the activity and the date before saving.": "Trieu l'activitat i la data abans de desar.",
-    "Clear": "Esborra-ho",
     "Clear the filters": "Esborra els filtres",
     "Click on the map to get weather forecasts": "Feu clic al mapa per obtenir la previsió meteorològica",
     "Climb rate": "Velocitat de pujada",
@@ -424,7 +421,10 @@
     "Domain for sale": "Domini en venda",
     "Domain not found for now": "Domini no trobat de moment",
     "Donate": "Feu un donatiu a l'associació Camptocamp",
-    "Done": "Fet",
+    "Done": {
+      "$$noContext": "Fet",
+      "map-edit": "Fet"
+    },
     "Done on:": "Fet el:",
     "Download": "Descarrega",
     "Download GPX": "Descarrega el GPX",
@@ -437,6 +437,7 @@
     "Drag to move it. Summits too close together or too far apart? Pinch to fit them.": "Arrossegueu per moure-la. Cims massa junts o massa separats? Pessigueu per ajustar-los.",
     "Drag to resize the map, double-click to reset": "Arrossegueu per canviar la mida del mapa, feu doble clic per restablir-la",
     "Draw": {
+      "$$noContext": "Dibuixar",
       "yeti": "Dibuixar"
     },
     "Drawing tips": "Consells de dibuix",
@@ -664,6 +665,7 @@
     "If you know of a line serving this access point, you can indicate it in this": "Si coneixeu una línia que dona servei a aquest punt d'accés, la podeu indicar en aquest",
     "If you see any improvements or missing lines, you can provide feedback via the links provided in": "Si veieu millores o línies que falten, podeu fer-nos arribar els vostres comentaris mitjançant els enllaços indicats a",
     "Ignore year": "Ignora l'any",
+    "Image": "Imatge",
     "Image could not be processed": "La imatge no ha pogut ser processada",
     "Image count": "Nombre d'imatges",
     "Image files not found:": "Fitxers d'imatge no trobats:",
@@ -986,7 +988,6 @@
     "Not a copy": "No és una còpia",
     "Not an image": "No és una imatge",
     "Not available here": "No disponible aquí",
-    "Not available offline:": "No disponible fora de línia:",
     "Not before:": "No abans del:",
     "Not checkable": "No verificable",
     "Not checked yet": "Encara no verificat",
@@ -1238,7 +1239,6 @@
       "API message": "Obligatori"
     },
     "Reset": "Reinicialitza",
-    "Reset geometry": "Reinicia",
     "Reset password": "Restableix la contrasenya",
     "Residual risk >1": "Risc residual > 1.0",
     "Residual risk >1.3": "Risc residual > 1.3",
@@ -1255,7 +1255,6 @@
     "Resume": "Continua",
     "Retry": "Torna-ho a provar",
     "Return trip": "Camí de tornada",
-    "Reviewed (genuine, trusted site)": "Revisat (autèntic, lloc de confiança)",
     "Reviewed genuine": "Revisat com a autèntic",
     "Reviewed taken over": "Revisat com a apropiat",
     "Revoke": "Revoca",
@@ -1359,12 +1358,10 @@
     "Show results": "Mostra els resultats",
     "Show the full content of the listed results, one after the other (to read or print)": "Mostra el contingut complet dels resultats de la llista, l'un darrere l'altre (per llegir o imprimir)",
     "Show the map": "Mostra el mapa",
-    "Showing:": "Es mostra:",
     "Shown in or linked from texts: merge it instead": "Mostrada o enllaçada en textos: fusioneu-la en lloc seu",
     "Shown in or linked from the text of a document: link it instead": "Mostrada o enllaçada al text d'un document: enllaceu-la en lloc seu",
     "Shown in the text of": "Mostrada al text de",
     "Shown in the text of:": "Mostrada al text de:",
-    "Shows the links already settled (said still the right page, or of a trusted site), instead of those waiting for a decision. Unticked, the list also keeps the reviewed links still not followed: dead, failing, for sale, changed, not the right page any more.": "Mostra els enllaços ja resolts (marcats com a encara la bona pàgina, o d'un lloc de confiança), en lloc dels que esperen una decisió. Si es desmarca, la llista també manté els enllaços revisats que encara no són seguits: morts, en error, en venda, canviats, que ja no són la bona pàgina.",
     "Sign in to camptocamp today, it's free": "Registreu-vos a Camptocamp avui, és gratuït",
     "Sign in to publish your outings. They stay saved on this device.": "Inicieu la sessió per publicar les vostres sortides. Continuen desades en aquest dispositiu.",
     "Sign in to see your drafts.": "Inicieu la sessió per veure els vostres esborranys.",
@@ -1650,7 +1647,6 @@
     "Title changed from the image uploader": "Títol canviat des de la càrrega d'imatges",
     "Title changed from the image viewer": "Títol canviat des del visor d'imatges",
     "Title of the book, author, language and date of publication.": "Títol del llibre, autor, llengua i data de publicació.",
-    "Title then:": "Títol aleshores:",
     "Title, activity and characteristics of the picture": "Títol, activitats i característiques de la imatge",
     "Title:": "Títol:",
     "To": "A",
@@ -2575,7 +2571,6 @@
     "novel": {
       "book_types": "novel·la"
     },
-    "now:": "ara:",
     "numbers": "Característiques",
     "of": {
       "1-30 of 200 results": "de"
