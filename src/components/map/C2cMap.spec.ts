@@ -337,7 +337,7 @@ describe('C2cMap', () => {
       expect((map.data['user-tracks'] as FeatureCollection).features[0].properties!.highlighted).toBe(false);
 
       (wrapper.vm as unknown as { fitLonLat(extent: number[]): void }).fitLonLat([6.8, 45.9, 6.81, 45.91]);
-      expect(map.cameras.at(-1)).toEqual({ bounds: [6.8, 45.9, 6.81, 45.91] });
+      expect(map.cameras.at(-1)).toMatchObject({ bounds: [6.8, 45.9, 6.81, 45.91], padding: 40, maxZoom: 15 });
       wrapper.unmount();
     });
 
@@ -1515,6 +1515,21 @@ describe('C2cMap', () => {
       wrapper.unmount();
     });
 
+    it('fits the waypoints of a search on their points, at most at the minimum zoom, with a small margin', async () => {
+      // a point in EPSG:3857, near 6.87 E, 45.9 N
+      vi.spyOn(c2c.waypoint as DocumentService, 'get').mockResolvedValue({
+        data: { geometry: { geom: JSON.stringify({ type: 'Point', coordinates: [765000, 5860000] }) } },
+      } as never);
+      const { wrapper, map } = await mountMap({ documents: [] }, '/outings?w=123');
+      await flushPromises();
+      const [west, south, east, north] = map.cameras.at(-1)!.bounds as number[];
+      // the point itself, not a box around it
+      expect(west).toBeCloseTo(east, 9);
+      expect(south).toBeCloseTo(north, 9);
+      expect(map.cameras.at(-1)).toMatchObject({ padding: 24, maxZoom: 13 });
+      wrapper.unmount();
+    });
+
     it('does not fit the next results, nor results the user moved the map away from', async () => {
       const { wrapper, map } = await mountMap({ documents: [] }, '/outings?r=47805');
       await wrapper.setProps({ documents: [outing] });
@@ -2231,8 +2246,8 @@ describe('C2cMap', () => {
         map.cameras.length = 0;
         resized(700);
         await wait();
-        // the fit sets the center and the zoom only: no pitch, no bearing
-        expect(map.cameras.at(-1)).toEqual({ center: expect.any(Array), zoom: expect.any(Number) });
+        // the fit sets the center and the zoom only: the pitch and the bearing it is given are those kept
+        expect(map.cameras.at(-1)).toMatchObject({ center: expect.any(Array), zoom: expect.any(Number), padding: 50 });
         expect(map.pitch).toBe(60);
         expect(map.bearing).toBe(30);
         wrapper.unmount();
@@ -2244,7 +2259,7 @@ describe('C2cMap', () => {
         map.cameras.length = 0;
         resized(700);
         await wait();
-        expect(map.cameras.at(-1)).toEqual({ center: expect.any(Array), zoom: expect.any(Number) });
+        expect(map.cameras.at(-1)).toMatchObject({ center: expect.any(Array), zoom: expect.any(Number), padding: 24 });
         wrapper.unmount();
       });
 
@@ -2336,7 +2351,7 @@ describe('C2cMap', () => {
       map.cameras.length = 0;
       await (wrapper.vm as unknown as { fitMapToDocuments(): Promise<unknown> }).fitMapToDocuments();
       // the fit moves the center and the zoom only: the tilt is kept
-      expect(map.cameras.at(-1)).toEqual({ center: expect.any(Array), zoom: expect.any(Number) });
+      expect(map.cameras.at(-1)).toMatchObject({ center: expect.any(Array), zoom: expect.any(Number), padding: 50 });
       expect(map.pitch).toBe(60);
       wrapper.unmount();
     });

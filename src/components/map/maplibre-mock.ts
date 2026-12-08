@@ -218,8 +218,17 @@ export class FakeMap {
   zoomOut(_options?: unknown, eventData: Record<string, unknown> = {}) {
     this.fire('movestart', eventData);
   }
-  fitBounds(bounds: Bounds) {
-    this.cameras.push({ bounds });
+  // as MapLibre, the camera of the bounds, with the options given (padding, maxZoom, pitch, bearing)
+  fitBounds(bounds: Bounds, options: Record<string, unknown> = {}) {
+    const { center, zoom } = this.cameraForBounds(bounds);
+    const camera: Record<string, unknown> = {
+      ...options,
+      bounds,
+      center,
+      zoom: Math.min(zoom, (options.maxZoom as number) ?? zoom),
+    };
+    this.cameras.push(camera);
+    if (typeof camera.pitch === 'number') this.pitch = camera.pitch;
   }
   queryRenderedFeatures(_box: unknown, options: { layers: string[] }) {
     this.queried.push(options.layers);
