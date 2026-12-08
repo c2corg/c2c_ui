@@ -21,6 +21,7 @@
     "(north)": "(sever)",
     "(south)": "(jug)",
     ", an association dedicated to improving and sharing knowledge about avalanches.": ", društvo, namenjeno izboljševanju in deljenju znanja o plazovih.",
+    ", where incidents and accidents are shared so that everyone can learn from them.": ", kjer si delimo incidente in nesreče, da se lahko vsi iz njih učimo.",
     "0 °C isotherm": "Izoterma 0 °C",
     "1 or 2 complications (steeper or narrow section...)": "1 ali 2 zapleta (strmejši ali ozek odsek ...)",
     "10 meters minimum while ascending": "Najmanj 10 metrov gor grede",
@@ -72,8 +73,8 @@
     "Add Camptocamp to your home screen: an icon like an app, the whole screen, and your data kept on the phone. On iPhone, Safari clears the data of a site that is not installed after seven days without a visit.": "Dodaj Camptocamp na začetni zaslon: an icon like an app, the whole screen, and your data kept on the phone. On iPhone, Safari clears the data of a site that is not installed after seven days without a visit.",
     "Add a copy": "Dodaj kopijo",
     "Add a document": "Dodaj dokument",
-    "Add a report": "Dodaj poročilo",
     "Add a title": "Dodaj naslov",
+    "Add an avalanche report": "Dodaj poročilo o plazu",
     "Add here maps not automatically referenced": "Tukaj dodajte zemljevide, ki niso samodejno navedeni",
     "Add images": "Dodaj slike",
     "Add more points": "Dodajte več točk",
@@ -209,7 +210,6 @@
     "Choose": "Izberi",
     "Choose file": "Izberite datoteko",
     "Choose the activity and the date before saving.": "Pred shranjevanjem izberi dejavnost in datum.",
-    "Clear": "Briši",
     "Click on the map to get weather forecasts": "Kliknite na zemljevid za pridobitev vremenskih napovedi",
     "Close": {
       "$$noContext": "Zapri",
@@ -380,6 +380,7 @@
     "Drag to move it. Summits too close together or too far apart? Pinch to fit them.": "Povlecite za premikanje. So vrhovi preblizu ali predaleč drug od drugega? S stiskom prstov prilagodite njihov razmik.",
     "Drag to resize the map, double-click to reset": "Povlecite za spremembo velikosti zemljevida, dvokliknite za ponastavitev",
     "Draw": {
+      "$$noContext": "Narišite",
       "yeti": "Narišite"
     },
     "Drawing tips": "Nasveti za risanje",
@@ -575,6 +576,7 @@
     "Import": "Uvoz",
     "Impossible to know whether this outing was published: the connection was lost at the wrong moment. Check on Camptocamp before trying again, so as not to publish it twice.": "Ni mogoče ugotoviti, ali je bil ta vzpon objavljen: povezava je bila prekinjena v neprimernem trenutku. Preden poskusite znova, preverite na Camptocampu, da vzpona ne bi objavili dvakrat.",
     "Improve our understanding of risks": "Izboljšati razumevanje o tveganjih",
+    "In addition to your outing report, you can:": "Poleg poročila o vzponu lahko:",
     "In favourites, saved offline": "Med Priljubljenimi, shranjeno offline",
     "In favourites, saved offline: an old copy, download it again from Favourites": "Med Priljubljenimi, shranjeno offline: stara različica; znova prenesite iz Priljubljenih",
     "In favourites, saved offline: incomplete, download it again from Favourites": "Med Priljubljenimi, shranjeno offline: nepopolno; znova prenesite iz Priljubljenih",
@@ -817,7 +819,6 @@
       "Map controls": "Sever gor"
     },
     "Not available here": "Ni tukaj na voljo",
-    "Not available offline:": "Ni na voljo offline:",
     "Not logged in": "Niste prijavljeni",
     "Not simplified yet": "Ne še poenostavljeno",
     "Note that comments have to be transferred manually in Discourse before merging.": "Komentarje je treba ročno prenesti v Discourse, preden združite dokumente.",
@@ -1034,7 +1035,6 @@
       "API message": "Obvezno"
     },
     "Reset": "Ponastavi",
-    "Reset geometry": "Ponastavi",
     "Reset password": "Ponastavi geslo",
     "Residual risk >1": "Preostalo tveganje >1",
     "Residual risk >1.3": "Preostalo tveganje >1.3",
@@ -1062,6 +1062,7 @@
     "Routes on the map": "Smeri na zemljevidu",
     "Routes to explore": "Smeri, ki jih je treba odkriti",
     "Routes, waypoints, images, articles I created or edited": "Smeri, točke, slike in članki, ki sem jih ustvaril/-a ali uredil/-a",
+    "SERAC database": "bazo podatkov SERAC",
     "SERAC is a worldwide incidents and accidents database aiming at increasing safety in rock climbing and mountain sports.": "SERAC je svetovna baza podatkov o incidentih in nesrečah, katere cilj je povečati varnost pri plezanju in drugih gorskih športih.",
     "SERAC is built upon a kindness mindset. We thank you to improve it": "SERAC je zasnovan v duhu dobrohotnosti in deljenja, hvala da ga izboljšate.",
     "SERAC: accidents and incidents in the mountains": "SERAC: nesreče in incidenti v gorah",
@@ -1135,7 +1136,6 @@
     "Show results": "Prikaži rezultate",
     "Show the full content of the listed results, one after the other (to read or print)": "Prikaži celotno vsebino navedenih rezultatov, enega za drugim (za branje ali tiskanje)",
     "Show the map": "Prikaži zemljevid",
-    "Showing:": "Prikaz:",
     "Sign in to camptocamp today, it's free": "Prijavite se v camptocamp še danes, brezplačno je",
     "Sign in to publish your outings. They stay saved on this device.": "Prijavite se, da objavite svoje vzpone. Ti ostanejo shranjeni v tej napravi.",
     "Sign in to see your drafts.": "Prijavite se za ogled osnutkov.",
@@ -1398,6 +1398,7 @@
     "Warning: This action cannot be undone!": "Pozor: tega dejanja ni mogoče razveljaviti!",
     "Waypoint's main properties": "Glavni podatki o točki",
     "Waypoint's textual description": "Besedilni opis točke",
+    "Waypoints": "Točke",
     "We can't find any results matching your search.": "Ne najdemo rezultatov, ki bi ustrezali vašemu iskanju.",
     "We did not find any public transport stop point in a 5 km foot range from any route access point.": "V dosegu 5 km hoje od katerega koli izhodišča nismo našli nobenega postajališča javnega prevoza.",
     "We sent you an email, please click on the link to reset password.": "Poslali smo vam e-pošto. Kliknite povezavo, ki jo vsebuje, da ponastavite svoje geslo.",
@@ -1999,6 +2000,7 @@
     "impossible": {
       "glacier_ratings": "neprehoden - prehod nemogoč"
     },
+    "in the": "v",
     "including dominant slopes": "vključno s pobočji nad mano",
     "increase_impact": "Elementi, ki so poslabšali posledice dogodka",
     "injury_without_fall": {

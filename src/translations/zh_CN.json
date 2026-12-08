@@ -16,6 +16,7 @@
     "(MRD), you do not have to enter any parameters other than the danger level(s) given by the avalanche bulletin.": "(MRD), 你不需要填写除了雪崩公告给出的危险等级以外的其他任何参数。",
     "(MRE), you can enter the sectors of the compass rose that are reported as critical in the avalanche bulletin.": "(MRE), 您可以输入在雪崩公告中报告为严重的罗盘区域。",
     "(MRP), you can refine the hazard potential, set group size and any precautionary measures being considered.": "(MRP), 您可以细化潜在危险，给出团队规模和任何考虑到的预防措施。",
+    ", where incidents and accidents are shared so that everyone can learn from them.": "，在这里分享事件和事故，以便大家从中吸取教训。",
     "1 or 2 complications (steeper or narrow section...)": "1到2个难点(陡峭或窄的路段...)",
     "10 meters minimum while ascending": "上升时至少10米",
     "10min": {
@@ -82,6 +83,7 @@
     "Activity feed": "活动订阅",
     "Activity trackers": "活动追踪器",
     "Add": "添加",
+    "Add an avalanche report": "添加雪崩报告",
     "Add here maps not automatically referenced": "在此处添加未自动引用的地图",
     "Add images": "添加图片",
     "Add page break before each document": "在每个文档前添加分页符",
@@ -148,7 +150,6 @@
     "Checking...": "检查中...",
     "Child": "子节点",
     "Choose file": "选择文件",
-    "Clear": "清除所有",
     "Close": {
       "$$noContext": "关闭",
       "Map controls": "关闭"
@@ -265,6 +266,7 @@
     "Donate": "捐赠",
     "Download outings": "下载出行记录",
     "Draw": {
+      "$$noContext": "绘制",
       "yeti": "绘制"
     },
     "Drawing tips": "绘制技巧",
@@ -388,6 +390,7 @@
     "Image could not be processed": "无法处理图片",
     "Image count": "图片计数",
     "Improve our understanding of risks": "提高我们对风险的理解",
+    "In addition to your outing report, you can:": "除了出行记录，您还可以：",
     "In progress": "进行中",
     "Incidents and accidents": "事故报告",
     "Include image section": "包含图像部分",
@@ -616,7 +619,6 @@
       "API message": "必需"
     },
     "Reset": "重置",
-    "Reset geometry": "清除修改",
     "Reset password": "重置密码",
     "Residual risk >1": "剩余风险 >1",
     "Residual risk >1.3": "剩余风险 >1.3",
@@ -629,6 +631,7 @@
     "Rotate image left": "向左旋转图像",
     "Rotate image right": "向右旋转图像",
     "Route": "路线",
+    "SERAC database": "SERAC 数据库",
     "SERAC is a worldwide incidents and accidents database aiming at increasing safety in rock climbing and mountain sports.": "SERAC是一个全球性的事件和事故数据库，旨在提高攀岩和山地运动的安全性。",
     "SERAC is built upon a kindness mindset. We thank you to improve it": "SERAC是好心建立的，我们感谢您对它进行改进",
     "Save": "保存",
@@ -769,6 +772,7 @@
     "Warning: This action cannot be undone!": "警告：此操作无法撤消！",
     "Waypoint's main properties": "路点的主要特征",
     "Waypoint's textual description": "路点的文字描述",
+    "Waypoints": "路点",
     "We sent you an email, please click on the link to reset password.": "我们给您发送了一封电子邮件，请单击链接以重置密码。",
     "Weather & conditions": "天气和条件",
     "Weather forecast (meteoblue)": "天气预报 (meteoblue)",
@@ -1327,6 +1331,7 @@
     "impossible": {
       "glacier_ratings": "不可能通过"
     },
+    "in the": "到",
     "including dominant slopes": "包括主要坡道",
     "increase_impact": "加重事件后果的因素",
     "injury_without_fall": {

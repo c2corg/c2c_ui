@@ -5,7 +5,7 @@
 //     const { fakeEdition } = await import('./edition-test-utils');
 //     return { ...(await importOriginal()), useDocumentEdition: fakeEdition.use };
 //   });
-import { shallowMount } from '@vue/test-utils';
+import { RouterLinkStub, shallowMount } from '@vue/test-utils';
 import { vi } from 'vitest';
 import { computed, defineComponent, h, reactive, ref, type Component } from 'vue';
 
@@ -71,7 +71,7 @@ export function mountEdition(view: Component, documentType: string, errors: unkn
 
   const wrapper = shallowMount(view, {
     global: {
-      stubs: { MapInputRow, EditionContainer, FormField },
+      stubs: { MapInputRow, EditionContainer, FormField, RouterLink: RouterLinkStub },
       renderStubDefaultSlot: true,
       directives: { translate: {} },
       config: {

@@ -25,6 +25,10 @@
   --map-inset-top: 0px;
   --map-inset-bottom: 0px;
 
+  /* the width of the search of a place, at the top left: it shrinks on a narrow map, the bar of the geometry editor
+     (MapEditToolbar.vue) is on its right */
+  --map-search-width: clamp(7em, 30%, 14em);
+
   &.ol-touch {
     --map-button-scale: 1.14;
 
