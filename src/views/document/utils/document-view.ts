@@ -17,6 +17,7 @@ import { documentPathPrefix } from '@/js/document-paths';
 import bus from '@/js/event-bus';
 import { getImageUrl, type Image } from '@/js/image-urls';
 import { replaceRoute } from '@/js/replace-route';
+import { loadSanitizer } from '@/js/sanitizer';
 import utils from '@/js/utils';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
@@ -131,8 +132,10 @@ export function useDocumentView<D extends C2cDocument = C2cDocument>(props: { dr
 
   function scrollToHash() {
     if (route.hash) {
-      // we'll have to wait for DOM update
-      nextTick(() => {
+      // we'll have to wait for DOM update, and for the texts: Markdown.vue shows them once DOMPurify is loaded
+      // (sanitizer.ts), and was waiting for it before this
+      void nextTick(async () => {
+        await loadSanitizer().catch(() => undefined);
         const el = window.document.querySelector(route.hash);
 
         if (el) {
