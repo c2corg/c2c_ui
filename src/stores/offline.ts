@@ -7,6 +7,7 @@ import { computed, ref } from 'vue';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import config from '@/js/config';
+import { preloadView } from '@/js/view-translations';
 import { forgetSyncedUsers, syncedUsers } from '@/pwa/favourites-cache';
 import { imageUrlsOf, offlineImageUrlsOf, offlineTilesOf, tileUrlsOf } from '@/pwa/offline-assets';
 import * as idb from '@/pwa/offline-store';
@@ -50,7 +51,8 @@ async function loadPagesOf(type: string) {
   await Promise.all([
     import('@/components/map/C2cMap.vue'),
     import('@/components/image-viewer/ImageViewer.vue'),
-    ...views.map((view) => view()),
+    // with their dictionaries
+    ...views.map(preloadView),
   ]);
 }
 

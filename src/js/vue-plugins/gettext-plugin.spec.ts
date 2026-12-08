@@ -299,6 +299,33 @@ describe('$language / $gettext', () => {
     window.removeEventListener('vite:preloadError', preloadError);
   });
 
+  it('keeps the last language chosen when an earlier choice finishes loading after it', async () => {
+    const { globals, $language, settle } = await installLanguage();
+    $language.firstLoad();
+    await settle();
+    await $language.loadView('test/View');
+    // German is slow to come: held until released
+    const held: (() => void)[] = [];
+    let released = false;
+    const served = fetch.getMockImplementation()!;
+    fetch.mockImplementation((url: string) =>
+      url.includes('-de') && !released ? new Promise((resolve) => held.push(() => resolve(served(url)))) : served(url)
+    );
+
+    $language.setCurrent('de');
+    await vi.waitFor(() => expect(held).toHaveLength(1));
+    $language.setCurrent('fr');
+    released = true;
+    held.forEach((release) => release());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    // German was loaded meanwhile, with its view
+    expect(fetch.mock.calls.map(([url]) => url)).toContain('/assets/translations-de-test-View.json');
+    expect($language.current).toBe('fr');
+    expect(globals.$gettext('Save')).toBe('Enregistrer');
+    expect(storedLanguage()).toBe('fr');
+  });
+
   it('uses the IANA subtag for the page language', async () => {
     const { $language, settle } = await installLanguage();
 

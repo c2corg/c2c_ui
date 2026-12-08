@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const loadView = vi.fn<(view: string) => Promise<void>>();
 vi.mock('@/stores/language', () => ({ useLanguageStore: () => ({ loadView }) }));
 
-const { translatedView } = await import('./view-translations');
+const { preloadView, translatedView } = await import('./view-translations');
 
 const component = { name: 'RouteView' };
 
@@ -57,5 +57,18 @@ describe('translatedView', () => {
     await expect(translatedView('document/RouteView', () => Promise.reject(new Error('chunk')))()).rejects.toThrow(
       'chunk'
     );
+  });
+
+  it('preloads a view with its dictionary, failing as it fails, without a wait limit', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    loadView.mockRejectedValue(new Error('Translations: answered 404'));
+    const view = translatedView('document/RouteView', () => Promise.resolve(component));
+
+    await expect(preloadView(view)).rejects.toThrow('404');
+
+    loadView.mockResolvedValue();
+    await expect(preloadView(view)).resolves.toEqual([component, undefined]);
+    // a view without a dictionary
+    await expect(preloadView(() => Promise.resolve(component))).resolves.toEqual([component, undefined]);
   });
 });

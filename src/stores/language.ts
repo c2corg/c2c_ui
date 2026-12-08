@@ -135,7 +135,12 @@ export const useLanguageStore = defineStore('language', () => {
     );
   }
 
+  // the language switches started: one finishing after a later one doesn't apply
+  let switches = 0;
+
   function setCurrent(lang: string) {
+    const switchNumber = ++switches;
+
     // save in locale storage
     preferences.set('current', lang);
 
@@ -148,6 +153,9 @@ export const useLanguageStore = defineStore('language', () => {
       .then(() => Promise.allSettled([...shownViews].map((view) => loadView(view, lang))))
       .then(
         () => {
+          if (switchNumber !== switches) {
+            return;
+          }
           current.value = lang;
           document.documentElement.setAttribute('lang', getIANALanguageSubtag(lang));
           // a view shown meanwhile, loaded in the former language
