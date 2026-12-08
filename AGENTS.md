@@ -18,8 +18,9 @@ The Vue.js frontend of camptocamp.org: Vue 3, Vue Router, Pinia, Bulma (CSS), Ty
   a named slot per placeholder. Never build a sentence by concatenating translated fragments.
 - `npm run messages:extract` writes `src/translations/c2corg_ui-client.pot`: never commit it, CI pushes it to Transifex.
 - Translations only written in `<lang>.json` are erased by the next Transifex sync: see the `i18n-translate` skill.
-- The build makes each `<lang>.json` a dictionary keyed by message hashes, outside the JS bundles: `index.html` requests
-  the visitor's one with the app (`tools/vite-plugin-translations.ts`, `src/js/translations.ts`).
+- The build splits each `<lang>.json` into dictionaries keyed by message hashes, outside the JS bundles: a core one,
+  which `index.html` requests with the app, and one per view, requested with its page. Wrap a new lazy view of the router
+  in `translatedView()` (`tools/vite-plugin-translations.ts`, `src/js/translations.ts`, `src/js/view-translations.ts`).
 
 ## Commands
 

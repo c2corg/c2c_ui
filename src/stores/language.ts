@@ -1,9 +1,10 @@
-// The language of the UI: the current one, kept in the local storage of the browser, and its translations (one
-// dictionary per language, a JSON file of the build: src/js/translations.ts)
+// The language of the UI: the current one, kept in the local storage of the browser, and its translations (per
+// language, a core dictionary and the dictionaries of the views shown: src/js/translations.ts)
 import { defineStore } from 'pinia';
 import { computed, markRaw, reactive, watch } from 'vue';
 
 import {
+  type CoreDictionary,
   DEFAULT_LANG,
   type Dictionary,
   interpolate,
@@ -38,10 +39,22 @@ function cleanMessageId(msgid: string): string {
   );
 }
 
-// the dictionary of a language: the request index.html started for the language of the page, else a new one. A
-// dictionary missing from the server is one of a former build, after a deploy: the page reloads
+// a dictionary of the build. One missing from the server is one of a former build, after a deploy: the page reloads
 // (reload-on-stale-chunk.ts)
-function fetchDictionary(lang: string): Promise<Dictionary> {
+function fetchJson<T>(url: string): Promise<T> {
+  return fetch(url).then((response) => {
+    if (!response.ok) {
+      if (response.status === 404) {
+        window.dispatchEvent(new Event('vite:preloadError'));
+      }
+      throw new Error(`Translations: ${url} answered ${response.status}`);
+    }
+    return response.json() as Promise<T>;
+  });
+}
+
+// the core dictionary of a language: the request index.html started for the language of the page, else a new one
+function fetchCore(lang: string): Promise<CoreDictionary> {
   const page = window.c2cTranslations;
   const first = page?.first;
   if (first?.lang === lang) {
@@ -59,15 +72,7 @@ function fetchDictionary(lang: string): Promise<Dictionary> {
   if (!url) {
     return Promise.reject(new Error(`Unsupported language: ${lang}`));
   }
-  return fetch(url).then((response) => {
-    if (!response.ok) {
-      if (response.status === 404) {
-        window.dispatchEvent(new Event('vite:preloadError'));
-      }
-      throw new Error(`Translations: ${url} answered ${response.status}`);
-    }
-    return response.json() as Promise<Dictionary>;
-  });
+  return fetchJson<CoreDictionary>(url);
 }
 
 export const useLanguageStore = defineStore('language', () => {
@@ -89,9 +94,12 @@ export const useLanguageStore = defineStore('language', () => {
     },
   });
 
-  // the dictionaries loaded, and the requests of the ones being loaded
+  // per language, the messages loaded (its core and view dictionaries, merged), and the requests of its core and views
   const translations: Partial<Record<string, Dictionary>> = markRaw({});
-  const requests: Partial<Record<string, Promise<Dictionary>>> = {};
+  const cores: Partial<Record<string, Promise<CoreDictionary>>> = {};
+  const views: Partial<Record<string, Record<string, Promise<void>>>> = {};
+  // the views shown since the page was loaded: their dictionaries are loaded with a new language
+  const shownViews = new Set<string>();
 
   const availableUI: Record<string, string> = {
     fr: 'Français',
@@ -135,42 +143,78 @@ export const useLanguageStore = defineStore('language', () => {
     );
   }
 
+  // the language switches started: one finishing after a later one doesn't apply
+  let switches = 0;
+
   function setCurrent(lang: string) {
+    const switchNumber = ++switches;
+
     // save in locale storage
     preferences.set('current', lang);
 
     // if user is logged, we need to save in db his preference
     useUserStore().saveLangPreference(lang);
 
-    // the language changes once its translations are there
-    loadDictionary(lang).then(
-      () => {
-        current.value = lang;
-        document.documentElement.setAttribute('lang', getIANALanguageSubtag(lang));
-      },
-      (error: unknown) => {
-        console.error(error);
-      }
-    );
+    // the language changes once its translations are there: its core, and the dictionaries of the views shown (one
+    // failing: its messages are shown untranslated)
+    loadDictionary(lang)
+      .then(() => Promise.allSettled([...shownViews].map((view) => loadView(view, lang))))
+      .then(
+        () => {
+          if (switchNumber !== switches) {
+            return;
+          }
+          current.value = lang;
+          document.documentElement.setAttribute('lang', getIANALanguageSubtag(lang));
+          // a view shown meanwhile, loaded in the former language
+          shownViews.forEach((view) => void loadView(view).catch((error: unknown) => console.error(error)));
+        },
+        (error: unknown) => {
+          console.error(error);
+        }
+      );
   }
 
-  function loadDictionary(lang: string): Promise<Dictionary> {
-    if (translations[lang] !== undefined) {
-      return Promise.resolve(translations[lang]);
-    }
-    requests[lang] ??= fetchDictionary(lang).then(
-      (dictionary) => {
-        translations[lang] = dictionary;
+  // the core dictionary of a language
+  function loadDictionary(lang: string): Promise<CoreDictionary> {
+    cores[lang] ??= fetchCore(lang).then(
+      (core) => {
+        translations[lang] = { ...core.messages, ...translations[lang] };
         state.loaded++;
-        return dictionary;
+        return core;
       },
       (error: unknown) => {
         // asked again, it is requested again
-        delete requests[lang];
+        delete cores[lang];
         throw error;
       }
     );
-    return requests[lang];
+    return cores[lang];
+  }
+
+  // the dictionary of a view (src/js/view-translations.ts), in the current language unless another is given: after
+  // the core, which has its url (none: the view has no messages of its own, or the dev server serves all as the core)
+  function loadView(view: string, lang = current.value): Promise<void> {
+    shownViews.add(view);
+    const loaded = (views[lang] ??= {});
+    loaded[view] ??= loadDictionary(lang)
+      .then((core) => {
+        const url = core.views[view];
+        return url ? fetchJson<Dictionary>(url) : undefined;
+      })
+      .then(
+        (dictionary) => {
+          if (dictionary) {
+            Object.assign((translations[lang] ??= {}), dictionary);
+            state.loaded++;
+          }
+        },
+        (error: unknown) => {
+          delete loaded[view];
+          throw error;
+        }
+      );
+    return loaded[view];
   }
 
   // quotes and backslashes are escaped in the messages of v-translate elements (cleanMessageId) and in translations
@@ -284,6 +328,7 @@ export const useLanguageStore = defineStore('language', () => {
     current,
     firstLoad,
     setCurrent,
+    loadView,
     gettext,
     ngettext,
     getIANALanguageSubtag,

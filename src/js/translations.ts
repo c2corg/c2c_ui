@@ -1,5 +1,7 @@
-// The translations of the UI as the browser receives them: one dictionary per language, a JSON file of the build
-// requested when the language is used (never in the JavaScript bundles). The source files, src/translations/<lang>.json
+// The translations of the UI as the browser receives them: JSON files of the build requested when the language is used
+// (never in the JavaScript bundles). Per language, a core dictionary, the messages of the code every page runs, and a
+// dictionary per view (src/views) with the messages only its page uses, requested with the page
+// (src/js/view-translations.ts). The source files, src/translations/<lang>.json
 // (synced from Transifex), are keyed by message: about 40% of their size. A dictionary is keyed by a short hash of the
 // message and its context instead, written by the translations plugin (tools/vite-plugin-translations.ts) and computed
 // again by $gettext. Used by the app and by the build: no DOM here.
@@ -23,11 +25,18 @@ export type Dictionary = Record<string, Translation>;
 // the values of the %{placeholders} of a message
 export type MessageParams = Record<string, string | number>;
 
-// what index.html gives the app (window.c2cTranslations): the url of each dictionary, and the request it already
+// the core dictionary of a language: its messages, and the url of the dictionary of each view (by viewId()) that has
+// messages of its own
+export interface CoreDictionary {
+  messages: Dictionary;
+  views: Record<string, string>;
+}
+
+// what index.html gives the app (window.c2cTranslations): the url of each core dictionary, and the request it already
 // started for the language of the page, so that it downloads with the app and not after it
 export interface PageTranslations {
   urls: Record<string, string>;
-  first?: { lang: string; dictionary: Promise<Dictionary> };
+  first?: { lang: string; dictionary: Promise<CoreDictionary> };
 }
 
 declare global {
