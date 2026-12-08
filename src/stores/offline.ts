@@ -7,6 +7,7 @@ import { computed, ref } from 'vue';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import config from '@/js/config';
+import { preloadView } from '@/js/view-translations';
 import { forgetSyncedUsers, syncedUsers } from '@/pwa/favourites-cache';
 import * as idb from '@/pwa/offline-store';
 import {
@@ -42,13 +43,15 @@ async function loadPagesOf(type: string) {
     .getRoutes()
     // and the outing form: the outing of a topo is written in the mountains
     .filter((route) => [type, 'offline', 'outing-add'].includes(String(route.name)))
+    // their loaders, or the views themselves once loaded
     .map((route) => route.components?.default)
-    .filter((view): view is () => Promise<unknown> => typeof view === 'function');
+    .filter((view) => view !== undefined);
   // the map of the pages and of the outing form (MapLibre), and the viewer the images open in
   await Promise.all([
     import('@/components/map/C2cMap.vue'),
     import('@/components/image-viewer/ImageViewer.vue'),
-    ...views.map((view) => view()),
+    // with their dictionaries
+    ...views.map(preloadView),
   ]);
 }
 

@@ -310,8 +310,12 @@ export default defineConfig({
     }),
     htmlConfig(),
     devProdApiProxy(),
-    // the translations: a JSON file per language, requested by index.html (tools/vite-plugin-translations.ts)
-    translations(fileURLToPath(new URL('./src/translations', import.meta.url))),
+    // the translations: per language, a core dictionary requested by index.html, and one per view requested with its
+    // page (tools/vite-plugin-translations.ts)
+    translations(
+      fileURLToPath(new URL('./src/translations', import.meta.url)),
+      fileURLToPath(new URL('./src', import.meta.url))
+    ),
     // Only the syntax target of the browsers of .browserslistrc (build.target): no legacy bundle, and no core-js
     // polyfills. Picked by the names of the methods called, they were nearly all for calls the targets support or
     // never make (every .map() of an array brought the iterator helpers): 20 KiB (Brotli) of startup JS, for no
