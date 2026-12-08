@@ -7,9 +7,9 @@ import { c2cOuting, partnerOuting } from './fixtures';
 
 import type { PartnerOuting } from '@/js/apis/partner-outings-service';
 
-const mountRow = (outing: PartnerOuting) =>
+const mountRow = (outing: PartnerOuting, showConditions = false) =>
   shallowMount(PartnerOutingRow, {
-    props: { outing },
+    props: { outing, showConditions },
     global: {
       config: { globalProperties: { $gettext: (text: string) => text } as never },
       stubs: { RouterLink: RouterLinkStub, SourceBadge },
@@ -148,5 +148,54 @@ describe('PartnerOutingRow, new and approximate', () => {
         .exists()
     ).toBe(false);
     expect(mountRow(partnerOuting()).find('[data-test="approximate"]').exists()).toBe(false);
+  });
+
+  describe('conditions', () => {
+    it('shows nothing more by default', () => {
+      const wrapper = mountRow(c2cOuting({ conditions: 'Powder' }));
+      expect(wrapper.find('[data-test="conditions"]').exists()).toBe(false);
+      expect(wrapper.classes()).not.toContain('has-conditions');
+    });
+
+    it('shows the conditions of a c2c outing under its line, as markdown', () => {
+      const wrapper = mountRow(c2cOuting({ conditions: 'Good **powder**' }), true);
+      const conditions = wrapper.find('[data-test="conditions"]');
+      expect(conditions.find('strong').text()).toBe('powder');
+      expect(conditions.text()).toBe('Good powder');
+      expect(wrapper.classes()).toContain('has-conditions');
+    });
+
+    it('shows nothing for an outing without conditions, nor for an outing of another site', () => {
+      for (const outing of [c2cOuting(), c2cOuting({ conditions: ' ' }), partnerOuting({ conditions: 'Powder' })]) {
+        const wrapper = mountRow(outing, true);
+        expect(wrapper.find('[data-test="conditions"]').exists()).toBe(false);
+        expect(wrapper.classes()).not.toContain('has-conditions');
+      }
+    });
+
+    it('unfolds them on a click or from the keyboard, with a link to the outing when the API cut them', async () => {
+      const wrapper = mountRow(c2cOuting({ conditions: 'Powder on the …' }), true);
+      const conditions = wrapper.find('[data-test="conditions"]');
+      expect(conditions.classes()).not.toContain('is-unfolded');
+      expect(conditions.attributes('aria-expanded')).toBe('false');
+      expect(wrapper.find('[data-test="conditions-more"]').exists()).toBe(false);
+
+      await conditions.trigger('click');
+      expect(conditions.classes()).toContain('is-unfolded');
+      expect(conditions.attributes('aria-expanded')).toBe('true');
+      const more = wrapper.findAllComponents(RouterLinkStub).find((link) => link.text() === '…')!;
+      expect(more.props('to')).toEqual({ name: 'outing', params: { id: 77 } });
+
+      await conditions.trigger('keydown', { key: 'Enter' });
+      expect(conditions.classes()).not.toContain('is-unfolded');
+      await conditions.trigger('keydown', { key: ' ' });
+      expect(conditions.classes()).toContain('is-unfolded');
+    });
+
+    it('has no link to the outing when the conditions are whole', async () => {
+      const wrapper = mountRow(c2cOuting({ conditions: 'Powder' }), true);
+      await wrapper.find('[data-test="conditions"]').trigger('click');
+      expect(wrapper.find('[data-test="conditions-more"]').exists()).toBe(false);
+    });
   });
 });

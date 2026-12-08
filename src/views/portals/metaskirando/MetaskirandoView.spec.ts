@@ -52,8 +52,8 @@ const mountView = () => {
         RouterLink: { template: '<a class="router-link"><slot /></a>' },
         SourceBadge: { props: ['source'], template: '<span>{{ source }}</span>' },
         PartnerOutingRow: {
-          props: ['outing', 'isNew'],
-          template: '<div class="row" :class="{ new: isNew }">{{ outing.id }}</div>',
+          props: ['outing', 'isNew', 'showConditions'],
+          template: '<div class="row" :class="{ new: isNew, conditions: showConditions }">{{ outing.id }}</div>',
         },
         PartnerOutingsMap: {
           name: 'PartnerOutingsMap',
@@ -336,6 +336,49 @@ describe('MetaskirandoView', () => {
       mountView();
       await flushPromises();
       expect(getAll.mock.calls[0][0]).toMatchObject({ bbox: [1, 2, 3, 4], steep: true });
+    });
+  });
+
+  describe('conditions', () => {
+    const withConditions = () => answer([c2cOuting({ conditions: 'Powder' }), partnerOuting()]);
+    const shown = (wrapper: ReturnType<typeof mountView>) =>
+      wrapper.findAll('.row').filter((row) => row.classes('conditions')).length;
+
+    it('has no switch when no outing of c2c has conditions', async () => {
+      window.localStorage.setItem('metaskirando.conditions', 'true');
+      getAll.mockResolvedValue(answer([c2cOuting({ conditions: ' ' }), partnerOuting({ conditions: 'Powder' })]));
+      const wrapper = mountView();
+      await flushPromises();
+      expect(wrapper.find('[data-test="show-conditions"]').exists()).toBe(false);
+      expect(shown(wrapper)).toBe(0);
+    });
+
+    it('has a switch, off by default, that shows the conditions and is remembered, without a request', async () => {
+      getAll.mockResolvedValue(withConditions());
+      const wrapper = mountView();
+      await flushPromises();
+      const toggle = wrapper.find('[data-test="show-conditions"]');
+      expect((toggle.element as HTMLInputElement).checked).toBe(false);
+      expect(shown(wrapper)).toBe(0);
+
+      await toggle.setValue(true);
+      expect(shown(wrapper)).toBe(2);
+      expect(window.localStorage.getItem('metaskirando.conditions')).toBe('true');
+      expect(getAll).toHaveBeenCalledTimes(1);
+      expect(replace).not.toHaveBeenCalled();
+
+      await toggle.setValue(false);
+      expect(shown(wrapper)).toBe(0);
+      expect(window.localStorage.getItem('metaskirando.conditions')).toBeNull();
+    });
+
+    it('reads the choice from the browser', async () => {
+      window.localStorage.setItem('metaskirando.conditions', 'true');
+      getAll.mockResolvedValue(withConditions());
+      const wrapper = mountView();
+      await flushPromises();
+      expect((wrapper.find('[data-test="show-conditions"]').element as HTMLInputElement).checked).toBe(true);
+      expect(shown(wrapper)).toBe(2);
     });
   });
 

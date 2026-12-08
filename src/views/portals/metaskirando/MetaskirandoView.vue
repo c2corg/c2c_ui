@@ -69,6 +69,20 @@
               {{ $gettext('Steep') }}
             </label>
           </span>
+          <!-- only when an outing of c2c loaded has conditions -->
+          <span v-if="hasConditions" class="conditions-filter">
+            <input
+              id="partner-outings-conditions"
+              class="switch is-rounded is-info is-small"
+              type="checkbox"
+              data-test="show-conditions"
+              :checked="showConditions"
+              @change="setShowConditions(($event.target as HTMLInputElement).checked)"
+            />
+            <label for="partner-outings-conditions">
+              {{ $filters.uppercaseFirstLetter($gettext('conditions')) }}
+            </label>
+          </span>
           <input
             class="input is-small text-filter"
             type="search"
@@ -135,6 +149,7 @@
                 :key="outing.id"
                 :outing="outing"
                 :is-new="store.newIds.includes(outing.id)"
+                :show-conditions="hasConditions && showConditions"
                 :data-outing-id="outing.id"
                 :class="{ 'is-highlighted': outing.id === highlightedId }"
                 @mouseenter="highlightedId = outing.id"
@@ -201,7 +216,13 @@ import PartnerOutingsMap from './PartnerOutingsMap.vue';
 import SourceBadge from './SourceBadge.vue';
 import { grantedPosition } from './browser-position';
 import { loadDefaultAreas } from './default-areas';
-import { readDefaultAreaIds, writeDefaultAreaIds } from './metaskirando-storage';
+import {
+  readDefaultAreaIds,
+  readShowConditions,
+  writeDefaultAreaIds,
+  writeShowConditions,
+} from './metaskirando-storage';
+import { outingConditions } from './outing-conditions';
 import { markersOf } from './partner-outings-map';
 
 import { MAP_URL_KEYS, VIEW_URL_KEY } from '@/components/map/map-url-keys';
@@ -372,6 +393,15 @@ function toggleSource(source: string) {
   store.toggleSource(source);
   writeQuery();
   return reload();
+}
+
+// the conditions of the outings of c2c, under their line: the switch only when one of those loaded has some, off by
+// default, the choice kept in the browser (no request: the API gives them with the outings)
+const hasConditions = computed(() => store.visibleItems.some((outing) => outingConditions(outing) !== null));
+const showConditions = ref(readShowConditions());
+function setShowConditions(shown: boolean) {
+  showConditions.value = shown;
+  writeShowConditions(shown);
 }
 
 function setSteep(value: boolean) {

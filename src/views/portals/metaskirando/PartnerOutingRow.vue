@@ -1,6 +1,6 @@
 <template>
   <!-- the row: its link takes the whole row but the GPX link, a sibling of it (a link cannot hold another) -->
-  <div class="partner-outing-row is-flex has-hover-background">
+  <div class="partner-outing-row is-flex has-hover-background" :class="{ 'has-conditions': conditions }">
     <component
       :is="isPartner ? 'a' : 'router-link'"
       v-bind="linkProps"
@@ -46,17 +46,44 @@
       <fa-icon icon="download" />
       GPX
     </a>
+    <!-- the conditions of an outing of c2c, under its line: clamped to 2 lines, unfolded by a click -->
+    <div
+      v-if="conditions"
+      class="outing-conditions"
+      :class="{ 'is-unfolded': unfolded }"
+      role="button"
+      tabindex="0"
+      :aria-expanded="unfolded"
+      data-test="conditions"
+      @click="unfolded = !unfolded"
+      @keydown.enter.self.prevent="unfolded = !unfolded"
+      @keydown.space.self.prevent="unfolded = !unfolded"
+    >
+      <div class="outing-conditions-text">
+        <span v-html="renderInlineMarkdown(conditions.text)" />
+        <router-link
+          v-if="unfolded && conditions.truncated"
+          :to="{ name: 'outing', params: { id: outing.document_id } }"
+          class="outing-conditions-more"
+          data-test="conditions-more"
+          @click.stop
+          >…</router-link
+        >
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, type PropType } from 'vue';
+import { computed, type PropType, ref } from 'vue';
 
 import SourceBadge from './SourceBadge.vue';
+import { outingConditions } from './outing-conditions';
 import { isApproximate } from './partner-outings-map';
 
 import type { PartnerOuting } from '@/js/apis/partner-outings-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { renderInlineMarkdown } from '@/js/inline-markdown';
 
 const props = defineProps({
   outing: {
@@ -68,9 +95,17 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  // the conditions of the outings of c2c under their line, when they have some
+  showConditions: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 const { $gettext } = useGlobalProperties();
+
+const conditions = computed(() => (props.showConditions ? outingConditions(props.outing) : null));
+const unfolded = ref(false);
 
 // the outings of c2c stay in the site, the others open the page of the partner site in a new tab
 const isPartner = computed(() => props.outing.source !== 'c2c' && !!props.outing.url);
@@ -185,5 +220,44 @@ const credit = computed(() => {
 .track-icon,
 .external-icon {
   color: var(--c2c-grey-light);
+}
+
+/* the conditions on a line of their own: the link shrinks before the GPX link goes to the next line */
+.partner-outing-row.has-conditions {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+.has-conditions .partner-outing-link {
+  flex-basis: 0;
+}
+
+.outing-conditions {
+  flex-basis: 100%;
+  margin: 0 0 0.4rem 0.75rem;
+  padding: 0.3rem 0.6rem;
+  border-left: 3px solid var(--c2c-secondary);
+  background: rgba(255, 153, 51, 0.08);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.outing-conditions-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.is-unfolded .outing-conditions-text {
+  display: block;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+}
+
+.outing-conditions-more {
+  margin-left: 0.25em;
+  font-weight: bold;
 }
 </style>

@@ -5,6 +5,7 @@ import { toId } from './text-filter';
 
 const AREAS_KEY = 'metaskirando.areas';
 const VISITS_KEY = 'metaskirando.visits';
+const CONDITIONS_KEY = 'metaskirando.conditions';
 
 function read(key: string): unknown {
   try {
@@ -43,6 +44,19 @@ export function writeDefaultAreaIds(ids: number[]) {
     write(AREAS_KEY, ids);
   } else {
     remove(AREAS_KEY);
+  }
+}
+
+/** Whether the conditions of the c2c outings are shown: not by default */
+export function readShowConditions(): boolean {
+  return read(CONDITIONS_KEY) === true;
+}
+
+export function writeShowConditions(shown: boolean) {
+  if (shown) {
+    write(CONDITIONS_KEY, true);
+  } else {
+    remove(CONDITIONS_KEY);
   }
 }
 

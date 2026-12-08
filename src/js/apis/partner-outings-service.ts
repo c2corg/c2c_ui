@@ -59,6 +59,8 @@ export type PartnerOuting = {
   geometry: { geom: string; quality: string } | null;
   areas: { document_id: number; area_type: string; title: string }[];
   credit: { site: string; site_url: string };
+  // the outings of c2c only: their conditions (markdown), cut to 500 characters by the API with "…", null when none
+  conditions?: string | null;
   // a public GPX file of the track (gulliver.it gives some); absent from the answers of an API that predates it
   gpx_url?: string | null;
   // the API stores a track of the outing: GET /partner-outings/{id}/track; absent from an API that predates it
