@@ -1,6 +1,6 @@
 ---
 name: i18n-translate
-description: Find the UI messages without translation for a language, recover lost translations from git, translate the rest, then push them to Transifex and src/translations/<lang>.json so the next Transifex sync does not erase them. Use when translations were erased by an "Update translations from transifex" PR, when new messages need translations, or when asked to fill/push missing translations.
+description: Find the UI messages without translation for a language, recover lost translations from git, translate the rest, then push them to Transifex, whose sync brings them back into src/translations/<lang>.json (never committed by hand). Use when translations were erased by an "Update translations from transifex" PR, when new messages need translations, or when asked to fill/push missing translations.
 ---
 
 # Missing translations → Transifex
@@ -46,14 +46,15 @@ In the worklist, each entry with an empty `translation` needs one; set `origin` 
 - Keep HTML entities such as `&quot;` as they are. Never change `msgid` or `msgctxt`.
 - Show the user the new translations (not the recovered ones) before going further.
 
-## 4. Write them into the repository
+## 4. Check them in the app (optional)
 
 ```sh
 node tools/i18n.ts apply /tmp/c2c-i18n/worklist-<lang>.json
 ```
 
 `git diff src/translations/<lang>.json` must only add entries (same format as the sync: sorted keys, contexts
-nested under the message, translations identical to the message dropped).
+nested under the message, translations identical to the message dropped). To try them locally only: never commit
+them (see step 6), and restore the files afterwards (`git checkout src/translations`).
 
 ## 5. Push them to Transifex
 
@@ -70,7 +71,7 @@ the file only holds messages untranslated on Transifex.
 
 Check `transifex-get_resource_language_stats` again: `untranslated_strings` should be 0 (or what was skipped).
 
-## 6. Pull request
+## 6. No pull request
 
-Commit `src/translations/<lang>.json` on a branch from `origin/master` (never the `.pot`), title
-`fix(i18n): ...`, and list in the description where the translations come from (git refs, new ones).
+Do not commit `src/translations/<lang>.json`: the `retrieve-i18n` workflow brings the Transifex translations
+back in its "Update translations from transifex" pull request. Report the Transifex counts to the user instead.
