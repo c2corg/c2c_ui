@@ -3,8 +3,9 @@
     <template #header>
       <div class="has-text-centered">
         <span v-translate>Sensitive area:</span>
+        <!-- Biodiv'Sports has no name for some areas in English or Italian: their kind instead -->
         <span>
-          {{ data.title }}
+          {{ data.title || $gettext(kind.label) }}
         </span>
       </div>
     </template>

@@ -133,6 +133,14 @@ describe('BiodivInformation', () => {
       expect(mountArea({}).find('.biodiv-kind').text()).toBe('Other sensitive area');
     });
 
+    it("titles an area by its name, or by its kind when Biodiv'Sports has no name for it", () => {
+      expect(mountArea({ title: 'Réserve des Bauges', kind: 'hunting-reserve' }).text()).toContain(
+        'Réserve des Bauges'
+      );
+      const unnamed = mountArea({ title: null, kind: 'hunting-reserve' });
+      expect(unnamed.find('.has-text-centered').text()).toBe('Sensitive area: Hunting reserve or research area');
+    });
+
     it('tells an area concerns flying, with its minimum overflight height', () => {
       expect(mountArea({ practices: [3, 1], elevation: 300 }).text()).toContain(
         'Concerns flying: minimum overflight height 300 m'
