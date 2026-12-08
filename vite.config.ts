@@ -233,6 +233,8 @@ function devProdApiProxy(): Plugin {
 // the chunks they import: kept by the service worker with those of index.html. Without them a start without a network
 // after a deploy would miss them, and their import failing reloads the page (src/js/reload-on-stale-chunk.ts)
 const STARTED_CHUNKS = [
+  // the checks of the files of the documents saved offline (src/stores/offline.ts)
+  'saved-assets',
   // DOMPurify, which the texts of the documents need (src/js/sanitizer.ts)
   'sanitize-html',
 ];
