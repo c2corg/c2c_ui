@@ -662,10 +662,9 @@ const TRACKING_INITIAL_ZOOM = 12;
 // the lines of the 3D view as on the 2D map: yellow on a dark casing, a little wider for the tilted view
 const DOCUMENT_COLOR = '#ffff00';
 const EXAGGERATION = 1.2;
-// the 3D camera: fitBounds ignores the terrain, closer the camera can end up inside a mountain
+// the 3D and 2D cameras: fitBounds ignores the terrain, closer the camera can end up inside a mountain
 const FIT_OPTIONS_3D = { padding: 50, maxZoom: 14 };
-// the margin of the 2D fit, in pixels, around the documents and their waypoints
-const FIT_PADDING_2D = 24;
+const FIT_OPTIONS_2D = { padding: 24, maxZoom: 15 };
 const PITCH_3D = 60;
 
 // how far from a line or an icon a pointer still hits it, in pixels: the tracks are thin, a finger is not
@@ -1316,7 +1315,7 @@ const isFiniteExtent = (extent: number[] | null | undefined): extent is Extent =
 // the one fit of the map, in 2D and in 3D: the center and the zoom go to the extent (EPSG:3857), the pitch and the bearing
 // are kept, as only the 2D<->3D toggle sets them. The 3D view frames its documents with more margin, and not as close
 function fit(extent: number[]) {
-  const framing = is3d.value ? FIT_OPTIONS_3D : { padding: FIT_PADDING_2D, maxZoom: MIN_ZOOM_LEVEL };
+  const framing = is3d.value ? FIT_OPTIONS_3D : FIT_OPTIONS_2D;
   map!.fitBounds(extentToLonLat(extent) as Extent, {
     ...framing,
     bearing: map!.getBearing(),
