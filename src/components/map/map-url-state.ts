@@ -3,7 +3,8 @@
 // engine): they follow the user from a document to the next one, and survive a reload and a new tab.
 // Of the base layer, only its category is kept (map-layers.ts): each document shows the layer of that category in its
 // country, an IGN map in France and a swisstopo one in Switzerland. The "Tracks" and "Routes" overlays are not kept: they
-// are turned on to explore an area, and each one fetches data as the map moves.
+// are turned on to explore an area, and each one fetches data as the map moves. The "Waypoints" one is kept apart, for
+// each type of page (waypoints-overlay.ts).
 // What a map shows is also written in the URL of its page, with the same ids
 // (?layer=ign&slopes=ign,swiss&overlays=outing,route&pin=top), to share it or bookmark it: a link with them shows them on
 // its page, without changing what the device keeps. On the lists of documents (/outings, /routes...), the URL is the only
@@ -21,6 +22,8 @@ export type MapUrlState = {
   base: string;
   slopes: string[];
   overlays: DensityType[];
+  // the "Waypoints" overlay, on or off; not given when it is the default of the page (waypoints-overlay.ts)
+  waypoints?: boolean;
   // false when the protection areas are hidden (they are shown by default where offered)
   protection: boolean;
   // '' when the map is not pinned, 'window' when it fills the window
@@ -85,6 +88,9 @@ export function parseMapUrl(query: LocationQuery): Partial<MapUrlState> {
     state.overlays = DENSITY_TYPES.filter((type) => list(query.overlays).includes(type));
   }
 
+  const waypoints = first(query.waypoints);
+  if (waypoints === '1' || waypoints === '0') state.waypoints = waypoints === '1';
+
   if (first(query.protection) === '0') state.protection = false;
 
   const pin = first(query.pin);
@@ -102,6 +108,7 @@ export function withMapUrl(query: LocationQuery, state: MapUrlState, defaultBase
   const slopes = state.slopes.map((title) => SLOPE_IDS[title]).filter(Boolean);
   if (slopes.length) result.slopes = slopes.join(',');
   if (state.overlays.length) result.overlays = state.overlays.join(',');
+  if (state.waypoints !== undefined) result.waypoints = state.waypoints ? '1' : '0';
   if (!state.protection) result.protection = '0';
   if (state.pin) result.pin = state.pin;
 

@@ -235,6 +235,8 @@ function devProdApiProxy(): Plugin {
 const STARTED_CHUNKS = [
   // the checks of the files of the documents saved offline (src/stores/offline.ts)
   'saved-assets',
+  // DOMPurify, which the texts of the documents need (src/js/sanitizer.ts)
+  'sanitize-html',
 ];
 
 async function startedChunks(urls: string[]): Promise<Set<string>> {

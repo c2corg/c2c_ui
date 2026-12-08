@@ -8,6 +8,7 @@
 // area), without their closing position.
 
 import { distance } from '../geometry';
+import { ELEVATION_THRESHOLD, elevationTurningPoints } from '../track-statistics';
 
 export type Position = number[];
 export type Line = Position[];
@@ -170,12 +171,38 @@ function triangleArea(a: number[], b: number[], c: number[], refLat: number) {
   return Math.abs(pa.x * (pb.y - pc.y) + pb.x * (pc.y - pa.y) + pc.x * (pa.y - pb.y)) / 2;
 }
 
-/** The length of a span, in metres */
-export function spanLength(geometry: EditGeometry, { line, start, end }: Span): number {
-  const positions = geometry.lines[line] ?? [];
-  let length = 0;
-  for (let i = start + 1; i <= end && i < positions.length; i++) length += distance(positions[i - 1], positions[i]);
-  return length;
+export type Figures = { count: number; length: number; up: number; down: number };
+
+/**
+ * The figures of a span: positions, length (m), and the climbs and descents (m) as the track statistics count them
+ * (positions without elevation left out, the noise under the threshold neither a climb nor a descent)
+ */
+export function spanFigures(geometry: EditGeometry, { line, start, end }: Span): Figures {
+  const positions = (geometry.lines[line] ?? []).slice(start, end + 1);
+  const figures = { count: positions.length, length: 0, up: 0, down: 0 };
+  for (let i = 1; i < positions.length; i++) figures.length += distance(positions[i - 1], positions[i]);
+  const elevations = positions.map((position) => (Number.isFinite(position[2]) ? position[2] : null));
+  const turns = elevationTurningPoints(elevations);
+  for (let k = 1; k < turns.length; k++) {
+    const dh = elevations[turns[k]]! - elevations[turns[k - 1]]!;
+    if (Math.abs(dh) < ELEVATION_THRESHOLD) continue;
+    if (dh > 0) figures.up += dh;
+    else figures.down -= dh;
+  }
+  return figures;
+}
+
+/** The figures of all the lines (all the sides of rings) */
+export function linesFigures(geometry: EditGeometry): Figures {
+  const total = { count: 0, length: 0, up: 0, down: 0 };
+  geometry.lines.forEach((positions, line) => {
+    const figures = spanFigures(geometry, { line, start: 0, end: positions.length - 1 });
+    for (const key of ['count', 'length', 'up', 'down'] as const) total[key] += figures[key];
+    // the closing side of a ring
+    if (geometry.polygons && positions.length > 2)
+      total.length += distance(positions[positions.length - 1], positions[0]);
+  });
+  return total;
 }
 
 // --- changes ---
@@ -324,31 +351,20 @@ function replaceSpan(geometry: EditGeometry, { line, start, end }: Span, positio
 // the most positions a span can get from a densification
 export const MAX_DENSIFIED = 100000;
 
-// the positions added between two positions
-const gapCount = (a: Position, b: Position, maxGap: number) => Math.max(0, Math.ceil(distance(a, b) / maxGap) - 1);
-
-/** The positions a span would have once densified, as densify does it */
-export function densifiedLength(geometry: EditGeometry, span: Span, maxGap = 5): number {
-  const positions = geometry.lines[span.line].slice(span.start, span.end + 1);
-  return positions.reduce((sum, position, i) => sum + 1 + (i ? gapCount(positions[i - 1], position, maxGap) : 0), 0);
-}
+/** The positions a span would have once densified: twice as many, less one */
+export const densifiedLength = (span: Span) => 2 * (span.end - span.start) + 1;
 
 /**
- * Positions added in the span, so that none is more than `maxGap` metres from the next; elevations and times
- * interpolated. A span that would get more than MAX_DENSIFIED positions is left as it is.
+ * A position added in the middle of each segment of the span: twice as many positions at each click, elevations and
+ * times interpolated. A span that would get more than MAX_DENSIFIED positions is left as it is.
  */
-export function densify(geometry: EditGeometry, span: Span, maxGap = 5): EditGeometry {
+export function densify(geometry: EditGeometry, span: Span): EditGeometry {
+  // a long span would freeze the page
+  if (densifiedLength(span) > MAX_DENSIFIED) return geometry;
   const positions = geometry.lines[span.line].slice(span.start, span.end + 1);
-  // a long span at a short gap would freeze the page
-  if (densifiedLength(geometry, span, maxGap) > MAX_DENSIFIED) return geometry;
-  const dense: Line = [];
-  positions.forEach((position, i) => {
-    dense.push(position);
-    const next = positions[i + 1];
-    if (!next) return;
-    const count = gapCount(position, next, maxGap);
-    for (let k = 1; k <= count; k++) dense.push(interpolate(position, next, k / (count + 1)));
-  });
+  const dense = positions.flatMap((position, i) =>
+    i ? [interpolate(positions[i - 1], position, 0.5), position] : [position]
+  );
   return replaceSpan(geometry, span, dense);
 }
 

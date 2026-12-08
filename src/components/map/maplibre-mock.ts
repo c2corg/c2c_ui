@@ -189,8 +189,9 @@ export class FakeMap {
   setSourceTileLodParams(maxZoomLevelsOnScreen: number, tileCountMaxMinRatio: number) {
     this.lod = [maxZoomLevelsOnScreen, tileCountMaxMinRatio];
   }
+  canvas = { getContext: () => null, style: { cursor: '' } };
   getCanvas() {
-    return { getContext: () => null };
+    return this.canvas;
   }
   getLayersOrder() {
     return this.style.layers.map((layer) => layer.id);

@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { distance } from '../geometry';
 
 import {
+  linesFigures,
+  spanFigures,
   addLine,
   deleteSpan,
   deleteVertices,
@@ -411,53 +413,52 @@ describe('mergeLines', () => {
 });
 
 describe('densify', () => {
-  it('leaves no gap longer than the maximum, interpolating the elevations and times', () => {
+  it('adds a position in the middle of each segment, interpolating the elevations and times', () => {
     const l: Line = [
       [6, 45, 1000, 0],
-      [6.001, 45, 1100, 100],
+      [6.002, 45, 1100, 100],
+      [6.004, 45, 1300, 200],
     ];
     const g = geometry([l]);
 
-    const result = densify(g, { line: 0, start: 0, end: 1 }, 10);
-    const positions = result.lines[0];
+    const positions = densify(g, { line: 0, start: 0, end: 2 }).lines[0];
 
-    expect(positions.length).toBeGreaterThan(2);
-    for (let i = 1; i < positions.length; i++) expect(distance(positions[i - 1], positions[i])).toBeLessThanOrEqual(10);
+    expect(positions.map(([lon, , elevation, time]) => [+lon.toFixed(6), elevation, time])).toEqual([
+      [6, 1000, 0],
+      [6.001, 1050, 50],
+      [6.002, 1100, 100],
+      [6.003, 1200, 150],
+      [6.004, 1300, 200],
+    ]);
     expect(positions[0]).toBe(l[0]);
-    expect(positions[positions.length - 1]).toBe(l[1]);
-    expect(positions[1][2]).toBeGreaterThan(1000);
-    expect(positions[1][3]).toBeGreaterThan(0);
-    expect(g.lines[0]).toHaveLength(2);
+    expect(densifiedLength({ line: 0, start: 0, end: 2 })).toBe(5);
+    expect(g.lines[0]).toHaveLength(3);
+  });
+
+  it('doubles the segments at each call', () => {
+    const g = geometry([line(6, 6.001, 6.002)]);
+    const span = (geometry: EditGeometry) => ({ line: 0, start: 0, end: geometry.lines[0].length - 1 });
+
+    const once = densify(g, span(g));
+    const twice = densify(once, span(once));
+
+    expect(once.lines[0]).toHaveLength(5);
+    expect(twice.lines[0]).toHaveLength(9);
   });
 
   it('leaves a span as it is when it would get too many positions', () => {
-    const g = geometry([
-      [
-        [0, 0, NaN, NaN],
-        [90, 0, NaN, NaN],
-      ],
-    ]);
+    const g = geometry([Array.from({ length: MAX_DENSIFIED / 2 + 1 }, (_, i) => [6 + i * 1e-5, 45, NaN, NaN])]);
 
-    expect(densify(g, { line: 0, start: 0, end: 1 }, 5)).toBe(g);
-    expect(MAX_DENSIFIED).toBeGreaterThan(1000);
-  });
-
-  it('counts the positions it gives, rounding each gap', () => {
-    // gaps of 5.1 m at a gap of 5 m: 1 position added each, not 0.02 of one
-    const step = 5.1 / 111195;
-    const g = geometry([Array.from({ length: 11 }, (_, i) => [6, 45 + i * step, NaN, NaN])]);
-
-    expect(densifiedLength(g, { line: 0, start: 0, end: 10 }, 5)).toBe(21);
-    expect(densify(g, { line: 0, start: 0, end: 10 }, 5).lines[0]).toHaveLength(21);
+    expect(densify(g, { line: 0, start: 0, end: MAX_DENSIFIED / 2 })).toBe(g);
   });
 
   it('only changes the span', () => {
     const g = geometry([line(6, 6.001, 7)]);
 
-    const result = densify(g, { line: 0, start: 0, end: 1 }, 10);
+    const result = densify(g, { line: 0, start: 0, end: 1 });
 
-    expect(result.lines[0][result.lines[0].length - 1]).toBe(g.lines[0][2]);
-    expect(result.lines[0].length).toBeGreaterThan(3);
+    expect(result.lines[0]).toHaveLength(4);
+    expect(result.lines[0][3]).toBe(g.lines[0][2]);
   });
 });
 
@@ -598,5 +599,44 @@ describe('what is under the pointer', () => {
     expect(spanInRectangle(lines, [0.5, 44, 3.5, 47], project)).toEqual({ line: 1, start: 1, end: 3 });
     expect(spanInRectangle(lines, [3.5, 44, 0.5, 47], project)).toEqual({ line: 1, start: 1, end: 3 });
     expect(spanInRectangle(lines, [100, 100, 101, 101], project)).toBeNull();
+  });
+});
+
+describe('spanFigures and linesFigures', () => {
+  it('counts the positions, the length, and the climbs and descents of all the lines, without the noise', () => {
+    const geometry = {
+      point: null,
+      lines: [
+        [
+          [6, 45, 1000, NaN],
+          [6.01, 45, 1200, NaN],
+          [6.02, 45, 1100, NaN],
+          [6.03, 45, 1105, NaN],
+        ],
+        [
+          [7, 45, NaN, NaN],
+          [7.01, 45, NaN, NaN],
+        ],
+      ],
+    };
+
+    const totals = linesFigures(geometry);
+
+    expect(totals).toMatchObject({ count: 6, up: 200, down: 100 });
+    expect(totals.length).toBeCloseTo(4 * 787, -1);
+    expect(spanFigures(geometry, { line: 0, start: 1, end: 2 })).toMatchObject({ count: 2, up: 0, down: 100 });
+  });
+
+  it('counts the closing side of a ring', () => {
+    const square = [
+      [6, 45, NaN, NaN],
+      [6.01, 45, NaN, NaN],
+      [6.01, 45.01, NaN, NaN],
+      [6, 45.01, NaN, NaN],
+    ];
+    const open = linesFigures({ point: null, lines: [square] }).length;
+    const ring = linesFigures({ point: null, lines: [square], polygons: [0] }).length;
+
+    expect(ring - open).toBeCloseTo(distance(square[3], square[0]));
   });
 });
