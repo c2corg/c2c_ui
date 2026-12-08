@@ -1256,27 +1256,26 @@ describe('C2cMap', () => {
       wrapper.unmount();
     });
 
-    it('gives back the choice of the user when the results are shown again', async () => {
+    it('stays on when the results are shown again: the list is the one of the area that was framed', async () => {
       const checkbox = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) =>
         wrapper.find('#filter-documents-with-map').element as HTMLInputElement;
       const { wrapper, map } = await mountMap({ documents: [route], showFilterControl: true }, '/routes');
       map.fire('moveend');
       await flushPromises();
-
-      await wrapper.setProps({ forceFilter: true });
-      await flushPromises();
-      expect(checkbox(wrapper).checked).toBe(true);
-      await wrapper.setProps({ forceFilter: false });
-      await flushPromises();
       expect(checkbox(wrapper).checked).toBe(false);
-      expect(queryOf(wrapper).bbox).toBeUndefined();
 
-      // the user had ticked it
-      await wrapper.find('#filter-documents-with-map').setValue(true);
       await wrapper.setProps({ forceFilter: true });
+      await flushPromises();
+      expect(checkbox(wrapper).checked).toBe(true);
       await wrapper.setProps({ forceFilter: false });
       await flushPromises();
       expect(checkbox(wrapper).checked).toBe(true);
+      expect(queryOf(wrapper).bbox).toEqual(expect.any(String));
+
+      // the user can still release it
+      await wrapper.find('#filter-documents-with-map').setValue(false);
+      await flushPromises();
+      expect(queryOf(wrapper).bbox).toBeUndefined();
       wrapper.unmount();
     });
   });

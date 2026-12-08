@@ -3865,20 +3865,16 @@ watch(
   () => (fitOnFirstDocuments = false)
 );
 
-// the choice of the user, to give back when the filter is not forced anymore (the checkbox is hidden meanwhile)
-let filterBeforeForce = filterDocumentsWithMap.value && !props.forceFilter;
 watch(filterDocumentsWithMap, () => sendBoundsToUrl());
 watch(() => props.monochromeMarkers, renderDocuments);
 watch(() => props.sourceDots, renderDocuments);
+// the results are hidden: the map filters them. When they are shown again the filter stays on: the list is the one of the
+// area the user just framed (on a phone the map is then hidden, with its checkbox: releasing the filter would list the
+// whole country), and the checkbox, where it is visible, lets the user release it
 watch(
   () => props.forceFilter,
   (force) => {
-    if (force) {
-      filterBeforeForce = filterDocumentsWithMap.value;
-      filterDocumentsWithMap.value = true;
-    } else {
-      filterDocumentsWithMap.value = filterBeforeForce;
-    }
+    if (force) filterDocumentsWithMap.value = true;
   }
 );
 
