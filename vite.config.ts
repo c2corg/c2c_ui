@@ -7,7 +7,7 @@ import vue from '@vitejs/plugin-vue';
 import browserslist from 'browserslist';
 import { browserslistToTargets } from 'lightningcss';
 import { visualizer } from 'rollup-plugin-visualizer';
-import { type Plugin, type Rolldown, defineConfig } from 'vite';
+import { type Plugin, type Rolldown, defineConfig, normalizePath } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 import precompress from './tools/vite-plugin-precompress.ts';
@@ -229,35 +229,75 @@ function devProdApiProxy(): Plugin {
   };
 }
 
-// The chunks the app loads right after its first render, out of the JS that render waits for (dynamic imports), with
-// the chunks they import: kept by the service worker with those of index.html. Without them a start without a network
-// after a deploy would miss them, and their import failing reloads the page (src/js/reload-on-stale-chunk.ts)
-const STARTED_CHUNKS = [
-  // the checks of the files of the documents saved offline (src/stores/offline.ts)
-  'saved-assets',
-  // DOMPurify, which the texts of the documents need (src/js/sanitizer.ts)
-  'sanitize-html',
+// What a start without a network needs, beyond what index.html loads: kept by the service worker with it, with the chunks
+// they import and their CSS. The rest of the build is only cached once used: after a deploy (the service worker updated
+// in the background, the app not opened online since), a start offline would miss them, their import failing reloads
+// the page (src/js/reload-on-stale-chunk.ts), and the page stays blank
+const OFFLINE_START_MODULES = [
+  // loaded right after the first render (dynamic imports): the checks of the files of the documents saved offline
+  // (src/stores/offline.ts), and DOMPurify, which the texts of the documents need (src/js/sanitizer.ts)
+  'src/pwa/saved-assets.ts',
+  'src/js/sanitize-html.ts',
+  // the forum notifications of a signed-in user (src/views/Navigation.vue, src/components/app/BottomNav.vue)
+  'src/stores/forum-notifications.ts',
+  // the pages the app opens on without a network: the home page (start_url of the web manifest), the favourites and
+  // the documents saved offline, and the outing drafts of the device
+  'src/views/portals/HomeView.vue',
+  'src/views/user/FavouritesView.vue',
+  'src/views/user/DraftsView.vue',
+  // the QR code of the banner of the home page, on desktop (src/components/app/AppBanner.vue)
+  'node_modules/uqr/dist/index.mjs',
 ];
 
-async function startedChunks(urls: string[]): Promise<Set<string>> {
-  const started = new Set<string>();
-  const add = async (url: string) => {
-    if (started.has(url) || !urls.includes(url)) {
+// the chunks of the build, by file name: their modules, the chunks they import, their CSS (rememberChunks)
+type ChunkInfo = { modules: string[]; imports: string[]; css: string[] };
+let chunks = new Map<string, ChunkInfo>();
+
+/** The files of the chunks of OFFLINE_START_MODULES, with those they import and their CSS */
+function offlineStartFiles(): Set<string> {
+  const files = new Set<string>();
+  const add = (fileName: string) => {
+    const chunk = chunks.get(fileName);
+    if (!chunk || files.has(fileName)) {
       return;
     }
-    started.add(url);
-    const code = await readFile(resolve(outDir, url), 'utf8');
-    for (const [, file] of code.matchAll(/(?:from|import)\s*"\.\/([^"]+\.js)"/g)) {
-      await add(`assets/${file}`);
-    }
+    files.add(fileName);
+    chunk.css.forEach((css) => files.add(css));
+    chunk.imports.forEach(add);
   };
-  for (const url of urls) {
-    if (STARTED_CHUNKS.some((name) => new RegExp(`^assets/${name}-[\\w-]+\\.js$`).test(url))) {
-      await add(url);
+  const root = fileURLToPath(new URL('.', import.meta.url));
+  for (const module of OFFLINE_START_MODULES) {
+    const found = [...chunks].filter(([, chunk]) => chunk.modules.includes(normalizePath(resolve(root, module))));
+    if (!found.length) {
+      throw new Error(`No chunk of ${module} (OFFLINE_START_MODULES)`);
     }
+    found.forEach(([fileName]) => add(fileName));
   }
-  return started;
+  return files;
 }
+
+/** Remembers the chunks of the build, for the list of the files the service worker keeps */
+const rememberChunks: Plugin = {
+  name: 'c2c-remember-chunks',
+  apply: 'build',
+  generateBundle(_options, bundle) {
+    const outputs = Object.values(bundle).filter((output) => output.type === 'chunk');
+    // the app, not the service worker, built with the same plugins
+    if (!outputs.some((chunk) => chunk.moduleIds.some((id) => id.endsWith('/src/main.ts')))) {
+      return;
+    }
+    chunks = new Map(
+      outputs.map((chunk) => [
+        chunk.fileName,
+        {
+          modules: chunk.moduleIds.map((id) => id.replace(/\?.*$/, '')),
+          imports: chunk.imports,
+          css: [...(chunk.viteMetadata?.importedCss ?? [])],
+        },
+      ])
+    );
+  },
+};
 
 /** Injects the backend urls in index.html, which used to be an EJS template */
 function htmlConfig(): Plugin {
@@ -330,6 +370,7 @@ export default defineConfig({
     // The app, installable on a phone: web manifest, and the service worker (src/pwa/service-worker.ts) given the list
     // of the files to keep for starting without a network. Registered by src/pwa/register-service-worker.ts
     rememberOutDir,
+    rememberChunks,
     VitePWA({
       strategies: 'injectManifest',
       srcDir: 'src/pwa',
@@ -363,9 +404,9 @@ export default defineConfig({
         manifestTransforms: [
           async (entries) => {
             const html = await readFile(resolve(outDir, 'index.html'), 'utf8');
-            const started = await startedChunks(entries.map((entry) => entry.url));
+            const offlineStart = offlineStartFiles();
             return {
-              manifest: entries.filter((entry) => html.includes(entry.url) || started.has(entry.url)),
+              manifest: entries.filter((entry) => html.includes(entry.url) || offlineStart.has(entry.url)),
               warnings: [],
             };
           },
