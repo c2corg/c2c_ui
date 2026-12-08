@@ -73,7 +73,6 @@
     "Add Camptocamp to your home screen: an icon like an app, the whole screen, and your data kept on the phone. On iPhone, Safari clears the data of a site that is not installed after seven days without a visit.": "Dodaj Camptocamp na začetni zaslon: an icon like an app, the whole screen, and your data kept on the phone. On iPhone, Safari clears the data of a site that is not installed after seven days without a visit.",
     "Add a copy": "Dodaj kopijo",
     "Add a document": "Dodaj dokument",
-    "Add a report": "Dodaj poročilo",
     "Add a title": "Dodaj naslov",
     "Add an avalanche report": "Dodaj poročilo o plazu",
     "Add here maps not automatically referenced": "Tukaj dodajte zemljevide, ki niso samodejno navedeni",
@@ -211,7 +210,6 @@
     "Choose": "Izberi",
     "Choose file": "Izberite datoteko",
     "Choose the activity and the date before saving.": "Pred shranjevanjem izberi dejavnost in datum.",
-    "Clear": "Briši",
     "Click on the map to get weather forecasts": "Kliknite na zemljevid za pridobitev vremenskih napovedi",
     "Close": {
       "$$noContext": "Zapri",
@@ -382,6 +380,7 @@
     "Drag to move it. Summits too close together or too far apart? Pinch to fit them.": "Povlecite za premikanje. So vrhovi preblizu ali predaleč drug od drugega? S stiskom prstov prilagodite njihov razmik.",
     "Drag to resize the map, double-click to reset": "Povlecite za spremembo velikosti zemljevida, dvokliknite za ponastavitev",
     "Draw": {
+      "$$noContext": "Narišite",
       "yeti": "Narišite"
     },
     "Drawing tips": "Nasveti za risanje",
@@ -820,7 +819,6 @@
       "Map controls": "Sever gor"
     },
     "Not available here": "Ni tukaj na voljo",
-    "Not available offline:": "Ni na voljo offline:",
     "Not logged in": "Niste prijavljeni",
     "Not simplified yet": "Ne še poenostavljeno",
     "Note that comments have to be transferred manually in Discourse before merging.": "Komentarje je treba ročno prenesti v Discourse, preden združite dokumente.",
@@ -1037,7 +1035,6 @@
       "API message": "Obvezno"
     },
     "Reset": "Ponastavi",
-    "Reset geometry": "Ponastavi",
     "Reset password": "Ponastavi geslo",
     "Residual risk >1": "Preostalo tveganje >1",
     "Residual risk >1.3": "Preostalo tveganje >1.3",
@@ -1139,7 +1136,6 @@
     "Show results": "Prikaži rezultate",
     "Show the full content of the listed results, one after the other (to read or print)": "Prikaži celotno vsebino navedenih rezultatov, enega za drugim (za branje ali tiskanje)",
     "Show the map": "Prikaži zemljevid",
-    "Showing:": "Prikaz:",
     "Sign in to camptocamp today, it's free": "Prijavite se v camptocamp še danes, brezplačno je",
     "Sign in to publish your outings. They stay saved on this device.": "Prijavite se, da objavite svoje vzpone. Ti ostanejo shranjeni v tej napravi.",
     "Sign in to see your drafts.": "Prijavite se za ogled osnutkov.",

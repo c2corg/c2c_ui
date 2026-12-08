@@ -140,7 +140,6 @@
     "Change password": "Jelszóváltoztatás",
     "Checking...": "Ellenőrzés. alatt..",
     "Child": "Gyermek",
-    "Clear": "Törlés",
     "Close": {
       "$$noContext": "Bezár",
       "Map controls": "Bezár"
@@ -239,6 +238,7 @@
     "Donate": "Adományozás",
     "Download outings": "Kiruccanások letöltése",
     "Draw": {
+      "$$noContext": "Rajzol",
       "yeti": "Rajzol"
     },
     "Drawing tips": "Rajzolási tippek",
@@ -525,7 +525,6 @@
       "API message": "Kötelező"
     },
     "Reset": "visszaállítás",
-    "Reset geometry": "Geometria visszaállítása",
     "Reset password": "Jelszó visszaállítása",
     "Restore this version": "Ennek a verziónak a visszaállítása",
     "Retry": "Újrapróbálkozás",
