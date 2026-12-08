@@ -47,14 +47,14 @@ function loadAnnouncement() {
     .readAnnouncement(lang.value)
     .then(async ({ topic, post }) => {
       if (forum.hasTag(topic, 'visible')) {
-        // with DOMPurify, out of the startup JS (sanitizer.ts)
-        const { cookForumHtml } = await import('@/js/forum-cooked');
         updatedAt.value = post.updated_at;
 
         if (readdenPostKey.value === post.updated_at) {
           return;
         }
 
+        // with DOMPurify, out of the startup JS (sanitizer.ts): only for an announcement shown
+        const { cookForumHtml } = await import('@/js/forum-cooked');
         hasAnnouncement.value = true;
 
         // compute html, to split p

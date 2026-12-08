@@ -76,7 +76,8 @@ describe('SiteNotice', () => {
       })
     );
     const wrapper = mountSiteNotice();
-    await flush();
+    // shown once forum-cooked.ts, with DOMPurify, is loaded (sanitizer.ts)
+    await vi.waitFor(() => expect(wrapper.isVisible()).toBe(true));
 
     await wrapper.find('button.delete').trigger('click');
 
