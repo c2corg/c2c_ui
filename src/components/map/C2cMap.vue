@@ -663,8 +663,9 @@ const TRACKING_INITIAL_ZOOM = 12;
 // the lines of the 3D view as on the 2D map: yellow on a dark casing, a little wider for the tilted view
 const DOCUMENT_COLOR = '#ffff00';
 const EXAGGERATION = 1.2;
-// the 3D camera: fitBounds ignores the terrain, closer the camera can end up inside a mountain
-const FIT_OPTIONS_3D = { padding: 80, maxZoom: 14 };
+// the 3D and 2D cameras: fitBounds ignores the terrain, closer the camera can end up inside a mountain
+const FIT_OPTIONS_3D = { padding: 50, maxZoom: 14 };
+const FIT_OPTIONS_2D = { padding: 50, maxZoom: 15 };
 const PITCH_3D = 60;
 
 // how far from a line or an icon a pointer still hits it, in pixels: the tracks are thin, a finger is not
@@ -1322,17 +1323,13 @@ const isFiniteExtent = (extent: number[] | null | undefined): extent is Extent =
 // the one fit of the map, in 2D and in 3D: the center and the zoom go to the extent (EPSG:3857), the pitch and the bearing
 // are kept, as only the 2D<->3D toggle sets them. The 3D view frames its documents with more margin, and not as close
 function fit(extent: number[]) {
-  const framing = is3d.value ? FIT_OPTIONS_3D : { padding: 0 };
-  const camera = map!.cameraForBounds(extentToLonLat(extent) as Extent, {
+  const framing = is3d.value ? FIT_OPTIONS_3D : FIT_OPTIONS_2D;
+  map!.fitBounds(extentToLonLat(extent) as Extent, {
     ...framing,
     bearing: map!.getBearing(),
     pitch: map!.getPitch(),
+    duration: 0,
   });
-  if (camera) {
-    // in OpenLayers zooms: 95 % of the zoom, at most the minimum zoom of a point (2D; the 3D view keeps its zoom)
-    const zoom = is3d.value ? camera.zoom : Math.min(MIN_ZOOM_LEVEL + 1, ((camera.zoom ?? 0) + 1) * 0.95) - 1;
-    map!.jumpTo({ center: camera.center, zoom });
-  }
   return rounded(getExtent());
 }
 
@@ -1426,7 +1423,7 @@ async function fitMapToDocuments(force?: boolean) {
         .filter((geom): geom is string => !!geom)
         .map((geom) => {
           const [x, y] = JSON.parse(geom).coordinates as number[];
-          return [x - 10000, y - 10000, x + 10000, y + 10000] as Extent;
+          return [x, y, x, y] as Extent;
         })
         .reduce(extend, extent);
     }
