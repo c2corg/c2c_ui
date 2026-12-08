@@ -366,6 +366,15 @@ a.link-mark {
   height: 1.6em;
   vertical-align: baseline;
   text-decoration: none;
+
+  /* its address holds the address of the link (?q=https://...): not an external link (external-links.css) */
+  &::after {
+    content: none !important;
+  }
+
+  @media print {
+    display: none !important;
+  }
 }
 
 span[c2c\:role='header-emphasis'] {

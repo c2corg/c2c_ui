@@ -24,7 +24,7 @@
       <router-link
         v-if="urlMark"
         :to="linkMarkRoute(urlMark.url)"
-        class="link-mark tag is-light ml-1"
+        class="link-mark tag is-light ml-1 no-print"
         :class="linkMarkClass(urlMark)"
         :title="linkMarkTitle(urlMark, $gettext)"
         >{{ linkMarkLabel(urlMark, $gettext) }}</router-link
