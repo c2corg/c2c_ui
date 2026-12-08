@@ -5,6 +5,7 @@ import { nextTick, reactive } from 'vue';
 
 import FavouritesView from './FavouritesView.vue';
 
+import { fakeGettext, fakeNgettext } from '@/js/gettext-test-utils';
 import type { SavedEntry } from '@/pwa/offline-store';
 import type { Favourite, FavouriteFolder } from '@/stores/favourites';
 
@@ -89,7 +90,8 @@ function mountPage() {
       mocks: { $route: { fullPath: '/offline' } },
       config: {
         globalProperties: {
-          $gettext: (s: string) => s,
+          $gettext: fakeGettext,
+          $ngettext: fakeNgettext,
           $language: { current: 'en' },
           $user: { id: 7 },
           $filters: { uppercaseFirstLetter: (s: string) => s },

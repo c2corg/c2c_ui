@@ -283,7 +283,7 @@ const reportingIssueMail = 'topo-fr@camptocamp.org';
 const props = defineProps({ ...cookedDocumentProperty });
 
 const route = useRoute();
-const { $gettext, $language, $user, $documentUtils, $dateUtils } = useGlobalProperties();
+const { $gettext, $ngettext, $language, $user, $documentUtils, $dateUtils } = useGlobalProperties();
 const offline = useOfflineStore();
 const favourites = useFavouritesStore();
 // the view mode too: isDraftView, isVersionView...
@@ -301,7 +301,7 @@ const deletionTitle = computed(() => {
     return $gettext('Other participants: unlink them first');
   }
   return state.until
-    ? $gettext('Deletable until') + ' ' + $dateUtils.toLocalizedString(state.until.toISOString(), 'll')
+    ? $gettext('Deletable until %{date}', { date: $dateUtils.toLocalizedString(state.until.toISOString(), 'll') })
     : null;
 });
 const { documentType } = useDocumentType(props);
@@ -345,7 +345,11 @@ async function saveDayPack() {
   try {
     const waypoints = await favourites.saveDayPack(route, folderName);
     notify(
-      $gettext('Pack saved offline, in Favourites: the route and its waypoints:') + ' ' + (waypoints + 1),
+      $ngettext(
+        'Pack saved offline, in Favourites: the route and its waypoints (%{n} document).',
+        'Pack saved offline, in Favourites: the route and its waypoints (%{n} documents).',
+        waypoints + 1
+      ),
       'is-success'
     );
   } catch {
@@ -385,7 +389,14 @@ async function locateImages() {
       $gettext('Location computed from the GPS track of the outing')
     );
     if (located.length) {
-      notify($gettext('Images located on the GPS track of the outing:') + ' ' + located.length, 'is-success');
+      notify(
+        $ngettext(
+          '%{n} image located on the GPS track of the outing',
+          '%{n} images located on the GPS track of the outing',
+          located.length
+        ),
+        'is-success'
+      );
     } else {
       notify($gettext('No image to locate: they have a location, or no time matching the track'), 'is-info');
     }

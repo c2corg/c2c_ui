@@ -74,7 +74,7 @@ import { useOfflineStore } from '@/stores/offline';
 const props = defineProps<{ row: FavouriteRow }>();
 const emit = defineEmits<{ download: []; actions: [] }>();
 
-const { $gettext } = useGlobalProperties();
+const { $gettext, $ngettext } = useGlobalProperties();
 const offline = useOfflineStore();
 
 const favourite = computed(() => props.row.favourite);
@@ -85,7 +85,7 @@ const attentionTitle = computed(() => {
   const entry = props.row.entry;
   if (state.value === 'incomplete') {
     return entry?.assets?.missing
-      ? `${$gettext('Files no longer on this device:')} ${entry.assets.missing}`
+      ? $ngettext('%{n} file no longer on this device', '%{n} files no longer on this device', entry.assets.missing)
       : $gettext('Some files could not be downloaded');
   }
   return $gettext('Saved more than a week ago: conditions may have changed. Download it again before leaving.');

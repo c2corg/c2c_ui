@@ -32,7 +32,9 @@
             <contributor-link :contributor="merge.deleted_by" />
           </template>
           {{ $dateUtils.toLocalizedString(merge.deleted_at, 'lll') }}
-          <span class="has-text-grey">· {{ $gettext('days left to undo it:') }} {{ days }}</span>
+          <span class="has-text-grey"
+            >· {{ $ngettext('%{n} day left to undo it', '%{n} days left to undo it', days) }}</span
+          >
         </p>
       </div>
 

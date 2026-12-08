@@ -2,6 +2,8 @@
 import { mount } from '@vue/test-utils';
 import { vi } from 'vitest';
 
+import { fakeGettext, fakeNgettext } from '@/js/gettext-test-utils';
+
 // what YetiMap provides, around a fake OpenLayers map
 export const fakeMap = () => ({ addLayer: vi.fn(), addOverlay: vi.fn(), getView: () => 'view' });
 // as YetiMap provides it
@@ -22,7 +24,8 @@ export const mountInMap = (component: object, { stubs = {}, props = {} } = {}) =
       // read by the <script setup> layers: global properties, not mocks
       config: {
         globalProperties: {
-          $gettext: (s: string) => s,
+          $gettext: fakeGettext,
+          $ngettext: fakeNgettext,
           // DataAvalancheLayer dates its avalanches from today
           $dateUtils: { toLocalizedString: (date: Date) => date.toISOString().slice(0, 10) },
         } as never,

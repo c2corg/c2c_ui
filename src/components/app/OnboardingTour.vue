@@ -43,7 +43,7 @@
           type="button"
           class="onboarding-dot"
           :class="{ 'is-active': i === shownStep }"
-          :aria-label="$gettext('Step') + ' ' + (i + 1)"
+          :aria-label="$gettext('Step %{n}', { n: i + 1 })"
           @click="step = i"
         />
       </div>

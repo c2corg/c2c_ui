@@ -16,7 +16,7 @@
           </span>
           <span v-if="document.deleted_images" class="tag is-info is-light ml-2">
             <fa-icon icon="image" class="mr-1" />
-            {{ $gettext('images deleted with it:') }}&nbsp;{{ document.deleted_images }}
+            {{ $ngettext('%{n} image deleted with it', '%{n} images deleted with it', document.deleted_images) }}
           </span>
         </p>
 
@@ -27,20 +27,26 @@
 
         <p class="mt-1 is-size-7">
           <template v-if="document.author">
-            <span v-translate>Written by</span>
-            <contributor-link :contributor="document.author" /><span v-if="document.created_at"
-              >, {{ $dateUtils.toLocalizedString(document.created_at, 'll') }}</span
+            <translated-parts
+              :message="document.created_at ? $gettext('Written by %{user}, %{date}') : $gettext('Written by %{user}')"
             >
+              <template #user><contributor-link :contributor="document.author" /></template>
+              <template #date>{{ $dateUtils.toLocalizedString(document.created_at, 'll') }}</template>
+            </translated-parts>
             <br />
           </template>
-          <span v-translate>Deleted</span>
-          <template v-if="document.deleted_by">
-            <span v-translate>by</span>
-            <contributor-link :contributor="document.deleted_by" />
-            <span v-if="selfDeleted" class="tag is-light ml-1" v-translate>its author</span>
-          </template>
-          {{ $dateUtils.toLocalizedString(document.deleted_at, 'lll') }}
-          <span class="has-text-grey">· {{ $gettext('days left to restore it:') }} {{ days }}</span>
+          <translated-parts
+            :message="document.deleted_by ? $gettext('Deleted by %{user}, %{date}') : $gettext('Deleted, %{date}')"
+          >
+            <template #user>
+              <contributor-link :contributor="document.deleted_by" />
+              <span v-if="selfDeleted" class="tag is-light ml-1" v-translate>its author</span>
+            </template>
+            <template #date>{{ $dateUtils.toLocalizedString(document.deleted_at, 'lll') }}</template>
+          </translated-parts>
+          <span class="has-text-grey"
+            >· {{ $ngettext('%{n} day left to restore it', '%{n} days left to restore it', days) }}</span
+          >
         </p>
       </div>
 
@@ -77,7 +83,13 @@
         deleted since are not restored.
       </p>
       <p v-if="document.deleted_images" class="mt-2">
-        {{ $gettext('The images deleted with it are restored too:') }} {{ document.deleted_images }}
+        {{
+          $ngettext(
+            'The %{n} image deleted with it is restored too.',
+            'The %{n} images deleted with it are restored too.',
+            document.deleted_images
+          )
+        }}
       </p>
       <template #confirm-label>
         <span v-translate>Restore</span>

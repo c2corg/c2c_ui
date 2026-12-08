@@ -57,8 +57,11 @@
       <!-- the copy of an edition left unsaved (edit-autosave.ts): put back, or dropped -->
       <div v-if="autosave?.offer.value" class="notification is-warning is-light autosave-offer">
         <p>
-          {{ $gettext('Unsaved changes from your last edit were kept on this device:') }}
-          {{ formatSavedAt(autosave.offer.value.savedAt) }}.
+          {{
+            $gettext('Unsaved changes from your last edit were kept on this device on %{date}.', {
+              date: formatSavedAt(autosave.offer.value.savedAt),
+            })
+          }}
         </p>
         <p v-if="autosave.offer.value.changedSince" class="has-text-weight-semibold">
           {{ $gettext('The document changed on Camptocamp since: restoring replaces those changes.') }}

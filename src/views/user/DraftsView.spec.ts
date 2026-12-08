@@ -5,6 +5,7 @@ import { reactive } from 'vue';
 
 import DraftsView from './DraftsView.vue';
 
+import { fakeGettext, fakeNgettext } from '@/js/gettext-test-utils';
 import type { PendingOuting } from '@/pwa/outing-queue';
 
 const queue = vi.hoisted(() => ({
@@ -50,7 +51,8 @@ function mountPage({ isLogged = true } = {}) {
       mocks: { $route: { fullPath: '/drafts' } },
       config: {
         globalProperties: {
-          $gettext: (s: string) => s,
+          $gettext: fakeGettext,
+          $ngettext: fakeNgettext,
           $language: { current: 'en' },
           $user: { id: isLogged ? 7 : null, isLogged },
         } as never,
@@ -137,7 +139,7 @@ describe('DraftsView', () => {
     queue.value.onDevice = 2;
     const wrapper = mountPage({ isLogged: false });
 
-    expect(wrapper.text()).toContain('Outing drafts on this device: 2');
+    expect(wrapper.text()).toContain('2 outing drafts on this device.');
     expect(wrapper.text()).not.toContain('No drafts');
   });
 });

@@ -111,7 +111,7 @@ const emit = defineEmits<{
   elevation: [change: { from: string; to: string }];
 }>();
 
-const { $user, $gettext } = useGlobalProperties();
+const { $user, $gettext, $ngettext } = useGlobalProperties();
 
 // registered with the FormSection containing it: always visible, never in error
 useFormField('formSection', reactive({ visible: true, hasError: false }));
@@ -271,8 +271,12 @@ async function fixElevation() {
     notify(
       filled
         ? $gettext('Elevations filled from the terrain model')
-        : $gettext('Elevations corrected with the terrain model:') +
-            ` ${replaced} ${$gettext('points replaced')}, ${$gettext('offset removed')}: ${offset} m`,
+        : $ngettext(
+            'Elevations corrected with the terrain model: %{n} point replaced, offset removed: %{offset} m',
+            'Elevations corrected with the terrain model: %{n} points replaced, offset removed: %{offset} m',
+            replaced,
+            { offset }
+          ),
       'is-success'
     );
   } catch (error) {

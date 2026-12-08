@@ -124,28 +124,62 @@
     <info type="help">
       <p v-translate>Drawing tips</p>
       <ul class="content-ul">
-        <li><strong v-translate translate-context="yeti">Draw</strong> <span v-translate>new lines chunks</span></li>
         <li>
-          <strong v-translate translate-context="yeti">Delete</strong>
-          <span v-translate>last point with the Backspace key</span>
+          <translated-parts :message="$gettext('%{action} new lines chunks')">
+            <template #action
+              ><strong>{{ $gettext('Draw', 'yeti') }}</strong></template
+            >
+          </translated-parts>
+        </li>
+        <li>
+          <translated-parts :message="$gettext('%{action} last point with the Backspace key')">
+            <template #action
+              ><strong>{{ $gettext('Delete', 'yeti') }}</strong></template
+            >
+          </translated-parts>
         </li>
       </ul>
       <p v-translate>On a drawn line</p>
       <ul class="content-ul">
         <li>
-          <strong v-translate translate-context="yeti">Edit</strong> <span v-translate>points by moving them</span>
+          <translated-parts :message="$gettext('%{action} points by moving them')">
+            <template #action
+              ><strong>{{ $gettext('Edit', 'yeti') }}</strong></template
+            >
+          </translated-parts>
         </li>
         <li>
-          <strong v-translate translate-context="yeti">Create</strong>
-          <span v-translate>a new point on an existing line</span>
+          <translated-parts :message="$gettext('%{action} a new point on an existing line')">
+            <template #action
+              ><strong>{{ $gettext('Create', 'yeti') }}</strong></template
+            >
+          </translated-parts>
         </li>
-        <li><strong v-translate>Delete a point</strong> <span v-translate>with Alt + clic</span></li>
-        <li><strong v-translate>Split line</strong> with Ctrl + clic</li>
+        <li>
+          <translated-parts :message="$gettext('%{action} with Alt + click')">
+            <template #action
+              ><strong>{{ $gettext('Delete a point') }}</strong></template
+            >
+          </translated-parts>
+        </li>
+        <li>
+          <translated-parts :message="$gettext('%{action} with Ctrl + click')">
+            <template #action
+              ><strong>{{ $gettext('Split line') }}</strong></template
+            >
+          </translated-parts>
+        </li>
       </ul>
       <p v-translate>From the interface</p>
       <ul class="content-ul">
         <li><strong v-translate>Delete a line chunk</strong></li>
-        <li><strong v-translate>Delete route</strong> <span v-translate>to start or load a new one</span></li>
+        <li>
+          <translated-parts :message="$gettext('%{action} to start or load a new one')">
+            <template #action
+              ><strong>{{ $gettext('Delete route') }}</strong></template
+            >
+          </translated-parts>
+        </li>
       </ul>
     </info>
   </div>

@@ -16,6 +16,7 @@ import OrphanImages from './OrphanImages.vue';
 import SiteAddresses from './SiteAddresses.vue';
 import { daysLeft, documentRoute } from './deleted-documents';
 
+import TranslatedParts from '@/components/generics/TranslatedParts.vue';
 import { ApiData } from '@/js/apis/BaseApi';
 import type {
   AccountRemoval,
@@ -28,6 +29,7 @@ import type {
   SiteAddressesDocument,
 } from '@/js/apis/c2c/schemas';
 import { DATE_INPUT_SEARCH_DELAY } from '@/js/date-input';
+import { fakeGettext, fakeNgettext } from '@/js/gettext-test-utils';
 import documentUtils from '@/js/vue-plugins/document-utils';
 import { isForumModerator } from '@/stores/forum-role';
 import RemoveAccountWindow from '@/views/document/utils/windows/RemoveAccountWindow.vue';
@@ -160,6 +162,7 @@ beforeEach(async () => {
 
 const global = (isModerator = true) => ({
   plugins: [router, documentUtils],
+  components: { TranslatedParts },
   stubs: {
     HtmlHeader: true,
     FaIcon: true,
@@ -180,7 +183,8 @@ const global = (isModerator = true) => ({
   directives: { translate: {} },
   config: {
     globalProperties: {
-      $gettext: (s: string) => s,
+      $gettext: fakeGettext,
+      $ngettext: fakeNgettext,
       $filters: { uppercaseFirstLetter: (s: string) => s },
       $user: { isLogged: true, isModerator },
       $dateUtils: { toLocalizedString: (value: string) => 'date:' + value, timeAgo: () => '2 hours ago' },
@@ -494,7 +498,7 @@ describe('DeletedDocuments with merges', () => {
     const notification = wrapper.find('.notification.is-success');
     expect(notification.find('a').attributes('href')).toBe('/routes/2001');
     expect(notification.text()).toContain('Route 1');
-    expect(notification.text()).toContain('Left with the other document, changed since the merge: 1');
+    expect(notification.text()).toContain('1 item left with the other document, changed since the merge.');
   });
 
   it('drops a next page asked before an undo: its offset counted the undone merge', async () => {
@@ -542,7 +546,7 @@ describe('DeletedDocuments with merges', () => {
 
     expect(api.getDeletedDocuments).toHaveBeenCalledTimes(2);
     expect(wrapper.findComponent(MergedDocumentItem).props('merge').id).toBe(7);
-    expect(wrapper.find('.notification.is-success').text()).toContain('The merges into it before are listed again: 1');
+    expect(wrapper.find('.notification.is-success').text()).toContain('The 1 merge into it before is listed again.');
   });
 });
 
@@ -558,7 +562,7 @@ describe('MergedDocumentItem', () => {
     expect(text).not.toContain('routes of this main waypoint');
     expect(wrapper.findAll('.contributor').map((c) => c.text())).toEqual(['alice', 'bob']);
     expect(text).toContain('date:2026-11-12T10:00:00+00:00');
-    expect(text).toContain('days left to undo it:');
+    expect(text).toMatch(/\d+ days? left to undo it/);
     expect(wrapper.find('.earlier-merges').exists()).toBe(false);
   });
 
@@ -589,7 +593,7 @@ describe('DeletedDocumentItem', () => {
     // a one-day outing: one date
     expect(wrapper.text().match(/date:2026-10-31/g)).toHaveLength(1);
     expect(wrapper.findAllComponents({ name: 'IconActivity' })).toHaveLength(1);
-    expect(wrapper.text()).toContain('days left to restore it: ');
+    expect(wrapper.text()).toMatch(/\d+ days? left to restore it/);
     // the document is gone: no link to it
     expect(wrapper.find('p.is-size-5 a').exists()).toBe(false);
   });
@@ -609,6 +613,7 @@ describe('DeletedDocumentItem', () => {
           globalProperties: {
             ...(base.config.globalProperties as object),
             $gettext: (s: string, context?: string) => (context ? `${context}:${s}` : `?${s}`),
+            $ngettext: fakeNgettext,
           } as never,
         },
       },
@@ -747,7 +752,7 @@ describe('AccountRemovalItem', () => {
     expect(wrapper.text()).not.toContain('Cancel the request');
     await wrapper.find('.buttons button').trigger('click');
     expect(wrapper.text()).toContain('the removal script');
-    expect(wrapper.text()).toContain('documents deleted: 2');
+    expect(wrapper.text()).toContain('2 documents deleted');
   });
 });
 
@@ -926,8 +931,8 @@ describe('DeletedDocumentItem with images', () => {
       props: { document: outing(1, { deleted_images: 3 }) },
       global: global(),
     });
-    expect(wrapper.find('.tag.is-info').text()).toMatch(/images deleted with it:\s3/);
-    expect(wrapper.text()).toContain('The images deleted with it are restored too: 3');
+    expect(wrapper.find('.tag.is-info').text()).toBe('3 images deleted with it');
+    expect(wrapper.text()).toContain('The 3 images deleted with it are restored too.');
   });
 });
 
@@ -975,7 +980,7 @@ describe('BrokenEmbeds', () => {
     expect(rows[0]!.text()).toContain('[img=1854248]');
     expect(rows[0]!.text()).toContain('Deleted image');
     expect(rows[0]!.text()).toContain('bob');
-    expect(rows[0]!.text()).toContain('days left to restore it: 3');
+    expect(rows[0]!.text()).toContain('3 days left to restore it');
     expect(rows[0]!.find('button.is-primary').exists()).toBe(true);
     expect(rows[1]!.text()).toContain('No such image');
     expect(rows[1]!.find('button').exists()).toBe(false);
@@ -1074,7 +1079,7 @@ describe('BrokenLinks', () => {
     expect(rows[0]!.find('a').attributes('href')).toBe('/waypoints/37/fr');
     expect(rows[0]!.text()).toContain('[[waypoints/56|…]]');
     expect(rows[0]!.text()).toContain('Deleted document');
-    expect(rows[0]!.text()).toContain('days left to restore it: 3');
+    expect(rows[0]!.text()).toContain('3 days left to restore it');
     expect(rows[0]!.find('button.is-primary').exists()).toBe(true);
     expect(rows[1]!.text()).toContain('No such document');
     expect(rows[1]!.text()).not.toContain('To write instead');
@@ -1310,7 +1315,7 @@ describe('ExternalLinks', () => {
     expect(items).toHaveLength(4);
     expect(items[0]!.text()).toContain('Dead');
     expect(items[0]!.text()).toContain('No such domain');
-    expect(items[0]!.text()).toContain('Failures: 3');
+    expect(items[0]!.text()).toContain('3 failures since');
     expect(items[0]!.find('.url a').attributes()).toMatchObject({
       href: 'http://dead.example/a',
       rel: 'noopener noreferrer nofollow',
@@ -1330,7 +1335,7 @@ describe('ExternalLinks', () => {
     );
     // a route: the title of its main waypoint before its title; the documents not shown are counted
     expect(items[3]!.find('.documents a').text()).toBe('Mont Blanc : Face nord');
-    expect(items[3]!.text()).toContain('and others: 24');
+    expect(items[3]!.text()).toContain('and 24 others');
     // the counts of the filters, the default ones selected
     const filters = wrapper.findAll('.status-filter');
     expect(filters.map((f) => f.text().replace(/\s+/g, ' '))).toContain('Moved 4');

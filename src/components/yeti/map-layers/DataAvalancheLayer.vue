@@ -16,7 +16,9 @@
       <div class="data-avalanche-content">
         <p class="is-size-7 px-1 py-1">
           <span>
-            <strong>{{ overlay.title }} ({{ differenceDays(overlay.date!) }} <span v-translate>days</span>)</strong>
+            <strong
+              >{{ overlay.title }} ({{ $ngettext('%{n} day', '%{n} days', differenceDays(overlay.date!)) }})</strong
+            >
           </span>
         </p>
         <p class="is-size-7 is-italic">

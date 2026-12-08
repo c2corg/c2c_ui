@@ -34,15 +34,30 @@ import extractMessages from './extract-messages.ts';
 const POT_FILE = 'src/translations/c2corg_ui-client.pot';
 const NO_CONTEXT = '$$noContext';
 
-export type PoEntry = { msgctxt: string | null; msgid: string; msgstr: string; files: string[] };
-export type LocaleMessages = Record<string, string | Record<string, string>>;
+// a plural message ($ngettext): its msgid_plural, and its forms in msgstrs (msgstr[n]); msgstr is the first one
+export type PoEntry = {
+  msgctxt: string | null;
+  msgid: string;
+  msgidPlural?: string;
+  msgstr: string;
+  msgstrs?: string[];
+  files: string[];
+};
+// a translation: a string, or the forms of a plural message
+export type Translation = string | string[];
+export type LocaleMessages = Record<string, Translation | Record<string, Translation>>;
 export type WorklistEntry = {
   msgid: string;
   msgctxt: string | null;
+  // a plural message: its forms go in translation, an array in the order of the plural categories of the language
+  msgidPlural?: string;
   files: string[];
-  translation: string;
+  translation: Translation;
   origin: string | null;
 };
+
+const isEmpty = (translation: Translation) =>
+  Array.isArray(translation) ? !translation.length || translation.some((form) => !form.trim()) : !translation.trim();
 export type Worklist = { lang: string; entries: WorklistEntry[] };
 
 const unescapePo = (value: string): string =>
@@ -51,11 +66,11 @@ const unescapePo = (value: string): string =>
 const escapePo = (value: string): string =>
   value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\t/g, '\\t');
 
-/** Parses a .po/.pot file (no plural forms: this project does not use them). The header entry is skipped. */
+/** Parses a .po/.pot file, plural forms included. The header entry is skipped. */
 export function parsePo(content: string): PoEntry[] {
   const entries: PoEntry[] = [];
   let current: PoEntry = { msgctxt: null, msgid: '', msgstr: '', files: [] };
-  let field: 'msgctxt' | 'msgid' | 'msgstr' | null = null;
+  let field: 'msgctxt' | 'msgid' | 'msgid_plural' | 'msgstr' | number | null = null;
 
   const flush = () => {
     if (current.msgid) {
@@ -65,18 +80,32 @@ export function parsePo(content: string): PoEntry[] {
     field = null;
   };
 
+  const write = (to: NonNullable<typeof field>, value: string, append: boolean) => {
+    if (typeof to === 'number') {
+      current.msgstrs ??= [];
+      current.msgstrs[to] = (append ? current.msgstrs[to] : '') + value;
+      current.msgstr = current.msgstrs[0] ?? '';
+    } else if (to === 'msgid_plural') {
+      current.msgidPlural = (append ? current.msgidPlural : '') + value;
+    } else {
+      current[to] = (append ? current[to] : '') + value;
+    }
+  };
+
   for (const rawLine of content.split('\n')) {
     const line = rawLine.trim();
     const keyword = /^(msgctxt|msgid|msgstr)\s+"(.*)"$/.exec(line);
     // an entry ends with its msgstr: anything but a continuation line starts the next one
-    if (field === 'msgstr' && !line.startsWith('"')) {
+    const plural = /^msgstr\[(\d+)\]\s+"(.*)"$/.exec(line);
+    if ((field === 'msgstr' || typeof field === 'number') && !line.startsWith('"') && !plural) {
       flush();
     }
-    if (keyword) {
-      field = keyword[1] as 'msgctxt' | 'msgid' | 'msgstr';
-      current[field] = unescapePo(keyword[2]);
-    } else if (field && /^".*"$/.test(line)) {
-      current[field] += unescapePo(line.slice(1, -1));
+    if (keyword || plural || line.startsWith('msgid_plural ')) {
+      const value = unescapePo((keyword?.[2] ?? plural?.[2] ?? /"(.*)"$/.exec(line)![1]) as string);
+      field = plural ? Number(plural[1]) : keyword ? (keyword[1] as 'msgctxt' | 'msgid' | 'msgstr') : 'msgid_plural';
+      write(field, value, false);
+    } else if (field !== null && /^".*"$/.test(line)) {
+      write(field, unescapePo(line.slice(1, -1)), true);
     } else if (line.startsWith('#:')) {
       current.files.push(...line.slice(2).trim().split(/\s+/));
     }
@@ -86,41 +115,45 @@ export function parsePo(content: string): PoEntry[] {
   return entries;
 }
 
-export function lookup(messages: LocaleMessages, msgid: string, msgctxt: string | null): string | undefined {
+export function lookup(messages: LocaleMessages, msgid: string, msgctxt: string | null): Translation | undefined {
   const value = messages[msgid];
-  if (typeof value === 'string') {
+  if (typeof value === 'string' || Array.isArray(value)) {
     return msgctxt === null ? value : undefined;
   }
   return value?.[msgctxt ?? NO_CONTEXT];
 }
 
 /** Adds a translation to the locale messages, with the same rules as c2corg/transifex-pull-request-action */
-export function setTranslation(messages: LocaleMessages, msgid: string, msgctxt: string | null, msgstr: string) {
-  if (!msgstr.trim() || msgstr.trim() === msgid) {
+export function setTranslation(messages: LocaleMessages, msgid: string, msgctxt: string | null, msgstr: Translation) {
+  if (isEmpty(msgstr) || (typeof msgstr === 'string' && msgstr.trim() === msgid)) {
     // the sync drops them: the UI shows the message itself
     return;
   }
   const current = messages[msgid];
   if (msgctxt === null) {
-    if (typeof current === 'object') {
+    if (typeof current === 'object' && !Array.isArray(current)) {
       current[NO_CONTEXT] = msgstr;
     } else {
       messages[msgid] = msgstr;
     }
   } else {
-    const contexts = typeof current === 'object' ? current : current ? { [NO_CONTEXT]: current } : {};
+    const contexts =
+      typeof current === 'object' && !Array.isArray(current) ? current : current ? { [NO_CONTEXT]: current } : {};
     contexts[msgctxt] = msgstr;
     messages[msgid] = contexts;
   }
 }
 
-type Nested = { [key: string]: string | Nested };
+type Nested = { [key: string]: string | string[] | Nested };
 
 export const sortKeys = <T extends Nested>(obj: T): T =>
   Object.fromEntries(
     Object.keys(obj)
       .sort()
-      .map((key) => [key, typeof obj[key] === 'string' ? obj[key] : sortKeys(obj[key] as Nested)])
+      .map((key) => [
+        key,
+        typeof obj[key] === 'string' || Array.isArray(obj[key]) ? obj[key] : sortKeys(obj[key] as Nested),
+      ])
   ) as T;
 
 /** Builds the .po file uploaded to Transifex for the translated entries of a worklist */
@@ -134,13 +167,20 @@ export function buildPo(worklist: Worklist): { content: string; count: number } 
   ];
   let count = 0;
   for (const entry of worklist.entries) {
-    if (!entry.translation.trim()) {
+    if (isEmpty(entry.translation)) {
       continue;
     }
     if (entry.msgctxt !== null) {
       lines.push(`msgctxt "${escapePo(entry.msgctxt)}"`);
     }
-    lines.push(`msgid "${escapePo(entry.msgid)}"`, `msgstr "${escapePo(entry.translation)}"`, '');
+    lines.push(`msgid "${escapePo(entry.msgid)}"`);
+    if (Array.isArray(entry.translation)) {
+      lines.push(`msgid_plural "${escapePo(entry.msgidPlural ?? entry.msgid)}"`);
+      entry.translation.forEach((form, i) => lines.push(`msgstr[${i}] "${escapePo(form)}"`));
+      lines.push('');
+    } else {
+      lines.push(`msgstr "${escapePo(entry.translation)}"`, '');
+    }
     count += 1;
   }
   return { content: lines.join('\n'), count };
@@ -177,7 +217,7 @@ async function missing(lang: string, options: Record<string, string[]>) {
   if (options.transifex) {
     const translated = new Set(
       parsePo(readFileSync(options.transifex[0], 'utf8'))
-        .filter((entry) => entry.msgstr.trim())
+        .filter((entry) => !isEmpty(entry.msgstrs ?? entry.msgstr))
         .map((entry) => `${entry.msgctxt}\u0004${entry.msgid}`)
     );
     isTranslated = (entry) => translated.has(`${entry.msgctxt}\u0004${entry.msgid}`);
@@ -191,7 +231,14 @@ async function missing(lang: string, options: Record<string, string[]>) {
 
   const entries: WorklistEntry[] = pot
     .filter((entry) => !isTranslated(entry))
-    .map(({ msgid, msgctxt, files }) => ({ msgid, msgctxt, files, translation: '', origin: null }));
+    .map(({ msgid, msgctxt, msgidPlural, files }) => ({
+      msgid,
+      msgctxt,
+      ...(msgidPlural === undefined ? {} : { msgidPlural }),
+      files,
+      translation: '',
+      origin: null,
+    }));
 
   const refs = [...(options['from-ref'] ?? [])];
   for (const since of options['from-history'] ?? []) {
@@ -208,8 +255,8 @@ async function missing(lang: string, options: Record<string, string[]>) {
       continue;
     }
     for (const entry of entries) {
-      const translation = entry.translation ? undefined : lookup(messages, entry.msgid, entry.msgctxt);
-      if (translation?.trim()) {
+      const translation = isEmpty(entry.translation) ? lookup(messages, entry.msgid, entry.msgctxt) : undefined;
+      if (translation !== undefined && !isEmpty(translation)) {
         entry.translation = translation;
         entry.origin = ref;
       }
@@ -218,7 +265,7 @@ async function missing(lang: string, options: Record<string, string[]>) {
 
   const out = options.out?.[0] ?? `/tmp/i18n-${lang}.json`;
   writeFileSync(out, JSON.stringify({ lang, entries } satisfies Worklist, null, 2) + '\n');
-  const recovered = entries.filter((entry) => entry.translation).length;
+  const recovered = entries.filter((entry) => !isEmpty(entry.translation)).length;
   // eslint-disable-next-line no-console
   console.log(`${entries.length} messages without ${lang} translation, ${recovered} recovered from git → ${out}`);
 }
@@ -229,7 +276,7 @@ function apply(worklist: Worklist) {
   const messages = readLocale(content, worklist.lang);
   let count = 0;
   for (const entry of worklist.entries) {
-    if (entry.translation.trim()) {
+    if (!isEmpty(entry.translation)) {
       setTranslation(messages, entry.msgid, entry.msgctxt, entry.translation);
       count += 1;
     }
