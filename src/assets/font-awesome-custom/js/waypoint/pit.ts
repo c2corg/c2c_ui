@@ -1,15 +1,15 @@
 // Auto-generated file by generate-icons.ts
 
-import type { IconDefinition, IconName, IconPrefix } from '@fortawesome/fontawesome-svg-core';
+import type { IconDefinition } from '@/js/icons';
 
 export default {
-  prefix: 'waypoint' as IconPrefix,
-  iconName: 'pit' as IconName,
+  prefix: 'waypoint',
+  iconName: 'pit',
   icon: [
     14,
     14,
     [],
     '',
-    'M 13,13 H 1 V 1 H 4.3224859 L 5.6558192,2.3898867 5.3715254,4.4346505 6.5846328,5.0359215 6.3116384,6.8264714 6.759548,7.4675325 6.3988701,11.222713 7.4370621,8.6706272 7.2187571,7 8.6614689,4.4346505 8.2022599,2.8043658 8.9127684,1 H 13 Z',
+    'M13 13H1V1h3.32l1.34 1.39-.29 2.04 1.21.6-.27 1.8.45.64-.36 3.75 1.04-2.55L7.22 7l1.44-2.57L8.2 2.8 8.91 1H13Z',
   ],
 } satisfies IconDefinition;

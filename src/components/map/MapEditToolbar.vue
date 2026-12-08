@@ -1,0 +1,363 @@
+<template>
+  <!-- the buttons of the geometry editor (track-editor.ts): a column on the right of the map, the less used ones under
+       "more"; what can be done with the selection, above the map -->
+  <div
+    ref="root"
+    class="map-edit-toolbar"
+    role="toolbar"
+    :aria-label="$gettext('Edit the geometry')"
+    @click.stop
+    @dblclick.stop
+    @mouseover="onMouseOver"
+    @mouseout="label = null"
+  >
+    <div class="ol-control map-edit-rail">
+      <button
+        v-if="linesEditable"
+        type="button"
+        :class="{ 'is-active': state.drawing }"
+        :aria-pressed="state.drawing"
+        :aria-label="titles.draw"
+        @click="$emit('action', 'draw')"
+      >
+        <fa-icon icon="pen" />
+      </button>
+      <button
+        v-if="linesEditable"
+        type="button"
+        :class="{ 'is-active': state.rectangle }"
+        :aria-pressed="state.rectangle"
+        :aria-label="titles.rectangle"
+        @click="$emit('action', 'rectangle')"
+      >
+        <span class="map-edit-text">⬚</span>
+      </button>
+      <button type="button" :disabled="!state.canUndo" :aria-label="titles.undo" @click="$emit('action', 'undo')">
+        <fa-icon icon="undo-alt" />
+      </button>
+      <button type="button" :disabled="!state.canRedo" :aria-label="titles.redo" @click="$emit('action', 'redo')">
+        <fa-icon icon="redo-alt" />
+      </button>
+      <button
+        type="button"
+        :class="{ 'is-active': more }"
+        :aria-expanded="more"
+        :aria-label="titles.more"
+        @click="more = !more"
+      >
+        <fa-icon icon="ellipsis-vertical" />
+      </button>
+      <template v-if="more">
+        <button v-if="linesEditable" type="button" :aria-label="titles.newLine" @click="$emit('action', 'new-line')">
+          <fa-icon icon="plus" />
+        </button>
+        <button
+          v-if="linesEditable"
+          type="button"
+          :disabled="!state.lines"
+          :aria-label="titles.simplify"
+          :class="{ 'is-selection': state.selection === 'span' }"
+          @click="$emit('action', 'simplify')"
+        >
+          <span class="map-edit-text">≈</span>
+        </button>
+        <button
+          v-if="linesEditable"
+          type="button"
+          :disabled="!state.lines"
+          :aria-label="titles.densify"
+          :class="{ 'is-selection': state.selection === 'span' }"
+          @click="$emit('action', 'densify')"
+        >
+          <fa-icon :icon="['miscs', 'densify']" />
+        </button>
+        <button
+          v-if="linesEditable && !state.closed"
+          type="button"
+          :disabled="!state.canMerge"
+          :aria-label="titles.merge"
+          @click="$emit('action', 'merge')"
+        >
+          <fa-icon icon="object-group" />
+        </button>
+        <button
+          v-if="state.hasTimes"
+          type="button"
+          :aria-label="titles.removeTimes"
+          @click="$emit('action', 'remove-times')"
+        >
+          <fa-icon icon="fa-regular fa-clock" />
+        </button>
+        <button
+          type="button"
+          :class="{ 'is-active': state.touch }"
+          :aria-pressed="state.touch"
+          :aria-label="titles.touch"
+          @click="$emit('action', 'touch')"
+        >
+          <fa-icon icon="mobile-screen" />
+        </button>
+        <button v-if="resettable" type="button" :aria-label="titles.reset" @click="$emit('action', 'reset')">
+          <fa-icon icon="rotate" />
+        </button>
+        <button type="button" :disabled="state.empty" :aria-label="titles.clear" @click="$emit('action', 'clear')">
+          <fa-icon icon="broom" />
+        </button>
+      </template>
+      <button
+        type="button"
+        :class="{ 'is-active': help }"
+        :aria-expanded="help"
+        :aria-label="titles.help"
+        @click="help = !help"
+      >
+        <fa-icon icon="question-circle" />
+      </button>
+      <button v-if="closable" type="button" class="is-done" :aria-label="titles.done" @click="$emit('action', 'done')">
+        <fa-icon icon="check" />
+      </button>
+    </div>
+
+    <!-- the selection: what it is, and what can be done with it; without one, the figures of the whole track -->
+    <div
+      v-if="state.selection || state.figures.count"
+      class="ol-control map-edit-selection"
+      :class="{ 'is-selection': state.selection === 'span' }"
+      role="status"
+    >
+      <span class="map-edit-selection-text">{{ selectionText }}</span>
+      <button
+        v-if="state.selection === 'span'"
+        type="button"
+        :aria-label="$gettext('Simplify the selection')"
+        @click="$emit('action', 'simplify')"
+      >
+        <span class="map-edit-text">≈</span>
+      </button>
+      <button
+        v-if="state.selection === 'span'"
+        type="button"
+        :aria-label="$gettext('Densify the selection')"
+        @click="$emit('action', 'densify')"
+      >
+        <fa-icon :icon="['miscs', 'densify']" />
+      </button>
+      <button
+        v-if="state.canSplit"
+        type="button"
+        :aria-label="state.selection === 'span' ? titles.splitSpan : titles.split"
+        @click="$emit('action', 'split')"
+      >
+        <fa-icon icon="scissors" />
+      </button>
+      <button
+        v-if="state.selection"
+        type="button"
+        :aria-label="`${deleteTitle($gettext, state.selectionCount)} (${EDIT_KEYS.delete})`"
+        @click="$emit('action', 'delete')"
+      >
+        <fa-icon icon="trash" />
+      </button>
+    </div>
+
+    <div v-if="label || hint" class="map-edit-hint" role="status">{{ label || hint }}</div>
+
+    <map-edit-help
+      v-if="help"
+      :touch="state.touch"
+      :closed="state.closed"
+      :point-editable="pointEditable"
+      :lines-editable="linesEditable"
+      :target="helpTarget"
+      :map-element="root?.parentElement"
+      @close="help = false"
+    />
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, useTemplateRef, watch, type PropType } from 'vue';
+
+import MapEditHelp from './MapEditHelp.vue';
+import { deleteTitle, EDIT_KEYS, editButtons, editHints } from './map-edit-texts';
+import type { TrackEditorState } from './track-editor';
+
+import { useGlobalProperties } from '@/js/composables/global-properties';
+import { formatNumber } from '@/js/length-format';
+
+export type MapEditAction =
+  | 'draw'
+  | 'rectangle'
+  | 'undo'
+  | 'redo'
+  | 'new-line'
+  | 'simplify'
+  | 'densify'
+  | 'merge'
+  | 'remove-times'
+  | 'touch'
+  | 'reset'
+  | 'clear'
+  | 'done'
+  | 'split'
+  | 'delete';
+
+const props = defineProps({
+  state: { type: Object as PropType<TrackEditorState>, required: true },
+  linesEditable: { type: Boolean, default: true },
+  pointEditable: { type: Boolean, default: false },
+  // a Done button: the page ends the edition (/map)
+  closable: { type: Boolean, default: false },
+  resettable: { type: Boolean, default: false },
+  // where the help opens (MapEdit.helpTarget)
+  helpTarget: { type: String, default: undefined },
+});
+
+defineEmits<{ action: [action: MapEditAction] }>();
+
+const { $gettext, $language } = useGlobalProperties();
+
+const root = useTemplateRef<HTMLElement>('root');
+const more = ref(false);
+const help = ref(false);
+
+// the titles, with their keys
+const titles = computed(() => {
+  const buttons: Record<string, string> = editButtons($gettext, props.state.closed);
+  for (const [name, key] of Object.entries(EDIT_KEYS)) buttons[name] += ` (${key})`;
+  return buttons;
+});
+
+// the help opens by itself after a point drawn (not after a deletion), once in this browser (on any page)
+const HELP_SEEN = 'MapEditHelp.seen';
+watch(
+  () => props.state.positions,
+  (positions, before) => {
+    const drawn = positions > before && (props.state.drawing || props.state.inserting);
+    if (drawn && !localStorage.getItem(HELP_SEEN)) help.value = true;
+  }
+);
+watch(help, (shown) => shown && localStorage.setItem(HELP_SEEN, '1'));
+
+// X points, Y km, +Z m -T m: of the span selected, else of the whole track
+const selectionText = computed(() => {
+  const { selection, figures } = props.state;
+  if (selection === 'point') return $gettext('The point of the document');
+  if (selection === 'vertex' || figures.count === 1) return $gettext('1 point');
+  const lang = $language.current;
+  const text = `${figures.count} ${$gettext('points')}, ${formatNumber(figures.length / 1000, lang)} km`;
+  return figures.up || figures.down ? `${text}, +${formatNumber(figures.up)}m -${formatNumber(figures.down)}m` : text;
+});
+
+// the label of a button under the mouse, at once in the place of the hint (a title would take seconds to show)
+const label = ref<string | null>(null);
+function onMouseOver(event: MouseEvent) {
+  label.value = (event.target as Element).closest('button')?.getAttribute('aria-label') ?? null;
+}
+
+// what a click (or a tap) does where the pointer is
+const hint = computed(() => {
+  const action = props.state.action;
+  return action && editHints($gettext, props.state.touch)[action];
+});
+</script>
+
+<style scoped>
+.map-edit-toolbar {
+  display: contents;
+}
+
+/* a column on the right, under the search of a place */
+.map-edit-rail {
+  top: 50%;
+  right: 0.5em;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: calc(100% - 6em);
+  overflow-y: auto;
+  /* room for the ring of the active buttons */
+  padding: 3px;
+}
+
+/* a finger needs bigger buttons */
+.ol-touch .map-edit-rail {
+  --map-button-scale: 1.5;
+  gap: 4px;
+}
+
+/* a mode on (drawing, the rectangle selection...): unmistakable, a fluorescent green ring around a green button */
+.map-edit-rail button.is-active,
+.map-edit-selection button.is-active {
+  background-color: #00a000;
+  color: white;
+  box-shadow:
+    0 0 0 2px #39ff14,
+    0 0 8px 2px #39ff14;
+}
+
+/* the selection, and the rail buttons that act on it: the same fluorescent green outline */
+.map-edit-selection.is-selection,
+.map-edit-rail button.is-selection {
+  outline: 2px solid #39ff14;
+  outline-offset: 1px;
+}
+
+.map-edit-rail button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.map-edit-rail button.is-done {
+  background-color: #2ca02c;
+  color: white;
+}
+
+.map-edit-text {
+  font-weight: bold;
+  line-height: 1;
+}
+
+.map-edit-selection {
+  top: calc(0.5em + var(--map-inset-top, 0px));
+  /* centred on the right of the search of a place (C2cMap.vue), never over it */
+  left: calc(1.5em + var(--map-button-size) + var(--map-search-width));
+  right: 0.5em;
+  width: fit-content;
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 2px 2px 0.6em;
+  white-space: nowrap;
+  /* readable on any map, as the hint */
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--c2c-text);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+}
+
+.map-edit-selection-text {
+  margin-right: 0.4em;
+  /* on two lines on a narrow map */
+  white-space: normal;
+  font-size: 0.85em;
+  font-weight: bold;
+}
+
+.map-edit-hint {
+  position: absolute;
+  bottom: calc(2.5em + var(--map-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  max-width: calc(100% - 8em);
+  padding: 0.2em 0.6em;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  font-size: 0.85rem;
+  text-align: center;
+  pointer-events: none;
+}
+</style>

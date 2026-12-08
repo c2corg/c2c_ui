@@ -265,7 +265,7 @@ describe('useDocumentEdition', () => {
   });
 
   it('tells about a save the API did not answer', async () => {
-    // a network error: axios gives no response
+    // a network error: the HTTP client gives no response
     api.save.mockImplementation(() => new ApiData(Promise.reject(new Error('Network Error'))));
     const { vm } = await mountAt('/books/edit/12/fr');
 

@@ -71,6 +71,33 @@ for asset in $(docker exec "$container" ls /usr/share/nginx/html/assets); do
 done
 docker exec "$container" ls /usr/share/nginx/html/assets | grep -q '\.mjs$' || fail "no .mjs asset to check"
 
+# the Brotli copies of the build (tools/vite-plugin-precompress.ts, brotli_static) to the browsers accepting Brotli,
+# with the type of the file; gzip (compressed by nginx) to the others, nothing to the ones accepting neither
+# (curl apart from the pipe: sh has no pipefail, a failed request would give no headers, so no Content-Encoding)
+headers() {
+  response=$(curl -sf -o /dev/null -D - -H "Accept-Encoding: $2" "http://127.0.0.1:$ui_port$1") || fail "GET $1 failed"
+  printf '%s\n' "$response" | tr -d '\r' | tr '[:upper:]' '[:lower:]'
+}
+assets=$(docker exec "$container" ls /usr/share/nginx/html/assets)
+for pattern in '^index-.*\.js$' '\.mjs$' '^translations-fr-.*\.json$' '\.css$'; do
+  asset=$(echo "$assets" | grep -E "$pattern" | while read -r file; do
+    echo "$assets" | grep -qxF "$file.br" && echo "$file" && break
+  done)
+  [ -n "$asset" ] || fail "no Brotli copy of an asset matching $pattern"
+  br_size=$(docker exec "$container" stat -c %s "/usr/share/nginx/html/assets/$asset.br")
+  type=$(content_type "/assets/$asset")
+  br=$(headers "/assets/$asset" 'gzip, deflate, br')
+  echo "$br" | grep -q '^content-encoding: br$' || fail "/assets/$asset not sent with Brotli: $br"
+  echo "$br" | grep -q "^content-length: $br_size$" || fail "/assets/$asset: not its Brotli copy ($br_size B): $br"
+  echo "$br" | grep -qF "content-type: $type" || fail "/assets/$asset: Brotli copy not served as $type: $br"
+  echo "$br" | grep -q '^vary: accept-encoding$' || fail "/assets/$asset: no Vary: Accept-Encoding: $br"
+  gz=$(headers "/assets/$asset" 'gzip')
+  echo "$gz" | grep -q '^content-encoding: gzip$' || fail "/assets/$asset not sent with gzip: $gz"
+  identity=$(headers "/assets/$asset" 'identity')
+  echo "$identity" | grep -q '^content-encoding' &&
+    fail "/assets/$asset compressed for a client accepting none: $identity"
+done
+
 # from the cache this time: the fake API is gone
 kill "$api_pid"
 api_pid=""

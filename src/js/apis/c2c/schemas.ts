@@ -790,6 +790,17 @@ const siteAddressRewrite = z.object({
   link: z.string(),
 });
 
+// an address left as it is, to look at by hand: the document it leads to does not exist (any more), its text cannot
+// be rewritten safely (an address in code...), or an address not understood (written oddly, another page of the site)
+const siteAddressManual = z.object({
+  lang: z.string(),
+  field: z.string(),
+  address: z.string(),
+  reason: z.string(),
+});
+
+export type SiteAddressManual = z.input<typeof siteAddressManual>;
+
 const siteAddressesDocument = z.object({
   document_id: z.number(),
   document_type: z.string(),
@@ -798,6 +809,8 @@ const siteAddressesDocument = z.object({
   rewrites: z.array(siteAddressRewrite),
   // the langs whose texts cannot be rewritten safely (an address in code...): to edit by hand
   unsafe: z.array(z.string()),
+  // missing from an API older than the list of the addresses left
+  manual: z.nullish(z.array(siteAddressManual)),
 });
 
 export type SiteAddressesDocument = z.input<typeof siteAddressesDocument>;
@@ -849,6 +862,10 @@ const externalLinkDocument = z.object({
   langs: z.array(z.string()),
   // the address fields holding it: 'url' (the site of a hut, of a book...; optional: older API)
   fields: z.nullish(z.array(z.string())),
+  // the labels of the link in its texts ('': an image alone), and whether a text writes the address alone
+  // (optional: older API)
+  labels: z.nullish(z.array(z.string())),
+  bare: z.nullish(z.boolean()),
   // when and by whom the link was last added to the document (null: before it was recorded; optional: older API)
   added_at: z.nullish(z.string()),
   added_by: z.nullish(deletedDocumentUser),
@@ -884,6 +901,8 @@ const externalLink = z.object({
   host_uncheckable: z.nullish(z.boolean()),
   // of such a site: never checked by hand, or more than a year ago
   hand_check_due: z.nullish(z.boolean()),
+  // one of the new links (added lately by a contributor, not reviewed), whatever the list
+  new: z.nullish(z.boolean()),
   documents_count: z.number(),
   documents: z.array(externalLinkDocument),
 });

@@ -5,13 +5,12 @@
 </template>
 
 <script setup lang="ts">
-import type { IconLookup } from '@fortawesome/fontawesome-svg-core';
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import config from '@/js/config';
-import iconSvg from '@/js/icon-svg';
+import { iconSvg } from '@/js/icons';
 import {
   fallBackToBasicImage,
   getEmbeddedImage,
@@ -19,7 +18,7 @@ import {
   getThumbnailSize,
   type ImageSize,
 } from '@/js/image-urls';
-import { sanitizeRichHtml } from '@/js/sanitize-html';
+import { loadSanitizer } from '@/js/sanitizer';
 import type { ViewerImage } from '@/js/vue-plugins/image-viewer';
 
 // copied from vue router : https://github.com/vuejs/vue-router/blob/dev/src/components/link.js
@@ -44,7 +43,7 @@ function guardEvent(e: MouseEvent) {
 }
 
 const getFontAwesomeSrc = function (prefix: string, iconeName: string) {
-  let svgSource = iconSvg({ prefix, iconName: iconeName } as IconLookup);
+  let svgSource = iconSvg({ prefix, iconName: iconeName });
   svgSource = svgSource.replace('fill="currentColor"', 'fill="#F93"');
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgSource);
 };
@@ -86,8 +85,16 @@ function loadAllImages() {
   }
 }
 
-function compute() {
-  const container = containerEl.value!;
+// the last content asked: a content changed while DOMPurify loads is not shown
+let computing = 0;
+
+async function compute() {
+  const asked = ++computing;
+  const { sanitizeRichHtml } = await loadSanitizer();
+  const container = containerEl.value;
+  if (asked !== computing || !container) {
+    return;
+  }
 
   const addClasses = function (cssSelector: string, classes: string[]) {
     const nodes = container.querySelectorAll(cssSelector);
@@ -261,8 +268,8 @@ function computeAnchors(anchors: Iterable<HTMLAnchorElement>) {
         name: attribute('c2c:document-type')!.slice(0, -1),
         params: {
           id: parseInt(attribute('c2c:document-id')!, 10),
-          lang: attribute('c2c:lang'),
-          title: attribute('c2c:slug'),
+          lang: attribute('c2c:lang') ?? null,
+          title: attribute('c2c:slug') ?? null,
         },
         hash: attribute('c2c:anchor') ? '#' + attribute('c2c:anchor') : undefined,
       });
@@ -282,10 +289,13 @@ function computeAnchors(anchors: Iterable<HTMLAnchorElement>) {
   }
 }
 
-watch(() => props.content, compute);
+watch(
+  () => props.content,
+  () => void compute()
+);
 
 onMounted(() => {
-  compute();
+  void compute();
   window.addEventListener('beforeprint', loadAllImages);
 });
 

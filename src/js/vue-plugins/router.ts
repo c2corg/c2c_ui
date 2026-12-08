@@ -13,60 +13,122 @@ import constants, { type DocumentDefinition } from '@/js/constants';
 import { documentPathPrefix } from '@/js/document-paths';
 import { once } from '@/js/event-bus';
 import { forgetReturnUrl, relayTarget } from '@/js/trackers-oauth-relay';
+import { translatedView } from '@/js/view-translations';
 import NotFoundView from '@/views/static-views/NotFoundView.vue';
 import { setTrackAside } from '@/views/wiki/edition/utils/prefill-from-query';
 
 // The views are loaded with their first navigation, not in the startup bundle (#4875). NotFoundView stays in it:
 // LoadingNotification, a global component, shows it.
-const AreaView = () => import('@/views/document/AreaView.vue');
-const ArticleView = () => import('@/views/document/ArticleView.vue');
-const BookView = () => import('@/views/document/BookView.vue');
-const ImageView = () => import('@/views/document/ImageView.vue');
-const MapView = () => import('@/views/document/MapView.vue');
-const OutingView = () => import('@/views/document/OutingView.vue');
-const OutingStatisticsView = () => import('@/views/document/OutingStatisticsView.vue');
-const ProfileView = () => import('@/views/document/ProfileView.vue');
-const RouteView = () => import('@/views/document/RouteView.vue');
-const WaypointView = () => import('@/views/document/WaypointView.vue');
-const XreportView = () => import('@/views/document/XreportView.vue');
-const DocumentsPrintingView = () => import('@/views/documents/DocumentsPrintingView.vue');
-const DocumentsView = () => import('@/views/documents/DocumentsView.vue');
-const WaypointsMapView = () => import('@/views/documents/WaypointsMapView.vue');
-const HomeView = () => import('@/views/portals/HomeView.vue');
-const ItinevertView = () => import('@/views/portals/ItinevertView.vue');
-const SophiePictureContestView = () => import('@/views/portals/SophiePictureContestView.vue');
-const OutingsStatsView = () => import('@/views/portals/outings-stats/OutingsStatsView.vue');
-const LocateImagesView = () => import('@/views/user/LocateImagesView.vue');
-const SeracView = () => import('@/views/static-views/SeracView.vue');
-const SchussView = () => import('@/views/SchussView.vue');
-const TopoguideView = () => import('@/views/static-views/TopoguideView.vue');
-const AccountView = () => import('@/views/user/AccountView.vue');
-const FollowingView = () => import('@/views/user/FollowingView.vue');
-const ModerationView = () => import('@/views/moderation/ModerationView.vue');
-const LoginView = () => import('@/views/user/LoginView.vue');
-const TrackersExchangeTokenView = () => import('@/views/user/TrackersExchangeTokenView.vue');
-const TrackersView = () => import('@/views/user/TrackersView.vue');
-const AreaEditionView = () => import('@/views/wiki/edition/AreaEditionView.vue');
-const ArticleEditionView = () => import('@/views/wiki/edition/ArticleEditionView.vue');
-const BookEditionView = () => import('@/views/wiki/edition/BookEditionView.vue');
-const ImageEditionView = () => import('@/views/wiki/edition/ImageEditionView.vue');
-const MapEditionView = () => import('@/views/wiki/edition/MapEditionView.vue');
-const OutingEditionView = () => import('@/views/wiki/edition/OutingEditionView.vue');
-const ProfileEditionView = () => import('@/views/wiki/edition/ProfileEditionView.vue');
-const RouteEditionView = () => import('@/views/wiki/edition/RouteEditionView.vue');
-const WaypointEditionView = () => import('@/views/wiki/edition/WaypointEditionView.vue');
-const XreportEditionView = () => import('@/views/wiki/edition/XreportEditionView.vue');
-const WhatsNewView = () => import(`@/views/wiki/WhatsNewView.vue`);
-const HistoryView = () => import(`@/views/wiki/HistoryView.vue`);
-const AssociationsHistoryView = () => import(`@/views/wiki/AssociationsHistoryView.vue`);
-const DiffView = () => import(`@/views/wiki/DiffView.vue`);
-const YetiView = () => import(`@/views/portals/YetiView.vue`);
+const AreaView = translatedView('document/AreaView', () => import('@/views/document/AreaView.vue'));
+const ArticleView = translatedView('document/ArticleView', () => import('@/views/document/ArticleView.vue'));
+const BookView = translatedView('document/BookView', () => import('@/views/document/BookView.vue'));
+const ImageView = translatedView('document/ImageView', () => import('@/views/document/ImageView.vue'));
+const MapView = translatedView('document/MapView', () => import('@/views/document/MapView.vue'));
+const OutingView = translatedView('document/OutingView', () => import('@/views/document/OutingView.vue'));
+const OutingStatisticsView = translatedView(
+  'document/OutingStatisticsView',
+  () => import('@/views/document/OutingStatisticsView.vue')
+);
+const ProfileView = translatedView('document/ProfileView', () => import('@/views/document/ProfileView.vue'));
+const RouteView = translatedView('document/RouteView', () => import('@/views/document/RouteView.vue'));
+const WaypointView = translatedView('document/WaypointView', () => import('@/views/document/WaypointView.vue'));
+const XreportView = translatedView('document/XreportView', () => import('@/views/document/XreportView.vue'));
+const DocumentsPrintingView = translatedView(
+  'documents/DocumentsPrintingView',
+  () => import('@/views/documents/DocumentsPrintingView.vue')
+);
+const DocumentsView = translatedView('documents/DocumentsView', () => import('@/views/documents/DocumentsView.vue'));
+const WaypointsMapView = translatedView(
+  'documents/WaypointsMapView',
+  () => import('@/views/documents/WaypointsMapView.vue')
+);
+const HomeView = translatedView('portals/HomeView', () => import('@/views/portals/HomeView.vue'));
+const ItinevertView = translatedView('portals/ItinevertView', () => import('@/views/portals/ItinevertView.vue'));
+const SophiePictureContestView = translatedView(
+  'portals/SophiePictureContestView',
+  () => import('@/views/portals/SophiePictureContestView.vue')
+);
+const OutingsStatsView = translatedView(
+  'portals/outings-stats/OutingsStatsView',
+  () => import('@/views/portals/outings-stats/OutingsStatsView.vue')
+);
+const LocateImagesView = translatedView('user/LocateImagesView', () => import('@/views/user/LocateImagesView.vue'));
+const SeracView = translatedView('static-views/SeracView', () => import('@/views/static-views/SeracView.vue'));
+const SchussView = translatedView('SchussView', () => import('@/views/SchussView.vue'));
+const TopoguideView = translatedView(
+  'static-views/TopoguideView',
+  () => import('@/views/static-views/TopoguideView.vue')
+);
+const AccountView = translatedView('user/AccountView', () => import('@/views/user/AccountView.vue'));
+const FollowingView = translatedView('user/FollowingView', () => import('@/views/user/FollowingView.vue'));
+const ModerationView = translatedView(
+  'moderation/ModerationView',
+  () => import('@/views/moderation/ModerationView.vue')
+);
+const LoginView = translatedView('user/LoginView', () => import('@/views/user/LoginView.vue'));
+const TrackersExchangeTokenView = translatedView(
+  'user/TrackersExchangeTokenView',
+  () => import('@/views/user/TrackersExchangeTokenView.vue')
+);
+const TrackersView = translatedView('user/TrackersView', () => import('@/views/user/TrackersView.vue'));
+const AreaEditionView = translatedView(
+  'wiki/edition/AreaEditionView',
+  () => import('@/views/wiki/edition/AreaEditionView.vue')
+);
+const ArticleEditionView = translatedView(
+  'wiki/edition/ArticleEditionView',
+  () => import('@/views/wiki/edition/ArticleEditionView.vue')
+);
+const BookEditionView = translatedView(
+  'wiki/edition/BookEditionView',
+  () => import('@/views/wiki/edition/BookEditionView.vue')
+);
+const ImageEditionView = translatedView(
+  'wiki/edition/ImageEditionView',
+  () => import('@/views/wiki/edition/ImageEditionView.vue')
+);
+const MapEditionView = translatedView(
+  'wiki/edition/MapEditionView',
+  () => import('@/views/wiki/edition/MapEditionView.vue')
+);
+const OutingEditionView = translatedView(
+  'wiki/edition/OutingEditionView',
+  () => import('@/views/wiki/edition/OutingEditionView.vue')
+);
+const ProfileEditionView = translatedView(
+  'wiki/edition/ProfileEditionView',
+  () => import('@/views/wiki/edition/ProfileEditionView.vue')
+);
+const RouteEditionView = translatedView(
+  'wiki/edition/RouteEditionView',
+  () => import('@/views/wiki/edition/RouteEditionView.vue')
+);
+const WaypointEditionView = translatedView(
+  'wiki/edition/WaypointEditionView',
+  () => import('@/views/wiki/edition/WaypointEditionView.vue')
+);
+const XreportEditionView = translatedView(
+  'wiki/edition/XreportEditionView',
+  () => import('@/views/wiki/edition/XreportEditionView.vue')
+);
+const WhatsNewView = translatedView('wiki/WhatsNewView', () => import('@/views/wiki/WhatsNewView.vue'));
+const HistoryView = translatedView('wiki/HistoryView', () => import('@/views/wiki/HistoryView.vue'));
+const AssociationsHistoryView = translatedView(
+  'wiki/AssociationsHistoryView',
+  () => import('@/views/wiki/AssociationsHistoryView.vue')
+);
+const DiffView = translatedView('wiki/DiffView', () => import('@/views/wiki/DiffView.vue'));
+const YetiView = translatedView('portals/YetiView', () => import('@/views/portals/YetiView.vue'));
+const MetaskirandoView = translatedView(
+  'portals/metaskirando/MetaskirandoView',
+  () => import('@/views/portals/metaskirando/MetaskirandoView.vue')
+);
 // the pages of the phone layout (bottom tab bar)
-const MeView = () => import('@/views/user/MeView.vue');
-const SettingsView = () => import('@/views/user/SettingsView.vue');
-const FavouritesView = () => import('@/views/user/FavouritesView.vue');
-const DraftsView = () => import('@/views/user/DraftsView.vue');
-const AppGuideView = () => import('@/views/static-views/AppGuideView.vue');
+const MeView = translatedView('user/MeView', () => import('@/views/user/MeView.vue'));
+const SettingsView = translatedView('user/SettingsView', () => import('@/views/user/SettingsView.vue'));
+const FavouritesView = translatedView('user/FavouritesView', () => import('@/views/user/FavouritesView.vue'));
+const DraftsView = translatedView('user/DraftsView', () => import('@/views/user/DraftsView.vue'));
+const AppGuideView = translatedView('static-views/AppGuideView', () => import('@/views/static-views/AppGuideView.vue'));
 
 const routes: RouteRecordRaw[] = [
   { path: '/', name: 'home', component: HomeView },
@@ -93,6 +155,7 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true },
   },
   { path: '/yeti/:document_id(\\d+)?/:page?', name: 'yeti', component: YetiView },
+  { path: '/metaskirando', name: 'metaskirando', component: MetaskirandoView },
   { path: '/outings-stats', name: 'outings-stats', component: OutingsStatsView },
   { path: '/locate-images', name: 'locate-images', component: LocateImagesView, meta: { requiresAuth: true } },
   { path: '/sophie-picture-contest/:year(\\d+)?', name: 'sophie-picture-contest', component: SophiePictureContestView },

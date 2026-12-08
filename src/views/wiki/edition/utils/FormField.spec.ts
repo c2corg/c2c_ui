@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import FormField from './FormField.vue';
 
@@ -8,8 +8,9 @@ import genericComponents from '@/js/vue-plugins/generic-components';
 
 const field = constants.objectDefinitions.outing.fields.ski_rating;
 
-const mountSkiRating = (attrs: Record<string, unknown> = {}) =>
-  mount(FormField, {
+// the inputs are async components (loaded with the first one shown): rendered once their module is loaded
+const mountSkiRating = async (attrs: Record<string, unknown> = {}) => {
+  const wrapper = mount(FormField, {
     props: { document: { activities: ['skitouring'], ski_rating: null }, field },
     attrs,
     global: {
@@ -23,11 +24,14 @@ const mountSkiRating = (attrs: Record<string, unknown> = {}) =>
       stubs: { MarkerHelper: true, FaIcon: true },
     },
   });
+  await vi.waitFor(() => expect(wrapper.find('select, input').exists()).toBe(true));
+  return wrapper;
+};
 
 // the outing form opens the cotometer from the "?" prefix of the ski rating field
 describe('wiki FormField', () => {
   it('shows the prefix of its input, and emits click-prefix when it is clicked', async () => {
-    const wrapper = mountSkiRating({ prefix: '?' });
+    const wrapper = await mountSkiRating({ prefix: '?' });
 
     const prefix = wrapper.find('.button.prefix');
     expect(prefix.exists()).toBe(true);
@@ -37,7 +41,8 @@ describe('wiki FormField', () => {
     expect(wrapper.emitted('click-prefix')).toHaveLength(1);
   });
 
-  it('has no prefix by default', () => {
-    expect(mountSkiRating().find('.button.prefix').exists()).toBe(false);
+  it('has no prefix by default', async () => {
+    const wrapper = await mountSkiRating();
+    expect(wrapper.find('.button.prefix').exists()).toBe(false);
   });
 });

@@ -35,7 +35,7 @@ import { computed, onBeforeUnmount, ref, useTemplateRef } from 'vue';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { useGlobalProperties } from '@/js/composables/global-properties';
-import { sanitizeRichHtml } from '@/js/sanitize-html';
+import { loadSanitizer } from '@/js/sanitizer';
 import { registerHelperWindow } from '@/js/vue-plugins/helper-window';
 
 const { $gettext, $language } = useGlobalProperties();
@@ -61,7 +61,8 @@ const helper = computed(() => {
 
 type CookedArticle = { protected?: boolean; cooked: { title: string; description: string } };
 
-function computeHtml(article: CookedArticle) {
+async function computeHtml(article: CookedArticle) {
+  const { sanitizeRichHtml } = await loadSanitizer();
   showModifyButton.value = !article.protected;
   const cooked = article.cooked;
 

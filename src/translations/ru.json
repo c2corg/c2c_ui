@@ -16,6 +16,7 @@
     "(MRD), you do not have to enter any parameters other than the danger level(s) given by the avalanche bulletin.": "(MRD), Вы должны ввести только уровень/уровни опасности из лавинной сводки",
     "(MRE), you can enter the sectors of the compass rose that are reported as critical in the avalanche bulletin.": "(MRE), Вы должны ввести сектора розы направлений критических согласно лавинной сводке",
     "(MRP), you can refine the hazard potential, set group size and any precautionary measures being considered.": "(MRP), Вы можете уточнить уровени потенциальной опасности с учетом размера группы и принятых предосторожностей",
+    ", where incidents and accidents are shared so that everyone can learn from them.": ", где делятся происшествиями и несчастными случаями, чтобы все могли извлечь из них уроки.",
     "1 or 2 complications (steeper or narrow section...)": "1 или 2 более сложных части (круче или уще)",
     "10 meters minimum while ascending": "минимум 10м во время восхождения",
     "10min": {
@@ -81,6 +82,7 @@
     },
     "Activity feed": "Лента активности",
     "Add": "Добавить",
+    "Add an avalanche report": "Добавить отчёт о лавине",
     "Add here maps not automatically referenced": "Добавить карты, которые не были добавлены автоматически",
     "Add images": "Добавить изображения",
     "Add the first outing": "Добавить первый отчет",
@@ -137,7 +139,6 @@
     "Checking...": "проверка...",
     "Child": "ребенок",
     "Choose file": "Выберите файл",
-    "Clear": "стереть",
     "Close": {
       "$$noContext": "закрыть",
       "Map controls": "закрыть"
@@ -262,6 +263,7 @@
     "Image could not be processed": "Изображение не может быт обработано",
     "Image count": "Количество изображений",
     "Improve our understanding of risks": "Улучшить наше понимание рисков",
+    "In addition to your outing report, you can:": "В дополнение к вашему отчёту вы можете:",
     "In progress": "В процессе",
     "Incidents and accidents": "Происшествия и несчастные случаи",
     "Information about the terrain, like elevations, lengths...": "Данные о местности, такие как высоты, протяженность",
@@ -426,6 +428,7 @@
     "Rotate image left": "Поверните налево",
     "Rotate image right": "Поверните направо",
     "SERAC": "Серак",
+    "SERAC database": "базу данных SERAC",
     "SERAC is a worldwide incidents and accidents database aiming at increasing safety in rock climbing and mountain sports.": "SERAC это общемировая база несчастных случаев и инцидентов в скалолазании и других видах спорта, связанных с горами. Ее целью является увеличение безопасности этих видов спорта.",
     "Save": "Сохранить",
     "Search ...": "Поиск ...",
@@ -493,6 +496,7 @@
     "View in other lang": "Посмотреть на другом языке",
     "Visible on map": "Видим на карте",
     "Warning: This action cannot be undone!": "Внимание: Это действие не может быть отменено",
+    "Waypoints": "Путевые точки",
     "Weather & conditions": "Метеоусловия",
     "Weather forecast (meteoblue)": "Прогноз погоды ( источник meteoblue)",
     "Wet snow: orientation not taken into account": "Мокрый снег: ориентация не принимается во внимание",
@@ -867,6 +871,7 @@
     "impossible": {
       "glacier_ratings": "Невозможно"
     },
+    "in the": "в",
     "including dominant slopes": "Учитывать вышестоящие склоны",
     "increase_impact": "Причины, усугубившие последствия события",
     "injury_without_fall": {

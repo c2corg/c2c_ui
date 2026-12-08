@@ -223,13 +223,17 @@ function onRemoveFeatures() {
 }
 
 function uploadGpx(event: Event) {
+  const file = (event.target as HTMLInputElement).files?.[0];
+  if (!file) return;
   loading.value = true;
-  const reader = new FileReader();
-  reader.onload = () => {
-    loading.value = false;
-    yetixEvents.emit('gpx', reader.result);
-  };
-  reader.readAsText((event.target as HTMLInputElement).files![0]);
+  // a file that cannot be read: nothing (as the FileReader before)
+  void file
+    .text()
+    .then(
+      (content) => yetixEvents.emit('gpx', content),
+      () => undefined
+    )
+    .finally(() => (loading.value = false));
   // empty the input, because if user wants to upload same trace
   // change event is not fired
   // and emit gpx event

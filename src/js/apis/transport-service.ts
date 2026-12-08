@@ -1,7 +1,6 @@
-import axios, { type AxiosInstance } from 'axios';
-
 import retryOn429 from './retry-on-429';
 
+import { HttpClient } from '@/js/apis/http';
 import concurrencyLimit from '@/js/concurrency-limit';
 import config from '@/js/config';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
@@ -35,28 +34,28 @@ export function accessWaypointIds(document: C2cDocument): DocumentId[] {
 }
 
 class TransportService {
-  axios: AxiosInstance;
+  http: HttpClient;
 
   constructor() {
-    this.axios = axios.create({
+    this.http = new HttpClient({
       baseURL: config.urls.api,
     });
-    retryOn429(this.axios);
+    retryOn429(this.http);
   }
 
   /** Retrieves public transport stops for a given waypoint */
   getStopareas(waypointId: DocumentId) {
-    return limit(() => this.axios.get<{ stopareas?: Stoparea[] }>(`/waypoints/${waypointId}/stopareas`));
+    return limit(() => this.http.get<{ stopareas?: Stoparea[] }>(`/waypoints/${waypointId}/stopareas`));
   }
 
   /** Get list of waypoint ids that are accessible in TC for a route */
   getWaypointsAccessibleTC(routeId: DocumentId) {
-    return this.axios.get(`/routes/${routeId}/stopareaswaypoints`).then((response) => response.data);
+    return this.http.get(`/routes/${routeId}/stopareaswaypoints`).then((response) => response.data);
   }
 
   /** Check if a waypoint is accessible by public transport */
   isReachable(waypointId: DocumentId): Promise<boolean> {
-    return limit(() => this.axios.get<boolean>(`/waypoints/${waypointId}/isReachable`)).then(
+    return limit(() => this.http.get<boolean>(`/waypoints/${waypointId}/isReachable`)).then(
       (response) => response.data
     );
   }

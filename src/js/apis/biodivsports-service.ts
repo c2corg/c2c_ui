@@ -1,12 +1,12 @@
-import axios, { type AxiosInstance } from 'axios';
+import { HttpClient } from '@/js/apis/http';
 
 type Extent = [number, number, number, number];
 
 class BiodivSportsService {
-  axios: AxiosInstance;
+  http: HttpClient;
 
   constructor() {
-    this.axios = axios.create({ baseURL: 'https://biodiv-sports.fr/api/v2' });
+    this.http = new HttpClient({ baseURL: 'https://biodiv-sports.fr/api/v2' });
   }
 
   fetchData(extent: Extent, activities: string[] | undefined, language: string) {
@@ -30,7 +30,7 @@ class BiodivSportsService {
       params['practices'] = practices.join(',');
     }
 
-    return this.axios.get('/sensitivearea/', { params });
+    return this.http.get('/sensitivearea/', { params });
   }
 }
 

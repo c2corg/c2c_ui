@@ -1,25 +1,27 @@
-import axios, { AxiosError, type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { HttpClient, HttpError } from './http';
+import { fetchAnswer } from './http-test-utils';
 import retryOn429 from './retry-on-429';
 
-// an axios instance whose requests get the given answers in turn: a status, with its headers and body
+// a client whose requests get the given answers in turn: a status, with its headers and body
 type Answer = { status: number; headers?: Record<string, string>; data?: unknown };
 
 const instanceAnswering = (...answers: Answer[]) => {
-  const adapter = vi.fn<AxiosAdapter>((config: InternalAxiosRequestConfig) => {
+  const adapter = vi.fn(() => {
     const { status, headers = {}, data = '' } = answers.shift() ?? { status: 200 };
-    const response = { status, statusText: '', headers, data, config };
-    return status < 400
-      ? Promise.resolve(response)
-      : Promise.reject(new AxiosError('failed', String(status), config, null, response));
+    return Promise.resolve(fetchAnswer(data, { status, headers }));
   });
-  return { instance: retryOn429(axios.create({ adapter })), adapter };
+  vi.stubGlobal('fetch', adapter);
+  return { instance: retryOn429(new HttpClient({ baseURL: 'http://api.test' })), adapter };
 };
 
 describe('retryOn429', () => {
   beforeEach(() => vi.useFakeTimers());
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
 
   it('retries a GET once, after the delay of the Retry-After header', async () => {
     const { instance, adapter } = instanceAnswering({ status: 429, headers: { 'retry-after': '3' } }, { status: 200 });
@@ -48,7 +50,7 @@ describe('retryOn429', () => {
 
   it('does not retry a write, a second 429, or a delay over 30 seconds', async () => {
     const write = instanceAnswering({ status: 429, headers: { 'retry-after': '1' } });
-    await expect(write.instance.post('/outings', {})).rejects.toThrow(AxiosError);
+    await expect(write.instance.post('/outings', {})).rejects.toThrow(HttpError);
     expect(write.adapter).toHaveBeenCalledTimes(1);
 
     const twice = instanceAnswering(
@@ -56,13 +58,13 @@ describe('retryOn429', () => {
       { status: 429, headers: { 'retry-after': '1' } }
     );
     const request = twice.instance.get('/routes');
-    const rejected = expect(request).rejects.toThrow(AxiosError);
+    const rejected = expect(request).rejects.toThrow(HttpError);
     await vi.advanceTimersByTimeAsync(1000);
     await rejected;
     expect(twice.adapter).toHaveBeenCalledTimes(2);
 
     const long = instanceAnswering({ status: 429, headers: { 'retry-after': '60' } });
-    await expect(long.instance.get('/routes')).rejects.toThrow(AxiosError);
+    await expect(long.instance.get('/routes')).rejects.toThrow(HttpError);
     expect(long.adapter).toHaveBeenCalledTimes(1);
   });
 });

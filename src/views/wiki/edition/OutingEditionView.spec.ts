@@ -1,3 +1,4 @@
+import { RouterLinkStub } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 
@@ -74,7 +75,8 @@ describe('OutingEditionView', () => {
     const edition = mountEdition(OutingEditionView, 'outing');
     const document = outing(null);
     edition.setDocument(document);
-    const reportLink = () => edition.wrapper.findAll('a').find((link) => link.text().trim() === 'Add a report');
+    const reportLink = () =>
+      edition.wrapper.findAll('a').find((link) => link.text().trim() === 'Add an avalanche report');
     const homeLink = () => edition.wrapper.findAll('a').find((link) => link.text().trim() === 'data-avalanche.org');
 
     expect(reportLink()).toBeUndefined();
@@ -87,7 +89,9 @@ describe('OutingEditionView', () => {
     expect(homeLink()?.attributes('href')).toBe('https://www.data-avalanche.org/?lang=fr');
     expect(reportLink()?.classes()).not.toContain('external-link');
     expect(homeLink()?.classes()).toContain('external-link');
-    const description = edition.wrapper.findAll('p.help span').find((span) => span.text().includes('dedicated'));
+    const description = edition.wrapper
+      .findAll('.avalanche-suggestions li span')
+      .find((span) => span.text().includes('dedicated'));
     expect(description?.text().startsWith(',')).toBe(true);
     expect(description?.text().length).toBeLessThanOrEqual(200);
 
@@ -109,6 +113,45 @@ describe('OutingEditionView', () => {
       expect(reportLink()).toBeUndefined();
       expect(homeLink()).toBeUndefined();
     });
+  });
+
+  it('suggests a report in the SERAC database for an avalanche triggered during the outing', async () => {
+    const edition = mountEdition(OutingEditionView, 'outing');
+    edition.setDocument(outing(null));
+    const seracLinks = () =>
+      edition.wrapper
+        .findAllComponents(RouterLinkStub)
+        .filter((link) => ['xreport-add', 'serac'].includes((link.props('to') as { name: string }).name));
+    const intro = () => edition.wrapper.find('.avalanche-suggestions p').text();
+    const itemCount = () => edition.wrapper.findAll('.avalanche-suggestions li').length;
+    const suggestion = () =>
+      edition.wrapper.findAll('.avalanche-suggestions li').find((li) => li.text().includes('SERAC database'));
+
+    expect(suggestion()).toBeUndefined();
+
+    edition.document().avalanche_signs = ['natural_avalanche'];
+    // the data-avalanche.org suggestion, found by its description
+    const dataAvalanche = (text: string) => text.includes('dedicated to improving and sharing knowledge');
+    await vi.waitFor(() => expect(dataAvalanche(edition.wrapper.text())).toBe(true));
+    expect(suggestion()).toBeUndefined();
+    // a single suggestion, still under the introduction
+    expect(intro()).toBe('In addition to your outing report, you can:');
+    expect(itemCount()).toBe(1);
+
+    edition.document().avalanche_signs = ['danger_sign', 'accidental_avalanche'];
+    await vi.waitFor(() => expect(suggestion()).toBeDefined());
+    expect(seracLinks().map((link) => link.props('to'))).toEqual([
+      { name: 'xreport-add', params: { lang: 'fr' } },
+      { name: 'serac' },
+    ]);
+    expect(seracLinks().map((link) => link.attributes('target'))).toEqual(['_blank', '_blank']);
+    // before the data-avalanche.org suggestion
+    const items = edition.wrapper.findAll('.avalanche-suggestions li').map((li) => li.text());
+    expect(items).toHaveLength(2);
+    expect(items.findIndex((text) => text.includes('SERAC database'))).toBeLessThan(items.findIndex(dataAvalanche));
+
+    edition.document().avalanche_signs = [];
+    await vi.waitFor(() => expect(edition.wrapper.find('.avalanche-suggestions').exists()).toBe(false));
   });
 
   it('lists the routes the track followed, 10 first, then more on demand', async () => {
@@ -422,7 +465,7 @@ describe('OutingEditionView', () => {
 
       picker().vm.$emit('pick', { activity, geometry: { type: 'LineString' } });
 
-      expect(edition.setGeometry).toHaveBeenCalledWith({ type: 'LineString' }, activity);
+      expect(edition.setGeometry).toHaveBeenCalledWith({ geojson: { type: 'LineString' }, activity });
       // an older activity, or a GPS file: the window of the map
       picker().vm.$emit('more');
       expect(edition.openGPSModal).toHaveBeenCalledOnce();
@@ -460,7 +503,7 @@ describe('OutingEditionView', () => {
       edition.setDocument(outing(null));
       edition.hooks().afterLoad!();
 
-      await vi.waitFor(() => expect(edition.setGeometry).toHaveBeenCalledWith(gpx));
+      await vi.waitFor(() => expect(edition.setGeometry).toHaveBeenCalledWith({ text: gpx }));
     });
 
     it('reads the track set aside while the user signed in', async () => {
@@ -471,7 +514,7 @@ describe('OutingEditionView', () => {
       edition.setDocument(outing(null));
       edition.hooks().afterLoad!();
 
-      await vi.waitFor(() => expect(edition.setGeometry).toHaveBeenCalledWith(gpx));
+      await vi.waitFor(() => expect(edition.setGeometry).toHaveBeenCalledWith({ text: gpx }));
     });
 
     it('forgets a track set aside for another form when the url gives its own', async () => {
@@ -482,7 +525,7 @@ describe('OutingEditionView', () => {
       edition.setDocument(outing(null));
       edition.hooks().afterLoad!();
 
-      await vi.waitFor(() => expect(edition.setGeometry).toHaveBeenCalledWith(gpx));
+      await vi.waitFor(() => expect(edition.setGeometry).toHaveBeenCalledWith({ text: gpx }));
       expect(window.sessionStorage.length).toBe(0);
       expect(redirect).toMatch(/#track=\w+$/);
     });

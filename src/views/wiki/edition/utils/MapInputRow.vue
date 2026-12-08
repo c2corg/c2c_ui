@@ -6,7 +6,7 @@
           <button class="button is-primary is-small" @click="openGPSModal" v-translate>Upload a GPS track</button>
           <gps-upload-modal ref="gpsUploadModal" @data="setGeometry"></gps-upload-modal>
         </div>
-        <gps-file-upload class="upload-button" @click="setGeometry" v-else>
+        <gps-file-upload class="upload-button" @file="(file: File) => setGeometry({ file })" v-else>
           <span v-translate>Upload a GPS track</span>
         </gps-file-upload>
       </div>
@@ -29,17 +29,17 @@
     <tracking-invite v-if="geomDetailEditable && trackingLinked === false" class="mb-3"></tracking-invite>
 
     <div class="columns is-multiline">
-      <div class="column is-12 map-container">
-        <ol-map
+      <!-- a GPS file dropped on the map is read as one uploaded -->
+      <div class="column is-12 map-container" v-on="dropListeners">
+        <c2c-map
           ref="map"
           :initial-extent="initialExtent ?? undefined"
-          :documents="documents ?? undefined"
-          :edited-document="document"
-          :geom-detail-editable="geomDetailEditable"
+          :documents="mapDocuments"
+          :edit="edit"
           show-center-on-geolocation
           show-recenter-on
           @move="$emit('move', $event)"
-          @track="onTrack"
+          @edit="onEdit"
         />
       </div>
       <div class="column is-6">
@@ -59,27 +59,32 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, useTemplateRef, watch, type PropType } from 'vue';
+import { computed, onMounted, reactive, ref, shallowRef, toRaw, useTemplateRef, watch, type PropType } from 'vue';
 
-import GpsFileUpload from '@/components/map/GpsFileUpload.vue';
-import GpsUploadModal from '@/components/map/GpsUploadModal.vue';
 // imported, not the global async map-view: the edition views call the map as soon as they load, and the edition
 // chunk is lazy anyway (#4876)
-import OlMap from '@/components/map/OlMap.vue';
+import C2cMap, { type MapEdit } from '@/components/map/C2cMap.vue';
+import GpsFileUpload from '@/components/map/GpsFileUpload.vue';
+import GpsUploadModal from '@/components/map/GpsUploadModal.vue';
 import TrackingInvite from '@/components/tracking/TrackingInvite.vue';
 import trackingService, { type Activity } from '@/js/apis/tracking-service';
+import { useFileDrop } from '@/js/composables/file-drop';
 import { useFormField } from '@/js/composables/form-registration';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { DEM_ZOOM, fixGeometryElevations, markDemElevation } from '@/js/geo/elevation';
-import { geometryToLonLat } from '@/js/geo/projection';
-import ol from '@/js/libs/ol';
+import { trackLines } from '@/js/geo/gps-file';
+import { type GpsInput, readGpsInput } from '@/js/geo/gps-file-input';
+import { fromLonLat, toLonLat } from '@/js/geo/projection';
+import {
+  documentEditGeometry,
+  documentGeometryOf,
+  editableParts,
+  importedGeometry,
+} from '@/js/geo/track-edit/document-geometry';
+import type { EditGeometry } from '@/js/geo/track-edit/track-ops';
 import { documentProperty } from '@/js/properties';
-import { notify } from '@/js/toast';
+import { notify, toast } from '@/js/toast';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
-
-const geoJSONFormat = new ol.format.GeoJSON();
-const FORM_PROJ = 'EPSG:4326';
-const DATA_PROJ = 'EPSG:3857';
 
 const props = defineProps({
   ...documentProperty,
@@ -111,7 +116,7 @@ const { $user, $gettext } = useGlobalProperties();
 // registered with the FormSection containing it: always visible, never in error
 useFormField('formSection', reactive({ visible: true, hasError: false }));
 
-const map = useTemplateRef<InstanceType<typeof OlMap>>('map');
+const map = useTemplateRef<InstanceType<typeof C2cMap>>('map');
 const gpsUploadModal = useTemplateRef<InstanceType<typeof GpsUploadModal>>('gpsUploadModal');
 
 const latitude = ref<number | string | null>(null);
@@ -125,26 +130,116 @@ function openGPSModal() {
   gpsUploadModal.value?.show();
 }
 
-// the tracker activity whose track is being read by the map, if any
-let readActivity: Activity | null = null;
+// --- the geometry on the map (C2cMap, track-editor.ts) ---
 
-// a GPS file, or the track of a tracking device activity
-function setGeometry(geometry: unknown, activity?: Activity) {
-  readActivity = activity ?? null;
-  try {
-    map.value!.setDocumentGeometryFromGeoFile(geometry as never);
-  } finally {
-    readActivity = null;
-  }
+// the associated documents around (the routes of an outing), and the waypoints of the document, not editable (#5049)
+const mapDocuments = computed(() => [
+  ...(props.documents ?? []),
+  ...((props.document.associations?.waypoints ?? []) as C2cDocument[]).filter(
+    (waypoint) => waypoint.geometry?.geom && waypoint.waypoint_type !== 'virtual'
+  ),
+]);
+
+const parts = computed(() => editableParts(props.document, props.geomDetailEditable));
+
+// the geometry edited, in longitude and latitude: the one the editor gave last, or the document's when it changed
+// otherwise (the latitude and longitude fields, a route associated to an outing...)
+const editGeometry = shallowRef<EditGeometry>(documentEditGeometry(props.document));
+// what the map wrote in the document last: the document changed by it is not read again
+let written: { document: unknown; geom?: string | null; geom_detail?: string | null } | null = null;
+
+// an unsaved document has no id: each one gets a key of its own, so the history of one is not kept for another
+const unsavedKeys = new WeakMap<object, number>();
+let unsavedCount = 0;
+function documentKey(document: C2cDocument): string | number {
+  if (document.document_id !== null && document.document_id !== undefined) return document.document_id;
+  const raw = toRaw(document);
+  if (!unsavedKeys.has(raw)) unsavedKeys.set(raw, ++unsavedCount);
+  return `new-${unsavedKeys.get(raw)}`;
 }
+
+const edit = computed<MapEdit>(() => ({
+  geometry: editGeometry.value,
+  ...parts.value,
+  // another document: the history of the edition starts again
+  key: documentKey(props.document),
+}));
+
+watch(
+  () => [props.document, props.document.geometry?.geom, props.document.geometry?.geom_detail] as const,
+  ([, geom, detail]) => {
+    if (
+      written &&
+      written.document === props.document &&
+      written.geom === (geom ?? null) &&
+      written.geom_detail === (detail ?? null)
+    )
+      return;
+    written = null;
+    editGeometry.value = documentEditGeometry(props.document);
+  }
+);
+
+function writeGeometry(geometry: EditGeometry) {
+  const document = props.document;
+  document.geometry = document.geometry ?? {};
+  const { geom, geom_detail: detail } = documentGeometryOf(geometry, {
+    pointEditable: parts.value.pointEditable,
+    currentPoint: document.geometry.geom ?? null,
+  });
+  if (geom !== undefined) document.geometry.geom = geom;
+  if (parts.value.linesEditable) document.geometry.geom_detail = detail;
+  written = { document, geom: document.geometry.geom ?? null, geom_detail: document.geometry.geom_detail ?? null };
+}
+
+// changed on the map
+function onEdit(geometry: EditGeometry) {
+  editGeometry.value = geometry;
+  writeGeometry(geometry);
+}
+
+/**
+ * A track given (a GPS file, the text of one, the GeoJSON of a tracker activity): its lines become the track of the
+ * document, its waypoint the point of a document without lines. A whole new track: the page hears of it (its times, the
+ * tracker activity)
+ */
+async function setGeometry(input: GpsInput) {
+  // the document the track is for: another one came while the file was read, the track is not for it
+  const target = props.document;
+  // a file the readers cannot make anything of: the same message as for a file without data
+  const file = await readGpsInput(input).catch(() => null);
+  if (props.document !== target) return;
+  const lines = file?.tracks.flatMap(trackLines);
+  const waypoint = file?.waypoints[0]?.coordinates.slice(0, 2) ?? null;
+  if (!file || (!lines?.length && !(waypoint && parts.value.pointEditable))) {
+    toast({ message: $gettext('No data could be extracted from GPS file'), type: 'is-danger' });
+    return;
+  }
+  // the waypoint of the file is the point of the document, as before (not for an outing, whose point is its routes')
+  const point = waypoint && parts.value.pointEditable ? waypoint : editGeometry.value.point;
+  if (!lines?.length || !parts.value.linesEditable) {
+    onEdit({ ...editGeometry.value, point });
+    return;
+  }
+  const { geometry, times } = importedGeometry(lines, props.document.type, point);
+  // a step of the edition: it can be undone on the map
+  onEdit(geometry);
+  // a new track: its elevations are its own, until corrected
+  markDemElevation(props.document, false);
+  emit('track', { ...times, activity: ('activity' in input && input.activity) || null });
+}
+
+// a GPS file dropped on the map is read as one chosen
+const { listeners: dropListeners } = useFileDrop(
+  (files) => void setGeometry({ file: files[0] }),
+  () => props.geomDetailEditable
+);
 
 // a track (not an area) to correct with the terrain model: no API needed, it is sampled here and saved with the document
 const canFixElevation = computed(
   () => props.document.type !== 'a' && /LineString/.test(props.document.geometry?.geom_detail ?? '')
 );
 const fixingElevation = ref(false);
-// the import of the corrected track, which the map reads as a file
-let correcting = false;
 
 async function fixElevation() {
   const edited = props.document;
@@ -163,17 +258,15 @@ async function fixElevation() {
     if (props.document !== edited || edited.geometry?.geom_detail !== detail) {
       return;
     }
-    // through the import of a file, which draws the new track and keeps the document consistent; GeoJSON files are lon/lat.
-    // Not a new track: what the former one filled (a tracker activity, its figures) stays
-    const fixed = geometryToLonLat({ ...geometry, coordinates });
-    correcting = true;
-    try {
-      map.value!.setDocumentGeometryFromGeoFile(JSON.stringify(fixed));
-    } finally {
-      correcting = false;
-    }
+    // a step of the edition, which can be undone on the map. Not a new track: what the former one filled (a tracker
+    // activity, its figures) stays
+    const fixed = documentEditGeometry({
+      ...edited,
+      geometry: { ...edited.geometry, geom_detail: JSON.stringify({ ...geometry, coordinates }) },
+    });
+    onEdit({ ...editGeometry.value, lines: fixed.lines });
     emit('elevation', { from: detail, to: edited.geometry?.geom_detail ?? '' });
-    // after the import, which forgets the mark of the former track: the history of the document tells where they came from
+    // the history of the document tells where the elevations came from
     markDemElevation(edited);
     notify(
       filled
@@ -190,16 +283,6 @@ async function fixElevation() {
   }
 }
 
-// read by the map: from setGeometry(), or dropped on it
-function onTrack(times: { start?: number; end?: number }) {
-  if (correcting) {
-    return;
-  }
-  // a new track: its elevations are its own, until corrected
-  markDemElevation(props.document, false);
-  emit('track', { ...times, activity: readActivity });
-}
-
 function setGeometryPoint() {
   if (latitude.value === null || longitude.value === null) {
     return;
@@ -208,9 +291,9 @@ function setGeometryPoint() {
   const lon = parseFloat(String(longitude.value).replace(',', '.'));
   const lat = parseFloat(String(latitude.value).replace(',', '.'));
 
-  const point = new ol.geom.Point([lon, lat]);
-  point.transform(FORM_PROJ, DATA_PROJ);
-  props.document.geometry!.geom = geoJSONFormat.writeGeometry(point);
+  if (!Number.isFinite(lon) || !Number.isFinite(lat)) return;
+  props.document.geometry = props.document.geometry ?? {};
+  props.document.geometry.geom = JSON.stringify({ type: 'Point', coordinates: fromLonLat([lon, lat]) });
 }
 
 function setLatitudeLongitude() {
@@ -218,11 +301,7 @@ function setLatitudeLongitude() {
     return;
   }
 
-  const point = geoJSONFormat.readGeometry(props.document.geometry.geom) as InstanceType<typeof ol.geom.Point>;
-
-  point.transform(DATA_PROJ, FORM_PROJ);
-
-  const coords = point.getCoordinates();
+  const coords = toLonLat(JSON.parse(props.document.geometry.geom).coordinates as number[]);
 
   longitude.value = Math.round(coords[0] * 1000000) / 1000000;
   latitude.value = Math.round(coords[1] * 1000000) / 1000000;

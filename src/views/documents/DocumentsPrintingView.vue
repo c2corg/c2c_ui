@@ -31,7 +31,6 @@
 </template>
 
 <script setup lang="ts">
-import type { AxiosResponse } from 'axios';
 import { computed, ref, watch, type Component } from 'vue';
 import { useRoute } from 'vue-router';
 
@@ -42,6 +41,7 @@ import { withoutDisplaySettings } from '@/components/map/map-url-keys';
 import { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
+import type { HttpResponse } from '@/js/apis/http';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import concurrencyLimit from '@/js/concurrency-limit';
 import constants from '@/js/constants';
@@ -114,7 +114,7 @@ function load() {
             new Promise((resolve, reject) => {
               service().getCooked(doc.document_id!, lang).then(resolve, reject);
             })
-        ) as Promise<AxiosResponse>
+        ) as Promise<HttpResponse>
       ),
       documentId: doc.document_id!,
       expectedLang: lang,

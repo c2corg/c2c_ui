@@ -13,6 +13,7 @@ import HelperWindow from './helper/HelperWindow.vue';
 import { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
+import { loadSanitizer } from '@/js/sanitizer';
 import type { Helper } from '@/js/vue-plugins/helper-window';
 import helperWindow from '@/js/vue-plugins/helper-window';
 
@@ -127,6 +128,9 @@ describe('HelperWindow', () => {
 
     const helper = (wrapper.vm as unknown as { $helper: Helper }).$helper;
     helper.show('123#rock');
+    await flushPromises();
+    // the article is shown once DOMPurify is loaded (sanitizer.ts)
+    await loadSanitizer();
     await flushPromises();
 
     expect((c2c.article as DocumentService).getCooked).toHaveBeenCalledWith(123, 'fr');

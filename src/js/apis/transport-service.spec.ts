@@ -2,14 +2,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import transport, { accessWaypointIds } from './transport-service';
 
-const answer = (stopareas: object[]) => Promise.resolve({ data: { stopareas } });
+import { httpResponse } from '@/js/apis/http-test-utils';
+
+const answer = (stopareas: object[]) => Promise.resolve(httpResponse({ data: { stopareas } }));
 
 describe('transport.getStopareasForDocuments', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it('gathers the stops of each document, and tells which documents have none', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    vi.spyOn(transport.axios, 'get').mockImplementation((url: string) =>
+    vi.spyOn(transport.http, 'get').mockImplementation((url: string) =>
       url.includes('/1/')
         ? answer([{ name: 'Gare', distance: 120 }, { name: 'Place' }])
         : url.includes('/2/')
@@ -32,7 +34,7 @@ describe('transport.getStopareasForDocuments', () => {
   });
 
   it('answers at once without documents', async () => {
-    const get = vi.spyOn(transport.axios, 'get');
+    const get = vi.spyOn(transport.http, 'get');
 
     await expect(transport.getStopareasForDocuments([])).resolves.toEqual({
       stopareas: [],

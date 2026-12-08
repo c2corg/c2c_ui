@@ -7,8 +7,19 @@
         <fa-icon :icon="toggleIcon" fixed-width />
         <strong>{{ $gettext('On the map') }}</strong>
       </button>
+      <button
+        type="button"
+        class="button is-small panel-draw"
+        :class="{ 'is-primary': drawing }"
+        :aria-pressed="drawing"
+        :title="$gettext('Draw a new track on the map')"
+        @click="$emit('draw-track')"
+      >
+        <fa-icon icon="pen" />
+        <span>{{ $gettext('Draw') }}</span>
+      </button>
       <label class="button is-small is-primary panel-import" :title="importTitle">
-        <input type="file" multiple :accept="ACCEPT" class="panel-import-input" @change="onFileInput" />
+        <input type="file" multiple :accept="accept" class="panel-import-input" @change="onFileInput" />
         <fa-icon icon="upload" />
         <span>{{ $gettext('Import a track') }}</span>
       </label>
@@ -113,6 +124,16 @@
                 <button
                   type="button"
                   class="panel-icon-button"
+                  :class="{ 'is-active': track.id === editedTrack }"
+                  :aria-pressed="track.id === editedTrack"
+                  :title="$gettext('Edit on the map')"
+                  @click.stop="$emit('edit-track', track.id === editedTrack ? null : track.id)"
+                >
+                  <fa-icon icon="pen" />
+                </button>
+                <button
+                  type="button"
+                  class="panel-icon-button"
                   :title="$gettext('Delete')"
                   @click.stop="removeTrack(track.id)"
                 >
@@ -209,8 +230,8 @@
         </ul>
       </section>
 
-      <!-- the waypoints of the view -->
-      <section class="panel-section">
+      <!-- the waypoints of the view, unless the "Waypoints" button of the map hides them -->
+      <section v-if="showWaypoints" class="panel-section">
         <h3 class="panel-section-title">
           {{ $gettext('Waypoints') }}
           <span v-if="waypoints.length" class="panel-meta">({{ waypoints.length }})</span>
@@ -249,6 +270,7 @@ import { useRouter } from 'vue-router';
 
 import type { DensityTrack } from '@/components/map/density-overlays';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { lineCoordinates } from '@/js/geo/geometry';
 import {
   type GpsFile,
   type GpsTrack,
@@ -258,16 +280,16 @@ import {
   trackGeometry3857,
   tracksToGpx,
 } from '@/js/geo/gps-file';
+import { gpsFileAccept, loadGpsFile } from '@/js/geo/gps-file-input';
 import { formatDistance } from '@/js/length-format';
 import { toast } from '@/js/toast';
+import utils from '@/js/utils';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { useGpsFilesStore } from '@/stores/gps-files';
 import ElevationProfile from '@/views/document/utils/boxes/ElevationProfile.vue';
 
-// GpsFileUpload.vue, and GeoJSON
-const ACCEPT =
-  '.gpx,.kml,.fit,.tcx,.geojson,.json,application/gpx+xml,application/vnd.ant.fit,' +
-  'application/vnd.google-earth.kml+xml,application/vnd.garmin.tcx+xml,application/geo+json';
+// the GPS files of the import button (iOS: any file)
+const accept = gpsFileAccept();
 // the waypoints listed at most: the map shows up to 500
 const MAX_WAYPOINTS = 200;
 
@@ -275,6 +297,8 @@ type Highlightable = { type?: string; document_id?: number };
 
 const props = defineProps({
   waypoints: { type: Array as PropType<C2cDocument[]>, default: () => [] },
+  // false: the waypoints are hidden on the map, their section too
+  showWaypoints: { type: Boolean, default: true },
   overlayTracks: { type: Array as PropType<DensityTrack[]>, default: () => [] },
   highlightedDocument: { type: Object as PropType<Highlightable | null>, default: null },
   highlightedUserTrack: { type: String as PropType<string | null>, default: null },
@@ -282,6 +306,9 @@ const props = defineProps({
   selected: { type: Array as PropType<string[]>, default: () => [] },
   // under the map (a phone): the panel opens and closes up and down
   bottom: { type: Boolean, default: false },
+  // the track edited on the map, and whether a new one is drawn
+  editedTrack: { type: String as PropType<string | null>, default: null },
+  drawing: { type: Boolean, default: false },
 });
 
 const emit = defineEmits<{
@@ -289,6 +316,10 @@ const emit = defineEmits<{
   'highlight-user-track': [id: string | null];
   fit: [extent: number[] | null];
   'update:selected': [ids: string[]];
+  // a track to edit on the map, or none
+  'edit-track': [id: string | null];
+  // a new track to draw on the map
+  'draw-track': [];
 }>();
 
 const { $gettext, $language } = useGlobalProperties();
@@ -344,7 +375,7 @@ const profileDocument = computed(() => {
   const track = selectedTrack.value;
   if (!track) return null;
   const geometry = trackGeometry3857(track);
-  const lines = geometry.type === 'LineString' ? [geometry.coordinates] : geometry.coordinates;
+  const lines = lineCoordinates(geometry);
   return {
     document_id: 0,
     type: 'o',
@@ -430,13 +461,9 @@ function removeTrack(id: string) {
   );
 }
 
+// a GPX file named after the file or the track
 function download(text: string, name: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/gpx+xml' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `${name.replace(/\.[^.]+$/, '') || 'track'}.gpx`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  utils.download(text, `${name.replace(/\.[^.]+$/, '') || 'track'}.gpx`, 'application/gpx+xml');
 }
 
 function exportTracks(tracks: GpsTrack[], name: string) {
@@ -448,17 +475,9 @@ function exportFile(file: GpsFile) {
 }
 
 async function importFiles(fileList: FileList | File[]) {
-  const { readGpsFile } = await import('@/js/geo/gps-file-read');
   const added: GpsFile[] = [];
   for (const file of Array.from(fileList)) {
-    const binary = file.name.toLowerCase().endsWith('.fit');
-    let content: string | ArrayBuffer;
-    try {
-      content = binary ? await file.arrayBuffer() : await file.text();
-    } catch {
-      content = '';
-    }
-    const read = readGpsFile(file.name, content);
+    const read = await loadGpsFile(file);
     if (read) {
       gpsFiles.add(read);
       added.push(read);
@@ -658,8 +677,13 @@ defineExpose({ importFiles });
   cursor: pointer;
 }
 
-.panel-icon-button:hover {
+.panel-icon-button:hover,
+.panel-icon-button.is-active {
   color: var(--c2c-text);
+}
+
+.panel-icon-button.is-active {
+  color: var(--c2c-primary);
 }
 
 .panel-color {

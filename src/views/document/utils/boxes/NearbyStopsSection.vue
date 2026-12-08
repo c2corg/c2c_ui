@@ -77,7 +77,7 @@
 
     <div class="public-transports-map" v-if="showAccessibilityInfo">
       <map-view
-        ref="olMap"
+        ref="mapInstance"
         :documents="filteredDocuments"
         :show-protection-areas="!!document.type && ['r', 'w'].includes(document.type)"
         :tracks-filters="overlayFilters.outing"
@@ -125,7 +125,7 @@ const { documentType } = useDocumentType(props);
 // the "Tracks" and "Routes" overlays of the map show what is linked to the document
 const overlayFilters = computed(() => documentOverlayFilters(props.document));
 
-const olMap = useTemplateRef<InstanceType<typeof C2cMap>>('olMap');
+const mapInstance = useTemplateRef<InstanceType<typeof C2cMap>>('mapInstance');
 const stopCardContainer = useTemplateRef<HTMLElement>('stopCardContainer');
 // the card of each stop group, by the id of its first stop
 const stopCards: Record<number, Element> = {};
@@ -329,9 +329,9 @@ function selectStopGroup(stopGroup: Stop[]) {
 
 /** Zooms in and highlight a stop on the map */
 function updateMap() {
-  if (selectedStop.value && olMap.value) {
-    olMap.value.highlightStop(selectedStop.value.id);
-    olMap.value.goAndZoomOnStop(selectedStop.value.id);
+  if (selectedStop.value && mapInstance.value) {
+    mapInstance.value.highlightStop(selectedStop.value.id);
+    mapInstance.value.goAndZoomOnStop(selectedStop.value.id);
   }
 }
 
@@ -384,8 +384,8 @@ function handleDocumentHighlight(document: MapDocument | null) {
       selectedStopGroup.value = stopGroup;
       selectedStop.value = stop;
 
-      if (olMap.value) {
-        olMap.value.highlightStop(stopId);
+      if (mapInstance.value) {
+        mapInstance.value.highlightStop(stopId);
       }
 
       nextTick(() => {
@@ -421,9 +421,9 @@ function handleDocumentHighlight(document: MapDocument | null) {
     selectedStopGroup.value = null;
     selectedStop.value = null;
 
-    if (olMap.value) {
+    if (mapInstance.value) {
       if (!document) {
-        olMap.value.resetStopStyles();
+        mapInstance.value.resetStopStyles();
       }
     }
   }

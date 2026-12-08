@@ -1,5 +1,4 @@
 import { flushPromises, RouterLinkStub, shallowMount } from '@vue/test-utils';
-import axios from 'axios';
 import Feature from 'ol/Feature';
 import LineString from 'ol/geom/LineString';
 import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
@@ -9,6 +8,8 @@ import YetiView from './YetiView.vue';
 
 import ValidationButton from '@/components/yeti/ValidationButton.vue';
 import { useYetixStore } from '@/components/yeti/yetix';
+import http from '@/js/apis/http';
+import { httpResponse } from '@/js/apis/http-test-utils';
 
 // the query of the page (a route page links to the bulletin of its region)
 const routeQuery = vi.hoisted(() => ({ value: {} as Record<string, string> }));
@@ -109,7 +110,7 @@ describe('YetiView compute', () => {
   };
 
   it('sends the danger and the method of the form to YETI', async () => {
-    const get = vi.spyOn(axios, 'get').mockResolvedValue({ data: 'image' });
+    const get = vi.spyOn(http, 'get').mockResolvedValue(httpResponse({ data: 'image' }));
     const wrapper = await mountReadyView();
 
     wrapper.findComponent(ValidationButton).vm.$emit('click');
@@ -123,7 +124,7 @@ describe('YetiView compute', () => {
 
   it('tells the service is inactive when it does not answer', async () => {
     // a network error has no response
-    vi.spyOn(axios, 'get').mockRejectedValue(new Error('Network Error'));
+    vi.spyOn(http, 'get').mockRejectedValue(new Error('Network Error'));
     const alert = vi.spyOn(window, 'alert').mockImplementation(() => {});
     const wrapper = await mountReadyView();
 
@@ -134,7 +135,7 @@ describe('YetiView compute', () => {
   });
 
   it('shows the error text of a rejected request', async () => {
-    vi.spyOn(axios, 'get').mockRejectedValue({
+    vi.spyOn(http, 'get').mockRejectedValue({
       response: {
         status: 400,
         data: '<ExceptionReport><Exception><ExceptionText>Bad bbox</ExceptionText></Exception></ExceptionReport>',

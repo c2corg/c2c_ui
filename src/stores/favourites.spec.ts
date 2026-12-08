@@ -57,7 +57,7 @@ vi.mock('@/js/apis/c2c', () => ({
 }));
 vi.mock('@/js/vue-plugins/router', () => ({ default: { getRoutes: () => [] } }));
 vi.mock('@/components/map/C2cMap.vue', () => ({ default: {} }));
-vi.mock('@/components/map/OlMap.vue', () => ({ default: {} }));
+
 vi.mock('@/pwa/shell', () => ({ keepShell: async () => true }));
 
 const ok = (data: unknown = {}) => Promise.resolve({ data });

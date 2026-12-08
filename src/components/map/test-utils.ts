@@ -1,14 +1,13 @@
 // Mounting the map in specs: jsdom, a router, the global properties of the app
 import { mount } from '@vue/test-utils';
-import type OlMapType from 'ol/Map';
 import { createPinia } from 'pinia';
 import { vi } from 'vitest';
 import type { Component } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
-import OlMap from './OlMap.vue';
+import C2cMap from './C2cMap.vue';
 
-// not implemented in jsdom, needed by ol.Map
+// not implemented in jsdom
 vi.stubGlobal(
   'ResizeObserver',
   class {
@@ -17,14 +16,8 @@ vi.stubGlobal(
   }
 );
 
-// what the specs reach of the map (Vue Test Utils gives the <script setup> bindings)
-type MapVm = {
-  map: OlMapType;
-  setDocumentGeometryFromGeoFile(file: string): void;
-};
-
 // the map, or a component rendering it
-export const mountMap = async (props: Record<string, unknown> = {}, component: Component = OlMap, path = '/') => {
+export const mountMap = async (props: Record<string, unknown> = {}, component: Component = C2cMap, path = '/') => {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -65,5 +58,5 @@ export const mountMap = async (props: Record<string, unknown> = {}, component: C
       directives: { translate: {} },
     },
   });
-  return { wrapper, vm: wrapper.vm as unknown as MapVm };
+  return { wrapper };
 };

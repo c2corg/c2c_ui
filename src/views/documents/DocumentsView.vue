@@ -145,11 +145,12 @@
       />
       <div v-if="showMap" class="column map-container">
         <map-view
-          ref="olMap"
+          ref="mapInstance"
           :documents="documentsShownOnMap"
           :highlighted-document="highlightedDocument"
           :tracks-filters="overlayFilters.outing"
           :routes-filters="overlayFilters.route"
+          :overlay-scope="listOverlayScope(documentType)"
           sync-url
           @highlight-document="highlightedDocument = $event"
           :show-filter-control="showResults"
@@ -178,6 +179,7 @@ import { MAX_RESULTS_WIDTH, MIN_RESULTS_WIDTH, useResultsSplitter } from './util
 
 import { searchOverlayFilters } from '@/components/map/density-overlays';
 import { VIEW_URL_KEY, withoutDisplaySettings } from '@/components/map/map-url-keys';
+import { listOverlayScope } from '@/components/map/waypoints-overlay';
 import type { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
@@ -201,7 +203,7 @@ const router = useRouter();
 const { $gettext, $screen } = useGlobalProperties();
 
 // the map component: OpenLayers needs an explicit resize when its container changes
-const olMap = useTemplateRef<{ resize(): void }>('olMap');
+const mapInstance = useTemplateRef<{ resize(): void }>('mapInstance');
 // the list scrolls in its own container on large screens, which the router knows nothing about
 const documentsContainer = useTemplateRef<HTMLElement>('documentsContainer');
 
@@ -223,7 +225,7 @@ const splitter = useResultsSplitter({
   key: computed(() => (listMode.value ? 'resultsListWidth' : 'resultsGridWidth')),
   row: resultSection,
   results: documentsContainer,
-  onResize: () => olMap.value?.resize(),
+  onResize: () => mapInstance.value?.resize(),
 });
 const showSplitter = computed(() => showResults.value && showMap.value && !$screen.isMobile && !$screen.isTablet);
 const hasCustomWidth = computed(() => showSplitter.value && splitter.width.value !== undefined);
@@ -343,7 +345,7 @@ function getDocumentTypeTitle(documentType: string) {
 // openLayer need an explicit resize
 function updateMapSize(newValue: string, oldValue: string) {
   if ((newValue === 'map' && oldValue === 'both') || (newValue === 'both' && oldValue === 'map')) {
-    nextTick(() => olMap.value?.resize());
+    nextTick(() => mapInstance.value?.resize());
   }
 }
 

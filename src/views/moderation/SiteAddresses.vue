@@ -28,13 +28,27 @@
               <code>[[{{ change.link }}|…]]</code>
             </li>
           </ul>
-          <p v-else class="mt-1 is-size-7 has-text-grey" v-translate>
-            Nothing to rewrite: other pages of the site, or documents that do not exist any more.
-          </p>
-          <p v-if="doc.unsafe.length" class="mt-1 is-size-7 has-text-warning-dark unsafe">
-            {{ $gettext('To edit by hand, in:') }}
-            <span v-for="lang of doc.unsafe" :key="lang" class="tag is-warning is-light ml-1">{{ lang }}</span>
-          </p>
+          <div v-if="doc.manual?.length" class="mt-1 is-size-7 manual">
+            <p class="has-text-warning-dark">{{ $gettext('Cannot rewrite automatically:') }}</p>
+            <ul class="manual-addresses">
+              <li v-for="(left, index) of doc.manual" :key="index">
+                <router-link :to="editRoute(doc, left.lang)" class="tag is-light mr-1" :title="$gettext('Edit')">{{
+                  left.lang
+                }}</router-link>
+                <code class="address">{{ left.address }}</code>
+                <span class="has-text-grey ml-1 reason">{{ reasonLabel(left.reason) }}</span>
+              </li>
+            </ul>
+          </div>
+          <template v-else>
+            <p v-if="!doc.rewrites.length" class="mt-1 is-size-7 has-text-grey cannot-rewrite">
+              {{ $gettext('Cannot rewrite automatically.') }}
+            </p>
+            <p v-if="doc.unsafe.length" class="mt-1 is-size-7 has-text-warning-dark unsafe">
+              {{ $gettext('To edit by hand, in:') }}
+              <span v-for="lang of doc.unsafe" :key="lang" class="tag is-warning is-light ml-1">{{ lang }}</span>
+            </p>
+          </template>
           <p v-if="done.get(doc.document_id)" class="mt-1 is-size-7 has-text-success-dark rewritten">
             {{ $gettext('Rewritten:') }} {{ done.get(doc.document_id) }}
           </p>
@@ -75,6 +89,7 @@
 
 <script setup lang="ts">
 import { reactive, ref, shallowRef } from 'vue';
+import type { RouteLocationRaw } from 'vue-router';
 
 import { documentRoute, documentTitle, type ListedDocument } from './deleted-documents';
 
@@ -86,10 +101,27 @@ import constants from '@/js/constants';
 
 const PAGE_SIZE = 30;
 
-const { $documentUtils } = useGlobalProperties();
+const { $documentUtils, $gettext } = useGlobalProperties();
 const { letterToDocumentType } = constants;
 
 const titleOf = (doc: ListedDocument) => documentTitle($documentUtils, doc);
+
+/** The edit page of a document in a lang: where an address left as it is gets fixed */
+function editRoute(doc: SiteAddressesDocument, lang: string): RouteLocationRaw {
+  return { name: `${letterToDocumentType[doc.document_type]}-edit`, params: { id: doc.document_id, lang } };
+}
+
+/** Why the API left an address as it is */
+function reasonLabel(reason: string): string {
+  switch (reason) {
+    case 'missing':
+      return $gettext('the document does not exist any more');
+    case 'unsafe':
+      return $gettext('the text cannot be rewritten safely here (in code…)');
+    default:
+      return $gettext('address not understood (written oddly, or another page of the site)');
+  }
+}
 
 const documents = ref<SiteAddressesDocument[]>([]);
 const total = ref(0);
@@ -125,10 +157,10 @@ function rewrite(doc: SiteAddressesDocument) {
     (response) => {
       busy.value = null;
       done.set(doc.document_id, response.data.rewritten);
-      // what is left: the texts to edit by hand; nothing left to rewrite
+      // what is left: the texts and the addresses to edit by hand; nothing left to rewrite
       doc.rewrites = [];
       doc.unsafe = response.data.unsafe;
-      if (!doc.unsafe.length) {
+      if (!doc.unsafe.length && !doc.manual?.length) {
         documents.value = documents.value.filter((other) => other !== doc);
         total.value = Math.max(0, total.value - 1);
       }
@@ -146,7 +178,8 @@ function rewrite(doc: SiteAddressesDocument) {
   min-width: 0;
 }
 
-.rewrites {
+.rewrites,
+.manual-addresses {
   list-style: none;
 }
 

@@ -7,8 +7,11 @@ import vue from '@vitejs/plugin-vue';
 import browserslist from 'browserslist';
 import { browserslistToTargets } from 'lightningcss';
 import { visualizer } from 'rollup-plugin-visualizer';
-import { type Plugin, type Rolldown, defineConfig } from 'vite';
+import { type Plugin, type Rolldown, defineConfig, normalizePath } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+
+import precompress from './tools/vite-plugin-precompress.ts';
+import translations from './tools/vite-plugin-translations.ts';
 
 /* Please note that all key present in this file are public keys
  * They don't need to be hidden.
@@ -78,7 +81,7 @@ const config: BuildConfiguration = {
 
 let base = '/';
 
-// The oldest browsers to keep, for the JS (syntax target and polyfills) and the CSS: .browserslistrc (#4880). All
+// The oldest browsers to keep, for the JS (syntax target) and the CSS: .browserslistrc (#4880). All
 // support ES modules: no legacy (non ES module) bundle.
 const browsers = browserslist.loadConfig({ path: '.' }) ?? [];
 if (!browsers.length) {
@@ -226,6 +229,76 @@ function devProdApiProxy(): Plugin {
   };
 }
 
+// What a start without a network needs, beyond what index.html loads: kept by the service worker with it, with the chunks
+// they import and their CSS. The rest of the build is only cached once used: after a deploy (the service worker updated
+// in the background, the app not opened online since), a start offline would miss them, their import failing reloads
+// the page (src/js/reload-on-stale-chunk.ts), and the page stays blank
+const OFFLINE_START_MODULES = [
+  // loaded right after the first render (dynamic imports): the checks of the files of the documents saved offline
+  // (src/stores/offline.ts), and DOMPurify, which the texts of the documents need (src/js/sanitizer.ts)
+  'src/pwa/saved-assets.ts',
+  'src/js/sanitize-html.ts',
+  // the forum notifications of a signed-in user (src/views/Navigation.vue, src/components/app/BottomNav.vue)
+  'src/stores/forum-notifications.ts',
+  // the pages the app opens on without a network: the home page (start_url of the web manifest), the favourites and
+  // the documents saved offline, and the outing drafts of the device
+  'src/views/portals/HomeView.vue',
+  'src/views/user/FavouritesView.vue',
+  'src/views/user/DraftsView.vue',
+  // the QR code of the banner of the home page, on desktop (src/components/app/AppBanner.vue)
+  'node_modules/uqr/dist/index.mjs',
+];
+
+// the chunks of the build, by file name: their modules, the chunks they import, their CSS (rememberChunks)
+type ChunkInfo = { modules: string[]; imports: string[]; css: string[] };
+let chunks = new Map<string, ChunkInfo>();
+
+/** The files of the chunks of OFFLINE_START_MODULES, with those they import and their CSS */
+function offlineStartFiles(): Set<string> {
+  const files = new Set<string>();
+  const add = (fileName: string) => {
+    const chunk = chunks.get(fileName);
+    if (!chunk || files.has(fileName)) {
+      return;
+    }
+    files.add(fileName);
+    chunk.css.forEach((css) => files.add(css));
+    chunk.imports.forEach(add);
+  };
+  const root = fileURLToPath(new URL('.', import.meta.url));
+  for (const module of OFFLINE_START_MODULES) {
+    const found = [...chunks].filter(([, chunk]) => chunk.modules.includes(normalizePath(resolve(root, module))));
+    if (!found.length) {
+      throw new Error(`No chunk of ${module} (OFFLINE_START_MODULES)`);
+    }
+    found.forEach(([fileName]) => add(fileName));
+  }
+  return files;
+}
+
+/** Remembers the chunks of the build, for the list of the files the service worker keeps */
+const rememberChunks: Plugin = {
+  name: 'c2c-remember-chunks',
+  apply: 'build',
+  generateBundle(_options, bundle) {
+    const outputs = Object.values(bundle).filter((output) => output.type === 'chunk');
+    // the app, not the service worker, built with the same plugins
+    if (!outputs.some((chunk) => chunk.moduleIds.some((id) => id.endsWith('/src/main.ts')))) {
+      return;
+    }
+    chunks = new Map(
+      outputs.map((chunk) => [
+        chunk.fileName,
+        {
+          modules: chunk.moduleIds.map((id) => id.replace(/\?.*$/, '')),
+          imports: chunk.imports,
+          css: [...(chunk.viteMetadata?.importedCss ?? [])],
+        },
+      ])
+    );
+  },
+};
+
 /** Injects the backend urls in index.html, which used to be an EJS template */
 function htmlConfig(): Plugin {
   return {
@@ -277,15 +350,27 @@ export default defineConfig({
     }),
     htmlConfig(),
     devProdApiProxy(),
-    // No legacy bundle: only usage-based core-js polyfills, as babel did for Vue CLI
+    // the translations: per language, a core dictionary requested by index.html, and one per view requested with its
+    // page (tools/vite-plugin-translations.ts)
+    translations(
+      fileURLToPath(new URL('./src/translations', import.meta.url)),
+      fileURLToPath(new URL('./src', import.meta.url))
+    ),
+    // Only the syntax target of the browsers of .browserslistrc (build.target): no legacy bundle, and no core-js
+    // polyfills. Picked by the names of the methods called, they were nearly all for calls the targets support or
+    // never make (every .map() of an array brought the iterator helpers): 20 KiB (Brotli) of startup JS, for no
+    // feature the code or its dependencies need. Something newer than the targets (Set methods, iterator helpers,
+    // Promise.withResolvers...) needs a check of support or a polyfill (core-js is then a dependency again: today, only
+    // plugin-legacy's own)
     legacy({
       renderLegacyChunks: false,
-      modernPolyfills: true,
+      modernPolyfills: false,
       modernTargets: browsers,
     }),
     // The app, installable on a phone: web manifest, and the service worker (src/pwa/service-worker.ts) given the list
     // of the files to keep for starting without a network. Registered by src/pwa/register-service-worker.ts
     rememberOutDir,
+    rememberChunks,
     VitePWA({
       strategies: 'injectManifest',
       srcDir: 'src/pwa',
@@ -319,12 +404,18 @@ export default defineConfig({
         manifestTransforms: [
           async (entries) => {
             const html = await readFile(resolve(outDir, 'index.html'), 'utf8');
-            return { manifest: entries.filter((entry) => html.includes(entry.url)), warnings: [] };
+            const offlineStart = offlineStartFiles();
+            return {
+              manifest: entries.filter((entry) => html.includes(entry.url) || offlineStart.has(entry.url)),
+              warnings: [],
+            };
           },
         ],
       },
     }),
     budgets.enabled && performanceBudgets(),
+    // .br and .gz copies of the text files, served by nginx as they are (tools/vite-plugin-precompress.ts)
+    precompress(),
     bundleReport &&
       visualizer({
         filename: 'dist/bundle-analyzis.html',

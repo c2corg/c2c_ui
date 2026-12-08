@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { documentLayers } from './map-documents';
+import { documentFeatures, documentLayers, featureStyle, toGeoJson } from './map-documents';
+
+import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
 describe('documentLayers', () => {
   it('draws the highlighted points last, out of the layers of their group', () => {
@@ -16,7 +18,7 @@ describe('documentLayers', () => {
     expect(filterOf('highlighted-icon')).not.toContain('"group"');
   });
 
-  it('draws the markers smaller zoomed out, their discs translucent, not the other points', () => {
+  it('draws the markers of the waypoints smaller zoomed out, their discs translucent, not the other points', () => {
     const { waypoints } = documentLayers('documents');
     type Layer = { paint?: Record<string, unknown>; layout: Record<string, unknown> };
     const layer = (id: string) => waypoints.find((layer) => layer.id === id) as unknown as Layer;
@@ -42,7 +44,53 @@ describe('documentLayers', () => {
       12,
       1,
     ]);
-    expect(circle['circle-opacity']).toEqual(['case', ['has', 'zoomScaled'], 0.65, 1]);
+    expect(circle['circle-opacity']).toEqual(['case', ['has', 'marker'], 0.65, 1]);
     expect(layer('waypoints-icon').paint).toBeUndefined();
+  });
+});
+
+describe('the waypoints of the "Waypoints" overlay', () => {
+  const waypoint = {
+    document_id: 1,
+    type: 'w',
+    waypoint_type: 'hut',
+    geometry: { geom: '{"type":"Point","coordinates":[700000,5700000]}' },
+  } as unknown as C2cDocument;
+
+  it('are drawn in their own layers, under the documents of the page', () => {
+    const { documents } = documentLayers('documents');
+    const ids = documents.map((layer) => layer.id);
+    expect(ids.slice(0, 2)).toEqual(['nearby-circle', 'nearby-icon']);
+    expect(ids.indexOf('nearby-icon')).toBeLessThan(ids.indexOf('documents-circle'));
+  });
+
+  it('look like the markers of /map, in the colour of their category even on a monochrome map', () => {
+    const [nearby] = documentFeatures(waypoint, 'nearby');
+    const [own] = documentFeatures(waypoint, 'waypoints');
+    for (const highlight of [false, true]) {
+      expect(featureStyle(nearby, 'Hut', highlight, { monochrome: true })).toEqual(featureStyle(own, 'Hut', highlight));
+    }
+    expect(toGeoJson(nearby, featureStyle(nearby, 'Hut', false).style!).properties).toMatchObject({ group: 'nearby' });
+  });
+});
+
+describe('the outings of c2c on the map of /metaskirando', () => {
+  const outing = {
+    document_id: 7,
+    type: 'o',
+    source: 'c2c',
+    geometry: { geom: '{"type":"Point","coordinates":[700000,5700000]}', quality: 'exact' },
+  } as unknown as C2cDocument;
+
+  it('are the dots of their source, as the other sites, with sourceDots', () => {
+    const [feature] = documentFeatures(outing, 'waypoints');
+    const dot = featureStyle(feature, 'Outing', false, { sourceDots: true }).style!;
+    expect(dot).toMatchObject({ circleRadius: 6, circleFill: '#f93' });
+  });
+
+  it('keep the standard marker of the map without sourceDots', () => {
+    const [feature] = documentFeatures(outing, 'waypoints');
+    const standard = featureStyle(feature, 'Outing', false).style!;
+    expect(standard).not.toMatchObject({ circleFill: '#f93' });
   });
 });

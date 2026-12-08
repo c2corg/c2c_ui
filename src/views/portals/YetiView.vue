@@ -113,7 +113,6 @@
 </template>
 
 <script setup lang="ts">
-import axios, { type AxiosError, type AxiosResponse } from 'axios';
 import type { Extent } from 'ol/extent';
 import { computed, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
@@ -132,6 +131,7 @@ import YetiMap from '@/components/yeti/YetiMap.vue';
 import { useYetixStore } from '@/components/yeti/yetix';
 import yetixEvents from '@/components/yeti/yetix-events';
 import type { YetiTab } from '@/components/yeti/yetix-types';
+import http, { type HttpError, type HttpResponse } from '@/js/apis/http';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import ol from '@/js/libs/ol';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
@@ -405,8 +405,8 @@ function compute() {
   Yetix.setYetiData(null);
 
   // fetch img
-  promise.value = axios
-    .get(yetiUrl)
+  promise.value = http
+    .get<string>(yetiUrl)
     .then((result) => onYetiResult(result, extendedExtent))
     .catch(onYetiError);
 }
@@ -417,14 +417,14 @@ function extendExtent(extent: Extent) {
   return ol.extent.buffer(extent, extendedValue);
 }
 
-function onYetiResult(result: AxiosResponse, extendedExtent: Extent) {
+function onYetiResult(result: HttpResponse<string>, extendedExtent: Extent) {
   Yetix.setYetiData(result.data);
   Yetix.setYetiExtent(extendedExtent);
 
   promise.value = undefined;
 }
 
-function onYetiError(err: AxiosError<string>) {
+function onYetiError(err: HttpError<string>) {
   promise.value = undefined;
 
   let errorText = errors.value['yeti'];

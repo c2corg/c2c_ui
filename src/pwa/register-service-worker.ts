@@ -1,32 +1,68 @@
 // Registers the service worker (src/pwa/service-worker.ts) in production builds, looks for a new version often, and
-// reloads the page when one takes over: the page in memory runs the old code, whose chunks the new version no longer
-// has. Never on top of a form, whose author may be away fetching a trace from a watch
+// reloads the page when one takes over while the page runs the old code, whose chunks the new version no longer has.
+// Not when the page already runs it: opened after a deploy, it loaded the new index.html, and the new version took
+// over a moment later, a reload then only flashed the page. Not under the eyes either: at the next change of page, or
+// at once when the page is hidden. Never on top of a form, whose author may be away fetching a trace from a watch
 import type { RouteLocationNormalized, Router } from 'vue-router';
+
+import { RUNS_BUILD_MESSAGE } from '@/pwa/runs-build';
 
 // a new version is looked for when the page is shown again (a phone app stays open for days), and every hour
 const UPDATE_CHECK_INTERVAL_MS = 3600 * 1000;
 // an activation racing another must not reload in a loop, but a later version, days after, must reload
 const RELOADED_KEY = 'c2c.serviceWorkerReloaded';
 const RELOAD_LOOP_MS = 10 * 1000;
+// a service worker that does not answer (an older one, busy...): the page is taken for old
+const ANSWER_TIMEOUT_MS = 3000;
 
 export const reloadedRecently = (now = Date.now()) =>
   now - Number(sessionStorage.getItem(RELOADED_KEY) ?? 0) < RELOAD_LOOP_MS;
 
 const isForm = (route: RouteLocationNormalized) => /-(add|edit)$/.test(String(route.name ?? ''));
 
-export function reloadOutOfForms(router: Router, reload: () => void) {
-  if (!isForm(router.currentRoute.value)) {
-    reload();
+/**
+ * Reloads the page out of sight: at once when it is hidden, else at the next change of page, which loads the new page
+ * instead of drawing it (by route name: a document page rewrites its address with its title once loaded). Never from or
+ * to a form, so after a form, after the page reached by leaving it too, which confirms the save
+ */
+export function reloadAtNextPage(router: Router, load: (href?: string) => void, doc: Document = document) {
+  if (doc.visibilityState === 'hidden' && !isForm(router.currentRoute.value)) {
+    load();
     return;
   }
-  // after the form, and after the page reached by leaving it, which confirms the save: at the next change of page
-  // (by route name: a document page rewrites its address with its title once loaded)
-  router.afterEach((to, from) => {
-    if (to.name !== from.name && !isForm(to) && !isForm(from)) {
-      reload();
+  let done = false;
+  router.beforeEach((to, from) => {
+    if (done || to.name === from.name || isForm(to) || isForm(from)) {
+      return true;
     }
+    done = true;
+    load(router.resolve(to.fullPath).href);
+    return false;
   });
 }
+
+/**
+ * Whether the service worker in control runs the version of the page: its precache holds the entry script of the page
+ * (the file index.html loads). False without an answer
+ */
+export function runsPageBuild(controller: ServiceWorker | null, entry: string | undefined): Promise<boolean> {
+  if (!controller || !entry) {
+    return Promise.resolve(false);
+  }
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    const timeout = setTimeout(() => resolve(false), ANSWER_TIMEOUT_MS);
+    channel.port1.onmessage = (event: MessageEvent) => {
+      clearTimeout(timeout);
+      resolve(event.data === true);
+    };
+    controller.postMessage({ type: RUNS_BUILD_MESSAGE, url: entry }, [channel.port2]);
+  });
+}
+
+// the entry script of index.html: the last script of type module with a src, whose content (and so name) may not
+// change from a version to the next (config.js is a classic script)
+const entryScript = () => [...document.querySelectorAll<HTMLScriptElement>('script[type="module"][src]')].at(-1)?.src;
 
 /**
  * Collects the files of the build the page loads before the first service worker takes control, which it does not see.
@@ -75,9 +111,18 @@ export default function registerServiceWorker(router: Router) {
     if (!hadController || reloadedRecently()) {
       return;
     }
-    reloadOutOfForms(router, () => {
-      sessionStorage.setItem(RELOADED_KEY, String(Date.now()));
-      window.location.reload();
+    void runsPageBuild(navigator.serviceWorker.controller, entryScript()).then((current) => {
+      if (current) {
+        return;
+      }
+      reloadAtNextPage(router, (href) => {
+        sessionStorage.setItem(RELOADED_KEY, String(Date.now()));
+        if (href) {
+          window.location.assign(href);
+        } else {
+          window.location.reload();
+        }
+      });
     });
   });
 

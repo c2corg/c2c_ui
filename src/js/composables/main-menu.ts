@@ -92,16 +92,23 @@ export function useMainMenuItems() {
       match: ['yeti'],
       iconComponent: IconYeti,
     },
-    // the waypoints, on the map with the density of the outings and of the routes (the overlays).
-    // Not yet on camptocamp.org pending community testing.
+    // the waypoints, on the map with the density of the outings and of the routes (the overlays)
+    {
+      key: 'map',
+      label: label($gettext('map')),
+      to: { name: 'waypoints-map', query: { overlays: 'outing,route' } },
+      match: ['waypoints-map'],
+      icon: 'map',
+    },
+    // the outings of the other sites, next to those of c2c. Not yet on camptocamp.org either
     ...(config.isBackendSelectable || config.urls.name !== 'prod'
       ? [
           {
-            key: 'map',
-            label: label($gettext('map')),
-            to: { name: 'waypoints-map', query: { overlays: 'outing,route' } },
-            match: ['waypoints-map'],
-            icon: 'map',
+            key: 'metaskirando',
+            label: label($gettext('Metaskirando')),
+            to: { name: 'metaskirando' },
+            match: ['metaskirando'],
+            icon: 'rss',
           },
         ]
       : []),
