@@ -9,6 +9,7 @@ import RevertVersionWindow from './RevertVersionWindow.vue';
 import TranslateWindow from './TranslateWindow.vue';
 
 import { ApiData } from '@/js/apis/BaseApi';
+import { fakeGettext, fakeNgettext } from '@/js/gettext-test-utils';
 
 const api = vi.hoisted(() => ({
   deleteDocument: vi.fn(),
@@ -58,7 +59,8 @@ const mountWindow = (component: object, props: object, isModerator = true) =>
       stubs: { ModalConfirmation: ModalStub, ModalWindow: ModalStub, EditLink: true },
       config: {
         globalProperties: {
-          $gettext: (s: string) => s,
+          $gettext: fakeGettext,
+          $ngettext: fakeNgettext,
           $filters: { uppercaseFirstLetter: (s: string) => s },
           $documentUtils: { getDocumentType: (type: string) => ({ r: 'route' })[type] },
           $user: { isModerator },
@@ -113,8 +115,8 @@ describe('document windows', () => {
 
     expect(api.getImagesOfDeletion).toHaveBeenCalledWith(12);
     const text = wrapper.text().replace(/\s+/g, ' ');
-    expect(text).toContain('Personal images of its author also deleted: 3');
-    expect(text).toContain('Images kept, linked to no document any more: 3 (2 collaborative, 1 personal)');
+    expect(text).toContain('3 personal images of its author also deleted');
+    expect(text).toContain('3 images kept, linked to no document any more (2 collaborative, 1 personal)');
   });
 
   it('lists the texts of other documents that show or link to it', async () => {

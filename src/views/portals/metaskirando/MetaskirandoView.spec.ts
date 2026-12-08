@@ -5,6 +5,7 @@ import { reactive } from 'vue';
 import MetaskirandoView from './MetaskirandoView.vue';
 import { c2cOuting, geometry, partnerOuting, sources, track } from './fixtures';
 
+import { fakeGettext, fakeNgettext } from '@/js/gettext-test-utils';
 import { emptyFilters, usePartnerOutingsStore } from '@/stores/partner-outings';
 
 const getAll = vi.hoisted(() => vi.fn());
@@ -42,7 +43,8 @@ const mountView = () => {
     global: {
       config: {
         globalProperties: {
-          $gettext: (text: string) => text,
+          $gettext: fakeGettext,
+          $ngettext: fakeNgettext,
           $language: { current: 'fr' },
           $dateUtils: { toLocalizedString: (date: string) => `day ${date}`, timeAgo: () => '3 hours ago' },
           $filters: { uppercaseFirstLetter: (text: string) => text },

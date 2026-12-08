@@ -27,7 +27,7 @@
         </p>
         <!-- the outing drafts of the device stay their author's (src/stores/outing-queue.ts) -->
         <p v-if="queue.onDevice" class="mt-2">
-          {{ $gettext('Outing drafts on this device:') }} {{ queue.onDevice }}.
+          {{ $ngettext('%{n} outing draft on this device.', '%{n} outing drafts on this device.', queue.onDevice) }}
           <router-link :to="{ name: 'drafts' }">{{ $gettext('Sign in to see yours.') }}</router-link>
         </p>
         <div class="buttons mt-3">
@@ -277,7 +277,7 @@
           >
             <fa-icon icon="trash" />&nbsp;{{ $gettext('Remove the offline copy') }}
             <template v-if="actionsOf.entry.assets?.bytes">
-              ({{ $gettext('frees') }} {{ formatSize(actionsOf.entry.assets.bytes) }})
+              {{ $gettext('(frees %{size})', { size: formatSize(actionsOf.entry.assets.bytes) }) }}
             </template>
           </button>
           <button type="button" class="button is-fullwidth is-danger is-light" @click="remove(actionsOf)">
@@ -322,7 +322,7 @@ import { useOutingQueueStore } from '@/stores/outing-queue';
 
 defineOptions({ name: 'FavouritesView' });
 
-const { $gettext, $language, $user } = useGlobalProperties();
+const { $gettext, $ngettext, $language, $user } = useGlobalProperties();
 
 const favourites = useFavouritesStore();
 const offline = useOfflineStore();
@@ -353,7 +353,7 @@ const statusLine = computed(() => {
   }
   const synced = $gettext('Synced with your account');
   return offlineBytes.value
-    ? `${synced} · ${formatSize(offlineBytes.value, $language.current)} ${$gettext('offline on this device')}`
+    ? `${synced} · ${$gettext('%{size} offline on this device', { size: formatSize(offlineBytes.value, $language.current) })}`
     : synced;
 });
 

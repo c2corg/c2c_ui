@@ -7,6 +7,7 @@ import { defaultKept, fileSize, sameUploader, spanParts, uploadSpan } from './im
 
 import { ApiData } from '@/js/apis/BaseApi';
 import type { DuplicateImage, DuplicateImageSet } from '@/js/apis/c2c/schemas';
+import { fakeGettext, fakeNgettext } from '@/js/gettext-test-utils';
 import documentUtils from '@/js/vue-plugins/document-utils';
 
 const api = vi.hoisted(() => ({
@@ -95,7 +96,8 @@ const global = () => ({
   directives: { translate: {} },
   config: {
     globalProperties: {
-      $gettext: (s: string) => s,
+      $gettext: fakeGettext,
+      $ngettext: fakeNgettext,
       $dateUtils: { toLocalizedString: (value: string) => 'date:' + value },
     } as never,
   },

@@ -123,7 +123,7 @@ const props = defineProps({
 });
 
 const route = useRoute();
-const { $documentUtils, $gettext, $language, $user } = useGlobalProperties();
+const { $documentUtils, $gettext, $ngettext, $language, $user } = useGlobalProperties();
 
 const images = ref<Record<string, UploadedImage>>({});
 const categoriesEdition = ref(false);
@@ -449,7 +449,14 @@ function save() {
       hide();
 
       if (located) {
-        notify($gettext('Images located on the GPS track of the outing:') + ' ' + located, 'is-success');
+        notify(
+          $ngettext(
+            '%{n} image located on the GPS track of the outing',
+            '%{n} images located on the GPS track of the outing',
+            located
+          ),
+          'is-success'
+        );
       }
 
       // the images count in the quality of an outing

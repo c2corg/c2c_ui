@@ -128,13 +128,7 @@
             <button class="button is-primary" :disabled="!isSearchEnabled" @click="formSearch">
               <fa-icon class="search-icon" icon="search" aria-hidden="true" />
               {{ $gettext('Search') }}
-              {{
-                missingField > 0
-                  ? missingField == 1
-                    ? '(' + missingField + ' ' + $gettext('missing field') + ')'
-                    : '(' + missingField + ' ' + $gettext('missing fields') + ')'
-                  : ''
-              }}
+              {{ missingField > 0 ? $ngettext('(%{n} missing field)', '(%{n} missing fields)', missingField) : '' }}
             </button>
           </div>
         </div>
@@ -229,7 +223,7 @@ const formData = reactive({
     selected: 'route',
     default: 'route',
     options: [
-      { value: 'route', text: $gettext('Route') + 's' },
+      { value: 'route', text: $gettext('Routes') },
       { value: 'waypoint', text: $gettext('Access points') },
     ],
   },

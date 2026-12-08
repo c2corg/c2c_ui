@@ -245,7 +245,7 @@ import { usePartnerOutingsStore } from '@/stores/partner-outings';
 import { useUserStore } from '@/stores/user';
 import DisplayModeSwitch from '@/views/documents/utils/DisplayModeSwitch.vue';
 
-const { $gettext, $language } = useGlobalProperties();
+const { $gettext, $ngettext, $language } = useGlobalProperties();
 const route = useRoute();
 const router = useRouter();
 const store = usePartnerOutingsStore();
@@ -287,9 +287,7 @@ let mounted = true;
 const located = computed(() => markersOf(store.visibleItems));
 const withoutLocation = computed(() => located.value.withoutLocation);
 const withoutLocationText = computed(() =>
-  withoutLocation.value === 1
-    ? $gettext('1 outing without location')
-    : $gettext('{n} outings without location').replace('{n}', String(withoutLocation.value))
+  $ngettext('%{n} outing without location', '%{n} outings without location', withoutLocation.value)
 );
 
 function readDisplayMode() {

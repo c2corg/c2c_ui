@@ -11,7 +11,9 @@ import { computed, defineComponent, h, reactive, ref, type Component } from 'vue
 
 import type { EditionHooks, useDocumentEdition } from './utils/document-edition';
 
+import TranslatedParts from '@/components/generics/TranslatedParts.vue';
 import constants from '@/js/constants';
+import { fakeGettext, fakeNgettext } from '@/js/gettext-test-utils';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
 type Edition = ReturnType<typeof useDocumentEdition>;
@@ -71,13 +73,14 @@ export function mountEdition(view: Component, documentType: string, errors: unkn
 
   const wrapper = shallowMount(view, {
     global: {
-      stubs: { MapInputRow, EditionContainer, FormField, RouterLink: RouterLinkStub },
+      stubs: { MapInputRow, EditionContainer, FormField, RouterLink: RouterLinkStub, TranslatedParts },
       renderStubDefaultSlot: true,
       directives: { translate: {} },
       config: {
         errorHandler: (error) => errors.push(error),
         globalProperties: {
-          $gettext: (text: string) => text,
+          $gettext: fakeGettext,
+          $ngettext: fakeNgettext,
           $user: { isModerator: false, id: 7 },
           $language: language,
           $filters: { uppercaseFirstLetter: (text: string) => text },

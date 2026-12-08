@@ -16,16 +16,21 @@
           <span v-translate>The results displayed take into account your departure date and time.</span>
         </div>
         <div class="desc">
-          <span v-translate>
-            If you see any improvements or missing lines, you can provide feedback via the links provided in
-          </span>
-          <a
-            target="_blank"
-            href="https://forum.camptocamp.org/t/la-mobilite-douce-clef-en-main-debarque-sur-camptocamp/351137"
-            v-translate
+          <translated-parts
+            :message="
+              $gettext(
+                'If you see any improvements or missing lines, you can provide feedback via the links provided in %{message}.'
+              )
+            "
           >
-            this message.
-          </a>
+            <template #message>
+              <a
+                target="_blank"
+                href="https://forum.camptocamp.org/t/la-mobilite-douce-clef-en-main-debarque-sur-camptocamp/351137"
+                >{{ $gettext('this message') }}</a
+              >
+            </template>
+          </translated-parts>
         </div>
         <div>
           <p class="link-header" v-translate>Other tools can complement Itinévert:</p>

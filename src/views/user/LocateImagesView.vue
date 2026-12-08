@@ -9,9 +9,14 @@
 
     <progress v-if="scanning" class="progress is-primary" :value="scanned" :max="outings.length" />
     <p class="block">
-      {{ $gettext('Outings with a GPS track and images:') }} {{ scanned }} / {{ outings.length }} ·
-      {{ $gettext('nothing to locate:') }} {{ nothingToLocate }}
-      <span v-if="failures">· {{ $gettext('failed:') }} {{ failures }}</span>
+      {{
+        $gettext('Outings with a GPS track and images: %{scanned} / %{total}', {
+          scanned,
+          total: outings.length,
+        })
+      }}
+      · {{ $gettext('nothing to locate: %{n}', { n: nothingToLocate }) }}
+      <span v-if="failures">· {{ $gettext('failed: %{n}', { n: failures }) }}</span>
       · <a @click="scanAgain" v-translate>Scan again</a>
     </p>
 

@@ -153,7 +153,7 @@
       <button
         v-if="state.selection"
         type="button"
-        :aria-label="`${deleteTitle($gettext, state.selectionCount)} (${EDIT_KEYS.delete})`"
+        :aria-label="`${deleteTitle($gettext, $ngettext, state.selectionCount)} (${EDIT_KEYS.delete})`"
         @click="$emit('action', 'delete')"
       >
         <fa-icon icon="trash" />
@@ -215,7 +215,7 @@ const props = defineProps({
 
 defineEmits<{ action: [action: MapEditAction] }>();
 
-const { $gettext, $language } = useGlobalProperties();
+const { $gettext, $ngettext, $language } = useGlobalProperties();
 
 const root = useTemplateRef<HTMLElement>('root');
 const more = ref(false);

@@ -14,10 +14,12 @@ import LayerButton from './map/LayerButton.vue';
 import SwissProtectionAreaInformation from './map/SwissProtectionAreaInformation.vue';
 
 import { MAX_ROUTE_THRESHOLD } from '@/js/apis/itinevert-service';
+import { fakeGettext, fakeNgettext } from '@/js/gettext-test-utils';
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const globalProperties = {
-  $gettext: (text: string) => text,
+  $gettext: fakeGettext,
+  $ngettext: fakeNgettext,
   $language: { current: 'de' },
   $filters: { uppercaseFirstLetter: (text: string) => text },
   $dateUtils: {
