@@ -779,6 +779,63 @@ export const brokenLinksPage = z.object({
   links: z.array(brokenLink),
 });
 
+// GET /documents/site-addresses: the collaborative documents writing links to documents of the site as full
+// addresses, with the [[type/id|label]] each one would become (moderators)
+const siteAddressRewrite = z.object({
+  lang: z.string(),
+  // the text of the locale: description, summary...
+  field: z.string(),
+  address: z.string(),
+  // what the address becomes in the [[...]]: routes/123, waypoints/45#acces
+  link: z.string(),
+});
+
+// an address left as it is, to look at by hand: the document it leads to does not exist (any more), its text cannot
+// be rewritten safely (an address in code...), or an address not understood (written oddly, another page of the site)
+const siteAddressManual = z.object({
+  lang: z.string(),
+  field: z.string(),
+  address: z.string(),
+  reason: z.string(),
+});
+
+export type SiteAddressManual = z.input<typeof siteAddressManual>;
+
+const siteAddressesDocument = z.object({
+  document_id: z.number(),
+  document_type: z.string(),
+  title: z.nullable(z.string()),
+  title_prefix: z.nullish(z.string()),
+  rewrites: z.array(siteAddressRewrite),
+  // the langs whose texts cannot be rewritten safely (an address in code...): to edit by hand
+  unsafe: z.array(z.string()),
+  // missing from an API older than the list of the addresses left
+  manual: z.nullish(z.array(siteAddressManual)),
+});
+
+export type SiteAddressesDocument = z.input<typeof siteAddressesDocument>;
+
+export const siteAddressesPage = z.object({
+  total: z.number(),
+  documents: z.array(siteAddressesDocument),
+});
+
+// GET /documents/link/{id}: a document as a [[type/id|label]] links it
+export const documentLink = z.object({
+  document_id: z.number(),
+  // routes/123: its real type, the target of a merge
+  link: z.string(),
+  document_type: z.string(),
+  title: z.nullable(z.string()),
+  title_prefix: z.nullish(z.string()),
+});
+
+export const siteAddressesRewrite = z.object({
+  document_id: z.number(),
+  rewritten: z.number(),
+  unsafe: z.array(z.string()),
+});
+
 // GET /documents/external-links: the links to other sites of the collaborative documents, as the link checker of the
 // API found them, by host (moderators). By default the ones that need a look
 export const EXTERNAL_LINK_STATUSES = [
@@ -803,6 +860,15 @@ const externalLinkDocument = z.object({
   title: z.nullable(z.string()),
   title_prefix: z.nullish(z.string()),
   langs: z.array(z.string()),
+  // the address fields holding it: 'url' (the site of a hut, of a book...; optional: older API)
+  fields: z.nullish(z.array(z.string())),
+  // the labels of the link in its texts ('': an image alone), and whether a text writes the address alone
+  // (optional: older API)
+  labels: z.nullish(z.array(z.string())),
+  bare: z.nullish(z.boolean()),
+  // when and by whom the link was last added to the document (null: before it was recorded; optional: older API)
+  added_at: z.nullish(z.string()),
+  added_by: z.nullish(deletedDocumentUser),
 });
 
 const externalLink = z.object({
@@ -835,6 +901,8 @@ const externalLink = z.object({
   host_uncheckable: z.nullish(z.boolean()),
   // of such a site: never checked by hand, or more than a year ago
   hand_check_due: z.nullish(z.boolean()),
+  // one of the new links (added lately by a contributor, not reviewed), whatever the list
+  new: z.nullish(z.boolean()),
   documents_count: z.number(),
   documents: z.array(externalLinkDocument),
 });
@@ -846,6 +914,8 @@ export const externalLinksPage = z.object({
   counts: z.record(z.string(), z.number()),
   // the links to check by hand (of the site and search asked)
   hand_checks: z.nullish(z.number()),
+  // the links added lately by contributors, not reviewed (optional: older API)
+  new_links: z.nullish(z.number()),
   links: z.array(externalLink),
 });
 
@@ -859,7 +929,8 @@ export const externalLinkReplace = z.object({
   url: z.string(),
   new_url: z.string(),
   documents: z.array(z.number()),
-  skipped: z.array(z.object({ document_id: z.number(), lang: z.string() })),
+  // a text (lang), or an address field (field: 'url', the site of a hut...)
+  skipped: z.array(z.object({ document_id: z.number(), lang: z.nullish(z.string()), field: z.nullish(z.string()) })),
 });
 
 // GET /images/duplicates: the sets of images with the same file (size, dimensions, EXIF date), the last uploaded

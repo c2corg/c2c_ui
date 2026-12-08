@@ -1,13 +1,14 @@
 import type { App } from 'vue';
 
-import { type Language, type Lang, type Messages, useLanguageStore } from '@/stores/language';
+import { type Language, type Lang, useLanguageStore } from '@/stores/language';
 
-export type { Language, Lang, Messages };
+export type { Language, Lang };
 
 declare module 'vue' {
   interface ComponentCustomProperties {
     $language: Language;
     $gettext: Language['gettext'];
+    $ngettext: Language['ngettext'];
   }
 }
 
@@ -38,4 +39,5 @@ export default function install(app: App) {
   // bound to the store: a Pinia action reads this.$id, which on a component (this.$gettext()) is a missing property
   // Vue warns about in development
   app.config.globalProperties.$gettext = language.gettext.bind(language);
+  app.config.globalProperties.$ngettext = language.ngettext.bind(language);
 }

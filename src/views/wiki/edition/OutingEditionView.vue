@@ -59,6 +59,7 @@
               ref="mapInput"
               @move="updateBbox"
               @track="fillFromTrack"
+              @elevation="followElevation"
               :initial-extent="initialExtent"
             />
           </div>
@@ -200,22 +201,48 @@
           />
           <form-field class="is-12" :document="document" :field="fields.avalanche_signs" />
           <form-field class="is-12" :document="document" :field="fields.avalanches" />
-          <div v-if="dataAvalancheLinks" class="column is-12">
-            <p class="help is-size-6">
-              <a :href="dataAvalancheLinks.report" target="_blank" rel="noopener noreferrer" v-translate
-                >Add a report</a
-              >
-              <span v-translate> on </span>
-              <a
-                :href="dataAvalancheLinks.home"
-                class="external-link"
-                target="_blank"
-                rel="noopener noreferrer"
-                v-translate
-              >
-                data-avalanche.org </a
-              ><span v-translate>, an association dedicated to improving and sharing knowledge about avalanches.</span>
-            </p>
+          <div v-if="seracSuggested || dataAvalancheLinks" class="column is-12 avalanche-suggestions">
+            <p class="help is-size-6" v-translate>In addition to your outing report, you can:</p>
+            <ul class="help is-size-6">
+              <li v-if="seracSuggested">
+                <translated-parts
+                  :message="
+                    $gettext(
+                      '%{report} in the %{serac}, where incidents and accidents are shared so that everyone can learn from them.'
+                    )
+                  "
+                >
+                  <template #report>
+                    <router-link :to="{ name: 'xreport-add', params: { lang: $language.current } }" target="_blank">{{
+                      $filters.uppercaseFirstLetter($gettext('add an incident/accident report'))
+                    }}</router-link>
+                  </template>
+                  <template #serac>
+                    <router-link :to="{ name: 'serac' }" target="_blank">{{ $gettext('SERAC database') }}</router-link>
+                  </template>
+                </translated-parts>
+              </li>
+              <li v-if="dataAvalancheLinks">
+                <translated-parts
+                  :message="
+                    $gettext(
+                      '%{report} on %{site}, an association dedicated to improving and sharing knowledge about avalanches.'
+                    )
+                  "
+                >
+                  <template #report>
+                    <a :href="dataAvalancheLinks.report" target="_blank" rel="noopener noreferrer">{{
+                      $gettext('Add an avalanche report')
+                    }}</a>
+                  </template>
+                  <template #site>
+                    <a :href="dataAvalancheLinks.home" class="external-link" target="_blank" rel="noopener noreferrer"
+                      >data-avalanche.org</a
+                    >
+                  </template>
+                </translated-parts>
+              </li>
+            </ul>
           </div>
         </div>
       </form-section>
@@ -367,7 +394,7 @@ import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { OFFLINE_MODE } from '@/pwa/offline-store';
 import { useOfflineStore } from '@/stores/offline';
 
-const { $documentUtils, $dateUtils, $user, $gettext, $language } = useGlobalProperties();
+const { $documentUtils, $dateUtils, $user, $gettext, $ngettext, $language } = useGlobalProperties();
 const pageRoute = useRoute();
 
 const { fields, saving, mode, document, save, draftId, givenInUrl, keepOnPhone, saveWithoutPublishing } =
@@ -384,6 +411,8 @@ const cotometer = useTemplateRef<{ show(): void }>('cotometer');
 
 const showBothDates = ref(false);
 const currentDate = ref(getCurrentDateString());
+// an avalanche triggered by someone of the outing: its story is welcome in SERAC, the incidents and accidents database
+const seracSuggested = computed(() => !!document.value?.avalanche_signs?.includes('accidental_avalanche'));
 const dataAvalancheLinks = computed(() => {
   if (
     !document.value?.avalanche_signs?.some((sign) => sign === 'natural_avalanche' || sign === 'accidental_avalanche')
@@ -443,7 +472,7 @@ const pickedActivityId = computed(() => {
 
 // the trace picker: the track of a tracker activity
 function useTrackerActivity({ activity, geometry }: { activity: Activity; geometry: Geometry }) {
-  mapInput.value!.setGeometry(geometry, activity);
+  mapInput.value!.setGeometry({ geojson: geometry, activity });
 }
 
 // an older tracker activity, or a GPS file: the window of the map
@@ -464,9 +493,16 @@ function followDays(fields: string[]) {
 async function fillFromTrack({ activity, ...times }: TrackTimes & { activity: Activity | null }) {
   const doc = document.value!;
   const geomDetail = doc.geometry?.geom_detail;
+  // each track read, even one with the same points as the previous one (another tracker activity)
+  const read = ++tracksRead;
+  // the corrections of the track before this one do not matter
+  elevationChanges.clear();
   // the days of the place of the track: an early start in Nepal is the day before in France
   const timeZone = await trackTimeZone(geomDetail);
-  if (document.value !== doc || doc.geometry?.geom_detail !== geomDetail) {
+  const current = doc.geometry?.geom_detail;
+  // the same track with its elevations corrected meanwhile still fills the outing
+  const corrected = !!geomDetail && correctedTo(geomDetail) === current;
+  if (document.value !== doc || read !== tracksRead || (current !== geomDetail && !corrected)) {
     // another track came meanwhile: it fills the outing
     return;
   }
@@ -475,6 +511,35 @@ async function fillFromTrack({ activity, ...times }: TrackTimes & { activity: Ac
   const facts = trackFacts(geomDetail, times, activity, timeZone);
   followDays([...givenBack, ...fill.write('track', facts)]);
   trackerPick.value = activity ? { id: activity.id, geom: doc.geometry?.geom_detail } : null;
+}
+
+// the tracks read so far: only the last one fills the outing
+let tracksRead = 0;
+
+// the corrections of the elevations of the track: the same track, each geom_detail to the next one
+const elevationChanges = new Map<string, string>();
+
+// the geom_detail of a track after the corrections of its elevations, if any
+function correctedTo(geomDetail: string) {
+  const seen = new Set([geomDetail]);
+  let current = geomDetail;
+  for (
+    let next = elevationChanges.get(current);
+    next !== undefined && !seen.has(next);
+    next = elevationChanges.get(current)
+  ) {
+    seen.add(next);
+    current = next;
+  }
+  return current;
+}
+
+// the elevations of the track corrected: still the track of the tracker activity it came from
+function followElevation({ from, to }: { from: string; to: string }) {
+  elevationChanges.set(from, to);
+  if (trackerPick.value?.geom === from) {
+    trackerPick.value = { ...trackerPick.value, geom: to };
+  }
 }
 
 // the fields the linked routes fill, recomputed from all of them on each link or unlink: what they filled before goes
@@ -576,7 +641,7 @@ function afterLoad() {
 async function setGeometryFromUrl(geom: string) {
   // the map is drawn with the document, after this hook
   await nextTick();
-  mapInput.value?.setGeometry(geom);
+  mapInput.value?.setGeometry({ text: geom });
 }
 
 function updateBbox(newBbox: number[]) {
@@ -661,7 +726,14 @@ async function afterSaved(doc: C2cDocument) {
     { minFit: CONFIDENT_FIT }
   );
   if (located.length) {
-    notify($gettext('Images located on the GPS track of the outing:') + ' ' + located.length, 'is-success');
+    notify(
+      $ngettext(
+        '%{n} image located on the GPS track of the outing',
+        '%{n} images located on the GPS track of the outing',
+        located.length
+      ),
+      'is-success'
+    );
   }
 }
 
@@ -708,5 +780,10 @@ watch(
 <style scoped>
 .keep-on-phone {
   margin: 1.5rem 0 0.5rem;
+}
+
+.avalanche-suggestions li {
+  margin-left: 1.25em;
+  list-style: disc outside;
 }
 </style>

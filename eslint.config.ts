@@ -2,7 +2,6 @@ import { fileURLToPath, URL } from 'node:url';
 
 import eslintConfigPrettier from 'eslint-config-prettier/flat';
 import { createNodeResolver, flatConfigs as importX } from 'eslint-plugin-import-x';
-import eslintPluginPrettier from 'eslint-plugin-prettier/recommended';
 import pluginVue from 'eslint-plugin-vue';
 import pluginVueScopedCss from 'eslint-plugin-vue-scoped-css';
 import globals from 'globals';
@@ -19,7 +18,7 @@ export default [
   importX.warnings,
   // TypeScript: its own parser and recommended rules, for the .ts files (the components get the parser below)
   ...tseslint.configs.recommended.map((config) => ({ ...config, files: ['**/*.ts'] })),
-  eslintPluginPrettier,
+  // the formatting is Prettier's (`prettier --check` in CI, pretty-quick on commit): no ESLint rule on it
   eslintConfigPrettier,
 
   {
@@ -39,8 +38,10 @@ export default [
       'import-x/extensions': ['.js', '.mjs', '.ts', '.vue'],
       // to read the exports of the imported components and TypeScript modules
       'import-x/parsers': { 'vue-eslint-parser': ['.vue'], '@typescript-eslint/parser': ['.ts'] },
-      // a component's only export is its default one, which Vue's compiler generates for <script setup>, unseen by import-x
-      'import-x/ignore': ['\\.vue$'],
+      // a component's only export is its default one, which Vue's compiler generates for <script setup>, unseen by import-x;
+      // node_modules: import-x parsed again big bundles (typescript, ag-grid) for each file importing them (half of the
+      // time of ESLint), vue-tsc checks the names imported from the dependencies
+      'import-x/ignore': ['node_modules', '\\.vue$'],
       'import-x/resolver-next': [
         createNodeResolver({
           extensions: ['.js', '.ts', '.vue', '.json'],
@@ -49,7 +50,6 @@ export default [
       ],
     },
     rules: {
-      'prettier/prettier': ['warn', { endOfLine: 'auto' }],
       'no-undef': 'error',
       'no-unused-vars': 'warn',
       // console.warn and console.error report the failures to the developers

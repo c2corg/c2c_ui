@@ -27,7 +27,8 @@
       <button v-if="showBack" type="button" class="top-bar-btn back-btn" :aria-label="$gettext('Back')" @click="goBack">
         <fa-icon icon="chevron-left" />
       </button>
-      <router-link v-else :to="{ name: 'home' }" class="top-bar-logo" aria-label="Camptocamp.org">
+      <!-- on the home page, its feed again -->
+      <router-link v-else :to="{ name: 'home' }" class="top-bar-logo" aria-label="Camptocamp.org" @click="onLogoClick">
         <logo-ctc />
       </router-link>
 
@@ -102,6 +103,7 @@ import LogoCtc from './LogoCtc.vue';
 import DropdownButton from '@/components/generics/DropdownButton.vue';
 import forum from '@/js/apis/forum';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { useHomeLogoClick } from '@/js/composables/home-page';
 import { ADDABLE_TYPES, HELP_ROUTE } from '@/js/composables/main-menu';
 
 defineOptions({ name: 'MobileTopBar' });
@@ -123,6 +125,8 @@ const searchWrap = useTemplateRef<HTMLDivElement>('searchWrap');
 const addMenu = useTemplateRef<InstanceType<typeof DropdownButton>>('addMenu');
 const picked = ref<PickedDocument | null>(null);
 const avatarFailed = ref(false);
+
+const onLogoClick = useHomeLogoClick();
 
 const routeName = computed(() => String(route.name ?? ''));
 const showBack = computed(() => !TAB_ROUTES.has(routeName.value));
@@ -226,7 +230,8 @@ watch(picked, (document) => {
   top: 0;
   left: 0;
   right: 0;
-  z-index: 26;
+  /* above the menu panel (MobileMenu.vue, 27): the search results and the add menu open from the bar over it */
+  z-index: 28;
   display: flex;
   align-items: center;
   gap: 0.25rem;

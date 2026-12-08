@@ -48,6 +48,49 @@ describe('parsePo', () => {
   });
 });
 
+describe('plural messages', () => {
+  it('reads and writes their forms', () => {
+    const entries = [
+      {
+        msgid: '%{n} day',
+        msgidPlural: '%{n} days',
+        msgctxt: null,
+        files: [],
+        translation: ['%{n} jour', '%{n} jours', '%{n} jours'],
+        origin: null,
+      },
+      {
+        msgid: '%{n} copy',
+        msgidPlural: '%{n} copies',
+        msgctxt: null,
+        files: [],
+        translation: ['x', ''],
+        origin: null,
+      },
+    ];
+    const { content, count } = buildPo({ lang: 'fr', entries });
+
+    expect(count).toBe(1);
+    expect(parsePo(`#: src/a.vue\n${content}`)).toEqual([
+      {
+        msgctxt: null,
+        msgid: '%{n} day',
+        msgidPlural: '%{n} days',
+        msgstr: '%{n} jour',
+        msgstrs: ['%{n} jour', '%{n} jours', '%{n} jours'],
+        files: [],
+      },
+    ]);
+  });
+
+  it('keeps their forms in the locale messages', () => {
+    const messages: LocaleMessages = {};
+    setTranslation(messages, '%{n} day', null, ['%{n} jour', '%{n} jours', '%{n} jours']);
+    setTranslation(messages, '%{n} copy', null, ['%{n} copie', '']);
+    expect(messages).toEqual({ '%{n} day': ['%{n} jour', '%{n} jours', '%{n} jours'] });
+  });
+});
+
 describe('setTranslation', () => {
   it('nests contexts like the Transifex sync, and drops translations identical to the message', () => {
     const messages: LocaleMessages = { Search: 'Rechercher' };

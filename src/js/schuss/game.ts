@@ -48,6 +48,9 @@ const JUMP_COOLDOWN_SECONDS = 0.4;
 
 const GATE_GAP = 24;
 const GATE_BONUS = 25; // times the number of gates passed in a row
+// gates alternate this far left and right of the middle, in slope pixels and not in a share of the screen: the steering
+// and the gate spacing are in slope pixels too, so a wider screen does not make the slalom harder or impassable
+const SLALOM_OFFSET = 17.5;
 const SLALOM_FROM_METRES = 60;
 const CREVASSES_FROM_METRES = 100;
 const CLIFFS_FROM_METRES = 200;
@@ -94,6 +97,11 @@ function maskHits(obstacle: Obstacle, box: Box) {
     }
   }
   return false;
+}
+
+/** Centre of the next slalom gate, on the side given (-1 left, 1 right), with a little jitter */
+export function slalomGateCentre(viewWidth: number, side: number, random: () => number): number {
+  return viewWidth / 2 + side * SLALOM_OFFSET + (random() - 0.5) * 8;
 }
 
 export function createSchuss(canvas: HTMLCanvasElement, events: SchussEvents, random: () => number = Math.random) {
@@ -246,7 +254,7 @@ export function createSchuss(canvas: HTMLCanvasElement, events: SchussEvents, ra
 
     if (gatesLeftInSlalom > 0) {
       slalomSide = -slalomSide;
-      const centre = viewWidth / 2 + slalomSide * viewWidth * 0.17 + (random() - 0.5) * 8;
+      const centre = slalomGateCentre(viewWidth, slalomSide, random);
       const colour = gatesLeftInSlalom % 2 ? '#d8312a' : '#2a5bd8';
       obstacles.push({
         kind: 'gate',

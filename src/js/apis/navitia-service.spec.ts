@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import navitia from './navitia-service';
 
+import { httpResponse } from '@/js/apis/http-test-utils';
+
 describe('navitia', () => {
   afterEach(() => vi.restoreAllMocks());
 
@@ -11,7 +13,7 @@ describe('navitia', () => {
   });
 
   it('maps the preferences to Navitia query parameters', () => {
-    const get = vi.spyOn(navitia.axios, 'get').mockResolvedValue({ data: {} });
+    const get = vi.spyOn(navitia.http, 'get').mockResolvedValue(httpResponse({ data: {} }));
 
     navitia.getJourneysWithPreferences('1;2', '3;4', new Date('2026-10-24T08:00:00Z'), 'departure', {
       max_walking_duration: 900,
@@ -33,7 +35,7 @@ describe('navitia', () => {
   });
 
   it('rejects a query without its required parameters, without calling the API', async () => {
-    const get = vi.spyOn(navitia.axios, 'get');
+    const get = vi.spyOn(navitia.http, 'get');
 
     await expect(
       navitia.getJourneys({ from: '1;2', to: '', datetime: 'x', datetime_represents: 'arrival' })

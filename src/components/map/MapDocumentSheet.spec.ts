@@ -7,7 +7,6 @@ import MapDocumentSheet from './MapDocumentSheet.vue';
 import { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
-import transportService from '@/js/apis/transport-service';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
 const router = createRouter({
@@ -75,7 +74,7 @@ const tileLabels = (wrapper: ReturnType<typeof mountSheet>) =>
 afterEach(() => vi.restoreAllMocks());
 
 describe('MapDocumentSheet', () => {
-  it('shows a route at once: link, subtitle with its range, the tiles it has, meta', () => {
+  it('shows a route at once: its activity, link, subtitle with its range and small facts, the tiles it has', () => {
     stubFull();
     const wrapper = mountSheet(
       route(7, 'Éperon de la Brenva', {
@@ -93,10 +92,13 @@ describe('MapDocumentSheet', () => {
     );
 
     expect(wrapper.find('h2 a').attributes('href')).toBe('/routes/7');
-    expect(wrapper.find('.document-sheet-subtitle').text()).toBe('route · Massif du Mont-Blanc');
+    expect(wrapper.find('.document-sheet-icon').html()).toContain('mountain_climbing');
+    expect(wrapper.find('.map-document-sheet-subtitle-text').text()).toBe('Massif du Mont-Blanc');
+    expect(wrapper.find('.document-sheet-subtitle').text()).toContain('SE');
     expect(tileLabels(wrapper)).toEqual(['ratings', 'height_diff_up', 'elevation_max']);
     expect(wrapper.find('.rating-stub').exists()).toBe(true);
-    expect(wrapper.find('.document-sheet-meta').text()).toContain('SE');
+    // the row under the tiles is for public transport only
+    expect(wrapper.find('.document-sheet-meta').exists()).toBe(false);
     // no quality: what a reader can't act on
     expect(wrapper.text()).not.toContain('quality');
   });
@@ -171,19 +173,19 @@ describe('MapDocumentSheet', () => {
     expect(wrapper.find('.map-document-sheet-all').attributes('href')).toBe('/routes?w=10');
   });
 
-  it('shows the public transport of an access waypoint when it is reachable, and only then', async () => {
+  it('shows the public transport of a document by its rating: served, not unknown nor none', async () => {
     stubFull();
-    const isAnyReachable = vi.spyOn(transportService, 'isAnyReachable').mockResolvedValue(true);
-    const wrapper = mountSheet(route(10, 'Parking', { type: 'w', waypoint_type: 'access' }));
+    const wrapper = mountSheet(
+      route(10, 'Parking', { type: 'w', waypoint_type: 'access', public_transportation_rating: 'seasonal service' })
+    );
     await flushPromises();
-
-    expect(isAnyReachable).toHaveBeenCalledWith([10]);
     expect(wrapper.find('.map-document-sheet-transit').text()).toContain('Accessible by public transport');
 
-    isAnyReachable.mockResolvedValue(false);
-    await wrapper.setProps({ document: route(11, 'Col', { type: 'w', waypoint_type: 'access' }) });
-    await flushPromises();
-    expect(wrapper.find('.map-document-sheet-transit').exists()).toBe(false);
+    for (const rating of ['unknown service', 'no service', null]) {
+      await wrapper.setProps({ document: route(11, 'Arête', { public_transportation_rating: rating }) });
+      await flushPromises();
+      expect(wrapper.find('.map-document-sheet-transit').exists()).toBe(false);
+    }
   });
 
   it('fills the tiles from the full document: an associated waypoint has no prominence', async () => {
@@ -196,13 +198,12 @@ describe('MapDocumentSheet', () => {
     expect(wrapper.text()).toContain('600 m');
   });
 
-  it('calls an outing soft mobility only when it says so, not when its access is served', async () => {
-    stubFull({ associations: { waypoints: [{ document_id: 5, waypoint_type: 'access' }] } });
-    vi.spyOn(transportService, 'isAnyReachable').mockResolvedValue(true);
+  it('calls an outing soft mobility only when it says so', async () => {
+    stubFull();
     const wrapper = mountSheet(outing(3, 'Brenva', { public_transport: false }));
     await flushPromises();
 
-    expect(wrapper.find('.map-document-sheet-transit').text()).toContain('Accessible by public transport');
+    expect(wrapper.find('.map-document-sheet-transit').exists()).toBe(false);
     await wrapper.setProps({ document: outing(4, 'Brenva', { public_transport: true }) });
     await flushPromises();
     expect(wrapper.find('.map-document-sheet-transit').text()).toContain('Soft mobility outing');

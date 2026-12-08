@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import CameraView from './CameraView.vue';
+import { cameraFrame, orientationQuaternion } from './panorama-camera';
 import type { Waypoint } from './panorama-peaks';
 
 const { client, peaks } = vi.hoisted(() => ({
@@ -25,6 +26,16 @@ const mountView = (position: [number, number] = HERE, lines: [number, number][][
       stubs: { FaIcon: true, IconWaypointType: true },
     },
   });
+
+// jsdom has no PointerEvent: a mouse event with the id of a pointer, on the canvas of the view
+const pointerOn = (wrapper: ReturnType<typeof mountView>) => {
+  const canvas = wrapper.find('.camera-view-canvas').element;
+  return (type: string, id: number, clientX: number, clientY: number) => {
+    const event = new MouseEvent(type, { clientX, clientY, bubbles: true });
+    Object.defineProperty(event, 'pointerId', { value: id });
+    canvas.dispatchEvent(event);
+  };
+};
 
 describe('CameraView', () => {
   beforeEach(() => {
@@ -54,6 +65,34 @@ describe('CameraView', () => {
     // the field fitted by a pinch: not for the next test
     localStorage.removeItem('camera-view-field');
     document.body.innerHTML = '';
+  });
+
+  it('closes with its button, and when the app or the browser is hidden', async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.find('.camera-view-close').trigger('click');
+    expect(wrapper.emitted('close')).toHaveLength(1);
+    // never in a small window over the home screen, else closed
+    const video = wrapper.find('.camera-view-video');
+    expect(video.attributes()).toHaveProperty('disablepictureinpicture');
+    await video.trigger('enterpictureinpicture');
+    expect(wrapper.emitted('close')).toHaveLength(2);
+    const visibility = vi.spyOn(document, 'visibilityState', 'get');
+    try {
+      // back in view: still open
+      visibility.mockReturnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(wrapper.emitted('close')).toHaveLength(2);
+      visibility.mockReturnValue('hidden');
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(wrapper.emitted('close')).toHaveLength(3);
+      // closed: hidden no more listened to
+      const removed = vi.spyOn(document, 'removeEventListener');
+      wrapper.unmount();
+      expect(removed).toHaveBeenCalledWith('visibilitychange', expect.any(Function));
+    } finally {
+      visibility.mockRestore();
+    }
   });
 
   it('names the peaks even when the line of the document could not be placed', async () => {
@@ -375,12 +414,7 @@ describe('CameraView', () => {
   it('lines up nothing with the finger left after a pinch', async () => {
     const wrapper = mountView();
     await flushPromises();
-    const canvas = wrapper.find('.camera-view-canvas').element;
-    const pointer = (type: string, id: number, clientX: number, clientY: number) => {
-      const event = new MouseEvent(type, { clientX, clientY, bubbles: true });
-      Object.defineProperty(event, 'pointerId', { value: id });
-      canvas.dispatchEvent(event);
-    };
+    const pointer = pointerOn(wrapper);
     // two fingers spread apart, one lifted, the other moved down, then lifted
     pointer('pointerdown', 1, 200, 400);
     pointer('pointerdown', 2, 200, 500);
@@ -418,16 +452,10 @@ describe('CameraView', () => {
   it('keeps the compass lined up by hand for the next openings around there, not far from there', async () => {
     const wrapper = mountView();
     await flushPromises();
-    // jsdom has no PointerEvent: a mouse event with the id of a pointer
-    const canvas = wrapper.find('.camera-view-canvas').element;
-    const pointer = (type: string, clientX: number) => {
-      const event = new MouseEvent(type, { clientX, clientY: 400, bubbles: true });
-      Object.defineProperty(event, 'pointerId', { value: 1 });
-      canvas.dispatchEvent(event);
-    };
-    pointer('pointerdown', 100);
-    pointer('pointermove', 200);
-    pointer('pointerup', 200);
+    const pointer = pointerOn(wrapper);
+    pointer('pointerdown', 1, 100, 400);
+    pointer('pointermove', 1, 200, 400);
+    pointer('pointerup', 1, 200, 400);
     await flushPromises();
     // dragged to the right: the camera as if turned to the left
     expect(wrapper.find('.camera-view-align').text()).toContain('Compass corrected to the left:');
@@ -498,9 +526,17 @@ describe('CameraView', () => {
     }
   });
 
-  it('asks to turn the screen when the device is held sideways on a screen that did not turn', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    try {
+  describe('turns with the device held sideways on a screen that did not turn', () => {
+    // the screen 400 × 800, the canvas 800 × 400 turned in it
+    const turnedPointerOn = (wrapper: ReturnType<typeof mountView>) => {
+      const canvas = wrapper.find('.camera-view-canvas').element;
+      vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 800));
+      Object.defineProperty(canvas, 'clientWidth', { value: 800 });
+      Object.defineProperty(canvas, 'clientHeight', { value: 400 });
+      return pointerOn(wrapper);
+    };
+    type View = { forward: number[]; right: number[]; up: number[] };
+    const setUp = async () => {
       vi.stubGlobal('DeviceOrientationEvent', class {});
       vi.stubGlobal('requestAnimationFrame', () => 1);
       // a camera: no message of its own
@@ -511,41 +547,115 @@ describe('CameraView', () => {
       vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
       const wrapper = mountView([HERE[0], HERE[1] + north(70_000)]);
       await flushPromises();
-      const vm = wrapper.vm as unknown as { currentView: () => object; checkSideways: (view: object) => void };
+      const vm = wrapper.vm as unknown as { currentView: () => View; checkTurn: (screen: View) => void; turn: number };
       const hold = async (beta: number, gamma: number, time = 1_000) => {
         const event = Object.assign(new Event('deviceorientationabsolute'), { alpha: 0, beta, gamma, absolute: true });
         for (let i = 0; i < 40; i++) window.dispatchEvent(event);
-        vm.checkSideways(vm.currentView());
+        // the frame of the screen, upright (as drawn)
+        vm.checkTurn(cameraFrame(orientationQuaternion(0, beta, gamma), 0));
         vi.advanceTimersByTime(time);
         await flushPromises();
       };
-      const asked = () => wrapper.text().includes('Turn on the rotation of the screen');
-      await hold(90, 0);
-      expect(asked()).toBe(false);
-      // sideways for a moment only, then looking down
-      await hold(0, -90, 500);
-      await hold(0, 0);
-      expect(asked()).toBe(false);
-      // held sideways, the screen upright still
-      await hold(0, -90);
-      expect(asked()).toBe(true);
-      await hold(90, 0);
-      expect(asked()).toBe(false);
-      wrapper.unmount();
-    } finally {
-      vi.useRealTimers();
-    }
+      const layer = () => wrapper.find('.camera-view-layer');
+      return { wrapper, vm, hold, layer };
+    };
+
+    it('turns the layer over the camera a quarter, the vertical up again', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        const { wrapper, vm, hold, layer } = await setUp();
+        await hold(90, 0);
+        expect(vm.turn).toBe(0);
+        expect(layer().classes()).not.toContain('camera-view-layer--turned');
+        // sideways for a moment only, then looking down
+        await hold(0, -90, 500);
+        await hold(0, 0);
+        expect(vm.turn).toBe(0);
+        // held sideways, one way then the other: the top of the view up again
+        for (const gamma of [-90, 90]) {
+          await hold(0, gamma);
+          expect(vm.turn).not.toBe(0);
+          expect(layer().classes()).toContain('camera-view-layer--turned');
+          expect(layer().attributes('style')).toContain(`rotate(${vm.turn}deg)`);
+          expect(vm.currentView().up[2]).toBeGreaterThan(0.9);
+        }
+        await hold(90, 0);
+        expect(vm.turn).toBe(0);
+        // never asked to turn the screen
+        expect(wrapper.text()).not.toContain('Turn on the rotation of the screen');
+        wrapper.unmount();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('ends a gesture under way when it turns', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        const { wrapper, hold } = await setUp();
+        await hold(90, 0);
+        const pointer = turnedPointerOn(wrapper);
+        // a finger down upright, the view turned under it: its next move no jump across the frames
+        pointer('pointerdown', 1, 200, 400);
+        await hold(0, -90);
+        pointer('pointermove', 1, 201, 400);
+        pointer('pointerup', 1, 201, 400);
+        await flushPromises();
+        expect(wrapper.text()).not.toContain('corrected');
+        wrapper.unmount();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('lets the finger of a gesture it ended change nothing of the next one', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        const { wrapper, hold } = await setUp();
+        await hold(90, 0);
+        const vm = wrapper.vm as unknown as { selected: object | null };
+        const finger = pointerOn(wrapper);
+        const pointer = (type: string, id: number) => finger(type, id, 100, 100);
+        // a finger down, the view turned under it; another one taps a name, its sheet open
+        pointer('pointerdown', 1);
+        await hold(0, -90);
+        pointer('pointerdown', 2);
+        pointer('pointerup', 2);
+        const named = { id: 9, title: 'Pointe', type: 'summit' };
+        vm.selected = named;
+        // the first finger lifted: the sheet still open
+        pointer('pointerup', 1);
+        expect(vm.selected).toEqual(named);
+        wrapper.unmount();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('takes a drag across the screen as along the turned view', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        const { wrapper, vm, hold } = await setUp();
+        await hold(0, -90);
+        const pointer = turnedPointerOn(wrapper);
+        // down the screen: along the view turned a quarter clockwise, across it the other way
+        const along = vm.turn === 90 ? 1 : -1;
+        pointer('pointerdown', 1, 200, 400);
+        for (let y = 1; y <= 10; y++) pointer('pointermove', 1, 200, 400 + y * 10);
+        pointer('pointerup', 1, 200, 500);
+        await flushPromises();
+        expect(wrapper.text()).toContain(
+          along > 0 ? 'Compass corrected to the left:' : 'Compass corrected to the right:'
+        );
+        expect(wrapper.text()).not.toContain('Tilt corrected');
+        wrapper.unmount();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   describe('keeps no correction by a gesture that lined up nothing', () => {
-    const pointerOn = (wrapper: ReturnType<typeof mountView>) => {
-      const canvas = wrapper.find('.camera-view-canvas').element;
-      return (type: string, id: number, clientX: number, clientY: number) => {
-        const event = new MouseEvent(type, { clientX, clientY, bubbles: true });
-        Object.defineProperty(event, 'pointerId', { value: id });
-        canvas.dispatchEvent(event);
-      };
-    };
     // the tilt lined up as far as it goes, here
     const lineUp = async () => {
       const wrapper = mountView();

@@ -6,6 +6,7 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 import ToolBox from './ToolBox.vue';
 
 import c2c from '@/js/apis/c2c';
+import { fakeGettext, fakeNgettext } from '@/js/gettext-test-utils';
 import type { CookedDocument } from '@/js/vue-plugins/document-utils';
 
 // a window of the tool box, whose show() is recorded under its name
@@ -63,7 +64,8 @@ const mountToolBox = async (
       },
       config: {
         globalProperties: {
-          $gettext: (text: string) => text,
+          $gettext: fakeGettext,
+          $ngettext: fakeNgettext,
           $filters: { uppercaseFirstLetter: (text: string) => text },
           $documentUtils: { getDocumentType: (type: string) => ({ o: 'outing', i: 'image' })[type] ?? 'route' },
           $language: { current: 'fr' },

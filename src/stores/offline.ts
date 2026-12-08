@@ -7,8 +7,8 @@ import { computed, ref } from 'vue';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import config from '@/js/config';
+import { preloadView } from '@/js/view-translations';
 import { forgetSyncedUsers, syncedUsers } from '@/pwa/favourites-cache';
-import { imageUrlsOf, offlineImageUrlsOf, offlineTilesOf, tileUrlsOf } from '@/pwa/offline-assets';
 import * as idb from '@/pwa/offline-store';
 import {
   attentionOf,
@@ -20,18 +20,17 @@ import {
   type SavedEntry,
   type SavedMode,
 } from '@/pwa/offline-store';
-import {
-  assetKey,
-  deleteLegacyCaches,
-  keepAssets,
-  migrateLegacyAssets,
-  missingAssets,
-  releaseAssets,
-} from '@/pwa/saved-assets';
-import { keepShell } from '@/pwa/shell';
+
+// The code that downloads the files of the documents saved offline, and checks them (with the layers of the map whose
+// tiles it keeps): loaded by the first download or check, after the first render, not with the start of the app
+const offlineAssets = () => import('@/pwa/offline-assets');
+const savedAssets = () => import('@/pwa/saved-assets');
 
 // the images of a document saved before the tiles of each layer (MI only: before the BI ones too), and its OpenTopoMap tiles, as they were downloaded
-const legacyAssetUrlsOf = (data: SavedEntry['data']) => [...imageUrlsOf(data), ...tileUrlsOf(data?.geometry)];
+async function legacyAssetUrlsOf(data: SavedEntry['data']) {
+  const { imageUrlsOf, tileUrlsOf } = await offlineAssets();
+  return [...imageUrlsOf(data), ...tileUrlsOf(data?.geometry)];
+}
 // what the copy of the document itself weighs
 const sizeOf = (data: unknown) => new Blob([JSON.stringify(data)]).size;
 
@@ -44,14 +43,15 @@ async function loadPagesOf(type: string) {
     .getRoutes()
     // and the outing form: the outing of a topo is written in the mountains
     .filter((route) => [type, 'offline', 'outing-add'].includes(String(route.name)))
+    // their loaders, or the views themselves once loaded
     .map((route) => route.components?.default)
-    .filter((view): view is () => Promise<unknown> => typeof view === 'function');
-  // the map of the pages (MapLibre), the one of the outing form (OpenLayers), and the viewer the images open in
+    .filter((view) => view !== undefined);
+  // the map of the pages and of the outing form (MapLibre), and the viewer the images open in
   await Promise.all([
     import('@/components/map/C2cMap.vue'),
-    import('@/components/map/OlMap.vue'),
     import('@/components/image-viewer/ImageViewer.vue'),
-    ...views.map((view) => view()),
+    // with their dictionaries
+    ...views.map(preloadView),
   ]);
 }
 
@@ -124,7 +124,10 @@ export const useOfflineStore = defineStore('offline', () => {
   async function release(keys?: string[]) {
     await refresh();
     if (keys?.length) {
-      await releaseAssets(keys, keysInUse()).catch(() => {});
+      // its code not loaded (offline, after a deploy): the files stay until the next change
+      await savedAssets()
+        .then(({ releaseAssets }) => releaseAssets(keys, keysInUse()))
+        .catch(() => {});
     }
   }
 
@@ -139,8 +142,9 @@ export const useOfflineStore = defineStore('offline', () => {
         entry.assets?.done !== false &&
         !isDownloading(entry.type, entry.id)
     );
+    const { deleteLegacyCaches, migrateLegacyAssets } = await savedAssets();
     for (const entry of legacy) {
-      const kept = await migrateLegacyAssets(legacyAssetUrlsOf(entry.data));
+      const kept = await migrateLegacyAssets(await legacyAssetUrlsOf(entry.data));
       await idb.setAssets(entry.type, entry.id, {
         done: true,
         // what failed before may be the code of the pages, which this does not check
@@ -164,6 +168,7 @@ export const useOfflineStore = defineStore('offline', () => {
       if (!isOfflineEntry(entry) || !keys || !entry.assets?.done || isDownloading(entry.type, entry.id)) {
         continue;
       }
+      const { missingAssets } = await savedAssets();
       const missing = await missingAssets(keys);
       if (missing !== (entry.assets.missing ?? 0)) {
         await idb.setMissing(entry.type, entry.id, missing);
@@ -260,11 +265,17 @@ export const useOfflineStore = defineStore('offline', () => {
         await refresh();
         // and the page of the app, to start it offline (src/pwa/shell.ts): the service worker keeps it when it
         // installs, unless there was no network then. Not kept, it counts as a failed file too
-        const shell = keepShell(new URL(import.meta.env.BASE_URL, location.origin).href).then(
-          (kept) => (kept ? 0 : 1),
-          () => 1
-        );
+        const shell = import('@/pwa/shell')
+          .then(({ keepShell }) => keepShell(new URL(import.meta.env.BASE_URL, location.origin).href))
+          .then(
+            (kept) => (kept ? 0 : 1),
+            () => 1
+          );
         // the images, and the tiles of each layer it takes offline
+        const [{ offlineImageUrlsOf, offlineTilesOf }, { assetKey, keepAssets }] = await Promise.all([
+          offlineAssets(),
+          savedAssets(),
+        ]);
         const tiles = offlineTilesOf(data);
         const urls = [...offlineImageUrlsOf(data), ...tiles.urls];
         const keys = new Set(urls.map(assetKey));

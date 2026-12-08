@@ -1,14 +1,15 @@
 <template>
-  <!-- the sheet of a document tapped in the map (DocumentSheet.vue), by type, with what its page answers first: how
-       hard, how high, is it in condition (the last outings), how to get there (public transport), and for a waypoint
-       which routes start there. The map's data shows at once; the full document (one request) brings the rest -->
+  <!-- the sheet of a document clicked or tapped in the map (DocumentSheet.vue), by type, with what its page answers
+       first: how hard, how high, is it in condition (the last outings), how to get there (public transport), and for a
+       waypoint which routes start there. The map's data shows at once; the full document (one request) brings the
+       rest -->
   <document-sheet
     class="map-document-sheet"
     :title="title"
     :to="location"
     :tiles="tiles"
     :summary="summary"
-    :thumbnail="thumbnail"
+    :thumbnail="picture ? null : firstImage"
     :open-in-new-tab="openInNewTab"
     :opening="opening"
     @close="$emit('close')"
@@ -19,10 +20,33 @@
         v-if="document.type === 'w' && document.waypoint_type"
         :waypoint-type="document.waypoint_type"
       />
+      <!-- a route, an outing: its main activity tells more than its type -->
+      <icon-activity
+        v-else-if="merged.activities?.length"
+        :activity="merged.activities[0]"
+        class="map-document-sheet-activity"
+      />
       <icon-document v-else-if="documentType" :document-type="documentType" />
     </template>
 
-    <template #subtitle>{{ subtitle }}</template>
+    <!-- one line, if it fits: the range or the date, then the small facts as icons -->
+    <template #subtitle>
+      <span v-if="subtitle" class="map-document-sheet-subtitle-text">{{ subtitle }}</span>
+      <activities
+        v-if="(merged.activities?.length ?? 0) > 1"
+        :activities="merged.activities!.slice(1)"
+        class="has-text-secondary"
+      />
+      <span v-if="merged.orientations?.length" :title="$gettext('orientations')">
+        <fa-icon icon="compass" />
+        {{ merged.orientations.join(', ') }}
+      </span>
+      <marker-gps-trace v-if="merged.geometry?.has_geom_detail" />
+      <span v-if="merged.img_count">
+        <marker-image-count :image-count="merged.img_count" />
+        {{ merged.img_count }}
+      </span>
+    </template>
 
     <template #tile-value="{ tile }">
       <document-rating v-if="tile.key === 'ratings'" :document="merged" />
@@ -34,21 +58,7 @@
     </template>
 
     <template v-if="hasMeta" #meta>
-      <activities
-        v-if="merged.activities?.length"
-        :activities="merged.activities"
-        class="is-size-4 has-text-secondary"
-      />
-      <span v-if="merged.orientations?.length" :title="$gettext('orientations')">
-        <fa-icon icon="compass" />
-        {{ merged.orientations.join(', ') }}
-      </span>
-      <marker-gps-trace v-if="merged.geometry?.has_geom_detail" />
-      <span v-if="merged.img_count">
-        <marker-image-count :image-count="merged.img_count" />
-        {{ merged.img_count }}
-      </span>
-      <span v-if="reachable || (document.type === 'o' && merged.public_transport)" class="map-document-sheet-transit">
+      <span class="map-document-sheet-transit">
         <img src="@/assets/img/boxes/public_transport.svg" alt="" />
         {{
           document.type === 'o' && merged.public_transport
@@ -57,6 +67,18 @@
         }}
       </span>
     </template>
+
+    <!-- an image: itself, as large as the sheet, a link to its page -->
+    <router-link
+      v-if="picture"
+      :to="location"
+      :target="target"
+      class="map-document-sheet-picture"
+      :aria-label="title"
+      @click="onLinkClick"
+    >
+      <thumbnail :img="picture" size="MI" sizes="(max-width: 30rem) 100vw, 30rem" alt="" />
+    </router-link>
 
     <!-- the routes that start from a waypoint -->
     <section v-if="routes.length" class="map-document-sheet-section">
@@ -133,19 +155,19 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
+import { computed, onBeforeUnmount, shallowRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
 import DocumentSheet, { type SheetTile } from './DocumentSheet.vue';
 
+import Thumbnail from '@/components/generics/Thumbnail.vue';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
-import transportService from '@/js/apis/transport-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import type { Image } from '@/js/image-urls';
 import { renderInlineMarkdown } from '@/js/inline-markdown';
 import { opensInNewTab } from '@/js/new-tab';
-import type { C2cDocument } from '@/js/vue-plugins/document-utils';
+import { documentLocation, type C2cDocument } from '@/js/vue-plugins/document-utils';
 
 const props = defineProps<{
   /** What the list gives: a route, an outing, a waypoint... */
@@ -166,7 +188,7 @@ const SHOWN = 3;
 const SHOWN_OUTINGS = 2;
 
 const documentType = computed(() => $documentUtils.getDocumentType(props.document.type));
-const location = computed(() => ({ name: documentType.value, params: { id: props.document.document_id } }));
+const location = computed(() => documentLocation(props.document));
 const target = computed(() => (props.openInNewTab ? '_blank' : undefined));
 // a link followed here: the parents are told (the map closes the sheet, which may stay on the same list page)
 function onLinkClick(event: MouseEvent) {
@@ -181,7 +203,6 @@ const shortDate = (date: unknown) => (date ? $dateUtils.toLocalizedString(date a
 
 type Page = { documents: C2cDocument[]; total: number };
 const full = shallowRef<C2cDocument | null>(null);
-const reachable = ref(false);
 let request: AbortController | undefined;
 
 // the map gives a short document (an associated one has no capacity, no prominence...): the full one once it comes,
@@ -194,7 +215,16 @@ const merged = computed<C2cDocument>(() =>
 const associations = computed(
   () => (full.value?.associations ?? {}) as { images?: Image[]; recent_outings?: Page; all_routes?: Page }
 );
-const thumbnail = computed(() => associations.value.images?.[0] ?? null);
+// public transport: the rating of the editors (a route's comes from its access waypoints; 'unknown service' is the
+// default of a route without any). TODO: whether a stop is near, as the box of the page, once the API serves it with
+// the document: https://github.com/c2corg/v6_api/issues/2853
+const SERVED = ['good service', 'seasonal service', 'poor service', 'nearby service'];
+const reachable = computed(() => SERVED.includes(merged.value.public_transportation_rating ?? ''));
+const firstImage = computed(() => associations.value.images?.[0] ?? null);
+// an image document is its own picture (the list gives its file)
+const picture = computed(() =>
+  props.document.type === 'i' && merged.value.filename ? (merged.value as unknown as Image) : null
+);
 
 // the routes of a waypoint (as its page: no single-pitch crag, unless it is a climbing site)
 const routes = computed(() =>
@@ -222,18 +252,9 @@ const summary = computed(() => {
   return text ? $filters.stripMarkdown(text) : '';
 });
 
-// the access waypoints whose stops tell whether public transport goes there: the waypoint, or those of the route
-function accessWaypoints(document: C2cDocument): number[] {
-  if (document.type === 'w') return document.waypoint_type === 'access' ? [document.document_id!] : [];
-  return (document.associations?.waypoints ?? [])
-    .filter((waypoint) => waypoint.waypoint_type === 'access')
-    .map((waypoint) => waypoint.document_id!);
-}
-
 async function load() {
   request?.abort();
   full.value = null;
-  reachable.value = false;
   const service = c2c[documentType.value] as DocumentService | undefined;
   if (!service?.get) return;
   const current = (request = new AbortController());
@@ -247,8 +268,6 @@ async function load() {
   // a request for the document tapped before
   if (current.signal.aborted) return;
   full.value = data;
-  const ids = accessWaypoints({ ...props.document, ...full.value });
-  if (ids.length && (await transportService.isAnyReachable(ids)) && !current.signal.aborted) reachable.value = true;
 }
 
 watch(() => `${props.document.type}-${props.document.document_id}`, load, { immediate: true });
@@ -262,8 +281,6 @@ const subtitle = computed(() => {
   if (document.type === 'w') {
     parts.push($filters.uppercaseFirstLetter($gettext(document.waypoint_type!, 'waypoint_types')));
     if (document.elevation) parts.push(`${document.elevation} m`);
-  } else if (document.type !== 'o' && documentType.value) {
-    parts.push($filters.uppercaseFirstLetter($gettext(documentType.value)));
   }
   if (document.type === 'o') {
     if (document.date_end) parts.push($dateUtils.toLocalizedString(document.date_end, 'll'));
@@ -331,20 +348,30 @@ const tiles = computed<SheetTile[]>(() => {
     .map(([key, label, value]) => ({ key, label, value }));
 });
 
-const hasMeta = computed(() => {
-  const d = merged.value;
-  return (
-    !!d.activities?.length ||
-    !!d.orientations?.length ||
-    !!d.geometry?.has_geom_detail ||
-    !!d.img_count ||
-    reachable.value ||
-    (d.type === 'o' && !!d.public_transport)
-  );
-});
+// the meta row: public transport only, the other facts are icons in the subtitle
+const hasMeta = computed(() => reachable.value || (merged.value.type === 'o' && !!merged.value.public_transport));
 </script>
 
 <style scoped>
+/* centred, its own shape, as large as the sheet and the MI thumbnail allow */
+.map-document-sheet-picture {
+  display: block;
+
+  :deep(img) {
+    display: block;
+    max-width: 100%;
+    max-height: 22rem;
+    margin: 0 auto;
+    border-radius: 8px;
+  }
+}
+
+/* the activity icons are round already: one fills the circle of the icon */
+.map-document-sheet :deep(.document-sheet-icon:has(.map-document-sheet-activity)) {
+  background: none;
+  font-size: 2.3rem;
+}
+
 .map-document-sheet-transit {
   display: inline-flex;
   align-items: center;

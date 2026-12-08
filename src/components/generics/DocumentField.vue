@@ -18,7 +18,7 @@
     </template>
 
     <template v-else-if="field.type === 'url'">
-      <a v-if="urlHref" :href="urlHref">{{ value }}</a>
+      <a v-if="urlHref" :href="urlHref" :rel="urlRel">{{ value }}</a>
       <span v-else>{{ value }}</span>
     </template>
 
@@ -115,6 +115,10 @@ const urlHref = computed(() => {
   }
   return null;
 });
+
+// written by contributors: the search engines credit it only when the API knows it fine (checked, reviewed genuine,
+// trusted site: `url_credited`, given with the cooked document), as the links of the texts
+const urlRel = computed(() => (props.document[`${props.field.name}_credited`] === true ? undefined : 'nofollow ugc'));
 
 const isArray = computed(() => Array.isArray(value.value));
 

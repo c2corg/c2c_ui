@@ -70,8 +70,9 @@ const mountBox = async (isMobile = false, document: object = route, fetcher = ()
         FaIcon: true,
         RouterLink: { props: ['to'], template: '<a class="router-link" :data-to="JSON.stringify(to)"><slot /></a>' },
         BulletinDetail: {
-          props: ['selected', 'bulletins', 'compact'],
-          template: '<div class="bulletin-detail" :data-compact="compact">{{ selected.regionId }}</div>',
+          props: ['selected', 'bulletins', 'compact', 'historical'],
+          template:
+            '<div class="bulletin-detail" :data-compact="compact" :data-historical="historical">{{ selected.regionId }}</div>',
         },
         ModalCard: { template: '<div class="modal-card-stub"><slot /></div>', methods: { show: vi.fn() } },
       },
@@ -215,7 +216,7 @@ describe('AvalancheBox', () => {
       expect(wrapper.find('.icon-bra-level').text()).toBe('2');
       // the day of the outing is the one of the page: no date line
       expect(wrapper.text()).not.toContain('2026-02-10');
-      // not today: no official bulletin (the PDF is the latest), nor YETI (it shows the latest too)
+      // no official bulletin (the PDF is the latest), nor YETI (it shows the latest too)
       expect(wrapper.find('a[href]').exists()).toBe(false);
       expect(wrapper.find('.router-link').exists()).toBe(false);
     });
@@ -225,15 +226,16 @@ describe('AvalancheBox', () => {
       expect(wrapper.find('.icon-bra-level').text()).toBe('3');
     });
 
-    it('keeps the official bulletin for today', async () => {
+    it('gives the bulletin of its day, even today: neither flagged expired, nor the latest PDF or YETI', async () => {
       const today = new Date().toISOString().slice(0, 10);
       const wrapper = await mountOuting({ ...outing, date_start: today });
-      expect(wrapper.find('a[href]').attributes('href')).toMatch(/FR-03\/latest\/pdf$/);
-      // YETI on the region, without a route
-      expect(JSON.parse(wrapper.find('.router-link').attributes('data-to')!)).toMatchObject({
-        params: {},
-        query: { bulletin: 'FR-03' },
-      });
+      await wrapper.find('.bulletin-toggle').trigger('click');
+
+      expect(getOfDay).toHaveBeenCalledWith('FR-03', today, 'fr', expect.any(AbortSignal));
+      // the bulletin of its day, not flagged expired once it ends (at 18:00, the outing still today)
+      expect(wrapper.find('.bulletin-detail').attributes('data-historical')).toBe('true');
+      expect(wrapper.find('a[href]').exists()).toBe(false);
+      expect(wrapper.find('.router-link').exists()).toBe(false);
     });
 
     it('is hidden until its bulletins are there', async () => {

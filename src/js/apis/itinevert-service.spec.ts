@@ -2,8 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import itinevert, { createBboxString, projectCoordinates } from './itinevert-service';
 
+import { httpResponse } from '@/js/apis/http-test-utils';
+
 const page = (ids: number[], total: number) =>
-  Promise.resolve({ data: { documents: ids.map((id) => ({ id })), total } });
+  Promise.resolve(httpResponse({ data: { documents: ids.map((id) => ({ id })), total } }));
 
 // the query string of the URL a request was sent to
 const queryOf = (url: string) => Object.fromEntries(new URLSearchParams(url.split('?')[1]));
@@ -21,7 +23,7 @@ describe('itinevert', () => {
   describe('getAllReachableRoutes', () => {
     it('downloads every page, reporting the progress', async () => {
       const get = vi
-        .spyOn(itinevert.axios, 'get')
+        .spyOn(itinevert.http, 'get')
         .mockReturnValueOnce(page([1, 2], 3))
         .mockReturnValueOnce(page([3], 3));
       const onProgress = vi.fn();
@@ -40,7 +42,7 @@ describe('itinevert', () => {
     });
 
     it('stops sending requests once cancelled', async () => {
-      const get = vi.spyOn(itinevert.axios, 'get').mockReturnValue(page([1], 10));
+      const get = vi.spyOn(itinevert.http, 'get').mockReturnValue(page([1], 10));
 
       // cancelled through a promise derived from it, as the wizard may hold one
       const download = itinevert.getAllReachableWaypoints({}, undefined).then((documents) => documents);
@@ -68,7 +70,7 @@ describe('itinevert', () => {
     });
 
     it('starts a journey job with the Navitia date, time and starting point', async () => {
-      const get = vi.spyOn(itinevert.axios, 'get').mockResolvedValue({ data: { job_id: 'job-1' } });
+      const get = vi.spyOn(itinevert.http, 'get').mockResolvedValue(httpResponse({ data: { job_id: 'job-1' } }));
 
       await itinevert.startJourneyReachableRoutesJob(
         { act: 'hiking' },
@@ -89,7 +91,7 @@ describe('itinevert', () => {
     });
 
     it('asks the isochrones for a duration in seconds, from a departure', () => {
-      const get = vi.spyOn(itinevert.axios, 'get').mockResolvedValue({ data: {} });
+      const get = vi.spyOn(itinevert.http, 'get').mockResolvedValue(httpResponse({ data: {} }));
 
       itinevert.getIsochronesReachableWaypoints(
         {},

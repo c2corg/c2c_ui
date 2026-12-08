@@ -96,6 +96,7 @@ import QueryItemSliderLabel from './QueryItemSliderLabel.vue';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { useQueryItem } from '@/js/composables/query-item';
+import { useValueText } from '@/js/composables/value-text';
 import debounce from '@/js/debounce';
 import { fieldProperty } from '@/js/properties';
 import { nextUid } from '@/js/uid';
@@ -111,6 +112,7 @@ const props = defineProps({
 });
 
 const { $gettext } = useGlobalProperties();
+const valueText = useValueText();
 // the value of the url, as the inputs take it
 const value = useQueryItem(() => props.field).value as Ref<any>;
 const uid = nextUid();
@@ -150,7 +152,7 @@ function formatValueIndex(index: number) {
 }
 
 function gettext(key: string) {
-  return $gettext(key, props.field.i18nContext);
+  return valueText(key, props.field.i18nContext);
 }
 
 // for simple input, add a small delay (avoir spamming API, and url history)

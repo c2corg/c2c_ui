@@ -84,7 +84,7 @@
               </div>
               <div class="timeline-content">
                 <div class="timeline-walking-info">
-                  {{ getDistance(section) }} {{ $gettext('Meter(s)').toLowerCase() }},
+                  {{ $ngettext('%{n} meter', '%{n} meters', getDistance(section)) }},
                   {{ formatDuration(section.duration) }}
                 </div>
               </div>

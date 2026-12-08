@@ -73,7 +73,7 @@ export async function findBulletinRegions(geometries: DocumentGeometry[]): Promi
   }
 
   const m = new Map(zones.map((zone) => [zone.properties.name + '@' + zone.properties.country, zone]));
-  const summary: { data: { zones: Bra[] } } = await yetiService.bra();
+  const summary = await yetiService.bra<{ zones: Bra[] }>();
   return summary.data.zones
     .filter((zone) => m.has(zone.zone + '@' + zone.country))
     .map((zone) => {

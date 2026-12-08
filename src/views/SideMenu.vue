@@ -14,9 +14,9 @@
     <!-- as wide as the open menu, which the rail clips: nothing wraps or moves while it opens -->
     <div class="side-menu-content">
       <!-- the logo inline (LogoCtc): its text turns light in the dark theme -->
-      <router-link :to="{ name: 'home' }" class="menu-brand" aria-label="Camptocamp.org">
+      <!-- on the home page, its feed again -->
+      <router-link :to="{ name: 'home' }" class="menu-brand" aria-label="Camptocamp.org" @click="onLogoClick">
         <logo-ctc class="menu-logo" />
-        <logo-ctc mark class="menu-logo-mark" />
       </router-link>
       <menu-entries :items="menuItems" />
 
@@ -49,12 +49,14 @@ import { onBeforeUnmount, ref } from 'vue';
 import LogoCtc from '@/components/app/LogoCtc.vue';
 import MenuEntries from '@/components/app/MenuEntries.vue';
 import MenuFooter from '@/components/app/MenuFooter.vue';
+import { useHomeLogoClick } from '@/js/composables/home-page';
 import { useMainMenuItems } from '@/js/composables/main-menu';
 import { useSideMenu } from '@/js/composables/side-menu';
 
 defineProps<{ keptOpen?: boolean }>();
 
 const menuItems = useMainMenuItems();
+const onLogoClick = useHomeLogoClick();
 
 const {
   pinned,
@@ -126,8 +128,7 @@ aside {
   min-height: 100%;
 }
 
-/* the labels, the logo and the footer: shown as the menu opens, hidden before it closes. Still read out on the rail */
-.menu-logo,
+/* the labels and the footer: shown as the menu opens, hidden before it closes. Still read out on the rail */
 .menu-footer,
 .menu-pin-text,
 :deep(.menu-item-text),
@@ -137,7 +138,6 @@ aside {
 }
 
 .is-expanded {
-  .menu-logo,
   .menu-footer,
   .menu-pin-text,
   :deep(.menu-item-text),
@@ -154,29 +154,26 @@ aside {
   height: 80px;
   line-height: 0;
 
+  /* the whole logo, as wide as the rail, then grows to the middle of the open menu */
   .menu-logo {
-    position: absolute;
-    top: 5px;
-    left: 50%;
-    height: 70px;
-    transform: translateX(-50%);
-  }
-
-  /* the mountains alone, in the middle of the rail */
-  .menu-logo-mark {
     position: absolute;
     top: 50%;
     left: calc(var(--c2c-sidemenu-rail-width) / 2);
-    width: calc(var(--c2c-sidemenu-rail-width) - 12px);
+    width: calc(var(--c2c-sidemenu-rail-width) - 8px);
     height: auto;
     transform: translate(-50%, -50%);
-    transition: opacity 150ms linear 50ms;
+    transition:
+      left var(--side-menu-close),
+      width var(--side-menu-close);
   }
 }
 
-.is-expanded .menu-brand .menu-logo-mark {
-  opacity: 0;
-  transition: opacity 100ms linear;
+.is-expanded .menu-brand .menu-logo {
+  left: 50%;
+  width: 140px;
+  transition:
+    left var(--side-menu-open),
+    width var(--side-menu-open);
 }
 
 /* the icons in the middle of the rail, all as wide (the layered icons of the outings too) */

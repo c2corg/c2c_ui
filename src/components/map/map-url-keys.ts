@@ -1,6 +1,6 @@
 // the query keys holding the settings of the map, apart from its own module: the router and the lists read them without
 // loading the map. None is a search parameter of the lists of documents (the map keeps the other keys of the query)
-export const MAP_URL_KEYS = ['layer', 'slopes', 'overlays', 'protection', 'pin'];
+export const MAP_URL_KEYS = ['layer', 'slopes', 'overlays', 'waypoints', 'protection', 'pin'];
 
 // what a list of documents shows: the results, the map or both (DocumentsView)
 export const VIEW_URL_KEY = 'view';

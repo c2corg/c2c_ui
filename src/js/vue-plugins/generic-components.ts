@@ -3,26 +3,39 @@
 import { type App, type Component, defineAsyncComponent } from 'vue';
 
 import DocumentCard from '@/components/cards/DocumentCard.vue';
+import InputDocument from '@/components/generics/inputs/InputDocument.vue';
+
+// a file name in PascalCase, in kebab-case: components/generics/inputs/InputDate.vue => input-date
+const componentName = (path: string) =>
+  path
+    .split('/')
+    .slice(-1)[0]
+    .replace('.vue', '')
+    .replace(/([A-Z])/g, '-$1')
+    .toLowerCase()
+    .substring(1);
 
 export default function install(app: App) {
-  // add all vue component as globals components, given an import.meta.glob result
-  const addComponents = function (modules: Record<string, { default: Component }>) {
-    Object.entries(modules).forEach(([path, component]) => {
-      let name = path.split('/').slice(-1)[0];
+  // add all components in /generics, but the form inputs
+  Object.entries(
+    import.meta.glob<Component>(['@/components/generics/**/*.vue', '!@/components/generics/inputs/**'], {
+      eager: true,
+      import: 'default',
+    })
+  ).forEach(([path, component]) => app.component(componentName(path), component));
 
-      // kebab-case-ification, assuming that all module names are in PascalCase
-      name = name
-        .replace('.vue', '')
-        .replace(/([A-Z])/g, '-$1')
-        .toLowerCase()
-        .substring(1);
-
-      app.component(name, component.default);
-    });
-  };
-
-  // add all components in /utils
-  addComponents(import.meta.glob<{ default: Component }>('@/components/generics/**/*.vue', { eager: true }));
+  // the form inputs (edition forms, filters of the lists...), with the slider and the markdown editor, are loaded with
+  // the first one shown: they are not needed by the first render of most pages
+  Object.entries(
+    import.meta.glob<Component>(
+      ['@/components/generics/inputs/**/*.vue', '!@/components/generics/inputs/InputDocument.vue'],
+      {
+        import: 'default',
+      }
+    )
+  ).forEach(([path, loader]) => app.component(componentName(path), defineAsyncComponent(loader)));
+  // but the search box of the navigation bar, shown at once
+  app.component(componentName('InputDocument.vue'), InputDocument);
 
   // other globals components
   app.component('DocumentCard', DocumentCard);

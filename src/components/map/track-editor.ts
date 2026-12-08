@@ -1,0 +1,1448 @@
+// The editor of a geometry on a MapLibre map: the point of a document, its track, or the rings of an area; the tracks
+// of the GPS files of /map. Ported from the track editor of eslopemap (app/js/track-edit.js, selection-tools.js).
+// No Vue: a map, a geometry in longitude and latitude, and callbacks. Its buttons are the page's (MapEditToolbar.vue).
+//
+// - click on the map: adds a position at the end of the line drawn (when drawing, or after the position selected when
+//   inserting), or places the point of the document when it has none;
+// - drag a position or the point to move it; near a line, between two positions, a dot: drag it to insert one;
+// - click a position to select it; Shift, Ctrl or Cmd + click deletes it; Delete or Backspace deletes the selection;
+// - rectangle selection: the positions of a line in a rectangle drawn, to delete, split, simplify or densify;
+// - Ctrl/Cmd + Z, Ctrl/Cmd + Shift + Z or Ctrl + Y: undo, redo (50 steps); Escape: no selection, no drawing;
+// - touch mode (a finger): a crosshair at the centre, a tap adds a position there; a tap on a position, and the map
+//   panned under it moves it.
+// The positions drawn or moved get their elevation from the terrain model, when `elevations` is given.
+import {
+  type GeoJSONSource,
+  type Map as MapLibreMap,
+  type MapMouseEvent,
+  type MapTouchEvent,
+  Marker,
+} from 'maplibre-gl';
+
+import './track-editor.css';
+
+import {
+  addLine,
+  type Box,
+  deleteSpan,
+  deleteVertices,
+  densify,
+  type Figures,
+  linesFigures,
+  densifiedLength,
+  type EditGeometry,
+  EMPTY_GEOMETRY,
+  hasTimes,
+  insertVertex,
+  type Line,
+  MAX_DENSIFIED,
+  mergeLines,
+  minPositions,
+  movePoint,
+  moveVertex,
+  nearestSegment,
+  nearestVertex,
+  type Position,
+  positionsWithoutElevation,
+  type ScreenPoint,
+  type SegmentHit,
+  simplify,
+  type Span,
+  spanInRectangle,
+  spanFigures,
+  split,
+  type VertexRef,
+  withElevations,
+  withoutTimes,
+} from '@/js/geo/track-edit/track-ops';
+import { createUndoStack } from '@/js/geo/track-edit/undo-stack';
+
+/** What a click (or a tap, in the touch mode) does where the pointer is: the hint of the page */
+export type EditAction =
+  'add' | 'add-after' | 'insert' | 'select' | 'unselect' | 'delete' | 'move' | 'place' | 'rectangle' | 'idle';
+
+export type Selection = { kind: 'vertex'; vertex: VertexRef } | { kind: 'span'; span: Span } | { kind: 'point' } | null;
+
+export type TrackEditorState = {
+  canUndo: boolean;
+  canRedo: boolean;
+  /** A click adds a position at the end of the line */
+  drawing: boolean;
+  /** A click adds a position after the one selected */
+  inserting: boolean;
+  rectangle: boolean;
+  /** The crosshair of the touch mode */
+  touch: boolean;
+  /** A position follows the map panned (touch mode) */
+  moving: boolean;
+  selection: 'vertex' | 'span' | 'point' | null;
+  /** The positions selected, and their length (m) */
+  selectionCount: number;
+  /** The figures of the span selected, else of all the lines */
+  figures: Figures;
+  /** The positions of all the lines */
+  positions: number;
+  canSplit: boolean;
+  canMerge: boolean;
+  hasTimes: boolean;
+  /** No line, no point */
+  empty: boolean;
+  lines: number;
+  closed: boolean;
+  /** Nothing with a mouse out of the map */
+  action: EditAction | null;
+};
+
+export type TrackEditorOptions = {
+  /** The point of the document can be placed and moved */
+  pointEditable?: boolean;
+  /** The lines (or rings) can be drawn and changed */
+  linesEditable?: boolean;
+  /** The touch mode, at first */
+  touch?: boolean;
+  /** The colour of the lines */
+  color?: string;
+  /** The elevations of positions (NaN where unknown), from the terrain model */
+  elevations?: (lngLats: [number, number][]) => Promise<ArrayLike<number>>;
+  /** After each change (not during a drag), and when elevations come */
+  onChange?: (geometry: EditGeometry) => void;
+  onState?: (state: TrackEditorState) => void;
+  /** The titles of what the editor shows on the map */
+  texts?: { drawHere?: string; tooManyPositions?: string };
+  /** Something the user must be told (an action that was not done) */
+  onNotice?: (message: string) => void;
+};
+
+// the positions of a track drawn as dots at most (more are drawn only at the ends of the lines)
+const VERTEX_BUDGET = 3000;
+
+type VerticesArea = { key: number; mode: 'all' | 'box' | 'ends'; box?: Box };
+
+const inBox = ([lon, lat]: number[], [west, south, east, north]: Box) =>
+  lon >= west && lon <= east && lat >= south && lat <= north;
+const boxContains = (outer: Box, inner: Box) =>
+  inner[0] >= outer[0] && inner[1] >= outer[1] && inner[2] <= outer[2] && inner[3] <= outer[3];
+
+type Snapshot = { geometry: EditGeometry; selection: Selection };
+
+const SOURCES = [
+  'edit-areas',
+  'edit-lines',
+  'edit-preview',
+  'edit-selection',
+  'edit-vertices',
+  'edit-point',
+  'edit-hover',
+];
+export const EDITOR_LAYER_IDS = [
+  'edit-areas',
+  'edit-casing',
+  'edit-lines',
+  'edit-preview',
+  'edit-selection',
+  'edit-vertices',
+  'edit-point',
+  'edit-hover',
+];
+
+// how far from a position or a line the pointer still hits it, in pixels
+const VERTEX_TOLERANCE = 10;
+const TOUCH_VERTEX_TOLERANCE = 20;
+const SEGMENT_TOLERANCE = 12;
+const CASING_COLOR = '#2c3e50';
+const SELECTION_COLOR = '#3e8ed0';
+
+const EMPTY = { type: 'FeatureCollection' as const, features: [] };
+
+export const isTouchDevice = () =>
+  typeof window !== 'undefined' && ('ontouchstart' in window || (navigator.maxTouchPoints ?? 0) > 0);
+
+const isTyping = (target: EventTarget | null) =>
+  target instanceof HTMLElement &&
+  (target.tagName === 'INPUT' ||
+    target.tagName === 'TEXTAREA' ||
+    target.tagName === 'SELECT' ||
+    target.isContentEditable);
+
+export class TrackEditor {
+  private map: MapLibreMap;
+  private options: TrackEditorOptions;
+  private geometry: EditGeometry = EMPTY_GEOMETRY;
+  private selection: Selection = null;
+  private history = createUndoStack<Snapshot>();
+  private drawing = false;
+  private inserting = false;
+  private rectangle = false;
+  private touch: boolean;
+  private paused = false;
+  private destroyed = false;
+  // the keys act on the editor after a click in the map, until a click elsewhere
+  private focused = false;
+
+  // a drag of a position or of the point, from mousedown (or touchstart) to mouseup
+  private drag: { target: VertexRef | 'point'; before: Snapshot; moved: boolean } | null = null;
+  private suppressClick = false;
+  // the dot where a position can be inserted
+  private hover: SegmentHit | null = null;
+  private pointer: { lng: number; lat: number } | null = null;
+  // what is under the mouse, and whether Shift, Ctrl or Cmd is held: what a click would do
+  private pointed: { on: 'vertex' | 'point' | 'segment' | 'map'; vertex?: VertexRef } | null = null;
+  private modifier = false;
+  private pointerPoint: ScreenPoint | null = null;
+  private emittedAction: EditAction | null = null;
+  // touch mode: the position following the map, where it stays on the screen
+  private moving: { vertex: VertexRef; screen: ScreenPoint; before: Snapshot; moved: boolean } | null = null;
+  // rectangle selection
+  private rectangleStart: { x: number; y: number } | null = null;
+  private rectangleElement: HTMLElement;
+  private crosshairElement: HTMLElement;
+  private insertMarker: Marker | null = null;
+  private frame = 0;
+  // what the sources show, to set them again only when it changes
+  private rendered = new Map<string, unknown[]>();
+  private verticesView: { geometry: EditGeometry; zoom: number; area: VerticesArea } | null = null;
+  private verticesViews = 0;
+  // the positions whose elevation was asked: not asked again
+  private asked = new WeakSet<Position>();
+  // the elevations found, by position: the history gives them back to the positions it restores
+  private elevationsFound = new Map<Position, number>();
+  // found while a position is dragged: published once it is dropped, not with its preview
+  private elevationsWaiting = new Map<Position, number>();
+  private doubleClickZoom: boolean;
+  // a tap then a drag zooms: not while the map is panned to aim at the next position
+  private tapDragZoom?: { enable(): void; disable(): void; isEnabled(): boolean };
+
+  constructor(map: MapLibreMap, options: TrackEditorOptions = {}) {
+    this.map = map;
+    this.options = { pointEditable: false, linesEditable: true, ...options };
+    this.touch = options.touch ?? isTouchDevice();
+    const container = map.getContainer();
+    this.rectangleElement = document.createElement('div');
+    this.rectangleElement.className = 'track-editor-rectangle';
+    this.crosshairElement = document.createElement('div');
+    this.crosshairElement.className = 'track-editor-crosshair';
+    container.append(this.rectangleElement, this.crosshairElement);
+    this.addLayers();
+
+    map.on('click', this.onClick);
+    map.on('dblclick', this.onDoubleClick);
+    map.on('mousedown', this.onMouseDown);
+    map.on('mousemove', this.onMouseMove);
+    map.on('mouseout', this.onMouseOut);
+    map.on('touchstart', this.onTouchStart);
+    map.on('touchmove', this.onTouchMove);
+    map.on('touchend', this.onTouchEnd);
+    map.on('move', this.onMove);
+    map.on('moveend', this.onMoveEnd);
+    window.addEventListener('mouseup', this.onMouseUp);
+    document.addEventListener('keydown', this.onKeyDown);
+    document.addEventListener('keyup', this.onKeyUp);
+    document.addEventListener('pointerdown', this.onDocumentPointerDown, true);
+    container.addEventListener('pointerdown', this.onRectanglePointerDown, true);
+    window.addEventListener('pointermove', this.onRectanglePointerMove);
+    window.addEventListener('pointerup', this.onRectanglePointerUp);
+    window.addEventListener('pointercancel', this.onRectanglePointerCancel);
+    container.addEventListener('contextmenu', this.onContextMenu);
+    this.doubleClickZoom = map.doubleClickZoom?.isEnabled() ?? false;
+    map.doubleClickZoom?.disable();
+    this.tapDragZoom = (map.touchZoomRotate as unknown as { _tapDragZoom?: TrackEditor['tapDragZoom'] })?._tapDragZoom;
+    if (!this.tapDragZoom?.isEnabled()) this.tapDragZoom = undefined;
+    this.tapDragZoom?.disable();
+    this.render();
+    this.emitState();
+  }
+
+  // --- what the page asks ---
+
+  /** A new geometry: the history starts again, or this one is a step of it (`undoable`) */
+  setGeometry(geometry: EditGeometry, { undoable = false } = {}) {
+    // a drag in progress has a target of the geometry replaced
+    this.cancelDrag();
+    if (undoable) this.history.push(this.snapshot());
+    else {
+      this.history.clear();
+      this.elevationsFound.clear();
+      this.elevationsWaiting.clear();
+    }
+    this.geometry = geometry;
+    this.selection = null;
+    this.inserting = false;
+    this.stopMoving(false);
+    // nothing yet: drawing it
+    if (!undoable) this.drawing = !!this.options.linesEditable && !geometry.lines.some((line) => line.length);
+    this.render();
+    this.emitState();
+    this.askElevations();
+  }
+
+  getGeometry() {
+    return this.geometry;
+  }
+
+  /** What can be edited, and the colour of the lines */
+  setOptions(options: Pick<TrackEditorOptions, 'pointEditable' | 'linesEditable' | 'color'>) {
+    Object.assign(this.options, options);
+    if (!this.options.linesEditable) {
+      this.drawing = false;
+      this.inserting = false;
+    }
+    if (options.color) this.map.setPaintProperty?.('edit-lines', 'line-color', options.color);
+    this.render();
+    this.emitState();
+  }
+
+  get state(): TrackEditorState {
+    const span = this.selectedSpan();
+    const closed = !!this.geometry.polygons;
+    return {
+      canUndo: this.history.canUndo,
+      canRedo: this.history.canRedo,
+      drawing: this.drawing,
+      inserting: this.inserting,
+      rectangle: this.rectangle,
+      touch: this.touch,
+      moving: !!this.moving,
+      selection: this.selection?.kind ?? null,
+      selectionCount: span ? span.end - span.start + 1 : this.selection ? 1 : 0,
+      figures: span ? spanFigures(this.geometry, span) : this.linesFigures(),
+      positions: this.linesFigures().count,
+      canSplit: !!span && !!split(this.geometry, span),
+      canMerge: !closed && this.geometry.lines.filter((line) => line.length).length > 1,
+      hasTimes: hasTimes(this.geometry),
+      empty: !this.geometry.point && !this.geometry.lines.some((line) => line.length),
+      lines: this.geometry.lines.filter((line) => line.length).length,
+      closed,
+      action: this.action(),
+    };
+  }
+
+  private action(): EditAction | null {
+    if (this.paused) return null;
+    // the mouse out of the map: no hint
+    if (this.rectangle) return this.touch || this.pointed ? 'rectangle' : null;
+    const placing = this.options.pointEditable && !this.geometry.point;
+    const idle = this.geometry.lines.some((line) => line.length) ? 'idle' : null;
+    if (this.touch) {
+      if (this.moving) return 'move';
+      if (placing) return 'place';
+      return this.drawing ? 'add' : this.inserting ? 'add-after' : idle;
+    }
+    const pointed = this.pointed;
+    if (!pointed) return null;
+    if (pointed.on === 'vertex' || pointed.on === 'point') {
+      const selection = this.selection;
+      const selected =
+        pointed.on === 'point'
+          ? selection?.kind === 'point'
+          : selection?.kind === 'vertex' && sameVertex(selection.vertex, pointed.vertex!);
+      return this.modifier ? 'delete' : selected ? 'unselect' : 'select';
+    }
+    // Shift, Ctrl or Cmd + click elsewhere does nothing
+    if (this.modifier) return null;
+    if (pointed.on === 'segment') return 'insert';
+    if (placing) return 'place';
+    if (this.drawing) return 'add';
+    if (this.inserting) return 'add-after';
+    return this.selection ? 'unselect' : idle;
+  }
+
+  // drawing and the rectangle selection are exclusive: one turned on turns the other off
+  setDrawing(drawing: boolean) {
+    this.drawing = drawing && !!this.options.linesEditable;
+    if (this.drawing) {
+      this.inserting = false;
+      this.selection = null;
+      this.rectangle = false;
+      this.cancelRectangle();
+    }
+    this.clearHover();
+    this.render();
+    this.emitState();
+  }
+
+  setTouchMode(touch: boolean) {
+    this.touch = touch;
+    this.stopMoving(true);
+    this.render();
+    this.emitState();
+  }
+
+  setRectangleMode(rectangle: boolean) {
+    this.rectangle = rectangle;
+    this.cancelRectangle();
+    // the mouse is on the button: the next move over the map says what is under it
+    this.pointed = null;
+    this.pointerPoint = null;
+    if (rectangle) {
+      // no more dashed line to the next position, nor crosshair
+      this.drawing = false;
+      this.inserting = false;
+      this.stopMoving(true);
+    }
+    this.render();
+    this.emitState();
+  }
+
+  // a rectangle being drawn, given up (Escape, the pointer cancelled): the map pans again
+  private cancelRectangle() {
+    if (this.rectangleStart) this.map.dragPan?.enable();
+    this.rectangleStart = null;
+    this.rectangleElement.style.display = 'none';
+  }
+
+  /** In 3D, or while the map shows something else: the editor does nothing, its geometry stays drawn */
+  setPaused(paused: boolean) {
+    this.paused = paused;
+    if (paused) {
+      this.stopMoving(true);
+      this.clearHover();
+      this.setRectangleMode(false);
+    }
+    this.render();
+  }
+
+  undo() {
+    const snapshot = this.history.undo(this.snapshot());
+    if (snapshot) this.restore(snapshot);
+  }
+
+  redo() {
+    const snapshot = this.history.redo(this.snapshot());
+    if (snapshot) this.restore(snapshot);
+  }
+
+  /** Inserting after the position selected, or no longer */
+  toggleInserting() {
+    if (this.selection?.kind !== 'vertex' && !this.inserting) return;
+    this.inserting = !this.inserting;
+    if (this.inserting) {
+      this.drawing = false;
+      this.rectangle = false;
+      // the position no longer follows the map (touch mode): the next tap adds one after it
+      this.stopMoving(true);
+    }
+    this.render();
+    this.emitState();
+  }
+
+  /** The selection deleted; without one, while drawing, the last position drawn */
+  deleteSelection() {
+    const selection = this.selection;
+    if (selection?.kind === 'span') {
+      this.change(deleteSpan(this.geometry, selection.span), null);
+    } else if (selection?.kind === 'vertex') {
+      this.deleteVertex(selection.vertex);
+    } else if (selection?.kind === 'point') {
+      this.change({ ...this.geometry, point: null }, null);
+    } else if (this.drawing) {
+      const line = this.geometry.lines.length - 1;
+      const positions = this.geometry.lines[line];
+      if (positions?.length) this.deleteVertex({ line, index: positions.length - 1 });
+    }
+  }
+
+  splitSelection() {
+    const span = this.selectedSpan();
+    const changed = span && split(this.geometry, span);
+    if (changed) this.change(changed, null);
+  }
+
+  /** The span selected simplified, or all the lines */
+  simplifySelection(tolerance?: number) {
+    this.changeSpans((geometry, span) => simplify(geometry, span, tolerance));
+  }
+
+  /** A position added in the middle of each segment of the span selected, or of all the lines */
+  densifySelection() {
+    // the whole result is counted first: too many positions would freeze the page
+    const spans = this.selectedSpan()
+      ? [this.selectedSpan()!]
+      : this.geometry.lines.flatMap((line, i) =>
+          line.length > 1 ? [{ line: i, start: 0, end: line.length - 1 }] : []
+        );
+    const total = spans.reduce((sum, span) => sum + densifiedLength(span), 0);
+    if (total > MAX_DENSIFIED) {
+      this.options.onNotice?.(this.options.texts?.tooManyPositions ?? 'Too many points');
+      return;
+    }
+    this.changeSpans(densify);
+  }
+
+  /** The lines joined in one */
+  mergeLines() {
+    const merged = mergeLines(this.geometry);
+    if (merged) this.change(merged, null);
+  }
+
+  /** The next positions drawn start a new line (a new polygon of an area) */
+  newLine() {
+    if (!this.options.linesEditable) return;
+    const last = this.geometry.lines[this.geometry.lines.length - 1];
+    if (!last || last.length) this.change(addLine(this.geometry), null);
+    this.setDrawing(true);
+  }
+
+  removeTimes() {
+    if (hasTimes(this.geometry)) this.change(withoutTimes(this.geometry), this.selection);
+  }
+
+  /** No point, no line */
+  clear() {
+    const geometry = { ...EMPTY_GEOMETRY, ...(this.geometry.polygons ? { polygons: [] } : {}) };
+    this.change(this.options.pointEditable ? geometry : { ...geometry, point: this.geometry.point }, null);
+    this.setDrawing(true);
+  }
+
+  select(selection: Selection) {
+    this.selection = selection;
+    if (selection?.kind !== 'vertex') this.inserting = false;
+    this.render();
+    this.emitState();
+  }
+
+  destroy() {
+    if (this.destroyed) return;
+    this.destroyed = true;
+    const map = this.map;
+    map.off('click', this.onClick);
+    map.off('dblclick', this.onDoubleClick);
+    map.off('mousedown', this.onMouseDown);
+    map.off('mousemove', this.onMouseMove);
+    map.off('mouseout', this.onMouseOut);
+    map.off('touchstart', this.onTouchStart);
+    map.off('touchmove', this.onTouchMove);
+    map.off('touchend', this.onTouchEnd);
+    map.off('move', this.onMove);
+    map.off('moveend', this.onMoveEnd);
+    window.removeEventListener('mouseup', this.onMouseUp);
+    document.removeEventListener('keydown', this.onKeyDown);
+    document.removeEventListener('keyup', this.onKeyUp);
+    document.removeEventListener('pointerdown', this.onDocumentPointerDown, true);
+    const container = map.getContainer();
+    container.removeEventListener('pointerdown', this.onRectanglePointerDown, true);
+    window.removeEventListener('pointermove', this.onRectanglePointerMove);
+    window.removeEventListener('pointerup', this.onRectanglePointerUp);
+    window.removeEventListener('pointercancel', this.onRectanglePointerCancel);
+    container.removeEventListener('contextmenu', this.onContextMenu);
+    cancelAnimationFrame(this.frame);
+    this.insertMarker?.remove();
+    this.rectangleElement.remove();
+    this.crosshairElement.remove();
+    map.dragPan?.enable();
+    if (this.doubleClickZoom) map.doubleClickZoom?.enable();
+    this.tapDragZoom?.enable();
+    // the map may be gone already (the page left)
+    try {
+      [...EDITOR_LAYER_IDS].reverse().forEach((id) => map.getLayer(id) && map.removeLayer(id));
+      SOURCES.forEach((id) => map.getSource(id) && map.removeSource(id));
+    } catch {
+      // removed with the map
+    }
+    this.setCursor('');
+  }
+
+  // --- changes ---
+
+  private snapshot(): Snapshot {
+    return { geometry: this.geometry, selection: this.selection };
+  }
+
+  private restore({ geometry, selection }: Snapshot) {
+    this.cancelDrag();
+    this.clearHover();
+    this.elevationsWaiting.forEach((elevation, position) => this.elevationsFound.set(position, elevation));
+    this.elevationsWaiting.clear();
+    // the elevations found since: the same geometry, completed (not a step of the history)
+    this.geometry = withElevations(geometry, this.elevationsFound);
+    this.selection = selection;
+    this.inserting = this.inserting && selection?.kind === 'vertex';
+    this.stopMoving(false);
+    this.locate();
+    this.render();
+    this.emitState();
+    this.options.onChange?.(this.geometry);
+    this.askElevations();
+  }
+
+  /** A step of the history: the geometry changed, and the selection after it */
+  private change(geometry: EditGeometry, selection: Selection, before = this.snapshot()) {
+    if (geometry === before.geometry && selection === before.selection) return;
+    // an edit that is not the move's own ends it: its position may be gone
+    if (this.moving && before !== this.moving.before) this.moving = null;
+    this.cancelDrag();
+    this.clearHover();
+    this.history.push(before);
+    this.geometry = geometry;
+    this.selection = selection;
+    if (selection?.kind !== 'vertex') this.inserting = false;
+    this.locate();
+    this.render();
+    this.emitState();
+    this.options.onChange?.(geometry);
+    this.askElevations();
+    // those found while a position was dragged, if the drag was given up for this change
+    this.applyElevations();
+  }
+
+  private changeSpans(operation: (geometry: EditGeometry, span: Span) => EditGeometry) {
+    const span = this.selectedSpan();
+    if (span) {
+      const before = this.geometry.lines[span.line].length;
+      const changed = operation(this.geometry, span);
+      const after = changed.lines[span.line].length;
+      // the same span, with its new positions
+      this.change(changed, { kind: 'span', span: { ...span, end: span.end + after - before } });
+      return;
+    }
+    let geometry = this.geometry;
+    geometry.lines.forEach((line, i) => {
+      if (line.length > 1) geometry = operation(geometry, { line: i, start: 0, end: line.length - 1 });
+    });
+    this.change(geometry, null);
+  }
+
+  private deleteVertex(vertex: VertexRef) {
+    const geometry = deleteVertices(this.geometry, [vertex]);
+    // a position was selected: the one before it is, on the same line, if the line is still there
+    const lineKept = geometry.lines.length === this.geometry.lines.length;
+    const selection: Selection =
+      this.selection && lineKept
+        ? { kind: 'vertex', vertex: { line: vertex.line, index: Math.max(0, vertex.index - 1) } }
+        : null;
+    const inserting = this.inserting;
+    this.change(geometry, selection);
+    this.inserting = inserting && !!selection;
+    this.render();
+    this.emitState();
+  }
+
+  // computed again only when the geometry changed (the state is emitted as the mouse moves)
+  private figuresCache: { geometry: EditGeometry; figures: Figures } | null = null;
+  private linesFigures() {
+    if (this.figuresCache?.geometry !== this.geometry) {
+      this.figuresCache = { geometry: this.geometry, figures: linesFigures(this.geometry) };
+    }
+    return this.figuresCache.figures;
+  }
+
+  private selectedSpan(): Span | null {
+    const selection = this.selection;
+    if (selection?.kind === 'span') return selection.span;
+    if (selection?.kind === 'vertex') {
+      const { line, index } = selection.vertex;
+      return { line, start: index, end: index };
+    }
+    return null;
+  }
+
+  // the elevations of the positions drawn or moved, from the terrain model
+  private askElevations() {
+    const elevations = this.options.elevations;
+    if (!elevations) return;
+    const positions = positionsWithoutElevation(this.geometry).filter((position) => !this.asked.has(position));
+    if (!positions.length) return;
+    positions.forEach((position) => this.asked.add(position));
+    elevations(positions.map(([lon, lat]) => [lon, lat])).then(
+      (values) => {
+        if (this.destroyed) return;
+        positions.forEach((position, i) => {
+          if (Number.isFinite(values[i])) this.elevationsWaiting.set(position, values[i]);
+        });
+        this.applyElevations();
+      },
+      () => undefined
+    );
+  }
+
+  // the elevations found, but not while a position is dragged: its preview would be published with them
+  private applyElevations() {
+    if (this.drag?.moved || this.moving?.moved || !this.elevationsWaiting.size) return;
+    const found = this.elevationsWaiting;
+    this.elevationsWaiting = new Map();
+    found.forEach((elevation, position) => this.elevationsFound.set(position, elevation));
+    const geometry = withElevations(this.geometry, found);
+    if (geometry === this.geometry) return;
+    // not a step of the history: the same geometry, completed
+    this.geometry = geometry;
+    this.render();
+    // the climbs and descents shown change
+    this.emitState();
+    this.options.onChange?.(geometry);
+  }
+
+  // --- the pointer ---
+
+  private tolerance() {
+    return this.touch ? TOUCH_VERTEX_TOLERANCE : VERTEX_TOLERANCE;
+  }
+
+  // the box around a point of the screen, in degrees
+  private boxAround(point: ScreenPoint, tolerance: number): Box {
+    const a = this.map.unproject([point.x - tolerance, point.y - tolerance]);
+    const b = this.map.unproject([point.x + tolerance, point.y + tolerance]);
+    return [Math.min(a.lng, b.lng), Math.min(a.lat, b.lat), Math.max(a.lng, b.lng), Math.max(a.lat, b.lat)];
+  }
+
+  private project = ([lng, lat]: [number, number]) => {
+    const { x, y } = this.map.project([lng, lat]);
+    return { x, y };
+  };
+
+  private vertexAt(point: ScreenPoint, tolerance = this.tolerance()): VertexRef | null {
+    if (!this.options.linesEditable) return null;
+    return nearestVertex(this.geometry, point, this.project, tolerance, this.boxAround(point, tolerance));
+  }
+
+  private pointAt(point: ScreenPoint, tolerance = this.tolerance()): boolean {
+    const documentPoint = this.geometry.point;
+    if (!this.options.pointEditable || !documentPoint) return false;
+    const p = this.project([documentPoint[0], documentPoint[1]]);
+    return Math.hypot(p.x - point.x, p.y - point.y) <= tolerance;
+  }
+
+  private segmentAt(point: ScreenPoint): SegmentHit | null {
+    if (!this.options.linesEditable) return null;
+    return nearestSegment(
+      this.geometry,
+      point,
+      this.project,
+      SEGMENT_TOLERANCE,
+      this.boxAround(point, SEGMENT_TOLERANCE)
+    );
+  }
+
+  // where a position is added: after the one selected when inserting, else at the end of the last line
+  private addAt(lngLat: number[]) {
+    const selection = this.selection;
+    if (this.inserting && selection?.kind === 'vertex') {
+      const { line, index } = selection.vertex;
+      const vertex = { line, index: index + 1 };
+      this.change(insertVertex(this.geometry, line, index + 1, lngLat), { kind: 'vertex', vertex });
+      this.inserting = true;
+      this.render();
+      this.emitState();
+      return;
+    }
+    let geometry = this.geometry;
+    if (!geometry.lines.length) geometry = addLine(geometry);
+    const line = geometry.lines.length - 1;
+    this.change(insertVertex(geometry, line, geometry.lines[line].length, lngLat), null);
+  }
+
+  private inactive() {
+    return this.paused || this.destroyed || this.rectangle;
+  }
+
+  private onClick = (event: MapMouseEvent) => {
+    if (this.inactive()) return;
+    if (this.suppressClick) {
+      this.suppressClick = false;
+      return;
+    }
+    const original = event.originalEvent as MouseEvent;
+    const vertex = this.vertexAt(event.point);
+    // Shift, Ctrl, Cmd: delete
+    if (original && (original.shiftKey || original.ctrlKey || original.metaKey)) {
+      if (vertex) this.deleteVertex(vertex);
+      else if (this.pointAt(event.point)) this.change({ ...this.geometry, point: null }, null);
+      return;
+    }
+    if (this.touch) {
+      this.onTap(event, vertex);
+      return;
+    }
+    if (vertex) {
+      const same = this.selection?.kind === 'vertex' && sameVertex(this.selection.vertex, vertex);
+      this.select(same ? null : { kind: 'vertex', vertex });
+      return;
+    }
+    if (this.pointAt(event.point)) {
+      this.select(this.selection?.kind === 'point' ? null : { kind: 'point' });
+      return;
+    }
+    this.clickEmpty([event.lngLat.lng, event.lngLat.lat]);
+  };
+
+  private clickEmpty(lngLat: number[]) {
+    if (this.options.pointEditable && !this.geometry.point) {
+      this.change(movePoint(this.geometry, lngLat), null);
+    } else if ((this.drawing || this.inserting) && this.options.linesEditable) {
+      this.addAt(lngLat);
+    } else if (this.selection) {
+      this.select(null);
+    }
+  }
+
+  // touch mode: a tap adds a position at the centre, or picks a position to move with the map
+  private onTap(event: MapMouseEvent, vertex: VertexRef | null) {
+    if (vertex) {
+      const same = this.moving && sameVertex(this.moving.vertex, vertex);
+      this.stopMoving(true);
+      if (!same) this.startMoving(vertex);
+      return;
+    }
+    if (this.moving) {
+      this.stopMoving(true);
+      return;
+    }
+    if (this.pointAt(event.point)) {
+      this.select(this.selection?.kind === 'point' ? null : { kind: 'point' });
+      return;
+    }
+    const center = this.map.getCenter();
+    this.clickEmpty([center.lng, center.lat]);
+  }
+
+  private startMoving(vertex: VertexRef) {
+    const position = this.geometry.lines[vertex.line][vertex.index];
+    this.moving = { vertex, screen: this.project([position[0], position[1]]), before: this.snapshot(), moved: false };
+    this.selection = { kind: 'vertex', vertex };
+    this.render();
+    this.emitState();
+  }
+
+  private stopMoving(commit: boolean) {
+    const moving = this.moving;
+    if (!moving) return;
+    this.moving = null;
+    if (commit && moving.moved) {
+      const geometry = this.geometry;
+      this.geometry = moving.before.geometry;
+      this.change(geometry, this.selection, moving.before);
+    } else {
+      this.render();
+      this.emitState();
+    }
+    this.applyElevations();
+  }
+
+  private onMove = () => {
+    if (this.moving && !this.paused) {
+      const lngLat = this.map.unproject([this.moving.screen.x, this.moving.screen.y]);
+      this.geometry = moveVertex(this.geometry, this.moving.vertex, [lngLat.lng, lngLat.lat]);
+      this.moving.moved = true;
+      this.scheduleRender();
+    } else if (this.touch && (this.drawing || this.inserting)) {
+      this.scheduleRender();
+    }
+    if (this.insertMarker) this.placeInsertMarker();
+  };
+
+  // the position moved with the map: a step of the history once the map stops
+  private onMoveEnd = () => {
+    // the dots in view of a long track
+    if (this.verticesView) this.scheduleRender();
+    // what is under a still mouse changed with the view
+    this.locate();
+    this.pointerChanged();
+    const moving = this.moving;
+    if (!moving?.moved) return;
+    const geometry = this.geometry;
+    this.geometry = moving.before.geometry;
+    this.change(geometry, this.selection, moving.before);
+    moving.before = this.snapshot();
+    moving.moved = false;
+    this.applyElevations();
+  };
+
+  private onDoubleClick = (event: MapMouseEvent) => {
+    if (this.inactive() || !(this.drawing || this.inserting)) return;
+    event.preventDefault();
+    // the second click added a position: the double click ends the line there
+    this.drawing = false;
+    this.inserting = false;
+    this.render();
+    this.emitState();
+  };
+
+  private startDrag(target: VertexRef | 'point', event: MapMouseEvent | MapTouchEvent) {
+    event.preventDefault();
+    this.drag = { target, before: this.snapshot(), moved: false };
+    this.map.dragPan?.disable();
+    this.clearHover();
+    this.setCursor();
+  }
+
+  private dragTo(lngLat: { lng: number; lat: number }) {
+    const drag = this.drag!;
+    this.geometry =
+      drag.target === 'point'
+        ? movePoint(this.geometry, [lngLat.lng, lngLat.lat])
+        : moveVertex(this.geometry, drag.target, [lngLat.lng, lngLat.lat]);
+    drag.moved = true;
+    this.scheduleRender();
+  }
+
+  // a drag given up (the geometry changed under it): its target may be gone
+  private cancelDrag() {
+    if (!this.drag) return;
+    this.drag = null;
+    this.map.dragPan?.enable();
+    this.setCursor();
+  }
+
+  private endDrag() {
+    const drag = this.drag;
+    if (!drag) return;
+    this.drag = null;
+    this.map.dragPan?.enable();
+    this.setCursor();
+    if (!drag.moved) {
+      // a click: it selects (the click that follows does it)
+      this.applyElevations();
+      return;
+    }
+    // the click that may follow the drag (a short one) does nothing else; MapLibre sends none after a longer one
+    this.suppressClick = true;
+    setTimeout(() => (this.suppressClick = false), 0);
+    const geometry = this.geometry;
+    this.geometry = drag.before.geometry;
+    const selection: Selection = drag.target === 'point' ? { kind: 'point' } : { kind: 'vertex', vertex: drag.target };
+    this.change(geometry, selection, drag.before);
+    this.applyElevations();
+  }
+
+  private onMouseDown = (event: MapMouseEvent) => {
+    if (this.inactive() || this.touch || (event.originalEvent as MouseEvent).button !== 0) return;
+    const original = event.originalEvent as MouseEvent;
+    if (original.shiftKey || original.ctrlKey || original.metaKey) return;
+    const vertex = this.vertexAt(event.point);
+    if (vertex) {
+      this.startDrag(vertex, event);
+      return;
+    }
+    if (this.pointAt(event.point)) {
+      this.startDrag('point', event);
+      return;
+    }
+    // the dot between two positions: a new position, dragged
+    const hover = this.segmentAt(event.point);
+    if (hover && Math.hypot(hover.point.x - event.point.x, hover.point.y - event.point.y) < SEGMENT_TOLERANCE) {
+      const before = this.snapshot();
+      const lngLat = this.map.unproject([hover.point.x, hover.point.y]);
+      this.geometry = insertVertex(this.geometry, hover.line, hover.index, [lngLat.lng, lngLat.lat]);
+      this.startDrag({ line: hover.line, index: hover.index }, event);
+      this.drag!.before = before;
+      // a step even without a move: the position was added
+      this.drag!.moved = true;
+      this.scheduleRender();
+    }
+  };
+
+  private onMouseMove = (event: MapMouseEvent) => {
+    if (this.drag) {
+      this.dragTo(event.lngLat);
+      return;
+    }
+    if (this.paused || this.destroyed || this.touch) return;
+    if (this.rectangle) {
+      // only for the hint: the mouse is in the map
+      if (!this.pointed) {
+        this.pointed = { on: 'map' };
+        this.pointerChanged();
+      }
+      return;
+    }
+    this.pointer = event.lngLat;
+    const original = event.originalEvent as MouseEvent | undefined;
+    this.modifier = !!original && (original.shiftKey || original.ctrlKey || original.metaKey);
+    this.pointerPoint = event.point;
+    this.locate();
+    this.pointerChanged();
+  };
+
+  // what is under the mouse, again when the geometry or the view changed under it
+  private locate() {
+    const point = this.pointerPoint;
+    if (!point || this.touch) return;
+    const vertex = this.vertexAt(point);
+    if (vertex) {
+      this.hover = null;
+      this.pointed = { on: 'vertex', vertex };
+    } else if (this.pointAt(point)) {
+      this.hover = null;
+      this.pointed = { on: 'point' };
+    } else {
+      this.hover = this.segmentAt(point);
+      this.pointed = { on: this.hover ? 'segment' : 'map' };
+    }
+  }
+
+  private onMouseOut = () => {
+    this.pointer = null;
+    this.pointerPoint = null;
+    this.hover = null;
+    this.pointed = null;
+    this.pointerChanged();
+  };
+
+  // the cursor, the dot on the line, and the hint when what a click does changed
+  private pointerChanged() {
+    this.setCursor();
+    this.scheduleRender();
+    if (this.action() !== this.emittedAction) this.emitState();
+  }
+
+  private onKeyUp = (event: KeyboardEvent) => {
+    const modifier = event.shiftKey || event.ctrlKey || event.metaKey;
+    if (modifier === this.modifier) return;
+    this.modifier = modifier;
+    this.pointerChanged();
+  };
+
+  private onMouseUp = () => this.endDrag();
+
+  // without the touch mode, a finger drags a position as a mouse
+  private onTouchStart = (event: MapTouchEvent) => {
+    if (this.inactive() || this.touch || event.points.length !== 1) return;
+    const vertex = this.vertexAt(event.point, TOUCH_VERTEX_TOLERANCE);
+    if (vertex) this.startDrag(vertex, event);
+    else if (this.pointAt(event.point, TOUCH_VERTEX_TOLERANCE)) this.startDrag('point', event);
+  };
+
+  private onTouchMove = (event: MapTouchEvent) => {
+    if (this.drag) this.dragTo(event.lngLat);
+  };
+
+  private onTouchEnd = () => this.endDrag();
+
+  private onContextMenu = (event: Event) => {
+    // the right button pans the map, as in eslopemap
+    if (!this.paused && (this.drawing || this.inserting)) event.preventDefault();
+  };
+
+  private onDocumentPointerDown = (event: PointerEvent) => {
+    this.focused = this.map.getContainer().contains(event.target as Node);
+  };
+
+  private onKeyDown = (event: KeyboardEvent) => {
+    if (!this.modifier && (event.shiftKey || event.ctrlKey || event.metaKey)) this.onKeyUp(event);
+    if (this.paused || !this.focused || isTyping(event.target)) return;
+    const key = event.key.toLowerCase();
+    const command = event.ctrlKey || event.metaKey;
+    if (command && key === 'z' && !event.shiftKey) {
+      event.preventDefault();
+      this.undo();
+    } else if (command && ((key === 'z' && event.shiftKey) || key === 'y')) {
+      event.preventDefault();
+      this.redo();
+    } else if (key === 'delete' || key === 'backspace') {
+      if (!this.selection && !this.drawing) return;
+      event.preventDefault();
+      this.deleteSelection();
+    } else if (key === 'escape') {
+      if (this.moving) this.stopMoving(true);
+      else if (this.rectangle) this.setRectangleMode(false);
+      else if (this.selection || this.inserting) this.select(null);
+      else if (this.drawing) this.setDrawing(false);
+    }
+  };
+
+  // --- rectangle selection ---
+
+  private onRectanglePointerDown = (event: PointerEvent) => {
+    // not a button over the map ("Draw here"): its click would be lost
+    if (!this.rectangle || this.paused || event.button !== 0 || (event.target as Element).closest('button')) return;
+    this.rectangleStart = { x: event.clientX, y: event.clientY };
+    this.drawRectangle(event.clientX, event.clientY);
+    this.map.dragPan?.disable();
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
+  private onRectanglePointerMove = (event: PointerEvent) => {
+    if (this.rectangleStart) this.drawRectangle(event.clientX, event.clientY);
+  };
+
+  private onRectanglePointerCancel = () => this.cancelRectangle();
+
+  private onRectanglePointerUp = (event: PointerEvent) => {
+    const start = this.rectangleStart;
+    if (!start) return;
+    this.rectangleStart = null;
+    this.rectangleElement.style.display = 'none';
+    this.map.dragPan?.enable();
+    const rect = this.map.getContainer().getBoundingClientRect();
+    const box: [number, number, number, number] = [
+      start.x - rect.left,
+      start.y - rect.top,
+      event.clientX - rect.left,
+      event.clientY - rect.top,
+    ];
+    const span =
+      Math.abs(box[2] - box[0]) < 6 || Math.abs(box[3] - box[1]) < 6
+        ? null
+        : spanInRectangle(this.geometry, box, this.project);
+    // the click that ends the rectangle does nothing else
+    this.suppressClick = true;
+    setTimeout(() => (this.suppressClick = false), 0);
+    this.select(span ? { kind: 'span', span } : null);
+  };
+
+  private drawRectangle(x: number, y: number) {
+    const start = this.rectangleStart!;
+    const rect = this.map.getContainer().getBoundingClientRect();
+    Object.assign(this.rectangleElement.style, {
+      display: 'block',
+      left: `${Math.min(start.x, x) - rect.left}px`,
+      top: `${Math.min(start.y, y) - rect.top}px`,
+      width: `${Math.abs(x - start.x)}px`,
+      height: `${Math.abs(y - start.y)}px`,
+    });
+  }
+
+  // --- drawing ---
+
+  private setCursor(cursor?: string) {
+    const canvas = this.map.getCanvas() as HTMLCanvasElement | { style?: CSSStyleDeclaration };
+    if (!canvas.style) return;
+    if (cursor !== undefined) {
+      canvas.style.cursor = cursor;
+      return;
+    }
+    const on = this.pointed?.on;
+    canvas.style.cursor =
+      this.paused || this.destroyed
+        ? ''
+        : this.drag
+          ? 'grabbing'
+          : on === 'vertex' || on === 'point'
+            ? 'pointer'
+            : on === 'segment' && this.hover
+              ? 'copy'
+              : this.rectangle || this.drawing || this.inserting || (this.options.pointEditable && !this.geometry.point)
+                ? 'crosshair'
+                : '';
+  }
+
+  private clearHover() {
+    if (!this.hover) return;
+    this.hover = null;
+    if (this.pointed?.on === 'segment') this.pointed = { on: 'map' };
+    this.setCursor();
+    this.scheduleRender();
+  }
+
+  private scheduleRender() {
+    if (this.frame) return;
+    this.frame = requestAnimationFrame(() => {
+      this.frame = 0;
+      this.render();
+    });
+  }
+
+  private addLayers() {
+    const map = this.map;
+    const color = this.options.color ?? '#ffff00';
+    SOURCES.forEach((id) => map.getSource(id) || map.addSource(id, { type: 'geojson', data: EMPTY }));
+    const layers = [
+      { id: 'edit-areas', type: 'fill', source: 'edit-areas', paint: { 'fill-color': color, 'fill-opacity': 0.2 } },
+      {
+        id: 'edit-casing',
+        type: 'line',
+        source: 'edit-lines',
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': CASING_COLOR, 'line-width': 6 },
+      },
+      {
+        id: 'edit-lines',
+        type: 'line',
+        source: 'edit-lines',
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': color, 'line-width': 3 },
+      },
+      {
+        id: 'edit-preview',
+        type: 'line',
+        source: 'edit-preview',
+        paint: { 'line-color': CASING_COLOR, 'line-width': 2, 'line-dasharray': [2, 2] },
+      },
+      {
+        id: 'edit-selection',
+        type: 'line',
+        source: 'edit-selection',
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': SELECTION_COLOR, 'line-width': 6, 'line-opacity': 0.8 },
+      },
+      {
+        id: 'edit-vertices',
+        type: 'circle',
+        source: 'edit-vertices',
+        paint: {
+          // by the zoom (a "zoom" expression has to be the top one): the ends and the selection bigger
+          'circle-radius': [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            10,
+            ['case', ['get', 'selected'], 7, ['!=', ['get', 'role'], 'middle'], 6, 3.5],
+            14,
+            ['case', ['get', 'selected'], 7, ['!=', ['get', 'role'], 'middle'], 6, 4.5],
+            17,
+            ['case', ['get', 'selected'], 7, ['!=', ['get', 'role'], 'middle'], 6, 5.5],
+          ],
+          'circle-color': [
+            'case',
+            ['get', 'selected'],
+            SELECTION_COLOR,
+            ['==', ['get', 'role'], 'start'],
+            '#2ca02c',
+            ['==', ['get', 'role'], 'end'],
+            '#d62728',
+            'white',
+          ],
+          'circle-stroke-color': CASING_COLOR,
+          'circle-stroke-width': 1.5,
+        },
+      },
+      {
+        id: 'edit-point',
+        type: 'circle',
+        source: 'edit-point',
+        paint: {
+          'circle-radius': ['case', ['get', 'selected'], 9, 8],
+          'circle-color': ['case', ['get', 'selected'], SELECTION_COLOR, '#ff7f0e'],
+          'circle-stroke-color': 'white',
+          'circle-stroke-width': 2.5,
+        },
+      },
+      {
+        id: 'edit-hover',
+        type: 'circle',
+        source: 'edit-hover',
+        paint: {
+          'circle-radius': 5,
+          'circle-color': '#999',
+          'circle-stroke-color': 'white',
+          'circle-stroke-width': 1.5,
+        },
+      },
+    ] as const;
+    layers.forEach((layer) => map.getLayer(layer.id) || map.addLayer(layer as never));
+  }
+
+  // the source set again when what it shows changed
+  private setDataWhen(id: string, deps: unknown[], build: () => GeoJSON.Feature[]) {
+    const previous = this.rendered.get(id);
+    if (previous && previous.every((dep, i) => dep === deps[i])) return;
+    this.rendered.set(id, deps);
+    this.setData(id, build());
+  }
+
+  /**
+   * The positions drawn as dots: all of them, unless there are many (a long GPS track), then those in view when they
+   * are few enough, else the ends of the lines only. Kept until the view leaves the area taken, or the zoom changes.
+   */
+  private verticesArea(): VerticesArea {
+    const total = this.geometry.lines.reduce((sum, line) => sum + line.length, 0);
+    if (total <= VERTEX_BUDGET) {
+      this.verticesView = null;
+      return { key: 0, mode: 'all' };
+    }
+    const bounds = this.map.getBounds();
+    const view: Box = [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()];
+    const zoom = Math.round(this.map.getZoom() * 2);
+    const known = this.verticesView;
+    if (known && known.geometry === this.geometry && known.zoom === zoom && boxContains(known.area.box!, view)) {
+      return known.area;
+    }
+    // the view and as much around it: a small move does not ask again
+    const [dx, dy] = [view[2] - view[0], view[3] - view[1]];
+    const box: Box = [view[0] - dx, view[1] - dy, view[2] + dx, view[3] + dy];
+    let inside = 0;
+    for (const line of this.geometry.lines) {
+      for (const position of line) if (inBox(position, box)) inside++;
+    }
+    const area: VerticesArea = { key: ++this.verticesViews, mode: inside <= VERTEX_BUDGET ? 'box' : 'ends', box };
+    this.verticesView = { geometry: this.geometry, zoom, area };
+    return area;
+  }
+
+  private setData(id: string, features: GeoJSON.Feature[]) {
+    (this.map.getSource(id) as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features });
+  }
+
+  private render() {
+    if (this.destroyed) return;
+    const { lines, polygons, point } = this.geometry;
+    const closed = !!polygons;
+    const lngLat = ([lon, lat]: number[]) => [lon, lat];
+    const feature = (geometry: GeoJSON.Geometry, properties: Record<string, unknown> = {}): GeoJSON.Feature => ({
+      type: 'Feature',
+      geometry,
+      properties,
+    });
+    const editable = !this.paused && !!this.options.linesEditable;
+
+    // the sources of the geometry are set again when it, or what they show of it, changed: not on each move of the
+    // pointer (a track of 50 000 positions takes a second to set)
+    const geometry = this.geometry;
+    // the lines, the rings closed, and the areas filled
+    this.setDataWhen('edit-lines', [geometry], () =>
+      lines
+        .filter((line) => line.length > 1)
+        .map((line) => feature({ type: 'LineString', coordinates: (closed ? [...line, line[0]] : line).map(lngLat) }))
+    );
+    this.setDataWhen('edit-areas', [geometry], () => (closed ? this.areaFeatures(feature, lngLat) : []));
+
+    // the positions, the ends of the lines in their colours
+    const selected = this.selectedSpan();
+    const selectedVertex = this.selection?.kind === 'vertex' ? this.selection.vertex : null;
+    const area = editable ? this.verticesArea() : null;
+    this.setDataWhen(
+      'edit-vertices',
+      [geometry, selectedVertex?.line, selectedVertex?.index, editable, area?.key],
+      () =>
+        editable
+          ? lines.flatMap((line, l) =>
+              line.flatMap((position, index) => {
+                const end = !closed && (index === 0 || index === line.length - 1);
+                const isSelected = !!selectedVertex && selectedVertex.line === l && selectedVertex.index === index;
+                // a long track: only those in view, or only the ends and the one selected when still too many
+                if (!end && !isSelected && area!.mode !== 'all') {
+                  if (area!.mode === 'ends' || !inBox(position, area!.box!)) return [];
+                }
+                return [
+                  feature(
+                    { type: 'Point', coordinates: lngLat(position) },
+                    {
+                      line: l,
+                      index,
+                      role: closed ? 'middle' : index === 0 ? 'start' : index === line.length - 1 ? 'end' : 'middle',
+                      selected: isSelected,
+                    }
+                  ),
+                ];
+              })
+            )
+          : []
+    );
+    this.setDataWhen('edit-selection', [geometry, this.selection], () =>
+      selected && selected.end > selected.start
+        ? [
+            feature({
+              type: 'LineString',
+              coordinates: lines[selected.line].slice(selected.start, selected.end + 1).map(lngLat),
+            }),
+          ]
+        : []
+    );
+    this.setDataWhen('edit-point', [point, this.selection?.kind === 'point'], () =>
+      point
+        ? [feature({ type: 'Point', coordinates: lngLat(point) }, { selected: this.selection?.kind === 'point' })]
+        : []
+    );
+    this.setData(
+      'edit-hover',
+      this.hover && !this.paused
+        ? [feature({ type: 'Point', coordinates: lngLat(this.unprojected(this.hover.point)) })]
+        : []
+    );
+    this.setData(
+      'edit-preview',
+      this.previewLines().map((coordinates) => feature({ type: 'LineString', coordinates }))
+    );
+
+    this.crosshairElement.classList.toggle(
+      'is-visible',
+      !this.paused &&
+        this.touch &&
+        (this.drawing || this.inserting || !!this.moving || (!!this.options.pointEditable && !this.geometry.point))
+    );
+    this.updateInsertMarker();
+    this.setCursor();
+  }
+
+  // a polygon of each area, its first ring the exterior one and the others holes (not filled)
+  private areaFeatures(
+    feature: (geometry: GeoJSON.Geometry) => GeoJSON.Feature,
+    lngLat: (position: number[]) => number[]
+  ): GeoJSON.Feature[] {
+    const rings = new Map<number, number[][][]>();
+    this.geometry.lines.forEach((line, i) => {
+      if (line.length < minPositions(this.geometry)) return;
+      const polygon = this.geometry.polygons![i] ?? 0;
+      rings.set(polygon, [...(rings.get(polygon) ?? []), [...line, line[0]].map(lngLat)]);
+    });
+    return [...rings.values()].map((coordinates) => feature({ type: 'Polygon', coordinates }));
+  }
+
+  private unprojected(point: ScreenPoint) {
+    const { lng, lat } = this.map.unproject([point.x, point.y]);
+    return [lng, lat];
+  }
+
+  // where the next position would go: from the end of the line drawn, or between the selected one and the next
+  private previewLines(): number[][][] {
+    if (this.paused || !(this.drawing || this.inserting) || this.moving || this.drag) return [];
+    let target: number[] | null = null;
+    if (this.touch) {
+      const center = this.map.getCenter();
+      target = [center.lng, center.lat];
+    } else if (this.pointer && !this.hover) {
+      target = [this.pointer.lng, this.pointer.lat];
+    }
+    if (!target) return [];
+    const at = ([lon, lat]: number[]) => [lon, lat];
+    if (this.inserting && this.selection?.kind === 'vertex') {
+      const { line, index } = this.selection.vertex;
+      const positions = this.geometry.lines[line];
+      const next = positions[index + 1] ?? (this.geometry.polygons ? positions[0] : undefined);
+      return [[at(positions[index]), target], ...(next ? [[target, at(next)]] : [])];
+    }
+    const last: Line | undefined = this.geometry.lines[this.geometry.lines.length - 1];
+    if (!last?.length) return [];
+    return [
+      [at(last[last.length - 1]), target],
+      ...(this.geometry.polygons && last.length > 1 ? [[target, at(last[0])]] : []),
+    ];
+  }
+
+  // the "+" button next to the position selected: insert after it
+  private updateInsertMarker() {
+    const vertex = this.selection?.kind === 'vertex' && !this.paused ? this.selection.vertex : null;
+    if (!vertex || !this.options.linesEditable) {
+      this.insertMarker?.remove();
+      this.insertMarker = null;
+      return;
+    }
+    if (!this.insertMarker) {
+      const element = document.createElement('button');
+      element.type = 'button';
+      element.className = 'track-editor-insert';
+      element.textContent = this.options.texts?.drawHere ?? 'Draw here';
+      element.addEventListener('click', (event) => {
+        event.stopPropagation();
+        this.toggleInserting();
+      });
+      // not a click or a tap on the map under it (MapLibre listens to the container)
+      for (const type of ['mousedown', 'touchstart', 'touchend', 'dblclick']) {
+        element.addEventListener(type, (event) => event.stopPropagation());
+      }
+      // placed before it is added: MapLibre places it on the map at once
+      const position = this.geometry.lines[vertex.line][vertex.index];
+      this.insertMarker = new Marker({ element, anchor: 'left', offset: [10, 0] }).setLngLat([
+        position[0],
+        position[1],
+      ]);
+      this.insertMarker.addTo(this.map);
+    }
+    this.insertMarker.getElement().classList.toggle('is-active', this.inserting);
+    this.placeInsertMarker();
+  }
+
+  private placeInsertMarker() {
+    const vertex = this.selection?.kind === 'vertex' ? this.selection.vertex : null;
+    const position = vertex && this.geometry.lines[vertex.line]?.[vertex.index];
+    if (position) this.insertMarker?.setLngLat([position[0], position[1]]);
+  }
+
+  private emitState() {
+    if (this.destroyed) return;
+    const state = this.state;
+    this.emittedAction = state.action;
+    this.options.onState?.(state);
+  }
+}
+
+const sameVertex = (a: VertexRef, b: VertexRef) => a.line === b.line && a.index === b.index;

@@ -15,7 +15,7 @@ const BLOCKED =
   /^https?:\/\/([^/]*\.)?(googletagmanager|google-analytics|doubleclick|admysports|forum\.camptocamp|forum\.preprod\.camptocamp|api\.camptocamp|api\.preprod\.camptocamp)\./;
 
 // the API of BUILD_ENV=local builds (vite.config.ts)
-const UI_API = 'http://localhost:6543';
+export const UI_API = 'http://localhost:6543';
 
 // errors from what is blocked above, and from reCAPTCHA (login page), which has no key in local builds. A failed
 // request to the UI or the API is reported by the response listener below, with its URL
@@ -25,7 +25,7 @@ const IGNORED = [
   /Missing required parameters: sitekey/,
 ];
 
-// what only production has: documents the UI asks for by id, the edit forms' banners (EditionContainer.vue); the
+// what only production has (404 here, any other error is reported): documents the UI asks for by id, the edit forms' banners (EditionContainer.vue); the
 // files of the images of the demo database, whose thumbnails the API proxy can't serve (a demo document opened in a tab)
 const PRODUCTION_ONLY = /\/articles\/1110927\b|\/images\/proxy\//;
 
@@ -128,7 +128,8 @@ export const test = base.extend<{ loggedIn: boolean; gdprChosen: boolean }, { da
     context.on('page', watch);
     // on the context, which also sees the first response of a tab it opens (before its 'page' event)
     context.on('response', (response) => {
-      if (isOwn(response.url()) && response.status() >= 400 && !PRODUCTION_ONLY.test(response.url())) {
+      const missing = response.status() === 404 && PRODUCTION_ONLY.test(response.url());
+      if (isOwn(response.url()) && response.status() >= 400 && !missing) {
         problems.push(`${response.status()} ${response.request().method()} ${response.url()}`);
       }
     });

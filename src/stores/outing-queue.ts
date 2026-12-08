@@ -46,7 +46,7 @@ interface DraftOptions {
 
 export const useOutingQueueStore = defineStore('outing-queue', () => {
   // named $gettext: the extraction of the messages to translate (tools/extract-messages.ts) looks for it
-  const { gettext: $gettext } = useLanguageStore();
+  const { gettext: $gettext, ngettext: $ngettext } = useLanguageStore();
   const user = useUserStore();
   const offline = useOfflineStore();
 
@@ -259,7 +259,7 @@ export const useOutingQueueStore = defineStore('outing-queue', () => {
     }
     const count = (result: string) => results.filter((r) => r === result).length;
     if (count('published')) {
-      notify($gettext('Outings published:') + ' ' + count('published'), 'is-success');
+      notify($ngettext('%{n} outing published', '%{n} outings published', count('published')), 'is-success');
     }
     if (count('frozen')) {
       notify($gettext('Some outings need your decision: see My drafts.'), 'is-warning');

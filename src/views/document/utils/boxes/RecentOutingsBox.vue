@@ -1,41 +1,26 @@
 <template>
-  <div class="box no-print" v-if="!isDraftView && (showAddOutingButton || outings.length !== 0)">
-    <div class="recent-outings-header">
-      <div class="title is-2">
-        <span v-if="['image', 'article'].includes(documentType)" v-translate>Associated outings</span>
-        <span v-else v-translate>Last outings</span>
-      </div>
-      <input-checkbox v-if="hasConditions && outings.length" v-model="showConditions" class="conditions-checkbox">
-        {{ $filters.uppercaseFirstLetter($gettext('conditions')) }}
-      </input-checkbox>
+  <div
+    class="box no-print"
+    v-if="!isDraftView && (showAddOutingButton || outings.length !== 0 || partnerOutings.length !== 0)"
+  >
+    <div class="title is-2">
+      <span v-if="['image', 'article'].includes(documentType)" v-translate>Associated outings</span>
+      <span v-else v-translate>Last outings</span>
     </div>
 
-    <div v-for="(outing, i) of outings" :key="i" class="recent-outing">
+    <div v-for="(outing, i) of outings" :key="i">
       <pretty-outing-link :outing="outing" />
-      <div
-        v-if="hasConditions && showConditions && conditionsOf(outing)"
-        class="outing-conditions"
-        :class="{ 'is-unfolded': unfolded.has(outing.document_id!) }"
-        role="button"
-        tabindex="0"
-        :aria-expanded="unfolded.has(outing.document_id!)"
-        @click="toggle(outing.document_id!)"
-        @keydown.enter.self.prevent="toggle(outing.document_id!)"
-        @keydown.space.self.prevent="toggle(outing.document_id!)"
-      >
-        <div class="outing-conditions-text">
-          <span v-html="renderInlineMarkdown(conditionsOf(outing)!.text)" />
-          <document-link
-            v-if="unfolded.has(outing.document_id!) && conditionsOf(outing)!.truncated"
-            :document="outing"
-            class="outing-conditions-more"
-            @click.stop
-            >…</document-link
-          >
-        </div>
+    </div>
+
+    <!-- the outings close to a route or a waypoint, of the partner sites and of c2c (not on camptocamp.org yet) -->
+    <div v-if="partnerOutings.length" class="partner-outings" data-test="partner-outings">
+      <p class="partner-outings-title has-text-grey">{{ $gettext('nearby, including other sites') }}</p>
+      <div v-for="outing of partnerOutings" :key="outing.id">
+        <pretty-partner-outing-link :outing="outing" />
       </div>
     </div>
 
+    <!-- the buttons end the box, under the outings close by -->
     <div
       v-if="(!hideSeeAllResultsButton && outings.length) || showAddOutingButton"
       class="has-text-centered add-section"
@@ -55,13 +40,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, toRef } from 'vue';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { useViewMode } from '@/js/composables/view-mode';
-import { renderInlineMarkdown } from '@/js/inline-markdown';
 import { documentProperty, useDocumentType } from '@/js/properties';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
+import PrettyPartnerOutingLink from '@/views/portals/metaskirando/PrettyPartnerOutingLink.vue';
+import { useClosePartnerOutings } from '@/views/portals/metaskirando/use-close-partner-outings';
 
 const props = defineProps({
   ...documentProperty,
@@ -75,7 +61,7 @@ const props = defineProps({
   },
 });
 
-const { $documentUtils } = useGlobalProperties();
+const { $documentUtils, $language } = useGlobalProperties();
 const { documentType } = useDocumentType(props);
 const { isDraftView } = useViewMode();
 
@@ -83,6 +69,16 @@ const { isDraftView } = useViewMode();
 type Page = { documents: C2cDocument[]; total: number };
 const associations = computed(
   () => props.document.associations as { outings?: C2cDocument[]; recent_outings?: Page; all_routes?: Page }
+);
+
+// the outings close by, c2c ones included, but those of the list above
+const { outings: partnerOutings } = useClosePartnerOutings(
+  toRef(props, 'document'),
+  () => $language?.current,
+  () =>
+    (associations.value.recent_outings?.documents || associations.value.outings || [])
+      .map((outing) => outing.document_id)
+      .filter((id): id is number => id !== undefined)
 );
 
 const outings = computed(() => {
@@ -94,44 +90,6 @@ const outings = computed(() => {
     return outings.filter((outing) => outing.quality !== 'empty');
   }
 });
-
-// the conditions of each outing under it (c2corg/c2c_ui#5425): only the recent outings of routes and waypoints have
-// them (truncated to 500 characters by the API, with "…"), off by default, the choice kept on the device
-const CONDITIONS_KEY = 'recent-outings-conditions';
-const hasConditions = computed(() => !!associations.value.recent_outings);
-
-function readShowConditions(): boolean {
-  try {
-    return localStorage.getItem(CONDITIONS_KEY) === 'true';
-  } catch {
-    return false;
-  }
-}
-const showConditions = ref(readShowConditions());
-watch(showConditions, (shown) => {
-  try {
-    localStorage.setItem(CONDITIONS_KEY, String(shown));
-  } catch {
-    // not kept: hidden next time
-  }
-});
-
-const conditionsOf = (outing: C2cDocument) => {
-  const conditions = (outing.locales?.[0] as { conditions?: string | null } | undefined)?.conditions?.trim();
-  if (!conditions) {
-    return null;
-  }
-  const truncated = conditions.endsWith('…');
-  return { text: truncated ? conditions.slice(0, -1) : conditions, truncated };
-};
-
-// the outings whose conditions are unfolded (clamped to 2 lines otherwise)
-const unfolded = reactive(new Set<number>());
-const toggle = (id: number) => {
-  if (!unfolded.delete(id)) {
-    unfolded.add(id);
-  }
-};
 
 const totalOutings = computed(() => associations.value.recent_outings?.total || outings.value.length);
 
@@ -171,47 +129,6 @@ const showAddOutingButton = computed(() => {
 </script>
 
 <style scoped>
-.recent-outings-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  column-gap: 1rem;
-}
-
-.recent-outings-header .title {
-  margin-bottom: 1.5rem;
-}
-
-.outing-conditions {
-  margin: 0.15rem 0 0.6rem 0.75rem;
-  padding: 0.3rem 0.6rem;
-  border-left: 3px solid var(--c2c-secondary);
-  background: rgba(255, 153, 51, 0.08);
-  cursor: pointer;
-  overflow-wrap: anywhere;
-}
-
-/* clamped to 2 lines, unfolded by a click */
-.outing-conditions-text {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
-}
-
-.is-unfolded .outing-conditions-text {
-  display: block;
-  -webkit-line-clamp: unset;
-  line-clamp: unset;
-}
-
-.outing-conditions-more {
-  margin-left: 0.25em;
-  font-weight: bold;
-}
-
 .button {
   vertical-align: bottom;
   margin-left: 1rem;
@@ -219,6 +136,15 @@ const showAddOutingButton = computed(() => {
 
 .add-section {
   margin-top: 1.5rem;
+}
+
+.partner-outings {
+  margin-top: 1.5rem;
+}
+
+.partner-outings-title {
+  font-size: 0.875rem;
+  margin-bottom: 0.25rem;
 }
 
 .badge {

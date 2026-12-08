@@ -1,9 +1,9 @@
-import axios, { type AxiosInstance } from 'axios';
-
 import retryOn429 from './retry-on-429';
 
+import { HttpClient } from '@/js/apis/http';
 import concurrencyLimit from '@/js/concurrency-limit';
 import config from '@/js/config';
+import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
 // A document with many access waypoints, or the printing view showing up to 100 documents,
 // would otherwise send one request per waypoint at once.
@@ -21,34 +21,49 @@ export type DocumentsStopareas = {
   documentResults: Record<string, boolean>;
 };
 
+/**
+ * The access waypoints whose stops tell whether public transport goes to a document: an access waypoint itself, else
+ * the access waypoints associated with it (a route, an outing, another waypoint)
+ */
+export function accessWaypointIds(document: C2cDocument): DocumentId[] {
+  const waypoints =
+    document.type === 'w' && document.waypoint_type === 'access'
+      ? [document]
+      : (document.associations?.waypoints ?? []).filter((waypoint) => waypoint?.waypoint_type === 'access');
+  return waypoints.map((waypoint) => waypoint.document_id).filter((id): id is number => Boolean(id));
+}
+
 class TransportService {
-  axios: AxiosInstance;
+  http: HttpClient;
 
   constructor() {
-    this.axios = axios.create({
+    this.http = new HttpClient({
       baseURL: config.urls.api,
     });
-    retryOn429(this.axios);
+    retryOn429(this.http);
   }
 
   /** Retrieves public transport stops for a given waypoint */
   getStopareas(waypointId: DocumentId) {
-    return limit(() => this.axios.get<{ stopareas?: Stoparea[] }>(`/waypoints/${waypointId}/stopareas`));
+    return limit(() => this.http.get<{ stopareas?: Stoparea[] }>(`/waypoints/${waypointId}/stopareas`));
   }
 
   /** Get list of waypoint ids that are accessible in TC for a route */
   getWaypointsAccessibleTC(routeId: DocumentId) {
-    return this.axios.get(`/routes/${routeId}/stopareaswaypoints`).then((response) => response.data);
+    return this.http.get(`/routes/${routeId}/stopareaswaypoints`).then((response) => response.data);
   }
 
   /** Check if a waypoint is accessible by public transport */
   isReachable(waypointId: DocumentId): Promise<boolean> {
-    return limit(() => this.axios.get<boolean>(`/waypoints/${waypointId}/isReachable`)).then(
+    return limit(() => this.http.get<boolean>(`/waypoints/${waypointId}/isReachable`)).then(
       (response) => response.data
     );
   }
 
-  /** Whether one of the waypoints is accessible by public transport: asked one after the other, up to the first */
+  /**
+   * Whether one of the waypoints is accessible by public transport: asked one after the other, up to the first. To be
+   * replaced by a flag served with the document: https://github.com/c2corg/v6_api/issues/2853
+   */
   async isAnyReachable(waypointIds: DocumentId[]): Promise<boolean> {
     for (const id of waypointIds) {
       try {

@@ -32,12 +32,16 @@
                   <router-link to="yeti">Yeti</router-link>
                 </li>
                 <li class="with-circle">
-                  <span v-translate>Library:</span>
-                  <icon-article />
-                  <router-link to="articles" v-translate>articles</router-link>
-                  <span v-translate>and</span>
-                  <icon-book />
-                  <router-link to="books" v-translate>books</router-link>
+                  <translated-parts :message="$gettext('Library: %{articles} and %{books}')">
+                    <template #articles>
+                      <icon-article />
+                      <router-link to="articles">{{ $gettext('articles') }}</router-link>
+                    </template>
+                    <template #books>
+                      <icon-book />
+                      <router-link to="books">{{ $gettext('books') }}</router-link>
+                    </template>
+                  </translated-parts>
                 </li>
                 <li>
                   <icon-forum fixed-width />
@@ -50,12 +54,19 @@
           </div>
           <div class="column is-12-mobile">
             <p>
-              <router-link :to="{ name: 'article', params: { id: 106726 } }" v-translate>
-                Camptocamp Association
-              </router-link>
-              <span v-translate>
-                is a non profit organization, where volunteers manage the camptocamp.org website
-              </span>
+              <translated-parts
+                :message="
+                  $gettext(
+                    '%{association} is a non profit organization, where volunteers manage the camptocamp.org website'
+                  )
+                "
+              >
+                <template #association>
+                  <router-link :to="{ name: 'article', params: { id: 106726 } }">{{
+                    $gettext('Camptocamp Association')
+                  }}</router-link>
+                </template>
+              </translated-parts>
             </p>
             <router-link :to="{ name: 'article', params: { id: 106726 } }" class="menu-brand has-text-centered">
               <img src="@/assets/img/logo_asso.svg" alt="Camptocamp Association" class="logo-association" />

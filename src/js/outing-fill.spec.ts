@@ -1,9 +1,10 @@
-import { fromLonLat } from 'ol/proj';
 import { describe, expect, it } from 'vitest';
 
 import { OutingFill, routeFacts, trackFacts, trackFigures } from './outing-fill';
 
 import type { Activity } from '@/js/apis/tracking-service';
+import { type GpsTrack, trackFigures as statisticsFigures } from '@/js/geo/gps-file';
+import { fromLonLat, toLonLat } from '@/js/geo/projection';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
 // a line north from 45.9° N, 6.8° E, one point per 0.001° (111 m), at these elevations
@@ -33,6 +34,30 @@ describe('trackFigures', () => {
     // the time of a tracker point without elevation, read as one
     expect(trackFigures(geoJson('LineString', line([1767268800, 1767272400]))).height_diff_up).toBeUndefined();
     expect(trackFigures(null)).toEqual({});
+  });
+});
+
+describe('trackFigures, the figures of the statistics page', () => {
+  // the figures of the track of the form, and those of the statistics page and of the panel of /map (gps-file.ts,
+  // track-statistics.ts): one computation, which once differed for the points without elevation (0) and the times of
+  // a tracker read as elevations
+  const cases: Record<string, number[]> = {
+    noisy: [1000, 1004, 1001, 1100, 1095, 1102, 1050, 1200],
+    'a point without elevation': [1000, 0, 1100],
+    'a tracker time read as an elevation': [1000, 1767268800, 1100],
+    saw: [1000, 1009, 1001, 1009, 1001, 1009, 1001, 1020],
+  };
+
+  it.each(Object.entries(cases))('agree, %s', (_, elevations) => {
+    const coordinates = line(elevations);
+    const form = trackFigures(geoJson('LineString', coordinates));
+    const track = {
+      geometry: { type: 'LineString', coordinates: coordinates.map(([x, y, z]) => [...toLonLat([x, y]), z]) },
+    } as Pick<GpsTrack, 'geometry'>;
+    const statistics = statisticsFigures(track);
+
+    expect(form.length_total).toBe(Math.round(statistics.distance * 1000));
+    expect(form.height_diff_up).toBe(Math.round(statistics.heightDiffUp));
   });
 });
 

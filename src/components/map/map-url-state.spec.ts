@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { baseLayers, slopeLayers } from './map-layers';
+import { baseLayers, mapSlopeLayers } from './map-layers';
 import {
   parseMapUrl,
+  storedGreyMap,
   storedLayerCategory,
   storedMapSettings,
   storedPin,
+  storeGreyMap,
   storeMapSettings,
   storePin,
   withMapUrl,
@@ -25,6 +27,15 @@ const state = (change: Partial<MapUrlState> = {}): MapUrlState => ({
 describe('parseMapUrl', () => {
   it('reads nothing from a query without map settings', () => {
     expect(parseMapUrl({ bbox: '1,2,3,4' })).toEqual({});
+  });
+
+  it('reads the "Waypoints" overlay apart from the other ones, and writes it back only when given', () => {
+    expect(parseMapUrl({ waypoints: '1' })).toEqual({ waypoints: true });
+    expect(parseMapUrl({ waypoints: '0', overlays: 'outing' })).toEqual({ waypoints: false, overlays: ['outing'] });
+    expect(parseMapUrl({ waypoints: 'yes' })).toEqual({});
+    expect(withMapUrl({}, state({ waypoints: false }), DEFAULT)).toEqual({ waypoints: '0' });
+    expect(withMapUrl({}, state({ waypoints: true }), DEFAULT)).toEqual({ waypoints: '1' });
+    expect(withMapUrl({ waypoints: '1' }, state(), DEFAULT)).toEqual({});
   });
 
   it('reads the layers, the overlays, the protection areas and the pinned side', () => {
@@ -81,7 +92,7 @@ describe('withMapUrl', () => {
       const { layer: id } = withMapUrl({}, state({ base: layer.title }), '');
       expect(parseMapUrl({ layer: id as string }).base).toBe(layer.title);
     }
-    for (const layer of slopeLayers) {
+    for (const layer of mapSlopeLayers) {
       const { slopes } = withMapUrl({}, state({ slopes: [layer.title] }), DEFAULT);
       expect(parseMapUrl({ slopes: slopes as string }).slopes).toEqual([layer.title]);
     }
@@ -90,6 +101,12 @@ describe('withMapUrl', () => {
 
 describe('settings stored on this device', () => {
   afterEach(() => window.localStorage.removeItem('DocumentMap.preferences'));
+
+  it('keeps the grey map under the slopes, on by default', () => {
+    expect(storedGreyMap()).toBe(true);
+    storeGreyMap(false);
+    expect(storedGreyMap()).toBe(false);
+  });
 
   it('stores what differs from the default, with the ids of the URL, but no overlays nor pinned side', () => {
     storeMapSettings({ category: 'national', slopes: ['IGN Slopes'] }, DEFAULT);

@@ -5,38 +5,64 @@
 
 // a new build goes to a new prefix: only this changes
 const TILES = 'https://media.camptocamp.org/c2corg-dem/tiles/mapterhorn-0.0.13';
+// where ours have none (z11 outside the mountains, z12-z14 outside Europe): Mapterhorn's own tiles, z0-z12 everywhere,
+// finer where a finer source exists (https://mapterhorn.com/faq: free to use, no rate limit, CORS for all)
+const FALLBACK_TILES = 'https://tiles.mapterhorn.com';
+const FALLBACK_MINZOOM = 11;
 
-/** The terrain tile z/x/y, undefined where there is none at this zoom */
+/** The terrain tile z/x/y, ours or else Mapterhorn's; undefined where neither has one at this zoom */
 export async function getTerrainTile(
   z: number,
   x: number,
   y: number,
   signal?: AbortSignal
 ): Promise<ArrayBuffer | undefined> {
-  const response = await fetch(`${TILES}/${z}/${x}/${y}.webp`, { signal });
-  if (response.status === 404) {
-    return undefined;
+  for (const tiles of z >= FALLBACK_MINZOOM ? [TILES, FALLBACK_TILES] : [TILES]) {
+    const response = await fetch(`${tiles}/${z}/${x}/${y}.webp`, { signal });
+    if (response.status === 404) continue;
+    if (!response.ok) throw new Error(`terrain tile ${z}/${x}/${y}: HTTP ${response.status}`);
+    return response.arrayBuffer();
   }
-  if (!response.ok) {
-    throw new Error(`terrain tile ${z}/${x}/${y}: HTTP ${response.status}`);
-  }
-  return response.arrayBuffer();
+  return undefined;
+}
+
+// a tile that does not come within this time: none, as a tile that failed (its parent then), not a wait without end
+const TILE_TIMEOUT = 10_000;
+// the decoded terrain tiles, the most recent last, shared by the elevations of points (sampleTerrain) and the expert
+// slopes (map-slopes.ts): 1 MB each. null where there is none at this zoom; a tile that failed is asked again
+const bitmaps = new Map<string, Promise<ImageBitmap | null>>();
+const CACHE_SIZE = 128;
+
+/** The terrain tile z/x/y decoded, its colours as they are (the elevations), null where there is none at this zoom */
+export function terrainBitmap(z: number, x: number, y: number): Promise<ImageBitmap | null> {
+  const key = `${z}/${x}/${y}`;
+  let tile = bitmaps.get(key);
+  bitmaps.delete(key);
+  tile ??= getTerrainTile(z, x, y, AbortSignal.timeout(TILE_TIMEOUT)).then((data) =>
+    data
+      ? createImageBitmap(new Blob([data], { type: 'image/webp' }), {
+          premultiplyAlpha: 'none',
+          colorSpaceConversion: 'none',
+        })
+      : null
+  );
+  // a failed tile is asked again, unless a newer request already replaced it (this one was evicted meanwhile)
+  tile.catch(() => bitmaps.get(key) === tile && bitmaps.delete(key));
+  bitmaps.set(key, tile);
+  if (bitmaps.size > CACHE_SIZE) bitmaps.delete(bitmaps.keys().next().value!);
+  return tile;
 }
 
 // the elevations of a decoded terrain tile (terrarium: R * 256 + G + B / 256 - 32768)
 type Elevations = { size: number; values: Float32Array };
 const decoded = new Map<string, Promise<Elevations | null>>();
-// a tile that does not come within this time: none, as a tile that failed (its parent then), not a wait without end
-const TILE_TIMEOUT = 10_000;
 
 async function elevations(z: number, x: number, y: number): Promise<Elevations | null> {
-  const data = await getTerrainTile(z, x, y, AbortSignal.timeout(TILE_TIMEOUT));
-  if (!data) return null;
-  const bitmap = await createImageBitmap(new Blob([data], { type: 'image/webp' }));
+  const bitmap = await terrainBitmap(z, x, y);
+  if (!bitmap) return null;
   const size = bitmap.width;
   const context = new OffscreenCanvas(size, size).getContext('2d', { willReadFrequently: true })!;
   context.drawImage(bitmap, 0, 0);
-  bitmap.close();
   const rgba = context.getImageData(0, 0, size, size).data;
   const values = new Float32Array(size * size);
   for (let i = 0; i < values.length; i++) {

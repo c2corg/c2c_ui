@@ -14,9 +14,9 @@
           <router-link :to="{ name: 'yeti' }" v-translate>Yeti: a tool to assess the avalanche risk</router-link>
         </li>
         <li>
-          <a href="https://www.metaskirando.ovh/" title="Metaskirando" v-translate>
+          <router-link :to="{ name: 'metaskirando' }" v-translate>
             Metaskirando: an aggregator of ski outings in Europe
-          </a>
+          </router-link>
         </li>
         <li>
           <router-link :to="{ name: 'serac' }" v-translate>

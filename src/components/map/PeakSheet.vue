@@ -13,8 +13,10 @@
       <icon-waypoint-type :waypoint-type="peak.type" />
     </template>
     <template #subtitle>
-      {{ typeName }}
-      <template v-if="peak.elevation !== null">· {{ peak.elevation }} m</template>
+      <span>
+        {{ typeName }}
+        <template v-if="peak.elevation !== null">· {{ peak.elevation }} m</template>
+      </span>
     </template>
     <template #actions>
       <button type="button" class="button" @click="$emit('show', [peak.lon, peak.lat])">

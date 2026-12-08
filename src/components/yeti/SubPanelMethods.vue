@@ -24,11 +24,17 @@
 
     <div v-show="method.type == 'mrd'">
       <p>
-        <span v-translate>With the</span>
-        <strong v-translate>Beginner Reduction Method</strong>
-        <span v-translate>
-          (MRD), you do not have to enter any parameters other than the danger level(s) given by the avalanche bulletin.
-        </span>
+        <translated-parts
+          :message="
+            $gettext(
+              'With the %{method} (MRD), you do not have to enter any parameters other than the danger level given by the avalanche bulletin.'
+            )
+          "
+        >
+          <template #method
+            ><strong>{{ $gettext('Beginner Reduction Method') }}</strong></template
+          >
+        </translated-parts>
       </p>
       <info type="help">
         <p v-translate>
@@ -69,11 +75,17 @@
 
     <div v-show="method.type == 'mre'">
       <p>
-        <span v-translate>With the</span>
-        <strong v-translate>Elementary Reduction Method</strong>
-        <span v-translate>
-          (MRE), you can enter the sectors of the compass rose that are reported as critical in the avalanche bulletin.
-        </span>
+        <translated-parts
+          :message="
+            $gettext(
+              'With the %{method} (MRE), you can enter the sectors of the compass rose that are reported as critical in the avalanche bulletin.'
+            )
+          "
+        >
+          <template #method
+            ><strong>{{ $gettext('Elementary Reduction Method') }}</strong></template
+          >
+        </translated-parts>
       </p>
 
       <input-orientation
@@ -141,11 +153,17 @@
 
     <div v-show="method.type == 'mrp'">
       <p>
-        <span v-translate>With the</span>
-        <strong v-translate>Professional Reduction Method</strong>
-        <span v-translate>
-          (MRP), you can refine the hazard potential, set group size and any precautionary measures being considered.
-        </span>
+        <translated-parts
+          :message="
+            $gettext(
+              'With the %{method} (MRP), you can refine the hazard potential, set group size and any precautionary measures being considered.'
+            )
+          "
+        >
+          <template #method
+            ><strong>{{ $gettext('Professional Reduction Method') }}</strong></template
+          >
+        </translated-parts>
       </p>
 
       <h3 class="title is-3" v-translate>Hazard potential</h3>

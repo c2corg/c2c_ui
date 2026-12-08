@@ -14,34 +14,19 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { ref, watch } from 'vue';
 
-import transportService from '@/js/apis/transport-service';
-import { documentProperty, useDocumentType } from '@/js/properties';
-import type { C2cDocument } from '@/js/vue-plugins/document-utils';
+import transportService, { accessWaypointIds } from '@/js/apis/transport-service';
+import { documentProperty } from '@/js/properties';
 
 const props = defineProps({ ...documentProperty });
 
-const { documentType } = useDocumentType(props);
-
 const showAccessibilityInfo = ref(false);
-
-/** Returns only access points */
-const accessWaypoints = computed<C2cDocument[]>(() => {
-  if (documentType.value === 'waypoint' && props.document.waypoint_type === 'access') {
-    // access waypoint
-    return [props.document];
-  } else {
-    // for other types of documents, return the waypoints of type access associated (if any)
-    return props.document?.associations?.waypoints?.filter((doc) => doc && doc.waypoint_type === 'access') ?? [];
-  }
-});
 
 /** Whether one of the access waypoints is served (the answer of an older document is dropped) */
 async function checkAccessibility() {
   const document = props.document;
-  const ids = accessWaypoints.value.map((wp) => wp.document_id).filter((id): id is number => Boolean(id));
-  const reachable = ids.length !== 0 && (await transportService.isAnyReachable(ids));
+  const reachable = await transportService.isAnyReachable(accessWaypointIds(document));
   if (document === props.document) showAccessibilityInfo.value = reachable;
 }
 

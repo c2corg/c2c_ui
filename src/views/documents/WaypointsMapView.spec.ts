@@ -1,4 +1,5 @@
 import { flushPromises, shallowMount } from '@vue/test-utils';
+import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
@@ -7,6 +8,15 @@ import WaypointsMapView from './WaypointsMapView.vue';
 import { EUROPE_BBOX, WIDE_BBOX } from '@/components/map/default-extents';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
+import { useGpsFilesStore } from '@/stores/gps-files';
+
+// the GPS files are kept in IndexedDB, which jsdom has not: they last as long as the page
+vi.mock('idb-keyval', () => ({
+  del: async () => undefined,
+  getMany: async () => [],
+  keys: async () => [],
+  set: async () => undefined,
+}));
 
 // the requests of the waypoints, answered when the test says
 type Answer = (documents: object[], total: number) => void;
@@ -25,6 +35,8 @@ const mockRequests = () => {
 };
 
 const mountView = async (url: string, isMobile = false) => {
+  const pinia = createPinia();
+  setActivePinia(pinia);
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -35,7 +47,7 @@ const mountView = async (url: string, isMobile = false) => {
   await router.push(url);
   const wrapper = shallowMount(WaypointsMapView, {
     global: {
-      plugins: [router],
+      plugins: [router, pinia],
       config: {
         globalProperties: {
           $gettext: (text: string) => text,
@@ -46,7 +58,13 @@ const mountView = async (url: string, isMobile = false) => {
       stubs: {
         MapView: {
           name: 'MapView',
-          props: { documents: Array, forceFilter: Boolean, compactMarkers: Boolean, monochromeMarkers: Boolean },
+          props: {
+            documents: Array,
+            forceFilter: Boolean,
+            monochromeMarkers: Boolean,
+            edit: Object,
+            overlayScope: String,
+          },
           render: () => null,
         },
       },
@@ -79,7 +97,7 @@ describe('WaypointsMapView', () => {
   it('shows the waypoints of the view from zoom 11 (OpenLayers, 10 of MapLibre), up to 500, with the filters of the link', async () => {
     const { getAll, answers } = mockRequests();
     const { map, zoomTo, hint } = await mountView('/map?bbox=1,2,3,4&wtyp=summit&overlays=outing');
-    expect(map().props()).toMatchObject({ forceFilter: true, compactMarkers: true, monochromeMarkers: false });
+    expect(map().props()).toMatchObject({ forceFilter: true, monochromeMarkers: false });
 
     await zoomTo(9.4);
     expect(getAll).not.toHaveBeenCalled();
@@ -118,5 +136,80 @@ describe('WaypointsMapView', () => {
     await flushPromises();
     expect(map().props('documents')).toEqual([waypoint(3), waypoint(4)]);
     expect(hint()).toBe('Zoom in to see all the waypoints (2 / 900)');
+  });
+
+  it('hides the waypoints when the "Waypoints" button of the map turns them off', async () => {
+    const { getAll, answers } = mockRequests();
+    const { wrapper, map, zoomTo, hint } = await mountView('/map?bbox=1,2,3,4');
+    expect(map().props('overlayScope')).toBe('map');
+    await zoomTo(12);
+    answers[0]([waypoint(1)], 900);
+    await flushPromises();
+
+    map().vm.$emit('waypoints-overlay', false);
+    await flushPromises();
+    expect(map().props('documents')).toEqual([]);
+    expect(hint()).toBeNull();
+    expect(wrapper.findComponent({ name: 'MapTracksPanel' }).props('showWaypoints')).toBe(false);
+
+    map().vm.$emit('waypoints-overlay', true);
+    await flushPromises();
+    expect(getAll).toHaveBeenCalledTimes(2);
+  });
+
+  describe('a track drawn on the map', () => {
+    const edited = (lines: number[][][]) => ({ point: null, lines });
+    const track = () => useGpsFilesStore().files[0].tracks[0];
+
+    it('keeps the times it knows when some positions have none', async () => {
+      mockRequests();
+      const { wrapper, map } = await mountView('/map');
+      wrapper.findComponent({ name: 'MapTracksPanel' }).vm.$emit('draw-track');
+      await flushPromises();
+
+      map().vm.$emit(
+        'edit',
+        edited([
+          [
+            [6, 45, 1000, 100],
+            [6.1, 45, 1100, NaN],
+            [6.2, 45, NaN, 300],
+          ],
+        ])
+      );
+      await flushPromises();
+
+      expect(track().geometry.coordinates).toEqual([
+        [6, 45, 1000, 100],
+        [6.1, 45, 1100, 0],
+        [6.2, 45, 1100, 300],
+      ]);
+    });
+
+    it('ends when its track is hidden, and takes the colour of the track while edited', async () => {
+      mockRequests();
+      const { wrapper, map } = await mountView('/map');
+      wrapper.findComponent({ name: 'MapTracksPanel' }).vm.$emit('draw-track');
+      await flushPromises();
+      map().vm.$emit(
+        'edit',
+        edited([
+          [
+            [6, 45, NaN, NaN],
+            [6.1, 45, NaN, NaN],
+          ],
+        ])
+      );
+      await flushPromises();
+      const store = useGpsFilesStore();
+
+      store.files[0].tracks[0].color = '#123456';
+      await flushPromises();
+      expect((map().props('edit') as { color: string }).color).toBe('#123456');
+
+      store.files[0].tracks[0].visible = false;
+      await flushPromises();
+      expect(map().props('edit')).toBeNull();
+    });
   });
 });

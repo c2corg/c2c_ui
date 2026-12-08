@@ -88,7 +88,7 @@ const props = defineProps({
 const emit = defineEmits(['computeJourneyReachableRoutes', 'search']);
 
 const route = useRoute();
-const { $gettext } = useGlobalProperties();
+const { $gettext, $ngettext } = useGlobalProperties();
 
 const highlightedRed = ref(false);
 const highlightedGreen = ref(false);
@@ -135,7 +135,7 @@ const categorizedFields = computed(() => {
 });
 
 const routeCount = computed(() => props.filteredRoutes?.total ?? 0);
-const routeCountMax = computed(() => ' / ' + MAX_ROUTE_THRESHOLD + ' ' + $gettext('routes'));
+const routeCountMax = computed(() => $ngettext('/ %{n} route', '/ %{n} routes', MAX_ROUTE_THRESHOLD));
 const canDisplayResult = computed(() => {
   const total = props.filteredRoutes?.total;
   return total !== null && total > 0 && total <= MAX_ROUTE_THRESHOLD;

@@ -6,7 +6,9 @@
         Images are under license specified in the original document of each image
       </p>
       <!-- Until we can reference the document version -->
-      <p class="mt-2"><span v-translate>Printed on</span> {{ $dateUtils.toLocalizedString(new Date(), 'LLL') }}</p>
+      <p class="mt-2">
+        {{ $gettext('Printed on %{date}', { date: $dateUtils.toLocalizedString(new Date(), 'LLL') }) }}
+      </p>
     </div>
     <img class="logo" src="@/assets/img/logo.svg" alt="Camptocamp.org" />
     <div v-html="qrcode" class="qrcode" />
