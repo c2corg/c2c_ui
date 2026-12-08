@@ -229,6 +229,34 @@ function devProdApiProxy(): Plugin {
   };
 }
 
+// The chunks the app loads right after its first render, out of the JS that render waits for (dynamic imports), with
+// the chunks they import: kept by the service worker with those of index.html. Without them a start without a network
+// after a deploy would miss them, and their import failing reloads the page (src/js/reload-on-stale-chunk.ts)
+const STARTED_CHUNKS = [
+  // the checks of the files of the documents saved offline (src/stores/offline.ts)
+  'saved-assets',
+];
+
+async function startedChunks(urls: string[]): Promise<Set<string>> {
+  const started = new Set<string>();
+  const add = async (url: string) => {
+    if (started.has(url) || !urls.includes(url)) {
+      return;
+    }
+    started.add(url);
+    const code = await readFile(resolve(outDir, url), 'utf8');
+    for (const [, file] of code.matchAll(/(?:from|import)\s*"\.\/([^"]+\.js)"/g)) {
+      await add(`assets/${file}`);
+    }
+  };
+  for (const url of urls) {
+    if (STARTED_CHUNKS.some((name) => new RegExp(`^assets/${name}-[\\w-]+\\.js$`).test(url))) {
+      await add(url);
+    }
+  }
+  return started;
+}
+
 /** Injects the backend urls in index.html, which used to be an EJS template */
 function htmlConfig(): Plugin {
   return {
@@ -329,7 +357,11 @@ export default defineConfig({
         manifestTransforms: [
           async (entries) => {
             const html = await readFile(resolve(outDir, 'index.html'), 'utf8');
-            return { manifest: entries.filter((entry) => html.includes(entry.url)), warnings: [] };
+            const started = await startedChunks(entries.map((entry) => entry.url));
+            return {
+              manifest: entries.filter((entry) => html.includes(entry.url) || started.has(entry.url)),
+              warnings: [],
+            };
           },
         ],
       },
