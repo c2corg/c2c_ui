@@ -30,7 +30,9 @@ The Vue.js frontend of camptocamp.org: Vue 3, Vue Router, Pinia, Bulma (CSS), Ty
 - `npm run lint` fixes; `npm run lint:no-fix` checks (Prettier, Stylelint, ESLint, markdownlint, `type-check`).
   Markdown: 120 columns outside code blocks (`.markdownlint.json`, also what Codacy checks on the pull requests).
 - `npm run lint:changed` (`-- --fix` to fix): the same checks on the branch's changed files only (the type check stays
-  whole, incremental). Use it while working; `lint:no-fix` before a pull request.
+  whole, incremental). Use it while working; `lint:no-fix` before a pull request. It diffs against `origin/master`:
+  from a fork, or if the c2corg remote is not `origin`, set `LINT_BASE` (e.g. `LINT_BASE=upstream/master`). It is a
+  bash script: on Windows, run it from Git Bash or WSL.
 - `npm test` (Vitest, `*.spec.ts` next to the code); `npm run e2e` (Playwright, see [e2e/README.md](e2e/README.md)).
 - Before a pull request, what CI runs: `npm run lint:no-fix && npm test && npm run build`.
 
