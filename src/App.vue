@@ -93,7 +93,7 @@ defineOptions({ name: 'App' });
 
 const homePage = useIsHomePage();
 const topAd = useHasTopAd();
-const { $gettext, $router, $screen } = useGlobalProperties();
+const { $gettext, $ngettext, $router, $screen } = useGlobalProperties();
 // in the navigation on wide screens (Navigation.vue), under it otherwise
 const largeTopAd = computed(() => topAd.value && $screen.isWidescreen);
 const sideMenuPinned = useSideMenuPinned();
@@ -139,9 +139,13 @@ watch(
 void offline.ready.then(() => {
   const count = offline.needingAttention.length;
   if (shouldRemind(count, offline.online)) {
-    remind(`${$gettext('Offline topos to check:')} ${count}.`, $gettext('Favourites'), () => {
-      void $router.push({ name: 'offline', query: { tab: 'offline' } });
-    });
+    remind(
+      $ngettext('%{n} offline topo to check.', '%{n} offline topos to check.', count),
+      $gettext('Favourites'),
+      () => {
+        void $router.push({ name: 'offline', query: { tab: 'offline' } });
+      }
+    );
   }
 });
 

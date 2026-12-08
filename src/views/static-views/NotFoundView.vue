@@ -8,9 +8,11 @@
 
       <p v-translate>The page you are looking for does not exist or is broken.</p>
       <p>
-        <a href="javascript:history.go(-1)" v-translate>Go to the previous page</a>
-        <span>&nbsp;</span>
-        <span v-translate>or try the following pages:</span>
+        <translated-parts :message="$gettext('%{previous} or try the following pages:')">
+          <template #previous>
+            <a href="javascript:history.go(-1)">{{ $gettext('Go to the previous page') }}</a>
+          </template>
+        </translated-parts>
       </p>
     </div>
 

@@ -90,10 +90,12 @@ describe('OutingEditionView', () => {
     expect(reportLink()?.classes()).not.toContain('external-link');
     expect(homeLink()?.classes()).toContain('external-link');
     const description = edition.wrapper
-      .findAll('.avalanche-suggestions li span')
-      .find((span) => span.text().includes('dedicated'));
-    expect(description?.text().startsWith(',')).toBe(true);
-    expect(description?.text().length).toBeLessThanOrEqual(200);
+      .findAll('.avalanche-suggestions li')
+      .find((li) => li.text().includes('dedicated'));
+    // one sentence, the links in it
+    expect(description?.text()).toBe(
+      'Add an avalanche report on data-avalanche.org, an association dedicated to improving and sharing knowledge about avalanches.'
+    );
 
     edition.document().avalanche_signs = ['danger_sign', 'accidental_avalanche'];
     edition.language.current = 'it';

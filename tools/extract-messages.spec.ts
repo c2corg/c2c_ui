@@ -10,7 +10,7 @@ import { compileTemplate, parse } from 'vue/compiler-sfc';
 
 import extractMessages from './extract-messages.ts';
 
-type Call = { where: string; code: string; args: readonly ts.Expression[] };
+type Call = { where: string; code: string; args: readonly ts.Expression[]; plural: boolean };
 
 const sourceFiles = (dir: string): string[] =>
   readdirSync(dir).flatMap((name) => {
@@ -33,8 +33,13 @@ const callsIn = (where: string, code: string): Call[] => {
         : ts.isPropertyAccessExpression(callee)
           ? callee.name.text
           : '';
-      if ((name === '$gettext' || name === 'gettext') && node.arguments.length) {
-        calls.push({ where, code: node.getText(source).replace(/\s+/g, ' '), args: node.arguments });
+      if ((name === '$gettext' || name === 'gettext' || name === '$ngettext') && node.arguments.length) {
+        calls.push({
+          where,
+          code: node.getText(source).replace(/\s+/g, ' '),
+          args: node.arguments,
+          plural: name === '$ngettext',
+        });
       }
     }
     ts.forEachChild(node, visit);
@@ -65,6 +70,8 @@ const literal = (node?: ts.Expression) =>
 describe('message extraction', () => {
   let calls: Call[];
   let extracted: Set<string>;
+  // per plural message, its plural form
+  let plurals: Map<string, string>;
   let dir: string;
 
   beforeAll(() => {
@@ -79,6 +86,14 @@ describe('message extraction', () => {
         .map((entry) => {
           const msgid = /^msgid "(.*)"$/m.exec(entry)?.[1];
           return msgid === undefined ? '' : `${/^msgctxt "(.*)"$/m.exec(entry)?.[1] ?? ''}\u0004${msgid}`;
+        })
+    );
+    plurals = new Map(
+      readFileSync(join(dir, 'messages.pot'), 'utf8')
+        .split(/\n\n+/)
+        .flatMap((entry) => {
+          const plural = /^msgid_plural "(.*)"$/m.exec(entry)?.[1];
+          return plural === undefined ? [] : [[/^msgid "(.*)"$/m.exec(entry)![1], plural] as const];
         })
     );
     calls = appCalls();
@@ -101,15 +116,21 @@ describe('message extraction', () => {
   });
 
   it('extracts every message written in a call', () => {
-    const missing = calls.filter(({ args: [message, context] }) => {
+    const escape = (msgid: string) =>
+      msgid.trim().replace(/"/g, '&quot;').replace(/\\/g, '&#x5C;').replace(/\s+/g, ' ');
+    const missing = calls.filter(({ args: [message, context], plural }) => {
       const msgid = literal(message);
-      const msgctxt = context === undefined ? '' : literal(context);
+      if (plural) {
+        const msgidPlural = literal(context);
+        return msgid === undefined || msgidPlural === undefined || plurals.get(escape(msgid)) !== escape(msgidPlural);
+      }
+      // no context, or the params of the placeholders
+      const msgctxt = context === undefined || ts.isObjectLiteralExpression(context) ? '' : literal(context);
       if (msgid === undefined || msgctxt === undefined) {
         // a message or context of the data: the fixed_strings_*.vue files list them
         return false;
       }
-      const escaped = msgid.trim().replace(/"/g, '&quot;').replace(/\\/g, '&#x5C;').replace(/\s+/g, ' ');
-      return !extracted.has(`${msgctxt}\u0004${escaped}`);
+      return !extracted.has(`${msgctxt}\u0004${escape(msgid)}`);
     });
 
     expect(missing.map(({ where, code }) => `${where}: ${code}`)).toEqual([]);

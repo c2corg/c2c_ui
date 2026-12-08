@@ -101,6 +101,47 @@ describe('$language / $gettext', () => {
     expect(globals.$gettext('Not &quot;known&quot;')).toBe('Not "known"');
   });
 
+  it('replaces the placeholders of a message, and chooses the plural form of the language', async () => {
+    window.localStorage.setItem('Language.preferences', JSON.stringify({ current: 'ru' }));
+    const { globals, $language, settle } = await installLanguage();
+    // Russian: one, few, many, other (decimals), the order of the forms on Transifex
+    window.c2cTranslations!.urls.ru = '/assets/translations-ru.json';
+    window.c2cTranslations!.first = {
+      lang: 'ru',
+      dictionary: Promise.resolve(
+        toDictionary({
+          'Printed on %{date}': 'Напечатано %{date}',
+          '%{start} to %{end}': { period: 'с %{start} по %{end}' },
+          '%{n} day': ['%{n} день', '%{n} дня', '%{n} дней', '%{n} дня'],
+          // a plural with a single form: the sync of a former pull of the translations
+          '%{n} copy': '%{n} копия',
+        })
+      ),
+    };
+    vi.spyOn($language, 'getIANALanguageSubtag').mockReturnValue('ru');
+    await $language.firstLoad();
+    await settle('ru');
+
+    expect(globals.$gettext('Printed on %{date}', { date: '3 мая' })).toBe('Напечатано 3 мая');
+    expect(globals.$gettext('%{start} to %{end}', 'period', { start: 'мая', end: 'июня' })).toBe('с мая по июня');
+    // an unknown placeholder stays, a message without params keeps its placeholders
+    expect(globals.$gettext('Printed on %{date}', { other: 1 })).toBe('Напечатано %{date}');
+    expect(globals.$gettext('Printed on %{date}')).toBe('Напечатано %{date}');
+    expect([1, 3, 5, 21, 1.5].map((n) => globals.$ngettext('%{n} day', '%{n} days', n))).toEqual([
+      '1 день',
+      '3 дня',
+      '5 дней',
+      '21 день',
+      '1.5 дня',
+    ]);
+    // without its plural forms, the English ones
+    expect(globals.$ngettext('%{n} copy', '%{n} copies', 3)).toBe('3 copies');
+    expect(globals.$ngettext('%{n} image', '%{n} images', 1)).toBe('1 image');
+    expect(globals.$ngettext('Merge %{n} copy into #%{id}', 'Merge %{n} copies into #%{id}', 2, { id: 7 })).toBe(
+      'Merge 2 copies into #7'
+    );
+  });
+
   it('starts in the stored language, under the key existing users already have', async () => {
     window.localStorage.setItem('Language.preferences', JSON.stringify({ current: 'it' }));
 

@@ -270,7 +270,7 @@ const errors = computed(() => ({
   },
   zoom: {
     simple: $gettext('Area too large'),
-    full: $gettext('Current map view is too large. Please zoom to level') + ' ' + validMinimumMapZoom.value,
+    full: $gettext('Current map view is too large. Please zoom to level %{zoom}.', { zoom: validMinimumMapZoom.value }),
   },
   ok: $gettext('Seems fine! :)'),
   yeti: $gettext('Service is inactive right now'),
@@ -375,15 +375,11 @@ function setCurrentError() {
     currentError.value = errors.value[formError.value]['simple'];
     if (formError.value === 'zoom') {
       currentError.value +=
-        ' (' +
-        $gettext('current zoom:') +
         ' ' +
-        mapZoom.value +
-        ' ' +
-        $gettext('on') +
-        ' ' +
-        validMinimumMapZoom.value +
-        ')';
+        $gettext('(current zoom: %{zoom}, needed: %{minimum})', {
+          zoom: mapZoom.value,
+          minimum: validMinimumMapZoom.value,
+        });
     }
   } else {
     currentError.value = errors.value['ok'];

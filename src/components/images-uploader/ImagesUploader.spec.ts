@@ -6,6 +6,7 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 import ImagesUploader from './ImagesUploader.vue';
 
 import c2c from '@/js/apis/c2c';
+import { fakeGettext, fakeNgettext } from '@/js/gettext-test-utils';
 import { notify, toast } from '@/js/toast';
 import uploadFile from '@/js/upload-file';
 
@@ -80,7 +81,8 @@ const mountUploader = async (
       plugins: [plugin],
       config: {
         globalProperties: {
-          $gettext: (value: string) => value,
+          $gettext: fakeGettext,
+          $ngettext: fakeNgettext,
           $language: { current: 'fr' },
           $user: { isLogged: true, isModerator: false, id: 7 },
           $documentUtils: {

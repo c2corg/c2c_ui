@@ -29,11 +29,22 @@
         </p>
       </div>
       <p v-if="images.data.deleted" class="mt-2">
-        {{ $gettext('Personal images of its author also deleted:') }} <strong>{{ images.data.deleted }}</strong>
+        {{
+          $ngettext(
+            '%{n} personal image of its author also deleted',
+            '%{n} personal images of its author also deleted',
+            images.data.deleted
+          )
+        }}
       </p>
       <p v-if="orphaned.length" class="mt-2">
-        {{ $gettext('Images kept, linked to no document any more:') }}
-        <strong>{{ orphanedTotal }}</strong>
+        {{
+          $ngettext(
+            '%{n} image kept, linked to no document any more',
+            '%{n} images kept, linked to no document any more',
+            orphanedTotal
+          )
+        }}
         ({{ orphaned.map(([type, count]) => `${count} ${$gettext(type, 'image_types')}`).join(', ') }})
       </p>
     </template>

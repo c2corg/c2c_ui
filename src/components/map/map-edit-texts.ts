@@ -32,10 +32,12 @@ export const editButtons = ($gettext: Gettext, closed = false) => ({
   escape: $gettext('Deselect, stop drawing'),
 });
 
+type Ngettext = (msgid: string, msgidPlural: string, n: number) => string;
+
 /** The title of the button that deletes the selection */
-export const deleteTitle = ($gettext: Gettext, count: number) =>
+export const deleteTitle = ($gettext: Gettext, $ngettext: Ngettext, count: number) =>
   count > 1
-    ? $gettext('Click to delete the %{count} selected points').replace('%{count}', String(count))
+    ? $ngettext('Click to delete the %{n} selected point', 'Click to delete the %{n} selected points', count)
     : $gettext('Click to delete the selected point');
 
 /** What a click (or a tap, in the touch mode) does where the pointer is */

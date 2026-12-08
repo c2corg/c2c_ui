@@ -13,6 +13,9 @@ The Vue.js frontend of camptocamp.org: Vue 3, Vue Router, Pinia, Bulma (CSS), Ty
 ## i18n
 
 - Mark strings with `$gettext('msgid')` / `$gettext('msgid', 'msgctx')`, or `<span v-translate>` in templates.
+- Whole sentences, values as placeholders: `$gettext('Printed on %{date}', { date })`, plurals with
+  `$ngettext('%{n} day', '%{n} days', n)`, links or markup inside a sentence with `<translated-parts :message>` and
+  a named slot per placeholder. Never build a sentence by concatenating translated fragments.
 - `npm run messages:extract` writes `src/translations/c2corg_ui-client.pot`: never commit it, CI pushes it to Transifex.
 - Translations only written in `<lang>.json` are erased by the next Transifex sync: see the `i18n-translate` skill.
 - The build makes each `<lang>.json` a dictionary keyed by message hashes, outside the JS bundles: `index.html` requests

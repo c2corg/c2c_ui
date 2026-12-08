@@ -27,8 +27,12 @@
         />
         <fa-icon v-else icon="user" class="is-size-3 has-text-grey" />
       </span>
-      <document-title :document="item.user" />
-      <span class="has-text-weight-normal">&nbsp;{{ actionLine }}</span>
+      <!-- the user is in the message: languages write it elsewhere, or with a case ending (Basque: "<user>-k") -->
+      <span class="has-text-weight-normal">
+        <translated-parts :message="actionLine ?? ''">
+          <template #user><document-title :document="item.user" class="has-text-weight-bold" /></template>
+        </translated-parts>
+      </span>
     </div>
 
     <card-row v-if="documentType != 'article' && documentType != 'book' && documentType != 'xreport'">
@@ -112,28 +116,28 @@ const images = computed(() => [props.item.image1, props.item.image2, props.item.
 const actionLine = computed(
   () =>
     ({
-      'added_photos article': $gettext('has added images to article'),
-      'added_photos book': $gettext('has added images to book'),
-      'added_photos area': $gettext('has added images to area'),
-      'added_photos outing': $gettext('has added images to outing'),
-      'added_photos route': $gettext('has added images to route'),
-      'added_photos waypoint': $gettext('has added images to waypoint'),
-      'added_photos xreport': $gettext('has added images to xreport'),
-      'created article': $gettext('has created a new article'),
-      'created book': $gettext('has created a new book'),
-      'created image': $gettext('has created a new image'),
-      'created outing': $gettext('has created a new outing'),
-      'created route': $gettext('has created a new route'),
-      'created waypoint': $gettext('has created a new waypoint'),
-      'created xreport': $gettext('has created a new xreport'),
-      'updated area': $gettext('has updated the area'),
-      'updated article': $gettext('has updated the article'),
-      'updated book': $gettext('has updated the book'),
-      'updated image': $gettext('has updated the image'),
-      'updated outing': $gettext('has updated the outing'),
-      'updated route': $gettext('has updated the route'),
-      'updated waypoint': $gettext('has updated the waypoint'),
-      'updated xreport': $gettext('has updated the xreport'),
+      'added_photos article': $gettext('%{user} has added images to the article'),
+      'added_photos book': $gettext('%{user} has added images to the book'),
+      'added_photos area': $gettext('%{user} has added images to the area'),
+      'added_photos outing': $gettext('%{user} has added images to the outing'),
+      'added_photos route': $gettext('%{user} has added images to the route'),
+      'added_photos waypoint': $gettext('%{user} has added images to the waypoint'),
+      'added_photos xreport': $gettext('%{user} has added images to the xreport'),
+      'created article': $gettext('%{user} has created a new article'),
+      'created book': $gettext('%{user} has created a new book'),
+      'created image': $gettext('%{user} has created a new image'),
+      'created outing': $gettext('%{user} has created a new outing'),
+      'created route': $gettext('%{user} has created a new route'),
+      'created waypoint': $gettext('%{user} has created a new waypoint'),
+      'created xreport': $gettext('%{user} has created a new xreport'),
+      'updated area': $gettext('%{user} has updated the area'),
+      'updated article': $gettext('%{user} has updated the article'),
+      'updated book': $gettext('%{user} has updated the book'),
+      'updated image': $gettext('%{user} has updated the image'),
+      'updated outing': $gettext('%{user} has updated the outing'),
+      'updated route': $gettext('%{user} has updated the route'),
+      'updated waypoint': $gettext('%{user} has updated the waypoint'),
+      'updated xreport': $gettext('%{user} has updated the xreport'),
     })[[props.item['change_type'], documentType.value].join(' ')]
 );
 

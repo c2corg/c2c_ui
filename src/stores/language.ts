@@ -3,7 +3,14 @@
 import { defineStore } from 'pinia';
 import { computed, markRaw, reactive, watch } from 'vue';
 
-import { DEFAULT_LANG, type Dictionary, messageKey } from '@/js/translations';
+import {
+  DEFAULT_LANG,
+  type Dictionary,
+  interpolate,
+  type MessageParams,
+  messageKey,
+  pluralIndex,
+} from '@/js/translations';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
 import { useUserStore } from '@/stores/user';
 
@@ -166,13 +173,31 @@ export const useLanguageStore = defineStore('language', () => {
     return requests[lang];
   }
 
-  function gettext(msgid: string, msgctxt?: string): string {
+  // quotes and backslashes are escaped in the messages of v-translate elements (cleanMessageId) and in translations
+  const unescape = (text: string) => text.replace(/&quot;/g, '"').replace(/&#x5C;/gi, '\\');
+
+  // the translation of a message, with its %{placeholders} replaced by params: $gettext('Printed on %{date}', { date })
+  // or, with a context, $gettext('to', 'period'), $gettext('%{start} to %{end}', 'period', { start, end })
+  function gettext(msgid: string, msgctxt?: string | MessageParams, params?: MessageParams): string {
+    if (typeof msgctxt === 'object') {
+      params = msgctxt;
+      msgctxt = undefined;
+    }
     // read for the reactivity only: the texts translated before their translations were loaded
     void state.loaded;
-    // quotes and backslashes are escaped in the messages of v-translate elements (cleanMessageId) and in translations
-    return (translations[current.value]?.[messageKey(msgid, msgctxt)] ?? msgid)
-      .replace(/&quot;/g, '"')
-      .replace(/&#x5C;/gi, '\\');
+    const translation = translations[current.value]?.[messageKey(msgid, msgctxt)];
+    return interpolate(unescape(typeof translation === 'string' ? translation : msgid), params);
+  }
+
+  // the translation of a message with a count: $ngettext('%{n} day', '%{n} days', n), %{n} being the count. Its form
+  // is chosen by the plural rules of the language; without translation (or one with a single form), the English one
+  function ngettext(msgid: string, msgidPlural: string, n: number, params?: MessageParams): string {
+    void state.loaded;
+    const translation = translations[current.value]?.[messageKey(msgid)];
+    const forms = Array.isArray(translation) ? translation : [msgid, msgidPlural];
+    const lang = Array.isArray(translation) ? current.value : 'en';
+    const form = forms[pluralIndex(lang, n)] ?? forms[forms.length - 1];
+    return interpolate(unescape(form), { n, ...params });
   }
 
   function getIANALanguageSubtag(lang: string): string {
@@ -260,6 +285,7 @@ export const useLanguageStore = defineStore('language', () => {
     firstLoad,
     setCurrent,
     gettext,
+    ngettext,
     getIANALanguageSubtag,
     getIsoLanguageTerritory,
     updateElement,

@@ -233,7 +233,9 @@
                 >
               </p>
               <p v-if="link.reviewed_at" class="is-size-7 has-text-grey mt-1 reviewed-by">
-                {{ $gettext('Checked by hand:') }} {{ $dateUtils.toLocalizedString(link.reviewed_at, 'll') }}
+                {{
+                  $gettext('Checked by hand on %{date}', { date: $dateUtils.toLocalizedString(link.reviewed_at, 'll') })
+                }}
                 <template v-if="link.reviewed_by?.name">· {{ link.reviewed_by.name }}</template>
                 <span v-if="link.hand_check_due" class="has-text-warning-dark">
                   · {{ $gettext('more than a year ago: to check again') }}
@@ -268,7 +270,9 @@
                   The site redirects this link temporarily only: open the new address and replace only if it is the
                   right page.
                 </p>
-                <p class="is-size-7 mt-1">{{ $gettext('Documents to change:') }} {{ link.documents_count }}</p>
+                <p class="is-size-7 mt-1">
+                  {{ $ngettext('%{n} document to change', '%{n} documents to change', link.documents_count) }}
+                </p>
                 <div class="buttons are-small mt-2">
                   <button
                     class="button is-info replace-confirm-button"
@@ -318,11 +322,15 @@
               </p>
               <p class="is-size-7 has-text-grey mt-1">
                 <template v-if="link.failures && link.first_failure_at">
-                  {{ $gettext('Failures:') }} {{ link.failures }}, {{ $gettext('since') }}
-                  {{ $dateUtils.toLocalizedString(link.first_failure_at, 'll') }} ·
+                  {{
+                    $ngettext('%{n} failure since %{date}', '%{n} failures since %{date}', link.failures, {
+                      date: $dateUtils.toLocalizedString(link.first_failure_at, 'll'),
+                    })
+                  }}
+                  ·
                 </template>
                 <template v-if="link.last_checked_at">
-                  {{ $gettext('Checked') }} {{ $dateUtils.timeAgo(link.last_checked_at) }}
+                  {{ $gettext('Checked %{ago}', { ago: $dateUtils.timeAgo(link.last_checked_at) }) }}
                 </template>
                 <template v-else>{{ $gettext('Not checked yet') }}</template>
                 <template v-if="recheckPending(link)">
@@ -359,7 +367,7 @@
                   </span>
                 </li>
                 <li v-if="link.documents_count > link.documents.length" class="has-text-grey is-size-7">
-                  {{ $gettext('and others:') }} {{ link.documents_count - link.documents.length }}
+                  {{ $ngettext('and %{n} other', 'and %{n} others', link.documents_count - link.documents.length) }}
                 </li>
               </ul>
             </div>

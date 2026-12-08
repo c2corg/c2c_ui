@@ -205,31 +205,42 @@
             <p class="help is-size-6" v-translate>In addition to your outing report, you can:</p>
             <ul class="help is-size-6">
               <li v-if="seracSuggested">
-                <router-link :to="{ name: 'xreport-add', params: { lang: $language.current } }" target="_blank">
-                  {{ $filters.uppercaseFirstLetter($gettext('add an incident/accident report')) }}
-                </router-link>
-                <span v-translate> in the </span>
-                <router-link :to="{ name: 'serac' }" target="_blank" v-translate>SERAC database</router-link
-                ><span v-translate
-                  >, where incidents and accidents are shared so that everyone can learn from them.</span
+                <translated-parts
+                  :message="
+                    $gettext(
+                      '%{report} in the %{serac}, where incidents and accidents are shared so that everyone can learn from them.'
+                    )
+                  "
                 >
+                  <template #report>
+                    <router-link :to="{ name: 'xreport-add', params: { lang: $language.current } }" target="_blank">{{
+                      $filters.uppercaseFirstLetter($gettext('add an incident/accident report'))
+                    }}</router-link>
+                  </template>
+                  <template #serac>
+                    <router-link :to="{ name: 'serac' }" target="_blank">{{ $gettext('SERAC database') }}</router-link>
+                  </template>
+                </translated-parts>
               </li>
               <li v-if="dataAvalancheLinks">
-                <a :href="dataAvalancheLinks.report" target="_blank" rel="noopener noreferrer" v-translate
-                  >Add an avalanche report</a
+                <translated-parts
+                  :message="
+                    $gettext(
+                      '%{report} on %{site}, an association dedicated to improving and sharing knowledge about avalanches.'
+                    )
+                  "
                 >
-                <span v-translate> on </span>
-                <a
-                  :href="dataAvalancheLinks.home"
-                  class="external-link"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  v-translate
-                >
-                  data-avalanche.org </a
-                ><span v-translate
-                  >, an association dedicated to improving and sharing knowledge about avalanches.</span
-                >
+                  <template #report>
+                    <a :href="dataAvalancheLinks.report" target="_blank" rel="noopener noreferrer">{{
+                      $gettext('Add an avalanche report')
+                    }}</a>
+                  </template>
+                  <template #site>
+                    <a :href="dataAvalancheLinks.home" class="external-link" target="_blank" rel="noopener noreferrer"
+                      >data-avalanche.org</a
+                    >
+                  </template>
+                </translated-parts>
               </li>
             </ul>
           </div>
@@ -383,7 +394,7 @@ import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { OFFLINE_MODE } from '@/pwa/offline-store';
 import { useOfflineStore } from '@/stores/offline';
 
-const { $documentUtils, $dateUtils, $user, $gettext, $language } = useGlobalProperties();
+const { $documentUtils, $dateUtils, $user, $gettext, $ngettext, $language } = useGlobalProperties();
 const pageRoute = useRoute();
 
 const { fields, saving, mode, document, save, draftId, givenInUrl, keepOnPhone, saveWithoutPublishing } =
@@ -715,7 +726,14 @@ async function afterSaved(doc: C2cDocument) {
     { minFit: CONFIDENT_FIT }
   );
   if (located.length) {
-    notify($gettext('Images located on the GPS track of the outing:') + ' ' + located.length, 'is-success');
+    notify(
+      $ngettext(
+        '%{n} image located on the GPS track of the outing',
+        '%{n} images located on the GPS track of the outing',
+        located.length
+      ),
+      'is-success'
+    );
   }
 }
 

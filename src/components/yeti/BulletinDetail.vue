@@ -110,9 +110,12 @@
             </tbody>
           </table>
           <p v-if="snowCover?.limitNorth !== undefined" class="is-size-7">
-            <span v-translate>Snow cover from:</span>
-            {{ snowCover.limitNorth }} m <span v-translate>(north)</span>, {{ snowCover.limitSouth }} m
-            <span v-translate>(south)</span>
+            {{
+              $gettext('Snow cover from %{north} m (north), %{south} m (south)', {
+                north: snowCover.limitNorth,
+                south: snowCover.limitSouth ?? '',
+              })
+            }}
           </p>
         </details>
 
@@ -301,10 +304,10 @@ function elevationText(elevation?: Elevation) {
     return `${bound(elevation.lowerBound)} – ${bound(elevation.upperBound)}`;
   }
   if (elevation?.lowerBound) {
-    return `${$gettext('above')} ${bound(elevation.lowerBound)}`;
+    return $gettext('above %{elevation}', { elevation: bound(elevation.lowerBound) });
   }
   if (elevation?.upperBound) {
-    return `${$gettext('below')} ${bound(elevation.upperBound)}`;
+    return $gettext('below %{elevation}', { elevation: bound(elevation.upperBound) });
   }
   return '';
 }

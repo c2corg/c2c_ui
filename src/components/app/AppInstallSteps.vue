@@ -12,28 +12,38 @@
 
     <ol v-else-if="platform === 'ios'">
       <li>
-        {{ $gettext('Tap') }}
-        <span class="install-key"><fa-icon icon="arrow-up-from-bracket" /> {{ $gettext('Share') }}</span>
-        {{ $gettext('(at the bottom of Safari, or next to the address).') }}
+        <translated-parts :message="$gettext('Tap %{share} (at the bottom of Safari, or next to the address).')">
+          <template #share>
+            <span class="install-key"><fa-icon icon="arrow-up-from-bracket" /> {{ $gettext('Share') }}</span>
+          </template>
+        </translated-parts>
       </li>
       <li>
-        {{ $gettext('Choose') }}
-        <span class="install-key"><fa-icon icon="square-plus" /> {{ $gettext('Add to Home Screen') }}</span>
-        {{ $gettext('then Add.') }}
+        <translated-parts :message="$gettext('Choose %{addToHome}, then Add.')">
+          <template #addToHome>
+            <span class="install-key"><fa-icon icon="square-plus" /> {{ $gettext('Add to Home Screen') }}</span>
+          </template>
+        </translated-parts>
       </li>
     </ol>
 
     <ol v-else-if="platform === 'android'">
       <li>
-        {{ $gettext('Tap the menu') }}
-        <span class="install-key"><fa-icon icon="ellipsis-vertical" /></span>
-        {{ $gettext('of the browser.') }}
+        <translated-parts :message="$gettext('Tap the menu %{menu} of the browser.')">
+          <template #menu>
+            <span class="install-key"><fa-icon icon="ellipsis-vertical" /></span>
+          </template>
+        </translated-parts>
       </li>
       <li>
-        {{ $gettext('Choose') }}
-        <span class="install-key">{{ $gettext('Install app') }}</span>
-        {{ $gettext('or') }}
-        <span class="install-key">{{ $gettext('Add to Home screen') }}</span>.
+        <translated-parts :message="$gettext('Choose %{install} or %{addToHome}.')">
+          <template #install>
+            <span class="install-key">{{ $gettext('Install app') }}</span>
+          </template>
+          <template #addToHome>
+            <span class="install-key">{{ $gettext('Add to Home screen') }}</span>
+          </template>
+        </translated-parts>
       </li>
     </ol>
 
