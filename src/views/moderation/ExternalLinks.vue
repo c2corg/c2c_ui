@@ -530,7 +530,11 @@ const titleOf = (doc: ListedDocument) => documentTitle($documentUtils, doc);
 const VIEWS = ['review', 'reviewed', 'new', 'hand'] as const;
 type View = (typeof VIEWS)[number];
 
-const view = ref<View>('review');
+// opened from a link marked on a document page (link-marks.ts)
+const route = useRoute();
+
+// a link marked on a document page as to check by hand: that list
+const view = ref<View>(route.query.view === 'hand' ? 'hand' : 'review');
 // the links reviewed genuine or of a trusted site
 const reviewed = computed(() => view.value === 'reviewed');
 // the links to check by hand, whatever their status
@@ -541,7 +545,6 @@ const newOnly = computed(() => view.value === 'new');
 const byStatus = computed(() => view.value === 'review' || view.value === 'reviewed');
 
 // the address of a link marked on a document page (link-marks.ts): the list searched on it, every status
-const route = useRoute();
 const markedUrl = typeof route.query.q === 'string' ? route.query.q.trim() : '';
 
 const statuses = ref<ExternalLinkFilter[]>(markedUrl ? [...EXTERNAL_LINK_FILTERS] : [...DEFAULT_STATUSES]);

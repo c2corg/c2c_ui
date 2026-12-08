@@ -89,12 +89,12 @@ function applyLinkMarks() {
     container,
     linkMarks.value,
     $gettext,
-    (url, event) => {
+    (link, event) => {
       if (guardEvent(event)) {
-        router.push(linkMarkRoute(url));
+        router.push(linkMarkRoute(link));
       }
     },
-    (url) => router.resolve(linkMarkRoute(url)).href
+    (link) => router.resolve(linkMarkRoute(link)).href
   );
 }
 

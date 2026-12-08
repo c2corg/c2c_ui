@@ -1280,6 +1280,19 @@ describe('ExternalLinks', () => {
     expect((wrapper.find('input.link-search').element as HTMLInputElement).value).toBe('http://dead.example/a');
   });
 
+  it('opens the links to check by hand for a link marked so on a document page', async () => {
+    api.getExternalLinks.mockReturnValue(answer({ total: 0, counts: COUNTS, links: [] }));
+    await router.push({
+      name: 'moderation',
+      params: { tab: 'broken-links' },
+      query: { kind: 'external', q: 'http://gallica.example/1', view: 'hand' },
+    });
+    mount(ExternalLinks, { global: global() });
+    await flushPromises();
+
+    expect(api.getExternalLinks.mock.lastCall![2]).toMatchObject({ q: 'http://gallica.example/1', hand: true });
+  });
+
   it('lists the links by site, with their status, why, titles and documents', async () => {
     api.getExternalLinks.mockReturnValue(
       answer({

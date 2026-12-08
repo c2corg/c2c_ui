@@ -4,6 +4,9 @@
  * doubtful, blue: moved to an address to use), with what the checker saw, leading to the external links tab searched on
  * that address.
  *
+ * A link of a site the checker cannot read, never checked by hand or more than a year ago, gets a grey tag leading to
+ * the links to check by hand.
+ *
  * The cooked texts are cached and the same for everyone: the marks are added in the browser, by the document view
  * (provideLinkMarks) to the texts (Markdown.vue, markLinks) and the address fields (DocumentField.vue).
  */
@@ -27,12 +30,18 @@ const UNCHECKED_TYPES = ['o', 'u', 'x'];
 const MARK_CLASSES: Record<DocumentLinkMark['mark'], string> = {
   broken: 'is-danger',
   doubtful: 'is-warning',
+  // grey: nothing wrong seen, nobody looked
+  hand: '',
   moved: 'is-info',
 };
 
-/** The external links tab, searched on an address */
-export function linkMarkRoute(url: string): RouteLocationRaw {
-  return { name: 'moderation', params: { tab: 'broken-links' }, query: { kind: 'external', q: url } };
+/** The external links tab, searched on the address of a link: the links to check by hand for one of those */
+export function linkMarkRoute(link: Pick<DocumentLinkMark, 'url' | 'mark'>): RouteLocationRaw {
+  const query: Record<string, string> = { kind: 'external', q: link.url };
+  if (link.mark === 'hand') {
+    query.view = 'hand';
+  }
+  return { name: 'moderation', params: { tab: 'broken-links' }, query };
 }
 
 export function linkMarkClass(link: DocumentLinkMark): string {
@@ -46,6 +55,8 @@ export function linkMarkLabel(link: DocumentLinkMark, $gettext: Gettext): string
       return $gettext('Broken link');
     case 'doubtful':
       return $gettext('Doubtful link');
+    case 'hand':
+      return $gettext('To check by hand');
     default:
       return $gettext('Link moved');
   }
@@ -58,6 +69,10 @@ export function linkMarkTitle(link: DocumentLinkMark, $gettext: Gettext): string
     parts.push($gettext('A moderator said it is not the right page any more.'));
   } else if (link.review === 'taken_over') {
     parts.push($gettext('A moderator said the domain was taken over.'));
+  } else if (link.mark === 'hand') {
+    parts.push(
+      $gettext('The link checker cannot read this site: the link was never checked by hand, or more than a year ago.')
+    );
   } else {
     parts.push(statusText(link, $gettext));
   }
@@ -135,8 +150,8 @@ export function markLinks(
   container: HTMLElement,
   marks: LinkMarks,
   $gettext: Gettext,
-  open: (url: string, event: MouseEvent) => void,
-  href: (url: string) => string
+  open: (link: DocumentLinkMark, event: MouseEvent) => void,
+  href: (link: DocumentLinkMark) => string
 ) {
   for (const old of container.querySelectorAll('a.link-mark')) {
     old.remove();
@@ -152,10 +167,10 @@ export function markLinks(
     }
     const tag = document.createElement('a');
     tag.className = `link-mark tag is-light ${linkMarkClass(link)}`;
-    tag.href = href(link.url);
+    tag.href = href(link);
     tag.textContent = linkMarkLabel(link, $gettext);
     tag.title = linkMarkTitle(link, $gettext);
-    tag.addEventListener('click', (event) => open(link.url, event));
+    tag.addEventListener('click', (event) => open(link, event));
     anchor.after(tag);
   }
 }

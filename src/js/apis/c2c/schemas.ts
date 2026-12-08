@@ -919,17 +919,19 @@ export const externalLinksPage = z.object({
   links: z.array(externalLink),
 });
 
-// a link of a document page that needs a look, for the moderators: not the page any more (broken), doubtful, moved to
-// an address to use
+// a link of a document page that needs a look, for the moderators: not the page any more (broken), doubtful, of a site
+// the checker cannot read to check by hand (again), moved to an address to use
 export const documentLinkMark = z.object({
   url: z.string(),
-  mark: z.enum(['broken', 'doubtful', 'moved']),
+  mark: z.enum(['broken', 'doubtful', 'hand', 'moved']),
   status: z.string(),
   review: z.nullish(z.string()),
   error: z.nullish(z.string()),
   http_status: z.nullish(z.number()),
   final_url: z.nullish(z.string()),
   last_checked_at: z.nullish(z.string()),
+  // the last hand check or review (optional: older API)
+  reviewed_at: z.nullish(z.string()),
   // the texts (langs) and address fields (`url`) holding it
   langs: z.array(z.string()),
   fields: z.array(z.string()),

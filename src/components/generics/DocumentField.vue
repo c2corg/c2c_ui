@@ -23,7 +23,7 @@
       <!-- for a moderator: the address needs a look (link-marks.ts) -->
       <router-link
         v-if="urlMark"
-        :to="linkMarkRoute(urlMark.url)"
+        :to="linkMarkRoute(urlMark)"
         class="link-mark tag is-light ml-1 no-print"
         :class="linkMarkClass(urlMark)"
         :title="linkMarkTitle(urlMark, $gettext)"

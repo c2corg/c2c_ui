@@ -45,7 +45,7 @@ describe('markLinks', () => {
         '<a href="http://moved.example/?a=1&amp;b=2">moved</a></p>'
     );
     // the router takes the click (no page load)
-    const open = vi.fn((_url: string, event: MouseEvent) => event.preventDefault());
+    const open = vi.fn((_link: DocumentLinkMark, event: MouseEvent) => event.preventDefault());
     markLinks(
       container,
       marksOf(
@@ -58,7 +58,7 @@ describe('markLinks', () => {
       ),
       gettext,
       open,
-      (url) => '/tab?q=' + url
+      (link) => '/tab?q=' + link.url
     );
 
     const tags = container.querySelectorAll<HTMLAnchorElement>('a.link-mark');
@@ -70,17 +70,20 @@ describe('markLinks', () => {
     expect(tags[1]!.title).toContain('Leads to: https://moved.example/');
 
     tags[0]!.dispatchEvent(new MouseEvent('click', { cancelable: true }));
-    expect(open).toHaveBeenCalledWith('http://dead.example/a', expect.any(MouseEvent));
+    expect(open).toHaveBeenCalledWith(
+      expect.objectContaining({ url: 'http://dead.example/a' }),
+      expect.any(MouseEvent)
+    );
   });
 
   it('replaces the marks of an earlier call, and removes them with none', () => {
     const container = render('<a href="http://dead.example/a">dead</a>');
     const marks = marksOf(mark('http://dead.example/a'));
-    markLinks(container, marks, gettext, vi.fn(), (url) => url);
-    markLinks(container, marks, gettext, vi.fn(), (url) => url);
+    markLinks(container, marks, gettext, vi.fn(), (link) => link.url);
+    markLinks(container, marks, gettext, vi.fn(), (link) => link.url);
     expect(container.querySelectorAll('a.link-mark')).toHaveLength(1);
 
-    markLinks(container, new Map(), gettext, vi.fn(), (url) => url);
+    markLinks(container, new Map(), gettext, vi.fn(), (link) => link.url);
     expect(container.querySelectorAll('a.link-mark')).toHaveLength(0);
   });
 });
@@ -100,12 +103,23 @@ describe('link mark texts', () => {
     expect(linkMarkTitle(mark('a', { status: 'failing', error: 'tls' }), gettext)).toContain('tls');
   });
 
-  it('leads to the external links tab', () => {
-    expect(linkMarkRoute('http://a.example/')).toEqual({
+  it('leads to the external links tab, the links to check by hand for those', () => {
+    expect(linkMarkRoute(mark('http://a.example/'))).toEqual({
       name: 'moderation',
       params: { tab: 'broken-links' },
       query: { kind: 'external', q: 'http://a.example/' },
     });
+    expect(linkMarkRoute(mark('http://a.example/', { mark: 'hand' }))).toEqual({
+      name: 'moderation',
+      params: { tab: 'broken-links' },
+      query: { kind: 'external', q: 'http://a.example/', view: 'hand' },
+    });
+  });
+
+  it('tells why a link is to check by hand', () => {
+    const link = mark('http://gallica.example/1', { mark: 'hand', status: 'unchecked', http_status: 403 });
+    expect(linkMarkLabel(link, gettext)).toBe('To check by hand');
+    expect(linkMarkTitle(link, gettext)).toContain('The link checker cannot read this site');
   });
 });
 
