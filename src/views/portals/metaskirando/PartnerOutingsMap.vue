@@ -11,6 +11,7 @@
       show-filter-control
       show-center-on-geolocation
       show-recenter-on
+      source-dots
       @highlight-document="onHighlight"
       @move="onMove"
     />

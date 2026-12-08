@@ -455,19 +455,20 @@ export function documentFeatures(document: C2cDocument | null, group: Group, dif
 /**
  * How a feature is drawn, and its label when highlighted. Monochrome: the waypoints all in the colour of the site, not
  * in the one of their category. The waypoints of the "Waypoints" overlay (group nearby): always in the colour of their
- * category, as on /map
+ * category, as on /map. Source dots: the outings of c2c as the dots of the other sites (the map of /metaskirando)
  */
 export function featureStyle(
   { document, part, geometry, diff, group }: DocumentFeature,
   title: string,
   highlight: boolean,
-  { monochrome = false }: { monochrome?: boolean } = {}
+  { monochrome = false, sourceDots = false }: { monochrome?: boolean; sourceDots?: boolean } = {}
 ): { style: Style | null; label?: Label } {
   if (diff) {
     return { style: diffStyle(diff === 'old') };
   }
   const properties = document.properties as FeatureProperties | null | undefined;
-  if (isOtherSite(document)) {
+  // the outings of another site, and with `sourceDots` (the map of /metaskirando) those of c2c too: a dot of their source
+  if (isOtherSite(document) || (sourceDots && document.type === 'o')) {
     return otherSiteStyle(document, part, title, highlight);
   }
   if (part === 'point') {

@@ -73,3 +73,24 @@ describe('the waypoints of the "Waypoints" overlay', () => {
     expect(toGeoJson(nearby, featureStyle(nearby, 'Hut', false).style!).properties).toMatchObject({ group: 'nearby' });
   });
 });
+
+describe('the outings of c2c on the map of /metaskirando', () => {
+  const outing = {
+    document_id: 7,
+    type: 'o',
+    source: 'c2c',
+    geometry: { geom: '{"type":"Point","coordinates":[700000,5700000]}', quality: 'exact' },
+  } as unknown as C2cDocument;
+
+  it('are the dots of their source, as the other sites, with sourceDots', () => {
+    const [feature] = documentFeatures(outing, 'waypoints');
+    const dot = featureStyle(feature, 'Outing', false, { sourceDots: true }).style!;
+    expect(dot).toMatchObject({ circleRadius: 6, circleFill: '#f93' });
+  });
+
+  it('keep the standard marker of the map without sourceDots', () => {
+    const [feature] = documentFeatures(outing, 'waypoints');
+    const standard = featureStyle(feature, 'Outing', false).style!;
+    expect(standard).not.toMatchObject({ circleFill: '#f93' });
+  });
+});

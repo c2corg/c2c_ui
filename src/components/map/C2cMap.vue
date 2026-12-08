@@ -714,6 +714,11 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  // on: the outings of camptocamp.org as the dots of the other sites, in the colour of their source (/metaskirando)
+  sourceDots: {
+    type: Boolean,
+    default: false,
+  },
   showFilterControl: {
     type: Boolean,
     default: false,
@@ -1158,6 +1163,7 @@ async function renderDocuments() {
     const name = feature.key === stopKey.value ? (feature.document.stoparea_name as string) : title(feature.document);
     const { style, label } = featureStyle(feature, name, highlight, {
       monochrome: props.monochromeMarkers,
+      sourceDots: props.sourceDots,
     });
     if (style) geoJson.push(toGeoJson(feature, style, highlight));
     if (label) labels.push({ label, at: labelAnchor(feature.geometry) });
@@ -3866,6 +3872,7 @@ watch(
 let filterBeforeForce = filterDocumentsWithMap.value && !props.forceFilter;
 watch(filterDocumentsWithMap, () => sendBoundsToUrl());
 watch(() => props.monochromeMarkers, renderDocuments);
+watch(() => props.sourceDots, renderDocuments);
 watch(
   () => props.forceFilter,
   (force) => {
