@@ -52,7 +52,7 @@
         @mouseenter="loadBackendsHealth"
         @focusin="loadBackendsHealth"
       >
-        <div class="dropdown-trigger">
+        <div class="dropdown-trigger" tabindex="0">
           <fa-icon icon="database" />
         </div>
         <div class="dropdown-menu">
@@ -66,18 +66,14 @@
               @click="setUrlsConfiguration(urlsConfiguration.name)"
             >
               <span>{{ urlsConfiguration.name }}</span>
-              <template v-if="backendsHealth[urlsConfiguration.name]">
-                <small
-                  v-if="backendsHealth[urlsConfiguration.name]!.ok"
-                  class="backend-version"
-                  :title="backendHealthTitle(backendsHealth[urlsConfiguration.name]!)"
-                >
-                  {{ backendHealthText(backendsHealth[urlsConfiguration.name]!) }}
-                </small>
-                <small v-else class="backend-version has-text-danger">
-                  {{ backendHealthText(backendsHealth[urlsConfiguration.name]!) }}
-                </small>
-              </template>
+              <small
+                v-if="backendsHealth[urlsConfiguration.name]"
+                class="backend-version"
+                :class="{ 'has-text-danger': backendsHealth[urlsConfiguration.name]!.error }"
+                :title="backendsHealth[urlsConfiguration.name]!.title"
+              >
+                {{ backendsHealth[urlsConfiguration.name]!.text }}
+              </small>
             </button>
           </div>
         </div>
@@ -244,7 +240,7 @@ import IconHelp from '@/components/generics/icons/IconHelp.vue';
 import IconJoinUs from '@/components/generics/icons/IconJoinUs.vue';
 import JoinUsLink from '@/components/generics/links/JoinUsLink.vue';
 import forum from '@/js/apis/forum';
-import { type BackendHealth, getBackendHealth } from '@/js/backend-health';
+import { getBackendHealth } from '@/js/backend-health';
 import { urlWithBackend } from '@/js/backend-selection';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { ADDABLE_TYPES, HELP_ROUTE, useAccountLinks } from '@/js/composables/main-menu';
@@ -346,36 +342,18 @@ function go(document: C2cDocument) {
   });
 }
 
-// the API version of each backend of the drop-down, fetched when it opens (see backend-health.ts)
-const backendsHealth = reactive<Record<string, BackendHealth>>({});
+// the API version of each backend of the drop-down, shown once fetched (see backend-health.ts)
+const backendsHealth = reactive<Record<string, { text: string; title?: string; error?: boolean }>>({});
 
 function loadBackendsHealth() {
   for (const { name, api } of Object.values(siteConfiguration.urlsConfigurations)) {
     getBackendHealth(api).then((health) => {
-      backendsHealth[name] = health;
+      backendsHealth[name] =
+        'error' in health
+          ? { text: typeof health.error === 'number' ? `HTTP ${health.error}` : $gettext('unreachable'), error: true }
+          : { text: health.label, title: health.commitDate };
     });
   }
-}
-
-function backendHealthText(health: BackendHealth) {
-  if (health.ok) {
-    return health.label;
-  }
-  switch (health.error) {
-    case 'http':
-      // the status code is the same in every language
-      return `HTTP ${health.status}`;
-    case 'timeout':
-      return $gettext('timeout');
-    case 'unreachable':
-      return $gettext('unreachable');
-    default:
-      return $gettext('invalid response');
-  }
-}
-
-function backendHealthTitle(health: BackendHealth) {
-  return health.ok ? health.commitDate : undefined;
 }
 
 function setUrlsConfiguration(name: string) {
@@ -456,6 +434,11 @@ nav {
     background-color: #e6791f;
     border-color: transparent;
   }
+}
+
+/* keyboard: the menu opens while the trigger or one of its backends has the focus */
+.backend-menu:focus-within .dropdown-menu {
+  display: block;
 }
 
 /* the API version of each backend, after its name */

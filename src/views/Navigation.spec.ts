@@ -20,7 +20,7 @@ beforeEach(() => {
 });
 
 // an edit page: auth required, its leave guard asks to confirm
-const mountNavigation = async (leave = true) => {
+const mountNavigation = async (leave = true, attachTo?: Element) => {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -38,6 +38,7 @@ const mountNavigation = async (leave = true) => {
 
   const user = { isLogged: true, id: 1, forumUsername: 'alice', signout: vi.fn() };
   const wrapper = mount(Navigation, {
+    attachTo,
     global: {
       plugins: [router],
       directives: { translate: {} },
@@ -143,50 +144,48 @@ describe('Navigation', () => {
   describe('backend drop-down', () => {
     const backends = () => Object.values(config.urlsConfigurations);
     const versions = (wrapper: Awaited<ReturnType<typeof mountNavigation>>['wrapper']) =>
-      wrapper.findAll('.backend-menu .dropdown-item').map((item) => {
-        const version = item.find('.backend-version');
-        return version.exists()
-          ? [version.text(), version.attributes('title') ?? null, version.classes('has-text-danger')]
-          : null;
-      });
+      wrapper
+        .findAll('.backend-menu .backend-version')
+        .map((version) => [version.text(), version.attributes('title') ?? null, version.classes('has-text-danger')]);
 
-    it('fetches the health of the backends only when opened', async () => {
-      getBackendHealth.mockResolvedValue({ ok: true, label: '96def4e' });
-      const { wrapper } = await mountNavigation();
-      await flushPromises();
-
-      expect(backends().length).toBeGreaterThan(1);
-      expect(getBackendHealth).not.toHaveBeenCalled();
-      expect(versions(wrapper).every((version) => version === null)).toBe(true);
-
-      await wrapper.find('.backend-menu').trigger('mouseenter');
-      await flushPromises();
-
-      expect(getBackendHealth.mock.calls.map(([api]) => api)).toEqual(backends().map(({ api }) => api));
-      expect(versions(wrapper).every((version) => version?.[0] === '96def4e')).toBe(true);
-    });
-
-    it('shows the version, the commit date as tooltip, or the error in red', async () => {
+    it('shows the version of each backend, or its error in red', async () => {
       const [first, second, ...others] = backends();
       getBackendHealth.mockImplementation(async (api) => {
         if (api === first.api) {
-          return { ok: true, label: 'v6.2.0-12-g96def4e', commitDate: '2026-11-20T10:00:00Z' };
+          return { label: 'v6.2.0-12-g96def4e', commitDate: '2026-11-20T10:00:00Z' };
         }
         if (api === second.api) {
-          return { ok: false, error: 'http', status: 429 };
+          return { error: 429 };
         }
-        return { ok: false, error: 'timeout' };
+        return { error: 'unreachable' };
       });
       const { wrapper } = await mountNavigation();
 
-      await wrapper.find('.backend-menu').trigger('focusin');
+      await wrapper.find('.backend-menu').trigger('mouseenter');
       await flushPromises();
 
       expect(versions(wrapper)).toEqual([
         ['v6.2.0-12-g96def4e', '2026-11-20T10:00:00Z', false],
         ['HTTP 429', null, true],
-        ...others.map(() => ['timeout', null, true]),
+        ...others.map(() => ['unreachable', null, true]),
       ]);
+    });
+
+    it('fetches the versions when the keyboard focuses the trigger', async () => {
+      getBackendHealth.mockResolvedValue({ label: '96def4e' });
+      // focus needs an element in the document
+      const { wrapper } = await mountNavigation(true, document.body.appendChild(document.createElement('div')));
+      await flushPromises();
+      expect(getBackendHealth).not.toHaveBeenCalled();
+
+      const trigger = wrapper.find('.backend-menu .dropdown-trigger');
+      expect(trigger.attributes('tabindex')).toBe('0');
+      (trigger.element as HTMLElement).focus();
+      await flushPromises();
+
+      expect(getBackendHealth.mock.calls.map(([api]) => api)).toEqual(backends().map(({ api }) => api));
+      expect(versions(wrapper).every(([text]) => text === '96def4e')).toBe(true);
+      wrapper.unmount();
     });
   });
 });
