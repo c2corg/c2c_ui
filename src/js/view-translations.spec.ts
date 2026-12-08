@@ -71,4 +71,18 @@ describe('translatedView', () => {
     // a view without a dictionary
     await expect(preloadView(() => Promise.resolve(component))).resolves.toEqual([component, undefined]);
   });
+
+  it('preloads the dictionary of a view already loaded, which the router keeps in place of its loader', async () => {
+    loadView.mockResolvedValue();
+    await translatedView('document/RouteView', () => Promise.resolve({ default: component }))();
+    loadView.mockClear();
+    loadView.mockRejectedValue(new Error('Translations: answered 404'));
+
+    await expect(preloadView(component)).rejects.toThrow('404');
+    expect(loadView).toHaveBeenCalledWith('document/RouteView');
+    // a component that isn't a view of translatedView()
+    loadView.mockClear();
+    await expect(preloadView({ name: 'Other' })).resolves.toEqual([{ name: 'Other' }, undefined]);
+    expect(loadView).not.toHaveBeenCalled();
+  });
 });
