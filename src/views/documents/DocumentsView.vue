@@ -65,6 +65,9 @@
         </span>
       </div>
 
+      <!-- the map is hidden in the list of a phone: its filter on the extent is shown here (C2cMap) -->
+      <div v-if="documentAreGeoLocalized && $screen.isMobile" id="map-filter-slot" class="map-filter-slot" />
+
       <query-items class="filter-section" :list-mode="listMode" @documents-load="onQueryDocumentsLoad" />
     </div>
 
@@ -154,6 +157,7 @@
           sync-url
           @highlight-document="highlightedDocument = $event"
           :show-filter-control="showResults"
+          :filter-control-target="$screen.isMobile ? '#map-filter-slot' : ''"
           :force-filter="!showResults"
           show-center-on-geolocation
           show-recenter-on
@@ -393,6 +397,10 @@ watch(() => [route.query.offset, route.query.limit], scrollResultsToTop);
   container: documents-header / inline-size;
   position: relative;
   z-index: 10;
+}
+
+.map-filter-slot:empty {
+  display: none;
 }
 
 .filter-section {

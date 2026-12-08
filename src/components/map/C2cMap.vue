@@ -317,22 +317,29 @@
       </div>
     </teleport>
 
-    <div v-show="filterControlShown && online" class="ol-control ol-control-use-map-as-filter">
-      <input
-        id="filter-documents-with-map"
-        class="switch is-rtl is-rounded is-info is-small"
-        type="checkbox"
-        v-model="filterDocumentsWithMap"
-        @change="automaticBbox = false"
-      />
-      <label
-        for="filter-documents-with-map"
-        v-translate
-        :title="filterDocumentsWithMap ? $gettext('Map filter on') : $gettext('Map filter off')"
+    <!-- where the map is hidden (the list of a phone), the page gives a place to show the control in -->
+    <teleport :to="filterControlTarget || 'body'" :disabled="!filterControlTarget">
+      <div
+        v-show="filterControlShown && online"
+        class="ol-control ol-control-use-map-as-filter"
+        :class="{ 'ol-control-use-map-as-filter--in-page': filterControlTarget }"
       >
-        Filter on map extent
-      </label>
-    </div>
+        <input
+          id="filter-documents-with-map"
+          class="switch is-rtl is-rounded is-info is-small"
+          type="checkbox"
+          v-model="filterDocumentsWithMap"
+          @change="automaticBbox = false"
+        />
+        <label
+          for="filter-documents-with-map"
+          v-translate
+          :title="filterDocumentsWithMap ? $gettext('Map filter on') : $gettext('Map filter off')"
+        >
+          Filter on map extent
+        </label>
+      </div>
+    </teleport>
 
     <div
       v-show="showRecenterOn && !is3d && online"
@@ -723,6 +730,11 @@ const props = defineProps({
   showFilterControl: {
     type: Boolean,
     default: false,
+  },
+  // a selector: the place of the page where the filter control is shown, when the map is hidden
+  filterControlTarget: {
+    type: String,
+    default: '',
   },
   // the results are not shown, only the map: it always filters them, until they are shown again
   forceFilter: {
@@ -3865,20 +3877,16 @@ watch(
   () => (fitOnFirstDocuments = false)
 );
 
-// the choice of the user, to give back when the filter is not forced anymore (the checkbox is hidden meanwhile)
-let filterBeforeForce = filterDocumentsWithMap.value && !props.forceFilter;
 watch(filterDocumentsWithMap, () => sendBoundsToUrl());
 watch(() => props.monochromeMarkers, renderDocuments);
 watch(() => props.sourceDots, renderDocuments);
+// the results are hidden: the map filters them. When they are shown again the filter stays on: the list is the one of the
+// area the user just framed (on a phone the map is then hidden, with its checkbox: releasing the filter would list the
+// whole country), and the checkbox, where it is visible, lets the user release it
 watch(
   () => props.forceFilter,
   (force) => {
-    if (force) {
-      filterBeforeForce = filterDocumentsWithMap.value;
-      filterDocumentsWithMap.value = true;
-    } else {
-      filterDocumentsWithMap.value = filterBeforeForce;
-    }
+    if (force) filterDocumentsWithMap.value = true;
   }
 );
 
@@ -4597,6 +4605,12 @@ button.ol-control-layer-switcher-close {
   z-index: 2000;
   width: 100vw !important;
   height: 100dvh !important;
+}
+
+.ol-control-use-map-as-filter--in-page {
+  position: static;
+  display: inline-block;
+  background: none;
 }
 
 .ol-control-use-map-as-filter {
