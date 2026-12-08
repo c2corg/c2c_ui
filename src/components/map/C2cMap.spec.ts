@@ -1526,7 +1526,7 @@ describe('C2cMap', () => {
       // the point itself, not a box around it
       expect(west).toBeCloseTo(east, 9);
       expect(south).toBeCloseTo(north, 9);
-      expect(map.cameras.at(-1)).toMatchObject({ padding: 24, maxZoom: 15 });
+      expect(map.cameras.at(-1)).toMatchObject({ padding: 50, maxZoom: 15 });
       wrapper.unmount();
     });
 
@@ -2259,7 +2259,7 @@ describe('C2cMap', () => {
         map.cameras.length = 0;
         resized(700);
         await wait();
-        expect(map.cameras.at(-1)).toMatchObject({ center: expect.any(Array), zoom: expect.any(Number), padding: 24 });
+        expect(map.cameras.at(-1)).toMatchObject({ center: expect.any(Array), zoom: expect.any(Number), padding: 50 });
         wrapper.unmount();
       });
 

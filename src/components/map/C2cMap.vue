@@ -664,7 +664,7 @@ const DOCUMENT_COLOR = '#ffff00';
 const EXAGGERATION = 1.2;
 // the 3D and 2D cameras: fitBounds ignores the terrain, closer the camera can end up inside a mountain
 const FIT_OPTIONS_3D = { padding: 50, maxZoom: 14 };
-const FIT_OPTIONS_2D = { padding: 24, maxZoom: 15 };
+const FIT_OPTIONS_2D = { padding: 50, maxZoom: 15 };
 const PITCH_3D = 60;
 
 // how far from a line or an icon a pointer still hits it, in pixels: the tracks are thin, a finger is not
