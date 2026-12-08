@@ -50,11 +50,18 @@ type Shot = {
 // in the page: the screen position of the index-th point of the map (of the documents of one type), or null. The
 // map is C2cMap, read through the component of the page's .c2c-map: an internal of the component, to update with it.
 function documentPoint(target: { type: string; index: number }) {
-  const element = document.querySelector('.c2c-map') as (Element & { __vueParentComponent?: any }) | null;
+  // the Vue instance of the component, and the parents until the one of C2cMap (its setup state)
+  type DocumentLike = { type: string; geometry?: { geom?: string } };
+  type State = {
+    featuresByKey: Map<string, { document: DocumentLike }>;
+    map: { project(lngLat: [number, number]): { x: number; y: number } };
+  };
+  type Instance = { setupState?: Partial<State>; parent?: Instance };
+  const element = document.querySelector('.c2c-map') as (Element & { __vueParentComponent?: Instance }) | null;
   let component = element?.__vueParentComponent;
   while (component && !component.setupState?.featuresByKey) component = component.parent;
   if (!component) return null;
-  const state = component.setupState;
+  const state = component.setupState as State;
   const canvas = element!.querySelector('.c2c-map-canvas')!.getBoundingClientRect();
   const points: { x: number; y: number }[] = [];
   for (const feature of state.featuresByKey.values()) {
@@ -126,6 +133,11 @@ async function shoot(shotsFile: string, outDir: string) {
       }
       if (shot.tapDocument) {
         const { type, index = 0 } = shot.tapDocument;
+        // the map is drawn once it is in view (a page's map is lazy)
+        const map = page.locator('.c2c-map').first();
+        await map.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+        await page.waitForSelector('.c2c-map-canvas canvas', { state: 'attached', timeout: 15_000 });
+        await page.waitForTimeout(2000);
         const point = await page.evaluate(documentPoint, { type, index });
         if (!point) throw new Error(`no point of type ${type} on the map (the map has no such document here)`);
         await page.touchscreen.tap(point.x, point.y);
