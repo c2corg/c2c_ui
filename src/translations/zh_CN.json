@@ -12,13 +12,126 @@
     "4": {
       "paragliding_ratings": "P4"
     },
+    "%{action} a new point on an existing line": "在已有线条上%{action}新点",
+    "%{action} last point with the Backspace key": "用退格键%{action}最后一个点",
+    "%{action} new lines chunks": "%{action}新的线条块",
+    "%{action} points by moving them": "通过移动来%{action}点",
+    "%{action} to start or load a new one": "%{action}以开始或加载新路线",
+    "%{action} with Alt + click": "使用 Alt + 点击%{action}",
+    "%{action} with Ctrl + click": "使用 Ctrl + 点击%{action}",
+    "%{association} is a non profit organization, where volunteers manage the camptocamp.org website": "%{association}是一个非营利组织，由志愿者管理 camptocamp.org 网站",
     "%{contests} are in memory of %{sophie}, who represents both all the friends who have died in the mountains (see also %{tribute}) and all those who keep Camptocamp alive.": "%{contests}是为了纪念%{sophie}，她既代表了所有在山中遇难的朋友（另见%{tribute}），也代表了所有让 Camptocamp 充满活力的人。",
-    "(MRD), you do not have to enter any parameters other than the danger level(s) given by the avalanche bulletin.": "(MRD), 你不需要填写除了雪崩公告给出的危险等级以外的其他任何参数。",
-    "(MRE), you can enter the sectors of the compass rose that are reported as critical in the avalanche bulletin.": "(MRE), 您可以输入在雪崩公告中报告为严重的罗盘区域。",
-    "(MRP), you can refine the hazard potential, set group size and any precautionary measures being considered.": "(MRP), 您可以细化潜在危险，给出团队规模和任何考虑到的预防措施。",
-    ", where incidents and accidents are shared so that everyone can learn from them.": "，在这里分享事件和事故，以便大家从中吸取教训。",
+    "%{first}-%{last} of %{total}": {
+      "1-30 of 200 results": "%{first}-%{last}，共%{total}条"
+    },
+    "%{n} copy": [
+      "%{n}个副本"
+    ],
+    "%{n} day": [
+      "%{n}天"
+    ],
+    "%{n} day left to restore it": [
+      "还剩%{n}天可恢复"
+    ],
+    "%{n} day left to undo it": [
+      "还剩%{n}天可撤销"
+    ],
+    "%{n} document deleted": [
+      "已删除%{n}个文档"
+    ],
+    "%{n} document to change": [
+      "%{n}个文档需要修改"
+    ],
+    "%{n} failure since %{date}": [
+      "自%{date}起失败%{n}次"
+    ],
+    "%{n} file no longer on this device": [
+      "%{n}个文件已不在此设备上"
+    ],
+    "%{n} image": [
+      "%{n}张图片"
+    ],
+    "%{n} image deleted with it": [
+      "%{n}张图片随之删除"
+    ],
+    "%{n} image kept, linked to no document any more": [
+      "保留%{n}张图片，不再关联任何文档"
+    ],
+    "%{n} image located on the GPS track of the outing": [
+      "%{n}张图片已定位到出行记录的GPS航迹上"
+    ],
+    "%{n} item left with the other document, changed since the merge.": [
+      "%{n}项留在另一文档中，因其在合并后已被修改。"
+    ],
+    "%{n} link not restored, its other document was deleted since.": [
+      "%{n}个关联未恢复，其另一文档此后已被删除。"
+    ],
+    "%{n} meter": [
+      "%{n}米"
+    ],
+    "%{n} offline topo to check.": [
+      "%{n}个离线路书需要检查。"
+    ],
+    "%{n} outing draft on this device.": [
+      "此设备上有%{n}个出行记录草稿。"
+    ],
+    "%{n} outing published": [
+      "已发布%{n}个出行记录"
+    ],
+    "%{n} outing without location": [
+      "%{n}个出行记录没有位置"
+    ],
+    "%{n} personal image of its author also deleted": [
+      "其作者的%{n}张个人图片也已删除"
+    ],
+    "%{n} point": [
+      "%{n}个点"
+    ],
+    "%{n} route added to your outing": [
+      "已将%{n}条路线添加到你的出行记录"
+    ],
+    "%{previous} or try the following pages:": "%{previous}或者尝试以下页面：",
+    "%{report} in the %{serac}, where incidents and accidents are shared so that everyone can learn from them.": "在%{serac}中%{report}，在这里分享事件和事故，以便大家从中吸取教训。",
+    "%{report} on %{site}, an association dedicated to improving and sharing knowledge about avalanches.": "在%{site}上%{report}，这是一个致力于改进和分享雪崩知识的协会。",
+    "%{size} offline on this device": "%{size}已离线保存在此设备上",
+    "%{start} to %{end}": {
+      "period": "%{start}到%{end}"
+    },
+    "%{user} has added images to the area": "%{user} 向该地区添加了图片",
+    "%{user} has added images to the article": "%{user} 向该文章添加了图片",
+    "%{user} has added images to the book": "%{user} 向该书籍添加了图片",
+    "%{user} has added images to the outing": "%{user} 向该出行记录添加了图片",
+    "%{user} has added images to the route": "%{user} 向该路线添加了图片",
+    "%{user} has added images to the waypoint": "%{user} 向该路点添加了图片",
+    "%{user} has added images to the xreport": "%{user} 向该事故报告添加了图片",
+    "%{user} has created a new article": "%{user} 创建了新文章",
+    "%{user} has created a new book": "%{user} 创建了新书籍",
+    "%{user} has created a new image": "%{user} 创建了新图片",
+    "%{user} has created a new outing": "%{user} 创建了新出行记录",
+    "%{user} has created a new route": "%{user} 创建了新路线",
+    "%{user} has created a new waypoint": "%{user} 创建了新路点",
+    "%{user} has created a new xreport": "%{user} 创建了新事故报告",
+    "%{user} has updated the area": "%{user} 更新了该地区",
+    "%{user} has updated the article": "%{user} 更新了该文章",
+    "%{user} has updated the book": "%{user} 更新了该书籍",
+    "%{user} has updated the image": "%{user} 更新了该图片",
+    "%{user} has updated the outing": "%{user} 更新了该出行记录",
+    "%{user} has updated the route": "%{user} 更新了该路线",
+    "%{user} has updated the waypoint": "%{user} 更新了该路点",
+    "%{user} has updated the xreport": "%{user} 更新了该事故报告",
+    "(%{n} missing field)": [
+      "（缺少%{n}个字段）"
+    ],
+    "(after: %{n} point)": [
+      "（简化后：%{n}个点）"
+    ],
+    "(frees %{size})": "（释放%{size}）",
+    "/ %{n} route": [
+      "/ %{n}条路线"
+    ],
     "1 or 2 complications (steeper or narrow section...)": "1到2个难点(陡峭或窄的路段...)",
     "10 meters minimum while ascending": "上升时至少10米",
+    "10+ days": "10天以上",
     "10min": {
       "access_times": "10分钟"
     },
@@ -105,9 +218,11 @@
     "Are you sure you want to revert to this version of the document?": "你确定要还原到此版本的文档吗？",
     "Area not covered": "区域未被覆盖",
     "Area too large": "区域太大",
+    "Area too large (current zoom: %{zoom}, needed: %{minimum})": "区域太大（当前缩放：%{zoom}，需要：%{minimum}）",
     "Articles, waypoints or routes to be linked.": "关联的文章、路点和路线。",
     "Articles, waypoints, routes or books to be linked.": "关联的文章、路点、路线和书籍。",
     "As the name suggests, this method is intended for beginners. Therefore, the safety margin must be particularly important. No parameter other than the danger level is specified. Orientation is ignored.": "顾名思义，此方法适用于初学者。因此，安全余量就显得尤为重要。除了危险等级，没有指定其他参数。朝向被忽略。",
+    "Asked by the user on %{date}": "用户于%{date}提出申请",
     "Associated outings": "关联的出行记录",
     "Associated routes": "关联的路线",
     "Associated routes cotations": "路点关联的路线难度定级情况",
@@ -129,8 +244,8 @@
     "Basemap ortho (at)": {
       "Map layer": "Austria Sat"
     },
-    "Be careful,": "请注意，",
     "Be careful, in wet snow, no factor to reduce orientation or attendance can be applied.": "注意，在湿雪中，不能应用任何减少朝向或发生率的因素。",
+    "Be careful:": "注意：",
     "Beginner": "初学者",
     "Beginner Reduction Method": "初学者风险降低方法",
     "Beware of case-sensitive login and password": "请注意用户名和密码的大小写",
@@ -143,13 +258,21 @@
     "By year": "按年",
     "Camptocamp.org aims to facilitate information sharing between mountain addicts and contribute to the safety of mountain activities.": "Camptocamp.org促进爱山者之间的信息共享，并为山地运动的安全做贡献。",
     "Cancel": "取消",
+    "Cancelled by %{user}, %{date}": "%{user} 已于%{date}取消",
     "Candidates": "候选",
     "Cards mode": "卡片模式",
     "Change account parameters": "修改账号参数",
     "Change password": "修改密码",
+    "Checked %{ago}": "%{ago}已检查",
+    "Checked by hand on %{date}": "已于%{date}手动检查",
     "Checking...": "检查中...",
     "Child": "子节点",
+    "Choose %{addToHome}, then Add.": "选择%{addToHome}，然后点击“添加”。",
+    "Choose %{install} or %{addToHome}.": "选择%{install}或%{addToHome}。",
     "Choose file": "选择文件",
+    "Click to delete the %{n} selected point": [
+      "点击删除选中的%{n}个点"
+    ],
     "Close": {
       "$$noContext": "关闭",
       "Map controls": "关闭"
@@ -205,7 +328,7 @@
     "Created on": "创建于",
     "Creation?": "创作？",
     "Current map view is not covered by YETI. Only french mountains are as of now (determined by a dashed stroke).": "YETI不涵盖当前地图视图。目前只有法国山脉（由虚线确定）。",
-    "Current map view is too large. Please zoom to level": "当前地图视图太大，请放大到层级",
+    "Current map view is too large. Please zoom to level %{zoom}.": "当前地图视图太大，请放大到层级%{zoom}。",
     "Current password": "当前密码",
     "Danger level": "危险等级",
     "Danger level from the avalanche bulletin applies to all orientations. The compass rose distinguishes the most critical sectors presenting an increased risk.": "雪崩公告中的危险等级适用于所有朝向。罗盘区分了风险增加的最关键区域。",
@@ -218,6 +341,7 @@
     "Danger:": "危险:",
     "Data like orientation, rock type, route type (such as return trip or loop) and route configuration type (such as ridge or gully).": "朝向、岩石类型、路线类型(如原路返回或环线)以及线路地形类型(如山脊或冲沟)",
     "Day": "日期",
+    "Deletable until %{date}": "%{date}前可删除",
     "Delete": {
       "$$noContext": "删除",
       "yeti": "删除"
@@ -228,6 +352,10 @@
     "Delete route": "删除路线",
     "Delete this document": "删除文档",
     "Delete this locale": "删除此语言版本",
+    "Deleted by %{user}, %{date}": "%{user} 已于%{date}删除",
+    "Deleted with %{document} by %{user}, %{date}": "%{user} 已于%{date}随%{document}一起删除",
+    "Deleted with %{document}, %{date}": "已于%{date}随%{document}一起删除",
+    "Deleted, %{date}": "已于%{date}删除",
     "Deny all": "拒绝所有",
     "Describe access": "描述接近路线",
     "Describe access period": "描述进入时间段",
@@ -264,6 +392,7 @@
     "Do you really want to leave? you have unsaved changes!": "你确定要离开吗？你有未保存的修改！",
     "Document quality": "文档质量",
     "Donate": "捐赠",
+    "Done on %{date}": "已于%{date}完成",
     "Download outings": "下载出行记录",
     "Draw": {
       "$$noContext": "绘制",
@@ -293,6 +422,9 @@
     "Elevation": "海拔",
     "Elevation (m)": "海拔(m)",
     "Elevation profile": "高程剖面图",
+    "Elevations corrected with the terrain model: %{n} point replaced, offset removed: %{offset} m": [
+      "已使用地形模型校正海拔：替换了%{n}个点，移除偏移量：%{offset} m"
+    ],
     "Email": "邮箱",
     "Enable drawing and editing features on map": "在地图上启用绘图和编辑功能",
     "Ended by confusing suffix": {
@@ -329,6 +461,7 @@
     "Forgot password?": "忘记密码？",
     "Forum": "论坛",
     "Forum username": "论坛用户名",
+    "From %{start} to %{end}": "从%{start}到%{end}",
     "From danger 3, consider the slopes which dominate the route": "从危险等级3开始，考虑路线的主要坡道",
     "From the interface": "从界面",
     "Full bulletin": "完整公告",
@@ -364,6 +497,7 @@
     "How is my testimony used ? How / why is it useful ?": "我的反馈是怎样被使用的？为什么它是有用的？",
     "I choose to cancel the outing": "我选择取消出行",
     "I contribute": "我贡献",
+    "I have read and agree to the %{terms}.": "我已阅读并同意%{terms}。",
     "I must not use slopes > 30°": "我不得使用大于30度的坡",
     "I must not use slopes > 35°": "我不得使用大于35度的坡",
     "I must not use slopes > 40°": "我不得使用大于40度的坡",
@@ -386,6 +520,7 @@
     "Ice and dry climbing gear": "攀冰和干攀装备",
     "If the route does not exists in our base, you can create it.": "如果不存在该路线，您可以创建它。",
     "If you can't see this email, please check your spam folder.": "如果您看不到这封电子邮件，请检查您的垃圾邮件文件夹。",
+    "If you see any improvements or missing lines, you can provide feedback via the links provided in %{message}.": "如果你发现可改进之处或缺失的线路，可以通过%{message}中提供的链接进行反馈。",
     "Ignore year": "忽略年份",
     "Image could not be processed": "无法处理图片",
     "Image count": "图片计数",
@@ -425,6 +560,7 @@
     "Legend": "图例",
     "Let's make our feedbacks valuable": "让我们的反馈更有价值",
     "Let's preserve our playground! I create an account on Outdoorvision to share my GPS tracks for the preservation and design of my practice sites in France.": "让我们保护我们的乐园！我在 Outdoorvision 上创建一个帐户，以分享我的 GPS 轨迹，以保护和设计在法国的活动场地。",
+    "Library: %{articles} and %{books}": "资料库：%{articles}和%{books}",
     "Licenses": "许可协议",
     "Lines chunks": "线条块",
     "Links": "链接",
@@ -451,7 +587,11 @@
     "Map, guidebook, known route, planning for a plan B, (re) evaluation of route during trip?": "地图、路书、已知路线、备用计划、出行中的再评估",
     "Masked": "被屏蔽",
     "Massifs could not be loaded": "无法加载山区",
+    "Merge %{n} copy into #%{id}": [
+      "将%{n}个副本合并到 #%{id}"
+    ],
     "Merge documents": "合并文档",
+    "Merge into #%{id}": "合并到 #%{id}",
     "Merge with other document": "和其他文档合并",
     "Merging a source document with a target document transfers all associations of the source document to the target document, and sets up a redirection from the source to the target document.": "合并源文档与目标文档，将会把源文档所有相关资料转移到目标文档，并建立一个从源文档到目标文档的重定向。",
     "Methods": "方法",
@@ -511,6 +651,7 @@
     },
     "NoDerivatives — If you remix, transform, or build upon the material, you may not distribute the modified material.": "禁止演绎 - 如果您在材料上进行重新组合，转换或构建，则不能分发修改后的材料。",
     "NonCommercial — You may not use the material for commercial purposes.": "非商业用途——您不得将其用于商业目的。",
+    "Not before %{date}": "不早于%{date}",
     "Not simplified yet": "还未简化",
     "Note that comments have to be transferred manually in Discourse before merging.": "请注意，合并评论之前，请将它们在Discourse里手动转移。",
     "Number of documents": "文档数量",
@@ -528,6 +669,10 @@
     "Oups! something went wrong...": "哎呀！出现错误...",
     "Our website uses cookies provided by ourselves and third parties. Some cookies are necessary for the website, while you can adjust others at any time, in particular those that allow us to understand the performance of our website and to tailor the advertising you see. You can accept or reject all, or": "我们的网站使用我们自己和第三方提供的 cookie。 有些 cookie 是网站所必需的，而您可以随时调整其他 cookie，尤其是那些能让我们了解网站性能和为您定制所见广告的 cookie。 你可以接受或拒绝所有，或",
     "Outings statistics": "出行统计",
+    "Outings with a GPS track and images: %{scanned} / %{total}": "有GPS航迹和图片的出行记录：%{scanned} / %{total}",
+    "Pack saved offline, in Favourites: the route and its waypoints (%{n} document).": [
+      "资料包已离线保存到收藏夹：路线及其路点（%{n}个文档）。"
+    ],
     "Page not found": "页面未找到",
     "Panorama": {
       "Map controls": "全景"
@@ -578,6 +723,7 @@
     "Preview": "预览",
     "Print": "打印",
     "Print a selection of documents": "打印一系列文件",
+    "Printed on %{date}": "打印于%{date}",
     "Printing": "打印中",
     "Prix Spécial du Jury": {
       "Sophie picture context": "评审团特别奖"
@@ -591,6 +737,7 @@
     "Prix du public": {
       "Sophie picture context": "公众奖"
     },
+    "Processed from %{date}": "自%{date}起处理",
     "Professional Reduction Method": "专业风险降低方法",
     "Progress": {
       "Map controls": "进度"
@@ -607,6 +754,7 @@
     "Recent changes": "近期修改",
     "Recenter on your current position": "调整地图中心到你现在的位置",
     "Recenter on...": "调整地图中心到...",
+    "Recorded by your activity tracker on %{date}": "由你的活动追踪器于%{date}记录",
     "Refresh": "刷新",
     "Register": "注册",
     "Remove": "移除",
@@ -668,6 +816,7 @@
     "Small group = 2 to 4 people": "小团队 = 2至4个人",
     "Small group with load shedding distance": "具有降低雪层负载的间隔的小团队",
     "Small group without distance": "没有间隔的小团队",
+    "Snow cover from %{north} m (north), %{south} m (south)": "积雪覆盖：北坡%{north} m起，南坡%{south} m起",
     "Soft mobility outing": "软交通出行",
     "Sophie Picture Contest": "Sophie 摄影比赛",
     "Sort by": "排序方式",
@@ -679,6 +828,7 @@
     "Statistical cookies": "统计 Cookies",
     "Statistics": "统计",
     "Stay careful while skiing": "滑雪时小心",
+    "Step %{n}": "第%{n}步",
     "Stop following this contributor": "停止关注此贡献者",
     "Subcription revokal failed": "取消订阅失败",
     "Subcription revoked": "订阅已取消",
@@ -689,9 +839,17 @@
     "SwissTopo Slopes": {
       "Map slopes layer": "Switzerland (SwissTopo)"
     },
+    "Tap %{share} (at the bottom of Safari, or next to the address).": "点击%{share}（位于 Safari 底部或地址栏旁边）。",
+    "Tap the menu %{menu} of the browser.": "点击浏览器的菜单%{menu}。",
     "Target:": "目标：",
     "Terrain": "地形",
     "Thanks to the statistical cookies provided by ourselves and other companies, we can evaluate the visit on our website and know the sources of traffic. Data we obtain help us understand what visitors like and improve our website. If you reject them, we cannot improve your experience.": "由于我们自己和其他公司提供的统计 cookie，我们可以评估对我们网站的访问并了解流量来源。我们获得的数据有助于我们了解访问者的喜好并改进我们的网站。 如果您拒绝它们，我们将无法改善您的体验。",
+    "The %{n} image deleted with it is restored too.": [
+      "随之删除的%{n}张图片也已恢复。"
+    ],
+    "The %{n} merge into it before is listed again.": [
+      "此前合并入它的%{n}项合并已重新列出。"
+    ],
     "The MRD method (beginner) is allowed when danger is 3 maximum. Choose another method: MRE or MRP.": "当危险等级最大为3时，允许使用MRD方法（初学者）。选择另一种方法：MRE或MRP。",
     "The Sophie Picture Contests": "Sophie 摄影比赛",
     "The hazard potential is calculated from the danger level of the avalanche bulletin. It can be fine-tuned by selecting a potential within the danger level’s corresponding range. For example: the avalanche bulletin evokes a danger 3 just after a period in danger 4. We can then indicate a hazard potential of 12 instead of 8.": "潜在危险是根据雪崩公告的危险等级计算出来的。可以通过选择危险等级对应范围内的危险高低进行微调。例如：雪崩公告在危险等级4后立即变为危险等级3。然后我们可以表明潜在危险为12而不是8。",
@@ -712,12 +870,14 @@
     "This field must be a valid ISBN.": {
       "API message": "该字段必须是一个有效的ISBN号"
     },
-    "This is an archived version of this page, as of": "这是此页面的存档版本，截至",
+    "This is a preview. Geometry is not simplified yet. Map interactions and export are disabled.": "这是预览。几何图形尚未简化。地图交互和导出已禁用。",
+    "This is an archived version of this page, as of %{date}": "这是此页面的存档版本，截至%{date}",
     "This is the first version": "这是第一个版本",
     "This is the last version": "这是最后一个版本",
     "This is where you may describe the route extensively, maybe starting with a brief summary and then developing the description (including approach, descent, etc.). Don't forget to mention the route history if you know it.": "在这里，您可以全面地描述路线，可以从一个简要概述开始，然后详细描述（包括接近，下降等）。如果你知道的话，别忘了提及路线历史。",
     "This picture depicts a book cover. It is the property of its editor and/or author. It is presented here only for illustration purposes.": "这张图片描绘了一个书的封面。它是其编辑者和/或作者的财产。此处仅用于说明目的。",
     "This profile is only available to authenticated users.": "此个人资料仅对已验证的用户可见。",
+    "This route guide has an estimated theoretical duration of %{duration}.": "此路线指南的预计理论时长为%{duration}。",
     "This tool estimates the technical difficulty of a ski route (ski rating).": "该工具可估算滑雪路线的技术难度（滑雪定级）。",
     "This version has been masked.": "这个版本被屏蔽了。",
     "Time": "时间",
@@ -743,6 +903,7 @@
     "Tracking devices": "追踪设备",
     "Transport & road or PT access": "交通节点",
     "Tribute to the departed contributors": "缅怀已故的贡献者",
+    "Try again later or %{contact}.": "请稍后重试或%{contact}。",
     "Types and styles": "类型和风格",
     "Types of belay and protection used, verifications between climbers, snowpack stability tests, testing of avalanche transceivers, etc.": "所使用的保护方式和保护点类型，登山者之间的互相检查，雪堆稳定性测试，雪崩收发器测试等。",
     "URL": "网址",
@@ -751,8 +912,10 @@
     "Unformatted text": "未格式化的文字",
     "Unordered list": "无序列表",
     "Unprotect document": "取消保护文件",
+    "Unsaved changes from your last edit were kept on this device on %{date}.": "你上次编辑中未保存的修改已于%{date}保存在此设备上。",
     "Upload a GPS track": "上传GPS航迹",
     "Upload a new version": "上传一个新版本",
+    "Uploaded within %{span}": "在%{span}内上传",
     "User avatar": "用户头像",
     "Username": "用户名",
     "Username cannot be empty or whitespaces": {
@@ -779,8 +942,12 @@
     "Wet snow: orientation not taken into account": "湿雪：未考虑朝向",
     "Why did you choose this outing? When did you decide to engage. What influenced your decision (holiday time, long journey, hotel/hut bookings, time spent already in preparation, limited possibilities, etc.)?": "您为什么选择这次出行？您何时决定要去。是什么影响了您的决定（假期，长途旅行，酒店/登山小屋预订，准备工作所花费的时间，有限的可能性等）？",
     "Wide and constant": "宽敞且角度不变的雪坡",
-    "With the": "使用",
+    "With the %{method} (MRD), you do not have to enter any parameters other than the danger level given by the avalanche bulletin.": "使用%{method}（MRD），除雪崩公告给出的危险等级外，无需输入任何其他参数。",
+    "With the %{method} (MRE), you can enter the sectors of the compass rose that are reported as critical in the avalanche bulletin.": "使用%{method}（MRE），你可以输入雪崩公告中报告为危险的罗盘方位扇区。",
+    "With the %{method} (MRP), you can refine the hazard potential, set group size and any precautionary measures being considered.": "使用%{method}（MRP），你可以细化潜在危险，设置团队人数以及考虑采取的预防措施。",
     "Without c2c account": "没有c2c账号",
+    "Written by %{user}": "作者：%{user}",
+    "Written by %{user}, %{date}": "作者：%{user}，%{date}",
     "You are trying to compare versions of a document of which at least one version is masked.": "您正在尝试比较的文档至少有一个版本被屏蔽。",
     "You are trying to view a masked version of a document.": "您正在尝试查看文档的屏蔽版本。",
     "You are using a custom sort": "你正在使用自定义排序",
@@ -798,7 +965,7 @@
       "Map controls": "缩小"
     },
     "Zoomed: click to go back to the whole view": "已放大：点击返回完整视图",
-    "a new point on an existing line": "已有线上的新点",
+    "above %{elevation}": "%{elevation}以上",
     "access": {
       "$$noContext": "交通节点",
       "waypoint_types": "交通节点"
@@ -840,7 +1007,6 @@
     "admin_limits": {
       "area_types": "行政边界"
     },
-    "after:": "之后：",
     "age": "年龄",
     "aid_rating": "器械攀登定级",
     "alpine_climbing": {
@@ -861,6 +1027,9 @@
     "amateur": {
       "user_categories": "业余爱好者"
     },
+    "and %{n} other": [
+      "以及其他%{n}个"
+    ],
     "anonymous": "匿名",
     "area": "地区",
     "area_type": "地区类型",
@@ -922,6 +1091,7 @@
     "base_camp": {
       "waypoint_types": "大本营"
     },
+    "below %{elevation}": "%{elevation}以下",
     "best_periods": "最佳周期",
     "biography": {
       "book_types": "传记"
@@ -1034,6 +1204,7 @@
       "rock_types": "砾岩"
     },
     "contact": "联系",
+    "contact us": "联系我们",
     "contributor": "贡献者",
     "copyright": {
       "image_types": "版权"
@@ -1066,7 +1237,6 @@
     "crowded": {
       "frequentation_types": "拥挤"
     },
-    "current zoom:": "当前缩放:",
     "custodianship": "木屋管理",
     "danger_sign": {
       "avalanche_signs": "危险信号"
@@ -1169,6 +1339,7 @@
     "face": {
       "route_configuration_types": "岩面"
     },
+    "failed: %{n}": "失败：%{n}",
     "farm_sale": {
       "product_types": "农场买卖"
     },
@@ -1256,28 +1427,6 @@
     },
     "ground_types": "地面类型",
     "group_management": "分组管理",
-    "has added images to area": "给该地区添加了图片",
-    "has added images to article": "给该文章添加了图片",
-    "has added images to book": "给该书籍添加了图片",
-    "has added images to outing": "给该出现记录添加了图片",
-    "has added images to route": "给该路线添加了图片",
-    "has added images to waypoint": "给该路点添加了图片",
-    "has added images to xreport": "给事故报告添加了图片",
-    "has created a new article": "创建了新文章",
-    "has created a new book": "创建了新书籍",
-    "has created a new image": "创建了新图片",
-    "has created a new outing": "创建了新出行记录",
-    "has created a new route": "创建了新路线",
-    "has created a new waypoint": "创建了新路点",
-    "has created a new xreport": "创建了新事故报告",
-    "has updated the area": "更新了该地区",
-    "has updated the article": "更新了该文章",
-    "has updated the book": "更新了该书籍",
-    "has updated the image": "更新了该图片",
-    "has updated the outing": "更新了该出行记录",
-    "has updated the route": "更新了该路线",
-    "has updated the waypoint": "更新了该路点",
-    "has updated the xreport": "更新了该事故报告",
     "heading text": "标题文字",
     "heating_unstaffed": "无看守时是否供暖",
     "height": "高度",
@@ -1331,7 +1480,6 @@
     "impossible": {
       "glacier_ratings": "不可能通过"
     },
-    "in the": "到",
     "including dominant slopes": "包括主要坡道",
     "increase_impact": "加重事件后果的因素",
     "injury_without_fall": {
@@ -1367,7 +1515,6 @@
     },
     "lang": "语言",
     "langs": "语言",
-    "last point with the Backspace key": "最后一点用退格键",
     "length": "长度",
     "length_total": "行程总长",
     "level_1": {
@@ -1475,7 +1622,6 @@
     "nearby service": {
       "public_transportation_ratings": "只在附近服务"
     },
-    "new lines chunks": "新的线条块",
     "next difference": "下一个版本差异",
     "next version": "下一个版本",
     "nivology": {
@@ -1504,17 +1650,14 @@
     "non_autonomous": {
       "autonomies": "不能自主"
     },
+    "nothing to locate: %{n}": "无需定位：%{n}",
     "novel": {
       "book_types": "小说"
     },
     "numbers": "特征",
-    "of": {
-      "1-30 of 200 results": "于"
-    },
     "often": {
       "snow_clearance_ratings": "经常"
     },
-    "on": "在",
     "open": {
       "lift_status": "开放"
     },
@@ -1526,7 +1669,6 @@
     },
     "opening_hours": "开放时间",
     "opening_periods": "开放周期",
-    "or try the following pages:": "或者尝试以下页面",
     "orientations": "朝向",
     "other": {
       "event_activities": "其他",
@@ -1602,7 +1744,6 @@
       "API message": "发生意外错误，请提供反馈至dev@camptocamp.org"
     },
     "points": "点",
-    "points by moving them": "点通过移动",
     "polar": "Polar",
     "poor": {
       "condition_ratings": "差",
@@ -1885,15 +2026,14 @@
       "weather_station_types": "温度"
     },
     "text to display": "显示的文字",
-    "this is a preview. Geometry is not simplified yet. Map interactions and export are disabled.": "这是预览。几何还没有简化。地图交互和导出被禁用。",
+    "this message": "此消息",
+    "through #%{id}": "通过 #%{id}",
     "time_management": "时间管理",
     "timing": "时间节点",
     "title": "标题",
     "to": {
-      "$$noContext": "到",
       "period": "到"
     },
-    "to start or load a new one": "开始或加载一个新的",
     "topo": {
       "book_types": "路书",
       "image_categories": "路书"
@@ -1977,7 +2117,6 @@
     "wind_speed": {
       "weather_station_types": "风速"
     },
-    "with Alt + clic": "使用 Alt + 点击",
     "write a summary": "写总结",
     "write your comments": "写下你的评论",
     "xreport": "事故报告",

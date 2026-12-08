@@ -1,7 +1,149 @@
 {
   "eu": {
+    "%{action} a new point on an existing line": "%{action}: puntu berri bat lehendik dagoen lerro batean",
+    "%{action} last point with the Backspace key": "%{action}: azken puntua, Backspace teklarekin",
+    "%{action} new lines chunks": "%{action}: lerro zati berriak",
+    "%{action} points by moving them": "%{action}: puntuak, mugituz",
+    "%{action} to start or load a new one": "%{action}: berri bat hasteko edo kargatzeko",
+    "%{action} with Alt + click": "%{action}: Alt + klik",
+    "%{action} with Ctrl + click": "%{action}: Ctrl + klik",
+    "%{association} is a non profit organization, where volunteers manage the camptocamp.org website": "%{association} irabazi asmorik gabeko erakundea da, eta bertan boluntarioek kudeatzen dute camptocamp.org webgunea",
     "%{contests} are in memory of %{sophie}, who represents both all the friends who have died in the mountains (see also %{tribute}) and all those who keep Camptocamp alive.": "%{contests} %{sophie}-ren oroimenez egiten dira; mendian galdutako lagun guztiak (ikus baita ere %{tribute}) eta Camptocamp bizirik mantentzen duten guztiak ordezkatzen ditu.",
+    "%{first}-%{last} of %{total}": {
+      "1-30 of 200 results": "%{first}-%{last} / %{total}"
+    },
+    "%{n} copy": [
+      "%{n} kopia",
+      "%{n} kopia"
+    ],
+    "%{n} day": [
+      "%{n} egun",
+      "%{n} egun"
+    ],
+    "%{n} day left to restore it": [
+      "%{n} egun geratzen da berreskuratzeko",
+      "%{n} egun geratzen dira berreskuratzeko"
+    ],
+    "%{n} day left to undo it": [
+      "%{n} egun geratzen da desegiteko",
+      "%{n} egun geratzen dira desegiteko"
+    ],
+    "%{n} document deleted": [
+      "%{n} dokumentu ezabatuta",
+      "%{n} dokumentu ezabatuta"
+    ],
+    "%{n} document to change": [
+      "%{n} dokumentu aldatzeko",
+      "%{n} dokumentu aldatzeko"
+    ],
+    "%{n} failure since %{date}": [
+      "%{n} hutsegite (lehena: %{date})",
+      "%{n} hutsegite (lehena: %{date})"
+    ],
+    "%{n} file no longer on this device": [
+      "%{n} fitxategi ez dago jada gailu honetan",
+      "%{n} fitxategi ez daude jada gailu honetan"
+    ],
+    "%{n} image": [
+      "%{n} irudi",
+      "%{n} irudi"
+    ],
+    "%{n} image deleted with it": [
+      "%{n} irudi berarekin batera ezabatuta",
+      "%{n} irudi berarekin batera ezabatuta"
+    ],
+    "%{n} image kept, linked to no document any more": [
+      "%{n} irudi gordeko da, inongo dokumenturi lotu gabe",
+      "%{n} irudi gordeko dira, inongo dokumenturi lotu gabe"
+    ],
+    "%{n} image located on the GPS track of the outing": [
+      "%{n} irudi irteeraren GPS arrastoan kokatuta",
+      "%{n} irudi irteeraren GPS arrastoan kokatuta"
+    ],
+    "%{n} item left with the other document, changed since the merge.": [
+      "%{n} elementu beste dokumentuarekin utzi da, bateratzetik aldatu baita.",
+      "%{n} elementu beste dokumentuarekin utzi dira, bateratzetik aldatu baitira."
+    ],
+    "%{n} link not restored, its other document was deleted since.": [
+      "%{n} lotura ez da berreskuratu, haren beste dokumentua geroztik ezabatu baita.",
+      "%{n} lotura ez dira berreskuratu, haien beste dokumentuak geroztik ezabatu baitira."
+    ],
+    "%{n} meter": [
+      "%{n} metro",
+      "%{n} metro"
+    ],
+    "%{n} offline topo to check.": [
+      "Lineaz kanpoko %{n} krokis egiaztatu behar da.",
+      "Lineaz kanpoko %{n} krokis egiaztatu behar dira."
+    ],
+    "%{n} outing draft on this device.": [
+      "%{n} irteera-zirriborro gailu honetan.",
+      "%{n} irteera-zirriborro gailu honetan."
+    ],
+    "%{n} outing published": [
+      "%{n} irteera argitaratuta",
+      "%{n} irteera argitaratuta"
+    ],
+    "%{n} outing without location": [
+      "%{n} irteera kokapenik gabe",
+      "%{n} irteera kokapenik gabe"
+    ],
+    "%{n} personal image of its author also deleted": [
+      "Egilearen %{n} irudi pertsonal ere ezabatuko da",
+      "Egilearen %{n} irudi pertsonal ere ezabatuko dira"
+    ],
+    "%{n} point": [
+      "%{n} puntu",
+      "%{n} puntu"
+    ],
+    "%{n} route added to your outing": [
+      "%{n} ibilbide zure irteerari gehituta",
+      "%{n} ibilbide zure irteerari gehituta"
+    ],
+    "%{previous} or try the following pages:": "%{previous}, edo saiatu orri hauekin:",
+    "%{report} in the %{serac}, where incidents and accidents are shared so that everyone can learn from them.": "%{report}. Gorabeherak eta istripuak hemen partekatzen dira, denek haietatik ikas dezaten: %{serac}.",
+    "%{report} on %{site}, an association dedicated to improving and sharing knowledge about avalanches.": "%{report}: %{site}, elur-jausiei buruzko ezagutza hobetu eta partekatzeko elkartea.",
+    "%{size} offline on this device": "%{size} lineaz kanpo gailu honetan",
+    "%{start} to %{end}": {
+      "period": "%{start} – %{end}"
+    },
+    "%{user} has added images to the area": "%{user} erabiltzaileak irudiak gehitu ditu eskualde honetan",
+    "%{user} has added images to the article": "%{user} erabiltzaileak irudiak gehitu ditu artikulu honetan",
+    "%{user} has added images to the book": "%{user} erabiltzaileak irudiak gehitu ditu liburu honetan",
+    "%{user} has added images to the outing": "%{user} erabiltzaileak irudiak gehitu ditu irteera honetan",
+    "%{user} has added images to the route": "%{user} erabiltzaileak irudiak gehitu ditu ibilbide honetan",
+    "%{user} has added images to the waypoint": "%{user} erabiltzaileak irudiak gehitu ditu waypoint honetan",
+    "%{user} has added images to the xreport": "%{user} erabiltzaileak irudiak gehitu ditu istripu-txosten honetan",
+    "%{user} has created a new article": "%{user} erabiltzaileak artikulu berri bat sortu du",
+    "%{user} has created a new book": "%{user} erabiltzaileak liburu berri bat sortu du",
+    "%{user} has created a new image": "%{user} erabiltzaileak irudi berri bat sortu du",
+    "%{user} has created a new outing": "%{user} erabiltzaileak irteera berri bat sortu du",
+    "%{user} has created a new route": "%{user} erabiltzaileak ibilbide berri bat sortu du",
+    "%{user} has created a new waypoint": "%{user} erabiltzaileak waypoint berri bat sortu du",
+    "%{user} has created a new xreport": "%{user} erabiltzaileak istripu-txosten berri bat sortu du",
+    "%{user} has updated the area": "%{user} erabiltzaileak eskualdea eguneratu du",
+    "%{user} has updated the article": "%{user} erabiltzaileak artikulua eguneratu du",
+    "%{user} has updated the book": "%{user} erabiltzaileak liburua eguneratu du",
+    "%{user} has updated the image": "%{user} erabiltzaileak irudia eguneratu du",
+    "%{user} has updated the outing": "%{user} erabiltzaileak irteera eguneratu du",
+    "%{user} has updated the route": "%{user} erabiltzaileak ibilbidea eguneratu du",
+    "%{user} has updated the waypoint": "%{user} erabiltzaileak waypointa eguneratu du",
+    "%{user} has updated the xreport": "%{user} erabiltzaileak istripu-txostena eguneratu du",
+    "(%{n} missing field)": [
+      "(%{n} eremu falta da)",
+      "(%{n} eremu falta dira)"
+    ],
+    "(after: %{n} point)": [
+      "(ondoren: %{n} puntu)",
+      "(ondoren: %{n} puntu)"
+    ],
+    "(frees %{size})": "(askatutako lekua: %{size})",
+    "/ %{n} route": [
+      "/ %{n} ibilbide",
+      "/ %{n} ibilbide"
+    ],
     "10 meters minimum while ascending": "Gutxienez 10 metro goraka",
+    "10+ days": "10+ egun",
     "Above the point": "Puntuaren gainetik",
     "Accident database": "Istripu datu-basea",
     "Action": {
@@ -16,15 +158,27 @@
     "Activity feed": "aktibitate jarioa",
     "Add here maps not automatically referenced": "Automatikoki kargatu ez diren mapak hemen gehitu",
     "Add images": "Irudia gehitu",
+    "Area too large (current zoom: %{zoom}, needed: %{minimum})": "Eremu handiegia (uneko zooma: %{zoom}, beharrezkoa: %{minimum})",
+    "Asked by the user on %{date}": "Erabiltzaileak eskatua: %{date}",
     "Associated outings": "Lotutako irteerak",
     "Associated routes": "Lotutako ibilbideak",
     "Association": "Camptocamp Elkartea",
     "Attribution — You must give appropriate credit, provide a link to the license, and indicate if changes were made.": "Atribuzioa — Lanaren egilea zein den esan, lizentziara bideratzen duen lotura bat eman eta aldaketarik egin den esan behar da",
     "Author": "Egilea",
+    "Be careful:": "Kontuz:",
     "Camptocamp.org aims to facilitate information sharing between mountain addicts and contribute to the safety of mountain activities.": "Camptocamp.org elkartearen helburuak mendiko kirolarien artean informazioa banatzea eta mendiko aktibitateen ziurtasuna hobetzen parte hartzea da. ",
     "Cancel": "Ezeztatu",
+    "Cancelled by %{user}, %{date}": "Bertan behera utzia: %{user}, %{date}",
     "Change account parameters": "Kontuaren xehetasunak aldatu",
     "Change password": "Pasahitza aldatu",
+    "Checked %{ago}": "Egiaztatua: %{ago}",
+    "Checked by hand on %{date}": "Eskuz egiaztatua: %{date}",
+    "Choose %{addToHome}, then Add.": "Aukeratu %{addToHome}, eta gero Gehitu.",
+    "Choose %{install} or %{addToHome}.": "Aukeratu %{install} edo %{addToHome}.",
+    "Click to delete the %{n} selected point": [
+      "Egin klik hautatutako %{n} puntua ezabatzeko",
+      "Egin klik hautatutako %{n} puntuak ezabatzeko"
+    ],
     "Close": {
       "$$noContext": "Itxi",
       "Map controls": "Itxi"
@@ -37,9 +191,15 @@
       "Sophie picture context": "Gogokoena"
     },
     "Created on": "Sortze data",
+    "Current map view is too large. Please zoom to level %{zoom}.": "Uneko mapa-ikuspegia handiegia da. Handiagotu zoom-maila honetara arte: %{zoom}.",
     "Current password": "Oraingo pasahitza",
     "Date": "Data",
     "Day": "Eguna",
+    "Deletable until %{date}": "Ezabatzeko epea: %{date}",
+    "Deleted by %{user}, %{date}": "%{user} erabiltzaileak ezabatua, %{date}",
+    "Deleted with %{document} by %{user}, %{date}": "%{document} dokumentuarekin batera ezabatua, %{user} erabiltzaileak, %{date}",
+    "Deleted with %{document}, %{date}": "%{document} dokumentuarekin batera ezabatua, %{date}",
+    "Deleted, %{date}": "Ezabatua, %{date}",
     "Describe access": "Abiagunea deskribatu",
     "Describe access period": "Sarbidearen denboraldia zehaztu",
     "Describe here the gear needed for this route": "Ohizko ekipamenduaz gain hartu behar den material espezifikoa. Aipatu behar ez den ekipamenduaren adibibe batzu: ARVA, pala, sonda, pioleta etabar.",
@@ -50,12 +210,17 @@
     "Direction": "Norabidea",
     "Distance": "Distantzia",
     "Distance (km)": "Distantzia (km)",
+    "Done on %{date}": "Eginda: %{date}",
     "Drop images here or click to upload": "Irudia jaregin edo klikatu aukera egiteko",
     "Easy snow ice mixed gear": "Alpinismo de nieve, hielo y mixto de F a PD+",
     "Edit": {
       "$$noContext": "Aldatu",
       "yeti": "Aldatu"
     },
+    "Elevations corrected with the terrain model: %{n} point replaced, offset removed: %{offset} m": [
+      "Altitudeak lursail-ereduarekin zuzenduta: %{n} puntu ordezkatu da, desplazamendua kenduta: %{offset} m",
+      "Altitudeak lursail-ereduarekin zuzenduta: %{n} puntu ordezkatu dira, desplazamendua kenduta: %{offset} m"
+    ],
     "Email": "email helbidea",
     "Faune / Flore": {
       "Sophie picture context": "Fauna / Flora"
@@ -70,6 +235,7 @@
     "Forgot password?": "Pasahitza ahaztu al duzu ?",
     "Forum": "Foroa",
     "Forum username": "Goitizena",
+    "From %{start} to %{end}": "%{start} – %{end}",
     "Fullname": "Izena",
     "General": "Orokorra",
     "Go to the previous page": "Aurreko orrira itzuli",
@@ -79,7 +245,9 @@
       "yeti": "Bertsioak"
     },
     "Home": "Sarrera orria",
+    "I have read and agree to the %{terms}.": "%{terms} irakurri ditut eta onartzen ditut.",
     "Ice and dry climbing gear": "Escalada en hielo y dry-tooling",
+    "If you see any improvements or missing lines, you can provide feedback via the links provided in %{message}.": "Hobekuntzarik edo falta diren lerrorik ikusten baduzu, iritzia eman dezakezu esteka hauen bidez: %{message}.",
     "Image": "Irudia",
     "Images": "Irudiak",
     "In progress": "Abian",
@@ -89,10 +257,16 @@
     },
     "Last outings": "Azken irteerak",
     "Latitude": "Latitudea",
+    "Library: %{articles} and %{books}": "Liburutegia: %{articles} eta %{books}",
     "List of versions for language:": "Hizkuntzaren araberako bertsio zerrenda",
     "Login": "Konektatu",
     "Logout": "Deskonektatu",
     "Make profile page public": "Profilaren orria publikoa egin",
+    "Merge %{n} copy into #%{id}": [
+      "Bateratu %{n} kopia #%{id} irudian",
+      "Bateratu %{n} kopia #%{id} irudian"
+    ],
+    "Merge into #%{id}": "Bateratu #%{id} irudian",
     "Mobilité douce": {
       "Sophie picture context": "Mugikortasun leuna"
     },
@@ -107,8 +281,14 @@
     "No sun": "Eguzkirik ez",
     "NoDerivatives — If you remix, transform, or build upon the material, you may not distribute the modified material.": "Aldaketarik ez — Aldaketa edo konposiziorik egin ezkero ez duzu banatzeko eskubiderik",
     "NonCommercial — You may not use the material for commercial purposes.": "Erabilera komertzialik ez — Ez duzu lan honen erabilera komertzialik egiteko eskubiderik.",
+    "Not before %{date}": "Ez data hau baino lehen: %{date}",
     "Numbers": "Datuak",
     "Outings": "Irteerak",
+    "Outings with a GPS track and images: %{scanned} / %{total}": "GPS arrastoa eta irudiak dituzten irteerak: %{scanned} / %{total}",
+    "Pack saved offline, in Favourites: the route and its waypoints (%{n} document).": [
+      "Paketea lineaz kanpo gordeta, Gogokoetan: ibilbidea eta bere waypointak (%{n} dokumentu).",
+      "Paketea lineaz kanpo gordeta, Gogokoetan: ibilbidea eta bere waypointak (%{n} dokumentu)."
+    ],
     "Page not found": "Orria ez da aurkitu",
     "Pass": "Lepoa",
     "Password": "Pasahitza",
@@ -132,6 +312,7 @@
     },
     "Post the first comment": "Lehen iruzkina eman",
     "Preview": "Aurreikusi",
+    "Printed on %{date}": "Inprimatze data: %{date}",
     "Prix Spécial du Jury": {
       "Sophie picture context": "Epaimahaiaren sari berezia"
     },
@@ -144,11 +325,13 @@
     "Prix du public": {
       "Sophie picture context": "Publikoaren saria"
     },
+    "Processed from %{date}": "Prozesatzeko data: %{date}",
     "Progress": {
       "Map controls": "Aurrerapena"
     },
     "Recenter on your current position": "Zure kokalekuan zentratu",
     "Recenter on...": "Zentratu",
+    "Recorded by your activity tracker on %{date}": "Zure jarduera-jarraitzaileak grabatua: %{date}",
     "Register": "Izena eman",
     "Remember me": "Gogoratu",
     "Replay": {
@@ -170,18 +353,33 @@
     "Show only updates from followed users in the homepage feed": "Orrialde nagusiko web-jarioan, jarraitutako erabiltzaileen eguneratzeak soilik erakutsi",
     "Show results": "Emaitzak ikusi",
     "Skitouring gear": "Esquí y snowboard de montaña, raquetas",
+    "Snow cover from %{north} m (north), %{south} m (south)": "Elur-estaldura %{north} m-tik (iparraldea), %{south} m-tik (hegoaldea)",
     "Speed": {
       "$$noContext": "Abiadura",
       "Map controls": "Abiadura"
     },
+    "Step %{n}": "%{n}. urratsa",
     "Stop following this contributor": "Kolaboratzaile hau ez jarraitu",
     "Summit": "Gaillurra",
+    "Tap %{share} (at the bottom of Safari, or next to the address).": "Sakatu %{share} (Safariren behealdean edo helbidearen ondoan).",
+    "Tap the menu %{menu} of the browser.": "Sakatu nabigatzailearen menua: %{menu}.",
+    "The %{n} image deleted with it is restored too.": [
+      "Berarekin batera ezabatutako %{n} irudia ere berreskuratu da.",
+      "Berarekin batera ezabatutako %{n} irudiak ere berreskuratu dira."
+    ],
+    "The %{n} merge into it before is listed again.": [
+      "Lehenago bertan egindako %{n} bateratzea berriro zerrendatu da.",
+      "Lehenago bertan egindako %{n} bateratzeak berriro zerrendatu dira."
+    ],
     "The Sophie Picture Contests": "Sophie argazki lehiaketak",
     "The names of the summits could not be loaded": "Ezin izan dira gailurren izenak kargatu",
     "The page you are looking for does not exist or is broken.": "Eskatutako orria ez dago",
     "The panorama could not be computed": "Ezin izan da panorama kalkulatu",
+    "This is a preview. Geometry is not simplified yet. Map interactions and export are disabled.": "Aurrebista bat da hau. Geometria ez da oraindik sinplifikatu. Maparekiko interakzioak eta esportazioa desgaituta daude.",
+    "This is an archived version of this page, as of %{date}": "Orri honen artxibatutako bertsio bat da hau, data honetakoa: %{date}",
     "This picture depicts a book cover. It is the property of its editor and/or author. It is presented here only for illustration purposes.": "Irudi honek liburuaren azala erakusten du. Irudia editore edo/eta egileaeren jabetza da.",
     "This profile is only available to authenticated users.": "Profil hau izenpetutako erabiltzaileentzat soilik dago eskuragai",
+    "This route guide has an estimated theoretical duration of %{duration}.": "Ibilbide-gida honen iraupen teoriko estimatua: %{duration}.",
     "Time": "Ordua",
     "Toggle fullscreen": "Pantaila osoa erabili",
     "Topoguide": {
@@ -195,13 +393,21 @@
       "Sophie picture context": "Topogida - publikoaren saria"
     },
     "Tribute to the departed contributors": "Omenaldia galdutako laguntzaileei",
+    "Try again later or %{contact}.": "Saiatu berriro geroago edo %{contact}.",
     "Types and styles": "Mota eta estiloa",
+    "Unsaved changes from your last edit were kept on this device on %{date}.": "Zure azken edizioko gorde gabeko aldaketak gailu honetan gorde ziren (%{date}).",
     "Upload a GPS track": "GPS hurratsa gehitu",
+    "Uploaded within %{span}": "Igotze-tartea: %{span}",
     "Username": "Identifikazioa",
     "View details": "Xehetasunak ikusi",
     "View in other lang": "Beste hizkuntza batean ikusi",
     "Waypoints": "Waypointak",
     "We sent you an email, please click on the link to reset password.": "Laster email bat jasoko duzu. Bertan dagoen loturan klik egin pasahiotza berrasierazteko",
+    "With the %{method} (MRD), you do not have to enter any parameters other than the danger level given by the avalanche bulletin.": "%{method} (MRD) erabilita, ez duzu elur-jausien buletinak emandako arrisku-maila baino beste parametrorik sartu behar.",
+    "With the %{method} (MRE), you can enter the sectors of the compass rose that are reported as critical in the avalanche bulletin.": "%{method} (MRE) erabilita, elur-jausien buletinean kritikotzat jotzen diren iparrorratz-arrosaren sektoreak sar ditzakezu.",
+    "With the %{method} (MRP), you can refine the hazard potential, set group size and any precautionary measures being considered.": "%{method} (MRP) erabilita, arrisku-potentziala doitu, taldearen tamaina ezarri eta aintzat hartzen dituzun neurri prebentiboak zehaztu ditzakezu.",
+    "Written by %{user}": "Egilea: %{user}",
+    "Written by %{user}, %{date}": "Egilea: %{user}, %{date}",
     "Zoom in": {
       "Map controls": "Handiagotu"
     },
@@ -209,6 +415,7 @@
       "Map controls": "Txikiagotu"
     },
     "Zoomed: click to go back to the whole view": "Handiagotuta: egin klik ikuspegi osora itzultzeko",
+    "above %{elevation}": "%{elevation} baino gorago",
     "access": {
       "$$noContext": "abiapuntua",
       "waypoint_types": "abiapuntua"
@@ -238,7 +445,10 @@
     "always_accessible": {
       "custodianship_types": "Beti irekia"
     },
-    "and": "eta",
+    "and %{n} other": [
+      "eta beste %{n}",
+      "eta beste %{n}"
+    ],
     "area": "ESKUALDEA",
     "area_type": "eskualde mota",
     "article": "Artikulua",
@@ -275,6 +485,7 @@
     "base_camp": {
       "waypoint_types": "Oinarrizko kanpamendua"
     },
+    "below %{elevation}": "%{elevation} baino beherago",
     "best_periods": "Denboraldi egokienak",
     "biography": {
       "book_types": "biografia"
@@ -378,6 +589,7 @@
       "rock_types": "konglomeratua"
     },
     "contact": "Kontaktua",
+    "contact us": "jarri gurekin harremanetan",
     "coros": "Coros",
     "corridor": {
       "route_configuration_types": "korridorea"
@@ -489,6 +701,7 @@
     "face": {
       "route_configuration_types": "aurpegia"
     },
+    "failed: %{n}": "hutsegiteak: %{n}",
     "farm_sale": {
       "product_types": "produktu lokalen salme ta zuzena"
     },
@@ -551,25 +764,6 @@
       "product_types": "janari denda"
     },
     "ground_types": "lur mota",
-    "has added images to area": "eskualde hontan irudiak gehitu ditu",
-    "has added images to article": "artikulu honetan irudiak gehitu ditu",
-    "has added images to book": "liburu honetan irudiak gehitu ditu",
-    "has added images to outing": "irteera honetan irudiak gehitu ditu",
-    "has added images to route": "irteera honetan irudiak gehitu ditu",
-    "has added images to waypoint": "waypoint honetan irudiak gehitu ditu",
-    "has created a new article": "artikulu berri bat sortu du",
-    "has created a new book": "liburu berri bat sortu du",
-    "has created a new image": "irudi berri bat sortu du",
-    "has created a new outing": "irteera berri bat sortu du",
-    "has created a new route": "ibilbide berri bat sortu du",
-    "has created a new waypoint": "waypoint berri bat sortu du",
-    "has updated the area": "eskualde hau eguneratu du",
-    "has updated the article": "artikulu bat eguneratu du",
-    "has updated the book": "liburu hau eguneratu du",
-    "has updated the image": "irudi bat eguneratu du",
-    "has updated the outing": "irteera bat eguneratu du",
-    "has updated the route": "ibilbide bat eguneratu du",
-    "has updated the waypoint": "waypoint bat eguneratu du",
     "heating_unstaffed": "gordetako sasoitik kanpora berotua",
     "height": "altitudea",
     "height_diff": "desnibela",
@@ -736,6 +930,7 @@
     "non_applicable": {
       "snow_clearance_ratings": "ezin da aplikatu"
     },
+    "nothing to locate: %{n}": "kokatzeko ezer ez: %{n}",
     "novel": {
       "book_types": "berria"
     },
@@ -754,7 +949,6 @@
     },
     "opening_hours": "ordutegia",
     "opening_periods": "gordetako sasoia",
-    "or try the following pages:": "edo beste orrialde hauek saiatu",
     "orientations": "Norabidea",
     "outing": "irteerak",
     "overcrowded": {
@@ -996,6 +1190,8 @@
     "temperature": {
       "weather_station_types": "tenperatura"
     },
+    "this message": "mezu hau",
+    "through #%{id}": "#%{id} irudiaren bidez",
     "timing": "Iraupena",
     "title": "Titulua",
     "topo": {
