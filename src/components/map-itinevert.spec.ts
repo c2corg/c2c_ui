@@ -165,6 +165,23 @@ describe('BiodivInformation', () => {
       ]);
     });
 
+    it("shows a regulation without a name by its code (Biodiv'Sports in English or Italian)", () => {
+      const wrapper = mountArea({
+        practices: [3],
+        rules: [
+          { code: 'MOTORIZED-AIRCRAFT-REGULATED', name: null },
+          { code: 'HORSE-FORBIDDEN', name: null },
+        ],
+      });
+      expect(wrapper.findAll('.biodiv-aerial-rules li').map((li) => li.text())).toEqual([
+        'Motorized aircraft regulated',
+      ]);
+      expect(wrapper.findAll('details li').map((li) => li.text())).toEqual([
+        'Motorized aircraft regulated',
+        'Horse forbidden',
+      ]);
+    });
+
     it('has no list of regulations without any', () => {
       expect(
         mountArea({ practices: [3] })

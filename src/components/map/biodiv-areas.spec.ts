@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { BIODIV_KINDS, biodivKind, biodivKindOf, isAerialArea, isAerialRule, OTHER_KIND } from './biodiv-areas';
+import {
+  BIODIV_KINDS,
+  biodivKind,
+  biodivKindOf,
+  biodivRuleName,
+  isAerialArea,
+  isAerialRule,
+  OTHER_KIND,
+} from './biodiv-areas';
 
 describe('biodiv-areas', () => {
   it('reads the kind of an area in its name, in French, English or Italian', () => {
@@ -20,6 +28,10 @@ describe('biodiv-areas', () => {
     expect(biodivKind('Grands rapaces du Lubéron')).toBe('birds-of-prey');
     expect(biodivKind('Rapaci rupicoli')).toBe('birds-of-prey');
     expect(biodivKind('Birds of prey - nesting')).toBe('birds-of-prey');
+    // the cliff birds, as Biodiv'Sports names its area 2612 in French, English and Italian
+    expect(biodivKind('Oiseaux rupestres')).toBe('birds-of-prey');
+    expect(biodivKind('Cliff nesting birds')).toBe('birds-of-prey');
+    expect(biodivKind('uccelli di roccia')).toBe('birds-of-prey');
     // an order of protection for birds of prey stays an order of protection
     expect(biodivKind('APPB des rapaces de la falaise')).toBe('biotope-order');
     expect(biodivKind('Chamois')).toBe('mammals');
@@ -47,5 +59,11 @@ describe('biodiv-areas', () => {
     expect(isAerialRule({ code: 'PARAGLIDING-FORBIDDEN', name: '' })).toBe(true);
     expect(isAerialRule({ code: 'NON-MOTORIZED-AIRCRAFT-REGULATED', name: '' })).toBe(true);
     expect(isAerialRule({ code: 'DOGS-FORBIDDEN', name: '' })).toBe(false);
+  });
+
+  it("names a regulation, by its code when Biodiv'Sports has no name for it", () => {
+    expect(biodivRuleName({ code: 'PARAGLIDING-FORBIDDEN', name: 'Parapente interdit' })).toBe('Parapente interdit');
+    expect(biodivRuleName({ code: 'MOTORIZED-AIRCRAFT-REGULATED', name: null })).toBe('Motorized aircraft regulated');
+    expect(biodivRuleName({ code: 'HORSE-FORBIDDEN', name: '' })).toBe('Horse forbidden');
   });
 });

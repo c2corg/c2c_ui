@@ -4,7 +4,8 @@
 // a regulation of an area
 export type BiodivRule = {
   code: string;
-  name: string;
+  // null when Biodiv'Sports has no translation in the language asked (in English or Italian, for some areas)
+  name: string | null;
   pictogram?: string;
   description?: string;
 };
@@ -19,6 +20,16 @@ const AERIAL_RULE = /AIRCRAFT|PARAGLIDING|HANGGLIDER|DRONE/;
 export const isAerialArea = (practices: number[] | undefined) => !!practices?.includes(AERIAL_PRACTICE);
 
 export const isAerialRule = (rule: BiodivRule) => AERIAL_RULE.test(rule.code);
+
+// the name of a regulation, or else its code made readable: "MOTORIZED-AIRCRAFT-REGULATED" gives "Motorized aircraft
+// regulated"
+export function biodivRuleName(rule: BiodivRule): string {
+  if (rule.name) {
+    return rule.name;
+  }
+  const words = rule.code.toLowerCase().replace(/[-_]+/g, ' ').trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
 
 // The kinds of areas, each with its colour on the map and its label (a msgid). Biodiv'Sports has no field for it: the
 // species of an area (species_id) are hundreds of local entries, some of them regulatory areas. So the kind is read in
@@ -60,7 +71,7 @@ export const BIODIV_KINDS = [
     label: 'Birds of prey and cliff birds',
     color: 'rgb(225, 80, 155)',
     pattern:
-      /rapace|rapaci|raptor|bird of prey|birds of prey|aigle|eagle|aquila|gypaete|vulture|gipeto|faucon|falcon|falco|vautour|grifone|grand-duc|gufo|circaete|balbuzard|osprey|corbeau|raven|crave|chough|chouette|owl/,
+      /rapace|rapaci|raptor|bird of prey|birds of prey|rupestre|rupicol|cliff nesting|cliff bird|uccelli di roccia|aigle|eagle|aquila|gypaete|vulture|gipeto|faucon|falcon|falco|vautour|grifone|grand-duc|gufo|circaete|balbuzard|osprey|corbeau|raven|crave|chough|chouette|owl/,
   },
   {
     kind: 'mammals',

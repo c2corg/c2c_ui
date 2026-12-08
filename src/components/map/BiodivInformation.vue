@@ -29,12 +29,12 @@
       <strong v-else v-translate>Concerns flying</strong>
     </p>
     <ul v-if="aerialRules.length" class="biodiv-aerial-rules">
-      <li v-for="rule of aerialRules" :key="rule.code">{{ rule.name }}</li>
+      <li v-for="rule of aerialRules" :key="rule.code">{{ biodivRuleName(rule) }}</li>
     </ul>
     <details v-if="rules.length">
       <summary v-translate>Regulations</summary>
       <ul>
-        <li v-for="rule of rules" :key="rule.code">{{ rule.name }}</li>
+        <li v-for="rule of rules" :key="rule.code">{{ biodivRuleName(rule) }}</li>
       </ul>
     </details>
 
@@ -48,7 +48,7 @@
 <script setup lang="ts">
 import { computed, useTemplateRef } from 'vue';
 
-import { biodivKindOf, isAerialArea, isAerialRule, type BiodivRule } from './biodiv-areas';
+import { biodivKindOf, biodivRuleName, isAerialArea, isAerialRule, type BiodivRule } from './biodiv-areas';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import utils from '@/js/utils';
