@@ -60,7 +60,7 @@ export const BIODIV_KINDS = [
     label: 'Birds of prey and cliff birds',
     color: 'rgb(225, 80, 155)',
     pattern:
-      /aigle|eagle|aquila|gypaete|vulture|gipeto|faucon|falcon|falco|vautour|grifone|grand-duc|gufo|circaete|balbuzard|osprey|corbeau|raven|crave|chough|chouette|owl/,
+      /rapace|rapaci|raptor|bird of prey|birds of prey|aigle|eagle|aquila|gypaete|vulture|gipeto|faucon|falcon|falco|vautour|grifone|grand-duc|gufo|circaete|balbuzard|osprey|corbeau|raven|crave|chough|chouette|owl/,
   },
   {
     kind: 'mammals',

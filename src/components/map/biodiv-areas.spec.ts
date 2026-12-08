@@ -17,6 +17,11 @@ describe('biodiv-areas', () => {
     expect(biodivKind('Lagopède alpin - hiver')).toBe('grouse');
     expect(biodivKind("Grand-duc d'Europe")).toBe('birds-of-prey');
     expect(biodivKind('AM - Gypaète barbu - survol - Bargy')).toBe('birds-of-prey');
+    expect(biodivKind('Grands rapaces du Lubéron')).toBe('birds-of-prey');
+    expect(biodivKind('Rapaci rupicoli')).toBe('birds-of-prey');
+    expect(biodivKind('Birds of prey - nesting')).toBe('birds-of-prey');
+    // an order of protection for birds of prey stays an order of protection
+    expect(biodivKind('APPB des rapaces de la falaise')).toBe('biotope-order');
     expect(biodivKind('Chamois')).toBe('mammals');
     expect(biodivKind('Chauves-souris - hiver')).toBe('mammals');
     expect(biodivKind('Site RAMSAR Tourbières')).toBe('other');

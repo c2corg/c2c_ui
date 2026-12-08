@@ -23,7 +23,7 @@
     </p>
 
     <p v-if="aerial" class="biodiv-aerial">
-      <strong v-if="data.elevation">
+      <strong v-if="data.elevation != null">
         {{ $gettext('Concerns flying: minimum overflight height') }} {{ data.elevation }}&nbsp;m
       </strong>
       <strong v-else v-translate>Concerns flying</strong>

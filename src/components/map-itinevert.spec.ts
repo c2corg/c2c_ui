@@ -140,6 +140,11 @@ describe('BiodivInformation', () => {
       const withoutHeight = mountArea({ practices: [3], elevation: null }).text();
       expect(withoutHeight).toContain('Concerns flying');
       expect(withoutHeight).not.toContain('overflight height');
+      expect(mountArea({ practices: [3] }).text()).not.toContain('overflight height');
+      // a height of 0 m is a height
+      expect(mountArea({ practices: [3], elevation: 0 }).text()).toContain(
+        'Concerns flying: minimum overflight height 0 m'
+      );
     });
 
     it('says nothing about flying for the other areas, or without practices', () => {
