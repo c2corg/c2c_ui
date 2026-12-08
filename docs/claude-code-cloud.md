@@ -7,12 +7,18 @@ The settings of the [cloud environment](https://code.claude.com/docs/en/cloud-en
 ## Network access
 
 **Limited**, with **Allow package managers** on: it covers npm, PyPI, ghcr.io and Docker Hub (the images of the
-dev database and of v6_api's dev container). Allowed domains, by what needs them:
+dev database, of Elasticsearch and of v6_api's dev container). Allowed domains, by what needs them:
 
 ```text
 # v6_api's dev container: its image runs apt-get on Debian (required for the API)
 deb.debian.org
 security.debian.org
+
+# Elasticsearch 8 of v6_api (its image and the analysis-icu plugin, which the build downloads; see v6_api's
+# docs/claude-code-cloud.md): the package managers setting does not cover them
+docker.elastic.co
+docker-auth.elastic.co
+artifacts.elastic.co
 
 # i18n-translate skill: the download and upload links of the Transifex MCP server
 mcp.transifex.ai
@@ -107,8 +113,8 @@ if ! docker info >/dev/null 2>&1; then
   (dockerd >/tmp/dockerd.log 2>&1 &)
   for i in $(seq 60); do docker info >/dev/null 2>&1 && break; sleep 1; done
 fi
-for image in ghcr.io/c2corg/c2corg-dev-db:latest ghcr.io/c2corg/c2corg-dev-es:latest \
-  docker.io/library/redis:7.2 docker.io/library/python:3.15-slim-trixie ghcr.io/astral-sh/uv:0.13.1; do
+for image in ghcr.io/c2corg/c2corg-dev-db:latest docker.elastic.co/elasticsearch/elasticsearch:8.19.18 \
+  docker.io/library/redis:8.6 docker.io/library/python:3.15-slim-trixie ghcr.io/astral-sh/uv:0.13.1; do
   docker pull -q "$image" &
 done
 wait
@@ -136,31 +142,18 @@ What the first sessions needed on top of v6_api's README ("Without VS Code"):
   docker info >/dev/null 2>&1 || (rm -f /var/run/docker.pid; setsid nohup dockerd >/tmp/dockerd.log 2>&1 </dev/null &)
   ```
 
-- **Two fixes for the containers**, in a compose file outside the checkout (e.g. `/tmp/compose.override.yml`), added
-  to every `docker compose` command after v6_api's own:
-  `docker compose -p v6-api-dev -f .devcontainer/docker-compose.yml -f /tmp/compose.override.yml ...`
-  - Elasticsearch asks for 65536 open files; the sandbox caps it at 20000 (`ulimit -Hn`), and the container fails
-    with `error setting rlimit type 7: operation not permitted`.
-  - The app container doesn't trust the certificate authority of the session's HTTPS proxy: `uv` fails in `setup.sh`
-    with `invalid peer certificate: UnknownIssuer`. Mount the proxy's bundle and point the tools at it.
-
-  ```yaml
-  services:
-    elasticsearch:
-      ulimits:
-        nofile:
-          soft: 20000
-          hard: 20000
-    app:
-      volumes:
-        - /root/.ccr/ca-bundle.crt:/etc/ssl/ccr-ca-bundle.crt:ro
-      environment:
-        SSL_CERT_FILE: /etc/ssl/ccr-ca-bundle.crt
-        REQUESTS_CA_BUNDLE: /etc/ssl/ccr-ca-bundle.crt
-  ```
+- **The containers need the sandbox fixes**, which v6_api's `.devcontainer/docker-compose.sandbox.yml` provides (the
+  sandbox caps the open files, the egress proxy re-signs TLS, and the Elasticsearch image is built from v6_api's
+  `docker/Dockerfile.elasticsearch`; see v6_api's `docs/claude-code-cloud.md`). Add it to every `docker compose`
+  command after v6_api's own, or use `scripts/sandbox-up.sh`:
+  `docker compose -p v6-api-dev -f .devcontainer/docker-compose.yml -f .devcontainer/docker-compose.sandbox.yml ...`
+- **An `es_data` volume from the old image** (`ghcr.io/c2corg/c2corg-dev-es`, Elasticsearch 2.4) is refused by
+  Elasticsearch 8 and by the API's client. Remove that service and its volume, then start again:
+  `docker compose ... rm -sf elasticsearch && docker volume rm v6-api-dev_es_data`, then `scripts/sandbox-up.sh`.
 
 - **Commit in v6_api from the app container** (`docker compose ... exec app git commit ...`): its pre-commit hook
-  runs `pre-commit` from the container's virtualenv, not found on the host.
+  runs `pre-commit` from the container's virtualenv, not found on the host. The container has no git identity: pass
+  `GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`, `GIT_COMMITTER_NAME` and `GIT_COMMITTER_EMAIL` with `exec -e`.
 
 ## Pushing a branch
 
