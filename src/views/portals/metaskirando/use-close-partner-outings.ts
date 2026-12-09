@@ -4,7 +4,7 @@ import { computed, onBeforeUnmount, ref, watch, type Ref } from 'vue';
 
 import partnerOutingsService, { type PartnerOuting } from '@/js/apis/partner-outings-service';
 import { useViewMode } from '@/js/composables/view-mode';
-import config from '@/js/config';
+import { isNotYetOnProduction } from '@/js/environment-label';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { closeOutings, closeQuery, referencePoints } from '@/views/portals/metaskirando/close-partner-outings';
 
@@ -12,7 +12,7 @@ import { closeOutings, closeQuery, referencePoints } from '@/views/portals/metas
  * The outings of the other sites are not yet on camptocamp.org: they show where the /metaskirando entry of the main
  * menu does (main-menu.ts).
  */
-export const partnerOutingsEnabled = () => config.isBackendSelectable || config.urls.name !== 'prod';
+export const partnerOutingsEnabled = () => isNotYetOnProduction();
 
 /**
  * The outings close to the document, the newest first, but the c2c outings of `exclude` (those the box lists already):

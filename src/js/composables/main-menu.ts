@@ -13,6 +13,7 @@ import IconOuting from '@/components/generics/icons/document/IconOuting.vue';
 import IconXreport from '@/components/generics/icons/document/IconXreport.vue';
 import { EUROPE_BBOX } from '@/components/map/default-extents';
 import config from '@/js/config';
+import { isNotYetOnProduction } from '@/js/environment-label';
 import { uppercaseFirstLetter } from '@/js/vue-plugins/filters';
 import { useOutingQueueStore } from '@/stores/outing-queue';
 
@@ -101,7 +102,7 @@ export function useMainMenuItems() {
       icon: 'map',
     },
     // the outings of the other sites, next to those of c2c. Not yet on camptocamp.org either
-    ...(config.isBackendSelectable || config.urls.name !== 'prod'
+    ...(isNotYetOnProduction()
       ? [
           {
             key: 'metaskirando',

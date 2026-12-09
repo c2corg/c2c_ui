@@ -90,6 +90,7 @@ describe('RecentOutingsBox, the partner outings', () => {
   });
   afterEach(() => {
     vi.restoreAllMocks();
+    window.CAMPTOCAMP_RUNTIME_CONFIG = undefined;
   });
 
   it('lists the close outings of a waypoint under its own outings, from one request', async () => {
@@ -168,6 +169,13 @@ describe('RecentOutingsBox, the partner outings', () => {
     expect(getAll).not.toHaveBeenCalled();
 
     config.isBackendSelectable = true;
+    expect((await mountBox()).find('[data-test="partner-outings"]').exists()).toBe(true);
+  });
+
+  it('is shown on the preprod container, which keeps the prod urls entry', async () => {
+    getAll.mockResolvedValue(answer([located('At the summit', north(5))]));
+    config.urls.name = 'prod';
+    window.CAMPTOCAMP_RUNTIME_CONFIG = { environmentLabel: 'preprod' };
     expect((await mountBox()).find('[data-test="partner-outings"]').exists()).toBe(true);
   });
 

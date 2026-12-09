@@ -121,6 +121,7 @@ describe('the Metaskirando entry of the main menu', () => {
   afterEach(() => {
     config.urls = urls;
     config.isBackendSelectable = isBackendSelectable;
+    window.CAMPTOCAMP_RUNTIME_CONFIG = undefined;
   });
 
   const entry = () => {
@@ -152,6 +153,13 @@ describe('the Metaskirando entry of the main menu', () => {
   it('is shown on production when the backend can be selected', () => {
     config.isBackendSelectable = true;
     config.urls = { ...urls, name: 'prod' };
+    expect(entry()).toBeDefined();
+  });
+
+  it('is shown on the preprod container, which keeps the prod urls entry', () => {
+    config.isBackendSelectable = false;
+    config.urls = { ...urls, name: 'prod' };
+    window.CAMPTOCAMP_RUNTIME_CONFIG = { environmentLabel: 'preprod' };
     expect(entry()).toBeDefined();
   });
 });
