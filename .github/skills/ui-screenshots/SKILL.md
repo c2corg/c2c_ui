@@ -78,15 +78,14 @@ shoot, and put it back.
 ## 4. In the pull request
 
 Pick 2 to 4 side-by-side images of `cmp/` that show the fix (the bug before, the fix after), at a width where it
-showed. GitHub has no API to attach images: commit them to `c2corg/dummy-gh-img`, a repository made for this, on the
-branch named after the PR's head branch (as `claude/jolly-maxwell-vy3an3` there), and link the raw files. Add a
-commit on top of that branch, not an orphan one, and never force-push it:
+showed. GitHub has no API to attach images: push them to an orphan branch of `c2corg/dummy-gh-img`, a repository
+made for this, named after the PR (as its existing `c2c_ui-5432-conditions` branch), and link the raw files:
 
 ```sh
-git clone -q --depth 1 --branch <PR head branch> https://github.com/c2corg/dummy-gh-img /tmp/c2c-pr-shots
-mkdir -p /tmp/c2c-pr-shots/c2c_ui && cp /tmp/c2c-shots/cmp/<chosen>.png /tmp/c2c-pr-shots/c2c_ui/
-cd /tmp/c2c-pr-shots && git add c2c_ui && git commit -qm "screenshots of c2corg/c2c_ui#<number>" && git push -q origin HEAD
+mkdir /tmp/c2c-pr-shots && cd /tmp/c2c-pr-shots && git init -q -b c2c_ui-<number>-<topic>
+cp /tmp/c2c-shots/cmp/<chosen>.png . && git add . && git commit -qm "screenshots of c2corg/c2c_ui#<number>"
+git push -f https://github.com/c2corg/dummy-gh-img c2c_ui-<number>-<topic>
 ```
 
-`![before | after](https://raw.githubusercontent.com/c2corg/dummy-gh-img/<PR head branch>/c2c_ui/<chosen>.png)`, with a
-line saying the width and what to look at.
+`![before | after](https://raw.githubusercontent.com/c2corg/dummy-gh-img/c2c_ui-<number>-<topic>/<chosen>.png)`, with a
+line saying the width and what to look at. Delete the branch once the PR is merged.
