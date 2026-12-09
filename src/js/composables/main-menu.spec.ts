@@ -143,10 +143,10 @@ describe('the Metaskirando entry of the main menu', () => {
     expect(entry()).toMatchObject({ to: { name: 'metaskirando' }, match: ['metaskirando'], icon: 'rss' });
   });
 
-  it('is hidden on the production backend', () => {
+  it('is shown on the production backend too', () => {
     config.isBackendSelectable = false;
     config.urls = { ...urls, name: 'prod' };
-    expect(entry()).toBeUndefined();
+    expect(entry()).toBeDefined();
   });
 
   it('is shown on production when the backend can be selected', () => {
