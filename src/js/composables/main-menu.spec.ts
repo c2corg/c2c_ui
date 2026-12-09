@@ -121,7 +121,6 @@ describe('the Metaskirando entry of the main menu', () => {
   afterEach(() => {
     config.urls = urls;
     config.isBackendSelectable = isBackendSelectable;
-    window.CAMPTOCAMP_RUNTIME_CONFIG = undefined;
   });
 
   const entry = () => {
@@ -144,22 +143,15 @@ describe('the Metaskirando entry of the main menu', () => {
     expect(entry()).toMatchObject({ to: { name: 'metaskirando' }, match: ['metaskirando'], icon: 'rss' });
   });
 
-  it('is hidden on the production backend', () => {
+  it('is shown on the production backend too', () => {
     config.isBackendSelectable = false;
     config.urls = { ...urls, name: 'prod' };
-    expect(entry()).toBeUndefined();
+    expect(entry()).toBeDefined();
   });
 
   it('is shown on production when the backend can be selected', () => {
     config.isBackendSelectable = true;
     config.urls = { ...urls, name: 'prod' };
-    expect(entry()).toBeDefined();
-  });
-
-  it('is shown on the preprod container, which keeps the prod urls entry', () => {
-    config.isBackendSelectable = false;
-    config.urls = { ...urls, name: 'prod' };
-    window.CAMPTOCAMP_RUNTIME_CONFIG = { environmentLabel: 'preprod' };
     expect(entry()).toBeDefined();
   });
 });

@@ -11,13 +11,3 @@ export const environmentLabel: string = window.CAMPTOCAMP_RUNTIME_CONFIG?.enviro
  * prod, or the container names its environment (the preprod container keeps the `prod` urls entry, overridden)
  */
 export const isNonProductionBackend: boolean = config.urls.name !== 'prod' || Boolean(environmentLabel);
-
-/**
- * The features not yet on camptocamp.org (the outings of the other sites, and their /metaskirando menu entry): shown on
- * a backend that can be chosen, and on every non-production container. The preprod container keeps the `prod` urls
- * entry (only its api is overridden), so the backend name alone would hide them there too.
- */
-export const isNotYetOnProduction = (): boolean =>
-  config.isBackendSelectable ||
-  config.urls.name !== 'prod' ||
-  Boolean(window.CAMPTOCAMP_RUNTIME_CONFIG?.environmentLabel);

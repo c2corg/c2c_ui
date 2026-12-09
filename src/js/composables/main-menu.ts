@@ -13,7 +13,6 @@ import IconOuting from '@/components/generics/icons/document/IconOuting.vue';
 import IconXreport from '@/components/generics/icons/document/IconXreport.vue';
 import { EUROPE_BBOX } from '@/components/map/default-extents';
 import config from '@/js/config';
-import { isNotYetOnProduction } from '@/js/environment-label';
 import { uppercaseFirstLetter } from '@/js/vue-plugins/filters';
 import { useOutingQueueStore } from '@/stores/outing-queue';
 
@@ -101,18 +100,14 @@ export function useMainMenuItems() {
       match: ['waypoints-map'],
       icon: 'map',
     },
-    // the outings of the other sites, next to those of c2c. Not yet on camptocamp.org either
-    ...(isNotYetOnProduction()
-      ? [
-          {
-            key: 'metaskirando',
-            label: label($gettext('Metaskirando')),
-            to: { name: 'metaskirando' },
-            match: ['metaskirando'],
-            icon: 'rss',
-          },
-        ]
-      : []),
+    // the outings of the other sites, next to those of c2c
+    {
+      key: 'metaskirando',
+      label: label($gettext('Metaskirando')),
+      to: { name: 'metaskirando' },
+      match: ['metaskirando'],
+      icon: 'rss',
+    },
     // for the moderators of the topoguide or of the forum
     ...(canModerate.value
       ? [
