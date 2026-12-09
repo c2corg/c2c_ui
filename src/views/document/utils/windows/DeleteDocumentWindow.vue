@@ -69,7 +69,16 @@ import { useGlobalProperties } from '@/js/composables/global-properties';
 import constants from '@/js/constants';
 import { documentProperty, useDocumentType } from '@/js/properties';
 
-const props = defineProps({ ...documentProperty });
+const props = defineProps({
+  ...documentProperty,
+  // deleted from another page (an image from the association editor): stay there, the parent updates itself
+  stayOnPage: {
+    type: Boolean,
+    default: false,
+  },
+});
+
+const emit = defineEmits<{ deleted: [] }>();
 
 const { $gettext } = useGlobalProperties();
 const { letterToDocumentType } = constants;
@@ -129,7 +138,12 @@ function executeDelete() {
     return;
   }
   promise.value = c2c.moderator.deleteDocument(props.document.document_id!).then(() => {
-    router.push({ name: documentType.value + 's' });
+    if (props.stayOnPage) {
+      modalWindowRef.value!.hide();
+      emit('deleted');
+    } else {
+      router.push({ name: documentType.value + 's' });
+    }
   });
 }
 </script>

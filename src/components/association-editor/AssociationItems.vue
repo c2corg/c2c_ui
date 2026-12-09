@@ -52,6 +52,16 @@
       </div>
     </div>
 
+    <last-image-link-window
+      v-if="lastLink"
+      ref="lastLinkWindow"
+      :parent="parent"
+      :child="lastLink.child"
+      :image="lastLink.image"
+      @unlinked="onUnlinked(lastLink.child)"
+      @deleted="onImageDeleted(lastLink.child)"
+    />
+
     <div
       v-if="propositions && propositions.total !== propositions.documents.length"
       class="has-text-grey-light has-text-centered"
@@ -63,14 +73,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, type PropType } from 'vue';
+import { computed, nextTick, ref, shallowRef, useTemplateRef, type PropType } from 'vue';
 
 import AssociationImageLink from './AssociationImageLink.vue';
 import AssociationOutingLink from './AssociationOutingLink.vue';
+import LastImageLinkWindow from './LastImageLinkWindow.vue';
 
 import c2c from '@/js/apis/c2c';
 import type { DocumentRef } from '@/js/apis/c2c/types';
-import { type RemovalBlock, useAssociationRights } from '@/js/composables/association-rights';
+import { associatedCount, type RemovalBlock, useAssociationRights } from '@/js/composables/association-rights';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
@@ -82,6 +93,8 @@ type Child = {
   disabled: boolean;
   hidden: boolean;
   title: string | null;
+  // removing it is refused (its last document): the image, to delete it or leave it orphan instead
+  lastLinkOf: { image: C2cDocument | null } | null;
 };
 
 const props = defineProps({
@@ -109,14 +122,14 @@ const props = defineProps({
     type: Array as PropType<C2cDocument[]>,
     default: null,
   },
-  // how many documents each image listed is associated to, when known
-  imageCounts: {
-    type: Object as PropType<Record<number, number>>,
+  // the images listed, read whole, when known
+  images: {
+    type: Object as PropType<Record<number, C2cDocument>>,
     default: () => ({}),
   },
 });
 
-const { canAdd, canRemove, removalBlock } = useAssociationRights();
+const { canAdd, canRemove, removalBlock, lastImageLinkOptions } = useAssociationRights();
 const { $documentUtils, $gettext } = useGlobalProperties();
 
 // why a rule of the API refuses to remove an association
@@ -128,6 +141,22 @@ const BLOCK_TITLES: Record<RemovalBlock, () => string> = {
 
 const promise = ref<{ loading?: boolean }>({});
 const deleted = ref<C2cDocument[]>([]);
+// the association whose removal is refused, shown in its window
+const lastLink = shallowRef<{ child: C2cDocument; image: C2cDocument | null } | null>(null);
+const lastLinkWindow = useTemplateRef<{ show(): void }>('lastLinkWindow');
+
+// how many documents each image listed is associated to, when known
+const imageCounts = computed(() => {
+  const counts: Record<number, number> = {};
+  for (const [id, image] of Object.entries(props.images)) {
+    counts[Number(id)] = associatedCount(image);
+  }
+  return counts;
+});
+
+// the image whose last document is this association: the page's, or the one listed
+const imageOf = (child: C2cDocument) =>
+  props.parent.type === 'i' ? props.parent : (props.images[child.document_id!] ?? null);
 
 const children = computed(() => {
   const uniqueDocuments = new Map<number, Child>();
@@ -135,15 +164,21 @@ const children = computed(() => {
   const append = (array: C2cDocument[] | undefined, status: Child['status'], buttonLabel: string) => {
     for (const document of array ?? []) {
       if (!uniqueDocuments.has(document.document_id!)) {
-        const block = status === 'current' ? removalBlock(props.parent, document, props.imageCounts) : null;
+        const block = status === 'current' ? removalBlock(props.parent, document, imageCounts.value) : null;
+        // the last document of an image: the moderators and its author in the deletion period get a window instead
+        const image = block === 'last_document_of_image' ? imageOf(document) : null;
+        const options = image ? lastImageLinkOptions(image) : null;
+        const lastLinkOf = options && (options.canDelete || options.canOrphan) ? { image } : null;
         uniqueDocuments.set(document.document_id!, {
           sortKey: $documentUtils.getDocumentTitle(document).toLowerCase() + document.document_id,
           document,
           status,
           buttonLabel,
           hidden: status === 'current' && !canRemove(props.parent, document),
-          disabled: status === 'current' ? !!block : !canAdd(props.parent, document, props.forbiddenChildren),
+          disabled:
+            status === 'current' ? !!block && !lastLinkOf : !canAdd(props.parent, document, props.forbiddenChildren),
           title: block ? BLOCK_TITLES[block]() : null,
+          lastLinkOf,
         });
       }
     }
@@ -187,15 +222,28 @@ function add(child: C2cDocument) {
   });
 }
 
+function onUnlinked(child: C2cDocument) {
+  props.current.splice(props.current.indexOf(child), 1);
+  deleted.value.push(child);
+}
+
+// deleted: no more in the list, and not put back
+function onImageDeleted(child: C2cDocument) {
+  props.current.splice(props.current.indexOf(child), 1);
+}
+
 function remove(child: C2cDocument) {
   promise.value = c2c.association.remove(props.parent as DocumentRef, child as DocumentRef).then(() => {
-    props.current.splice(props.current.indexOf(child), 1);
-    deleted.value.push(child);
+    onUnlinked(child);
   });
 }
 
 function onclick(child: Child) {
-  if (child.status === 'current') {
+  if (child.lastLinkOf) {
+    lastLink.value = { child: child.document, image: child.lastLinkOf.image };
+    // rendered first, with this association
+    nextTick(() => lastLinkWindow.value!.show());
+  } else if (child.status === 'current') {
     remove(child.document);
   } else {
     add(child.document);

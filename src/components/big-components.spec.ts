@@ -170,7 +170,10 @@ describe('AssociationItems', () => {
           { document_id: 3, type: 'i', title: 'A' },
           { document_id: 4, type: 'i', title: 'B' },
         ],
-        imageCounts: { 3: 1, 4: 2 },
+        images: {
+          3: { document_id: 3, type: 'i', image_type: 'collaborative', associations: { outings: [{}] } },
+          4: { document_id: 4, type: 'i', image_type: 'collaborative', associations: { outings: [{}], routes: [{}] } },
+        },
       },
       false
     );
@@ -191,6 +194,50 @@ describe('AssociationItems', () => {
       false
     );
     expect(waypoints.find('button').exists()).toBe(false);
+  });
+
+  it('offers to delete an image or leave it orphan instead of removing its last document', async () => {
+    vi.spyOn(c2c.association, 'remove').mockReturnValue(apiData({}) as never);
+    const outing = { document_id: 1, type: 'o', title: 'Outing', associations: { routes: [{}], users: [{}] } };
+    const now = new Date().toISOString();
+    const image = {
+      document_id: 3,
+      type: 'i',
+      title: 'A',
+      image_type: 'personal',
+      creator: { user_id: 7, created_at: now },
+      associations: { outings: [{}] },
+    };
+    const mountItems = (isModerator: boolean, current: object[]) =>
+      mount(AssociationItems, {
+        props: { parent: outing, arrayName: 'images', childType: 'image', current, images: { 3: image } } as never,
+        global: {
+          config: { globalProperties: { ...globalProperties, $user: { isModerator, id: 7 } } as never },
+          stubs: { AssociationImageLink: true, ModalCard, Teleport: true, DeleteDocumentWindow: true },
+        },
+      });
+    const buttons = (wrapper: ReturnType<typeof mountItems>) =>
+      wrapper.findAll('button').map((button) => button.text());
+
+    // its author in the deletion period: the window offers the deletion only
+    const author = mountItems(false, [{ document_id: 3, type: 'i', title: 'A' }]);
+    expect(author.find('button').attributes('disabled')).toBeUndefined();
+    await author.find('button').trigger('click');
+    await flushPromises();
+    expect(buttons(author)).toEqual(['Remove', 'Delete the image', 'Cancel']);
+
+    // a moderator may also leave it orphan: then it can be put back
+    const listed = { document_id: 3, type: 'i', title: 'A' };
+    const current = [listed];
+    const moderator = mountItems(true, current);
+    await moderator.find('button').trigger('click');
+    await flushPromises();
+    expect(buttons(moderator)).toEqual(['Remove', 'Delete the image', 'Leave it orphan', 'Cancel']);
+    await moderator.findAll('button')[2]!.trigger('click');
+    await flushPromises();
+    expect(c2c.association.remove).toHaveBeenCalledWith(outing, listed, { allowOrphan: true });
+    expect(current).toEqual([]);
+    expect(buttons(moderator)[0]).toBe('Put it back');
   });
 
   it('associates a proposition, and puts back a removed document', async () => {
