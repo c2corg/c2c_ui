@@ -689,6 +689,29 @@ describe('C2cMap', () => {
       wrapper.unmount();
     });
 
+    it('draws the point of the elevation profile red while the track is hovered (red)', async () => {
+      const { wrapper, map } = await mountMap({ documents: [outing] });
+      const move = () =>
+        map.fire('mousemove', { point: { x: 10, y: 10 }, lngLat: { lng: 6.81, lat: 45.9 }, originalEvent: {} });
+      map.rendered = [
+        {
+          layer: { id: 'documents-stroke' },
+          geometry: { type: 'LineString' },
+          properties: { key: 'documents:o:5:detail' },
+        },
+      ];
+
+      move();
+      await flushPromises();
+      expect(map.paint.profile['circle-color']).toBe('red');
+
+      map.rendered = [];
+      move();
+      await flushPromises();
+      expect(map.paint.profile['circle-color']).toBe('yellow');
+      wrapper.unmount();
+    });
+
     it('shows a crosshair on the track of the outing, not to hide its point, and a pointer on what a click opens', async () => {
       const summit = waypoint(3, 'summit', 6.82);
       const { wrapper, map } = await mountMap({

@@ -1201,6 +1201,11 @@ async function renderDocuments() {
   await loadIcons(created, geoJson);
   if (id !== renderId || map !== created) return;
   (created.getSource('documents') as GeoJSONSource).setData({ type: 'FeatureCollection', features: geoJson });
+  // the point of the elevation profile in the colour of the track under it: red when highlighted (hovered)
+  const lineHighlighted = geoJson.some(
+    (feature) => feature.properties?.highlight && feature.geometry.type.endsWith('LineString')
+  );
+  created.setPaintProperty('profile', 'circle-color', lineHighlighted ? 'red' : 'yellow');
   labelMarkers.forEach((marker) => marker.remove());
   labelMarkers = labels.map(({ label, at }) =>
     new Marker({ element: labelElement(label), anchor: 'left', offset: [20, 0] }).setLngLat(at).addTo(created)
