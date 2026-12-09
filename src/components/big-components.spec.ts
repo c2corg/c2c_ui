@@ -1,7 +1,7 @@
 // the bigger components moved to <script setup lang="ts">: what their scripts do
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { defineComponent, h } from 'vue';
+import { defineComponent, h, reactive } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
 import AssociationItems from './association-editor/AssociationItems.vue';
@@ -170,7 +170,10 @@ describe('AssociationItems', () => {
           { document_id: 3, type: 'i', title: 'A' },
           { document_id: 4, type: 'i', title: 'B' },
         ],
-        imageCounts: { 3: 1, 4: 2 },
+        images: {
+          3: { document_id: 3, type: 'i', image_type: 'collaborative', associations: { outings: [{}] } },
+          4: { document_id: 4, type: 'i', image_type: 'collaborative', associations: { outings: [{}], routes: [{}] } },
+        },
       },
       false
     );
@@ -191,6 +194,182 @@ describe('AssociationItems', () => {
       false
     );
     expect(waypoints.find('button').exists()).toBe(false);
+  });
+
+  it('offers to delete an image or leave it orphan instead of removing its last document', async () => {
+    vi.spyOn(c2c.association, 'remove').mockReturnValue(apiData({}) as never);
+    const outing = { document_id: 1, type: 'o', title: 'Outing', associations: { routes: [{}], users: [{}] } };
+    const now = new Date().toISOString();
+    const image = {
+      document_id: 3,
+      type: 'i',
+      title: 'A',
+      image_type: 'personal',
+      creator: { user_id: 7, created_at: now },
+      associations: { outings: [{}] },
+    };
+    const mountItems = (isModerator: boolean, current: object[]) =>
+      mount(AssociationItems, {
+        props: { parent: outing, arrayName: 'images', childType: 'image', current, images: { 3: image } } as never,
+        global: {
+          config: { globalProperties: { ...globalProperties, $user: { isModerator, id: 7 } } as never },
+          stubs: { AssociationImageLink: true, ModalCard, Teleport: true, DeleteDocumentWindow: true },
+        },
+      });
+    const buttons = (wrapper: ReturnType<typeof mountItems>) =>
+      wrapper.findAll('button').map((button) => button.text());
+
+    // its author in the deletion period: the window offers the deletion only
+    const author = mountItems(false, [{ document_id: 3, type: 'i', title: 'A' }]);
+    expect(author.find('button').attributes('disabled')).toBeUndefined();
+    await author.find('button').trigger('click');
+    await flushPromises();
+    expect(buttons(author)).toEqual(['Remove', 'Delete the image', 'Cancel']);
+
+    // a moderator may also leave it orphan: then it can be put back
+    const listed = { document_id: 3, type: 'i', title: 'A' };
+    const current = [listed];
+    const moderator = mountItems(true, current);
+    await moderator.find('button').trigger('click');
+    await flushPromises();
+    expect(buttons(moderator)).toEqual(['Remove', 'Delete the image', 'Leave it orphan', 'Cancel']);
+    await moderator.findAll('button')[2]!.trigger('click');
+    await flushPromises();
+    expect(c2c.association.remove).toHaveBeenCalledWith(outing, listed, { allowOrphan: true });
+    expect(current).toEqual([]);
+    expect(buttons(moderator)[0]).toBe('Put it back');
+  });
+
+  it('shows the Remove of the last document to the author of the image, on a route too', () => {
+    const route = { document_id: 5, type: 'r', title: 'Route', associations: {} };
+    const image = {
+      document_id: 3,
+      type: 'i',
+      title: 'A',
+      image_type: 'personal',
+      creator: { user_id: 7, created_at: new Date().toISOString() },
+      associations: { routes: [{}] },
+    };
+    const mountItems = (userId: number) =>
+      mount(AssociationItems, {
+        props: {
+          parent: route,
+          arrayName: 'images',
+          childType: 'image',
+          current: [{ document_id: 3, type: 'i', title: 'A' }],
+          images: { 3: image },
+        } as never,
+        global: {
+          config: { globalProperties: { ...globalProperties, $user: { isModerator: false, id: userId } } as never },
+          stubs: { AssociationImageLink: true, ModalCard, Teleport: true, DeleteDocumentWindow: true },
+        },
+      });
+
+    // its author: the window offers to delete it
+    expect(mountItems(7).find('button').attributes('disabled')).toBeUndefined();
+    // another user: not theirs to remove, as before
+    expect(mountItems(8).find('button').exists()).toBe(false);
+  });
+
+  it('removes the image whose orphan request answered, not the one picked meanwhile', async () => {
+    let answer: (value: unknown) => void = () => {};
+    vi.spyOn(c2c.association, 'remove').mockReturnValue(
+      new ApiData(new Promise((resolve) => (answer = resolve)) as never) as never
+    );
+    const outing = { document_id: 1, type: 'o', title: 'Outing', associations: { routes: [{}], users: [{}] } };
+    const imageA = { document_id: 3, type: 'i', title: 'A' };
+    const imageB = { document_id: 4, type: 'i', title: 'B' };
+    const current = [imageA, imageB];
+    const read = (id: number) => ({
+      document_id: id,
+      type: 'i',
+      image_type: 'collaborative',
+      associations: { outings: [{}] },
+    });
+    const wrapper = mount(AssociationItems, {
+      props: {
+        parent: outing,
+        arrayName: 'images',
+        childType: 'image',
+        current,
+        images: { 3: read(3), 4: read(4) },
+      } as never,
+      global: {
+        config: { globalProperties: { ...globalProperties, $user: { isModerator: true, id: 1 } } as never },
+        stubs: { AssociationImageLink: true, ModalCard, Teleport: true, DeleteDocumentWindow: true },
+      },
+    });
+    const rows = () => wrapper.findAll('.document-row button');
+    const windowButton = (text: string) => wrapper.findAll('button').find((button) => button.text() === text)!;
+
+    // A left orphan, B picked before the answer
+    await rows()[0]!.trigger('click');
+    await flushPromises();
+    await windowButton('Leave it orphan').trigger('click');
+    await rows()[1]!.trigger('click');
+    await flushPromises();
+    answer({ data: {} });
+    await flushPromises();
+
+    expect(current).toEqual([imageB]);
+  });
+
+  it('removes the image whose deletion answered, not the one picked meanwhile', async () => {
+    const DeleteWindowStub = defineComponent({
+      name: 'DeleteDocumentWindow',
+      props: { document: { type: Object, required: true }, stayOnPage: Boolean },
+      emits: ['deleted'],
+      setup(_, { expose }) {
+        expose({ show() {} });
+        return () => h('div');
+      },
+    });
+    const outing = { document_id: 1, type: 'o', title: 'Outing', associations: { routes: [{}], users: [{}] } };
+    const imageA = { document_id: 3, type: 'i', title: 'A' };
+    const imageB = { document_id: 4, type: 'i', title: 'B' };
+    // reactive, as the lists of the document edited
+    const current = reactive([imageA, imageB]);
+    const read = (id: number) => ({
+      document_id: id,
+      type: 'i',
+      image_type: 'collaborative',
+      associations: { outings: [{}] },
+    });
+    const wrapper = mount(AssociationItems, {
+      props: {
+        parent: outing,
+        arrayName: 'images',
+        childType: 'image',
+        current,
+        images: { 3: read(3), 4: read(4) },
+      } as never,
+      global: {
+        config: { globalProperties: { ...globalProperties, $user: { isModerator: true, id: 1 } } as never },
+        stubs: { AssociationImageLink: true, ModalCard, Teleport: true, DeleteDocumentWindow: DeleteWindowStub },
+      },
+    });
+    const rows = () => wrapper.findAll('.document-row button');
+    const windowButton = (text: string) => wrapper.findAll('button').find((button) => button.text() === text)!;
+
+    // A asked for deletion, then B
+    await rows()[0]!.trigger('click');
+    await flushPromises();
+    await windowButton('Delete the image').trigger('click');
+    await flushPromises();
+    await rows()[1]!.trigger('click');
+    await flushPromises();
+    await windowButton('Delete the image').trigger('click');
+    await flushPromises();
+    const deleteWindow = wrapper.findComponent(DeleteWindowStub);
+    expect((deleteWindow.props('document') as { document_id: number }).document_id).toBe(4);
+
+    // A's deletion answers
+    deleteWindow.vm.$emit('deleted', 3);
+    await flushPromises();
+
+    expect(current).toEqual([imageB]);
+    // a deleted image is not put back
+    expect(rows().map((button) => button.text())).toEqual(['Remove']);
   });
 
   it('associates a proposition, and puts back a removed document', async () => {
