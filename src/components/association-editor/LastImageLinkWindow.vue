@@ -37,17 +37,17 @@
 
     <!-- from the page of the image itself, its deletion goes to the image list as usual -->
     <delete-document-window
-      v-if="canDelete"
+      v-if="deleting"
       ref="deleteWindow"
-      :document="image!"
-      :stay-on-page="!imageIsParent"
-      @deleted="emit('deleted', deletingChild!)"
+      :document="deleting"
+      :stay-on-page="deleting.document_id !== parent.document_id"
+      @deleted="(imageId: number) => emit('deleted', imageId)"
     />
   </teleport>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, useTemplateRef, type PropType } from 'vue';
+import { computed, nextTick, ref, shallowRef, useTemplateRef, type PropType } from 'vue';
 
 import c2c from '@/js/apis/c2c';
 import { apiErrors } from '@/js/apis/c2c/api-errors';
@@ -74,9 +74,9 @@ const props = defineProps({
   },
 });
 
-// unlinked: left orphan, it can be put back; deleted: gone with all its links
-// with the association submitted: the user may pick another one before the answer
-const emit = defineEmits<{ unlinked: [child: C2cDocument]; deleted: [child: C2cDocument] }>();
+// unlinked: left orphan, it can be put back; deleted: gone with all its links. With the association submitted, or the
+// id of the image deleted: the user may pick another one before the answer
+const emit = defineEmits<{ unlinked: [child: C2cDocument]; deleted: [imageId: number] }>();
 
 const { $gettext } = useGlobalProperties();
 const { lastImageLinkOptions } = useAssociationRights();
@@ -85,11 +85,9 @@ const modal = useTemplateRef<{ show(): void; hide(): void }>('modal');
 const deleteWindow = useTemplateRef<{ show(): void }>('deleteWindow');
 
 const loading = ref(false);
-// the association whose image is being deleted
-let deletingChild: C2cDocument | null = null;
+// the image of the delete window: set when asked, not the image of the association shown afterwards
+const deleting = shallowRef<C2cDocument | null>(null);
 const error = ref<string | null>(null);
-
-const imageIsParent = computed(() => props.image?.document_id === props.parent.document_id);
 
 const options = computed(() => lastImageLinkOptions(props.image));
 const canDelete = computed(() => options.value.canDelete);
@@ -105,9 +103,10 @@ function hide() {
 }
 
 function onDelete() {
-  deletingChild = props.child;
+  deleting.value = props.image;
   hide();
-  deleteWindow.value!.show();
+  // rendered first, with this image
+  nextTick(() => deleteWindow.value!.show());
 }
 
 function onOrphan() {

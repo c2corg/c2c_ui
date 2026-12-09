@@ -100,6 +100,23 @@ describe('document windows', () => {
     expect(router.currentRoute.value.name).toBe('routes');
   });
 
+  it('stays on the page, and tells the id deleted even when the document shown changed meanwhile', async () => {
+    let answer: (value: unknown) => void = () => {};
+    api.deleteDocument.mockReturnValue(new ApiData(new Promise((resolve) => (answer = resolve)) as never));
+    const wrapper = mountWindow(DeleteDocumentWindow, { stayOnPage: true });
+
+    await confirm(wrapper);
+    await wrapper.setProps({ document: { ...montBlanc, document_id: 13 } } as never);
+    answer({ data: {} });
+    await flushPromises();
+
+    expect(api.deleteDocument).toHaveBeenCalledWith(12);
+    expect(wrapper.emitted('deleted')).toEqual([[12]]);
+    // the window of the other document stays open, and no list
+    expect(modal.hide).not.toHaveBeenCalled();
+    expect(router.currentRoute.value.name).toBe('route-version');
+  });
+
   it('tells which images are deleted with the document, and which ones are left orphan', async () => {
     api.getImagesOfDeletion.mockReturnValue(
       new ApiData(

@@ -78,7 +78,8 @@ const props = defineProps({
   },
 });
 
-const emit = defineEmits<{ deleted: [] }>();
+// with the id deleted: the document shown may have changed before the answer
+const emit = defineEmits<{ deleted: [documentId: number] }>();
 
 const { $gettext } = useGlobalProperties();
 const { letterToDocumentType } = constants;
@@ -137,10 +138,14 @@ function executeDelete() {
   if (refusal.value || checking.value) {
     return;
   }
-  promise.value = c2c.moderator.deleteDocument(props.document.document_id!).then(() => {
+  const documentId = props.document.document_id!;
+  promise.value = c2c.moderator.deleteDocument(documentId).then(() => {
     if (props.stayOnPage) {
-      modalWindowRef.value!.hide();
-      emit('deleted');
+      // not the window of another document, opened meanwhile
+      if (props.document.document_id === documentId) {
+        modalWindowRef.value!.hide();
+      }
+      emit('deleted', documentId);
     } else {
       router.push({ name: documentType.value + 's' });
     }

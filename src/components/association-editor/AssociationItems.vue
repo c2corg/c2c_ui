@@ -229,8 +229,11 @@ function onUnlinked(child: C2cDocument) {
 }
 
 // deleted: no more in the list, and not put back
-function onImageDeleted(child: C2cDocument) {
-  props.current.splice(props.current.indexOf(child), 1);
+function onImageDeleted(imageId: number) {
+  const index = props.current.findIndex((document) => document.document_id === imageId);
+  if (index !== -1) {
+    props.current.splice(index, 1);
+  }
 }
 
 function remove(child: C2cDocument) {

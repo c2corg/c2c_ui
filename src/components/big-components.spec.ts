@@ -1,7 +1,7 @@
 // the bigger components moved to <script setup lang="ts">: what their scripts do
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { defineComponent, h } from 'vue';
+import { defineComponent, h, reactive } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
 import AssociationItems from './association-editor/AssociationItems.vue';
@@ -312,6 +312,64 @@ describe('AssociationItems', () => {
     await flushPromises();
 
     expect(current).toEqual([imageB]);
+  });
+
+  it('removes the image whose deletion answered, not the one picked meanwhile', async () => {
+    const DeleteWindowStub = defineComponent({
+      name: 'DeleteDocumentWindow',
+      props: { document: { type: Object, required: true }, stayOnPage: Boolean },
+      emits: ['deleted'],
+      setup(_, { expose }) {
+        expose({ show() {} });
+        return () => h('div');
+      },
+    });
+    const outing = { document_id: 1, type: 'o', title: 'Outing', associations: { routes: [{}], users: [{}] } };
+    const imageA = { document_id: 3, type: 'i', title: 'A' };
+    const imageB = { document_id: 4, type: 'i', title: 'B' };
+    // reactive, as the lists of the document edited
+    const current = reactive([imageA, imageB]);
+    const read = (id: number) => ({
+      document_id: id,
+      type: 'i',
+      image_type: 'collaborative',
+      associations: { outings: [{}] },
+    });
+    const wrapper = mount(AssociationItems, {
+      props: {
+        parent: outing,
+        arrayName: 'images',
+        childType: 'image',
+        current,
+        images: { 3: read(3), 4: read(4) },
+      } as never,
+      global: {
+        config: { globalProperties: { ...globalProperties, $user: { isModerator: true, id: 1 } } as never },
+        stubs: { AssociationImageLink: true, ModalCard, Teleport: true, DeleteDocumentWindow: DeleteWindowStub },
+      },
+    });
+    const rows = () => wrapper.findAll('.document-row button');
+    const windowButton = (text: string) => wrapper.findAll('button').find((button) => button.text() === text)!;
+
+    // A asked for deletion, then B
+    await rows()[0]!.trigger('click');
+    await flushPromises();
+    await windowButton('Delete the image').trigger('click');
+    await flushPromises();
+    await rows()[1]!.trigger('click');
+    await flushPromises();
+    await windowButton('Delete the image').trigger('click');
+    await flushPromises();
+    const deleteWindow = wrapper.findComponent(DeleteWindowStub);
+    expect((deleteWindow.props('document') as { document_id: number }).document_id).toBe(4);
+
+    // A's deletion answers
+    deleteWindow.vm.$emit('deleted', 3);
+    await flushPromises();
+
+    expect(current).toEqual([imageB]);
+    // a deleted image is not put back
+    expect(rows().map((button) => button.text())).toEqual(['Remove']);
   });
 
   it('associates a proposition, and puts back a removed document', async () => {
