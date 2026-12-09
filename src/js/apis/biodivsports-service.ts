@@ -17,7 +17,8 @@ class BiodivSportsService {
     const params: Record<string, string> = {
       in_bbox: `${extent[0]},${extent[1]},${extent[2]},${extent[3]}`,
       language,
-      fields: 'id,geometry,name,description,info_url,period,kml_url',
+      // practices, elevation and rules: whether an area concerns flying, above which height, and its regulations
+      fields: 'id,geometry,name,description,info_url,period,kml_url,practices,elevation,rules',
     };
 
     if (activities?.length) {

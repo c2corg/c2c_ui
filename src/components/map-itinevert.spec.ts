@@ -118,6 +118,88 @@ describe('BiodivInformation', () => {
   it('decodes the description, a paragraph per line', () => {
     expect(periodOf(months(0))).toContain('b & c');
   });
+
+  describe('flying', () => {
+    const mountArea = (data: Record<string, unknown>) =>
+      mount(BiodivInformation, { props: { data: { name: 'Zone', period: months(0), ...data } }, global });
+    const rules = [
+      { code: 'DOGS-FORBIDDEN', name: 'Dogs forbidden' },
+      { code: 'PARAGLIDING-FORBIDDEN', name: 'Paragliding forbidden' },
+      { code: 'NON-MOTORIZED-AIRCRAFT-REGULATED', name: 'Non-motorized aircraft regulated' },
+    ];
+
+    it('shows the kind of the area in its colour on the map', () => {
+      const wrapper = mountArea({ kind: 'grouse' });
+      expect(wrapper.find('.biodiv-kind').text()).toBe('Grouse and ptarmigan');
+      expect(wrapper.find('.biodiv-kind-color').attributes('style')).toContain('rgb(150, 90, 200)');
+      expect(mountArea({}).find('.biodiv-kind').text()).toBe('Other sensitive area');
+    });
+
+    it("titles an area by its name, or by its kind when Biodiv'Sports has no name for it", () => {
+      expect(mountArea({ title: 'Réserve des Bauges', kind: 'hunting-reserve' }).text()).toContain(
+        'Réserve des Bauges'
+      );
+      const unnamed = mountArea({ title: null, kind: 'hunting-reserve' });
+      expect(unnamed.find('.has-text-centered').text()).toBe('Sensitive area: Hunting reserve or research area');
+    });
+
+    it('tells an area concerns flying, with its minimum overflight height', () => {
+      expect(mountArea({ practices: [3, 1], elevation: 300 }).text()).toContain(
+        'Concerns flying: minimum overflight height 300 m'
+      );
+      const withoutHeight = mountArea({ practices: [3], elevation: null }).text();
+      expect(withoutHeight).toContain('Concerns flying');
+      expect(withoutHeight).not.toContain('overflight height');
+      expect(mountArea({ practices: [3] }).text()).not.toContain('overflight height');
+      // a height of 0 m is a height
+      expect(mountArea({ practices: [3], elevation: 0 }).text()).toContain(
+        'Concerns flying: minimum overflight height 0 m'
+      );
+    });
+
+    it('says nothing about flying for the other areas, or without practices', () => {
+      expect(mountArea({ practices: [1, 2], elevation: 300 }).text()).not.toContain('Concerns flying');
+      expect(mountArea({}).text()).not.toContain('Concerns flying');
+    });
+
+    it('shows the regulations about flying, then all of them in a folded list, those about flying first', () => {
+      const wrapper = mountArea({ practices: [3], rules });
+      expect(wrapper.findAll('.biodiv-aerial-rules li').map((li) => li.text())).toEqual([
+        'Paragliding forbidden',
+        'Non-motorized aircraft regulated',
+      ]);
+      expect(wrapper.findAll('details li').map((li) => li.text())).toEqual([
+        'Paragliding forbidden',
+        'Non-motorized aircraft regulated',
+        'Dogs forbidden',
+      ]);
+    });
+
+    it("shows a regulation without a name by its code (Biodiv'Sports in English or Italian)", () => {
+      const wrapper = mountArea({
+        practices: [3],
+        rules: [
+          { code: 'MOTORIZED-AIRCRAFT-REGULATED', name: null },
+          { code: 'HORSE-FORBIDDEN', name: null },
+        ],
+      });
+      expect(wrapper.findAll('.biodiv-aerial-rules li').map((li) => li.text())).toEqual([
+        'Motorized aircraft regulated',
+      ]);
+      expect(wrapper.findAll('details li').map((li) => li.text())).toEqual([
+        'Motorized aircraft regulated',
+        'Horse forbidden',
+      ]);
+    });
+
+    it('has no list of regulations without any', () => {
+      expect(
+        mountArea({ practices: [3] })
+          .find('details')
+          .exists()
+      ).toBe(false);
+    });
+  });
 });
 
 describe('SwissProtectionAreaInformation', () => {

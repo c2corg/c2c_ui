@@ -1775,6 +1775,48 @@ describe('C2cMap', () => {
       expect(wrapper.emitted('has-protection-area')).toHaveLength(1);
       wrapper.unmount();
     });
+
+    it('colour the areas by kind, outline those that concern flying, and keep what concerns flying', async () => {
+      const aerial = {
+        ...area(1),
+        name: 'Réserve naturelle nationale du Bout du Lac',
+        practices: [3, 1],
+        elevation: 300,
+        rules: [{ code: 'DRONE-FORBIDDEN', name: 'D' }],
+      };
+      const grouse = { ...area(3, 6.802), name: 'Tétras lyre - hiver', practices: [7, 1] };
+      fetchData.mockResolvedValue({
+        data: { results: [aerial, { ...area(2, 6.801), practices: [1] }, grouse] },
+      } as never);
+      const { wrapper, map } = await mountMap({ showProtectionAreas: true });
+      await moveTo(map, viewAround(6.8, 45.9, 500));
+
+      const [first, second, third] = areas(map);
+      expect(first.properties).toMatchObject({ aerial: true, kind: 'nature-reserve' });
+      expect(second.properties).toMatchObject({ aerial: false, kind: 'other' });
+      expect(third.properties).toMatchObject({ aerial: false, kind: 'grouse' });
+      expect(JSON.parse(first.properties!.biodivData as string)).toMatchObject({
+        kind: 'nature-reserve',
+        practices: [3, 1],
+        elevation: 300,
+        rules: [{ code: 'DRONE-FORBIDDEN' }],
+      });
+
+      const layer = (id: string) =>
+        map.style.layers.find((candidate) => candidate.id === id) as Record<string, unknown>;
+      expect(layer('protection-line').filter).toEqual(['!=', ['get', 'aerial'], true]);
+      expect(layer('protection-line-aerial')).toMatchObject({
+        filter: ['==', ['get', 'aerial'], true],
+        paint: { 'line-color': 'rgb(30, 30, 30)', 'line-width': 2.5 },
+      });
+      // a colour by kind, yellow for the others
+      const fillColor = (layer('protection-fill').paint as Record<string, unknown>)['fill-color'] as unknown[];
+      expect(fillColor.slice(0, 2)).toEqual(['match', ['get', 'kind']]);
+      expect(fillColor).toContain('grouse');
+      expect(fillColor.at(-1)).toBe('rgb(251, 201, 0)');
+      expect(map.layout['protection-line-aerial'].visibility).toBe('visible');
+      wrapper.unmount();
+    });
   });
 
   describe('national layers far from the view', () => {
