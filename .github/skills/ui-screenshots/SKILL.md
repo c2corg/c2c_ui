@@ -78,14 +78,14 @@ shoot, and put it back.
 ## 4. In the pull request
 
 Pick 2 to 4 side-by-side images of `cmp/` that show the fix (the bug before, the fix after), at a width where it
-showed. GitHub has no API to attach images: push them to an orphan branch of your fork, in a repository of their
-own, and link the raw files:
+showed. GitHub has no API to attach images: push them to an orphan branch of `c2corg/dummy-gh-img`, a repository
+made for this, named after the PR (as its existing `c2c_ui-5432-conditions` branch), and link the raw files:
 
 ```sh
-mkdir /tmp/c2c-pr-shots && cd /tmp/c2c-pr-shots && git init -q -b pr-<number>-shots
+mkdir /tmp/c2c-pr-shots && cd /tmp/c2c-pr-shots && git init -q -b c2c_ui-<number>-<topic>
 cp /tmp/c2c-shots/cmp/<chosen>.png . && git add . && git commit -qm "screenshots of c2corg/c2c_ui#<number>"
-git push -f https://github.com/<you>/c2c_ui pr-<number>-shots
+git push -f https://github.com/c2corg/dummy-gh-img c2c_ui-<number>-<topic>
 ```
 
-`![before | after](https://raw.githubusercontent.com/<you>/c2c_ui/pr-<number>-shots/<chosen>.png)`, with a line
-saying the width and what to look at. Delete the branch once the PR is merged.
+`![before | after](https://raw.githubusercontent.com/c2corg/dummy-gh-img/c2c_ui-<number>-<topic>/<chosen>.png)`, with a
+line saying the width and what to look at. Delete the branch once the PR is merged.
