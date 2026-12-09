@@ -98,6 +98,15 @@ for pattern in '^index-.*\.js$' '\.mjs$' '^translations-fr-.*\.json$' '\.css$'; 
     fail "/assets/$asset compressed for a client accepting none: $identity"
 done
 
+# security headers (docker/nginx.conf) on a page and on an asset: a location with its own add_header would drop them
+for path in /routes/57/fr "/assets/$(echo "$assets" | grep -m1 '\.css$')"; do
+  response=$(headers "$path" 'identity')
+  for header in 'x-content-type-options: nosniff' 'x-frame-options: deny' 'content-security-policy: ' \
+    'permissions-policy: camera=(self), geolocation=(self), microphone=()'; do
+    echo "$response" | grep -qF "$header" || fail "$path: no $header: $response"
+  done
+done
+
 # from the cache this time: the fake API is gone
 kill "$api_pid"
 api_pid=""
