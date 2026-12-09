@@ -41,7 +41,7 @@
       ref="deleteWindow"
       :document="image!"
       :stay-on-page="!imageIsParent"
-      @deleted="emit('deleted')"
+      @deleted="emit('deleted', deletingChild!)"
     />
   </teleport>
 </template>
@@ -75,7 +75,8 @@ const props = defineProps({
 });
 
 // unlinked: left orphan, it can be put back; deleted: gone with all its links
-const emit = defineEmits<{ unlinked: []; deleted: [] }>();
+// with the association submitted: the user may pick another one before the answer
+const emit = defineEmits<{ unlinked: [child: C2cDocument]; deleted: [child: C2cDocument] }>();
 
 const { $gettext } = useGlobalProperties();
 const { lastImageLinkOptions } = useAssociationRights();
@@ -84,6 +85,8 @@ const modal = useTemplateRef<{ show(): void; hide(): void }>('modal');
 const deleteWindow = useTemplateRef<{ show(): void }>('deleteWindow');
 
 const loading = ref(false);
+// the association whose image is being deleted
+let deletingChild: C2cDocument | null = null;
 const error = ref<string | null>(null);
 
 const imageIsParent = computed(() => props.image?.document_id === props.parent.document_id);
@@ -102,18 +105,20 @@ function hide() {
 }
 
 function onDelete() {
+  deletingChild = props.child;
   hide();
   deleteWindow.value!.show();
 }
 
 function onOrphan() {
+  const child = props.child;
   loading.value = true;
   error.value = null;
-  c2c.association.remove(props.parent as DocumentRef, props.child as DocumentRef, { allowOrphan: true }).then(
+  c2c.association.remove(props.parent as DocumentRef, child as DocumentRef, { allowOrphan: true }).then(
     () => {
       loading.value = false;
       hide();
-      emit('unlinked');
+      emit('unlinked', child);
     },
     (reason: unknown) => {
       loading.value = false;

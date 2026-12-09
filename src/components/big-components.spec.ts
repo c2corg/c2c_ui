@@ -240,6 +240,80 @@ describe('AssociationItems', () => {
     expect(buttons(moderator)[0]).toBe('Put it back');
   });
 
+  it('shows the Remove of the last document to the author of the image, on a route too', () => {
+    const route = { document_id: 5, type: 'r', title: 'Route', associations: {} };
+    const image = {
+      document_id: 3,
+      type: 'i',
+      title: 'A',
+      image_type: 'personal',
+      creator: { user_id: 7, created_at: new Date().toISOString() },
+      associations: { routes: [{}] },
+    };
+    const mountItems = (userId: number) =>
+      mount(AssociationItems, {
+        props: {
+          parent: route,
+          arrayName: 'images',
+          childType: 'image',
+          current: [{ document_id: 3, type: 'i', title: 'A' }],
+          images: { 3: image },
+        } as never,
+        global: {
+          config: { globalProperties: { ...globalProperties, $user: { isModerator: false, id: userId } } as never },
+          stubs: { AssociationImageLink: true, ModalCard, Teleport: true, DeleteDocumentWindow: true },
+        },
+      });
+
+    // its author: the window offers to delete it
+    expect(mountItems(7).find('button').attributes('disabled')).toBeUndefined();
+    // another user: not theirs to remove, as before
+    expect(mountItems(8).find('button').exists()).toBe(false);
+  });
+
+  it('removes the image whose orphan request answered, not the one picked meanwhile', async () => {
+    let answer: (value: unknown) => void = () => {};
+    vi.spyOn(c2c.association, 'remove').mockReturnValue(
+      new ApiData(new Promise((resolve) => (answer = resolve)) as never) as never
+    );
+    const outing = { document_id: 1, type: 'o', title: 'Outing', associations: { routes: [{}], users: [{}] } };
+    const imageA = { document_id: 3, type: 'i', title: 'A' };
+    const imageB = { document_id: 4, type: 'i', title: 'B' };
+    const current = [imageA, imageB];
+    const read = (id: number) => ({
+      document_id: id,
+      type: 'i',
+      image_type: 'collaborative',
+      associations: { outings: [{}] },
+    });
+    const wrapper = mount(AssociationItems, {
+      props: {
+        parent: outing,
+        arrayName: 'images',
+        childType: 'image',
+        current,
+        images: { 3: read(3), 4: read(4) },
+      } as never,
+      global: {
+        config: { globalProperties: { ...globalProperties, $user: { isModerator: true, id: 1 } } as never },
+        stubs: { AssociationImageLink: true, ModalCard, Teleport: true, DeleteDocumentWindow: true },
+      },
+    });
+    const rows = () => wrapper.findAll('.document-row button');
+    const windowButton = (text: string) => wrapper.findAll('button').find((button) => button.text() === text)!;
+
+    // A left orphan, B picked before the answer
+    await rows()[0]!.trigger('click');
+    await flushPromises();
+    await windowButton('Leave it orphan').trigger('click');
+    await rows()[1]!.trigger('click');
+    await flushPromises();
+    answer({ data: {} });
+    await flushPromises();
+
+    expect(current).toEqual([imageB]);
+  });
+
   it('associates a proposition, and puts back a removed document', async () => {
     vi.spyOn(c2c.association, 'create').mockReturnValue(apiData({}) as never);
     vi.spyOn(c2c.association, 'remove').mockReturnValue(apiData({}) as never);

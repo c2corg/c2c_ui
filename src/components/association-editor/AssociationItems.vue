@@ -58,8 +58,8 @@
       :parent="parent"
       :child="lastLink.child"
       :image="lastLink.image"
-      @unlinked="onUnlinked(lastLink.child)"
-      @deleted="onImageDeleted(lastLink.child)"
+      @unlinked="onUnlinked"
+      @deleted="onImageDeleted"
     />
 
     <div
@@ -174,7 +174,8 @@ const children = computed(() => {
           document,
           status,
           buttonLabel,
-          hidden: status === 'current' && !canRemove(props.parent, document),
+          // the window of the last document of an image shows it too: its author may delete it
+          hidden: status === 'current' && !canRemove(props.parent, document) && !lastLinkOf,
           disabled:
             status === 'current' ? !!block && !lastLinkOf : !canAdd(props.parent, document, props.forbiddenChildren),
           title: block ? BLOCK_TITLES[block]() : null,
