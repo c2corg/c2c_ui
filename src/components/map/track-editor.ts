@@ -1,5 +1,6 @@
 // The editor of a geometry on a MapLibre map: the point of a document, its track, or the rings of an area; the tracks
 // of the GPS files of /map. Ported from the track editor of eslopemap (app/js/track-edit.js, selection-tools.js).
+// In 3D too, on the terrain: the clicks in the sky are ignored.
 // No Vue: a map, a geometry in longitude and latitude, and callbacks. Its buttons are the page's (MapEditToolbar.vue).
 //
 // - click on the map: adds a position at the end of the line drawn (when drawing, or after the position selected when
@@ -149,6 +150,8 @@ export const EDITOR_LAYER_IDS = [
 const VERTEX_TOLERANCE = 10;
 const TOUCH_VERTEX_TOLERANCE = 20;
 const SEGMENT_TOLERANCE = 12;
+// in a tilted view, how far a point of the screen may come back from the ground it was taken for: further, it is the sky
+const GROUND_TOLERANCE = 20;
 const CASING_COLOR = '#2c3e50';
 const SELECTION_COLOR = '#3e8ed0';
 
@@ -174,7 +177,6 @@ export class TrackEditor {
   private inserting = false;
   private rectangle = false;
   private touch: boolean;
-  private paused = false;
   private destroyed = false;
   // the keys act on the editor after a click in the map, until a click elsewhere
   private focused = false;
@@ -317,7 +319,6 @@ export class TrackEditor {
   }
 
   private action(): EditAction | null {
-    if (this.paused) return null;
     // the mouse out of the map: no hint
     if (this.rectangle) return this.touch || this.pointed ? 'rectangle' : null;
     const placing = this.options.pointEditable && !this.geometry.point;
@@ -390,15 +391,18 @@ export class TrackEditor {
     this.rectangleElement.style.display = 'none';
   }
 
-  /** In 3D, or while the map shows something else: the editor does nothing, its geometry stays drawn */
-  setPaused(paused: boolean) {
-    this.paused = paused;
-    if (paused) {
-      this.stopMoving(true);
-      this.clearHover();
-      this.setRectangleMode(false);
-    }
-    this.render();
+  /**
+   * What the pointer is doing, ended before the camera is changed under it (2D to 3D and back): the position moved with
+   * the map stays where it is, the rectangle being drawn is given up
+   */
+  interrupt() {
+    this.stopMoving(true);
+    this.cancelRectangle();
+    this.clearHover();
+    this.pointer = null;
+    this.pointerPoint = null;
+    this.pointed = null;
+    this.pointerChanged();
   }
 
   undo() {
@@ -676,11 +680,40 @@ export class TrackEditor {
     return this.touch ? TOUCH_VERTEX_TOLERANCE : VERTEX_TOLERANCE;
   }
 
-  // the box around a point of the screen, in degrees
+  // the box around a point of the screen, in degrees: what may be hit there, before it is measured on the screen
   private boxAround(point: ScreenPoint, tolerance: number): Box {
-    const a = this.map.unproject([point.x - tolerance, point.y - tolerance]);
-    const b = this.map.unproject([point.x + tolerance, point.y + tolerance]);
-    return [Math.min(a.lng, b.lng), Math.min(a.lat, b.lat), Math.max(a.lng, b.lng), Math.max(a.lat, b.lat)];
+    // tilted, the ground under a few pixels is not flat: wider. With a corner in the sky, no box
+    const tilted = this.tilted();
+    const margin = tilted ? 2 * tolerance : tolerance;
+    const box = this.screenBox(point.x - margin, point.y - margin, point.x + margin, point.y + margin);
+    return box ?? [-Infinity, -Infinity, Infinity, Infinity];
+  }
+
+  // the box in degrees of a rectangle of the screen, by its four corners (the map may be rotated); null when one of
+  // them is in the sky
+  private screenBox(left: number, top: number, right: number, bottom: number): Box | null {
+    const corners: ScreenPoint[] = [
+      { x: left, y: top },
+      { x: right, y: top },
+      { x: right, y: bottom },
+      { x: left, y: bottom },
+    ];
+    const ground = corners.map((corner) => this.map.unproject([corner.x, corner.y]));
+    if (!corners.every((corner, i) => this.onGround(corner, ground[i]))) return null;
+    const lngs = ground.map(({ lng }) => lng);
+    const lats = ground.map(({ lat }) => lat);
+    return [Math.min(...lngs), Math.min(...lats), Math.max(...lngs), Math.max(...lats)];
+  }
+
+  // the ground in view. Tilted, the bounds of the map reach the horizon: the lower two thirds of the screen instead
+  private viewBox(): Box {
+    if (this.tilted()) {
+      const { clientWidth, clientHeight } = this.map.getContainer();
+      const box = this.screenBox(0, clientHeight / 3, clientWidth, clientHeight);
+      if (box) return box;
+    }
+    const bounds = this.map.getBounds();
+    return [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()];
   }
 
   private project = ([lng, lat]: [number, number]) => {
@@ -730,7 +763,7 @@ export class TrackEditor {
   }
 
   private inactive() {
-    return this.paused || this.destroyed || this.rectangle;
+    return this.destroyed || this.rectangle;
   }
 
   private onClick = (event: MapMouseEvent) => {
@@ -760,8 +793,26 @@ export class TrackEditor {
       this.select(this.selection?.kind === 'point' ? null : { kind: 'point' });
       return;
     }
-    this.clickEmpty([event.lngLat.lng, event.lngLat.lat]);
+    if (this.onGround(event.point, event.lngLat)) this.clickEmpty([event.lngLat.lng, event.lngLat.lat]);
   };
+
+  private tilted() {
+    return this.map.getPitch() > 0;
+  }
+
+  // false for a point of the screen in the sky of a tilted view: the position the map gives for it is not seen there
+  private onGround(point: ScreenPoint, { lng, lat }: { lng: number; lat: number }) {
+    if (!this.tilted()) return true;
+    const back = this.map.project([lng, lat]);
+    return Math.hypot(back.x - point.x, back.y - point.y) <= GROUND_TOLERANCE;
+  }
+
+  // the position at the centre of the screen (touch mode): in a tilted view, the one seen there on the terrain
+  private screenCenter() {
+    if (!this.tilted()) return this.map.getCenter();
+    const { clientWidth, clientHeight } = this.map.getContainer();
+    return this.map.unproject([clientWidth / 2, clientHeight / 2]);
+  }
 
   private clickEmpty(lngLat: number[]) {
     if (this.options.pointEditable && !this.geometry.point) {
@@ -789,7 +840,7 @@ export class TrackEditor {
       this.select(this.selection?.kind === 'point' ? null : { kind: 'point' });
       return;
     }
-    const center = this.map.getCenter();
+    const center = this.screenCenter();
     this.clickEmpty([center.lng, center.lat]);
   }
 
@@ -817,7 +868,7 @@ export class TrackEditor {
   }
 
   private onMove = () => {
-    if (this.moving && !this.paused) {
+    if (this.moving) {
       const lngLat = this.map.unproject([this.moving.screen.x, this.moving.screen.y]);
       this.geometry = moveVertex(this.geometry, this.moving.vertex, [lngLat.lng, lngLat.lat]);
       this.moving.moved = true;
@@ -863,7 +914,9 @@ export class TrackEditor {
     this.setCursor();
   }
 
-  private dragTo(lngLat: { lng: number; lat: number }) {
+  private dragTo(point: ScreenPoint, lngLat: { lng: number; lat: number }) {
+    // dragged into the sky: it stays where it was
+    if (!this.onGround(point, lngLat)) return;
     const drag = this.drag!;
     this.geometry =
       drag.target === 'point'
@@ -918,8 +971,10 @@ export class TrackEditor {
     // the dot between two positions: a new position, dragged
     const hover = this.segmentAt(event.point);
     if (hover && Math.hypot(hover.point.x - event.point.x, hover.point.y - event.point.y) < SEGMENT_TOLERANCE) {
-      const before = this.snapshot();
       const lngLat = this.map.unproject([hover.point.x, hover.point.y]);
+      // the straight line between two positions of a tilted view can pass over a ridge, in the sky
+      if (!this.onGround(hover.point, lngLat)) return;
+      const before = this.snapshot();
       this.geometry = insertVertex(this.geometry, hover.line, hover.index, [lngLat.lng, lngLat.lat]);
       this.startDrag({ line: hover.line, index: hover.index }, event);
       this.drag!.before = before;
@@ -931,10 +986,10 @@ export class TrackEditor {
 
   private onMouseMove = (event: MapMouseEvent) => {
     if (this.drag) {
-      this.dragTo(event.lngLat);
+      this.dragTo(event.point, event.lngLat);
       return;
     }
-    if (this.paused || this.destroyed || this.touch) return;
+    if (this.destroyed || this.touch) return;
     if (this.rectangle) {
       // only for the hint: the mouse is in the map
       if (!this.pointed) {
@@ -943,7 +998,7 @@ export class TrackEditor {
       }
       return;
     }
-    this.pointer = event.lngLat;
+    this.pointer = this.onGround(event.point, event.lngLat) ? event.lngLat : null;
     const original = event.originalEvent as MouseEvent | undefined;
     this.modifier = !!original && (original.shiftKey || original.ctrlKey || original.metaKey);
     this.pointerPoint = event.point;
@@ -1001,14 +1056,14 @@ export class TrackEditor {
   };
 
   private onTouchMove = (event: MapTouchEvent) => {
-    if (this.drag) this.dragTo(event.lngLat);
+    if (this.drag) this.dragTo(event.point, event.lngLat);
   };
 
   private onTouchEnd = () => this.endDrag();
 
   private onContextMenu = (event: Event) => {
     // the right button pans the map, as in eslopemap
-    if (!this.paused && (this.drawing || this.inserting)) event.preventDefault();
+    if (this.drawing || this.inserting) event.preventDefault();
   };
 
   private onDocumentPointerDown = (event: PointerEvent) => {
@@ -1017,7 +1072,7 @@ export class TrackEditor {
 
   private onKeyDown = (event: KeyboardEvent) => {
     if (!this.modifier && (event.shiftKey || event.ctrlKey || event.metaKey)) this.onKeyUp(event);
-    if (this.paused || !this.focused || isTyping(event.target)) return;
+    if (!this.focused || isTyping(event.target)) return;
     const key = event.key.toLowerCase();
     const command = event.ctrlKey || event.metaKey;
     if (command && key === 'z' && !event.shiftKey) {
@@ -1042,7 +1097,7 @@ export class TrackEditor {
 
   private onRectanglePointerDown = (event: PointerEvent) => {
     // not a button over the map ("Draw here"): its click would be lost
-    if (!this.rectangle || this.paused || event.button !== 0 || (event.target as Element).closest('button')) return;
+    if (!this.rectangle || event.button !== 0 || (event.target as Element).closest('button')) return;
     this.rectangleStart = { x: event.clientX, y: event.clientY };
     this.drawRectangle(event.clientX, event.clientY);
     this.map.dragPan?.disable();
@@ -1101,18 +1156,17 @@ export class TrackEditor {
       return;
     }
     const on = this.pointed?.on;
-    canvas.style.cursor =
-      this.paused || this.destroyed
-        ? ''
-        : this.drag
-          ? 'grabbing'
-          : on === 'vertex' || on === 'point'
-            ? 'pointer'
-            : on === 'segment' && this.hover
-              ? 'copy'
-              : this.rectangle || this.drawing || this.inserting || (this.options.pointEditable && !this.geometry.point)
-                ? 'crosshair'
-                : '';
+    canvas.style.cursor = this.destroyed
+      ? ''
+      : this.drag
+        ? 'grabbing'
+        : on === 'vertex' || on === 'point'
+          ? 'pointer'
+          : on === 'segment' && this.hover
+            ? 'copy'
+            : this.rectangle || this.drawing || this.inserting || (this.options.pointEditable && !this.geometry.point)
+              ? 'crosshair'
+              : '';
   }
 
   private clearHover() {
@@ -1239,8 +1293,7 @@ export class TrackEditor {
       this.verticesView = null;
       return { key: 0, mode: 'all' };
     }
-    const bounds = this.map.getBounds();
-    const view: Box = [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()];
+    const view = this.viewBox();
     const zoom = Math.round(this.map.getZoom() * 2);
     const known = this.verticesView;
     if (known && known.geometry === this.geometry && known.zoom === zoom && boxContains(known.area.box!, view)) {
@@ -1272,7 +1325,7 @@ export class TrackEditor {
       geometry,
       properties,
     });
-    const editable = !this.paused && !!this.options.linesEditable;
+    const editable = !!this.options.linesEditable;
 
     // the sources of the geometry are set again when it, or what they show of it, changed: not on each move of the
     // pointer (a track of 50 000 positions takes a second to set)
@@ -1334,9 +1387,7 @@ export class TrackEditor {
     );
     this.setData(
       'edit-hover',
-      this.hover && !this.paused
-        ? [feature({ type: 'Point', coordinates: lngLat(this.unprojected(this.hover.point)) })]
-        : []
+      this.hover ? [feature({ type: 'Point', coordinates: lngLat(this.unprojected(this.hover.point)) })] : []
     );
     this.setData(
       'edit-preview',
@@ -1345,8 +1396,7 @@ export class TrackEditor {
 
     this.crosshairElement.classList.toggle(
       'is-visible',
-      !this.paused &&
-        this.touch &&
+      this.touch &&
         (this.drawing || this.inserting || !!this.moving || (!!this.options.pointEditable && !this.geometry.point))
     );
     this.updateInsertMarker();
@@ -1374,10 +1424,10 @@ export class TrackEditor {
 
   // where the next position would go: from the end of the line drawn, or between the selected one and the next
   private previewLines(): number[][][] {
-    if (this.paused || !(this.drawing || this.inserting) || this.moving || this.drag) return [];
+    if (!(this.drawing || this.inserting) || this.moving || this.drag) return [];
     let target: number[] | null = null;
     if (this.touch) {
-      const center = this.map.getCenter();
+      const center = this.screenCenter();
       target = [center.lng, center.lat];
     } else if (this.pointer && !this.hover) {
       target = [this.pointer.lng, this.pointer.lat];
@@ -1400,7 +1450,7 @@ export class TrackEditor {
 
   // the "+" button next to the position selected: insert after it
   private updateInsertMarker() {
-    const vertex = this.selection?.kind === 'vertex' && !this.paused ? this.selection.vertex : null;
+    const vertex = this.selection?.kind === 'vertex' ? this.selection.vertex : null;
     if (!vertex || !this.options.linesEditable) {
       this.insertMarker?.remove();
       this.insertMarker = null;

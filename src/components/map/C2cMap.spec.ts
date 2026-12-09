@@ -3384,4 +3384,47 @@ describe('C2cMap edition of a geometry', () => {
     expect(wrapper.emitted('edit-end')).toHaveLength(1);
     wrapper.unmount();
   });
+
+  describe('in 3D', () => {
+    const open3d = async (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) => {
+      await wrapper.find('.ol-control-3d button').trigger('click');
+      await flushPromises();
+    };
+
+    it('keeps the editor, its toolbar and its drawing', async () => {
+      const { wrapper, map } = await mountMap({ edit: emptyEdit, show3d: true });
+      click(map, 6.8, 45.9);
+
+      await open3d(wrapper);
+      click(map, 6.9, 45.9);
+
+      expect(wrapper.find('.map-edit-toolbar').exists()).toBe(true);
+      expect((wrapper.emitted('edit')!.at(-1) as [EditGeometry])[0].lines[0]).toHaveLength(2);
+      expect(wrapper.find('.c2c-map--editing').exists()).toBe(true);
+      wrapper.unmount();
+    });
+
+    it('stays where the user draws, when 3D opens and closes', async () => {
+      const { wrapper, map } = await mountMap({ documents: [route], edit: emptyEdit, show3d: true });
+      map.cameras.length = 0;
+
+      await open3d(wrapper);
+      expect(map.cameras).toEqual([{ bearing: 0, pitch: 60 }]);
+
+      await wrapper.find('.ol-control-3d button').trigger('click');
+      expect(map.cameras.at(-1)).toEqual({ bearing: 0, pitch: 0 });
+      wrapper.unmount();
+    });
+
+    it('tells the page of the moves of the view while editing', async () => {
+      const { wrapper, map } = await mountMap({ edit: emptyEdit, show3d: true });
+      await open3d(wrapper);
+      const before = wrapper.emitted('move')?.length ?? 0;
+
+      map.fire('moveend');
+
+      expect(wrapper.emitted('move')).toHaveLength(before + 1);
+      wrapper.unmount();
+    });
+  });
 });

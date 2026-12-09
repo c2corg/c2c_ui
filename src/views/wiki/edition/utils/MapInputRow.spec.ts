@@ -30,6 +30,12 @@ describe('MapInputRow', () => {
     vi.restoreAllMocks();
   });
 
+  it('offers the 3D view of the map, to draw on the terrain', async () => {
+    const wrapper = await mountRow(() => Promise.resolve({ data: {} }));
+
+    expect(wrapper.findComponent({ name: 'C2cMap' }).props('show3d')).toBe(true);
+  });
+
   it('invites the users uploading GPS files without a linked account to link one', async () => {
     const wrapper = await mountRow(() => Promise.resolve({ data: { strava: 'not-configured' } }));
 

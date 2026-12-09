@@ -5,6 +5,7 @@
     :class="{
       'ol-touch': isTouchDevice,
       'c2c-map--flyover': flyover,
+      'c2c-map--editing': !!editorState,
       'c2c-map--track-times': bigEnoughForTrackTimes || isFullscreen,
       [`c2c-map--cursor-${pointerCursor}`]: !!pointerCursor,
       'c2c-map--flyover-window': flyoverWindow || panoramaWindow,
@@ -116,7 +117,7 @@
 
     <!-- the edition of a geometry (the edit prop): its buttons -->
     <map-edit-toolbar
-      v-if="edit && editorState && !is3d"
+      v-if="edit && editorState"
       :state="editorState"
       :lines-editable="edit.linesEditable"
       :point-editable="edit.pointEditable"
@@ -1419,7 +1420,8 @@ async function fitMapToDocuments(force?: boolean) {
   userMoved = false;
   // the 3D view fits the documents it was opened on (the view of a list)
   if (is3d.value) {
-    if (bounds3d) fit(extentFromLonLat(bounds3d));
+    // not while editing: the view stays where the user draws
+    if (bounds3d && !editor) fit(extentFromLonLat(bounds3d));
     return rounded(getExtent());
   }
   drawDocumentMarkers();
@@ -2384,7 +2386,6 @@ function updateEditor() {
       },
       onNotice: (message) => notify(message, 'is-warning'),
     });
-    editor.setPaused(is3d.value);
   } else {
     editor.setOptions(options);
   }
@@ -3371,8 +3372,9 @@ function open3d() {
   view2d = { center: [lng, lat], zoom: map.getZoom(), moved: userMoved };
   const { lines, markers } = documents3d();
   documents3dVersion++;
-  // a list of documents (search results) can be anywhere: the 3D view tilts the view of the map, it does not fit them
-  bounds3d = isList.value ? getExtent('EPSG:4326') : bounds3dOf(markers, lines);
+  // a list of documents (search results) can be anywhere: the 3D view tilts the view of the map, it does not fit them.
+  // Nor while editing
+  bounds3d = isList.value || editor ? getExtent('EPSG:4326') : bounds3dOf(markers, lines);
   const country = baseLayers.find((layer) => layer.title === base.value)?.country ?? documentsCountry();
   // the same layer in 3D when it has one there, else the orthophoto of its country
   base3d.value = (
@@ -3416,11 +3418,13 @@ function close3d() {
   map.setTerrain(null);
   setRotation(false);
   showLayers();
-  // the 2D<->3D toggle sets the tilt: a list stays where it is (its box filters the results), a document goes back to
-  // its 2D view, as the user left it
+  // the 2D<->3D toggle sets the tilt: a list stays where it is (its box filters the results), as a map being edited,
+  // where the user draws; a document goes back to its 2D view, as the user left it
   const { moved, ...view } = view2d!;
-  map.jumpTo({ ...(isList.value ? {} : view), bearing: 0, pitch: 0 });
-  userMoved = moved;
+  const stay = isList.value || !!editor;
+  map.jumpTo({ ...(stay ? {} : view), bearing: 0, pitch: 0 });
+  // an edited map stays there after a resize too
+  userMoved = editor ? true : moved;
   bounds3d = null;
   updateDensityOverlays();
   updateWaypointsOverlay();
@@ -4035,8 +4039,8 @@ watch(
   () => props.edit,
   () => void loaded.then(updateEditor)
 );
-// at once: the editor must be paused before the camera moves in 3D
-watch(is3d, (value) => editor?.setPaused(value), { flush: 'sync' });
+// at once: what the editor is doing ends before the camera moves, to 3D or back
+watch(is3d, () => editor?.interrupt(), { flush: 'sync' });
 
 watch(
   () => props.highlightedDocument,
@@ -4090,7 +4094,11 @@ onMounted(() => {
     if (!flyoverFrom) sendBoundsToUrl();
     mapZoom.value = created.getZoom();
     emit('zoom', created.getZoom());
-    if (is3d.value) return;
+    if (is3d.value) {
+      // the page that edits the geometry follows the view (the routes around a new outing)
+      if (editor) emit('move', rounded(filterExtent()), movedByUser);
+      return;
+    }
     updateEditMapLink();
     emitMoveEvent();
     loadProtectionAreas();
@@ -5034,6 +5042,11 @@ button.ol-control-layer-switcher-close {
       display: block;
     }
   }
+}
+
+/* while editing, a marker does not leave the page: the clicks go to the map */
+.c2c-map--editing :deep(.map-3d-marker) {
+  pointer-events: none;
 }
 
 :deep(.map-3d-marker-link) {
