@@ -1393,6 +1393,15 @@ function editExtent(): Extent {
   return positions.reduce<Extent>((acc, [x, y]) => extend(acc, [x, y, x, y]), EMPTY);
 }
 
+// the documents, their waypoints and the geometry edited, not their images nor the waypoints of the overlay
+function shownExtent(): Extent {
+  const extent = features
+    .filter((feature) => feature.group !== 'images' && feature.group !== 'nearby')
+    .map((feature) => geometryExtent(feature.geometry))
+    .reduce(extend, editExtent());
+  return isFiniteExtent(extent) ? extentFromLonLat(extent) : EMPTY;
+}
+
 // the map was shown before the documents of a search: it fits them when they come, if the search is still the same
 let fitOnFirstDocuments = false;
 // a peak of the panorama shown on the map (showFromPanorama)
@@ -1418,20 +1427,20 @@ async function fitMapToDocuments(force?: boolean) {
     return rounded(getExtent());
   }
   userMoved = false;
-  // the 3D view fits the documents it was opened on (the view of a list)
+  // the 3D view fits the documents it was opened on (the view of a list). While editing, the view stays where the user
+  // draws, unless the page asks (a track imported, a route associated): then on what there is now
   if (is3d.value) {
-    // not while editing: the view stays where the user draws
-    if (bounds3d && !editor) fit(extentFromLonLat(bounds3d));
+    if (!editor) {
+      if (bounds3d) fit(extentFromLonLat(bounds3d));
+    } else if (force) {
+      const shown = shownExtent();
+      if (isFiniteExtent(shown)) fit(shown);
+    }
     return rounded(getExtent());
   }
   drawDocumentMarkers();
 
-  // the documents and their waypoints, not their images nor the waypoints of the overlay
-  let extent = features
-    .filter((feature) => feature.group !== 'images' && feature.group !== 'nearby')
-    .map((feature) => geometryExtent(feature.geometry))
-    .reduce(extend, editExtent());
-  extent = isFiniteExtent(extent) ? extentFromLonLat(extent) : EMPTY;
+  let extent = shownExtent();
 
   if (!isFiniteExtent(extent)) {
     // the areas and the waypoints of the search
@@ -3397,7 +3406,7 @@ function open3d() {
   flightsReady = showFlights(created, lines);
   // the tilt of the 3D view, then its documents, whatever the 2D view was
   created.jumpTo({ bearing: 0, pitch: PITCH_3D });
-  void fitMapToDocuments(true);
+  if (!editor) void fitMapToDocuments(true);
 }
 
 function close3d() {
@@ -3892,7 +3901,8 @@ watch(
         const { lines, markers } = documents3d();
         bounds3d = bounds3dOf(markers, lines);
       }
-      fitMapToDocuments(true);
+      // results that come while the user edits in 3D do not move the view
+      if (!(is3d.value && editor)) fitMapToDocuments(true);
     }
   },
   { deep: 1 }

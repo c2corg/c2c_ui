@@ -870,9 +870,12 @@ export class TrackEditor {
   private onMove = () => {
     if (this.moving) {
       const lngLat = this.map.unproject([this.moving.screen.x, this.moving.screen.y]);
-      this.geometry = moveVertex(this.geometry, this.moving.vertex, [lngLat.lng, lngLat.lat]);
-      this.moving.moved = true;
-      this.scheduleRender();
+      // a view tilted further can leave the position over the sky: it stays where it was last on the ground
+      if (this.onGround(this.moving.screen, lngLat)) {
+        this.geometry = moveVertex(this.geometry, this.moving.vertex, [lngLat.lng, lngLat.lat]);
+        this.moving.moved = true;
+        this.scheduleRender();
+      }
     } else if (this.touch && (this.drawing || this.inserting)) {
       this.scheduleRender();
     }

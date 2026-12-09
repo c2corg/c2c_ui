@@ -873,4 +873,17 @@ describe('TrackEditor in a tilted view', () => {
     expect(editor.state.moving).toBe(false);
     expect(positions(editor.getGeometry())).toEqual([[[6.8, 45.9]]]);
   });
+
+  it('does not move a position into the sky with the map (touch mode)', () => {
+    const editor = createTilted({ touch: true });
+    editor.setGeometry({ point: null, lines: [[[6.8, 45.9, NaN, NaN]]] });
+    click(6.8, 45.9);
+    // the view tilted further: the place of the position on the screen is now over the sky
+    map.unproject = () => ({ lng: 7, lat: 60 });
+
+    map.fire('move');
+    map.fire('moveend');
+
+    expect(positions(editor.getGeometry())).toEqual([[[6.8, 45.9]]]);
+  });
 });

@@ -3416,6 +3416,32 @@ describe('C2cMap edition of a geometry', () => {
       wrapper.unmount();
     });
 
+    it('fits a track imported while editing, only when the page asks', async () => {
+      const { wrapper, map } = await mountMap({ edit: emptyEdit, show3d: true });
+      await open3d(wrapper);
+      const imported = {
+        point: null,
+        lines: [
+          [
+            [7.1, 45.1, NaN, NaN],
+            [7.2, 45.2, NaN, NaN],
+          ],
+        ],
+      };
+      await wrapper.setProps({ edit: { ...emptyEdit, geometry: imported } });
+      await flushPromises();
+      map.cameras.length = 0;
+      const exposed = wrapper.vm as unknown as { fitMapToDocuments(force?: boolean): Promise<unknown> };
+
+      await exposed.fitMapToDocuments();
+      expect(map.cameras).toEqual([]);
+
+      await exposed.fitMapToDocuments(true);
+      expect(map.cameras).toHaveLength(1);
+      expect(map.cameras[0]).toHaveProperty('bounds');
+      wrapper.unmount();
+    });
+
     it('tells the page of the moves of the view while editing', async () => {
       const { wrapper, map } = await mountMap({ edit: emptyEdit, show3d: true });
       await open3d(wrapper);
