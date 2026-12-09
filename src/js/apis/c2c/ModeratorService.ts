@@ -4,6 +4,7 @@ import {
   accountRemovalsPage,
   deletedDocumentDetails,
   deletedDocumentsPage,
+  documentExternalLinks,
   dismissedDuplicates,
   duplicateImagesPage,
   externalHostReview,
@@ -171,6 +172,11 @@ export default class ModeratorService {
         new: newLinks || undefined,
       },
     });
+  }
+
+  // the links of a document page that need a look (its marks): none for a document not collaborative
+  getDocumentExternalLinks(documentId: DocumentId) {
+    return this.api.getValidated(`/documents/external-links/${documentId}`, documentExternalLinks);
   }
 
   // null: no review any more

@@ -28,6 +28,7 @@ import type {
   OrphanImage,
   SiteAddressesDocument,
 } from '@/js/apis/c2c/schemas';
+import { EXTERNAL_LINK_FILTERS } from '@/js/apis/c2c/schemas';
 import { DATE_INPUT_SEARCH_DELAY } from '@/js/date-input';
 import { fakeGettext, fakeNgettext } from '@/js/gettext-test-utils';
 import documentUtils from '@/js/vue-plugins/document-utils';
@@ -1256,6 +1257,74 @@ describe('ExternalLinks', () => {
     api.reviewExternalHost.mockReset();
     api.recheckExternalLink.mockReset();
     api.replaceExternalLink.mockReset();
+  });
+
+  it('searches the address of a link marked on a document page, every status', async () => {
+    api.getExternalLinks.mockReturnValue(answer({ total: 0, counts: COUNTS, links: [] }));
+    await router.push({
+      name: 'moderation',
+      params: { tab: 'broken-links' },
+      query: { kind: 'external', q: 'http://dead.example/a' },
+    });
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+
+    expect(api.getExternalLinks).toHaveBeenCalledWith(0, 30, {
+      statuses: [...EXTERNAL_LINK_FILTERS],
+      host: undefined,
+      reviewed: false,
+      q: 'http://dead.example/a',
+      hand: false,
+      newLinks: false,
+    });
+    expect((wrapper.find('input.link-search').element as HTMLInputElement).value).toBe('http://dead.example/a');
+  });
+
+  it('opens the links to check by hand for a link marked so on a document page', async () => {
+    api.getExternalLinks.mockReturnValue(answer({ total: 0, counts: COUNTS, links: [] }));
+    await router.push({
+      name: 'moderation',
+      params: { tab: 'broken-links' },
+      query: { kind: 'external', q: 'http://gallica.example/1', view: 'hand' },
+    });
+    mount(ExternalLinks, { global: global() });
+    await flushPromises();
+
+    expect(api.getExternalLinks.mock.lastCall![2]).toMatchObject({ q: 'http://gallica.example/1', hand: true });
+  });
+
+  it('follows the address when it changes while the list is shown', async () => {
+    api.getExternalLinks.mockReturnValue(answer({ total: 0, counts: COUNTS, links: [] }));
+    await router.push({
+      name: 'moderation',
+      params: { tab: 'broken-links' },
+      query: { kind: 'external', q: 'http://gallica.example/1', view: 'hand' },
+    });
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+
+    // "Other sites" again: the default list, no search
+    await router.push({ name: 'moderation', params: { tab: 'broken-links' }, query: { kind: 'external' } });
+    await flushPromises();
+    expect(api.getExternalLinks.mock.lastCall![2]).toMatchObject({
+      statuses: ['gone', 'dead', 'failing', 'parked', 'suspect', 'offsite'],
+      q: undefined,
+      hand: false,
+    });
+    expect((wrapper.find('input.link-search').element as HTMLInputElement).value).toBe('');
+
+    // another mark: its address
+    await router.push({
+      name: 'moderation',
+      params: { tab: 'broken-links' },
+      query: { kind: 'external', q: 'http://dead.example/a' },
+    });
+    await flushPromises();
+    expect(api.getExternalLinks.mock.lastCall![2]).toMatchObject({
+      statuses: [...EXTERNAL_LINK_FILTERS],
+      q: 'http://dead.example/a',
+      hand: false,
+    });
   });
 
   it('lists the links by site, with their status, why, titles and documents', async () => {

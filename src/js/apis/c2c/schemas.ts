@@ -919,6 +919,28 @@ export const externalLinksPage = z.object({
   links: z.array(externalLink),
 });
 
+// a link of a document page that needs a look, for the moderators: not the page any more (broken), doubtful, of a site
+// the checker cannot read to check by hand (again), moved to an address to use
+export const documentLinkMark = z.object({
+  url: z.string(),
+  mark: z.enum(['broken', 'doubtful', 'hand', 'moved']),
+  status: z.string(),
+  review: z.nullish(z.string()),
+  error: z.nullish(z.string()),
+  http_status: z.nullish(z.number()),
+  final_url: z.nullish(z.string()),
+  last_checked_at: z.nullish(z.string()),
+  // the last hand check or review (optional: older API)
+  reviewed_at: z.nullish(z.string()),
+  // the texts (langs) and address fields (`url`) holding it
+  langs: z.array(z.string()),
+  fields: z.array(z.string()),
+});
+
+export type DocumentLinkMark = z.input<typeof documentLinkMark>;
+
+export const documentExternalLinks = z.object({ links: z.array(documentLinkMark) });
+
 export type ExternalLinkReview = 'genuine' | 'gone' | 'taken_over';
 
 export const externalLinkReview = z.object({ url: z.string(), review: z.nullable(z.string()) });

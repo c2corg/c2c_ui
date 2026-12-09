@@ -16,6 +16,7 @@ import cooker from '@/js/cooker';
 import { documentPathPrefix } from '@/js/document-paths';
 import bus from '@/js/event-bus';
 import { getImageUrl, type Image } from '@/js/image-urls';
+import { provideLinkMarks } from '@/js/link-marks';
 import { replaceRoute } from '@/js/replace-route';
 import { loadSanitizer } from '@/js/sanitizer';
 import utils from '@/js/utils';
@@ -342,6 +343,16 @@ export function useDocumentView<D extends C2cDocument = C2cDocument>(props: { dr
         ...(doc ? alternates(doc) : []),
       ],
     };
+  });
+
+  // for a moderator, the marks of the links of the page that need a look (link-marks.ts): not on a version, a draft
+  // nor a printout
+  provideLinkMarks(() => {
+    const doc = document.value as { document_id?: number; type?: string } | undefined;
+    if (!doc?.document_id || !doc.type || !isNormalView.value || !globals.$user.isModerator) {
+      return null;
+    }
+    return { documentId: doc.document_id, type: doc.type };
   });
 
   return {

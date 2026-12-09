@@ -1,10 +1,11 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
-import { h } from 'vue';
+import { h, nextTick, ref } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
 import Markdown from './Markdown.vue';
 
+import { LINK_MARKS_KEY, type LinkMarks } from '@/js/link-marks';
 import { loadSanitizer } from '@/js/sanitizer';
 
 // '@/js/config' reads CAMPTOCAMP_CONFIG, a constant injected by Vite (see vite.config.ts)
@@ -19,12 +20,13 @@ const rendered = async () => {
   await flushPromises();
 };
 
-const mountMarkdown = async (content: string) => {
+const mountMarkdown = async (content: string, marks?: ReturnType<typeof ref<LinkMarks>>) => {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
       { path: '/', name: 'home', component: { render: () => h('div') } },
       { path: '/routes/:id/:lang?/:title?', name: 'route', component: { render: () => h('div') } },
+      { path: '/moderation/:tab?', name: 'moderation', component: { render: () => h('div') } },
     ],
   });
   await router.push('/');
@@ -34,7 +36,14 @@ const mountMarkdown = async (content: string) => {
     props: { content },
     global: {
       plugins: [router],
-      config: { globalProperties: { $imageViewer: imageViewer, $language: { current: 'fr' } } as never },
+      config: {
+        globalProperties: {
+          $imageViewer: imageViewer,
+          $language: { current: 'fr' },
+          $gettext: (text: string) => text,
+        } as never,
+      },
+      provide: marks ? { [LINK_MARKS_KEY as symbol]: marks } : {},
     },
   });
   await rendered();
@@ -42,6 +51,41 @@ const mountMarkdown = async (content: string) => {
 };
 
 describe('Markdown', () => {
+  it('marks the links that need a look for a moderator, also when the marks come later', async () => {
+    const marks = ref<LinkMarks>(new Map());
+    const { wrapper, router } = await mountMarkdown(
+      '<p><a href="http://dead.example/a">dead</a> <a href="https://ok.example/">ok</a></p>',
+      marks
+    );
+    expect(wrapper.findAll('a.link-mark')).toHaveLength(0);
+
+    marks.value = new Map([
+      [
+        'http://dead.example/a',
+        {
+          url: 'http://dead.example/a',
+          mark: 'broken',
+          status: 'dead',
+          langs: ['fr'],
+          fields: [],
+        },
+      ],
+    ]);
+    await nextTick();
+    const tag = wrapper.find('a.link-mark');
+    expect(tag.text()).toBe('Broken link');
+    expect(tag.attributes('href')).toBe('/moderation/broken-links?kind=external&q=http://dead.example/a');
+
+    await tag.trigger('click');
+    await flushPromises();
+    expect(router.currentRoute.value.query).toEqual({ kind: 'external', q: 'http://dead.example/a' });
+
+    // the text again (another language): marked again
+    await wrapper.setProps({ content: '<a href="http://dead.example/a">mort</a>' });
+    await rendered();
+    expect(wrapper.findAll('a.link-mark')).toHaveLength(1);
+  });
+
   it('links the documents through the router', async () => {
     const { wrapper, router } = await mountMarkdown(
       '<a c2c:role="internal-link" c2c:document-type="routes" c2c:document-id="12" c2c:lang="fr" c2c:slug="arete">Arête</a>'
