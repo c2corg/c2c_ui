@@ -2209,6 +2209,51 @@ describe('ExternalLinks', () => {
       expect(wrapper.find('.replaced').exists()).toBe(true);
     });
 
+    it('shows the other address the API found, then replaces by it once confirmed', async () => {
+      api.replaceExternalLink.mockReturnValueOnce(
+        new ApiData(
+          Promise.reject({
+            response: {
+              status: 400,
+              data: {
+                status: 'error',
+                errors: [
+                  { location: 'body', name: 'new_url', description: 'the link now leads to another address' },
+                  { location: 'body', name: 'final_url', description: 'https://moved.example/newer' },
+                ],
+              },
+            },
+          })
+        )
+      );
+      const wrapper = await mountMoved();
+      await wrapper.find('.replace').trigger('click');
+      await wrapper.find('.replace-confirm-button').trigger('click');
+      await flushPromises();
+      const item = wrapper.findAll('.external-link-item')[0]!;
+      // no error: the confirmation stays, with the new address
+      expect(item.find('.replace-error').exists()).toBe(false);
+      expect(item.find('.replace-moved-again').exists()).toBe(true);
+      expect(item.find('.replace-confirm').text()).toContain('https://moved.example/newer');
+
+      api.replaceExternalLink.mockReturnValueOnce(
+        answer({
+          url: 'http://moved.example/old',
+          new_url: 'https://moved.example/newer',
+          documents: [37],
+          skipped: [],
+        })
+      );
+      await item.find('.replace-confirm-button').trigger('click');
+      await flushPromises();
+      expect(api.replaceExternalLink).toHaveBeenLastCalledWith(
+        'http://moved.example/old',
+        'https://moved.example/newer',
+        false
+      );
+      expect(wrapper.find('.replaced').exists()).toBe(true);
+    });
+
     it('says a redirection recorded temporary at once', async () => {
       api.getExternalLinks.mockReturnValue(
         answer({ total: 1, counts: COUNTS, links: [{ ...moved(), permanent: false }] })

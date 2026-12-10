@@ -270,6 +270,13 @@
                   The site redirects this link temporarily only: open the new address and replace only if it is the
                   right page.
                 </p>
+                <p
+                  v-if="movedAgain.has(link.url)"
+                  class="is-size-7 mt-1 has-text-weight-semibold replace-moved-again"
+                  v-translate
+                >
+                  The link now leads to this other address: open it and replace only if it is the right page.
+                </p>
                 <p class="is-size-7 mt-1">
                   {{ $ngettext('%{n} document to change', '%{n} documents to change', link.documents_count) }}
                 </p>
@@ -1041,6 +1048,9 @@ function replaceError(error: unknown): string {
 // the links whose temporary redirection the API reported (checked before it recorded whether it is)
 const temporaryLinks = reactive(new Set<string>());
 
+// the links the API found redirected to another page than the one shown: the new one shown, to confirm
+const movedAgain = reactive(new Set<string>());
+
 /** Whether the replacement of a link follows a temporary redirection (confirmed by the moderator) */
 function temporaryRedirection(link: ExternalLink): boolean {
   return link.permanent === false || temporaryLinks.has(link.url);
@@ -1077,10 +1087,18 @@ function replaceLink(link: ExternalLink) {
     },
     (error: unknown) => {
       busy.value = null;
-      if (
-        apiErrors(error)[0]?.description === 'the link is redirected temporarily only' &&
-        !temporaryRedirection(link)
-      ) {
+      const errors = apiErrors(error);
+      const finalUrl = errors.find((e) => e.name === 'final_url')?.description;
+      if (errors[0]?.description === 'the link now leads to another address' && finalUrl) {
+        // another page than the one shown: replaced by it once the moderator confirms it, having seen it
+        const shown = links.value.find((l) => l.url === link.url);
+        if (shown) {
+          shown.final_url = finalUrl;
+        }
+        movedAgain.add(link.url);
+        return;
+      }
+      if (errors[0]?.description === 'the link is redirected temporarily only' && !temporaryRedirection(link)) {
         // a temporary redirection: replaced once the moderator confirms it again, knowing it
         temporaryLinks.add(link.url);
         return;
