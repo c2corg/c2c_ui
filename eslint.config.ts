@@ -54,6 +54,15 @@ export default [
       'no-unused-vars': 'warn',
       // console.warn and console.error report the failures to the developers
       'no-console': ['warn', { allow: ['warn', 'error'] }],
+      // Safari 16+, and iOS 15 is kept (.browserslistrc): it threw before the request was sent
+      'no-restricted-properties': [
+        'error',
+        {
+          object: 'AbortSignal',
+          property: 'timeout',
+          message: 'Use timeoutSignal() of src/js/timeout-signal.ts (iOS 15).',
+        },
+      ],
       'vue/no-v-html': 'off',
       'vue/order-in-components': 'warn',
       'vue/require-prop-types': 'warn',
@@ -96,6 +105,12 @@ export default [
       'no-unused-vars': 'off',
       '@typescript-eslint/no-unused-vars': 'warn',
     },
+  },
+
+  // the one place that may call AbortSignal.timeout, when the browser has it
+  {
+    files: ['src/js/timeout-signal.ts', 'src/js/timeout-signal.spec.ts'],
+    rules: { 'no-restricted-properties': 'off' },
   },
 
   // run by Node (the specs by Vitest)

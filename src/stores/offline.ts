@@ -7,6 +7,7 @@ import { computed, ref } from 'vue';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import config from '@/js/config';
+import { timeoutSignal } from '@/js/timeout-signal';
 import { preloadView } from '@/js/view-translations';
 import { forgetSyncedUsers, syncedUsers } from '@/pwa/favourites-cache';
 import * as idb from '@/pwa/offline-store';
@@ -73,7 +74,7 @@ export async function reloadPagesAfterDeploy(types: string[]) {
 // The browser says it is offline on some phones that still have a network: a request to the API decides
 async function apiReachable() {
   try {
-    await fetch(`${config.urls.api}/health`, { mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(4000) });
+    await fetch(`${config.urls.api}/health`, { mode: 'no-cors', cache: 'no-store', signal: timeoutSignal(4000) });
     return true;
   } catch {
     return false;

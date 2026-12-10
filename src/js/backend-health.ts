@@ -4,6 +4,8 @@
  * is kept a minute.
  */
 
+import { timeoutSignal } from '@/js/timeout-signal';
+
 const TIMEOUT_MS = 5000;
 const CACHE_MS = 60 * 1000;
 
@@ -29,7 +31,7 @@ async function fetchBackendHealth(api: string): Promise<BackendHealth> {
     const response = await fetch(`${api.replace(/\/+$/, '')}/health`, {
       // the point is to see what runs now
       cache: 'no-store',
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: timeoutSignal(TIMEOUT_MS),
     });
     if (!response.ok) {
       return { error: response.status };
