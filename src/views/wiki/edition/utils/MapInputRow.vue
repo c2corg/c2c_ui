@@ -38,6 +38,7 @@
           :edit="edit"
           show-center-on-geolocation
           show-recenter-on
+          show3d
           @move="$emit('move', $event)"
           @edit="onEdit"
         />

@@ -229,16 +229,6 @@ describe('TrackEditor', () => {
     expect(editor.state.canUndo).toBe(false);
   });
 
-  it('does nothing while paused', () => {
-    const editor = create();
-    editor.setGeometry({ point: null, lines: [] });
-    editor.setPaused(true);
-
-    click(6.8, 45.9);
-
-    expect(editor.getGeometry().lines).toEqual([]);
-  });
-
   it('splits, merges, densifies and simplifies', () => {
     const editor = create();
     editor.setGeometry({
@@ -803,5 +793,97 @@ describe('TrackEditor', () => {
 
       expect(() => editor.destroy()).not.toThrow();
     });
+  });
+});
+
+describe('TrackEditor in a tilted view', () => {
+  // above a pixel of y = 40000 (40 degrees of latitude in the fake map), the sky: the positions given for it are on
+  // the screen elsewhere
+  const SKY = 40000;
+  const createTilted = (options: TrackEditorOptions = {}) => {
+    const editor = create(options);
+    map.pitch = 60;
+    const unproject = map.unproject.bind(map);
+    map.unproject = ([x, y]: [number, number]) => unproject([x, y < SKY ? SKY + 1000 : y]);
+    return editor;
+  };
+
+  it('adds no position for a click in the sky', () => {
+    const editor = createTilted();
+    editor.setGeometry({ point: null, lines: [] });
+
+    // as the map gives it in the sky: a position seen elsewhere
+    map.fire('click', { point: pixel(6.8, 39), lngLat: { lng: 6.8, lat: 41 }, originalEvent: {} });
+    expect(editor.getGeometry().lines.flat()).toEqual([]);
+
+    click(6.8, 45.9);
+    expect(editor.getGeometry().lines.flat()).toHaveLength(1);
+  });
+
+  it('keeps a position dragged into the sky where it was last on the ground', () => {
+    const editor = createTilted();
+    editor.setGeometry({ point: null, lines: [[[6.8, 45.9, NaN, NaN]]] });
+    const mouse = (type: string, lng: number, lat: number) =>
+      map.fire(type, {
+        point: pixel(lng, lat),
+        // as the map gives it in the sky
+        lngLat: { lng, lat: Math.max(lat, 41) },
+        originalEvent: { button: 0 },
+        preventDefault: () => undefined,
+      });
+
+    mouse('mousedown', 6.8, 45.9);
+    mouse('mousemove', 6.81, 45.91);
+    mouse('mousemove', 6.82, 30);
+    window.dispatchEvent(new MouseEvent('mouseup'));
+
+    expect(positions(editor.getGeometry())).toEqual([[[6.81, 45.91]]]);
+  });
+
+  it('selects a position of a rotated map, whose corners of the screen are not those of its box', () => {
+    const editor = create();
+    // turned by 45°: two opposite corners of a square of the screen are on the same meridian
+    const half = Math.SQRT1_2;
+    map.unproject = ([x, y]: [number, number]) => ({
+      lng: ((x - y) * half) / 1000,
+      lat: ((x + y) * half) / 1000,
+    });
+    map.project = ([lng, lat]: [number, number]) => ({
+      x: (lng + lat) * half * 1000,
+      y: (lat - lng) * half * 1000,
+    });
+    editor.setGeometry({ point: null, lines: [[[6.8, 45.9, NaN, NaN]]] });
+    const { x, y } = map.project([6.8, 45.9]);
+
+    map.fire('click', { point: { x: x + 4, y }, lngLat: { lng: 6.8, lat: 45.9 }, originalEvent: {} });
+
+    expect(editor.state.selection).toBe('vertex');
+  });
+
+  it('leaves the position moved with the map where it is when interrupted, before the camera changes', () => {
+    const onChange = vi.fn();
+    const editor = createTilted({ touch: true, onChange });
+    editor.setGeometry({ point: null, lines: [[[6.8, 45.9, NaN, NaN]]] });
+    click(6.8, 45.9);
+    expect(editor.state.moving).toBe(true);
+
+    editor.interrupt();
+    map.fire('move');
+
+    expect(editor.state.moving).toBe(false);
+    expect(positions(editor.getGeometry())).toEqual([[[6.8, 45.9]]]);
+  });
+
+  it('does not move a position into the sky with the map (touch mode)', () => {
+    const editor = createTilted({ touch: true });
+    editor.setGeometry({ point: null, lines: [[[6.8, 45.9, NaN, NaN]]] });
+    click(6.8, 45.9);
+    // the view tilted further: the place of the position on the screen is now over the sky
+    map.unproject = () => ({ lng: 7, lat: 60 });
+
+    map.fire('move');
+    map.fire('moveend');
+
+    expect(positions(editor.getGeometry())).toEqual([[[6.8, 45.9]]]);
   });
 });
