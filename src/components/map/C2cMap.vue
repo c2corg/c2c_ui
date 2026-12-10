@@ -1093,13 +1093,8 @@ const mapCollapsed = ref(false);
 // the observer of the map has reported a size at least once (until then, the size of the container is not known)
 let mapObserved = false;
 const mapIsHidden = () => mapCollapsed.value || (mapObserved && map!.getContainer().clientHeight === 0);
-// the switch of a phone goes to the filter row of the page only once the map has been on screen (not in the list+map mode,
-// where the map is below the list and not yet seen)
-const mapSeen = ref(false);
-const filterTeleportTarget = computed(() =>
-  mapSeen.value || filterDocumentsWithMap.value ? props.filterControlTarget : ''
-);
-let seenObserver: IntersectionObserver | undefined;
+// on a phone the one switch lives in the filter row of the page (filterControlTarget), on a wider layout in the map
+const filterTeleportTarget = computed(() => props.filterControlTarget);
 // the extent the filter last took from the map, kept while the map is collapsed
 let lastFramedExtent: number[] | null = null;
 // the filter was released, or the results changed, while the map was hidden: it is fitted to the documents when shown
@@ -3917,7 +3912,8 @@ const resizeObserver = new ResizeObserver(([entry]) => {
     clearTimeout(resizeTimer);
     // the same rule as a pin or a full screen change, checked when it runs (the user may have moved the map meanwhile);
     // a peak shown from the panorama stays centred (see fitMapToDocuments)
-    const force = refitWhenShown && !mapCollapsed.value && !filterDocumentsWithMap.value;
+    // also when the page turned the filter on at the same time (the map alone): it is the fitted extent that filters
+    const force = refitWhenShown && !mapCollapsed.value;
     if (force) refitWhenShown = false;
     resizeTimer = setTimeout(() => void fitMapToDocuments(force), 200);
   }
@@ -4265,16 +4261,6 @@ onMounted(() => {
   bus.on('elevation_profile', onElevationProfile);
   if (props.followPosition && props.showCenterOnGeolocation) void watchPositionPermission();
   resizeObserver.observe(rootElementEl.value!);
-  if (typeof IntersectionObserver === 'undefined') mapSeen.value = true;
-  else {
-    seenObserver = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting)) {
-        mapSeen.value = true;
-        seenObserver?.disconnect();
-      }
-    });
-    seenObserver.observe(rootElementEl.value!);
-  }
 });
 
 onBeforeUnmount(() => {
@@ -4287,7 +4273,6 @@ onBeforeUnmount(() => {
   DENSITY_TYPES.forEach(cancelDensityRequest);
   waypointsRequest?.abort();
   resizeObserver.disconnect();
-  seenObserver?.disconnect();
   clearTimeout(resizeTimer);
   clearTimeout(tapTimeout);
   clearTimeout(sheetTimeout);
