@@ -1432,7 +1432,7 @@ describe('C2cMap', () => {
     it('makes one step of the history of the moves close to each other', async () => {
       let now = 1_000_000;
       vi.spyOn(Date, 'now').mockImplementation(() => now);
-      const { wrapper, map } = await mountMap({ documents: [route] }, '/routes?bbox=1,2,3,4');
+      const { wrapper, map } = await mountMap({ documents: [route], forceFilter: true }, '/routes?bbox=1,2,3,4');
       const push = vi.spyOn(wrapper.vm.$router, 'push');
       const replace = vi.spyOn(wrapper.vm.$router, 'replace');
       const move = async (extent: [number, number, number, number], after: number) => {
@@ -2648,7 +2648,10 @@ describe('C2cMap', () => {
       });
 
       it('keeps the view of a map that is the filter of the search, in 2D and in 3D', async () => {
-        const { wrapper, map } = await mountMap({ documents: [route], show3d: true }, '/routes?bbox=1,2,3,4');
+        const { wrapper, map } = await mountMap(
+          { documents: [route], show3d: true, forceFilter: true },
+          '/routes?bbox=1,2,3,4'
+        );
         resized(800);
         map.cameras.length = 0;
         resized(700);

@@ -404,6 +404,7 @@ watch(() => [route.query.offset, route.query.limit], scrollResultsToTop);
 /* inline, on the line of the filters: it wraps with them. Hidden while nothing is teleported into it (the map is not shown) */
 .map-filter-slot {
   display: inline-block;
+  max-width: 100%;
 }
 
 .map-filter-slot:empty {

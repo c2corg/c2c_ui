@@ -325,12 +325,12 @@
     <!-- defer: the target is looked up once the page is mounted. On a client-side navigation the map is already loaded, so
          it mounts in the same pass as the page, before the target (in the page) is in the document: the switch was then
          lost, and the page stuck on its loading state -->
-    <teleport :to="filterControlTarget || 'body'" :disabled="!filterControlTarget" defer>
+    <teleport :to="filterTeleportTarget || 'body'" :disabled="!filterTeleportTarget" defer>
       <div
         v-show="filterControlShown && online"
         class="ol-control ol-control-use-map-as-filter"
         :class="{
-          'ol-control-use-map-as-filter--in-page': filterControlTarget,
+          'ol-control-use-map-as-filter--in-page': filterTeleportTarget,
           'ol-control-use-map-as-filter--call': callCard,
         }"
       >
@@ -1077,7 +1077,7 @@ watch(
 const isFullscreen = ref(false);
 const bearing = ref(0);
 const attributionCollapsed = ref(true);
-const filterDocumentsWithMap = ref(Boolean(route.query.bbox) || props.forceFilter);
+const filterDocumentsWithMap = ref(props.forceFilter);
 // until the user moves the map or turns the filter on or off, the extent it writes replaces the page: it is not one more
 // step of the history (back would come to the page without it, which would write it again)
 let automaticBbox = true;
@@ -1092,6 +1092,13 @@ const mapMovedAway = ref(false);
 const mapCollapsed = ref(false);
 // the observer of the map has reported a size at least once (until then, the size of the container is not known)
 let mapObserved = false;
+// the switch of a phone goes to the filter row of the page only once the map has been on screen (not in the list+map mode,
+// where the map is below the list and not yet seen)
+const mapSeen = ref(false);
+const filterTeleportTarget = computed(() =>
+  mapSeen.value || filterDocumentsWithMap.value ? props.filterControlTarget : ''
+);
+let seenObserver: IntersectionObserver | undefined;
 // the extent the filter last took from the map, kept while the map is collapsed
 let lastFramedExtent: number[] | null = null;
 const callToAction = computed(
@@ -4238,6 +4245,16 @@ onMounted(() => {
   bus.on('elevation_profile', onElevationProfile);
   if (props.followPosition && props.showCenterOnGeolocation) void watchPositionPermission();
   resizeObserver.observe(rootElementEl.value!);
+  if (typeof IntersectionObserver === 'undefined') mapSeen.value = true;
+  else {
+    seenObserver = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        mapSeen.value = true;
+        seenObserver?.disconnect();
+      }
+    });
+    seenObserver.observe(rootElementEl.value!);
+  }
 });
 
 onBeforeUnmount(() => {
@@ -4250,6 +4267,7 @@ onBeforeUnmount(() => {
   DENSITY_TYPES.forEach(cancelDensityRequest);
   waypointsRequest?.abort();
   resizeObserver.disconnect();
+  seenObserver?.disconnect();
   clearTimeout(resizeTimer);
   clearTimeout(tapTimeout);
   clearTimeout(sheetTimeout);
@@ -4747,8 +4765,13 @@ button.ol-control-layer-switcher-close {
   label {
     min-width: 0;
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+
+    /* the text shrinks and is cut, not the label: its ::before is the toggle */
+    > span {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
   }
 
   .is-info:checked + label::before {
@@ -4761,6 +4784,7 @@ button.ol-control-layer-switcher-close {
 .ol-control-use-map-as-filter.ol-control-use-map-as-filter--in-page {
   position: static;
   display: inline-flex;
+  max-width: 100%;
   height: auto;
   padding: 0;
   background: none;
@@ -4784,8 +4808,6 @@ button.ol-control-layer-switcher-close {
     font-weight: 700;
     color: rgb(0, 60, 136);
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 }
 
