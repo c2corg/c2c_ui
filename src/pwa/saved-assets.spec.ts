@@ -62,25 +62,35 @@ describe('saved assets', () => {
   });
 
   it('counts a file that does not come in time as failed, the others kept', async () => {
-    // the timeout of the stalled request is over at once
-    const timedOut = new AbortController();
-    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timedOut.signal);
-    vi.mocked(fetch).mockImplementation(
-      (url, init) =>
-        new Promise((resolve, reject) => {
-          if (String(url) !== TILE_A) {
-            return resolve(new Response(String(url)));
-          }
-          init!.signal!.addEventListener('abort', () => reject(new DOMException('timeout', 'TimeoutError')));
-          timedOut.abort();
-        })
-    );
+    vi.useFakeTimers();
+    try {
+      // the tile never answers, until its request is aborted
+      vi.mocked(fetch).mockImplementation(
+        (url, init) =>
+          new Promise((resolve, reject) => {
+            if (String(url) !== TILE_A) {
+              return resolve(new Response(String(url)));
+            }
+            init!.signal!.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+          })
+      );
 
-    const kept = await keepAssets([IMAGE, TILE_A]);
-    expect(kept.keys).toEqual([IMAGE]);
-    expect(kept.failed).toBe(1);
-    expect(AbortSignal.timeout).toHaveBeenCalledWith(ASSET_TIMEOUT_MS);
-    vi.mocked(AbortSignal.timeout).mockRestore();
+      const keeping = keepAssets([IMAGE, TILE_A]);
+      await vi.advanceTimersByTimeAsync(ASSET_TIMEOUT_MS - 1);
+      let settled = false;
+      void keeping.then(() => (settled = true));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(settled).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(1);
+      const kept = await keeping;
+      expect(kept.keys).toEqual([IMAGE]);
+      expect(kept.failed).toBe(1);
+      // no timer left behind by the files that came
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('removes only the files no saved document uses', async () => {

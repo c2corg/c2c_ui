@@ -1,7 +1,7 @@
 // The state of an offline copy, as its tags and badges show it
 import { describe, expect, it } from 'vitest';
 
-import { copyStateOf } from './favourite-rows';
+import { copyStateOf, formatPercent } from './favourite-rows';
 
 import { OFFLINE_MODE, ONLINE_MODE, type SavedEntry } from '@/pwa/offline-store';
 
@@ -38,5 +38,13 @@ describe('copy state', () => {
     expect(copyStateOf(copy(40), true)).toBeNull();
     expect(copyStateOf({ ...copy(0), mode: ONLINE_MODE, data: null })).toBeNull();
     expect(copyStateOf(null)).toBeNull();
+  });
+});
+
+describe('percent', () => {
+  it('is written as the language writes it', () => {
+    expect(formatPercent(42, 'en')).toBe('42%');
+    // a no-break space in French (narrow or not, depending on the ICU data)
+    expect(formatPercent(42, 'fr')).toMatch(/^42[\u00a0\u202f]%$/);
   });
 });

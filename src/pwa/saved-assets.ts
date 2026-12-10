@@ -70,16 +70,15 @@ export async function keepAssets(
   onProgress?.(done, total);
   const worker = async () => {
     for (let key = queue.shift(); key !== undefined; key = queue.shift()) {
+      // A timer and not AbortSignal.timeout, which iOS 15 lacks (.browserslistrc). Running until the file is in the
+      // cache: a response whose body stalls fails as well
+      const timeout = new AbortController();
+      const timer = setTimeout(() => timeout.abort(), ASSET_TIMEOUT_MS);
       try {
         // With CORS, a copy the page can read and that the browser counts at its size (an opaque one counts several MB).
         // From the network: the copy of the HTTP cache of an image the page showed came without CORS headers.
         // cache: 'reload' also tells the service worker to leave the request alone (service-worker.ts)
-        // the signal covers the body too: a response whose body stalls fails as well
-        const response = await fetch(key, {
-          credentials: 'omit',
-          cache: 'reload',
-          signal: AbortSignal.timeout(ASSET_TIMEOUT_MS),
-        });
+        const response = await fetch(key, { credentials: 'omit', cache: 'reload', signal: timeout.signal });
         if (!response.ok) {
           throw new Error(String(response.status));
         }
@@ -89,6 +88,8 @@ export async function keepAssets(
         result.bytes += bytes;
       } catch {
         result.failed++;
+      } finally {
+        clearTimeout(timer);
       }
       onProgress?.(++done, total);
     }

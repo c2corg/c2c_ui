@@ -59,12 +59,12 @@ import { useGlobalProperties } from '@/js/composables/global-properties';
 import { notify, notifyWithAction, toast } from '@/js/toast';
 import { useFavouritesStore } from '@/stores/favourites';
 import { useOfflineStore } from '@/stores/offline';
-import { copyStateOf } from '@/views/user/favourite-rows';
+import { copyStateOf, formatPercent } from '@/views/user/favourite-rows';
 
 // the document of the page, kept in the language it is shown in
 const props = defineProps<{ documentType: string; documentId: number; lang: string; title: string }>();
 
-const { $gettext } = useGlobalProperties();
+const { $gettext, $language } = useGlobalProperties();
 const favourites = useFavouritesStore();
 const offline = useOfflineStore();
 const dialog = useTemplateRef<InstanceType<typeof ModalCard>>('dialog');
@@ -90,7 +90,9 @@ const progressDots = computed(() => {
 
 const label = computed(() => {
   if (busy.value) {
-    return percent.value === null ? $gettext('Saving offline…') : `${$gettext('Saving offline…')} ${percent.value} %`;
+    return percent.value === null
+      ? $gettext('Saving offline…')
+      : $gettext('Saving offline… %{percent}', { percent: formatPercent(percent.value, $language.current) });
   }
   if (!favourite.value) {
     return $gettext('Add to favourites');
@@ -209,7 +211,8 @@ defineExpose({ tap });
   }
 
   &.is-very-old {
-    background: color-mix(in srgb, var(--c2c-danger) 65%, var(--c2c-white));
+    /* --c2c-danger 65% on white, precomputed: color-mix() needs Chrome 111 and Safari 16.2 (.browserslistrc) */
+    background: hsl(348, 86%, 75%);
   }
 
   &.is-incomplete {

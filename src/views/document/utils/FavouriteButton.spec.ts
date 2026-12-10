@@ -66,7 +66,13 @@ function mountButton() {
     attachTo: document.body,
     global: {
       stubs: { FaIcon: { props: ['icon'], template: '<i :data-icon="icon" />' } },
-      config: { globalProperties: { $gettext: (s: string) => s } as never },
+      config: {
+        globalProperties: {
+          $gettext: (text: string, values: Record<string, string> = {}) =>
+            text.replace(/%\{(\w+)\}/g, (_, name: string) => values[name]),
+          $language: { current: 'en' },
+        } as never,
+      },
     },
   });
 }
@@ -177,7 +183,7 @@ describe('FavouriteButton', () => {
     state.offline.percent = 40;
     await flushPromises();
     expect(solidDots()).toBe(4);
-    expect(button(wrapper).attributes('title')).toBe('Saving offline… 40 %');
+    expect(button(wrapper).attributes('title')).toBe('Saving offline… 40%');
     state.offline.percent = 100;
     await flushPromises();
     expect(solidDots()).toBe(8);

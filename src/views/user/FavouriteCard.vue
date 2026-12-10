@@ -24,7 +24,7 @@
           <span class="tag is-light">
             <fa-icon :icon="busy ? 'spinner' : 'arrow-down'" :spin="busy" />&nbsp;{{ $gettext('Offline') }}
             <!-- the share of its files downloaded: hundreds of map tiles on a phone network -->
-            <template v-if="busy && percent !== null">&nbsp;{{ percent }}&nbsp;%</template>
+            <template v-if="busy && percent !== null">&nbsp;{{ formatPercent(percent, $language.current) }}</template>
           </span>
           <span class="is-size-7 has-text-grey">
             <template v-if="row.entry.downloadedAt">{{ $dateUtils.timeAgo(row.entry.downloadedAt) }}</template>
@@ -74,7 +74,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
-import { copyStateOf, formatSize, type FavouriteRow } from './favourite-rows';
+import { copyStateOf, formatPercent, formatSize, type FavouriteRow } from './favourite-rows';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { useOfflineStore } from '@/stores/offline';

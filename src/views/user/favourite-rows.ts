@@ -82,3 +82,7 @@ export const formatSize = (bytes: number, lang?: string | null) =>
     unit: 'megabyte',
     maximumFractionDigits: bytes < 1e7 ? 1 : 0,
   }).format(Math.max(bytes, 1e5) / 1e6);
+
+// a share from 0 to 100, as the language writes it: "42 %" in French, "42%" in English
+export const formatPercent = (percent: number, lang?: string | null) =>
+  new Intl.NumberFormat(lang ?? undefined, { style: 'percent' }).format(percent / 100);
