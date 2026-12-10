@@ -3059,7 +3059,7 @@ function loadProtectionAreas() {
           type: 'Feature',
           geometry: result.geometry,
           properties: {
-            // drawn with a dashed outline
+            // drawn with a thicker dark outline
             aerial: isAerialArea(result.practices),
             // its colour
             kind,
