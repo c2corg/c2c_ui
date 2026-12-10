@@ -2125,7 +2125,7 @@ describe('ExternalLinks', () => {
       expect(api.replaceExternalLink).toHaveBeenCalledWith(
         'http://moved.example/old',
         'https://moved.example/new',
-        false
+        true
       );
       expect(wrapper.findAll('.external-link-item').map((item) => item.find('.url a').text())).toEqual([
         'http://dead.example/a',
@@ -2179,29 +2179,17 @@ describe('ExternalLinks', () => {
       expect(item.find('.replace').attributes('disabled')).toBeUndefined();
     });
 
-    it('asks to confirm a temporary redirection the API reported, then replaces', async () => {
-      api.replaceExternalLink.mockReturnValueOnce(refused('the link is redirected temporarily only'));
+    it('replaces at once a redirection not known permanent, without a second confirmation', async () => {
+      api.replaceExternalLink.mockReturnValue(
+        answer({ url: 'http://moved.example/old', new_url: 'https://moved.example/new', documents: [37], skipped: [] })
+      );
       const wrapper = await mountMoved();
       await wrapper.find('.replace').trigger('click');
       expect(wrapper.find('.replace-temporary').exists()).toBe(false);
       await wrapper.find('.replace-confirm-button').trigger('click');
       await flushPromises();
-      const item = wrapper.findAll('.external-link-item')[0]!;
-      // no error: the confirmation stays, saying the redirection is temporary
-      expect(item.find('.replace-error').exists()).toBe(false);
-      expect(item.find('.replace-temporary').text()).toContain('temporarily only');
-
-      api.replaceExternalLink.mockReturnValueOnce(
-        answer({
-          url: 'http://moved.example/old',
-          new_url: 'https://moved.example/new',
-          documents: [37, 38],
-          skipped: [],
-        })
-      );
-      await item.find('.replace-confirm-button').trigger('click');
-      await flushPromises();
-      expect(api.replaceExternalLink).toHaveBeenLastCalledWith(
+      expect(api.replaceExternalLink).toHaveBeenCalledTimes(1);
+      expect(api.replaceExternalLink).toHaveBeenCalledWith(
         'http://moved.example/old',
         'https://moved.example/new',
         true
@@ -2249,7 +2237,7 @@ describe('ExternalLinks', () => {
       expect(api.replaceExternalLink).toHaveBeenLastCalledWith(
         'http://moved.example/old',
         'https://moved.example/newer',
-        false
+        true
       );
       expect(wrapper.find('.replaced').exists()).toBe(true);
     });
