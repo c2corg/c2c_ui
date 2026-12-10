@@ -338,6 +338,12 @@ onBeforeUnmount(() => {
 
 /* Not scoped syle, because CSS selector are not explicitly present in template */
 .markdown-content {
+  /*
+   * a word wider than the text (a long address, a long name) breaks onto the next line instead of overflowing; not
+   * anywhere, which would also shrink the columns of the tables (L# tables) down to their widest letter
+   */
+  overflow-wrap: break-word;
+
   &:not(:last-child) {
     margin-bottom: 1.5rem;
   }
