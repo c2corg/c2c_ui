@@ -3913,9 +3913,14 @@ const resizeObserver = new ResizeObserver(([entry]) => {
     // the same rule as a pin or a full screen change, checked when it runs (the user may have moved the map meanwhile);
     // a peak shown from the panorama stays centred (see fitMapToDocuments)
     // also when the page turned the filter on at the same time (the map alone): it is the fitted extent that filters
-    const force = refitWhenShown && !mapCollapsed.value;
-    if (force) refitWhenShown = false;
-    resizeTimer = setTimeout(() => void fitMapToDocuments(force), 200);
+    // the flag is consumed by the timer that survives (a later resize replaces this one)
+    resizeTimer = setTimeout(() => {
+      const force = refitWhenShown && !mapCollapsed.value;
+      if (force) refitWhenShown = false;
+      void fitMapToDocuments(force).then(() => {
+        if (force) mapMovedAway.value = false;
+      });
+    }, 200);
   }
   lastSize = size;
 });
@@ -3986,7 +3991,7 @@ watch(
         bounds3d = bounds3dOf(markers, lines);
       }
       if (mapIsHidden()) refitWhenShown = true;
-      else void fitMapToDocuments(true);
+      else if (map) void fitMapToDocuments(true).then(() => (mapMovedAway.value = false));
     }
   },
   { deep: 1 }
