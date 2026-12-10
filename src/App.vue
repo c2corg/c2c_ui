@@ -135,9 +135,9 @@ watch(
   { immediate: true }
 );
 
-// once a day, online: the offline topos to download again (incomplete or old), before leaving
+// once a day, online: the offline topos to download again (incomplete, or more than 30 days old), before leaving
 void offline.ready.then(() => {
-  const count = offline.needingAttention.length;
+  const count = offline.toRemind.length;
   if (shouldRemind(count, offline.online)) {
     remind(
       $ngettext('%{n} offline topo to check.', '%{n} offline topos to check.', count),

@@ -152,7 +152,8 @@
               <!-- a pack of the day with a topo to download again: seen before leaving -->
               <span
                 v-if="attentionCount(group.rows)"
-                class="tag is-warning is-light"
+                class="tag is-light"
+                :class="attentionUrgent(group.rows) ? 'is-danger' : 'is-warning'"
                 :title="$gettext('Topos to download again')"
               >
                 <fa-icon icon="triangle-exclamation" />&nbsp;{{ attentionCount(group.rows) }}
@@ -428,8 +429,11 @@ function toggleGroup(folder: FavouriteFolder | null) {
     collapsed.value.add(key);
   }
 }
-const attentionCount = (groupRows: FavouriteRow[]) =>
-  groupRows.filter((row) => ['old', 'incomplete'].includes(copyStateOf(row.entry) ?? '')).length;
+// the copies to download again, not counting those being downloaded; light red when one is incomplete or very old
+const stateOf = (row: FavouriteRow) => copyStateOf(row.entry, isBusy(row)) ?? 'fresh';
+const attentionCount = (groupRows: FavouriteRow[]) => groupRows.filter((row) => stateOf(row) !== 'fresh').length;
+const attentionUrgent = (groupRows: FavouriteRow[]) =>
+  groupRows.some((row) => ['very-old', 'incomplete'].includes(stateOf(row)));
 
 onMounted(() => {
   // files the browser may have cleared since the start of the app
