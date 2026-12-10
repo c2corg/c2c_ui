@@ -743,7 +743,6 @@
     "Followed users": "Usuarios seguidos",
     "Followed, unless it fails": "Seguido, salvo si falla",
     "Following": "Siguiendo",
-    "For a link redirected to another address: the texts of the documents get the new address, each document a new version in your name (undone from its history). The link is checked again first: only a redirection to a page that answers is used, not one to a home or login page. A temporary redirection is used once you confirm the new address is the right one.": "Para un enlace redirigido a otra dirección: los textos de los documentos reciben la nueva dirección, cada documento una nueva versión a tu nombre (se puede deshacer desde su historial). Primero se vuelve a comprobar el enlace: solo se usa una redirección a una página que responde, no a una página de inicio o de acceso. Una redirección temporal solo se usa una vez que confirmas que la nueva dirección es la correcta.",
     "For the moderators": "Para los moderadores",
     "For the moderators of the topoguide": "Para los moderadores de la topoguía",
     "Forget my default areas": "Olvidar mis zonas por defecto",
