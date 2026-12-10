@@ -6,7 +6,8 @@
     :class="{
       'ol-touch': isTouchDevice,
       'c2c-map--flyover': flyover,
-      'c2c-map--sync-call': callToAction,
+      'c2c-map--sync-call': callCard,
+      'c2c-map--filter-switch': filterControlShown && !filterControlTarget,
       'c2c-map--editing': !!editorState,
       'c2c-map--track-times': bigEnoughForTrackTimes || isFullscreen,
       [`c2c-map--cursor-${pointerCursor}`]: !!pointerCursor,
@@ -321,13 +322,16 @@
     </teleport>
 
     <!-- where the map is hidden (the list of a phone), the page gives a place to show the control in -->
-    <teleport :to="filterControlTarget || 'body'" :disabled="!filterControlTarget">
+    <!-- defer: the target is looked up once the page is mounted. On a client-side navigation the map is already loaded, so
+         it mounts in the same pass as the page, before the target (in the page) is in the document: the switch was then
+         lost, and the page stuck on its loading state -->
+    <teleport :to="filterTeleportTarget || 'body'" :disabled="!filterTeleportTarget" defer>
       <div
         v-show="filterControlShown && online"
         class="ol-control ol-control-use-map-as-filter"
         :class="{
-          'ol-control-use-map-as-filter--in-page': filterControlTarget,
-          'ol-control-use-map-as-filter--call': callToAction,
+          'ol-control-use-map-as-filter--in-page': filterTeleportTarget,
+          'ol-control-use-map-as-filter--call': callCard,
         }"
       >
         <input
@@ -1073,7 +1077,7 @@ watch(
 const isFullscreen = ref(false);
 const bearing = ref(0);
 const attributionCollapsed = ref(true);
-const filterDocumentsWithMap = ref(Boolean(route.query.bbox) || props.forceFilter);
+const filterDocumentsWithMap = ref(props.forceFilter);
 // until the user moves the map or turns the filter on or off, the extent it writes replaces the page: it is not one more
 // step of the history (back would come to the page without it, which would write it again)
 let automaticBbox = true;
@@ -1088,10 +1092,23 @@ const mapMovedAway = ref(false);
 const mapCollapsed = ref(false);
 // the observer of the map has reported a size at least once (until then, the size of the container is not known)
 let mapObserved = false;
+const mapIsHidden = () => mapCollapsed.value || (mapObserved && map!.getContainer().clientHeight === 0);
+// on a phone the one switch lives in the filter row of the page (filterControlTarget), on a wider layout in the map
+const filterTeleportTarget = computed(() => props.filterControlTarget);
 // the extent the filter last took from the map, kept while the map is collapsed
 let lastFramedExtent: number[] | null = null;
+// the filter was released, or the results changed, while the map was hidden: it is fitted to the documents when shown
+let refitWhenShown = false;
 const callToAction = computed(
   () => filterControlShown.value && mapMovedAway.value && !filterDocumentsWithMap.value && !mapCollapsed.value
+);
+// the call is a card (bigger text, on a plain box) only where its text fits beside the map's controls: on a narrower map
+// (a split screen) the switch stays small, with the same text. On a phone the switch sits in the page, not on the map
+// measured in the browser: the text of the card, with its border and padding, is 328px wide, beside the 42px of the
+// controls on its left and the 8px of its margin: 380px of map fit all of it, without an ellipsis
+const CALL_CARD_MIN_MAP_WIDTH = 380;
+const callCard = computed(
+  () => callToAction.value && (!!props.filterControlTarget || mapSize.value.width >= CALL_CARD_MIN_MAP_WIDTH)
 );
 const recenterPropositions = ref<{ data?: { features: PhotonFeature[] } | null } | null>(null);
 const showRecenterOnPropositions = ref(false);
@@ -3891,12 +3908,14 @@ const resizeObserver = new ResizeObserver(([entry]) => {
   mapRight.value = entry.target.getBoundingClientRect().right;
   // the flyover has its own camera, and the one from before it is restored when it closes
   const flyoverResize = flyoverFrom || performance.now() - flyoverClosedAt < 1000;
-  // the first call is the size at mount: nothing to fit
   if (lastSize && size !== lastSize && !flyoverResize) {
     clearTimeout(resizeTimer);
     // the same rule as a pin or a full screen change, checked when it runs (the user may have moved the map meanwhile);
     // a peak shown from the panorama stays centred (see fitMapToDocuments)
-    resizeTimer = setTimeout(() => void fitMapToDocuments(), 200);
+    // also when the page turned the filter on at the same time (the map alone): it is the fitted extent that filters
+    const force = refitWhenShown && !mapCollapsed.value;
+    if (force) refitWhenShown = false;
+    resizeTimer = setTimeout(() => void fitMapToDocuments(force), 200);
   }
   lastSize = size;
 });
@@ -3958,6 +3977,16 @@ watch(
       }
       // results that come while the user edits in 3D do not move the view
       if (!(is3d.value && editor)) fitMapToDocuments(true);
+    } else if (!filterDocumentsWithMap.value && props.showFilterControl && documents?.length && !editor) {
+      // the map does not filter the results: it encloses the new ones each time the search changes, in 2D and in 3D (the
+      // fit differs, the trigger does). Hidden (the list of a phone), it has no size to fit: it fits when it is shown
+      userMoved = false;
+      if (is3d.value) {
+        const { lines, markers } = documents3d();
+        bounds3d = bounds3dOf(markers, lines);
+      }
+      if (mapIsHidden()) refitWhenShown = true;
+      else void fitMapToDocuments(true);
     }
   },
   { deep: 1 }
@@ -3985,6 +4014,12 @@ watch(
 
 watch(filterDocumentsWithMap, (on) => {
   if (on) mapMovedAway.value = false;
+  // released while the map is hidden: the extent it kept is forgotten, the map fits its documents when it is shown again
+  else if (mapCollapsed.value) {
+    lastFramedExtent = null;
+    userMoved = false;
+    refitWhenShown = true;
+  }
   sendBoundsToUrl();
 });
 watch(() => props.monochromeMarkers, renderDocuments);
@@ -4721,21 +4756,43 @@ button.ol-control-layer-switcher-close {
   height: 100dvh !important;
 }
 
-.ol-control-use-map-as-filter--in-page {
-  position: static;
-  display: inline-block;
-  background: none;
-}
-
 .ol-control-use-map-as-filter {
   top: calc(0.5em + var(--map-inset-top));
   left: calc(1em + var(--map-button-size));
+  /* one line, as tall as the switch of the map, its text cut short rather than wrapped over the controls below it */
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: var(--map-filter-switch-height);
+  max-width: calc(100% - 1em - var(--map-button-size) - 0.5em);
   padding: 0 2px;
   background: rgba(255, 255, 255, 0.8);
+  label {
+    min-width: 0;
+    white-space: nowrap;
+
+    /* the text shrinks and is cut, not the label: its ::before is the toggle */
+    > span {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
 
   .is-info:checked + label::before {
     background-color: rgba(0, 60, 136, 0.6);
   }
+}
+
+/* on a phone, the switch sits in the filter row of the page (DocumentsView.vue): in the flow, plain, no card. Declared after
+   the base rule, with a higher specificity: the base one would keep its white background. The call keeps its card */
+.ol-control-use-map-as-filter.ol-control-use-map-as-filter--in-page {
+  position: static;
+  display: inline-flex;
+  max-width: 100%;
+  height: auto;
+  padding: 0;
+  background: none;
 }
 
 /* the map moved while its filter was off: the switch asks for a click, in a bigger text on a plain card */
@@ -4745,8 +4802,7 @@ button.ol-control-layer-switcher-close {
   border-radius: 6px;
   background: #fff;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-  max-width: min(90vw, 32em);
-  height: 2.5rem;
+  height: var(--map-filter-switch-height);
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -4757,8 +4813,6 @@ button.ol-control-layer-switcher-close {
     font-weight: 700;
     color: rgb(0, 60, 136);
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 }
 
@@ -4777,13 +4831,18 @@ html[data-theme='dark'] .ol-control-use-map-as-filter.ol-control-use-map-as-filt
   }
 }
 
-/* the card of the sync call is one line, 2.5em high: the search of the place and its propositions go under it */
-.c2c-map--sync-call .ol-control-recenter-on {
-  top: calc(0.5em + 2.5rem + 0.5em + var(--map-inset-top));
+/* the switch is one line, as tall as --map-filter-switch-height (the card of the sync call is taller): the search of the
+   place and its propositions go under it, whichever of the two is shown */
+.c2c-map--sync-call {
+  --map-filter-switch-height: 2.5rem;
 }
 
-.c2c-map--sync-call .ol-control-recenter-on-propositions {
-  top: calc(0.5em + 2.5rem + 0.5em + 22px + var(--map-inset-top));
+.c2c-map--filter-switch .ol-control-recenter-on {
+  top: calc(0.5em + var(--map-filter-switch-height) + 0.5em + var(--map-inset-top));
+}
+
+.c2c-map--filter-switch .ol-control-recenter-on-propositions {
+  top: calc(0.5em + var(--map-filter-switch-height) + 0.5em + 22px + var(--map-inset-top));
 }
 
 .ol-control-recenter-on {

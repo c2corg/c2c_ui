@@ -29,6 +29,9 @@
      (MapEditToolbar.vue) is on its right */
   --map-search-width: clamp(7em, 30%, 14em);
 
+  /* the height of the switch of the filter on the map (C2cMap.vue): the controls under it are placed from it */
+  --map-filter-switch-height: 2rem;
+
   &.ol-touch {
     --map-button-scale: 1.14;
 

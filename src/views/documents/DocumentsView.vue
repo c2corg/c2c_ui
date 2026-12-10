@@ -65,10 +65,12 @@
         </span>
       </div>
 
-      <!-- the map is hidden in the list of a phone: its filter on the extent is shown here (C2cMap) -->
-      <div v-if="documentAreGeoLocalized && $screen.isMobile" id="map-filter-slot" class="map-filter-slot" />
-
-      <query-items class="filter-section" :list-mode="listMode" @documents-load="onQueryDocumentsLoad" />
+      <!-- the map is hidden in the list of a phone: its filter on the extent is shown on the line of the filters (C2cMap) -->
+      <query-items class="filter-section" :list-mode="listMode" @documents-load="onQueryDocumentsLoad">
+        <template #map-filter>
+          <div v-if="documentAreGeoLocalized" id="map-filter-slot" class="map-filter-slot" />
+        </template>
+      </query-items>
     </div>
 
     <div
@@ -397,6 +399,12 @@ watch(() => [route.query.offset, route.query.limit], scrollResultsToTop);
   container: documents-header / inline-size;
   position: relative;
   z-index: 10;
+}
+
+/* inline, on the line of the filters: it wraps with them. Hidden while nothing is teleported into it (the map is not shown) */
+.map-filter-slot {
+  display: inline-block;
+  max-width: 100%;
 }
 
 .map-filter-slot:empty {
