@@ -90,6 +90,10 @@ export default class BaseApi {
     return new ApiData(this.validated(this.http.post(url, body), schema, `POST ${url}`));
   }
 
+  patchValidated<S extends z.ZodMiniType>(url: string, schema: S, body?: unknown): ApiData<z.input<S>> {
+    return new ApiData(this.validated(this.http.patch(url, body), schema, `PATCH ${url}`));
+  }
+
   private validated<S extends z.ZodMiniType>(
     request: Promise<HttpResponse>,
     schema: S,

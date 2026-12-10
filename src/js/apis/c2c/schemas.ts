@@ -3,6 +3,11 @@ import * as z from 'zod/mini';
 
 import common from '@/js/constants/common.json';
 
+// GET and PATCH /users/ui-preferences, and in the sign-in answer: by key, the value and when the API stored it (an ISO
+// date); see src/stores/synced-preferences.ts
+export const uiPreferences = z.record(z.string(), z.object({ v: z.unknown(), t: z.string() }));
+export type UiPreferences = z.input<typeof uiPreferences>;
+
 // POST /users/login
 export const loginResponse = z.object({
   token: z.string(),
@@ -17,6 +22,8 @@ export const loginResponse = z.object({
   // a login for the forum (discourse in the request): where to go back, through the forum SSO
   redirect: z.optional(z.string()),
   redirect_internal: z.optional(z.string()),
+  // optional: an API before them answers without
+  ui_preferences: z.optional(uiPreferences),
 });
 
 // the data as the API gives it (check-response.ts): the schema's input type

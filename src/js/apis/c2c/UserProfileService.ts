@@ -1,4 +1,4 @@
-import { account, loginResponse } from './schemas';
+import { account, loginResponse, uiPreferences } from './schemas';
 import type { Api, DocumentId } from './types';
 
 import { isStandalone } from '@/pwa/install';
@@ -150,6 +150,17 @@ export default class UserProfileService {
   // forum sessions of the user on all their devices
   logout() {
     return this.api.post('/users/logout', {});
+  }
+
+  // the UI preferences of the account (src/stores/synced-preferences.ts). The browser keeps the answer and asks again
+  // with its ETag: a 304 when nothing changed, which it answers from what it kept
+  uiPreferences() {
+    return this.api.getValidated('/users/ui-preferences', uiPreferences);
+  }
+
+  // the new value of each key given, null to remove it; the other keys are kept. Answers the whole store
+  updateUiPreferences(changes: Record<string, unknown>) {
+    return this.api.patchValidated('/users/ui-preferences', uiPreferences, changes);
   }
 
   update_preferred_language(lang: string) {
