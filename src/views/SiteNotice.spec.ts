@@ -5,6 +5,7 @@ import SiteNotice from './SiteNotice.vue';
 
 import forum from '@/js/apis/forum';
 import { httpResponse } from '@/js/apis/http-test-utils';
+import { useSyncedPreferencesStore } from '@/stores/synced-preferences';
 
 enableAutoUnmount(afterEach);
 
@@ -24,6 +25,8 @@ describe('SiteNotice', () => {
   const onUnhandledRejection = vi.fn();
 
   beforeEach(() => {
+    // no announcement closed
+    window.localStorage.clear();
     onUnhandledRejection.mockClear();
     // stub the HTTP layer only, so that requests go through the real ApiData wrapper
     vi.spyOn(forum.http, 'get');
@@ -66,7 +69,25 @@ describe('SiteNotice', () => {
     expect(wrapper.isVisible()).toBe(false);
   });
 
-  it('remembers a closed announcement, under the key existing users have', async () => {
+  it('hides once closed on another device, and shows again an announcement edited since', async () => {
+    const announcement = (updatedAt: string) =>
+      httpResponse({
+        data: { tags: ['visible'], post_stream: { posts: [{ updated_at: updatedAt, cooked: '<p>Header</p>' }] } },
+      });
+    vi.mocked(forum.http.get).mockResolvedValue(announcement('2026-10-19'));
+    const wrapper = mountSiteNotice();
+    await vi.waitFor(() => expect(wrapper.isVisible()).toBe(true));
+
+    useSyncedPreferencesStore().set('site_notice.fr', '2026-10-19');
+    await flush();
+    expect(wrapper.isVisible()).toBe(false);
+
+    vi.mocked(forum.http.get).mockResolvedValue(announcement('2026-10-20'));
+    const edited = mountSiteNotice();
+    await vi.waitFor(() => expect(edited.isVisible()).toBe(true));
+  });
+
+  it('remembers a closed announcement, with the synced preferences', async () => {
     vi.mocked(forum.http.get).mockResolvedValue(
       httpResponse({
         data: {
@@ -82,9 +103,8 @@ describe('SiteNotice', () => {
     await wrapper.find('button.delete').trigger('click');
 
     expect(wrapper.isVisible()).toBe(false);
-    expect(JSON.parse(window.localStorage.getItem('SiteNotice.preferences')!)).toMatchObject({
-      'readdenPostKey.fr': '2026-10-19',
-    });
+    const stored = JSON.parse(window.localStorage.getItem('SyncedPreferences.preferences')!);
+    expect(stored.visitor.entries['site_notice.fr'].v).toBe('2026-10-19');
 
     const next = mountSiteNotice();
     await flush();

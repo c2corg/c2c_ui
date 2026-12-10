@@ -314,12 +314,12 @@ import ModalCard from '@/components/generics/modals/ModalCard.vue';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { usePullRefresh } from '@/js/composables/pull-refresh';
 import { notify, notifyWithAction, toast } from '@/js/toast';
-import { getPreferences } from '@/js/vue-plugins/local-storage';
 import install, { devicePlatform } from '@/pwa/install';
 import { useAppSettingsStore } from '@/stores/app-settings';
 import { useFavouritesStore, type FavouriteFolder } from '@/stores/favourites';
 import { useOfflineStore } from '@/stores/offline';
 import { useOutingQueueStore } from '@/stores/outing-queue';
+import { useSyncedPreferencesStore } from '@/stores/synced-preferences';
 
 defineOptions({ name: 'FavouritesView' });
 
@@ -368,15 +368,12 @@ watch(
     }
   }
 );
-// the order is kept on this device; the text and the types are for this visit
-const preferences = getPreferences('FavouritesView');
-const order = ref<FavouriteOrder>(preferences.get<unknown>('order') === 'recent' ? 'recent' : 'alphabetical');
-watch(order, (value) => {
-  try {
-    preferences.set('order', value);
-  } catch {
-    // storage blocked or full: for this visit only
-  }
+// the order is the user's choice, on all their devices (src/stores/synced-preferences.ts); the text and the types are
+// for this visit
+const syncedPreferences = useSyncedPreferencesStore();
+const order = computed<FavouriteOrder>({
+  get: () => syncedPreferences.get<FavouriteOrder>('favourites.order') ?? 'alphabetical',
+  set: (value) => syncedPreferences.set('favourites.order', value),
 });
 const search = ref('');
 const chosenTypes = ref<string[]>([]);

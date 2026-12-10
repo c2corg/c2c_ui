@@ -84,7 +84,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
 import DfmAdSmall from '../DfmAdSmall.vue';
 
@@ -101,16 +101,22 @@ import FeedWidget from '@/components/feed-widget/FeedWidget.vue';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
 import { useAppSettingsStore } from '@/stores/app-settings';
+import { useSyncedPreferencesStore } from '@/stores/synced-preferences';
 
-// stored under the component name, as before: existing preferences are kept
+// stored under the component name, as before: existing preferences are kept. The personal feed is the user's choice,
+// on all their devices (src/stores/synced-preferences.ts)
 const preferences = getPreferences('HomeView');
+const syncedPreferences = useSyncedPreferencesStore();
 
 const { $user } = useGlobalProperties();
 const appSettings = useAppSettingsStore();
 
 // the toggles of the page, stored when changed (the banner is shown to the visitors, hidden to the users)
 const toggles = {
-  isPersonal: ref<boolean>(preferences.get('isPersonal', false)),
+  isPersonal: computed<boolean>({
+    get: () => syncedPreferences.get<boolean>('home.personal_feed') ?? false,
+    set: (value) => syncedPreferences.set('home.personal_feed', value),
+  }),
   // in the phone layout of the app, the activity feed: what its Recent tab promises
   feed: ref<boolean>(preferences.get('feed', appSettings.isMobileShell)),
   visible: ref(!$user.isLogged),
@@ -123,7 +129,9 @@ function toggleProperty(property: keyof typeof toggles) {
 
 function setProperty(property: keyof typeof toggles, value: boolean) {
   toggles[property].value = value;
-  preferences.set(`${property}`, value);
+  if (property !== 'isPersonal') {
+    preferences.set(`${property}`, value);
+  }
 }
 </script>
 

@@ -1,9 +1,10 @@
-// The welcome tour (OnboardingTour.vue): shown by itself once per device, replayed from the app settings
-import { ref } from 'vue';
+// The welcome tour (OnboardingTour.vue): shown by itself once, replayed from the app settings. Once seen, it is not
+// shown by itself again, on any device of a signed-in user (src/stores/synced-preferences.ts)
+import { ref, watch } from 'vue';
 
-import { getPreferences } from '@/js/vue-plugins/local-storage';
+import { useSyncedPreferencesStore } from '@/stores/synced-preferences';
 
-const preferences = getPreferences('Onboarding');
+const DONE = 'onboarding.done';
 
 export const onboardingVisible = ref(false);
 
@@ -17,17 +18,25 @@ export function offerOnboarding(onHomePage: boolean) {
     return;
   }
   offered = true;
-  if (onHomePage && !preferences.get<boolean>('done', false)) {
+  const preferences = useSyncedPreferencesStore();
+  if (onHomePage && !preferences.get<boolean>(DONE)) {
     onboardingVisible.value = true;
+    // seen on another device, told at the sign in: closed here too
+    const stop = watch(
+      () => preferences.get<boolean>(DONE),
+      (done) => {
+        if (done) {
+          onboardingVisible.value = false;
+          stop();
+        }
+      }
+    );
   }
 }
 
 export function finishOnboarding() {
-  try {
-    preferences.set('done', true);
-  } catch {
-    // storage blocked: the tour shows again next time, nothing worse
-  }
+  // storage blocked: the tour shows again next time, nothing worse
+  useSyncedPreferencesStore().set(DONE, true);
   onboardingVisible.value = false;
 }
 

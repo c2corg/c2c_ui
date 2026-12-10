@@ -1,6 +1,6 @@
 <template>
   <div
-    v-show="hasAnnouncement && !hidden"
+    v-show="hasAnnouncement && !closed"
     class="site-notice has-background-info has-text-white no-print"
     @click="showContent = !showContent"
   >
@@ -17,15 +17,14 @@ import { computed, ref, useTemplateRef } from 'vue';
 
 import forum from '@/js/apis/forum';
 import { useGlobalProperties } from '@/js/composables/global-properties';
-import { getPreferences } from '@/js/vue-plugins/local-storage';
+import { useSyncedPreferencesStore } from '@/stores/synced-preferences';
 
-// stored under the component name, as before: existing preferences are kept
-const preferences = getPreferences('SiteNotice');
+// the date of the last announcement closed, on all the devices of a signed-in user
+const preferences = useSyncedPreferencesStore();
 
 const { $user } = useGlobalProperties();
 
 const hasAnnouncement = ref(false);
-const hidden = ref(false);
 const showContent = ref(false);
 const updatedAt = ref<string | null>(null);
 // store lang, because if user changes lang after getting notice...
@@ -33,14 +32,11 @@ const lang = ref($user.lang);
 const contentRef = useTemplateRef<HTMLElement>('content');
 const headerRef = useTemplateRef<HTMLElement>('header');
 
-const readdenPostKey = computed({
-  get() {
-    return preferences.get('readdenPostKey.' + lang.value);
-  },
-  set(value) {
-    preferences.set('readdenPostKey.' + lang.value, value);
-  },
-});
+const closedKey = computed(() => 'site_notice.' + lang.value);
+// closed here or on another device; an announcement edited since is shown again
+const closed = computed(
+  () => updatedAt.value !== null && (preferences.get<string>(closedKey.value) ?? '') >= updatedAt.value
+);
 
 function loadAnnouncement() {
   forum
@@ -49,7 +45,7 @@ function loadAnnouncement() {
       if (forum.hasTag(topic, 'visible')) {
         updatedAt.value = post.updated_at;
 
-        if (readdenPostKey.value === post.updated_at) {
+        if (closed.value) {
           return;
         }
 
@@ -77,8 +73,9 @@ function loadAnnouncement() {
 }
 
 function hide() {
-  hidden.value = true;
-  readdenPostKey.value = updatedAt.value;
+  if (updatedAt.value !== null) {
+    preferences.set(closedKey.value, updatedAt.value);
+  }
 }
 
 // created

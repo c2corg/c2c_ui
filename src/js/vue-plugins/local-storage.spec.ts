@@ -19,13 +19,13 @@ const STORED_UNDER: Record<string, string> = {
   'src/components/yeti/YetiMap.vue': 'Yeti',
   'src/components/yeti/map-layers/BaseLayers.vue': 'Yeti',
   'src/components/yeti/map-layers/SlopesLayers.vue': 'Yeti',
-  'src/views/SiteNotice.vue': 'SiteNotice',
   'src/views/documents/DocumentsView.vue': 'DocumentsView',
   'src/views/portals/ItinevertView.vue': 'ItinevertView',
   'src/views/portals/HomeView.vue': 'HomeView',
   'src/views/portals/YetiView.vue': 'Yeti',
-  'src/views/portals/utils/BoardAnnoucementWidget.vue': 'BoardAnnouncementWidget',
 };
+// SiteNotice.vue and BoardAnnoucementWidget.vue keep the closed announcements in the synced preferences, which read
+// what was stored under their former names once (src/stores/synced-preferences.ts, FORMER_VALUES)
 
 // the name a component's preferences are stored under: its own name with this.$localStorage, the one it passes to
 // getPreferences() otherwise
