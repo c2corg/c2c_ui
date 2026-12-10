@@ -1,6 +1,6 @@
 // Before the tests: the API is up, the e2e user logs in (once: the API limits logins), its language is French, and
 // the documents the tests open exist (created by the e2e user, then reused from one run to the next)
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 import { API, call, credentials, DATA_FILE, type E2eData, readData } from './api.ts';
 
@@ -78,5 +78,40 @@ export default async function globalSetup() {
   const editedOuting =
     (await keep('outings', previous.editedOuting)) ?? (await createOuting('E2E sortie modifiée', 'medium'));
 
-  writeFileSync(DATA_FILE, JSON.stringify({ user, waypoint, route, outing, editedOuting }, null, 2));
+  // a hike & fly with its real track (camptocamp.org outing 1955604, also read by map-3d-flight.spec.ts): the 3D view
+  // draws its flight in the air
+  const flightOuting =
+    (await keep('outings', previous.flightOuting)) ??
+    (
+      await call('/outings', {
+        token,
+        method: 'POST',
+        body: {
+          activities: ['hiking', 'paragliding'],
+          date_start: '2026-08-29',
+          date_end: '2026-08-29',
+          quality: 'medium',
+          geometry: { geom_detail: JSON.stringify(flightTrack()) },
+          associations: { routes: [{ document_id: route }], users: [{ document_id: user.id }] },
+          locales: [{ lang: 'fr', title: 'E2E randovol' }],
+        },
+      })
+    ).document_id;
+
+  writeFileSync(DATA_FILE, JSON.stringify({ user, waypoint, route, outing, editedOuting, flightOuting }, null, 2));
+}
+
+// the track of the hike & fly fixture, [lon, lat, altitude, time] in Web Mercator, as the API stores tracks
+function flightTrack() {
+  const fixtures = JSON.parse(
+    readFileSync(new URL('../src/components/map/fixtures/paragliding-tracks.json', import.meta.url), 'utf8')
+  ) as Record<string, { parts: number[][][] }>;
+  const radius = 6378137;
+  const mercator = ([lon, lat, altitude, time]: number[]) => [
+    (radius * lon * Math.PI) / 180,
+    radius * Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)),
+    altitude,
+    time,
+  ];
+  return { type: 'LineString', coordinates: fixtures['1955604'].parts[0].map(mercator) };
 }
