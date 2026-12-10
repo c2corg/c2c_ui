@@ -41,13 +41,24 @@
         <h2>{{ $gettext('Getting around') }}</h2>
         <p>{{ $gettext('Tabs at the bottom of the screen:') }}</p>
         <ul>
-          <li>{{ $gettext('Search: routes, outings, waypoints… with filters, as a list or on a map.') }}</li>
-          <li>{{ $gettext('Recent: the latest outings and changes of the community, with their photos.') }}</li>
+          <li>{{ $gettext('Home: the latest outings and changes of the community, with their photos.') }}</li>
+          <li>{{ $gettext('Topoguide: routes, outings, waypoints… with filters, as a list or on a map.') }}</li>
           <li>{{ $gettext('Favourites: the topos you saved, and the ones taken offline.') }}</li>
-          <li>{{ $gettext('Me: your account, your outings, the settings of the app and the help.') }}</li>
-          <li>{{ $gettext('More: topoguide, articles, SERAC, Yeti, Itinévert, forum.') }}</li>
+          <li>{{ $gettext('Forum: the discussions of the community, with your notifications.') }}</li>
+          <li>{{ $gettext('Menu: articles, SERAC, Yeti, Itinévert and the other pages of the site.') }}</li>
         </ul>
-        <p>{{ $gettext('The + button at the top right adds an outing, a route, a waypoint…') }}</p>
+        <p>{{ $gettext('At the top right:') }}</p>
+        <ul>
+          <li>{{ $gettext('the magnifying glass searches a route, a waypoint, an article…') }}</li>
+          <li>{{ $gettext('the + button adds an outing, a route, a waypoint…') }}</li>
+          <li>
+            {{
+              $gettext(
+                'the person icon opens Me: your account, your outings, the settings and the help. Not logged in yet? You log in from there.'
+              )
+            }}
+          </li>
+        </ul>
 
         <h2>{{ $gettext('Topos without a network') }}</h2>
         <ol>
@@ -112,11 +123,7 @@
 
         <h2>{{ $gettext('Settings') }}</h2>
         <p>
-          {{
-            $gettext(
-              'Me → App settings: light or dark theme, text size, and the introduction to see again. These settings stay on this device.'
-            )
-          }}
+          {{ $gettext('Me → Settings: light or dark theme, text size, the introduction to see again…') }}
         </p>
 
         <h2>{{ $gettext('A problem?') }}</h2>

@@ -72,23 +72,16 @@
           </add-link>
         </dropdown-button>
 
-        <router-link
-          v-if="$user.isLogged"
-          :to="{ name: 'me' }"
-          class="top-bar-btn top-bar-avatar"
-          :aria-label="$gettext('Me')"
-        >
+        <!-- logged out too: the Me page offers the login, beside the settings and the app guide -->
+        <router-link :to="{ name: 'me' }" class="top-bar-btn top-bar-avatar" :aria-label="$gettext('Me')">
           <img
-            v-if="avatarUrl && !avatarFailed"
+            v-if="$user.isLogged && avatarUrl && !avatarFailed"
             :src="avatarUrl"
             :alt="$user.userName ?? ''"
             @error="avatarFailed = true"
           />
           <fa-icon v-else icon="user" />
         </router-link>
-        <login-button v-else class="top-bar-btn" :aria-label="$gettext('Login')">
-          <fa-icon icon="user" />
-        </login-button>
       </div>
     </template>
   </header>
