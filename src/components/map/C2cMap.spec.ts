@@ -1266,12 +1266,12 @@ describe('C2cMap', () => {
       map.extent = [6, 45, 7, 46];
       map.fire('moveend');
       await flushPromises();
-      expect(label()).toContain('Click here to sync the results with the map');
+      expect(label()).toContain('Sync the results with the map');
       expect(wrapper.find('.ol-control-use-map-as-filter--call').exists()).toBe(true);
 
       await wrapper.find('#filter-documents-with-map').setValue(true);
       await flushPromises();
-      expect(label()).not.toContain('Click here to sync the results with the map');
+      expect(label()).not.toContain('Sync the results with the map');
       expect(queryOf(wrapper).bbox).toEqual(expect.any(String));
       wrapper.unmount();
     });

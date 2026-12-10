@@ -341,7 +341,7 @@
           :title="filterDocumentsWithMap ? $gettext('Map filter on') : $gettext('Map filter off')"
         >
           <!-- the map was moved while the results were not filtered by it: a click on the switch syncs them -->
-          <span v-if="callToAction">{{ $gettext('Click here to sync the results with the map') }}</span>
+          <span v-if="callToAction">{{ $gettext('Sync the results with the map') }}</span>
           <span v-else v-translate>Filter on map extent</span>
         </label>
       </div>
