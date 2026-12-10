@@ -668,6 +668,9 @@ const DEFAULT_EXTENT: Extent = [-400000, 5200000, 1200000, 6000000];
 const MIN_ZOOM_LEVEL = 13;
 const MAX_ZOOM = 18;
 const TRACKING_INITIAL_ZOOM = 12;
+// the biodiv-sports areas from a view about 30 km wide (a massif): wider, a view holds hundreds of them, megabytes to
+// load for a map where they cannot be read
+const PROTECTION_AREAS_MIN_ZOOM = 11;
 
 // the lines of the 3D view as on the 2D map: yellow on a dark casing, a little wider for the tilted view
 const DOCUMENT_COLOR = '#ffff00';
@@ -1847,6 +1850,7 @@ function style() {
       id: 'protection-fill',
       type: 'fill',
       source: 'protection',
+      minzoom: PROTECTION_AREAS_MIN_ZOOM,
       layout: { visibility: 'none' },
       paint: { 'fill-color': PROTECTION_FILL_COLOR },
     },
@@ -1854,6 +1858,7 @@ function style() {
       id: 'protection-line',
       type: 'line',
       source: 'protection',
+      minzoom: PROTECTION_AREAS_MIN_ZOOM,
       filter: ['!=', ['get', 'aerial'], true],
       layout: { visibility: 'none' },
       paint: { 'line-width': 1.5 },
@@ -1863,6 +1868,7 @@ function style() {
       id: 'protection-line-aerial',
       type: 'line',
       source: 'protection',
+      minzoom: PROTECTION_AREAS_MIN_ZOOM,
       filter: ['==', ['get', 'aerial'], true],
       layout: { visibility: 'none' },
       paint: { 'line-color': 'rgb(30, 30, 30)', 'line-width': 2.5 },
@@ -3043,6 +3049,8 @@ const contains = (outer: Extent, inner: Extent) =>
 function loadProtectionAreas() {
   // offline, the request fails, and its extent would never be asked again
   if (!map || !props.showProtectionAreas || !protectionAreasVisible.value || !online.value) return;
+  // zoomed out, the areas are hidden: nothing to load
+  if (map.getZoom() < PROTECTION_AREAS_MIN_ZOOM) return;
   const view = getExtent();
   if (protectionAreasExtents.some((loaded) => contains(loaded, view))) return;
   const margin = (view[2] - view[0]) / 2;
