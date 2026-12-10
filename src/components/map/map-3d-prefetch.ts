@@ -1,6 +1,8 @@
 // the tiles of the flyover (MapFlyover.vue), fetched before the camera gets there: the browser keeps them in its HTTP
 // cache, where MapLibre finds them when it asks for them. The tiles of a camera are those MapLibre would load for it:
-// coveringTiles on a copy of the transform of the map, moved to that camera.
+// coveringTiles on that camera, projected by the camera of the map. MapLibre exports none of it: the browser test
+// e2e/map-3d.spec.ts tells when a release changes it (6.19 removed the transform this read before, and the prefetch
+// stopped without a word).
 import { type CameraOptions, LngLat, type Map as MapLibreMap, type OverscaledTileID } from 'maplibre-gl';
 
 import { NO_BLANK } from './map-layers';
@@ -22,15 +24,25 @@ type TiledSource = {
 };
 export type PrefetchSource = { source: TiledSource; terrain: boolean };
 
-// the transform of MapLibre: not exported, the part used here
-type Transform = {
-  clone(): Transform;
-  setCenter(center: LngLat): void;
-  setZoom(zoom: number): void;
-  setBearing(bearing: number): void;
-  setPitch(pitch: number): void;
-  setElevation(elevation: number): void;
+// the state of the camera of MapLibre (6.19+), the part changed here: not exported
+type CameraView = {
+  center: LngLat;
+  zoom: number;
+  elevation: number;
+  bearingInRadians: number;
+  pitchInRadians: number;
 };
+// the camera of MapLibre (map._camera, 6.19+): not exported, the part used here
+type MapLibreCamera = {
+  // what the camera is projected with (projection, world coordinates): what coveringTiles reads with the camera
+  context: object;
+  // the state of the camera as the map draws it (with the elevation of the terrain under it)
+  _viewAsDrawn(): CameraView;
+  // a state of the camera projected as the map would draw it
+  _projectState(view: CameraView): object;
+};
+
+const radians = (degrees: number) => (degrees * Math.PI) / 180;
 
 const RASTER_LAYERS = new Set(['raster', 'hillshade', 'color-relief']);
 
@@ -52,20 +64,32 @@ export function visibleTileSources(map: MapLibreMap): PrefetchSource[] {
 
 /** The URLs of the tiles MapLibre would load for this camera, null when the map does not allow it to be known */
 export function tileUrls(map: MapLibreMap, camera: CameraOptions, sources: PrefetchSource[]): TileUrl[] | null {
-  const current = (map as unknown as { _camera?: { transform?: Transform } })._camera?.transform;
-  if (!current?.clone || !camera.center || camera.zoom === undefined) return null;
-  const transform = current.clone();
-  transform.setZoom(camera.zoom);
-  transform.setCenter(LngLat.convert(camera.center));
-  transform.setBearing(camera.bearing ?? 0);
-  transform.setPitch(camera.pitch ?? 0);
-  if (camera.elevation !== undefined) transform.setElevation(camera.elevation);
+  const inner = (map as unknown as { _camera?: Partial<MapLibreCamera> })._camera;
+  if (
+    typeof inner?._viewAsDrawn !== 'function' ||
+    typeof inner._projectState !== 'function' ||
+    !inner.context ||
+    !camera.center ||
+    camera.zoom === undefined
+  )
+    return null;
+  const drawn = inner._viewAsDrawn();
+  const view: CameraView = {
+    ...drawn,
+    center: LngLat.convert(camera.center),
+    zoom: camera.zoom,
+    bearingInRadians: radians(camera.bearing ?? 0),
+    pitchInRadians: radians(camera.pitch ?? 0),
+    elevation: camera.elevation ?? drawn.elevation,
+  };
+  // what map.coveringTiles reads: the camera projected, and its context
+  const moved = { _camera: { projectedCamera: inner._projectState(view), context: inner.context } };
   const terrain = (map as unknown as { terrain?: unknown }).terrain;
   const pixelRatio = map.getPixelRatio();
   const urls: TileUrl[] = [];
   for (const { source, terrain: forTerrain } of sources) {
     // as the tile manager of MapLibre asks them (TileManager.update)
-    const ids = map.coveringTiles.call({ _camera: { transform } }, {
+    const ids = map.coveringTiles.call(moved, {
       tileSize: source.tileSize,
       minzoom: source.minzoom,
       maxzoom: source.maxzoom,
