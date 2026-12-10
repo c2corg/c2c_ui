@@ -68,7 +68,7 @@
       <!-- the map is hidden in the list of a phone: its filter on the extent is shown on the line of the filters (C2cMap) -->
       <query-items class="filter-section" :list-mode="listMode" @documents-load="onQueryDocumentsLoad">
         <template #map-filter>
-          <div v-if="documentAreGeoLocalized && $screen.isMobile" id="map-filter-slot" class="map-filter-slot" />
+          <div v-if="documentAreGeoLocalized" id="map-filter-slot" class="map-filter-slot" />
         </template>
       </query-items>
     </div>
