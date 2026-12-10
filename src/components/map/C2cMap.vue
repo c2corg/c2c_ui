@@ -1092,6 +1092,7 @@ const mapMovedAway = ref(false);
 const mapCollapsed = ref(false);
 // the observer of the map has reported a size at least once (until then, the size of the container is not known)
 let mapObserved = false;
+const mapIsHidden = () => mapCollapsed.value || (mapObserved && map!.getContainer().clientHeight === 0);
 // the switch of a phone goes to the filter row of the page only once the map has been on screen (not in the list+map mode,
 // where the map is below the list and not yet seen)
 const mapSeen = ref(false);
@@ -1101,7 +1102,7 @@ const filterTeleportTarget = computed(() =>
 let seenObserver: IntersectionObserver | undefined;
 // the extent the filter last took from the map, kept while the map is collapsed
 let lastFramedExtent: number[] | null = null;
-// the filter was released while the map was hidden: its viewport (the released extent) is fitted to the documents when shown
+// the filter was released, or the results changed, while the map was hidden: it is fitted to the documents when shown
 let refitWhenShown = false;
 const callToAction = computed(
   () => filterControlShown.value && mapMovedAway.value && !filterDocumentsWithMap.value && !mapCollapsed.value
@@ -3912,7 +3913,6 @@ const resizeObserver = new ResizeObserver(([entry]) => {
   mapRight.value = entry.target.getBoundingClientRect().right;
   // the flyover has its own camera, and the one from before it is restored when it closes
   const flyoverResize = flyoverFrom || performance.now() - flyoverClosedAt < 1000;
-  // the first call is the size at mount: nothing to fit
   if (lastSize && size !== lastSize && !flyoverResize) {
     clearTimeout(resizeTimer);
     // the same rule as a pin or a full screen change, checked when it runs (the user may have moved the map meanwhile);
@@ -3981,11 +3981,16 @@ watch(
       }
       // results that come while the user edits in 3D do not move the view
       if (!(is3d.value && editor)) fitMapToDocuments(true);
-    } else if (!filterDocumentsWithMap.value && props.showFilterControl && documents?.length && !is3d.value) {
-      // the map does not filter the results: it encloses the new ones each time the search changes. Hidden (the list of a
-      // phone), it has no size to fit: it fits when it is shown (see the observer), the view it had being forgotten
+    } else if (!filterDocumentsWithMap.value && props.showFilterControl && documents?.length && !editor) {
+      // the map does not filter the results: it encloses the new ones each time the search changes, in 2D and in 3D (the
+      // fit differs, the trigger does). Hidden (the list of a phone), it has no size to fit: it fits when it is shown
       userMoved = false;
-      if (!mapCollapsed.value) void fitMapToDocuments(true);
+      if (is3d.value) {
+        const { lines, markers } = documents3d();
+        bounds3d = bounds3dOf(markers, lines);
+      }
+      if (mapIsHidden()) refitWhenShown = true;
+      else void fitMapToDocuments(true);
     }
   },
   { deep: 1 }

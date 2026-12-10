@@ -1390,6 +1390,50 @@ describe('C2cMap', () => {
       }
     });
 
+    it('encloses the new results when the map is shown again, if they changed while it was hidden', async () => {
+      const wait = () => new Promise((resolve) => setTimeout(resolve, 300));
+      let resized: (width: number, height: number) => void = () => {};
+      const observer = globalThis.ResizeObserver;
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(
+            callback: (entries: { contentRect: { width: number; height: number }; target: Element }[]) => void
+          ) {
+            resized = (width, height) =>
+              callback([{ contentRect: { width, height }, target: document.createElement('div') }]);
+          }
+          observe() {}
+          disconnect() {}
+        }
+      );
+      try {
+        const { wrapper, map } = await mountMap({ documents: [route], showFilterControl: true }, '/routes');
+        Object.defineProperty(map.getContainer(), 'clientHeight', { value: 600, configurable: true });
+        resized(600, 600);
+        // the user moved the map, then hid it (the list of a phone) and changed the search
+        map.fire('movestart', { originalEvent: {} });
+        map.fire('moveend');
+        Object.defineProperty(map.getContainer(), 'clientHeight', { value: 0, configurable: true });
+        resized(0, 0);
+        await wait();
+        map.cameras.length = 0;
+        await wrapper.setProps({ documents: [{ ...route, document_id: 424242 }] });
+        await wait();
+        expect(map.cameras).toHaveLength(0);
+        Object.defineProperty(map.getContainer(), 'clientHeight', { value: 600, configurable: true });
+        resized(600, 600);
+        // the map reports a move of its own while it takes its size back: that must not keep the old view
+        map.fire('movestart', { originalEvent: {} });
+        map.fire('moveend');
+        await wait();
+        expect(map.cameras.length).toBeGreaterThan(0);
+        wrapper.unmount();
+      } finally {
+        vi.stubGlobal('ResizeObserver', observer);
+      }
+    });
+
     it('does not take the extent of a container collapsed before its observer reports it', async () => {
       // the observer of the map is kept to report its size here
       let resized: (width: number, height: number) => void = () => {};
