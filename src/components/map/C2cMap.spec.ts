@@ -1377,13 +1377,13 @@ describe('C2cMap', () => {
         await flushPromises();
         expect(queryOf(wrapper).bbox).toBe(framed);
 
-        // released, then turned on again while hidden: the extent framed last comes back
+        // released while hidden: the extent framed last is forgotten, turning it on again has none to restore
         await wrapper.find('#filter-documents-with-map').setValue(false);
         await flushPromises();
         expect(queryOf(wrapper).bbox).toBeUndefined();
         await wrapper.find('#filter-documents-with-map').setValue(true);
         await flushPromises();
-        expect(queryOf(wrapper).bbox).toBe(framed);
+        expect(queryOf(wrapper).bbox).toBeUndefined();
         wrapper.unmount();
       } finally {
         vi.stubGlobal('ResizeObserver', observer);

@@ -4004,6 +4004,11 @@ watch(
 
 watch(filterDocumentsWithMap, (on) => {
   if (on) mapMovedAway.value = false;
+  // released while the map is hidden: the extent it kept is forgotten, the map fits its documents when it is shown again
+  else if (mapCollapsed.value) {
+    lastFramedExtent = null;
+    userMoved = false;
+  }
   sendBoundsToUrl();
 });
 watch(() => props.monochromeMarkers, renderDocuments);
