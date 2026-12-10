@@ -1255,6 +1255,74 @@ describe('C2cMap', () => {
       wrapper.unmount();
     });
 
+    it('asks to sync the results once the user moved the map with the filter off', async () => {
+      const { wrapper, map } = await mountMap({ documents: [route], showFilterControl: true }, '/routes');
+      const label = () => wrapper.find('label[for="filter-documents-with-map"]').text();
+      map.fire('moveend');
+      await flushPromises();
+      expect(label()).toContain('Filter on map extent');
+
+      map.fire('movestart', { originalEvent: {} });
+      map.extent = [6, 45, 7, 46];
+      map.fire('moveend');
+      await flushPromises();
+      expect(label()).toContain('Click here to sync the results with the map');
+      expect(wrapper.find('.ol-control-use-map-as-filter--call').exists()).toBe(true);
+
+      await wrapper.find('#filter-documents-with-map').setValue(true);
+      await flushPromises();
+      expect(label()).not.toContain('Click here to sync the results with the map');
+      expect(queryOf(wrapper).bbox).toEqual(expect.any(String));
+      wrapper.unmount();
+    });
+
+    it('keeps the extent framed last while the map has no size (the list of a phone)', async () => {
+      // the observer of the map is kept to report its size here
+      let resized: (width: number, height: number) => void = () => {};
+      const observer = globalThis.ResizeObserver;
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(
+            callback: (entries: { contentRect: { width: number; height: number }; target: Element }[]) => void
+          ) {
+            resized = (width, height) =>
+              callback([{ contentRect: { width, height }, target: document.createElement('div') }]);
+          }
+          observe() {}
+          disconnect() {}
+        }
+      );
+      try {
+        const { wrapper, map } = await mountMap({ documents: [route], showFilterControl: true }, '/routes');
+        resized(600, 600);
+        map.extent = [6, 45, 7, 46];
+        map.fire('moveend');
+        await wrapper.find('#filter-documents-with-map').setValue(true);
+        await flushPromises();
+        const framed = queryOf(wrapper).bbox;
+        expect(framed).toEqual(expect.any(String));
+
+        // the map hidden: its extent is nil, the filter keeps the one framed before
+        resized(0, 0);
+        map.extent = [0, 0, 0, 0];
+        map.fire('moveend');
+        await flushPromises();
+        expect(queryOf(wrapper).bbox).toBe(framed);
+
+        // released, then turned on again while hidden: the extent framed last comes back
+        await wrapper.find('#filter-documents-with-map').setValue(false);
+        await flushPromises();
+        expect(queryOf(wrapper).bbox).toBeUndefined();
+        await wrapper.find('#filter-documents-with-map').setValue(true);
+        await flushPromises();
+        expect(queryOf(wrapper).bbox).toBe(framed);
+        wrapper.unmount();
+      } finally {
+        vi.stubGlobal('ResizeObserver', observer);
+      }
+    });
+
     it('makes one step of the history of the moves close to each other', async () => {
       let now = 1_000_000;
       vi.spyOn(Date, 'now').mockImplementation(() => now);

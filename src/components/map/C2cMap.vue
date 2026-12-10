@@ -324,7 +324,10 @@
       <div
         v-show="filterControlShown && online"
         class="ol-control ol-control-use-map-as-filter"
-        :class="{ 'ol-control-use-map-as-filter--in-page': filterControlTarget }"
+        :class="{
+          'ol-control-use-map-as-filter--in-page': filterControlTarget,
+          'ol-control-use-map-as-filter--call': callToAction,
+        }"
       >
         <input
           id="filter-documents-with-map"
@@ -335,10 +338,11 @@
         />
         <label
           for="filter-documents-with-map"
-          v-translate
           :title="filterDocumentsWithMap ? $gettext('Map filter on') : $gettext('Map filter off')"
         >
-          Filter on map extent
+          <!-- the map was moved while the results were not filtered by it: a click on the switch syncs them -->
+          <span v-if="callToAction">{{ $gettext('Click here to sync the results with the map') }}</span>
+          <span v-else v-translate>Filter on map extent</span>
         </label>
       </div>
     </teleport>
@@ -1077,6 +1081,15 @@ let lastBboxWrite = 0;
 const BBOX_HISTORY_PAUSE = 30_000;
 // not in full screen, where the results are not shown
 const filterControlShown = computed(() => props.showFilterControl && !isFullscreen.value);
+// the user moved the map while its filter was off, the results shown: the switch then asks to sync them
+const mapMovedAway = ref(false);
+// the map has no size (the list of a phone hides it): its extent is not the one of the results
+const mapCollapsed = ref(false);
+// the extent the filter last took from the map, kept while the map is collapsed
+let lastFramedExtent: number[] | null = null;
+const callToAction = computed(
+  () => filterControlShown.value && mapMovedAway.value && !filterDocumentsWithMap.value && !mapCollapsed.value
+);
 const recenterPropositions = ref<{ data?: { features: PhotonFeature[] } | null } | null>(null);
 const showRecenterOnPropositions = ref(false);
 const biodivData = ref<Record<string, unknown>>({});
@@ -1582,7 +1595,14 @@ function showFilterOutline(extent: number[] | null) {
 // the extent in the URL when the map filters the documents
 function sendBoundsToUrl() {
   const query: LocationQueryRaw = { ...route.query };
-  const extent = filterDocumentsWithMap.value ? rounded(filterExtent()) : null;
+  let extent: number[] | null = null;
+  if (filterDocumentsWithMap.value) {
+    // the map collapsed (the list of a phone): its extent is nil, so the filter keeps the one it framed last. Without one,
+    // the URL is left as it is
+    if (!mapCollapsed.value) lastFramedExtent = rounded(filterExtent());
+    if (!lastFramedExtent) return;
+    extent = lastFramedExtent;
+  }
   showFilterOutline(is3d.value ? extent : null);
   // on without a bbox in the link: the map is placed on the first results before it filters them
   if (extent && fitOnFirstDocuments) return;
@@ -3860,6 +3880,7 @@ const resizeObserver = new ResizeObserver(([entry]) => {
   const size = `${Math.round(entry.contentRect.width)}x${Math.round(entry.contentRect.height)}`;
   bigEnoughForTrackTimes.value = Math.max(entry.contentRect.width, entry.contentRect.height) >= TRACK_TIMES_MIN_SIZE;
   mapSize.value = { width: entry.contentRect.width, height: entry.contentRect.height };
+  mapCollapsed.value = entry.contentRect.width === 0 || entry.contentRect.height === 0;
   mapRight.value = entry.target.getBoundingClientRect().right;
   // the flyover has its own camera, and the one from before it is restored when it closes
   const flyoverResize = flyoverFrom || performance.now() - flyoverClosedAt < 1000;
@@ -3955,7 +3976,10 @@ watch(
   () => (fitOnFirstDocuments = false)
 );
 
-watch(filterDocumentsWithMap, () => sendBoundsToUrl());
+watch(filterDocumentsWithMap, (on) => {
+  if (on) mapMovedAway.value = false;
+  sendBoundsToUrl();
+});
 watch(() => props.monochromeMarkers, renderDocuments);
 watch(() => props.sourceDots, renderDocuments);
 // the results are hidden: the map filters them. When they are shown again the filter stays on: the list is the one of the
@@ -4157,6 +4181,7 @@ onMounted(() => {
       shownPeak = null;
       fitOnFirstDocuments = false;
       automaticBbox = false;
+      if (!filterDocumentsWithMap.value && filterControlShown.value) mapMovedAway.value = true;
       if (followingPosition.value === 'centred') followingPosition.value = 'moved';
       userMoved = true;
     }
@@ -4703,6 +4728,37 @@ button.ol-control-layer-switcher-close {
 
   .is-info:checked + label::before {
     background-color: rgba(0, 60, 136, 0.6);
+  }
+}
+
+/* the map moved while its filter was off: the switch asks for a click, in a bigger text on a plain card */
+.ol-control-use-map-as-filter.ol-control-use-map-as-filter--call {
+  padding: 0.3em 0.7em 0.3em 0.4em;
+  border: 2px solid rgba(0, 60, 136, 0.8);
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  max-width: min(90vw, 32em);
+
+  label {
+    font-size: 1rem;
+    font-weight: 700;
+    color: rgb(0, 60, 136);
+  }
+}
+
+/* the dark theme: the card and the control are dark, the text light (the blue of the light theme is unreadable there) */
+html[data-theme='dark'] .ol-control-use-map-as-filter {
+  background: rgba(34, 34, 34, 0.85);
+}
+
+html[data-theme='dark'] .ol-control-use-map-as-filter.ol-control-use-map-as-filter--call {
+  border-color: rgba(156, 195, 240, 0.8);
+  background: rgb(34, 34, 34);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+
+  label {
+    color: rgb(156, 195, 240);
   }
 }
 
