@@ -90,7 +90,9 @@ applies it on top of the build configuration (`vite.config.ts`).
 
 Chaque PR (hors PR venant d'un fork) build le front et le publie automatiquement
 sur `gh-pages`, à l'URL `https://c2corg.github.io/c2c_ui/<nom-de-branche>/`
-(cf. `.github/workflows/ci.yml`, job `github-pages`). Depuis que ce job tourne
+(cf. `.github/workflows/ci.yml`, jobs `pages-build` et `preview`, et `.github/workflows/deploy-pages.yml`). Le
+build de la preview n'attend pas le lint ni les tests (ils restent des checks de la PR) ; master n'est déployé qu'une
+fois `build` passé. Depuis que le déploiement tourne
 dans l'environnement GitHub `pr-preview` pour les événements `pull_request`,
 il attend l'approbation d'un reviewer avant de déployer quoi que ce soit —
 n'importe qui ne peut plus déclencher une publication publique juste en

@@ -1,0 +1,139 @@
+name: Deploy to GitHub Pages
+
+# Called by ci.yml (jobs `preview` and `publish`): publishes the `github-pages` artifact of the run to the gh-pages
+# branch, under c2corg.github.io/c2c_ui/<branch>/. A reusable workflow so that a pull request preview can start as soon
+# as its build is done, while master only deploys once lint and tests have passed (see ci.yml).
+on:
+  workflow_call:
+
+# read only by default; the job declares what it writes
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # No concurrency group shared with gh-pages-cleanup.yml: GitHub keeps one pending run per group and cancels the
+    # older one, which dropped previews and clean-ups of other pull requests. Pushes are retried instead (below). Not
+    # a group per pull request either: a deploy waiting for its approval would hold the clean-up back
+    # Pushes to master (e.g. merges in a row) deploy one at a time, the latest last: run in
+    # parallel, an older build could finish after a newer one and overwrite it. Pull requests are already handled by
+    # the workflow concurrency group of ci.yml
+    concurrency:
+      group: github-pages-${{ github.event_name == 'pull_request' && github.run_id || github.ref }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      # write: to comment the preview URL on the pull request
+      pull-requests: write
+    # Une PR ouvre un environnement public (URL c2corg.github.io/c2c_ui/<branche>)
+    # à partir de code non encore relu. On distingue donc :
+    # - pull_request -> environnement "pr-preview", protégé par des reviewers
+    #   requis (à configurer une fois dans Settings > Environments - cf.
+    #   ../../README.md, section "Previews de PR"). Le déploiement attend
+    #   qu'un mainteneur clique "Approve" avant de s'exécuter.
+    # - push (master, donc déjà relu et mergé) -> "github-pages-deploy",
+    #   sans règle de protection : pas de friction pour du code déjà validé.
+    environment: ${{ github.event_name == 'pull_request' && 'pr-preview' || 'github-pages-deploy' }}
+    steps:
+      - name: Check the pull request is still open
+        # A preview waits for a maintainer's approval: approved after the pull request was merged or closed, it would
+        # come back after gh-pages-cleanup.yml removed it
+        id: pr
+        if: github.event_name == 'pull_request'
+        run: echo "state=$(gh pr view "$PR" --repo "$REPO" --json state --jq .state)" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+      - name: Get branch name
+        if: steps.pr.outputs.state != 'MERGED' && steps.pr.outputs.state != 'CLOSED'
+        id: branch-name
+        # See the comment on the tj-actions/branch-names step of ci.yml: pinned
+        # by SHA because of the March 2025 tj-actions supply-chain incident.
+        uses: tj-actions/branch-names@5250492686b253f06fa55861556d1027b067aeb5 # v9.0.2
+      - name: Create clean branch name
+        if: steps.branch-name.outcome == 'success'
+        id: clean_branch
+        run: echo CLEAN_BRANCH=${BRANCH/\//-} >> $GITHUB_OUTPUT
+        env:
+          BRANCH: ${{ steps.branch-name.outputs.current_branch }}
+      - name: Checkout repository
+        if: steps.branch-name.outcome == 'success'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: gh-pages
+      - name: Retrieve github pages artifact
+        if: steps.branch-name.outcome == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: github-pages
+          path: ${{ runner.temp }}/site
+      - name: Commit and push files
+        if: steps.branch-name.outcome == 'success'
+        run: |
+          git config --global user.email "action@github.com"
+          git config --global user.name "GitHub Action"
+          # gh-pages is kept as a single parentless commit holding the current site: one commit per deploy made the
+          # repository ~1 GB to clone (#5084). It is force-pushed with a lease on the commit we started from, so
+          # another deploy or clean-up pushed meanwhile (each in its own folder) is never overwritten: start again
+          # from it and redo this folder only. No rebase: two deploys of the same folder rewrite the same hashed assets
+          publish() { # $1: commit message, $2: "remove" to delete the folder instead of deploying the build
+            for attempt in 1 2 3 4 5; do
+              BASE=$(git rev-parse HEAD)
+              rm -rf -- "$FOLDER"
+              [ "$2" = remove ] || cp -r "$SITE" "$FOLDER"
+              # no Jekyll: it hides the files starting with "_", like Vite's _plugin-vue_export-helper chunk
+              touch .nojekyll
+              git add -A .
+              # Nothing to commit when the build output is unchanged (e.g. a PR
+              # touching only CI config): skip instead of failing the job.
+              git diff --cached --quiet && return 0
+              COMMIT=$(git commit-tree "$(git write-tree)" -m "$1")
+              if git push --force-with-lease=gh-pages:"$BASE" origin "$COMMIT:refs/heads/gh-pages"; then
+                git reset -q --hard "$COMMIT"
+                return 0
+              fi
+              sleep $((attempt * 5))
+              git fetch origin gh-pages
+              git reset -q --hard origin/gh-pages
+            done
+            return 1
+          }
+          publish "Deploy $BRANCH branch"
+          # the pull request closed since the check above: its clean-up may have run before this push, found no
+          # folder, and left this one behind. Remove it
+          if [ -n "$PR" ] && [ "$(gh pr view "$PR" --repo "$REPO" --json state --jq .state)" != OPEN ]; then
+            publish "Remove $BRANCH branch preview (pull request closed during the deploy)" remove
+          fi
+        env:
+          BRANCH: ${{ steps.branch-name.outputs.current_branch }}
+          FOLDER: ${{ steps.clean_branch.outputs.CLEAN_BRANCH }}
+          SITE: ${{ runner.temp }}/site
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+      - name: Comment the preview URL on the pull request
+        # A single comment per pull request, found by its marker and updated on later deploys. Best effort: a failure
+        # here must not fail a deploy that went through
+        if: github.event_name == 'pull_request' && steps.branch-name.outcome == 'success'
+        continue-on-error: true
+        run: |
+          [ "$(gh pr view "$PR" --repo "$REPO" --json state --jq .state)" = OPEN ] || exit 0
+          MARKER='<!-- gh-pages-preview -->'
+          BODY="$MARKER
+          :rocket: Preview deployed: https://c2corg.github.io/c2c_ui/$FOLDER/ (commit $SHA, may take a minute to be served; lint and tests run separately, see the checks)"
+          ID=$(gh api --paginate "repos/$REPO/issues/$PR/comments" \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$MARKER\"))) | .id" | head -n 1)
+          if [ -n "$ID" ]; then
+            gh api --method PATCH "repos/$REPO/issues/comments/$ID" -f body="$BODY" > /dev/null
+          else
+            gh api --method POST "repos/$REPO/issues/$PR/comments" -f body="$BODY" > /dev/null
+          fi
+        env:
+          FOLDER: ${{ steps.clean_branch.outputs.CLEAN_BRANCH }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
