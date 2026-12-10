@@ -1,6 +1,7 @@
 import { account, loginResponse, uiPreferences } from './schemas';
 import type { Api, DocumentId } from './types';
 
+import type { RequestOptions } from '@/js/apis/http';
 import { isStandalone } from '@/pwa/install';
 
 // what the account form changes: the current password, and the fields not left null
@@ -158,9 +159,12 @@ export default class UserProfileService {
     return this.api.getValidated('/users/ui-preferences', uiPreferences);
   }
 
-  // the new value of each key given, null to remove it; the other keys are kept. Answers the whole store
+  // The new value of each key given, null to remove it; the other keys are kept. Answers the whole store. Not sent
+  // again with the token of the next session (src/js/apis/c2c/index.ts): it may be another account's; refused, the
+  // changes wait and are sent with it
   updateUiPreferences(changes: Record<string, unknown>) {
-    return this.api.patchValidated('/users/ui-preferences', uiPreferences, changes);
+    const options = { retriedWithCurrentToken: true } as RequestOptions;
+    return this.api.patchValidated('/users/ui-preferences', uiPreferences, changes, options);
   }
 
   update_preferred_language(lang: string) {

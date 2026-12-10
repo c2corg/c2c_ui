@@ -3,9 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import SiteNotice from './SiteNotice.vue';
 
+import { ApiData } from '@/js/apis/BaseApi';
+import c2c from '@/js/apis/c2c';
 import forum from '@/js/apis/forum';
 import { httpResponse } from '@/js/apis/http-test-utils';
 import { useSyncedPreferencesStore } from '@/stores/synced-preferences';
+import { useUserStore } from '@/stores/user';
 
 enableAutoUnmount(afterEach);
 
@@ -85,6 +88,35 @@ describe('SiteNotice', () => {
     vi.mocked(forum.http.get).mockResolvedValue(announcement('2026-10-20'));
     const edited = mountSiteNotice();
     await vi.waitFor(() => expect(edited.isVisible()).toBe(true));
+  });
+
+  it('shows an announcement closed by the account once signed out, if the visitor did not close it', async () => {
+    window.localStorage.setItem(
+      'SyncedPreferences.preferences',
+      JSON.stringify({
+        formerValuesRead: true,
+        'account.7': { entries: { 'site_notice.fr': { v: '2026-10-19', t: '2026-10-19T00:00:00Z' } }, pending: [] },
+      })
+    );
+    // the account is not read again (no API in the tests)
+    vi.spyOn(c2c.userProfile, 'uiPreferences').mockReturnValue(new ApiData(new Promise<never>(() => {})) as never);
+    const user = useUserStore();
+    user.token = 'token';
+    user.id = 7;
+    vi.mocked(forum.http.get).mockResolvedValue(
+      httpResponse({
+        data: { tags: ['visible'], post_stream: { posts: [{ updated_at: '2026-10-19', cooked: '<p>Header</p>' }] } },
+      })
+    );
+    const wrapper = mountSiteNotice();
+    await flush();
+    expect(wrapper.isVisible()).toBe(false);
+
+    user.token = null;
+    user.id = null;
+
+    await vi.waitFor(() => expect(wrapper.isVisible()).toBe(true));
+    expect(wrapper.text()).toContain('Header');
   });
 
   it('remembers a closed announcement, with the synced preferences', async () => {

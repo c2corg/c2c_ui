@@ -1,6 +1,6 @@
 // The welcome tour (OnboardingTour.vue): shown by itself once, replayed from the app settings. Once seen, it is not
 // shown by itself again, on any device of a signed-in user (src/stores/synced-preferences.ts)
-import { ref, watch } from 'vue';
+import { effectScope, ref, watch } from 'vue';
 
 import { useSyncedPreferencesStore } from '@/stores/synced-preferences';
 
@@ -21,15 +21,19 @@ export function offerOnboarding(onHomePage: boolean) {
   const preferences = useSyncedPreferencesStore();
   if (onHomePage && !preferences.get<boolean>(DONE)) {
     onboardingVisible.value = true;
-    // seen on another device, told at the sign in: closed here too
-    const stop = watch(
-      () => preferences.get<boolean>(DONE),
-      (done) => {
-        if (done) {
-          onboardingVisible.value = false;
-          stop();
+    // seen on another device, told at the sign in: closed here too. In a scope of its own: the tour may be unmounted
+    // meanwhile (a wider screen), and shown again later
+    const scope = effectScope(true);
+    scope.run(() =>
+      watch(
+        () => preferences.get<boolean>(DONE),
+        (done) => {
+          if (done) {
+            onboardingVisible.value = false;
+            scope.stop();
+          }
         }
-      }
+      )
     );
   }
 }

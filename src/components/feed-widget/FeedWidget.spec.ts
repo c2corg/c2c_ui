@@ -41,4 +41,33 @@ describe('FeedWidget', () => {
     expect(wrapper.findAll('.skeleton-card')).toHaveLength(0);
     expect(wrapper.findAll('.feed-card.stub')).toHaveLength(1);
   });
+
+  it('drops the answer of the former type when the type changes while it loads', async () => {
+    let answer!: (value: unknown) => void;
+    const wrapper = await mountFeed(new Promise((resolve) => (answer = resolve)));
+    const personal = vi
+      .spyOn(c2c.feed, 'getPersonalFeed')
+      .mockReturnValueOnce(
+        new ApiData(
+          Promise.resolve({ data: { feed: [{ id: 2, document: { type: 'r' }, image1: null }] } }) as never
+        ) as never
+      )
+      .mockReturnValue(new ApiData(Promise.resolve({ data: { feed: [] } }) as never) as never);
+    await flushPromises();
+
+    // the personal feed, read from the account while the default one loads
+    await wrapper.setProps({ type: 'personal' });
+    answer({
+      data: {
+        feed: [
+          { id: 1, document: { type: 'o' }, image1: null },
+          { id: 3, document: { type: 'o' }, image1: null },
+        ],
+      },
+    });
+    await flushPromises();
+
+    expect(personal).toHaveBeenCalled();
+    expect(wrapper.findAll('.feed-card.stub')).toHaveLength(1);
+  });
 });

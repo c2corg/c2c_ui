@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
 
-import { useSyncedPreferencesStore, wins } from './synced-preferences';
+import { siteNoticeKey, useSyncedPreferencesStore, wins } from './synced-preferences';
 
 import type { UiPreferences } from '@/js/apis/c2c/schemas';
 
@@ -100,7 +100,39 @@ describe('wins', () => {
   });
 });
 
+// an answer the test gives when it wants
+function deferred<T = unknown>() {
+  let resolve!: (value: T) => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
 describe('a visitor', () => {
+  it('closes an announcement in Chinese under a key the API accepts', () => {
+    const preferences = useSyncedPreferencesStore();
+    expect(siteNoticeKey('zh_CN')).toBe('site_notice.zh_cn');
+
+    preferences.set(siteNoticeKey('zh_CN'), '2026-12-01');
+
+    expect(preferences.get('site_notice.zh_cn')).toBe('2026-12-01');
+  });
+
+  it('keeps a change another tab stored before this one stores its own', () => {
+    const preferences = useSyncedPreferencesStore();
+    // stored by another tab; its storage event not received yet
+    const other = { visitor: { entries: { 'onboarding.done': { v: true, t: SERVER_TIME } }, pending: [] } };
+    window.localStorage.setItem(STORAGE, JSON.stringify({ ...stored(), ...other }));
+
+    preferences.set('favourites.order', 'recent');
+
+    expect(Object.keys(stored().visitor.entries).sort()).toEqual(['favourites.order', 'onboarding.done']);
+    expect(preferences.get('onboarding.done')).toBe(true);
+  });
+
   it('keeps the values on the device only', async () => {
     const preferences = useSyncedPreferencesStore();
     preferences.set('tracking_invite.dismissed', true);
@@ -181,6 +213,56 @@ describe('a signed-in user', () => {
     expect(api.updateUiPreferences).toHaveBeenLastCalledWith({ 'onboarding.done': true });
     expect(stored()['account.7'].pending).toEqual([]);
     expect(preferences.get('onboarding.done')).toBe(true);
+  });
+
+  it('sends a value set again while a refused one was on its way', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const preferences = useSyncedPreferencesStore();
+    await settle();
+    const first = deferred();
+    api.updateUiPreferences.mockImplementationOnce(() => first.promise);
+    preferences.set('favourites.order', 'recent');
+    preferences.set('favourites.order', 'alphabetical');
+    first.reject(Object.assign(new Error('Bad Request'), { response: { status: 400 } }));
+    await settle();
+
+    expect(api.updateUiPreferences).toHaveBeenLastCalledWith({ 'favourites.order': 'alphabetical' });
+    expect(api.store['favourites.order'].v).toBe('alphabetical');
+  });
+
+  it('does not take a read of the account older than a value sent meanwhile', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const preferences = useSyncedPreferencesStore();
+    await settle();
+    vi.setSystemTime(Date.now() + 5 * 60 * 1000 + 1);
+    const read = deferred();
+    api.uiPreferences.mockImplementationOnce(() => read.promise);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await settle();
+
+    preferences.set('home.personal_feed', true);
+    await settle();
+    read.resolve({ data: {} });
+    await settle();
+
+    expect(preferences.get('home.personal_feed')).toBe(true);
+  });
+
+  it('sends what waits for the account signed in while the former one was sending', async () => {
+    const preferences = useSyncedPreferencesStore();
+    await settle();
+    const first = deferred();
+    api.updateUiPreferences.mockImplementationOnce(() => first.promise);
+    preferences.set('onboarding.done', true);
+
+    user.state.id = 8;
+    await settle();
+    preferences.set('favourites.order', 'recent');
+    first.resolve({ data: {} });
+    await settle();
+
+    expect(api.updateUiPreferences).toHaveBeenLastCalledWith({ 'favourites.order': 'recent' });
+    expect(stored()['account.8'].pending).toEqual([]);
   });
 
   it('drops a value the API refuses', async () => {
@@ -287,6 +369,17 @@ describe('the sign in', () => {
     expect(api.uiPreferences).not.toHaveBeenCalled();
   });
 
+  it('sends once the token of the session is on the requests, not during the sign in', async () => {
+    const preferences = useSyncedPreferencesStore();
+    preferences.set('tracking_invite.dismissed', true);
+
+    signIn(7, {});
+    expect(api.updateUiPreferences).not.toHaveBeenCalled();
+
+    await settle();
+    expect(api.updateUiPreferences).toHaveBeenCalledWith({ 'tracking_invite.dismissed': true });
+  });
+
   it('keeps the choice of the account made after the visitor one', async () => {
     const preferences = useSyncedPreferencesStore();
     preferences.set('favourites.order', 'recent');
@@ -359,6 +452,22 @@ describe('the values stored before', () => {
       Object.entries(expected).filter(([key]) => !['favourites.order', 'board_announcement'].includes(key))
     );
     expect(api.updateUiPreferences).toHaveBeenCalledWith(sent);
+  });
+
+  it('stay where they are when the new copy cannot be stored', () => {
+    const setItem = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+      if (key === STORAGE) {
+        throw new DOMException('full', 'QuotaExceededError');
+      }
+      setItem.call(this, key, value);
+    });
+
+    const preferences = useSyncedPreferencesStore();
+
+    expect(preferences.get('onboarding.done')).toBe(true);
+    expect(JSON.parse(window.localStorage.getItem('Onboarding.preferences')!)).toEqual({ done: true });
+    expect(window.localStorage.getItem('c2c.trackingInviteDismissed')).toBe('true');
   });
 
   it('are sent to the account of a signed-in user', async () => {

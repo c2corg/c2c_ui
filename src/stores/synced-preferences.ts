@@ -16,7 +16,7 @@
 //     was changed on another device. What waits to be sent is sent first, so that a read cannot undo it.
 // Signing out goes back to the visitors' copy; the copy of the account stays on the device for the next sign in.
 import { defineStore } from 'pinia';
-import { computed, onScopeDispose, ref, watch } from 'vue';
+import { computed, nextTick, onScopeDispose, ref, watch } from 'vue';
 import * as z from 'zod/mini';
 
 import c2c from '@/js/apis/c2c';
@@ -37,8 +37,8 @@ interface Spec {
 const SPECS: Spec[] = [
   // the welcome tour was seen (src/components/app/onboarding.ts)
   { pattern: /^onboarding\.done$/, schema: z.boolean(), rule: 'newest' },
-  // the last forum announcement closed, by language: the date of its post (src/views/SiteNotice.vue)
-  { pattern: /^site_notice\.[a-z]{2}$/, schema: z.string(), rule: 'max' },
+  // the last forum announcement closed, by language (lower case: zh_cn): the date of its post (src/views/SiteNotice.vue)
+  { pattern: /^site_notice\.[a-z]{2}(_[a-z]{2})?$/, schema: z.string(), rule: 'max' },
   // the last board announcement closed: the date of its post (BoardAnnoucementWidget.vue)
   { pattern: /^board_announcement$/, schema: z.string(), rule: 'max' },
   // the invitation to link a tracking account was closed (TrackingInvite.vue)
@@ -71,6 +71,11 @@ const specOf = (key: string) => SPECS.find((spec) => spec.pattern.test(key));
 
 export const isValid = (key: string, value: unknown) => specOf(key)?.schema.safeParse(value).success ?? false;
 
+// the key of the announcement closed in a language (src/views/SiteNotice.vue): lower case, as the API accepts keys
+export const siteNoticeKey = (lang: string) => 'site_notice.' + lang.toLowerCase();
+
+const setLater = (a: Entry, b: Entry) => (Date.parse(a.t) || 0) > (Date.parse(b.t) || 0);
+
 // whether `candidate` replaces `current` (undefined: none)
 export function wins(key: string, candidate: Entry, current: Entry | undefined): boolean {
   if (!current) {
@@ -79,7 +84,7 @@ export function wins(key: string, candidate: Entry, current: Entry | undefined):
   if (specOf(key)?.rule === 'max') {
     return String(candidate.v) > String(current.v);
   }
-  return (Date.parse(candidate.t) || 0) > (Date.parse(current.t) || 0);
+  return setLater(candidate, current);
 }
 
 // the valid entries of a store of the API, or of a stored copy
@@ -104,7 +109,7 @@ const FORMER_VALUES: { name: string; property: string; key: (property: string) =
     name: 'SiteNotice',
     property: 'readdenPostKey.',
     prefix: true,
-    key: (property) => 'site_notice.' + property.slice('readdenPostKey.'.length),
+    key: (property) => siteNoticeKey(property.slice('readdenPostKey.'.length)),
   },
   { name: 'BoardAnnouncementWidget', property: 'readdenPostKey', key: () => 'board_announcement' },
   { name: 'HomeView', property: 'isPersonal', key: () => 'home.personal_feed' },
@@ -136,11 +141,44 @@ export const useSyncedPreferencesStore = defineStore('synced-preferences', () =>
   let copyOwner = owner(accountId.value);
   const copy = ref<Copy>(read(copyOwner));
 
-  function save() {
+  // the entries of the copy as this tab last stored or read them: an entry stored otherwise was set by another tab
+  let known: Record<string, Entry> = copy.value.entries;
+  const sameEntry = (a: Entry | undefined, b: Entry) =>
+    a !== undefined && a.t === b.t && JSON.stringify(a.v) === JSON.stringify(b.v);
+
+  // The copy, merged with the one another tab stored meanwhile for the same owner: the entries that tab set (the last
+  // one set when both set a key), waiting to be sent if they wait there
+  function mergeStored() {
+    const stored = read(copyOwner);
+    const entries = { ...copy.value.entries };
+    const pending = new Set(copy.value.pending);
+    for (const [key, entry] of Object.entries(stored.entries)) {
+      const setThere = !sameEntry(known[key], entry);
+      const setHere = !entries[key] || !sameEntry(known[key], entries[key]);
+      if (setThere && (!setHere || !entries[key] || setLater(entry, entries[key]))) {
+        entries[key] = entry;
+        if (stored.pending.includes(key)) {
+          pending.add(key);
+        } else {
+          pending.delete(key);
+        }
+      }
+    }
+    copy.value = { entries, pending: [...pending], unmerged: copy.value.unmerged };
+    known = stored.entries;
+  }
+
+  // whether the copy is stored
+  function save(): boolean {
     try {
+      storage.reload();
+      mergeStored();
       storage.set(copyOwner, copy.value);
+      known = copy.value.entries;
+      return true;
     } catch {
       // storage blocked or full: kept for this visit
+      return false;
     }
   }
 
@@ -149,6 +187,7 @@ export const useSyncedPreferencesStore = defineStore('synced-preferences', () =>
     if (name !== copyOwner) {
       copyOwner = name;
       copy.value = read(name);
+      known = copy.value.entries;
       // another account: read it at once
       lastRead = 0;
     }
@@ -165,6 +204,7 @@ export const useSyncedPreferencesStore = defineStore('synced-preferences', () =>
       console.error(`Invalid synced preference ${key}:`, value);
       return;
     }
+    writes++;
     const entries = { ...copy.value.entries, [key]: { v: value, t: new Date().toISOString() } };
     const pending = accountId.value === null ? [] : [...new Set([...copy.value.pending, key])];
     const unmerged = copy.value.unmerged.filter((other) => other !== key);
@@ -190,12 +230,20 @@ export const useSyncedPreferencesStore = defineStore('synced-preferences', () =>
     save();
   }
 
+  // the values set here and the sends done: a read of the account started before one is older than the copy
+  let writes = 0;
+
   // Sends what waits, if there is a network. One send at a time: a value set meanwhile is sent by the next one
   let flushing: Promise<void> | null = null;
   function flush(): Promise<void> {
     if (!flushing) {
+      const id = accountId.value;
       flushing = send().finally(() => {
         flushing = null;
+        // signed in as another account meanwhile: what waits for it is sent too
+        if (accountId.value !== id && accountId.value !== null && copy.value.pending.length) {
+          void flush();
+        }
       });
     }
     return flushing;
@@ -212,6 +260,7 @@ export const useSyncedPreferencesStore = defineStore('synced-preferences', () =>
           return;
         }
         // sent: no longer waiting, unless set again meanwhile
+        writes++;
         const pending = copy.value.pending.filter((key) => copy.value.entries[key] !== sent[key]);
         copy.value = { ...copy.value, pending };
         applyAccount(data);
@@ -220,7 +269,8 @@ export const useSyncedPreferencesStore = defineStore('synced-preferences', () =>
           return;
         }
         console.error('Synced preferences refused:', error);
-        const pending = copy.value.pending.filter((key) => !(key in sent));
+        // a value set again meanwhile is sent
+        const pending = copy.value.pending.filter((key) => copy.value.entries[key] !== sent[key]);
         copy.value = { ...copy.value, pending };
         save();
       }
@@ -243,9 +293,11 @@ export const useSyncedPreferencesStore = defineStore('synced-preferences', () =>
       // signed out meanwhile, or not sent: read next time
       return;
     }
+    const before = writes;
     try {
       const { data } = await c2c.userProfile.uiPreferences();
-      if (accountId.value === id) {
+      // older than a value set or sent meanwhile: read next time
+      if (accountId.value === id && writes === before) {
         applyAccount(data);
         // the former values that won
         void flush();
@@ -273,7 +325,8 @@ export const useSyncedPreferencesStore = defineStore('synced-preferences', () =>
       };
       save();
     }
-    void flush();
+    // once the token of the new session is on the requests (the user store sets it in a watcher)
+    void nextTick().then(flush);
   });
 
   // signed out, or in another tab: the copy of the visitors or of that account (read already when signed in here)
@@ -286,7 +339,7 @@ export const useSyncedPreferencesStore = defineStore('synced-preferences', () =>
   function onStorage(event: StorageEvent) {
     if (event.storageArea === window.localStorage && event.key === storage.key) {
       storage.reload();
-      copy.value = read(copyOwner);
+      mergeStored();
     }
   }
   window.addEventListener('storage', onStorage);
@@ -313,14 +366,16 @@ export const useSyncedPreferencesStore = defineStore('synced-preferences', () =>
     }
   );
 
-  // The values stored before this store: read into the copy in use, then removed. Dated long ago: a choice of the
-  // account made on another device wins over them (the greatest date of an announcement closed still wins)
+  // The values stored before this store: read into the copy in use, then removed once it is stored. Dated long ago: a
+  // choice of the account made on another device wins over them (the greatest date of an announcement closed still
+  // wins)
   function readFormerValues() {
     if (storage.get('formerValuesRead')) {
       return;
     }
     const longAgo = new Date(0).toISOString();
     const found: [string, unknown][] = [];
+    const removals: (() => void)[] = [];
     try {
       for (const { name, property, key, prefix } of FORMER_VALUES) {
         const preferences = getPreferences(name);
@@ -332,15 +387,13 @@ export const useSyncedPreferencesStore = defineStore('synced-preferences', () =>
           const value = preferences.get(stored);
           if (value !== undefined) {
             found.push([key(stored), value]);
-            preferences.remove(stored);
+            removals.push(() => preferences.remove(stored));
           }
         }
       }
       if (window.localStorage.getItem(FORMER_TRACKING_INVITE) === 'true') {
         found.push(['tracking_invite.dismissed', true]);
       }
-      window.localStorage.removeItem(FORMER_TRACKING_INVITE);
-      storage.set('formerValuesRead', true);
     } catch {
       // storage blocked: nothing to read
       return;
@@ -355,7 +408,17 @@ export const useSyncedPreferencesStore = defineStore('synced-preferences', () =>
         // signed in: merged with the account once read
         unmerged: accountId.value === null ? [] : kept.map(([key]) => key),
       };
-      save();
+      if (!save()) {
+        // not stored (storage full): the former values stay, read again at the next load
+        return;
+      }
+    }
+    try {
+      removals.forEach((remove) => remove());
+      window.localStorage.removeItem(FORMER_TRACKING_INVITE);
+      storage.set('formerValuesRead', true);
+    } catch {
+      // read again at the next load: what is stored already wins
     }
   }
 
