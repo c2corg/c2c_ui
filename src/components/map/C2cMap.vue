@@ -322,7 +322,10 @@
     </teleport>
 
     <!-- where the map is hidden (the list of a phone), the page gives a place to show the control in -->
-    <teleport :to="filterControlTarget || 'body'" :disabled="!filterControlTarget">
+    <!-- defer: the target is looked up once the page is mounted. On a client-side navigation the map is already loaded, so
+         it mounts in the same pass as the page, before the target (in the page) is in the document: the switch was then
+         lost, and the page stuck on its loading state -->
+    <teleport :to="filterControlTarget || 'body'" :disabled="!filterControlTarget" defer>
       <div
         v-show="filterControlShown && online"
         class="ol-control ol-control-use-map-as-filter"

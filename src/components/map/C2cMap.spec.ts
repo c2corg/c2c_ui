@@ -1,7 +1,7 @@
 import { flushPromises } from '@vue/test-utils';
 import type { FeatureCollection } from 'geojson';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { reactive } from 'vue';
+import { defineComponent, h, reactive } from 'vue';
 import type { LocationQueryRaw, Router } from 'vue-router';
 
 import C2cMap from './C2cMap.vue';
@@ -1271,7 +1271,8 @@ describe('C2cMap', () => {
       map.fire('moveend');
       await flushPromises();
       expect(label()).toContain('Sync the results with the map');
-      expect(wrapper.find('.ol-control-use-map-as-filter--call').exists()).toBe(true);
+      // no size is known here (the observer reports none): the call is the small switch, the card needs a wide map
+      expect(wrapper.find('.ol-control-use-map-as-filter--call').exists()).toBe(false);
 
       await wrapper.find('#filter-documents-with-map').setValue(true);
       await flushPromises();
@@ -1520,6 +1521,31 @@ describe('C2cMap', () => {
       expect(checkbox.checked).toBe(true);
       wrapper.unmount();
       slot.remove();
+    });
+
+    it('is shown in a place of the same page, rendered with the map (a client-side navigation to a list)', async () => {
+      // the page renders its place and the map in one pass: the map mounts before the place is in the document, which
+      // the teleport must wait for (else the switch is lost, and the page stays on its loading state)
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const Page = defineComponent({
+        setup: () => () =>
+          h('div', [
+            h('div', { id: 'map-filter-slot' }),
+            h(C2cMap, { documents: [route], showFilterControl: true, filterControlTarget: '#map-filter-slot' }),
+          ]),
+      });
+      try {
+        const { wrapper } = await mount({}, Page);
+        const map = state.maps[state.maps.length - 1];
+        map.fire('moveend');
+        await flushPromises();
+
+        expect(document.querySelector('#map-filter-slot #filter-documents-with-map')).not.toBeNull();
+        expect(warn.mock.calls.flat().join(' ')).not.toContain('Failed to locate Teleport target');
+        wrapper.unmount();
+      } finally {
+        warn.mockRestore();
+      }
     });
   });
 
