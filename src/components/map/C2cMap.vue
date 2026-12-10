@@ -1101,6 +1101,8 @@ const filterTeleportTarget = computed(() =>
 let seenObserver: IntersectionObserver | undefined;
 // the extent the filter last took from the map, kept while the map is collapsed
 let lastFramedExtent: number[] | null = null;
+// the filter was released while the map was hidden: its viewport (the released extent) is fitted to the documents when shown
+let refitWhenShown = false;
 const callToAction = computed(
   () => filterControlShown.value && mapMovedAway.value && !filterDocumentsWithMap.value && !mapCollapsed.value
 );
@@ -3915,7 +3917,9 @@ const resizeObserver = new ResizeObserver(([entry]) => {
     clearTimeout(resizeTimer);
     // the same rule as a pin or a full screen change, checked when it runs (the user may have moved the map meanwhile);
     // a peak shown from the panorama stays centred (see fitMapToDocuments)
-    resizeTimer = setTimeout(() => void fitMapToDocuments(), 200);
+    const force = refitWhenShown && !mapCollapsed.value && !filterDocumentsWithMap.value;
+    if (force) refitWhenShown = false;
+    resizeTimer = setTimeout(() => void fitMapToDocuments(force), 200);
   }
   lastSize = size;
 });
@@ -3977,6 +3981,11 @@ watch(
       }
       // results that come while the user edits in 3D do not move the view
       if (!(is3d.value && editor)) fitMapToDocuments(true);
+    } else if (!filterDocumentsWithMap.value && props.showFilterControl && documents?.length && !is3d.value) {
+      // the map does not filter the results: it encloses the new ones each time the search changes. Hidden (the list of a
+      // phone), it has no size to fit: it fits when it is shown (see the observer), the view it had being forgotten
+      userMoved = false;
+      if (!mapCollapsed.value) void fitMapToDocuments(true);
     }
   },
   { deep: 1 }
@@ -4008,6 +4017,7 @@ watch(filterDocumentsWithMap, (on) => {
   else if (mapCollapsed.value) {
     lastFramedExtent = null;
     userMoved = false;
+    refitWhenShown = true;
   }
   sendBoundsToUrl();
 });
