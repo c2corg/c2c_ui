@@ -218,6 +218,30 @@ describe('C2cMap', () => {
     const click = (map: FakeMap, originalEvent: Record<string, unknown> = {}) =>
       map.fire('click', { point: { x: 10, y: 10 }, lngLat: { lng: 6.8, lat: 45.9 }, originalEvent });
 
+    it('takes the marker reached along the hovered track, drawn above it', async () => {
+      const other = { ...route, document_id: 2 };
+      const { wrapper, map } = await mountMap({ documents: [route, other] });
+      vi.spyOn(c2c.route as DocumentService, 'get').mockReturnValue(new ApiData(new Promise(() => {})));
+      // the red track first: queryRenderedFeatures gives the topmost first
+      map.rendered = [
+        {
+          layer: { id: 'highlighted-stroke' },
+          geometry: { type: 'LineString' },
+          properties: { key: 'documents:r:1:detail' },
+        },
+        { layer: { id: 'documents-icon' }, geometry: { type: 'Point' }, properties: { key: 'documents:r:2:point' } },
+      ];
+
+      map.fire('mousemove', { point: { x: 10, y: 10 }, originalEvent: { buttons: 0 } });
+      expect(wrapper.emitted('highlight-document')!.at(-1)).toEqual([other]);
+
+      click(map);
+      await flushPromises();
+      expect(wrapper.find('.document-sheet').exists()).toBe(true);
+      expect(vi.mocked((c2c.route as DocumentService).get).mock.calls[0][0]).toBe(2);
+      wrapper.unmount();
+    });
+
     it('opens the sheet of the document clicked, at once, or the document in a new tab with ctrl', async () => {
       const { wrapper, map } = await mountMap({ documents: [route, { ...route, document_id: 2 }] });
       const push = vi.spyOn(wrapper.vm.$router, 'push');
