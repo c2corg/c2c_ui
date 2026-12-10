@@ -2125,7 +2125,7 @@ describe('ExternalLinks', () => {
       expect(api.replaceExternalLink).toHaveBeenCalledWith(
         'http://moved.example/old',
         'https://moved.example/new',
-        false
+        true
       );
       expect(wrapper.findAll('.external-link-item').map((item) => item.find('.url a').text())).toEqual([
         'http://dead.example/a',
@@ -2179,23 +2179,56 @@ describe('ExternalLinks', () => {
       expect(item.find('.replace').attributes('disabled')).toBeUndefined();
     });
 
-    it('asks to confirm a temporary redirection the API reported, then replaces', async () => {
-      api.replaceExternalLink.mockReturnValueOnce(refused('the link is redirected temporarily only'));
+    it('replaces at once a redirection not known permanent, without a second confirmation', async () => {
+      api.replaceExternalLink.mockReturnValue(
+        answer({ url: 'http://moved.example/old', new_url: 'https://moved.example/new', documents: [37], skipped: [] })
+      );
       const wrapper = await mountMoved();
       await wrapper.find('.replace').trigger('click');
       expect(wrapper.find('.replace-temporary').exists()).toBe(false);
       await wrapper.find('.replace-confirm-button').trigger('click');
       await flushPromises();
+      expect(api.replaceExternalLink).toHaveBeenCalledTimes(1);
+      expect(api.replaceExternalLink).toHaveBeenCalledWith(
+        'http://moved.example/old',
+        'https://moved.example/new',
+        true
+      );
+      expect(wrapper.find('.replaced').exists()).toBe(true);
+    });
+
+    it('shows the other address the API found, then replaces by it once confirmed', async () => {
+      api.replaceExternalLink.mockReturnValueOnce(
+        new ApiData(
+          Promise.reject({
+            response: {
+              status: 400,
+              data: {
+                status: 'error',
+                errors: [
+                  { location: 'body', name: 'new_url', description: 'the link now leads to another address' },
+                  { location: 'body', name: 'final_url', description: 'https://moved.example/newer' },
+                ],
+              },
+            },
+          })
+        )
+      );
+      const wrapper = await mountMoved();
+      await wrapper.find('.replace').trigger('click');
+      await wrapper.find('.replace-confirm-button').trigger('click');
+      await flushPromises();
       const item = wrapper.findAll('.external-link-item')[0]!;
-      // no error: the confirmation stays, saying the redirection is temporary
+      // no error: the confirmation stays, with the new address
       expect(item.find('.replace-error').exists()).toBe(false);
-      expect(item.find('.replace-temporary').text()).toContain('temporarily only');
+      expect(item.find('.replace-moved-again').exists()).toBe(true);
+      expect(item.find('.replace-confirm').text()).toContain('https://moved.example/newer');
 
       api.replaceExternalLink.mockReturnValueOnce(
         answer({
           url: 'http://moved.example/old',
-          new_url: 'https://moved.example/new',
-          documents: [37, 38],
+          new_url: 'https://moved.example/newer',
+          documents: [37],
           skipped: [],
         })
       );
@@ -2203,7 +2236,7 @@ describe('ExternalLinks', () => {
       await flushPromises();
       expect(api.replaceExternalLink).toHaveBeenLastCalledWith(
         'http://moved.example/old',
-        'https://moved.example/new',
+        'https://moved.example/newer',
         true
       );
       expect(wrapper.find('.replaced').exists()).toBe(true);

@@ -50,8 +50,8 @@
           <dd v-translate>
             For a link redirected to another address: the texts of the documents get the new address, each document a
             new version in your name (undone from its history). The link is checked again first: only a redirection to a
-            page that answers is used, not one to a home or login page. A temporary redirection is used once you confirm
-            the new address is the right one.
+            page that answers is used, not one to a home or login page. Open the new address first: replace only if it
+            is the right page.
           </dd>
         </dl>
         <p class="has-text-weight-semibold" v-translate>The lists</p>
@@ -269,6 +269,13 @@
                 >
                   The site redirects this link temporarily only: open the new address and replace only if it is the
                   right page.
+                </p>
+                <p
+                  v-if="movedAgain.has(link.url)"
+                  class="is-size-7 mt-1 has-text-weight-semibold replace-moved-again"
+                  v-translate
+                >
+                  The link now leads to this other address: open it and replace only if it is the right page.
                 </p>
                 <p class="is-size-7 mt-1">
                   {{ $ngettext('%{n} document to change', '%{n} documents to change', link.documents_count) }}
@@ -1038,12 +1045,12 @@ function replaceError(error: unknown): string {
   }
 }
 
-// the links whose temporary redirection the API reported (checked before it recorded whether it is)
-const temporaryLinks = reactive(new Set<string>());
+// the links the API found redirected to another page than the one shown: the new one shown, to confirm
+const movedAgain = reactive(new Set<string>());
 
-/** Whether the replacement of a link follows a temporary redirection (confirmed by the moderator) */
+/** Whether the link is known to be redirected temporarily only (said in the confirmation) */
 function temporaryRedirection(link: ExternalLink): boolean {
-  return link.permanent === false || temporaryLinks.has(link.url);
+  return link.permanent === false;
 }
 
 function askReplace(link: ExternalLink) {
@@ -1058,7 +1065,9 @@ function replaceLink(link: ExternalLink) {
   }
   busy.value = 'replace:' + link.url;
   replaceErrors.delete(link.url);
-  c2c.moderator.replaceExternalLink(link.url, newUrl, temporaryRedirection(link)).then(
+  // a temporary redirection accepted too: the moderator sees the new address in the confirmation, and the API
+  // still refuses a home, login or missing page
+  c2c.moderator.replaceExternalLink(link.url, newUrl, true).then(
     ({ data }) => {
       busy.value = null;
       confirming.value = null;
@@ -1077,12 +1086,15 @@ function replaceLink(link: ExternalLink) {
     },
     (error: unknown) => {
       busy.value = null;
-      if (
-        apiErrors(error)[0]?.description === 'the link is redirected temporarily only' &&
-        !temporaryRedirection(link)
-      ) {
-        // a temporary redirection: replaced once the moderator confirms it again, knowing it
-        temporaryLinks.add(link.url);
+      const errors = apiErrors(error);
+      const finalUrl = errors.find((e) => e.name === 'final_url')?.description;
+      if (errors[0]?.description === 'the link now leads to another address' && finalUrl) {
+        // another page than the one shown: replaced by it once the moderator confirms it, having seen it
+        const shown = links.value.find((l) => l.url === link.url);
+        if (shown) {
+          shown.final_url = finalUrl;
+        }
+        movedAgain.add(link.url);
         return;
       }
       confirming.value = null;
