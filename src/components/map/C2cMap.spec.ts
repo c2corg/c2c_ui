@@ -1295,6 +1295,7 @@ describe('C2cMap', () => {
       );
       try {
         const { wrapper, map } = await mountMap({ documents: [route], showFilterControl: true }, '/routes');
+        Object.defineProperty(map.getContainer(), 'clientHeight', { value: 600, configurable: true });
         resized(600, 600);
         map.extent = [6, 45, 7, 46];
         map.fire('moveend');
@@ -1315,6 +1316,45 @@ describe('C2cMap', () => {
         await flushPromises();
         expect(queryOf(wrapper).bbox).toBeUndefined();
         await wrapper.find('#filter-documents-with-map').setValue(true);
+        await flushPromises();
+        expect(queryOf(wrapper).bbox).toBe(framed);
+        wrapper.unmount();
+      } finally {
+        vi.stubGlobal('ResizeObserver', observer);
+      }
+    });
+
+    it('does not take the extent of a container collapsed before its observer reports it', async () => {
+      // the observer of the map is kept to report its size here
+      let resized: (width: number, height: number) => void = () => {};
+      const observer = globalThis.ResizeObserver;
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(
+            callback: (entries: { contentRect: { width: number; height: number }; target: Element }[]) => void
+          ) {
+            resized = (width, height) =>
+              callback([{ contentRect: { width, height }, target: document.createElement('div') }]);
+          }
+          observe() {}
+          disconnect() {}
+        }
+      );
+      try {
+        const { wrapper, map } = await mountMap({ documents: [route], showFilterControl: true }, '/routes');
+        Object.defineProperty(map.getContainer(), 'clientHeight', { value: 600, configurable: true });
+        resized(600, 600);
+        map.extent = [6, 45, 7, 46];
+        map.fire('moveend');
+        await wrapper.find('#filter-documents-with-map').setValue(true);
+        await flushPromises();
+        const framed = queryOf(wrapper).bbox;
+
+        // the container has no height, the observer has not run yet: its moveend keeps the extent framed
+        Object.defineProperty(map.getContainer(), 'clientHeight', { value: 0, configurable: true });
+        map.extent = [0, 0, 0, 300];
+        map.fire('moveend');
         await flushPromises();
         expect(queryOf(wrapper).bbox).toBe(framed);
         wrapper.unmount();

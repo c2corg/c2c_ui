@@ -1086,6 +1086,8 @@ const filterControlShown = computed(() => props.showFilterControl && !isFullscre
 const mapMovedAway = ref(false);
 // the map has no size (the list of a phone hides it): its extent is not the one of the results
 const mapCollapsed = ref(false);
+// the observer of the map has reported a size at least once (until then, the size of the container is not known)
+let mapObserved = false;
 // the extent the filter last took from the map, kept while the map is collapsed
 let lastFramedExtent: number[] | null = null;
 const callToAction = computed(
@@ -1600,7 +1602,10 @@ function sendBoundsToUrl() {
   if (filterDocumentsWithMap.value) {
     // the map collapsed (the list of a phone): its extent is nil, so the filter keeps the one it framed last. Without one,
     // the URL is left as it is
-    if (!mapCollapsed.value) lastFramedExtent = rounded(filterExtent());
+    // read live too: a resize of the map (nextTick) can emit its moveend before the observer has set mapCollapsed, and
+    // then the 300 px fallback of MapLibre would be taken for the extent of the results
+    const collapsed = mapCollapsed.value || (mapObserved && map!.getContainer().clientHeight === 0);
+    if (!collapsed) lastFramedExtent = rounded(filterExtent());
     if (!lastFramedExtent) return;
     extent = lastFramedExtent;
   }
@@ -3881,6 +3886,7 @@ const resizeObserver = new ResizeObserver(([entry]) => {
   const size = `${Math.round(entry.contentRect.width)}x${Math.round(entry.contentRect.height)}`;
   bigEnoughForTrackTimes.value = Math.max(entry.contentRect.width, entry.contentRect.height) >= TRACK_TIMES_MIN_SIZE;
   mapSize.value = { width: entry.contentRect.width, height: entry.contentRect.height };
+  mapObserved = true;
   mapCollapsed.value = entry.contentRect.width === 0 || entry.contentRect.height === 0;
   mapRight.value = entry.target.getBoundingClientRect().right;
   // the flyover has its own camera, and the one from before it is restored when it closes
