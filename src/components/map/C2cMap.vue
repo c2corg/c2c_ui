@@ -6,7 +6,8 @@
     :class="{
       'ol-touch': isTouchDevice,
       'c2c-map--flyover': flyover,
-      'c2c-map--sync-call': callToAction,
+      'c2c-map--sync-call': callCard,
+      'c2c-map--filter-switch': filterControlShown && !filterControlTarget,
       'c2c-map--editing': !!editorState,
       'c2c-map--track-times': bigEnoughForTrackTimes || isFullscreen,
       [`c2c-map--cursor-${pointerCursor}`]: !!pointerCursor,
@@ -327,7 +328,7 @@
         class="ol-control ol-control-use-map-as-filter"
         :class="{
           'ol-control-use-map-as-filter--in-page': filterControlTarget,
-          'ol-control-use-map-as-filter--call': callToAction,
+          'ol-control-use-map-as-filter--call': callCard,
         }"
       >
         <input
@@ -1092,6 +1093,14 @@ let mapObserved = false;
 let lastFramedExtent: number[] | null = null;
 const callToAction = computed(
   () => filterControlShown.value && mapMovedAway.value && !filterDocumentsWithMap.value && !mapCollapsed.value
+);
+// the call is a card (bigger text, on a plain box) only where its text fits beside the map's controls: on a narrower map
+// (a split screen) the switch stays small, with the same text. On a phone the switch sits in the page, not on the map
+// measured in the browser: the text of the card, with its border and padding, is 328px wide, beside the 42px of the
+// controls on its left and the 8px of its margin: 380px of map fit all of it, without an ellipsis
+const CALL_CARD_MIN_MAP_WIDTH = 380;
+const callCard = computed(
+  () => callToAction.value && (!!props.filterControlTarget || mapSize.value.width >= CALL_CARD_MIN_MAP_WIDTH)
 );
 const recenterPropositions = ref<{ data?: { features: PhotonFeature[] } | null } | null>(null);
 const showRecenterOnPropositions = ref(false);
@@ -4721,21 +4730,37 @@ button.ol-control-layer-switcher-close {
   height: 100dvh !important;
 }
 
-.ol-control-use-map-as-filter--in-page {
-  position: static;
-  display: inline-block;
-  background: none;
-}
-
 .ol-control-use-map-as-filter {
   top: calc(0.5em + var(--map-inset-top));
   left: calc(1em + var(--map-button-size));
+  /* one line, as tall as the switch of the map, its text cut short rather than wrapped over the controls below it */
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: var(--map-filter-switch-height);
+  max-width: calc(100% - 1em - var(--map-button-size) - 0.5em);
   padding: 0 2px;
   background: rgba(255, 255, 255, 0.8);
+  label {
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 
   .is-info:checked + label::before {
     background-color: rgba(0, 60, 136, 0.6);
   }
+}
+
+/* on a phone, the switch sits in the filter row of the page (DocumentsView.vue): in the flow, plain, no card. Declared after
+   the base rule, with a higher specificity: the base one would keep its white background. The call keeps its card */
+.ol-control-use-map-as-filter.ol-control-use-map-as-filter--in-page {
+  position: static;
+  display: inline-flex;
+  height: auto;
+  padding: 0;
+  background: none;
 }
 
 /* the map moved while its filter was off: the switch asks for a click, in a bigger text on a plain card */
@@ -4745,8 +4770,7 @@ button.ol-control-layer-switcher-close {
   border-radius: 6px;
   background: #fff;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-  max-width: min(90vw, 32em);
-  height: 2.5rem;
+  height: var(--map-filter-switch-height);
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -4777,13 +4801,18 @@ html[data-theme='dark'] .ol-control-use-map-as-filter.ol-control-use-map-as-filt
   }
 }
 
-/* the card of the sync call is one line, 2.5em high: the search of the place and its propositions go under it */
-.c2c-map--sync-call .ol-control-recenter-on {
-  top: calc(0.5em + 2.5rem + 0.5em + var(--map-inset-top));
+/* the switch is one line, as tall as --map-filter-switch-height (the card of the sync call is taller): the search of the
+   place and its propositions go under it, whichever of the two is shown */
+.c2c-map--sync-call {
+  --map-filter-switch-height: 2.5rem;
 }
 
-.c2c-map--sync-call .ol-control-recenter-on-propositions {
-  top: calc(0.5em + 2.5rem + 0.5em + 22px + var(--map-inset-top));
+.c2c-map--filter-switch .ol-control-recenter-on {
+  top: calc(0.5em + var(--map-filter-switch-height) + 0.5em + var(--map-inset-top));
+}
+
+.c2c-map--filter-switch .ol-control-recenter-on-propositions {
+  top: calc(0.5em + var(--map-filter-switch-height) + 0.5em + 22px + var(--map-inset-top));
 }
 
 .ol-control-recenter-on {

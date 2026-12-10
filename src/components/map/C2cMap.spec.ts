@@ -52,6 +52,10 @@ vi.mock('@/js/icons', async (importOriginal) => ({
   iconSvg: ({ iconName }: { iconName: string }) => `<svg data-icon="${iconName}" fill="currentColor"></svg>`,
 }));
 
+// the widths of the map either side of the narrowest one where the sync call is a card (measured, see C2cMap.vue)
+const NARROW_MAP_WIDTH = 300;
+const WIDE_MAP_WIDTH = 800;
+
 const mountMap = async (props: Record<string, unknown> = {}, path = '/') => {
   const mounted = await mount(props, C2cMap, path);
   await flushPromises();
@@ -1274,6 +1278,67 @@ describe('C2cMap', () => {
       expect(label()).not.toContain('Sync the results with the map');
       expect(queryOf(wrapper).bbox).toEqual(expect.any(String));
       wrapper.unmount();
+    });
+
+    it('keeps the sync call small on a narrow map, with the same text, and as a card where it fits', async () => {
+      // the observer of the map is kept to report its size here
+      let resized: (width: number, height: number) => void = () => {};
+      const observer = globalThis.ResizeObserver;
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(
+            callback: (entries: { contentRect: { width: number; height: number }; target: Element }[]) => void
+          ) {
+            resized = (width, height) =>
+              callback([{ contentRect: { width, height }, target: document.createElement('div') }]);
+          }
+          observe() {}
+          disconnect() {}
+        }
+      );
+      try {
+        const { wrapper, map } = await mountMap({ documents: [route], showFilterControl: true }, '/routes');
+        Object.defineProperty(map.getContainer(), 'clientHeight', { value: 600, configurable: true });
+        const call = () => wrapper.find('.ol-control-use-map-as-filter--call').exists();
+        const label = () => wrapper.find('label[for="filter-documents-with-map"]').text();
+        const sync = async (width: number) => {
+          resized(width, 600);
+          map.fire('movestart', { originalEvent: {} });
+          map.extent = [6, 45, 7, 46];
+          map.fire('moveend');
+          await flushPromises();
+        };
+
+        await sync(NARROW_MAP_WIDTH);
+        expect(label()).toContain('Sync the results with the map');
+        expect(call()).toBe(false);
+        expect(wrapper.classes()).not.toContain('c2c-map--sync-call');
+
+        await sync(WIDE_MAP_WIDTH);
+        expect(label()).toContain('Sync the results with the map');
+        expect(call()).toBe(true);
+        expect(wrapper.classes()).toContain('c2c-map--sync-call');
+        wrapper.unmount();
+      } finally {
+        vi.stubGlobal('ResizeObserver', observer);
+      }
+    });
+
+    it('places the controls under the switch when it is shown on the map, not when it is on the page', async () => {
+      const slot = document.createElement('div');
+      slot.id = 'map-filter-slot';
+      document.body.appendChild(slot);
+      const onMap = await mountMap({ documents: [route], showFilterControl: true }, '/routes');
+      expect(onMap.wrapper.classes()).toContain('c2c-map--filter-switch');
+      onMap.wrapper.unmount();
+      const onPage = await mountMap(
+        { documents: [route], showFilterControl: true, filterControlTarget: '#map-filter-slot' },
+        '/routes'
+      );
+      expect(onPage.wrapper.classes()).not.toContain('c2c-map--filter-switch');
+      onPage.wrapper.unmount();
+      slot.remove();
     });
 
     it('keeps the extent framed last while the map has no size (the list of a phone)', async () => {
