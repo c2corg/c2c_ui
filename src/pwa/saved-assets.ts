@@ -50,19 +50,36 @@ export interface KeptAssets {
 
 // what a phone downloads at once without waiting on each file in turn
 const PARALLEL_REQUESTS = 6;
+// A file that has not come in this time counts as failed: on a weak network, a request may never end, and kept the
+// download going until the browser gave up, minutes later. The copy says it is incomplete, and can be downloaded again
+export const ASSET_TIMEOUT_MS = 20_000;
 
-/** Downloads the urls into the cache, PARALLEL_REQUESTS at a time. */
-export async function keepAssets(urls: string[]): Promise<KeptAssets> {
+/**
+ * Downloads the urls into the cache, PARALLEL_REQUESTS at a time. onProgress is told how many files are done (kept or
+ * failed) out of how many, after each one.
+ */
+export async function keepAssets(
+  urls: string[],
+  onProgress?: (done: number, total: number) => void
+): Promise<KeptAssets> {
   const cache = await caches.open(SAVED_ASSETS_CACHE);
   const result: KeptAssets = { keys: [], bytes: 0, failed: 0 };
   const queue = [...new Set(urls.map(assetKey))];
+  const total = queue.length;
+  let done = 0;
+  onProgress?.(done, total);
   const worker = async () => {
     for (let key = queue.shift(); key !== undefined; key = queue.shift()) {
       try {
         // With CORS, a copy the page can read and that the browser counts at its size (an opaque one counts several MB).
         // From the network: the copy of the HTTP cache of an image the page showed came without CORS headers.
         // cache: 'reload' also tells the service worker to leave the request alone (service-worker.ts)
-        const response = await fetch(key, { credentials: 'omit', cache: 'reload' });
+        // the signal covers the body too: a response whose body stalls fails as well
+        const response = await fetch(key, {
+          credentials: 'omit',
+          cache: 'reload',
+          signal: AbortSignal.timeout(ASSET_TIMEOUT_MS),
+        });
         if (!response.ok) {
           throw new Error(String(response.status));
         }
@@ -73,6 +90,7 @@ export async function keepAssets(urls: string[]): Promise<KeptAssets> {
       } catch {
         result.failed++;
       }
+      onProgress?.(++done, total);
     }
   };
   await Promise.all(Array.from({ length: Math.min(PARALLEL_REQUESTS, queue.length) }, worker));

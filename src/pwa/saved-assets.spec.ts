@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  ASSET_TIMEOUT_MS,
   deleteLegacyCaches,
   keepAssets,
   keptAsset,
@@ -42,12 +43,44 @@ describe('saved assets', () => {
     expect(storage.keysOf(SAVED_ASSETS_CACHE)).toEqual([TILE_A, IMAGE].sort());
     // with CORS, from the network, and the service worker leaves these requests alone
     expect(fetch).toHaveBeenCalledTimes(3);
-    expect(fetch).toHaveBeenCalledWith(IMAGE, { credentials: 'omit', cache: 'reload' });
+    expect(fetch).toHaveBeenCalledWith(IMAGE, {
+      credentials: 'omit',
+      cache: 'reload',
+      signal: expect.any(AbortSignal),
+    });
   });
 
   it('counts a file the network did not answer as failed', async () => {
     vi.mocked(fetch).mockRejectedValueOnce(new TypeError('offline'));
     expect(await keepAssets([IMAGE])).toEqual({ keys: [], bytes: 0, failed: 1 });
+  });
+
+  it('tells how many files are done after each one, the failed ones included', async () => {
+    const progress: string[] = [];
+    await keepAssets([IMAGE, TILE_A, BROKEN], (done, total) => progress.push(`${done}/${total}`));
+    expect(progress).toEqual(['0/3', '1/3', '2/3', '3/3']);
+  });
+
+  it('counts a file that does not come in time as failed, the others kept', async () => {
+    // the timeout of the stalled request is over at once
+    const timedOut = new AbortController();
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timedOut.signal);
+    vi.mocked(fetch).mockImplementation(
+      (url, init) =>
+        new Promise((resolve, reject) => {
+          if (String(url) !== TILE_A) {
+            return resolve(new Response(String(url)));
+          }
+          init!.signal!.addEventListener('abort', () => reject(new DOMException('timeout', 'TimeoutError')));
+          timedOut.abort();
+        })
+    );
+
+    const kept = await keepAssets([IMAGE, TILE_A]);
+    expect(kept.keys).toEqual([IMAGE]);
+    expect(kept.failed).toBe(1);
+    expect(AbortSignal.timeout).toHaveBeenCalledWith(ASSET_TIMEOUT_MS);
+    vi.mocked(AbortSignal.timeout).mockRestore();
   });
 
   it('removes only the files no saved document uses', async () => {

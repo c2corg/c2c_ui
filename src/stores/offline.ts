@@ -86,6 +86,8 @@ export const useOfflineStore = defineStore('offline', () => {
   const folders = ref<Folder[]>([]);
   // type/id of the documents being saved
   const downloading = ref(new Set<string>());
+  // how far the files of each of them are: done (kept or failed) out of total
+  const progress = ref(new Map<string, { done: number; total: number }>());
 
   let recheck: number | undefined;
   async function checkConnection() {
@@ -210,6 +212,9 @@ export const useOfflineStore = defineStore('offline', () => {
       .sort((a, b) => ATTENTION_ORDER.indexOf(a.attention) - ATTENTION_ORDER.indexOf(b.attention))
   );
 
+  // what the app reminds of once a day (App.vue): a copy of 7 to 30 days old is shown in Favourites only
+  const toRemind = computed(() => needingAttention.value.filter((item) => item.attention !== 'update'));
+
   // no IndexedDB (a private window of an old browser): no saved documents. No Cache API: nothing to migrate or check
   const ready = refresh()
     .then(removePersonalData)
@@ -281,7 +286,8 @@ export const useOfflineStore = defineStore('offline', () => {
         const keys = new Set(urls.map(assetKey));
         downloadingKeys.add(keys);
         try {
-          const kept = await keepAssets(urls).catch(() => ({ keys: [], bytes: 0, failed: keys.size }));
+          const onProgress = (done: number, total: number) => progress.value.set(key, { done, total });
+          const kept = await keepAssets(urls, onProgress).catch(() => ({ keys: [], bytes: 0, failed: keys.size }));
           await idb.setAssets(type, id, {
             done: true,
             failed: kept.failed + (await pages) + (await shell),
@@ -296,7 +302,14 @@ export const useOfflineStore = defineStore('offline', () => {
       await release(formerKeys);
     } finally {
       downloading.value.delete(key);
+      progress.value.delete(key);
     }
+  }
+
+  // the share of the files of a download in progress, 0 to 100; null before its files are known
+  function progressOf(type: string, id: number) {
+    const current = progress.value.get(`${type}/${id}`);
+    return current ? Math.floor((100 * current.done) / Math.max(current.total, 1)) : null;
   }
 
   async function changed(change: Promise<unknown>) {
@@ -360,11 +373,13 @@ export const useOfflineStore = defineStore('offline', () => {
     ready,
     checkAssets: () => checkAssets().catch(() => {}),
     needingAttention,
+    toRemind,
     folders,
     refresh,
     isSaved: (type: string, id: number) => !!find(type, id),
     isOfflineReady: (type: string, id: number) => find(type, id)?.mode === OFFLINE_MODE,
     isDownloading,
+    progressOf,
     find,
     saveDocument,
     // a saved document taken offline, or its copy downloaded again: in the same folder
