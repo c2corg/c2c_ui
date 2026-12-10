@@ -1,5 +1,5 @@
 <template>
-  <div class="map-flyover" @click.stop>
+  <div class="map-flyover" :data-prefetch="prefetchState ?? undefined" @click.stop>
     <div class="ol-control map-flyover-close">
       <button
         type="button"
@@ -429,6 +429,9 @@ function addLayers(created: MapLibreMap) {
 // most `wait` ms after the flyover opened), then those of the next ones as it plays, the cameras one every `every` s
 const PREFETCH = { start: 6, ahead: 15, every: 1, wait: 3000 };
 let prefetcher: TilePrefetcher | null = null;
+// whether the tiles ahead are fetched ('on'), or the map does not tell them ('off'): read by the browser tests
+// (e2e/map-3d.spec.ts), as nothing else shows it
+const prefetchState = ref<'on' | 'off' | null>(null);
 let tileSources: PrefetchSource[] = [];
 // the cameras of the track by distance, how many of them have their tiles asked, and up to where to ask them
 let plan: { at: number; camera: CameraOptions }[] = [];
@@ -476,6 +479,7 @@ function scheduleIdle() {
     if (!prefetcher || !map || !track) return;
     if (!queueTiles(prefetchHorizon, deadline ? Math.max(deadline.timeRemaining() - 1, 1) : 4)) {
       stopPrefetch();
+      prefetchState.value = 'off';
       return;
     }
     if (planned < plan.length && plan[planned].at <= prefetchHorizon) scheduleIdle();
@@ -510,10 +514,16 @@ function startPrefetch() {
     planCameras();
     const start = distanceIn(PREFETCH.start);
     prefetcher.window(0, start, start);
-    if (!queueTiles(start)) stopPrefetch();
+    if (!queueTiles(start)) {
+      stopPrefetch();
+      prefetchState.value = 'off';
+      return;
+    }
+    prefetchState.value = 'on';
   } catch {
-    // a MapLibre whose transform is not as expected: the tiles load as the camera gets there
+    // a MapLibre whose camera is not as expected: the tiles load as the camera gets there
     stopPrefetch();
+    prefetchState.value = 'off';
   }
 }
 

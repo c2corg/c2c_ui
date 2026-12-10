@@ -147,45 +147,67 @@ describe('TilePrefetcher', () => {
 });
 
 describe('tileUrls', () => {
-  // the transform of MapLibre, as far as the camera goes
-  const transform = () => {
-    const state: Record<string, unknown> = {};
-    const self = {
-      state,
-      clone: () => self,
-      setCenter: (center: { lng: number; lat: number }) => (state.center = [center.lng, center.lat]),
-      setZoom: (zoom: number) => (state.zoom = zoom),
-      setBearing: (bearing: number) => (state.bearing = bearing),
-      setPitch: (pitch: number) => (state.pitch = pitch),
-      setElevation: (elevation: number) => (state.elevation = elevation),
+  // the camera of MapLibre 6.19+, as far as the prefetch reads it: the state as drawn, projected on demand
+  const camera = () => {
+    const context = { worldCoordinateHelper: {} };
+    const drawn = {
+      center: { lng: 0, lat: 0 },
+      zoom: 3,
+      elevation: 1500,
+      bearingInRadians: 0,
+      pitchInRadians: 0,
+      width: 800,
     };
-    return self;
+    const projected: unknown[] = [];
+    return {
+      context,
+      projected,
+      _viewAsDrawn: () => drawn,
+      _projectState: (view: unknown) => {
+        const result = { view };
+        projected.push(result);
+        return result;
+      },
+    };
   };
 
   it('lists the tiles MapLibre would load for a camera, the protocol of the orthophotos fetched over https', () => {
-    const moved = transform();
-    const coveringTiles = vi.fn(function (this: { _camera: { transform: unknown } }, options: { tileSize: number }) {
-      expect(this._camera.transform).toBe(moved);
+    const inner = camera();
+    const coveringTiles = vi.fn(function (
+      this: { _camera: { projectedCamera: { view: Record<string, unknown> }; context: unknown } },
+      options: { tileSize: number }
+    ) {
+      expect(this._camera.context).toBe(inner.context);
+      expect(this._camera.projectedCamera).toBe(inner.projected[0]);
       const z = options.tileSize === 512 ? 12 : 13;
       return [{ canonical: { url: (tiles: string[]) => tiles[0].replace('{z}', String(z)) } }];
     });
-    const map = {
-      _camera: { transform: { clone: () => moved } },
-      coveringTiles,
-      getPixelRatio: () => 2,
-      terrain: 'terrain',
-    } as unknown as MapLibreMap;
+    const map = { _camera: inner, coveringTiles, getPixelRatio: () => 2, terrain: 'terrain' } as unknown as MapLibreMap;
     const urls = tileUrls(map, { center: [6.8, 45.9], zoom: 12.4, bearing: 30, pitch: 60, elevation: 2000 }, [
       { source: { tiles: [`${NO_BLANK}://ortho/{z}.jpeg`], tileSize: 256, minzoom: 0, maxzoom: 19 }, terrain: false },
       { source: { tiles: ['https://dem/{z}.webp'], tileSize: 512, minzoom: 0, maxzoom: 14 }, terrain: true },
     ]);
-    expect(moved.state).toEqual({ center: [6.8, 45.9], zoom: 12.4, bearing: 30, pitch: 60, elevation: 2000 });
+    // the camera asked, in the state of MapLibre (radians), the rest of the state kept (its size)
+    const view = (inner.projected[0] as { view: Record<string, unknown> }).view;
+    expect(view).toMatchObject({ zoom: 12.4, elevation: 2000, width: 800 });
+    expect(view.center).toMatchObject({ lng: 6.8, lat: 45.9 });
+    expect(view.bearingInRadians).toBeCloseTo(Math.PI / 6);
+    expect(view.pitchInRadians).toBeCloseTo(Math.PI / 3);
     expect(urls).toEqual([{ url: 'https://ortho/13.jpeg', plain: true }, { url: 'https://dem/12.webp' }]);
     expect(coveringTiles.mock.calls[1][0]).toMatchObject({ tileSize: 512, roundZoom: false, terrain: 'terrain' });
   });
 
-  it('is null without a transform to copy', () => {
+  it('keeps the elevation as drawn when the camera has none', () => {
+    const inner = camera();
+    const map = { _camera: inner, coveringTiles: () => [], getPixelRatio: () => 1 } as unknown as MapLibreMap;
+    expect(tileUrls(map, { center: [6.8, 45.9], zoom: 12 }, [])).toEqual([]);
+    expect((inner.projected[0] as { view: { elevation: number } }).view.elevation).toBe(1500);
+  });
+
+  it('is null without the camera of MapLibre 6.19+ (the transform of 6.18 and before is gone)', () => {
     expect(tileUrls({} as MapLibreMap, { center: [6.8, 45.9], zoom: 12 }, [])).toBeNull();
+    const old = { _camera: { transform: { clone: () => ({}) } } } as unknown as MapLibreMap;
+    expect(tileUrls(old, { center: [6.8, 45.9], zoom: 12 }, [])).toBeNull();
   });
 });
 

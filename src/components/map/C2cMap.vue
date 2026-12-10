@@ -2,6 +2,7 @@
   <div
     ref="rootElement"
     class="c2c-map"
+    :data-flights="flightsDrawn ?? undefined"
     :class="{
       'ol-touch': isTouchDevice,
       'c2c-map--flyover': flyover,
@@ -946,6 +947,9 @@ const shading = ref(false);
 const shadingStrength = ref(0.4);
 
 const is3d = ref(false);
+// where the 3D view drew the flights of its paragliding tracks, once found: in the air, or draped on the ground
+// (none found, or deck.gl could not draw on the map). Read by the browser tests (e2e/map-3d.spec.ts)
+const flightsDrawn = ref<'air' | 'ground' | null>(null);
 
 // Without a network: the layers downloaded with the offline topos of the map (OpenTopoMap for each, SwissTopo and the
 // slopes for some, src/pwa/offline-assets.ts); no protection areas, no 3D.
@@ -3307,6 +3311,7 @@ async function showFlights(created: MapLibreMap, lines: FeatureCollection) {
   const source = () => created.getSource('documents-3d') as GeoJSONSource | undefined;
   const version = documents3dVersion;
   const opened = () => map === created && is3d.value && version === documents3dVersion;
+  flightsDrawn.value = null;
   if (!hasParaglidingTrack(lines)) {
     source()?.setData(lines);
     return;
@@ -3325,9 +3330,11 @@ async function showFlights(created: MapLibreMap, lines: FeatureCollection) {
   }
   if (!flights || !added) {
     source()?.setData(lines);
+    flightsDrawn.value = 'ground';
     return;
   }
   flightLayers = added;
+  flightsDrawn.value = 'air';
   source()?.setData(flights.documents);
   (created.getSource('flight-shadows') as GeoJSONSource).setData(flights.shadows);
 }
@@ -3414,6 +3421,7 @@ function close3d() {
   void stopFlyover();
   is3d.value = false;
   redraw3dPending = false;
+  flightsDrawn.value = null;
   // a resize still waiting is for the 3D view: the 2D view is the one left
   clearTimeout(resizeTimer);
   // back in 2D, the layer shown before 3D, or that of the category chosen in 3D (chooseBase)
