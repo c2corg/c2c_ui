@@ -1205,6 +1205,11 @@ async function renderDocuments() {
   await loadIcons(created, geoJson);
   if (id !== renderId || map !== created) return;
   (created.getSource('documents') as GeoJSONSource).setData({ type: 'FeatureCollection', features: geoJson });
+  // the point of the elevation profile in the colour of the track under it: red when highlighted (hovered)
+  const lineHighlighted = geoJson.some(
+    (feature) => feature.properties?.highlight && feature.geometry.type.endsWith('LineString')
+  );
+  created.setPaintProperty('profile', 'circle-color', lineHighlighted ? 'red' : 'yellow');
   labelMarkers.forEach((marker) => marker.remove());
   labelMarkers = labels.map(({ label, at }) =>
     new Marker({ element: labelElement(label), anchor: 'left', offset: [20, 0] }).setLngLat(at).addTo(created)
@@ -1952,6 +1957,15 @@ function hitsAt(point: { x: number; y: number }, tolerance: number, layers: stri
   });
 }
 
+// The marker under the pointer, else the topmost feature of the documents: the hovered track (red) is drawn above
+// the markers, but a marker reached along it takes over
+function documentHitIn<Hit extends { layer: { id: string }; geometry: { type: string } }>(
+  hits: Hit[],
+  isDocument: (hit: Hit) => boolean
+): Hit | undefined {
+  return hits.find((hit) => isDocument(hit) && hit.geometry.type === 'Point') ?? hits.find(isDocument);
+}
+
 // the tracks of the overlays among the hits, the most recent outings first, except the document the map is about
 function tracksIn(hits: { layer: { id: string }; properties: Record<string, unknown> }[]): TrackEntry[] {
   if (!showDensityOverlays.value) return [];
@@ -1980,8 +1994,8 @@ function onPointerMove(event: MapLayerMouseEvent) {
     emit('highlight-user-track', userTrack);
   }
   const hits = hitsAt(event.point, HIT_TOLERANCE, [...hoverableLayerIds, ...trackLayerIds]);
-  // the topmost feature of the documents: the markers come before the tracks
-  const documentHit = hits.find((hit) => !trackLayerIds.includes(hit.layer.id));
+  // the markers come before the tracks
+  const documentHit = documentHitIn(hits, (hit) => !trackLayerIds.includes(hit.layer.id));
   const hoveredTracks = documentHit?.geometry.type === 'Point' ? [] : tracksIn(hits);
   const track = hoveredTracks[0] ?? null;
   const key = track ? null : ((documentHit?.properties?.key as string | undefined) ?? null);
@@ -2099,9 +2113,14 @@ function isNavigable(document: C2cDocument) {
 // what is at a point: a marker, else the tracks there (a track is thin: next to it counts), else another layer
 function pickAt(point: { x: number; y: number }, tolerance: number, otherLayerIds: string[] = []) {
   const hits = hitsAt(point, tolerance, [...hoverableLayerIds, ...trackLayerIds, ...otherLayerIds]);
-  const documentHit = hits.find((hit) => hoverableLayerIds.includes(hit.layer.id));
-  const clickedTracks = documentHit?.geometry.type === 'Point' ? [] : tracksIn(hits);
-  const hit = clickedTracks.length ? null : hits.find((h) => !trackLayerIds.includes(h.layer.id));
+  const documentHit = documentHitIn(hits, (hit) => hoverableLayerIds.includes(hit.layer.id));
+  const onMarker = documentHit?.geometry.type === 'Point';
+  const clickedTracks = onMarker ? [] : tracksIn(hits);
+  const hit = onMarker
+    ? documentHit
+    : clickedTracks.length
+      ? null
+      : hits.find((h) => !trackLayerIds.includes(h.layer.id));
   // the most recent track, else the marker
   const document =
     clickedTracks[0]?.document ?? (hit ? featuresByKey.get(hit.properties?.key as string)?.document : undefined);
