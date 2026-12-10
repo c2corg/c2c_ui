@@ -6,6 +6,7 @@
     :class="{
       'ol-touch': isTouchDevice,
       'c2c-map--flyover': flyover,
+      'c2c-map--sync-call': callToAction,
       'c2c-map--editing': !!editorState,
       'c2c-map--track-times': bigEnoughForTrackTimes || isFullscreen,
       [`c2c-map--cursor-${pointerCursor}`]: !!pointerCursor,
@@ -4739,11 +4740,19 @@ button.ol-control-layer-switcher-close {
   background: #fff;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
   max-width: min(90vw, 32em);
+  height: 2.5rem;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
 
   label {
+    min-width: 0;
     font-size: 1rem;
     font-weight: 700;
     color: rgb(0, 60, 136);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 
@@ -4760,6 +4769,15 @@ html[data-theme='dark'] .ol-control-use-map-as-filter.ol-control-use-map-as-filt
   label {
     color: rgb(156, 195, 240);
   }
+}
+
+/* the card of the sync call is one line, 2.5em high: the search of the place and its propositions go under it */
+.c2c-map--sync-call .ol-control-recenter-on {
+  top: calc(0.5em + 2.5rem + 0.5em + var(--map-inset-top));
+}
+
+.c2c-map--sync-call .ol-control-recenter-on-propositions {
+  top: calc(0.5em + 2.5rem + 0.5em + 22px + var(--map-inset-top));
 }
 
 .ol-control-recenter-on {
