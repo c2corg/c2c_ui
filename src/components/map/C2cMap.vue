@@ -2134,7 +2134,7 @@ function openSheet(document: C2cDocument, key: string | null, touch: boolean) {
 function onSheetKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape' && sheetDocument.value) closeSheet();
 }
-function onSheetPointerdown(event: PointerEvent) {
+function onSheetOutsideClick(event: MouseEvent) {
   if (sheetBelow.value && sheetDocument.value && !rootElementEl.value?.contains(event.target as Node)) closeSheet();
 }
 
@@ -4263,7 +4263,7 @@ onMounted(() => {
 
   document.addEventListener('fullscreenchange', onFullscreenChange);
   document.addEventListener('keydown', onSheetKeydown);
-  document.addEventListener('pointerdown', onSheetPointerdown);
+  document.addEventListener('click', onSheetOutsideClick);
   // scrolling the page past the map does not zoom or pan it; nothing to scroll in full screen
   stopScrollPassthrough = scrollPassthrough(
     mapElementEl.value!,
@@ -4289,7 +4289,7 @@ onBeforeUnmount(() => {
   clearTimeout(tapTimeout);
   clearTimeout(sheetTimeout);
   document.removeEventListener('keydown', onSheetKeydown);
-  document.removeEventListener('pointerdown', onSheetPointerdown);
+  document.removeEventListener('click', onSheetOutsideClick);
   document.removeEventListener('fullscreenchange', onFullscreenChange);
   showLayerSwitcher.value = false;
   stopScrollPassthrough?.();
@@ -5037,24 +5037,19 @@ html[data-theme='dark'] .ol-control-use-map-as-filter.ol-control-use-map-as-filt
   z-index: 3;
 }
 
-/* hanging below a low map, over what follows it: no handle, the corners and the shadow below */
+/* hanging below a low map, over what follows it: no handle, the corners and the shadow below. As high as its content:
+   the page scrolls to the whole sheet, on a phone too, rather than the sheet scrolling in it (and keeping the page) */
 .c2c-map > .map-document-sheet.is-below {
   top: 100%;
   bottom: auto;
-  max-height: min(60vh, 34rem);
+  max-height: none;
   padding-bottom: 0.9rem;
+  overscroll-behavior: auto;
   border-radius: 0 0 16px 16px;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
 
   &::before {
     display: none;
-  }
-}
-
-/* with a mouse, the page scrolls to the whole sheet rather than the sheet scrolling in it: its content is short */
-@media (hover: hover) and (pointer: fine) {
-  .c2c-map > .map-document-sheet.is-below {
-    max-height: none;
   }
 }
 

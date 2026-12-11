@@ -333,6 +333,47 @@ describe('C2cMap', () => {
       vi.useRealTimers();
       wrapper.unmount();
     });
+
+    it('keeps the sheet below a low map when the page is touched to scroll it, closes it on a click elsewhere', async () => {
+      let resized: (width: number, height: number) => void = () => {};
+      const observer = globalThis.ResizeObserver;
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(
+            callback: (entries: { contentRect: { width: number; height: number }; target: Element }[]) => void
+          ) {
+            resized = (width, height) =>
+              callback([{ contentRect: { width, height }, target: document.createElement('div') }]);
+          }
+          observe() {}
+          disconnect() {}
+        }
+      );
+      try {
+        const { wrapper, map } = await mountMap({ documents: [route, { ...route, document_id: 2 }] });
+        vi.spyOn(c2c.route as DocumentService, 'get').mockReturnValue(new ApiData(new Promise(() => {})));
+        resized(300, 300);
+        map.rendered = [
+          { layer: { id: 'documents-icon' }, geometry: { type: 'Point' }, properties: { key: 'documents:r:2:point' } },
+        ];
+        click(map);
+        await flushPromises();
+        expect(wrapper.find('.document-sheet').classes()).toContain('is-below');
+
+        // a touch that scrolls the page sends pointerdown, not click
+        document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        await flushPromises();
+        expect(wrapper.find('.document-sheet').exists()).toBe(true);
+
+        document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        await flushPromises();
+        expect(wrapper.find('.document-sheet').exists()).toBe(false);
+        wrapper.unmount();
+      } finally {
+        vi.stubGlobal('ResizeObserver', observer);
+      }
+    });
     it('opens an outing of another site on its page there, in a new tab', async () => {
       const outing = {
         type: 'o',
