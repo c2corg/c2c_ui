@@ -131,7 +131,7 @@
             <hr v-if="groups.length > 0" class="dropdown-divider" />
             <div class="dropdown-item has-text-weight-bold is-size-5" v-translate>No match?</div>
             <add-link
-              v-for="type of documentTypes_"
+              v-for="type of creatableTypes"
               :key="type + '_add'"
               :document-type="type"
               class="dropdown-item dropdown-item-option is-size-6"
@@ -273,6 +273,9 @@ const value_ = computed({
 const documentTypes_ = computed(
   () => (Array.isArray(props.documentType) ? props.documentType : [props.documentType]) as string[]
 );
+
+// the areas are created by the moderators: not proposed to everyone
+const creatableTypes = computed(() => documentTypes_.value.filter((type) => type !== 'area'));
 
 // the suggestions, null until loaded, and whether they are shown (from the focus until the dropdown is closed)
 const suggestions = ref<C2cDocument[] | null>(null);

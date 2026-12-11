@@ -13,7 +13,7 @@
       <div ref="searchWrap" class="search-wrap">
         <input-document
           v-model="picked"
-          :document-type="['waypoint', 'route', 'article', 'book']"
+          :document-type="['waypoint', 'route', 'article', 'book', 'area']"
           propose-creation
           link-options
           show-more-results-link
