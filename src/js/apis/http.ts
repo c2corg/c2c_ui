@@ -286,6 +286,10 @@ export class HttpClient {
   put<T = unknown>(url: string, data?: unknown, options?: RequestOptions): Promise<HttpResponse<T>> {
     return this.request<T>({ ...options, url, method: 'put', data });
   }
+
+  patch<T = unknown>(url: string, data?: unknown, options?: RequestOptions): Promise<HttpResponse<T>> {
+    return this.request<T>({ ...options, url, method: 'patch', data });
+  }
 }
 
 // for the requests to absolute URLs

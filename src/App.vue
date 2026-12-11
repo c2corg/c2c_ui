@@ -85,6 +85,7 @@ import { keepSchussOffline } from '@/pwa/schuss-offline';
 import { useAppSettingsStore } from '@/stores/app-settings';
 import { useFavouritesStore } from '@/stores/favourites';
 import { useOfflineStore } from '@/stores/offline';
+import { useSyncedPreferencesStore } from '@/stores/synced-preferences';
 
 // loaded with the first image shown, with Swiper (#4877)
 const ImageViewer = defineAsyncComponent(() => import('./components/image-viewer/ImageViewer.vue'));
@@ -109,6 +110,8 @@ const offline = useOfflineStore();
 // started at once: a logged in user's favourites of the device are sent to the account, the changes made without a
 // network too
 useFavouritesStore();
+// started at once too: the preferences of the account are read, and the changes made without a network sent
+useSyncedPreferencesStore();
 // closed until the network comes back and goes again
 const offlineBannerClosed = ref(false);
 watch(
