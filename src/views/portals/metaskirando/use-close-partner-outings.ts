@@ -6,16 +6,19 @@ import partnerOutingsService, { type PartnerOuting } from '@/js/apis/partner-out
 import { useViewMode } from '@/js/composables/view-mode';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { closeOutings, closeQuery, referencePoints } from '@/views/portals/metaskirando/close-partner-outings';
+import { apiLang } from '@/views/portals/metaskirando/other-sites';
 
 /**
- * The outings close to the document, the newest first, but the c2c outings of `exclude` (those the box lists already):
- * none for another document than a route or a waypoint, outside of the normal view (edit preview, version, printing),
- * and when the API fails or predates them (404).
+ * The outings close to the document, the newest first, but the c2c outings of `exclude` (those the box lists already)
+ * and the outings of `excludeIds` (their `id`: those the box lists under "Other sites"): none for another document than
+ * a route or a waypoint, outside of the normal view (edit preview, version, printing), and when the API fails or
+ * predates them (404).
  */
 export function useClosePartnerOutings(
   document: Ref<C2cDocument>,
   lang: () => string | undefined,
-  exclude: () => number[] = () => []
+  exclude: () => number[] = () => [],
+  excludeIds: () => string[] = () => []
 ) {
   const { isNormalView } = useViewMode();
 
@@ -26,14 +29,16 @@ export function useClosePartnerOutings(
   const query = computed(() =>
     closeQuery(points.value, {
       activities: isRoute.value ? (document.value.activities ?? undefined) : undefined,
-      lang: lang(),
+      lang: apiLang(lang()),
     })
   );
 
   // the answer of the API, then the close ones of it
   const items = ref<PartnerOuting[]>([]);
   const outings = computed(() =>
-    closeOutings(items.value, points.value, { exclude: exclude() }).map(({ outing }) => outing)
+    closeOutings(items.value, points.value, { exclude: exclude(), excludeIds: excludeIds() }).map(
+      ({ outing }) => outing
+    )
   );
   let controller: AbortController | null = null;
 

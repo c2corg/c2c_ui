@@ -4,6 +4,7 @@
     :is="isC2c ? 'router-link' : isPartner ? 'a' : 'span'"
     v-bind="linkProps"
     class="pretty-partner-outing-link has-hover-background"
+    :class="{ 'is-external': isPartner }"
     data-test="partner-outing"
   >
     <span class="has-text-normal">
@@ -19,6 +20,8 @@
         {{ outing.author.name }}
       </template>
       &hairsp;&bull;&hairsp;
+      <!-- no photo count nor condition rating in the API -->
+      <marker-gps-trace v-if="outing.has_track || outing.gpx_url" data-test="gps-trace" />
       <source-badge :source="outing.source" :title="outing.credit.site" :site-name="outing.credit.site" />
       <!-- the arrow of the rows of /metaskirando (PartnerOutingRow): the page is on another site -->
       <fa-icon v-if="isPartner" icon="external-link-alt" class="external-icon" data-test="external" />

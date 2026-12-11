@@ -23,6 +23,22 @@ export type PartnerOutingSnow = {
   top_cm?: number | null;
 };
 
+// a c2c waypoint a partner outing passes by (the API resolves the matching: nothing is guessed on the UI side)
+export type PartnerOutingWaypoint = {
+  document_id: number;
+  // 'summit', 'start', 'end' or 'hut'
+  role: string;
+  position: number;
+};
+
+// a route of the partner site an outing follows; `id` is '<source>:<id on the source>'
+export type PartnerOutingRoute = {
+  id: string;
+  source: string;
+  url: string | null;
+  title: string | null;
+};
+
 // An item of GET /partner-outings: shaped as a c2c outing where the fields are the same (type, document_id, title,
 // date_start, date_end, author, activities, geometry), the fields of the lists besides
 export type PartnerOuting = {
@@ -65,6 +81,51 @@ export type PartnerOuting = {
   gpx_url?: string | null;
   // the API stores a track of the outing: GET /partner-outings/{id}/track; absent from an API that predates it
   has_track?: boolean;
+  // the c2c waypoints the outing passes by, and the routes of its site it follows; absent from an API that predates
+  // them, and empty for the outings of c2c
+  waypoints?: PartnerOutingWaypoint[];
+  routes?: PartnerOutingRoute[];
+};
+
+// An item of GET /partner-routes: the outings of a partner site that follow one route there, as the API groups them
+export type PartnerRoute = {
+  // '<source>:<id on the source>'
+  id: string;
+  source: string;
+  url: string | null;
+  title: string | null;
+  // the outings read in the window asked
+  outing_count: number;
+  first_outing_date: string;
+  last_outing_date: string;
+  activities: string[];
+  elevation_max: number | null;
+  height_diff_up: number | null;
+  orientations: string[];
+  // the c2c ski ratings of the route ("2.3"), a range when they differ
+  ski_rating_min: string | null;
+  ski_rating_max: string | null;
+  // the c2c waypoints of the outings, the summits first
+  waypoints: { document_id: number; title: string | null; role: string; outing_count: number }[];
+  credit: { site: string; site_url: string };
+  // the c2c route the API is sure it is, null otherwise
+  match: { document_id: number; title: string | null; score: number; method: string } | null;
+};
+
+export type PartnerRoutesAnswer = {
+  total: number;
+  items: PartnerRoute[];
+};
+
+export type PartnerRoutesQuery = {
+  // a c2c waypoint, or a c2c route (not both)
+  w?: number;
+  r?: number;
+  // 'YYYY-MM-DD,YYYY-MM-DD'; the API has no default window
+  date?: string;
+  limit?: number;
+  // the language of the titles of c2c
+  pl?: string;
 };
 
 // GET /partner-outings/{id}/track: the track a source published, shown as it is with its attribution
@@ -113,8 +174,10 @@ export type PartnerOutingsQuery = {
   steep?: boolean;
   // 'YYYY-MM-DD' or 'start,end'; the API defaults to the last 14 days
   date?: string;
-  // names of sources, 'c2c' included; the API defaults to all
+  // names of sources, 'c2c' included; the API defaults to all (without 'c2c' it skips the c2c outings altogether)
   sources?: string[];
+  // the outings linked to this c2c waypoint (any role), and the c2c outings of its routes; `date` may span 366 days
+  w?: number;
   limit?: number;
   offset?: number;
   // the language of the titles of c2c and of the area names
@@ -159,6 +222,9 @@ class PartnerOutingsService {
     if (query.steep !== undefined) {
       params.steep = String(query.steep);
     }
+    if (query.w !== undefined) {
+      params.w = query.w;
+    }
     if (query.date) {
       params.date = query.date;
     }
@@ -178,6 +244,27 @@ class PartnerOutingsService {
     return this.http
       .get<PartnerOutingsAnswer>('/partner-outings', { params: this.params(query), signal })
       .then((response) => response.data);
+  }
+
+  /** The partner routes of a c2c waypoint or route (`w` or `r`), grouped and matched to the c2c routes by the API */
+  getRoutes(query: PartnerRoutesQuery, signal?: AbortSignal) {
+    const params: Record<string, string | number> = {};
+    if (query.w !== undefined) {
+      params.w = query.w;
+    }
+    if (query.r !== undefined) {
+      params.r = query.r;
+    }
+    if (query.date) {
+      params.date = query.date;
+    }
+    if (query.pl) {
+      params.pl = query.pl;
+    }
+    if (query.limit !== undefined) {
+      params.limit = query.limit;
+    }
+    return this.http.get<PartnerRoutesAnswer>('/partner-routes', { params, signal }).then((response) => response.data);
   }
 
   /** The track of an outing (its `id`, '<source>:<id on the source>'); the API answers 404 when it has none */

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import PrettyPartnerOutingLink from './PrettyPartnerOutingLink.vue';
 import SourceBadge from './SourceBadge.vue';
-import { c2cOuting, partnerOuting } from './fixtures';
+import { c2cOuting, linkedOuting, partnerOuting } from './fixtures';
 
 import type { PartnerOuting } from '@/js/apis/partner-outings-service';
 
@@ -12,7 +12,7 @@ const mountLink = (outing: PartnerOuting) =>
     props: { outing },
     global: {
       config: { globalProperties: { $gettext: (text: string) => text } as never },
-      stubs: { SourceBadge, Activities: true, FaIcon: true, RouterLink: RouterLinkStub },
+      stubs: { SourceBadge, Activities: true, MarkerGpsTrace: true, FaIcon: true, RouterLink: RouterLinkStub },
     },
   });
 
@@ -46,5 +46,20 @@ describe('PrettyPartnerOutingLink', () => {
     expect(wrapper.find('a').exists()).toBe(false);
     expect(wrapper.find('[data-test="external"]').exists()).toBe(false);
     expect(wrapper.text().replace(/\s+/g, ' ')).toMatch(/^2026-02-14 . Monte Rosa . Gulliver$/);
+  });
+
+  it('shows the GPS track marker, before the site, when the outing has a track or a GPX file only', () => {
+    const marker = (outing: PartnerOuting) => mountLink(outing).find('[data-test="gps-trace"]');
+    expect(marker(partnerOuting({ has_track: true })).exists()).toBe(true);
+    expect(marker(partnerOuting({ gpx_url: 'https://gulliver.it/gpx/1.gpx' })).exists()).toBe(true);
+    expect(marker(partnerOuting()).exists()).toBe(false);
+    expect(marker(partnerOuting({ has_track: false, gpx_url: null })).exists()).toBe(false);
+    expect(marker(partnerOuting({ has_track: true })).element.nextElementSibling!.classList).toContain('source-badge');
+  });
+
+  it('has no role tag, whatever the waypoints of the outing', () => {
+    const wrapper = mountLink(linkedOuting());
+    expect(wrapper.find('[data-test="role"]').exists()).toBe(false);
+    expect(wrapper.text()).not.toContain('summit');
   });
 });
