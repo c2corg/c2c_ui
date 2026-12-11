@@ -96,7 +96,7 @@
     "lightningcss": "1.33.0",
     "markdownlint-cli2": "0.24.2",
     "postcss-html": "2.0.1",
-    "prettier": "3.10.1",
+    "prettier": "3.10.2",
     "prettier-plugin-jsdoc": "1.8.1",
     "pretty-quick": "4.2.2",
     "rollup-plugin-visualizer": "7.3.0",
