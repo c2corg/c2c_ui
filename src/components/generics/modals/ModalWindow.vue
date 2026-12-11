@@ -46,8 +46,9 @@ defineExpose({ visible, show, hide });
 </script>
 
 <style scoped>
+/* the surface of the theme (App.vue): white, or dark in the dark theme, where the text turns light */
 .modal-content {
-  background: white;
+  background: var(--app-surface);
   border-radius: 4px;
   padding: 1.5rem;
 }
@@ -67,7 +68,7 @@ defineExpose({ visible, show, hide });
 }
 
 .title {
-  border-bottom: 1px solid #e5e5e5;
+  border-bottom: 1px solid var(--app-border);
   padding-bottom: 1.5rem;
 }
 </style>
