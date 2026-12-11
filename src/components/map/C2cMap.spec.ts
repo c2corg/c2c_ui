@@ -2042,6 +2042,26 @@ describe('C2cMap', () => {
     beforeEach(() => {
       fetchData.mockReset();
       vi.mocked(respecterCestProtegerService.hasArea).mockReset().mockResolvedValue(false);
+      // a view of a massif: the areas are shown
+      state.zoom = 11;
+    });
+
+    it('are neither loaded nor shown zoomed out', async () => {
+      fetchData.mockResolvedValue({ data: { results: [area(1)] } } as never);
+      state.zoom = 10;
+      const { wrapper, map } = await mountMap({ showProtectionAreas: true });
+      await moveTo(map, viewAround(7.5, 45.9, 30000));
+      expect(fetchData).not.toHaveBeenCalled();
+
+      // zooming in loads them
+      map.zoom = 11;
+      await moveTo(map, viewAround(7.5, 45.9, 15000));
+      expect(fetchData).toHaveBeenCalledTimes(1);
+      // the layers hide them again when zooming out
+      const minzoom = (id: string) =>
+        (map.style.layers.find((candidate) => candidate.id === id) as Record<string, unknown>).minzoom;
+      expect(['protection-fill', 'protection-line', 'protection-line-aerial'].map(minzoom)).toEqual([11, 11, 11]);
+      wrapper.unmount();
     });
 
     it('are loaded once for the viewed extent and around it', async () => {

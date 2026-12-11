@@ -1,6 +1,14 @@
-import { HttpClient } from '@/js/apis/http';
+import { HttpClient, type HttpResponse } from '@/js/apis/http';
 
 type Extent = [number, number, number, number];
+
+// a page of areas, with the URL of the next one (null on the last one)
+type BiodivPage = { results?: unknown[]; next?: string | null; count?: number };
+
+// the view of a massif (zoom 12, about 30 km wide) holds some 70 areas around Annecy: one page
+const PAGE_SIZE = 100;
+// a bound, should the answer keep giving a next page: 1000 areas (the view of the northern French Alps holds 455)
+const MAX_PAGES = 10;
 
 class BiodivSportsService {
   http: HttpClient;
@@ -30,7 +38,22 @@ class BiodivSportsService {
       params['practices'] = practices.join(',');
     }
 
-    return this.http.get('/sensitivearea/', { params });
+    // the answer comes in pages, 50 areas by default: a wide view around Annecy holds more than 50 of them
+    params['page_size'] = String(PAGE_SIZE);
+    return this.fetchPages(this.http.get<BiodivPage>('/sensitivearea/', { params }));
+  }
+
+  // the areas of every page, following the link to the next one, as one answer: { data: { results } }
+  private async fetchPages(first: Promise<HttpResponse<BiodivPage>>) {
+    const response = await first;
+    const results = [...(response.data?.results ?? [])];
+    let next = response.data?.next;
+    for (let pages = 1; next && pages < MAX_PAGES; pages++) {
+      const page = await this.http.get<BiodivPage>(next);
+      results.push(...(page.data?.results ?? []));
+      next = page.data?.next;
+    }
+    return { ...response, data: { ...response.data, results, next: null } };
   }
 }
 

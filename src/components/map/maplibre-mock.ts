@@ -13,6 +13,8 @@ export const state = {
   webgl: true,
   // the view of the maps created, in longitude, latitude
   extent: [6.7, 45.8, 6.9, 46.0] as Bounds,
+  // the zoom of the maps created
+  zoom: 10,
 };
 
 export function resetMocks() {
@@ -20,6 +22,7 @@ export function resetMocks() {
   state.markers.length = 0;
   state.webgl = true;
   state.extent = [6.7, 45.8, 6.9, 46.0];
+  state.zoom = 10;
 }
 
 const handler = () => ({
@@ -58,7 +61,7 @@ export class FakeMap {
   images = new Set<string>();
   // the view, in longitude, latitude
   extent: Bounds = state.extent;
-  zoom = 10;
+  zoom = state.zoom;
   bearing = 0;
   pitch = 0;
   // what queryRenderedFeatures answers, and the layers it was asked
