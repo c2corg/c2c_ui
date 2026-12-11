@@ -1,10 +1,11 @@
-// The settings of a document map (layers, protection areas, pinned side) are kept on this device, in the local storage,
+// The settings of a document map (layers, protection areas) are kept on this device, in the local storage,
 // with short stable ids rather than the titles of the layers (which are translated keys and may change with the map
 // engine): they follow the user from a document to the next one, and survive a reload and a new tab.
 // Of the base layer, only its category is kept (map-layers.ts): each document shows the layer of that category in its
 // country, an IGN map in France and a swisstopo one in Switzerland. The "Tracks" and "Routes" overlays are not kept: they
 // are turned on to explore an area, and each one fetches data as the map moves. The "Waypoints" one is kept apart, for
 // each type of page (waypoints-overlay.ts).
+// The pinned side of the map is not kept: it is only read from the URL (?pin=top), and a page without it is not pinned.
 // What a map shows is also written in the URL of its page, with the same ids
 // (?layer=ign&slopes=ign,swiss&overlays=outing,route&pin=top), to share it or bookmark it: a link with them shows them on
 // its page, without changing what the device keeps. On the lists of documents (/outings, /routes...), the URL is the only
@@ -125,26 +126,6 @@ function storedQuery(): LocationQuery {
   return (stored.get('settings') ?? {}) as LocationQuery;
 }
 
-// the pinned side kept on this device: 'top' or 'right' ('' when not pinned). The whole window is not kept: it hides the
-// page
-export function storedPin(): string {
-  const pin = first(storedQuery().pin);
-  return pin === 'top' || pin === 'right' ? pin : '';
-}
-
-// the side the user pinned the map on, or unpinned it (''); the whole window leaves the stored side as it was
-export function storePin(side: string) {
-  if (side === 'window') return;
-  try {
-    const query: LocationQueryRaw = { ...storedQuery() };
-    if (side) query.pin = side;
-    else delete query.pin;
-    preferences().set('settings', query);
-  } catch {
-    // no storage: the side lasts as long as the page
-  }
-}
-
 // the base map in grey under the slopes, kept on this device only (not in the URL): on unless turned off
 export const storedGreyMap = () => preferences().get('greyMap') !== false;
 export function storeGreyMap(grey: boolean) {
@@ -172,8 +153,8 @@ export function storedLayerCategory(): LayerCategory | undefined {
 }
 
 // a setting the user changed, kept with the stored ones: the others shown by the page (from its link) are not stored. Only
-// what differs from the default is written; the overlays are not kept from a page to the next, the pinned side is kept
-// apart (storePin)
+// what differs from the default is written; the overlays and the pinned side are not kept from a page to the next (a pin
+// a device stored before is dropped at the next change)
 export function storeMapSettings(
   change: Partial<Omit<MapUrlState, 'base' | 'overlays' | 'pin'>> & { category?: LayerCategory },
   defaultBase: string
@@ -181,7 +162,7 @@ export function storeMapSettings(
   const { category = storedLayerCategory(), ...settings } = change;
   const state = { slopes: [], overlays: [], protection: true, ...storedMapSettings(), ...settings };
   try {
-    const query: LocationQueryRaw = withMapUrl({}, { ...state, base: defaultBase, pin: storedPin() }, defaultBase);
+    const query: LocationQueryRaw = withMapUrl({}, { ...state, base: defaultBase, pin: '' }, defaultBase);
     if (category && category !== categoryOf(defaultBase)) query.category = category;
     preferences().set('settings', query);
   } catch {

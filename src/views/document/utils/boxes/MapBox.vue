@@ -83,7 +83,7 @@ import ElevationProfile from './ElevationProfile.vue';
 import MapLinks from './MapLinks.vue';
 
 import { documentOverlayFilters } from '@/components/map/density-overlays';
-import { parseMapUrl, storedPin, storePin } from '@/components/map/map-url-state';
+import { parseMapUrl } from '@/components/map/map-url-state';
 import { documentOverlayScope } from '@/components/map/waypoints-overlay';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import bus from '@/js/event-bus';
@@ -151,10 +151,8 @@ function togglePinToSide(toggle: boolean) {
   setPinnedMode(mode);
 }
 
-// a click on the pin button: the side is kept on this device, for the next document pages (storePin)
 function onPinClicked() {
   togglePinToSide(true);
-  storePin(pinnedSide.value);
 }
 
 function setPinnedMode(mode: number) {
@@ -183,7 +181,6 @@ function setPinnedMode(mode: number) {
 function onKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape' && fullWindow.value && !window.document.fullscreenElement) {
     setPinnedMode(0);
-    storePin('');
   }
 }
 
@@ -219,10 +216,10 @@ function getDownloadedFileName(name: string, extension: string) {
   return filename.replace(/[/\\?%*:|"<>]/g, ' ').replace(/\s+/g, '_') + extension;
 }
 
-// pins the map on the side (or the whole window) asked for by the link of the page (?pin=top), else on the side kept on this
-// device; a side that is not available here (the right one on a phone) gives the first one
+// pins the map on the side (or the whole window) asked for by the link of the page (?pin=top); a side that is not
+// available here (the right one on a phone) gives the first one
 function pinAtStart() {
-  const pin = parseMapUrl(route.query).pin ?? storedPin();
+  const pin = parseMapUrl(route.query).pin;
   if (!pin) return;
   // 0: unpinned, then the sides, in the order of this screen, then the whole window
   for (let i = 0; i < FULL_WINDOW; i++) {
