@@ -77,7 +77,7 @@
       :aria-label="title"
       @click="onLinkClick"
     >
-      <thumbnail :img="picture" size="MI" sizes="(max-width: 30rem) 100vw, 30rem" alt="" />
+      <thumbnail :img="picture" size="MI" sizes="(max-width: 37.5rem) 100vw, 37.5rem" alt="" />
     </router-link>
 
     <!-- the routes that start from a waypoint -->

@@ -490,6 +490,7 @@
       :key="`${sheetDocument.type}-${sheetDocument.document_id}`"
       :document="sheetDocument"
       :class="{ 'is-below': sheetBelow }"
+      :style="sheetBelow ? sheetStyle : undefined"
       :open-in-new-tab="openInNewTab"
       :opening="!sheetReady"
       @close="closeSheet"
@@ -622,6 +623,8 @@ import {
 } from './map-url-state';
 import type { Waypoint as CameraWaypoint } from './panorama-peaks';
 import { scrollPassthrough } from './scroll-passthrough';
+import { sheetPlacement } from './sheet-placement';
+import { followSheet } from './sheet-scroll';
 import { TrackEditor, type TrackEditorState } from './track-editor';
 import { trackTimeElement, trackTimePoints } from './track-times';
 import {
@@ -2108,9 +2111,26 @@ const SHEET_BELOW_MAX_HEIGHT = 450;
 const sheetBelow = computed(
   () => !isFullscreen.value && mapSize.value.height > 0 && mapSize.value.height < SHEET_BELOW_MAX_HEIGHT
 );
+// below the map, the sheet is as wide as it needs, centred on the map as far as the window allows
+const sheetStyle = shallowRef<Record<string, string> | undefined>();
+function placeSheet() {
+  const map = rootElementEl.value;
+  if (!map || !sheetDocument.value || !sheetBelow.value) return;
+  // the side menu covers the page at its left: the room it leaves is where the page starts
+  const pageLeft = window.document.querySelector('.page-content')?.getBoundingClientRect().left ?? 0;
+  const { left, width } = sheetPlacement(
+    map.getBoundingClientRect().left,
+    map.clientWidth,
+    pageLeft,
+    window.innerWidth
+  );
+  sheetStyle.value = { left: `${left}px`, right: 'auto', width: `${width}px`, maxWidth: 'none', margin: '0' };
+}
+watch([sheetDocument, sheetBelow, mapSize], placeSheet, { flush: 'post' });
 // false just after a tap opened the sheet: the click that follows it would land on its links
 const sheetReady = ref(true);
 let sheetTimeout: ReturnType<typeof setTimeout> | undefined;
+let stopFollowSheet: (() => void) | undefined;
 
 function openSheet(document: C2cDocument, key: string | null, touch: boolean) {
   hideTrackTooltip();
@@ -2120,13 +2140,14 @@ function openSheet(document: C2cDocument, key: string | null, touch: boolean) {
   clearTimeout(sheetTimeout);
   sheetReady.value = !touch;
   if (touch) sheetTimeout = setTimeout(() => (sheetReady.value = true), 500);
-  // below the map, it may be under the window
+  // below the map, it may be under the window: the page follows it as it grows
+  stopFollowSheet?.();
+  stopFollowSheet = undefined;
   if (sheetBelow.value) {
-    nextTick(() =>
-      rootElementEl.value
-        ?.querySelector('.map-document-sheet')
-        ?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
-    );
+    nextTick(() => {
+      const sheet = rootElementEl.value?.querySelector<HTMLElement>('.map-document-sheet');
+      if (sheet && rootElementEl.value) stopFollowSheet = followSheet(sheet, rootElementEl.value);
+    });
   }
 }
 
@@ -2134,11 +2155,13 @@ function openSheet(document: C2cDocument, key: string | null, touch: boolean) {
 function onSheetKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape' && sheetDocument.value) closeSheet();
 }
-function onSheetPointerdown(event: PointerEvent) {
+function onSheetOutsideClick(event: MouseEvent) {
   if (sheetBelow.value && sheetDocument.value && !rootElementEl.value?.contains(event.target as Node)) closeSheet();
 }
 
 function closeSheet() {
+  stopFollowSheet?.();
+  stopFollowSheet = undefined;
   clearTimeout(sheetTimeout);
   sheetReady.value = true;
   if (!sheetDocument.value) return;
@@ -4263,7 +4286,8 @@ onMounted(() => {
 
   document.addEventListener('fullscreenchange', onFullscreenChange);
   document.addEventListener('keydown', onSheetKeydown);
-  document.addEventListener('pointerdown', onSheetPointerdown);
+  document.addEventListener('click', onSheetOutsideClick);
+  window.addEventListener('resize', placeSheet);
   // scrolling the page past the map does not zoom or pan it; nothing to scroll in full screen
   stopScrollPassthrough = scrollPassthrough(
     mapElementEl.value!,
@@ -4287,9 +4311,11 @@ onBeforeUnmount(() => {
   resizeObserver.disconnect();
   clearTimeout(resizeTimer);
   clearTimeout(tapTimeout);
+  stopFollowSheet?.();
   clearTimeout(sheetTimeout);
   document.removeEventListener('keydown', onSheetKeydown);
-  document.removeEventListener('pointerdown', onSheetPointerdown);
+  document.removeEventListener('click', onSheetOutsideClick);
+  window.removeEventListener('resize', placeSheet);
   document.removeEventListener('fullscreenchange', onFullscreenChange);
   showLayerSwitcher.value = false;
   stopScrollPassthrough?.();
@@ -5035,26 +5061,23 @@ html[data-theme='dark'] .ol-control-use-map-as-filter.ol-control-use-map-as-filt
 
 .c2c-map > .map-document-sheet {
   z-index: 3;
+  /* more than the 30rem of a sheet on a large map */
+  max-width: 37.5rem;
 }
 
-/* hanging below a low map, over what follows it: no handle, the corners and the shadow below */
+/* hanging below a low map, over what follows it: no handle, the corners and the shadow below. As high as its content:
+   the page scrolls to the whole sheet, on a phone too, rather than the sheet scrolling in it (and keeping the page) */
 .c2c-map > .map-document-sheet.is-below {
   top: 100%;
   bottom: auto;
-  max-height: min(60vh, 34rem);
+  max-height: none;
   padding-bottom: 0.9rem;
+  overscroll-behavior: auto;
   border-radius: 0 0 16px 16px;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
 
   &::before {
     display: none;
-  }
-}
-
-/* with a mouse, the page scrolls to the whole sheet rather than the sheet scrolling in it: its content is short */
-@media (hover: hover) and (pointer: fine) {
-  .c2c-map > .map-document-sheet.is-below {
-    max-height: none;
   }
 }
 
