@@ -79,7 +79,7 @@
       <map-view
         ref="mapInstance"
         :documents="filteredDocuments"
-        :show-protection-areas="!!document.type && ['r', 'w'].includes(document.type)"
+        :check-protection-areas="!!document.type && ['r', 'w'].includes(document.type)"
         :tracks-filters="overlayFilters.outing"
         :routes-filters="overlayFilters.route"
         :biodiv-sports-activities="document.activities"

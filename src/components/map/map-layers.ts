@@ -407,6 +407,10 @@ export const expertSlopesLayer: MapLayer = {
 // the slopes of the MapLibre maps (C2cMap): the expert ones first, they cover more than the national ones
 export const mapSlopeLayers = [expertSlopesLayer, ...slopeLayers];
 
+// the biodiv-sports areas from a view about 30 km wide (a massif): wider, a view holds hundreds of them, megabytes to
+// load for a map where they cannot be read
+export const PROTECTION_AREAS_MIN_ZOOM = 11;
+
 // the protection areas of Switzerland; the biodiv-sports ones are features loaded by the map
 export const swissProtectionLayers: MapLayer[] = [
   {

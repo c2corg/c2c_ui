@@ -25,7 +25,8 @@
         <map-view
           ref="mapInstance"
           :documents="new Array(document)"
-          :show-protection-areas="['r', 'w'].includes(document.type!)"
+          :check-protection-areas="['r', 'w'].includes(document.type!)"
+          :protection-areas-by-default="document.type === 'w' && document.waypoint_type === 'paragliding_takeoff'"
           :tracks-filters="overlayFilters.outing"
           :routes-filters="overlayFilters.route"
           :overlay-scope="documentOverlayScope(document.type)"

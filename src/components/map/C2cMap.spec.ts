@@ -58,6 +58,8 @@ const mountMap = async (props: Record<string, unknown> = {}, path = '/') => {
   return { ...mounted, map: state.maps[state.maps.length - 1] };
 };
 
+// a page whose link shows the protection areas
+const SHOWN = '/?protection=1';
 const point = (lon: number, lat: number) => JSON.stringify({ type: 'Point', coordinates: fromLonLat([lon, lat]) });
 const line = (...lonLats: [number, number][]) =>
   JSON.stringify({ type: 'LineString', coordinates: lonLats.map((lonLat) => fromLonLat(lonLat)) });
@@ -782,8 +784,8 @@ describe('C2cMap', () => {
       }) as never);
       vi.spyOn(c2c, 'getOutingsHeatmap').mockResolvedValue({ data: { buckets: [] } } as never);
     };
-    const showDensity = async (props: Record<string, unknown> = {}) => {
-      const mounted = await mountMap(props);
+    const showDensity = async (props: Record<string, unknown> = {}, path = '/') => {
+      const mounted = await mountMap(props, path);
       mounted.map.zoom = 15;
       await mounted.wrapper
         .findAll('.layer-button')
@@ -870,7 +872,7 @@ describe('C2cMap', () => {
       const identify = vi
         .mocked(respecterCestProtegerService.identify)
         .mockResolvedValue({ data: { results: [] } } as never);
-      const { wrapper, map } = await showDensity({ showProtectionAreas: true });
+      const { wrapper, map } = await showDensity({ syncUrl: true }, '/?protection=1');
 
       clickAt(map);
       await flushPromises();
@@ -937,42 +939,41 @@ describe('C2cMap', () => {
       window.localStorage.setItem('DocumentMap.preferences', JSON.stringify({ settings: { category: 'ortho' } }));
       const { wrapper, map } = await mountMap(
         { rememberSettings: true },
-        '/routes/1/fr?layer=es&slopes=ign&overlays=outing&protection=0'
+        '/routes/1/fr?layer=es&slopes=ign&overlays=outing&protection=1'
       );
 
       expect(map.layout['IGN raster (es)'].visibility).toBe('visible');
       expect(map.layout['IGN Slopes'].visibility).toBe('visible');
       expect(outings).toHaveBeenCalled();
       expect(map.layout['heatmap-outing'].visibility).toBe('visible');
+      expect(map.layout['protection-fill'].visibility).toBe('visible');
       expect(stored()).toEqual({ category: 'ortho' });
-      // the protection areas are not offered by this map: nothing to hide in its URL
-      expect(queryOf(wrapper)).toEqual({ layer: 'es', slopes: 'ign', overlays: 'outing' });
+      expect(queryOf(wrapper)).toEqual({ layer: 'es', slopes: 'ign', overlays: 'outing', protection: '1' });
       wrapper.unmount();
     });
 
     it('stores only the setting the user changes, not the others of a shared link', async () => {
       heatmap();
-      window.localStorage.setItem('DocumentMap.preferences', JSON.stringify({ settings: { protection: '0' } }));
+      window.localStorage.setItem('DocumentMap.preferences', JSON.stringify({ settings: { protection: '1' } }));
       const { wrapper, map } = await mountMap({ rememberSettings: true }, '/routes/1/fr?layer=es&overlays=outing');
       const [, slopesLayers] = wrapper.findAll('.ol-control-layer-switcher .layer-group');
 
       await slopesLayers.findAll(':scope > *')[1].trigger('click');
       await flushPromises();
       expect(map.layout['IGN raster (es)'].visibility).toBe('visible');
-      expect(stored()).toEqual({ slopes: 'ign', protection: '0' });
-      // the protection areas are not offered by this map: nothing to hide in its URL
-      expect(queryOf(wrapper)).toEqual({ layer: 'es', slopes: 'ign', overlays: 'outing' });
+      expect(stored()).toEqual({ slopes: 'ign', protection: '1' });
+      expect(queryOf(wrapper)).toEqual({ layer: 'es', slopes: 'ign', overlays: 'outing', protection: '1' });
       wrapper.unmount();
     });
 
-    it('keeps the hidden protection areas when a map that does not offer them changes its layer', async () => {
-      window.localStorage.setItem('DocumentMap.preferences', JSON.stringify({ settings: { protection: '0' } }));
+    it('keeps the shown protection areas when the map of an outing changes its layer', async () => {
+      window.localStorage.setItem('DocumentMap.preferences', JSON.stringify({ settings: { protection: '1' } }));
       const { wrapper } = await mountMap({ rememberSettings: true }, '/outings/1/fr');
       const [baseLayers] = wrapper.findAll('.ol-control-layer-switcher .layer-group');
 
       await baseLayers.findAll(':scope > *')[1].trigger('click');
       await flushPromises();
-      expect(stored()).toEqual({ category: 'ortho', protection: '0' });
+      expect(stored()).toEqual({ category: 'ortho', protection: '1' });
       wrapper.unmount();
     });
 
@@ -1413,9 +1414,12 @@ describe('C2cMap', () => {
     beforeEach(() => window.localStorage.removeItem('DocumentMap.preferences'));
     afterEach(() => window.localStorage.removeItem('DocumentMap.preferences'));
 
-    it('is offered on the maps of a type of page only, not when comparing two versions', async () => {
+    it('is offered on every map, off without a type of page, but not when comparing two versions', async () => {
+      const getAll = answer([]);
       const without = await mountMap({ documents: [route] });
-      expect(button(without.wrapper)).toBeUndefined();
+      expect(button(without.wrapper)).toBeDefined();
+      expect(button(without.wrapper)!.classes('selected')).toBe(false);
+      expect(getAll).not.toHaveBeenCalled();
       without.wrapper.unmount();
 
       answer([]);
@@ -1487,7 +1491,7 @@ describe('C2cMap', () => {
       await moved(map);
       expect(getAll).toHaveBeenCalledTimes(1);
       expect(nearbyKeys(map)).toEqual([]);
-      expect(wrapper.find('.c2c-map-hint').text()).toBe('Zoom in to see the waypoints');
+      expect(wrapper.find('.c2c-map-hint').text()).toBe('Zoom in to show more data');
       wrapper.unmount();
     });
 
@@ -1744,10 +1748,63 @@ describe('C2cMap', () => {
       state.zoom = 11;
     });
 
+    it('are offered by every map, hidden until the user shows them', async () => {
+      fetchData.mockResolvedValue({ data: { results: [area(1)] } } as never);
+      const { wrapper, map } = await mountMap();
+      await moveTo(map, viewAround(7.5, 45.9, 5000));
+      expect(fetchData).not.toHaveBeenCalled();
+      expect(map.layout['protection-fill']?.visibility ?? 'none').toBe('none');
+
+      const button = wrapper.findAll('.layer-button').find((candidate) => candidate.text() === 'Sensitive areas')!;
+      await button.trigger('click');
+      await flushPromises();
+      expect(fetchData).toHaveBeenCalledTimes(1);
+      expect(map.layout['protection-fill'].visibility).toBe('visible');
+      wrapper.unmount();
+    });
+
+    it('are shown by default where the page asks, until the user hides them, and say to zoom in', async () => {
+      fetchData.mockResolvedValue({ data: { results: [area(1)] } } as never);
+      state.zoom = 10;
+      const { wrapper, map } = await mountMap({ protectionAreasByDefault: true, syncUrl: true });
+      const query = () => (wrapper.vm as unknown as { $route: { query: Record<string, unknown> } }).$route.query;
+      expect(wrapper.emitted('protection-areas')).toEqual([[true]]);
+      await moveTo(map, viewAround(7.5, 45.9, 30000));
+      expect(wrapper.find('.c2c-map-hint').text()).toBe('Zoom in to show more data');
+      // the default is not written in the link
+      expect(query().protection).toBeUndefined();
+
+      map.zoom = 11;
+      await moveTo(map, viewAround(7.5, 45.9, 5000));
+      expect(wrapper.find('.c2c-map-hint').exists()).toBe(false);
+      expect(map.layout['protection-fill'].visibility).toBe('visible');
+
+      const button = wrapper.findAll('.layer-button').find((candidate) => candidate.text() === 'Sensitive areas')!;
+      await button.trigger('click');
+      await flushPromises();
+      expect(map.layout['protection-fill'].visibility).toBe('none');
+      expect(wrapper.emitted('protection-areas')).toEqual([[true], [false]]);
+      expect(query().protection).toBe('0');
+      wrapper.unmount();
+    });
+
+    it('hidden, are loaded once to tell the page about those of its view', async () => {
+      fetchData.mockResolvedValue({ data: { results: [area(1)] } } as never);
+      const { wrapper, map } = await mountMap({ checkProtectionAreas: true });
+      await moveTo(map, viewAround(7.5, 45.9, 500));
+      expect(wrapper.emitted('has-protection-area')).toHaveLength(1);
+      expect(map.layout['protection-fill']?.visibility ?? 'none').toBe('none');
+
+      // far away: nothing more to tell
+      await moveTo(map, viewAround(6.5, 45.9, 500));
+      expect(fetchData).toHaveBeenCalledTimes(1);
+      wrapper.unmount();
+    });
+
     it('are neither loaded nor shown zoomed out', async () => {
       fetchData.mockResolvedValue({ data: { results: [area(1)] } } as never);
       state.zoom = 10;
-      const { wrapper, map } = await mountMap({ showProtectionAreas: true });
+      const { wrapper, map } = await mountMap({ syncUrl: true }, SHOWN);
       await moveTo(map, viewAround(7.5, 45.9, 30000));
       expect(fetchData).not.toHaveBeenCalled();
 
@@ -1764,7 +1821,7 @@ describe('C2cMap', () => {
 
     it('are loaded once for the viewed extent and around it', async () => {
       fetchData.mockResolvedValue({ data: { results: [area(1)] } } as never);
-      const { wrapper, map } = await mountMap({ showProtectionAreas: true });
+      const { wrapper, map } = await mountMap({ syncUrl: true }, SHOWN);
 
       // the first view, then far away
       await moveTo(map, viewAround(7.5, 45.9, 5000));
@@ -1782,7 +1839,7 @@ describe('C2cMap', () => {
       fetchData
         .mockRejectedValueOnce(new Error('network'))
         .mockResolvedValue({ data: { results: [area(1), area(2, 6.801)] } } as never);
-      const { wrapper, map } = await mountMap({ showProtectionAreas: true });
+      const { wrapper, map } = await mountMap({ syncUrl: true, checkProtectionAreas: true }, SHOWN);
       // the first load, at the first view, fails
       await flushPromises();
       expect(wrapper.emitted('has-protection-area')).toBeUndefined();
@@ -1808,7 +1865,7 @@ describe('C2cMap', () => {
       fetchData.mockResolvedValue({
         data: { results: [aerial, { ...area(2, 6.801), practices: [1] }, grouse] },
       } as never);
-      const { wrapper, map } = await mountMap({ showProtectionAreas: true });
+      const { wrapper, map } = await mountMap({ syncUrl: true }, SHOWN);
       await moveTo(map, viewAround(6.8, 45.9, 500));
 
       const [first, second, third] = areas(map);
@@ -2504,7 +2561,7 @@ describe('C2cMap', () => {
     });
 
     it('multiplies the protection areas onto the ground, not the slopes', async () => {
-      const { wrapper, map } = await mountMap({ documents: [route], show3d: true, showProtectionAreas: true });
+      const { wrapper, map } = await mountMap({ documents: [route], show3d: true, syncUrl: true }, SHOWN);
       expect(map.paint['Swiss tranquility zones']['raster-layer-blend']).toBe('normal');
 
       await open3d(wrapper);

@@ -19,7 +19,7 @@ const state = (change: Partial<MapUrlState> = {}): MapUrlState => ({
   base: DEFAULT,
   slopes: [],
   overlays: [],
-  protection: true,
+  protection: false,
   pin: '',
   ...change,
 });
@@ -40,18 +40,24 @@ describe('parseMapUrl', () => {
 
   it('reads the layers, the overlays, the protection areas and the pinned side', () => {
     expect(
-      parseMapUrl({ layer: 'swiss', slopes: 'ign,swiss', overlays: 'route,outing', protection: '0', pin: 'right' })
+      parseMapUrl({ layer: 'swiss', slopes: 'ign,swiss', overlays: 'route,outing', protection: '1', pin: 'right' })
     ).toEqual({
       base: 'SwissTopo',
       slopes: ['IGN Slopes', 'SwissTopo Slopes'],
       overlays: ['outing', 'route'],
-      protection: false,
+      protection: true,
       pin: 'right',
     });
   });
 
+  it('reads the hidden protection areas of the links written when they were shown by default', () => {
+    expect(parseMapUrl({ protection: '0' })).toEqual({ protection: false });
+  });
+
   it('ignores what it does not know', () => {
-    expect(parseMapUrl({ layer: 'nope', slopes: 'nope,ign', overlays: 'nope', protection: '1', pin: 'left' })).toEqual({
+    expect(
+      parseMapUrl({ layer: 'nope', slopes: 'nope,ign', overlays: 'nope', protection: 'yes', pin: 'left' })
+    ).toEqual({
       slopes: ['IGN Slopes'],
       overlays: [],
     });
@@ -73,12 +79,17 @@ describe('withMapUrl', () => {
           base: 'SwissTopo',
           slopes: ['IGN Slopes'],
           overlays: ['outing', 'route'],
-          protection: false,
+          protection: true,
           pin: 'top',
         }),
         DEFAULT
       )
-    ).toEqual({ layer: 'swiss', slopes: 'ign', overlays: 'outing,route', protection: '0', pin: 'top' });
+    ).toEqual({ layer: 'swiss', slopes: 'ign', overlays: 'outing,route', protection: '1', pin: 'top' });
+  });
+
+  it('writes the protection areas when they differ from the default of the page', () => {
+    expect(withMapUrl({}, state({ protection: true }), DEFAULT, true)).toEqual({});
+    expect(withMapUrl({}, state({ protection: false }), DEFAULT, true)).toEqual({ protection: '0' });
   });
 
   it('keeps the other parameters and removes the settings that are back to the default', () => {
@@ -110,12 +121,12 @@ describe('settings stored on this device', () => {
 
   it('stores what differs from the default, with the ids of the URL, but no overlays nor pinned side', () => {
     storeMapSettings({ category: 'national', slopes: ['IGN Slopes'] }, DEFAULT);
-    storeMapSettings({ protection: false }, DEFAULT);
+    storeMapSettings({ protection: true }, DEFAULT);
 
     expect(JSON.parse(window.localStorage.getItem('DocumentMap.preferences')!)).toEqual({
-      settings: { category: 'national', slopes: 'ign', protection: '0' },
+      settings: { category: 'national', slopes: 'ign', protection: '1' },
     });
-    expect(storedMapSettings()).toEqual({ slopes: ['IGN Slopes'], protection: false });
+    expect(storedMapSettings()).toEqual({ slopes: ['IGN Slopes'], protection: true });
     expect(storedLayerCategory()).toBe('national');
 
     // the category of the default layer is the default
@@ -139,9 +150,9 @@ describe('settings stored on this device', () => {
   it('stores the pinned side apart, keeps it when the other settings change, but not the whole window', () => {
     storeMapSettings({ slopes: ['IGN Slopes'] }, DEFAULT);
     storePin('top');
-    storeMapSettings({ protection: false }, DEFAULT);
+    storeMapSettings({ protection: true }, DEFAULT);
     expect(JSON.parse(window.localStorage.getItem('DocumentMap.preferences')!)).toEqual({
-      settings: { slopes: 'ign', protection: '0', pin: 'top' },
+      settings: { slopes: 'ign', protection: '1', pin: 'top' },
     });
     expect(storedPin()).toBe('top');
 
@@ -150,7 +161,7 @@ describe('settings stored on this device', () => {
     storePin('');
     expect(storedPin()).toBe('');
     expect(JSON.parse(window.localStorage.getItem('DocumentMap.preferences')!)).toEqual({
-      settings: { slopes: 'ign', protection: '0' },
+      settings: { slopes: 'ign', protection: '1' },
     });
 
     window.localStorage.setItem('DocumentMap.preferences', JSON.stringify({ settings: { pin: 'window' } }));
@@ -170,10 +181,19 @@ describe('settings stored on this device', () => {
     window.localStorage.setItem('DocumentMap.preferences', JSON.stringify({ settings: { overlays: 'outing,route' } }));
     expect(storedMapSettings()).toEqual({});
 
-    storeMapSettings({ protection: false }, DEFAULT);
+    storeMapSettings({ protection: true }, DEFAULT);
     expect(JSON.parse(window.localStorage.getItem('DocumentMap.preferences')!)).toEqual({
-      settings: { protection: '0' },
+      settings: { protection: '1' },
     });
+  });
+
+  it('keeps the protection areas hidden or shown, as the user chose: the pages have different defaults', () => {
+    storeMapSettings({ protection: false }, DEFAULT);
+    storeMapSettings({ category: 'national' }, DEFAULT);
+    expect(JSON.parse(window.localStorage.getItem('DocumentMap.preferences')!)).toEqual({
+      settings: { category: 'national', protection: '0' },
+    });
+    expect(storedMapSettings()).toEqual({ protection: false });
   });
 
   it('reads nothing when nothing, or something unknown, is stored', () => {
