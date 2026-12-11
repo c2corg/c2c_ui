@@ -1616,6 +1616,9 @@
     "This tool allows you to search for routes or access points accessible by public transport in mainland France.": "To orodje vam omogoča iskanje smeri ali izhodišč, do katerih je mogoče priti z javnim prevozom v Franciji.",
     "This tool estimates the technical difficulty of a ski route (ski rating).": "To orodje oceni tehnično težavnost smučarske ture (smučarska ocena).",
     "This topo is saved offline": "Ta opis je shranjen offline",
+    "This username already exists": {
+      "API message": "To uporabniško ime že obstaja"
+    },
     "This version has been masked.": "Ta različica je bila maskirana.",
     "This waypoint cannot be deleted because it is a main waypoint.": {
       "API message": "Te točke ni mogoče izbrisati, saj gre za glavno točko."
@@ -1692,6 +1695,7 @@
     "Uploaded within %{span}": "Naloženo v razmiku %{span}",
     "Use YETI to better analyze avalanche risk": "Uporabite YETI za boljšo analizo nevarnosti plazov",
     "Use current location": "Uporabi trenutno lokacijo",
+    "Use these areas by default": "Privzeto uporabite te regije",
     "Use this track": "Uporabi to sled",
     "Use track": "Uporabi sled",
     "Useful links": "Uporabne povezave",
@@ -2914,6 +2918,7 @@
     "unknown service": {
       "public_transportation_ratings": "neznana storitev"
     },
+    "unreachable": "nedosegljivo",
     "unsufficient-scopes": {
       "tracking": "Nezadostna dovoljenja"
     },

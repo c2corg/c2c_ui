@@ -214,6 +214,7 @@
     "A change of the tracks could not be kept in this browser": "Eine Änderung der Tracks konnte in diesem Browser nicht gespeichert werden",
     "A digit": "Eine Ziffer",
     "A draft on this device, complete or not: finish and publish it later from My drafts.": "Ein Entwurf auf diesem Gerät, vollständig oder unvollständig: Vervollständigen und veröffentlichen Sie ihn später unter „Meine Entwürfe“.",
+    "A file": "Eine Datei",
     "A file of a computer, not a web page": "Eine Datei auf dem Computer, keine Webseite",
     "A followed link has no rel=&quot;nofollow&quot;: the search engines credit the site linked. Every other link of the texts is not followed, so that a domain taken over gains nothing from camptocamp. A link checked fine lately is followed without anything to do; one not checked fine for three months is not any more.": "Ein verfolgter Link hat kein rel=&quot;nofollow&quot;: Die Suchmaschinen rechnen ihn der verlinkten Website an. Alle anderen Links der Texte werden nicht verfolgt, damit eine übernommene Domain nichts von camptocamp gewinnt. Ein kürzlich als OK überprüfter Link wird ohne weiteres Zutun verfolgt; einer, der seit drei Monaten nicht als OK überprüft wurde, nicht mehr.",
     "A linked document changed meanwhile. Check it before publishing again.": "Ein verknüpftes Dokument wurde inzwischen geändert. Bitte überprüfen Sie es, bevor Sie es erneut veröffentlichen.",
@@ -275,6 +276,7 @@
     "Add to my outing": "Meinem Tourenbericht hinzufügen",
     "Added to favourites.": "Zu Favoriten hinzugefügt.",
     "Additional information": "Weitere Informationen",
+    "Address of the copy": "Adresse der Kopie",
     "Address replaced, documents changed:": "Adresse ersetzt, geänderte Dokumente:",
     "Advertisement cookies": "Werbungscookies",
     "All": "Alles",
@@ -309,6 +311,9 @@
     "Applications": "Apps",
     "Apply filters": "Filter anwenden",
     "Approximate location": "Ungefährer Ort",
+    "Archive": "Archiv",
+    "Archived": "Archiviert",
+    "Archived copy of %{date} (Wayback Machine) of %{url}": "Archivierte Kopie vom %{date} (Wayback Machine) von %{url}",
     "Are you sure you want to delete this locale?": "Sind Sie sicher, dass Sie diese Sprachversion löschen wollen?",
     "Are you sure you want to merge?": "Sind Sie sicher, dass Sie zusammenführen wollen?",
     "Are you sure you want to revert to this version of the document?": "Sind Sie sicher, dass Sie zu dieser Version des Dokuments zurückkehren wollen?",
@@ -423,6 +428,7 @@
     "Choice of massif": "Auswahl der Bergkette",
     "Choose %{addToHome}, then Add.": "Wählen Sie %{addToHome} und dann „Hinzufügen“.",
     "Choose %{install} or %{addToHome}.": "Wählen Sie %{install} oder %{addToHome}.",
+    "Choose another copy": "Eine andere Kopie wählen",
     "Choose file": "Datei auswählen",
     "Choose the activity and the date before saving.": "Bitte vor dem Speichern die Aktivität und das Datum auswählen.",
     "Clear the filters": "Filter entfernen",
@@ -506,6 +512,7 @@
     "Contributor": "Beiträger",
     "Contributors:": "Mitwirkende:",
     "Control the use of your personal data": "Verwendung Ihrer persönlichen Daten kontrollieren",
+    "Copy of": "Kopie vom",
     "Copy of a photo already on this page": "Kopie eines Fotos, das bereits auf dieser Seite ist",
     "Cornices": "Wechten",
     "Correct elevation": "Höhen korrigieren",
@@ -627,6 +634,7 @@
     "Document types": "Dokumenttypen",
     "Documents I bookmarked, and their offline copies": "Meine gemerkten Dokumente und ihre Offline-Kopien",
     "Domain for sale": "Domain steht zum Verkauf",
+    "Domain for sale?": "Domain steht zum Verkauf?",
     "Domain not found for now": "Domain bis jetzt nicht gefunden.",
     "Donate": "Spenden Sie an den Verein Camptocamp",
     "Done": {
@@ -852,6 +860,7 @@
     "Home": "Startseite",
     "Home page feed": "Startseiten-Feed",
     "Home page: its feed shows the news of these activities, in these areas.": "Startseite: ihr Feed zeigt die Neuigkeiten dieser Aktivitäten in diesen Gebieten.",
+    "Home page?": "Startseite?",
     "Home: the latest outings and changes of the community, with their photos.": "Startseite: die neuesten Tourenberichte und Änderungen der Community mit ihren Fotos.",
     "How is my testimony used ? How / why is it useful ?": "Wie wird mein Bericht verwendet? Wie / warum ist er nützlich?",
     "Hugged a tree": "Einen Baum umarmt",
@@ -911,6 +920,7 @@
     "In favourites, saved offline: an old copy, download it again from Favourites": "In den Favoriten offline gespeichert: veraltete Kopie. Laden Sie sie erneut über „Favoriten“ herunter.",
     "In favourites, saved offline: incomplete, download it again from Favourites": "In den Favoriten offline gespeichert: unvollständige Kopie. Laden Sie sie erneut über \"Favoriten\" herunter",
     "In progress": "In Bearbeitung",
+    "In the copy opened:": "In der geöffneten Kopie:",
     "In the outing form, Save without publishing keeps the outing here, complete or not.": "Im Tourenformular speichert „Speichern ohne Veröffentlichung“ die Tour hier, unabhängig davon, ob sie vollständig ist oder nicht.",
     "In the texts: a new version of each document": "In den Texten: eine neue Version jedes Dokuments",
     "Incidents and accidents": "Unfallberichte",
@@ -946,6 +956,7 @@
     "Issue report": "Problembericht",
     "It comes back with its history, associations and comments, as it was when deleted. The links to documents deleted since are not restored.": "Das Dokument wird mit seiner Versionsgeschichte, seinen Verknüpfungen und Kommentaren wiederhergestellt, so wie es zum Zeitpunkt der Löschung war. Verknüpfungen zu Dokumenten, die inzwischen gelöscht wurden, werden nicht wiederhergestellt.",
     "It has already been used, has expired, or was replaced by a more recent request: only the link of the last email sent works.": "Der Link wurde bereits verwendet, ist abgelaufen oder durch eine neuere Anfrage ersetzt worden. Nur der Link in der zuletzt gesendeten E-Mail ist gültig.",
+    "It is the page the text cites (not the home page, not another page)": "Es ist die Seite, die der Text zitiert (nicht die Startseite, keine andere Seite)",
     "It seems your trip can not be completed on the selected date and time": "Anscheinend kann Ihre Reise nicht zum gewählten Datum und zur gewählten Uhrzeit durchgeführt werden",
     "Its track fills the date, distance, elevation gain and activity, where you have not entered them.": "Die Spur füllt Datum, Distanz, Aufstieg und Aktivität aus, wo Sie diese nicht eingegeben haben.",
     "Join the segments into one": "Die Segmente zu einem verbinden",
@@ -1171,9 +1182,11 @@
     "No activity retrieved yet. Have you connected your trackers?": "Noch keine Aktivitäten abgerufen. Haben Sie Ihre Tracker verbunden?",
     "No answer": "Keine Antwort",
     "No answer from Camptocamp: the outing may be published already. It is saved on this device: check on the site, then decide from My drafts.": "Keine Antwort von Camptocamp: Der Tourenbericht wurde möglicherweise bereits veröffentlicht. Er ist auf dem Telefon gespeichert. Prüfen Sie die Website und entscheide dann unter Meine Entwürfe.",
+    "No archive": "Kein Archiv",
     "No avalanche bulletin right now": "Zurzeit kein Lawinenlagebericht",
     "No broken image.": "Kein defektes Bild.",
     "No broken link.": "Kein defekter Link.",
+    "No copy of this link.": "Keine Kopie dieses Links.",
     "No data could be extracted from GPS file": "Es konnten keine Daten aus der GPS-Datei extrahiert werden",
     "No deleted document to restore, nor merge to undo.": "Kein gelöschtes Dokument zum Wiederherstellen und keine Vereinigung zum Rückgängigmachen.",
     "No deleted or merged document matches these filters.": "Kein gelöschtes oder vereinigtes Dokument entspricht diesen Filtern.",
@@ -1212,6 +1225,7 @@
     "No sun": "Keine Sonne",
     "No title": "Ohne Titel",
     "No topo saved offline": "Kein Topo offline gespeichert",
+    "No usable archive": "Kein brauchbares Archiv",
     "No user with this email": {
       "API message": "Kein Konto mit dieser E-Mail-Adresse"
     },
@@ -1282,6 +1296,8 @@
     "Open in YETI": "in YETI öffnen",
     "Open in a new tab": "In neuer Registerkarte öffnen",
     "Open on {site}": "Auf {site} öffnen",
+    "Open the copy": "Kopie öffnen",
+    "Open the copy first, then check it:": "Öffnen Sie zuerst die Kopie und prüfen Sie sie dann:",
     "Open the document": "Dokument öffnen",
     "Opens an email with the context filled in": "Öffnet eine E-Mail mit ausgefülltem Kontext",
     "Operator": "Betreiber",
@@ -1295,6 +1311,7 @@
     "Other participants: unlink them first": "Andere Teilnehmer: Trennen Sie diese zuerst",
     "Other sensitive area": "Andere empfindliche Naturgebiete",
     "Other sites": "Andere Seiten",
+    "Other title": "Anderer Titel",
     "Other tools can complement Itinévert:": "Andere Tools können Itinévert ergänzen:",
     "Others here:": "Andere hier:",
     "Oups! Something went wrong with forum. Here is the message :": "Upsi! Etwas ist mit dem Forum schiefgegangen. Hier ist die Meldung:",
@@ -1321,6 +1338,7 @@
       "Pack offline in den Favoriten gespeichert: Route und Wegpunkte (%{n} Dokumente)."
     ],
     "Page not found": "Seite nicht gefunden",
+    "Page not found?": "Seite nicht gefunden?",
     "Pagination": "Seitennummerierung",
     "Pan the map to move the point, tap it again to stop": "Die Karte verschieben, um den Punkt zu verschieben, erneut tippen, um aufzuhören",
     "Paragliding outings": "Gleitschirmberichte",
@@ -1469,6 +1487,10 @@
     "Rename folder": "Ordner umbenennen",
     "Repack your bag. Something is always missing.": "Packen Sie den Rucksack neu. Irgendwas fehlt immer.",
     "Replace": "Ersetzen",
+    "Replace the link with its archived copy (Wayback Machine, %{date})": "Den Link durch seine archivierte Kopie ersetzen (Wayback Machine, %{date})",
+    "Replace the link with its archived copy (Wayback Machine, %{date}, before the domain changed hands)": "Den Link durch seine archivierte Kopie ersetzen (Wayback Machine, %{date}, bevor die Domain den Besitzer wechselte)",
+    "Replace with the archive": "Durch das Archiv ersetzen",
+    "Replaced by the archived copy of %{date}": "Durch die archivierte Kopie vom %{date} ersetzt",
     "Replay": {
       "Map controls": "Erneut abspielen"
     },
@@ -1727,6 +1749,7 @@
     "The MRD method (beginner) is allowed when danger is 3 maximum. Choose another method: MRE or MRP.": "Die MRD-Methode (Anfänger) ist mit einer maximalen Gefahrenstufe von 3 zulässig. Wählen Sie die MRE- oder MRP-Methode.",
     "The Outings and Routes overlays are temporarily unavailable": "Die Overlays für Tourenberichte und Routen sind vorübergehend nicht verfügbar.",
     "The Sophie Picture Contests": "Die Sophie-Fotowettbewerbe",
+    "The Wayback Machine (web.archive.org) keeps old copies of the pages. Replace writes the address of this copy in the texts: the readers who click see the page as it was, the label of the link does not change. Each document gets a new version in your name.": "Die Wayback Machine (web.archive.org) bewahrt alte Kopien von Seiten auf. „Ersetzen“ schreibt die Adresse dieser Kopie in die Texte: Wer klickt, sieht die Seite, wie sie war; der Linktext ändert sich nicht. Jedes Dokument erhält eine neue Version in Ihrem Namen.",
     "The account will not be removed. The request is kept, cancelled, and a new one can be made.": "Dieses Konto wird nicht entfernt. Der Antrag bleibt erhalten, wird aber zurückgezogen, und ein neuer Antrag kann erstellt werden.",
     "The action failed for the image:": "Die Aktion ist für das Bild fehlgeschlagen:",
     "The address is written alone in the text, with no label": "Die Adresse steht allein im Text, ohne Bezeichnung",
@@ -1739,6 +1762,9 @@
     "The change could not be saved.": "Die Änderung konnte nicht gespeichert werden.",
     "The closed account (&quot;Compte fermé&quot;), in the topoguide and in the forum.": "Das geschlossene Benutzerkonto (&quot;Compte fermé&quot;), im Tourenportal und im Forum.",
     "The collaborative documents that link other documents of the site by their full address (https://www.camptocamp.org/…). Written [[routes/123|label]], such a link opens in the site, in the language of the reader, and follows the renamed documents. Rewrite gives each document a new version in your name; a text where the address cannot be rewritten safely (in a code block…) is left as it is, to edit by hand.": "Die kollaborativen Dokumente, die andere Dokumente der Website über ihre vollständige Adresse verlinken (https://www.camptocamp.org/…). Als [[routes/123|Bezeichnung]] geschrieben, öffnet sich ein solcher Link in der Website, in der Sprache des Lesers, und folgt umbenannten Dokumenten. Umschreiben erzeugt für jedes Dokument eine neue Version in Ihrem Namen; ein Text, in dem die Adresse nicht sicher umgeschrieben werden kann (in einem Codeblock …), bleibt unverändert und ist von Hand zu bearbeiten.",
+    "The copy is a file (PDF, image...), not a web page: open it to see whether it is the right one.": "Die Kopie ist eine Datei (PDF, Bild …), keine Webseite: Öffnen Sie sie, um zu sehen, ob es die richtige ist.",
+    "The copy looks like a domain for sale.": "Die Kopie sieht aus wie eine Domain, die zum Verkauf steht.",
+    "The copy looks like the home page of the site, not the page cited.": "Die Kopie sieht aus wie die Startseite der Website, nicht wie die zitierte Seite.",
     "The current criteria will be retained": "Die aktuellen Suchkriterien werden beibehalten",
     "The date of the copy shows on each topo: orange after a week, red after a month. Conditions change: download it again before leaving. Incomplete means the network cut the download: download it again.": "Das Datum der Kopie wird auf jedem Topo angezeigt: nach einer Woche orange, nach einem Monat rot. Die Bedingungen ändern sich: Laden Sie es vor dem Aufbruch erneut herunter. „Unvollständig“ bedeutet, dass die Netzwerkverbindung den Download unterbrochen hat. Laden Sie es erneut herunter.",
     "The deleted documents could not be loaded.": "Die gelöschten Dokumente konnten nicht geladen werden.",
@@ -1785,6 +1811,7 @@
     "The links could not be loaded.": "Die Links konnten nicht geladen werden.",
     "The links in the texts of the collaborative documents ([[type/id|…]] or an address of the site) that are wrong: to a deleted or never existing document (they lead nowhere), or with a wrong or old type (they lead to the document all the same, to correct). Those that can still be restored come first.": "Die fehlerhaften Links in den Texten der gemeinschaftlichen Dokumente ([[type/id|…]] oder eine Adresse der Website): zu einem gelöschten oder nie existierenden Dokument (sie führen ins Leere) oder mit einem falschen oder alten Typ (sie führen trotzdem zum Dokument, zu korrigieren). Die noch wiederherstellbaren stehen zuerst.",
     "The links of the sites the link checker cannot read, never checked by hand or more than a year ago, whatever their status.": "Die Links zu Websites, die der Link-Checker nicht lesen kann und die noch nie oder vor mehr als einem Jahr manuell überprüft wurden, unabhängig von ihrem Status.",
+    "The links replaced in the texts by the copy of their page the Wayback Machine kept, the last decided first. Another copy can be chosen, or the decision undone: the texts link the address again.": "Die Links, die in den Texten durch die von der Wayback Machine aufbewahrte Kopie ihrer Seite ersetzt wurden, die zuletzt entschiedenen zuerst. Eine andere Kopie kann gewählt oder die Entscheidung rückgängig gemacht werden: Die Texte verlinken dann wieder die Adresse.",
     "The links said still the right page, or of a trusted site. There, a link redirected can still get its new address.": "Die Links, die noch auf der richtigen Seite oder auf einer vertrauenswürdigen Website sind. Dort kann ein umgeleiteter Link trotzdem seine neue Adresse erhalten.",
     "The links to other sites in the texts of the collaborative documents, as the link checker of the site found them, by site. A dead or parked domain, a page that changed completely, or sent to the home page: to correct or remove in the texts. A link still fine can be said genuine, a whole site trusted.": "Die Links zu anderen Websites in den Texten der kollaborativen Dokumente, wie sie vom Link-Checker der Website ermittelt wurden, nach Website gruppiert. Eine nicht mehr aktive oder geparkte Domain, eine Seite, deren Inhalt sich vollständig geändert hat, oder eine Weiterleitung auf die Startseite: Diese Links müssen in den Texten korrigiert oder entfernt werden. Ein weiterhin funktionierender Link kann als „echt“ gekennzeichnet werden, eine ganze Website als „vertrauenswürdig“.",
     "The links waiting for a decision, and the reviewed ones still to act on: not followed (dead, failing, for sale, changed, not the right page any more), or redirected to a new address to use.": "Die Links, die auf eine Entscheidung warten, und die geprüften, die noch zu bearbeiten sind: nicht verfolgt (tot, fehlerhaft, zum Verkauf, geändert, nicht mehr die richtige Seite), oder auf eine neue zu verwendende Adresse umgeleitet.",
@@ -1838,11 +1865,16 @@
     },
     "The terrain around you could not be read": "Das Gelände um Sie herum konnte nicht gelesen werden",
     "The terrain model could not be loaded": "Das Geländemodell konnte nicht geladen werden",
+    "The texts link the copy: undo the decision first.": "Die Texte verlinken die Kopie: Machen Sie zuerst die Entscheidung rückgängig.",
+    "The texts link this copy. Choose another copy of the page, or undo: the texts link the address again (a new version of each document).": "Die Texte verlinken diese Kopie. Wählen Sie eine andere Kopie der Seite oder machen Sie es rückgängig: Die Texte verlinken wieder die Adresse (eine neue Version jedes Dokuments).",
     "The texts of the documents below get the new address. Each document gets a new version in your name.": "Die Texte der folgenden Dokumente erhalten die neue Adresse. Jedes Dokument erhält eine neue Version in Ihrem Namen.",
     "The texts of these documents show it or link to it:": "Die Texte dieser Dokumente zeigen es an oder verlinken darauf:",
+    "The title of the copy is not the one of the page when the link was first checked.": "Der Titel der Kopie ist nicht der der Seite bei der ersten Prüfung des Links.",
+    "The title of the copy says the page was not found.": "Der Titel der Kopie besagt, dass die Seite nicht gefunden wurde.",
     "The title of the page changed completely since the link was first checked, or looks like spam. Not followed. To open: still the right page, or not.": "Der Titel der Seite hat sich seit der ersten Überprüfung des Links vollständig geändert oder sieht nach Spam aus. Nicht verfolgt. Zu öffnen: weiterhin die richtige Seite oder nicht.",
     "The topoguide at hand: search, map, filters.": "Das Tourenportal griffbereit: Suche, Karte, Filter.",
     "The tracks kept in this browser could not be read": "Die in diesem Browser gespeicherten Tracks konnten nicht gelesen werden",
+    "The useful content is there (text, topo, images, PDF)": "Der nützliche Inhalt ist vorhanden (Text, Topo, Bilder, PDF)",
     "The user asks for the anonymization of the account": "Der Benutzer bittet um die Anonymisierung des Kontos",
     "The user asks for the merge with another of their accounts": "Der Benutzer beantragt die Zusammenführung mit einem seiner anderen Konten",
     "The waypoints of the route": "Die Wegpunkte der Route",
@@ -1857,6 +1889,7 @@
     "They are saved in your account: log in to choose them.": "Sie werden in Ihrem Konto gespeichert: Melden Sie sich an, um sie auszuwählen.",
     "They stay in your favourites.": "Sie bleiben in den Favoriten erhalten.",
     "This activity has no GPS trace.": "Diese Aktivität enthält keine GPS-Spur.",
+    "This address is not a copy of this link in the Wayback Machine.": "Diese Adresse ist keine Kopie dieses Links in der Wayback Machine.",
     "This book cover is the property of its editor and/or author": "Dieses Buchcover ist Eigentum des Herausgebers und / oder des Autors",
     "This browser cannot use the camera.": "Dieser Browser kann die Kamera nicht verwenden.",
     "This content is licensed under Creative Commons BY-NC-ND 3.0": "Dieser Inhalt unterliegt der Lizenz Creative Commons BY-NC-ND 3.0",
@@ -1999,6 +2032,7 @@
     "Types of belay and protection used, verifications between climbers, snowpack stability tests, testing of avalanche transceivers, etc.": "Absicherungsmodus, gegenseitige Überprüfungen zwischen den Kletterern, Schneeprofile, Überprüfung der LVS-Geräte usw.",
     "Unblock account": "Konto entsperren",
     "Undo": "Rückgängig machen",
+    "Undo the decision": "Entscheidung rückgängig machen",
     "Undo the merge": "Vereinigung rückgängig machen",
     "Undo the review": "Überprüfung rückgängig machen",
     "Undo this merge": "Diese Vereinigung rückgängig machen",
@@ -2022,6 +2056,7 @@
     "Use current location": "Aktuellen Standort verwenden",
     "Use the new address": "Neue Adresse verwenden",
     "Use these areas by default": "Diese Bereiche als Standard verwenden",
+    "Use this copy": "Diese Kopie verwenden",
     "Use this track": "Diese Spur verwenden",
     "Use track": "Strecke benutzen",
     "Useful links": "Hilfreiche Links",
@@ -2215,6 +2250,7 @@
       "und %{n} weitere"
     ],
     "anonymous": "anonymer Beitrag",
+    "archive %{year}": "Archiv %{year}",
     "area": "Gebiet",
     "area_type": "Gebietsart",
     "areas": "Gebiete",
@@ -2348,6 +2384,7 @@
     "cave": {
       "waypoint_types": "Höhle"
     },
+    "change": "ändern",
     "children_proof": "Kinderfreundlich",
     "cleared": {
       "access_conditions": "schneegeräumt"
@@ -2898,6 +2935,7 @@
     "open": {
       "lift_status": "geöffnet"
     },
+    "open a copy, check it, then paste its address:": "öffnen Sie eine Kopie, prüfen Sie sie und fügen Sie dann ihre Adresse ein:",
     "open_guarded": {
       "hut_status": "geöffnet/bewartet"
     },
@@ -2943,6 +2981,7 @@
     "pass": {
       "waypoint_types": "Hochpass"
     },
+    "paste a copy found there": "eine dort gefundene Kopie einfügen",
     "pedestrian access": {
       "$$noContext": "Zustieg",
       "hut": "Zustieg"
@@ -3118,6 +3157,7 @@
     "scree": {
       "ground_types": "Geröll"
     },
+    "search the calendar of the Wayback Machine": "im Kalender der Wayback Machine suchen",
     "seasonal": {
       "parking_fee_types": "saisonal"
     },
@@ -3271,8 +3311,12 @@
     "test environment, on a copy of the production data": "Testumgebung mit einer Kopie der Produktivdaten",
     "text to display": "anzuzeigender Text",
     "the + button adds an outing, a route, a waypoint…": "die Schaltfläche + fügt einen Tourenbericht, eine Route, einen Wegpunkt … hinzu",
+    "the calendar of the Wayback Machine": "der Kalender der Wayback Machine",
     "the closed account": "das geschlossene Benutzerkonto",
     "the document does not exist any more": "das Dokument existiert nicht mehr",
+    "the first copy after the page was last seen working (%{date}): none before": "die erste Kopie, nachdem die Seite zuletzt funktionierte (%{date}): keine davor",
+    "the first good copy after the link was added, as far as known": "die erste brauchbare Kopie, nachdem der Link hinzugefügt wurde, soweit bekannt",
+    "the last copy before the page was last seen working (%{date})": "die letzte Kopie, bevor die Seite zuletzt funktionierte (%{date})",
     "the magnifying glass searches a route, a waypoint, an article…": "die Lupe sucht eine Route, einen Wegpunkt, einen Artikel …",
     "the person icon opens Me: your account, your outings, the settings and the help. Not logged in yet? You log in from there.": "das Personensymbol öffnet „Ich“: Ihr Konto, Ihre Tourenberichte, die Einstellungen und die Hilfe. Noch nicht angemeldet? Dort melden Sie sich an.",
     "the removal script": "das Löschskript",
