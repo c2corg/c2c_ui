@@ -33,7 +33,7 @@
     "@fortawesome/free-solid-svg-icons": "7.3.1",
     "@photostructure/tz-lookup": "^11.8.0",
     "@turf/boolean-intersects": "7.4.0",
-    "@turf/buffer": "7.4.0",
+    "@turf/buffer": "7.5.1",
     "@turf/difference": "7.4.0",
     "@turf/helpers": "7.4.0",
     "@turf/intersect": "7.4.0",
