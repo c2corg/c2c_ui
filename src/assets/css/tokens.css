@@ -19,6 +19,8 @@
   --c2c-color-text: #4a4a4a;
   --c2c-body-background-color: #fbfaf6;
   --c2c-hover-background: hsl(0, 0%, 95%);
+  /* the same, tinted blue: the link goes to another site */
+  --c2c-hover-background-external: hsl(207, 60%, 94%);
   --c2c-input-placeholder-color: rgb(160, 160, 160);
 
   /* greys */

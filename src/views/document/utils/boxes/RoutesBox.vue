@@ -38,7 +38,12 @@
     <!-- the partner routes that match none of the routes above -->
     <div v-if="shownOtherRoutes.length" class="other-sites" data-test="other-sites-routes">
       <p class="other-sites-title has-text-grey">{{ $gettext('Other sites') }}</p>
-      <partner-route-line v-for="partner of shownOtherRoutes" :key="partner.id" :route="partner" show-match />
+      <partner-route-line
+        v-for="partner of shownOtherRoutes"
+        :key="partner.id"
+        :route="partner"
+        :show-match="matching"
+      />
       <button
         v-if="partnerRoutesBySite.others.length > OTHER_SITES_ROWS"
         type="button"
@@ -72,6 +77,7 @@ import { computed, ref, toRef } from 'vue';
 import { useRoute } from 'vue-router';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import config from '@/js/config';
 import { documentProperty } from '@/js/properties';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import PartnerRouteBadge from '@/views/portals/metaskirando/PartnerRouteBadge.vue';
@@ -142,11 +148,11 @@ const { routes: partnerRoutes } = useOtherSites(
   () => $language?.current,
   () => ({ routes: props.document.type === 'w' })
 );
+// the matches of the API are shown where the backend menu is (not on production): the partner routes are all listed
+// under the routes there, as no match is known
+const matching = config.isBackendSelectable;
 const partnerRoutesBySite = computed(() =>
-  routesBySite(
-    partnerRoutes.value,
-    source.value.map((route) => route.document_id!)
-  )
+  routesBySite(partnerRoutes.value, matching ? source.value.map((route) => route.document_id!) : [])
 );
 const partnerRoutesOf = (route: C2cDocument) => partnerRoutesBySite.value.matched.get(route.document_id!) ?? [];
 

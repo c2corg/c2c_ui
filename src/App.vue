@@ -460,6 +460,7 @@ html[data-theme='dark'] {
   --c2c-grey-lightest: var(--app-dark-border-light);
   --c2c-grey-lighter: var(--app-dark-border);
   --c2c-hover-background: var(--app-dark-surface-hover);
+  --c2c-hover-background-external: #2b3846;
   --c2c-input-placeholder-color: #7a7a7a;
   --c2c-primary-light: #1e3a5f;
   --c2c-card-border: 1px solid var(--app-dark-border-light);

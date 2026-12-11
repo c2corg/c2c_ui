@@ -1,38 +1,39 @@
 <template>
-  <!-- a route of another site, as a line of the boxes of the documents: the title, then what a c2c route line shows, the site at the end -->
-  <div class="partner-route-line" data-test="partner-route">
+  <!-- a route of another site, as a line of the boxes of the documents: the title, then what a c2c route line shows,
+       the site and the arrow of a page on another site at the end (PrettyPartnerOutingLink): all of it is the link -->
+  <div data-test="partner-route">
     <component
       :is="route.url ? 'a' : 'span'"
       v-bind="linkProps"
-      class="partner-route-title has-hover-background"
-      data-test="partner-route-title"
+      class="partner-route-line has-hover-background"
+      :class="{ 'is-external': route.url }"
     >
-      {{ title }}
-      <fa-icon v-if="route.url" icon="external-link-alt" class="external-icon" />
+      <span data-test="partner-route-title">{{ title }}</span>
+      <activities :activities="route.activities" class="is-size-4 has-text-secondary icon-activities" />
+      <!-- as PrettyRoute: the comma follows the height, with no space before it -->
+      <span v-if="route.height_diff_up" class="has-text-normal is-nowrap" :title="$gettext('height_diff_up')"
+        >+{{ route.height_diff_up }}&#8202;m,</span
+      >
+      <span
+        v-if="route.orientations?.length && route.orientations.length < 3"
+        :title="$gettext('orientations')"
+        class="has-text-normal"
+      >
+        {{ route.orientations.join(', ') }},
+      </span>
+      <span v-if="skiRating" :title="$gettext('ski_rating')" class="has-text-normal" data-test="partner-route-rating">
+        {{ skiRating }}
+      </span>
+      <source-badge :source="route.source" :title="route.credit.site" :site-name="route.credit.site" />
+      <fa-icon v-if="route.url" icon="external-link-alt" class="external-icon" data-test="external" />
     </component>
-    <activities :activities="route.activities" class="is-size-4 has-text-secondary icon-activities" />
-    <!-- as PrettyRoute: the comma follows the height, with no space before it -->
-    <span v-if="route.height_diff_up" class="has-text-normal is-nowrap" :title="$gettext('height_diff_up')"
-      >+{{ route.height_diff_up }}&#8202;m,</span
-    >
-    <span
-      v-if="route.orientations?.length && route.orientations.length < 3"
-      :title="$gettext('orientations')"
-      class="has-text-normal"
-    >
-      {{ route.orientations.join(', ') }},
-    </span>
-    <span v-if="skiRating" :title="$gettext('ski_rating')" class="has-text-normal" data-test="partner-route-rating">
-      {{ skiRating }}
-    </span>
     <!-- the route of c2c it is, when the box does not list it -->
-    <span v-if="showMatch && route.match" class="has-text-normal" data-test="partner-route-match">
-      &hairsp;&rarr;&hairsp;
+    <div v-if="showMatch && route.match" class="partner-route-match has-text-normal" data-test="partner-route-match">
+      &rarr;
       <router-link :to="{ name: 'route', params: { id: route.match.document_id } }">
         {{ route.match.title ?? route.match.document_id }}
       </router-link>
-    </span>
-    <source-badge :source="route.source" :title="route.credit.site" :site-name="route.credit.site" />
+    </div>
   </div>
 </template>
 
@@ -78,6 +79,12 @@ const linkProps = computed(() =>
 
 <style scoped>
 .partner-route-line {
+  display: block;
+  line-height: 1.4rem;
+}
+
+.partner-route-match {
+  padding-left: 1.5em;
   line-height: 1.4rem;
 }
 

@@ -4,6 +4,7 @@
     :is="isC2c ? 'router-link' : isPartner ? 'a' : 'span'"
     v-bind="linkProps"
     class="pretty-partner-outing-link has-hover-background"
+    :class="{ 'is-external': isPartner }"
     data-test="partner-outing"
   >
     <span class="has-text-normal">
