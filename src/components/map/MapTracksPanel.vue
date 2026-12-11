@@ -550,7 +550,7 @@ defineExpose({ importFiles });
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: var(--c2c-white);
+  background: var(--app-surface);
   color: var(--c2c-text);
   font-size: 0.9rem;
 }
