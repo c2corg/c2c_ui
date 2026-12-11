@@ -295,29 +295,39 @@ describe('RecentOutingsBox, the partner outings', () => {
       expect(otherSites(wrapper).findAll('[data-test="partner-outing"]')).toHaveLength(1);
     });
 
-    it('lists the partner routes matching a route, from one request', async () => {
-      getRoutes.mockResolvedValue({
-        total: 2,
-        items: [
-          partnerRoute({ height_diff_up: 900, ski_rating_min: '2.3', ski_rating_max: '3.1' }),
-          partnerRoute({ id: 'gulliver:5', title: null, source: 'gulliver' }),
-        ],
-      });
+    it('lists the partner outings following the partner routes that match a route, from its main waypoint', async () => {
+      getRoutes.mockResolvedValue({ total: 1, items: [partnerRoute()] });
+      mockOutings(
+        [],
+        [
+          linkedOuting({ id: 'skitour:1', title: 'On the route' }),
+          linkedOuting({
+            id: 'skitour:2',
+            title: 'On another route',
+            routes: [{ id: 'skitour:99', source: 'skitour', url: null, title: 'Other' }],
+          }),
+          linkedOuting({ id: 'skitour:3', title: 'No route', routes: [] }),
+        ]
+      );
       const wrapper = await mountBox(route);
 
       expect(getRoutes).toHaveBeenCalledTimes(1);
       expect(getRoutes.mock.calls[0][0]).toMatchObject({ r: 46393, pl: 'en' });
-      // its outings are those of the matched route, which the API does not list by route: not asked
+      // the API has no route filter on the outings: those of the summit of the partner route, then filtered here
+      expect(linkedCalls()).toHaveLength(1);
+      expect(linkedCalls()[0]).toMatchObject({ w: 37371, pl: 'en' });
+      const lines = otherSites(wrapper).findAll('[data-test="partner-outing"]');
+      expect(lines).toHaveLength(1);
+      expect(lines[0].text()).toContain('On the route');
+      // with the date, as every outing line
+      expect(lines[0].text()).toContain('2026-02-14');
+    });
+
+    it('asks no outings for a route without partner route', async () => {
+      const wrapper = await mountBox(route);
+      expect(getRoutes).toHaveBeenCalledTimes(1);
       expect(linkedCalls()).toHaveLength(0);
-      const lines = otherSites(wrapper).findAll('[data-test="partner-route"]');
-      expect(lines).toHaveLength(2);
-      expect(lines[0].text()).toContain('Versant Sud');
-      expect(lines[0].text()).toContain('+900\u200am,');
-      expect(lines[0].text()).toContain('2.3–3.1');
-      expect(lines[0].text()).not.toContain('outing');
-      expect(lines[0].find('a').attributes('href')).toBe('https://skitour.fr/topos/11');
-      // no title: the site names it
-      expect(lines[1].text()).toContain('Route on Skitour');
+      expect(otherSites(wrapper).exists()).toBe(false);
     });
   });
 });

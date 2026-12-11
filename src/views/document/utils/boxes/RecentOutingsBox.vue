@@ -3,11 +3,7 @@
     class="box no-print"
     v-if="
       !isDraftView &&
-      (showAddOutingButton ||
-        outings.length !== 0 ||
-        partnerOutings.length !== 0 ||
-        otherOutings.length !== 0 ||
-        otherRoutes.length !== 0)
+      (showAddOutingButton || outings.length !== 0 || partnerOutings.length !== 0 || otherOutings.length !== 0)
     "
   >
     <div class="title is-2">
@@ -19,13 +15,12 @@
       <pretty-outing-link :outing="outing" />
     </div>
 
-    <!-- the partner outings linked to the waypoint, and the partner routes of the route: the other sites -->
-    <div v-if="otherOutings.length || otherRoutes.length" class="other-sites" data-test="other-sites">
+    <!-- the partner outings linked to the waypoint, or of the partner routes matching the route: the other sites -->
+    <div v-if="otherOutings.length" class="other-sites" data-test="other-sites">
       <p class="other-sites-title has-text-grey">{{ $gettext('Other sites') }}</p>
       <div v-for="outing of shownOutings" :key="outing.id">
         <pretty-partner-outing-link :outing="outing" />
       </div>
-      <partner-route-line v-for="route of otherRoutes" :key="route.id" :route="route" />
       <button
         v-if="otherOutings.length > OTHER_SITES_ROWS"
         type="button"
@@ -77,7 +72,6 @@ import { useGlobalProperties } from '@/js/composables/global-properties';
 import { useViewMode } from '@/js/composables/view-mode';
 import { documentProperty, useDocumentType } from '@/js/properties';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
-import PartnerRouteLine from '@/views/portals/metaskirando/PartnerRouteLine.vue';
 import PrettyPartnerOutingLink from '@/views/portals/metaskirando/PrettyPartnerOutingLink.vue';
 import { OTHER_SITES_ROWS, outingIds } from '@/views/portals/metaskirando/other-sites';
 import { useClosePartnerOutings } from '@/views/portals/metaskirando/use-close-partner-outings';
@@ -105,13 +99,12 @@ const associations = computed(
   () => props.document.associations as { outings?: C2cDocument[]; recent_outings?: Page; all_routes?: Page }
 );
 
-// the other sites: the partner outings linked to a waypoint, the partner routes matching a route
-const { outings: otherOutings, routes: otherRoutes } = useOtherSites(
+// the other sites: the partner outings linked to a waypoint, or following the partner routes matching a route
+const { outings: otherOutings } = useOtherSites(
   toRef(props, 'document'),
   () => $language?.current,
   () => ({
     outings: true,
-    routes: props.document.type === 'r',
   })
 );
 const showAllOutings = ref(false);

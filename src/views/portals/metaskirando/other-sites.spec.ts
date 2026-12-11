@@ -4,7 +4,9 @@ import { c2cOuting, linkedOuting, partnerRoute } from './fixtures';
 import {
   apiLang,
   isBadRequest,
+  mainWaypoint,
   otherSiteOutings,
+  routeOutings,
   otherSitesDate,
   outingsQuery,
   PARTNER_SOURCES,
@@ -97,5 +99,31 @@ describe('routesBySite', () => {
     expect([...matched.keys()]).toEqual([46393]);
     expect(matched.get(46393)).toEqual([matching, twin]);
     expect(others).toEqual([noMatch, elsewhere]);
+  });
+});
+
+describe('mainWaypoint, routeOutings', () => {
+  it('asks the waypoint most outings of the partner routes pass by, none when they have none', () => {
+    const routes = [
+      partnerRoute({
+        waypoints: [
+          { document_id: 1, title: null, role: 'summit', outing_count: 2 },
+          { document_id: 2, title: null, role: 'start', outing_count: 5 },
+        ],
+      }),
+      partnerRoute({ id: 'skitour:12', waypoints: [{ document_id: 1, title: null, role: 'summit', outing_count: 4 }] }),
+    ];
+    expect(mainWaypoint(routes)).toBe(1);
+    expect(mainWaypoint([partnerRoute({ waypoints: [] })])).toBeNull();
+    expect(mainWaypoint([])).toBeNull();
+  });
+
+  it('keeps the outings that follow one of the routes', () => {
+    const items = [
+      linkedOuting({ id: 'skitour:1' }),
+      linkedOuting({ id: 'skitour:2', routes: [{ id: 'skitour:99', source: 'skitour', url: null, title: null }] }),
+      linkedOuting({ id: 'skitour:3', routes: undefined }),
+    ];
+    expect(routeOutings(items, [partnerRoute()]).map(({ id }) => id)).toEqual(['skitour:1']);
   });
 });

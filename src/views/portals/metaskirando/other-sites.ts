@@ -112,3 +112,29 @@ export function routesBySite(routes: PartnerRoute[], shown: number[]): RoutesByS
   }
   return result;
 }
+
+/**
+ * The c2c waypoint to ask the outings of some partner routes to: the one most of their outings pass by (the API has no
+ * route filter on the outings, only the waypoint one), null when they have none.
+ */
+export function mainWaypoint(routes: PartnerRoute[]): number | null {
+  const counts = new Map<number, number>();
+  for (const route of routes) {
+    for (const { document_id, outing_count } of route.waypoints ?? []) {
+      counts.set(document_id, (counts.get(document_id) ?? 0) + outing_count);
+    }
+  }
+  let best: number | null = null;
+  for (const [id, count] of counts) {
+    if (best === null || count > counts.get(best)!) {
+      best = id;
+    }
+  }
+  return best;
+}
+
+/** The outings that follow one of the partner routes, from those of a waypoint */
+export const routeOutings = (items: PartnerOuting[], routes: PartnerRoute[]): PartnerOuting[] => {
+  const ids = new Set(routes.map((route) => route.id));
+  return items.filter((outing) => outing.routes?.some((route) => ids.has(route.id)));
+};
