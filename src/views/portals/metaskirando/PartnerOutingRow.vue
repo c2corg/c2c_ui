@@ -78,6 +78,7 @@
 import { computed, type PropType, ref } from 'vue';
 
 import SourceBadge from './SourceBadge.vue';
+import { skiRatingRange } from './other-sites';
 import { outingConditions } from './outing-conditions';
 import { isApproximate } from './partner-outings-map';
 
@@ -141,11 +142,7 @@ const rating = computed(() => {
   if (rating.raw) {
     return rating.raw;
   }
-  const { ski_rating_min: min, ski_rating_max: max } = rating;
-  if (min && max && min !== max) {
-    return `${min}–${max}`;
-  }
-  return min ?? max ?? null;
+  return skiRatingRange(rating.ski_rating_min, rating.ski_rating_max);
 });
 
 // the first mountain range, else the first area

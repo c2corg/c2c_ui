@@ -1,5 +1,5 @@
 <template>
-  <!-- a route of another site, as a line of the boxes of the documents: the title, the site, the outings of the window -->
+  <!-- a route of another site, as a line of the boxes of the documents: the title, then what a c2c route line shows, the site at the end -->
   <div class="partner-route-line" data-test="partner-route">
     <component
       :is="route.url ? 'a' : 'span'"
@@ -10,13 +10,20 @@
       {{ title }}
       <fa-icon v-if="route.url" icon="external-link-alt" class="external-icon" />
     </component>
-    <source-badge :source="route.source" :title="route.credit.site" :site-name="route.credit.site" />
-    <span class="has-text-normal has-text-grey" :title="$gettext('The outings of the last year')">
-      <activities :activities="route.activities" class="is-size-4 has-text-secondary icon-activities" />
-      &hairsp;&bull;&hairsp;
-      {{ $ngettext('%{n} outing', '%{n} outings', route.outing_count) }}
-      &hairsp;&bull;&hairsp;
-      {{ route.last_outing_date }}
+    <activities :activities="route.activities" class="is-size-4 has-text-secondary icon-activities" />
+    <!-- as PrettyRoute: the comma follows the height, with no space before it -->
+    <span v-if="route.height_diff_up" class="has-text-normal is-nowrap" :title="$gettext('height_diff_up')"
+      >+{{ route.height_diff_up }}&#8202;m,</span
+    >
+    <span
+      v-if="route.orientations?.length && route.orientations.length < 3"
+      :title="$gettext('orientations')"
+      class="has-text-normal"
+    >
+      {{ route.orientations.join(', ') }},
+    </span>
+    <span v-if="skiRating" :title="$gettext('ski_rating')" class="has-text-normal" data-test="partner-route-rating">
+      {{ skiRating }}
     </span>
     <!-- the route of c2c it is, when the box does not list it -->
     <span v-if="showMatch && route.match" class="has-text-normal" data-test="partner-route-match">
@@ -25,6 +32,7 @@
         {{ route.match.title ?? route.match.document_id }}
       </router-link>
     </span>
+    <source-badge :source="route.source" :title="route.credit.site" :site-name="route.credit.site" />
   </div>
 </template>
 
@@ -32,6 +40,7 @@
 import { computed, type PropType } from 'vue';
 
 import SourceBadge from './SourceBadge.vue';
+import { skiRatingRange } from './other-sites';
 
 import type { PartnerRoute } from '@/js/apis/partner-outings-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
@@ -52,6 +61,8 @@ const { $gettext } = useGlobalProperties();
 
 // the API gives no title to a route its site names nothing
 const title = computed(() => props.route.title || $gettext('Route on %{site}', { site: props.route.credit.site }));
+
+const skiRating = computed(() => skiRatingRange(props.route.ski_rating_min, props.route.ski_rating_max));
 
 const linkProps = computed(() =>
   props.route.url
@@ -77,6 +88,10 @@ const linkProps = computed(() =>
   padding: 0 0.5em;
   font-size: 0.7rem;
   vertical-align: text-bottom;
+}
+
+.icon-activities {
+  line-height: 1;
 }
 
 .external-icon {

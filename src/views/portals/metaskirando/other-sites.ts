@@ -21,9 +21,6 @@ const ROUTES_LIMIT = 100;
 // the waypoint, which the box lists already. The API answers 400 to a name it does not know, hence `isBadRequest`.
 export const PARTNER_SOURCES = Object.keys(SOURCE_COLORS).filter((source) => source !== 'c2c');
 
-// the roles of a waypoint in an outing, the best first
-export const ROLES = ['summit', 'start', 'end', 'hut'];
-
 // the languages of the API (`pl`): it answers 400 to the others, such as the Hungarian of the UI, and calls zh_CN 'zh'
 const API_LANGS = ['fr', 'it', 'de', 'en', 'es', 'ca', 'eu', 'sl', 'zh'];
 
@@ -79,10 +76,12 @@ export function otherSiteOutings(items: PartnerOuting[]): PartnerOuting[] {
   });
 }
 
-/** The part the waypoint plays in the outing: the best of its roles when it passes by it more than once, if known */
-export function roleOf(outing: PartnerOuting, waypoint: number | undefined): string | null {
-  const roles = (outing.waypoints ?? []).filter((link) => link.document_id === waypoint).map((link) => link.role);
-  return ROLES.find((role) => roles.includes(role)) ?? null;
+/** The c2c ski rating of a partner outing or route: "2.3", or "2.3–3.1" when the lowest and the highest differ */
+export function skiRatingRange(min: string | null | undefined, max: string | null | undefined): string | null {
+  if (min && max && min !== max) {
+    return `${min}–${max}`;
+  }
+  return min || max || null;
 }
 
 /** The ids of a list of outings */

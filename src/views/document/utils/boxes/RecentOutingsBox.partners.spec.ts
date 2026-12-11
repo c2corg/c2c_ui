@@ -86,6 +86,7 @@ const mountBox = async (document: object = waypoint()) => {
         PrettyOutingLink: { props: ['outing'], template: '<div class="c2c-outing">{{ outing.document_id }}</div>' },
         AddLink: { template: '<a class="add-link"><slot /></a>' },
         Activities: true,
+        MarkerGpsTrace: true,
         FaIcon: true,
       },
     },
@@ -202,22 +203,13 @@ describe('RecentOutingsBox, the partner outings', () => {
   describe('the other sites', () => {
     const otherSites = (wrapper: Awaited<ReturnType<typeof mountBox>>) => wrapper.find('[data-test="other-sites"]');
 
-    it('lists the partner outings linked to a waypoint, with their role, between the c2c ones and those close by', async () => {
+    it('lists the partner outings linked to a waypoint, between the c2c ones and those close by', async () => {
       mockOutings(
         [located('gulliver:1', north(5)), located('Only close', north(100))],
         [
           linkedOuting({ id: 'gulliver:1', title: 'Linked and close' }),
-          linkedOuting({
-            id: 'skitour:2',
-            title: 'At the start',
-            waypoints: [{ document_id: 37371, role: 'start', position: 0 }],
-          }),
-          // linked to another waypoint: no role of this one
-          linkedOuting({
-            id: 'skitour:3',
-            title: 'Elsewhere',
-            waypoints: [{ document_id: 5, role: 'hut', position: 0 }],
-          }),
+          linkedOuting({ id: 'skitour:2', title: 'At the start' }),
+          linkedOuting({ id: 'skitour:3', title: 'Elsewhere' }),
           // the c2c outings of the routes of the waypoint are in the c2c list above
           c2cOuting({ id: 'c2c:9', document_id: 9 }),
           linkedOuting({ id: 'gulliver:1', title: 'Twice in the answer' }),
@@ -239,9 +231,6 @@ describe('RecentOutingsBox, the partner outings', () => {
         expect.stringContaining('At the start'),
         expect.stringContaining('Elsewhere'),
       ]);
-      expect(
-        lines.map((line) => line.find('[data-test="role"]').exists() && line.find('[data-test="role"]').text())
-      ).toEqual(['summit', 'start', false]);
       expect(otherSites(wrapper).find('.other-sites-title').text()).toBe('Other sites');
 
       // each outing once: the close ones leave out those of the section
@@ -309,7 +298,10 @@ describe('RecentOutingsBox, the partner outings', () => {
     it('lists the partner routes matching a route, from one request', async () => {
       getRoutes.mockResolvedValue({
         total: 2,
-        items: [partnerRoute(), partnerRoute({ id: 'gulliver:5', title: null, source: 'gulliver' })],
+        items: [
+          partnerRoute({ height_diff_up: 900, ski_rating_min: '2.3', ski_rating_max: '3.1' }),
+          partnerRoute({ id: 'gulliver:5', title: null, source: 'gulliver' }),
+        ],
       });
       const wrapper = await mountBox(route);
 
@@ -320,7 +312,9 @@ describe('RecentOutingsBox, the partner outings', () => {
       const lines = otherSites(wrapper).findAll('[data-test="partner-route"]');
       expect(lines).toHaveLength(2);
       expect(lines[0].text()).toContain('Versant Sud');
-      expect(lines[0].text()).toContain('4 outings');
+      expect(lines[0].text()).toContain('+900\u200am,');
+      expect(lines[0].text()).toContain('2.3–3.1');
+      expect(lines[0].text()).not.toContain('outing');
       expect(lines[0].find('a').attributes('href')).toBe('https://skitour.fr/topos/11');
       // no title: the site names it
       expect(lines[1].text()).toContain('Route on Skitour');

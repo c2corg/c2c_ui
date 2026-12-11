@@ -99,6 +99,12 @@ export type PartnerRoute = {
   first_outing_date: string;
   last_outing_date: string;
   activities: string[];
+  elevation_max: number | null;
+  height_diff_up: number | null;
+  orientations: string[];
+  // the c2c ski ratings of the route ("2.3"), a range when they differ
+  ski_rating_min: string | null;
+  ski_rating_max: string | null;
   // the c2c waypoints of the outings, the summits first
   waypoints: { document_id: number; title: string | null; role: string; outing_count: number }[];
   credit: { site: string; site_url: string };

@@ -23,7 +23,7 @@
     <div v-if="otherOutings.length || otherRoutes.length" class="other-sites" data-test="other-sites">
       <p class="other-sites-title has-text-grey">{{ $gettext('Other sites') }}</p>
       <div v-for="outing of shownOutings" :key="outing.id">
-        <pretty-partner-outing-link :outing="outing" :role="roleOf(outing, document.document_id)" />
+        <pretty-partner-outing-link :outing="outing" />
       </div>
       <partner-route-line v-for="route of otherRoutes" :key="route.id" :route="route" />
       <button
@@ -79,7 +79,7 @@ import { documentProperty, useDocumentType } from '@/js/properties';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import PartnerRouteLine from '@/views/portals/metaskirando/PartnerRouteLine.vue';
 import PrettyPartnerOutingLink from '@/views/portals/metaskirando/PrettyPartnerOutingLink.vue';
-import { OTHER_SITES_ROWS, outingIds, roleOf } from '@/views/portals/metaskirando/other-sites';
+import { OTHER_SITES_ROWS, outingIds } from '@/views/portals/metaskirando/other-sites';
 import { useClosePartnerOutings } from '@/views/portals/metaskirando/use-close-partner-outings';
 import { useOtherSites } from '@/views/portals/metaskirando/use-other-sites';
 

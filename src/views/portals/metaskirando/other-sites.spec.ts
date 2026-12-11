@@ -8,9 +8,9 @@ import {
   otherSitesDate,
   outingsQuery,
   PARTNER_SOURCES,
-  roleOf,
   routesBySite,
   routesQuery,
+  skiRatingRange,
 } from './other-sites';
 
 const NOW = new Date('2026-12-11T13:00:00Z');
@@ -72,21 +72,13 @@ describe('otherSiteOutings', () => {
   });
 });
 
-describe('roleOf', () => {
-  it('is the best role of the waypoint, none when the outing does not pass by it or the role is unknown', () => {
-    const outing = linkedOuting({
-      waypoints: [
-        { document_id: 1, role: 'end', position: 0 },
-        { document_id: 1, role: 'start', position: 0 },
-        { document_id: 2, role: 'summit', position: 0 },
-        { document_id: 3, role: 'whatever', position: 0 },
-      ],
-    });
-    expect(roleOf(outing, 1)).toBe('start');
-    expect(roleOf(outing, 2)).toBe('summit');
-    expect(roleOf(outing, 3)).toBeNull();
-    expect(roleOf(outing, 4)).toBeNull();
-    expect(roleOf(linkedOuting({ waypoints: undefined }), 1)).toBeNull();
+describe('skiRatingRange', () => {
+  it('is one c2c ski rating, or the range when they differ, none without', () => {
+    expect(skiRatingRange('2.3', '2.3')).toBe('2.3');
+    expect(skiRatingRange('2.3', '3.1')).toBe('2.3–3.1');
+    expect(skiRatingRange('2.3', null)).toBe('2.3');
+    expect(skiRatingRange(null, '3.1')).toBe('3.1');
+    expect(skiRatingRange(null, null)).toBeNull();
   });
 });
 
