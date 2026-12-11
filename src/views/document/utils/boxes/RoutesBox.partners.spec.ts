@@ -133,15 +133,15 @@ describe('RoutesBox, the other sites', () => {
     expect(others().find('[data-test="other-sites-more"]').text()).toBe('Show fewer');
   });
 
-  it('lists all the partner routes under the routes, without matches, where the backend menu is not shown (prod)', async () => {
+  it('hides the badges where the backend menu is not shown (prod), the unmatched routes stay under the routes', async () => {
     config.isBackendSelectable = false;
     getRoutes.mockResolvedValue({ total: 2, items: [partnerRoute(), partnerRoute({ id: 'skitour:12', match: null })] });
     const wrapper = await mountBox();
     config.isBackendSelectable = true;
 
+    expect(getRoutes).toHaveBeenCalledTimes(1);
     expect(wrapper.find('[data-test="partner-route-badge"]').exists()).toBe(false);
-    expect(wrapper.findAll('[data-test="other-sites-routes"] [data-test="partner-route"]')).toHaveLength(2);
-    expect(wrapper.find('[data-test="partner-route-match"]').exists()).toBe(false);
+    expect(wrapper.findAll('[data-test="other-sites-routes"] [data-test="partner-route"]')).toHaveLength(1);
   });
 
   it('is the box of before without partner routes, or when the API fails', async () => {
