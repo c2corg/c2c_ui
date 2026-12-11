@@ -346,8 +346,7 @@
           :title="filterDocumentsWithMap ? $gettext('Map filter on') : $gettext('Map filter off')"
         >
           <!-- the map was moved while the results were not filtered by it: a click on the switch syncs them -->
-          <span v-if="callToAction">{{ $gettext('Sync the results with the map') }}</span>
-          <span v-else v-translate>Filter on map extent</span>
+          <span v-translate>Filter on map extent</span>
         </label>
       </div>
     </teleport>
@@ -4803,7 +4802,7 @@ button.ol-control-layer-switcher-close {
 /* the map moved while its filter was off: the switch asks for a click, in a bigger text on a plain card */
 .ol-control-use-map-as-filter.ol-control-use-map-as-filter--call {
   padding: 0.3em 0.7em 0.3em 0.4em;
-  border: 2px solid rgba(0, 60, 136, 0.8);
+  border: 2px solid #f93;
   border-radius: 6px;
   background: #fff;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
@@ -4816,23 +4815,27 @@ button.ol-control-layer-switcher-close {
     min-width: 0;
     font-size: 1rem;
     font-weight: 700;
-    color: rgb(0, 60, 136);
+    color: #b85c00;
     white-space: nowrap;
+  }
+
+  .is-info:checked + label::before {
+    background-color: #f93;
   }
 }
 
-/* the dark theme: the card and the control are dark, the text light (the blue of the light theme is unreadable there) */
+/* the dark theme: the card and the control are dark, the text a light orange (the dark one of the light theme is too dim) */
 html[data-theme='dark'] .ol-control-use-map-as-filter {
   background: rgba(34, 34, 34, 0.85);
 }
 
 html[data-theme='dark'] .ol-control-use-map-as-filter.ol-control-use-map-as-filter--call {
-  border-color: rgba(156, 195, 240, 0.8);
+  border-color: #f93;
   background: rgb(34, 34, 34);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
 
   label {
-    color: rgb(156, 195, 240);
+    color: #ffb366;
   }
 }
 

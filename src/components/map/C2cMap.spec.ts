@@ -1270,12 +1270,11 @@ describe('C2cMap', () => {
       map.extent = [6, 45, 7, 46];
       map.fire('moveend');
       await flushPromises();
-      expect(label()).toContain('Sync the results with the map');
+      expect(label()).toContain('Filter on map extent');
       // no size is known here (the observer reports none): the call is the small switch, the card needs a wide map
 
       await wrapper.find('#filter-documents-with-map').setValue(true);
       await flushPromises();
-      expect(label()).not.toContain('Sync the results with the map');
       expect(queryOf(wrapper).bbox).toEqual(expect.any(String));
       wrapper.unmount();
     });
@@ -1311,12 +1310,12 @@ describe('C2cMap', () => {
         };
 
         await sync(NARROW_MAP_WIDTH);
-        expect(label()).toContain('Sync the results with the map');
+        expect(label()).toContain('Filter on map extent');
         expect(call()).toBe(false);
         expect(wrapper.classes()).not.toContain('c2c-map--sync-call');
 
         await sync(WIDE_MAP_WIDTH);
-        expect(label()).toContain('Sync the results with the map');
+        expect(label()).toContain('Filter on map extent');
         expect(call()).toBe(true);
         expect(wrapper.classes()).toContain('c2c-map--sync-call');
         wrapper.unmount();
