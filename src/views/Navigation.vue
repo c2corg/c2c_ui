@@ -23,7 +23,7 @@
           ref="searchInput"
           class="navigation-item search-input"
           :class="{ 'is-hidden-mobile': hideSearchInput }"
-          :document-type="['waypoint', 'route', 'article', 'book']"
+          :document-type="['waypoint', 'route', 'article', 'book', 'area']"
           propose-creation
           link-options
           show-more-results-link
