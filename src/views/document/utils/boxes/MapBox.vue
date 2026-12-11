@@ -261,11 +261,19 @@ onBeforeUnmount(() => {
   margin-bottom: 1rem;
   background: beige;
 
-  /* about 3:2, with the width of the map column (its container, helpers.css: #5450); no aspect-ratio, whose
-     min/max-height Safari does not pass on to the map (blank band under it, or the map over the elevation profile) */
+  /* about 3:2 with the width of the map column: the padding, whose percentage is that of the width of the box, where the
+     map (absolute, filling it) is sized; not a height, which a percentage of the width is not (and no container, which a
+     pinned map, fixed in the page, would be held by: helpers.css, #5450). No aspect-ratio, whose min/max-height Safari
+     does not pass on to the map (blank band under it, or the map over the elevation profile) */
   &.fill-parent {
-    height: 275px;
-    height: clamp(275px, 62cqi, 50vh);
+    height: auto;
+    padding-top: 275px;
+    padding-top: clamp(275px, 62%, 50vh);
+
+    > * {
+      position: absolute;
+      inset: 0;
+    }
   }
 }
 
@@ -280,7 +288,7 @@ onBeforeUnmount(() => {
 
   .map-container.fill-parent {
     margin-top: 0.5rem;
-    height: clamp(275px, 80vw, 60vh);
+    padding-top: clamp(275px, 80vw, 60vh);
   }
 }
 
@@ -333,6 +341,7 @@ html[data-shell='desktop'] {
   height: 100%;
   max-height: 100%;
   margin: 0;
+  padding-top: 0;
 
   &.with-elevation-profile {
     height: 70%;

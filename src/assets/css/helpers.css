@@ -128,26 +128,43 @@
 }
 
 /*
- * Document pages with a map (#5450): the map column (is-3) and the content (is-9) share what is left beyond 500px of
- * content, 3 parts to 2 for the map, and the map column never gets under 30%. Climbing and ice climbing
- * (is-small-map): as many parts as the content, 25% at least. Phones stack the columns, print keeps 25 / 75.
+ * Document pages with a map (#5450): the map column (document-side) and the content (document-main) share the row. On a
+ * wide screen the map takes 30% at the tablet, growing with the screen to 50% at 1920px, and never more. Phones stack the
+ * columns; print keeps 25 / 75. The map column is no container: the map is fixed in the page when pinned, and a container
+ * would hold it. The content is the container of the info header: two columns under 640px, three beyond.
  */
 @media screen and (--c2c-min-tablet) {
-  .column.is-3.map-column {
-    flex: 3 1 0;
-    width: auto;
-    min-width: 30%;
-    container-type: inline-size; /* the height of the map follows its width (MapBox) */
-
-    &.is-small-map {
-      flex-grow: 2;
-      min-width: 25%;
-    }
+  .document-side {
+    flex: none;
+    width: clamp(30%, calc(30% + (100vw - 769px) * 0.32), 50%);
   }
 
-  .map-column + .column.is-9 {
-    flex: 2 1 500px;
-    width: auto;
+  .document-main {
+    flex: 1;
     min-width: 0;
+    container: document-main / inline-size;
+  }
+
+  /* browsers without container queries (iOS 15) keep two columns */
+  .info-columns > .column.is-4 {
+    width: 50%;
+  }
+
+  @container document-main (min-width: 640px) {
+    .info-columns > .column.is-4 {
+      width: 33.3333%;
+    }
+  }
+}
+
+@media print {
+  .document-side {
+    flex: none;
+    width: 25%;
+  }
+
+  .document-main {
+    flex: none;
+    width: 75%;
   }
 }

@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryHistory, createRouter, type Router } from 'vue-router';
 
-import { documentViewProps, hasSmallMap, useDocumentView } from './document-view';
+import { documentViewProps, useDocumentView } from './document-view';
 
 import { ApiData } from '@/js/apis/BaseApi';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
@@ -220,16 +220,5 @@ describe('useDocumentView', () => {
     expect(vm.documentId).toBe(12);
     expect(vm.locale).toEqual({ lang: 'fr', title: 'Mont Blanc (draft)' });
     expect(vm.isEditable).toBe(false);
-  });
-});
-
-describe('hasSmallMap', () => {
-  it('is true for climbing and ice climbing only', () => {
-    expect(hasSmallMap({ activities: ['rock_climbing'] })).toBe(true);
-    expect(hasSmallMap({ activities: ['rock_climbing', 'ice_climbing'] })).toBe(true);
-    expect(hasSmallMap({ activities: ['rock_climbing', 'mountain_climbing'] })).toBe(false);
-    expect(hasSmallMap({ activities: ['skitouring'] })).toBe(false);
-    expect(hasSmallMap({ activities: [] })).toBe(false);
-    expect(hasSmallMap({})).toBe(false);
   });
 });

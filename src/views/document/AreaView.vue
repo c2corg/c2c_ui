@@ -8,7 +8,7 @@
     ></masked-document-version-info>
     <document-view-header v-if="document" :document="document" :version="version" />
     <div v-if="document" class="columns print-no-columns">
-      <div class="column is-3 map-column">
+      <div class="column document-side">
         <div class="box">
           <field-view :document="document" :field="fields.area_type" />
         </div>
@@ -16,7 +16,7 @@
         <tool-box :document="document" v-if="!$screen.isMobile" />
       </div>
 
-      <div class="column is-9">
+      <div class="column document-main">
         <div class="box" v-if="document.cooked!.summary || document.cooked!.description">
           <markdown-section :document="document" :field="fields.summary" />
           <markdown-section :document="document" :field="fields.description" />

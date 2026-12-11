@@ -8,7 +8,7 @@
     ></masked-document-version-info>
     <document-view-header v-if="document" :document="document" :version="version" />
     <div v-if="document" class="columns is-block-print">
-      <div class="column is-3 map-column no-print" :class="{ 'is-small-map': hasSmallMap(document) }">
+      <div class="column document-side no-print">
         <map-box :document="document" @has-protection-area="hasProtectionArea = true" />
         <avalanche-box :document="document" v-if="!$screen.isMobile" />
         <is-reachable-by-public-transports-box v-if="!isPrintingView" :document="document" />
@@ -16,11 +16,11 @@
         <tool-box :document="document" v-if="!$screen.isMobile" />
       </div>
 
-      <div class="column is-9 is-12-print">
+      <div class="column document-main is-12-print">
         <!-- CONTENT -->
 
         <div class="box">
-          <div class="columns">
+          <div class="columns is-multiline info-columns">
             <div class="column is-4">
               <activities-field :document="document" />
               <field-view :document="document" :field="fields.route_types" />
@@ -166,7 +166,7 @@ import RecentOutingsBox from './utils/boxes/RecentOutingsBox.vue';
 import RoutesBox from './utils/boxes/RoutesBox.vue';
 import ToolBox from './utils/boxes/ToolBox.vue';
 import TransportsBox from './utils/boxes/TransportsBox.vue';
-import { documentViewProps, hasSmallMap, useDocumentView } from './utils/document-view';
+import { documentViewProps, useDocumentView } from './utils/document-view';
 import ActivitiesField from './utils/field-viewers/ActivitiesField.vue';
 import DoubleNumericField from './utils/field-viewers/DoubleNumericField.vue';
 import FieldView from './utils/field-viewers/FieldView.vue';
