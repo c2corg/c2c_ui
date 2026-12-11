@@ -266,6 +266,7 @@ onBeforeUnmount(() => {
      pinned map, fixed in the page, would be held by: helpers.css, #5450). No aspect-ratio, whose min/max-height Safari
      does not pass on to the map (blank band under it, or the map over the elevation profile) */
   &.fill-parent {
+    position: relative; /* the map (absolute) fills the box, not the window */
     height: auto;
     padding-top: 275px;
     padding-top: clamp(275px, 62%, 50vh);
