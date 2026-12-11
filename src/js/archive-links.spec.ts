@@ -25,7 +25,7 @@ describe('archiveCopy', () => {
 
 describe('markArchiveLinks', () => {
   const texts = {
-    label: 'archive',
+    label: (copy: { year: string }) => `archive ${copy.year}`,
     title: (copy: { date: string | null; original: string }) => `${copy.date} ${copy.original}`,
   };
 

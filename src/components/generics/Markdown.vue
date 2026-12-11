@@ -147,7 +147,7 @@ async function compute() {
 
   // the copies of pages gone (Wayback Machine): readers know they will see an old page
   markArchiveLinks(container, {
-    label: $gettext('archive'),
+    label: (copy) => $gettext('archive %{year}', { year: copy.year }),
     title: (copy) =>
       copy.date
         ? $gettext('Archived copy of %{date} (Wayback Machine) of %{url}', {

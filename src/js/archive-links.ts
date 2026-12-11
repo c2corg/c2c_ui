@@ -30,8 +30,8 @@ export function archiveCopy(href: string): ArchiveCopy | null {
 type Texts = {
   // the title of the tag: the date and the page of the copy
   title: (copy: ArchiveCopy) => string;
-  // "archive"
-  label: string;
+  // the text of the tag: "archive 2016"
+  label: (copy: ArchiveCopy) => string;
 };
 
 /** After each link of the container to a copy of the Wayback Machine, a tag saying it is one */
@@ -46,7 +46,7 @@ export function markArchiveLinks(container: HTMLElement, texts: Texts): void {
     const tag = document.createElement('span');
     tag.className = 'archive-tag';
     tag.title = title;
-    tag.textContent = `${texts.label} ${copy.year}`;
+    tag.textContent = texts.label(copy);
     anchor.after(tag);
   }
 }
