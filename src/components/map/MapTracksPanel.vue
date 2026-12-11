@@ -553,6 +553,13 @@ defineExpose({ importFiles });
   background: var(--app-surface);
   color: var(--c2c-text);
   font-size: 0.9rem;
+  /* the muted texts and icons (hints, figures, buttons) */
+  --panel-muted: var(--c2c-grey);
+}
+
+/* the grey of the light theme is too dark on the dark surface */
+html[data-theme='dark'] .map-tracks-panel {
+  --panel-muted: var(--app-text-muted);
 }
 
 .panel-header {
@@ -612,7 +619,7 @@ defineExpose({ importFiles });
 }
 
 .panel-hint {
-  color: var(--c2c-grey);
+  color: var(--panel-muted);
   font-size: 0.85rem;
 }
 
@@ -665,7 +672,7 @@ defineExpose({ importFiles });
 
 .panel-meta {
   margin-left: 0.25rem;
-  color: var(--c2c-grey);
+  color: var(--panel-muted);
   font-size: 0.8rem;
 }
 
@@ -673,7 +680,7 @@ defineExpose({ importFiles });
   padding: 0 0.15rem;
   border: 0;
   background: none;
-  color: var(--c2c-grey);
+  color: var(--panel-muted);
   cursor: pointer;
 }
 
@@ -724,7 +731,7 @@ defineExpose({ importFiles });
 }
 
 .panel-figures dt {
-  color: var(--c2c-grey);
+  color: var(--panel-muted);
   font-size: 0.75rem;
 }
 
