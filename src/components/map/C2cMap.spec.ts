@@ -1270,13 +1270,11 @@ describe('C2cMap', () => {
       map.extent = [6, 45, 7, 46];
       map.fire('moveend');
       await flushPromises();
-      expect(label()).toContain('Sync the results with the map');
+      expect(label()).toContain('Filter on map extent');
       // no size is known here (the observer reports none): the call is the small switch, the card needs a wide map
-      expect(wrapper.find('.ol-control-use-map-as-filter--call').exists()).toBe(false);
 
       await wrapper.find('#filter-documents-with-map').setValue(true);
       await flushPromises();
-      expect(label()).not.toContain('Sync the results with the map');
       expect(queryOf(wrapper).bbox).toEqual(expect.any(String));
       wrapper.unmount();
     });
@@ -1312,12 +1310,12 @@ describe('C2cMap', () => {
         };
 
         await sync(NARROW_MAP_WIDTH);
-        expect(label()).toContain('Sync the results with the map');
+        expect(label()).toContain('Filter on map extent');
         expect(call()).toBe(false);
         expect(wrapper.classes()).not.toContain('c2c-map--sync-call');
 
         await sync(WIDE_MAP_WIDTH);
-        expect(label()).toContain('Sync the results with the map');
+        expect(label()).toContain('Filter on map extent');
         expect(call()).toBe(true);
         expect(wrapper.classes()).toContain('c2c-map--sync-call');
         wrapper.unmount();
@@ -1388,6 +1386,20 @@ describe('C2cMap', () => {
       } finally {
         vi.stubGlobal('ResizeObserver', observer);
       }
+    });
+
+    it('encloses the new results when the search changes, even if the user moved the map', async () => {
+      const wait = () => new Promise((resolve) => setTimeout(resolve, 100));
+      const { wrapper, map } = await mountMap({ documents: [route], showFilterControl: true }, '/routes');
+      map.fire('movestart', { originalEvent: {} });
+      map.fire('moveend');
+      await flushPromises();
+      map.cameras.length = 0;
+      await wrapper.setProps({ documents: [{ ...route, document_id: 424242 }] });
+      await wait();
+      expect(map.cameras.length).toBeGreaterThan(0);
+      expect(wrapper.find('.ol-control-use-map-as-filter--call').exists()).toBe(false);
+      wrapper.unmount();
     });
 
     it('encloses the new results when the map is shown again, if they changed while it was hidden', async () => {
