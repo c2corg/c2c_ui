@@ -396,6 +396,8 @@ button.dropdown-item {
   --app-hover: rgba(0, 0, 0, 0.05);
   --app-text-muted: #6b6b6b;
   --app-accent-background: #fff5e6;
+  /* the background of the previews (edited document, text of a section), light yellow */
+  --app-preview-background: #ffffe0;
   --app-dark-background: #1a1a1a;
   --app-dark-field: #1f1f1f;
   --app-dark-surface-sunken: #232323;
@@ -468,6 +470,7 @@ html[data-theme='dark'] {
   --app-hover: rgba(255, 255, 255, 0.06);
   --app-text-muted: var(--app-dark-text-muted);
   --app-accent-background: var(--app-dark-accent-background);
+  --app-preview-background: var(--app-dark-accent-background);
 
   /* the orange buttons of the site (c2c-color, "Join" in the navigation): their text stays dark, as on the light theme */
   .button.c2c-color,
