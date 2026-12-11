@@ -79,7 +79,7 @@ describe('RoutesBox, the other sites', () => {
     vi.restoreAllMocks();
   });
 
-  it('badges the route a partner route matches, and lists the others under the routes', async () => {
+  it('badges the route a partner route matches, and lists the others under them', async () => {
     getRoutes.mockResolvedValue({
       total: 3,
       items: [
@@ -111,9 +111,12 @@ describe('RoutesBox, the other sites', () => {
       'Couloir',
       'Face Est',
     ]);
-    // the match to a route the box does not list is a link to it
+    // 'Face Est' matches a route of another summit: a discreet icon links to it, its title in the tooltip
     expect(others.findAll('[data-test="partner-route-match"]')).toHaveLength(1);
     expect(others.findComponent(RouterLinkStub).props('to')).toEqual({ name: 'route', params: { id: 99 } });
+    expect(others.find('[data-test="partner-route-match"]').attributes('title')).toBe(
+      'Matches the route East face on camptocamp.org'
+    );
   });
 
   it('shows ten of the other routes, the rest on request', async () => {

@@ -53,14 +53,21 @@ describe('PartnerRouteLine', () => {
   });
 
   it('falls back on the site for a route without title, and has no link without url', () => {
-    const wrapper = mountLine(partnerRoute({ title: null, url: null }));
+    const wrapper = mountLine(partnerRoute({ title: null, url: null, match: null }));
     expect(wrapper.find('a').exists()).toBe(false);
     expect(wrapper.find('[data-test="partner-route-title"]').text()).toBe('Route on Skitour');
   });
 
-  it('links the c2c route it matches on request only', () => {
-    expect(mountLine(partnerRoute()).find('[data-test="partner-route-match"]').exists()).toBe(false);
-    const wrapper = mountLine(partnerRoute(), { showMatch: true });
+  it('has a discreet link to the c2c route it matches, outside of the link of the line, none without match', () => {
+    const wrapper = mountLine(partnerRoute());
+    const match = wrapper.find('[data-test="partner-route-match"]');
     expect(wrapper.findComponent(RouterLinkStub).props('to')).toEqual({ name: 'route', params: { id: 46393 } });
+    expect(match.attributes('title')).toBe('Matches the route Grand Arc, versant sud on camptocamp.org');
+    expect(wrapper.find('a[href]').element.contains(match.element)).toBe(false);
+    expect(
+      mountLine(partnerRoute({ match: null }))
+        .find('[data-test="partner-route-match"]')
+        .exists()
+    ).toBe(false);
   });
 });

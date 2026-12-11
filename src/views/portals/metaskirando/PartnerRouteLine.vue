@@ -1,7 +1,7 @@
 <template>
   <!-- a route of another site, as a line of the boxes of the documents: the title, then what a c2c route line shows,
        the site and the arrow of a page on another site at the end (PrettyPartnerOutingLink): all of it is the link -->
-  <div data-test="partner-route">
+  <div class="partner-route" data-test="partner-route">
     <component
       :is="route.url ? 'a' : 'span'"
       v-bind="linkProps"
@@ -27,13 +27,17 @@
       <source-badge :source="route.source" :title="route.credit.site" :site-name="route.credit.site" />
       <fa-icon v-if="route.url" icon="external-link-alt" class="external-icon" data-test="external" />
     </component>
-    <!-- the route of c2c it is, when the box does not list it -->
-    <div v-if="showMatch && route.match" class="partner-route-match has-text-normal" data-test="partner-route-match">
-      &rarr;
-      <router-link :to="{ name: 'route', params: { id: route.match.document_id } }">
-        {{ route.match.title ?? route.match.document_id }}
-      </router-link>
-    </div>
+    <!-- a possible match on c2c, out of the link of the line: a discreet icon, the title in its tooltip -->
+    <router-link
+      v-if="route.match"
+      :to="{ name: 'route', params: { id: route.match.document_id } }"
+      class="match-link has-text-grey-light"
+      :title="matchTitle"
+      :aria-label="matchTitle"
+      data-test="partner-route-match"
+    >
+      <fa-icon icon="link" />
+    </router-link>
   </div>
 </template>
 
@@ -51,17 +55,21 @@ const props = defineProps({
     type: Object as PropType<PartnerRoute>,
     required: true,
   },
-  // the c2c route it matches, as a link
-  showMatch: {
-    type: Boolean,
-    default: false,
-  },
 });
 
 const { $gettext } = useGlobalProperties();
 
 // the API gives no title to a route its site names nothing
 const title = computed(() => props.route.title || $gettext('Route on %{site}', { site: props.route.credit.site }));
+
+// the API gives no title to a match of a route without locale in the language asked
+const matchTitle = computed(() =>
+  props.route.match
+    ? $gettext('Matches the route %{title} on camptocamp.org', {
+        title: props.route.match.title ?? String(props.route.match.document_id),
+      })
+    : ''
+);
 
 const skiRating = computed(() => skiRatingRange(props.route.ski_rating_min, props.route.ski_rating_max));
 
@@ -78,13 +86,18 @@ const linkProps = computed(() =>
 </script>
 
 <style scoped>
-.partner-route-line {
-  display: block;
-  line-height: 1.4rem;
+.partner-route {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5em;
 }
 
-.partner-route-match {
-  padding-left: 1.5em;
+.match-link {
+  font-size: 0.75em;
+}
+
+.partner-route-line {
+  display: block;
   line-height: 1.4rem;
 }
 

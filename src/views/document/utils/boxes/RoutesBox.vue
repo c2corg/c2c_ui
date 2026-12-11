@@ -38,7 +38,7 @@
     <!-- the partner routes that match none of the routes above -->
     <div v-if="shownOtherRoutes.length" class="other-sites" data-test="other-sites-routes">
       <p class="other-sites-title has-text-grey">{{ $gettext('Other sites') }}</p>
-      <partner-route-line v-for="partner of shownOtherRoutes" :key="partner.id" :route="partner" show-match />
+      <partner-route-line v-for="partner of shownOtherRoutes" :key="partner.id" :route="partner" />
       <button
         v-if="partnerRoutesBySite.others.length > OTHER_SITES_ROWS"
         type="button"

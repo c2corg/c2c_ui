@@ -90,11 +90,14 @@ export const outingIds = (outings: PartnerOuting[]) => outings.map((outing) => o
 export type RoutesBySite = {
   // the partner routes matching a c2c route shown, by its document id
   matched: Map<number, PartnerRoute[]>;
-  // the others: no match, or a match to a route the box does not list
+  // the others: no match, or a match to a route the box does not list (that of another summit the outing passes by)
   others: PartnerRoute[];
 };
 
-/** The partner routes by the c2c route of `shown` (the document ids listed in the box) they match, and the rest */
+/**
+ * The partner routes by the c2c route of `shown` (the document ids listed in the box) they match, and those with no
+ * match
+ */
 export function routesBySite(routes: PartnerRoute[], shown: number[]): RoutesBySite {
   const result: RoutesBySite = { matched: new Map(), others: [] };
   const seen = new Set<string>();

@@ -85,7 +85,7 @@ describe('skiRatingRange', () => {
 });
 
 describe('routesBySite', () => {
-  it('puts a partner route by the c2c route it matches, the others apart, nothing guessed', () => {
+  it('puts a partner route by the c2c route it matches, the others apart', () => {
     const matching = partnerRoute();
     const twin = partnerRoute({ id: 'gulliver:7', source: 'gulliver' });
     const noMatch = partnerRoute({ id: 'skitour:12', match: null });
