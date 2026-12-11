@@ -622,6 +622,7 @@ import {
 } from './map-url-state';
 import type { Waypoint as CameraWaypoint } from './panorama-peaks';
 import { scrollPassthrough } from './scroll-passthrough';
+import { followSheet } from './sheet-scroll';
 import { TrackEditor, type TrackEditorState } from './track-editor';
 import { trackTimeElement, trackTimePoints } from './track-times';
 import {
@@ -2111,6 +2112,7 @@ const sheetBelow = computed(
 // false just after a tap opened the sheet: the click that follows it would land on its links
 const sheetReady = ref(true);
 let sheetTimeout: ReturnType<typeof setTimeout> | undefined;
+let stopFollowSheet: (() => void) | undefined;
 
 function openSheet(document: C2cDocument, key: string | null, touch: boolean) {
   hideTrackTooltip();
@@ -2120,13 +2122,14 @@ function openSheet(document: C2cDocument, key: string | null, touch: boolean) {
   clearTimeout(sheetTimeout);
   sheetReady.value = !touch;
   if (touch) sheetTimeout = setTimeout(() => (sheetReady.value = true), 500);
-  // below the map, it may be under the window
+  // below the map, it may be under the window: the page follows it as it grows
+  stopFollowSheet?.();
+  stopFollowSheet = undefined;
   if (sheetBelow.value) {
-    nextTick(() =>
-      rootElementEl.value
-        ?.querySelector('.map-document-sheet')
-        ?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
-    );
+    nextTick(() => {
+      const sheet = rootElementEl.value?.querySelector<HTMLElement>('.map-document-sheet');
+      if (sheet && rootElementEl.value) stopFollowSheet = followSheet(sheet, rootElementEl.value);
+    });
   }
 }
 
@@ -2139,6 +2142,8 @@ function onSheetOutsideClick(event: MouseEvent) {
 }
 
 function closeSheet() {
+  stopFollowSheet?.();
+  stopFollowSheet = undefined;
   clearTimeout(sheetTimeout);
   sheetReady.value = true;
   if (!sheetDocument.value) return;
@@ -4287,6 +4292,7 @@ onBeforeUnmount(() => {
   resizeObserver.disconnect();
   clearTimeout(resizeTimer);
   clearTimeout(tapTimeout);
+  stopFollowSheet?.();
   clearTimeout(sheetTimeout);
   document.removeEventListener('keydown', onSheetKeydown);
   document.removeEventListener('click', onSheetOutsideClick);
