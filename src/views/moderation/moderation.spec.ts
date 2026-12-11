@@ -24,6 +24,7 @@ import type {
   BrokenLink,
   DeletedDocument,
   ExternalLink,
+  LinkArchive,
   MergedDocument,
   OrphanImage,
   SiteAddressesDocument,
@@ -56,6 +57,7 @@ const api = vi.hoisted(() => ({
   reviewExternalHost: vi.fn(),
   recheckExternalLink: vi.fn(),
   replaceExternalLink: vi.fn(),
+  archiveExternalLink: vi.fn(),
   deleteDocument: vi.fn(),
 }));
 
@@ -1276,6 +1278,7 @@ describe('ExternalLinks', () => {
       q: 'http://dead.example/a',
       hand: false,
       newLinks: false,
+      archived: false,
     });
     expect((wrapper.find('input.link-search').element as HTMLInputElement).value).toBe('http://dead.example/a');
   });
@@ -1372,6 +1375,7 @@ describe('ExternalLinks', () => {
       q: undefined,
       hand: false,
       newLinks: false,
+      archived: false,
     });
     const hosts = wrapper.findAll('.external-host');
     expect(hosts.map((host) => host.find('h3').text())).toEqual([
@@ -1436,6 +1440,7 @@ describe('ExternalLinks', () => {
       q: undefined,
       hand: false,
       newLinks: false,
+      archived: false,
     });
     await flushPromises();
     await wrapper.find('.host-name').trigger('click');
@@ -2025,6 +2030,7 @@ describe('ExternalLinks', () => {
       ['false', '-1'],
       ['false', '-1'],
       ['false', '-1'],
+      ['false', '-1'],
     ]);
     expect(wrapper.find('[role="tabpanel"]').attributes('aria-labelledby')).toBe('external-links-tab-review');
 
@@ -2033,6 +2039,10 @@ describe('ExternalLinks', () => {
     expect(api.getExternalLinks.mock.lastCall![2].reviewed).toBe(true);
     expect(document.activeElement?.id).toBe('external-links-tab-reviewed');
     await wrapper.find('[role="tablist"]').trigger('keydown', { key: 'ArrowLeft' });
+    await wrapper.find('[role="tablist"]').trigger('keydown', { key: 'ArrowLeft' });
+    await flushPromises();
+    // from the first, the last: the archived links
+    expect(api.getExternalLinks.mock.lastCall![2].archived).toBe(true);
     await wrapper.find('[role="tablist"]').trigger('keydown', { key: 'ArrowLeft' });
     await flushPromises();
     expect(api.getExternalLinks.mock.lastCall![2].hand).toBe(true);
@@ -2385,5 +2395,220 @@ describe('SiteAddresses', () => {
     const empty = mount(SiteAddresses, { global: global() });
     await flushPromises();
     expect(empty.text()).toContain('No document.');
+  });
+});
+
+describe('ExternalLinks: archived copies', () => {
+  const COPY = 'https://web.archive.org/web/20160423101010/http://dead.example/a';
+  const proposed = (extra: Partial<LinkArchive> = {}): LinkArchive => ({
+    url: COPY,
+    captured_at: '2016-04-23T10:10:10+00:00',
+    title: 'Traversée',
+    doubts: [],
+    looked_up_at: '2026-12-10T10:00:00+00:00',
+    review: null,
+    reviewed_at: null,
+    reviewed_by: null,
+    ...extra,
+  });
+  const listed = (archive: LinkArchive | null) =>
+    answer({
+      total: 1,
+      counts: COUNTS,
+      archived_links: 4,
+      links: [externalLink('http://dead.example/a', { archive, last_ok_at: '2016-05-01T10:00:00+00:00' })],
+    });
+  const decided = (archive: LinkArchive | null, documents: number[] = [37], skipped: unknown[] = []) =>
+    answer({ url: 'http://dead.example/a', archive, documents, skipped });
+
+  beforeEach(() => {
+    api.getExternalLinks.mockReset();
+    api.archiveExternalLink.mockReset();
+  });
+
+  it('uses the copy proposed once opened and checked', async () => {
+    api.getExternalLinks.mockReturnValueOnce(listed(proposed({ doubts: ['home', 'unknown'] })));
+    api.getExternalLinks.mockReturnValue(answer({ total: 0, counts: COUNTS, archived_links: 5, links: [] }));
+    api.archiveExternalLink.mockReturnValue(decided(proposed({ review: 'validated' })));
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+
+    const panel = wrapper.find('details.archive');
+    expect(panel.attributes('open')).toBeUndefined();
+    expect(panel.find('summary').text()).toContain('Replace the link with its archived copy');
+    // the doubts the UI knows only
+    expect(panel.findAll('.archive-doubt').map((tag) => tag.text())).toEqual(['Home page?']);
+    expect(panel.find('.archive-why').text()).toContain('the last copy before the page was last seen working');
+    expect(wrapper.find('.view-archived').text()).toContain('4');
+
+    const use = panel.find('.archive-use');
+    expect(use.attributes('disabled')).toBeDefined();
+    // the checklist waits for the copy to be opened
+    expect(panel.find('.archive-same-page').attributes('disabled')).toBeDefined();
+    await panel.find('.archive-open').trigger('click');
+    await panel.find('.archive-same-page').setValue(true);
+    expect(use.attributes('disabled')).toBeDefined();
+    await panel.find('.archive-content').setValue(true);
+    expect(use.attributes('disabled')).toBeUndefined();
+
+    await use.trigger('click');
+    await flushPromises();
+    expect(api.archiveExternalLink).toHaveBeenCalledWith('http://dead.example/a', 'use', undefined);
+    // no text links the address any more: off this list, counted in the Archived one
+    expect(wrapper.findAll('.external-link-item')).toHaveLength(0);
+    expect(wrapper.find('.replaced').text()).toContain(COPY);
+    expect(wrapper.find('.view-archived').text()).toContain('5');
+  });
+
+  it('keeps the row of a link some texts still write otherwise', async () => {
+    api.getExternalLinks.mockReturnValueOnce(listed(proposed()));
+    api.getExternalLinks.mockReturnValue(answer({ total: 1, counts: COUNTS, links: [] }));
+    api.archiveExternalLink.mockReturnValue(
+      decided(proposed({ review: 'validated' }), [37], [{ document_id: 37, lang: 'de' }])
+    );
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    const panel = wrapper.find('details.archive');
+    await panel.find('.archive-open').trigger('click');
+    await panel.find('.archive-same-page').setValue(true);
+    await panel.find('.archive-content').setValue(true);
+    await panel.find('.archive-use').trigger('click');
+    await flushPromises();
+
+    expect(wrapper.findAll('.external-link-item')).toHaveLength(1);
+    expect(wrapper.find('.replace-skipped').text()).toContain('de');
+    expect(wrapper.find('details.archive summary').text()).toContain('Replaced by the archived copy');
+  });
+
+  it('refuses the copy, a tag then, the panel back on demand', async () => {
+    api.getExternalLinks.mockReturnValueOnce(listed(proposed()));
+    api.getExternalLinks.mockReturnValue(answer({ total: 1, counts: COUNTS, links: [] }));
+    api.archiveExternalLink.mockReturnValueOnce(
+      decided(proposed({ review: 'refused', reviewed_at: '2026-12-11T10:00:00+00:00' }), [])
+    );
+    api.archiveExternalLink.mockReturnValueOnce(decided(proposed(), []));
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    await wrapper.find('.archive-refuse').trigger('click');
+    await flushPromises();
+    expect(api.archiveExternalLink).toHaveBeenCalledWith('http://dead.example/a', 'refuse', undefined);
+    expect(wrapper.find('details.archive').exists()).toBe(false);
+    expect(wrapper.find('.archive-refused').text()).toContain('No usable archive');
+
+    await wrapper.find('.archive-reopen').trigger('click');
+    expect(wrapper.find('details.archive').attributes('open')).toBeDefined();
+    expect(wrapper.find('.archive-refuse').exists()).toBe(false);
+    await wrapper.find('.archive-check .archive-cancel').trigger('click');
+    await flushPromises();
+    expect(api.archiveExternalLink).toHaveBeenLastCalledWith('http://dead.example/a', 'cancel', undefined);
+    expect(wrapper.find('.archive-refused').exists()).toBe(false);
+    expect(wrapper.find('details.archive').exists()).toBe(true);
+  });
+
+  it('shows the calendar of the archive when no copy was found', async () => {
+    api.getExternalLinks.mockReturnValueOnce(listed(proposed({ url: null, captured_at: null, title: null })));
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    expect(wrapper.find('details.archive').exists()).toBe(false);
+    expect(wrapper.find('.archive-none').text()).toContain('No archive');
+    expect(wrapper.find('.archive-calendar').attributes('href')).toBe(
+      'https://web.archive.org/web/*/http://dead.example/a'
+    );
+    // a copy found by hand in the calendar: pasted, used
+    const copy = 'https://web.archive.org/web/20150101000000/http://dead.example/a';
+    api.archiveExternalLink.mockReturnValue(decided(proposed({ url: copy, review: 'validated' }), [37]));
+    api.getExternalLinks.mockReturnValue(answer({ total: 0, counts: COUNTS, links: [] }));
+    await wrapper.find('.archive-none .archive-other').trigger('click');
+    await wrapper.find('.archive-other-url').setValue(copy);
+    await wrapper.find('form.archive-choose').trigger('submit');
+    await flushPromises();
+    expect(api.archiveExternalLink).toHaveBeenCalledWith('http://dead.example/a', 'use', copy);
+  });
+
+  it('says a copy from before the domain changed hands', async () => {
+    api.getExternalLinks.mockReturnValueOnce(
+      answer({
+        total: 1,
+        counts: COUNTS,
+        links: [externalLink('http://dead.example/a', { status: 'parked', archive: proposed() })],
+      })
+    );
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    expect(wrapper.find('details.archive summary').text()).toContain('before the domain changed hands)');
+  });
+
+  it('lists the archived links, another copy chosen, the decision undone', async () => {
+    const validated = proposed({
+      review: 'validated',
+      reviewed_at: '2026-12-11T10:00:00+00:00',
+      reviewed_by: { user_id: 3, name: 'Modo', forum_username: 'modo' },
+    });
+    api.getExternalLinks.mockReturnValueOnce(listed(null));
+    api.getExternalLinks.mockReturnValueOnce(listed(validated));
+    api.getExternalLinks.mockReturnValue(answer({ total: 0, counts: COUNTS, archived_links: 3, links: [] }));
+    const other = 'https://web.archive.org/web/20150101000000/http://dead.example/a';
+    api.archiveExternalLink.mockReturnValueOnce(decided({ ...validated, url: other }));
+    api.archiveExternalLink.mockReturnValueOnce(decided(proposed({ url: other }), [37]));
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    await wrapper.find('.view-archived').trigger('click');
+    await flushPromises();
+    expect(api.getExternalLinks.mock.calls[1]![2]).toMatchObject({ archived: true });
+
+    const panel = wrapper.find('details.archive');
+    expect(panel.find('summary').text()).toContain('Replaced by the archived copy');
+    expect(panel.find('summary').text()).toContain('Modo');
+    // no checklist for a copy in use
+    expect(panel.find('.archive-check').exists()).toBe(false);
+
+    await panel.find('.archive-other').trigger('click');
+    const submit = wrapper.find('.archive-other-use');
+    await wrapper.find('.archive-other-url').setValue('https://example.com/');
+    expect(submit.attributes('disabled')).toBeDefined();
+    await wrapper.find('.archive-other-url').setValue(other);
+    await wrapper.find('form.archive-choose').trigger('submit');
+    await flushPromises();
+    expect(api.archiveExternalLink).toHaveBeenCalledWith('http://dead.example/a', 'use', other);
+    expect(wrapper.findAll('.external-link-item')).toHaveLength(1);
+
+    await wrapper.find('.archive-cancel').trigger('click');
+    await flushPromises();
+    expect(api.archiveExternalLink).toHaveBeenLastCalledWith('http://dead.example/a', 'cancel', undefined);
+    // the texts link the address again: off the Archived list
+    expect(wrapper.findAll('.external-link-item')).toHaveLength(0);
+    expect(wrapper.find('.replaced').text()).toContain(other);
+  });
+
+  it('says why the API refused a copy', async () => {
+    api.getExternalLinks.mockReturnValueOnce(listed(proposed()));
+    api.archiveExternalLink.mockReturnValue(
+      new ApiData(
+        Promise.reject({
+          response: {
+            status: 400,
+            data: {
+              status: 'error',
+              errors: [
+                {
+                  location: 'body',
+                  name: 'Bad Request',
+                  description: 'not a copy of this link in the Wayback Machine',
+                },
+              ],
+            },
+          },
+        })
+      )
+    );
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    await wrapper.find('.archive-other').trigger('click');
+    await wrapper
+      .find('.archive-other-url')
+      .setValue('https://web.archive.org/web/20150101000000/http://other.example/');
+    await wrapper.find('form.archive-choose').trigger('submit');
+    await flushPromises();
+    expect(wrapper.find('.archive-error').text()).toContain('not a copy of this link');
   });
 });

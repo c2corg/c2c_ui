@@ -8,6 +8,7 @@ import {
   dismissedDuplicates,
   duplicateImagesPage,
   externalHostReview,
+  externalLinkArchive,
   externalLinkRecheck,
   externalLinkReplace,
   externalLinkReview,
@@ -25,6 +26,7 @@ import {
   type AccountRemovalSide,
   type ExternalLinkFilter,
   type ExternalLinkReview,
+  type LinkArchiveAction,
 } from './schemas';
 import type { Api, DocumentId } from './types';
 
@@ -136,7 +138,8 @@ export default class ModeratorService {
    * The links to other sites of collaborative documents, as checked: by default the ones that need a look (gone,
    * dead, failing, parked, suspect, offsite); `reviewed`: those reviewed genuine or of a trusted host instead;
    * `hand`: those of the sites the checker cannot read, to check by hand; `newLinks`: those added lately by
-   * contributors and not reviewed, the last added first
+   * contributors and not reviewed, the last added first; `archived`: those whose texts link their archived copy,
+   * the last decided first
    */
   getExternalLinks(
     offset = 0,
@@ -148,6 +151,7 @@ export default class ModeratorService {
       q,
       hand,
       newLinks,
+      archived,
     }: {
       statuses?: ExternalLinkFilter[];
       host?: string;
@@ -155,6 +159,7 @@ export default class ModeratorService {
       q?: string;
       hand?: boolean;
       newLinks?: boolean;
+      archived?: boolean;
     } = {}
   ) {
     return this.api.getValidated('/documents/external-links', externalLinksPage, {
@@ -170,6 +175,8 @@ export default class ModeratorService {
         hand: hand || undefined,
         // the links added in the last 30 days by contributors, not reviewed (whatever their status)
         new: newLinks || undefined,
+        // the links whose texts link their archived copy (Wayback Machine)
+        archived: archived || undefined,
       },
     });
   }
@@ -201,6 +208,16 @@ export default class ModeratorService {
       url,
       new_url: newUrl,
       temporary,
+    });
+  }
+
+  // use: the texts link the copy (archiveUrl: another copy of the page than the one proposed), each document changed
+  // gets a new version; refuse: no copy is usable; cancel: no decision any more, the texts link the address again
+  archiveExternalLink(url: string, action: LinkArchiveAction, archiveUrl?: string) {
+    return this.api.postValidated('/documents/external-links/archive', externalLinkArchive, {
+      url,
+      action,
+      archive_url: archiveUrl || undefined,
     });
   }
 
