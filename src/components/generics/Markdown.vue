@@ -8,6 +8,7 @@
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
+import { markArchiveLinks } from '@/js/archive-links';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import config from '@/js/config';
 import { iconSvg } from '@/js/icons';
@@ -75,7 +76,7 @@ const props = defineProps({
 });
 
 const router = useRouter();
-const { $imageViewer, $language, $gettext } = useGlobalProperties();
+const { $imageViewer, $language, $gettext, $dateUtils } = useGlobalProperties();
 
 // for a moderator on a document page: the links that need a look (link-marks.ts)
 const linkMarks = injectLinkMarks();
@@ -143,6 +144,18 @@ async function compute() {
     addClasses('div[c2c\\:role=video]', ['no-print']);
     addClasses('table[c2c\\:role=ltag]', ['table']);
   }
+
+  // the copies of pages gone (Wayback Machine): readers know they will see an old page
+  markArchiveLinks(container, {
+    label: (copy) => $gettext('archive %{year}', { year: copy.year }),
+    title: (copy) =>
+      copy.date
+        ? $gettext('Archived copy of %{date} (Wayback Machine) of %{url}', {
+            date: $dateUtils.toLocalizedString(copy.date, 'll'),
+            url: copy.original,
+          })
+        : $gettext('Archived copy of %{date} (Wayback Machine) of %{url}', { date: copy.year, url: copy.original }),
+  });
 
   applyLinkMarks();
 }
@@ -364,6 +377,20 @@ onBeforeUnmount(() => {
   hr {
     margin: 1rem 0 !important;
   }
+}
+
+/* after a link to a copy of the Wayback Machine (archive-links.ts) */
+.archive-tag {
+  display: inline-block;
+  margin-left: 0.3em;
+  padding: 0 0.45em;
+  border-radius: 4px;
+  background: var(--c2c-grey-lightest);
+  color: var(--c2c-grey-dark);
+  font-size: 0.75em;
+  line-height: 1.6;
+  white-space: nowrap;
+  vertical-align: 0.1em;
 }
 
 /* the mark of a link that needs a look, for the moderators (link-marks.ts) */
