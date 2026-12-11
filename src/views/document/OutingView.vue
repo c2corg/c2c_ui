@@ -10,14 +10,14 @@
 
     <images-box v-if="document" :document="document" priority />
 
-    <div v-if="document" class="columns is-multiline is-block-print">
-      <div class="column is-3 no-print">
+    <div v-if="document" class="columns is-block-print">
+      <div class="column document-side no-print">
         <map-box :document="document" />
         <avalanche-box :document="document" v-if="!$screen.isMobile" />
         <tool-box :document="document" v-if="!$screen.isMobile" />
       </div>
 
-      <div class="column is-9 is-12-print">
+      <div class="column document-main is-12-print">
         <div class="box">
           <div class="no-print" v-for="route of document.associations!.routes" :key="route.document_id">
             <pretty-route-link :route="route" hide-area hide-orientation />
@@ -35,7 +35,7 @@
 
           <hr />
 
-          <div class="columns">
+          <div class="columns is-multiline info-columns">
             <div class="column is-4">
               <activities-field :document="document" />
               <field-view :document="document" :field="fields.frequentation" />

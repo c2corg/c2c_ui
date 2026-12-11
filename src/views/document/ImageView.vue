@@ -8,7 +8,7 @@
     ></masked-document-version-info>
     <document-view-header v-if="document" :document="document" :version="version" />
     <div v-if="document" class="columns print-no-columns">
-      <div class="column is-3">
+      <div class="column document-side">
         <div class="box">
           <activities-field v-if="document.activities && document.activities.length" :document="document" />
 
@@ -39,7 +39,7 @@
         <tool-box :document="document" v-if="!$screen.isMobile" />
       </div>
 
-      <div class="column is-9">
+      <div class="column document-main">
         <div class="box is-paddingless">
           <a :href="getOriginalImageUrl(document as Image)">
             <thumbnail class="main-image" :img="document" size="BI" reserve-size />

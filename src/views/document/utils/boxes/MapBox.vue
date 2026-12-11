@@ -1,5 +1,5 @@
 <template>
-  <div class="box no-print">
+  <div class="box no-print map-box">
     <div v-if="document.areas && document.areas.length" class="has-text-centered">
       <icon-area />
       <span>&nbsp;</span>
@@ -249,6 +249,8 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+@import '@/assets/css/media.css';
+
 .buttons .button span + span,
 .buttons .button .fa-icon + span {
   margin-left: 0.4rem;
@@ -259,8 +261,35 @@ onBeforeUnmount(() => {
   margin-bottom: 1rem;
   background: beige;
 
+  /* about 3:2 with the width of the map column: the padding, whose percentage is that of the width of the box, where the
+     map (absolute, filling it) is sized; not a height, which a percentage of the width is not (and no container, which a
+     pinned map, fixed in the page, would be held by: helpers.css, #5450). No aspect-ratio, whose min/max-height Safari
+     does not pass on to the map (blank band under it, or the map over the elevation profile) */
   &.fill-parent {
-    height: 275px;
+    position: relative; /* the map (absolute) fills the box, not the window */
+    height: auto;
+    padding-top: 275px;
+    padding-top: clamp(275px, 62%, 50vh);
+
+    > * {
+      position: absolute;
+      inset: 0;
+    }
+  }
+}
+
+/* phones: the map from edge to edge, out of the box, a little higher */
+@media screen and (--c2c-mobile) {
+  .map-box {
+    margin-inline: -0.75rem; /* the padding of the column (.columns cancels that of the section) */
+    padding: 0.5rem 0 0;
+    box-shadow: none;
+    background: none;
+  }
+
+  .map-container.fill-parent {
+    margin-top: 0.5rem;
+    padding-top: clamp(275px, 80vw, 60vh);
   }
 }
 
@@ -313,6 +342,7 @@ html[data-shell='desktop'] {
   height: 100%;
   max-height: 100%;
   margin: 0;
+  padding-top: 0;
 
   &.with-elevation-profile {
     height: 70%;

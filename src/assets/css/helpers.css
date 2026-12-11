@@ -126,3 +126,45 @@
 .is-non-production-backend {
   background-image: repeating-linear-gradient(-45deg, rgb(255 140 0 / 55%) 0 8px, transparent 8px 16px);
 }
+
+/*
+ * Document pages with a map (#5450): the map column (document-side) and the content (document-main) share the row. On a
+ * wide screen the map takes 30% at the tablet, growing with the screen to 50% at 1920px, and never more. Phones stack the
+ * columns; print keeps 25 / 75. The map column is no container: the map is fixed in the page when pinned, and a container
+ * would hold it. The content is the container of the info header: two columns under 640px, three beyond.
+ */
+@media screen and (--c2c-min-tablet) {
+  .document-side {
+    flex: none;
+    width: clamp(30%, calc(30% + (100vw - 769px) * 0.32), 50%);
+  }
+
+  .document-main {
+    flex: 1;
+    min-width: 0;
+    container: document-main / inline-size;
+  }
+
+  /* browsers without container queries (iOS 15) keep two columns */
+  .info-columns > .column.is-4 {
+    width: 50%;
+  }
+
+  @container document-main (min-width: 640px) {
+    .info-columns > .column.is-4 {
+      width: 33.3333%;
+    }
+  }
+}
+
+@media print {
+  .document-side {
+    flex: none;
+    width: 25%;
+  }
+
+  .document-main {
+    flex: none;
+    width: 75%;
+  }
+}

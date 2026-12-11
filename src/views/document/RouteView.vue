@@ -8,7 +8,7 @@
     ></masked-document-version-info>
     <document-view-header v-if="document" :document="document" :version="version" />
     <div v-if="document" class="columns is-block-print">
-      <div class="column is-3 no-print">
+      <div class="column document-side no-print">
         <map-box :document="document" @has-protection-area="hasProtectionArea = true" />
         <avalanche-box :document="document" v-if="!$screen.isMobile" />
         <is-reachable-by-public-transports-box v-if="!isPrintingView" :document="document" />
@@ -16,11 +16,11 @@
         <tool-box :document="document" v-if="!$screen.isMobile" />
       </div>
 
-      <div class="column is-9 is-12-print">
+      <div class="column document-main is-12-print">
         <!-- CONTENT -->
 
         <div class="box">
-          <div class="columns">
+          <div class="columns is-multiline info-columns">
             <div class="column is-4">
               <activities-field :document="document" />
               <field-view :document="document" :field="fields.route_types" />
