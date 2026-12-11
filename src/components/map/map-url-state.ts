@@ -25,7 +25,7 @@ export type MapUrlState = {
   overlays: DensityType[];
   // the "Waypoints" overlay, on or off; not given when it is the default of the page (waypoints-overlay.ts)
   waypoints?: boolean;
-  // false when the protection areas are hidden (they are shown by default where offered)
+  // the protection areas shown or hidden; in a URL, only when it differs from the default of the page
   protection: boolean;
   // '' when the map is not pinned, 'window' when it fills the window
   pin: string;
@@ -92,7 +92,9 @@ export function parseMapUrl(query: LocationQuery): Partial<MapUrlState> {
   const waypoints = first(query.waypoints);
   if (waypoints === '1' || waypoints === '0') state.waypoints = waypoints === '1';
 
-  if (first(query.protection) === '0') state.protection = false;
+  // '0' was written when they were shown by default
+  const protection = first(query.protection);
+  if (protection === '1' || protection === '0') state.protection = protection === '1';
 
   const pin = first(query.pin);
   if (PIN_SIDES.includes(pin)) state.pin = pin;
@@ -101,7 +103,13 @@ export function parseMapUrl(query: LocationQuery): Partial<MapUrlState> {
 }
 
 // the query with the map settings replaced by the current ones, and the other parameters untouched
-export function withMapUrl(query: LocationQuery, state: MapUrlState, defaultBase: string): LocationQueryRaw {
+export function withMapUrl(
+  query: LocationQuery,
+  state: MapUrlState,
+  defaultBase: string,
+  // the protection areas are shown by default on this page (/map, a paragliding take-off)
+  defaultProtection = false
+): LocationQueryRaw {
   const result: LocationQueryRaw = { ...query };
   for (const key of MAP_URL_KEYS) delete result[key];
 
@@ -110,7 +118,7 @@ export function withMapUrl(query: LocationQuery, state: MapUrlState, defaultBase
   if (slopes.length) result.slopes = slopes.join(',');
   if (state.overlays.length) result.overlays = state.overlays.join(',');
   if (state.waypoints !== undefined) result.waypoints = state.waypoints ? '1' : '0';
-  if (!state.protection) result.protection = '0';
+  if (state.protection !== defaultProtection) result.protection = state.protection ? '1' : '0';
   if (state.pin) result.pin = state.pin;
 
   return result;
@@ -160,9 +168,15 @@ export function storeMapSettings(
   defaultBase: string
 ) {
   const { category = storedLayerCategory(), ...settings } = change;
-  const state = { slopes: [], overlays: [], protection: true, ...storedMapSettings(), ...settings };
+  const { protection, ...state } = { slopes: [], overlays: [], ...storedMapSettings(), ...settings };
   try {
-    const query: LocationQueryRaw = withMapUrl({}, { ...state, base: defaultBase, pin: '' }, defaultBase);
+    const query: LocationQueryRaw = withMapUrl(
+      {},
+      { ...state, protection: false, base: defaultBase, pin: '' },
+      defaultBase
+    );
+    // the choice of the user, shown or hidden: the pages have different defaults
+    if (protection !== undefined) query.protection = protection ? '1' : '0';
     if (category && category !== categoryOf(defaultBase)) query.category = category;
     preferences().set('settings', query);
   } catch {

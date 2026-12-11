@@ -262,21 +262,10 @@
               @update:opacity="slopesOpacity = { ...slopesOpacity, [layer.title]: $event }"
             />
           </div>
-          <template v-if="showProtectionAreas && online">
-            <header v-translate>Protection areas</header>
-            <!-- $gettext('Fauna protection areas') -->
-            <div class="layer-group">
-              <layer-button
-                :layer="protectionAreasLayerButton"
-                :selected="protectionAreasVisible"
-                v-model:opacity="protectionAreasOpacity"
-                @click="protectionAreasVisible = !protectionAreasVisible"
-              />
-            </div>
-          </template>
-          <template v-if="((showDensityOverlays && !densityUnavailable) || showWaypointsOverlay) && online">
+          <!-- all that is drawn over the map, in one place -->
+          <template v-if="online">
             <header v-translate>Overlays</header>
-            <!-- $gettext('Outings') $gettext('Routes') $gettext('Waypoints') -->
+            <!-- $gettext('Outings') $gettext('Routes') $gettext('Waypoints') $gettext('Sensitive areas') -->
             <div class="layer-group">
               <template v-if="showDensityOverlays && !densityUnavailable">
                 <layer-button
@@ -293,6 +282,12 @@
                 :selected="waypointsEnabled"
                 :layer="{ title: 'Waypoints', color: WAYPOINTS_OVERLAY_COLOR }"
               ></layer-button>
+              <layer-button
+                :layer="protectionAreasLayerButton"
+                :selected="protectionAreasVisible"
+                v-model:opacity="protectionAreasOpacity"
+                @click="protectionAreasVisible = !protectionAreasVisible"
+              />
             </div>
           </template>
           <template v-if="is3d">
@@ -424,7 +419,7 @@
     </div>
 
     <!-- the "Waypoints" overlay, too far out or with too many waypoints in the view -->
-    <div v-if="waypointsHint" class="c2c-map-hint" role="status">{{ waypointsHint }}</div>
+    <div v-if="zoomHint" class="c2c-map-hint" role="status">{{ zoomHint }}</div>
 
     <div v-if="showDensityOverlays" ref="trackTooltip" class="ol-track-tooltip" v-show="trackTooltip">
       <template v-if="trackTooltip">
@@ -605,6 +600,7 @@ import {
   nationalOrthoLayers,
   orthoLayers,
   mapSlopeLayers,
+  PROTECTION_AREAS_MIN_ZOOM,
   rasterSource,
   swissExtent,
   swissProtectionLayers,
@@ -680,9 +676,6 @@ const DEFAULT_EXTENT: Extent = [-400000, 5200000, 1200000, 6000000];
 const MIN_ZOOM_LEVEL = 13;
 const MAX_ZOOM = 18;
 const TRACKING_INITIAL_ZOOM = 12;
-// the biodiv-sports areas from a view about 30 km wide (a massif): wider, a view holds hundreds of them, megabytes to
-// load for a map where they cannot be read
-const PROTECTION_AREAS_MIN_ZOOM = 11;
 
 // the lines of the 3D view as on the 2D map: yellow on a dark casing, a little wider for the tilted view
 const DOCUMENT_COLOR = '#ffff00';
@@ -785,7 +778,15 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
-  showProtectionAreas: {
+  // the page is told (has-protection-area) about the protection areas in the view, even hidden: the page of a route or of a
+  // waypoint warns about them
+  checkProtectionAreas: {
+    type: Boolean,
+    default: false,
+  },
+  // the protection areas are shown unless the user hid them (/map, a paragliding take-off): elsewhere, hidden unless the
+  // user shows them
+  protectionAreasByDefault: {
     type: Boolean,
     default: false,
   },
@@ -819,8 +820,8 @@ const props = defineProps({
     default: null,
   },
   // the type of page the map is on (waypoints-overlay.ts), whose on/off state of the "Waypoints" overlay it shows and
-  // keeps; without one, the overlay is not offered (the edition maps). On /map ('map'), the page draws the waypoints
-  // itself: the map only says whether they are shown (waypoints-overlay)
+  // keeps; without one, that of a document (off by default). On /map ('map'), the page draws the waypoints itself: the
+  // map only says whether they are shown (waypoints-overlay)
   overlayScope: {
     type: String as PropType<WaypointsOverlayScope | null>,
     default: null,
@@ -899,6 +900,8 @@ const emit = defineEmits([
   'edit-end',
   'has-protection-area',
   'highlight-document',
+  // the protection areas shown or not, at once and after each click
+  'protection-areas',
   // the id of the GPS file track under the pointer, or null
   'highlight-user-track',
   // the extent after a move (EPSG:3857, rounded), and whether the user made it
@@ -954,7 +957,9 @@ const slopesRamp = `linear-gradient(to right, ${ESLOPE_PALETTE.map(
 // the base map in grey under the slopes, which read better on it
 const greyMap = ref(storedGreyMap());
 watch(greyMap, storeGreyMap);
-const protectionAreasVisible = ref(props.showProtectionAreas && initialSettings.protection !== false);
+// as the user chose (kept on this device for the document maps) or a link says, else the default of the page
+const protectionAreasVisible = ref(initialSettings.protection ?? props.protectionAreasByDefault);
+watch(protectionAreasVisible, (visible) => emit('protection-areas', visible), { immediate: true });
 const protectionAreasOpacity = ref(swissProtectionLayers[0].opacity ?? 1);
 const shading = ref(false);
 // our shading: its strength (hillshade-exaggeration), set by the slider of its button
@@ -1132,7 +1137,8 @@ const vectorLayers = baseLayers.filter((layer) => layer.title in vectorMaps && !
 const baseLayers3d = [...orthoLayers, ...vectorLayers, worldLayer];
 
 // the button of the protection areas
-const protectionAreasLayerButton = { title: 'Fauna protection areas', image: 'fauna.jpg' };
+// the biodiv-sports areas (species and regulatory: nature reserves, biotope orders...) and the Swiss ones
+const protectionAreasLayerButton = { title: 'Sensitive areas', image: 'fauna.jpg' };
 
 const intersects = (a: Extent, b: Extent) => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
 // the layers with tiles in the view
@@ -1153,7 +1159,7 @@ const attributions = computed(() => {
   // the flyover shows no overlay (showLayers)
   if (!flyover.value) {
     shown.push(...mapSlopeLayers.filter((layer) => shownSlopes.value.includes(layer.title)));
-    if (props.showProtectionAreas && protectionAreasVisible.value && online.value) shown.push(...swissProtectionLayers);
+    if (protectionAreasVisible.value && online.value) shown.push(...swissProtectionLayers);
   }
   const credits = shown.filter(inView).map((layer) => layer.attribution);
   if (is3d.value) credits.push(terrainSource.attribution);
@@ -1672,7 +1678,7 @@ function showLayers() {
   }
   set('grey-map', overlays && greyMap.value && shownSlopes.value.length > 0);
   // the protection areas: lighter in 3D, multiplied onto the ground, which keeps its texture under their colours
-  const protection = overlays && props.showProtectionAreas && protectionAreasVisible.value && online.value;
+  const protection = overlays && protectionAreasVisible.value && online.value;
   const opacity = protectionAreasOpacity.value;
   for (const layer of swissProtectionLayers) {
     set(layer.title, protection);
@@ -2263,7 +2269,7 @@ function onClick(event: MapMouseEvent) {
     // a click on the density of an overlay: the most recent documents there
     // (the identification of the protection areas goes on: they may be at the same place)
     if (showDensityOverlays.value) listRecentTracks(event, touch);
-    if (!protectionAreasVisible.value || !props.showProtectionAreas) return;
+    if (!protectionAreasVisible.value) return;
     const extent = getExtent();
     if (!intersects(extent, swissExtent)) return;
     const canvas = map!.getContainer();
@@ -2304,7 +2310,9 @@ function onMapClick(event: MapMouseEvent) {
 // green, as the summits
 const WAYPOINTS_OVERLAY_COLOR = '#008000';
 // offered with a type of page, but when comparing two versions of a document
-const showWaypointsOverlay = computed(() => !!props.overlayScope && !props.oldDocument && !props.newDocument);
+// offered by every map, as the protection areas, but the comparison of two versions of a document
+const showWaypointsOverlay = computed(() => !props.oldDocument && !props.newDocument);
+const waypointsScope: WaypointsOverlayScope = props.overlayScope ?? 'document';
 // on /map, the waypoints are those of the page: the map fetches none
 const pageWaypoints = props.overlayScope === 'map';
 
@@ -2312,7 +2320,7 @@ const pageWaypoints = props.overlayScope === 'map';
 function initialWaypointsOverlay(linked: boolean | undefined) {
   if (!showWaypointsOverlay.value) return false;
   if (linked !== undefined && (props.syncUrl || props.rememberSettings)) return linked;
-  return storedWaypointsOverlay(props.overlayScope!);
+  return storedWaypointsOverlay(waypointsScope);
 }
 const waypointsEnabled = ref(initialWaypointsOverlay(initialSettings.waypoints));
 watch(waypointsEnabled, (enabled) => emit('waypoints-overlay', enabled), { immediate: true });
@@ -2326,11 +2334,17 @@ let shownWaypoints: string | null = null;
 let waypointsRequest: AbortController | null = null;
 let requestedWaypoints: string | null = null;
 
-const waypointsHint = computed(() => {
-  if (pageWaypoints || !waypointsEnabled.value || !online.value || is3d.value || flyover.value) return null;
-  if (mapZoom.value === null) return null;
-  if (!waypointsZoomedIn(mapZoom.value)) return $gettext('Zoom in to see the waypoints');
-  if (nearbyTotal.value > nearbyWaypoints.value.length) {
+// the waypoints and the protection areas need a closer view: one hint for both. /map shows its own (it lists the waypoints)
+const zoomHint = computed(() => {
+  if (pageWaypoints || !online.value || is3d.value || flyover.value || mapZoom.value === null) return null;
+  const waypoints = waypointsEnabled.value;
+  if (
+    (waypoints && !waypointsZoomedIn(mapZoom.value)) ||
+    (protectionAreasVisible.value && mapZoom.value < PROTECTION_AREAS_MIN_ZOOM)
+  ) {
+    return $gettext('Zoom in to show more data');
+  }
+  if (waypoints && nearbyTotal.value > nearbyWaypoints.value.length) {
     return `${$gettext('Zoom in to see all the waypoints')} (${nearbyWaypoints.value.length} / ${nearbyTotal.value})`;
   }
   return null;
@@ -2393,7 +2407,7 @@ function setWaypointsOverlay(enabled: boolean) {
 // a click on the button: kept for this type of page only, and written in the URL when not the default of the page
 function toggleWaypointsOverlay() {
   setWaypointsOverlay(!waypointsEnabled.value);
-  storeWaypointsOverlay(props.overlayScope!, waypointsEnabled.value);
+  storeWaypointsOverlay(waypointsScope, waypointsEnabled.value);
   writeSettingsToUrl();
 }
 // back online: the waypoints of the view
@@ -3136,7 +3150,9 @@ const contains = (outer: Extent, inner: Extent) =>
 // the areas of the view and half a view around it: small moves and zooming in reuse them
 function loadProtectionAreas() {
   // offline, the request fails, and its extent would never be asked again
-  if (!map || !props.showProtectionAreas || !protectionAreasVisible.value || !online.value) return;
+  if (!map || !online.value) return;
+  // hidden, they are loaded only for the page to be told about those of its first view
+  if (!protectionAreasVisible.value && (!props.checkProtectionAreas || biodivSportsAreasChecked)) return;
   // zoomed out, the areas are hidden: nothing to load
   if (map.getZoom() < PROTECTION_AREAS_MIN_ZOOM) return;
   const view = getExtent();
@@ -4121,13 +4137,14 @@ function writeSettingsToUrl() {
       overlays: DENSITY_TYPES.filter((type) => densityEnabled[type]),
       // only when it differs from the default of the page: no noise in the URLs of /map
       ...(showWaypointsOverlay.value &&
-        waypointsEnabled.value !== defaultWaypointsOverlay(props.overlayScope!) && {
+        waypointsEnabled.value !== defaultWaypointsOverlay(waypointsScope) && {
           waypoints: waypointsEnabled.value,
         }),
-      protection: !props.showProtectionAreas || protectionAreasVisible.value,
+      protection: protectionAreasVisible.value,
       pin: props.pinnedSide,
     },
-    baseLayers[0].title
+    baseLayers[0].title,
+    props.protectionAreasByDefault
   );
   if (JSON.stringify(MAP_URL_KEYS.map((key) => query[key] ?? null)) !== settingsInUrl())
     // the document view may write the title of the document in the path at the same time
@@ -4148,12 +4165,12 @@ watch(settingsInUrl, () => {
     base: baseLayers[0].title,
     slopes: [],
     overlays: [],
-    protection: true,
+    protection: props.protectionAreasByDefault,
     ...parseMapUrl(route.query),
   };
   base.value = settings.base;
   if (settings.slopes.join() !== slopes.value.join()) slopes.value = settings.slopes;
-  protectionAreasVisible.value = props.showProtectionAreas && settings.protection;
+  protectionAreasVisible.value = settings.protection;
   for (const type of DENSITY_TYPES)
     setDensityOverlay(type, showDensityOverlays.value && settings.overlays.includes(type));
   setWaypointsOverlay(initialWaypointsOverlay(parseMapUrl(route.query).waypoints));

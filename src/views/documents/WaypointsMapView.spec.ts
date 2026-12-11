@@ -9,6 +9,7 @@ import { EUROPE_BBOX, WIDE_BBOX } from '@/components/map/default-extents';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { useGpsFilesStore } from '@/stores/gps-files';
+import { useOfflineStore } from '@/stores/offline';
 
 // the GPS files are kept in IndexedDB, which jsdom has not: they last as long as the page
 vi.mock('idb-keyval', () => ({
@@ -64,6 +65,7 @@ const mountView = async (url: string, isMobile = false) => {
             monochromeMarkers: Boolean,
             edit: Object,
             overlayScope: String,
+            protectionAreasByDefault: Boolean,
           },
           render: () => null,
         },
@@ -94,6 +96,31 @@ describe('WaypointsMapView', () => {
     expect((await mountView('/map', true)).router.currentRoute.value.query).toEqual({ bbox: EUROPE_BBOX });
   });
 
+  it('shows the sensitive areas by default, and says to zoom in for them too', async () => {
+    mockRequests();
+    const { map, zoomTo, hint } = await mountView('/map?bbox=1,2,3,4');
+    expect(map().props('protectionAreasByDefault')).toBe(true);
+    map().vm.$emit('protection-areas', true);
+
+    await zoomTo(10);
+    expect(hint()).toBe('Zoom in to show more data');
+    await zoomTo(11);
+    expect(hint()).toBeNull();
+
+    // offline, the map does not show them: no hint for them
+    useOfflineStore().online = false;
+    await zoomTo(10);
+    expect(hint()).toBeNull();
+    useOfflineStore().online = true;
+    await zoomTo(10);
+    expect(hint()).toBe('Zoom in to show more data');
+
+    // hidden: the waypoints alone
+    map().vm.$emit('protection-areas', false);
+    await zoomTo(10);
+    expect(hint()).toBeNull();
+  });
+
   it('shows the waypoints of the view from zoom 11 (OpenLayers, 10 of MapLibre), up to 500, with the filters of the link', async () => {
     const { getAll, answers } = mockRequests();
     const { map, zoomTo, hint } = await mountView('/map?bbox=1,2,3,4&wtyp=summit&overlays=outing');
@@ -101,7 +128,7 @@ describe('WaypointsMapView', () => {
 
     await zoomTo(9.4);
     expect(getAll).not.toHaveBeenCalled();
-    expect(hint()).toBe('Zoom in to see the waypoints');
+    expect(hint()).toBe('Zoom in to show more data');
 
     await zoomTo(9.5);
     expect(getAll).toHaveBeenCalledWith({ bbox: '1,2,3,4', wtyp: 'summit', limit: 500, pl: 'fr' });

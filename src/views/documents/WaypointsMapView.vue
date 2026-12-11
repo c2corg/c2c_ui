@@ -30,6 +30,8 @@
         @overlay-tracks="overlayTracks = $event"
         @zoom="zoom = $event"
         @waypoints-overlay="waypointsShown = $event"
+        @protection-areas="protectionAreasShown = $event"
+        protection-areas-by-default
       />
       <div v-if="hint" class="map-hint" :class="{ 'is-bottom': editing }" role="status">{{ hint }}</div>
       <!-- a GPS file dragged over the page -->
@@ -68,6 +70,7 @@ import type { MapEdit } from '@/components/map/C2cMap.vue';
 import MapTracksPanel from '@/components/map/MapTracksPanel.vue';
 import { EUROPE_BBOX, WIDE_BBOX } from '@/components/map/default-extents';
 import { type DensityTrack, searchOverlayFilters } from '@/components/map/density-overlays';
+import { PROTECTION_AREAS_MIN_ZOOM } from '@/components/map/map-layers';
 import { MONOCHROME_URL_KEY, withoutDisplaySettings } from '@/components/map/map-url-keys';
 import { WAYPOINTS_LIMIT, waypointsZoomedIn } from '@/components/map/waypoints-overlay';
 import c2c from '@/js/apis/c2c';
@@ -79,6 +82,7 @@ import { gpsTrackEditGeometry, gpsTrackGeometry } from '@/js/geo/track-edit/docu
 import type { EditGeometry } from '@/js/geo/track-edit/track-ops';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { useGpsFilesStore } from '@/stores/gps-files';
+import { useOfflineStore } from '@/stores/offline';
 
 // the waypoints are shown from a zoom, at most a number of them (waypoints-overlay.ts, shared with the "Waypoints" overlay
 // of the other maps); further out, the overlays show where the routes and the outings are
@@ -91,6 +95,10 @@ const { $gettext, $language, $screen } = useGlobalProperties();
 const zoom = ref<number | null>(null);
 // the "Waypoints" button of the map: off, no waypoint is fetched nor shown
 const waypointsShown = ref(true);
+// the "Sensitive areas" button of the map (it says at once whether they are shown)
+const protectionAreasShown = ref(false);
+// offline, the map neither loads nor shows the sensitive areas: zooming in would not bring them
+const offline = useOfflineStore();
 const waypoints = ref<C2cDocument[]>([]);
 const total = ref(0);
 // a waypoint, or a route or an outing of the overlays (DensityTrack), hovered on the map or in the panel
@@ -277,9 +285,15 @@ function highlightFromPanel(document: { type?: string; document_id?: number } | 
 const { dragging, listeners: dropListeners } = useFileDrop((files) => void panelEl.value?.importFiles(files));
 
 const hint = computed(() => {
-  if (zoom.value === null || !waypointsShown.value) return null;
-  if (!zoomedIn.value) return $gettext('Zoom in to see the waypoints');
-  if (total.value > waypoints.value.length) {
+  if (zoom.value === null) return null;
+  // one hint for all that needs a closer view
+  if (
+    (waypointsShown.value && !zoomedIn.value) ||
+    (protectionAreasShown.value && offline.online && zoom.value < PROTECTION_AREAS_MIN_ZOOM)
+  ) {
+    return $gettext('Zoom in to show more data');
+  }
+  if (waypointsShown.value && total.value > waypoints.value.length) {
     return `${$gettext('Zoom in to see all the waypoints')} (${waypoints.value.length} / ${total.value})`;
   }
   return null;
