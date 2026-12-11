@@ -871,6 +871,27 @@ const externalLinkDocument = z.object({
   added_by: z.nullish(deletedDocumentUser),
 });
 
+// what a moderator should look at in an archived copy before using it: a file (not a web page), a "not found" title,
+// a domain for sale, a title other than the one of the link, the home page of the site
+export const LINK_ARCHIVE_DOUBTS = ['file', 'soft_404', 'parked', 'title_changed', 'home'] as const;
+
+// the copy of the page the Wayback Machine kept, proposed for a link whose page is gone, and the decision of a
+// moderator: 'validated' (the texts link the copy) or 'refused' (no copy usable)
+const linkArchive = z.object({
+  // https://web.archive.org/web/<14 digits>/<address>; null: no copy found
+  url: z.nullable(z.string()),
+  captured_at: z.nullable(z.string()),
+  title: z.nullable(z.string()),
+  // unknown ones (a newer API) kept, not shown
+  doubts: z.array(z.string()),
+  looked_up_at: z.nullable(z.string()),
+  review: z.nullable(z.enum(['validated', 'refused'])),
+  reviewed_at: z.nullable(z.string()),
+  reviewed_by: z.nullish(deletedDocumentUser),
+});
+
+export type LinkArchive = z.input<typeof linkArchive>;
+
 const externalLink = z.object({
   url: z.string(),
   host: z.string(),
@@ -903,6 +924,8 @@ const externalLink = z.object({
   hand_check_due: z.nullish(z.boolean()),
   // one of the new links (added lately by a contributor, not reviewed), whatever the list
   new: z.nullish(z.boolean()),
+  // its archived copy (null: never looked up; optional: older API)
+  archive: z.nullish(linkArchive),
   documents_count: z.number(),
   documents: z.array(externalLinkDocument),
 });
@@ -916,6 +939,8 @@ export const externalLinksPage = z.object({
   hand_checks: z.nullish(z.number()),
   // the links added lately by contributors, not reviewed (optional: older API)
   new_links: z.nullish(z.number()),
+  // the links whose texts link their archived copy (optional: older API)
+  archived_links: z.nullish(z.number()),
   links: z.array(externalLink),
 });
 
@@ -952,6 +977,18 @@ export const externalLinkReplace = z.object({
   new_url: z.string(),
   documents: z.array(z.number()),
   // a text (lang), or an address field (field: 'url', the site of a hut...)
+  skipped: z.array(z.object({ document_id: z.number(), lang: z.nullish(z.string()), field: z.nullish(z.string()) })),
+});
+
+// what a moderator does with the archived copy of a link: the texts link it (the proposed one, or another copy of the
+// page), none is usable, or no decision any more (the texts link the address again)
+export type LinkArchiveAction = 'use' | 'refuse' | 'cancel';
+
+// the documents changed (a new version each), the texts and address fields that write the address otherwise
+export const externalLinkArchive = z.object({
+  url: z.string(),
+  archive: z.nullable(linkArchive),
+  documents: z.array(z.number()),
   skipped: z.array(z.object({ document_id: z.number(), lang: z.nullish(z.string()), field: z.nullish(z.string()) })),
 });
 
