@@ -45,7 +45,7 @@
     "d3": "7.9.2",
     "dayjs": "1.11.23",
     "diff-match-patch-es": "2.0.1",
-    "dompurify": "3.5.0",
+    "dompurify": "3.5.1",
     "exifreader": "4.56.0",
     "file-saver": "2.0.5",
     "idb-keyval": "6.3.0",
