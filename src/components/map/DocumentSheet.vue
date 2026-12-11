@@ -103,6 +103,7 @@ function onLinkClick(event: MouseEvent) {
   /* over views that take the pointers and forbid selecting */
   touch-action: auto;
   user-select: text;
+  container-type: inline-size;
 
   /* the handle of a bottom sheet */
   &::before {
@@ -115,6 +116,24 @@ function onLinkClick(event: MouseEvent) {
     transform: translateX(-50%);
     border-radius: 2px;
     background: var(--c2c-grey-lighter);
+  }
+}
+
+/* a narrow sheet (a phone): smaller icon and thumbnail leave their room to the title */
+@container (max-width: 22rem) {
+  .document-sheet-head {
+    gap: 0.5rem;
+  }
+
+  .document-sheet-icon {
+    width: 2rem;
+    height: 2rem;
+    font-size: 1rem;
+  }
+
+  .document-sheet-thumbnail {
+    width: 2.75rem;
+    height: 2.75rem;
   }
 }
 

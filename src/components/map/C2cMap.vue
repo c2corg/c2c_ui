@@ -490,6 +490,7 @@
       :key="`${sheetDocument.type}-${sheetDocument.document_id}`"
       :document="sheetDocument"
       :class="{ 'is-below': sheetBelow }"
+      :style="sheetBelow ? sheetStyle : undefined"
       :open-in-new-tab="openInNewTab"
       :opening="!sheetReady"
       @close="closeSheet"
@@ -622,6 +623,7 @@ import {
 } from './map-url-state';
 import type { Waypoint as CameraWaypoint } from './panorama-peaks';
 import { scrollPassthrough } from './scroll-passthrough';
+import { sheetPlacement } from './sheet-placement';
 import { followSheet } from './sheet-scroll';
 import { TrackEditor, type TrackEditorState } from './track-editor';
 import { trackTimeElement, trackTimePoints } from './track-times';
@@ -2109,6 +2111,22 @@ const SHEET_BELOW_MAX_HEIGHT = 450;
 const sheetBelow = computed(
   () => !isFullscreen.value && mapSize.value.height > 0 && mapSize.value.height < SHEET_BELOW_MAX_HEIGHT
 );
+// below the map, the sheet is as wide as it needs, centred on the map as far as the window allows
+const sheetStyle = shallowRef<Record<string, string> | undefined>();
+function placeSheet() {
+  const map = rootElementEl.value;
+  if (!map || !sheetDocument.value || !sheetBelow.value) return;
+  // the side menu covers the page at its left: the room it leaves is where the page starts
+  const pageLeft = window.document.querySelector('.page-content')?.getBoundingClientRect().left ?? 0;
+  const { left, width } = sheetPlacement(
+    map.getBoundingClientRect().left,
+    map.clientWidth,
+    pageLeft,
+    window.innerWidth
+  );
+  sheetStyle.value = { left: `${left}px`, right: 'auto', width: `${width}px`, maxWidth: 'none', margin: '0' };
+}
+watch([sheetDocument, sheetBelow, mapSize], placeSheet, { flush: 'post' });
 // false just after a tap opened the sheet: the click that follows it would land on its links
 const sheetReady = ref(true);
 let sheetTimeout: ReturnType<typeof setTimeout> | undefined;
@@ -4269,6 +4287,7 @@ onMounted(() => {
   document.addEventListener('fullscreenchange', onFullscreenChange);
   document.addEventListener('keydown', onSheetKeydown);
   document.addEventListener('click', onSheetOutsideClick);
+  window.addEventListener('resize', placeSheet);
   // scrolling the page past the map does not zoom or pan it; nothing to scroll in full screen
   stopScrollPassthrough = scrollPassthrough(
     mapElementEl.value!,
@@ -4296,6 +4315,7 @@ onBeforeUnmount(() => {
   clearTimeout(sheetTimeout);
   document.removeEventListener('keydown', onSheetKeydown);
   document.removeEventListener('click', onSheetOutsideClick);
+  window.removeEventListener('resize', placeSheet);
   document.removeEventListener('fullscreenchange', onFullscreenChange);
   showLayerSwitcher.value = false;
   stopScrollPassthrough?.();
@@ -5041,6 +5061,8 @@ html[data-theme='dark'] .ol-control-use-map-as-filter.ol-control-use-map-as-filt
 
 .c2c-map > .map-document-sheet {
   z-index: 3;
+  /* more than the 30rem of a sheet on a large map */
+  max-width: 37.5rem;
 }
 
 /* hanging below a low map, over what follows it: no handle, the corners and the shadow below. As high as its content:
