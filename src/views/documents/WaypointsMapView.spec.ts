@@ -9,6 +9,7 @@ import { EUROPE_BBOX, WIDE_BBOX } from '@/components/map/default-extents';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { useGpsFilesStore } from '@/stores/gps-files';
+import { useOfflineStore } from '@/stores/offline';
 
 // the GPS files are kept in IndexedDB, which jsdom has not: they last as long as the page
 vi.mock('idb-keyval', () => ({
@@ -105,6 +106,14 @@ describe('WaypointsMapView', () => {
     expect(hint()).toBe('Zoom in to show more data');
     await zoomTo(11);
     expect(hint()).toBeNull();
+
+    // offline, the map does not show them: no hint for them
+    useOfflineStore().online = false;
+    await zoomTo(10);
+    expect(hint()).toBeNull();
+    useOfflineStore().online = true;
+    await zoomTo(10);
+    expect(hint()).toBe('Zoom in to show more data');
 
     // hidden: the waypoints alone
     map().vm.$emit('protection-areas', false);
