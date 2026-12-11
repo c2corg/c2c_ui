@@ -46,6 +46,7 @@ import { useGlobalProperties } from '@/js/composables/global-properties';
 import constants from '@/js/constants';
 import type Field from '@/js/constants/Field';
 import { documentProperty, useDocumentType } from '@/js/properties';
+import { isSearchable } from '@/js/search-text';
 import type { AssociationList, C2cDocument } from '@/js/vue-plugins/document-utils';
 
 type AssociationItem = {
@@ -139,7 +140,7 @@ function hide() {
 function search(event: Event) {
   const text = (event.target as HTMLInputElement).value;
 
-  if (text.length >= 3) {
+  if (isSearchable(text)) {
     c2c
       .search({
         q: text,
