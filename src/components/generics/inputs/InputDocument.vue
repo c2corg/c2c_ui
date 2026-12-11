@@ -157,6 +157,7 @@ import constants from '@/js/constants';
 import debounce from '@/js/debounce';
 import { opensInNewTab } from '@/js/new-tab';
 import { shortRating as shortRouteRating } from '@/js/ratings';
+import { isSearchable } from '@/js/search-text';
 import { documentLocation, type C2cDocument } from '@/js/vue-plugins/document-utils';
 import { useAppSettingsStore } from '@/stores/app-settings';
 
@@ -386,7 +387,7 @@ function loadOptions() {
 }
 
 const onInput = debounce(() => {
-  if (!searchText.value || searchText.value.length < 3) {
+  if (!isSearchable(searchText.value)) {
     promise.value = {};
     return;
   }
