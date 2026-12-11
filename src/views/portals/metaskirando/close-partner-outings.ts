@@ -138,17 +138,21 @@ export type CloseOuting = { outing: PartnerOuting; distance: number };
 /**
  * The outings within `radius` metres of one of the points, with their distance to the nearest one, in the order of the
  * API (the newest first), `max` at most: those of the partner sites and those of c2c, but the c2c outings of `exclude`
- * (the document ids the page lists already) and the outings located only by the centre of their area.
+ * (the document ids the page lists already), the outings of `excludeIds` (their `id`, as the page lists them already
+ * under "Other sites") and the outings located only by the centre of their area.
  */
 export function closeOutings(
   items: PartnerOuting[],
   points: LonLat[],
-  { radius = CLOSE_RADIUS, max = CLOSE_MAX, exclude = [] as number[] } = {}
+  { radius = CLOSE_RADIUS, max = CLOSE_MAX, exclude = [] as number[], excludeIds = [] as string[] } = {}
 ): CloseOuting[] {
   const result: CloseOuting[] = [];
   for (const outing of items) {
     if (result.length >= max) {
       break;
+    }
+    if (excludeIds.includes(outing.id)) {
+      continue;
     }
     if (outing.source === 'c2c' && (outing.document_id === undefined || exclude.includes(outing.document_id))) {
       continue;

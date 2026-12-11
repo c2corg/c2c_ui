@@ -134,6 +134,10 @@ describe('closeOutings', () => {
     ];
     expect(closeOutings(items, [SUMMIT]).map(({ outing }) => outing.id)).toEqual(['c2c:77', 'c2c:78', 'a']);
     expect(closeOutings(items, [SUMMIT], { exclude: [77] }).map(({ outing }) => outing.id)).toEqual(['c2c:78', 'a']);
+    // and the outings of the "Other sites" section, by their id
+    expect(closeOutings(items, [SUMMIT], { excludeIds: ['a', 'c2c:78'] }).map(({ outing }) => outing.id)).toEqual([
+      'c2c:77',
+    ]);
   });
 
   it('leaves out the centres of areas and the outings without a location', () => {

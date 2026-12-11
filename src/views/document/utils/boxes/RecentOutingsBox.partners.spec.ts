@@ -7,7 +7,7 @@ import RecentOutingsBox from './RecentOutingsBox.vue';
 import InputCheckbox from '@/components/generics/inputs/InputCheckbox.vue';
 import service, { type PartnerOuting } from '@/js/apis/partner-outings-service';
 import { fromLonLat } from '@/js/geo/projection';
-import { c2cOuting, partnerOuting } from '@/views/portals/metaskirando/fixtures';
+import { c2cOuting, linkedOuting, partnerOuting, partnerRoute } from '@/views/portals/metaskirando/fixtures';
 
 const config = vi.hoisted(() => ({ isBackendSelectable: false, urls: { name: 'demo' } }));
 vi.mock('@/js/config', () => ({ default: config }));
@@ -44,9 +44,24 @@ const route = {
 
 const located = (id: string, lonLat: number[], quality = 'summit_match') =>
   partnerOuting({ id, title: id, geometry: { geom: point(lonLat), quality } });
+const interpolate = (text: string, rest: unknown[]) =>
+  text.replace(/%\{(\w+)\}/g, (_, name) => String((rest.find((item) => typeof item === 'object') as never)?.[name]));
 const answer = (items: PartnerOuting[]) => ({ total: items.length, items, sources: [] });
 
 let getAll: ReturnType<typeof vi.spyOn>;
+let getRoutes: ReturnType<typeof vi.spyOn>;
+
+type Query = Record<string, unknown>;
+// GET /partner-outings is asked twice by a waypoint: the outings close by (bbox) and the linked ones (w)
+const queries = () => (getAll.mock.calls as unknown[][]).map((call) => call[0] as Query);
+const proximityCalls = () => queries().filter((query: Query) => query.bbox);
+const linkedCalls = () => queries().filter((query: Query) => query.w);
+// the answer of the close outings, then that of the linked ones
+const mockOutings = (close: PartnerOuting[], linked: PartnerOuting[] = []) =>
+  getAll.mockImplementation(((query: Query) => Promise.resolve(answer(query.w ? linked : close))) as never);
+
+// unmounted after each test: a box left mounted would ask again when the view mode of the next one changes
+const mounted: { unmount: () => void }[] = [];
 
 const mountBox = async (document: object = waypoint()) => {
   const wrapper = mount(RecentOutingsBox, {
@@ -55,7 +70,8 @@ const mountBox = async (document: object = waypoint()) => {
       components: { InputCheckbox },
       config: {
         globalProperties: {
-          $gettext: (text: string) => text,
+          $gettext: (text: string, ...rest: unknown[]) => interpolate(text, rest),
+          $ngettext: (text: string, plural: string, n: number) => interpolate(n === 1 ? text : plural, [{ n }]),
           $language: { current: 'en' },
           $filters: { uppercaseFirstLetter: (text: string) => text.charAt(0).toUpperCase() + text.slice(1) },
           $documentUtils: {
@@ -70,9 +86,11 @@ const mountBox = async (document: object = waypoint()) => {
         PrettyOutingLink: { props: ['outing'], template: '<div class="c2c-outing">{{ outing.document_id }}</div>' },
         AddLink: { template: '<a class="add-link"><slot /></a>' },
         Activities: true,
+        FaIcon: true,
       },
     },
   });
+  mounted.push(wrapper);
   await flushPromises();
   return wrapper;
 };
@@ -87,26 +105,31 @@ describe('RecentOutingsBox, the partner outings', () => {
     isDraftView.value = false;
     isNormalView.value = true;
     getAll = vi.spyOn(service, 'getAll');
+    getRoutes = vi.spyOn(service, 'getRoutes').mockResolvedValue({ total: 0, items: [] });
+    getAll.mockClear();
+    getRoutes.mockClear();
+    mockOutings([]);
   });
   afterEach(() => {
+    mounted.splice(0).forEach((wrapper) => wrapper.unmount());
     vi.restoreAllMocks();
   });
 
   it('lists the close outings of a waypoint under its own outings, from one request', async () => {
-    getAll.mockResolvedValue(
-      answer([
-        located('At the summit', north(5)),
-        // listed above already
-        c2cOuting({ id: 'c2c:9', document_id: 9, geometry: { geom: point(SUMMIT), quality: 'start' } }),
-        c2cOuting({ title: 'Close c2c', geometry: { geom: point(north(300)), quality: 'start' } }),
-        located('Below', north(1200), 'start'),
-        located('Far', north(5000), 'start'),
-      ])
-    );
+    mockOutings([
+      located('At the summit', north(5)),
+      // listed above already
+      c2cOuting({ id: 'c2c:9', document_id: 9, geometry: { geom: point(SUMMIT), quality: 'start' } }),
+      c2cOuting({ title: 'Close c2c', geometry: { geom: point(north(300)), quality: 'start' } }),
+      located('Below', north(1200), 'start'),
+      located('Far', north(5000), 'start'),
+    ]);
     const wrapper = await mountBox();
 
-    expect(getAll).toHaveBeenCalledTimes(1);
-    const [query] = getAll.mock.calls[0] as [Record<string, unknown>];
+    // one request for the outings close by, one for the linked ones
+    expect(proximityCalls()).toHaveLength(1);
+    expect(linkedCalls()).toHaveLength(1);
+    const [query] = proximityCalls();
     expect(query.bbox).toHaveLength(4);
     // a waypoint lists every activity
     expect(query.act).toBeUndefined();
@@ -132,16 +155,16 @@ describe('RecentOutingsBox, the partner outings', () => {
   });
 
   it('shows the box for partner outings alone, and asks those of the activities of a route', async () => {
-    getAll.mockResolvedValue(answer([located('On the summit', north(10))]));
+    mockOutings([located('On the summit', north(10))]);
     const wrapper = await mountBox(route);
 
-    const [query] = getAll.mock.calls[0] as [Record<string, unknown>];
+    const [query] = proximityCalls();
     expect(query.act).toEqual(['skitouring']);
     expect(partnerTitles(wrapper)[0]).toContain('On the summit');
   });
 
   it('is the box of before when nothing is close, or when the API fails (404 of an older API)', async () => {
-    getAll.mockResolvedValue(answer([located('Far', north(5000))]));
+    mockOutings([located('Far', north(5000))]);
     let wrapper = await mountBox();
     expect(wrapper.find('[data-test="partner-outings"]').exists()).toBe(false);
     expect(wrapper.find('.c2c-outing').exists()).toBe(true);
@@ -155,14 +178,17 @@ describe('RecentOutingsBox, the partner outings', () => {
     expect(wrapper.find('.box').exists()).toBe(false);
   });
 
-  it('asks nothing for a document without a location, or of another type', async () => {
+  it('asks no close outings for a document without a location, and nothing for another type', async () => {
     await mountBox({ ...waypoint(), geometry: null });
+    expect(proximityCalls()).toHaveLength(0);
+    getAll.mockClear();
     await mountBox({ ...waypoint(), type: 'i' });
     expect(getAll).not.toHaveBeenCalled();
+    expect(getRoutes).not.toHaveBeenCalled();
   });
 
   it('is shown on the production backend too', async () => {
-    getAll.mockResolvedValue(answer([located('At the summit', north(5))]));
+    mockOutings([located('At the summit', north(5))]);
     config.urls.name = 'prod';
     expect((await mountBox()).find('[data-test="partner-outings"]').exists()).toBe(true);
   });
@@ -171,5 +197,133 @@ describe('RecentOutingsBox, the partner outings', () => {
     isNormalView.value = false;
     await mountBox();
     expect(getAll).not.toHaveBeenCalled();
+  });
+
+  describe('the other sites', () => {
+    const otherSites = (wrapper: Awaited<ReturnType<typeof mountBox>>) => wrapper.find('[data-test="other-sites"]');
+
+    it('lists the partner outings linked to a waypoint, with their role, between the c2c ones and those close by', async () => {
+      mockOutings(
+        [located('gulliver:1', north(5)), located('Only close', north(100))],
+        [
+          linkedOuting({ id: 'gulliver:1', title: 'Linked and close' }),
+          linkedOuting({
+            id: 'skitour:2',
+            title: 'At the start',
+            waypoints: [{ document_id: 37371, role: 'start', position: 0 }],
+          }),
+          // linked to another waypoint: no role of this one
+          linkedOuting({
+            id: 'skitour:3',
+            title: 'Elsewhere',
+            waypoints: [{ document_id: 5, role: 'hut', position: 0 }],
+          }),
+          // the c2c outings of the routes of the waypoint are in the c2c list above
+          c2cOuting({ id: 'c2c:9', document_id: 9 }),
+          linkedOuting({ id: 'gulliver:1', title: 'Twice in the answer' }),
+        ]
+      );
+      const wrapper = await mountBox();
+
+      const [query] = linkedCalls();
+      expect(query.w).toBe(37371);
+      expect(query.sources).toEqual(expect.not.arrayContaining(['c2c']));
+      expect(query.sources).toContain('skitour');
+      expect(query.date).toMatch(/^\d{4}-\d{2}-\d{2},\d{4}-\d{2}-\d{2}$/);
+      // the waypoint page asks its partner routes to the box of its routes only
+      expect(getRoutes).not.toHaveBeenCalled();
+
+      const lines = otherSites(wrapper).findAll('[data-test="partner-outing"]');
+      expect(lines.map((line) => line.text().replace(/\s+/g, ' '))).toEqual([
+        expect.stringContaining('Linked and close'),
+        expect.stringContaining('At the start'),
+        expect.stringContaining('Elsewhere'),
+      ]);
+      expect(
+        lines.map((line) => line.find('[data-test="role"]').exists() && line.find('[data-test="role"]').text())
+      ).toEqual(['summit', 'start', false]);
+      expect(otherSites(wrapper).find('.other-sites-title').text()).toBe('Other sites');
+
+      // each outing once: the close ones leave out those of the section
+      expect(wrapper.find('[data-test="partner-outings"]').text()).not.toContain('gulliver:1');
+      expect(wrapper.find('[data-test="partner-outings"]').text()).toContain('Only close');
+      const html = wrapper.html();
+      expect(html.indexOf('c2c-outing')).toBeLessThan(html.indexOf('data-test="other-sites"'));
+      expect(html.indexOf('data-test="other-sites"')).toBeLessThan(html.indexOf('data-test="partner-outings"'));
+    });
+
+    it('shows ten rows, then the others on request, the button staying to fold them', async () => {
+      mockOutings(
+        [located('skitour:11', north(5)), located('skitour:3', north(6))],
+        Array.from({ length: 12 }, (_, i) => linkedOuting({ id: `skitour:${i}`, title: `Outing ${i}` }))
+      );
+      const wrapper = await mountBox();
+      const rows = () => otherSites(wrapper).findAll('[data-test="partner-outing"]');
+      const more = () => otherSites(wrapper).find('[data-test="other-sites-more"]');
+
+      expect(rows()).toHaveLength(10);
+      expect(more().text()).toBe('Show 2 more outings');
+      // only the outings shown leave the list of those close by: the eleventh is there until it is shown
+      expect(wrapper.find('[data-test="partner-outings"]').text()).toContain('skitour:11');
+      expect(wrapper.find('[data-test="partner-outings"]').text()).not.toContain('skitour:3');
+
+      await more().trigger('click');
+      expect(rows()).toHaveLength(12);
+      expect(more().text()).toBe('Show fewer');
+      expect(more().attributes('aria-expanded')).toBe('true');
+      expect(wrapper.find('[data-test="partner-outings"]').exists()).toBe(false);
+    });
+
+    it('shows the box for them alone', async () => {
+      mockOutings([], [linkedOuting()]);
+      const wrapper = await mountBox(waypoint([]));
+      expect(otherSites(wrapper).text()).toContain('Grand Arc');
+    });
+
+    it('forgets an answer that comes after the view changed', async () => {
+      let release: (value: unknown) => void = () => undefined;
+      getAll.mockImplementation(((query: Query) =>
+        query.w ? new Promise((resolve) => (release = resolve)) : Promise.resolve(answer([]))) as never);
+      const wrapper = await mountBox();
+      isNormalView.value = false;
+      await flushPromises();
+      release(answer([linkedOuting()]));
+      await flushPromises();
+      expect(otherSites(wrapper).exists()).toBe(false);
+    });
+
+    it('is the box of before when the API fails, even on the sources it does not know (400)', async () => {
+      getAll.mockImplementation(((query: Query) =>
+        query.w ? Promise.reject(new Error('Network')) : Promise.resolve(answer([]))) as never);
+      expect(otherSites(await mountBox()).exists()).toBe(false);
+
+      // a 400 for `sources`: asked again without them, the c2c outings dropped
+      getAll.mockImplementation(((query: Query) =>
+        query.sources
+          ? Promise.reject(Object.assign(new Error('Bad Request'), { response: { status: 400 } }))
+          : Promise.resolve(answer(query.w ? [c2cOuting(), linkedOuting()] : []))) as never);
+      const wrapper = await mountBox();
+      expect(otherSites(wrapper).findAll('[data-test="partner-outing"]')).toHaveLength(1);
+    });
+
+    it('lists the partner routes matching a route, from one request', async () => {
+      getRoutes.mockResolvedValue({
+        total: 2,
+        items: [partnerRoute(), partnerRoute({ id: 'gulliver:5', title: null, source: 'gulliver' })],
+      });
+      const wrapper = await mountBox(route);
+
+      expect(getRoutes).toHaveBeenCalledTimes(1);
+      expect(getRoutes.mock.calls[0][0]).toMatchObject({ r: 46393, pl: 'en' });
+      // its outings are those of the matched route, which the API does not list by route: not asked
+      expect(linkedCalls()).toHaveLength(0);
+      const lines = otherSites(wrapper).findAll('[data-test="partner-route"]');
+      expect(lines).toHaveLength(2);
+      expect(lines[0].text()).toContain('Versant Sud');
+      expect(lines[0].text()).toContain('4 outings');
+      expect(lines[0].find('a').attributes('href')).toBe('https://skitour.fr/topos/11');
+      // no title: the site names it
+      expect(lines[1].text()).toContain('Route on Skitour');
+    });
   });
 });

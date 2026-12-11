@@ -4,8 +4,13 @@
       <span>{{ $gettext('Associated routes') }}</span>
     </h2>
     <div v-if="disableActivitySplit">
-      <div v-for="route of source" :key="route.document_id">
+      <div
+        v-for="route of source"
+        :key="route.document_id"
+        :class="{ 'with-other-sites': partnerRoutesOf(route).length }"
+      >
         <pretty-route-link :route="route" hide-area />
+        <partner-route-badge v-for="partner of partnerRoutesOf(route)" :key="partner.id" :route="partner" />
       </div>
     </div>
     <template v-else>
@@ -18,13 +23,41 @@
             </h3>
           </template>
           <template #content>
-            <div v-for="(route, i) of routes[activity]" :key="i">
+            <div
+              v-for="(route, i) of routes[activity]"
+              :key="i"
+              :class="{ 'with-other-sites': partnerRoutesOf(route).length }"
+            >
               <pretty-route-link :route="route" hide-activities hide-area />
+              <partner-route-badge v-for="partner of partnerRoutesOf(route)" :key="partner.id" :route="partner" />
             </div>
           </template>
         </accordion-item>
       </div>
     </template>
+    <!-- the partner routes that match none of the routes above -->
+    <div v-if="shownOtherRoutes.length" class="other-sites" data-test="other-sites-routes">
+      <p class="other-sites-title has-text-grey">{{ $gettext('Other sites') }}</p>
+      <partner-route-line v-for="partner of shownOtherRoutes" :key="partner.id" :route="partner" show-match />
+      <button
+        v-if="partnerRoutesBySite.others.length > OTHER_SITES_ROWS"
+        type="button"
+        class="button is-small is-text"
+        :aria-expanded="showAllOtherRoutes"
+        data-test="other-sites-more"
+        @click="showAllOtherRoutes = !showAllOtherRoutes"
+      >
+        {{
+          showAllOtherRoutes
+            ? $gettext('Show fewer')
+            : $ngettext(
+                'Show %{n} more route',
+                'Show %{n} more routes',
+                partnerRoutesBySite.others.length - OTHER_SITES_ROWS
+              )
+        }}
+      </button>
+    </div>
     <div v-if="!hideButtons" class="has-text-centered add-section">
       <router-link :to="{ name: 'routes', query: query }" class="button is-primary" v-if="source.length">
         <span v-translate>Filter results</span>&nbsp;<span class="badge">{{ totalRoutes }}</span>
@@ -35,12 +68,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, toRef } from 'vue';
 import { useRoute } from 'vue-router';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { documentProperty } from '@/js/properties';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
+import PartnerRouteBadge from '@/views/portals/metaskirando/PartnerRouteBadge.vue';
+import PartnerRouteLine from '@/views/portals/metaskirando/PartnerRouteLine.vue';
+import { OTHER_SITES_ROWS, routesBySite } from '@/views/portals/metaskirando/other-sites';
+import { useOtherSites } from '@/views/portals/metaskirando/use-other-sites';
 
 const props = defineProps({
   ...documentProperty,
@@ -56,7 +93,7 @@ const props = defineProps({
 });
 
 const pageRoute = useRoute();
-const { $documentUtils } = useGlobalProperties();
+const { $documentUtils, $language, $ngettext } = useGlobalProperties();
 
 // the routes of a waypoint (all of them, as a page with its total), or the routes associated to a document
 const associations = computed(
@@ -99,6 +136,27 @@ const routes = computed(() => {
   return result;
 });
 
+// the same routes on other sites, for a waypoint: next to the route of c2c each matches, or in a group of their own
+const { routes: partnerRoutes } = useOtherSites(
+  toRef(props, 'document'),
+  () => $language?.current,
+  () => ({ routes: props.document.type === 'w' })
+);
+const partnerRoutesBySite = computed(() =>
+  routesBySite(
+    partnerRoutes.value,
+    source.value.map((route) => route.document_id!)
+  )
+);
+const partnerRoutesOf = (route: C2cDocument) => partnerRoutesBySite.value.matched.get(route.document_id!) ?? [];
+
+const showAllOtherRoutes = ref(false);
+const shownOtherRoutes = computed(() =>
+  showAllOtherRoutes.value
+    ? partnerRoutesBySite.value.others
+    : partnerRoutesBySite.value.others.slice(0, OTHER_SITES_ROWS)
+);
+
 const totalRoutes = computed(() => associations.value.all_routes?.total || associations.value.routes?.length);
 </script>
 
@@ -115,6 +173,22 @@ h3 {
 
 .add-section {
   margin-top: 1.5rem;
+}
+
+.with-other-sites {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.5rem;
+}
+
+.other-sites {
+  margin-top: 1.5rem;
+}
+
+.other-sites-title {
+  font-size: 0.875rem;
+  margin-bottom: 0.25rem;
 }
 
 .badge {

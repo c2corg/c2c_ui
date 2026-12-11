@@ -11,6 +11,7 @@
       &hairsp;&bull;&hairsp;
     </span>
     <span>{{ outing.title }}</span>
+    <span v-if="roleLabel" class="role-tag tag is-light" data-test="role">{{ roleLabel }}</span>
     <span class="has-text-normal">
       <activities :activities="outing.activities" class="is-size-4 has-text-secondary icon-activities" />
       <!-- the licence of the sources asks for the author and the site on every line -->
@@ -39,9 +40,29 @@ const props = defineProps({
     type: Object as PropType<PartnerOuting>,
     required: true,
   },
+  // the part the waypoint of the page plays in the outing ('summit', 'start'...), if known
+  role: {
+    type: String as PropType<string | null>,
+    default: null,
+  },
 });
 
 const { $gettext } = useGlobalProperties();
+
+const roleLabel = computed(() => {
+  switch (props.role) {
+    case 'summit':
+      return $gettext('summit', 'partner outing role');
+    case 'start':
+      return $gettext('start', 'partner outing role');
+    case 'end':
+      return $gettext('end', 'partner outing role');
+    case 'hut':
+      return $gettext('hut', 'partner outing role');
+    default:
+      return null;
+  }
+});
 
 // an outing of c2c opens in the site; one of another site opens its page there in a new tab
 const isC2c = computed(() => props.outing.source === 'c2c' && props.outing.document_id !== undefined);
@@ -72,6 +93,14 @@ const linkProps = computed(() => {
 /* as small as the markers of a c2c outing line */
 .pretty-partner-outing-link :deep(.source-badge) {
   height: 1.4em;
+  padding: 0 0.5em;
+  font-size: 0.7rem;
+  vertical-align: text-bottom;
+}
+
+.role-tag {
+  height: 1.4em;
+  margin-left: 0.5em;
   padding: 0 0.5em;
   font-size: 0.7rem;
   vertical-align: text-bottom;

@@ -1,7 +1,14 @@
 <template>
   <div
     class="box no-print"
-    v-if="!isDraftView && (showAddOutingButton || outings.length !== 0 || partnerOutings.length !== 0)"
+    v-if="
+      !isDraftView &&
+      (showAddOutingButton ||
+        outings.length !== 0 ||
+        partnerOutings.length !== 0 ||
+        otherOutings.length !== 0 ||
+        otherRoutes.length !== 0)
+    "
   >
     <div class="title is-2">
       <span v-if="['image', 'article'].includes(documentType)" v-translate>Associated outings</span>
@@ -12,7 +19,31 @@
       <pretty-outing-link :outing="outing" />
     </div>
 
-    <!-- the outings close to a route or a waypoint, of the partner sites and of c2c (not on camptocamp.org yet) -->
+    <!-- the partner outings linked to the waypoint, and the partner routes of the route: the other sites -->
+    <div v-if="otherOutings.length || otherRoutes.length" class="other-sites" data-test="other-sites">
+      <p class="other-sites-title has-text-grey">{{ $gettext('Other sites') }}</p>
+      <div v-for="outing of shownOutings" :key="outing.id">
+        <pretty-partner-outing-link :outing="outing" :role="roleOf(outing, document.document_id)" />
+      </div>
+      <partner-route-line v-for="route of otherRoutes" :key="route.id" :route="route" />
+      <button
+        v-if="otherOutings.length > OTHER_SITES_ROWS"
+        type="button"
+        class="button is-small is-text"
+        :aria-expanded="showAllOutings"
+        data-test="other-sites-more"
+        @click="showAllOutings = !showAllOutings"
+      >
+        {{
+          showAllOutings
+            ? $gettext('Show fewer')
+            : $ngettext('Show %{n} more outing', 'Show %{n} more outings', otherOutings.length - OTHER_SITES_ROWS)
+        }}
+      </button>
+    </div>
+
+    <!-- the outings close to a route or a waypoint, of the partner sites and of c2c (not on camptocamp.org yet), but
+         those of the other sites above -->
     <div v-if="partnerOutings.length" class="partner-outings" data-test="partner-outings">
       <p class="partner-outings-title has-text-grey">{{ $gettext('nearby, including other sites') }}</p>
       <div v-for="outing of partnerOutings" :key="outing.id">
@@ -40,14 +71,17 @@
 </template>
 
 <script setup lang="ts">
-import { computed, toRef } from 'vue';
+import { computed, ref, toRef } from 'vue';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { useViewMode } from '@/js/composables/view-mode';
 import { documentProperty, useDocumentType } from '@/js/properties';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
+import PartnerRouteLine from '@/views/portals/metaskirando/PartnerRouteLine.vue';
 import PrettyPartnerOutingLink from '@/views/portals/metaskirando/PrettyPartnerOutingLink.vue';
+import { OTHER_SITES_ROWS, outingIds, roleOf } from '@/views/portals/metaskirando/other-sites';
 import { useClosePartnerOutings } from '@/views/portals/metaskirando/use-close-partner-outings';
+import { useOtherSites } from '@/views/portals/metaskirando/use-other-sites';
 
 const props = defineProps({
   ...documentProperty,
@@ -61,7 +95,7 @@ const props = defineProps({
   },
 });
 
-const { $documentUtils, $language } = useGlobalProperties();
+const { $documentUtils, $language, $ngettext } = useGlobalProperties();
 const { documentType } = useDocumentType(props);
 const { isDraftView } = useViewMode();
 
@@ -71,14 +105,29 @@ const associations = computed(
   () => props.document.associations as { outings?: C2cDocument[]; recent_outings?: Page; all_routes?: Page }
 );
 
-// the outings close by, c2c ones included, but those of the list above
+// the other sites: the partner outings linked to a waypoint, the partner routes matching a route
+const { outings: otherOutings, routes: otherRoutes } = useOtherSites(
+  toRef(props, 'document'),
+  () => $language?.current,
+  () => ({
+    outings: true,
+    routes: props.document.type === 'r',
+  })
+);
+const showAllOutings = ref(false);
+const shownOutings = computed(() =>
+  showAllOutings.value ? otherOutings.value : otherOutings.value.slice(0, OTHER_SITES_ROWS)
+);
+
+// the outings close by, c2c ones included, but those of the lists above
 const { outings: partnerOutings } = useClosePartnerOutings(
   toRef(props, 'document'),
   () => $language?.current,
   () =>
     (associations.value.recent_outings?.documents || associations.value.outings || [])
       .map((outing) => outing.document_id)
-      .filter((id): id is number => id !== undefined)
+      .filter((id): id is number => id !== undefined),
+  () => outingIds(shownOutings.value)
 );
 
 const outings = computed(() => {
@@ -138,11 +187,13 @@ const showAddOutingButton = computed(() => {
   margin-top: 1.5rem;
 }
 
-.partner-outings {
+.partner-outings,
+.other-sites {
   margin-top: 1.5rem;
 }
 
-.partner-outings-title {
+.partner-outings-title,
+.other-sites-title {
   font-size: 0.875rem;
   margin-bottom: 0.25rem;
 }
