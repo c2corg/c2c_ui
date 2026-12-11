@@ -2514,6 +2514,28 @@ describe('ExternalLinks: archived copies', () => {
     expect(wrapper.find('.archive-calendar').attributes('href')).toBe(
       'https://web.archive.org/web/*/http://dead.example/a'
     );
+    // a copy found by hand in the calendar: pasted, used
+    const copy = 'https://web.archive.org/web/20150101000000/http://dead.example/a';
+    api.archiveExternalLink.mockReturnValue(decided(proposed({ url: copy, review: 'validated' }), [37]));
+    api.getExternalLinks.mockReturnValue(answer({ total: 0, counts: COUNTS, links: [] }));
+    await wrapper.find('.archive-none .archive-other').trigger('click');
+    await wrapper.find('.archive-other-url').setValue(copy);
+    await wrapper.find('form.archive-choose').trigger('submit');
+    await flushPromises();
+    expect(api.archiveExternalLink).toHaveBeenCalledWith('http://dead.example/a', 'use', copy);
+  });
+
+  it('says a copy from before the domain changed hands', async () => {
+    api.getExternalLinks.mockReturnValueOnce(
+      answer({
+        total: 1,
+        counts: COUNTS,
+        links: [externalLink('http://dead.example/a', { status: 'parked', archive: proposed() })],
+      })
+    );
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    expect(wrapper.find('details.archive summary').text()).toContain('before the domain changed hands)');
   });
 
   it('lists the archived links, another copy chosen, the decision undone', async () => {

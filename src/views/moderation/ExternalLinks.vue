@@ -890,7 +890,11 @@ function stillListed(link: ExternalLink): boolean {
 
 /** After a change: the links that left the list removed from it, the counts refreshed */
 function settle(changed: ExternalLink[]) {
-  const left = new Set(changed.filter((link) => !stillListed(link)).map((link) => link.url));
+  drop(new Set(changed.filter((link) => !stillListed(link)).map((link) => link.url)));
+}
+
+/** Rows taken off the list, the counts refreshed */
+function drop(left: Set<string>) {
   if (left.size) {
     links.value = links.value.filter((link) => !left.has(link.url));
     if (page.value.loading) {
@@ -1168,8 +1172,7 @@ function onArchive(link: ExternalLink, decision: ArchiveDecision, action: LinkAr
   }
   if (action === 'use' && !decision.skipped.length && !archivedOnly.value) {
     // no text links the address any more: in the Archived list now
-    links.value = links.value.filter((l) => l.url !== link.url);
-    refreshCounts();
+    drop(new Set([link.url]));
     return;
   }
   settle([shown]);

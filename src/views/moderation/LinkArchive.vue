@@ -5,6 +5,15 @@
     <a :href="calendar" target="_blank" rel="noopener noreferrer" class="ml-1 archive-calendar">
       {{ $gettext('search the calendar of the Wayback Machine') }}&nbsp;↗
     </a>
+    <button
+      type="button"
+      class="link-button ml-1 archive-other"
+      :aria-expanded="choosing"
+      :disabled="!!busy"
+      @click="choosing = !choosing"
+    >
+      {{ $gettext('paste a copy found there') }}
+    </button>
   </p>
 
   <!-- refused: a tag, the panel back on demand -->
@@ -24,10 +33,7 @@
       </template>
       <template v-else>
         <span class="tag is-info is-light mr-1">{{ $gettext('Archive') }}</span>
-        <span class="has-text-link">{{
-          $gettext('Replace the link with its archived copy (Wayback Machine, %{date})', { date: capturedOn })
-        }}</span>
-        <span v-if="takenOver" class="has-text-grey"> {{ $gettext('before the domain changed hands') }}</span>
+        <span class="has-text-link">{{ proposal }}</span>
         <span v-for="doubt of doubts" :key="doubt" class="tag is-warning is-light ml-1 archive-doubt">{{
           doubtLabel(doubt)
         }}</span>
@@ -133,40 +139,40 @@
           {{ $gettext('Undo the decision') }}
         </button>
       </div>
-
-      <!-- another copy of the page, picked in the calendar of the archive -->
-      <form v-if="choosing" class="mt-2 archive-choose" @submit.prevent="decide('use', other.trim())">
-        <p class="mb-1">
-          <a :href="calendar" target="_blank" rel="noopener noreferrer" class="archive-calendar">
-            {{ $gettext('the calendar of the Wayback Machine') }}&nbsp;↗
-          </a>
-          — {{ $gettext('open a copy, check it, then paste its address:') }}
-        </p>
-        <div class="field has-addons">
-          <div class="control is-expanded">
-            <input
-              v-model="other"
-              type="url"
-              class="input is-small archive-other-url"
-              placeholder="https://web.archive.org/web/20120101000000/…"
-              :aria-label="$gettext('Address of the copy')"
-              required
-            />
-          </div>
-          <div class="control">
-            <button
-              type="submit"
-              class="button is-small is-info archive-other-use"
-              :class="{ 'is-loading': busy === 'use' }"
-              :disabled="!copyPattern.test(other.trim()) || !!busy"
-            >
-              {{ $gettext('Use this copy') }}
-            </button>
-          </div>
-        </div>
-      </form>
     </div>
   </details>
+
+  <!-- another copy of the page, picked in the calendar of the archive -->
+  <form v-if="choosing" class="mt-2 archive-choose" @submit.prevent="decide('use', other.trim())">
+    <p class="mb-1">
+      <a :href="calendar" target="_blank" rel="noopener noreferrer" class="archive-calendar">
+        {{ $gettext('the calendar of the Wayback Machine') }}&nbsp;↗
+      </a>
+      — {{ $gettext('open a copy, check it, then paste its address:') }}
+    </p>
+    <div class="field has-addons">
+      <div class="control is-expanded">
+        <input
+          v-model="other"
+          type="url"
+          class="input is-small archive-other-url"
+          placeholder="https://web.archive.org/web/20120101000000/…"
+          :aria-label="$gettext('Address of the copy')"
+          required
+        />
+      </div>
+      <div class="control">
+        <button
+          type="submit"
+          class="button is-small is-info archive-other-use"
+          :class="{ 'is-loading': busy === 'use' }"
+          :disabled="!copyPattern.test(other.trim()) || !!busy"
+        >
+          {{ $gettext('Use this copy') }}
+        </button>
+      </div>
+    </div>
+  </form>
 
   <p v-if="error" class="notification is-danger is-light is-size-7 mt-2 archive-error">{{ error }}</p>
 </template>
@@ -203,6 +209,15 @@ const doubts = computed(() => props.archive.doubts.filter((doubt) => DOUBTS.incl
 const calendar = computed(() => `https://web.archive.org/web/*/${props.link.url}`);
 const capturedOn = computed(() =>
   props.archive.captured_at ? $dateUtils.toLocalizedString(props.archive.captured_at, 'll') : '?'
+);
+
+// the summary of a proposed copy: before a domain changed hands, said so (one whole sentence each)
+const proposal = computed(() =>
+  takenOver.value
+    ? $gettext('Replace the link with its archived copy (Wayback Machine, %{date}, before the domain changed hands)', {
+        date: capturedOn.value,
+      })
+    : $gettext('Replace the link with its archived copy (Wayback Machine, %{date})', { date: capturedOn.value })
 );
 
 const decidedBy = computed(() => {
