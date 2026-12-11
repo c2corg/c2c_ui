@@ -1390,16 +1390,40 @@ describe('C2cMap', () => {
 
     it('encloses the new results when the search changes, even if the user moved the map', async () => {
       const wait = () => new Promise((resolve) => setTimeout(resolve, 100));
-      const { wrapper, map } = await mountMap({ documents: [route], showFilterControl: true }, '/routes');
-      map.fire('movestart', { originalEvent: {} });
-      map.fire('moveend');
-      await flushPromises();
-      map.cameras.length = 0;
-      await wrapper.setProps({ documents: [{ ...route, document_id: 424242 }] });
-      await wait();
-      expect(map.cameras.length).toBeGreaterThan(0);
-      expect(wrapper.find('.ol-control-use-map-as-filter--call').exists()).toBe(false);
-      wrapper.unmount();
+      // the observer of the map is kept to report its size here: on a wide map, the moved map shows the card of the call
+      let resized: (width: number, height: number) => void = () => {};
+      const observer = globalThis.ResizeObserver;
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(
+            callback: (entries: { contentRect: { width: number; height: number }; target: Element }[]) => void
+          ) {
+            resized = (width, height) =>
+              callback([{ contentRect: { width, height }, target: document.createElement('div') }]);
+          }
+          observe() {}
+          disconnect() {}
+        }
+      );
+      try {
+        const { wrapper, map } = await mountMap({ documents: [route], showFilterControl: true }, '/routes');
+        Object.defineProperty(map.getContainer(), 'clientHeight', { value: 600, configurable: true });
+        resized(WIDE_MAP_WIDTH, 600);
+        const call = () => wrapper.find('.ol-control-use-map-as-filter--call').exists();
+        map.fire('movestart', { originalEvent: {} });
+        map.fire('moveend');
+        await flushPromises();
+        expect(call()).toBe(true);
+        map.cameras.length = 0;
+        await wrapper.setProps({ documents: [{ ...route, document_id: 424242 }] });
+        await wait();
+        expect(map.cameras.length).toBeGreaterThan(0);
+        expect(call()).toBe(false);
+        wrapper.unmount();
+      } finally {
+        vi.stubGlobal('ResizeObserver', observer);
+      }
     });
 
     it('encloses the new results when the map is shown again, if they changed while it was hidden', async () => {
