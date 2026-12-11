@@ -49,6 +49,19 @@ describe('partner outings service', () => {
     expect(get.mock.calls.map(([, config]) => config?.params)).toEqual([{ pl: 'en' }, {}]);
   });
 
+  it('asks the outings of a waypoint, and the partner routes of a waypoint or a route', async () => {
+    const get = vi.spyOn(service.http, 'get').mockResolvedValue(httpResponse({ data: { total: 0, items: [] } }));
+
+    expect(service.params({ w: 37371, sources: ['skitour'] })).toEqual({ w: 37371, sources: 'skitour' });
+    await service.getRoutes({ w: 37371, date: '2025-12-12,2026-12-11', pl: 'fr', limit: 100 });
+    await service.getRoutes({ r: 46393 });
+
+    expect(get.mock.calls.map(([url, config]) => [url, config?.params])).toEqual([
+      ['/partner-routes', { w: 37371, date: '2025-12-12,2026-12-11', pl: 'fr', limit: 100 }],
+      ['/partner-routes', { r: 46393 }],
+    ]);
+  });
+
   it('keeps a zero offset', () => {
     expect(service.params({ offset: 0 })).toEqual({ offset: 0 });
   });

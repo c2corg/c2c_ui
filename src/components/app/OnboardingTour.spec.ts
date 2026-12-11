@@ -80,6 +80,29 @@ describe('OnboardingTour, shown by itself', () => {
     next.wrapper.unmount();
   });
 
+  it('closes once seen on another device, as the sign-in answer tells', async () => {
+    const home = await launch(true);
+    expect(home.visible.value).toBe(true);
+
+    const { useSyncedPreferencesStore } = await import('@/stores/synced-preferences');
+    useSyncedPreferencesStore().set('onboarding.done', true);
+    await nextTick();
+
+    expect(home.visible.value).toBe(false);
+    home.wrapper.unmount();
+  });
+
+  it('closes once seen on another device, even while the tour is unmounted (a wider screen)', async () => {
+    const home = await launch(true);
+    home.wrapper.unmount();
+
+    const { useSyncedPreferencesStore } = await import('@/stores/synced-preferences');
+    useSyncedPreferencesStore().set('onboarding.done', true);
+    await nextTick();
+
+    expect(home.visible.value).toBe(false);
+  });
+
   it('does not cover a page opened by a link, and shows at a later launch on the home page', async () => {
     const linked = await launch(false);
     expect(linked.visible.value).toBe(false);

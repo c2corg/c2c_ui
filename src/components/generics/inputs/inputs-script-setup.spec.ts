@@ -137,12 +137,12 @@ describe('InputDocument', () => {
       global: { ...global, stubs: { ...global.stubs, Activities: true, IconHeightDiffUp: true } },
       attachTo: document.body,
     });
-  const search = async (wrapper: ReturnType<typeof mountInput>) => {
+  const search = async (wrapper: ReturnType<typeof mountInput>, text = 'Arête') => {
     vi.useFakeTimers();
     vi.spyOn(c2c, 'search').mockReturnValue(
       new ApiData(Promise.resolve({ data: { routes: { documents: routes } } } as never))
     );
-    await wrapper.find('input').setValue('Arête');
+    await wrapper.find('input').setValue(text);
     await vi.advanceTimersByTimeAsync(300);
     await flushPromises();
   };
@@ -154,6 +154,16 @@ describe('InputDocument', () => {
     expect(c2c.search).toHaveBeenCalledWith({ q: 'Arête', t: 'r', limit: 7, l: 'fr', pl: 'fr' });
     expect(wrapper.findAll('.dropdown-item-option')).toHaveLength(2);
     expect(wrapper.emitted('load-options')).toHaveLength(1);
+  });
+
+  it('searches a name of two characters holding a digit, not two letters', async () => {
+    const wrapper = mountInput({});
+    await search(wrapper, 'K2');
+    expect(c2c.search).toHaveBeenCalledWith({ q: 'K2', t: 'r', limit: 7, l: 'fr', pl: 'fr' });
+
+    vi.mocked(c2c.search).mockClear();
+    await search(wrapper, 'Bu');
+    expect(c2c.search).not.toHaveBeenCalled();
   });
 
   it('lists the results as links to the documents, picked by a plain click only', async () => {

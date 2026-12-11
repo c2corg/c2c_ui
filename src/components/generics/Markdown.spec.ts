@@ -40,7 +40,9 @@ const mountMarkdown = async (content: string, marks?: ReturnType<typeof ref<Link
         globalProperties: {
           $imageViewer: imageViewer,
           $language: { current: 'fr' },
-          $gettext: (text: string) => text,
+          $gettext: (text: string, params: Record<string, string> = {}) =>
+            text.replace(/%\{(\w+)\}/g, (_, name: string) => params[name] ?? ''),
+          $dateUtils: { toLocalizedString: (date: string) => `date:${date}` },
         } as never,
       },
       provide: marks ? { [LINK_MARKS_KEY as symbol]: marks } : {},
@@ -51,6 +53,19 @@ const mountMarkdown = async (content: string, marks?: ReturnType<typeof ref<Link
 };
 
 describe('Markdown', () => {
+  it('tags the links to a copy of the Wayback Machine', async () => {
+    const { wrapper } = await mountMarkdown(
+      '<p><a href="https://web.archive.org/web/20160423083526/http://old.example/topo">topo</a></p>'
+    );
+    const tag = wrapper.find('.archive-tag');
+
+    expect(tag.text()).toBe('archive 2016');
+    expect(tag.attributes('title')).toBe(
+      'Archived copy of date:2016-04-23 (Wayback Machine) of http://old.example/topo'
+    );
+    expect(wrapper.find('a').attributes('title')).toBe(tag.attributes('title'));
+  });
+
   it('marks the links that need a look for a moderator, also when the marks come later', async () => {
     const marks = ref<LinkMarks>(new Map());
     const { wrapper, router } = await mountMarkdown(

@@ -212,7 +212,7 @@ onMounted(() => {
 
 <style scoped>
 .preview {
-  background: #ffffe0;
+  background: var(--app-preview-background);
 }
 
 .has-edition-width {

@@ -85,6 +85,7 @@ import { keepSchussOffline } from '@/pwa/schuss-offline';
 import { useAppSettingsStore } from '@/stores/app-settings';
 import { useFavouritesStore } from '@/stores/favourites';
 import { useOfflineStore } from '@/stores/offline';
+import { useSyncedPreferencesStore } from '@/stores/synced-preferences';
 
 // loaded with the first image shown, with Swiper (#4877)
 const ImageViewer = defineAsyncComponent(() => import('./components/image-viewer/ImageViewer.vue'));
@@ -109,6 +110,8 @@ const offline = useOfflineStore();
 // started at once: a logged in user's favourites of the device are sent to the account, the changes made without a
 // network too
 useFavouritesStore();
+// started at once too: the preferences of the account are read, and the changes made without a network sent
+useSyncedPreferencesStore();
 // closed until the network comes back and goes again
 const offlineBannerClosed = ref(false);
 watch(
@@ -135,9 +138,9 @@ watch(
   { immediate: true }
 );
 
-// once a day, online: the offline topos to download again (incomplete or old), before leaving
+// once a day, online: the offline topos to download again (incomplete, or more than 30 days old), before leaving
 void offline.ready.then(() => {
-  const count = offline.needingAttention.length;
+  const count = offline.toRemind.length;
   if (shouldRemind(count, offline.online)) {
     remind(
       $ngettext('%{n} offline topo to check.', '%{n} offline topos to check.', count),
@@ -396,6 +399,8 @@ button.dropdown-item {
   --app-hover: rgba(0, 0, 0, 0.05);
   --app-text-muted: #6b6b6b;
   --app-accent-background: #fff5e6;
+  /* the background of the previews (edited document, text of a section), light yellow */
+  --app-preview-background: #ffffe0;
   --app-dark-background: #1a1a1a;
   --app-dark-field: #1f1f1f;
   --app-dark-surface-sunken: #232323;
@@ -458,6 +463,7 @@ html[data-theme='dark'] {
   --c2c-grey-lightest: var(--app-dark-border-light);
   --c2c-grey-lighter: var(--app-dark-border);
   --c2c-hover-background: var(--app-dark-surface-hover);
+  --c2c-hover-background-external: #2b3846;
   --c2c-input-placeholder-color: #7a7a7a;
   --c2c-primary-light: #1e3a5f;
   --c2c-card-border: 1px solid var(--app-dark-border-light);
@@ -468,6 +474,7 @@ html[data-theme='dark'] {
   --app-hover: rgba(255, 255, 255, 0.06);
   --app-text-muted: var(--app-dark-text-muted);
   --app-accent-background: var(--app-dark-accent-background);
+  --app-preview-background: var(--app-dark-accent-background);
 
   /* the orange buttons of the site (c2c-color, "Join" in the navigation): their text stays dark, as on the light theme */
   .button.c2c-color,

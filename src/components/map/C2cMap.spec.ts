@@ -1,7 +1,7 @@
 import { flushPromises } from '@vue/test-utils';
 import type { FeatureCollection } from 'geojson';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { reactive } from 'vue';
+import { defineComponent, h, reactive } from 'vue';
 import type { LocationQueryRaw, Router } from 'vue-router';
 
 import C2cMap from './C2cMap.vue';
@@ -51,6 +51,10 @@ vi.mock('@/js/icons', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/js/icons')>()),
   iconSvg: ({ iconName }: { iconName: string }) => `<svg data-icon="${iconName}" fill="currentColor"></svg>`,
 }));
+
+// the widths of the map either side of the narrowest one where the sync call is a card (measured, see C2cMap.vue)
+const NARROW_MAP_WIDTH = 300;
+const WIDE_MAP_WIDTH = 800;
 
 const mountMap = async (props: Record<string, unknown> = {}, path = '/') => {
   const mounted = await mount(props, C2cMap, path);
@@ -220,6 +224,30 @@ describe('C2cMap', () => {
     const click = (map: FakeMap, originalEvent: Record<string, unknown> = {}) =>
       map.fire('click', { point: { x: 10, y: 10 }, lngLat: { lng: 6.8, lat: 45.9 }, originalEvent });
 
+    it('takes the marker reached along the hovered track, drawn above it', async () => {
+      const other = { ...route, document_id: 2 };
+      const { wrapper, map } = await mountMap({ documents: [route, other] });
+      vi.spyOn(c2c.route as DocumentService, 'get').mockReturnValue(new ApiData(new Promise(() => {})));
+      // the red track first: queryRenderedFeatures gives the topmost first
+      map.rendered = [
+        {
+          layer: { id: 'highlighted-stroke' },
+          geometry: { type: 'LineString' },
+          properties: { key: 'documents:r:1:detail' },
+        },
+        { layer: { id: 'documents-icon' }, geometry: { type: 'Point' }, properties: { key: 'documents:r:2:point' } },
+      ];
+
+      map.fire('mousemove', { point: { x: 10, y: 10 }, originalEvent: { buttons: 0 } });
+      expect(wrapper.emitted('highlight-document')!.at(-1)).toEqual([other]);
+
+      click(map);
+      await flushPromises();
+      expect(wrapper.find('.document-sheet').exists()).toBe(true);
+      expect(vi.mocked((c2c.route as DocumentService).get).mock.calls[0][0]).toBe(2);
+      wrapper.unmount();
+    });
+
     it('opens the sheet of the document clicked, at once, or the document in a new tab with ctrl', async () => {
       const { wrapper, map } = await mountMap({ documents: [route, { ...route, document_id: 2 }] });
       const push = vi.spyOn(wrapper.vm.$router, 'push');
@@ -306,6 +334,47 @@ describe('C2cMap', () => {
       expect(drawn(map).some((f) => f.properties?.highlight)).toBe(false);
       vi.useRealTimers();
       wrapper.unmount();
+    });
+
+    it('keeps the sheet below a low map when the page is touched to scroll it, closes it on a click elsewhere', async () => {
+      let resized: (width: number, height: number) => void = () => {};
+      const observer = globalThis.ResizeObserver;
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(
+            callback: (entries: { contentRect: { width: number; height: number }; target: Element }[]) => void
+          ) {
+            resized = (width, height) =>
+              callback([{ contentRect: { width, height }, target: document.createElement('div') }]);
+          }
+          observe() {}
+          disconnect() {}
+        }
+      );
+      try {
+        const { wrapper, map } = await mountMap({ documents: [route, { ...route, document_id: 2 }] });
+        vi.spyOn(c2c.route as DocumentService, 'get').mockReturnValue(new ApiData(new Promise(() => {})));
+        resized(300, 300);
+        map.rendered = [
+          { layer: { id: 'documents-icon' }, geometry: { type: 'Point' }, properties: { key: 'documents:r:2:point' } },
+        ];
+        click(map);
+        await flushPromises();
+        expect(wrapper.find('.document-sheet').classes()).toContain('is-below');
+
+        // a touch that scrolls the page sends pointerdown, not click
+        document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        await flushPromises();
+        expect(wrapper.find('.document-sheet').exists()).toBe(true);
+
+        document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        await flushPromises();
+        expect(wrapper.find('.document-sheet').exists()).toBe(false);
+        wrapper.unmount();
+      } finally {
+        vi.stubGlobal('ResizeObserver', observer);
+      }
     });
     it('opens an outing of another site on its page there, in a new tab', async () => {
       const outing = {
@@ -688,6 +757,29 @@ describe('C2cMap', () => {
 
       expect(events).toEqual([{ action: 'move', coord: fromLonLat([6.81, 45.9]) }, { action: 'end' }]);
       bus.all.delete('map_track_cursor');
+      wrapper.unmount();
+    });
+
+    it('draws the point of the elevation profile red while the track is hovered (red)', async () => {
+      const { wrapper, map } = await mountMap({ documents: [outing] });
+      const move = () =>
+        map.fire('mousemove', { point: { x: 10, y: 10 }, lngLat: { lng: 6.81, lat: 45.9 }, originalEvent: {} });
+      map.rendered = [
+        {
+          layer: { id: 'documents-stroke' },
+          geometry: { type: 'LineString' },
+          properties: { key: 'documents:o:5:detail' },
+        },
+      ];
+
+      move();
+      await flushPromises();
+      expect(map.paint.profile['circle-color']).toBe('red');
+
+      map.rendered = [];
+      move();
+      await flushPromises();
+      expect(map.paint.profile['circle-color']).toBe('yellow');
       wrapper.unmount();
     });
 
@@ -1209,10 +1301,260 @@ describe('C2cMap', () => {
       wrapper.unmount();
     });
 
+    it('asks to sync the results once the user moved the map with the filter off', async () => {
+      const { wrapper, map } = await mountMap({ documents: [route], showFilterControl: true }, '/routes');
+      const label = () => wrapper.find('label[for="filter-documents-with-map"]').text();
+      map.fire('moveend');
+      await flushPromises();
+      expect(label()).toContain('Filter on map extent');
+
+      map.fire('movestart', { originalEvent: {} });
+      map.extent = [6, 45, 7, 46];
+      map.fire('moveend');
+      await flushPromises();
+      expect(label()).toContain('Filter on map extent');
+      // no size is known here (the observer reports none): the call is the small switch, the card needs a wide map
+
+      await wrapper.find('#filter-documents-with-map').setValue(true);
+      await flushPromises();
+      expect(queryOf(wrapper).bbox).toEqual(expect.any(String));
+      wrapper.unmount();
+    });
+
+    it('keeps the sync call small on a narrow map, with the same text, and as a card where it fits', async () => {
+      // the observer of the map is kept to report its size here
+      let resized: (width: number, height: number) => void = () => {};
+      const observer = globalThis.ResizeObserver;
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(
+            callback: (entries: { contentRect: { width: number; height: number }; target: Element }[]) => void
+          ) {
+            resized = (width, height) =>
+              callback([{ contentRect: { width, height }, target: document.createElement('div') }]);
+          }
+          observe() {}
+          disconnect() {}
+        }
+      );
+      try {
+        const { wrapper, map } = await mountMap({ documents: [route], showFilterControl: true }, '/routes');
+        Object.defineProperty(map.getContainer(), 'clientHeight', { value: 600, configurable: true });
+        const call = () => wrapper.find('.ol-control-use-map-as-filter--call').exists();
+        const label = () => wrapper.find('label[for="filter-documents-with-map"]').text();
+        const sync = async (width: number) => {
+          resized(width, 600);
+          map.fire('movestart', { originalEvent: {} });
+          map.extent = [6, 45, 7, 46];
+          map.fire('moveend');
+          await flushPromises();
+        };
+
+        await sync(NARROW_MAP_WIDTH);
+        expect(label()).toContain('Filter on map extent');
+        expect(call()).toBe(false);
+        expect(wrapper.classes()).not.toContain('c2c-map--sync-call');
+
+        await sync(WIDE_MAP_WIDTH);
+        expect(label()).toContain('Filter on map extent');
+        expect(call()).toBe(true);
+        expect(wrapper.classes()).toContain('c2c-map--sync-call');
+        wrapper.unmount();
+      } finally {
+        vi.stubGlobal('ResizeObserver', observer);
+      }
+    });
+
+    it('places the controls under the switch when it is shown on the map, not when it is on the page', async () => {
+      const slot = document.createElement('div');
+      slot.id = 'map-filter-slot';
+      document.body.appendChild(slot);
+      const onMap = await mountMap({ documents: [route], showFilterControl: true }, '/routes');
+      expect(onMap.wrapper.classes()).toContain('c2c-map--filter-switch');
+      onMap.wrapper.unmount();
+      const onPage = await mountMap(
+        { documents: [route], showFilterControl: true, filterControlTarget: '#map-filter-slot' },
+        '/routes'
+      );
+      expect(onPage.wrapper.classes()).not.toContain('c2c-map--filter-switch');
+      onPage.wrapper.unmount();
+      slot.remove();
+    });
+
+    it('keeps the extent framed last while the map has no size (the list of a phone)', async () => {
+      // the observer of the map is kept to report its size here
+      let resized: (width: number, height: number) => void = () => {};
+      const observer = globalThis.ResizeObserver;
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(
+            callback: (entries: { contentRect: { width: number; height: number }; target: Element }[]) => void
+          ) {
+            resized = (width, height) =>
+              callback([{ contentRect: { width, height }, target: document.createElement('div') }]);
+          }
+          observe() {}
+          disconnect() {}
+        }
+      );
+      try {
+        const { wrapper, map } = await mountMap({ documents: [route], showFilterControl: true }, '/routes');
+        Object.defineProperty(map.getContainer(), 'clientHeight', { value: 600, configurable: true });
+        resized(600, 600);
+        map.extent = [6, 45, 7, 46];
+        map.fire('moveend');
+        await wrapper.find('#filter-documents-with-map').setValue(true);
+        await flushPromises();
+        const framed = queryOf(wrapper).bbox;
+        expect(framed).toEqual(expect.any(String));
+
+        // the map hidden: its extent is nil, the filter keeps the one framed before
+        resized(0, 0);
+        map.extent = [0, 0, 0, 0];
+        map.fire('moveend');
+        await flushPromises();
+        expect(queryOf(wrapper).bbox).toBe(framed);
+
+        // released while hidden: the extent framed last is forgotten, turning it on again has none to restore
+        await wrapper.find('#filter-documents-with-map').setValue(false);
+        await flushPromises();
+        expect(queryOf(wrapper).bbox).toBeUndefined();
+        await wrapper.find('#filter-documents-with-map').setValue(true);
+        await flushPromises();
+        expect(queryOf(wrapper).bbox).toBeUndefined();
+        wrapper.unmount();
+      } finally {
+        vi.stubGlobal('ResizeObserver', observer);
+      }
+    });
+
+    it('encloses the new results when the search changes, even if the user moved the map', async () => {
+      const wait = () => new Promise((resolve) => setTimeout(resolve, 100));
+      // the observer of the map is kept to report its size here: on a wide map, the moved map shows the card of the call
+      let resized: (width: number, height: number) => void = () => {};
+      const observer = globalThis.ResizeObserver;
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(
+            callback: (entries: { contentRect: { width: number; height: number }; target: Element }[]) => void
+          ) {
+            resized = (width, height) =>
+              callback([{ contentRect: { width, height }, target: document.createElement('div') }]);
+          }
+          observe() {}
+          disconnect() {}
+        }
+      );
+      try {
+        const { wrapper, map } = await mountMap({ documents: [route], showFilterControl: true }, '/routes');
+        Object.defineProperty(map.getContainer(), 'clientHeight', { value: 600, configurable: true });
+        resized(WIDE_MAP_WIDTH, 600);
+        const call = () => wrapper.find('.ol-control-use-map-as-filter--call').exists();
+        map.fire('movestart', { originalEvent: {} });
+        map.fire('moveend');
+        await flushPromises();
+        expect(call()).toBe(true);
+        map.cameras.length = 0;
+        await wrapper.setProps({ documents: [{ ...route, document_id: 424242 }] });
+        await wait();
+        expect(map.cameras.length).toBeGreaterThan(0);
+        expect(call()).toBe(false);
+        wrapper.unmount();
+      } finally {
+        vi.stubGlobal('ResizeObserver', observer);
+      }
+    });
+
+    it('encloses the new results when the map is shown again, if they changed while it was hidden', async () => {
+      const wait = () => new Promise((resolve) => setTimeout(resolve, 300));
+      let resized: (width: number, height: number) => void = () => {};
+      const observer = globalThis.ResizeObserver;
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(
+            callback: (entries: { contentRect: { width: number; height: number }; target: Element }[]) => void
+          ) {
+            resized = (width, height) =>
+              callback([{ contentRect: { width, height }, target: document.createElement('div') }]);
+          }
+          observe() {}
+          disconnect() {}
+        }
+      );
+      try {
+        const { wrapper, map } = await mountMap({ documents: [route], showFilterControl: true }, '/routes');
+        Object.defineProperty(map.getContainer(), 'clientHeight', { value: 600, configurable: true });
+        resized(600, 600);
+        // the user moved the map, then hid it (the list of a phone) and changed the search
+        map.fire('movestart', { originalEvent: {} });
+        map.fire('moveend');
+        Object.defineProperty(map.getContainer(), 'clientHeight', { value: 0, configurable: true });
+        resized(0, 0);
+        await wait();
+        map.cameras.length = 0;
+        await wrapper.setProps({ documents: [{ ...route, document_id: 424242 }] });
+        await wait();
+        expect(map.cameras).toHaveLength(0);
+        Object.defineProperty(map.getContainer(), 'clientHeight', { value: 600, configurable: true });
+        resized(600, 600);
+        // the map reports a move of its own while it takes its size back: that must not keep the old view
+        map.fire('movestart', { originalEvent: {} });
+        map.fire('moveend');
+        await wait();
+        expect(map.cameras.length).toBeGreaterThan(0);
+        wrapper.unmount();
+      } finally {
+        vi.stubGlobal('ResizeObserver', observer);
+      }
+    });
+
+    it('does not take the extent of a container collapsed before its observer reports it', async () => {
+      // the observer of the map is kept to report its size here
+      let resized: (width: number, height: number) => void = () => {};
+      const observer = globalThis.ResizeObserver;
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(
+            callback: (entries: { contentRect: { width: number; height: number }; target: Element }[]) => void
+          ) {
+            resized = (width, height) =>
+              callback([{ contentRect: { width, height }, target: document.createElement('div') }]);
+          }
+          observe() {}
+          disconnect() {}
+        }
+      );
+      try {
+        const { wrapper, map } = await mountMap({ documents: [route], showFilterControl: true }, '/routes');
+        Object.defineProperty(map.getContainer(), 'clientHeight', { value: 600, configurable: true });
+        resized(600, 600);
+        map.extent = [6, 45, 7, 46];
+        map.fire('moveend');
+        await wrapper.find('#filter-documents-with-map').setValue(true);
+        await flushPromises();
+        const framed = queryOf(wrapper).bbox;
+
+        // the container has no height, the observer has not run yet: its moveend keeps the extent framed
+        Object.defineProperty(map.getContainer(), 'clientHeight', { value: 0, configurable: true });
+        map.extent = [0, 0, 0, 300];
+        map.fire('moveend');
+        await flushPromises();
+        expect(queryOf(wrapper).bbox).toBe(framed);
+        wrapper.unmount();
+      } finally {
+        vi.stubGlobal('ResizeObserver', observer);
+      }
+    });
+
     it('makes one step of the history of the moves close to each other', async () => {
       let now = 1_000_000;
       vi.spyOn(Date, 'now').mockImplementation(() => now);
-      const { wrapper, map } = await mountMap({ documents: [route] }, '/routes?bbox=1,2,3,4');
+      const { wrapper, map } = await mountMap({ documents: [route], forceFilter: true }, '/routes?bbox=1,2,3,4');
       const push = vi.spyOn(wrapper.vm.$router, 'push');
       const replace = vi.spyOn(wrapper.vm.$router, 'replace');
       const move = async (extent: [number, number, number, number], after: number) => {
@@ -1301,6 +1643,31 @@ describe('C2cMap', () => {
       expect(checkbox.checked).toBe(true);
       wrapper.unmount();
       slot.remove();
+    });
+
+    it('is shown in a place of the same page, rendered with the map (a client-side navigation to a list)', async () => {
+      // the page renders its place and the map in one pass: the map mounts before the place is in the document, which
+      // the teleport must wait for (else the switch is lost, and the page stays on its loading state)
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const Page = defineComponent({
+        setup: () => () =>
+          h('div', [
+            h('div', { id: 'map-filter-slot' }),
+            h(C2cMap, { documents: [route], showFilterControl: true, filterControlTarget: '#map-filter-slot' }),
+          ]),
+      });
+      try {
+        const { wrapper } = await mount({}, Page);
+        const map = state.maps[state.maps.length - 1];
+        map.fire('moveend');
+        await flushPromises();
+
+        expect(document.querySelector('#map-filter-slot #filter-documents-with-map')).not.toBeNull();
+        expect(warn.mock.calls.flat().join(' ')).not.toContain('Failed to locate Teleport target');
+        wrapper.unmount();
+      } finally {
+        warn.mockRestore();
+      }
     });
   });
 
@@ -2479,7 +2846,10 @@ describe('C2cMap', () => {
       });
 
       it('keeps the view of a map that is the filter of the search, in 2D and in 3D', async () => {
-        const { wrapper, map } = await mountMap({ documents: [route], show3d: true }, '/routes?bbox=1,2,3,4');
+        const { wrapper, map } = await mountMap(
+          { documents: [route], show3d: true, forceFilter: true },
+          '/routes?bbox=1,2,3,4'
+        );
         resized(800);
         map.cameras.length = 0;
         resized(700);

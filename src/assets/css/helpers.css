@@ -5,6 +5,11 @@
   background: var(--c2c-hover-background);
 }
 
+/* a link to another site: the hover is tinted */
+.has-hover-background.is-external:hover {
+  background: var(--c2c-hover-background-external);
+}
+
 /* force nowrap */
 .is-nowrap {
   white-space: nowrap;

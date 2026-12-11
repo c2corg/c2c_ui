@@ -27,6 +27,8 @@ export type E2eData = {
   route: number;
   outing: number;
   editedOuting: number;
+  // a hike & fly with its track (global-setup.ts)
+  flightOuting: number;
 };
 
 export const readData = (): E2eData => JSON.parse(readFileSync(DATA_FILE, 'utf8'));

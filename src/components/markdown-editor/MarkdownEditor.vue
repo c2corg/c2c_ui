@@ -421,7 +421,7 @@ function handleQuote() {
   box-shadow: none;
   transition: 300ms;
   border-radius: 3px;
-  background: white;
+  background: var(--app-surface);
 
   .button-bar {
     padding: 0.5rem;
@@ -505,7 +505,7 @@ function handleQuote() {
     left: 0;
     height: 100%;
     width: 100%;
-    background: #ffffe0;
+    background: var(--app-preview-background);
     overflow-y: auto;
   }
 }

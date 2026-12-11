@@ -270,13 +270,14 @@ describe('FavouritesView', () => {
       expect(cardTitles(wrapper)).toHaveLength(4);
     });
 
-    it('sorts the latest first on demand, and keeps that order on the device', async () => {
+    it('sorts the latest first on demand, and keeps that order (synced preferences)', async () => {
       const wrapper = mountPage();
       await wrapper.find('.order-toggle').trigger('click');
 
       expect(cardTitles(wrapper)).toEqual(['route 1', 'Écrins : Arête', 'outing 3', 'waypoint 2']);
-      expect(JSON.parse(localStorage.getItem('FavouritesView.preferences')!)).toEqual({ order: 'recent' });
-      localStorage.removeItem('FavouritesView.preferences');
+      const stored = JSON.parse(localStorage.getItem('SyncedPreferences.preferences')!);
+      expect(stored.visitor.entries['favourites.order'].v).toBe('recent');
+      localStorage.removeItem('SyncedPreferences.preferences');
     });
 
     // the list of the routes filtered on the favourites of the user: its map and its own filters

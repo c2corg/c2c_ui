@@ -38,7 +38,9 @@
 
       <ul>
         <li v-if="document.camera_name">{{ document.camera_name }}</li>
-        <li v-if="document.exposure_time" :title="$gettext('exposure_time')">{{ document.exposure_time }}s</li>
+        <li v-if="document.exposure_time" :title="$gettext('exposure_time')">
+          {{ formatExposureTime(document.exposure_time) }}
+        </li>
         <li v-if="document.fnumber" :title="$gettext('fnumber')">f/{{ document.fnumber }}</li>
         <li v-if="document.focal_length" :title="$gettext('focal_length')">{{ document.focal_length }}&nbsp;mm</li>
         <li v-if="document.iso_speed" :title="$gettext('iso_speed')">{{ document.iso_speed }} ISO</li>
@@ -58,6 +60,7 @@ import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { useTimeZone } from '@/js/composables/time-zone';
+import { formatExposureTime } from '@/js/exposure-time';
 
 const { $language } = useGlobalProperties();
 

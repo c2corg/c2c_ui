@@ -6,10 +6,8 @@ import {
   storedGreyMap,
   storedLayerCategory,
   storedMapSettings,
-  storedPin,
   storeGreyMap,
   storeMapSettings,
-  storePin,
   withMapUrl,
   type MapUrlState,
 } from './map-url-state';
@@ -147,25 +145,14 @@ describe('settings stored on this device', () => {
     });
   });
 
-  it('stores the pinned side apart, keeps it when the other settings change, but not the whole window', () => {
-    storeMapSettings({ slopes: ['IGN Slopes'] }, DEFAULT);
-    storePin('top');
-    storeMapSettings({ protection: true }, DEFAULT);
-    expect(JSON.parse(window.localStorage.getItem('DocumentMap.preferences')!)).toEqual({
-      settings: { slopes: 'ign', protection: '1', pin: 'top' },
-    });
-    expect(storedPin()).toBe('top');
+  it('does not store the pinned side, and drops the one a device stored before at the next change', () => {
+    window.localStorage.setItem('DocumentMap.preferences', JSON.stringify({ settings: { slopes: 'ign', pin: 'top' } }));
+    expect(storedMapSettings()).toEqual({ slopes: ['IGN Slopes'] });
 
-    storePin('window');
-    expect(storedPin()).toBe('top');
-    storePin('');
-    expect(storedPin()).toBe('');
+    storeMapSettings({ protection: true }, DEFAULT);
     expect(JSON.parse(window.localStorage.getItem('DocumentMap.preferences')!)).toEqual({
       settings: { slopes: 'ign', protection: '1' },
     });
-
-    window.localStorage.setItem('DocumentMap.preferences', JSON.stringify({ settings: { pin: 'window' } }));
-    expect(storedPin()).toBe('');
   });
 
   it('ignores an unknown category', () => {

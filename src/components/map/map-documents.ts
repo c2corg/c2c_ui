@@ -550,7 +550,7 @@ function lineLayers(prefix: 'casing' | 'stroke', source: string): LayerSpecifica
       id: `documents-${prefix}`,
       type: 'line',
       source,
-      filter: ['all', has(prefix), ['!', has('dashed')]],
+      filter: ['all', has(prefix), ['!', has('dashed')], ['!', has('highlight')]],
       layout: lineLayout,
       paint,
     },
@@ -565,6 +565,17 @@ function lineLayers(prefix: 'casing' | 'stroke', source: string): LayerSpecifica
     },
   ] as LayerSpecification[];
 }
+
+// the highlighted lines (red, never dashed): above all the markers, the track hovered is seen whole
+const highlightedLineLayers = (source: string): LayerSpecification[] =>
+  (['casing', 'stroke'] as const).map((prefix) => ({
+    id: `highlighted-${prefix}`,
+    type: 'line',
+    source,
+    filter: ['all', has(prefix), has('highlight')],
+    layout: lineLayout,
+    paint: { 'line-color': get(prefix), 'line-width': get(prefix === 'casing' ? 'casingWidth' : 'strokeWidth') },
+  }));
 
 // The markers of the waypoints drawn smaller zoomed out: a radius of 9 px up to the first zoom (where the waypoints appear on the map of
 // the waypoints), the whole one from the second, in between in proportion. MapLibre zooms, the ones of OpenLayers (the
@@ -626,7 +637,8 @@ function pointLayers(id: Group | 'highlighted', source: string): LayerSpecificat
 
 /**
  * The layers of the documents, bottom to top (the waypoints of the "Waypoints" overlay first, under all that is about
- * the page), then the ones of the waypoints and of the highlighted points (above the hovered track)
+ * the page), then the ones of the waypoints, of the highlighted points and of the highlighted lines (above all the
+ * markers)
  */
 export function documentLayers(source: string): { documents: LayerSpecification[]; waypoints: LayerSpecification[] } {
   return {
@@ -638,6 +650,10 @@ export function documentLayers(source: string): { documents: LayerSpecification[
       ...lineLayers('stroke', source),
       ...pointLayers('documents', source),
     ] as LayerSpecification[],
-    waypoints: [...pointLayers('waypoints', source), ...pointLayers('highlighted', source)],
+    waypoints: [
+      ...pointLayers('waypoints', source),
+      ...pointLayers('highlighted', source),
+      ...highlightedLineLayers(source),
+    ],
   };
 }

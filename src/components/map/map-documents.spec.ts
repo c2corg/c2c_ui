@@ -10,12 +10,23 @@ describe('documentLayers', () => {
     const ids = [...documents, ...waypoints].map((layer) => layer.id);
 
     // the icon of a neighbour, in the icon layer of its group, would be drawn on the circle of the highlighted point
-    expect(ids.slice(-2)).toEqual(['highlighted-circle', 'highlighted-icon']);
+    expect(ids.slice(-4, -2)).toEqual(['highlighted-circle', 'highlighted-icon']);
     const filterOf = (id: string) =>
       JSON.stringify((waypoints.find((layer) => layer.id === id) as { filter: unknown }).filter);
     expect(filterOf('waypoints-circle')).toContain('["!",["has","highlight"]]');
     expect(filterOf('highlighted-icon')).toContain('["has","highlight"]');
     expect(filterOf('highlighted-icon')).not.toContain('"group"');
+  });
+
+  it('draws the highlighted lines (the hovered track, red) above all the markers', () => {
+    const { documents, waypoints } = documentLayers('documents');
+    const layers = [...documents, ...waypoints];
+    expect(layers.slice(-2).map((layer) => layer.id)).toEqual(['highlighted-casing', 'highlighted-stroke']);
+    const filterOf = (id: string) =>
+      JSON.stringify((layers.find((layer) => layer.id === id) as { filter: unknown }).filter);
+    for (const id of ['documents-casing', 'documents-stroke'])
+      expect(filterOf(id)).toContain('["!",["has","highlight"]]');
+    expect(filterOf('highlighted-stroke')).toContain('["has","highlight"]');
   });
 
   it('draws the markers of the waypoints smaller zoomed out, their discs translucent, not the other points', () => {

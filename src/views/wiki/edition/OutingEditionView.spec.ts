@@ -385,15 +385,19 @@ describe('OutingEditionView', () => {
       edition.document().height_diff_up = 950;
 
       // a GPS file without times nor elevations
-      await readTrack(edition, TRACK.replace('763000', '764000'), {});
+      const replacing = TRACK.replace('763000', '764000');
+      await readTrack(edition, replacing, {});
 
       const doc = edition.document();
       expect([doc.date_start, doc.date_end]).toEqual([undefined, undefined]);
       expect(doc.height_diff_up).toBe(950);
       expect(doc.activities).toEqual([]);
       expect(doc.length_total).not.toBe(12346);
-      // the routes of the last track asked for (once, after a pause): nothing left running for the next test
-      await vi.waitFor(() => expect(api.suggestRoutes).toHaveBeenCalledOnce());
+      // the routes of the last track asked for: nothing left running for the next test. The suggestions wait for a
+      // pause, but on a slow machine the first track may get its own request before the second one replaces it
+      await vi.waitFor(() =>
+        expect(api.suggestRoutes).toHaveBeenLastCalledWith(encodeTrack(replacing), { limit: 100 })
+      );
     });
 
     it('still fills from the tracker activity when its elevations are corrected meanwhile', async () => {

@@ -3,6 +3,8 @@
 // Varnish: z12-z14 where a finer source exists (the c2c ranges and the mountains of Europe), z11 in the mountains of
 // the world, z0-z10 everywhere. A tile missing at its zoom is a 404: MapLibre then draws the deepest parent it has.
 
+import { timeoutSignal } from '@/js/timeout-signal';
+
 // a new build goes to a new prefix: only this changes
 const TILES = 'https://media.camptocamp.org/c2corg-dem/tiles/mapterhorn-0.0.13';
 // where ours have none (z11 outside the mountains, z12-z14 outside Europe): Mapterhorn's own tiles, z0-z12 everywhere,
@@ -38,7 +40,7 @@ export function terrainBitmap(z: number, x: number, y: number): Promise<ImageBit
   const key = `${z}/${x}/${y}`;
   let tile = bitmaps.get(key);
   bitmaps.delete(key);
-  tile ??= getTerrainTile(z, x, y, AbortSignal.timeout(TILE_TIMEOUT)).then((data) =>
+  tile ??= getTerrainTile(z, x, y, timeoutSignal(TILE_TIMEOUT)).then((data) =>
     data
       ? createImageBitmap(new Blob([data], { type: 'image/webp' }), {
           premultiplyAlpha: 'none',

@@ -12,11 +12,19 @@
           <span v-if="state === 'incomplete'" class="tag is-danger is-light" :title="attentionTitle">
             <fa-icon icon="triangle-exclamation" />&nbsp;{{ $gettext('Incomplete') }}
           </span>
-          <span v-else-if="state === 'old'" class="tag is-warning is-light" :title="attentionTitle">
+          <!-- yellow from 7 days, light red from 30 -->
+          <span
+            v-else-if="state === 'old' || state === 'very-old'"
+            class="tag is-light"
+            :class="state === 'very-old' ? 'is-danger' : 'is-warning'"
+            :title="attentionTitle"
+          >
             <fa-icon icon="triangle-exclamation" />&nbsp;{{ $gettext('Old copy') }}
           </span>
           <span class="tag is-light">
             <fa-icon :icon="busy ? 'spinner' : 'arrow-down'" :spin="busy" />&nbsp;{{ $gettext('Offline') }}
+            <!-- the share of its files downloaded: hundreds of map tiles on a phone network -->
+            <template v-if="busy && percent !== null">&nbsp;{{ formatPercent(percent, $language.current) }}</template>
           </span>
           <span class="is-size-7 has-text-grey">
             <template v-if="row.entry.downloadedAt">{{ $dateUtils.timeAgo(row.entry.downloadedAt) }}</template>
@@ -66,7 +74,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
-import { copyStateOf, formatSize, type FavouriteRow } from './favourite-rows';
+import { copyStateOf, formatPercent, formatSize, type FavouriteRow } from './favourite-rows';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { useOfflineStore } from '@/stores/offline';
@@ -79,7 +87,8 @@ const offline = useOfflineStore();
 
 const favourite = computed(() => props.row.favourite);
 const busy = computed(() => offline.isDownloading(favourite.value.type, favourite.value.id));
-const state = computed(() => copyStateOf(props.row.entry));
+const state = computed(() => copyStateOf(props.row.entry, busy.value));
+const percent = computed(() => offline.progressOf(favourite.value.type, favourite.value.id));
 
 const attentionTitle = computed(() => {
   const entry = props.row.entry;
@@ -88,7 +97,9 @@ const attentionTitle = computed(() => {
       ? $ngettext('%{n} file no longer on this device', '%{n} files no longer on this device', entry.assets.missing)
       : $gettext('Some files could not be downloaded');
   }
-  return $gettext('Saved more than a week ago: conditions may have changed. Download it again before leaving.');
+  return state.value === 'very-old'
+    ? $gettext('Saved more than a month ago: conditions may have changed. Download it again before leaving.')
+    : $gettext('Saved more than a week ago: conditions may have changed. Download it again before leaving.');
 });
 </script>
 

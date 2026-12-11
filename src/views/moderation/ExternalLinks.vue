@@ -50,8 +50,8 @@
           <dd v-translate>
             For a link redirected to another address: the texts of the documents get the new address, each document a
             new version in your name (undone from its history). The link is checked again first: only a redirection to a
-            page that answers is used, not one to a home or login page. A temporary redirection is used once you confirm
-            the new address is the right one.
+            page that answers is used, not one to a home or login page. Open the new address first: replace only if it
+            is the right page.
           </dd>
         </dl>
         <p class="has-text-weight-semibold" v-translate>The lists</p>
@@ -86,6 +86,7 @@
             <span v-if="tab === 'hand'" class="tag is-rounded ml-1" :class="{ 'is-primary': handChecks }">{{
               handChecks
             }}</span>
+            <span v-if="tab === 'archived'" class="tag is-rounded ml-1">{{ archivedLinks }}</span>
           </a>
         </li>
       </ul>
@@ -270,6 +271,13 @@
                   The site redirects this link temporarily only: open the new address and replace only if it is the
                   right page.
                 </p>
+                <p
+                  v-if="movedAgain.has(link.url)"
+                  class="is-size-7 mt-1 has-text-weight-semibold replace-moved-again"
+                  v-translate
+                >
+                  The link now leads to this other address: open it and replace only if it is the right page.
+                </p>
                 <p class="is-size-7 mt-1">
                   {{ $ngettext('%{n} document to change', '%{n} documents to change', link.documents_count) }}
                 </p>
@@ -337,6 +345,13 @@
                   · {{ $gettext('to be checked again at the next run') }}</template
                 >
               </p>
+              <!-- the copy the Wayback Machine kept, proposed for a page gone, or used by the texts -->
+              <link-archive
+                v-if="link.archive"
+                :link="link"
+                :archive="link.archive"
+                @decided="(decision, action) => onArchive(link, decision, action)"
+              />
               <ul class="mt-2 documents">
                 <li v-for="doc of link.documents" :key="doc.document_id">
                   <icon-document :document-type="letterToDocumentType[doc.document_type]" fixed-width />
@@ -467,6 +482,7 @@
 import { computed, nextTick, reactive, ref, shallowRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
+import LinkArchive from './LinkArchive.vue';
 import { documentRoute, documentTitle, type ListedDocument } from './deleted-documents';
 
 import type { ApiData } from '@/js/apis/BaseApi';
@@ -477,6 +493,8 @@ import {
   type ExternalLink,
   type ExternalLinkFilter,
   type ExternalLinkReview,
+  type LinkArchive as Archive,
+  type LinkArchiveAction,
 } from '@/js/apis/c2c/schemas';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import constants from '@/js/constants';
@@ -526,8 +544,9 @@ const { letterToDocumentType } = constants;
 
 const titleOf = (doc: ListedDocument) => documentTitle($documentUtils, doc);
 
-// the lists: waiting for a decision (or still to do), settled, added lately, to check by hand
-const VIEWS = ['review', 'reviewed', 'new', 'hand'] as const;
+// the lists: waiting for a decision (or still to do), settled, added lately, to check by hand, replaced by their
+// archived copy
+const VIEWS = ['review', 'reviewed', 'new', 'hand', 'archived'] as const;
 type View = (typeof VIEWS)[number];
 
 // opened from a link marked on a document page (link-marks.ts)
@@ -548,6 +567,8 @@ const reviewed = computed(() => view.value === 'reviewed');
 const hand = computed(() => view.value === 'hand');
 // the links added lately by contributors, not reviewed, whatever their status
 const newOnly = computed(() => view.value === 'new');
+// the links whose texts link their archived copy
+const archivedOnly = computed(() => view.value === 'archived');
 // the lists filtered by status
 const byStatus = computed(() => view.value === 'review' || view.value === 'reviewed');
 
@@ -559,6 +580,7 @@ const typed = ref(routeAsked.url);
 const q = ref(routeAsked.url);
 const handChecks = ref(0);
 const newLinks = ref(0);
+const archivedLinks = ref(0);
 
 const links = ref<ExternalLink[]>([]);
 const total = ref(0);
@@ -607,6 +629,8 @@ function viewLabel(tab: View): string {
       return $gettext('Reviewed');
     case 'new':
       return $gettext('New links');
+    case 'archived':
+      return $gettext('Archived');
     default:
       return $gettext('To check by hand');
   }
@@ -625,6 +649,10 @@ function viewHelp(tab: View): string {
     case 'new':
       return $gettext(
         'The links added to the texts in the last 30 days by contributors and not reviewed yet, whatever their status, the last added first. A review takes a link off this list.'
+      );
+    case 'archived':
+      return $gettext(
+        'The links replaced in the texts by the copy of their page the Wayback Machine kept, the last decided first. Another copy can be chosen, or the decision undone: the texts link the address again.'
       );
     default:
       return $gettext(
@@ -790,6 +818,7 @@ function filters() {
     q: q.value || undefined,
     hand: hand.value,
     newLinks: newOnly.value,
+    archived: archivedOnly.value,
   };
 }
 
@@ -810,11 +839,13 @@ function setCounts(data: {
   counts: Record<string, number>;
   hand_checks?: number | null;
   new_links?: number | null;
+  archived_links?: number | null;
 }) {
   total.value = data.total;
   counts.value = data.counts;
   handChecks.value = data.hand_checks ?? 0;
   newLinks.value = data.new_links ?? 0;
+  archivedLinks.value = data.archived_links ?? 0;
 }
 
 /** The counts again, after a change made here: the list stays as it is (no jump to the top) */
@@ -832,6 +863,9 @@ function refreshCounts() {
 
 /** Whether a link changed here still belongs to the list, as the API filters it */
 function stillListed(link: ExternalLink): boolean {
+  if (archivedOnly.value) {
+    return link.archive?.review === 'validated';
+  }
   if (newOnly.value) {
     // a review takes it off, so does trusting its site
     return !link.review && link.host_review !== 'trusted';
@@ -856,7 +890,11 @@ function stillListed(link: ExternalLink): boolean {
 
 /** After a change: the links that left the list removed from it, the counts refreshed */
 function settle(changed: ExternalLink[]) {
-  const left = new Set(changed.filter((link) => !stillListed(link)).map((link) => link.url));
+  drop(new Set(changed.filter((link) => !stillListed(link)).map((link) => link.url)));
+}
+
+/** Rows taken off the list, the counts refreshed */
+function drop(left: Set<string>) {
   if (left.size) {
     links.value = links.value.filter((link) => !left.has(link.url));
     if (page.value.loading) {
@@ -1038,12 +1076,12 @@ function replaceError(error: unknown): string {
   }
 }
 
-// the links whose temporary redirection the API reported (checked before it recorded whether it is)
-const temporaryLinks = reactive(new Set<string>());
+// the links the API found redirected to another page than the one shown: the new one shown, to confirm
+const movedAgain = reactive(new Set<string>());
 
-/** Whether the replacement of a link follows a temporary redirection (confirmed by the moderator) */
+/** Whether the link is known to be redirected temporarily only (said in the confirmation) */
 function temporaryRedirection(link: ExternalLink): boolean {
-  return link.permanent === false || temporaryLinks.has(link.url);
+  return link.permanent === false;
 }
 
 function askReplace(link: ExternalLink) {
@@ -1058,7 +1096,9 @@ function replaceLink(link: ExternalLink) {
   }
   busy.value = 'replace:' + link.url;
   replaceErrors.delete(link.url);
-  c2c.moderator.replaceExternalLink(link.url, newUrl, temporaryRedirection(link)).then(
+  // a temporary redirection accepted too: the moderator sees the new address in the confirmation, and the API
+  // still refuses a home, login or missing page
+  c2c.moderator.replaceExternalLink(link.url, newUrl, true).then(
     ({ data }) => {
       busy.value = null;
       confirming.value = null;
@@ -1077,12 +1117,15 @@ function replaceLink(link: ExternalLink) {
     },
     (error: unknown) => {
       busy.value = null;
-      if (
-        apiErrors(error)[0]?.description === 'the link is redirected temporarily only' &&
-        !temporaryRedirection(link)
-      ) {
-        // a temporary redirection: replaced once the moderator confirms it again, knowing it
-        temporaryLinks.add(link.url);
+      const errors = apiErrors(error);
+      const finalUrl = errors.find((e) => e.name === 'final_url')?.description;
+      if (errors[0]?.description === 'the link now leads to another address' && finalUrl) {
+        // another page than the one shown: replaced by it once the moderator confirms it, having seen it
+        const shown = links.value.find((l) => l.url === link.url);
+        if (shown) {
+          shown.final_url = finalUrl;
+        }
+        movedAgain.add(link.url);
         return;
       }
       confirming.value = null;
@@ -1103,6 +1146,36 @@ function skippedRoute(link: ExternalLink, skipped: ReplaceSkipped) {
 function skippedTitle(link: ExternalLink, skipped: ReplaceSkipped): string {
   const doc = skippedDocument(link, skipped);
   return doc ? titleOf(doc) : String(skipped.document_id);
+}
+
+type ArchiveDecision = { url: string; archive: Archive | null; documents: number[]; skipped: ReplaceSkipped[] };
+
+/** A decision on the archived copy of a link: the row updated, or taken off the list */
+function onArchive(link: ExternalLink, decision: ArchiveDecision, action: LinkArchiveAction) {
+  const shown = links.value.find((l) => l.url === link.url);
+  if (!shown) {
+    return;
+  }
+  const copy = shown.archive?.url;
+  shown.archive = decision.archive;
+  if (decision.documents.length && copy) {
+    replaced.value =
+      action === 'cancel'
+        ? { url: decision.archive?.url ?? copy, new_url: link.url, documents: decision.documents.length }
+        : { url: link.url, new_url: decision.archive?.url ?? copy, documents: decision.documents.length };
+  }
+  if (decision.skipped.length) {
+    // still linked by these texts: the row stays
+    skippedBy.set(link.url, decision.skipped);
+  } else {
+    skippedBy.delete(link.url);
+  }
+  if (action === 'use' && !decision.skipped.length && !archivedOnly.value) {
+    // no text links the address any more: in the Archived list now
+    drop(new Set([link.url]));
+    return;
+  }
+  settle([shown]);
 }
 
 function recheck(link: ExternalLink) {

@@ -2,9 +2,12 @@
   <div
     ref="rootElement"
     class="c2c-map"
+    :data-flights="flightsDrawn ?? undefined"
     :class="{
       'ol-touch': isTouchDevice,
       'c2c-map--flyover': flyover,
+      'c2c-map--sync-call': callCard,
+      'c2c-map--filter-switch': filterControlShown && !filterControlTarget,
       'c2c-map--editing': !!editorState,
       'c2c-map--track-times': bigEnoughForTrackTimes || isFullscreen,
       [`c2c-map--cursor-${pointerCursor}`]: !!pointerCursor,
@@ -314,11 +317,17 @@
     </teleport>
 
     <!-- where the map is hidden (the list of a phone), the page gives a place to show the control in -->
-    <teleport :to="filterControlTarget || 'body'" :disabled="!filterControlTarget">
+    <!-- defer: the target is looked up once the page is mounted. On a client-side navigation the map is already loaded, so
+         it mounts in the same pass as the page, before the target (in the page) is in the document: the switch was then
+         lost, and the page stuck on its loading state -->
+    <teleport :to="filterTeleportTarget || 'body'" :disabled="!filterTeleportTarget" defer>
       <div
         v-show="filterControlShown && online"
         class="ol-control ol-control-use-map-as-filter"
-        :class="{ 'ol-control-use-map-as-filter--in-page': filterControlTarget }"
+        :class="{
+          'ol-control-use-map-as-filter--in-page': filterTeleportTarget,
+          'ol-control-use-map-as-filter--call': callCard,
+        }"
       >
         <input
           id="filter-documents-with-map"
@@ -329,10 +338,10 @@
         />
         <label
           for="filter-documents-with-map"
-          v-translate
           :title="filterDocumentsWithMap ? $gettext('Map filter on') : $gettext('Map filter off')"
         >
-          Filter on map extent
+          <!-- the map was moved while the results were not filtered by it: a click on the switch syncs them -->
+          <span v-translate>Filter on map extent</span>
         </label>
       </div>
     </teleport>
@@ -476,6 +485,7 @@
       :key="`${sheetDocument.type}-${sheetDocument.document_id}`"
       :document="sheetDocument"
       :class="{ 'is-below': sheetBelow }"
+      :style="sheetBelow ? sheetStyle : undefined"
       :open-in-new-tab="openInNewTab"
       :opening="!sheetReady"
       @close="closeSheet"
@@ -609,6 +619,8 @@ import {
 } from './map-url-state';
 import type { Waypoint as CameraWaypoint } from './panorama-peaks';
 import { scrollPassthrough } from './scroll-passthrough';
+import { sheetPlacement } from './sheet-placement';
+import { followSheet } from './sheet-scroll';
 import { TrackEditor, type TrackEditorState } from './track-editor';
 import { trackTimeElement, trackTimePoints } from './track-times';
 import {
@@ -954,6 +966,9 @@ const shading = ref(false);
 const shadingStrength = ref(0.4);
 
 const is3d = ref(false);
+// where the 3D view drew the flights of its paragliding tracks, once found: in the air, or draped on the ground
+// (none found, or deck.gl could not draw on the map). Read by the browser tests (e2e/map-3d.spec.ts)
+const flightsDrawn = ref<'air' | 'ground' | null>(null);
 
 // Without a network: the layers downloaded with the offline topos of the map (OpenTopoMap for each, SwissTopo and the
 // slopes for some, src/pwa/offline-assets.ts); no protection areas, no 3D.
@@ -1072,7 +1087,7 @@ watch(
 const isFullscreen = ref(false);
 const bearing = ref(0);
 const attributionCollapsed = ref(true);
-const filterDocumentsWithMap = ref(Boolean(route.query.bbox) || props.forceFilter);
+const filterDocumentsWithMap = ref(props.forceFilter);
 // until the user moves the map or turns the filter on or off, the extent it writes replaces the page: it is not one more
 // step of the history (back would come to the page without it, which would write it again)
 let automaticBbox = true;
@@ -1081,6 +1096,30 @@ let lastBboxWrite = 0;
 const BBOX_HISTORY_PAUSE = 30_000;
 // not in full screen, where the results are not shown
 const filterControlShown = computed(() => props.showFilterControl && !isFullscreen.value);
+// the user moved the map while its filter was off, the results shown: the switch then asks to sync them
+const mapMovedAway = ref(false);
+// the map has no size (the list of a phone hides it): its extent is not the one of the results
+const mapCollapsed = ref(false);
+// the observer of the map has reported a size at least once (until then, the size of the container is not known)
+let mapObserved = false;
+const mapIsHidden = () => mapCollapsed.value || (mapObserved && map!.getContainer().clientHeight === 0);
+// on a phone the one switch lives in the filter row of the page (filterControlTarget), on a wider layout in the map
+const filterTeleportTarget = computed(() => props.filterControlTarget);
+// the extent the filter last took from the map, kept while the map is collapsed
+let lastFramedExtent: number[] | null = null;
+// the filter was released, or the results changed, while the map was hidden: it is fitted to the documents when shown
+let refitWhenShown = false;
+const callToAction = computed(
+  () => filterControlShown.value && mapMovedAway.value && !filterDocumentsWithMap.value && !mapCollapsed.value
+);
+// the call is a card (bigger text, on a plain box) only where its text fits beside the map's controls: on a narrower map
+// (a split screen) the switch stays small, with the same text. On a phone the switch sits in the page, not on the map
+// measured in the browser: the text of the card, with its border and padding, is 328px wide, beside the 42px of the
+// controls on its left and the 8px of its margin: 380px of map fit all of it, without an ellipsis
+const CALL_CARD_MIN_MAP_WIDTH = 380;
+const callCard = computed(
+  () => callToAction.value && (!!props.filterControlTarget || mapSize.value.width >= CALL_CARD_MIN_MAP_WIDTH)
+);
 const recenterPropositions = ref<{ data?: { features: PhotonFeature[] } | null } | null>(null);
 const showRecenterOnPropositions = ref(false);
 const biodivData = ref<Record<string, unknown>>({});
@@ -1210,6 +1249,11 @@ async function renderDocuments() {
   await loadIcons(created, geoJson);
   if (id !== renderId || map !== created) return;
   (created.getSource('documents') as GeoJSONSource).setData({ type: 'FeatureCollection', features: geoJson });
+  // the point of the elevation profile in the colour of the track under it: red when highlighted (hovered)
+  const lineHighlighted = geoJson.some(
+    (feature) => feature.properties?.highlight && feature.geometry.type.endsWith('LineString')
+  );
+  created.setPaintProperty('profile', 'circle-color', lineHighlighted ? 'red' : 'yellow');
   labelMarkers.forEach((marker) => marker.remove());
   labelMarkers = labels.map(({ label, at }) =>
     new Marker({ element: labelElement(label), anchor: 'left', offset: [20, 0] }).setLngLat(at).addTo(created)
@@ -1582,7 +1626,17 @@ function showFilterOutline(extent: number[] | null) {
 // the extent in the URL when the map filters the documents
 function sendBoundsToUrl() {
   const query: LocationQueryRaw = { ...route.query };
-  const extent = filterDocumentsWithMap.value ? rounded(filterExtent()) : null;
+  let extent: number[] | null = null;
+  if (filterDocumentsWithMap.value) {
+    // the map collapsed (the list of a phone): its extent is nil, so the filter keeps the one it framed last. Without one,
+    // the URL is left as it is
+    // read live too: a resize of the map (nextTick) can emit its moveend before the observer has set mapCollapsed, and
+    // then the 300 px fallback of MapLibre would be taken for the extent of the results
+    const collapsed = mapCollapsed.value || (mapObserved && map!.getContainer().clientHeight === 0);
+    if (!collapsed) lastFramedExtent = rounded(filterExtent());
+    if (!lastFramedExtent) return;
+    extent = lastFramedExtent;
+  }
   showFilterOutline(is3d.value ? extent : null);
   // on without a bbox in the link: the map is placed on the first results before it filters them
   if (extent && fitOnFirstDocuments) return;
@@ -1960,6 +2014,15 @@ function hitsAt(point: { x: number; y: number }, tolerance: number, layers: stri
   });
 }
 
+// The marker under the pointer, else the topmost feature of the documents: the hovered track (red) is drawn above
+// the markers, but a marker reached along it takes over
+function documentHitIn<Hit extends { layer: { id: string }; geometry: { type: string } }>(
+  hits: Hit[],
+  isDocument: (hit: Hit) => boolean
+): Hit | undefined {
+  return hits.find((hit) => isDocument(hit) && hit.geometry.type === 'Point') ?? hits.find(isDocument);
+}
+
 // the tracks of the overlays among the hits, the most recent outings first, except the document the map is about
 function tracksIn(hits: { layer: { id: string }; properties: Record<string, unknown> }[]): TrackEntry[] {
   if (!showDensityOverlays.value) return [];
@@ -1988,8 +2051,8 @@ function onPointerMove(event: MapLayerMouseEvent) {
     emit('highlight-user-track', userTrack);
   }
   const hits = hitsAt(event.point, HIT_TOLERANCE, [...hoverableLayerIds, ...trackLayerIds]);
-  // the topmost feature of the documents: the markers come before the tracks
-  const documentHit = hits.find((hit) => !trackLayerIds.includes(hit.layer.id));
+  // the markers come before the tracks
+  const documentHit = documentHitIn(hits, (hit) => !trackLayerIds.includes(hit.layer.id));
   const hoveredTracks = documentHit?.geometry.type === 'Point' ? [] : tracksIn(hits);
   const track = hoveredTracks[0] ?? null;
   const key = track ? null : ((documentHit?.properties?.key as string | undefined) ?? null);
@@ -2054,9 +2117,26 @@ const SHEET_BELOW_MAX_HEIGHT = 450;
 const sheetBelow = computed(
   () => !isFullscreen.value && mapSize.value.height > 0 && mapSize.value.height < SHEET_BELOW_MAX_HEIGHT
 );
+// below the map, the sheet is as wide as it needs, centred on the map as far as the window allows
+const sheetStyle = shallowRef<Record<string, string> | undefined>();
+function placeSheet() {
+  const map = rootElementEl.value;
+  if (!map || !sheetDocument.value || !sheetBelow.value) return;
+  // the side menu covers the page at its left: the room it leaves is where the page starts
+  const pageLeft = window.document.querySelector('.page-content')?.getBoundingClientRect().left ?? 0;
+  const { left, width } = sheetPlacement(
+    map.getBoundingClientRect().left,
+    map.clientWidth,
+    pageLeft,
+    window.innerWidth
+  );
+  sheetStyle.value = { left: `${left}px`, right: 'auto', width: `${width}px`, maxWidth: 'none', margin: '0' };
+}
+watch([sheetDocument, sheetBelow, mapSize], placeSheet, { flush: 'post' });
 // false just after a tap opened the sheet: the click that follows it would land on its links
 const sheetReady = ref(true);
 let sheetTimeout: ReturnType<typeof setTimeout> | undefined;
+let stopFollowSheet: (() => void) | undefined;
 
 function openSheet(document: C2cDocument, key: string | null, touch: boolean) {
   hideTrackTooltip();
@@ -2066,13 +2146,14 @@ function openSheet(document: C2cDocument, key: string | null, touch: boolean) {
   clearTimeout(sheetTimeout);
   sheetReady.value = !touch;
   if (touch) sheetTimeout = setTimeout(() => (sheetReady.value = true), 500);
-  // below the map, it may be under the window
+  // below the map, it may be under the window: the page follows it as it grows
+  stopFollowSheet?.();
+  stopFollowSheet = undefined;
   if (sheetBelow.value) {
-    nextTick(() =>
-      rootElementEl.value
-        ?.querySelector('.map-document-sheet')
-        ?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
-    );
+    nextTick(() => {
+      const sheet = rootElementEl.value?.querySelector<HTMLElement>('.map-document-sheet');
+      if (sheet && rootElementEl.value) stopFollowSheet = followSheet(sheet, rootElementEl.value);
+    });
   }
 }
 
@@ -2080,11 +2161,13 @@ function openSheet(document: C2cDocument, key: string | null, touch: boolean) {
 function onSheetKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape' && sheetDocument.value) closeSheet();
 }
-function onSheetPointerdown(event: PointerEvent) {
+function onSheetOutsideClick(event: MouseEvent) {
   if (sheetBelow.value && sheetDocument.value && !rootElementEl.value?.contains(event.target as Node)) closeSheet();
 }
 
 function closeSheet() {
+  stopFollowSheet?.();
+  stopFollowSheet = undefined;
   clearTimeout(sheetTimeout);
   sheetReady.value = true;
   if (!sheetDocument.value) return;
@@ -2107,9 +2190,14 @@ function isNavigable(document: C2cDocument) {
 // what is at a point: a marker, else the tracks there (a track is thin: next to it counts), else another layer
 function pickAt(point: { x: number; y: number }, tolerance: number, otherLayerIds: string[] = []) {
   const hits = hitsAt(point, tolerance, [...hoverableLayerIds, ...trackLayerIds, ...otherLayerIds]);
-  const documentHit = hits.find((hit) => hoverableLayerIds.includes(hit.layer.id));
-  const clickedTracks = documentHit?.geometry.type === 'Point' ? [] : tracksIn(hits);
-  const hit = clickedTracks.length ? null : hits.find((h) => !trackLayerIds.includes(h.layer.id));
+  const documentHit = documentHitIn(hits, (hit) => hoverableLayerIds.includes(hit.layer.id));
+  const onMarker = documentHit?.geometry.type === 'Point';
+  const clickedTracks = onMarker ? [] : tracksIn(hits);
+  const hit = onMarker
+    ? documentHit
+    : clickedTracks.length
+      ? null
+      : hits.find((h) => !trackLayerIds.includes(h.layer.id));
   // the most recent track, else the marker
   const document =
     clickedTracks[0]?.document ?? (hit ? featuresByKey.get(hit.properties?.key as string)?.document : undefined);
@@ -3331,6 +3419,7 @@ async function showFlights(created: MapLibreMap, lines: FeatureCollection) {
   const source = () => created.getSource('documents-3d') as GeoJSONSource | undefined;
   const version = documents3dVersion;
   const opened = () => map === created && is3d.value && version === documents3dVersion;
+  flightsDrawn.value = null;
   if (!hasParaglidingTrack(lines)) {
     source()?.setData(lines);
     return;
@@ -3349,9 +3438,11 @@ async function showFlights(created: MapLibreMap, lines: FeatureCollection) {
   }
   if (!flights || !added) {
     source()?.setData(lines);
+    flightsDrawn.value = 'ground';
     return;
   }
   flightLayers = added;
+  flightsDrawn.value = 'air';
   source()?.setData(flights.documents);
   (created.getSource('flight-shadows') as GeoJSONSource).setData(flights.shadows);
 }
@@ -3438,6 +3529,7 @@ function close3d() {
   void stopFlyover();
   is3d.value = false;
   redraw3dPending = false;
+  flightsDrawn.value = null;
   // a resize still waiting is for the 3D view: the 2D view is the one left
   clearTimeout(resizeTimer);
   // back in 2D, the layer shown before 3D, or that of the category chosen in 3D (chooseBase)
@@ -3857,15 +3949,24 @@ const resizeObserver = new ResizeObserver(([entry]) => {
   const size = `${Math.round(entry.contentRect.width)}x${Math.round(entry.contentRect.height)}`;
   bigEnoughForTrackTimes.value = Math.max(entry.contentRect.width, entry.contentRect.height) >= TRACK_TIMES_MIN_SIZE;
   mapSize.value = { width: entry.contentRect.width, height: entry.contentRect.height };
+  mapObserved = true;
+  mapCollapsed.value = entry.contentRect.width === 0 || entry.contentRect.height === 0;
   mapRight.value = entry.target.getBoundingClientRect().right;
   // the flyover has its own camera, and the one from before it is restored when it closes
   const flyoverResize = flyoverFrom || performance.now() - flyoverClosedAt < 1000;
-  // the first call is the size at mount: nothing to fit
   if (lastSize && size !== lastSize && !flyoverResize) {
     clearTimeout(resizeTimer);
     // the same rule as a pin or a full screen change, checked when it runs (the user may have moved the map meanwhile);
     // a peak shown from the panorama stays centred (see fitMapToDocuments)
-    resizeTimer = setTimeout(() => void fitMapToDocuments(), 200);
+    // also when the page turned the filter on at the same time (the map alone): it is the fitted extent that filters
+    // the flag is consumed by the timer that survives (a later resize replaces this one)
+    resizeTimer = setTimeout(() => {
+      const force = refitWhenShown && !mapCollapsed.value;
+      if (force) refitWhenShown = false;
+      void fitMapToDocuments(force).then(() => {
+        if (force) mapMovedAway.value = false;
+      });
+    }, 200);
   }
   lastSize = size;
 });
@@ -3927,6 +4028,16 @@ watch(
       }
       // results that come while the user edits in 3D do not move the view
       if (!(is3d.value && editor)) fitMapToDocuments(true);
+    } else if (!filterDocumentsWithMap.value && props.showFilterControl && documents?.length && !editor) {
+      // the map does not filter the results: it encloses the new ones each time the search changes, in 2D and in 3D (the
+      // fit differs, the trigger does). Hidden (the list of a phone), it has no size to fit: it fits when it is shown
+      userMoved = false;
+      if (is3d.value) {
+        const { lines, markers } = documents3d();
+        bounds3d = bounds3dOf(markers, lines);
+      }
+      if (mapIsHidden()) refitWhenShown = true;
+      else if (map) void fitMapToDocuments(true).then(() => (mapMovedAway.value = false));
     }
   },
   { deep: 1 }
@@ -3952,7 +4063,16 @@ watch(
   () => (fitOnFirstDocuments = false)
 );
 
-watch(filterDocumentsWithMap, () => sendBoundsToUrl());
+watch(filterDocumentsWithMap, (on) => {
+  if (on) mapMovedAway.value = false;
+  // released while the map is hidden: the extent it kept is forgotten, the map fits its documents when it is shown again
+  else if (mapCollapsed.value) {
+    lastFramedExtent = null;
+    userMoved = false;
+    refitWhenShown = true;
+  }
+  sendBoundsToUrl();
+});
 watch(() => props.monochromeMarkers, renderDocuments);
 watch(() => props.sourceDots, renderDocuments);
 // the results are hidden: the map filters them. When they are shown again the filter stays on: the list is the one of the
@@ -4155,6 +4275,7 @@ onMounted(() => {
       shownPeak = null;
       fitOnFirstDocuments = false;
       automaticBbox = false;
+      if (!filterDocumentsWithMap.value && filterControlShown.value) mapMovedAway.value = true;
       if (followingPosition.value === 'centred') followingPosition.value = 'moved';
       userMoved = true;
     }
@@ -4182,7 +4303,8 @@ onMounted(() => {
 
   document.addEventListener('fullscreenchange', onFullscreenChange);
   document.addEventListener('keydown', onSheetKeydown);
-  document.addEventListener('pointerdown', onSheetPointerdown);
+  document.addEventListener('click', onSheetOutsideClick);
+  window.addEventListener('resize', placeSheet);
   // scrolling the page past the map does not zoom or pan it; nothing to scroll in full screen
   stopScrollPassthrough = scrollPassthrough(
     mapElementEl.value!,
@@ -4206,9 +4328,11 @@ onBeforeUnmount(() => {
   resizeObserver.disconnect();
   clearTimeout(resizeTimer);
   clearTimeout(tapTimeout);
+  stopFollowSheet?.();
   clearTimeout(sheetTimeout);
   document.removeEventListener('keydown', onSheetKeydown);
-  document.removeEventListener('pointerdown', onSheetPointerdown);
+  document.removeEventListener('click', onSheetOutsideClick);
+  window.removeEventListener('resize', placeSheet);
   document.removeEventListener('fullscreenchange', onFullscreenChange);
   showLayerSwitcher.value = false;
   stopScrollPassthrough?.();
@@ -4687,21 +4811,97 @@ button.ol-control-layer-switcher-close {
   height: 100dvh !important;
 }
 
-.ol-control-use-map-as-filter--in-page {
-  position: static;
-  display: inline-block;
-  background: none;
-}
-
 .ol-control-use-map-as-filter {
   top: calc(0.5em + var(--map-inset-top));
   left: calc(1em + var(--map-button-size));
+  /* one line, as tall as the switch of the map, its text cut short rather than wrapped over the controls below it */
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: var(--map-filter-switch-height);
+  max-width: calc(100% - 1em - var(--map-button-size) - 0.5em);
   padding: 0 2px;
   background: rgba(255, 255, 255, 0.8);
+  label {
+    min-width: 0;
+    white-space: nowrap;
+
+    /* the text shrinks and is cut, not the label: its ::before is the toggle */
+    > span {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
 
   .is-info:checked + label::before {
     background-color: rgba(0, 60, 136, 0.6);
   }
+}
+
+/* on a phone, the switch sits in the filter row of the page (DocumentsView.vue): in the flow, plain, no card. Declared after
+   the base rule, with a higher specificity: the base one would keep its white background. The call keeps its card */
+.ol-control-use-map-as-filter.ol-control-use-map-as-filter--in-page {
+  position: static;
+  display: inline-flex;
+  max-width: 100%;
+  height: auto;
+  padding: 0;
+  background: none;
+}
+
+/* the map moved while its filter was off: the switch asks for a click, in a bigger text on a plain card */
+.ol-control-use-map-as-filter.ol-control-use-map-as-filter--call {
+  padding: 0.3em 0.7em 0.3em 0.4em;
+  border: 2px solid #f93;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  height: var(--map-filter-switch-height);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+
+  label {
+    min-width: 0;
+    font-size: 1rem;
+    font-weight: 700;
+    color: #b85c00;
+    white-space: nowrap;
+  }
+
+  .is-info:checked + label::before {
+    background-color: #f93;
+  }
+}
+
+/* the dark theme: the card and the control are dark, the text a light orange (the dark one of the light theme is too dim) */
+html[data-theme='dark'] .ol-control-use-map-as-filter {
+  background: rgba(34, 34, 34, 0.85);
+}
+
+html[data-theme='dark'] .ol-control-use-map-as-filter.ol-control-use-map-as-filter--call {
+  border-color: #f93;
+  background: rgb(34, 34, 34);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+
+  label {
+    color: #ffb366;
+  }
+}
+
+/* the switch is one line, as tall as --map-filter-switch-height (the card of the sync call is taller): the search of the
+   place and its propositions go under it, whichever of the two is shown */
+.c2c-map--sync-call {
+  --map-filter-switch-height: 2.5rem;
+}
+
+.c2c-map--filter-switch .ol-control-recenter-on {
+  top: calc(0.5em + var(--map-filter-switch-height) + 0.5em + var(--map-inset-top));
+}
+
+.c2c-map--filter-switch .ol-control-recenter-on-propositions {
+  top: calc(0.5em + var(--map-filter-switch-height) + 0.5em + 22px + var(--map-inset-top));
 }
 
 .ol-control-recenter-on {
@@ -4878,26 +5078,23 @@ button.ol-control-layer-switcher-close {
 
 .c2c-map > .map-document-sheet {
   z-index: 3;
+  /* more than the 30rem of a sheet on a large map */
+  max-width: 37.5rem;
 }
 
-/* hanging below a low map, over what follows it: no handle, the corners and the shadow below */
+/* hanging below a low map, over what follows it: no handle, the corners and the shadow below. As high as its content:
+   the page scrolls to the whole sheet, on a phone too, rather than the sheet scrolling in it (and keeping the page) */
 .c2c-map > .map-document-sheet.is-below {
   top: 100%;
   bottom: auto;
-  max-height: min(60vh, 34rem);
+  max-height: none;
   padding-bottom: 0.9rem;
+  overscroll-behavior: auto;
   border-radius: 0 0 16px 16px;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
 
   &::before {
     display: none;
-  }
-}
-
-/* with a mouse, the page scrolls to the whole sheet rather than the sheet scrolling in it: its content is short */
-@media (hover: hover) and (pointer: fine) {
-  .c2c-map > .map-document-sheet.is-below {
-    max-height: none;
   }
 }
 
