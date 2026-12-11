@@ -75,6 +75,8 @@
     background-color: var(--ol-background-color);
     border: none;
     border-radius: 2px;
+    /* a button, not the map under it */
+    cursor: pointer;
   }
 
   .ol-control button:hover,
