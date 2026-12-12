@@ -134,6 +134,15 @@ defineExpose({ show, hide, toggle, visible });
   overflow-y: auto;
 }
 
+/* a section title is apart from the section above, close to its own content */
+.image-info .title {
+  margin-bottom: 0.5rem;
+}
+
+.image-info h4.title {
+  margin-top: 1.5rem;
+}
+
 /* a long title wraps beside its icon, not under it */
 .associated-link {
   display: flex;
