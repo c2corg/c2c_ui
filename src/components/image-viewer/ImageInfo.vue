@@ -1,5 +1,6 @@
 <template>
-  <div class="image-info has-text-light" v-if="visible">
+  <!-- the wheel scrolls the panel: it does not reach the viewer, which closes on a wheel elsewhere -->
+  <div class="image-info has-text-light" v-if="visible" @wheel.passive.stop>
     <h3 class="title is-3 has-text-light" v-translate>Infos</h3>
 
     <div v-if="document">

@@ -79,4 +79,19 @@ describe('ImageInfo', () => {
     expect(wrapper.findAll('a')).toHaveLength(0);
     expect(wrapper.text()).not.toContain('Associations');
   });
+
+  it('keeps the wheel in the panel: the viewer closes on a wheel elsewhere', async () => {
+    const wrapper = await shown({ routes: [doc('r', 2, 'Fissure en Arc')] });
+    const onWindowWheel = vi.fn();
+    window.addEventListener('wheel', onWindowWheel);
+    window.document.body.appendChild(wrapper.element);
+
+    wrapper.find('.image-info').element.dispatchEvent(new WheelEvent('wheel', { bubbles: true }));
+    expect(onWindowWheel).not.toHaveBeenCalled();
+    window.document.body.dispatchEvent(new WheelEvent('wheel', { bubbles: true }));
+    expect(onWindowWheel).toHaveBeenCalledOnce();
+
+    window.removeEventListener('wheel', onWindowWheel);
+    wrapper.unmount();
+  });
 });
