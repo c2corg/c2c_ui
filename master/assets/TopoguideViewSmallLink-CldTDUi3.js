@@ -1,0 +1,2 @@
+import{Ci as e,Fi as t,Ji as n,Ri as r,_i as i,xi as a,zi as o}from"./vendor-UHYz_SHa.js";import{Nt as s}from"./index-CAKeJsJi.js";var c=s(e({__name:`TopoguideViewSmallLink`,props:{to:{type:Object,required:!0}},setup(e){return(s,c)=>{let l=o(`router-link`);return t(),i(`div`,null,[a(l,{to:e.to},{default:n(()=>[r(s.$slots,`default`,{},void 0,!0)]),_:3},8,[`to`])])}}}),[[`__scopeId`,`data-v-3728c177`]]);export{c as t};
+//# sourceMappingURL=TopoguideViewSmallLink-CldTDUi3.js.map
