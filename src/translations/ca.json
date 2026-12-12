@@ -665,7 +665,6 @@
     "Failed at least 3 times over 2 weeks, or no web address (a file of a computer, a malformed address). Not followed. Checked again every 3 months. To correct or remove in the texts.": "Ha fallat almenys 3 vegades en 2 setmanes, o no té adreça web (un fitxer d'un ordinador, una adreça mal formada). No seguit. Es torna a verificar cada 3 mesos. Cal corregir-lo o treure'l dels textos.",
     "Failed lately: page not found, no such domain, invalid certificate, sent to the home page or a login page, password asked... Not followed. Checked again every week: dead after 3 failures over 2 weeks, back to fine at the first good answer.": "Ha fallat recentment: pàgina no trobada, domini inexistent, certificat no vàlid, redirecció a la pàgina d'inici o a una pàgina d'inici de sessió, contrasenya demanada... No seguit. Es torna a verificar cada setmana: mort després de 3 errors en 2 setmanes, torna a correcte a la primera resposta bona.",
     "Failing": "En error",
-    "Fauna protection areas": "Zona de protecció de la fauna",
     "Fauna protection site:": "Indret de protecció de la fauna:",
     "Faune / Flore": {
       "Sophie picture context": "Fauna / Flora"
@@ -1344,7 +1343,6 @@
     "Protect document": "Protegeix el document",
     "Protected areas": "Zones protegides",
     "Protection area:": "Zona de protecció:",
-    "Protection areas": "Zones de protecció",
     "Protection status": "Figura de protecció",
     "Provide information and improve its quality, following the contribution rules and respecting copyright.": "Us convidem a completar la informació i a millorar la qualitat del document seguint les regles de contribució i respectant els drets d'autor.",
     "Public transport": {
