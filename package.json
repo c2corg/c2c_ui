@@ -36,7 +36,7 @@
     "@turf/buffer": "7.4.0",
     "@turf/difference": "7.4.0",
     "@turf/helpers": "7.4.0",
-    "@turf/intersect": "7.4.0",
+    "@turf/intersect": "7.5.1",
     "@turf/simplify": "7.5.1",
     "@vue/devtools-api": "8.2.1",
     "@vueform/slider": "2.1.10",
