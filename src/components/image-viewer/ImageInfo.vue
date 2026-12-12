@@ -48,6 +48,19 @@
           {{ document.height }} x {{ document.width }} <span v-translate>pixels</span>
         </li>
       </ul>
+
+      <template v-if="associatedDocuments.length">
+        <h4 class="title is-4 has-text-light">{{ $filters.uppercaseFirstLetter($gettext('associations')) }}</h4>
+
+        <ul>
+          <li v-for="associated of associatedDocuments" :key="associated.document_id">
+            <document-link :document="associated" class="associated-link has-text-light">
+              <icon-document :document-type="associated.documentType" fixed-width />
+              <document-title :document="associated" uppercase-first-letter />
+            </document-link>
+          </li>
+        </ul>
+      </template>
     </div>
   </div>
 </template>
@@ -61,6 +74,7 @@ import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { useTimeZone } from '@/js/composables/time-zone';
 import { formatExposureTime } from '@/js/exposure-time';
+import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
 const { $language } = useGlobalProperties();
 
@@ -70,6 +84,24 @@ const visible = ref(false);
 const document = computed(() => promise.value.data ?? null);
 // the time of the image in the time zone of its place
 const timeZone = useTimeZone(() => (document.value?.date_time ? document.value.geometry?.geom : null));
+// the documents the image is associated with, shown in the viewer without opening the image page; areas (automatic),
+// other images and users (the author is above) are left out
+const ASSOCIATION_TYPES = [
+  ['outings', 'outing'],
+  ['routes', 'route'],
+  ['waypoints', 'waypoint'],
+  ['articles', 'article'],
+  ['books', 'book'],
+  ['xreports', 'xreport'],
+] as const;
+
+const associatedDocuments = computed(() => {
+  const associations = document.value?.associations ?? {};
+  return ASSOCIATION_TYPES.flatMap(([key, documentType]) =>
+    ((associations[key] ?? []) as C2cDocument[]).map((associated) => ({ ...associated, documentType }))
+  );
+});
+
 const author = computed(() => (document.value!.author ? document.value!.author : document.value!.creator?.name));
 
 function show(documentId: number) {
@@ -97,5 +129,14 @@ defineExpose({ show, hide, toggle, visible });
 .image-info {
   background: rgba(0, 0, 0, 0.7);
   padding: 1rem;
+  /* a long list of associated documents (a topo of a whole crag) scrolls inside the panel */
+  overflow-y: auto;
+}
+
+/* a long title wraps beside its icon, not under it */
+.associated-link {
+  display: flex;
+  gap: 0.25em;
+  align-items: baseline;
 }
 </style>
