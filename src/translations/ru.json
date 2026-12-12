@@ -426,7 +426,6 @@
     "Email": "электронный адрес",
     "Expand": "Развернуть ",
     "Export to CSV": "Экспортировать в CSV",
-    "Fauna protection areas": "Зоны заповедника",
     "Faune / Flore": {
       "Sophie picture context": "Фауна / Флора"
     },
@@ -654,7 +653,6 @@
     },
     "Protect document": "Защитить документ",
     "Protection area:": "Охраняемая зона:",
-    "Protection areas": "Охраняемые зоны",
     "Protection status": "Статус охраны",
     "Recorded by your activity tracker on %{date}": "Записано вашим трекером активности: %{date}",
     "Register": "записываться",
