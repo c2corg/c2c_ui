@@ -68,6 +68,27 @@ type IsochronesReachableDocuments = ReachableDocuments & {
   isochron_geom: { type: string; coordinates: NestedCoordinates[] };
 };
 
+// the answer of a journey job's result
+type JourneyJobAnswer = {
+  status?: string;
+  result?: ReachableDocuments;
+  // why the job failed, with status 'error'
+  message?: string;
+  // the API before its error envelope: unknown_job_id or unknown_status
+  error?: string;
+};
+
+/** A journey job without result: its id is why (unknown_job_id, no_solution...), as the job error of the progress */
+export class JourneyJobError extends Error {
+  id: string;
+
+  constructor(id: string) {
+    super(id);
+    this.name = 'JourneyJobError';
+    this.id = id;
+  }
+}
+
 const toSearchParams = (query: Query) =>
   new URLSearchParams(Object.entries(query).map(([key, value]) => [key, String(value)])).toString();
 
@@ -249,12 +270,33 @@ class ItinevertService {
     return getAllReachable(query, onProgress, (q) => this.getReachableWaypoints(q));
   }
 
+  /** The waypoints of the done journey job: rejects with a JourneyJobError if the job has none */
   getJourneyReachableWaypoints() {
-    return this.http.get<{ result: ReachableDocuments }>(`/navitia/journeyreachablewaypoints/result/${this.jobID}`);
+    return this.getJourneyReachableResult('waypoints');
   }
 
+  /** The routes of the done journey job: rejects with a JourneyJobError if the job has none */
   getJourneyReachableRoutes() {
-    return this.http.get<{ result: ReachableDocuments }>(`/navitia/journeyreachableroutes/result/${this.jobID}`);
+    return this.getJourneyReachableResult('routes');
+  }
+
+  private async getJourneyReachableResult(type: 'routes' | 'waypoints'): Promise<ReachableDocuments> {
+    let data: JourneyJobAnswer;
+    try {
+      data = (await this.http.get<JourneyJobAnswer>(`/navitia/journeyreachable${type}/result/${this.jobID}`)).data;
+    } catch (error) {
+      // an unknown or expired job: 404 with the API's error envelope (and the description unknown_job_id)
+      const description = (error as { response?: { data?: { errors?: { description?: unknown }[] } } })?.response?.data
+        ?.errors?.[0]?.description;
+      throw new JourneyJobError(typeof description === 'string' ? description : (error as Error)?.message);
+    }
+    if (data?.status === 'done' && data.result) {
+      return data.result;
+    }
+    // a failed job {status: 'error', message}, an unknown status (the API before the error envelope gave
+    // {error: 'unknown_status', status}, now {status: 'error', message: 'unknown_status'}), an unknown or expired job
+    // (the API before the 404 gave {error: 'unknown_job_id'}), or a job still running
+    throw new JourneyJobError(data?.message ?? data?.error ?? data?.status ?? 'unknown_status');
   }
 
   /**

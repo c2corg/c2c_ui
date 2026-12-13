@@ -188,6 +188,7 @@ import itinevertService, {
   DEFAULT_TRIP_DURATION,
   projectCoordinates,
   createBboxString,
+  JourneyJobError,
   type Query,
   type StartingPoint,
 } from '@/js/apis/itinevert-service';
@@ -438,6 +439,16 @@ async function updateSelectedMountainRange(selectedMountainRange: C2cDocument) {
 function getTitle(document: C2cDocument) {
   return $documentUtils.getDocumentTitle(document, c2c.getApiLang($language.current ?? undefined));
 }
+/** Show the no result view, with why the journey job has no result (unknown or expired job, failed job...) */
+function showJourneyJobError(error: unknown) {
+  const id = error instanceof JourneyJobError ? error.id : undefined;
+  queryError.value = { id, message: id ?? ((error as Error)?.message || $gettext('Error while loading data')) };
+  filteredRoutes.value = {};
+  filteredWaypoints.value = {};
+  total.value = 0;
+  progress.value = 0;
+  emit('change-view', 'result');
+}
 async function computeJourneyReachableRoutes() {
   emit('change-view', 'loading');
   // start job, ID is stored in itinevert Service
@@ -459,8 +470,14 @@ async function computeJourneyReachableRoutes() {
       }
     },
     async () => {
-      const result = await itinevertService.getJourneyReachableRoutes();
-      filteredRoutes.value = result.data.result;
+      let result;
+      try {
+        result = await itinevertService.getJourneyReachableRoutes();
+      } catch (e) {
+        showJourneyJobError(e);
+        return;
+      }
+      filteredRoutes.value = result;
       polygonGeometry.value = JSON.parse(formData.mountainRange.selected!.geometry!.geom_detail!);
       total.value = 0;
       progress.value = 0;
@@ -563,8 +580,14 @@ async function formSearch() {
           }
         },
         async () => {
-          const result = await itinevertService.getJourneyReachableWaypoints();
-          filteredWaypoints.value = result.data.result;
+          let result;
+          try {
+            result = await itinevertService.getJourneyReachableWaypoints();
+          } catch (e) {
+            showJourneyJobError(e);
+            return;
+          }
+          filteredWaypoints.value = result;
           polygonGeometry.value = JSON.parse(formData.mountainRange.selected!.geometry!.geom_detail!);
           total.value = 0;
           progress.value = 0;

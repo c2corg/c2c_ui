@@ -24,6 +24,11 @@ describe('ItinevertNoResultView', () => {
     expect(wrapper.find('.no-result-found').text()).toBe('Public transport data is currently unavailable.');
   });
 
+  it('tells when the search has expired', () => {
+    const wrapper = mountView({ id: 'unknown_job_id', message: 'unknown_job_id' });
+    expect(wrapper.find('.no-result-found').text()).toBe('This search has expired, please search again.');
+  });
+
   it('shows the message of an unknown error', () => {
     const wrapper = mountView({ id: 'job_error', message: 'Something broke' });
     expect(wrapper.find('.no-result-found').text()).toBe('Something broke');
