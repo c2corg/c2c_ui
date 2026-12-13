@@ -454,8 +454,8 @@ function showJourneyJobError(error: unknown) {
   progress.value = 0;
   emit('change-view', 'result');
 }
-async function computeJourneyReachableRoutes() {
-  const search = ++journeySearch;
+/** Computes the routes reachable by a journey; a search started from the form passes the number it took first */
+async function computeJourneyReachableRoutes(search = ++journeySearch) {
   emit('change-view', 'loading');
   // start job, ID is stored in itinevert Service
   const started = await itinevertService.startJourneyReachableRoutesJob(
@@ -517,13 +517,19 @@ async function formSearch() {
   if (formData.searchKind.selected === 'route') {
     // using Journey API
     if (formData.destinationKind.selected === 'mountain range') {
+      // number the search before counting its routes, so that a count answering late can't void a newer search
+      const search = ++journeySearch;
       emit('change-view', 'loading');
-      filteredRoutes.value = (await itinevertService.getReachableRoutes(formQuery.value)).data as Documents;
+      const reachableRoutes = (await itinevertService.getReachableRoutes(formQuery.value)).data as Documents;
+      if (search !== journeySearch) {
+        return;
+      }
+      filteredRoutes.value = reachableRoutes;
       if ((filteredRoutes.value.total ?? 0) > MAX_ROUTE_THRESHOLD) {
         emit('change-view', 'filter');
       } else {
         router.replace({ path: route.path, query: query as LocationQueryRaw });
-        await computeJourneyReachableRoutes();
+        await computeJourneyReachableRoutes(search);
       }
     }
     // using Isochrones API
