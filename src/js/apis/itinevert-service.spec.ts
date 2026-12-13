@@ -73,12 +73,13 @@ describe('itinevert', () => {
     it('starts a journey job with the Navitia date, time and starting point', async () => {
       const get = vi.spyOn(itinevert.http, 'get').mockResolvedValue(httpResponse({ data: { job_id: 'job-1' } }));
 
-      await itinevert.startJourneyReachableRoutesJob(
+      const started = await itinevert.startJourneyReachableRoutesJob(
         { act: 'hiking' },
         { selectedDate: '2026-10-24', selectedTime: '08:05', timePreference: 'arrive-before' },
         from
       );
 
+      expect(started).toBe(true);
       expect(get.mock.calls[0][0]).toMatch(/^\/navitia\/journeyreachableroutes\/start\?/);
       expect(queryOf(get.mock.calls[0][0])).toEqual({
         act: 'hiking',
@@ -89,6 +90,21 @@ describe('itinevert', () => {
         max_walking_duration_to_pt: '4464',
       });
       expect(itinevert.jobID).toBe('job-1');
+    });
+
+    it('keeps the job of a newer search when an older start answers late', async () => {
+      vi.spyOn(itinevert.http, 'get').mockResolvedValue(httpResponse({ data: { job_id: 'job-old' } }));
+      itinevert.jobID = 'job-new';
+
+      const started = await itinevert.startJourneyReachableWaypointsJob(
+        { act: 'hiking' },
+        { selectedDate: '2026-10-24', selectedTime: '08:05', timePreference: 'leave-after' },
+        from,
+        () => false
+      );
+
+      expect(started).toBe(false);
+      expect(itinevert.jobID).toBe('job-new');
     });
 
     it('asks the isochrones for a duration in seconds, from a departure', () => {

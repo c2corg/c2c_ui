@@ -458,11 +458,16 @@ async function computeJourneyReachableRoutes() {
   const search = ++journeySearch;
   emit('change-view', 'loading');
   // start job, ID is stored in itinevert Service
-  await itinevertService.startJourneyReachableRoutesJob(
+  const started = await itinevertService.startJourneyReachableRoutesJob(
     filterQuery.value,
     formData.departure,
-    formData.startingPoint.selectedAddress as StartingPoint
+    formData.startingPoint.selectedAddress as StartingPoint,
+    () => search === journeySearch
   );
+  // a newer search started meanwhile: its job is kept
+  if (!started) {
+    return;
+  }
 
   // monitor progress
   itinevertService.monitorProgress(
@@ -577,11 +582,16 @@ async function formSearch() {
     if (formData.destinationKind.selected === 'mountain range') {
       const search = ++journeySearch;
       // start job, ID is stored in itinevert Service
-      await itinevertService.startJourneyReachableWaypointsJob(
+      const started = await itinevertService.startJourneyReachableWaypointsJob(
         formQuery.value,
         formData.departure,
-        formData.startingPoint.selectedAddress as StartingPoint
+        formData.startingPoint.selectedAddress as StartingPoint,
+        () => search === journeySearch
       );
+      // a newer search started meanwhile: its job is kept
+      if (!started) {
+        return;
+      }
 
       // monitor progress
       itinevertService.monitorProgress(

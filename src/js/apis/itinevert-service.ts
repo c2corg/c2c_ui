@@ -300,25 +300,49 @@ class ItinevertService {
   }
 
   /**
+   * Starts a journey job and keeps its ID, unless the search that started it is no longer the current one when the job
+   * ID comes back: the job of a newer search is then kept. Returns whether the job ID was kept
+   */
+  private async startJourneyJob(
+    type: 'routes' | 'waypoints',
+    query: Record<string, unknown>,
+    isCurrent: () => boolean
+  ) {
+    const params = toSearchParams(query);
+    const jobID = (await this.http.get<{ job_id: string }>(`/navitia/journeyreachable${type}/start?${params}`)).data[
+      'job_id'
+    ];
+    if (!isCurrent()) {
+      return false;
+    }
+    this.jobID = jobID;
+    return true;
+  }
+
+  /**
    * Starts the job computing the routes reachable by a Navitia journey from the starting point, at the departure. The
    * job's result has all the routes (count <= MAX_ROUTE_THRESHOLD): no offset nor limit
    */
-  async startJourneyReachableRoutesJob(query: Query, departure: Departure, from: StartingPoint) {
-    const params = toSearchParams(buildJourneyReachableQuery(query, departure, from));
-    this.jobID = (await this.http.get<{ job_id: string }>(`/navitia/journeyreachableroutes/start?${params}`)).data[
-      'job_id'
-    ];
+  async startJourneyReachableRoutesJob(
+    query: Query,
+    departure: Departure,
+    from: StartingPoint,
+    isCurrent: () => boolean = () => true
+  ) {
+    return this.startJourneyJob('routes', buildJourneyReachableQuery(query, departure, from), isCurrent);
   }
 
   /**
    * Starts the job computing the waypoints reachable by a Navitia journey from the starting point, at the departure.
    * The job's result has all the waypoints: no offset nor limit
    */
-  async startJourneyReachableWaypointsJob(query: Query, departure: Departure, from: StartingPoint) {
-    const params = toSearchParams(buildJourneyReachableQuery(query, departure, from));
-    this.jobID = (await this.http.get<{ job_id: string }>(`/navitia/journeyreachablewaypoints/start?${params}`)).data[
-      'job_id'
-    ];
+  async startJourneyReachableWaypointsJob(
+    query: Query,
+    departure: Departure,
+    from: StartingPoint,
+    isCurrent: () => boolean = () => true
+  ) {
+    return this.startJourneyJob('waypoints', buildJourneyReachableQuery(query, departure, from), isCurrent);
   }
 
   monitorProgress(
