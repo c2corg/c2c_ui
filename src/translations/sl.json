@@ -1808,7 +1808,7 @@
     "Wildlife quiet zone": "Mirno območje za živali",
     "Will generate new points along route, at regular interval, defined by distance in meters": "Ustvarjene bodo nove točke vzdolž črte, v rednem intervalu, določen po razdalji v metrih",
     "Wind": "Veter",
-    "Wind slab": "Napihan sneg",
+    "Wind slab": "Kloža",
     "Winter hiking routes": "Zimske planinske smeri (poti)",
     "Winter routes": "Zimske smeri",
     "With the %{method} (MRD), you do not have to enter any parameters other than the danger level given by the avalanche bulletin.": "Z %{method} (MRD) vam ni treba vnašati nobenih parametrov razen stopnje nevarnosti, podane v plazovnem biltenu.",
@@ -1849,6 +1849,7 @@
     },
     "Zoom in to see all the waypoints": "Povečaj za ogled vseh točk",
     "Zoom in to see the waypoints": "Povečaj za ogled točk",
+    "Zoom in to show more data": "Povečajte za prikaz več podatkov",
     "Zoom out": {
       "Map controls": "Pomanjšaj"
     },
@@ -2532,7 +2533,7 @@
     "nearby service": {
       "public_transportation_ratings": "javni prevoz v bližini"
     },
-    "nearby, including other sites": "v bližini, vključno z drugimi siti",
+    "nearby, including other sites": "V bližini, vključno z drugimi točkami",
     "new point": "nova točka",
     "next difference": "naslednja razlika",
     "next version": "naslednja različica",
