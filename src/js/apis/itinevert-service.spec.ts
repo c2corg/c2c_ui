@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import itinevert, { createBboxString, projectCoordinates } from './itinevert-service';
+import itinevert, { createBboxString, JourneyJobError, projectCoordinates } from './itinevert-service';
 
+import { HttpError } from '@/js/apis/http';
 import { httpResponse } from '@/js/apis/http-test-utils';
 
 const page = (ids: number[], total: number) =>
@@ -72,12 +73,13 @@ describe('itinevert', () => {
     it('starts a journey job with the Navitia date, time and starting point', async () => {
       const get = vi.spyOn(itinevert.http, 'get').mockResolvedValue(httpResponse({ data: { job_id: 'job-1' } }));
 
-      await itinevert.startJourneyReachableRoutesJob(
+      const started = await itinevert.startJourneyReachableRoutesJob(
         { act: 'hiking' },
         { selectedDate: '2026-10-24', selectedTime: '08:05', timePreference: 'arrive-before' },
         from
       );
 
+      expect(started).toBe(true);
       expect(get.mock.calls[0][0]).toMatch(/^\/navitia\/journeyreachableroutes\/start\?/);
       expect(queryOf(get.mock.calls[0][0])).toEqual({
         act: 'hiking',
@@ -88,6 +90,21 @@ describe('itinevert', () => {
         max_walking_duration_to_pt: '4464',
       });
       expect(itinevert.jobID).toBe('job-1');
+    });
+
+    it('keeps the job of a newer search when an older start answers late', async () => {
+      vi.spyOn(itinevert.http, 'get').mockResolvedValue(httpResponse({ data: { job_id: 'job-old' } }));
+      itinevert.jobID = 'job-new';
+
+      const started = await itinevert.startJourneyReachableWaypointsJob(
+        { act: 'hiking' },
+        { selectedDate: '2026-10-24', selectedTime: '08:05', timePreference: 'leave-after' },
+        from,
+        () => false
+      );
+
+      expect(started).toBe(false);
+      expect(itinevert.jobID).toBe('job-new');
     });
 
     it('asks the isochrones for a duration in seconds, from a departure', () => {
@@ -150,6 +167,69 @@ describe('itinevert', () => {
 
     it('needs a started job', () => {
       expect(() => itinevert.monitorProgress(vi.fn(), vi.fn(), vi.fn(), 'routes')).toThrow('No job started yet');
+    });
+  });
+
+  describe('job result', () => {
+    const answer = (data: unknown) => Promise.resolve(httpResponse({ data }));
+    // the id of the JourneyJobError the result rejects with
+    const errorOf = (result: Promise<unknown>) =>
+      result.then(
+        () => 'resolved',
+        (error: unknown) => (error instanceof JourneyJobError ? error.id : `not a JourneyJobError: ${error}`)
+      );
+
+    it('gives the documents of a done job', async () => {
+      itinevert.jobID = 'job-3';
+      const documents = { documents: [{ document_id: 1 }], total: 1 };
+      const get = vi.spyOn(itinevert.http, 'get').mockReturnValue(answer({ status: 'done', result: documents }));
+
+      expect(await itinevert.getJourneyReachableWaypoints()).toEqual(documents);
+      expect(get.mock.calls[0][0]).toBe('/navitia/journeyreachablewaypoints/result/job-3');
+    });
+
+    it('rejects an unknown job, as the API answers it with 200 (before) or 404 (after)', async () => {
+      itinevert.jobID = 'job-4';
+      vi.spyOn(itinevert.http, 'get')
+        .mockReturnValueOnce(answer({ error: 'unknown_job_id' }))
+        .mockReturnValueOnce(
+          Promise.reject(
+            new HttpError(
+              'Request failed with status code 404',
+              'ERR_BAD_REQUEST',
+              {},
+              httpResponse({
+                data: {
+                  status: 'error',
+                  errors: [{ location: 'body', name: 'Not Found', description: 'unknown_job_id' }],
+                },
+                status: 404,
+              })
+            )
+          )
+        );
+
+      expect(await errorOf(itinevert.getJourneyReachableRoutes())).toBe('unknown_job_id');
+      expect(await errorOf(itinevert.getJourneyReachableRoutes())).toBe('unknown_job_id');
+    });
+
+    it('rejects a failed job, and a job with an unknown status in both shapes of the API', async () => {
+      itinevert.jobID = 'job-5';
+      vi.spyOn(itinevert.http, 'get')
+        .mockReturnValueOnce(answer({ status: 'error', message: 'no_solution' }))
+        .mockReturnValueOnce(answer({ error: 'unknown_status', status: 'weird' }))
+        .mockReturnValueOnce(answer({ status: 'error', message: 'unknown_status' }));
+
+      expect(await errorOf(itinevert.getJourneyReachableRoutes())).toBe('no_solution');
+      expect(await errorOf(itinevert.getJourneyReachableRoutes())).toBe('unknown_status');
+      expect(await errorOf(itinevert.getJourneyReachableRoutes())).toBe('unknown_status');
+    });
+
+    it('rejects with the failure of the request itself', async () => {
+      itinevert.jobID = 'job-6';
+      vi.spyOn(itinevert.http, 'get').mockReturnValue(Promise.reject(new Error('Network Error')));
+
+      expect(await errorOf(itinevert.getJourneyReachableRoutes())).toBe('Network Error');
     });
   });
 
