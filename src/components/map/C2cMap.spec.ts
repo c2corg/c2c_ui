@@ -1590,6 +1590,25 @@ describe('C2cMap', () => {
       wrapper.unmount();
     });
 
+    it('on when the link already has a bbox: the map keeps it in the URL instead of listing the whole world', async () => {
+      const { wrapper, map } = await mountMap(
+        { documents: [route], showFilterControl: true, syncUrl: true },
+        '/waypoints?wtyp=summit&bbox=661598,5649649,681598,5669649'
+      );
+      map.fire('moveend');
+      await flushPromises();
+      expect(queryOf(wrapper).bbox).toEqual(expect.any(String));
+      expect(queryOf(wrapper).wtyp).toBe('summit');
+      expect((wrapper.find('#filter-documents-with-map').element as HTMLInputElement).checked).toBe(true);
+
+      // the extent of the map before it has a size (the list of a phone) is not the one of the link
+      map.extent = [6, 45, 7, 46];
+      map.fire('moveend');
+      await flushPromises();
+      expect(queryOf(wrapper).bbox).toBe('661598,5649649,681598,5669649');
+      wrapper.unmount();
+    });
+
     it('off by default, even with results', async () => {
       const { wrapper, map } = await mountMap({ documents: [route], showFilterControl: true }, '/routes');
       map.fire('moveend');
