@@ -4070,6 +4070,15 @@ watch(
   () => (fitOnFirstDocuments = false)
 );
 
+// another control (the filter of "near me") or the history took the bbox out of the link: the results are not filtered
+// anymore, the switch follows. Forced, the map filters them again by its next move
+watch(
+  () => route.query.bbox,
+  (bbox) => {
+    if (!bbox && props.syncUrl && !props.forceFilter) filterDocumentsWithMap.value = false;
+  }
+);
+
 watch(filterDocumentsWithMap, (on) => {
   if (on) mapMovedAway.value = false;
   // released while the map is hidden: the extent it kept is forgotten, the map fits its documents when it is shown again

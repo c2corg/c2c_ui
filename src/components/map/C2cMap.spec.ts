@@ -1609,6 +1609,27 @@ describe('C2cMap', () => {
       wrapper.unmount();
     });
 
+    it('released when another control removes the bbox of the link, unless forced', async () => {
+      const checked = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) =>
+        (wrapper.find('#filter-documents-with-map').element as HTMLInputElement).checked;
+      const link = '/waypoints?bbox=661598,5649649,681598,5669649&nmr=10';
+      const { wrapper } = await mountMap({ documents: [route], showFilterControl: true, syncUrl: true }, link);
+      expect(checked(wrapper)).toBe(true);
+      await wrapper.vm.$router.push({ query: {} });
+      await flushPromises();
+      expect(checked(wrapper)).toBe(false);
+      wrapper.unmount();
+
+      const forced = await mountMap(
+        { documents: [route], showFilterControl: true, syncUrl: true, forceFilter: true },
+        link
+      );
+      await forced.wrapper.vm.$router.push({ query: {} });
+      await flushPromises();
+      expect(checked(forced.wrapper)).toBe(true);
+      forced.wrapper.unmount();
+    });
+
     it('off by default, even with results', async () => {
       const { wrapper, map } = await mountMap({ documents: [route], showFilterControl: true }, '/routes');
       map.fire('moveend');
