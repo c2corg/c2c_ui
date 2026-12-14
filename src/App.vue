@@ -403,6 +403,9 @@ button.dropdown-item {
   --app-control-border: var(--c2c-grey-lighter);
   --app-switch-off: var(--c2c-grey-light);
   --app-switch-off-border: transparent;
+  /* the fill of the buttons of the Yeti map controls, under white text: the same dark grey on both themes (--c2c-grey-dark
+     is the light text of the dark theme) */
+  --app-map-button: hsl(0, 0%, 29%);
   --app-accent-background: #fff5e6;
   /* the background of the previews (edited document, text of a section), light yellow */
   --app-preview-background: #ffffe0;

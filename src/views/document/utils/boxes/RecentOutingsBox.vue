@@ -192,8 +192,8 @@ const showAddOutingButton = computed(() => {
 }
 
 .badge {
-  color: var(--c2c-primary);
-  background-color: var(--c2c-white);
+  color: var(--c2c-primary-text);
+  background-color: var(--app-surface);
   border-radius: 1em;
   padding: 0 0.35em;
 }

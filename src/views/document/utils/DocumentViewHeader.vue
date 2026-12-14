@@ -162,7 +162,7 @@ const title = computed(() => $documentUtils.getDocumentTitle(props.document, lan
 }
 
 .button-bar > *:hover {
-  color: var(--c2c-black);
+  color: var(--c2c-grey-darker);
 }
 
 .title {

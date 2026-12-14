@@ -109,7 +109,7 @@ select {
 
   .prefix {
     cursor: default;
-    background-color: whitesmoke;
+    background-color: var(--c2c-white-ter);
     border-color: var(--c2c-grey-lighter);
     color: var(--c2c-grey);
     box-shadow: none;

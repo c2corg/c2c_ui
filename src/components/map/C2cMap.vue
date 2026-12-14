@@ -4975,7 +4975,7 @@ html[data-theme='dark'] .ol-control-use-map-as-filter.ol-control-use-map-as-filt
   max-width: calc(100% - 2 * var(--map-button-size) - 3em);
   padding: 0.25rem 0.75rem;
   border-radius: 4px;
-  background: var(--c2c-white);
+  background: var(--app-surface);
   color: var(--c2c-text);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
   font-size: 0.9rem;

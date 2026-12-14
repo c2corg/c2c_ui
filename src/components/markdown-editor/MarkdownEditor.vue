@@ -474,8 +474,8 @@ function handleQuote() {
       cursor: pointer;
 
       &:hover {
-        border-color: lightgrey;
-        background: white;
+        border-color: var(--app-border);
+        background: var(--app-surface);
       }
     }
 

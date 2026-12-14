@@ -331,7 +331,7 @@ function selectRouteOnly(journey: Journey) {
       text-decoration: underline;
 
       &:hover {
-        color: #2366d1;
+        color: var(--c2c-primary-text-hover);
       }
     }
   }
@@ -344,9 +344,10 @@ function selectRouteOnly(journey: Journey) {
     padding: 15px;
     border-bottom-left-radius: 6px;
     border-bottom-right-radius: 6px;
-    border: solid 1px lightgray;
+    border: solid 1px var(--app-border);
     border-top: none;
-    background-color: var(--c2c-white);
+    background-color: var(--app-surface);
+    color: var(--c2c-text);
 
     .journey-timeline {
       position: relative;
