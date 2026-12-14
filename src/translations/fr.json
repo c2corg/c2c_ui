@@ -109,6 +109,11 @@
       "%{n} de brouillons de sorties sur cet appareil.",
       "%{n} brouillons de sorties sur cet appareil."
     ],
+    "%{n} outing of the last year on %{site}": [
+      "%{n}sortie de la dernière année sur %{site}",
+      "%{n}sorties de la dernière année sur %{site}",
+      "%{n}sorties de la dernière année sur %{site}"
+    ],
     "%{n} outing published": [
       "%{n} sortie publiée",
       "%{n} de sorties publiées",
@@ -691,7 +696,6 @@
     "Failed at least 3 times over 2 weeks, or no web address (a file of a computer, a malformed address). Not followed. Checked again every 3 months. To correct or remove in the texts.": "En échec au moins 3 fois sur 2 semaines, ou sans adresse web (un fichier d'un ordinateur, une adresse mal formée). Non suivi. Revérifié tous les 3 mois. À corriger ou retirer dans les textes.",
     "Failed lately: page not found, no such domain, invalid certificate, sent to the home page or a login page, password asked... Not followed. Checked again every week: dead after 3 failures over 2 weeks, back to fine at the first good answer.": "En échec récemment : page introuvable, domaine inexistant, certificat invalide, renvoi vers la page d'accueil ou une page de connexion, mot de passe demandé... Non suivi. Revérifié chaque semaine : mort après 3 échecs sur 2 semaines, de nouveau bon à la première bonne réponse.",
     "Failing": "En échec",
-    "Fauna protection areas": "Faune",
     "Fauna protection site:": "Site de protection de la faune :",
     "Favourable situation": "Situation favorable",
     "Favourites": "Favoris",
@@ -1026,6 +1030,7 @@
     "Map, guidebook, known route, planning for a plan B, (re) evaluation of route during trip?": "Carte, topos, connaissance de l’itinéraire, anticipation d’un plan B, réévaluation de l’itinéraire en cours de sortie ?",
     "Masked": "Masqué",
     "Massifs could not be loaded": "Les massifs n'ont pas pu être chargés",
+    "Matches the route %{title} on camptocamp.org": "Correspond à l'itinéraire %{title} sur camptocamp.org",
     "Max terrain slope": "Pente max du terrain",
     "Me": "Moi",
     "Me → Settings: light or dark theme, text size, the introduction to see again…": "Moi → Paramètres : thème clair ou sombre, taille du texte, l'introduction à revoir…",
@@ -1245,6 +1250,7 @@
     "Open fields to detail the picture's context": "Champs libre pour décrire le contexte de l'image",
     "Open in YETI": "Ouvrir dans YETI",
     "Open in a new tab": "Ouvrir dans un nouvel onglet",
+    "Open on %{site}": "Ouvrir sur %{site}",
     "Open on {site}": "Ouvrir sur {site}",
     "Open the copy": "Ouvrir la copie",
     "Open the copy first, then check it:": "Ouvrez d'abord la copie, puis vérifiez-la :",
@@ -1356,7 +1362,6 @@
     "Protect document": "Protéger ce document",
     "Protected areas": "Zones de protection",
     "Protection area:": "Zone de protection :",
-    "Protection areas": "Zones de protection",
     "Protection status": "Status de la protection",
     "Provide information and improve its quality, following the contribution rules and respecting copyright.": "Vous êtes invité à compléter les informations et améliorer la qualité du document en suivant les règles de contribution et dans le respect du droit d'auteur.",
     "Public transport": {
@@ -1467,6 +1472,7 @@
     "Route not found": "Itinéraire introuvable",
     "Route not found? Save without a route": "Itinéraire introuvable ? Enregistrer sans itinéraire",
     "Route not found? Save without a route, with a note saying which one it is: link it later from My drafts.": "Itinéraire introuvable ? Enregistrez sans itinéraire, avec une note disant lequel c'est : liez-le plus tard depuis Mes brouillons.",
+    "Route on %{site}": "Itinéraire sur %{site}",
     "Route on map": "Itinéraire sur la carte",
     "Route to link": "Itinéraire à relier",
     "Routes": "Itinéraires",
@@ -1545,7 +1551,18 @@
     "Shorter than minimum length": {
       "API message": "Texte trop court, minimum :"
     },
+    "Show %{n} more outing": [
+      "Montrer %{n} sortie de plus",
+      "Montrer %{n}sorties de plus",
+      "Montrer %{n} sorties de plus"
+    ],
+    "Show %{n} more route": [
+      "Montrer %{n}itinéraire de plus",
+      "Montrer %{n}itinéraires de plus",
+      "Montrer %{n} itinéraires de plus"
+    ],
     "Show document history": "Voir l'historique du document",
+    "Show fewer": "Montrer moins",
     "Show more routes": "Voir plus de résultats",
     "Show nearby stops": "Afficher les arrêts à proximité",
     "Show on the map": "Voir sur la carte",
@@ -1868,6 +1885,7 @@
     },
     "This route guide has an estimated theoretical duration of %{duration}.": "Cet itinéraire a une durée théorique estimée à %{duration}.",
     "This route is partially accessible by public transport.": "Cet itinéraire est partiellement accessible en transport en commun.",
+    "This search has expired, please search again.": "Cette recherche a expiré, veuillez recommencer.",
     "This site cannot be checked automatically: it refuses the link checker.": "Ce site ne peut pas être vérifié automatiquement : il refuse le vérificateur de liens.",
     "This site is maintained by local actors. Support them to help keep it open!": "Ce site est maintenu par les acteurs locaux. Aidez-les à financer la maintenance pour le garder ouvert !",
     "This tool allows you to search for routes or access points accessible by public transport in mainland France.": "Cet outil vous permet de rechercher soit des itinéraires, soit des points d'accès, accessibles en transports en commun, en France métropolitaine.",
@@ -2037,7 +2055,7 @@
     "Wildlife quiet zone": "Zone de quiétude de la faune",
     "Will generate new points along route, at regular interval, defined by distance in meters": "Crée des nouveaux points le long du tracé, à intervalle régulier, défini par la distance en mètres ",
     "Wind": "Vent",
-    "Wind slab": "Neige soufflée",
+    "Wind slab": "Neige ventée",
     "Winter hiking routes": "Itinéraires ski/surf",
     "Winter routes": "Itinéraires ski/surf",
     "With the %{method} (MRD), you do not have to enter any parameters other than the danger level given by the avalanche bulletin.": "Avec la %{method} (MRD), vous n’avez à saisir aucun autre paramètre que le niveau de danger donné par le bulletin d’avalanche.",
@@ -2087,6 +2105,7 @@
     },
     "Zoom in to see all the waypoints": "Zoomez pour voir tous les points de passage",
     "Zoom in to see the waypoints": "Zoomez pour voir les points de passage",
+    "Zoom in to show more data": "Zoomez pour montrer plus de données",
     "Zoom out": {
       "Map controls": "Dézoomer"
     },
