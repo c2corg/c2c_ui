@@ -137,19 +137,15 @@
 
     <div class="chose-transfer-limit">
       <div class="chose-if-transfer-wanted">
-        <label for="limitTransfers" class="toggle-label">
-          {{ $gettext('Limit the number of connections') }}
-        </label>
-        <label class="toggle">
-          <input
-            type="checkbox"
-            id="btnToggle"
-            name="btnToggle"
-            :checked="limitTransfers"
-            @change="$emit('update-limit-transfers', ($event.target as HTMLInputElement).checked)"
-          />
-          <span class="slider"></span>
-        </label>
+        <!-- the switch of the site (switch.css): themed, and the label is the one of the input -->
+        <input
+          id="limitTransfers"
+          class="switch is-rtl is-rounded is-primary"
+          type="checkbox"
+          :checked="limitTransfers"
+          @change="$emit('update-limit-transfers', ($event.target as HTMLInputElement).checked)"
+        />
+        <label for="limitTransfers">{{ $gettext('Limit the number of connections') }}</label>
       </div>
       <div v-if="limitTransfers" class="chose-nb-transfer" id="transferCountContainer">
         <select
@@ -401,53 +397,6 @@ const { documentType } = useDocumentType(props);
     display: flex;
     align-items: center;
     gap: 10px;
-
-    .toggle-label {
-      line-height: normal;
-    }
-  }
-
-  .toggle {
-    position: relative;
-    display: inline-block;
-    width: 30px;
-    height: 17px;
-
-    input {
-      display: none;
-    }
-  }
-
-  .slider {
-    position: absolute;
-    cursor: pointer;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background-color: var(--c2c-grey-darker);
-    transition: 0.4s;
-    border-radius: 34px;
-  }
-
-  .slider:before {
-    position: absolute;
-    content: '';
-    height: 13px;
-    width: 13px;
-    left: 2px;
-    bottom: 2px;
-    background-color: var(--c2c-white);
-    transition: 0.4s;
-    border-radius: 50%;
-  }
-
-  input:checked + .slider {
-    background-color: var(--c2c-primary);
-  }
-
-  input:checked + .slider:before {
-    transform: translateX(13px);
   }
 
   .chose-nb-transfer {

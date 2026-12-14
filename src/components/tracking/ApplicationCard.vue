@@ -77,7 +77,7 @@ function configure() {
 .card-footer-item {
   background: none;
   border: none;
-  color: var(--c2c-link);
+  color: var(--c2c-link-text);
   cursor: pointer;
   font: inherit;
   touch-action: manipulation;

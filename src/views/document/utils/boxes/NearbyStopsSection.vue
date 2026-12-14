@@ -477,7 +477,7 @@ function handleDocumentHighlight(document: MapDocument | null) {
 
         .see-more-lines {
           margin-top: 10px;
-          color: var(--c2c-primary);
+          color: var(--c2c-primary-text);
           font-weight: bold;
         }
       }

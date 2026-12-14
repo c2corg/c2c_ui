@@ -64,11 +64,11 @@
   &.is-ghost {
     background: none;
     border-color: transparent;
-    color: var(--c2c-link);
+    color: var(--c2c-link-text);
     text-decoration: none;
 
     &:hover {
-      color: var(--c2c-link);
+      color: var(--c2c-link-text);
       text-decoration: underline;
     }
   }

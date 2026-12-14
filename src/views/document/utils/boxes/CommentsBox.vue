@@ -538,7 +538,7 @@ html[data-theme='dark'] .discourse-post-header {
   background: var(--app-dark-surface-hover);
 
   a {
-    color: var(--app-dark-link);
+    color: var(--c2c-blue-on-dark);
   }
 }
 </style>

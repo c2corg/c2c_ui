@@ -1059,13 +1059,13 @@ function recenterMapOnDocuments() {
     .trip-tabs {
       display: flex;
       .tab-button {
-        color: var(--c2c-primary);
+        color: var(--c2c-primary-text);
         padding-left: 60px;
         padding-right: 60px;
         padding-top: 10px;
         padding-bottom: 10px;
-        background-color: white;
-        border: 1px solid lightgray;
+        background-color: var(--app-surface);
+        border: 1px solid var(--app-border);
         border-top-right-radius: 10px;
         border-top-left-radius: 10px;
         font-weight: bold;
@@ -1192,15 +1192,15 @@ function recenterMapOnDocuments() {
 
         .modification-buttons {
           padding: 8px;
-          border: 1px solid lightgray;
+          border: 1px solid var(--app-border);
           align-items: center;
           display: flex;
-          background-color: white;
+          background-color: var(--app-surface);
           gap: 6px;
           border-radius: 3px;
 
           span {
-            color: var(--c2c-primary);
+            color: var(--c2c-primary-text);
             font-weight: bold;
           }
         }

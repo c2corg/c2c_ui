@@ -41,8 +41,8 @@
       width: calc(1.5 * var(--checkradio-size));
       height: calc(1.5 * var(--checkradio-size));
       content: '';
-      border: 0.1rem solid var(--c2c-grey-lighter);
-      background: white;
+      border: 0.1rem solid var(--app-control-border);
+      background: var(--app-field-background);
     }
 
     &::after {

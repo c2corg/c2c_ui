@@ -82,7 +82,7 @@ defineEmits(['click']);
   }
 
   span {
-    color: var(--c2c-link);
+    color: var(--c2c-link-text);
   }
 
   :hover {

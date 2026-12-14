@@ -65,6 +65,7 @@ const event_activities = computed(() => constants.event_activities);
   }
 }
 
+/* the disc of the selected activity: a fill behind a white pictogram, not text */
 .input-item[checked] {
   color: var(--c2c-primary);
 }
@@ -86,5 +87,16 @@ const event_activities = computed(() => constants.event_activities);
 .has-error {
   box-shadow: 0px 0px 8px 0px var(--c2c-danger);
   /* border: 1px solid $danger; */
+}
+
+/* the icon is a disc (currentColor) with the pictogram cut out: the white behind it is the pictogram, as on the light theme
+   (white on #888 is 3.5:1; the checked disc is --c2c-primary, white on it 4.7:1). Only the grey glow of the shadow is
+   wrong on a dark surface: a thin outline instead */
+html[data-theme='dark'] .input-item svg {
+  box-shadow: 0 0 0 1px var(--app-dark-border);
+}
+
+html[data-theme='dark'] .input-item:hover svg {
+  box-shadow: 0 0 0 2px var(--c2c-grey);
 }
 </style>

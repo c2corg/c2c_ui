@@ -401,7 +401,7 @@ table:not(:last-child) {
 
 .yetitab-control--selected {
   .yetitab-label {
-    color: var(--c2c-primary);
+    color: var(--c2c-primary-text);
     border-color: var(--c2c-primary);
 
     &:hover,

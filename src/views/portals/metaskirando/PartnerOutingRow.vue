@@ -211,7 +211,7 @@ const credit = computed(() => {
 }
 
 .gpx-link:hover {
-  color: var(--c2c-primary);
+  color: var(--c2c-primary-text);
 }
 
 .track-icon,

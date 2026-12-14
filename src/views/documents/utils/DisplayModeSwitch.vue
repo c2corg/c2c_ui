@@ -80,7 +80,7 @@ function toggle(pane: Pane) {
 
       &,
       &:hover {
-        color: var(--c2c-primary);
+        color: var(--c2c-primary-text);
       }
     }
 

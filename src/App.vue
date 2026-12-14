@@ -203,7 +203,7 @@ html {
   border: 0;
   padding: 0;
   font: inherit;
-  color: var(--c2c-link);
+  color: var(--c2c-link-text);
   cursor: pointer;
 
   &:hover {
@@ -398,6 +398,14 @@ button.dropdown-item {
   --app-border: rgba(0, 0, 0, 0.12);
   --app-hover: rgba(0, 0, 0, 0.05);
   --app-text-muted: #6b6b6b;
+  /* the box of a checkbox or a radio, its border, and the off track of a switch (with its border) */
+  --app-field-background: var(--c2c-white);
+  --app-control-border: var(--c2c-grey-lighter);
+  --app-switch-off: var(--c2c-grey-light);
+  --app-switch-off-border: transparent;
+  /* the fill of the buttons of the Yeti map controls, under white text: the same dark grey on both themes (--c2c-grey-dark
+     is the light text of the dark theme) */
+  --app-map-button: hsl(0, 0%, 29%);
   --app-accent-background: #fff5e6;
   /* the background of the previews (edited document, text of a section), light yellow */
   --app-preview-background: #ffffe0;
@@ -413,7 +421,6 @@ button.dropdown-item {
   --app-dark-border: rgba(255, 255, 255, 0.15);
   --app-dark-border-light: rgba(255, 255, 255, 0.08);
   --app-dark-accent-background: #3a2f1a;
-  --app-dark-link: #6db4ff;
 }
 
 /* the text size of the app settings, in both layouts: Bulma's base is 14px */
@@ -455,6 +462,9 @@ html[data-theme='dark'] {
      inputs...) but also the text on the colored ones (buttons of the maps, Yeti, Itinévert...), which must stay white.
      The white surfaces get their dark background below. */
   --c2c-body-background-color: var(--app-dark-background);
+  --c2c-link-text: var(--c2c-blue-on-dark);
+  --c2c-primary-text: var(--c2c-blue-on-dark);
+  --c2c-primary-text-hover: var(--c2c-blue-on-dark-hover);
   --c2c-text: var(--app-dark-text);
   --c2c-color-text: var(--app-dark-text);
   --c2c-grey-darker: var(--app-dark-text-strong);
@@ -475,6 +485,10 @@ html[data-theme='dark'] {
   --app-text-muted: var(--app-dark-text-muted);
   --app-accent-background: var(--app-dark-accent-background);
   --app-preview-background: var(--app-dark-accent-background);
+  --app-field-background: var(--app-dark-field);
+  --app-control-border: var(--c2c-grey);
+  --app-switch-off: var(--app-dark-surface-raised);
+  --app-switch-off-border: var(--c2c-grey);
 
   /* the orange buttons of the site (c2c-color, "Join" in the navigation): their text stays dark, as on the light theme */
   .button.c2c-color,
@@ -562,7 +576,7 @@ html[data-theme='dark'] {
   }
   .has-text-info,
   .has-text-link {
-    color: var(--app-dark-link);
+    color: var(--c2c-blue-on-dark);
   }
   .has-background-light,
   .has-background-white {
@@ -629,7 +643,7 @@ html[data-theme='dark'] {
     background-color: #303030;
   }
   .table a:not(.button):not(.tag) {
-    color: var(--app-dark-link);
+    color: var(--c2c-blue-on-dark);
   }
   .control.has-icons-left,
   .control.has-icons-right {

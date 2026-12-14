@@ -169,13 +169,13 @@ function warnIfDisabled() {
   .is-checkradio:not(:checked):hover:not([disabled]) + label::before {
     border-width: 1px;
     border-color: var(--c2c-grey-lighter) !important;
-    background: white;
+    background: var(--app-surface);
     box-shadow: none;
   }
   .is-checkradio:not(:checked):focus-visible + label::before {
     border-width: 1px;
     border-color: var(--c2c-grey-lighter) !important;
-    background: white;
+    background: var(--app-surface);
     box-shadow: none;
   }
   .is-checkradio:checked:not([disabled]) + label .layer-image {

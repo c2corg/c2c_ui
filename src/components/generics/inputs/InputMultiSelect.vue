@@ -50,8 +50,8 @@ const valueText = useValueText();
 .multi-select-item {
   max-width: 100%;
   border: 1px solid var(--c2c-primary);
-  color: var(--c2c-primary);
-  background-color: var(--c2c-white);
+  color: var(--c2c-primary-text);
+  background-color: var(--app-field-background);
   border-radius: 20px;
   padding: 0.2rem 0.75em;
   margin-bottom: 0.5rem;

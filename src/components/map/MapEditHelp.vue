@@ -150,7 +150,8 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onPointerDown,
   width: min(22em, 85%);
   overflow-y: auto;
   padding: 0.75em 1em;
-  background: white;
+  background: var(--app-surface);
+  color: var(--c2c-text);
   box-shadow: 2px 0 8px rgba(0, 0, 0, 0.3);
   font-size: 0.9rem;
 }
@@ -192,9 +193,9 @@ li {
 
 kbd {
   padding: 0 0.3em;
-  border: 1px solid #ccc;
+  border: 1px solid var(--c2c-grey-lighter);
   border-radius: 3px;
-  background: #f5f5f5;
+  background: var(--c2c-white-ter);
   font-size: 0.85em;
   white-space: nowrap;
 }

@@ -240,7 +240,7 @@ defineExpose({ getExtent });
 .ol-control-recenter-on {
   top: 0.52em;
   left: 3em;
-  background: var(--c2c-white);
+  background: var(--app-field-background);
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.2);
 
   input {
@@ -254,13 +254,14 @@ defineExpose({ getExtent });
 .ol-control-recenter-on-propositions {
   top: 35px;
   left: 3em;
-  background: white;
+  background: var(--app-surface);
+  color: var(--c2c-text);
   border-radius: 2px;
-  border: 1px solid lightgray;
+  border: 1px solid var(--app-border);
   padding: 5px;
 
   li:hover {
-    background: lightgrey;
+    background: var(--c2c-grey-lighter);
     cursor: pointer;
   }
 }
@@ -316,7 +317,7 @@ defineExpose({ getExtent });
     box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.2);
   }
   .ol-control button {
-    background: var(--c2c-grey-dark);
+    background: var(--app-map-button);
     color: var(--c2c-white);
 
     &:hover,

@@ -12,6 +12,19 @@
   --c2c-primary: #337ab7;
   --c2c-primary-light: rgb(93.7435897436%, 96.1709401709%, 98.2564102564%);
   --c2c-link: #337ab7;
+  /* The blue as the COLOR OF TEXT (links, icons, labels), by surface: -on-light is the brand blue (4.5:1 or more on
+     white), -on-dark the same hue lightened for the dark surfaces (5:1 or more on #1a1a1a to #3a3a3a, AA needs 4.5:1).
+     Components use the roles below, which follow the theme; the -on-light/-on-dark values are for a surface that keeps
+     its color in both themes (a white pill: --c2c-blue-on-light). --c2c-link and --c2c-primary stay for backgrounds,
+     borders and fills: they back white text (active dropdown item, link button), a lighter blue would not. */
+  --c2c-blue-on-light: #337ab7;
+  --c2c-blue-on-dark: #68b2f3;
+  /* hover and focus of a link: the darker blue on light surfaces, a lighter one on dark ones */
+  --c2c-blue-on-light-hover: rgb(15.641025641%, 37.4157868276%, 56.1236802413%);
+  --c2c-blue-on-dark-hover: #97caf7;
+  --c2c-link-text: var(--c2c-blue-on-light);
+  --c2c-primary-text: var(--c2c-blue-on-light);
+  --c2c-primary-text-hover: var(--c2c-blue-on-light-hover);
   --c2c-color-link: #337ab7;
 
   /* text and backgrounds */

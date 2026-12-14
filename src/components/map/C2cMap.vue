@@ -4899,6 +4899,14 @@ html[data-theme='dark'] .ol-control-use-map-as-filter {
   background: rgba(34, 34, 34, 0.85);
 }
 
+/* the checked track is a translucent navy (rgba(0, 60, 136, 0.6)): lost on the dark card. The info blue, as on the other switches */
+html[data-theme='dark']
+  .ol-control-use-map-as-filter:not(.ol-control-use-map-as-filter--call)
+  .is-info:checked
+  + label::before {
+  background-color: var(--c2c-info);
+}
+
 html[data-theme='dark'] .ol-control-use-map-as-filter.ol-control-use-map-as-filter--call {
   border-color: #f93;
   background: rgb(34, 34, 34);
@@ -4967,7 +4975,7 @@ html[data-theme='dark'] .ol-control-use-map-as-filter.ol-control-use-map-as-filt
   max-width: calc(100% - 2 * var(--map-button-size) - 3em);
   padding: 0.25rem 0.75rem;
   border-radius: 4px;
-  background: var(--c2c-white);
+  background: var(--app-surface);
   color: var(--c2c-text);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
   font-size: 0.9rem;
@@ -4997,7 +5005,8 @@ html[data-theme='dark'] .ol-control-use-map-as-filter.ol-control-use-map-as-filt
 .ol-track-tooltip {
   display: flex;
   flex-direction: column;
-  background: white;
+  background: var(--app-surface);
+  color: var(--c2c-text);
   border-radius: 4px;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
   padding: 4px 8px;
@@ -5006,7 +5015,7 @@ html[data-theme='dark'] .ol-control-use-map-as-filter.ol-control-use-map-as-filt
   pointer-events: none;
 
   .track-meta {
-    color: var(--c2c-grey);
+    color: var(--app-text-muted);
     font-size: 0.85em;
   }
 }
@@ -5022,7 +5031,8 @@ html[data-theme='dark'] .ol-control-use-map-as-filter.ol-control-use-map-as-filt
   max-height: 70%;
   display: flex;
   flex-direction: column;
-  background: white;
+  background: var(--app-surface);
+  color: var(--c2c-text);
   border-radius: 4px;
   box-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
 
@@ -5084,7 +5094,7 @@ html[data-theme='dark'] .ol-control-use-map-as-filter.ol-control-use-map-as-filt
     flex-wrap: wrap;
     align-items: center;
     gap: 0 0.7em;
-    color: var(--c2c-grey);
+    color: var(--app-text-muted);
     font-size: 0.85em;
   }
 }

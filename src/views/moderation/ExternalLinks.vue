@@ -1231,7 +1231,7 @@ function recheck(link: ExternalLink) {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--c2c-color-link);
+  color: var(--c2c-link-text);
   font: inherit;
   cursor: pointer;
 }
