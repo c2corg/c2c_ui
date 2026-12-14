@@ -46,7 +46,7 @@ case "$1" in
     if [ -n "${PRE_COMMIT_TO_REF-}" ]; then
       check_branch "${PRE_COMMIT_REMOTE_BRANCH#refs/heads/}" || status=1
       if [ -n "${PRE_COMMIT_FROM_REF-}" ]; then
-        check_commits "$PRE_COMMIT_FROM_REF..$PRE_COMMIT_TO_REF" || status=1
+        check_commits "$PRE_COMMIT_FROM_REF..$PRE_COMMIT_TO_REF" --not --remotes || status=1
       else
         check_commits "$PRE_COMMIT_TO_REF" --not --remotes || status=1
       fi
@@ -56,7 +56,7 @@ case "$1" in
         case "$local_sha" in *[!0]*) ;; *) continue ;; esac
         check_branch "${remote_ref#refs/heads/}" || status=1
         case "$remote_sha" in
-          *[!0]*) check_commits "$remote_sha..$local_sha" || status=1 ;;
+          *[!0]*) check_commits "$remote_sha..$local_sha" --not --remotes || status=1 ;;
           *) check_commits "$local_sha" --not --remotes || status=1 ;;
         esac
       done
