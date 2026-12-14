@@ -5,8 +5,7 @@
  * route (/itinevert/reachable). The route listings take `itv=<hub>,<date>` to keep the reachable routes of that search,
  * which must be computed first: the listing never calls Navitia.
  */
-import axios from 'axios';
-
+import { HttpClient } from '@/js/apis/http';
 import config from '@/js/config';
 
 /** The parameter of the route listings */
@@ -87,7 +86,7 @@ export type CheckAnswer = {
 
 export type ItinevertSearch = { origin: string; date: string };
 
-const api = axios.create({ baseURL: config.urls.api });
+const api = new HttpClient({ baseURL: config.urls.api });
 
 /** The hubs of the town at a position; with the INSEE code of the town of an earlier answer, from the cache */
 export function getHubs(lon: number, lat: number, date?: string, insee?: string) {

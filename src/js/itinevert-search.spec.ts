@@ -1,4 +1,3 @@
-import axios from 'axios';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -7,6 +6,7 @@ import {
   formatDuration,
   formatKilometers,
   formatMinutes,
+  getCheck,
   maxSearchDate,
   parsePositionValue,
   parseQueryValue,
@@ -15,6 +15,8 @@ import {
   toQueryValue,
   type RouteAccess,
 } from './itinevert-search';
+
+import { HttpClient } from '@/js/apis/http';
 
 const access = (time_on_site: number, duration: number | null): RouteAccess => ({
   id: 1,
@@ -63,14 +65,12 @@ describe('itinevert search', () => {
   });
 
   it('sends the address, the date and the waypoints to the check', async () => {
-    const get = vi.fn().mockResolvedValue({ data: {} });
-    vi.spyOn(axios, 'create').mockReturnValueOnce({ get } as never);
-    vi.resetModules();
-    const { getCheck } = await import('./itinevert-search');
+    const get = vi.spyOn(HttpClient.prototype, 'get').mockResolvedValue({ data: {} } as never);
     await getCheck('2026-12-05', { lon: 5.715, lat: 45.191 }, 2, 3);
     expect(get).toHaveBeenCalledWith('/itinevert/check', {
       params: { lon: 5.715, lat: 45.191, date: '2026-12-05', waypoint: 2, return_waypoint: 3 },
     });
+    get.mockRestore();
   });
 
   it('formats the times and the durations', () => {
