@@ -206,7 +206,7 @@ import { searchOverlayFilters } from '@/components/map/density-overlays';
 import { LazyMapView } from '@/components/map/lazy-map-view';
 import { VIEW_URL_KEY, withoutDisplaySettings } from '@/components/map/map-url-keys';
 import { listOverlayScope } from '@/components/map/waypoints-overlay';
-import type { ApiData } from '@/js/apis/BaseApi';
+import { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { useGlobalProperties } from '@/js/composables/global-properties';
