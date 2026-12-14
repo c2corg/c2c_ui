@@ -130,6 +130,19 @@ BASH_MAX_TIMEOUT_MS=1800000
 
 The first `docker compose up --build` and `setup.sh` of v6_api take more than the default 2 minutes.
 
+Your git identity, in your own environment (not a shared one: every session there would commit under your name):
+
+```text
+GIT_AUTHOR_NAME=<your name>
+GIT_AUTHOR_EMAIL=<your GitHub email, or <id>+<login>@users.noreply.github.com>
+GIT_COMMITTER_NAME=<your name>
+GIT_COMMITTER_EMAIL=<the same email>
+```
+
+Without them, the commits are authored by `Claude <noreply@anthropic.com>`, which the git hooks and the pull request
+check refuse. To give the commits of a branch your name: `git rebase --exec 'git commit --amend --no-edit
+--reset-author' origin/master`.
+
 ## Running v6_api's stack in a session
 
 What the first sessions needed on top of v6_api's README ("Without VS Code"):
