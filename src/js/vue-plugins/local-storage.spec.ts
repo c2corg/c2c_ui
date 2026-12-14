@@ -21,7 +21,6 @@ const STORED_UNDER: Record<string, string> = {
   'src/components/yeti/map-layers/SlopesLayers.vue': 'Yeti',
   'src/views/SiteNotice.vue': 'SiteNotice',
   'src/views/documents/DocumentsView.vue': 'DocumentsView',
-  'src/views/portals/ItinevertView.vue': 'ItinevertView',
   'src/views/portals/HomeView.vue': 'HomeView',
   'src/views/portals/YetiView.vue': 'Yeti',
   'src/views/portals/utils/BoardAnnoucementWidget.vue': 'BoardAnnouncementWidget',
