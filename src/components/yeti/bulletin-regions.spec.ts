@@ -52,6 +52,25 @@ describe('findBulletinRegions', () => {
     expect(regions.map((region) => region.regionId).sort()).toEqual(['FR-03', 'FR-08']);
   });
 
+  it('ignores zones without usable geometry', async () => {
+    vi.spyOn(yetiService, 'zonesBra').mockResolvedValue({
+      data: {
+        type: 'FeatureCollection',
+        features: [
+          {
+            type: 'Feature',
+            properties: { name: 'Empty', country: 'France' },
+            geometry: { type: 'MultiPolygon', coordinates: [[]] },
+          },
+          { type: 'Feature', properties: { name: 'Null', country: 'France' }, geometry: null },
+          zone('Mont-Blanc', 6.7, 45.8),
+        ],
+      },
+    } as never);
+    const regions = await findBulletinRegions([chamonix]);
+    expect(regions.map((region) => region.bra.name)).toEqual(['Mont-Blanc']);
+  });
+
   it('gives none without geometry, nor zone', async () => {
     expect(await findBulletinRegions([])).toEqual([]);
     expect(await findBulletinRegions([null, {}])).toEqual([]);

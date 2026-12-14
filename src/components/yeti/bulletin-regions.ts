@@ -64,9 +64,20 @@ export async function findBulletinRegions(geometries: DocumentGeometry[]): Promi
       ).geometry
   );
 
+  // the feed may contain placeholder zones with empty coordinates (e.g. `[[]]`), which turf rejects
+  const hasCoordinates = (c: unknown): boolean =>
+    Array.isArray(c) && (typeof c[0] === 'number' || c.some((x) => hasCoordinates(x)));
   const zones = response.data.features.filter((feature) => {
-    const zone = turfBuffer(feature.geometry, 0.001, { units: 'kilometers' })!.geometry;
-    return buffered.some((geometry) => turfBooleanIntersects(zone, geometry));
+    if (!hasCoordinates(feature.geometry?.coordinates)) {
+      return false;
+    }
+    try {
+      const zone = turfBuffer(feature.geometry, 0.001, { units: 'kilometers' })!.geometry;
+      return buffered.some((geometry) => turfBooleanIntersects(zone, geometry));
+    } catch {
+      // a malformed zone must not hide the bulletins of the others
+      return false;
+    }
   });
   if (!zones.length) {
     return [];
