@@ -53,7 +53,7 @@ li > a {
 
 h4 > a:hover,
 h6 > a:hover {
-  color: var(--c2c-color-link) !important;
+  color: var(--c2c-link-text) !important;
 }
 
 .dashboard-list > a:nth-child(2n + 1) {

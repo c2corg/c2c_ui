@@ -406,7 +406,7 @@ onBeforeUnmount(() => {
 nav {
   max-width: 100vw;
   height: var(--c2c-navbar-height);
-  background-color: var(--c2c-white);
+  background-color: var(--app-nav-background);
   box-shadow: 0 2px 0 var(--c2c-color-base-c2c);
   display: flex;
 }
@@ -658,9 +658,6 @@ nav.with-ad {
 }
 
 /* the dark theme of the app (src/stores/app-settings.ts, App.vue): a dark bar (the yellow one of the test servers stays) */
-html[data-theme='dark'] nav:not(.has-background-warning) {
-  background-color: var(--app-dark-field);
-}
 </style>
 
 <style>

@@ -25,7 +25,6 @@
   --c2c-link-text: var(--c2c-blue-on-light);
   --c2c-primary-text: var(--c2c-blue-on-light);
   --c2c-primary-text-hover: var(--c2c-blue-on-light-hover);
-  --c2c-color-link: #337ab7;
 
   /* text and backgrounds */
   --c2c-text: hsl(0, 0%, 29%);

@@ -52,6 +52,29 @@ var(--c2c-radius)`. A color or a size used in several places becomes a token in 
   match the elements a library creates.
 - **No `//` comments**: they are not CSS.
 
+## The dark theme
+
+`html[data-theme='dark']` (`src/App.vue`) redefines tokens: a component that uses the right token needs no dark rule.
+Pick the token by what the color is for, never by how it looks in the light theme:
+
+- **A surface** (card, panel, overlay): `--app-surface`; a bar: `--app-bar`; the shell of the site (navigation, side menu):
+  `--app-nav-background`. Not `white`, `--c2c-white`, `--c2c-light` or `lightgray`.
+- **A field, a checkbox or radio box**: `--app-field-background`, border `--app-control-border`. The off track of a switch:
+  `--app-switch-off`, border `--app-switch-off-border`.
+- **Text, muted text, a border**: `--c2c-text`, `--app-text-muted`, `--app-border`. Not `black`, `#333` or `lightgray`.
+- **A link, or text in the blue**: `--c2c-link-text`, `--c2c-primary-text` (hover: `--c2c-primary-text-hover`). On a
+  surface that keeps its color in both themes: `--c2c-blue-on-light` or `--c2c-blue-on-dark`.
+- **A fill, a border or a background in the blue**: `--c2c-link`, `--c2c-primary`. White text goes on them, so they stay
+  the same blue on both themes (`--c2c-link-text` under white text is 2.3:1).
+
+- A text token is not a fill: `--c2c-grey-darker` is near white on the dark theme, `--c2c-grey-dark` is its light text.
+  `--c2c-white` stays white on purpose (the text on the colored buttons): a surface is `--app-surface`.
+- The `-on-light` and `-on-dark` blues are the values; `-light` alone means a pale tint (`--c2c-primary-light`).
+- A `html[data-theme='dark']` rule is for what a token cannot do: a third-party stylesheet (`vue-multiselect`), a
+  different property (a thin outline for a glow), a surface with an exception. When only a color differs, add a role
+  token in `App.vue` (its value in both themes) rather than a rule in the component.
+- Contrast: text 4.5:1, a control or an icon 3:1, on every dark surface (`#1a1a1a` to `#3a3a3a`).
+
 ## Browsers
 
 The browsers are those of `.browserslistrc` (c2corg/c2c_ui#4880, reviewed in c2corg/c2c_ui#4923): Lightning CSS
