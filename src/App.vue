@@ -515,6 +515,8 @@ html[data-theme='dark'] {
 
   /* cards: the rows of the cards hardcode Bulma's $text color, which disappears on a dark card */
   .card {
+    --c2c-card-surface: var(--app-dark-surface);
+
     background: var(--app-dark-surface);
     color: var(--app-dark-text-strong);
     border-color: var(--app-dark-border-light);
@@ -524,6 +526,8 @@ html[data-theme='dark'] {
   .card:focus,
   .card:active,
   .card.is-highlighted {
+    --c2c-card-surface: var(--app-dark-surface-hover);
+
     background: var(--app-dark-surface-hover);
     color: var(--app-dark-text-strong);
   }

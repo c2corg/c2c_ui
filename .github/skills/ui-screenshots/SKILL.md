@@ -49,6 +49,16 @@ A JSON array in `/tmp/c2c-shots/shots.json`. Cover, for each component touched:
 The cookie banner and the onboarding tour are dismissed for every shot by the page's storage, before it loads: no
 `click` needed for them. A `click` is only for what the change needs (an open menu, a tab).
 
+A hand-written Playwright script has none of that: dismiss the cookie banner (`Tout refuser`) before shooting, and
+clip below it. Park the pointer away from the left (`page.mouse.move(1000, 600)`): Playwright's mouse starts at 0,0,
+which opens the side menu over the first column of cards, and a shot of a card's hover moves it onto the card. Shoot
+the element or a `clip`, not the page, and look at a card lower in the list when a banner or the menu hides the top.
+
+A `:visited` state cannot be read by `getComputedStyle` (it returns the unvisited style on purpose): shoot it. Either
+force it (CDP `CSS.forcePseudoState` with `visited`), or visit for real: click the link and go back, in the same
+browser context. The link must then have the URL the router ends on (`/outings/1/fr/<slug>`), not the one the
+router redirects from, or the browser never sees it as visited.
+
 Measures beat images for offsets: a `log` script printing `getBoundingClientRect()` or `getComputedStyle()` values
 gives a diff of numbers. To render a hidden state without data, `run` can add the markup, with the `data-v-` attribute
 of the component for its scoped styles.
