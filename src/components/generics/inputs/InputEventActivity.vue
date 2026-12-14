@@ -66,7 +66,7 @@ const event_activities = computed(() => constants.event_activities);
 }
 
 .input-item[checked] {
-  color: var(--c2c-primary);
+  color: var(--c2c-primary-text);
 }
 
 .with-labels {

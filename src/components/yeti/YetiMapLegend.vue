@@ -84,6 +84,13 @@ const atLeastOneLegend = computed(() => yetiLegend.value || winterRouteLegend.va
   color: var(--c2c-primary);
 }
 
+/* the box is white by itself: on the dark theme its text (pale) needs a dark box */
+html[data-theme='dark'] .legend .legend-content {
+  background: var(--app-dark-surface);
+  border-color: var(--app-dark-border);
+  color: var(--app-dark-text);
+}
+
 @media screen and (--c2c-max-tablet) {
   .legend {
     top: 0.5rem;

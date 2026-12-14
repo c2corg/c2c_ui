@@ -413,8 +413,6 @@ button.dropdown-item {
   --app-dark-border: rgba(255, 255, 255, 0.15);
   --app-dark-border-light: rgba(255, 255, 255, 0.08);
   --app-dark-accent-background: #3a2f1a;
-  /* hsl(208, 85%, 68%): the hue of #337ab7, 5:1 or more on the dark surfaces above (AA text needs 4.5:1) */
-  --app-dark-link: #68b2f3;
 }
 
 /* the text size of the app settings, in both layouts: Bulma's base is 14px */
@@ -456,7 +454,8 @@ html[data-theme='dark'] {
      inputs...) but also the text on the colored ones (buttons of the maps, Yeti, Itinévert...), which must stay white.
      The white surfaces get their dark background below. */
   --c2c-body-background-color: var(--app-dark-background);
-  --c2c-link-text: var(--app-dark-link);
+  --c2c-link-text: var(--c2c-blue-on-dark);
+  --c2c-primary-text: var(--c2c-blue-on-dark);
   --c2c-text: var(--app-dark-text);
   --c2c-color-text: var(--app-dark-text);
   --c2c-grey-darker: var(--app-dark-text-strong);
@@ -564,7 +563,7 @@ html[data-theme='dark'] {
   }
   .has-text-info,
   .has-text-link {
-    color: var(--app-dark-link);
+    color: var(--c2c-blue-on-dark);
   }
   .has-background-light,
   .has-background-white {
@@ -631,7 +630,7 @@ html[data-theme='dark'] {
     background-color: #303030;
   }
   .table a:not(.button):not(.tag) {
-    color: var(--app-dark-link);
+    color: var(--c2c-blue-on-dark);
   }
   .control.has-icons-left,
   .control.has-icons-right {

@@ -63,7 +63,7 @@ function switchOpen() {
   background: var(--c2c-grey-lightest);
 }
 .dropdown-content-arrow {
-  color: var(--c2c-primary);
+  color: var(--c2c-primary-text);
   margin-left: auto;
 }
 

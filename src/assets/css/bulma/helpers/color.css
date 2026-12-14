@@ -34,7 +34,7 @@ a.has-text-light:focus {
 }
 
 .has-text-primary {
-  color: var(--c2c-primary) !important;
+  color: var(--c2c-primary-text) !important;
 }
 
 a.has-text-primary:hover,

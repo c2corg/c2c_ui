@@ -690,7 +690,7 @@ html[data-theme='dark'] .map-tracks-panel {
 }
 
 .panel-icon-button.is-active {
-  color: var(--c2c-primary);
+  color: var(--c2c-primary-text);
 }
 
 .panel-color {

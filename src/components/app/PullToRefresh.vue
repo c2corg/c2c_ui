@@ -149,7 +149,7 @@ onBeforeUnmount(() => {
   border-radius: 50%;
   background: var(--app-surface);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-  color: var(--c2c-primary);
+  color: var(--c2c-primary-text);
   pointer-events: none;
   transition:
     transform 0.18s ease,

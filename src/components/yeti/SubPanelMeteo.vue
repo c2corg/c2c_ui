@@ -28,8 +28,10 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import SubPanelTitle from '@/components/yeti/SubPanelTitle.vue';
 import yetixEvents from '@/components/yeti/yetix-events';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { useAppSettingsStore } from '@/stores/app-settings';
 
 const { $language } = useGlobalProperties();
+const appSettings = useAppSettingsStore();
 
 const loading = ref(false);
 const lat = ref(0);
@@ -44,7 +46,7 @@ const meteoBlueBaseUrl = computed(() => `https://www.meteoblue.com/${lang.value}
 const meteoBlueWidgetUrl = computed(
   () =>
     `${meteoBlueBaseUrl.value}/widget/daily/${lat.value}N${lon.value}E` +
-    `?geoloc=fixed&days=5&tempunit=CELSIUS&windunit=KILOMETER_PER_HOUR&precipunit=MILLIMETER&coloured=coloured&pictoicon=1&maxtemperature=1&mintemperature=1&windspeed=1&windgust=0&winddirection=1&uv=0&humidity=0&precipitation=1&precipitationprobability=1&spot=0&pressure=0&layout=light`
+    `?geoloc=fixed&days=5&tempunit=CELSIUS&windunit=KILOMETER_PER_HOUR&precipunit=MILLIMETER&coloured=coloured&pictoicon=1&maxtemperature=1&mintemperature=1&windspeed=1&windgust=0&winddirection=1&uv=0&humidity=0&precipitation=1&precipitationprobability=1&spot=0&pressure=0&layout=${appSettings.effectiveTheme}`
 );
 const meteoBlueUrl = computed(() => `${meteoBlueBaseUrl.value}/week/${lat.value}N${lon.value}E`);
 const hasLonLat = computed(() => lon.value !== 0 && lat.value !== 0);
@@ -76,6 +78,10 @@ onBeforeUnmount(() => {
   div {
     transition: opacity 0.35s;
   }
+}
+/* the widget has a light and a dark layout (its own background is transparent): the container and the text under it follow */
+html[data-theme='dark'] .iframe-container {
+  background: var(--app-dark-surface);
 }
 iframe {
   width: 100%;

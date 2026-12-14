@@ -29,7 +29,7 @@ function click() {
 <style scoped>
 div {
   cursor: pointer;
-  color: var(--c2c-primary);
+  color: var(--c2c-primary-text);
 
   &.disabled {
     cursor: not-allowed;

@@ -72,7 +72,7 @@ const activities = computed(() => {
 }
 
 .input-item[checked] {
-  color: var(--c2c-primary);
+  color: var(--c2c-primary-text);
 }
 
 .with-labels {

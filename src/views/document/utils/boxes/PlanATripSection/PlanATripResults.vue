@@ -323,7 +323,7 @@ function selectRouteOnly(journey: Journey) {
 
     button {
       background-color: transparent;
-      color: #3273dc;
+      color: var(--c2c-link-text);
       border: none;
       padding: 0;
       font-size: 14px;

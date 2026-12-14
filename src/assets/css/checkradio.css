@@ -174,3 +174,11 @@
     }
   }
 }
+
+/* the dark theme: a white box is a glaring square on the dark surfaces. The border is the grey of the inputs, 3:1 or
+   more on the dark surfaces (a control needs it to be seen) */
+html[data-theme='dark'] .is-checkradio[type='radio'] + label::before,
+html[data-theme='dark'] .is-checkradio[type='checkbox'] + label::before {
+  background: var(--app-dark-field);
+  border-color: var(--c2c-grey);
+}
