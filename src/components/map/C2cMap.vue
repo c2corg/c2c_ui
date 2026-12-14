@@ -4917,6 +4917,20 @@ html[data-theme='dark'] .ol-control-use-map-as-filter.ol-control-use-map-as-filt
   }
 }
 
+/* the tooltip and the panel of the tracks (heatmap) are white boxes by themselves: their titles (--c2c-grey-darker, near
+   white on the dark theme) and their links (the lighter blue) vanish on white. Dark boxes, as the other widgets of the map */
+html[data-theme='dark'] .ol-track-tooltip,
+html[data-theme='dark'] .ol-track-panel {
+  background: var(--app-dark-surface);
+  color: var(--app-dark-text);
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+}
+
+html[data-theme='dark'] .ol-track-tooltip .track-meta,
+html[data-theme='dark'] .ol-track-panel .track-meta {
+  color: var(--app-dark-text-muted);
+}
+
 /* the switch is one line, as tall as --map-filter-switch-height (the card of the sync call is taller): the search of the
    place and its propositions go under it, whichever of the two is shown */
 .c2c-map--sync-call {
