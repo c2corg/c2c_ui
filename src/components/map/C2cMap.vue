@@ -1087,7 +1087,15 @@ watch(
 const isFullscreen = ref(false);
 const bearing = ref(0);
 const attributionCollapsed = ref(true);
-const filterDocumentsWithMap = ref(props.forceFilter);
+const rounded = (extent: number[]) => extent.map(Math.round);
+const isFiniteExtent = (extent: number[] | null | undefined): extent is Extent =>
+  !!extent && extent.filter(Number.isFinite).length === 4;
+// the extent the link of the page filters on (shared, "near" link, back): the map filters on it too, else its first
+// move would take it out of the URL and list the whole world
+const linkExtent = route.query.bbox ? String(route.query.bbox).replace('%252C', ',').split(',').map(Number) : null;
+const filterDocumentsWithMap = ref(
+  props.forceFilter || (props.syncUrl && props.showFilterControl && isFiniteExtent(linkExtent))
+);
 // until the user moves the map or turns the filter on or off, the extent it writes replaces the page: it is not one more
 // step of the history (back would come to the page without it, which would write it again)
 let automaticBbox = true;
@@ -1107,6 +1115,9 @@ const mapIsHidden = () => mapCollapsed.value || (mapObserved && map!.getContaine
 const filterTeleportTarget = computed(() => props.filterControlTarget);
 // the extent the filter last took from the map, kept while the map is collapsed
 let lastFramedExtent: number[] | null = null;
+// the extent was the one of the link, kept as it is until the map has a size (the first moveend, of its placing on it,
+// comes before: the 300 px fallback of MapLibre would be taken for it)
+let framedByLink = false;
 // the filter was released, or the results changed, while the map was hidden: it is fitted to the documents when shown
 let refitWhenShown = false;
 const callToAction = computed(
@@ -1397,10 +1408,6 @@ function getExtent(projection = 'EPSG:3857'): Extent {
   return projection === 'EPSG:4326' ? lonLat : extentFromLonLat(lonLat);
 }
 
-const rounded = (extent: number[]) => extent.map(Math.round);
-const isFiniteExtent = (extent: number[] | null | undefined): extent is Extent =>
-  !!extent && extent.filter(Number.isFinite).length === 4;
-
 // the one fit of the map, in 2D and in 3D: the center and the zoom go to the extent (EPSG:3857), the pitch and the bearing
 // are kept, as only the 2D<->3D toggle sets them. The 3D view frames its documents with more margin, and not as close
 function fit(extent: number[]) {
@@ -1633,7 +1640,7 @@ function sendBoundsToUrl() {
     // read live too: a resize of the map (nextTick) can emit its moveend before the observer has set mapCollapsed, and
     // then the 300 px fallback of MapLibre would be taken for the extent of the results
     const collapsed = mapCollapsed.value || (mapObserved && map!.getContainer().clientHeight === 0);
-    if (!collapsed) lastFramedExtent = rounded(filterExtent());
+    if (!collapsed && !(framedByLink && !mapObserved && !movedByUser)) lastFramedExtent = rounded(filterExtent());
     if (!lastFramedExtent) return;
     extent = lastFramedExtent;
   }
@@ -4063,6 +4070,15 @@ watch(
   () => (fitOnFirstDocuments = false)
 );
 
+// another control (the filter of "near me") or the history took the bbox out of the link: the results are not filtered
+// anymore, the switch follows. Forced, the map filters them again by its next move
+watch(
+  () => route.query.bbox,
+  (bbox) => {
+    if (!bbox && props.syncUrl && !props.forceFilter) filterDocumentsWithMap.value = false;
+  }
+);
+
 watch(filterDocumentsWithMap, (on) => {
   if (on) mapMovedAway.value = false;
   // released while the map is hidden: the extent it kept is forgotten, the map fits its documents when it is shown again
@@ -4286,9 +4302,12 @@ onMounted(() => {
   created.on('dblclick', () => clearTimeout(tapTimeout));
 
   drawDocumentMarkers();
-  const bbox = route.query.bbox ? String(route.query.bbox).replace('%252C', ',').split(',').map(Number) : null;
-  if (bbox && isFiniteExtent(bbox)) {
-    const camera = created.cameraForBounds(extentToLonLat(bbox), { padding: 0 });
+  if (isFiniteExtent(linkExtent)) {
+    if (filterDocumentsWithMap.value) {
+      lastFramedExtent = rounded(linkExtent);
+      framedByLink = true;
+    }
+    const camera = created.cameraForBounds(extentToLonLat(linkExtent), { padding: 0 });
     if (camera) created.jumpTo(camera);
   } else if (props.initialExtent) {
     fit(props.initialExtent);

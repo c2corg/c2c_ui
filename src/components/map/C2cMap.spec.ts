@@ -1590,6 +1590,46 @@ describe('C2cMap', () => {
       wrapper.unmount();
     });
 
+    it('on when the link already has a bbox: the map keeps it in the URL instead of listing the whole world', async () => {
+      const { wrapper, map } = await mountMap(
+        { documents: [route], showFilterControl: true, syncUrl: true },
+        '/waypoints?wtyp=summit&bbox=661598,5649649,681598,5669649'
+      );
+      map.fire('moveend');
+      await flushPromises();
+      expect(queryOf(wrapper).bbox).toEqual(expect.any(String));
+      expect(queryOf(wrapper).wtyp).toBe('summit');
+      expect((wrapper.find('#filter-documents-with-map').element as HTMLInputElement).checked).toBe(true);
+
+      // the extent of the map before it has a size (the list of a phone) is not the one of the link
+      map.extent = [6, 45, 7, 46];
+      map.fire('moveend');
+      await flushPromises();
+      expect(queryOf(wrapper).bbox).toBe('661598,5649649,681598,5669649');
+      wrapper.unmount();
+    });
+
+    it('released when another control removes the bbox of the link, unless forced', async () => {
+      const checked = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) =>
+        (wrapper.find('#filter-documents-with-map').element as HTMLInputElement).checked;
+      const link = '/waypoints?bbox=661598,5649649,681598,5669649&nmr=10';
+      const { wrapper } = await mountMap({ documents: [route], showFilterControl: true, syncUrl: true }, link);
+      expect(checked(wrapper)).toBe(true);
+      await wrapper.vm.$router.push({ query: {} });
+      await flushPromises();
+      expect(checked(wrapper)).toBe(false);
+      wrapper.unmount();
+
+      const forced = await mountMap(
+        { documents: [route], showFilterControl: true, syncUrl: true, forceFilter: true },
+        link
+      );
+      await forced.wrapper.vm.$router.push({ query: {} });
+      await flushPromises();
+      expect(checked(forced.wrapper)).toBe(true);
+      forced.wrapper.unmount();
+    });
+
     it('off by default, even with results', async () => {
       const { wrapper, map } = await mountMap({ documents: [route], showFilterControl: true }, '/routes');
       map.fire('moveend');
