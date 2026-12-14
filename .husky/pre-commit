@@ -1,11 +1,2 @@
-# Commits are authored by the person behind the change: Claude is credited with a Co-Authored-By trailer.
-case "$(git var GIT_AUTHOR_IDENT)" in
-  *'<noreply@anthropic.com>'*)
-    echo "Commit refused: its author would be Claude <noreply@anthropic.com>." >&2
-    echo "Commit under your own name: in a Claude Code cloud session, set GIT_AUTHOR_* and GIT_COMMITTER_* in your" >&2
-    echo "own cloud environment (docs/claude-code-cloud.md)." >&2
-    exit 1
-    ;;
-esac
-
+sh tools/check-authorship.sh commit
 npx --no-install pretty-quick --staged
