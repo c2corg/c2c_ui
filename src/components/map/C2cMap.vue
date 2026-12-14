@@ -638,6 +638,7 @@ import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import photon from '@/js/apis/photon';
 import respecterCestProtegerService from '@/js/apis/respectercestproteger-service';
+import { isAutomatedBrowser } from '@/js/automated-browser';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { emitMapTrackCursor } from '@/js/composables/map-track-cursor';
 import { viewMode } from '@/js/composables/view-mode';
@@ -1664,17 +1665,21 @@ function updateEditMapLink() {
 
 // --- the layers ---
 
+const AUTOMATED = isAutomatedBrowser();
+
 function showLayers() {
   if (!map) return;
   const set = (id: string, visible: boolean) => map!.setLayoutProperty(id, 'visibility', visibility(visible));
   const visibleBase = is3d.value ? base3d.value : shownBase.value;
-  // in 3D, the raster maps not allowed there are drawn from their vector tiles instead (showVectorMap)
+  // in 3D, the raster maps not allowed there are drawn from their vector tiles instead (showVectorMap). No base layer
+  // for the scrapers (automated-browser.ts): their providers count each tile
   for (const layer of baseLayers) {
-    const shown = (layer.title === visibleBase || layer.title === underBase.value) && (!is3d.value || !!layer.in3d);
+    const shown =
+      !AUTOMATED && (layer.title === visibleBase || layer.title === underBase.value) && (!is3d.value || !!layer.in3d);
     set(layer.title, shown && !(is3d.value && layer.tiles3d));
     if (layer.tiles3d) set(layer3dId(layer), shown && is3d.value);
   }
-  set('world', is3d.value);
+  set('world', is3d.value && !AUTOMATED);
   // the flyover over the orthophoto alone: no shading, slopes, protection areas nor names over it
   const overlays = !flyover.value;
   set('shading', is3d.value && shading.value && overlays);
@@ -1751,7 +1756,7 @@ async function showVectorMap() {
   const created = map;
   if (!created) return;
   // the names of swisstopo over its orthophoto: not in the flyover
-  const title = is3d.value && !flyover.value && base3d.value in vectorMaps ? base3d.value : null;
+  const title = !AUTOMATED && is3d.value && !flyover.value && base3d.value in vectorMaps ? base3d.value : null;
   if (vectorShown?.title === title) return;
   removeVectorMap(created);
   if (!title) return;
