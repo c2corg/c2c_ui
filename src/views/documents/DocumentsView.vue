@@ -172,7 +172,6 @@
 </template>
 
 <script setup lang="ts">
-import type { AxiosResponse } from 'axios';
 import { computed, defineAsyncComponent, nextTick, ref, useTemplateRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
@@ -310,6 +309,7 @@ function load() {
   const requested = searchKey.value;
   const service = (c2c as unknown as Record<string, DocumentService>)[documentType.value];
   const getAll = () => service.getAll(searchQuery.value);
+  type ListResponse = NonNullable<ReturnType<typeof getAll>['response']>;
 
   // the routes reachable by public transport (itv=): the listing reads their search, computed first (up to half a
   // minute the first time), whose wait and errors are those of the listing. Without one, the shared search is cleared
@@ -319,7 +319,7 @@ function load() {
   promise.value = (
     withSearch && itinevert
       ? new ApiData(
-          itinevert.then(() => new Promise<AxiosResponse>((resolve, reject) => getAll().then(resolve, reject)))
+          itinevert.then(() => new Promise<ListResponse>((resolve, reject) => getAll().then(resolve, reject)))
         )
       : getAll()
   ).then((response) => {
