@@ -4,6 +4,9 @@ on:
   pull_request:
     branches:
       - '**'
+    # ready_for_review: nothing runs on a draft pull request (see the build job's `if`), its first run starts when it
+    # is marked ready for review. Agents push many times while they work on a draft
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [master]
     tags:
@@ -23,6 +26,8 @@ permissions:
 
 jobs:
   build:
+    # not on a draft pull request; every other job needs this one, so they are skipped too
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:

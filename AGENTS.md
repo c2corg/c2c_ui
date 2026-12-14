@@ -42,6 +42,8 @@ The Vue.js frontend of camptocamp.org: Vue 3, Vue Router, Pinia, Bulma (CSS), Ty
   revert, i18n (`semantic-pull-request.yml`). Releases follow SemVer (`package.json` version = tag).
 - Name branches after the change, `<type>/<short-description>` (e.g. `fix/mobile-more-menu-alignment`), never the
   generated `ccr-...` names of Claude Code cloud sessions.
+- Open the pull request as a draft while still pushing to it, and mark it ready for review when done: CI and CodeQL
+  do not run on drafts.
 
 ## Local API and demo database
 
