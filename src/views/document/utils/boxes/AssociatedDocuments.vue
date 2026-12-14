@@ -8,6 +8,7 @@
         v-for="waypoint of waypointsList.waypoints"
         :key="waypoint.document_id"
         :document="waypoint"
+        visited
         class="columns is-mobile has-hover-background is-marginless is-vcentered"
       >
         <div class="column is-narrow is-paddingless">
@@ -27,7 +28,7 @@
         {{ $filters.uppercaseFirstLetter($gettext('books')) }}
       </div>
       <div v-for="book of books" :key="book.document_id" class="is-ellipsed">
-        <document-link :document="book">
+        <document-link :document="book" visited>
           <icon-book fixed-width class="icon-link" />
           <document-title :document="book" />
         </document-link>
@@ -41,7 +42,7 @@
         {{ $filters.uppercaseFirstLetter($gettext('articles')) }}
       </div>
       <div v-for="article of articles" :key="article.document_id" class="is-ellipsed">
-        <document-link :document="article">
+        <document-link :document="article" visited>
           <icon-article fixed-width class="icon-link" />
           <document-title :document="article" />
         </document-link>
@@ -55,7 +56,7 @@
         {{ $filters.uppercaseFirstLetter($gettext('xreports')) }}
       </div>
       <div v-for="xreport of associations.xreports" :key="xreport.document_id" class="is-ellipsed">
-        <document-link :document="xreport">
+        <document-link :document="xreport" visited>
           <icon-xreport fixed-width class="icon-link" />
           <document-title :document="xreport" />
         </document-link>
@@ -72,7 +73,7 @@
         {{ $filters.uppercaseFirstLetter($gettext('outings')) }}
       </div>
       <div v-for="outing of associations.outings" :key="outing.document_id" class="is-ellipsed">
-        <document-link :document="outing">
+        <document-link :document="outing" visited>
           <icon-outing fixed-width class="icon-link" />
           <document-title :document="outing" uppercase-first-letter />
         </document-link>

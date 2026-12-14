@@ -69,13 +69,14 @@ const isMultiActivities = computed(() => (props.document.activities.length > 1 ?
     content: '\0000a0\002022\0000a0'; /* &nbsp;&bull;&nbsp; */
   }
 
+  /* a document already visited: its title in violet; the pictogram, the areas and the ratings keep their colors */
+  &:visited .document-title {
+    color: var(--c2c-visited-text);
+  }
+
   .area-title:not(:last-child):after {
     content: ', ';
   }
-}
-
-.dashboard-link:visited {
-  color: var(--c2c-grey-light);
 }
 
 @media screen and (--c2c-max-tablet) {

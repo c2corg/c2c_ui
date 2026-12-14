@@ -1,5 +1,5 @@
 <template>
-  <document-link :document="outing" class="pretty-outing-link has-hover-background">
+  <document-link :document="outing" visited class="pretty-outing-link has-hover-background">
     <pretty-outing :outing="outing" />
   </document-link>
 </template>

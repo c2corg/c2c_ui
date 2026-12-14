@@ -465,6 +465,7 @@ html[data-theme='dark'] {
   --c2c-link-text: var(--c2c-blue-on-dark);
   --c2c-primary-text: var(--c2c-blue-on-dark);
   --c2c-primary-text-hover: var(--c2c-blue-on-dark-hover);
+  --c2c-visited-text: var(--c2c-visited-text-on-dark);
   --c2c-text: var(--app-dark-text);
   --c2c-color-text: var(--app-dark-text);
   --c2c-grey-darker: var(--app-dark-text-strong);

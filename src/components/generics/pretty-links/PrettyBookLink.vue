@@ -1,5 +1,5 @@
 <template>
-  <document-link :document="book" class="pretty-book-link has-hover-background">
+  <document-link :document="book" visited class="pretty-book-link has-hover-background">
     <pretty-book :book="book" />
   </document-link>
 </template>

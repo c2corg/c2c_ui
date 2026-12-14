@@ -1,5 +1,5 @@
 <template>
-  <document-link :document="waypoint" class="pretty-waypoint-link has-hover-background">
+  <document-link :document="waypoint" visited class="pretty-waypoint-link has-hover-background">
     <pretty-waypoint :waypoint="waypoint" />
   </document-link>
 </template>

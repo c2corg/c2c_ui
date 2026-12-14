@@ -25,8 +25,10 @@ defineProps({
     padding-left: 3px;
     padding-right: 3px;
   }
-}
-.dashboard-link:visited {
-  color: var(--c2c-grey-light);
+
+  /* a document already visited: its title in violet */
+  &:visited .document-title {
+    color: var(--c2c-visited-text);
+  }
 }
 </style>

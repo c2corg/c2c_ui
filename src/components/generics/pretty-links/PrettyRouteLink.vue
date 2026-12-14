@@ -1,5 +1,5 @@
 <template>
-  <document-link :document="route" class="pretty-route-link has-hover-background">
+  <document-link :document="route" visited class="pretty-route-link has-hover-background">
     <pretty-route
       :route="route"
       :hide-activities="hideActivities"
