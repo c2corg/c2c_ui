@@ -181,7 +181,7 @@ function onLinkClick(event: MouseEvent) {
   }
 
   a {
-    color: var(--c2c-link, inherit);
+    color: var(--c2c-link-text, inherit);
   }
 }
 

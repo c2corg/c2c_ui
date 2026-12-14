@@ -12,6 +12,9 @@
   --c2c-primary: #337ab7;
   --c2c-primary-light: rgb(93.7435897436%, 96.1709401709%, 98.2564102564%);
   --c2c-link: #337ab7;
+  /* the same blue as the text of a link: its own token, the dark theme lightens it (the blue of --c2c-link also
+     backs white text: active dropdown item, link button) */
+  --c2c-link-text: var(--c2c-link);
   --c2c-color-link: #337ab7;
 
   /* text and backgrounds */

@@ -609,7 +609,7 @@ if ($user.isModerator && documentType.value === 'profile') {
   cursor: pointer;
 
   span {
-    color: var(--c2c-link);
+    color: var(--c2c-link-text);
   }
 }
 

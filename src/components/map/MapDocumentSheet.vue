@@ -412,7 +412,7 @@ const hasMeta = computed(() => reachable.value || (merged.value.type === 'o' && 
   color: var(--c2c-text);
 
   &:hover .map-document-sheet-row-title {
-    color: var(--c2c-link);
+    color: var(--c2c-link-text);
   }
 }
 
