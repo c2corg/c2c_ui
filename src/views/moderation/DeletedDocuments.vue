@@ -74,7 +74,13 @@
         {{ restored.title }}
       </router-link>
       <div v-if="skippedCount" class="mt-2">
-        {{ $gettext('Links not restored, their other document was deleted since:') }} {{ skippedCount }}
+        {{
+          $ngettext(
+            '%{n} link not restored, its other document was deleted since.',
+            '%{n} links not restored, their other document was deleted since.',
+            skippedCount
+          )
+        }}
       </div>
       <div v-if="restored.result.missing_files.length" class="mt-2">
         <span v-translate>Image files not found:</span>
@@ -89,14 +95,26 @@
         {{ unmerged.title }}
       </router-link>
       <div v-if="unmergedSkippedCount" class="mt-2">
-        {{ $gettext('Left with the other document, changed since the merge:') }} {{ unmergedSkippedCount }}
+        {{
+          $ngettext(
+            '%{n} item left with the other document, changed since the merge.',
+            '%{n} items left with the other document, changed since the merge.',
+            unmergedSkippedCount
+          )
+        }}
       </div>
       <div v-if="unmerged.result.missing_files.length" class="mt-2">
         <span v-translate>Image files not found:</span>
         {{ unmerged.result.missing_files.join(', ') }}
       </div>
       <div v-if="unmerged.earlier" class="mt-2">
-        {{ $gettext('The merges into it before are listed again:') }} {{ unmerged.earlier }}
+        {{
+          $ngettext(
+            'The %{n} merge into it before is listed again.',
+            'The %{n} merges into it before are listed again.',
+            unmerged.earlier
+          )
+        }}
       </div>
     </div>
 

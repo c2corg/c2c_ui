@@ -69,6 +69,9 @@
         class="query-item-component"
       />
 
+      <!-- the page can put a control on this line, after the filters (the map's switch on a phone, DocumentsView.vue) -->
+      <slot name="map-filter" />
+
       <association-query-item
         class="query-item-component is-hidden-mobile"
         :document-types="associations"

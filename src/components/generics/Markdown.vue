@@ -5,13 +5,13 @@
 </template>
 
 <script setup lang="ts">
-import type { IconLookup } from '@fortawesome/fontawesome-svg-core';
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
+import { markArchiveLinks } from '@/js/archive-links';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import config from '@/js/config';
-import iconSvg from '@/js/icon-svg';
+import { iconSvg } from '@/js/icons';
 import {
   fallBackToBasicImage,
   getEmbeddedImage,
@@ -19,7 +19,8 @@ import {
   getThumbnailSize,
   type ImageSize,
 } from '@/js/image-urls';
-import { sanitizeRichHtml } from '@/js/sanitize-html';
+import { injectLinkMarks, linkMarkRoute, markLinks } from '@/js/link-marks';
+import { loadSanitizer } from '@/js/sanitizer';
 import type { ViewerImage } from '@/js/vue-plugins/image-viewer';
 
 // copied from vue router : https://github.com/vuejs/vue-router/blob/dev/src/components/link.js
@@ -44,7 +45,7 @@ function guardEvent(e: MouseEvent) {
 }
 
 const getFontAwesomeSrc = function (prefix: string, iconeName: string) {
-  let svgSource = iconSvg({ prefix, iconName: iconeName } as IconLookup);
+  let svgSource = iconSvg({ prefix, iconName: iconeName });
   svgSource = svgSource.replace('fill="currentColor"', 'fill="#F93"');
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgSource);
 };
@@ -75,7 +76,28 @@ const props = defineProps({
 });
 
 const router = useRouter();
-const { $imageViewer, $language } = useGlobalProperties();
+const { $imageViewer, $language, $gettext, $dateUtils } = useGlobalProperties();
+
+// for a moderator on a document page: the links that need a look (link-marks.ts)
+const linkMarks = injectLinkMarks();
+
+function applyLinkMarks() {
+  const container = containerEl.value;
+  if (!linkMarks || !container) {
+    return;
+  }
+  markLinks(
+    container,
+    linkMarks.value,
+    $gettext,
+    (link, event) => {
+      if (guardEvent(event)) {
+        router.push(linkMarkRoute(link));
+      }
+    },
+    (link) => router.resolve(linkMarkRoute(link)).href
+  );
+}
 
 const containerEl = useTemplateRef<HTMLDivElement>('container');
 
@@ -86,8 +108,16 @@ function loadAllImages() {
   }
 }
 
-function compute() {
-  const container = containerEl.value!;
+// the last content asked: a content changed while DOMPurify loads is not shown
+let computing = 0;
+
+async function compute() {
+  const asked = ++computing;
+  const { sanitizeRichHtml } = await loadSanitizer();
+  const container = containerEl.value;
+  if (asked !== computing || !container) {
+    return;
+  }
 
   const addClasses = function (cssSelector: string, classes: string[]) {
     const nodes = container.querySelectorAll(cssSelector);
@@ -114,6 +144,20 @@ function compute() {
     addClasses('div[c2c\\:role=video]', ['no-print']);
     addClasses('table[c2c\\:role=ltag]', ['table']);
   }
+
+  // the copies of pages gone (Wayback Machine): readers know they will see an old page
+  markArchiveLinks(container, {
+    label: (copy) => $gettext('archive %{year}', { year: copy.year }),
+    title: (copy) =>
+      copy.date
+        ? $gettext('Archived copy of %{date} (Wayback Machine) of %{url}', {
+            date: $dateUtils.toLocalizedString(copy.date, 'll'),
+            url: copy.original,
+          })
+        : $gettext('Archived copy of %{date} (Wayback Machine) of %{url}', { date: copy.year, url: copy.original }),
+  });
+
+  applyLinkMarks();
 }
 
 function computeVideos(iframes: Iterable<Element>) {
@@ -261,8 +305,8 @@ function computeAnchors(anchors: Iterable<HTMLAnchorElement>) {
         name: attribute('c2c:document-type')!.slice(0, -1),
         params: {
           id: parseInt(attribute('c2c:document-id')!, 10),
-          lang: attribute('c2c:lang'),
-          title: attribute('c2c:slug'),
+          lang: attribute('c2c:lang') ?? null,
+          title: attribute('c2c:slug') ?? null,
         },
         hash: attribute('c2c:anchor') ? '#' + attribute('c2c:anchor') : undefined,
       });
@@ -282,10 +326,18 @@ function computeAnchors(anchors: Iterable<HTMLAnchorElement>) {
   }
 }
 
-watch(() => props.content, compute);
+watch(
+  () => props.content,
+  () => void compute()
+);
+
+// the marks arrive after the text, or change with the document
+if (linkMarks) {
+  watch(linkMarks, applyLinkMarks);
+}
 
 onMounted(() => {
-  compute();
+  void compute();
   window.addEventListener('beforeprint', loadAllImages);
 });
 
@@ -299,6 +351,12 @@ onBeforeUnmount(() => {
 
 /* Not scoped syle, because CSS selector are not explicitly present in template */
 .markdown-content {
+  /*
+   * a word wider than the text (a long address, a long name) breaks onto the next line instead of overflowing; not
+   * anywhere, which would also shrink the columns of the tables (L# tables) down to their widest letter
+   */
+  overflow-wrap: break-word;
+
   &:not(:last-child) {
     margin-bottom: 1.5rem;
   }
@@ -318,6 +376,37 @@ onBeforeUnmount(() => {
   }
   hr {
     margin: 1rem 0 !important;
+  }
+}
+
+/* after a link to a copy of the Wayback Machine (archive-links.ts) */
+.archive-tag {
+  display: inline-block;
+  margin-left: 0.3em;
+  padding: 0 0.45em;
+  border-radius: 4px;
+  background: var(--c2c-grey-lightest);
+  color: var(--c2c-grey-dark);
+  font-size: 0.75em;
+  line-height: 1.6;
+  white-space: nowrap;
+  vertical-align: 0.1em;
+}
+
+/* the mark of a link that needs a look, for the moderators (link-marks.ts) */
+a.link-mark {
+  margin-left: 0.3em;
+  height: 1.6em;
+  vertical-align: baseline;
+  text-decoration: none;
+
+  /* its address holds the address of the link (?q=https://...): not an external link (external-links.css) */
+  &::after {
+    content: none !important;
+  }
+
+  @media print {
+    display: none !important;
   }
 }
 

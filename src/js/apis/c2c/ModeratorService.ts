@@ -4,9 +4,11 @@ import {
   accountRemovalsPage,
   deletedDocumentDetails,
   deletedDocumentsPage,
+  documentExternalLinks,
   dismissedDuplicates,
   duplicateImagesPage,
   externalHostReview,
+  externalLinkArchive,
   externalLinkRecheck,
   externalLinkReplace,
   externalLinkReview,
@@ -14,6 +16,8 @@ import {
   imagesOfDeletion,
   brokenEmbedsPage,
   brokenLinksPage,
+  siteAddressesPage,
+  siteAddressesRewrite,
   orphanImagesPage,
   restoreResult,
   unmergeResult,
@@ -22,6 +26,7 @@ import {
   type AccountRemovalSide,
   type ExternalLinkFilter,
   type ExternalLinkReview,
+  type LinkArchiveAction,
 } from './schemas';
 import type { Api, DocumentId } from './types';
 
@@ -115,9 +120,26 @@ export default class ModeratorService {
   }
 
   /*
+   * The collaborative documents writing links to documents of the site as full addresses, with the [[type/id|label]]
+   * each would become
+   */
+  getSiteAddresses(offset = 0, limit = 30) {
+    return this.api.getValidated('/documents/site-addresses', siteAddressesPage, { params: { offset, limit } });
+  }
+
+  // a new version by the moderator; the texts that cannot be rewritten safely are left as they are (unsafe)
+  rewriteSiteAddresses(documentId: DocumentId) {
+    return this.api.postValidated('/documents/site-addresses/rewrite', siteAddressesRewrite, {
+      document_id: documentId,
+    });
+  }
+
+  /*
    * The links to other sites of collaborative documents, as checked: by default the ones that need a look (gone,
    * dead, failing, parked, suspect, offsite); `reviewed`: those reviewed genuine or of a trusted host instead;
-   * `hand`: those of the sites the checker cannot read, to check by hand
+   * `hand`: those of the sites the checker cannot read, to check by hand; `newLinks`: those added lately by
+   * contributors and not reviewed, the last added first; `archived`: those whose texts link their archived copy,
+   * the last decided first
    */
   getExternalLinks(
     offset = 0,
@@ -128,7 +150,17 @@ export default class ModeratorService {
       reviewed,
       q,
       hand,
-    }: { statuses?: ExternalLinkFilter[]; host?: string; reviewed?: boolean; q?: string; hand?: boolean } = {}
+      newLinks,
+      archived,
+    }: {
+      statuses?: ExternalLinkFilter[];
+      host?: string;
+      reviewed?: boolean;
+      q?: string;
+      hand?: boolean;
+      newLinks?: boolean;
+      archived?: boolean;
+    } = {}
   ) {
     return this.api.getValidated('/documents/external-links', externalLinksPage, {
       params: {
@@ -141,8 +173,17 @@ export default class ModeratorService {
         q: q || undefined,
         // the links of the sites the checker cannot read, to check by hand (whatever their status)
         hand: hand || undefined,
+        // the links added in the last 30 days by contributors, not reviewed (whatever their status)
+        new: newLinks || undefined,
+        // the links whose texts link their archived copy (Wayback Machine)
+        archived: archived || undefined,
       },
     });
+  }
+
+  // the links of a document page that need a look (its marks): none for a document not collaborative
+  getDocumentExternalLinks(documentId: DocumentId) {
+    return this.api.getValidated(`/documents/external-links/${documentId}`, documentExternalLinks);
   }
 
   // null: no review any more
@@ -167,6 +208,16 @@ export default class ModeratorService {
       url,
       new_url: newUrl,
       temporary,
+    });
+  }
+
+  // use: the texts link the copy (archiveUrl: another copy of the page than the one proposed), each document changed
+  // gets a new version; refuse: no copy is usable; cancel: no decision any more, the texts link the address again
+  archiveExternalLink(url: string, action: LinkArchiveAction, archiveUrl?: string) {
+    return this.api.postValidated('/documents/external-links/archive', externalLinkArchive, {
+      url,
+      action,
+      archive_url: archiveUrl || undefined,
     });
   }
 

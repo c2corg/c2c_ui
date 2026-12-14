@@ -73,14 +73,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
   z-index: 27;
   overflow-y: auto;
   padding: 0.5rem 0 1rem;
-  background: var(--c2c-white);
+  background: var(--app-nav-background);
 }
 
 .menu-footer {
   margin-top: 1.5rem;
-}
-
-html[data-theme='dark'] .mobile-menu {
-  background: var(--app-dark-field);
 }
 </style>

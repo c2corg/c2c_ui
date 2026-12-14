@@ -1,42 +1,91 @@
-// A new version of the app reloads the page, but never under a form being filled
+// A new version of the app reloads the page when it runs the old one, out of sight, and never under a form being filled
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type RouteLocationNormalized, type Router } from 'vue-router';
 
-import { reloadOutOfForms, reloadedRecently, watchLoadedAssets } from './register-service-worker';
+import { reloadAtNextPage, reloadedRecently, runsPageBuild, watchLoadedAssets } from './register-service-worker';
 
-const route = (name: string) => ({ name }) as unknown as RouteLocationNormalized;
+const route = (name: string) => ({ name, fullPath: `/${name}` }) as unknown as RouteLocationNormalized;
 
-// a router on a route, whose afterEach hooks the test can call
+// a router on a route, whose beforeEach guards the test can call: navigate returns false when a guard stopped it
 const fakeRouter = (current: string) => {
-  const hooks: ((to: RouteLocationNormalized, from: RouteLocationNormalized) => void)[] = [];
+  const guards: ((to: RouteLocationNormalized, from: RouteLocationNormalized) => boolean)[] = [];
   const router = {
     currentRoute: { value: route(current) },
-    afterEach: (hook: (typeof hooks)[number]) => hooks.push(hook),
+    beforeEach: (guard: (typeof guards)[number]) => guards.push(guard),
+    resolve: (path: string) => ({ href: `https://www.camptocamp.org${path}` }),
   } as unknown as Router;
-  const navigate = (from: string, to: string) => hooks.forEach((hook) => hook(route(to), route(from)));
+  const navigate = (from: string, to: string) => guards.every((guard) => guard(route(to), route(from)));
   return { router, navigate };
 };
 
-describe('reloadOutOfForms', () => {
-  it('reloads at once out of a form', () => {
-    const reload = vi.fn();
-    reloadOutOfForms(fakeRouter('home').router, reload);
-    expect(reload).toHaveBeenCalledTimes(1);
+const page = (visibilityState: DocumentVisibilityState) => ({ visibilityState }) as Document;
+
+describe('reloadAtNextPage', () => {
+  it('reloads at once a hidden page', () => {
+    const load = vi.fn();
+    reloadAtNextPage(fakeRouter('home').router, load, page('hidden'));
+    expect(load).toHaveBeenCalledExactlyOnceWith();
   });
 
-  it('waits for the form, and for the page reached by leaving it', () => {
-    const reload = vi.fn();
+  it('loads the next page of a visible one instead of drawing it, once', () => {
+    const load = vi.fn();
+    const { router, navigate } = fakeRouter('home');
+    reloadAtNextPage(router, load, page('visible'));
+    expect(load).not.toHaveBeenCalled();
+
+    expect(navigate('home', 'outings')).toBe(false);
+    expect(load).toHaveBeenCalledExactlyOnceWith('https://www.camptocamp.org/outings');
+    expect(navigate('outings', 'routes')).toBe(true);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for the form, and for the page reached by leaving it, even hidden', () => {
+    const load = vi.fn();
     const { router, navigate } = fakeRouter('outing-add');
-    reloadOutOfForms(router, reload);
-    expect(reload).not.toHaveBeenCalled();
+    reloadAtNextPage(router, load, page('hidden'));
+    expect(load).not.toHaveBeenCalled();
 
-    navigate('outing-add', 'outing'); // the saved outing, with its confirmation
-    expect(reload).not.toHaveBeenCalled();
-    navigate('outing', 'outing'); // the same page rewriting its address
-    expect(reload).not.toHaveBeenCalled();
+    expect(navigate('outing-add', 'outing')).toBe(true); // the saved outing, with its confirmation
+    expect(navigate('outing', 'outing')).toBe(true); // the same page rewriting its address
+    expect(navigate('outing', 'route-edit')).toBe(true);
+    expect(navigate('route-edit', 'route')).toBe(true);
+    expect(load).not.toHaveBeenCalled();
 
-    navigate('outing', 'home');
-    expect(reload).toHaveBeenCalledTimes(1);
+    expect(navigate('route', 'home')).toBe(false);
+    expect(load).toHaveBeenCalledExactlyOnceWith('https://www.camptocamp.org/home');
+  });
+});
+
+describe('runsPageBuild', () => {
+  // a service worker answering through the port it is given, or never
+  const worker = (answer?: (url: string) => unknown) =>
+    ({
+      postMessage: (message: { url: string }, [port]: MessagePort[]) =>
+        answer && port!.postMessage(answer(message.url)),
+    }) as unknown as ServiceWorker;
+
+  it('asks the service worker whether it has the entry script of the page', async () => {
+    const has = (url: string) => url.endsWith('index-new.js');
+    await expect(runsPageBuild(worker(has), 'https://www.camptocamp.org/assets/index-new.js')).resolves.toBe(true);
+    await expect(runsPageBuild(worker(has), 'https://www.camptocamp.org/assets/index-old.js')).resolves.toBe(false);
+  });
+
+  it('takes the page for old without a service worker, an entry script or an answer', async () => {
+    await expect(runsPageBuild(null, 'https://www.camptocamp.org/assets/index-new.js')).resolves.toBe(false);
+    await expect(
+      runsPageBuild(
+        worker(() => true),
+        undefined
+      )
+    ).resolves.toBe(false);
+    vi.useFakeTimers();
+    try {
+      const answer = runsPageBuild(worker(), 'https://www.camptocamp.org/assets/index-new.js');
+      await vi.advanceTimersByTimeAsync(3000);
+      await expect(answer).resolves.toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

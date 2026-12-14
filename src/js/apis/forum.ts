@@ -101,7 +101,7 @@ class Forum extends BaseApi {
   // Resolves with the topic and its last regular post, skipping the posts Discourse adds for moderation actions.
   // Discourse redirects /t/-/<id>/last to a topic window ending with the last post, wherever it is in the topic
   getLastPost(topicId: number) {
-    return this.axios.get(`/t/-/${topicId}/last.json`).then(({ data }) => {
+    return this.http.get(`/t/-/${topicId}/last.json`).then(({ data }) => {
       const topic = checkResponse(topicWithPosts, data, `GET /t/-/${topicId}/last.json`);
       const post = [...topic.post_stream.posts]
         .reverse()
@@ -131,7 +131,7 @@ class Forum extends BaseApi {
 
   // The forum session of the browser, from the forum cookie: rejects with a 404 without one
   getCurrentUser() {
-    return this.axios
+    return this.http
       .get('/session/current.json', { withCredentials: true })
       .then(({ data }) => checkResponse(currentSession, data, 'GET /session/current.json').current_user);
   }
@@ -141,9 +141,9 @@ class Forum extends BaseApi {
   // logout_redirect, the page that signs out of camptocamp.org. Discourse ignores the username in the path.
   async logout(username: string) {
     const headers = { 'X-Requested-With': 'XMLHttpRequest' };
-    const { data } = await this.axios.get('/session/csrf', { withCredentials: true, headers });
+    const { data } = await this.http.get('/session/csrf', { withCredentials: true, headers });
     const { csrf } = checkResponse(csrfToken, data, 'GET /session/csrf');
-    await this.axios.delete(`/session/${encodeURIComponent(username)}`, {
+    await this.http.delete(`/session/${encodeURIComponent(username)}`, {
       withCredentials: true,
       headers: { ...headers, 'X-CSRF-Token': csrf },
     });
@@ -156,8 +156,8 @@ class Forum extends BaseApi {
     const url = `/message-bus/${clientId}/poll` + (long ? '' : '?dlp=t');
     const body = new URLSearchParams(Object.entries(positions).map(([channel, id]) => [channel, String(id)]));
     return (
-      this.axios
-        // Dont-Chunk: one answer per message, instead of a stream that axios only reads once it ends
+      this.http
+        // Dont-Chunk: one answer per message, instead of a stream that the client only reads once it ends
         .post(url, body, { withCredentials: true, signal, headers: { 'Dont-Chunk': 'true' } })
         .then(({ data }) => checkResponse(messageBusMessages, data, 'POST /message-bus/poll'))
     );

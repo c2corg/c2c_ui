@@ -65,7 +65,12 @@
         </span>
       </div>
 
-      <query-items class="filter-section" :list-mode="listMode" @documents-load="onQueryDocumentsLoad" />
+      <!-- the map is hidden in the list of a phone: its filter on the extent is shown on the line of the filters (C2cMap) -->
+      <query-items class="filter-section" :list-mode="listMode" @documents-load="onQueryDocumentsLoad">
+        <template #map-filter>
+          <div v-if="documentAreGeoLocalized" id="map-filter-slot" class="map-filter-slot" />
+        </template>
+      </query-items>
       <hub-search-form v-if="documentType === 'route'" />
     </div>
 
@@ -146,15 +151,16 @@
       />
       <div v-if="showMap" class="column map-container">
         <map-view
-          ref="olMap"
+          ref="mapInstance"
           :documents="documentsShownOnMap"
           :highlighted-document="highlightedDocument"
           :tracks-filters="overlayFilters.outing"
           :routes-filters="overlayFilters.route"
+          :overlay-scope="listOverlayScope(documentType)"
           sync-url
           @highlight-document="highlightedDocument = $event"
           :show-filter-control="showResults"
-          :filter-by-default="mapVisible"
+          :filter-control-target="$screen.isMobile ? '#map-filter-slot' : ''"
           :force-filter="!showResults"
           show-center-on-geolocation
           show-recenter-on
@@ -182,7 +188,8 @@ import { MAX_RESULTS_WIDTH, MIN_RESULTS_WIDTH, useResultsSplitter } from './util
 import HubSearchForm from '@/components/itinevert/HubSearchForm.vue';
 import { searchOverlayFilters } from '@/components/map/density-overlays';
 import { VIEW_URL_KEY, withoutDisplaySettings } from '@/components/map/map-url-keys';
-import { ApiData } from '@/js/apis/BaseApi';
+import { listOverlayScope } from '@/components/map/waypoints-overlay';
+import type { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { useGlobalProperties } from '@/js/composables/global-properties';
@@ -207,7 +214,7 @@ const router = useRouter();
 const { $gettext, $screen } = useGlobalProperties();
 
 // the map component: OpenLayers needs an explicit resize when its container changes
-const olMap = useTemplateRef<{ resize(): void }>('olMap');
+const mapInstance = useTemplateRef<{ resize(): void }>('mapInstance');
 // the list scrolls in its own container on large screens, which the router knows nothing about
 const documentsContainer = useTemplateRef<HTMLElement>('documentsContainer');
 
@@ -220,8 +227,6 @@ const queryHasTags = ref(false);
 
 const showMap = computed(() => ['both', 'map'].includes(displayMode.value));
 const showResults = computed(() => ['result', 'both'].includes(displayMode.value));
-// in the phone layout, the map is hidden under the results when both are shown
-const mapVisible = computed(() => displayMode.value === 'map' || (displayMode.value === 'both' && !$screen.isMobile));
 
 // on desktop, the results and the map share the width as the user drags it, one width for the list and one for the
 // cards, for all the document types
@@ -231,7 +236,7 @@ const splitter = useResultsSplitter({
   key: computed(() => (listMode.value ? 'resultsListWidth' : 'resultsGridWidth')),
   row: resultSection,
   results: documentsContainer,
-  onResize: () => olMap.value?.resize(),
+  onResize: () => mapInstance.value?.resize(),
 });
 const showSplitter = computed(() => showResults.value && showMap.value && !$screen.isMobile && !$screen.isTablet);
 const hasCustomWidth = computed(() => showSplitter.value && splitter.width.value !== undefined);
@@ -346,11 +351,13 @@ function setListMode(value: boolean) {
 
 // kept for this document type, and in the URL of the list to share it (the page is the same: replaced, not added to the
 // history), but for the default view
-function setDisplayMode(value: string) {
-  displayMode.value = value;
+// the view is in the URL before the map is told the results are hidden or shown: the bbox it then writes in the URL
+// (the filter forced or released) starts from the query with the new view, which it would otherwise undo
+async function setDisplayMode(value: string) {
   preferences.set(`${documentType.value}.displayMode`, value);
   const view = value === 'both' ? undefined : value;
-  if (view !== route.query[VIEW_URL_KEY]) router.replace({ query: { ...route.query, [VIEW_URL_KEY]: view } });
+  if (view !== route.query[VIEW_URL_KEY]) await router.replace({ query: { ...route.query, [VIEW_URL_KEY]: view } });
+  displayMode.value = value;
 }
 
 function getDocumentTypeTitle(documentType: string) {
@@ -361,7 +368,7 @@ function getDocumentTypeTitle(documentType: string) {
 // openLayer need an explicit resize
 function updateMapSize(newValue: string, oldValue: string) {
   if ((newValue === 'map' && oldValue === 'both') || (newValue === 'both' && oldValue === 'map')) {
-    nextTick(() => olMap.value?.resize());
+    nextTick(() => mapInstance.value?.resize());
   }
 }
 
@@ -411,17 +418,28 @@ watch(() => [route.query.offset, route.query.limit], scrollResultsToTop);
   z-index: 10;
 }
 
+/* inline, on the line of the filters: it wraps with them. Hidden while nothing is teleported into it (the map is not shown) */
+.map-filter-slot {
+  display: inline-block;
+  max-width: 100%;
+}
+
+.map-filter-slot:empty {
+  display: none;
+}
+
 .filter-section {
   padding-bottom: 0.5rem;
   clear: both;
 }
 
 @media screen and (--c2c-max-tablet) {
-  /* sticky, not fixed: a fixed bar would hide the top of the ad, which is in the flow above the page */
+  /* sticky, not fixed: a fixed bar would hide the top of the ad, which is in the flow above the page. Above the results,
+     under the site notice (20, App.vue), else it hides the notice and its close button */
   .search-infos {
     position: sticky;
     top: var(--c2c-header-height);
-    z-index: 24;
+    z-index: 19;
     background-color: var(--c2c-body-background-color);
     padding-top: 0.5rem;
   }

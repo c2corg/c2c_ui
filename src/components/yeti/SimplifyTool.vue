@@ -32,15 +32,15 @@
         </div>
       </div>
       <info>
-        {{ featuresLength }} <span v-translate>points</span>
+        {{ $ngettext('%{n} point', '%{n} points', featuresLength) }}
         <strong v-if="validToleranceDistance">
-          (<span v-translate>after:</span> {{ featuresSimplifiedLength }} <span v-translate>points</span>)
+          {{ $ngettext('(after: %{n} point)', '(after: %{n} points)', featuresSimplifiedLength) }}
         </strong>
       </info>
       <info type="warning" v-if="validToleranceDistance">
-        <strong v-translate>Be careful,</strong>
+        <strong v-translate>Be careful:</strong>
         <span v-translate>
-          this is a preview. Geometry is not simplified yet. Map interactions and export are disabled.
+          This is a preview. Geometry is not simplified yet. Map interactions and export are disabled.
         </span>
       </info>
       <info type="help" class="mt-5">

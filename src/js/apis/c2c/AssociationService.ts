@@ -27,13 +27,14 @@ export default class AssociationService {
     return this.api.post('/associations', data);
   }
 
-  remove(parent: DocumentRef, child: DocumentRef) {
+  // allowOrphan: a moderator unlinks an image from its last document anyway (v6_api refuses it to the other users)
+  remove(parent: DocumentRef, child: DocumentRef, { allowOrphan = false } = {}) {
     const data = {
       parent_document_id: parent.document_id,
       child_document_id: child.document_id,
     };
 
-    return this.api.delete('/associations', { data });
+    return this.api.delete(allowOrphan ? '/associations?allow_orphan=true' : '/associations', { data });
   }
 
   getHistory(params: { documentId?: DocumentId; userId?: DocumentId; limit?: number; offset?: number }) {

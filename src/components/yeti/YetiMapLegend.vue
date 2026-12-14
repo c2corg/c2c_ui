@@ -62,9 +62,10 @@ const atLeastOneLegend = computed(() => yetiLegend.value || winterRouteLegend.va
     margin-top: 0.5rem;
     margin-left: 1.25rem;
     border-radius: 2px;
-    border: 1px solid lightgray;
+    border: 1px solid var(--app-border);
     padding: 0.5rem;
-    background: white;
+    background: var(--app-surface);
+    color: var(--c2c-text);
     clear: both;
   }
 

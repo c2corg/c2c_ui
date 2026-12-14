@@ -46,18 +46,25 @@
             </template>
           </p>
           <p v-if="embed.deleted" class="mt-1 is-size-7">
-            <span v-translate>Deleted</span>
-            <template v-if="embed.deleted.document_id !== embed.image_id">
-              <span v-translate>with</span>
-              <icon-document :document-type="letterToDocumentType[embed.deleted.document_type]" fixed-width />
-              #{{ embed.deleted.document_id }}
-            </template>
-            <template v-if="embed.deleted.by">
-              <span v-translate>by</span> <contributor-link :contributor="embed.deleted.by" />
-            </template>
-            {{ $dateUtils.toLocalizedString(embed.deleted.deleted_at, 'lll') }}
+            <translated-parts
+              :message="deletedMessage(embed.deleted.document_id !== embed.image_id, !!embed.deleted.by)"
+            >
+              <template #document>
+                <icon-document :document-type="letterToDocumentType[embed.deleted.document_type]" fixed-width />
+                #{{ embed.deleted.document_id }}
+              </template>
+              <template #user><contributor-link :contributor="embed.deleted.by" /></template>
+              <template #date>{{ $dateUtils.toLocalizedString(embed.deleted.deleted_at, 'lll') }}</template>
+            </translated-parts>
             <span class="has-text-grey"
-              >· {{ $gettext('days left to restore it:') }} {{ daysLeft(embed.deleted.expires_at) }}</span
+              >·
+              {{
+                $ngettext(
+                  '%{n} day left to restore it',
+                  '%{n} days left to restore it',
+                  daysLeft(embed.deleted.expires_at)
+                )
+              }}</span
             >
           </p>
         </div>
@@ -133,6 +140,16 @@ const REASON_CLASSES: Record<BrokenEmbed['reason'], string> = {
 };
 
 const { $gettext, $documentUtils } = useGlobalProperties();
+
+// one sentence per case, so that the translations can order its parts
+function deletedMessage(withOther: boolean, byUser: boolean): string {
+  if (withOther) {
+    return byUser
+      ? $gettext('Deleted with %{document} by %{user}, %{date}')
+      : $gettext('Deleted with %{document}, %{date}');
+  }
+  return byUser ? $gettext('Deleted by %{user}, %{date}') : $gettext('Deleted, %{date}');
+}
 const { letterToDocumentType } = constants;
 
 const titleOf = (doc: ListedDocument) => documentTitle($documentUtils, doc);

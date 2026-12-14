@@ -67,7 +67,7 @@ jobs:
           header: pr-title-lint-error
           delete: true
       # Add label corresponding to conventional commit type
-      - uses: srvaroa/labeler@bfe288801b8091b6a70e67f3ce7c9e87c88921cf # v1.11.0
+      - uses: srvaroa/labeler@bf262763a8a8e191f5847873aecc0f29df84f957 # v1.14.0
         if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
         with:
           config_path: .github/semantic-labels.yml

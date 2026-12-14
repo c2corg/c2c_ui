@@ -1,5 +1,4 @@
-import axios, { type AxiosInstance } from 'axios';
-
+import { HttpClient, isHttpError } from '@/js/apis/http';
 import config from '@/js/config';
 
 // The avalanche bulletins of the c2c API, as CAAML v6 (the EAWS format): the French massifs (with what CAAML has no
@@ -94,16 +93,16 @@ export type AvalancheBulletin = {
 export type AvalancheBulletins = { bulletins: AvalancheBulletin[] };
 
 class AvalancheBulletinService {
-  axios: AxiosInstance;
+  http: HttpClient;
 
   constructor() {
-    this.axios = axios.create({ baseURL: config.urls.api });
+    this.http = new HttpClient({ baseURL: config.urls.api });
   }
 
   /** The last bulletins published for an EAWS region (FR-03, CH-4231...): none out of season */
   getLatestBulletins(regionId: string, lang?: string, signal?: AbortSignal) {
     const params = lang && API_LANGS.includes(lang) ? { lang } : {};
-    return this.axios
+    return this.http
       .get<AvalancheBulletins>(`/avalanche-bulletins/regions/${regionId}/latest`, { params, signal })
       .then((response) => response.data.bulletins);
   }
@@ -114,11 +113,11 @@ class AvalancheBulletinService {
    */
   getBulletinsOfDay(regionId: string, day: string, lang?: string, signal?: AbortSignal) {
     const params = lang && API_LANGS.includes(lang) ? { lang } : {};
-    return this.axios
+    return this.http
       .get<AvalancheBulletins>(`/avalanche-bulletins/regions/${regionId}/${day}`, { params, signal })
       .then((response) => response.data.bulletins)
       .catch((error: unknown) => {
-        if (axios.isAxiosError(error) && error.response?.status === 404) return [];
+        if (isHttpError(error) && error.response?.status === 404) return [];
         throw error;
       });
   }

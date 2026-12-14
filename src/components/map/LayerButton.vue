@@ -5,18 +5,16 @@
     :class="{ selected, outside: greyed, 'show-slider': showSlider }"
     :title="greyed ? $gettext('Not available here') : undefined"
     :style="
-      image
-        ? { 'background-image': 'url(' + assetUrl('layers', image) + ')' }
+      layer.image
+        ? { 'background-image': 'url(' + assetUrl('layers', layer.image) + ')' }
         : { 'background-color': layer.color || '#333' }
     "
   >
-    <span :id="titleId" class="layer-button-title">{{
-      $gettext(layer.title || layer.get?.('title'), titleContext)
-    }}</span>
+    <span :id="titleId" class="layer-button-title">{{ $gettext(layer.title, titleContext) }}</span>
     <div
       class="layer-button-country"
-      v-if="country"
-      :style="{ 'background-image': 'url(' + assetUrl('flags', country + '.svg') + ')' }"
+      v-if="layer.country"
+      :style="{ 'background-image': 'url(' + assetUrl('flags', layer.country + '.svg') + ')' }"
     ></div>
     <div
       class="layer-button-config"
@@ -27,21 +25,33 @@
       <fa-icon icon="gear" />
     </div>
     <div class="layer-button-slider" v-if="showSlider" @click.stop>
-      <input-slider v-model="opacity" :aria-labelledby="titleId" :tooltips="false" :lazy="false" />
+      <input-slider v-model="percent" :aria-labelledby="titleId" :tooltips="false" :lazy="false" />
     </div>
     <div class="layer-button-border"></div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+// A layer of the layer panel of the map (C2cMap.vue): its thumbnail, its name, the flag of its country, and the slider
+// of its opacity when it has one (v-model:opacity, from 0 to 1)
+import { computed, type PropType, ref, watch } from 'vue';
 
 import { assetUrl } from '@/js/asset-urls';
 import { useUid } from '@/js/uid';
 
+export type LayerButtonLayer = {
+  /** A key of the translations */
+  title: string;
+  /** Its thumbnail, in src/assets/img/layers, else its colour */
+  image?: string;
+  color?: string;
+  /** Its flag, in src/assets/img/flags */
+  country?: string;
+};
+
 const props = defineProps({
   layer: {
-    type: Object,
+    type: Object as PropType<LayerButtonLayer>,
     required: true,
   },
   titleContext: {
@@ -57,21 +67,28 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  // from 0 to 1: the layer can be configured, with a slider, when it has one
+  opacity: {
+    type: Number,
+    default: undefined,
+  },
 });
 
-defineEmits(['click']);
+const emit = defineEmits<{ click: []; 'update:opacity': [opacity: number] }>();
 
 const { uid } = useUid();
 
 const showSlider = ref(false);
-const opacity = ref((props.layer.get?.('opacity') ?? 1) * 100);
+// the slider in percents
+const percent = computed({
+  get: () => Math.round((props.opacity ?? 1) * 100),
+  set: (value: number) => emit('update:opacity', value / 100),
+});
 
 // the layer title names the opacity slider handle for assistive technologies
 const titleId = computed(() => `layer-button-title-${uid}`);
-const image = computed(() => props.layer.image || props.layer.get?.('image'));
-const country = computed(() => props.layer.country || props.layer.get?.('country'));
 const greyed = computed(() => props.outside && !props.selected);
-const isConfigurable = computed(() => !!props.layer.get?.('configurable'));
+const isConfigurable = computed(() => props.opacity !== undefined);
 
 watch(
   () => props.selected,
@@ -81,10 +98,6 @@ watch(
     }
   }
 );
-
-watch(opacity, () => {
-  props.layer.set?.('opacity', opacity.value / 100);
-});
 </script>
 
 <style scoped>

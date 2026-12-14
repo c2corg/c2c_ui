@@ -28,11 +28,11 @@
 
     <div v-for="set of sets" :key="set.key" class="box duplicate-set">
       <div class="tags mb-3">
-        <span class="tag is-dark">{{ set.images.length }} {{ $gettext('copies') }}</span>
+        <span class="tag is-dark">{{ $ngettext('%{n} copy', '%{n} copies', set.images.length) }}</span>
         <span v-if="set.same_document" class="tag is-danger is-light" v-translate>On the same document</span>
         <span v-if="sameUploader(set.images)" class="tag is-light" v-translate>Same uploader</span>
         <span v-if="uploadSpan(set.images) !== null" class="tag is-light">
-          {{ $gettext('Uploaded within') }} {{ spanText(uploadSpan(set.images)!) }}
+          {{ $gettext('Uploaded within %{span}', { span: spanText(uploadSpan(set.images)!) }) }}
         </span>
       </div>
 
@@ -98,7 +98,7 @@
                   {{ titleOf(text) }}
                 </router-link>
                 ({{ text.lang }})<span v-if="text.image_id !== image.document_id" class="has-text-grey">
-                  {{ $gettext('through') }} #{{ text.image_id }}</span
+                  {{ $gettext('through #%{id}', { id: text.image_id }) }}</span
                 >
               </p>
             </div>
@@ -115,7 +115,7 @@
                   {{ titleOf(text) }}
                 </router-link>
                 ({{ text.lang }})<span v-if="text.image_id !== image.document_id" class="has-text-grey">
-                  {{ $gettext('through') }} #{{ text.image_id }}</span
+                  {{ $gettext('through #%{id}', { id: text.image_id }) }}</span
                 >
               </p>
             </div>
@@ -130,7 +130,7 @@
                 <fa-icon icon="compress" class="mr-1" />
                 <span>{{
                   isArmed('merge', image.document_id)
-                    ? $gettext('Merge into') + ' #' + set.kept
+                    ? $gettext('Merge into #%{id}', { id: set.kept })
                     : $gettext('Merge into kept')
                 }}</span>
               </button>
@@ -170,7 +170,9 @@
           <fa-icon icon="compress" class="mr-1" />
           <span>{{
             isArmed('merge-all', set.key)
-              ? $gettext('Merge') + ' ' + (set.images.length - 1) + ' ' + $gettext('copies into') + ' #' + set.kept
+              ? $ngettext('Merge %{n} copy into #%{id}', 'Merge %{n} copies into #%{id}', set.images.length - 1, {
+                  id: set.kept,
+                })
               : $gettext('Merge all into kept')
           }}</span>
         </button>

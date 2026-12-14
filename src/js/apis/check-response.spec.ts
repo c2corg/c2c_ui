@@ -5,6 +5,8 @@ import BaseApi from './BaseApi';
 import { loginResponse } from './c2c/schemas';
 import { checkResponse } from './check-response';
 
+import { httpResponse } from '@/js/apis/http-test-utils';
+
 const schema = z.object({ id: z.number(), name: z.string() });
 
 // let pending promises settle
@@ -37,9 +39,9 @@ describe('checkResponse', () => {
 
   it('checks the requests of the API clients: a wrong answer is the error of the request', async () => {
     const api = new BaseApi('http://api.test');
-    vi.spyOn(api.axios, 'get')
-      .mockResolvedValueOnce({ data: { id: 1, name: 'ok' } })
-      .mockResolvedValueOnce({ data: {} });
+    vi.spyOn(api.http, 'get')
+      .mockResolvedValueOnce(httpResponse({ data: { id: 1, name: 'ok' } }))
+      .mockResolvedValueOnce(httpResponse({ data: {} }));
 
     const ok = api.getValidated('/ok', schema);
     const wrong = api.getValidated('/wrong', schema);
@@ -66,5 +68,22 @@ describe('the c2c API schemas', () => {
 
     expect(loginResponse.safeParse(answer).success).toBe(true);
     expect(loginResponse.safeParse({ ...answer, token: null }).success).toBe(false);
+  });
+
+  it('accepts the UI preferences of the account in the login answer (v6_api #2694)', () => {
+    const answer = {
+      token: 'eyJhbGciOiJIUzI1NiJ9.e30.x',
+      username: 'e2etester',
+      name: 'E2E Tester',
+      forum_username: 'e2etester',
+      expire: 1794046564,
+      roles: [],
+      id: 1,
+      lang: 'fr',
+      ui_preferences: { 'onboarding.done': { v: true, t: '2026-12-10T12:00:00.000+00:00' } },
+    };
+
+    expect(loginResponse.safeParse(answer).success).toBe(true);
+    expect(loginResponse.safeParse({ ...answer, ui_preferences: { a: { v: 1 } } }).success).toBe(false);
   });
 });

@@ -10,9 +10,13 @@
       <fa-icon icon="chevron-left" />
     </component>
     <template v-if="total !== null">
-      {{ firstDocumentPosition }}-{{ lastDocumentPosition }}
-      <span v-translate translate-context="1-30 of 200 results">of</span>
-      {{ total }}
+      {{
+        $gettext('%{first}-%{last} of %{total}', '1-30 of 200 results', {
+          first: firstDocumentPosition,
+          last: lastDocumentPosition,
+          total,
+        })
+      }}
     </template>
     <component
       :is="nextPageQuery ? 'router-link' : 'span'"

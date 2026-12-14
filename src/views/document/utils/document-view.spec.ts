@@ -17,6 +17,9 @@ vi.mock('@/js/apis/c2c', () => ({
 }));
 vi.mock('@/js/config', () => ({ default: { urls: { media: 'https://media.example.org' } } }));
 vi.mock('@/js/cooker', () => ({ default: { cook: api.cook } }));
+// DOMPurify, loaded apart (sanitizer.ts): the specs say when
+const sanitizer = vi.hoisted(() => ({ loaded: Promise.resolve() as Promise<unknown> }));
+vi.mock('@/js/sanitizer', () => ({ loadSanitizer: () => sanitizer.loaded }));
 
 const response = (data: unknown) => new ApiData(Promise.resolve({ data } as never));
 
@@ -112,6 +115,27 @@ describe('useDocumentView', () => {
     expect(path).toBe('/routes/12/fr/mont-blanc');
     expect(query).toEqual({ overlays: 'outing,route', pin: 'top' });
     expect(hash).toBe('#description');
+  });
+
+  // the anchor of the hash is in a text of the document, which Markdown.vue shows once DOMPurify is loaded
+  it('scrolls to the anchor of the hash once the texts are shown', async () => {
+    let load!: () => void;
+    sanitizer.loaded = new Promise<void>((resolve) => (load = resolve));
+    // the text, shown as Markdown.vue does: once DOMPurify is there
+    const anchor = window.document.createElement('h2');
+    anchor.id = 'intro';
+    void sanitizer.loaded.then(() => window.document.body.append(anchor));
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+
+    await mountAt('/routes/12/fr#intro');
+    expect(scrollTo).not.toHaveBeenCalled();
+
+    load();
+    await flushPromises();
+    expect(scrollTo).toHaveBeenCalledOnce();
+    expect(scrollTo).not.toHaveBeenCalledWith(0, 0);
+    anchor.remove();
+    sanitizer.loaded = Promise.resolve();
   });
 
   it('asks the document in the language of the interface when the url has none', async () => {

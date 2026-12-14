@@ -4,8 +4,9 @@ import routeCooked from './fixtures/route-cooked.json';
 
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
+import { httpResponse } from '@/js/apis/http-test-utils';
 
-const answer = (data: unknown) => vi.spyOn(c2c.axios, 'get').mockResolvedValue({ data, status: 200 });
+const answer = (data: unknown) => vi.spyOn(c2c.http, 'get').mockResolvedValue(httpResponse({ data, status: 200 }));
 const routes = c2c.route as DocumentService;
 
 describe('DocumentService', () => {

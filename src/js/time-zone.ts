@@ -2,6 +2,7 @@
  * The times of a document in the time zone of its place: the times of a track abroad, read where they were recorded
  * (an outing in Canada at 09:00, not 15:00 for a reader in France).
  */
+import { lineCoordinates } from '@/js/geo/geometry';
 import { toLonLat } from '@/js/geo/projection';
 
 /**
@@ -119,9 +120,7 @@ export function dayAfter(date: string, seconds: number, timeZone: string | null 
 export function trackTimeZone(geomDetail: string | null | undefined): Promise<string | null> {
   let start: unknown;
   try {
-    const { type, coordinates } = JSON.parse(geomDetail ?? '') as { type: string; coordinates: unknown[] };
-    start =
-      type === 'LineString' ? coordinates[0] : type === 'MultiLineString' ? (coordinates[0] as unknown[])?.[0] : null;
+    start = lineCoordinates(JSON.parse(geomDetail ?? '') as { type: string })[0]?.[0];
   } catch {
     return Promise.resolve(null);
   }

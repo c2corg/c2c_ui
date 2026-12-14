@@ -13,6 +13,7 @@ import {
 } from 'vue';
 import { onBeforeRouteLeave } from 'vue-router';
 
+import { markDemElevation } from '@/js/geo/elevation';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { clearAutosave, pruneAutosaves, readAutosave, writeAutosave } from '@/pwa/edit-autosave';
 
@@ -158,6 +159,8 @@ export function useEditAutosave(document: ComputedRef<C2cDocument | null | undef
       return;
     }
     applyCopy(doc, current.copy);
+    // a copy of an earlier visit: its track is not the one corrected with the terrain model in this one, if any
+    markDemElevation(doc, false);
     offer.value = null;
   }
 

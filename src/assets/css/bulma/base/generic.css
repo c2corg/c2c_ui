@@ -59,7 +59,7 @@ body {
 }
 
 a {
-  color: var(--c2c-link);
+  color: var(--c2c-link-text);
   cursor: pointer;
   text-decoration: none;
 

@@ -1,7 +1,7 @@
-import type { AxiosAdapter } from 'axios';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CamptocampApi } from '@/js/apis/c2c';
+import { fetchAnswer } from '@/js/apis/http-test-utils';
 
 const ANSWER = {
   token: 'token',
@@ -18,10 +18,13 @@ const ANSWER = {
 async function loginPayload(): Promise<Record<string, unknown>> {
   const c2c = new CamptocampApi();
   let sent: unknown;
-  c2c.axios.defaults.adapter = ((config) => {
-    sent = config.data;
-    return Promise.resolve({ data: ANSWER, status: 200, statusText: 'OK', headers: {}, config });
-  }) as AxiosAdapter;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((_url: string, init?: RequestInit) => {
+      sent = init?.body;
+      return Promise.resolve(fetchAnswer(ANSWER));
+    })
+  );
   await c2c.userProfile.login('user', 'password', true);
   return JSON.parse(String(sent)) as Record<string, unknown>;
 }

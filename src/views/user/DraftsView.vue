@@ -27,7 +27,7 @@
       <!-- signed out: the drafts stay their author's, who must sign in to see them -->
       <div v-if="!$user.isLogged" class="box">
         <p v-if="queue.onDevice">
-          {{ $gettext('Outing drafts on this device:') }} {{ queue.onDevice }}.
+          {{ $ngettext('%{n} outing draft on this device.', '%{n} outing drafts on this device.', queue.onDevice) }}
           {{ $gettext('Sign in to see yours.') }}
         </p>
         <p v-else>{{ $gettext('Sign in to see your drafts.') }}</p>

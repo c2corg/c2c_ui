@@ -1,4 +1,3 @@
-import { AxiosError, AxiosHeaders } from 'axios';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -6,6 +5,8 @@ import { useForumNotificationsStore } from './forum-notifications';
 import { isForumModerator } from './forum-role';
 
 import forum from '@/js/apis/forum';
+import { HttpError } from '@/js/apis/http';
+import { httpResponse } from '@/js/apis/http-test-utils';
 
 vi.mock('@/js/apis/forum', () => ({ default: { getCurrentUser: vi.fn(), pollMessageBus: vi.fn() } }));
 
@@ -21,16 +22,10 @@ const forumUser = (unread: number, unreadHighPriority: number, username = 'alice
 });
 
 const notFound = () =>
-  new AxiosError('Not Found', 'ERR_BAD_REQUEST', undefined, undefined, {
-    status: 404,
-    statusText: 'Not Found',
-    data: '',
-    headers: {},
-    config: { headers: new AxiosHeaders() },
-  });
+  new HttpError('Request failed with status code 404', 'ERR_BAD_REQUEST', {}, httpResponse({ data: '', status: 404 }));
 
 // what the browser gives when the forum's answer lacks Access-Control-Allow-Credentials
-const corsRejected = () => new AxiosError('Network Error', 'ERR_NETWORK');
+const corsRejected = () => new HttpError('Network Error', 'ERR_NETWORK', {});
 
 const message = (id: number, unread: number, unreadHighPriority: number) => ({
   channel: '/notification/7',
@@ -48,7 +43,7 @@ const holdLongPolls = () =>
           resolve([]);
           return;
         }
-        signal?.addEventListener('abort', () => reject(new AxiosError('canceled', 'ERR_CANCELED')));
+        signal?.addEventListener('abort', () => reject(new HttpError('canceled', 'ERR_CANCELED', {})));
         openLongPolls.push({ resolve: resolve as (messages: unknown[]) => void, reject });
       })
   );
@@ -152,7 +147,7 @@ describe('forum notifications store', () => {
 
   it('falls back to polling after three MessageBus failures in a row', async () => {
     getCurrentUser.mockResolvedValue(forumUser(3, 1));
-    pollMessageBus.mockResolvedValueOnce([]).mockRejectedValue(new AxiosError('Bad Gateway', 'ERR_BAD_RESPONSE'));
+    pollMessageBus.mockResolvedValueOnce([]).mockRejectedValue(new HttpError('Bad Gateway', 'ERR_BAD_RESPONSE', {}));
     const store = useForumNotificationsStore();
 
     await store.start('alice_forum');

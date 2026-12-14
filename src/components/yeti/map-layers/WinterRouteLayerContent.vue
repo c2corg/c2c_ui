@@ -29,8 +29,7 @@
         <span v-translate>Winter routes</span>
       </template>
       <span>
-        <strong>{{ winterRoutes.length }}</strong>
-        <span v-translate>route(s) added to your outing</span>
+        {{ $ngettext('%{n} route added to your outing', '%{n} routes added to your outing', winterRoutes.length) }}
       </span>
     </toast>
   </div>
@@ -55,7 +54,7 @@ const winterRoutes = computed(() => {
   return (Yetix.winterRoutes as Feature[]).map((winterRoute) => {
     let start = winterRoute.get('start');
     let stop = winterRoute.get('stop');
-    let routeTitle = `${$gettext('From')} ${start} ${$gettext('to')} ${stop}`;
+    let routeTitle = $gettext('From %{start} to %{end}', { start, end: stop });
 
     // swiss route dont have start/stop, but name (based on lang)
     if (!start || !stop) {

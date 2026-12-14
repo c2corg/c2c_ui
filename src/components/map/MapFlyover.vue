@@ -1,5 +1,5 @@
 <template>
-  <div class="map-flyover" @click.stop>
+  <div class="map-flyover" :data-prefetch="prefetchState ?? undefined" @click.stop>
     <div class="ol-control map-flyover-close">
       <button
         type="button"
@@ -97,6 +97,7 @@ import {
   type FlyoverTrack,
   followStep,
   type FollowState,
+  headingAt,
   playedLines,
   playedSplit,
   prepareFlyover,
@@ -167,8 +168,15 @@ const follow: FollowState = { bearing: 0, cameraAlt: 0 };
 // the end of the body of the played line drawn, and its flights (the same array until it moves: playedSplit)
 let drawnBody = -1;
 let flightBody: Position[][] = [];
-// a move of the camera to the track (intro, recenter, replay): from where the camera was, over `duration` ms
-let transition: { from: CameraOptions; start: number | null; duration: number; then?: () => void } | null = null;
+// a move of the camera from where it was, over `duration` ms: to the track (intro, recenter, replay), or to the camera
+// `to` (the end: the whole track), drawn by tick as the rest of the flyover, so that nothing else stops it halfway
+let transition: {
+  from: CameraOptions;
+  to?: CameraOptions;
+  start: number | null;
+  duration: number;
+  then?: () => void;
+} | null = null;
 // something changed while paused (a seek): drawn at the next frame
 let dirty = false;
 
@@ -267,7 +275,7 @@ function tick(now: number) {
   if (transition) {
     transition.start ??= now;
     const t = transition.duration > 0 ? Math.min(1, (now - transition.start) / transition.duration) : 1;
-    map.jumpTo(blend(transition.from, followCamera(d, dt, true), ease(t)));
+    map.jumpTo(blend(transition.from, transition.to ?? followCamera(d, dt, true), ease(t)));
     if (t >= 1) {
       const then = transition.then;
       transition = null;
@@ -277,7 +285,8 @@ function tick(now: number) {
     map.jumpTo(followCamera(d, dt, snap));
   }
   prefetchAhead(d);
-  if (playing.value && progress.value >= 1) end();
+  // played to the end, or a seek to the end
+  if (progress.value >= 1 && !ended.value) end();
 }
 
 // to the track, from where the camera is
@@ -332,11 +341,16 @@ function recenter() {
   moveToTrack(settings.recenter);
 }
 
-// the camera of the end: the whole track, seen from the bearing of the camera
-function outroCamera(bearing: number): CameraOptions | null {
+// the camera of the end: the whole track, seen as from its start (the bearing of the camera at the start of the play)
+function outroCamera(): CameraOptions | null {
   if (!map || !track) return null;
   const [west, south, east, north] = track.bounds;
-  const camera = map.cameraForBounds([west, south, east, north], { padding: 80, bearing });
+  const bearing = ((headingAt(track, 0) % 360) + 360) % 360;
+  const camera = map.cameraForBounds([west, south, east, north], {
+    padding: 80,
+    bearing,
+    pitch: settings.outroPitch,
+  });
   if (!camera) return null;
   let min = Infinity;
   let max = -Infinity;
@@ -347,13 +361,17 @@ function outroCamera(bearing: number): CameraOptions | null {
   return { ...camera, pitch: settings.outroPitch, elevation: (min + max) / 2 };
 }
 
+const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+
 // the end: out to the whole track
 function end() {
   playing.value = false;
   ended.value = true;
   if (!map || !track || !following.value) return;
-  const camera = outroCamera(map.getBearing());
-  if (camera) map.easeTo({ ...camera, duration: settings.outro });
+  const camera = outroCamera();
+  // at once with reduced motion, as an easeTo would
+  const duration = reducedMotion?.matches ? 0 : settings.outro;
+  if (camera) transition = { from: currentCamera(), to: camera, start: null, duration };
 }
 
 // a move of the user: the camera stops following, the track goes on
@@ -411,6 +429,9 @@ function addLayers(created: MapLibreMap) {
 // most `wait` ms after the flyover opened), then those of the next ones as it plays, the cameras one every `every` s
 const PREFETCH = { start: 6, ahead: 15, every: 1, wait: 3000 };
 let prefetcher: TilePrefetcher | null = null;
+// whether the tiles ahead are fetched ('on'), or the map does not tell them ('off'): read by the browser tests
+// (e2e/map-3d.spec.ts), as nothing else shows it
+const prefetchState = ref<'on' | 'off' | null>(null);
 let tileSources: PrefetchSource[] = [];
 // the cameras of the track by distance, how many of them have their tiles asked, and up to where to ask them
 let plan: { at: number; camera: CameraOptions }[] = [];
@@ -426,7 +447,7 @@ function planCameras() {
     at,
     camera: cameraOptions(camera),
   }));
-  const outro = outroCamera(plan.at(-1)?.camera.bearing ?? 0);
+  const outro = outroCamera();
   if (outro) plan.push({ at: track!.length, camera: outro });
   planned = 0;
 }
@@ -458,6 +479,7 @@ function scheduleIdle() {
     if (!prefetcher || !map || !track) return;
     if (!queueTiles(prefetchHorizon, deadline ? Math.max(deadline.timeRemaining() - 1, 1) : 4)) {
       stopPrefetch();
+      prefetchState.value = 'off';
       return;
     }
     if (planned < plan.length && plan[planned].at <= prefetchHorizon) scheduleIdle();
@@ -492,10 +514,16 @@ function startPrefetch() {
     planCameras();
     const start = distanceIn(PREFETCH.start);
     prefetcher.window(0, start, start);
-    if (!queueTiles(start)) stopPrefetch();
+    if (!queueTiles(start)) {
+      stopPrefetch();
+      prefetchState.value = 'off';
+      return;
+    }
+    prefetchState.value = 'on';
   } catch {
-    // a MapLibre whose transform is not as expected: the tiles load as the camera gets there
+    // a MapLibre whose camera is not as expected: the tiles load as the camera gets there
     stopPrefetch();
+    prefetchState.value = 'off';
   }
 }
 

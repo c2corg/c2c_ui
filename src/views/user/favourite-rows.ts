@@ -7,18 +7,21 @@ export interface FavouriteRow {
   entry: SavedEntry | null;
 }
 
-export type CopyState = 'fresh' | 'old' | 'incomplete';
+export type CopyState = 'fresh' | 'old' | 'very-old' | 'incomplete';
 
-// the state of an offline copy, as the colour of its badge and tags: colour for old and incomplete only
-export function copyStateOf(entry: SavedEntry | null): CopyState | null {
-  if (!isOfflineEntry(entry)) {
+// the state of an offline copy, as the colour of its badge and tags: colour for old and incomplete only. None while it
+// is downloaded: the copy it replaces says incomplete from the start of the download
+export function copyStateOf(entry: SavedEntry | null, downloading = false): CopyState | null {
+  if (!isOfflineEntry(entry) || downloading) {
     return null;
   }
-  // a download stopped halfway (the tab closed) counts as incomplete, but not one in progress (see the caller)
+  // a download stopped halfway (the tab closed) counts as incomplete
   if (entry.assets?.done === false || !isDownloadComplete(entry)) {
     return 'incomplete';
   }
-  return attentionOf(entry) ? 'old' : 'fresh';
+  // yellow from 7 days, light red from 30 (offline-store.ts freshnessOf)
+  const attention = attentionOf(entry);
+  return attention === 'expired' ? 'very-old' : attention ? 'old' : 'fresh';
 }
 
 export const rowsOf = (favourites: Favourite[], find: (type: string, id: number) => SavedEntry | undefined) =>
@@ -79,3 +82,7 @@ export const formatSize = (bytes: number, lang?: string | null) =>
     unit: 'megabyte',
     maximumFractionDigits: bytes < 1e7 ? 1 : 0,
   }).format(Math.max(bytes, 1e5) / 1e6);
+
+// a share from 0 to 100, as the language writes it: "42 %" in French, "42%" in English
+export const formatPercent = (percent: number, lang?: string | null) =>
+  new Intl.NumberFormat(lang ?? undefined, { style: 'percent' }).format(percent / 100);

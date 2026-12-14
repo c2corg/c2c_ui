@@ -12,7 +12,10 @@ const create = vi.hoisted(() => vi.fn());
 vi.mock('@/js/apis/c2c', () => ({ default: { outing: { create } } }));
 const user = vi.hoisted(() => ({ isLogged: true, id: 42 as number | null }));
 vi.mock('@/stores/user', () => ({ useUserStore: () => user }));
-vi.mock('@/stores/language', () => ({ useLanguageStore: () => ({ gettext: (text: string) => text }) }));
+vi.mock('@/stores/language', async () => {
+  const { fakeGettext, fakeNgettext } = await import('@/js/gettext-test-utils');
+  return { useLanguageStore: () => ({ gettext: fakeGettext, ngettext: fakeNgettext }) };
+});
 vi.mock('@/stores/offline', () => ({ useOfflineStore: () => ({ online: true }) }));
 vi.mock('@/js/toast', () => ({ notify: vi.fn() }));
 

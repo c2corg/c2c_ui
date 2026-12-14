@@ -641,6 +641,8 @@
             "gite",
             "hut",
             "local_product",
+            "paragliding_landing",
+            "paragliding_takeoff",
             "weather_station",
             "webcam"
           ]

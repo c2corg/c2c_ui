@@ -18,7 +18,7 @@ const state = vi.hoisted(() => ({
     saveOffline: ReturnType<typeof vi.fn<(...args: unknown[]) => Promise<void>>>;
     removeOfflineCopy: ReturnType<typeof vi.fn<(...args: unknown[]) => Promise<void>>>;
   },
-  offline: null as unknown as { entries: Partial<SavedEntry>[]; downloading: boolean },
+  offline: null as unknown as { entries: Partial<SavedEntry>[]; downloading: boolean; percent: number | null },
 }));
 
 vi.mock('@/stores/favourites', () => ({
@@ -44,6 +44,7 @@ vi.mock('@/stores/offline', () => ({
   useOfflineStore: () => ({
     find: (type: string, id: number) => state.offline.entries.find((entry) => entry.type === type && entry.id === id),
     isDownloading: () => state.offline.downloading,
+    progressOf: () => state.offline.percent,
   }),
 }));
 
@@ -65,7 +66,13 @@ function mountButton() {
     attachTo: document.body,
     global: {
       stubs: { FaIcon: { props: ['icon'], template: '<i :data-icon="icon" />' } },
-      config: { globalProperties: { $gettext: (s: string) => s } as never },
+      config: {
+        globalProperties: {
+          $gettext: (text: string, values: Record<string, string> = {}) =>
+            text.replace(/%\{(\w+)\}/g, (_, name: string) => values[name]),
+          $language: { current: 'en' },
+        } as never,
+      },
     },
   });
 }
@@ -88,7 +95,7 @@ describe('FavouriteButton', () => {
       saveOffline: vi.fn(async () => {}),
       removeOfflineCopy: vi.fn(async () => {}),
     });
-    state.offline = reactive({ entries: [], downloading: false });
+    state.offline = reactive({ entries: [], downloading: false, percent: null });
   });
 
   it('adds a favourite, and offers to save it offline', async () => {
@@ -155,13 +162,31 @@ describe('FavouriteButton', () => {
     await flushPromises();
     expect(badge(wrapper).classes()).toContain('is-old');
 
+    state.offline.entries[0] = offlineCopy(40 * DAY);
+    await flushPromises();
+    expect(badge(wrapper).classes()).toContain('is-very-old');
+
     state.offline.entries[0] = offlineCopy(DAY, { done: true, failed: 2 });
     await flushPromises();
     expect(badge(wrapper).classes()).toContain('is-incomplete');
 
+    // a spinner of 8 dots, one more solid each eighth of the files downloaded
+    const solidDots = () =>
+      badge(wrapper)
+        .findAll('circle')
+        .filter((dot) => dot.attributes('opacity') === '1').length;
     state.offline.downloading = true;
     await flushPromises();
     expect(badge(wrapper).classes()).toContain('is-busy');
+    expect(badge(wrapper).findAll('circle')).toHaveLength(8);
+    expect(solidDots()).toBe(1);
+    state.offline.percent = 40;
+    await flushPromises();
+    expect(solidDots()).toBe(4);
+    expect(button(wrapper).attributes('title')).toBe('Saving offline… 40%');
+    state.offline.percent = 100;
+    await flushPromises();
+    expect(solidDots()).toBe(8);
     // nothing while it downloads
     await button(wrapper).trigger('click');
     expect(state.favourites.remove).not.toHaveBeenCalled();

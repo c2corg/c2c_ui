@@ -5,8 +5,14 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 
 import Navigation from './Navigation.vue';
 
+import type { BackendHealth } from '@/js/backend-health';
+import config from '@/js/config';
+
 const forumNotifications = reactive({ unread: 0, unreadHighPriority: 0, start: vi.fn(), stop: vi.fn() });
 vi.mock('@/stores/forum-notifications', () => ({ useForumNotificationsStore: () => forumNotifications }));
+
+const getBackendHealth = vi.fn<(api: string) => Promise<BackendHealth>>();
+vi.mock('@/js/backend-health', () => ({ getBackendHealth: (api: string) => getBackendHealth(api) }));
 
 beforeEach(() => {
   Object.assign(forumNotifications, { unread: 0, unreadHighPriority: 0 });
@@ -14,7 +20,7 @@ beforeEach(() => {
 });
 
 // an edit page: auth required, its leave guard asks to confirm
-const mountNavigation = async (leave = true) => {
+const mountNavigation = async (leave = true, attachTo?: Element) => {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -32,6 +38,7 @@ const mountNavigation = async (leave = true) => {
 
   const user = { isLogged: true, id: 1, forumUsername: 'alice', signout: vi.fn() };
   const wrapper = mount(Navigation, {
+    attachTo,
     global: {
       plugins: [router],
       directives: { translate: {} },
@@ -132,5 +139,53 @@ describe('Navigation', () => {
 
     expect(wrapper.findAll('.forum-badge.is-on-avatar').map((badge) => badge.text())).toEqual(['3']);
     expect(wrapper.findAll('a.forum-link').map((link) => link.text())).toEqual(['Forum notifications 3']);
+  });
+
+  describe('backend drop-down', () => {
+    const backends = () => Object.values(config.urlsConfigurations);
+    const versions = (wrapper: Awaited<ReturnType<typeof mountNavigation>>['wrapper']) =>
+      wrapper
+        .findAll('.backend-menu .backend-version')
+        .map((version) => [version.text(), version.attributes('title') ?? null, version.classes('has-text-danger')]);
+
+    it('shows the version of each backend, or its error in red', async () => {
+      const [first, second, ...others] = backends();
+      getBackendHealth.mockImplementation(async (api) => {
+        if (api === first.api) {
+          return { label: 'v6.2.0-12-g96def4e', commitDate: '2026-11-20T10:00:00Z' };
+        }
+        if (api === second.api) {
+          return { error: 429 };
+        }
+        return { error: 'unreachable' };
+      });
+      const { wrapper } = await mountNavigation();
+
+      await wrapper.find('.backend-menu').trigger('mouseenter');
+      await flushPromises();
+
+      expect(versions(wrapper)).toEqual([
+        ['v6.2.0-12-g96def4e', '2026-11-20T10:00:00Z', false],
+        ['HTTP 429', null, true],
+        ...others.map(() => ['unreachable', null, true]),
+      ]);
+    });
+
+    it('fetches the versions when the keyboard focuses the trigger', async () => {
+      getBackendHealth.mockResolvedValue({ label: '96def4e' });
+      // focus needs an element in the document
+      const { wrapper } = await mountNavigation(true, document.body.appendChild(document.createElement('div')));
+      await flushPromises();
+      expect(getBackendHealth).not.toHaveBeenCalled();
+
+      const trigger = wrapper.find('.backend-menu .dropdown-trigger');
+      expect(trigger.attributes('tabindex')).toBe('0');
+      (trigger.element as HTMLElement).focus();
+      await flushPromises();
+
+      expect(getBackendHealth.mock.calls.map(([api]) => api)).toEqual(backends().map(({ api }) => api));
+      expect(versions(wrapper).every(([text]) => text === '96def4e')).toBe(true);
+      wrapper.unmount();
+    });
   });
 });

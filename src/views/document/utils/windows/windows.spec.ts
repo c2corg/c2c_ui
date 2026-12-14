@@ -9,6 +9,7 @@ import RevertVersionWindow from './RevertVersionWindow.vue';
 import TranslateWindow from './TranslateWindow.vue';
 
 import { ApiData } from '@/js/apis/BaseApi';
+import { fakeGettext, fakeNgettext } from '@/js/gettext-test-utils';
 
 const api = vi.hoisted(() => ({
   deleteDocument: vi.fn(),
@@ -58,7 +59,8 @@ const mountWindow = (component: object, props: object, isModerator = true) =>
       stubs: { ModalConfirmation: ModalStub, ModalWindow: ModalStub, EditLink: true },
       config: {
         globalProperties: {
-          $gettext: (s: string) => s,
+          $gettext: fakeGettext,
+          $ngettext: fakeNgettext,
           $filters: { uppercaseFirstLetter: (s: string) => s },
           $documentUtils: { getDocumentType: (type: string) => ({ r: 'route' })[type] },
           $user: { isModerator },
@@ -98,6 +100,23 @@ describe('document windows', () => {
     expect(router.currentRoute.value.name).toBe('routes');
   });
 
+  it('stays on the page, and tells the id deleted even when the document shown changed meanwhile', async () => {
+    let answer: (value: unknown) => void = () => {};
+    api.deleteDocument.mockReturnValue(new ApiData(new Promise((resolve) => (answer = resolve)) as never));
+    const wrapper = mountWindow(DeleteDocumentWindow, { stayOnPage: true });
+
+    await confirm(wrapper);
+    await wrapper.setProps({ document: { ...montBlanc, document_id: 13 } } as never);
+    answer({ data: {} });
+    await flushPromises();
+
+    expect(api.deleteDocument).toHaveBeenCalledWith(12);
+    expect(wrapper.emitted('deleted')).toEqual([[12]]);
+    // the window of the other document stays open, and no list
+    expect(modal.hide).not.toHaveBeenCalled();
+    expect(router.currentRoute.value.name).toBe('route-version');
+  });
+
   it('tells which images are deleted with the document, and which ones are left orphan', async () => {
     api.getImagesOfDeletion.mockReturnValue(
       new ApiData(
@@ -113,8 +132,8 @@ describe('document windows', () => {
 
     expect(api.getImagesOfDeletion).toHaveBeenCalledWith(12);
     const text = wrapper.text().replace(/\s+/g, ' ');
-    expect(text).toContain('Personal images of its author also deleted: 3');
-    expect(text).toContain('Images kept, linked to no document any more: 3 (2 collaborative, 1 personal)');
+    expect(text).toContain('3 personal images of its author also deleted');
+    expect(text).toContain('3 images kept, linked to no document any more (2 collaborative, 1 personal)');
   });
 
   it('lists the texts of other documents that show or link to it', async () => {

@@ -4,7 +4,7 @@
       {{ outing.date_end }}
       &hairsp;&bull;&hairsp;
     </span>
-    <document-title :document="outing" />
+    <document-title :document="outing" class="visited-title" />
     <span class="has-text-normal">
       <activities :activities="outing.activities" class="is-size-4 has-text-secondary icon-activities" />
       &hairsp;&bull;&hairsp;

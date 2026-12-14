@@ -69,12 +69,19 @@ export type C2cDocument = {
   title_prefix?: string | null;
   // the drawing properties of the features of other services (public transports, start points), on the map
   properties?: FeatureProperties;
+  // a document of another site, an outing of a partner site (GET /partner-outings, partner-outings-service.ts): the
+  // site ('skitour'...; absent or 'c2c' for camptocamp.org), and its id there ('<source>:<id on the source>') since it
+  // has no document_id. Its page is `url`
+  source?: string;
+  id?: string;
   // listings give has_geom_detail instead of geom_detail
   geometry?: {
     geom?: string | null;
     geom_detail?: string | null;
     has_geom_detail?: boolean;
     version?: number;
+    // how precise the point of a partner outing is ('summit', 'area_centroid'...: partner-sources.ts)
+    quality?: string;
   } | null;
   // ?cook=<lang>: the locale in that language, its markdown as HTML
   cooked?: Locale;
@@ -106,6 +113,12 @@ type AnyOf<U> = {
 export type CookedDocument = C2cDocument & { cooked: Locale };
 
 export type DocumentUtils = ReturnType<typeof createDocumentUtils>;
+
+/** The route of a document's page, in the language of the current page */
+export const documentLocation = (document: Pick<C2cDocument, 'type' | 'document_id'>) => ({
+  name: constants.letterToDocumentType[document.type ?? ''],
+  params: { id: document.document_id },
+});
 
 declare module 'vue' {
   interface ComponentCustomProperties {

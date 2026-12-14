@@ -1,6 +1,8 @@
 // Whether the user can associate a document to another, or remove their association, in the edit forms
 import { getCurrentInstance } from 'vue';
 
+import { deletion } from './editable';
+
 type Document = {
   document_id?: number;
   type?: string;
@@ -150,6 +152,20 @@ export function canRemove(parent: Document, child: Document, user: User): boolea
   return false;
 }
 
+/**
+ * What the user may do with an image instead of removing it from its last document (removalBlock
+ * 'last_document_of_image'): delete it (a moderator, or its author during the deletion period), or leave it orphan (a
+ * moderator only: v6_api allow_orphan). `image`: the image read whole (its type and creator), when known.
+ */
+export function lastImageLinkOptions(
+  image: Parameters<typeof deletion>[0] | null | undefined,
+  user: User
+): { canDelete: boolean; canOrphan: boolean } {
+  // without its type, isEditable throws: not deleted from here, the API decides on the image page
+  const state = image?.image_type ? deletion(image, 'image', user, true) : null;
+  return { canDelete: !!state && !state.blocked, canOrphan: user.isModerator };
+}
+
 // for the current user ($user, read when called)
 export function useAssociationRights() {
   const globals = getCurrentInstance()!.appContext.config.globalProperties;
@@ -159,5 +175,7 @@ export function useAssociationRights() {
       canAdd(parent, child, globals.$user, forbiddenChildren),
     canRemove: (parent: Document, child: Document) => canRemove(parent, child, globals.$user),
     removalBlock,
+    lastImageLinkOptions: (image: Parameters<typeof deletion>[0] | null | undefined) =>
+      lastImageLinkOptions(image, globals.$user),
   };
 }

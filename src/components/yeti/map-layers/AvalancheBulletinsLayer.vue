@@ -521,7 +521,7 @@ function loadAndUpdateAvalancheBulletins() {
   if (!bulletinsLoaded.value) {
     Yetix.setBulletinsLoaded(true);
     // so load them
-    Yetix.fetchBulletins().then(onBulletinsResult);
+    Yetix.fetchBulletins<{ zones: Zone[] }>().then(onBulletinsResult);
   }
   // show mountains layer group if needed
   mountainsLayerGroup.setVisible(showAvalancheBulletins.value);
@@ -789,7 +789,8 @@ defineExpose({ getLayer, onMapClick, onMapLooseClick, onMapPointerMove, onMapLoo
 .bulletins-overlay {
   width: 300px;
   max-width: 100%;
-  background: var(--c2c-white);
+  background: var(--app-surface);
+  color: var(--c2c-text);
   border-radius: 4px;
   box-shadow:
     0 0 3px rgba(4%, 4%, 4%, 0.5),

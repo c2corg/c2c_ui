@@ -126,10 +126,8 @@ describe('slider labels', () => {
   });
 
   it('names the map opacity handle after the layer', async () => {
-    const props = { title: 'IGN slopes', image: 'ignslopes.jpg', configurable: true, opacity: 0.7 };
-    const layer = { get: (key: keyof typeof props) => props[key], set: () => {} };
     const wrapper = mount(LayerButton, {
-      props: { layer, selected: true },
+      props: { layer: { title: 'IGN slopes', image: 'ignslopes.jpg' }, opacity: 0.7, selected: true },
       global: { mocks, stubs: { InputSlider, FaIcon: true } },
       attachTo: document.body,
     });

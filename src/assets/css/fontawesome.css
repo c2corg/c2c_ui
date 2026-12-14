@@ -1,4 +1,129 @@
 /*
+ * The classes of the icons (src/js/icons.ts): the rules of Font Awesome 7's CSS (@fortawesome/fontawesome-svg-core,
+ * styles.css) for the features the site uses, which its library injected in the page
+ */
+.svg-inline--fa {
+  box-sizing: content-box;
+  display: var(--fa-display, inline-block);
+  height: 1em;
+  overflow: visible;
+  vertical-align: -0.125em;
+  width: var(--fa-width, 1.25em);
+}
+
+.svg-inline--fa.fa-lg {
+  vertical-align: -0.2em;
+}
+
+.svg-inline--fa.fa-xl {
+  vertical-align: -0.25em;
+}
+
+.svg-inline--fa.fa-2xl {
+  vertical-align: -0.3125em;
+}
+
+.svg-inline--fa.fa-inverse {
+  fill: var(--fa-inverse, #fff);
+}
+
+/* icons stacked on each other */
+.fa-layers {
+  display: inline-block;
+  height: 1em;
+  position: relative;
+  text-align: center;
+  vertical-align: -0.125em;
+  width: var(--fa-width, 1.25em);
+}
+
+.fa-layers .svg-inline--fa {
+  inset: 0;
+  margin: auto;
+  position: absolute;
+  transform-origin: center center;
+}
+
+/* sizes */
+.fa-lg {
+  font-size: calc(20 / 16 * 1em);
+  line-height: calc(1 / 20 * 1em);
+  vertical-align: calc((6 / 20 - 0.375) * 1em);
+}
+
+.fa-xl {
+  font-size: calc(24 / 16 * 1em);
+  line-height: calc(1 / 24 * 1em);
+  vertical-align: calc((6 / 24 - 0.375) * 1em);
+}
+
+.fa-2xl {
+  font-size: calc(32 / 16 * 1em);
+  line-height: calc(1 / 32 * 1em);
+  vertical-align: calc((6 / 32 - 0.375) * 1em);
+}
+
+.fa-2x {
+  font-size: 2em;
+}
+
+.fa-3x {
+  font-size: 3em;
+}
+
+.fa-fw {
+  --fa-width: 1.25em;
+}
+
+.fa-inverse {
+  color: var(--fa-inverse, #fff);
+}
+
+/* rotation, flip */
+.fa-rotate-180 {
+  transform: rotate(180deg);
+}
+
+.fa-flip-horizontal {
+  transform: scale(-1, 1);
+}
+
+.fa-flip-vertical {
+  transform: scale(1, -1);
+}
+
+.fa-flip-horizontal.fa-flip-vertical {
+  transform: scale(-1, -1);
+}
+
+/* spin */
+.fa-spin {
+  animation-name: fa-spin;
+  animation-delay: var(--fa-animation-delay, 0s);
+  animation-direction: var(--fa-animation-direction, normal);
+  animation-duration: var(--fa-animation-duration, 2s);
+  animation-iteration-count: var(--fa-animation-iteration-count, infinite);
+  animation-timing-function: var(--fa-animation-timing, linear);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fa-spin {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@keyframes fa-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+/*
  * Font Awesome 7 gives every icon a fixed width: keep the width of each icon, as in Font Awesome 6, except for icons
  * asking for fixed-width (fa-fw)
  */

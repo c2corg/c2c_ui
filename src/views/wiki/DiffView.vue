@@ -1,5 +1,5 @@
 <template>
-  <div class="section content">
+  <div class="section content diff-view">
     <html-header :title="$gettext('Differences between versions')" />
     <masked-document-version-info
       v-if="containsMaskedVersion"
@@ -345,13 +345,27 @@ watch(() => route.fullPath, loadVersions, { immediate: true });
   line-height: 1.3;
 }
 
+/* the colors of the diff, redefined by the dark theme below */
+.diff-view {
+  --diff-background: var(--c2c-grey-lightest);
+  --diff-ellipsed-background: white;
+  --diff-row-border: lightgrey;
+  --diff-del-row-background: #ffeeee;
+  --diff-del-row-border: red;
+  --diff-ins-row-background: #eefff4;
+  --diff-ins-row-border: green;
+  --diff-fake-row-background: #f2f2f2;
+  --diff-del-text-background: pink;
+  --diff-ins-text-background: lightgreen;
+}
+
 .splitted-diff {
   overflow: hidden;
   overflow-x: scroll;
-  background: var(--c2c-grey-lightest);
+  background: var(--diff-background);
 
   .block-ellipsed {
-    background: white;
+    background: var(--diff-ellipsed-background);
     user-select: none;
   }
 
@@ -362,32 +376,32 @@ watch(() => route.fullPath, loadVersions, { immediate: true });
     line-height: 1.3;
     padding: 0 0.5rem;
     height: 18px;
-    border-left: 5px solid lightgrey;
+    border-left: 5px solid var(--diff-row-border);
   }
 
   .row-del {
-    background: #ffeeee !important;
-    border-left-color: red;
+    background: var(--diff-del-row-background) !important;
+    border-left-color: var(--diff-del-row-border);
   }
 
   .row-ins {
-    background: #eefff4 !important;
-    border-left-color: green;
+    background: var(--diff-ins-row-background) !important;
+    border-left-color: var(--diff-ins-row-border);
   }
 
   .row-fake {
-    background: #f2f2f2 !important;
-    border-left-color: var(--c2c-grey-lightest);
+    background: var(--diff-fake-row-background) !important;
+    border-left-color: var(--diff-background);
   }
 }
 
 ins {
-  background: lightgreen !important;
+  background: var(--diff-ins-text-background) !important;
   text-decoration: none;
 }
 
 del {
-  background: pink !important;
+  background: var(--diff-del-text-background) !important;
   text-decoration: none;
 }
 
@@ -398,5 +412,21 @@ h2 {
 
 .map-container {
   height: 400px;
+}
+</style>
+
+<style>
+/* the dark theme of the app (src/stores/app-settings.ts, App.vue): dark rows, the light text stays readable */
+html[data-theme='dark'] .diff-view {
+  --diff-background: var(--app-dark-surface-sunken);
+  --diff-ellipsed-background: var(--app-dark-surface);
+  --diff-row-border: var(--app-dark-surface-raised);
+  --diff-del-row-background: #3d2326;
+  --diff-del-row-border: #e5484d;
+  --diff-ins-row-background: #1f3527;
+  --diff-ins-row-border: #46a758;
+  --diff-fake-row-background: var(--app-dark-field);
+  --diff-del-text-background: #7a2e35;
+  --diff-ins-text-background: #2f6b3d;
 }
 </style>

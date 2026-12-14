@@ -10,6 +10,7 @@ import { useLayer } from './layer';
 import { fakeMap, mountInMap, provideFrom } from './test-utils';
 
 import Tabs from '@/components/yeti/Tabs.vue';
+import { fakeGettext, fakeNgettext } from '@/js/gettext-test-utils';
 import ol from '@/js/libs/ol';
 
 // the components are read through their instance, as the layers read each other
@@ -99,7 +100,7 @@ describe('yeti tabs', () => {
     document.body.appendChild(panel);
     const wrapper = mount(Tabs, {
       props: { tabs: [{ title: 'Layers', icon: 'layer-group' }] },
-      global: { mocks: { $gettext: (s: string) => s }, stubs: { FaIcon: true } },
+      global: { mocks: { $gettext: fakeGettext, $ngettext: fakeNgettext }, stubs: { FaIcon: true } },
       attachTo: document.body.appendChild(document.createElement('div')),
     });
 

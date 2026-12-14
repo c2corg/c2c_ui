@@ -27,7 +27,7 @@
         </p>
         <!-- the outing drafts of the device stay their author's (src/stores/outing-queue.ts) -->
         <p v-if="queue.onDevice" class="mt-2">
-          {{ $gettext('Outing drafts on this device:') }} {{ queue.onDevice }}.
+          {{ $ngettext('%{n} outing draft on this device.', '%{n} outing drafts on this device.', queue.onDevice) }}
           <router-link :to="{ name: 'drafts' }">{{ $gettext('Sign in to see yours.') }}</router-link>
         </p>
         <div class="buttons mt-3">
@@ -152,7 +152,8 @@
               <!-- a pack of the day with a topo to download again: seen before leaving -->
               <span
                 v-if="attentionCount(group.rows)"
-                class="tag is-warning is-light"
+                class="tag is-light"
+                :class="attentionUrgent(group.rows) ? 'is-danger' : 'is-warning'"
                 :title="$gettext('Topos to download again')"
               >
                 <fa-icon icon="triangle-exclamation" />&nbsp;{{ attentionCount(group.rows) }}
@@ -217,6 +218,15 @@
         <p class="is-size-7 has-text-grey mt-1">{{ $gettext('They stay in your favourites.') }}</p>
       </div>
 
+      <!-- phones without a network: the game for the hut, a discreet line (src/pwa/schuss-offline.ts) -->
+      <p
+        v-if="filter === 'offline' && !offline.online && appSettings.isMobileShell"
+        class="is-size-7 has-text-centered mt-4"
+      >
+        {{ $gettext('Waiting for the network?') }}
+        <router-link :to="{ name: 'schuss' }">{{ $gettext('Play Schuss, a small ski game') }}</router-link>
+      </p>
+
       <!-- a shared computer: the copies of the other people only take space, their titles are theirs -->
       <div v-if="favourites.othersCopies.length" class="remove-all-offline">
         <p class="is-size-7 has-text-grey">
@@ -268,7 +278,7 @@
           >
             <fa-icon icon="trash" />&nbsp;{{ $gettext('Remove the offline copy') }}
             <template v-if="actionsOf.entry.assets?.bytes">
-              ({{ $gettext('frees') }} {{ formatSize(actionsOf.entry.assets.bytes) }})
+              {{ $gettext('(frees %{size})', { size: formatSize(actionsOf.entry.assets.bytes) }) }}
             </template>
           </button>
           <button type="button" class="button is-fullwidth is-danger is-light" @click="remove(actionsOf)">
@@ -304,18 +314,20 @@ import ModalCard from '@/components/generics/modals/ModalCard.vue';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { usePullRefresh } from '@/js/composables/pull-refresh';
 import { notify, notifyWithAction, toast } from '@/js/toast';
-import { getPreferences } from '@/js/vue-plugins/local-storage';
 import install, { devicePlatform } from '@/pwa/install';
+import { useAppSettingsStore } from '@/stores/app-settings';
 import { useFavouritesStore, type FavouriteFolder } from '@/stores/favourites';
 import { useOfflineStore } from '@/stores/offline';
 import { useOutingQueueStore } from '@/stores/outing-queue';
+import { useSyncedPreferencesStore } from '@/stores/synced-preferences';
 
 defineOptions({ name: 'FavouritesView' });
 
-const { $gettext, $language, $user } = useGlobalProperties();
+const { $gettext, $ngettext, $language, $user } = useGlobalProperties();
 
 const favourites = useFavouritesStore();
 const offline = useOfflineStore();
+const appSettings = useAppSettingsStore();
 const queue = useOutingQueueStore();
 // what another tab or device changed meanwhile
 usePullRefresh(() => Promise.all([favourites.refresh(), queue.refresh()]).catch(() => {}));
@@ -342,7 +354,7 @@ const statusLine = computed(() => {
   }
   const synced = $gettext('Synced with your account');
   return offlineBytes.value
-    ? `${synced} · ${formatSize(offlineBytes.value, $language.current)} ${$gettext('offline on this device')}`
+    ? `${synced} · ${$gettext('%{size} offline on this device', { size: formatSize(offlineBytes.value, $language.current) })}`
     : synced;
 });
 
@@ -356,15 +368,12 @@ watch(
     }
   }
 );
-// the order is kept on this device; the text and the types are for this visit
-const preferences = getPreferences('FavouritesView');
-const order = ref<FavouriteOrder>(preferences.get<unknown>('order') === 'recent' ? 'recent' : 'alphabetical');
-watch(order, (value) => {
-  try {
-    preferences.set('order', value);
-  } catch {
-    // storage blocked or full: for this visit only
-  }
+// the order is the user's choice, on all their devices (src/stores/synced-preferences.ts); the text and the types are
+// for this visit
+const syncedPreferences = useSyncedPreferencesStore();
+const order = computed<FavouriteOrder>({
+  get: () => syncedPreferences.get<FavouriteOrder>('favourites.order') ?? 'alphabetical',
+  set: (value) => syncedPreferences.set('favourites.order', value),
 });
 const search = ref('');
 const chosenTypes = ref<string[]>([]);
@@ -417,8 +426,11 @@ function toggleGroup(folder: FavouriteFolder | null) {
     collapsed.value.add(key);
   }
 }
-const attentionCount = (groupRows: FavouriteRow[]) =>
-  groupRows.filter((row) => ['old', 'incomplete'].includes(copyStateOf(row.entry) ?? '')).length;
+// the copies to download again, not counting those being downloaded; light red when one is incomplete or very old
+const stateOf = (row: FavouriteRow) => copyStateOf(row.entry, isBusy(row)) ?? 'fresh';
+const attentionCount = (groupRows: FavouriteRow[]) => groupRows.filter((row) => stateOf(row) !== 'fresh').length;
+const attentionUrgent = (groupRows: FavouriteRow[]) =>
+  groupRows.some((row) => ['very-old', 'incomplete'].includes(stateOf(row)));
 
 onMounted(() => {
   // files the browser may have cleared since the start of the app

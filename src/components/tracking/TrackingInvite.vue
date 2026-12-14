@@ -11,29 +11,20 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed } from 'vue';
 
-// the invitation to link a tracking device account, to the users uploading GPS files without one: dismissed for good
-const STORAGE_KEY = 'c2c.trackingInviteDismissed';
+import { useSyncedPreferencesStore } from '@/stores/synced-preferences';
 
-function read() {
-  try {
-    return window.localStorage.getItem(STORAGE_KEY) === 'true';
-  } catch {
-    // no storage (private browsing…): shown again next time
-    return false;
-  }
-}
+// the invitation to link a tracking device account, to the users uploading GPS files without one: dismissed for good,
+// on all the devices of a signed-in user
+const DISMISSED = 'tracking_invite.dismissed';
 
-const dismissed = ref(read());
+const preferences = useSyncedPreferencesStore();
+const dismissed = computed(() => preferences.get<boolean>(DISMISSED) === true);
 
 function dismiss() {
-  dismissed.value = true;
-  try {
-    window.localStorage.setItem(STORAGE_KEY, 'true');
-  } catch {
-    // dismissed until the page is reloaded only
-  }
+  // storage blocked: dismissed until the page is reloaded only
+  preferences.set(DISMISSED, true);
 }
 </script>
 

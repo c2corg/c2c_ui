@@ -1,5 +1,3 @@
-import type { AxiosRequestConfig, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
-
 import AssociationService from './AssociationService';
 import DocumentService from './DocumentService';
 import FavouritesService from './FavouritesService';
@@ -15,13 +13,18 @@ import {
   mapPeaks,
   rotatedImage,
   searchResults,
+  documentLink,
 } from './schemas';
 import { type SessionRefusal, sentWithFormerToken, sessionRefusal } from './session-refusal';
 import type { Params } from './types';
 
 import BaseApi from '@/js/apis/BaseApi';
+import { type HttpRequestConfig, type HttpResponse, isHttpError } from '@/js/apis/http';
 import config from '@/js/config';
 import constants from '@/js/constants';
+
+// the answer of the image backend to an upload: the stored file, its size, and a JPEG preview when asked
+export type UploadedImage = { filename: string; width?: number; height?: number; size?: number; preview?: string };
 
 export class CamptocampApi extends BaseApi {
   userProfile: UserProfileService;
@@ -48,28 +51,24 @@ export class CamptocampApi extends BaseApi {
     }
 
     // a request refused because its token was replaced meanwhile (renewed while it was on its way) is sent once more,
-    // with the current token. Added first: the other interceptors see the answer of the second request
-    this.axios.interceptors.response.use(undefined, (error: unknown) => {
-      const config = (error as { config?: InternalAxiosRequestConfig & { retriedWithCurrentToken?: boolean } })?.config;
-      const current = this.axios.defaults.headers.common.Authorization;
-      if (config && !config.retriedWithCurrentToken && sentWithFormerToken(error, current)) {
+    // with the current token. Added first: the other error handlers see the answer of the second request
+    this.http.onError((error) => {
+      const config: (HttpRequestConfig & { retriedWithCurrentToken?: boolean }) | undefined = isHttpError(error)
+        ? error.config
+        : undefined;
+      const current = this.http.defaults.headers.Authorization;
+      if (config && current && !config.retriedWithCurrentToken && sentWithFormerToken(error, current)) {
         config.retriedWithCurrentToken = true;
-        config.headers.Authorization = current as string;
-        return this.axios.request(config);
+        config.headers = { ...config.headers, Authorization: current };
+        return this.http.request(config);
       }
       return Promise.reject(error);
     });
 
     // TODO
     // once https://github.com/c2corg/v6_api/issues/730 is fixed
-    // add an intercpetor on 401 responses (not authorized), and if
+    // add an error handler on 401 responses (not authorized), and if
     // user is logged, log-out it
-    // this.axios.interceptors.response.use(
-    //     response => response,
-    //     function(error){
-    //         return Promise.reject(error)
-    //     }
-    // )
   }
 
   getApiLang(lang: string): string;
@@ -87,8 +86,8 @@ export class CamptocampApi extends BaseApi {
 
   // calls back when the API refuses the session of a request: its token is no longer valid, or the account blocked
   onSessionRefused(callback: (reason: SessionRefusal) => void) {
-    this.axios.interceptors.response.use(undefined, (error: unknown) => {
-      const reason = sessionRefusal(error, this.axios.defaults.headers.common.Authorization);
+    this.http.onError((error) => {
+      const reason = sessionRefusal(error, this.http.defaults.headers.Authorization);
       if (reason) {
         callback(reason);
       }
@@ -98,9 +97,9 @@ export class CamptocampApi extends BaseApi {
 
   setAuthorizationToken(token: string | null) {
     if (token) {
-      this.axios.defaults.headers.common.Authorization = 'JWT token="' + token + '"';
-    } else if (this.axios.defaults.headers.common.Authorization) {
-      delete this.axios.defaults.headers.common.Authorization;
+      this.http.defaults.headers.Authorization = 'JWT token="' + token + '"';
+    } else {
+      delete this.http.defaults.headers.Authorization;
     }
   }
 
@@ -153,8 +152,8 @@ export class CamptocampApi extends BaseApi {
    */
   uploadImage(
     file: Blob,
-    onUploadProgress: AxiosRequestConfig['onUploadProgress'],
-    onSuccess: (response: AxiosResponse) => unknown,
+    onUploadProgress: HttpRequestConfig['onUploadProgress'],
+    onSuccess: (response: HttpResponse<UploadedImage>) => unknown,
     onFailure: (error: unknown) => unknown,
     // a small JPEG of the stored image in the response, for the files the browser cannot show (HEIC, TIFF)
     { preview = false }: { preview?: boolean } = {}
@@ -163,17 +162,13 @@ export class CamptocampApi extends BaseApi {
 
     formData.append('file', file);
 
-    const requestConfig: AxiosRequestConfig = {
-      headers: {
-        'Content-Type': undefined, // overwrite with undefined
-      },
-      onUploadProgress,
-    };
-
     /* can't user post_ helper: it's not the API url */
     /* TODO : move this function in another service... */
-    return this.axios
-      .post(config.urls.imageBackend + '/upload' + (preview ? '?preview=1' : ''), formData, requestConfig)
+    // the browser gives the Content-Type of the FormData, with its boundary
+    return this.http
+      .post<UploadedImage>(config.urls.imageBackend + '/upload' + (preview ? '?preview=1' : ''), formData, {
+        onUploadProgress,
+      })
       .then(onSuccess)
       .catch(onFailure);
   }
@@ -185,6 +180,12 @@ export class CamptocampApi extends BaseApi {
   // a quarter turn clockwise (90), anticlockwise (-90), or a half turn: the image gets a new file, a new version
   rotateImage(documentId: number, rotation: 90 | -90 | 180) {
     return this.postValidated('/images/rotate', rotatedImage, { document_id: documentId, rotation });
+  }
+
+  // the link of a document by its id, as a [[type/id|label]] writes it: its real type, the target of a merge, its
+  // title (404: no such document)
+  getDocumentLink(documentId: number, lang?: string) {
+    return this.getValidated(`/documents/link/${documentId}`, documentLink, { params: { lang } });
   }
 
   cooker(data: object) {

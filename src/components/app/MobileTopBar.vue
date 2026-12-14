@@ -13,8 +13,9 @@
       <div ref="searchWrap" class="search-wrap">
         <input-document
           v-model="picked"
-          :document-type="['waypoint', 'route', 'article', 'book']"
+          :document-type="['waypoint', 'route', 'article', 'book', 'area']"
           propose-creation
+          link-options
           show-more-results-link
           :sheet-on-phone="false"
           clear-input-on-toggle
@@ -26,7 +27,8 @@
       <button v-if="showBack" type="button" class="top-bar-btn back-btn" :aria-label="$gettext('Back')" @click="goBack">
         <fa-icon icon="chevron-left" />
       </button>
-      <router-link v-else :to="{ name: 'home' }" class="top-bar-logo" aria-label="Camptocamp.org">
+      <!-- on the home page, its feed again -->
+      <router-link v-else :to="{ name: 'home' }" class="top-bar-logo" aria-label="Camptocamp.org" @click="onLogoClick">
         <logo-ctc />
       </router-link>
 
@@ -70,23 +72,16 @@
           </add-link>
         </dropdown-button>
 
-        <router-link
-          v-if="$user.isLogged"
-          :to="{ name: 'me' }"
-          class="top-bar-btn top-bar-avatar"
-          :aria-label="$gettext('Me')"
-        >
+        <!-- logged out too: the Me page offers the login, beside the settings and the app guide -->
+        <router-link :to="{ name: 'me' }" class="top-bar-btn top-bar-avatar" :aria-label="$gettext('Me')">
           <img
-            v-if="avatarUrl && !avatarFailed"
+            v-if="$user.isLogged && avatarUrl && !avatarFailed"
             :src="avatarUrl"
             :alt="$user.userName ?? ''"
             @error="avatarFailed = true"
           />
           <fa-icon v-else icon="user" />
         </router-link>
-        <login-button v-else class="top-bar-btn" :aria-label="$gettext('Login')">
-          <fa-icon icon="user" />
-        </login-button>
       </div>
     </template>
   </header>
@@ -101,6 +96,7 @@ import LogoCtc from './LogoCtc.vue';
 import DropdownButton from '@/components/generics/DropdownButton.vue';
 import forum from '@/js/apis/forum';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { useHomeLogoClick } from '@/js/composables/home-page';
 import { ADDABLE_TYPES, HELP_ROUTE } from '@/js/composables/main-menu';
 
 defineOptions({ name: 'MobileTopBar' });
@@ -122,6 +118,8 @@ const searchWrap = useTemplateRef<HTMLDivElement>('searchWrap');
 const addMenu = useTemplateRef<InstanceType<typeof DropdownButton>>('addMenu');
 const picked = ref<PickedDocument | null>(null);
 const avatarFailed = ref(false);
+
+const onLogoClick = useHomeLogoClick();
 
 const routeName = computed(() => String(route.name ?? ''));
 const showBack = computed(() => !TAB_ROUTES.has(routeName.value));
@@ -225,7 +223,8 @@ watch(picked, (document) => {
   top: 0;
   left: 0;
   right: 0;
-  z-index: 26;
+  /* above the menu panel (MobileMenu.vue, 27): the search results and the add menu open from the bar over it */
+  z-index: 28;
   display: flex;
   align-items: center;
   gap: 0.25rem;

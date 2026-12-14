@@ -92,6 +92,22 @@ describe('PullToRefresh', () => {
     expect(refresh).not.toHaveBeenCalled();
   });
 
+  it('lets a finger steer the skier of the ski game down, without refreshing the page', async () => {
+    const refresh = vi.fn();
+    mountOnPage(page(refresh));
+    const arrow = mountOnPage(PullToRefresh);
+    const slope = content('schuss');
+
+    touch(slope, 'touchstart', 10);
+    touch(slope, 'touchmove', 110);
+    await flushPromises();
+    expect(arrow.classes()).not.toContain('is-pulling');
+    touch(slope, 'touchend');
+    await flushPromises();
+
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
   // jsdom lays nothing out: the box says how high it is
   const box = (style: string, contentHeight: number) => {
     const element = content('box');

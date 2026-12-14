@@ -2,87 +2,122 @@
   <!-- over the map (C2cMap.vue, in full screen or over the whole window): the camera, and over it what is drawn of the
        terrain seen from the position followed. Everything that moves with the device is drawn on the canvases, never
        in the page: a text of the page changed at each move restyles the whole page (its :has() selectors) -->
-  <div class="camera-view" :class="{ 'camera-view--aligning': aligning }" @click.stop @wheel.stop.prevent>
-    <video ref="videoElement" class="camera-view-video" autoplay muted playsinline />
-    <canvas
-      ref="canvasElement"
-      class="camera-view-canvas"
-      @pointerdown="onPointerDown"
-      @pointermove="onPointerMove"
-      @pointerup="onPointerUp"
-      @pointercancel="onPointerCancel"
+  <div
+    ref="rootElement"
+    class="camera-view"
+    :class="{ 'camera-view--aligning': aligning }"
+    @click.stop
+    @wheel.stop.prevent
+  >
+    <!-- the picture of the camera, turned with the device by the browser, always as the screen -->
+    <!-- never in a small window (Chrome on Android puts a video playing in full screen in one when the home screen is
+         shown, the page still visible): closed instead, the camera with it -->
+    <video
+      ref="videoElement"
+      class="camera-view-video"
+      autoplay
+      muted
+      playsinline
+      disablepictureinpicture
+      @enterpictureinpicture="$emit('close')"
     />
+    <!-- the rest, turned a quarter when the device is held sideways on a screen that did not turn -->
+    <div class="camera-view-layer" :class="{ 'camera-view-layer--turned': turn }" :style="layerStyle">
+      <canvas
+        ref="canvasElement"
+        class="camera-view-canvas"
+        @pointerdown="onPointerDown"
+        @pointermove="onPointerMove"
+        @pointerup="onPointerUp"
+        @pointercancel="onPointerCancel"
+      />
 
-    <!-- what went wrong; under the card of the alignment while it is there -->
-    <p v-if="message && !aligning" class="camera-view-message" :class="{ 'camera-view-message--error': message.error }">
-      {{ message.text }}
-    </p>
+      <!-- what went wrong; under the card of the alignment while it is there -->
+      <p
+        v-if="message && !aligning"
+        class="camera-view-message"
+        :class="{ 'camera-view-message--error': message.error }"
+      >
+        {{ message.text }}
+      </p>
 
-    <!-- the terrain read: the camera, the compass and the small map are there meanwhile -->
-    <div v-if="loading" class="camera-view-loading" role="status">
-      <fa-icon icon="circle-notch" spin size="lg" />
-      <span class="camera-view-loading-title">{{ $gettext('Reading the terrain around you') }}</span>
-      <span class="camera-view-progress"><span :style="{ transform: `scaleX(${progress})` }" /></span>
-      <span class="camera-view-loading-hint">{{ $gettext('The names come next.') }}</span>
-    </div>
-
-    <!-- the compass off: a drag lines up the white line with the ridges -->
-    <button
-      v-else-if="skyline && !aligning && !selected"
-      type="button"
-      class="camera-view-chip"
-      @click="aligning = true"
-    >
-      <fa-icon icon="compass" />
-      <span>{{ $gettext('Off? Drag to line up the white line') }}</span>
-    </button>
-
-    <div v-if="aligning" class="camera-view-card camera-view-align">
-      <span class="camera-view-card-title">{{ $gettext('Line up the white line with the ridges') }}</span>
-      <span class="camera-view-card-text">
-        {{ $gettext('Drag to move it. Summits too close together or too far apart? Pinch to fit them.') }}
-      </span>
-      <span v-if="correction" class="camera-view-card-text">{{ correction }}</span>
-      <div class="camera-view-align-buttons">
-        <button type="button" class="button is-small" @click="backToCompass">
-          {{ $gettext('Back to the compass') }}
-        </button>
-        <button type="button" class="button is-small is-primary" @click="aligning = false">
-          {{ $gettext('Done') }}
-        </button>
+      <!-- the terrain read: the camera, the compass and the small map are there meanwhile -->
+      <div v-if="loading" class="camera-view-loading" role="status">
+        <fa-icon icon="circle-notch" spin size="lg" />
+        <span class="camera-view-loading-title">{{ $gettext('Reading the terrain around you') }}</span>
+        <span class="camera-view-progress"><span :style="{ transform: `scaleX(${progress})` }" /></span>
+        <span class="camera-view-loading-hint">{{ $gettext('The names come next.') }}</span>
       </div>
+
+      <!-- the compass off: a drag lines up the white line with the ridges -->
+      <button
+        v-else-if="skyline && !aligning && !selected"
+        type="button"
+        class="camera-view-chip"
+        @click="aligning = true"
+      >
+        <fa-icon icon="compass" />
+        <span>{{ $gettext('Off? Drag to line up the white line') }}</span>
+      </button>
+
+      <div v-if="aligning" class="camera-view-card camera-view-align">
+        <span class="camera-view-card-title">{{ $gettext('Line up the white line with the ridges') }}</span>
+        <span class="camera-view-card-text">
+          {{ $gettext('Drag to move it. Summits too close together or too far apart? Pinch to fit them.') }}
+        </span>
+        <span v-if="correction" class="camera-view-card-text">{{ correction }}</span>
+        <div class="camera-view-align-buttons">
+          <button type="button" class="button is-small" @click="backToCompass">
+            {{ $gettext('Back to the compass') }}
+          </button>
+          <button type="button" class="button is-small is-primary" @click="aligning = false">
+            {{ $gettext('Done') }}
+          </button>
+        </div>
+      </div>
+
+      <!-- closed: back to the map -->
+      <button
+        type="button"
+        class="camera-view-close"
+        :title="$gettext('Close', 'Map controls')"
+        :aria-label="$gettext('Close', 'Map controls')"
+        @click="$emit('close')"
+      >
+        <fa-icon icon="xmark" />
+      </button>
+
+      <!-- the map, small, turned with the device: a compass, and the way back to the map -->
+      <button type="button" class="camera-view-map" :aria-label="$gettext('Back to the map')" @click="$emit('close')">
+        <canvas ref="miniMapElement" class="camera-view-map-canvas" />
+        <span class="camera-view-map-badge" aria-hidden="true"><fa-icon icon="map" /></span>
+      </button>
+
+      <!-- the waypoints of the route marked, or not: above the strip of the directions, on the right -->
+      <button
+        v-if="routePeaks.length && skyline"
+        type="button"
+        class="camera-view-waypoints"
+        :class="{ 'camera-view-waypoints--on': showWaypoints }"
+        :aria-pressed="showWaypoints"
+        :aria-label="$gettext('The waypoints of the route')"
+        :title="$gettext('The waypoints of the route')"
+        @click="showWaypoints = !showWaypoints"
+      >
+        <fa-icon icon="route" />
+      </button>
+
+      <!-- a name tapped -->
+      <peak-sheet
+        v-if="selected"
+        :peak="selected"
+        :eye="skyline?.eye ?? null"
+        from-device
+        @close="selected = null"
+        @show="$emit('show', $event)"
+        @open="$emit('open', $event)"
+      />
     </div>
-
-    <!-- the map, small, turned with the device: a compass, and the way back to the map -->
-    <button type="button" class="camera-view-map" :aria-label="$gettext('Back to the map')" @click="$emit('close')">
-      <canvas ref="miniMapElement" class="camera-view-map-canvas" />
-      <span class="camera-view-map-badge" aria-hidden="true"><fa-icon icon="map" /></span>
-    </button>
-
-    <!-- the waypoints of the route marked, or not: above the strip of the directions, on the right -->
-    <button
-      v-if="routePeaks.length && skyline"
-      type="button"
-      class="camera-view-waypoints"
-      :class="{ 'camera-view-waypoints--on': showWaypoints }"
-      :aria-pressed="showWaypoints"
-      :aria-label="$gettext('The waypoints of the route')"
-      :title="$gettext('The waypoints of the route')"
-      @click="showWaypoints = !showWaypoints"
-    >
-      <fa-icon icon="route" />
-    </button>
-
-    <!-- a name tapped -->
-    <peak-sheet
-      v-if="selected"
-      :peak="selected"
-      :eye="skyline?.eye ?? null"
-      from-device
-      @close="selected = null"
-      @show="$emit('show', $event)"
-      @open="$emit('open', $event)"
-    />
   </div>
 </template>
 
@@ -138,7 +173,7 @@ const props = defineProps<{
   /** The waypoints of the document of the map (those of a route): marked on the terrain, wherever they are */
   waypoints?: Waypoint[];
 }>();
-defineEmits<{ close: []; show: [lonLat: [number, number]]; open: [id: number] }>();
+const emit = defineEmits<{ close: []; show: [lonLat: [number, number]]; open: [id: number] }>();
 
 const { $gettext, $language } = useGlobalProperties();
 
@@ -203,6 +238,7 @@ const WAYPOINT_RIGHT_CLEAR = 112;
 const WAYPOINTS_KEY = 'camera-view-waypoints';
 
 const videoElement = ref<HTMLVideoElement>();
+const rootElement = ref<HTMLDivElement>();
 const canvasElement = ref<HTMLCanvasElement>();
 const miniMapElement = ref<HTMLCanvasElement>();
 
@@ -396,7 +432,7 @@ const ordered = computed(() =>
     )
 );
 
-// the names asked from the API waited for so long at most from when they are asked (its listing too, after a failure)
+// the names asked from the API waited for so long at most from when they are asked
 const NAMES_DEADLINE = 20_000;
 
 let request = 0;
@@ -544,12 +580,19 @@ function currentScreen(canvas: HTMLCanvasElement): Screen {
   const video = videoElement.value;
   const size = { width: canvas.width, height: canvas.height };
   // the video not there yet: as large as the screen
-  const picture = video?.videoWidth ? { width: video.videoWidth, height: video.videoHeight } : size;
+  // the layer turned a quarter: the picture, as the screen, across it
+  const picture = video?.videoWidth
+    ? turn.value
+      ? { width: video.videoHeight, height: video.videoWidth }
+      : { width: video.videoWidth, height: video.videoHeight }
+    : size;
   return { ...size, focal: focalLength(picture, size, field) };
 }
 
 function resize() {
   ratio = Math.min(window.devicePixelRatio || 1, 2);
+  const root = rootElement.value;
+  if (root) viewSize.value = { width: root.clientWidth, height: root.clientHeight };
   for (const canvas of [canvasElement.value, miniMapElement.value]) {
     if (!canvas) continue;
     canvas.width = Math.round(canvas.clientWidth * ratio);
@@ -560,7 +603,10 @@ function resize() {
 }
 
 const currentView = () =>
-  tiltFrame(cameraFrame(rotation!, screenAngle(), (compass === 'ios' ? (compassTurn ?? 0) : 0) + handTurn), handTilt);
+  tiltFrame(
+    cameraFrame(rotation!, (screenAngle() + turn.value) % 360, (compass === 'ios' ? (compassTurn ?? 0) : 0) + handTurn),
+    handTilt
+  );
 
 // the smoothed orientation a step further towards the last reading: true while it is not there yet
 function settle(): boolean {
@@ -579,8 +625,8 @@ function draw() {
   const canvas = canvasElement.value;
   if (!canvas || !canvas.width || !rotation) return;
   if (settle()) scheduleDraw();
+  checkTurn(cameraFrame(rotation, screenAngle()));
   const view = currentView();
-  checkSideways(view);
   const still = !changed && drawn && dot(view.forward, drawn.forward) > STILL && dot(view.up, drawn.up) > STILL;
   // the field across the screen (the picture is cropped to cover it)
   if (!still || miniMapChanged)
@@ -1201,9 +1247,20 @@ function backToCompass() {
   aligning.value = false;
 }
 
+// a point of the screen in the canvas (CSS pixels), the layer turned or not
+function canvasPoint(event: MouseEvent): { x: number; y: number } {
+  const canvas = canvasElement.value!;
+  const rect = canvas.getBoundingClientRect();
+  if (!turn.value) return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  const [dx, dy] = [event.clientX - rect.left - rect.width / 2, event.clientY - rect.top - rect.height / 2];
+  // turned a quarter clockwise (90) or anticlockwise (270): turned back
+  const [x, y] = turn.value === 90 ? [dy, -dx] : [-dy, dx];
+  return { x: x + canvas.clientWidth / 2, y: y + canvas.clientHeight / 2 };
+}
+
 function onPointerDown(event: PointerEvent) {
   canvasElement.value!.setPointerCapture(event.pointerId);
-  pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  pointers.set(event.pointerId, canvasPoint(event));
   tap = pointers.size === 1;
   // a second finger: a pinch, even lifted before either finger moved
   if (pointers.size > 1) pinched = true;
@@ -1214,7 +1271,8 @@ function onPointerDown(event: PointerEvent) {
 }
 
 function onPointerCancel(event: PointerEvent) {
-  pointers.delete(event.pointerId);
+  // a finger of a gesture ended meanwhile (the view turned): nothing to do with the next one
+  if (!pointers.delete(event.pointerId)) return;
   pinch = 0;
   tap = false;
   if (!pointers.size) {
@@ -1227,7 +1285,8 @@ function onPointerMove(event: PointerEvent) {
   const last = pointers.get(event.pointerId);
   const canvas = canvasElement.value;
   if (!last || !canvas) return;
-  pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  const point = canvasPoint(event);
+  pointers.set(event.pointerId, point);
   if (pointers.size === 2) {
     pinched = true;
     const [a, b] = [...pointers.values()];
@@ -1241,7 +1300,7 @@ function onPointerMove(event: PointerEvent) {
     moved += 10;
   } else {
     if (pinched) return;
-    const [dx, dy] = [event.clientX - last.x, event.clientY - last.y];
+    const [dx, dy] = [point.x - last.x, point.y - last.y];
     moved += Math.abs(dx) + Math.abs(dy);
     dragX += dx;
     dragY += dy;
@@ -1264,7 +1323,8 @@ function onPointerMove(event: PointerEvent) {
 }
 
 function onPointerUp(event: PointerEvent) {
-  pointers.delete(event.pointerId);
+  // a finger of a gesture ended meanwhile (the view turned): nothing to do with the next one
+  if (!pointers.delete(event.pointerId)) return;
   pinch = 0;
   const lined = aligned;
   // the gesture over: what it lined up, if anything, kept now or never
@@ -1281,8 +1341,8 @@ function onPointerUp(event: PointerEvent) {
     return;
   }
   if (!tap || pointers.size) return;
-  const rect = canvasElement.value!.getBoundingClientRect();
-  const [x, y] = [(event.clientX - rect.left) * ratio, (event.clientY - rect.top) * ratio];
+  const point = canvasPoint(event);
+  const [x, y] = [point.x * ratio, point.y * ratio];
   const hit = placed.find((label) => label.hit(x, y));
   selected.value = hit ? hit.peak : null;
 }
@@ -1297,7 +1357,6 @@ const message = computed<{ text: string; error?: boolean } | null>(() => {
   if (cameraFailed.value) return { text: cameraFailed.value, error: true };
   if (namesFailed.value) return { text: $gettext('The names of the summits could not be loaded'), error: true };
   if (!sensed.value && !loading.value) return { text: $gettext('Waiting for the orientation of the device') };
-  if (sideways.value) return { text: $gettext('Turn on the rotation of the screen, or hold your phone upright') };
   return null;
 });
 
@@ -1305,7 +1364,7 @@ const message = computed<{ text: string; error?: boolean } | null>(() => {
 
 // in full screen, the screen turns with the device even when its rotation is locked (Chrome on Android): else the
 // view, drawn from the sensors, is sideways on a screen that is not, and the strip, the badges and the upright names
-// are wrong. Where it cannot (no full screen, iOS), a message asks to turn the screen
+// are wrong. Where it cannot (no full screen, iOS, refused), the view turns itself (checkTurn)
 type LockableOrientation = ScreenOrientation & { lock?: (type: string) => Promise<void>; unlock?: () => void };
 let screenLocked = false;
 function lockScreen() {
@@ -1332,31 +1391,71 @@ function unlockScreen() {
   }
 }
 
-// the device held sideways on a screen that did not turn: the vertical across the screen, for a second (not while the
-// screen turns)
-const sideways = ref(false);
-let sidewaysTimer = 0;
+// the device held sideways on a screen that did not turn: the layer over the camera turned a quarter with it, once
+// held so for a second (not while the screen turns), so that the strip, the badges, the names and the cards are
+// upright. 90: the top of the device to the left (its right up), 270: to the right
+const turn = ref<0 | 90 | 270>(0);
+let turnTimer = 0;
+let turnNext = 0;
 const SIDEWAYS = Math.sin(60 * RAD);
 const UPRIGHT = Math.sin(30 * RAD);
-function checkSideways(view: CameraFrame) {
+// the layer turned: as high as the view is wide, and as wide as it is high, centred
+const viewSize = ref({ width: 0, height: 0 });
+const layerStyle = computed(() =>
+  turn.value
+    ? {
+        width: `${viewSize.value.height}px`,
+        height: `${viewSize.value.width}px`,
+        transform: `translate(-50%, -50%) rotate(${turn.value}deg)`,
+      }
+    : undefined
+);
+// screen: the frame of the screen as it is, not turned
+function checkTurn(screen: CameraFrame) {
   // looking down or up: the vertical tells nothing, nor about the pose held until now
-  if (Math.abs(view.forward[2]) > 0.8) {
-    clearTimeout(sidewaysTimer);
-    sidewaysTimer = 0;
+  if (Math.abs(screen.forward[2]) > 0.8) {
+    clearTimeout(turnTimer);
+    turnTimer = 0;
     return;
   }
-  const across = Math.abs(view.right[2]) / Math.hypot(view.right[2], view.up[2]);
-  if (across > SIDEWAYS && !sideways.value && !sidewaysTimer)
-    sidewaysTimer = window.setTimeout(() => {
-      sidewaysTimer = 0;
-      sideways.value = true;
-    }, 1_000);
-  else if (across < UPRIGHT) {
-    clearTimeout(sidewaysTimer);
-    sidewaysTimer = 0;
-    sideways.value = false;
+  const across = Math.abs(screen.right[2]) / Math.hypot(screen.right[2], screen.up[2]);
+  const wanted = across > SIDEWAYS ? (screen.right[2] > 0 ? 90 : 270) : across < UPRIGHT ? 0 : turn.value;
+  if (wanted === turn.value || (turnTimer && turnNext === wanted)) {
+    if (wanted === turn.value) {
+      clearTimeout(turnTimer);
+      turnTimer = 0;
+    }
+    return;
   }
+  clearTimeout(turnTimer);
+  turnNext = wanted;
+  turnTimer = window.setTimeout(() => {
+    turnTimer = 0;
+    turn.value = wanted;
+  }, 1_000);
 }
+// the layer turned: the canvases resized (the observer), and drawn again. A gesture under way ends there, its points
+// in the frame of before (what it lined up kept)
+watch(turn, () => {
+  if (pointers.size) {
+    if (aligned) {
+      keepTurn();
+      showCorrection();
+    }
+    pointers.clear();
+    pinch = 0;
+    tap = false;
+    pinched = false;
+    aligned = false;
+  }
+  miniMapChanged = true;
+  redraw();
+});
+
+// the app or the browser hidden (another app, the screen off): closed, the camera with it
+const onVisibility = () => {
+  if (document.visibilityState === 'hidden') emit('close');
+};
 
 let observer: ResizeObserver | null = null;
 const onScreenTurn = () => redraw();
@@ -1370,10 +1469,12 @@ onMounted(() => {
   resize();
   observer = new ResizeObserver(resize);
   observer.observe(canvasElement.value!);
+  observer.observe(rootElement.value!);
   screen.orientation?.addEventListener('change', onScreenTurn);
   // the full screen asked for by the map, granted now or soon
   lockScreen();
   document.addEventListener('fullscreenchange', lockScreen);
+  document.addEventListener('visibilitychange', onVisibility);
   void startCamera();
   void startSensors();
   void load(props.position);
@@ -1385,8 +1486,9 @@ onBeforeUnmount(() => {
   observer?.disconnect();
   screen.orientation?.removeEventListener('change', onScreenTurn);
   document.removeEventListener('fullscreenchange', lockScreen);
+  document.removeEventListener('visibilitychange', onVisibility);
   unlockScreen();
-  clearTimeout(sidewaysTimer);
+  clearTimeout(turnTimer);
   window.removeEventListener('deviceorientationabsolute', onAbsolute);
   window.removeEventListener('deviceorientation', onOrientation);
   clearTimeout(sensorTimer);
@@ -1421,6 +1523,20 @@ onBeforeUnmount(() => {
   object-fit: cover;
 }
 
+/* the parts placed by the width and the height of the view (container queries, not media queries: the layer turned
+   is wider than high on a screen that is not) */
+.camera-view-layer {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+}
+
+.camera-view-layer--turned {
+  inset: auto;
+  top: 50%;
+  left: 50%;
+}
+
 .camera-view-message,
 .camera-view-chip {
   position: absolute;
@@ -1428,7 +1544,8 @@ onBeforeUnmount(() => {
   left: 50%;
   transform: translateX(-50%);
   width: max-content;
-  max-width: calc(100% - 2rem);
+  /* clear of the button to close, on the right (and so on the left) */
+  max-width: calc(100% - 2 * (12px + 44px + 8px));
   margin: 0;
   padding: 0.35rem 0.8rem;
   border-radius: 1rem;
@@ -1514,7 +1631,7 @@ onBeforeUnmount(() => {
   border-radius: 12px;
   background: rgba(20, 28, 36, 0.85);
 
-  @media (orientation: landscape) {
+  @container (orientation: landscape) {
     right: 68px;
     bottom: calc(env(safe-area-inset-bottom) + 52px);
     left: 100px;
@@ -1538,10 +1655,10 @@ onBeforeUnmount(() => {
 
 /* the waypoints of the route shown or not: a round button above the strip of the directions, on the right; orange
    while they are */
+.camera-view-close,
 .camera-view-waypoints {
   position: absolute;
   right: 12px;
-  bottom: calc(env(safe-area-inset-bottom) + 58px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1553,8 +1670,16 @@ onBeforeUnmount(() => {
   color: white;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
   cursor: pointer;
+}
 
-  @media (orientation: landscape) {
+.camera-view-close {
+  top: calc(env(safe-area-inset-top) + 12px);
+}
+
+.camera-view-waypoints {
+  bottom: calc(env(safe-area-inset-bottom) + 58px);
+
+  @container (orientation: landscape) {
     bottom: calc(env(safe-area-inset-bottom) + 52px);
   }
 }
@@ -1575,7 +1700,7 @@ onBeforeUnmount(() => {
   background: none;
   cursor: pointer;
 
-  @media (orientation: landscape) {
+  @container (orientation: landscape) {
     bottom: calc(env(safe-area-inset-bottom) + 52px);
     width: 76px;
     height: 76px;

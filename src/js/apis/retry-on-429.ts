@@ -1,4 +1,4 @@
-import type { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from 'axios';
+import { type HttpClient, type HttpRequestConfig, isHttpError } from './http';
 
 /*
  * Retries a safe (GET, HEAD, OPTIONS) request once after a 429 Too Many Requests, waiting
@@ -14,10 +14,10 @@ import type { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from 'axio
 const MAX_RETRY_DELAY_SECONDS = 30;
 const MIN_RETRY_DELAY_SECONDS = 1;
 
-// The interceptor can't tell whether a write was applied before the 429, so writes are never replayed.
+// The handler can't tell whether a write was applied before the 429, so writes are never replayed.
 const RETRYABLE_METHODS = new Set(['get', 'head', 'options']);
 
-type RetriableConfig = InternalAxiosRequestConfig & { retriedAfter429?: boolean };
+type RetriableConfig = HttpRequestConfig & { retriedAfter429?: boolean };
 
 const parseRetryAfter = function (value: unknown): number | null {
   if (!value) {
@@ -45,13 +45,15 @@ const parseRetryAfterFromBody = function (data: unknown): number | null {
   return match ? Number(match[1]) : null;
 };
 
-export default function retryOn429(axiosInstance: AxiosInstance): AxiosInstance {
-  axiosInstance.interceptors.response.use(undefined, (error: AxiosError) => {
+export default function retryOn429(client: HttpClient): HttpClient {
+  client.onError((error) => {
+    if (!isHttpError(error)) {
+      return Promise.reject(error);
+    }
     const { response } = error;
-    const config = error.config as RetriableConfig | undefined;
+    const config: RetriableConfig = error.config;
 
     if (
-      !config ||
       !response ||
       response.status !== 429 ||
       config.retriedAfter429 ||
@@ -67,8 +69,8 @@ export default function retryOn429(axiosInstance: AxiosInstance): AxiosInstance 
 
     config.retriedAfter429 = true;
     const waitMs = Math.max(delay, MIN_RETRY_DELAY_SECONDS) * 1000;
-    return new Promise((resolve) => setTimeout(resolve, waitMs)).then(() => axiosInstance.request(config));
+    return new Promise((resolve) => setTimeout(resolve, waitMs)).then(() => client.request(config));
   });
 
-  return axiosInstance;
+  return client;
 }

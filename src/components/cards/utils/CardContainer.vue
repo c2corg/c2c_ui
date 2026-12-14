@@ -1,6 +1,6 @@
 <template>
   <div class="card" :class="{ 'is-highlighted': highlighted }">
-    <document-link :document="document" :target="target">
+    <document-link :document="document" :target="target" visited>
       <slot />
     </document-link>
   </div>

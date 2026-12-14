@@ -1,7 +1,7 @@
 <template>
   <card-container :document="document" :target="target" :highlighted="highlighted">
     <card-title>
-      <document-title :document="document" />
+      <document-title :document="document" class="visited-title" />
     </card-title>
 
     <card-row>

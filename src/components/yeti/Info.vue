@@ -39,7 +39,7 @@ const icon = computed(() => ICONS[props.type]);
   padding-right: 0.75rem;
 }
 .is-info {
-  color: var(--c2c-primary);
+  color: var(--c2c-primary-text);
 }
 .is-warning {
   color: var(--c2c-red);

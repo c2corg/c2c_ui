@@ -31,7 +31,7 @@
           <router-link
             :to="{ name: 'moderation', params: { tab: 'broken-links' } }"
             class="button"
-            :class="{ 'is-primary is-selected': !showImages && !showExternal }"
+            :class="{ 'is-primary is-selected': !showImages && !showExternal && !showSite }"
             v-translate
           >
             Links to documents
@@ -51,9 +51,18 @@
           >
             Other sites
           </router-link>
+          <router-link
+            :to="{ name: 'moderation', params: { tab: 'broken-links' }, query: { kind: 'site' } }"
+            class="button"
+            :class="{ 'is-primary is-selected': showSite }"
+            v-translate
+          >
+            Site addresses
+          </router-link>
         </div>
         <broken-embeds v-if="showImages" />
         <external-links v-else-if="showExternal" />
+        <site-addresses v-else-if="showSite" />
         <broken-links v-else />
       </template>
       <image-duplicates v-else-if="activeTab === 'duplicates'" />
@@ -73,6 +82,7 @@ import DeletedDocuments from './DeletedDocuments.vue';
 import ExternalLinks from './ExternalLinks.vue';
 import ImageDuplicates from './ImageDuplicates.vue';
 import OrphanImages from './OrphanImages.vue';
+import SiteAddresses from './SiteAddresses.vue';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { useNoRobots } from '@/js/composables/head';
@@ -137,6 +147,8 @@ const tabs = computed(() => [
 const showImages = computed(() => route.query.kind === 'images' || route.params.tab === 'broken-images');
 // the links to other sites, as checked by the API
 const showExternal = computed(() => !showImages.value && route.query.kind === 'external');
+// the links to documents of the site written as full addresses
+const showSite = computed(() => !showImages.value && route.query.kind === 'site');
 
 const activeTab = computed(() => {
   const asked = route.params.tab as string | undefined;

@@ -3,8 +3,6 @@
     <html-header :title="$gettext('Camptocamp.org')" />
     <div class="columns">
       <div class="column is-12-mobile" :class="feed ? 'is-7-tablet is-9-widescreen' : 'is-7 is-8-widescreen'">
-        <!-- announces the app to the visitors of the website, hidden once installed -->
-        <app-banner />
         <!-- Association and website introduction -->
         <div class="box intro">
           <div class="feed-title has-cursor-pointer">
@@ -86,7 +84,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
 import DfmAdSmall from '../DfmAdSmall.vue';
 
@@ -99,21 +97,26 @@ import DashboardRoutesList from './utils/DashboardRoutesList.vue';
 import ForumWidget from './utils/ForumWidget.vue';
 import UsefulLinks from './utils/UsefulLinks.vue';
 
-import AppBanner from '@/components/app/AppBanner.vue';
 import FeedWidget from '@/components/feed-widget/FeedWidget.vue';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
 import { useAppSettingsStore } from '@/stores/app-settings';
+import { useSyncedPreferencesStore } from '@/stores/synced-preferences';
 
-// stored under the component name, as before: existing preferences are kept
+// stored under the component name, as before: existing preferences are kept. The personal feed is the user's choice,
+// on all their devices (src/stores/synced-preferences.ts)
 const preferences = getPreferences('HomeView');
+const syncedPreferences = useSyncedPreferencesStore();
 
 const { $user } = useGlobalProperties();
 const appSettings = useAppSettingsStore();
 
 // the toggles of the page, stored when changed (the banner is shown to the visitors, hidden to the users)
 const toggles = {
-  isPersonal: ref<boolean>(preferences.get('isPersonal', false)),
+  isPersonal: computed<boolean>({
+    get: () => syncedPreferences.get<boolean>('home.personal_feed') ?? false,
+    set: (value) => syncedPreferences.set('home.personal_feed', value),
+  }),
   // in the phone layout of the app, the activity feed: what its Recent tab promises
   feed: ref<boolean>(preferences.get('feed', appSettings.isMobileShell)),
   visible: ref(!$user.isLogged),
@@ -126,7 +129,9 @@ function toggleProperty(property: keyof typeof toggles) {
 
 function setProperty(property: keyof typeof toggles, value: boolean) {
   toggles[property].value = value;
-  preferences.set(`${property}`, value);
+  if (property !== 'isPersonal') {
+    preferences.set(`${property}`, value);
+  }
 }
 </script>
 
@@ -198,7 +203,7 @@ function setProperty(property: keyof typeof toggles, value: boolean) {
 .toggleContainer {
   position: relative;
   border-radius: 20px;
-  background: white;
+  background: var(--app-surface);
   border: 1px solid var(--c2c-color-base-c2c);
   padding: 5px 2px;
   cursor: pointer;
@@ -237,7 +242,4 @@ function setProperty(property: keyof typeof toggles, value: boolean) {
 }
 
 /* the dark theme of the app (src/stores/app-settings.ts, App.vue): a dark switch */
-html[data-theme='dark'] .toggleContainer {
-  background: var(--app-dark-surface);
-}
 </style>

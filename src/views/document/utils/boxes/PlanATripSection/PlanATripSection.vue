@@ -53,8 +53,11 @@
           <!-- the message regarding the duration of routes (only when document is a route) -->
           <div class="calculated-duration" v-if="activeTab === 'return' && hasReturnTrip">
             <div class="calculated-duration-number">
-              {{ $gettext('This route guide has an estimated theoretical duration of') }}
-              {{ formatDurationForDisplay() }}.
+              {{
+                $gettext('This route guide has an estimated theoretical duration of %{duration}.', {
+                  duration: formatDurationForDisplay(),
+                })
+              }}
             </div>
             <div class="calculated-duration-vigilant">
               {{ $gettext('Be mindful of the departure time for your return trip!') }}
@@ -116,19 +119,21 @@
                   {{ queryErrorMessage }}
                 </div>
                 <div class="navitia-unknown-error-detail">
-                  {{ $gettext('Try again later or') }}
-                  <a
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    :href="
-                      $gettext(
-                        'https://forum.camptocamp.org/c/site-et-association/site-c2c-suggestions-bugs-et-problemes',
-                        'urlWhenNavitiaUnknownError'
-                      )
-                    "
-                  >
-                    {{ $gettext('contact us.') }}
-                  </a>
+                  <translated-parts :message="$gettext('Try again later or %{contact}.')">
+                    <template #contact>
+                      <a
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        :href="
+                          $gettext(
+                            'https://forum.camptocamp.org/c/site-et-association/site-c2c-suggestions-bugs-et-problemes',
+                            'urlWhenNavitiaUnknownError'
+                          )
+                        "
+                        >{{ $gettext('contact us') }}</a
+                      >
+                    </template>
+                  </translated-parts>
                 </div>
               </div>
             </div>
@@ -158,9 +163,9 @@
     <!-- the map on which documents are displayed -->
     <div class="plan-trip-map">
       <map-view
-        ref="olMap"
+        ref="mapInstance"
         :documents="filteredDocuments"
-        :show-protection-areas="!!document.type && ['r', 'w'].includes(document.type)"
+        :check-protection-areas="!!document.type && ['r', 'w'].includes(document.type)"
         :tracks-filters="overlayFilters.outing"
         :routes-filters="overlayFilters.route"
         :biodiv-sports-activities="document.activities"
@@ -240,12 +245,12 @@ const props = defineProps({
 
 const emit = defineEmits(['calculate-route', 'has-protection-area']);
 
-const { $gettext, $language } = useGlobalProperties();
+const { $gettext, $ngettext, $language } = useGlobalProperties();
 const { documentType } = useDocumentType(props);
 // the "Tracks" and "Routes" overlays of the map show what is linked to the document
 const overlayFilters = computed(() => documentOverlayFilters(props.document));
 
-const olMap = useTemplateRef<InstanceType<typeof C2cMap>>('olMap');
+const mapInstance = useTemplateRef<InstanceType<typeof C2cMap>>('mapInstance');
 
 /** The local date, YYYY-MM-DD: toISOString() gives the UTC one, the day before after midnight in Europe */
 function localDate(date: Date) {
@@ -781,7 +786,7 @@ function prepareRouteDocuments(scheduleRecenter = true) {
     }
   });
 
-  if (scheduleRecenter && olMap.value) {
+  if (scheduleRecenter && mapInstance.value) {
     recenterMapOnDocuments();
   }
 
@@ -1008,7 +1013,7 @@ function formatDurationForDisplay() {
   const durations = props.document.durations;
   const calculatedDuration = props.document.calculated_duration;
   if (durations?.length === 1 && durations[0] === '10+') {
-    return '10+ ' + $gettext('day(s)');
+    return $gettext('10+ days');
   }
 
   const shouldUseCalculated = durations?.length && shortestDuration() === 1 && calculatedDuration;
@@ -1028,19 +1033,15 @@ function formatDurationForDisplay() {
     return `${hoursInt}h${minutes.toString().padStart(2, '0')}`;
   }
 
-  if (durationInDays === 1) {
-    return `1 ${$gettext('day(s)')}`;
-  }
-
-  return `${durationInDays} ${$gettext('day(s)')}`;
+  return $ngettext('%{n} day', '%{n} days', durationInDays);
 }
 
 /** Helper method to recenter the map on documents if available */
 function recenterMapOnDocuments() {
   nextTick(() => {
     // Only recenter if there are documents to recenter on
-    if (olMap.value && currentData.value.journeys && currentData.value.journeys.length > 0) {
-      olMap.value.recenterOnDocuments();
+    if (mapInstance.value && currentData.value.journeys && currentData.value.journeys.length > 0) {
+      mapInstance.value.recenterOnDocuments();
     }
   });
 }
@@ -1058,13 +1059,13 @@ function recenterMapOnDocuments() {
     .trip-tabs {
       display: flex;
       .tab-button {
-        color: var(--c2c-primary);
+        color: var(--c2c-primary-text);
         padding-left: 60px;
         padding-right: 60px;
         padding-top: 10px;
         padding-bottom: 10px;
-        background-color: white;
-        border: 1px solid lightgray;
+        background-color: var(--app-surface);
+        border: 1px solid var(--app-border);
         border-top-right-radius: 10px;
         border-top-left-radius: 10px;
         font-weight: bold;
@@ -1191,15 +1192,15 @@ function recenterMapOnDocuments() {
 
         .modification-buttons {
           padding: 8px;
-          border: 1px solid lightgray;
+          border: 1px solid var(--app-border);
           align-items: center;
           display: flex;
-          background-color: white;
+          background-color: var(--app-surface);
           gap: 6px;
           border-radius: 3px;
 
           span {
-            color: var(--c2c-primary);
+            color: var(--c2c-primary-text);
             font-weight: bold;
           }
         }

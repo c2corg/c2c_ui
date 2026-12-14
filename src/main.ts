@@ -1,9 +1,13 @@
+// first, the styles of the icons, before any other as when Font Awesome injected them at the top of the page: the
+// others override them (src/assets/css/fontawesome.css)
+import './assets/css/fontawesome.css';
 import { createPinia } from 'pinia';
 import { createApp } from 'vue';
 
 import App from '@/App.vue';
 import config from '@/js/config';
 import reloadOnStaleChunk from '@/js/reload-on-stale-chunk';
+import { loadSanitizer } from '@/js/sanitizer';
 import analytics from '@/js/vue-plugins/analytics';
 import dateUtils from '@/js/vue-plugins/date-utils';
 import documentUtils from '@/js/vue-plugins/document-utils';
@@ -21,8 +25,7 @@ import registerServiceWorker from '@/pwa/register-service-worker';
 import { useAppSettingsStore } from '@/stores/app-settings';
 
 // the global styles, in this order: the design tokens (custom properties) the styles use, the scrollbars and the
-// external links, Bulma (the main Sass manifest file), checkboxes, radios and switches, the helpers of the site and the
-// width of the icons
+// external links, Bulma (the main Sass manifest file), checkboxes, radios and switches, and the helpers of the site
 import './assets/css/tokens.css';
 import './assets/css/scrollbar.css';
 import './assets/css/external-links.css';
@@ -31,7 +34,6 @@ import './assets/css/checkradio.css';
 import './assets/css/switch.css';
 import './assets/css/toast.css';
 import './assets/css/helpers.css';
-import './assets/css/fontawesome.css';
 
 reloadOnStaleChunk(router);
 
@@ -56,7 +58,13 @@ app.use(user); // vm.$user property
 addAuthenticationGuard(app.config.globalProperties.$user);
 app.use(router);
 
-app.config.globalProperties.$language.firstLoad();
-app.mount('#app-mount');
+// the first render waits for the translations (requested by index.html, with the app): not the messages untranslated
+// first. At most a few seconds: on a slow network, the app renders untranslated, then translated
+const firstTranslations = app.config.globalProperties.$language.firstLoad();
+void Promise.race([firstTranslations, new Promise((resolve) => setTimeout(resolve, 3000))]).then(() => {
+  app.mount('#app-mount');
+  // DOMPurify after the first render, not before it (sanitizer.ts)
+  loadSanitizer().catch(() => undefined);
+});
 
 registerServiceWorker(router);

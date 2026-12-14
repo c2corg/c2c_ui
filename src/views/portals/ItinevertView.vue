@@ -116,8 +116,9 @@ onBeforeUnmount(() => {
     width: 100%;
     top: 3.25rem;
     left: 0;
-    background: white;
-    z-index: 24;
+    background: var(--app-bar);
+    /* under the site notice (20, App.vue) */
+    z-index: 19;
   }
 
   .wizard {

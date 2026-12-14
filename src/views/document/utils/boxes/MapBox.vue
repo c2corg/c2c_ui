@@ -23,11 +23,13 @@
         }"
       >
         <map-view
-          ref="olMap"
+          ref="mapInstance"
           :documents="new Array(document)"
-          :show-protection-areas="['r', 'w'].includes(document.type!)"
+          :check-protection-areas="['r', 'w'].includes(document.type!)"
+          :protection-areas-by-default="document.type === 'w' && document.waypoint_type === 'paragliding_takeoff'"
           :tracks-filters="overlayFilters.outing"
           :routes-filters="overlayFilters.route"
+          :overlay-scope="documentOverlayScope(document.type)"
           :biodiv-sports-activities="document.activities"
           :full-screen-element-id="
             !$screen.isMobile && showElevationProfile && elevationProfileHasData ? 'fullscreen-map-container' : null
@@ -50,6 +52,15 @@
     <div class="buttons is-centered">
       <button v-if="showDownloadTraceButtons" class="button is-primary is-small" @click="downloadGpx">GPX</button>
       <button v-if="showDownloadTraceButtons" class="button is-primary is-small" @click="downloadKml">KML</button>
+      <!-- the statistics of the track of an outing, on their page (OutingStatisticsView), with the settings of the map -->
+      <router-link
+        v-if="showStatisticsLink"
+        :to="{ name: 'outing-statistics', params: { id: document.document_id }, query: route.query }"
+        class="button is-small"
+      >
+        <fa-icon icon="chart-bar" />
+        <span v-translate>Statistics</span>
+      </router-link>
       <button
         v-if="hasMapLinks"
         class="button is-small"
@@ -73,7 +84,8 @@ import ElevationProfile from './ElevationProfile.vue';
 import MapLinks from './MapLinks.vue';
 
 import { documentOverlayFilters } from '@/components/map/density-overlays';
-import { parseMapUrl, storedPin, storePin } from '@/components/map/map-url-state';
+import { parseMapUrl } from '@/components/map/map-url-state';
+import { documentOverlayScope } from '@/components/map/waypoints-overlay';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import bus from '@/js/event-bus';
 import { writeGpx, writeKml, type ExportedFeature } from '@/js/geo/formats';
@@ -96,7 +108,7 @@ const { documentType } = useDocumentType(props);
 const overlayFilters = computed(() => documentOverlayFilters(props.document));
 
 // named apart from the map-view tag
-const olMap = useTemplateRef<{ fitMapToDocuments(): void }>('olMap');
+const mapInstance = useTemplateRef<{ fitMapToDocuments(): void; isMovedByUser(): boolean }>('mapInstance');
 
 const mapLinksAreVisible = ref(false);
 const elevationProfileHasData = ref(false);
@@ -109,6 +121,8 @@ const pinnedSide = ref('');
 const fullWindow = computed(() => pinnedSide.value === 'window');
 
 const showElevationProfile = computed(() => documentType.value === 'outing');
+
+const showStatisticsLink = computed(() => documentType.value === 'outing' && !!props.document.geometry?.geom_detail);
 
 const showDownloadTraceButtons = computed(
   () => props.document.geometry && (props.document.geometry.geom_detail || documentType.value === 'waypoint')
@@ -138,10 +152,8 @@ function togglePinToSide(toggle: boolean) {
   setPinnedMode(mode);
 }
 
-// a click on the pin button: the side is kept on this device, for the next document pages (storePin)
 function onPinClicked() {
   togglePinToSide(true);
-  storePin(pinnedSide.value);
 }
 
 function setPinnedMode(mode: number) {
@@ -159,9 +171,9 @@ function setPinnedMode(mode: number) {
   window.document.documentElement.style.overflow = fullWindow.value ? 'hidden' : '';
 
   setTimeout(() => {
-    // deferred so that map.getSize() gets updated
-    if (olMap.value) {
-      olMap.value.fitMapToDocuments();
+    // deferred so that map.getSize() gets updated; a map the user moved (resize of the window, pin) keeps its view
+    if (mapInstance.value && !mapInstance.value.isMovedByUser()) {
+      mapInstance.value.fitMapToDocuments();
     }
   });
 }
@@ -170,7 +182,6 @@ function setPinnedMode(mode: number) {
 function onKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape' && fullWindow.value && !window.document.fullscreenElement) {
     setPinnedMode(0);
-    storePin('');
   }
 }
 
@@ -206,10 +217,10 @@ function getDownloadedFileName(name: string, extension: string) {
   return filename.replace(/[/\\?%*:|"<>]/g, ' ').replace(/\s+/g, '_') + extension;
 }
 
-// pins the map on the side (or the whole window) asked for by the link of the page (?pin=top), else on the side kept on this
-// device; a side that is not available here (the right one on a phone) gives the first one
+// pins the map on the side (or the whole window) asked for by the link of the page (?pin=top); a side that is not
+// available here (the right one on a phone) gives the first one
 function pinAtStart() {
-  const pin = parseMapUrl(route.query).pin ?? storedPin();
+  const pin = parseMapUrl(route.query).pin;
   if (!pin) return;
   // 0: unpinned, then the sides, in the order of this screen, then the whole window
   for (let i = 0; i < FULL_WINDOW; i++) {
@@ -236,6 +247,11 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.buttons .button span + span,
+.buttons .button .fa-icon + span {
+  margin-left: 0.4rem;
+}
+
 .map-container {
   margin-top: 1rem;
   margin-bottom: 1rem;

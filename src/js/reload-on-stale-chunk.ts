@@ -1,6 +1,7 @@
-// After a deploy, a page opened before it requests lazy chunks that no longer exist (translations, edition views...).
-// Vite then emits vite:preloadError: reload to get the new index.html, onto the target route when the chunk was needed
-// by a navigation. At most once a minute, so that a chunk really missing from a deploy can't cause a reload loop.
+// After a deploy, a page opened before it requests lazy chunks (edition views...) or dictionaries (the language store
+// emits it too) that no longer exist. Vite then emits vite:preloadError: reload to get the new index.html, onto the
+// target route when the chunk was needed by a navigation. At most once a minute, so that a chunk really missing from a
+// deploy can't cause a reload loop.
 
 const STORAGE_KEY = 'c2c.preloadErrorReload';
 const MIN_DELAY_BETWEEN_RELOADS = 60 * 1000;

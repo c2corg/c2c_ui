@@ -1,9 +1,10 @@
 import { mount } from '@vue/test-utils';
-import { AxiosError } from 'axios';
 import { describe, expect, it } from 'vitest';
 
 import BaseForm from './BaseForm.vue';
 import FormField from './FormField.vue';
+
+import { HttpError } from '@/js/apis/http';
 
 // the promise of the form, with the error of the API
 type FormPromise = { error: unknown } | null;
@@ -91,8 +92,8 @@ describe('BaseForm', () => {
   it('shows an unexpected error above the form when the API did not answer', async () => {
     const wrapper = mountForm({ promise: { error: null } });
 
-    // a network error: axios gives no response
-    (wrapper.vm.promise as NonNullable<FormPromise>).error = new AxiosError('Network Error', 'ERR_NETWORK');
+    // a network error: the HTTP client gives no response
+    (wrapper.vm.promise as NonNullable<FormPromise>).error = new HttpError('Network Error', 'ERR_NETWORK', {});
     await wrapper.vm.$nextTick();
 
     expect(wrapper.find('.notification.is-danger').text()).toBe('An unexpected error occurred, please try again');

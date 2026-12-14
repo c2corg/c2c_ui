@@ -1,18 +1,19 @@
-import axios, { type AxiosInstance } from 'axios';
+import { HttpClient } from '@/js/apis/http';
 
 class YetiService {
-  axios: AxiosInstance;
+  http: HttpClient;
 
   constructor() {
-    this.axios = axios.create({ baseURL: 'https://api.ensg.eu/' });
+    this.http = new HttpClient({ baseURL: 'https://api.ensg.eu/' });
   }
 
   zonesBra() {
-    return this.axios.get('/zonesbra');
+    return this.http.get('/zonesbra');
   }
 
-  bra() {
-    return this.axios.get('/bra');
+  // T: the summary of the bulletins, as the caller reads it
+  bra<T = unknown>() {
+    return this.http.get<T>('/bra');
   }
 }
 

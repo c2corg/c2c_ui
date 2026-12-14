@@ -8,6 +8,7 @@ import {
   type MapLayer,
 } from '@/components/map/map-layers';
 import config from '@/js/config';
+import { lineCoordinates } from '@/js/geo/geometry';
 import { extentFromLonLat } from '@/js/geo/projection';
 import { getEmbeddedImage, getEmbeddedImageUrl, getImageUrl, type Image, type ImageFormat } from '@/js/image-urls';
 
@@ -298,10 +299,7 @@ function bandTiles(z: number, track: number[][][], waypoints: number[][], scale:
 const linesOf = (geometry: Geometry | null): number[][][] => {
   if (!geometry) return [];
   if (geometry.geometries) return geometry.geometries.flatMap(linesOf);
-  const type = (geometry as { type?: string }).type;
-  if (type === 'LineString') return [geometry.coordinates as number[][]];
-  if (type === 'MultiLineString') return geometry.coordinates as number[][][];
-  return [];
+  return lineCoordinates(geometry as { type: string });
 };
 
 const parse = (json?: string | null): Geometry | null => {

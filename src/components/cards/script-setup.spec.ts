@@ -12,7 +12,9 @@ import CardActivitiesItem from './utils/CardActivitiesItem.vue';
 import BestPeriods from '@/components/generics/BestPeriods.vue';
 import DropdownButton from '@/components/generics/DropdownButton.vue';
 import LoadingNotification from '@/components/generics/LoadingNotification.vue';
+import TranslatedParts from '@/components/generics/TranslatedParts.vue';
 import ModalConfirmation from '@/components/generics/modals/ModalConfirmation.vue';
+import { fakeGettext, fakeNgettext } from '@/js/gettext-test-utils';
 
 vi.mock('@/views/static-views/NotFoundView.vue', () => ({
   default: { name: 'NotFoundView', template: '<p class="not-found">Not found</p>' },
@@ -25,7 +27,8 @@ const $documentUtils = {
   getOutingDatesLocalized: () => '12 March',
 };
 const globalProperties = {
-  $gettext: (text: string) => text,
+  $gettext: fakeGettext,
+  $ngettext: fakeNgettext,
   $documentUtils,
   $filters: { stripMarkdown: (text: string) => text },
 } as never;
@@ -58,13 +61,13 @@ describe('FeedCard', () => {
   const mountFeedCard = (props: Record<string, unknown>) =>
     shallowMount(FeedCard, {
       props: { item: item(props) },
-      global: { renderStubDefaultSlot: true, config: { globalProperties } },
+      global: { renderStubDefaultSlot: true, stubs: { TranslatedParts }, config: { globalProperties } },
     });
 
   it('describes the change of the document', () => {
     expect(mountFeedCard({}).text()).toContain('has created a new outing');
     expect(mountFeedCard({ change_type: 'added_photos', document: { type: 'r', locales: [] } }).text()).toContain(
-      'has added images to route'
+      'has added images to the route'
     );
   });
 
@@ -112,7 +115,8 @@ describe('BestPeriods', () => {
       global: {
         config: {
           globalProperties: {
-            $gettext: (text: string) => text,
+            $gettext: fakeGettext,
+            $ngettext: fakeNgettext,
             $dateUtils: {
               hasSinglePeriod: (period: boolean[]) =>
                 period.join() !== 'true,false,true,false,false,false,false,false,false,false,false,false',

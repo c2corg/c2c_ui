@@ -1,8 +1,13 @@
-import { mount } from '@vue/test-utils';
-import { describe, expect, it } from 'vitest';
+import { flushPromises, mount } from '@vue/test-utils';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, isProxy } from 'vue';
 
 import MarkdownEditor from './MarkdownEditor.vue';
+
+import { ApiData } from '@/js/apis/BaseApi';
+
+const api = vi.hoisted(() => ({ getDocumentLink: vi.fn() }));
+vi.mock('@/js/apis/c2c', () => ({ default: api }));
 
 const EditorButton = defineComponent({
   name: 'EditorButton',
@@ -23,6 +28,11 @@ const mountEditor = (modelValue: string, images: { document_id: number; locales?
         globalProperties: {
           $gettext: (text: string) => text,
           $filters: { uppercaseFirstLetter: (text: string) => text },
+          $language: { current: 'fr' },
+          $documentUtils: {
+            getDocumentTitle: (doc: { title: string; title_prefix?: string | null }) =>
+              doc.title_prefix ? `${doc.title_prefix} : ${doc.title}` : doc.title,
+          },
         } as never,
       },
       stubs: { EditorButton, LinkHelper: true, Markdown: true, Thumbnail: true, IconActivity: true },
@@ -124,5 +134,90 @@ describe('MarkdownEditor', () => {
     await wrapper.find('.emoji-choice[title=":rock_climbing:"]').trigger('click');
     expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual(['Great:sunglasses::rock_climbing: day']);
     wrapper.unmount();
+  });
+
+  describe('a full address of a document of the site', () => {
+    const ADDRESS = 'https://www.camptocamp.org/summits/12/fr/x';
+    const answer = (data: unknown) => new ApiData(Promise.resolve({ data } as never));
+    const link = { document_id: 12, link: 'waypoints/12', document_type: 'w', title: 'Granier', title_prefix: null };
+
+    beforeEach(() => api.getDocumentLink.mockReset());
+
+    const paste = async (wrapper: ReturnType<typeof mountEditor>, text: string) => {
+      const event = new Event('paste', { cancelable: true }) as ClipboardEvent;
+      Object.defineProperty(event, 'clipboardData', { value: { getData: () => text } });
+      wrapper.find('textarea').element.dispatchEvent(event);
+      await flushPromises();
+      return event;
+    };
+
+    it('pasted, is written [[type/id|title]] once the API gives the document', async () => {
+      api.getDocumentLink.mockReturnValue(answer(link));
+      const wrapper = mountEditor('See  then');
+      wrapper.find('textarea').element.setSelectionRange(4, 4);
+      const event = await paste(wrapper, ADDRESS);
+
+      expect(event.defaultPrevented).toBe(true);
+      expect(api.getDocumentLink).toHaveBeenCalledWith(12, 'fr');
+      expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual(['See [[waypoints/12|Granier]] then']);
+      wrapper.unmount();
+    });
+
+    it('is left as written when it changed meanwhile', async () => {
+      let resolve: (value: unknown) => void = () => {};
+      api.getDocumentLink.mockReturnValue(new ApiData(new Promise((r) => (resolve = r)) as never));
+      const wrapper = mountEditor('');
+      await paste(wrapper, ADDRESS);
+      const textarea = wrapper.find('textarea').element;
+      textarea.value = 'edited';
+      resolve({ data: link });
+      await flushPromises();
+      expect(textarea.value).toBe('edited');
+      wrapper.unmount();
+    });
+
+    it('is left as written when the API fails', async () => {
+      // a plain function, not a spy: a spy settles the ApiData it returns (a thenable), rejected
+      const spy = api.getDocumentLink;
+      let asked = 0;
+      api.getDocumentLink = (() => {
+        asked++;
+        const refused = Promise.reject(new Error('404'));
+        refused.catch(() => undefined);
+        return new ApiData(refused as never);
+      }) as never;
+      const wrapper = mountEditor('');
+      await paste(wrapper, ADDRESS);
+      expect(asked).toBe(1);
+      expect(wrapper.find('textarea').element.value).toBe(ADDRESS);
+      wrapper.unmount();
+      api.getDocumentLink = spy;
+    });
+
+    it('is left to the browser in the parentheses of a [label](...)', async () => {
+      const wrapper = mountEditor('[the summit](');
+      wrapper.find('textarea').element.setSelectionRange(13, 13);
+      const event = await paste(wrapper, ADDRESS);
+      expect(event.defaultPrevented).toBe(false);
+      expect(api.getDocumentLink).not.toHaveBeenCalled();
+      wrapper.unmount();
+    });
+
+    it('is not touched when not a page of a document', async () => {
+      const wrapper = mountEditor('');
+      const event = await paste(wrapper, 'https://www.camptocamp.org/routes?bbox=1,2,3,4');
+      expect(event.defaultPrevented).toBe(false);
+      expect(api.getDocumentLink).not.toHaveBeenCalled();
+      wrapper.unmount();
+    });
+
+    it('given to the link window, is written [[type/id|text]]', async () => {
+      api.getDocumentLink.mockReturnValue(answer(link));
+      const wrapper = mountEditor('');
+      (wrapper.vm as unknown as { insertLink: (chunk: string, url: string) => void }).insertLink('the summit', ADDRESS);
+      await flushPromises();
+      expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual(['[[waypoints/12|the summit]]']);
+      wrapper.unmount();
+    });
   });
 });

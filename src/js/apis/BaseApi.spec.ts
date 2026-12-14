@@ -7,6 +7,8 @@ import c2c from './c2c';
 import forum from './forum';
 import photon from './photon';
 
+import { httpResponse } from '@/js/apis/http-test-utils';
+
 // let pending promises settle, and node report unhandled rejections
 const flush = () => new Promise((resolve) => setTimeout(resolve));
 
@@ -25,20 +27,20 @@ describe('ApiData', () => {
   });
 
   it('exposes the response of a successful request', async () => {
-    vi.spyOn(api.axios, 'get').mockResolvedValue({ data: { id: 1 } });
+    vi.spyOn(api.http, 'get').mockResolvedValue(httpResponse({ data: { id: 1 } }));
     const success = vi.fn();
 
     const result = api.get('/doc').then(success);
     await flush();
 
-    expect(success).toHaveBeenCalledWith({ data: { id: 1 } });
+    expect(success).toHaveBeenCalledWith(httpResponse({ data: { id: 1 } }));
     expect(result.loading).toBe(false);
     expect(result.data).toEqual({ id: 1 });
   });
 
   it('keeps the error of a failed request, without an unhandled rejection when then() has no error callback', async () => {
     const error = new Error('Network Error');
-    vi.spyOn(api.axios, 'get').mockRejectedValue(error);
+    vi.spyOn(api.http, 'get').mockRejectedValue(error);
     const success = vi.fn();
     const onCatch = vi.fn();
 
@@ -54,7 +56,7 @@ describe('ApiData', () => {
 
   it('passes the error to the error callback of then()', async () => {
     const error = new Error('Network Error');
-    vi.spyOn(api.axios, 'get').mockRejectedValue(error);
+    vi.spyOn(api.http, 'get').mockRejectedValue(error);
     const failure = vi.fn();
 
     api.get('/doc').then(() => {}, failure);
@@ -65,7 +67,7 @@ describe('ApiData', () => {
   });
 
   it('still reports an error thrown by a success callback', async () => {
-    vi.spyOn(api.axios, 'get').mockResolvedValue({ data: {} });
+    vi.spyOn(api.http, 'get').mockResolvedValue(httpResponse({ data: {} }));
     const bug = new TypeError("Cannot read properties of undefined (reading 'users')");
 
     api.get('/doc').then(() => {
@@ -92,14 +94,16 @@ describe('forum.getLatest', () => {
 
   it('links each topic to its last poster', async () => {
     const user = { username: 'alice', avatar_template: '/a/{size}.png' };
-    vi.spyOn(forum.axios, 'get').mockResolvedValue({
-      data: { users: [user], topic_list: { topics: [{ id: 1, last_poster_username: 'alice' }] } },
-    });
+    vi.spyOn(forum.http, 'get').mockResolvedValue(
+      httpResponse({
+        data: { users: [user], topic_list: { topics: [{ id: 1, last_poster_username: 'alice' }] } },
+      })
+    );
 
     const result = forum.getLatest([29, 40]);
     await flush();
 
-    expect(forum.axios.get).toHaveBeenCalledWith(
+    expect(forum.http.get).toHaveBeenCalledWith(
       '/latest.json?exclude_category_ids[]=29&exclude_category_ids[]=40',
       undefined
     );
@@ -109,7 +113,7 @@ describe('forum.getLatest', () => {
 
   it('keeps the error, without an unhandled rejection, when the forum is unreachable', async () => {
     const error = new Error('Network Error');
-    vi.spyOn(forum.axios, 'get').mockRejectedValue(error);
+    vi.spyOn(forum.http, 'get').mockRejectedValue(error);
 
     const result = forum.getLatest([29]);
     await flush();
@@ -127,7 +131,7 @@ describe('the API clients', () => {
     ['photon', photon],
   ])('%s is a BaseApi, whose requests give an ApiData', (name, api) => {
     expect(api).toBeInstanceOf(BaseApi);
-    vi.spyOn(api.axios, 'get').mockResolvedValue({ data: {} });
+    vi.spyOn(api.http, 'get').mockResolvedValue(httpResponse({ data: {} }));
     expect(api.get('/')).toBeInstanceOf(ApiData);
     vi.restoreAllMocks();
   });

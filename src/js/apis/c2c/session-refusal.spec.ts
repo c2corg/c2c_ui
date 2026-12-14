@@ -1,9 +1,14 @@
-import type { AxiosAdapter } from 'axios';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { sentWithFormerToken, sessionRefusal } from './session-refusal';
 
 import { CamptocampApi } from '@/js/apis/c2c';
+import { fetchAnswer } from '@/js/apis/http-test-utils';
+
+// the Authorization header of a request sent with fetch
+const authorization = (init?: RequestInit) => new Headers(init?.headers).get('Authorization');
+
+afterEach(() => vi.unstubAllGlobals());
 
 const TOKEN = 'JWT token="the.token"';
 
@@ -36,9 +41,11 @@ describe('sessionRefusal', () => {
 
 describe('onSessionRefused', () => {
   const api = (status: number, data: unknown) => {
-    const c2c = new CamptocampApi();
-    c2c.axios.defaults.adapter = ((config) => Promise.reject({ response: { status, data }, config })) as AxiosAdapter;
-    return c2c;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(fetchAnswer(data, { status })))
+    );
+    return new CamptocampApi();
   };
 
   it('calls back with the reason, and still fails the request', async () => {
@@ -47,7 +54,7 @@ describe('onSessionRefused', () => {
     const callback = vi.fn();
     c2c.onSessionRefused(callback);
 
-    await expect(c2c.axios.get('/users/account')).rejects.toMatchObject({ response: { status: 401 } });
+    await expect(c2c.http.get('/users/account')).rejects.toMatchObject({ response: { status: 401 } });
     expect(callback).toHaveBeenCalledWith('invalid');
   });
 
@@ -56,7 +63,7 @@ describe('onSessionRefused', () => {
     const callback = vi.fn();
     c2c.onSessionRefused(callback);
 
-    await expect(c2c.axios.get('/users/account')).rejects.toBeTruthy();
+    await expect(c2c.http.get('/users/account')).rejects.toBeTruthy();
     expect(callback).not.toHaveBeenCalled();
   });
 });
@@ -83,23 +90,25 @@ describe('a request sent with a token renewed meanwhile', () => {
   it('is sent again with the current token', async () => {
     const c2c = new CamptocampApi();
     const sent: unknown[] = [];
-    c2c.axios.defaults.adapter = ((config) => {
-      sent.push(config.headers.Authorization);
-      if (config.headers.Authorization === 'JWT token="new"') {
-        return Promise.resolve({ data: { ok: true }, status: 200, statusText: 'OK', headers: {}, config });
-      }
-      // the token is renewed while this request is on its way
-      c2c.setAuthorizationToken('new');
-      return Promise.reject({
-        response: { status: 401, data: { status: 'error', errors: [{ description: 'Invalid token' }] } },
-        config,
-      });
-    }) as AxiosAdapter;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_url: string, init?: RequestInit) => {
+        sent.push(authorization(init));
+        if (authorization(init) === 'JWT token="new"') {
+          return Promise.resolve(fetchAnswer({ ok: true }));
+        }
+        // the token is renewed while this request is on its way
+        c2c.setAuthorizationToken('new');
+        return Promise.resolve(
+          fetchAnswer({ status: 'error', errors: [{ description: 'Invalid token' }] }, { status: 401 })
+        );
+      })
+    );
     c2c.setAuthorizationToken('old');
     const refusedSession = vi.fn();
     c2c.onSessionRefused(refusedSession);
 
-    const response = await c2c.axios.get('/users/account');
+    const response = await c2c.http.get('/users/account');
 
     expect(response.data).toEqual({ ok: true });
     expect(sent).toEqual(['JWT token="old"', 'JWT token="new"']);
@@ -109,18 +118,20 @@ describe('a request sent with a token renewed meanwhile', () => {
   it('is sent again once only', async () => {
     const c2c = new CamptocampApi();
     let calls = 0;
-    c2c.axios.defaults.adapter = ((config) => {
-      calls += 1;
-      // a new token each time: still refused
-      c2c.setAuthorizationToken(`token-${calls}`);
-      return Promise.reject({
-        response: { status: 401, data: { status: 'error', errors: [{ description: 'Invalid token' }] } },
-        config,
-      });
-    }) as AxiosAdapter;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => {
+        calls += 1;
+        // a new token each time: still refused
+        c2c.setAuthorizationToken(`token-${calls}`);
+        return Promise.resolve(
+          fetchAnswer({ status: 'error', errors: [{ description: 'Invalid token' }] }, { status: 401 })
+        );
+      })
+    );
     c2c.setAuthorizationToken('token-0');
 
-    await expect(c2c.axios.get('/users/account')).rejects.toBeTruthy();
+    await expect(c2c.http.get('/users/account')).rejects.toBeTruthy();
     expect(calls).toBe(2);
   });
 });
