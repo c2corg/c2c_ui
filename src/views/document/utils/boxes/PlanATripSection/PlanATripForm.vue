@@ -480,6 +480,11 @@ const { documentType } = useDocumentType(props);
 }
 
 /* the dark theme of the app (src/stores/app-settings.ts, App.vue): dark buttons and fields */
+/* the track of the toggle is --c2c-grey-darker, near white on the dark theme: unchecked, a raised surface */
+html[data-theme='dark'] .toggle input:not(:checked) + .slider {
+  background-color: var(--app-dark-surface-raised);
+}
+
 html[data-theme='dark'] .plan-trip-from-to {
   .addresses-container .swap-icon .swap-button {
     background: var(--app-dark-surface);

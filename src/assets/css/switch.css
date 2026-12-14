@@ -134,3 +134,10 @@
     background: var(--c2c-info);
   }
 }
+
+/* the dark theme: the off track is a raised surface with the grey border of the inputs; the checked tracks keep their
+   color, the white paddle stays white */
+html[data-theme='dark'] .switch[type='checkbox']:not(:checked) + label::before {
+  background: var(--app-dark-surface-raised);
+  border-color: var(--c2c-grey);
+}

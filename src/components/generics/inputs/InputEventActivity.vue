@@ -87,4 +87,10 @@ const event_activities = computed(() => constants.event_activities);
   box-shadow: 0px 0px 8px 0px var(--c2c-danger);
   /* border: 1px solid $danger; */
 }
+
+/* the white disc behind an icon is a glaring circle on the dark theme */
+html[data-theme='dark'] .input-item svg {
+  background: var(--app-dark-surface-raised);
+  box-shadow: none;
+}
 </style>

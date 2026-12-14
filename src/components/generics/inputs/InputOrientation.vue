@@ -90,6 +90,11 @@ const { value_, toggle } = useArrayInputValue(props, emit);
   transition: 0.1s;
 }
 
+/* the letters of the unselected sectors have no fill: black, unreadable on the dark theme */
+html[data-theme='dark'] .input-orientation > g:not(.input-orientation-selected) > text {
+  fill: var(--app-dark-text);
+}
+
 .input-orientation > g.input-orientation-selected > text {
   fill: var(--c2c-white);
   transition: 0.1s;
