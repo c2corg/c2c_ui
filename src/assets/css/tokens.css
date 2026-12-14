@@ -22,7 +22,8 @@
   /* hover and focus of a link: the darker blue on light surfaces, a lighter one on dark ones */
   --c2c-blue-on-light-hover: rgb(15.641025641%, 37.4157868276%, 56.1236802413%);
   --c2c-blue-on-dark-hover: #97caf7;
-  /* the title of a document already visited (DocumentLink): a violet, 6:1 or more on the surfaces of each theme */
+  /* the title of a document already visited (DocumentLink): a violet. On white 6.5:1; on the dark surfaces 7.5:1 (#1a1a1a)
+   down to 4.9:1 (#3a3a3a), AA needs 4.5:1 */
   --c2c-visited-text-on-light: #6f42c1;
   --c2c-visited-text-on-dark: #b79df0;
   --c2c-visited-text: var(--c2c-visited-text-on-light);
