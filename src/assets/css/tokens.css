@@ -27,8 +27,6 @@
   --c2c-visited-text-on-light: #6b6b6b;
   --c2c-visited-text-on-dark: #a8a8a8;
   --c2c-visited-text: var(--c2c-visited-text-on-light);
-  /* the surface of a card, set by the card itself: the marker of the visited documents is painted in it until the visit */
-  --c2c-card-surface: var(--c2c-white);
   --c2c-link-text: var(--c2c-blue-on-light);
   --c2c-primary-text: var(--c2c-blue-on-light);
   --c2c-primary-text-hover: var(--c2c-blue-on-light-hover);
