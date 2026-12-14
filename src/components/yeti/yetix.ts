@@ -13,14 +13,7 @@ import type LineString from 'ol/geom/LineString';
 import { defineStore } from 'pinia';
 import { computed, markRaw, reactive } from 'vue';
 
-import type {
-  BulletinMountain,
-  SelectedBulletin,
-  SelectorLayer,
-  WinterRouteLegendItem,
-  YetiLegend,
-  YetiTab,
-} from './yetix-types';
+import type { SelectedBulletin, SelectorLayer, WinterRouteLegendItem, YetiLegend, YetiTab } from './yetix-types';
 
 import http from '@/js/apis/http';
 import ol from '@/js/libs/ol';
@@ -97,12 +90,6 @@ const defaultState = () => ({
   // overlays selector
   overlaysLayersSelector: [] as SelectorLayer[],
 
-  mountains: {
-    // by massif, once loaded
-    all: [] as Record<string, BulletinMountain[]> | [],
-    visible: [] as Record<string, BulletinMountain[]> | [],
-  },
-  bulletinsLoaded: false,
   showAvalancheBulletins: false,
   // the bulletin whose detail the Bulletin tab shows
   selectedBulletin: null as SelectedBulletin | null,
@@ -205,8 +192,6 @@ export const useYetixStore = defineStore('yetix', () => {
   const featuresTitle = computed(() => state.featuresTitle);
   const featuresLength = computed(() => state.featuresLength);
   const overlaysLayersSelector = computed(() => state.overlaysLayersSelector);
-  const mountains = computed(() => state.mountains);
-  const bulletinsLoaded = computed(() => state.bulletinsLoaded);
   const showAvalancheBulletins = computed(() => state.showAvalancheBulletins);
   const selectedBulletin = computed(() => state.selectedBulletin);
   const winterRoutes = computed(() => state.winterRoutes);
@@ -302,21 +287,12 @@ export const useYetixStore = defineStore('yetix', () => {
   function addLayerToOverlaysLayersSelector(layer: SelectorLayer, index: number) {
     addLayerToSelector(state.overlaysLayersSelector, layer, index);
   }
-  function setAllMountains(mountains: Record<string, BulletinMountain[]>) {
-    state.mountains.all = mountains;
-  }
-  function setVisibleMountains(mountains: Record<string, BulletinMountain[]>) {
-    state.mountains.visible = mountains;
-  }
   function setSelectedBulletin(bulletin: SelectedBulletin | null) {
     state.selectedBulletin = bulletin;
   }
   function setShowAvalancheBulletins(showAvalancheBulletins: boolean) {
     state.showAvalancheBulletins = showAvalancheBulletins;
     setOverlaysToLocalStorage({ avalanche: showAvalancheBulletins });
-  }
-  function setBulletinsLoaded(bool: boolean) {
-    state.bulletinsLoaded = bool;
   }
   function setWinterRoutes(routes: Feature[]) {
     // not proxied: a feature set through a proxy would stay indexed by its proxy in the layer source, which then
@@ -432,12 +408,6 @@ export const useYetixStore = defineStore('yetix', () => {
   function fetchAreas() {
     return fetchApi('yeti-extent');
   }
-  function fetchMountains() {
-    return fetchApi('zonesbra');
-  }
-  function fetchBulletins<T = unknown>() {
-    return fetchApi<T>('bra');
-  }
   function fetchNivoses() {
     return fetchApi('nivoses');
   }
@@ -494,8 +464,6 @@ export const useYetixStore = defineStore('yetix', () => {
     featuresTitle,
     featuresLength,
     overlaysLayersSelector,
-    mountains,
-    bulletinsLoaded,
     showAvalancheBulletins,
     selectedBulletin,
     winterRoutes,
@@ -536,11 +504,8 @@ export const useYetixStore = defineStore('yetix', () => {
     setFeaturesTitle,
     setFeaturesLength,
     addLayerToOverlaysLayersSelector,
-    setAllMountains,
-    setVisibleMountains,
     setShowAvalancheBulletins,
     setSelectedBulletin,
-    setBulletinsLoaded,
     setWinterRoutes,
     setShowWinterRoute,
     setWinterRouteLegend,
@@ -561,8 +526,6 @@ export const useYetixStore = defineStore('yetix', () => {
     setValidSimplifyTolerance,
     setDefault,
     fetchAreas,
-    fetchMountains,
-    fetchBulletins,
     fetchNivoses,
     fetchRomma,
     fetchFlowcapt,

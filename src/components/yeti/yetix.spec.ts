@@ -157,8 +157,8 @@ describe('Yetix store', () => {
   it('calls the yeti API', async () => {
     const { Yetix, http } = await loadYetix();
 
-    await expect(Yetix.fetchBulletins()).resolves.toEqual(httpResponse({ data: 'got' }));
-    expect(http.get).toHaveBeenCalledWith('https://api.ensg.eu/bra');
+    await expect(Yetix.fetchAreas()).resolves.toEqual(httpResponse({ data: 'got' }));
+    expect(http.get).toHaveBeenCalledWith('https://api.ensg.eu/yeti-extent');
   });
 
   it('updates the components using it', async () => {

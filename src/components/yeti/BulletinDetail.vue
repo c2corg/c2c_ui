@@ -38,6 +38,7 @@
       <ul v-if="problems.length" class="mb-2">
         <li v-for="(problem, i) of problems" :key="i" class="problem">
           <div class="is-flex is-align-items-center">
+            <problem-icon :type="problem.problemType" :size="28" class="problem-icon" />
             <span class="tag is-warning is-light problem-name">{{ problemName(problem.problemType) }}</span>
             <!-- where: on the next line when the name is long, rather than wider than a narrow column -->
             <span class="problem-where">
@@ -202,8 +203,9 @@
 <script setup lang="ts">
 import { computed, ref, watch, type PropType } from 'vue';
 
+import ProblemIcon from '@/components/generics/icons/ProblemIcon.vue';
 import SubPanelTitle from '@/components/yeti/SubPanelTitle.vue';
-import { plainText, toDangerLevel } from '@/components/yeti/avalanche-bulletin';
+import { plainText, problemLabel, toDangerLevel } from '@/components/yeti/avalanche-bulletin';
 import DangerLevel from '@/components/yeti/map-layers/DangerLevel.vue';
 import type { SelectedBulletin } from '@/components/yeti/yetix-types';
 import avalancheBulletins, { type AvalancheBulletin, type Elevation } from '@/js/apis/avalanche-bulletin-service';
@@ -281,20 +283,10 @@ const expired = computed(() => {
   return !props.historical && !!end && Date.now() > new Date(end).getTime();
 });
 
-const problemNames = computed<Record<string, string>>(() => ({
-  new_snow: $gettext('New snow'),
-  wind_slab: $gettext('Wind slab'),
-  persistent_weak_layers: $gettext('Persistent weak layers'),
-  wet_snow: $gettext('Wet snow'),
-  gliding_snow: $gettext('Gliding snow'),
-  cornices: $gettext('Cornices'),
-  no_distinct_avalanche_problem: $gettext('No distinct avalanche problem'),
-  favourable_situation: $gettext('Favourable situation'),
-}));
 const problems = computed(() => bulletin.value?.avalancheProblems ?? []);
 
 function problemName(type: string) {
-  return problemNames.value[type] ?? type;
+  return problemLabel($gettext, type);
 }
 
 // an elevation band of a problem: '2200' (m) or 'treeline'
@@ -409,6 +401,11 @@ dd + dt {
 .problem-name {
   white-space: normal;
   height: auto;
+}
+
+.problem-icon {
+  flex: none;
+  margin-right: 0.4rem;
 }
 
 .problem-where {

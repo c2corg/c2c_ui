@@ -1,5 +1,4 @@
 // The shapes of the Yetix state
-import type MultiPolygon from 'ol/geom/MultiPolygon';
 import type { Component } from 'vue';
 
 // a layer of the base, slopes, overlays or yeti selectors: its button, and the layer it shows
@@ -17,9 +16,6 @@ export type SelectorLayer = {
   contentComponent?: Component;
   contentTitleComponent?: Component;
 };
-
-// a mountain of the avalanche bulletins (its properties), by massif
-export type BulletinMountain = { mountain: string; name: string; geometry: MultiPolygon; urls: { url: string }[] };
 
 // the legend of the yeti risk, from the yeti API: texts by language
 export type YetiLegend = {

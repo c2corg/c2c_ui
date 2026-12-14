@@ -1,38 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { bulletinRegionId, dangerAtElevation, plainText, toDangerLevel } from './avalanche-bulletin';
+import { dangerAtElevation, plainText, problemLabel, toDangerLevel } from './avalanche-bulletin';
 
-describe('bulletinRegionId', () => {
-  // a zone as a box: [west, south, east, north]
-  const inBox =
-    ([west, south, east, north]: number[]) =>
-    ([lon, lat]: [number, number]) =>
-      lon >= west && lon <= east && lat >= south && lat <= north;
+describe('problemLabel', () => {
+  const $gettext = (text: string) => text;
 
-  it('gives the EAWS id of the French massifs', () => {
-    expect(bulletinRegionId({ country: 'France', name: 'Mont-Blanc' })).toBe('FR-03');
-    expect(bulletinRegionId({ country: 'France', name: 'Cerdagne-Canigou' })).toBe('FR-74');
-    // Andorra has its own service
-    expect(bulletinRegionId({ country: 'France', name: 'Andorre-(massif)' })).toBeNull();
-    expect(bulletinRegionId({ country: null, name: null })).toBeNull();
-  });
-
-  it('gives a micro-region of its service that the zone covers', () => {
-    // Valle d'Aosta, south-east of Aosta (Champorcher, Gressoney…)
-    expect(bulletinRegionId({ country: 'Italy', numZone: 'IT-23', contains: inBox([7.4, 45.5, 8, 45.75]) })).toMatch(
-      /^IT-23-AO-/
-    );
-    // Davos
-    expect(
-      bulletinRegionId({ country: 'Switzerland', numZone: 'CH', contains: inBox([9.75, 46.75, 9.9, 46.83]) })
-    ).toBe('CH-5123');
-    // the same box, of another service
-    expect(
-      bulletinRegionId({ country: 'Italy', numZone: 'IT-23', contains: inBox([9.75, 46.75, 9.9, 46.83]) })
-    ).toBeNull();
-    // the services of the c2c API only
-    expect(bulletinRegionId({ country: 'Norway', numZone: 'NO', contains: () => true })).toBeNull();
-    expect(bulletinRegionId({ country: 'Switzerland', name: 'Davos', numZone: 'CH' })).toBeNull();
+  it('gives the label of a known problem type, the raw type otherwise', () => {
+    expect(problemLabel($gettext, 'wind_slab')).toBe('Wind slab');
+    expect(problemLabel($gettext, 'persistent_weak_layers')).toBe('Persistent weak layers');
+    expect(problemLabel($gettext, 'some_unknown_problem')).toBe('some_unknown_problem');
   });
 });
 

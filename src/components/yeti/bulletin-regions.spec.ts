@@ -2,79 +2,53 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { findBulletinRegions } from './bulletin-regions';
 
-import yetiService from '@/js/apis/yeti-service';
+import avalancheBulletins, { type RegionRating } from '@/js/apis/avalanche-bulletin-service';
 
-const square = (west: number, south: number) => ({
-  type: 'Polygon',
-  coordinates: [
-    [
-      [west, south],
-      [west + 0.3, south],
-      [west + 0.3, south + 0.2],
-      [west, south + 0.2],
-      [west, south],
-    ],
-  ],
-});
-const zone = (name: string, west: number, south: number) => ({
-  type: 'Feature',
-  properties: { name, country: 'France' },
-  geometry: square(west, south),
-});
-const summary = (name: string) => ({ zone: name, country: 'France', name, urls: [], danger: { max: 2 } });
+const findAvalancheRegions = vi.fn();
+vi.mock('@/js/apis/avalanche-regions', () => ({
+  findAvalancheRegions: (...args: unknown[]) => findAvalancheRegions(...args),
+}));
+
 // points in EPSG:3857: Chamonix (Mont-Blanc), Grenoble area (Belledonne), the middle of nowhere
 const chamonix = { geom: JSON.stringify({ type: 'Point', coordinates: [765000, 5767000] }) };
 const belledonne = { geom: JSON.stringify({ type: 'Point', coordinates: [673000, 5670000] }) };
 const nowhere = { geom: JSON.stringify({ type: 'Point', coordinates: [0, 0] }) };
 
+const rating = (regionId: string): RegionRating => ({ regionId, mainDate: '2026-01-01', maxRating: 'considerable' });
+
 describe('findBulletinRegions', () => {
   beforeEach(() => {
-    vi.spyOn(yetiService, 'zonesBra').mockResolvedValue({
-      data: {
-        type: 'FeatureCollection',
-        features: [zone('Mont-Blanc', 6.7, 45.8), zone('Belledonne', 5.9, 45.2), zone('Vanoise', 6.5, 45.3)],
-      },
-    } as never);
-    vi.spyOn(yetiService, 'bra').mockResolvedValue({
-      data: { zones: [summary('Mont-Blanc'), summary('Belledonne'), summary('Vanoise'), summary('Elsewhere')] },
-    } as never);
+    findAvalancheRegions.mockResolvedValue([]);
+    vi.spyOn(avalancheBulletins, 'getLatestRatings').mockResolvedValue([rating('FR-03'), rating('FR-08')]);
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it('maps the zones a geometry crosses to their EAWS region', async () => {
+  it('maps a geometry to the EAWS regions it crosses, with their rating', async () => {
+    findAvalancheRegions.mockResolvedValueOnce(['FR-03']);
     const regions = await findBulletinRegions([chamonix]);
-    expect(regions.map((region) => [region.bra.name, region.regionId])).toEqual([['Mont-Blanc', 'FR-03']]);
-    expect(regions[0].failed).toBe(false);
+    expect(regions).toEqual([{ regionId: 'FR-03', rating: rating('FR-03'), failed: false }]);
   });
 
-  it('gives the union of the regions of several geometries', async () => {
+  it('gives the union of the regions of several geometries, without duplicates', async () => {
+    findAvalancheRegions.mockResolvedValueOnce(['FR-03']).mockResolvedValueOnce(['FR-03', 'FR-08']);
     const regions = await findBulletinRegions([chamonix, belledonne, null]);
     expect(regions.map((region) => region.regionId).sort()).toEqual(['FR-03', 'FR-08']);
   });
 
-  it('ignores zones without usable geometry', async () => {
-    vi.spyOn(yetiService, 'zonesBra').mockResolvedValue({
-      data: {
-        type: 'FeatureCollection',
-        features: [
-          {
-            type: 'Feature',
-            properties: { name: 'Empty', country: 'France' },
-            geometry: { type: 'MultiPolygon', coordinates: [[]] },
-          },
-          { type: 'Feature', properties: { name: 'Null', country: 'France' }, geometry: null },
-          zone('Mont-Blanc', 6.7, 45.8),
-        ],
-      },
-    } as never);
-    const regions = await findBulletinRegions([chamonix]);
-    expect(regions.map((region) => region.bra.name)).toEqual(['Mont-Blanc']);
-  });
-
-  it('gives none without geometry, nor zone', async () => {
+  it('gives none without geometry, nor region', async () => {
     expect(await findBulletinRegions([])).toEqual([]);
     expect(await findBulletinRegions([null, {}])).toEqual([]);
+    expect(findAvalancheRegions).not.toHaveBeenCalled();
+
+    findAvalancheRegions.mockResolvedValueOnce([]);
     expect(await findBulletinRegions([nowhere])).toEqual([]);
-    expect(yetiService.bra).not.toHaveBeenCalled();
+    expect(avalancheBulletins.getLatestRatings).not.toHaveBeenCalled();
+  });
+
+  it('gives a null rating for a region with no current one', async () => {
+    findAvalancheRegions.mockResolvedValueOnce(['FR-03']);
+    vi.spyOn(avalancheBulletins, 'getLatestRatings').mockResolvedValue([]);
+    const regions = await findBulletinRegions([chamonix]);
+    expect(regions).toEqual([{ regionId: 'FR-03', rating: null, failed: false }]);
   });
 });

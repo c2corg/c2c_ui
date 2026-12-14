@@ -76,7 +76,6 @@
 
     <dropdown-content>
       <span v-translate>Avalanche bulletins</span>
-      <counter v-if="showVisibleMountains">{{ countVisibleMountains }}</counter>
       <fa-icon
         icon="check-circle"
         v-if="showAvalancheBulletins"
@@ -84,31 +83,9 @@
         :title="$gettext('Visible on map')"
       />
       <template #content>
-        <div v-if="showVisibleMountains">
-          <div class="mb-2">
-            <input-checkbox @update:model-value="onShowAvalancheBulletins" :model-value="showAvalancheBulletins">
-              <span v-translate>Visible on map</span>
-            </input-checkbox>
-          </div>
-          <dl>
-            <div v-for="(mountainsForMassif, massif) of visibleMountains" :key="massif">
-              <dt>
-                {{ massif }}
-              </dt>
-              <div class="yetimountains-list px-4 py-3">
-                <dd v-for="mountain of mountainsForMassif" :key="mountain.name">
-                  <a :href="httpUrl(mountain.urls[0]?.url)" target="_blank">
-                    <fa-icon icon="external-link-alt" />
-                    {{ mountain.name }}
-                  </a>
-                </dd>
-              </div>
-            </div>
-          </dl>
-        </div>
-        <div v-else>
-          <info class="column" v-translate>Massifs could not be loaded</info>
-        </div>
+        <input-checkbox @update:model-value="onShowAvalancheBulletins" :model-value="showAvalancheBulletins">
+          <span v-translate>Visible on map</span>
+        </input-checkbox>
       </template>
     </dropdown-content>
   </div>
@@ -117,24 +94,14 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue';
 
-import Counter from '@/components/yeti/Counter.vue';
 import DropdownContent from '@/components/yeti/DropdownContent.vue';
-import Info from '@/components/yeti/Info.vue';
 import SubPanelTitle from '@/components/yeti/SubPanelTitle.vue';
 import { useYetixStore } from '@/components/yeti/yetix';
-import type { BulletinMountain } from '@/components/yeti/yetix-types';
-import { httpUrl } from '@/js/http-url';
 
 const Yetix = useYetixStore();
 
 const bra = computed(() => Yetix.bra);
-const visibleMountains = computed(() => Yetix.mountains.visible as Record<string, BulletinMountain[]> | null);
 const showAvalancheBulletins = computed(() => Yetix.showAvalancheBulletins);
-// -1 until the visible mountains are set (0 is not an error)
-const countVisibleMountains = computed(() =>
-  visibleMountains.value ? Object.values(visibleMountains.value).reduce((a, b) => a + b.length, 0) : -1
-);
-const showVisibleMountains = computed(() => countVisibleMountains.value >= 0);
 
 function onChange(event: unknown, prop: Parameters<typeof Yetix.setBra>[0]) {
   const value = prop === 'isDifferent' ? event : (event as Event & { target: HTMLInputElement }).target.value;
@@ -185,9 +152,5 @@ watch(
   .input-bra-high {
     top: 45px;
   }
-}
-
-.yetimountains-list {
-  columns: 3 170px;
 }
 </style>

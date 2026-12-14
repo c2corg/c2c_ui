@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AvalancheBox from './AvalancheBox.vue';
 
 import avalancheBulletins from '@/js/apis/avalanche-bulletin-service';
-import yetiService from '@/js/apis/yeti-service';
 
 // a route at Chamonix (EPSG:3857), up to 3000 m, in the Mont-Blanc massif
 const route = {
@@ -14,32 +13,11 @@ const route = {
   elevation_max: 3000,
   geometry: { geom: JSON.stringify({ type: 'Point', coordinates: [765000, 5767000] }) },
 };
-const massif = {
-  type: 'Feature',
-  properties: { name: 'Mont-Blanc', country: 'France' },
-  geometry: {
-    type: 'Polygon',
-    coordinates: [
-      [
-        [6.7, 45.8],
-        [7.0, 45.8],
-        [7.0, 46.0],
-        [6.7, 46.0],
-        [6.7, 45.8],
-      ],
-    ],
-  },
-};
-// the summary of api.ensg.eu: the max of the massif, and the ENSG page that goes away
-const summary = {
-  id: 'mb',
-  name: 'Mont-Blanc',
-  zone: 'Mont-Blanc',
-  country: 'France',
-  urls: [{ url: 'https://metaskirando.ovh/showbra.php?massif=3' }],
-  danger: { max: 4 },
-  orientations: {},
-  validUntil: '',
+// what findBulletinRegions gives: the EAWS region of the route, and its rating of today (danger 4)
+const region = {
+  regionId: 'FR-03',
+  rating: { regionId: 'FR-03', mainDate: '2026-01-01', maxRating: 'high' },
+  failed: false,
 };
 // 2 below 2400 m, 3 above
 const bulletin = {
@@ -50,6 +28,11 @@ const bulletin = {
     { mainValue: 'considerable', elevation: { lowerBound: '2400' } },
   ],
 };
+
+const findBulletinRegions = vi.fn();
+vi.mock('@/components/yeti/bulletin-regions', () => ({
+  findBulletinRegions: (...args: unknown[]) => findBulletinRegions(...args),
+}));
 
 const mountBox = async (isMobile = false, document: object = route, fetcher = () => getLatest) => {
   const wrapper = mount(AvalancheBox, {
@@ -78,7 +61,7 @@ const mountBox = async (isMobile = false, document: object = route, fetcher = ()
       },
     },
   });
-  // the zones, then the bulletins once the browser is idle
+  // the regions, then the bulletins once the browser is idle
   await vi.waitFor(() => expect(fetcher()).toHaveBeenCalled());
   await flushPromises();
   return wrapper;
@@ -89,10 +72,7 @@ let getOfDay: ReturnType<typeof vi.fn>;
 
 describe('AvalancheBox', () => {
   beforeEach(() => {
-    vi.spyOn(yetiService, 'zonesBra').mockResolvedValue({
-      data: { type: 'FeatureCollection', features: [massif] },
-    } as never);
-    vi.spyOn(yetiService, 'bra').mockResolvedValue({ data: { zones: [summary] } } as never);
+    findBulletinRegions.mockResolvedValue([region]);
     getLatest = vi.spyOn(avalancheBulletins, 'getLatestBulletins').mockResolvedValue([bulletin] as never) as never;
     getOfDay = vi.spyOn(avalancheBulletins, 'getBulletinsOfDay').mockResolvedValue([bulletin] as never) as never;
   });
@@ -105,7 +85,7 @@ describe('AvalancheBox', () => {
     const wrapper = await mountBox();
 
     expect(getLatest).toHaveBeenCalledWith('FR-03', 'fr', expect.any(AbortSignal));
-    // 3 at 3000 m, not the max (4) of the summary
+    // 3 at 3000 m, not the max (4) of the rating
     expect(wrapper.find('.icon-bra-level').text()).toBe('3');
     // the official bulletin, not the ENSG page; YETI on its bulletin
     expect(wrapper.find('a[href]').attributes('href')).toMatch(/\/avalanche-bulletins\/regions\/FR-03\/latest\/pdf$/);
@@ -212,7 +192,7 @@ describe('AvalancheBox', () => {
 
       expect(getOfDay).toHaveBeenCalledWith('FR-03', '2026-02-10', 'fr', expect.any(AbortSignal));
       expect(getLatest).not.toHaveBeenCalled();
-      // 2 at 2000 m (the route goes up to 3000 m), not the 4 of the summary of today
+      // 2 at 2000 m (the route goes up to 3000 m), not the 4 of the rating of today
       expect(wrapper.find('.icon-bra-level').text()).toBe('2');
       // the day of the outing is the one of the page: no date line
       expect(wrapper.text()).not.toContain('2026-02-10');

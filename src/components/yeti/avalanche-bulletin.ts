@@ -1,71 +1,19 @@
-import { MICRO_REGION_POINTS } from '@/components/yeti/eaws-micro-regions';
 import type { DangerRating, DangerRatingValue, ValidTimePeriod } from '@/js/apis/avalanche-bulletin-service';
 
-// The bulletin zones of api.ensg.eu (France, by name) and the massifs of Météo-France, whose numbers are the EAWS
-// region ids FR-01 to FR-74. Andorra (71) has its own service. Goes away with the EAWS regions on the map (#5171).
-const FRENCH_MASSIFS: Record<string, number> = {
-  Chablais: 1,
-  Aravis: 2,
-  'Mont-Blanc': 3,
-  Bauges: 4,
-  Beaufortain: 5,
-  'Haute-Tarentaise': 6,
-  Chartreuse: 7,
-  Belledonne: 8,
-  Maurienne: 9,
-  Vanoise: 10,
-  'Haute-Maurienne': 11,
-  'Grandes-Rousses': 12,
-  Thabor: 13,
-  Vercors: 14,
-  Oisans: 15,
-  Pelvoux: 16,
-  Queyras: 17,
-  Devoluy: 18,
-  Champsaur: 19,
-  'Embrunais-Parpaillon': 20,
-  Ubaye: 21,
-  'Haut-Var-Haut-Verdon': 22,
-  Mercantour: 23,
-  'Cinto-Rotondo': 40,
-  'Renoso-Incudine': 41,
-  'Pays-Basque': 64,
-  'Aspe-Ossau': 65,
-  'Haute-Bigorre': 66,
-  'Aure-Louron': 67,
-  Luchonnais: 68,
-  Couserans: 69,
-  'Haute-Ariege': 70,
-  'Orlu-St-Barthelemy': 72,
-  'Capcir-Puymorens': 73,
-  'Cerdagne-Canigou': 74,
-};
-
-/** A bulletin zone of api.ensg.eu; `contains` tells whether a point ([lon, lat]) is in it */
-export type BulletinZone = {
-  country?: string | null;
-  name?: string | null;
-  // the EAWS id of its service (CH, IT-23…), none for the French massifs
-  numZone?: string | null;
-  contains?: (lonLat: [number, number]) => boolean;
-};
-
-/**
- * The EAWS region id of a bulletin zone of the map, null when the c2c API has no bulletin for it: the French massif,
- * else a micro-region the zone covers (its micro-regions all have the same bulletin)
- */
-export function bulletinRegionId({ country, name, numZone, contains }: BulletinZone): string | null {
-  if (country === 'France') {
-    const massif = name ? FRENCH_MASSIFS[name] : undefined;
-    return massif ? `FR-${String(massif).padStart(2, '0')}` : null;
-  }
-  if (!numZone || !contains) {
-    return null;
-  }
-  const regionId = Object.keys(MICRO_REGION_POINTS).find(
-    (id) => id.startsWith(`${numZone}-`) && contains(MICRO_REGION_POINTS[id])
-  );
-  return regionId ?? null;
+// The problems of a bulletin (EAWS avalancheProblems, and Météo-France's situations avalancheuses typiques, the same
+// ids): labels for ProblemIcon.vue (BulletinDetail.vue, the map layer's popup)
+export function problemLabel($gettext: (text: string) => string, type: string): string {
+  const labels: Record<string, string> = {
+    new_snow: $gettext('New snow'),
+    wind_slab: $gettext('Wind slab'),
+    persistent_weak_layers: $gettext('Persistent weak layers'),
+    wet_snow: $gettext('Wet snow'),
+    gliding_snow: $gettext('Gliding snow'),
+    cornices: $gettext('Cornices'),
+    no_distinct_avalanche_problem: $gettext('No distinct avalanche problem'),
+    favourable_situation: $gettext('Favourable situation'),
+  };
+  return labels[type] ?? type;
 }
 
 const DANGER_NUMBERS: Partial<Record<DangerRatingValue, number>> = {

@@ -1,3 +1,5 @@
+import type { FeatureCollection, Geometry } from 'geojson';
+
 import { HttpClient, isHttpError } from '@/js/apis/http';
 import config from '@/js/config';
 
@@ -92,6 +94,46 @@ export type AvalancheBulletin = {
 
 export type AvalancheBulletins = { bulletins: AvalancheBulletin[] };
 
+// one row per EAWS micro-region, for a day: the summary the map layer colours regions with (no bulletin text), null
+// fields meaning no rating. groupId: regions sharing the exact same bulletin (a hover/stroke hint, never a merge)
+export type RegionRating = {
+  regionId: string;
+  mainDate: string;
+  maxRating?: DangerRatingValue;
+  ratingLow?: DangerRatingValue;
+  ratingHigh?: DangerRatingValue;
+  elevationBound?: string;
+  problems?: string[];
+  aspects?: string[];
+  validEnd?: string;
+  groupId?: string;
+};
+export type RegionRatings = { regions: RegionRating[] };
+
+// one EAWS micro-region (GeoJSON properties, WGS84 polygon): what the map layer draws and bulletin-regions.ts
+// intersects a route or an outing against. country/provider are null for a region with no service reading it yet.
+export type AvalancheRegionProperties = {
+  id: string;
+  name?: string;
+  country?: string | null;
+  provider?: string | null;
+  startDate?: string;
+  endDate?: string;
+};
+export type AvalancheRegions = FeatureCollection<Geometry, AvalancheRegionProperties>;
+
+export type AvalancheServiceCoverage = 'bulletin' | 'rating' | 'none';
+// an EAWS service (SLF, AINEVA...): the regions it covers, and coverage (full CAAML, danger-only, or not read)
+export type AvalancheService = {
+  id: string;
+  name: string;
+  coverage: AvalancheServiceCoverage;
+  // the official page(s) of the service, by language when the service gives several
+  urls?: Record<string, string>;
+  regions: string[];
+};
+export type AvalancheServices = { services: AvalancheService[] };
+
 class AvalancheBulletinService {
   http: HttpClient;
 
@@ -125,6 +167,49 @@ class AvalancheBulletinService {
   /** The official PDF of a French massif, through the API: the key of Météo-France stays on the server */
   pdfUrl(regionId: string) {
     return `${config.urls.api}/avalanche-bulletins/regions/${regionId}/latest/pdf`;
+  }
+
+  /** The danger summary of every EAWS region with a current rating: what the map layer colours itself with */
+  getLatestRatings(signal?: AbortSignal) {
+    return this.http
+      .get<RegionRatings>('/avalanche-bulletins/ratings/latest', { signal })
+      .then((response) => response.data.regions);
+  }
+
+  /** The ratings of a day (YYYY-MM-DD): none when the API has nothing stored for it (404) */
+  getRatingsOfDay(day: string, signal?: AbortSignal) {
+    return this.http
+      .get<RegionRatings>(`/avalanche-bulletins/ratings/${day}`, { signal })
+      .then((response) => response.data.regions)
+      .catch((error: unknown) => {
+        if (isHttpError(error) && error.response?.status === 404) return [];
+        throw error;
+      });
+  }
+
+  /**
+   * The EAWS services, and the regions they cover: not built yet on every deployment (preprod before production), so a
+   * missing endpoint (404) degrades to no service known, rather than failing the map layer
+   */
+  getServices(signal?: AbortSignal) {
+    return this.http
+      .get<AvalancheServices>('/avalanche-bulletins/services', { signal })
+      .then((response) => response.data.services)
+      .catch((error: unknown) => {
+        if (isHttpError(error) && error.response?.status === 404) return [];
+        throw error;
+      });
+  }
+
+  /**
+   * The EAWS micro-regions valid today, simplified, as GeoJSON (WGS84): drawn by the map layer, and tested against a
+   * document's geometry by bulletin-regions.ts. Fetched for the whole of Europe rather than bbox-per-move: the
+   * simplified set is small (~630 regions, ~200 kB gzip), so one request (cached by `avalanche-regions.ts`, one ETag)
+   * is simpler and cheaper than refetching while panning.
+   */
+  getRegions(lang?: string, signal?: AbortSignal) {
+    const params = { simplified: 1, ...(lang && API_LANGS.includes(lang) ? { lang } : {}) };
+    return this.http.get<AvalancheRegions>('/avalanche-regions', { params, signal }).then((response) => response.data);
   }
 }
 

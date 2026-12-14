@@ -2,7 +2,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import AreaLayer from './AreaLayer.vue';
-import AvalancheBulletinsLayer from './AvalancheBulletinsLayer.vue';
 import MapLayers from './MapLayers.vue';
 import OverlaysLayers from './OverlaysLayers.vue';
 import { mountInMap } from './test-utils';
@@ -30,7 +29,6 @@ describe('yeti map layers events', () => {
     ['OverlaysLayers', OverlaysLayers, ['map-click', 'map-pointermove']],
     ['MapLayers', MapLayers, ['map-moveend']],
     ['AreaLayer', AreaLayer, ['map-moveend']],
-    ['AvalancheBulletinsLayer', AvalancheBulletinsLayer, ['map-moveend']],
     ['ElevationProfile', ElevationProfile, ['showFeature', 'hideFeature']],
   ] as const)('%s removes its map handlers on unmount', (_, component, events) => {
     yetixEvents.all.clear();
