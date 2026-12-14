@@ -27,8 +27,12 @@
 
     <!-- keep router view in last -->
     <div class="page-content is-block-print">
-      <!-- without a network: what still opens -->
-      <div v-if="!offline.online && !offlineBannerClosed" class="offline-banner no-print" role="status">
+      <!-- without a network: what still opens. Not over the ski game, reached from there -->
+      <div
+        v-if="!offline.online && !offlineBannerClosed && route.name !== 'schuss'"
+        class="offline-banner no-print"
+        role="status"
+      >
         <router-link :to="{ name: 'offline' }">
           <fa-icon icon="plug" />&nbsp;{{ $gettext('Offline: open Favourites') }}
         </router-link>
@@ -54,6 +58,7 @@
 
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 
 import AlertWindow from './components/alert-window/AlertWindow.vue';
 import BottomNav from './components/app/BottomNav.vue';
@@ -76,9 +81,11 @@ import { useSideMenuCanPin, useSideMenuPinned } from '@/js/composables/side-menu
 import { imageViewerRequested } from '@/js/vue-plugins/image-viewer';
 import { isStandalone } from '@/pwa/install';
 import { remind, shouldRemind } from '@/pwa/offline-reminder';
+import { keepSchussOffline } from '@/pwa/schuss-offline';
 import { useAppSettingsStore } from '@/stores/app-settings';
 import { useFavouritesStore } from '@/stores/favourites';
 import { useOfflineStore } from '@/stores/offline';
+import { useSyncedPreferencesStore } from '@/stores/synced-preferences';
 
 // loaded with the first image shown, with Swiper (#4877)
 const ImageViewer = defineAsyncComponent(() => import('./components/image-viewer/ImageViewer.vue'));
@@ -87,7 +94,7 @@ defineOptions({ name: 'App' });
 
 const homePage = useIsHomePage();
 const topAd = useHasTopAd();
-const { $gettext, $router, $screen } = useGlobalProperties();
+const { $gettext, $ngettext, $router, $screen } = useGlobalProperties();
 // in the navigation on wide screens (Navigation.vue), under it otherwise
 const largeTopAd = computed(() => topAd.value && $screen.isWidescreen);
 const sideMenuPinned = useSideMenuPinned();
@@ -98,10 +105,13 @@ const sideMenuKeptOpen = computed(() => sideMenuCanPin.value && homePage.value);
 const appSettings = useAppSettingsStore();
 const standalone = isStandalone();
 
+const route = useRoute();
 const offline = useOfflineStore();
 // started at once: a logged in user's favourites of the device are sent to the account, the changes made without a
 // network too
 useFavouritesStore();
+// started at once too: the preferences of the account are read, and the changes made without a network sent
+useSyncedPreferencesStore();
 // closed until the network comes back and goes again
 const offlineBannerClosed = ref(false);
 watch(
@@ -113,13 +123,32 @@ watch(
   }
 );
 
-// once a day, online: the offline topos to download again (incomplete or old), before leaving
+// phones: the game for the hut (src/pwa/schuss-offline.ts), kept for offline once online. Not on wide screens, where
+// it is only at /schuss
+let schussKept = false;
+watch(
+  () => appSettings.isMobileShell && offline.online,
+  (online) => {
+    if (online && !schussKept) {
+      schussKept = true;
+      // after the page, not before
+      setTimeout(() => void keepSchussOffline().catch(() => (schussKept = false)), 5000);
+    }
+  },
+  { immediate: true }
+);
+
+// once a day, online: the offline topos to download again (incomplete, or more than 30 days old), before leaving
 void offline.ready.then(() => {
-  const count = offline.needingAttention.length;
+  const count = offline.toRemind.length;
   if (shouldRemind(count, offline.online)) {
-    remind(`${$gettext('Offline topos to check:')} ${count}.`, $gettext('Favourites'), () => {
-      void $router.push({ name: 'offline', query: { tab: 'offline' } });
-    });
+    remind(
+      $ngettext('%{n} offline topo to check.', '%{n} offline topos to check.', count),
+      $gettext('Favourites'),
+      () => {
+        void $router.push({ name: 'offline', query: { tab: 'offline' } });
+      }
+    );
   }
 });
 
@@ -174,7 +203,7 @@ html {
   border: 0;
   padding: 0;
   font: inherit;
-  color: var(--c2c-link);
+  color: var(--c2c-link-text);
   cursor: pointer;
 
   &:hover {
@@ -369,7 +398,20 @@ button.dropdown-item {
   --app-border: rgba(0, 0, 0, 0.12);
   --app-hover: rgba(0, 0, 0, 0.05);
   --app-text-muted: #6b6b6b;
+  /* the box of a checkbox or a radio, its border, and the off track of a switch (with its border) */
+  --app-field-background: var(--c2c-white);
+  --app-control-border: var(--c2c-grey-lighter);
+  --app-switch-off: var(--c2c-grey-light);
+  --app-switch-off-border: transparent;
+  /* the shell of the site (navigation, side menu, mobile menu and its entries) and the hover of its entries */
+  --app-nav-background: var(--c2c-white);
+  --app-nav-hover: var(--c2c-light);
+  /* the fill of the buttons of the Yeti map controls, under white text: the same dark grey on both themes (--c2c-grey-dark
+     is the light text of the dark theme) */
+  --app-map-button: hsl(0, 0%, 29%);
   --app-accent-background: #fff5e6;
+  /* the background of the previews (edited document, text of a section), light yellow */
+  --app-preview-background: #ffffe0;
   --app-dark-background: #1a1a1a;
   --app-dark-field: #1f1f1f;
   --app-dark-surface-sunken: #232323;
@@ -382,7 +424,6 @@ button.dropdown-item {
   --app-dark-border: rgba(255, 255, 255, 0.15);
   --app-dark-border-light: rgba(255, 255, 255, 0.08);
   --app-dark-accent-background: #3a2f1a;
-  --app-dark-link: #6db4ff;
 }
 
 /* the text size of the app settings, in both layouts: Bulma's base is 14px */
@@ -424,6 +465,10 @@ html[data-theme='dark'] {
      inputs...) but also the text on the colored ones (buttons of the maps, Yeti, Itinévert...), which must stay white.
      The white surfaces get their dark background below. */
   --c2c-body-background-color: var(--app-dark-background);
+  --c2c-link-text: var(--c2c-blue-on-dark);
+  --c2c-primary-text: var(--c2c-blue-on-dark);
+  --c2c-primary-text-hover: var(--c2c-blue-on-dark-hover);
+  --c2c-visited-text: var(--c2c-visited-text-on-dark);
   --c2c-text: var(--app-dark-text);
   --c2c-color-text: var(--app-dark-text);
   --c2c-grey-darker: var(--app-dark-text-strong);
@@ -432,6 +477,7 @@ html[data-theme='dark'] {
   --c2c-grey-lightest: var(--app-dark-border-light);
   --c2c-grey-lighter: var(--app-dark-border);
   --c2c-hover-background: var(--app-dark-surface-hover);
+  --c2c-hover-background-external: #2b3846;
   --c2c-input-placeholder-color: #7a7a7a;
   --c2c-primary-light: #1e3a5f;
   --c2c-card-border: 1px solid var(--app-dark-border-light);
@@ -442,6 +488,13 @@ html[data-theme='dark'] {
   --app-hover: rgba(255, 255, 255, 0.06);
   --app-text-muted: var(--app-dark-text-muted);
   --app-accent-background: var(--app-dark-accent-background);
+  --app-preview-background: var(--app-dark-accent-background);
+  --app-field-background: var(--app-dark-field);
+  --app-control-border: var(--c2c-grey);
+  --app-switch-off: var(--app-dark-surface-raised);
+  --app-switch-off-border: var(--c2c-grey);
+  --app-nav-background: var(--app-dark-field);
+  --app-nav-hover: var(--app-dark-surface);
 
   /* the orange buttons of the site (c2c-color, "Join" in the navigation): their text stays dark, as on the light theme */
   .button.c2c-color,
@@ -529,7 +582,7 @@ html[data-theme='dark'] {
   }
   .has-text-info,
   .has-text-link {
-    color: var(--app-dark-link);
+    color: var(--c2c-blue-on-dark);
   }
   .has-background-light,
   .has-background-white {
@@ -596,7 +649,7 @@ html[data-theme='dark'] {
     background-color: #303030;
   }
   .table a:not(.button):not(.tag) {
-    color: var(--app-dark-link);
+    color: var(--c2c-blue-on-dark);
   }
   .control.has-icons-left,
   .control.has-icons-right {

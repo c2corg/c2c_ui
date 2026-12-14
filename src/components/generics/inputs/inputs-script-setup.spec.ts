@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import dayjs from 'dayjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, nextTick } from 'vue';
-import { createRouter, createWebHistory } from 'vue-router';
+import { createMemoryHistory, createRouter, createWebHistory } from 'vue-router';
 
 import InputAddress from './InputAddress.vue';
 import InputAutocomplete from './InputAutocomplete.vue';
@@ -137,12 +137,12 @@ describe('InputDocument', () => {
       global: { ...global, stubs: { ...global.stubs, Activities: true, IconHeightDiffUp: true } },
       attachTo: document.body,
     });
-  const search = async (wrapper: ReturnType<typeof mountInput>) => {
+  const search = async (wrapper: ReturnType<typeof mountInput>, text = 'Arête') => {
     vi.useFakeTimers();
     vi.spyOn(c2c, 'search').mockReturnValue(
       new ApiData(Promise.resolve({ data: { routes: { documents: routes } } } as never))
     );
-    await wrapper.find('input').setValue('Arête');
+    await wrapper.find('input').setValue(text);
     await vi.advanceTimersByTimeAsync(300);
     await flushPromises();
   };
@@ -154,6 +154,60 @@ describe('InputDocument', () => {
     expect(c2c.search).toHaveBeenCalledWith({ q: 'Arête', t: 'r', limit: 7, l: 'fr', pl: 'fr' });
     expect(wrapper.findAll('.dropdown-item-option')).toHaveLength(2);
     expect(wrapper.emitted('load-options')).toHaveLength(1);
+  });
+
+  it('searches a name of two characters holding a digit, not two letters', async () => {
+    const wrapper = mountInput({});
+    await search(wrapper, 'K2');
+    expect(c2c.search).toHaveBeenCalledWith({ q: 'K2', t: 'r', limit: 7, l: 'fr', pl: 'fr' });
+
+    vi.mocked(c2c.search).mockClear();
+    await search(wrapper, 'Bu');
+    expect(c2c.search).not.toHaveBeenCalled();
+  });
+
+  it('lists the results as links to the documents, picked by a plain click only', async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', component: { template: '<div />' } },
+        { path: '/routes/:id', name: 'route', component: { template: '<div />' } },
+      ],
+    });
+    await router.push('/');
+    const wrapper = mount(InputDocument, {
+      props: { documentType: 'route', linkOptions: true },
+      global: {
+        ...global,
+        plugins: [router],
+        config: {
+          globalProperties: {
+            ...(globalProperties as object),
+            $documentUtils: {
+              ...(globalProperties as { $documentUtils: object }).$documentUtils,
+              getDocumentType: () => 'route',
+            },
+          } as never,
+        },
+        stubs: { ...global.stubs, Activities: true, IconHeightDiffUp: true },
+      },
+      attachTo: document.body,
+    });
+    await search(wrapper);
+
+    const links = wrapper.findAll('a.dropdown-item-option');
+    expect(links.map((link) => link.attributes('href'))).toEqual(['/routes/1', '/routes/2']);
+    // Ctrl+click and middle click are the browser's: nothing is picked
+    await links[0].trigger('click', { ctrlKey: true });
+    await links[0].trigger('click', { button: 1 });
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+    // a plain click picks it, the parent goes there: the link is not followed too (one navigation)
+    const push = vi.spyOn(router, 'push');
+    const plain = new MouseEvent('click', { bubbles: true, cancelable: true });
+    links[1].element.dispatchEvent(plain);
+    expect(plain.defaultPrevented).toBe(true);
+    expect(push).not.toHaveBeenCalled();
+    expect(wrapper.emitted('update:modelValue')).toEqual([[routes[1]]]);
   });
 
   it('adds and removes the chosen documents of a multiple input', async () => {

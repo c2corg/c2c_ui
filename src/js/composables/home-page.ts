@@ -1,6 +1,7 @@
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
+import { pullRefresh } from '@/js/composables/pull-refresh';
 import constants from '@/js/constants';
 
 /**
@@ -32,4 +33,24 @@ const DOCUMENT_VIEWS = new Set<unknown>(Object.values(constants.objectDefinition
 export function useHasTopAd() {
   const currentRoute = useCurrentRoute();
   return computed(() => DOCUMENT_VIEWS.has(currentRoute.value.name));
+}
+
+/**
+ * The click on the logo, a link to the home page. On the home page itself, where the link goes nowhere, the page shows
+ * its feed again, from the top (and is reloaded when it shows none, the dashboard): as the logo did when it reloaded
+ * the site.
+ */
+export function useHomeLogoClick() {
+  const router = useRouter();
+  return (event: MouseEvent) => {
+    // opened in another tab or window: the link does it
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    if (router.currentRoute.value.fullPath !== router.resolve({ name: 'home' }).fullPath) {
+      return;
+    }
+    window.scrollTo({ top: 0 });
+    void pullRefresh();
+  };
 }

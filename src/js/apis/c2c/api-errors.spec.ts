@@ -1,20 +1,20 @@
 import { mount } from '@vue/test-utils';
-import { AxiosError, AxiosHeaders, type AxiosResponse } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
 
 import { apiErrors, errorStatus, errorText } from './api-errors';
 
 import ModalConfirmation from '@/components/generics/modals/ModalConfirmation.vue';
+import { HttpError } from '@/js/apis/http';
+import { httpResponse } from '@/js/apis/http-test-utils';
 
-// a failed request of axios: with the answer of the server, or without (network error)
+// a failed request of the HTTP client: with the answer of the server, or without (network error)
 const failed = (response?: { status: number; data: unknown }) =>
-  new AxiosError(
+  new HttpError(
     'Request failed',
     response ? 'ERR_BAD_REQUEST' : 'ERR_NETWORK',
-    { method: 'post', url: '/routes', headers: new AxiosHeaders() },
-    null,
-    response && ({ ...response, statusText: '', headers: {}, config: {} } as AxiosResponse)
+    { method: 'post', url: '/routes', headers: {} },
+    response && httpResponse(response)
   );
 
 const UNEXPECTED = { location: 'body', name: '', description: 'An unexpected error occurred, please try again' };

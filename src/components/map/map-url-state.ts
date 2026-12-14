@@ -1,9 +1,11 @@
-// The settings of a document map (layers, protection areas, pinned side) are kept on this device, in the local storage,
+// The settings of a document map (layers, protection areas) are kept on this device, in the local storage,
 // with short stable ids rather than the titles of the layers (which are translated keys and may change with the map
 // engine): they follow the user from a document to the next one, and survive a reload and a new tab.
 // Of the base layer, only its category is kept (map-layers.ts): each document shows the layer of that category in its
 // country, an IGN map in France and a swisstopo one in Switzerland. The "Tracks" and "Routes" overlays are not kept: they
-// are turned on to explore an area, and each one fetches data as the map moves.
+// are turned on to explore an area, and each one fetches data as the map moves. The "Waypoints" one is kept apart, for
+// each type of page (waypoints-overlay.ts).
+// The pinned side of the map is not kept: it is only read from the URL (?pin=top), and a page without it is not pinned.
 // What a map shows is also written in the URL of its page, with the same ids
 // (?layer=ign&slopes=ign,swiss&overlays=outing,route&pin=top), to share it or bookmark it: a link with them shows them on
 // its page, without changing what the device keeps. On the lists of documents (/outings, /routes...), the URL is the only
@@ -12,7 +14,7 @@
 import type { LocationQuery, LocationQueryRaw } from 'vue-router';
 
 import { DENSITY_TYPES, type DensityType } from './density-overlays';
-import { baseLayers, categoryOf, LAYER_CATEGORIES, slopeLayers, type LayerCategory } from './map-layers';
+import { baseLayers, categoryOf, LAYER_CATEGORIES, mapSlopeLayers, type LayerCategory } from './map-layers';
 import { MAP_URL_KEYS } from './map-url-keys';
 
 import { getPreferences } from '@/js/vue-plugins/local-storage';
@@ -21,7 +23,9 @@ export type MapUrlState = {
   base: string;
   slopes: string[];
   overlays: DensityType[];
-  // false when the protection areas are hidden (they are shown by default where offered)
+  // the "Waypoints" overlay, on or off; not given when it is the default of the page (waypoints-overlay.ts)
+  waypoints?: boolean;
+  // the protection areas shown or hidden; in a URL, only when it differs from the default of the page
   protection: boolean;
   // '' when the map is not pinned, 'window' when it fills the window
   pin: string;
@@ -47,6 +51,7 @@ const BASE_IDS: Record<string, string> = {
   'Ordnance Survey (uk)': 'uk',
 };
 const SLOPE_IDS: Record<string, string> = {
+  'Expert slopes': 'expert',
   'IGN Slopes': 'ign',
   'SwissTopo Slopes': 'swiss',
 };
@@ -74,7 +79,7 @@ export function parseMapUrl(query: LocationQuery): Partial<MapUrlState> {
   if (base && baseLayers.some((layer) => layer.title === base)) state.base = base;
 
   if (query.slopes !== undefined) {
-    const known = new Set(slopeLayers.map((layer) => layer.title));
+    const known = new Set(mapSlopeLayers.map((layer) => layer.title));
     state.slopes = list(query.slopes)
       .map((id) => slopeTitles[id])
       .filter((title) => title && known.has(title));
@@ -84,7 +89,12 @@ export function parseMapUrl(query: LocationQuery): Partial<MapUrlState> {
     state.overlays = DENSITY_TYPES.filter((type) => list(query.overlays).includes(type));
   }
 
-  if (first(query.protection) === '0') state.protection = false;
+  const waypoints = first(query.waypoints);
+  if (waypoints === '1' || waypoints === '0') state.waypoints = waypoints === '1';
+
+  // '0' was written when they were shown by default
+  const protection = first(query.protection);
+  if (protection === '1' || protection === '0') state.protection = protection === '1';
 
   const pin = first(query.pin);
   if (PIN_SIDES.includes(pin)) state.pin = pin;
@@ -93,7 +103,13 @@ export function parseMapUrl(query: LocationQuery): Partial<MapUrlState> {
 }
 
 // the query with the map settings replaced by the current ones, and the other parameters untouched
-export function withMapUrl(query: LocationQuery, state: MapUrlState, defaultBase: string): LocationQueryRaw {
+export function withMapUrl(
+  query: LocationQuery,
+  state: MapUrlState,
+  defaultBase: string,
+  // the protection areas are shown by default on this page (/map, a paragliding take-off)
+  defaultProtection = false
+): LocationQueryRaw {
   const result: LocationQueryRaw = { ...query };
   for (const key of MAP_URL_KEYS) delete result[key];
 
@@ -101,7 +117,8 @@ export function withMapUrl(query: LocationQuery, state: MapUrlState, defaultBase
   const slopes = state.slopes.map((title) => SLOPE_IDS[title]).filter(Boolean);
   if (slopes.length) result.slopes = slopes.join(',');
   if (state.overlays.length) result.overlays = state.overlays.join(',');
-  if (!state.protection) result.protection = '0';
+  if (state.waypoints !== undefined) result.waypoints = state.waypoints ? '1' : '0';
+  if (state.protection !== defaultProtection) result.protection = state.protection ? '1' : '0';
   if (state.pin) result.pin = state.pin;
 
   return result;
@@ -117,23 +134,13 @@ function storedQuery(): LocationQuery {
   return (stored.get('settings') ?? {}) as LocationQuery;
 }
 
-// the pinned side kept on this device: 'top' or 'right' ('' when not pinned). The whole window is not kept: it hides the
-// page
-export function storedPin(): string {
-  const pin = first(storedQuery().pin);
-  return pin === 'top' || pin === 'right' ? pin : '';
-}
-
-// the side the user pinned the map on, or unpinned it (''); the whole window leaves the stored side as it was
-export function storePin(side: string) {
-  if (side === 'window') return;
+// the base map in grey under the slopes, kept on this device only (not in the URL): on unless turned off
+export const storedGreyMap = () => preferences().get('greyMap') !== false;
+export function storeGreyMap(grey: boolean) {
   try {
-    const query: LocationQueryRaw = { ...storedQuery() };
-    if (side) query.pin = side;
-    else delete query.pin;
-    preferences().set('settings', query);
+    preferences().set('greyMap', grey);
   } catch {
-    // no storage: the side lasts as long as the page
+    // no storage: the choice lasts as long as the page
   }
 }
 
@@ -154,16 +161,22 @@ export function storedLayerCategory(): LayerCategory | undefined {
 }
 
 // a setting the user changed, kept with the stored ones: the others shown by the page (from its link) are not stored. Only
-// what differs from the default is written; the overlays are not kept from a page to the next, the pinned side is kept
-// apart (storePin)
+// what differs from the default is written; the overlays and the pinned side are not kept from a page to the next (a pin
+// a device stored before is dropped at the next change)
 export function storeMapSettings(
   change: Partial<Omit<MapUrlState, 'base' | 'overlays' | 'pin'>> & { category?: LayerCategory },
   defaultBase: string
 ) {
   const { category = storedLayerCategory(), ...settings } = change;
-  const state = { slopes: [], overlays: [], protection: true, ...storedMapSettings(), ...settings };
+  const { protection, ...state } = { slopes: [], overlays: [], ...storedMapSettings(), ...settings };
   try {
-    const query: LocationQueryRaw = withMapUrl({}, { ...state, base: defaultBase, pin: storedPin() }, defaultBase);
+    const query: LocationQueryRaw = withMapUrl(
+      {},
+      { ...state, protection: false, base: defaultBase, pin: '' },
+      defaultBase
+    );
+    // the choice of the user, shown or hidden: the pages have different defaults
+    if (protection !== undefined) query.protection = protection ? '1' : '0';
     if (category && category !== categoryOf(defaultBase)) query.category = category;
     preferences().set('settings', query);
   } catch {

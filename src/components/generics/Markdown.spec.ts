@@ -1,9 +1,12 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
-import { h } from 'vue';
+import { h, nextTick, ref } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
 import Markdown from './Markdown.vue';
+
+import { LINK_MARKS_KEY, type LinkMarks } from '@/js/link-marks';
+import { loadSanitizer } from '@/js/sanitizer';
 
 // '@/js/config' reads CAMPTOCAMP_CONFIG, a constant injected by Vite (see vite.config.ts)
 const config = vi.hoisted(() => ({
@@ -11,12 +14,19 @@ const config = vi.hoisted(() => ({
 }));
 vi.mock('@/js/config', () => ({ default: config }));
 
-const mountMarkdown = async (content: string) => {
+// the content is shown once DOMPurify is loaded (sanitizer.ts)
+const rendered = async () => {
+  await loadSanitizer();
+  await flushPromises();
+};
+
+const mountMarkdown = async (content: string, marks?: ReturnType<typeof ref<LinkMarks>>) => {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
       { path: '/', name: 'home', component: { render: () => h('div') } },
       { path: '/routes/:id/:lang?/:title?', name: 'route', component: { render: () => h('div') } },
+      { path: '/moderation/:tab?', name: 'moderation', component: { render: () => h('div') } },
     ],
   });
   await router.push('/');
@@ -26,13 +36,71 @@ const mountMarkdown = async (content: string) => {
     props: { content },
     global: {
       plugins: [router],
-      config: { globalProperties: { $imageViewer: imageViewer, $language: { current: 'fr' } } as never },
+      config: {
+        globalProperties: {
+          $imageViewer: imageViewer,
+          $language: { current: 'fr' },
+          $gettext: (text: string, params: Record<string, string> = {}) =>
+            text.replace(/%\{(\w+)\}/g, (_, name: string) => params[name] ?? ''),
+          $dateUtils: { toLocalizedString: (date: string) => `date:${date}` },
+        } as never,
+      },
+      provide: marks ? { [LINK_MARKS_KEY as symbol]: marks } : {},
     },
   });
+  await rendered();
   return { wrapper, router, imageViewer };
 };
 
 describe('Markdown', () => {
+  it('tags the links to a copy of the Wayback Machine', async () => {
+    const { wrapper } = await mountMarkdown(
+      '<p><a href="https://web.archive.org/web/20160423083526/http://old.example/topo">topo</a></p>'
+    );
+    const tag = wrapper.find('.archive-tag');
+
+    expect(tag.text()).toBe('archive 2016');
+    expect(tag.attributes('title')).toBe(
+      'Archived copy of date:2016-04-23 (Wayback Machine) of http://old.example/topo'
+    );
+    expect(wrapper.find('a').attributes('title')).toBe(tag.attributes('title'));
+  });
+
+  it('marks the links that need a look for a moderator, also when the marks come later', async () => {
+    const marks = ref<LinkMarks>(new Map());
+    const { wrapper, router } = await mountMarkdown(
+      '<p><a href="http://dead.example/a">dead</a> <a href="https://ok.example/">ok</a></p>',
+      marks
+    );
+    expect(wrapper.findAll('a.link-mark')).toHaveLength(0);
+
+    marks.value = new Map([
+      [
+        'http://dead.example/a',
+        {
+          url: 'http://dead.example/a',
+          mark: 'broken',
+          status: 'dead',
+          langs: ['fr'],
+          fields: [],
+        },
+      ],
+    ]);
+    await nextTick();
+    const tag = wrapper.find('a.link-mark');
+    expect(tag.text()).toBe('Broken link');
+    expect(tag.attributes('href')).toBe('/moderation/broken-links?kind=external&q=http://dead.example/a');
+
+    await tag.trigger('click');
+    await flushPromises();
+    expect(router.currentRoute.value.query).toEqual({ kind: 'external', q: 'http://dead.example/a' });
+
+    // the text again (another language): marked again
+    await wrapper.setProps({ content: '<a href="http://dead.example/a">mort</a>' });
+    await rendered();
+    expect(wrapper.findAll('a.link-mark')).toHaveLength(1);
+  });
+
   it('links the documents through the router', async () => {
     const { wrapper, router } = await mountMarkdown(
       '<a c2c:role="internal-link" c2c:document-type="routes" c2c:document-id="12" c2c:lang="fr" c2c:slug="arete">Arête</a>'
@@ -177,6 +245,15 @@ describe('Markdown', () => {
     expect(wrapper.find('script').exists()).toBe(false);
 
     await wrapper.setProps({ content: '<p>Other</p>' });
+    await rendered();
     expect(wrapper.text()).toBe('Other');
+  });
+
+  it('shows the last content when it changes while the first one is sanitized', async () => {
+    const { wrapper } = await mountMarkdown('<p>First</p>');
+    await wrapper.setProps({ content: '<p>Second</p>' });
+    await wrapper.setProps({ content: '<p>Third</p>' });
+    await rendered();
+    expect(wrapper.text()).toBe('Third');
   });
 });

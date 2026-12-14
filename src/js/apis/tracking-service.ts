@@ -1,5 +1,4 @@
-import axios, { type AxiosInstance } from 'axios';
-
+import { HttpClient, type HttpParams } from '@/js/apis/http';
 import config from '@/js/config';
 
 export type Vendor = 'strava' | 'suunto' | 'garmin' | 'polar' | 'coros' | 'decathlon';
@@ -32,11 +31,11 @@ export type Geometry = { type: 'LineString'; coordinates: number[][] };
 
 class TrackingService {
   baseURL: string | undefined;
-  axios: AxiosInstance;
+  http: HttpClient;
 
   constructor() {
     this.baseURL = config.urls.tracking;
-    this.axios = axios.create({ baseURL: this.baseURL, headers: { common: {} } });
+    this.http = new HttpClient({ baseURL: this.baseURL });
   }
 
   get url() {
@@ -45,34 +44,34 @@ class TrackingService {
 
   setAuthorizationToken(token?: string | null) {
     if (token) {
-      this.axios.defaults.headers.common.Authorization = `Bearer ${token}`;
-    } else if (this.axios.defaults.headers.common.Authorization) {
-      delete this.axios.defaults.headers.common.Authorization;
+      this.http.defaults.headers.Authorization = `Bearer ${token}`;
+    } else {
+      delete this.http.defaults.headers.Authorization;
     }
   }
 
-  exchangeToken(vendor: Vendor, userId: number, params: unknown) {
-    return this.axios.get(`/${vendor}/exchange-token/${userId}`, { params });
+  exchangeToken(vendor: Vendor, userId: number, params: HttpParams) {
+    return this.http.get(`/${vendor}/exchange-token/${userId}`, { params });
   }
 
   requestGarminAuthorizationUrl(userId: number) {
-    return this.axios.get<{ url: string }>(`/garmin/request-token/${userId}`);
+    return this.http.get<{ url: string }>(`/garmin/request-token/${userId}`);
   }
 
   getStatus(userId: number) {
-    return this.axios.get<Partial<Record<Vendor, Status>>>(`/users/${userId}/status`);
+    return this.http.get<Partial<Record<Vendor, Status>>>(`/users/${userId}/status`);
   }
 
   getActivities(userId: number, lang?: string) {
-    return this.axios.get<Activity[]>(`/users/${userId}/activities${lang ? '?lang=' + lang : ''}`);
+    return this.http.get<Activity[]>(`/users/${userId}/activities${lang ? '?lang=' + lang : ''}`);
   }
 
   getActivityGeometry(userId: number, activityId: number) {
-    return this.axios.get<Geometry | undefined>(`/users/${userId}/activities/${activityId}/geometry`);
+    return this.http.get<Geometry | undefined>(`/users/${userId}/activities/${activityId}/geometry`);
   }
 
   deauthorize(vendor: Vendor, userId: number) {
-    return this.axios.post<void>(`/${vendor}/deauthorize/${userId}`);
+    return this.http.post<void>(`/${vendor}/deauthorize/${userId}`);
   }
 }
 

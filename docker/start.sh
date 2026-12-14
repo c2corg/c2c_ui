@@ -22,4 +22,6 @@ envsubst "\${PORT},\${HEALTH_HTTP_PORT},\${SERVER_NAME},\${LISTEN_FLAGS},\${C2C_
 
 /usr/local/bin/runtime-config.sh
 
-exec /usr/bin/openresty -g 'daemon off;'
+# the Brotli module (Dockerfile): loaded here, as the main configuration of the image includes ours only inside its http
+# block, or after it, too late for load_module. The -g directives come before the configuration file
+exec /usr/bin/openresty -g 'load_module modules/ngx_http_brotli_static_module.so; daemon off;'

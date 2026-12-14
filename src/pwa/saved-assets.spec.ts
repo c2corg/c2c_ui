@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  ASSET_TIMEOUT_MS,
   deleteLegacyCaches,
   keepAssets,
   keptAsset,
@@ -42,12 +43,54 @@ describe('saved assets', () => {
     expect(storage.keysOf(SAVED_ASSETS_CACHE)).toEqual([TILE_A, IMAGE].sort());
     // with CORS, from the network, and the service worker leaves these requests alone
     expect(fetch).toHaveBeenCalledTimes(3);
-    expect(fetch).toHaveBeenCalledWith(IMAGE, { credentials: 'omit', cache: 'reload' });
+    expect(fetch).toHaveBeenCalledWith(IMAGE, {
+      credentials: 'omit',
+      cache: 'reload',
+      signal: expect.any(AbortSignal),
+    });
   });
 
   it('counts a file the network did not answer as failed', async () => {
     vi.mocked(fetch).mockRejectedValueOnce(new TypeError('offline'));
     expect(await keepAssets([IMAGE])).toEqual({ keys: [], bytes: 0, failed: 1 });
+  });
+
+  it('tells how many files are done after each one, the failed ones included', async () => {
+    const progress: string[] = [];
+    await keepAssets([IMAGE, TILE_A, BROKEN], (done, total) => progress.push(`${done}/${total}`));
+    expect(progress).toEqual(['0/3', '1/3', '2/3', '3/3']);
+  });
+
+  it('counts a file that does not come in time as failed, the others kept', async () => {
+    vi.useFakeTimers();
+    try {
+      // the tile never answers, until its request is aborted
+      vi.mocked(fetch).mockImplementation(
+        (url, init) =>
+          new Promise((resolve, reject) => {
+            if (String(url) !== TILE_A) {
+              return resolve(new Response(String(url)));
+            }
+            init!.signal!.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+          })
+      );
+
+      const keeping = keepAssets([IMAGE, TILE_A]);
+      await vi.advanceTimersByTimeAsync(ASSET_TIMEOUT_MS - 1);
+      let settled = false;
+      void keeping.then(() => (settled = true));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(settled).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(1);
+      const kept = await keeping;
+      expect(kept.keys).toEqual([IMAGE]);
+      expect(kept.failed).toBe(1);
+      // no timer left behind by the files that came
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('removes only the files no saved document uses', async () => {

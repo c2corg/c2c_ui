@@ -27,6 +27,8 @@ const errorMessages: Record<string, string> = {
   navitia_budget_exceeded: $gettext('Public transport search is unavailable until tomorrow.'),
   navitia_disabled: $gettext('Public transport data is currently unavailable.'),
   navitia_budget_unavailable: $gettext('Public transport data is currently unavailable.'),
+  // the journey job is unknown to the API: expired (its result is kept for a while) or lost
+  unknown_job_id: $gettext('This search has expired, please search again.'),
 };
 </script>
 

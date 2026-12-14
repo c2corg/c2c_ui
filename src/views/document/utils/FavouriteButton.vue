@@ -12,8 +12,20 @@
     <!-- outline when not a favourite, filled when it is -->
     <fa-icon :icon="favourite ? 'bookmark' : ['far', 'bookmark']" :class="favourite ? 'has-text-primary' : ''" />
     <!-- the one sign that the page opens without a network, read before walking out of coverage -->
+    <!-- the dots of a spinner, turning: one more solid each eighth of its files downloaded, the others faint (all
+         drawn, the ring looks centred) -->
     <span v-if="busy" class="offline-badge is-busy">
-      <fa-icon icon="spinner" spin />
+      <svg viewBox="-10 -10 20 20" class="progress-dots" aria-hidden="true">
+        <circle
+          v-for="(dot, index) of progressDots"
+          :key="index"
+          :cx="dot.x"
+          :cy="dot.y"
+          r="2.2"
+          fill="currentColor"
+          :opacity="dot.done ? 1 : 0.35"
+        />
+      </svg>
     </span>
     <span v-else-if="offlineEntry" class="offline-badge" :class="'is-' + badge">
       <fa-icon icon="arrow-down" />
@@ -47,12 +59,12 @@ import { useGlobalProperties } from '@/js/composables/global-properties';
 import { notify, notifyWithAction, toast } from '@/js/toast';
 import { useFavouritesStore } from '@/stores/favourites';
 import { useOfflineStore } from '@/stores/offline';
-import { copyStateOf } from '@/views/user/favourite-rows';
+import { copyStateOf, formatPercent } from '@/views/user/favourite-rows';
 
 // the document of the page, kept in the language it is shown in
 const props = defineProps<{ documentType: string; documentId: number; lang: string; title: string }>();
 
-const { $gettext } = useGlobalProperties();
+const { $gettext, $language } = useGlobalProperties();
 const favourites = useFavouritesStore();
 const offline = useOfflineStore();
 const dialog = useTemplateRef<InstanceType<typeof ModalCard>>('dialog');
@@ -65,10 +77,22 @@ const offlineEntry = computed(() => favourites.copyOf(props.documentType, props.
 
 // the colour of the badge: fresh, an old copy, or one that may not open fully without a network
 const badge = computed(() => copyStateOf(offlineEntry.value));
+const percent = computed(() => offline.progressOf(props.documentType, props.documentId));
+// 1 dot solid when the download starts, 8 when its files are all there: clockwise from the top
+const DOTS = 8;
+const progressDots = computed(() => {
+  const solid = Math.max(1, Math.ceil(((percent.value ?? 0) * DOTS) / 100));
+  return Array.from({ length: DOTS }, (_, index) => {
+    const angle = (2 * Math.PI * index) / DOTS;
+    return { x: 7 * Math.sin(angle), y: -7 * Math.cos(angle), done: index < solid };
+  });
+});
 
 const label = computed(() => {
   if (busy.value) {
-    return $gettext('Saving offline…');
+    return percent.value === null
+      ? $gettext('Saving offline…')
+      : $gettext('Saving offline… %{percent}', { percent: formatPercent(percent.value, $language.current) });
   }
   if (!favourite.value) {
     return $gettext('Add to favourites');
@@ -77,6 +101,7 @@ const label = computed(() => {
     case 'incomplete':
       return $gettext('In favourites, saved offline: incomplete, download it again from Favourites');
     case 'old':
+    case 'very-old':
       return $gettext('In favourites, saved offline: an old copy, download it again from Favourites');
     case 'fresh':
       return $gettext('In favourites, saved offline');
@@ -185,12 +210,33 @@ defineExpose({ tap });
     background: var(--c2c-yellow);
   }
 
+  &.is-very-old {
+    /* --c2c-danger 65% on white, precomputed: color-mix() needs Chrome 111 and Safari 16.2 (.browserslistrc) */
+    background: hsl(348, 86%, 75%);
+  }
+
   &.is-incomplete {
     background: var(--c2c-danger);
   }
 
   &.is-busy {
     background: var(--c2c-grey);
+  }
+
+  .progress-dots {
+    animation: progress-dots-turn 1s steps(8) infinite;
+  }
+}
+
+@keyframes progress-dots-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .favourite-button .offline-badge .progress-dots {
+    animation: none;
   }
 }
 

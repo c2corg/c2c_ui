@@ -36,9 +36,9 @@
       left: 0;
       width: calc(3 * var(--switch-size));
       height: calc(1.5 * var(--switch-size));
-      border: 0.1rem solid transparent;
+      border: 0.1rem solid var(--app-switch-off-border);
       border-radius: var(--c2c-radius);
-      background: var(--c2c-grey-light);
+      background: var(--app-switch-off);
       content: '';
     }
 
@@ -102,6 +102,7 @@
 
   &:checked {
     + label::before {
+      border-color: transparent;
       background: var(--c2c-primary);
     }
 

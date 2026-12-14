@@ -40,7 +40,7 @@ const period = computed(() => {
       start = period.indexOf(true);
       end = period.lastIndexOf(true);
     }
-    return $dateUtils.month(start) + ' ' + $gettext('to', 'period') + ' ' + $dateUtils.month(end);
+    return $gettext('%{start} to %{end}', 'period', { start: $dateUtils.month(start), end: $dateUtils.month(end) });
   }
 
   // default case, enumerate months

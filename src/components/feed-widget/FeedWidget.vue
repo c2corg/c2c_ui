@@ -177,9 +177,21 @@ function load() {
   }[props.type];
 
   if (getFeed) {
-    promise.value = getFeed().then((response) => onLoad(response as FeedResponse));
+    const requested = feedOf();
+    promise.value = getFeed().then((response) => {
+      if (requested !== feedOf()) {
+        // for the feed shown before (another type, e.g. the personal feed read from the account): dropped, and the
+        // feed shown now loaded
+        load();
+        return;
+      }
+      onLoad(response as FeedResponse);
+    });
   }
 }
+
+// the feed a request is for
+const feedOf = () => `${props.type} ${route.fullPath}`;
 
 function initialize() {
   paginationToken = undefined;

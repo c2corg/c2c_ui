@@ -43,7 +43,7 @@ vi.mock('@/js/vue-plugins/router', () => ({
   },
 }));
 vi.mock('@/components/map/C2cMap.vue', () => ({ default: {} }));
-vi.mock('@/components/map/OlMap.vue', () => ({ default: {} }));
+
 // the viewer the images of a page open in
 const imageViewer = vi.hoisted(() => vi.fn());
 vi.mock('@/components/image-viewer/ImageViewer.vue', () => {
@@ -106,6 +106,23 @@ describe('offline store', () => {
     // bookmarking it again keeps the offline copy
     await offline.saveDocument(route);
     expect(offline.isOfflineReady('route', 12)).toBe(true);
+  });
+
+  it('tells how far the files of a download are, and forgets it when done', async () => {
+    const offline = useOfflineStore();
+    const seen: (number | null)[] = [];
+    // each file asked for: the share done before it
+    vi.mocked(fetch).mockImplementation(async () => {
+      seen.push(offline.progressOf('route', 12));
+      return new Response('0123456789');
+    });
+    expect(offline.progressOf('route', 12)).toBeNull();
+
+    await offline.saveDocument({ type: 'route', id: 12, lang: 'fr', title: 'Arête', mode: OFFLINE_MODE });
+
+    expect(seen[0]).toBe(0);
+    expect(seen.every((percent) => percent !== null && percent < 100)).toBe(true);
+    expect(offline.progressOf('route', 12)).toBeNull();
   });
 
   it('says a copy complete only with the code of its pages, which may be wanted at once offline', async () => {
@@ -262,6 +279,37 @@ describe('offline store', () => {
       '12:incomplete',
       '13:incomplete',
     ]);
+  });
+
+  it('reminds of the incomplete copies and of those more than 30 days old, not of a copy of a week', async () => {
+    const DAY = 24 * 3600 * 1000;
+    const offline = useOfflineStore();
+    await offline.ready;
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      // saved 10 days ago, 40 days ago, and today with a file missing
+      for (const [id, days] of [
+        [12, 10],
+        [13, 40],
+        [14, 0],
+      ]) {
+        vi.setSystemTime(Date.now() - days * DAY);
+        await offline.saveDocument({ type: 'route', id, lang: 'fr', title: 'Arête', mode: OFFLINE_MODE });
+        vi.setSystemTime(Date.now() + days * DAY);
+        const { keys, bytes } = offline.find('route', id)!.assets!;
+        await setAssets('route', id, { done: true, failed: id === 14 ? 1 : 0, keys: [...keys!], bytes });
+      }
+      await offline.refresh();
+
+      expect(offline.needingAttention.map(({ entry, attention }) => `${entry.id}:${attention}`)).toEqual([
+        '14:incomplete',
+        '13:expired',
+        '12:update',
+      ]);
+      expect(offline.toRemind.map(({ entry }) => entry.id)).toEqual([14, 13]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('loads the code of the pages of the saved documents again once per build, the files of a deploy being new', async () => {

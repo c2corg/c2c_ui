@@ -12,9 +12,13 @@
       <fa-icon icon="chevron-left" />
     </span>
     <!-- docs showed / total -->
-    {{ total === 0 ? 0 : firstDocumentPosition + 1 }}-{{ lastDocumentPosition }}
-    <span v-translate translate-context="1-30 of 200 results">of</span>
-    {{ total }}
+    {{
+      $gettext('%{first}-%{last} of %{total}', '1-30 of 200 results', {
+        first: total === 0 ? 0 : firstDocumentPosition + 1,
+        last: lastDocumentPosition,
+        total,
+      })
+    }}
     <!-- chevron right -->
     <span
       v-if="lastDocumentPosition < total"

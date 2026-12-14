@@ -7,6 +7,7 @@ import PlanATripSection from './PlanATripSection.vue';
 
 import NavitiaService from '@/js/apis/navitia-service';
 import transportService from '@/js/apis/transport-service';
+import { fakeGettext, fakeNgettext } from '@/js/gettext-test-utils';
 
 vi.mock('@/js/apis/transport-service', () => ({ default: { isReachable: vi.fn() } }));
 vi.mock('@/js/apis/navitia-service', () => ({
@@ -55,7 +56,8 @@ const mountSection = async (document = {}) => {
       stubs: { MapView: MapViewStub, PlanATripForm: true, PlanATripResults: true },
       config: {
         globalProperties: {
-          $gettext: (value: string) => value,
+          $gettext: fakeGettext,
+          $ngettext: fakeNgettext,
           $language: { current: 'fr' },
           $documentUtils: { getDocumentType: () => 'route' },
           $screen: { isMobile: false },

@@ -39,7 +39,9 @@ const indicatorStyle = computed(() => {
 
 // a finger dragging a map pans it, even down from the top of the page
 // the image viewer covers the page: a finger there swipes or pans a zoomed image, the arrow would be hidden under it
-const NO_PULL_SELECTOR = '.c2c-map, .image-viewer';
+// a finger dragged on the chart of the statistics of an outing moves its cursor
+// a finger on the slope of the ski game (src/views/SchussView.vue) steers the skier
+const NO_PULL_SELECTOR = '.c2c-map, .image-viewer, .statistics-chart-graph, .schuss';
 
 const atTop = () => (document.scrollingElement?.scrollTop ?? window.scrollY) <= 0;
 
@@ -137,7 +139,8 @@ onBeforeUnmount(() => {
   position: fixed;
   top: calc(52px + env(safe-area-inset-top));
   left: 50%;
-  z-index: 27;
+  /* above the top bar (MobileTopBar.vue, 28) and its search results, which can leave some page below them to pull */
+  z-index: 29;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -146,7 +149,7 @@ onBeforeUnmount(() => {
   border-radius: 50%;
   background: var(--app-surface);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-  color: var(--c2c-primary);
+  color: var(--c2c-primary-text);
   pointer-events: none;
   transition:
     transform 0.18s ease,

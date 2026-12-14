@@ -102,7 +102,18 @@ async function showViewer({ isMobile = false, shown = image(2) as ViewerImage, u
         DocumentLink: true,
         EditLink: true,
         FaIcon: true,
-        ImageInfo: { template: '<div />', methods: { hide() {}, toggle() {} } },
+        ImageInfo: {
+          template: '<div />',
+          data: () => ({ visible: false }),
+          methods: {
+            hide(this: { visible: boolean }) {
+              this.visible = false;
+            },
+            toggle(this: { visible: boolean }) {
+              this.visible = !this.visible;
+            },
+          },
+        },
       },
       config: {
         globalProperties: {
@@ -266,6 +277,22 @@ describe('ImageViewer', () => {
     swiperElement.swiper.emit('click', { target: swiperElement });
     await flushPromises();
     expect(wrapper.find('.image-viewer').classes()).not.toContain('hide-buttons');
+    wrapper.unmount();
+  });
+
+  it('keeps the buttons on tap while the infos are shown, on mobile', async () => {
+    const { wrapper, swiperElement } = await showViewer({ isMobile: true });
+
+    await wrapper.find('fa-icon-stub[icon="info-circle"]').trigger('click');
+    swiperElement.swiper.emit('click', { target: swiperElement });
+    await flushPromises();
+    expect(wrapper.find('.image-viewer').classes()).not.toContain('hide-buttons');
+
+    // closed by their button, the tap hides the buttons again
+    await wrapper.find('fa-icon-stub[icon="info-circle"]').trigger('click');
+    swiperElement.swiper.emit('click', { target: swiperElement });
+    await flushPromises();
+    expect(wrapper.find('.image-viewer').classes()).toContain('hide-buttons');
     wrapper.unmount();
   });
 

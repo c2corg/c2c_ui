@@ -1,12 +1,12 @@
 // The unread notifications of the signed in user on the forum, read from the browser with the forum cookie.
 // Live through Discourse's MessageBus when the forum allows it (credentials on /message-bus/), else polled.
-import { isAxiosError } from 'axios';
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 
 import { isForumModerator } from './forum-role';
 
 import forum, { type CurrentForumUser, type MessageBusMessage, type NotificationCounts } from '@/js/apis/forum';
+import { isHttpError } from '@/js/apis/http';
 
 const POLL_INTERVAL = 5 * 60 * 1000;
 // at most one refresh per 30 s when the user comes back to the page
@@ -56,7 +56,7 @@ export const useForumNotificationsStore = defineStore('forum-notifications', () 
     try {
       user = await forum.getCurrentUser();
     } catch (error) {
-      if (current === run && isAxiosError(error) && error.response?.status === 404) {
+      if (current === run && isHttpError(error) && error.response?.status === 404) {
         stop();
       }
       return false;

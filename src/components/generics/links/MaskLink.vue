@@ -1,12 +1,10 @@
 <template>
   <span>
     <button @click="toggleMask" class="button is-small is-ghost">
-      <!-- $gettext('Masked') -->
-      <!-- $gettext('Visible') -->
       <span
         role="img"
-        :title="$gettext(masked ? 'Masked' : 'Visible')"
-        :aria-label="$gettext(masked ? 'Masked' : 'Visible')"
+        :title="masked ? $gettext('Masked') : $gettext('Visible')"
+        :aria-label="masked ? $gettext('Masked') : $gettext('Visible')"
         ><fa-icon :icon="masked ? 'eye-slash' : 'eye'"
       /></span>
     </button>

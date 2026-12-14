@@ -1,6 +1,6 @@
 <template>
   <div class="control">
-    <input ref="geoFileInput" type="file" @change="uploadGeoFile" :accept="accept" />
+    <input ref="geoFileInput" type="file" @change="onChange" :accept="accept" />
     <button class="button is-primary is-small" @click="geoFileInput?.click()">
       <slot><span v-translate>Choose file</span></slot>
     </button>
@@ -8,37 +8,23 @@
 </template>
 
 <script setup lang="ts">
+// A button to choose a GPS file: the file chosen is given as it is, read by who listens (gps-file-input.ts)
 import { useTemplateRef } from 'vue';
 
-import isIos from '@/js/is-ios';
+import { gpsFileAccept } from '@/js/geo/gps-file-input';
 
-// iOS turns these extensions into its file types, and has none for GPX (nor FIT, TCX): its picker would grey out GPX
-// files, and let only KML ones be chosen. There, any file can be chosen: the map says when it holds no track
-const accept = isIos()
-  ? undefined
-  : '.gpx,.kml,.fit,.tcx,application/gpx+xml,application/vnd.ant.fit,application/vnd.google-earth.kml+xml,application/vnd.garmin.tcx+xml';
+const accept = gpsFileAccept();
 
-const emit = defineEmits(['click']);
+const emit = defineEmits<{ file: [file: File] }>();
 
 const geoFileInput = useTemplateRef<HTMLInputElement>('geoFileInput');
 
-function uploadGeoFile(event: Event) {
-  const reader = new FileReader();
-
-  reader.onload = () => {
-    emit('click', reader.result);
-  };
-
-  const file = (event.target as HTMLInputElement).files![0];
-  if (file.type === 'application/vnd.ant.fit' || file.name.toLowerCase().endsWith('.fit')) {
-    reader.readAsArrayBuffer(file);
-  } else {
-    reader.readAsText(file);
-  }
-
-  // empty the input, because if user wants to upload same trace
-  // change event is not fired
-  geoFileInput.value!.value = '';
+function onChange() {
+  const input = geoFileInput.value!;
+  const file = input.files?.[0];
+  // emptied: the same file can be chosen again (no change event otherwise)
+  input.value = '';
+  if (file) emit('file', file);
 }
 </script>
 

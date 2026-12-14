@@ -126,11 +126,9 @@ const title = computed(() => {
     case 'yesterday':
       return $gettext('Recorded yesterday by your activity tracker');
     default:
-      return (
-        $gettext('Recorded by your activity tracker on') +
-        ' ' +
-        $dateUtils.toLocalizedString(ownWallClock(shown.value?.activities[0].date ?? ''), 'dddd D MMMM')
-      );
+      return $gettext('Recorded by your activity tracker on %{date}', {
+        date: $dateUtils.toLocalizedString(ownWallClock(shown.value?.activities[0].date ?? ''), 'dddd D MMMM'),
+      });
   }
 });
 

@@ -13,6 +13,8 @@ export const state = {
   webgl: true,
   // the view of the maps created, in longitude, latitude
   extent: [6.7, 45.8, 6.9, 46.0] as Bounds,
+  // the zoom of the maps created
+  zoom: 10,
 };
 
 export function resetMocks() {
@@ -20,6 +22,7 @@ export function resetMocks() {
   state.markers.length = 0;
   state.webgl = true;
   state.extent = [6.7, 45.8, 6.9, 46.0];
+  state.zoom = 10;
 }
 
 const handler = () => ({
@@ -58,7 +61,7 @@ export class FakeMap {
   images = new Set<string>();
   // the view, in longitude, latitude
   extent: Bounds = state.extent;
-  zoom = 10;
+  zoom = state.zoom;
   bearing = 0;
   pitch = 0;
   // what queryRenderedFeatures answers, and the layers it was asked
@@ -69,6 +72,7 @@ export class FakeMap {
   // the raster sources whose tiles were asked again (setTiles)
   reloaded: string[] = [];
   listeners = new Map<string, Listener[]>();
+  dragPan = handler();
   dragRotate = handler();
   touchPitch = handler();
   keyboard = handler();
@@ -110,7 +114,11 @@ export class FakeMap {
     return this.on(type, once);
   }
 
-  off() {
+  off(type: string, listener: Listener) {
+    this.listeners.set(
+      type,
+      (this.listeners.get(type) ?? []).filter((l) => l !== listener)
+    );
     return this;
   }
 
@@ -184,8 +192,9 @@ export class FakeMap {
   setSourceTileLodParams(maxZoomLevelsOnScreen: number, tileCountMaxMinRatio: number) {
     this.lod = [maxZoomLevelsOnScreen, tileCountMaxMinRatio];
   }
+  canvas = { getContext: () => null, style: { cursor: '' } };
   getCanvas() {
-    return { getContext: () => null };
+    return this.canvas;
   }
   getLayersOrder() {
     return this.style.layers.map((layer) => layer.id);
@@ -212,8 +221,17 @@ export class FakeMap {
   zoomOut(_options?: unknown, eventData: Record<string, unknown> = {}) {
     this.fire('movestart', eventData);
   }
-  fitBounds(bounds: Bounds) {
-    this.cameras.push({ bounds });
+  // as MapLibre, the camera of the bounds, with the options given (padding, maxZoom, pitch, bearing)
+  fitBounds(bounds: Bounds, options: Record<string, unknown> = {}) {
+    const { center, zoom } = this.cameraForBounds(bounds);
+    const camera: Record<string, unknown> = {
+      ...options,
+      bounds,
+      center,
+      zoom: Math.min(zoom, (options.maxZoom as number) ?? zoom),
+    };
+    this.cameras.push(camera);
+    if (typeof camera.pitch === 'number') this.pitch = camera.pitch;
   }
   queryRenderedFeatures(_box: unknown, options: { layers: string[] }) {
     this.queried.push(options.layers);

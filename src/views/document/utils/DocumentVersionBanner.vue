@@ -1,8 +1,11 @@
 <template>
   <div v-if="version" class="notification is-warning has-text-centered">
     <p>
-      <span v-translate>This is an archived version of this page, as of</span>
-      {{ $dateUtils.toLocalizedString(version.written_at, 'LLLL') }}
+      {{
+        $gettext('This is an archived version of this page, as of %{date}', {
+          date: $dateUtils.toLocalizedString(version.written_at, 'LLLL'),
+        })
+      }}
     </p>
     <p v-if="version.masked" v-translate>This version has been masked.</p>
 

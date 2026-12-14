@@ -13,10 +13,12 @@ import { useHead, type HeadTag } from '@/js/composables/head';
 import { useViewMode } from '@/js/composables/view-mode';
 import constants from '@/js/constants';
 import cooker from '@/js/cooker';
-import { documentPathPrefix } from '@/js/document-paths';
+import { documentPathPrefix, titleSlug } from '@/js/document-paths';
 import bus from '@/js/event-bus';
 import { getImageUrl, type Image } from '@/js/image-urls';
+import { provideLinkMarks } from '@/js/link-marks';
 import { replaceRoute } from '@/js/replace-route';
+import { loadSanitizer } from '@/js/sanitizer';
 import utils from '@/js/utils';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
@@ -108,13 +110,7 @@ export function useDocumentView<D extends C2cDocument = C2cDocument>(props: { dr
 
   // without the query nor the hash
   function getBasePath() {
-    let title = document.value ? globals.$documentUtils.getDocumentTitle(document.value, lang.value) : '';
-
-    // transform any unicode into its ascii value
-    title = title.normalize('NFD').replace(/[̀-ͯ]/g, '');
-
-    // and clean
-    title = title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const title = titleSlug(document.value ? globals.$documentUtils.getDocumentTitle(document.value, lang.value) : '');
 
     return `${documentPathPrefix(documentType.value)}/${documentId.value}/${lang.value}/${title}`;
   }
@@ -131,8 +127,10 @@ export function useDocumentView<D extends C2cDocument = C2cDocument>(props: { dr
 
   function scrollToHash() {
     if (route.hash) {
-      // we'll have to wait for DOM update
-      nextTick(() => {
+      // we'll have to wait for DOM update, and for the texts: Markdown.vue shows them once DOMPurify is loaded
+      // (sanitizer.ts), and was waiting for it before this
+      void nextTick(async () => {
+        await loadSanitizer().catch(() => undefined);
         const el = window.document.querySelector(route.hash);
 
         if (el) {
@@ -339,6 +337,16 @@ export function useDocumentView<D extends C2cDocument = C2cDocument>(props: { dr
         ...(doc ? alternates(doc) : []),
       ],
     };
+  });
+
+  // for a moderator, the marks of the links of the page that need a look (link-marks.ts): not on a version, a draft
+  // nor a printout
+  provideLinkMarks(() => {
+    const doc = document.value as { document_id?: number; type?: string } | undefined;
+    if (!doc?.document_id || !doc.type || !isNormalView.value || !globals.$user.isModerator) {
+      return null;
+    }
+    return { documentId: doc.document_id, type: doc.type };
   });
 
   return {

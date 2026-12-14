@@ -3,6 +3,7 @@ import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
 
 import c2c from '@/js/apis/c2c';
+import type { UiPreferences } from '@/js/apis/c2c/schemas';
 import type { SessionRefusal } from '@/js/apis/c2c/session-refusal';
 import forum from '@/js/apis/forum';
 import trackingService from '@/js/apis/tracking-service';
@@ -85,6 +86,18 @@ export const useUserStore = defineStore('user', () => {
 
   const stored = { userName, id, lang, roles, name, forumUsername, token, expire, remember };
 
+  // told the UI preferences of the account that come with the sign in (signedIn: true) and the renewal answers
+  // (src/stores/synced-preferences.ts): no request more
+  const accountPreferencesListeners: ((preferences: UiPreferences, signedIn: boolean) => void)[] = [];
+  function onAccountPreferences(listener: (preferences: UiPreferences, signedIn: boolean) => void) {
+    accountPreferencesListeners.push(listener);
+  }
+  function tellAccountPreferences(preferences: UiPreferences | undefined, signedIn: boolean) {
+    if (preferences) {
+      accountPreferencesListeners.forEach((listener) => listener(preferences, signedIn));
+    }
+  }
+
   // Another tab signed in or out: follow it, and read the storage again, so that what this tab stores next does not
   // bring back the former session
   function onStorage(event: StorageEvent) {
@@ -156,6 +169,7 @@ export const useUserStore = defineStore('user', () => {
       name.value = data.name;
       forumUsername.value = data.forum_username;
       commitToLocalStorage();
+      tellAccountPreferences(data.ui_preferences, false);
     } catch {
       // a refused session is forgotten (onSessionRefused); else the next check tries again
     }
@@ -189,6 +203,7 @@ export const useUserStore = defineStore('user', () => {
 
       language.setCurrent(lang.value);
       commitToLocalStorage();
+      tellAccountPreferences(data.ui_preferences, true);
 
       return response;
     });
@@ -301,6 +316,7 @@ export const useUserStore = defineStore('user', () => {
     remember,
     sessionEnded,
     beforeSignOut,
+    onAccountPreferences,
     renewIfNeeded,
     signIn,
     signout,

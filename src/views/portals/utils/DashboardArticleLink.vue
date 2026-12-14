@@ -1,8 +1,8 @@
 <template>
   <li>
-    <document-link :document="article" class="dashboard-link has-text-normal is-flex has-hover-background">
+    <document-link :document="article" visited class="dashboard-link has-text-normal is-flex has-hover-background">
       <span class="dashboard-link-main">
-        <document-title :document="article" class="document-title" />
+        <document-title :document="article" class="document-title visited-title" />
       </span>
       <slot />
     </document-link>
@@ -25,8 +25,5 @@ defineProps({
     padding-left: 3px;
     padding-right: 3px;
   }
-}
-.dashboard-link:visited {
-  color: var(--c2c-grey-light);
 }
 </style>

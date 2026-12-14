@@ -214,7 +214,7 @@ async function search() {
   gap: 0.25rem;
   padding: 0.75rem;
   text-align: left;
-  background: var(--c2c-white);
+  background: var(--app-surface);
   border: 2px solid var(--c2c-grey-light);
   border-radius: 6px;
   cursor: pointer;

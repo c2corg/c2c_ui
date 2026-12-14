@@ -29,11 +29,22 @@
         </p>
       </div>
       <p v-if="images.data.deleted" class="mt-2">
-        {{ $gettext('Personal images of its author also deleted:') }} <strong>{{ images.data.deleted }}</strong>
+        {{
+          $ngettext(
+            '%{n} personal image of its author also deleted',
+            '%{n} personal images of its author also deleted',
+            images.data.deleted
+          )
+        }}
       </p>
       <p v-if="orphaned.length" class="mt-2">
-        {{ $gettext('Images kept, linked to no document any more:') }}
-        <strong>{{ orphanedTotal }}</strong>
+        {{
+          $ngettext(
+            '%{n} image kept, linked to no document any more',
+            '%{n} images kept, linked to no document any more',
+            orphanedTotal
+          )
+        }}
         ({{ orphaned.map(([type, count]) => `${count} ${$gettext(type, 'image_types')}`).join(', ') }})
       </p>
     </template>
@@ -58,7 +69,17 @@ import { useGlobalProperties } from '@/js/composables/global-properties';
 import constants from '@/js/constants';
 import { documentProperty, useDocumentType } from '@/js/properties';
 
-const props = defineProps({ ...documentProperty });
+const props = defineProps({
+  ...documentProperty,
+  // deleted from another page (an image from the association editor): stay there, the parent updates itself
+  stayOnPage: {
+    type: Boolean,
+    default: false,
+  },
+});
+
+// with the id deleted: the document shown may have changed before the answer
+const emit = defineEmits<{ deleted: [documentId: number] }>();
 
 const { $gettext } = useGlobalProperties();
 const { letterToDocumentType } = constants;
@@ -98,6 +119,8 @@ const refusal = computed(() => {
   if (!status || status < 400 || status >= 500 || status === 404) {
     return null;
   }
+  // $gettext('No permission to delete this document', 'API message')
+  // $gettext('Only the initial author can delete this document', 'API message')
   return $gettext(apiErrors(error)[0]!.description, 'API message');
 });
 
@@ -115,8 +138,17 @@ function executeDelete() {
   if (refusal.value || checking.value) {
     return;
   }
-  promise.value = c2c.moderator.deleteDocument(props.document.document_id!).then(() => {
-    router.push({ name: documentType.value + 's' });
+  const documentId = props.document.document_id!;
+  promise.value = c2c.moderator.deleteDocument(documentId).then(() => {
+    if (props.stayOnPage) {
+      // not the window of another document, opened meanwhile
+      if (props.document.document_id === documentId) {
+        modalWindowRef.value!.hide();
+      }
+      emit('deleted', documentId);
+    } else {
+      router.push({ name: documentType.value + 's' });
+    }
   });
 }
 </script>

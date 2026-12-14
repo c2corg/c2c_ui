@@ -23,7 +23,9 @@
           <field-view :document="document" :field="fields.image_type" />
           <field-view :document="document" :field="fields.categories" />
           <field-view :document="document" :field="fields.camera_name" />
-          <field-view :document="document" :field="fields.exposure_time" />
+          <label-value v-if="document.exposure_time" :label="$gettext('exposure_time')">
+            {{ formatExposureTime(document.exposure_time) }}
+          </label-value>
           <field-view :document="document" :field="fields.fnumber" />
           <field-view :document="document" :field="fields.focal_length" />
           <field-view :document="document" :field="fields.iso_speed" />
@@ -80,6 +82,7 @@ import LabelValue from './utils/field-viewers/LabelValue.vue';
 import MarkdownSection from './utils/field-viewers/MarkdownSection.vue';
 
 import type { Image as ImageDocument } from '@/js/apis/c2c/schemas';
+import { formatExposureTime } from '@/js/exposure-time';
 import { getImageUrl, type Image } from '@/js/image-urls';
 
 const props = defineProps(documentViewProps);

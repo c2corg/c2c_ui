@@ -1,16 +1,19 @@
-import { AxiosError, type AxiosResponse } from 'axios';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import avalancheBulletins from './avalanche-bulletin-service';
 
-const failure = (status: number) =>
-  new AxiosError('failed', String(status), undefined, undefined, { status } as AxiosResponse);
+import { HttpError } from '@/js/apis/http';
+import { httpResponse } from '@/js/apis/http-test-utils';
+
+const failure = (status: number) => new HttpError('failed', 'ERR_BAD_REQUEST', {}, httpResponse({ data: '', status }));
 
 describe('avalanche bulletin service', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it('fetches the bulletins of a region for a day, in the language of the API', async () => {
-    const get = vi.spyOn(avalancheBulletins.axios, 'get').mockResolvedValue({ data: { bulletins: [{ id: 1 }] } });
+    const get = vi
+      .spyOn(avalancheBulletins.http, 'get')
+      .mockResolvedValue(httpResponse({ data: { bulletins: [{ id: 1 }] } }));
     const signal = new AbortController().signal;
 
     expect(await avalancheBulletins.getBulletinsOfDay('FR-03', '2026-11-24', 'fr', signal)).toEqual([{ id: 1 }]);
@@ -27,7 +30,7 @@ describe('avalanche bulletin service', () => {
   });
 
   it('gives no bulletin when none is stored for the day (404), fails on other errors', async () => {
-    const get = vi.spyOn(avalancheBulletins.axios, 'get').mockRejectedValue(failure(404));
+    const get = vi.spyOn(avalancheBulletins.http, 'get').mockRejectedValue(failure(404));
     expect(await avalancheBulletins.getBulletinsOfDay('FR-03', '2020-01-01')).toEqual([]);
 
     get.mockRejectedValue(failure(500));

@@ -15,10 +15,10 @@
       </ul>
     </div>
     <tracking-device-activities
-      @geojson="setGeometry"
+      @geojson="(geojson: unknown, activity: Activity) => choose({ geojson, activity })"
       v-if="activeTab === 'tracking-devices'"
     ></tracking-device-activities>
-    <gps-file-upload @click="setGeometry" v-if="activeTab === 'file'"></gps-file-upload>
+    <gps-file-upload @file="(file: File) => choose({ file })" v-if="activeTab === 'file'"></gps-file-upload>
   </modal-window>
 </template>
 
@@ -28,8 +28,10 @@ import { ref, useTemplateRef } from 'vue';
 import GpsFileUpload from '@/components/map/GpsFileUpload.vue';
 import TrackingDeviceActivities from '@/components/tracking/TrackingDeviceActivities.vue';
 import type { Activity } from '@/js/apis/tracking-service';
+import type { GpsInput } from '@/js/geo/gps-file-input';
 
-const emit = defineEmits<{ data: [geometry: unknown, activity?: Activity] }>();
+// a file, or the track of a tracking device activity (GeoJSON), with the activity
+const emit = defineEmits<{ data: [input: GpsInput] }>();
 
 const activeTab = ref('tracking-devices');
 const modal = useTemplateRef<{ show(): void; hide(): void }>('modal');
@@ -42,9 +44,8 @@ function hide() {
   modal.value!.hide();
 }
 
-// with the tracking device activity, if it comes from one
-function setGeometry(geometry: unknown, activity?: Activity) {
-  emit('data', geometry, activity);
+function choose(input: GpsInput) {
+  emit('data', input);
   hide();
 }
 

@@ -174,16 +174,31 @@ export async function findFlights(documents: FeatureCollection, exaggeration: nu
   return flights;
 }
 
-// deck.gl 9.4 reads map.transform (the camera of mapbox-gl and of MapLibre up to 5), which MapLibre 6 moved to its
-// camera: it is given back from there. False when neither has it (another MapLibre): no flight in the air then.
+/** What deck.gl 9.4 reads of map.transform when it draws in the map (interleaved), see @deck.gl/mapbox deck-utils */
+export type DeckTransform = {
+  // the elevation of the centre of the view (m): deck.gl draws on the terrain from there
+  elevation: number;
+  // the height of the map (CSS pixels): the near and far planes given by MapLibre are divided by it
+  height: number;
+};
+
+// deck.gl 9.4 reads map.transform, which mapbox-gl and MapLibre up to 5 have. MapLibre 6 has none since 6.19 (before,
+// its camera had one): it is made here from the public API of the map, never from what MapLibre keeps inside, which
+// changes without notice (the flights stayed draped from 6.19 on, forum: "c'est redevenu tout plat"). The near and
+// far planes come from MapLibre when deck.gl draws in the map (renderParameters). False when the map lacks that API:
+// no flight in the air then.
 export function exposeTransform(map: MapLibreMap): boolean {
   if ('transform' in map) return true;
-  const camera = (map as unknown as { _camera?: object })._camera;
-  if (!camera || !('transform' in camera)) return false;
-  Object.defineProperty(map, 'transform', {
-    get: () => (camera as { transform: unknown }).transform,
-    configurable: true,
-  });
+  if (typeof map.getCenterElevation !== 'function' || typeof map.getCanvas !== 'function') return false;
+  const transform: DeckTransform = {
+    get elevation() {
+      return map.getCenterElevation();
+    },
+    get height() {
+      return map.getCanvas().clientHeight;
+    },
+  };
+  Object.defineProperty(map, 'transform', { value: transform, configurable: true });
   return true;
 }
 

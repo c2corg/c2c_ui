@@ -30,22 +30,31 @@
 
         <p class="mt-1 is-size-7">
           <template v-if="removal.user_request_date">
-            {{ $gettext('Asked by the user on:') }} {{ $dateUtils.toLocalizedString(removal.user_request_date, 'll') }}
+            {{
+              $gettext('Asked by the user on %{date}', {
+                date: $dateUtils.toLocalizedString(removal.user_request_date, 'll'),
+              })
+            }}
             ·
           </template>
-          {{ $gettext('Not before:') }} {{ $dateUtils.toLocalizedString(removal.executable_after, 'll') }}
+          {{ $gettext('Not before %{date}', { date: $dateUtils.toLocalizedString(removal.executable_after, 'll') }) }}
           <template v-if="removal.ready_at">
             ·
-            <strong
-              >{{ $gettext('Processed from:') }} {{ $dateUtils.toLocalizedString(removal.ready_at, 'lll') }}</strong
-            >
+            <strong>{{
+              $gettext('Processed from %{date}', { date: $dateUtils.toLocalizedString(removal.ready_at, 'lll') })
+            }}</strong>
           </template>
           <template v-if="removal.done_at">
-            · {{ $gettext('Done on:') }} {{ $dateUtils.toLocalizedString(removal.done_at, 'lll') }}
+            · {{ $gettext('Done on %{date}', { date: $dateUtils.toLocalizedString(removal.done_at, 'lll') }) }}
           </template>
           <template v-if="removal.cancelled_at">
-            · {{ $gettext('Cancelled by') }} {{ name(removal.cancelled_by) }},
-            {{ $dateUtils.toLocalizedString(removal.cancelled_at, 'lll') }}
+            ·
+            {{
+              $gettext('Cancelled by %{user}, %{date}', {
+                user: name(removal.cancelled_by),
+                date: $dateUtils.toLocalizedString(removal.cancelled_at, 'lll'),
+              })
+            }}
           </template>
         </p>
 
@@ -194,7 +203,7 @@ const props = defineProps({
 
 const emit = defineEmits<{ changed: [removal: AccountRemoval] }>();
 
-const { $gettext } = useGlobalProperties();
+const { $gettext, $ngettext } = useGlobalProperties();
 
 const REASON_CLASSES: Record<AccountRemovalReason, string> = {
   anonymization: 'is-info is-light',
@@ -271,7 +280,7 @@ function actionLabel(name: string, side?: string) {
 function doneDetails(event: Record<string, unknown>) {
   const parts = [`${$gettext('forum')}: ${event.forum}`, `${$gettext('topoguide')}: ${event.topoguide}`];
   if (Array.isArray(event.documents)) {
-    parts.push(`${$gettext('documents deleted:')} ${event.documents.length}`);
+    parts.push($ngettext('%{n} document deleted', '%{n} documents deleted', event.documents.length));
   }
   return parts.join(' · ');
 }

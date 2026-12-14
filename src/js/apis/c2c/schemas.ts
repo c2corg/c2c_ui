@@ -3,6 +3,11 @@ import * as z from 'zod/mini';
 
 import common from '@/js/constants/common.json';
 
+// GET and PATCH /users/ui-preferences, and in the sign-in answer: by key, the value and when the API stored it (an ISO
+// date); see src/stores/synced-preferences.ts
+export const uiPreferences = z.record(z.string(), z.object({ v: z.unknown(), t: z.string() }));
+export type UiPreferences = z.input<typeof uiPreferences>;
+
 // POST /users/login
 export const loginResponse = z.object({
   token: z.string(),
@@ -17,6 +22,8 @@ export const loginResponse = z.object({
   // a login for the forum (discourse in the request): where to go back, through the forum SSO
   redirect: z.optional(z.string()),
   redirect_internal: z.optional(z.string()),
+  // optional: an API before them answers without
+  ui_preferences: z.optional(uiPreferences),
 });
 
 // the data as the API gives it (check-response.ts): the schema's input type
@@ -779,6 +786,63 @@ export const brokenLinksPage = z.object({
   links: z.array(brokenLink),
 });
 
+// GET /documents/site-addresses: the collaborative documents writing links to documents of the site as full
+// addresses, with the [[type/id|label]] each one would become (moderators)
+const siteAddressRewrite = z.object({
+  lang: z.string(),
+  // the text of the locale: description, summary...
+  field: z.string(),
+  address: z.string(),
+  // what the address becomes in the [[...]]: routes/123, waypoints/45#acces
+  link: z.string(),
+});
+
+// an address left as it is, to look at by hand: the document it leads to does not exist (any more), its text cannot
+// be rewritten safely (an address in code...), or an address not understood (written oddly, another page of the site)
+const siteAddressManual = z.object({
+  lang: z.string(),
+  field: z.string(),
+  address: z.string(),
+  reason: z.string(),
+});
+
+export type SiteAddressManual = z.input<typeof siteAddressManual>;
+
+const siteAddressesDocument = z.object({
+  document_id: z.number(),
+  document_type: z.string(),
+  title: z.nullable(z.string()),
+  title_prefix: z.nullish(z.string()),
+  rewrites: z.array(siteAddressRewrite),
+  // the langs whose texts cannot be rewritten safely (an address in code...): to edit by hand
+  unsafe: z.array(z.string()),
+  // missing from an API older than the list of the addresses left
+  manual: z.nullish(z.array(siteAddressManual)),
+});
+
+export type SiteAddressesDocument = z.input<typeof siteAddressesDocument>;
+
+export const siteAddressesPage = z.object({
+  total: z.number(),
+  documents: z.array(siteAddressesDocument),
+});
+
+// GET /documents/link/{id}: a document as a [[type/id|label]] links it
+export const documentLink = z.object({
+  document_id: z.number(),
+  // routes/123: its real type, the target of a merge
+  link: z.string(),
+  document_type: z.string(),
+  title: z.nullable(z.string()),
+  title_prefix: z.nullish(z.string()),
+});
+
+export const siteAddressesRewrite = z.object({
+  document_id: z.number(),
+  rewritten: z.number(),
+  unsafe: z.array(z.string()),
+});
+
 // GET /documents/external-links: the links to other sites of the collaborative documents, as the link checker of the
 // API found them, by host (moderators). By default the ones that need a look
 export const EXTERNAL_LINK_STATUSES = [
@@ -803,7 +867,37 @@ const externalLinkDocument = z.object({
   title: z.nullable(z.string()),
   title_prefix: z.nullish(z.string()),
   langs: z.array(z.string()),
+  // the address fields holding it: 'url' (the site of a hut, of a book...; optional: older API)
+  fields: z.nullish(z.array(z.string())),
+  // the labels of the link in its texts ('': an image alone), and whether a text writes the address alone
+  // (optional: older API)
+  labels: z.nullish(z.array(z.string())),
+  bare: z.nullish(z.boolean()),
+  // when and by whom the link was last added to the document (null: before it was recorded; optional: older API)
+  added_at: z.nullish(z.string()),
+  added_by: z.nullish(deletedDocumentUser),
 });
+
+// what a moderator should look at in an archived copy before using it: a file (not a web page), a "not found" title,
+// a domain for sale, a title other than the one of the link, the home page of the site
+export const LINK_ARCHIVE_DOUBTS = ['file', 'soft_404', 'parked', 'title_changed', 'home'] as const;
+
+// the copy of the page the Wayback Machine kept, proposed for a link whose page is gone, and the decision of a
+// moderator: 'validated' (the texts link the copy) or 'refused' (no copy usable)
+const linkArchive = z.object({
+  // https://web.archive.org/web/<14 digits>/<address>; null: no copy found
+  url: z.nullable(z.string()),
+  captured_at: z.nullable(z.string()),
+  title: z.nullable(z.string()),
+  // unknown ones (a newer API) kept, not shown
+  doubts: z.array(z.string()),
+  looked_up_at: z.nullable(z.string()),
+  review: z.nullable(z.enum(['validated', 'refused'])),
+  reviewed_at: z.nullable(z.string()),
+  reviewed_by: z.nullish(deletedDocumentUser),
+});
+
+export type LinkArchive = z.input<typeof linkArchive>;
 
 const externalLink = z.object({
   url: z.string(),
@@ -835,6 +929,10 @@ const externalLink = z.object({
   host_uncheckable: z.nullish(z.boolean()),
   // of such a site: never checked by hand, or more than a year ago
   hand_check_due: z.nullish(z.boolean()),
+  // one of the new links (added lately by a contributor, not reviewed), whatever the list
+  new: z.nullish(z.boolean()),
+  // its archived copy (null: never looked up; optional: older API)
+  archive: z.nullish(linkArchive),
   documents_count: z.number(),
   documents: z.array(externalLinkDocument),
 });
@@ -846,8 +944,34 @@ export const externalLinksPage = z.object({
   counts: z.record(z.string(), z.number()),
   // the links to check by hand (of the site and search asked)
   hand_checks: z.nullish(z.number()),
+  // the links added lately by contributors, not reviewed (optional: older API)
+  new_links: z.nullish(z.number()),
+  // the links whose texts link their archived copy (optional: older API)
+  archived_links: z.nullish(z.number()),
   links: z.array(externalLink),
 });
+
+// a link of a document page that needs a look, for the moderators: not the page any more (broken), doubtful, of a site
+// the checker cannot read to check by hand (again), moved to an address to use
+export const documentLinkMark = z.object({
+  url: z.string(),
+  mark: z.enum(['broken', 'doubtful', 'hand', 'moved']),
+  status: z.string(),
+  review: z.nullish(z.string()),
+  error: z.nullish(z.string()),
+  http_status: z.nullish(z.number()),
+  final_url: z.nullish(z.string()),
+  last_checked_at: z.nullish(z.string()),
+  // the last hand check or review (optional: older API)
+  reviewed_at: z.nullish(z.string()),
+  // the texts (langs) and address fields (`url`) holding it
+  langs: z.array(z.string()),
+  fields: z.array(z.string()),
+});
+
+export type DocumentLinkMark = z.input<typeof documentLinkMark>;
+
+export const documentExternalLinks = z.object({ links: z.array(documentLinkMark) });
 
 export type ExternalLinkReview = 'genuine' | 'gone' | 'taken_over';
 
@@ -859,7 +983,20 @@ export const externalLinkReplace = z.object({
   url: z.string(),
   new_url: z.string(),
   documents: z.array(z.number()),
-  skipped: z.array(z.object({ document_id: z.number(), lang: z.string() })),
+  // a text (lang), or an address field (field: 'url', the site of a hut...)
+  skipped: z.array(z.object({ document_id: z.number(), lang: z.nullish(z.string()), field: z.nullish(z.string()) })),
+});
+
+// what a moderator does with the archived copy of a link: the texts link it (the proposed one, or another copy of the
+// page), none is usable, or no decision any more (the texts link the address again)
+export type LinkArchiveAction = 'use' | 'refuse' | 'cancel';
+
+// the documents changed (a new version each), the texts and address fields that write the address otherwise
+export const externalLinkArchive = z.object({
+  url: z.string(),
+  archive: z.nullable(linkArchive),
+  documents: z.array(z.number()),
+  skipped: z.array(z.object({ document_id: z.number(), lang: z.nullish(z.string()), field: z.nullish(z.string()) })),
 });
 
 // GET /images/duplicates: the sets of images with the same file (size, dimensions, EXIF date), the last uploaded

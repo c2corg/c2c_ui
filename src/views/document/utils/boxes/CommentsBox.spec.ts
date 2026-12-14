@@ -74,6 +74,29 @@ describe('CommentsBox', () => {
     expect(warn).not.toHaveBeenCalledWith(expect.stringContaining('Maximum recursive updates'), expect.anything());
   });
 
+  it('shows the regular posts of the users only', async () => {
+    const data = topic();
+    const posts: Record<string, unknown>[] = data.post_stream.posts;
+    posts.push(
+      // an old topic merged into this one: the system links it to the document
+      { ...data.post_stream.posts[0], id: 3, cooked: '<p>link to the image</p>' },
+      // a notice of the moderation
+      { ...data.post_stream.posts[1], id: 4, post_type: 3, cooked: '<p>8 posts were merged</p>' },
+      // a post hidden after flags
+      { ...data.post_stream.posts[1], id: 5, cooked_hidden: true, cooked: '' },
+      { ...data.post_stream.posts[1], id: 6, post_type: 1, cooked: '<p>second comment</p>' }
+    );
+    vi.spyOn(forum, 'getTopic').mockReturnValue({ data } as unknown as ReturnType<typeof forum.getTopic>);
+
+    const wrapper = await mountCommentsBox(false);
+    await flushPromises();
+
+    expect(wrapper.findAll('.discourse-content').map((content) => content.text())).toEqual([
+      '@ArthurPDF si vous avez envie de compléter',
+      'second comment',
+    ]);
+  });
+
   it('offers a new topic when the forum answers 404 for the topic', async () => {
     // the topic was deleted in the forum: the API replaces it
     const error = Object.assign(new Error('Request failed with status code 404'), { response: { status: 404 } });

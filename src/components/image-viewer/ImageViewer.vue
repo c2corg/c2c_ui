@@ -1,6 +1,6 @@
 <template>
   <div v-if="visible && activeDocument" ref="root" class="image-viewer" :class="{ 'hide-buttons': hideButtons }">
-    <div class="has-text-grey-lighter image-viewer-header">
+    <div class="image-viewer-header">
       <span
         class="is-size-4 is-ellipsed-tablet image-viewer-title"
         :class="{ 'is-editing': titleEdition, 'is-untitled': !titleEdition && !activeDocument.locales[0].title }"
@@ -56,11 +56,11 @@
         </template>
       </span>
       <span class="is-size-3 is-nowrap image-viewer-buttons">
-        <document-link :document="activeDocument" class="has-text-grey-lighter">
+        <document-link :document="activeDocument" class="image-viewer-light">
           <fa-icon icon="eye" />
         </document-link>
 
-        <edit-link :document="activeDocument" :lang="activeDocument.available_langs?.[0]" class="has-text-grey-lighter">
+        <edit-link :document="activeDocument" :lang="activeDocument.available_langs?.[0]" class="image-viewer-light">
           <fa-icon icon="edit" />
         </edit-link>
 
@@ -177,7 +177,7 @@ const hideButtons = ref(false);
 
 const root = useTemplateRef<HTMLElement>('root');
 const swiper = useTemplateRef<SwiperContainer>('swiper');
-const infoPanel = useTemplateRef<{ hide(): void; toggle(documentId: number): void }>('infoPanel');
+const infoPanel = useTemplateRef<{ hide(): void; toggle(documentId: number): void; visible: boolean }>('infoPanel');
 let zt: InstanceType<typeof ZingTouch.Region> | null = null;
 
 function push(image: ViewerImage) {
@@ -231,6 +231,11 @@ function close() {
 }
 
 function toggleButtons() {
+  // with the infos shown, the buttons stay: their info button is the one that closes them (a tap on the image used to
+  // hide it, the infos staying on the screen)
+  if (infoPanel.value?.visible && !hideButtons.value) {
+    return;
+  }
   hideButtons.value = !hideButtons.value;
 }
 
@@ -486,6 +491,13 @@ onBeforeUnmount(() => {
       pointer-events: none;
     }
   }
+}
+
+/* the viewer stays black in both themes: its title and its buttons stay light (the grey-lighter token of the dark
+   theme is a dark border color) */
+.image-viewer-header,
+.image-viewer-light {
+  color: hsl(0, 0%, 86%);
 }
 
 .image-viewer-header {

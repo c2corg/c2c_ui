@@ -3,7 +3,7 @@
     <card-title>
       <span class="is-ellipsed-tablet">
         <icon-waypoint-type :waypoint-type="document.waypoint_type" />
-        <document-title :document="document" />
+        <document-title :document="document" class="visited-title" />
       </span>
     </card-title>
 

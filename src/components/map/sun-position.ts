@@ -1,5 +1,4 @@
-// The positions of the sun and of the moon in the sky of a place, for the sun path of the 3D view and the sunshine
-// times of a point (MapSun.vue).
+// The positions of the sun and of the moon in the sky of a place, for their paths in the panorama (MapPanorama.vue).
 // The sun: the NOAA formulas (from Meeus), within about 0.01° from 1900 to 2100. The moon: the low precision formulas
 // of the Astronomical Almanac (as suncalc), within a few tenths of a degree, with its parallax: enough to draw its path.
 

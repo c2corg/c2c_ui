@@ -2,7 +2,7 @@
 // loading the map. None is a search parameter of the lists of documents (the map keeps the other keys of the query)
 import { ITINEVERT_POSITION_QUERY_KEY } from '@/js/itinevert-search';
 
-export const MAP_URL_KEYS = ['layer', 'slopes', 'overlays', 'protection', 'pin'];
+export const MAP_URL_KEYS = ['layer', 'slopes', 'overlays', 'waypoints', 'protection', 'pin'];
 
 // what a list of documents shows: the results, the map or both (DocumentsView)
 export const VIEW_URL_KEY = 'view';

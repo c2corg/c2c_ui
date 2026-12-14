@@ -68,7 +68,21 @@ const CARDS: Record<string, Component> = {
 
   .document-card {
     border-radius: var(--c2c-radius);
-    border-left: 2px solid var(--c2c-color-base-c2c);
+    border-left: 0;
+
+    /*
+     * The orange edge is the border of the link that fills the card, so that a visited document can turn it grey:
+     * :visited only restyles the link and its content, and only their colors (the orange is opaque, as it has to be).
+     */
+    & :deep(.document-link) {
+      display: block;
+      border-left: 2px solid var(--c2c-color-base-c2c);
+      border-radius: var(--c2c-radius) 0 0 var(--c2c-radius);
+    }
+
+    & :deep(.document-link:visited) {
+      border-left-color: var(--c2c-visited-text);
+    }
   }
 }
 
@@ -82,6 +96,12 @@ const CARDS: Record<string, Component> = {
 @media screen and (--c2c-max-tablet) {
   .document-card-container .document-card {
     border-left: var(--c2c-card-border);
+
+    & :deep(.document-link),
+    & :deep(.document-link:visited) {
+      border-left: 0;
+      border-radius: 0;
+    }
   }
 
   .delete-button {

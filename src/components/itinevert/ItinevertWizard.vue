@@ -128,13 +128,7 @@
             <button class="button is-primary" :disabled="!isSearchEnabled" @click="formSearch">
               <fa-icon class="search-icon" icon="search" aria-hidden="true" />
               {{ $gettext('Search') }}
-              {{
-                missingField > 0
-                  ? missingField == 1
-                    ? '(' + missingField + ' ' + $gettext('missing field') + ')'
-                    : '(' + missingField + ' ' + $gettext('missing fields') + ')'
-                  : ''
-              }}
+              {{ missingField > 0 ? $ngettext('(%{n} missing field)', '(%{n} missing fields)', missingField) : '' }}
             </button>
           </div>
         </div>
@@ -194,6 +188,7 @@ import itinevertService, {
   DEFAULT_TRIP_DURATION,
   projectCoordinates,
   createBboxString,
+  JourneyJobError,
   type Query,
   type StartingPoint,
 } from '@/js/apis/itinevert-service';
@@ -229,7 +224,7 @@ const formData = reactive({
     selected: 'route',
     default: 'route',
     options: [
-      { value: 'route', text: $gettext('Route') + 's' },
+      { value: 'route', text: $gettext('Routes') },
       { value: 'waypoint', text: $gettext('Access points') },
     ],
   },
@@ -444,14 +439,35 @@ async function updateSelectedMountainRange(selectedMountainRange: C2cDocument) {
 function getTitle(document: C2cDocument) {
   return $documentUtils.getDocumentTitle(document, c2c.getApiLang($language.current ?? undefined));
 }
-async function computeJourneyReachableRoutes() {
+/**
+ * Counts the journey searches, so that the answer of a search that is no longer the current one (a newer search
+ * started, or the form was shown again) is left out.
+ */
+let journeySearch = 0;
+/** Show the no result view, with why the journey job has no result (unknown or expired job, failed job...) */
+function showJourneyJobError(error: unknown) {
+  const id = error instanceof JourneyJobError ? error.id : undefined;
+  queryError.value = { id, message: $gettext('Error while loading data') };
+  filteredRoutes.value = {};
+  filteredWaypoints.value = {};
+  total.value = 0;
+  progress.value = 0;
+  emit('change-view', 'result');
+}
+/** Computes the routes reachable by a journey; a search started from the form passes the number it took first */
+async function computeJourneyReachableRoutes(search = ++journeySearch) {
   emit('change-view', 'loading');
   // start job, ID is stored in itinevert Service
-  await itinevertService.startJourneyReachableRoutesJob(
+  const started = await itinevertService.startJourneyReachableRoutesJob(
     filterQuery.value,
     formData.departure,
-    formData.startingPoint.selectedAddress as StartingPoint
+    formData.startingPoint.selectedAddress as StartingPoint,
+    () => search === journeySearch
   );
+  // a newer search started meanwhile: its job is kept
+  if (!started) {
+    return;
+  }
 
   // monitor progress
   itinevertService.monitorProgress(
@@ -465,14 +481,28 @@ async function computeJourneyReachableRoutes() {
       }
     },
     async () => {
-      const result = await itinevertService.getJourneyReachableRoutes();
-      filteredRoutes.value = result.data.result;
+      let result;
+      try {
+        result = await itinevertService.getJourneyReachableRoutes();
+      } catch (e) {
+        if (search === journeySearch) {
+          showJourneyJobError(e);
+        }
+        return;
+      }
+      if (search !== journeySearch) {
+        return;
+      }
+      filteredRoutes.value = result;
       polygonGeometry.value = JSON.parse(formData.mountainRange.selected!.geometry!.geom_detail!);
       total.value = 0;
       progress.value = 0;
       emit('change-view', 'result');
     },
     (data) => {
+      if (search !== journeySearch) {
+        return;
+      }
       queryError.value = navitiaService.handleQueryError(data) as Record<string, unknown>;
       filteredRoutes.value = {};
       filteredWaypoints.value = {};
@@ -487,13 +517,19 @@ async function formSearch() {
   if (formData.searchKind.selected === 'route') {
     // using Journey API
     if (formData.destinationKind.selected === 'mountain range') {
+      // number the search before counting its routes, so that a count answering late can't void a newer search
+      const search = ++journeySearch;
       emit('change-view', 'loading');
-      filteredRoutes.value = (await itinevertService.getReachableRoutes(formQuery.value)).data as Documents;
+      const reachableRoutes = (await itinevertService.getReachableRoutes(formQuery.value)).data as Documents;
+      if (search !== journeySearch) {
+        return;
+      }
+      filteredRoutes.value = reachableRoutes;
       if ((filteredRoutes.value.total ?? 0) > MAX_ROUTE_THRESHOLD) {
         emit('change-view', 'filter');
       } else {
         router.replace({ path: route.path, query: query as LocationQueryRaw });
-        await computeJourneyReachableRoutes();
+        await computeJourneyReachableRoutes(search);
       }
     }
     // using Isochrones API
@@ -550,12 +586,18 @@ async function formSearch() {
     emit('change-view', 'loading');
     // using Journey API
     if (formData.destinationKind.selected === 'mountain range') {
+      const search = ++journeySearch;
       // start job, ID is stored in itinevert Service
-      await itinevertService.startJourneyReachableWaypointsJob(
+      const started = await itinevertService.startJourneyReachableWaypointsJob(
         formQuery.value,
         formData.departure,
-        formData.startingPoint.selectedAddress as StartingPoint
+        formData.startingPoint.selectedAddress as StartingPoint,
+        () => search === journeySearch
       );
+      // a newer search started meanwhile: its job is kept
+      if (!started) {
+        return;
+      }
 
       // monitor progress
       itinevertService.monitorProgress(
@@ -569,8 +611,19 @@ async function formSearch() {
           }
         },
         async () => {
-          const result = await itinevertService.getJourneyReachableWaypoints();
-          filteredWaypoints.value = result.data.result;
+          let result;
+          try {
+            result = await itinevertService.getJourneyReachableWaypoints();
+          } catch (e) {
+            if (search === journeySearch) {
+              showJourneyJobError(e);
+            }
+            return;
+          }
+          if (search !== journeySearch) {
+            return;
+          }
+          filteredWaypoints.value = result;
           polygonGeometry.value = JSON.parse(formData.mountainRange.selected!.geometry!.geom_detail!);
           total.value = 0;
           progress.value = 0;
@@ -578,6 +631,9 @@ async function formSearch() {
           emit('change-view', 'result');
         },
         (data) => {
+          if (search !== journeySearch) {
+            return;
+          }
           queryError.value = navitiaService.handleQueryError(data) as Record<string, unknown>;
           filteredRoutes.value = {};
           filteredWaypoints.value = {};
@@ -663,6 +719,8 @@ watch(
 
     // clear storage + URL when entering form
     if (newVal === 'form') {
+      // leave out the answer of a journey search still running
+      journeySearch++;
       filteredRoutes.value = {};
       filteredWaypoints.value = {};
       queryError.value = {};
