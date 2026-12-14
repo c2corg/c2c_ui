@@ -304,7 +304,13 @@ function geometries(): DocumentGeometry[] {
 onMounted(async () => {
   if (!showAvalancheInfo.value) return;
   const { findBulletinRegions } = await import('@/components/yeti/bulletin-regions');
-  const found = await findBulletinRegions(geometries());
+  let found: Awaited<ReturnType<typeof findBulletinRegions>>;
+  try {
+    found = await findBulletinRegions(geometries());
+  } catch (error) {
+    console.error(error);
+    return;
+  }
   // the day of an outing: the regions with a bulletin to look for
   regions.value = isOuting.value ? found.filter((region) => region.regionId) : found;
   if (regions.value.length) whenIdle(fetchBulletins);
