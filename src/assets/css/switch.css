@@ -36,9 +36,9 @@
       left: 0;
       width: calc(3 * var(--switch-size));
       height: calc(1.5 * var(--switch-size));
-      border: 0.1rem solid transparent;
+      border: 0.1rem solid var(--app-switch-off-border);
       border-radius: var(--c2c-radius);
-      background: var(--c2c-grey-light);
+      background: var(--app-switch-off);
       content: '';
     }
 
@@ -102,6 +102,7 @@
 
   &:checked {
     + label::before {
+      border-color: transparent;
       background: var(--c2c-primary);
     }
 
@@ -133,11 +134,4 @@
   &.is-info:checked + label::before {
     background: var(--c2c-info);
   }
-}
-
-/* the dark theme: the off track is a raised surface with the grey border of the inputs; the checked tracks keep their
-   color, the white paddle stays white */
-html[data-theme='dark'] .switch[type='checkbox']:not(:checked) + label::before {
-  background: var(--app-dark-surface-raised);
-  border-color: var(--c2c-grey);
 }

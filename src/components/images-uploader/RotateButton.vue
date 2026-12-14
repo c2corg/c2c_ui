@@ -29,7 +29,8 @@ function click() {
 <style scoped>
 div {
   cursor: pointer;
-  color: var(--c2c-primary-text);
+  /* the circle under the white arrow: a fill, the lighter blue of the dark theme would leave 2.3:1 */
+  color: var(--c2c-primary);
 
   &.disabled {
     cursor: not-allowed;

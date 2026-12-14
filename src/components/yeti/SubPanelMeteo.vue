@@ -73,15 +73,11 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .iframe-container {
-  background: var(--c2c-light);
+  background: var(--c2c-white-ter);
 
   div {
     transition: opacity 0.35s;
   }
-}
-/* the widget has a light and a dark layout (its own background is transparent): the container and the text under it follow */
-html[data-theme='dark'] .iframe-container {
-  background: var(--app-dark-surface);
 }
 iframe {
   width: 100%;

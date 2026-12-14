@@ -62,9 +62,10 @@ const atLeastOneLegend = computed(() => yetiLegend.value || winterRouteLegend.va
     margin-top: 0.5rem;
     margin-left: 1.25rem;
     border-radius: 2px;
-    border: 1px solid lightgray;
+    border: 1px solid var(--app-border);
     padding: 0.5rem;
-    background: white;
+    background: var(--app-surface);
+    color: var(--c2c-text);
     clear: both;
   }
 
@@ -82,13 +83,6 @@ const atLeastOneLegend = computed(() => yetiLegend.value || winterRouteLegend.va
 }
 .icon-notification {
   color: var(--c2c-primary);
-}
-
-/* the box is white by itself: on the dark theme its text (pale) needs a dark box */
-html[data-theme='dark'] .legend .legend-content {
-  background: var(--app-dark-surface);
-  border-color: var(--app-dark-border);
-  color: var(--app-dark-text);
 }
 
 @media screen and (--c2c-max-tablet) {

@@ -19,8 +19,12 @@
      borders and fills: they back white text (active dropdown item, link button), a lighter blue would not. */
   --c2c-blue-on-light: #337ab7;
   --c2c-blue-on-dark: #68b2f3;
+  /* hover and focus of a link: the darker blue on light surfaces, a lighter one on dark ones */
+  --c2c-blue-on-light-hover: rgb(15.641025641%, 37.4157868276%, 56.1236802413%);
+  --c2c-blue-on-dark-hover: #97caf7;
   --c2c-link-text: var(--c2c-blue-on-light);
   --c2c-primary-text: var(--c2c-blue-on-light);
+  --c2c-primary-text-hover: var(--c2c-blue-on-light-hover);
   --c2c-color-link: #337ab7;
 
   /* text and backgrounds */

@@ -39,7 +39,7 @@ a.has-text-light:focus {
 
 a.has-text-primary:hover,
 a.has-text-primary:focus {
-  color: rgb(15.641025641%, 37.4157868276%, 56.1236802413%) !important;
+  color: var(--c2c-primary-text-hover) !important;
 }
 
 .has-background-primary {

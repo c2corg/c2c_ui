@@ -398,6 +398,11 @@ button.dropdown-item {
   --app-border: rgba(0, 0, 0, 0.12);
   --app-hover: rgba(0, 0, 0, 0.05);
   --app-text-muted: #6b6b6b;
+  /* the box of a checkbox or a radio, its border, and the off track of a switch (with its border) */
+  --app-field-background: var(--c2c-white);
+  --app-control-border: var(--c2c-grey-lighter);
+  --app-switch-off: var(--c2c-grey-light);
+  --app-switch-off-border: transparent;
   --app-accent-background: #fff5e6;
   /* the background of the previews (edited document, text of a section), light yellow */
   --app-preview-background: #ffffe0;
@@ -456,6 +461,7 @@ html[data-theme='dark'] {
   --c2c-body-background-color: var(--app-dark-background);
   --c2c-link-text: var(--c2c-blue-on-dark);
   --c2c-primary-text: var(--c2c-blue-on-dark);
+  --c2c-primary-text-hover: var(--c2c-blue-on-dark-hover);
   --c2c-text: var(--app-dark-text);
   --c2c-color-text: var(--app-dark-text);
   --c2c-grey-darker: var(--app-dark-text-strong);
@@ -476,6 +482,10 @@ html[data-theme='dark'] {
   --app-text-muted: var(--app-dark-text-muted);
   --app-accent-background: var(--app-dark-accent-background);
   --app-preview-background: var(--app-dark-accent-background);
+  --app-field-background: var(--app-dark-field);
+  --app-control-border: var(--c2c-grey);
+  --app-switch-off: var(--app-dark-surface-raised);
+  --app-switch-off-border: var(--c2c-grey);
 
   /* the orange buttons of the site (c2c-color, "Join" in the navigation): their text stays dark, as on the light theme */
   .button.c2c-color,

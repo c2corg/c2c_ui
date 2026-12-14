@@ -41,8 +41,8 @@
       width: calc(1.5 * var(--checkradio-size));
       height: calc(1.5 * var(--checkradio-size));
       content: '';
-      border: 0.1rem solid var(--c2c-grey-lighter);
-      background: white;
+      border: 0.1rem solid var(--app-control-border);
+      background: var(--app-field-background);
     }
 
     &::after {
@@ -173,12 +173,4 @@
       background-color: var(--c2c-info) !important;
     }
   }
-}
-
-/* the dark theme: a white box is a glaring square on the dark surfaces. The border is the grey of the inputs, 3:1 or
-   more on the dark surfaces (a control needs it to be seen) */
-html[data-theme='dark'] .is-checkradio[type='radio'] + label::before,
-html[data-theme='dark'] .is-checkradio[type='checkbox'] + label::before {
-  background: var(--app-dark-field);
-  border-color: var(--c2c-grey);
 }

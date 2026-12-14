@@ -480,9 +480,11 @@ const { documentType } = useDocumentType(props);
 }
 
 /* the dark theme of the app (src/stores/app-settings.ts, App.vue): dark buttons and fields */
-/* the track of the toggle is --c2c-grey-darker, near white on the dark theme: unchecked, a raised surface */
+/* the track of the toggle is --c2c-grey-darker, near white on the dark theme: unchecked, the off track of the switches, with
+   its border (the track alone is 1.3:1 on the form) */
 html[data-theme='dark'] .toggle input:not(:checked) + .slider {
-  background-color: var(--app-dark-surface-raised);
+  background-color: var(--app-switch-off);
+  box-shadow: inset 0 0 0 1px var(--app-switch-off-border);
 }
 
 html[data-theme='dark'] .plan-trip-from-to {
