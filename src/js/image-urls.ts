@@ -107,7 +107,7 @@ export const getImageUrl = function (image: Image, size?: ImageSize, format?: Im
       throw new Error('Invalid size');
     }
 
-    backendFilename = image.filename.replace('.', `${size}.`).replace('.svg', '.jpg');
+    backendFilename = image.filename.replace('.', `${size}.`).replace(/\.(svg|avif)$/, '.jpg');
     if (format) {
       // Until all images are migrated only images uploaded after a given timestamp
       // or with an id greater than a given one have their AVIF versions
@@ -169,7 +169,7 @@ export const getEmbeddedImage = function (img: Element): Image {
   const image: Image = { document_id: Number(img.getAttribute('c2c:document-id')) };
   const url = img.getAttribute('c2c:url');
   if (url && config.urls.media && url.startsWith(`${config.urls.media}/`)) {
-    // 123_456MI.jpg: 123_456.jpg (an SVG original has JPG thumbnails, which getImageUrl gives from either name)
+    // 123_456MI.jpg: 123_456.jpg (an SVG or AVIF original has JPG thumbnails, which getImageUrl gives from either name)
     image.filename = url.slice(config.urls.media.length + 1).replace(/(SI|MI|BI)(\.[a-z0-9]+)$/i, '$2');
   }
   const width = Number(img.getAttribute('c2c:width'));

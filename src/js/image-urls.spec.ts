@@ -47,6 +47,19 @@ describe('getImageUrl', () => {
       expect(getImageUrl({ document_id: 1, filename: '1588000000_1.svg' })).toBe(`${MEDIA}/1588000000_1.svg`);
     });
 
+    it('returns jpg thumbnails for avif originals (photos stored as AVIF), and the original as it is', () => {
+      const avif = { document_id: 1, filename: '1588000000_1.avif' };
+      expect(getImageUrl(avif, 'MI')).toBe(`${MEDIA}/1588000000_1MI.jpg`);
+      expect(getImageUrl(avif)).toBe(`${MEDIA}/1588000000_1.avif`);
+    });
+
+    it('returns the avif thumbnails of avif originals', () => {
+      config.urls.modernThumbnailsTimestamp = 1;
+      expect(getImageUrl({ document_id: 1, filename: '1588000000_1.avif' }, 'BI', 'avif')).toBe(
+        `${MEDIA}/1588000000_1BI.avif`
+      );
+    });
+
     it('keeps other extensions for thumbnails', () => {
       expect(getImageUrl({ document_id: 1, filename: '1588000000_1.png' }, 'SI')).toBe(`${MEDIA}/1588000000_1SI.png`);
     });
