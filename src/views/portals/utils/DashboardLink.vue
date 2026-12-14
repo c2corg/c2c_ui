@@ -1,12 +1,12 @@
 <template>
-  <document-link :document="document" class="dashboard-link has-text-normal is-flex has-hover-background">
+  <document-link :document="document" visited class="dashboard-link has-text-normal is-flex has-hover-background">
     <activities
       :activities="document.activities"
       class="is-size-3 activity-icons"
       :class="{ 'is-2-columns': isMultiActivities }"
     />
     <span class="dashboard-link-main">
-      <document-title :document="document" class="document-title" />
+      <document-title :document="document" class="document-title visited-title" />
       <document-title
         v-for="area of rangeAreas"
         :key="area.document_id"
@@ -72,10 +72,6 @@ const isMultiActivities = computed(() => (props.document.activities.length > 1 ?
   .area-title:not(:last-child):after {
     content: ', ';
   }
-}
-
-.dashboard-link:visited {
-  color: var(--c2c-grey-light);
 }
 
 @media screen and (--c2c-max-tablet) {

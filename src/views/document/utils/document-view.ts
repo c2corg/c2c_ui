@@ -13,7 +13,7 @@ import { useHead, type HeadTag } from '@/js/composables/head';
 import { useViewMode } from '@/js/composables/view-mode';
 import constants from '@/js/constants';
 import cooker from '@/js/cooker';
-import { documentPathPrefix } from '@/js/document-paths';
+import { documentPathPrefix, titleSlug } from '@/js/document-paths';
 import bus from '@/js/event-bus';
 import { getImageUrl, type Image } from '@/js/image-urls';
 import { provideLinkMarks } from '@/js/link-marks';
@@ -110,13 +110,7 @@ export function useDocumentView<D extends C2cDocument = C2cDocument>(props: { dr
 
   // without the query nor the hash
   function getBasePath() {
-    let title = document.value ? globals.$documentUtils.getDocumentTitle(document.value, lang.value) : '';
-
-    // transform any unicode into its ascii value
-    title = title.normalize('NFD').replace(/[̀-ͯ]/g, '');
-
-    // and clean
-    title = title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const title = titleSlug(document.value ? globals.$documentUtils.getDocumentTitle(document.value, lang.value) : '');
 
     return `${documentPathPrefix(documentType.value)}/${documentId.value}/${lang.value}/${title}`;
   }

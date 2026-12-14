@@ -22,6 +22,11 @@
   /* hover and focus of a link: the darker blue on light surfaces, a lighter one on dark ones */
   --c2c-blue-on-light-hover: rgb(15.641025641%, 37.4157868276%, 56.1236802413%);
   --c2c-blue-on-dark-hover: #97caf7;
+  /* the title of a document already visited (DocumentLink): a muted grey. On white 5.3:1; in the
+     dark theme 6.2:1 on #1a1a1a down to 4.8:1 on the raised #3a3a3a */
+  --c2c-visited-text-on-light: #6b6b6b;
+  --c2c-visited-text-on-dark: #a8a8a8;
+  --c2c-visited-text: var(--c2c-visited-text-on-light);
   --c2c-link-text: var(--c2c-blue-on-light);
   --c2c-primary-text: var(--c2c-blue-on-light);
   --c2c-primary-text-hover: var(--c2c-blue-on-light-hover);
