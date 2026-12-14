@@ -4899,6 +4899,14 @@ html[data-theme='dark'] .ol-control-use-map-as-filter {
   background: rgba(34, 34, 34, 0.85);
 }
 
+/* the checked track is a translucent navy (rgba(0, 60, 136, 0.6)): lost on the dark card. The info blue, as on the other switches */
+html[data-theme='dark']
+  .ol-control-use-map-as-filter:not(.ol-control-use-map-as-filter--call)
+  .is-info:checked
+  + label::before {
+  background-color: var(--c2c-info);
+}
+
 html[data-theme='dark'] .ol-control-use-map-as-filter.ol-control-use-map-as-filter--call {
   border-color: #f93;
   background: rgb(34, 34, 34);
