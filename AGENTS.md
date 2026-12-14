@@ -41,7 +41,11 @@ The Vue.js frontend of camptocamp.org: Vue 3, Vue Router, Pinia, Bulma (CSS), Ty
 - Branch from `master`. Title `<type>(<scope>): ...`, types: feat, fix, docs, style, refactor, perf, test, chore,
   revert, i18n (`semantic-pull-request.yml`). Releases follow SemVer (`package.json` version = tag).
 - Name branches after the change, `<type>/<short-description>` (e.g. `fix/mobile-more-menu-alignment`), never the
-  generated `ccr-...` names of Claude Code cloud sessions.
+  generated `claude/...` or `ccr-...` names of Claude Code cloud sessions.
+- Commits are authored by the person behind the change; Claude is credited with a `Co-Authored-By` trailer. The git
+  hooks and the pull request check refuse a generated branch name and commits by `Claude <noreply@anthropic.com>`:
+  rename the branch, or ask the person to set their identity (`docs/claude-code-cloud.md`). Never invent a git
+  identity, never skip the hooks (`--no-verify`).
 - Open the pull request as a draft while still pushing to it, and mark it ready for review when done: CI and CodeQL
   do not run on drafts.
 

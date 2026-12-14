@@ -1,0 +1,30 @@
+# Refuses the generated branch names of Claude Code cloud sessions and the commits authored by Claude: the same checks
+# as the pull request workflow (semantic-pull-request.yml), before the push. See AGENTS.md.
+status=0
+while read -r local_ref local_sha remote_ref remote_sha; do
+  # A deleted branch: nothing to check.
+  case "$local_sha" in *[!0]*) ;; *) continue ;; esac
+
+  case "$remote_ref" in
+    refs/heads/claude/* | refs/heads/ccr-*)
+      echo "Push refused: ${remote_ref#refs/heads/} is a generated branch name. Name the branch after the change:" >&2
+      echo "  git branch -m <type>/<short-description>   (e.g. fix/mobile-more-menu-alignment)" >&2
+      status=1
+      ;;
+  esac
+
+  case "$remote_sha" in
+    *[!0]*) range="$remote_sha..$local_sha" ;;
+    *) range="$local_sha --not --remotes" ;;
+  esac
+  # shellcheck disable=SC2086 # $range holds several arguments
+  claude=$(git log --format='%h %ae %s' $range | grep ' noreply@anthropic\.com ' || true)
+  if [ -n "$claude" ]; then
+    echo "Push refused: commits authored by Claude <noreply@anthropic.com>:" >&2
+    echo "$claude" | sed 's/ noreply@anthropic\.com / /; s/^/  /' >&2
+    echo "Set your own identity (docs/claude-code-cloud.md), then give them your name:" >&2
+    echo "  git rebase --exec 'git commit --amend --no-edit --reset-author' origin/master" >&2
+    status=1
+  fi
+done
+exit $status

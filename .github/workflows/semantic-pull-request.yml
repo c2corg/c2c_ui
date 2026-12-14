@@ -73,3 +73,33 @@ jobs:
           config_path: .github/semantic-labels.yml
         env:
           GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}'
+
+  authorship:
+    name: Check branch name and commit authors
+    runs-on: ubuntu-latest
+    # Reads the pull request through the API only: no checkout of its code under pull_request_target.
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH: ${{ github.head_ref }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          status=0
+          case "$BRANCH" in
+            claude/* | ccr-*)
+              echo "::error::$BRANCH is a generated branch name: name the branch after the change, <type>/<short-description> (AGENTS.md)."
+              status=1
+              ;;
+          esac
+          claude=$(gh api --paginate "repos/$REPO/pulls/$PR/commits" \
+            --jq '.[] | select(.commit.author.email == "noreply@anthropic.com") | .sha[0:9] + " " + (.commit.message | split("\n")[0])')
+          if [ -n "$claude" ]; then
+            echo "::error::Commits authored by Claude <noreply@anthropic.com>: commit under your own name, Claude stays credited with a Co-Authored-By trailer (docs/claude-code-cloud.md)."
+            echo "$claude"
+            status=1
+          fi
+          exit $status
