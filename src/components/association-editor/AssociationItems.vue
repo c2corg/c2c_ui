@@ -14,9 +14,14 @@
           @{{ child.document.forum_username }} (<document-title :document="child.document" />)
         </document-link>
 
-        <pretty-waypoint-link v-else-if="childType === 'waypoint'" :waypoint="child.document" target="_blank" />
+        <pretty-waypoint-link
+          v-else-if="childType === 'waypoint'"
+          :waypoint="child.document"
+          :visited="false"
+          target="_blank"
+        />
 
-        <pretty-book-link v-else-if="childType === 'book'" :book="child.document" target="_blank" />
+        <pretty-book-link v-else-if="childType === 'book'" :book="child.document" :visited="false" target="_blank" />
 
         <association-outing-link v-else-if="childType === 'outing'" :outing="child.document" />
 
@@ -27,6 +32,7 @@
           :route="child.document"
           hide-orientation
           hide-height-diff-difficulties
+          :visited="false"
           target="_blank"
         />
 

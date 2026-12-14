@@ -15,7 +15,7 @@
           <icon-waypoint-type :waypoint-type="waypoint.waypoint_type" fixed-width class="icon-link" />
         </div>
         <div class="column is-paddingless">
-          <document-title :document="waypoint" />
+          <document-title :document="waypoint" class="visited-title" />
         </div>
         <div class="column is-narrow has-text-grey is-paddingless is-size-7">{{ waypoint.elevation }}&nbsp;m</div>
       </document-link>
@@ -30,7 +30,7 @@
       <div v-for="book of books" :key="book.document_id" class="is-ellipsed">
         <document-link :document="book" visited>
           <icon-book fixed-width class="icon-link" />
-          <document-title :document="book" />
+          <document-title :document="book" class="visited-title" />
         </document-link>
       </div>
       <hr />
@@ -44,7 +44,7 @@
       <div v-for="article of articles" :key="article.document_id" class="is-ellipsed">
         <document-link :document="article" visited>
           <icon-article fixed-width class="icon-link" />
-          <document-title :document="article" />
+          <document-title :document="article" class="visited-title" />
         </document-link>
       </div>
       <hr />
@@ -58,7 +58,7 @@
       <div v-for="xreport of associations.xreports" :key="xreport.document_id" class="is-ellipsed">
         <document-link :document="xreport" visited>
           <icon-xreport fixed-width class="icon-link" />
-          <document-title :document="xreport" />
+          <document-title :document="xreport" class="visited-title" />
         </document-link>
       </div>
       <hr />
@@ -75,7 +75,7 @@
       <div v-for="outing of associations.outings" :key="outing.document_id" class="is-ellipsed">
         <document-link :document="outing" visited>
           <icon-outing fixed-width class="icon-link" />
-          <document-title :document="outing" uppercase-first-letter />
+          <document-title :document="outing" uppercase-first-letter class="visited-title" />
         </document-link>
       </div>
       <hr />

@@ -1,7 +1,7 @@
 <template>
   <card-container :document="document" :target="target" :highlighted="highlighted">
     <card-title>
-      <document-title :document="document" class="is-ellipsed-tablet" />
+      <document-title :document="document" class="is-ellipsed-tablet visited-title" />
       <marker-condition :condition="document.condition_rating" class="is-pulled-right" />
     </card-title>
 

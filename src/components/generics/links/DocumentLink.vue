@@ -7,7 +7,7 @@
     :title="$documentUtils.getDocumentTitle(document, $route.params.lang as string)"
   >
     <slot>
-      <document-title :document="document" :uppercase-first-letter="uppercaseFirstLetter" />
+      <document-title :document="document" :uppercase-first-letter="uppercaseFirstLetter" class="visited-title" />
     </slot>
   </router-link>
 </template>
@@ -34,9 +34,8 @@ const props = defineProps({
     default: undefined,
   },
 
-  // The title violet once the document is visited (--c2c-visited-text). By default when the text of the link is the
-  // title (no slot): a link with its own content only when the rest of it has colors of its own (the pretty links:
-  // has-text-normal...), as the color is the one of the link. The cards and the dashboard style their title instead.
+  // Mutes the title (the .visited-title elements, helpers.css) once the document is visited. By default when the text
+  // of the link is the title (no slot): a link with its own content marks its title itself and opts in.
   visited: {
     type: Boolean,
     default: undefined,
@@ -48,18 +47,3 @@ const { documentType } = useDocumentType(props);
 const slots = useSlots();
 const visitedTitle = computed(() => props.visited ?? !slots.default);
 </script>
-
-<style scoped>
-/*
- * :visited only lets a style change colors (no weight, no opacity, no content): the violet of a document already
- * visited. Only the links of documents (this component), not the menus nor the other links.
- */
-.has-visited-title:visited {
-  color: var(--c2c-visited-text);
-}
-
-/* the hover of a link (bulma/base/generic.css) keeps its feedback */
-.has-visited-title:visited:hover {
-  color: var(--c2c-grey-darker);
-}
-</style>

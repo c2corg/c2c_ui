@@ -1,6 +1,6 @@
 <template>
   <div class="card" :class="{ 'is-highlighted': highlighted }">
-    <document-link :document="document" :target="target">
+    <document-link :document="document" :target="target" visited>
       <slot />
     </document-link>
   </div>
@@ -35,12 +35,5 @@ defineProps({
   transition: 0.2s;
   box-shadow: var(--c2c-card-hover-shadow);
   background: var(--c2c-hover-background);
-}
-
-/* a document already visited: its title in the violet of --c2c-visited-text, not the markers beside it. In the dark theme
-   App.vue colors .card span: the descendant selector is the one that wins */
-.card a:visited :deep(.card-header-title > :not(.is-pulled-right)),
-.card a:visited :deep(.card-header-title > :not(.is-pulled-right) *) {
-  color: var(--c2c-visited-text);
 }
 </style>

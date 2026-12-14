@@ -1,5 +1,5 @@
 <template>
-  <document-link :document="route" visited class="pretty-route-link has-hover-background">
+  <document-link :document="route" :visited="visited" class="pretty-route-link has-hover-background">
     <pretty-route
       :route="route"
       :hide-activities="hideActivities"
@@ -12,6 +12,11 @@
 
 <script setup lang="ts">
 defineProps({
+  // false where the link is not a way to read the document (the association editor)
+  visited: {
+    type: Boolean,
+    default: true,
+  },
   route: {
     type: Object,
     required: true,

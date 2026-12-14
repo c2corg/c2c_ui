@@ -1,6 +1,6 @@
 <template>
   <span class="has-hover-background">
-    <document-title :document="route" />
+    <document-title :document="route" class="visited-title" />
     <activities
       v-if="!hideActivities"
       :activities="route.activities"
