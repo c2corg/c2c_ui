@@ -403,6 +403,9 @@ button.dropdown-item {
   --app-control-border: var(--c2c-grey-lighter);
   --app-switch-off: var(--c2c-grey-light);
   --app-switch-off-border: transparent;
+  /* the shell of the site (navigation, side menu, mobile menu and its entries) and the hover of its entries */
+  --app-nav-background: var(--c2c-white);
+  --app-nav-hover: var(--c2c-light);
   /* the fill of the buttons of the Yeti map controls, under white text: the same dark grey on both themes (--c2c-grey-dark
      is the light text of the dark theme) */
   --app-map-button: hsl(0, 0%, 29%);
@@ -489,6 +492,8 @@ html[data-theme='dark'] {
   --app-control-border: var(--c2c-grey);
   --app-switch-off: var(--app-dark-surface-raised);
   --app-switch-off-border: var(--c2c-grey);
+  --app-nav-background: var(--app-dark-field);
+  --app-nav-hover: var(--app-dark-surface);
 
   /* the orange buttons of the site (c2c-color, "Join" in the navigation): their text stays dark, as on the light theme */
   .button.c2c-color,

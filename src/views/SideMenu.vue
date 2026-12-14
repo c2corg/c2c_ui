@@ -101,7 +101,7 @@ aside {
   scrollbar-width: none;
   /* border-right: 1px solid var(--c2c-secondary); */
   box-shadow: 0 1px 4px 0 rgba(0, 0, 0, 0.2);
-  background: var(--c2c-white);
+  background: var(--app-nav-background);
   transition:
     width var(--side-menu-close),
     box-shadow var(--side-menu-close);
@@ -230,7 +230,7 @@ aside:not(.is-expanded) :deep(.menu-item.router-link-active) {
   padding: 10px 10px 10px calc(var(--c2c-sidemenu-rail-width) / 2 - 0.625em);
   border: 0;
   border-top: 1px solid var(--c2c-grey-lightest);
-  background: var(--c2c-white);
+  background: var(--app-nav-background);
   color: var(--c2c-grey);
   font-size: 1rem;
   white-space: nowrap;
@@ -238,7 +238,7 @@ aside:not(.is-expanded) :deep(.menu-item.router-link-active) {
   cursor: pointer;
 
   &:hover {
-    background: var(--c2c-light);
+    background: var(--app-nav-hover);
     color: var(--c2c-text);
   }
 
@@ -256,22 +256,11 @@ aside:not(.is-expanded) :deep(.menu-item.router-link-active) {
 }
 
 /* the dark theme of the app (src/stores/app-settings.ts, App.vue): a dark menu */
-html[data-theme='dark'] aside {
-  background: var(--app-dark-field);
-}
 
 /* a shadow does not show on the dark page: an edge too */
 html[data-theme='dark'] aside.is-expanded:not(.is-pinned) {
   box-shadow:
     1px 0 0 var(--app-dark-border),
     8px 0 24px -4px rgba(0, 0, 0, 0.6);
-}
-
-html[data-theme='dark'] .menu-pin {
-  background: var(--app-dark-field);
-}
-
-html[data-theme='dark'] .menu-pin:hover {
-  background: var(--app-dark-surface);
 }
 </style>

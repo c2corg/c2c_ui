@@ -47,7 +47,7 @@ defineProps<{
 .menu-item {
   display: block;
   padding: 6px 10px;
-  border-left: 5px solid var(--c2c-white);
+  border-left: 5px solid var(--app-nav-background);
   color: var(--c2c-text);
 }
 
@@ -60,7 +60,7 @@ defineProps<{
 }
 
 .menu-item:hover {
-  background: var(--c2c-light);
+  background: var(--app-nav-hover);
   border-left: 5px solid var(--c2c-color-base-c2c-lighter);
 }
 
@@ -75,11 +75,4 @@ defineProps<{
 }
 
 /* the dark theme of the app (src/stores/app-settings.ts, App.vue): the white left border takes the color of the dark menu */
-html[data-theme='dark'] .menu-item {
-  border-left-color: var(--app-dark-field);
-}
-
-html[data-theme='dark'] .menu-item:hover {
-  background: var(--app-dark-surface);
-}
 </style>

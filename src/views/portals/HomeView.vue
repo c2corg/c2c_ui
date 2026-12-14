@@ -203,7 +203,7 @@ function setProperty(property: keyof typeof toggles, value: boolean) {
 .toggleContainer {
   position: relative;
   border-radius: 20px;
-  background: white;
+  background: var(--app-surface);
   border: 1px solid var(--c2c-color-base-c2c);
   padding: 5px 2px;
   cursor: pointer;
@@ -242,7 +242,4 @@ function setProperty(property: keyof typeof toggles, value: boolean) {
 }
 
 /* the dark theme of the app (src/stores/app-settings.ts, App.vue): a dark switch */
-html[data-theme='dark'] .toggleContainer {
-  background: var(--app-dark-surface);
-}
 </style>
