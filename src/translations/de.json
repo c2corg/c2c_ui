@@ -92,6 +92,10 @@
       "%{n} Tourenentwurf auf diesem Gerät.",
       "%{n} Tourenentwürfe auf diesem Gerät."
     ],
+    "%{n} outing of the last year on %{site}": [
+      "%{n} Tourenbericht des letzten Jahres auf %{site}",
+      "%{n} Tourenberichte des letzten Jahres auf %{site}"
+    ],
     "%{n} outing published": [
       "%{n} Tourenbericht veröffentlicht",
       "%{n} Tourenberichte veröffentlicht"
@@ -1073,6 +1077,7 @@
     "Map, guidebook, known route, planning for a plan B, (re) evaluation of route during trip?": "Karte, Topos, Kenntnis der Route, Antizipation eines Plans B, Neubewertung der ausgeführten Route?",
     "Masked": "Maskiert",
     "Massifs could not be loaded": "Die Gebirgsmassive konnten nicht geladen werden",
+    "Matches the route %{title} on camptocamp.org": "Entspricht der Route %{title} auf camptocamp.org",
     "Max terrain slope": "Max. Geländeneigung",
     "Me": "Ich",
     "Me → Settings: light or dark theme, text size, the introduction to see again…": "Ich → Einstellungen: helles oder dunkles Design, Schriftgröße, die Einführung erneut ansehen …",
@@ -1294,6 +1299,7 @@
     "Open fields to detail the picture's context": "Freies Feld, um den Kontext des Bilds zu beschreiben",
     "Open in YETI": "in YETI öffnen",
     "Open in a new tab": "In neuer Registerkarte öffnen",
+    "Open on %{site}": "Auf %{site} öffnen",
     "Open on {site}": "Auf {site} öffnen",
     "Open the copy": "Kopie öffnen",
     "Open the copy first, then check it:": "Öffnen Sie zuerst die Kopie und prüfen Sie sie dann:",
@@ -1536,6 +1542,7 @@
     "Route not found": "Route nicht gefunden",
     "Route not found? Save without a route": "Route nicht gefunden? Ohne Route speichern",
     "Route not found? Save without a route, with a note saying which one it is: link it later from My drafts.": "Route nicht gefunden? Speichern Sie den Tourenbericht ohne Route und vermerken Sie, um welche Route es sich handelt. Verknüpfen Sie sie später unter Meine Entwürfe.",
+    "Route on %{site}": "Route auf %{site}",
     "Route on map": "Route auf der Karte",
     "Route to link": "Zu verknüpfende Route",
     "Routes": "Routen",
@@ -1614,7 +1621,16 @@
     "Shorter than minimum length": {
       "API message": "Text zu kurz, Minimum:"
     },
+    "Show %{n} more outing": [
+      "%{n} weiteren Tourenbericht anzeigen",
+      "%{n} weitere Tourenberichte anzeigen"
+    ],
+    "Show %{n} more route": [
+      "%{n} weitere Route anzeigen",
+      "%{n} weitere Routen anzeigen"
+    ],
     "Show document history": "Dokumentverlauf anzeigen",
+    "Show fewer": "Weniger anzeigen",
     "Show more routes": "Weitere Routen anzeigen",
     "Show nearby stops": "Haltestellen in der Nähe anzeigen",
     "Show on the map": "Auf der Karte zeigen",
@@ -1939,6 +1955,7 @@
     },
     "This route guide has an estimated theoretical duration of %{duration}.": "Diese Routenführung hat eine geschätzte theoretische Dauer von %{duration}.",
     "This route is partially accessible by public transport.": "Diese Route ist nur teilweise mit öffentlichen Verkehrsmitteln erreichbar.",
+    "This search has expired, please search again.": "Diese Suche ist abgelaufen, bitte suchen Sie erneut.",
     "This site cannot be checked automatically: it refuses the link checker.": "Diese Webseite kann nicht automatisch überprüft werden: sie blockiert den Link Checker",
     "This site is maintained by local actors. Support them to help keep it open!": "Dieses Gebiet wird von lokalen Akteuren betreut. Unterstützen Sie sie, damit es offen bleibt!",
     "This tool allows you to search for routes or access points accessible by public transport in mainland France.": "Mit diesem Tool können Sie nach Routen oder Zugangspunkten suchen, die mit öffentlichen Verkehrsmitteln in Kontinentalfrankreich erreichbar sind.",
@@ -2167,6 +2184,7 @@
     },
     "Zoom in to see all the waypoints": "Zoomen Sie hinein, um alle Wegpunkte zu sehen.",
     "Zoom in to see the waypoints": "Zoomen Sie hinein, um die Wegpunkte zu sehen.",
+    "Zoom in to show more data": "Vergrößern Sie die Karte, um mehr Daten anzuzeigen",
     "Zoom out": {
       "Map controls": "Verkleinern"
     },
