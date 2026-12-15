@@ -1,15 +1,27 @@
 <template>
+  <img
+    v-if="image"
+    :src="image"
+    :width="size"
+    :height="size"
+    :alt="title ?? ''"
+    :title="title"
+    class="problem-picto"
+    loading="lazy"
+  />
   <svg
+    v-else
     xmlns="http://www.w3.org/2000/svg"
     :width="size"
     :height="size"
     viewBox="0 0 100 70"
+    :role="title ? 'img' : undefined"
     :aria-label="title"
-    role="img"
+    :aria-hidden="title ? undefined : 'true'"
   >
     <title v-if="title">{{ title }}</title>
-    <!-- the slope every pictogram shares (Météo-France's situations avalancheuses typiques): a snow band above a
-    darker, undercut one, in the same two colours for every problem -->
+    <!-- the slope every one of these pictograms shares: a snow band above a darker, undercut one, in the same two
+    colours for every problem -->
     <path class="slope-snow" d="M8,58 L58,14 L96,14 L46,58 Z" />
     <path class="slope-shadow" d="M8,58 L46,58 L52,47 L19,47 Z" />
     <path class="slope-outline" d="M8,58 L58,14 L96,14 L46,58 Z M19,47 L52,47" fill="none" />
@@ -58,9 +70,14 @@
 </template>
 
 <script setup lang="ts">
-// a Météo-France "situation avalancheuse typique", or the same family of problem for a service with no SAT (EAWS'
-// avalancheProblems have the same ids): one small, consistent pictogram set, a shared slope plus a glyph of the
-// problem. 'none': the plain slope alone (no distinct problem, or the type is not one of the set below)
+import { computed } from 'vue';
+
+import { findAssetUrl } from '@/js/asset-urls';
+
+// a Météo-France "situation avalancheuse typique" (their pictogram, src/assets/img/avalanche-problems/<type>.png, for
+// the types we have), or the same family of problem for a service with no SAT (EAWS' avalancheProblems have the same
+// ids), and for the types we have no pictogram of: a small SVG, a shared slope plus a glyph of the problem. 'none':
+// the plain slope alone (no distinct problem, or the type is not one of the set below)
 export type ProblemIconType =
   | 'new_snow'
   | 'wind_slab'
@@ -71,13 +88,25 @@ export type ProblemIconType =
   | 'favourable_situation'
   | 'no_distinct_avalanche_problem';
 
-withDefaults(defineProps<{ type: ProblemIconType | string; size?: number; title?: string }>(), {
+const props = withDefaults(defineProps<{ type: ProblemIconType | string; size?: number; title?: string }>(), {
   size: 32,
   title: undefined,
 });
+
+// the pictogram of Météo-France when we have it (drawn for a white background, kept on its own tile), else the SVG. Both
+// are decorative (empty alt, aria-hidden) without a title: a name is next to them, or the page names the problem
+const image = computed(() => findAssetUrl('avalanche-problems', `${props.type}.png`));
 </script>
 
 <style scoped>
+.problem-picto {
+  /* the pictograms are not square: whole in the box */
+  object-fit: contain;
+  background: #fff;
+  border-radius: 3px;
+  vertical-align: middle;
+}
+
 .slope-snow {
   fill: #bcd4e6;
   stroke: #1a1a1a;
