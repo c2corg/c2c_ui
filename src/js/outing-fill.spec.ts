@@ -172,6 +172,31 @@ describe('routeFacts', () => {
     expect(activities(['skitouring'], ['hiking'])).toBeUndefined();
   });
 
+  it('gives only the figures the activities of the outing show', () => {
+    const mountain = route({
+      document_id: 1,
+      activities: ['mountain_climbing'],
+      height_diff_difficulties: 300,
+      engagement_rating: 'II',
+      rock_free_rating: '5c',
+      global_rating: 'AD',
+    });
+
+    // a rock climbing outing: no engagement, no height of the difficulties
+    expect(routeFacts([mountain], title, ['rock_climbing'])).toEqual({
+      activities: ['mountain_climbing'],
+      rock_free_rating: '5c',
+      global_rating: 'AD',
+      title: '1',
+      geom: undefined,
+    });
+    // no activity of its own: those of the activity the routes share
+    expect(routeFacts([mountain], title, [])).toMatchObject({
+      height_diff_difficulties: 300,
+      engagement_rating: 'II',
+    });
+  });
+
   it('gives nothing without routes', () => {
     expect(routeFacts([], title)).toEqual({});
   });
