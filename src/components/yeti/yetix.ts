@@ -319,7 +319,9 @@ export const useYetixStore = defineStore('yetix', () => {
     state.bulletinsLoaded = bool;
   }
   function setWinterRoutes(routes: Feature[]) {
-    state.winterRoutes = routes;
+    // not proxied: a feature set through a proxy would stay indexed by its proxy in the layer source, which then
+    // would not take the route again once unselected
+    state.winterRoutes = markRaw(routes);
   }
   function setShowWinterRoute(showWinterRoute: boolean) {
     state.showWinterRoute = showWinterRoute;

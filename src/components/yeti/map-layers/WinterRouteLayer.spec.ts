@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, beforeEach } from 'vitest';
+import { afterEach, describe, expect, it, beforeEach, vi } from 'vitest';
 import { nextTick } from 'vue';
 
 import WinterRouteLayer from './WinterRouteLayer.vue';
@@ -37,5 +37,82 @@ describe('WinterRouteLayer', () => {
     expect(selectedLayer.getVisible()).toBe(true);
     expect(Yetix.winterRouteLegend).toHaveLength(2);
     expect((wrapper.emitted('layer')!.at(-1)![0] as LayerSelector).checked).toBe(true);
+  });
+});
+
+// a winter route, as the WMS GetFeatureInfo of the layer answers it
+const featureInfo = (id: number) => ({
+  type: 'FeatureCollection',
+  features: [
+    {
+      type: 'Feature',
+      id: `TRACERANDOHIVERNALEFUSION.${id}`,
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [0, 0],
+          [id, id],
+        ],
+      },
+      properties: { id, start: 'here', stop: 'there' },
+    },
+  ],
+});
+
+describe('WinterRouteLayer selection', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    Yetix.setWinterRoutes([]);
+  });
+
+  const mountWithView = () => {
+    const { wrapper, map } = mountInMap(WinterRouteLayer);
+    // a view, to build the GetFeatureInfo URL
+    Object.assign(map, { getView: () => ({ getResolution: () => 10 }) });
+    return wrapper.vm as unknown as { onMapClick(evt: object): void; onMapLooseClick(): void };
+  };
+
+  const settle = async () => {
+    for (let i = 0; i < 5; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await nextTick();
+    }
+  };
+
+  const clickOn = async (layer: ReturnType<typeof mountWithView>, id: number) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ json: async () => featureInfo(id) }))
+    );
+    layer.onMapClick({ coordinate: [0, 0], originalEvent: { shiftKey: false } });
+    await settle();
+  };
+
+  const selectedIds = () => Yetix.winterRoutes.map((route) => route.get('id'));
+
+  it('selects a route again once it was unselected (c2c_ui#5557)', async () => {
+    const layer = mountWithView();
+
+    await clickOn(layer, 1);
+    expect(selectedIds()).toEqual([1]);
+    // as WinterRouteLayerContent titles the selected routes
+    Yetix.winterRoutes.forEach((route) => route.set('title', 'From here to there'));
+
+    // unselect it by clicking elsewhere
+    layer.onMapLooseClick();
+    await settle();
+    expect(selectedIds()).toEqual([]);
+
+    await clickOn(layer, 1);
+    expect(selectedIds()).toEqual([1]);
+
+    // unselect it by selecting another one
+    Yetix.winterRoutes.forEach((route) => route.set('title', 'From here to there'));
+    await clickOn(layer, 2);
+    expect(selectedIds()).toEqual([2]);
+
+    Yetix.winterRoutes.forEach((route) => route.set('title', 'From here to there'));
+    await clickOn(layer, 1);
+    expect(selectedIds()).toEqual([1]);
   });
 });
