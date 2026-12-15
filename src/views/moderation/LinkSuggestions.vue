@@ -175,8 +175,15 @@ function load(offset: number, counted: string[] = []): ApiData {
         const known = new Set(locales.value.map(key));
         locales.value.push(...data.locales.filter((locale) => !known.has(key(locale))));
         total.value = data.total;
-        end = offset + data.locales.length;
-        more.value = end < data.total;
+        if (changed.size) {
+          // texts changed while the page was asked: the API may have computed it after, with texts moved before its
+          // offset. Its texts are kept, not where it ends: the next page starts as many texts before it.
+          end = offset;
+          more.value = true;
+        } else {
+          end = offset + data.locales.length;
+          more.value = end < data.total;
+        }
         counts.value = data.counts;
         // an area chosen: its ranges stay those of the list without it
         if (data.ranges && !filters.area) {

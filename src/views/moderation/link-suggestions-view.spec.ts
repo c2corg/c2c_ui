@@ -186,6 +186,32 @@ describe('LinkSuggestions', () => {
     expect(wrapper.find('.has-text-centered .button').exists()).toBe(false);
   });
 
+  it('starts the next page before its own when a text changed while it was asked', async () => {
+    const locales = (from: number, n: number) =>
+      Array.from({ length: n }, (_, i) => locale({ document: { ...locale().document, document_id: from + i } }));
+    api.getLinkSuggestions.mockReturnValue(answer({ total: 60, counts: {}, locales: locales(100, 30) }));
+    const wrapper = mount(LinkSuggestions, { global: global() });
+    await flushPromises();
+
+    let answerPage: (value: unknown) => void = () => undefined;
+    api.getLinkSuggestions.mockReturnValue(new ApiData(new Promise((resolve) => (answerPage = resolve)) as never));
+    await wrapper.find('.has-text-centered .button').trigger('click');
+    expect(api.getLinkSuggestions).toHaveBeenLastCalledWith(30, 30, expect.anything());
+    // the first text out of the list before the API computed the page: the 31st is now 30th
+    wrapper.findAllComponents(LinkSuggestionBox)[0]!.vm.$emit('changed');
+    answerPage({ data: { total: 59, counts: {}, locales: locales(131, 29) } });
+    await flushPromises();
+    expect(wrapper.findAllComponents(LinkSuggestionBox)).toHaveLength(59);
+    expect(wrapper.find('.has-text-centered .button').text()).toBe('More');
+
+    api.getLinkSuggestions.mockReturnValue(answer({ total: 59, counts: {}, locales: locales(130, 30) }));
+    await wrapper.find('.has-text-centered .button').trigger('click');
+    await flushPromises();
+    expect(api.getLinkSuggestions).toHaveBeenLastCalledWith(29, 30, expect.anything());
+    expect(wrapper.findAllComponents(LinkSuggestionBox)).toHaveLength(60);
+    expect(wrapper.find('.has-text-centered .button').exists()).toBe(false);
+  });
+
   it('goes past a page of texts already loaded, and counts the changed texts again when a page fails', async () => {
     const locales = (from: number, n: number) =>
       Array.from({ length: n }, (_, i) => locale({ document: { ...locale().document, document_id: from + i } }));
@@ -481,6 +507,51 @@ describe('LinkSuggestionBox', () => {
     const dialog = wrapper.findComponent(LinkSuggestionCorrect);
     expect(dialog.props('suggestion').start).toBe(AGAIN + 7);
     expect(dialog.find('.word.is-selected').text()).toBe('Galise');
+  });
+
+  it('does not open Correct while an apply is pending', async () => {
+    const second = suggestion(12, { start: AGAIN, end: AGAIN + 6, mentions: [] });
+    let answerTexts: (value: unknown) => void = () => undefined;
+    api.getDocumentLinkSuggestions.mockReturnValue(
+      new ApiData(new Promise((resolve) => (answerTexts = resolve)) as never)
+    );
+    api.applyLinkSuggestions.mockReturnValue(pending());
+    const wrapper = mount(LinkSuggestionBox, {
+      props: { locale: locale({ suggestions: [suggestion(11), second] }) },
+      global: global(),
+    });
+    const lines = wrapper.findAll('.suggestion-line');
+    await lines[1]!
+      .findAll('.button')
+      .find((b) => b.text() === 'Correct')!
+      .trigger('click');
+    await lines[0]!.find('.button.is-primary').trigger('click');
+    // the text of this version, before the apply answers
+    answerTexts({
+      data: { document: galise, locales: [{ lang: 'fr', version: 3, fields: { description: TEXT }, suggestions: [] }] },
+    });
+    await flushPromises();
+    expect(wrapper.findComponent(LinkSuggestionCorrect).exists()).toBe(false);
+  });
+
+  it('forgets a failed reload once the text is loaded', async () => {
+    api.applyLinkSuggestions.mockReturnValue(failure(409));
+    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });
+    await wrapper.find('.suggestion-line .button.is-primary').trigger('click');
+    await flushPromises();
+    api.getDocumentLinkSuggestions.mockReturnValue(failure(500));
+    await wrapper.find('.notification button').trigger('click');
+    await flushPromises();
+    api.getDocumentLinkSuggestions.mockReturnValue(
+      answer({
+        document: galise,
+        locales: [{ lang: 'fr', version: 5, fields: { description: TEXT }, suggestions: [suggestion(14)] }],
+      })
+    );
+    await wrapper.find('.notification button').trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('The text changed since');
+    expect(wrapper.text()).not.toContain('The change failed.');
   });
 
   it('dismisses with a reason', async () => {

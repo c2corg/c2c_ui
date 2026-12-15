@@ -449,7 +449,8 @@ function correct(suggestion: LinkSuggestion) {
   loadTexts().then((loaded) => {
     // as it is now: an apply may have moved it, or replaced it, while the texts were loaded
     const current = suggestions.value.find((s) => s.id === suggestion.id);
-    if (loaded && current && !current.stale) {
+    // not while an apply is pending: its answer replaces the texts of the dialog
+    if (loaded && current && !current.stale && !busy.value) {
       correcting.value = current;
     }
   });
@@ -501,7 +502,7 @@ function reload() {
       }
       // the texts of this version are in fields
       textsLoad = Promise.resolve(true);
-      conflict.value = false;
+      conflict.value = failed.value = false;
       busy.value = false;
       emit('changed');
     },
