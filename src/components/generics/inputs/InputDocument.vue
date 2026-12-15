@@ -347,10 +347,15 @@ function closeDropdown() {
   showSuggestions.value = false;
 }
 
+// the search typed last: the answer of an older one, coming after it, is dropped
+let lastSearch = 0;
+
 // not v-model: v-model waits for the end of a composition, and a phone keyboard composes the word being typed
 // until a space or Enter, so the search would only start then
 function onTextInput(event: Event) {
   searchText.value = (event.target as HTMLInputElement).value;
+  // the pending answers are of an older text, even before the debounced search of this one starts
+  lastSearch++;
   onFocus();
 }
 
@@ -381,9 +386,6 @@ function onWindowClick(event: MouseEvent) {
   }
 }
 
-// the search typed last: the answer of an older one, coming after it, is dropped
-let lastSearch = 0;
-
 function loadOptions() {
   const search = ++lastSearch;
   promise.value = c2c
@@ -405,7 +407,6 @@ function loadOptions() {
 
 const onInput = debounce(() => {
   if (!isSearchable(searchText.value)) {
-    lastSearch++;
     promise.value = {};
     return;
   }

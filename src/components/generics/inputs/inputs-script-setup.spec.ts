@@ -201,6 +201,21 @@ describe('InputDocument', () => {
     expect(wrapper.emitted('load-options')).toEqual([[{ routes: { documents: routes }, profiles: undefined }]]);
   });
 
+  it('drops the answer of a search once the text changed, before the next search starts', async () => {
+    const wrapper = mountInput({});
+    vi.useFakeTimers();
+    let answer: (value: unknown) => void = () => {};
+    vi.spyOn(c2c, 'search').mockReturnValue(new ApiData(new Promise((resolve) => (answer = resolve)) as never));
+    const input = wrapper.find('input');
+    await input.setValue('dibona');
+    await vi.advanceTimersByTimeAsync(300);
+    await input.setValue('');
+    answer({ data: { routes: { documents: routes } } });
+    await flushPromises();
+
+    expect(wrapper.emitted('load-options')).toBeUndefined();
+  });
+
   it('lists the results as links to the documents, picked by a plain click only', async () => {
     const router = createRouter({
       history: createMemoryHistory(),
