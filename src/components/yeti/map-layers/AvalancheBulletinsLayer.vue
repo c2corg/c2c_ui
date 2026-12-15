@@ -173,7 +173,7 @@ function ratedStyleFn(feature: FeatureLike): Style | undefined {
 }
 
 // the danger diamond at the heart of each rated region, from this zoom on (as on the former ENSG zones)
-const ICON_MIN_ZOOM = 8;
+const ICON_MIN_ZOOM = 11;
 const ICON_SIZE = 80;
 const iconStyles = new Map<number, Style>();
 const iconPointKey = 'iconPoint';

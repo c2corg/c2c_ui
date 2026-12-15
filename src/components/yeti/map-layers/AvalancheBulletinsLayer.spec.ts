@@ -229,9 +229,9 @@ describe('AvalancheBulletinsLayer', () => {
       const icons = group.getLayers().getArray()[2];
       const [rated, noRating, meteoMont] = neutral.getSource().getFeatures();
 
-      // zoomed in only (the former layer drew them from zoom 8)
-      expect(icons.getMinZoom()).toBeLessThan(8);
-      expect(icons.getMinZoom()).toBeGreaterThan(7.9);
+      // zoomed in only, from zoom 11
+      expect(icons.getMinZoom()).toBeLessThan(11);
+      expect(icons.getMinZoom()).toBeGreaterThan(10.9);
       const style = iconOf(icons, rated)!;
       expect(style.getImage()).toBeDefined();
       const [x, y] = pointOf(style, rated);
