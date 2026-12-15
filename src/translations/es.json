@@ -109,6 +109,11 @@
       "%{n} de borradores de salidas en este dispositivo.",
       "%{n} borradores de salidas en este dispositivo."
     ],
+    "%{n} outing of the last year on %{site}": [
+      "%{n} salida del último año en %{site}",
+      "%{n} salidas del último año en %{site}",
+      "%{n} salidas del último año en %{site}"
+    ],
     "%{n} outing published": [
       "%{n} salida publicada",
       "%{n} de salidas publicadas",
@@ -362,6 +367,8 @@
     "Beginner Reduction Method": "Método de reducción para principiantes",
     "Best score:": "Récord:",
     "Beware of case-sensitive login and password": "Cuidado con el usuario y la contraseña que distinguen entre mayúsculas y minúsculas",
+    "Biotope protection order": "Orden de protección de biotopo",
+    "Birds of prey and cliff birds": "Rapaces y aves rupícolas",
     "Block account": "Bloquear cuenta",
     "Bolted rock climbing gear": "Escalada deportiva de varios largos",
     "Book content": "Contenido del libro",
@@ -454,6 +461,8 @@
     "Compute risk": "Calcular el riesgo",
     "Computer: open camptocamp.org on your phone and follow the steps above.": "Computadora: abre camptocamp.org en tu teléfono y sigue los pasos anteriores.",
     "Computing the panorama": "Calculando el panorama",
+    "Concerns flying": "Afecta al vuelo libre",
+    "Concerns flying: minimum overflight height": "Afecta al vuelo libre: altura mínima de sobrevuelo",
     "Conditions": "Condiciones",
     "Configure activity trackers": "Configurar rastreadores de actividad",
     "Configure cookies": "Configurar cookies",
@@ -806,6 +815,7 @@
     "Grey map": "Mapa en gris",
     "Group": "Grupo",
     "Group size": "Tamaño del grupo",
+    "Grouse and ptarmigan": "Tetraónidos y perdiz nival",
     "Had a timetable for the route been foreseen? Did you maintain the schedule? Was time a factor in causing the incident?": "¿Se había previsto un calendario para la ruta? ¿Mantuviste el horario? ¿Fue el tiempo un factor que provocó el incidente?",
     "Has this experience changed your habits? Describe the lessons you have learned from this experience": "¿Esta experiencia ha cambiado tus hábitos? Describe las lecciones que has aprendido de esta experiencia",
     "Have an account?": "¿Tienes una cuenta?",
@@ -846,6 +856,7 @@
     "Home: the latest outings and changes of the community, with their photos.": "Inicio: las últimas salidas y cambios de la comunidad, con sus fotos.",
     "How is my testimony used ? How / why is it useful ?": "¿Cómo se usa mi testimonio? ¿Cómo / por qué es útil?",
     "Hugged a tree": "Abrazaste un árbol",
+    "Hunting reserve or research area": "Reserva de caza o zona de estudio",
     "I choose to cancel the outing": "Prefiero cancelar la salida",
     "I contribute": "Contribuyo",
     "I have read and agree to the %{terms}.": "He leído y acepto las %{terms}.",
@@ -865,6 +876,7 @@
     "IGN ortho": {
       "Map layer": "IGN ortho (fr)"
     },
+    "Ibex, chamois and bats": "Íbice, rebeco y murciélagos",
     "Ice and dry climbing gear": "Escalada en hielo y dry-tooling",
     "If an account uses this address, an email has been sent to it.": "Si una cuenta usa esta dirección, se le ha enviado un correo electrónico.",
     "If it belongs to another document, link it there first, then unlink it here.": "Si pertenece a otro documento, vincúlala primero a él y luego desvincúlala aquí.",
@@ -1048,6 +1060,7 @@
     "Map, guidebook, known route, planning for a plan B, (re) evaluation of route during trip?": "¿Mapa, guía, ruta conocida, planificación de un plan B, (re)evaluación de la ruta durante el viaje?",
     "Masked": "Enmascarado",
     "Massifs could not be loaded": "No se han podido cargar los macizos",
+    "Matches the route %{title} on camptocamp.org": "Corresponde a la ruta %{title} en camptocamp.org",
     "Max terrain slope": "Pendiente máx. del terreno",
     "Me": "Yo",
     "Me → Settings: light or dark theme, text size, the introduction to see again…": "Yo → Configuración: tema claro u oscuro, tamaño del texto, la introducción para volver a verla…",
@@ -1122,6 +1135,7 @@
     "Name of the pack?": "¿Nombre del paquete?",
     "Narration": "Narración",
     "Natural avalanches": "Aludes espontáneos",
+    "Nature reserve": "Reserva natural",
     "Near me": "Cerca de mí",
     "Near-accidents = delicate situation not leading to physical injury but could have lead to a much more serious event.": "Cuasiaccidentes = situación delicada que no provoca lesiones físicas pero que podría haber dado lugar a un suceso mucho más grave.",
     "Near-accidents are valuable": "Los cuasiaccidentes son valiosos",
@@ -1270,6 +1284,7 @@
     "Open fields to detail the picture's context": "Campos abiertos para detallar el contexto de la imagen",
     "Open in YETI": "Abrir en YETI",
     "Open in a new tab": "Abrir en una nueva pestaña",
+    "Open on %{site}": "Abrir en %{site}",
     "Open on {site}": "Abrir en {site}",
     "Open the copy": "Abrir la copia",
     "Open the copy first, then check it:": "Abre primero la copia y luego compruébala:",
@@ -1281,6 +1296,7 @@
     "Orphan images": "Imágenes huérfanas",
     "Other options": "Otras opciones",
     "Other participants: unlink them first": "Otros participantes: desvincúlalos primero",
+    "Other sensitive area": "Otra zona sensible",
     "Other sites": "Otros sitios",
     "Other title": "Otro título",
     "Other tools can complement Itinévert:": "Otras herramientas pueden complementar Itinévert:",
@@ -1442,6 +1458,7 @@
     "Redo": "Rehacer",
     "Refresh": "Actualizar",
     "Register": "Inscribirse",
+    "Regulations": "Reglamentación",
     "Regulatory zone": "Zona regulatoria",
     "Remember me": "Recordarme",
     "Remove": "Eliminar",
@@ -1513,6 +1530,7 @@
     "Route not found": "Ruta no encontrada",
     "Route not found? Save without a route": "¿Ruta no encontrada? Guardar sin ruta",
     "Route not found? Save without a route, with a note saying which one it is: link it later from My drafts.": "¿No encuentras la ruta? Guarda sin ruta, con una nota que diga cuál es: vincúlala más tarde desde Mis borradores.",
+    "Route on %{site}": "Ruta en %{site}",
     "Route on map": "Ruta en el mapa",
     "Route to link": "Ruta que enlazar",
     "Routes": "Rutas",
@@ -1591,7 +1609,18 @@
     "Shorter than minimum length": {
       "API message": "Texto demasiado breve, mínimo:"
     },
+    "Show %{n} more outing": [
+      "Mostrar %{n} salida más",
+      "Mostrar %{n} salidas más",
+      "Mostrar %{n} salidas más"
+    ],
+    "Show %{n} more route": [
+      "Mostrar %{n} ruta más",
+      "Mostrar %{n} rutas más",
+      "Mostrar %{n} rutas más"
+    ],
     "Show document history": "Mostrar historial del documento",
+    "Show fewer": "Mostrar menos",
     "Show more routes": "Mostrar más rutas",
     "Show nearby stops": "Mostrar paradas cercanas",
     "Show on the map": "Ver en el mapa",
@@ -1915,6 +1944,7 @@
     },
     "This route guide has an estimated theoretical duration of %{duration}.": "Esta guía de ruta tiene una duración teórica estimada de %{duration}.",
     "This route is partially accessible by public transport.": "Esta ruta es parcialmente accesible en transporte público.",
+    "This search has expired, please search again.": "Esta búsqueda ha caducado, vuelve a buscar.",
     "This site cannot be checked automatically: it refuses the link checker.": "Este sitio no se puede verificar automáticamente: rechaza el verificador de enlaces.",
     "This site is maintained by local actors. Support them to help keep it open!": "Este sitio es mantenido por actores locales. ¡Apóyalos para ayudar a mantenerlo abierto!",
     "This tool allows you to search for routes or access points accessible by public transport in mainland France.": "Esta herramienta te permite buscar rutas o puntos de acceso accesibles en transporte público en Francia continental.",
@@ -2092,6 +2122,7 @@
     "Why did you choose this outing? When did you decide to engage. What influenced your decision (holiday time, long journey, hotel/hut bookings, time spent already in preparation, limited possibilities, etc.)?": "¿Por qué elegiste esta salida? ¿Cuándo decidiste comprometerte? ¿Qué influyó en tu decisión (tiempo de vacaciones, viaje largo, reservas de hotel/refugio, tiempo dedicado a la preparación, posibilidades limitadas, etc.)?",
     "Why install it?": "¿Por qué instalarla?",
     "Wide and constant": "Amplio y regular",
+    "Wildlife quiet zone": "Zona de tranquilidad para la fauna",
     "Will generate new points along route, at regular interval, defined by distance in meters": "Generará nuevos puntos a lo largo de la ruta, a intervalos regulares, definidos por la distancia en metros",
     "Wind": "Viento",
     "Wind slab": "Placas de viento",
@@ -2144,6 +2175,7 @@
     },
     "Zoom in to see all the waypoints": "Amplía para ver todos los puntos de ruta",
     "Zoom in to see the waypoints": "Amplía para ver los puntos de ruta",
+    "Zoom in to show more data": "Acerca el zoom para mostrar más datos",
     "Zoom out": {
       "Map controls": "Alejar"
     },

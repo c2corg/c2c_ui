@@ -110,9 +110,9 @@
       "%{n} brouillons de sorties sur cet appareil."
     ],
     "%{n} outing of the last year on %{site}": [
-      "%{n}sortie de la dernière année sur %{site}",
-      "%{n}sorties de la dernière année sur %{site}",
-      "%{n}sorties de la dernière année sur %{site}"
+      "%{n} sortie de la dernière année sur %{site}",
+      "%{n} sorties de la dernière année sur %{site}",
+      "%{n} sorties de la dernière année sur %{site}"
     ],
     "%{n} outing published": [
       "%{n} sortie publiée",
@@ -1553,12 +1553,12 @@
     },
     "Show %{n} more outing": [
       "Montrer %{n} sortie de plus",
-      "Montrer %{n}sorties de plus",
+      "Montrer %{n} sorties de plus",
       "Montrer %{n} sorties de plus"
     ],
     "Show %{n} more route": [
-      "Montrer %{n}itinéraire de plus",
-      "Montrer %{n}itinéraires de plus",
+      "Montrer %{n} itinéraire de plus",
+      "Montrer %{n} itinéraires de plus",
       "Montrer %{n} itinéraires de plus"
     ],
     "Show document history": "Voir l'historique du document",
