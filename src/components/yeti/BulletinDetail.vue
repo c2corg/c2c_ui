@@ -38,7 +38,7 @@
       <ul v-if="problems.length" class="mb-2">
         <li v-for="(problem, i) of problems" :key="i" class="problem">
           <div class="is-flex is-align-items-center">
-            <problem-icon :type="problem.problemType" :size="28" class="problem-icon" />
+            <problem-icon :type="problem.problemType" :size="40" class="problem-icon" />
             <span class="tag is-warning is-light problem-name">{{ problemName(problem.problemType) }}</span>
             <!-- where: on the next line when the name is long, rather than wider than a narrow column -->
             <span class="problem-where">
@@ -91,57 +91,15 @@
           <p class="text">{{ plainText(bulletin.avalancheActivity.comment) }}</p>
         </details>
 
-        <details v-if="bulletin.snowpackStructure || snowCover">
-          <summary v-translate>Snow quality and snow cover</summary>
-          <p v-if="bulletin.snowpackStructure" class="text">{{ plainText(bulletin.snowpackStructure.comment) }}</p>
-          <table v-if="snowCover?.levels?.length" class="table is-narrow is-size-7 mt-2">
-            <thead>
-              <tr>
-                <th v-translate>Elevation</th>
-                <th v-translate>North (cm)</th>
-                <th v-translate>South (cm)</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="level of snowCover.levels" :key="level.elevation">
-                <td>{{ level.elevation }} m</td>
-                <td>{{ level.north }}</td>
-                <td>{{ level.south }}</td>
-              </tr>
-            </tbody>
-          </table>
-          <p v-if="snowCover?.limitNorth !== undefined" class="is-size-7">
-            {{
-              $gettext('Snow cover from %{north} m (north), %{south} m (south)', {
-                north: snowCover.limitNorth,
-                south: snowCover.limitSouth ?? '',
-              })
-            }}
-          </p>
-        </details>
+        <!-- the snow depth and the fresh snow of Météo-France, drawn from their figures, side by side when it fits -->
+        <div v-if="snowCover?.levels?.length || newSnowDays.length" class="snow-charts mt-3">
+          <snow-cover-chart v-if="snowCover?.levels?.length" :snow-cover="snowCover" />
+          <new-snow-chart v-if="newSnowDays.length" :new-snow="meteoFrance.newSnow!" :published="published" />
+        </div>
 
-        <details v-if="newSnowDays.length">
-          <summary v-translate>Fresh snow</summary>
-          <table class="table is-narrow is-size-7">
-            <thead>
-              <tr>
-                <th></th>
-                <th>
-                  <span v-translate>Fresh snow in 24 h (cm)</span>
-                  <span v-if="meteoFrance.newSnow?.elevation">&nbsp;– {{ meteoFrance.newSnow.elevation }} m</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="day of newSnowDays" :key="day.date">
-                <td>
-                  {{ formatDate(day.date, 'ddd DD/MM') }}
-                  <span v-if="isForecast(day.date)" class="has-text-grey" v-translate>(forecast)</span>
-                </td>
-                <td>{{ day.min === day.max ? day.min : `${day.min}–${day.max}` }}</td>
-              </tr>
-            </tbody>
-          </table>
+        <details v-if="bulletin.snowpackStructure">
+          <summary v-translate>Snow quality and snow cover</summary>
+          <p class="text">{{ plainText(bulletin.snowpackStructure.comment) }}</p>
         </details>
 
         <details v-if="bulletin.weatherForecast || bulletin.weatherReview || forecasts.length">
@@ -204,6 +162,8 @@
 import { computed, ref, watch, type PropType } from 'vue';
 
 import ProblemIcon from '@/components/generics/icons/ProblemIcon.vue';
+import NewSnowChart from '@/components/yeti/NewSnowChart.vue';
+import SnowCoverChart from '@/components/yeti/SnowCoverChart.vue';
 import SubPanelTitle from '@/components/yeti/SubPanelTitle.vue';
 import { plainText, problemLabel, toDangerLevel } from '@/components/yeti/avalanche-bulletin';
 import DangerLevel from '@/components/yeti/map-layers/DangerLevel.vue';
@@ -271,6 +231,8 @@ const snowCover = computed(() => meteoFrance.value.snowCover);
 const newSnowDays = computed(() => meteoFrance.value.newSnow?.days ?? []);
 const windElevations = computed(() => meteoFrance.value.weather?.windElevations ?? []);
 const forecasts = computed(() => meteoFrance.value.weather?.forecasts ?? []);
+// the days after the publication are forecasts, the others observations
+const published = computed(() => bulletin.value?.validTime?.startTime?.slice(0, 10));
 const tendency = computed(() => bulletin.value?.tendency?.[0]);
 // the PDF of Météo-France, else the website of the service
 const officialUrl = computed(() =>
@@ -325,12 +287,6 @@ function meters(value?: number) {
   return value === undefined ? '' : `${value} m`;
 }
 
-// the days after the publication are forecasts, the others observations
-function isForecast(date: string) {
-  const published = bulletin.value?.validTime?.startTime?.slice(0, 10);
-  return !!published && date > published;
-}
-
 function close() {
   emit('close');
 }
@@ -382,6 +338,13 @@ details > .table-container {
 
 .text {
   white-space: pre-line;
+}
+
+/* each chart takes the width it needs to be read, two to a row when the column is wide enough */
+.snow-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 0.75rem;
 }
 
 dt {
