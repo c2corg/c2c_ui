@@ -135,8 +135,11 @@ const ranges = ref<RangeCount[]>([]);
 const rules = ref<{ rule: string; count: number }[]>([]);
 // the list the answers are for: a page asked before the filters changed is dropped
 const generation = ref(0);
-// the texts whose suggestions changed since they were loaded: out of the list of the API now, or elsewhere in its order
-// (by number of suggestions). The next page starts that many texts before (the texts already loaded are left out).
+// where the last page ended in the list of the API
+let end = 0;
+// the texts whose suggestions changed since the last page was asked: out of the list of the API now, or elsewhere in its
+// order (by number of suggestions). Each may have left the texts before the end, so the next page starts that many texts
+// before it (the texts already loaded are left out).
 const changed = reactive(new Set<string>());
 // texts left after the last page asked
 const more = ref(false);
@@ -152,7 +155,7 @@ c2c.moderator.getLinkSuggestionRules().then(
   () => undefined
 );
 
-function load(offset: number): ApiData {
+function load(offset: number, counted: string[] = []): ApiData {
   const asked = generation.value;
   return c2c.moderator
     .getLinkSuggestions(offset, PAGE_SIZE, {
@@ -163,27 +166,38 @@ function load(offset: number): ApiData {
       lang: filters.lang || undefined,
       area: filters.area ? Number(filters.area) : undefined,
     })
-    .then((response) => {
-      if (asked !== generation.value) {
-        return;
+    .then(
+      (response) => {
+        if (asked !== generation.value) {
+          return;
+        }
+        const { data } = response;
+        const known = new Set(locales.value.map(key));
+        locales.value.push(...data.locales.filter((locale) => !known.has(key(locale))));
+        total.value = data.total;
+        end = offset + data.locales.length;
+        more.value = end < data.total;
+        counts.value = data.counts;
+        // an area chosen: its ranges stay those of the list without it
+        if (data.ranges && !filters.area) {
+          ranges.value = data.ranges;
+        }
+      },
+      () => {
+        // the page not loaded: its changed texts count for the next one
+        if (asked === generation.value) {
+          counted.forEach((text) => changed.add(text));
+        }
       }
-      const { data } = response;
-      const known = new Set(locales.value.map(key));
-      locales.value.push(...data.locales.filter((locale) => !known.has(key(locale))));
-      total.value = data.total;
-      more.value = offset + data.locales.length < data.total;
-      counts.value = data.counts;
-      // an area chosen: its ranges stay those of the list without it
-      if (data.ranges && !filters.area) {
-        ranges.value = data.ranges;
-      }
-    });
+    );
 }
 
 const key = (locale: SuggestedLocale) => `${locale.document.document_id}-${locale.lang}`;
 
 function loadMore() {
-  page.value = load(Math.max(0, locales.value.length - changed.size));
+  const counted = [...changed];
+  changed.clear();
+  page.value = load(Math.max(0, end - counted.length), counted);
 }
 
 watch(
@@ -197,6 +211,7 @@ watch(
     generation.value++;
     locales.value = [];
     changed.clear();
+    end = 0;
     more.value = false;
     total.value = 0;
     counts.value = null;

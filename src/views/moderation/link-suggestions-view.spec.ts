@@ -185,6 +185,35 @@ describe('LinkSuggestions', () => {
     expect(wrapper.findAllComponents(LinkSuggestionBox)).toHaveLength(61);
     expect(wrapper.find('.has-text-centered .button').exists()).toBe(false);
   });
+
+  it('goes past a page of texts already loaded, and counts the changed texts again when a page fails', async () => {
+    const locales = (from: number, n: number) =>
+      Array.from({ length: n }, (_, i) => locale({ document: { ...locale().document, document_id: from + i } }));
+    api.getLinkSuggestions.mockReturnValue(answer({ total: 90, counts: {}, locales: locales(100, 30) }));
+    const wrapper = mount(LinkSuggestions, { global: global() });
+    await flushPromises();
+
+    // every text loaded changed, all still first in the list
+    wrapper.findAllComponents(LinkSuggestionBox).forEach((box) => box.vm.$emit('changed'));
+    api.getLinkSuggestions.mockReturnValue(failure(500));
+    await wrapper.find('.has-text-centered .button').trigger('click');
+    await flushPromises();
+    expect(api.getLinkSuggestions).toHaveBeenLastCalledWith(0, 30, expect.anything());
+
+    // failed: asked again from the start
+    api.getLinkSuggestions.mockReturnValue(answer({ total: 90, counts: {}, locales: locales(100, 30) }));
+    await wrapper.find('.has-text-centered .button').trigger('click');
+    await flushPromises();
+    expect(api.getLinkSuggestions).toHaveBeenLastCalledWith(0, 30, expect.anything());
+    expect(wrapper.findAllComponents(LinkSuggestionBox)).toHaveLength(30);
+
+    // only texts already loaded: the next page starts after them
+    api.getLinkSuggestions.mockReturnValue(answer({ total: 90, counts: {}, locales: locales(130, 30) }));
+    await wrapper.find('.has-text-centered .button').trigger('click');
+    await flushPromises();
+    expect(api.getLinkSuggestions).toHaveBeenLastCalledWith(30, 30, expect.anything());
+    expect(wrapper.findAllComponents(LinkSuggestionBox)).toHaveLength(60);
+  });
 });
 
 describe('LinkSuggestionBox', () => {
