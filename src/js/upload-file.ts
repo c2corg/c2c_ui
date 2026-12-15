@@ -52,6 +52,9 @@ const MAX_PIXELS = 20_000_000;
 const MAX_CANVAS_PIXELS = 4096 * 4096;
 // MAX_UPLOAD_SIZE of c2c_images: over it, the server answers 413
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
+// a drawing over it is drawn smaller, by the ratio of the sizes (the bytes of a PNG follow the pixels) and this margin
+const FIT_MARGIN = 0.95;
+const MAX_FIT_ATTEMPTS = 4;
 // the namespace of the gain map in the XMP of the photo (the Pixel and OPPO photos); an MPF block with two images is not
 // enough, other cameras have one without HDR
 const GAIN_MAP_NAMESPACE = 'http://ns.adobe.com/hdr-gain-map/1.0/';
@@ -260,16 +263,20 @@ const preProcess = async (
   // turned, or to fit the upload limit)
   const size = storedSize(shown.width, shown.height, MAX_CANVAS_PIXELS);
   // the size drawn is the one before the rotation
-  const drawn = !size ? { width, height } : turned ? { width: size.height, height: size.width } : size;
+  let drawn = !size ? { width, height } : turned ? { width: size.height, height: size.width } : size;
+  const type = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
   let rendered;
   try {
-    rendered = await render(
-      img,
-      drawn.width,
-      drawn.height,
-      angle,
-      file.type === 'image/png' ? 'image/png' : 'image/jpeg'
-    );
+    rendered = await render(img, drawn.width, drawn.height, angle, type);
+    // PNG ignores the quality: reduced until it fits what the server accepts, rather than a 413 it would get again
+    for (let attempt = 0; attempt < MAX_FIT_ATTEMPTS && rendered.blob.size > MAX_UPLOAD_BYTES; attempt++) {
+      const scale = Math.sqrt(MAX_UPLOAD_BYTES / rendered.blob.size) * FIT_MARGIN;
+      drawn = {
+        width: Math.max(1, Math.floor(drawn.width * scale)),
+        height: Math.max(1, Math.floor(drawn.height * scale)),
+      };
+      rendered = await render(img, drawn.width, drawn.height, angle, type);
+    }
   } finally {
     // the decoded file is not the preview: freed, also when the rendering fails
     URL.revokeObjectURL(img.src);

@@ -357,6 +357,30 @@ describe('upload-file uploadFile', () => {
     expect(drawn).toMatchObject({ width: 4608, height: 3072 });
   });
 
+  it('draws a PNG smaller until it fits the size the server accepts', async () => {
+    const MiB = 1024 * 1024;
+    const sizes = [30 * MiB, 25 * MiB, 12 * MiB];
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (
+      this: HTMLCanvasElement,
+      callback: BlobCallback,
+      type?: string
+    ) {
+      const blob = new Blob(['rendered'], { type });
+      Object.defineProperty(blob, 'size', { value: sizes.shift() });
+      callback(blob);
+    });
+    const big = file('screenshot.png', 'image/png', { width: 4080, height: 3072 });
+    Object.defineProperty(big, 'size', { value: 21 * MiB });
+
+    const { sent, document } = await upload(big);
+
+    expect(sent.size).toBe(12 * MiB);
+    expect(sizes).toEqual([]);
+    // drawn three times: at 4080 x 3072, then smaller twice (30 and 25 MiB are over the limit)
+    expect(drawn!.width).toBeLessThan(3200);
+    expect(document.width).toBe(drawn!.width);
+  });
+
   it('draws a photo under the budget when it is over the size the server accepts', async () => {
     const big = file('photo.jpg', 'image/jpeg', { width: 4080, height: 3072 });
     Object.defineProperty(big, 'size', { value: 21 * 1024 * 1024 });
