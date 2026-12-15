@@ -81,7 +81,7 @@
     </div>
 
     <!-- the whole bulletin, too wide for the column of the box on a large screen -->
-    <modal-card v-if="current" ref="fullBulletin">
+    <modal-card v-if="current" ref="fullBulletin" class="avalanche-modal">
       <template #title>{{ regionLabel(current) }}</template>
       <bulletin-detail
         :selected="selected(current)"
@@ -327,6 +327,13 @@ onMounted(async () => {
 
 .bulletin-panel {
   margin-top: 0.5rem;
+}
+
+/* wider than the 640 px of Bulma on a desktop, for the problems side by side; the full width of a phone */
+@media screen and (--c2c-min-tablet) {
+  .avalanche-modal :deep(.modal-card) {
+    width: min(760px, calc(100% - 40px));
+  }
 }
 
 /* the official bulletin and YETI: the two ways further, alike */

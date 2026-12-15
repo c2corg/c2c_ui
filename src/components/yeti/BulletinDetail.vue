@@ -35,7 +35,7 @@
       <p v-if="aspects.length" class="is-size-7 has-text-centered mb-2" v-translate>Most dangerous aspects</p>
       <p v-if="meteoFrance.dangerComment" class="mb-2">{{ meteoFrance.dangerComment }}</p>
 
-      <ul v-if="problems.length" class="mb-2">
+      <ul v-if="problems.length" class="problems mb-2">
         <li v-for="(problem, i) of problems" :key="i" class="problem">
           <div class="is-flex is-align-items-center">
             <problem-icon :type="problem.problemType" :size="40" class="problem-icon" />
@@ -319,6 +319,8 @@ watch(
 </script>
 
 <style scoped>
+@import '@/assets/css/media.css';
+
 details {
   margin-top: 0.75rem;
   border-top: 1px solid var(--c2c-grey-lighter);
@@ -386,8 +388,27 @@ dd + dt {
   margin-left: 0;
 }
 
-.problem + .problem {
-  margin-top: 0.5rem;
+/* the problems side by side when the width allows (two to a row in the popup), one under the other in a narrow column */
+.problems {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.5rem 1.5rem;
+}
+
+.problem {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.is-compact .problem {
+  flex-basis: 100%;
+}
+
+/* smaller pictograms where the problems share a row; the digest of a narrow column and the phones keep their 40 px */
+.bulletin-detail:not(.is-compact) .problem-icon {
+  width: 32px;
+  height: 32px;
 }
 
 /* the class lands on the wrapper div of input-orientation, size its svg */
@@ -401,6 +422,13 @@ dd + dt {
   display: block;
   width: 44px;
   height: 44px;
+}
+
+@media screen and (--c2c-mobile) {
+  .bulletin-detail:not(.is-compact) .problem-icon {
+    width: 40px;
+    height: 40px;
+  }
 }
 
 .bulletin-source {
