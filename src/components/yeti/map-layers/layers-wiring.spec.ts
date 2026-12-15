@@ -74,8 +74,8 @@ describe('yeti map layers', () => {
     const layers = [
       'ProtectedAreasLayer',
       'MeteoLayer',
-      'WinterRouteLayer',
       'AvalancheBulletinsLayer',
+      'WinterRouteLayer',
       'DataAvalancheLayer',
       'FfvlLayer',
       'FlowcaptLayer',
@@ -89,6 +89,15 @@ describe('yeti map layers', () => {
 
     names.push(...vmOf(wrapper).layers.map((layer: { name: () => string }) => layer.name()));
     expect(names).toEqual([...layers].reverse());
+  });
+
+  it('adds the winter route itineraries to the map above the avalanche bulletins', () => {
+    // RouteLayer needs the router and the store of a whole page: left out, it is mounted last
+    const { map } = mountInMap(OverlaysLayers, { stubs: { RouteLayer: true } });
+    const added = map.addLayer.mock.calls.map(([layer]) => layer.get('name'));
+
+    expect(added.indexOf('avalancheBulletinsLayer')).toBeGreaterThanOrEqual(0);
+    expect(added.indexOf('winterRouteLayer')).toBeGreaterThan(added.indexOf('avalancheBulletinsLayer'));
   });
 });
 

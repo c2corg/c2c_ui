@@ -1,9 +1,11 @@
 <template>
   <div>
+    <!-- in stacking order, bottom first (each layer is added to the map when mounted): the itineraries of the winter
+         routes stay above the avalanche bulletins -->
     <protected-areas-layer ref="protectedAreasLayer" @layer="onLayer($event, 2)" />
     <meteo-layer ref="meteoLayer" :visible="meteoTab" />
-    <winter-route-layer ref="winterRouteLayer" @layer="onLayer($event, 1)" />
     <avalanche-bulletins-layer ref="avalancheBulletinsLayer" @layer="onLayer($event, 0)" />
+    <winter-route-layer ref="winterRouteLayer" @layer="onLayer($event, 1)" />
     <data-avalanche-layer ref="dataAvalancheLayer" @layer="onLayer($event, 3)" />
     <ffvl-layer ref="ffvlLayer" @layer="onLayer($event, 7)" />
     <flowcapt-layer ref="flowcaptLayer" @layer="onLayer($event, 6)" />
@@ -57,8 +59,8 @@ const { map } = useLayer();
 const LAYER_REFS = [
   'protectedAreasLayer',
   'meteoLayer',
-  'winterRouteLayer',
   'avalancheBulletinsLayer',
+  'winterRouteLayer',
   'dataAvalancheLayer',
   'ffvlLayer',
   'flowcaptLayer',
