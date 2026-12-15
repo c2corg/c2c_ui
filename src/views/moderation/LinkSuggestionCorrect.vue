@@ -162,7 +162,7 @@ function confirm() {
 }
 
 .field-name {
-  color: var(--bulma-text-weak);
+  color: var(--c2c-grey);
   margin-right: 0.5rem;
   font-variant: small-caps;
 }
@@ -173,11 +173,11 @@ function confirm() {
 }
 
 .word:hover {
-  outline: 1px solid var(--bulma-link);
+  outline: 1px solid var(--c2c-link);
 }
 
 .word.is-selected {
-  background: var(--bulma-primary-light);
+  background: var(--c2c-primary-light);
   font-weight: 600;
 }
 
@@ -187,7 +187,7 @@ function confirm() {
 }
 
 .written {
-  background: var(--bulma-success-light);
+  background: color-mix(in srgb, var(--c2c-green) 15%, transparent);
   font-family: monospace;
 }
 </style>

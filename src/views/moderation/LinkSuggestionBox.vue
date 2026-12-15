@@ -21,7 +21,7 @@
         <link-suggestion-excerpt :parts="partsOf(suggestion)" />
         <button
           v-if="canExpand(suggestion)"
-          class="button is-ghost is-small px-1 py-0 more-context"
+          class="button is-ghost is-small more-context"
           :class="{ 'is-loading': texts?.loading && expanded.has(suggestion.id) }"
           @click="toggle(suggestion)"
         >
@@ -433,7 +433,7 @@ function reload() {
 
 <style scoped>
 .suggestion-line {
-  border-top: 1px solid var(--bulma-border-weak);
+  border-top: 1px solid var(--c2c-grey-lighter);
   padding: 0.6rem 0;
 }
 
@@ -447,13 +447,14 @@ function reload() {
 }
 
 .field-name {
-  color: var(--bulma-text-weak);
+  color: var(--c2c-grey);
   margin-right: 0.5rem;
   font-variant: small-caps;
 }
 
 .more-context {
   height: auto;
+  padding: 0 0.25rem;
   vertical-align: baseline;
 }
 
