@@ -28,6 +28,8 @@ export type Metadata = {
   width?: number;
   height?: number;
   orientation?: number;
+  // a JPEG with an HDR gain map (Ultra HDR, ISO 21496-1): the canvas would drop it
+  hdr?: boolean;
 };
 
 // the image document being built from the file
@@ -39,13 +41,23 @@ const inWorld = (lon: number, lat: number) => lon >= -180 && lon <= 180 && lat >
 // this worker will handle network upload : only on upload at a time
 const worker = new Worker();
 
-// Limits of the stored originals (c2corg/c2c_images#1205). The site shows 1500 px at most (BI thumbnail): a long side
-// of 3072 px allows a 2x thumbnail. Panoramas keep 2048 px on their short side, up to 16 megapixels (Safari limits a
-// canvas to 16.7 megapixels).
-const MAX_LONG_SIDE = 3072;
-const PANORAMA_RATIO = 2;
-const MAX_PANORAMA_SHORT_SIDE = 2048;
-const MAX_PANORAMA_PIXELS = 16_000_000;
+// Pixel budget of the stored originals (c2corg/c2c_images#1264, the same formula as c2c_images). The site shows 1500 px
+// at most (BI thumbnail): a height of 3072 px allows a 2x thumbnail. Landscapes keep that height, with at least the 12
+// megapixels of the phones' main cameras (4096x3072: a photo of 4080x3072 is never reduced, nor its portrait) and at
+// most 20 megapixels (panoramas). Safari limits a canvas to 16.7 megapixels: the images the browser has to draw are
+// reduced to that at most.
+const REFERENCE_SIDE = 3072;
+const MIN_PIXELS = 4096 * 3072;
+const MAX_PIXELS = 20_000_000;
+const MAX_CANVAS_PIXELS = 4096 * 4096;
+// MAX_UPLOAD_SIZE of c2c_images: over it, the server answers 413
+const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
+// a drawing over it is drawn smaller, by the ratio of the sizes (the bytes of a PNG follow the pixels) and this margin
+const FIT_MARGIN = 0.95;
+const MAX_FIT_ATTEMPTS = 4;
+// the namespace of the gain map in the XMP of the photo (the Pixel and OPPO photos); an MPF block with two images is not
+// enough, other cameras have one without HDR
+const GAIN_MAP_NAMESPACE = 'http://ns.adobe.com/hdr-gain-map/1.0/';
 // SSIMULACRA2 over 80 ("high") on photos, and less storage than the 0.92 of the browsers on 2048 px (#1205)
 const JPEG_QUALITY = 0.9;
 
@@ -117,7 +129,7 @@ const within = (value: number | undefined, min: number, max = Infinity) =>
 
 // The metadata of the tags of ExifReader (exported for the specs)
 export const toMetadata = (tags: ExpandedTags): Metadata => {
-  const { exif = {}, iptc = {}, gps, file = {} } = tags;
+  const { exif = {}, iptc = {}, gps, file = {}, xmp } = tags;
   const iptcDate = text(iptc['Date Created']);
   const iptcTime = text(iptc['Time Created']);
   return {
@@ -136,6 +148,7 @@ export const toMetadata = (tags: ExpandedTags): Metadata => {
     width: number(exif.PixelXDimension) ?? number(file['Image Width']),
     height: number(exif.PixelYDimension) ?? number(file['Image Height']),
     orientation: number(exif.Orientation),
+    hdr: xmp?._raw?.includes(GAIN_MAP_NAMESPACE) || undefined,
   };
 };
 
@@ -163,17 +176,21 @@ const decodeImage = (file: Blob) =>
     img.src = url;
   });
 
-// The size to store an image at, or undefined to keep it (exported for the specs)
-export const storedSize = (width: number, height: number) => {
-  const longSide = Math.max(width, height);
-  const shortSide = Math.min(width, height);
-  const scale =
-    longSide / shortSide > PANORAMA_RATIO
-      ? Math.min(MAX_PANORAMA_SHORT_SIDE / shortSide, Math.sqrt(MAX_PANORAMA_PIXELS / (width * height)))
-      : MAX_LONG_SIDE / longSide;
-  // rounded down, to stay under the limits (the epsilon against the errors of floating point)
-  const reduce = (side: number) => Math.floor(side * scale + 1e-6);
-  return scale < 1 ? { width: reduce(width), height: reduce(height) } : undefined;
+// The number of pixels to keep of an image of that shape: a height of REFERENCE_SIDE, between MIN_PIXELS and MAX_PIXELS
+export const pixelBudget = (width: number, height: number) =>
+  Math.min(MAX_PIXELS, Math.max(MIN_PIXELS, (REFERENCE_SIDE * REFERENCE_SIDE * width) / height));
+
+// The size to store an image at (as displayed, which is how the browser decodes it), or undefined to keep it: over the
+// budget, or over maxPixels (exported for the specs)
+export const storedSize = (width: number, height: number, maxPixels = Infinity) => {
+  const budget = Math.min(pixelBudget(width, height), maxPixels);
+  if (width * height <= budget) {
+    return undefined;
+  }
+  const scale = Math.sqrt(budget / (width * height));
+  // rounded down, to stay under the budget (the epsilon against the errors of floating point)
+  const reduce = (side: number) => Math.max(1, Math.floor(side * scale + 1e-6));
+  return { width: reduce(width), height: reduce(height) };
 };
 
 // draws the image at that size, turned clockwise by angle, and encodes it
@@ -202,9 +219,10 @@ const RENDERED_TYPES = new Set(['image/jpeg', 'image/png']);
 // whether the user can turn the image in the browser (exported for the uploader)
 export const canRender = (file: File) => RENDERED_TYPES.has(file.type);
 
-// Sends the file as it is (with its EXIF and colour profile) unless it is a JPEG or PNG over the limits or turned by the
-// user: then reduced and re-encoded, as JPEG (PNG stays PNG). A file the browser cannot decode (HEIC and TIFF in Chrome
-// and Firefox) is sent as it is, and the server answers a preview of it.
+// Sends the file as it is (with its EXIF and colour profile) unless it is a JPEG or PNG over the budget, over the size
+// the server accepts, or turned by the user: then reduced and re-encoded, as JPEG (PNG stays PNG). An HDR photo is sent as
+// it is, also over the budget: the server reduces it and keeps its gain map (c2c_images, ORIGINAL_AVIF_HDR). A file the
+// browser cannot decode (HEIC and TIFF in Chrome and Firefox) is sent as it is, and the server answers a preview of it.
 const preProcess = async (
   file: File,
   document: ImageDocument,
@@ -226,24 +244,39 @@ const preProcess = async (
   }
 
   const { naturalWidth: width, naturalHeight: height } = img;
-  const size = canRender(file) ? storedSize(width, height) : undefined;
+  // the budget is the one of the image as displayed, after the rotation of the user: a landscape and its portrait differ
+  const turned = angle % 180 !== 0;
+  const shown = turned ? { width: height, height: width } : { width, height };
+  const renderable = canRender(file);
+  const tooBig = renderable && file.size > MAX_UPLOAD_BYTES;
+  const overBudget = renderable && !!storedSize(shown.width, shown.height);
+  const keepHdr = !!metadata?.hdr && file.type === 'image/jpeg' && !angle && !tooBig;
 
-  if (!canRender(file) || (!size && !angle)) {
+  if (!renderable || keepHdr || (!overBudget && !angle && !tooBig)) {
     onDataUrlReady(img.src);
     document.width = width;
     document.height = height;
     return { data: file, preview: false };
   }
 
+  // drawn in a canvas: at the budget, or at the size of the canvas of the browsers when the budget is over it (also to be
+  // turned, or to fit the upload limit)
+  const size = storedSize(shown.width, shown.height, MAX_CANVAS_PIXELS);
+  // the size drawn is the one before the rotation
+  let drawn = !size ? { width, height } : turned ? { width: size.height, height: size.width } : size;
+  const type = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
   let rendered;
   try {
-    rendered = await render(
-      img,
-      size?.width ?? width,
-      size?.height ?? height,
-      angle,
-      file.type === 'image/png' ? 'image/png' : 'image/jpeg'
-    );
+    rendered = await render(img, drawn.width, drawn.height, angle, type);
+    // PNG ignores the quality: reduced until it fits what the server accepts, rather than a 413 it would get again
+    for (let attempt = 0; attempt < MAX_FIT_ATTEMPTS && rendered.blob.size > MAX_UPLOAD_BYTES; attempt++) {
+      const scale = Math.sqrt(MAX_UPLOAD_BYTES / rendered.blob.size) * FIT_MARGIN;
+      drawn = {
+        width: Math.max(1, Math.floor(drawn.width * scale)),
+        height: Math.max(1, Math.floor(drawn.height * scale)),
+      };
+      rendered = await render(img, drawn.width, drawn.height, angle, type);
+    }
   } finally {
     // the decoded file is not the preview: freed, also when the rendering fails
     URL.revokeObjectURL(img.src);
