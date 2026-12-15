@@ -14,6 +14,9 @@
       <button class="button is-small ml-2" @click="reload" v-translate>Load it again</button>
     </div>
     <div v-else-if="failed" class="notification is-danger is-light py-2" v-translate>The change failed.</div>
+    <div v-else-if="textsFailed" class="notification is-danger is-light py-2" v-translate>
+      The text could not be loaded.
+    </div>
 
     <div v-for="suggestion of suggestions" :key="suggestion.id" class="suggestion-line">
       <p class="excerpt is-size-7">
@@ -98,24 +101,39 @@
         >
           Correct
         </button>
-        <div class="dropdown is-hoverable">
+        <!-- opened by a click too (keyboard); closed when the focus leaves it -->
+        <div
+          class="dropdown is-hoverable"
+          :class="{ 'is-active': dismissing === suggestion.id }"
+          @focusout="closeDismiss"
+          @keydown.esc="dismissing = null"
+        >
           <div class="dropdown-trigger">
-            <button class="button is-small" :disabled="busy" aria-haspopup="true">
+            <button
+              class="button is-small"
+              :disabled="busy"
+              aria-haspopup="true"
+              :aria-expanded="dismissing === suggestion.id"
+              @click="dismissing = dismissing === suggestion.id ? null : suggestion.id"
+            >
               <span v-translate>Dismiss</span>
               <fa-icon icon="angle-down" class="ml-1" />
             </button>
           </div>
           <div v-if="!busy" class="dropdown-menu" role="menu">
             <div class="dropdown-content">
-              <a
+              <button
                 v-for="reason of LINK_SUGGESTION_DISMISS_REASONS"
                 :key="reason"
+                type="button"
                 class="dropdown-item"
                 @click="dismiss(suggestion, reason)"
               >
                 {{ dismissLabel(reason) }}
-              </a>
-              <a class="dropdown-item" @click="dismiss(suggestion)" v-translate>Without a reason</a>
+              </button>
+              <button type="button" class="dropdown-item" @click="dismiss(suggestion)" v-translate>
+                Without a reason
+              </button>
             </div>
           </div>
         </div>
@@ -215,9 +233,14 @@ const busy = ref(false);
 const conflict = ref(false);
 const failed = ref(false);
 const correcting = ref<LinkSuggestion | null>(null);
+// the suggestion whose Dismiss menu is open
+const dismissing = ref<number | null>(null);
 
 // the texts of the locale, loaded at the first need: more context, the other mentions, a correction
 const texts = shallowRef<ApiData | null>(null);
+// the load of the texts, true once they are in fields (null: loaded again at the next need)
+let textsLoad: Promise<boolean> | null = null;
+const textsFailed = ref(false);
 const fields = reactive<Record<string, string | null>>({});
 const expanded = reactive(new Set<number>());
 
@@ -253,19 +276,40 @@ function mentionParts(field: string, start: number, end: number): TextParts {
 const canExpand = (suggestion: LinkSuggestion) =>
   expanded.has(suggestion.id) || (suggestion.excerpt ?? '').startsWith('…') || (suggestion.excerpt ?? '').endsWith('…');
 
-function loadTexts(): Promise<void> {
-  if (texts.value && !texts.value.error) {
-    return new Promise((resolve) => texts.value!.then(() => resolve()));
-  }
-  return new Promise((resolve) => {
-    texts.value = c2c.moderator.getDocumentLinkSuggestions(document.value.document_id).then((response) => {
-      const locale = response.data.locales.find((l) => l.lang === props.locale.lang);
-      for (const [field, text] of Object.entries(locale?.fields ?? {})) {
-        fields[field] = text;
-      }
-      resolve();
+function forgetTexts() {
+  texts.value = null;
+  textsLoad = null;
+}
+
+/** The texts of the locale, in fields; false if they could not be loaded, or are of another version */
+function loadTexts(): Promise<boolean> {
+  if (!textsLoad) {
+    textsFailed.value = false;
+    textsLoad = new Promise((resolve) => {
+      texts.value = c2c.moderator.getDocumentLinkSuggestions(document.value.document_id).then(
+        (response) => {
+          const locale = response.data.locales.find((l) => l.lang === props.locale.lang);
+          if (locale?.version !== version.value) {
+            // edited since the list was loaded: the positions of the suggestions are not those of this text
+            conflict.value = true;
+            forgetTexts();
+            resolve(false);
+            return;
+          }
+          for (const [field, text] of Object.entries(locale.fields ?? {})) {
+            fields[field] = text;
+          }
+          resolve(true);
+        },
+        () => {
+          textsFailed.value = true;
+          forgetTexts();
+          resolve(false);
+        }
+      );
     });
-  });
+  }
+  return textsLoad;
 }
 
 function toggle(suggestion: LinkSuggestion) {
@@ -274,7 +318,18 @@ function toggle(suggestion: LinkSuggestion) {
     return;
   }
   expanded.add(suggestion.id);
-  loadTexts();
+  loadTexts().then((loaded) => {
+    if (!loaded) {
+      expanded.delete(suggestion.id);
+    }
+  });
+}
+
+function closeDismiss(event: FocusEvent) {
+  const menu = event.currentTarget as HTMLElement;
+  if (!menu.contains(event.relatedTarget as Node | null)) {
+    dismissing.value = null;
+  }
 }
 
 function reasonsOf(suggestion: LinkSuggestion): string[] {
@@ -355,7 +410,7 @@ function apply(items: LinkSuggestionApplyItem[], targets: Record<number, Suggest
       suggestions.value = data.suggestions;
       expanded.clear();
       // the texts changed: loaded again at the next need
-      texts.value = null;
+      forgetTexts();
       busy.value = false;
       if (!suggestions.value.length) {
         emit('emptied');
@@ -374,8 +429,10 @@ function applyAll() {
 }
 
 function correct(suggestion: LinkSuggestion) {
-  loadTexts().then(() => {
-    correcting.value = suggestion;
+  loadTexts().then((loaded) => {
+    if (loaded) {
+      correcting.value = suggestion;
+    }
   });
 }
 
@@ -385,6 +442,7 @@ function applyCorrection(item: LinkSuggestionApplyItem, target: SuggestedDocumen
 }
 
 function dismiss(suggestion: LinkSuggestion, reason?: LinkSuggestionDismissReason) {
+  dismissing.value = null;
   busy.value = true;
   failed.value = false;
   c2c.moderator.dismissLinkSuggestion(suggestion.id, reason).then(
@@ -406,7 +464,9 @@ function dismiss(suggestion: LinkSuggestion, reason?: LinkSuggestionDismissReaso
 /** After a conflict: the version and the suggestions of the text now (the positions may have moved) */
 function reload() {
   busy.value = true;
-  texts.value = null;
+  forgetTexts();
+  textsFailed.value = false;
+  const before = suggestions.value.length;
   c2c.moderator.getDocumentLinkSuggestions(document.value.document_id).then(
     (response) => {
       const locale = response.data.locales.find((l) => l.lang === props.locale.lang);
@@ -420,8 +480,14 @@ function reload() {
       for (const suggestion of suggestions.value) {
         expanded.add(suggestion.id);
       }
+      // the texts of this version are in fields
+      textsLoad = Promise.resolve(true);
       conflict.value = false;
       busy.value = false;
+      // emptied by another moderator meanwhile
+      if (before && !suggestions.value.length) {
+        emit('emptied');
+      }
     },
     () => {
       busy.value = false;

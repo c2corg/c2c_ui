@@ -92,7 +92,7 @@
 
     <div class="has-text-centered mt-4">
       <button
-        v-if="locales.length < total"
+        v-if="locales.length - emptied < total"
         class="button"
         :class="{ 'is-loading': page.loading }"
         @click="loadMore"

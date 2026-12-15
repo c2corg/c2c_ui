@@ -35,13 +35,17 @@
     </p>
     <p class="words is-size-7">
       <template v-for="(token, i) of tokens" :key="i">
-        <span
+        <button
           v-if="token.word"
+          type="button"
           class="word"
-          :class="{ 'is-selected': token.start >= selection[0] && token.end <= selection[1], 'in-link': token.inLink }"
+          :class="{ 'is-selected': isSelected(token), 'in-link': token.inLink }"
+          :aria-pressed="isSelected(token)"
+          :disabled="token.inLink"
           :title="token.inLink ? $gettext('Already in a link') : undefined"
           @click="click(token)"
-          >{{ token.text }}</span><template v-else>{{ token.text }}</template>
+        >
+          {{ token.text }}</button><template v-else>{{ token.text }}</template>
       </template>
     </p>
     <p class="excerpt is-size-7 mt-2">
@@ -124,6 +128,8 @@ function move(i: number) {
   selection.value = [mention.value[1], mention.value[2]];
 }
 
+const isSelected = (token: Token) => token.start >= selection.value[0] && token.end <= selection.value[1];
+
 function click(token: Token) {
   const picked = pickWord(tokens.value, selection.value, token);
   if (picked) {
@@ -167,12 +173,21 @@ function confirm() {
   font-variant: small-caps;
 }
 
+/* buttons for the keyboard, laid out as the words of the text */
 .word {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  white-space: inherit;
   cursor: pointer;
   border-radius: 3px;
 }
 
-.word:hover {
+.word:hover,
+.word:focus-visible {
   outline: 1px solid var(--c2c-link);
 }
 

@@ -157,6 +157,24 @@ describe('LinkSuggestions', () => {
     // the ranges stay those of the list without the area
     expect(wrapper.find('#link-suggestions-area').text()).toContain('Vanoise (1)');
   });
+
+  it('keeps More while texts are left, once some loaded are emptied', async () => {
+    const locales = (from: number, n: number) =>
+      Array.from({ length: n }, (_, i) => locale({ document: { ...locale().document, document_id: from + i } }));
+    api.getLinkSuggestions.mockReturnValue(answer({ total: 61, counts: {}, locales: locales(100, 30) }));
+    const wrapper = mount(LinkSuggestions, { global: global() });
+    await flushPromises();
+
+    wrapper.findAllComponents(LinkSuggestionBox)[0]!.vm.$emit('emptied');
+    // 60 texts with suggestions now: the next page starts one text before
+    api.getLinkSuggestions.mockReturnValue(answer({ total: 60, counts: {}, locales: locales(130, 30) }));
+    await wrapper.find('.has-text-centered .button').trigger('click');
+    await flushPromises();
+    expect(api.getLinkSuggestions).toHaveBeenLastCalledWith(29, 30, expect.anything());
+    expect(wrapper.findAllComponents(LinkSuggestionBox)).toHaveLength(60);
+    // 59 of the 60 seen: one is left
+    expect(wrapper.find('.has-text-centered .button').text()).toBe('More');
+  });
 });
 
 describe('LinkSuggestionBox', () => {
@@ -177,6 +195,54 @@ describe('LinkSuggestionBox', () => {
     expect(wrapper.find('.excerpt').text()).toContain('sans aucune difficulté.');
     expect(wrapper.find('.excerpt').text()).not.toContain('Intro');
     expect(wrapper.find('.more-context').text()).toBe('less');
+  });
+
+  it('does not use a text edited since the list was loaded', async () => {
+    api.getDocumentLinkSuggestions.mockReturnValue(
+      answer({
+        document: galise,
+        locales: [{ lang: 'fr', version: 4, fields: { description: 'Intro. ' + TEXT }, suggestions: [] }],
+      })
+    );
+    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });
+    await wrapper.find('.more-context').trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('The text changed since the list was loaded.');
+    // the excerpt of the list, not the words at its positions in the new text
+    expect(wrapper.find('mark').text()).toBe('Galise');
+    expect(wrapper.find('.more-context').text()).toBe('more context');
+
+    await wrapper
+      .findAll('.suggestion-line .button')
+      .find((b) => b.text() === 'Correct')!
+      .trigger('click');
+    await flushPromises();
+    expect(wrapper.findComponent(LinkSuggestionCorrect).exists()).toBe(false);
+  });
+
+  it('tells the text could not be loaded, and tries again', async () => {
+    api.getDocumentLinkSuggestions.mockReturnValue(failure(500));
+    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });
+    const correct = () =>
+      wrapper
+        .findAll('.suggestion-line .button')
+        .find((b) => b.text() === 'Correct')!
+        .trigger('click');
+    await correct();
+    await flushPromises();
+    expect(wrapper.text()).toContain('The text could not be loaded.');
+    expect(wrapper.findComponent(LinkSuggestionCorrect).exists()).toBe(false);
+
+    api.getDocumentLinkSuggestions.mockReturnValue(
+      answer({
+        document: galise,
+        locales: [{ lang: 'fr', version: 3, fields: { description: TEXT }, suggestions: [] }],
+      })
+    );
+    await correct();
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('The text could not be loaded.');
+    expect(wrapper.findComponent(LinkSuggestionCorrect).exists()).toBe(true);
   });
 
   it('applies a suggestion: the text written, the suggestions left and the change to see', async () => {
@@ -249,15 +315,38 @@ describe('LinkSuggestionBox', () => {
     api.applyLinkSuggestions.mockReturnValue(pending());
     await wrapper.find('.suggestion-line .button.is-primary').trigger('click');
     expect(api.applyLinkSuggestions).toHaveBeenLastCalledWith(1, 'fr', 5, [{ id: 14 }]);
+    expect(wrapper.emitted('emptied')).toBeUndefined();
+  });
+
+  it('tells the list a text emptied by another moderator meanwhile', async () => {
+    api.applyLinkSuggestions.mockReturnValue(failure(409));
+    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });
+    await wrapper.find('.suggestion-line .button.is-primary').trigger('click');
+    await flushPromises();
+    api.getDocumentLinkSuggestions.mockReturnValue(
+      answer({
+        document: galise,
+        locales: [{ lang: 'fr', version: 5, fields: { description: TEXT }, suggestions: [] }],
+      })
+    );
+    await wrapper.find('.notification button').trigger('click');
+    await flushPromises();
+    expect(wrapper.emitted('emptied')).toHaveLength(1);
   });
 
   it('dismisses with a reason', async () => {
     api.dismissLinkSuggestion.mockReturnValue(answer({ id: 11, outcome: 'dismissed' }));
     const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });
-    await wrapper.find('.dropdown-item').trigger('click');
+    // opened by a click too, for the keyboard
+    const dropdown = wrapper.find('.dropdown');
+    await dropdown.find('.dropdown-trigger button').trigger('click');
+    expect(dropdown.classes()).toContain('is-active');
+    expect(dropdown.find('.dropdown-trigger button').attributes('aria-expanded')).toBe('true');
+    await dropdown.find('button.dropdown-item').trigger('click');
     await flushPromises();
     expect(api.dismissLinkSuggestion).toHaveBeenCalledWith(11, 'wrong_target');
     expect(wrapper.find('.is-done').text()).toContain('Dismissed');
+    expect(wrapper.find('.dropdown').exists()).toBe(false);
   });
 
   it('corrects: other words and another document', async () => {
@@ -271,7 +360,7 @@ describe('LinkSuggestionBox', () => {
     const dialog = wrapper.findComponent(LinkSuggestionCorrect);
     expect(dialog.exists()).toBe(true);
     // Cancel only: no other way to close it
-    expect(dialog.findAll('button').map((b) => b.text())).toEqual(['Cancel', 'Apply the correction']);
+    expect(dialog.findAll('button:not(.word)').map((b) => b.text())).toEqual(['Cancel', 'Apply the correction']);
 
     // "la" before the words: the link takes it
     const words = dialog.findAll('.word');
@@ -279,6 +368,7 @@ describe('LinkSuggestionBox', () => {
     expect(la.text()).toBe('la');
     await la.trigger('click');
     expect(dialog.text()).toContain('[[waypoints/7|la Galise]]');
+    expect(la.attributes('aria-pressed')).toBe('true');
 
     dialog.findComponent({ name: 'InputDocument' }).vm.$emit('add', { document_id: 8, type: 'w', title: carro.title });
     await flushPromises();
