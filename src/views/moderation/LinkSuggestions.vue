@@ -88,7 +88,7 @@
       :key="`${generation}-${locale.document.document_id}-${locale.lang}`"
       :locale="locale"
       @changed="changed.add(key(locale))"
-      @busy="(busy: boolean) => (busy ? pending.add(key(locale)) : pending.delete(key(locale)))"
+      @asked="(done: Promise<boolean>) => track(locale, done)"
     />
 
     <div class="has-text-centered mt-4">
@@ -142,8 +142,9 @@ let end = 0;
 // order (by number of suggestions). Each may have left the texts before the end, so the next page starts that many texts
 // before it (the texts already loaded are left out).
 const changed = reactive(new Set<string>());
-// the texts with a change asked, not answered yet: the API may have done it, and their list not know it yet
-const pending = new Set<string>();
+// the changes asked, not answered yet: the API may have done them, and the list not know it yet. Kept when the filters
+// change: a change asked before may be done after the first page of the new list.
+const pending = new Set<Promise<boolean>>();
 // texts left after the last page asked
 const more = ref(false);
 const page = shallowRef<ApiData>(load(0));
@@ -203,6 +204,17 @@ function load(offset: number, counted: string[] = []): ApiData {
     );
 }
 
+function track(locale: SuggestedLocale, done: Promise<boolean>) {
+  pending.add(done);
+  done.then((changedIt) => {
+    pending.delete(done);
+    // also once its box is gone: the text may be in the list of the filters now
+    if (changedIt) {
+      changed.add(key(locale));
+    }
+  });
+}
+
 const key = (locale: SuggestedLocale) => `${locale.document.document_id}-${locale.lang}`;
 
 function loadMore() {
@@ -222,7 +234,6 @@ watch(
     generation.value++;
     locales.value = [];
     changed.clear();
-    pending.clear();
     end = 0;
     more.value = false;
     total.value = 0;

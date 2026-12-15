@@ -220,14 +220,14 @@ describe('LinkSuggestions', () => {
     await flushPromises();
 
     // an apply asked: the API does it before computing the page, the browser gets its answer after the page
-    const first = wrapper.findAllComponents(LinkSuggestionBox)[0]!;
-    first.vm.$emit('busy', true);
+    let done: (changed: boolean) => void = () => undefined;
+    wrapper.findAllComponents(LinkSuggestionBox)[0]!.vm.$emit('asked', new Promise((resolve) => (done = resolve)));
     api.getLinkSuggestions.mockReturnValue(answer({ total: 59, counts: {}, locales: locales(131, 29) }));
     await wrapper.find('.has-text-centered .button').trigger('click');
     await flushPromises();
     expect(wrapper.find('.has-text-centered .button').text()).toBe('More');
-    first.vm.$emit('busy', false);
-    first.vm.$emit('changed');
+    done(true);
+    await flushPromises();
 
     api.getLinkSuggestions.mockReturnValue(answer({ total: 59, counts: {}, locales: locales(130, 30) }));
     await wrapper.find('.has-text-centered .button').trigger('click');
@@ -235,6 +235,28 @@ describe('LinkSuggestions', () => {
     expect(api.getLinkSuggestions).toHaveBeenLastCalledWith(29, 30, expect.anything());
     expect(wrapper.findAllComponents(LinkSuggestionBox)).toHaveLength(60);
     expect(wrapper.find('.has-text-centered .button').exists()).toBe(false);
+  });
+
+  it('counts a change asked before the filters changed, answered after', async () => {
+    const locales = (from: number, n: number) =>
+      Array.from({ length: n }, (_, i) => locale({ document: { ...locale().document, document_id: from + i } }));
+    api.getLinkSuggestions.mockReturnValue(answer({ total: 60, counts: {}, locales: locales(100, 30) }));
+    const wrapper = mount(LinkSuggestions, { global: global() });
+    await flushPromises();
+
+    // an apply asked, then the language chosen: the box of the text is gone before its answer
+    let done: (changed: boolean) => void = () => undefined;
+    wrapper.findAllComponents(LinkSuggestionBox)[0]!.vm.$emit('asked', new Promise((resolve) => (done = resolve)));
+    await wrapper.find('#link-suggestions-lang').setValue('fr');
+    await flushPromises();
+    done(true);
+    await flushPromises();
+
+    // the first page of the new list was asked while the change was pending: the next one starts before its end
+    api.getLinkSuggestions.mockReturnValue(answer({ total: 59, counts: {}, locales: locales(130, 30) }));
+    await wrapper.find('.has-text-centered .button').trigger('click');
+    await flushPromises();
+    expect(api.getLinkSuggestions).toHaveBeenLastCalledWith(0, 30, expect.objectContaining({ lang: 'fr' }));
   });
 
   it('goes past a page of texts already loaded, and counts the changed texts again when a page fails', async () => {
@@ -594,7 +616,9 @@ describe('LinkSuggestionBox', () => {
     await lines[0]!.find('.button.is-primary').trigger('click');
     await flushPromises();
     expect(wrapper.findComponent(LinkSuggestionCorrect).exists()).toBe(false);
-    expect(wrapper.emitted('busy')).toEqual([[true], [false]]);
+    const asked = wrapper.emitted('asked')!;
+    expect(asked).toHaveLength(1);
+    await expect(asked[0]![0]).resolves.toBe(true);
   });
 
   it('forgets a failed reload once the text is loaded', async () => {

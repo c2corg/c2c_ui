@@ -188,7 +188,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, shallowRef, watch } from 'vue';
+import { computed, reactive, ref, shallowRef } from 'vue';
 
 import LinkSuggestionCorrect from './LinkSuggestionCorrect.vue';
 import LinkSuggestionExcerpt from './LinkSuggestionExcerpt.vue';
@@ -212,7 +212,7 @@ import constants from '@/js/constants';
 const props = defineProps<{ locale: SuggestedLocale }>();
 // the suggestions of the text changed (applied, dismissed, loaded again): the text may have left the list of the
 // API, or moved in its order (by number of suggestions), so the next pages start before it
-const emit = defineEmits<{ changed: []; busy: [boolean] }>();
+const emit = defineEmits<{ changed: []; asked: [Promise<boolean>] }>();
 
 type Done = {
   suggestion: LinkSuggestion;
@@ -231,8 +231,15 @@ const suggestions = ref<LinkSuggestion[]>([...props.locale.suggestions]);
 const version = ref(props.locale.version);
 const done = ref<Done[]>([]);
 const busy = ref(false);
-// for the list: a page asked meanwhile may have been computed after the change
-watch(busy, (now) => emit('busy', now), { flush: 'sync' });
+/**
+ * Tells the list a change is asked: the promise answers whether the text changed (or may have). A promise, not events:
+ * its answer reaches the list even once this box is gone (the filters changed meanwhile).
+ */
+function started(): (changed: boolean) => void {
+  let finish: (changed: boolean) => void = () => undefined;
+  emit('asked', new Promise<boolean>((resolve) => (finish = resolve)));
+  return finish;
+}
 const conflict = ref(false);
 const failed = ref(false);
 const correcting = ref<LinkSuggestion | null>(null);
@@ -413,6 +420,7 @@ function apply(items: LinkSuggestionApplyItem[], targets: Record<number, Suggest
     return;
   }
   busy.value = true;
+  const finish = started();
   conflict.value = failed.value = false;
   c2c.moderator.applyLinkSuggestions(document.value.document_id, props.locale.lang, version.value, items).then(
     (response) => {
@@ -435,10 +443,12 @@ function apply(items: LinkSuggestionApplyItem[], targets: Record<number, Suggest
       // the texts changed: loaded again at the next need
       forgetTexts();
       busy.value = false;
+      finish(true);
       emit('changed');
     },
     (error) => {
       busy.value = false;
+      finish(false);
       conflict.value = isConflict(error);
       failed.value = !conflict.value;
     }
@@ -468,16 +478,19 @@ function applyCorrection(item: LinkSuggestionApplyItem, target: SuggestedDocumen
 function dismiss(suggestion: LinkSuggestion, reason?: LinkSuggestionDismissReason) {
   dismissing.value = null;
   busy.value = true;
+  const finish = started();
   failed.value = false;
   c2c.moderator.dismissLinkSuggestion(suggestion.id, reason).then(
     () => {
       busy.value = false;
+      finish(true);
       suggestions.value = suggestions.value.filter((s) => s.id !== suggestion.id);
       done.value.push({ suggestion, outcome: 'dismissed', target: suggestion.target });
       emit('changed');
     },
     () => {
       busy.value = false;
+      finish(false);
       failed.value = true;
     }
   );
@@ -489,6 +502,7 @@ function reload() {
     return;
   }
   busy.value = true;
+  const finish = started();
   forgetTexts();
   textsFailed.value = false;
   c2c.moderator.getDocumentLinkSuggestions(document.value.document_id).then(
@@ -508,10 +522,12 @@ function reload() {
       textsLoad = Promise.resolve(true);
       conflict.value = failed.value = false;
       busy.value = false;
+      finish(true);
       emit('changed');
     },
     () => {
       busy.value = false;
+      finish(false);
       failed.value = true;
     }
   );
