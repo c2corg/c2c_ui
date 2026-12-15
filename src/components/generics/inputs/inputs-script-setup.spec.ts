@@ -182,6 +182,25 @@ describe('InputDocument', () => {
     expect(c2c.search).toHaveBeenCalledWith({ q: 'dibona', t: 'r', limit: 7, l: 'fr', pl: 'fr' });
   });
 
+  it('drops the answer of a search typed before the last one', async () => {
+    const wrapper = mountInput({});
+    vi.useFakeTimers();
+    let answerFirst: (value: unknown) => void = () => {};
+    vi.spyOn(c2c, 'search')
+      .mockReturnValueOnce(new ApiData(new Promise((resolve) => (answerFirst = resolve)) as never))
+      .mockReturnValueOnce(new ApiData(Promise.resolve({ data: { routes: { documents: routes } } } as never)));
+    const input = wrapper.find('input');
+    await input.setValue('dibo');
+    await vi.advanceTimersByTimeAsync(300);
+    await input.setValue('dibona');
+    await vi.advanceTimersByTimeAsync(300);
+    await flushPromises();
+    answerFirst({ data: { routes: { documents: [{ document_id: 3, type: 'r' }] } } });
+    await flushPromises();
+
+    expect(wrapper.emitted('load-options')).toEqual([[{ routes: { documents: routes }, profiles: undefined }]]);
+  });
+
   it('lists the results as links to the documents, picked by a plain click only', async () => {
     const router = createRouter({
       history: createMemoryHistory(),

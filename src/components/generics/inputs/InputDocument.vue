@@ -381,7 +381,11 @@ function onWindowClick(event: MouseEvent) {
   }
 }
 
+// the search typed last: the answer of an older one, coming after it, is dropped
+let lastSearch = 0;
+
 function loadOptions() {
+  const search = ++lastSearch;
   promise.value = c2c
     .search({
       q: searchText.value,
@@ -391,6 +395,9 @@ function loadOptions() {
       pl: $language.current,
     })
     .then((response) => {
+      if (search !== lastSearch) {
+        return;
+      }
       response.data.profiles = response.data.users;
       emit('load-options', response.data);
     });
@@ -398,6 +405,7 @@ function loadOptions() {
 
 const onInput = debounce(() => {
   if (!isSearchable(searchText.value)) {
+    lastSearch++;
     promise.value = {};
     return;
   }
