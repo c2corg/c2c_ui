@@ -58,7 +58,11 @@ const mountBox = async (isMobile = false, document: object = route, fetcher = ()
           template:
             '<div class="bulletin-detail" :data-compact="compact" :data-historical="historical">{{ selected.regionId }}</div>',
         },
-        ModalCard: { template: '<div class="modal-card-stub"><slot /></div>', methods: { show: vi.fn() } },
+        ModalCard: {
+          template:
+            '<div class="modal-card-stub"><header class="modal-actions"><slot name="actions" /></header><slot /><footer v-if="$slots.footer" class="modal-footer"><slot name="footer" /></footer></div>',
+          methods: { show: vi.fn() },
+        },
       },
     },
   });
@@ -96,6 +100,19 @@ describe('AvalancheBox', () => {
     const signal = getLatest.mock.calls[0][2] as AbortSignal;
     wrapper.unmount();
     expect(signal.aborted).toBe(true);
+  });
+
+  it('puts the links of the full bulletin in the header of its popup, with no footer', async () => {
+    const wrapper = await mountBox();
+    const links = wrapper.findAll('.modal-actions a');
+
+    expect(links).toHaveLength(2);
+    const official = links[0];
+    expect(official.attributes('href')).toMatch(/\/avalanche-bulletins\/regions\/FR-03\/latest\/pdf$/);
+    expect(official.attributes('target')).toBe('_blank');
+    expect(official.attributes('rel')).toBe('noopener');
+    expect(JSON.parse(links[1].attributes('data-to')!).query).toEqual({ bulletin: 'FR-03' });
+    expect(wrapper.find('.modal-footer').exists()).toBe(false);
   });
 
   it('names a region by the bulletin, else by the regions of the API, else by its id', async () => {
@@ -224,6 +241,10 @@ describe('AvalancheBox', () => {
       // no official bulletin (the PDF is the latest), nor YETI (it shows the latest too)
       expect(wrapper.find('a[href]').exists()).toBe(false);
       expect(wrapper.find('.router-link').exists()).toBe(false);
+      // so nothing in the header of the popup, and no footer
+      expect(wrapper.find('.modal-actions').text()).toBe('');
+      expect(wrapper.find('.modal-actions').element.children).toHaveLength(0);
+      expect(wrapper.find('.modal-footer').exists()).toBe(false);
     });
 
     it('takes the elevation of its route without one, and its regions from the routes without geometry', async () => {

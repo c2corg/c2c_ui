@@ -6,12 +6,16 @@
         <p class="modal-card-title">
           <slot name="title">Modal title</slot>
         </p>
+        <!-- links or buttons next to the title, for a modal that needs no footer -->
+        <div v-if="$slots.actions" class="modal-card-actions">
+          <slot name="actions" />
+        </div>
         <button class="delete" aria-label="close" @click="hide" />
       </header>
       <section class="modal-card-body">
         <slot> Modal content </slot>
       </section>
-      <footer class="modal-card-foot">
+      <footer v-if="$slots.footer" class="modal-card-foot">
         <slot name="footer">footer</slot>
       </footer>
     </div>
@@ -37,6 +41,13 @@ defineExpose({ visible, show, hide });
 </script>
 
 <style scoped>
+.modal-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 1rem;
+}
+
 .is-wide .modal-card {
   width: 95%;
   padding: 2%;

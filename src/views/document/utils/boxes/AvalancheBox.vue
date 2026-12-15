@@ -90,7 +90,8 @@
         embedded
         :historical="isOuting"
       />
-      <template #footer>
+      <!-- the same links as the box, in the header (no footer): none when there is none to show -->
+      <template v-if="officialUrl(current) || showYeti" #actions>
         <a
           v-if="officialUrl(current)"
           :href="officialUrl(current)"
