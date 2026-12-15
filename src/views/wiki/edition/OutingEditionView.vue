@@ -548,9 +548,10 @@ function fillFromRoutes() {
   const doc = document.value!;
   fill ??= new OutingFill(doc);
   fill.giveBack('route');
+  // the activities not filled by the routes (entered, given in the url, by the track) choose the figures they fill
   fill.write(
     'route',
-    routeFacts(routes(), (route) => $documentUtils.getDocumentTitle(route, doc.locales?.[0]?.lang))
+    routeFacts(routes(), (route) => $documentUtils.getDocumentTitle(route, doc.locales?.[0]?.lang), doc.activities)
   );
 }
 

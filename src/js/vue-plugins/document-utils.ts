@@ -340,9 +340,14 @@ function createDocumentUtils(app: App) {
         'mtb_up_rating',
       ];
 
-      names.forEach((name) => {
-        outing[name] = outing[name] === null ? route[name] : outing[name];
-      });
+      // only the figures the outing shows for its activities (else those of the route): see routeFacts()
+      const activities = outing.activities?.length ? outing.activities : route.activities;
+      const outingFields = constants.objectDefinitions.outing?.fields ?? {};
+      names
+        .filter((name) => outingFields[name]?.isVisibleForActivities(activities) ?? true)
+        .forEach((name) => {
+          outing[name] = outing[name] === null ? route[name] : outing[name];
+        });
 
       // an outing being edited always has its locale
       const [locale] = outing.locales!;

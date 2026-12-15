@@ -225,31 +225,40 @@ function hardest(field: string, values: unknown[]) {
 
 // what the linked routes tell of their outing, in the order they were linked: the extreme elevations, the largest
 // gains (two routes are mostly variants, or share their approach: a sum would count it twice), the hardest ratings,
-// the title and location of the first one, and the activity they all share, if only one
-export function routeFacts(routes: C2cDocument[], title: (route: C2cDocument) => string): Facts {
+// the title and location of the first one, and the activity they all share, if only one. Only the figures the outing
+// shows for its activities (`activities`, else the one the routes share): a rating of another activity (the
+// engagement of a mountain route on a rock climbing outing) would be stored, hidden, and found by the searches
+export function routeFacts(
+  routes: C2cDocument[],
+  title: (route: C2cDocument) => string,
+  activities: string[] | null = null
+): Facts {
   const facts: Facts = {};
   if (!routes.length) {
     return facts;
   }
+  const shared = routes
+    .map((route) => route.activities ?? [])
+    .reduce((common, routeActivities) => common.filter((activity) => routeActivities.includes(activity)));
+  if (shared.length === 1) {
+    facts.activities = shared;
+  }
+  const outingActivities = activities?.length ? activities : (facts.activities as string[] | undefined);
+  const shown = (field: string) =>
+    constants.objectDefinitions.outing?.fields[field]?.isVisibleForActivities(outingActivities) ?? true;
   const valuesOf = (field: string) =>
     routes.map((route) => (route as Record<string, unknown>)[field]).filter((value) => !isEmpty(value));
-  for (const field of ROUTE_HEIGHTS) {
+  for (const field of ROUTE_HEIGHTS.filter(shown)) {
     const values = valuesOf(field) as number[];
     if (values.length) {
       facts[field] = field === 'elevation_min' ? Math.min(...values) : Math.max(...values);
     }
   }
-  for (const field of ROUTE_RATINGS) {
+  for (const field of ROUTE_RATINGS.filter(shown)) {
     const values = valuesOf(field);
     if (values.length) {
       facts[field] = hardest(field, values);
     }
-  }
-  const shared = routes
-    .map((route) => route.activities ?? [])
-    .reduce((common, activities) => common.filter((activity) => activities.includes(activity)));
-  if (shared.length === 1) {
-    facts.activities = shared;
   }
   facts.title = title(routes[0]) || undefined;
   facts.geom = routes[0].geometry?.geom ?? undefined;
