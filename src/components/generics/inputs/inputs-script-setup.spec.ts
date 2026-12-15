@@ -166,6 +166,22 @@ describe('InputDocument', () => {
     expect(c2c.search).not.toHaveBeenCalled();
   });
 
+  it('searches the word a phone keyboard is still composing', async () => {
+    const wrapper = mountInput({});
+    vi.useFakeTimers();
+    vi.spyOn(c2c, 'search').mockReturnValue(
+      new ApiData(Promise.resolve({ data: { routes: { documents: routes } } } as never))
+    );
+    const input = wrapper.find('input');
+    await input.trigger('compositionstart');
+    (input.element as HTMLInputElement).value = 'dibona';
+    await input.trigger('input');
+    await vi.advanceTimersByTimeAsync(300);
+    await flushPromises();
+
+    expect(c2c.search).toHaveBeenCalledWith({ q: 'dibona', t: 'r', limit: 7, l: 'fr', pl: 'fr' });
+  });
+
   it('lists the results as links to the documents, picked by a plain click only', async () => {
     const router = createRouter({
       history: createMemoryHistory(),

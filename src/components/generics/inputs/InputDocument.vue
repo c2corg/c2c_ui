@@ -25,10 +25,10 @@
             :class="{ 'is-danger': hasError, 'is-small': isSmall }"
             type="text"
             :placeholder="placeholder || $gettext('Search ...')"
-            @input="onFocus"
+            :value="searchText"
+            @input="onTextInput"
             @focus="onFocus"
             @keydown.down="focusFirstOption"
-            v-model="searchText"
           />
           <span class="icon is-left">
             <fa-icon icon="search" />
@@ -345,6 +345,13 @@ function focus() {
 function closeDropdown() {
   promise.value = {};
   showSuggestions.value = false;
+}
+
+// not v-model: v-model waits for the end of a composition, and a phone keyboard composes the word being typed
+// until a space or Enter, so the search would only start then
+function onTextInput(event: Event) {
+  searchText.value = (event.target as HTMLInputElement).value;
+  onFocus();
 }
 
 function onFocus() {
