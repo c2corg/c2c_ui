@@ -16,14 +16,14 @@ describe('ProblemIcon', () => {
   });
 
   it('draws the others', () => {
-    const wrapper = mount(ProblemIcon, { props: { type: 'wet_snow' } });
+    const wrapper = mount(ProblemIcon, { props: { type: 'cornices' } });
 
     expect(wrapper.find('img').exists()).toBe(false);
     expect(wrapper.find('svg').exists()).toBe(true);
   });
 
   it('is decorative without a title, named with one', () => {
-    for (const type of ['gliding_snow', 'wet_snow']) {
+    for (const type of ['gliding_snow', 'cornices']) {
       const decorative = mount(ProblemIcon, { props: { type } });
       const named = mount(ProblemIcon, { props: { type, title: 'Gliding snow' } });
 
