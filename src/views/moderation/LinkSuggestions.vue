@@ -92,7 +92,14 @@
     />
 
     <div class="has-text-centered mt-4">
-      <button v-if="more" class="button" :class="{ 'is-loading': page.loading }" @click="loadMore" v-translate>
+      <button
+        v-if="more"
+        class="button"
+        :class="{ 'is-loading': page.loading }"
+        :disabled="page.loading"
+        @click="loadMore"
+        v-translate
+      >
         More
       </button>
       <span v-else-if="page.loading" class="button is-loading is-white" />
@@ -218,6 +225,10 @@ function track(locale: SuggestedLocale, done: Promise<boolean>) {
 const key = (locale: SuggestedLocale) => `${locale.document.document_id}-${locale.lang}`;
 
 function loadMore() {
+  // one page at a time: an older answer would set where the list ends after a newer one
+  if (page.value.loading) {
+    return;
+  }
   const counted = [...changed];
   changed.clear();
   page.value = load(Math.max(0, end - counted.length), counted);

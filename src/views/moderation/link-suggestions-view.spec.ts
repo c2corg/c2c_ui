@@ -259,6 +259,22 @@ describe('LinkSuggestions', () => {
     expect(api.getLinkSuggestions).toHaveBeenLastCalledWith(0, 30, expect.objectContaining({ lang: 'fr' }));
   });
 
+  it('asks one page at a time', async () => {
+    const locales = (from: number, n: number) =>
+      Array.from({ length: n }, (_, i) => locale({ document: { ...locale().document, document_id: from + i } }));
+    api.getLinkSuggestions.mockReturnValue(answer({ total: 61, counts: {}, locales: locales(100, 30) }));
+    const wrapper = mount(LinkSuggestions, { global: global() });
+    await flushPromises();
+
+    api.getLinkSuggestions.mockReturnValue(new ApiData(new Promise(() => undefined) as never));
+    const more = wrapper.find('.has-text-centered .button');
+    await more.trigger('click');
+    expect(more.attributes('disabled')).toBeDefined();
+    // the keyboard activates it as well: the click handler still refuses a second page
+    await (wrapper.vm as unknown as { $: { setupState: { loadMore: () => void } } }).$.setupState.loadMore();
+    expect(api.getLinkSuggestions).toHaveBeenCalledTimes(2);
+  });
+
   it('goes past a page of texts already loaded, and counts the changed texts again when a page fails', async () => {
     const locales = (from: number, n: number) =>
       Array.from({ length: n }, (_, i) => locale({ document: { ...locale().document, document_id: from + i } }));
