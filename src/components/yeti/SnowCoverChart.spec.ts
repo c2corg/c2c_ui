@@ -72,4 +72,22 @@ describe('SnowCoverChart', () => {
     expect(wrapper.find('.limits').text()).not.toContain('North side');
     expect(wrapper.find('svg').html()).not.toContain('NaN');
   });
+
+  it('says each limit of the continuous cover, alone or both, and keeps a limit above the highest level in the chart', () => {
+    const only = (limits: Partial<SnowCover>) =>
+      mountChart({ snowCover: { ...snowCover, ...limits } })
+        .find('desc')
+        .text();
+
+    expect(only({ limitSouth: undefined })).toContain('Continuous snow cover from 1,200 m (north side)');
+    expect(only({ limitNorth: undefined })).toContain('Continuous snow cover from 1,200 m (south side)');
+    expect(only({})).toContain('from 1,200 m (north side), 1,200 m (south side)');
+
+    // a limit above the highest level: the ground line stays inside the chart (320 high)
+    const ground = mountChart({ snowCover: { ...snowCover, limitNorth: 4000 } })
+      .find('path.ground')
+      .attributes('d')!;
+    const ys = [...ground.matchAll(/[ML]\d+(?:\.\d+)?,(-?\d+(?:\.\d+)?)/g)].map((m) => Number(m[1]));
+    expect(Math.min(...ys)).toBeGreaterThanOrEqual(0);
+  });
 });

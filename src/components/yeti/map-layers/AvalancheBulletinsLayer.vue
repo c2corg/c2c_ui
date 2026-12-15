@@ -281,25 +281,28 @@ const RATINGS_MAX_AGE = 15 * 60 * 1000;
 let ratingsLoadedAt = 0;
 let ratingsExpireAt = Infinity;
 let ratingsLoading = false;
-function loadRatings() {
+// true once the ratings are fetched again (the popup of a region then reads them anew)
+function loadRatings(): Promise<boolean> {
   const now = Date.now();
   if (ratingsLoading || (ratingsLoadedAt && now - ratingsLoadedAt < RATINGS_MAX_AGE && now < ratingsExpireAt)) {
-    return;
+    return Promise.resolve(false);
   }
   ratingsLoading = true;
-  avalancheBulletins
+  return avalancheBulletins
     .getLatestRatings()
     .then((ratings) => {
       ratingsById = new Map(ratings.map((rating) => [rating.regionId, rating]));
-      ratingsLoadedAt = Date.now();
+      // none (the harvest has not run yet): not kept for the freshness window, asked again the next time
+      ratingsLoadedAt = ratings.length ? Date.now() : 0;
       // the first to end of those still current (one already over, if the API kept it, is not worth asking again for)
       ratingsExpireAt = Math.min(
         Infinity,
         ...ratings.filter(isCurrent).map((rating) => Date.parse(rating.validEnd ?? '') || Infinity)
       );
       refreshStyles();
+      return true;
     })
-    .catch(() => undefined)
+    .catch(() => false)
     .finally(() => {
       ratingsLoading = false;
     });
@@ -314,6 +317,10 @@ function loadServices() {
   avalancheBulletins
     .getServices()
     .then((services) => {
+      // none (the endpoint is not deployed yet): asked again the next time
+      if (!services.length) {
+        return;
+      }
       coveredIds = new Set(
         services.filter((service) => service.coverage !== 'none').flatMap((service) => service.regions)
       );
@@ -350,26 +357,35 @@ function onShowAvalancheBulletins() {
   Yetix.setShowAvalancheBulletins(!showAvalancheBulletins.value);
 }
 
+function overlayRating(regionId: string): Overlay['rating'] {
+  const rating = ratedRow(regionId);
+  return rating
+    ? {
+        level: rating.maxRating,
+        groupId: rating.groupId ?? undefined,
+        problems: rating.problems ?? [],
+        validEnd: rating.validEnd ?? undefined,
+      }
+    : null;
+}
+
 function onMapClick(evt: MapBrowserEvent<PointerEvent>, feature: FeatureLike) {
   const regionId = feature.get('id') as string | undefined;
   if (!regionId) {
     return;
   }
   // a long session: the ratings may be over by now, asked again for the next click
-  loadRatings();
-  const rating = ratedRow(regionId);
+  loadRatings().then((refreshed) => {
+    // the popup of the same region, still open: shows the new rating
+    if (refreshed && overlayData.value?.regionId === regionId) {
+      overlayData.value = { ...overlayData.value, rating: overlayRating(regionId) };
+    }
+  });
   overlayData.value = {
     regionId,
     name: (feature.get('name') as string | undefined) ?? null,
     country: countryLabel(feature.get('country') as string | null | undefined),
-    rating: rating
-      ? {
-          level: rating.maxRating,
-          groupId: rating.groupId ?? undefined,
-          problems: rating.problems ?? [],
-          validEnd: rating.validEnd ?? undefined,
-        }
-      : null,
+    rating: overlayRating(regionId),
   };
   nextTick(() => overlay.setPosition(evt.coordinate));
 }

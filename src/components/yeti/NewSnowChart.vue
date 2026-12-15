@@ -76,6 +76,7 @@ const amounts = computed(() =>
     min: day.min ?? 0,
     max: day.max ?? 0,
     rain: day.precipitation ?? 0,
+    forecast: !!props.published && day.date > props.published,
   }))
 );
 
@@ -114,7 +115,7 @@ const days = computed(() => {
       bars,
       center: LEFT + i * width + width / 2,
       label: $dateUtils.toLocalizedString(new Date(`${day.date}T12:00:00`), 'ddd D'),
-      forecast: !!props.published && day.date > props.published,
+      forecast: day.forecast,
     };
   });
 });
@@ -136,19 +137,24 @@ const legend = computed(() => {
   });
 });
 
-// the same figures, as text
-const description = computed(() =>
-  amounts.value
-    .map((day) =>
-      $gettext('%{day}: fresh snow %{min} to %{max} cm, rain %{rain} mm', {
-        day: $dateUtils.toLocalizedString(new Date(`${day.date}T12:00:00`), 'ddd D MMMM'),
-        min: day.min,
-        max: day.max,
-        rain: day.rain,
-      })
-    )
-    .join('. ')
-);
+// the same figures, as text: the forecasts are named (drawn in italics)
+const description = computed(() => {
+  const sentences = amounts.value.map((day) => {
+    const values = {
+      day: $dateUtils.toLocalizedString(new Date(`${day.date}T12:00:00`), 'ddd D MMMM'),
+      min: day.min,
+      max: day.max,
+      rain: day.rain,
+    };
+    return day.forecast
+      ? $gettext('%{day} (forecast): fresh snow %{min} to %{max} cm, rain %{rain} mm', values)
+      : $gettext('%{day}: fresh snow %{min} to %{max} cm, rain %{rain} mm', values);
+  });
+  if (amounts.value.some((day) => day.forecast)) {
+    sentences.push($gettext('The days in italics are forecasts'));
+  }
+  return sentences.join('. ');
+});
 </script>
 
 <style scoped>

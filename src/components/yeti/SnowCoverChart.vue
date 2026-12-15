@@ -44,6 +44,7 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue';
 
+import { snowLimitsText } from '@/components/yeti/avalanche-bulletin';
 import type { SnowCover } from '@/js/apis/avalanche-bulletin-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 
@@ -72,7 +73,8 @@ const bounds = computed(() => {
   const limits = [limitNorth.value, limitSouth.value].filter((limit): limit is number => limit !== undefined);
   const base = Math.min(lowest - 200, ...limits);
   // room for a summit above the highest level
-  const top = highest + Math.max(300, (highest - base) * 0.6);
+  const peak = Math.max(highest, ...limits);
+  const top = peak + Math.max(300, (peak - base) * 0.6);
   return { base, top };
 });
 
@@ -123,12 +125,7 @@ const description = computed(() =>
         south: cm(level.south) || '–',
       })
     ),
-    limitNorth.value !== undefined && limitSouth.value !== undefined
-      ? $gettext('Continuous snow cover from %{north} (north side), %{south} (south side)', {
-          north: meters(limitNorth.value),
-          south: meters(limitSouth.value),
-        })
-      : '',
+    snowLimitsText($gettext, meters, limitNorth.value, limitSouth.value),
   ]
     .filter(Boolean)
     .join('. ')

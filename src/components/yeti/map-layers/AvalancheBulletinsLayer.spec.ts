@@ -130,6 +130,7 @@ describe('AvalancheBulletinsLayer', () => {
     getRegionFeatures.mockRejectedValueOnce(new Error('503'));
     getLatestRatings.mockRejectedValueOnce(new Error('503'));
     getServices.mockRejectedValueOnce(new Error('503'));
+    getServices.mockResolvedValue([{ regions: ['FR-03'], coverage: 'rating' } as never]);
     const { group } = await mountLayer();
     const source = group.getLayers().getArray()[0].getSource();
     expect(source.getFeatures()).toHaveLength(0);
@@ -153,6 +154,20 @@ describe('AvalancheBulletinsLayer', () => {
     expect(getLatestRatings).toHaveBeenCalledTimes(2);
     expect(getServices).toHaveBeenCalledTimes(2);
     expect(source.getFeatures()).toHaveLength(3);
+  });
+
+  it('asks again for ratings or services that came back empty', async () => {
+    getLatestRatings.mockResolvedValue([]);
+    await mountLayer();
+    expect(getLatestRatings).toHaveBeenCalledTimes(1);
+    expect(getServices).toHaveBeenCalledTimes(1);
+
+    Yetix.setShowAvalancheBulletins(false);
+    await nextTick();
+    Yetix.setShowAvalancheBulletins(true);
+    await flushPromises();
+    expect(getLatestRatings).toHaveBeenCalledTimes(2);
+    expect(getServices).toHaveBeenCalledTimes(2);
   });
 
   it('retries only the ratings when the regions are there', async () => {
@@ -303,6 +318,30 @@ describe('AvalancheBulletinsLayer', () => {
         .findAll('.problems [title], .problems [aria-label]')
         .map((el) => el.attributes('title') ?? el.attributes('aria-label'));
       expect(problems).toEqual(['Wind slab', 'Gliding snow']);
+    });
+
+    it('shows the new rating in the open popup once the old ones are fetched again', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        getLatestRatings.mockResolvedValueOnce([rating('FR-03', { maxRating: 1 })]);
+        const mounted = await mountLayer();
+        const feature = mounted.neutral.getSource().getFeatures()[0];
+        // 20 minutes later: asked again on the click, and the popup follows the answer
+        vi.setSystemTime(Date.now() + 20 * 60_000);
+        getLatestRatings.mockResolvedValue([
+          rating('FR-03', { maxRating: 3, validEnd: new Date(Date.now() + 3600_000).toISOString() }),
+        ]);
+        (mounted.wrapper.vm as unknown as { onMapClick: (e: unknown, f: Feature) => void }).onMapClick(
+          { coordinate: [0, 0] },
+          feature
+        );
+        await nextTick();
+        expect(mounted.wrapper.find('svg[role="img"]').attributes('aria-label')).toBe('Danger level 1');
+        await flushPromises();
+        expect(mounted.wrapper.find('svg[role="img"]').attributes('aria-label')).toBe('Danger level 3');
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('has no level for a region with no rating', async () => {

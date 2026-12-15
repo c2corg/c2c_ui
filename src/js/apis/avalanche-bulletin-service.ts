@@ -9,6 +9,12 @@ import config from '@/js/config';
 // the languages of the API (others would be refused): a service answers English when it lacks the one asked
 const API_LANGS = ['fr', 'it', 'de', 'en', 'es', 'ca', 'eu', 'sl', 'zh'];
 
+// the language of the UI as the API names it (zh_CN is 'zh'), none for one it does not have
+function apiLang(lang?: string): string | undefined {
+  const code = lang === 'zh_CN' ? 'zh' : lang;
+  return code && API_LANGS.includes(code) ? code : undefined;
+}
+
 export type DangerRatingValue = 'low' | 'moderate' | 'considerable' | 'high' | 'very_high' | 'no_snow' | 'no_rating';
 export type ValidTimePeriod = 'all_day' | 'earlier' | 'later';
 export type Elevation = { lowerBound?: string; upperBound?: string };
@@ -144,7 +150,8 @@ class AvalancheBulletinService {
 
   /** The last bulletins published for an EAWS region (FR-03, CH-4231...): none out of season */
   getLatestBulletins(regionId: string, lang?: string, signal?: AbortSignal) {
-    const params = lang && API_LANGS.includes(lang) ? { lang } : {};
+    const code = apiLang(lang);
+    const params = code ? { lang: code } : {};
     return this.http
       .get<AvalancheBulletins>(`/avalanche-bulletins/regions/${regionId}/latest`, { params, signal })
       .then((response) => response.data.bulletins);
@@ -155,7 +162,8 @@ class AvalancheBulletinService {
    * stored for it (404)
    */
   getBulletinsOfDay(regionId: string, day: string, lang?: string, signal?: AbortSignal) {
-    const params = lang && API_LANGS.includes(lang) ? { lang } : {};
+    const code = apiLang(lang);
+    const params = code ? { lang: code } : {};
     return this.http
       .get<AvalancheBulletins>(`/avalanche-bulletins/regions/${regionId}/${day}`, { params, signal })
       .then((response) => response.data.bulletins)
@@ -209,7 +217,8 @@ class AvalancheBulletinService {
    * `avalanche-regions.ts`, one ETag) is simpler and cheaper than refetching while panning.
    */
   getRegions(lang?: string, signal?: AbortSignal) {
-    const params = { simplified: 1, ...(lang && API_LANGS.includes(lang) ? { lang } : {}) };
+    const code = apiLang(lang);
+    const params = { simplified: 1, ...(code ? { lang: code } : {}) };
     return this.http
       .get<AvalancheRegions>('/avalanche-regions', { params, signal })
       .then((response) => response.data)

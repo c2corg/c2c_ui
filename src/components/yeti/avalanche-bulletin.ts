@@ -109,3 +109,28 @@ export function plainText(text?: string): string {
   const plain = new DOMParser().parseFromString(lines, 'text/html').body.textContent ?? '';
   return plain.replace(/\n\s*\n+/g, '\n').trim();
 }
+
+/**
+ * The continuous snow cover limits of a bulletin of Météo-France, as a sentence: each side that has one, alone or with
+ * the other (the chart of the snow depth draws them, and says them when it draws no depth)
+ */
+export function snowLimitsText(
+  $gettext: (text: string, params?: Record<string, string | number>) => string,
+  meters: (elevation: number) => string,
+  north?: number,
+  south?: number
+): string {
+  if (north !== undefined && south !== undefined) {
+    return $gettext('Continuous snow cover from %{north} (north side), %{south} (south side)', {
+      north: meters(north),
+      south: meters(south),
+    });
+  }
+  if (north !== undefined) {
+    return $gettext('Continuous snow cover from %{elevation} (north side)', { elevation: meters(north) });
+  }
+  if (south !== undefined) {
+    return $gettext('Continuous snow cover from %{elevation} (south side)', { elevation: meters(south) });
+  }
+  return '';
+}

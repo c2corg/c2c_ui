@@ -51,6 +51,16 @@ export async function getRegionFeatures(lang = useLanguageStore().current): Prom
   ) as Feature<Geometry>[];
 }
 
+// a region Turf cannot test (a null geometry, empty coordinates) must not hide the others
+function regionIntersects(region: GeoJsonGeometry | null, geometry: GeoJsonGeometry): boolean {
+  if (!region) return false;
+  try {
+    return turfBooleanIntersects(region, geometry);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * The regions intersecting a geometry (WGS84 GeoJSON, e.g. a route's buffered catchment): the EAWS micro-regions of a
  * document (bulletin-regions.ts), with the name the API gives them (what a region with no bulletin yet is called by).
@@ -61,6 +71,6 @@ export async function findAvalancheRegions(
 ): Promise<{ id: string; name?: string }[]> {
   const features = await fetchRegions(lang);
   return features
-    .filter((feature) => turfBooleanIntersects(feature.geometry, geometry))
+    .filter((feature) => regionIntersects(feature.geometry, geometry))
     .map((feature) => ({ id: feature.properties.id, name: feature.properties.name }));
 }

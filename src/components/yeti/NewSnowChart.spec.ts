@@ -83,6 +83,14 @@ describe('NewSnowChart', () => {
     expect(forecasts).toHaveLength(2);
   });
 
+  it('names the forecasts in the text for assistive technology', () => {
+    const description = mountChart({ newSnow, published: '2026-12-14' }).find('desc').text();
+
+    expect(description.match(/\(forecast\)/g)).toHaveLength(2);
+    expect(description).toContain('The days in italics are forecasts');
+    expect(mountChart({ newSnow }).find('desc').text()).not.toContain('forecast');
+  });
+
   it('keeps the figures for assistive technology', () => {
     const wrapper = mountChart({ newSnow });
 

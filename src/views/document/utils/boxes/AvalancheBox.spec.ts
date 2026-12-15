@@ -135,7 +135,8 @@ describe('AvalancheBox', () => {
     getLatest.mockClear();
     getLatest.mockReturnValue(new Promise(() => {}));
     const unnamed = await mountBox();
-    expect(unnamed.find('.avalanche-box').text()).toContain('FR-03');
+    // the label of the region itself, not the id the modal's stub of the detail prints
+    expect(unnamed.find('.avalanche-box .has-text-centered > span').text()).toBe('FR-03');
   });
 
   it('unfolds on a long hover, not a short one; a click pins it', async () => {

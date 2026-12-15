@@ -92,8 +92,10 @@
         </details>
 
         <!-- the snow depth and the fresh snow of Météo-France, drawn from their figures, side by side when it fits -->
-        <div v-if="snowCover?.levels?.length || newSnowDays.length" class="snow-charts mt-3">
+        <div v-if="snowCover?.levels?.length || snowLimits || newSnowDays.length" class="snow-charts mt-3">
           <snow-cover-chart v-if="snowCover?.levels?.length" :snow-cover="snowCover" />
+          <!-- no depth to draw: the limits of the continuous snow cover alone, as text -->
+          <p v-else-if="snowLimits" class="is-size-7">{{ snowLimits }}</p>
           <new-snow-chart v-if="newSnowDays.length" :new-snow="meteoFrance.newSnow!" :published="published" />
         </div>
 
@@ -165,7 +167,7 @@ import ProblemIcon from '@/components/generics/icons/ProblemIcon.vue';
 import NewSnowChart from '@/components/yeti/NewSnowChart.vue';
 import SnowCoverChart from '@/components/yeti/SnowCoverChart.vue';
 import SubPanelTitle from '@/components/yeti/SubPanelTitle.vue';
-import { plainText, problemLabel, toDangerLevel } from '@/components/yeti/avalanche-bulletin';
+import { plainText, problemLabel, snowLimitsText, toDangerLevel } from '@/components/yeti/avalanche-bulletin';
 import DangerLevel from '@/components/yeti/map-layers/DangerLevel.vue';
 import type { SelectedBulletin } from '@/components/yeti/yetix-types';
 import avalancheBulletins, { type AvalancheBulletin, type Elevation } from '@/js/apis/avalanche-bulletin-service';
@@ -228,6 +230,14 @@ const meteoFrance = computed(() => bulletin.value?.customData?.MeteoFrance ?? {}
 const danger = computed(() => toDangerLevel(bulletin.value?.dangerRatings));
 const aspects = computed(() => meteoFrance.value.avalancheProneLocation?.aspects ?? []);
 const snowCover = computed(() => meteoFrance.value.snowCover);
+const snowLimits = computed(() =>
+  snowLimitsText(
+    $gettext,
+    (elevation) => `${elevation.toLocaleString($language.current)} m`,
+    snowCover.value?.limitNorth,
+    snowCover.value?.limitSouth
+  )
+);
 const newSnowDays = computed(() => meteoFrance.value.newSnow?.days ?? []);
 const windElevations = computed(() => meteoFrance.value.weather?.windElevations ?? []);
 const forecasts = computed(() => meteoFrance.value.weather?.forecasts ?? []);
