@@ -16,6 +16,11 @@ import {
   imagesOfDeletion,
   brokenEmbedsPage,
   brokenLinksPage,
+  documentLinkSuggestions,
+  linkSuggestionDismissed,
+  linkSuggestionRules,
+  linkSuggestionsApplied,
+  linkSuggestionsPage,
   siteAddressesPage,
   siteAddressesRewrite,
   orphanImagesPage,
@@ -27,6 +32,10 @@ import {
   type ExternalLinkFilter,
   type ExternalLinkReview,
   type LinkArchiveAction,
+  type LinkSuggestionAction,
+  type LinkSuggestionApplyItem,
+  type LinkSuggestionDismissReason,
+  type LinkSuggestionLevel,
 } from './schemas';
 import type { Api, DocumentId } from './types';
 
@@ -117,6 +126,67 @@ export default class ModeratorService {
    */
   getBrokenLinks(offset = 0, limit = 30) {
     return this.api.getValidated('/documents/broken-links', brokenLinksPage, { params: { offset, limit } });
+  }
+
+  /*
+   * The names of waypoints and routes written in texts without a link, the documents linked twice and the links whose
+   * words name another document: by text (document locale), the most suggestions first
+   */
+  getLinkSuggestions(
+    offset = 0,
+    limit = 30,
+    {
+      level,
+      rule,
+      action,
+      docType,
+      lang,
+      area,
+    }: {
+      level?: LinkSuggestionLevel;
+      rule?: string;
+      action?: LinkSuggestionAction;
+      docType?: string;
+      lang?: string;
+      area?: number;
+    } = {}
+  ) {
+    return this.api.getValidated('/documents/link-suggestions', linkSuggestionsPage, {
+      params: {
+        offset,
+        limit,
+        level: level || undefined,
+        rule: rule || undefined,
+        action: action || undefined,
+        doc_type: docType || undefined,
+        lang: lang || undefined,
+        area: area ?? undefined,
+      },
+    });
+  }
+
+  // the rules of the suggestions, with their open suggestions by level
+  getLinkSuggestionRules() {
+    return this.api.getValidated('/documents/link-suggestions/stats', linkSuggestionRules);
+  }
+
+  // the texts of a document, with their suggestions
+  getDocumentLinkSuggestions(documentId: DocumentId) {
+    return this.api.getValidated(`/documents/link-suggestions/${documentId}`, documentLinkSuggestions);
+  }
+
+  // a new version of the locale with the links; 409 if the text changed since `version`
+  applyLinkSuggestions(documentId: DocumentId, lang: string, version: number, items: LinkSuggestionApplyItem[]) {
+    return this.api.postValidated('/documents/link-suggestions/apply', linkSuggestionsApplied, {
+      document_id: documentId,
+      lang,
+      version,
+      items,
+    });
+  }
+
+  dismissLinkSuggestion(id: number, reason?: LinkSuggestionDismissReason) {
+    return this.api.postValidated('/documents/link-suggestions/dismiss', linkSuggestionDismissed, { id, reason });
   }
 
   /*

@@ -1,0 +1,207 @@
+<template>
+  <div>
+    <p class="mb-4" v-translate>
+      The names of waypoints and routes written in the texts of the collaborative documents without a link, the
+      documents linked twice and the links whose words name another document. Apply a suggestion writes a new version of
+      the text, commented with the counts of the links.
+    </p>
+
+    <div class="columns is-multiline is-mobile mb-2">
+      <div class="column is-narrow">
+        <label class="label is-small" for="link-suggestions-level" v-translate>Level</label>
+        <div class="select is-small">
+          <select id="link-suggestions-level" v-model="filters.level">
+            <option value="high">{{ $gettext('high') }}</option>
+            <option value="check">{{ $gettext('to check') }}</option>
+            <option value="">{{ $gettext('All') }}</option>
+          </select>
+        </div>
+      </div>
+      <div class="column is-narrow">
+        <label class="label is-small" for="link-suggestions-action" v-translate>Action</label>
+        <div class="select is-small">
+          <select id="link-suggestions-action" v-model="filters.action">
+            <option value="">{{ $gettext('All') }}</option>
+            <option value="add">{{ $gettext('Links to add') }}</option>
+            <option value="remove">{{ $gettext('Links twice') }}</option>
+            <option value="retarget">{{ $gettext('Links to another document') }}</option>
+          </select>
+        </div>
+      </div>
+      <div class="column is-narrow">
+        <label class="label is-small" for="link-suggestions-rule" v-translate>Rule</label>
+        <div class="select is-small">
+          <select id="link-suggestions-rule" v-model="filters.rule">
+            <option value="">{{ $gettext('All') }}</option>
+            <option v-for="rule of rules" :key="rule.rule" :value="rule.rule">
+              {{ rule.rule }} ({{ rule.count }})
+            </option>
+          </select>
+        </div>
+      </div>
+      <div class="column is-narrow">
+        <label class="label is-small" for="link-suggestions-type" v-translate>Document type</label>
+        <div class="select is-small">
+          <select id="link-suggestions-type" v-model="filters.docType">
+            <option value="">{{ $gettext('All') }}</option>
+            <option v-for="type of DOCUMENT_TYPES" :key="type" :value="type">
+              {{ $gettext(letterToDocumentType[type]) }}
+            </option>
+          </select>
+        </div>
+      </div>
+      <div class="column is-narrow">
+        <label class="label is-small" for="link-suggestions-lang" v-translate>Language</label>
+        <div class="select is-small">
+          <select id="link-suggestions-lang" v-model="filters.lang">
+            <option value="">{{ $gettext('All') }}</option>
+            <option v-for="lang of langs" :key="lang" :value="lang">{{ lang }}</option>
+          </select>
+        </div>
+      </div>
+      <div class="column is-narrow">
+        <label class="label is-small" for="link-suggestions-area" v-translate>Range</label>
+        <div class="select is-small">
+          <select id="link-suggestions-area" v-model="filters.area">
+            <option value="">{{ $gettext('All') }}</option>
+            <option v-for="range of ranges" :key="range.document_id" :value="String(range.document_id)">
+              {{ range.title ?? '#' + range.document_id }} ({{ range.texts }})
+            </option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="page.error" class="notification is-danger" v-translate>The suggestions could not be loaded.</div>
+    <p v-else-if="!page.loading && locales.length === 0" class="has-text-grey" v-translate>
+      No suggestion with these filters.
+    </p>
+    <p v-else-if="!page.loading || locales.length" class="has-text-grey is-size-7 mb-2">
+      {{ $gettext('Texts found:') }} {{ total }}
+      <template v-if="counts">
+        · {{ $gettext('high') }} {{ counts.high ?? 0 }} · {{ $gettext('to check') }} {{ counts.check ?? 0 }}
+      </template>
+    </p>
+
+    <link-suggestion-box
+      v-for="locale of locales"
+      :key="`${generation}-${locale.document.document_id}-${locale.lang}`"
+      :locale="locale"
+      @emptied="emptied++"
+    />
+
+    <div class="has-text-centered mt-4">
+      <button
+        v-if="locales.length < total"
+        class="button"
+        :class="{ 'is-loading': page.loading }"
+        @click="loadMore"
+        v-translate
+      >
+        More
+      </button>
+      <span v-else-if="page.loading" class="button is-loading is-white" />
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { reactive, ref, shallowRef, watch } from 'vue';
+
+import LinkSuggestionBox from './LinkSuggestionBox.vue';
+
+import type { ApiData } from '@/js/apis/BaseApi';
+import c2c from '@/js/apis/c2c';
+import type { LinkSuggestionAction, LinkSuggestionLevel, RangeCount, SuggestedLocale } from '@/js/apis/c2c/schemas';
+import constants from '@/js/constants';
+
+const PAGE_SIZE = 30;
+
+// the documents whose texts are analysed: the collaborative ones (not the outings, accident reports and personal
+// articles)
+const DOCUMENT_TYPES = ['w', 'r', 'c', 'b', 'a'];
+
+const { letterToDocumentType, langs } = constants;
+
+// the reliable suggestions first; all the actions
+const filters = reactive({
+  level: 'high' as LinkSuggestionLevel | '',
+  action: '' as LinkSuggestionAction | '',
+  rule: '',
+  docType: '',
+  lang: '',
+  area: '',
+});
+
+const locales = ref<SuggestedLocale[]>([]);
+const total = ref(0);
+const counts = ref<Record<string, number> | null>(null);
+// the ranges of the texts, for the area filter: those of the first page (all the filters but the area)
+const ranges = ref<RangeCount[]>([]);
+const rules = ref<{ rule: string; count: number }[]>([]);
+// the list the answers are for: a page asked before the filters changed is dropped
+const generation = ref(0);
+// the texts with no suggestion left: out of the list of the API, the offsets of the next pages count them out
+const emptied = ref(0);
+const page = shallowRef<ApiData>(load(0));
+
+c2c.moderator.getLinkSuggestionRules().then(
+  (response) => {
+    rules.value = response.data.rules
+      .map(({ rule, open }) => ({ rule, count: Object.values(open).reduce((a, b) => a + b, 0) }))
+      .filter((rule) => rule.count > 0)
+      .sort((a, b) => b.count - a.count);
+  },
+  () => undefined
+);
+
+function load(offset: number): ApiData {
+  const asked = generation.value;
+  return c2c.moderator
+    .getLinkSuggestions(offset, PAGE_SIZE, {
+      level: filters.level || undefined,
+      action: filters.action || undefined,
+      rule: filters.rule || undefined,
+      docType: filters.docType || undefined,
+      lang: filters.lang || undefined,
+      area: filters.area ? Number(filters.area) : undefined,
+    })
+    .then((response) => {
+      if (asked !== generation.value) {
+        return;
+      }
+      const { data } = response;
+      const known = new Set(locales.value.map(key));
+      locales.value.push(...data.locales.filter((locale) => !known.has(key(locale))));
+      total.value = data.total;
+      counts.value = data.counts;
+      // an area chosen: its ranges stay those of the list without it
+      if (data.ranges && !filters.area) {
+        ranges.value = data.ranges;
+      }
+    });
+}
+
+const key = (locale: SuggestedLocale) => `${locale.document.document_id}-${locale.lang}`;
+
+function loadMore() {
+  page.value = load(Math.max(0, locales.value.length - emptied.value));
+}
+
+watch(
+  () => ({ ...filters }),
+  (now, before) => {
+    // the ranges of another list: the area chosen may not be in it
+    if (now.area === before.area && now.area) {
+      filters.area = '';
+      return;
+    }
+    generation.value++;
+    locales.value = [];
+    emptied.value = 0;
+    total.value = 0;
+    counts.value = null;
+    page.value = load(0);
+  }
+);
+</script>

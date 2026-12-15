@@ -1,0 +1,100 @@
+import { describe, expect, it } from 'vitest';
+
+import { excerptParts, mainArea, paragraphParts, pickWord, tokenize, wikiLink } from './link-suggestions';
+
+describe('excerptParts', () => {
+  it('finds the words at the start of a text', () => {
+    expect(excerptParts({ excerpt: 'Galise par la crête…', start: 0, end: 6, matched: 'Galise' })).toEqual({
+      before: '',
+      words: 'Galise',
+      after: ' par la crête…',
+    });
+  });
+
+  it('finds the words after a cut start', () => {
+    const text = 'x'.repeat(100) + ' Galise et plus';
+    const start = 101;
+    const excerpt = '…' + text.slice(start - 60);
+    expect(excerptParts({ excerpt, start, end: start + 6, matched: 'Galise' })).toEqual({
+      before: '…' + 'x'.repeat(59) + ' ',
+      words: 'Galise',
+      after: ' et plus',
+    });
+  });
+
+  it('shows the words alone without an excerpt', () => {
+    expect(excerptParts({ excerpt: null, start: 3, end: 9, matched: 'Galise' }).words).toBe('Galise');
+  });
+});
+
+describe('paragraphParts', () => {
+  it('keeps the paragraph of the words', () => {
+    const text = 'Intro.\nMonter à la Galise par le col.\nFin.';
+    const start = text.indexOf('Galise');
+    expect(paragraphParts(text, start, start + 6)).toEqual({
+      before: 'Monter à la ',
+      words: 'Galise',
+      after: ' par le col.',
+    });
+  });
+});
+
+describe('tokenize and pickWord', () => {
+  const text = "Pointe de la Galise, voir [[routes/1|l'arête]] et l'Aiguille-Rouge";
+  const tokens = tokenize(text, 13, 19);
+  const word = (w: string) => tokens.find((t) => t.text === w)!;
+
+  it('cuts the words, those of a link marked', () => {
+    expect(tokens.filter((t) => t.word).map((t) => t.text)).toEqual([
+      'Pointe',
+      'de',
+      'la',
+      'Galise',
+      'voir',
+      'routes',
+      '1',
+      "l'arête",
+      'et',
+      "l'Aiguille-Rouge",
+    ]);
+    expect(word('routes').inLink).toBe(true);
+    expect(word('Galise').inLink).toBe(false);
+  });
+
+  it('extends the words to the one clicked', () => {
+    expect(pickWord(tokens, [13, 19], word('Pointe'))).toEqual([0, 19]);
+  });
+
+  it('takes out the first or last word, not the middle one or the last one left', () => {
+    expect(pickWord(tokens, [0, 19], word('Pointe'))).toEqual([7, 19]);
+    expect(pickWord(tokens, [0, 19], word('Galise'))).toEqual([0, 12]);
+    expect(pickWord(tokens, [0, 19], word('de'))).toBeNull();
+    expect(pickWord(tokens, [13, 19], word('Galise'))).toBeNull();
+  });
+
+  it('never goes into or across a link', () => {
+    expect(pickWord(tokens, [13, 19], word('routes'))).toBeNull();
+    expect(pickWord(tokens, [13, 19], word('et'))).toBeNull();
+  });
+});
+
+describe('wikiLink and mainArea', () => {
+  it('writes the link of the type', () => {
+    expect(wikiLink({ document_id: 5, document_type: 'r' }, 'Face N')).toBe('[[routes/5|Face N]]');
+    expect(wikiLink({ document_id: 7, document_type: 'w' }, 'Galise')).toBe('[[waypoints/7|Galise]]');
+  });
+
+  it('takes the range first', () => {
+    const doc = { document_id: 1, document_type: 'w', title: 'x', title_prefix: null };
+    expect(mainArea(doc)).toBeNull();
+    expect(
+      mainArea({
+        ...doc,
+        areas: [
+          { document_id: 2, area_type: 'country', title: 'France' },
+          { document_id: 3, area_type: 'range', title: 'Vanoise' },
+        ],
+      })
+    ).toBe('Vanoise');
+  });
+});

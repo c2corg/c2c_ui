@@ -1,0 +1,293 @@
+// The Missing links tab of the moderation page: the suggested internal links, applied, corrected or dismissed
+import { flushPromises, mount } from '@vue/test-utils';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createMemoryHistory, createRouter, type Router } from 'vue-router';
+
+import LinkSuggestionBox from './LinkSuggestionBox.vue';
+import LinkSuggestionCorrect from './LinkSuggestionCorrect.vue';
+import LinkSuggestions from './LinkSuggestions.vue';
+
+import DiffLink from '@/components/generics/links/DiffLink.vue';
+import { ApiData } from '@/js/apis/BaseApi';
+import type { LinkSuggestion, SuggestedLocale } from '@/js/apis/c2c/schemas';
+import { fakeGettext, fakeNgettext } from '@/js/gettext-test-utils';
+import documentUtils from '@/js/vue-plugins/document-utils';
+
+const api = vi.hoisted(() => ({
+  getLinkSuggestions: vi.fn(),
+  getLinkSuggestionRules: vi.fn(),
+  getDocumentLinkSuggestions: vi.fn(),
+  applyLinkSuggestions: vi.fn(),
+  dismissLinkSuggestion: vi.fn(),
+}));
+
+vi.mock('@/js/apis/c2c', () => ({ default: { moderator: api } }));
+
+const answer = (data: unknown) => new ApiData(Promise.resolve({ data } as never));
+const failure = (status: number) => new ApiData(Promise.reject({ response: { status } }));
+
+// a request still running
+const pending = () => new ApiData(new Promise<never>(() => undefined));
+
+const Empty = { template: '<div />' };
+
+const galise = { document_id: 7, document_type: 'w', title: 'Pointe de la Galise', title_prefix: null, areas: [] };
+const carro = { document_id: 8, document_type: 'w', title: 'Refuge du Carro', title_prefix: null };
+
+const TEXT =
+  'Intro.\nUne longue approche par la forêt et les alpages, puis le vallon. Monter à la Galise par le col, ' +
+  'puis la Galise encore, et redescendre par le même itinéraire sans aucune difficulté.\nFin.';
+const AT = TEXT.indexOf('Galise');
+const AGAIN = TEXT.lastIndexOf('Galise');
+
+// as the API cuts it: 60 characters on each side, the cut ends marked
+const apiExcerpt = (start: number, end: number) => {
+  const before = Math.max(0, start - 60);
+  const after = Math.min(TEXT.length, end + 60);
+  return (before ? '…' : '') + TEXT.slice(before, after).replace(/\n/g, ' ') + (after < TEXT.length ? '…' : '');
+};
+
+const suggestion = (id: number, extra: Partial<LinkSuggestion> = {}): LinkSuggestion => ({
+  id,
+  action: 'add',
+  field: 'description',
+  start: AT,
+  end: AT + 6,
+  matched: 'Galise',
+  key: 'galise',
+  rule: 'assoc_full',
+  level: 'high',
+  associated: true,
+  distance_km: null,
+  capitalized: true,
+  mentions: [['description', AGAIN, AGAIN + 6]],
+  target: galise,
+  current_target: null,
+  stale: false,
+  excerpt: apiExcerpt(AT, AT + 6),
+  ...extra,
+});
+
+const locale = (extra: Partial<SuggestedLocale> = {}): SuggestedLocale => ({
+  document: {
+    document_id: 1,
+    document_type: 'r',
+    title: 'Face N',
+    title_prefix: 'Galise',
+    areas: [{ document_id: 50, area_type: 'range', title: 'Vanoise' }],
+  },
+  lang: 'fr',
+  version: 3,
+  suggestions: [suggestion(11)],
+  ...extra,
+});
+
+let router: Router;
+
+beforeEach(async () => {
+  vi.clearAllMocks();
+  router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', name: 'home', component: Empty },
+      { path: '/routes/:id/:lang?', name: 'route', component: Empty },
+      { path: '/routes/edit/:id/:lang', name: 'route-edit', component: Empty },
+      { path: '/routes/diff/:id/:lang/:versionFrom/:versionTo', name: 'route-diff', component: Empty },
+      { path: '/waypoints/:id/:lang?', name: 'waypoint', component: Empty },
+    ],
+  });
+  await router.push('/');
+  api.getLinkSuggestionRules.mockReturnValue(answer({ rules: [{ rule: 'assoc_full', open: { high: 3, check: 1 } }] }));
+  api.getDocumentLinkSuggestions.mockReturnValue(
+    answer({
+      document: galise,
+      locales: [{ lang: 'fr', version: 3, fields: { summary: null, description: TEXT }, suggestions: [] }],
+    })
+  );
+});
+
+const ModalCardStub = {
+  emits: ['hide'],
+  setup(_: unknown, { expose, emit }: { expose: (exposed: object) => void; emit: (event: 'hide') => void }) {
+    expose({ show: vi.fn(), hide: () => emit('hide') });
+  },
+  template: '<div class="modal-card-stub"><slot /><slot name="footer" /></div>',
+};
+
+const global = () => ({
+  plugins: [router, documentUtils],
+  components: { DiffLink },
+  stubs: {
+    FaIcon: true,
+    IconDocument: true,
+    ModalCard: ModalCardStub,
+    InputDocument: { name: 'InputDocument', emits: ['add'], template: '<input class="input-document" />' },
+  },
+  directives: { translate: {} },
+  config: { globalProperties: { $gettext: fakeGettext, $ngettext: fakeNgettext } as never },
+});
+
+describe('LinkSuggestions', () => {
+  it('asks the reliable suggestions of all the actions first, and filters by range', async () => {
+    api.getLinkSuggestions.mockReturnValue(
+      answer({
+        total: 1,
+        ranges: [{ document_id: 50, title: 'Vanoise', texts: 1 }],
+        counts: { high: 1 },
+        locales: [locale()],
+      })
+    );
+    const wrapper = mount(LinkSuggestions, { global: global() });
+    await flushPromises();
+
+    expect(api.getLinkSuggestions).toHaveBeenCalledWith(0, 30, {
+      level: 'high',
+      action: undefined,
+      rule: undefined,
+      docType: undefined,
+      lang: undefined,
+      area: undefined,
+    });
+    expect(wrapper.findAllComponents(LinkSuggestionBox)).toHaveLength(1);
+    expect(wrapper.find('#link-suggestions-rule').text()).toContain('assoc_full (4)');
+
+    await wrapper.find('#link-suggestions-area').setValue('50');
+    await flushPromises();
+    expect(api.getLinkSuggestions).toHaveBeenLastCalledWith(0, 30, expect.objectContaining({ area: 50 }));
+    // the ranges stay those of the list without the area
+    expect(wrapper.find('#link-suggestions-area').text()).toContain('Vanoise (1)');
+  });
+});
+
+describe('LinkSuggestionBox', () => {
+  it('shows the words highlighted in their excerpt, the document to link and why', () => {
+    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });
+    expect(wrapper.find('mark').text()).toBe('Galise');
+    expect(wrapper.text()).toContain('Pointe de la Galise');
+    expect(wrapper.text()).toContain('associated');
+    expect(wrapper.text()).toContain('Vanoise');
+  });
+
+  it('loads the whole paragraph for more context', async () => {
+    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });
+    await wrapper.find('.more-context').trigger('click');
+    await flushPromises();
+    expect(api.getDocumentLinkSuggestions).toHaveBeenCalledWith(1);
+    expect(wrapper.find('.excerpt').text()).toContain('Une longue approche');
+    expect(wrapper.find('.excerpt').text()).toContain('sans aucune difficulté.');
+    expect(wrapper.find('.excerpt').text()).not.toContain('Intro');
+    expect(wrapper.find('.more-context').text()).toBe('less');
+  });
+
+  it('applies a suggestion: the text written, the suggestions left and the change to see', async () => {
+    api.applyLinkSuggestions.mockReturnValue(
+      answer({
+        document_id: 1,
+        lang: 'fr',
+        version: 4,
+        versions: { from: 10, to: 12 },
+        comment: 'Liens internes ajoutés : 1',
+        applied: 1,
+        corrected: 0,
+        suggestions: [],
+      })
+    );
+    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });
+    await wrapper.find('.suggestion-line .button.is-primary').trigger('click');
+    await flushPromises();
+
+    expect(api.applyLinkSuggestions).toHaveBeenCalledWith(1, 'fr', 3, [{ id: 11 }]);
+    expect(wrapper.find('mark').exists()).toBe(false);
+    const done = wrapper.find('.is-done');
+    expect(done.text()).toContain('Done');
+    expect(done.find('a[href="/routes/diff/1/fr/10/12"]').exists()).toBe(true);
+    expect(wrapper.emitted('emptied')).toHaveLength(1);
+  });
+
+  it('links another mention instead', async () => {
+    api.applyLinkSuggestions.mockReturnValue(pending());
+    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });
+    await wrapper.find('details').trigger('toggle');
+    await flushPromises();
+    const button = wrapper.find('.mention button');
+    expect(button.text()).toBe('Link here instead');
+    await button.trigger('click');
+    expect(api.applyLinkSuggestions).toHaveBeenCalledWith(1, 'fr', 3, [
+      { id: 11, field: 'description', start: AGAIN, end: AGAIN + 6 },
+    ]);
+  });
+
+  it('applies everything reliable at once', async () => {
+    api.applyLinkSuggestions.mockReturnValue(pending());
+    const suggestions = [suggestion(11), suggestion(12, { level: 'check' }), suggestion(13, { stale: true })];
+    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale({ suggestions }) }, global: global() });
+    const all = wrapper.findAll('.button.is-primary').at(-1)!;
+    expect(all.text()).toBe('Apply all (1 high)');
+    await all.trigger('click');
+    expect(api.applyLinkSuggestions).toHaveBeenCalledWith(1, 'fr', 3, [{ id: 11 }]);
+  });
+
+  it('tells a text changed since, and loads it again', async () => {
+    api.applyLinkSuggestions.mockReturnValue(failure(409));
+    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });
+    await wrapper.find('.suggestion-line .button.is-primary').trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('The text changed since the list was loaded.');
+
+    api.getDocumentLinkSuggestions.mockReturnValue(
+      answer({
+        document: galise,
+        locales: [{ lang: 'fr', version: 5, fields: { description: TEXT }, suggestions: [suggestion(14)] }],
+      })
+    );
+    await wrapper.find('.notification button').trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('The text changed since');
+    // the whole paragraph: this route gives no excerpt
+    expect(wrapper.find('.excerpt').text()).toContain('Une longue approche');
+
+    api.applyLinkSuggestions.mockReturnValue(pending());
+    await wrapper.find('.suggestion-line .button.is-primary').trigger('click');
+    expect(api.applyLinkSuggestions).toHaveBeenLastCalledWith(1, 'fr', 5, [{ id: 14 }]);
+  });
+
+  it('dismisses with a reason', async () => {
+    api.dismissLinkSuggestion.mockReturnValue(answer({ id: 11, outcome: 'dismissed' }));
+    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });
+    await wrapper.find('.dropdown-item').trigger('click');
+    await flushPromises();
+    expect(api.dismissLinkSuggestion).toHaveBeenCalledWith(11, 'wrong_target');
+    expect(wrapper.find('.is-done').text()).toContain('Dismissed');
+  });
+
+  it('corrects: other words and another document', async () => {
+    api.applyLinkSuggestions.mockReturnValue(pending());
+    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });
+    await wrapper
+      .findAll('.suggestion-line .button')
+      .find((b) => b.text() === 'Correct')!
+      .trigger('click');
+    await flushPromises();
+    const dialog = wrapper.findComponent(LinkSuggestionCorrect);
+    expect(dialog.exists()).toBe(true);
+    // Cancel only: no other way to close it
+    expect(dialog.findAll('button').map((b) => b.text())).toEqual(['Cancel', 'Apply the correction']);
+
+    // "la" before the words: the link takes it
+    const words = dialog.findAll('.word');
+    const la = words[words.findIndex((w) => w.classes('is-selected')) - 1]!;
+    expect(la.text()).toBe('la');
+    await la.trigger('click');
+    expect(dialog.text()).toContain('[[waypoints/7|la Galise]]');
+
+    dialog.findComponent({ name: 'InputDocument' }).vm.$emit('add', { document_id: 8, type: 'w', title: carro.title });
+    await flushPromises();
+    expect(dialog.text()).toContain('[[waypoints/8|la Galise]]');
+
+    await dialog.findAll('button').at(-1)!.trigger('click');
+    expect(api.applyLinkSuggestions).toHaveBeenCalledWith(1, 'fr', 3, [
+      { id: 11, field: 'description', start: AT - 3, end: AT + 6, target_id: 8 },
+    ]);
+    expect(wrapper.findComponent(LinkSuggestionCorrect).exists()).toBe(false);
+  });
+});
