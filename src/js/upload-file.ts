@@ -28,6 +28,8 @@ export type Metadata = {
   width?: number;
   height?: number;
   orientation?: number;
+  // a JPEG with an HDR gain map (Ultra HDR, ISO 21496-1): the canvas would drop it
+  hdr?: boolean;
 };
 
 // the image document being built from the file
@@ -48,6 +50,11 @@ const REFERENCE_SIDE = 3072;
 const MIN_PIXELS = 4096 * 3072;
 const MAX_PIXELS = 20_000_000;
 const MAX_CANVAS_PIXELS = 4096 * 4096;
+// MAX_UPLOAD_SIZE of c2c_images: over it, the server answers 413
+const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
+// the namespace of the gain map in the XMP of the photo (the Pixel and OPPO photos); an MPF block with two images is not
+// enough, other cameras have one without HDR
+const GAIN_MAP_NAMESPACE = 'http://ns.adobe.com/hdr-gain-map/1.0/';
 // SSIMULACRA2 over 80 ("high") on photos, and less storage than the 0.92 of the browsers on 2048 px (#1205)
 const JPEG_QUALITY = 0.9;
 
@@ -119,7 +126,7 @@ const within = (value: number | undefined, min: number, max = Infinity) =>
 
 // The metadata of the tags of ExifReader (exported for the specs)
 export const toMetadata = (tags: ExpandedTags): Metadata => {
-  const { exif = {}, iptc = {}, gps, file = {} } = tags;
+  const { exif = {}, iptc = {}, gps, file = {}, xmp } = tags;
   const iptcDate = text(iptc['Date Created']);
   const iptcTime = text(iptc['Time Created']);
   return {
@@ -138,6 +145,7 @@ export const toMetadata = (tags: ExpandedTags): Metadata => {
     width: number(exif.PixelXDimension) ?? number(file['Image Width']),
     height: number(exif.PixelYDimension) ?? number(file['Image Height']),
     orientation: number(exif.Orientation),
+    hdr: xmp?._raw?.includes(GAIN_MAP_NAMESPACE) || undefined,
   };
 };
 
@@ -208,9 +216,10 @@ const RENDERED_TYPES = new Set(['image/jpeg', 'image/png']);
 // whether the user can turn the image in the browser (exported for the uploader)
 export const canRender = (file: File) => RENDERED_TYPES.has(file.type);
 
-// Sends the file as it is (with its EXIF and colour profile) unless it is a JPEG or PNG over the budget or turned by the
-// user: then reduced and re-encoded, as JPEG (PNG stays PNG). A file the browser cannot decode (HEIC and TIFF in Chrome
-// and Firefox) is sent as it is, and the server answers a preview of it.
+// Sends the file as it is (with its EXIF and colour profile) unless it is a JPEG or PNG over the budget, over the size
+// the server accepts, or turned by the user: then reduced and re-encoded, as JPEG (PNG stays PNG). An HDR photo is sent as
+// it is, also over the budget: the server reduces it and keeps its gain map (c2c_images, ORIGINAL_AVIF_HDR). A file the
+// browser cannot decode (HEIC and TIFF in Chrome and Firefox) is sent as it is, and the server answers a preview of it.
 const preProcess = async (
   file: File,
   document: ImageDocument,
@@ -232,9 +241,15 @@ const preProcess = async (
   }
 
   const { naturalWidth: width, naturalHeight: height } = img;
-  const overBudget = canRender(file) && !!storedSize(width, height);
+  // the budget is the one of the image as displayed, after the rotation of the user: a landscape and its portrait differ
+  const turned = angle % 180 !== 0;
+  const shown = turned ? { width: height, height: width } : { width, height };
+  const renderable = canRender(file);
+  const tooBig = renderable && file.size > MAX_UPLOAD_BYTES;
+  const overBudget = renderable && !!storedSize(shown.width, shown.height);
+  const keepHdr = !!metadata?.hdr && file.type === 'image/jpeg' && !angle && !tooBig;
 
-  if (!canRender(file) || (!overBudget && !angle)) {
+  if (!renderable || keepHdr || (!overBudget && !angle && !tooBig)) {
     onDataUrlReady(img.src);
     document.width = width;
     document.height = height;
@@ -242,14 +257,16 @@ const preProcess = async (
   }
 
   // drawn in a canvas: at the budget, or at the size of the canvas of the browsers when the budget is over it (also to be
-  // turned)
-  const size = storedSize(width, height, MAX_CANVAS_PIXELS);
+  // turned, or to fit the upload limit)
+  const size = storedSize(shown.width, shown.height, MAX_CANVAS_PIXELS);
+  // the size drawn is the one before the rotation
+  const drawn = !size ? { width, height } : turned ? { width: size.height, height: size.width } : size;
   let rendered;
   try {
     rendered = await render(
       img,
-      size?.width ?? width,
-      size?.height ?? height,
+      drawn.width,
+      drawn.height,
       angle,
       file.type === 'image/png' ? 'image/png' : 'image/jpeg'
     );

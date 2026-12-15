@@ -96,6 +96,16 @@ describe('upload-file toMetadata', () => {
     });
   });
 
+  it('detects the gain map of an HDR photo in its XMP, and not an XMP without it', () => {
+    expect(
+      toMetadata({ xmp: { _raw: '<rdf xmlns:hdrgm="http://ns.adobe.com/hdr-gain-map/1.0/"/>' } } as ExpandedTags).hdr
+    ).toBe(true);
+    expect(
+      toMetadata({ xmp: { _raw: '<rdf xmlns:xmp="http://ns.adobe.com/xap/1.0/"/>' } } as ExpandedTags).hdr
+    ).toBeUndefined();
+    expect(toMetadata({} as ExpandedTags).hdr).toBeUndefined();
+  });
+
   it('drops the values the form refuses: 0 for unknown, an altitude below the sea', () => {
     const unknown = {
       ...iphone,
@@ -314,6 +324,46 @@ describe('upload-file uploadFile', () => {
     await upload(file('panorama.jpg', 'image/jpeg', { width: 7300, height: 2465 }), 90);
     expect(drawn!.width * drawn!.height).toBeLessThanOrEqual(4096 * 4096);
     expect(drawn!.rotation).toBe(90);
+  });
+
+  it('applies the budget to the image as the user turned it', async () => {
+    // 4000 x 6000 turned to a 6000 x 4000 landscape: the budget of a landscape (4608 x 3072), drawn before the rotation
+    const { document } = await upload(file('photo.jpg', 'image/jpeg', { width: 4000, height: 6000 }), 90);
+    expect(drawn).toMatchObject({ width: 3072, height: 4608, rotation: 90 });
+    expect(document).toMatchObject({ width: 4608, height: 3072 });
+  });
+
+  it('sends an HDR photo as it is, also over the budget: the server keeps its gain map', async () => {
+    ExifReader.load.mockResolvedValue({
+      xmp: { _raw: '<x:xmpmeta xmlns:hdrgm="http://ns.adobe.com/hdr-gain-map/1.0/"/>' },
+    });
+    const photo = file('hdr.jpg', 'image/jpeg', { width: 6000, height: 4000 });
+    const { sent, document } = await upload(photo);
+    expect(sent).toBe(photo);
+    expect(drawn).toBeUndefined();
+    expect(document).toMatchObject({ width: 6000, height: 4000 });
+  });
+
+  it('draws an HDR photo the user turned, or over the size the server accepts: its gain map is lost', async () => {
+    ExifReader.load.mockResolvedValue({ xmp: { _raw: 'http://ns.adobe.com/hdr-gain-map/1.0/' } });
+    await upload(file('hdr.jpg', 'image/jpeg', { width: 4080, height: 3072 }), 90);
+    expect(drawn).toMatchObject({ rotation: 90 });
+
+    drawn = undefined;
+    const big = file('hdr.jpg', 'image/jpeg', { width: 6000, height: 4000 });
+    Object.defineProperty(big, 'size', { value: 21 * 1024 * 1024 });
+    const { sent } = await upload(big);
+    expect(sent).not.toBe(big);
+    expect(drawn).toMatchObject({ width: 4608, height: 3072 });
+  });
+
+  it('draws a photo under the budget when it is over the size the server accepts', async () => {
+    const big = file('photo.jpg', 'image/jpeg', { width: 4080, height: 3072 });
+    Object.defineProperty(big, 'size', { value: 21 * 1024 * 1024 });
+    const { sent, document } = await upload(big);
+    expect(sent).not.toBe(big);
+    expect(drawn).toMatchObject({ width: 4080, height: 3072, rotation: 0 });
+    expect(document).toMatchObject({ width: 4080, height: 3072 });
   });
 
   it('keeps PNG as PNG', async () => {
