@@ -117,4 +117,17 @@ describe('offline store', () => {
     await store.setMissing('route', 12, 1);
     expect((await only()).assets).toEqual({ done: true, failed: 0, keys: ['a'], missing: 1 });
   });
+
+  it('moves the keys of an offline copy from the keys stored now', async () => {
+    await store.saveDocument(route('offline'));
+    // a download done since the move read the copy: its own keys, already the keys now
+    await store.setAssets('route', 12, { done: true, failed: 0, keys: ['new/1', 'new/2'], bytes: 20 });
+    await store.moveAssetKeys('route', 12, (key) => key.replace('old/', 'new/'));
+    expect((await only()).assets).toEqual({ done: true, failed: 0, keys: ['new/1', 'new/2'], bytes: 20 });
+
+    // a copy saved before: its keys moved, the same file once
+    await store.setAssets('route', 12, { done: true, failed: 0, keys: ['old/1', 'new/1', 'old/2'] });
+    await store.moveAssetKeys('route', 12, (key) => key.replace('old/', 'new/'));
+    expect((await only()).assets?.keys).toEqual(['new/1', 'new/2']);
+  });
 });

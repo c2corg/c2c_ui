@@ -137,9 +137,12 @@ export const setAssets = (type: string, id: number, assets: SavedEntry['assets']
 export const setMissing = (type: string, id: number, missing: number) =>
   update(docKey(type, id), (entry) => (entry.assets ? { assets: { ...entry.assets, missing } } : {}));
 
-// the keys of its files after they moved (saved-assets.ts moveToTileKeys)
-export const setAssetKeys = (type: string, id: number, keys: string[]) =>
-  update(docKey(type, id), (entry) => (entry.assets ? { assets: { ...entry.assets, keys } } : {}));
+// the keys of its files after they moved (saved-assets.ts moveToTileKeys), from the keys stored now: a download done
+// meanwhile keeps the keys of its own files
+export const moveAssetKeys = (type: string, id: number, keyNow: (key: string) => string) =>
+  update(docKey(type, id), (entry) =>
+    entry.assets?.keys ? { assets: { ...entry.assets, keys: [...new Set(entry.assets.keys.map(keyNow))] } } : {}
+  );
 
 export const setOwners = (type: string, id: number, owners: number[]) => update(docKey(type, id), () => ({ owners }));
 

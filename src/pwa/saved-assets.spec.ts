@@ -116,6 +116,15 @@ describe('saved assets', () => {
     expect(await keptAsset('https://media.camptocamp.org/opentopomap/1/0/0.png')).toBeUndefined();
   });
 
+  it('answers an OpenTopoMap tile of a copy saved before our cache, not moved yet', async () => {
+    // saved between 17/11/2026 and our cache: under the server a; the map asks for it before the move runs
+    storage.put(SAVED_ASSETS_CACHE, TILE_A, 'saved tile');
+    expect(await (await keptAsset(TILE))?.text()).toBe('saved tile');
+    // its copy downloaded again has the key now: that one wins
+    storage.put(SAVED_ASSETS_CACHE, TILE, 'new tile');
+    expect(await (await keptAsset(TILE))?.text()).toBe('new tile');
+  });
+
   it('moves the OpenTopoMap tiles of a copy saved before our cache to their key now', async () => {
     // saved between 17/11/2026 and our cache: under the server a, in the cache that never expires
     storage.put(SAVED_ASSETS_CACHE, TILE_A, 'saved tile');

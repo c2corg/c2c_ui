@@ -117,7 +117,11 @@ export const useOfflineStore = defineStore('offline', () => {
     const used = new Set<string>();
     for (const entry of savedDocs.value) {
       if (entry.mode === OFFLINE_MODE) {
-        entry.assets?.keys?.forEach((key) => used.add(key));
+        entry.assets?.keys?.forEach((key) => {
+          used.add(key);
+          // a tile another copy moved already, for this one still to move (migrateTileKeys)
+          used.add(tileCacheKey(key));
+        });
       }
     }
     downloadingKeys.forEach((keys) => keys.forEach((key) => used.add(key)));
@@ -175,7 +179,8 @@ export const useOfflineStore = defineStore('offline', () => {
     }
     const { moveToTileKeys } = await savedAssets();
     for (const entry of former) {
-      await idb.setAssetKeys(entry.type, entry.id, await moveToTileKeys([...entry.assets!.keys!]));
+      await moveToTileKeys([...entry.assets!.keys!]);
+      await idb.moveAssetKeys(entry.type, entry.id, tileCacheKey);
     }
     await refresh();
   }

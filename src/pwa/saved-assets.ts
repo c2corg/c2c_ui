@@ -24,6 +24,10 @@ export async function keptAsset(url: string): Promise<Response | undefined> {
       (await caches.match(key, { cacheName: SAVED_ASSETS_CACHE })) ??
       (await caches.match(key, { cacheName: LEGACY_IMAGES_CACHE })) ??
       (await caches.match(key, { cacheName: LEGACY_TILES_CACHE })) ??
+      // an OpenTopoMap tile not moved to its key yet (moveToTileKeys): the first start of the new version may be
+      // offline, its map asking tiles while the move runs, or the move may have failed
+      // ponytail: remove after 2027-06-15, with moveToTileKeys
+      (await firstMatch(formerTileKeys(key), SAVED_ASSETS_CACHE)) ??
       (await firstMatch(formerTileKeys(key), LEGACY_TILES_CACHE))
     );
   } catch {
