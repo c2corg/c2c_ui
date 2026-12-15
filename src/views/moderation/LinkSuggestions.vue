@@ -88,6 +88,7 @@
       :key="`${generation}-${locale.document.document_id}-${locale.lang}`"
       :locale="locale"
       @changed="changed.add(key(locale))"
+      @busy="(busy: boolean) => (busy ? pending.add(key(locale)) : pending.delete(key(locale)))"
     />
 
     <div class="has-text-centered mt-4">
@@ -141,6 +142,8 @@ let end = 0;
 // order (by number of suggestions). Each may have left the texts before the end, so the next page starts that many texts
 // before it (the texts already loaded are left out).
 const changed = reactive(new Set<string>());
+// the texts with a change asked, not answered yet: the API may have done it, and their list not know it yet
+const pending = new Set<string>();
 // texts left after the last page asked
 const more = ref(false);
 const page = shallowRef<ApiData>(load(0));
@@ -175,9 +178,10 @@ function load(offset: number, counted: string[] = []): ApiData {
         const known = new Set(locales.value.map(key));
         locales.value.push(...data.locales.filter((locale) => !known.has(key(locale))));
         total.value = data.total;
-        if (changed.size) {
-          // texts changed while the page was asked: the API may have computed it after, with texts moved before its
-          // offset. Its texts are kept, not where it ends: the next page starts as many texts before it.
+        if (changed.size || pending.size) {
+          // texts changed while the page was asked, or a change not answered yet: the API may have computed it after,
+          // with texts moved before its offset. Its texts are kept, not where it ends: the next page starts as many
+          // texts before it.
           end = offset;
           more.value = true;
         } else {
@@ -218,6 +222,7 @@ watch(
     generation.value++;
     locales.value = [];
     changed.clear();
+    pending.clear();
     end = 0;
     more.value = false;
     total.value = 0;

@@ -212,6 +212,31 @@ describe('LinkSuggestions', () => {
     expect(wrapper.find('.has-text-centered .button').exists()).toBe(false);
   });
 
+  it('starts the next page before its own when a change asked before is answered after it', async () => {
+    const locales = (from: number, n: number) =>
+      Array.from({ length: n }, (_, i) => locale({ document: { ...locale().document, document_id: from + i } }));
+    api.getLinkSuggestions.mockReturnValue(answer({ total: 60, counts: {}, locales: locales(100, 30) }));
+    const wrapper = mount(LinkSuggestions, { global: global() });
+    await flushPromises();
+
+    // an apply asked: the API does it before computing the page, the browser gets its answer after the page
+    const first = wrapper.findAllComponents(LinkSuggestionBox)[0]!;
+    first.vm.$emit('busy', true);
+    api.getLinkSuggestions.mockReturnValue(answer({ total: 59, counts: {}, locales: locales(131, 29) }));
+    await wrapper.find('.has-text-centered .button').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('.has-text-centered .button').text()).toBe('More');
+    first.vm.$emit('busy', false);
+    first.vm.$emit('changed');
+
+    api.getLinkSuggestions.mockReturnValue(answer({ total: 59, counts: {}, locales: locales(130, 30) }));
+    await wrapper.find('.has-text-centered .button').trigger('click');
+    await flushPromises();
+    expect(api.getLinkSuggestions).toHaveBeenLastCalledWith(29, 30, expect.anything());
+    expect(wrapper.findAllComponents(LinkSuggestionBox)).toHaveLength(60);
+    expect(wrapper.find('.has-text-centered .button').exists()).toBe(false);
+  });
+
   it('goes past a page of texts already loaded, and counts the changed texts again when a page fails', async () => {
     const locales = (from: number, n: number) =>
       Array.from({ length: n }, (_, i) => locale({ document: { ...locale().document, document_id: from + i } }));
@@ -532,6 +557,44 @@ describe('LinkSuggestionBox', () => {
     });
     await flushPromises();
     expect(wrapper.findComponent(LinkSuggestionCorrect).exists()).toBe(false);
+  });
+
+  it('closes an open Correct once an apply changed its text', async () => {
+    api.getDocumentLinkSuggestions.mockReturnValue(
+      answer({
+        document: galise,
+        locales: [{ lang: 'fr', version: 3, fields: { description: TEXT }, suggestions: [] }],
+      })
+    );
+    api.applyLinkSuggestions.mockReturnValue(
+      answer({
+        document_id: 1,
+        lang: 'fr',
+        version: 4,
+        versions: { from: 10, to: 12 },
+        comment: 'Liens internes ajoutés : 1',
+        applied: 1,
+        corrected: 0,
+        suggestions: [suggestion(12, { start: AGAIN, end: AGAIN + 6, mentions: [] })],
+      })
+    );
+    const second = suggestion(12, { start: AGAIN, end: AGAIN + 6, mentions: [] });
+    const wrapper = mount(LinkSuggestionBox, {
+      props: { locale: locale({ suggestions: [suggestion(11), second] }) },
+      global: global(),
+    });
+    const lines = wrapper.findAll('.suggestion-line');
+    await lines[1]!
+      .findAll('.button')
+      .find((b) => b.text() === 'Correct')!
+      .trigger('click');
+    await flushPromises();
+    expect(wrapper.findComponent(LinkSuggestionCorrect).exists()).toBe(true);
+    // the modal does not keep the focus: Apply of another suggestion reached behind it
+    await lines[0]!.find('.button.is-primary').trigger('click');
+    await flushPromises();
+    expect(wrapper.findComponent(LinkSuggestionCorrect).exists()).toBe(false);
+    expect(wrapper.emitted('busy')).toEqual([[true], [false]]);
   });
 
   it('forgets a failed reload once the text is loaded', async () => {

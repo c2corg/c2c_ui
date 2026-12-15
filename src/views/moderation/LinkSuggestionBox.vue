@@ -188,7 +188,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, shallowRef } from 'vue';
+import { computed, reactive, ref, shallowRef, watch } from 'vue';
 
 import LinkSuggestionCorrect from './LinkSuggestionCorrect.vue';
 import LinkSuggestionExcerpt from './LinkSuggestionExcerpt.vue';
@@ -212,7 +212,7 @@ import constants from '@/js/constants';
 const props = defineProps<{ locale: SuggestedLocale }>();
 // the suggestions of the text changed (applied, dismissed, loaded again): the text may have left the list of the
 // API, or moved in its order (by number of suggestions), so the next pages start before it
-const emit = defineEmits<{ changed: [] }>();
+const emit = defineEmits<{ changed: []; busy: [boolean] }>();
 
 type Done = {
   suggestion: LinkSuggestion;
@@ -231,6 +231,8 @@ const suggestions = ref<LinkSuggestion[]>([...props.locale.suggestions]);
 const version = ref(props.locale.version);
 const done = ref<Done[]>([]);
 const busy = ref(false);
+// for the list: a page asked meanwhile may have been computed after the change
+watch(busy, (now) => emit('busy', now), { flush: 'sync' });
 const conflict = ref(false);
 const failed = ref(false);
 const correcting = ref<LinkSuggestion | null>(null);
@@ -282,6 +284,8 @@ let textsGeneration = 0;
 
 /** The texts are of another version now: dropped, loaded again at the next need */
 function forgetTexts() {
+  // a Correct dialog open (its modal does not keep the focus) reads them: closed
+  correcting.value = null;
   texts.value = null;
   textsLoad = null;
   textsGeneration++;
