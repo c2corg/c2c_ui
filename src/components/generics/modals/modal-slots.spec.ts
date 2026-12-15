@@ -75,6 +75,8 @@ describe('ModalCard slots', () => {
     );
 
     expect(wrapper.find('.modal-card-head .modal-card-actions a').text()).toBe('Full bulletin');
+    // the header wraps on a narrow screen
+    expect(wrapper.find('.modal-card-head').classes()).toContain('has-actions');
     expect(wrapper.find('.modal-card-foot').exists()).toBe(false);
   });
 

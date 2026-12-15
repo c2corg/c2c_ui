@@ -134,3 +134,8 @@ export function snowLimitsText(
   }
   return '';
 }
+
+/** An elevation in meters in the language of the UI (zh_CN is not a locale for Intl: zh-CN is) */
+export function formatMeters(elevation: number, language: string): string {
+  return `${elevation.toLocaleString(language.replace('_', '-'))} m`;
+}

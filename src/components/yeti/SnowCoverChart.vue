@@ -44,7 +44,7 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue';
 
-import { snowLimitsText } from '@/components/yeti/avalanche-bulletin';
+import { formatMeters, snowLimitsText } from '@/components/yeti/avalanche-bulletin';
 import type { SnowCover } from '@/js/apis/avalanche-bulletin-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 
@@ -108,7 +108,7 @@ const date = computed(() =>
 );
 
 function meters(elevation: number) {
-  return `${elevation.toLocaleString($language.current)} m`;
+  return formatMeters(elevation, $language.current);
 }
 
 function cm(depth?: number) {

@@ -167,7 +167,13 @@ import ProblemIcon from '@/components/generics/icons/ProblemIcon.vue';
 import NewSnowChart from '@/components/yeti/NewSnowChart.vue';
 import SnowCoverChart from '@/components/yeti/SnowCoverChart.vue';
 import SubPanelTitle from '@/components/yeti/SubPanelTitle.vue';
-import { plainText, problemLabel, snowLimitsText, toDangerLevel } from '@/components/yeti/avalanche-bulletin';
+import {
+  formatMeters,
+  plainText,
+  problemLabel,
+  snowLimitsText,
+  toDangerLevel,
+} from '@/components/yeti/avalanche-bulletin';
 import DangerLevel from '@/components/yeti/map-layers/DangerLevel.vue';
 import type { SelectedBulletin } from '@/components/yeti/yetix-types';
 import avalancheBulletins, { type AvalancheBulletin, type Elevation } from '@/js/apis/avalanche-bulletin-service';
@@ -233,7 +239,7 @@ const snowCover = computed(() => meteoFrance.value.snowCover);
 const snowLimits = computed(() =>
   snowLimitsText(
     $gettext,
-    (elevation) => `${elevation.toLocaleString($language.current)} m`,
+    (elevation) => formatMeters(elevation, $language.current),
     snowCover.value?.limitNorth,
     snowCover.value?.limitSouth
   )

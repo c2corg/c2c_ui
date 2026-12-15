@@ -34,6 +34,25 @@ const mountChart = (props: { snowCover: SnowCover }) =>
   });
 
 describe('SnowCoverChart', () => {
+  it('formats the elevations in zh_CN, which Intl only knows as zh-CN', () => {
+    const wrapper = mount(SnowCoverChart, {
+      props: { snowCover },
+      global: {
+        config: {
+          globalProperties: {
+            $gettext: (text: string, params?: Record<string, string>) =>
+              text.replace(/%\{(\w+)\}/g, (_, key: string) => params?.[key] ?? ''),
+            $language: { current: 'zh_CN' },
+            $dateUtils: { toLocalizedString: () => '' },
+          } as never,
+        },
+        directives: { translate: {} },
+      },
+    });
+
+    expect(wrapper.find('.limits').text()).toContain('1,200 m');
+  });
+
   it('draws the depth on each side at each elevation, the highest on top', () => {
     const wrapper = mountChart({ snowCover });
 

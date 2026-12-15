@@ -2,7 +2,7 @@
   <div class="modal" :class="{ 'is-active': visible, 'is-wide': wide }">
     <div class="modal-background" @click="hide" />
     <div class="modal-card">
-      <header v-if="$slots.title" class="modal-card-head">
+      <header v-if="$slots.title" class="modal-card-head" :class="{ 'has-actions': $slots.actions }">
         <p class="modal-card-title">
           <slot name="title">Modal title</slot>
         </p>
@@ -41,11 +41,26 @@ defineExpose({ visible, show, hide });
 </script>
 
 <style scoped>
+/* the title, the links and the close button wrap on a narrow screen, rather than push the button out of the card */
+.has-actions {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.has-actions .modal-card-title {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+.has-actions .delete {
+  margin-left: auto;
+}
+
 .modal-card-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin: 0 1rem;
+  margin: 0;
 }
 
 .is-wide .modal-card {
