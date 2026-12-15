@@ -128,6 +128,25 @@ export async function migrateLegacyAssets(urls: string[]): Promise<KeptAssets> {
   return result;
 }
 
+// ponytail: remove after 2027-06-15, with migrateTileKeys (src/stores/offline.ts)
+/**
+ * Moves the files of the keys kept under a former key of their tile to its key now (tile-key.ts): the OpenTopoMap tiles
+ * of the copies saved before our cache, under the server a. Returns the keys of the files as they are now.
+ */
+export async function moveToTileKeys(keys: string[]): Promise<string[]> {
+  const cache = await caches.open(SAVED_ASSETS_CACHE);
+  for (const key of keys) {
+    const now = assetKey(key);
+    // not there: moved already for another copy with this tile, or cleared by the browser (checkAssets tells)
+    const response = now === key ? undefined : await cache.match(key);
+    if (response) {
+      await cache.put(now, response);
+      await cache.delete(key);
+    }
+  }
+  return [...new Set(keys.map(assetKey))];
+}
+
 /** How many of the keys the cache no longer holds. */
 export async function missingAssets(keys: string[]) {
   const cache = await caches.open(SAVED_ASSETS_CACHE);

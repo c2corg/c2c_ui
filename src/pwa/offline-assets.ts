@@ -140,7 +140,7 @@ export function tileUrlsOf(geometry?: { geom?: string | null; geom_detail?: stri
     for (let x = tile(minX - MARGIN); x <= tile(maxX + MARGIN); x++) {
       // tiles count from the north
       for (let y = tile(-maxY - MARGIN); y <= tile(-minY + MARGIN); y++) {
-        // a: the key of every tile in the cache, whatever server the map picks (tile-key.ts)
+        // a: what those copies asked; tileCacheKey turns it into the key of our cache (tile-key.ts)
         urls.push(`https://a.tile.opentopomap.org/${z}/${x}/${y}.png`);
       }
     }

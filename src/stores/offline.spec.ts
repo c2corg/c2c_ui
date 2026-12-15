@@ -9,6 +9,7 @@ import { tileUrlsOf } from '@/pwa/offline-assets';
 import { listDocuments, OFFLINE_MODE, saveDocument as saveEntry, setAssets } from '@/pwa/offline-store';
 import { LEGACY_IMAGES_CACHE, LEGACY_TILES_CACHE, SAVED_ASSETS_CACHE } from '@/pwa/saved-assets';
 import { fakeCacheStorage } from '@/pwa/test-utils';
+import { tileCacheKey } from '@/pwa/tile-key';
 
 // a route with one image in its text and a point: one image and the tiles around the point to download
 const getCooked = vi.hoisted(() => async () => ({
@@ -98,7 +99,7 @@ describe('offline store', () => {
     // the image did not arrive: the download is not complete
     expect(entry.assets).toMatchObject({ done: true, failed: 1 });
     // the tiles around the point are kept, with what they and the document weigh
-    const tiles = tileUrlsOf(POINT);
+    const tiles = tileUrlsOf(POINT).map(tileCacheKey);
     expect(entry.assets?.keys?.sort()).toEqual([...tiles].sort());
     expect(storage.keysOf(SAVED_ASSETS_CACHE)).toEqual([...tiles].sort());
     expect(entry.assets?.bytes).toBe(tiles.length * 10 + new Blob([JSON.stringify(entry.data)]).size);
@@ -160,7 +161,7 @@ describe('offline store', () => {
     for (const id of [12, 13]) {
       await offline.saveDocument({ type: 'route', id, lang: 'fr', title: 'Arête', mode: OFFLINE_MODE });
     }
-    const tiles = [...tileUrlsOf(POINT)].sort();
+    const tiles = tileUrlsOf(POINT).map(tileCacheKey).sort();
 
     await offline.removeDocument('route', 12);
     expect(storage.keysOf(SAVED_ASSETS_CACHE)).toEqual(tiles);
@@ -184,7 +185,29 @@ describe('offline store', () => {
     await offline.refresh();
 
     await offline.downloadForOffline(offline.find('route', 12)!);
-    expect(storage.keysOf(SAVED_ASSETS_CACHE)).toEqual([...tileUrlsOf(POINT)].sort());
+    expect(storage.keysOf(SAVED_ASSETS_CACHE)).toEqual(tileUrlsOf(POINT).map(tileCacheKey).sort());
+  });
+
+  it('moves the OpenTopoMap tiles of the copies saved before our cache to their key now, once', async () => {
+    // two copies saved between 17/11/2026 and our cache: one tile under the server a, which both use
+    const data = { document_id: 12, cooked: {}, geometry: POINT };
+    const former = 'https://a.tile.opentopomap.org/11/1062/729.png';
+    const image = 'https://media.camptocamp.org/c2corg-active/1MI.jpg';
+    storage.put(SAVED_ASSETS_CACHE, former, '0123456789');
+    storage.put(SAVED_ASSETS_CACHE, image, 'image');
+    for (const id of [12, 13]) {
+      await saveEntry({ type: 'route', id, lang: 'fr', data, title: 'Arête', folderId: null, mode: OFFLINE_MODE });
+      await setAssets('route', id, { done: true, failed: 0, keys: [former, image], bytes: 15 });
+    }
+
+    const offline = useOfflineStore();
+    const now = tileCacheKey(former);
+    await vi.waitFor(() => expect(offline.find('route', 13)?.assets?.keys).toEqual([now, image]));
+    expect(offline.find('route', 12)?.assets).toMatchObject({ keys: [now, image], bytes: 15 });
+    // nothing lost: the check after it finds every file
+    expect(offline.find('route', 12)?.assets?.missing).toBeUndefined();
+    expect(storage.keysOf(SAVED_ASSETS_CACHE)).toEqual([image, now].sort());
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it('moves the files of the topos saved before to their cache, and removes the former caches', async () => {
@@ -203,7 +226,7 @@ describe('offline store', () => {
     storage.put(LEGACY_IMAGES_CACHE, 'https://example.org/gone.png', 'gone');
 
     const offline = useOfflineStore();
-    await vi.waitFor(() => expect(offline.find('route', 12)?.assets?.keys).toEqual([tile]));
+    await vi.waitFor(() => expect(offline.find('route', 12)?.assets?.keys).toEqual([tileCacheKey(tile)]));
 
     expect(offline.find('route', 12)?.assets).toMatchObject({
       done: true,
@@ -212,7 +235,8 @@ describe('offline store', () => {
       bytes: 10 + new Blob([JSON.stringify(data)]).size,
     });
     expect([...storage.stores.keys()]).toEqual([SAVED_ASSETS_CACHE]);
-    expect(storage.keysOf(SAVED_ASSETS_CACHE)).toEqual([tile]);
+    // now under the key of our cache
+    expect(storage.keysOf(SAVED_ASSETS_CACHE)).toEqual([tileCacheKey(tile)]);
     expect(fetch).not.toHaveBeenCalled();
   });
 
