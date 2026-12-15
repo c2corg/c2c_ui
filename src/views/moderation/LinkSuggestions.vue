@@ -2,8 +2,8 @@
   <div>
     <p class="mb-4" v-translate>
       The names of waypoints and routes written in the texts of the collaborative documents without a link, the
-      documents linked twice and the links whose words name another document. Apply a suggestion writes a new version of
-      the text, commented with the counts of the links.
+      documents linked twice and the links whose words name another document. Applying a suggestion writes a new version
+      of the text, commented with the counts of the links.
     </p>
 
     <div class="columns is-multiline is-mobile mb-2">
@@ -23,7 +23,7 @@
           <select id="link-suggestions-action" v-model="filters.action">
             <option value="">{{ $gettext('All') }}</option>
             <option value="add">{{ $gettext('Links to add') }}</option>
-            <option value="remove">{{ $gettext('Links twice') }}</option>
+            <option value="remove">{{ $gettext('Duplicate links') }}</option>
             <option value="retarget">{{ $gettext('Links to another document') }}</option>
           </select>
         </div>
