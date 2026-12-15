@@ -11,7 +11,7 @@
 
     <div v-if="conflict" class="notification is-warning is-light py-2">
       <span v-translate>The text changed since the list was loaded.</span>
-      <button class="button is-small ml-2" @click="reload" v-translate>Load it again</button>
+      <button class="button is-small ml-2" :disabled="busy" @click="reload" v-translate>Load it again</button>
     </div>
     <div v-else-if="failed" class="notification is-danger is-light py-2" v-translate>The change failed.</div>
     <div v-else-if="textsFailed" class="notification is-danger is-light py-2" v-translate>
@@ -210,8 +210,9 @@ import { useGlobalProperties } from '@/js/composables/global-properties';
 import constants from '@/js/constants';
 
 const props = defineProps<{ locale: SuggestedLocale }>();
-// no suggestion left in the text: it left the list of the API (the next pages start one text before)
-const emit = defineEmits<{ emptied: [] }>();
+// the suggestions of the text changed (applied, dismissed, loaded again): the text may have left the list of the
+// API, or moved in its order (by number of suggestions), so the next pages start before it
+const emit = defineEmits<{ changed: [] }>();
 
 type Done = {
   suggestion: LinkSuggestion;
@@ -276,18 +277,32 @@ function mentionParts(field: string, start: number, end: number): TextParts {
 const canExpand = (suggestion: LinkSuggestion) =>
   expanded.has(suggestion.id) || (suggestion.excerpt ?? '').startsWith('…') || (suggestion.excerpt ?? '').endsWith('…');
 
+// the load the texts in fields come from: an answer to an older load is not used
+let textsGeneration = 0;
+
+/** The texts are of another version now: dropped, loaded again at the next need */
 function forgetTexts() {
   texts.value = null;
   textsLoad = null;
+  textsGeneration++;
+  for (const field of Object.keys(fields)) {
+    delete fields[field];
+  }
 }
 
 /** The texts of the locale, in fields; false if they could not be loaded, or are of another version */
 function loadTexts(): Promise<boolean> {
   if (!textsLoad) {
     textsFailed.value = false;
+    const generation = textsGeneration;
     textsLoad = new Promise((resolve) => {
       texts.value = c2c.moderator.getDocumentLinkSuggestions(document.value.document_id).then(
         (response) => {
+          if (generation !== textsGeneration) {
+            // the texts changed while it was asked (an apply): the answer of a new load
+            loadTexts().then(resolve);
+            return;
+          }
           const locale = response.data.locales.find((l) => l.lang === props.locale.lang);
           if (locale?.version !== version.value) {
             // edited since the list was loaded: the positions of the suggestions are not those of this text
@@ -302,6 +317,10 @@ function loadTexts(): Promise<boolean> {
           resolve(true);
         },
         () => {
+          if (generation !== textsGeneration) {
+            loadTexts().then(resolve);
+            return;
+          }
           textsFailed.value = true;
           forgetTexts();
           resolve(false);
@@ -412,9 +431,7 @@ function apply(items: LinkSuggestionApplyItem[], targets: Record<number, Suggest
       // the texts changed: loaded again at the next need
       forgetTexts();
       busy.value = false;
-      if (!suggestions.value.length) {
-        emit('emptied');
-      }
+      emit('changed');
     },
     (error) => {
       busy.value = false;
@@ -430,8 +447,10 @@ function applyAll() {
 
 function correct(suggestion: LinkSuggestion) {
   loadTexts().then((loaded) => {
-    if (loaded) {
-      correcting.value = suggestion;
+    // as it is now: an apply may have moved it, or replaced it, while the texts were loaded
+    const current = suggestions.value.find((s) => s.id === suggestion.id);
+    if (loaded && current && !current.stale) {
+      correcting.value = current;
     }
   });
 }
@@ -450,9 +469,7 @@ function dismiss(suggestion: LinkSuggestion, reason?: LinkSuggestionDismissReaso
       busy.value = false;
       suggestions.value = suggestions.value.filter((s) => s.id !== suggestion.id);
       done.value.push({ suggestion, outcome: 'dismissed', target: suggestion.target });
-      if (!suggestions.value.length) {
-        emit('emptied');
-      }
+      emit('changed');
     },
     () => {
       busy.value = false;
@@ -463,10 +480,12 @@ function dismiss(suggestion: LinkSuggestion, reason?: LinkSuggestionDismissReaso
 
 /** After a conflict: the version and the suggestions of the text now (the positions may have moved) */
 function reload() {
+  if (busy.value) {
+    return;
+  }
   busy.value = true;
   forgetTexts();
   textsFailed.value = false;
-  const before = suggestions.value.length;
   c2c.moderator.getDocumentLinkSuggestions(document.value.document_id).then(
     (response) => {
       const locale = response.data.locales.find((l) => l.lang === props.locale.lang);
@@ -484,10 +503,7 @@ function reload() {
       textsLoad = Promise.resolve(true);
       conflict.value = false;
       busy.value = false;
-      // emptied by another moderator meanwhile
-      if (before && !suggestions.value.length) {
-        emit('emptied');
-      }
+      emit('changed');
     },
     () => {
       busy.value = false;

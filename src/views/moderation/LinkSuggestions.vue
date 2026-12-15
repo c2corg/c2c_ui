@@ -87,17 +87,11 @@
       v-for="locale of locales"
       :key="`${generation}-${locale.document.document_id}-${locale.lang}`"
       :locale="locale"
-      @emptied="emptied++"
+      @changed="changed.add(key(locale))"
     />
 
     <div class="has-text-centered mt-4">
-      <button
-        v-if="locales.length - emptied < total"
-        class="button"
-        :class="{ 'is-loading': page.loading }"
-        @click="loadMore"
-        v-translate
-      >
+      <button v-if="more" class="button" :class="{ 'is-loading': page.loading }" @click="loadMore" v-translate>
         More
       </button>
       <span v-else-if="page.loading" class="button is-loading is-white" />
@@ -141,8 +135,11 @@ const ranges = ref<RangeCount[]>([]);
 const rules = ref<{ rule: string; count: number }[]>([]);
 // the list the answers are for: a page asked before the filters changed is dropped
 const generation = ref(0);
-// the texts with no suggestion left: out of the list of the API, the offsets of the next pages count them out
-const emptied = ref(0);
+// the texts whose suggestions changed since they were loaded: out of the list of the API now, or elsewhere in its order
+// (by number of suggestions). The next page starts that many texts before (the texts already loaded are left out).
+const changed = reactive(new Set<string>());
+// texts left after the last page asked
+const more = ref(false);
 const page = shallowRef<ApiData>(load(0));
 
 c2c.moderator.getLinkSuggestionRules().then(
@@ -174,6 +171,7 @@ function load(offset: number): ApiData {
       const known = new Set(locales.value.map(key));
       locales.value.push(...data.locales.filter((locale) => !known.has(key(locale))));
       total.value = data.total;
+      more.value = offset + data.locales.length < data.total;
       counts.value = data.counts;
       // an area chosen: its ranges stay those of the list without it
       if (data.ranges && !filters.area) {
@@ -185,7 +183,7 @@ function load(offset: number): ApiData {
 const key = (locale: SuggestedLocale) => `${locale.document.document_id}-${locale.lang}`;
 
 function loadMore() {
-  page.value = load(Math.max(0, locales.value.length - emptied.value));
+  page.value = load(Math.max(0, locales.value.length - changed.size));
 }
 
 watch(
@@ -198,7 +196,8 @@ watch(
     }
     generation.value++;
     locales.value = [];
-    emptied.value = 0;
+    changed.clear();
+    more.value = false;
     total.value = 0;
     counts.value = null;
     page.value = load(0);

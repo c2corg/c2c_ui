@@ -158,22 +158,32 @@ describe('LinkSuggestions', () => {
     expect(wrapper.find('#link-suggestions-area').text()).toContain('Vanoise (1)');
   });
 
-  it('keeps More while texts are left, once some loaded are emptied', async () => {
+  it('starts the next page before the texts changed since they were loaded, and keeps More while texts are left', async () => {
     const locales = (from: number, n: number) =>
       Array.from({ length: n }, (_, i) => locale({ document: { ...locale().document, document_id: from + i } }));
     api.getLinkSuggestions.mockReturnValue(answer({ total: 61, counts: {}, locales: locales(100, 30) }));
     const wrapper = mount(LinkSuggestions, { global: global() });
     await flushPromises();
 
-    wrapper.findAllComponents(LinkSuggestionBox)[0]!.vm.$emit('emptied');
-    // 60 texts with suggestions now: the next page starts one text before
+    // the high suggestion of the first text applied, a suggestion to check left: out of the list with level=high
+    wrapper.findAllComponents(LinkSuggestionBox)[0]!.vm.$emit('changed');
+    wrapper.findAllComponents(LinkSuggestionBox)[0]!.vm.$emit('changed');
+    // 60 texts in the list now: the next page starts one text before (a text changed twice counts once)
     api.getLinkSuggestions.mockReturnValue(answer({ total: 60, counts: {}, locales: locales(130, 30) }));
     await wrapper.find('.has-text-centered .button').trigger('click');
     await flushPromises();
     expect(api.getLinkSuggestions).toHaveBeenLastCalledWith(29, 30, expect.anything());
     expect(wrapper.findAllComponents(LinkSuggestionBox)).toHaveLength(60);
-    // 59 of the 60 seen: one is left
+    // 29 + 30 of the 60: one is left
     expect(wrapper.find('.has-text-centered .button').text()).toBe('More');
+
+    api.getLinkSuggestions.mockReturnValue(answer({ total: 60, counts: {}, locales: locales(159, 2) }));
+    await wrapper.find('.has-text-centered .button').trigger('click');
+    await flushPromises();
+    expect(api.getLinkSuggestions).toHaveBeenLastCalledWith(59, 30, expect.anything());
+    // the one before is already there
+    expect(wrapper.findAllComponents(LinkSuggestionBox)).toHaveLength(61);
+    expect(wrapper.find('.has-text-centered .button').exists()).toBe(false);
   });
 });
 
@@ -267,7 +277,7 @@ describe('LinkSuggestionBox', () => {
     const done = wrapper.find('.is-done');
     expect(done.text()).toContain('Done');
     expect(done.find('a[href="/routes/diff/1/fr/10/12"]').exists()).toBe(true);
-    expect(wrapper.emitted('emptied')).toHaveLength(1);
+    expect(wrapper.emitted('changed')).toHaveLength(1);
   });
 
   it('links another mention instead', async () => {
@@ -315,7 +325,21 @@ describe('LinkSuggestionBox', () => {
     api.applyLinkSuggestions.mockReturnValue(pending());
     await wrapper.find('.suggestion-line .button.is-primary').trigger('click');
     expect(api.applyLinkSuggestions).toHaveBeenLastCalledWith(1, 'fr', 5, [{ id: 14 }]);
-    expect(wrapper.emitted('emptied')).toBeUndefined();
+    expect(wrapper.emitted('changed')).toHaveLength(1);
+  });
+
+  it('loads the text again once, while it is asked', async () => {
+    api.applyLinkSuggestions.mockReturnValue(failure(409));
+    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });
+    await wrapper.find('.suggestion-line .button.is-primary').trigger('click');
+    await flushPromises();
+    api.getDocumentLinkSuggestions.mockClear();
+    api.getDocumentLinkSuggestions.mockReturnValue(pending());
+    const button = wrapper.find('.notification button');
+    await button.trigger('click');
+    expect(button.attributes('disabled')).toBeDefined();
+    await button.trigger('click');
+    expect(api.getDocumentLinkSuggestions).toHaveBeenCalledTimes(1);
   });
 
   it('tells the list a text emptied by another moderator meanwhile', async () => {
@@ -331,7 +355,103 @@ describe('LinkSuggestionBox', () => {
     );
     await wrapper.find('.notification button').trigger('click');
     await flushPromises();
-    expect(wrapper.emitted('emptied')).toHaveLength(1);
+    expect(wrapper.emitted('changed')).toHaveLength(1);
+  });
+
+  it('does not show the text of the version before an apply', async () => {
+    const shifted = 'Ajout. ' + TEXT;
+    const second = suggestion(12, {
+      start: AGAIN,
+      end: AGAIN + 6,
+      mentions: [],
+      excerpt: apiExcerpt(AGAIN, AGAIN + 6),
+    });
+    api.applyLinkSuggestions.mockReturnValue(
+      answer({
+        document_id: 1,
+        lang: 'fr',
+        version: 4,
+        versions: { from: 10, to: 12 },
+        comment: '',
+        applied: 1,
+        corrected: 0,
+        suggestions: [{ ...second, start: AGAIN + 7, end: AGAIN + 13 }],
+      })
+    );
+    const wrapper = mount(LinkSuggestionBox, {
+      props: { locale: locale({ suggestions: [suggestion(11), second] }) },
+      global: global(),
+    });
+    // the texts of version 3 loaded
+    await wrapper.find('.more-context').trigger('click');
+    await flushPromises();
+    await wrapper.find('.suggestion-line .button.is-primary').trigger('click');
+    await flushPromises();
+
+    // version 4 asked: the excerpt until it is there, not the words of version 3 at the new positions
+    let answerTexts: (value: unknown) => void = () => undefined;
+    api.getDocumentLinkSuggestions.mockReturnValue(
+      new ApiData(new Promise((resolve) => (answerTexts = resolve)) as never)
+    );
+    await wrapper.find('.more-context').trigger('click');
+    expect(wrapper.find('mark').text()).toBe('Galise');
+    expect(wrapper.find('.excerpt').text()).not.toContain('Une longue approche');
+    answerTexts({
+      data: {
+        document: galise,
+        locales: [{ lang: 'fr', version: 4, fields: { description: shifted }, suggestions: [] }],
+      },
+    });
+    await flushPromises();
+    expect(wrapper.find('mark').text()).toBe('Galise');
+    expect(wrapper.find('.excerpt').text()).toContain('Une longue approche');
+  });
+
+  it('corrects the suggestion as an apply left it, while its text was loaded', async () => {
+    const second = suggestion(12, { start: AGAIN, end: AGAIN + 6, mentions: [] });
+    let answerTexts: (value: unknown) => void = () => undefined;
+    api.getDocumentLinkSuggestions.mockReturnValue(
+      new ApiData(new Promise((resolve) => (answerTexts = resolve)) as never)
+    );
+    api.applyLinkSuggestions.mockReturnValue(
+      answer({
+        document_id: 1,
+        lang: 'fr',
+        version: 4,
+        versions: { from: 10, to: 12 },
+        comment: '',
+        applied: 1,
+        corrected: 0,
+        suggestions: [{ ...second, start: AGAIN + 7, end: AGAIN + 13 }],
+      })
+    );
+    const wrapper = mount(LinkSuggestionBox, {
+      props: { locale: locale({ suggestions: [suggestion(11), second] }) },
+      global: global(),
+    });
+    const lines = wrapper.findAll('.suggestion-line');
+    await lines[1]!
+      .findAll('.button')
+      .find((b) => b.text() === 'Correct')!
+      .trigger('click');
+    await lines[0]!.find('.button.is-primary').trigger('click');
+    await flushPromises();
+
+    // the answer of the load asked before the apply: version 3, dropped; the text loaded again
+    api.getDocumentLinkSuggestions.mockReturnValue(
+      answer({
+        document: galise,
+        locales: [{ lang: 'fr', version: 4, fields: { description: 'Ajout. ' + TEXT }, suggestions: [] }],
+      })
+    );
+    answerTexts({
+      data: { document: galise, locales: [{ lang: 'fr', version: 3, fields: { description: TEXT }, suggestions: [] }] },
+    });
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('The text changed since');
+    const dialog = wrapper.findComponent(LinkSuggestionCorrect);
+    expect(dialog.props('suggestion').start).toBe(AGAIN + 7);
+    expect(dialog.find('.word.is-selected').text()).toBe('Galise');
   });
 
   it('dismisses with a reason', async () => {
