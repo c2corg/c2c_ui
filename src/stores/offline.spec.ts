@@ -197,17 +197,40 @@ describe('offline store', () => {
     storage.put(SAVED_ASSETS_CACHE, image, 'image');
     for (const id of [12, 13]) {
       await saveEntry({ type: 'route', id, lang: 'fr', data, title: 'Arête', folderId: null, mode: OFFLINE_MODE });
-      await setAssets('route', id, { done: true, failed: 0, keys: [former, image], bytes: 15 });
+      // a check before said the tile was missing, under the key the map asks now
+      await setAssets('route', id, { done: true, failed: 0, keys: [former, image], bytes: 15, missing: 1 });
     }
 
     const offline = useOfflineStore();
+    await offline.ready;
     const now = tileCacheKey(former);
-    await vi.waitFor(() => expect(offline.find('route', 13)?.assets?.keys).toEqual([now, image]));
-    expect(offline.find('route', 12)?.assets).toMatchObject({ keys: [now, image], bytes: 15 });
-    // nothing lost: the check after it finds every file
-    expect(offline.find('route', 12)?.assets?.missing).toBeUndefined();
+    for (const id of [12, 13]) {
+      // nothing lost: the check after the move finds every file
+      expect(offline.find('route', id)?.assets).toMatchObject({ keys: [now, image], bytes: 15, missing: 0 });
+    }
     expect(storage.keysOf(SAVED_ASSETS_CACHE)).toEqual([image, now].sort());
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('keeps a shared tile moved for a copy removed, while another copy still has it under its former key', async () => {
+    const offline = useOfflineStore();
+    await offline.ready;
+    // the move went through the copy 12, not yet through 13: one file, under the key now
+    const former = 'https://a.tile.opentopomap.org/11/1062/729.png';
+    const now = tileCacheKey(former);
+    const data = { document_id: 12, cooked: {}, geometry: POINT };
+    storage.put(SAVED_ASSETS_CACHE, now, '0123456789');
+    for (const [id, key] of [
+      [12, now],
+      [13, former],
+    ] as const) {
+      await saveEntry({ type: 'route', id, lang: 'fr', data, title: 'Arête', folderId: null, mode: OFFLINE_MODE });
+      await setAssets('route', id, { done: true, failed: 0, keys: [key] });
+    }
+    await offline.refresh();
+
+    await offline.removeDocument('route', 12);
+    expect(storage.keysOf(SAVED_ASSETS_CACHE)).toEqual([now]);
   });
 
   it('moves the files of the topos saved before to their cache, and removes the former caches', async () => {

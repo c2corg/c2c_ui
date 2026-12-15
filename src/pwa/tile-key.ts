@@ -12,8 +12,9 @@ export const tileCacheKey = (url: string) =>
 
 // Where an OpenTopoMap tile of the former caches is (saved-assets.ts LEGACY_TILES_CACHE): under the letter OpenLayers
 // picked, a, b or c. The copy of the documents saved before to the cache of saved-assets.ts looks there too, so they
-// keep their whole map. The tiles saved under the a key since move to the key now, once (moveToTileKeys)
-// ponytail: those tiles expire after 90 days, remove this after 2027-02-17
+// keep their whole map. The tiles saved under the a key since move to the key now, once (moveToTileKeys); until then
+// keptAsset finds them there too
+// ponytail: remove this after 2027-06-15, with moveToTileKeys (the former caches go after 2027-02-17)
 export const formerTileKeys = (key: string) =>
   key.startsWith(OPENTOPOMAP_TILES)
     ? ['a', 'b', 'c'].map((s) => key.replace(OPENTOPOMAP_TILES, `https://${s}.tile.opentopomap.org/`))
