@@ -109,10 +109,10 @@ registerRoute(
 // kept: the <img> and tiles of the pages are opaque answers (status 0), the browser counts several MB of quota for each.
 // The downloads themselves (cache: 'reload') go to the network untouched
 const isAsset = (url: URL) =>
+  // our images, and the map tiles we serve: OpenTopoMap through our cache (tile-key.ts)
   (url.origin !== self.location.origin &&
     /(^|\.)camptocamp\.org$/.test(url.hostname) &&
     (url.pathname.startsWith('/images/proxy/') || /\.(jpe?g|png|gif|svg|webp|avif)$/i.test(url.pathname))) ||
-  url.hostname.endsWith('.tile.opentopomap.org') ||
   // the SwissTopo maps and slopes, the IGN slopes, the maps of the IGN of Spain and of the ICGC (offline-assets.ts)
   /^wmts1[0-4]\.geo\.admin\.ch$/.test(url.hostname) ||
   (url.hostname === 'data.geopf.fr' && url.pathname === '/wmts') ||

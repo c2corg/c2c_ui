@@ -122,10 +122,10 @@ describe('the images of an offline document', () => {
 });
 
 describe('the key of a tile in the cache', () => {
-  it('is the same whatever the server of OpenTopoMap, which each map picks its way', () => {
-    expect(tileCacheKey('https://c.tile.opentopomap.org/13/4247/2905.png')).toBe(
-      'https://a.tile.opentopomap.org/13/4247/2905.png'
-    );
+  it('is the url of our cache of OpenTopoMap, whatever server a copy asked before', () => {
+    const tile = 'https://media.camptocamp.org/opentopomap/13/4247/2905.png';
+    expect(tileCacheKey(tile)).toBe(tile);
+    expect(tileCacheKey('https://c.tile.opentopomap.org/13/4247/2905.png')).toBe(tile);
     expect(tileCacheKey('https://example.org/13/4247/2905.png')).toBe('https://example.org/13/4247/2905.png');
     // and of SwissTopo
     expect(tileCacheKey('https://wmts13.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/x/14/1/2.jpeg')).toBe(
@@ -133,11 +133,13 @@ describe('the key of a tile in the cache', () => {
     );
   });
 
-  it('was the letter OpenLayers picked before: the service worker looks for a missing tile there', () => {
-    expect(formerTileKeys('https://a.tile.opentopomap.org/13/4247/2905.png')).toEqual([
+  it('was the servers of OpenTopoMap before our cache: the service worker looks for a missing tile there', () => {
+    expect(formerTileKeys('https://media.camptocamp.org/opentopomap/13/4247/2905.png')).toEqual([
+      'https://a.tile.opentopomap.org/13/4247/2905.png',
       'https://b.tile.opentopomap.org/13/4247/2905.png',
       'https://c.tile.opentopomap.org/13/4247/2905.png',
     ]);
+    expect(formerTileKeys('https://wmts10.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/x/14/1/2.jpeg')).toEqual([]);
   });
 });
 
@@ -207,8 +209,8 @@ describe('the map layers of an offline document', () => {
       activities: ['skitouring'],
     });
     expect(layers).toEqual({ OpenTopoMap: 15, SwissTopo: 16, 'SwissTopo Slopes': 15 });
-    // OpenTopoMap: the same tiles as before
-    expect(urls.filter((url) => url.includes('opentopomap'))).toEqual(tileUrlsOf(pointAt(WEISSHORN)));
+    // OpenTopoMap: the same tiles as before, from our cache
+    expect(urls.filter((url) => url.includes('opentopomap'))).toEqual(tileUrlsOf(pointAt(WEISSHORN)).map(tileCacheKey));
     for (const z of [12, 13, 14, 15, 16]) {
       const [x, y] = tileOf(WEISSHORN, z);
       expect(urls).toContain(
@@ -263,9 +265,9 @@ describe('the map layers of an offline document', () => {
 
   it('covers the waypoints of a route without a track, in circles when the whole extent is too many tiles', () => {
     const waypointAt = (xy: number[]) => ({ geometry: { geom: JSON.stringify({ type: 'Point', coordinates: xy }) } });
-    const otm15 = (urls: string[]) => urls.filter((url) => url.includes('opentopomap.org/15/'));
+    const otm15 = (urls: string[]) => urls.filter((url) => url.includes('/opentopomap/15/'));
     const has = (urls: string[], xy: number[]) =>
-      urls.includes(`https://a.tile.opentopomap.org/15/${tileOf(xy, 15).join('/')}.png`);
+      urls.includes(`https://media.camptocamp.org/opentopomap/15/${tileOf(xy, 15).join('/')}.png`);
 
     // its hut 6 km away
     const hut = [WEISSHORN[0] + 6000, WEISSHORN[1] - 3000];

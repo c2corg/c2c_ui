@@ -21,6 +21,7 @@ import {
   type SavedEntry,
   type SavedMode,
 } from '@/pwa/offline-store';
+import { tileCacheKey } from '@/pwa/tile-key';
 
 // The code that downloads the files of the documents saved offline, and checks them (with the layers of the map whose
 // tiles it keeps): loaded by the first download or check, after the first render, not with the start of the app
@@ -162,6 +163,23 @@ export const useOfflineStore = defineStore('offline', () => {
     }
   }
 
+  // The OpenTopoMap tiles of the copies saved before our cache of them (15/12/2026), under the key of the server a: moved
+  // to their key now, once, so the map finds them
+  // ponytail: remove after 2027-06-15, with moveToTileKeys: a copy not opened since keeps its document, not its map
+  async function migrateTileKeys() {
+    const former = savedDocs.value.filter(
+      (entry) => !isDownloading(entry.type, entry.id) && entry.assets?.keys?.some((key) => tileCacheKey(key) !== key)
+    );
+    if (!former.length) {
+      return;
+    }
+    const { moveToTileKeys } = await savedAssets();
+    for (const entry of former) {
+      await idb.setAssetKeys(entry.type, entry.id, await moveToTileKeys([...entry.assets!.keys!]));
+    }
+    await refresh();
+  }
+
   // The files of the offline copies still in the cache: the browser may have cleared them (short of space, data of the
   // site cleared). A copy that lost some says it is incomplete, and can be downloaded again
   async function checkAssets() {
@@ -221,6 +239,7 @@ export const useOfflineStore = defineStore('offline', () => {
     .then(removePersonalData)
     .then(migrateOwners)
     .then(migrateLegacy)
+    .then(migrateTileKeys)
     .then(checkAssets)
     .catch(() => {});
   // after the checks: not in the way of the start of the page

@@ -137,6 +137,10 @@ export const setAssets = (type: string, id: number, assets: SavedEntry['assets']
 export const setMissing = (type: string, id: number, missing: number) =>
   update(docKey(type, id), (entry) => (entry.assets ? { assets: { ...entry.assets, missing } } : {}));
 
+// the keys of its files after they moved (saved-assets.ts moveToTileKeys)
+export const setAssetKeys = (type: string, id: number, keys: string[]) =>
+  update(docKey(type, id), (entry) => (entry.assets ? { assets: { ...entry.assets, keys } } : {}));
+
 export const setOwners = (type: string, id: number, owners: number[]) => update(docKey(type, id), () => ({ owners }));
 
 export const setDeclined = (type: string, id: number, declined: number[]) =>
