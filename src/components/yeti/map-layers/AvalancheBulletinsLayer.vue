@@ -36,10 +36,15 @@
   </div>
 </template>
 <script setup lang="ts">
+import type Feature from 'ol/Feature';
 import type { FeatureLike } from 'ol/Feature';
 import type MapBrowserEvent from 'ol/MapBrowserEvent';
+import type Geometry from 'ol/geom/Geometry';
+import type MultiPolygon from 'ol/geom/MultiPolygon';
+import type Point from 'ol/geom/Point';
+import type Polygon from 'ol/geom/Polygon';
 import type Style from 'ol/style/Style';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
+import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, render, useTemplateRef, watch } from 'vue';
 
 import { useLayer } from './layer';
 
@@ -167,16 +172,84 @@ function ratedStyleFn(feature: FeatureLike): Style | undefined {
   return rating ? ratedStyle(rating.maxRating) : undefined;
 }
 
+// the danger diamond at the heart of each rated region, from this zoom on (as on the former ENSG zones)
+const ICON_MIN_ZOOM = 8;
+const ICON_SIZE = 80;
+const iconStyles = new Map<number, Style>();
+const iconPointKey = 'iconPoint';
+
+// the diamond of IconBra (one source for the popup and the map), as an image
+function iconSrc(level: number): string {
+  const container = document.createElement('div');
+  render(h(IconBra, { level, size: ICON_SIZE }), container);
+  const svg = container.innerHTML;
+  render(null, container);
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+
+/**
+ * A point inside the region (the interior point of its largest polygon), where its diamond is drawn: the centroid may
+ * fall outside a region that is not convex.
+ */
+function iconPoint(geometry: Geometry | undefined): Point | undefined {
+  if (!geometry) {
+    return undefined;
+  }
+  const type = geometry.getType();
+  if (type === 'Polygon') {
+    return (geometry as Polygon).getInteriorPoint();
+  }
+  if (type === 'MultiPolygon') {
+    const polygons = (geometry as MultiPolygon).getPolygons();
+    const largest = polygons.reduce((a, b) => (b.getArea() > a.getArea() ? b : a), polygons[0]);
+    return largest?.getInteriorPoint();
+  }
+  return undefined;
+}
+
+function iconStyle(level?: number): Style {
+  const key = level ?? 0;
+  let style = iconStyles.get(key);
+  if (!style) {
+    style = new ol.style.Style({
+      image: new ol.style.Icon({ src: iconSrc(key), width: ICON_SIZE, height: ICON_SIZE }),
+      // computed once per region (the geometry is not drawn again at every frame)
+      geometry: (feature) => {
+        let point = feature.get(iconPointKey) as Point | undefined;
+        if (!point) {
+          point = iconPoint(feature.getGeometry() as Geometry | undefined);
+          (feature as Feature).set(iconPointKey, point, true);
+        }
+        return point;
+      },
+    });
+    iconStyles.set(key, style);
+  }
+  return style;
+}
+
+// on top of the polygons: one diamond per rated region (none for a region with no current rating)
+function iconStyleFn(feature: FeatureLike): Style | undefined {
+  if (!isDrawable(feature)) {
+    return undefined;
+  }
+  const rating = ratedRow(feature.get('id') as string);
+  return rating ? iconStyle(rating.maxRating) : undefined;
+}
+
 const LAYER_NAME = 'avalancheBulletinsLayer';
 const source = new ol.source.Vector();
 const neutralLayer = new ol.layer.Vector({ source, style: neutralStyleFn, declutter: false });
 const ratedLayer = new ol.layer.Vector({ source, style: ratedStyleFn, declutter: false });
-const layerGroup = new ol.layer.Group({ layers: [neutralLayer, ratedLayer] });
-[layerGroup, neutralLayer, ratedLayer].forEach((olLayer) => olLayer.set('name', LAYER_NAME));
+// minZoom is exclusive: the diamonds show from ICON_MIN_ZOOM
+const iconLayer = new ol.layer.Vector({ source, style: iconStyleFn, declutter: false, minZoom: ICON_MIN_ZOOM - 0.001 });
+const layerGroup = new ol.layer.Group({ layers: [neutralLayer, ratedLayer, iconLayer] });
+[layerGroup, neutralLayer, ratedLayer, iconLayer].forEach((olLayer) => olLayer.set('name', LAYER_NAME));
 
 function refreshStyles() {
   neutralLayer.changed();
   ratedLayer.changed();
+  iconLayer.changed();
 }
 
 // the three requests are independent: one that fails (or finds nothing yet) leaves the layer as it is, without

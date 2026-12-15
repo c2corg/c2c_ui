@@ -1,5 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import Feature from 'ol/Feature';
+import MultiPolygon from 'ol/geom/MultiPolygon';
+import type Point from 'ol/geom/Point';
 import Polygon from 'ol/geom/Polygon';
 import type Style from 'ol/style/Style';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -195,6 +197,83 @@ describe('AvalancheBulletinsLayer', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  describe('the danger diamonds', () => {
+    const iconOf = (iconLayer: { getStyleFunction: () => (f: Feature, r: number) => Style | undefined }, f: Feature) =>
+      iconLayer.getStyleFunction()(f, 1);
+    const pointOf = (style: Style, f: Feature) => (style.getGeometryFunction()(f) as Point).getCoordinates();
+
+    it('puts one diamond, at a point inside the region, on each rated region only', async () => {
+      getLatestRatings.mockResolvedValue([
+        rating('FR-03', { maxRating: 3 }),
+        rating('FR-04', { maxRating: null }),
+        rating('IT-MeteoMont-1', { maxRating: 2 }),
+      ]);
+      const { group, neutral } = await mountLayer();
+      const icons = group.getLayers().getArray()[2];
+      const [rated, noRating, meteoMont] = neutral.getSource().getFeatures();
+
+      // zoomed in only (the former layer drew them from zoom 8)
+      expect(icons.getMinZoom()).toBeLessThan(8);
+      expect(icons.getMinZoom()).toBeGreaterThan(7.9);
+      const style = iconOf(icons, rated)!;
+      expect(style.getImage()).toBeDefined();
+      const [x, y] = pointOf(style, rated);
+      expect(
+        new Polygon([
+          [
+            [0, 0],
+            [1, 0],
+            [1, 1],
+            [0, 0],
+          ],
+        ]).intersectsCoordinate([x, y])
+      ).toBe(true);
+      expect(iconOf(icons, noRating)).toBeUndefined();
+      expect(iconOf(icons, meteoMont)).toBeDefined();
+    });
+
+    it('draws no diamond when the region has no current rating, one per level otherwise', async () => {
+      getLatestRatings.mockResolvedValue([rating('FR-03', { maxRating: 3 }), rating('FR-04', { maxRating: 3 })]);
+      const { group, neutral } = await mountLayer();
+      const icons = group.getLayers().getArray()[2];
+      const [a, b, unrated] = neutral.getSource().getFeatures();
+
+      expect(iconOf(icons, unrated)).toBeUndefined();
+      // the same cached style for the same level
+      expect(iconOf(icons, a)).toBe(iconOf(icons, b));
+    });
+
+    it('uses the interior point of the largest polygon of a multi-polygon region', async () => {
+      const big = [
+        [
+          [10, 10],
+          [20, 10],
+          [20, 20],
+          [10, 20],
+          [10, 10],
+        ],
+      ];
+      const small = [
+        [
+          [0, 0],
+          [1, 0],
+          [1, 1],
+          [0, 0],
+        ],
+      ];
+      const multi = new Feature({ id: 'FR-03', name: 'multi', geometry: new MultiPolygon([[small[0]], [big[0]]]) });
+      getRegionFeatures.mockResolvedValue([multi]);
+      const { group } = await mountLayer();
+      const style = iconOf(group.getLayers().getArray()[2], multi)!;
+      const [x, y] = pointOf(style, multi);
+
+      expect(x).toBeGreaterThan(10);
+      expect(x).toBeLessThan(20);
+      expect(y).toBeGreaterThan(10);
+      expect(y).toBeLessThan(20);
+    });
   });
 
   describe('the popup of a region', () => {
