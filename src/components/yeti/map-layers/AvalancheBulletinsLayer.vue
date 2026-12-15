@@ -6,13 +6,22 @@
       <p v-if="overlayData.country" class="is-size-7 has-text-centered country-name mb-2">{{ overlayData.country }}</p>
 
       <div v-if="overlayData.rating" class="has-text-centered">
-        <icon-bra :size="70" :level="overlayData.rating.level ?? 0" />
+        <!-- the level is drawn as a path, not text: named for assistive technology -->
+        <icon-bra
+          :size="70"
+          :level="overlayData.rating.level"
+          role="img"
+          :aria-label="$gettext('Danger level %{level}', { level: overlayData.rating.level })"
+        />
+        <p v-if="overlayData.rating.validEnd" class="is-size-7">
+          <strong v-translate>Validity date:</strong> {{ formatDate(overlayData.rating.validEnd) }}
+        </p>
         <p v-if="overlayData.rating.groupId" class="is-size-7 has-text-grey" v-translate>
           Shares this bulletin with neighbouring regions
         </p>
         <ul v-if="overlayData.rating.problems.length" class="problems is-flex is-justify-content-center mt-1 mb-2">
           <li v-for="problem of overlayData.rating.problems" :key="problem">
-            <problem-icon :type="problem" :size="28" :title="problemLabel($gettext, problem)" />
+            <problem-icon :type="problem" :size="36" :title="problemLabel($gettext, problem)" />
           </li>
         </ul>
       </div>
@@ -36,7 +45,7 @@ import { useLayer } from './layer';
 
 import IconBra from '@/components/generics/icons/IconBra.vue';
 import ProblemIcon from '@/components/generics/icons/ProblemIcon.vue';
-import { dangerNumber, problemLabel } from '@/components/yeti/avalanche-bulletin';
+import { problemLabel } from '@/components/yeti/avalanche-bulletin';
 import { useYetixStore } from '@/components/yeti/yetix';
 import yetixEvents from '@/components/yeti/yetix-events';
 import avalancheBulletins, { type RegionRating } from '@/js/apis/avalanche-bulletin-service';
@@ -56,12 +65,12 @@ type Overlay = {
   regionId: string;
   name: string | null;
   country: string | null;
-  rating: { level?: number; groupId?: string; problems: string[] } | null;
+  rating: { level: number; groupId?: string; problems: string[]; validEnd?: string } | null;
 };
 
 const emit = defineEmits(['layer']);
 
-const { $gettext, $language } = useGlobalProperties();
+const { $dateUtils, $gettext, $language } = useGlobalProperties();
 const { map } = useLayer();
 
 const overlayElement = useTemplateRef<HTMLElement>('overlayElement');
@@ -74,8 +83,8 @@ const overlay = new ol.Overlay({
 
 const showAvalancheBulletins = computed(() => Yetix.showAvalancheBulletins as boolean);
 
-// loaded once, the first time the layer is shown: plain variables (not reactive refs), read by the OpenLayers style
-// functions below, which must stay out of Vue's reactivity (see layer.ts)
+// what the layer shows, each part loaded (and retried) on its own whenever the layer is shown: plain variables (not
+// reactive refs), read by the OpenLayers style functions below, which must stay out of Vue's reactivity (see layer.ts)
 let ratingsById = new Map<string, RegionRating>();
 // the region ids covered by a service (any coverage), for the MeteoMont rule; null while /services is not known yet,
 // or the endpoint is missing: a current rating is enough proof of coverage either way, so this only matters for a
@@ -93,8 +102,27 @@ function countryLabel(code: string | null | undefined): string | null {
   }
 }
 
+// a rating is current until the end of the bulletin it comes from: the layer may stay open past it
+function isCurrent(rating: RegionRating): boolean {
+  return !rating.validEnd || Date.parse(rating.validEnd) > Date.now();
+}
+
+// a current row of the ratings: the region has a bulletin, whatever its danger (a row with no `maxRating` is a region
+// the service covers with no distinct rating: covered, but not coloured)
+function currentRow(id: string): RegionRating | undefined {
+  const row = ratingsById.get(id);
+  return row && isCurrent(row) ? row : undefined;
+}
+
+type RatedRow = RegionRating & { maxRating: number };
+// a current row with a danger: what the rated style and the popup show
+function ratedRow(id: string): RatedRow | undefined {
+  const row = currentRow(id);
+  return typeof row?.maxRating === 'number' ? (row as RatedRow) : undefined;
+}
+
 function isHidden(id: string): boolean {
-  return id.startsWith(HIDDEN_PREFIX) && !ratingsById.has(id) && !coveredIds?.has(id);
+  return id.startsWith(HIDDEN_PREFIX) && !currentRow(id) && !coveredIds?.has(id);
 }
 
 // not a hidden MeteoMont overlay: a feature neither style below draws. The c2c API already filters the regions it
@@ -124,7 +152,7 @@ function ratedStyle(level?: number): Style {
 
 // drawn first (below): the regions with no current rating (not harvested, or genuinely nothing to report)
 function neutralStyleFn(feature: FeatureLike): Style | undefined {
-  if (!isDrawable(feature) || ratingsById.has(feature.get('id') as string)) {
+  if (!isDrawable(feature) || ratedRow(feature.get('id') as string)) {
     return undefined;
   }
   return neutralStyle;
@@ -135,8 +163,8 @@ function ratedStyleFn(feature: FeatureLike): Style | undefined {
   if (!isDrawable(feature)) {
     return undefined;
   }
-  const rating = ratingsById.get(feature.get('id') as string);
-  return rating ? ratedStyle(dangerNumber(rating.maxRating)) : undefined;
+  const rating = ratedRow(feature.get('id') as string);
+  return rating ? ratedStyle(rating.maxRating) : undefined;
 }
 
 const LAYER_NAME = 'avalancheBulletinsLayer';
@@ -151,24 +179,87 @@ function refreshStyles() {
   ratedLayer.changed();
 }
 
-let loaded = false;
-function load() {
-  if (loaded) {
+// the three requests are independent: one that fails (or finds nothing yet) leaves the layer as it is, without
+// the others, and is made again the next time the layer is shown (or a region clicked)
+let regionsLoaded = false;
+let regionsLoading = false;
+function loadRegions() {
+  if (regionsLoaded || regionsLoading) {
     return;
   }
-  loaded = true;
-  Promise.all([
-    getRegionFeatures(),
-    avalancheBulletins.getLatestRatings().catch(() => []),
-    avalancheBulletins.getServices().catch(() => []),
-  ]).then(([features, ratings, services]) => {
-    source.addFeatures(features);
-    ratingsById = new Map(ratings.map((rating) => [rating.regionId, rating]));
-    coveredIds = new Set(
-      services.filter((service) => service.coverage !== 'none').flatMap((service) => service.regions)
-    );
-    refreshStyles();
-  });
+  regionsLoading = true;
+  getRegionFeatures()
+    .then((features) => {
+      // none: the endpoint is not deployed yet
+      if (features.length) {
+        source.addFeatures(features);
+        regionsLoaded = true;
+        refreshStyles();
+      }
+    })
+    .catch(() => undefined)
+    .finally(() => {
+      regionsLoading = false;
+    });
+}
+
+// the ratings change with every bulletin (and end with it): fetched again once old, or when one of them is over
+const RATINGS_MAX_AGE = 15 * 60 * 1000;
+let ratingsLoadedAt = 0;
+let ratingsExpireAt = Infinity;
+let ratingsLoading = false;
+function loadRatings() {
+  const now = Date.now();
+  if (ratingsLoading || (ratingsLoadedAt && now - ratingsLoadedAt < RATINGS_MAX_AGE && now < ratingsExpireAt)) {
+    return;
+  }
+  ratingsLoading = true;
+  avalancheBulletins
+    .getLatestRatings()
+    .then((ratings) => {
+      ratingsById = new Map(ratings.map((rating) => [rating.regionId, rating]));
+      ratingsLoadedAt = Date.now();
+      // the first to end of those still current (one already over, if the API kept it, is not worth asking again for)
+      ratingsExpireAt = Math.min(
+        Infinity,
+        ...ratings.filter(isCurrent).map((rating) => Date.parse(rating.validEnd ?? '') || Infinity)
+      );
+      refreshStyles();
+    })
+    .catch(() => undefined)
+    .finally(() => {
+      ratingsLoading = false;
+    });
+}
+
+let servicesLoading = false;
+function loadServices() {
+  if (coveredIds || servicesLoading) {
+    return;
+  }
+  servicesLoading = true;
+  avalancheBulletins
+    .getServices()
+    .then((services) => {
+      coveredIds = new Set(
+        services.filter((service) => service.coverage !== 'none').flatMap((service) => service.regions)
+      );
+      refreshStyles();
+    })
+    .catch(() => undefined)
+    .finally(() => {
+      servicesLoading = false;
+    });
+}
+
+function load() {
+  loadRegions();
+  loadRatings();
+  loadServices();
+}
+
+function formatDate(date: string) {
+  return $dateUtils.toLocalizedString(new Date(date), 'DD/MM/YYYY HH:mm');
 }
 
 const layerSelector = computed(() => ({
@@ -191,13 +282,20 @@ function onMapClick(evt: MapBrowserEvent<PointerEvent>, feature: FeatureLike) {
   if (!regionId) {
     return;
   }
-  const rating = ratingsById.get(regionId);
+  // a long session: the ratings may be over by now, asked again for the next click
+  loadRatings();
+  const rating = ratedRow(regionId);
   overlayData.value = {
     regionId,
     name: (feature.get('name') as string | undefined) ?? null,
     country: countryLabel(feature.get('country') as string | null | undefined),
     rating: rating
-      ? { level: dangerNumber(rating.maxRating), groupId: rating.groupId, problems: rating.problems ?? [] }
+      ? {
+          level: rating.maxRating,
+          groupId: rating.groupId ?? undefined,
+          problems: rating.problems ?? [],
+          validEnd: rating.validEnd ?? undefined,
+        }
       : null,
   };
   nextTick(() => overlay.setPosition(evt.coordinate));

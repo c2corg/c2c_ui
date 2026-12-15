@@ -94,19 +94,20 @@ export type AvalancheBulletin = {
 
 export type AvalancheBulletins = { bulletins: AvalancheBulletin[] };
 
-// one row per EAWS micro-region, for a day: the summary the map layer colours regions with (no bulletin text), null
-// fields meaning no rating. groupId: regions sharing the exact same bulletin (a hover/stroke hint, never a merge)
+// one row per EAWS micro-region, for a day: the summary the map layer colours regions with (no bulletin text). The
+// ratings are numbers, 1 (low) to 5 (very high), unlike the CAAML `mainValue` of a bulletin; null: no rating (a region
+// with no distinct one). groupId: regions sharing the exact same bulletin (a hover/stroke hint, never a merge)
 export type RegionRating = {
   regionId: string;
   mainDate: string;
-  maxRating?: DangerRatingValue;
-  ratingLow?: DangerRatingValue;
-  ratingHigh?: DangerRatingValue;
-  elevationBound?: string;
+  maxRating?: number | null;
+  ratingLow?: number | null;
+  ratingHigh?: number | null;
+  elevationBound?: string | null;
   problems?: string[];
   aspects?: string[];
-  validEnd?: string;
-  groupId?: string;
+  validEnd?: string | null;
+  groupId?: string | null;
 };
 export type RegionRatings = { regions: RegionRating[] };
 
@@ -203,13 +204,21 @@ class AvalancheBulletinService {
 
   /**
    * The EAWS micro-regions valid today, simplified, as GeoJSON (WGS84): drawn by the map layer, and tested against a
-   * document's geometry by bulletin-regions.ts. Fetched for the whole of Europe rather than bbox-per-move: the
-   * simplified set is small (~630 regions, ~200 kB gzip), so one request (cached by `avalanche-regions.ts`, one ETag)
-   * is simpler and cheaper than refetching while panning.
+   * document's geometry by bulletin-regions.ts. None when the endpoint is not deployed (404). Fetched for the whole of
+   * Europe rather than bbox-per-move: the simplified set is small (~500 regions), so one request (cached by
+   * `avalanche-regions.ts`, one ETag) is simpler and cheaper than refetching while panning.
    */
   getRegions(lang?: string, signal?: AbortSignal) {
     const params = { simplified: 1, ...(lang && API_LANGS.includes(lang) ? { lang } : {}) };
-    return this.http.get<AvalancheRegions>('/avalanche-regions', { params, signal }).then((response) => response.data);
+    return this.http
+      .get<AvalancheRegions>('/avalanche-regions', { params, signal })
+      .then((response) => response.data)
+      .catch((error: unknown) => {
+        if (isHttpError(error) && error.response?.status === 404) {
+          return { type: 'FeatureCollection', features: [] } as AvalancheRegions;
+        }
+        throw error;
+      });
   }
 }
 

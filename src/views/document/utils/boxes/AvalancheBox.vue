@@ -114,7 +114,7 @@ import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, useId,
 
 import IconBra from '@/components/generics/icons/IconBra.vue';
 import ModalCard from '@/components/generics/modals/ModalCard.vue';
-import { dangerAtElevation, dangerNumber } from '@/components/yeti/avalanche-bulletin';
+import { dangerAtElevation } from '@/components/yeti/avalanche-bulletin';
 import type { DocumentGeometry, Region } from '@/components/yeti/bulletin-regions';
 import type { SelectedBulletin } from '@/components/yeti/yetix-types';
 import avalancheBulletins from '@/js/apis/avalanche-bulletin-service';
@@ -148,12 +148,13 @@ const elevationTitle = computed(() =>
     : $gettext('Danger at the highest point of the route')
 );
 const regionBulletin = (region: Region) => region.bulletins?.[0];
+// the name the bulletin gives, else the one of the region itself (the map's), the id when neither has one
 const regionLabel = (region: Region) =>
-  regionBulletin(region)?.regions.find((r) => r.regionID === region.regionId)?.name ?? region.regionId;
+  regionBulletin(region)?.regions.find((r) => r.regionID === region.regionId)?.name ?? region.name ?? region.regionId;
 const dangerOf = (region: Region) => {
   const bulletin = regionBulletin(region);
   // the summary of the region is the one of today: not for the day of an outing
-  const summary = isOuting.value ? undefined : dangerNumber(region.rating?.maxRating);
+  const summary = isOuting.value ? undefined : (region.rating?.maxRating ?? undefined);
   return (bulletin && dangerAtElevation(bulletin.dangerRatings, elevation.value)) ?? summary ?? 0;
 };
 // the most dangerous first

@@ -13,7 +13,8 @@ export function problemLabel($gettext: (text: string) => string, type: string): 
     no_distinct_avalanche_problem: $gettext('No distinct avalanche problem'),
     favourable_situation: $gettext('Favourable situation'),
   };
-  return labels[type] ?? type;
+  // an own key only: a type such as "constructor" must not find Object's members
+  return Object.hasOwn(labels, type) ? labels[type] : type;
 }
 
 const DANGER_NUMBERS: Partial<Record<DangerRatingValue, number>> = {

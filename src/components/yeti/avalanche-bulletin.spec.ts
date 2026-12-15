@@ -10,6 +10,12 @@ describe('problemLabel', () => {
     expect(problemLabel($gettext, 'persistent_weak_layers')).toBe('Persistent weak layers');
     expect(problemLabel($gettext, 'some_unknown_problem')).toBe('some_unknown_problem');
   });
+
+  it('does not take the members of Object for problem types', () => {
+    expect(problemLabel($gettext, 'constructor')).toBe('constructor');
+    expect(problemLabel($gettext, 'toString')).toBe('toString');
+    expect(problemLabel($gettext, '__proto__')).toBe('__proto__');
+  });
 });
 
 describe('toDangerLevel', () => {

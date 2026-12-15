@@ -10,6 +10,8 @@ import { findAvalancheRegions } from '@/js/apis/avalanche-regions';
 // null while fetched
 export type Region = {
   regionId: string;
+  // the name the regions of the API give, for the label while there is no bulletin (or it does not name the region)
+  name?: string;
   rating: RegionRating | null;
   bulletins?: AvalancheBulletin[] | null;
   failed: boolean;
@@ -36,7 +38,7 @@ export async function findBulletinRegions(geometries: DocumentGeometry[]): Promi
   // turf needs WGS 84 (lon/lat) to buffer a small catchment around the geometry (a point or a line right on a
   // boundary must still match its region), the same projection the c2c API's regions are in: no need to reproject
   // back to EPSG:3857 for findAvalancheRegions
-  const regionIds = new Set<string>();
+  const regionNames = new Map<string, string | undefined>();
   for (const geometry of usable) {
     const geom3857 = GeoJSON.readGeometry(JSON.parse((geometry!.geom_detail ?? geometry!.geom)!), {
       dataProjection: 'EPSG:3857',
@@ -50,18 +52,19 @@ export async function findBulletinRegions(geometries: DocumentGeometry[]): Promi
       geometry!.geom_detail ? 1 : 2,
       { units: 'kilometers' }
     ) as GeoJsonFeature<Polygon | MultiPolygon>;
-    for (const regionId of await findAvalancheRegions(buffered.geometry)) {
-      regionIds.add(regionId);
+    for (const { id, name } of await findAvalancheRegions(buffered.geometry)) {
+      regionNames.set(id, name);
     }
   }
-  if (!regionIds.size) {
+  if (!regionNames.size) {
     return [];
   }
 
   const ratings = await avalancheBulletins.getLatestRatings().catch(() => [] as RegionRating[]);
   const ratingById = new Map(ratings.map((rating) => [rating.regionId, rating]));
-  return [...regionIds].map((regionId) => ({
+  return [...regionNames].map(([regionId, name]) => ({
     regionId,
+    name,
     rating: ratingById.get(regionId) ?? null,
     failed: false,
   }));

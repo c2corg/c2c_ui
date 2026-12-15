@@ -24,7 +24,12 @@ function fetchRegions(lang: string): Promise<RegionFeature[]> {
   if (!promise) {
     promise = avalancheBulletins
       .getRegions(lang)
-      .then((collection) => collection.features)
+      .then((collection) => {
+        if (!collection.features.length) {
+          regionsByLang.delete(lang); // none yet (endpoint not deployed): ask again next time
+        }
+        return collection.features;
+      })
       .catch((error: unknown) => {
         regionsByLang.delete(lang); // a transient failure must not strand every caller forever
         throw error;
@@ -47,15 +52,15 @@ export async function getRegionFeatures(lang = useLanguageStore().current): Prom
 }
 
 /**
- * The ids of the regions intersecting a geometry (WGS84 GeoJSON, e.g. a route's buffered catchment): the EAWS
- * micro-regions of a document (bulletin-regions.ts).
+ * The regions intersecting a geometry (WGS84 GeoJSON, e.g. a route's buffered catchment): the EAWS micro-regions of a
+ * document (bulletin-regions.ts), with the name the API gives them (what a region with no bulletin yet is called by).
  */
 export async function findAvalancheRegions(
   geometry: GeoJsonGeometry,
   lang = useLanguageStore().current
-): Promise<string[]> {
+): Promise<{ id: string; name?: string }[]> {
   const features = await fetchRegions(lang);
   return features
     .filter((feature) => turfBooleanIntersects(feature.geometry, geometry))
-    .map((feature) => feature.properties.id);
+    .map((feature) => ({ id: feature.properties.id, name: feature.properties.name }));
 }

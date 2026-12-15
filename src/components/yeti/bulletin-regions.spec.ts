@@ -14,7 +14,7 @@ const chamonix = { geom: JSON.stringify({ type: 'Point', coordinates: [765000, 5
 const belledonne = { geom: JSON.stringify({ type: 'Point', coordinates: [673000, 5670000] }) };
 const nowhere = { geom: JSON.stringify({ type: 'Point', coordinates: [0, 0] }) };
 
-const rating = (regionId: string): RegionRating => ({ regionId, mainDate: '2026-01-01', maxRating: 'considerable' });
+const rating = (regionId: string): RegionRating => ({ regionId, mainDate: '2026-01-01', maxRating: 3 });
 
 describe('findBulletinRegions', () => {
   beforeEach(() => {
@@ -24,13 +24,16 @@ describe('findBulletinRegions', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it('maps a geometry to the EAWS regions it crosses, with their rating', async () => {
-    findAvalancheRegions.mockResolvedValueOnce(['FR-03']);
+    findAvalancheRegions.mockResolvedValueOnce([{ id: 'FR-03', name: 'Mont-Blanc' }]);
     const regions = await findBulletinRegions([chamonix]);
-    expect(regions).toEqual([{ regionId: 'FR-03', rating: rating('FR-03'), failed: false }]);
+    // with the name the API gives the region
+    expect(regions).toEqual([{ regionId: 'FR-03', name: 'Mont-Blanc', rating: rating('FR-03'), failed: false }]);
   });
 
   it('gives the union of the regions of several geometries, without duplicates', async () => {
-    findAvalancheRegions.mockResolvedValueOnce(['FR-03']).mockResolvedValueOnce(['FR-03', 'FR-08']);
+    findAvalancheRegions
+      .mockResolvedValueOnce([{ id: 'FR-03' }])
+      .mockResolvedValueOnce([{ id: 'FR-03' }, { id: 'FR-08' }]);
     const regions = await findBulletinRegions([chamonix, belledonne, null]);
     expect(regions.map((region) => region.regionId).sort()).toEqual(['FR-03', 'FR-08']);
   });
@@ -46,9 +49,9 @@ describe('findBulletinRegions', () => {
   });
 
   it('gives a null rating for a region with no current one', async () => {
-    findAvalancheRegions.mockResolvedValueOnce(['FR-03']);
+    findAvalancheRegions.mockResolvedValueOnce([{ id: 'FR-03' }]);
     vi.spyOn(avalancheBulletins, 'getLatestRatings').mockResolvedValue([]);
     const regions = await findBulletinRegions([chamonix]);
-    expect(regions).toEqual([{ regionId: 'FR-03', rating: null, failed: false }]);
+    expect(regions).toEqual([{ regionId: 'FR-03', name: undefined, rating: null, failed: false }]);
   });
 });

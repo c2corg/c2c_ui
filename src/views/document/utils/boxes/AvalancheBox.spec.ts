@@ -14,11 +14,12 @@ const route = {
   geometry: { geom: JSON.stringify({ type: 'Point', coordinates: [765000, 5767000] }) },
 };
 // what findBulletinRegions gives: the EAWS region of the route, and its rating of today (danger 4)
-const region = {
+const makeRegion = () => ({
   regionId: 'FR-03',
-  rating: { regionId: 'FR-03', mainDate: '2026-01-01', maxRating: 'high' },
+  name: 'Mont-Blanc (regions)',
+  rating: { regionId: 'FR-03', mainDate: '2026-01-01', maxRating: 4 },
   failed: false,
-};
+});
 // 2 below 2400 m, 3 above
 const bulletin = {
   bulletinID: 'b1',
@@ -72,7 +73,8 @@ let getOfDay: ReturnType<typeof vi.fn>;
 
 describe('AvalancheBox', () => {
   beforeEach(() => {
-    findBulletinRegions.mockResolvedValue([region]);
+    // a new object each time: the box writes the bulletins and the failure onto its regions
+    findBulletinRegions.mockImplementation(async () => [makeRegion()]);
     getLatest = vi.spyOn(avalancheBulletins, 'getLatestBulletins').mockResolvedValue([bulletin] as never) as never;
     getOfDay = vi.spyOn(avalancheBulletins, 'getBulletinsOfDay').mockResolvedValue([bulletin] as never) as never;
   });
@@ -94,6 +96,29 @@ describe('AvalancheBox', () => {
     const signal = getLatest.mock.calls[0][2] as AbortSignal;
     wrapper.unmount();
     expect(signal.aborted).toBe(true);
+  });
+
+  it('names a region by the bulletin, else by the regions of the API, else by its id', async () => {
+    // no bulletin yet (being fetched): the name of the regions of the API
+    getLatest.mockReturnValue(new Promise(() => {}));
+    const pending = await mountBox();
+    expect(pending.find('.avalanche-box').text()).toContain('Mont-Blanc (regions)');
+    pending.unmount();
+
+    // the bulletin names it
+    getLatest.mockClear();
+    getLatest.mockResolvedValue([bulletin] as never);
+    const bulletinNamed = await mountBox();
+    expect(bulletinNamed.find('.avalanche-box').text()).toContain('Mont-Blanc');
+    expect(bulletinNamed.find('.avalanche-box').text()).not.toContain('(regions)');
+    bulletinNamed.unmount();
+
+    // neither has a name
+    findBulletinRegions.mockImplementation(async () => [{ ...makeRegion(), name: undefined }]);
+    getLatest.mockClear();
+    getLatest.mockReturnValue(new Promise(() => {}));
+    const unnamed = await mountBox();
+    expect(unnamed.find('.avalanche-box').text()).toContain('FR-03');
   });
 
   it('unfolds on a long hover, not a short one; a click pins it', async () => {
@@ -204,6 +229,8 @@ describe('AvalancheBox', () => {
     it('takes the elevation of its route without one, and its regions from the routes without geometry', async () => {
       const wrapper = await mountOuting({ ...outing, elevation_max: null, geometry: null });
       expect(wrapper.find('.icon-bra-level').text()).toBe('3');
+      // looked up with the geometry of the route, not none
+      expect(findBulletinRegions).toHaveBeenCalledWith([route.geometry]);
     });
 
     it('gives the bulletin of its day, even today: neither flagged expired, nor the latest PDF or YETI', async () => {
