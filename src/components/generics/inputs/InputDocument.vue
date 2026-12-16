@@ -25,10 +25,10 @@
             :class="{ 'is-danger': hasError, 'is-small': isSmall }"
             type="text"
             :placeholder="placeholder || $gettext('Search ...')"
-            @input="onFocus"
+            :value="searchText"
+            @input="onTextInput"
             @focus="onFocus"
             @keydown.down="focusFirstOption"
-            v-model="searchText"
           />
           <span class="icon is-left">
             <fa-icon icon="search" />
@@ -347,6 +347,18 @@ function closeDropdown() {
   showSuggestions.value = false;
 }
 
+// the search typed last: the answer of an older one, coming after it, is dropped
+let lastSearch = 0;
+
+// not v-model: v-model waits for the end of a composition, and a phone keyboard composes the word being typed
+// until a space or Enter, so the search would only start then
+function onTextInput(event: Event) {
+  searchText.value = (event.target as HTMLInputElement).value;
+  // the pending answers are of an older text, even before the debounced search of this one starts
+  lastSearch++;
+  onFocus();
+}
+
 function onFocus() {
   openSheet();
   if (props.loadSuggestions) {
@@ -375,6 +387,7 @@ function onWindowClick(event: MouseEvent) {
 }
 
 function loadOptions() {
+  const search = ++lastSearch;
   promise.value = c2c
     .search({
       q: searchText.value,
@@ -384,6 +397,9 @@ function loadOptions() {
       pl: $language.current,
     })
     .then((response) => {
+      if (search !== lastSearch) {
+        return;
+      }
       response.data.profiles = response.data.users;
       emit('load-options', response.data);
     });
