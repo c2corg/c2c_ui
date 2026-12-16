@@ -274,11 +274,11 @@ ul{margin:.4rem 0;padding-left:1.2rem}
 <tr><td>filter control / <code>force-filter</code></td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="y">both</td><td class="y">control</td><td class="y">control</td><td class="n">–</td><td class="n">–</td><td class="y">force</td><td class="n">–</td></tr>
 <tr><td><code>highlighted-document</code> / <code>@highlight-document</code></td><td class="n">–</td><td class="y">event</td><td class="n">–</td><td class="y">both</td><td class="y">both</td><td class="y">both</td><td class="n">–</td><td class="n">–</td><td class="y">both</td><td class="n">–</td></tr>
 <tr><td><code>edit</code> (+ <code>edit-closable</code>)</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="y">✓ + Done</td><td class="y">✓</td></tr>
-<tr><td>Single-caller props and APIs</td><td>pin button, <code>pinned-side</code>, panorama, full-screen id</td><td>stop API: <code>highlightStop</code>, <code>goAndZoomOnStop</code>, <code>resetStopStyles</code></td><td><code>recenterOnDocuments</code>, <code>@waypoint-clicked</code></td><td><code>filter-control-target</code></td><td><code>open-in-new-tab</code></td><td><code>source-dots</code></td><td></td><td><code>old/new-document</code></td><td><code>user-tracks</code>, <code>monochrome-markers</code>, many events</td><td><code>initial-extent</code>, <code>@move</code></td></tr>
+<tr><td>Props and APIs of some callers</td><td>pin button, <code>pinned-side</code>, panorama, full-screen id</td><td>stop API: <code>highlightStop</code>, <code>goAndZoomOnStop</code>, <code>resetStopStyles</code></td><td><code>recenterOnDocuments</code>, <code>@waypoint-clicked</code>, <code>full-screen-element-id</code></td><td><code>filter-control-target</code></td><td><code>open-in-new-tab</code></td><td><code>source-dots</code>, <code>initial-extent</code>, <code>@move</code></td><td></td><td><code>old/new-document</code></td><td><code>user-tracks</code>, <code>monochrome-markers</code>, many events</td><td><code>initial-extent</code>, <code>@move</code></td></tr>
 </table></div>
 
 <h2 id="mapbox">MapBox: the document-page map</h2>
-<p>Used on route, outing, waypoint, area, image, xreport, book and profile pages. It is the richest <code>&lt;map-view&gt;</code> caller after <code>/map</code>, and the only one that keeps the user's layer choice on the device (<code>remember-settings</code>).</p>
+<p>Used on route, outing, waypoint, area, image, xreport, book and profile pages. It is the richest <code>&lt;map-view&gt;</code> caller after <code>/map</code>, and one of the two callers, with the outing statistics, that keep the user's layer choice on the device (<code>remember-settings</code>).</p>
 <div class="tbl"><table>
 <tr><th>Responsibility</th><th>In MapBox.vue (326 lines)</th><th>In C2cMap</th></tr>
 <tr><td>Pinning the map</td><td>Pin cycle: off → side 1 → side 2 → full window (no side 2 on phones). Pads the <code>&lt;body&gt;</code>, handles Esc and resize, restores <code>?pin=</code> at start.</td><td>Shows the pin button (<code>show-pin-to-top-button</code>), emits <code>pin-to-top-clicked</code>, writes <code>pin</code> into the URL from <code>pinned-side</code>.</td></tr>
@@ -344,7 +344,7 @@ ul{margin:.4rem 0;padding-left:1.2rem}
 <div class="tbl"><table>
 <tr><th></th><th>MapInputRow (edition form)</th><th>WaypointsMapView (/map)</th></tr>
 <tr><td>Component</td><td>imports <code>C2cMap</code> directly</td><td>global <code>&lt;map-view&gt;</code> (async)</td></tr>
-<tr><td>What is edited</td><td>the document's own point, lines or area, from <code>editableParts()</code></td><td>a GPS-file track or a new drawn one: lines only</td></tr>
+<tr><td>What is edited</td><td>the document's own point, lines or area, from <code>editableParts()</code></td><td>a GPS-file track or a new drawn one: lines only (a waypoint form can get a point alone from a GPS file)</td></tr>
 <tr><td>Where it is stored</td><td><code>document.geometry</code>, saved with the form</td><td>the <code>gps-files</code> store in the browser; a drawn track becomes a file once it has a line</td></tr>
 <tr><td>Start / end</td><td>always editing, no Done</td><td>on demand from the panel; Done, or hiding or deleting the track</td></tr>
 <tr><td>Dropped files</td><td>replace the document's track (one undoable step)</td><td>added to the store; nothing replaced</td></tr>
@@ -376,7 +376,7 @@ ul{margin:.4rem 0;padding-left:1.2rem}
 <ul>
 <li><b>Two-way geometry sync</b>: <code>editGeometry</code> → <code>edit</code> prop; the <code>edit</code> event → <code>writeGeometry</code> → <code>document.geometry</code>. A <code>written</code> guard stops it re-reading its own write.</li>
 <li><b>History key</b>: <code>documentKey()</code> gives each document, unsaved ones included, its own undo history.</li>
-<li><b>GPS import</b>: upload button, tracker modal and drop all go to <code>setGeometry()</code>, which emits <code>track</code> with times and activity.</li>
+<li><b>GPS import</b>: upload button, tracker modal and drop all go to <code>setGeometry()</code>, which emits <code>track</code> with times and activity, except for a waypoint file that only sets the point.</li>
 <li><b>Correct elevation</b>: samples the terrain model, as an undoable step, then emits <code>elevation</code> and marks the DEM in the document history.</li>
 <li><b>Lon/lat fields</b>, the <b>tracker invite</b>, the FormSection registration, and the exposed <code>fitMapToDocuments</code>, <code>setGeometry</code> and <code>openGPSModal</code>.</li>
 </ul>
