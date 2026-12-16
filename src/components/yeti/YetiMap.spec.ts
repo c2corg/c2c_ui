@@ -67,6 +67,20 @@ describe('YetiMap', () => {
     expect(wrapper.findComponent(C2cMap).props('overlayScope')).toBe('yeti');
     wrapper.unmount();
   });
+  it('takes the legend into fullscreen with the map', async () => {
+    const { wrapper } = await mountYeti();
+    const container = wrapper.get<HTMLElement>('.yeti-map').element;
+    const map = wrapper.getComponent(C2cMap).element as HTMLElement;
+    const requestFullscreen = vi.fn(() => Promise.resolve());
+    container.requestFullscreen = map.requestFullscreen = requestFullscreen;
+
+    await wrapper.get('.ol-full-screen button').trigger('click');
+
+    expect(requestFullscreen).toHaveBeenCalledOnce();
+    expect(requestFullscreen.mock.contexts[0]).toBe(container);
+    expect(container.contains(wrapper.get('.legend').element)).toBe(true);
+    wrapper.unmount();
+  });
   it('starts on the default view, then on the one of the last visit, in the zoom of OpenLayers', async () => {
     const first = await mountYeti();
     expect(first.map.cameras.at(-1)).toMatchObject({ center: [6.25, 45.15], zoom: 5 });

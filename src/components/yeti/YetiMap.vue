@@ -1,6 +1,6 @@
 <template>
   <div class="column map-container">
-    <div class="yeti-map" @dragover.prevent @drop.prevent="onDrop">
+    <div :id="fullscreenId" class="yeti-map" @dragover.prevent @drop.prevent="onDrop">
       <!-- the shared map: its layer panel is the one of the Layers tab (YetiView), the 3D view, the place search and the
            geolocation are its own. What Yeti draws on it: the overlays, added when it is loaded (#5648) -->
       <c2c-map
@@ -12,6 +12,7 @@
         overlay-scope="yeti"
         sync-view
         :settings-key="YETI_SETTINGS_KEY"
+        :full-screen-element-id="fullscreenId"
         :layer-sections="['overlays', 'owner', 'slopes', 'basemaps']"
         :layer-panel-target="`#${YETI_LAYER_PANEL_ID}`"
         :extra-attributions="credits"
@@ -32,7 +33,7 @@
 
 <script setup lang="ts">
 import type { Map as MapLibreMap } from 'maplibre-gl';
-import { computed, onBeforeUnmount, ref, shallowRef, toRaw, useTemplateRef, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, shallowRef, toRaw, useId, useTemplateRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import C2cMap, { type MapEdit } from '@/components/map/C2cMap.vue';
@@ -72,6 +73,7 @@ const yetiZoom = (zoom: number) => Math.round((zoom + TILE_SIZE_ZOOM_OFFSET) * 1
 migrateStoredLayers();
 
 const mapElement = useTemplateRef<InstanceType<typeof C2cMap>>('map');
+const fullscreenId = useId();
 
 // the view of the last visit, unless the link says where to look (?bbox, which the map shows itself)
 const { $documentUtils, $gettext, $language } = useGlobalProperties();
