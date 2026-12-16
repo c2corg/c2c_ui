@@ -42,6 +42,12 @@ export const test = base.extend<{ loggedIn: boolean; gdprChosen: boolean }, { da
   page: async ({ page, context, baseURL, data, loggedIn, gdprChosen }, use) => {
     const origin = new URL(baseURL!).origin;
 
+    // a browser of a person to the UI, which shows no base layer to automated ones (src/js/automated-browser.ts)
+    await context.addInitScript(() => {
+      const userAgent = navigator.userAgent.replace('HeadlessChrome', 'Chrome');
+      Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false });
+      Object.defineProperty(Navigator.prototype, 'userAgent', { get: () => userAgent });
+    });
     await context.route(BLOCKED, (route) => route.abort());
     await context.route(/\/session\/sso\?/, (route) =>
       route.fulfill({
