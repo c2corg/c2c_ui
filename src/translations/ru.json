@@ -520,7 +520,6 @@
     "Map filter off": "Выключить фильтр карты",
     "Map filter on": "Включить фильтр карты",
     "Map, guidebook, known route, planning for a plan B, (re) evaluation of route during trip?": "Карты, гайдбуки, известные маршруты, варианты плана \"Б\", (пере)оценка маршрута во время движения.",
-    "Massifs could not be loaded": "Массив не может быть загружен",
     "Merge %{n} copy into #%{id}": [
       "Объединить %{n} копию с #%{id}",
       "Объединить %{n} копии с #%{id}",
@@ -675,7 +674,6 @@
     "Show on the map": "Показать на карте",
     "Skitouring gear": "снаряжение для скитуринга",
     "Small group = 2 to 4 people": "Небольшая группа - от 2 до 4 человек",
-    "Snow cover from %{north} m (north), %{south} m (south)": "Снежный покров от %{north} м (север), %{south} м (юг)",
     "Speed": {
       "$$noContext": "Скорость",
       "Map controls": "Скорость"

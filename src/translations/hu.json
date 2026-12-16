@@ -540,7 +540,6 @@
     "Map filter off": "Térkép szűrő kikapcsolva",
     "Map filter on": "Térkép szűrő bekapcsolva",
     "Map, guidebook, known route, planning for a plan B, (re) evaluation of route during trip?": "Térkép, utikalauz, ismert út, B terv, az útvonal újraértékelése menet közben?",
-    "Massifs could not be loaded": "Hegységeket nem sikerült betölteni",
     "Merge %{n} copy into #%{id}": [
       "%{n} másolat összeolvasztása ide: #%{id}",
       "%{n} másolat összeolvasztása ide: #%{id}"
@@ -743,7 +742,6 @@
     "Small group = 2 to 4 people": "Kis csoport = 2-4 ember",
     "Small group with load shedding distance": "Kis csoport terheléscsökkentő távolságtartással",
     "Small group without distance": "Kis csoport távolságtartás nélkül",
-    "Snow cover from %{north} m (north), %{south} m (south)": "Hótakaró: északon %{north} m-től, délen %{south} m-től",
     "Sort by": "Rendezés",
     "Source:": "Forrás:",
     "Speed": {
