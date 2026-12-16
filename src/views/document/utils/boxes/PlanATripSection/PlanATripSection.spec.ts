@@ -34,7 +34,7 @@ const journey = (date: string) => ({
 });
 
 const MapViewStub = defineComponent({
-  name: 'LazyMapView',
+  name: 'C2cMap',
   setup(_, { expose }) {
     expose({ recenterOnDocuments: vi.fn() });
     return () => null;
@@ -53,7 +53,7 @@ const mountSection = async (document = {}) => {
       } as never,
     },
     global: {
-      stubs: { LazyMapView: MapViewStub, PlanATripForm: true, PlanATripResults: true },
+      stubs: { C2cMap: MapViewStub, PlanATripForm: true, PlanATripResults: true },
       config: {
         globalProperties: {
           $gettext: fakeGettext,

@@ -2,12 +2,13 @@ THE map component (`C2cMap.vue`), on [MapLibre GL JS](https://maplibre.org/): th
 geometries (`track-editor.ts`, from the track editor of [eslopemap](https://github.com/eslopemap/eslopemap.github.io)).
 The Yeti portal is still on OpenLayers: `map-layers-ol.ts` and `src/js/libs/ol.ts` are only for it.
 
-- `LazyMapView` (`lazy-map-view.ts`, an async component, `<lazy-map-view>`) where the map may not be shown (a toggle, a
-  tab, a box under the fold): `C2cMap.vue` is loaded with the first map rendered, as the map library is about half of
-  the startup JS (#4876). Its template ref is null until then: keep the `?.`. A static `import C2cMap` where the page
-  always shows it (the pages of the map, the edition forms with `MapInputRow.vue`): loading it later would only delay
-  the page. Type a ref with `InstanceType<typeof C2cMap>`, with a type-only import where the map is lazy, which keeps
-  the chunk apart.
+- `LazyMapView` (`lazy-map-view.ts`, an async component, `<lazy-map-view>`) where the page may show no map at all (a
+  toggle, a `v-if`, a geometry that may be missing): `C2cMap.vue` is loaded with the first map rendered, as the map
+  library is about half of the startup JS (#4876). Its template ref is null until then: keep the `?.`. Being under the
+  fold is no reason: an async component loads when it is mounted, not when it is seen. A static `import C2cMap` where
+  the page always shows a map (the pages of the map, the edition forms with `MapInputRow.vue`, the transport sections
+  of a route or a waypoint, whose page already shows its own map): loading it later would only delay the page. Type a
+  ref with `InstanceType<typeof C2cMap>`, with a type-only import where the map is lazy, which keeps the chunk apart.
 - Data and engines without Vue, next to the component: the layers (`map-layers.ts`, `map-slopes.ts`, `map-3d-*.ts`), the
   documents (`map-documents.ts`), the overlays (`density-overlays.ts`), the editor (`track-editor.ts`, its operations in
   `src/js/geo/track-edit/`), the times of a track (`track-times.ts`), the settings in the URL (`map-url-state.ts`).
