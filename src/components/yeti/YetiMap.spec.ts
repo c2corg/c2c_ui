@@ -2,9 +2,9 @@ import { flushPromises } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 
-import YetiMapLibre from './YetiMapLibre.vue';
+import YetiMap from './YetiMap.vue';
 import { wpsAnswer } from './maplibre/yeti-result.spec';
-import { YETI_LAYER_PANEL_ID } from './yeti-maplibre';
+import { YETI_LAYER_PANEL_ID } from './yeti-map-settings';
 import { useYetixStore } from './yetix';
 
 import C2cMap from '@/components/map/C2cMap.vue';
@@ -39,7 +39,7 @@ const mountYeti = async (path = '/yeti') => {
   const target = document.createElement('div');
   target.id = YETI_LAYER_PANEL_ID;
   document.body.appendChild(target);
-  const mounted = await mount({}, YetiMapLibre, path);
+  const mounted = await mount({}, YetiMap, path);
   await flushPromises();
   return { ...mounted, map: state.maps[state.maps.length - 1] };
 };
@@ -55,7 +55,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('YetiMapLibre', () => {
+describe('YetiMap', () => {
   it('shows the shared map with its 3D view, its place search and its geolocation', async () => {
     const { wrapper } = await mountYeti();
     expect(wrapper.find('.ol-control-3d').exists()).toBe(true);

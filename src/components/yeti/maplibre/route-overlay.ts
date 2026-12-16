@@ -1,5 +1,5 @@
 // The route Yeti draws (Ma sortie): its lines over the documents, the one under the list hovered highlighted. While it
-// is edited, the editor of C2cMap draws it instead (the `edit` prop, YetiMapLibre.vue): these layers are hidden. The
+// is edited, the editor of C2cMap draws it instead (the `edit` prop, YetiMap.vue): these layers are hidden. The
 // panels talk to it through the Yeti events: a line to add or remove, the map to fit to the route
 import type { Feature, FeatureCollection } from 'geojson';
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';

@@ -13,11 +13,10 @@ const loadYetix = async () => {
   const { createPinia, setActivePinia } = await import('pinia');
   setActivePinia(createPinia());
   const Yetix = useYetixStore();
-  const { default: ol } = await import('@/js/libs/ol');
   const { default: http } = await import('@/js/apis/http');
   vi.spyOn(http, 'get').mockResolvedValue(httpResponse({ data: 'got' }));
   const { h, nextTick } = await import('vue');
-  return { Yetix, ol, http, h, mount, nextTick };
+  return { Yetix, http, h, mount, nextTick };
 };
 
 describe('Yetix store', () => {

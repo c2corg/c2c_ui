@@ -1,31 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { migrateStoredLayers, YETI_SETTINGS_KEY, yetiMaplibreEnabled } from './yeti-maplibre';
+import { migrateStoredLayers, YETI_SETTINGS_KEY } from './yeti-map-settings';
 
 import { storedLayerCategory, storedMapSettings } from '@/components/map/map-url-state';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
 
 beforeEach(() => window.localStorage.clear());
 afterEach(() => window.localStorage.clear());
-
-describe('yetiMaplibreEnabled', () => {
-  it('is off until it is asked for', () => {
-    expect(yetiMaplibreEnabled({})).toBe(false);
-  });
-  it('is turned on by the link, and stays on for this device', () => {
-    expect(yetiMaplibreEnabled({ 'yeti-maplibre': '1' })).toBe(true);
-    expect(yetiMaplibreEnabled({})).toBe(true);
-  });
-  it('is turned off by the link', () => {
-    yetiMaplibreEnabled({ 'yeti-maplibre': '1' });
-    expect(yetiMaplibreEnabled({ 'yeti-maplibre': ['0'] })).toBe(false);
-    expect(yetiMaplibreEnabled({})).toBe(false);
-  });
-  it('ignores anything else', () => {
-    yetiMaplibreEnabled({ 'yeti-maplibre': '1' });
-    expect(yetiMaplibreEnabled({ 'yeti-maplibre': 'yes' })).toBe(true);
-  });
-});
 
 describe('migrateStoredLayers', () => {
   const yeti = () => getPreferences('Yeti');

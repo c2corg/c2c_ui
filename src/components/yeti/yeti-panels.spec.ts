@@ -5,11 +5,9 @@ import { defineComponent, h, nextTick } from 'vue';
 
 import DropdownContent from './DropdownContent.vue';
 import Info from './Info.vue';
-import LayerButton from './LayerButton.vue';
 import SubPanelMeteo from './SubPanelMeteo.vue';
 import SubPanelMethods from './SubPanelMethods.vue';
 import Tabs from './Tabs.vue';
-import { YETI_MAPLIBRE_KEY } from './yeti-maplibre';
 import { useYetixStore } from './yetix';
 import yetixEvents from './yetix-events';
 
@@ -48,29 +46,6 @@ describe('DropdownContent and Info', () => {
 
     expect(iconOf('warning')).toBe('exclamation-circle');
     expect(iconOf('help')).toBe('question-circle');
-  });
-});
-
-describe('LayerButton', () => {
-  it('tells why it is disabled when clicked', async () => {
-    const toast = vi.fn();
-    const Toast = defineComponent({
-      name: 'Toast',
-      setup: (_, { expose }) => {
-        expose({ toast });
-        return () => h('div');
-      },
-    });
-    const wrapper = mount(LayerButton, {
-      props: { image: 'unknown.png', disabled: { condition: true, title: 'Zoom in', message: 'Too far' } },
-      global: { ...global, stubs: { Toast } },
-    });
-
-    await wrapper.trigger('click');
-
-    expect(toast).toHaveBeenCalledTimes(1);
-    // an unknown image: no background
-    expect(wrapper.find('.layer-image').attributes('style')).toContain('background-image: none');
   });
 });
 
@@ -130,7 +105,7 @@ describe('SubPanelMethods', () => {
 });
 
 describe('SubPanelCourse', () => {
-  it('removes the features, and resets the simplify tool', async () => {
+  it('removes the features', async () => {
     const { default: SubPanelCourse } = await import('./SubPanelCourse.vue');
     Yetix.setFeatures([
       [
@@ -138,14 +113,6 @@ describe('SubPanelCourse', () => {
         [1, 1, 0],
       ],
     ]);
-    const initialize = vi.fn();
-    const SimplifyTool = defineComponent({
-      name: 'SimplifyTool',
-      setup: (_, { expose }) => {
-        expose({ initialize });
-        return () => h('div');
-      },
-    });
     const removeFeatures = vi.fn();
     yetixEvents.on('removeFeatures', removeFeatures);
     vi.spyOn(window, 'confirm').mockReturnValue(true);
@@ -154,8 +121,7 @@ describe('SubPanelCourse', () => {
         ...global,
         stubs: {
           ...global.stubs,
-          SimplifyTool,
-          ElevationProfile: true,
+          RouteProfile: true,
           FeaturesList: true,
           EditModeButton: true,
           SubPanelTitle: true,
@@ -168,14 +134,12 @@ describe('SubPanelCourse', () => {
     await wrapper.find('button[title="Delete route"]').trigger('click');
 
     expect(removeFeatures).toHaveBeenCalledTimes(1);
-    expect(initialize).toHaveBeenCalledTimes(1);
     vi.restoreAllMocks();
   });
 
   const courseStubs = {
     ...global.stubs,
-    SimplifyTool: true,
-    ElevationProfile: true,
+    RouteProfile: true,
     FeaturesList: true,
     EditModeButton: true,
     SubPanelTitle: true,
@@ -277,7 +241,7 @@ describe('SubPanelCourse', () => {
     vi.restoreAllMocks();
   });
 
-  it('has the profile of the shared map, and no simplify tool, since the editor of the map simplifies', async () => {
+  it('has the profile of the map, and no simplify tool, since the editor of the map simplifies', async () => {
     const { default: SubPanelCourse } = await import('./SubPanelCourse.vue');
     Yetix.setFeatures([
       [
@@ -285,36 +249,13 @@ describe('SubPanelCourse', () => {
         [1, 1, 0],
       ],
     ]);
-    const stubs = {
-      ...courseStubs,
-      SimplifyTool: { template: '<i class="simplify" />' },
-      RouteProfile: { template: '<i class="route-profile" />' },
-      ElevationProfile: { template: '<i class="ol-profile" />' },
-    };
-    // the map YetiView mounted, whatever the preference says by now (another tab may have changed it)
-    const shared = mount(SubPanelCourse, {
-      global: { ...globalWithDates, stubs, provide: { [YETI_MAPLIBRE_KEY as symbol]: true } },
+    const wrapper = mount(SubPanelCourse, {
+      global: {
+        ...globalWithDates,
+        stubs: { ...courseStubs, RouteProfile: { template: '<i class="route-profile" />' } },
+      },
     });
-    expect(shared.find('.route-profile').exists()).toBe(true);
-    expect(shared.find('.ol-profile').exists()).toBe(false);
-    expect(shared.find('.simplify').exists()).toBe(false);
-
-    const openLayers = mount(SubPanelCourse, {
-      global: { ...globalWithDates, stubs, provide: { [YETI_MAPLIBRE_KEY as symbol]: false } },
-    });
-    expect(openLayers.find('.route-profile').exists()).toBe(false);
-    expect(openLayers.find('.ol-profile').exists()).toBe(true);
-    expect(openLayers.find('.simplify').exists()).toBe(true);
-
-    // the OpenLayers one when nothing is given, and not the preference
-    const { getPreferences } = await import('@/js/vue-plugins/local-storage');
-    const preferences = getPreferences('Yeti');
-    try {
-      preferences.set('yeti-maplibre', true);
-      const alone = mount(SubPanelCourse, { global: { ...globalWithDates, stubs } });
-      expect(alone.find('.simplify').exists()).toBe(true);
-    } finally {
-      preferences.set('yeti-maplibre', false);
-    }
+    expect(wrapper.find('.route-profile').exists()).toBe(true);
+    expect(wrapper.find('.simplify').exists()).toBe(false);
   });
 });

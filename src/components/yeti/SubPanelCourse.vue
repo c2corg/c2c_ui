@@ -49,12 +49,10 @@
       <dropdown-content class="mb-5">
         <span v-translate>Elevation profile</span>
         <template #content>
-          <route-profile v-if="maplibre" />
-          <elevation-profile v-else :features="features" />
+          <route-profile />
         </template>
       </dropdown-content>
-      <!-- on the shared map, the toolbar of the editor simplifies the lines selected -->
-      <simplify-tool v-if="!maplibre" ref="simplifyToolPanel" />
+      <!-- the toolbar of the editor of the map simplifies the lines selected -->
     </div>
     <div v-else class="columns is-vcentered is-mobile">
       <div class="column">
@@ -120,87 +118,18 @@
         <input ref="gpxFileInput" type="file" @change="uploadGpx" :accept="gpxAccept" />
       </div>
     </div>
-
-    <hr />
-
-    <!-- the editor of the shared map has its own help, behind its ? button -->
-    <info v-if="!maplibre" type="help">
-      <p v-translate>Drawing tips</p>
-      <ul class="content-ul">
-        <li>
-          <translated-parts :message="$gettext('%{action} new lines chunks')">
-            <template #action
-              ><strong>{{ $gettext('Draw', 'yeti') }}</strong></template
-            >
-          </translated-parts>
-        </li>
-        <li>
-          <translated-parts :message="$gettext('%{action} last point with the Backspace key')">
-            <template #action
-              ><strong>{{ $gettext('Delete', 'yeti') }}</strong></template
-            >
-          </translated-parts>
-        </li>
-      </ul>
-      <p v-translate>On a drawn line</p>
-      <ul class="content-ul">
-        <li>
-          <translated-parts :message="$gettext('%{action} points by moving them')">
-            <template #action
-              ><strong>{{ $gettext('Edit', 'yeti') }}</strong></template
-            >
-          </translated-parts>
-        </li>
-        <li>
-          <translated-parts :message="$gettext('%{action} a new point on an existing line')">
-            <template #action
-              ><strong>{{ $gettext('Create', 'yeti') }}</strong></template
-            >
-          </translated-parts>
-        </li>
-        <li>
-          <translated-parts :message="$gettext('%{action} with Alt + click')">
-            <template #action
-              ><strong>{{ $gettext('Delete a point') }}</strong></template
-            >
-          </translated-parts>
-        </li>
-        <li>
-          <translated-parts :message="$gettext('%{action} with Ctrl + click')">
-            <template #action
-              ><strong>{{ $gettext('Split line') }}</strong></template
-            >
-          </translated-parts>
-        </li>
-      </ul>
-      <p v-translate>From the interface</p>
-      <ul class="content-ul">
-        <li><strong v-translate>Delete a line chunk</strong></li>
-        <li>
-          <translated-parts :message="$gettext('%{action} to start or load a new one')">
-            <template #action
-              ><strong>{{ $gettext('Delete route') }}</strong></template
-            >
-          </translated-parts>
-        </li>
-      </ul>
-    </info>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, inject, nextTick, ref, useTemplateRef } from 'vue';
+import { computed, nextTick, ref, useTemplateRef } from 'vue';
 
 import DropdownContent from '@/components/yeti/DropdownContent.vue';
 import EditModeButton from '@/components/yeti/EditModeButton.vue';
-import ElevationProfile from '@/components/yeti/ElevationProfile.vue';
 import FeaturesList from '@/components/yeti/FeaturesList.vue';
-import Info from '@/components/yeti/Info.vue';
 import RouteProfile from '@/components/yeti/RouteProfile.vue';
-import SimplifyTool from '@/components/yeti/SimplifyTool.vue';
 import SubPanelTitle from '@/components/yeti/SubPanelTitle.vue';
 import { importRouteFile } from '@/components/yeti/route-import';
-import { YETI_MAPLIBRE_KEY } from '@/components/yeti/yeti-maplibre';
 import { useYetixStore } from '@/components/yeti/yetix';
 import yetixEvents from '@/components/yeti/yetix-events';
 import type { SelectorLayer } from '@/components/yeti/yetix-types';
@@ -220,14 +149,11 @@ const formats = ['GPX', 'KML'];
 const format = ref('GPX');
 
 const featuresTitleInput = useTemplateRef<HTMLElement>('featuresTitleInput');
-const simplifyToolPanel = useTemplateRef<{ initialize(): void }>('simplifyToolPanel');
 const gpxFileInput = useTemplateRef<HTMLInputElement>('gpxFileInput');
 // iOS has no file type for GPX: its picker would grey out GPX files
 const gpxAccept = isIos() ? undefined : '.gpx,application/gpx+xml';
 
 const features = computed(() => Yetix.features);
-// the map YetiView mounted
-const maplibre = inject(YETI_MAPLIBRE_KEY, false);
 const featuresTitle = computed(() => Yetix.featuresTitle as string);
 const validSimplifyTolerance = computed(() => Yetix.validSimplifyTolerance);
 const hasFeaturesTitle = computed(() => !(!featuresTitle.value.length && !newFeaturesTitle.value));
@@ -257,8 +183,6 @@ function onLoadGpx() {
 function onRemoveFeatures() {
   if (confirm($gettext('Confirm delete'))) {
     yetixEvents.emit('removeFeatures');
-    // initialize simplify tool (go back to init state)
-    simplifyToolPanel.value?.initialize();
   }
 }
 

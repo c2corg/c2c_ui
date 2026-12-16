@@ -1,7 +1,7 @@
 <template>
   <!-- eslint-disable no-irregular-whitespace -->
   <div>
-    <div class="section yeti-app" :class="{ 'yeti-maplibre': maplibre }">
+    <div class="section yeti-app">
       <html-header title="YETI" />
       <div class="box yeti-overlay" v-if="showDisclaimer">
         <yeti-article class="yeti-article--disclaimer" :article="articles.disclaimer"></yeti-article>
@@ -44,8 +44,7 @@
           <div class="box">
             <panel :index="0">
               <!-- the shared map puts its layer panel here -->
-              <div v-if="maplibre" :id="YETI_LAYER_PANEL_ID" />
-              <sub-panel-layers v-else />
+              <div :id="YETI_LAYER_PANEL_ID" />
             </panel>
             <panel :index="1">
               <validation-button
@@ -108,16 +107,14 @@
           </div>
         </div>
 
-        <yeti-map-libre v-if="maplibre" ref="yetiMapView" />
-        <yeti-map v-else ref="yetiMapView" />
+        <yeti-map ref="yetiMapView" />
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import type { Extent } from 'ol/extent';
-import { computed, defineAsyncComponent, onMounted, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, defineAsyncComponent, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
 import YetiArticle from '@/components/yeti/Article.vue';
@@ -125,19 +122,17 @@ import BulletinDetail from '@/components/yeti/BulletinDetail.vue';
 import Panel from '@/components/yeti/Panel.vue';
 import SubPanelBra from '@/components/yeti/SubPanelBra.vue';
 import SubPanelCourse from '@/components/yeti/SubPanelCourse.vue';
-import SubPanelLayers from '@/components/yeti/SubPanelLayers.vue';
 import SubPanelMeteo from '@/components/yeti/SubPanelMeteo.vue';
 import SubPanelMethods from '@/components/yeti/SubPanelMethods.vue';
 import Tabs from '@/components/yeti/Tabs.vue';
 import ValidationButton from '@/components/yeti/ValidationButton.vue';
-import YetiMap from '@/components/yeti/YetiMap.vue';
-import { YETI_LAYER_PANEL_ID, YETI_MAPLIBRE_KEY, yetiMaplibreEnabled } from '@/components/yeti/yeti-maplibre';
+import { YETI_LAYER_PANEL_ID } from '@/components/yeti/yeti-map-settings';
 import { useYetixStore } from '@/components/yeti/yetix';
 import yetixEvents from '@/components/yeti/yetix-events';
 import type { YetiTab } from '@/components/yeti/yetix-types';
 import http, { type HttpError, type HttpResponse } from '@/js/apis/http';
 import { useGlobalProperties } from '@/js/composables/global-properties';
-import ol from '@/js/libs/ol';
+import { type Extent, extentToLonLat } from '@/js/geo/projection';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
 
 const Yetix = useYetixStore();
@@ -154,13 +149,10 @@ type FormError = 'area' | 'zoom' | 'bra' | 'altitude' | 'method' | 'method_bra';
 
 const { $gettext } = useGlobalProperties();
 
-// the shared map (C2cMap), behind a flag until it does all the OpenLayers one does (#5648); its chunk is loaded when it is on
-const YetiMapLibre = defineAsyncComponent(() => import('@/components/yeti/YetiMapLibre.vue'));
-const maplibre = yetiMaplibreEnabled(useRoute().query);
-// the panels follow the map mounted here, not the preference as it is when they read it
-provide(YETI_MAPLIBRE_KEY, maplibre);
+// the shared map (C2cMap), in its own chunk
+const YetiMap = defineAsyncComponent(() => import('@/components/yeti/YetiMap.vue'));
 
-// either map: both give the extent of the view
+// the map gives the extent of its view
 const yetiMapView = useTemplateRef<{ getExtent: (projection?: string) => Extent }>('yetiMapView');
 
 const showDisclaimer = ref(false);
@@ -417,10 +409,10 @@ function compute() {
     .catch(onYetiError);
 }
 
-function extendExtent(extent: Extent) {
+function extendExtent(extent: Extent): Extent {
   const extendedFactor = Math.min(0.5, (mapZoom.value - validMinimumMapZoom.value) / 6);
   const extendedValue = Math.max(extent[2] - extent[0], extent[3] - extent[1]) * extendedFactor;
-  return ol.extent.buffer(extent, extendedValue);
+  return [extent[0] - extendedValue, extent[1] - extendedValue, extent[2] + extendedValue, extent[3] + extendedValue];
 }
 
 function onYetiResult(result: HttpResponse<string>, extendedExtent: Extent) {
@@ -450,7 +442,7 @@ function onYetiError(err: HttpError<string>) {
 
 function getYetiUrl(extent: Extent) {
   // project extent
-  const bbox = ol.proj.transformExtent(extent, 'EPSG:3857', 'EPSG:4326');
+  const bbox = extentToLonLat(extent);
 
   // set bra.low / altiThreshold
   const braLow = bra.value.isDifferent ? bra.value.low : bra.value.high;

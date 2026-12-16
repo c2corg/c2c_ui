@@ -8,16 +8,8 @@
   padding: 0 !important;
 }
 
-.mr-0 {
-  margin-right: 0 !important;
-}
-
 .mb-0 {
   margin-bottom: 0 !important;
-}
-
-.ml-0 {
-  margin-left: 0 !important;
 }
 
 .mt-1 {
@@ -91,10 +83,6 @@
   margin-bottom: 1rem !important;
 }
 
-.mt-5 {
-  margin-top: 1.5rem !important;
-}
-
 .mb-5 {
   margin-bottom: 1.5rem !important;
 }
@@ -105,10 +93,6 @@
 
 .pb-0 {
   padding-bottom: 0 !important;
-}
-
-.pl-0 {
-  padding-left: 0 !important;
 }
 
 .p-1 {
@@ -141,10 +125,6 @@
 
 .p-3 {
   padding: 0.75rem !important;
-}
-
-.pb-3 {
-  padding-bottom: 0.75rem !important;
 }
 
 .px-3 {
