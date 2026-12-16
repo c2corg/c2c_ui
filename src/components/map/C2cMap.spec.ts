@@ -539,6 +539,27 @@ describe('C2cMap', () => {
     wrapper.unmount();
   });
 
+  it('keeps the grey map only for the maps that remember their settings, not for /map', async () => {
+    window.localStorage.setItem('DocumentMap.preferences', JSON.stringify({ greyMap: false }));
+    // a map of a document page reads and writes it
+    const document = await mountMap({ rememberSettings: true });
+    const [, documentSlopes] = document.wrapper.findAll('.ol-control-layer-switcher .layer-group');
+    await documentSlopes.findAll(':scope > *')[0].trigger('click');
+    expect(document.map.layout['grey-map'].visibility).toBe('none');
+    document.wrapper.unmount();
+
+    // /map is on by default, whatever a document page chose, and chooses for itself only
+    const page = await mountMap({ syncUrl: true });
+    const [, pageSlopes] = page.wrapper.findAll('.ol-control-layer-switcher .layer-group');
+    await pageSlopes.findAll(':scope > *')[0].trigger('click');
+    expect(page.map.layout['grey-map'].visibility).toBe('visible');
+    await page.wrapper.find('.grey-map-toggle input').setValue(false);
+    await page.wrapper.find('.grey-map-toggle input').setValue(true);
+    expect(JSON.parse(window.localStorage.getItem('DocumentMap.preferences')!).greyMap).toBe(false);
+    page.wrapper.unmount();
+    window.localStorage.removeItem('DocumentMap.preferences');
+  });
+
   it('without a network, keeps the base layer at best effort, says so, and offers only what works', async () => {
     const { wrapper, map } = await mountMap({ show3d: true, showRecenterOn: true });
     const [baseLayers, slopesLayers] = wrapper.findAll('.ol-control-layer-switcher .layer-group');

@@ -9,6 +9,7 @@
         show-recenter-on
         show-center-on-geolocation
         remember-settings
+        overlay-scope="yeti"
         sync-view
         :settings-key="YETI_SETTINGS_KEY"
         :layer-sections="['overlays', 'owner', 'slopes', 'basemaps']"

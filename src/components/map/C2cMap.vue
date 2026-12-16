@@ -1036,9 +1036,12 @@ const slopesOpacity = ref<Record<string, number>>(
 const slopesRamp = `linear-gradient(to right, ${ESLOPE_PALETTE.map(
   ([, color], i) => `${color} ${(i * 100) / ESLOPE_PALETTE.length}% ${((i + 1) * 100) / ESLOPE_PALETTE.length}%`
 ).join(', ')})`;
-// the base map in grey under the slopes, which read better on it
-const greyMap = ref(storedGreyMap(props.settingsKey));
-watch(greyMap, (grey) => storeGreyMap(grey, props.settingsKey));
+// the base map in grey under the slopes, which read better on it: on, and kept on this device only by the maps that
+// remember their settings (not /map, nor a list, which would share it with the document pages)
+const greyMap = ref(props.rememberSettings ? storedGreyMap(props.settingsKey) : true);
+watch(greyMap, (grey) => {
+  if (props.rememberSettings) storeGreyMap(grey, props.settingsKey);
+});
 // as the user chose (kept on this device for the document maps) or a link says, else the default of the page
 const protectionAreasVisible = ref(initialSettings.protection ?? props.protectionAreasByDefault);
 watch(protectionAreasVisible, (visible) => emit('protection-areas', visible), { immediate: true });

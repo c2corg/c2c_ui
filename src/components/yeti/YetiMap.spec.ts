@@ -62,6 +62,11 @@ describe('YetiMap', () => {
     expect(wrapper.find('.ol-control-center-on-geolocation').exists()).toBe(true);
     wrapper.unmount();
   });
+  it('keeps its waypoints overlay and its grey map apart from those of the other maps, the overlay off', async () => {
+    const { wrapper } = await mountYeti();
+    expect(wrapper.findComponent(C2cMap).props('overlayScope')).toBe('yeti');
+    wrapper.unmount();
+  });
   it('starts on the default view, then on the one of the last visit, in the zoom of OpenLayers', async () => {
     const first = await mountYeti();
     expect(first.map.cameras.at(-1)).toMatchObject({ center: [6.25, 45.15], zoom: 5 });

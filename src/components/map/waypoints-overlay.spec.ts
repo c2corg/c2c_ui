@@ -40,6 +40,26 @@ describe('the state of the overlay', () => {
     expect(storedWaypointsOverlay('list-waypoint')).toBe(false);
   });
 
+  it('is off by default on the maps that are not those of a document, each keeping its own', () => {
+    const scopes = [
+      'yeti',
+      'editor',
+      'partner-outings',
+      'itinevert',
+      'trip-planner',
+      'nearby-stops',
+      'outing-statistics',
+    ] as const;
+    for (const scope of scopes) {
+      expect(defaultWaypointsOverlay(scope)).toBe(false);
+      expect(storedWaypointsOverlay(scope)).toBe(false);
+    }
+    storeWaypointsOverlay('yeti', true);
+    expect(storedWaypointsOverlay('yeti')).toBe(true);
+    for (const scope of scopes.filter((scope) => scope !== 'yeti')) expect(storedWaypointsOverlay(scope)).toBe(false);
+    expect(storedWaypointsOverlay('document')).toBe(false);
+  });
+
   it('is kept for each type of page, with the other map preferences', () => {
     storeWaypointsOverlay('waypoint', false);
     storeWaypointsOverlay('list-outing', true);

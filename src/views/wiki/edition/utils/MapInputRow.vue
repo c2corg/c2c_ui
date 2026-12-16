@@ -36,6 +36,7 @@
           :initial-extent="initialExtent ?? undefined"
           :documents="mapDocuments"
           :edit="edit"
+          overlay-scope="editor"
           show-center-on-geolocation
           show-recenter-on
           show3d
