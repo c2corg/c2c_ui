@@ -53,21 +53,38 @@ export function splitAngle(value: number, axis: Axis, withSeconds: boolean): Ang
  * it cannot be read. "O" is refused: west in French (ouest), but east in German (Ost)
  */
 export function parseAngle(text: string, axis: Axis): number | null {
-  const cleaned = text.trim().replace(/,/g, '.');
-  const numbers = cleaned.match(/\d+(?:\.\d+)?/g);
-  if (!numbers || numbers.length > 3) return null;
+  let cleaned = text.trim().replace(/,/g, '.');
+  const minus = cleaned.startsWith('-');
+  if (minus) cleaned = cleaned.slice(1);
   const letters = cleaned.match(/[A-Z]/gi) ?? [];
   if (letters.length > 1) return null;
   const hemisphere = letters[0]?.toUpperCase();
   const [positive, negative] = HEMISPHERES[axis];
   if (hemisphere && hemisphere !== positive && hemisphere !== negative) return null;
-  const [degrees, minutes = 0, seconds = 0] = numbers.map(Number);
-  // only the last part may have decimals: 45.5 10' is no angle
-  if (numbers.slice(0, -1).some((part) => part.includes('.'))) return null;
+  // degrees, minutes, seconds: a unit puts a number in its place (45°30" has no minutes), else the next place
+  const parts = [0, 0, 0];
+  const rest = cleaned.replace(/[A-Z]/gi, ' ').trim();
+  const token = /\s*(\d+(?:\.\d+)?|\.\d+)\s*(''|[°º'′"″])?\s*/y;
+  let place = -1;
+  let decimals = false;
+  while (token.lastIndex < rest.length) {
+    const match = token.exec(rest);
+    // anything else than numbers and units, such as a second sign: not read rather than read wrong
+    if (!match) return null;
+    const unit = match[2];
+    const next = !unit ? place + 1 : '°º'.includes(unit) ? 0 : "'′".includes(unit) ? 1 : 2;
+    // only the last part may have decimals: 45.5 10' is no angle
+    if (next <= place || next > 2 || decimals) return null;
+    place = next;
+    parts[place] = Number(match[1]);
+    decimals = match[1].includes('.');
+  }
+  if (place < 0) return null;
+  const [degrees, minutes, seconds] = parts;
   if (minutes >= 60 || seconds >= 60) return null;
   const value = degrees + minutes / 60 + seconds / 3600;
   if (value > (axis === 'lat' ? 90 : 180)) return null;
-  return cleaned.startsWith('-') || hemisphere === negative ? -value : value;
+  return minus || hemisphere === negative ? -value : value;
 }
 
 // --- UTM: transverse Mercator on WGS84, with the series of Snyder (Map projections, a working manual, 1987), exact to
@@ -254,13 +271,13 @@ function distanceToSegment(lon: number, lat: number, [x1, y1]: number[], [x2, y2
 }
 
 /** Whether a point is in Switzerland or Liechtenstein, or a few km from their border: where LV95 is offered */
-export function nearSwitzerland(lon: number, lat: number): boolean {
+export function nearSwitzerland(lon: number, lat: number, margin = SWISS_MARGIN): boolean {
   // the box of the outlines with the margin: most points of the world are out at once
   if (lon < 5.9 || lon > 10.55 || lat < 45.78 || lat > 47.84) return false;
   return SWISS_OUTLINES.some(
     (outline) =>
       inside(outline, lon, lat) ||
-      outline.some((point, i) => distanceToSegment(lon, lat, point, outline[(i + 1) % outline.length]) <= SWISS_MARGIN)
+      outline.some((point, i) => distanceToSegment(lon, lat, point, outline[(i + 1) % outline.length]) <= margin)
   );
 }
 
@@ -383,10 +400,13 @@ export function readBoxes(format: CoordinateFormat, boxes: Boxes): BoxesResult {
       if (!zone || Number(zone[1]) < 1 || Number(zone[1]) > 60) return failure('utm-zone', 'zone');
       if (easting === null || easting < 100000 || easting > 900000) return failure('utm-easting', 'easting');
       if (northing === null || northing < 0 || northing > 10000000) return failure('utm-northing', 'northing');
-      const point = fromUtm({ zone: Number(zone[1]), band: zone[2], easting, northing });
-      // the band letter repeats what the northing says: when they disagree, one of them is mistyped
-      if (utmBand(point[1]) !== zone[2]) return failure('utm-band', 'zone', 'northing');
-      return { point };
+      const [lon, lat] = fromUtm({ zone: Number(zone[1]), band: zone[2], easting, northing });
+      // the band letter repeats what the northing says: when they disagree, one of them is mistyped. A northing rounded
+      // to the metre on a band limit may fall a few cm beyond it: 0.00002° is 2 m
+      if (![lat, lat - 0.00002, lat + 0.00002].some((near) => utmBand(near) === zone[2]))
+        return failure('utm-band', 'zone', 'northing');
+      // zone 60 east of 180° gives 180.5°: the same place at -179.5°
+      return { point: [lon > 180 ? lon - 360 : lon < -180 ? lon + 360 : lon, lat] };
     }
     case 'lv95': {
       const east = parseBox(boxes.east);
@@ -394,7 +414,8 @@ export function readBoxes(format: CoordinateFormat, boxes: Boxes): BoxesResult {
       if (east === null || east < 2480000 || east > 2840000) return failure('lv95-east', 'east');
       if (north === null || north < 1070000 || north > 1300000) return failure('lv95-north', 'north');
       const point = fromLv95(east, north);
-      if (!nearSwitzerland(...point)) return failure('lv95-outside', 'east', 'north');
+      // the metres the boxes are rounded to, and the 1 m of the formulas, must not refuse a point LV95 is offered at
+      if (!nearSwitzerland(...point, SWISS_MARGIN + 0.01)) return failure('lv95-outside', 'east', 'north');
       return { point };
     }
     default: {

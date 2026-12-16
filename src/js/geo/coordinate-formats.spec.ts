@@ -37,6 +37,11 @@ describe('angles', () => {
     ['-45.18', 'lat', -45.18],
     [`70°00'39"W`, 'lon', -(70 + 39 / 3600)],
     [`7°44'56"E`, 'lon', 7 + 44 / 60 + 56 / 3600],
+    ['.5°N', 'lat', 0.5],
+    // a unit puts the number in its place: no minutes here
+    [`45°30"N`, 'lat', 45 + 30 / 3600],
+    [`45°10′58″N`, 'lat', 45 + 10 / 60 + 58 / 3600],
+    [`45°10'58''N`, 'lat', 45 + 10 / 60 + 58 / 3600],
   ] as const)('reads %s pasted in one piece', (text, axis, value) => {
     expect(parseAngle(text, axis)).toBeCloseTo(value, 9);
   });
@@ -48,6 +53,10 @@ describe('angles', () => {
     ['91', 'lat'],
     [`45.5°10'N`, 'lat'],
     ['N', 'lat'],
+    [`45"10'N`, 'lat'], // seconds before minutes
+    ['45 -10 N', 'lat'],
+    ['45 10 58 12 N', 'lat'],
+    [`45°10'58"N 6°E`, 'lat'],
   ] as const)('refuses %s as a %s', (text, axis) => {
     expect(parseAngle(text, axis)).toBeNull();
   });
@@ -148,6 +157,26 @@ describe('the boxes of the form', () => {
   it('takes an empty minutes or seconds box for 0', () => {
     const boxes = { ...boxesOf('dms', 6, 45, number), 'lat-minutes': '', 'lat-seconds': ' ' };
     expect(readBoxes('dms', boxes)).toEqual({ point: [6, 45] });
+  });
+
+  it('reads again the boxes of a point on a UTM band limit, or near the LV95 limit', () => {
+    for (const [format, lon, lat] of [
+      ['utm', 3, -72],
+      ['utm', 3, 72],
+      ['lv95', 8.95, 45.803051],
+    ] as const) {
+      const { point } = readBoxes(format, boxesOf(format, lon, lat, number)) as { point: [number, number] };
+      expect(point[0]).toBeCloseTo(lon, 4);
+      expect(point[1]).toBeCloseTo(lat, 4);
+    }
+  });
+
+  it('gives a longitude from -180 to 180 for a UTM point beyond the antimeridian', () => {
+    const { point } = readBoxes('utm', { zone: '60N', easting: '900000', northing: '0' }) as {
+      point: [number, number];
+    };
+    expect(point[0]).toBeCloseTo(-179.41, 2);
+    expect(readBoxes('decimal', boxesOf('decimal', ...point, number))).toHaveProperty('point');
   });
 
   it.each([

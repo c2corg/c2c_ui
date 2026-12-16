@@ -224,20 +224,27 @@ function reset() {
 // the point moved on the map, or another document: what was typed is dropped
 watch(() => props.modelValue, reset);
 
+// the boxes of another format: also when it is chosen in another tab
+watch(format, reset);
+
 function choose(choice: CoordinateFormat) {
   preferences.set(FORMAT_KEY, choice);
-  reset();
 }
 
 /**
  * Reads the boxes and moves the point. While a point is typed in empty boxes, the ones not reached yet are no error:
- * `waiting` leaves them, until Enter or the focus leaves the coordinates
+ * `waiting` leaves them, until Enter or the focus leaves the coordinates. From one box to the next, the point does not
+ * move: `move` is false
  */
-function commit(waiting: boolean) {
+function commit(waiting: boolean, move = !waiting) {
   if (Object.keys(drafts).length === 0) return;
   const boxes = { ...shown.value, ...drafts };
   const result = readBoxes(format.value, boxes);
   if ('point' in result) {
+    if (!move) {
+      error.value = null;
+      return;
+    }
     // the same point: the boxes show it again as they write it (45,5 for 45.5)
     reset();
     emit('update:modelValue', result.point);
@@ -259,7 +266,7 @@ function onFocusOut(event: FocusEvent) {
 
 function onSelect(name: string, value: string) {
   drafts[name] = value;
-  commit(true);
+  commit(true, true);
 }
 
 // a whole angle pasted in one of its boxes (45°10'58"N): it fills them all
@@ -277,7 +284,7 @@ function onPaste(event: ClipboardEvent, name: string) {
   drafts[`${axis}-minutes`] = format.value === 'dms' ? String(parts.minutes) : number(parts.minutes, 3);
   if (parts.seconds !== undefined) drafts[`${axis}-seconds`] = number(parts.seconds, 1);
   drafts[`${axis}-hemisphere`] = parts.hemisphere;
-  commit(true);
+  commit(true, true);
 }
 
 function errorMessage(code: BoxError): string {

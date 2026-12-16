@@ -95,6 +95,29 @@ describe('CoordinateInput', () => {
     expect(lat).toBeCloseTo(45.5, 9);
   });
 
+  it('does not move the point from one box to the next', async () => {
+    const wrapper = mountInput(GRENOBLE);
+    await choose(wrapper, `D° M' S"`);
+    await type(wrapper, 'lat-minutes', '');
+    await wrapper.find('.coordinate-input').trigger('focusout', { relatedTarget: box(wrapper, 'lat-seconds').element });
+    expect(emitted(wrapper)).toBeUndefined();
+    expect((box(wrapper, 'lat-minutes').element as HTMLInputElement).value).toBe('');
+    await type(wrapper, 'lat-minutes', '61');
+    await wrapper.find('.coordinate-input').trigger('focusout', { relatedTarget: box(wrapper, 'lat-seconds').element });
+    expect(box(wrapper, 'lat-minutes').classes()).toContain('is-danger');
+  });
+
+  it('drops what was typed when the format is chosen in another tab', async () => {
+    const wrapper = mountInput(GRENOBLE);
+    await type(wrapper, 'lat', '95');
+    await leave(wrapper);
+    expect(wrapper.find('.coordinate-error').exists()).toBe(true);
+    useSyncedPreferencesStore().set('coordinates.format', 'dms');
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find('.coordinate-error').exists()).toBe(false);
+    expect(boxValues(wrapper)['lat-degrees']).toBe('45');
+  });
+
   it('moves the point to the other hemisphere at once', async () => {
     const wrapper = mountInput(GRENOBLE);
     await choose(wrapper, `D° M' S"`);
