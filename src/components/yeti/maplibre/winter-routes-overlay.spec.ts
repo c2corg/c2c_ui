@@ -93,6 +93,23 @@ describe('winterRoutesOverlay', () => {
     expect(map.layout['yeti-winter-routes'].visibility).toBe('none');
     expect(Yetix.winterRouteLegend).toBeNull();
   });
+  it('credits Petzl while winter routes are enabled and clears the credit on hide and removal', async () => {
+    const host = fakeHost();
+    const overlay = winterRoutesOverlay((text) => text);
+    const Yetix = useYetixStore();
+    Yetix.setShowWinterRoute(true);
+    overlay.add(newMap() as never, anchors, host);
+    expect(host.setAttributions).toHaveBeenLastCalledWith('yeti-winter-routes', [expect.stringContaining('© PETZL')]);
+
+    Yetix.setShowWinterRoute(false);
+    await nextTick();
+    expect(host.setAttributions).toHaveBeenLastCalledWith('yeti-winter-routes', []);
+
+    Yetix.setShowWinterRoute(true);
+    await nextTick();
+    overlay.remove();
+    expect(host.setAttributions).toHaveBeenLastCalledWith('yeti-winter-routes', []);
+  });
   it('draws the routes of the store', async () => {
     const map = newMap();
     const Yetix = useYetixStore();

@@ -19,6 +19,7 @@ const WMS = 'https://api.ensg.eu/geoserver/yeti/wms';
 const ROUTES = 'yeti-winter-routes';
 const SELECTED = 'yeti-winter-routes-selected';
 const HALO = `${SELECTED}-halo`;
+const ATTRIBUTION = '<a href="https://www.petzl.com/fondation/s/?language=fr">© PETZL</a>';
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
 
 const LAYER = 'yeti:TRACERANDOHIVERNALE';
@@ -117,7 +118,6 @@ export function winterRoutesOverlay($gettext: Translate): YetiOverlay {
           type: 'raster',
           tiles: [tilesUrl],
           tileSize: 256,
-          attribution: '<a href="https://www.petzl.com/fondation/s/?language=fr">© PETZL</a>',
         });
         base.addSource(map, SELECTED, { type: 'geojson', data: EMPTY });
         const hidden = { visibility: 'none' } as const;
@@ -180,10 +180,14 @@ export function winterRoutesOverlay($gettext: Translate): YetiOverlay {
           (show) => {
             for (const id of [ROUTES, HALO, SELECTED]) map.setLayoutProperty(id, 'visibility', visibility(show));
             Yetix.setWinterRouteLegend(show ? legend() : null);
+            host.setAttributions(ROUTES, show ? [ATTRIBUTION] : []);
           },
           { immediate: true }
         );
-        base.onRemove(() => Yetix.setWinterRouteLegend(null));
+        base.onRemove(() => {
+          Yetix.setWinterRouteLegend(null);
+          host.setAttributions(ROUTES, []);
+        });
 
         // the selection is in the store: the panel adds it to the outing and clears it
         watch(
