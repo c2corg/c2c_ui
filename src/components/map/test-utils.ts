@@ -43,7 +43,7 @@ export const mountMap = async (props: Record<string, unknown> = {}, component: C
           $user: { isLogged: false },
           $language: { current: 'fr' },
           $documentUtils: {
-            getDocumentTitle: () => '',
+            getDocumentTitle: (document: { title?: string }) => document.title ?? '',
             getSortedAreaList: () => '',
             hasRating: () => false,
             getLocaleSmart: () => null,

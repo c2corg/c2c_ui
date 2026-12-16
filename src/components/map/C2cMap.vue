@@ -1244,6 +1244,7 @@ let renderId = 0;
 async function renderDocuments() {
   if (!map) return;
   highlightMarkers3d();
+  const marker3dKeys = new Set(shownMarkers.map((marker) => marker.getElement().dataset.key));
   const id = ++renderId;
   const created = map;
   const labels: { label: Label; at: [number, number] }[] = [];
@@ -1258,8 +1259,8 @@ async function renderDocuments() {
       sourceDots: props.sourceDots,
     });
     if (style) geoJson.push(toGeoJson(feature, style, highlight));
-    // in 3D, a highlighted marker shows its own name (highlightMarkers3d)
-    if (label && !is3d.value) labels.push({ label, at: labelAnchor(feature.geometry) });
+    // in 3D, a feature with a marker shows its name on it (highlightMarkers3d); a line keeps its label
+    if (label && !marker3dKeys.has(feature.key)) labels.push({ label, at: labelAnchor(feature.geometry) });
   }
   await loaded;
   await loadIcons(created, geoJson);

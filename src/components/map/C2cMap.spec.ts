@@ -2489,6 +2489,38 @@ describe('C2cMap', () => {
       wrapper.unmount();
     });
 
+    it('names a highlighted line with its label, a highlighted marker on itself only', async () => {
+      const hut = { document_id: 5, type: 'w', waypoint_type: 'hut', geometry: { geom: point(6.81, 45.91) } };
+      // a name to show: no label without one
+      const title = 'Voie';
+      const withLine = {
+        ...route,
+        title,
+        geometry: { geom: point(6.8, 45.9), geom_detail: line([6.8, 45.9], [6.81, 45.91]) },
+        associations: { waypoints: [hut] },
+      };
+      const other = { ...route, document_id: 2, title };
+      const { wrapper } = await mountMap({ documents: [withLine, other], show3d: true });
+      await open3d(wrapper);
+      const labels = () =>
+        shownMarkers()
+          .map((marker) => marker.getElement())
+          .filter((element) => element.classList.contains('c2c-map-label'));
+
+      await wrapper.setProps({ highlightedDocument: withLine });
+      await flushPromises();
+      expect(labels().map((element) => element.textContent)).toEqual(['Voie']);
+
+      await wrapper.setProps({ highlightedDocument: other });
+      await flushPromises();
+      expect(labels()).toHaveLength(0);
+      const marker = shownMarkers()
+        .map((marker) => marker.getElement())
+        .find((element) => element.dataset.key === 'documents:r:2:point')!;
+      expect(marker.classList).toContain('is-highlighted');
+      wrapper.unmount();
+    });
+
     describe('flyover', () => {
       const play = async (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) => {
         await wrapper.find('.ol-control-play button').trigger('click');
