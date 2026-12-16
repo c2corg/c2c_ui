@@ -3607,6 +3607,8 @@ function close3d() {
   // an edited map stays there after a resize too
   userMoved = editor ? true : moved;
   bounds3d = null;
+  // a feature still highlighted gets its 2D label back, which its 3D marker replaced
+  renderDocuments();
   updateDensityOverlays();
   updateWaypointsOverlay();
 }
