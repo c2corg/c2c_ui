@@ -2,9 +2,9 @@
 // server. A file becomes its tracks (a GPX track with its segments, a GPX route, a KML or GeoJSON line) and its
 // waypoints, in longitude and latitude, [lon, lat, elevation, time in seconds] (0 where the file has none).
 //
-// The reading of the files: GeoJSON here, the other formats in gps-file-read.ts (OpenLayers, loaded when such a file
-// comes); gps-file-input.ts reads the files of the inputs and of the drops.
-import { writeGpx } from './formats';
+// The reading of the files: GeoJSON here, the other formats in gps-file-read.ts (the readers of js/geo/formats, loaded
+// when such a file comes); gps-file-input.ts reads the files of the inputs and of the drops.
+import { writeGpx } from './formats/gpx';
 import { lineCoordinates } from './geometry';
 import { fromLonLat, geometryFromLonLat } from './projection';
 import { computeKeyFigures, computeProfile, SMOOTHING_RADIUS } from './track-statistics';

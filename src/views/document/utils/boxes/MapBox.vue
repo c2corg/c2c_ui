@@ -90,7 +90,9 @@ import { parseMapUrl } from '@/components/map/map-url-state';
 import { documentOverlayScope } from '@/components/map/waypoints-overlay';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import bus from '@/js/event-bus';
-import { writeGpx, writeKml, type ExportedFeature } from '@/js/geo/formats';
+import { GPX_MIME, writeGpx } from '@/js/geo/formats/gpx';
+import { KML_MIME, writeKml } from '@/js/geo/formats/kml';
+import type { ExportedFeature } from '@/js/geo/formats/xml';
 import { documentProperty, useDocumentType } from '@/js/properties';
 import utils from '@/js/utils';
 import { TABLET_BREAKPOINT } from '@/stores/screen';
@@ -192,11 +194,11 @@ function resizePin() {
 }
 
 function downloadKml() {
-  downloadFeature(writeKml, '.kml', 'application/vnd.google-earth.kml+xml');
+  downloadFeature(writeKml, '.kml', KML_MIME);
 }
 
 function downloadGpx() {
-  downloadFeature(writeGpx, '.gpx', 'application/gpx+xml');
+  downloadFeature(writeGpx, '.gpx', GPX_MIME);
 }
 
 // only the geometry of the document, not the associated documents

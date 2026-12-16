@@ -1,7 +1,10 @@
-// The reading of a GPS file (gps-file.ts): GPX, KML, FIT and TCX with the readers of gps-parsers.ts, GeoJSON without
+// The reading of a GPS file (gps-file.ts): GPX, KML, FIT and TCX with the readers of js/geo/formats, GeoJSON without
 // them. gps-file-input.ts imports this module when such a file comes, not before (the FIT reader is the heavy one).
+import { readFit } from './formats/fit';
+import { readGpx } from './formats/gpx';
+import { readKml } from './formats/kml';
+import { readTcx } from './formats/tcx';
 import { type GpsFile, gpsFileOf, parseJsonObject, type ReadFeature, readGeoJson } from './gps-file';
-import { readFit, readGpx, readKml, readTcx } from './gps-parsers';
 
 type Reader = (content: string) => ReadFeature[];
 

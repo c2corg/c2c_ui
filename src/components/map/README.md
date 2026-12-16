@@ -16,8 +16,9 @@ The Yeti portal is on it too (`YetiMap.vue`): OpenLayers is no longer used.
 - Loaded when used: the flyover (`MapFlyover.vue`, `map-3d-flyover.ts`), the panorama (`MapPanorama.vue`,
   `panorama*.ts`), the camera view (`CameraView.vue`), deck.gl for the paragliding flights (`map-3d-flight-layers.ts`).
 - The GPS files: read by `src/js/geo/gps-file-input.ts` (inputs, drops, tracker activities), `gps-file.ts` (GeoJSON,
-  the tracks) and `gps-file-read.ts` with `gps-parsers.ts` (GPX, KML, TCX, FIT, loaded when such a file comes); kept
-  on the device by `src/stores/gps-files.ts` for the map of /map (`MapTracksPanel.vue`).
+  the tracks) and `gps-file-read.ts` with the formats of `src/js/geo/formats/` (`gpx.ts`, `kml.ts`, `tcx.ts`, `fit.ts`:
+  the reader of each, and the writer of GPX and KML; loaded when such a file comes); kept on the device by
+  `src/stores/gps-files.ts` for the map of /map (`MapTracksPanel.vue`).
 - For the page that owns the map (`map-extension.ts`; nothing in `C2cMap` is named after an owner): the `loaded` event
   gives the map, the anchors of the layer stack (`overlays`, `lines`, `points`, `top`: `map.addLayer(layer,
 anchors.lines)`) and the popup of the map (one card at a time, which moves the map to show it whole); the style is

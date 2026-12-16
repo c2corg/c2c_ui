@@ -211,7 +211,7 @@ ul{margin:.4rem 0;padding-left:1.2rem}
 <text x="58" y="614.0" font-weight="700">file-drop.ts</text>
 <rect x="290" y="468" width="210" height="46" rx="4" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".4"/>
 <text x="298" y="488.0" font-weight="700">gps-file-read.ts</text>
-<text x="298" y="502.0" fill-opacity=".8">GPX/KML/TCX/FIT (gps-parsers.ts)</text>
+<text x="298" y="502.0" fill-opacity=".8">GPX/KML/TCX/FIT (js/geo/formats)</text>
 <rect x="290" y="528" width="210" height="46" rx="4" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".4"/>
 <text x="298" y="548.0" font-weight="700">stores/gps-files</text>
 <text x="298" y="562.0" fill-opacity=".8">IndexedDB</text>
@@ -248,7 +248,7 @@ ul{margin:.4rem 0;padding-left:1.2rem}
 <text x="908" y="596" text-anchor="start" fill-opacity=".8">static import of C2cMap (no async alias)</text>
 </g>
 </svg>
-<figcaption>Simplified, left to right: pages, loaders, the <code>C2cMap.vue</code> chunk, the shared engines. Solid lines are static imports; dashed lines are dynamic <code>import()</code>. Nine callers reach <code>C2cMap</code> through the async <code>MapView</code> (the five page boxes into <code>generic-components.ts</code>); <code>MapInputRow</code> (green) imports it directly. Yeti mounts <code>C2cMap</code> in its own chunk (<code>YetiMap.vue</code>), with the layer catalogue (<code>map-layers.ts</code>); no code of OpenLayers is left, the GPX, KML, TCX and FIT files are read by <code>gps-parsers.ts</code>. The line on the left and the one below the pages go to the GPS files group: <code>MapInputRow</code> uses <code>gps-file-input</code>, <code>file-drop</code> and <code>document-geometry</code>; <code>MapTracksPanel</code> and <code>WaypointsMapView</code> as labelled. Members of some groups are collapsed into one box.</figcaption>
+<figcaption>Simplified, left to right: pages, loaders, the <code>C2cMap.vue</code> chunk, the shared engines. Solid lines are static imports; dashed lines are dynamic <code>import()</code>. Nine callers reach <code>C2cMap</code> through the async <code>MapView</code> (the five page boxes into <code>generic-components.ts</code>); <code>MapInputRow</code> (green) imports it directly. Yeti mounts <code>C2cMap</code> in its own chunk (<code>YetiMap.vue</code>), with the layer catalogue (<code>map-layers.ts</code>); no code of OpenLayers is left, the GPX, KML, TCX and FIT files are read by the modules of <code>js/geo/formats</code>. The line on the left and the one below the pages go to the GPS files group: <code>MapInputRow</code> uses <code>gps-file-input</code>, <code>file-drop</code> and <code>document-geometry</code>; <code>MapTracksPanel</code> and <code>WaypointsMapView</code> as labelled. Members of some groups are collapsed into one box.</figcaption>
 </figure>
 
 <h2 id="callers">All callers and what they pass</h2>
@@ -357,7 +357,7 @@ ul{margin:.4rem 0;padding-left:1.2rem}
 <tr><td>Protected areas: swisstopo WMTS and a biodiv WMS with GetFeatureInfo</td><td><code>C2cMap</code>: BiodivSports and Swiss zones, with popups</td><td>converge on the shared ones</td></tr>
 <tr><td>Overlays: avalanche bulletins (859), winter hiking routes WMS, meteo, Data-Avalanche, FFVL, FlowCapt, Nivose, ROMMA; picked by pixel (<code>getData</code>) and WMS GetFeatureInfo</td><td>none</td><td>Yeti feature modules: GeoJSON/raster sources plus a click handler; picking by lon/lat GetFeatureInfo</td></tr>
 <tr><td>Route drawing: <code>RouteLayer</code> (787): Draw, Modify, Snap, split, live distance/bearing label</td><td><code>track-editor.ts</code></td><td>the shared editor, which gains the label</td></tr>
-<tr><td>GPX import (<code>ol.format.GPX</code>), GPX and KML export</td><td><code>readGpsInput</code>; <code>writeGpx</code> / <code>writeKml</code> (<code>js/geo/formats</code>, used by MapBox)</td><td>shared</td></tr>
+<tr><td>GPX import (<code>ol.format.GPX</code>), GPX and KML export</td><td><code>readGpsInput</code>; <code>writeGpx</code> / <code>writeKml</code> (<code>js/geo/formats/gpx</code>, <code>kml</code>: a reader and a writer for each format, used by MapBox)</td><td>shared</td></tr>
 <tr><td>Elevation profile: own d3 chart (665), elevations from the WPS</td><td>shared <code>ElevationProfile.vue</code> (the track's own elevations)</td><td>decided: the common behaviour. The shared chart with the track's own elevations, and one action to fill or correct them from the Mapterhorn terrain model through the shared helpers (<code>fixGeometryElevations</code>, <code>sampleTerrain</code>), as the edition form does. Yeti's WPS elevation call goes</td></tr>
 <tr><td>Legend: <code>YetiMapLegend</code> (97)</td><td>slopes legend inside <code>C2cMap</code></td><td>one generic legend (<code>MapLegend</code> in PR 5522)</td></tr>
 <tr><td>Settings: localStorage <code>yeti-map-*</code> keys; <code>?bulletin=</code> in the URL</td><td><code>map-url-state.ts</code> (URL and storage)</td><td>keep Yeti's keys through a settings-key option</td></tr>

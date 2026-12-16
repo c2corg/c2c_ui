@@ -134,7 +134,8 @@ import { useYetixStore } from '@/components/yeti/yetix';
 import yetixEvents from '@/components/yeti/yetix-events';
 import type { SelectorLayer } from '@/components/yeti/yetix-types';
 import { useGlobalProperties } from '@/js/composables/global-properties';
-import { writeGpx, writeKml } from '@/js/geo/formats';
+import { GPX_MIME, writeGpx } from '@/js/geo/formats/gpx';
+import { KML_MIME, writeKml } from '@/js/geo/formats/kml';
 import { geometryFromLonLat } from '@/js/geo/projection';
 import isIos from '@/js/is-ios';
 import utils from '@/js/utils';
@@ -151,7 +152,7 @@ const format = ref('GPX');
 const featuresTitleInput = useTemplateRef<HTMLElement>('featuresTitleInput');
 const gpxFileInput = useTemplateRef<HTMLInputElement>('gpxFileInput');
 // iOS has no file type for GPX: its picker would grey out GPX files
-const gpxAccept = isIos() ? undefined : '.gpx,application/gpx+xml';
+const gpxAccept = isIos() ? undefined : `.gpx,${GPX_MIME}`;
 
 const features = computed(() => Yetix.features);
 const featuresTitle = computed(() => Yetix.featuresTitle as string);
@@ -221,9 +222,9 @@ function downloadCourse() {
     return window.alert($gettext('Action is disabled. You must confirm simplified geometry first.'));
   }
   if (format.value === 'GPX') {
-    downloadFeatures(writeGpx, '.gpx', 'application/gpx+xml');
+    downloadFeatures(writeGpx, '.gpx', GPX_MIME);
   } else if (format.value === 'KML') {
-    downloadFeatures(writeKml, '.kml', 'application/vnd.google-earth.kml+xml');
+    downloadFeatures(writeKml, '.kml', KML_MIME);
   }
 }
 
