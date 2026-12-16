@@ -372,6 +372,51 @@ describe('CameraView', () => {
       wrapper.unmount();
     });
 
+    it('tells for a while how to fit the telephoto lens, while its field is not fitted', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      camera({ main: { stop: vi.fn() }, tele: { stop: vi.fn() } }, [
+        { kind: 'videoinput', label: 'Back Telephoto Camera', deviceId: 'tele' },
+      ]);
+      const wrapper = mountView();
+      await flushPromises();
+      const tele = () => wrapper.findAll('.camera-view-zoom-stop')[1].trigger('click');
+      expect(wrapper.find('.camera-view-hint').exists()).toBe(false);
+      await tele();
+      await flushPromises();
+      expect(wrapper.find('.camera-view-hint').exists()).toBe(true);
+      vi.advanceTimersByTime(6_000);
+      await flushPromises();
+      expect(wrapper.find('.camera-view-hint').exists()).toBe(false);
+
+      // again at the next opening of the lens; a tap opens the card of the alignment
+      await wrapper.findAll('.camera-view-zoom-stop')[0].trigger('click');
+      await flushPromises();
+      expect(wrapper.find('.camera-view-hint').exists()).toBe(false);
+      await tele();
+      await flushPromises();
+      await wrapper.find('.camera-view-hint').trigger('click');
+      expect(wrapper.find('.camera-view-hint').exists()).toBe(false);
+      expect(wrapper.find('.camera-view-align').exists()).toBe(true);
+
+      // a pinch fits it: no more hint
+      const pointer = pointerOn(wrapper);
+      pointer('pointerdown', 1, 200, 400);
+      pointer('pointerdown', 2, 200, 500);
+      pointer('pointermove', 2, 200, 530);
+      pointer('pointermove', 2, 200, 560);
+      pointer('pointerup', 2, 200, 560);
+      pointer('pointerup', 1, 200, 400);
+      expect(localStorage.getItem('camera-view-field-tele')).not.toBeNull();
+      await wrapper.findAll('.camera-view-zoom-stop')[0].trigger('click');
+      await flushPromises();
+      await wrapper.findAll('.camera-view-zoom-stop')[1].trigger('click');
+      await flushPromises();
+      expect(wrapper.find('.camera-view-hint').exists()).toBe(false);
+      localStorage.removeItem('camera-view-field-tele');
+      vi.useRealTimers();
+      wrapper.unmount();
+    });
+
     it('names the telephoto lens by its zoom once its field is fitted', async () => {
       // a field of 24° against the 62° of the main camera: a lens of 3×
       localStorage.setItem('camera-view-field-tele', String((24 * Math.PI) / 180));

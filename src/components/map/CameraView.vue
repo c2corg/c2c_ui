@@ -107,6 +107,13 @@
         <fa-icon icon="route" />
       </button>
 
+      <!-- the telephoto lens, its zoom not known yet (the browser does not tell it): for a while, the way to fit its
+           field; a tap opens the card of the alignment, where a pinch fits it -->
+      <button v-if="teleHint && !aligning" type="button" class="camera-view-chip camera-view-hint" @click="fitTele">
+        <fa-icon icon="search" />
+        <span>{{ $gettext('Zoom of this lens unknown. Names too close or too far apart? Tap, then pinch.') }}</span>
+      </button>
+
       <!-- the zooms the device has (none: no buttons), between the small map and the button of the waypoints -->
       <div v-if="stopButtons.length" class="camera-view-zoom" role="group" :aria-label="$gettext('Zoom')">
         <button
@@ -320,11 +327,27 @@ const stopButtons = computed(() =>
   }))
 );
 
+// the hint of the telephoto lens not fitted yet: shown at each opening of it until a pinch fits it
+const TELE_HINT_TIME = 6_000;
+const teleHint = ref(false);
+let teleHintTimer = 0;
+function showTeleHint(shown: boolean) {
+  clearTimeout(teleHintTimer);
+  teleHint.value = shown;
+  if (shown) teleHintTimer = window.setTimeout(() => (teleHint.value = false), TELE_HINT_TIME);
+}
+function fitTele() {
+  showTeleHint(false);
+  aligning.value = true;
+  selected.value = null;
+}
+
 async function pickStop(index: number) {
   const stop = stops.value[index];
   if (!stop || index === stopIndex.value) return;
   const wasTele = onTele();
   stopIndex.value = index;
+  showTeleHint(stop.kind === 'tele' && !teleField);
   if (stop.kind === 'tele') {
     zoom = 1;
     await startCamera(stop.deviceId);
@@ -1400,8 +1423,10 @@ function onPointerMove(event: PointerEvent) {
     if (pinch) {
       const fit = (value: number) =>
         Math.max(FIELD_MIN, Math.min(FIELD_MAX, 2 * Math.atan(Math.tan(value / 2) * (pinch / distance))));
-      if (onTele()) teleField = fit(currentField());
-      else field = fit(field);
+      if (onTele()) {
+        teleField = fit(currentField());
+        showTeleHint(false);
+      } else field = fit(field);
       saveField();
     }
     pinch = distance;
@@ -1600,6 +1625,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('deviceorientationabsolute', onAbsolute);
   window.removeEventListener('deviceorientation', onOrientation);
   clearTimeout(sensorTimer);
+  clearTimeout(teleHintTimer);
   if (frame) cancelAnimationFrame(frame);
   stream?.getTracks().forEach((track) => track.stop());
 });
@@ -1671,6 +1697,18 @@ onBeforeUnmount(() => {
 /* under the message, when there is one */
 .camera-view-message ~ .camera-view-chip {
   top: calc(env(safe-area-inset-top) + 3rem);
+}
+
+/* the hint of the telephoto lens: above the buttons of the zoom, whatever the message at the top */
+.camera-view-chip.camera-view-hint,
+.camera-view-message ~ .camera-view-chip.camera-view-hint {
+  top: auto;
+  bottom: calc(env(safe-area-inset-bottom) + 58px + 52px + 8px);
+  max-width: calc(100% - 2 * 12px);
+
+  @container (orientation: landscape) {
+    bottom: calc(env(safe-area-inset-bottom) + 52px + 52px + 8px);
+  }
 }
 
 .camera-view-chip {
