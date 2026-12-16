@@ -232,6 +232,43 @@ describe('C2cMap, for its owner', () => {
       expect(mounted.wrapper.find('.ol-control-layer-switcher-button').exists()).toBe(false);
       mounted.wrapper.unmount();
     });
+    it('keeps the panel and the button in the map in the full screen of the map, and puts the panel back in the page after', async () => {
+      const target = document.createElement('div');
+      target.id = 'layers-tab';
+      document.body.appendChild(target);
+      const mounted = await mount({ layerPanelTarget: '#layers-tab' }, owner({ layerPanelTarget: '#layers-tab' }));
+      await flushPromises();
+      const root = mounted.wrapper.element as HTMLElement;
+      let fullscreenElement: Element | null = null;
+      Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => fullscreenElement });
+      const change = async (element: Element | null) => {
+        fullscreenElement = element;
+        document.dispatchEvent(new Event('fullscreenchange'));
+        await flushPromises();
+      };
+      try {
+        expect(target.querySelector('.ol-control-layer-switcher')).not.toBeNull();
+        await change(root);
+        // the fullscreen element is the map: the panel is in it, with its button, not in the page
+        expect(target.querySelector('.ol-control-layer-switcher')).toBeNull();
+        expect(root.querySelector('.ol-control-layer-switcher-button')).not.toBeNull();
+        const panel = root.querySelector<HTMLElement>('.ol-control-layer-switcher')!;
+        expect(panel).not.toBeNull();
+        expect(panel.classList.contains('ol-control-layer-switcher--embedded')).toBe(false);
+        expect(panel.style.display).toBe('none');
+        await mounted.wrapper.find('.ol-control-layer-switcher-button button').trigger('click');
+        expect(panel.style.display).not.toBe('none');
+        await change(null);
+        const back = target.querySelector<HTMLElement>('.ol-control-layer-switcher')!;
+        expect(back).not.toBeNull();
+        expect(back.classList.contains('ol-control-layer-switcher--embedded')).toBe(true);
+        expect(back.style.display).not.toBe('none');
+        expect(root.querySelector('.ol-control-layer-switcher-button')).toBeNull();
+      } finally {
+        delete (document as unknown as Record<string, unknown>).fullscreenElement;
+        mounted.wrapper.unmount();
+      }
+    });
   });
 
   describe('the key of the settings', () => {

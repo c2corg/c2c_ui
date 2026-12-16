@@ -108,7 +108,7 @@
     </div>
 
     <div
-      v-if="!layerPanelTarget"
+      v-if="!embeddedPanel"
       class="ol-control ol-control-layer-switcher-button"
       :title="$gettext('Layers', 'Map controls')"
     >
@@ -211,25 +211,25 @@
     <!-- or in the page (layerPanelTarget), always shown, where the owner of the map has a place for it; defer: the target is
          in the page, which may be mounted in the same pass -->
     <teleport
-      :to="layerPanelTarget || 'body'"
-      :disabled="!layerPanelTarget && (!showLayerSwitcher || layerPanelInMap || isFullscreen)"
-      :defer="!!layerPanelTarget"
+      :to="embeddedPanel ? layerPanelTarget : 'body'"
+      :disabled="!embeddedPanel && (!showLayerSwitcher || layerPanelInMap || isFullscreen)"
+      :defer="embeddedPanel"
     >
       <div
-        v-show="!!layerPanelTarget || showLayerSwitcher"
+        v-show="embeddedPanel || showLayerSwitcher"
         ref="layerSwitcher"
         class="ol-control-layer-switcher"
         :class="[
-          `ol-control-layer-switcher--${layerPanelTarget ? 'embedded' : layerPanelForm}`,
+          `ol-control-layer-switcher--${embeddedPanel ? 'embedded' : layerPanelForm}`,
           { 'ol-control-layer-switcher--low': mapSize.height < 450 },
         ]"
         :style="{ '--map-right': `${mapRight}px` }"
-        :role="layerPanelInMap || layerPanelTarget ? undefined : 'dialog'"
+        :role="layerPanelInMap || embeddedPanel ? undefined : 'dialog'"
         :aria-label="$gettext('Layers', 'Map controls')"
         tabindex="-1"
         @click.stop=""
       >
-        <header v-if="!layerPanelInMap && !layerPanelTarget" class="ol-control-layer-switcher-title">
+        <header v-if="!layerPanelInMap && !embeddedPanel" class="ol-control-layer-switcher-title">
           {{ $gettext('Layers', 'Map controls') }}
         </header>
         <div class="ol-control-layer-switcher-layers">
@@ -317,7 +317,7 @@
         </div>
         <!-- at the place of the layers button, in every form -->
         <button
-          v-if="!layerPanelTarget"
+          v-if="!embeddedPanel"
           type="button"
           class="ol-control-layer-switcher-close"
           :title="$gettext('Close')"
@@ -1086,6 +1086,9 @@ const layerPanelForm = computed(() => {
   return window.innerWidth < PHONE_BREAKPOINT || window.innerHeight < 500 ? 'fullscreen' : 'modal';
 });
 const layerPanelInMap = computed(() => layerPanelForm.value.startsWith('drawer'));
+// the panel in the page of the owner (layerPanelTarget), outside the full screen: the fullscreen element is the map, so
+// there the panel and its button are those of the map, and the embedded one comes back after
+const embeddedPanel = computed(() => !!props.layerPanelTarget && !isFullscreen.value);
 // where the dialog goes, on the right of the map
 const mapRight = ref(0);
 const layerSwitcherEl = useTemplateRef<HTMLElement>('layerSwitcher');
