@@ -145,7 +145,7 @@ const period = computed(() => {
 <style scoped>
 .area-card {
   width: 300px;
-  max-width: calc(100vw - 4rem);
+  max-width: 100%;
   font-size: 0.9em;
   text-align: left;
   user-select: text;
@@ -204,11 +204,8 @@ details {
   margin-bottom: 0.75rem;
 }
 
-/* long ones scroll */
 .area-description {
-  max-height: 150px;
   margin-bottom: 0.4rem;
-  overflow-y: auto;
 }
 
 .area-contact {

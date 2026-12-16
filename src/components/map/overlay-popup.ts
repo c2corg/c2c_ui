@@ -44,7 +44,7 @@ export function createPopup(map: MapLibreMap, appContext: AppContext): OverlayPo
     closeButton: false,
     closeOnClick: false,
     closeOnMove: false,
-    maxWidth: 'none',
+    maxWidth: '',
     className: 'map-overlay-popup',
     anchor: 'top-left',
     offset: 6,

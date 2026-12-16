@@ -1,6 +1,6 @@
 <template>
   <!-- the card of a protection area of the Swiss federal map, in a popup of the map as those of the stations -->
-  <icon-popup>
+  <icon-popup class="protection-card">
     <template #header>{{ sensitiveAreaHeader($gettext) }}</template>
     <div class="area-card">
       <p class="swiss-type">{{ type }}</p>
@@ -85,9 +85,7 @@ const url = computed(() => httpUrl(props.data.properties.url_kanton) ?? '');
 <style scoped>
 .area-card {
   width: 300px;
-  max-width: calc(100vw - 4rem);
-  max-height: 260px;
-  overflow-y: auto;
+  max-width: 100%;
   font-size: 0.9em;
   text-align: left;
   user-select: text;
