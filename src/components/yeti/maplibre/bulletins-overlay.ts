@@ -280,11 +280,13 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
           deep: true,
         });
 
-        let opened = false;
+        // the owner of the popup: hiding the overlay closes its card, not that of another overlay
+        const owner = Symbol(REGIONS);
+        // the region of the card, to show a refreshed rating only on the card of that region
+        let selected: string | null = null;
         const close = () => {
-          if (!opened) return;
-          opened = false;
-          host.popup.close();
+          selected = null;
+          if (host.popup.isOpen(owner)) host.popup.close(owner);
         };
         watch(
           () => Yetix.showAvalancheBulletins,
@@ -317,14 +319,19 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
             : null;
         };
         const show = (lngLat: [number, number], data: BulletinPopupData) => {
-          host.popup.open(lngLat, BulletinPopup, {
-            data,
-            'onOpen-bulletin': () => {
-              Yetix.setSelectedBulletin({ regionId: data.regionId, name: data.name ?? data.regionId });
-              close();
+          host.popup.open(
+            lngLat,
+            BulletinPopup,
+            {
+              data,
+              'onOpen-bulletin': () => {
+                Yetix.setSelectedBulletin({ regionId: data.regionId, name: data.name ?? data.regionId });
+                close();
+              },
             },
-          });
-          opened = true;
+            owner
+          );
+          selected = data.regionId;
         };
 
         base.addHandler(host, {
@@ -347,8 +354,11 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
             };
             // a long session: the ratings may be over by now, asked again for the next click
             void loadRatings().then((refreshed) => {
-              // the popup of the same region, still open: shows the new rating
-              if (refreshed && opened) show(lngLat, { ...data, rating: ratingOf(regionId) });
+              // the popup of the same region, still open (not closed, nor the one of another region or overlay since): shows
+              // the new rating
+              if (refreshed && selected === regionId && host.popup.isOpen(owner)) {
+                show(lngLat, { ...data, rating: ratingOf(regionId) });
+              }
             });
             show(lngLat, data);
             return true;

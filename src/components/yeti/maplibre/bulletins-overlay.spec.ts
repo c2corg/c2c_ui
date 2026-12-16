@@ -77,6 +77,10 @@ describe('ratedColor', () => {
   });
 });
 
+// the data of the nth card opened
+const cardOf = (host: ReturnType<typeof fakeHost>, n: number) =>
+  (host.popup.open.mock.calls[n][2] as { data: { regionId: string; rating: { level: number } | null } }).data;
+
 describe('bulletinsOverlay', () => {
   it('adds the regions under the overlays anchor and the diamonds over the documents, hidden, with its button first', () => {
     const map = newMap();
@@ -135,14 +139,14 @@ describe('bulletinsOverlay', () => {
     const hit = { properties: { id: 'FR-03', name: 'Mont Blanc', country: 'FR' }, geometry: {} };
     expect(handler.onClick!({ lngLat: { lng: 6.5, lat: 45.5 } } as never, [hit] as never)).toBe(true);
 
-    const [lngLat, , props] = host.popup.open.mock.calls[0];
+    const [lngLat, , props = {}] = host.popup.open.mock.calls[0];
     expect(lngLat).toEqual([6.5, 45.5]);
     expect(props.data).toMatchObject({
       regionId: 'FR-03',
       name: 'Mont Blanc',
       rating: { level: 3, problems: ['wind_slab'] },
     });
-    props['onOpen-bulletin']();
+    (props['onOpen-bulletin'] as () => void)();
     expect(Yetix.selectedBulletin).toEqual({ regionId: 'FR-03', name: 'Mont Blanc' });
     expect(host.popup.close).toHaveBeenCalled();
   });
@@ -160,6 +164,75 @@ describe('bulletinsOverlay', () => {
     expect(click([hit])).toBe(true);
     expect(click([])).toBe(false);
     expect(host.popup.close).toHaveBeenCalledOnce();
+  });
+  it('does not close the card of another overlay when it is hidden', async () => {
+    const host = fakeHost();
+    const Yetix = useYetixStore();
+    bulletinsOverlay((text) => text).add(newMap() as never, anchors, host);
+    Yetix.setShowAvalancheBulletins(true);
+    await flushPromises();
+    host.handlers[0].onClick!(
+      { lngLat: { lng: 6, lat: 45 } } as never,
+      [{ properties: { id: 'FR-03' }, geometry: {} }] as never
+    );
+    expect(host.popup.isOpen()).toBe(true);
+    // a station took the popup since
+    const station = Symbol('station');
+    host.popup.open([6, 46], {}, {}, station);
+    Yetix.setShowAvalancheBulletins(false);
+    await nextTick();
+    expect(host.popup.isOpen(station)).toBe(true);
+  });
+  it('shows the refreshed ratings on the card of the region clicked, not over the one clicked after', async () => {
+    const host = fakeHost();
+    const Yetix = useYetixStore();
+    bulletinsOverlay((text) => text).add(newMap() as never, anchors, host);
+    Yetix.setShowAvalancheBulletins(true);
+    await flushPromises();
+    // a long session: the ratings are old
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 16 * 60 * 1000 });
+    try {
+      let answer!: (rows: RegionRating[]) => void;
+      vi.mocked(avalancheBulletins.getLatestRatings).mockReturnValueOnce(
+        new Promise<RegionRating[]>((resolve) => (answer = resolve))
+      );
+      const click = (id: string) =>
+        host.handlers[0].onClick!(
+          { lngLat: { lng: 6, lat: 45 } } as never,
+          [{ properties: { id }, geometry: {} }] as never
+        );
+      click('FR-03');
+      click('FR-04');
+      expect(host.popup.open).toHaveBeenCalledTimes(2);
+      answer([rating('FR-03', 3), rating('FR-04', 2)]);
+      await flushPromises();
+      // FR-03 does not replace FR-04
+      expect(host.popup.open).toHaveBeenCalledTimes(2);
+      expect(host.popup.open.mock.calls[1][3]).toBeDefined();
+      expect(cardOf(host, 1).regionId).toBe('FR-04');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('shows the refreshed rating on the card of the region still open', async () => {
+    const host = fakeHost();
+    const Yetix = useYetixStore();
+    bulletinsOverlay((text) => text).add(newMap() as never, anchors, host);
+    Yetix.setShowAvalancheBulletins(true);
+    await flushPromises();
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 16 * 60 * 1000 });
+    try {
+      vi.mocked(avalancheBulletins.getLatestRatings).mockResolvedValueOnce([rating('FR-03', 4)]);
+      host.handlers[0].onClick!(
+        { lngLat: { lng: 6, lat: 45 } } as never,
+        [{ properties: { id: 'FR-03' }, geometry: {} }] as never
+      );
+      await flushPromises();
+      expect(host.popup.open).toHaveBeenCalledTimes(2);
+      expect(cardOf(host, 1).rating).toMatchObject({ level: 4 });
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it('shows a region with no rating as one of the others, and asks again when the endpoint had nothing', async () => {
     vi.mocked(getRegionGeoJson).mockResolvedValueOnce([]);

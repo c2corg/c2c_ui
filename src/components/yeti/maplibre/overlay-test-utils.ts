@@ -2,13 +2,28 @@
 import { vi } from 'vitest';
 
 import type { OverlayHost } from './overlay';
+import type { OverlayPopup, PopupOwner } from './popup';
 
 import type { MapPointerHandler } from '@/components/map/map-extension';
 
 // handlers added, and a popup that records what it is asked
 export function fakeHost() {
   const handlers: MapPointerHandler[] = [];
-  const popup = { open: vi.fn(), close: vi.fn(), isOpen: vi.fn(() => false) };
+  // as the real one: one card at a time, closed only by its owner
+  let owner: PopupOwner | undefined;
+  let shown = false;
+  const popup = {
+    open: vi.fn<OverlayPopup['open']>((_lngLat, _component, _props, by) => {
+      shown = true;
+      owner = by;
+    }),
+    close: vi.fn<OverlayPopup['close']>((by) => {
+      if (by !== undefined && by !== owner) return;
+      shown = false;
+      owner = undefined;
+    }),
+    isOpen: vi.fn<OverlayPopup['isOpen']>((by) => shown && (by === undefined || by === owner)),
+  };
   const host = {
     handlers,
     popup,

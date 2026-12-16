@@ -388,7 +388,9 @@ export class FakePopup {
     this.lngLat = lngLat;
     return this;
   }
+  // as MapLibre: a popup already open is removed first, and emits `close` at once
   addTo() {
+    this.remove();
     this.open = true;
     return this;
   }

@@ -139,7 +139,8 @@ export function iconOverlay(config: IconOverlayConfig, $gettext: Translate): Yet
             .finally(() => (loading = null));
         };
 
-        let opened = false;
+        // the owner of the popup: hiding this overlay closes its card, not that of another
+        const owner = Symbol(config.id);
         let hovered: number | string | null = null;
         const unhover = () => {
           if (hovered === null) return;
@@ -148,9 +149,7 @@ export function iconOverlay(config: IconOverlayConfig, $gettext: Translate): Yet
           map.getCanvas().style.cursor = '';
         };
         const close = () => {
-          if (!opened) return;
-          opened = false;
-          host.popup.close();
+          if (host.popup.isOpen(owner)) host.popup.close(owner);
         };
 
         watch(
@@ -182,8 +181,7 @@ export function iconOverlay(config: IconOverlayConfig, $gettext: Translate): Yet
               return false;
             }
             const { component, props } = config.card(hit.properties);
-            host.popup.open((hit.geometry as Point).coordinates as [number, number], component, props);
-            opened = true;
+            host.popup.open((hit.geometry as Point).coordinates as [number, number], component, props, owner);
             return true;
           },
           onHover(_event, hits: MapGeoJSONFeature[]) {

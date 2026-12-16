@@ -112,11 +112,16 @@ describe('iconOverlay', () => {
     Yetix.setShowRomma(true);
     await flushPromises();
     expect(click([hit])).toBe(true);
-    expect(host.popup.open).toHaveBeenCalledWith([6.5, 45.9], expect.anything(), {
-      properties: hit.properties,
-      color: 'hsl(185, 45%, 40%)',
-      title: 'Col',
-    });
+    expect(host.popup.open).toHaveBeenCalledWith(
+      [6.5, 45.9],
+      expect.anything(),
+      {
+        properties: hit.properties,
+        color: 'hsl(185, 45%, 40%)',
+        title: 'Col',
+      },
+      expect.any(Symbol)
+    );
 
     expect(click([])).toBe(false);
     expect(host.popup.close).toHaveBeenCalledOnce();
@@ -135,6 +140,24 @@ describe('iconOverlay', () => {
     Yetix.setShowFfvl(false);
     await nextTick();
     expect(host.popup.close).toHaveBeenCalled();
+  });
+  it('does not close the card of another overlay when it is hidden', async () => {
+    vi.spyOn(http, 'get').mockResolvedValue(httpResponse({ data: collection() }));
+    const host = fakeHost();
+    const Yetix = useYetixStore();
+    overlayNamed('yeti-ffvl').add(newMap() as never, anchors, host);
+    Yetix.setShowFfvl(true);
+    await flushPromises();
+    host.handlers[0].onClick!(
+      {} as never,
+      [{ id: 0, properties: { name: 'Beacon' }, geometry: { type: 'Point', coordinates: [6, 45] } }] as never
+    );
+    // another overlay took the popup since
+    const other = Symbol('other');
+    host.popup.open([6, 46], {}, {}, other);
+    Yetix.setShowFfvl(false);
+    await nextTick();
+    expect(host.popup.isOpen(other)).toBe(true);
   });
   it('raises the icon under the pointer, with the pointer cursor, and takes the hover from the layers under it', async () => {
     vi.spyOn(http, 'get').mockResolvedValue(httpResponse({ data: collection() }));
