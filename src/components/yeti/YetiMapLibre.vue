@@ -37,7 +37,7 @@ import type { MapLoaded, MapPointerHandler } from '@/components/map/map-extensio
 import YetiMapLegend from '@/components/yeti/YetiMapLegend.vue';
 import YetiLayerSections from '@/components/yeti/maplibre/YetiLayerSections.vue';
 import { createPopup } from '@/components/yeti/maplibre/popup';
-import { loadRouteDocument } from '@/components/yeti/maplibre/route-document';
+import { fetchRouteDocument, frameRouteDocument } from '@/components/yeti/maplibre/route-document';
 import { editGeometryToRoute, routeToEditGeometry } from '@/components/yeti/maplibre/route-edit';
 import { yetiOverlays } from '@/components/yeti/maplibre/yeti-overlays';
 import { importRouteFile } from '@/components/yeti/route-import';
@@ -168,17 +168,16 @@ function onLoaded({ map, anchors }: MapLoaded) {
   // a route of Camptocamp (/yeti/1234)
   const documentId = route.params.document_id;
   if (documentId) {
-    loadRouteDocument(
-      map,
-      Number(documentId),
-      $language.current!,
-      (document) => $documentUtils.getDocumentTitle(document),
-      Yetix.VALID_MINIMUM_MAP_ZOOM / Yetix.ZOOM_DELTA - TILE_SIZE_ZOOM_OFFSET
-    )
-      .then(({ lines, title }) => {
-        Yetix.setFeatures(lines);
+    // the route it replaces: if the user imports or edits one while it is asked, that one stays
+    const started = toRaw(Yetix.features);
+    fetchRouteDocument(Number(documentId), $language.current!, (document) => $documentUtils.getDocumentTitle(document))
+      .then((loaded) => {
+        if (toRaw(Yetix.features) !== started) return;
+        // the zoom of Yeti, one more than MapLibre's
+        frameRouteDocument(map, loaded, Yetix.VALID_MINIMUM_MAP_ZOOM - TILE_SIZE_ZOOM_OFFSET);
+        Yetix.setFeatures(loaded.lines);
         // a route without detail: its place is shown, and it is no route of Yeti
-        if (lines.length) Yetix.setFeaturesTitle(title);
+        if (loaded.lines.length) Yetix.setFeaturesTitle(loaded.title);
         else forgetEmptyRoute();
       })
       .catch((error) => console.warn(error));

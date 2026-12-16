@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { loadRouteDocument } from './route-document';
+import { fetchRouteDocument, frameRouteDocument } from './route-document';
 
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
@@ -16,8 +16,8 @@ const title = (document: C2cDocument) => `Route ${document.document_id}`;
 
 afterEach(() => vi.restoreAllMocks());
 
-describe('loadRouteDocument', () => {
-  it('gives the detailed geometry as lines in degrees, and frames the route', async () => {
+describe('fetchRouteDocument', () => {
+  it('gives the detailed geometry as lines in degrees, its title and its bounds', async () => {
     const getCooked = answer({
       geom: JSON.stringify({ type: 'Point', coordinates: fromLonLat([6, 45]) }),
       geom_detail: JSON.stringify({
@@ -28,31 +28,51 @@ describe('loadRouteDocument', () => {
         ],
       }),
     });
-    const fake = map();
 
-    const { lines, title: loaded } = await loadRouteDocument(fake as never, 12, 'fr', title, 12);
+    const { lines, title: loaded, bounds } = await fetchRouteDocument(12, 'fr', title);
 
     expect(getCooked).toHaveBeenCalledWith(12, 'fr');
     expect(loaded).toBe('Route 1');
     expect(lines).toHaveLength(1);
     expect(lines[0][1][0]).toBeCloseTo(6.2);
     expect(lines[0][1][2]).toBeCloseTo(1200);
-    expect(fake.fitBounds).toHaveBeenCalledOnce();
-    expect(fake.setZoom).not.toHaveBeenCalled();
+    expect(bounds![0]).toBeCloseTo(6);
+    expect(bounds![3]).toBeCloseTo(45.1);
   });
-  it('shows the place of a route without detail, from far enough for the form to be usable', async () => {
+  it('gives the place of a route without detail', async () => {
     answer({
       geom: JSON.stringify({ type: 'Point', coordinates: fromLonLat([6, 45]) }),
       geom_detail: null,
     });
-    const fake = map();
-
-    const { lines } = await loadRouteDocument(fake as never, 12, 'fr', title, 12);
-
+    const { lines, bounds } = await fetchRouteDocument(12, 'fr', title);
     expect(lines).toEqual([]);
-    const [[west, south]] = fake.fitBounds.mock.calls[0];
-    expect(west).toBeCloseTo(6);
-    expect(south).toBeCloseTo(45);
+    expect(bounds![0]).toBeCloseTo(6);
+    expect(bounds![1]).toBeCloseTo(45);
+  });
+  it('does not touch the map', async () => {
+    answer({ geom: JSON.stringify({ type: 'Point', coordinates: fromLonLat([6, 45]) }), geom_detail: null });
+    const fake = map();
+    await fetchRouteDocument(12, 'fr', title);
+    expect(fake.fitBounds).not.toHaveBeenCalled();
+  });
+});
+
+describe('frameRouteDocument', () => {
+  it('fits the route, with a margin', () => {
+    const fake = map();
+    frameRouteDocument(fake as never, { lines: [[[6, 45, 0]]], title: '', bounds: [6, 45, 6.2, 45.1] }, 12);
+    expect(fake.fitBounds).toHaveBeenCalledWith([6, 45, 6.2, 45.1], { padding: 50, maxZoom: 17, animate: false });
+    expect(fake.setZoom).not.toHaveBeenCalled();
+  });
+  it('shows the place of a route without detail from far enough for the form to be usable', () => {
+    const fake = map();
+    frameRouteDocument(fake as never, { lines: [], title: '', bounds: [6, 45, 6, 45] }, 12);
+    expect(fake.fitBounds).toHaveBeenCalledWith([6, 45, 6, 45], { animate: false });
     expect(fake.setZoom).toHaveBeenCalledWith(12);
+  });
+  it('leaves the map alone without bounds', () => {
+    const fake = map();
+    frameRouteDocument(fake as never, { lines: [], title: '', bounds: null }, 12);
+    expect(fake.fitBounds).not.toHaveBeenCalled();
   });
 });

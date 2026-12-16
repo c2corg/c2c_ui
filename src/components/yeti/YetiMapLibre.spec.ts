@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 
 import YetiMapLibre from './YetiMapLibre.vue';
+import { wpsAnswer } from './maplibre/yeti-result.spec';
 import { YETI_LAYER_PANEL_ID } from './yeti-maplibre';
 import { useYetixStore } from './yetix';
 
@@ -211,6 +212,67 @@ describe('YetiMapLibre', () => {
       Yetix.setEditMode(true);
       await nextTick();
       expect(sharedMap(wrapper).props('edit')!.key).toBe(2);
+      wrapper.unmount();
+    });
+    it('shows the place of a route of Camptocamp without detail, at the minimum zoom of Yeti (one more than the map)', async () => {
+      vi.spyOn(c2c.route as DocumentService, 'getCooked').mockResolvedValue({
+        data: {
+          title: 'Col du Joly',
+          geometry: { geom: JSON.stringify({ type: 'Point', coordinates: fromLonLat([6, 45]) }), geom_detail: null },
+        },
+      } as never);
+      const { wrapper, map } = await mountYeti('/yeti/12');
+      await flushPromises();
+      const Yetix = useYetixStore();
+      expect(Yetix.features).toEqual([]);
+      expect(map.zoom).toBe(Yetix.VALID_MINIMUM_MAP_ZOOM - 1);
+      expect(map.zoom).toBe(12);
+      wrapper.unmount();
+    });
+    it('leaves the route and the view of the user when it was replaced while the route of Camptocamp was asked', async () => {
+      let answer!: (value: unknown) => void;
+      vi.spyOn(c2c.route as DocumentService, 'getCooked').mockReturnValue(
+        new Promise((resolve) => (answer = resolve)) as never
+      );
+      const { wrapper, map } = await mountYeti('/yeti/12');
+      const Yetix = useYetixStore();
+      const imported = [
+        [
+          [7, 46, 100],
+          [7.1, 46.1, 200],
+        ],
+      ];
+      Yetix.setFeatures(imported);
+      Yetix.setFeaturesTitle('Imported');
+      const cameras = map.cameras.length;
+      answer({
+        data: {
+          title: 'Col du Joly',
+          geometry: {
+            geom: JSON.stringify({ type: 'Point', coordinates: fromLonLat([6, 45]) }),
+            geom_detail: JSON.stringify({
+              type: 'LineString',
+              coordinates: [fromLonLat([6, 45]), fromLonLat([6.1, 45.1])],
+            }),
+          },
+        },
+      });
+      await flushPromises();
+      expect(Yetix.features).toEqual(imported);
+      expect(Yetix.featuresTitle).toBe('Imported');
+      // not framed either
+      expect(map.cameras).toHaveLength(cameras);
+      wrapper.unmount();
+    });
+    it('gives the credits of the overlays to the attributions of the map', async () => {
+      const { wrapper } = await mountYeti();
+      const Yetix = useYetixStore();
+      Yetix.setYetiData(wpsAnswer());
+      await flushPromises();
+      expect(wrapper.findAll('.ol-attribution li').map((li) => li.text())).toContain('IGN');
+      Yetix.setYetiData(null);
+      await flushPromises();
+      expect(wrapper.findAll('.ol-attribution li').map((li) => li.text())).not.toContain('IGN');
       wrapper.unmount();
     });
     it('shows a route of Camptocamp, with its title, and leaves its address once it is emptied', async () => {

@@ -222,6 +222,9 @@ export class FakeMap {
     if (typeof camera.pitch === 'number') this.pitch = camera.pitch;
     if (typeof camera.zoom === 'number') this.zoom = camera.zoom;
   }
+  setZoom(zoom: number) {
+    this.jumpTo({ zoom });
+  }
   easeTo(camera: Record<string, unknown>) {
     this.jumpTo(camera);
   }
