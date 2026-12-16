@@ -18,4 +18,11 @@ The Yeti portal is still on OpenLayers: `map-layers-ol.ts` and `src/js/libs/ol.t
 - The GPS files: read by `src/js/geo/gps-file-input.ts` (inputs, drops, tracker activities), `gps-file.ts` (GeoJSON,
   the tracks) and `gps-file-read.ts` (GPX, KML, TCX, FIT with OpenLayers, loaded when such a file comes); kept on the
   device by `src/stores/gps-files.ts` for the map of /map (`MapTracksPanel.vue`).
+- For the page that owns the map (`map-extension.ts`; nothing in `C2cMap` is named after an owner): the `loaded` event
+  gives the map and the anchors of the layer stack (`overlays`, `lines`, `points`, `top`: `map.addLayer(layer,
+anchors.lines)`); the style is made once and changed in place, so the layers added then stay. `addPointerHandler`
+  (exposed) adds a handler to the ordered chain of the clicks and hovers (the first that returns `true` has the event:
+  editor 0, 3D view 10, documents 100). The `layer-sections` slot adds sections to the layer panel, `layerPanelTarget`
+  shows the panel in the page, `settingsKey` keeps the settings under the owner's names. Yeti uses them
+  (`YetiMapLibre.vue`, behind `?yeti-maplibre=1`).
 - Specs: `maplibre-mock.ts` stands for MapLibre (no WebGL in jsdom), `test-utils.ts` mounts the map.
