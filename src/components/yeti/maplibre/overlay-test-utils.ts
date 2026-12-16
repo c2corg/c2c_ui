@@ -27,6 +27,7 @@ export function fakeHost() {
   const host = {
     handlers,
     popup,
+    setAttributions: vi.fn<OverlayHost['setAttributions']>(),
     addPointerHandler(handler: MapPointerHandler) {
       handlers.push(handler);
       return () => handlers.splice(handlers.indexOf(handler), 1);

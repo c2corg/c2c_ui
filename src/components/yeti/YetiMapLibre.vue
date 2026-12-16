@@ -11,6 +11,7 @@
         remember-settings
         :settings-key="YETI_SETTINGS_KEY"
         :layer-panel-target="`#${YETI_LAYER_PANEL_ID}`"
+        :extra-attributions="credits"
         :edit="edit"
         edit-closable
         @loaded="onLoaded"
@@ -141,10 +142,18 @@ watch(
   }
 );
 
+// the credits of what the overlays show, by overlay: in the attributions of the map
+const creditsByOwner = ref<Record<string, string[]>>({});
+const credits = computed(() => Object.values(creditsByOwner.value).flat());
+
 function onLoaded({ map, anchors }: MapLoaded) {
   const host = {
     addPointerHandler: (handler: MapPointerHandler) => mapElement.value!.addPointerHandler(handler),
     popup: createPopup(map, appContext),
+    setAttributions(owner: string, list: string[]) {
+      const others = Object.entries(creditsByOwner.value).filter(([name]) => name !== owner);
+      creditsByOwner.value = Object.fromEntries(list.length ? [...others, [owner, list]] : others);
+    },
   };
   overlays.forEach((overlay) => overlay.add(map, anchors, host));
   if (!route.query.bbox) {

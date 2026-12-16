@@ -821,6 +821,11 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  // the credits of what its owner shows on the map (HTML, as those of the layers), after those of the map's own layers
+  extraAttributions: {
+    type: Array as PropType<string[]>,
+    default: () => [],
+  },
   // a selector: the page has a place for the layer panel, which is shown there for good (no button, no drawer)
   layerPanelTarget: {
     type: String,
@@ -1215,6 +1220,7 @@ const attributions = computed(() => {
   }
   const credits = shown.filter(inView).map((layer) => layer.attribution);
   if (is3d.value) credits.push(terrainSource.attribution);
+  credits.push(...props.extraAttributions);
   return [...new Set(credits)];
 });
 

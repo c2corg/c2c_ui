@@ -3,8 +3,8 @@
 import type { GeoJSONSource, ImageSource, Map as MapLibreMap } from 'maplibre-gl';
 import { computed, watch } from 'vue';
 
-import { overlayScope, type Translate, visibility, type YetiOverlay } from './overlay';
-import { imageCoordinates, parseYetiResult } from './yeti-result';
+import { overlayScope, type OverlayHost, type Translate, visibility, type YetiOverlay } from './overlay';
+import { imageCoordinates, parseYetiResult, type YetiResult } from './yeti-result';
 
 import type { MapAnchors } from '@/components/map/map-extension';
 import { useYetixStore } from '@/components/yeti/yetix';
@@ -53,7 +53,7 @@ export function riskOverlay($gettext: Translate): YetiOverlay {
   const Yetix = useYetixStore();
 
   return {
-    add(map: MapLibreMap, anchors: MapAnchors) {
+    add(map: MapLibreMap, anchors: MapAnchors, host: OverlayHost) {
       base.start(map, () => {
         base.addSource(map, IMAGE, { type: 'image', url: EMPTY_PNG, coordinates: NOWHERE });
         base.addSource(map, EXTENT, { type: 'geojson', data: EMPTY });
@@ -119,6 +119,18 @@ export function riskOverlay($gettext: Translate): YetiOverlay {
         const shown = computed(() => Yetix.showYeti);
         const asked = computed(() => Yetix.yetiLayersSelector[0]);
 
+        // the result of the answer in the store, once parsed: none while one is computed, or if its answer is not one
+        let current: YetiResult | null = null;
+        // nothing of the previous result stays: not its image, not its credits, and no risk to show
+        function invalidate() {
+          current = null;
+          (map.getSource(IMAGE) as ImageSource).updateImage({ url: EMPTY_PNG, coordinates: NOWHERE });
+          host.setAttributions(IMAGE, []);
+          Yetix.setYetiOk(false);
+          Yetix.setYetiLegend(null);
+        }
+        base.onRemove(() => host.setAttributions(IMAGE, []));
+
         watch(
           () => Yetix.yetiData,
           (data) => {
@@ -127,13 +139,25 @@ export function riskOverlay($gettext: Translate): YetiOverlay {
               map.setLayoutProperty(IMAGE, 'visibility', 'none');
               (map.getSource(EXTENT) as GeoJSONSource).setData(EMPTY);
               (map.getSource(EDGE) as GeoJSONSource).setData(EMPTY);
+              // not at the start, with nothing computed: the image of the source is the empty one
+              if (current) invalidate();
               return;
             }
-            const result = parseYetiResult(data);
+            let result: YetiResult;
+            try {
+              result = parseYetiResult(data);
+            } catch (error) {
+              console.warn(error);
+              invalidate();
+              apply();
+              return;
+            }
+            current = result;
             (map.getSource(IMAGE) as ImageSource).updateImage({
               url: result.image,
               coordinates: imageCoordinates(result.bbox),
             });
+            host.setAttributions(IMAGE, result.attributions);
             Yetix.setYetiOk(true);
             Yetix.setYetiLegend(result.legend);
             apply();
@@ -160,7 +184,7 @@ export function riskOverlay($gettext: Translate): YetiOverlay {
         );
 
         function apply() {
-          const show = Yetix.showYeti && Yetix.yetiOk && !!Yetix.yetiData;
+          const show = Yetix.showYeti && Yetix.yetiOk && !!Yetix.yetiData && !!current;
           map.setLayoutProperty(IMAGE, 'visibility', visibility(show));
           map.setLayoutProperty(EXTENT, 'visibility', visibility(show));
           map.setLayoutProperty(EDGE, 'visibility', visibility(show));

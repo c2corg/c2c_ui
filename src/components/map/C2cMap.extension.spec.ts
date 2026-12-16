@@ -198,6 +198,22 @@ describe('C2cMap, for its owner', () => {
     });
   });
 
+  describe('the attributions', () => {
+    const credits = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) =>
+      wrapper.findAll('.ol-attribution li').map((li) => li.text());
+
+    it('lists those of its owner after those of its layers, and follows them', async () => {
+      const { wrapper } = await mountMap({ extraAttributions: ['Service A'] });
+      const own = credits(wrapper);
+      expect(own.at(-1)).toBe('Service A');
+      await wrapper.setProps({ extraAttributions: ['Service A', 'Service B'] });
+      expect(credits(wrapper).slice(-2)).toEqual(['Service A', 'Service B']);
+      await wrapper.setProps({ extraAttributions: [] });
+      expect(credits(wrapper)).toEqual(own.slice(0, -1));
+      wrapper.unmount();
+    });
+  });
+
   describe('the layer panel', () => {
     const owner = (props: Record<string, unknown> = {}) =>
       defineComponent({

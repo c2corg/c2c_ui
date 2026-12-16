@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 
 import { fakeHost } from './overlay-test-utils';
@@ -77,6 +77,60 @@ describe('riskOverlay', () => {
     Yetix.setYetiData(null);
     await nextTick();
     expect(map.layout['yeti-risk'].visibility).toBe('none');
+  });
+  it('shows no risk, and no longer a risk to show, while the next one is computed', async () => {
+    const Yetix = useYetixStore();
+    const map = newMap();
+    riskOverlay((text) => text).add(map as never, anchors, fakeHost());
+    Yetix.setYetiData(wpsAnswer());
+    await nextTick();
+    expect(Yetix.yetiOk).toBe(true);
+    Yetix.setYetiData(null);
+    await nextTick();
+    expect(Yetix.yetiOk).toBe(false);
+    expect(Yetix.yetiLegend).toBeNull();
+    expect(map.imageUpdates.at(-1)!.url).toMatch(/^data:image\/png/);
+    expect(map.imageUpdates.at(-1)!.url).not.toBe('data:image/png;base64,AAAA');
+  });
+  it('does not show the previous risk again when the answer of the next one is not one', async () => {
+    const Yetix = useYetixStore();
+    const map = newMap();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    riskOverlay((text) => text).add(map as never, anchors, fakeHost());
+    Yetix.setYetiData(wpsAnswer());
+    await nextTick();
+    Yetix.setYetiData(null);
+    await nextTick();
+    Yetix.setYetiData('<error/>');
+    await nextTick();
+    expect(warn).toHaveBeenCalled();
+    expect(Yetix.yetiOk).toBe(false);
+    expect(map.layout['yeti-risk'].visibility).toBe('none');
+
+    // hidden and shown again: still no risk
+    Yetix.setShowYeti(false);
+    await nextTick();
+    Yetix.setShowYeti(true);
+    await nextTick();
+    expect(map.layout['yeti-risk'].visibility).toBe('none');
+    expect(map.imageUpdates.at(-1)!.url).not.toBe('data:image/png;base64,AAAA');
+    warn.mockRestore();
+  });
+  it('gives the credits of the answer to the map, and takes them away with the risk', async () => {
+    const Yetix = useYetixStore();
+    const host = fakeHost();
+    const overlay = riskOverlay((text) => text);
+    overlay.add(newMap() as never, anchors, host);
+    Yetix.setYetiData(wpsAnswer());
+    await nextTick();
+    expect(host.setAttributions).toHaveBeenLastCalledWith('yeti-risk', ['IGN']);
+    Yetix.setYetiData(null);
+    await nextTick();
+    expect(host.setAttributions).toHaveBeenLastCalledWith('yeti-risk', []);
+    Yetix.setYetiData(wpsAnswer());
+    await nextTick();
+    overlay.remove();
+    expect(host.setAttributions).toHaveBeenLastCalledWith('yeti-risk', []);
   });
   it('follows the opacity and the blend of its button', async () => {
     const Yetix = useYetixStore();

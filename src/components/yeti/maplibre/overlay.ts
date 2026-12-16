@@ -11,10 +11,12 @@ import type { MapAnchors, MapPointerHandler } from '@/components/map/map-extensi
 // the $gettext of the app, given by the component that builds the overlays
 export type Translate = (text: string, context?: string) => string;
 
-// What the page gives the overlays besides the map: the chain of the clicks and hovers of C2cMap, and a popup
+// What the page gives the overlays besides the map: the chain of the clicks and hovers of C2cMap, a popup, and the credits
+// of the data they show (an empty list takes the ones of the owner away)
 export interface OverlayHost {
   addPointerHandler(handler: MapPointerHandler): () => void;
   popup: OverlayPopup;
+  setAttributions(owner: string, credits: string[]): void;
 }
 
 export interface YetiOverlay {
