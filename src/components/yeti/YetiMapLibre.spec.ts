@@ -1,12 +1,16 @@
 import { flushPromises } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
 
 import YetiMapLibre from './YetiMapLibre.vue';
 import { YETI_LAYER_PANEL_ID } from './yeti-maplibre';
 import { useYetixStore } from './yetix';
 
+import C2cMap from '@/components/map/C2cMap.vue';
 import { resetMocks, state } from '@/components/map/maplibre-mock';
 import { mountMap as mount } from '@/components/map/test-utils';
+import c2c from '@/js/apis/c2c';
+import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { fromLonLat } from '@/js/geo/projection';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
 
@@ -109,5 +113,112 @@ describe('YetiMapLibre', () => {
     expect(stored['yeti-map-settings']).toEqual({ category: 'ortho' });
     expect(stored.settings).toBeUndefined();
     wrapper.unmount();
+  });
+
+  describe('the route', () => {
+    const route = [
+      [
+        [6, 45, 1200],
+        [6.1, 45.1, 0],
+      ],
+    ];
+    const sharedMap = (wrapper: Awaited<ReturnType<typeof mountYeti>>['wrapper']) => wrapper.findComponent(C2cMap);
+
+    it('is edited by the editor of the shared map while the edit mode is on, and the panels see what is drawn', async () => {
+      const { wrapper } = await mountYeti();
+      const Yetix = useYetixStore();
+      Yetix.setFeatures(route);
+      expect(sharedMap(wrapper).props('edit')).toBeNull();
+
+      Yetix.setEditMode(true);
+      await nextTick();
+      const edit = sharedMap(wrapper).props('edit')!;
+      expect(edit).toMatchObject({ pointEditable: false, linesEditable: true, key: 1 });
+      expect(edit.geometry.lines[0][0]).toEqual([6, 45, 1200, NaN]);
+      expect(sharedMap(wrapper).props('editClosable')).toBe(true);
+
+      // drawn: the store has the lines, and the length of the route
+      const drawn = {
+        point: null,
+        lines: [
+          [
+            [6, 45, 1200, NaN],
+            [6.1, 45.1, NaN, NaN],
+            [6.2, 45.2, NaN, NaN],
+          ],
+        ],
+      };
+      sharedMap(wrapper).vm.$emit('edit', drawn);
+      await nextTick();
+      expect(Yetix.features).toEqual([
+        [
+          [6, 45, 1200],
+          [6.1, 45.1, 0],
+          [6.2, 45.2, 0],
+        ],
+      ]);
+      expect(Yetix.featuresLength).toBe(3);
+      // the editor has what it gave: nothing new for it
+      expect(sharedMap(wrapper).props('edit')!.geometry).toBe(drawn);
+
+      // a panel changes the route (the elevations): the editor is given it
+      Yetix.setFeatures([
+        [
+          [6, 45, 1300],
+          [6.1, 45.1, 1400],
+        ],
+      ]);
+      await nextTick();
+      const given = sharedMap(wrapper).props('edit')!;
+      expect(given.geometry).not.toBe(drawn);
+      expect(given.geometry.lines[0][1]).toEqual([6.1, 45.1, 1400, NaN]);
+      // the same edition: its history goes on
+      expect(given.key).toBe(1);
+
+      sharedMap(wrapper).vm.$emit('edit-end');
+      await nextTick();
+      expect(Yetix.editMode).toBe(false);
+      expect(sharedMap(wrapper).props('edit')).toBeNull();
+      wrapper.unmount();
+    });
+    it('starts the history of the edition again when the edit mode is turned on again', async () => {
+      const { wrapper } = await mountYeti();
+      const Yetix = useYetixStore();
+      Yetix.setFeatures(route);
+      Yetix.setEditMode(true);
+      await nextTick();
+      Yetix.setEditMode(false);
+      await nextTick();
+      Yetix.setEditMode(true);
+      await nextTick();
+      expect(sharedMap(wrapper).props('edit')!.key).toBe(2);
+      wrapper.unmount();
+    });
+    it('shows a route of Camptocamp, with its title, and leaves its address once it is emptied', async () => {
+      vi.spyOn(c2c.route as DocumentService, 'getCooked').mockResolvedValue({
+        data: {
+          title: 'Col du Joly',
+          geometry: {
+            geom: JSON.stringify({ type: 'Point', coordinates: fromLonLat([6, 45]) }),
+            geom_detail: JSON.stringify({
+              type: 'LineString',
+              coordinates: [fromLonLat([6, 45]), fromLonLat([6.1, 45.1])],
+            }),
+          },
+        },
+      } as never);
+      const { wrapper, router } = await mountYeti('/yeti/12');
+      await flushPromises();
+      const Yetix = useYetixStore();
+      expect(Yetix.features).toHaveLength(1);
+      expect(Yetix.featuresTitle).toBe('Col du Joly');
+      expect(router.currentRoute.value.path).toBe('/yeti/12');
+
+      Yetix.setFeatures([]);
+      await flushPromises();
+      expect(router.currentRoute.value.path).toBe('/yeti');
+      expect(Yetix.featuresTitle).toBe('New route');
+      wrapper.unmount();
+    });
   });
 });

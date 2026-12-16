@@ -51,18 +51,15 @@
 </template>
 
 <script setup lang="ts">
-import { booleanIntersects } from '@turf/boolean-intersects';
-import { point } from '@turf/helpers';
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch, type PropType } from 'vue';
 
 import Info from '@/components/yeti/Info.vue';
+import { routeIsOutOfExtent } from '@/components/yeti/route-extent';
 import { useYetixStore } from '@/components/yeti/yetix';
 import yetixEvents from '@/components/yeti/yetix-events';
 import type { RouteLine } from '@/components/yeti/yetix-types';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import debounce from '@/js/debounce';
-import { fromLonLat, toLonLat } from '@/js/geo/projection';
-import { simplify } from '@/js/geo/simplify';
 import d3 from '@/js/libs/d3';
 
 const Yetix = useYetixStore();
@@ -144,26 +141,7 @@ const interpolateValueInvalid = computed(() => {
   return interpolateValue.value === 0 || interpolateValue.value === '';
 });
 
-const routeIntersectsYetiAreas = computed(() => {
-  if (areas.value.length) {
-    for (const line of props.features) {
-      // simplified (200 m) to improve compute time
-      const simplified = simplify(
-        line.map((position) => fromLonLat(position)),
-        200
-      ).map((position) => toLonLat(position));
-      for (const position of simplified) {
-        // true when at least one point is outside
-        if (
-          !booleanIntersects(point(position), { type: 'Feature', properties: {}, geometry: areas.value[0].geometry })
-        ) {
-          return true;
-        }
-      }
-    }
-  }
-  return false;
-});
+const routeIntersectsYetiAreas = computed(() => routeIsOutOfExtent(props.features, areas.value));
 
 function onCalculateElevations() {
   // deal with errors first

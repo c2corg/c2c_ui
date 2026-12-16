@@ -275,4 +275,37 @@ describe('SubPanelCourse', () => {
     );
     vi.restoreAllMocks();
   });
+
+  it('has the profile of the shared map, and no simplify tool, since the editor of the map simplifies', async () => {
+    const { default: SubPanelCourse } = await import('./SubPanelCourse.vue');
+    const { getPreferences } = await import('@/js/vue-plugins/local-storage');
+    const preferences = getPreferences('Yeti');
+    Yetix.setFeatures([
+      [
+        [0, 0, 0],
+        [1, 1, 0],
+      ],
+    ]);
+    const stubs = {
+      ...courseStubs,
+      SimplifyTool: { template: '<i class="simplify" />' },
+      RouteProfile: { template: '<i class="route-profile" />' },
+      ElevationProfile: { template: '<i class="ol-profile" />' },
+    };
+    try {
+      preferences.set('yeti-maplibre', true);
+      const shared = mount(SubPanelCourse, { global: { ...globalWithDates, stubs } });
+      expect(shared.find('.route-profile').exists()).toBe(true);
+      expect(shared.find('.ol-profile').exists()).toBe(false);
+      expect(shared.find('.simplify').exists()).toBe(false);
+
+      preferences.set('yeti-maplibre', false);
+      const openLayers = mount(SubPanelCourse, { global: { ...globalWithDates, stubs } });
+      expect(openLayers.find('.route-profile').exists()).toBe(false);
+      expect(openLayers.find('.ol-profile').exists()).toBe(true);
+      expect(openLayers.find('.simplify').exists()).toBe(true);
+    } finally {
+      preferences.set('yeti-maplibre', false);
+    }
+  });
 });

@@ -27,6 +27,8 @@ export const mountMap = async (props: Record<string, unknown> = {}, component: C
       // the form of a new waypoint, whose preview shows the map
       { path: '/waypoints/add/:lang', name: 'waypoint-add', component: { render: () => null } },
       { path: '/waypoints/:id', name: 'waypoint', component: { render: () => null } },
+      // the portal of the avalanche risk, with the route of a document
+      { path: '/yeti/:document_id(\\d+)?/:page?', name: 'yeti', component: { render: () => null } },
       { path: '/:path*', name: 'other', component: { render: () => null } },
     ],
   });
@@ -59,5 +61,5 @@ export const mountMap = async (props: Record<string, unknown> = {}, component: C
       directives: { translate: {} },
     },
   });
-  return { wrapper };
+  return { wrapper, router };
 };

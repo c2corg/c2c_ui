@@ -49,10 +49,12 @@
       <dropdown-content class="mb-5">
         <span v-translate>Elevation profile</span>
         <template #content>
-          <elevation-profile :features="features" />
+          <route-profile v-if="maplibre" />
+          <elevation-profile v-else :features="features" />
         </template>
       </dropdown-content>
-      <simplify-tool ref="simplifyToolPanel" />
+      <!-- on the shared map, the toolbar of the editor simplifies the lines selected -->
+      <simplify-tool v-if="!maplibre" ref="simplifyToolPanel" />
     </div>
     <div v-else class="columns is-vcentered is-mobile">
       <div class="column">
@@ -193,8 +195,10 @@ import EditModeButton from '@/components/yeti/EditModeButton.vue';
 import ElevationProfile from '@/components/yeti/ElevationProfile.vue';
 import FeaturesList from '@/components/yeti/FeaturesList.vue';
 import Info from '@/components/yeti/Info.vue';
+import RouteProfile from '@/components/yeti/RouteProfile.vue';
 import SimplifyTool from '@/components/yeti/SimplifyTool.vue';
 import SubPanelTitle from '@/components/yeti/SubPanelTitle.vue';
+import { yetiMaplibreEnabled } from '@/components/yeti/yeti-maplibre';
 import { useYetixStore } from '@/components/yeti/yetix';
 import yetixEvents from '@/components/yeti/yetix-events';
 import type { RouteLine, SelectorLayer } from '@/components/yeti/yetix-types';
@@ -222,6 +226,8 @@ const gpxFileInput = useTemplateRef<HTMLInputElement>('gpxFileInput');
 const gpxAccept = isIos() ? undefined : '.gpx,application/gpx+xml';
 
 const features = computed(() => Yetix.features);
+// YetiView read the address, and stored the choice
+const maplibre = yetiMaplibreEnabled({});
 const featuresTitle = computed(() => Yetix.featuresTitle as string);
 const validSimplifyTolerance = computed(() => Yetix.validSimplifyTolerance);
 const hasFeaturesTitle = computed(() => !(!featuresTitle.value.length && !newFeaturesTitle.value));
@@ -252,7 +258,7 @@ function onRemoveFeatures() {
   if (confirm($gettext('Confirm delete'))) {
     yetixEvents.emit('removeFeatures');
     // initialize simplify tool (go back to init state)
-    simplifyToolPanel.value!.initialize();
+    simplifyToolPanel.value?.initialize();
   }
 }
 

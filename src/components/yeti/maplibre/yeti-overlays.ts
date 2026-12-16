@@ -5,6 +5,7 @@ import { iconOverlays } from './icon-overlays';
 import { meteoOverlay } from './meteo-overlay';
 import type { Translate, YetiOverlay } from './overlay';
 import { riskOverlay } from './risk-overlay';
+import { routeOverlay } from './route-overlay';
 import { winterRoutesOverlay } from './winter-routes-overlay';
 
 // the coverage under the risk: it whitens the map around the area, the risk is drawn over it
@@ -15,5 +16,6 @@ export const yetiOverlays = ($gettext: Translate): YetiOverlay[] => [
   // the routes over the bulletins, as before
   winterRoutesOverlay($gettext),
   ...iconOverlays($gettext),
+  routeOverlay($gettext),
   meteoOverlay(),
 ];

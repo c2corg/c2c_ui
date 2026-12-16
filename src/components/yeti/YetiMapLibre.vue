@@ -11,8 +11,12 @@
         remember-settings
         :settings-key="YETI_SETTINGS_KEY"
         :layer-panel-target="`#${YETI_LAYER_PANEL_ID}`"
+        :edit="edit"
+        edit-closable
         @loaded="onLoaded"
         @zoom="onZoom"
+        @edit="onEdit"
+        @edit-end="Yetix.setEditMode(false)"
       >
         <template #layer-sections><yeti-layer-sections /></template>
       </c2c-map>
@@ -22,18 +26,22 @@
 
 <script setup lang="ts">
 import type { Map as MapLibreMap } from 'maplibre-gl';
-import { getCurrentInstance, onBeforeUnmount, useTemplateRef } from 'vue';
-import { useRoute } from 'vue-router';
+import { computed, getCurrentInstance, onBeforeUnmount, ref, shallowRef, toRaw, useTemplateRef, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 
-import C2cMap from '@/components/map/C2cMap.vue';
+import C2cMap, { type MapEdit } from '@/components/map/C2cMap.vue';
 import type { MapLoaded, MapPointerHandler } from '@/components/map/map-extension';
 import YetiLayerSections from '@/components/yeti/maplibre/YetiLayerSections.vue';
 import { createPopup } from '@/components/yeti/maplibre/popup';
+import { loadRouteDocument } from '@/components/yeti/maplibre/route-document';
+import { editGeometryToRoute, routeToEditGeometry } from '@/components/yeti/maplibre/route-edit';
 import { yetiOverlays } from '@/components/yeti/maplibre/yeti-overlays';
 import { migrateStoredLayers, YETI_LAYER_PANEL_ID, YETI_SETTINGS_KEY } from '@/components/yeti/yeti-maplibre';
 import { useYetixStore } from '@/components/yeti/yetix';
+import type { RouteLine } from '@/components/yeti/yetix-types';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { fromLonLat, toLonLat } from '@/js/geo/projection';
+import type { EditGeometry } from '@/js/geo/track-edit/track-ops';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
 
 const Yetix = useYetixStore();
@@ -41,6 +49,7 @@ const Yetix = useYetixStore();
 // the position is stored under the name the component had, as that of the OpenLayers map: in EPSG:3857, and its zoom
 const preferences = getPreferences('Yeti');
 const route = useRoute();
+const router = useRouter();
 
 const DEFAULT_CENTER = [6.25, 45.15];
 const DEFAULT_ZOOM = 6;
@@ -56,10 +65,71 @@ migrateStoredLayers();
 const mapElement = useTemplateRef<InstanceType<typeof C2cMap>>('map');
 
 // the view of the last visit, unless the link says where to look (?bbox, which the map shows itself)
-const { $gettext } = useGlobalProperties();
+const { $documentUtils, $gettext, $language } = useGlobalProperties();
 const appContext = getCurrentInstance()!.appContext;
 const overlays = yetiOverlays($gettext);
 onBeforeUnmount(() => overlays.forEach((overlay) => overlay.remove()));
+
+// --- the route: drawn by routeOverlay, edited by the editor of the shared map (the `edit` prop) ---
+
+// the geometry the editor has, and the lines it gave the store last: another array in the store comes from a panel
+// (the elevations, a GPS file, a winter route), a step of the history of the edition
+const editGeometry = shallowRef<EditGeometry>({ point: null, lines: [] });
+let lastGiven: RouteLine[] | null = null;
+// each edition, its own history
+const editSession = ref(0);
+
+const edit = computed<MapEdit | null>(() =>
+  Yetix.editMode
+    ? {
+        geometry: editGeometry.value,
+        pointEditable: false,
+        linesEditable: true,
+        color: 'hsl(60, 100%, 50%)',
+        key: editSession.value,
+      }
+    : null
+);
+
+function onEdit(geometry: EditGeometry) {
+  editGeometry.value = geometry;
+  lastGiven = editGeometryToRoute(geometry);
+  Yetix.setFeatures(lastGiven);
+}
+
+watch(
+  () => Yetix.editMode,
+  (editing) => {
+    if (!editing) return;
+    editSession.value++;
+    editGeometry.value = routeToEditGeometry(Yetix.features);
+  },
+  { immediate: true }
+);
+
+const defaultTitle = $gettext(Yetix.featuresTitle);
+Yetix.setFeaturesTitle(defaultTitle);
+
+watch(
+  () => Yetix.features,
+  (lines) => {
+    Yetix.setFeaturesLength(lines.reduce((total, line) => total + line.length, 0));
+    if (Yetix.editMode && toRaw(lines) !== lastGiven) editGeometry.value = routeToEditGeometry(lines);
+  },
+  { immediate: true }
+);
+
+// a route of Camptocamp, emptied: its address goes, and the title is the default again
+function forgetEmptyRoute() {
+  if (route.params.document_id) void router.replace({ path: '/' + String(route.name) });
+  Yetix.setFeaturesTitle(defaultTitle);
+}
+watch(
+  () => Yetix.features.length,
+  (length) => {
+    if (!length) forgetEmptyRoute();
+  }
+);
 
 function onLoaded({ map, anchors }: MapLoaded) {
   const host = {
@@ -75,6 +145,25 @@ function onLoaded({ map, anchors }: MapLoaded) {
     });
   }
   map.on('moveend', () => storePosition(map));
+
+  // a route of Camptocamp (/yeti/1234)
+  const documentId = route.params.document_id;
+  if (documentId) {
+    loadRouteDocument(
+      map,
+      Number(documentId),
+      $language.current!,
+      (document) => $documentUtils.getDocumentTitle(document),
+      Yetix.VALID_MINIMUM_MAP_ZOOM / Yetix.ZOOM_DELTA - TILE_SIZE_ZOOM_OFFSET
+    )
+      .then(({ lines, title }) => {
+        Yetix.setFeatures(lines);
+        // a route without detail: its place is shown, and it is no route of Yeti
+        if (lines.length) Yetix.setFeaturesTitle(title);
+        else forgetEmptyRoute();
+      })
+      .catch((error) => console.warn(error));
+  }
 }
 
 function storePosition(map: MapLibreMap) {
