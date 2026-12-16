@@ -177,6 +177,9 @@ function player(ref: VideoRef, title: string): HTMLDivElement {
   return box;
 }
 
+// the thumbnail of each link that has one (addThumbnails)
+const thumbnails = new WeakMap<Element, HTMLButtonElement>();
+
 // the play button of each link: other marks may come between them (link-marks.ts)
 const playButtons = new WeakMap<Element, HTMLButtonElement>();
 
@@ -219,7 +222,13 @@ export function addPlayButtons(container: Element, labels: PlayLabels): void {
         return;
       }
       opened = player(ref, labels.player(link.textContent?.trim() ?? ''));
-      block.after(opened);
+      // in place of the thumbnail (above its link, as a caption), else under the paragraph
+      const thumbnail = thumbnails.get(link);
+      if (thumbnail) {
+        thumbnail.after(opened);
+      } else {
+        block.after(opened);
+      }
       block.classList.add('video-playing');
       button.textContent = `■ ${labels.close}`;
       button.setAttribute('aria-expanded', 'true');
@@ -244,9 +253,6 @@ export interface ThumbnailOptions {
  * The image comes through the API, as the site serves it: the browser asks nothing of the site of the video. A video
  * without one (removed, private, not checked yet) keeps its link alone.
  */
-// the thumbnail of each link that has one (addThumbnails)
-const thumbnails = new WeakMap<Element, HTMLButtonElement>();
-
 /** Takes the thumbnail of a link off: its play button is shown again (with the link alone) */
 function removeThumbnail(link: Element): void {
   const thumbnail = thumbnails.get(link);
@@ -292,7 +298,8 @@ export function addThumbnails(container: Element, options: ThumbnailOptions): vo
     duration.hidden = true;
     thumbnail.append(image, mark, duration);
     thumbnail.addEventListener('click', () => button.click());
-    block.append(thumbnail);
+    // above the link, which reads as its caption (centred: styles of Markdown.vue)
+    block.prepend(thumbnail);
     // the thumbnail plays the video, which then has the controls of its site: the play button is hidden (styles of
     // Markdown.vue)
     block.classList.add('video-embed');

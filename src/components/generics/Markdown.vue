@@ -570,7 +570,7 @@ div[c2c\:role='danger'] {
   display: block;
   width: 560px;
   max-width: 100%;
-  margin: 0.5em auto 0;
+  margin: 0 auto 0.4em;
   padding: 0;
   border: 0;
   border-radius: 4px;
@@ -620,6 +620,15 @@ div[c2c\:role='danger'] {
 
 .video-playing > .video-thumbnail {
   display: none;
+}
+
+/* a video shown by its thumbnail: the link, its author and site under it, centred as a caption */
+.video-embed {
+  text-align: center;
+
+  .video-player {
+    margin: 0 0 0.4em;
+  }
 }
 
 /* a thumbnail plays the video, which then has the controls of its site: no play button beside its link */

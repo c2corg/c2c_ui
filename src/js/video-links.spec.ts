@@ -173,13 +173,14 @@ describe('addThumbnails', () => {
     expect(thumbnail.querySelector('img')!.src).toBe(`https://api.test/videos/thumbnail?id=youtube:${YT}`);
     expect(thumbnail.querySelector('img')!.alt).toBe('');
     expect(thumbnail.getAttribute('aria-label')).toBe(`play https://www.youtube.com/watch?v=${YT}`);
-    // under the link; its play button hidden (video-embed), the thumbnail plays
-    expect(paragraph.lastElementChild).toBe(thumbnail);
+    // above the link (its caption); its play button hidden (video-embed), the thumbnail plays
+    expect(paragraph.firstElementChild).toBe(thumbnail);
     expect(paragraph.classList.contains('video-embed')).toBe(true);
     expect(container.querySelector('iframe')).toBeNull();
 
     thumbnail.click();
-    expect(paragraph.nextElementSibling!.querySelector('iframe')).not.toBeNull();
+    // in place of the thumbnail, the caption under it
+    expect(thumbnail.nextElementSibling!.querySelector('iframe')).not.toBeNull();
     expect(paragraph.classList.contains('video-playing')).toBe(true);
     expect(container.querySelector('.video-play')!.textContent).toBe('■ close');
 
