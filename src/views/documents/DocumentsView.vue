@@ -183,6 +183,7 @@ import QueryItems from './utils/QueryItems.vue';
 import { normalizedPageQuery } from './utils/page-query';
 import { MAX_RESULTS_WIDTH, MIN_RESULTS_WIDTH, useResultsSplitter } from './utils/results-splitter';
 
+import type C2cMap from '@/components/map/C2cMap.vue';
 import { searchOverlayFilters } from '@/components/map/density-overlays';
 import { VIEW_URL_KEY, withoutDisplaySettings } from '@/components/map/map-url-keys';
 import { listOverlayScope } from '@/components/map/waypoints-overlay';
@@ -209,7 +210,7 @@ const router = useRouter();
 const { $gettext, $screen } = useGlobalProperties();
 
 // the map component: OpenLayers needs an explicit resize when its container changes
-const mapInstance = useTemplateRef<{ resize(): void }>('mapInstance');
+const mapInstance = useTemplateRef<InstanceType<typeof C2cMap>>('mapInstance');
 // the list scrolls in its own container on large screens, which the router knows nothing about
 const documentsContainer = useTemplateRef<HTMLElement>('documentsContainer');
 

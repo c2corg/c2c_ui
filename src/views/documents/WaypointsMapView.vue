@@ -67,6 +67,7 @@ import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import type { MapEdit } from '@/components/map/C2cMap.vue';
+import type C2cMap from '@/components/map/C2cMap.vue';
 import MapTracksPanel from '@/components/map/MapTracksPanel.vue';
 import { EUROPE_BBOX, WIDE_BBOX } from '@/components/map/default-extents';
 import { type DensityTrack, searchOverlayFilters } from '@/components/map/density-overlays';
@@ -157,10 +158,7 @@ watch(search, load, { immediate: true });
 
 // --- the GPS files dropped on the map, and the panel of what it shows ---
 
-const mapEl = useTemplateRef<{
-  fitLonLat(extent: number[]): void;
-  highlightOverlayTrack(type: string | null, id: number | null): void;
-}>('map');
+const mapEl = useTemplateRef<InstanceType<typeof C2cMap>>('map');
 const panelEl = useTemplateRef<{ importFiles(files: FileList | File[]): Promise<void> }>('panel');
 const gpsFiles = useGpsFilesStore();
 const highlightedUserTrack = ref<string | null>(null);
