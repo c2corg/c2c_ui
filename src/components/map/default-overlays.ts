@@ -7,7 +7,7 @@ import type { OverlayChipLayer } from './OverlayChip.vue';
 import type { PointOverlayId } from './map-url-state';
 import { dataAvalancheGlyph, ffvlGlyph, letterGlyph } from './overlay-glyphs';
 
-import DataAvalancheLayerContent from '@/components/yeti/map-layers/DataAvalancheLayerContent.vue';
+import DataAvalancheLayerContent from '@/components/yeti/layers/DataAvalancheLayerContent.vue';
 import type { IconOverlayName } from '@/components/yeti/maplibre/icon-overlay';
 import {
   DATA_AVALANCHE_COLOR,

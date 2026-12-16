@@ -44,8 +44,8 @@ import { computed, ref, watch } from 'vue';
 import IconLayer from './IconLayer.vue';
 import { useIconLayer } from './icon-layer';
 
-import DataAvalancheLayerContent from '@/components/yeti/map-layers/DataAvalancheLayerContent.vue';
-import DataAvalancheLayerContentTitle from '@/components/yeti/map-layers/DataAvalancheLayerContentTitle.vue';
+import DataAvalancheLayerContent from '@/components/yeti/layers/DataAvalancheLayerContent.vue';
+import DataAvalancheLayerContentTitle from '@/components/yeti/layers/DataAvalancheLayerContentTitle.vue';
 import { useYetixStore } from '@/components/yeti/yetix';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { httpUrl } from '@/js/http-url';

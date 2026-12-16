@@ -9,8 +9,8 @@ import FfvlPopup from './popups/FfvlPopup.vue';
 import LinkPopup from './popups/LinkPopup.vue';
 import NivosePopup from './popups/NivosePopup.vue';
 
-import DataAvalancheLayerContent from '@/components/yeti/map-layers/DataAvalancheLayerContent.vue';
-import DataAvalancheLayerContentTitle from '@/components/yeti/map-layers/DataAvalancheLayerContentTitle.vue';
+import DataAvalancheLayerContent from '@/components/yeti/layers/DataAvalancheLayerContent.vue';
+import DataAvalancheLayerContentTitle from '@/components/yeti/layers/DataAvalancheLayerContentTitle.vue';
 import { useYetixStore } from '@/components/yeti/yetix';
 
 const DAY = 24 * 60 * 60 * 1000;

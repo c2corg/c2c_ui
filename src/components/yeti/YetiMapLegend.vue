@@ -26,8 +26,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 
-import WinterRouteLayerLegend from '@/components/yeti/map-layers/WinterRouteLayerLegend.vue';
-import YetiLayerLegend from '@/components/yeti/map-layers/YetiLayerLegend.vue';
+import WinterRouteLayerLegend from '@/components/yeti/layers/WinterRouteLayerLegend.vue';
+import YetiLayerLegend from '@/components/yeti/layers/YetiLayerLegend.vue';
 import { useYetixStore } from '@/components/yeti/yetix';
 
 const Yetix = useYetixStore();

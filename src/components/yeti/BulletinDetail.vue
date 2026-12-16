@@ -174,7 +174,7 @@ import {
   snowLimitsText,
   toDangerLevel,
 } from '@/components/yeti/avalanche-bulletin';
-import DangerLevel from '@/components/yeti/map-layers/DangerLevel.vue';
+import DangerLevel from '@/components/yeti/DangerLevel.vue';
 import type { SelectedBulletin } from '@/components/yeti/yetix-types';
 import avalancheBulletins, { type AvalancheBulletin, type Elevation } from '@/js/apis/avalanche-bulletin-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';

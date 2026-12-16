@@ -9,8 +9,8 @@ import { ICON_MIN_ZOOM_MAPLIBRE } from './bulletins-overlay';
 import { overlayScope, type OverlayHost, type Translate, visibility, type YetiOverlay } from './overlay';
 
 import type { MapAnchors } from '@/components/map/map-extension';
-import WinterRouteLayerContent from '@/components/yeti/map-layers/WinterRouteLayerContent.vue';
-import WinterRouteLayerContentTitle from '@/components/yeti/map-layers/WinterRouteLayerContentTitle.vue';
+import WinterRouteLayerContent from '@/components/yeti/layers/WinterRouteLayerContent.vue';
+import WinterRouteLayerContentTitle from '@/components/yeti/layers/WinterRouteLayerContentTitle.vue';
 import { useYetixStore } from '@/components/yeti/yetix';
 import type { WinterRoute } from '@/components/yeti/yetix-types';
 import { geometryToLonLat, fromLonLat } from '@/js/geo/projection';

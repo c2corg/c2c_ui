@@ -5,8 +5,8 @@ import { computed, nextTick, onMounted, watch } from 'vue';
 
 import { useLayer } from './layer';
 
-import WinterRouteLayerContent from '@/components/yeti/map-layers/WinterRouteLayerContent.vue';
-import WinterRouteLayerContentTitle from '@/components/yeti/map-layers/WinterRouteLayerContentTitle.vue';
+import WinterRouteLayerContent from '@/components/yeti/layers/WinterRouteLayerContent.vue';
+import WinterRouteLayerContentTitle from '@/components/yeti/layers/WinterRouteLayerContentTitle.vue';
 import { useYetixStore } from '@/components/yeti/yetix';
 import type { WinterRoute } from '@/components/yeti/yetix-types';
 import { useGlobalProperties } from '@/js/composables/global-properties';
