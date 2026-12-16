@@ -34,8 +34,8 @@ const route = (
   properties: { id, name: `Route ${id}` },
   geometry: { type: 'LineString', coordinates },
 });
-const answer = (...features: WinterRoute[]) =>
-  Promise.resolve({ json: () => Promise.resolve({ type: 'FeatureCollection', features }) } as Response);
+const routeResponse = (...features: WinterRoute[]) => Response.json({ type: 'FeatureCollection', features });
+const answer = (...features: WinterRoute[]) => Promise.resolve(routeResponse(...features));
 
 const click = (map: FakeMap, handler: { onClick?: (...args: never[]) => unknown }, shiftKey = false) =>
   handler.onClick!(
@@ -158,7 +158,7 @@ describe('winterRoutesOverlay', () => {
     // the layer is hidden, another overlay opens its card on the next click
     Yetix.setShowWinterRoute(false);
     click(undefined as never, handler);
-    reply({ json: () => Promise.resolve({ features: [route(1)] }) } as Response);
+    reply(routeResponse(route(1)));
     await flushPromises();
     expect(host.popup.close).not.toHaveBeenCalled();
     // the selection is still the answer to its click
@@ -212,7 +212,7 @@ describe('winterRoutesOverlay', () => {
     fetchSpy.mockImplementationOnce(() => answer(route(2)));
     click(undefined as never, handler);
     await flushPromises();
-    first({ json: () => Promise.resolve({ features: [route(1)] }) } as Response);
+    first(routeResponse(route(1)));
     await flushPromises();
     expect(Yetix.winterRoutes.map((r) => r.properties.id)).toEqual([2]);
 
@@ -221,6 +221,26 @@ describe('winterRoutesOverlay', () => {
     await flushPromises();
     expect(warn).toHaveBeenCalled();
     expect(Yetix.winterRoutes.map((r) => r.properties.id)).toEqual([2]);
+  });
+  it('keeps the selection if the WMS returns an HTTP error or a JSON exception', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const map = newMap();
+    const host = fakeHost();
+    const Yetix = useYetixStore();
+    Yetix.setShowWinterRoute(true);
+    Yetix.setWinterRoutes([route(1)]);
+    winterRoutesOverlay((text) => text).add(map as never, anchors, host);
+
+    for (const response of [
+      Response.json({ type: 'FeatureCollection', features: [] }, { status: 503 }),
+      Response.json({ exceptions: [{ text: 'WMS error' }] }),
+    ]) {
+      fetchSpy.mockResolvedValueOnce(response);
+      click(map, host.handlers[0]);
+      await flushPromises();
+      expect(Yetix.winterRoutes).toEqual([route(1)]);
+    }
   });
   it('handles the failure of a click with shift while the click before it is still waiting', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
@@ -240,7 +260,7 @@ describe('winterRoutesOverlay', () => {
     // the failure comes while the first answer is still waited for
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(unhandled).not.toHaveBeenCalled();
-    first({ json: () => Promise.resolve({ features: [route(1)] }) } as Response);
+    first(routeResponse(route(1)));
     await flushPromises();
     expect(warn).toHaveBeenCalledTimes(1);
     expect(Yetix.winterRoutes.map((r) => r.properties.id)).toEqual([1]);
@@ -255,8 +275,7 @@ describe('winterRoutesOverlay', () => {
     const [handler] = host.handlers;
     const answers: ((value: Response) => void)[] = [];
     fetchSpy.mockImplementation(() => new Promise<Response>((resolve) => answers.push(resolve)));
-    const reply = (n: number, id: number) =>
-      answers[n]({ json: () => Promise.resolve({ features: [route(id)] }) } as Response);
+    const reply = (n: number, id: number) => answers[n](routeResponse(route(id)));
 
     click(undefined as never, handler);
     click(undefined as never, handler, true);

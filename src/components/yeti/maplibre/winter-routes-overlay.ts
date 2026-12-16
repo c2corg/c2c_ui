@@ -211,7 +211,14 @@ export function winterRoutesOverlay($gettext: Translate): YetiOverlay {
           if (!shift) sequence++;
           const asked = sequence;
           const answer = fetch(featureInfoUrl(bounds, size, pixel))
-            .then((response) => response.json() as Promise<GeoJSON.FeatureCollection>)
+            .then(async (response) => {
+              if (!response.ok) throw new Error(`Winter route lookup failed: HTTP ${response.status}`);
+              const json = (await response.json()) as GeoJSON.FeatureCollection;
+              if (json?.type !== 'FeatureCollection' || !Array.isArray(json.features)) {
+                throw new Error('Expected a FeatureCollection from the winter route lookup');
+              }
+              return json;
+            })
             // settled as soon as it is: a failure waits for the clicks before it without being unhandled meanwhile
             .then(
               (json) => ({ json }),
@@ -227,7 +234,7 @@ export function winterRoutesOverlay($gettext: Translate): YetiOverlay {
               if (removed || asked !== sequence) return;
               // without shift, the selection starts again; getFeatureInfo gives one route
               const next = shift ? [...Yetix.winterRoutes] : [];
-              const found = json.features?.[0] ? routeInDegrees(json.features[0] as WinterRoute) : undefined;
+              const found = json.features.length ? routeInDegrees(json.features[0] as WinterRoute) : undefined;
               if (found) {
                 const same = next.findIndex((route) => route.properties.id === found.properties.id);
                 // shift on a route selected takes it from the selection
