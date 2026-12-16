@@ -278,27 +278,35 @@
           <template v-if="online">
             <header v-translate>Overlays</header>
             <!-- $gettext('Outings') $gettext('Routes') $gettext('Waypoints') $gettext('Sensitive areas') -->
-            <div class="layer-group">
+            <div class="overlay-group">
               <template v-if="showDensityOverlays && !densityUnavailable">
-                <layer-button
+                <overlay-chip
                   v-for="type of DENSITY_TYPES"
                   :key="type"
                   @click="toggleDensityOverlay(type)"
                   :selected="densityEnabled[type]"
-                  :layer="{ title: DENSITY_OVERLAYS[type].title, color: DENSITY_OVERLAYS[type].trackColor }"
-                ></layer-button>
+                  :layer="{ title: DENSITY_OVERLAYS[type].title, glyph: lineGlyph(DENSITY_OVERLAYS[type].trackColor) }"
+                />
               </template>
-              <layer-button
+              <overlay-chip
                 v-if="showWaypointsOverlay"
                 @click="toggleWaypointsOverlay"
                 :selected="waypointsEnabled"
-                :layer="{ title: 'Waypoints', color: WAYPOINTS_OVERLAY_COLOR }"
-              ></layer-button>
-              <layer-button
+                :layer="{ title: 'Waypoints', glyph: dotGlyph(WAYPOINTS_OVERLAY_COLOR) }"
+              />
+              <overlay-chip
                 :layer="protectionAreasLayerButton"
                 :selected="protectionAreasVisible"
                 v-model:opacity="protectionAreasOpacity"
                 @click="protectionAreasVisible = !protectionAreasVisible"
+              />
+              <!-- $gettext('Data-Avalanche') $gettext('Nivose beacons') $gettext('ROMMA stations') $gettext('FlowCapt sensors') $gettext('FF Vol Libre') -->
+              <overlay-chip
+                v-for="overlay of defaultOverlayButtons"
+                :key="overlay.name"
+                :layer="overlay.layer"
+                :selected="overlay.isShown()"
+                @click="overlay.toggle()"
               />
             </div>
           </template>
@@ -538,6 +546,7 @@ import {
   computed,
   defineAsyncComponent,
   nextTick,
+  getCurrentInstance,
   onBeforeUnmount,
   onMounted,
   type PropType,
@@ -554,8 +563,10 @@ import BiodivInformation from './BiodivInformation.vue';
 import LayerButton from './LayerButton.vue';
 import MapDocumentSheet from './MapDocumentSheet.vue';
 import MapEditToolbar, { type MapEditAction } from './MapEditToolbar.vue';
+import OverlayChip from './OverlayChip.vue';
 import SwissProtectionAreaInformation from './SwissProtectionAreaInformation.vue';
 import { BIODIV_KINDS, biodivKind, isAerialArea, OTHER_KIND, type BiodivRule } from './biodiv-areas';
+import { useDefaultOverlayButtons, defaultOverlays } from './default-overlays';
 import {
   DENSITY_FETCH_DEBOUNCE,
   DENSITY_OVERLAYS,
@@ -639,6 +650,7 @@ import {
   storeMapSettings,
   withMapUrl,
 } from './map-url-state';
+import { dotGlyph, lineGlyph } from './overlay-glyphs';
 import type { Waypoint as CameraWaypoint } from './panorama-peaks';
 import { scrollPassthrough } from './scroll-passthrough';
 import { sheetPlacement } from './sheet-placement';
@@ -655,6 +667,7 @@ import {
   type WaypointsOverlayScope,
 } from './waypoints-overlay';
 
+import { createPopup } from '@/components/yeti/maplibre/popup';
 import biodivSportsService from '@/js/apis/biodivsports-service';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
@@ -1195,6 +1208,7 @@ const baseLayers3d = [...orthoLayers, ...vectorLayers, worldLayer];
 
 // the button of the protection areas
 // the biodiv-sports areas (species and regulatory: nature reserves, biotope orders...) and the Swiss ones
+const defaultOverlayButtons = useDefaultOverlayButtons();
 const protectionAreasLayerButton = { title: 'Sensitive areas', image: 'fauna.jpg' };
 
 const intersects = (a: Extent, b: Extent) => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
@@ -2387,8 +2401,20 @@ function anchors(): MapAnchors {
   };
 }
 
+// the overlays of points every map offers (default-overlays.ts), removed with the map
+const appContext = getCurrentInstance()!.appContext;
+const defaultOverlayInstances = defaultOverlays($gettext);
+onBeforeUnmount(() => defaultOverlayInstances.forEach((overlay) => overlay.remove()));
+
 function notifyLoaded(created: MapLibreMap) {
-  emit('loaded', { map: created, anchors: anchors() });
+  const loaded = { map: created, anchors: anchors() };
+  const host = {
+    addPointerHandler: (handler: MapPointerHandler) => handlers.add(handler),
+    popup: createPopup(created, appContext),
+    setAttributions: () => {},
+  };
+  defaultOverlayInstances.forEach((overlay) => overlay.add(loaded.map, loaded.anchors, host));
+  emit('loaded', loaded);
 }
 
 // The clicks and hovers go through the handlers of the map, in the order of their priority (map-extension.ts): the first
@@ -4858,6 +4884,9 @@ defineExpose({
 .ol-control-layer-switcher--embedded {
   --layer-panel-background: transparent;
   --layer-button-selected-color: var(--c2c-primary);
+  --overlay-chip-background: #f3f5f8;
+  --overlay-chip-background-hover: #e6eaf0;
+  --overlay-chip-background-selected: #e7f0fc;
 
   position: static;
   max-height: none;
@@ -4902,6 +4931,14 @@ defineExpose({
 .ol-control-layer-switcher-layers :slotted(header) {
   padding: 0.5em 0 0.3em;
   font-weight: bold;
+}
+
+.overlay-group {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  /* room for the check badges */
+  padding: 4px 4px 0 0;
 }
 
 .ol-control-layer-switcher-layers :slotted(.layer-group) {

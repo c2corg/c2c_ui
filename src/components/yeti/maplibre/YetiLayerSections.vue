@@ -19,17 +19,8 @@
     <input v-model="layer.blendModes" type="checkbox" />
     {{ $gettext('Blend pixels') }}
   </label>
-  <template v-if="overlays.length">
-    <header>{{ $gettext('Snow, avalanche and weather') }}</header>
-    <div class="layer-group">
-      <layer-button
-        v-for="layer of overlays"
-        :key="layer.title"
-        :layer="buttonLayer(layer)"
-        :selected="layer.checked"
-        @click="click(layer)"
-      />
-    </div>
+  <!-- the overlays themselves are in the panel of every map (C2cMap); what they ask of the user, here -->
+  <template v-if="overlaysWithContent.length">
     <div class="yeti-layer-contents">
       <dropdown-content v-for="layer of overlaysWithContent" :key="layer.title" class="mb-2">
         <component :is="layer.contentTitleComponent" :layer="layer" />
@@ -88,6 +79,18 @@ function click(layer: SelectorLayer) {
 </script>
 
 <style scoped>
+/* the sections of the common panel, whose rules do not reach the several roots of this component */
+header {
+  margin: 8px 0 6px;
+  font-weight: bold;
+}
+
+.layer-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .yeti-layer-blend {
   display: block;
   padding: 0.25em 0.5em;
