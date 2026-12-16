@@ -1713,6 +1713,41 @@ describe('C2cMap', () => {
     });
   });
 
+  describe('the overlays of points and the view in the URL', () => {
+    const queryOf = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) =>
+      (wrapper.vm as unknown as { $route: { query: Record<string, unknown> } }).$route.query;
+
+    it('shows the overlays of points of a link, follows it when it changes, and writes the ones the user shows', async () => {
+      const { wrapper } = await mountMap({ syncUrl: true }, '/routes?overlays=nivoses,ffvl');
+      const yetix = useYetixStore();
+      expect([yetix.showNivoses, yetix.showFfvl, yetix.showRomma]).toEqual([true, true, false]);
+      await (wrapper.vm as unknown as { $router: Router }).$router.push('/routes?overlays=romma');
+      await flushPromises();
+      expect([yetix.showNivoses, yetix.showFfvl, yetix.showRomma]).toEqual([false, false, true]);
+      await wrapper
+        .findAll('.overlay-chip')
+        .find((chip) => chip.find('.overlay-chip-title').text() === 'FlowCapt sensors')!
+        .trigger('click');
+      await flushPromises();
+      expect(queryOf(wrapper).overlays).toBe('romma,flowcapt');
+      wrapper.unmount();
+    });
+
+    it('writes the view only for a page that asks, replacing its URL as the map moves', async () => {
+      const { wrapper, map } = await mountMap({ syncView: true }, '/yeti');
+      map.fire('moveend');
+      await flushPromises();
+      expect(String(queryOf(wrapper).bbox).split(',')).toHaveLength(4);
+      wrapper.unmount();
+
+      const other = await mountMap({}, '/yeti');
+      other.map.fire('moveend');
+      await flushPromises();
+      expect(queryOf(other.wrapper).bbox).toBeUndefined();
+      other.wrapper.unmount();
+    });
+  });
+
   describe('settings in the URL of a list (syncUrl)', () => {
     const queryOf = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) =>
       (wrapper.vm as unknown as { $route: { query: unknown } }).$route.query;

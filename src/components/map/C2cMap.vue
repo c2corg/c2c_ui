@@ -303,7 +303,7 @@
               />
               <!-- $gettext('Data-Avalanche') $gettext('Nivose beacons') $gettext('ROMMA stations') $gettext('FlowCapt sensors') $gettext('FF Vol Libre') -->
               <overlay-chip
-                v-for="overlay of defaultOverlayButtons"
+                v-for="overlay of pointOverlays.buttons"
                 :key="overlay.name"
                 :layer="overlay.layer"
                 :selected="overlay.isShown()"
@@ -864,6 +864,12 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  // the view of the map is in the query of the page (?bbox=west,south,east,north, in metres of EPSG:3857, as the filter of
+  // the lists), to share it: the page replaces its own URL as the map moves, and a link with it frames the map there
+  syncView: {
+    type: Boolean,
+    default: false,
+  },
   // the side the page pinned the map on ('top', 'right', 'window'), written in the URL with the settings of the map
   pinnedSide: {
     type: String,
@@ -1216,7 +1222,9 @@ const baseLayers3d = [...orthoLayers, ...vectorLayers, worldLayer];
 
 // the button of the protection areas
 // the biodiv-sports areas (species and regulatory: nature reserves, biotope orders...) and the Swiss ones
-const defaultOverlayButtons = useDefaultOverlayButtons();
+const pointOverlays = useDefaultOverlayButtons();
+// what the link of the page says of them, else what this device shows (the store keeps it)
+if (initialSettings.points) pointOverlays.showOnly(initialSettings.points);
 const protectionAreasLayerButton = { title: 'Sensitive areas', image: 'fauna.jpg' };
 
 const intersects = (a: Extent, b: Extent) => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
@@ -1702,8 +1710,17 @@ function showFilterOutline(extent: number[] | null) {
   source?.setData({ type: 'Polygon', coordinates: [ring] });
 }
 
+// the view of the map in the URL, when its page asks (syncView): the same page, the history is not filled with moves
+function writeViewToUrl() {
+  if (!map || String(route.name).endsWith('-print') || route.name !== mapView) return;
+  const bbox = rounded(getExtent()).join(',');
+  if (bbox !== route.query.bbox)
+    void replaceRoute(router, { query: { ...route.query, bbox }, hash: route.hash }, writeViewToUrl);
+}
+
 // the extent in the URL when the map filters the documents
 function sendBoundsToUrl() {
+  if (props.syncView && !filterDocumentsWithMap.value) return writeViewToUrl();
   const query: LocationQueryRaw = { ...route.query };
   let extent: number[] | null = null;
   if (filterDocumentsWithMap.value) {
@@ -4364,6 +4381,7 @@ function writeSettingsToUrl() {
       base: base.value,
       slopes: slopes.value,
       overlays: DENSITY_TYPES.filter((type) => densityEnabled[type]),
+      points: pointOverlays.shownIds(),
       // only when it differs from the default of the page: no noise in the URLs of /map
       ...(showWaypointsOverlay.value &&
         waypointsEnabled.value !== defaultWaypointsOverlay(waypointsScope) && {
@@ -4379,7 +4397,10 @@ function writeSettingsToUrl() {
     // the document view may write the title of the document in the path at the same time
     replaceRoute(router, { query, hash: route.hash }, writeSettingsToUrl);
 }
-watch([base, slopes, protectionAreasVisible, () => props.pinnedSide], writeSettingsToUrl);
+watch(
+  [base, slopes, protectionAreasVisible, () => props.pinnedSide, () => pointOverlays.shownIds().join()],
+  writeSettingsToUrl
+);
 // a document page shows the settings kept on this device: they are written at once, and again on the page of the next
 // document (a link to it has none)
 if (props.rememberSettings) {
@@ -4403,6 +4424,7 @@ watch(settingsInUrl, () => {
   for (const type of DENSITY_TYPES)
     setDensityOverlay(type, showDensityOverlays.value && settings.overlays.includes(type));
   setWaypointsOverlay(initialWaypointsOverlay(parseMapUrl(route.query).waypoints));
+  pointOverlays.showOnly(settings.points ?? []);
 });
 
 // the filters are compared by content: the parent may give a new (but identical) object each time the route changes

@@ -9,6 +9,7 @@
         show-recenter-on
         show-center-on-geolocation
         remember-settings
+        sync-view
         :settings-key="YETI_SETTINGS_KEY"
         :layer-panel-target="`#${YETI_LAYER_PANEL_ID}`"
         :extra-attributions="credits"
@@ -42,11 +43,13 @@ import { editGeometryToRoute, routeToEditGeometry } from '@/components/yeti/mapl
 import { yetiOverlays } from '@/components/yeti/maplibre/yeti-overlays';
 import { importRouteFile } from '@/components/yeti/route-import';
 import { migrateStoredLayers, YETI_LAYER_PANEL_ID, YETI_SETTINGS_KEY } from '@/components/yeti/yeti-maplibre';
+import { parseYetiUrl, withYetiUrl, YETI_URL_KEY, YETI_URL_LAYERS } from '@/components/yeti/yeti-url';
 import { useYetixStore } from '@/components/yeti/yetix';
 import type { RouteLine } from '@/components/yeti/yetix-types';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { fromLonLat, toLonLat } from '@/js/geo/projection';
 import type { EditGeometry } from '@/js/geo/track-edit/track-ops';
+import { replaceRoute } from '@/js/replace-route';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
 
 const Yetix = useYetixStore();
@@ -119,6 +122,24 @@ watch(
   },
   { immediate: true }
 );
+
+// --- what Yeti shows, in the URL (yeti-url.ts) ---
+
+const store = Yetix as unknown as Record<string, unknown>;
+// a link says which of its layers are shown: the others are hidden
+const linkedLayers = parseYetiUrl(route.query);
+if (linkedLayers)
+  for (const { id, flag, setter } of YETI_URL_LAYERS) {
+    const show = linkedLayers.includes(id);
+    if (store[flag] !== show) (store[setter] as (show: boolean) => void)(show);
+  }
+const shownLayers = () => YETI_URL_LAYERS.filter(({ flag }) => store[flag]).map(({ id }) => id);
+function writeLayersToUrl() {
+  const query = withYetiUrl(route.query, shownLayers());
+  if (query[YETI_URL_KEY] === route.query[YETI_URL_KEY]) return;
+  void replaceRoute(router, { query, hash: route.hash }, writeLayersToUrl);
+}
+watch(() => shownLayers().join(), writeLayersToUrl, { immediate: true });
 
 const defaultTitle = $gettext(Yetix.featuresTitle);
 Yetix.setFeaturesTitle(defaultTitle);
