@@ -115,7 +115,7 @@
         </button>
       </div>
       <div class="control upload-button">
-        <input ref="gpxFileInput" type="file" @change="uploadGpx" :accept="gpxAccept" />
+        <input ref="gpxFileInput" type="file" @change="uploadGpx" :accept="gpsAccept" />
       </div>
     </div>
   </div>
@@ -136,8 +136,8 @@ import type { SelectorLayer } from '@/components/yeti/yetix-types';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { GPX_MIME, writeGpx } from '@/js/geo/formats/gpx';
 import { KML_MIME, writeKml } from '@/js/geo/formats/kml';
+import { gpsFileAccept } from '@/js/geo/gps-file-input';
 import { geometryFromLonLat } from '@/js/geo/projection';
-import isIos from '@/js/is-ios';
 import utils from '@/js/utils';
 
 const Yetix = useYetixStore();
@@ -151,8 +151,7 @@ const format = ref('GPX');
 
 const featuresTitleInput = useTemplateRef<HTMLElement>('featuresTitleInput');
 const gpxFileInput = useTemplateRef<HTMLInputElement>('gpxFileInput');
-// iOS has no file type for GPX: its picker would grey out GPX files
-const gpxAccept = isIos() ? undefined : `.gpx,${GPX_MIME}`;
+const gpsAccept = gpsFileAccept();
 
 const features = computed(() => Yetix.features);
 const featuresTitle = computed(() => Yetix.featuresTitle as string);

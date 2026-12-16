@@ -12,6 +12,7 @@ import { resetMocks, state } from '@/components/map/maplibre-mock';
 import { mountMap as mount } from '@/components/map/test-utils';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
+import fitActivity from '@/js/geo/fixtures/ol-parity/fit-activity.fit.b64?raw';
 import { fromLonLat } from '@/js/geo/projection';
 import * as toast from '@/js/toast';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
@@ -214,6 +215,17 @@ describe('YetiMap', () => {
 
       expect(Yetix.features[0][1]).toEqual([6.1, 45.1, 1300]);
       expect(Yetix.featuresTitle).toBe('Col');
+      wrapper.unmount();
+    });
+    it('imports a FIT file dropped on the map as bytes', async () => {
+      const { wrapper } = await mountYeti();
+      const bytes = Uint8Array.from(atob(fitActivity.trim()), (char) => char.charCodeAt(0));
+      const file = { name: 'activity.fit', arrayBuffer: async () => bytes.buffer };
+      await wrapper.find('.yeti-map').trigger('drop', { dataTransfer: { files: [file] } });
+
+      const Yetix = useYetixStore();
+      await vi.waitFor(() => expect(Yetix.features[0]?.length).toBeGreaterThan(1));
+      expect(Yetix.featuresTitle).toBe('activity');
       wrapper.unmount();
     });
     it('does not replace the saved route with out-of-range GPS coordinates', async () => {
