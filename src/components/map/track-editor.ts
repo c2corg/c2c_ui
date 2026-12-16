@@ -209,6 +209,8 @@ export class TrackEditor {
   private labelMarker: Marker | null = null;
   private labelAt = '';
   private labelElevation: number | null = null;
+  // the segment the label shows: the one of the last render, not the one of the request (an undo changes it)
+  private labelSegment: number[][] | null = null;
   private labelRequest = 0;
   private frame = 0;
   // what the sources show, to set them again only when it changes
@@ -1472,11 +1474,13 @@ export class TrackEditor {
     if (!segment) {
       this.labelRequest++;
       this.labelAt = '';
+      this.labelSegment = null;
       this.labelMarker?.remove();
       this.labelMarker = null;
       return;
     }
     const [from, to] = segment;
+    this.labelSegment = segment;
     const key = `${to[0]},${to[1]}`;
     if (key !== this.labelAt) {
       this.labelAt = key;
@@ -1486,7 +1490,7 @@ export class TrackEditor {
         (values) => {
           if (this.destroyed || request !== this.labelRequest || !Number.isFinite(values[0])) return;
           this.labelElevation = values[0];
-          this.showLabel(from, to);
+          if (this.labelSegment) this.showLabel(this.labelSegment[0], this.labelSegment[1]);
         },
         () => undefined
       );

@@ -586,6 +586,27 @@ describe('TrackEditor', () => {
       expect(elevations).toHaveBeenCalledTimes(2);
     });
 
+    it('shows the segment of the moment when the elevation comes, not the one of the request', async () => {
+      let answer: (values: number[]) => void = () => undefined;
+      const elevations = vi.fn(() => new Promise<number[]>((resolve) => (answer = resolve)));
+      const editor = create({ elevations, language: 'en' });
+      editor.setGeometry({ point: null, lines: [] });
+      click(6, 45);
+      click(6.05, 45);
+      move(6.05, 45.05);
+      await frame();
+      // from the second position, to the north
+      expect(label()?.element?.textContent).toBe('5.6 km · 0°');
+
+      // undone while the elevation is on its way, the pointer still: from the first position now
+      editor.undo();
+      await frame();
+      expect(label()?.element?.textContent).toBe('6.8 km · 35°');
+      answer([900]);
+      await flushPromises();
+      expect(label()?.element?.textContent).toBe('6.8 km · 35° · 900 m');
+    });
+
     it('leaves the elevation out when it is unknown (offline), or fails', async () => {
       const editor = create({ elevations: async (lngLats) => lngLats.map(() => NaN) });
       editor.setGeometry({ point: null, lines: [] });
