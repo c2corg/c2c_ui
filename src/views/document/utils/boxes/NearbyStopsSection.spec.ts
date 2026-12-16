@@ -27,7 +27,7 @@ const accessWaypoint = {
 // the map, its methods spied
 const highlightStop = vi.fn();
 const MapViewStub = defineComponent({
-  name: 'C2cMap',
+  name: 'LazyMapView',
   emits: ['highlight-document'],
   setup(_, { expose }) {
     expose({ highlightStop, goAndZoomOnStop: vi.fn(), resetStopStyles: vi.fn() });
@@ -48,7 +48,7 @@ const mountSection = async () => {
       document: { type: 'r', document_id: 1, activities: [], associations: { waypoints: [accessWaypoint] } } as never,
     },
     global: {
-      stubs: { C2cMap: MapViewStub },
+      stubs: { LazyMapView: MapViewStub },
       config: {
         globalProperties: {
           $gettext: (value: string) => value,
