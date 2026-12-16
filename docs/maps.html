@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maps of c2c_ui</title>
+<style>
+:root{--bg:#fafaf7;--fg:#1f2328;--mut:#656d76;--line:#d8dce0;--acc:#1a6b4a;--warn:#a1500f;--card:#fff;--code:#eef1ee}
+@media(prefers-color-scheme:dark){:root{--bg:#14171a;--fg:#e6e8ea;--mut:#9aa3ab;--line:#2d3339;--acc:#5fc79a;--warn:#e8a15c;--card:#1b1f23;--code:#242a2f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:32px 20px 64px}
+h1{font-size:1.6rem;margin:0 0 .3rem}
+h2{font-size:1.2rem;margin:2.4rem 0 .6rem;border-bottom:1px solid var(--line);padding-bottom:.3rem}
+h3{font-size:1rem;margin:1.4rem 0 .3rem}
+p{margin:.5rem 0}.mut{color:var(--mut)}
+code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:.86em}
+.tldr{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:6px;padding:14px 18px;margin:1.2rem 0}
+.tldr ul{margin:.3rem 0 0}
+nav.toc{font-size:.92rem;margin:1rem 0}
+nav.toc a{color:var(--acc);margin-right:14px;white-space:nowrap}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;background:var(--card);font-size:.88rem}
+th,td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
+th{background:var(--code)}
+.y{color:var(--acc);font-weight:600}.n{color:var(--mut)}
+figure{margin:1rem 0;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px}
+figure svg{display:block;width:100%;height:auto;color:var(--fg)}
+figcaption{font-size:.88rem;color:var(--mut);margin-top:8px}
+ul{margin:.4rem 0;padding-left:1.2rem}
+.debt{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px 16px;margin:10px 0}
+.debt h3{margin:0 0 .3rem}
+.tag{display:inline-block;font-size:.75rem;font-weight:600;padding:1px 7px;border-radius:10px;border:1px solid currentColor;margin-left:6px;vertical-align:middle}
+.hi{color:var(--warn)}.md{color:var(--acc)}.lo{color:var(--mut)}
+.num{font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<main>
+<h1>The maps of c2c_ui</h1>
+<p class="mut">How the maps of the UI are built: who does what, the dependencies, every caller of the map, editing, and the Yeti portal (still on OpenLayers, phase 5 of <a href="https://github.com/c2corg/c2c_ui/issues/5044">#5044</a>). Line counts as of December 2026.</p>
+
+<div class="tldr">
+<b>Short answer:</b>
+<ul>
+<li>Every map in the app except the Yeti portal (still OpenLayers) is <code>C2cMap.vue</code>. Nine callers use it through the async global <code>&lt;map-view&gt;</code>; <code>MapInputRow</code> imports it directly so the edition views have it at load.</li>
+<li>Callers only pass props and listen to events. Copy-pasted code is low: <b>1.6% of lines</b> across the callers, and none of it is map code.</li>
+</ul>
+</div>
+
+<nav class="toc"><a href="#who">Who does what</a><a href="#deps">Dependencies</a><a href="#callers">All callers</a><a href="#mapbox">MapBox</a><a href="#edit">Editing: form vs /map</a><a href="#yeti">Yeti</a><a href="#wrapper">MapInputRow</a></nav>
+
+<h2 id="who">Who does what</h2>
+<figure>
+<svg viewBox="0 0 960 560" role="img" aria-label="Pages and wrappers own data and choose props; they reach C2cMap through the async map-view alias, or by direct import for MapInputRow; C2cMap hosts all map features and delegates to Vue-free engines in .ts files.">
+<defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+<g font-family="system-ui,sans-serif" font-size="11" fill="currentColor">
+<text x="16" y="16" font-size="12" font-weight="700">CALLERS: own the data, choose the props, react to events</text>
+<g fill="none" stroke="currentColor" stroke-opacity=".5">
+<rect x="16" y="26" width="124" height="104" rx="6"/><rect x="149" y="26" width="124" height="104" rx="6"/><rect x="282" y="26" width="124" height="104" rx="6"/><rect x="415" y="26" width="124" height="104" rx="6"/><rect x="548" y="26" width="124" height="104" rx="6"/><rect x="681" y="26" width="124" height="104" rx="6"/>
+</g>
+<rect x="814" y="26" width="130" height="104" rx="6" fill="none" stroke="#1a6b4a" stroke-width="2"/>
+<g font-weight="700"><text x="24" y="44">MapBox</text><text x="157" y="44">NearbyStops /</text><text x="290" y="44">DocumentsView /</text><text x="423" y="44">PartnerOutings</text><text x="556" y="44">OutingStatistics</text><text x="689" y="44">WaypointsMapView</text><text x="822" y="44">MapInputRow</text></g>
+<g font-weight="700"><text x="157" y="57">PlanATrip</text><text x="290" y="57">Itinevert</text><text x="423" y="57">Map</text><text x="556" y="57">/ DiffView</text><text x="689" y="57">(/map)</text><text x="822" y="57">(edition forms)</text></g>
+<g fill-opacity=".8">
+<text x="24" y="76">document pages</text><text x="24" y="90">pin / full window</text><text x="24" y="104">GPX, KML export</text><text x="24" y="118">elevation profile</text>
+<text x="157" y="76">transit stops list</text><text x="157" y="90">trip planner</text><text x="157" y="104">drives stop API</text><text x="157" y="118">of the map</text>
+<text x="290" y="76">search results</text><text x="290" y="90">list ⇄ map hover</text><text x="290" y="104">filter by extent</text><text x="290" y="118">sync-url</text>
+<text x="423" y="76">partner outings</text><text x="423" y="90">source dots</text><text x="423" y="104">fetch on move</text>
+<text x="556" y="76">one-line uses:</text><text x="556" y="90">a track, or</text><text x="556" y="104">old vs new</text><text x="556" y="118">geometry</text>
+<text x="689" y="76">fetch waypoints</text><text x="689" y="90">GPS files panel</text><text x="689" y="104">edit / draw tracks</text><text x="689" y="118">in the browser</text>
+<text x="822" y="76">doc geometry ⇄ map</text><text x="822" y="90">GPS / tracker import</text><text x="822" y="104">lat / lon fields</text><text x="822" y="118">DEM elevation fix</text>
+</g>
+<g stroke="currentColor" stroke-opacity=".6" marker-end="url(#a1)">
+<line x1="78" y1="130" x2="78" y2="178"/><line x1="211" y1="130" x2="211" y2="178"/><line x1="344" y1="130" x2="344" y2="178"/><line x1="477" y1="130" x2="477" y2="178"/><line x1="610" y1="130" x2="610" y2="178"/><line x1="743" y1="130" x2="743" y2="178"/>
+</g>
+<line x1="879" y1="130" x2="879" y2="248" stroke="#1a6b4a" stroke-width="2" marker-end="url(#a1)"/>
+<text x="887" y="160" fill="#1a6b4a">import</text><text x="887" y="174" fill="#1a6b4a">(eager)</text>
+<rect x="16" y="180" width="789" height="40" rx="6" fill="currentColor" fill-opacity=".06" stroke="currentColor" stroke-opacity=".5" stroke-dasharray="4 3"/>
+<text x="410" y="198" text-anchor="middle" font-weight="700">&lt;map-view&gt; global alias: defineAsyncComponent(C2cMap.vue), generic-components.ts</text>
+<text x="410" y="213" text-anchor="middle" fill-opacity=".8">MapLibre loaded with the first map shown (#4876)</text>
+<line x1="410" y1="220" x2="410" y2="248" stroke="currentColor" stroke-opacity=".6" marker-end="url(#a1)"/>
+<text x="418" y="240" fill-opacity=".8">props ↓  events ↑  exposed methods (refs)</text>
+
+<rect x="16" y="250" width="928" height="176" rx="8" fill="none" stroke="currentColor" stroke-width="1.6"/>
+<text x="28" y="270" font-size="13" font-weight="700">C2cMap.vue: 5,316 lines (template 503 · script ~3,880 · style ~930), 31 props, 15 events</text>
+<text x="28" y="286" fill-opacity=".8">Owns the MapLibre instance and every feature on it. Section sizes below are lines of script.</text>
+<g fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".35">
+<rect x="28" y="296" width="140" height="56" rx="4"/><rect x="178" y="296" width="140" height="56" rx="4"/><rect x="328" y="296" width="140" height="56" rx="4"/><rect x="478" y="296" width="140" height="56" rx="4"/><rect x="628" y="296" width="140" height="56" rx="4"/><rect x="778" y="296" width="154" height="56" rx="4"/>
+<rect x="28" y="360" width="140" height="56" rx="4"/><rect x="178" y="360" width="140" height="56" rx="4"/><rect x="328" y="360" width="140" height="56" rx="4"/><rect x="478" y="360" width="140" height="56" rx="4"/><rect x="628" y="360" width="140" height="56" rx="4"/>
+</g>
+<rect x="778" y="360" width="154" height="56" rx="4" fill="#1a6b4a" fill-opacity=".12" stroke="#1a6b4a"/>
+<g font-weight="700">
+<text x="36" y="314">View &amp; documents</text><text x="186" y="314">Layers &amp; slopes</text><text x="336" y="314">Overlays</text><text x="486" y="314">Pointer &amp; sheet</text><text x="636" y="314">Geolocation</text><text x="786" y="314">3D · flyover ·</text>
+<text x="36" y="378">Settings ⇄ URL</text><text x="186" y="378">Protection areas</text><text x="336" y="378">Track times &amp;</text><text x="486" y="378">Transit stops</text><text x="636" y="378">Full screen,</text><text x="786" y="378" fill="#1a6b4a">Edit host</text>
+</g>
+<g fill-opacity=".8">
+<text x="36" y="330">fit, extent, move</text><text x="36" y="344">~360 lines</text>
+<text x="186" y="330">base, grey, slopes</text><text x="186" y="344">~330</text>
+<text x="336" y="330">tracks, routes,</text><text x="336" y="344">waypoints · ~155</text>
+<text x="486" y="330">hover, click, open</text><text x="486" y="344">~320</text>
+<text x="636" y="330">places, compass</text><text x="636" y="344">~260</text>
+<text x="786" y="330">panorama · camera</text><text x="786" y="344">~660</text>
+<text x="36" y="394">rememberSettings,</text><text x="36" y="408">syncUrl, pinnedSide</text>
+<text x="186" y="394">BiodivSports, Swiss</text><text x="186" y="408">~100</text>
+<text x="336" y="394">elevation profile</text><text x="336" y="408">~165</text>
+<text x="486" y="394">only for NearbyStops</text><text x="486" y="408">~33</text>
+<text x="636" y="394">pin button</text><text x="636" y="408">only for MapBox</text>
+<text x="786" y="394">TrackEditor, toolbar</text><text x="786" y="408">~370 · 2 callers</text>
+</g>
+<g stroke="currentColor" stroke-opacity=".6" marker-end="url(#a1)"><line x1="480" y1="426" x2="480" y2="464"/></g>
+<text x="488" y="450" fill-opacity=".8">delegates to</text>
+<text x="16" y="482" font-size="12" font-weight="700">ENGINES without Vue (src/components/map/*.ts, src/js/geo/)</text>
+<g fill="none" stroke="currentColor" stroke-opacity=".5">
+<rect x="16" y="492" width="124" height="52" rx="6"/><rect x="149" y="492" width="124" height="52" rx="6"/><rect x="282" y="492" width="124" height="52" rx="6"/><rect x="415" y="492" width="124" height="52" rx="6"/><rect x="548" y="492" width="124" height="52" rx="6"/><rect x="681" y="492" width="124" height="52" rx="6"/><rect x="814" y="492" width="130" height="52" rx="6"/>
+</g>
+<g font-weight="700"><text x="24" y="510">map-layers.ts</text><text x="157" y="510">map-documents.ts</text><text x="290" y="510">density-overlays</text><text x="423" y="510">map-url-state.ts</text><text x="556" y="510">map-3d-*.ts</text><text x="689" y="510">track-editor.ts</text><text x="822" y="510">gps-file-input,</text></g>
+<g fill-opacity=".8"><text x="24" y="526">map-slopes.ts</text><text x="157" y="526">features, styles</text><text x="290" y="526">waypoints-overlay</text><text x="423" y="526">query ⇄ settings</text><text x="556" y="526">terrain, flyover</text><text x="689" y="526">+ track-edit/ ops</text><text x="822" y="526">document-geometry</text><text x="822" y="540">(used by callers)</text></g>
+</g>
+</svg>
+<figcaption>Three tiers. Callers decide what to show; <code>C2cMap.vue</code> hosts every map feature as Vue glue; the algorithms live in plain <code>.ts</code> files. The green path is the only caller that skips the async alias. Two of the features inside the map (transit stops, pin button) each serve a single caller.</figcaption>
+</figure>
+
+<h2 id="deps">Dependencies</h2>
+<figure>
+<svg viewBox="0 0 1130 660" role="img" aria-label="Dependency graph of the map code. Pages reach C2cMap through the async MapView loader, except MapInputRow which imports it statically. Yeti is separate and shares only the layer catalogue and OpenLayers libraries.">
+<defs><marker id="d1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+<marker id="d2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1a6b4a"/></marker>
+<marker id="d3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c26a14"/></marker></defs>
+<g font-family="system-ui,sans-serif" font-size="11" fill="currentColor">
+<rect x="40" y="30" width="220" height="300" rx="9" fill="currentColor" fill-opacity=".03" stroke="currentColor" stroke-opacity=".45"/>
+<text x="50" y="48" font-size="12" font-weight="700">Pages</text>
+<rect x="320" y="160" width="170" height="170" rx="9" fill="currentColor" fill-opacity=".03" stroke="currentColor" stroke-opacity=".45"/>
+<text x="330" y="178" font-size="12" font-weight="700">Loaders</text>
+<rect x="550" y="30" width="260" height="380" rx="9" fill="currentColor" fill-opacity=".03" stroke="currentColor" stroke-opacity=".45"/>
+<text x="560" y="48" font-size="12" font-weight="700">C2cMap.vue chunk</text>
+<rect x="550" y="440" width="260" height="170" rx="9" fill="currentColor" fill-opacity=".03" stroke="currentColor" stroke-opacity=".45"/>
+<text x="560" y="458" font-size="12" font-weight="700">Lazy chunks (loaded on demand)</text>
+<rect x="850" y="30" width="260" height="214" rx="9" fill="currentColor" fill-opacity=".03" stroke="currentColor" stroke-opacity=".45"/>
+<text x="860" y="48" font-size="12" font-weight="700">Shared engines</text>
+<rect x="850" y="320" width="260" height="200" rx="9" fill="currentColor" fill-opacity=".03" stroke="#c26a14" stroke-dasharray="6 4"/>
+<text x="860" y="338" font-size="12" font-weight="700" fill="#c26a14">Yeti: OpenLayers, phase 5</text>
+<rect x="40" y="440" width="470" height="200" rx="9" fill="currentColor" fill-opacity=".03" stroke="currentColor" stroke-opacity=".45"/>
+<text x="50" y="458" font-size="12" font-weight="700">GPS files</text>
+<rect x="50" y="58" width="200" height="44" rx="4" stroke="#1a6b4a" stroke-width="1.6" fill="#1a6b4a" fill-opacity=".1"/>
+<text x="58" y="77.0" font-weight="700" fill="#1a6b4a">MapInputRow</text>
+<text x="58" y="91.0" fill-opacity=".8" fill="#1a6b4a">+ GpsFileUpload, GpsUploadModal</text>
+<rect x="50" y="124" width="200" height="30" rx="4" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".4"/>
+<text x="58" y="143.0" font-weight="700">MapBox</text>
+<rect x="50" y="160" width="200" height="30" rx="4" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".4"/>
+<text x="58" y="179.0" font-weight="700">NearbyStops / PlanATrip</text>
+<rect x="50" y="196" width="200" height="44" rx="4" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".4"/>
+<text x="58" y="215.0" font-weight="700">DocumentsView / Itinevert /</text>
+<text x="58" y="229.0" fill-opacity=".8">DiffView / OutingStatistics</text>
+<rect x="50" y="246" width="200" height="30" rx="4" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".4"/>
+<text x="58" y="265.0" font-weight="700">PartnerOutingsMap</text>
+<rect x="50" y="282" width="200" height="36" rx="4" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".4"/>
+<text x="58" y="297.0" font-weight="700">WaypointsMapView</text>
+<text x="58" y="311.0" fill-opacity=".8">+ MapTracksPanel</text>
+<rect x="330" y="190" width="150" height="44" rx="4" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".4"/>
+<text x="338" y="209.0" font-weight="700">generic-components.ts</text>
+<text x="338" y="223.0" fill-opacity=".8">MapView, async</text>
+<rect x="330" y="256" width="150" height="44" rx="4" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".4"/>
+<text x="338" y="275.0" font-weight="700">stores/offline.ts</text>
+<text x="338" y="289.0" fill-opacity=".8">prefetch</text>
+<rect x="560" y="58" width="240" height="46" rx="4" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".4"/>
+<text x="568" y="78.0" font-weight="700">C2cMap.vue</text>
+<text x="568" y="92.0" fill-opacity=".8">loaded as its own chunk</text>
+<rect x="560" y="114" width="240" height="30" rx="4" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".4"/>
+<text x="568" y="133.0" font-weight="700">MapEditToolbar → MapEditHelp</text>
+<rect x="560" y="150" width="240" height="30" rx="4" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".4"/>
+<text x="568" y="169.0" font-weight="700">LayerButton</text>
+<rect x="560" y="186" width="240" height="30" rx="4" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".4"/>
+<text x="568" y="205.0" font-weight="700">MapDocumentSheet → DocumentSheet</text>
+<rect x="560" y="222" width="240" height="30" rx="4" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".4"/>
+<text x="568" y="241.0" font-weight="700">Biodiv / Swiss info popups</text>
+<rect x="560" y="258" width="240" height="30" rx="4" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".4"/>
+<text x="568" y="277.0" font-weight="700">track-editor.ts → track-ops, undo-stack</text>
+<rect x="560" y="294" width="240" height="30" rx="4" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".4"/>
+<text x="568" y="313.0" font-weight="700">track-times</text>
+<rect x="560" y="330" width="240" height="30" rx="4" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".4"/>
+<text x="568" y="349.0" font-weight="700">map-3d-*, map-slopes</text>
+<rect x="560" y="366" width="240" height="30" rx="4" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".4"/>
+<text x="568" y="385.0" font-weight="700">waypoints-overlay</text>
+<rect x="560" y="468" width="240" height="28" rx="4" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".4"/>
+<text x="568" y="486.0" font-weight="700">MapFlyover</text>
+<rect x="560" y="502" width="240" height="28" rx="4" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".4"/>
+<text x="568" y="520.0" font-weight="700">MapPanorama</text>
+<rect x="560" y="536" width="240" height="28" rx="4" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".4"/>
+<text x="568" y="554.0" font-weight="700">CameraView</text>
+<rect x="560" y="570" width="240" height="28" rx="4" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".4"/>
+<text x="568" y="588.0" font-weight="700">deck.gl flight layers</text>
+<rect x="860" y="56" width="240" height="30" rx="4" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".4"/>
+<text x="868" y="75.0" font-weight="700">density-overlays.ts → map-documents.ts</text>
+<rect x="860" y="92" width="240" height="30" rx="4" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".4"/>
+<text x="868" y="111.0" font-weight="700">map-url-state.ts</text>
+<rect x="860" y="128" width="240" height="30" rx="4" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".4"/>
+<text x="868" y="147.0" font-weight="700">map-3d-terrain.ts</text>
+<rect x="860" y="164" width="240" height="30" rx="4" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".4"/>
+<text x="868" y="183.0" font-weight="700">js/geo/geometry.ts</text>
+<rect x="860" y="200" width="240" height="30" rx="4" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".4"/>
+<text x="868" y="219.0" font-weight="700">map-layers.ts (layer catalogue)</text>
+<rect x="860" y="346" width="240" height="30" rx="4" stroke="#c26a14" stroke-width="1.6" fill="#c26a14" fill-opacity=".1"/>
+<text x="868" y="365.0" font-weight="700" fill="#c26a14">map-layers-ol.ts</text>
+<rect x="860" y="388" width="240" height="30" rx="4" stroke="#c26a14" stroke-width="1.6" fill="#c26a14" fill-opacity=".1"/>
+<text x="868" y="407.0" font-weight="700" fill="#c26a14">js/libs/ol.ts</text>
+<rect x="860" y="440" width="240" height="46" rx="4" stroke="#c26a14" stroke-width="1.6" fill="#c26a14" fill-opacity=".1"/>
+<text x="868" y="460.0" font-weight="700" fill="#c26a14">YetiView + components/yeti/*</text>
+<text x="868" y="474.0" fill-opacity=".8" fill="#c26a14">about 10,000 lines</text>
+<rect x="50" y="468" width="210" height="46" rx="4" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".4"/>
+<text x="58" y="495.0" font-weight="700">gps-file-input.ts</text>
+<rect x="50" y="540" width="210" height="46" rx="4" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".4"/>
+<text x="58" y="567.0" font-weight="700">gps-file.ts</text>
+<rect x="50" y="590" width="210" height="40" rx="4" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".4"/>
+<text x="58" y="614.0" font-weight="700">file-drop.ts</text>
+<rect x="290" y="468" width="210" height="46" rx="4" stroke="#c26a14" stroke-width="1.6" fill="#c26a14" fill-opacity=".1"/>
+<text x="298" y="488.0" font-weight="700" fill="#c26a14">gps-file-read.ts</text>
+<text x="298" y="502.0" fill-opacity=".8" fill="#c26a14">GPX/KML/TCX/FIT, OpenLayers</text>
+<rect x="290" y="528" width="210" height="46" rx="4" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".4"/>
+<text x="298" y="548.0" font-weight="700">stores/gps-files</text>
+<text x="298" y="562.0" fill-opacity=".8">IndexedDB</text>
+<rect x="290" y="586" width="210" height="44" rx="4" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".4"/>
+<text x="298" y="605.0" font-weight="700">document-geometry.ts</text>
+<text x="298" y="619.0" fill-opacity=".8">→ track-ops</text>
+<path d="M250,68 H560" fill="none" stroke="#1a6b4a" stroke-width="1.8" marker-end="url(#d2)"/>
+<text x="400" y="62" text-anchor="start" fill="#1a6b4a">static import</text>
+<path d="M250,139 L330,212" fill="none" stroke="currentColor" stroke-opacity=".65" marker-end="url(#d1)"/>
+<path d="M250,175 L330,212" fill="none" stroke="currentColor" stroke-opacity=".65" marker-end="url(#d1)"/>
+<path d="M250,218 L330,212" fill="none" stroke="currentColor" stroke-opacity=".65" marker-end="url(#d1)"/>
+<path d="M250,264 L330,212" fill="none" stroke="currentColor" stroke-opacity=".65" marker-end="url(#d1)"/>
+<path d="M250,300 L330,212" fill="none" stroke="currentColor" stroke-opacity=".65" marker-end="url(#d1)"/>
+<text x="262" y="150" text-anchor="start" fill-opacity=".8">map-view</text>
+<path d="M480,212 L560,90" fill="none" stroke="currentColor" stroke-opacity=".65" stroke-dasharray="5 3" marker-end="url(#d1)"/>
+<path d="M480,278 L560,98" fill="none" stroke="currentColor" stroke-opacity=".65" stroke-dasharray="5 3" marker-end="url(#d1)"/>
+<path d="M810,200 H850" fill="none" stroke="currentColor" stroke-opacity=".65" marker-end="url(#d1)"/>
+<path d="M680,410 V440" fill="none" stroke="currentColor" stroke-opacity=".65" stroke-dasharray="5 3" marker-end="url(#d1)"/>
+<path d="M980,346 V232" fill="none" stroke="currentColor" stroke-opacity=".65" marker-end="url(#d1)"/>
+<text x="988" y="300" text-anchor="start" fill-opacity=".8">layer catalogue</text>
+<path d="M1100,463 H1106 V361 H1100" fill="none" stroke="#c26a14" stroke-width="1.8" marker-end="url(#d3)"/>
+<path d="M980,440 V418" fill="none" stroke="#c26a14" stroke-width="1.8" marker-end="url(#d3)"/>
+<path d="M150,318 V440" fill="none" stroke="currentColor" stroke-opacity=".65" marker-end="url(#d1)"/>
+<text x="158" y="380" text-anchor="start" fill-opacity=".8">MapTracksPanel → gps-file-input,</text>
+<text x="158" y="394" text-anchor="start" fill-opacity=".8">store; WaypointsMapView → file-drop,</text>
+<text x="158" y="408" text-anchor="start" fill-opacity=".8">document-geometry</text>
+<path d="M50,80 H22 V430 H60 V468" fill="none" stroke="currentColor" stroke-opacity=".65" marker-end="url(#d1)"/>
+<text x="30" y="424" text-anchor="start" fill-opacity=".8"></text>
+<path d="M155,514 V540" fill="none" stroke="currentColor" stroke-opacity=".65" marker-end="url(#d1)"/>
+<path d="M260,491 H290" fill="none" stroke="currentColor" stroke-opacity=".65" stroke-dasharray="5 3" marker-end="url(#d1)"/>
+<line x1="860" y1="548" x2="900" y2="548" stroke="currentColor" stroke-opacity=".65" marker-end="url(#d1)"/>
+<text x="908" y="552" text-anchor="start" fill-opacity=".8">static import</text>
+<line x1="860" y1="570" x2="900" y2="570" stroke="currentColor" stroke-opacity=".65" stroke-dasharray="5 3" marker-end="url(#d1)"/>
+<text x="908" y="574" text-anchor="start" fill-opacity=".8">dynamic import()</text>
+<line x1="860" y1="592" x2="900" y2="592" stroke="#1a6b4a" stroke-width="1.8" marker-end="url(#d2)"/>
+<text x="908" y="596" text-anchor="start" fill-opacity=".8">static import of C2cMap (no async alias)</text>
+<line x1="860" y1="614" x2="900" y2="614" stroke="#c26a14" stroke-width="1.8" marker-end="url(#d3)"/>
+<text x="908" y="618" text-anchor="start" fill-opacity=".8">OpenLayers code</text>
+</g>
+</svg>
+<figcaption>Simplified, left to right: pages, loaders, the <code>C2cMap.vue</code> chunk, the shared engines. Solid lines are static imports; dashed lines are dynamic <code>import()</code>. Nine callers reach <code>C2cMap</code> through the async <code>MapView</code> (the five page boxes into <code>generic-components.ts</code>); <code>MapInputRow</code> (green) imports it directly. The only links from Yeti to the rest of the app are the layer catalogue (<code>map-layers.ts</code>, through <code>map-layers-ol.ts</code>) and OpenLayers. OpenLayers remains in Yeti and in <code>gps-file-read.ts</code> (phase 6). The line on the left and the one below the pages go to the GPS files group: <code>MapInputRow</code> uses <code>gps-file-input</code>, <code>file-drop</code> and <code>document-geometry</code>; <code>MapTracksPanel</code> and <code>WaypointsMapView</code> as labelled. Members of some groups are collapsed into one box.</figcaption>
+</figure>
+
+<h2 id="callers">All callers and what they pass</h2>
+<p>Ten callers in all. The sub-components of the map itself (LayerButton, MapFlyover, MapEditToolbar, CameraView) are not counted.</p>
+<div class="tbl"><table>
+<tr><th>Prop</th><th>MapBox</th><th>NearbyStops</th><th>PlanATrip</th><th>Documents&shy;View</th><th>Itinevert</th><th>Partner&shy;Outings</th><th>Outing&shy;Stats</th><th>Diff&shy;View</th><th>/map</th><th>MapInput&shy;Row</th></tr>
+<tr><td><code>documents</code></td><td class="y">[doc]</td><td class="y">stops +</td><td class="y">trip</td><td class="y">results</td><td class="y">results</td><td class="y">partner</td><td class="y">[doc]</td><td class="n">old/new</td><td class="y">waypoints</td><td class="y">assoc.</td></tr>
+<tr><td><code>tracks/routes-filters</code></td><td class="y">doc</td><td class="y">doc</td><td class="y">doc</td><td class="y">search</td><td class="y">custom</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="y">search</td><td class="n">–</td></tr>
+<tr><td><code>check-protection-areas</code>, <code>biodiv-sports-activities</code>, <code>@has-protection-area</code></td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">–</td></tr>
+<tr><td><code>overlay-scope</code></td><td class="y">doc type</td><td class="n">–</td><td class="n">–</td><td class="y">list type</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="y">map</td><td class="n">–</td></tr>
+<tr><td><code>remember-settings</code> / <code>sync-url</code></td><td class="y">remember</td><td class="n">–</td><td class="n">–</td><td class="y">sync</td><td class="n">–</td><td class="y">sync</td><td class="y">remember</td><td class="n">–</td><td class="y">sync</td><td class="n">–</td></tr>
+<tr><td><code>show3d</code></td><td class="y">r, o, w</td><td class="n">–</td><td class="n">–</td><td class="y">✓</td><td class="n">–</td><td class="n">–</td><td class="y">✓</td><td class="n">–</td><td class="y">✓</td><td class="y">✓</td></tr>
+<tr><td><code>show-recenter-on</code></td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="n">–</td><td class="n">–</td><td class="y">✓</td><td class="y">✓</td></tr>
+<tr><td><code>show-center-on-geolocation</code></td><td>touch only, <code>follow-position</code></td><td class="n">–</td><td class="n">–</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="n">–</td><td class="n">–</td><td class="y">✓</td><td class="y">✓</td></tr>
+<tr><td>filter control / <code>force-filter</code></td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="y">both</td><td class="y">control</td><td class="y">control</td><td class="n">–</td><td class="n">–</td><td class="y">force</td><td class="n">–</td></tr>
+<tr><td><code>highlighted-document</code> / <code>@highlight-document</code></td><td class="n">–</td><td class="y">event</td><td class="n">–</td><td class="y">both</td><td class="y">both</td><td class="y">both</td><td class="n">–</td><td class="n">–</td><td class="y">both</td><td class="n">–</td></tr>
+<tr><td><code>edit</code> (+ <code>edit-closable</code>)</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="n">–</td><td class="y">✓ + Done</td><td class="y">✓</td></tr>
+<tr><td>Single-caller props and APIs</td><td>pin button, <code>pinned-side</code>, panorama, full-screen id</td><td>stop API: <code>highlightStop</code>, <code>goAndZoomOnStop</code>, <code>resetStopStyles</code></td><td><code>recenterOnDocuments</code>, <code>@waypoint-clicked</code></td><td><code>filter-control-target</code></td><td><code>open-in-new-tab</code></td><td><code>source-dots</code></td><td></td><td><code>old/new-document</code></td><td><code>user-tracks</code>, <code>monochrome-markers</code>, many events</td><td><code>initial-extent</code>, <code>@move</code></td></tr>
+</table></div>
+
+<h2 id="mapbox">MapBox: the document-page map</h2>
+<p>Used on route, outing, waypoint, area, image, xreport, book and profile pages. It is the richest <code>&lt;map-view&gt;</code> caller after <code>/map</code>, and the only one that keeps the user's layer choice on the device (<code>remember-settings</code>).</p>
+<div class="tbl"><table>
+<tr><th>Responsibility</th><th>In MapBox.vue (326 lines)</th><th>In C2cMap</th></tr>
+<tr><td>Pinning the map</td><td>Pin cycle: off → side 1 → side 2 → full window (no side 2 on phones). Pads the <code>&lt;body&gt;</code>, handles Esc and resize, restores <code>?pin=</code> at start.</td><td>Shows the pin button (<code>show-pin-to-top-button</code>), emits <code>pin-to-top-clicked</code>, writes <code>pin</code> into the URL from <code>pinned-side</code>.</td></tr>
+<tr><td>Full screen with profile</td><td>Wraps map + <code>&lt;elevation-profile&gt;</code> in <code>#fullscreen-map-container</code> for outings.</td><td>Puts that element in full screen (<code>full-screen-element-id</code>).</td></tr>
+<tr><td>Downloads</td><td>GPX / KML of the document's own geometry, file name from id, title and date.</td><td>–</td></tr>
+<tr><td>Overlays</td><td><code>documentOverlayFilters(document)</code>: the tracks and routes linked to the document.</td><td>Draws the density overlays.</td></tr>
+<tr><td>Protection areas</td><td>Asks for the check on routes and waypoints; on by default for paragliding take-offs. Relays <code>has-protection-area</code> to the page.</td><td>Queries and draws them, emits the warning.</td></tr>
+<tr><td>Geolocation</td><td>Touch screens only, following the position.</td><td>The button and the following.</td></tr>
+<tr><td>Panorama, 3D</td><td>Panorama for waypoints; 3D for routes, outings, waypoints.</td><td>All the 3D, flyover, panorama and camera view.</td></tr>
+</table></div>
+<p class="mut">TransportsBox's <code>NearbyStopsSection</code> and <code>PlanATripSection</code> are a second and third map on the same page, with nearly the same protection-area and overlay props as MapBox.</p>
+
+<h2 id="edit">Editing: the edition form vs /map</h2>
+<figure>
+<svg viewBox="0 0 960 376" role="img" aria-label="Both editor callers hold an editGeometry ref, pass it to C2cMap as the edit prop and write back what the edit event returns; the edition form writes into the document, /map writes into the gps-files store in the browser.">
+<defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+<marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1a6b4a"/></marker></defs>
+<g font-family="system-ui,sans-serif" font-size="11" fill="currentColor">
+<text x="170" y="18" text-anchor="middle" font-size="12" font-weight="700">MapInputRow (edition form)</text>
+<text x="790" y="18" text-anchor="middle" font-size="12" font-weight="700">WaypointsMapView (/map)</text>
+<g fill="none" stroke="currentColor" stroke-opacity=".5">
+<rect x="40" y="30" width="260" height="40" rx="6"/><rect x="40" y="100" width="260" height="40" rx="6"/><rect x="40" y="250" width="260" height="44" rx="6"/>
+<rect x="660" y="30" width="260" height="40" rx="6"/><rect x="660" y="100" width="260" height="40" rx="6"/><rect x="660" y="250" width="260" height="44" rx="6"/>
+</g>
+<rect x="40" y="170" width="260" height="44" rx="6" fill="none" stroke="#1a6b4a" stroke-width="1.6"/>
+<rect x="660" y="170" width="260" height="44" rx="6" fill="none" stroke="#1a6b4a" stroke-width="1.6"/>
+<text x="170" y="48" text-anchor="middle" font-weight="700">GPS file · tracker activity · drop</text><text x="170" y="62" text-anchor="middle" fill-opacity=".8">upload button, modal, useFileDrop</text>
+<text x="170" y="118" text-anchor="middle" font-weight="700">readGpsInput → importedGeometry</text><text x="170" y="132" text-anchor="middle" fill-opacity=".8">emits track (times, activity)</text>
+<text x="170" y="188" text-anchor="middle" font-weight="700" fill="#1a6b4a">editGeometry (shallowRef)</text><text x="170" y="203" text-anchor="middle" fill-opacity=".8">key: documentKey(document)</text>
+<text x="170" y="268" text-anchor="middle" font-weight="700">document.geometry</text><text x="170" y="283" text-anchor="middle" fill-opacity=".8">geom, geom_detail → saved with the form</text>
+<text x="790" y="48" text-anchor="middle" font-weight="700">drop · import button</text><text x="790" y="62" text-anchor="middle" fill-opacity=".8">useFileDrop → panel</text>
+<text x="790" y="118" text-anchor="middle" font-weight="700">MapTracksPanel.importFiles</text><text x="790" y="132" text-anchor="middle" fill-opacity=".8">loadGpsFile → gps-files store</text>
+<text x="790" y="188" text-anchor="middle" font-weight="700" fill="#1a6b4a">editGeometry (shallowRef)</text><text x="790" y="203" text-anchor="middle" fill-opacity=".8">key: editSession++ (editTrack / drawTrack)</text>
+<text x="790" y="268" text-anchor="middle" font-weight="700">gps-files store</text><text x="790" y="283" text-anchor="middle" fill-opacity=".8">kept in this browser, never saved to the API</text>
+<g stroke="currentColor" stroke-opacity=".6" marker-end="url(#a2)">
+<line x1="170" y1="70" x2="170" y2="98"/><line x1="170" y1="140" x2="170" y2="168"/>
+<line x1="790" y1="70" x2="790" y2="98"/><line x1="790" y1="250" x2="790" y2="216"/>
+</g>
+<text x="178" y="158" fill-opacity=".8">onEdit (undoable)</text>
+<path d="M 920 120 C 952 120 952 272 922 272" fill="none" stroke="currentColor" stroke-opacity=".6" marker-end="url(#a2)"/>
+<text x="798" y="237" fill-opacity=".8">editTrack() / drawTrack()</text>
+<rect x="360" y="140" width="240" height="104" rx="8" fill="#1a6b4a" fill-opacity=".1" stroke="#1a6b4a" stroke-width="1.6"/>
+<text x="480" y="160" text-anchor="middle" font-size="12" font-weight="700">C2cMap · edit host</text>
+<text x="480" y="178" text-anchor="middle" fill-opacity=".85">TrackEditor (track-editor.ts)</text>
+<text x="480" y="194" text-anchor="middle" fill-opacity=".85">toolbar, undo/redo, help</text>
+<text x="480" y="210" text-anchor="middle" fill-opacity=".85">DEM elevations of new points</text>
+<text x="480" y="232" text-anchor="middle" font-weight="700" fill="#1a6b4a">same MapEdit contract</text>
+<g stroke="#1a6b4a" stroke-width="1.4" marker-end="url(#a3)">
+<line x1="300" y1="184" x2="358" y2="184"/><line x1="660" y1="184" x2="602" y2="184"/>
+</g>
+<g stroke="currentColor" stroke-opacity=".6" marker-end="url(#a2)">
+<path d="M 380 244 L 380 272 L 302 272" fill="none"/><path d="M 580 244 L 580 272 L 658 272" fill="none"/>
+</g>
+<text x="330" y="176" text-anchor="middle" fill="#1a6b4a">:edit</text><text x="630" y="176" text-anchor="middle" fill="#1a6b4a">:edit</text>
+<text x="312" y="306" fill-opacity=".8">@edit → writeGeometry</text>
+<text x="648" y="306" text-anchor="end" fill-opacity=".8">@edit → setTrackGeometry / add</text>
+<text x="480" y="340" text-anchor="middle" fill-opacity=".8">/map only: edit-closable → Done → @edit-end · helpTarget teleports the help over the panel</text>
+<text x="480" y="358" text-anchor="middle" fill-opacity=".8">form only: always editing; which parts (point, lines, area) from editableParts(document)</text>
+</g>
+</svg>
+<figcaption>Both callers own the geometry and the map only edits a copy. The caller passes <code>editGeometry</code> down as <code>edit</code>, gets each change back from the <code>edit</code> event and stores it. Only the store differs: the document on the left, the browser-only GPS files on the right.</figcaption>
+</figure>
+<div class="tbl"><table>
+<tr><th></th><th>MapInputRow (edition form)</th><th>WaypointsMapView (/map)</th></tr>
+<tr><td>Component</td><td>imports <code>C2cMap</code> directly</td><td>global <code>&lt;map-view&gt;</code> (async)</td></tr>
+<tr><td>What is edited</td><td>the document's own point, lines or area, from <code>editableParts()</code></td><td>a GPS-file track or a new drawn one: lines only</td></tr>
+<tr><td>Where it is stored</td><td><code>document.geometry</code>, saved with the form</td><td>the <code>gps-files</code> store in the browser; a drawn track becomes a file once it has a line</td></tr>
+<tr><td>Start / end</td><td>always editing, no Done</td><td>on demand from the panel; Done, or hiding or deleting the track</td></tr>
+<tr><td>Dropped files</td><td>replace the document's track (one undoable step)</td><td>added to the store; nothing replaced</td></tr>
+<tr><td>Documents shown</td><td>associated documents and waypoints</td><td>waypoints fetched from <code>bbox</code> + search, from a zoom, at most <code>WAYPOINTS_LIMIT</code></td></tr>
+<tr><td>Map state</td><td>not in the URL, not remembered</td><td><code>sync-url</code>, <code>overlay-scope="map"</code>, a default <code>bbox</code> added</td></tr>
+<tr><td>Layout</td><td>400px box in a form</td><td>fills the window, <code>MapTracksPanel</code> beside it (below on phones)</td></tr>
+</table></div>
+
+<h2 id="yeti">Yeti today</h2>
+<p>The Yeti portal is about 10,000 lines in <code>src/components/yeti</code>, plus <code>YetiView.vue</code> (622 lines). It uses OpenLayers through <code>js/libs/ol.ts</code> and has about 1,490 lines of unit specs. Each feature below, with what the shared map already has and where Yeti should end up:</p>
+<div class="tbl"><table>
+<tr><th>Yeti feature</th><th>Shared counterpart</th><th>Target</th></tr>
+<tr><td>Map shell: <code>YetiMap.vue</code> (337): <code>ol.Map</code>, zoom, scale line, full screen, Photon search, geolocation</td><td><code>C2cMap</code> has all of these on MapLibre</td><td>Yeti mounts the shared map</td></tr>
+<tr><td>Base layers and slopes: the shared catalogue through <code>map-layers-ol.ts</code>; slopes multiplied at 0.9</td><td>same catalogue (<code>map-layers.ts</code>)</td><td>identical, plus 3D, which Yeti lacks today</td></tr>
+<tr><td>Layer panel: <code>SubPanelLayers</code> (223) in a tab, and its own <code>LayerButton</code> (224; no opacity slider, a disabled state with a toast)</td><td><code>C2cMap</code> layer panel and the shared <code>LayerButton</code> (opacity, outside, configure)</td><td>the shared panel shown in Yeti's tab; Yeti's section first</td></tr>
+<tr><td>"Risque": PNG from the ENSG WPS as an <code>ImageStatic</code>, multiply through a private <code>className_</code> hack, legend from the WPS JSON</td><td>none</td><td>Yeti layer: a MapLibre image source with blend mode, on top of the common list</td></tr>
+<tr><td>"Couverture": the valid area from api.ensg.eu (GeoJSON) as an orange donut with halo, clipping base and slopes (<code>source-atop</code>) below zoom 10</td><td>none</td><td>Yeti layer on top of the common list; the clip becomes a mask polygon: the hardest visual part</td></tr>
+<tr><td>Protected areas: swisstopo WMTS and a biodiv WMS with GetFeatureInfo</td><td><code>C2cMap</code>: BiodivSports and Swiss zones, with popups</td><td>converge on the shared ones</td></tr>
+<tr><td>Overlays: avalanche bulletins (859), winter hiking routes WMS, meteo, Data-Avalanche, FFVL, FlowCapt, Nivose, ROMMA; picked by pixel (<code>getData</code>) and WMS GetFeatureInfo</td><td>none</td><td>Yeti feature modules: GeoJSON/raster sources plus a click handler; picking by lon/lat GetFeatureInfo</td></tr>
+<tr><td>Route drawing: <code>RouteLayer</code> (787): Draw, Modify, Snap, split, live distance/bearing label</td><td><code>track-editor.ts</code></td><td>the shared editor, which gains the label</td></tr>
+<tr><td>GPX import (<code>ol.format.GPX</code>), GPX and KML export</td><td><code>readGpsInput</code>; <code>writeGpx</code> / <code>writeKml</code> (<code>js/geo/formats</code>, used by MapBox)</td><td>shared</td></tr>
+<tr><td>Elevation profile: own d3 chart (665), elevations from the WPS</td><td>shared <code>ElevationProfile.vue</code> (the track's own elevations)</td><td>decided: the common behaviour. The shared chart with the track's own elevations, and one action to fill or correct them from the Mapterhorn terrain model through the shared helpers (<code>fixGeometryElevations</code>, <code>sampleTerrain</code>), as the edition form does. Yeti's WPS elevation call goes</td></tr>
+<tr><td>Legend: <code>YetiMapLegend</code> (97)</td><td>slopes legend inside <code>C2cMap</code></td><td>one generic legend (<code>MapLegend</code> in PR 5522)</td></tr>
+<tr><td>Settings: localStorage <code>yeti-map-*</code> keys; <code>?bulletin=</code> in the URL</td><td><code>map-url-state.ts</code> (URL and storage)</td><td>keep Yeti's keys through a settings-key option</td></tr>
+</table></div>
+<p class="mut">OpenLayers pieces without a direct MapLibre equivalent: <code>className_</code> blend hacks, <code>prerender</code> composite operations, raster pixel picking (<code>getData</code>), the <code>ImageStatic</code> overlay. Blend modes exist in MapLibre 6.18 (#5042).</p>
+
+<h2 id="wrapper">What MapInputRow adds around the map</h2>
+<ul>
+<li><b>Two-way geometry sync</b>: <code>editGeometry</code> → <code>edit</code> prop; the <code>edit</code> event → <code>writeGeometry</code> → <code>document.geometry</code>. A <code>written</code> guard stops it re-reading its own write.</li>
+<li><b>History key</b>: <code>documentKey()</code> gives each document, unsaved ones included, its own undo history.</li>
+<li><b>GPS import</b>: upload button, tracker modal and drop all go to <code>setGeometry()</code>, which emits <code>track</code> with times and activity.</li>
+<li><b>Correct elevation</b>: samples the terrain model, as an undoable step, then emits <code>elevation</code> and marks the DEM in the document history.</li>
+<li><b>Lon/lat fields</b>, the <b>tracker invite</b>, the FormSection registration, and the exposed <code>fitMapToDocuments</code>, <code>setGeometry</code> and <code>openGPSModal</code>.</li>
+</ul>
+
+<p class="mut" style="margin-top:2rem">Sources: <code>C2cMap.vue</code> (props at 739, sections by <code>// ---</code> markers, expose at 4371), <code>MapBox.vue</code>, <code>TransportsBox.vue</code>, <code>NearbyStopsSection.vue</code>, <code>PlanATripSection.vue</code>, <code>DocumentsView.vue</code>, <code>ItinevertResultView.vue</code>, <code>PartnerOutingsMap.vue</code>, <code>OutingStatisticsView.vue</code>, <code>DiffView.vue</code>, <code>WaypointsMapView.vue</code>, <code>MapTracksPanel.vue</code> (import path), <code>MapInputRow.vue</code>, <code>generic-components.ts</code>, <code>YetiView.vue</code>, <code>components/yeti/*</code>, PR 5522, issue 5044. Section sizes are lines between markers, approximate. Generated from a read of the code; check against the code before relying on a detail.</p>
+
+</main></body></html>
