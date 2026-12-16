@@ -16,6 +16,13 @@ const EDGE = 'yeti-extent-edge';
 const EMPTY = { type: 'FeatureCollection', features: [] } as GeoJSON.FeatureCollection;
 const EMPTY_PNG =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+// a transparent pixel for a reset, given to the source as it is (`image`, not `url`): a reset made by an image that loads
+// could come after the next result and replace it
+const emptyImage = () => {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 1;
+  return canvas;
+};
 const NOWHERE: [[number, number], [number, number], [number, number], [number, number]] = [
   [0, 1],
   [1, 1],
@@ -108,13 +115,23 @@ export function riskOverlay($gettext: Translate): YetiOverlay {
             message: $gettext('Compute one for a specific zone from the “Risk” tab'),
           },
           image: 'yeti-risk.jpg',
-          opacity: Yetix.YETI_LAYER_OPACITY,
-          blendModes: true,
         }));
-        watch(selector, (value) => Yetix.addLayerToYetiLayersSelector({ ...value }, 0), {
-          immediate: true,
-          deep: true,
-        });
+        // the opacity and the blend are the user's, in the selector: their defaults only when it is first registered
+        watch(
+          selector,
+          (value) => {
+            const current = Yetix.yetiLayersSelector[0];
+            Yetix.addLayerToYetiLayersSelector(
+              {
+                ...value,
+                opacity: current?.opacity ?? Yetix.YETI_LAYER_OPACITY,
+                blendModes: current?.blendModes ?? true,
+              },
+              0
+            );
+          },
+          { immediate: true, deep: true }
+        );
 
         const shown = computed(() => Yetix.showYeti);
         const asked = computed(() => Yetix.yetiLayersSelector[0]);
@@ -124,7 +141,7 @@ export function riskOverlay($gettext: Translate): YetiOverlay {
         // nothing of the previous result stays: not its image, not its credits, and no risk to show
         function invalidate() {
           current = null;
-          (map.getSource(IMAGE) as ImageSource).updateImage({ url: EMPTY_PNG, coordinates: NOWHERE });
+          (map.getSource(IMAGE) as ImageSource).updateImage({ image: emptyImage(), coordinates: NOWHERE });
           host.setAttributions(IMAGE, []);
           Yetix.setYetiOk(false);
           Yetix.setYetiLegend(null);

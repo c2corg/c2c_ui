@@ -169,6 +169,30 @@ describe('winterRoutesOverlay', () => {
     expect(warn).toHaveBeenCalled();
     expect(Yetix.winterRoutes.map((r) => r.properties.id)).toEqual([2]);
   });
+  it('handles the failure of a click with shift while the click before it is still waiting', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    const host = fakeHost();
+    const Yetix = useYetixStore();
+    Yetix.setShowWinterRoute(true);
+    winterRoutesOverlay((text) => text).add(newMap() as never, anchors, host);
+    const [handler] = host.handlers;
+    let first!: (value: Response) => void;
+    fetchSpy.mockImplementationOnce(() => new Promise<Response>((resolve) => (first = resolve)));
+    click(undefined as never, handler);
+    fetchSpy.mockRejectedValueOnce(new Error('network'));
+    click(undefined as never, handler, true);
+    // the failure comes while the first answer is still waited for
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(unhandled).not.toHaveBeenCalled();
+    first({ json: () => Promise.resolve({ features: [route(1)] }) } as Response);
+    await flushPromises();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(Yetix.winterRoutes.map((r) => r.properties.id)).toEqual([1]);
+    process.off('unhandledRejection', unhandled);
+  });
   it('adds the route of a click with shift to that of the click before it, whichever answer comes first', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
     const host = fakeHost();

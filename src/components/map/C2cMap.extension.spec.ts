@@ -183,7 +183,9 @@ describe('C2cMap, for its owner', () => {
       // 40 lost the pointer without being asked again: it is, with no feature under it
       expect(low).toHaveBeenCalledTimes(3);
       expect(low).toHaveBeenLastCalledWith(expect.anything(), []);
-      expect(high).toHaveBeenCalledTimes(1);
+      // and 50 has the last word, after the cleanup of 40 (its cursor is not taken away with the highlight of 40)
+      expect(high).toHaveBeenCalledTimes(2);
+      expect(high.mock.invocationCallOrder[1]).toBeGreaterThan(low.mock.invocationCallOrder[2]);
       wrapper.unmount();
     });
     it('stops giving the events to a handler that was removed', async () => {

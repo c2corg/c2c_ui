@@ -175,12 +175,20 @@ export function winterRoutesOverlay($gettext: Translate): YetiOverlay {
               { width: canvas.clientWidth, height: canvas.clientHeight },
               event.point
             )
-          ).then((response) => response.json() as Promise<GeoJSON.FeatureCollection>);
+          )
+            .then((response) => response.json() as Promise<GeoJSON.FeatureCollection>)
+            // settled as soon as it is: a failure waits for the clicks before it without being unhandled meanwhile
+            .then(
+              (json) => ({ json }),
+              (error: unknown) => ({ error })
+            );
           // the request is made at once, its answer applied after those of the clicks before it (a click without shift does
           // not wait for them: they are dropped)
           applied = (shift ? applied : Promise.resolve())
             .then(() => answer)
-            .then((json) => {
+            .then((outcome) => {
+              if ('error' in outcome) throw outcome.error;
+              const { json } = outcome;
               if (removed || asked !== sequence) return;
               // without shift, the selection starts again; getFeatureInfo gives one route
               const next = shift ? [...Yetix.winterRoutes] : [];

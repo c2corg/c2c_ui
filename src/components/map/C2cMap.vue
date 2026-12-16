@@ -2475,8 +2475,10 @@ function dispatchHover(event: MapMouseEvent) {
     }
   }
   if (owner && hoverOwner && hoverOwner !== owner) {
-    // the handler that had the pointer, with nothing under it: it takes its hover effects away
+    // the handler that had the pointer, with nothing under it: it takes its hover effects away, the cursor too. The one
+    // that has it now asks for its own again
     hoverOwner.onHover?.(event, []);
+    owner.onHover?.(event, hitsFor(owner, event));
   } else if (owner && !hoverOwner) {
     // the documents of the map, which no handler takes the pointer from by returning true
     clearDocumentHover();

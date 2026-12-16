@@ -89,8 +89,9 @@ describe('riskOverlay', () => {
     await nextTick();
     expect(Yetix.yetiOk).toBe(false);
     expect(Yetix.yetiLegend).toBeNull();
-    expect(map.imageUpdates.at(-1)!.url).toMatch(/^data:image\/png/);
-    expect(map.imageUpdates.at(-1)!.url).not.toBe('data:image/png;base64,AAAA');
+    // reset with a pixel given as it is, not an image that loads and could come after the next result
+    expect(map.imageUpdates.at(-1)!.url).toBeUndefined();
+    expect(map.imageUpdates.at(-1)!.image).toBeInstanceOf(HTMLCanvasElement);
   });
   it('does not show the previous risk again when the answer of the next one is not one', async () => {
     const Yetix = useYetixStore();
@@ -113,7 +114,7 @@ describe('riskOverlay', () => {
     Yetix.setShowYeti(true);
     await nextTick();
     expect(map.layout['yeti-risk'].visibility).toBe('none');
-    expect(map.imageUpdates.at(-1)!.url).not.toBe('data:image/png;base64,AAAA');
+    expect(map.imageUpdates.at(-1)!.url).toBeUndefined();
     warn.mockRestore();
   });
   it('gives the credits of the answer to the map, and takes them away with the risk', async () => {
@@ -138,6 +139,19 @@ describe('riskOverlay', () => {
     riskOverlay((text) => text).add(map as never, anchors, fakeHost());
     Object.assign(Yetix.yetiLayersSelector[0], { opacity: 0.5, blendModes: false });
     await nextTick();
+    expect(map.paint['yeti-risk']).toMatchObject({ 'raster-opacity': 0.5, 'raster-layer-blend': 'normal' });
+  });
+  it('keeps the opacity and the blend the user chose when the risk is hidden and shown again', async () => {
+    const Yetix = useYetixStore();
+    const map = newMap();
+    riskOverlay((text) => text).add(map as never, anchors, fakeHost());
+    Object.assign(Yetix.yetiLayersSelector[0], { opacity: 0.5, blendModes: false });
+    await nextTick();
+    Yetix.setShowYeti(false);
+    await nextTick();
+    Yetix.setShowYeti(true);
+    await nextTick();
+    expect(Yetix.yetiLayersSelector[0]).toMatchObject({ checked: true, opacity: 0.5, blendModes: false });
     expect(map.paint['yeti-risk']).toMatchObject({ 'raster-opacity': 0.5, 'raster-layer-blend': 'normal' });
   });
   it('takes all it added away, and stops following the store', async () => {
