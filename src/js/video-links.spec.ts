@@ -173,8 +173,9 @@ describe('addThumbnails', () => {
     expect(thumbnail.querySelector('img')!.src).toBe(`https://api.test/videos/thumbnail?id=youtube:${YT}`);
     expect(thumbnail.querySelector('img')!.alt).toBe('');
     expect(thumbnail.getAttribute('aria-label')).toBe(`play https://www.youtube.com/watch?v=${YT}`);
-    // the link and its play button stay above it
+    // under the link; its play button hidden (video-embed), the thumbnail plays
     expect(paragraph.lastElementChild).toBe(thumbnail);
+    expect(paragraph.classList.contains('video-embed')).toBe(true);
     expect(container.querySelector('iframe')).toBeNull();
 
     thumbnail.click();
@@ -185,6 +186,18 @@ describe('addThumbnails', () => {
     container.querySelector<HTMLButtonElement>('.video-play')!.click();
     expect(container.querySelector('iframe')).toBeNull();
     expect(paragraph.classList.contains('video-playing')).toBe(false);
+  });
+
+  it('shows the duration on the thumbnail', () => {
+    const container = prepared(`<p>${embed()}</p>`);
+    const duration = container.querySelector<HTMLElement>('.video-thumbnail-duration')!;
+    expect(duration.hidden).toBe(true);
+    applyCredits(container, [{ provider: 'youtube', video_id: YT, status: 'ok', title: 'Bunny', duration: 62 }], {
+      gone: 'video removed',
+      restricted: 'not playable',
+    });
+    expect(duration.hidden).toBe(false);
+    expect(duration.textContent).toBe('1:02');
   });
 
   it('leaves a link, a video in a sentence or a list, and adds one thumbnail only', () => {
@@ -203,6 +216,8 @@ describe('addThumbnails', () => {
     const missing = prepared(`<p>${embed()}</p>`);
     missing.querySelector('img')!.dispatchEvent(new Event('error'));
     expect(missing.querySelector('.video-thumbnail')).toBeNull();
+    // its play button shown again
+    expect(missing.querySelector('p')!.classList.contains('video-embed')).toBe(false);
 
     const gone = prepared(`<p>${embed()}</p>`);
     applyCredits(gone, [{ provider: 'youtube', video_id: YT, status: 'gone' }], {
@@ -210,6 +225,7 @@ describe('addThumbnails', () => {
       restricted: 'not playable',
     });
     expect(gone.querySelector('.video-thumbnail')).toBeNull();
+    expect(gone.querySelector('p')!.classList.contains('video-embed')).toBe(false);
     expect(gone.textContent).toContain('(video removed)');
   });
 });

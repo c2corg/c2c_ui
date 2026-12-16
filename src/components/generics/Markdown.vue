@@ -600,12 +600,30 @@ div[c2c\:role='danger'] {
     line-height: 1.4;
   }
 
+  .video-thumbnail-duration {
+    position: absolute;
+    right: 0.5em;
+    bottom: 0.5em;
+    padding: 0 0.4em;
+    border-radius: 3px;
+    background: rgb(0 0 0 / 75%);
+    color: var(--c2c-white);
+    font-size: 0.8em;
+    font-weight: 600;
+    line-height: 1.6;
+  }
+
   &:hover .video-thumbnail-play {
     background: rgb(0 0 0 / 85%);
   }
 }
 
 .video-playing > .video-thumbnail {
+  display: none;
+}
+
+/* a thumbnail plays the video, which then has the controls of its site: no play button beside its link */
+.video-embed .video-play {
   display: none;
 }
 

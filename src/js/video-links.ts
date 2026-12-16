@@ -244,6 +244,17 @@ export interface ThumbnailOptions {
  * The image comes through the API, as the site serves it: the browser asks nothing of the site of the video. A video
  * without one (removed, private, not checked yet) keeps its link alone.
  */
+// the thumbnail of each link that has one (addThumbnails)
+const thumbnails = new WeakMap<Element, HTMLButtonElement>();
+
+/** Takes the thumbnail of a link off: its play button is shown again (with the link alone) */
+function removeThumbnail(link: Element): void {
+  const thumbnail = thumbnails.get(link);
+  thumbnail?.parentElement?.classList.remove('video-embed');
+  thumbnail?.remove();
+  thumbnails.delete(link);
+}
+
 export function addThumbnails(container: Element, options: ThumbnailOptions): void {
   for (const link of container.querySelectorAll<HTMLAnchorElement>('a[c2c\\:role=video][c2c\\:form=embed]')) {
     const ref = readVideoLink(link);
@@ -268,16 +279,24 @@ export function addThumbnails(container: Element, options: ThumbnailOptions): vo
     image.alt = '';
     image.loading = 'lazy';
     image.decoding = 'async';
-    // no thumbnail (404): the link alone
-    image.addEventListener('error', () => thumbnail.remove(), { once: true });
+    // no thumbnail (404): the link alone, with its play button
+    image.addEventListener('error', () => removeThumbnail(link), { once: true });
     image.src = options.url(videoKey(ref));
     const mark = document.createElement('span');
     mark.className = 'video-thumbnail-play';
     mark.setAttribute('aria-hidden', 'true');
     mark.textContent = '▶';
-    thumbnail.append(image, mark);
+    // the duration, once known (applyCredits)
+    const duration = document.createElement('span');
+    duration.className = 'video-thumbnail-duration';
+    duration.hidden = true;
+    thumbnail.append(image, mark, duration);
     thumbnail.addEventListener('click', () => button.click());
     block.append(thumbnail);
+    // the thumbnail plays the video, which then has the controls of its site: the play button is hidden (styles of
+    // Markdown.vue)
+    block.classList.add('video-embed');
+    thumbnails.set(link, thumbnail);
   }
 }
 
@@ -382,7 +401,7 @@ export function applyCredits(container: Element, credits: VideoCredit[], labels:
         button.click();
       }
       button?.remove();
-      link.parentElement?.querySelector('.video-thumbnail')?.remove();
+      removeThumbnail(link);
       credited.textContent = ` (${credit.status === 'gone' ? labels.gone : labels.restricted})`;
       link.after(credited);
       continue;
@@ -407,6 +426,11 @@ export function applyCredits(container: Element, credits: VideoCredit[], labels:
       if (button.getAttribute('aria-expanded') !== 'true') {
         button.textContent = button.dataset.play;
       }
+    }
+    const duration = thumbnails.get(link)?.querySelector<HTMLElement>('.video-thumbnail-duration');
+    if (credit.duration && duration) {
+      duration.textContent = formatDuration(credit.duration);
+      duration.hidden = false;
     }
 
     const around = block ? textAround(link, block) : '';
