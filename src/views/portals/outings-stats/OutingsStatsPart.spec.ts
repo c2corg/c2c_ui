@@ -8,6 +8,8 @@ import OutingsStatsPart from './OutingsStatsPart.vue';
 const outings = [
   { date_start: '2020-02-01', activities: ['skitouring'], height_diff_up: 1200, ski_rating: '3.1' },
   { date_start: '2021-07-14', activities: ['rock_climbing'], height_diff_up: 300, rock_free_rating: '6a' },
+  // three days, the last two in July
+  { date_start: '2021-06-30', date_end: '2021-07-02', activities: ['hiking'] },
 ];
 
 const mountStats = async (activity: string | null = null) => {
@@ -72,6 +74,21 @@ describe('OutingsStatsPart', () => {
         .filter(Boolean)
         .every((link) => link.includes('act=skitouring'))
     ).toBe(true);
+    wrapper.unmount();
+  });
+
+  it('counts the days of the outings by year and by month', async () => {
+    const wrapper = await mountStats();
+    const monthBars = () => wrapper.findAll('svg')[1].findAll('rect').length;
+    const byOutings = monthBars();
+
+    const [outingsButton, daysButton] = wrapper.findAll('.buttons button');
+    expect(outingsButton.attributes('aria-pressed')).toBe('true');
+    await daysButton.trigger('click');
+
+    // the hiking outing also has a bar in July
+    await vi.waitFor(() => expect(monthBars()).toBe(byOutings + 1));
+    expect(daysButton.attributes('aria-pressed')).toBe('true');
     wrapper.unmount();
   });
 });
