@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="test" >
+<trk><name>N</name><trkseg><trkpt lat="45" lon="6"><ele>10</ele></trkpt><trkpt lat="45.1" lon="6.1"><ele>20</ele></trkpt></trkseg></trk>
+</gpx>
