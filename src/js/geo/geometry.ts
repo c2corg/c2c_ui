@@ -24,3 +24,13 @@ export function distance(a: number[], b: number[]): number {
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(radians(a[1])) * Math.cos(radians(b[1])) * Math.sin(dLon / 2) ** 2;
   return 2 * EARTH_RADIUS * Math.asin(Math.min(1, Math.sqrt(h)));
 }
+
+/** The bearing from a to b, both [longitude, latitude] positions: degrees from 0 (included) to 360, north = 0, clockwise */
+export function bearing(a: number[], b: number[]): number {
+  const dLon = radians(b[0] - a[0]);
+  const y = Math.sin(dLon) * Math.cos(radians(b[1]));
+  const x =
+    Math.cos(radians(a[1])) * Math.sin(radians(b[1])) -
+    Math.sin(radians(a[1])) * Math.cos(radians(b[1])) * Math.cos(dLon);
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}

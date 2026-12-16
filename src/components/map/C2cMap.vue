@@ -2515,6 +2515,7 @@ function updateEditor() {
     editor = new TrackEditor(map, {
       ...options,
       elevations: editElevations,
+      language: $language.current ?? undefined,
       onChange: (geometry) => {
         // the line drawn is not a document the map fits once it comes
         fitOnFirstDocuments = false;

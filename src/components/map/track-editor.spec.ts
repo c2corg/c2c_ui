@@ -523,6 +523,112 @@ describe('TrackEditor', () => {
     });
   });
 
+  describe('the label of the segment being drawn', () => {
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    const move = (lng: number, lat: number) =>
+      map.fire('mousemove', { point: pixel(lng, lat), lngLat: { lng, lat }, originalEvent: {} });
+    const label = () =>
+      state.markers
+        .filter((marker) => !marker.removed)
+        .find((marker) => marker.element?.className === 'track-editor-label');
+
+    it('shows the distance and the bearing at once, and the elevation when it comes', async () => {
+      let answer: (values: number[]) => void = () => undefined;
+      const elevations = vi.fn(() => new Promise<number[]>((resolve) => (answer = resolve)));
+      const editor = create({ elevations, language: 'en' });
+      editor.setGeometry({ point: null, lines: [] });
+      click(6, 45);
+      elevations.mockClear();
+
+      // 0.01 degree to the north: about 1.1 km
+      move(6, 45.01);
+      await frame();
+      expect(label()?.element?.textContent).toBe('1.1 km · 0°');
+      expect(label()?.lngLat).toEqual([6, 45.01]);
+      expect(elevations).toHaveBeenCalledWith([[6, 45.01]]);
+
+      answer([2345.4]);
+      await flushPromises();
+      expect(label()?.element?.textContent).toBe('1.1 km · 0° · 2345 m');
+    });
+
+    it('asks the elevation once a frame at most, and drops the answers of the places left', async () => {
+      const answers: ((values: number[]) => void)[] = [];
+      const elevations = vi.fn(() => new Promise<number[]>((resolve) => answers.push(resolve)));
+      const editor = create({ elevations, language: 'en' });
+      editor.setGeometry({ point: null, lines: [] });
+      click(6, 45);
+      elevations.mockClear();
+      answers.length = 0;
+
+      move(6.001, 45);
+      move(6.002, 45);
+      move(6.003, 45);
+      await frame();
+      // three moves, one frame, one request, for the last place
+      expect(elevations).toHaveBeenCalledTimes(1);
+      expect(elevations).toHaveBeenLastCalledWith([[6.003, 45]]);
+
+      // the pointer moved again, then the first answer comes late
+      move(6.004, 45);
+      await frame();
+      expect(elevations).toHaveBeenCalledTimes(2);
+      answers[0]([100]);
+      await flushPromises();
+      expect(label()?.element?.textContent).not.toContain('100');
+      answers[1]([200]);
+      await flushPromises();
+      expect(label()?.element?.textContent).toMatch(/ · 90° · 200 m$/);
+
+      // a frame without a new place asks nothing
+      map.fire('mousemove', { point: pixel(6.004, 45), lngLat: { lng: 6.004, lat: 45 }, originalEvent: {} });
+      await frame();
+      expect(elevations).toHaveBeenCalledTimes(2);
+    });
+
+    it('leaves the elevation out when it is unknown (offline), or fails', async () => {
+      const editor = create({ elevations: async (lngLats) => lngLats.map(() => NaN) });
+      editor.setGeometry({ point: null, lines: [] });
+      click(6, 45);
+
+      move(6.01, 45);
+      await frame();
+      await flushPromises();
+      expect(label()?.element?.textContent).toMatch(/^\d.* · 90°$/);
+    });
+
+    it('is not drawn without a terrain model, and goes with the drawing', async () => {
+      const editor = create();
+      editor.setGeometry({ point: null, lines: [] });
+      expect(label()).toBeUndefined();
+      click(6, 45);
+      move(6, 45.001);
+      await frame();
+      expect(label()?.element?.textContent).toBe('110 m · 0°');
+
+      // Escape: no more drawing
+      editor.setDrawing(false);
+      await frame();
+      expect(label()).toBeUndefined();
+    });
+
+    it('is not shown while the pointer is out of the map, or before a first position', async () => {
+      const editor = create();
+      editor.setGeometry({ point: null, lines: [] });
+      move(6, 45);
+      await frame();
+      expect(label()).toBeUndefined();
+
+      click(6, 45);
+      move(6.001, 45);
+      await frame();
+      expect(label()).toBeDefined();
+      map.fire('mouseout', {});
+      await frame();
+      expect(label()).toBeUndefined();
+    });
+  });
+
   it('gives back the elevations found to the positions an undo restores', async () => {
     const editor = create({ elevations: async (lngLats) => lngLats.map(() => 1500) });
     editor.setGeometry({ point: null, lines: [] });
