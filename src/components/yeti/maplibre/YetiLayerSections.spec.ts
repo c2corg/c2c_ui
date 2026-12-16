@@ -25,6 +25,16 @@ describe('YetiLayerSections', () => {
     const wrapper = mountSections();
     expect(wrapper.findAll('.layer-button').map((button) => button.text())).toEqual(['Extent']);
   });
+  it('shows each pictogram whole in its frame, with its name under it', async () => {
+    const Yetix = useYetixStore();
+    Yetix.addLayerToYetiLayersSelector({ title: 'Extent', checked: false, image: 'yeti-extent.jpg' }, 1);
+    const wrapper = mountSections();
+    const button = wrapper.find('.layer-button');
+    expect(button.classes()).toContain('captioned');
+    expect(button.find('.layer-button-picture').attributes('style')).toContain('yeti-extent');
+    // the picture is the first child, the name follows: under it
+    expect(button.element.children[1].textContent).toBe('Extent');
+  });
   it('runs the action of a layer on a click', async () => {
     const Yetix = useYetixStore();
     const action = vi.fn();

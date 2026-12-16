@@ -171,8 +171,10 @@ watch(
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18) inset;
 }
 
+/* a pictogram is shown whole in its frame, not cropped to fill it */
 .overlay-chip-image {
-  background-size: cover;
+  background-repeat: no-repeat;
+  background-size: contain;
   background-position: center;
 }
 

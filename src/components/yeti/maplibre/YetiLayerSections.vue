@@ -10,6 +10,7 @@
       :selected="layer.checked"
       :outside="!!layer.disabled?.condition"
       :opacity="layer.opacity"
+      captioned
       @click="click(layer)"
       @update:opacity="layer.opacity = $event"
     />
@@ -29,6 +30,7 @@
         :key="layer.title"
         :layer="buttonLayer(layer)"
         :selected="layer.checked"
+        captioned
         @click="click(layer)"
       />
     </div>
