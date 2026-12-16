@@ -128,7 +128,15 @@ export class FakeMap {
   }
 
   addControl() {}
+  // the images given to the image sources (updateImage)
+  imageUpdates: { id: string; url: string; coordinates: number[][] }[] = [];
   getSource(id: string) {
+    const source = this.style.sources[id];
+    if (source?.type === 'image') {
+      return {
+        updateImage: (options: { url: string; coordinates: number[][] }) => this.imageUpdates.push({ id, ...options }),
+      };
+    }
     if (id in this.data) return { setData: (data: unknown) => (this.data[id] = data) };
     // a raster source: its tiles asked again
     return id in this.style.sources ? { setTiles: () => this.reloaded.push(id) } : undefined;

@@ -13,20 +13,25 @@
         :layer-panel-target="`#${YETI_LAYER_PANEL_ID}`"
         @loaded="onLoaded"
         @zoom="onZoom"
-      />
+      >
+        <template #layer-sections><yeti-layer-sections /></template>
+      </c2c-map>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import type { Map as MapLibreMap } from 'maplibre-gl';
-import { useTemplateRef } from 'vue';
+import { onBeforeUnmount, useTemplateRef } from 'vue';
 import { useRoute } from 'vue-router';
 
 import C2cMap from '@/components/map/C2cMap.vue';
 import type { MapLoaded } from '@/components/map/map-extension';
+import YetiLayerSections from '@/components/yeti/maplibre/YetiLayerSections.vue';
+import { yetiOverlays } from '@/components/yeti/maplibre/yeti-overlays';
 import { migrateStoredLayers, YETI_LAYER_PANEL_ID, YETI_SETTINGS_KEY } from '@/components/yeti/yeti-maplibre';
 import { useYetixStore } from '@/components/yeti/yetix';
+import { useGlobalProperties } from '@/js/composables/global-properties';
 import { fromLonLat, toLonLat } from '@/js/geo/projection';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
 
@@ -50,7 +55,12 @@ migrateStoredLayers();
 const mapElement = useTemplateRef<InstanceType<typeof C2cMap>>('map');
 
 // the view of the last visit, unless the link says where to look (?bbox, which the map shows itself)
-function onLoaded({ map }: MapLoaded) {
+const { $gettext } = useGlobalProperties();
+const overlays = yetiOverlays($gettext);
+onBeforeUnmount(() => overlays.forEach((overlay) => overlay.remove()));
+
+function onLoaded({ map, anchors }: MapLoaded) {
+  overlays.forEach((overlay) => overlay.add(map, anchors));
   if (!route.query.bbox) {
     const stored = preferences.get<{ center: number[]; zoom: number } | undefined>('yeti-map-position');
     map.jumpTo({

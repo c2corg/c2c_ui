@@ -1,0 +1,111 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { nextTick } from 'vue';
+
+import { extentDonut, riskOverlay } from './risk-overlay';
+import { wpsAnswer } from './yeti-result.spec';
+
+import type { MapAnchors } from '@/components/map/map-extension';
+import { FakeMap, resetMocks } from '@/components/map/maplibre-mock';
+import { useYetixStore } from '@/components/yeti/yetix';
+import { fromLonLat } from '@/js/geo/projection';
+
+const anchors: MapAnchors = { overlays: 'filter-outline', lines: 'documents', points: 'points', top: undefined };
+const newMap = () =>
+  new FakeMap({
+    container: document.createElement('div'),
+    style: {
+      version: 8,
+      sources: {},
+      layers: ['filter-outline', 'documents', 'points'].map((id) => ({ id, type: 'line', source: 's' })),
+    },
+  } as never);
+
+beforeEach(resetMocks);
+
+describe('riskOverlay', () => {
+  it('adds its layers under the overlays anchor, hidden until a risk is computed', () => {
+    const map = newMap();
+    riskOverlay((text) => text).add(map as never, anchors);
+    const ids = map.style.layers.map((layer) => layer.id);
+    expect(ids.slice(0, 4)).toEqual(['yeti-risk', 'yeti-extent', 'yeti-extent-edge', 'filter-outline']);
+    expect(map.style.layers[0]).toMatchObject({ paint: { 'raster-layer-blend': 'multiply' } });
+    expect(map.layout['yeti-risk'].visibility).toBe('none');
+  });
+  it('shows the button of the risk, disabled until there is one', () => {
+    const Yetix = useYetixStore();
+    riskOverlay((text) => text).add(newMap() as never, anchors);
+    expect(Yetix.yetiLayersSelector[0]).toMatchObject({ title: 'Risk', checked: false, disabled: { condition: true } });
+  });
+  it('draws the image of the answer where it was computed, and its legend, when shown', async () => {
+    const Yetix = useYetixStore();
+    const map = newMap();
+    riskOverlay((text) => text).add(map as never, anchors);
+
+    Yetix.setYetiExtent([...fromLonLat([6.0, 44.9]), ...fromLonLat([6.4, 45.3])]);
+    Yetix.setYetiData(wpsAnswer());
+    await nextTick();
+
+    expect(map.imageUpdates.at(-1)).toMatchObject({
+      id: 'yeti-risk',
+      url: 'data:image/png;base64,AAAA',
+      coordinates: [
+        [6.1, 45.2],
+        [6.3, 45.2],
+        [6.3, 45.0],
+        [6.1, 45.0],
+      ],
+    });
+    expect(Yetix.yetiOk).toBe(true);
+    expect(Yetix.showYeti).toBe(true);
+    expect(Yetix.yetiLegend?.items).toHaveLength(1);
+    expect(map.layout['yeti-risk'].visibility).toBe('visible');
+    expect(map.layout['yeti-extent'].visibility).toBe('visible');
+    expect((map.data['yeti-extent'] as GeoJSON.Feature<GeoJSON.Polygon>).geometry.coordinates).toHaveLength(2);
+
+    Yetix.setShowYeti(false);
+    await nextTick();
+    expect(map.layout['yeti-risk'].visibility).toBe('none');
+    expect(map.layout['yeti-extent-edge'].visibility).toBe('none');
+  });
+  it('hides the risk while the next one is computed', async () => {
+    const Yetix = useYetixStore();
+    const map = newMap();
+    riskOverlay((text) => text).add(map as never, anchors);
+    Yetix.setYetiData(wpsAnswer());
+    await nextTick();
+    Yetix.setYetiData(null);
+    await nextTick();
+    expect(map.layout['yeti-risk'].visibility).toBe('none');
+  });
+  it('follows the opacity and the blend of its button', async () => {
+    const Yetix = useYetixStore();
+    const map = newMap();
+    riskOverlay((text) => text).add(map as never, anchors);
+    Object.assign(Yetix.yetiLayersSelector[0], { opacity: 0.5, blendModes: false });
+    await nextTick();
+    expect(map.paint['yeti-risk']).toMatchObject({ 'raster-opacity': 0.5, 'raster-layer-blend': 'normal' });
+  });
+  it('takes all it added away, and stops following the store', async () => {
+    const Yetix = useYetixStore();
+    const map = newMap();
+    const overlay = riskOverlay((text) => text);
+    overlay.add(map as never, anchors);
+    overlay.remove();
+    expect(map.style.layers.map((layer) => layer.id)).toEqual(['filter-outline', 'documents', 'points']);
+    expect(Object.keys(map.style.sources)).toEqual([]);
+    Yetix.setYetiData(wpsAnswer());
+    await nextTick();
+    expect(map.imageUpdates).toEqual([]);
+  });
+});
+
+describe('extentDonut', () => {
+  it('is the area with a hole the size of the extent, a tenth of it around', () => {
+    const extent = [...fromLonLat([6, 45]), ...fromLonLat([7, 46])];
+    const [outer, hole] = extentDonut(extent).geometry.coordinates;
+    expect(hole[0][0]).toBeCloseTo(6);
+    expect(hole[2][1]).toBeCloseTo(46, 1);
+    expect(outer[0][0]).toBeLessThan(6);
+    expect(outer[2][0]).toBeGreaterThan(7);
+  });
+});

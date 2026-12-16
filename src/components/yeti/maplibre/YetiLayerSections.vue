@@ -1,0 +1,81 @@
+<template>
+  <!-- the sections of Yeti in the layer panel of the shared map (the layer-sections slot of C2cMap): what it computes,
+       then what it shows over the map. Each button is a SelectorLayer of the store, as the OpenLayers panel had them -->
+  <header>YETI</header>
+  <div class="layer-group">
+    <layer-button
+      v-for="layer of yetiLayers"
+      :key="layer.title"
+      :layer="buttonLayer(layer)"
+      :selected="layer.checked"
+      :outside="!!layer.disabled?.condition"
+      :opacity="layer.opacity"
+      @click="click(layer)"
+      @update:opacity="layer.opacity = $event"
+    />
+  </div>
+  <template v-if="overlays.length">
+    <header>{{ $gettext('Snow, avalanche and weather') }}</header>
+    <div class="layer-group">
+      <layer-button
+        v-for="layer of overlays"
+        :key="layer.title"
+        :layer="buttonLayer(layer)"
+        :selected="layer.checked"
+        @click="click(layer)"
+      />
+    </div>
+    <div class="yeti-layer-contents">
+      <dropdown-content v-for="layer of overlaysWithContent" :key="layer.title" class="mb-2">
+        <component :is="layer.contentTitleComponent" :layer="layer" />
+        <template #content>
+          <component :is="layer.contentComponent" />
+        </template>
+      </dropdown-content>
+    </div>
+  </template>
+  <toast ref="disabledToast">
+    <template #title>{{ disabledText.title }}</template>
+    {{ disabledText.message }}
+  </toast>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, useTemplateRef } from 'vue';
+
+import LayerButton, { type LayerButtonLayer } from '@/components/map/LayerButton.vue';
+import DropdownContent from '@/components/yeti/DropdownContent.vue';
+import Toast from '@/components/yeti/Toast.vue';
+import { useYetixStore } from '@/components/yeti/yetix';
+import type { SelectorLayer } from '@/components/yeti/yetix-types';
+
+const Yetix = useYetixStore();
+
+// the selectors are filled by index as the layers are added: a hole is an empty object
+const real = (layers: SelectorLayer[]) => layers.filter((layer) => layer.title);
+const yetiLayers = computed(() => real(Yetix.yetiLayersSelector as SelectorLayer[]));
+const overlays = computed(() => real(Yetix.overlaysLayersSelector as SelectorLayer[]));
+const overlaysWithContent = computed(() => overlays.value.filter((layer) => layer.checked && layer.contentComponent));
+
+// the thumbnails of Yeti are in their own folder
+const buttonLayer = (layer: SelectorLayer): LayerButtonLayer => ({
+  title: layer.title,
+  image: layer.image,
+  imageFolder: 'yeti/layers',
+  country: layer.country,
+});
+
+const disabledToast = useTemplateRef<{ toast(options?: object): void }>('disabledToast');
+const disabledText = ref({ title: '', message: '' });
+
+// a layer that cannot be shown yet says why
+function click(layer: SelectorLayer) {
+  if (layer.disabled?.condition) {
+    disabledText.value = { title: layer.disabled.title ?? '', message: layer.disabled.message ?? '' };
+    // the toast takes its text from the page: after it is updated
+    queueMicrotask(() => disabledToast.value?.toast());
+    return;
+  }
+  layer.action?.();
+}
+</script>

@@ -6,7 +6,7 @@
     :title="greyed ? $gettext('Not available here') : undefined"
     :style="
       layer.image
-        ? { 'background-image': 'url(' + assetUrl('layers', layer.image) + ')' }
+        ? { 'background-image': 'url(' + assetUrl(layer.imageFolder ?? 'layers', layer.image) + ')' }
         : { 'background-color': layer.color || '#333' }
     "
   >
@@ -44,6 +44,8 @@ export type LayerButtonLayer = {
   title: string;
   /** Its thumbnail, in src/assets/img/layers, else its colour */
   image?: string;
+  /** The folder of its thumbnail in src/assets/img, 'layers' by default */
+  imageFolder?: string;
   color?: string;
   /** Its flag, in src/assets/img/flags */
   country?: string;

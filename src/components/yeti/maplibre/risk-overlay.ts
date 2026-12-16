@@ -1,0 +1,172 @@
+// The risk computed by YETI (the "Risque" layer): the image of the answer over the map, multiplied onto it, and the area
+// it was computed for, a frame around it
+import type { GeoJSONSource, ImageSource, Map as MapLibreMap } from 'maplibre-gl';
+import { computed, watch } from 'vue';
+
+import { overlayScope, type Translate, visibility, type YetiOverlay } from './overlay';
+import { imageCoordinates, parseYetiResult } from './yeti-result';
+
+import type { MapAnchors } from '@/components/map/map-extension';
+import { useYetixStore } from '@/components/yeti/yetix';
+import { extentToLonLat } from '@/js/geo/projection';
+
+const IMAGE = 'yeti-risk';
+const EXTENT = 'yeti-extent';
+const EDGE = 'yeti-extent-edge';
+const EMPTY = { type: 'FeatureCollection', features: [] } as GeoJSON.FeatureCollection;
+const EMPTY_PNG =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+const NOWHERE: [[number, number], [number, number], [number, number], [number, number]] = [
+  [0, 1],
+  [1, 1],
+  [1, 0],
+  [0, 0],
+];
+
+// the frame of the area computed: a donut, its hole the area, its ring a tenth of its size around it, in EPSG:3857
+const ring = (box: number[]) => {
+  const [west, south, east, north] = extentToLonLat(box);
+  return [
+    [west, south],
+    [west, north],
+    [east, north],
+    [east, south],
+    [west, south],
+  ];
+};
+
+export function extentDonut(extent: number[]): GeoJSON.Feature<GeoJSON.Polygon> {
+  const buffer = Math.max(extent[2] - extent[0], extent[3] - extent[1]) / 10;
+  const outer = [extent[0] - buffer, extent[1] - buffer, extent[2] + buffer, extent[3] + buffer];
+  return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring(outer), ring(extent)] } };
+}
+
+// the edge of the area computed
+export const extentEdge = (extent: number[]): GeoJSON.Feature<GeoJSON.LineString> => ({
+  type: 'Feature',
+  properties: {},
+  geometry: { type: 'LineString', coordinates: ring(extent) },
+});
+
+export function riskOverlay($gettext: Translate): YetiOverlay {
+  const base = overlayScope();
+  const Yetix = useYetixStore();
+
+  return {
+    add(map: MapLibreMap, anchors: MapAnchors) {
+      base.start(map, () => {
+        base.addSource(map, IMAGE, { type: 'image', url: EMPTY_PNG, coordinates: NOWHERE });
+        base.addSource(map, EXTENT, { type: 'geojson', data: EMPTY });
+        base.addSource(map, EDGE, { type: 'geojson', data: EMPTY });
+        // the risk is multiplied onto the map, in its colours (the blend of the pixels), under the names and lines
+        base.addLayer(
+          map,
+          {
+            id: IMAGE,
+            type: 'raster',
+            source: IMAGE,
+            layout: { visibility: 'none' },
+            paint: {
+              'raster-opacity': Yetix.YETI_LAYER_OPACITY,
+              'raster-layer-blend': 'multiply',
+              'raster-fade-duration': 0,
+            },
+          },
+          anchors.overlays
+        );
+        base.addLayer(
+          map,
+          {
+            id: EXTENT,
+            type: 'fill',
+            source: EXTENT,
+            layout: { visibility: 'none' },
+            paint: { 'fill-color': 'hsla(30, 100%, 60%, .45)' },
+          },
+          anchors.overlays
+        );
+        base.addLayer(
+          map,
+          {
+            id: EDGE,
+            type: 'line',
+            source: EDGE,
+            layout: { visibility: 'none' },
+            paint: { 'line-color': 'hsla(30, 100%, 40%, 1)', 'line-width': 2 },
+          },
+          anchors.overlays
+        );
+
+        // its button of the layer panel: disabled until a risk is computed (the others: yeti-layer-sections)
+        const selector = computed(() => ({
+          title: $gettext('Risk'),
+          checked: Yetix.showYeti,
+          action: () => Yetix.setShowYeti(!Yetix.showYeti),
+          disabled: {
+            condition: !Yetix.yetiOk,
+            title: $gettext('No risk to show yet'),
+            message: $gettext('Compute one for a specific zone from the “Risk” tab'),
+          },
+          image: 'yeti-risk.jpg',
+          opacity: Yetix.YETI_LAYER_OPACITY,
+          blendModes: true,
+        }));
+        watch(selector, (value) => Yetix.addLayerToYetiLayersSelector({ ...value }, 0), {
+          immediate: true,
+          deep: true,
+        });
+
+        const shown = computed(() => Yetix.showYeti);
+        const asked = computed(() => Yetix.yetiLayersSelector[0]);
+
+        watch(
+          () => Yetix.yetiData,
+          (data) => {
+            if (!data) {
+              // cleared before a new computation
+              map.setLayoutProperty(IMAGE, 'visibility', 'none');
+              (map.getSource(EXTENT) as GeoJSONSource).setData(EMPTY);
+              (map.getSource(EDGE) as GeoJSONSource).setData(EMPTY);
+              return;
+            }
+            const result = parseYetiResult(data);
+            (map.getSource(IMAGE) as ImageSource).updateImage({
+              url: result.image,
+              coordinates: imageCoordinates(result.bbox),
+            });
+            Yetix.setYetiOk(true);
+            Yetix.setYetiLegend(result.legend);
+            apply();
+          },
+          { immediate: true }
+        );
+        watch(
+          () => Yetix.yetiExtent,
+          (extent) => {
+            if (extent.length !== 4) return;
+            (map.getSource(EXTENT) as GeoJSONSource).setData(extentDonut(extent));
+            (map.getSource(EDGE) as GeoJSONSource).setData(extentEdge(extent));
+          },
+          { immediate: true }
+        );
+        watch([shown, () => Yetix.yetiOk, () => Yetix.yetiData], apply);
+        watch(
+          () => [asked.value?.opacity, asked.value?.blendModes],
+          () => {
+            const { opacity = Yetix.YETI_LAYER_OPACITY, blendModes = true } = asked.value ?? {};
+            map.setPaintProperty(IMAGE, 'raster-opacity', opacity);
+            map.setPaintProperty(IMAGE, 'raster-layer-blend', blendModes ? 'multiply' : 'normal');
+          }
+        );
+
+        function apply() {
+          const show = Yetix.showYeti && Yetix.yetiOk && !!Yetix.yetiData;
+          map.setLayoutProperty(IMAGE, 'visibility', visibility(show));
+          map.setLayoutProperty(EXTENT, 'visibility', visibility(show));
+          map.setLayoutProperty(EDGE, 'visibility', visibility(show));
+        }
+      });
+    },
+    remove: () => base.stop(),
+  };
+}

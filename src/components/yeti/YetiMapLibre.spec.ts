@@ -89,7 +89,7 @@ describe('YetiMapLibre', () => {
     const panel = document.querySelector(`#${YETI_LAYER_PANEL_ID} .ol-control-layer-switcher`)!;
     expect(panel).not.toBeNull();
     panel
-      .querySelectorAll<HTMLElement>('.layer-group')[0]
+      .querySelectorAll<HTMLElement>('.layer-group')[1]
       .children[1].dispatchEvent(new MouseEvent('click', { bubbles: true }));
     await flushPromises();
     const stored = JSON.parse(window.localStorage.getItem('DocumentMap.preferences') ?? '{}');
