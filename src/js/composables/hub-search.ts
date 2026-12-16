@@ -1,0 +1,119 @@
+import { computed, ref } from 'vue';
+
+import { useGlobalProperties } from '@/js/composables/global-properties';
+import {
+  errorId,
+  formatKilometers,
+  getHubs,
+  type Hub,
+  maxSearchDate,
+  type Position,
+  todayInFrance,
+} from '@/js/itinevert-search';
+
+/** The next Saturday on or after `today` (YYYY-MM-DD): the default date of a search */
+export function nextSaturday(today: string): string {
+  const day = new Date(`${today}T12:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + ((6 - day.getUTCDay() + 7) % 7));
+  return day.toISOString().slice(0, 10);
+}
+
+/**
+ * The state of the form of a search, shared by the one of the listings and the one of the landing page: the town (the
+ * address), the exit gates (hubs) it proposes, the chosen one and the date.
+ */
+export function useHubSearch(initialDate?: string) {
+  const { $gettext } = useGlobalProperties();
+
+  const today = todayInFrance();
+  const maxDate = maxSearchDate(today);
+
+  const town = ref<Position | null>(null);
+  const insee = ref<string | null>(null);
+  const date = ref(initialDate ?? nextSaturday(today));
+  const hubs = ref<Hub[]>([]);
+  const origin = ref<string | null>(null);
+  const hubsLoading = ref(false);
+  const errorMessage = ref<string | null>(null);
+
+  const selectedHub = computed(() => hubs.value.find((hub) => hub.id === origin.value));
+  const notComputedTitle = computed(() => $gettext('Result not cached yet: computing it can take up to 30 seconds'));
+
+  /** The text of a hub in the list: its name, number of lines and distance from the address */
+  function hubLabel(hub: Hub): string {
+    const distance = hub.distance === undefined ? '' : `, ${formatKilometers(hub.distance)}`;
+    return `${hub.name} (${hub.lines} ${$gettext('lines')}${distance})`;
+  }
+
+  function errorMessageOf(error: unknown): string {
+    switch (errorId(error)) {
+      case 'date_out_of_range':
+        return $gettext('The timetables of this date are not known yet (about three months ahead).');
+      case 'navitia_budget_exceeded':
+      case 'navitia_disabled':
+      case 'navitia_budget_unavailable':
+        return $gettext('The public transport search is not available today. Please try again later.');
+      case 'unknown_hub':
+        return $gettext('Please choose the town again.');
+      case 'itinevert_search_busy':
+        return $gettext('This search is being computed: please try again in a minute.');
+      case 'no_coverage':
+        return $gettext('No public transport data for this town.');
+      default:
+        return $gettext('The search failed. Please try again later.');
+    }
+  }
+
+  async function loadHubs() {
+    if (!town.value) {
+      return;
+    }
+    hubsLoading.value = true;
+    errorMessage.value = null;
+    try {
+      const { data } = await getHubs(town.value.lon, town.value.lat, date.value, insee.value ?? undefined);
+      insee.value = data.insee;
+      hubs.value = data.hubs;
+      // the hub chosen stays chosen; else the first: the API puts first the best for the address (a gate already
+      // computed when it is nearly as good)
+      if (!data.hubs.some((hub) => hub.id === origin.value)) {
+        origin.value = data.hubs[0]?.id ?? null;
+      }
+      if (!data.hubs.length) {
+        errorMessage.value = $gettext('No public transport stop found in this town.');
+      }
+    } catch (error) {
+      hubs.value = [];
+      errorMessage.value = errorMessageOf(error);
+    } finally {
+      hubsLoading.value = false;
+    }
+  }
+
+  function selectTown(proposition: { geometry?: { coordinates?: number[] } } | '') {
+    const coordinates = proposition ? proposition.geometry?.coordinates : undefined;
+    town.value = coordinates ? { lon: coordinates[0], lat: coordinates[1] } : null;
+    insee.value = null;
+    hubs.value = [];
+    origin.value = null;
+    void loadHubs();
+  }
+
+  return {
+    today,
+    maxDate,
+    town,
+    insee,
+    date,
+    hubs,
+    origin,
+    hubsLoading,
+    errorMessage,
+    selectedHub,
+    notComputedTitle,
+    hubLabel,
+    errorMessageOf,
+    loadHubs,
+    selectTown,
+  };
+}

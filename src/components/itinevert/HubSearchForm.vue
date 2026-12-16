@@ -69,20 +69,14 @@ import { computed, ref, useId, watch } from 'vue';
 import { type LocationQuery, useRoute, useRouter } from 'vue-router';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { useHubSearch } from '@/js/composables/hub-search';
 import { ensureItinevertSearch, useItinevertSearch } from '@/js/composables/itinevert-search';
 import {
-  errorId,
-  formatKilometers,
-  getHubs,
-  type Hub,
   ITINEVERT_POSITION_QUERY_KEY,
   ITINEVERT_QUERY_KEY,
-  maxSearchDate,
   parsePositionValue,
   parseQueryValue,
-  todayInFrance,
-  toPositionValue,
-  toQueryValue,
+  toSearchQuery,
 } from '@/js/itinevert-search';
 
 const { $gettext } = useGlobalProperties();
@@ -91,42 +85,34 @@ const router = useRouter();
 const id = `hub-search-${useId()}`;
 const { search: itinevert, panelOpen } = useItinevertSearch();
 
-const today = todayInFrance();
-const maxDate = maxSearchDate(today);
-
-/** The next Saturday, today if it is one: the default date */
-function nextSaturday(): string {
-  const day = new Date(`${today}T12:00:00`);
-  day.setDate(day.getDate() + ((6 - day.getDay() + 7) % 7));
-  return day.toISOString().slice(0, 10);
-}
-
 const activeSearch = computed(() => parseQueryValue(route.query[ITINEVERT_QUERY_KEY]));
 // the address of the search in the url, when it has one (an old link has only the hub)
 const urlPosition = computed(() => parsePositionValue(route.query[ITINEVERT_POSITION_QUERY_KEY]));
+
+const {
+  today,
+  maxDate,
+  town,
+  insee,
+  date,
+  hubs,
+  origin,
+  hubsLoading,
+  errorMessage,
+  selectedHub,
+  notComputedTitle,
+  hubLabel,
+  errorMessageOf,
+  loadHubs,
+  selectTown,
+} = useHubSearch(activeSearch.value?.date);
 
 // arriving with a search in the url (a link, a reload): the form is shown, to change or remove it
 if (activeSearch.value) {
   panelOpen.value = true;
 }
 
-const town = ref<{ lon: number; lat: number } | null>(null);
-const insee = ref<string | null>(null);
-const date = ref(activeSearch.value?.date ?? nextSaturday());
-const hubs = ref<Hub[]>([]);
-const origin = ref<string | null>(null);
-const hubsLoading = ref(false);
 const searching = ref(false);
-const errorMessage = ref<string | null>(null);
-
-const selectedHub = computed(() => hubs.value.find((hub) => hub.id === origin.value));
-/** The text of a hub in the list: its name, number of lines and distance from the address */
-function hubLabel(hub: Hub): string {
-  const distance = hub.distance === undefined ? '' : `, ${formatKilometers(hub.distance)}`;
-  return `${hub.name} (${hub.lines} ${$gettext('lines')}${distance})`;
-}
-
-const notComputedTitle = computed(() => $gettext('Result not cached yet: computing it can take up to 30 seconds'));
 
 // The town field shows the town of the search of the url, which a link or a reload gives with the hub only: it is
 // built again (the key) when the search is known
@@ -164,60 +150,6 @@ watch(
   { immediate: true }
 );
 
-function errorMessageOf(error: unknown): string {
-  switch (errorId(error)) {
-    case 'date_out_of_range':
-      return $gettext('The timetables of this date are not known yet (about three months ahead).');
-    case 'navitia_budget_exceeded':
-    case 'navitia_disabled':
-    case 'navitia_budget_unavailable':
-      return $gettext('The public transport search is not available today. Please try again later.');
-    case 'unknown_hub':
-      return $gettext('Please choose the town again.');
-    case 'itinevert_search_busy':
-      return $gettext('This search is being computed: please try again in a minute.');
-    case 'no_coverage':
-      return $gettext('No public transport data for this town.');
-    default:
-      return $gettext('The search failed. Please try again later.');
-  }
-}
-
-async function loadHubs() {
-  if (!town.value) {
-    return;
-  }
-  hubsLoading.value = true;
-  errorMessage.value = null;
-  try {
-    const { data } = await getHubs(town.value.lon, town.value.lat, date.value, insee.value ?? undefined);
-    insee.value = data.insee;
-    hubs.value = data.hubs;
-    // the hub chosen stays chosen; else the first: the API puts first the best for the address (a gate already
-    // computed when it is nearly as good)
-    if (!data.hubs.some((hub) => hub.id === origin.value)) {
-      origin.value = data.hubs[0]?.id ?? null;
-    }
-    if (!data.hubs.length) {
-      errorMessage.value = $gettext('No public transport stop found in this town.');
-    }
-  } catch (error) {
-    hubs.value = [];
-    errorMessage.value = errorMessageOf(error);
-  } finally {
-    hubsLoading.value = false;
-  }
-}
-
-function selectTown(proposition: { geometry?: { coordinates?: number[] } } | '') {
-  const coordinates = proposition ? proposition.geometry?.coordinates : undefined;
-  town.value = coordinates ? { lon: coordinates[0], lat: coordinates[1] } : null;
-  insee.value = null;
-  hubs.value = [];
-  origin.value = null;
-  void loadHubs();
-}
-
 // whether each hub has its search of the new date in cache
 watch(date, () => void loadHubs());
 
@@ -227,16 +159,12 @@ async function search() {
   }
   searching.value = true;
   errorMessage.value = null;
-  const value = toQueryValue({ origin: origin.value, date: date.value });
-  // the address, rounded (about 100 m): the exact one is not put in an url that can be shared
-  const position = town.value ? toPositionValue(town.value) : undefined;
+  const searchQuery = toSearchQuery({ origin: origin.value, date: date.value }, town.value);
   try {
     // computed before the listing reads it
-    await ensureItinevertSearch({ [ITINEVERT_QUERY_KEY]: value, [ITINEVERT_POSITION_QUERY_KEY]: position });
-    const query: LocationQuery = { ...route.query, [ITINEVERT_QUERY_KEY]: value };
-    if (position) {
-      query[ITINEVERT_POSITION_QUERY_KEY] = position;
-    } else {
+    await ensureItinevertSearch(searchQuery);
+    const query: LocationQuery = { ...route.query, ...searchQuery };
+    if (!(ITINEVERT_POSITION_QUERY_KEY in searchQuery)) {
       delete query[ITINEVERT_POSITION_QUERY_KEY];
     }
     delete query.offset;

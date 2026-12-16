@@ -1,0 +1,103 @@
+import { flushPromises, mount } from '@vue/test-utils';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createMemoryHistory, createRouter } from 'vue-router';
+
+const getHubs = vi.fn();
+const getReachable = vi.fn();
+
+vi.mock('@/js/itinevert-search', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/js/itinevert-search')>()),
+  getHubs: (...args: unknown[]) => getHubs(...args),
+  getReachable: (...args: unknown[]) => getReachable(...args),
+}));
+
+const { default: ItinevertLandingSearch } = await import('./ItinevertLandingSearch.vue');
+
+const hub = { id: 'stop_area:1', name: 'Grenoble', lon: 5.7, lat: 45.1, lines: 12, modes: {}, cached: true };
+
+const mountForm = async () => {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', name: 'home', component: { render: () => null } },
+      { path: '/routes', name: 'routes', component: { render: () => null } },
+    ],
+  });
+  await router.push('/');
+  const wrapper = mount(ItinevertLandingSearch, {
+    global: {
+      plugins: [router],
+      config: { globalProperties: { $gettext: (text: string) => text } as never },
+      stubs: {
+        FaIcon: true,
+        InputAddress: {
+          emits: ['update:props'],
+          template:
+            '<button type="button" class="town" @click="$emit(\'update:props\', { geometry: { coordinates: [5.71464, 45.19143] } })" />',
+        },
+      },
+    },
+  });
+  wrapper.find('.town').trigger('click');
+  await flushPromises();
+  return { wrapper, router };
+};
+
+describe('ItinevertLandingSearch', () => {
+  beforeEach(() => {
+    getHubs.mockReset().mockResolvedValue({ data: { insee: '38185', hubs: [hub] } });
+    getReachable.mockReset().mockResolvedValue({ data: { origin: hub.id, date: '2026-12-19', routes: [] } });
+  });
+
+  it('redirects to the routes listing with the search and the filters of the level', async () => {
+    const { wrapper, router } = await mountForm();
+    await wrapper.findAll('.landing-level')[1].trigger('click');
+    await wrapper.find('input[type=date]').setValue('2026-12-19');
+    await flushPromises();
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+
+    expect(getReachable).toHaveBeenCalledWith({ origin: 'stop_area:1', date: '2026-12-19' });
+    expect(router.currentRoute.value.name).toBe('routes');
+    expect(router.currentRoute.value.query).toEqual({
+      act: 'hiking',
+      hrat: 'T1,T3',
+      hdif: '0,1200',
+      itv: 'stop_area:1,2026-12-19',
+      itvp: '5.715,45.191',
+    });
+  });
+
+  it('redirects with the search alone when no level is chosen', async () => {
+    const { wrapper, router } = await mountForm();
+    await wrapper.find('input[type=date]').setValue('2026-12-19');
+    await flushPromises();
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+
+    expect(router.currentRoute.value.query).toEqual({ itv: 'stop_area:1,2026-12-19', itvp: '5.715,45.191' });
+  });
+
+  it('shows the filters of the chosen level, and drops them when it is chosen again', async () => {
+    const { wrapper } = await mountForm();
+    const button = wrapper.findAll('.landing-level')[0];
+    expect(wrapper.find('.landing-presets').exists()).toBe(false);
+    await button.trigger('click');
+    expect(wrapper.find('.landing-presets').text()).toContain('T1 - T2');
+    expect(wrapper.find('.landing-presets').text()).toContain('0 - 600 m');
+    await button.trigger('click');
+    expect(wrapper.find('.landing-presets').exists()).toBe(false);
+  });
+
+  it('stays on the page with a message when the search fails', async () => {
+    getReachable.mockRejectedValue({ response: { data: { errors: [{ description: 'date_out_of_range' }] } } });
+    const { wrapper, router } = await mountForm();
+    await wrapper.find('input[type=date]').setValue('2026-12-20');
+    await flushPromises();
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+
+    expect(router.currentRoute.value.name).toBe('home');
+    expect(wrapper.find('.landing-search-error').text()).toContain('not known yet');
+  });
+});

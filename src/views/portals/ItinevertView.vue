@@ -1,210 +1,157 @@
 <template>
-  <div class="section">
-    <html-header :title="$gettext('Itinevert')" />
-    <!-- Discover view description -->
-    <div class="box intro" :class="{ 'itinevert-result-header': wizardView === 'result' }">
-      <div class="feed-title has-cursor-pointer">
-        <span class="title is-4 itinevert-title" :class="{ 'is-marginless': !visible }" v-translate>Itinevert</span>
-        <div class="title is-4" v-if="canStartAgain">
-          <button
-            class="start-again-button button tooltip-container"
-            data-tooltip="left"
-            @click="() => changeView('form')"
-          >
-            <fa-icon class="back-icon" icon="arrow-left" aria-hidden="true"></fa-icon>
-            <span v-translate>Start a search again</span>
-            <span class="tooltip" v-translate>The current criteria will be retained</span>
-          </button>
-        </div>
-        <fa-icon
-          v-if="!canStartAgain"
-          class="is-size-6 no-print accordion-icon mt-2"
-          icon="angle-down"
-          :rotation="visible ? 180 : undefined"
-          @click="toggleProperty('visible')"
-        />
+  <div class="section itinevert-page">
+    <html-header :title="$gettext('Itinévert')" />
+
+    <header class="box itinevert-hero">
+      <img class="itinevert-logo" src="@/assets/img/logo_itinévert_orange.svg" alt="Itinévert" />
+      <div>
+        <h1 class="title is-3">{{ $gettext('Itinévert: soft mobility, ready to go') }}</h1>
+        <p class="subtitle is-5">
+          {{
+            $gettext('Find the mountain routes you can reach by public transport, from your town, on the day you want.')
+          }}
+        </p>
       </div>
-      <itinevert-banner v-show="visible && !canStartAgain" />
-    </div>
-    <div class="box wizard">
-      <itinevert-wizard :view="wizardView" @change-view="changeView"></itinevert-wizard>
-    </div>
+    </header>
+
+    <section class="box">
+      <h2 class="title is-4">{{ $gettext('Where do you want to leave from?') }}</h2>
+      <itinevert-landing-search />
+    </section>
+
+    <section class="box">
+      <h2 class="title is-4">{{ $gettext('Soft mobility features of camptocamp') }}</h2>
+      <div class="itinevert-features">
+        <article v-for="feature of features" :key="feature.icon" class="itinevert-feature">
+          <fa-icon :icon="feature.icon" class="itinevert-feature-icon" aria-hidden="true" />
+          <div>
+            <h3 class="title is-6">{{ feature.title }}</h3>
+            <p>{{ feature.text }}</p>
+            <router-link v-if="feature.to" :to="feature.to">{{ feature.link }}</router-link>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="box">
+      <h2 class="title is-4">{{ $gettext('Partners') }}</h2>
+      <ul class="itinevert-partners">
+        <li v-for="partner of partners" :key="partner.name">
+          <a :href="partner.url" target="_blank" rel="noopener">
+            <img v-if="partner.logo" :src="partner.logo" :alt="partner.name" class="itinevert-partner-logo" />
+            <span v-else>{{ partner.name }}</span>
+          </a>
+        </li>
+      </ul>
+    </section>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import type { RouteLocationRaw } from 'vue-router';
 
-import ItinevertBanner from '../../components/itinevert/ItinevertBanner.vue';
-import ItinevertWizard from '../../components/itinevert/ItinevertWizard.vue';
+import ItinevertLandingSearch from '../../components/itinevert/ItinevertLandingSearch.vue';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
-import { getPreferences } from '@/js/vue-plugins/local-storage';
+import { ITINEVERT_GUIDE_ARTICLE_ID, ITINEVERT_PARTNERS } from '@/js/itinevert-landing';
 
-// stored under the component name, as before: existing preferences are kept
-const preferences = getPreferences('ItinevertView');
+const { $gettext } = useGlobalProperties();
 
-const { $user } = useGlobalProperties();
+const partners = ITINEVERT_PARTNERS;
 
-// the banner is shown to the visitors, hidden to the users
-const visible = ref<boolean>(!$user.isLogged);
-const wizardView = ref('form');
+type Feature = { icon: string; title: string; text: string; link?: string; to?: RouteLocationRaw };
 
-const canStartAgain = computed(
-  () => wizardView.value === 'result' || wizardView.value === 'filter' || wizardView.value === 'loading'
-);
-
-function handlePopstate() {
-  // whenever user press back button in itinevert, we go back to form view
-  if (wizardView.value !== 'form') {
-    changeView('form');
-  } else {
-    history.back();
-  }
-}
-
-function changeView(view: string) {
-  // user has clicked on start again, so we are not pushing a new state to history
-  if (view === 'form') {
-    wizardView.value = view;
-  } else if (view === 'filter' || (wizardView.value === 'form' && view === 'result')) {
-    // allow the user to press back button to go back to form view when
-    // he went from form to filter view
-    // he went from form to result view
-    history.pushState(null, 'Itinevert', window.location.href);
-    wizardView.value = view;
-  } else {
-    wizardView.value = view;
-  }
-}
-
-// only the banner is toggled
-function toggleProperty(property: 'visible') {
-  visible.value = !visible.value;
-  preferences.set(`itinevert_${property}`, visible.value);
-}
-
-onMounted(() => {
-  const stored = preferences.get('itinevert_visible');
-  if (stored !== null) {
-    visible.value = stored;
-  }
-  window.addEventListener('popstate', handlePopstate);
-});
-
-onBeforeUnmount(() => {
-  window.removeEventListener('popstate', handlePopstate);
-});
+const features: Feature[] = [
+  {
+    icon: 'filter',
+    title: $gettext('"Soft mobility" filter of the topoguide'),
+    text: $gettext('Keep only the routes you can reach from your town without a car.'),
+    link: $gettext('Search the routes'),
+    to: { name: 'routes' },
+  },
+  {
+    icon: 'bus',
+    title: $gettext('"Public transport" filter of the topoguide'),
+    text: $gettext('Keep only the routes with an access by public transport.'),
+    link: $gettext('Routes accessible by public transport'),
+    to: { name: 'routes', query: { rtp: 'true' } },
+  },
+  {
+    icon: 'info-circle',
+    title: $gettext('Access by public transport of the routes'),
+    text: $gettext('The route pages tell how to get to the departure by public transport.'),
+  },
+  {
+    icon: 'route',
+    title: $gettext('Route planner'),
+    text: $gettext('Compute the journey to the start of a route, from your address, on the day of your outing.'),
+  },
+  {
+    icon: 'search',
+    title: $gettext('Outings search'),
+    text: $gettext('Filter the outings of the community made with soft mobility.'),
+    link: $gettext('Outings with soft mobility'),
+    to: { name: 'outings', query: { owpt: 'true' } },
+  },
+  {
+    icon: 'book-open',
+    title: $gettext('Community guide'),
+    text: $gettext('A guide written and edited by the community to travel to the mountains with soft mobility.'),
+    link: $gettext('Read the guide'),
+    to: { name: 'article', params: { id: ITINEVERT_GUIDE_ARTICLE_ID } },
+  },
+];
 </script>
 
 <style scoped>
 @import '@/assets/css/media.css';
 
-@media screen and (--c2c-max-tablet) {
-  .feed-title {
-    padding-left: 0;
-    padding-right: 0;
-  }
-
-  .section {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .itinevert-result-header {
-    position: fixed;
-    width: 100%;
-    top: 3.25rem;
-    left: 0;
-    background: var(--app-bar);
-    /* under the site notice (20, App.vue) */
-    z-index: 19;
-  }
-
-  .wizard {
-    flex-grow: 1;
-  }
-
-  .tooltip-container {
-    display: none;
-  }
-
-  .title {
-    width: 100%;
-  }
-
-  .start-again-button {
-    font-size: 12px;
-    margin-top: 0px;
-  }
-}
-
-.feed-title {
+.itinevert-hero {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 0;
-  .itinevert-title {
-    margin-bottom: 0px !important;
+  gap: 1.5rem;
+}
+
+.itinevert-logo {
+  width: 8rem;
+  flex-shrink: 0;
+}
+
+.itinevert-features {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: 1.5rem;
+}
+
+.itinevert-feature {
+  display: flex;
+  gap: 1rem;
+}
+
+.itinevert-feature-icon {
+  flex-shrink: 0;
+  margin-top: 0.25rem;
+  font-size: 1.5rem;
+  color: var(--c2c-primary);
+  width: 2rem;
+}
+
+.itinevert-partners {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.5rem 2.5rem;
+}
+
+.itinevert-partner-logo {
+  height: 4rem;
+  width: auto;
+}
+
+@media screen and (--c2c-phone) {
+  .itinevert-hero {
+    flex-direction: column;
+    text-align: center;
   }
-
-  span:first-child {
-    flex-grow: 1;
-  }
-}
-
-.intro {
-  margin-bottom: var(--c2c-size-6);
-}
-
-.start-again-button {
-  font-weight: bold;
-  border: 1px solid black;
-}
-
-.tooltip-container {
-  position: relative;
-  display: inline-block;
-  cursor: pointer;
-}
-
-/* base tooltip */
-.tooltip {
-  position: absolute;
-  opacity: 0;
-  transition: 0.2s;
-  background: rgba(0, 0, 0, 0.8);
-  color: var(--c2c-white);
-  padding: 5px 10px;
-  border-radius: 4px;
-  white-space: nowrap;
-  pointer-events: none;
-}
-
-/* show on hover */
-.tooltip-container:hover .tooltip {
-  opacity: 1;
-}
-
-/* LEFT position */
-[data-tooltip='left'] .tooltip {
-  top: 50%;
-  right: calc(100% + 8px);
-  transform: translateY(-50%);
-}
-
-[data-tooltip='left'] .tooltip::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 100%;
-  transform: translateY(-50%);
-  border-left: 6px solid rgba(0, 0, 0, 0.8);
-  border-top: 6px solid transparent;
-  border-bottom: 6px solid transparent;
-}
-
-.back-icon {
-  padding-right: 1rem;
 }
 </style>
