@@ -512,7 +512,6 @@ import {
   type GeoJSONSource,
   type LayerSpecification,
   Map as MapLibreMap,
-  type MapLayerMouseEvent,
   type MapMouseEvent,
   Marker,
   type RasterTileSource,
@@ -591,6 +590,7 @@ import {
   WAYPOINT_MARKER_RADIUS,
   waypointMarkerScale,
 } from './map-documents';
+import { type MapPointerHandler, POINTER_PRIORITY, pointerHandlers } from './map-extension';
 import {
   baseLayerOf,
   baseLayers,
@@ -2058,7 +2058,7 @@ function tracksIn(hits: { layer: { id: string }; properties: Record<string, unkn
 
 const trackLayerIds = DENSITY_TYPES.flatMap((type) => [`tracks-${type}-casing`, `tracks-${type}-line`]);
 
-function onPointerMove(event: MapLayerMouseEvent) {
+function onPointerMove(event: MapMouseEvent) {
   // no hit detection while panning, nor in 3D (its markers are HTML)
   if ((event.originalEvent as MouseEvent).buttons || is3d.value) return;
   // over a time label of the track, which tells the profile itself
@@ -2238,15 +2238,15 @@ function onAuxClick(event: MouseEvent) {
   }
 }
 
-function onClick(event: MapMouseEvent) {
-  // the editor has the clicks
-  if (editor) return;
-  // in 3D, the markers have their own clicks (addMarkers): a click elsewhere closes the sheet
-  if (is3d.value) {
-    const target = event.originalEvent.target;
-    if (!(target instanceof Element && target.closest('.map-3d-marker'))) closeSheet();
-    return;
-  }
+// in 3D, the markers have their own clicks (addMarkers): a click elsewhere closes the sheet
+function onClick3d(event: MapMouseEvent) {
+  if (!is3d.value) return false;
+  const target = event.originalEvent.target;
+  if (!(target instanceof Element && target.closest('.map-3d-marker'))) closeSheet();
+  return true;
+}
+
+function onDocumentsClick(event: MapMouseEvent) {
   // a lookup of the most recent documents, still running, is for an older click
   recentRequest?.abort();
   closeSheet();
@@ -2317,15 +2317,42 @@ function onClick(event: MapMouseEvent) {
   }
 }
 
+// The clicks and hovers go through the handlers of the map, in the order of their priority (map-extension.ts): the first
+// that returns true has the event
+const handlers = pointerHandlers();
+// the editor has the clicks
+handlers.add({ priority: POINTER_PRIORITY.editor, onClick: () => !!editor });
+handlers.add({ priority: POINTER_PRIORITY.view3d, onClick: onClick3d });
+handlers.add({ priority: POINTER_PRIORITY.documents, onClick: onDocumentsClick, onHover: onPointerMove });
+
+// the features of the layers a handler asks for, under the pointer
+function hitsFor(handler: MapPointerHandler, event: MapMouseEvent) {
+  return handler.layers?.length
+    ? hitsAt(event.point, isTouch(event) ? TOUCH_HIT_TOLERANCE : HIT_TOLERANCE, handler.layers)
+    : [];
+}
+
+function dispatchClick(event: MapMouseEvent) {
+  for (const handler of handlers.list()) {
+    if (handler.onClick && handler.onClick(event, hitsFor(handler, event)) === true) return;
+  }
+}
+
+function dispatchHover(event: MapMouseEvent) {
+  for (const handler of handlers.list()) {
+    if (handler.onHover && handler.onHover(event, hitsFor(handler, event)) === true) return;
+  }
+}
+
 // with a finger, the second tap of a double tap zooms: wait for it
 let tapTimeout: ReturnType<typeof setTimeout> | undefined;
 function onMapClick(event: MapMouseEvent) {
   clearTimeout(tapTimeout);
   closeTrackTimeCallouts();
   if (isTouch(event)) {
-    tapTimeout = setTimeout(() => onClick(event), 250);
+    tapTimeout = setTimeout(() => dispatchClick(event), 250);
   } else {
-    onClick(event);
+    dispatchClick(event);
   }
 }
 
@@ -4337,7 +4364,7 @@ onMounted(() => {
     emitMoveEvent();
     loadProtectionAreas();
   });
-  created.on('mousemove', onPointerMove);
+  created.on('mousemove', dispatchHover);
   created.on('mouseout', onPointerOut);
   if (showDensityOverlays.value) {
     // it must not catch the pointer, or hovering the track would hide it
