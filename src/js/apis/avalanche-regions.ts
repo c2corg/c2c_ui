@@ -1,19 +1,14 @@
 /*
  * The EAWS micro-regions, from the c2c API (avalanche-bulletin-service.ts#getRegions): a single, shared fetch, read
- * by the map layer (AvalancheBulletinsLayer.vue) and by bulletin-regions.ts (which regions a route or an outing
+ * by the map layer (bulletins-overlay.ts) and by bulletin-regions.ts (which regions a route or an outing
  * crosses). Fetched once, not re-fetched while panning the map (see getRegions' doc): one promise per language,
  * reused by every caller.
  */
 import { booleanIntersects as turfBooleanIntersects } from '@turf/boolean-intersects';
 import type { Feature as GeoJsonFeature, Geometry as GeoJsonGeometry } from 'geojson';
-import type Feature from 'ol/Feature';
-import GeoJSON from 'ol/format/GeoJSON';
-import type Geometry from 'ol/geom/Geometry';
 
 import avalancheBulletins, { type AvalancheRegionProperties } from '@/js/apis/avalanche-bulletin-service';
 import { useLanguageStore } from '@/stores/language';
-
-const geoJSON = new GeoJSON();
 
 type RegionFeature = GeoJsonFeature<GeoJsonGeometry, AvalancheRegionProperties>;
 
@@ -39,20 +34,8 @@ function fetchRegions(lang: string): Promise<RegionFeature[]> {
   return promise;
 }
 
-/** The regions as GeoJSON features (WGS84), for the maps on MapLibre: `id`, `name`, `country`, `provider` as properties. */
+/** The regions as GeoJSON features (WGS84), for the maps: `id`, `name`, `country`, `provider` as properties. */
 export const getRegionGeoJson = (lang = useLanguageStore().current): Promise<RegionFeature[]> => fetchRegions(lang);
-
-/**
- * The regions as OpenLayers features (EPSG:3857), for the map layer: `id`, `name`, `country`, `provider` kept as
- * properties.
- */
-export async function getRegionFeatures(lang = useLanguageStore().current): Promise<Feature<Geometry>[]> {
-  const features = await fetchRegions(lang);
-  return geoJSON.readFeatures(
-    { type: 'FeatureCollection', features },
-    { dataProjection: 'EPSG:4326', featureProjection: 'EPSG:3857' }
-  ) as Feature<Geometry>[];
-}
 
 // a region Turf cannot test (a null geometry, empty coordinates) must not hide the others
 function regionIntersects(region: GeoJsonGeometry | null, geometry: GeoJsonGeometry): boolean {
