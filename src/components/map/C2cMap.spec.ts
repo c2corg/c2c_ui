@@ -2457,6 +2457,38 @@ describe('C2cMap', () => {
       wrapper.unmount();
     });
 
+    it('opens the sheet of a waypoint marker clicked, as in 2D, or the waypoint in a new tab with ctrl', async () => {
+      const hut = { document_id: 5, type: 'w', waypoint_type: 'hut', geometry: { geom: point(6.81, 45.91) } };
+      const { wrapper } = await mountMap({
+        documents: [{ ...route, associations: { waypoints: [hut] } }],
+        show3d: true,
+      });
+      const push = vi.spyOn(wrapper.vm.$router, 'push');
+      const open = vi.spyOn(window, 'open').mockReturnValue(null);
+      vi.spyOn(c2c.waypoint as DocumentService, 'get').mockReturnValue(new ApiData(new Promise(() => {})));
+      await open3d(wrapper);
+      const element = shownMarkers()
+        .map((marker) => marker.getElement())
+        .find((element) => element.dataset.key === 'waypoints:w:5:point')!;
+      // the disc of the 2D marker: the colour of its category (yellow: a hut of unknown category), translucent
+      expect(element.querySelector<HTMLElement>('.map-3d-marker-body')!.style.backgroundColor).toBe(
+        'rgba(201, 151, 0, 0.65)'
+      );
+
+      element.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await flushPromises();
+      expect(push).not.toHaveBeenCalled();
+      expect(wrapper.find('.document-sheet').exists()).toBe(true);
+      expect(element.classList).toContain('is-highlighted');
+
+      element.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
+      expect(open).toHaveBeenCalledWith(expect.stringMatching(/\/waypoints\/5$/), '_blank');
+      await flushPromises();
+      expect(wrapper.find('.document-sheet').exists()).toBe(false);
+      expect(element.classList).not.toContain('is-highlighted');
+      wrapper.unmount();
+    });
+
     describe('flyover', () => {
       const play = async (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) => {
         await wrapper.find('.ol-control-play button').trigger('click');

@@ -248,16 +248,29 @@ export function waypointCategoryLook(document: C2cDocument): { color: string; sv
   return { color: look.color, ...(look.icon ? { svgSrc: iconSvg(look.icon) } : {}) };
 }
 
+/**
+ * The icon of a document marker and the colour of its disc: a waypoint in the colour of its category (with the icon of
+ * what a place to sleep offers), unless monochrome; the other documents in the colour of getDocumentIcon. The 2D
+ * markers (pointStyle) and the 3D ones (map-3d-markers.ts).
+ */
+export function markerLook(document: C2cDocument, monochrome: boolean): { svgSrc: string; color: string } | null {
+  const icon = getDocumentIcon(document);
+  if (!icon || monochrome || document.type !== 'w') return icon;
+  const look = waypointCategoryLook(document);
+  return { svgSrc: look.svgSrc ?? icon.svgSrc, color: look.color };
+}
+
 // A document marker: a disc of the colour of its icon, translucent, the icon in white on it, bigger when highlighted (by
 // a third). It reads on any background and hides little of the map. The radius of a waypoint grows with the zoom
 // (MARKER_ZOOMS): this one is its radius zoomed in. The other documents (outings, routes...) have a fixed one, as
 // their lists show the map zoomed out
-const WAYPOINT_MARKER_RADIUS = 14;
-const MARKER_RADIUS = 15;
-const MARKER_ICON_RATIO = 0.6;
+export const WAYPOINT_MARKER_RADIUS = 14;
+export const MARKER_RADIUS = 15;
+export const MARKER_ICON_RATIO = 0.6;
+export const MARKER_HIGHLIGHT_SCALE = 4 / 3;
 const markerRadius = (highlight: boolean, zoomScaled = false) => {
   const radius = zoomScaled ? WAYPOINT_MARKER_RADIUS : MARKER_RADIUS;
-  return highlight ? (radius * 4) / 3 : radius;
+  return highlight ? radius * MARKER_HIGHLIGHT_SCALE : radius;
 };
 function markerStyle(svgSrc: string, color: string, highlight: boolean, zoomScaled: boolean): Style {
   const bus = svgSrc.includes('bus');
@@ -328,13 +341,9 @@ function pointStyle(document: C2cDocument, highlight: boolean, monochrome: boole
       circleSort: highlight ? 101 : 50,
     };
   }
-  const icon = getDocumentIcon(document);
-  if (icon) {
-    if (!monochrome && document.type === 'w') {
-      const look = waypointCategoryLook(document);
-      return markerStyle(look.svgSrc ?? icon.svgSrc, look.color, highlight, true);
-    }
-    return markerStyle(icon.svgSrc, icon.color, highlight, type === 'w');
+  const look = markerLook(document, monochrome);
+  if (look) {
+    return markerStyle(look.svgSrc, look.color, highlight, type === 'w');
   }
   if (type === 'z') {
     // a stop area: the icon in its colour on a white disc ringed with green
@@ -583,7 +592,14 @@ const highlightedLineLayers = (source: string): LayerSpecification[] =>
 const MARKER_ZOOMS = [10, 12];
 const MARKER_ZOOMED_OUT = 9 / WAYPOINT_MARKER_RADIUS;
 // the discs of the markers translucent: the map shows through them, their icon does not
-const MARKER_DISC_OPACITY = 0.65;
+export const MARKER_DISC_OPACITY = 0.65;
+
+/** The scale of the waypoint markers at a MapLibre zoom, as the layers draw them (zoomScaled): for the 3D markers */
+export function waypointMarkerScale(zoom: number): number {
+  const [from, to] = MARKER_ZOOMS;
+  const t = Math.min(1, Math.max(0, (zoom - from) / (to - from)));
+  return MARKER_ZOOMED_OUT + t * (1 - MARKER_ZOOMED_OUT);
+}
 const zoomScaled = (value: number | ExpressionSpecification): ExpressionSpecification => [
   'interpolate',
   ['linear'],

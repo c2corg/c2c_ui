@@ -577,7 +577,6 @@ import {
   documentLayers,
   featureKey,
   featureStyle,
-  getDocumentIcon,
   type Label,
   LINE_CASING_COLOR,
   LINE_CASING_WIDTH,
@@ -586,7 +585,11 @@ import {
   LINE_WIDTH,
   labelAnchor,
   loadIcons,
+  MARKER_RADIUS,
+  markerLook,
   toGeoJson,
+  WAYPOINT_MARKER_RADIUS,
+  waypointMarkerScale,
 } from './map-documents';
 import {
   baseLayerOf,
@@ -1240,6 +1243,7 @@ function labelElement({ text, publicTransport }: Label) {
 let renderId = 0;
 async function renderDocuments() {
   if (!map) return;
+  highlightMarkers3d();
   const id = ++renderId;
   const created = map;
   const labels: { label: Label; at: [number, number] }[] = [];
@@ -1254,7 +1258,8 @@ async function renderDocuments() {
       sourceDots: props.sourceDots,
     });
     if (style) geoJson.push(toGeoJson(feature, style, highlight));
-    if (label) labels.push({ label, at: labelAnchor(feature.geometry) });
+    // in 3D, a highlighted marker shows its own name (highlightMarkers3d)
+    if (label && !is3d.value) labels.push({ label, at: labelAnchor(feature.geometry) });
   }
   await loaded;
   await loadIcons(created, geoJson);
@@ -2229,7 +2234,13 @@ function onAuxClick(event: MouseEvent) {
 
 function onClick(event: MapMouseEvent) {
   // the editor has the clicks
-  if (is3d.value || editor) return;
+  if (editor) return;
+  // in 3D, the markers have their own clicks (addMarkers): a click elsewhere closes the sheet
+  if (is3d.value) {
+    const target = event.originalEvent.target;
+    if (!(target instanceof Element && target.closest('.map-3d-marker'))) closeSheet();
+    return;
+  }
   // a lookup of the most recent documents, still running, is for an older click
   recentRequest?.abort();
   closeSheet();
@@ -3343,16 +3354,51 @@ function documentsCountry(): string | undefined {
 
 const isPoint = (feature: DocumentFeature) => feature.geometry.type === 'Point';
 
+// as the 2D marker of the feature (featureStyle): its colours (monochrome or not), its size, which grows with the zoom
+// for a waypoint
 function marker3d(feature: DocumentFeature, interactive: boolean): Marker3d | null {
   const { document } = feature;
-  const icon = getDocumentIcon(document);
-  if (!icon) return null;
+  const look = markerLook(document, props.monochromeMarkers);
+  if (!look) return null;
+  const isWaypoint = document.type === 'w';
   return {
     lonLat: (feature.geometry as Point).coordinates as [number, number],
     title: title(document),
-    ...icon,
-    to: interactive ? documentLocation(document) : null,
+    ...look,
+    size: 2 * (isWaypoint ? WAYPOINT_MARKER_RADIUS : MARKER_RADIUS),
+    zoomScaled: isWaypoint,
+    key: feature.key,
+    document: interactive && isNavigable(document) ? document : null,
   };
+}
+
+// the 3D markers of the features highlighted in 2D: hovered in the list, or with their sheet open
+function highlightMarkers3d() {
+  for (const marker of shownMarkers) {
+    const { key } = marker.getElement().dataset;
+    marker
+      .getElement()
+      .classList.toggle('is-highlighted', !!key && (key === hoveredKey.value || key === sheetKey.value));
+  }
+}
+
+// the waypoint markers smaller zoomed out, as in 2D: a scale read by their styles
+function scaleMarkers3d() {
+  if (map) map.getContainer().style.setProperty('--waypoint-marker-scale', String(waypointMarkerScale(map.getZoom())));
+}
+
+// a click on a 3D marker: what a click on its 2D one does (onClick)
+function onMarker3dClick(document: C2cDocument, key: string, event: MouseEvent, touch: boolean) {
+  if (editor) return;
+  recentRequest?.abort();
+  closeTrackPanel();
+  // Ctrl, Cmd, Shift: another tab, as a link; an outing of another site has no sheet: its page there
+  if (isOtherSite(document) || (!touch && opensInNewTab(event))) {
+    closeSheet();
+    openDocument(document, true);
+  } else {
+    openSheet(document, key, touch);
+  }
 }
 
 const isList = computed(() => (props.documents?.length ?? 0) > 1);
@@ -3392,15 +3438,12 @@ function addMarkers(created: MapLibreMap, markers: Marker3d[]) {
   shownMarkers.push(
     ...markers.map((marker) => {
       const element = markerElement(marker);
-      if (marker.to) {
-        const to = marker.to;
-        element.addEventListener('click', (event) => {
-          if (opensInNewTab(event)) {
-            openTab(to);
-          } else {
-            router.push(to);
-          }
-        });
+      if (marker.document) {
+        const document = marker.document;
+        // a tap opens the sheet, but no other tab (as on the 2D canvas)
+        let touch = false;
+        element.addEventListener('pointerdown', (event) => (touch = event.pointerType === 'touch'));
+        element.addEventListener('click', (event) => onMarker3dClick(document, marker.key, event, touch));
         // the middle button: a new tab, not the scrolling cursor
         element.addEventListener('mousedown', (event) => {
           if (event.button === 1) event.preventDefault();
@@ -3408,7 +3451,7 @@ function addMarkers(created: MapLibreMap, markers: Marker3d[]) {
         element.addEventListener('auxclick', (event) => {
           if (event.button !== 1) return;
           event.preventDefault();
-          openTab(to);
+          openDocument(document, true);
         });
       }
       return new Marker({ element, anchor: 'bottom', subpixelPositioning: true })
@@ -3416,6 +3459,7 @@ function addMarkers(created: MapLibreMap, markers: Marker3d[]) {
         .addTo(created);
     })
   );
+  highlightMarkers3d();
 }
 
 // paragliding: the flights in the air, the walk on the ground. The search (terrain tiles) and deck.gl start as soon as
@@ -3524,6 +3568,8 @@ function open3d() {
   map.setSky({ 'sky-color': '#9cc9f0', 'horizon-color': '#e6eef5', 'horizon-fog-blend': 0.6 });
   setRotation(true);
   showLayers();
+  scaleMarkers3d();
+  created.on('zoom', scaleMarkers3d);
   addMarkers(created, markers);
   flightsReady = showFlights(created, lines);
   // the tilt of the 3D view, then its documents, whatever the 2D view was
@@ -3534,6 +3580,8 @@ function open3d() {
 function close3d() {
   if (!map) return;
   void stopFlyover();
+  closeSheet();
+  map.off('zoom', scaleMarkers3d);
   is3d.value = false;
   redraw3dPending = false;
   flightsDrawn.value = null;
@@ -4089,7 +4137,13 @@ watch(filterDocumentsWithMap, (on) => {
   }
   sendBoundsToUrl();
 });
-watch(() => props.monochromeMarkers, renderDocuments);
+watch(
+  () => props.monochromeMarkers,
+  () => {
+    renderDocuments();
+    if (is3d.value) redraw3d();
+  }
+);
 watch(() => props.sourceDots, renderDocuments);
 // the results are hidden: the map filters them. When they are shown again the filter stays on: the list is the one of the
 // area the user just framed (on a phone the map is then hidden, with its checkbox: releasing the filter would list the
@@ -5235,31 +5289,37 @@ html[data-theme='dark'] .ol-control-use-map-as-filter.ol-control-use-map-as-filt
   display: flex;
 }
 
-/* the document markers of the 3D view (map-3d-markers.ts): the icon and colours of the 2D ones, 20px icon, light
-   translucent fill and grey ring, on a pin whose tip is the place (the marker is anchored at its bottom): in a tilted
-   view a disc does not show which spot it marks. Bigger with the name on hover. Created by MapLibre outside the
-   template: :deep */
+/* the document markers of the 3D view (map-3d-markers.ts): the look of the 2D ones, a translucent disc of their colour
+   (set on the element) with a white icon of 60% of its diameter (--marker-size, --marker-icon-ratio), no ring; a
+   waypoint smaller zoomed out (--waypoint-marker-scale, set on the map by C2cMap); bigger by a third with the name when
+   hovered or highlighted. On a pin whose tip is the place (the marker is anchored at its bottom): in a tilted view a
+   disc does not show which spot it marks. Created by MapLibre outside the template: :deep */
 :deep(.map-3d-marker) {
+  --marker-scale: 1;
+  --marker-diameter: calc(var(--marker-size) * var(--marker-scale));
+
   display: flex;
   flex-direction: column;
   align-items: center;
+
+  &.map-3d-marker-zoom-scaled {
+    --marker-scale: var(--waypoint-marker-scale, 1);
+  }
 
   .map-3d-marker-body {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 30px;
-    height: 30px;
-    margin-bottom: 6px;
-    border: 2px solid #dddddd;
+    width: var(--marker-diameter);
+    height: var(--marker-diameter);
+    margin-bottom: calc(var(--marker-diameter) / 5);
     border-radius: 50% 50% 50% 0;
-    background: rgba(255, 255, 255, 0.5);
     transform: rotate(-45deg);
   }
 
   .map-3d-marker-icon {
-    width: 20px;
-    height: 20px;
+    width: calc(var(--marker-diameter) * var(--marker-icon-ratio));
+    height: calc(var(--marker-diameter) * var(--marker-icon-ratio));
     transform: rotate(45deg);
   }
 
@@ -5268,7 +5328,7 @@ html[data-theme='dark'] .ol-control-use-map-as-filter.ol-control-use-map-as-filt
   .map-3d-marker-label {
     display: none;
     position: absolute;
-    top: calc((100% - 6px) / 2);
+    top: calc((100% - var(--marker-diameter) / 5) / 2);
     left: calc(50% + 20px);
     width: max-content;
     max-width: 30ch;
@@ -5286,18 +5346,11 @@ html[data-theme='dark'] .ol-control-use-map-as-filter.ol-control-use-map-as-filt
       -1.5px 0 0 white;
   }
 
-  &:hover {
+  &:hover,
+  &.is-highlighted {
+    --marker-diameter: calc(var(--marker-size) * var(--marker-scale) * 4 / 3);
+
     z-index: 1;
-
-    .map-3d-marker-body {
-      width: 40px;
-      height: 40px;
-    }
-
-    .map-3d-marker-icon {
-      width: 30px;
-      height: 30px;
-    }
 
     .map-3d-marker-label {
       display: block;
