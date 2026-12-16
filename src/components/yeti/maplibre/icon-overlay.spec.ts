@@ -1,0 +1,201 @@
+import { flushPromises } from '@vue/test-utils';
+import type { FeatureCollection, Point } from 'geojson';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
+
+import { avalancheAge, daysSince, iconOverlays } from './icon-overlays';
+import { fakeHost } from './overlay-test-utils';
+
+import type { MapAnchors } from '@/components/map/map-extension';
+import { FakeMap, resetMocks } from '@/components/map/maplibre-mock';
+import { useYetixStore } from '@/components/yeti/yetix';
+import http from '@/js/apis/http';
+import { httpResponse } from '@/js/apis/http-test-utils';
+
+// no image to decode in jsdom: the icons are the ones the map is given
+vi.mock('./icon-images', async (original) => ({
+  ...(await original<typeof import('./icon-images')>()),
+  addSvgImage: async (
+    map: { hasImage(id: string): boolean; addImage(id: string, image: unknown): void },
+    id: string
+  ) => {
+    if (!map.hasImage(id)) map.addImage(id, {});
+  },
+}));
+
+const anchors: MapAnchors = { overlays: 'filter-outline', lines: 'documents', points: 'points', top: undefined };
+const newMap = () =>
+  new FakeMap({
+    container: document.createElement('div'),
+    style: {
+      version: 8,
+      sources: {},
+      layers: ['filter-outline', 'documents', 'points'].map((id) => ({ id, type: 'line', source: 's' })),
+    },
+  } as never);
+
+const station = (name: string, lng: number, properties: Record<string, unknown> = {}) => ({
+  type: 'Feature' as const,
+  properties: { name, ...properties },
+  geometry: { type: 'Point' as const, coordinates: [lng, 45.9] },
+});
+const collection = (...features: ReturnType<typeof station>[]): FeatureCollection<Point> => ({
+  type: 'FeatureCollection',
+  features,
+});
+const overlayNamed = (id: string) => {
+  const overlay = iconOverlays((text) => text).find(
+    (_, index) => ['yeti-data-avalanche', 'yeti-nivoses', 'yeti-romma', 'yeti-flowcapt', 'yeti-ffvl'][index] === id
+  );
+  return overlay!;
+};
+
+beforeEach(resetMocks);
+afterEach(() => vi.restoreAllMocks());
+
+describe('iconOverlay', () => {
+  it('adds its layer over the documents, hidden, and its button among the overlays', () => {
+    const map = newMap();
+    const Yetix = useYetixStore();
+    overlayNamed('yeti-nivoses').add(map as never, anchors, fakeHost());
+    expect(map.style.layers.map((layer) => layer.id)).toEqual([
+      'filter-outline',
+      'documents',
+      'yeti-nivoses',
+      'points',
+    ]);
+    expect(map.layout['yeti-nivoses'].visibility).toBe('none');
+    expect(Yetix.overlaysLayersSelector[4]).toMatchObject({ title: 'Nivose beacons', checked: false, small: true });
+  });
+  it('asks for its data when it is first shown only, and gives them to the store and the map, each with its icon', async () => {
+    const get = vi.spyOn(http, 'get').mockResolvedValue(httpResponse({ data: collection(station('Col', 6.5)) }));
+    const map = newMap();
+    const Yetix = useYetixStore();
+    overlayNamed('yeti-nivoses').add(map as never, anchors, fakeHost());
+    await flushPromises();
+    expect(get).not.toHaveBeenCalled();
+
+    Yetix.setShowNivoses(true);
+    await flushPromises();
+    Yetix.setShowNivoses(false);
+    Yetix.setShowNivoses(true);
+    await flushPromises();
+
+    expect(get).toHaveBeenCalledOnce();
+    expect(get.mock.calls[0][0]).toBe('https://api.ensg.eu/nivoses');
+    expect(Yetix.nivoses).toEqual([{ name: 'Col' }]);
+    expect((map.data['yeti-nivoses'] as FeatureCollection).features[0].properties).toMatchObject({
+      icon: 'yeti-nivoses-default',
+    });
+    expect(map.hasImage('yeti-nivoses-default')).toBe(true);
+    expect(map.layout['yeti-nivoses'].visibility).toBe('visible');
+  });
+  it('opens the card of the icon clicked, closes it on a click elsewhere, and ignores the clicks while hidden', async () => {
+    vi.spyOn(http, 'get').mockResolvedValue(httpResponse({ data: collection(station('Col', 6.5)) }));
+    const map = newMap();
+    const host = fakeHost();
+    const Yetix = useYetixStore();
+    overlayNamed('yeti-romma').add(map as never, anchors, host);
+    const [handler] = host.handlers;
+    expect(handler).toMatchObject({ priority: 42, layers: ['yeti-romma'] });
+    const hit = {
+      id: 0,
+      properties: { name: 'Col', url: 'romma.fr' },
+      geometry: { type: 'Point', coordinates: [6.5, 45.9] },
+    };
+    const click = (hits: unknown[]) => handler.onClick!({} as never, hits as never);
+
+    expect(click([hit])).toBe(false);
+    expect(host.popup.open).not.toHaveBeenCalled();
+
+    Yetix.setShowRomma(true);
+    await flushPromises();
+    expect(click([hit])).toBe(true);
+    expect(host.popup.open).toHaveBeenCalledWith([6.5, 45.9], expect.anything(), {
+      properties: hit.properties,
+      color: 'hsl(185, 45%, 40%)',
+      title: 'Col',
+    });
+
+    expect(click([])).toBe(false);
+    expect(host.popup.close).toHaveBeenCalledOnce();
+  });
+  it('closes its card when it is hidden', async () => {
+    vi.spyOn(http, 'get').mockResolvedValue(httpResponse({ data: collection() }));
+    const host = fakeHost();
+    const Yetix = useYetixStore();
+    overlayNamed('yeti-ffvl').add(newMap() as never, anchors, host);
+    Yetix.setShowFfvl(true);
+    await flushPromises();
+    host.handlers[0].onClick!(
+      {} as never,
+      [{ id: 0, properties: { name: 'Beacon' }, geometry: { type: 'Point', coordinates: [6, 45] } }] as never
+    );
+    Yetix.setShowFfvl(false);
+    await nextTick();
+    expect(host.popup.close).toHaveBeenCalled();
+  });
+  it('raises the icon under the pointer, with the pointer cursor, and takes the hover from the layers under it', async () => {
+    vi.spyOn(http, 'get').mockResolvedValue(httpResponse({ data: collection() }));
+    const map = newMap();
+    const host = fakeHost();
+    const Yetix = useYetixStore();
+    overlayNamed('yeti-flowcapt').add(map as never, anchors, host);
+    Yetix.setShowFlowcapt(true);
+    await flushPromises();
+    const hover = (hits: unknown[]) => host.handlers[0].onHover!({} as never, hits as never);
+
+    expect(hover([{ id: 3, properties: {}, geometry: { type: 'Point', coordinates: [6, 45] } }])).toBe(true);
+    expect(map.featureStates['yeti-flowcapt'][3]).toEqual({ hover: true });
+    expect(map.canvas.style.cursor).toBe('pointer');
+
+    expect(hover([])).toBe(false);
+    expect(map.featureStates['yeti-flowcapt'][3]).toEqual({ hover: false });
+    expect(map.canvas.style.cursor).toBe('');
+  });
+  it('takes its layer, its handler and its card away', async () => {
+    const map = newMap();
+    const host = fakeHost();
+    const overlay = overlayNamed('yeti-nivoses');
+    overlay.add(map as never, anchors, host);
+    overlay.remove();
+    expect(map.style.layers.map((layer) => layer.id)).toEqual(['filter-outline', 'documents', 'points']);
+    expect(host.handlers).toEqual([]);
+  });
+});
+
+describe('the avalanches of Data-Avalanche', () => {
+  const now = new Date(2026, 0, 20, 15, 30);
+
+  it('counts the days from the date of the avalanche to today, whatever the hour', () => {
+    expect(daysSince('2026-01-20', now)).toBe(0);
+    expect(daysSince('2026-01-15', now)).toBe(5);
+  });
+  it('is recent for five days, of the season for 190, then expired', () => {
+    expect(avalancheAge('2026-01-16', now)).toBe('recent');
+    expect(avalancheAge('2026-01-15', now)).toBe('season');
+    expect(avalancheAge('2025-07-15', now)).toBe('season');
+    expect(avalancheAge('2025-07-14', now)).toBe('expired');
+  });
+  it('draws each avalanche with the icon of its age, and the expired ones only when all the history is asked for', async () => {
+    const recent = new Date().toISOString().slice(0, 10);
+    vi.spyOn(http, 'get').mockResolvedValue(
+      httpResponse({ data: collection(station('A', 6, { date: recent }), station('B', 7, { date: '2001-01-01' })) })
+    );
+    const map = newMap();
+    const Yetix = useYetixStore();
+    overlayNamed('yeti-data-avalanche').add(map as never, anchors, fakeHost());
+    Yetix.setShowDataAvalanche(true);
+    await flushPromises();
+
+    const icons = (map.data['yeti-data-avalanche'] as FeatureCollection).features.map(
+      (feature) => feature.properties!.icon
+    );
+    expect(icons).toEqual(['yeti-data-avalanche-recent', 'yeti-data-avalanche-expired']);
+    expect(map.filters['yeti-data-avalanche']).toEqual(['!=', ['get', 'icon'], 'yeti-data-avalanche-expired']);
+
+    Yetix.setDataAvalancheAll(true);
+    await nextTick();
+    expect(map.filters['yeti-data-avalanche']).toBeNull();
+  });
+});

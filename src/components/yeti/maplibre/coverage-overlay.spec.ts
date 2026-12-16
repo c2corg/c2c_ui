@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 
 import { coverageMask, coverageOverlay, viewIsCovered } from './coverage-overlay';
+import { fakeHost } from './overlay-test-utils';
 
 import type { MapAnchors } from '@/components/map/map-extension';
 import { FakeMap, resetMocks } from '@/components/map/maplibre-mock';
@@ -73,7 +74,7 @@ describe('coverageOverlay', () => {
   it('adds the mask, under the risk, the halo and the edge, hidden until asked', () => {
     areas();
     const map = newMap();
-    coverageOverlay((text) => text).add(map as never, anchors);
+    coverageOverlay((text) => text).add(map as never, anchors, fakeHost());
     expect(map.style.layers.map((layer) => layer.id).slice(0, 3)).toEqual([
       'yeti-coverage-mask',
       'yeti-coverage-halo',
@@ -87,7 +88,7 @@ describe('coverageOverlay', () => {
     areas();
     const Yetix = useYetixStore();
     const map = newMap();
-    coverageOverlay((text) => text).add(map as never, anchors);
+    coverageOverlay((text) => text).add(map as never, anchors, fakeHost());
     await flushPromises();
 
     Yetix.setShowAreas(true);
@@ -104,7 +105,7 @@ describe('coverageOverlay', () => {
     areas();
     const Yetix = useYetixStore();
     const map = newMap();
-    coverageOverlay((text) => text).add(map as never, anchors);
+    coverageOverlay((text) => text).add(map as never, anchors, fakeHost());
     await flushPromises();
     expect(Yetix.areaOk).toBe(true);
 
@@ -119,7 +120,7 @@ describe('coverageOverlay', () => {
   it('offers its button, disabled where the zoom is too high', () => {
     areas();
     const Yetix = useYetixStore();
-    coverageOverlay((text) => text).add(newMap() as never, anchors);
+    coverageOverlay((text) => text).add(newMap() as never, anchors, fakeHost());
     expect(Yetix.yetiLayersSelector[1]).toMatchObject({ title: 'Extent', disabled: { condition: false } });
     Yetix.setMapZoom(12);
     return nextTick().then(() => expect(Yetix.yetiLayersSelector[1].disabled?.condition).toBe(true));
@@ -130,7 +131,7 @@ describe('coverageOverlay', () => {
     const Yetix = useYetixStore();
     const map = newMap();
     const overlay = coverageOverlay((text) => text);
-    overlay.add(map as never, anchors);
+    overlay.add(map as never, anchors, fakeHost());
     await flushPromises();
     expect(Yetix.areaOk).toBe(true);
 

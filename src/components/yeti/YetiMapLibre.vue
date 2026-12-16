@@ -22,12 +22,13 @@
 
 <script setup lang="ts">
 import type { Map as MapLibreMap } from 'maplibre-gl';
-import { onBeforeUnmount, useTemplateRef } from 'vue';
+import { getCurrentInstance, onBeforeUnmount, useTemplateRef } from 'vue';
 import { useRoute } from 'vue-router';
 
 import C2cMap from '@/components/map/C2cMap.vue';
-import type { MapLoaded } from '@/components/map/map-extension';
+import type { MapLoaded, MapPointerHandler } from '@/components/map/map-extension';
 import YetiLayerSections from '@/components/yeti/maplibre/YetiLayerSections.vue';
+import { createPopup } from '@/components/yeti/maplibre/popup';
 import { yetiOverlays } from '@/components/yeti/maplibre/yeti-overlays';
 import { migrateStoredLayers, YETI_LAYER_PANEL_ID, YETI_SETTINGS_KEY } from '@/components/yeti/yeti-maplibre';
 import { useYetixStore } from '@/components/yeti/yetix';
@@ -56,11 +57,16 @@ const mapElement = useTemplateRef<InstanceType<typeof C2cMap>>('map');
 
 // the view of the last visit, unless the link says where to look (?bbox, which the map shows itself)
 const { $gettext } = useGlobalProperties();
+const appContext = getCurrentInstance()!.appContext;
 const overlays = yetiOverlays($gettext);
 onBeforeUnmount(() => overlays.forEach((overlay) => overlay.remove()));
 
 function onLoaded({ map, anchors }: MapLoaded) {
-  overlays.forEach((overlay) => overlay.add(map, anchors));
+  const host = {
+    addPointerHandler: (handler: MapPointerHandler) => mapElement.value!.addPointerHandler(handler),
+    popup: createPopup(map, appContext),
+  };
+  overlays.forEach((overlay) => overlay.add(map, anchors, host));
   if (!route.query.bbox) {
     const stored = preferences.get<{ center: number[]; zoom: number } | undefined>('yeti-map-position');
     map.jumpTo({

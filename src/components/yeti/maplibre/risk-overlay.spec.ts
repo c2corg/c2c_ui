@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { nextTick } from 'vue';
 
+import { fakeHost } from './overlay-test-utils';
 import { extentDonut, riskOverlay } from './risk-overlay';
 import { wpsAnswer } from './yeti-result.spec';
 
@@ -25,7 +26,7 @@ beforeEach(resetMocks);
 describe('riskOverlay', () => {
   it('adds its layers under the overlays anchor, hidden until a risk is computed', () => {
     const map = newMap();
-    riskOverlay((text) => text).add(map as never, anchors);
+    riskOverlay((text) => text).add(map as never, anchors, fakeHost());
     const ids = map.style.layers.map((layer) => layer.id);
     expect(ids.slice(0, 4)).toEqual(['yeti-risk', 'yeti-extent', 'yeti-extent-edge', 'filter-outline']);
     expect(map.style.layers[0]).toMatchObject({ paint: { 'raster-layer-blend': 'multiply' } });
@@ -33,13 +34,13 @@ describe('riskOverlay', () => {
   });
   it('shows the button of the risk, disabled until there is one', () => {
     const Yetix = useYetixStore();
-    riskOverlay((text) => text).add(newMap() as never, anchors);
+    riskOverlay((text) => text).add(newMap() as never, anchors, fakeHost());
     expect(Yetix.yetiLayersSelector[0]).toMatchObject({ title: 'Risk', checked: false, disabled: { condition: true } });
   });
   it('draws the image of the answer where it was computed, and its legend, when shown', async () => {
     const Yetix = useYetixStore();
     const map = newMap();
-    riskOverlay((text) => text).add(map as never, anchors);
+    riskOverlay((text) => text).add(map as never, anchors, fakeHost());
 
     Yetix.setYetiExtent([...fromLonLat([6.0, 44.9]), ...fromLonLat([6.4, 45.3])]);
     Yetix.setYetiData(wpsAnswer());
@@ -70,7 +71,7 @@ describe('riskOverlay', () => {
   it('hides the risk while the next one is computed', async () => {
     const Yetix = useYetixStore();
     const map = newMap();
-    riskOverlay((text) => text).add(map as never, anchors);
+    riskOverlay((text) => text).add(map as never, anchors, fakeHost());
     Yetix.setYetiData(wpsAnswer());
     await nextTick();
     Yetix.setYetiData(null);
@@ -80,7 +81,7 @@ describe('riskOverlay', () => {
   it('follows the opacity and the blend of its button', async () => {
     const Yetix = useYetixStore();
     const map = newMap();
-    riskOverlay((text) => text).add(map as never, anchors);
+    riskOverlay((text) => text).add(map as never, anchors, fakeHost());
     Object.assign(Yetix.yetiLayersSelector[0], { opacity: 0.5, blendModes: false });
     await nextTick();
     expect(map.paint['yeti-risk']).toMatchObject({ 'raster-opacity': 0.5, 'raster-layer-blend': 'normal' });
@@ -89,7 +90,7 @@ describe('riskOverlay', () => {
     const Yetix = useYetixStore();
     const map = newMap();
     const overlay = riskOverlay((text) => text);
-    overlay.add(map as never, anchors);
+    overlay.add(map as never, anchors, fakeHost());
     overlay.remove();
     expect(map.style.layers.map((layer) => layer.id)).toEqual(['filter-outline', 'documents', 'points']);
     expect(Object.keys(map.style.sources)).toEqual([]);

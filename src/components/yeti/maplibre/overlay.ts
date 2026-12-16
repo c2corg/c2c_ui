@@ -4,13 +4,21 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { effectScope, type EffectScope } from 'vue';
 
-import type { MapAnchors } from '@/components/map/map-extension';
+import type { OverlayPopup } from './popup';
+
+import type { MapAnchors, MapPointerHandler } from '@/components/map/map-extension';
 
 // the $gettext of the app, given by the component that builds the overlays
 export type Translate = (text: string, context?: string) => string;
 
+// What the page gives the overlays besides the map: the chain of the clicks and hovers of C2cMap, and a popup
+export interface OverlayHost {
+  addPointerHandler(handler: MapPointerHandler): () => void;
+  popup: OverlayPopup;
+}
+
 export interface YetiOverlay {
-  add(map: MapLibreMap, anchors: MapAnchors): void;
+  add(map: MapLibreMap, anchors: MapAnchors, host: OverlayHost): void;
   remove(): void;
 }
 
@@ -33,6 +41,10 @@ export function overlayScope() {
     // a cleanup, run first when the overlay goes: a handler removed, a request cancelled
     onRemove(cleanup: () => void) {
       cleanups.push(cleanup);
+    },
+    // a handler of the clicks and hovers of the map, removed with the overlay
+    addHandler(host: OverlayHost, handler: MapPointerHandler) {
+      cleanups.push(host.addPointerHandler(handler));
     },
     addSource(map: MapLibreMap, id: string, source: Parameters<MapLibreMap['addSource']>[1]) {
       map.addSource(id, source);

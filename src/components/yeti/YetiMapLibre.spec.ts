@@ -88,9 +88,11 @@ describe('YetiMapLibre', () => {
     const { wrapper } = await mountYeti();
     const panel = document.querySelector(`#${YETI_LAYER_PANEL_ID} .ol-control-layer-switcher`)!;
     expect(panel).not.toBeNull();
-    panel
-      .querySelectorAll<HTMLElement>('.layer-group')[1]
-      .children[1].dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    // the group under the header of the base layers (the sections of Yeti come before)
+    const baseHeader = [...panel.querySelectorAll('header')].find(
+      (header) => header.textContent?.trim() === 'Base layer'
+    )!;
+    baseHeader.nextElementSibling!.children[1].dispatchEvent(new MouseEvent('click', { bubbles: true }));
     await flushPromises();
     const stored = JSON.parse(window.localStorage.getItem('DocumentMap.preferences') ?? '{}');
     expect(stored['yeti-map-settings']).toEqual({ category: 'ortho' });

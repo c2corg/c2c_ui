@@ -9,6 +9,7 @@ type Bounds = [number, number, number, number];
 export const state = {
   maps: [] as FakeMap[],
   markers: [] as FakeMarker[],
+  popups: [] as FakePopup[],
   // false: the map cannot be created, as without WebGL 2
   webgl: true,
   // the view of the maps created, in longitude, latitude
@@ -20,6 +21,7 @@ export const state = {
 export function resetMocks() {
   state.maps.length = 0;
   state.markers.length = 0;
+  state.popups.length = 0;
   state.webgl = true;
   state.extent = [6.7, 45.8, 6.9, 46.0];
   state.zoom = 10;
@@ -308,6 +310,20 @@ export class FakeMap {
     const bearing = (Math.atan2(to.lng - from.lng, to.lat - from.lat) * 180) / Math.PI;
     return { center: [to.lng, to.lat], elevation: altitudeTo, zoom: 13, pitch: 60, bearing, altitudeFrom };
   }
+  // the states of the features of the sources (setFeatureState), by source then id
+  featureStates: Record<string, Record<string | number, Record<string, unknown>>> = {};
+  setFeatureState({ source, id }: { source: string; id: string | number }, change: Record<string, unknown>) {
+    const states = (this.featureStates[source] ??= {});
+    states[id] = { ...states[id], ...change };
+  }
+  removeFeatureState({ source, id }: { source: string; id?: string | number }) {
+    if (id === undefined) delete this.featureStates[source];
+    else delete this.featureStates[source]?.[id];
+  }
+  setFilter(id: string, filter: unknown) {
+    this.filters[id] = filter;
+  }
+  filters: Record<string, unknown> = {};
   resize() {}
   stop() {}
   remove() {
@@ -346,6 +362,45 @@ export class FakeMarker {
   }
 }
 
+// a popup of the map (the content of the owner of the map: its DOM element), as it is shown or not
+export class FakePopup {
+  options: Record<string, unknown>;
+  content?: Node;
+  lngLat?: [number, number];
+  open = false;
+  listeners = new Map<string, (() => void)[]>();
+
+  constructor(options: Record<string, unknown> = {}) {
+    this.options = options;
+    state.popups.push(this);
+  }
+  setDOMContent(content: Node) {
+    this.content = content;
+    return this;
+  }
+  setLngLat(lngLat: [number, number]) {
+    this.lngLat = lngLat;
+    return this;
+  }
+  addTo() {
+    this.open = true;
+    return this;
+  }
+  isOpen() {
+    return this.open;
+  }
+  on(type: string, listener: () => void) {
+    this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
+    return this;
+  }
+  remove() {
+    if (!this.open) return this;
+    this.open = false;
+    (this.listeners.get('close') ?? []).forEach((listener) => listener());
+    return this;
+  }
+}
+
 export class LngLat {
   constructor(
     public lng: number,
@@ -356,7 +411,7 @@ export class LngLat {
   }
 }
 
-export { FakeMap as Map, FakeMarker as Marker };
+export { FakeMap as Map, FakeMarker as Marker, FakePopup as Popup };
 export class ScaleControl {}
 export const setWorkerUrl = () => {};
 export const addProtocol = vi.fn();

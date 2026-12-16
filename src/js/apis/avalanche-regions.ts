@@ -39,6 +39,9 @@ function fetchRegions(lang: string): Promise<RegionFeature[]> {
   return promise;
 }
 
+/** The regions as GeoJSON features (WGS84), for the maps on MapLibre: `id`, `name`, `country`, `provider` as properties. */
+export const getRegionGeoJson = (lang = useLanguageStore().current): Promise<RegionFeature[]> => fetchRegions(lang);
+
 /**
  * The regions as OpenLayers features (EPSG:3857), for the map layer: `id`, `name`, `country`, `provider` kept as
  * properties.
