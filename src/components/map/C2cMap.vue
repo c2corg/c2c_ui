@@ -4969,10 +4969,11 @@ defineExpose({
 }
 
 .overlay-group {
-  /* as many chips per row as fit, none wider than they need: two in the narrow panel, more in the wide one (the drawer
-     over the width of a small window) */
+  /* as many chips per row as fit, sharing the width: two in the narrow panel, one when it is narrower than two chips,
+     three or more in the wide one (the drawer over the width of a small window). The columns are counted from their
+     smallest width: with a largest width in the range, auto-fill counts those and leaves a single column */
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 200px));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr));
   gap: 8px;
   /* room for the check badges */
   padding: 4px 4px 0 0;
