@@ -901,6 +901,19 @@ const linkArchive = z.object({
 
 export type LinkArchive = z.input<typeof linkArchive>;
 
+// the video of a link to YouTube, Vimeo or Dailymotion, as its site says (the video checker of the API)
+const linkVideo = z.object({
+  provider: z.string(),
+  video_id: z.string(),
+  // ok (it plays), gone (removed), restricted (private, or not playable on other sites), unchecked
+  status: z.string(),
+  title: z.nullish(z.string()),
+  author_name: z.nullish(z.string()),
+  checked_at: z.nullish(z.string()),
+});
+
+export type LinkVideo = z.input<typeof linkVideo>;
+
 const externalLink = z.object({
   url: z.string(),
   host: z.string(),
@@ -935,6 +948,8 @@ const externalLink = z.object({
   new: z.nullish(z.boolean()),
   // its archived copy (null: never looked up; optional: older API)
   archive: z.nullish(linkArchive),
+  // null: not a video (optional: older API)
+  video: z.nullish(linkVideo),
   documents_count: z.number(),
   documents: z.array(externalLinkDocument),
 });
@@ -950,6 +965,8 @@ export const externalLinksPage = z.object({
   new_links: z.nullish(z.number()),
   // the links whose texts link their archived copy (optional: older API)
   archived_links: z.nullish(z.number()),
+  // the links of videos removed or not playable (optional: older API)
+  videos_not_playable: z.nullish(z.number()),
   links: z.array(externalLink),
 });
 

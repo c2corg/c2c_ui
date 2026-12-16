@@ -1279,6 +1279,7 @@ describe('ExternalLinks', () => {
       hand: false,
       newLinks: false,
       archived: false,
+      videos: false,
     });
     expect((wrapper.find('input.link-search').element as HTMLInputElement).value).toBe('http://dead.example/a');
   });
@@ -1376,6 +1377,7 @@ describe('ExternalLinks', () => {
       hand: false,
       newLinks: false,
       archived: false,
+      videos: false,
     });
     const hosts = wrapper.findAll('.external-host');
     expect(hosts.map((host) => host.find('h3').text())).toEqual([
@@ -1441,6 +1443,7 @@ describe('ExternalLinks', () => {
       hand: false,
       newLinks: false,
       archived: false,
+      videos: false,
     });
     await flushPromises();
     await wrapper.find('.host-name').trigger('click');
@@ -1650,6 +1653,49 @@ describe('ExternalLinks', () => {
     expect(api.reviewExternalLink).toHaveBeenCalledWith('http://gallica.example/1', 'gone');
     // it leaves the links to check by hand
     expect(api.getExternalLinks).toHaveBeenCalledTimes(3);
+  });
+
+  it('lists the links of the videos, what their site says of each', async () => {
+    const video = (url: string, status: string, extra: Partial<ExternalLink['video']> = {}) =>
+      externalLink(url, {
+        status: 'ok',
+        error: null,
+        http_status: 200,
+        failures: 0,
+        video: { provider: 'youtube', video_id: url.slice(-11), status, checked_at: null, ...extra },
+      });
+    api.getExternalLinks.mockReturnValue(
+      answer({
+        total: 3,
+        counts: COUNTS,
+        videos_not_playable: 1,
+        links: [
+          video('https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'gone'),
+          video('https://www.youtube.com/watch?v=aqz-KE-bpKQ', 'ok', {
+            title: 'Big Buck Bunny',
+            author_name: 'Blender',
+          }),
+          video('https://www.youtube.com/watch?v=aaaaaaaaaaa', 'unchecked'),
+        ],
+      })
+    );
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    expect(wrapper.find('.view-videos').text().replace(/\s+/g, ' ')).toBe('Videos 1');
+
+    await wrapper.find('.view-videos').trigger('click');
+    expect(api.getExternalLinks.mock.lastCall![2].videos).toBe(true);
+    await flushPromises();
+    expect(wrapper.findAll('.status-filter')).toHaveLength(0);
+    const items = wrapper.findAll('.external-link-item');
+    expect(items.map((item) => item.find('.video-tag').text())).toEqual([
+      'video removed',
+      'video plays',
+      'video not checked yet',
+    ]);
+    expect(items[0]!.find('.video-tag').classes()).toContain('is-danger');
+    expect(items[1]!.find('.video-credit').text().replace(/\s+/g, ' ')).toBe('Big Buck Bunny · Blender');
+    expect(items[0]!.find('.video-credit').exists()).toBe(false);
   });
 
   it('says a trusted site that cannot be checked is taken as genuine', async () => {
@@ -2062,6 +2108,7 @@ describe('ExternalLinks', () => {
       ['false', '-1'],
       ['false', '-1'],
       ['false', '-1'],
+      ['false', '-1'],
     ]);
     expect(wrapper.find('[role="tabpanel"]').attributes('aria-labelledby')).toBe('external-links-tab-review');
 
@@ -2072,11 +2119,11 @@ describe('ExternalLinks', () => {
     await wrapper.find('[role="tablist"]').trigger('keydown', { key: 'ArrowLeft' });
     await wrapper.find('[role="tablist"]').trigger('keydown', { key: 'ArrowLeft' });
     await flushPromises();
-    // from the first, the last: the archived links
-    expect(api.getExternalLinks.mock.lastCall![2].archived).toBe(true);
+    // from the first, the last: the links of the videos
+    expect(api.getExternalLinks.mock.lastCall![2].videos).toBe(true);
     await wrapper.find('[role="tablist"]').trigger('keydown', { key: 'ArrowLeft' });
     await flushPromises();
-    expect(api.getExternalLinks.mock.lastCall![2].hand).toBe(true);
+    expect(api.getExternalLinks.mock.lastCall![2].archived).toBe(true);
     await wrapper.find('[role="tablist"]').trigger('keydown', { key: 'Home' });
     await flushPromises();
     expect(wrapper.find('[role="tabpanel"]').attributes('aria-labelledby')).toBe('external-links-tab-review');

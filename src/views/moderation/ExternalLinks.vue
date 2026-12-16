@@ -87,6 +87,9 @@
               handChecks
             }}</span>
             <span v-if="tab === 'archived'" class="tag is-rounded ml-1">{{ archivedLinks }}</span>
+            <span v-if="tab === 'videos'" class="tag is-rounded ml-1" :class="{ 'is-danger': videosNotPlayable }">{{
+              videosNotPlayable
+            }}</span>
           </a>
         </li>
       </ul>
@@ -224,6 +227,10 @@
                 >
                   {{ reviewLabel(link.review) }}
                 </span>
+                <!-- a video: what its site says of it (the video checker), in every list -->
+                <span v-if="link.video" class="tag mr-2 video-tag" :class="videoTagClass(link.video)">{{
+                  videoLabel(link.video)
+                }}</span>
                 <!-- added lately by a contributor, not reviewed: in every list -->
                 <span v-if="link.new" class="tag is-primary is-light mr-2 new-tag">{{ $gettext('New') }}</span>
                 <!-- reviewed, but still to do: the address in the texts to update -->
@@ -232,6 +239,12 @@
                   class="tag is-info is-light new-address-tag"
                   >{{ $gettext('New address to use') }}</span
                 >
+              </p>
+              <p
+                v-if="link.video?.status === 'ok' && link.video.title"
+                class="is-size-7 has-text-grey mt-1 video-credit"
+              >
+                {{ link.video.title }}<template v-if="link.video.author_name"> · {{ link.video.author_name }}</template>
               </p>
               <p v-if="link.reviewed_at" class="is-size-7 has-text-grey mt-1 reviewed-by">
                 {{
@@ -502,6 +515,7 @@ import { apiErrors } from '@/js/apis/c2c/api-errors';
 import {
   EXTERNAL_LINK_FILTERS,
   type ExternalLink,
+  type LinkVideo,
   type ExternalLinkFilter,
   type ExternalLinkReview,
   type LinkArchive as Archive,
@@ -556,8 +570,8 @@ const { letterToDocumentType } = constants;
 const titleOf = (doc: ListedDocument) => documentTitle($documentUtils, doc);
 
 // the lists: waiting for a decision (or still to do), settled, added lately, to check by hand, replaced by their
-// archived copy
-const VIEWS = ['review', 'reviewed', 'new', 'hand', 'archived'] as const;
+// archived copy, of the video sites
+const VIEWS = ['review', 'reviewed', 'new', 'hand', 'archived', 'videos'] as const;
 type View = (typeof VIEWS)[number];
 
 // opened from a link marked on a document page (link-marks.ts)
@@ -580,6 +594,8 @@ const hand = computed(() => view.value === 'hand');
 const newOnly = computed(() => view.value === 'new');
 // the links whose texts link their archived copy
 const archivedOnly = computed(() => view.value === 'archived');
+// the links of the video sites, the removed or not playable videos first
+const videosOnly = computed(() => view.value === 'videos');
 // the lists filtered by status
 const byStatus = computed(() => view.value === 'review' || view.value === 'reviewed');
 
@@ -592,6 +608,7 @@ const q = ref(routeAsked.url);
 const handChecks = ref(0);
 const newLinks = ref(0);
 const archivedLinks = ref(0);
+const videosNotPlayable = ref(0);
 
 const links = ref<ExternalLink[]>([]);
 const total = ref(0);
@@ -642,6 +659,8 @@ function viewLabel(tab: View): string {
       return $gettext('New links');
     case 'archived':
       return $gettext('Archived');
+    case 'videos':
+      return $gettext('Videos');
     default:
       return $gettext('To check by hand');
   }
@@ -664,6 +683,10 @@ function viewHelp(tab: View): string {
     case 'archived':
       return $gettext(
         'The links replaced in the texts by the copy of their page the Wayback Machine kept, the last decided first. Another copy can be chosen, or the decision undone: the texts link the address again.'
+      );
+    case 'videos':
+      return $gettext(
+        'The links to YouTube, Vimeo and Dailymotion, whatever their status, the videos their site says removed or not playable on other sites first. These sites show a page even for a removed video: the video checker asks them about each video.'
       );
     default:
       return $gettext(
@@ -813,6 +836,33 @@ function reviewLabel(review: string): string {
 const titleChanged = (link: ExternalLink) =>
   !!link.first_title && !!link.last_title && link.first_title !== link.last_title;
 
+/** What the site of a video says of it, in short */
+function videoLabel(video: LinkVideo): string {
+  switch (video.status) {
+    case 'gone':
+      return $gettext('video removed');
+    case 'restricted':
+      return $gettext('video not playable here');
+    case 'ok':
+      return $gettext('video plays');
+    default:
+      return $gettext('video not checked yet');
+  }
+}
+
+function videoTagClass(video: LinkVideo): string {
+  switch (video.status) {
+    case 'gone':
+      return 'is-danger';
+    case 'restricted':
+      return 'is-warning';
+    case 'ok':
+      return 'is-success is-light';
+    default:
+      return 'is-light';
+  }
+}
+
 /** The title of reference: the one of the first check, or of the review saying the link genuine */
 function referenceTitleLabel(link: ExternalLink): string {
   if (link.review === 'genuine' && link.reviewed_at) {
@@ -830,6 +880,7 @@ function filters() {
     hand: hand.value,
     newLinks: newOnly.value,
     archived: archivedOnly.value,
+    videos: videosOnly.value,
   };
 }
 
@@ -851,12 +902,14 @@ function setCounts(data: {
   hand_checks?: number | null;
   new_links?: number | null;
   archived_links?: number | null;
+  videos_not_playable?: number | null;
 }) {
   total.value = data.total;
   counts.value = data.counts;
   handChecks.value = data.hand_checks ?? 0;
   newLinks.value = data.new_links ?? 0;
   archivedLinks.value = data.archived_links ?? 0;
+  videosNotPlayable.value = data.videos_not_playable ?? 0;
 }
 
 /** The counts again, after a change made here: the list stays as it is (no jump to the top) */
@@ -883,6 +936,9 @@ function stillListed(link: ExternalLink): boolean {
   }
   if (hand.value) {
     return !!link.hand_check_due;
+  }
+  if (videosOnly.value) {
+    return !!link.video;
   }
   const listed: ExternalLinkFilter = link.review === 'gone' ? 'gone' : link.status;
   if (!statuses.value.includes(listed)) {
