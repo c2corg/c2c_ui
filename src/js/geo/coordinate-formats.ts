@@ -56,14 +56,14 @@ export function parseAngle(text: string, axis: Axis): number | null {
   let cleaned = text.trim().replace(/,/g, '.');
   const minus = cleaned.startsWith('-');
   if (minus) cleaned = cleaned.slice(1);
-  const letters = cleaned.match(/[A-Z]/gi) ?? [];
-  if (letters.length > 1) return null;
-  const hemisphere = letters[0]?.toUpperCase();
+  // the hemisphere before or after the whole angle, not between its parts (4N5); a letter elsewhere is not read below
+  const [, before, rest, after] = cleaned.match(/^([A-Z]?)\s*(.*?)\s*([A-Z]?)$/i)!;
+  if (before && after) return null;
+  const hemisphere = (before || after).toUpperCase();
   const [positive, negative] = HEMISPHERES[axis];
   if (hemisphere && hemisphere !== positive && hemisphere !== negative) return null;
   // degrees, minutes, seconds: a unit puts a number in its place (45°30" has no minutes), else the next place
   const parts = [0, 0, 0];
-  const rest = cleaned.replace(/[A-Z]/gi, ' ').trim();
   const token = /\s*(\d+(?:\.\d+)?|\.\d+)\s*(''|[°º'′"″])?\s*/y;
   let place = -1;
   let decimals = false;

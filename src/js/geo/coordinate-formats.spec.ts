@@ -55,6 +55,8 @@ describe('angles', () => {
     ['N', 'lat'],
     [`45"10'N`, 'lat'], // seconds before minutes
     ['45 -10 N', 'lat'],
+    ['4N5', 'lat'], // the hemisphere between the parts
+    [`N 45°10' S`, 'lat'],
     ['45 10 58 12 N', 'lat'],
     [`45°10'58"N 6°E`, 'lat'],
   ] as const)('refuses %s as a %s', (text, axis) => {
