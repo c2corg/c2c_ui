@@ -234,6 +234,54 @@ describe('bulletinsOverlay', () => {
       vi.useRealTimers();
     }
   });
+  it('takes the colour and the diamond of a rating away when its bulletin ends, and asks for the next ones', async () => {
+    const end = Date.now() + 60 * 60 * 1000;
+    vi.mocked(avalancheBulletins.getLatestRatings).mockResolvedValueOnce([
+      rating('FR-03', 3, { validEnd: new Date(end).toISOString() }),
+    ]);
+    const map = newMap();
+    const Yetix = useYetixStore();
+    const overlay = bulletinsOverlay((text) => text);
+    overlay.add(map as never, anchors, fakeHost());
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    try {
+      Yetix.setShowAvalancheBulletins(true);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(map.filters['yeti-bulletins-rated']).toEqual(['in', ['get', 'id'], ['literal', ['FR-03']]]);
+      const diamonds = () => (map.data['yeti-bulletins-diamonds'] as GeoJSON.FeatureCollection).features;
+      expect(diamonds()).toHaveLength(1);
+      expect(avalancheBulletins.getLatestRatings).toHaveBeenCalledTimes(1);
+
+      // the new request fails: the ended rating is gone all the same
+      vi.mocked(avalancheBulletins.getLatestRatings).mockRejectedValueOnce(new Error('offline'));
+      await vi.advanceTimersByTimeAsync(60 * 60 * 1000 + 10);
+      expect(map.filters['yeti-bulletins-rated']).toEqual(['in', ['get', 'id'], ['literal', []]]);
+      expect(diamonds()).toEqual([]);
+      expect(avalancheBulletins.getLatestRatings).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+      overlay.remove();
+    }
+  });
+  it('stops waiting for the end of a rating when it is removed', async () => {
+    const end = Date.now() + 60 * 60 * 1000;
+    vi.mocked(avalancheBulletins.getLatestRatings).mockResolvedValue([
+      rating('FR-03', 3, { validEnd: new Date(end).toISOString() }),
+    ]);
+    const Yetix = useYetixStore();
+    const overlay = bulletinsOverlay((text) => text);
+    overlay.add(newMap() as never, anchors, fakeHost());
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    try {
+      Yetix.setShowAvalancheBulletins(true);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(vi.getTimerCount()).toBe(1);
+      overlay.remove();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it('shows a region with no rating as one of the others, and asks again when the endpoint had nothing', async () => {
     vi.mocked(getRegionGeoJson).mockResolvedValueOnce([]);
     const map = newMap();

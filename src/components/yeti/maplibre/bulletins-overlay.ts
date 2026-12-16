@@ -213,6 +213,23 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
         let ratingsLoadedAt = 0;
         let ratingsExpireAt = Infinity;
         let ratingsLoading = false;
+        // the first rating to end: the styles drawn from the ids of the ratings must not keep a danger past its bulletin
+        let expiryTimer: ReturnType<typeof setTimeout> | undefined;
+        base.onRemove(() => clearTimeout(expiryTimer));
+        function scheduleExpiry() {
+          clearTimeout(expiryTimer);
+          expiryTimer = undefined;
+          if (!Number.isFinite(ratingsExpireAt)) return;
+          // a delay over 2^31 ms would fire at once
+          const delay = Math.min(Math.max(ratingsExpireAt - Date.now(), 0) + 1, 2 ** 31 - 1);
+          expiryTimer = setTimeout(() => {
+            expiryTimer = undefined;
+            if (removed) return;
+            // the colours and diamonds of the ended ratings go, whatever becomes of the request for the next ones
+            refreshStyles();
+            if (Yetix.showAvalancheBulletins) void loadRatings();
+          }, delay);
+        }
         // true once the ratings are fetched again (the popup of a region then reads them anew)
         function loadRatings(): Promise<boolean> {
           const now = Date.now();
@@ -233,6 +250,7 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
                 ...rows.filter((row) => isCurrent(row)).map((row) => Date.parse(row.validEnd ?? '') || Infinity)
               );
               refreshStyles();
+              scheduleExpiry();
               return true;
             })
             .catch(() => false)
