@@ -218,6 +218,12 @@ export class FakeMap {
     // as close as it can for a point
     return { center: [(west + east) / 2, (south + north) / 2], zoom: west === east ? 22 : 12 };
   }
+  // the moves by pixels (panBy)
+  pans: { by: [number, number]; options?: Record<string, unknown> }[] = [];
+  panBy(by: [number, number], options?: Record<string, unknown>) {
+    this.pans.push({ by, options });
+    return this;
+  }
   jumpTo(camera: Record<string, unknown>) {
     this.cameras.push(camera);
     if (typeof camera.pitch === 'number') this.pitch = camera.pitch;

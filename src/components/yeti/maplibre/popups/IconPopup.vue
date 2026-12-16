@@ -8,9 +8,10 @@
 
 <script setup lang="ts">
 defineProps({
+  // the header: teal, as those of the stations, unless the card has a colour of its own
   color: {
     type: String,
-    required: true,
+    default: 'hsl(185, 45%, 40%)',
   },
 });
 </script>

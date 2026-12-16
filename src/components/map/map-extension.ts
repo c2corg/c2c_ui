@@ -2,6 +2,8 @@
 // handlers of the clicks and hovers, in an order (a lower priority first)
 import type { Map as MapLibreMap, MapGeoJSONFeature, MapMouseEvent } from 'maplibre-gl';
 
+import type { OverlayPopup } from '@/components/yeti/maplibre/popup';
+
 // The places of the layer stack where an owner adds its layers (`map.addLayer(layer, anchors.lines)`), from the bottom:
 // over the slopes and the protection areas; under the lines of the documents; under their markers; over everything
 export const MAP_ANCHORS = ['overlays', 'lines', 'points', 'top'] as const;
@@ -14,6 +16,9 @@ export type MapAnchors = Record<MapAnchor, string | undefined>;
 export interface MapLoaded {
   map: MapLibreMap;
   anchors: MapAnchors;
+  // the popup of the map: one card at a time, for its overlays, the sensitive areas and its owner's. It moves the map to show
+  // the card whole
+  popup: OverlayPopup;
 }
 
 // The built-in priorities: the editor has the clicks first, then the 3D view, then the documents. An owner picks a number

@@ -2385,6 +2385,48 @@ describe('C2cMap', () => {
     });
   });
 
+  describe('the card of a sensitive area', () => {
+    const click = (map: FakeMap) =>
+      map.fire('click', { point: { x: 10, y: 10 }, lngLat: { lng: 6.8, lat: 45.9 }, originalEvent: {} });
+    const area = {
+      layer: { id: 'protection-fill' },
+      geometry: { type: 'Polygon' },
+      properties: {
+        biodivData: JSON.stringify({
+          title: 'Réserve des Bauges',
+          kind: 'nature-reserve',
+          period: Array.from({ length: 12 }, (_, month) => month < 3),
+          description: 'Texte',
+          contact: 'Contact <b>OFB</b>',
+          infoUrl: 'https://biodiv-sports.fr/area/1',
+        }),
+      },
+    };
+
+    it('opens in the popup of the map at the click, with its header, and goes with a click elsewhere', async () => {
+      vi.mocked(biodivSportsService.fetchData).mockResolvedValue({ data: { results: [] } } as never);
+      const { wrapper, map } = await mountMap({ protectionAreasByDefault: true });
+      map.rendered = [area];
+      click(map);
+      await flushPromises();
+      const popup = state.popups[0];
+      expect(popup.isOpen()).toBe(true);
+      expect(popup.lngLat).toMatchObject({ lng: 6.8, lat: 45.9 });
+      const card = (popup.content as HTMLElement).textContent!;
+      expect(card).toContain('Sensitive area');
+      expect(card).toContain('Réserve des Bauges');
+      expect(card).toContain('Contact OFB');
+      expect(card).toContain('Learn more');
+
+      // a click where there is no area closes it
+      map.rendered = [];
+      click(map);
+      await flushPromises();
+      expect(popup.isOpen()).toBe(false);
+      wrapper.unmount();
+    });
+  });
+
   describe('national layers far from the view', () => {
     const buttons = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper'], group = 0) =>
       wrapper.findAll('.ol-control-layer-switcher .layer-group')[group].findAll(':scope > .layer-button');

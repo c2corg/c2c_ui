@@ -31,14 +31,13 @@
 
 <script setup lang="ts">
 import type { Map as MapLibreMap } from 'maplibre-gl';
-import { computed, getCurrentInstance, onBeforeUnmount, ref, shallowRef, toRaw, useTemplateRef, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, shallowRef, toRaw, useTemplateRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import C2cMap, { type MapEdit } from '@/components/map/C2cMap.vue';
 import type { MapLoaded, MapPointerHandler } from '@/components/map/map-extension';
 import YetiMapLegend from '@/components/yeti/YetiMapLegend.vue';
 import YetiLayerSections from '@/components/yeti/maplibre/YetiLayerSections.vue';
-import { createPopup } from '@/components/yeti/maplibre/popup';
 import { fetchRouteDocument, frameRouteDocument } from '@/components/yeti/maplibre/route-document';
 import { editGeometryToRoute, routeToEditGeometry } from '@/components/yeti/maplibre/route-edit';
 import { yetiOverlays } from '@/components/yeti/maplibre/yeti-overlays';
@@ -75,7 +74,6 @@ const mapElement = useTemplateRef<InstanceType<typeof C2cMap>>('map');
 
 // the view of the last visit, unless the link says where to look (?bbox, which the map shows itself)
 const { $documentUtils, $gettext, $language } = useGlobalProperties();
-const appContext = getCurrentInstance()!.appContext;
 const overlays = yetiOverlays($gettext);
 onBeforeUnmount(() => overlays.forEach((overlay) => overlay.remove()));
 
@@ -170,10 +168,10 @@ watch(
 const creditsByOwner = ref<Record<string, string[]>>({});
 const credits = computed(() => Object.values(creditsByOwner.value).flat());
 
-function onLoaded({ map, anchors }: MapLoaded) {
+function onLoaded({ map, anchors, popup }: MapLoaded) {
   const host = {
     addPointerHandler: (handler: MapPointerHandler) => mapElement.value!.addPointerHandler(handler),
-    popup: createPopup(map, appContext),
+    popup,
     setAttributions(owner: string, list: string[]) {
       const others = Object.entries(creditsByOwner.value).filter(([name]) => name !== owner);
       creditsByOwner.value = Object.fromEntries(list.length ? [...others, [owner, list]] : others);

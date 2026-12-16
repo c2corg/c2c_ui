@@ -525,14 +525,6 @@
       @close="closeSheet"
       @open="closeSheet"
     />
-
-    <biodiv-information v-if="protectionAreasVisible" ref="biodivWindow" :data="biodivData" />
-
-    <swiss-protection-area-information
-      v-if="protectionAreasVisible"
-      ref="swissWindow"
-      :data="swissProtectionAreaData"
-    />
   </div>
 </template>
 
@@ -556,6 +548,7 @@ import {
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
+  type Component,
   computed,
   defineAsyncComponent,
   nextTick,
@@ -683,7 +676,7 @@ import {
   type WaypointsOverlayScope,
 } from './waypoints-overlay';
 
-import { createPopup } from '@/components/yeti/maplibre/popup';
+import { createPopup, type OverlayPopup } from '@/components/yeti/maplibre/popup';
 import biodivSportsService from '@/js/apis/biodivsports-service';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
@@ -778,6 +771,8 @@ type BiodivResult = {
   description: string;
   info_url: string;
   kml_url: string;
+  // who to ask about the area: a fragment of HTML
+  contact?: string;
   period: boolean[];
   geometry: Geometry;
   // the ids of the practices concerned (3: Aerial), the height of the area above the ground for flying, in metres,
@@ -1019,8 +1014,6 @@ const trackTooltipEl = useTemplateRef<HTMLElement>('trackTooltip');
 const rootElementEl = useTemplateRef<HTMLElement>('rootElement');
 const mapElementEl = useTemplateRef<HTMLElement>('mapElement');
 const recenterOnPropositionsInputEl = useTemplateRef<HTMLInputElement>('recenterOnPropositionsInput');
-const biodivWindowEl = useTemplateRef<{ show(): void }>('biodivWindow');
-const swissWindowEl = useTemplateRef<{ show(): void }>('swissWindow');
 
 // the buttons are bigger on touch screens
 const isTouchDevice = 'ontouchstart' in window;
@@ -1226,8 +1219,6 @@ const callCard = computed(
 );
 const recenterPropositions = ref<{ data?: { features: PhotonFeature[] } | null } | null>(null);
 const showRecenterOnPropositions = ref(false);
-const biodivData = ref<Record<string, unknown>>({});
-const swissProtectionAreaData = ref<Record<string, unknown>>({ properties: {} });
 const editMapLink = ref<string | null>(null);
 // the extent of the view, in longitude, latitude: what the attributions are about
 const viewExtent = shallowRef<Extent | null>(null);
@@ -2364,9 +2355,20 @@ function onClick3d(event: MapMouseEvent) {
   return false;
 }
 
+// The card of a sensitive area is in the popup of the map (the one of the overlays: one card at a time), closed by a click
+// elsewhere. The clicks are counted: an answer of the Swiss federal map that comes after another click is not wanted
+const PROTECTION_CARD = Symbol('protection-areas');
+let protectionClicks = 0;
+let mapPopup: OverlayPopup | undefined;
+function openProtectionCard(event: MapMouseEvent, component: Component, props: Record<string, unknown>) {
+  mapPopup?.open(event.lngLat, component, props, PROTECTION_CARD);
+}
+
 function onDocumentsClick(event: MapMouseEvent) {
   // in 3D, the documents have their markers: nothing of the 2D layers is under the pointer
   if (is3d.value) return;
+  const click = ++protectionClicks;
+  mapPopup?.close(PROTECTION_CARD);
   // a lookup of the most recent documents, still running, is for an older click
   recentRequest?.abort();
   closeSheet();
@@ -2407,8 +2409,7 @@ function onDocumentsClick(event: MapMouseEvent) {
       else openSheet(document as C2cDocument, (hit?.properties?.key as string | undefined) ?? null, touch);
     }
   } else if (hit?.layer.id === 'protection-fill') {
-    biodivData.value = JSON.parse(hit.properties.biodivData as string);
-    biodivWindowEl.value!.show();
+    openProtectionCard(event, BiodivInformation, { data: JSON.parse(hit.properties.biodivData as string) });
   } else if (!hit) {
     // a click on the density of an overlay: the most recent documents there
     // (the identification of the protection areas goes on: they may be at the same place)
@@ -2428,10 +2429,13 @@ function onDocumentsClick(event: MapMouseEvent) {
       .then(({ data }) => {
         if (data.results?.length) {
           // if there are several results, then there must be an area and an allowed path. select area
-          swissProtectionAreaData.value =
-            data.results.find((result: { geometry: { type: string } }) => result.geometry.type === 'MultiPolygon') ??
-            data.results[0];
-          swissWindowEl.value!.show();
+          // (a click since then asked for another card)
+          if (click !== protectionClicks) return;
+          openProtectionCard(event, SwissProtectionAreaInformation, {
+            data:
+              data.results.find((result: { geometry: { type: string } }) => result.geometry.type === 'MultiPolygon') ??
+              data.results[0],
+          });
         }
       });
   }
@@ -2455,10 +2459,12 @@ const defaultOverlayInstances = defaultOverlays($gettext);
 onBeforeUnmount(() => defaultOverlayInstances.forEach((overlay) => overlay.remove()));
 
 function notifyLoaded(created: MapLibreMap) {
-  const loaded = { map: created, anchors: anchors() };
+  const popup = createPopup(created, appContext);
+  mapPopup = popup;
+  const loaded: MapLoaded = { map: created, anchors: anchors(), popup };
   const host = {
     addPointerHandler: (handler: MapPointerHandler) => handlers.add(handler),
-    popup: createPopup(created, appContext),
+    popup: mapPopup,
     setAttributions: () => {},
   };
   defaultOverlayInstances.forEach((overlay) => overlay.add(loaded.map, loaded.anchors, host));
@@ -3399,6 +3405,7 @@ function loadProtectionAreas() {
               description: result.description,
               infoUrl: result.info_url,
               kmlUrl: result.kml_url,
+              contact: result.contact,
               period: result.period,
               practices: result.practices ?? [],
               elevation: result.elevation ?? null,
