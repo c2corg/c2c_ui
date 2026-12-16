@@ -208,20 +208,76 @@ export function addPlayButtons(container: Element, labels: PlayLabels): void {
 
     let opened: HTMLDivElement | null = null;
     button.addEventListener('click', () => {
+      // the thumbnail of the video, if any (addThumbnails), is hidden while it plays in its place
+      const block = blockOf(link, container);
       if (opened) {
         opened.remove();
         opened = null;
         showPlay();
         button.setAttribute('aria-expanded', 'false');
+        block.classList.remove('video-playing');
         return;
       }
       opened = player(ref, labels.player(link.textContent?.trim() ?? ''));
-      blockOf(link, container).after(opened);
+      block.after(opened);
+      block.classList.add('video-playing');
       button.textContent = `■ ${labels.close}`;
       button.setAttribute('aria-expanded', 'true');
     });
     link.after(' ', button);
     playButtons.set(link, button);
+  }
+}
+
+export interface ThumbnailOptions {
+  /** The address of the thumbnail of a video, `provider:id`, through the API (GET /videos/thumbnail) */
+  url: (key: string) => string;
+  /** The name of the thumbnail button (for screen readers), from the text of the link */
+  label: (title: string) => string;
+}
+
+/**
+ * Adds the thumbnail of its video under a `[video]` alone on its line (c2c:form="embed", after addPlayButtons): a click
+ * plays the video in its place. For the personal documents only (outings...): their author chose to show the video,
+ * where a collaborative document only links to it (the licence of the site is not the one of the video).
+ *
+ * The image comes through the API, as the site serves it: the browser asks nothing of the site of the video. A video
+ * without one (removed, private, not checked yet) keeps its link alone.
+ */
+export function addThumbnails(container: Element, options: ThumbnailOptions): void {
+  for (const link of container.querySelectorAll<HTMLAnchorElement>('a[c2c\\:role=video][c2c\\:form=embed]')) {
+    const ref = readVideoLink(link);
+    const block = link.parentElement;
+    const button = playButtons.get(link);
+    if (
+      !ref ||
+      !block ||
+      block.tagName !== 'P' ||
+      block === container ||
+      !button ||
+      block.querySelector('.video-thumbnail') ||
+      textAround(link, block) !== ''
+    ) {
+      continue;
+    }
+    const thumbnail = document.createElement('button');
+    thumbnail.type = 'button';
+    thumbnail.className = 'video-thumbnail no-print';
+    thumbnail.setAttribute('aria-label', options.label(link.textContent?.trim() ?? ''));
+    const image = document.createElement('img');
+    image.alt = '';
+    image.loading = 'lazy';
+    image.decoding = 'async';
+    // no thumbnail (404): the link alone
+    image.addEventListener('error', () => thumbnail.remove(), { once: true });
+    image.src = options.url(videoKey(ref));
+    const mark = document.createElement('span');
+    mark.className = 'video-thumbnail-play';
+    mark.setAttribute('aria-hidden', 'true');
+    mark.textContent = '▶';
+    thumbnail.append(image, mark);
+    thumbnail.addEventListener('click', () => button.click());
+    block.append(thumbnail);
   }
 }
 
@@ -326,6 +382,7 @@ export function applyCredits(container: Element, credits: VideoCredit[], labels:
         button.click();
       }
       button?.remove();
+      link.parentElement?.querySelector('.video-thumbnail')?.remove();
       credited.textContent = ` (${credit.status === 'gone' ? labels.gone : labels.restricted})`;
       link.after(credited);
       continue;

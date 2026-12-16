@@ -22,7 +22,7 @@ import {
 } from '@/js/image-urls';
 import { injectLinkMarks, linkMarkRoute, markLinks } from '@/js/link-marks';
 import { loadSanitizer } from '@/js/sanitizer';
-import { addPlayButtons, applyCredits, videoKeys } from '@/js/video-links';
+import { addPlayButtons, addThumbnails, applyCredits, videoKeys } from '@/js/video-links';
 import type { ViewerImage } from '@/js/vue-plugins/image-viewer';
 
 // copied from vue router : https://github.com/vuejs/vue-router/blob/dev/src/components/link.js
@@ -74,6 +74,11 @@ const props = defineProps({
   content: {
     type: String,
     required: true,
+  },
+  // the text of a personal document (outing, profile...): its [video] alone on a line show their thumbnail
+  personal: {
+    type: Boolean,
+    default: false,
   },
 });
 
@@ -151,6 +156,12 @@ async function compute() {
     close: $gettext('close', 'video'),
     player: (title) => $gettext('Video player: %{title}', { title }),
   });
+  if (props.personal) {
+    addThumbnails(container, {
+      url: (key) => c2c.videoThumbnailUrl(key),
+      label: (title) => $gettext('Play the video: %{title}', { title }),
+    });
+  }
   loadVideoCredits(container, asked);
 
   // the copies of pages gone (Wayback Machine): readers know they will see an old page
@@ -548,12 +559,57 @@ div[c2c\:role='danger'] {
   }
 }
 
-/* the player, added under the paragraph of the link on a click */
 /* the author and the site of a video, after its play button */
 .video-credit {
   color: var(--c2c-grey);
 }
 
+/* the thumbnail of a [video] alone on its line, in a personal document: under its link, the player in its place */
+.video-thumbnail {
+  position: relative;
+  display: block;
+  width: 560px;
+  max-width: 100%;
+  margin: 0.5em auto 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--c2c-grey-lighter);
+  aspect-ratio: 16 / 9;
+  cursor: pointer;
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    /* the 4:3 thumbnails of YouTube have black bands */
+    object-fit: cover;
+  }
+
+  .video-thumbnail-play {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    padding: 0.2em 0.8em;
+    border-radius: 6px;
+    background: rgb(0 0 0 / 70%);
+    color: var(--c2c-white);
+    font-size: 1.5em;
+    line-height: 1.4;
+  }
+
+  &:hover .video-thumbnail-play {
+    background: rgb(0 0 0 / 85%);
+  }
+}
+
+.video-playing > .video-thumbnail {
+  display: none;
+}
+
+/* the player, added under the paragraph of the link on a click */
 .video-player {
   margin: 0.5em 0 1em;
   text-align: center;
