@@ -205,7 +205,7 @@ export function addPlayButtons(container: Element, labels: PlayLabels): void {
       }
       opened = player(ref, labels.player(link.textContent?.trim() ?? ''));
       blockOf(link, container).after(opened);
-      button.textContent = `✕ ${labels.close}`;
+      button.textContent = `■ ${labels.close}`;
       button.setAttribute('aria-expanded', 'true');
     });
     link.after(' ', button);

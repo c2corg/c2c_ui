@@ -520,9 +520,8 @@ div[c2c\:role='danger'] {
   white-space: nowrap;
   cursor: pointer;
 
-  &:hover,
-  &:focus-visible {
-    background: var(--c2c-secondary);
+  &:hover {
+    background: var(--c2c-grey-darker);
   }
 }
 

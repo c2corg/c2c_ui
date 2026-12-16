@@ -131,7 +131,7 @@ describe('addPlayButtons', () => {
     expect(iframe.getAttribute('sandbox')).toBe('allow-scripts allow-same-origin allow-presentation');
     expect(iframe.title).toBe('player Vidéo');
     expect(iframe.referrerPolicy).toBe('strict-origin-when-cross-origin');
-    expect(button.textContent).toBe('✕ close');
+    expect(button.textContent).toBe('■ close');
     expect(button.getAttribute('aria-expanded')).toBe('true');
 
     button.click();
