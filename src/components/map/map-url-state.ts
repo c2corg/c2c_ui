@@ -124,21 +124,23 @@ export function withMapUrl(
   return result;
 }
 
-// the settings stored on this device are written as a query would be: the same ids, the same reading
+// the settings stored on this device are written as a query would be: the same ids, the same reading. A map has them
+// under the names of its own when its owner gives a key (the settingsKey of C2cMap): a prefix of the names, so that
+// another portal keeps its choices apart from those of the document pages
 const preferences = () => getPreferences('DocumentMap');
 
-function storedQuery(): LocationQuery {
+function storedQuery(key = ''): LocationQuery {
   const stored = preferences();
   // what another tab stored since this one read it
   stored.reload();
-  return (stored.get('settings') ?? {}) as LocationQuery;
+  return (stored.get(`${key}settings`) ?? {}) as LocationQuery;
 }
 
 // the base map in grey under the slopes, kept on this device only (not in the URL): on unless turned off
-export const storedGreyMap = () => preferences().get('greyMap') !== false;
-export function storeGreyMap(grey: boolean) {
+export const storedGreyMap = (key = '') => preferences().get(`${key}greyMap`) !== false;
+export function storeGreyMap(grey: boolean, key = '') {
   try {
-    preferences().set('greyMap', grey);
+    preferences().set(`${key}greyMap`, grey);
   } catch {
     // no storage: the choice lasts as long as the page
   }
@@ -146,14 +148,14 @@ export function storeGreyMap(grey: boolean) {
 
 // the stored settings but the base layer: its category is stored instead (storedLayerCategory). The overlays some devices
 // stored before they were no longer kept are ignored
-export function storedMapSettings(): Partial<Omit<MapUrlState, 'base' | 'overlays' | 'pin'>> {
-  const { slopes, protection } = parseMapUrl(storedQuery());
+export function storedMapSettings(key = ''): Partial<Omit<MapUrlState, 'base' | 'overlays' | 'pin'>> {
+  const { slopes, protection } = parseMapUrl(storedQuery(key));
   return { ...(slopes && { slopes }), ...(protection !== undefined && { protection }) };
 }
 
 // the category of base layer chosen on this device; the devices that stored a layer (before the categories) keep its one
-export function storedLayerCategory(): LayerCategory | undefined {
-  const query = storedQuery();
+export function storedLayerCategory(key = ''): LayerCategory | undefined {
+  const query = storedQuery(key);
   const category = first(query.category) as LayerCategory;
   if (LAYER_CATEGORIES.includes(category)) return category;
   const base = parseMapUrl(query).base;
@@ -165,10 +167,11 @@ export function storedLayerCategory(): LayerCategory | undefined {
 // a device stored before is dropped at the next change)
 export function storeMapSettings(
   change: Partial<Omit<MapUrlState, 'base' | 'overlays' | 'pin'>> & { category?: LayerCategory },
-  defaultBase: string
+  defaultBase: string,
+  key = ''
 ) {
-  const { category = storedLayerCategory(), ...settings } = change;
-  const { protection, ...state } = { slopes: [], overlays: [], ...storedMapSettings(), ...settings };
+  const { category = storedLayerCategory(key), ...settings } = change;
+  const { protection, ...state } = { slopes: [], overlays: [], ...storedMapSettings(key), ...settings };
   try {
     const query: LocationQueryRaw = withMapUrl(
       {},
@@ -178,7 +181,7 @@ export function storeMapSettings(
     // the choice of the user, shown or hidden: the pages have different defaults
     if (protection !== undefined) query.protection = protection ? '1' : '0';
     if (category && category !== categoryOf(defaultBase)) query.category = category;
-    preferences().set('settings', query);
+    preferences().set(`${key}settings`, query);
   } catch {
     // no storage (private window, full or blocked): the settings last as long as the page
   }

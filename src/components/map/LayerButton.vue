@@ -137,7 +137,7 @@ watch(
   width: var(--layer-button-width);
   height: var(--layer-button-width);
   border-radius: var(--layer-button-radius);
-  border: var(--layer-button-selected-border) solid var(--c2c-white);
+  border: var(--layer-button-selected-border) solid var(--layer-button-selected-color, var(--c2c-white));
   pointer-events: none;
 }
 
@@ -151,6 +151,8 @@ watch(
   border-bottom-right-radius: var(--layer-button-radius);
   font-size: 0.8em;
   text-align: center;
+  /* on its dark bar, whatever the colour of the panel */
+  color: var(--c2c-white);
   background-color: rgba(0, 0, 0, 0.5);
 }
 

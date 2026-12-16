@@ -107,7 +107,11 @@
       </div>
     </div>
 
-    <div class="ol-control ol-control-layer-switcher-button" :title="$gettext('Layers', 'Map controls')">
+    <div
+      v-if="!layerPanelTarget"
+      class="ol-control ol-control-layer-switcher-button"
+      :title="$gettext('Layers', 'Map controls')"
+    >
       <!-- the title of the control, also the name of its button for screen readers -->
       <button
         ref="layerSwitcherButton"
@@ -204,22 +208,28 @@
         @click="showLayerSwitcher = false"
       />
     </teleport>
-    <teleport to="body" :disabled="!showLayerSwitcher || layerPanelInMap || isFullscreen">
+    <!-- or in the page (layerPanelTarget), always shown, where the owner of the map has a place for it; defer: the target is
+         in the page, which may be mounted in the same pass -->
+    <teleport
+      :to="layerPanelTarget || 'body'"
+      :disabled="!layerPanelTarget && (!showLayerSwitcher || layerPanelInMap || isFullscreen)"
+      :defer="!!layerPanelTarget"
+    >
       <div
-        v-show="showLayerSwitcher"
+        v-show="!!layerPanelTarget || showLayerSwitcher"
         ref="layerSwitcher"
         class="ol-control-layer-switcher"
         :class="[
-          `ol-control-layer-switcher--${layerPanelForm}`,
+          `ol-control-layer-switcher--${layerPanelTarget ? 'embedded' : layerPanelForm}`,
           { 'ol-control-layer-switcher--low': mapSize.height < 450 },
         ]"
         :style="{ '--map-right': `${mapRight}px` }"
-        :role="layerPanelInMap ? undefined : 'dialog'"
+        :role="layerPanelInMap || layerPanelTarget ? undefined : 'dialog'"
         :aria-label="$gettext('Layers', 'Map controls')"
         tabindex="-1"
         @click.stop=""
       >
-        <header v-if="!layerPanelInMap" class="ol-control-layer-switcher-title">
+        <header v-if="!layerPanelInMap && !layerPanelTarget" class="ol-control-layer-switcher-title">
           {{ $gettext('Layers', 'Map controls') }}
         </header>
         <div class="ol-control-layer-switcher-layers">
@@ -229,6 +239,8 @@
               <strong>{{ $gettext(line.title, 'Map layer') }}</strong>: {{ line.status }}
             </p>
           </div>
+          <!-- the sections of the owner of the map, before the common ones: a header and a .layer-group each -->
+          <slot name="layer-sections" />
           <header v-translate>Base layer</header>
           <div class="layer-group">
             <layer-button
@@ -305,6 +317,7 @@
         </div>
         <!-- at the place of the layers button, in every form -->
         <button
+          v-if="!layerPanelTarget"
           type="button"
           class="ol-control-layer-switcher-close"
           :title="$gettext('Close')"
@@ -590,7 +603,13 @@ import {
   WAYPOINT_MARKER_RADIUS,
   waypointMarkerScale,
 } from './map-documents';
-import { type MapPointerHandler, POINTER_PRIORITY, pointerHandlers } from './map-extension';
+import {
+  type MapAnchors,
+  type MapLoaded,
+  type MapPointerHandler,
+  POINTER_PRIORITY,
+  pointerHandlers,
+} from './map-extension';
 import {
   baseLayerOf,
   baseLayers,
@@ -802,6 +821,17 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  // a selector: the page has a place for the layer panel, which is shown there for good (no button, no drawer)
+  layerPanelTarget: {
+    type: String,
+    default: '',
+  },
+  // the prefix of the names the map keeps its settings under on this device (rememberSettings): an owner with settings of
+  // its own gives one (map-url-state.ts)
+  settingsKey: {
+    type: String,
+    default: '',
+  },
   // the layers and overlays of the map are in the query of the page, next to its other parameters (those of a list of
   // documents: its search filters), to share a list with its map
   syncUrl: {
@@ -920,13 +950,15 @@ const emit = defineEmits<{
   'waypoints-overlay': [enabled: boolean];
   // the zoom of the map, when it is loaded and after each move
   zoom: [zoom: number];
+  // the style is loaded: the owner adds its sources and layers to the map, at the anchors of the stack (map-extension.ts)
+  loaded: [loaded: MapLoaded];
 }>();
 
 const route = useRoute();
 const router = useRouter();
 // the settings of the document maps on this device, and what the link of the page says (it wins, for this page only)
 const initialSettings = props.rememberSettings
-  ? { ...storedMapSettings(), ...parseMapUrl(route.query) }
+  ? { ...storedMapSettings(props.settingsKey), ...parseMapUrl(route.query) }
   : props.syncUrl
     ? parseMapUrl(route.query)
     : {};
@@ -947,7 +979,9 @@ const isTouchDevice = 'ontouchstart' in window;
 // old shared link, on its page, also chosen); a list shows the layer of its URL, else OpenTopoMap
 const base = ref(
   initialSettings.base ??
-    (props.rememberSettings ? baseLayerOf(storedLayerCategory() ?? 'topo', documentsCountry()) : baseLayers[0].title)
+    (props.rememberSettings
+      ? baseLayerOf(storedLayerCategory(props.settingsKey) ?? 'topo', documentsCountry())
+      : baseLayers[0].title)
 );
 const base3d = ref(worldLayer.title);
 const slopes = ref<string[]>(initialSettings.slopes ?? []);
@@ -959,8 +993,8 @@ const slopesRamp = `linear-gradient(to right, ${ESLOPE_PALETTE.map(
   ([, color], i) => `${color} ${(i * 100) / ESLOPE_PALETTE.length}% ${((i + 1) * 100) / ESLOPE_PALETTE.length}%`
 ).join(', ')})`;
 // the base map in grey under the slopes, which read better on it
-const greyMap = ref(storedGreyMap());
-watch(greyMap, storeGreyMap);
+const greyMap = ref(storedGreyMap(props.settingsKey));
+watch(greyMap, (grey) => storeGreyMap(grey, props.settingsKey));
 // as the user chose (kept on this device for the document maps) or a link says, else the default of the page
 const protectionAreasVisible = ref(initialSettings.protection ?? props.protectionAreasByDefault);
 watch(protectionAreasVisible, (visible) => emit('protection-areas', visible), { immediate: true });
@@ -2317,8 +2351,24 @@ function onDocumentsClick(event: MapMouseEvent) {
   }
 }
 
+// The owner of the map adds its layers when the style is loaded, once: the style is made once and then changed in place.
+// The base layer, 2D and 3D, the slopes and the overlays show and hide layers, and the vector map of the 3D view adds its
+// own under the names (showVectorMap): the layers of the owner stay, in their place
+function anchors(): MapAnchors {
+  return {
+    overlays: 'filter-outline',
+    lines: documentsLayers[0].id,
+    points: waypointsLayers[0].id,
+    top: undefined,
+  };
+}
+
+function notifyLoaded(created: MapLibreMap) {
+  emit('loaded', { map: created, anchors: anchors() });
+}
+
 // The clicks and hovers go through the handlers of the map, in the order of their priority (map-extension.ts): the first
-// that returns true has the event
+// that returns true has the event. The map's own, then those its owner adds (addPointerHandler)
 const handlers = pointerHandlers();
 // the editor has the clicks
 handlers.add({ priority: POINTER_PRIORITY.editor, onClick: () => !!editor });
@@ -4197,7 +4247,7 @@ watch(
 // explore an area (the "Waypoints" one is kept for each type of page, toggleWaypointsOverlay). The layers the map shows by
 // itself (in 3D, without a network, in the country of a document) are not stored
 function storeSetting(change: Parameters<typeof storeMapSettings>[0]) {
-  if (props.rememberSettings) storeMapSettings(change, baseLayers[0].title);
+  if (props.rememberSettings) storeMapSettings(change, baseLayers[0].title, props.settingsKey);
 }
 
 // a click on a base layer, in 2D or in 3D: its category is kept. A layer chosen in 3D that 2D has not (Sentinel-2) gives
@@ -4220,7 +4270,7 @@ const linkedDocument = initialSettings.base ? route.params.id : undefined;
 // another document in the same map (the page of a document followed by another one): the layer of its country
 watch(documentsCountry, (country) => {
   if (props.rememberSettings && (linkedDocument === undefined || route.params.id !== linkedDocument))
-    base.value = baseLayerOf(storedLayerCategory() ?? 'topo', country);
+    base.value = baseLayerOf(storedLayerCategory(props.settingsKey) ?? 'topo', country);
 });
 watch(slopes, (value) => storeSetting({ slopes: value }));
 watch(protectionAreasVisible, (value) => storeSetting({ protection: value }));
@@ -4348,6 +4398,7 @@ onMounted(() => {
     updateWaypointsOverlay();
     mapZoom.value = created.getZoom();
     emit('zoom', created.getZoom());
+    notifyLoaded(created);
   });
   created.on('moveend', () => {
     updateViewPlace();
@@ -4470,6 +4521,10 @@ defineExpose({
   resetStopStyles,
   // after the size of the map changed
   resize: () => map?.resize(),
+  // for the owner of the map (map-extension.ts): the map, once loaded (the `loaded` event), and its handlers of the clicks
+  // and hovers, before the map's own documents ones if it has a lower priority; it returns the function that removes it
+  getMap: () => map,
+  addPointerHandler: (handler: MapPointerHandler) => handlers.add(handler),
 });
 </script>
 
@@ -4760,6 +4815,21 @@ defineExpose({
   }
 }
 
+/* in the page of its owner (layerPanelTarget): its colours and its width, no drawer; the page scrolls it */
+.ol-control-layer-switcher--embedded {
+  --layer-panel-background: transparent;
+  --layer-button-selected-color: var(--c2c-primary);
+
+  position: static;
+  max-height: none;
+  color: var(--c2c-text);
+
+  .ol-control-layer-switcher-layers {
+    overflow-y: visible;
+    padding: 0;
+  }
+}
+
 .ol-control-layer-switcher-title {
   padding: 0.6em 10px;
   font-size: 1.1em;
@@ -4787,6 +4857,18 @@ defineExpose({
   :deep(.layer-button) {
     margin: 0;
   }
+}
+
+/* the sections of the owner of the map (the layer-sections slot) look like the map's own */
+.ol-control-layer-switcher-layers :slotted(header) {
+  padding: 0.5em 0 0.3em;
+  font-weight: bold;
+}
+
+.ol-control-layer-switcher-layers :slotted(.layer-group) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 /* the headings in sight while scrolling */
