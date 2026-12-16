@@ -5,10 +5,6 @@
         <div class="legend-button">
           <button type="button" @click="showLegend = !showLegend">
             <span v-translate>Legend</span>
-            <fa-layers class="icon" v-if="atLeastOneLegend">
-              <fa-icon icon="circle" transform="shrink-2 up-18 left-2" />
-              <fa-icon icon="check-circle" inverse transform="shrink-2 up-18 left-2" class="icon-notification" />
-            </fa-layers>
           </button>
         </div>
       </div>
@@ -42,14 +38,19 @@ const atLeastOneLegend = computed(() => yetiLegend.value || winterRouteLegend.va
 <style scoped>
 @import '@/assets/css/media.css';
 
-/* as the controls of the other maps (map-controls.css): a blue button on a translucent grey, 0.5em from the edges; and its
-   content as their attribution, white and a little transparent */
+/* as the controls of the other maps (map-controls.css): a blue button on a translucent grey, 0.5em from the edges of the
+   map (.yeti-map, which holds it); and its content as their attribution, white and a little transparent. The content
+   scrolls when the map is not tall enough for it (a phone) */
 .legend {
   position: absolute;
   z-index: 6;
   top: 0.5em;
   right: 0.5em;
-  max-width: 400px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  max-width: min(400px, calc(100% - 1em));
+  max-height: calc(100% - 1em);
   text-align: right;
 
   .legend-button {
@@ -80,7 +81,9 @@ const atLeastOneLegend = computed(() => yetiLegend.value || winterRouteLegend.va
   }
 
   .legend-content {
+    min-height: 0;
     margin-top: 0.5em;
+    overflow-y: auto;
     padding: 0.5rem 0.75rem;
     text-align: left;
     color: var(--c2c-text);
@@ -94,14 +97,5 @@ const atLeastOneLegend = computed(() => yetiLegend.value || winterRouteLegend.va
     padding-top: 1em;
     border-top: solid 1px var(--c2c-grey-lighter);
   }
-}
-
-.icon {
-  position: absolute;
-  top: 7px;
-  right: -10px;
-}
-.icon-notification {
-  color: var(--c2c-primary);
 }
 </style>

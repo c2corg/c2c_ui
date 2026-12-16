@@ -224,6 +224,8 @@ defineExpose({ getExtent: (projection?: string) => mapElement.value!.getExtent(p
 @import '@/assets/css/media.css';
 
 .yeti-map {
+  /* the map is what the legend is placed in, not the padded column around it */
+  position: relative;
   width: 100%;
   height: 100%;
 }
