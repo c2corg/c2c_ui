@@ -308,7 +308,9 @@
                 :layer="overlay.layer"
                 :selected="overlay.isShown()"
                 @click="overlay.toggle()"
-              />
+              >
+                <template v-if="overlay.settings" #settings><component :is="overlay.settings" /></template>
+              </overlay-chip>
             </div>
           </template>
           <template v-if="is3d">

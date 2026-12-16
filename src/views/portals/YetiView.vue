@@ -1,7 +1,7 @@
 <template>
   <!-- eslint-disable no-irregular-whitespace -->
   <div>
-    <div class="section yeti-app">
+    <div class="section yeti-app" :class="{ 'yeti-maplibre': maplibre }">
       <html-header title="YETI" />
       <div class="box yeti-overlay" v-if="showDisclaimer">
         <yeti-article class="yeti-article--disclaimer" :article="articles.disclaimer"></yeti-article>

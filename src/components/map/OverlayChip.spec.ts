@@ -55,14 +55,33 @@ describe('OverlayChip', () => {
     expect(wrapper.find('.overlay-chip-config').exists()).toBe(false);
     await wrapper.setProps({ selected: true });
     await wrapper.find('.overlay-chip-config').trigger('click');
-    expect(wrapper.find('.overlay-chip-slider').exists()).toBe(true);
+    expect(wrapper.find('.overlay-chip-settings').exists()).toBe(true);
     expect(wrapper.emitted('click')).toBeUndefined();
     await wrapper.setProps({ selected: false });
-    expect(wrapper.find('.overlay-chip-slider').exists()).toBe(false);
+    expect(wrapper.find('.overlay-chip-settings').exists()).toBe(false);
   });
 
   it('has no gear for a layer with no opacity', async () => {
     const wrapper = mountChip({ selected: true });
     expect(wrapper.find('.overlay-chip-config').exists()).toBe(false);
+  });
+
+  it('has a gear for what the page puts in its settings slot, shown only when it is on, and opens it under the name', async () => {
+    const wrapper = mount(OverlayChip, {
+      props: { layer: { title: 'Data-Avalanche', color: '#fc0' }, selected: false },
+      slots: { settings: '<label class="my-setting">All the history</label>' },
+      global: {
+        config: { globalProperties: { $gettext: (text: string) => text } as never },
+        stubs: { FaIcon: true, InputSlider: true },
+      },
+    });
+    expect(wrapper.find('.overlay-chip-config').exists()).toBe(false);
+    await wrapper.setProps({ selected: true });
+    expect(wrapper.find('.my-setting').exists()).toBe(false);
+    await wrapper.find('.overlay-chip-config').trigger('click');
+    expect(wrapper.find('.my-setting').exists()).toBe(true);
+    // no slider without an opacity
+    expect(wrapper.findComponent({ name: 'InputSlider' }).exists()).toBe(false);
+    expect(wrapper.emitted('click')).toBeUndefined();
   });
 });

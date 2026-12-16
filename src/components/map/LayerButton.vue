@@ -173,6 +173,9 @@ watch(
   height: var(--layer-button-config-width);
   border-radius: 0 var(--layer-button-radius) 0 var(--layer-button-inner-radius);
   background-color: rgb(0, 59, 136, 0.7);
+  /* on its blue, whatever the colour of the text of the panel (dark in the page of Yeti), over the border of a selected tile */
+  color: var(--c2c-white);
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -190,6 +193,7 @@ watch(
 
 .layer-button-slider {
   position: absolute;
+  z-index: 1;
   background-color: rgb(0, 59, 136, 0.7);
   box-sizing: content-box;
   border-radius: var(--layer-button-radius) 0 0 0;

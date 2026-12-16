@@ -26,16 +26,24 @@
     >
       <fa-icon icon="gear" />
     </button>
-    <div v-if="showSlider" class="overlay-chip-slider" @click.stop>
-      <input-slider v-model="percent" :aria-labelledby="titleId" :tooltips="false" :lazy="false" />
+    <div v-if="showSlider" class="overlay-chip-settings" @click.stop>
+      <slot name="settings" />
+      <input-slider
+        v-if="opacity !== undefined"
+        v-model="percent"
+        :aria-labelledby="titleId"
+        :tooltips="false"
+        :lazy="false"
+      />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 // An overlay of the layer panel of the map (C2cMap.vue), in the compact form: its icon and its name on one line, the
-// slider of its opacity under it when it has one (v-model:opacity, from 0 to 1). The same props as LayerButton
-import { computed, type PropType, ref, watch } from 'vue';
+// settings under it, behind a gear, when it has some: the slider of its opacity (v-model:opacity, from 0 to 1) and what the
+// page puts in the slot `settings`. The same props as LayerButton
+import { computed, type PropType, ref, useSlots, watch } from 'vue';
 
 import { assetUrl } from '@/js/asset-urls';
 import { useUid } from '@/js/uid';
@@ -73,7 +81,9 @@ const percent = computed({
 });
 const titleId = computed(() => `overlay-chip-title-${uid}`);
 const greyed = computed(() => props.outside && !props.selected);
-const isConfigurable = computed(() => props.opacity !== undefined);
+const slots = useSlots();
+// a gear when it is shown and has something to set: its opacity, or what the page puts in the slot `settings`
+const isConfigurable = computed(() => props.opacity !== undefined || !!slots.settings);
 
 const iconStyle = computed(() => {
   const { glyph, image, imageFolder, color } = props.layer;
@@ -192,12 +202,18 @@ watch(
   cursor: pointer;
 }
 
-.overlay-chip-slider {
+.overlay-chip-settings {
   flex-basis: 100%;
   padding: 2px 6px 4px;
+  cursor: default;
+
+  /* the options of a page are as small as the name of the overlay */
+  :deep(label) {
+    font-size: inherit;
+  }
 }
 
-.overlay-chip-slider .input-slider {
+.overlay-chip-settings .input-slider {
   --slider-handle-width: 14px;
   --slider-handle-height: 14px;
 

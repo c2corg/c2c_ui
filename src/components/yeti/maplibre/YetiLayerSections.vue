@@ -19,8 +19,19 @@
     <input v-model="layer.blendModes" type="checkbox" />
     {{ $gettext('Blend pixels') }}
   </label>
-  <!-- the overlays themselves are in the panel of every map (C2cMap); what they ask of the user, here -->
-  <template v-if="overlaysWithContent.length">
+  <!-- what is shown over the map and is Yeti's: the bulletins, the winter routes. The overlays of icons are in the panel
+       of every map (C2cMap), with their settings -->
+  <template v-if="overlays.length">
+    <header>{{ $gettext('Snow, avalanche and weather') }}</header>
+    <div class="layer-group">
+      <layer-button
+        v-for="layer of overlays"
+        :key="layer.title"
+        :layer="buttonLayer(layer)"
+        :selected="layer.checked"
+        @click="click(layer)"
+      />
+    </div>
     <div class="yeti-layer-contents">
       <dropdown-content v-for="layer of overlaysWithContent" :key="layer.title" class="mb-2">
         <component :is="layer.contentTitleComponent" :layer="layer" />
@@ -42,6 +53,7 @@ import { computed, ref, useTemplateRef } from 'vue';
 import LayerButton, { type LayerButtonLayer } from '@/components/map/LayerButton.vue';
 import DropdownContent from '@/components/yeti/DropdownContent.vue';
 import Toast from '@/components/yeti/Toast.vue';
+import { OWN_OVERLAYS_COUNT } from '@/components/yeti/maplibre/overlay';
 import { useYetixStore } from '@/components/yeti/yetix';
 import type { SelectorLayer } from '@/components/yeti/yetix-types';
 
@@ -52,7 +64,7 @@ const real = (layers: SelectorLayer[]) => layers.filter((layer) => layer.title);
 const yetiLayers = computed(() => real(Yetix.yetiLayersSelector as SelectorLayer[]));
 // the blend is a choice of a layer on show
 const blendable = computed(() => yetiLayers.value.filter((layer) => layer.checked && layer.blendModes !== undefined));
-const overlays = computed(() => real(Yetix.overlaysLayersSelector as SelectorLayer[]));
+const overlays = computed(() => real((Yetix.overlaysLayersSelector as SelectorLayer[]).slice(0, OWN_OVERLAYS_COUNT)));
 const overlaysWithContent = computed(() => overlays.value.filter((layer) => layer.checked && layer.contentComponent));
 
 // the thumbnails of Yeti are in their own folder

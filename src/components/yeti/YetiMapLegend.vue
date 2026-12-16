@@ -2,7 +2,7 @@
   <div>
     <div class="legend">
       <div>
-        <div class="legend-button is-pulled-right ol-control">
+        <div class="legend-button">
           <button type="button" @click="showLegend = !showLegend">
             <span v-translate>Legend</span>
             <fa-layers class="icon" v-if="atLeastOneLegend">
@@ -42,31 +42,51 @@ const atLeastOneLegend = computed(() => yetiLegend.value || winterRouteLegend.va
 <style scoped>
 @import '@/assets/css/media.css';
 
+/* as the controls of the other maps (map-controls.css): a blue button on a translucent grey, 0.5em from the edges; and its
+   content as their attribution, white and a little transparent */
 .legend {
   position: absolute;
   z-index: 6;
-  top: 1.25rem;
-  right: 1.25rem;
+  top: 0.5em;
+  right: 0.5em;
   max-width: 400px;
+  text-align: right;
 
   .legend-button {
-    position: static;
+    display: inline-block;
+    padding: 1px;
+    border-radius: 4px;
+    background-color: rgba(128, 128, 128, 0.25);
 
     button {
-      width: auto;
-      padding: 0 0.5em;
+      position: relative;
+      height: 1.375em;
+      padding: 0 0.6em;
+      font-size: 0.9em;
+      font-weight: bold;
+      line-height: 1;
+      color: var(--c2c-white);
+      white-space: nowrap;
+      cursor: pointer;
+      background-color: rgba(0, 60, 136, 0.6);
+      border: none;
+      border-radius: 2px;
+
+      &:hover,
+      &:focus {
+        outline: 1px solid var(--c2c-white);
+      }
     }
   }
 
   .legend-content {
-    margin-top: 0.5rem;
-    margin-left: 1.25rem;
-    border-radius: 2px;
-    border: 1px solid var(--app-border);
-    padding: 0.5rem;
-    background: var(--app-surface);
+    margin-top: 0.5em;
+    padding: 0.5rem 0.75rem;
+    text-align: left;
     color: var(--c2c-text);
-    clear: both;
+    background: rgba(255, 255, 255, 0.9);
+    border-radius: 4px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
   }
 
   .legend-item + .legend-item {
@@ -83,15 +103,5 @@ const atLeastOneLegend = computed(() => yetiLegend.value || winterRouteLegend.va
 }
 .icon-notification {
   color: var(--c2c-primary);
-}
-
-@media screen and (--c2c-max-tablet) {
-  .legend {
-    top: 0.5rem;
-
-    .legend-content {
-      margin-left: 0.5rem;
-    }
-  }
 }
 </style>

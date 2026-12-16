@@ -1990,6 +1990,15 @@ describe('C2cMap', () => {
         .find((chip) => chip.find('.overlay-chip-title').text() === 'Nivose beacons')!
         .trigger('click');
       expect(yetix.showNivoses).toBe(true);
+      // only Data-Avalanche has settings: the whole history
+      expect(wrapper.findAll('.overlay-chip-config')).toHaveLength(0);
+      const avalanche = wrapper
+        .findAll('.overlay-chip')
+        .find((chip) => chip.find('.overlay-chip-title').text() === 'Data-Avalanche')!;
+      await avalanche.trigger('click');
+      expect(avalanche.find('.overlay-chip-config').exists()).toBe(true);
+      await avalanche.find('.overlay-chip-config').trigger('click');
+      expect(avalanche.text()).toContain('View all avalanche history');
       expect(
         wrapper
           .findAll('.overlay-chip')

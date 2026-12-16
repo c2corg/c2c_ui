@@ -310,7 +310,8 @@ defineExpose({ getExtent });
 /* not scoped: the map controls are created by OpenLayers, they have no data-v attribute (c2corg/c2c_ui#4955) */
 @import 'ol/ol.css';
 
-.yeti-app {
+/* the OpenLayers map only: the shared map (.yeti-maplibre) has the controls of the other maps */
+.yeti-app:not(.yeti-maplibre) {
   .ol-control {
     background: var(--c2c-white);
     padding: 2px;
