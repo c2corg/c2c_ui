@@ -60,4 +60,21 @@ describe('YetiLayerSections', () => {
     wrapper.findComponent({ name: 'LayerButton' }).vm.$emit('update:opacity', 0.4);
     expect(Yetix.yetiLayersSelector[0].opacity).toBe(0.4);
   });
+  it('has a checkbox for the blend of the pixels of a layer on show that has one, bound to the store', async () => {
+    const Yetix = useYetixStore();
+    Yetix.addLayerToYetiLayersSelector({ title: 'Risk', checked: true, blendModes: true }, 0);
+    Yetix.addLayerToYetiLayersSelector({ title: 'Extent', checked: true }, 1);
+    const wrapper = mountSections();
+    const boxes = wrapper.findAll('.yeti-layer-blend input');
+    // not for the layer without one
+    expect(boxes).toHaveLength(1);
+    expect((boxes[0].element as HTMLInputElement).checked).toBe(true);
+    await boxes[0].setValue(false);
+    expect(Yetix.yetiLayersSelector[0].blendModes).toBe(false);
+
+    // nor for a layer that is not on show
+    Yetix.yetiLayersSelector[0].checked = false;
+    await nextTick();
+    expect(wrapper.findAll('.yeti-layer-blend')).toHaveLength(0);
+  });
 });

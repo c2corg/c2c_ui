@@ -1,7 +1,7 @@
 <template>
   <div>
     <!-- the shared chart (the one of the documents and of /map): it tells the map where the cursor is -->
-    <elevation-profile v-if="profileDocument" :document="profileDocument" class="route-profile" />
+    <elevation-profile v-if="profileDocument" :key="profileKey" :document="profileDocument" class="route-profile" />
     <div class="is-flex is-justify-content-end is-align-items-center mt-2">
       <info inline v-if="outOfExtent">
         <span v-translate>Some points are out of extent</span>
@@ -21,7 +21,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 import Info from '@/components/yeti/Info.vue';
 import { fixRouteElevations } from '@/components/yeti/route-elevations';
@@ -38,6 +38,14 @@ const { $gettext } = useGlobalProperties();
 
 const loading = ref(false);
 const outOfExtent = computed(() => routeIsOutOfExtent(Yetix.features, Yetix.areas));
+
+// ElevationProfile.vue reads the geometry of its document once, when it is set up: it is made again for each route (the
+// array of the store is replaced, never changed in place)
+const profileKey = ref(0);
+watch(
+  () => Yetix.features,
+  () => profileKey.value++
+);
 
 // ElevationProfile.vue draws the profile of a document: the route is given as the geometry of one
 const profileDocument = computed(() => {

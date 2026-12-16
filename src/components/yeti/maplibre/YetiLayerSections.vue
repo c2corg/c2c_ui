@@ -14,6 +14,11 @@
       @update:opacity="layer.opacity = $event"
     />
   </div>
+  <!-- the blend of the pixels of the layers that have one (the risk), as the panel of the OpenLayers map had it -->
+  <label v-for="layer of blendable" :key="layer.title" class="yeti-layer-blend">
+    <input v-model="layer.blendModes" type="checkbox" />
+    {{ $gettext('Blend pixels') }}
+  </label>
   <template v-if="overlays.length">
     <header>{{ $gettext('Snow, avalanche and weather') }}</header>
     <div class="layer-group">
@@ -54,6 +59,8 @@ const Yetix = useYetixStore();
 // the selectors are filled by index as the layers are added: a hole is an empty object
 const real = (layers: SelectorLayer[]) => layers.filter((layer) => layer.title);
 const yetiLayers = computed(() => real(Yetix.yetiLayersSelector as SelectorLayer[]));
+// the blend is a choice of a layer on show
+const blendable = computed(() => yetiLayers.value.filter((layer) => layer.checked && layer.blendModes !== undefined));
 const overlays = computed(() => real(Yetix.overlaysLayersSelector as SelectorLayer[]));
 const overlaysWithContent = computed(() => overlays.value.filter((layer) => layer.checked && layer.contentComponent));
 
@@ -79,3 +86,12 @@ function click(layer: SelectorLayer) {
   layer.action?.();
 }
 </script>
+
+<style scoped>
+.yeti-layer-blend {
+  display: block;
+  padding: 0.25em 0.5em;
+  font-size: 0.85em;
+  cursor: pointer;
+}
+</style>

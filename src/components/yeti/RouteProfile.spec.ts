@@ -46,6 +46,30 @@ describe('RouteProfile', () => {
     expect(detail.coordinates[0][0][0]).toBeGreaterThan(600000);
     expect(JSON.parse(geometry.geom).type).toBe('Point');
   });
+  it('makes the shared profile again when the route changes, as it reads its geometry once', async () => {
+    let setups = 0;
+    Yetix.setFeatures(route);
+    const wrapper = mount(RouteProfile, {
+      global: {
+        config: { globalProperties: { $gettext: (text: string) => text } as never },
+        stubs: {
+          ElevationProfile: {
+            name: 'ElevationProfile',
+            props: ['document'],
+            setup: () => void setups++,
+            template: '<div class="profile" />',
+          },
+          Info: true,
+        },
+        directives: { translate: {} },
+      },
+    });
+    expect(setups).toBe(1);
+    Yetix.setFeatures([route[0].map(([lon, lat]) => [lon + 1, lat, 100])]);
+    await flushPromises();
+    expect(setups).toBe(2);
+    wrapper.unmount();
+  });
   it('shows no profile without a route', () => {
     expect(mountProfile().find('.profile').exists()).toBe(false);
   });
