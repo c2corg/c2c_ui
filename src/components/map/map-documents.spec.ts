@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { documentFeatures, documentLayers, featureStyle, toGeoJson } from './map-documents';
+import {
+  documentFeatures,
+  documentLayers,
+  featureStyle,
+  markerLook,
+  toGeoJson,
+  waypointMarkerScale,
+} from './map-documents';
 
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
@@ -103,5 +110,30 @@ describe('the outings of c2c on the map of /metaskirando', () => {
     const [feature] = documentFeatures(outing, 'waypoints');
     const standard = featureStyle(feature, 'Outing', false).style!;
     expect(standard).not.toMatchObject({ circleFill: '#f93' });
+  });
+});
+
+describe('the look of the markers, shared with the 3D view', () => {
+  const hut = { document_id: 1, type: 'w', waypoint_type: 'hut', hut_category: 'wardened' } as unknown as C2cDocument;
+
+  it('colours a waypoint by its category, unless monochrome', () => {
+    expect(markerLook(hut, false)?.color).toBe('#d32f2f');
+    expect(markerLook(hut, true)?.color).toBe('#F93');
+    const summit = { document_id: 2, type: 'w', waypoint_type: 'summit' } as unknown as C2cDocument;
+    expect(markerLook(summit, false)?.color).toBe('#008000');
+  });
+
+  it('colours the other documents as getDocumentIcon', () => {
+    const route = { document_id: 3, type: 'r' } as unknown as C2cDocument;
+    expect(markerLook(route, false)?.color).toBe('#F93');
+    expect(markerLook({ document_id: 4, type: 'a' } as unknown as C2cDocument, false)).toBeNull();
+  });
+
+  it('scales the waypoints as the layers do: 9 px of 14 up to zoom 10, whole from zoom 12', () => {
+    expect(waypointMarkerScale(8)).toBeCloseTo(9 / 14);
+    expect(waypointMarkerScale(10)).toBeCloseTo(9 / 14);
+    expect(waypointMarkerScale(11)).toBeCloseTo((9 / 14 + 1) / 2);
+    expect(waypointMarkerScale(12)).toBe(1);
+    expect(waypointMarkerScale(15)).toBe(1);
   });
 });

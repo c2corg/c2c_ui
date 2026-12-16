@@ -26,7 +26,8 @@ export const mountMap = async (props: Record<string, unknown> = {}, component: C
       { path: '/routes/:id', name: 'route', component: { render: () => null } },
       // the form of a new waypoint, whose preview shows the map
       { path: '/waypoints/add/:lang', name: 'waypoint-add', component: { render: () => null } },
-      { path: '/:path*', name: 'waypoint', component: { render: () => null } },
+      { path: '/waypoints/:id', name: 'waypoint', component: { render: () => null } },
+      { path: '/:path*', name: 'other', component: { render: () => null } },
     ],
   });
   await router.push(path);
@@ -42,7 +43,7 @@ export const mountMap = async (props: Record<string, unknown> = {}, component: C
           $user: { isLogged: false },
           $language: { current: 'fr' },
           $documentUtils: {
-            getDocumentTitle: () => '',
+            getDocumentTitle: (document: { title?: string }) => document.title ?? '',
             getSortedAreaList: () => '',
             hasRating: () => false,
             getLocaleSmart: () => null,
