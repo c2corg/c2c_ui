@@ -46,23 +46,23 @@ export function useDefaultOverlayButtons() {
   const store = useYetixStore() as unknown as Record<string, unknown>;
   const capitalized = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
   const isShown = (name: string) => store['show' + capitalized(name)] as boolean;
-  const setShown = (name: string, show: boolean) =>
-    (store['setShow' + capitalized(name)] as (show: boolean) => void)(show);
+  const setShown = (name: string, show: boolean, persist: boolean) =>
+    (store['setShow' + capitalized(name)] as (show: boolean, persist: boolean) => void)(show, persist);
   return {
     buttons: DEFAULT_OVERLAYS.map(({ name, layer, settings }) => ({
       name,
       layer,
       settings,
       isShown: () => isShown(name),
-      toggle: () => setShown(name, !isShown(name)),
+      toggle: () => setShown(name, !isShown(name), true),
     })),
     // the ids of those shown, in the order of the list
     shownIds: () => DEFAULT_OVERLAYS.filter(({ name }) => isShown(name)).map(({ id }) => id),
-    // shows these and hides the others
+    // a link shows these and hides the others without changing the saved preferences
     showOnly(ids: readonly PointOverlayId[]) {
       for (const { name, id } of DEFAULT_OVERLAYS) {
         const show = ids.includes(id);
-        if (isShown(name) !== show) setShown(name, show);
+        if (isShown(name) !== show) setShown(name, show, false);
       }
     },
   };
