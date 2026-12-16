@@ -21,7 +21,7 @@ import type VectorSource from 'ol/source/Vector';
 import type { VectorSourceEvent } from 'ol/source/Vector';
 import type CircleStyle from 'ol/style/Circle';
 import { getUid } from 'ol/util';
-import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, toRaw, useTemplateRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import { useLayer } from './layer';
@@ -31,13 +31,13 @@ import SplitInteraction, { type SplitEvent } from './split-interaction';
 
 import { useYetixStore } from '@/components/yeti/yetix';
 import yetixEvents from '@/components/yeti/yetix-events';
-import type { WinterRoute } from '@/components/yeti/yetix-types';
+import type { RouteLine, WinterRoute } from '@/components/yeti/yetix-types';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { fromLonLat } from '@/js/geo/projection';
 import { iconSvg } from '@/js/icons';
 import ol from '@/js/libs/ol';
-import { toast } from '@/js/toast';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
 const Yetix = useYetixStore();
@@ -197,7 +197,21 @@ let snapInteraction: Snap;
 let splitInteraction: SplitInteraction;
 const drawInfoElement = useTemplateRef<HTMLElement>('drawInfoElement');
 
-const features = computed(() => Yetix.features as Line[]);
+const features = computed(() => Yetix.features);
+
+// the store holds the lines in degrees: the features of this map are in web mercator
+const toFeature = (line: RouteLine): Line =>
+  new ol.Feature(new ol.geom.LineString(line.map((position) => fromLonLat(position)))) as Line;
+const toLine = (feature: Line): RouteLine =>
+  feature
+    .getGeometry()!
+    .getCoordinates()
+    .map((coordinate) => {
+      const [lon, lat] = ol.proj.toLonLat(coordinate);
+      return [lon, lat, coordinate[2] ?? 0];
+    });
+// the lines last given to the store: another array is a change from elsewhere (the panels), the map draws it
+let pushedFeatures: RouteLine[] | null = null;
 
 const mapZoom = computed(() => Yetix.mapZoom as number);
 
@@ -343,7 +357,8 @@ function onFeature(event: VectorSourceEvent<Line>) {
 function updateFeaturesFromStore() {
   // updates features
   const currentFeatures = visibleSimplifiedLayer.value ? getSimplifiedFeatures() : getFeaturesLayerFeatures();
-  Yetix.setFeatures(currentFeatures);
+  pushedFeatures = currentFeatures.map(toLine);
+  Yetix.setFeatures(pushedFeatures);
   // update length
   Yetix.setFeaturesLength(
     getFeaturesLayerFeatures()
@@ -389,6 +404,35 @@ function removeFeature(feature: Line) {
   }
 }
 
+// the panels name a line by its place in the route
+const lineAt = (index: number) =>
+  (visibleSimplifiedLayer.value ? getSimplifiedFeatures() : getFeaturesLayerFeatures())[index];
+
+function onRemoveFeature(index: number) {
+  const feature = lineAt(index);
+  if (feature) removeFeature(feature);
+}
+
+function onShowFeature(index: number) {
+  lineAt(index)?.setStyle(highlightedLineStyle);
+}
+
+function onHideFeature(index: number) {
+  lineAt(index)?.setStyle(undefined);
+}
+
+// the route of the store was changed by a panel (the elevations, a GPS file): the map draws it
+function drawStoreFeatures() {
+  featuresLayerSource.clear();
+  simplifiedSource.clear(true);
+  hideSimplifiedLayer();
+  loadingExternalFeatures = true;
+  features.value.forEach((line) => addFeature(toFeature(line)));
+  loadingExternalFeatures = false;
+  pushedFeatures = null;
+  Yetix.setFeaturesLength(features.value.reduce((total, line) => total + line.length, 0));
+}
+
 function removeFeatures() {
   // clear both layers
   featuresLayerSource.clear();
@@ -397,58 +441,6 @@ function removeFeatures() {
   hideSimplifiedLayer();
   // update features
   updateFeaturesFromStore();
-}
-
-function addFeaturesFromGpx(gpx: string | null) {
-  // return if no gpx
-  if (!gpx) {
-    return;
-  }
-  // read first: a file without a track (iOS lets any file be chosen) keeps the current one
-  let gpxFeatures: Line[];
-  try {
-    gpxFeatures = new ol.format.GPX().readFeatures(gpx, { featureProjection: 'EPSG:3857' }) as Line[];
-  } catch {
-    gpxFeatures = [];
-  }
-  // addFeature() keeps only the lines of 2 points or more: a file with none would clear the route and add nothing
-  const hasLine = (feature: Feature<Geometry>) => {
-    const geometry = feature.getGeometry();
-    const lines = geometry instanceof MultiLineString ? geometry.getLineStrings() : [geometry];
-    return lines.some((line) => line instanceof ol.geom.LineString && line.getCoordinates().length >= 2);
-  };
-  if (!gpxFeatures.some(hasLine)) {
-    toast({ message: $gettext('No data could be extracted from GPS file'), type: 'is-danger' });
-    return;
-  }
-
-  // then, clear geometry
-  featuresLayerSource.clear();
-
-  // before adding the features, set what we are doing
-  loadingExternalFeatures = true;
-
-  gpxFeatures.forEach(addFeature);
-  // update store
-  Yetix.setFeaturesTitle(getFeaturesTitleFromGpx(gpxFeatures));
-
-  // gpx is loaded, go back to normal case
-  loadingExternalFeatures = false;
-  // and emit new features
-  updateFeaturesFromStore();
-  // fit map to new features
-  fitMapToFeatures();
-}
-
-function getFeaturesTitleFromGpx(gpxFeatures: Line[]) {
-  if (gpxFeatures && gpxFeatures.length) {
-    const properties = gpxFeatures[0].getProperties();
-    if (properties.name) {
-      return properties.name;
-    } else {
-      return $gettext('GPX file');
-    }
-  }
 }
 
 function addFeaturesFromDocument(doc: { data: { geometry: { geom: string; geom_detail?: string | null } } }) {
@@ -583,7 +575,7 @@ function onElevationProfile(event: unknown) {
   switch (action) {
     case 'cursor_move':
       elevationPointLayer.setVisible(true);
-      elevationPoint.setGeometry(new ol.geom.Point(coord));
+      elevationPoint.setGeometry(new ol.geom.Point(fromLonLat(coord)));
       break;
     case 'cursor_end':
       elevationPointLayer.setVisible(false);
@@ -692,12 +684,12 @@ const onWindowBlur = () => onKeyup({ key: 'Control', altKey: false, ctrlKey: fal
 // typed by each handler: the bus gives the payload as unknown
 const EVENT_HANDLERS: [string, Handler][] = [
   ['addFeature', addFeatureFromEvent as Handler],
-  ['removeFeature', removeFeature as Handler],
+  ['removeFeature', onRemoveFeature as Handler],
+  ['showFeature', onShowFeature as Handler],
+  ['hideFeature', onHideFeature as Handler],
   ['removeFeatures', removeFeatures as Handler],
-  ['gpx', addFeaturesFromGpx as Handler],
   ['previewSimplify', previewSimplify as Handler],
   ['simplify', applySimplify as Handler],
-  ['featureUpdated', updateFeaturesFromStore as Handler],
   ['fit-map-to-features', fitMapToFeatures as Handler],
 ];
 
@@ -768,8 +760,13 @@ onMounted(() => {
   // already features to add?
   // but not a c2c document
   if (!doc && features.value.length) {
-    featuresLayerSource.addFeatures(features.value);
+    features.value.forEach((line) => featuresLayerSource.addFeature(toFeature(line)));
   }
+});
+
+// a route given by a panel (not the one this layer gave the store)
+watch(features, (lines) => {
+  if (toRaw(lines) !== pushedFeatures && featuresLayer) drawStoreFeatures();
 });
 
 // they stayed after leaving the page

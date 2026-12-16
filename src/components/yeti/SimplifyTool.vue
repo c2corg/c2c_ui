@@ -51,8 +51,6 @@
 </template>
 
 <script setup lang="ts">
-import type Feature from 'ol/Feature';
-import type LineString from 'ol/geom/LineString';
 import { computed, onUnmounted, ref, watch } from 'vue';
 
 import DropdownContent from '@/components/yeti/DropdownContent.vue';
@@ -70,11 +68,7 @@ const tolerancesText = [$gettext('No'), '25m', '50m', '100m', '200m'];
 const toleranceDistance = ref(0);
 
 const featuresLength = computed(() => Yetix.featuresLength);
-const featuresSimplifiedLength = computed(() =>
-  (Yetix.features as Feature<LineString>[])
-    .map((feature) => feature.getGeometry()!.getCoordinates().length)
-    .reduce((acc, value) => acc + value)
-);
+const featuresSimplifiedLength = computed(() => Yetix.features.reduce((total, line) => total + line.length, 0));
 const validToleranceDistance = computed(() => toleranceDistance.value !== 0);
 
 watch(toleranceDistance, () => {

@@ -140,6 +140,8 @@ export function coverageOverlay($gettext: Translate): YetiOverlay {
               (feature): feature is Area =>
                 feature.geometry?.type === 'Polygon' || feature.geometry?.type === 'MultiPolygon'
             );
+            // the route panels read them (the elevation profile says when a point is out of the area)
+            Yetix.setAreas(areas.map(({ geometry }) => ({ geometry })));
             (map.getSource(AREAS) as GeoJSONSource).setData(featureCollection(areas));
             const mask = coverageMask(areas);
             (map.getSource(MASK) as GeoJSONSource).setData(mask ? featureCollection([mask]) : EMPTY);

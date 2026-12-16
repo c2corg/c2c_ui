@@ -4,13 +4,16 @@ import { containsExtent } from 'ol/extent';
 import type Point from 'ol/geom/Point';
 import type VectorLayer from 'ol/layer/Vector';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
 import RouteLayer from './RouteLayer.vue';
 import { getSortedFeatures } from './route-features';
 
 import ElevationProfile from '@/components/yeti/ElevationProfile.vue';
+import { useYetixStore } from '@/components/yeti/yetix';
 import yetixEvents from '@/components/yeti/yetix-events';
+import { fromLonLat } from '@/js/geo/projection';
 import ol from '@/js/libs/ol';
 
 // not implemented in jsdom, needed by ol.Map
@@ -83,11 +86,11 @@ describe('RouteLayer', () => {
       emitCursorEndEvent(): void;
     };
 
-    emitCursorMoveEvent([650000, 5750000]);
+    // in degrees: the profile knows no projection
+    emitCursorMoveEvent([6, 45]);
     expect(pointLayer.getVisible()).toBe(true);
-    expect((pointLayer.getSource()!.getFeatures()[0].getGeometry() as Point).getCoordinates()).toEqual([
-      650000, 5750000,
-    ]);
+    const [x, y] = (pointLayer.getSource()!.getFeatures()[0].getGeometry() as Point).getCoordinates();
+    expect([x, y]).toEqual(fromLonLat([6, 45]));
 
     emitCursorEndEvent();
     expect(pointLayer.getVisible()).toBe(false);
@@ -95,31 +98,62 @@ describe('RouteLayer', () => {
     wrapper.unmount();
   });
 
-  it('keeps the drawn route when the imported file holds no track', async () => {
+  it('gives the store the lines drawn, in degrees, and draws the route a panel gives the store', async () => {
     const { wrapper, map } = await mountRouteLayer();
-    yetixEvents.emit('addFeature', line([0, 0], [1, 1]));
-    const routeLayer = (map.getLayers().getArray() as VectorLayer[]).find(
-      (layer) => layer.get('name') === 'routeLayer'
-    );
-    const routeSource = routeLayer!.getSource()!;
+    const Yetix = useYetixStore();
+    const routeSource = (map.getLayers().getArray() as VectorLayer[])
+      .find((layer) => layer.get('name') === 'routeLayer')!
+      .getSource()!;
+
+    yetixEvents.emit('addFeature', line([...fromLonLat([6, 45]), 1200], [...fromLonLat([6.1, 45.1]), 1300]));
+    expect(Yetix.features).toHaveLength(1);
+    expect(Yetix.features[0][0][0]).toBeCloseTo(6);
+    expect(Yetix.features[0][1]).toEqual([expect.closeTo(6.1), expect.closeTo(45.1), 1300]);
+    expect(Yetix.featuresLength).toBe(2);
     const [drawn] = routeSource.getFeatures();
 
-    yetixEvents.emit('gpx', '%PDF-1.7 not a GPS file');
-    expect(routeSource.getFeatures()).toEqual([drawn]);
-
-    // a track of a single point draws no line
-    yetixEvents.emit('gpx', '<gpx><trk><trkseg><trkpt lat="1" lon="1"/></trkseg></trk></gpx>');
-    expect(routeSource.getFeatures()).toEqual([drawn]);
-
-    yetixEvents.emit('gpx', '<gpx><trk><trkseg><trkpt lat="1" lon="1"/><trkpt lat="2" lon="2"/></trkseg></trk></gpx>');
+    // the elevations or a GPS file: the panel changes the store, not the map
+    Yetix.setFeatures([
+      [
+        [7, 46, 0],
+        [7.1, 46.1, 0],
+        [7.2, 46.2, 0],
+      ],
+    ]);
+    await nextTick();
     expect(routeSource.getFeatures()).toHaveLength(1);
     expect(routeSource.getFeatures()[0]).not.toBe(drawn);
+    expect(routeSource.getFeatures()[0].getGeometry()!.getCoordinates()).toHaveLength(3);
+    expect(Yetix.featuresLength).toBe(3);
+    wrapper.unmount();
+  });
+
+  it('removes and highlights the line of a place in the route', async () => {
+    const { wrapper, map } = await mountRouteLayer();
+    const Yetix = useYetixStore();
+    const routeSource = (map.getLayers().getArray() as VectorLayer[])
+      .find((layer) => layer.get('name') === 'routeLayer')!
+      .getSource()!;
+    yetixEvents.emit('addFeature', line([0, 0], [1, 1]));
+    yetixEvents.emit('addFeature', line([2, 2], [3, 3]));
+    const [first, second] = getSortedFeatures(routeSource.getFeatures());
+
+    yetixEvents.emit('showFeature', 1);
+    expect(second.getStyle()).toBeTruthy();
+    expect(first.getStyle()).toBeNull();
+    yetixEvents.emit('hideFeature', 1);
+    expect(second.getStyle()).toBeNull();
+
+    // a route of two lines: no question
+    yetixEvents.emit('removeFeature', 0);
+    expect(routeSource.getFeatures()).toEqual([second]);
+    expect(Yetix.features).toHaveLength(1);
     wrapper.unmount();
   });
 
   it('stops listening to the panels and the profile once the page is left', async () => {
     const { wrapper } = await mountRouteLayer();
-    const events = ['addFeature', 'removeFeature', 'gpx', 'simplify', 'elevationProfile', 'fit-map-to-features'];
+    const events = ['addFeature', 'removeFeature', 'simplify', 'elevationProfile', 'fit-map-to-features'];
     events.forEach((event) => expect(yetixEvents.all.get(event)).toHaveLength(1));
 
     wrapper.unmount();

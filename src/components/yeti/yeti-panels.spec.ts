@@ -131,15 +131,11 @@ describe('SubPanelMethods', () => {
 describe('SubPanelCourse', () => {
   it('removes the features, and resets the simplify tool', async () => {
     const { default: SubPanelCourse } = await import('./SubPanelCourse.vue');
-    const { default: Feature } = await import('ol/Feature');
-    const { default: LineString } = await import('ol/geom/LineString');
     Yetix.setFeatures([
-      new Feature(
-        new LineString([
-          [0, 0],
-          [1, 1],
-        ])
-      ),
+      [
+        [0, 0, 0],
+        [1, 1, 0],
+      ],
     ]);
     const initialize = vi.fn();
     const SimplifyTool = defineComponent({
@@ -172,6 +168,111 @@ describe('SubPanelCourse', () => {
 
     expect(removeFeatures).toHaveBeenCalledTimes(1);
     expect(initialize).toHaveBeenCalledTimes(1);
+    vi.restoreAllMocks();
+  });
+
+  const courseStubs = {
+    ...global.stubs,
+    SimplifyTool: true,
+    ElevationProfile: true,
+    FeaturesList: true,
+    EditModeButton: true,
+    SubPanelTitle: true,
+    DropdownContent: { template: '<div><slot /><slot name="content" /></div>' },
+    Info: true,
+  };
+  const globalWithDates = {
+    ...global,
+    stubs: courseStubs,
+    config: {
+      globalProperties: {
+        ...(globalProperties as object),
+        $dateUtils: { toLocalizedString: () => '2025-01-02_03-04-05' },
+      } as never,
+    },
+  };
+  const gpx = (...points: string[]) =>
+    `<gpx><trk><name>Col</name><trkseg>${points.map((p) => `<trkpt lat="${p}" lon="6"><ele>1200</ele></trkpt>`).join('')}</trkseg></trk></gpx>`;
+  const upload = async (wrapper: ReturnType<typeof mount>, content: string) => {
+    const input = wrapper.find('input[type="file"]');
+    Object.defineProperty(input.element, 'files', {
+      value: [{ name: 'track.gpx', text: () => Promise.resolve(content) }],
+      configurable: true,
+    });
+    await input.trigger('change');
+    await vi.waitFor(() => expect(wrapper.find('button.is-loading').exists()).toBe(false));
+  };
+
+  it('reads a GPS file as the route, with the title of its track, and fits the map to it', async () => {
+    const { default: SubPanelCourse } = await import('./SubPanelCourse.vue');
+    const fit = vi.fn();
+    yetixEvents.on('fit-map-to-features', fit);
+    const wrapper = mount(SubPanelCourse, { global: globalWithDates });
+
+    await upload(wrapper, gpx('45', '45.1'));
+
+    expect(Yetix.features).toEqual([
+      [
+        [6, 45, 1200],
+        [6, 45.1, 1200],
+      ],
+    ]);
+    expect(Yetix.featuresTitle).toBe('Col');
+    expect(fit).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the route when the file holds no track, or no line', async () => {
+    const { default: SubPanelCourse } = await import('./SubPanelCourse.vue');
+    const toast = await import('@/js/toast');
+    const notice = vi.spyOn(toast, 'toast').mockImplementation(() => undefined as never);
+    const route = [
+      [
+        [0, 0, 0],
+        [1, 1, 0],
+      ],
+    ];
+    const wrapper = mount(SubPanelCourse, { global: globalWithDates });
+    // the upload button shows without a route: with one, the input is not shown
+    Yetix.setFeatures([]);
+    await nextTick();
+
+    await upload(wrapper, '%PDF-1.7 not a GPS file');
+    // a track of a single point draws no line
+    await upload(wrapper, gpx('45'));
+    expect(Yetix.features).toEqual([]);
+    expect(notice).toHaveBeenCalledTimes(2);
+    expect(notice).toHaveBeenCalledWith({ message: 'No data could be extracted from GPS file', type: 'is-danger' });
+    Yetix.setFeatures(route);
+    vi.restoreAllMocks();
+  });
+
+  it('exports the route as GPX or KML, in degrees', async () => {
+    const { default: SubPanelCourse } = await import('./SubPanelCourse.vue');
+    const { default: utils } = await import('@/js/utils');
+    const download = vi.spyOn(utils, 'download').mockImplementation(() => undefined);
+    Yetix.setFeatures([
+      [
+        [6, 45, 1200],
+        [6.1, 45.1, 1300],
+      ],
+    ]);
+    Yetix.setFeaturesTitle('Col');
+    const wrapper = mount(SubPanelCourse, { global: globalWithDates });
+
+    await wrapper.find('button.is-primary').trigger('click');
+    expect(download).toHaveBeenLastCalledWith(
+      expect.stringContaining('<rte><name>Col</name><rtept lat="45" lon="6"><ele>1200</ele></rtept>'),
+      '2025-01-02_03-04-05.gpx',
+      'application/gpx+xml;charset=utf-8'
+    );
+
+    await wrapper.find('#formatKML').setValue(true);
+    await wrapper.find('button.is-primary').trigger('click');
+    expect(download).toHaveBeenLastCalledWith(
+      expect.stringContaining('<Placemark><name>Col</name><LineString><coordinates>6,45,1200 6.1,45.1,1300'),
+      '2025-01-02_03-04-05.kml',
+      'application/vnd.google-earth.kml+xml;charset=utf-8'
+    );
     vi.restoreAllMocks();
   });
 });

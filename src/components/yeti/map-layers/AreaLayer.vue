@@ -5,6 +5,7 @@
   </div>
 </template>
 <script setup lang="ts">
+import type { Geometry as GeoJsonGeometry } from 'geojson';
 import type Geometry from 'ol/geom/Geometry';
 import type BaseLayer from 'ol/layer/Base';
 import type Layer from 'ol/layer/Layer';
@@ -25,11 +26,20 @@ const Yetix = useYetixStore();
 const emit = defineEmits(['layer']);
 
 const { $gettext } = useGlobalProperties();
-const { map, getExtent, getFeaturesFromData, getPropertiesFromFeatures } = useLayer();
+const { map, getExtent, getFeaturesFromData } = useLayer();
 
 const mapZoom = computed(() => Yetix.mapZoom as number);
 
-const areas = computed(() => Yetix.areas as { geometry: Geometry }[]);
+const areas = computed(() => Yetix.areas);
+
+// the store holds the areas as GeoJSON in degrees: the geometries of this map are read once from them
+const olGeometries = new WeakMap<object, Geometry>();
+const olGeometry = (geometry: GeoJsonGeometry) => {
+  if (!olGeometries.has(geometry)) {
+    olGeometries.set(geometry, new ol.format.GeoJSON().readGeometry(geometry, { featureProjection: 'EPSG:3857' })!);
+  }
+  return olGeometries.get(geometry)!;
+};
 
 const showAreas = computed(() => Yetix.showAreas);
 
@@ -51,7 +61,12 @@ function onAreasResult(data: { data: unknown }) {
   const areasFeatures = getFeaturesFromData(data);
 
   // set areas in state
-  Yetix.setAreas(getPropertiesFromFeatures(areasFeatures) as { geometry: Geometry }[]);
+  const geoJson = new ol.format.GeoJSON();
+  Yetix.setAreas(
+    areasFeatures.map((feature) => ({
+      geometry: geoJson.writeGeometryObject(feature.getGeometry()!, { featureProjection: 'EPSG:3857' }),
+    }))
+  );
 
   // add features
   areasLayer.getSource()!.addFeatures(areasFeatures);
@@ -67,7 +82,7 @@ function isAreaOK() {
   let areaOk = true;
 
   for (const area of areas.value) {
-    if (area.geometry.intersectsExtent(mapExtent)) {
+    if (olGeometry(area.geometry).intersectsExtent(mapExtent)) {
       break;
     } else {
       areaOk = false;

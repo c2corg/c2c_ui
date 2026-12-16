@@ -4,45 +4,39 @@
       v-for="(feature, i) of features"
       :key="i"
       class="featureslist-item tag"
-      @mouseenter="showFeature(feature, i)"
-      @mouseleave="hideFeature(feature, i)"
+      @mouseenter="showFeature(i)"
+      @mouseleave="hideFeature(i)"
     >
-      <span>{{ nbPointsOnFeature(feature) }} points</span>
-      <button class="delete is-small" @click="removeFeature(feature)">x</button>
+      <span>{{ feature.length }} points</span>
+      <button class="delete is-small" @click="removeFeature(i)">x</button>
     </li>
   </ul>
 </template>
 
 <script setup lang="ts">
-import type Feature from 'ol/Feature';
-import type LineString from 'ol/geom/LineString';
 import type { PropType } from 'vue';
 
 import yetixEvents from '@/components/yeti/yetix-events';
+import type { RouteLine } from '@/components/yeti/yetix-types';
 
 defineProps({
   features: {
-    type: Array as PropType<Feature<LineString>[]>,
+    type: Array as PropType<RouteLine[]>,
     required: true,
   },
 });
 
-function removeFeature(feature: Feature<LineString>) {
-  yetixEvents.emit('removeFeature', feature);
+// the map draws the line of that place in the route as it is told
+function removeFeature(index: number) {
+  yetixEvents.emit('removeFeature', index);
 }
 
-function showFeature(feature: Feature<LineString>, index: number) {
-  feature.setStyle(feature.get('highlightedStyle'));
+function showFeature(index: number) {
   yetixEvents.emit('showFeature', index);
 }
 
-function hideFeature(feature: Feature<LineString>, index: number) {
-  feature.setStyle(feature.get('normalStyle'));
+function hideFeature(index: number) {
   yetixEvents.emit('hideFeature', index);
-}
-
-function nbPointsOnFeature(feature: Feature<LineString>) {
-  return feature.getGeometry()!.getCoordinates().length;
 }
 </script>
 

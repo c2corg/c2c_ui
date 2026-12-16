@@ -18,6 +18,17 @@ vi.mock('@/js/icons', async (importOriginal) => ({
   iconSvg: ({ iconName }: { iconName: string }) => `<svg data-icon="${iconName}" fill="currentColor"></svg>`,
 }));
 
+// no image to decode in jsdom: the icons are the ones the map is given
+vi.mock('./maplibre/icon-images', async (original) => ({
+  ...(await original<typeof import('./maplibre/icon-images')>()),
+  addSvgImage: async (
+    map: { hasImage(id: string): boolean; addImage(id: string, image: unknown): void },
+    id: string
+  ) => {
+    if (!map.hasImage(id)) map.addImage(id, {});
+  },
+}));
+
 // the place YetiView gives to the layer panel
 const mountYeti = async (path = '/yeti') => {
   const target = document.createElement('div');

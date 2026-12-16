@@ -264,7 +264,9 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
         };
 
         // the diamonds are images of the map, one for each danger level
-        void Promise.all(LEVELS.map((level) => addSvgImage(map, `${DIAMONDS}-${level}`, diamondSvg(level), ICON_SIZE)));
+        Promise.all(
+          LEVELS.map((level) => addSvgImage(map, `${DIAMONDS}-${level}`, diamondSvg(level), ICON_SIZE))
+        ).catch((error) => console.warn(error));
 
         // --- the button, and showing it (from the panel, or the "Visible on map" checkbox of the bulletin form)
         const selector = computed(() => ({

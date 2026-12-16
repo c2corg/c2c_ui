@@ -1,6 +1,4 @@
 import { flushPromises, RouterLinkStub, shallowMount } from '@vue/test-utils';
-import Feature from 'ol/Feature';
-import LineString from 'ol/geom/LineString';
 import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 import { defineComponent, nextTick } from 'vue';
 
@@ -87,12 +85,10 @@ describe('YetiView tabs', () => {
     mountView();
 
     Yetix.setFeatures([
-      new Feature(
-        new LineString([
-          [0, 0],
-          [1, 1],
-        ])
-      ),
+      [
+        [0, 0, 0],
+        [1, 1, 0],
+      ],
     ]);
     await nextTick();
 

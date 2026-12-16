@@ -186,9 +186,6 @@
 </template>
 
 <script setup lang="ts">
-import type Feature from 'ol/Feature';
-import type FeatureFormat from 'ol/format/Feature';
-import type LineString from 'ol/geom/LineString';
 import { computed, nextTick, ref, useTemplateRef } from 'vue';
 
 import DropdownContent from '@/components/yeti/DropdownContent.vue';
@@ -200,10 +197,13 @@ import SimplifyTool from '@/components/yeti/SimplifyTool.vue';
 import SubPanelTitle from '@/components/yeti/SubPanelTitle.vue';
 import { useYetixStore } from '@/components/yeti/yetix';
 import yetixEvents from '@/components/yeti/yetix-events';
-import type { SelectorLayer } from '@/components/yeti/yetix-types';
+import type { RouteLine, SelectorLayer } from '@/components/yeti/yetix-types';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { writeGpx, writeKml } from '@/js/geo/formats';
+import { readGpsContent } from '@/js/geo/gps-file-input';
+import { geometryFromLonLat } from '@/js/geo/projection';
 import isIos from '@/js/is-ios';
-import ol from '@/js/libs/ol';
+import { toast } from '@/js/toast';
 import utils from '@/js/utils';
 
 const Yetix = useYetixStore();
@@ -221,7 +221,7 @@ const gpxFileInput = useTemplateRef<HTMLInputElement>('gpxFileInput');
 // iOS has no file type for GPX: its picker would grey out GPX files
 const gpxAccept = isIos() ? undefined : '.gpx,application/gpx+xml';
 
-const features = computed(() => Yetix.features as Feature<LineString>[]);
+const features = computed(() => Yetix.features);
 const featuresTitle = computed(() => Yetix.featuresTitle as string);
 const validSimplifyTolerance = computed(() => Yetix.validSimplifyTolerance);
 const hasFeaturesTitle = computed(() => !(!featuresTitle.value.length && !newFeaturesTitle.value));
@@ -256,37 +256,54 @@ function onRemoveFeatures() {
   }
 }
 
-function uploadGpx(event: Event) {
-  const file = (event.target as HTMLInputElement).files?.[0];
+// the lines of the route a GPS file gives: the lines of its tracks (the segments of a GPX track), of 2 points or more
+async function readRoute(fileName: string, content: string) {
+  const file = await readGpsContent(fileName, content).catch(() => null);
+  const lines: RouteLine[] = (file?.tracks ?? [])
+    .flatMap(({ geometry }) => (geometry.type === 'LineString' ? [geometry.coordinates] : geometry.coordinates))
+    .filter((line) => line.length >= 2)
+    .map((line) => line.map(([lon, lat, ele]) => [lon, lat, ele ?? 0]));
+  return lines.length ? { lines, title: file?.tracks[0]?.name || $gettext('GPX file') } : null;
+}
+
+async function uploadGpx(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
   if (!file) return;
   loading.value = true;
-  // a file that cannot be read: nothing (as the FileReader before)
-  void file
-    .text()
-    .then(
-      (content) => yetixEvents.emit('gpx', content),
-      () => undefined
-    )
-    .finally(() => (loading.value = false));
-  // empty the input, because if user wants to upload same trace
-  // change event is not fired
-  // and emit gpx event
-  gpxFileInput.value!.value = '';
-  yetixEvents.emit('gpx', null);
+  try {
+    // a file that cannot be read: nothing
+    const content = await file.text().catch(() => null);
+    // a file without a track (iOS lets any file be chosen) keeps the current route
+    const route = content === null ? null : await readRoute(file.name, content);
+    if (!route) {
+      if (content !== null) toast({ message: $gettext('No data could be extracted from GPS file'), type: 'is-danger' });
+      return;
+    }
+    Yetix.setFeatures(route.lines);
+    Yetix.setFeaturesTitle(route.title);
+    yetixEvents.emit('fit-map-to-features');
+  } finally {
+    loading.value = false;
+    // empty the input, because if user wants to upload same trace change event is not fired
+    input.value = '';
+  }
 }
 
 function setFilename(ext: string) {
   return $dateUtils.toLocalizedString(new Date(), 'YYYY-MM-DD_HH-mm-ss') + ext;
 }
 
-function downloadFeatures(olFormat: FeatureFormat, extension: string, mimetype: string) {
-  features.value[0].set('name', featuresTitle.value);
-  const filename = setFilename(extension);
-  const content = olFormat.writeFeatures(features.value, {
-    featureProjection: 'EPSG:3857',
-    decimals: 7,
-  });
-  utils.download(content, filename, mimetype + ';charset=utf-8');
+// the lines as features of the format, the title on the first, with the coordinates in the web mercator the writers expect
+function downloadFeatures(write: typeof writeGpx, extension: string, mimetype: string) {
+  const content = write(
+    features.value.map((line, i) => ({
+      name: i === 0 ? featuresTitle.value : undefined,
+      geometry: geometryFromLonLat({ type: 'LineString', coordinates: line }),
+    })),
+    { decimals: 7 }
+  );
+  utils.download(content, setFilename(extension), mimetype + ';charset=utf-8');
 }
 
 function downloadCourse() {
@@ -294,9 +311,9 @@ function downloadCourse() {
     return window.alert($gettext('Action is disabled. You must confirm simplified geometry first.'));
   }
   if (format.value === 'GPX') {
-    downloadFeatures(new ol.format.GPX(), '.gpx', 'application/gpx+xml');
+    downloadFeatures(writeGpx, '.gpx', 'application/gpx+xml');
   } else if (format.value === 'KML') {
-    downloadFeatures(new ol.format.KML(), '.kml', 'application/vnd.google-earth.kml+xml');
+    downloadFeatures(writeKml, '.kml', 'application/vnd.google-earth.kml+xml');
   }
 }
 

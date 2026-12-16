@@ -7,13 +7,12 @@
  * - Actions call API
  */
 
-import type Feature from 'ol/Feature';
-import type Geometry from 'ol/geom/Geometry';
-import type LineString from 'ol/geom/LineString';
+import type { Geometry } from 'geojson';
 import { defineStore } from 'pinia';
-import { computed, markRaw, reactive } from 'vue';
+import { computed, reactive } from 'vue';
 
 import type {
+  RouteLine,
   SelectedBulletin,
   SelectorLayer,
   WinterRoute,
@@ -23,7 +22,7 @@ import type {
 } from './yetix-types';
 
 import http from '@/js/apis/http';
-import ol from '@/js/libs/ol';
+import { fromLonLat, toLonLat } from '@/js/geo/projection';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
 
 type Bra = { high: number | null; low: number | null; altiThreshold: number | null; isDifferent: boolean };
@@ -90,7 +89,7 @@ const defaultState = () => ({
   areaOk: true,
   showAreas: false,
 
-  features: [] as Feature<LineString>[],
+  features: [] as RouteLine[],
   featuresTitle: 'New route',
   featuresLength: 0,
 
@@ -271,15 +270,15 @@ export const useYetixStore = defineStore('yetix', () => {
   function setShowAreas(showAreas: boolean) {
     state.showAreas = showAreas;
   }
-  function setFeatures(features: Feature<LineString>[]) {
-    // OpenLayers features, kept out of reactivity (as the map layers): the array is replaced, never changed in place
-    state.features = markRaw(features);
-    // store features in localstorage, rounded to 1 meter
-    const coords = features.map((feature) =>
-      feature
-        .getGeometry()!
-        .getCoordinates()
-        .map((coord) => [Math.round(coord[0]), Math.round(coord[1]), Math.round(coord[2])])
+  function setFeatures(features: RouteLine[]) {
+    // the lines of the route, in degrees: the array is replaced, never changed in place
+    state.features = features;
+    // stored as they always were, in web mercator metres rounded to 1 meter
+    const coords = features.map((line) =>
+      line.map((position) => {
+        const [x, y] = fromLonLat(position);
+        return [Math.round(x), Math.round(y), Math.round(position[2] ?? 0)];
+      })
     );
     preferences.set('yeti-map-features', coords);
   }
@@ -399,8 +398,8 @@ export const useYetixStore = defineStore('yetix', () => {
     setShowFfvl(mapOverlays.ffvl!);
     // features (routeLayer)
     // first, get saved features
-    const savedFeatures = (preferences.get('yeti-map-features', []) as number[][][]).map(
-      (feature) => new ol.Feature(new ol.geom.LineString(feature))
+    const savedFeatures = (preferences.get('yeti-map-features', []) as number[][][]).map((line) =>
+      line.map((position) => [...toLonLat(position), position[2] ?? 0])
     );
     // if data, set features/featuresTitle
     if (savedFeatures.length) {

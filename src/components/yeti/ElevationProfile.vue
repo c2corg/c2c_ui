@@ -51,20 +51,19 @@
 </template>
 
 <script setup lang="ts">
-import type Feature from 'ol/Feature';
-import type { Coordinate } from 'ol/coordinate';
-import type LineString from 'ol/geom/LineString';
+import { booleanIntersects } from '@turf/boolean-intersects';
+import { point } from '@turf/helpers';
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch, type PropType } from 'vue';
-
-import simplify from './map-layers/simplify';
 
 import Info from '@/components/yeti/Info.vue';
 import { useYetixStore } from '@/components/yeti/yetix';
 import yetixEvents from '@/components/yeti/yetix-events';
+import type { RouteLine } from '@/components/yeti/yetix-types';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import debounce from '@/js/debounce';
+import { fromLonLat, toLonLat } from '@/js/geo/projection';
+import { simplify } from '@/js/geo/simplify';
 import d3 from '@/js/libs/d3';
-import ol from '@/js/libs/ol';
 
 const Yetix = useYetixStore();
 
@@ -79,7 +78,7 @@ type ProfileArea = { min: number; max: number };
 
 const props = defineProps({
   features: {
-    type: Array as PropType<Feature<LineString>[]>,
+    type: Array as PropType<RouteLine[]>,
     required: true,
   },
 });
@@ -108,10 +107,10 @@ let areaLine: D3Object;
 let areasData: ProfileArea[][] = [];
 let axisX: D3Object;
 let axisY: D3Object;
-let concatCoords: Coordinate[] = [];
+let concatCoords: number[][] = [];
 let concatData: ProfilePoint[] = [];
 let container: D3Object;
-let coords: Coordinate[][] = [];
+let coords: number[][][] = [];
 let focus: D3Object;
 let line: D3Object;
 let margin = { top: 8, right: 10, bottom: 25, left: 15 };
@@ -147,22 +146,17 @@ const interpolateValueInvalid = computed(() => {
 
 const routeIntersectsYetiAreas = computed(() => {
   if (areas.value.length) {
-    for (let feature of props.features) {
-      let coords = feature.getGeometry()!.getCoordinates();
-      // will simplify coords to improve compute time
-      // if no z, add 0 (simplify not working)
-      coords = coords.map((coord) => {
-        if (!coord[2]) {
-          coord[2] = 0;
-        }
-        return coord;
-      });
-      // and simplify
-      coords = simplify(coords, 200, true);
-      for (let coord of coords) {
-        let inside = areas.value[0].geometry.intersectsCoordinate(coord);
-        // return when at least one point if outside
-        if (!inside) {
+    for (const line of props.features) {
+      // simplified (200 m) to improve compute time
+      const simplified = simplify(
+        line.map((position) => fromLonLat(position)),
+        200
+      ).map((position) => toLonLat(position));
+      for (const position of simplified) {
+        // true when at least one point is outside
+        if (
+          !booleanIntersects(point(position), { type: 'Feature', properties: {}, geometry: areas.value[0].geometry })
+        ) {
           return true;
         }
       }
@@ -193,20 +187,13 @@ function onCalculateElevations() {
 
     // build promises for each http request (one per line chunk)
     const promises: Promise<{ status?: string; message?: string }>[] = [];
-    // for each filtered features
-    props.features.forEach((feature) => {
-      let points = feature.getGeometry()!.clone().transform('EPSG:3857', 'EPSG:4326').getCoordinates();
+    // the lines as the API gives them back, in the order of the lines
+    const lines: RouteLine[] = props.features.map((line) => line.map((position) => [...position]));
+    props.features.forEach((line, i) => {
       promises.push(
-        fetchWpsAlti.value(points, interpolateDistance).then(({ data }) => {
-          // if we got features from api, set new geometry to feature
-          if (data.features) {
-            // first transform coords
-            let coords = data.features[0].geometry.coordinates.map((coord: Coordinate) => {
-              return ol.proj.transform(coord, 'EPSG:4326', 'EPSG:3857');
-            });
-            // replace this feature coordinates
-            feature.getGeometry()!.setCoordinates(coords);
-          }
+        fetchWpsAlti.value(line, interpolateDistance).then(({ data }) => {
+          // if we got features from api, set the new coordinates of this line
+          if (data.features) lines[i] = data.features[0].geometry.coordinates;
           // return promise (to deal with errors)
           return data;
         })
@@ -216,8 +203,8 @@ function onCalculateElevations() {
     Promise.all(promises).then((promises) => {
       // stop loading
       loading.value = false;
-      // emit featureUpdated: routeLayer will update state.features
-      yetixEvents.emit('featureUpdated');
+      // the map draws the route of the store
+      Yetix.setFeatures(lines);
 
       // errors ?
       // if we got status=error, concatenate all errors, and alert
@@ -234,15 +221,7 @@ function onCalculateElevations() {
 }
 
 function removeAllElevations() {
-  props.features.forEach((feature) => {
-    let coords = feature.getGeometry()!.getCoordinates();
-    coords = coords.map((coord) => {
-      coord[2] = 0;
-      return coord;
-    });
-    feature.getGeometry()!.setCoordinates(coords);
-  });
-  yetixEvents.emit('featureUpdated');
+  Yetix.setFeatures(props.features.map((line) => line.map(([lon, lat]) => [lon, lat, 0])));
 }
 
 function showFeature(index: unknown) {
@@ -261,9 +240,7 @@ function hideFeature() {
 }
 
 function computeCoords() {
-  coords = props.features.map((feature) => {
-    return feature.getGeometry()!.getCoordinates();
-  });
+  coords = props.features;
   concatCoords = coords.flat();
 
   updateData();
@@ -277,11 +254,8 @@ function updateData() {
       let d = 0;
 
       if (i > 0) {
-        // convert from web mercator to lng/lat
-        const deg1 = ol.proj.transform([coords[i][0], coords[i][1]], 'EPSG:3857', 'EPSG:4326');
-        const deg2 = ol.proj.transform([coords[i - 1][0], coords[i - 1][1]], 'EPSG:3857', 'EPSG:4326');
         // arc distance x earth radius
-        d = d3.geoDistance(deg1, deg2) * 6371;
+        d = d3.geoDistance([coords[i][0], coords[i][1]], [coords[i - 1][0], coords[i - 1][1]]) * 6371;
       }
       totalDist += d;
       localTotalDist += d;
@@ -536,7 +510,7 @@ function emitCursorEndEvent() {
   yetixEvents.emit('elevationProfile', { action: 'cursor_end' });
 }
 
-function emitCursorMoveEvent(coord: Coordinate) {
+function emitCursorMoveEvent(coord: number[]) {
   yetixEvents.emit('elevationProfile', { action: 'cursor_move', coord });
 }
 

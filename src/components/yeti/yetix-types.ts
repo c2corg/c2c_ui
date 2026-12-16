@@ -26,6 +26,9 @@ export type YetiLegend = {
 
 // a winter route selected on the map: a GeoJSON feature in degrees, what the WMS GetFeatureInfo answers. The store holds no
 // map objects: each map reads it at its edge
+// a line chunk of the route: its positions in degrees, [longitude, latitude, elevation (0 where unknown)]
+export type RouteLine = number[][];
+
 export type WinterRoute = GeoJSON.Feature<GeoJSON.Geometry, Record<string, unknown>>;
 
 // an item of the legend of the winter routes
