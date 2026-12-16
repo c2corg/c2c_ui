@@ -10,6 +10,13 @@ export type BiodivRule = {
   description?: string;
 };
 
+// The header of the card of a sensitive area (Biodiv'Sports or Swiss): the name of the layer that shows it, in the
+// singular, as the headers of the cards of the stations. It is the message of the former window of the area without its
+// colon, so that it is translated as soon as it is shown ("Zone sensible"); a message of its own would be English until
+// Transifex brings its translations
+export const sensitiveAreaHeader = ($gettext: (message: string) => string) =>
+  $gettext('Sensitive area:').replace(/\s*:\s*$/, '');
+
 // the id of the practice "Aerial" (https://biodiv-sports.fr/api/v2/sportpractice/)
 export const AERIAL_PRACTICE = 3;
 

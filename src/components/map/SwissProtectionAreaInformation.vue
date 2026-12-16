@@ -1,7 +1,7 @@
 <template>
   <!-- the card of a protection area of the Swiss federal map, in a popup of the map as those of the stations -->
   <icon-popup>
-    <template #header><span v-translate>Sensitive area</span></template>
+    <template #header>{{ sensitiveAreaHeader($gettext) }}</template>
     <div class="area-card">
       <p class="swiss-type">{{ type }}</p>
       <p class="area-title">{{ data.properties.label }}</p>
@@ -34,6 +34,8 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
+
+import { sensitiveAreaHeader } from './biodiv-areas';
 
 import IconPopup from '@/components/yeti/maplibre/popups/IconPopup.vue';
 import { useGlobalProperties } from '@/js/composables/global-properties';

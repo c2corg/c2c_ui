@@ -1,7 +1,7 @@
 <template>
   <!-- the card of a sensitive area in a popup of the map, as those of the stations: its header, its content -->
   <icon-popup class="protection-card">
-    <template #header><span v-translate>Sensitive area</span></template>
+    <template #header>{{ sensitiveAreaHeader($gettext) }}</template>
     <div class="area-card">
       <!-- the kinds of biodiv-areas.ts: $gettext('Nature reserve') $gettext('Biotope protection order')
            $gettext('Wildlife quiet zone') $gettext('Hunting reserve or research area') $gettext('Grouse and ptarmigan')
@@ -63,7 +63,14 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
-import { biodivKindOf, biodivRuleName, isAerialArea, isAerialRule, type BiodivRule } from './biodiv-areas';
+import {
+  biodivKindOf,
+  biodivRuleName,
+  isAerialArea,
+  isAerialRule,
+  sensitiveAreaHeader,
+  type BiodivRule,
+} from './biodiv-areas';
 
 import IconPopup from '@/components/yeti/maplibre/popups/IconPopup.vue';
 import { useGlobalProperties } from '@/js/composables/global-properties';
