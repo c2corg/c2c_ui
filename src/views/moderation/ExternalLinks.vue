@@ -367,6 +367,17 @@
                   <template v-for="label of doc.labels ?? []" :key="label">
                     <span v-if="label" class="is-size-7 ml-1 link-label">«&nbsp;{{ label }}&nbsp;»</span>
                     <span v-else class="tag is-light ml-1 image-tag">{{ $gettext('Image') }}</span>
+                    <!-- a new link whose label is the address of another site: half updated, or deceptive -->
+                    <span
+                      v-if="label && link.new && doc.other_site_labels?.includes(label)"
+                      class="tag is-warning is-light ml-1 other-site-tag"
+                      :title="
+                        $gettext(
+                          'This label is the address of another site than the link: the link was half updated, or it is deceptive'
+                        )
+                      "
+                      >{{ $gettext('Label of another site') }}</span
+                    >
                   </template>
                   <span
                     v-if="doc.bare"

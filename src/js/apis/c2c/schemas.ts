@@ -872,6 +872,8 @@ const externalLinkDocument = z.object({
   // the labels of the link in its texts ('': an image alone), and whether a text writes the address alone
   // (optional: older API)
   labels: z.nullish(z.array(z.string())),
+  // its labels that are the address of another site than the link (optional: older API)
+  other_site_labels: z.nullish(z.array(z.string())),
   bare: z.nullish(z.boolean()),
   // when and by whom the link was last added to the document (null: before it was recorded; optional: older API)
   added_at: z.nullish(z.string()),
