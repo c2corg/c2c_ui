@@ -62,6 +62,7 @@ describe('iconOverlay', () => {
       'filter-outline',
       'documents',
       'yeti-nivoses',
+      'yeti-nivoses-hover',
       'points',
     ]);
     expect(map.layout['yeti-nivoses'].visibility).toBe('none');
@@ -146,11 +147,11 @@ describe('iconOverlay', () => {
     const hover = (hits: unknown[]) => host.handlers[0].onHover!({} as never, hits as never);
 
     expect(hover([{ id: 3, properties: {}, geometry: { type: 'Point', coordinates: [6, 45] } }])).toBe(true);
-    expect(map.featureStates['yeti-flowcapt'][3]).toEqual({ hover: true });
+    expect(map.filters['yeti-flowcapt-hover']).toEqual(['==', ['id'], 3]);
     expect(map.canvas.style.cursor).toBe('pointer');
 
     expect(hover([])).toBe(false);
-    expect(map.featureStates['yeti-flowcapt'][3]).toEqual({ hover: false });
+    expect(map.filters['yeti-flowcapt-hover']).toEqual(['==', ['id'], -1]);
     expect(map.canvas.style.cursor).toBe('');
   });
   it('takes its layer, its handler and its card away', async () => {

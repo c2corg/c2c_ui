@@ -1,5 +1,6 @@
 // MapLibre for the specs: it needs WebGL, which jsdom has not. A map that records what it is asked, as data the
 // specs read: vi.mock('maplibre-gl', () => import('./maplibre-mock'))
+import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 import type { StyleSpecification } from 'maplibre-gl';
 import { vi } from 'vitest';
 
@@ -267,6 +268,11 @@ export class FakeMap {
   }
   addLayer(layer: StyleSpecification['layers'][number], before?: string) {
     if (this.getLayer(layer.id)) throw new Error(`layer ${layer.id} already added`);
+    // what MapLibre refuses, the map of the specs refuses: an expression a property does not take, a missing source
+    const errors = validateStyleMin({ version: 8, sources: this.style.sources, layers: [layer] } as never).filter(
+      ({ message }) => !/glyphs|sprite/.test(message)
+    );
+    if (errors.length) throw new Error(errors.map(({ message }) => message).join('\n'));
     const index = before ? this.style.layers.findIndex((l) => l.id === before) : -1;
     this.style.layers.splice(index < 0 ? this.style.layers.length : index, 0, layer);
   }

@@ -63,6 +63,7 @@
   },
   "devDependencies": {
     "@babel/core": "8.1.5",
+    "@maplibre/maplibre-gl-style-spec": "27.1.0",
     "@playwright/test": "1.65.2",
     "@types/d3-array": "3.2.2",
     "@types/d3-axis": "3.0.6",

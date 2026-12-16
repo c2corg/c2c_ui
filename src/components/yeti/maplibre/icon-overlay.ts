@@ -14,6 +14,11 @@ import type { SelectorLayer } from '@/components/yeti/yetix-types';
 
 const ICON_SIZE = 26;
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] };
+const HOVER = (id: string) => `${id}-hover`;
+// the icon under the pointer is a third bigger
+const RAISED = 1.3;
+// no feature has this id
+const NONE: FilterSpecification = ['==', ['id'], -1];
 
 export type IconOverlayName = 'nivoses' | 'romma' | 'flowcapt' | 'ffvl' | 'dataAvalanche';
 
@@ -69,7 +74,23 @@ export function iconOverlay(config: IconOverlayConfig, $gettext: Translate): Yet
               visibility: 'none',
               'icon-image': ['get', 'icon'],
               'icon-allow-overlap': true,
-              'icon-size': ['case', ['boolean', ['feature-state', 'hover'], false], 1.3, 1],
+            },
+          },
+          anchors.points
+        );
+        // the icon under the pointer, raised: a layer of its own, as a layout property takes no feature state
+        base.addLayer(
+          map,
+          {
+            id: HOVER(config.id),
+            type: 'symbol',
+            source: config.id,
+            filter: NONE,
+            layout: {
+              visibility: 'none',
+              'icon-image': ['get', 'icon'],
+              'icon-allow-overlap': true,
+              'icon-size': RAISED,
             },
           },
           anchors.points
@@ -122,7 +143,7 @@ export function iconOverlay(config: IconOverlayConfig, $gettext: Translate): Yet
         let hovered: number | string | null = null;
         const unhover = () => {
           if (hovered === null) return;
-          map.setFeatureState({ source: config.id, id: hovered }, { hover: false });
+          map.setFilter(HOVER(config.id), NONE);
           hovered = null;
           map.getCanvas().style.cursor = '';
         };
@@ -136,6 +157,7 @@ export function iconOverlay(config: IconOverlayConfig, $gettext: Translate): Yet
           shown,
           (show) => {
             map.setLayoutProperty(config.id, 'visibility', visibility(show));
+            map.setLayoutProperty(HOVER(config.id), 'visibility', visibility(show));
             if (show) load();
             else {
               close();
@@ -173,7 +195,7 @@ export function iconOverlay(config: IconOverlayConfig, $gettext: Translate): Yet
             if (hovered !== hit.id) {
               unhover();
               hovered = hit.id;
-              map.setFeatureState({ source: config.id, id: hit.id }, { hover: true });
+              map.setFilter(HOVER(config.id), ['==', ['id'], hit.id]);
             }
             map.getCanvas().style.cursor = 'pointer';
             return true;
