@@ -1514,6 +1514,37 @@ describe('ExternalLinks', () => {
     expect(older!.find('.bare-tag').exists()).toBe(false);
   });
 
+  it('tags the labels of a new link that are the address of another site', async () => {
+    const doc = {
+      document_id: 37,
+      document_type: 'r',
+      title: 'Voie',
+      title_prefix: null,
+      langs: ['fr'],
+      labels: ['le topo', 'trusted.org'],
+      other_site_labels: ['trusted.org'],
+    };
+    api.getExternalLinks.mockReturnValue(
+      answer({
+        total: 2,
+        counts: COUNTS,
+        links: [
+          externalLink('http://spam.example/', { new: true, documents: [doc] }),
+          // not a new link: not tagged
+          externalLink('http://old.example/', { new: false, documents: [{ ...doc, document_id: 38 }] }),
+        ],
+      })
+    );
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    const [fresh, old] = wrapper.findAll('.documents li');
+    const tags = fresh!.findAll('.other-site-tag');
+    expect(tags.map((tag) => tag.text())).toEqual(['Label of another site']);
+    // right after the label it is about
+    expect(tags[0]!.element.previousElementSibling!.textContent).toBe('«\u00a0trusted.org\u00a0»');
+    expect(old!.find('.other-site-tag').exists()).toBe(false);
+  });
+
   it('lists the new links, when and by whom they were added, and drops one once reviewed', async () => {
     api.getExternalLinks.mockReturnValue(
       answer({
