@@ -145,6 +145,35 @@ describe('winterRoutesOverlay', () => {
     await flushPromises();
     expect(Yetix.winterRoutes).toEqual([]);
   });
+  it('does not close the card that a later click opened, when its answer comes', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const host = fakeHost();
+    const Yetix = useYetixStore();
+    Yetix.setShowWinterRoute(true);
+    winterRoutesOverlay((text) => text).add(newMap() as never, anchors, host);
+    const [handler] = host.handlers;
+    let reply!: (value: Response) => void;
+    fetchSpy.mockImplementationOnce(() => new Promise<Response>((resolve) => (reply = resolve)));
+    click(undefined as never, handler);
+    // the layer is hidden, another overlay opens its card on the next click
+    Yetix.setShowWinterRoute(false);
+    click(undefined as never, handler);
+    reply({ json: () => Promise.resolve({ features: [route(1)] }) } as Response);
+    await flushPromises();
+    expect(host.popup.close).not.toHaveBeenCalled();
+    // the selection is still the answer to its click
+    expect(Yetix.winterRoutes.map((r) => r.properties.id)).toEqual([1]);
+  });
+  it('closes the card another layer opened under the click that found the route', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => answer(route(1)));
+    const host = fakeHost();
+    const Yetix = useYetixStore();
+    Yetix.setShowWinterRoute(true);
+    winterRoutesOverlay((text) => text).add(newMap() as never, anchors, host);
+    click(undefined as never, host.handlers[0]);
+    await flushPromises();
+    expect(host.popup.close).toHaveBeenCalledOnce();
+  });
   it('asks about a window around the click when the map is tilted (the 3D view)', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => answer(route(1)));
     const map = newMap();

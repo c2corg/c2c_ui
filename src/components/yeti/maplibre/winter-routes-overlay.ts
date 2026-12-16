@@ -189,7 +189,9 @@ export function winterRoutesOverlay($gettext: Translate): YetiOverlay {
         // the clicks, whichever comes first (`applied`: the application of the last click)
         let sequence = 0;
         let applied: Promise<void> = Promise.resolve();
-        const select = (event: MapMouseEvent) => {
+        // the clicks of the map, all of them: the card that a click opened after this one asked is not for this answer to close
+        let clicks = 0;
+        const select = (event: MapMouseEvent, click: number) => {
           const shift = (event.originalEvent as MouseEvent).shiftKey;
           const { bounds, size, pixel } = questionAt(map, event.point);
           if (!shift) sequence++;
@@ -217,8 +219,9 @@ export function winterRoutesOverlay($gettext: Translate): YetiOverlay {
                 // shift on a route selected takes it from the selection
                 if (same >= 0) next.splice(same, 1);
                 else next.push(found);
-                // what another layer opened under this click goes: the route is what was meant
-                host.popup.close();
+                // what another layer opened under this click goes: the route is what was meant. Not the card of a click
+                // after it (the layer hidden meanwhile, a bulletin opened)
+                if (click === clicks) host.popup.close();
               }
               Yetix.setWinterRoutes(next);
             })
@@ -230,7 +233,8 @@ export function winterRoutesOverlay($gettext: Translate): YetiOverlay {
         base.addHandler(host, {
           priority: 45,
           onClick(event) {
-            if (Yetix.showWinterRoute && map.getZoom() >= ICON_MIN_ZOOM_MAPLIBRE) select(event);
+            const click = ++clicks;
+            if (Yetix.showWinterRoute && map.getZoom() >= ICON_MIN_ZOOM_MAPLIBRE) select(event, click);
             return false;
           },
         });
