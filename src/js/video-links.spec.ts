@@ -201,6 +201,25 @@ describe('addThumbnails', () => {
     expect(duration.textContent).toBe('1:02');
   });
 
+  it('leaves a video beside an image, punctuation, or in a paragraph of a list item', () => {
+    const container = prepared(
+      `<p>${embed()}<img src="https://media.test/1.jpg"></p><p>${embed()} !</p><ul><li><p>${embed()}</p></li></ul>`
+    );
+    expect(container.querySelectorAll('.video-thumbnail')).toHaveLength(0);
+    // a line break and spaces are nothing
+    expect(prepared(`<p> ${embed()}<br></p>`).querySelectorAll('.video-thumbnail')).toHaveLength(1);
+  });
+
+  it('credits the author whatever the duration on the thumbnail', () => {
+    const container = prepared(`<p>${embed()}</p>`);
+    applyCredits(
+      container,
+      [{ provider: 'youtube', video_id: YT, status: 'ok', title: 'Bunny', author_name: '42', duration: 42 }],
+      { gone: 'video removed', restricted: 'not playable' }
+    );
+    expect(container.querySelector('.video-credit')!.textContent).toContain('42');
+  });
+
   it('leaves a link, a video in a sentence or a list, and adds one thumbnail only', () => {
     const container = prepared(
       `<p>${embed('link')}</p><p>see ${embed()}</p><ul><li>${embed()}</li></ul><p>${embed()} <a href="https://x.test">x</a></p>`

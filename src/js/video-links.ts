@@ -271,9 +271,11 @@ export function addThumbnails(container: Element, options: ThumbnailOptions): vo
       !block ||
       block.tagName !== 'P' ||
       block === container ||
+      // not in a list or a table, even in a paragraph of it
+      block.parentElement?.closest('li, td, th, dd, dt') ||
       !button ||
       block.querySelector('.video-thumbnail') ||
-      textAround(link, block) !== ''
+      !isAlone(link, block)
     ) {
       continue;
     }
@@ -367,9 +369,25 @@ export function formatDuration(seconds: number): string {
 }
 
 /** The text around a link (its block), without the link and what was added to it */
+// what this module and link-marks.ts add to a paragraph
+const ADDED = '.video-play, .video-credit, .video-thumbnail, .link-mark';
+
+/** Whether a link is alone in its paragraph: nothing else but spaces and line breaks (an image is something) */
+function isAlone(link: Element, block: Element): boolean {
+  const copy = block.cloneNode(true) as Element;
+  for (const added of copy.querySelectorAll(ADDED)) {
+    added.remove();
+  }
+  const index = [...block.querySelectorAll('a')].indexOf(link as HTMLAnchorElement);
+  copy.querySelectorAll('a')[index]?.remove();
+  return [...copy.childNodes].every((node) =>
+    node.nodeType === Node.TEXT_NODE ? !node.textContent?.trim() : node.nodeName === 'BR'
+  );
+}
+
 function textAround(link: Element, block: Element): string {
   const copy = block.cloneNode(true) as Element;
-  for (const added of copy.querySelectorAll('.video-play, .video-credit')) {
+  for (const added of copy.querySelectorAll(ADDED)) {
     added.remove();
   }
   const index = [...block.querySelectorAll('a')].indexOf(link as HTMLAnchorElement);
