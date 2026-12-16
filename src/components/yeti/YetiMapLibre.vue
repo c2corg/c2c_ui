@@ -1,6 +1,6 @@
 <template>
   <div class="column map-container">
-    <div class="yeti-map">
+    <div class="yeti-map" @dragover.prevent @drop.prevent="onDrop">
       <!-- the shared map: its layer panel is the one of the Layers tab (YetiView), the 3D view, the place search and the
            geolocation are its own. What Yeti draws on it: the overlays, added when it is loaded (#5648) -->
       <c2c-map
@@ -20,6 +20,8 @@
       >
         <template #layer-sections><yeti-layer-sections /></template>
       </c2c-map>
+      <!-- what the layers on show tell: the risk, the winter routes -->
+      <yeti-map-legend />
     </div>
   </div>
 </template>
@@ -31,11 +33,13 @@ import { useRoute, useRouter } from 'vue-router';
 
 import C2cMap, { type MapEdit } from '@/components/map/C2cMap.vue';
 import type { MapLoaded, MapPointerHandler } from '@/components/map/map-extension';
+import YetiMapLegend from '@/components/yeti/YetiMapLegend.vue';
 import YetiLayerSections from '@/components/yeti/maplibre/YetiLayerSections.vue';
 import { createPopup } from '@/components/yeti/maplibre/popup';
 import { loadRouteDocument } from '@/components/yeti/maplibre/route-document';
 import { editGeometryToRoute, routeToEditGeometry } from '@/components/yeti/maplibre/route-edit';
 import { yetiOverlays } from '@/components/yeti/maplibre/yeti-overlays';
+import { importRouteFile } from '@/components/yeti/route-import';
 import { migrateStoredLayers, YETI_LAYER_PANEL_ID, YETI_SETTINGS_KEY } from '@/components/yeti/yeti-maplibre';
 import { useYetixStore } from '@/components/yeti/yetix';
 import type { RouteLine } from '@/components/yeti/yetix-types';
@@ -69,6 +73,12 @@ const { $documentUtils, $gettext, $language } = useGlobalProperties();
 const appContext = getCurrentInstance()!.appContext;
 const overlays = yetiOverlays($gettext);
 onBeforeUnmount(() => overlays.forEach((overlay) => overlay.remove()));
+
+// a GPS file dropped on the map is the route
+function onDrop(event: DragEvent) {
+  const file = event.dataTransfer?.files[0];
+  if (file) void importRouteFile(file, $gettext);
+}
 
 // --- the route: drawn by routeOverlay, edited by the editor of the shared map (the `edit` prop) ---
 

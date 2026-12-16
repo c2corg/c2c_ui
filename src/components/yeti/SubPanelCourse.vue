@@ -123,7 +123,8 @@
 
     <hr />
 
-    <info type="help">
+    <!-- the editor of the shared map has its own help, behind its ? button -->
+    <info v-if="!maplibre" type="help">
       <p v-translate>Drawing tips</p>
       <ul class="content-ul">
         <li>
@@ -198,16 +199,15 @@ import Info from '@/components/yeti/Info.vue';
 import RouteProfile from '@/components/yeti/RouteProfile.vue';
 import SimplifyTool from '@/components/yeti/SimplifyTool.vue';
 import SubPanelTitle from '@/components/yeti/SubPanelTitle.vue';
+import { importRouteFile } from '@/components/yeti/route-import';
 import { yetiMaplibreEnabled } from '@/components/yeti/yeti-maplibre';
 import { useYetixStore } from '@/components/yeti/yetix';
 import yetixEvents from '@/components/yeti/yetix-events';
-import type { RouteLine, SelectorLayer } from '@/components/yeti/yetix-types';
+import type { SelectorLayer } from '@/components/yeti/yetix-types';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { writeGpx, writeKml } from '@/js/geo/formats';
-import { readGpsContent } from '@/js/geo/gps-file-input';
 import { geometryFromLonLat } from '@/js/geo/projection';
 import isIos from '@/js/is-ios';
-import { toast } from '@/js/toast';
 import utils from '@/js/utils';
 
 const Yetix = useYetixStore();
@@ -262,33 +262,13 @@ function onRemoveFeatures() {
   }
 }
 
-// the lines of the route a GPS file gives: the lines of its tracks (the segments of a GPX track), of 2 points or more
-async function readRoute(fileName: string, content: string) {
-  const file = await readGpsContent(fileName, content).catch(() => null);
-  const lines: RouteLine[] = (file?.tracks ?? [])
-    .flatMap(({ geometry }) => (geometry.type === 'LineString' ? [geometry.coordinates] : geometry.coordinates))
-    .filter((line) => line.length >= 2)
-    .map((line) => line.map(([lon, lat, ele]) => [lon, lat, ele ?? 0]));
-  return lines.length ? { lines, title: file?.tracks[0]?.name || $gettext('GPX file') } : null;
-}
-
 async function uploadGpx(event: Event) {
   const input = event.target as HTMLInputElement;
   const file = input.files?.[0];
   if (!file) return;
   loading.value = true;
   try {
-    // a file that cannot be read: nothing
-    const content = await file.text().catch(() => null);
-    // a file without a track (iOS lets any file be chosen) keeps the current route
-    const route = content === null ? null : await readRoute(file.name, content);
-    if (!route) {
-      if (content !== null) toast({ message: $gettext('No data could be extracted from GPS file'), type: 'is-danger' });
-      return;
-    }
-    Yetix.setFeatures(route.lines);
-    Yetix.setFeaturesTitle(route.title);
-    yetixEvents.emit('fit-map-to-features');
+    await importRouteFile(file, $gettext);
   } finally {
     loading.value = false;
     // empty the input, because if user wants to upload same trace change event is not fired

@@ -181,6 +181,25 @@ describe('YetiMapLibre', () => {
       expect(sharedMap(wrapper).props('edit')).toBeNull();
       wrapper.unmount();
     });
+    it('takes the route from a GPS file dropped on the map', async () => {
+      const { wrapper } = await mountYeti();
+      const Yetix = useYetixStore();
+      const gpx =
+        '<gpx><trk><name>Col</name><trkseg><trkpt lat="45" lon="6"><ele>1200</ele></trkpt><trkpt lat="45.1" lon="6.1"><ele>1300</ele></trkpt></trkseg></trk></gpx>';
+      const file = { name: 'col.gpx', text: () => Promise.resolve(gpx) };
+
+      await wrapper.find('.yeti-map').trigger('drop', { dataTransfer: { files: [file] } });
+      await vi.waitFor(() => expect(Yetix.features).toHaveLength(1));
+
+      expect(Yetix.features[0][1]).toEqual([6.1, 45.1, 1300]);
+      expect(Yetix.featuresTitle).toBe('Col');
+      wrapper.unmount();
+    });
+    it('shows the legend of the layers on show', async () => {
+      const { wrapper } = await mountYeti();
+      expect(wrapper.find('.legend').exists()).toBe(true);
+      wrapper.unmount();
+    });
     it('starts the history of the edition again when the edit mode is turned on again', async () => {
       const { wrapper } = await mountYeti();
       const Yetix = useYetixStore();

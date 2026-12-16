@@ -765,9 +765,14 @@ onMounted(() => {
 });
 
 // a route given by a panel (not the one this layer gave the store)
-watch(features, (lines) => {
-  if (toRaw(lines) !== pushedFeatures && featuresLayer) drawStoreFeatures();
-});
+// at once: a panel fits the map to the route right after it gave it
+watch(
+  features,
+  (lines) => {
+    if (toRaw(lines) !== pushedFeatures && featuresLayer) drawStoreFeatures();
+  },
+  { flush: 'sync' }
+);
 
 // they stayed after leaving the page
 onBeforeUnmount(() => {
