@@ -36,8 +36,8 @@
 import { computed } from 'vue';
 
 import IconPopup from '@/components/yeti/maplibre/popups/IconPopup.vue';
-import { httpUrl } from '@/js/http-url';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { httpUrl } from '@/js/http-url';
 import utils from '@/js/utils';
 
 const props = defineProps({
