@@ -2335,15 +2335,18 @@ function onAuxClick(event: MouseEvent) {
   }
 }
 
-// in 3D, the markers have their own clicks (addMarkers): a click elsewhere closes the sheet
+// in 3D, the markers have their own clicks (addMarkers): a click elsewhere closes the sheet. The click goes on to the
+// handlers after it, those of the overlays of the map and of its owner (their icons and regions are drawn in 3D too)
 function onClick3d(event: MapMouseEvent) {
   if (!is3d.value) return false;
   const target = event.originalEvent.target;
   if (!(target instanceof Element && target.closest('.map-3d-marker'))) closeSheet();
-  return true;
+  return false;
 }
 
 function onDocumentsClick(event: MapMouseEvent) {
+  // in 3D, the documents have their markers: nothing of the 2D layers is under the pointer
+  if (is3d.value) return;
   // a lookup of the most recent documents, still running, is for an older click
   recentRequest?.abort();
   closeSheet();

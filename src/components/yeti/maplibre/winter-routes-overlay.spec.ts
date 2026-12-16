@@ -145,6 +145,24 @@ describe('winterRoutesOverlay', () => {
     await flushPromises();
     expect(Yetix.winterRoutes).toEqual([]);
   });
+  it('asks about a window around the click when the map is tilted (the 3D view)', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => answer(route(1)));
+    const map = newMap();
+    map.pitch = 60;
+    const host = fakeHost();
+    const Yetix = useYetixStore();
+    Yetix.setShowWinterRoute(true);
+    winterRoutesOverlay((text) => text).add(map as never, anchors, host);
+    click(map, host.handlers[0]);
+    await flushPromises();
+    const query = new URL(fetchSpy.mock.calls[0][0] as string).searchParams;
+    // the window of 81 pixels, the click at its centre; a pixel is a thousandth of a degree in the fake map
+    expect([query.get('width'), query.get('height'), query.get('i'), query.get('j')]).toEqual(['81', '81', '40', '40']);
+    const [west, south, east, north] = query.get('bbox')!.split(',').map(Number);
+    expect(east - west).toBeCloseTo(fromLonLat([0.05, 0])[0] - fromLonLat([-0.03, 0])[0], 3);
+    expect(north).toBeGreaterThan(south);
+    expect(Yetix.winterRoutes.map((r) => r.properties.id)).toEqual([1]);
+  });
   it('keeps the answer of the last click only, and survives a failing request', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);

@@ -157,6 +157,17 @@ describe('C2cMap, for its owner', () => {
       expect(wrapper.emitted('edit')).toHaveLength(1);
       wrapper.unmount();
     });
+    it('gives the clicks to the handlers of the owner in 3D too, and not to the documents', async () => {
+      const { wrapper, map } = await mountMap({ show3d: true, documents: [outingsDocument] });
+      const onClick = vi.fn(() => true);
+      add(wrapper, { priority: 50, onClick });
+      await wrapper.find('.ol-control-3d button').trigger('click');
+      await flushPromises();
+      expect(map.pitch).toBeGreaterThan(0);
+      click(map);
+      expect(onClick).toHaveBeenCalledOnce();
+      wrapper.unmount();
+    });
     it('runs the handlers of the hovers in order, as the clicks', async () => {
       const { wrapper, map } = await mountMap();
       const onHover = vi.fn(() => true);

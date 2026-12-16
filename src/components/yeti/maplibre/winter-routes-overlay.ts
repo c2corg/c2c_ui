@@ -55,6 +55,37 @@ export function featureInfoUrl(
   return `${WMS}?${params}`;
 }
 
+// the half side, in pixels, of the window around a click on a tilted map
+const WINDOW = 40;
+
+// What to ask the WMS for a click: the map as it is seen, bounds, size and pixel of the click. On a tilted map (the 3D
+// view), the bounds of the view are not the frame of its picture: the question is about a window of pixels around the
+// click, the points around it taken on the ground
+export function questionAt(map: MapLibreMap, point: { x: number; y: number }) {
+  if (!(map.getPitch() > 0)) {
+    const bounds = map.getBounds();
+    const canvas = map.getCanvas();
+    return {
+      bounds: { west: bounds.getWest(), south: bounds.getSouth(), east: bounds.getEast(), north: bounds.getNorth() },
+      size: { width: canvas.clientWidth, height: canvas.clientHeight },
+      pixel: point,
+    };
+  }
+  const around = [
+    map.unproject([point.x - WINDOW, point.y]),
+    map.unproject([point.x + WINDOW, point.y]),
+    map.unproject([point.x, point.y - WINDOW]),
+    map.unproject([point.x, point.y + WINDOW]),
+  ];
+  const lngs = around.map((lngLat) => lngLat.lng);
+  const lats = around.map((lngLat) => lngLat.lat);
+  return {
+    bounds: { west: Math.min(...lngs), south: Math.min(...lats), east: Math.max(...lngs), north: Math.max(...lats) },
+    size: { width: 2 * WINDOW + 1, height: 2 * WINDOW + 1 },
+    pixel: { x: WINDOW, y: WINDOW },
+  };
+}
+
 // the geometry GeoServer answers in the CRS of the request (EPSG:3857, in metres): degrees, as the store holds routes.
 // Always converted: the overlay asks for no other CRS, and no test on the values tells metres from degrees near 0
 export function routeInDegrees(feature: WinterRoute): WinterRoute {
@@ -160,22 +191,10 @@ export function winterRoutesOverlay($gettext: Translate): YetiOverlay {
         let applied: Promise<void> = Promise.resolve();
         const select = (event: MapMouseEvent) => {
           const shift = (event.originalEvent as MouseEvent).shiftKey;
-          const bounds = map.getBounds();
-          const canvas = map.getCanvas();
+          const { bounds, size, pixel } = questionAt(map, event.point);
           if (!shift) sequence++;
           const asked = sequence;
-          const answer = fetch(
-            featureInfoUrl(
-              {
-                west: bounds.getWest(),
-                south: bounds.getSouth(),
-                east: bounds.getEast(),
-                north: bounds.getNorth(),
-              },
-              { width: canvas.clientWidth, height: canvas.clientHeight },
-              event.point
-            )
-          )
+          const answer = fetch(featureInfoUrl(bounds, size, pixel))
             .then((response) => response.json() as Promise<GeoJSON.FeatureCollection>)
             // settled as soon as it is: a failure waits for the clicks before it without being unhandled meanwhile
             .then(
