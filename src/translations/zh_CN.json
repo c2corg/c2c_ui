@@ -338,7 +338,6 @@
     "Danger rating - low": "危险等级 - 低",
     "Danger rating - moderate": "危险等级 - 中等",
     "Danger rating - very high": "危险等级 - 非常高",
-    "Danger:": "危险:",
     "Data like orientation, rock type, route type (such as return trip or loop) and route configuration type (such as ridge or gully).": "朝向、岩石类型、路线类型(如原路返回或环线)以及线路地形类型(如山脊或冲沟)",
     "Day": "日期",
     "Deletable until %{date}": "%{date}前可删除",
@@ -585,7 +584,6 @@
     "Map filter on": "地图过滤开启",
     "Map, guidebook, known route, planning for a plan B, (re) evaluation of route during trip?": "地图、路书、已知路线、备用计划、出行中的再评估",
     "Masked": "被屏蔽",
-    "Massifs could not be loaded": "无法加载山区",
     "Merge %{n} copy into #%{id}": [
       "将%{n}个副本合并到 #%{id}"
     ],
@@ -814,7 +812,6 @@
     "Small group = 2 to 4 people": "小团队 = 2至4个人",
     "Small group with load shedding distance": "具有降低雪层负载的间隔的小团队",
     "Small group without distance": "没有间隔的小团队",
-    "Snow cover from %{north} m (north), %{south} m (south)": "积雪覆盖：北坡%{north} m起，南坡%{south} m起",
     "Soft mobility outing": "软交通出行",
     "Sophie Picture Contest": "Sophie 摄影比赛",
     "Sort by": "排序方式",

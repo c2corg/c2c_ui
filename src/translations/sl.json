@@ -197,7 +197,6 @@
       "(po: %{n} točke)",
       "(po: %{n} točk)"
     ],
-    "(forecast)": "(napoved)",
     "(frees %{size})": "(sprosti %{size})",
     "(temporary redirection)": "(začasna preusmeritev)",
     "/ %{n} route": [
@@ -530,7 +529,6 @@
     "Danger rating - low": "Majhna nevarnost",
     "Danger rating - moderate": "Zmerna nevarnost",
     "Danger rating - very high": "Zelo velika nevarnost",
-    "Danger:": "Nevarnost:",
     "Dark": "Temna",
     "Dark theme and larger text: Me → Settings.": "Temna tema in večje besedilo: Jaz → Nastavitve.",
     "Data like orientation, rock type, route type (such as return trip or loop) and route configuration type (such as ridge or gully).": "Podatki, kot so orientacija, vrsta kamnine, vrsta itinerarja (povratno, zanka ...) in konfiguracija smeri (npr greben ali žleb).",
@@ -741,8 +739,6 @@
     "Forum: a place to chat about technical matters, or just petty talk": "Forum: prostor za razpravo o tehničnih zadevah ali za klepet",
     "Forum: the discussions of the community, with your notifications.": "Forum: razprave skupnosti, skupaj z vašimi obvestili.",
     "Free this space": "Sprostite ta prostor",
-    "Fresh snow": "Svež sneg",
-    "Fresh snow in 24 h (cm)": "Svež sneg v 24 urah (cm)",
     "From": "Od",
     "From %{start} to %{end}": "Od %{start} do %{end}",
     "From danger 3, consider the slopes which dominate the route": "Od nevarnosti 3 navzgor, upoštevajte pobočja nad potjo.",
@@ -1000,7 +996,6 @@
     "Map shown alone": "Prikaz samo zemljevida",
     "Map, guidebook, known route, planning for a plan B, (re) evaluation of route during trip?": "Zemljevid, vodnički, poznavanje smeri, predvidevanje plana B, ponovno ocenjevanje smeri med turo?",
     "Masked": "Zamaskirano",
-    "Massifs could not be loaded": "Gorskih skupin ni bilo mogoče naložiti",
     "Matches the route %{title} on camptocamp.org": "Ujema se s smerjo %{title} na camptocamp.org",
     "Max terrain slope": "Največji naklon terena",
     "Me": "Jaz",
@@ -1017,7 +1012,6 @@
     "Merge into #%{id}": "Združi v #%{id}",
     "Merge the selected tracks": "Združi izbrane sledi",
     "Merge with other document": "Združi z drugim dokumentom",
-    "Merged regions": "Združena območja",
     "Merging a source document with a target document transfers all associations of the source document to the target document, and sets up a redirection from the source to the target document.": "Združitev izvornega dokumenta s ciljnim dokumentom prenese vse povezave izvornega dokumenta na ciljni dokument in nastavi preusmeritev iz izvornega v ciljni dokument.",
     "Metaskirando: an aggregator of ski outings in Europe": "Metaskirando: zbiralnik smučarskih tur v Evropi",
     "Meteo": "Vremenska",
@@ -1123,7 +1117,6 @@
     "Non sensitive period": "Neobčutljivo obdobje",
     "NonCommercial — You may not use the material for commercial purposes.": "NonCommercial – gradiva ne smete uporabljati v komercialne namene.",
     "Normal": "Običajna",
-    "North (cm)": "Sever (cm)",
     "North up": {
       "Map controls": "Sever gor"
     },
@@ -1489,7 +1482,6 @@
     "Small group = 2 to 4 people": "Mala skupina = 2 do 4 ljudi",
     "Small group with load shedding distance": "Mala skupina z razbremenitveno razdaljo",
     "Small group without distance": "Mala skupina brez razbremenitvene razdalje",
-    "Snow cover from %{north} m (north), %{south} m (south)": "Snežna odeja od %{north} m (sever), %{south} m (jug)",
     "Snow quality and snow cover": "Kakovost snega in snežna odeja",
     "Snowpack stability": "Stabilnost snežne odeje",
     "Soft mobility outing": "Izlet z mehko mobilnostjo",
@@ -1504,7 +1496,6 @@
     "Sort by": "Razvrsti po",
     "Source unavailable": "Vir ni na voljo",
     "Source:": "Dokument, ki ga je treba združiti (vir): ",
-    "South (cm)": "Jug (cm)",
     "Spam": "Neželena pošta",
     "Species zone": "Območje vrste",
     "Speed": {
