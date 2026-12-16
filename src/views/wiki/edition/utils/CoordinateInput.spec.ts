@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import CoordinateInput from './CoordinateInput.vue';
 
-import { getPreferences } from '@/js/vue-plugins/local-storage';
+import { useSyncedPreferencesStore } from '@/stores/synced-preferences';
 
 const GRENOBLE: [number, number] = [5.678611, 45.182778];
 const ZERMATT: [number, number] = [7.749117, 46.020713];
@@ -45,9 +45,8 @@ const leave = (wrapper: Wrapper) => wrapper.find('.coordinate-input').trigger('f
 const emitted = (wrapper: Wrapper) => wrapper.emitted('update:modelValue') as [[number, number]][] | undefined;
 
 describe('CoordinateInput', () => {
-  beforeEach(() => getPreferences('CoordinateInput').remove('format'));
+  beforeEach(() => window.localStorage.clear());
   afterEach(() => {
-    getPreferences('CoordinateInput').remove('format');
     document.body.innerHTML = '';
   });
 
@@ -61,9 +60,9 @@ describe('CoordinateInput', () => {
     expect(formatButtons(mountInput(ZERMATT))).toContain('LV95');
   });
 
-  it('keeps the format chosen for the next points, LV95 in Switzerland only', async () => {
+  it('keeps the format chosen for the next points, on all the devices, LV95 in Switzerland only', async () => {
     await choose(mountInput(ZERMATT), 'LV95');
-    expect(getPreferences('CoordinateInput').get('format')).toBe('lv95');
+    expect(useSyncedPreferencesStore().get('coordinates.format')).toBe('lv95');
 
     expect(boxValues(mountInput(ZERMATT))).toEqual({ east: '2624044', north: '1096621' });
     expect(boxValues(mountInput(GRENOBLE))).toEqual({ lon: '5,678611', lat: '45,182778' });

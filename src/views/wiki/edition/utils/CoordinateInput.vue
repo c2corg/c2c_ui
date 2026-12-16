@@ -82,7 +82,7 @@ import {
   type CoordinateFormat,
 } from '@/js/geo/coordinate-formats';
 import { formatNumber } from '@/js/length-format';
-import { getPreferences } from '@/js/vue-plugins/local-storage';
+import { useSyncedPreferencesStore } from '@/stores/synced-preferences';
 
 const props = defineProps({
   // [longitude, latitude], null when the document has no point yet
@@ -98,9 +98,11 @@ const { $gettext, $language } = useGlobalProperties();
 
 const id = useId();
 
-// the format chosen last, on this device: a user of the Swiss grid finds it again on the next point
-const preferences = getPreferences('CoordinateInput');
-const chosen = ref<CoordinateFormat>(preferences.get('format', 'decimal'));
+// the format chosen last, on all the devices of a signed-in user: a user of the Swiss grid finds it again on the next
+// point
+const preferences = useSyncedPreferencesStore();
+const FORMAT_KEY = 'coordinates.format';
+const chosen = computed<CoordinateFormat>(() => preferences.get<CoordinateFormat>(FORMAT_KEY) ?? 'decimal');
 
 // LV95 near Switzerland only, UTM out of the poles; all of them while there is no point yet, to type it in any format
 const available = computed<CoordinateFormat[]>(() =>
@@ -223,8 +225,7 @@ function reset() {
 watch(() => props.modelValue, reset);
 
 function choose(choice: CoordinateFormat) {
-  chosen.value = choice;
-  preferences.set('format', choice);
+  preferences.set(FORMAT_KEY, choice);
   reset();
 }
 
