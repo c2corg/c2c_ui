@@ -35,6 +35,18 @@ describe('router scroll behavior', () => {
     expect(bus.all.get('trigger-scroll') ?? []).toEqual([]);
   });
 
+  it('stays where it is when the map moves: only the bbox of the query changes, as a pinch zoom on a phone does', () => {
+    expect(scrollBehavior(route('', { bbox: '1,2,3,4' }), route('', { bbox: '5,6,7,8' }), null)).toBe(false);
+    expect(scrollBehavior(route('', { bbox: '1,2,3,4' }), route(), null)).toBe(false);
+    expect(scrollBehavior(route('', { view: 'map', bbox: '1,2,3,4' }), route('', { view: 'map' }), null)).toBe(false);
+    // not on another page, nor with another search filter
+    expect(scrollBehavior(route('', { bbox: '1,2,3,4' }), route('', {}, '/routes/2'), null)).toEqual({
+      left: 0,
+      top: 0,
+    });
+    expect(scrollBehavior(route('', { bbox: '1,2,3,4', act: 'hiking' }), route(), null)).toEqual({ left: 0, top: 0 });
+  });
+
   it('scrolls to the top when other parameters change, as a new page of a list', () => {
     expect(scrollBehavior(route('', { offset: '30' }), route(), null)).toEqual({ left: 0, top: 0 });
     expect(scrollBehavior(route('', { offset: '30', layer: 'esri' }), route(), null)).toEqual({ left: 0, top: 0 });
