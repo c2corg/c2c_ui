@@ -107,11 +107,15 @@ describe('Yetix store', () => {
     expect(Yetix.showRomma).toBe(true);
     expect(Yetix.showNivoses).toBe(undefined);
     expect(Yetix.features).toHaveLength(1);
-    // stored in web mercator metres, read in degrees
-    expect(Yetix.features[0].map(([lon, lat, ele]) => [...fromLonLat([lon, lat]).map(Math.round), ele])).toEqual([
+    // stored in web mercator metres, read in degrees: three values, the elevation once
+    expect(Yetix.features[0].every((position) => position.length === 3)).toBe(true);
+    expect(
+      Yetix.features[0].map((position) => [...fromLonLat(position.slice(0, 2)).map(Math.round), position[2]])
+    ).toEqual([
       [1, 2, 3],
       [4, 5, 6],
     ]);
+    expect(Yetix.features[0][0]).toEqual([expect.closeTo(1 / 111319.49, 7), expect.closeTo(2 / 111325.14, 7), 3]);
     expect(Yetix.featuresTitle).toBe('Saved route');
   });
 

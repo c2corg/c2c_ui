@@ -399,7 +399,11 @@ export const useYetixStore = defineStore('yetix', () => {
     // features (routeLayer)
     // first, get saved features
     const savedFeatures = (preferences.get('yeti-map-features', []) as number[][][]).map((line) =>
-      line.map((position) => [...toLonLat(position), position[2] ?? 0])
+      line.map((position) => {
+        // toLonLat keeps the elevation: only x and y, then the elevation once
+        const [lon, lat] = toLonLat(position);
+        return [lon, lat, position[2] ?? 0];
+      })
     );
     // if data, set features/featuresTitle
     if (savedFeatures.length) {
