@@ -1,19 +1,30 @@
 <template>
   <!-- the card of an icon of the map: its coloured header, its content -->
-  <div class="icon-popup" @pointermove.stop>
-    <p class="icon-popup-header" :style="{ background: color }"><slot name="header" /></p>
+  <div class="icon-popup" @pointermove.stop @keydown.esc="closable && $emit('close')">
+    <p class="icon-popup-header" :class="{ 'has-close': closable }" :style="{ background: color }">
+      <slot name="header" />
+      <button
+        v-if="closable"
+        type="button"
+        class="delete is-small icon-popup-close"
+        :aria-label="$gettext('Close')"
+        @click="$emit('close')"
+      />
+    </p>
     <div class="icon-popup-content"><slot /></div>
   </div>
 </template>
 
 <script setup lang="ts">
 defineProps({
+  closable: Boolean,
   // the header: teal, as those of the stations, unless the card has a colour of its own
   color: {
     type: String,
     default: 'hsl(185, 45%, 40%)',
   },
 });
+defineEmits<{ close: [] }>();
 </script>
 
 <style scoped>
@@ -33,6 +44,16 @@ defineProps({
   padding: 5px 0;
   text-align: center;
   color: var(--c2c-white);
+}
+.icon-popup-header.has-close {
+  position: relative;
+  padding-inline: 1.75rem;
+}
+.icon-popup-close {
+  position: absolute;
+  inset-inline-end: 5px;
+  top: 50%;
+  transform: translateY(-50%);
 }
 .icon-popup-content {
   text-align: center;

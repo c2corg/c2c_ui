@@ -70,13 +70,16 @@ export function createPopup(map: MapLibreMap, appContext: AppContext): OverlayPo
     render(null, element);
   });
   const owns = (owner?: PopupOwner) => owner === undefined || owner === current;
+  const close = (owner?: PopupOwner) => {
+    if (owns(owner)) popup.remove();
+  };
 
   return {
     open(lngLat, component, props = {}, owner) {
       // the one open first: MapLibre emits `close` at once when addTo replaces an open popup, which would take away the
       // content rendered for the new one
       popup.remove();
-      const vnode = h(component, { ...props, onClose: () => popup.remove() });
+      const vnode = h(component, { ...props, onClose: () => close(owner) });
       vnode.appContext = appContext;
       render(vnode, element);
       current = owner;
@@ -84,9 +87,7 @@ export function createPopup(map: MapLibreMap, appContext: AppContext): OverlayPo
       // observed once opened: it tells the size at once, the first time the map moves
       if (typeof ResizeObserver !== 'undefined') (resizes ??= new ResizeObserver(showWhole)).observe(element);
     },
-    close(owner) {
-      if (owns(owner)) popup.remove();
-    },
+    close,
     isOpen: (owner) => popup.isOpen() && owns(owner),
   };
 }

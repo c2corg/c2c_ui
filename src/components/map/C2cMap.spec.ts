@@ -2435,7 +2435,7 @@ describe('C2cMap', () => {
       },
     };
 
-    it('opens in the popup of the map at the click, with its header, and goes with a click elsewhere', async () => {
+    it('opens in the popup of the map and can be dismissed by the user', async () => {
       vi.mocked(biodivSportsService.fetchData).mockResolvedValue({ data: { results: [] } } as never);
       const { wrapper, map } = await mountMap({ protectionAreasByDefault: true });
       map.rendered = [area];
@@ -2449,6 +2449,16 @@ describe('C2cMap', () => {
       expect(card).toContain('Réserve des Bauges');
       expect(card).toContain('Contact OFB');
       expect(card).toContain('Learn more');
+
+      const closeButton = () =>
+        (popup.content as HTMLElement).querySelector<HTMLButtonElement>('button[aria-label="Close"]')!;
+      closeButton().click();
+      expect(popup.isOpen()).toBe(false);
+      click(map);
+      closeButton().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expect(popup.isOpen()).toBe(false);
+      click(map);
+      expect(popup.isOpen()).toBe(true);
 
       // a click where there is no area closes it
       map.rendered = [];

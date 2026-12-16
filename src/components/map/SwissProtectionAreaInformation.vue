@@ -1,6 +1,6 @@
 <template>
   <!-- the card of a protection area of the Swiss federal map, in a popup of the map as those of the stations -->
-  <icon-popup class="protection-card">
+  <icon-popup class="protection-card" closable @close="$emit('close')">
     <template #header>{{ sensitiveAreaHeader($gettext) }}</template>
     <div class="area-card">
       <p class="swiss-type">{{ type }}</p>
@@ -48,6 +48,7 @@ const props = defineProps({
     required: true,
   },
 });
+defineEmits<{ close: [] }>();
 
 const { $gettext, $language } = useGlobalProperties();
 

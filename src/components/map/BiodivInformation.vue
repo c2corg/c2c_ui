@@ -1,6 +1,6 @@
 <template>
   <!-- the card of a sensitive area in a popup of the map, as those of the stations: its header, its content -->
-  <icon-popup class="protection-card">
+  <icon-popup class="protection-card" closable @close="$emit('close')">
     <template #header>{{ sensitiveAreaHeader($gettext) }}</template>
     <div class="area-card">
       <!-- the kinds of biodiv-areas.ts: $gettext('Nature reserve') $gettext('Biotope protection order')
@@ -83,6 +83,7 @@ const props = defineProps({
     required: true,
   },
 });
+defineEmits<{ close: [] }>();
 
 const { $dateUtils, $gettext } = useGlobalProperties();
 
