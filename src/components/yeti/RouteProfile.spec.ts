@@ -83,8 +83,6 @@ describe('RouteProfile', () => {
     ];
     const fix = vi.spyOn(elevations, 'fixRouteElevations').mockResolvedValue({
       lines: filled,
-      offset: 0,
-      replaced: 2,
       filled: true,
     });
     const notice = vi.spyOn(toast, 'toast').mockImplementation(() => undefined as never);
@@ -112,7 +110,7 @@ describe('RouteProfile', () => {
       ],
     ];
     Yetix.setFeatures(other);
-    finish({ lines: [], offset: 0, replaced: 0, filled: true });
+    finish({ lines: [], filled: true });
     await flushPromises();
 
     expect(Yetix.features).toEqual(other);
