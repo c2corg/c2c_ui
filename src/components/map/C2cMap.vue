@@ -2131,6 +2131,21 @@ function onPointerMove(event: MapMouseEvent) {
   }
 }
 
+// the hover of the documents (their highlight, their tooltip), not the cursor: whoever has the pointer sets it
+function clearDocumentHover() {
+  if (hoveredKey.value !== null || highlightedTrack) {
+    setHoveredKey(null);
+    highlightTrack(null);
+    emit('highlight-document', null);
+  }
+  if (hoveredUserTrack) {
+    hoveredUserTrack = null;
+    emit('highlight-user-track', null);
+  }
+  moveTrackCursor(null);
+  hideTrackTooltip();
+}
+
 function onPointerOut() {
   setHoveredKey(null);
   if (hoveredUserTrack) {
@@ -2388,10 +2403,25 @@ function dispatchClick(event: MapMouseEvent) {
   }
 }
 
+// the handler that has the pointer: what another one that takes it over must not leave behind
+let hoverOwner: MapPointerHandler | null = null;
+
 function dispatchHover(event: MapMouseEvent) {
+  let owner: MapPointerHandler | null = null;
   for (const handler of handlers.list()) {
-    if (handler.onHover && handler.onHover(event, hitsFor(handler, event)) === true) return;
+    if (handler.onHover && handler.onHover(event, hitsFor(handler, event)) === true) {
+      owner = handler;
+      break;
+    }
   }
+  if (owner && hoverOwner && hoverOwner !== owner) {
+    // the handler that had the pointer, with nothing under it: it takes its hover effects away
+    hoverOwner.onHover?.(event, []);
+  } else if (owner && !hoverOwner) {
+    // the documents of the map, which no handler takes the pointer from by returning true
+    clearDocumentHover();
+  }
+  hoverOwner = owner;
 }
 
 // with a finger, the second tap of a double tap zooms: wait for it

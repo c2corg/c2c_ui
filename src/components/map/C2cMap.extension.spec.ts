@@ -168,6 +168,24 @@ describe('C2cMap, for its owner', () => {
       expect(onHover).toHaveBeenCalledOnce();
       wrapper.unmount();
     });
+    it('tells the handler that had the pointer, with nothing under it, when another takes it', async () => {
+      const { wrapper, map } = await mountMap();
+      let first = true;
+      // the handler of priority 40 has the pointer the first time, the one of 50 the second
+      const low = vi.fn(() => first);
+      const high = vi.fn(() => !first);
+      add(wrapper, { priority: 40, onHover: low });
+      add(wrapper, { priority: 50, onHover: high });
+      hover(map);
+      expect(low).toHaveBeenCalledTimes(1);
+      first = false;
+      hover(map);
+      // 40 lost the pointer without being asked again: it is, with no feature under it
+      expect(low).toHaveBeenCalledTimes(3);
+      expect(low).toHaveBeenLastCalledWith(expect.anything(), []);
+      expect(high).toHaveBeenCalledTimes(1);
+      wrapper.unmount();
+    });
     it('stops giving the events to a handler that was removed', async () => {
       const { wrapper, map } = await mountMap();
       const onClick = vi.fn();
