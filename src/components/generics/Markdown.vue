@@ -8,6 +8,7 @@
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
+import c2c from '@/js/apis/c2c';
 import { markArchiveLinks } from '@/js/archive-links';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import config from '@/js/config';
@@ -21,7 +22,7 @@ import {
 } from '@/js/image-urls';
 import { injectLinkMarks, linkMarkRoute, markLinks } from '@/js/link-marks';
 import { loadSanitizer } from '@/js/sanitizer';
-import { addPlayButtons } from '@/js/video-links';
+import { addPlayButtons, applyCredits, videoKeys } from '@/js/video-links';
 import type { ViewerImage } from '@/js/vue-plugins/image-viewer';
 
 // copied from vue router : https://github.com/vuejs/vue-router/blob/dev/src/components/link.js
@@ -142,6 +143,7 @@ async function compute() {
       close: $gettext('close', 'video'),
       player: (title) => $gettext('Video player: %{title}', { title }),
     });
+    loadVideoCredits(container, asked);
 
     addClasses('div[c2c\\:role=info]', ['notification', 'is-info']);
     addClasses('div[c2c\\:role=warning]', ['notification', 'is-warning']);
@@ -162,6 +164,25 @@ async function compute() {
   });
 
   applyLinkMarks();
+}
+
+// the videos of GET /videos asked at once
+const VIDEOS_PER_REQUEST = 100;
+
+/** Shows the title, author and duration of the videos, once the API gives them (video-links.ts applyCredits) */
+function loadVideoCredits(container: HTMLElement, asked: number) {
+  const keys = videoKeys(container);
+  for (let start = 0; start < keys.length; start += VIDEOS_PER_REQUEST) {
+    c2c.getVideos(keys.slice(start, start + VIDEOS_PER_REQUEST)).then((response) => {
+      // a content changed meanwhile has its own links
+      if (asked === computing) {
+        applyCredits(container, response.data.videos, {
+          gone: $gettext('video removed'),
+          restricted: $gettext('video not playable here'),
+        });
+      }
+    });
+  }
 }
 
 function computeEmojis(emojis: Iterable<HTMLImageElement>) {
@@ -526,6 +547,11 @@ div[c2c\:role='danger'] {
 }
 
 /* the player, added under the paragraph of the link on a click */
+/* the author and the site of a video, after its play button */
+.video-credit {
+  color: var(--c2c-grey);
+}
+
 .video-player {
   margin: 0.5em 0 1em;
   text-align: center;

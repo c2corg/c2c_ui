@@ -191,7 +191,9 @@ export function addPlayButtons(container: Element, labels: PlayLabels): void {
     button.type = 'button';
     button.className = 'video-play no-print';
     button.setAttribute('aria-expanded', 'false');
-    const showPlay = () => (button.textContent = `▶ ${labels.play}`);
+    // "▶ play", or the duration once known (applyCredits)
+    button.dataset.play = `▶ ${labels.play}`;
+    const showPlay = () => (button.textContent = button.dataset.play!);
     showPlay();
 
     let opened: HTMLDivElement | null = null;
@@ -209,5 +211,151 @@ export function addPlayButtons(container: Element, labels: PlayLabels): void {
       button.setAttribute('aria-expanded', 'true');
     });
     link.after(' ', button);
+  }
+}
+
+/** `provider:id`, as GET /videos takes it */
+export function videoKey({ provider, videoId }: VideoRef): string {
+  return `${provider}:${videoId}`;
+}
+
+/** The videos of the links of a container, each once */
+export function videoKeys(container: Element): string[] {
+  const keys = new Set<string>();
+  for (const link of container.querySelectorAll('a[c2c\\:role=video]')) {
+    const ref = readVideoLink(link);
+    if (ref) {
+      keys.add(videoKey(ref));
+    }
+  }
+  return [...keys];
+}
+
+/** What the API says of a video (GET /videos) */
+export interface VideoCredit {
+  provider: string;
+  video_id: string;
+  status: string;
+  title?: string | null;
+  author_name?: string | null;
+  author_url?: string | null;
+  duration?: number | null;
+}
+
+export interface CreditLabels {
+  /** After a video its site removed */
+  gone: string;
+  /** After a video private, or that its site does not let others play */
+  restricted: string;
+}
+
+const SITE_NAMES: Record<VideoProvider, string> = { youtube: 'YouTube', vimeo: 'Vimeo', dailymotion: 'Dailymotion' };
+
+function normalized(text: string): string {
+  return text
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(/[\s()[\].,:;!?«»"'-]+/g, ' ')
+    .trim();
+}
+
+/** Whether the text of a link is its address (a bare URL, [video]): the title replaces it */
+function isAddress(text: string, href: string): boolean {
+  const trimmed = text.trim();
+  return trimmed === href || /^(https?:\/\/|www\.)\S+$/i.test(trimmed);
+}
+
+/** `1:58`, `1:02:03` */
+export function formatDuration(seconds: number): string {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = String(seconds % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+}
+
+/** The text around a link (its block), without the link and what was added to it */
+function textAround(link: Element, block: Element): string {
+  const copy = block.cloneNode(true) as Element;
+  for (const added of copy.querySelectorAll('.video-play, .video-credit')) {
+    added.remove();
+  }
+  const index = [...block.querySelectorAll('a')].indexOf(link as HTMLAnchorElement);
+  copy.querySelectorAll('a')[index]?.remove();
+  return normalized(copy.textContent ?? '');
+}
+
+/**
+ * Shows what the site of each video of a container says of it (GET /videos), next to its link:
+ *
+ * - The title in place of the address, when the link shows its address (a bare URL, a [video]); a tooltip otherwise;
+ * - After the play button, the author and the site, unless the text already says them (a link to the author's page, their
+ *   name, the name of the site);
+ * - The duration in the play button (Vimeo, Dailymotion: YouTube does not give it);
+ * - No play button for a video removed or not playable here, and a word saying so.
+ *
+ * A video the API does not know, or not checked yet, stays as it is: its address, "▶ play".
+ */
+export function applyCredits(container: Element, credits: VideoCredit[], labels: CreditLabels): void {
+  const byKey = new Map(credits.map((credit) => [`${credit.provider}:${credit.video_id}`, credit]));
+  for (const link of container.querySelectorAll<HTMLAnchorElement>('a[c2c\\:role=video]')) {
+    const ref = readVideoLink(link);
+    const credit = ref && byKey.get(videoKey(ref));
+    if (!ref || !credit || link.dataset.credited) {
+      continue;
+    }
+    link.dataset.credited = 'true';
+    const button = link.nextElementSibling?.classList.contains('video-play')
+      ? (link.nextElementSibling as HTMLButtonElement)
+      : null;
+    const block = link.parentElement?.closest('p, li, td, th, dd, dt, h1, h2, h3, h4, h5, h6') ?? link.parentElement;
+    const credited = document.createElement('span');
+    credited.className = 'video-credit';
+
+    if (credit.status === 'gone' || credit.status === 'restricted') {
+      button?.remove();
+      credited.textContent = ` (${credit.status === 'gone' ? labels.gone : labels.restricted})`;
+      link.after(credited);
+      continue;
+    }
+    if (credit.status !== 'ok') {
+      continue;
+    }
+
+    const title = credit.title?.trim();
+    const text = link.textContent ?? '';
+    // what the author wrote in the link, which may name the author or the site: not an address, not our title
+    const written = isAddress(text, link.href) ? '' : normalized(text);
+    if (title && isAddress(text, link.href)) {
+      link.textContent = title;
+    } else if (title && normalized(text) !== normalized(title) && !link.title) {
+      // own words or a generic word ("Lien", "vidéo"): kept, the title on hover
+      link.title = title;
+    }
+
+    if (credit.duration && button) {
+      button.dataset.play = `▶ ${formatDuration(credit.duration)}`;
+      if (button.getAttribute('aria-expanded') !== 'true') {
+        button.textContent = button.dataset.play;
+      }
+    }
+
+    const around = block ? textAround(link, block) : '';
+    const site = SITE_NAMES[ref.provider];
+    const parts = [];
+    const author = credit.author_name?.trim();
+    const authorLinked =
+      !!credit.author_url &&
+      !!block &&
+      [...block.querySelectorAll('a')].some((other) => other !== link && other.href === credit.author_url);
+    if (author && !authorLinked && !around.includes(normalized(author)) && !written.includes(normalized(author))) {
+      parts.push(author);
+    }
+    if (!around.includes(normalized(site)) && !written.includes(normalized(site))) {
+      parts.push(site);
+    }
+    if (parts.length) {
+      credited.textContent = ` ${parts.join(' · ')}`;
+      (button ?? link).after(credited);
+    }
   }
 }

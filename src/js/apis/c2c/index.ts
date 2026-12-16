@@ -14,6 +14,7 @@ import {
   rotatedImage,
   searchResults,
   documentLink,
+  videoCredits,
 } from './schemas';
 import { type SessionRefusal, sentWithFormerToken, sessionRefusal } from './session-refusal';
 import type { Params } from './types';
@@ -112,6 +113,12 @@ export class CamptocampApi extends BaseApi {
   // the routes a GPS track most likely followed, best first; track: an encoded polyline (see encodeTrack)
   suggestRoutes(track: string, params?: Params) {
     return this.getValidated('/routes/suggest', documentsPage, { params: { ...params, track } });
+  }
+
+  // the credit of videos (title, author, duration), `provider:id` each: read from the database of the API, nothing is
+  // asked of the sites of the videos
+  getVideos(ids: string[], signal?: AbortSignal) {
+    return this.getValidated('/videos', videoCredits, { params: { ids: ids.join(',') }, signal });
   }
 
   getRecentChanges(params?: Params) {

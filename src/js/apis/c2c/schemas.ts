@@ -1141,3 +1141,19 @@ export const accountRemovalsCount = z.object({
 export const rotatedImage = z.object({
   filename: z.string(),
 });
+
+// GET /videos: what the sites of the videos of a page said of them, read by the API from its database (v6_api
+// web/videos.py); the videos it does not know are left out
+export const videoCredit = z.object({
+  provider: z.string(),
+  video_id: z.string(),
+  status: z.string(),
+  title: z.nullish(z.string()),
+  author_name: z.nullish(z.string()),
+  author_url: z.nullish(z.string()),
+  duration: z.nullish(z.number()),
+});
+
+export type VideoCredit = z.output<typeof videoCredit>;
+
+export const videoCredits = z.object({ videos: z.array(videoCredit) });

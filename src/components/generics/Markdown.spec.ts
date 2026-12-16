@@ -5,6 +5,7 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 
 import Markdown from './Markdown.vue';
 
+import c2c from '@/js/apis/c2c';
 import { LINK_MARKS_KEY, type LinkMarks } from '@/js/link-marks';
 import { loadSanitizer } from '@/js/sanitizer';
 
@@ -53,7 +54,36 @@ const mountMarkdown = async (content: string, marks?: ReturnType<typeof ref<Link
 };
 
 describe('Markdown', () => {
+  it('shows the credit of the videos the API knows', async () => {
+    const getVideos = vi.spyOn(c2c, 'getVideos').mockReturnValue({
+      then: (callback: (response: unknown) => void) =>
+        callback({
+          data: {
+            videos: [
+              {
+                provider: 'vimeo',
+                video_id: '76979871',
+                status: 'ok',
+                title: 'The New Vimeo Player',
+                author_name: 'Vimeo Staff',
+                author_url: 'https://vimeo.com/staff',
+                duration: 62,
+              },
+            ],
+          },
+        }),
+    } as never);
+    const { wrapper } = await mountMarkdown(
+      '<p><a href="https://vimeo.com/76979871" c2c:role="video" c2c:provider="vimeo" c2c:video-id="76979871" ' +
+        'c2c:form="embed">https://vimeo.com/76979871</a></p>'
+    );
+    expect(getVideos).toHaveBeenCalledWith(['vimeo:76979871']);
+    expect(wrapper.find('p').text()).toBe('The New Vimeo Player ▶ 1:02 Vimeo Staff · Vimeo');
+    getVideos.mockRestore();
+  });
+
   it('shows an old player as the link of its video, with a play button: the player only on a click', async () => {
+    vi.spyOn(c2c, 'getVideos').mockReturnValue({ then: () => undefined } as never);
     const { wrapper } = await mountMarkdown(
       '<div c2c:role="video"><iframe src="//www.youtube.com/embed/dQw4w9WgXcQ"></iframe></div>'
     );
