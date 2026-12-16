@@ -5,7 +5,7 @@
     :title="$gettext('Enable drawing and editing features on map')"
     :aria-label="iconOnly ? $gettext('Enable drawing and editing features on map') : undefined"
   >
-    <input-checkbox @update:model-value="onEditMode" :model-value="editMode" :disabled="validSimplifyTolerance">
+    <input-checkbox @update:model-value="onEditMode" :model-value="editMode">
       <span v-if="!iconOnly" v-translate> Edit mode </span>
       <fa-icon icon="pen" class="ml-1" />
     </input-checkbox>
@@ -31,8 +31,6 @@ defineProps({
 });
 
 const editMode = computed(() => Yetix.editMode);
-
-const validSimplifyTolerance = computed(() => Yetix.validSimplifyTolerance);
 
 function onEditMode() {
   Yetix.setEditMode(!editMode.value);

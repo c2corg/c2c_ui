@@ -131,17 +131,6 @@ describe('Yetix store', () => {
     expect(Yetix.yetiLegend).toBe(null);
   });
 
-  it('turns edit mode off while simplifying, and back on after', async () => {
-    const { Yetix } = await loadYetix();
-    Yetix.setEditMode(true);
-
-    Yetix.setValidSimplifyTolerance(true);
-    expect(Yetix.editMode).toBe(false);
-
-    Yetix.setValidSimplifyTolerance(false);
-    expect(Yetix.editMode).toBe(true);
-  });
-
   it('calls the yeti API', async () => {
     const { Yetix, http } = await loadYetix();
 

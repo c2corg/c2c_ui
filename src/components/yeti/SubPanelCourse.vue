@@ -89,14 +89,7 @@
           </ul>
         </div>
         <div class="column is-narrow">
-          <button
-            class="button is-primary"
-            :class="{ 'is-disabled': validSimplifyTolerance }"
-            @click="downloadCourse"
-            v-translate
-          >
-            Export route
-          </button>
+          <button class="button is-primary" @click="downloadCourse" v-translate>Export route</button>
         </div>
       </div>
     </div>
@@ -155,7 +148,6 @@ const gpsAccept = gpsFileAccept();
 
 const features = computed(() => Yetix.features);
 const featuresTitle = computed(() => Yetix.featuresTitle as string);
-const validSimplifyTolerance = computed(() => Yetix.validSimplifyTolerance);
 const hasFeaturesTitle = computed(() => !(!featuresTitle.value.length && !newFeaturesTitle.value));
 const winterRouteLayer = computed(
   () => (Yetix.overlaysLayersSelector as SelectorLayer[]).filter((layer) => layer.id === 'winter-route')[0]
@@ -217,9 +209,6 @@ function downloadFeatures(write: typeof writeGpx, extension: string, mimetype: s
 }
 
 function downloadCourse() {
-  if (validSimplifyTolerance.value) {
-    return window.alert($gettext('Action is disabled. You must confirm simplified geometry first.'));
-  }
   if (format.value === 'GPX') {
     downloadFeatures(writeGpx, '.gpx', GPX_MIME);
   } else if (format.value === 'KML') {

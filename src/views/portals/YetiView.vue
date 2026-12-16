@@ -193,7 +193,6 @@ const mapZoom = computed(() => Yetix.mapZoom);
 const areaOk = computed(() => Yetix.areaOk);
 const hasFeatures = computed(() => Yetix.hasFeatures);
 const featuresLength = computed(() => Yetix.features.length);
-const validSimplifyTolerance = computed(() => Yetix.validSimplifyTolerance);
 const selectedBulletin = computed(() => Yetix.selectedBulletin);
 const yetiTabsElement = useTemplateRef<InstanceType<typeof Tabs>>('yetiTabsElement');
 // not named tabs: it would hide the <tabs> component
@@ -223,15 +222,10 @@ const localTabs = computed(() => {
     name: $gettext('My outing'),
     icon: 'route',
   };
-  if (hasFeatures.value && !validSimplifyTolerance.value) {
+  if (hasFeatures.value) {
     tabRoute.counter = {
       text: featuresLength.value,
       title: $gettext('Route on map'),
-    };
-  }
-  if (validSimplifyTolerance.value) {
-    tabRoute.problemIcon = {
-      title: $gettext('Not simplified yet'),
     };
   }
   tabs.push(tabRoute);

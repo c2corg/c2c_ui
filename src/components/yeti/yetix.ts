@@ -124,10 +124,6 @@ const defaultState = () => ({
 
   mapZoom: 0,
   editMode: false,
-  // edit mode, while a simplification is being confirmed
-  tmpEditMode: false,
-
-  validSimplifyTolerance: false,
 });
 
 type State = ReturnType<typeof defaultState>;
@@ -218,7 +214,6 @@ export const useYetixStore = defineStore('yetix', () => {
   const showFfvl = computed(() => state.showFfvl);
   const mapZoom = computed(() => state.mapZoom);
   const editMode = computed(() => state.editMode);
-  const validSimplifyTolerance = computed(() => state.validSimplifyTolerance);
 
   // mutations
   function setTabs(tabs: YetiTab[]) {
@@ -358,21 +353,6 @@ export const useYetixStore = defineStore('yetix', () => {
   function setEditMode(editMode: boolean) {
     state.editMode = editMode;
   }
-  function setValidSimplifyTolerance(validSimplifyTolerance: boolean) {
-    state.validSimplifyTolerance = validSimplifyTolerance;
-    // when validSimplifyTolerance is OK
-    // check state for editMode:
-    // if it's on, store it (tmp), and retrieve state later
-    if (validSimplifyTolerance) {
-      if (state.editMode) {
-        state.tmpEditMode = true;
-        setEditMode(false);
-      }
-    } else if (state.tmpEditMode) {
-      setEditMode(true);
-      state.tmpEditMode = false;
-    }
-  }
   function setDefault() {
     // revert all state properties to default: a fresh copy, as the arrays are changed in place (it shared the
     // default arrays, and skipped the values null by default)
@@ -492,7 +472,6 @@ export const useYetixStore = defineStore('yetix', () => {
     showFfvl,
     mapZoom,
     editMode,
-    validSimplifyTolerance,
     setTabs,
     setActiveTab,
     setBra,
@@ -531,7 +510,6 @@ export const useYetixStore = defineStore('yetix', () => {
     setShowFfvl,
     setMapZoom,
     setEditMode,
-    setValidSimplifyTolerance,
     setDefault,
     fetchAreas,
     fetchNivoses,
