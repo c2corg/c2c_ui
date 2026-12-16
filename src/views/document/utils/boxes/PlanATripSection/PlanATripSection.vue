@@ -185,6 +185,7 @@ import PlanATripResults from './PlanATripResults.vue';
 import start from '@/assets/img/boxes/geoloc-2.svg';
 import type C2cMap from '@/components/map/C2cMap.vue';
 import { documentOverlayFilters } from '@/components/map/density-overlays';
+import { MapView } from '@/components/map/map-view';
 import NavitiaService, { type DatetimeRepresents, type Journey, type JourneyOptions } from '@/js/apis/navitia-service';
 import transportService from '@/js/apis/transport-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
@@ -653,7 +654,7 @@ async function fetchExtendedTimeframeJourney(
 }
 
 /** Get the selected access waypoint on the map */
-function handleWaypointClicked(document: { document_id: number }) {
+function handleWaypointClicked(document: C2cDocument) {
   const waypoint = accessWaypoints.value.find((w) => w.id === document.document_id);
   if (waypoint) {
     currentData.value.selectedWaypoint = waypoint;

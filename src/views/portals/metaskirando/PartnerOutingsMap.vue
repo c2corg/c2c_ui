@@ -40,6 +40,7 @@ import { computed, type PropType, useTemplateRef } from 'vue';
 import { isApproximate, sourceColor, sourceLabel } from './partner-outings-map';
 
 import type C2cMap from '@/components/map/C2cMap.vue';
+import { MapView } from '@/components/map/map-view';
 import { asDocument, type PartnerOuting, type PartnerTrack, trackDocument } from '@/js/apis/partner-outings-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { toLonLat } from '@/js/geo/projection';

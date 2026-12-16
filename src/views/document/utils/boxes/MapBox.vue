@@ -86,6 +86,7 @@ import MapLinks from './MapLinks.vue';
 import type C2cMap from '@/components/map/C2cMap.vue';
 import { documentOverlayFilters } from '@/components/map/density-overlays';
 import { parseMapUrl } from '@/components/map/map-url-state';
+import { MapView } from '@/components/map/map-view';
 import { documentOverlayScope } from '@/components/map/waypoints-overlay';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import bus from '@/js/event-bus';

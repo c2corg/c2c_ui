@@ -74,6 +74,7 @@ import {
 } from './utils/statistics/statistics-series';
 
 import { sampleTerrain } from '@/components/map/map-3d-terrain';
+import { MapView } from '@/components/map/map-view';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import type { Outing } from '@/js/apis/c2c/schemas';

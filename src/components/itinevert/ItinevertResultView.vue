@@ -129,6 +129,7 @@ import ItinevertPageSelector from './ItinevertPageSelector.vue';
 
 import type C2cMap from '@/components/map/C2cMap.vue';
 import { searchOverlayFilters } from '@/components/map/density-overlays';
+import { MapView } from '@/components/map/map-view';
 import itinevertService, { POLYGON_STYLE, type Query } from '@/js/apis/itinevert-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import constants from '@/js/constants';

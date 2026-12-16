@@ -181,6 +181,7 @@ import { useRoute } from 'vue-router';
 import MaskedDocumentVersionInfo from './utils/MaskedDocumentVersionInfo.vue';
 import { diffBlocks, hasChanged, type Block } from './utils/diff-rows';
 
+import { MapView } from '@/components/map/map-view';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { useGlobalProperties } from '@/js/composables/global-properties';
