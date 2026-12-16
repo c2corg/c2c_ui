@@ -2,7 +2,14 @@ THE map component (`C2cMap.vue`), on [MapLibre GL JS](https://maplibre.org/): th
 geometries (`track-editor.ts`, from the track editor of [eslopemap](https://github.com/eslopemap/eslopemap.github.io)).
 The Yeti portal is still on OpenLayers: `map-layers-ol.ts` and `src/js/libs/ol.ts` are only for it.
 
-- The pages use `<map-view>` (`C2cMap.vue`, loaded on first use), the edition forms `MapInputRow.vue`.
+- `LazyMapView` (`lazy-map-view.ts`, an async component, `<lazy-map-view>`) where the map is one part of a page: a
+  static import makes the chunk of the page wait for `C2cMap.vue` and MapLibre (about half of the startup JS, #4876)
+  before the page renders or asks for its document, and fail with it; `LazyMapView` lets the page render first and loads
+  the map when it is mounted (not when it is seen: being under the fold changes nothing). Its template ref is null until
+  then: keep the `?.`. A static `import C2cMap` only where the page has nothing to show without the map: the map pages
+  (`/map`, the statistics of an outing) and the edition forms (`MapInputRow.vue`, whose views call the map as soon as
+  they load). Type a ref with `InstanceType<typeof C2cMap>`, with a type-only import where the map is lazy, which keeps
+  the chunk apart.
 - Data and engines without Vue, next to the component: the layers (`map-layers.ts`, `map-slopes.ts`, `map-3d-*.ts`), the
   documents (`map-documents.ts`), the overlays (`density-overlays.ts`), the editor (`track-editor.ts`, its operations in
   `src/js/geo/track-edit/`), the times of a track (`track-times.ts`), the settings in the URL (`map-url-state.ts`).

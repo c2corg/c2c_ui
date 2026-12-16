@@ -2,7 +2,7 @@
   <!-- the map of the site (C2cMap: layers, slopes, filter on the extent, position...) with the outings as documents,
        and what the sources ask for on top: the legend of their colours and the credit of a track -->
   <div class="partner-outings-map" data-test="map">
-    <map-view
+    <lazy-map-view
       ref="map"
       :documents="documents"
       :highlighted-document="highlightedDocument"
@@ -39,6 +39,8 @@ import { computed, type PropType, useTemplateRef } from 'vue';
 
 import { isApproximate, sourceColor, sourceLabel } from './partner-outings-map';
 
+import type C2cMap from '@/components/map/C2cMap.vue';
+import { LazyMapView } from '@/components/map/lazy-map-view';
 import { asDocument, type PartnerOuting, type PartnerTrack, trackDocument } from '@/js/apis/partner-outings-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { toLonLat } from '@/js/geo/projection';
@@ -79,7 +81,7 @@ const emit = defineEmits<{
 }>();
 
 const { $gettext } = useGlobalProperties();
-const mapComponent = useTemplateRef<{ resize(): void }>('map');
+const mapComponent = useTemplateRef<InstanceType<typeof C2cMap>>('map');
 
 // the outings, then the track of one: a line of the same outing (same id), under the pointer it is the outing
 const documents = computed(() => [

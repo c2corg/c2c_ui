@@ -22,7 +22,7 @@
           'fill-parent': !pinnedMode,
         }"
       >
-        <map-view
+        <lazy-map-view
           ref="mapInstance"
           :documents="new Array(document)"
           :check-protection-areas="['r', 'w'].includes(document.type!)"
@@ -83,7 +83,9 @@ import { useRoute } from 'vue-router';
 import ElevationProfile from './ElevationProfile.vue';
 import MapLinks from './MapLinks.vue';
 
+import type C2cMap from '@/components/map/C2cMap.vue';
 import { documentOverlayFilters } from '@/components/map/density-overlays';
+import { LazyMapView } from '@/components/map/lazy-map-view';
 import { parseMapUrl } from '@/components/map/map-url-state';
 import { documentOverlayScope } from '@/components/map/waypoints-overlay';
 import { useGlobalProperties } from '@/js/composables/global-properties';
@@ -108,7 +110,7 @@ const { documentType } = useDocumentType(props);
 const overlayFilters = computed(() => documentOverlayFilters(props.document));
 
 // named apart from the map-view tag
-const mapInstance = useTemplateRef<{ fitMapToDocuments(): void; isMovedByUser(): boolean }>('mapInstance');
+const mapInstance = useTemplateRef<InstanceType<typeof C2cMap>>('mapInstance');
 
 const mapLinksAreVisible = ref(false);
 const elevationProfileHasData = ref(false);

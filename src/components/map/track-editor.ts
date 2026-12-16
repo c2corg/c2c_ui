@@ -12,6 +12,8 @@
 // - touch mode (a finger): a crosshair at the centre, a tap adds a position there; a tap on a position, and the map
 //   panned under it moves it.
 // The positions drawn or moved get their elevation from the terrain model, when `elevations` is given.
+// While drawing, a label at the end of the preview tells its distance from the last position, its bearing and the
+// elevation there (the same `elevations`, so the same terrain tiles as the positions drawn).
 import {
   type GeoJSONSource,
   type Map as MapLibreMap,
@@ -22,6 +24,7 @@ import {
 
 import './track-editor.css';
 
+import { bearing, distance } from '@/js/geo/geometry';
 import {
   addLine,
   type Box,
@@ -57,6 +60,7 @@ import {
   withoutTimes,
 } from '@/js/geo/track-edit/track-ops';
 import { createUndoStack } from '@/js/geo/track-edit/undo-stack';
+import { formatDistance, formatNumber } from '@/js/length-format';
 
 /** What a click (or a tap, in the touch mode) does where the pointer is: the hint of the page */
 export type EditAction =
@@ -108,6 +112,8 @@ export type TrackEditorOptions = {
   /** After each change (not during a drag), and when elevations come */
   onChange?: (geometry: EditGeometry) => void;
   onState?: (state: TrackEditorState) => void;
+  /** The language of the numbers of the label drawn near the preview (distance, bearing, elevation) */
+  language?: string;
   /** The titles of what the editor shows on the map */
   texts?: { drawHere?: string; tooManyPositions?: string };
   /** Something the user must be told (an action that was not done) */
@@ -199,6 +205,13 @@ export class TrackEditor {
   private rectangleElement: HTMLElement;
   private crosshairElement: HTMLElement;
   private insertMarker: Marker | null = null;
+  // the label of the preview: where it is, and its elevation (null until known; the latest request only is kept)
+  private labelMarker: Marker | null = null;
+  private labelAt = '';
+  private labelElevation: number | null = null;
+  // the segment the label shows: the one of the last render, not the one of the request (an undo changes it)
+  private labelSegment: number[][] | null = null;
+  private labelRequest = 0;
   private frame = 0;
   // what the sources show, to set them again only when it changes
   private rendered = new Map<string, unknown[]>();
@@ -530,6 +543,7 @@ export class TrackEditor {
     container.removeEventListener('contextmenu', this.onContextMenu);
     cancelAnimationFrame(this.frame);
     this.insertMarker?.remove();
+    this.labelMarker?.remove();
     this.rectangleElement.remove();
     this.crosshairElement.remove();
     map.dragPan?.enable();
@@ -1392,10 +1406,12 @@ export class TrackEditor {
       'edit-hover',
       this.hover ? [feature({ type: 'Point', coordinates: lngLat(this.unprojected(this.hover.point)) })] : []
     );
+    const preview = this.previewLines();
     this.setData(
       'edit-preview',
-      this.previewLines().map((coordinates) => feature({ type: 'LineString', coordinates }))
+      preview.map((coordinates) => feature({ type: 'LineString', coordinates }))
     );
+    this.updateLabel(preview[0]);
 
     this.crosshairElement.classList.toggle(
       'is-visible',
@@ -1449,6 +1465,54 @@ export class TrackEditor {
       [at(last[last.length - 1]), target],
       ...(this.geometry.polygons && last.length > 1 ? [[target, at(last[0])]] : []),
     ];
+  }
+
+  // the label at the end of the preview: its distance from the last position and its bearing at once, the elevation
+  // when the terrain model answers (not at all offline). Rendering is once per frame, and an answer for a place the
+  // pointer left is dropped
+  private updateLabel(segment: number[][] | undefined) {
+    if (!segment) {
+      this.labelRequest++;
+      this.labelAt = '';
+      this.labelSegment = null;
+      this.labelMarker?.remove();
+      this.labelMarker = null;
+      return;
+    }
+    const [from, to] = segment;
+    this.labelSegment = segment;
+    const key = `${to[0]},${to[1]}`;
+    if (key !== this.labelAt) {
+      this.labelAt = key;
+      this.labelElevation = null;
+      const request = ++this.labelRequest;
+      this.options.elevations?.([[to[0], to[1]]]).then(
+        (values) => {
+          if (this.destroyed || request !== this.labelRequest || !Number.isFinite(values[0])) return;
+          this.labelElevation = values[0];
+          if (this.labelSegment) this.showLabel(this.labelSegment[0], this.labelSegment[1]);
+        },
+        () => undefined
+      );
+    }
+    this.showLabel(from, to);
+  }
+
+  private showLabel(from: number[], to: number[]) {
+    if (!this.labelMarker) {
+      const element = document.createElement('div');
+      element.className = 'track-editor-label';
+      this.labelMarker = new Marker({ element, anchor: 'top-left', offset: [14, 14] }).setLngLat([to[0], to[1]]);
+      this.labelMarker.addTo(this.map);
+    }
+    const language = this.options.language;
+    const parts = [
+      formatDistance(distance(from, to), language),
+      `${Math.round(bearing(from, to)) % 360}°`,
+      ...(this.labelElevation === null ? [] : [`${formatNumber(this.labelElevation, language)} m`]),
+    ];
+    this.labelMarker.setLngLat([to[0], to[1]]);
+    this.labelMarker.getElement().textContent = parts.join(' · ');
   }
 
   // the "+" button next to the position selected: insert after it

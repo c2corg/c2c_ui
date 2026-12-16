@@ -111,6 +111,20 @@ describe('terrain', () => {
     expect(fetch).toHaveBeenCalledTimes(130);
   });
 
+  it('asks again a tile that failed, where one that does not exist is not asked again', async () => {
+    const failing = vi.fn().mockRejectedValue(new Error('network'));
+    vi.stubGlobal('fetch', failing);
+    expect(Array.from(await sampleTerrain([[120.5, 30.5]], 4))).toEqual([NaN]);
+    const tile = `${TILES}/4/13/6.webp`;
+    expect(failing.mock.calls.map(([url]) => url)).toContain(tile);
+
+    // the service is back: the tile is asked again
+    const back = vi.fn().mockResolvedValue({ status: 404, ok: false });
+    vi.stubGlobal('fetch', back);
+    expect(Array.from(await sampleTerrain([[120.5, 30.5]], 4))).toEqual([NaN]);
+    expect(back.mock.calls.map(([url]) => url)).toContain(tile);
+  });
+
   it('gives no height off the grid of the tiles, without asking another tile', async () => {
     const fetch = vi.fn().mockResolvedValue({ status: 404, ok: false });
     vi.stubGlobal('fetch', fetch);

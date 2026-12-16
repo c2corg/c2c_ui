@@ -897,30 +897,30 @@ const props = defineProps({
   },
 });
 
-const emit = defineEmits([
+const emit = defineEmits<{
   // the geometry edited, changed (EditGeometry)
-  'edit',
+  edit: [geometry: EditGeometry];
   // the Done button of the edition (editClosable)
-  'edit-end',
-  'has-protection-area',
-  'highlight-document',
+  'edit-end': [];
+  'has-protection-area': [];
+  'highlight-document': [document: C2cDocument | null];
   // the protection areas shown or not, at once and after each click
-  'protection-areas',
+  'protection-areas': [visible: boolean];
   // the id of the GPS file track under the pointer, or null
-  'highlight-user-track',
+  'highlight-user-track': [id: string | null];
   // the extent after a move (EPSG:3857, rounded), and whether the user made it
-  'move',
+  move: [extent: number[], movedByUser: boolean];
   // the routes and outings drawn by the overlays (from DENSITY_TRACKS_MIN_ZOOM), sorted, or none
-  'overlay-tracks',
-  'pin-to-top-clicked',
-  'stop-clicked',
-  'user-track-clicked',
-  'waypoint-clicked',
+  'overlay-tracks': [tracks: DensityTrack[]];
+  'pin-to-top-clicked': [];
+  'stop-clicked': [documentId: number];
+  'user-track-clicked': [id: string];
+  'waypoint-clicked': [document: C2cDocument];
   // the "Waypoints" overlay turned on or off (true, false), and its state when the map is created
-  'waypoints-overlay',
+  'waypoints-overlay': [enabled: boolean];
   // the zoom of the map, when it is loaded and after each move
-  'zoom',
-]);
+  zoom: [zoom: number];
+}>();
 
 const route = useRoute();
 const router = useRouter();
@@ -2515,6 +2515,7 @@ function updateEditor() {
     editor = new TrackEditor(map, {
       ...options,
       elevations: editElevations,
+      language: $language.current ?? undefined,
       onChange: (geometry) => {
         // the line drawn is not a document the map fits once it comes
         fitOnFirstDocuments = false;
