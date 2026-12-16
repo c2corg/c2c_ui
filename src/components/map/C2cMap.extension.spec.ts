@@ -211,6 +211,32 @@ describe('C2cMap, for its owner', () => {
       expect(onClick).toHaveBeenCalledOnce();
       wrapper.unmount();
     });
+
+    it('clears an overlay cursor on mouseout and when its handler is removed', async () => {
+      const { wrapper, map } = await mountMap();
+      map.addSource('owner', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer({ id: 'owner-points', type: 'circle', source: 'owner' });
+      map.rendered = [{ layer: { id: 'owner-points' }, properties: { name: 'hut' }, geometry: { type: 'Point' } }];
+      const { style } = map.getCanvas();
+      const remove = add(wrapper, {
+        priority: 50,
+        layers: ['owner-points'],
+        onHover: (_event, hits) => {
+          style.cursor = hits.length ? 'pointer' : '';
+          return !!hits.length;
+        },
+      });
+
+      hover(map);
+      expect(style.cursor).toBe('pointer');
+      map.fire('mouseout');
+      expect(style.cursor).toBe('');
+      hover(map);
+      expect(style.cursor).toBe('pointer');
+      remove();
+      expect(style.cursor).toBe('');
+      wrapper.unmount();
+    });
   });
 
   describe('the attributions', () => {

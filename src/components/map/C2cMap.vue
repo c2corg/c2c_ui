@@ -2209,6 +2209,7 @@ function clearDocumentHover() {
 }
 
 function onPointerOut() {
+  clearOverlayHover();
   setHoveredKey(null);
   if (hoveredUserTrack) {
     hoveredUserTrack = null;
@@ -2466,7 +2467,7 @@ function notifyLoaded(created: MapLibreMap) {
   mapPopup = popup;
   const loaded: MapLoaded = { map: created, anchors: anchors(), popup };
   const host = {
-    addPointerHandler: (handler: MapPointerHandler) => handlers.add(handler),
+    addPointerHandler,
     popup: mapPopup,
     setAttributions: () => {},
   };
@@ -2496,7 +2497,21 @@ function dispatchClick(event: MapMouseEvent) {
 }
 
 // the handler that has the pointer: what another one that takes it over must not leave behind
-let hoverOwner: MapPointerHandler | null = null;
+let hoverOwner: { handler: MapPointerHandler; event: MapMouseEvent } | null = null;
+
+function clearOverlayHover(event?: MapMouseEvent) {
+  const previous = hoverOwner;
+  hoverOwner = null;
+  if (previous) previous.handler.onHover?.(event ?? previous.event, []);
+}
+
+function addPointerHandler(handler: MapPointerHandler) {
+  const remove = handlers.add(handler);
+  return () => {
+    remove();
+    if (hoverOwner?.handler === handler) clearOverlayHover();
+  };
+}
 
 function dispatchHover(event: MapMouseEvent) {
   let owner: MapPointerHandler | null = null;
@@ -2506,16 +2521,16 @@ function dispatchHover(event: MapMouseEvent) {
       break;
     }
   }
-  if (owner && hoverOwner && hoverOwner !== owner) {
+  if (owner && hoverOwner && hoverOwner.handler !== owner) {
     // the handler that had the pointer, with nothing under it: it takes its hover effects away, the cursor too. The one
     // that has it now asks for its own again
-    hoverOwner.onHover?.(event, []);
+    clearOverlayHover(event);
     owner.onHover?.(event, hitsFor(owner, event));
   } else if (owner && !hoverOwner) {
     // the documents of the map, which no handler takes the pointer from by returning true
     clearDocumentHover();
   }
-  hoverOwner = owner;
+  hoverOwner = owner ? { handler: owner, event } : null;
 }
 
 // with a finger, the second tap of a double tap zooms: wait for it
@@ -4654,7 +4669,7 @@ defineExpose({
   // for the owner of the map (map-extension.ts): the map, once loaded (the `loaded` event), and its handlers of the clicks
   // and hovers, before the map's own documents ones if it has a lower priority; it returns the function that removes it
   getMap: () => map,
-  addPointerHandler: (handler: MapPointerHandler) => handlers.add(handler),
+  addPointerHandler,
 });
 </script>
 

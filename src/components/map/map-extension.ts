@@ -43,6 +43,7 @@ export interface MapPointerHandler {
   // the layers to look for under the pointer: their features, topmost first, are given to the handlers
   layers?: string[];
   onClick?: (event: MapMouseEvent, hits: MapGeoJSONFeature[]) => boolean | void;
+  // The hover owner also receives no hits when the pointer leaves the map or the handler is removed.
   onHover?: (event: MapMouseEvent, hits: MapGeoJSONFeature[]) => boolean | void;
 }
 
