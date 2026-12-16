@@ -51,7 +51,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch, type PropType } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, toRaw, useTemplateRef, watch, type PropType } from 'vue';
 
 import Info from '@/components/yeti/Info.vue';
 import { routeIsOutOfExtent } from '@/components/yeti/route-extent';
@@ -160,6 +160,9 @@ function onCalculateElevations() {
   setTimeout(() => {
     // start by removing all elevations
     removeAllElevations();
+    // the route of the store, as removeAllElevations left it: a route that replaces it meanwhile (a file, a drawing) is
+    // not to be replaced by the answer for this one
+    const started = toRaw(Yetix.features);
     // interpolateValue is 5 meters min, or 0 if not checked
     const interpolateDistance = interpolate.value ? Math.max(MIN_INTERPOLATE_VALUE, Number(interpolateValue.value)) : 0;
 
@@ -181,6 +184,7 @@ function onCalculateElevations() {
     Promise.all(promises).then((promises) => {
       // stop loading
       loading.value = false;
+      if (toRaw(Yetix.features) !== started) return;
       // the map draws the route of the store
       Yetix.setFeatures(lines);
 

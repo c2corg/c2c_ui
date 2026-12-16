@@ -423,6 +423,8 @@ function onHideFeature(index: number) {
 
 // the route of the store was changed by a panel (the elevations, a GPS file): the map draws it
 function drawStoreFeatures() {
+  // the preview goes with the old route: the tool that asked for it too, else it would apply an empty preview
+  if (visibleSimplifiedLayer.value) yetixEvents.emit('simplifyPreviewDiscarded');
   featuresLayerSource.clear();
   simplifiedSource.clear(true);
   hideSimplifiedLayer();

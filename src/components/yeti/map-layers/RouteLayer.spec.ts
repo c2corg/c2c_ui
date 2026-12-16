@@ -11,6 +11,7 @@ import RouteLayer from './RouteLayer.vue';
 import { getSortedFeatures } from './route-features';
 
 import ElevationProfile from '@/components/yeti/ElevationProfile.vue';
+import SimplifyTool from '@/components/yeti/SimplifyTool.vue';
 import { useYetixStore } from '@/components/yeti/yetix';
 import yetixEvents from '@/components/yeti/yetix-events';
 import { fromLonLat } from '@/js/geo/projection';
@@ -128,6 +129,56 @@ describe('RouteLayer', () => {
     wrapper.unmount();
   });
 
+  it('resets the simplify tool when a route from a panel discards its preview, so applying cannot empty the route', async () => {
+    const { wrapper } = await mountRouteLayer();
+    const Yetix = useYetixStore();
+    Yetix.setFeatures([
+      [
+        [6, 45, 0],
+        [6.05, 45.05, 0],
+        [6.1, 45.1, 0],
+      ],
+    ]);
+    const tool = mount(SimplifyTool, {
+      global: {
+        config: {
+          globalProperties: { $gettext: (text: string) => text, $ngettext: (text: string) => text } as never,
+        },
+        stubs: {
+          DropdownContent: { template: '<div><slot /><slot name="content" /></div>' },
+          Info: true,
+          FaIcon: true,
+        },
+        directives: { translate: {} },
+      },
+    });
+    await nextTick();
+    // the user picks 50 m: the preview is on the map
+    await tool.find('#tolerance2').setValue(true);
+    expect(Yetix.validSimplifyTolerance).toBe(true);
+    const apply = () => tool.findAll('button').find((button) => button.classes().includes('is-primary'))!;
+    expect(apply().attributes('disabled')).toBeUndefined();
+
+    // a request for elevations ends: the route of the store is replaced, and the map draws it
+    const elevations = [
+      [
+        [6, 45, 1000],
+        [6.05, 45.05, 1050],
+        [6.1, 45.1, 1100],
+      ],
+    ];
+    Yetix.setFeatures(elevations);
+    await nextTick();
+
+    expect(Yetix.validSimplifyTolerance).toBe(false);
+    expect(apply().attributes('disabled')).toBeDefined();
+    expect((tool.find('#tolerance0').element as HTMLInputElement).checked).toBe(true);
+    // what the button would do: nothing, and the route stays
+    await apply().trigger('click');
+    expect(Yetix.features).toEqual(elevations);
+    tool.unmount();
+    wrapper.unmount();
+  });
   it('removes and highlights the line of a place in the route', async () => {
     const { wrapper, map } = await mountRouteLayer();
     const Yetix = useYetixStore();

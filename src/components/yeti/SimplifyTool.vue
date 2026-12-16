@@ -51,7 +51,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onUnmounted, ref, watch } from 'vue';
 
 import DropdownContent from '@/components/yeti/DropdownContent.vue';
 import Info from '@/components/yeti/Info.vue';
@@ -90,6 +90,13 @@ function initialize() {
   toleranceDistance.value = 0;
   onPreviewSimplify();
 }
+
+// the map discarded the preview (another route came): nothing to apply any more, and no preview to ask for again
+function onPreviewDiscarded() {
+  toleranceDistance.value = 0;
+}
+yetixEvents.on('simplifyPreviewDiscarded', onPreviewDiscarded);
+onBeforeUnmount(() => yetixEvents.off('simplifyPreviewDiscarded', onPreviewDiscarded));
 
 function onSimplify() {
   yetixEvents.emit('simplify');
