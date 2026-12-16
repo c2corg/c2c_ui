@@ -11,6 +11,7 @@
         remember-settings
         sync-view
         :settings-key="YETI_SETTINGS_KEY"
+        :layer-sections="['overlays', 'owner', 'slopes', 'basemaps']"
         :layer-panel-target="`#${YETI_LAYER_PANEL_ID}`"
         :extra-attributions="credits"
         :edit="edit"

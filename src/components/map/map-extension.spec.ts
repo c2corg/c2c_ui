@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { type MapPointerHandler, pointerHandlers } from './map-extension';
+import { type LayerPanelSection, layerPanelOrder, type MapPointerHandler, pointerHandlers } from './map-extension';
 
 const handler = (priority: number, name: string): MapPointerHandler & { name: string } => ({ priority, name });
 const names = (chain: ReturnType<typeof pointerHandlers>) =>
@@ -30,5 +30,27 @@ describe('pointerHandlers', () => {
     const listed = chain.list();
     chain.add(handler(2, 'b'));
     expect(listed).toHaveLength(1);
+  });
+});
+
+describe('layerPanelOrder', () => {
+  it('keeps the order asked for, each section once, and puts those left out after, in the usual order', () => {
+    expect(layerPanelOrder(['overlays', 'owner', 'slopes', 'basemaps'])).toEqual([
+      'overlays',
+      'owner',
+      'slopes',
+      'basemaps',
+      'terrain',
+    ]);
+    expect(layerPanelOrder(['slopes', 'slopes', 'owner'])).toEqual([
+      'slopes',
+      'owner',
+      'basemaps',
+      'overlays',
+      'terrain',
+    ]);
+    expect(layerPanelOrder([])).toEqual(['owner', 'basemaps', 'slopes', 'overlays', 'terrain']);
+    // a name of no section is dropped
+    expect(layerPanelOrder(['nothing' as LayerPanelSection, 'terrain'])[0]).toBe('terrain');
   });
 });

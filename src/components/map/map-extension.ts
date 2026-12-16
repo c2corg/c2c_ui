@@ -20,6 +20,17 @@ export interface MapLoaded {
 // among them
 export const POINTER_PRIORITY = { editor: 0, view3d: 10, documents: 100 } as const;
 
+// The sections of the layer panel: what its owner puts in the `layer-sections` slot, the base maps, the slopes, the
+// overlays and, in 3D, the terrain. The panel shows them in this order unless its owner gives another (`layerSections`)
+export const LAYER_PANEL_SECTIONS = ['owner', 'basemaps', 'slopes', 'overlays', 'terrain'] as const;
+export type LayerPanelSection = (typeof LAYER_PANEL_SECTIONS)[number];
+
+// the order asked for, with each section once; those it leaves out come after, in the order above
+export function layerPanelOrder(asked: readonly LayerPanelSection[]): LayerPanelSection[] {
+  const known = asked.filter((section, at) => LAYER_PANEL_SECTIONS.includes(section) && asked.indexOf(section) === at);
+  return [...known, ...LAYER_PANEL_SECTIONS.filter((section) => !known.includes(section))];
+}
+
 // A handler of the clicks and hovers of the map. They run in the order of their priority (the order they were added in,
 // for the same one); the first that returns `true` has the event, the next ones do not see it.
 export interface MapPointerHandler {

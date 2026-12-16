@@ -240,90 +240,100 @@
               <strong>{{ $gettext(line.title, 'Map layer') }}</strong>: {{ line.status }}
             </p>
           </div>
-          <!-- the sections of the owner of the map, before the common ones: a header and a .layer-group each -->
-          <slot name="layer-sections" />
-          <header v-translate>Base layer</header>
-          <div class="layer-group">
-            <layer-button
-              v-for="layer of is3d ? baseLayers3d : online ? baseLayers : offlineBaseLayers"
-              :key="layer.title"
-              :layer="layer"
-              :selected="layer.title === (is3d ? base3d : shownBase)"
-              :outside="!appliesHere(layer)"
-              title-context="Map layer"
-              @click="chooseBase(layer.title)"
-            />
-          </div>
-          <!-- no tiles without a network for the other layers, nor for the overlays: not offered -->
-          <header v-if="shownSlopeButtons.length" class="slopes-header">
-            <span v-translate>Slopes</span>
-            <label v-if="shownSlopes.length" class="grey-map-toggle">
-              <input v-model="greyMap" type="checkbox" />
-              {{ $gettext('Grey map') }}
-            </label>
-          </header>
-          <div v-if="shownSlopeButtons.length" class="layer-group">
-            <layer-button
-              v-for="layer of shownSlopeButtons"
-              :key="layer.title"
-              :layer="layer"
-              :selected="slopes.includes(layer.title)"
-              :outside="!appliesHere(layer)"
-              :opacity="slopesOpacity[layer.title]"
-              title-context="Map slopes layer"
-              @click="toggleSlope(layer.title)"
-              @update:opacity="slopesOpacity = { ...slopesOpacity, [layer.title]: $event }"
-            />
-          </div>
-          <!-- all that is drawn over the map, in one place -->
-          <template v-if="online">
-            <header v-translate>Overlays</header>
-            <!-- $gettext('Outings') $gettext('Routes') $gettext('Waypoints') $gettext('Sensitive areas') -->
-            <div class="overlay-group">
-              <template v-if="showDensityOverlays && !densityUnavailable">
-                <overlay-chip
-                  v-for="type of DENSITY_TYPES"
-                  :key="type"
-                  @click="toggleDensityOverlay(type)"
-                  :selected="densityEnabled[type]"
-                  :layer="{ title: DENSITY_OVERLAYS[type].title, glyph: lineGlyph(DENSITY_OVERLAYS[type].trackColor) }"
+          <!-- the sections, in the order of layerSections: those of the owner of the map (a header and a .layer-group each),
+               then the common ones -->
+          <template v-for="section of layerPanelSections" :key="section">
+            <template v-if="section === 'owner'"><slot name="layer-sections" /></template>
+            <template v-else-if="section === 'basemaps'">
+              <header v-translate>Base layer</header>
+              <div class="layer-group">
+                <layer-button
+                  v-for="layer of is3d ? baseLayers3d : online ? baseLayers : offlineBaseLayers"
+                  :key="layer.title"
+                  :layer="layer"
+                  :selected="layer.title === (is3d ? base3d : shownBase)"
+                  :outside="!appliesHere(layer)"
+                  title-context="Map layer"
+                  @click="chooseBase(layer.title)"
                 />
-              </template>
-              <overlay-chip
-                v-if="showWaypointsOverlay"
-                @click="toggleWaypointsOverlay"
-                :selected="waypointsEnabled"
-                :layer="{ title: 'Waypoints', glyph: dotGlyph(WAYPOINTS_OVERLAY_COLOR) }"
-              />
-              <overlay-chip
-                :layer="protectionAreasLayerButton"
-                :selected="protectionAreasVisible"
-                v-model:opacity="protectionAreasOpacity"
-                @click="protectionAreasVisible = !protectionAreasVisible"
-              />
-              <!-- $gettext('Data-Avalanche') $gettext('Nivose beacons') $gettext('ROMMA stations') $gettext('FlowCapt sensors') $gettext('FF Vol Libre') -->
-              <overlay-chip
-                v-for="overlay of pointOverlays.buttons"
-                :key="overlay.name"
-                :layer="overlay.layer"
-                :selected="overlay.isShown()"
-                @click="overlay.toggle()"
-              >
-                <template v-if="overlay.settings" #settings><component :is="overlay.settings" /></template>
-              </overlay-chip>
-            </div>
-          </template>
-          <template v-if="is3d">
-            <header v-translate>Terrain</header>
-            <div class="layer-group">
-              <layer-button
-                :layer="shadingButton"
-                :selected="shading"
-                v-model:opacity="shadingStrength"
-                title-context="Map layer"
-                @click="toggleShading"
-              />
-            </div>
+              </div>
+            </template>
+            <!-- no tiles without a network for the other layers, nor for the overlays: not offered -->
+            <template v-else-if="section === 'slopes' && shownSlopeButtons.length">
+              <header class="slopes-header">
+                <span v-translate>Slopes</span>
+                <label v-if="shownSlopes.length" class="grey-map-toggle">
+                  <input v-model="greyMap" type="checkbox" />
+                  {{ $gettext('Grey map') }}
+                </label>
+              </header>
+              <div class="layer-group">
+                <layer-button
+                  v-for="layer of shownSlopeButtons"
+                  :key="layer.title"
+                  :layer="layer"
+                  :selected="slopes.includes(layer.title)"
+                  :outside="!appliesHere(layer)"
+                  :opacity="slopesOpacity[layer.title]"
+                  title-context="Map slopes layer"
+                  @click="toggleSlope(layer.title)"
+                  @update:opacity="slopesOpacity = { ...slopesOpacity, [layer.title]: $event }"
+                />
+              </div>
+            </template>
+            <!-- all that is drawn over the map, in one place -->
+            <template v-else-if="section === 'overlays' && online">
+              <header v-translate>Overlays</header>
+              <!-- $gettext('Outings') $gettext('Routes') $gettext('Waypoints') $gettext('Sensitive areas') -->
+              <div class="overlay-group">
+                <template v-if="showDensityOverlays && !densityUnavailable">
+                  <overlay-chip
+                    v-for="type of DENSITY_TYPES"
+                    :key="type"
+                    @click="toggleDensityOverlay(type)"
+                    :selected="densityEnabled[type]"
+                    :layer="{
+                      title: DENSITY_OVERLAYS[type].title,
+                      glyph: lineGlyph(DENSITY_OVERLAYS[type].trackColor),
+                    }"
+                  />
+                </template>
+                <overlay-chip
+                  v-if="showWaypointsOverlay"
+                  @click="toggleWaypointsOverlay"
+                  :selected="waypointsEnabled"
+                  :layer="{ title: 'Waypoints', glyph: dotGlyph(WAYPOINTS_OVERLAY_COLOR) }"
+                />
+                <overlay-chip
+                  :layer="protectionAreasLayerButton"
+                  :selected="protectionAreasVisible"
+                  v-model:opacity="protectionAreasOpacity"
+                  @click="protectionAreasVisible = !protectionAreasVisible"
+                />
+                <!-- $gettext('Data-Avalanche') $gettext('Nivose beacons') $gettext('ROMMA stations') $gettext('FlowCapt sensors') $gettext('FF Vol Libre') -->
+                <overlay-chip
+                  v-for="overlay of pointOverlays.buttons"
+                  :key="overlay.name"
+                  :layer="overlay.layer"
+                  :selected="overlay.isShown()"
+                  @click="overlay.toggle()"
+                >
+                  <template v-if="overlay.settings" #settings><component :is="overlay.settings" /></template>
+                </overlay-chip>
+              </div>
+            </template>
+            <template v-else-if="section === 'terrain' && is3d">
+              <header v-translate>Terrain</header>
+              <div class="layer-group">
+                <layer-button
+                  :layer="shadingButton"
+                  :selected="shading"
+                  v-model:opacity="shadingStrength"
+                  title-context="Map layer"
+                  @click="toggleShading"
+                />
+              </div>
+            </template>
           </template>
         </div>
         <!-- at the place of the layers button, in every form -->
@@ -618,10 +628,13 @@ import {
   waypointMarkerScale,
 } from './map-documents';
 import {
+  LAYER_PANEL_SECTIONS,
+  type LayerPanelSection,
   type MapAnchors,
   type MapLoaded,
   type MapPointerHandler,
   POINTER_PRIORITY,
+  layerPanelOrder,
   pointerHandlers,
 } from './map-extension';
 import {
@@ -846,6 +859,12 @@ const props = defineProps({
   extraAttributions: {
     type: Array as PropType<string[]>,
     default: () => [],
+  },
+  // the sections of the layer panel, top to bottom: 'owner' (what its owner puts in the layer-sections slot), 'basemaps',
+  // 'slopes', 'overlays' and, in 3D, 'terrain'. Those left out come after the others, in this order
+  layerSections: {
+    type: Array as PropType<LayerPanelSection[]>,
+    default: () => [...LAYER_PANEL_SECTIONS],
   },
   // a selector: the page has a place for the layer panel, which is shown there for good (no button, no drawer)
   layerPanelTarget: {
@@ -1121,6 +1140,7 @@ const layerPanelInMap = computed(() => layerPanelForm.value.startsWith('drawer')
 // the panel in the page of the owner (layerPanelTarget), outside the full screen: the fullscreen element is the map, so
 // there the panel and its button are those of the map, and the embedded one comes back after
 const embeddedPanel = computed(() => !!props.layerPanelTarget && !isFullscreen.value);
+const layerPanelSections = computed(() => layerPanelOrder(props.layerSections));
 // where the dialog goes, on the right of the map
 const mapRight = ref(0);
 const layerSwitcherEl = useTemplateRef<HTMLElement>('layerSwitcher');

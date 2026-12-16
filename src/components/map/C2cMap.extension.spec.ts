@@ -245,6 +245,28 @@ describe('C2cMap, for its owner', () => {
       expect(mounted.wrapper.find('.owner-group').text()).toBe('tiles');
       mounted.wrapper.unmount();
     });
+    it('shows the sections in the order its owner asks for, the others after them', async () => {
+      const headers = async (props: Record<string, unknown>) => {
+        const mounted = await mount({}, owner(props));
+        await flushPromises();
+        const texts = mounted.wrapper.findAll('.ol-control-layer-switcher-layers > header').map((el) => el.text());
+        mounted.wrapper.unmount();
+        return texts;
+      };
+      const common = await headers({});
+      // the order of the panel without a choice: the owner, base layers, slopes, overlays
+      expect(common.slice(0, 2)).toEqual(['Mine', 'Base layer']);
+      const asked = await headers({ layerSections: ['overlays', 'owner', 'slopes', 'basemaps'] });
+      expect(asked.indexOf('Overlays')).toBeLessThan(asked.indexOf('Mine'));
+      expect(asked.indexOf('Mine')).toBeLessThan(asked.findIndex((text) => text.startsWith('Slopes')));
+      expect(asked.findIndex((text) => text.startsWith('Slopes'))).toBeLessThan(asked.indexOf('Base layer'));
+      // the same sections, once each
+      expect([...asked].sort()).toEqual([...common].sort());
+      // one left out comes after the others
+      const partial = await headers({ layerSections: ['overlays'] });
+      expect(partial[0]).toBe('Overlays');
+      expect(partial.slice(1, 3)).toEqual(['Mine', 'Base layer']);
+    });
     it('puts the panel in the page when it has a place for it, shown for good, without the button of the map', async () => {
       const target = document.createElement('div');
       target.id = 'layers-tab';

@@ -22,7 +22,8 @@ The Yeti portal is on it too (`YetiMap.vue`): OpenLayers is no longer used.
   gives the map and the anchors of the layer stack (`overlays`, `lines`, `points`, `top`: `map.addLayer(layer,
 anchors.lines)`); the style is made once and changed in place, so the layers added then stay. `addPointerHandler`
   (exposed) adds a handler to the ordered chain of the clicks and hovers (the first that returns `true` has the event:
-  editor 0, 3D view 10, documents 100). The `layer-sections` slot adds sections to the layer panel, `layerPanelTarget`
+  editor 0, 3D view 10, documents 100; the 3D view lets its clicks go on). The `layer-sections` slot adds sections to the
+  layer panel and `layerSections` orders them (`owner`, `basemaps`, `slopes`, `overlays`, `terrain`), `layerPanelTarget`
   shows the panel in the page, `settingsKey` keeps the settings under the owner's names. Yeti uses them
   (`YetiMap.vue`).
 - Specs: `maplibre-mock.ts` stands for MapLibre (no WebGL in jsdom), `test-utils.ts` mounts the map.
