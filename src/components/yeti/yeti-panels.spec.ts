@@ -9,6 +9,7 @@ import LayerButton from './LayerButton.vue';
 import SubPanelMeteo from './SubPanelMeteo.vue';
 import SubPanelMethods from './SubPanelMethods.vue';
 import Tabs from './Tabs.vue';
+import { YETI_MAPLIBRE_KEY } from './yeti-maplibre';
 import { useYetixStore } from './yetix';
 import yetixEvents from './yetix-events';
 
@@ -278,8 +279,6 @@ describe('SubPanelCourse', () => {
 
   it('has the profile of the shared map, and no simplify tool, since the editor of the map simplifies', async () => {
     const { default: SubPanelCourse } = await import('./SubPanelCourse.vue');
-    const { getPreferences } = await import('@/js/vue-plugins/local-storage');
-    const preferences = getPreferences('Yeti');
     Yetix.setFeatures([
       [
         [0, 0, 0],
@@ -292,18 +291,28 @@ describe('SubPanelCourse', () => {
       RouteProfile: { template: '<i class="route-profile" />' },
       ElevationProfile: { template: '<i class="ol-profile" />' },
     };
+    // the map YetiView mounted, whatever the preference says by now (another tab may have changed it)
+    const shared = mount(SubPanelCourse, {
+      global: { ...globalWithDates, stubs, provide: { [YETI_MAPLIBRE_KEY as symbol]: true } },
+    });
+    expect(shared.find('.route-profile').exists()).toBe(true);
+    expect(shared.find('.ol-profile').exists()).toBe(false);
+    expect(shared.find('.simplify').exists()).toBe(false);
+
+    const openLayers = mount(SubPanelCourse, {
+      global: { ...globalWithDates, stubs, provide: { [YETI_MAPLIBRE_KEY as symbol]: false } },
+    });
+    expect(openLayers.find('.route-profile').exists()).toBe(false);
+    expect(openLayers.find('.ol-profile').exists()).toBe(true);
+    expect(openLayers.find('.simplify').exists()).toBe(true);
+
+    // the OpenLayers one when nothing is given, and not the preference
+    const { getPreferences } = await import('@/js/vue-plugins/local-storage');
+    const preferences = getPreferences('Yeti');
     try {
       preferences.set('yeti-maplibre', true);
-      const shared = mount(SubPanelCourse, { global: { ...globalWithDates, stubs } });
-      expect(shared.find('.route-profile').exists()).toBe(true);
-      expect(shared.find('.ol-profile').exists()).toBe(false);
-      expect(shared.find('.simplify').exists()).toBe(false);
-
-      preferences.set('yeti-maplibre', false);
-      const openLayers = mount(SubPanelCourse, { global: { ...globalWithDates, stubs } });
-      expect(openLayers.find('.route-profile').exists()).toBe(false);
-      expect(openLayers.find('.ol-profile').exists()).toBe(true);
-      expect(openLayers.find('.simplify').exists()).toBe(true);
+      const alone = mount(SubPanelCourse, { global: { ...globalWithDates, stubs } });
+      expect(alone.find('.simplify').exists()).toBe(true);
     } finally {
       preferences.set('yeti-maplibre', false);
     }

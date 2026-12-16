@@ -1,4 +1,5 @@
 // Yeti on the shared map (C2cMap), behind a flag until it does all that the OpenLayers one does (#5648)
+import type { InjectionKey } from 'vue';
 import type { LocationQuery } from 'vue-router';
 
 import { baseLayers, categoryOf, mapSlopeLayers } from '@/components/map/map-layers';
@@ -11,6 +12,10 @@ export const YETI_SETTINGS_KEY = 'yeti-map-';
 export const YETI_LAYER_PANEL_ID = 'yeti-layer-panel';
 
 const FLAG = 'yeti-maplibre';
+
+// The map YetiView mounted, given to the panels under it (provide/inject), which differ between the two: the preference
+// is read once, by the page. Read again by a panel, another tab could have changed it since. Absent: the OpenLayers map
+export const YETI_MAPLIBRE_KEY: InjectionKey<boolean> = Symbol('yeti-maplibre');
 
 // The shared map is on for this device when asked for: ?yeti-maplibre=1 turns it on, and it stays on; ?yeti-maplibre=0
 // back to the OpenLayers one

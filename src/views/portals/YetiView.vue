@@ -117,7 +117,7 @@
 
 <script setup lang="ts">
 import type { Extent } from 'ol/extent';
-import { computed, defineAsyncComponent, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, defineAsyncComponent, onMounted, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
 import YetiArticle from '@/components/yeti/Article.vue';
@@ -131,7 +131,7 @@ import SubPanelMethods from '@/components/yeti/SubPanelMethods.vue';
 import Tabs from '@/components/yeti/Tabs.vue';
 import ValidationButton from '@/components/yeti/ValidationButton.vue';
 import YetiMap from '@/components/yeti/YetiMap.vue';
-import { YETI_LAYER_PANEL_ID, yetiMaplibreEnabled } from '@/components/yeti/yeti-maplibre';
+import { YETI_LAYER_PANEL_ID, YETI_MAPLIBRE_KEY, yetiMaplibreEnabled } from '@/components/yeti/yeti-maplibre';
 import { useYetixStore } from '@/components/yeti/yetix';
 import yetixEvents from '@/components/yeti/yetix-events';
 import type { YetiTab } from '@/components/yeti/yetix-types';
@@ -157,6 +157,8 @@ const { $gettext } = useGlobalProperties();
 // the shared map (C2cMap), behind a flag until it does all the OpenLayers one does (#5648); its chunk is loaded when it is on
 const YetiMapLibre = defineAsyncComponent(() => import('@/components/yeti/YetiMapLibre.vue'));
 const maplibre = yetiMaplibreEnabled(useRoute().query);
+// the panels follow the map mounted here, not the preference as it is when they read it
+provide(YETI_MAPLIBRE_KEY, maplibre);
 
 // either map: both give the extent of the view
 const yetiMapView = useTemplateRef<{ getExtent: (projection?: string) => Extent }>('yetiMapView');

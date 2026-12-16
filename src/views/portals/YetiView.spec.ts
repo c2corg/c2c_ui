@@ -1,11 +1,11 @@
 import { flushPromises, RouterLinkStub, shallowMount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
-import { defineComponent, nextTick } from 'vue';
+import { defineComponent, h, inject, nextTick } from 'vue';
 
 import YetiView from './YetiView.vue';
 
 import ValidationButton from '@/components/yeti/ValidationButton.vue';
-import { YETI_LAYER_PANEL_ID } from '@/components/yeti/yeti-maplibre';
+import { YETI_LAYER_PANEL_ID, YETI_MAPLIBRE_KEY } from '@/components/yeti/yeti-maplibre';
 import { useYetixStore } from '@/components/yeti/yetix';
 import http from '@/js/apis/http';
 import { httpResponse } from '@/js/apis/http-test-utils';
@@ -116,6 +116,45 @@ describe('YetiView map', () => {
 
     routeQuery.value = {};
     expect(mountView().find(`#${YETI_LAYER_PANEL_ID}`).exists()).toBe(true);
+  });
+});
+
+describe('YetiView map choice for the panels', () => {
+  // a panel that reads what the view gives
+  const Panel = defineComponent({
+    name: 'SubPanelCourse',
+    setup() {
+      const maplibre = inject(YETI_MAPLIBRE_KEY, false);
+      return () => h('i', { class: 'given' }, String(maplibre));
+    },
+  });
+  const mountWithPanel = () =>
+    shallowMount(YetiView, {
+      global: {
+        config: { globalProperties: { $gettext: (text: string) => text } as never },
+        mocks: { $route: { query: {}, params: {}, fullPath: '/yeti' } },
+        directives: { translate: {} },
+        stubs: {
+          YetiMap: YetiMapStub,
+          Panel: { template: '<div><slot /></div>' },
+          RouterLink: RouterLinkStub,
+          SubPanelCourse: Panel,
+        },
+      },
+    });
+
+  it('gives the panels the map it mounted, not the preference as it is when they read it', async () => {
+    routeQuery.value = { 'yeti-maplibre': '1' };
+    const wrapper = mountWithPanel();
+    expect(wrapper.find('.given').text()).toBe('true');
+    // another tab turned the flag off since
+    window.localStorage.setItem('Yeti.preferences', JSON.stringify({ 'yeti-maplibre': false }));
+    await wrapper.vm.$forceUpdate();
+    expect(wrapper.find('.given').text()).toBe('true');
+    wrapper.unmount();
+  });
+  it('gives false for the OpenLayers map', () => {
+    expect(mountWithPanel().find('.given').text()).toBe('false');
   });
 });
 

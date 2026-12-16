@@ -189,7 +189,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, useTemplateRef } from 'vue';
+import { computed, inject, nextTick, ref, useTemplateRef } from 'vue';
 
 import DropdownContent from '@/components/yeti/DropdownContent.vue';
 import EditModeButton from '@/components/yeti/EditModeButton.vue';
@@ -200,7 +200,7 @@ import RouteProfile from '@/components/yeti/RouteProfile.vue';
 import SimplifyTool from '@/components/yeti/SimplifyTool.vue';
 import SubPanelTitle from '@/components/yeti/SubPanelTitle.vue';
 import { importRouteFile } from '@/components/yeti/route-import';
-import { yetiMaplibreEnabled } from '@/components/yeti/yeti-maplibre';
+import { YETI_MAPLIBRE_KEY } from '@/components/yeti/yeti-maplibre';
 import { useYetixStore } from '@/components/yeti/yetix';
 import yetixEvents from '@/components/yeti/yetix-events';
 import type { SelectorLayer } from '@/components/yeti/yetix-types';
@@ -226,8 +226,8 @@ const gpxFileInput = useTemplateRef<HTMLInputElement>('gpxFileInput');
 const gpxAccept = isIos() ? undefined : '.gpx,application/gpx+xml';
 
 const features = computed(() => Yetix.features);
-// YetiView read the address, and stored the choice
-const maplibre = yetiMaplibreEnabled({});
+// the map YetiView mounted
+const maplibre = inject(YETI_MAPLIBRE_KEY, false);
 const featuresTitle = computed(() => Yetix.featuresTitle as string);
 const validSimplifyTolerance = computed(() => Yetix.validSimplifyTolerance);
 const hasFeaturesTitle = computed(() => !(!featuresTitle.value.length && !newFeaturesTitle.value));
