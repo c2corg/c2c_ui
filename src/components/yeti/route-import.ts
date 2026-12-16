@@ -15,7 +15,11 @@ export async function readRoute(fileName: string, content: string, $gettext: Tra
     .flatMap(({ geometry }) => (geometry.type === 'LineString' ? [geometry.coordinates] : geometry.coordinates))
     .filter((line) => line.length >= 2)
     .map((line) => line.map(([lon, lat, ele]) => [lon, lat, ele ?? 0]));
-  return lines.length ? { lines, title: file?.tracks[0]?.name || $gettext('GPX file') } : null;
+  // The poles cannot be stored in Web Mercator.
+  const valid = lines.every((line) =>
+    line.every(([lon, lat, ele]) => Math.abs(lon) <= 180 && Math.abs(lat) < 90 && Number.isFinite(ele))
+  );
+  return valid && lines.length ? { lines, title: file?.tracks[0]?.name || $gettext('GPX file') } : null;
 }
 
 /**

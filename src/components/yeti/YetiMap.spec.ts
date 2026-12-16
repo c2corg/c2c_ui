@@ -13,6 +13,7 @@ import { mountMap as mount } from '@/components/map/test-utils';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { fromLonLat } from '@/js/geo/projection';
+import * as toast from '@/js/toast';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
 
 vi.mock('maplibre-gl', () => import('@/components/map/maplibre-mock'));
@@ -213,6 +214,23 @@ describe('YetiMap', () => {
 
       expect(Yetix.features[0][1]).toEqual([6.1, 45.1, 1300]);
       expect(Yetix.featuresTitle).toBe('Col');
+      wrapper.unmount();
+    });
+    it('does not replace the saved route with out-of-range GPS coordinates', async () => {
+      const { wrapper } = await mountYeti();
+      const Yetix = useYetixStore();
+      Yetix.setFeatures(route);
+      Yetix.setFeaturesTitle('Saved route');
+      const saved = getPreferences('Yeti').get('yeti-map-features');
+      const notice = vi.spyOn(toast, 'toast').mockReturnValue(undefined as never);
+      const gpx = '<gpx><rte><rtept lat="91" lon="6"/><rtept lat="45" lon="7"/></rte></gpx>';
+      const file = { name: 'invalid.gpx', text: () => Promise.resolve(gpx) };
+      await wrapper.find('.yeti-map').trigger('drop', { dataTransfer: { files: [file] } });
+
+      await vi.waitFor(() => expect(notice).toHaveBeenCalled());
+      expect(Yetix.features).toEqual(route);
+      expect(Yetix.featuresTitle).toBe('Saved route');
+      expect(getPreferences('Yeti').get('yeti-map-features')).toEqual(saved);
       wrapper.unmount();
     });
     it('shows the legend of the layers on show', async () => {
