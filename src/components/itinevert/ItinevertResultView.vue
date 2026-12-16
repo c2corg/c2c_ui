@@ -102,7 +102,7 @@
         />
       </div>
       <div v-if="showMap" class="column map-container">
-        <map-view
+        <lazy-map-view
           ref="map"
           :documents="documentsShownOnMap"
           :highlighted-document="highlightedDocument"
@@ -129,7 +129,7 @@ import ItinevertPageSelector from './ItinevertPageSelector.vue';
 
 import type C2cMap from '@/components/map/C2cMap.vue';
 import { searchOverlayFilters } from '@/components/map/density-overlays';
-import { MapView } from '@/components/map/map-view';
+import { LazyMapView } from '@/components/map/lazy-map-view';
 import itinevertService, { POLYGON_STYLE, type Query } from '@/js/apis/itinevert-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import constants from '@/js/constants';

@@ -57,8 +57,8 @@ const mountView = async (url: string, isMobile = false) => {
         } as never,
       },
       stubs: {
-        MapView: {
-          name: 'MapView',
+        C2cMap: {
+          name: 'C2cMap',
           props: {
             documents: Array,
             forceFilter: Boolean,
@@ -73,7 +73,7 @@ const mountView = async (url: string, isMobile = false) => {
     },
   });
   await flushPromises();
-  const map = () => wrapper.findComponent({ name: 'MapView' });
+  const map = () => wrapper.findComponent({ name: 'C2cMap' });
   const zoomTo = async (zoom: number) => {
     map().vm.$emit('zoom', zoom);
     await flushPromises();

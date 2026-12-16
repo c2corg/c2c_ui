@@ -50,7 +50,7 @@ const mountDiff = async (versionFrom: string, versionTo: string) => {
     global: {
       plugins: [router],
       directives: { translate: {} },
-      stubs: { HtmlHeader: true, IconDocument: true, MapView: true, ContributorLink: true, DiffLink: true },
+      stubs: { HtmlHeader: true, IconDocument: true, LazyMapView: true, ContributorLink: true, DiffLink: true },
       config: {
         globalProperties: {
           $gettext: (text: string) => text,

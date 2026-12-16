@@ -162,7 +162,7 @@
 
     <!-- the map on which documents are displayed -->
     <div class="plan-trip-map">
-      <map-view
+      <lazy-map-view
         ref="mapInstance"
         :documents="filteredDocuments"
         :check-protection-areas="!!document.type && ['r', 'w'].includes(document.type)"
@@ -185,7 +185,7 @@ import PlanATripResults from './PlanATripResults.vue';
 import start from '@/assets/img/boxes/geoloc-2.svg';
 import type C2cMap from '@/components/map/C2cMap.vue';
 import { documentOverlayFilters } from '@/components/map/density-overlays';
-import { MapView } from '@/components/map/map-view';
+import { LazyMapView } from '@/components/map/lazy-map-view';
 import NavitiaService, { type DatetimeRepresents, type Journey, type JourneyOptions } from '@/js/apis/navitia-service';
 import transportService from '@/js/apis/transport-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';

@@ -31,7 +31,7 @@ describe('elevation_profile event', () => {
           }),
         ],
         stubs: {
-          MapView: true,
+          LazyMapView: true,
           MapLinks: true,
           ElevationProfile: {
             emits: ['has-data'],

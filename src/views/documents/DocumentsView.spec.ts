@@ -47,7 +47,7 @@ const mountView = async (
       },
       directives: { translate: {} },
       // the map, resized when its container changes
-      stubs: { MapView: { render: () => null, methods: { resize: mapResize } } },
+      stubs: { LazyMapView: { render: () => null, methods: { resize: mapResize } } },
     },
   });
   await flushPromises();

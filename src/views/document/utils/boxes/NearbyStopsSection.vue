@@ -76,7 +76,7 @@
     </div>
 
     <div class="public-transports-map" v-if="showAccessibilityInfo">
-      <map-view
+      <lazy-map-view
         ref="mapInstance"
         :documents="filteredDocuments"
         :check-protection-areas="!!document.type && ['r', 'w'].includes(document.type)"
@@ -96,7 +96,7 @@ import { computed, nextTick, ref, useTemplateRef, watch, type ComponentPublicIns
 
 import type C2cMap from '@/components/map/C2cMap.vue';
 import { documentOverlayFilters } from '@/components/map/density-overlays';
-import { MapView } from '@/components/map/map-view';
+import { LazyMapView } from '@/components/map/lazy-map-view';
 import transportService from '@/js/apis/transport-service';
 import { documentProperty, useDocumentType } from '@/js/properties';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';

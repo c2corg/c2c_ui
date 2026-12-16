@@ -21,7 +21,7 @@ describe('MapBox', () => {
         stubs: {
           DocumentLink: { props: ['document'], template: '<a>{{ document.name }}</a>' },
           IconArea: true,
-          MapView: true,
+          LazyMapView: true,
           MapLinks: true,
           ElevationProfile: true,
           FaIcon: true,
@@ -59,7 +59,7 @@ describe('MapBox', () => {
         stubs: {
           DocumentLink: true,
           IconArea: true,
-          MapView: true,
+          LazyMapView: true,
           MapLinks: true,
           ElevationProfile: true,
           FaIcon: true,
@@ -112,7 +112,7 @@ describe('MapBox', () => {
           stubs: {
             DocumentLink: true,
             IconArea: true,
-            MapView: {
+            LazyMapView: {
               template: '<div />',
               methods: { fitMapToDocuments, isMovedByUser: () => movedByUser },
             },
@@ -266,8 +266,8 @@ describe('MapBox', () => {
             }),
           ],
           stubs: {
-            MapView: {
-              name: 'MapView',
+            LazyMapView: {
+              name: 'LazyMapView',
               props: { showCenterOnGeolocation: Boolean, followPosition: Boolean },
               template: '<div class="map" />',
             },
@@ -286,7 +286,7 @@ describe('MapBox', () => {
           },
         },
       });
-      const map = wrapper.findComponent({ name: 'MapView' });
+      const map = wrapper.findComponent({ name: 'LazyMapView' });
       const props = { button: map.props('showCenterOnGeolocation'), follow: map.props('followPosition') };
       wrapper.unmount();
       vi.unstubAllGlobals();

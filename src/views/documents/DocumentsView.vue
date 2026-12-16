@@ -149,7 +149,7 @@
         @dblclick="splitter.reset"
       />
       <div v-if="showMap" class="column map-container">
-        <map-view
+        <lazy-map-view
           ref="mapInstance"
           :documents="documentsShownOnMap"
           :highlighted-document="highlightedDocument"
@@ -185,8 +185,8 @@ import { MAX_RESULTS_WIDTH, MIN_RESULTS_WIDTH, useResultsSplitter } from './util
 
 import type C2cMap from '@/components/map/C2cMap.vue';
 import { searchOverlayFilters } from '@/components/map/density-overlays';
+import { LazyMapView } from '@/components/map/lazy-map-view';
 import { VIEW_URL_KEY, withoutDisplaySettings } from '@/components/map/map-url-keys';
-import { MapView } from '@/components/map/map-view';
 import { listOverlayScope } from '@/components/map/waypoints-overlay';
 import type { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';

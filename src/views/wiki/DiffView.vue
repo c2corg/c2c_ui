@@ -91,7 +91,7 @@
         </div>
 
         <div v-if="geometryHasChanged" class="map-container">
-          <map-view :old-document="oldVersion.document" :new-document="newVersion.document" />
+          <lazy-map-view :old-document="oldVersion.document" :new-document="newVersion.document" />
         </div>
 
         <div v-for="key of Object.keys(diffProperties)" :key="key">
@@ -181,7 +181,7 @@ import { useRoute } from 'vue-router';
 import MaskedDocumentVersionInfo from './utils/MaskedDocumentVersionInfo.vue';
 import { diffBlocks, hasChanged, type Block } from './utils/diff-rows';
 
-import { MapView } from '@/components/map/map-view';
+import { LazyMapView } from '@/components/map/lazy-map-view';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { useGlobalProperties } from '@/js/composables/global-properties';

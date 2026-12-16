@@ -3,7 +3,7 @@
   <div class="waypoints-map-view fills-window" :class="{ 'is-mobile': $screen.isMobile }" v-on="dropListeners">
     <html-header :title="$gettext('map')" />
     <div class="waypoints-map-view-map">
-      <map-view
+      <c2c-map
         v-if="route.query.bbox"
         ref="map"
         :key="mapKey"
@@ -66,14 +66,12 @@
 import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
-import type { MapEdit } from '@/components/map/C2cMap.vue';
-import type C2cMap from '@/components/map/C2cMap.vue';
+import C2cMap, { type MapEdit } from '@/components/map/C2cMap.vue';
 import MapTracksPanel from '@/components/map/MapTracksPanel.vue';
 import { EUROPE_BBOX, WIDE_BBOX } from '@/components/map/default-extents';
 import { type DensityTrack, searchOverlayFilters } from '@/components/map/density-overlays';
 import { PROTECTION_AREAS_MIN_ZOOM } from '@/components/map/map-layers';
 import { MONOCHROME_URL_KEY, withoutDisplaySettings } from '@/components/map/map-url-keys';
-import { MapView } from '@/components/map/map-view';
 import { WAYPOINTS_LIMIT, waypointsZoomedIn } from '@/components/map/waypoints-overlay';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
