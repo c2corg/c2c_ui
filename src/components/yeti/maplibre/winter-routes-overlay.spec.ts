@@ -10,7 +10,7 @@ import type { MapAnchors } from '@/components/map/map-extension';
 import { FakeMap, resetMocks } from '@/components/map/maplibre-mock';
 import { useYetixStore } from '@/components/yeti/yetix';
 import type { WinterRoute } from '@/components/yeti/yetix-types';
-import { fromLonLat } from '@/js/geo/projection';
+import { fromLonLat, toLonLat } from '@/js/geo/projection';
 
 const anchors: MapAnchors = { overlays: 'filter-outline', lines: 'documents', points: 'points', top: undefined };
 const newMap = () =>
@@ -174,10 +174,14 @@ describe('winterRoutesOverlay', () => {
     await flushPromises();
     expect(host.popup.close).toHaveBeenCalledOnce();
   });
-  it('asks about a window around the click when the map is tilted (the 3D view)', async () => {
+  it('asks for the clicked ground point in the WMS window when the map is tilted', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => answer(route(1)));
     const map = newMap();
     map.pitch = 60;
+    vi.spyOn(map, 'unproject').mockImplementation(([x, y]) => {
+      const [lng, lat] = toLonLat([x * 100, y * (100 + 0.3 * y)]);
+      return { lng, lat };
+    });
     const host = fakeHost();
     const Yetix = useYetixStore();
     Yetix.setShowWinterRoute(true);
@@ -185,11 +189,13 @@ describe('winterRoutesOverlay', () => {
     click(map, host.handlers[0]);
     await flushPromises();
     const query = new URL(fetchSpy.mock.calls[0][0] as string).searchParams;
-    // the window of 81 pixels, the click at its centre; a pixel is a thousandth of a degree in the fake map
-    expect([query.get('width'), query.get('height'), query.get('i'), query.get('j')]).toEqual(['81', '81', '40', '40']);
+    const [width, height, i, j] = ['width', 'height', 'i', 'j'].map((key) => Number(query.get(key)));
     const [west, south, east, north] = query.get('bbox')!.split(',').map(Number);
-    expect(east - west).toBeCloseTo(fromLonLat([0.05, 0])[0] - fromLonLat([-0.03, 0])[0], 3);
-    expect(north).toBeGreaterThan(south);
+    const pixelWidth = (east - west) / width;
+    const pixelHeight = (north - south) / height;
+    // The requested pixel contains the unprojected click (1000, 2120), not the window midpoint.
+    expect(Math.abs(west + (i + 0.5) * pixelWidth - 1000)).toBeLessThan(pixelWidth / 2);
+    expect(Math.abs(north - (j + 0.5) * pixelHeight - 2120)).toBeLessThan(pixelHeight / 2);
     expect(Yetix.winterRoutes.map((r) => r.properties.id)).toEqual([1]);
   });
   it('keeps the answer of the last click only, and survives a failing request', async () => {

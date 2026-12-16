@@ -58,11 +58,9 @@ export function featureInfoUrl(
 // the half side, in pixels, of the window around a click on a tilted map
 const WINDOW = 40;
 
-// What to ask the WMS for a click: the map as it is seen, bounds, size and pixel of the click. On a tilted map (the 3D
-// view), the bounds of the view are not the frame of its picture: the question is about a window of pixels around the
-// click, the points around it taken on the ground
+// On a tilted or rotated map, use a small ground window around the click instead of the full viewport.
 export function questionAt(map: MapLibreMap, point: { x: number; y: number }) {
-  if (!(map.getPitch() > 0)) {
+  if (!map.getPitch() && !map.getBearing()) {
     const bounds = map.getBounds();
     const canvas = map.getCanvas();
     return {
@@ -71,7 +69,9 @@ export function questionAt(map: MapLibreMap, point: { x: number; y: number }) {
       pixel: point,
     };
   }
+  const center = map.unproject([point.x, point.y]);
   const around = [
+    center,
     map.unproject([point.x - WINDOW, point.y]),
     map.unproject([point.x + WINDOW, point.y]),
     map.unproject([point.x, point.y - WINDOW]),
@@ -79,10 +79,24 @@ export function questionAt(map: MapLibreMap, point: { x: number; y: number }) {
   ];
   const lngs = around.map((lngLat) => lngLat.lng);
   const lats = around.map((lngLat) => lngLat.lat);
+  const bounds = {
+    west: Math.min(...lngs),
+    south: Math.min(...lats),
+    east: Math.max(...lngs),
+    north: Math.max(...lats),
+  };
+  const [, south] = fromLonLat([0, bounds.south]);
+  const [, north] = fromLonLat([0, bounds.north]);
+  const [, y] = fromLonLat([0, center.lat]);
+  const size = 2 * WINDOW + 1;
   return {
-    bounds: { west: Math.min(...lngs), south: Math.min(...lats), east: Math.max(...lngs), north: Math.max(...lats) },
-    size: { width: 2 * WINDOW + 1, height: 2 * WINDOW + 1 },
-    pixel: { x: WINDOW, y: WINDOW },
+    bounds,
+    size: { width: size, height: size },
+    // The WMS image is linear in Mercator meters, not in screen pixels or latitude.
+    pixel: {
+      x: Math.min(size - 1, Math.floor((size * (center.lng - bounds.west)) / (bounds.east - bounds.west))),
+      y: Math.min(size - 1, Math.floor((size * (north - y)) / (north - south))),
+    },
   };
 }
 
