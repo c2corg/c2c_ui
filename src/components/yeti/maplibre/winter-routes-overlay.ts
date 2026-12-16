@@ -54,12 +54,10 @@ export function featureInfoUrl(
   return `${WMS}?${params}`;
 }
 
-// the geometry GeoServer answers in the CRS of the request (EPSG:3857, in metres): degrees, as the store holds routes
+// the geometry GeoServer answers in the CRS of the request (EPSG:3857, in metres): degrees, as the store holds routes.
+// Always converted: the overlay asks for no other CRS, and no test on the values tells metres from degrees near 0
 export function routeInDegrees(feature: WinterRoute): WinterRoute {
-  const geometry = feature.geometry;
-  const [first] = ((geometry as { coordinates?: unknown[] }).coordinates ?? []).flat(Infinity) as number[];
-  // no longitude is over 180
-  return Math.abs(first) > 180 ? { ...feature, geometry: geometryToLonLat(geometry) } : feature;
+  return { ...feature, geometry: geometryToLonLat(feature.geometry) };
 }
 
 export function winterRoutesOverlay($gettext: Translate): YetiOverlay {
@@ -148,14 +146,18 @@ export function winterRoutesOverlay($gettext: Translate): YetiOverlay {
 
         let removed = false;
         base.onRemove(() => (removed = true));
-        // a click that asks, and a newer one: the answer of the first is no longer wanted
-        let last = 0;
+        // A click without shift starts a selection (`sequence`): the answers of the clicks before it are no longer wanted.
+        // The clicks with shift add to the selection of the clicks before them: their answers are applied in the order of
+        // the clicks, whichever comes first (`applied`: the application of the last click)
+        let sequence = 0;
+        let applied: Promise<void> = Promise.resolve();
         const select = (event: MapMouseEvent) => {
           const shift = (event.originalEvent as MouseEvent).shiftKey;
           const bounds = map.getBounds();
           const canvas = map.getCanvas();
-          const asked = ++last;
-          fetch(
+          if (!shift) sequence++;
+          const asked = sequence;
+          const answer = fetch(
             featureInfoUrl(
               {
                 west: bounds.getWest(),
@@ -166,10 +168,13 @@ export function winterRoutesOverlay($gettext: Translate): YetiOverlay {
               { width: canvas.clientWidth, height: canvas.clientHeight },
               event.point
             )
-          )
-            .then((response) => response.json())
-            .then((json: GeoJSON.FeatureCollection) => {
-              if (removed || asked !== last) return;
+          ).then((response) => response.json() as Promise<GeoJSON.FeatureCollection>);
+          // the request is made at once, its answer applied after those of the clicks before it (a click without shift does
+          // not wait for them: they are dropped)
+          applied = (shift ? applied : Promise.resolve())
+            .then(() => answer)
+            .then((json) => {
+              if (removed || asked !== sequence) return;
               // without shift, the selection starts again; getFeatureInfo gives one route
               const next = shift ? [...Yetix.winterRoutes] : [];
               const found = json.features?.[0] ? routeInDegrees(json.features[0] as WinterRoute) : undefined;

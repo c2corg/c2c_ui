@@ -151,6 +151,39 @@ describe('winterRoutesOverlay', () => {
     expect(warn).toHaveBeenCalled();
     expect(Yetix.winterRoutes.map((r) => r.properties.id)).toEqual([2]);
   });
+  it('adds the route of a click with shift to that of the click before it, whichever answer comes first', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const host = fakeHost();
+    const Yetix = useYetixStore();
+    Yetix.setShowWinterRoute(true);
+    winterRoutesOverlay((text) => text).add(newMap() as never, anchors, host);
+    const [handler] = host.handlers;
+    const answers: ((value: Response) => void)[] = [];
+    fetchSpy.mockImplementation(() => new Promise<Response>((resolve) => answers.push(resolve)));
+    const reply = (n: number, id: number) =>
+      answers[n]({ json: () => Promise.resolve({ features: [route(id)] }) } as Response);
+
+    click(undefined as never, handler);
+    click(undefined as never, handler, true);
+    // the second answer first: it waits for the first
+    reply(1, 2);
+    await flushPromises();
+    expect(Yetix.winterRoutes).toEqual([]);
+    reply(0, 1);
+    await flushPromises();
+    expect(Yetix.winterRoutes.map((r) => r.properties.id)).toEqual([1, 2]);
+
+    // a click without shift drops the ones before it, with shift or not
+    answers.length = 0;
+    click(undefined as never, handler, true);
+    click(undefined as never, handler);
+    reply(1, 4);
+    await flushPromises();
+    expect(Yetix.winterRoutes.map((r) => r.properties.id)).toEqual([4]);
+    reply(0, 3);
+    await flushPromises();
+    expect(Yetix.winterRoutes.map((r) => r.properties.id)).toEqual([4]);
+  });
   it('takes all it added away', () => {
     const map = newMap();
     const host = fakeHost();
@@ -182,7 +215,7 @@ describe('featureInfoUrl', () => {
 });
 
 describe('routeInDegrees', () => {
-  it('converts the metres of the answer, and leaves degrees alone', () => {
+  it('converts the metres of the answer', () => {
     const [x, y] = fromLonLat([6, 45]);
     const converted = routeInDegrees(
       route(1, [
@@ -191,7 +224,21 @@ describe('routeInDegrees', () => {
       ])
     );
     expect((converted.geometry as GeoJSON.LineString).coordinates[0][0]).toBeCloseTo(6);
-    expect(routeInDegrees(route(1))).toEqual(route(1));
+  });
+  it('converts a route that starts near the prime meridian, as any other', () => {
+    // its first vertex is a few metres east of longitude 0
+    const [x, y] = fromLonLat([0.0001, 45]);
+    expect(Math.abs(x)).toBeLessThan(180);
+    const converted = routeInDegrees(
+      route(1, [
+        [x, y],
+        [x + 1000, y + 1000],
+      ])
+    );
+    const [[lon, lat], [lon2]] = (converted.geometry as GeoJSON.LineString).coordinates;
+    expect(lon).toBeCloseTo(0.0001, 6);
+    expect(lat).toBeCloseTo(45, 4);
+    expect(lon2).toBeCloseTo(0.0001 + 1000 / 111319.49, 4);
   });
   it('has the tiles asked in the bbox of the tile', () => {
     expect(tilesUrl).toContain('{bbox-epsg-3857}');

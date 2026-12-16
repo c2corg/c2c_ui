@@ -39,9 +39,18 @@ export function routeLinesOf(geometry: { type: string; coordinates: unknown } | 
 
 // west, south, east, north of the route, or null without it
 export function routeBounds(lines: RouteLine[]): [number, number, number, number] | null {
-  const positions = lines.flat();
-  if (!positions.length) return null;
-  const lons = positions.map(([lon]) => lon);
-  const lats = positions.map(([, lat]) => lat);
-  return [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)];
+  let west = Infinity;
+  let south = Infinity;
+  let east = -Infinity;
+  let north = -Infinity;
+  // a loop: a track of hundreds of thousands of positions is too long for the arguments of Math.min
+  for (const line of lines) {
+    for (const [lon, lat] of line) {
+      if (lon < west) west = lon;
+      if (lon > east) east = lon;
+      if (lat < south) south = lat;
+      if (lat > north) north = lat;
+    }
+  }
+  return west === Infinity ? null : [west, south, east, north];
 }

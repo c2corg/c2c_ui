@@ -92,5 +92,10 @@ describe('routeBounds', () => {
       ])
     ).toEqual([5, 44, 7, 46]);
     expect(routeBounds([])).toBeNull();
+    expect(routeBounds([[]])).toBeNull();
+  });
+  it('does not overflow the arguments of a function on a very long track', () => {
+    const line = Array.from({ length: 300000 }, (_, i) => [i / 1000, 45 + (i % 7), 0]);
+    expect(routeBounds([line])).toEqual([0, 45, 299.999, 51]);
   });
 });
