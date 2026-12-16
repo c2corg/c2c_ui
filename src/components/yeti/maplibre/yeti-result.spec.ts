@@ -24,6 +24,15 @@ describe('parseYetiResult', () => {
     expect(result.legend.items[0].color).toBe('rgb(255, 0, 10)');
     expect(result.attributions).toEqual(['IGN']);
   });
+  it('reads the first four numbers of the extent, whatever surrounds or follows them', () => {
+    expect(parseYetiResult(wpsAnswer('\n 6.1, 45.0 ,6.3,45.2,\n')).bbox).toEqual([6.1, 45.0, 6.3, 45.2]);
+    expect(parseYetiResult(wpsAnswer('6.1,45.0,6.3,45.2,6.1,45.0')).bbox).toEqual([6.1, 45.0, 6.3, 45.2]);
+  });
+  it('says what the service answered when it is not an extent', () => {
+    expect(() => parseYetiResult(wpsAnswer('[6.1,45.0,6.3,45.2]'))).toThrow(
+      'No extent in the answer: "[6.1,45.0,6.3,45.2]"'
+    );
+  });
   it('refuses an answer that is not one of the service', () => {
     expect(() => parseYetiResult('<error/>')).toThrow('Unexpected answer');
     expect(() => parseYetiResult(wpsAnswer('1,2,3'))).toThrow('No extent');
