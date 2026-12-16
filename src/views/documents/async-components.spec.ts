@@ -39,6 +39,8 @@ describe('lazy documents table', () => {
 
     // loaded once shown
     expect(wrapper.findComponent({ name: 'DocumentsTable' }).exists()).toBe(true);
+    // the table and its cell renderers end loading before the test does: else they load after the environment is gone
+    await import('@/components/datatable/DocumentsTable.vue');
     vi.restoreAllMocks();
   });
 
@@ -64,5 +66,7 @@ describe('lazy documents table', () => {
 
     // loaded once shown
     expect(wrapper.findComponent({ name: 'DocumentsTable' }).exists()).toBe(true);
+    // the table and its cell renderers end loading before the test does: else they load after the environment is gone
+    await import('@/components/datatable/DocumentsTable.vue');
   });
 });
