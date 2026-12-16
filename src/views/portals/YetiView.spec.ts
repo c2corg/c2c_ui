@@ -9,6 +9,8 @@ import { YETI_LAYER_PANEL_ID } from '@/components/yeti/yeti-map-settings';
 import { useYetixStore } from '@/components/yeti/yetix';
 import http from '@/js/apis/http';
 import { httpResponse } from '@/js/apis/http-test-utils';
+import { getPreferences } from '@/js/vue-plugins/local-storage';
+import { useSyncedPreferencesStore } from '@/stores/synced-preferences';
 
 // the query of the page (a route page links to the bulletin of its region)
 const routeQuery = vi.hoisted(() => ({ value: {} as Record<string, string> }));
@@ -53,6 +55,42 @@ describe('YetiView FAQ link', () => {
 
     const faqLink = wrapper.findAllComponents(RouterLinkStub).find((link) => link.classes('yetitabs-link'));
     expect(faqLink?.props('to')).toEqual({ name: 'yeti', params: { page: 'faq' }, query: { bulletin: 'FR-03' } });
+  });
+});
+
+describe('YetiView disclaimer', () => {
+  beforeEach(() => window.localStorage.clear());
+
+  const disclaimerShown = (wrapper: ReturnType<typeof mountView>) => wrapper.find('.yeti-overlay form').exists();
+
+  it('keeps the disclaimer accepted in the synced preferences', async () => {
+    const wrapper = mountView();
+    expect(disclaimerShown(wrapper)).toBe(true);
+
+    await wrapper.find('.yeti-overlay form').trigger('submit');
+
+    expect(disclaimerShown(wrapper)).toBe(false);
+    expect(useSyncedPreferencesStore().get('yeti.disclaimer_accepted')).toBe(true);
+  });
+
+  it('hides the disclaimer accepted on another device', async () => {
+    const wrapper = mountView();
+
+    useSyncedPreferencesStore().set('yeti.disclaimer_accepted', true);
+    await nextTick();
+
+    expect(disclaimerShown(wrapper)).toBe(false);
+  });
+
+  it('moves the disclaimer accepted on this device only to the synced preferences', () => {
+    getPreferences('Yeti').set('yeti-disclaimer', 'validated');
+
+    const wrapper = mountView();
+
+    expect(disclaimerShown(wrapper)).toBe(false);
+    expect(useSyncedPreferencesStore().get('yeti.disclaimer_accepted')).toBe(true);
+    getPreferences('Yeti').reload();
+    expect(getPreferences('Yeti').get('yeti-disclaimer')).toBeUndefined();
   });
 });
 

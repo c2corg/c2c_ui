@@ -134,6 +134,7 @@ import http, { type HttpError, type HttpResponse } from '@/js/apis/http';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { type Extent, extentToLonLat } from '@/js/geo/projection';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
+import { useSyncedPreferencesStore } from '@/stores/synced-preferences';
 
 const Yetix = useYetixStore();
 
@@ -142,8 +143,17 @@ defineOptions({ name: 'Yeti' });
 const YETI_URL_BASE =
   'https://api.ensg.eu/yeti-wps?request=Execute&service=WPS&version=1.0.0&identifier=Yeti&datainputs=';
 
-// stored under the component name, as before: existing preferences are kept
-const preferences = getPreferences('Yeti');
+// the disclaimer accepted is kept on all the devices of the user (src/stores/synced-preferences.ts)
+const syncedPreferences = useSyncedPreferencesStore();
+const DISCLAIMER_ACCEPTED = 'yeti.disclaimer_accepted';
+
+// accepted before, in the local storage of this device only: moved to the synced preferences
+const formerPreferences = getPreferences('Yeti');
+formerPreferences.reload();
+if (formerPreferences.get('yeti-disclaimer')) {
+  syncedPreferences.set(DISCLAIMER_ACCEPTED, true);
+  formerPreferences.remove('yeti-disclaimer');
+}
 
 type FormError = 'area' | 'zoom' | 'bra' | 'altitude' | 'method' | 'method_bra';
 
@@ -155,7 +165,8 @@ const YetiMap = defineAsyncComponent(() => import('@/components/yeti/YetiMap.vue
 // the map gives the extent of its view
 const yetiMapView = useTemplateRef<{ getExtent: (projection?: string) => Extent }>('yetiMapView');
 
-const showDisclaimer = ref(false);
+// shown until accepted, here or on another device of the user
+const showDisclaimer = computed(() => !syncedPreferences.get<boolean>(DISCLAIMER_ACCEPTED));
 const checkDisclaimer = ref(false);
 
 const articles = {
@@ -317,10 +328,6 @@ function closeBulletin() {
   Yetix.setSelectedBulletin(null);
 }
 
-// show disclaimer if not already validated
-if (!preferences.get('yeti-disclaimer')) {
-  showDisclaimer.value = true;
-}
 // tmp: set default values for persistent state
 Yetix.setDefault();
 // remove all previous events (navigating from other c2c pages)
@@ -480,8 +487,7 @@ function getYetiUrl(extent: Extent) {
 }
 
 function onSubmitDisclaimer() {
-  showDisclaimer.value = false;
-  preferences.set('yeti-disclaimer', 'validated');
+  syncedPreferences.set(DISCLAIMER_ACCEPTED, true);
 }
 </script>
 

@@ -43,17 +43,8 @@
           @edit="onEdit"
         />
       </div>
-      <div class="column is-6">
-        <div class="field">
-          <label class="label">{{ $gettext('Longitude') }}</label>
-          <input-simple type="number" postfix="°E" v-model="longitude" @update:model-value="setGeometryPoint" />
-        </div>
-      </div>
-      <div class="column is-6">
-        <div class="field">
-          <label class="label">{{ $gettext('Latitude') }}</label>
-          <input-simple type="number" postfix="°N" v-model="latitude" @update:model-value="setGeometryPoint" />
-        </div>
+      <div class="column is-12">
+        <coordinate-input :model-value="lonLat" @update:model-value="setGeometryPoint" />
       </div>
     </div>
   </div>
@@ -61,6 +52,8 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, shallowRef, toRaw, useTemplateRef, watch, type PropType } from 'vue';
+
+import CoordinateInput from './CoordinateInput.vue';
 
 // imported, not the global async map-view: the edition views call the map as soon as they load, and the edition
 // chunk is lazy anyway (#4876)
@@ -120,8 +113,6 @@ useFormField('formSection', reactive({ visible: true, hasError: false }));
 const map = useTemplateRef<InstanceType<typeof C2cMap>>('map');
 const gpsUploadModal = useTemplateRef<InstanceType<typeof GpsUploadModal>>('gpsUploadModal');
 
-const latitude = ref<number | string | null>(null);
-const longitude = ref<number | string | null>(null);
 const hasTrackingActivities = ref(false);
 // no tracking device account linked, not even one whose token was lost: invited to link one
 const trackingLinked = ref<boolean | null>(null);
@@ -288,31 +279,19 @@ async function fixElevation() {
   }
 }
 
-function setGeometryPoint() {
-  if (latitude.value === null || longitude.value === null) {
-    return;
-  }
+// the point of the document, in longitude and latitude, for the coordinate boxes
+const lonLat = computed<[number, number] | null>(() => {
+  const geom = props.document?.geometry?.geom;
+  if (!geom) return null;
+  const [lon, lat] = toLonLat(JSON.parse(geom).coordinates as number[]);
+  return [lon, lat];
+});
 
-  const lon = parseFloat(String(longitude.value).replace(',', '.'));
-  const lat = parseFloat(String(latitude.value).replace(',', '.'));
-
-  if (!Number.isFinite(lon) || !Number.isFinite(lat)) return;
+// typed in the coordinate boxes, in any format
+function setGeometryPoint([lon, lat]: [number, number]) {
   props.document.geometry = props.document.geometry ?? {};
   props.document.geometry.geom = JSON.stringify({ type: 'Point', coordinates: fromLonLat([lon, lat]) });
 }
-
-function setLatitudeLongitude() {
-  if (!props.document?.geometry?.geom) {
-    return;
-  }
-
-  const coords = toLonLat(JSON.parse(props.document.geometry.geom).coordinates as number[]);
-
-  longitude.value = Math.round(coords[0] * 1000000) / 1000000;
-  latitude.value = Math.round(coords[1] * 1000000) / 1000000;
-}
-
-watch(() => props.document?.geometry?.geom, setLatitudeLongitude, { immediate: true });
 
 onMounted(() => {
   trackingService.getStatus($user.id!).then(
