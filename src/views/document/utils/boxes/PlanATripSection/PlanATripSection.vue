@@ -169,9 +169,6 @@
         :tracks-filters="overlayFilters.outing"
         :routes-filters="overlayFilters.route"
         :biodiv-sports-activities="document.activities"
-        :full-screen-element-id="
-          !$screen.isMobile && showElevationProfile && elevationProfileHasData ? 'fullscreen-map-container' : null
-        "
         @has-protection-area="$emit('has-protection-area')"
         @waypoint-clicked="handleWaypointClicked"
       />
@@ -228,14 +225,6 @@ type MapDocument = Record<string, any>;
 
 const props = defineProps({
   ...documentProperty,
-  showElevationProfile: {
-    type: Boolean,
-    default: false,
-  },
-  elevationProfileHasData: {
-    type: Boolean,
-    default: false,
-  },
   // the route of a document, for its durations
   document: {
     type: Object as PropType<C2cDocument & { calculated_duration?: number | null; durations?: string[] | null }>,
