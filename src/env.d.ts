@@ -30,6 +30,8 @@ interface BuildConfiguration {
   ordnanceSurveyApiKey: string;
   isBackendSelectable: boolean;
   googleAnalyticsKey: string;
+  /** Itinevert: the last day of a search, in days from today. Keep it aligned with ITINEVERT_MAX_DAYS_AHEAD of the API */
+  itinevertMaxDaysAhead?: number;
   urlsConfigurations: Record<string, UrlsConfiguration>;
   urls: UrlsConfiguration;
   // GitHub Pages previews only
