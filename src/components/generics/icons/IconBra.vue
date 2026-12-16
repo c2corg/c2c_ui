@@ -59,8 +59,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
-// #fff, #cbdb45, #fff100, #f6921e, #ec1c24, #ec1c24
-const DANGER_FILLS = ['255, 255, 255', '203, 219, 69', '255, 241, 0', '246, 146, 30', '236, 28, 36', '236, 28, 36'];
+import { dangerColor } from '@/js/danger-colors';
 
 const props = defineProps({
   size: {
@@ -74,5 +73,5 @@ const props = defineProps({
   },
 });
 
-const dangerFill = computed(() => `rgb(${DANGER_FILLS[props.level]})`);
+const dangerFill = computed(() => dangerColor(props.level));
 </script>

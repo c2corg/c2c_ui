@@ -16,15 +16,14 @@
           <icon-bra :size="120" :level="maxLevel" />
         </div>
         <div class="has-text-centered">
-          <span v-for="(region, index) in sortedRegions" :key="region.bra.id">
+          <span v-for="(region, index) in sortedRegions" :key="region.regionId">
             <component
               :is="officialUrl(region) ? 'a' : 'span'"
               :href="officialUrl(region)"
-              :title="region.bra.fullname"
               :target="officialUrl(region) ? '_blank' : undefined"
               rel="noopener"
             >
-              {{ region.bra.name }}<template v-if="region.bra.fullname"> ({{ region.bra.country }})</template>
+              {{ regionLabel(region) }}
             </component>
             <template v-if="index + 1 < sortedRegions.length">&bull; </template>
           </span>
@@ -35,7 +34,7 @@
 
         <!-- the full bulletin, unfolded in the box: by this button (touch, keyboard), or by a long hover -->
         <button
-          v-if="withBulletins.length"
+          v-if="sortedRegions.length"
           type="button"
           class="button is-white is-small is-fullwidth bulletin-toggle"
           :aria-expanded="unfolded"
@@ -46,10 +45,10 @@
           <fa-icon :icon="unfolded ? 'angle-up' : 'angle-down'" class="ml-1" />
         </button>
         <div v-if="unfolded && current" :id="panelId" class="bulletin-panel">
-          <div v-if="withBulletins.length > 1" class="tabs is-small is-centered mb-2">
+          <div v-if="sortedRegions.length > 1" class="tabs is-small is-centered mb-2">
             <ul>
-              <li v-for="region of withBulletins" :key="region.regionId!" :class="{ 'is-active': region === current }">
-                <a href="#" @click.prevent="activeRegionId = region.regionId">{{ region.bra.name }}</a>
+              <li v-for="region of sortedRegions" :key="region.regionId" :class="{ 'is-active': region === current }">
+                <a href="#" @click.prevent="activeRegionId = region.regionId">{{ regionLabel(region) }}</a>
               </li>
             </ul>
           </div>
@@ -72,7 +71,7 @@
       <div v-else-if="current && officialUrl(current)" class="box-link mt-3">
         <fa-icon icon="file-lines" fixed-width />
         <a :href="officialUrl(current)" target="_blank" rel="noopener">
-          <span v-translate>Full bulletin</span> ({{ current.bra.name }})
+          <span v-translate>Full bulletin</span> ({{ regionLabel(current) }})
         </a>
       </div>
     </template>
@@ -82,8 +81,8 @@
     </div>
 
     <!-- the whole bulletin, too wide for the column of the box on a large screen -->
-    <modal-card v-if="current" ref="fullBulletin">
-      <template #title>{{ current.bra.name }}</template>
+    <modal-card v-if="current" ref="fullBulletin" class="avalanche-modal">
+      <template #title>{{ regionLabel(current) }}</template>
       <bulletin-detail
         :selected="selected(current)"
         :bulletins="current.bulletins ?? null"
@@ -91,7 +90,8 @@
         embedded
         :historical="isOuting"
       />
-      <template #footer>
+      <!-- the same links as the box, in the header (no footer): none when there is none to show -->
+      <template v-if="officialUrl(current) || showYeti" #actions>
         <a
           v-if="officialUrl(current)"
           :href="officialUrl(current)"
@@ -149,32 +149,34 @@ const elevationTitle = computed(() =>
     : $gettext('Danger at the highest point of the route')
 );
 const regionBulletin = (region: Region) => region.bulletins?.[0];
+// the name the bulletin gives, else the one of the region itself (the map's), the id when neither has one
+const regionLabel = (region: Region) =>
+  regionBulletin(region)?.regions.find((r) => r.regionID === region.regionId)?.name ?? region.name ?? region.regionId;
 const dangerOf = (region: Region) => {
   const bulletin = regionBulletin(region);
-  // the summary of the zones is the one of today: not for the day of an outing
-  const summary = isOuting.value ? undefined : region.bra.danger.max;
+  // the summary of the region is the one of today: not for the day of an outing
+  const summary = isOuting.value ? undefined : (region.rating?.maxRating ?? undefined);
   return (bulletin && dangerAtElevation(bulletin.dangerRatings, elevation.value)) ?? summary ?? 0;
 };
 // the most dangerous first
 const sortedRegions = computed(() => [...(regions.value ?? [])].sort((a, b) => dangerOf(b) - dangerOf(a)));
 const maxLevel = computed(() => Math.max(0, ...sortedRegions.value.map(dangerOf)));
 const atElevation = computed(() => !!elevation.value && sortedRegions.value.some(regionBulletin));
-const withBulletins = computed(() => sortedRegions.value.filter((region) => region.regionId));
 // a danger, or a bulletin of the API (being fetched, failed or there) though the summary has no danger
 const hasInfo = computed(
   () =>
     maxLevel.value > 0 ||
-    withBulletins.value.some((region) => region.bulletins !== undefined && (region.bulletins?.length ?? 1) > 0)
+    sortedRegions.value.some((region) => region.bulletins !== undefined && (region.bulletins?.length ?? 1) > 0)
 );
 // an outing: a danger, or a bulletin of its day that is there (not one being loaded, nor failed)
 const outingHasInfo = computed(
   () =>
     maxLevel.value > 0 ||
-    withBulletins.value.some((region) => Array.isArray(region.bulletins) && region.bulletins.length > 0)
+    sortedRegions.value.some((region) => Array.isArray(region.bulletins) && region.bulletins.length > 0)
 );
 // the day the bulletins are valid for, when the API gives it (the day of the outing, else)
 const bulletinsDay = computed(() =>
-  withBulletins.value
+  sortedRegions.value
     .flatMap((region) => region.bulletins ?? [])
     .map((bulletin) => bulletin.customData?.ALBINA?.mainDate)
     .find(Boolean)
@@ -182,19 +184,17 @@ const bulletinsDay = computed(() =>
 
 const activeRegionId = ref<string | null>(null);
 const current = computed(
-  () => withBulletins.value.find((region) => region.regionId === activeRegionId.value) ?? withBulletins.value[0]
+  () => sortedRegions.value.find((region) => region.regionId === activeRegionId.value) ?? sortedRegions.value[0]
 );
-const selected = (region: Region): SelectedBulletin => ({ regionId: region.regionId!, name: region.bra.name });
+const selected = (region: Region): SelectedBulletin => ({ regionId: region.regionId, name: regionLabel(region) });
 
-// the PDF of Météo-France, else the website of the service, else the link of the zone (not the ENSG page of the
-// French massifs, which goes away)
+// the PDF of Météo-France, else the official website of the service (from the bulletin itself: not fetched yet, no
+// link until it is)
 function officialUrl(region: Region) {
   // the PDF and the pages of the services are the latest bulletins: not the one of the day of an outing
   if (isOuting.value) return undefined;
-  if (region.regionId?.startsWith('FR-')) return avalancheBulletins.pdfUrl(region.regionId);
-  const website = regionBulletin(region)?.source?.provider?.website;
-  const zoneUrl = region.bra.urls[0]?.url;
-  return website ?? (zoneUrl && !zoneUrl.includes('showbra.php') ? zoneUrl : undefined);
+  if (region.regionId.startsWith('FR-')) return avalancheBulletins.pdfUrl(region.regionId);
+  return regionBulletin(region)?.source?.provider?.website;
 }
 
 // YETI shows the latest bulletin: not the one of the day of an outing
@@ -204,7 +204,7 @@ const showYeti = computed(() => !isOuting.value);
 const yetiUrl = computed(() => ({
   name: 'yeti',
   params: { document_id: props.document.document_id },
-  query: withBulletins.value.length ? { bulletin: withBulletins.value[0].regionId } : {},
+  query: sortedRegions.value.length ? { bulletin: sortedRegions.value[0].regionId } : {},
 }));
 
 const showAvalancheInfo = computed(() => {
@@ -223,7 +223,7 @@ const showAvalancheInfo = computed(() => {
 
 // fetched (an array, even empty) or failed
 const settled = (region: Region) => Array.isArray(region.bulletins) || region.failed;
-const outingSettled = computed(() => regions.value !== null && withBulletins.value.every((region) => settled(region)));
+const outingSettled = computed(() => regions.value !== null && sortedRegions.value.every((region) => settled(region)));
 const showBox = computed(() => {
   if (!showAvalancheInfo.value) return false;
   if (!isOuting.value) return true;
@@ -246,7 +246,7 @@ let hoverTimer: ReturnType<typeof setTimeout> | undefined;
 function onPointerEnter(event: PointerEvent) {
   clearTimeout(hoverTimer);
   // touch has no hover: the button
-  if (event.pointerType !== 'mouse' || !withBulletins.value.length) return;
+  if (event.pointerType !== 'mouse' || !sortedRegions.value.length) return;
   if (!hovered.value) hoverTimer = setTimeout(() => (hovered.value = true), HOVER_DELAY);
 }
 
@@ -281,7 +281,6 @@ function fetchBulletins() {
   if (fetchStarted) return;
   fetchStarted = true;
   for (const region of regions.value ?? []) {
-    if (!region.regionId) continue;
     region.bulletins = null;
     (isOuting.value
       ? avalancheBulletins.getBulletinsOfDay(region.regionId, day.value, $language.current, aborter.signal)
@@ -311,8 +310,7 @@ onMounted(async () => {
     console.error(error);
     return;
   }
-  // the day of an outing: the regions with a bulletin to look for
-  regions.value = isOuting.value ? found.filter((region) => region.regionId) : found;
+  regions.value = found;
   if (regions.value.length) whenIdle(fetchBulletins);
 });
 </script>
@@ -329,6 +327,13 @@ onMounted(async () => {
 
 .bulletin-panel {
   margin-top: 0.5rem;
+}
+
+/* wider than the 640 px of Bulma on a desktop, for the problems side by side; the full width of a phone */
+@media screen and (--c2c-min-tablet) {
+  .avalanche-modal :deep(.modal-card) {
+    width: min(760px, calc(100% - 40px));
+  }
 }
 
 /* the official bulletin and YETI: the two ways further, alike */

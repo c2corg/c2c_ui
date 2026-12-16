@@ -35,9 +35,10 @@
       <p v-if="aspects.length" class="is-size-7 has-text-centered mb-2" v-translate>Most dangerous aspects</p>
       <p v-if="meteoFrance.dangerComment" class="mb-2">{{ meteoFrance.dangerComment }}</p>
 
-      <ul v-if="problems.length" class="mb-2">
+      <ul v-if="problems.length" class="problems mb-2">
         <li v-for="(problem, i) of problems" :key="i" class="problem">
           <div class="is-flex is-align-items-center">
+            <problem-icon :type="problem.problemType" :size="40" class="problem-icon" />
             <span class="tag is-warning is-light problem-name">{{ problemName(problem.problemType) }}</span>
             <!-- where: on the next line when the name is long, rather than wider than a narrow column -->
             <span class="problem-where">
@@ -90,57 +91,17 @@
           <p class="text">{{ plainText(bulletin.avalancheActivity.comment) }}</p>
         </details>
 
-        <details v-if="bulletin.snowpackStructure || snowCover">
-          <summary v-translate>Snow quality and snow cover</summary>
-          <p v-if="bulletin.snowpackStructure" class="text">{{ plainText(bulletin.snowpackStructure.comment) }}</p>
-          <table v-if="snowCover?.levels?.length" class="table is-narrow is-size-7 mt-2">
-            <thead>
-              <tr>
-                <th v-translate>Elevation</th>
-                <th v-translate>North (cm)</th>
-                <th v-translate>South (cm)</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="level of snowCover.levels" :key="level.elevation">
-                <td>{{ level.elevation }} m</td>
-                <td>{{ level.north }}</td>
-                <td>{{ level.south }}</td>
-              </tr>
-            </tbody>
-          </table>
-          <p v-if="snowCover?.limitNorth !== undefined" class="is-size-7">
-            {{
-              $gettext('Snow cover from %{north} m (north), %{south} m (south)', {
-                north: snowCover.limitNorth,
-                south: snowCover.limitSouth ?? '',
-              })
-            }}
-          </p>
-        </details>
+        <!-- the snow depth and the fresh snow of Météo-France, drawn from their figures, side by side when it fits -->
+        <div v-if="snowCover?.levels?.length || snowLimits || newSnowDays.length" class="snow-charts mt-3">
+          <snow-cover-chart v-if="snowCover?.levels?.length" :snow-cover="snowCover" />
+          <!-- no depth to draw: the limits of the continuous snow cover alone, as text -->
+          <p v-else-if="snowLimits" class="is-size-7">{{ snowLimits }}</p>
+          <new-snow-chart v-if="newSnowDays.length" :new-snow="meteoFrance.newSnow!" :published="published" />
+        </div>
 
-        <details v-if="newSnowDays.length">
-          <summary v-translate>Fresh snow</summary>
-          <table class="table is-narrow is-size-7">
-            <thead>
-              <tr>
-                <th></th>
-                <th>
-                  <span v-translate>Fresh snow in 24 h (cm)</span>
-                  <span v-if="meteoFrance.newSnow?.elevation">&nbsp;– {{ meteoFrance.newSnow.elevation }} m</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="day of newSnowDays" :key="day.date">
-                <td>
-                  {{ formatDate(day.date, 'ddd DD/MM') }}
-                  <span v-if="isForecast(day.date)" class="has-text-grey" v-translate>(forecast)</span>
-                </td>
-                <td>{{ day.min === day.max ? day.min : `${day.min}–${day.max}` }}</td>
-              </tr>
-            </tbody>
-          </table>
+        <details v-if="bulletin.snowpackStructure">
+          <summary v-translate>Snow quality and snow cover</summary>
+          <p class="text">{{ plainText(bulletin.snowpackStructure.comment) }}</p>
         </details>
 
         <details v-if="bulletin.weatherForecast || bulletin.weatherReview || forecasts.length">
@@ -202,8 +163,17 @@
 <script setup lang="ts">
 import { computed, ref, watch, type PropType } from 'vue';
 
+import ProblemIcon from '@/components/generics/icons/ProblemIcon.vue';
+import NewSnowChart from '@/components/yeti/NewSnowChart.vue';
+import SnowCoverChart from '@/components/yeti/SnowCoverChart.vue';
 import SubPanelTitle from '@/components/yeti/SubPanelTitle.vue';
-import { plainText, toDangerLevel } from '@/components/yeti/avalanche-bulletin';
+import {
+  formatMeters,
+  plainText,
+  problemLabel,
+  snowLimitsText,
+  toDangerLevel,
+} from '@/components/yeti/avalanche-bulletin';
 import DangerLevel from '@/components/yeti/map-layers/DangerLevel.vue';
 import type { SelectedBulletin } from '@/components/yeti/yetix-types';
 import avalancheBulletins, { type AvalancheBulletin, type Elevation } from '@/js/apis/avalanche-bulletin-service';
@@ -266,9 +236,19 @@ const meteoFrance = computed(() => bulletin.value?.customData?.MeteoFrance ?? {}
 const danger = computed(() => toDangerLevel(bulletin.value?.dangerRatings));
 const aspects = computed(() => meteoFrance.value.avalancheProneLocation?.aspects ?? []);
 const snowCover = computed(() => meteoFrance.value.snowCover);
+const snowLimits = computed(() =>
+  snowLimitsText(
+    $gettext,
+    (elevation) => formatMeters(elevation, $language.current),
+    snowCover.value?.limitNorth,
+    snowCover.value?.limitSouth
+  )
+);
 const newSnowDays = computed(() => meteoFrance.value.newSnow?.days ?? []);
 const windElevations = computed(() => meteoFrance.value.weather?.windElevations ?? []);
 const forecasts = computed(() => meteoFrance.value.weather?.forecasts ?? []);
+// the days after the publication are forecasts, the others observations
+const published = computed(() => bulletin.value?.validTime?.startTime?.slice(0, 10));
 const tendency = computed(() => bulletin.value?.tendency?.[0]);
 // the PDF of Météo-France, else the website of the service
 const officialUrl = computed(() =>
@@ -281,20 +261,10 @@ const expired = computed(() => {
   return !props.historical && !!end && Date.now() > new Date(end).getTime();
 });
 
-const problemNames = computed<Record<string, string>>(() => ({
-  new_snow: $gettext('New snow'),
-  wind_slab: $gettext('Wind slab'),
-  persistent_weak_layers: $gettext('Persistent weak layers'),
-  wet_snow: $gettext('Wet snow'),
-  gliding_snow: $gettext('Gliding snow'),
-  cornices: $gettext('Cornices'),
-  no_distinct_avalanche_problem: $gettext('No distinct avalanche problem'),
-  favourable_situation: $gettext('Favourable situation'),
-}));
 const problems = computed(() => bulletin.value?.avalancheProblems ?? []);
 
 function problemName(type: string) {
-  return problemNames.value[type] ?? type;
+  return problemLabel($gettext, type);
 }
 
 // an elevation band of a problem: '2200' (m) or 'treeline'
@@ -333,12 +303,6 @@ function meters(value?: number) {
   return value === undefined ? '' : `${value} m`;
 }
 
-// the days after the publication are forecasts, the others observations
-function isForecast(date: string) {
-  const published = bulletin.value?.validTime?.startTime?.slice(0, 10);
-  return !!published && date > published;
-}
-
 function close() {
   emit('close');
 }
@@ -371,6 +335,8 @@ watch(
 </script>
 
 <style scoped>
+@import '@/assets/css/media.css';
+
 details {
   margin-top: 0.75rem;
   border-top: 1px solid var(--c2c-grey-lighter);
@@ -392,6 +358,13 @@ details > .table-container {
   white-space: pre-line;
 }
 
+/* each chart takes the width it needs to be read, two to a row when the column is wide enough */
+.snow-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 0.75rem;
+}
+
 dt {
   font-weight: bold;
 }
@@ -411,6 +384,11 @@ dd + dt {
   height: auto;
 }
 
+.problem-icon {
+  flex: none;
+  margin-right: 0.4rem;
+}
+
 .problem-where {
   flex: 1 1 9rem;
   display: flex;
@@ -426,8 +404,27 @@ dd + dt {
   margin-left: 0;
 }
 
-.problem + .problem {
-  margin-top: 0.5rem;
+/* the problems side by side when the width allows (two to a row in the popup), one under the other in a narrow column */
+.problems {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.5rem 1.5rem;
+}
+
+.problem {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.is-compact .problem {
+  flex-basis: 100%;
+}
+
+/* smaller pictograms where the problems share a row; the digest of a narrow column and the phones keep their 40 px */
+.bulletin-detail:not(.is-compact) .problem-icon {
+  width: 32px;
+  height: 32px;
 }
 
 /* the class lands on the wrapper div of input-orientation, size its svg */
@@ -441,6 +438,13 @@ dd + dt {
   display: block;
   width: 44px;
   height: 44px;
+}
+
+@media screen and (--c2c-mobile) {
+  .bulletin-detail:not(.is-compact) .problem-icon {
+    width: 40px;
+    height: 40px;
+  }
 }
 
 .bulletin-source {
