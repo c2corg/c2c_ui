@@ -177,6 +177,14 @@ function player(ref: VideoRef, title: string): HTMLDivElement {
   return box;
 }
 
+// the play button of each link: other marks may come between them (link-marks.ts)
+const playButtons = new WeakMap<Element, HTMLButtonElement>();
+
+/** The play button of the link of a video (addPlayButtons), if any */
+export function playButtonOf(link: Element): HTMLButtonElement | undefined {
+  return playButtons.get(link);
+}
+
 /**
  * Adds a play button after each link of a video of a container: a click opens the player under the paragraph of the
  * link, a second one closes it.
@@ -184,9 +192,11 @@ function player(ref: VideoRef, title: string): HTMLDivElement {
 export function addPlayButtons(container: Element, labels: PlayLabels): void {
   for (const link of container.querySelectorAll<HTMLAnchorElement>('a[c2c\\:role=video]')) {
     const ref = readVideoLink(link);
-    if (!ref || link.nextElementSibling?.classList.contains('video-play')) {
+    if (!ref || playButtons.has(link)) {
       continue;
     }
+    // the link leads to the video it plays and is credited with, whatever address raw HTML gave it
+    link.href = canonicalUrl(ref);
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'video-play no-print';
@@ -211,6 +221,7 @@ export function addPlayButtons(container: Element, labels: PlayLabels): void {
       button.setAttribute('aria-expanded', 'true');
     });
     link.after(' ', button);
+    playButtons.set(link, button);
   }
 }
 
@@ -304,14 +315,16 @@ export function applyCredits(container: Element, credits: VideoCredit[], labels:
       continue;
     }
     link.dataset.credited = 'true';
-    const button = link.nextElementSibling?.classList.contains('video-play')
-      ? (link.nextElementSibling as HTMLButtonElement)
-      : null;
+    const button = playButtons.get(link) ?? null;
     const block = link.parentElement?.closest('p, li, td, th, dd, dt, h1, h2, h3, h4, h5, h6') ?? link.parentElement;
     const credited = document.createElement('span');
     credited.className = 'video-credit';
 
     if (credit.status === 'gone' || credit.status === 'restricted') {
+      // a player opened before the answer is closed with it
+      if (button?.getAttribute('aria-expanded') === 'true') {
+        button.click();
+      }
       button?.remove();
       credited.textContent = ` (${credit.status === 'gone' ? labels.gone : labels.restricted})`;
       link.after(credited);

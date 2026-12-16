@@ -99,6 +99,14 @@ describe('Markdown', () => {
     );
   });
 
+  it('plays an old player written without c2c:role (raw HTML of a text)', async () => {
+    vi.spyOn(c2c, 'getVideos').mockReturnValue({ then: () => undefined } as never);
+    const { wrapper } = await mountMarkdown('<p><iframe src="https://player.vimeo.com/video/1"></iframe></p>');
+    expect(wrapper.find('iframe').exists()).toBe(false);
+    expect(wrapper.find('a[c2c\\:role=video]').attributes('href')).toBe('https://vimeo.com/1');
+    expect(wrapper.find('button.video-play').exists()).toBe(true);
+  });
+
   it('tags the links to a copy of the Wayback Machine', async () => {
     const { wrapper } = await mountMarkdown(
       '<p><a href="https://web.archive.org/web/20160423083526/http://old.example/topo">topo</a></p>'

@@ -138,18 +138,20 @@ async function compute() {
     computeImages(container.querySelectorAll<EmbeddedImage>('img[c2c\\:role=embedded-image]'));
     computeEmojis(container.querySelectorAll<HTMLImageElement>('img[c2c\\:role=emoji]'));
     computeAnchors(container.querySelectorAll<HTMLAnchorElement>('a[c2c\\:role=internal-link]'));
-    addPlayButtons(container, {
-      play: $gettext('play', 'video'),
-      close: $gettext('close', 'video'),
-      player: (title) => $gettext('Video player: %{title}', { title }),
-    });
-    loadVideoCredits(container, asked);
 
     addClasses('div[c2c\\:role=info]', ['notification', 'is-info']);
     addClasses('div[c2c\\:role=warning]', ['notification', 'is-warning']);
     addClasses('div[c2c\\:role=danger]', ['notification', 'is-danger']);
     addClasses('table[c2c\\:role=ltag]', ['table']);
   }
+
+  // the links of videos: from the sanitized content, which turns the old players into links (sanitize-html.ts)
+  addPlayButtons(container, {
+    play: $gettext('play', 'video'),
+    close: $gettext('close', 'video'),
+    player: (title) => $gettext('Video player: %{title}', { title }),
+  });
+  loadVideoCredits(container, asked);
 
   // the copies of pages gone (Wayback Machine): readers know they will see an old page
   markArchiveLinks(container, {

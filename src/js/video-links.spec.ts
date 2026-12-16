@@ -224,6 +224,30 @@ describe('applyCredits', () => {
       expect(container.querySelector('p')!.textContent).toBe(`${address} ▶ play`);
     }
   });
+
+  it('finds its play button behind a moderator mark, and closes a player opened before a removal', () => {
+    const container = html(`<p>${youtube('Vidéo')}</p>`);
+    addPlayButtons(container, play);
+    // as link-marks.ts: a mark right after the link
+    const mark = document.createElement('a');
+    mark.className = 'link-mark';
+    container.querySelector('a')!.after(mark);
+    container.querySelector<HTMLButtonElement>('.video-play')!.click();
+    expect(container.querySelector('iframe')).not.toBeNull();
+
+    applyCredits(container, [{ ...ok, status: 'gone' }], labels);
+    expect(container.querySelector('.video-play')).toBeNull();
+    expect(container.querySelector('iframe')).toBeNull();
+    expect(container.textContent).toContain('(removed)');
+  });
+
+  it('leads a link to the video it plays, whatever its address', () => {
+    const container = html(
+      `<p>${youtube('Vidéo').replace(`https://www.youtube.com/watch?v=${YT}`, 'https://evil.example/')}</p>`
+    );
+    addPlayButtons(container, play);
+    expect(container.querySelector('a')!.href).toBe(`https://www.youtube.com/watch?v=${YT}`);
+  });
 });
 
 describe('formatDuration', () => {
