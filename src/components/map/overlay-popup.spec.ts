@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, defineComponent, h } from 'vue';
 
-import { createPopup, panToShow } from './popup';
-
-import { FakeMap, resetMocks, state } from '@/components/map/maplibre-mock';
+import { FakeMap, resetMocks, state } from './maplibre-mock';
+import { createPopup, panToShow } from './overlay-popup';
 
 vi.mock('maplibre-gl', () => import('@/components/map/maplibre-mock'));
 

@@ -2,7 +2,7 @@
 // handlers of the clicks and hovers, in an order (a lower priority first)
 import type { Map as MapLibreMap, MapGeoJSONFeature, MapMouseEvent } from 'maplibre-gl';
 
-import type { OverlayPopup } from '@/components/yeti/maplibre/popup';
+import type { OverlayPopup } from './overlay-popup';
 
 // The places of the layer stack where an owner adds its layers (`map.addLayer(layer, anchors.lines)`), from the bottom:
 // over the slopes and the protection areas; under the lines of the documents; under their markers; over everything

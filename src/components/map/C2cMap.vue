@@ -660,6 +660,7 @@ import {
   withMapUrl,
 } from './map-url-state';
 import { dotGlyph, lineGlyph } from './overlay-glyphs';
+import { createPopup, type OverlayPopup } from './overlay-popup';
 import type { Waypoint as CameraWaypoint } from './panorama-peaks';
 import { scrollPassthrough } from './scroll-passthrough';
 import { sheetPlacement } from './sheet-placement';
@@ -676,7 +677,6 @@ import {
   type WaypointsOverlayScope,
 } from './waypoints-overlay';
 
-import { createPopup, type OverlayPopup } from '@/components/yeti/maplibre/popup';
 import biodivSportsService from '@/js/apis/biodivsports-service';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';

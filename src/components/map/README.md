@@ -21,8 +21,8 @@ The Yeti portal is on it too (`YetiMap.vue`): OpenLayers is no longer used.
   `src/stores/gps-files.ts` for the map of /map (`MapTracksPanel.vue`).
 - For the page that owns the map (`map-extension.ts`; nothing in `C2cMap` is named after an owner): the `loaded` event
   gives the map, the anchors of the layer stack (`overlays`, `lines`, `points`, `top`: `map.addLayer(layer,
-anchors.lines)`) and the popup of the map (one card at a time, which moves the map to show it whole); the style is
-  made once and changed in place, so the layers added then stay. `addPointerHandler` (exposed) adds a handler to the
+anchors.lines)`) and the popup of the map (`overlay-popup.ts`: one card at a time, which moves the map to show it whole).
+  The style is made once and changed in place, so the layers added then stay. `addPointerHandler` adds a handler to the
   ordered chain of the clicks and hovers (the first that returns `true` has the event: editor 0, 3D view 10, documents
   100; the 3D view lets its clicks go on). The `layer-sections` slot adds sections to the layer panel and
   `layerSections` orders them (`owner`, `basemaps`, `slopes`, `overlays`, `terrain`), `layerPanelTarget` shows the panel

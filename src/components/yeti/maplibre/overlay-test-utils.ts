@@ -2,9 +2,9 @@
 import { vi } from 'vitest';
 
 import type { OverlayHost } from './overlay';
-import type { OverlayPopup, PopupOwner } from './popup';
 
 import type { MapPointerHandler } from '@/components/map/map-extension';
+import type { OverlayPopup, PopupOwner } from '@/components/map/overlay-popup';
 
 // handlers added, and a popup that records what it is asked
 export function fakeHost() {

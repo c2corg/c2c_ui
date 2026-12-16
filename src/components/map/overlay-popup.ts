@@ -3,7 +3,7 @@
 import { type LngLatLike, type Map as MapLibreMap, Popup } from 'maplibre-gl';
 import { type AppContext, type Component, h, render } from 'vue';
 
-import './popup.css';
+import './overlay-popup.css';
 
 // the popup is shared by the overlays: the one that opens it is its owner (any value of its own, a symbol), and only
 // its owner closes it from then on: an overlay hidden must not take away the card of another
@@ -45,7 +45,7 @@ export function createPopup(map: MapLibreMap, appContext: AppContext): OverlayPo
     closeOnClick: false,
     closeOnMove: false,
     maxWidth: 'none',
-    className: 'yeti-popup',
+    className: 'map-overlay-popup',
     anchor: 'top-left',
     offset: 6,
   });

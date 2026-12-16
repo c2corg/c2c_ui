@@ -4,9 +4,8 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { effectScope, type EffectScope } from 'vue';
 
-import type { OverlayPopup } from './popup';
-
 import type { MapAnchors, MapPointerHandler } from '@/components/map/map-extension';
+import type { OverlayPopup } from '@/components/map/overlay-popup';
 
 // the $gettext of the app, given by the component that builds the overlays
 export type Translate = (text: string, context?: string) => string;
