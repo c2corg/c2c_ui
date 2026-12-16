@@ -116,6 +116,7 @@ describe('iconOverlay', () => {
       [6.5, 45.9],
       expect.anything(),
       {
+        kind: 'romma',
         properties: hit.properties,
         color: 'hsl(185, 45%, 40%)',
         title: 'Col',

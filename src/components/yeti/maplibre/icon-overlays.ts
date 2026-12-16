@@ -95,7 +95,7 @@ const configs = (): IconOverlayConfig[] => {
       selector: ($t) => ({ title: $t('ROMMA stations'), image: 'romma.png', small: true }),
       card: (properties) => ({
         component: LinkPopup,
-        props: { properties, color: ROMMA_COLOR, title: String(properties.name ?? '') },
+        props: { kind: 'romma', properties, color: ROMMA_COLOR, title: String(properties.name ?? '') },
       }),
     },
     {
@@ -108,7 +108,12 @@ const configs = (): IconOverlayConfig[] => {
       selector: ($t) => ({ title: $t('FlowCapt sensors'), image: 'flowcapt.png', small: true }),
       card: (properties) => ({
         component: LinkPopup,
-        props: { properties, color: FLOWCAPT_COLOR, title: `${properties.name} - ${properties.city}` },
+        props: {
+          kind: 'flowcapt',
+          properties,
+          color: FLOWCAPT_COLOR,
+          title: `${properties.name} - ${properties.city}`,
+        },
       }),
     },
     {
