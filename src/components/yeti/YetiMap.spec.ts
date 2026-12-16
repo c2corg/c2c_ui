@@ -1,6 +1,6 @@
 import { flushPromises } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { nextTick } from 'vue';
+import { type Component, defineComponent, h, nextTick } from 'vue';
 
 import YetiMap from './YetiMap.vue';
 import { wpsAnswer } from './maplibre/yeti-result.spec';
@@ -35,11 +35,11 @@ vi.mock('./maplibre/icon-images', async (original) => ({
 }));
 
 // the place YetiView gives to the layer panel
-const mountYeti = async (path = '/yeti') => {
+const mountYeti = async (path = '/yeti', component: Component = YetiMap) => {
   const target = document.createElement('div');
   target.id = YETI_LAYER_PANEL_ID;
   document.body.appendChild(target);
-  const mounted = await mount({}, YetiMap, path);
+  const mounted = await mount({}, component, path);
   await flushPromises();
   return { ...mounted, map: state.maps[state.maps.length - 1] };
 };
@@ -281,6 +281,34 @@ describe('YetiMap', () => {
       expect(Yetix.featuresTitle).toBe('Imported');
       // not framed either
       expect(map.cameras).toHaveLength(cameras);
+      wrapper.unmount();
+    });
+    it('keeps an edited linked route when reloading its address', async () => {
+      const fetch = vi.spyOn(c2c.route as DocumentService, 'getCooked').mockResolvedValue({
+        data: {
+          title: 'Col du Joly',
+          geometry: {
+            geom_detail: JSON.stringify({ type: 'LineString', coordinates: route[0].map(fromLonLat) }),
+          },
+        },
+      } as never);
+      const first = await mountYeti('/yeti/12');
+      useYetixStore().setFeatures([[...route[0], [6.2, 45.2, 1420]]]);
+      await nextTick();
+      first.wrapper.unmount();
+      document.getElementById(YETI_LAYER_PANEL_ID)?.remove();
+
+      const { wrapper } = await mountYeti(
+        '/yeti/12',
+        defineComponent({
+          setup() {
+            useYetixStore().setDefault();
+            return () => h(YetiMap);
+          },
+        })
+      );
+      expect(useYetixStore().features[0][2]).toEqual([expect.closeTo(6.2, 4), expect.closeTo(45.2, 4), 1420]);
+      expect(fetch).toHaveBeenCalledTimes(1);
       wrapper.unmount();
     });
     it('gives the credits of the overlays to the attributions of the map', async () => {

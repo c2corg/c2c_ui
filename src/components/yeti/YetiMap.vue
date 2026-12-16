@@ -58,6 +58,7 @@ const Yetix = useYetixStore();
 
 // the position is stored under the name the component had, as that of the OpenLayers map: in EPSG:3857, and its zoom
 const preferences = getPreferences('Yeti');
+const ROUTE_DOCUMENT_KEY = 'yeti-map-features-document-id';
 const route = useRoute();
 const router = useRouter();
 
@@ -148,7 +149,12 @@ Yetix.setFeaturesTitle(defaultTitle);
 
 watch(
   () => Yetix.features,
-  (lines) => {
+  (lines, previous) => {
+    // Restoring a saved route does not associate it with the page that opened it.
+    if (previous) {
+      const documentId = lines.length ? (route.params.document_id ?? null) : null;
+      if (preferences.get(ROUTE_DOCUMENT_KEY) !== documentId) preferences.set(ROUTE_DOCUMENT_KEY, documentId);
+    }
     Yetix.setFeaturesLength(lines.reduce((total, line) => total + line.length, 0));
     if (Yetix.editMode && toRaw(lines) !== lastGiven) editGeometry.value = routeToEditGeometry(lines);
   },
@@ -192,7 +198,7 @@ function onLoaded({ map, anchors, popup }: MapLoaded) {
 
   // a route of Camptocamp (/yeti/1234)
   const documentId = route.params.document_id;
-  if (documentId) {
+  if (documentId && !(Yetix.hasFeatures && preferences.get(ROUTE_DOCUMENT_KEY) === documentId)) {
     // the route it replaces: if the user imports or edits one while it is asked, that one stays
     const started = toRaw(Yetix.features);
     fetchRouteDocument(Number(documentId), $language.current!, (document) => $documentUtils.getDocumentTitle(document))
