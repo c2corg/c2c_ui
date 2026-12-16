@@ -96,6 +96,8 @@ const edit = computed<MapEdit | null>(() =>
         geometry: editGeometry.value,
         pointEditable: false,
         linesEditable: true,
+        // a route has several segments: the button is not to be looked for
+        newLineShown: true,
         color: 'hsl(60, 100%, 50%)',
         key: editSession.value,
       }

@@ -37,9 +37,11 @@ const RATED = `${REGIONS}-rated`;
 const RATED_LINE = `${REGIONS}-rated-line`;
 const NEUTRAL_COLOR = '153, 153, 153';
 // the diamond at the heart of each rated region, from this zoom of OpenLayers on (as on the former ENSG zones)
-const ICON_MIN_ZOOM = 11;
+export const ICON_MIN_ZOOM = 11;
 const ICON_SIZE = 80;
-const ZOOM_OFFSET = 1;
+export const ZOOM_OFFSET = 1;
+// the same zoom for the layers that show with the diamonds, in the zoom of MapLibre (a hair under, for the zoom of a fit)
+export const ICON_MIN_ZOOM_MAPLIBRE = ICON_MIN_ZOOM - ZOOM_OFFSET - 0.001;
 const LEVELS = [0, 1, 2, 3, 4, 5];
 // the ratings change with every bulletin (and end with it): fetched again once old, or when one of them is over
 const RATINGS_MAX_AGE = 15 * 60 * 1000;
@@ -132,7 +134,7 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
             id: DIAMONDS,
             type: 'symbol',
             source: DIAMONDS,
-            minzoom: ICON_MIN_ZOOM - ZOOM_OFFSET - 0.001,
+            minzoom: ICON_MIN_ZOOM_MAPLIBRE,
             layout: {
               ...hidden,
               'icon-image': ['concat', `${DIAMONDS}-`, ['to-string', ['get', 'level']]],

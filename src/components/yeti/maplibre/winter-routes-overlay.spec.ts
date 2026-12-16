@@ -2,6 +2,7 @@ import { flushPromises } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 
+import { ICON_MIN_ZOOM_MAPLIBRE } from './bulletins-overlay';
 import { fakeHost } from './overlay-test-utils';
 import { featureInfoUrl, routeInDegrees, tilesUrl, winterRoutesOverlay } from './winter-routes-overlay';
 
@@ -46,21 +47,38 @@ beforeEach(resetMocks);
 afterEach(() => vi.restoreAllMocks());
 
 describe('winterRoutesOverlay', () => {
-  it('adds the tiles and the selection over the documents, hidden, and its button among the overlays', () => {
+  it('adds the tiles and the selection over the overlays, under the documents, hidden, and its button among the overlays', () => {
     const map = newMap();
     const Yetix = useYetixStore();
     winterRoutesOverlay((text) => text).add(map as never, anchors, fakeHost());
-    // the tiles under the documents, with the selection
+    // the tiles over the regions of the bulletins (the overlays) and under the documents, with the selection
     expect(map.style.layers.map((layer) => layer.id)).toEqual([
+      'filter-outline',
       'yeti-winter-routes',
       'yeti-winter-routes-selected-halo',
       'yeti-winter-routes-selected',
-      'filter-outline',
       'documents',
       'points',
     ]);
     expect(map.layout['yeti-winter-routes'].visibility).toBe('none');
     expect(Yetix.overlaysLayersSelector[1]).toMatchObject({ id: 'winter-route', title: 'Winter hiking routes' });
+  });
+  it('shows the tiles from the zoom of the diamonds of the bulletins, and asks nothing under it', () => {
+    const map = newMap();
+    const host = fakeHost();
+    const Yetix = useYetixStore();
+    winterRoutesOverlay((text) => text).add(map as never, anchors, host);
+    expect(map.style.layers.find((layer) => layer.id === 'yeti-winter-routes')).toMatchObject({
+      minzoom: ICON_MIN_ZOOM_MAPLIBRE,
+    });
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => answer(route(1)));
+    Yetix.setShowWinterRoute(true);
+    map.setZoom(ICON_MIN_ZOOM_MAPLIBRE - 1);
+    click(map, host.handlers[0]);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    map.setZoom(ICON_MIN_ZOOM_MAPLIBRE + 1);
+    click(map, host.handlers[0]);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
   it('shows its layers and the legend when shown, and takes the legend away when hidden', async () => {
     const map = newMap();

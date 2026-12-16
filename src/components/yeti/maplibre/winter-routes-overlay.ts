@@ -5,6 +5,7 @@
 import type { GeoJSONSource, Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl';
 import { computed, watch } from 'vue';
 
+import { ICON_MIN_ZOOM_MAPLIBRE } from './bulletins-overlay';
 import { overlayScope, type OverlayHost, type Translate, visibility, type YetiOverlay } from './overlay';
 
 import type { MapAnchors } from '@/components/map/map-extension';
@@ -75,7 +76,13 @@ export function winterRoutesOverlay($gettext: Translate): YetiOverlay {
         });
         base.addSource(map, SELECTED, { type: 'geojson', data: EMPTY });
         const hidden = { visibility: 'none' } as const;
-        base.addLayer(map, { id: ROUTES, type: 'raster', source: ROUTES, layout: hidden }, anchors.overlays);
+        // from the zoom of the diamonds of the bulletins, and over their regions (the layers of the overlays): the routes
+        // are the detail of what the bulletins say, they are not drawn at the zoom of a massif
+        base.addLayer(
+          map,
+          { id: ROUTES, type: 'raster', source: ROUTES, minzoom: ICON_MIN_ZOOM_MAPLIBRE, layout: hidden },
+          anchors.lines
+        );
         base.addLayer(
           map,
           {
@@ -85,7 +92,7 @@ export function winterRoutesOverlay($gettext: Translate): YetiOverlay {
             layout: { ...hidden, 'line-join': 'round', 'line-cap': 'round' },
             paint: { 'line-color': 'hsla(10, 95%, 50%, 0.5)', 'line-width': 16 },
           },
-          anchors.overlays
+          anchors.lines
         );
         base.addLayer(
           map,
@@ -96,7 +103,7 @@ export function winterRoutesOverlay($gettext: Translate): YetiOverlay {
             layout: { ...hidden, 'line-join': 'round', 'line-cap': 'round' },
             paint: { 'line-color': 'rgb(30, 30, 30)', 'line-width': 4 },
           },
-          anchors.overlays
+          anchors.lines
         );
 
         const selector = computed(() => ({
@@ -196,7 +203,7 @@ export function winterRoutesOverlay($gettext: Translate): YetiOverlay {
         base.addHandler(host, {
           priority: 45,
           onClick(event) {
-            if (Yetix.showWinterRoute) select(event);
+            if (Yetix.showWinterRoute && map.getZoom() >= ICON_MIN_ZOOM_MAPLIBRE) select(event);
             return false;
           },
         });

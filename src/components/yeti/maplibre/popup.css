@@ -1,0 +1,10 @@
+/* The popups of the overlays are their cards: no frame, no tip, no background of the popup of MapLibre around them */
+.yeti-popup .maplibregl-popup-content {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.yeti-popup .maplibregl-popup-tip {
+  display: none;
+}

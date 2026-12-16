@@ -131,6 +131,7 @@
       :closable="editClosable"
       :resettable="!!initialEditGeometry"
       :help-target="isFullscreen ? undefined : edit.helpTarget"
+      :new-line-shown="edit.newLineShown"
       @action="onEditAction"
     />
 
@@ -748,6 +749,11 @@ export type MapEdit = {
   key?: string | number;
   /** Where the help opens (a selector, for a Teleport): on the left of the map without it */
   helpTarget?: string;
+  /**
+   * The button of a new line ("Draw another segment") among the main ones, not under "more": for a page of routes in
+   * several parts
+   */
+  newLineShown?: boolean;
 };
 
 // an area of BiodivSports
