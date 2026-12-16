@@ -1,17 +1,17 @@
 <template>
   <div>
     <div v-if="winterRoutes.length">
-      <div v-for="winterRoute in winterRoutes" :key="winterRoute.get('id')" class="pb-2">
+      <div v-for="winterRoute in winterRoutes" :key="String(winterRoute.properties.id)" class="pb-2">
         <p class="features-title">
-          <span class="features-title-content">{{ winterRoute.get('title') }}</span>
+          <span class="features-title-content">{{ winterRoute.properties.title }}</span>
         </p>
         <p class="is-size-7">
           <fa-icon icon="arrow-right" :transform="{ rotate: -45 }" />
-          &plus;{{ winterRoute.get('deniv_plus') }}m
+          &plus;{{ winterRoute.properties.deniv_plus }}m
           <fa-icon icon="arrow-right" :transform="{ rotate: 45 }" class="pl-4" />
-          &minus;{{ winterRoute.get('deniv_minus') }}m
+          &minus;{{ winterRoute.properties.deniv_minus }}m
           <fa-icon icon="route" class="pl-4" />
-          {{ winterRoute.get('length') }}m
+          {{ winterRoute.properties.length }}m
         </p>
       </div>
       <div class="mt-2">
@@ -36,12 +36,12 @@
 </template>
 
 <script setup lang="ts">
-import type Feature from 'ol/Feature';
 import { computed, useTemplateRef } from 'vue';
 
 import Toast from '@/components/yeti/Toast.vue';
 import { useYetixStore } from '@/components/yeti/yetix';
 import yetixEvents from '@/components/yeti/yetix-events';
+import type { WinterRoute } from '@/components/yeti/yetix-types';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 
 const Yetix = useYetixStore();
@@ -51,28 +51,26 @@ const { $gettext, $language } = useGlobalProperties();
 const toastLayer = useTemplateRef<{ toast(options?: object): void }>('toastLayer');
 
 const winterRoutes = computed(() => {
-  return (Yetix.winterRoutes as Feature[]).map((winterRoute) => {
-    let start = winterRoute.get('start');
-    let stop = winterRoute.get('stop');
-    let routeTitle = $gettext('From %{start} to %{end}', { start, end: stop });
+  return Yetix.winterRoutes.map((winterRoute): WinterRoute => {
+    const { start, stop } = winterRoute.properties as { start?: string; stop?: string };
+    let routeTitle = $gettext('From %{start} to %{end}', { start: start ?? '', end: stop ?? '' });
 
     // swiss route dont have start/stop, but name (based on lang)
     if (!start || !stop) {
-      routeTitle = winterRoute.get(`name_${$language.current}`) ?? winterRoute.get('name');
+      routeTitle = (winterRoute.properties[`name_${$language.current}`] ?? winterRoute.properties.name) as string;
     }
 
-    winterRoute.set('title', routeTitle);
-    return winterRoute;
+    return { ...winterRoute, properties: { ...winterRoute.properties, title: routeTitle } };
   });
 });
 
-function addToRoute(winterRoutes: Feature[]) {
+function addToRoute(winterRoutes: WinterRoute[]) {
   winterRoutes.forEach((winterRoute) => {
     yetixEvents.emit('addFeature', winterRoute);
   });
   if (winterRoutes.length === 1) {
     let winterRoute = winterRoutes[0];
-    Yetix.setFeaturesTitle(winterRoute.get('title'));
+    Yetix.setFeaturesTitle(winterRoute.properties.title as string);
   }
   Yetix.setWinterRoutes([]);
   Yetix.setActiveTab(2);

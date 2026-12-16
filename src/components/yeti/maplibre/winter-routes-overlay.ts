@@ -1,0 +1,202 @@
+// The winter hiking routes: a WMS layer of the ENSG (raster tiles under the lines), the routes selected on the map drawn
+// over it, and the legend. A click asks the WMS which route is there (GetFeatureInfo), from the longitude and latitude
+// clicked and the bounds of the map: a raster has no feature to pick on the map. Shift adds to or takes from the
+// selection
+import type { GeoJSONSource, Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl';
+import { computed, watch } from 'vue';
+
+import { overlayScope, type OverlayHost, type Translate, visibility, type YetiOverlay } from './overlay';
+
+import type { MapAnchors } from '@/components/map/map-extension';
+import WinterRouteLayerContent from '@/components/yeti/map-layers/WinterRouteLayerContent.vue';
+import WinterRouteLayerContentTitle from '@/components/yeti/map-layers/WinterRouteLayerContentTitle.vue';
+import { useYetixStore } from '@/components/yeti/yetix';
+import type { WinterRoute } from '@/components/yeti/yetix-types';
+import { geometryToLonLat, fromLonLat } from '@/js/geo/projection';
+
+const WMS = 'https://api.ensg.eu/geoserver/yeti/wms';
+const ROUTES = 'yeti-winter-routes';
+const SELECTED = 'yeti-winter-routes-selected';
+const HALO = `${SELECTED}-halo`;
+const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
+
+const LAYER = 'yeti:TRACERANDOHIVERNALE';
+// the routes, with the two sections of each joined, as asked on a click
+const INFO_LAYER = 'yeti:TRACERANDOHIVERNALEFUSION';
+
+// the tiles of the layer, as the template of a source
+export const tilesUrl = `${WMS}?service=WMS&version=1.3.0&request=GetMap&layers=${LAYER}&styles=&format=image/png&transparent=true&crs=EPSG:3857&width=256&height=256&bbox={bbox-epsg-3857}`;
+
+// the question of what is at a pixel of the map: its bounds in EPSG:3857, its size, and the pixel
+export function featureInfoUrl(
+  bounds: { west: number; south: number; east: number; north: number },
+  size: { width: number; height: number },
+  pixel: { x: number; y: number }
+): string {
+  const [west, south] = fromLonLat([bounds.west, bounds.south]);
+  const [east, north] = fromLonLat([bounds.east, bounds.north]);
+  const params = new URLSearchParams({
+    service: 'WMS',
+    version: '1.3.0',
+    request: 'GetFeatureInfo',
+    layers: INFO_LAYER,
+    query_layers: INFO_LAYER,
+    styles: '',
+    crs: 'EPSG:3857',
+    bbox: [west, south, east, north].join(','),
+    width: String(Math.round(size.width)),
+    height: String(Math.round(size.height)),
+    i: String(Math.round(pixel.x)),
+    j: String(Math.round(pixel.y)),
+    info_format: 'application/json',
+    feature_count: '1',
+  });
+  return `${WMS}?${params}`;
+}
+
+// the geometry GeoServer answers in the CRS of the request (EPSG:3857, in metres): degrees, as the store holds routes
+export function routeInDegrees(feature: WinterRoute): WinterRoute {
+  const geometry = feature.geometry;
+  const [first] = ((geometry as { coordinates?: unknown[] }).coordinates ?? []).flat(Infinity) as number[];
+  // no longitude is over 180
+  return Math.abs(first) > 180 ? { ...feature, geometry: geometryToLonLat(geometry) } : feature;
+}
+
+export function winterRoutesOverlay($gettext: Translate): YetiOverlay {
+  const base = overlayScope();
+  const Yetix = useYetixStore();
+
+  return {
+    add(map: MapLibreMap, anchors: MapAnchors, host: OverlayHost) {
+      base.start(map, () => {
+        base.addSource(map, ROUTES, {
+          type: 'raster',
+          tiles: [tilesUrl],
+          tileSize: 256,
+          attribution: '<a href="https://www.petzl.com/fondation/s/?language=fr">© PETZL</a>',
+        });
+        base.addSource(map, SELECTED, { type: 'geojson', data: EMPTY });
+        const hidden = { visibility: 'none' } as const;
+        base.addLayer(map, { id: ROUTES, type: 'raster', source: ROUTES, layout: hidden }, anchors.overlays);
+        base.addLayer(
+          map,
+          {
+            id: HALO,
+            type: 'line',
+            source: SELECTED,
+            layout: { ...hidden, 'line-join': 'round', 'line-cap': 'round' },
+            paint: { 'line-color': 'hsla(10, 95%, 50%, 0.5)', 'line-width': 16 },
+          },
+          anchors.overlays
+        );
+        base.addLayer(
+          map,
+          {
+            id: SELECTED,
+            type: 'line',
+            source: SELECTED,
+            layout: { ...hidden, 'line-join': 'round', 'line-cap': 'round' },
+            paint: { 'line-color': 'rgb(30, 30, 30)', 'line-width': 4 },
+          },
+          anchors.overlays
+        );
+
+        const selector = computed(() => ({
+          id: 'winter-route',
+          title: $gettext('Winter hiking routes'),
+          checked: Yetix.showWinterRoute,
+          action: () => Yetix.setShowWinterRoute(!Yetix.showWinterRoute),
+          image: 'winter-route.png',
+          contentComponent: WinterRouteLayerContent,
+          contentTitleComponent: WinterRouteLayerContentTitle,
+        }));
+        watch(selector, (value) => Yetix.addLayerToOverlaysLayersSelector({ ...value }, 1), {
+          immediate: true,
+          deep: true,
+        });
+
+        const legend = () => [
+          { title: $gettext('Winter hiking routes'), image: 'winter-route-icon1.png' },
+          {
+            title: $gettext('Tricky sections'),
+            text: $gettext(
+              'Some routes feature tricky sections where there is a risk of slipping dangerously (risk of impact or falling from a great height), falling into crevasses, collapsing seracs or drowning after falling through the ice on a mountain lake. To reduce the risk of slipping, it is often advisable to progress on foot, wearing crampons and suitably secured with rope.'
+            ),
+            image: 'winter-route-icon2.png',
+          },
+        ];
+        watch(
+          () => Yetix.showWinterRoute,
+          (show) => {
+            for (const id of [ROUTES, HALO, SELECTED]) map.setLayoutProperty(id, 'visibility', visibility(show));
+            Yetix.setWinterRouteLegend(show ? legend() : null);
+          },
+          { immediate: true }
+        );
+        base.onRemove(() => Yetix.setWinterRouteLegend(null));
+
+        // the selection is in the store: the panel adds it to the outing and clears it
+        watch(
+          () => Yetix.winterRoutes,
+          (routes) =>
+            (map.getSource(SELECTED) as GeoJSONSource).setData({
+              type: 'FeatureCollection',
+              features: routes.map((route) => ({ ...route, id: undefined })),
+            }),
+          { immediate: true, deep: true }
+        );
+
+        let removed = false;
+        base.onRemove(() => (removed = true));
+        // a click that asks, and a newer one: the answer of the first is no longer wanted
+        let last = 0;
+        const select = (event: MapMouseEvent) => {
+          const shift = (event.originalEvent as MouseEvent).shiftKey;
+          const bounds = map.getBounds();
+          const canvas = map.getCanvas();
+          const asked = ++last;
+          fetch(
+            featureInfoUrl(
+              {
+                west: bounds.getWest(),
+                south: bounds.getSouth(),
+                east: bounds.getEast(),
+                north: bounds.getNorth(),
+              },
+              { width: canvas.clientWidth, height: canvas.clientHeight },
+              event.point
+            )
+          )
+            .then((response) => response.json())
+            .then((json: GeoJSON.FeatureCollection) => {
+              if (removed || asked !== last) return;
+              // without shift, the selection starts again; getFeatureInfo gives one route
+              const next = shift ? [...Yetix.winterRoutes] : [];
+              const found = json.features?.[0] ? routeInDegrees(json.features[0] as WinterRoute) : undefined;
+              if (found) {
+                const same = next.findIndex((route) => route.properties.id === found.properties.id);
+                // shift on a route selected takes it from the selection
+                if (same >= 0) next.splice(same, 1);
+                else next.push(found);
+                // what another layer opened under this click goes: the route is what was meant
+                host.popup.close();
+              }
+              Yetix.setWinterRoutes(next);
+            })
+            .catch((error) => console.warn(error));
+        };
+
+        // asked on each click: a raster has nothing to pick on the map. It cannot say at once whether a route is there,
+        // so the layers under it get the click as well
+        base.addHandler(host, {
+          priority: 45,
+          onClick(event) {
+            if (Yetix.showWinterRoute) select(event);
+            return false;
+          },
+        });
+      });
+    },
+    remove: () => base.stop(),
+  };
+}

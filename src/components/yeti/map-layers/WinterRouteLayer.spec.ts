@@ -88,7 +88,7 @@ describe('WinterRouteLayer selection', () => {
     await settle();
   };
 
-  const selectedIds = () => Yetix.winterRoutes.map((route) => route.get('id'));
+  const selectedIds = () => Yetix.winterRoutes.map((route) => route.properties.id);
 
   it('selects a route again once it was unselected (c2c_ui#5557)', async () => {
     const layer = mountWithView();
@@ -96,7 +96,7 @@ describe('WinterRouteLayer selection', () => {
     await clickOn(layer, 1);
     expect(selectedIds()).toEqual([1]);
     // as WinterRouteLayerContent titles the selected routes
-    Yetix.winterRoutes.forEach((route) => route.set('title', 'From here to there'));
+    Yetix.winterRoutes.forEach((route) => (route.properties.title = 'From here to there'));
 
     // unselect it by clicking elsewhere
     layer.onMapLooseClick();
@@ -107,11 +107,11 @@ describe('WinterRouteLayer selection', () => {
     expect(selectedIds()).toEqual([1]);
 
     // unselect it by selecting another one
-    Yetix.winterRoutes.forEach((route) => route.set('title', 'From here to there'));
+    Yetix.winterRoutes.forEach((route) => (route.properties.title = 'From here to there'));
     await clickOn(layer, 2);
     expect(selectedIds()).toEqual([2]);
 
-    Yetix.winterRoutes.forEach((route) => route.set('title', 'From here to there'));
+    Yetix.winterRoutes.forEach((route) => (route.properties.title = 'From here to there'));
     await clickOn(layer, 1);
     expect(selectedIds()).toEqual([1]);
   });

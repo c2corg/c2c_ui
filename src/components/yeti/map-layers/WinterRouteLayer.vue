@@ -8,6 +8,7 @@ import { useLayer } from './layer';
 import WinterRouteLayerContent from '@/components/yeti/map-layers/WinterRouteLayerContent.vue';
 import WinterRouteLayerContentTitle from '@/components/yeti/map-layers/WinterRouteLayerContentTitle.vue';
 import { useYetixStore } from '@/components/yeti/yetix';
+import type { WinterRoute } from '@/components/yeti/yetix-types';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import ol from '@/js/libs/ol';
 
@@ -57,6 +58,10 @@ const selectedLayer = new ol.layer.Vector({
     }),
   ],
 });
+
+// the store holds GeoJSON in degrees, not the features of this map
+const toGeoJson = (feature: Feature) =>
+  new ol.format.GeoJSON().writeFeatureObject(feature, { featureProjection: 'EPSG:3857' }) as WinterRoute;
 
 function getLayer() {
   return layer;
@@ -131,7 +136,7 @@ function onMapClick(evt: MapBrowserEvent<PointerEvent>) {
             }
           }
           // set features
-          Yetix.setWinterRoutes(source.getFeatures());
+          Yetix.setWinterRoutes(source.getFeatures().map(toGeoJson));
         });
       });
   }

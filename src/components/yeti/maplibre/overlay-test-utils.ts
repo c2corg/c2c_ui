@@ -9,13 +9,13 @@ import type { MapPointerHandler } from '@/components/map/map-extension';
 export function fakeHost() {
   const handlers: MapPointerHandler[] = [];
   const popup = { open: vi.fn(), close: vi.fn(), isOpen: vi.fn(() => false) };
-  const host: OverlayHost & { handlers: MapPointerHandler[] } = {
+  const host = {
     handlers,
     popup,
-    addPointerHandler(handler) {
+    addPointerHandler(handler: MapPointerHandler) {
       handlers.push(handler);
       return () => handlers.splice(handlers.indexOf(handler), 1);
     },
   };
-  return host;
+  return host satisfies OverlayHost;
 }

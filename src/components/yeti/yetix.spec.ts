@@ -34,12 +34,12 @@ describe('Yetix store', () => {
   });
 
   it('changes its state through its setters', async () => {
-    const { Yetix, ol } = await loadYetix();
+    const { Yetix } = await loadYetix();
 
     Yetix.setMethod('groupSize', 4);
     Yetix.setBra('high', 3);
     Yetix.setYetiOk(true);
-    Yetix.setWinterRoutes([new ol.Feature()]);
+    Yetix.setWinterRoutes([{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [] } }]);
 
     expect(Yetix.method.groupSize).toBe(4);
     expect(Yetix.bra.high).toBe(3);

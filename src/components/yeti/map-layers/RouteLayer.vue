@@ -31,6 +31,7 @@ import SplitInteraction, { type SplitEvent } from './split-interaction';
 
 import { useYetixStore } from '@/components/yeti/yetix';
 import yetixEvents from '@/components/yeti/yetix-events';
+import type { WinterRoute } from '@/components/yeti/yetix-types';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { useGlobalProperties } from '@/js/composables/global-properties';
@@ -471,6 +472,15 @@ function addFeaturesFromDocument(doc: { data: { geometry: { geom: string; geom_d
   updateFeaturesFromStore();
 }
 
+// what the panels give: a GeoJSON feature in degrees (a winter route), or a feature of this map
+function addFeatureFromEvent(feature: Feature<Geometry> | WinterRoute) {
+  addFeature(
+    typeof (feature as Feature<Geometry>).getGeometry === 'function'
+      ? (feature as Feature<Geometry>)
+      : (new ol.format.GeoJSON().readFeature(feature, { featureProjection: 'EPSG:3857' }) as Feature<Geometry>)
+  );
+}
+
 function addFeature(feature: Feature<Geometry>) {
   const geometry = feature.getGeometry();
   // split multilinestrings into linestrings
@@ -681,7 +691,7 @@ const onWindowBlur = () => onKeyup({ key: 'Control', altKey: false, ctrlKey: fal
 // what the panels ask the layer, through the yeti event bus
 // typed by each handler: the bus gives the payload as unknown
 const EVENT_HANDLERS: [string, Handler][] = [
-  ['addFeature', addFeature as Handler],
+  ['addFeature', addFeatureFromEvent as Handler],
   ['removeFeature', removeFeature as Handler],
   ['removeFeatures', removeFeatures as Handler],
   ['gpx', addFeaturesFromGpx as Handler],

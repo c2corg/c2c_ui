@@ -13,7 +13,14 @@ import type LineString from 'ol/geom/LineString';
 import { defineStore } from 'pinia';
 import { computed, markRaw, reactive } from 'vue';
 
-import type { SelectedBulletin, SelectorLayer, WinterRouteLegendItem, YetiLegend, YetiTab } from './yetix-types';
+import type {
+  SelectedBulletin,
+  SelectorLayer,
+  WinterRoute,
+  WinterRouteLegendItem,
+  YetiLegend,
+  YetiTab,
+} from './yetix-types';
 
 import http from '@/js/apis/http';
 import ol from '@/js/libs/ol';
@@ -94,7 +101,7 @@ const defaultState = () => ({
   // the bulletin whose detail the Bulletin tab shows
   selectedBulletin: null as SelectedBulletin | null,
 
-  winterRoutes: [] as Feature[],
+  winterRoutes: [] as WinterRoute[],
   showWinterRoute: false,
   winterRouteLegend: null as WinterRouteLegendItem[] | null,
 
@@ -294,10 +301,8 @@ export const useYetixStore = defineStore('yetix', () => {
     state.showAvalancheBulletins = showAvalancheBulletins;
     setOverlaysToLocalStorage({ avalanche: showAvalancheBulletins });
   }
-  function setWinterRoutes(routes: Feature[]) {
-    // not proxied: a feature set through a proxy would stay indexed by its proxy in the layer source, which then
-    // would not take the route again once unselected
-    state.winterRoutes = markRaw(routes);
+  function setWinterRoutes(routes: WinterRoute[]) {
+    state.winterRoutes = routes;
   }
   function setShowWinterRoute(showWinterRoute: boolean) {
     state.showWinterRoute = showWinterRoute;

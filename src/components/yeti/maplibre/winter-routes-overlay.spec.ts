@@ -1,0 +1,199 @@
+import { flushPromises } from '@vue/test-utils';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
+
+import { fakeHost } from './overlay-test-utils';
+import { featureInfoUrl, routeInDegrees, tilesUrl, winterRoutesOverlay } from './winter-routes-overlay';
+
+import type { MapAnchors } from '@/components/map/map-extension';
+import { FakeMap, resetMocks } from '@/components/map/maplibre-mock';
+import { useYetixStore } from '@/components/yeti/yetix';
+import type { WinterRoute } from '@/components/yeti/yetix-types';
+import { fromLonLat } from '@/js/geo/projection';
+
+const anchors: MapAnchors = { overlays: 'filter-outline', lines: 'documents', points: 'points', top: undefined };
+const newMap = () =>
+  new FakeMap({
+    container: document.createElement('div'),
+    style: {
+      version: 8,
+      sources: {},
+      layers: ['filter-outline', 'documents', 'points'].map((id) => ({ id, type: 'line', source: 's' })),
+    },
+  } as never);
+
+const route = (
+  id: number,
+  coordinates: number[][] = [
+    [6, 45],
+    [6.1, 45.1],
+  ]
+): WinterRoute => ({
+  type: 'Feature',
+  properties: { id, name: `Route ${id}` },
+  geometry: { type: 'LineString', coordinates },
+});
+const answer = (...features: WinterRoute[]) =>
+  Promise.resolve({ json: () => Promise.resolve({ type: 'FeatureCollection', features }) } as Response);
+
+const click = (map: FakeMap, handler: { onClick?: (...args: never[]) => unknown }, shiftKey = false) =>
+  handler.onClick!(
+    { originalEvent: { shiftKey }, point: { x: 10, y: 20 }, lngLat: { lng: 6, lat: 45 } } as never,
+    [] as never
+  );
+
+beforeEach(resetMocks);
+afterEach(() => vi.restoreAllMocks());
+
+describe('winterRoutesOverlay', () => {
+  it('adds the tiles and the selection over the documents, hidden, and its button among the overlays', () => {
+    const map = newMap();
+    const Yetix = useYetixStore();
+    winterRoutesOverlay((text) => text).add(map as never, anchors, fakeHost());
+    // the tiles under the documents, with the selection
+    expect(map.style.layers.map((layer) => layer.id)).toEqual([
+      'yeti-winter-routes',
+      'yeti-winter-routes-selected-halo',
+      'yeti-winter-routes-selected',
+      'filter-outline',
+      'documents',
+      'points',
+    ]);
+    expect(map.layout['yeti-winter-routes'].visibility).toBe('none');
+    expect(Yetix.overlaysLayersSelector[1]).toMatchObject({ id: 'winter-route', title: 'Winter hiking routes' });
+  });
+  it('shows its layers and the legend when shown, and takes the legend away when hidden', async () => {
+    const map = newMap();
+    const Yetix = useYetixStore();
+    winterRoutesOverlay((text) => text).add(map as never, anchors, fakeHost());
+    Yetix.setShowWinterRoute(true);
+    await nextTick();
+    expect(map.layout['yeti-winter-routes-selected'].visibility).toBe('visible');
+    expect(Yetix.winterRouteLegend).toHaveLength(2);
+    Yetix.setShowWinterRoute(false);
+    await nextTick();
+    expect(map.layout['yeti-winter-routes'].visibility).toBe('none');
+    expect(Yetix.winterRouteLegend).toBeNull();
+  });
+  it('draws the routes of the store', async () => {
+    const map = newMap();
+    const Yetix = useYetixStore();
+    winterRoutesOverlay((text) => text).add(map as never, anchors, fakeHost());
+    Yetix.setWinterRoutes([route(1)]);
+    await nextTick();
+    expect((map.data['yeti-winter-routes-selected'] as GeoJSON.FeatureCollection).features).toHaveLength(1);
+  });
+  it('asks the WMS what is under a click, and selects the route; shift adds a route or takes one away', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const map = newMap();
+    const host = fakeHost();
+    const Yetix = useYetixStore();
+    winterRoutesOverlay((text) => text).add(map as never, anchors, host);
+    const [handler] = host.handlers;
+    expect(handler.priority).toBe(45);
+
+    // hidden: no question
+    click(map, handler);
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    Yetix.setShowWinterRoute(true);
+    fetchSpy.mockImplementation(() => answer(route(1)));
+    expect(click(map, handler)).toBe(false);
+    await flushPromises();
+    expect(fetchSpy.mock.calls[0][0]).toContain('request=GetFeatureInfo');
+    expect(Yetix.winterRoutes.map((r) => r.properties.id)).toEqual([1]);
+
+    // without shift, the selection starts again
+    fetchSpy.mockImplementation(() => answer(route(2)));
+    click(map, handler);
+    await flushPromises();
+    expect(Yetix.winterRoutes.map((r) => r.properties.id)).toEqual([2]);
+
+    // shift adds
+    fetchSpy.mockImplementation(() => answer(route(3)));
+    click(map, handler, true);
+    await flushPromises();
+    expect(Yetix.winterRoutes.map((r) => r.properties.id)).toEqual([2, 3]);
+
+    // shift on a route selected takes it away
+    fetchSpy.mockImplementation(() => answer(route(2)));
+    click(map, handler, true);
+    await flushPromises();
+    expect(Yetix.winterRoutes.map((r) => r.properties.id)).toEqual([3]);
+
+    // a click on nothing clears it
+    fetchSpy.mockImplementation(() => answer());
+    click(map, handler);
+    await flushPromises();
+    expect(Yetix.winterRoutes).toEqual([]);
+  });
+  it('keeps the answer of the last click only, and survives a failing request', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const host = fakeHost();
+    const Yetix = useYetixStore();
+    Yetix.setShowWinterRoute(true);
+    winterRoutesOverlay((text) => text).add(newMap() as never, anchors, host);
+    const [handler] = host.handlers;
+    let first!: (value: Response) => void;
+    fetchSpy.mockImplementationOnce(() => new Promise<Response>((resolve) => (first = resolve)));
+    click(undefined as never, handler);
+    fetchSpy.mockImplementationOnce(() => answer(route(2)));
+    click(undefined as never, handler);
+    await flushPromises();
+    first({ json: () => Promise.resolve({ features: [route(1)] }) } as Response);
+    await flushPromises();
+    expect(Yetix.winterRoutes.map((r) => r.properties.id)).toEqual([2]);
+
+    fetchSpy.mockRejectedValueOnce(new Error('network'));
+    click(undefined as never, handler);
+    await flushPromises();
+    expect(warn).toHaveBeenCalled();
+    expect(Yetix.winterRoutes.map((r) => r.properties.id)).toEqual([2]);
+  });
+  it('takes all it added away', () => {
+    const map = newMap();
+    const host = fakeHost();
+    const overlay = winterRoutesOverlay((text) => text);
+    overlay.add(map as never, anchors, host);
+    overlay.remove();
+    expect(map.style.layers.map((layer) => layer.id)).toEqual(['filter-outline', 'documents', 'points']);
+    expect(host.handlers).toEqual([]);
+  });
+});
+
+describe('featureInfoUrl', () => {
+  it('asks for the pixel clicked, in EPSG:3857', () => {
+    const url = new URL(
+      featureInfoUrl({ west: 6, south: 45, east: 7, north: 46 }, { width: 800.4, height: 600 }, { x: 10.2, y: 20 })
+    );
+    const [west, south, east, north] = [...fromLonLat([6, 45]), ...fromLonLat([7, 46])];
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({
+      request: 'GetFeatureInfo',
+      query_layers: 'yeti:TRACERANDOHIVERNALEFUSION',
+      bbox: [west, south, east, north].join(','),
+      width: '800',
+      height: '600',
+      i: '10',
+      j: '20',
+      info_format: 'application/json',
+    });
+  });
+});
+
+describe('routeInDegrees', () => {
+  it('converts the metres of the answer, and leaves degrees alone', () => {
+    const [x, y] = fromLonLat([6, 45]);
+    const converted = routeInDegrees(
+      route(1, [
+        [x, y],
+        [x, y],
+      ])
+    );
+    expect((converted.geometry as GeoJSON.LineString).coordinates[0][0]).toBeCloseTo(6);
+    expect(routeInDegrees(route(1))).toEqual(route(1));
+  });
+  it('has the tiles asked in the bbox of the tile', () => {
+    expect(tilesUrl).toContain('{bbox-epsg-3857}');
+  });
+});
