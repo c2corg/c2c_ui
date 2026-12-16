@@ -21,6 +21,7 @@ import {
 } from '@/js/image-urls';
 import { injectLinkMarks, linkMarkRoute, markLinks } from '@/js/link-marks';
 import { loadSanitizer } from '@/js/sanitizer';
+import { addPlayButtons } from '@/js/video-links';
 import type { ViewerImage } from '@/js/vue-plugins/image-viewer';
 
 // copied from vue router : https://github.com/vuejs/vue-router/blob/dev/src/components/link.js
@@ -136,12 +137,15 @@ async function compute() {
     computeImages(container.querySelectorAll<EmbeddedImage>('img[c2c\\:role=embedded-image]'));
     computeEmojis(container.querySelectorAll<HTMLImageElement>('img[c2c\\:role=emoji]'));
     computeAnchors(container.querySelectorAll<HTMLAnchorElement>('a[c2c\\:role=internal-link]'));
-    computeVideos(container.querySelectorAll('div[c2c\\:role=video] > iframe'));
+    addPlayButtons(container, {
+      play: $gettext('play', 'video'),
+      close: $gettext('close', 'video'),
+      player: (title) => $gettext('Video player: %{title}', { title }),
+    });
 
     addClasses('div[c2c\\:role=info]', ['notification', 'is-info']);
     addClasses('div[c2c\\:role=warning]', ['notification', 'is-warning']);
     addClasses('div[c2c\\:role=danger]', ['notification', 'is-danger']);
-    addClasses('div[c2c\\:role=video]', ['no-print']);
     addClasses('table[c2c\\:role=ltag]', ['table']);
   }
 
@@ -158,17 +162,6 @@ async function compute() {
   });
 
   applyLinkMarks();
-}
-
-function computeVideos(iframes: Iterable<Element>) {
-  for (const iframe of iframes) {
-    iframe.setAttribute('allowfullscreen', 'true');
-    // Restrict what the embedded video player (YouTube/Vimeo/Dailymotion) iframe
-    // can do: allow-scripts and allow-same-origin are required by these players'
-    // own embed code, allow-presentation is required for fullscreen playback.
-    // Notably missing: allow-top-navigation, allow-popups, allow-forms...
-    iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');
-  }
 }
 
 function computeEmojis(emojis: Iterable<HTMLImageElement>) {
@@ -511,17 +504,39 @@ div[c2c\:role='danger'] {
   overflow: hidden;
 }
 
-div[c2c\:role='video'] {
+/* the play button after the link of a video (video-links.ts) */
+.video-play {
+  display: inline-block;
+  padding: 0 0.45em;
+  border: 0;
+  border-radius: 3px;
+  background: var(--c2c-grey-dark);
+  color: var(--c2c-white);
+  font: inherit;
+  font-size: 0.75em;
+  font-weight: 600;
+  line-height: 1.6;
+  vertical-align: 0.1em;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--c2c-secondary);
+  }
+}
+
+/* the player, added under the paragraph of the link on a click */
+.video-player {
+  margin: 0.5em 0 1em;
   text-align: center;
 
   iframe {
-    width: 400px;
-    height: 250px;
+    width: 560px;
     max-width: 100%;
-    @media screen and (--c2c-min-tablet) {
-      width: 420px;
-      height: 315px;
-    }
+    height: auto;
+    aspect-ratio: 16 / 9;
+    border: 0;
   }
 }
 

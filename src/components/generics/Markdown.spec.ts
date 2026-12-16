@@ -53,6 +53,22 @@ const mountMarkdown = async (content: string, marks?: ReturnType<typeof ref<Link
 };
 
 describe('Markdown', () => {
+  it('shows an old player as the link of its video, with a play button: the player only on a click', async () => {
+    const { wrapper } = await mountMarkdown(
+      '<div c2c:role="video"><iframe src="//www.youtube.com/embed/dQw4w9WgXcQ"></iframe></div>'
+    );
+    expect(wrapper.find('iframe').exists()).toBe(false);
+    expect(wrapper.find('a[c2c\\:role=video]').attributes('href')).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+
+    await wrapper.find('button.video-play').trigger('click');
+    expect(wrapper.find('iframe').attributes('src')).toBe(
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1'
+    );
+    expect(wrapper.find('iframe').attributes('title')).toBe(
+      'Video player: https://www.youtube.com/watch?v=dQw4w9WgXcQ'
+    );
+  });
+
   it('tags the links to a copy of the Wayback Machine', async () => {
     const { wrapper } = await mountMarkdown(
       '<p><a href="https://web.archive.org/web/20160423083526/http://old.example/topo">topo</a></p>'
