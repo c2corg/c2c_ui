@@ -43,7 +43,9 @@
           </div>
           <div class="box">
             <panel :index="0">
-              <sub-panel-layers />
+              <!-- the shared map puts its layer panel here -->
+              <div v-if="maplibre" :id="YETI_LAYER_PANEL_ID" />
+              <sub-panel-layers v-else />
             </panel>
             <panel :index="1">
               <validation-button
@@ -106,7 +108,8 @@
           </div>
         </div>
 
-        <yeti-map ref="yetiMapView" />
+        <yeti-map-libre v-if="maplibre" ref="yetiMapView" />
+        <yeti-map v-else ref="yetiMapView" />
       </div>
     </div>
   </div>
@@ -114,7 +117,7 @@
 
 <script setup lang="ts">
 import type { Extent } from 'ol/extent';
-import { computed, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, defineAsyncComponent, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
 import YetiArticle from '@/components/yeti/Article.vue';
@@ -128,6 +131,7 @@ import SubPanelMethods from '@/components/yeti/SubPanelMethods.vue';
 import Tabs from '@/components/yeti/Tabs.vue';
 import ValidationButton from '@/components/yeti/ValidationButton.vue';
 import YetiMap from '@/components/yeti/YetiMap.vue';
+import { YETI_LAYER_PANEL_ID, yetiMaplibreEnabled } from '@/components/yeti/yeti-maplibre';
 import { useYetixStore } from '@/components/yeti/yetix';
 import yetixEvents from '@/components/yeti/yetix-events';
 import type { YetiTab } from '@/components/yeti/yetix-types';
@@ -150,7 +154,12 @@ type FormError = 'area' | 'zoom' | 'bra' | 'altitude' | 'method' | 'method_bra';
 
 const { $gettext } = useGlobalProperties();
 
-const yetiMapView = useTemplateRef<InstanceType<typeof YetiMap>>('yetiMapView');
+// the shared map (C2cMap), behind a flag until it does all the OpenLayers one does (#5648); its chunk is loaded when it is on
+const YetiMapLibre = defineAsyncComponent(() => import('@/components/yeti/YetiMapLibre.vue'));
+const maplibre = yetiMaplibreEnabled(useRoute().query);
+
+// either map: both give the extent of the view
+const yetiMapView = useTemplateRef<{ getExtent: (projection?: string) => Extent }>('yetiMapView');
 
 const showDisclaimer = ref(false);
 const checkDisclaimer = ref(false);

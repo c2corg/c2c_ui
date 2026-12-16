@@ -7,6 +7,7 @@ import { defineComponent, nextTick } from 'vue';
 import YetiView from './YetiView.vue';
 
 import ValidationButton from '@/components/yeti/ValidationButton.vue';
+import { YETI_LAYER_PANEL_ID } from '@/components/yeti/yeti-maplibre';
 import { useYetixStore } from '@/components/yeti/yetix';
 import http from '@/js/apis/http';
 import { httpResponse } from '@/js/apis/http-test-utils';
@@ -17,7 +18,10 @@ vi.mock('vue-router', async (original) => ({
   ...(await original<typeof import('vue-router')>()),
   useRoute: () => ({ query: routeQuery.value, params: {}, fullPath: '/yeti' }),
 }));
-afterEach(() => (routeQuery.value = {}));
+afterEach(() => {
+  routeQuery.value = {};
+  window.localStorage.clear();
+});
 
 // the store of each test, in the Pinia src/test-setup.ts activates
 let Yetix: ReturnType<typeof useYetixStore>;
@@ -94,6 +98,28 @@ describe('YetiView tabs', () => {
 
     const routeTab = (Yetix.tabs as { id: string; counter?: { text: unknown } }[]).find((tab) => tab.id === 'route');
     expect(routeTab?.counter?.text).toBe(1);
+  });
+});
+
+describe('YetiView map', () => {
+  it('shows the OpenLayers map and its layers panel by default', () => {
+    const wrapper = mountView();
+
+    expect(wrapper.findComponent(YetiMapStub).exists()).toBe(true);
+    expect(wrapper.find(`#${YETI_LAYER_PANEL_ID}`).exists()).toBe(false);
+    expect(wrapper.findComponent({ name: 'SubPanelLayers' }).exists()).toBe(true);
+  });
+
+  it('leaves the Layers tab to the shared map when the flag is on, for the next visits too', () => {
+    routeQuery.value = { 'yeti-maplibre': '1' };
+    const wrapper = mountView();
+
+    expect(wrapper.findComponent(YetiMapStub).exists()).toBe(false);
+    expect(wrapper.find(`#${YETI_LAYER_PANEL_ID}`).exists()).toBe(true);
+    expect(wrapper.findComponent({ name: 'SubPanelLayers' }).exists()).toBe(false);
+
+    routeQuery.value = {};
+    expect(mountView().find(`#${YETI_LAYER_PANEL_ID}`).exists()).toBe(true);
   });
 });
 
