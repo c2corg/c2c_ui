@@ -22,6 +22,22 @@ const state = (change: Partial<MapUrlState> = {}): MapUrlState => ({
   ...change,
 });
 
+describe('the overlays of points in the URL', () => {
+  it('reads them from the key of the overlays, apart from the tracks, and ignores the unknown ones', () => {
+    expect(parseMapUrl({ overlays: 'route,nivoses,unknown,ffvl' })).toEqual({
+      overlays: ['route'],
+      points: ['nivoses', 'ffvl'],
+    });
+  });
+
+  it('writes them after the tracks, none when nothing is shown', () => {
+    expect(withMapUrl({}, state({ overlays: ['outing'], points: ['data-avalanche', 'romma'] }), DEFAULT)).toEqual({
+      overlays: 'outing,data-avalanche,romma',
+    });
+    expect(withMapUrl({ overlays: 'nivoses' }, state({ points: [] }), DEFAULT)).toEqual({});
+  });
+});
+
 describe('parseMapUrl', () => {
   it('reads nothing from a query without map settings', () => {
     expect(parseMapUrl({ bbox: '1,2,3,4' })).toEqual({});
@@ -29,7 +45,11 @@ describe('parseMapUrl', () => {
 
   it('reads the "Waypoints" overlay apart from the other ones, and writes it back only when given', () => {
     expect(parseMapUrl({ waypoints: '1' })).toEqual({ waypoints: true });
-    expect(parseMapUrl({ waypoints: '0', overlays: 'outing' })).toEqual({ waypoints: false, overlays: ['outing'] });
+    expect(parseMapUrl({ waypoints: '0', overlays: 'outing' })).toEqual({
+      waypoints: false,
+      overlays: ['outing'],
+      points: [],
+    });
     expect(parseMapUrl({ waypoints: 'yes' })).toEqual({});
     expect(withMapUrl({}, state({ waypoints: false }), DEFAULT)).toEqual({ waypoints: '0' });
     expect(withMapUrl({}, state({ waypoints: true }), DEFAULT)).toEqual({ waypoints: '1' });
@@ -43,6 +63,7 @@ describe('parseMapUrl', () => {
       base: 'SwissTopo',
       slopes: ['IGN Slopes', 'SwissTopo Slopes'],
       overlays: ['outing', 'route'],
+      points: [],
       protection: true,
       pin: 'right',
     });
@@ -58,6 +79,7 @@ describe('parseMapUrl', () => {
     ).toEqual({
       slopes: ['IGN Slopes'],
       overlays: [],
+      points: [],
     });
   });
 

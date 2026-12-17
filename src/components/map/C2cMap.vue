@@ -107,7 +107,11 @@
       </div>
     </div>
 
-    <div class="ol-control ol-control-layer-switcher-button" :title="$gettext('Layers', 'Map controls')">
+    <div
+      v-if="!embeddedPanel"
+      class="ol-control ol-control-layer-switcher-button"
+      :title="$gettext('Layers', 'Map controls')"
+    >
       <!-- the title of the control, also the name of its button for screen readers -->
       <button
         ref="layerSwitcherButton"
@@ -127,6 +131,7 @@
       :closable="editClosable"
       :resettable="!!initialEditGeometry"
       :help-target="isFullscreen ? undefined : edit.helpTarget"
+      :new-line-shown="edit.newLineShown"
       @action="onEditAction"
     />
 
@@ -204,22 +209,28 @@
         @click="showLayerSwitcher = false"
       />
     </teleport>
-    <teleport to="body" :disabled="!showLayerSwitcher || layerPanelInMap || isFullscreen">
+    <!-- or in the page (layerPanelTarget), always shown, where the owner of the map has a place for it; defer: the target is
+         in the page, which may be mounted in the same pass -->
+    <teleport
+      :to="embeddedPanel ? layerPanelTarget : 'body'"
+      :disabled="!embeddedPanel && (!showLayerSwitcher || layerPanelInMap || isFullscreen)"
+      :defer="embeddedPanel"
+    >
       <div
-        v-show="showLayerSwitcher"
+        v-show="embeddedPanel || showLayerSwitcher"
         ref="layerSwitcher"
         class="ol-control-layer-switcher"
         :class="[
-          `ol-control-layer-switcher--${layerPanelForm}`,
+          `ol-control-layer-switcher--${embeddedPanel ? 'embedded' : layerPanelForm}`,
           { 'ol-control-layer-switcher--low': mapSize.height < 450 },
         ]"
         :style="{ '--map-right': `${mapRight}px` }"
-        :role="layerPanelInMap ? undefined : 'dialog'"
+        :role="layerPanelInMap || embeddedPanel ? undefined : 'dialog'"
         :aria-label="$gettext('Layers', 'Map controls')"
         tabindex="-1"
         @click.stop=""
       >
-        <header v-if="!layerPanelInMap" class="ol-control-layer-switcher-title">
+        <header v-if="!layerPanelInMap && !embeddedPanel" class="ol-control-layer-switcher-title">
           {{ $gettext('Layers', 'Map controls') }}
         </header>
         <div class="ol-control-layer-switcher-layers">
@@ -229,82 +240,105 @@
               <strong>{{ $gettext(line.title, 'Map layer') }}</strong>: {{ line.status }}
             </p>
           </div>
-          <header v-translate>Base layer</header>
-          <div class="layer-group">
-            <layer-button
-              v-for="layer of is3d ? baseLayers3d : online ? baseLayers : offlineBaseLayers"
-              :key="layer.title"
-              :layer="layer"
-              :selected="layer.title === (is3d ? base3d : shownBase)"
-              :outside="!appliesHere(layer)"
-              title-context="Map layer"
-              @click="chooseBase(layer.title)"
-            />
-          </div>
-          <!-- no tiles without a network for the other layers, nor for the overlays: not offered -->
-          <header v-if="shownSlopeButtons.length" class="slopes-header">
-            <span v-translate>Slopes</span>
-            <label v-if="shownSlopes.length" class="grey-map-toggle">
-              <input v-model="greyMap" type="checkbox" />
-              {{ $gettext('Grey map') }}
-            </label>
-          </header>
-          <div v-if="shownSlopeButtons.length" class="layer-group">
-            <layer-button
-              v-for="layer of shownSlopeButtons"
-              :key="layer.title"
-              :layer="layer"
-              :selected="slopes.includes(layer.title)"
-              :outside="!appliesHere(layer)"
-              :opacity="slopesOpacity[layer.title]"
-              title-context="Map slopes layer"
-              @click="toggleSlope(layer.title)"
-              @update:opacity="slopesOpacity = { ...slopesOpacity, [layer.title]: $event }"
-            />
-          </div>
-          <!-- all that is drawn over the map, in one place -->
-          <template v-if="online">
-            <header v-translate>Overlays</header>
-            <!-- $gettext('Outings') $gettext('Routes') $gettext('Waypoints') $gettext('Sensitive areas') -->
-            <div class="layer-group">
-              <template v-if="showDensityOverlays && !densityUnavailable">
+          <!-- the sections, in the order of layerSections: those of the owner of the map (a header and a .layer-group each),
+               then the common ones -->
+          <template v-for="section of layerPanelSections" :key="section">
+            <template v-if="section === 'owner'"><slot name="layer-sections" /></template>
+            <template v-else-if="section === 'basemaps'">
+              <header v-translate>Base layer</header>
+              <div class="layer-group">
                 <layer-button
-                  v-for="type of DENSITY_TYPES"
-                  :key="type"
-                  @click="toggleDensityOverlay(type)"
-                  :selected="densityEnabled[type]"
-                  :layer="{ title: DENSITY_OVERLAYS[type].title, color: DENSITY_OVERLAYS[type].trackColor }"
-                ></layer-button>
-              </template>
-              <layer-button
-                v-if="showWaypointsOverlay"
-                @click="toggleWaypointsOverlay"
-                :selected="waypointsEnabled"
-                :layer="{ title: 'Waypoints', color: WAYPOINTS_OVERLAY_COLOR }"
-              ></layer-button>
-              <layer-button
-                :layer="protectionAreasLayerButton"
-                :selected="protectionAreasVisible"
-                v-model:opacity="protectionAreasOpacity"
-                @click="protectionAreasVisible = !protectionAreasVisible"
-              />
-            </div>
-          </template>
-          <template v-if="is3d">
-            <header v-translate>Terrain</header>
-            <div class="layer-group">
-              <layer-button
-                :layer="shadingButton"
-                :selected="shading"
-                v-model:opacity="shadingStrength"
-                title-context="Map layer"
-                @click="toggleShading"
-              />
-            </div>
+                  v-for="layer of is3d ? baseLayers3d : online ? baseLayers : offlineBaseLayers"
+                  :key="layer.title"
+                  :layer="layer"
+                  :selected="layer.title === (is3d ? base3d : shownBase)"
+                  :outside="!appliesHere(layer)"
+                  title-context="Map layer"
+                  @click="chooseBase(layer.title)"
+                />
+              </div>
+            </template>
+            <!-- no tiles without a network for the other layers, nor for the overlays: not offered -->
+            <template v-else-if="section === 'slopes' && shownSlopeButtons.length">
+              <header class="slopes-header">
+                <span v-translate>Slopes</span>
+                <label v-if="shownSlopes.length" class="grey-map-toggle">
+                  <input v-model="greyMap" type="checkbox" />
+                  {{ $gettext('Grey map') }}
+                </label>
+              </header>
+              <div class="layer-group">
+                <layer-button
+                  v-for="layer of shownSlopeButtons"
+                  :key="layer.title"
+                  :layer="layer"
+                  :selected="slopes.includes(layer.title)"
+                  :outside="!appliesHere(layer)"
+                  :opacity="slopesOpacity[layer.title]"
+                  title-context="Map slopes layer"
+                  @click="toggleSlope(layer.title)"
+                  @update:opacity="slopesOpacity = { ...slopesOpacity, [layer.title]: $event }"
+                />
+              </div>
+            </template>
+            <!-- all that is drawn over the map, in one place -->
+            <template v-else-if="section === 'overlays' && online">
+              <header v-translate>Overlays</header>
+              <!-- $gettext('Outings') $gettext('Routes') $gettext('Waypoints') $gettext('Sensitive areas') -->
+              <div class="overlay-group">
+                <template v-if="showDensityOverlays && !densityUnavailable">
+                  <overlay-chip
+                    v-for="type of DENSITY_TYPES"
+                    :key="type"
+                    @click="toggleDensityOverlay(type)"
+                    :selected="densityEnabled[type]"
+                    :layer="{
+                      title: DENSITY_OVERLAYS[type].title,
+                      glyph: lineGlyph(DENSITY_OVERLAYS[type].trackColor),
+                    }"
+                  />
+                </template>
+                <overlay-chip
+                  v-if="showWaypointsOverlay"
+                  @click="toggleWaypointsOverlay"
+                  :selected="waypointsEnabled"
+                  :layer="{ title: 'Waypoints', glyph: dotGlyph(WAYPOINTS_OVERLAY_COLOR) }"
+                />
+                <overlay-chip
+                  :layer="protectionAreasLayerButton"
+                  :selected="protectionAreasVisible"
+                  v-model:opacity="protectionAreasOpacity"
+                  @click="protectionAreasVisible = !protectionAreasVisible"
+                />
+                <!-- $gettext('Data-Avalanche') $gettext('Nivose beacons') $gettext('ROMMA stations') $gettext('FlowCapt sensors') $gettext('FF Vol Libre') -->
+                <overlay-chip
+                  v-for="overlay of pointOverlays.buttons"
+                  :key="overlay.name"
+                  :layer="overlay.layer"
+                  :selected="overlay.isShown()"
+                  @click="overlay.toggle()"
+                >
+                  <template v-if="overlay.settings" #settings><component :is="overlay.settings" /></template>
+                </overlay-chip>
+              </div>
+            </template>
+            <template v-else-if="section === 'terrain' && is3d">
+              <header v-translate>Terrain</header>
+              <div class="layer-group">
+                <layer-button
+                  :layer="shadingButton"
+                  :selected="shading"
+                  v-model:opacity="shadingStrength"
+                  title-context="Map layer"
+                  @click="toggleShading"
+                />
+              </div>
+            </template>
           </template>
         </div>
         <!-- at the place of the layers button, in every form -->
         <button
+          v-if="!embeddedPanel"
           type="button"
           class="ol-control-layer-switcher-close"
           :title="$gettext('Close')"
@@ -491,14 +525,6 @@
       @close="closeSheet"
       @open="closeSheet"
     />
-
-    <biodiv-information v-if="protectionAreasVisible" ref="biodivWindow" :data="biodivData" />
-
-    <swiss-protection-area-information
-      v-if="protectionAreasVisible"
-      ref="swissWindow"
-      :data="swissProtectionAreaData"
-    />
   </div>
 </template>
 
@@ -512,7 +538,6 @@ import {
   type GeoJSONSource,
   type LayerSpecification,
   Map as MapLibreMap,
-  type MapLayerMouseEvent,
   type MapMouseEvent,
   Marker,
   type RasterTileSource,
@@ -523,9 +548,11 @@ import {
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
+  type Component,
   computed,
   defineAsyncComponent,
   nextTick,
+  getCurrentInstance,
   onBeforeUnmount,
   onMounted,
   type PropType,
@@ -542,8 +569,10 @@ import BiodivInformation from './BiodivInformation.vue';
 import LayerButton from './LayerButton.vue';
 import MapDocumentSheet from './MapDocumentSheet.vue';
 import MapEditToolbar, { type MapEditAction } from './MapEditToolbar.vue';
+import OverlayChip from './OverlayChip.vue';
 import SwissProtectionAreaInformation from './SwissProtectionAreaInformation.vue';
 import { BIODIV_KINDS, biodivKind, isAerialArea, OTHER_KIND, type BiodivRule } from './biodiv-areas';
+import { useDefaultOverlayButtons, defaultOverlays } from './default-overlays';
 import {
   DENSITY_FETCH_DEBOUNCE,
   DENSITY_OVERLAYS,
@@ -592,6 +621,16 @@ import {
   waypointMarkerScale,
 } from './map-documents';
 import {
+  LAYER_PANEL_SECTIONS,
+  type LayerPanelSection,
+  type MapAnchors,
+  type MapLoaded,
+  type MapPointerHandler,
+  POINTER_PRIORITY,
+  layerPanelOrder,
+  pointerHandlers,
+} from './map-extension';
+import {
   baseLayerOf,
   baseLayers,
   categoryOf,
@@ -620,6 +659,8 @@ import {
   storeMapSettings,
   withMapUrl,
 } from './map-url-state';
+import { dotGlyph, lineGlyph } from './overlay-glyphs';
+import { createPopup, type OverlayPopup } from './overlay-popup';
 import type { Waypoint as CameraWaypoint } from './panorama-peaks';
 import { scrollPassthrough } from './scroll-passthrough';
 import { sheetPlacement } from './sheet-placement';
@@ -716,6 +757,11 @@ export type MapEdit = {
   key?: string | number;
   /** Where the help opens (a selector, for a Teleport): on the left of the map without it */
   helpTarget?: string;
+  /**
+   * The button of a new line ("Draw another segment") among the main ones, not under "more": for a page of routes in
+   * several parts
+   */
+  newLineShown?: boolean;
 };
 
 // an area of BiodivSports
@@ -725,6 +771,8 @@ type BiodivResult = {
   description: string;
   info_url: string;
   kml_url: string;
+  // who to ask about the area: a fragment of HTML
+  contact?: string;
   period: boolean[];
   geometry: Geometry;
   // the ids of the practices concerned (3: Aerial), the height of the area above the ground for flying, in metres,
@@ -802,9 +850,37 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  // the credits of what its owner shows on the map (HTML, as those of the layers), after those of the map's own layers
+  extraAttributions: {
+    type: Array as PropType<string[]>,
+    default: () => [],
+  },
+  // the sections of the layer panel, top to bottom: 'owner' (what its owner puts in the layer-sections slot), 'basemaps',
+  // 'slopes', 'overlays' and, in 3D, 'terrain'. Those left out come after the others, in this order
+  layerSections: {
+    type: Array as PropType<LayerPanelSection[]>,
+    default: () => [...LAYER_PANEL_SECTIONS],
+  },
+  // a selector: the page has a place for the layer panel, which is shown there for good (no button, no drawer)
+  layerPanelTarget: {
+    type: String,
+    default: '',
+  },
+  // the prefix of the names the map keeps its settings under on this device (rememberSettings): an owner with settings of
+  // its own gives one (map-url-state.ts)
+  settingsKey: {
+    type: String,
+    default: '',
+  },
   // the layers and overlays of the map are in the query of the page, next to its other parameters (those of a list of
   // documents: its search filters), to share a list with its map
   syncUrl: {
+    type: Boolean,
+    default: false,
+  },
+  // the view of the map is in the query of the page (?bbox=west,south,east,north, in metres of EPSG:3857, as the filter of
+  // the lists), to share it: the page replaces its own URL as the map moves, and a link with it frames the map there
+  syncView: {
     type: Boolean,
     default: false,
   },
@@ -920,13 +996,15 @@ const emit = defineEmits<{
   'waypoints-overlay': [enabled: boolean];
   // the zoom of the map, when it is loaded and after each move
   zoom: [zoom: number];
+  // the style is loaded: the owner adds its sources and layers to the map, at the anchors of the stack (map-extension.ts)
+  loaded: [loaded: MapLoaded];
 }>();
 
 const route = useRoute();
 const router = useRouter();
 // the settings of the document maps on this device, and what the link of the page says (it wins, for this page only)
 const initialSettings = props.rememberSettings
-  ? { ...storedMapSettings(), ...parseMapUrl(route.query) }
+  ? { ...storedMapSettings(props.settingsKey), ...parseMapUrl(route.query) }
   : props.syncUrl
     ? parseMapUrl(route.query)
     : {};
@@ -936,8 +1014,6 @@ const trackTooltipEl = useTemplateRef<HTMLElement>('trackTooltip');
 const rootElementEl = useTemplateRef<HTMLElement>('rootElement');
 const mapElementEl = useTemplateRef<HTMLElement>('mapElement');
 const recenterOnPropositionsInputEl = useTemplateRef<HTMLInputElement>('recenterOnPropositionsInput');
-const biodivWindowEl = useTemplateRef<{ show(): void }>('biodivWindow');
-const swissWindowEl = useTemplateRef<{ show(): void }>('swissWindow');
 
 // the buttons are bigger on touch screens
 const isTouchDevice = 'ontouchstart' in window;
@@ -947,7 +1023,9 @@ const isTouchDevice = 'ontouchstart' in window;
 // old shared link, on its page, also chosen); a list shows the layer of its URL, else OpenTopoMap
 const base = ref(
   initialSettings.base ??
-    (props.rememberSettings ? baseLayerOf(storedLayerCategory() ?? 'topo', documentsCountry()) : baseLayers[0].title)
+    (props.rememberSettings
+      ? baseLayerOf(storedLayerCategory(props.settingsKey) ?? 'topo', documentsCountry())
+      : baseLayers[0].title)
 );
 const base3d = ref(worldLayer.title);
 const slopes = ref<string[]>(initialSettings.slopes ?? []);
@@ -958,9 +1036,12 @@ const slopesOpacity = ref<Record<string, number>>(
 const slopesRamp = `linear-gradient(to right, ${ESLOPE_PALETTE.map(
   ([, color], i) => `${color} ${(i * 100) / ESLOPE_PALETTE.length}% ${((i + 1) * 100) / ESLOPE_PALETTE.length}%`
 ).join(', ')})`;
-// the base map in grey under the slopes, which read better on it
-const greyMap = ref(storedGreyMap());
-watch(greyMap, storeGreyMap);
+// the base map in grey under the slopes, which read better on it: on, and kept on this device only by the maps that
+// remember their settings (not /map, nor a list, which would share it with the document pages)
+const greyMap = ref(props.rememberSettings ? storedGreyMap(props.settingsKey) : true);
+watch(greyMap, (grey) => {
+  if (props.rememberSettings) storeGreyMap(grey, props.settingsKey);
+});
 // as the user chose (kept on this device for the document maps) or a link says, else the default of the page
 const protectionAreasVisible = ref(initialSettings.protection ?? props.protectionAreasByDefault);
 watch(protectionAreasVisible, (visible) => emit('protection-areas', visible), { immediate: true });
@@ -1052,6 +1133,10 @@ const layerPanelForm = computed(() => {
   return window.innerWidth < PHONE_BREAKPOINT || window.innerHeight < 500 ? 'fullscreen' : 'modal';
 });
 const layerPanelInMap = computed(() => layerPanelForm.value.startsWith('drawer'));
+// the panel in the page of the owner (layerPanelTarget), outside the full screen: the fullscreen element is the map, so
+// there the panel and its button are those of the map, and the embedded one comes back after
+const embeddedPanel = computed(() => !!props.layerPanelTarget && !isFullscreen.value);
+const layerPanelSections = computed(() => layerPanelOrder(props.layerSections));
 // where the dialog goes, on the right of the map
 const mapRight = ref(0);
 const layerSwitcherEl = useTemplateRef<HTMLElement>('layerSwitcher');
@@ -1137,8 +1222,6 @@ const callCard = computed(
 );
 const recenterPropositions = ref<{ data?: { features: PhotonFeature[] } | null } | null>(null);
 const showRecenterOnPropositions = ref(false);
-const biodivData = ref<Record<string, unknown>>({});
-const swissProtectionAreaData = ref<Record<string, unknown>>({ properties: {} });
 const editMapLink = ref<string | null>(null);
 // the extent of the view, in longitude, latitude: what the attributions are about
 const viewExtent = shallowRef<Extent | null>(null);
@@ -1153,6 +1236,9 @@ const baseLayers3d = [...orthoLayers, ...vectorLayers, worldLayer];
 
 // the button of the protection areas
 // the biodiv-sports areas (species and regulatory: nature reserves, biotope orders...) and the Swiss ones
+const pointOverlays = useDefaultOverlayButtons();
+// what the link of the page says of them, else what this device shows (the store keeps it)
+if (initialSettings.points) pointOverlays.showOnly(initialSettings.points);
 const protectionAreasLayerButton = { title: 'Sensitive areas', image: 'fauna.jpg' };
 
 const intersects = (a: Extent, b: Extent) => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
@@ -1178,6 +1264,7 @@ const attributions = computed(() => {
   }
   const credits = shown.filter(inView).map((layer) => layer.attribution);
   if (is3d.value) credits.push(terrainSource.attribution);
+  credits.push(...props.extraAttributions);
   return [...new Set(credits)];
 });
 
@@ -1637,8 +1724,17 @@ function showFilterOutline(extent: number[] | null) {
   source?.setData({ type: 'Polygon', coordinates: [ring] });
 }
 
+// the view of the map in the URL, when its page asks (syncView): the same page, the history is not filled with moves
+function writeViewToUrl() {
+  if (!map || String(route.name).endsWith('-print') || route.name !== mapView) return;
+  const bbox = rounded(getExtent()).join(',');
+  if (bbox !== route.query.bbox)
+    void replaceRoute(router, { query: { ...route.query, bbox }, hash: route.hash }, writeViewToUrl);
+}
+
 // the extent in the URL when the map filters the documents
 function sendBoundsToUrl() {
+  if (props.syncView && !filterDocumentsWithMap.value) return writeViewToUrl();
   const query: LocationQueryRaw = { ...route.query };
   let extent: number[] | null = null;
   if (filterDocumentsWithMap.value) {
@@ -2058,7 +2154,7 @@ function tracksIn(hits: { layer: { id: string }; properties: Record<string, unkn
 
 const trackLayerIds = DENSITY_TYPES.flatMap((type) => [`tracks-${type}-casing`, `tracks-${type}-line`]);
 
-function onPointerMove(event: MapLayerMouseEvent) {
+function onPointerMove(event: MapMouseEvent) {
   // no hit detection while panning, nor in 3D (its markers are HTML)
   if ((event.originalEvent as MouseEvent).buttons || is3d.value) return;
   // over a time label of the track, which tells the profile itself
@@ -2097,7 +2193,23 @@ function onPointerMove(event: MapLayerMouseEvent) {
   }
 }
 
+// the hover of the documents (their highlight, their tooltip), not the cursor: whoever has the pointer sets it
+function clearDocumentHover() {
+  if (hoveredKey.value !== null || highlightedTrack) {
+    setHoveredKey(null);
+    highlightTrack(null);
+    emit('highlight-document', null);
+  }
+  if (hoveredUserTrack) {
+    hoveredUserTrack = null;
+    emit('highlight-user-track', null);
+  }
+  moveTrackCursor(null);
+  hideTrackTooltip();
+}
+
 function onPointerOut() {
+  clearOverlayHover();
   setHoveredKey(null);
   if (hoveredUserTrack) {
     hoveredUserTrack = null;
@@ -2238,15 +2350,29 @@ function onAuxClick(event: MouseEvent) {
   }
 }
 
-function onClick(event: MapMouseEvent) {
-  // the editor has the clicks
-  if (editor) return;
-  // in 3D, the markers have their own clicks (addMarkers): a click elsewhere closes the sheet
-  if (is3d.value) {
-    const target = event.originalEvent.target;
-    if (!(target instanceof Element && target.closest('.map-3d-marker'))) closeSheet();
-    return;
-  }
+// in 3D, the markers have their own clicks (addMarkers): a click elsewhere closes the sheet. The click goes on to the
+// handlers after it, those of the overlays of the map and of its owner (their icons and regions are drawn in 3D too)
+function onClick3d(event: MapMouseEvent) {
+  if (!is3d.value) return false;
+  const target = event.originalEvent.target;
+  if (!(target instanceof Element && target.closest('.map-3d-marker'))) closeSheet();
+  return false;
+}
+
+// The card of a sensitive area is in the popup of the map (the one of the overlays: one card at a time), closed by a click
+// elsewhere. The clicks are counted: an answer of the Swiss federal map that comes after another click is not wanted
+const PROTECTION_CARD = Symbol('protection-areas');
+let protectionClicks = 0;
+let mapPopup: OverlayPopup | undefined;
+function openProtectionCard(event: MapMouseEvent, component: Component, props: Record<string, unknown>) {
+  mapPopup?.open(event.lngLat, component, props, PROTECTION_CARD);
+}
+
+function onDocumentsClick(event: MapMouseEvent) {
+  // in 3D, the documents have their markers: nothing of the 2D layers is under the pointer
+  if (is3d.value) return;
+  const click = ++protectionClicks;
+  mapPopup?.close(PROTECTION_CARD);
   // a lookup of the most recent documents, still running, is for an older click
   recentRequest?.abort();
   closeSheet();
@@ -2287,8 +2413,7 @@ function onClick(event: MapMouseEvent) {
       else openSheet(document as C2cDocument, (hit?.properties?.key as string | undefined) ?? null, touch);
     }
   } else if (hit?.layer.id === 'protection-fill') {
-    biodivData.value = JSON.parse(hit.properties.biodivData as string);
-    biodivWindowEl.value!.show();
+    openProtectionCard(event, BiodivInformation, { data: JSON.parse(hit.properties.biodivData as string) });
   } else if (!hit) {
     // a click on the density of an overlay: the most recent documents there
     // (the identification of the protection areas goes on: they may be at the same place)
@@ -2308,13 +2433,104 @@ function onClick(event: MapMouseEvent) {
       .then(({ data }) => {
         if (data.results?.length) {
           // if there are several results, then there must be an area and an allowed path. select area
-          swissProtectionAreaData.value =
-            data.results.find((result: { geometry: { type: string } }) => result.geometry.type === 'MultiPolygon') ??
-            data.results[0];
-          swissWindowEl.value!.show();
+          // (a click since then asked for another card)
+          if (click !== protectionClicks) return;
+          openProtectionCard(event, SwissProtectionAreaInformation, {
+            data:
+              data.results.find((result: { geometry: { type: string } }) => result.geometry.type === 'MultiPolygon') ??
+              data.results[0],
+          });
         }
       });
   }
+}
+
+// The owner of the map adds its layers when the style is loaded, once: the style is made once and then changed in place.
+// The base layer, 2D and 3D, the slopes and the overlays show and hide layers, and the vector map of the 3D view adds its
+// own under the names (showVectorMap): the layers of the owner stay, in their place
+function anchors(): MapAnchors {
+  return {
+    overlays: 'filter-outline',
+    lines: documentsLayers[0].id,
+    points: waypointsLayers[0].id,
+    top: undefined,
+  };
+}
+
+// the overlays of points every map offers (default-overlays.ts), removed with the map
+const appContext = getCurrentInstance()!.appContext;
+const defaultOverlayInstances = defaultOverlays($gettext);
+onBeforeUnmount(() => defaultOverlayInstances.forEach((overlay) => overlay.remove()));
+
+function notifyLoaded(created: MapLibreMap) {
+  const popup = createPopup(created, appContext);
+  mapPopup = popup;
+  const loaded: MapLoaded = { map: created, anchors: anchors(), popup };
+  const host = {
+    addPointerHandler,
+    popup: mapPopup,
+    setAttributions: () => {},
+  };
+  defaultOverlayInstances.forEach((overlay) => overlay.add(loaded.map, loaded.anchors, host));
+  emit('loaded', loaded);
+}
+
+// The clicks and hovers go through the handlers of the map, in the order of their priority (map-extension.ts): the first
+// that returns true has the event. The map's own, then those its owner adds (addPointerHandler)
+const handlers = pointerHandlers();
+// the editor has the clicks
+handlers.add({ priority: POINTER_PRIORITY.editor, onClick: () => !!editor });
+handlers.add({ priority: POINTER_PRIORITY.view3d, onClick: onClick3d });
+handlers.add({ priority: POINTER_PRIORITY.documents, onClick: onDocumentsClick, onHover: onPointerMove });
+
+// the features of the layers a handler asks for, under the pointer
+function hitsFor(handler: MapPointerHandler, event: MapMouseEvent) {
+  return handler.layers?.length
+    ? hitsAt(event.point, isTouch(event) ? TOUCH_HIT_TOLERANCE : HIT_TOLERANCE, handler.layers)
+    : [];
+}
+
+function dispatchClick(event: MapMouseEvent) {
+  for (const handler of handlers.list()) {
+    if (handler.onClick && handler.onClick(event, hitsFor(handler, event)) === true) return;
+  }
+}
+
+// the handler that has the pointer: what another one that takes it over must not leave behind
+let hoverOwner: { handler: MapPointerHandler; event: MapMouseEvent } | null = null;
+
+function clearOverlayHover(event?: MapMouseEvent) {
+  const previous = hoverOwner;
+  hoverOwner = null;
+  if (previous) previous.handler.onHover?.(event ?? previous.event, []);
+}
+
+function addPointerHandler(handler: MapPointerHandler) {
+  const remove = handlers.add(handler);
+  return () => {
+    remove();
+    if (hoverOwner?.handler === handler) clearOverlayHover();
+  };
+}
+
+function dispatchHover(event: MapMouseEvent) {
+  let owner: MapPointerHandler | null = null;
+  for (const handler of handlers.list()) {
+    if (handler.onHover && handler.onHover(event, hitsFor(handler, event)) === true) {
+      owner = handler;
+      break;
+    }
+  }
+  if (owner && hoverOwner && hoverOwner.handler !== owner) {
+    // the handler that had the pointer, with nothing under it: it takes its hover effects away, the cursor too. The one
+    // that has it now asks for its own again
+    clearOverlayHover(event);
+    owner.onHover?.(event, hitsFor(owner, event));
+  } else if (owner && !hoverOwner) {
+    // the documents of the map, which no handler takes the pointer from by returning true
+    clearDocumentHover();
+  }
+  hoverOwner = owner ? { handler: owner, event } : null;
 }
 
 // with a finger, the second tap of a double tap zooms: wait for it
@@ -2323,9 +2539,9 @@ function onMapClick(event: MapMouseEvent) {
   clearTimeout(tapTimeout);
   closeTrackTimeCallouts();
   if (isTouch(event)) {
-    tapTimeout = setTimeout(() => onClick(event), 250);
+    tapTimeout = setTimeout(() => dispatchClick(event), 250);
   } else {
-    onClick(event);
+    dispatchClick(event);
   }
 }
 
@@ -3207,6 +3423,7 @@ function loadProtectionAreas() {
               description: result.description,
               infoUrl: result.info_url,
               kmlUrl: result.kml_url,
+              contact: result.contact,
               period: result.period,
               practices: result.practices ?? [],
               elevation: result.elevation ?? null,
@@ -4170,7 +4387,7 @@ watch(
 // explore an area (the "Waypoints" one is kept for each type of page, toggleWaypointsOverlay). The layers the map shows by
 // itself (in 3D, without a network, in the country of a document) are not stored
 function storeSetting(change: Parameters<typeof storeMapSettings>[0]) {
-  if (props.rememberSettings) storeMapSettings(change, baseLayers[0].title);
+  if (props.rememberSettings) storeMapSettings(change, baseLayers[0].title, props.settingsKey);
 }
 
 // a click on a base layer, in 2D or in 3D: its category is kept. A layer chosen in 3D that 2D has not (Sentinel-2) gives
@@ -4193,7 +4410,7 @@ const linkedDocument = initialSettings.base ? route.params.id : undefined;
 // another document in the same map (the page of a document followed by another one): the layer of its country
 watch(documentsCountry, (country) => {
   if (props.rememberSettings && (linkedDocument === undefined || route.params.id !== linkedDocument))
-    base.value = baseLayerOf(storedLayerCategory() ?? 'topo', country);
+    base.value = baseLayerOf(storedLayerCategory(props.settingsKey) ?? 'topo', country);
 });
 watch(slopes, (value) => storeSetting({ slopes: value }));
 watch(protectionAreasVisible, (value) => storeSetting({ protection: value }));
@@ -4214,6 +4431,7 @@ function writeSettingsToUrl() {
       base: base.value,
       slopes: slopes.value,
       overlays: DENSITY_TYPES.filter((type) => densityEnabled[type]),
+      points: pointOverlays.shownIds(),
       // only when it differs from the default of the page: no noise in the URLs of /map
       ...(showWaypointsOverlay.value &&
         waypointsEnabled.value !== defaultWaypointsOverlay(waypointsScope) && {
@@ -4229,7 +4447,10 @@ function writeSettingsToUrl() {
     // the document view may write the title of the document in the path at the same time
     replaceRoute(router, { query, hash: route.hash }, writeSettingsToUrl);
 }
-watch([base, slopes, protectionAreasVisible, () => props.pinnedSide], writeSettingsToUrl);
+watch(
+  [base, slopes, protectionAreasVisible, () => props.pinnedSide, () => pointOverlays.shownIds().join()],
+  writeSettingsToUrl
+);
 // a document page shows the settings kept on this device: they are written at once, and again on the page of the next
 // document (a link to it has none)
 if (props.rememberSettings) {
@@ -4253,6 +4474,7 @@ watch(settingsInUrl, () => {
   for (const type of DENSITY_TYPES)
     setDensityOverlay(type, showDensityOverlays.value && settings.overlays.includes(type));
   setWaypointsOverlay(initialWaypointsOverlay(parseMapUrl(route.query).waypoints));
+  pointOverlays.showOnly(settings.points ?? []);
 });
 
 // the filters are compared by content: the parent may give a new (but identical) object each time the route changes
@@ -4321,6 +4543,7 @@ onMounted(() => {
     updateWaypointsOverlay();
     mapZoom.value = created.getZoom();
     emit('zoom', created.getZoom());
+    notifyLoaded(created);
   });
   created.on('moveend', () => {
     updateViewPlace();
@@ -4337,7 +4560,7 @@ onMounted(() => {
     emitMoveEvent();
     loadProtectionAreas();
   });
-  created.on('mousemove', onPointerMove);
+  created.on('mousemove', dispatchHover);
   created.on('mouseout', onPointerOut);
   if (showDensityOverlays.value) {
     // it must not catch the pointer, or hovering the track would hide it
@@ -4443,6 +4666,10 @@ defineExpose({
   resetStopStyles,
   // after the size of the map changed
   resize: () => map?.resize(),
+  // for the owner of the map (map-extension.ts): the map, once loaded (the `loaded` event), and its handlers of the clicks
+  // and hovers, before the map's own documents ones if it has a lower priority; it returns the function that removes it
+  getMap: () => map,
+  addPointerHandler,
 });
 </script>
 
@@ -4733,6 +4960,24 @@ defineExpose({
   }
 }
 
+/* in the page of its owner (layerPanelTarget): its colours and its width, no drawer; the page scrolls it */
+.ol-control-layer-switcher--embedded {
+  --layer-panel-background: transparent;
+  --layer-button-selected-color: var(--c2c-primary);
+  --overlay-chip-background: #f3f5f8;
+  --overlay-chip-background-hover: #e6eaf0;
+  --overlay-chip-background-selected: #e7f0fc;
+
+  position: static;
+  max-height: none;
+  color: var(--c2c-text);
+
+  .ol-control-layer-switcher-layers {
+    overflow-y: visible;
+    padding: 0;
+  }
+}
+
 .ol-control-layer-switcher-title {
   padding: 0.6em 10px;
   font-size: 1.1em;
@@ -4760,6 +5005,29 @@ defineExpose({
   :deep(.layer-button) {
     margin: 0;
   }
+}
+
+/* the sections of the owner of the map (the layer-sections slot) look like the map's own */
+.ol-control-layer-switcher-layers :slotted(header) {
+  padding: 0.5em 0 0.3em;
+  font-weight: bold;
+}
+
+.overlay-group {
+  /* as many chips per row as fit, sharing the width: two in the narrow panel, one when it is narrower than two chips,
+     three or more in the wide one (the drawer over the width of a small window). The columns are counted from their
+     smallest width: with a largest width in the range, auto-fill counts those and leaves a single column */
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr));
+  gap: 8px;
+  /* room for the check badges */
+  padding: 4px 4px 0 0;
+}
+
+.ol-control-layer-switcher-layers :slotted(.layer-group) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 /* the headings in sight while scrolling */

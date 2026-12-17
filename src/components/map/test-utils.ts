@@ -27,6 +27,8 @@ export const mountMap = async (props: Record<string, unknown> = {}, component: C
       // the form of a new waypoint, whose preview shows the map
       { path: '/waypoints/add/:lang', name: 'waypoint-add', component: { render: () => null } },
       { path: '/waypoints/:id', name: 'waypoint', component: { render: () => null } },
+      // the portal of the avalanche risk, with the route of a document
+      { path: '/yeti/:document_id(\\d+)?/:page?', name: 'yeti', component: { render: () => null } },
       { path: '/:path*', name: 'other', component: { render: () => null } },
     ],
   });
@@ -52,12 +54,21 @@ export const mountMap = async (props: Record<string, unknown> = {}, component: C
               (({ w: 'waypoint', r: 'route', o: 'outing' }) as Record<string, string | undefined>)[type],
           },
           $filters: { uppercaseFirstLetter: (text: string) => text, stripMarkdown: (text: string) => text },
-          $dateUtils: { toLocalizedString: (date: string) => date },
+          $dateUtils: {
+            toLocalizedString: (date: string) => date,
+            month: (index: number) =>
+              ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'][index],
+            // one run of months, possibly across the new year
+            hasSinglePeriod: (period: boolean[]) => {
+              const runs = period.map(Number).join('').split(/0+/).filter(Boolean).length;
+              return runs <= 1 || (runs === 2 && period[0] && period[11]);
+            },
+          },
         } as never,
       },
-      stubs: { FaIcon: true, InputSlider: true, BiodivInformation: true, SwissProtectionAreaInformation: true },
+      stubs: { FaIcon: true, InputSlider: true },
       directives: { translate: {} },
     },
   });
-  return { wrapper };
+  return { wrapper, router };
 };

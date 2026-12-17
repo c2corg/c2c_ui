@@ -79,6 +79,7 @@
       <lazy-map-view
         ref="mapInstance"
         :documents="filteredDocuments"
+        overlay-scope="nearby-stops"
         :check-protection-areas="!!document.type && ['r', 'w'].includes(document.type)"
         :tracks-filters="overlayFilters.outing"
         :routes-filters="overlayFilters.route"

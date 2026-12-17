@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2">
+<Activities><Activity Sport="Biking"><Lap StartTime="2026-01-10T08:00:00Z"><Track><Trackpoint><Time>2026-01-10T08:00:00Z</Time><Position><LatitudeDegrees>45.1</LatitudeDegrees><LongitudeDegrees>5.7</LongitudeDegrees></Position><AltitudeMeters>10</AltitudeMeters><DistanceMeters>0</DistanceMeters><HeartRateBpm><Value>120</Value></HeartRateBpm><Extensions><TPX xmlns="http://www.garmin.com/xmlschemas/ActivityExtension/v2"><Speed>3</Speed></TPX></Extensions></Trackpoint><Trackpoint><Time>2026-01-10T09:30:00.500Z</Time><Position><LatitudeDegrees>45.2</LatitudeDegrees><LongitudeDegrees>5.8</LongitudeDegrees></Position><AltitudeMeters>20</AltitudeMeters></Trackpoint></Track></Lap></Activity></Activities>
+</TrainingCenterDatabase>

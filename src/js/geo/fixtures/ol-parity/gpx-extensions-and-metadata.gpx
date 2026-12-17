@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="test" xmlns="http://www.topografix.com/GPX/1/1">
+<metadata><name>Not a feature</name><time>2026-01-10T08:00:00Z</time></metadata><trk><name>Ext</name><extensions><x>1</x></extensions><trkseg><trkpt lat="45" lon="6"><ele>10</ele><time>2026-01-10T08:00:00Z</time><extensions><ele>999</ele><hr>120</hr></extensions></trkpt><trkpt lat="45.1" lon="6.1"><ele>20</ele><time>2026-01-10T09:30:00.500Z</time><name>point</name></trkpt></trkseg></trk>
+</gpx>

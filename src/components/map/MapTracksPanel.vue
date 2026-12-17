@@ -270,6 +270,7 @@ import { useRouter } from 'vue-router';
 
 import type { DensityTrack } from '@/components/map/density-overlays';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { GPX_MIME } from '@/js/geo/formats/gpx';
 import { lineCoordinates } from '@/js/geo/geometry';
 import {
   type GpsFile,
@@ -463,7 +464,7 @@ function removeTrack(id: string) {
 
 // a GPX file named after the file or the track
 function download(text: string, name: string) {
-  utils.download(text, `${name.replace(/\.[^.]+$/, '') || 'track'}.gpx`, 'application/gpx+xml');
+  utils.download(text, `${name.replace(/\.[^.]+$/, '') || 'track'}.gpx`, GPX_MIME);
 }
 
 function exportTracks(tracks: GpsTrack[], name: string) {

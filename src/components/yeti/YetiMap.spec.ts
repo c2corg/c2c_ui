@@ -1,0 +1,382 @@
+import { flushPromises } from '@vue/test-utils';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { type Component, defineComponent, h, nextTick } from 'vue';
+
+import YetiMap from './YetiMap.vue';
+import { wpsAnswer } from './maplibre/yeti-result.spec';
+import { YETI_LAYER_PANEL_ID } from './yeti-map-settings';
+import { useYetixStore } from './yetix';
+
+import C2cMap from '@/components/map/C2cMap.vue';
+import { resetMocks, state } from '@/components/map/maplibre-mock';
+import { mountMap as mount } from '@/components/map/test-utils';
+import c2c from '@/js/apis/c2c';
+import type DocumentService from '@/js/apis/c2c/DocumentService';
+import fitActivity from '@/js/geo/fixtures/ol-parity/fit-activity.fit.b64?raw';
+import { fromLonLat } from '@/js/geo/projection';
+import * as toast from '@/js/toast';
+import { getPreferences } from '@/js/vue-plugins/local-storage';
+
+vi.mock('maplibre-gl', () => import('@/components/map/maplibre-mock'));
+vi.mock('@/js/apis/biodivsports-service', () => ({ default: { fetchData: vi.fn() } }));
+vi.mock('@/js/apis/respectercestproteger-service', () => ({ default: { hasArea: vi.fn(), identify: vi.fn() } }));
+vi.mock('@/js/icons', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/js/icons')>()),
+  iconSvg: ({ iconName }: { iconName: string }) => `<svg data-icon="${iconName}" fill="currentColor"></svg>`,
+}));
+
+// no image to decode in jsdom: the icons are the ones the map is given
+vi.mock('./maplibre/icon-images', async (original) => ({
+  ...(await original<typeof import('./maplibre/icon-images')>()),
+  addSvgImage: async (
+    map: { hasImage(id: string): boolean; addImage(id: string, image: unknown): void },
+    id: string
+  ) => {
+    if (!map.hasImage(id)) map.addImage(id, {});
+  },
+}));
+
+// the place YetiView gives to the layer panel
+const mountYeti = async (path = '/yeti', component: Component = YetiMap) => {
+  const target = document.createElement('div');
+  target.id = YETI_LAYER_PANEL_ID;
+  document.body.appendChild(target);
+  const mounted = await mount({}, component, path);
+  await flushPromises();
+  return { ...mounted, map: state.maps[state.maps.length - 1] };
+};
+
+beforeEach(() => {
+  resetMocks();
+  window.localStorage.clear();
+  vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('no network in tests'));
+});
+afterEach(() => {
+  document.body.innerHTML = '';
+  window.localStorage.clear();
+  vi.restoreAllMocks();
+});
+
+describe('YetiMap', () => {
+  it('shows the shared map with its 3D view, its place search and its geolocation', async () => {
+    const { wrapper } = await mountYeti();
+    expect(wrapper.find('.ol-control-3d').exists()).toBe(true);
+    expect(wrapper.find('.ol-control-center-on-geolocation').exists()).toBe(true);
+    wrapper.unmount();
+  });
+  it('keeps its waypoints overlay and its grey map apart from those of the other maps, the overlay off', async () => {
+    const { wrapper } = await mountYeti();
+    expect(wrapper.findComponent(C2cMap).props('overlayScope')).toBe('yeti');
+    wrapper.unmount();
+  });
+  it('takes the legend into fullscreen with the map', async () => {
+    const { wrapper } = await mountYeti();
+    const container = wrapper.get<HTMLElement>('.yeti-map').element;
+    const map = wrapper.getComponent(C2cMap).element as HTMLElement;
+    const requestFullscreen = vi.fn(() => Promise.resolve());
+    container.requestFullscreen = map.requestFullscreen = requestFullscreen;
+
+    await wrapper.get('.ol-full-screen button').trigger('click');
+
+    expect(requestFullscreen).toHaveBeenCalledOnce();
+    expect(requestFullscreen.mock.contexts[0]).toBe(container);
+    expect(container.contains(wrapper.get('.legend').element)).toBe(true);
+    wrapper.unmount();
+  });
+  it('starts on the default view, then on the one of the last visit, in the zoom of OpenLayers', async () => {
+    const first = await mountYeti();
+    expect(first.map.cameras.at(-1)).toMatchObject({ center: [6.25, 45.15], zoom: 5 });
+    first.wrapper.unmount();
+
+    getPreferences('Yeti').set('yeti-map-position', { center: fromLonLat([7, 46]), zoom: 12.5 });
+    const second = await mountYeti();
+    const { center, zoom } = second.map.cameras.at(-1) as { center: number[]; zoom: number };
+    expect(center[0]).toBeCloseTo(7);
+    expect(center[1]).toBeCloseTo(46);
+    expect(zoom).toBe(11.5);
+    second.wrapper.unmount();
+  });
+  it('leaves the view to the link when it has a bbox', async () => {
+    getPreferences('Yeti').set('yeti-map-position', { center: fromLonLat([7, 46]), zoom: 12.5 });
+    const { wrapper, map } = await mountYeti('/yeti?bbox=700000,5700000,720000,5720000');
+    expect(map.cameras.some((camera) => camera.zoom === 11.5)).toBe(false);
+    wrapper.unmount();
+  });
+  it('stores the position at each move, as the OpenLayers map did, and tells the store the zoom', async () => {
+    const { wrapper, map } = await mountYeti();
+    const Yetix = useYetixStore();
+    map.zoom = 12.04;
+    map.fire('moveend');
+    await flushPromises();
+    expect(Yetix.mapZoom).toBe(13);
+    expect(getPreferences('Yeti').get('yeti-map-position')).toMatchObject({ zoom: 13 });
+    wrapper.unmount();
+  });
+  it('gives the extent of the view, for the risk', async () => {
+    const { wrapper } = await mountYeti();
+    const [west, south, east, north] = (wrapper.vm as unknown as { getExtent: (p?: string) => number[] }).getExtent(
+      'EPSG:3857'
+    );
+    expect(west).toBeLessThan(east);
+    expect(south).toBeLessThan(north);
+    wrapper.unmount();
+  });
+  it('keeps its layer choices under the names of the portal, in the panel of the page', async () => {
+    const { wrapper } = await mountYeti();
+    const panel = document.querySelector(`#${YETI_LAYER_PANEL_ID} .ol-control-layer-switcher`)!;
+    expect(panel).not.toBeNull();
+    // the group under the header of the base layers (the sections of Yeti come before)
+    const baseHeader = [...panel.querySelectorAll('header')].find(
+      (header) => header.textContent?.trim() === 'Base layer'
+    )!;
+    baseHeader.nextElementSibling!.children[1].dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await flushPromises();
+    const stored = JSON.parse(window.localStorage.getItem('DocumentMap.preferences') ?? '{}');
+    expect(stored['yeti-map-settings']).toEqual({ category: 'ortho' });
+    expect(stored.settings).toBeUndefined();
+    wrapper.unmount();
+  });
+
+  describe('the route', () => {
+    const route = [
+      [
+        [6, 45, 1200],
+        [6.1, 45.1, 0],
+      ],
+    ];
+    const sharedMap = (wrapper: Awaited<ReturnType<typeof mountYeti>>['wrapper']) => wrapper.findComponent(C2cMap);
+
+    it('is edited by the editor of the shared map while the edit mode is on, and the panels see what is drawn', async () => {
+      const { wrapper } = await mountYeti();
+      const Yetix = useYetixStore();
+      Yetix.setFeatures(route);
+      expect(sharedMap(wrapper).props('edit')).toBeNull();
+
+      Yetix.setEditMode(true);
+      await nextTick();
+      const edit = sharedMap(wrapper).props('edit')!;
+      expect(edit).toMatchObject({ pointEditable: false, linesEditable: true, key: 1 });
+      expect(edit.geometry.lines[0][0]).toEqual([6, 45, 1200, NaN]);
+      expect(sharedMap(wrapper).props('editClosable')).toBe(true);
+
+      // drawn: the store has the lines, and the length of the route
+      const drawn = {
+        point: null,
+        lines: [
+          [
+            [6, 45, 1200, NaN],
+            [6.1, 45.1, NaN, NaN],
+            [6.2, 45.2, NaN, NaN],
+          ],
+        ],
+      };
+      sharedMap(wrapper).vm.$emit('edit', drawn);
+      await nextTick();
+      expect(Yetix.features).toEqual([
+        [
+          [6, 45, 1200],
+          [6.1, 45.1, 0],
+          [6.2, 45.2, 0],
+        ],
+      ]);
+      expect(Yetix.featuresLength).toBe(3);
+      // the editor has what it gave: nothing new for it
+      expect(sharedMap(wrapper).props('edit')!.geometry).toBe(drawn);
+
+      // a panel changes the route (the elevations): the editor is given it
+      Yetix.setFeatures([
+        [
+          [6, 45, 1300],
+          [6.1, 45.1, 1400],
+        ],
+      ]);
+      await nextTick();
+      const given = sharedMap(wrapper).props('edit')!;
+      expect(given.geometry).not.toBe(drawn);
+      expect(given.geometry.lines[0][1]).toEqual([6.1, 45.1, 1400, NaN]);
+      // the same edition: its history goes on
+      expect(given.key).toBe(1);
+
+      sharedMap(wrapper).vm.$emit('edit-end');
+      await nextTick();
+      expect(Yetix.editMode).toBe(false);
+      expect(sharedMap(wrapper).props('edit')).toBeNull();
+      wrapper.unmount();
+    });
+    it('takes the route from a GPS file dropped on the map', async () => {
+      const { wrapper } = await mountYeti();
+      const Yetix = useYetixStore();
+      const gpx =
+        '<gpx><trk><name>Col</name><trkseg><trkpt lat="45" lon="6"><ele>1200</ele></trkpt><trkpt lat="45.1" lon="6.1"><ele>1300</ele></trkpt></trkseg></trk></gpx>';
+      const file = { name: 'col.gpx', text: () => Promise.resolve(gpx) };
+
+      await wrapper.find('.yeti-map').trigger('drop', { dataTransfer: { files: [file] } });
+      await vi.waitFor(() => expect(Yetix.features).toHaveLength(1));
+
+      expect(Yetix.features[0][1]).toEqual([6.1, 45.1, 1300]);
+      expect(Yetix.featuresTitle).toBe('Col');
+      wrapper.unmount();
+    });
+    it('imports a FIT file dropped on the map as bytes', async () => {
+      const { wrapper } = await mountYeti();
+      const bytes = Uint8Array.from(atob(fitActivity.trim()), (char) => char.charCodeAt(0));
+      const file = { name: 'activity.fit', arrayBuffer: async () => bytes.buffer };
+      await wrapper.find('.yeti-map').trigger('drop', { dataTransfer: { files: [file] } });
+
+      const Yetix = useYetixStore();
+      await vi.waitFor(() => expect(Yetix.features[0]?.length).toBeGreaterThan(1));
+      expect(Yetix.featuresTitle).toBe('activity');
+      wrapper.unmount();
+    });
+    it('does not replace the saved route with out-of-range GPS coordinates', async () => {
+      const { wrapper } = await mountYeti();
+      const Yetix = useYetixStore();
+      Yetix.setFeatures(route);
+      Yetix.setFeaturesTitle('Saved route');
+      const saved = getPreferences('Yeti').get('yeti-map-features');
+      const notice = vi.spyOn(toast, 'toast').mockReturnValue(undefined as never);
+      const gpx = '<gpx><rte><rtept lat="91" lon="6"/><rtept lat="45" lon="7"/></rte></gpx>';
+      const file = { name: 'invalid.gpx', text: () => Promise.resolve(gpx) };
+      await wrapper.find('.yeti-map').trigger('drop', { dataTransfer: { files: [file] } });
+
+      await vi.waitFor(() => expect(notice).toHaveBeenCalled());
+      expect(Yetix.features).toEqual(route);
+      expect(Yetix.featuresTitle).toBe('Saved route');
+      expect(getPreferences('Yeti').get('yeti-map-features')).toEqual(saved);
+      wrapper.unmount();
+    });
+    it('shows the legend of the layers on show', async () => {
+      const { wrapper } = await mountYeti();
+      expect(wrapper.find('.legend').exists()).toBe(true);
+      wrapper.unmount();
+    });
+    it('starts the history of the edition again when the edit mode is turned on again', async () => {
+      const { wrapper } = await mountYeti();
+      const Yetix = useYetixStore();
+      Yetix.setFeatures(route);
+      Yetix.setEditMode(true);
+      await nextTick();
+      Yetix.setEditMode(false);
+      await nextTick();
+      Yetix.setEditMode(true);
+      await nextTick();
+      expect(sharedMap(wrapper).props('edit')!.key).toBe(2);
+      wrapper.unmount();
+    });
+    it('shows the place of a route of Camptocamp without detail, at the minimum zoom of Yeti (one more than the map)', async () => {
+      vi.spyOn(c2c.route as DocumentService, 'getCooked').mockResolvedValue({
+        data: {
+          title: 'Col du Joly',
+          geometry: { geom: JSON.stringify({ type: 'Point', coordinates: fromLonLat([6, 45]) }), geom_detail: null },
+        },
+      } as never);
+      const { wrapper, map } = await mountYeti('/yeti/12');
+      await flushPromises();
+      const Yetix = useYetixStore();
+      expect(Yetix.features).toEqual([]);
+      expect(map.zoom).toBe(Yetix.VALID_MINIMUM_MAP_ZOOM - 1);
+      expect(map.zoom).toBe(12);
+      wrapper.unmount();
+    });
+    it('leaves the route and the view of the user when it was replaced while the route of Camptocamp was asked', async () => {
+      let answer!: (value: unknown) => void;
+      vi.spyOn(c2c.route as DocumentService, 'getCooked').mockReturnValue(
+        new Promise((resolve) => (answer = resolve)) as never
+      );
+      const { wrapper, map } = await mountYeti('/yeti/12');
+      const Yetix = useYetixStore();
+      const imported = [
+        [
+          [7, 46, 100],
+          [7.1, 46.1, 200],
+        ],
+      ];
+      Yetix.setFeatures(imported);
+      Yetix.setFeaturesTitle('Imported');
+      const cameras = map.cameras.length;
+      answer({
+        data: {
+          title: 'Col du Joly',
+          geometry: {
+            geom: JSON.stringify({ type: 'Point', coordinates: fromLonLat([6, 45]) }),
+            geom_detail: JSON.stringify({
+              type: 'LineString',
+              coordinates: [fromLonLat([6, 45]), fromLonLat([6.1, 45.1])],
+            }),
+          },
+        },
+      });
+      await flushPromises();
+      expect(Yetix.features).toEqual(imported);
+      expect(Yetix.featuresTitle).toBe('Imported');
+      // not framed either
+      expect(map.cameras).toHaveLength(cameras);
+      wrapper.unmount();
+    });
+    it('keeps an edited linked route when reloading its address', async () => {
+      const fetch = vi.spyOn(c2c.route as DocumentService, 'getCooked').mockResolvedValue({
+        data: {
+          title: 'Col du Joly',
+          geometry: {
+            geom_detail: JSON.stringify({ type: 'LineString', coordinates: route[0].map(fromLonLat) }),
+          },
+        },
+      } as never);
+      const first = await mountYeti('/yeti/12');
+      useYetixStore().setFeatures([[...route[0], [6.2, 45.2, 1420]]]);
+      await nextTick();
+      first.wrapper.unmount();
+      document.getElementById(YETI_LAYER_PANEL_ID)?.remove();
+
+      const { wrapper } = await mountYeti(
+        '/yeti/12',
+        defineComponent({
+          setup() {
+            useYetixStore().setDefault();
+            return () => h(YetiMap);
+          },
+        })
+      );
+      expect(useYetixStore().features[0][2]).toEqual([expect.closeTo(6.2, 4), expect.closeTo(45.2, 4), 1420]);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      wrapper.unmount();
+    });
+    it('gives the credits of the overlays to the attributions of the map', async () => {
+      const { wrapper } = await mountYeti();
+      const Yetix = useYetixStore();
+      Yetix.setYetiData(wpsAnswer());
+      await flushPromises();
+      expect(wrapper.findAll('.ol-attribution li').map((li) => li.text())).toContain('IGN');
+      Yetix.setYetiData(null);
+      await flushPromises();
+      expect(wrapper.findAll('.ol-attribution li').map((li) => li.text())).not.toContain('IGN');
+      wrapper.unmount();
+    });
+    it('shows a route of Camptocamp, with its title, and leaves its address once it is emptied', async () => {
+      vi.spyOn(c2c.route as DocumentService, 'getCooked').mockResolvedValue({
+        data: {
+          title: 'Col du Joly',
+          geometry: {
+            geom: JSON.stringify({ type: 'Point', coordinates: fromLonLat([6, 45]) }),
+            geom_detail: JSON.stringify({
+              type: 'LineString',
+              coordinates: [fromLonLat([6, 45]), fromLonLat([6.1, 45.1])],
+            }),
+          },
+        },
+      } as never);
+      const { wrapper, router } = await mountYeti('/yeti/12');
+      await flushPromises();
+      const Yetix = useYetixStore();
+      expect(Yetix.features).toHaveLength(1);
+      expect(Yetix.featuresTitle).toBe('Col du Joly');
+      expect(router.currentRoute.value.path).toBe('/yeti/12');
+
+      Yetix.setFeatures([]);
+      await flushPromises();
+      expect(router.currentRoute.value.path).toBe('/yeti');
+      expect(Yetix.featuresTitle).toBe('New route');
+      wrapper.unmount();
+    });
+  });
+});

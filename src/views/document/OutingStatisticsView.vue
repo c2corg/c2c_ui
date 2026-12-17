@@ -7,7 +7,7 @@
     <template v-if="document">
       <!-- the map of the outing page (C2cMap), with the layers kept on this device and in the URL (map-url-state) -->
       <div class="outing-statistics-map no-print">
-        <c2c-map :documents="[document]" remember-settings show3d />
+        <c2c-map :documents="[document]" remember-settings overlay-scope="outing-statistics" show3d />
       </div>
 
       <div class="section outing-statistics-panel">

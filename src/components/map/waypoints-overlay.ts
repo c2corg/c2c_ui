@@ -16,8 +16,23 @@ export const waypointsZoomedIn = (mapLibreZoom: number | null) =>
   mapLibreZoom !== null && Math.round(mapLibreZoom + 1) >= WAYPOINTS_MIN_ZOOM;
 
 // The type of page a map is on, for its on/off state: /map, a route, a waypoint, an outing, another document, or a list
-// of a type of documents
-export type WaypointsOverlayScope = 'map' | 'route' | 'waypoint' | 'outing' | 'document' | `list-${string}`;
+// of a type of documents; and the maps that are not the map of a document: each keeps its own state, off by default
+// (Yeti, the editor of a geometry, the partner outings, Itinevert, the trip planner, the stops nearby, the statistics
+// of an outing)
+export type WaypointsOverlayScope =
+  | 'map'
+  | 'route'
+  | 'waypoint'
+  | 'outing'
+  | 'document'
+  | 'yeti'
+  | 'editor'
+  | 'partner-outings'
+  | 'itinevert'
+  | 'trip-planner'
+  | 'nearby-stops'
+  | 'outing-statistics'
+  | `list-${string}`;
 
 const DOCUMENT_SCOPES: Record<string, WaypointsOverlayScope> = { r: 'route', w: 'waypoint', o: 'outing' };
 

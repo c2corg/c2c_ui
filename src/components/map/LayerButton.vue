@@ -2,14 +2,12 @@
   <div
     class="layer-button"
     @click="$emit('click')"
-    :class="{ selected, outside: greyed, 'show-slider': showSlider }"
+    :class="{ selected, outside: greyed, 'show-slider': showSlider, captioned }"
     :title="greyed ? $gettext('Not available here') : undefined"
-    :style="
-      layer.image
-        ? { 'background-image': 'url(' + assetUrl('layers', layer.image) + ')' }
-        : { 'background-color': layer.color || '#333' }
-    "
+    :style="captioned ? undefined : background"
   >
+    <!-- captioned: the whole picture in its frame, the name under it -->
+    <div v-if="captioned" class="layer-button-picture" :style="background"></div>
     <span :id="titleId" class="layer-button-title">{{ $gettext(layer.title, titleContext) }}</span>
     <div
       class="layer-button-country"
@@ -33,7 +31,8 @@
 
 <script setup lang="ts">
 // A layer of the layer panel of the map (C2cMap.vue): its thumbnail, its name, the flag of its country, and the slider
-// of its opacity when it has one (v-model:opacity, from 0 to 1)
+// of its opacity when it has one (v-model:opacity, from 0 to 1). A tile fills its square with the thumbnail, the name on
+// a dark bar; `captioned` is a landscape pictogram (80 x 50) whole in a bordered frame, the name under it
 import { computed, type PropType, ref, watch } from 'vue';
 
 import { assetUrl } from '@/js/asset-urls';
@@ -44,6 +43,8 @@ export type LayerButtonLayer = {
   title: string;
   /** Its thumbnail, in src/assets/img/layers, else its colour */
   image?: string;
+  /** The folder of its thumbnail in src/assets/img, 'layers' by default */
+  imageFolder?: string;
   color?: string;
   /** Its flag, in src/assets/img/flags */
   country?: string;
@@ -72,6 +73,11 @@ const props = defineProps({
     type: Number,
     default: undefined,
   },
+  // a pictogram with its name under it, instead of a thumbnail with its name over it
+  captioned: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 const emit = defineEmits<{ click: []; 'update:opacity': [opacity: number] }>();
@@ -88,6 +94,11 @@ const percent = computed({
 // the layer title names the opacity slider handle for assistive technologies
 const titleId = computed(() => `layer-button-title-${uid}`);
 const greyed = computed(() => props.outside && !props.selected);
+const background = computed(() =>
+  props.layer.image
+    ? { 'background-image': 'url(' + assetUrl(props.layer.imageFolder ?? 'layers', props.layer.image) + ')' }
+    : { 'background-color': props.layer.color || '#333' }
+);
 const isConfigurable = computed(() => props.opacity !== undefined);
 
 watch(
@@ -137,7 +148,7 @@ watch(
   width: var(--layer-button-width);
   height: var(--layer-button-width);
   border-radius: var(--layer-button-radius);
-  border: var(--layer-button-selected-border) solid var(--c2c-white);
+  border: var(--layer-button-selected-border) solid var(--layer-button-selected-color, var(--c2c-white));
   pointer-events: none;
 }
 
@@ -151,6 +162,8 @@ watch(
   border-bottom-right-radius: var(--layer-button-radius);
   font-size: 0.8em;
   text-align: center;
+  /* on its dark bar, whatever the colour of the panel */
+  color: var(--c2c-white);
   background-color: rgba(0, 0, 0, 0.5);
 }
 
@@ -169,6 +182,9 @@ watch(
   height: var(--layer-button-config-width);
   border-radius: 0 var(--layer-button-radius) 0 var(--layer-button-inner-radius);
   background-color: rgb(0, 59, 136, 0.7);
+  /* on its blue, whatever the colour of the text of the panel (dark in the page of Yeti), over the border of a selected tile */
+  color: var(--c2c-white);
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -186,6 +202,7 @@ watch(
 
 .layer-button-slider {
   position: absolute;
+  z-index: 1;
   background-color: rgb(0, 59, 136, 0.7);
   box-sizing: content-box;
   border-radius: var(--layer-button-radius) 0 0 0;
@@ -207,5 +224,56 @@ watch(
   top: calc(var(--layer-button-selected-border) - 1px);
   width: calc(var(--layer-button-width) - var(--layer-button-config-width) - var(--layer-button-selected-border) - 1px);
   padding-left: calc(var(--layer-button-selected-border) - 1px);
+}
+
+/* captioned: the pictogram whole (80 x 50) in a bordered frame, its name under it, as the buttons of Yeti were */
+.layer-button.captioned {
+  --layer-button-width: 80px;
+  --layer-picture-height: 50px;
+
+  height: auto;
+  padding: 0;
+
+  &:hover {
+    filter: none;
+
+    .layer-button-picture {
+      filter: brightness(90%);
+    }
+  }
+
+  &.outside:hover {
+    filter: grayscale(100%) opacity(70%);
+  }
+
+  /* the frame of the one selected is that of the pictogram, not of the name too */
+  &.selected > .layer-button-border {
+    height: var(--layer-picture-height);
+  }
+}
+
+.layer-button-picture {
+  box-sizing: border-box;
+  width: var(--layer-button-width);
+  height: var(--layer-picture-height);
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  border-radius: var(--layer-button-radius);
+  background-color: #fff;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+}
+
+.layer-button.captioned .layer-button-title {
+  position: static;
+  display: block;
+  margin-top: 4px;
+  padding: 0;
+  font-size: 0.8em;
+  line-height: 1.15;
+  /* the colour of the panel it is in */
+  color: inherit;
+  background: none;
+  overflow-wrap: anywhere;
 }
 </style>

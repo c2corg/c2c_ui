@@ -39,6 +39,14 @@
         <fa-icon icon="redo-alt" />
       </button>
       <button
+        v-if="linesEditable && newLineShown"
+        type="button"
+        :aria-label="titles.newLine"
+        @click="$emit('action', 'new-line')"
+      >
+        <fa-icon icon="plus" />
+      </button>
+      <button
         type="button"
         :class="{ 'is-active': more }"
         :aria-expanded="more"
@@ -48,7 +56,12 @@
         <fa-icon icon="ellipsis-vertical" />
       </button>
       <template v-if="more">
-        <button v-if="linesEditable" type="button" :aria-label="titles.newLine" @click="$emit('action', 'new-line')">
+        <button
+          v-if="linesEditable && !newLineShown"
+          type="button"
+          :aria-label="titles.newLine"
+          @click="$emit('action', 'new-line')"
+        >
           <fa-icon icon="plus" />
         </button>
         <button
@@ -209,6 +222,8 @@ const props = defineProps({
   // a Done button: the page ends the edition (/map)
   closable: { type: Boolean, default: false },
   resettable: { type: Boolean, default: false },
+  // the button of a new line with the main ones, not under "more" (MapEdit.newLineShown)
+  newLineShown: { type: Boolean, default: false },
   // where the help opens (MapEdit.helpTarget)
   helpTarget: { type: String, default: undefined },
 });

@@ -49,10 +49,10 @@
       <dropdown-content class="mb-5">
         <span v-translate>Elevation profile</span>
         <template #content>
-          <elevation-profile :features="features" />
+          <route-profile />
         </template>
       </dropdown-content>
-      <simplify-tool ref="simplifyToolPanel" />
+      <!-- the toolbar of the editor of the map simplifies the lines selected -->
     </div>
     <div v-else class="columns is-vcentered is-mobile">
       <div class="column">
@@ -89,14 +89,7 @@
           </ul>
         </div>
         <div class="column is-narrow">
-          <button
-            class="button is-primary"
-            :class="{ 'is-disabled': validSimplifyTolerance }"
-            @click="downloadCourse"
-            v-translate
-          >
-            Export route
-          </button>
+          <button class="button is-primary" @click="downloadCourse" v-translate>Export route</button>
         </div>
       </div>
     </div>
@@ -115,95 +108,29 @@
         </button>
       </div>
       <div class="control upload-button">
-        <input ref="gpxFileInput" type="file" @change="uploadGpx" :accept="gpxAccept" />
+        <input ref="gpxFileInput" type="file" @change="uploadGpx" :accept="gpsAccept" />
       </div>
     </div>
-
-    <hr />
-
-    <info type="help">
-      <p v-translate>Drawing tips</p>
-      <ul class="content-ul">
-        <li>
-          <translated-parts :message="$gettext('%{action} new lines chunks')">
-            <template #action
-              ><strong>{{ $gettext('Draw', 'yeti') }}</strong></template
-            >
-          </translated-parts>
-        </li>
-        <li>
-          <translated-parts :message="$gettext('%{action} last point with the Backspace key')">
-            <template #action
-              ><strong>{{ $gettext('Delete', 'yeti') }}</strong></template
-            >
-          </translated-parts>
-        </li>
-      </ul>
-      <p v-translate>On a drawn line</p>
-      <ul class="content-ul">
-        <li>
-          <translated-parts :message="$gettext('%{action} points by moving them')">
-            <template #action
-              ><strong>{{ $gettext('Edit', 'yeti') }}</strong></template
-            >
-          </translated-parts>
-        </li>
-        <li>
-          <translated-parts :message="$gettext('%{action} a new point on an existing line')">
-            <template #action
-              ><strong>{{ $gettext('Create', 'yeti') }}</strong></template
-            >
-          </translated-parts>
-        </li>
-        <li>
-          <translated-parts :message="$gettext('%{action} with Alt + click')">
-            <template #action
-              ><strong>{{ $gettext('Delete a point') }}</strong></template
-            >
-          </translated-parts>
-        </li>
-        <li>
-          <translated-parts :message="$gettext('%{action} with Ctrl + click')">
-            <template #action
-              ><strong>{{ $gettext('Split line') }}</strong></template
-            >
-          </translated-parts>
-        </li>
-      </ul>
-      <p v-translate>From the interface</p>
-      <ul class="content-ul">
-        <li><strong v-translate>Delete a line chunk</strong></li>
-        <li>
-          <translated-parts :message="$gettext('%{action} to start or load a new one')">
-            <template #action
-              ><strong>{{ $gettext('Delete route') }}</strong></template
-            >
-          </translated-parts>
-        </li>
-      </ul>
-    </info>
   </div>
 </template>
 
 <script setup lang="ts">
-import type Feature from 'ol/Feature';
-import type FeatureFormat from 'ol/format/Feature';
-import type LineString from 'ol/geom/LineString';
 import { computed, nextTick, ref, useTemplateRef } from 'vue';
 
 import DropdownContent from '@/components/yeti/DropdownContent.vue';
 import EditModeButton from '@/components/yeti/EditModeButton.vue';
-import ElevationProfile from '@/components/yeti/ElevationProfile.vue';
 import FeaturesList from '@/components/yeti/FeaturesList.vue';
-import Info from '@/components/yeti/Info.vue';
-import SimplifyTool from '@/components/yeti/SimplifyTool.vue';
+import RouteProfile from '@/components/yeti/RouteProfile.vue';
 import SubPanelTitle from '@/components/yeti/SubPanelTitle.vue';
+import { importRouteFile } from '@/components/yeti/route-import';
 import { useYetixStore } from '@/components/yeti/yetix';
 import yetixEvents from '@/components/yeti/yetix-events';
 import type { SelectorLayer } from '@/components/yeti/yetix-types';
 import { useGlobalProperties } from '@/js/composables/global-properties';
-import isIos from '@/js/is-ios';
-import ol from '@/js/libs/ol';
+import { GPX_MIME, writeGpx } from '@/js/geo/formats/gpx';
+import { KML_MIME, writeKml } from '@/js/geo/formats/kml';
+import { gpsFileAccept } from '@/js/geo/gps-file-input';
+import { geometryFromLonLat } from '@/js/geo/projection';
 import utils from '@/js/utils';
 
 const Yetix = useYetixStore();
@@ -216,14 +143,11 @@ const formats = ['GPX', 'KML'];
 const format = ref('GPX');
 
 const featuresTitleInput = useTemplateRef<HTMLElement>('featuresTitleInput');
-const simplifyToolPanel = useTemplateRef<{ initialize(): void }>('simplifyToolPanel');
 const gpxFileInput = useTemplateRef<HTMLInputElement>('gpxFileInput');
-// iOS has no file type for GPX: its picker would grey out GPX files
-const gpxAccept = isIos() ? undefined : '.gpx,application/gpx+xml';
+const gpsAccept = gpsFileAccept();
 
-const features = computed(() => Yetix.features as Feature<LineString>[]);
+const features = computed(() => Yetix.features);
 const featuresTitle = computed(() => Yetix.featuresTitle as string);
-const validSimplifyTolerance = computed(() => Yetix.validSimplifyTolerance);
 const hasFeaturesTitle = computed(() => !(!featuresTitle.value.length && !newFeaturesTitle.value));
 const winterRouteLayer = computed(
   () => (Yetix.overlaysLayersSelector as SelectorLayer[]).filter((layer) => layer.id === 'winter-route')[0]
@@ -251,52 +175,44 @@ function onLoadGpx() {
 function onRemoveFeatures() {
   if (confirm($gettext('Confirm delete'))) {
     yetixEvents.emit('removeFeatures');
-    // initialize simplify tool (go back to init state)
-    simplifyToolPanel.value!.initialize();
   }
 }
 
-function uploadGpx(event: Event) {
-  const file = (event.target as HTMLInputElement).files?.[0];
+async function uploadGpx(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
   if (!file) return;
   loading.value = true;
-  // a file that cannot be read: nothing (as the FileReader before)
-  void file
-    .text()
-    .then(
-      (content) => yetixEvents.emit('gpx', content),
-      () => undefined
-    )
-    .finally(() => (loading.value = false));
-  // empty the input, because if user wants to upload same trace
-  // change event is not fired
-  // and emit gpx event
-  gpxFileInput.value!.value = '';
-  yetixEvents.emit('gpx', null);
+  try {
+    await importRouteFile(file, $gettext);
+  } finally {
+    loading.value = false;
+    // empty the input, because if user wants to upload same trace change event is not fired
+    input.value = '';
+  }
 }
 
 function setFilename(ext: string) {
   return $dateUtils.toLocalizedString(new Date(), 'YYYY-MM-DD_HH-mm-ss') + ext;
 }
 
-function downloadFeatures(olFormat: FeatureFormat, extension: string, mimetype: string) {
-  features.value[0].set('name', featuresTitle.value);
-  const filename = setFilename(extension);
-  const content = olFormat.writeFeatures(features.value, {
-    featureProjection: 'EPSG:3857',
-    decimals: 7,
-  });
-  utils.download(content, filename, mimetype + ';charset=utf-8');
+// the lines as features of the format, the title on the first, with the coordinates in the web mercator the writers expect
+function downloadFeatures(write: typeof writeGpx, extension: string, mimetype: string) {
+  const content = write(
+    features.value.map((line, i) => ({
+      name: i === 0 ? featuresTitle.value : undefined,
+      geometry: geometryFromLonLat({ type: 'LineString', coordinates: line }),
+    })),
+    { decimals: 7 }
+  );
+  utils.download(content, setFilename(extension), mimetype + ';charset=utf-8');
 }
 
 function downloadCourse() {
-  if (validSimplifyTolerance.value) {
-    return window.alert($gettext('Action is disabled. You must confirm simplified geometry first.'));
-  }
   if (format.value === 'GPX') {
-    downloadFeatures(new ol.format.GPX(), '.gpx', 'application/gpx+xml');
+    downloadFeatures(writeGpx, '.gpx', GPX_MIME);
   } else if (format.value === 'KML') {
-    downloadFeatures(new ol.format.KML(), '.kml', 'application/vnd.google-earth.kml+xml');
+    downloadFeatures(writeKml, '.kml', KML_MIME);
   }
 }
 

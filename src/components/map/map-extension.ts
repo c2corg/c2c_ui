@@ -1,0 +1,67 @@
+// What the owner of a C2cMap can add to it, without the map knowing the owner: layers at named places of its stack,
+// handlers of the clicks and hovers, in an order (a lower priority first)
+import type { Map as MapLibreMap, MapGeoJSONFeature, MapMouseEvent } from 'maplibre-gl';
+
+import type { OverlayPopup } from './overlay-popup';
+
+// The places of the layer stack where an owner adds its layers (`map.addLayer(layer, anchors.lines)`), from the bottom:
+// over the slopes and the protection areas; under the lines of the documents; under their markers; over everything
+export const MAP_ANCHORS = ['overlays', 'lines', 'points', 'top'] as const;
+export type MapAnchor = (typeof MAP_ANCHORS)[number];
+// the id of the layer to add before, undefined for the top of the stack (what `addLayer` takes)
+export type MapAnchors = Record<MapAnchor, string | undefined>;
+
+// What the map gives its owner once its style is loaded (the `loaded` event). The style is made once and changed in place
+// (the base layer, 2D and 3D, the slopes show and hide layers): the layers added then stay, at their anchor.
+export interface MapLoaded {
+  map: MapLibreMap;
+  anchors: MapAnchors;
+  // the popup of the map: one card at a time, for its overlays, the sensitive areas and its owner's. It moves the map to show
+  // the card whole
+  popup: OverlayPopup;
+}
+
+// The built-in priorities: the editor has the clicks first, then the 3D view, then the documents. An owner picks a number
+// among them
+export const POINTER_PRIORITY = { editor: 0, view3d: 10, documents: 100 } as const;
+
+// The sections of the layer panel: what its owner puts in the `layer-sections` slot, the base maps, the slopes, the
+// overlays and, in 3D, the terrain. The panel shows them in this order unless its owner gives another (`layerSections`)
+export const LAYER_PANEL_SECTIONS = ['owner', 'basemaps', 'slopes', 'overlays', 'terrain'] as const;
+export type LayerPanelSection = (typeof LAYER_PANEL_SECTIONS)[number];
+
+// the order asked for, with each section once; those it leaves out come after, in the order above
+export function layerPanelOrder(asked: readonly LayerPanelSection[]): LayerPanelSection[] {
+  const known = asked.filter((section, at) => LAYER_PANEL_SECTIONS.includes(section) && asked.indexOf(section) === at);
+  return [...known, ...LAYER_PANEL_SECTIONS.filter((section) => !known.includes(section))];
+}
+
+// A handler of the clicks and hovers of the map. They run in the order of their priority (the order they were added in,
+// for the same one); the first that returns `true` has the event, the next ones do not see it.
+export interface MapPointerHandler {
+  priority: number;
+  // the layers to look for under the pointer: their features, topmost first, are given to the handlers
+  layers?: string[];
+  onClick?: (event: MapMouseEvent, hits: MapGeoJSONFeature[]) => boolean | void;
+  // The hover owner also receives no hits when the pointer leaves the map or the handler is removed.
+  onHover?: (event: MapMouseEvent, hits: MapGeoJSONFeature[]) => boolean | void;
+}
+
+// the handlers in their order of running, and how to add one: it returns the function that removes it
+export function pointerHandlers() {
+  const handlers: MapPointerHandler[] = [];
+  return {
+    // a copy: a handler may remove itself while the event runs
+    list: () => [...handlers],
+    add(handler: MapPointerHandler) {
+      // after the last one that has the same priority or a lower one
+      let index = handlers.length;
+      while (index > 0 && handlers[index - 1].priority > handler.priority) index--;
+      handlers.splice(index, 0, handler);
+      return () => {
+        const at = handlers.indexOf(handler);
+        if (at >= 0) handlers.splice(at, 1);
+      };
+    },
+  };
+}

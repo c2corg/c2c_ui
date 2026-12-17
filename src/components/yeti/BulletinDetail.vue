@@ -164,6 +164,7 @@
 import { computed, ref, watch, type PropType } from 'vue';
 
 import ProblemIcon from '@/components/generics/icons/ProblemIcon.vue';
+import DangerLevel from '@/components/yeti/DangerLevel.vue';
 import NewSnowChart from '@/components/yeti/NewSnowChart.vue';
 import SnowCoverChart from '@/components/yeti/SnowCoverChart.vue';
 import SubPanelTitle from '@/components/yeti/SubPanelTitle.vue';
@@ -174,7 +175,6 @@ import {
   snowLimitsText,
   toDangerLevel,
 } from '@/components/yeti/avalanche-bulletin';
-import DangerLevel from '@/components/yeti/map-layers/DangerLevel.vue';
 import type { SelectedBulletin } from '@/components/yeti/yetix-types';
 import avalancheBulletins, { type AvalancheBulletin, type Elevation } from '@/js/apis/avalanche-bulletin-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';

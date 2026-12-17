@@ -205,10 +205,12 @@ function computeCoords() {
 }
 
 function createChart() {
+  // queued until d3 is loaded: the chart may be gone by then (a parent that remounts it)
+  const wrapper = graph.value;
+  if (!wrapper) return;
   data = profilePoints(lines, timeAvailable.value);
 
   // create chart
-  const wrapper = graph.value!;
 
   const size = {
     width: wrapper.offsetWidth,
@@ -226,7 +228,7 @@ function createChart() {
   const height = size.height - margin.top - margin.bottom;
 
   // Add an SVG element with the desired dimensions and margin
-  svg = d3.select(graph.value!).append('svg').attr('width', size.width).attr('height', size.height);
+  svg = d3.select(wrapper).append('svg').attr('width', size.width).attr('height', size.height);
   container = svg.append('g').attr('transform', 'translate(' + margin.left + ',' + margin.top + ')');
 
   // Scales and axes
@@ -368,7 +370,7 @@ function createChart() {
       debouncedOnResize(entry.contentRect.width, entry.contentRect.height);
     }
   });
-  resizeObserver.observe(graph.value!);
+  resizeObserver.observe(wrapper);
 }
 
 function onResize(graphWidth: number, graphHeight: number) {

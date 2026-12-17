@@ -7,16 +7,22 @@
  * - Actions call API
  */
 
-import type Feature from 'ol/Feature';
-import type Geometry from 'ol/geom/Geometry';
-import type LineString from 'ol/geom/LineString';
+import type { Geometry } from 'geojson';
 import { defineStore } from 'pinia';
-import { computed, markRaw, reactive } from 'vue';
+import { computed, reactive } from 'vue';
 
-import type { SelectedBulletin, SelectorLayer, WinterRouteLegendItem, YetiLegend, YetiTab } from './yetix-types';
+import type {
+  RouteLine,
+  SelectedBulletin,
+  SelectorLayer,
+  WinterRoute,
+  WinterRouteLegendItem,
+  YetiLegend,
+  YetiTab,
+} from './yetix-types';
 
 import http from '@/js/apis/http';
-import ol from '@/js/libs/ol';
+import { fromLonLat, toLonLat } from '@/js/geo/projection';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
 
 type Bra = { high: number | null; low: number | null; altiThreshold: number | null; isDifferent: boolean };
@@ -83,7 +89,7 @@ const defaultState = () => ({
   areaOk: true,
   showAreas: false,
 
-  features: [] as Feature<LineString>[],
+  features: [] as RouteLine[],
   featuresTitle: 'New route',
   featuresLength: 0,
 
@@ -94,7 +100,7 @@ const defaultState = () => ({
   // the bulletin whose detail the Bulletin tab shows
   selectedBulletin: null as SelectedBulletin | null,
 
-  winterRoutes: [] as Feature[],
+  winterRoutes: [] as WinterRoute[],
   showWinterRoute: false,
   winterRouteLegend: null as WinterRouteLegendItem[] | null,
 
@@ -118,10 +124,6 @@ const defaultState = () => ({
 
   mapZoom: 0,
   editMode: false,
-  // edit mode, while a simplification is being confirmed
-  tmpEditMode: false,
-
-  validSimplifyTolerance: false,
 });
 
 type State = ReturnType<typeof defaultState>;
@@ -212,7 +214,6 @@ export const useYetixStore = defineStore('yetix', () => {
   const showFfvl = computed(() => state.showFfvl);
   const mapZoom = computed(() => state.mapZoom);
   const editMode = computed(() => state.editMode);
-  const validSimplifyTolerance = computed(() => state.validSimplifyTolerance);
 
   // mutations
   function setTabs(tabs: YetiTab[]) {
@@ -264,15 +265,15 @@ export const useYetixStore = defineStore('yetix', () => {
   function setShowAreas(showAreas: boolean) {
     state.showAreas = showAreas;
   }
-  function setFeatures(features: Feature<LineString>[]) {
-    // OpenLayers features, kept out of reactivity (as the map layers): the array is replaced, never changed in place
-    state.features = markRaw(features);
-    // store features in localstorage, rounded to 1 meter
-    const coords = features.map((feature) =>
-      feature
-        .getGeometry()!
-        .getCoordinates()
-        .map((coord) => [Math.round(coord[0]), Math.round(coord[1]), Math.round(coord[2])])
+  function setFeatures(features: RouteLine[]) {
+    // the lines of the route, in degrees: the array is replaced, never changed in place
+    state.features = features;
+    // stored as they always were, in web mercator metres rounded to 1 meter
+    const coords = features.map((line) =>
+      line.map((position) => {
+        const [x, y] = fromLonLat(position);
+        return [Math.round(x), Math.round(y), Math.round(position[2] ?? 0)];
+      })
     );
     preferences.set('yeti-map-features', coords);
   }
@@ -294,10 +295,8 @@ export const useYetixStore = defineStore('yetix', () => {
     state.showAvalancheBulletins = showAvalancheBulletins;
     setOverlaysToLocalStorage({ avalanche: showAvalancheBulletins });
   }
-  function setWinterRoutes(routes: Feature[]) {
-    // not proxied: a feature set through a proxy would stay indexed by its proxy in the layer source, which then
-    // would not take the route again once unselected
-    state.winterRoutes = markRaw(routes);
+  function setWinterRoutes(routes: WinterRoute[]) {
+    state.winterRoutes = routes;
   }
   function setShowWinterRoute(showWinterRoute: boolean) {
     state.showWinterRoute = showWinterRoute;
@@ -313,30 +312,30 @@ export const useYetixStore = defineStore('yetix', () => {
   function setNivoses(nivoses: FeatureProperties[]) {
     state.nivoses = nivoses;
   }
-  function setShowNivoses(showNivoses: boolean) {
+  function setShowNivoses(showNivoses: boolean, persist = true) {
     state.showNivoses = showNivoses;
-    setOverlaysToLocalStorage({ nivoses: showNivoses });
+    if (persist) setOverlaysToLocalStorage({ nivoses: showNivoses });
   }
   function setRomma(romma: FeatureProperties[]) {
     state.romma = romma;
   }
-  function setShowRomma(showRomma: boolean) {
+  function setShowRomma(showRomma: boolean, persist = true) {
     state.showRomma = showRomma;
-    setOverlaysToLocalStorage({ romma: showRomma });
+    if (persist) setOverlaysToLocalStorage({ romma: showRomma });
   }
   function setFlowcapt(flowcapt: FeatureProperties[]) {
     state.flowcapt = flowcapt;
   }
-  function setShowFlowcapt(showFlowcapt: boolean) {
+  function setShowFlowcapt(showFlowcapt: boolean, persist = true) {
     state.showFlowcapt = showFlowcapt;
-    setOverlaysToLocalStorage({ flowcapt: showFlowcapt });
+    if (persist) setOverlaysToLocalStorage({ flowcapt: showFlowcapt });
   }
   function setDataAvalanche(dataAvalanche: FeatureProperties[]) {
     state.dataAvalanche = dataAvalanche;
   }
-  function setShowDataAvalanche(showDataAvalanche: boolean) {
+  function setShowDataAvalanche(showDataAvalanche: boolean, persist = true) {
     state.showDataAvalanche = showDataAvalanche;
-    setOverlaysToLocalStorage({ dataAvalanche: showDataAvalanche });
+    if (persist) setOverlaysToLocalStorage({ dataAvalanche: showDataAvalanche });
   }
   function setDataAvalancheAll(dataAvalancheAll: boolean) {
     state.dataAvalancheAll = dataAvalancheAll;
@@ -344,30 +343,15 @@ export const useYetixStore = defineStore('yetix', () => {
   function setFfvl(ffvl: FeatureProperties[]) {
     state.ffvl = ffvl;
   }
-  function setShowFfvl(showFfvl: boolean) {
+  function setShowFfvl(showFfvl: boolean, persist = true) {
     state.showFfvl = showFfvl;
-    setOverlaysToLocalStorage({ ffvl: showFfvl });
+    if (persist) setOverlaysToLocalStorage({ ffvl: showFfvl });
   }
   function setMapZoom(mapZoom: number) {
     state.mapZoom = mapZoom;
   }
   function setEditMode(editMode: boolean) {
     state.editMode = editMode;
-  }
-  function setValidSimplifyTolerance(validSimplifyTolerance: boolean) {
-    state.validSimplifyTolerance = validSimplifyTolerance;
-    // when validSimplifyTolerance is OK
-    // check state for editMode:
-    // if it's on, store it (tmp), and retrieve state later
-    if (validSimplifyTolerance) {
-      if (state.editMode) {
-        state.tmpEditMode = true;
-        setEditMode(false);
-      }
-    } else if (state.tmpEditMode) {
-      setEditMode(true);
-      state.tmpEditMode = false;
-    }
   }
   function setDefault() {
     // revert all state properties to default: a fresh copy, as the arrays are changed in place (it shared the
@@ -387,15 +371,19 @@ export const useYetixStore = defineStore('yetix', () => {
     setShowAvalancheBulletins(mapOverlays.avalanche!);
     setShowWinterRoute(mapOverlays.winterRoute!);
     setShowProtectedAreas(mapOverlays.protectedAreas!);
-    setShowDataAvalanche(mapOverlays.dataAvalanche!);
-    setShowNivoses(mapOverlays.nivoses!);
-    setShowRomma(mapOverlays.romma!);
-    setShowFlowcapt(mapOverlays.flowcapt!);
-    setShowFfvl(mapOverlays.ffvl!);
+    setShowDataAvalanche(mapOverlays.dataAvalanche!, false);
+    setShowNivoses(mapOverlays.nivoses!, false);
+    setShowRomma(mapOverlays.romma!, false);
+    setShowFlowcapt(mapOverlays.flowcapt!, false);
+    setShowFfvl(mapOverlays.ffvl!, false);
     // features (routeLayer)
     // first, get saved features
-    const savedFeatures = (preferences.get('yeti-map-features', []) as number[][][]).map(
-      (feature) => new ol.Feature(new ol.geom.LineString(feature))
+    const savedFeatures = (preferences.get('yeti-map-features', []) as number[][][]).map((line) =>
+      line.map((position) => {
+        // toLonLat keeps the elevation: only x and y, then the elevation once
+        const [lon, lat] = toLonLat(position);
+        return [lon, lat, position[2] ?? 0];
+      })
     );
     // if data, set features/featuresTitle
     if (savedFeatures.length) {
@@ -484,7 +472,6 @@ export const useYetixStore = defineStore('yetix', () => {
     showFfvl,
     mapZoom,
     editMode,
-    validSimplifyTolerance,
     setTabs,
     setActiveTab,
     setBra,
@@ -523,7 +510,6 @@ export const useYetixStore = defineStore('yetix', () => {
     setShowFfvl,
     setMapZoom,
     setEditMode,
-    setValidSimplifyTolerance,
     setDefault,
     fetchAreas,
     fetchNivoses,

@@ -102,21 +102,65 @@ describe('ItinevertFilterView', () => {
 });
 
 describe('BiodivInformation', () => {
-  const periodOf = (period: boolean[]) =>
+  const mountPeriod = (period: boolean[]) =>
     mount(BiodivInformation, {
       props: { data: { name: 'Zone', description: 'a<br>b &amp; c', period } },
       global,
-    }).text();
+    });
+  const periodOf = (period: boolean[]) => mountPeriod(period).find('.biodiv-months').attributes('aria-label');
   const months = (...indexes: number[]) => MONTHS.map((_, index) => indexes.includes(index));
 
-  it('shows the period, across the new year too', () => {
-    expect(periodOf(months(...MONTHS.map((_, index) => index)))).toContain('whole year');
-    expect(periodOf(months(11, 0, 1))).toContain('dec to feb');
-    expect(periodOf(months(0, 5))).toContain('jan, jun');
+  it('names the period, across the new year too', () => {
+    expect(periodOf(months(...MONTHS.map((_, index) => index)))).toBe('whole year');
+    expect(periodOf(months(11, 0, 1))).toBe('dec to feb');
+    expect(periodOf(months(0, 5))).toBe('jan, jun');
+  });
+
+  it('shows the twelve months, those of the period marked', () => {
+    const calendar = mountPeriod(months(11, 0, 1)).findAll('.biodiv-month');
+    expect(calendar.map((month) => month.text()).join('')).toBe('JFMAMJJASOND');
+    expect(calendar.map((month) => month.classes('is-sensitive'))).toEqual(
+      MONTHS.map((_, i) => [0, 1, 11].includes(i))
+    );
+    expect(calendar[0].attributes('title')).toBe('Jan: Sensitive period');
+    expect(calendar[2].attributes('title')).toBe('Mar: Non sensitive period');
   });
 
   it('decodes the description, a paragraph per line', () => {
-    expect(periodOf(months(0))).toContain('b & c');
+    expect(
+      mountPeriod(months(0))
+        .findAll('.area-description p')
+        .map((p) => p.text())
+    ).toEqual(['a', 'b & c']);
+  });
+
+  it('shows its contact, cleaned of what could run, and its links', () => {
+    const wrapper = mount(BiodivInformation, {
+      props: {
+        data: {
+          name: 'Zone',
+          period: months(0),
+          contact: 'Office<br /><br />04 00 00 00 00<img src=x onerror="alert(1)">',
+          infoUrl: 'https://biodiv-sports.fr/area/1',
+          kmlUrl: 'https://biodiv-sports.fr/area/1.kml',
+        },
+      },
+      global,
+    });
+    expect(wrapper.find('.area-contact').text()).toContain('04 00 00 00 00');
+    expect(wrapper.find('.area-contact').html()).not.toContain('onerror');
+    expect(wrapper.find('.area-contact br').exists()).toBe(true);
+    expect(wrapper.findAll('.area-links a').map((link) => link.attributes('href'))).toEqual([
+      'https://biodiv-sports.fr/area/1',
+      'https://biodiv-sports.fr/area/1.kml',
+    ]);
+    // none without one
+    expect(mountPeriod(months(0)).find('.area-contact').exists()).toBe(false);
+  });
+
+  it('is a card of the popup of the map, with its header', () => {
+    const wrapper = mountPeriod(months(0));
+    expect(wrapper.find('.icon-popup-header').text()).toBe('Sensitive area');
   });
 
   describe('flying', () => {
@@ -140,7 +184,7 @@ describe('BiodivInformation', () => {
         'Réserve des Bauges'
       );
       const unnamed = mountArea({ title: null, kind: 'hunting-reserve' });
-      expect(unnamed.find('.has-text-centered').text()).toBe('Sensitive area: Hunting reserve or research area');
+      expect(unnamed.find('.area-title').text()).toBe('Hunting reserve or research area');
     });
 
     it('tells an area concerns flying, with its minimum overflight height', () => {
@@ -215,7 +259,8 @@ describe('SwissProtectionAreaInformation', () => {
         global: { ...global, config: { globalProperties: { ...globalProperties, $language: { current } } as never } },
       }).text();
 
-    expect(textOf('de')).toContain('Fauna protection site:');
+    expect(textOf('de')).toContain('Fauna protection site');
+    expect(textOf('de')).not.toContain('Fauna protection site:');
     expect(textOf('de')).toContain('Weggebot');
     expect(textOf('en')).toContain('Obligation de rester sur les chemins');
   });

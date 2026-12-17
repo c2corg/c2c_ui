@@ -97,6 +97,7 @@
           :document-type="documentType"
           :highlighted-document="highlightedDocument ?? undefined"
           :open-in-new-tab="true"
+          overlay-scope="itinevert"
           @highlight-document="highlightedDocument = $event"
           class="documents-table"
         />

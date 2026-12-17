@@ -5,9 +5,7 @@ import { type DOMWrapper, type VueWrapper, mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 
 import InputCheckbox from '@/components/generics/inputs/InputCheckbox.vue';
-import InputSlider from '@/components/generics/inputs/InputSlider.vue';
 import InputYesNo from '@/components/generics/inputs/InputYesNo.vue';
-import YetiSlider from '@/components/yeti/Slider.vue';
 import { nextUid } from '@/js/uid';
 
 const mocks = { $gettext: (key: string) => key, $filters: { uppercaseFirstLetter: (text: string) => text } };
@@ -65,17 +63,5 @@ describe('uid', () => {
     expect(
       labels.map((label) => (labelledInput(wrapper, label).element as HTMLInputElement & { _value: unknown })._value)
     ).toEqual([true, false, null]);
-  });
-
-  it('names the Yeti slider handle after its label', () => {
-    const wrapper = mount(YetiSlider, {
-      props: { modelValue: 0.5, min: 0, max: 1, interval: 0.1 },
-      slots: { default: 'Opacity' },
-      global: { stubs: { InputSlider } },
-      attachTo: document.body,
-    });
-
-    const handle = wrapper.find('[role=slider]');
-    expect(document.getElementById(handle.attributes('aria-labelledby')!)!.textContent!.trim()).toBe('Opacity');
   });
 });

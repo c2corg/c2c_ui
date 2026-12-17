@@ -38,12 +38,12 @@ ul{margin:.4rem 0;padding-left:1.2rem}
 <body>
 <main>
 <h1>The maps of c2c_ui</h1>
-<p class="mut">How the maps of the UI are built: who does what, the dependencies, every caller of the map, editing, and the Yeti portal (still on OpenLayers, phase 5 of <a href="https://github.com/c2corg/c2c_ui/issues/5044">#5044</a>). Line counts as of December 2026.</p>
+<p class="mut">How the maps of the UI are built: who does what, the dependencies, every caller of the map, editing, and the Yeti portal (on the shared map, phase 5 of <a href="https://github.com/c2corg/c2c_ui/issues/5044">#5044</a>). Line counts as of December 2026.</p>
 
 <div class="tldr">
 <b>Short answer:</b>
 <ul>
-<li>Every map in the app except the Yeti portal (still OpenLayers) is <code>C2cMap.vue</code>. Nine callers use it through the async global <code>&lt;map-view&gt;</code>; <code>MapInputRow</code> imports it directly so the edition views have it at load.</li>
+<li>Every map in the app, the Yeti portal included, is <code>C2cMap.vue</code>; OpenLayers is no longer a dependency. Nine callers use it through the async global <code>&lt;map-view&gt;</code>; <code>MapInputRow</code> imports it directly so the edition views have it at load.</li>
 <li>Callers only pass props and listen to events. Copy-pasted code is low: <b>1.6% of lines</b> across the callers, and none of it is map code.</li>
 </ul>
 </div>
@@ -123,10 +123,10 @@ ul{margin:.4rem 0;padding-left:1.2rem}
 
 <h2 id="deps">Dependencies</h2>
 <figure>
-<svg viewBox="0 0 1130 660" role="img" aria-label="Dependency graph of the map code. Pages reach C2cMap through the async MapView loader, except MapInputRow which imports it statically. Yeti is separate and shares only the layer catalogue and OpenLayers libraries.">
+<svg viewBox="0 0 1130 660" role="img" aria-label="Dependency graph of the map code. Pages reach C2cMap through the async MapView loader, except MapInputRow which imports it statically. Yeti mounts the same map as its own async chunk.">
 <defs><marker id="d1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
 <marker id="d2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1a6b4a"/></marker>
-<marker id="d3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c26a14"/></marker></defs>
+</defs>
 <g font-family="system-ui,sans-serif" font-size="11" fill="currentColor">
 <rect x="40" y="30" width="220" height="300" rx="9" fill="currentColor" fill-opacity=".03" stroke="currentColor" stroke-opacity=".45"/>
 <text x="50" y="48" font-size="12" font-weight="700">Pages</text>
@@ -138,8 +138,8 @@ ul{margin:.4rem 0;padding-left:1.2rem}
 <text x="560" y="458" font-size="12" font-weight="700">Lazy chunks (loaded on demand)</text>
 <rect x="850" y="30" width="260" height="214" rx="9" fill="currentColor" fill-opacity=".03" stroke="currentColor" stroke-opacity=".45"/>
 <text x="860" y="48" font-size="12" font-weight="700">Shared engines</text>
-<rect x="850" y="320" width="260" height="200" rx="9" fill="currentColor" fill-opacity=".03" stroke="#c26a14" stroke-dasharray="6 4"/>
-<text x="860" y="338" font-size="12" font-weight="700" fill="#c26a14">Yeti: OpenLayers, phase 5</text>
+<rect x="850" y="320" width="260" height="200" rx="9" fill="currentColor" fill-opacity=".03" stroke="currentColor" stroke-opacity=".45"/>
+<text x="860" y="338" font-size="12" font-weight="700">Yeti (portal on the shared map)</text>
 <rect x="40" y="440" width="470" height="200" rx="9" fill="currentColor" fill-opacity=".03" stroke="currentColor" stroke-opacity=".45"/>
 <text x="50" y="458" font-size="12" font-weight="700">GPS files</text>
 <rect x="50" y="58" width="200" height="44" rx="4" stroke="#1a6b4a" stroke-width="1.6" fill="#1a6b4a" fill-opacity=".1"/>
@@ -200,22 +200,18 @@ ul{margin:.4rem 0;padding-left:1.2rem}
 <text x="868" y="183.0" font-weight="700">js/geo/geometry.ts</text>
 <rect x="860" y="200" width="240" height="30" rx="4" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".4"/>
 <text x="868" y="219.0" font-weight="700">map-layers.ts (layer catalogue)</text>
-<rect x="860" y="346" width="240" height="30" rx="4" stroke="#c26a14" stroke-width="1.6" fill="#c26a14" fill-opacity=".1"/>
-<text x="868" y="365.0" font-weight="700" fill="#c26a14">map-layers-ol.ts</text>
-<rect x="860" y="388" width="240" height="30" rx="4" stroke="#c26a14" stroke-width="1.6" fill="#c26a14" fill-opacity=".1"/>
-<text x="868" y="407.0" font-weight="700" fill="#c26a14">js/libs/ol.ts</text>
-<rect x="860" y="440" width="240" height="46" rx="4" stroke="#c26a14" stroke-width="1.6" fill="#c26a14" fill-opacity=".1"/>
-<text x="868" y="460.0" font-weight="700" fill="#c26a14">YetiView + components/yeti/*</text>
-<text x="868" y="474.0" fill-opacity=".8" fill="#c26a14">about 10,000 lines</text>
+<rect x="860" y="440" width="240" height="46" rx="4" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".4"/>
+<text x="868" y="460.0" font-weight="700">YetiView + components/yeti/*</text>
+<text x="868" y="474.0" fill-opacity=".8">on C2cMap (async chunk)</text>
 <rect x="50" y="468" width="210" height="46" rx="4" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".4"/>
 <text x="58" y="495.0" font-weight="700">gps-file-input.ts</text>
 <rect x="50" y="540" width="210" height="46" rx="4" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".4"/>
 <text x="58" y="567.0" font-weight="700">gps-file.ts</text>
 <rect x="50" y="590" width="210" height="40" rx="4" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".4"/>
 <text x="58" y="614.0" font-weight="700">file-drop.ts</text>
-<rect x="290" y="468" width="210" height="46" rx="4" stroke="#c26a14" stroke-width="1.6" fill="#c26a14" fill-opacity=".1"/>
-<text x="298" y="488.0" font-weight="700" fill="#c26a14">gps-file-read.ts</text>
-<text x="298" y="502.0" fill-opacity=".8" fill="#c26a14">GPX/KML/TCX/FIT, OpenLayers</text>
+<rect x="290" y="468" width="210" height="46" rx="4" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".4"/>
+<text x="298" y="488.0" font-weight="700">gps-file-read.ts</text>
+<text x="298" y="502.0" fill-opacity=".8">GPX/KML/TCX/FIT (js/geo/formats)</text>
 <rect x="290" y="528" width="210" height="46" rx="4" fill="currentColor" fill-opacity=".07" stroke="currentColor" stroke-opacity=".4"/>
 <text x="298" y="548.0" font-weight="700">stores/gps-files</text>
 <text x="298" y="562.0" fill-opacity=".8">IndexedDB</text>
@@ -236,8 +232,6 @@ ul{margin:.4rem 0;padding-left:1.2rem}
 <path d="M680,410 V440" fill="none" stroke="currentColor" stroke-opacity=".65" stroke-dasharray="5 3" marker-end="url(#d1)"/>
 <path d="M980,346 V232" fill="none" stroke="currentColor" stroke-opacity=".65" marker-end="url(#d1)"/>
 <text x="988" y="300" text-anchor="start" fill-opacity=".8">layer catalogue</text>
-<path d="M1100,463 H1106 V361 H1100" fill="none" stroke="#c26a14" stroke-width="1.8" marker-end="url(#d3)"/>
-<path d="M980,440 V418" fill="none" stroke="#c26a14" stroke-width="1.8" marker-end="url(#d3)"/>
 <path d="M150,318 V440" fill="none" stroke="currentColor" stroke-opacity=".65" marker-end="url(#d1)"/>
 <text x="158" y="380" text-anchor="start" fill-opacity=".8">MapTracksPanel → gps-file-input,</text>
 <text x="158" y="394" text-anchor="start" fill-opacity=".8">store; WaypointsMapView → file-drop,</text>
@@ -252,11 +246,9 @@ ul{margin:.4rem 0;padding-left:1.2rem}
 <text x="908" y="574" text-anchor="start" fill-opacity=".8">dynamic import()</text>
 <line x1="860" y1="592" x2="900" y2="592" stroke="#1a6b4a" stroke-width="1.8" marker-end="url(#d2)"/>
 <text x="908" y="596" text-anchor="start" fill-opacity=".8">static import of C2cMap (no async alias)</text>
-<line x1="860" y1="614" x2="900" y2="614" stroke="#c26a14" stroke-width="1.8" marker-end="url(#d3)"/>
-<text x="908" y="618" text-anchor="start" fill-opacity=".8">OpenLayers code</text>
 </g>
 </svg>
-<figcaption>Simplified, left to right: pages, loaders, the <code>C2cMap.vue</code> chunk, the shared engines. Solid lines are static imports; dashed lines are dynamic <code>import()</code>. Nine callers reach <code>C2cMap</code> through the async <code>MapView</code> (the five page boxes into <code>generic-components.ts</code>); <code>MapInputRow</code> (green) imports it directly. The only links from Yeti to the rest of the app are the layer catalogue (<code>map-layers.ts</code>, through <code>map-layers-ol.ts</code>) and OpenLayers. OpenLayers remains in Yeti and in <code>gps-file-read.ts</code> (phase 6). The line on the left and the one below the pages go to the GPS files group: <code>MapInputRow</code> uses <code>gps-file-input</code>, <code>file-drop</code> and <code>document-geometry</code>; <code>MapTracksPanel</code> and <code>WaypointsMapView</code> as labelled. Members of some groups are collapsed into one box.</figcaption>
+<figcaption>Simplified, left to right: pages, loaders, the <code>C2cMap.vue</code> chunk, the shared engines. Solid lines are static imports; dashed lines are dynamic <code>import()</code>. Nine callers reach <code>C2cMap</code> through the async <code>MapView</code> (the five page boxes into <code>generic-components.ts</code>); <code>MapInputRow</code> (green) imports it directly. Yeti mounts <code>C2cMap</code> in its own chunk (<code>YetiMap.vue</code>), with the layer catalogue (<code>map-layers.ts</code>); no code of OpenLayers is left, the GPX, KML, TCX and FIT files are read by the modules of <code>js/geo/formats</code>. The line on the left and the one below the pages go to the GPS files group: <code>MapInputRow</code> uses <code>gps-file-input</code>, <code>file-drop</code> and <code>document-geometry</code>; <code>MapTracksPanel</code> and <code>WaypointsMapView</code> as labelled. Members of some groups are collapsed into one box.</figcaption>
 </figure>
 
 <h2 id="callers">All callers and what they pass</h2>
@@ -353,10 +345,10 @@ ul{margin:.4rem 0;padding-left:1.2rem}
 <tr><td>Layout</td><td>400px box in a form</td><td>fills the window, <code>MapTracksPanel</code> beside it (below on phones)</td></tr>
 </table></div>
 
-<h2 id="yeti">Yeti today</h2>
-<p>The Yeti portal is about 11,000 lines in <code>src/components/yeti</code>, plus <code>YetiView.vue</code> (622 lines). It uses OpenLayers through <code>js/libs/ol.ts</code> and has about 1,300 lines of unit specs. Each feature below, with what the shared map already has and where Yeti should end up:</p>
+<h2 id="yeti">Yeti</h2>
+<p>The Yeti portal mounts the shared map (<code>YetiMap.vue</code>, which fills the layers, popups and route editor of <code>C2cMap</code> through its extension points) and keeps its own panels in <code>src/components/yeti</code>. Each feature of the former OpenLayers portal, with the shared counterpart and where it ended up:</p>
 <div class="tbl"><table>
-<tr><th>Yeti feature</th><th>Shared counterpart</th><th>Target</th></tr>
+<tr><th>Yeti feature (as it was on OpenLayers)</th><th>Shared counterpart</th><th>Now</th></tr>
 <tr><td>Map shell: <code>YetiMap.vue</code> (337): <code>ol.Map</code>, zoom, scale line, full screen, Photon search, geolocation</td><td><code>C2cMap</code> has all of these on MapLibre</td><td>Yeti mounts the shared map</td></tr>
 <tr><td>Base layers and slopes: the shared catalogue through <code>map-layers-ol.ts</code>; slopes multiplied at 0.9</td><td>same catalogue (<code>map-layers.ts</code>)</td><td>identical, plus 3D, which Yeti lacks today</td></tr>
 <tr><td>Layer panel: <code>SubPanelLayers</code> (223) in a tab, and its own <code>LayerButton</code> (224; no opacity slider, a disabled state with a toast)</td><td><code>C2cMap</code> layer panel and the shared <code>LayerButton</code> (opacity, outside, configure)</td><td>the shared panel shown in Yeti's tab; Yeti's section first</td></tr>
@@ -365,12 +357,12 @@ ul{margin:.4rem 0;padding-left:1.2rem}
 <tr><td>Protected areas: swisstopo WMTS and a biodiv WMS with GetFeatureInfo</td><td><code>C2cMap</code>: BiodivSports and Swiss zones, with popups</td><td>converge on the shared ones</td></tr>
 <tr><td>Overlays: avalanche bulletins (859), winter hiking routes WMS, meteo, Data-Avalanche, FFVL, FlowCapt, Nivose, ROMMA; picked by pixel (<code>getData</code>) and WMS GetFeatureInfo</td><td>none</td><td>Yeti feature modules: GeoJSON/raster sources plus a click handler; picking by lon/lat GetFeatureInfo</td></tr>
 <tr><td>Route drawing: <code>RouteLayer</code> (787): Draw, Modify, Snap, split, live distance/bearing label</td><td><code>track-editor.ts</code></td><td>the shared editor, which gains the label</td></tr>
-<tr><td>GPX import (<code>ol.format.GPX</code>), GPX and KML export</td><td><code>readGpsInput</code>; <code>writeGpx</code> / <code>writeKml</code> (<code>js/geo/formats</code>, used by MapBox)</td><td>shared</td></tr>
+<tr><td>GPX import (<code>ol.format.GPX</code>), GPX and KML export</td><td><code>readGpsInput</code>; <code>writeGpx</code> / <code>writeKml</code> (<code>js/geo/formats/gpx</code>, <code>kml</code>: a reader and a writer for each format, used by MapBox)</td><td>shared</td></tr>
 <tr><td>Elevation profile: own d3 chart (665), elevations from the WPS</td><td>shared <code>ElevationProfile.vue</code> (the track's own elevations)</td><td>decided: the common behaviour. The shared chart with the track's own elevations, and one action to fill or correct them from the Mapterhorn terrain model through the shared helpers (<code>fixGeometryElevations</code>, <code>sampleTerrain</code>), as the edition form does. Yeti's WPS elevation call goes</td></tr>
 <tr><td>Legend: <code>YetiMapLegend</code> (97)</td><td>slopes legend inside <code>C2cMap</code></td><td>one generic legend (<code>MapLegend</code> in PR 5522)</td></tr>
 <tr><td>Settings: localStorage <code>yeti-map-*</code> keys; <code>?bulletin=</code> in the URL</td><td><code>map-url-state.ts</code> (URL and storage)</td><td>keep Yeti's keys through a settings-key option</td></tr>
 </table></div>
-<p class="mut">OpenLayers pieces without a direct MapLibre equivalent: <code>className_</code> blend hacks, <code>prerender</code> composite operations, raster pixel picking (<code>getData</code>), the <code>ImageStatic</code> overlay. Blend modes exist in MapLibre 6.18 (#5042).</p>
+<p class="mut">The pieces of OpenLayers without a direct MapLibre equivalent (<code>className_</code> blend hacks, <code>prerender</code> composite operations, raster pixel picking, the <code>ImageStatic</code> overlay) became MapLibre blend modes (#5042), image sources and the pixel reads of the overlay modules in <code>src/components/yeti/maplibre</code>.</p>
 
 <h2 id="wrapper">What MapInputRow adds around the map</h2>
 <ul>

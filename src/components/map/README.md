@@ -1,6 +1,6 @@
 THE map component (`C2cMap.vue`), on [MapLibre GL JS](https://maplibre.org/): the maps of the pages and the edition of the
 geometries (`track-editor.ts`, from the track editor of [eslopemap](https://github.com/eslopemap/eslopemap.github.io)).
-The Yeti portal is still on OpenLayers: `map-layers-ol.ts` and `src/js/libs/ol.ts` are only for it.
+The Yeti portal is on it too (`YetiMap.vue`): OpenLayers is no longer used.
 
 - `LazyMapView` (`lazy-map-view.ts`, an async component, `<lazy-map-view>`) where the map is one part of a page: a
   static import makes the chunk of the page wait for `C2cMap.vue` and MapLibre (about half of the startup JS, #4876)
@@ -16,6 +16,19 @@ The Yeti portal is still on OpenLayers: `map-layers-ol.ts` and `src/js/libs/ol.t
 - Loaded when used: the flyover (`MapFlyover.vue`, `map-3d-flyover.ts`), the panorama (`MapPanorama.vue`,
   `panorama*.ts`), the camera view (`CameraView.vue`), deck.gl for the paragliding flights (`map-3d-flight-layers.ts`).
 - The GPS files: read by `src/js/geo/gps-file-input.ts` (inputs, drops, tracker activities), `gps-file.ts` (GeoJSON,
-  the tracks) and `gps-file-read.ts` (GPX, KML, TCX, FIT with OpenLayers, loaded when such a file comes); kept on the
-  device by `src/stores/gps-files.ts` for the map of /map (`MapTracksPanel.vue`).
+  the tracks) and `gps-file-read.ts` with the formats of `src/js/geo/formats/` (`gpx.ts`, `kml.ts`, `tcx.ts`, `fit.ts`:
+  the reader of each, and the writer of GPX and KML; loaded when such a file comes); kept on the device by
+  `src/stores/gps-files.ts` for the map of /map (`MapTracksPanel.vue`).
+- For the page that owns the map (`map-extension.ts`; nothing in `C2cMap` is named after an owner): the `loaded` event
+  gives the map, the anchors of the layer stack (`overlays`, `lines`, `points`, `top`: `map.addLayer(layer,
+anchors.lines)`) and the popup of the map (`overlay-popup.ts`: one card at a time, which moves the map to show it whole).
+  The style is made once and changed in place, so the layers added then stay. `addPointerHandler` adds a handler to the
+  ordered chain of the clicks and hovers (the first that returns `true` has the event: editor 0, 3D view 10, documents
+  100; the 3D view lets its clicks go on). The `layer-sections` slot adds sections to the layer panel and
+  `layerSections` orders them (`owner`, `basemaps`, `slopes`, `overlays`, `terrain`), `layerPanelTarget` shows the panel
+  in the page, `settingsKey` keeps the settings under the owner's names. Yeti uses them (`YetiMap.vue`).
+- What a map keeps on the device: only a map with `rememberSettings` reads and writes its layers and its grey map (under
+  `settingsKey`); /map and the lists have the URL only. The "Waypoints" overlay is kept per `overlayScope`
+  (`waypoints-overlay.ts`): the type of document on a document page, `map`, `list-<type>`, and one scope for each other
+  map (`yeti`, `editor`, `partner-outings`, `itinevert`, `trip-planner`, `nearby-stops`, `outing-statistics`).
 - Specs: `maplibre-mock.ts` stands for MapLibre (no WebGL in jsdom), `test-utils.ts` mounts the map.

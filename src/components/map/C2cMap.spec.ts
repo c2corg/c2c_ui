@@ -9,6 +9,7 @@ import { type FakeMap, resetMocks, state } from './maplibre-mock';
 import { mountMap as mount } from './test-utils';
 import { storeWaypointsOverlay } from './waypoints-overlay';
 
+import { useYetixStore } from '@/components/yeti/yetix';
 import { ApiData } from '@/js/apis/BaseApi';
 import biodivSportsService from '@/js/apis/biodivsports-service';
 import c2c from '@/js/apis/c2c';
@@ -538,6 +539,27 @@ describe('C2cMap', () => {
     wrapper.unmount();
   });
 
+  it('keeps the grey map only for the maps that remember their settings, not for /map', async () => {
+    window.localStorage.setItem('DocumentMap.preferences', JSON.stringify({ greyMap: false }));
+    // a map of a document page reads and writes it
+    const document = await mountMap({ rememberSettings: true });
+    const [, documentSlopes] = document.wrapper.findAll('.ol-control-layer-switcher .layer-group');
+    await documentSlopes.findAll(':scope > *')[0].trigger('click');
+    expect(document.map.layout['grey-map'].visibility).toBe('none');
+    document.wrapper.unmount();
+
+    // /map is on by default, whatever a document page chose, and chooses for itself only
+    const page = await mountMap({ syncUrl: true });
+    const [, pageSlopes] = page.wrapper.findAll('.ol-control-layer-switcher .layer-group');
+    await pageSlopes.findAll(':scope > *')[0].trigger('click');
+    expect(page.map.layout['grey-map'].visibility).toBe('visible');
+    await page.wrapper.find('.grey-map-toggle input').setValue(false);
+    await page.wrapper.find('.grey-map-toggle input').setValue(true);
+    expect(JSON.parse(window.localStorage.getItem('DocumentMap.preferences')!).greyMap).toBe(false);
+    page.wrapper.unmount();
+    window.localStorage.removeItem('DocumentMap.preferences');
+  });
+
   it('without a network, keeps the base layer at best effort, says so, and offers only what works', async () => {
     const { wrapper, map } = await mountMap({ show3d: true, showRecenterOn: true });
     const [baseLayers, slopesLayers] = wrapper.findAll('.ol-control-layer-switcher .layer-group');
@@ -841,7 +863,8 @@ describe('C2cMap', () => {
       .mockResolvedValueOnce({ data: { buckets: [{ x: 750000, y: 5760000, count: 3 }] } } as never)
       .mockRejectedValueOnce({ response: { status: 503 } });
     const { wrapper, map } = await mountMap();
-    const outings = () => wrapper.findAll('.layer-button').filter((button) => button.text() === 'Outings');
+    const outings = () =>
+      wrapper.findAll('.layer-button, .overlay-chip').filter((button) => button.text() === 'Outings');
 
     await outings()[0].trigger('click');
     await flushPromises();
@@ -880,7 +903,7 @@ describe('C2cMap', () => {
       const mounted = await mountMap(props, path);
       mounted.map.zoom = 15;
       await mounted.wrapper
-        .findAll('.layer-button')
+        .findAll('.layer-button, .overlay-chip')
         .find((button) => button.text() === 'Outings')!
         .trigger('click');
       await flushPromises();
@@ -995,7 +1018,7 @@ describe('C2cMap', () => {
       await baseLayers.findAll(':scope > *')[1].trigger('click');
       await slopesLayers.findAll(':scope > *')[1].trigger('click');
       await wrapper
-        .findAll('.layer-button')
+        .findAll('.layer-button, .overlay-chip')
         .find((button) => button.text() === 'Outings')!
         .trigger('click');
       await flushPromises();
@@ -1711,6 +1734,52 @@ describe('C2cMap', () => {
     });
   });
 
+  describe('the overlays of points and the view in the URL', () => {
+    const queryOf = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) =>
+      (wrapper.vm as unknown as { $route: { query: Record<string, unknown> } }).$route.query;
+
+    it('follows the point overlays in the URL but only stores toggles made by the user', async () => {
+      const key = 'Yeti.preferences';
+      window.localStorage.removeItem(key);
+      const { wrapper } = await mountMap({ syncUrl: true }, '/routes?overlays=nivoses,ffvl');
+      const yetix = useYetixStore();
+      expect([yetix.showNivoses, yetix.showFfvl, yetix.showRomma]).toEqual([true, true, false]);
+      const router = (wrapper.vm as unknown as { $router: Router }).$router;
+      await router.push('/routes?overlays=romma');
+      await flushPromises();
+      expect([yetix.showNivoses, yetix.showFfvl, yetix.showRomma]).toEqual([false, false, true]);
+      expect(window.localStorage.getItem(key)).toBeNull();
+      await wrapper
+        .findAll('.overlay-chip')
+        .find((chip) => chip.find('.overlay-chip-title').text() === 'FlowCapt sensors')!
+        .trigger('click');
+      await flushPromises();
+      expect(queryOf(wrapper).overlays).toBe('romma,flowcapt');
+      const saved = window.localStorage.getItem(key);
+      expect(JSON.parse(saved!)['yeti-map-layers-overlays']).toEqual({ flowcapt: true });
+      await router.push('/map?overlays=outing');
+      await flushPromises();
+      expect(yetix.showFlowcapt).toBe(false);
+      expect(window.localStorage.getItem(key)).toBe(saved);
+      wrapper.unmount();
+      window.localStorage.removeItem(key);
+    });
+
+    it('writes the view only for a page that asks, replacing its URL as the map moves', async () => {
+      const { wrapper, map } = await mountMap({ syncView: true }, '/yeti');
+      map.fire('moveend');
+      await flushPromises();
+      expect(String(queryOf(wrapper).bbox).split(',')).toHaveLength(4);
+      wrapper.unmount();
+
+      const other = await mountMap({}, '/yeti');
+      other.map.fire('moveend');
+      await flushPromises();
+      expect(queryOf(other.wrapper).bbox).toBeUndefined();
+      other.wrapper.unmount();
+    });
+  });
+
   describe('settings in the URL of a list (syncUrl)', () => {
     const queryOf = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) =>
       (wrapper.vm as unknown as { $route: { query: unknown } }).$route.query;
@@ -1743,7 +1812,7 @@ describe('C2cMap', () => {
       await baseLayers.findAll(':scope > *')[1].trigger('click');
       await slopesLayers.findAll(':scope > *')[1].trigger('click');
       await wrapper
-        .findAll('.layer-button')
+        .findAll('.layer-button, .overlay-chip')
         .find((button) => button.text() === 'Routes')!
         .trigger('click');
       await flushPromises();
@@ -1783,7 +1852,7 @@ describe('C2cMap', () => {
       expect(map.layout['heatmap-route'].visibility).toBe('visible');
 
       await wrapper
-        .findAll('.layer-button')
+        .findAll('.layer-button, .overlay-chip')
         .find((button) => button.text() === 'Outings')!
         .trigger('click');
       await flushPromises();
@@ -1803,7 +1872,7 @@ describe('C2cMap', () => {
       (wrapper.vm as unknown as { $route: { query: unknown } }).$route.query;
     const stored = () => JSON.parse(window.localStorage.getItem('DocumentMap.preferences') ?? '{}');
     const button = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) =>
-      wrapper.findAll('.layer-button').find((element) => element.text() === 'Waypoints');
+      wrapper.findAll('.layer-button, .overlay-chip').find((element) => element.text() === 'Waypoints');
     const answer = (documents: object[], total = documents.length) =>
       vi.spyOn(c2c.waypoint as DocumentService, 'getAll').mockResolvedValue({ data: { documents, total } } as never);
     const nearbyKeys = (map: FakeMap) => drawnKeys(map).filter((key) => key.startsWith('nearby:'));
@@ -1966,11 +2035,52 @@ describe('C2cMap', () => {
     });
   });
 
+  describe('the overlays of points, offered by every map', () => {
+    const chips = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) =>
+      wrapper.findAll('.overlay-chip-title').map((title) => title.text());
+
+    it('lists Data-Avalanche, the beacons and stations among the overlays, off until the user shows them', async () => {
+      const { wrapper } = await mountMap({ documents: [] });
+      expect(chips(wrapper)).toEqual(
+        expect.arrayContaining([
+          'Data-Avalanche',
+          'Nivose beacons',
+          'ROMMA stations',
+          'FlowCapt sensors',
+          'FF Vol Libre',
+        ])
+      );
+      const yetix = useYetixStore();
+      expect(yetix.showNivoses).toBe(false);
+      await wrapper
+        .findAll('.overlay-chip')
+        .find((chip) => chip.find('.overlay-chip-title').text() === 'Nivose beacons')!
+        .trigger('click');
+      expect(yetix.showNivoses).toBe(true);
+      // only Data-Avalanche has settings: the whole history
+      expect(wrapper.findAll('.overlay-chip-config')).toHaveLength(0);
+      const avalanche = wrapper
+        .findAll('.overlay-chip')
+        .find((chip) => chip.find('.overlay-chip-title').text() === 'Data-Avalanche')!;
+      await avalanche.trigger('click');
+      expect(avalanche.find('.overlay-chip-config').exists()).toBe(true);
+      await avalanche.find('.overlay-chip-config').trigger('click');
+      expect(avalanche.text()).toContain('View all avalanche history');
+      expect(
+        wrapper
+          .findAll('.overlay-chip')
+          .find((chip) => chip.find('.overlay-chip-title').text() === 'Nivose beacons')!
+          .classes()
+      ).toContain('selected');
+      wrapper.unmount();
+    });
+  });
+
   describe('the "Waypoints" button of /map', () => {
     const queryOf = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) =>
       (wrapper.vm as unknown as { $route: { query: unknown } }).$route.query;
     const button = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) =>
-      wrapper.findAll('.layer-button').find((element) => element.text() === 'Waypoints');
+      wrapper.findAll('.layer-button, .overlay-chip').find((element) => element.text() === 'Waypoints');
 
     beforeEach(() => window.localStorage.removeItem('DocumentMap.preferences'));
     afterEach(() => window.localStorage.removeItem('DocumentMap.preferences'));
@@ -2162,7 +2272,9 @@ describe('C2cMap', () => {
       expect(fetchData).not.toHaveBeenCalled();
       expect(map.layout['protection-fill']?.visibility ?? 'none').toBe('none');
 
-      const button = wrapper.findAll('.layer-button').find((candidate) => candidate.text() === 'Sensitive areas')!;
+      const button = wrapper
+        .findAll('.layer-button, .overlay-chip')
+        .find((candidate) => candidate.text() === 'Sensitive areas')!;
       await button.trigger('click');
       await flushPromises();
       expect(fetchData).toHaveBeenCalledTimes(1);
@@ -2186,7 +2298,9 @@ describe('C2cMap', () => {
       expect(wrapper.find('.c2c-map-hint').exists()).toBe(false);
       expect(map.layout['protection-fill'].visibility).toBe('visible');
 
-      const button = wrapper.findAll('.layer-button').find((candidate) => candidate.text() === 'Sensitive areas')!;
+      const button = wrapper
+        .findAll('.layer-button, .overlay-chip')
+        .find((candidate) => candidate.text() === 'Sensitive areas')!;
       await button.trigger('click');
       await flushPromises();
       expect(map.layout['protection-fill'].visibility).toBe('none');
@@ -2299,6 +2413,58 @@ describe('C2cMap', () => {
       expect(fillColor).toContain('grouse');
       expect(fillColor.at(-1)).toBe('rgb(251, 201, 0)');
       expect(map.layout['protection-line-aerial'].visibility).toBe('visible');
+      wrapper.unmount();
+    });
+  });
+
+  describe('the card of a sensitive area', () => {
+    const click = (map: FakeMap) =>
+      map.fire('click', { point: { x: 10, y: 10 }, lngLat: { lng: 6.8, lat: 45.9 }, originalEvent: {} });
+    const area = {
+      layer: { id: 'protection-fill' },
+      geometry: { type: 'Polygon' },
+      properties: {
+        biodivData: JSON.stringify({
+          title: 'Réserve des Bauges',
+          kind: 'nature-reserve',
+          period: Array.from({ length: 12 }, (_, month) => month < 3),
+          description: 'Texte',
+          contact: 'Contact <b>OFB</b>',
+          infoUrl: 'https://biodiv-sports.fr/area/1',
+        }),
+      },
+    };
+
+    it('opens in the popup of the map and can be dismissed by the user', async () => {
+      vi.mocked(biodivSportsService.fetchData).mockResolvedValue({ data: { results: [] } } as never);
+      const { wrapper, map } = await mountMap({ protectionAreasByDefault: true });
+      map.rendered = [area];
+      click(map);
+      await flushPromises();
+      const popup = state.popups[0];
+      expect(popup.isOpen()).toBe(true);
+      expect(popup.lngLat).toMatchObject({ lng: 6.8, lat: 45.9 });
+      const card = (popup.content as HTMLElement).textContent!;
+      expect(card).toContain('Sensitive area');
+      expect(card).toContain('Réserve des Bauges');
+      expect(card).toContain('Contact OFB');
+      expect(card).toContain('Learn more');
+
+      const closeButton = () =>
+        (popup.content as HTMLElement).querySelector<HTMLButtonElement>('button[aria-label="Close"]')!;
+      closeButton().click();
+      expect(popup.isOpen()).toBe(false);
+      click(map);
+      closeButton().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expect(popup.isOpen()).toBe(false);
+      click(map);
+      expect(popup.isOpen()).toBe(true);
+
+      // a click where there is no area closes it
+      map.rendered = [];
+      click(map);
+      await flushPromises();
+      expect(popup.isOpen()).toBe(false);
       wrapper.unmount();
     });
   });
@@ -2713,7 +2879,7 @@ describe('C2cMap', () => {
         const { wrapper, map } = await mountMap({ documents: [french], show3d: true });
         await open3d(wrapper);
         await wrapper
-          .findAll('.layer-button')
+          .findAll('.layer-button, .overlay-chip')
           .find((button) => button.text() === 'SwissTopo ortho')!
           .trigger('click');
         await flushPromises();
@@ -2746,7 +2912,7 @@ describe('C2cMap', () => {
           .spyOn(c2c, 'getOutingsHeatmap')
           .mockResolvedValue({ data: { buckets: [{ x: 750000, y: 5760000, count: 3 }] } } as never);
         const { wrapper, map } = await mountMap({ documents: [outing], show3d: true });
-        const outings = wrapper.findAll('.layer-button').find((button) => button.text() === 'Outings')!;
+        const outings = wrapper.findAll('.layer-button, .overlay-chip').find((button) => button.text() === 'Outings')!;
         await outings.trigger('click');
         await flushPromises();
         expect(map.layout['heatmap-outing'].visibility).toBe('visible');
@@ -3093,7 +3259,7 @@ describe('C2cMap', () => {
 
       // the orthophoto, with the names of swisstopo over it: the first map is removed
       await wrapper
-        .findAll('.layer-button')
+        .findAll('.layer-button, .overlay-chip')
         .find((button) => button.text() === 'SwissTopo ortho')!
         .trigger('click');
       await flushPromises();
@@ -3137,7 +3303,7 @@ describe('C2cMap', () => {
       await open3d(wrapper);
       // the world orthophoto has no 2D layer: the orthophoto of the country in 2D
       await wrapper
-        .findAll('.layer-button')
+        .findAll('.layer-button, .overlay-chip')
         .find((button) => button.text() === 'Sentinel-2')!
         .trigger('click');
       await flushPromises();
@@ -3155,7 +3321,7 @@ describe('C2cMap', () => {
       const { wrapper, map } = await mountMap({ documents: [route], show3d: true });
 
       await open3d(wrapper);
-      expect(wrapper.findAll('.layer-button').map((button) => button.text())).not.toContain('Relief');
+      expect(wrapper.findAll('.layer-button, .overlay-chip').map((button) => button.text())).not.toContain('Relief');
       expect(map.style.layers.map((layer) => layer.id)).not.toContain('relief');
       wrapper.unmount();
     });
@@ -3210,7 +3376,7 @@ describe('C2cMap', () => {
       );
       const click = (title: string) =>
         wrapper
-          .findAll('.layer-button')
+          .findAll('.layer-button, .overlay-chip')
           .find((button) => button.text() === title)!
           .trigger('click');
 
@@ -3233,7 +3399,7 @@ describe('C2cMap', () => {
 
       await open3d(wrapper);
       await wrapper
-        .findAll('.layer-button')
+        .findAll('.layer-button, .overlay-chip')
         .find((button) => button.text() === 'Shading')!
         .trigger('click');
 

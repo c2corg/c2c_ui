@@ -4,6 +4,7 @@ import type { Feature as GeoJsonFeature, Geometry as GeoJsonGeometry, MultiPolyg
 
 import avalancheBulletins, { type AvalancheBulletin, type RegionRating } from '@/js/apis/avalanche-bulletin-service';
 import { findAvalancheRegions } from '@/js/apis/avalanche-regions';
+import { geometryToLonLat } from '@/js/geo/projection';
 
 // the EAWS region of a document (none when the c2c API has no bulletin for it), its danger summary (null: none today)
 // for an instant display before the full bulletins are fetched, and the bulletins themselves: undefined until asked,
@@ -31,22 +32,12 @@ export async function findBulletinRegions(geometries: DocumentGeometry[]): Promi
     return [];
   }
 
-  // OpenLayers' GeoJSON format (reprojection) loaded with the zones, not in the startup bundle (#4876)
-  const { default: GeoJSONFormat } = await import('ol/format/GeoJSON');
-  const GeoJSON = new GeoJSONFormat();
-
   // turf needs WGS 84 (lon/lat) to buffer a small catchment around the geometry (a point or a line right on a
   // boundary must still match its region), the same projection the c2c API's regions are in: no need to reproject
   // back to EPSG:3857 for findAvalancheRegions
   const regionNames = new Map<string, string | undefined>();
   for (const geometry of usable) {
-    const geom3857 = GeoJSON.readGeometry(JSON.parse((geometry!.geom_detail ?? geometry!.geom)!), {
-      dataProjection: 'EPSG:3857',
-    })!;
-    const geom4326 = GeoJSON.writeGeometryObject(geom3857, {
-      dataProjection: 'EPSG:4326',
-      featureProjection: 'EPSG:3857',
-    }) as GeoJsonGeometry;
+    const geom4326 = geometryToLonLat(JSON.parse((geometry!.geom_detail ?? geometry!.geom)!) as GeoJsonGeometry);
     const buffered = turfBuffer(
       turfSimplify(geom4326, { tolerance: 0.01, highQuality: false }),
       geometry!.geom_detail ? 1 : 2,

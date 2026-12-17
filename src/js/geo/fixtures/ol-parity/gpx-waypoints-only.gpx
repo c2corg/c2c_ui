@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="test" xmlns="http://www.topografix.com/GPX/1/1">
+<wpt lat="45" lon="6"><ele>1200</ele><time>2026-01-10T08:00:00Z</time><name>Refuge</name></wpt><wpt lat="46" lon="7"/><wpt lat="47" lon="8"><name>  Col  </name></wpt>
+</gpx>

@@ -245,6 +245,28 @@ describe('ElevationProfile', () => {
     vi.unstubAllGlobals();
   });
 
+  it('does not fail when its chart is made once d3 is loaded and it is already gone', async () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+      }
+    );
+    // d3 loads late: the charts are queued
+    const queued: (() => void)[] = [];
+    const then = vi.spyOn(d3, 'then').mockImplementation((callback: () => void) => void queued.push(callback));
+    const gone = mountProfile(track());
+    gone.unmount();
+    const replacement = mountProfile(track());
+    then.mockRestore();
+    expect(queued).toHaveLength(2);
+    expect(() => queued.forEach((callback) => callback())).not.toThrow();
+    expect(replacement.find('.elevation-profile-chart svg').exists()).toBe(true);
+    replacement.unmount();
+    vi.unstubAllGlobals();
+  });
+
   it('shows nothing for a track without elevations', () => {
     const wrapper = mountProfile(track(false));
 
