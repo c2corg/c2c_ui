@@ -1729,6 +1729,14 @@ describe('ExternalLinks', () => {
     expect(item.find('.link-status-tag').exists()).toBe(false);
     expect(item.find('.video-checked').text()).toMatch(/^Checked /);
     expect(item.text()).not.toContain('Vimeo page');
+
+    // "Check again": said, without the link checker's date
+    api.recheckExternalLink.mockReturnValue(answer({ url: link.url, next_check_at: null }));
+    await item.find('.recheck').trigger('click');
+    await flushPromises();
+    const checked = wrapper.find('.external-link-item .video-checked').text();
+    expect(checked).toContain('to be checked again at the next run');
+    expect(checked).toMatch(/^Checked /);
   });
 
   it('keeps a reviewed link in the videos, whatever its site says', async () => {

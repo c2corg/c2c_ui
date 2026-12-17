@@ -353,6 +353,10 @@
                   {{ $gettext('Checked %{ago}', { ago: $dateUtils.timeAgo(link.video.checked_at) }) }}
                 </template>
                 <template v-else>{{ $gettext('Not checked yet') }}</template>
+                <!-- "Check again" asked (recheck): said here too -->
+                <template v-if="recheckPending(link)">
+                  · {{ $gettext('to be checked again at the next run') }}</template
+                >
               </p>
               <p v-else class="is-size-7 has-text-grey mt-1">
                 <template v-if="link.failures && link.first_failure_at">
