@@ -481,12 +481,12 @@ describe('the shape of the videos', () => {
   });
 
   it('keeps the shape the API gave when the thumbnail loads after', () => {
-    const container = html(`<p>${link('dailymotion', 'xal53aq')}</p>`);
+    const container = html(`<p>${link('vimeo', '410156736')}</p>`);
     addPlayButtons(container, labels);
     addThumbnails(container, { url: thumbnailUrl, label: (t: string) => t });
     applyCredits(
       container,
-      [{ provider: 'dailymotion', video_id: 'xal53aq', status: 'ok', aspect_ratio: 0.5625 }],
+      [{ provider: 'vimeo', video_id: '410156736', status: 'ok', aspect_ratio: 0.5625 }],
       creditLabels
     );
     const thumbnail = container.querySelector<HTMLElement>('.video-thumbnail')!;
