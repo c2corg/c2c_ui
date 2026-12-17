@@ -7,7 +7,7 @@ import {
   type RouteRecordRaw,
 } from 'vue-router';
 
-import { DISPLAY_URL_KEYS } from '@/components/map/map-url-keys';
+import { MAP_STATE_URL_KEYS } from '@/components/map/map-url-keys';
 import config from '@/js/config';
 import constants, { type DocumentDefinition } from '@/js/constants';
 import { documentPathPrefix } from '@/js/document-paths';
@@ -264,19 +264,15 @@ routes.push({ path: '/:pathMatch(.*)*', name: '404', component: NotFoundView });
 // removes the trigger-scroll handler of the last navigation that waits for its view's data
 let cancelPendingScroll: (() => void) | null = null;
 
-// What the map writes in the query as it moves (its view, the bbox: a zoom or a pan of a finger on a phone) leaves the
-// page where it is, as the display settings do: not a new page, nor a reason to go back to the top. The bbox is not a
-// display key (DISPLAY_URL_KEYS): it filters a list
-const KEEP_SCROLL_KEYS = [...DISPLAY_URL_KEYS, 'bbox'];
-
-// the same page, with only how it is shown changed in the query (the settings of its map, its view, the view of a list)
+// the same page, with only the state of its map changed in the query: its settings and view, the layers of Yeti, the
+// view of a list (MAP_STATE_URL_KEYS, one list for all of them)
 function onlyDisplaySettingsChanged(to: RouteLocationNormalized, from: RouteLocationNormalized): boolean {
   if (to.path !== from.path || to.hash !== from.hash) return false;
   const keys = new Set([...Object.keys(to.query), ...Object.keys(from.query)]);
   let changed = false;
   for (const key of keys) {
     if (JSON.stringify(to.query[key]) === JSON.stringify(from.query[key])) continue;
-    if (!KEEP_SCROLL_KEYS.includes(key)) return false;
+    if (!MAP_STATE_URL_KEYS.includes(key)) return false;
     changed = true;
   }
   return changed;

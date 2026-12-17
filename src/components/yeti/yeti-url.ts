@@ -3,7 +3,9 @@
 // in it: it is computed for an area and a date, and a link cannot carry it. The ids are part of the links people share
 import type { LocationQuery } from 'vue-router';
 
-export const YETI_URL_KEY = 'yeti';
+import { YETI_URL_KEY } from '@/components/map/map-url-keys';
+
+export { YETI_URL_KEY };
 
 // the id of each layer, and the setting of the store that shows it
 export const YETI_URL_LAYERS = [
