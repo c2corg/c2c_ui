@@ -152,6 +152,58 @@ export interface PlayLabels {
   player: (title: string) => string;
 }
 
+export interface PlayOptions {
+  /**
+   * The address of the thumbnail of a video, `provider:id`, through the API (GET /videos/thumbnail): read on a click
+   * for the shape of the player (see shapes)
+   */
+  thumbnailUrl?: (key: string) => string;
+}
+
+// the shape of the videos, width / height, `provider:id`: from their thumbnail, which has the shape of the video on
+// Vimeo and Dailymotion. YouTube serves 4:3 thumbnails whatever the video (a Short too): its videos keep the 16:9 of
+// the styles (Markdown.vue). Read by the styles as --video-shape.
+const shapes = new Map<string, number>();
+// a thumbnail of a stranger shape is no shape (a banner, a pixel)
+const MIN_SHAPE = 0.3;
+const MAX_SHAPE = 4;
+
+function hasShapedThumbnail(ref: VideoRef): boolean {
+  return ref.provider !== 'youtube';
+}
+
+/** The shape of a loaded thumbnail, if one of a video */
+function shapeOf(image: HTMLImageElement): number | undefined {
+  const { naturalWidth: width, naturalHeight: height } = image;
+  if (!width || !height) {
+    return undefined;
+  }
+  const shape = width / height;
+  return shape >= MIN_SHAPE && shape <= MAX_SHAPE ? shape : undefined;
+}
+
+/** Gives a box (thumbnail, player) the shape of its video */
+function setShape(box: HTMLElement, shape: number): void {
+  box.style.setProperty('--video-shape', String(Math.round(shape * 10000) / 10000));
+}
+
+/** Loads the thumbnail of a video, through the API, for its shape */
+function measureShape(key: string, url: string, done: (shape: number) => void): void {
+  const image = new Image();
+  image.addEventListener(
+    'load',
+    () => {
+      const shape = shapeOf(image);
+      if (shape) {
+        shapes.set(key, shape);
+        done(shape);
+      }
+    },
+    { once: true }
+  );
+  image.src = url;
+}
+
 // what the player of the site of the video may do: allow-scripts and allow-same-origin are required by its own code,
 // allow-presentation for full screen. Notably missing: allow-top-navigation, allow-popups, allow-forms...
 const PLAYER_SANDBOX = 'allow-scripts allow-same-origin allow-presentation';
@@ -177,6 +229,9 @@ function player(ref: VideoRef, title: string): HTMLDivElement {
   return box;
 }
 
+// the thumbnail of each link that has one (addThumbnails)
+const thumbnails = new WeakMap<Element, HTMLButtonElement>();
+
 // the play button of each link: other marks may come between them (link-marks.ts)
 const playButtons = new WeakMap<Element, HTMLButtonElement>();
 
@@ -189,7 +244,7 @@ export function playButtonOf(link: Element): HTMLButtonElement | undefined {
  * Adds a play button after each link of a video of a container: a click opens the player under the paragraph of the
  * link, a second one closes it.
  */
-export function addPlayButtons(container: Element, labels: PlayLabels): void {
+export function addPlayButtons(container: Element, labels: PlayLabels, options: PlayOptions = {}): void {
   for (const link of container.querySelectorAll<HTMLAnchorElement>('a[c2c\\:role=video]')) {
     const ref = readVideoLink(link);
     if (!ref || playButtons.has(link)) {
@@ -208,20 +263,124 @@ export function addPlayButtons(container: Element, labels: PlayLabels): void {
 
     let opened: HTMLDivElement | null = null;
     button.addEventListener('click', () => {
+      // the thumbnail of the video, if any (addThumbnails), is hidden while it plays in its place
+      const block = blockOf(link, container);
       if (opened) {
         opened.remove();
         opened = null;
         showPlay();
         button.setAttribute('aria-expanded', 'false');
+        block.classList.remove('video-playing');
         return;
       }
       opened = player(ref, labels.player(link.textContent?.trim() ?? ''));
-      blockOf(link, container).after(opened);
+      // the shape of the video, once known: from its thumbnail shown (addThumbnails), else asked now
+      const key = videoKey(ref);
+      const known = shapes.get(key);
+      const box = opened;
+      if (known) {
+        setShape(box, known);
+      } else if (options.thumbnailUrl && hasShapedThumbnail(ref)) {
+        measureShape(key, options.thumbnailUrl(key), (shape) => setShape(box, shape));
+      }
+      // in place of the thumbnail (above its link, as a caption), else under the paragraph
+      const thumbnail = thumbnails.get(link);
+      if (thumbnail) {
+        thumbnail.after(opened);
+      } else {
+        block.after(opened);
+      }
+      block.classList.add('video-playing');
       button.textContent = `■ ${labels.close}`;
       button.setAttribute('aria-expanded', 'true');
     });
     link.after(' ', button);
     playButtons.set(link, button);
+  }
+}
+
+export interface ThumbnailOptions {
+  /** The address of the thumbnail of a video, `provider:id`, through the API (GET /videos/thumbnail) */
+  url: (key: string) => string;
+  /** The name of the thumbnail button (for screen readers), from the text of the link */
+  label: (title: string) => string;
+}
+
+/**
+ * Adds the thumbnail of its video under a `[video]` alone on its line (c2c:form="embed", after addPlayButtons): a click
+ * plays the video in its place. For the personal documents only (outings...): their author chose to show the video,
+ * where a collaborative document only links to it (the licence of the site is not the one of the video).
+ *
+ * The image comes through the API, as the site serves it: the browser asks nothing of the site of the video. A video
+ * without one (removed, private, not checked yet) keeps its link alone.
+ */
+/** Takes the thumbnail of a link off: its play button is shown again (with the link alone) */
+function removeThumbnail(link: Element): void {
+  const thumbnail = thumbnails.get(link);
+  thumbnail?.parentElement?.classList.remove('video-embed');
+  thumbnail?.remove();
+  thumbnails.delete(link);
+}
+
+export function addThumbnails(container: Element, options: ThumbnailOptions): void {
+  for (const link of container.querySelectorAll<HTMLAnchorElement>('a[c2c\\:role=video][c2c\\:form=embed]')) {
+    const ref = readVideoLink(link);
+    const block = link.parentElement;
+    const button = playButtons.get(link);
+    if (
+      !ref ||
+      !block ||
+      block.tagName !== 'P' ||
+      block === container ||
+      // not in a list or a table, even in a paragraph of it
+      block.parentElement?.closest('li, td, th, dd, dt') ||
+      !button ||
+      block.querySelector('.video-thumbnail') ||
+      !isAlone(link, block)
+    ) {
+      continue;
+    }
+    const thumbnail = document.createElement('button');
+    thumbnail.type = 'button';
+    thumbnail.className = 'video-thumbnail no-print';
+    thumbnail.setAttribute('aria-label', options.label(link.textContent?.trim() ?? ''));
+    const image = document.createElement('img');
+    image.alt = '';
+    image.loading = 'lazy';
+    image.decoding = 'async';
+    // no thumbnail (404): the link alone, with its play button
+    image.addEventListener('error', () => removeThumbnail(link), { once: true });
+    // the shape of the video, for the thumbnail and its player
+    image.addEventListener(
+      'load',
+      () => {
+        const shape = hasShapedThumbnail(ref) ? shapeOf(image) : undefined;
+        if (shape) {
+          shapes.set(videoKey(ref), shape);
+          setShape(thumbnail, shape);
+        }
+      },
+      { once: true }
+    );
+    image.src = options.url(videoKey(ref));
+    const mark = document.createElement('span');
+    mark.className = 'video-thumbnail-play';
+    mark.setAttribute('aria-hidden', 'true');
+    mark.textContent = '▶';
+    // the duration, once known (applyCredits)
+    const duration = document.createElement('span');
+    duration.className = 'video-thumbnail-duration';
+    duration.hidden = true;
+    thumbnail.append(image, mark, duration);
+    thumbnail.addEventListener('click', () => button.click());
+    // above the link, which reads as its caption (centred: styles of Markdown.vue)
+    block.prepend(thumbnail);
+    // no player open yet: a class of the text (raw HTML) would hide the thumbnail
+    block.classList.remove('video-playing');
+    // the thumbnail plays the video, which then has the controls of its site: the play button is hidden (styles of
+    // Markdown.vue)
+    block.classList.add('video-embed');
+    thumbnails.set(link, thumbnail);
   }
 }
 
@@ -285,14 +444,31 @@ export function formatDuration(seconds: number): string {
 }
 
 /** The text around a link (its block), without the link and what was added to it */
+// what this module and link-marks.ts add to a paragraph
+const ADDED = '.video-play, .video-credit, .video-thumbnail, .link-mark';
+
+/** Whether a link is alone in its paragraph: nothing else but spaces and line breaks (an image is something) */
+function isAlone(link: Element, block: Element): boolean {
+  const copy = withoutLink(link, block);
+  return [...copy.childNodes].every((node) =>
+    node.nodeType === Node.TEXT_NODE ? !node.textContent?.trim() : node.nodeName === 'BR'
+  );
+}
+
 function textAround(link: Element, block: Element): string {
+  return normalized(withoutLink(link, block).textContent ?? '');
+}
+
+/** A copy of a paragraph without a link and without what was added to it */
+function withoutLink(link: Element, block: Element): Element {
   const copy = block.cloneNode(true) as Element;
-  for (const added of copy.querySelectorAll('.video-play, .video-credit')) {
-    added.remove();
-  }
+  // the link first: the marks added are links too, and would shift its index
   const index = [...block.querySelectorAll('a')].indexOf(link as HTMLAnchorElement);
   copy.querySelectorAll('a')[index]?.remove();
-  return normalized(copy.textContent ?? '');
+  for (const added of copy.querySelectorAll(ADDED)) {
+    added.remove();
+  }
+  return copy;
 }
 
 /**
@@ -326,6 +502,7 @@ export function applyCredits(container: Element, credits: VideoCredit[], labels:
         button.click();
       }
       button?.remove();
+      removeThumbnail(link);
       credited.textContent = ` (${credit.status === 'gone' ? labels.gone : labels.restricted})`;
       link.after(credited);
       continue;
@@ -350,6 +527,11 @@ export function applyCredits(container: Element, credits: VideoCredit[], labels:
       if (button.getAttribute('aria-expanded') !== 'true') {
         button.textContent = button.dataset.play;
       }
+    }
+    const duration = thumbnails.get(link)?.querySelector<HTMLElement>('.video-thumbnail-duration');
+    if (credit.duration && duration) {
+      duration.textContent = formatDuration(credit.duration);
+      duration.hidden = false;
     }
 
     const around = block ? textAround(link, block) : '';

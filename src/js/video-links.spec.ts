@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   addPlayButtons,
+  addThumbnails,
   applyCredits,
   formatDuration,
   canonicalUrl,
@@ -150,6 +151,123 @@ describe('addPlayButtons', () => {
   });
 });
 
+describe('addThumbnails', () => {
+  const labels = { play: 'play', close: 'close', player: (title: string) => `player ${title}` };
+  const options = {
+    url: (key: string) => `https://api.test/videos/thumbnail?id=${key}`,
+    label: (t: string) => `play ${t}`,
+  };
+  const embed = (form = 'embed') =>
+    `<a href="https://www.youtube.com/watch?v=${YT}" c2c:role="video" c2c:provider="youtube" c2c:video-id="${YT}" c2c:form="${form}">https://www.youtube.com/watch?v=${YT}</a>`;
+  const prepared = (content: string) => {
+    const container = html(content);
+    addPlayButtons(container, labels);
+    addThumbnails(container, options);
+    return container;
+  };
+
+  it('shows the thumbnail of a [video] alone on its line, the player in its place on a click', () => {
+    const container = prepared(`<p>${embed()}</p><p>after</p>`);
+    const paragraph = container.querySelector('p')!;
+    const thumbnail = paragraph.querySelector<HTMLButtonElement>('button.video-thumbnail')!;
+    expect(thumbnail.querySelector('img')!.src).toBe(`https://api.test/videos/thumbnail?id=youtube:${YT}`);
+    expect(thumbnail.querySelector('img')!.alt).toBe('');
+    expect(thumbnail.getAttribute('aria-label')).toBe(`play https://www.youtube.com/watch?v=${YT}`);
+    // above the link (its caption); its play button hidden (video-embed), the thumbnail plays
+    expect(paragraph.firstElementChild).toBe(thumbnail);
+    expect(paragraph.classList.contains('video-embed')).toBe(true);
+    expect(container.querySelector('iframe')).toBeNull();
+
+    thumbnail.click();
+    // in place of the thumbnail, the caption under it
+    expect(thumbnail.nextElementSibling!.querySelector('iframe')).not.toBeNull();
+    expect(paragraph.classList.contains('video-playing')).toBe(true);
+    expect(container.querySelector('.video-play')!.textContent).toBe('■ close');
+
+    container.querySelector<HTMLButtonElement>('.video-play')!.click();
+    expect(container.querySelector('iframe')).toBeNull();
+    expect(paragraph.classList.contains('video-playing')).toBe(false);
+  });
+
+  it('shows the thumbnail of a paragraph the text says playing', () => {
+    const container = prepared(`<p class="video-playing">${embed()}</p>`);
+    expect(container.querySelector('p')!.classList.contains('video-playing')).toBe(false);
+    expect(container.querySelector('.video-thumbnail')).not.toBeNull();
+  });
+
+  it('shows the duration on the thumbnail', () => {
+    const container = prepared(`<p>${embed()}</p>`);
+    const duration = container.querySelector<HTMLElement>('.video-thumbnail-duration')!;
+    expect(duration.hidden).toBe(true);
+    applyCredits(container, [{ provider: 'youtube', video_id: YT, status: 'ok', title: 'Bunny', duration: 62 }], {
+      gone: 'video removed',
+      restricted: 'not playable',
+    });
+    expect(duration.hidden).toBe(false);
+    expect(duration.textContent).toBe('1:02');
+  });
+
+  it('leaves a video beside an image, punctuation, or in a paragraph of a list item', () => {
+    const container = prepared(
+      `<p>${embed()}<img src="https://media.test/1.jpg"></p><p>${embed()} !</p><ul><li><p>${embed()}</p></li></ul>`
+    );
+    expect(container.querySelectorAll('.video-thumbnail')).toHaveLength(0);
+    // a line break and spaces are nothing
+    expect(prepared(`<p> ${embed()}<br></p>`).querySelectorAll('.video-thumbnail')).toHaveLength(1);
+  });
+
+  it('credits the author whatever the duration on the thumbnail', () => {
+    const container = prepared(`<p>${embed()}</p>`);
+    applyCredits(
+      container,
+      [{ provider: 'youtube', video_id: YT, status: 'ok', title: 'Bunny', author_name: '42', duration: 42 }],
+      { gone: 'video removed', restricted: 'not playable' }
+    );
+    expect(container.querySelector('.video-credit')!.textContent).toContain('42');
+  });
+
+  it('credits the author when a moderation mark sits before the video', () => {
+    const container = prepared(
+      `<p><a href="https://x.test">x</a><a class="link-mark tag">broken</a> and ${embed('link')}</p>`
+    );
+    applyCredits(
+      container,
+      [{ provider: 'youtube', video_id: YT, status: 'ok', title: 'Blender film', author_name: 'Blender' }],
+      { gone: 'video removed', restricted: 'not playable' }
+    );
+    expect(container.querySelector('.video-credit')!.textContent).toContain('Blender');
+  });
+
+  it('leaves a link, a video in a sentence or a list, and adds one thumbnail only', () => {
+    const container = prepared(
+      `<p>${embed('link')}</p><p>see ${embed()}</p><ul><li>${embed()}</li></ul><p>${embed()} <a href="https://x.test">x</a></p>`
+    );
+    addThumbnails(container, options);
+    expect(container.querySelectorAll('.video-thumbnail')).toHaveLength(0);
+
+    const alone = prepared(`<p>${embed()}</p>`);
+    addThumbnails(alone, options);
+    expect(alone.querySelectorAll('.video-thumbnail')).toHaveLength(1);
+  });
+
+  it('removes the thumbnail the API does not give, and the one of a video removed', () => {
+    const missing = prepared(`<p>${embed()}</p>`);
+    missing.querySelector('img')!.dispatchEvent(new Event('error'));
+    expect(missing.querySelector('.video-thumbnail')).toBeNull();
+    // its play button shown again
+    expect(missing.querySelector('p')!.classList.contains('video-embed')).toBe(false);
+
+    const gone = prepared(`<p>${embed()}</p>`);
+    applyCredits(gone, [{ provider: 'youtube', video_id: YT, status: 'gone' }], {
+      gone: 'video removed',
+      restricted: 'not playable',
+    });
+    expect(gone.querySelector('.video-thumbnail')).toBeNull();
+    expect(gone.querySelector('p')!.classList.contains('video-embed')).toBe(false);
+    expect(gone.textContent).toContain('(video removed)');
+  });
+});
+
 describe('applyCredits', () => {
   const labels = { gone: 'removed', restricted: 'not playable here' };
   const play = { play: 'play', close: 'close', player: (title: string) => title };
@@ -272,5 +390,80 @@ describe('applyCredits, the site in the title', () => {
     container = html(vimeo('my Vimeo video'));
     applyCredits(container, [credit], labels);
     expect(container.querySelector('.video-credit')!.textContent).toBe(' A');
+  });
+});
+
+describe('the shape of the videos', () => {
+  const labels = { play: 'play', close: 'close', player: (title: string) => `player ${title}` };
+  const thumbnailUrl = (key: string) => `https://api.test/videos/thumbnail?id=${key}`;
+  const link = (provider: string, id: string, form = 'embed') =>
+    `<a href="https://x.test/${id}" c2c:role="video" c2c:provider="${provider}" c2c:video-id="${id}" c2c:form="${form}">x</a>`;
+  /** The image loaded, of a size */
+  const loaded = (image: HTMLImageElement, width: number, height: number) => {
+    Object.defineProperty(image, 'naturalWidth', { value: width });
+    Object.defineProperty(image, 'naturalHeight', { value: height });
+    image.dispatchEvent(new Event('load'));
+  };
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('gives a thumbnail and its player the shape of a Vimeo video', () => {
+    const container = html(`<p>${link('vimeo', '150033726')}</p>`);
+    addPlayButtons(container, labels);
+    addThumbnails(container, { url: thumbnailUrl, label: (t: string) => t });
+    const thumbnail = container.querySelector<HTMLElement>('.video-thumbnail')!;
+    loaded(thumbnail.querySelector('img')!, 640, 1138);
+    expect(thumbnail.style.getPropertyValue('--video-shape')).toBe('0.5624');
+
+    thumbnail.click();
+    expect(container.querySelector<HTMLElement>('.video-player')!.style.getPropertyValue('--video-shape')).toBe(
+      '0.5624'
+    );
+  });
+
+  it('keeps 16:9 for YouTube, whose thumbnails are 4:3 whatever the video', () => {
+    const container = html(`<p>${link('youtube', YT)}</p>`);
+    addPlayButtons(container, labels, { thumbnailUrl });
+    addThumbnails(container, { url: thumbnailUrl, label: (t: string) => t });
+    const thumbnail = container.querySelector<HTMLElement>('.video-thumbnail')!;
+    loaded(thumbnail.querySelector('img')!, 480, 360);
+    expect(thumbnail.style.getPropertyValue('--video-shape')).toBe('');
+    thumbnail.click();
+    expect(container.querySelector<HTMLElement>('.video-player')!.style.getPropertyValue('--video-shape')).toBe('');
+  });
+
+  it('shapes a player without thumbnail once its thumbnail is read, through the API', () => {
+    const images: HTMLImageElement[] = [];
+    vi.stubGlobal(
+      'Image',
+      class {
+        constructor() {
+          const image = document.createElement('img');
+          images.push(image);
+          return image;
+        }
+      }
+    );
+    const container = html(`<p>see ${link('dailymotion', 'x9cxuu0', 'link')}</p>`);
+    addPlayButtons(container, labels, { thumbnailUrl });
+    container.querySelector<HTMLButtonElement>('.video-play')!.click();
+    const box = container.querySelector<HTMLElement>('.video-player')!;
+    // 16:9 until then (the styles)
+    expect(box.style.getPropertyValue('--video-shape')).toBe('');
+    expect(images.map((image) => image.src)).toEqual(['https://api.test/videos/thumbnail?id=dailymotion:x9cxuu0']);
+
+    loaded(images[0]!, 270, 480);
+    expect(box.style.getPropertyValue('--video-shape')).toBe('0.5625');
+  });
+
+  it('takes a thumbnail of a stranger shape for none', () => {
+    const container = html(`<p>${link('vimeo', '76979871')}</p>`);
+    addPlayButtons(container, labels);
+    addThumbnails(container, { url: thumbnailUrl, label: (t: string) => t });
+    const thumbnail = container.querySelector<HTMLElement>('.video-thumbnail')!;
+    loaded(thumbnail.querySelector('img')!, 1000, 10);
+    expect(thumbnail.style.getPropertyValue('--video-shape')).toBe('');
   });
 });

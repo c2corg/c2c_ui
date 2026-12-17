@@ -121,6 +121,11 @@ export class CamptocampApi extends BaseApi {
     return this.getValidated('/videos', videoCredits, { params: { ids: ids.join(',') }, signal });
   }
 
+  // the thumbnail of a video, `provider:id`, passed on by the API: the browser asks nothing of the site of the video
+  videoThumbnailUrl(id: string): string {
+    return `${config.urls.api}/videos/thumbnail?id=${encodeURIComponent(id)}`;
+  }
+
   getRecentChanges(params?: Params) {
     return this.getValidated('/documents/changes', documentChanges, { params });
   }

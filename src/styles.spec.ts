@@ -138,7 +138,8 @@ describe('styles', () => {
   // a height computed from the window's repeats the heights of the navigation, of the paddings and of the headers above,
   // and is wrong as soon as one of them changes (filters on two lines, the text size): the page takes what is left with
   // .fills-window (App.vue). Bulma's modals, and the image viewer, over the whole window with its own bars, are fine,
-  // as the part that fills a low window under the navigation (App.vue), whose height switches in App.vue alone
+  // as the part that fills a low window under the navigation (App.vue), whose height switches in App.vue alone, and a
+  // video seen whole (Markdown.vue): a vertical one at most 70 % of the window high, its width from its shape
   it('computes no height from the window', () => {
     const computed = cssBlocks
       .filter(({ file }) => !file.includes('assets/css/bulma/'))
@@ -150,6 +151,7 @@ describe('styles', () => {
     expect(computed).toEqual([
       'App.vue #1: calc(100dvh - var(--c2c-header-height))',
       'App.vue #1: calc(100dvh - var(--c2c-header-height))',
+      'components/generics/Markdown.vue #1: calc(70vh * var(--video-shape, 16 / 9)))',
       'components/image-viewer/ImageViewer.vue #1: calc(100dvh - 3rem - 30px)',
     ]);
   });

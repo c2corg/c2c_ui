@@ -22,7 +22,7 @@ import {
 } from '@/js/image-urls';
 import { injectLinkMarks, linkMarkRoute, markLinks } from '@/js/link-marks';
 import { loadSanitizer } from '@/js/sanitizer';
-import { addPlayButtons, applyCredits, videoKeys } from '@/js/video-links';
+import { addPlayButtons, addThumbnails, applyCredits, videoKeys } from '@/js/video-links';
 import type { ViewerImage } from '@/js/vue-plugins/image-viewer';
 
 // copied from vue router : https://github.com/vuejs/vue-router/blob/dev/src/components/link.js
@@ -74,6 +74,11 @@ const props = defineProps({
   content: {
     type: String,
     required: true,
+  },
+  // the text of a personal document (outing, profile...): its [video] alone on a line show their thumbnail
+  personal: {
+    type: Boolean,
+    default: false,
   },
 });
 
@@ -146,11 +151,22 @@ async function compute() {
   }
 
   // the links of videos: from the sanitized content, which turns the old players into links (sanitize-html.ts)
-  addPlayButtons(container, {
-    play: $gettext('play', 'video'),
-    close: $gettext('close', 'video'),
-    player: (title) => $gettext('Video player: %{title}', { title }),
-  });
+  addPlayButtons(
+    container,
+    {
+      play: $gettext('play', 'video'),
+      close: $gettext('close', 'video'),
+      player: (title) => $gettext('Video player: %{title}', { title }),
+    },
+    // the shape of the player of a Vimeo or Dailymotion video, from its thumbnail (through the API)
+    { thumbnailUrl: (key) => c2c.videoThumbnailUrl(key) }
+  );
+  if (props.personal) {
+    addThumbnails(container, {
+      url: (key) => c2c.videoThumbnailUrl(key),
+      label: (title) => $gettext('Play the video: %{title}', { title }),
+    });
+  }
   loadVideoCredits(container, asked);
 
   // the copies of pages gone (Wayback Machine): readers know they will see an old page
@@ -548,21 +564,98 @@ div[c2c\:role='danger'] {
   }
 }
 
-/* the player, added under the paragraph of the link on a click */
 /* the author and the site of a video, after its play button */
 .video-credit {
   color: var(--c2c-grey);
 }
 
+/*
+ * the box of a video, its thumbnail or its player: the shape of the video (--video-shape, width / height, video-links.ts)
+ * or 16:9, at most 560 px wide and 70 % of the screen high (a vertical video)
+ */
+.video-thumbnail,
+.video-player iframe {
+  width: min(560px, 100%, calc(70vh * var(--video-shape, 16 / 9)));
+  max-width: 100%;
+  aspect-ratio: var(--video-shape, 16 / 9);
+}
+
+/* the thumbnail of a [video] alone on its line, in a personal document: under its link, the player in its place */
+.video-thumbnail {
+  position: relative;
+  display: block;
+  margin: 0 auto 0.4em;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--c2c-grey-lighter);
+  cursor: pointer;
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    /* the 4:3 thumbnails of YouTube have black bands (or the sides of a Short, blurred) */
+    object-fit: cover;
+  }
+
+  .video-thumbnail-play {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    padding: 0.2em 0.8em;
+    border-radius: 6px;
+    background: rgb(0 0 0 / 70%);
+    color: var(--c2c-white);
+    font-size: 1.5em;
+    line-height: 1.4;
+  }
+
+  .video-thumbnail-duration {
+    position: absolute;
+    right: 0.5em;
+    bottom: 0.5em;
+    padding: 0 0.4em;
+    border-radius: 3px;
+    background: rgb(0 0 0 / 75%);
+    color: var(--c2c-white);
+    font-size: 0.8em;
+    font-weight: 600;
+    line-height: 1.6;
+  }
+
+  &:hover .video-thumbnail-play {
+    background: rgb(0 0 0 / 85%);
+  }
+}
+
+.video-playing > .video-thumbnail {
+  display: none;
+}
+
+/* a video shown by its thumbnail: the link, its author and site under it, centred as a caption */
+.video-embed {
+  text-align: center;
+
+  .video-player {
+    margin: 0 0 0.4em;
+  }
+}
+
+/* a thumbnail plays the video, which then has the controls of its site: no play button beside its link */
+.video-embed .video-play {
+  display: none;
+}
+
+/* the player, added under the paragraph of the link on a click */
 .video-player {
   margin: 0.5em 0 1em;
   text-align: center;
 
   iframe {
-    width: 560px;
-    max-width: 100%;
     height: auto;
-    aspect-ratio: 16 / 9;
     border: 0;
   }
 }
