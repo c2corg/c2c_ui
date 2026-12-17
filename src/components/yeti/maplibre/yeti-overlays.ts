@@ -7,12 +7,13 @@ import { riskOverlay } from './risk-overlay';
 import { routeOverlay } from './route-overlay';
 import { winterRoutesOverlay } from './winter-routes-overlay';
 
-// the coverage under the risk: it whitens the map around the area, the risk is drawn over it
+// the coverage under the bulletins, which are under the risk: the coverage whitens the map around the area, the bulletins
+// are the danger of the regions, the risk (its image, its extent) is the one computed for a route, drawn over all of them
 export const yetiOverlays = ($gettext: Translate): YetiOverlay[] => [
   coverageOverlay($gettext),
-  riskOverlay($gettext),
   bulletinsOverlay($gettext),
-  // the routes over the bulletins, as before
+  riskOverlay($gettext),
+  // the routes over the risk, as before
   winterRoutesOverlay($gettext),
   routeOverlay($gettext),
   meteoOverlay(),
