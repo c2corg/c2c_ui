@@ -8,6 +8,7 @@
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
+import c2c from '@/js/apis/c2c';
 import { markArchiveLinks } from '@/js/archive-links';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import config from '@/js/config';
@@ -21,6 +22,7 @@ import {
 } from '@/js/image-urls';
 import { injectLinkMarks, linkMarkRoute, markLinks } from '@/js/link-marks';
 import { loadSanitizer } from '@/js/sanitizer';
+import { addPlayButtons, applyCredits, videoKeys } from '@/js/video-links';
 import type { ViewerImage } from '@/js/vue-plugins/image-viewer';
 
 // copied from vue router : https://github.com/vuejs/vue-router/blob/dev/src/components/link.js
@@ -136,14 +138,20 @@ async function compute() {
     computeImages(container.querySelectorAll<EmbeddedImage>('img[c2c\\:role=embedded-image]'));
     computeEmojis(container.querySelectorAll<HTMLImageElement>('img[c2c\\:role=emoji]'));
     computeAnchors(container.querySelectorAll<HTMLAnchorElement>('a[c2c\\:role=internal-link]'));
-    computeVideos(container.querySelectorAll('div[c2c\\:role=video] > iframe'));
 
     addClasses('div[c2c\\:role=info]', ['notification', 'is-info']);
     addClasses('div[c2c\\:role=warning]', ['notification', 'is-warning']);
     addClasses('div[c2c\\:role=danger]', ['notification', 'is-danger']);
-    addClasses('div[c2c\\:role=video]', ['no-print']);
     addClasses('table[c2c\\:role=ltag]', ['table']);
   }
+
+  // the links of videos: from the sanitized content, which turns the old players into links (sanitize-html.ts)
+  addPlayButtons(container, {
+    play: $gettext('play', 'video'),
+    close: $gettext('close', 'video'),
+    player: (title) => $gettext('Video player: %{title}', { title }),
+  });
+  loadVideoCredits(container, asked);
 
   // the copies of pages gone (Wayback Machine): readers know they will see an old page
   markArchiveLinks(container, {
@@ -160,14 +168,22 @@ async function compute() {
   applyLinkMarks();
 }
 
-function computeVideos(iframes: Iterable<Element>) {
-  for (const iframe of iframes) {
-    iframe.setAttribute('allowfullscreen', 'true');
-    // Restrict what the embedded video player (YouTube/Vimeo/Dailymotion) iframe
-    // can do: allow-scripts and allow-same-origin are required by these players'
-    // own embed code, allow-presentation is required for fullscreen playback.
-    // Notably missing: allow-top-navigation, allow-popups, allow-forms...
-    iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');
+// the videos of GET /videos asked at once
+const VIDEOS_PER_REQUEST = 100;
+
+/** Shows the title, author and duration of the videos, once the API gives them (video-links.ts applyCredits) */
+function loadVideoCredits(container: HTMLElement, asked: number) {
+  const keys = videoKeys(container);
+  for (let start = 0; start < keys.length; start += VIDEOS_PER_REQUEST) {
+    c2c.getVideos(keys.slice(start, start + VIDEOS_PER_REQUEST)).then((response) => {
+      // a content changed meanwhile has its own links
+      if (asked === computing) {
+        applyCredits(container, response.data.videos, {
+          gone: $gettext('video removed'),
+          restricted: $gettext('video not playable here'),
+        });
+      }
+    });
   }
 }
 
@@ -511,17 +527,43 @@ div[c2c\:role='danger'] {
   overflow: hidden;
 }
 
-div[c2c\:role='video'] {
+/* the play button after the link of a video (video-links.ts) */
+.video-play {
+  display: inline-block;
+  padding: 0 0.45em;
+  border: 0;
+  border-radius: 3px;
+  background: var(--c2c-grey-dark);
+  color: var(--c2c-white);
+  font: inherit;
+  font-size: 0.75em;
+  font-weight: 600;
+  line-height: 1.6;
+  vertical-align: 0.1em;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--c2c-grey-darker);
+  }
+}
+
+/* the player, added under the paragraph of the link on a click */
+/* the author and the site of a video, after its play button */
+.video-credit {
+  color: var(--c2c-grey);
+}
+
+.video-player {
+  margin: 0.5em 0 1em;
   text-align: center;
 
   iframe {
-    width: 400px;
-    height: 250px;
+    width: 560px;
     max-width: 100%;
-    @media screen and (--c2c-min-tablet) {
-      width: 420px;
-      height: 315px;
-    }
+    height: auto;
+    aspect-ratio: 16 / 9;
+    border: 0;
   }
 }
 

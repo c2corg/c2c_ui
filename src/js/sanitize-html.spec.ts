@@ -104,35 +104,19 @@ describe('sanitizeRichHtml', () => {
     expect(sanitizeRichHtml('<div c2c:unknown="x">x</div>')).toBe('<div>x</div>');
   });
 
-  it.each([
-    'https://www.youtube.com/embed/abc',
-    'https://www.youtube-nocookie.com/embed/abc',
-    'https://player.vimeo.com/video/1',
-    'https://www.dailymotion.com/embed/video/x1',
-  ])('keeps iframes to %s and forces the sandbox attribute', (src) => {
-    const iframe = parse(sanitizeRichHtml(`<iframe src="${src}" frameborder="0" allowfullscreen></iframe>`))
-      .firstChild as HTMLIFrameElement;
-    expect(iframe.tagName).toBe('IFRAME');
-    expect(iframe.getAttribute('src')).toBe(src);
-    expect(iframe.getAttribute('sandbox')).toBe('allow-scripts allow-same-origin allow-presentation');
-    expect(iframe.hasAttribute('frameborder')).toBe(true);
-    expect(iframe.hasAttribute('allowfullscreen')).toBe(true);
+  it('keeps the attributes of the links of the videos', () => {
+    const html =
+      '<a href="https://www.youtube.com/watch?v=dQw4w9WgXcQ&amp;t=9" c2c:role="video" c2c:provider="youtube" ' +
+      'c2c:video-id="dQw4w9WgXcQ" c2c:start="9" c2c:form="embed">x</a>';
+    expect(sanitizeRichHtml(html)).toBe(html);
   });
 
-  it('overrides a permissive sandbox attribute set in the markup', () => {
-    const iframe = parse(
-      sanitizeRichHtml('<iframe src="https://www.youtube.com/embed/abc" sandbox="allow-top-navigation allow-popups">')
-    ).firstChild as HTMLIFrameElement;
-    expect(iframe.getAttribute('sandbox')).toBe('allow-scripts allow-same-origin allow-presentation');
-  });
-
-  it('keeps allowed iframes inside the video wrapper', () => {
-    const fragment = parse(
-      sanitizeRichHtml('<div c2c:role="video"><iframe src="https://player.vimeo.com/video/1"></iframe></div>')
-    );
-    expect(fragment.querySelector('div')!.getAttribute('c2c:role')).toBe('video');
-    expect(fragment.querySelector('iframe')!.getAttribute('sandbox')).toBe(
-      'allow-scripts allow-same-origin allow-presentation'
+  it('turns an old player into the link of its video: no iframe comes out', () => {
+    expect(
+      sanitizeRichHtml('<div c2c:role="video"><iframe src="//player.vimeo.com/video/1?title=0"></iframe></div>')
+    ).toBe(
+      '<p><a href="https://vimeo.com/1" c2c:role="video" c2c:provider="vimeo" c2c:video-id="1" c2c:form="embed">' +
+        'https://vimeo.com/1</a></p>'
     );
   });
 
@@ -144,6 +128,7 @@ describe('sanitizeRichHtml', () => {
     ['with a relative src', '<iframe src="/embed/abc"></iframe>'],
     ['with a data: src', '<iframe src="data:text/html,<script>alert(1)</script>"></iframe>'],
     ['with a srcdoc', '<iframe srcdoc="<script>alert(1)</script>"></iframe>'],
+    ['of a video, written by hand with another id', '<iframe src="https://www.youtube.com/embed/abc"></iframe>'],
   ])('removes iframes %s', (name, html) => {
     expect(sanitizeRichHtml(`${html}<p>x</p>`)).toBe('<p>x</p>');
   });
