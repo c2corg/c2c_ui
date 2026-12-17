@@ -1,6 +1,8 @@
 // The sheet of a document hangs below a low map, where it may be under the window. The page scrolls to show it whole,
 // but never so far that the map leaves the top of the window: the map is what the sheet is about.
 
+import { prefersReducedMotion } from '@/js/reduced-motion';
+
 // the room kept under the sheet
 const BOTTOM_MARGIN = 12;
 // the sheet grows as the full document comes: the page follows it for this long, unless the user takes over
@@ -32,7 +34,7 @@ function barHeight(reference: HTMLElement, variable: string) {
  * Returns the function that stops it.
  */
 export function followSheet(sheet: HTMLElement, map: HTMLElement) {
-  const smooth = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const smooth = !prefersReducedMotion();
   const topOffset = barHeight(map, '--c2c-navbar-height');
   // the tab bar of a phone covers the bottom of the window
   const bottomOffset = barHeight(map, '--c2c-bottom-bar-height');

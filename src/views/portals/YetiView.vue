@@ -133,6 +133,7 @@ import type { YetiTab } from '@/components/yeti/yetix-types';
 import http, { type HttpError, type HttpResponse } from '@/js/apis/http';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { type Extent, extentToLonLat } from '@/js/geo/projection';
+import { scrollBehavior } from '@/js/reduced-motion';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
 import { useSyncedPreferencesStore } from '@/stores/synced-preferences';
 
@@ -311,7 +312,10 @@ watch(
   (bulletin, previous) => {
     if (bulletin && bulletin.regionId !== previous?.regionId) {
       Yetix.setActiveTab(bulletinTabIndex.value);
-      (yetiTabsElement.value?.$el as HTMLElement | undefined)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      (yetiTabsElement.value?.$el as HTMLElement | undefined)?.scrollIntoView({
+        behavior: scrollBehavior(),
+        block: 'nearest',
+      });
     }
   },
   { flush: 'post' }

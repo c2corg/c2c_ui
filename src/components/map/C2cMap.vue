@@ -4834,6 +4834,14 @@ defineExpose({
   }
 }
 
+/* waiting for the position, without blinking for a user who asked for less motion */
+@media (prefers-reduced-motion: reduce) {
+  .ol-control-center-on-geolocation button.c2c-map-position-waiting svg {
+    animation: none;
+    opacity: 0.5;
+  }
+}
+
 /* the markers are outside the template: not scoped */
 :global(.c2c-map-position) {
   display: grid;
