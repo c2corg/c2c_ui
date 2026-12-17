@@ -399,8 +399,7 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
               load();
               // the map may have moved while it was hidden
               if (regions.length) updateDiamonds();
-            }
-            else close();
+            } else close();
           },
           { immediate: true }
         );
