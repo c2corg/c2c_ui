@@ -139,7 +139,14 @@ import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { registerImageViewer, type ViewerImage } from '@/js/vue-plugins/image-viewer';
 
 type SwiperContainer = HTMLElement & { swiper: Swiper; initialize(): void };
-type ShownImage = ViewerImage & { imgSrc?: string; avifSrc?: string; miSrc?: string; miAvifSrc?: string };
+// source: the image as first given, read again when the viewer is shown (its AVIF thumbnails may be published since)
+type ShownImage = ViewerImage & {
+  source: ViewerImage;
+  imgSrc?: string;
+  avifSrc?: string;
+  miSrc?: string;
+  miAvifSrc?: string;
+};
 // Safari
 type WebkitFullscreen = { webkitRequestFullscreen?(): void; webkitExitFullscreen?(): void };
 
@@ -180,15 +187,18 @@ const swiper = useTemplateRef<SwiperContainer>('swiper');
 const infoPanel = useTemplateRef<{ hide(): void; toggle(documentId: number): void; visible: boolean }>('infoPanel');
 let zt: InstanceType<typeof ZingTouch.Region> | null = null;
 
+function sources(image: ViewerImage) {
+  return {
+    imgSrc: getImageUrl(image, 'BI'),
+    avifSrc: getImageUrl(image, 'BI', 'avif'),
+    miSrc: getImageUrl(image, 'MI'),
+    miAvifSrc: getImageUrl(image, 'MI', 'avif'),
+  };
+}
+
 function push(image: ViewerImage) {
   if (images.value.findIndex((item) => item.document_id === image.document_id) === -1) {
-    images.value.push({
-      ...image,
-      imgSrc: getImageUrl(image, 'BI'),
-      avifSrc: getImageUrl(image, 'BI', 'avif'),
-      miSrc: getImageUrl(image, 'MI'),
-      miAvifSrc: getImageUrl(image, 'MI', 'avif'),
-    });
+    images.value.push({ ...image, source: image, ...sources(image) });
   }
 }
 
@@ -245,6 +255,10 @@ function show(image: ViewerImage) {
   if (initialSlide === -1) {
     initialSlide = images.value.length;
     push(image);
+  }
+  // the AVIF thumbnails of the images just uploaded may have been published since they were pushed
+  for (const item of images.value) {
+    Object.assign(item, sources(item.source));
   }
 
   activeDocument.value = images.value[initialSlide];

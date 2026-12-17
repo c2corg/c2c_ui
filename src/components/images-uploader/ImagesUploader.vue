@@ -82,6 +82,7 @@ import c2c from '@/js/apis/c2c';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { CONFIDENT_FIT, locateImages, readTrack } from '@/js/geo/locate-images';
 import { findSamePhoto, loadEditableImage, saveImageTitle, titleLang, type ListedImage } from '@/js/image-title';
+import { whenModernThumbnailReady, type Image } from '@/js/image-urls';
 import { refreshOutingQuality } from '@/js/refresh-outing-quality';
 import { notify, toast } from '@/js/toast';
 import uploadFile, { canRender } from '@/js/upload-file';
@@ -445,6 +446,14 @@ function save() {
           modernThumbnailsPending: true,
         }))
       );
+      if (saved.length) {
+        for (const added of props.parentDocument.associations!.images!.slice(-saved.length) as unknown as Image[]) {
+          // the document of the list, to update what shows it
+          whenModernThumbnailReady(added, () => {
+            added.modernThumbnailsPending = false;
+          });
+        }
+      }
       clean();
       hide();
 

@@ -407,6 +407,24 @@ describe('ImageViewer', () => {
     }
   });
 
+  it('offers the AVIF images of just uploaded images once they are published, when shown again', async () => {
+    config.urls.modernThumbnailsTimestamp = 1;
+    try {
+      const uploaded = { ...image(2), modernThumbnailsPending: true };
+      const { wrapper } = await showViewer({ shown: uploaded });
+      expect(wrapper.findAll('picture')[1].findAll('source')).toHaveLength(0);
+
+      // published: the flag of the image is cleared; it is another one that is shown
+      uploaded.modernThumbnailsPending = false;
+      (wrapper.vm as unknown as ImageViewerApi).show(image(1));
+      await flushPromises();
+      expect(wrapper.findAll('picture')[1].findAll('source')).toHaveLength(1);
+      wrapper.unmount();
+    } finally {
+      config.urls.modernThumbnailsTimestamp = 0;
+    }
+  });
+
   it('shows the JPG image when the AVIF one fails', async () => {
     config.urls.modernThumbnailsTimestamp = 1;
     try {
