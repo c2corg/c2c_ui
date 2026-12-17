@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   addPlayButtons,
@@ -384,5 +384,80 @@ describe('applyCredits, the site in the title', () => {
     container = html(vimeo('my Vimeo video'));
     applyCredits(container, [credit], labels);
     expect(container.querySelector('.video-credit')!.textContent).toBe(' A');
+  });
+});
+
+describe('the shape of the videos', () => {
+  const labels = { play: 'play', close: 'close', player: (title: string) => `player ${title}` };
+  const thumbnailUrl = (key: string) => `https://api.test/videos/thumbnail?id=${key}`;
+  const link = (provider: string, id: string, form = 'embed') =>
+    `<a href="https://x.test/${id}" c2c:role="video" c2c:provider="${provider}" c2c:video-id="${id}" c2c:form="${form}">x</a>`;
+  /** The image loaded, of a size */
+  const loaded = (image: HTMLImageElement, width: number, height: number) => {
+    Object.defineProperty(image, 'naturalWidth', { value: width });
+    Object.defineProperty(image, 'naturalHeight', { value: height });
+    image.dispatchEvent(new Event('load'));
+  };
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('gives a thumbnail and its player the shape of a Vimeo video', () => {
+    const container = html(`<p>${link('vimeo', '150033726')}</p>`);
+    addPlayButtons(container, labels);
+    addThumbnails(container, { url: thumbnailUrl, label: (t: string) => t });
+    const thumbnail = container.querySelector<HTMLElement>('.video-thumbnail')!;
+    loaded(thumbnail.querySelector('img')!, 640, 1138);
+    expect(thumbnail.style.getPropertyValue('--video-shape')).toBe('0.5624');
+
+    thumbnail.click();
+    expect(container.querySelector<HTMLElement>('.video-player')!.style.getPropertyValue('--video-shape')).toBe(
+      '0.5624'
+    );
+  });
+
+  it('keeps 16:9 for YouTube, whose thumbnails are 4:3 whatever the video', () => {
+    const container = html(`<p>${link('youtube', YT)}</p>`);
+    addPlayButtons(container, labels, { thumbnailUrl });
+    addThumbnails(container, { url: thumbnailUrl, label: (t: string) => t });
+    const thumbnail = container.querySelector<HTMLElement>('.video-thumbnail')!;
+    loaded(thumbnail.querySelector('img')!, 480, 360);
+    expect(thumbnail.style.getPropertyValue('--video-shape')).toBe('');
+    thumbnail.click();
+    expect(container.querySelector<HTMLElement>('.video-player')!.style.getPropertyValue('--video-shape')).toBe('');
+  });
+
+  it('shapes a player without thumbnail once its thumbnail is read, through the API', () => {
+    const images: HTMLImageElement[] = [];
+    vi.stubGlobal(
+      'Image',
+      class {
+        constructor() {
+          const image = document.createElement('img');
+          images.push(image);
+          return image;
+        }
+      }
+    );
+    const container = html(`<p>see ${link('dailymotion', 'x9cxuu0', 'link')}</p>`);
+    addPlayButtons(container, labels, { thumbnailUrl });
+    container.querySelector<HTMLButtonElement>('.video-play')!.click();
+    const box = container.querySelector<HTMLElement>('.video-player')!;
+    // 16:9 until then (the styles)
+    expect(box.style.getPropertyValue('--video-shape')).toBe('');
+    expect(images.map((image) => image.src)).toEqual(['https://api.test/videos/thumbnail?id=dailymotion:x9cxuu0']);
+
+    loaded(images[0]!, 270, 480);
+    expect(box.style.getPropertyValue('--video-shape')).toBe('0.5625');
+  });
+
+  it('takes a thumbnail of a stranger shape for none', () => {
+    const container = html(`<p>${link('vimeo', '76979871')}</p>`);
+    addPlayButtons(container, labels);
+    addThumbnails(container, { url: thumbnailUrl, label: (t: string) => t });
+    const thumbnail = container.querySelector<HTMLElement>('.video-thumbnail')!;
+    loaded(thumbnail.querySelector('img')!, 1000, 10);
+    expect(thumbnail.style.getPropertyValue('--video-shape')).toBe('');
   });
 });

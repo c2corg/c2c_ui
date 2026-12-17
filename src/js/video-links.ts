@@ -152,6 +152,58 @@ export interface PlayLabels {
   player: (title: string) => string;
 }
 
+export interface PlayOptions {
+  /**
+   * The address of the thumbnail of a video, `provider:id`, through the API (GET /videos/thumbnail): read on a click
+   * for the shape of the player (see shapes)
+   */
+  thumbnailUrl?: (key: string) => string;
+}
+
+// the shape of the videos, width / height, `provider:id`: from their thumbnail, which has the shape of the video on
+// Vimeo and Dailymotion. YouTube serves 4:3 thumbnails whatever the video (a Short too): its videos keep the 16:9 of
+// the styles (Markdown.vue). Read by the styles as --video-shape.
+const shapes = new Map<string, number>();
+// a thumbnail of a stranger shape is no shape (a banner, a pixel)
+const MIN_SHAPE = 0.3;
+const MAX_SHAPE = 4;
+
+function hasShapedThumbnail(ref: VideoRef): boolean {
+  return ref.provider !== 'youtube';
+}
+
+/** The shape of a loaded thumbnail, if one of a video */
+function shapeOf(image: HTMLImageElement): number | undefined {
+  const { naturalWidth: width, naturalHeight: height } = image;
+  if (!width || !height) {
+    return undefined;
+  }
+  const shape = width / height;
+  return shape >= MIN_SHAPE && shape <= MAX_SHAPE ? shape : undefined;
+}
+
+/** Gives a box (thumbnail, player) the shape of its video */
+function setShape(box: HTMLElement, shape: number): void {
+  box.style.setProperty('--video-shape', String(Math.round(shape * 10000) / 10000));
+}
+
+/** Loads the thumbnail of a video, through the API, for its shape */
+function measureShape(key: string, url: string, done: (shape: number) => void): void {
+  const image = new Image();
+  image.addEventListener(
+    'load',
+    () => {
+      const shape = shapeOf(image);
+      if (shape) {
+        shapes.set(key, shape);
+        done(shape);
+      }
+    },
+    { once: true }
+  );
+  image.src = url;
+}
+
 // what the player of the site of the video may do: allow-scripts and allow-same-origin are required by its own code,
 // allow-presentation for full screen. Notably missing: allow-top-navigation, allow-popups, allow-forms...
 const PLAYER_SANDBOX = 'allow-scripts allow-same-origin allow-presentation';
@@ -192,7 +244,7 @@ export function playButtonOf(link: Element): HTMLButtonElement | undefined {
  * Adds a play button after each link of a video of a container: a click opens the player under the paragraph of the
  * link, a second one closes it.
  */
-export function addPlayButtons(container: Element, labels: PlayLabels): void {
+export function addPlayButtons(container: Element, labels: PlayLabels, options: PlayOptions = {}): void {
   for (const link of container.querySelectorAll<HTMLAnchorElement>('a[c2c\\:role=video]')) {
     const ref = readVideoLink(link);
     if (!ref || playButtons.has(link)) {
@@ -222,6 +274,15 @@ export function addPlayButtons(container: Element, labels: PlayLabels): void {
         return;
       }
       opened = player(ref, labels.player(link.textContent?.trim() ?? ''));
+      // the shape of the video, once known: from its thumbnail shown (addThumbnails), else asked now
+      const key = videoKey(ref);
+      const known = shapes.get(key);
+      const box = opened;
+      if (known) {
+        setShape(box, known);
+      } else if (options.thumbnailUrl && hasShapedThumbnail(ref)) {
+        measureShape(key, options.thumbnailUrl(key), (shape) => setShape(box, shape));
+      }
       // in place of the thumbnail (above its link, as a caption), else under the paragraph
       const thumbnail = thumbnails.get(link);
       if (thumbnail) {
@@ -289,6 +350,18 @@ export function addThumbnails(container: Element, options: ThumbnailOptions): vo
     image.decoding = 'async';
     // no thumbnail (404): the link alone, with its play button
     image.addEventListener('error', () => removeThumbnail(link), { once: true });
+    // the shape of the video, for the thumbnail and its player
+    image.addEventListener(
+      'load',
+      () => {
+        const shape = hasShapedThumbnail(ref) ? shapeOf(image) : undefined;
+        if (shape) {
+          shapes.set(videoKey(ref), shape);
+          setShape(thumbnail, shape);
+        }
+      },
+      { once: true }
+    );
     image.src = options.url(videoKey(ref));
     const mark = document.createElement('span');
     mark.className = 'video-thumbnail-play';

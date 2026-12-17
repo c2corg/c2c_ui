@@ -151,11 +151,16 @@ async function compute() {
   }
 
   // the links of videos: from the sanitized content, which turns the old players into links (sanitize-html.ts)
-  addPlayButtons(container, {
-    play: $gettext('play', 'video'),
-    close: $gettext('close', 'video'),
-    player: (title) => $gettext('Video player: %{title}', { title }),
-  });
+  addPlayButtons(
+    container,
+    {
+      play: $gettext('play', 'video'),
+      close: $gettext('close', 'video'),
+      player: (title) => $gettext('Video player: %{title}', { title }),
+    },
+    // the shape of the player of a Vimeo or Dailymotion video, from its thumbnail (through the API)
+    { thumbnailUrl: (key) => c2c.videoThumbnailUrl(key) }
+  );
   if (props.personal) {
     addThumbnails(container, {
       url: (key) => c2c.videoThumbnailUrl(key),
@@ -564,26 +569,34 @@ div[c2c\:role='danger'] {
   color: var(--c2c-grey);
 }
 
+/*
+ * the box of a video, its thumbnail or its player: the shape of the video (--video-shape, width / height, video-links.ts)
+ * or 16:9, at most 560 px wide and 70 % of the screen high (a vertical video)
+ */
+.video-thumbnail,
+.video-player iframe {
+  width: min(560px, 100%, calc(70vh * var(--video-shape, 16 / 9)));
+  max-width: 100%;
+  aspect-ratio: var(--video-shape, 16 / 9);
+}
+
 /* the thumbnail of a [video] alone on its line, in a personal document: under its link, the player in its place */
 .video-thumbnail {
   position: relative;
   display: block;
-  width: 560px;
-  max-width: 100%;
   margin: 0 auto 0.4em;
   padding: 0;
   border: 0;
   border-radius: 4px;
   overflow: hidden;
   background: var(--c2c-grey-lighter);
-  aspect-ratio: 16 / 9;
   cursor: pointer;
 
   img {
     display: block;
     width: 100%;
     height: 100%;
-    /* the 4:3 thumbnails of YouTube have black bands */
+    /* the 4:3 thumbnails of YouTube have black bands (or the sides of a Short, blurred) */
     object-fit: cover;
   }
 
@@ -642,10 +655,7 @@ div[c2c\:role='danger'] {
   text-align: center;
 
   iframe {
-    width: 560px;
-    max-width: 100%;
     height: auto;
-    aspect-ratio: 16 / 9;
     border: 0;
   }
 }
