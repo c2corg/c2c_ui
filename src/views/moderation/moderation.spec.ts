@@ -1698,6 +1698,28 @@ describe('ExternalLinks', () => {
     expect(items[0]!.find('.video-credit').exists()).toBe(false);
   });
 
+  it('keeps a reviewed link in the videos, whatever its site says', async () => {
+    api.getExternalLinks.mockReturnValue(
+      answer({
+        total: 1,
+        counts: COUNTS,
+        videos_not_playable: 0,
+        // a video written in a field: no video said
+        links: [externalLink('https://youtu.be/dQw4w9WgXcQ', { video: null })],
+      })
+    );
+    api.reviewExternalLink.mockReturnValue(
+      new ApiData(Promise.resolve({ data: { url: 'https://youtu.be/dQw4w9WgXcQ', review: 'genuine' } }) as never)
+    );
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    await wrapper.find('.view-videos').trigger('click');
+    await flushPromises();
+    await wrapper.find('.review-genuine').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('.external-link-item').text()).toContain('Reviewed genuine');
+  });
+
   it('says a trusted site that cannot be checked is taken as genuine', async () => {
     api.getExternalLinks.mockReturnValue(
       answer({

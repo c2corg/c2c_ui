@@ -938,7 +938,9 @@ function stillListed(link: ExternalLink): boolean {
     return !!link.hand_check_due;
   }
   if (videosOnly.value) {
-    return !!link.video;
+    // every link of a video site, a review or a trusted site does not change it (a video written in a field,
+    // or an older API: no video said)
+    return true;
   }
   const listed: ExternalLinkFilter = link.review === 'gone' ? 'gone' : link.status;
   if (!statuses.value.includes(listed)) {
