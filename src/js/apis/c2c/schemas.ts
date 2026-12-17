@@ -1169,6 +1169,8 @@ export const videoCredit = z.object({
   author_name: z.nullish(z.string()),
   author_url: z.nullish(z.string()),
   duration: z.nullish(z.number()),
+  // width / height; none for YouTube
+  aspect_ratio: z.nullish(z.number()),
 });
 
 export type VideoCredit = z.output<typeof videoCredit>;
