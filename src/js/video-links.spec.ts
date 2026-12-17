@@ -446,13 +446,13 @@ describe('the shape of the videos', () => {
         }
       }
     );
-    const container = html(`<p>see ${link('dailymotion', 'x9cxuu0', 'link')}</p>`);
+    const container = html(`<p>see ${link('vimeo', '414015593', 'link')}</p>`);
     addPlayButtons(container, labels, { thumbnailUrl });
     container.querySelector<HTMLButtonElement>('.video-play')!.click();
     const box = container.querySelector<HTMLElement>('.video-player')!;
     // 16:9 until then (the styles)
     expect(box.style.getPropertyValue('--video-shape')).toBe('');
-    expect(images.map((image) => image.src)).toEqual(['https://api.test/videos/thumbnail?id=dailymotion:x9cxuu0']);
+    expect(images.map((image) => image.src)).toEqual(['https://api.test/videos/thumbnail?id=vimeo:414015593']);
 
     loaded(images[0]!, 270, 480);
     expect(box.style.getPropertyValue('--video-shape')).toBe('0.5625');
@@ -465,5 +465,52 @@ describe('the shape of the videos', () => {
     const thumbnail = container.querySelector<HTMLElement>('.video-thumbnail')!;
     loaded(thumbnail.querySelector('img')!, 1000, 10);
     expect(thumbnail.style.getPropertyValue('--video-shape')).toBe('');
+  });
+});
+
+describe('a video of Dailymotion', () => {
+  const labels = {
+    play: 'play',
+    close: 'close',
+    player: (title: string) => `player ${title}`,
+    watchOn: (site: string) => `watch on ${site}`,
+  };
+  const dailymotion = (form = 'embed') =>
+    `<a href="https://www.dailymotion.com/video/x9cxuu0" c2c:role="video" c2c:provider="dailymotion" c2c:video-id="x9cxuu0" c2c:form="${form}">x</a>`;
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('opens on its site, in a new tab, with no player here', () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    const container = html(`<p>see ${dailymotion('link')}</p>`);
+    addPlayButtons(container, labels);
+    const button = container.querySelector<HTMLButtonElement>('.video-play')!;
+    expect(button.textContent).toBe('▶ play ↗');
+    expect(button.title).toBe('watch on Dailymotion');
+    expect(button.hasAttribute('aria-expanded')).toBe(false);
+
+    button.click();
+    expect(open).toHaveBeenCalledWith('https://www.dailymotion.com/video/x9cxuu0', '_blank', 'noopener,noreferrer');
+    expect(container.querySelector('.video-player, iframe')).toBeNull();
+  });
+
+  it('opens its site from its thumbnail, its duration marked as opening a tab', () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    const container = html(`<p>${dailymotion()}</p>`);
+    addPlayButtons(container, labels);
+    addThumbnails(container, { url: (key: string) => `https://api.test/${key}`, label: (t: string) => t });
+    const thumbnail = container.querySelector<HTMLButtonElement>('.video-thumbnail')!;
+    expect(thumbnail.title).toBe('watch on Dailymotion');
+    thumbnail.click();
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('.video-player')).toBeNull();
+
+    applyCredits(container, [{ provider: 'dailymotion', video_id: 'x9cxuu0', status: 'ok', duration: 118 }], {
+      gone: 'removed',
+      restricted: 'not playable here',
+    });
+    expect(container.querySelector('.video-play')!.textContent).toBe('▶ 1:58 ↗');
   });
 });

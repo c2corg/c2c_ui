@@ -102,6 +102,20 @@ export function playerUrl({ provider, videoId, start }: VideoRef): string {
   return `https://www.dailymotion.com/embed/video/${videoId}?autoplay=1${start ? `&start=${start}` : ''}`;
 }
 
+const SITE_NAMES: Record<VideoProvider, string> = { youtube: 'YouTube', vimeo: 'Vimeo', dailymotion: 'Dailymotion' };
+
+// the sites whose videos play on the site only, in a new tab: Dailymotion refuses its players without a Player ID
+// of a paid account (403 "Forbidden"), even the one its oEmbed gives (geo.dailymotion.com/player.html?video=)
+const PLAYS_ON_ITS_SITE: ReadonlySet<VideoProvider> = new Set(['dailymotion']);
+
+/** Whether a video opens on its site, in a new tab, instead of playing here */
+export function playsOnItsSite(ref: VideoRef): boolean {
+  return PLAYS_ON_ITS_SITE.has(ref.provider);
+}
+
+// after the play button of a video that opens on its site
+const NEW_TAB_MARK = ' ↗';
+
 /** The link of a video, as the API cooks it. */
 export function videoLink(document: Document, ref: VideoRef, form: 'embed' | 'link'): HTMLAnchorElement {
   const link = document.createElement('a');
@@ -150,6 +164,8 @@ export interface PlayLabels {
   close: string;
   /** The title of the player (for screen readers), from the text of the link */
   player: (title: string) => string;
+  /** The tooltip of the button of a video that opens on its site, in a new tab (Dailymotion) */
+  watchOn?: (site: string) => string;
 }
 
 export interface PlayOptions {
@@ -258,6 +274,20 @@ export function addPlayButtons(container: Element, labels: PlayLabels, options: 
     button.setAttribute('aria-expanded', 'false');
     // "▶ play", or the duration once known (applyCredits)
     button.dataset.play = `▶ ${labels.play}`;
+    if (playsOnItsSite(ref)) {
+      // no player here: its site, in a new tab (the thumbnail too, which clicks the button)
+      button.removeAttribute('aria-expanded');
+      button.dataset.away = NEW_TAB_MARK;
+      button.dataset.play += NEW_TAB_MARK;
+      button.textContent = button.dataset.play;
+      if (labels.watchOn) {
+        button.title = labels.watchOn(SITE_NAMES[ref.provider]);
+      }
+      button.addEventListener('click', () => window.open(link.href, '_blank', 'noopener,noreferrer'));
+      link.after(' ', button);
+      playButtons.set(link, button);
+      continue;
+    }
     const showPlay = () => (button.textContent = button.dataset.play!);
     showPlay();
 
@@ -373,6 +403,10 @@ export function addThumbnails(container: Element, options: ThumbnailOptions): vo
     duration.hidden = true;
     thumbnail.append(image, mark, duration);
     thumbnail.addEventListener('click', () => button.click());
+    if (button.title) {
+      // opens the site of the video (Dailymotion)
+      thumbnail.title = button.title;
+    }
     // above the link, which reads as its caption (centred: styles of Markdown.vue)
     block.prepend(thumbnail);
     // no player open yet: a class of the text (raw HTML) would hide the thumbnail
@@ -418,8 +452,6 @@ export interface CreditLabels {
   /** After a video private, or that its site does not let others play */
   restricted: string;
 }
-
-const SITE_NAMES: Record<VideoProvider, string> = { youtube: 'YouTube', vimeo: 'Vimeo', dailymotion: 'Dailymotion' };
 
 function normalized(text: string): string {
   return text
@@ -523,7 +555,7 @@ export function applyCredits(container: Element, credits: VideoCredit[], labels:
     }
 
     if (credit.duration && button) {
-      button.dataset.play = `▶ ${formatDuration(credit.duration)}`;
+      button.dataset.play = `▶ ${formatDuration(credit.duration)}${button.dataset.away ?? ''}`;
       if (button.getAttribute('aria-expanded') !== 'true') {
         button.textContent = button.dataset.play;
       }
