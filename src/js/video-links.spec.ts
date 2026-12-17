@@ -220,6 +220,18 @@ describe('addThumbnails', () => {
     expect(container.querySelector('.video-credit')!.textContent).toContain('42');
   });
 
+  it('credits the author when a moderation mark sits before the video', () => {
+    const container = prepared(
+      `<p><a href="https://x.test">x</a><a class="link-mark tag">broken</a> and ${embed('link')}</p>`
+    );
+    applyCredits(
+      container,
+      [{ provider: 'youtube', video_id: YT, status: 'ok', title: 'Blender film', author_name: 'Blender' }],
+      { gone: 'video removed', restricted: 'not playable' }
+    );
+    expect(container.querySelector('.video-credit')!.textContent).toContain('Blender');
+  });
+
   it('leaves a link, a video in a sentence or a list, and adds one thumbnail only', () => {
     const container = prepared(
       `<p>${embed('link')}</p><p>see ${embed()}</p><ul><li>${embed()}</li></ul><p>${embed()} <a href="https://x.test">x</a></p>`

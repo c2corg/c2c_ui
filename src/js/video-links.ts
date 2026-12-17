@@ -374,25 +374,26 @@ const ADDED = '.video-play, .video-credit, .video-thumbnail, .link-mark';
 
 /** Whether a link is alone in its paragraph: nothing else but spaces and line breaks (an image is something) */
 function isAlone(link: Element, block: Element): boolean {
-  const copy = block.cloneNode(true) as Element;
-  for (const added of copy.querySelectorAll(ADDED)) {
-    added.remove();
-  }
-  const index = [...block.querySelectorAll('a')].indexOf(link as HTMLAnchorElement);
-  copy.querySelectorAll('a')[index]?.remove();
+  const copy = withoutLink(link, block);
   return [...copy.childNodes].every((node) =>
     node.nodeType === Node.TEXT_NODE ? !node.textContent?.trim() : node.nodeName === 'BR'
   );
 }
 
 function textAround(link: Element, block: Element): string {
+  return normalized(withoutLink(link, block).textContent ?? '');
+}
+
+/** A copy of a paragraph without a link and without what was added to it */
+function withoutLink(link: Element, block: Element): Element {
   const copy = block.cloneNode(true) as Element;
+  // the link first: the marks added are links too, and would shift its index
+  const index = [...block.querySelectorAll('a')].indexOf(link as HTMLAnchorElement);
+  copy.querySelectorAll('a')[index]?.remove();
   for (const added of copy.querySelectorAll(ADDED)) {
     added.remove();
   }
-  const index = [...block.querySelectorAll('a')].indexOf(link as HTMLAnchorElement);
-  copy.querySelectorAll('a')[index]?.remove();
-  return normalized(copy.textContent ?? '');
+  return copy;
 }
 
 /**
