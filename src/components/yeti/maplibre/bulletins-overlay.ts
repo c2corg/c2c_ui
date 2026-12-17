@@ -395,7 +395,11 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
           () => Yetix.showAvalancheBulletins,
           (show) => {
             for (const id of layerIds) map.setLayoutProperty(id, 'visibility', visibility(show));
-            if (show) load();
+            if (show) {
+              load();
+              // the map may have moved while it was hidden
+              if (regions.length) updateDiamonds();
+            }
             else close();
           },
           { immediate: true }

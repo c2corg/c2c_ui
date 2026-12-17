@@ -5071,8 +5071,9 @@ button.ol-control-layer-switcher-close {
   }
 }
 
+/* above the edit-map link of OpenTopoMap, which sits at the same corner */
 .c2c-map-slopes-legend {
-  bottom: calc(2.3em + var(--map-inset-bottom, 0px));
+  bottom: calc(1.8em + 2 * var(--map-button-size) + var(--map-inset-bottom, 0px));
   right: 0.5em;
   display: flex;
   align-items: center;
