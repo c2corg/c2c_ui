@@ -189,6 +189,12 @@ describe('addThumbnails', () => {
     expect(paragraph.classList.contains('video-playing')).toBe(false);
   });
 
+  it('shows the thumbnail of a paragraph the text says playing', () => {
+    const container = prepared(`<p class="video-playing">${embed()}</p>`);
+    expect(container.querySelector('p')!.classList.contains('video-playing')).toBe(false);
+    expect(container.querySelector('.video-thumbnail')).not.toBeNull();
+  });
+
   it('shows the duration on the thumbnail', () => {
     const container = prepared(`<p>${embed()}</p>`);
     const duration = container.querySelector<HTMLElement>('.video-thumbnail-duration')!;

@@ -375,6 +375,8 @@ export function addThumbnails(container: Element, options: ThumbnailOptions): vo
     thumbnail.addEventListener('click', () => button.click());
     // above the link, which reads as its caption (centred: styles of Markdown.vue)
     block.prepend(thumbnail);
+    // no player open yet: a class of the text (raw HTML) would hide the thumbnail
+    block.classList.remove('video-playing');
     // the thumbnail plays the video, which then has the controls of its site: the play button is hidden (styles of
     // Markdown.vue)
     block.classList.add('video-embed');
