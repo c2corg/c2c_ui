@@ -192,6 +192,16 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
             layout: {
               ...hidden,
               'icon-image': ['concat', `${DIAMONDS}-`, ['to-string', ['get', 'level']]],
+              // from nothing at the minimum zoom to full size a zoom further
+              'icon-size': [
+                'interpolate',
+                ['linear'],
+                ['zoom'],
+                DIAMOND_MIN_ZOOM_MAPLIBRE,
+                0,
+                DIAMOND_MIN_ZOOM_MAPLIBRE + 1,
+                1,
+              ],
               'icon-allow-overlap': true,
               'icon-ignore-placement': true,
             },

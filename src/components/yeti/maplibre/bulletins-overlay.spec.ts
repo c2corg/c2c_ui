@@ -128,6 +128,10 @@ describe('bulletinsOverlay', () => {
     expect(map.hasImage('yeti-bulletins-diamonds-3')).toBe(true);
     // the diamonds, from the zoom 8 of OpenLayers
     expect((map.getLayer('yeti-bulletins-diamonds') as { minzoom: number }).minzoom).toBe(7);
+    // growing from nothing to full size in a zoom
+    expect(JSON.stringify((map.getLayer('yeti-bulletins-diamonds') as { layout: object }).layout)).toContain(
+      '["zoom"],7,0,8,1'
+    );
   });
   it('keeps the diamond at the heart of its region below the zoom of the borders', async () => {
     const map = newMap();
