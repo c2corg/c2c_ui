@@ -12,6 +12,10 @@ export type Image = {
   height?: number | null;
 };
 
+// the pause before each check of the AVIF thumbnails of a just uploaded image, in ms: they are published up to 20 s after
+// the upload (THUMBNAILS_PUBLISH_DELAY), or later when they take longer to build
+export const MODERN_THUMBNAILS_CHECK_DELAYS = [10_000, 20_000, 40_000, 80_000];
+
 export type ImageSize = 'SI' | 'MI' | 'BI';
 
 // the box each thumbnail fits in, without enlarging the original (v6_images: convert -resize 1500x1500>, 400x400>)
@@ -179,4 +183,32 @@ export const getEmbeddedImage = function (img: Element): Image {
     image.height = height;
   }
   return image;
+};
+
+/**
+ * Calls `ready` once the AVIF thumbnail of a just uploaded image (modernThumbnailsPending) can be loaded, so that it is
+ * offered instead of the JPG one without a reload of the page. Checked by loading it, which also fills the cache of the
+ * browser: a browser without AVIF never calls it. Gives up after the last delay: the JPG one stays.
+ */
+export const whenModernThumbnailReady = function (image: Image, ready: () => void): void {
+  const url = getImageUrl({ ...image, modernThumbnailsPending: false }, 'BI', 'avif');
+  if (!url) {
+    return;
+  }
+  const check = async (attempt: number) => {
+    const delay = MODERN_THUMBNAILS_CHECK_DELAYS[attempt];
+    if (delay === undefined) {
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    try {
+      const probe = new Image();
+      probe.src = url;
+      await probe.decode();
+      ready();
+    } catch {
+      await check(attempt + 1);
+    }
+  };
+  void check(0);
 };

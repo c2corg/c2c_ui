@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   type ImageSize,
@@ -8,6 +8,7 @@ import {
   getImageUrl,
   getResponsiveSrcset,
   getThumbnailSize,
+  whenModernThumbnailReady,
 } from './image-urls';
 
 // '@/js/config' reads CAMPTOCAMP_CONFIG, a constant injected by Vite (see vite.config.mjs)
@@ -342,5 +343,57 @@ describe('getEmbeddedImage', () => {
     expect(getEmbeddedImage(img({ 'c2c:document-id': '12', 'c2c:url': 'https://elsewhere.org/1_12MI.jpg' }))).toEqual({
       document_id: 12,
     });
+  });
+});
+
+describe('whenModernThumbnailReady', () => {
+  const uploaded = { document_id: 1, filename: '1588000000_1.jpg', modernThumbnailsPending: true };
+  const decode = vi.fn();
+
+  beforeEach(() => {
+    config.urls.modernThumbnailsTimestamp = 1;
+    vi.useFakeTimers();
+    decode.mockReset();
+    vi.stubGlobal(
+      'Image',
+      class {
+        src = '';
+        decode = () => decode(this.src);
+      }
+    );
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('calls back once the AVIF thumbnail loads, after retrying while it is not published', async () => {
+    decode.mockRejectedValueOnce(new Error('404')).mockResolvedValue(undefined);
+    const ready = vi.fn();
+    whenModernThumbnailReady(uploaded, ready);
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(ready).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(ready).toHaveBeenCalledOnce();
+    expect(decode).toHaveBeenLastCalledWith(`${MEDIA}/1588000000_1BI.avif`);
+  });
+
+  it('gives up when it never loads', async () => {
+    decode.mockRejectedValue(new Error('404'));
+    const ready = vi.fn();
+    whenModernThumbnailReady(uploaded, ready);
+
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(decode).toHaveBeenCalledTimes(4);
+    expect(ready).not.toHaveBeenCalled();
+  });
+
+  it('does nothing without AVIF thumbnails for the image', async () => {
+    config.urls.modernThumbnailsTimestamp = 0;
+    whenModernThumbnailReady(uploaded, vi.fn());
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(decode).not.toHaveBeenCalled();
   });
 });

@@ -180,15 +180,18 @@ const swiper = useTemplateRef<SwiperContainer>('swiper');
 const infoPanel = useTemplateRef<{ hide(): void; toggle(documentId: number): void; visible: boolean }>('infoPanel');
 let zt: InstanceType<typeof ZingTouch.Region> | null = null;
 
+function sources(image: ViewerImage) {
+  return {
+    imgSrc: getImageUrl(image, 'BI'),
+    avifSrc: getImageUrl(image, 'BI', 'avif'),
+    miSrc: getImageUrl(image, 'MI'),
+    miAvifSrc: getImageUrl(image, 'MI', 'avif'),
+  };
+}
+
 function push(image: ViewerImage) {
   if (images.value.findIndex((item) => item.document_id === image.document_id) === -1) {
-    images.value.push({
-      ...image,
-      imgSrc: getImageUrl(image, 'BI'),
-      avifSrc: getImageUrl(image, 'BI', 'avif'),
-      miSrc: getImageUrl(image, 'MI'),
-      miAvifSrc: getImageUrl(image, 'MI', 'avif'),
-    });
+    images.value.push({ ...image, ...sources(image) });
   }
 }
 
@@ -245,6 +248,9 @@ function show(image: ViewerImage) {
   if (initialSlide === -1) {
     initialSlide = images.value.length;
     push(image);
+  } else {
+    // its AVIF thumbnails may have been published since it was first shown (just uploaded)
+    Object.assign(images.value[initialSlide], sources(image));
   }
 
   activeDocument.value = images.value[initialSlide];
