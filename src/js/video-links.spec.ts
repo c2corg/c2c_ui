@@ -458,6 +458,63 @@ describe('the shape of the videos', () => {
     expect(box.style.getPropertyValue('--video-shape')).toBe('0.5625');
   });
 
+  const creditLabels = { gone: 'removed', restricted: 'not playable here' };
+
+  it('gives a thumbnail and its open player the shape the API gives, whatever the thumbnail', () => {
+    const container = html(`<p>${link('vimeo', '406865784')}</p>`);
+    addPlayButtons(container, labels);
+    addThumbnails(container, { url: thumbnailUrl, label: (t: string) => t });
+    const thumbnail = container.querySelector<HTMLElement>('.video-thumbnail')!;
+    // a landscape thumbnail of a vertical video, the player open before the API answers
+    loaded(thumbnail.querySelector('img')!, 640, 360);
+    thumbnail.click();
+    const box = container.querySelector<HTMLElement>('.video-player')!;
+    expect(box.style.getPropertyValue('--video-shape')).toBe('1.7778');
+
+    applyCredits(
+      container,
+      [{ provider: 'vimeo', video_id: '406865784', status: 'ok', aspect_ratio: 0.5625 }],
+      creditLabels
+    );
+    expect(thumbnail.style.getPropertyValue('--video-shape')).toBe('0.5625');
+    expect(box.style.getPropertyValue('--video-shape')).toBe('0.5625');
+  });
+
+  it('keeps the shape the API gave when the thumbnail loads after', () => {
+    const container = html(`<p>${link('dailymotion', 'xal53aq')}</p>`);
+    addPlayButtons(container, labels);
+    addThumbnails(container, { url: thumbnailUrl, label: (t: string) => t });
+    applyCredits(
+      container,
+      [{ provider: 'dailymotion', video_id: 'xal53aq', status: 'ok', aspect_ratio: 0.5625 }],
+      creditLabels
+    );
+    const thumbnail = container.querySelector<HTMLElement>('.video-thumbnail')!;
+    loaded(thumbnail.querySelector('img')!, 640, 360);
+    expect(thumbnail.style.getPropertyValue('--video-shape')).toBe('0.5625');
+    thumbnail.click();
+    expect(container.querySelector<HTMLElement>('.video-player')!.style.getPropertyValue('--video-shape')).toBe(
+      '0.5625'
+    );
+  });
+
+  it('shapes no YouTube video, nor with a shape out of bounds', () => {
+    const container = html(`<p>${link('youtube', YT)}</p><p>${link('vimeo', '414015592')}</p>`);
+    addPlayButtons(container, labels);
+    addThumbnails(container, { url: thumbnailUrl, label: (t: string) => t });
+    applyCredits(
+      container,
+      [
+        { provider: 'youtube', video_id: YT, status: 'ok', aspect_ratio: 0.5625 },
+        { provider: 'vimeo', video_id: '414015592', status: 'ok', aspect_ratio: 50 },
+      ],
+      creditLabels
+    );
+    for (const thumbnail of container.querySelectorAll<HTMLElement>('.video-thumbnail')) {
+      expect(thumbnail.style.getPropertyValue('--video-shape')).toBe('');
+    }
+  });
+
   it('takes a thumbnail of a stranger shape for none', () => {
     const container = html(`<p>${link('vimeo', '76979871')}</p>`);
     addPlayButtons(container, labels);

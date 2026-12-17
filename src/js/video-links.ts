@@ -160,10 +160,13 @@ export interface PlayOptions {
   thumbnailUrl?: (key: string) => string;
 }
 
-// the shape of the videos, width / height, `provider:id`: from their thumbnail, which has the shape of the video on
-// Vimeo and Dailymotion. YouTube serves 4:3 thumbnails whatever the video (a Short too): its videos keep the 16:9 of
-// the styles (Markdown.vue). Read by the styles as --video-shape.
+// the shape of the videos, width / height, `provider:id`: as the API gives it (GET /videos, from the site of the
+// video), else from their thumbnail, which mostly has the shape of the video on Vimeo and Dailymotion. YouTube gives
+// none and serves 4:3 thumbnails whatever the video (a Short too): its videos keep the 16:9 of the styles
+// (Markdown.vue). Read by the styles as --video-shape.
 const shapes = new Map<string, number>();
+// the videos whose shape the API gave: a thumbnail does not change it
+const givenShapes = new Set<string>();
 // a thumbnail of a stranger shape is no shape (a banner, a pixel)
 const MIN_SHAPE = 0.3;
 const MAX_SHAPE = 4;
@@ -175,11 +178,11 @@ function hasShapedThumbnail(ref: VideoRef): boolean {
 /** The shape of a loaded thumbnail, if one of a video */
 function shapeOf(image: HTMLImageElement): number | undefined {
   const { naturalWidth: width, naturalHeight: height } = image;
-  if (!width || !height) {
-    return undefined;
-  }
-  const shape = width / height;
-  return shape >= MIN_SHAPE && shape <= MAX_SHAPE ? shape : undefined;
+  return width && height ? validShape(width / height) : undefined;
+}
+
+function validShape(shape: number | null | undefined): number | undefined {
+  return shape && shape >= MIN_SHAPE && shape <= MAX_SHAPE ? shape : undefined;
 }
 
 /** Gives a box (thumbnail, player) the shape of its video */
@@ -194,7 +197,7 @@ function measureShape(key: string, url: string, done: (shape: number) => void): 
     'load',
     () => {
       const shape = shapeOf(image);
-      if (shape) {
+      if (shape && !givenShapes.has(key)) {
         shapes.set(key, shape);
         done(shape);
       }
@@ -235,6 +238,9 @@ const thumbnails = new WeakMap<Element, HTMLButtonElement>();
 // the play button of each link: other marks may come between them (link-marks.ts)
 const playButtons = new WeakMap<Element, HTMLButtonElement>();
 
+// the player open of each link, if any
+const players = new WeakMap<Element, HTMLDivElement>();
+
 /** The play button of the link of a video (addPlayButtons), if any */
 export function playButtonOf(link: Element): HTMLButtonElement | undefined {
   return playButtons.get(link);
@@ -268,6 +274,7 @@ export function addPlayButtons(container: Element, labels: PlayLabels, options: 
       if (opened) {
         opened.remove();
         opened = null;
+        players.delete(link);
         showPlay();
         button.setAttribute('aria-expanded', 'false');
         block.classList.remove('video-playing');
@@ -290,6 +297,7 @@ export function addPlayButtons(container: Element, labels: PlayLabels, options: 
       } else {
         block.after(opened);
       }
+      players.set(link, opened);
       block.classList.add('video-playing');
       button.textContent = `■ ${labels.close}`;
       button.setAttribute('aria-expanded', 'true');
@@ -354,9 +362,10 @@ export function addThumbnails(container: Element, options: ThumbnailOptions): vo
     image.addEventListener(
       'load',
       () => {
+        const key = videoKey(ref);
         const shape = hasShapedThumbnail(ref) ? shapeOf(image) : undefined;
-        if (shape) {
-          shapes.set(videoKey(ref), shape);
+        if (shape && !givenShapes.has(key)) {
+          shapes.set(key, shape);
           setShape(thumbnail, shape);
         }
       },
@@ -410,6 +419,8 @@ export interface VideoCredit {
   author_name?: string | null;
   author_url?: string | null;
   duration?: number | null;
+  /** Width / height (`0.5625`: vertical, 9:16); none for YouTube */
+  aspect_ratio?: number | null;
 }
 
 export interface CreditLabels {
@@ -478,6 +489,7 @@ function withoutLink(link: Element, block: Element): Element {
  * - After the play button, the author and the site, unless the text already says them (a link to the author's page, their
  *   name, the name of the site);
  * - The duration in the play button (Vimeo, Dailymotion: YouTube does not give it);
+ * - The shape of the video to its thumbnail and its player (Vimeo, Dailymotion), whatever the shape of its thumbnail;
  * - No play button for a video removed or not playable here, and a word saying so.
  *
  * A video the API does not know, or not checked yet, stays as it is: its address, "▶ play".
@@ -528,6 +540,18 @@ export function applyCredits(container: Element, credits: VideoCredit[], labels:
         button.textContent = button.dataset.play;
       }
     }
+    const shape = hasShapedThumbnail(ref) ? validShape(credit.aspect_ratio) : undefined;
+    if (shape) {
+      const key = videoKey(ref);
+      shapes.set(key, shape);
+      givenShapes.add(key);
+      for (const box of [thumbnails.get(link), players.get(link)]) {
+        if (box) {
+          setShape(box, shape);
+        }
+      }
+    }
+
     const duration = thumbnails.get(link)?.querySelector<HTMLElement>('.video-thumbnail-duration');
     if (credit.duration && duration) {
       duration.textContent = formatDuration(credit.duration);
