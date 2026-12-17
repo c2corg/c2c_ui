@@ -6,6 +6,7 @@
     :column-defs="columnDefs"
     :default-col-def="defaultColDef"
     :row-data="documents.documents"
+    :dom-layout="$screen.isMobile ? 'autoHeight' : 'normal'"
     :get-row-class="getRowClass"
     :get-row-id="getRowId"
     :ensure-dom-order="true"
@@ -85,6 +86,10 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['highlight-document']);
+
+// From the tablet width, the table gets its height from its container (DocumentsView, ItinevertResultView: flex).
+// On phones the page scrolls and nothing gives it one: the grid would be 0px high, a blank page, so it takes the
+// height of its rows.
 
 const route = useRoute();
 const documentType = toRef(props, 'documentType');
