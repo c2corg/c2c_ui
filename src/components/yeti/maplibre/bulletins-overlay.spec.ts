@@ -66,13 +66,13 @@ afterEach(() => vi.restoreAllMocks());
 
 describe('ratedColor', () => {
   it('is a colour for the regions as long as no rating is known, then a match on the id for each level', () => {
-    expect(ratedColor(new Map())).toBe('rgba(255, 255, 255, 0.65)');
+    expect(ratedColor(new Map())).toBe('rgb(255, 255, 255)');
     expect(ratedColor(new Map([[3, ['FR-03', 'FR-07']]]))).toEqual([
       'match',
       ['get', 'id'],
       ['FR-03', 'FR-07'],
-      'rgba(246, 146, 30, 0.65)',
-      'rgba(255, 255, 255, 0.65)',
+      'rgb(246, 146, 30)',
+      'rgb(255, 255, 255)',
     ]);
   });
 });
@@ -90,6 +90,7 @@ describe('bulletinsOverlay', () => {
       'yeti-bulletins-neutral',
       'yeti-bulletins-neutral-line',
       'yeti-bulletins-rated',
+      'yeti-bulletins-rated-band',
       'yeti-bulletins-rated-line',
       'filter-outline',
       'documents',
@@ -116,15 +117,27 @@ describe('bulletinsOverlay', () => {
       'match',
       ['get', 'id'],
       ['FR-03'],
-      'rgba(246, 146, 30, 0.65)',
-      'rgba(255, 255, 255, 0.65)',
+      'rgb(246, 146, 30)',
+      'rgb(255, 255, 255)',
     ]);
     const diamonds = (map.data['yeti-bulletins-diamonds'] as GeoJSON.FeatureCollection).features;
     expect(diamonds.map((feature) => feature.properties)).toEqual([{ id: 'FR-03', level: 3 }]);
-    expect((diamonds[0].geometry as GeoJSON.Point).coordinates).toEqual([6.5, 45.5]);
+    // from the zoom 10 of MapLibre, the diamond is in the part of its region in view
+    const [lng, lat] = (diamonds[0].geometry as GeoJSON.Point).coordinates;
+    expect([lng, lat]).toEqual([expect.closeTo(6.8), expect.closeTo(45.9)]);
     expect(map.hasImage('yeti-bulletins-diamonds-3')).toBe(true);
-    // the diamonds, from the zoom 11 of OpenLayers
-    expect((map.getLayer('yeti-bulletins-diamonds') as { minzoom: number }).minzoom).toBeCloseTo(10);
+    // the diamonds, from the zoom 8 of OpenLayers
+    expect((map.getLayer('yeti-bulletins-diamonds') as { minzoom: number }).minzoom).toBe(7);
+  });
+  it('keeps the diamond at the heart of its region below the zoom of the borders', async () => {
+    const map = newMap();
+    map.zoom = 6;
+    const Yetix = useYetixStore();
+    bulletinsOverlay((text) => text).add(map as never, anchors, fakeHost());
+    Yetix.setShowAvalancheBulletins(true);
+    await flushPromises();
+    const diamonds = (map.data['yeti-bulletins-diamonds'] as GeoJSON.FeatureCollection).features;
+    expect((diamonds[0].geometry as GeoJSON.Point).coordinates).toEqual([6.5, 45.5]);
   });
   it('opens the popup of the region clicked, with its rating, and the bulletin from it', async () => {
     const map = newMap();

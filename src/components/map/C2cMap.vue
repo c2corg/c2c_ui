@@ -5077,16 +5077,16 @@ button.ol-control-layer-switcher-close {
   display: flex;
   align-items: center;
   gap: 0.3em;
-  padding: 0.1em 0.4em;
-  font-size: 0.75em;
+  padding: 0.25em 0.6em;
+  font-size: 1em;
   color: #333333;
   background-color: rgba(255, 255, 255, 0.8);
 }
 
 .c2c-map-slopes-ramp {
-  width: 8em;
-  height: 0.7em;
-  border-radius: 2px;
+  width: 12em;
+  height: 1.2em;
+  border-radius: 3px;
 }
 
 /* the layer thumbnails are cropped to the button */

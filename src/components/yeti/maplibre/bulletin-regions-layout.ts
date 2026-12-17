@@ -1,5 +1,7 @@
 // What the layer of the avalanche bulletins draws, from its regions and their ratings: pure functions
-import type { Geometry, Position } from 'geojson';
+import { featureCollection, polygon } from '@turf/helpers';
+import { intersect } from '@turf/intersect';
+import type { Geometry, MultiPolygon, Polygon, Position } from 'geojson';
 
 import type { RegionRating } from '@/js/apis/avalanche-bulletin-service';
 
@@ -80,4 +82,37 @@ export function interiorPoint(geometry: Geometry | null | undefined): Position |
     return largest && polygonInteriorPoint(largest);
   }
   return undefined;
+}
+
+// the polygon of a box [west, south, east, north]
+export const viewportBox = ([west, south, east, north]: number[]): Polygon =>
+  polygon([
+    [
+      [west, south],
+      [east, south],
+      [east, north],
+      [west, north],
+      [west, south],
+    ],
+  ]).geometry;
+
+// the interior point of the part of a region inside the box (undefined when none is in view)
+export function visiblePoint(geometry: Geometry | null | undefined, box: Polygon): Position | undefined {
+  if (geometry?.type !== 'Polygon' && geometry?.type !== 'MultiPolygon') return undefined;
+  const [west, south] = box.coordinates[0][0];
+  const [east, north] = box.coordinates[0][2];
+  const xs = (geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates).flatMap((p) => p[0] ?? []);
+  if (!xs.length) return undefined;
+  const lngs = xs.map((c) => c[0]);
+  const lats = xs.map((c) => c[1]);
+  if (Math.min(...lngs) > east || Math.max(...lngs) < west || Math.min(...lats) > north || Math.max(...lats) < south) {
+    return undefined;
+  }
+  const clipped = intersect(
+    featureCollection([
+      { type: 'Feature', properties: {}, geometry: geometry as Polygon | MultiPolygon },
+      { type: 'Feature', properties: {}, geometry: box },
+    ])
+  );
+  return clipped ? interiorPoint(clipped.geometry) : undefined;
 }
