@@ -21,6 +21,9 @@
     "%{action} with Ctrl + click": "%{action} avec Ctrl + clic",
     "%{association} is a non profit organization, where volunteers manage the camptocamp.org website": "%{association} est la structure bénévole à but non lucratif assurant la gestion du site camptocamp.org",
     "%{contests} are in memory of %{sophie}, who represents both all the friends who have died in the mountains (see also %{tribute}) and all those who keep Camptocamp alive.": "%{contests} sont en mémoire de %{sophie}, qui représente à la fois tous les copains disparus en montagne (voir aussi %{tribute}) et tous ceux qui font vivre Camptocamp.",
+    "%{day} (forecast): fresh snow %{min} to %{max} cm, rain %{rain} mm": "%{day} (prévision) : neige fraîche %{min} à %{max} cm, pluie %{rain} mm",
+    "%{day}: fresh snow %{min} to %{max} cm, rain %{rain} mm": "%{day} : neige fraîche %{min} à %{max} cm, pluie %{rain} mm",
+    "%{elevation}: %{north} (north), %{south} (south)": "%{elevation} : %{north} (nord), %{south} (sud)",
     "%{first}-%{last} of %{total}": {
       "1-30 of 200 results": "%{first}-%{last} sur %{total}"
     },
@@ -209,7 +212,9 @@
     "A file": "Un fichier",
     "A file of a computer, not a web page": "Un fichier d'un ordinateur, pas une page web",
     "A followed link has no rel=&quot;nofollow&quot;: the search engines credit the site linked. Every other link of the texts is not followed, so that a domain taken over gains nothing from camptocamp. A link checked fine lately is followed without anything to do; one not checked fine for three months is not any more.": "Un lien suivi n'a pas de rel=&quot;nofollow&quot; : les moteurs de recherche en font crédit au site lié. Tous les autres liens des textes ne sont pas suivis, pour qu'un domaine racheté par un tiers ne gagne rien de camptocamp. Un lien vérifié bon récemment est suivi sans rien faire ; un lien qui n'a pas été vérifié bon depuis trois mois ne l'est plus.",
+    "A latitude is at most 90°": "Une latitude vaut au plus 90°",
     "A linked document changed meanwhile. Check it before publishing again.": "Un document lié a changé entre-temps. Vérifiez-le avant de republier.",
+    "A longitude is at most 180°": "Une longitude vaut au plus 180°",
     "A lowercase letter": "Une lettre minuscule",
     "A message has been sent to the new address provided. You have to follow the link within to confirm the email address change.": "Un message a été envoyé à la nouvelle adresse renseignée. Vous devez cliquer sur le lien qu'il contient pour confirmer le changement d'adresse.",
     "A moderator can restore it during 29 days.": "Un modérateur peut restaurer le document pendant 29 jours.",
@@ -268,6 +273,7 @@
     "Allow all": "Tout accepter",
     "Also save offline": "Enregistrer aussi hors ligne",
     "Altitude is mandatory when danger high and low are different. Please set altitude as specified on avalanche bulletin for the specific area.": "L’altitude est requise quand les niveaux de danger haut et bas sont différents. Précisez la valeur fournie par le bulletin d'avalanche.",
+    "Amounts accumulated over 24 hours": "Cumuls sur 24 heures",
     "An account is removed (anonymized, merged into another account of the user, or deleted with its contributions if it is spam) once a moderator of the topoguide and a moderator of the forum have validated the request: two different persons, other than its author. It is processed one hour after the last validation for a spammer, one day for the others, and not before its date.": "Un compte est supprimé (anonymisé, fusionné dans un autre compte, ou supprimé avec ses contributions pour les cas de spam) lorsqu'un modérateur du topoguide et un modérateur du forum ont chacun validé la demande : deux personnes différentes, autres que l'auteur de la demande. La suppression effective n'intervient pas avant la date limite, et un jour après validation complète (1 heure pour le spam).",
     "An error occurred, connection status could not be retrieved. Please refresh the page.": "Erreur : l'état de connexion avec les services n'a pas pu être récupéré. Merci de rafraîchir la page.",
     "An error occurred, could not retrieve activities": "Erreur : les activités des traqueurs n'ont pas pu être récupérées.",
@@ -479,11 +485,15 @@
     "Continue": "Continuer",
     "Continue the discussion": "Continuer la discussion",
     "Continue with this route": "Continuer avec cet itinéraire",
+    "Continuous snow cover from %{elevation} (north side)": "Enneigement continu à partir de %{elevation} (versant nord)",
+    "Continuous snow cover from %{elevation} (south side)": "Enneigement continu à partir de %{elevation} (versant sud)",
+    "Continuous snow cover from %{north} (north side), %{south} (south side)": "Enneigement continu à partir de %{north} (versant nord), %{south} (versant sud)",
     "Contribute to common knowledge": "Participer à la construction d'un savoir collectif",
     "Contribute to maintainance": "Aider les acteurs locaux",
     "Contributor": "Contributeur",
     "Contributors:": "Contributeurs :",
     "Control the use of your personal data": "Contrôlez l'utilisation de vos données personnelles",
+    "Coordinates": "Coordonnées",
     "Copy of": "Copie du",
     "Copy of a photo already on this page": "Copie d'une photo déjà sur cette page",
     "Cornices": "Corniches",
@@ -511,6 +521,7 @@
     "Danger at the highest point of the outing": "Danger au point le plus haut de la sortie",
     "Danger at the highest point of the route": "Danger au point le plus haut de l'itinéraire",
     "Danger level": "Niveau de danger",
+    "Danger level %{level}": "Niveau de danger %{level}",
     "Danger level from the avalanche bulletin applies to all orientations. The compass rose distinguishes the most critical sectors presenting an increased risk.": "Le niveau de danger du bulletin d'avalanche concerne toutes les orientations. La rose des vents distingue les secteurs les plus critiques présentant un risque accru. ",
     "Danger rating - considerable": "Danger marqué",
     "Danger rating - high": "Danger fort",
@@ -524,7 +535,12 @@
     "Data like orientation, rock type, route type (such as return trip or loop) and route configuration type (such as ridge or gully).": "Données techniques, comme l'orientation, le type de roche ou la configuration générale de l'itinéraire (arête, pilier...)",
     "Day": "Jour",
     "Dead": "Mort",
+    "Decimal degrees": "Degrés décimaux",
     "Define the mountain range I wish to travel to by public transport": "Définir le massif dans lequel je souhaite me rendre en transport en commun",
+    "Degrees and decimal minutes, as on most GPS": "Degrés et minutes décimales, comme sur la plupart des GPS",
+    "Degrees, minutes, seconds": "Degrés, minutes, secondes",
+    "Degrees: a whole number from 0 to 180": "Degrés : un nombre entier de 0 à 180",
+    "Degrees: a whole number from 0 to 90": "Degrés : un nombre entier de 0 à 90",
     "Deletable until %{date}": "Supprimable jusqu’au %{date}",
     "Delete": {
       "$$noContext": "Supprimer",
@@ -641,6 +657,7 @@
       "Map layer": "ESRI Sat"
     },
     "EULA": "CGU",
+    "Easting": "Coordonnée est",
     "Easy mountain climbing gear": "Alpinisme rocheux de F à AD",
     "Easy snow ice mixed gear": "Alpinisme neige/glace/mixte de F à PD+",
     "Edit": {
@@ -661,6 +678,7 @@
     "Elevation": "Altitude",
     "Elevation (m)": "Altitude (m)",
     "Elevation gain / loss": "Dénivelé positif / négatif",
+    "Elevation of continuous snow cover:": "Altitude de l'enneigement continu :",
     "Elevation profile": "Profil altimétrique",
     "Elevations corrected with the terrain model: %{n} point replaced, offset removed: %{offset} m": [
       "Altitudes corrigées avec le modèle de terrain : %{n} point remplacé, décalage supprimé : %{offset} m",
@@ -733,6 +751,7 @@
     "For the moderators of the topoguide": "Pour les modérateurs du topoguide",
     "Forget my default areas": "Oublier mes zones par défaut",
     "Forgot password?": "Mot de passe oublié ?",
+    "Format of the coordinates": "Format des coordonnées",
     "Forum discussion": "Discussion forum",
     "Forum discussion (optional, the current one is kept)": "Discussion forum (optionnel, l'actuelle est conservée)",
     "Forum discussion changed": "La discussion forum a changé",
@@ -745,6 +764,8 @@
     "Forum: the discussions of the community, with your notifications.": "Forum : les discussions de la communauté, avec vos notifications.",
     "Found:": "Trouvés :",
     "Free this space": "Libérer cet espace",
+    "Fresh snow max": "Neige fraîche max",
+    "Fresh snow min": "Neige fraîche min",
     "From": "De",
     "From %{start} to %{end}": "De %{start} à %{end}",
     "From danger 3, consider the slopes which dominate the route": "À partir du danger 3, prendre en compte les pentes qui dominent l'itinéraire",
@@ -922,6 +943,9 @@
     "Kept on this device, they stay visible to anyone logged out.": "Gardés sur cet appareil, ils restent visibles par toute personne non connectée.",
     "Kept while you stay around here.": "Conservée tant que vous restez dans les parages.",
     "Know more about SERAC": "En savoir plus sur SERAC",
+    "LV95 easting: from 2480000 to 2840000 m": "Coordonnée est MN95 : de 2480000 à 2840000 m",
+    "LV95 northing: from 1070000 to 1300000 m": "Coordonnée nord MN95 : de 1070000 à 1300000 m",
+    "Label of another site": "Texte d'un autre site",
     "Language, theme, text size": "Langue, thème, taille du texte",
     "Language, theme, text size, my activities and areas": "Langue, thème, taille du texte, mes activités et régions",
     "Languages": "Langues",
@@ -940,6 +964,7 @@
     "Last route of the outing": "Dernier itinéraire de la sortie",
     "Last updated {time}": "Mis à jour {time}",
     "Last user of the outing": "Dernier utilisateur de la sortie",
+    "Latitude: a number from -90 to 90": "Latitude : un nombre de -90 à 90",
     "Launch YETI": "Accéder à YETI",
     "Layers": {
       "$$noContext": "Couches",
@@ -1008,6 +1033,7 @@
     "Longer than maximum length": {
       "API message": "Texte trop long, maximum :"
     },
+    "Longitude: a number from -180 to 180": "Longitude : un nombre de -180 à 180",
     "Look outside: maybe the sun is back.": "Regarde dehors : le soleil est peut-être revenu.",
     "Low danger level from the avalanche bulletin": "Niveau de danger bas du bulletin d'avalanche",
     "Low point": {
@@ -1051,6 +1077,8 @@
     "Metaskirando: an aggregator of ski outings in Europe": "Metaskirando : agrégateur de sorties ski en Europe",
     "Meteo": "Météo",
     "Methods": "Méthodes",
+    "Minutes: a number from 0 to 59.999": "Minutes : un nombre de 0 à 59,999",
+    "Minutes: a whole number from 0 to 59": "Minutes : un nombre entier de 0 à 59",
     "Misc data about the waypoint": "Données diverses sur le point de passage",
     "Miscs": "Divers",
     "Missing altitude": "Altitude manquante",
@@ -1182,9 +1210,11 @@
     "Non sensitive period": "Pas de sensibilité",
     "NonCommercial — You may not use the material for commercial purposes.": "Pas d’Utilisation Commerciale — Vous n'êtes pas autorisé à faire un usage commercial de cette Oeuvre, tout ou partie du matériel la composant. ",
     "None": "Aucun",
+    "North side: %{elevation}": "Versant nord : %{elevation}",
     "North up": {
       "Map controls": "Nord en haut"
     },
+    "Northing": "Coordonnée nord",
     "Not a copy": "Pas une copie",
     "Not an image": "Pas une image",
     "Not available here": "Pas disponible ici",
@@ -1205,6 +1235,7 @@
     "Nothing else: they hide nothing elsewhere on the site.": "Rien d'autre : elles ne masquent rien ailleurs sur le site.",
     "Number of documents": "Nombre de documents",
     "Numbers": "Données",
+    "Off-piste snow depth": "Hauteur de neige hors-piste",
     "Off? Drag to line up the white line": "Décalé ? Faites glisser pour aligner la ligne blanche",
     "Offline": "Hors ligne",
     "Offline copies of other people on this device": "Copies hors ligne d'autres personnes sur cet appareil",
@@ -1322,6 +1353,7 @@
     "Play the track": {
       "Map controls": "Jouer la trace"
     },
+    "Play the video: %{title}": "Lire la vidéo : %{title}",
     "Please describe the problem above. Technical context:": "Décrivez le problème ci-dessus. Contexte technique :",
     "Please describe your technical and experience level related to the chosen goal, your level of fitness, prior tiredness accumulated, acclimatization if in altitude, etc.": "Décrivez votre niveau technique et expérience par rapport à l’objectif choisi, votre condition physique, la fatigue accumulée avant la sortie, l’acclimatation pour une sortie en altitude, etc.",
     "Please move the map, or change the route's name.": "Déplacez la carte, ou modifier le nom de l'itinéraire.",
@@ -1334,6 +1366,7 @@
     "Please wait. Requesting authorization...": "Autorisation en cours, merci de patienter quelques instants…",
     "Position unavailable (weak GPS signal?). Try again outside, or in a few seconds.": "Position indisponible (signal GPS faible ?). Réessayez à l’extérieur, ou dans quelques secondes.",
     "Post the first comment": "Publier le premier commentaire",
+    "Precipitation at %{elevation} m": "Précipitations à %{elevation} m",
     "Precise localisation of the shooting": "Localisation précise de la prise de vue",
     "Precise location of the event.": "Localisation précise de l'évènement",
     "Preference": "Préférence",
@@ -1372,6 +1405,7 @@
     "ROMMA station": "Station ROMMA",
     "ROMMA stations": "Stations ROMMA",
     "Radius around your position:": "Rayon autour de votre position :",
+    "Rain": "Pluie",
     "Rain-snow limit": "Limite pluie-neige",
     "Read the app guide": "Lire le guide de l'application",
     "Read the route description again. Twice.": "Relis la description de l'itinéraire. Deux fois.",
@@ -1503,6 +1537,7 @@
     "Search a document to associate...": "Rechercher un document à associer",
     "Search in my favourites": "Rechercher dans mes favoris",
     "Search near me": "Rechercher autour de moi",
+    "Seconds: a number from 0 to 59.9": "Secondes : un nombre de 0 à 59,9",
     "See all my drafts": "Voir tous mes brouillons",
     "See from here": "Voir d’ici",
     "See from my position": "Voir depuis ma position",
@@ -1541,6 +1576,7 @@
     },
     "Share": "Partager",
     "ShareAlike — If you remix, transform, or build upon the material, you must distribute your contributions under the same license as the original.": "Partage dans les Mêmes Conditions — Dans le cas où vous effectuez un remix, que vous transformez, ou créez à partir du matériel composant l'Oeuvre originale, vous devez diffuser l'Oeuvre modifiée dans les même conditions, c'est à dire avec la même licence avec laquelle l'Oeuvre originale a été diffusée. ",
+    "Shares this bulletin with neighbouring regions": "Partage ce bulletin avec des régions voisines",
     "Shorter than minimum length": {
       "API message": "Texte trop court, minimum :"
     },
@@ -1593,6 +1629,7 @@
     "Small group = 2 to 4 people": "Petit groupe = 2 à 4 personnes",
     "Small group with load shedding distance": "Petit groupe avec distance de délestage",
     "Small group without distance": "Petit groupe sans distance",
+    "Snow (cm) / Rain (mm)": "Neige (cm) / Pluie (mm)",
     "Snow quality and snow cover": "Qualité de la neige et enneigement",
     "Snowpack stability": "Stabilité du manteau neigeux",
     "Soft mobility outing": "Sortie en mobilité douce",
@@ -1607,6 +1644,7 @@
     "Sort by": "Trier par",
     "Source unavailable": "Source indisponible",
     "Source:": "Document à fusionner (source) :",
+    "South side: %{elevation}": "Versant sud : %{elevation}",
     "Spam word in the title": "Mot de spam dans le titre",
     "Spam: its contributions are deleted, its forum account too": "Spam : ses contributions sont supprimées, son compte du forum aussi",
     "Species zone": "Zone espèce",
@@ -1642,6 +1680,7 @@
     "Summit": "Sommet",
     "Suspect page": "Page suspecte",
     "Sustainable mobility on Camptocamp": "La mobilité douce sur Camptocamp",
+    "Swiss grid LV95": "Coordonnées suisses MN95",
     "SwissTopo Slopes": {
       "Map slopes layer": "SwissTopo"
     },
@@ -1689,6 +1728,7 @@
     "The action failed for the image:": "L'action a échoué pour l'image :",
     "The address is written alone in the text, with no label": "L’adresse est écrite seule dans le texte, sans libellé",
     "The app is installed on this device.": "L'application est installée sur cet appareil.",
+    "The band letter of the zone does not match the northing: check one or the other": "La lettre de bande de la zone ne correspond pas à la coordonnée nord : vérifiez l'une ou l'autre",
     "The base size of the whole interface.": "La taille de base de toute l'interface.",
     "The broken images could not be loaded.": "Les images cassées n'ont pas pu être chargées.",
     "The broken links could not be loaded.": "Les liens cassés n'ont pas pu être chargés.",
@@ -1702,6 +1742,7 @@
     "The copy looks like the home page of the site, not the page cited.": "La copie ressemble à la page d'accueil du site, pas à la page citée.",
     "The current criteria will be retained": "Les critères de recherche seront conservés",
     "The date of the copy shows on each topo: orange after a week, red after a month. Conditions change: download it again before leaving. Incomplete means the network cut the download: download it again.": "La date de la copie s’affiche sur chaque topo : orange après une semaine, rouge après un mois. Les conditions changent : téléchargez-le à nouveau avant de partir. Incomplet veut dire que le réseau a coupé le téléchargement : téléchargez-le à nouveau.",
+    "The days in italics are forecasts": "Les jours en italique sont des prévisions",
     "The deleted documents could not be loaded.": "Les documents supprimés n'ont pas pu être chargés.",
     "The destination can be a mountain range or a maximum travel time from your starting point.": "La destination peut être un massif ou une durée maximale autour de votre point de départ.",
     "The details could not be loaded.": "Les détails n'ont pas pu être chargés.",
@@ -1748,6 +1789,7 @@
     "The links of the sites the link checker cannot read, never checked by hand or more than a year ago, whatever their status.": "Les liens des sites que le vérificateur de liens ne peut pas lire, jamais vérifiés à la main ou il y a plus d'un an, quel que soit leur statut.",
     "The links replaced in the texts by the copy of their page the Wayback Machine kept, the last decided first. Another copy can be chosen, or the decision undone: the texts link the address again.": "Les liens remplacés dans les textes par la copie de leur page conservée par la Wayback Machine, les dernières décisions en premier. Une autre copie peut être choisie, ou la décision annulée : les textes renvoient alors à nouveau vers l'adresse.",
     "The links said still the right page, or of a trusted site. There, a link redirected can still get its new address.": "Les liens restés sur la bonne page, ou d’un site de confiance. Là, un lien redirigé peut encore obtenir sa nouvelle adresse.",
+    "The links to YouTube, Vimeo and Dailymotion, whatever their status, the videos their site says removed or not playable on other sites first. These sites show a page even for a removed video: the video checker asks them about each video.": "Les liens vers YouTube, Vimeo et Dailymotion, quel que soit leur état, d'abord les vidéos que leur site dit supprimées ou non lisibles sur d'autres sites. Ces sites affichent une page même pour une vidéo supprimée : le vérificateur de vidéos les interroge sur chaque vidéo.",
     "The links to other sites in the texts of the collaborative documents, as the link checker of the site found them, by site. A dead or parked domain, a page that changed completely, or sent to the home page: to correct or remove in the texts. A link still fine can be said genuine, a whole site trusted.": "Les liens vers d'autres sites dans les textes des documents collaboratifs, tels que le vérificateur de liens du site les a trouvés, par site. Un domaine mort ou parqué, une page complètement changée, ou un renvoi vers la page d'accueil : à corriger ou retirer dans les textes. Un lien toujours bon peut être dit authentique, un site entier de confiance.",
     "The links waiting for a decision, and the reviewed ones still to act on: not followed (dead, failing, for sale, changed, not the right page any more), or redirected to a new address to use.": "Les liens en attente de décision, et les vérifiés encore à traiter : non suivis (morts, en échec, à vendre, modifiés, plus la bonne page), ou redirigés vers une nouvelle adresse à utiliser.",
     "The lists": "Les listes",
@@ -1818,6 +1860,7 @@
     "Their activity in your feed": "Ses activités dans votre fil",
     "Theme": "Thème",
     "There are sensitive areas on this route. Please refer to the map.": "Cet itinéraire traverse ou se situe près de zones sensibles. Merci de consulter la carte pour les localiser : vous pouvez cliquer sur les zones pour des informations détaillées sur les mesures à prendre.",
+    "These LV95 coordinates are outside Switzerland and Liechtenstein": "Ces coordonnées MN95 sont hors de la Suisse et du Liechtenstein",
     "These are positive experiences that reveal usefull risk-management skills.": "Expériences positives qui révèlent des compétences de gestion des risques",
     "These cookies are used to provide you with personalized advertising based on your browsing on the site. They track your activities on the site in order to display relevant ads tailored to your interests. By disabling these cookies, you will continue to see ads, but they will no longer be tailored to your preferences.": "Ces cookies sont utilisés pour vous proposer des publicités personnalisées en fonction de votre navigation sur le site. Ils permettent de suivre vos activités sur le site afin de diffuser des annonces pertinentes et adaptées à vos centres d’intérêt. En désactivant ces cookies, vous continuerez à voir des publicités, mais elles ne seront plus adaptées à vos préférences",
     "These favourites were saved on this device while logged out. Add them to your account?": "Ces favoris ont été enregistrés sur cet appareil sans être connecté. Les ajouter à votre compte ?",
@@ -1851,6 +1894,7 @@
     "This is the first version": "Ceci est la première version",
     "This is the last version": "Ceci est la dernière version",
     "This is where you may describe the route extensively, maybe starting with a brief summary and then developing the description (including approach, descent, etc.). Don't forget to mention the route history if you know it.": "Description complète de l'itinéraire (résumé, approche, descente, etc.) N'oubliez pas l'historique si vous le connaissez.",
+    "This label is the address of another site than the link: the link was half updated, or it is deceptive": "Ce texte est l'adresse d'un autre site que celui du lien : le lien a été à moitié mis à jour, ou il est trompeur",
     "This merge was already undone": {
       "API message": "Cette fusion a déjà été annulée"
     },
@@ -1956,6 +2000,10 @@
     "Turn on the Routes or Outings layer and zoom in to list their tracks": "Activez la couche Itinéraires ou Sorties et zoomez pour lister leurs traces",
     "Types and styles": "Types et styles",
     "Types of belay and protection used, verifications between climbers, snowpack stability tests, testing of avalanche transceivers, etc.": "Type d'assurage et de protection, vérifications entre grimpeurs, tests de stabilité du manteau neigeux, test des DVA, etc.",
+    "UTM easting: from 100000 to 900000 m": "Coordonnée est UTM : de 100000 à 900000 m",
+    "UTM northing: from 0 to 10000000 m": "Coordonnée nord UTM : de 0 à 10000000 m",
+    "UTM zone": "Zone UTM",
+    "UTM zone: a number from 1 to 60 and a band letter from C to X, such as 31T": "Zone UTM : un nombre de 1 à 60 et une lettre de bande de C à X, comme 31T",
     "Unblock account": "Débloquer cet utilisateur",
     "Undo": "Annuler",
     "Undo the decision": "Annuler la décision",
@@ -2001,6 +2049,8 @@
     "Validity date:": "Date de validité :",
     "Vertical speed": "Vitesse verticale",
     "Very complex (steps, narrow sections, ridges...)": "Très complexe (marches, étroitures, barres…)",
+    "Video player: %{title}": "Lecteur vidéo : %{title}",
+    "Videos": "Vidéos",
     "View all avalanche history": "Voir tous les événements",
     "View details": "Voir les détails",
     "View in other lang": "Voir dans une autre langue",
@@ -2018,6 +2068,7 @@
     "Want to take part or get involved? Join us!": "Pour participer ou vous investir : rejoignez nous !",
     "Warning, this transport is on demand ⚠": "Attention, ce transport est à la demande ⚠",
     "Warning: This action cannot be undone!": "Attention : cette action est irréversible !",
+    "Watch on %{site} (new tab)": "Voir sur %{site} (nouvel onglet)",
     "Waypoint's main properties": "Principales données du point de passage",
     "Waypoint's textual description": "Descriptions textuelles du point de passage",
     "Waypoints": "Points de passage",
@@ -2300,6 +2351,9 @@
     "climbing_rating_median": "Cotation médiane",
     "climbing_rating_min": "Cotation minimale",
     "climbing_styles": "Styles d'escalade",
+    "close": {
+      "video": "fermer"
+    },
     "closed": {
       "lift_status": "fermées"
     },
@@ -2378,6 +2432,7 @@
       "langs": "allemand"
     },
     "decathlon": "Decathlon",
+    "degrees": "degrés",
     "deleted": "supprimé",
     "deleted locale:": "version linguistique supprimée :",
     "deleted since: this link will not be restored": "supprimé entre-temps : l'association à ce document ne sera pas restaurée",
@@ -2561,6 +2616,7 @@
       "$$noContext": "aide",
       "image_categories": "aide"
     },
+    "hemisphere": "hémisphère",
     "highline": {
       "slackline_types": "Highline"
     },
@@ -2867,6 +2923,9 @@
       "climbing_indoor_types": "couenne"
     },
     "place": "Lieu",
+    "play": {
+      "video": "lire"
+    },
     "please consult the server logs": {
       "API message": "Erreur inattendue, merci de contacter dev@camptocamp.org"
     },
@@ -2993,6 +3052,7 @@
     "secondary_impacted": {
       "author_statuses": "victime secondaire"
     },
+    "seconds": "secondes",
     "see actual version": "voir la version actuelle",
     "selected": "sélectionné",
     "sensitive_months:": "Période de vigilance :",
@@ -3197,6 +3257,10 @@
       "activities": "Via ferrata"
     },
     "via_ferrata_rating": "Cotation via ferrata",
+    "video not checked yet": "vidéo pas encore vérifiée",
+    "video not playable here": "vidéo non lisible ici",
+    "video plays": "vidéo lisible",
+    "video removed": "vidéo supprimée",
     "virtual": {
       "waypoint_types": "virtuel"
     },
