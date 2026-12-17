@@ -2419,30 +2419,61 @@ function onDocumentsClick(event: MapMouseEvent) {
     // (the identification of the protection areas goes on: they may be at the same place)
     if (showDensityOverlays.value) listRecentTracks(event, touch);
     if (!protectionAreasVisible.value) return;
-    const extent = getExtent();
-    if (!intersects(extent, swissExtent)) return;
-    const canvas = map!.getContainer();
-    respecterCestProtegerService
-      .identify(
-        fromLonLat([event.lngLat.lng, event.lngLat.lat]) as [number, number],
-        extent,
-        canvas.clientWidth,
-        canvas.clientHeight,
-        $language.current!
-      )
-      .then(({ data }) => {
-        if (data.results?.length) {
-          // if there are several results, then there must be an area and an allowed path. select area
-          // (a click since then asked for another card)
-          if (click !== protectionClicks) return;
-          openProtectionCard(event, SwissProtectionAreaInformation, {
-            data:
-              data.results.find((result: { geometry: { type: string } }) => result.geometry.type === 'MultiPolygon') ??
-              data.results[0],
-          });
-        }
-      });
+    // asked already by the handler of the protection areas, that has the answer wait for this click
+    if (earlyIdentify?.event === event) earlyIdentify.state.click = click;
+    else identifySwissProtection(event, { click });
   }
+}
+
+// the Swiss federal map is asked for the areas under a click; a click since then (the state is the click it is for) has
+// it drop the answer
+function identifySwissProtection(event: MapMouseEvent, state: { click: number }) {
+  const extent = getExtent();
+  if (!intersects(extent, swissExtent)) return;
+  const canvas = map!.getContainer();
+  respecterCestProtegerService
+    .identify(
+      fromLonLat([event.lngLat.lng, event.lngLat.lat]) as [number, number],
+      extent,
+      canvas.clientWidth,
+      canvas.clientHeight,
+      $language.current!
+    )
+    .then(({ data }) => {
+      if (data.results?.length) {
+        // if there are several results, then there must be an area and an allowed path. select area
+        if (state.click !== protectionClicks) return;
+        openProtectionCard(event, SwissProtectionAreaInformation, {
+          data:
+            data.results.find((result: { geometry: { type: string } }) => result.geometry.type === 'MultiPolygon') ??
+            data.results[0],
+        });
+      }
+    });
+}
+
+// The protection areas over the avalanche bulletins (which have the click before the documents): the card of a sensitive
+// area replaces that of the region, as the answer of the Swiss federal map does when it comes. The click goes on to the
+// other handlers, but for an area of the map itself, with no document or track under the pointer
+let earlyIdentify: { event: MapMouseEvent; state: { click: number } } | null = null;
+function onProtectionClick(event: MapMouseEvent) {
+  earlyIdentify = null;
+  if (is3d.value || !protectionAreasVisible.value) return false;
+  const touch = isTouch(event);
+  const { clickedTracks, hit, document } = pickAt(event.point, touch ? TOUCH_HIT_TOLERANCE : HIT_TOLERANCE, [
+    'protection-fill',
+  ]);
+  if (document || clickedTracks.length) return false;
+  const click = ++protectionClicks;
+  if (hit?.layer.id === 'protection-fill') {
+    closeSheet();
+    openProtectionCard(event, BiodivInformation, { data: JSON.parse(hit.properties.biodivData as string) });
+    return true;
+  }
+  if (hit) return false;
+  earlyIdentify = { event, state: { click } };
+  identifySwissProtection(event, earlyIdentify.state);
+  return false;
 }
 
 // The owner of the map adds its layers when the style is loaded, once: the style is made once and then changed in place.
@@ -2481,6 +2512,8 @@ const handlers = pointerHandlers();
 // the editor has the clicks
 handlers.add({ priority: POINTER_PRIORITY.editor, onClick: () => !!editor });
 handlers.add({ priority: POINTER_PRIORITY.view3d, onClick: onClick3d });
+// after the icons of the overlays, before their regions (the bulletins)
+handlers.add({ priority: 48, onClick: onProtectionClick });
 handlers.add({ priority: POINTER_PRIORITY.documents, onClick: onDocumentsClick, onHover: onPointerMove });
 
 // the features of the layers a handler asks for, under the pointer
@@ -5071,22 +5104,23 @@ button.ol-control-layer-switcher-close {
   }
 }
 
+/* above the edit-map link of OpenTopoMap, which sits at the same corner */
 .c2c-map-slopes-legend {
-  bottom: calc(2.3em + var(--map-inset-bottom, 0px));
+  bottom: calc(1.8em + 2 * var(--map-button-size) + var(--map-inset-bottom, 0px));
   right: 0.5em;
   display: flex;
   align-items: center;
   gap: 0.3em;
-  padding: 0.1em 0.4em;
-  font-size: 0.75em;
+  padding: 0.25em 0.6em;
+  font-size: 1em;
   color: #333333;
   background-color: rgba(255, 255, 255, 0.8);
 }
 
 .c2c-map-slopes-ramp {
-  width: 8em;
-  height: 0.7em;
-  border-radius: 2px;
+  width: 12em;
+  height: 1.2em;
+  border-radius: 3px;
 }
 
 /* the layer thumbnails are cropped to the button */

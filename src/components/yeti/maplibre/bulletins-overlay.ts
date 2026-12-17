@@ -11,6 +11,8 @@ import {
   idsByLevel,
   interiorPoint,
   isCurrent,
+  viewportBox,
+  visiblePoint,
   type RatedRow,
   ratedRows,
 } from './bulletin-regions-layout';
@@ -34,14 +36,52 @@ const DIAMONDS = 'yeti-bulletins-diamonds';
 const NEUTRAL = `${REGIONS}-neutral`;
 const NEUTRAL_LINE = `${REGIONS}-neutral-line`;
 const RATED = `${REGIONS}-rated`;
+const RATED_BAND = `${REGIONS}-rated-band`;
 const RATED_LINE = `${REGIONS}-rated-line`;
 const NEUTRAL_COLOR = '153, 153, 153';
-// the diamond at the heart of each rated region, from this zoom of OpenLayers on (as on the former ENSG zones)
+// the diamond at the heart of each rated region shows from this zoom of OpenLayers on, the winter routes (see
+// ICON_MIN_ZOOM) from a later one
+const DIAMOND_MIN_ZOOM = 8;
+// from this zoom (OpenLayers) the colour is gone, only the borders stay (thicker), and each diamond follows the part of
+// its region in view
+const BORDER_ZOOM = 10;
+// the colour of the regions fades out between these zooms (OpenLayers)
+const FADE_START_ZOOM = 8;
+// the inner band along the borders (the halo of the former map) shows up to this zoom (OpenLayers)
+const BAND_MAX_ZOOM = 13;
 export const ICON_MIN_ZOOM = 11;
 const ICON_SIZE = 80;
 export const ZOOM_OFFSET = 1;
 // the same zoom for the layers that show with the diamonds, in the zoom of MapLibre (a hair under, for the zoom of a fit)
 export const ICON_MIN_ZOOM_MAPLIBRE = ICON_MIN_ZOOM - ZOOM_OFFSET - 0.001;
+const DIAMOND_MIN_ZOOM_MAPLIBRE = DIAMOND_MIN_ZOOM - ZOOM_OFFSET;
+const BORDER_ZOOM_MAPLIBRE = BORDER_ZOOM - ZOOM_OFFSET;
+const ml = (zoom: number) => zoom - ZOOM_OFFSET;
+// the opacity of a fill: full up to the start of the fade, none from the border zoom on
+const fade = (opacity: number): ExpressionSpecification => [
+  'interpolate',
+  ['linear'],
+  ['zoom'],
+  ml(FADE_START_ZOOM),
+  opacity,
+  BORDER_ZOOM_MAPLIBRE,
+  0,
+];
+// the width of the borders: doubled once the colour is gone
+const BORDER_WIDTH: ExpressionSpecification = ['step', ['zoom'], 1, BORDER_ZOOM_MAPLIBRE + 0.001, 2];
+// the inner band: wide (a line is centred on the border, the half outside is hidden under the neighbour's colour or
+// the map) while the colour fades, narrow after it
+const BAND_WIDTH: ExpressionSpecification = [
+  'interpolate',
+  ['linear'],
+  ['zoom'],
+  ml(FADE_START_ZOOM),
+  6,
+  BORDER_ZOOM_MAPLIBRE,
+  12,
+  BORDER_ZOOM_MAPLIBRE + 1,
+  6,
+];
 const LEVELS = [0, 1, 2, 3, 4, 5];
 // the ratings change with every bulletin (and end with it): fetched again once old, or when one of them is over
 const RATINGS_MAX_AGE = 15 * 60 * 1000;
@@ -61,12 +101,9 @@ export function diamondSvg(level: number): string {
 
 // the colour of the rated regions: by id, one branch for each danger level
 export function ratedColor(byLevel: Map<number, string[]>): ExpressionSpecification | string {
-  const fallback = dangerColor(0).replace('rgb(', 'rgba(').replace(')', ', 0.65)');
+  const fallback = dangerColor(0);
   if (!byLevel.size) return fallback;
-  const branches = [...byLevel].flatMap(([level, ids]) => [
-    ids,
-    dangerColor(level).replace('rgb(', 'rgba(').replace(')', ', 0.65)'),
-  ]);
+  const branches = [...byLevel].flatMap(([level, ids]) => [ids, dangerColor(level)]);
   return ['match', ['get', 'id'], ...branches, fallback] as unknown as ExpressionSpecification;
 }
 
@@ -89,7 +126,7 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
             type: 'fill',
             source: REGIONS,
             layout: hidden,
-            paint: { 'fill-color': `rgba(${NEUTRAL_COLOR}, 0.45)` },
+            paint: { 'fill-color': `rgb(${NEUTRAL_COLOR})`, 'fill-opacity': fade(0.45) },
           },
           anchors.overlays
         );
@@ -100,7 +137,7 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
             type: 'line',
             source: REGIONS,
             layout: hidden,
-            paint: { 'line-color': `rgba(${NEUTRAL_COLOR}, 0.8)`, 'line-width': 1 },
+            paint: { 'line-color': `rgba(${NEUTRAL_COLOR}, 0.8)`, 'line-width': BORDER_WIDTH },
           },
           anchors.overlays
         );
@@ -112,7 +149,24 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
             source: REGIONS,
             filter: NONE,
             layout: hidden,
-            paint: { 'fill-color': ratedColor(new Map()) as string },
+            paint: { 'fill-color': ratedColor(new Map()) as string, 'fill-opacity': fade(0.9) },
+          },
+          anchors.overlays
+        );
+        base.addLayer(
+          map,
+          {
+            id: RATED_BAND,
+            type: 'line',
+            source: REGIONS,
+            filter: NONE,
+            maxzoom: ml(BAND_MAX_ZOOM),
+            layout: hidden,
+            paint: {
+              'line-color': ratedColor(new Map()) as string,
+              'line-opacity': 0.75,
+              'line-width': BAND_WIDTH,
+            },
           },
           anchors.overlays
         );
@@ -124,7 +178,7 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
             source: REGIONS,
             filter: NONE,
             layout: hidden,
-            paint: { 'line-color': 'rgba(0, 0, 0, 0.7)', 'line-width': 1 },
+            paint: { 'line-color': 'rgba(0, 0, 0, 0.85)', 'line-width': BORDER_WIDTH },
           },
           anchors.overlays
         );
@@ -134,17 +188,27 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
             id: DIAMONDS,
             type: 'symbol',
             source: DIAMONDS,
-            minzoom: ICON_MIN_ZOOM_MAPLIBRE,
+            minzoom: DIAMOND_MIN_ZOOM_MAPLIBRE,
             layout: {
               ...hidden,
               'icon-image': ['concat', `${DIAMONDS}-`, ['to-string', ['get', 'level']]],
+              // from nothing at the minimum zoom to full size a zoom further
+              'icon-size': [
+                'interpolate',
+                ['linear'],
+                ['zoom'],
+                DIAMOND_MIN_ZOOM_MAPLIBRE,
+                0,
+                DIAMOND_MIN_ZOOM_MAPLIBRE + 1,
+                1,
+              ],
               'icon-allow-overlap': true,
               'icon-ignore-placement': true,
             },
           },
           anchors.points
         );
-        const layerIds = [NEUTRAL, NEUTRAL_LINE, RATED, RATED_LINE, DIAMONDS];
+        const layerIds = [NEUTRAL, NEUTRAL_LINE, RATED, RATED_BAND, RATED_LINE, DIAMONDS];
 
         let removed = false;
         base.onRemove(() => (removed = true));
@@ -168,12 +232,35 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
           map.setFilter(NEUTRAL, ['!', ['any', inIds(ids), inIds(hide)]] as ExpressionSpecification);
           map.setFilter(NEUTRAL_LINE, ['!', ['any', inIds(ids), inIds(hide)]] as ExpressionSpecification);
           map.setFilter(RATED, inIds(ids));
+          map.setFilter(RATED_BAND, inIds(ids));
           map.setFilter(RATED_LINE, inIds(ids));
-          map.setPaintProperty(RATED, 'fill-color', ratedColor(idsByLevel(rows)));
+          const color = ratedColor(idsByLevel(rows));
+          map.setPaintProperty(RATED, 'fill-color', color);
+          map.setPaintProperty(RATED_BAND, 'line-color', color);
+          updateDiamonds();
+        }
+
+        // the diamonds: at the heart of each region, or of the part of it in view once the colour is gone
+        function updateDiamonds() {
+          const rows = ratedRows(ratings);
+          const ids = [...rows.keys()];
+          const bounds = map.getBounds();
+          const view =
+            map.getZoom() >= BORDER_ZOOM_MAPLIBRE
+              ? viewportBox([bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()])
+              : null;
+          const inView = new Map<string, GeoJSON.Position>();
+          if (view) {
+            for (const region of regions) {
+              if (!rows.has(region.properties.id)) continue;
+              const point = visiblePoint(region.geometry, view);
+              if (point) inView.set(region.properties.id, point);
+            }
+          }
           (map.getSource(DIAMONDS) as GeoJSONSource).setData({
             type: 'FeatureCollection',
             features: ids.flatMap((id) => {
-              const coordinates = points.get(id);
+              const coordinates = inView.get(id) ?? points.get(id);
               return coordinates
                 ? [
                     {
@@ -283,6 +370,12 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
           loadServices();
         };
 
+        const onMoveEnd = () => {
+          if (Yetix.showAvalancheBulletins && regions.length) updateDiamonds();
+        };
+        map.on('moveend', onMoveEnd);
+        base.onRemove(() => map.off('moveend', onMoveEnd));
+
         // the diamonds are images of the map, one for each danger level
         Promise.all(
           LEVELS.map((level) => addSvgImage(map, `${DIAMONDS}-${level}`, diamondSvg(level), ICON_SIZE))
@@ -312,8 +405,11 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
           () => Yetix.showAvalancheBulletins,
           (show) => {
             for (const id of layerIds) map.setLayoutProperty(id, 'visibility', visibility(show));
-            if (show) load();
-            else close();
+            if (show) {
+              load();
+              // the map may have moved while it was hidden
+              if (regions.length) updateDiamonds();
+            } else close();
           },
           { immediate: true }
         );
