@@ -12,13 +12,6 @@
     "4": {
       "paragliding_ratings": "P4"
     },
-    "%{action} a new point on an existing line": "%{action}: einen neuen Punkt auf einer bestehenden Linie",
-    "%{action} last point with the Backspace key": "%{action}: den letzten Punkt mit der Rücktaste",
-    "%{action} new lines chunks": "%{action}: neue Linienabschnitte",
-    "%{action} points by moving them": "%{action}: Punkte, indem Sie sie verschieben",
-    "%{action} to start or load a new one": "%{action}, um eine neue zu beginnen oder zu laden",
-    "%{action} with Alt + click": "%{action} mit Alt + Klick",
-    "%{action} with Ctrl + click": "%{action} mit Strg + Klick",
     "%{association} is a non profit organization, where volunteers manage the camptocamp.org website": "%{association} ist eine gemeinnützige Einrichtung, in der Freiwillige die Webseite camptocamp.org verwalten",
     "%{contests} are in memory of %{sophie}, who represents both all the friends who have died in the mountains (see also %{tribute}) and all those who keep Camptocamp alive.": "%{contests} sind in Erinnerung an %{sophie}, die sowohl für alle in den Bergen verstorbenen Freunde (siehe auch %{tribute}) als auch für all diejenigen steht, die Camptocamp am Leben erhalten.",
     "%{day} (forecast): fresh snow %{min} to %{max} cm, rain %{rain} mm": "%{day} (Prognose): Neuschnee %{min} bis %{max} cm, Regen %{rain} mm",
@@ -111,10 +104,6 @@
       "%{n} persönliches Bild des Autors ebenfalls gelöscht",
       "%{n} persönliche Bilder des Autors ebenfalls gelöscht"
     ],
-    "%{n} point": [
-      "%{n} Punkt",
-      "%{n} Punkte"
-    ],
     "%{n} route added to your outing": [
       "%{n} Route zu Ihrem Tourenbericht hinzugefügt",
       "%{n} Routen zu Ihrem Tourenbericht hinzugefügt"
@@ -151,10 +140,6 @@
     "(%{n} missing field)": [
       "(%{n} fehlendes Feld)",
       "(%{n} fehlende Felder)"
-    ],
-    "(after: %{n} point)": [
-      "(nachher: %{n} Punkt)",
-      "(nachher: %{n} Punkte)"
     ],
     "(frees %{size})": "(gibt %{size} frei)",
     "(temporary redirection)": "(vorübergehende Weiterleitung)",
@@ -259,7 +244,6 @@
     "Action - prix du public": {
       "Sophie picture context": "Aktion - Publikumspreis"
     },
-    "Action is disabled. You must confirm simplified geometry first.": "Diese Aktion ist inaktiv. Bitte zuerst die laufende Vereinfachung bestätigen.",
     "Actions": "Aktionen",
     "Activity feed": "Aktivitäts-Feed",
     "Activity trackers": "Aktivitätentracker",
@@ -271,9 +255,7 @@
     "Add an avalanche report": "Einen Lawinenbericht hinzufügen",
     "Add here maps not automatically referenced": "Hier Karten hinzufügen, die nicht automatisch referenziert wurden",
     "Add images": "Bilder hinzufügen",
-    "Add more points": "Weitere Punkte hinzufügen",
     "Add my outing": "Tourenbericht",
-    "Add or remove point": "Punkt hinzufügen oder entfernen",
     "Add page break before each document": "Einen Seitenumbruch vor jedem Dokument einfügen",
     "Add the first outing": "Ersten Tourenbericht hinzufügen",
     "Add title…": "Titel hinzufügen…",
@@ -370,7 +352,6 @@
     "Back with a network, open My drafts (in your account menu) and publish: nothing is sent without you. A new outing form also offers to continue your drafts.": "Sobald Sie wieder eine Internetverbindung haben, öffnen sie \"Meine Entwürfe\" aus Ihrem Menü und tippen Sie auf Veröffentlichen: Ohne Ihre Zustimmung wird nichts übertragen. Ein neues Tourenformular bietet auch an, Ihre Entwürfe fortzusetzen.",
     "Bare address": "Nackte Adresse",
     "Base layer": "Kartenhintergrund",
-    "Base layers": "Grundkarte",
     "Basemap (at)": {
       "Map layer": "Österreich"
     },
@@ -378,7 +359,6 @@
       "Map layer": "Österreich Luftbild"
     },
     "Be careful, in wet snow, no factor to reduce orientation or attendance can be applied.": "Vorsicht, bei Nassschnee kann kein Reduktionsfaktor für Exposition oder Begehungshäufigkeit angewendet werden.",
-    "Be careful:": "Achtung:",
     "Be mindful of the departure time for your return trip!": "Achten Sie auf die Abfahrtszeit für Ihre Rückreise!",
     "Beginner": "Einsteiger",
     "Beginner Reduction Method": "Einsteiger-Reduktionsmethode",
@@ -536,11 +516,7 @@
       "Sophie picture context": "Liebling"
     },
     "Crag climbing gear": "Kletterausrüstung",
-    "Create": {
-      "yeti": "Erstellen"
-    },
     "Create a new report": "Neuen Unfallbericht verfassen",
-    "Create a simplified version of the geometry by reducing the amount of points": "Eine vereinfachte Version der Geometrie erstellen, indem die Anzahl der Punkte reduziert wird",
     "Create an account": "Ein Benutzerkonto anlegen",
     "Create an account to find your favourites on all your devices.": "Erstellen Sie ein Benutzerkonto, damit Sie Ihre Favoriten auf all Ihren Geräten finden können.",
     "Create an outing with this track": "Einen Tourenbericht mit diesem Track erstellen",
@@ -576,12 +552,7 @@
     "Degrees: a whole number from 0 to 180": "Grad: eine ganze Zahl von 0 bis 180",
     "Degrees: a whole number from 0 to 90": "Grad: eine ganze Zahl von 0 bis 90",
     "Deletable until %{date}": "Löschbar bis %{date}",
-    "Delete": {
-      "$$noContext": "Löschen",
-      "yeti": "Löschen"
-    },
-    "Delete a line chunk": "Linienabschnitt löschen",
-    "Delete a point": "Einen Punkt löschen",
+    "Delete": "Löschen",
     "Delete folder": "Ordner löschen",
     "Delete image": "Bild löschen",
     "Delete route": "Route löschen",
@@ -672,17 +643,13 @@
     "Drag a rectangle over the points to select": "Ein Rechteck über die auszuwählenden Punkte ziehen",
     "Drag to move it. Summits too close together or too far apart? Pinch to fit them.": "Ziehen, um sie zu verschieben. Gipfel zu eng beieinander oder zu weit auseinander? Mit zwei Fingern anpassen.",
     "Drag to resize the map, double-click to reset": "Ziehen, um die Kartengröße anzupassen, doppelklicken, um die ursprüngliche Größe wiederherzustellen.",
-    "Draw": {
-      "$$noContext": "Zeichnen",
-      "yeti": "Zeichnen"
-    },
+    "Draw": "Zeichnen",
     "Draw a new track on the map": "Einen neuen Track auf der Karte zeichnen",
     "Draw another area": "Einen weiteren Bereich zeichnen",
     "Draw another segment": "Ein weiteres Segment zeichnen",
     "Draw here": "Hier zeichnen",
     "Draw the area: click to add a point": "Bereich zeichnen: klicken, um einen Punkt hinzuzufügen",
     "Draw: click to add a point": "Zeichnen: klicken, um einen Punkt hinzuzufügen",
-    "Drawing tips": "Zeichentipps",
     "Drawn track": "Gezeichneter Track",
     "Drop GPX, KML, GeoJSON, FIT or TCX files on the map, or import them: they stay in this browser": "Legen Sie GPX-, KML-, GeoJSON-, FIT- oder TCX-Dateien auf der Karte ab oder importieren Sie sie: Sie bleiben in diesem Browser",
     "Drop images here or click to upload": "Bilder per Drag&Drop oder durch Klick hochladen",
@@ -699,10 +666,7 @@
     "Easting": "Ostwert",
     "Easy mountain climbing gear": "Alpines Felsklettern von F bis AD",
     "Easy snow ice mixed gear": "Gletscher-, Eistouren und kombiniertes Bergsteigen von L bis WS+",
-    "Edit": {
-      "$$noContext": "Bearbeiten",
-      "yeti": "Bearbeiten"
-    },
+    "Edit": "Bearbeiten",
     "Edit a document": "Dokument bearbeiten",
     "Edit and improve map on Openstreetmap.org": "OpenStreetMap-Karte bearbeiten und verbessern",
     "Edit associations": "Verbindungen bearbeiten",
@@ -815,7 +779,6 @@
     "From": "Von",
     "From %{start} to %{end}": "Von %{start} bis %{end}",
     "From danger 3, consider the slopes which dominate the route": "Betrachten Sie ab Gefahrenstufe 3 die Hänge, die die Route dominieren",
-    "From the interface": "Über die Oberfläche",
     "Full bulletin": "Vollständiges Lawinenbulletin",
     "Full view": "Vollansicht",
     "Fullname": "Name im Tourenportal",
@@ -825,7 +788,6 @@
     "General": "Allgemein",
     "General information": "Allgemeine Information",
     "Generate elevations": "Höhen generieren",
-    "Generate new elevations": "Neue Höhen generieren",
     "Geographical data could not be retrieved": "Die geografischen Daten konnten nicht abgerufen werden",
     "Geolocation": "Geolokalisierung",
     "Geolocation is not supported by your browser.": "Geolokalisierung wird von Ihrem Browser nicht unterstützt.",
@@ -961,7 +923,6 @@
     "Internal error, please retry": {
       "API message": "Interner Fehler, bitte erneut versuchen"
     },
-    "Interpolate value should be a number > 0": "Der Interpolationswert muss > 0 sein",
     "Invalid certificate": "Ungültiges Zertifikat",
     "Invalid date": "Ungültiges Datum",
     "Invalid email address": {
@@ -971,7 +932,6 @@
     "Invalid password": {
       "API message": "Ungültiges Passwort"
     },
-    "Invalid value": "Ungültiger Wert",
     "Is the cloud base lifting? Go and see.": "Hebt sich die Wolkendecke? Schauen Sie nach.",
     "Issue report": "Problembericht",
     "It comes back with its history, associations and comments, as it was when deleted. The links to documents deleted since are not restored.": "Das Dokument wird mit seiner Versionsgeschichte, seinen Verknüpfungen und Kommentaren wiederhergestellt, so wie es zum Zeitpunkt der Löschung war. Verknüpfungen zu Dokumenten, die inzwischen gelöscht wurden, werden nicht wiederhergestellt.",
@@ -1145,7 +1105,6 @@
     },
     "More": "Mehr",
     "More details": "Mehr Details",
-    "More info": "Mehr Info",
     "More info on meteoblue.com": "Mehr auf meteoblue.com",
     "More routes are available. You can move the map, specify the name or set an activity to filter them out.": "Es sind mehr Routen verfügbar. Sie können die Karte verschieben, den Namen angeben oder eine Aktivität festlegen, um sie herauszufiltern.",
     "More than 30 days old": "Älter als 30 Tage",
@@ -1179,7 +1138,6 @@
     "Necessary cookies": "Benötigte Cookies",
     "Necessary cookies are essential for the proper functioning of our website and cannot be disabled. They are sent to your computer or device when you ask for a specific action or service, e.g. when you log in, fill out a form or define your cookie preferences. If you configure your computer to block these cookies or to warn you of their existence, our website will not function fully.": "Die benötigten Cookies sind für das ordnungsgemäße Funktionieren unserer Website unerlässlich und können nicht deaktiviert werden. Sie werden an Ihren Computer oder Ihr Gerät gesendet, wenn Sie eine bestimmte Aktion oder einen bestimmten Dienst anfordern, z. B. wenn Sie sich anmelden, ein Formular ausfüllen oder Ihre Cookie-Einstellungen festlegen. Wenn Sie Ihren Browser so einstellen, dass er diese Cookies blockiert oder Sie vor ihnen warnt, wird unsere Website nicht vollständig funktionieren.",
     "Need a network": "Internetverbindung erforderlich",
-    "Network error.": "Netzwerkfehler.",
     "Never checked by hand": "Nie manuell überprüft",
     "Never followed: to correct": "Nie verfolgt: zu korrigieren",
     "Never followed: to remove": "Nie verfolgt: zu entfernen",
@@ -1201,7 +1159,6 @@
     "Next page": "Nächste Seite",
     "Nivose beacon": "Nivose-Beacon",
     "Nivose beacons": "Nivose-Beacons",
-    "No": "Nein",
     "No access points available": "Keine Zugangspunkte verfügbar",
     "No account yet?": "Noch kein Konto?",
     "No activity found": "Keine Aktivität gefunden",
@@ -1275,7 +1232,6 @@
     "Not logged in": "Nicht angemeldet",
     "Not removed before": "Nicht entfernt vor",
     "Not replaced in these texts, where the address is written otherwise: to change by hand.": "In diesen Texten nicht ersetzt, da die Adresse dort anders geschrieben ist: manuell zu ändern.",
-    "Not simplified yet": "Noch nicht vereinfacht",
     "Not the right page (by hand)": "Nicht die richtige Seite (manuell)",
     "Not the right page any more": "Nicht mehr die richtige Seite",
     "Note that comments have to be transferred manually in Discourse before merging.": "Beachten Sie, dass Kommentare vor dem Zusammenführen in Discourse manuell übertragen werden müssen.",
@@ -1291,7 +1247,6 @@
     "Offline: open Favourites": "Offline: Favoriten öffnen",
     "Ok": "OK",
     "Old copy": "Veraltete Kopie",
-    "On a drawn line": "An einer gezeichneten Linie",
     "On a point": "Auf einem Punkt",
     "On a route, tap Add my outing: the form opens even without a network.": "Tippen Sie bei einer Route auf „Tourenbericht hinzufügen“: Das Formular öffnet sich auch ohne Netzwerkverbindung.",
     "On a topo, tap the bookmark at the top: it goes to your favourites.": "Tippen Sie bei einem Topo oben auf das Lesezeichen: Es wird zu Ihren Favoriten hinzugefügt.",
@@ -1304,8 +1259,6 @@
     "On your phone, open this site in the browser, then add it to the home screen from the Share menu (iPhone) or the ⋮ menu (Android).": "Öffnen Sie diese Website auf Ihrem Telefon im Browser und fügen Sie sie über das Teilen-Menü (iPhone) oder das ⋮-Menü (Android) zum Home-Bildschirm hinzu.",
     "On {site}": "Auf {site}",
     "Once validated by a moderator of the topoguide and by a moderator of the forum, the account is merged into the target account, in the topoguide and in the forum: this cannot be undone.": "Sobald ein Moderator des Tourenportals und ein Forumsmoderator den Vorgang bestätigt haben, wird das Benutzerkonto sowohl im Tourenportal als auch im Forum mit dem Zielkonto zusammengeführt. Dieser Vorgang kann nicht rückgängig gemacht werden.",
-    "One or more line chunks will generate more than 3000 points. Adjust distance to generate less points.": "Ein bzw. mehrere Linienabschnitte werden mehr als 3000 Punkte generieren. Bitte die Distanz anpassen, um weniger Punkte zu generieren.",
-    "One or more route could not be processed:": "Ein bzw. mehrere Linienabschnitte konnten nicht verarbeitet werden:",
     "Only documents less than 30 days old can be deleted": {
       "API message": "Nur Dokumente, die jünger als 30 Tage sind, können gelöscht werden"
     },
@@ -1317,7 +1270,6 @@
     "Only the most recent ones are listed": "Nur die neuesten werden angezeigt",
     "Only the title of this photo changes.": "Nur der Titel dieses Fotos wird geändert.",
     "Only this site": "Nur diese Seite",
-    "Opacity": "Deckkraft",
     "Open a route, a waypoint or an outing, and tap the bookmark at the top.": "Öffnen Sie eine Route, einen Wegpunkt oder einen Tourenbericht und tippen Sie oben auf das Lesezeichen.",
     "Open fields to deeply explain the event circumstances.": "Freies Feld, um die Ereignisumstände genau zu beschreiben.",
     "Open fields to detail the picture's context": "Freies Feld, um den Kontext des Bilds zu beschreiben",
@@ -1457,7 +1409,6 @@
       "Map controls": "Fortschritt"
     },
     "Protect document": "Dokument schützen",
-    "Protected areas": "Naturschutzgebiete",
     "Protection area:": "Schutzgebiet:",
     "Protection status": "Schutzstatus",
     "Provide information and improve its quality, following the contribution rules and respecting copyright.": "Sie sind eingeladen, die Informationen zu vervollständigen und die Qualität des Dokuments zu verbessern, indem Sie die Regeln für Beiträge befolgen und das Urheberrecht respektieren.",
@@ -1499,7 +1450,6 @@
     "Refresh": "Aktualisieren",
     "Register": "Registrieren",
     "Regulations": "Bestimmungen",
-    "Regulatory zone": "Regulierte Zone",
     "Remember me": "Angemeldet bleiben",
     "Remove": "Entfernen",
     "Remove account": "Konto entfernen",
@@ -1627,7 +1577,6 @@
     "Select one or more winter routes on the map": "Bitte eine bzw. mehrere Winterrouten auf der Karte auswählen",
     "Select option": "Optionen wählen",
     "Select the points in a rectangle": "Punkte in einem Rechteck auswählen",
-    "Select tolerance (preview result on map)": "Toleranz wählen (Vorschau auf der Karte)",
     "Send reset email": "E-Mail zum Zurücksetzen senden",
     "Sensitive area:": "Empfindliches Naturgebiet:",
     "Sensitive areas": "Empfindliche Naturgebiete",
@@ -1678,7 +1627,6 @@
     "Sign in to publish your outings. They stay saved on this device.": "Melden Sie sich an, um Ihre Tourenberichte zu veröffentlichen. Sie bleiben auf dem Telefon gespeichert.",
     "Sign in to see your drafts.": "Melden Sie sich an, um Ihre Entwürfe anzuzeigen.",
     "Sign in to see yours.": "Melden Sie sich an, um Ihre Touren anzuzeigen.",
-    "Simplify": "Vereinfachen",
     "Simplify the selection": "Die Auswahl vereinfachen",
     "Simplify: fewer points, keeping the peaks and the dips": "Vereinfachen: weniger Punkte, Gipfel und Senken bleiben erhalten",
     "Site addresses": "Adressen der Website",
@@ -1715,13 +1663,11 @@
     "South side: %{elevation}": "Südseite: %{elevation}",
     "Spam word in the title": "Spam-Wort im Titel",
     "Spam: its contributions are deleted, its forum account too": "Spam: Die Beiträge werden gelöscht, ebenso das Forumskonto.",
-    "Species zone": "Artenzone",
     "Speed": {
       "$$noContext": "Geschwindigkeit",
       "Map controls": "Geschwindigkeit"
     },
     "Split into two segments here": "Hier in zwei Segmente teilen",
-    "Split line": "Linie teilen",
     "Split: the selection becomes a segment of its own": "Teilen: Die Auswahl wird zu einem eigenen Segment",
     "Start": "Los geht's",
     "Start a new outing": "Eine neue Tour starten",
@@ -1959,7 +1905,6 @@
       "API message": "Dieses Feld muss eine gültige ISBN sein."
     },
     "This image is linked to this document only. Unlinked, it would be linked to no document: nobody would find it any more.": "Dieses Bild ist nur diesem Dokument verknüpft. Wird die Verknüpfung aufgehoben, so ist es keinem Dokument mehr zugeordnet: Niemand würde es dann mehr finden.",
-    "This is a preview. Geometry is not simplified yet. Map interactions and export are disabled.": "Dies ist eine Vorschau. Die Geometrie ist noch nicht vereinfacht. Interaktionen auf der Karte sowie der Export sind deaktiviert.",
     "This is an archived version of this page, as of %{date}": "Dies ist eine archivierte Version dieser Seite, Stand %{date}",
     "This is the first version": "Das ist die erste Version",
     "This is the last version": "Das ist die letzte Version",
@@ -2040,7 +1985,6 @@
     "Too many points: select a shorter part, or use a wider spacing": "Zu viele Punkte: einen kürzeren Abschnitt auswählen oder einen größeren Abstand verwenden",
     "Too many redirections": "Zu viele Weiterleitungen",
     "Too many results: please refine your search.": "Zu viele Ergebnisse: Bitte verfeinern Sie Ihre Suche.",
-    "Too much points": "Zu viele Punkte",
     "Topoguide": {
       "$$noContext": "Tourenportal",
       "Sophie picture context": "Tourenportal"
@@ -2175,7 +2119,6 @@
     "Why install it?": "Warum installieren?",
     "Wide and constant": "Breit und konstant",
     "Wildlife quiet zone": "Wildtierruhezone",
-    "Will generate new points along route, at regular interval, defined by distance in meters": "Legt entlang der Route in regelmäßigen Abständen neue Punkte an, festgelegt durch die Distanz in Metern",
     "Wind slab": "Triebschnee",
     "Winter hiking routes": "Ski/Surf Routen",
     "Winter routes": "Winterrouten",
@@ -3235,7 +3178,6 @@
     "seconds": "Sekunden",
     "see actual version": "Letzte Version anschauen",
     "selected": "ausgewählt",
-    "sensitive_months:": "Sensible Monate:",
     "service_on_demand": {
       "public_transportation_types": "On-Demand-Dienste"
     },

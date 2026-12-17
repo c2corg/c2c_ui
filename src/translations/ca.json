@@ -12,13 +12,6 @@
     "4": {
       "paragliding_ratings": "P4"
     },
-    "%{action} a new point on an existing line": "%{action} un punt nou en una línia existent",
-    "%{action} last point with the Backspace key": "%{action} el darrer punt amb la tecla Retrocés",
-    "%{action} new lines chunks": "%{action} nous segments de línia",
-    "%{action} points by moving them": "%{action} els punts desplaçant-los",
-    "%{action} to start or load a new one": "%{action} per començar o carregar-ne un de nou",
-    "%{action} with Alt + click": "%{action} amb Alt + clic",
-    "%{action} with Ctrl + click": "%{action} amb Ctrl + clic",
     "%{association} is a non profit organization, where volunteers manage the camptocamp.org website": "%{association} és una associació sense ànim de lucre en què uns voluntaris gestionen el lloc camptocamp.org",
     "%{contests} are in memory of %{sophie}, who represents both all the friends who have died in the mountains (see also %{tribute}) and all those who keep Camptocamp alive.": "%{contests} són en memòria de %{sophie}, que representa alhora tots els amics desapareguts a la muntanya (vegeu també %{tribute}) i tots els que fan viure Camptocamp.",
     "%{day} (forecast): fresh snow %{min} to %{max} cm, rain %{rain} mm": "%{day} (previsió): neu recent de %{min} a %{max} cm, pluja %{rain} mm",
@@ -111,10 +104,6 @@
       "%{n} imatge personal del seu autor també suprimida",
       "%{n} imatges personals del seu autor també suprimides"
     ],
-    "%{n} point": [
-      "%{n} punt",
-      "%{n} punts"
-    ],
     "%{n} route added to your outing": [
       "%{n} itinerari afegit a la vostra sortida",
       "%{n} itineraris afegits a la vostra sortida"
@@ -151,10 +140,6 @@
     "(%{n} missing field)": [
       "(%{n} camp que falta)",
       "(%{n} camps que falten)"
-    ],
-    "(after: %{n} point)": [
-      "(després: %{n} punt)",
-      "(després: %{n} punts)"
     ],
     "(frees %{size})": "(allibera %{size})",
     "(temporary redirection)": "(redirecció temporal)",
@@ -220,7 +205,6 @@
     "Action - prix du public": {
       "Sophie picture context": "Acció - premi del públic"
     },
-    "Action is disabled. You must confirm simplified geometry first.": "L'acció està inhabilitada. Primer heu de confirmar la simplificació en curs de la geometria.",
     "Actions": "Accions",
     "Activity feed": "Fil d'activitat",
     "Activity trackers": "Rastrejadors d'activitat",
@@ -232,9 +216,7 @@
     "Add an avalanche report": "Informa d'una allau",
     "Add here maps not automatically referenced": "Afegiu aquí els mapes no adjuntats automàticament",
     "Add images": "Afegeix imatges",
-    "Add more points": "Afegeix-hi més punts",
     "Add my outing": "Afegeix la meva sortida",
-    "Add or remove point": "Afegeix o elimina un punt",
     "Add page break before each document": "Afegeix un salt de pàgina entre cada document",
     "Add the first outing": "Afegeix la primera sortida",
     "Add title…": "Afegiu un títol...",
@@ -331,7 +313,6 @@
     "Back with a network, open My drafts (in your account menu) and publish: nothing is sent without you. A new outing form also offers to continue your drafts.": "Quan torneu a tenir xarxa, obriu Els meus esborranys (al menú del vostre compte) i publiqueu: no s'envia res sense vosaltres. Un formulari de sortida nou també us proposa continuar els vostres esborranys.",
     "Bare address": "Adreça nua",
     "Base layer": "Fons de mapa",
-    "Base layers": "Fons de mapa",
     "Basemap (at)": {
       "Map layer": "Àustria"
     },
@@ -339,7 +320,6 @@
       "Map layer": "Àustria Sat"
     },
     "Be careful, in wet snow, no factor to reduce orientation or attendance can be applied.": "Compte, amb neu humida no es pot aplicar cap factor de reducció d'orientació o de freqüentació.",
-    "Be careful:": "Atenció:",
     "Be mindful of the departure time for your return trip!": "Pareu atenció a l'hora de sortida del trajecte de tornada!",
     "Beginner": "Debutant",
     "Beginner Reduction Method": "mètode de reducció per a debutant",
@@ -498,11 +478,7 @@
       "Sophie picture context": "Desig"
     },
     "Crag climbing gear": "Escalada en totxo",
-    "Create": {
-      "yeti": "Crea"
-    },
     "Create a new report": "Crea un nou informe",
-    "Create a simplified version of the geometry by reducing the amount of points": "Creeu una versió simplificada de la geometria reduint-ne el nombre de punts",
     "Create an account": "Crea un compte",
     "Create an account to find your favourites on all your devices.": "Creeu un compte per trobar els vostres preferits a tots els vostres dispositius.",
     "Create an outing with this track": "Crea una sortida amb aquesta traça",
@@ -540,12 +516,7 @@
     "Degrees: a whole number from 0 to 180": "Graus: un nombre enter de 0 a 180",
     "Degrees: a whole number from 0 to 90": "Graus: un nombre enter de 0 a 90",
     "Deletable until %{date}": "Es pot suprimir fins al %{date}",
-    "Delete": {
-      "$$noContext": "Eliminar",
-      "yeti": "Eliminar"
-    },
-    "Delete a line chunk": "Eliminar un segment de línia",
-    "Delete a point": "Suprimir un punt",
+    "Delete": "Eliminar",
     "Delete folder": "Suprimeix la carpeta",
     "Delete image": "Suprimir la imatge",
     "Delete route": "Suprimir l'itinerari",
@@ -637,17 +608,13 @@
     "Drag a rectangle over the points to select": "Arrossegueu un rectangle sobre els punts que voleu seleccionar",
     "Drag to move it. Summits too close together or too far apart? Pinch to fit them.": "Arrossegueu per moure-la. Cims massa junts o massa separats? Pessigueu per ajustar-los.",
     "Drag to resize the map, double-click to reset": "Arrossegueu per canviar la mida del mapa, feu doble clic per restablir-la",
-    "Draw": {
-      "$$noContext": "Dibuixar",
-      "yeti": "Dibuixar"
-    },
+    "Draw": "Dibuixar",
     "Draw a new track on the map": "Dibuixa una traça nova al mapa",
     "Draw another area": "Dibuixa una altra zona",
     "Draw another segment": "Dibuixa un altre segment",
     "Draw here": "Dibuixa aquí",
     "Draw the area: click to add a point": "Dibuixa la zona: feu clic per afegir un punt",
     "Draw: click to add a point": "Dibuixa: feu clic per afegir un punt",
-    "Drawing tips": "Consells de dibuix",
     "Drawn track": "Traça dibuixada",
     "Drop GPX, KML, GeoJSON, FIT or TCX files on the map, or import them: they stay in this browser": "Deixeu anar fitxers GPX, KML, GeoJSON, FIT o TCX al mapa, o importeu-los: es queden en aquest navegador",
     "Drop images here or click to upload": "Arrossegueu imatges aquí o cliqueu per carregar-ne",
@@ -664,10 +631,7 @@
     "Easting": "Coordenada est",
     "Easy mountain climbing gear": "Alpinisme en roca de F a AD",
     "Easy snow ice mixed gear": "Alpinisme en neu/glaç/mixt de F a PD+",
-    "Edit": {
-      "$$noContext": "Edita",
-      "yeti": "Edita"
-    },
+    "Edit": "Edita",
     "Edit a document": "Modifica el document",
     "Edit and improve map on Openstreetmap.org": "Editar i millorar el mapa OpenStreetMap",
     "Edit associations": "Modifica les associacions",
@@ -781,7 +745,6 @@
     "From": "Des de",
     "From %{start} to %{end}": "De %{start} a %{end}",
     "From danger 3, consider the slopes which dominate the route": "A partir del nivell 3, tingueu en compte els pendents que dominen a l'itinerari",
-    "From the interface": "Des de la interfase",
     "Full bulletin": "Butlletí complet",
     "Full view": "Vista completa",
     "Fullname": "Nom complet",
@@ -790,7 +753,6 @@
     "GPX track": "Traça GPX",
     "General information": "Informació general",
     "Generate elevations": "Genera les altituds",
-    "Generate new elevations": "Genera noves altituds",
     "Geographical data could not be retrieved": "No s'ha pogut recuperar la traça de l'activitat",
     "Geolocation": "Geolocalització",
     "Geolocation is not supported by your browser.": "El vostre navegador no admet la geolocalització.",
@@ -928,7 +890,6 @@
     "Internal error, please retry": {
       "API message": "Error intern, torneu-ho a provar"
     },
-    "Interpolate value should be a number > 0": "El valor d'interpolació ha de ser un nombre >0",
     "Invalid certificate": "Certificat no vàlid",
     "Invalid date": "Data no vàlida",
     "Invalid email address": {
@@ -938,7 +899,6 @@
     "Invalid password": {
       "API message": "Contrasenya incorrecta"
     },
-    "Invalid value": "Valor no vàlid",
     "Is the cloud base lifting? Go and see.": "S'aixeca el sostre de núvols? Vés a veure.",
     "Issue report": "Alerta d'un problema",
     "It comes back with its history, associations and comments, as it was when deleted. The links to documents deleted since are not restored.": "Torna amb el seu historial, associacions i comentaris, tal com era quan es va suprimir. Els enllaços a documents suprimits des de llavors no es restauren.",
@@ -1113,7 +1073,6 @@
     },
     "More": "Més",
     "More details": "Més detalls",
-    "More info": "Més informació",
     "More info on meteoblue.com": "Més informació a meteoblue.com",
     "More routes are available. You can move the map, specify the name or set an activity to filter them out.": "Hi ha més itineraris disponibles. Us podeu desplaçar pel mapa, escriure un nom o seleccionar una activitat per mostrar-los",
     "More than 30 days old": "Creat fa més de 30 dies",
@@ -1147,7 +1106,6 @@
     "Necessary cookies": "Galetes necessàries",
     "Necessary cookies are essential for the proper functioning of our website and cannot be disabled. They are sent to your computer or device when you ask for a specific action or service, e.g. when you log in, fill out a form or define your cookie preferences. If you configure your computer to block these cookies or to warn you of their existence, our website will not function fully.": "Les galetes necessàries són indispensables per al bon funcionament del nostre lloc web i no es poden desactivar. S'envien al vostre ordinador o al vostre aparell quan demaneu una acció o servei específic, com ara quan us connecteu, ompliu un formulari o definiu les vostres preferències quant a galetes. Si configureu el vostre navegador de manera que bloquegeu aquestes galetes o de manera que us avisi de la seva existència, el nostre lloc web no funcionarà del tot bé.",
     "Need a network": "Cal xarxa",
-    "Network error.": "Error de xarxa.",
     "Never checked by hand": "Mai verificat a mà",
     "Never followed: to correct": "Mai seguit: cal corregir-lo",
     "Never followed: to remove": "Mai seguit: cal treure'l",
@@ -1242,7 +1200,6 @@
     "Not logged in": "No heu iniciat la sessió",
     "Not removed before": "No eliminat abans del",
     "Not replaced in these texts, where the address is written otherwise: to change by hand.": "No substituïda en aquests textos, on l'adreça està escrita d'una altra manera: cal canviar-la a mà.",
-    "Not simplified yet": "Encara no s'ha simplificat",
     "Not the right page (by hand)": "Ja no és la bona pàgina (a mà)",
     "Not the right page any more": "Ja no és la bona pàgina",
     "Note that comments have to be transferred manually in Discourse before merging.": "S'han de transferir manualment els comentaris al Discurs abans de fusionar els documents.",
@@ -1259,7 +1216,6 @@
     "Offline: open Favourites": "Fora de línia: obre Preferits",
     "Ok": "D'acord",
     "Old copy": "Còpia antiga",
-    "On a drawn line": "Sobre una línia",
     "On a point": "Sobre un punt",
     "On a route, tap Add my outing: the form opens even without a network.": "En un itinerari, toqueu «Afegeix la meva sortida»: el formulari s'obre fins i tot sense xarxa.",
     "On a topo, tap the bookmark at the top: it goes to your favourites.": "En una ressenya, toqueu el marcador de la part superior: s'afegeix als vostres preferits.",
@@ -1272,8 +1228,6 @@
     "On your phone, open this site in the browser, then add it to the home screen from the Share menu (iPhone) or the ⋮ menu (Android).": "Al telèfon, obriu aquest lloc al navegador i afegiu-lo a la pantalla d'inici des del menú Comparteix (iPhone) o el menú ⋮ (Android).",
     "On {site}": "A {site}",
     "Once validated by a moderator of the topoguide and by a moderator of the forum, the account is merged into the target account, in the topoguide and in the forum: this cannot be undone.": "Un cop validat per un moderador de la guia de ressenyes i per un moderador del fòrum, el compte es fusiona amb el compte de destinació, a la guia de ressenyes i al fòrum: és irreversible.",
-    "One or more line chunks will generate more than 3000 points. Adjust distance to generate less points.": "Un o més segments de línia generaran més de 3000 punts. Ajusteu la distància per generar-ne menys.",
-    "One or more route could not be processed:": "No s'han pogut processar un o més itineraris:",
     "Only documents less than 30 days old can be deleted": {
       "API message": "Només es poden suprimir els documents creats fa menys de 30 dies"
     },
@@ -1286,7 +1240,6 @@
     "Only the title of this photo changes.": "Només canvia el títol d'aquesta foto.",
     "Only this site": "Només aquest lloc",
     "Ooops": "Eeep!",
-    "Opacity": "Opacitat",
     "Open a route, a waypoint or an outing, and tap the bookmark at the top.": "Obriu un itinerari, un punt de pas o una sortida i toqueu el marcador de la part superior.",
     "Open fields to deeply explain the event circumstances.": "Camps lliures per explicar el millor possible les circumstàncies de l'esdeveniment.",
     "Open fields to detail the picture's context": "Camps lliures per descriure el context de la imatge",
@@ -1425,7 +1378,6 @@
       "Map controls": "Progrés"
     },
     "Protect document": "Protegeix el document",
-    "Protected areas": "Zones protegides",
     "Protection area:": "Zona de protecció:",
     "Protection status": "Figura de protecció",
     "Provide information and improve its quality, following the contribution rules and respecting copyright.": "Us convidem a completar la informació i a millorar la qualitat del document seguint les regles de contribució i respectant els drets d'autor.",
@@ -1467,7 +1419,6 @@
     "Refresh": "Actualitza",
     "Register": "Inscriviu-vos",
     "Regulations": "Reglamentació",
-    "Regulatory zone": "Zona regulada",
     "Remember me": "Recorda'm",
     "Remove": "Eliminar",
     "Remove account": "Elimina el compte",
@@ -1596,7 +1547,6 @@
     "Select one or more winter routes on the map": "Selecciona una o més rutes hivernals al mapa",
     "Select option": "Escolliu una opció",
     "Select the points in a rectangle": "Selecciona els punts d'un rectangle",
-    "Select tolerance (preview result on map)": "Trieu la tolerància (previsualització al mapa)",
     "Send reset email": "Envia correu de restabliment",
     "Sensitive area:": "Àrea sensible:",
     "Sensitive areas": "Zones sensibles",
@@ -1647,7 +1597,6 @@
     "Sign in to publish your outings. They stay saved on this device.": "Inicieu la sessió per publicar les vostres sortides. Continuen desades en aquest dispositiu.",
     "Sign in to see your drafts.": "Inicieu la sessió per veure els vostres esborranys.",
     "Sign in to see yours.": "Inicieu la sessió per veure els vostres.",
-    "Simplify": "Simplifica",
     "Simplify the selection": "Simplifica la selecció",
     "Simplify: fewer points, keeping the peaks and the dips": "Simplifica: menys punts, conservant els cims i les depressions",
     "Site addresses": "Adreces del lloc",
@@ -1684,13 +1633,11 @@
     "South side: %{elevation}": "Vessant sud: %{elevation}",
     "Spam word in the title": "Paraula de correu brossa al títol",
     "Spam: its contributions are deleted, its forum account too": "Spam: se n'eliminen les contribucions i també el compte del fòrum",
-    "Species zone": "Zona d'espècie",
     "Speed": {
       "$$noContext": "Velocitat",
       "Map controls": "Velocitat"
     },
     "Split into two segments here": "Divideix en dos segments aquí",
-    "Split line": "Divideix la línia",
     "Split: the selection becomes a segment of its own": "Divideix: la selecció esdevé un segment propi",
     "Start": "Som-hi!",
     "Start a new outing": "Comença una sortida nova",
@@ -1925,7 +1872,6 @@
       "API message": "Aquest camp ha de ser un ISBN vàlid."
     },
     "This image is linked to this document only. Unlinked, it would be linked to no document: nobody would find it any more.": "Aquesta imatge només està vinculada a aquest document. Desvinculada, no estaria vinculada a cap document: ningú no la trobaria.",
-    "This is a preview. Geometry is not simplified yet. Map interactions and export are disabled.": "Això és una previsualització. La geometria encara no està simplificada. Les interaccions amb el mapa i l'exportació estan desactivades.",
     "This is an archived version of this page, as of %{date}": "Aquesta és una versió arxivada d'aquesta pàgina, amb data de %{date}",
     "This is the first version": "Aquesta és la primera versió",
     "This is the last version": "Aquesta és la darrera versió",
@@ -2006,7 +1952,6 @@
     "Too many points: select a shorter part, or use a wider spacing": "Massa punts: seleccioneu una part més curta o feu servir un espaiat més ample",
     "Too many redirections": "Massa redireccions",
     "Too many results: please refine your search.": "Massa resultats: si et plau, afina els paràmetres de la cerca",
-    "Too much points": "Massa punts",
     "Topoguide": {
       "$$noContext": "Guia de ressenyes",
       "Sophie picture context": "Guia de ressenyes"
@@ -2142,7 +2087,6 @@
     "Why install it?": "Per què instal·lar-la?",
     "Wide and constant": "Ample i regular",
     "Wildlife quiet zone": "Zona de tranquil·litat per a la fauna",
-    "Will generate new points along route, at regular interval, defined by distance in meters": "Generarem nous punts al llarg de la ruta, a un interval regular, definit per una distància en metres. ",
     "Wind": "Vent",
     "Wind slab": "Placa de vent",
     "Winter hiking routes": "Trescs hivernals",
@@ -3143,7 +3087,6 @@
     "seconds": "segons",
     "see actual version": "mostra la versió actual",
     "selected": "seleccionat",
-    "sensitive_months:": "Període de vigilància:",
     "service_on_demand": {
       "public_transportation_types": "servei a demanda"
     },
