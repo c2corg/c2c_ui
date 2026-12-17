@@ -139,7 +139,14 @@ import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { registerImageViewer, type ViewerImage } from '@/js/vue-plugins/image-viewer';
 
 type SwiperContainer = HTMLElement & { swiper: Swiper; initialize(): void };
-type ShownImage = ViewerImage & { imgSrc?: string; avifSrc?: string; miSrc?: string; miAvifSrc?: string };
+// source: the image as first given, read again when the viewer is shown (its AVIF thumbnails may be published since)
+type ShownImage = ViewerImage & {
+  source: ViewerImage;
+  imgSrc?: string;
+  avifSrc?: string;
+  miSrc?: string;
+  miAvifSrc?: string;
+};
 // Safari
 type WebkitFullscreen = { webkitRequestFullscreen?(): void; webkitExitFullscreen?(): void };
 
@@ -191,7 +198,7 @@ function sources(image: ViewerImage) {
 
 function push(image: ViewerImage) {
   if (images.value.findIndex((item) => item.document_id === image.document_id) === -1) {
-    images.value.push({ ...image, ...sources(image) });
+    images.value.push({ ...image, source: image, ...sources(image) });
   }
 }
 
@@ -248,9 +255,10 @@ function show(image: ViewerImage) {
   if (initialSlide === -1) {
     initialSlide = images.value.length;
     push(image);
-  } else {
-    // its AVIF thumbnails may have been published since it was first shown (just uploaded)
-    Object.assign(images.value[initialSlide], sources(image));
+  }
+  // the AVIF thumbnails of the images just uploaded may have been published since they were pushed
+  for (const item of images.value) {
+    Object.assign(item, sources(item.source));
   }
 
   activeDocument.value = images.value[initialSlide];

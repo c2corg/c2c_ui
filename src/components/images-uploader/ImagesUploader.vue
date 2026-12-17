@@ -446,11 +446,13 @@ function save() {
           modernThumbnailsPending: true,
         }))
       );
-      for (const added of props.parentDocument.associations!.images!.slice(-saved.length) as unknown as Image[]) {
-        // the document of the list, to update what shows it
-        whenModernThumbnailReady(added, () => {
-          added.modernThumbnailsPending = false;
-        });
+      if (saved.length) {
+        for (const added of props.parentDocument.associations!.images!.slice(-saved.length) as unknown as Image[]) {
+          // the document of the list, to update what shows it
+          whenModernThumbnailReady(added, () => {
+            added.modernThumbnailsPending = false;
+          });
+        }
       }
       clean();
       hide();
