@@ -157,6 +157,7 @@ async function compute() {
       play: $gettext('play', 'video'),
       close: $gettext('close', 'video'),
       player: (title) => $gettext('Video player: %{title}', { title }),
+      watchOn: (site) => $gettext('Watch on %{site} (new tab)', { site }),
     },
     // the shape of the player of a Vimeo or Dailymotion video, from its thumbnail (through the API)
     { thumbnailUrl: (key) => c2c.videoThumbnailUrl(key) }
