@@ -528,6 +528,11 @@ export function applyCredits(container: Element, credits: VideoCredit[], labels:
     const credited = document.createElement('span');
     credited.className = 'video-credit';
 
+    if (credit.status === 'restricted' && playsOnItsSite(ref)) {
+      // not playable on other sites (private, embedding refused): it is not played here anyway, its site may still
+      // show it (a private video of Dailymotion, to whoever has its link)
+      continue;
+    }
     if (credit.status === 'gone' || credit.status === 'restricted') {
       // a player opened before the answer is closed with it
       if (button?.getAttribute('aria-expanded') === 'true') {

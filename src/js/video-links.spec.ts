@@ -513,4 +513,21 @@ describe('a video of Dailymotion', () => {
     });
     expect(container.querySelector('.video-play')!.textContent).toBe('▶ 1:58 ↗');
   });
+
+  it('keeps its button and thumbnail when it is not playable on other sites, not when removed', () => {
+    const container = html(`<p>${dailymotion()}</p><p>see ${dailymotion('link').replace(/x9cxuu0/g, 'x28z33')}</p>`);
+    addPlayButtons(container, labels);
+    addThumbnails(container, { url: (key: string) => `https://api.test/${key}`, label: (t: string) => t });
+    applyCredits(
+      container,
+      [
+        { provider: 'dailymotion', video_id: 'x9cxuu0', status: 'restricted' },
+        { provider: 'dailymotion', video_id: 'x28z33', status: 'gone' },
+      ],
+      { gone: 'removed', restricted: 'not playable here' }
+    );
+    expect(container.querySelectorAll('.video-play')).toHaveLength(1);
+    expect(container.querySelectorAll('.video-thumbnail')).toHaveLength(1);
+    expect(container.querySelector('.video-credit')!.textContent).toBe(' (removed)');
+  });
 });
