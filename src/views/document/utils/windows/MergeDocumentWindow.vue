@@ -67,18 +67,21 @@
 
 <script setup lang="ts">
 import { computed, ref, useTemplateRef } from 'vue';
+import { useRouter } from 'vue-router';
 
 import MergeDocumentLink from './MergeDocumentLink.vue';
 
 import c2c from '@/js/apis/c2c';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { documentProperty, useDocumentType } from '@/js/properties';
+import { notify } from '@/js/toast';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
 const props = defineProps({ ...documentProperty });
 
 const { $gettext } = useGlobalProperties();
 const { documentType } = useDocumentType(props);
+const router = useRouter();
 
 const targetDocument = ref<C2cDocument | null>(null);
 // the documents found by the search input, by type ("routes"...)
@@ -108,9 +111,12 @@ function select(target: C2cDocument) {
 
 function mergeDocuments() {
   if (window.confirm($gettext('Are you sure you want to merge?'))) {
-    c2c.moderator.mergeDocuments(props.document.document_id!, targetDocument.value!.document_id!).then(() => {
-      // TODO feedback
+    const targetId = targetDocument.value!.document_id!;
+    c2c.moderator.mergeDocuments(props.document.document_id!, targetId).then(() => {
       hide();
+      notify($gettext('Documents merged'), 'is-success');
+      // the source is now only a redirection: show the target, with the associations it received
+      router.push({ name: documentType.value, params: { id: targetId } });
     });
   }
 }
