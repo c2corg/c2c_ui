@@ -946,13 +946,50 @@ describe('LinkSuggestionQuality', () => {
     await wrapper.findComponent(LinkSuggestionQuality).find('.names select').setValue('block');
     await wrapper.findComponent(LinkSuggestionQuality).findAll('button').at(-1)!.trigger('click');
     await flushPromises();
-    // closed before the answer: nothing changed yet
+    // closed before the answer: nothing changed yet, and the dialog opens again once saved, to show it
     expect(api.getLinkSuggestions).toHaveBeenCalledTimes(1);
+    const quality = () => wrapper.findAll('button').find((b) => b.text() === 'Quality')!;
+    expect(quality().attributes('disabled')).toBeDefined();
 
     saved({ data: { key: 'bertol', action: 'block' } });
     await flushPromises();
     expect(api.getLinkSuggestions).toHaveBeenCalledTimes(2);
     expect(api.getLinkSuggestionRules).toHaveBeenCalledTimes(2);
+    expect(quality().attributes('disabled')).toBeUndefined();
+  });
+
+  it('loads the list again when a name save is left unanswered, not when refused', async () => {
+    api.getLinkSuggestions.mockReturnValue(answer({ total: 1, counts: { high: 1 }, locales: [locale()] }));
+    api.getLinkSuggestionStats.mockReturnValue(answer(STATS));
+    const wrapper = mount(LinkSuggestions, { global: global() });
+    await flushPromises();
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Quality')!
+      .trigger('click');
+    await flushPromises();
+    const dialog = wrapper.findComponent(LinkSuggestionQuality);
+
+    api.setLinkSuggestionName.mockReturnValue(failure(500));
+    await dialog.find('.names select').setValue('block');
+    await flushPromises();
+    expect(dialog.find('.names').text()).toContain('Not saved');
+    wrapper.findComponent(LinkSuggestionQuality).vm.$emit('close');
+    await flushPromises();
+    // refused: nothing to load again
+    expect(api.getLinkSuggestions).toHaveBeenCalledTimes(1);
+
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Quality')!
+      .trigger('click');
+    await flushPromises();
+    api.setLinkSuggestionName.mockReturnValue(new ApiData(Promise.reject(new Error('Network Error'))));
+    await wrapper.findComponent(LinkSuggestionQuality).find('.names select').setValue('block');
+    await flushPromises();
+    wrapper.findComponent(LinkSuggestionQuality).vm.$emit('close');
+    await flushPromises();
+    expect(api.getLinkSuggestions).toHaveBeenCalledTimes(2);
   });
 
   it('keeps the rules of the last request only', async () => {

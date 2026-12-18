@@ -71,7 +71,12 @@
         </div>
       </div>
       <div class="column is-narrow quality-column">
-        <button class="button is-small" @click="showQuality = true">
+        <button
+          class="button is-small"
+          :class="{ 'is-loading': savingNames > 0 }"
+          :disabled="savingNames > 0"
+          @click="showQuality = true"
+        >
           <fa-icon icon="chart-bar" class="mr-1" />
           <span v-translate>Quality</span>
         </button>
@@ -200,16 +205,34 @@ function loadRules() {
 
 loadRules();
 
+// the names being saved: the Quality dialog opens again once they are, so as to show what was saved
+const savingNames = ref(0);
+
 async function saveName(key: string, action: LinkSuggestionNameAction | null) {
-  const response = await c2c.moderator.setLinkSuggestionName(key, action);
-  // the list loads again once the dialog is closed, or at once if it is closed already
+  savingNames.value++;
+  try {
+    const response = await c2c.moderator.setLinkSuggestionName(key, action);
+    nameChanged();
+    return response.data.action;
+  } catch (error) {
+    // with no answer, the API may have saved it
+    if (!(error as { response?: unknown })?.response) {
+      nameChanged();
+    }
+    throw error;
+  } finally {
+    savingNames.value--;
+  }
+}
+
+// the list and the rules load again once the dialog is closed, or at once if it is closed already
+function nameChanged() {
   if (showQuality.value) {
     namesChanged.value = true;
   } else {
     loadRules();
     reload();
   }
-  return response.data.action;
 }
 
 function closeQuality() {

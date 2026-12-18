@@ -165,9 +165,16 @@ const LINK_RE = /\[\[[^\]]*\]\]/g;
  */
 export function tokenize(text: string, startPoint: number, endPoint: number): Token[] {
   const tokens = tokenizeUnits(text, toUnits(text, startPoint), toUnits(text, endPoint));
-  return SURROGATES.test(text)
-    ? tokens.map((token) => ({ ...token, start: toPoints(text, token.start), end: toPoints(text, token.end) }))
-    : tokens;
+  if (!SURROGATES.test(text) || !tokens.length) {
+    return tokens;
+  }
+  // the tokens follow each other: the text before them counted once, then each token
+  let point = toPoints(text, tokens[0]!.start);
+  return tokens.map((token) => {
+    const start = point;
+    point += Array.from(token.text).length;
+    return { ...token, start, end: point };
+  });
 }
 
 function tokenizeUnits(text: string, start: number, end: number): Token[] {
