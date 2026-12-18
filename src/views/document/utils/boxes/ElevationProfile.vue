@@ -349,16 +349,20 @@ function createChart() {
     .attr('class', 'overlay')
     .attr('width', width)
     .attr('height', height)
-    .on('mouseover', () => showFocus(true), { passive: true })
+    // pointer events, not mouse ones: a finger dragged on the profile moves the cursor (and the point on the map), where
+    // mouse events only come from a tap; `touch-action: pan-y` (below) leaves the vertical drags to the page
+    .on('pointerover', () => showFocus(true), { passive: true })
     .on(
-      'mouseout',
-      () => {
+      'pointerout',
+      (event: PointerEvent) => {
+        // a finger lifted leaves the cursor where it was, as a tap does: the next tap elsewhere moves it
+        if (event.pointerType === 'touch') return;
         showFocus(false);
         emitCursorEndEvent();
       },
       { passive: true }
     )
-    .on('mousemove', setCursor, { passive: true });
+    .on('pointermove', setCursor, { passive: true });
 
   // update the graph when it is resized
   resizeObserver = new ResizeObserver(([entry]) => {
@@ -438,7 +442,7 @@ function toggleFullScreenProfile() {
   emitToggleFullScreenEvent(fullScreenHidden.value);
 }
 
-function setCursor(mouseMoveEvent: MouseEvent) {
+function setCursor(mouseMoveEvent: PointerEvent) {
   const bisectDistance = d3.bisector((d: Point) => d.d).left;
   const bisectDate = d3.bisector((d: Point) => d.elapsed).left;
 
@@ -594,6 +598,9 @@ onBeforeUnmount(() => {
   .overlay {
     fill: none;
     pointer-events: all;
+
+    /* a horizontal drag moves the cursor, a vertical one scrolls the page or the panel */
+    touch-action: pan-y;
   }
 }
 
