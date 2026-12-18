@@ -8,6 +8,29 @@ export const EXCERPT_CHARS = 60;
 /** The paths of the links, by document type (the API suggests links to waypoints and routes only) */
 export const LINK_PATHS: Record<string, string> = { w: 'waypoints', r: 'routes' };
 
+/** The text fields in the order a document shows them (route, then waypoint ones): the order of the suggestions */
+export const FIELD_ORDER = [
+  'slope',
+  'summary',
+  'route_history',
+  'access_period',
+  'access',
+  'description',
+  'slackline_anchor1',
+  'slackline_anchor2',
+  'remarks',
+  'gear',
+];
+
+/** The suggestions in the order of their words in the document: by field, then by place in it */
+export function inTextOrder<T extends { field: string; start: number }>(suggestions: T[]): T[] {
+  const rank = (field: string) => {
+    const at = FIELD_ORDER.indexOf(field);
+    return at < 0 ? FIELD_ORDER.length : at;
+  };
+  return [...suggestions].sort((a, b) => rank(a.field) - rank(b.field) || a.start - b.start);
+}
+
 /** A text cut in three: the words of the suggestion highlighted between the two others */
 export type TextParts = { before: string; words: string; after: string };
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   excerptParts,
+  inTextOrder,
   mainArea,
   PARAGRAPH_CHARS,
   paragraphParts,
@@ -32,6 +33,18 @@ describe('excerptParts', () => {
 
   it('shows the words alone without an excerpt', () => {
     expect(excerptParts({ excerpt: null, start: 3, end: 9, matched: 'Galise' }).words).toBe('Galise');
+  });
+});
+
+describe('inTextOrder', () => {
+  it('sorts by field as the document shows them, then by place', () => {
+    const items = [
+      { id: 1, field: 'gear', start: 0 },
+      { id: 2, field: 'description', start: 50 },
+      { id: 3, field: 'description', start: 10 },
+      { id: 4, field: 'summary', start: 30 },
+    ];
+    expect(inTextOrder(items).map((i) => i.id)).toEqual([4, 3, 2, 1]);
   });
 });
 

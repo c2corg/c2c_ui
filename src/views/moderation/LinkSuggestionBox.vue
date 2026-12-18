@@ -164,7 +164,11 @@
     <div v-if="suggestions.length" class="buttons are-small mt-3">
       <!-- the suggestions left "to check" (or stale) are applied one by one -->
       <button v-if="highOnes.length" class="button is-primary" :disabled="busy" @click="applyAll">
-        {{ $gettext('Apply all (%{n} high)', { n: highOnes.length }) }}
+        {{
+          $ngettext('Apply the high suggestion', 'Apply the %{n} high suggestions', highOnes.length, {
+            n: highOnes.length,
+          })
+        }}
       </button>
       <router-link
         class="button"
@@ -195,7 +199,7 @@ import LinkSuggestionCorrect from './LinkSuggestionCorrect.vue';
 import LinkSuggestionExcerpt from './LinkSuggestionExcerpt.vue';
 import LinkSuggestionTarget from './LinkSuggestionTarget.vue';
 import { documentRoute } from './deleted-documents';
-import { excerptParts, mainArea, paragraphParts, type TextParts } from './link-suggestions';
+import { excerptParts, inTextOrder, mainArea, paragraphParts, type TextParts } from './link-suggestions';
 
 import type { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';
@@ -228,7 +232,7 @@ const { letterToDocumentType } = constants;
 const document = computed(() => props.locale.document);
 const area = computed(() => mainArea(props.locale.document));
 
-const suggestions = ref<LinkSuggestion[]>([...props.locale.suggestions]);
+const suggestions = ref<LinkSuggestion[]>(inTextOrder(props.locale.suggestions));
 const version = ref(props.locale.version);
 const done = ref<Done[]>([]);
 const busy = ref(false);
@@ -439,7 +443,7 @@ function apply(items: LinkSuggestionApplyItem[], targets: Record<number, Suggest
         });
       }
       version.value = data.version;
-      suggestions.value = data.suggestions;
+      suggestions.value = inTextOrder(data.suggestions);
       expanded.clear();
       // the texts changed: loaded again at the next need
       forgetTexts();
@@ -514,7 +518,7 @@ function reload() {
         fields[field] = text;
       }
       // no excerpt from this route: the whole paragraph is shown
-      suggestions.value = locale?.suggestions ?? [];
+      suggestions.value = inTextOrder(locale?.suggestions ?? []);
       expanded.clear();
       for (const suggestion of suggestions.value) {
         expanded.add(suggestion.id);

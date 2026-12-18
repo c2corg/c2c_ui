@@ -411,24 +411,38 @@ describe('LinkSuggestionBox', () => {
     ]);
   });
 
+  it('lists the suggestions in the order of the document', () => {
+    const suggestions = [
+      suggestion(11, { field: 'description', start: 40, end: 46 }),
+      suggestion(12, { field: 'description', start: 5, end: 11 }),
+      suggestion(13, { field: 'summary', start: 20, end: 26 }),
+    ];
+    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale({ suggestions }) }, global: global() });
+    expect(wrapper.findAll('.suggestion-line > .excerpt .field-name').map((f) => f.text())).toEqual([
+      'summary',
+      'description',
+      'description',
+    ]);
+  });
+
   it('applies everything reliable at once', async () => {
     api.applyLinkSuggestions.mockReturnValue(pending());
     const suggestions = [suggestion(11), suggestion(12, { level: 'check' }), suggestion(13, { stale: true })];
     const wrapper = mount(LinkSuggestionBox, { props: { locale: locale({ suggestions }) }, global: global() });
     const all = wrapper.findAll('.button.is-primary').at(-1)!;
-    expect(all.text()).toBe('Apply all (1 high)');
+    expect(all.text()).toBe('Apply the high suggestion');
     await all.trigger('click');
     expect(api.applyLinkSuggestions).toHaveBeenCalledWith(1, 'fr', 3, [{ id: 11 }]);
   });
 
-  it('hides Apply all once no high suggestion is left', async () => {
+  it('hides the button of the high suggestions once none is left', async () => {
     const left = suggestion(12, { level: 'check' });
     api.applyLinkSuggestions.mockReturnValue(answer({ version: 4, versions: { from: 3, to: 4 }, suggestions: [left] }));
     const suggestions = [suggestion(11), left];
     const wrapper = mount(LinkSuggestionBox, { props: { locale: locale({ suggestions }) }, global: global() });
     await wrapper.findAll('.button.is-primary').at(-1)!.trigger('click');
     await flushPromises();
-    expect(wrapper.text()).not.toContain('Apply all');
+    expect(wrapper.text()).not.toContain('high suggestion');
     // the one to check, still to apply one by one
     expect(wrapper.findAll('.suggestion-line .button.is-primary')).toHaveLength(1);
     expect(wrapper.text()).toContain('Open the editor');
