@@ -339,7 +339,7 @@ const hint = computed(() => {
   left: 0;
   width: auto;
   max-width: none;
-  height: 35%;
+  height: 50%;
 }
 
 .waypoints-map-view.is-mobile {
@@ -349,7 +349,7 @@ const hint = computed(() => {
 .is-mobile .waypoints-map-view-panel {
   width: auto;
   max-width: none;
-  height: 35%;
+  height: 50%;
   border-left: 0;
   border-top: 1px solid var(--c2c-grey-lighter);
 }
