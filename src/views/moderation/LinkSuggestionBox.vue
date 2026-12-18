@@ -209,7 +209,7 @@ import LinkSuggestionCorrect from './LinkSuggestionCorrect.vue';
 import LinkSuggestionExcerpt from './LinkSuggestionExcerpt.vue';
 import LinkSuggestionTarget from './LinkSuggestionTarget.vue';
 import { documentRoute } from './deleted-documents';
-import { excerptParts, inTextOrder, mainArea, paragraphParts, type TextParts } from './link-suggestions';
+import { excerptParts, inTextOrder, mainArea, mayHaveSaved, paragraphParts, type TextParts } from './link-suggestions';
 
 import type { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';
@@ -432,7 +432,6 @@ function dismissLabel(reason: LinkSuggestionDismissReason): string {
 
 const isConflict = (error: unknown) => (error as { response?: { status?: number } })?.response?.status === 409;
 // no answer (the network): the change may have been made, and the list may have to count it
-const unanswered = (error: unknown) => !(error as { response?: unknown })?.response;
 
 function apply(items: LinkSuggestionApplyItem[], targets: Record<number, SuggestedDocument> = {}) {
   if (version.value === null) {
@@ -467,7 +466,7 @@ function apply(items: LinkSuggestionApplyItem[], targets: Record<number, Suggest
     },
     (error) => {
       busy.value = false;
-      finish(unanswered(error));
+      finish(mayHaveSaved(error));
       conflict.value = isConflict(error);
       failed.value = !conflict.value;
     }
@@ -515,7 +514,7 @@ function dismiss(suggestion: LinkSuggestion, reason?: LinkSuggestionDismissReaso
     },
     (error) => {
       busy.value = false;
-      finish(unanswered(error));
+      finish(mayHaveSaved(error));
       failed.value = true;
     }
   );

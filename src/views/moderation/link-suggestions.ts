@@ -259,3 +259,12 @@ export function precision(decisions: Record<string, number>): { share: number; d
   const decided = applied + (decisions.corrected ?? 0) + (decisions.dismissed ?? 0);
   return decided ? { share: applied / decided, decided } : null;
 }
+
+/**
+ * A write whose outcome is unknown: no answer (network, timeout), or a gateway's error (the API may have saved it
+ * before the gateway gave up). The list then loads again, as after a change
+ */
+export function mayHaveSaved(error: unknown): boolean {
+  const status = (error as { response?: { status?: number } })?.response?.status;
+  return status === undefined || status === 502 || status === 503 || status === 504;
+}

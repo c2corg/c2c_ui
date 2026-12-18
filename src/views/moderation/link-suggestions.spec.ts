@@ -5,6 +5,7 @@ import {
   FIELD_ORDER,
   fieldOrder,
   inTextOrder,
+  mayHaveSaved,
   mainArea,
   PARAGRAPH_CHARS,
   paragraphParts,
@@ -218,5 +219,15 @@ describe('fieldOrder', () => {
       { document_type: 'w', waypoint_type: 'hut' }
     );
     expect(sorted.map((s) => s.field)).toEqual(['description', 'access']);
+  });
+});
+
+describe('mayHaveSaved', () => {
+  it('counts a write with no answer or a gateway error as maybe saved, not one the API refused', () => {
+    expect(mayHaveSaved(new Error('Network Error'))).toBe(true);
+    expect(mayHaveSaved({ response: { status: 504 } })).toBe(true);
+    expect(mayHaveSaved({ response: { status: 502 } })).toBe(true);
+    expect(mayHaveSaved({ response: { status: 409 } })).toBe(false);
+    expect(mayHaveSaved({ response: { status: 500 } })).toBe(false);
   });
 });

@@ -130,6 +130,7 @@ import { reactive, ref, shallowRef, watch } from 'vue';
 
 import LinkSuggestionBox from './LinkSuggestionBox.vue';
 import LinkSuggestionQuality from './LinkSuggestionQuality.vue';
+import { mayHaveSaved } from './link-suggestions';
 
 import type { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';
@@ -216,8 +217,7 @@ async function saveName(key: string, action: LinkSuggestionNameAction | null) {
     nameChanged();
     return response.data.action;
   } catch (error) {
-    // with no answer, the API may have saved it
-    if (!(error as { response?: unknown })?.response) {
+    if (mayHaveSaved(error)) {
       nameChanged();
     }
     throw error;
