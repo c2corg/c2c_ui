@@ -168,6 +168,19 @@ describe('ImageViewer', () => {
     wrapper.unmount();
   });
 
+  it('stays open on a trackpad pinch', async () => {
+    const { wrapper } = await showViewer();
+
+    const event = new WheelEvent('wheel', { ctrlKey: true, deltaY: -1, cancelable: true });
+    window.dispatchEvent(event);
+    await flushPromises();
+
+    expect(wrapper.find('.image-viewer').exists()).toBe(true);
+    // the browser does not zoom the page behind the viewer
+    expect(event.defaultPrevented).toBe(true);
+    wrapper.unmount();
+  });
+
   it('closes on a vertical swipe', async () => {
     const { wrapper } = await showViewer();
 
