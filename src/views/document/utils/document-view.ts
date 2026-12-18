@@ -21,6 +21,7 @@ import { replaceRoute } from '@/js/replace-route';
 import { loadSanitizer } from '@/js/sanitizer';
 import utils from '@/js/utils';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
+import { useOfflineStore } from '@/stores/offline';
 
 export const documentViewProps = {
   // the document of the edition preview, or of the printing view
@@ -121,6 +122,10 @@ export function useDocumentView<D extends C2cDocument = C2cDocument>(props: { dr
 
   function handleRedirection() {
     if (document.value?.redirects_to) {
+      // merged into another document: its offline copy, if any, moves there too
+      void useOfflineStore()
+        .redirected(documentType.value, documentId.value, document.value.redirects_to)
+        .catch(() => {});
       router.push({ params: { id: document.value.redirects_to } });
     }
   }
