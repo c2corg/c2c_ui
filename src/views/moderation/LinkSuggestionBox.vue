@@ -135,7 +135,7 @@
               <fa-icon icon="angle-down" class="ml-1" />
             </button>
           </div>
-          <div v-if="!busy" class="dropdown-menu" role="menu">
+          <div v-if="!locked" class="dropdown-menu" role="menu">
             <div class="dropdown-content">
               <button
                 v-for="reason of LINK_SUGGESTION_DISMISS_REASONS"
@@ -512,6 +512,9 @@ function applyCorrection(item: LinkSuggestionApplyItem, target: SuggestedDocumen
 
 function dismiss(suggestion: LinkSuggestion, reason?: LinkSuggestionDismissReason) {
   dismissing.value = null;
+  if (locked.value) {
+    return;
+  }
   busy.value = true;
   const finish = started();
   failed.value = false;

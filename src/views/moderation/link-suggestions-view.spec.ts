@@ -544,8 +544,9 @@ describe('LinkSuggestionBox', () => {
     await expect(wrapper.emitted('asked')![0]![0]).resolves.toBe(true);
     expect(wrapper.text()).toContain('No answer from the server: the change may have been made.');
     expect(wrapper.text()).not.toContain('The change failed.');
-    // no other decision on suggestions that may be gone
+    // no other decision on suggestions that may be gone: no apply, no dismissal (its menu opens on hover too)
     expect(wrapper.find('.suggestion-line .button.is-primary').attributes('disabled')).toBeDefined();
+    expect(wrapper.find('.dropdown-menu').exists()).toBe(false);
 
     api.getDocumentLinkSuggestions.mockReturnValue(
       answer({
