@@ -1696,6 +1696,47 @@ describe('ExternalLinks', () => {
     expect(items[0]!.find('.video-tag').classes()).toContain('is-danger');
     expect(items[1]!.find('.video-credit').text().replace(/\s+/g, ' ')).toBe('Big Buck Bunny · Blender');
     expect(items[0]!.find('.video-credit').exists()).toBe(false);
+    // what the video checker says only: not the link checker's status, nor its page title
+    expect(items.every((item) => !item.find('.link-status-tag').exists())).toBe(true);
+    expect(items.map((item) => item.find('.video-checked').text())).toEqual([
+      'Not checked yet',
+      'Not checked yet',
+      'Not checked yet',
+    ]);
+  });
+
+  it('dates a video from the video checker, a link from the link checker', async () => {
+    const link = externalLink('https://vimeo.com/10042498', {
+      status: 'unchecked',
+      last_checked_at: null,
+      last_title: 'Vimeo page',
+      video: {
+        provider: 'vimeo',
+        video_id: '10042498',
+        status: 'ok',
+        checked_at: new Date(Date.now() - 27 * 60 * 1000).toISOString(),
+      },
+    });
+    api.getExternalLinks.mockReturnValue(answer({ total: 1, counts: COUNTS, videos_not_playable: 0, links: [link] }));
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    // the other lists: the link checker's status
+    expect(wrapper.find('.link-status-tag').exists()).toBe(true);
+
+    await wrapper.find('.view-videos').trigger('click');
+    await flushPromises();
+    const item = wrapper.find('.external-link-item');
+    expect(item.find('.link-status-tag').exists()).toBe(false);
+    expect(item.find('.video-checked').text()).toMatch(/^Checked /);
+    expect(item.text()).not.toContain('Vimeo page');
+
+    // "Check again": said, without the link checker's date
+    api.recheckExternalLink.mockReturnValue(answer({ url: link.url, next_check_at: null }));
+    await item.find('.recheck').trigger('click');
+    await flushPromises();
+    const checked = wrapper.find('.external-link-item .video-checked').text();
+    expect(checked).toContain('to be checked again at the next run');
+    expect(checked).toMatch(/^Checked /);
   });
 
   it('keeps a reviewed link in the videos, whatever its site says', async () => {

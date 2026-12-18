@@ -218,8 +218,14 @@
           <div class="is-flex is-justify-content-space-between is-align-items-start">
             <div class="link-body">
               <p class="is-size-7">
-                <span class="tag mr-2" :class="tagClass(link.status)">{{ statusLabel(link.status) }}</span>
-                <span v-if="detail(link)" class="has-text-grey mr-2">{{ detail(link) }}</span>
+                <!-- the videos: what their site says (the video checker) only; the link checker's status says
+                     nothing of them, their sites answer 200 even for a removed video -->
+                <template v-if="!videosOnly">
+                  <span class="tag mr-2 link-status-tag" :class="tagClass(link.status)">{{
+                    statusLabel(link.status)
+                  }}</span>
+                  <span v-if="detail(link)" class="has-text-grey mr-2">{{ detail(link) }}</span>
+                </template>
                 <span
                   v-if="link.review"
                   class="tag is-light mr-2"
@@ -330,7 +336,7 @@
                   </li>
                 </ul>
               </div>
-              <div v-if="titleChanged(link)" class="is-size-7 mt-1 title-change">
+              <div v-if="!videosOnly && titleChanged(link)" class="is-size-7 mt-1 title-change">
                 <p>
                   <span class="has-text-grey">{{ referenceTitleLabel(link) }}</span> « {{ link.first_title }} »
                 </p>
@@ -338,10 +344,21 @@
                   <span class="has-text-grey">{{ $gettext('Title now:') }}</span> « {{ link.last_title }} »
                 </p>
               </div>
-              <p v-else-if="link.last_title" class="is-size-7 mt-1">
+              <p v-else-if="!videosOnly && link.last_title" class="is-size-7 mt-1">
                 <span class="has-text-grey">{{ $gettext('Title:') }}</span> « {{ link.last_title }} »
               </p>
-              <p class="is-size-7 has-text-grey mt-1">
+              <!-- the videos: when the video checker asked their site -->
+              <p v-if="videosOnly" class="is-size-7 has-text-grey mt-1 video-checked">
+                <template v-if="link.video?.checked_at">
+                  {{ $gettext('Checked %{ago}', { ago: $dateUtils.timeAgo(link.video.checked_at) }) }}
+                </template>
+                <template v-else>{{ $gettext('Not checked yet') }}</template>
+                <!-- "Check again" asked (recheck): said here too -->
+                <template v-if="recheckPending(link)">
+                  · {{ $gettext('to be checked again at the next run') }}</template
+                >
+              </p>
+              <p v-else class="is-size-7 has-text-grey mt-1">
                 <template v-if="link.failures && link.first_failure_at">
                   {{
                     $ngettext('%{n} failure since %{date}', '%{n} failures since %{date}', link.failures, {
