@@ -1,0 +1,625 @@
+<template>
+  <div class="box link-suggestion-box">
+    <p class="mb-2">
+      <icon-document :document-type="letterToDocumentType[document.document_type ?? '']" fixed-width />
+      <router-link :to="documentRoute(document.document_type ?? '', document.document_id, locale.lang)">
+        {{ titleOf(document) }}
+      </router-link>
+      <span class="tag is-light ml-1">{{ locale.lang }}</span>
+      <span v-if="area" class="tag is-light ml-1">{{ area }}</span>
+    </p>
+
+    <!-- after a conflict, or a change without an answer (it may have been made): its suggestions as they are now -->
+    <div v-if="conflict || unconfirmed" class="notification is-warning is-light py-2">
+      <span v-if="conflict" v-translate>The text changed since the list was loaded.</span>
+      <span v-else v-translate>No answer from the server: the change may have been made.</span>
+      <button class="button is-small ml-2" :disabled="busy" @click="reload" v-translate>Load it again</button>
+    </div>
+    <div v-else-if="failed" class="notification is-danger is-light py-2" v-translate>The change failed.</div>
+    <div v-else-if="textsFailed" class="notification is-danger is-light py-2" v-translate>
+      The text could not be loaded.
+    </div>
+
+    <div v-for="suggestion of suggestions" :key="suggestion.id" class="suggestion-line">
+      <p class="excerpt is-size-7">
+        <span class="field-name">{{ fieldLabel(suggestion.field) }}</span>
+        <link-suggestion-excerpt :parts="partsOf(suggestion)" />
+        <button
+          v-if="canExpand(suggestion)"
+          class="button is-ghost is-small more-context"
+          :class="{ 'is-loading': texts?.loading && expanded.has(suggestion.id) }"
+          @click="toggle(suggestion)"
+        >
+          {{ expanded.has(suggestion.id) ? $gettext('less') : $gettext('more context') }}
+        </button>
+      </p>
+
+      <p class="mt-1">
+        <span class="tag" :class="suggestion.level === 'high' ? 'is-success is-light' : 'is-warning is-light'">
+          {{ suggestion.level === 'high' ? $gettext('high') : $gettext('to check') }}
+        </span>
+        <template v-if="suggestion.action === 'add'">
+          → <link-suggestion-target :document="suggestion.target" />
+          <span v-for="reason of reasonsOf(suggestion)" :key="reason" class="tag is-light ml-1">{{ reason }}</span>
+        </template>
+        <template v-else-if="suggestion.action === 'remove'">
+          <span class="ml-1" v-translate>Linked again:</span>
+          <link-suggestion-target :document="suggestion.target" />
+          <span class="tag is-light ml-1" v-translate>the first link is kept</span>
+        </template>
+        <template v-else>
+          <span class="ml-1" v-translate>Links to</span>
+          <link-suggestion-target v-if="suggestion.current_target" :document="suggestion.current_target" />
+          <span class="ml-1" v-translate>its words name</span>
+          <link-suggestion-target :document="suggestion.target" />
+        </template>
+      </p>
+
+      <details
+        v-if="suggestion.action === 'add' && suggestion.mentions.length"
+        class="mt-1 is-size-7"
+        @toggle="loadTexts"
+      >
+        <summary>
+          {{
+            $ngettext(
+              'Also mentioned %{n} more time: link it there instead',
+              'Also mentioned %{n} more times: link one of them instead',
+              suggestion.mentions.length
+            )
+          }}
+        </summary>
+        <p v-if="texts?.loading" class="has-text-grey" v-translate>Loading…</p>
+        <div v-for="([field, start, end], i) of suggestion.mentions" :key="i" class="mention">
+          <p class="excerpt">
+            <span class="field-name">{{ fieldLabel(field) }}</span>
+            <link-suggestion-excerpt v-if="hasText(field)" :parts="mentionParts(field, start, end)" />
+          </p>
+          <button
+            class="button is-small"
+            :disabled="locked || suggestion.stale || !hasText(field)"
+            @click="apply([{ id: suggestion.id, field, start, end }])"
+            v-translate
+          >
+            Link here instead
+          </button>
+          <button
+            class="button is-small"
+            :disabled="locked || suggestion.stale || !hasText(field)"
+            :title="$gettext('Other words or another document, linked here')"
+            @click="correct(suggestion, [field, start, end])"
+            v-translate
+          >
+            Correct
+          </button>
+        </div>
+      </details>
+
+      <p v-if="suggestion.stale" class="has-text-grey is-size-7 mt-1" v-translate>
+        The text changed: the next run updates this suggestion (within 10 minutes).
+      </p>
+
+      <div class="buttons are-small mt-2">
+        <button
+          class="button is-primary"
+          :disabled="locked || suggestion.stale"
+          @click="apply([{ id: suggestion.id }])"
+        >
+          {{ applyLabel(suggestion) }}
+        </button>
+        <button
+          v-if="suggestion.action === 'add'"
+          class="button"
+          :disabled="locked || suggestion.stale"
+          @click="correct(suggestion)"
+          v-translate
+        >
+          Correct
+        </button>
+        <!-- opened by a click too (keyboard); closed when the focus leaves it -->
+        <div
+          class="dropdown is-hoverable"
+          :class="{ 'is-active': dismissing === suggestion.id }"
+          @focusout="closeDismiss"
+          @keydown.esc="dismissing = null"
+        >
+          <div class="dropdown-trigger">
+            <button
+              class="button is-small"
+              :disabled="locked"
+              aria-haspopup="true"
+              :aria-expanded="dismissing === suggestion.id"
+              @click="dismissing = dismissing === suggestion.id ? null : suggestion.id"
+            >
+              <span v-translate>Dismiss</span>
+              <fa-icon icon="angle-down" class="ml-1" />
+            </button>
+          </div>
+          <div v-if="!locked" class="dropdown-menu" role="menu">
+            <div class="dropdown-content">
+              <button
+                v-for="reason of LINK_SUGGESTION_DISMISS_REASONS"
+                :key="reason"
+                type="button"
+                class="dropdown-item"
+                @click="dismiss(suggestion, reason)"
+              >
+                {{ dismissLabel(reason) }}
+              </button>
+              <button type="button" class="dropdown-item" @click="dismiss(suggestion)" v-translate>
+                Without a reason
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div v-for="item of done" :key="item.suggestion.id" class="suggestion-line is-done is-size-7">
+      <span class="has-text-weight-semibold">{{ item.suggestion.matched }}</span>
+      <template v-if="item.outcome === 'dismissed'">
+        · <span class="has-text-grey">{{ $gettext('Dismissed') }}</span>
+      </template>
+      <template v-else>
+        → <link-suggestion-target :document="item.target" /> ·
+        {{ item.outcome === 'corrected' ? $gettext('Corrected') : $gettext('Done') }}
+        <diff-link
+          v-if="item.versions"
+          :document-type="letterToDocumentType[document.document_type ?? '']"
+          :id="document.document_id"
+          :lang="locale.lang"
+          :version-from="item.versions.from ?? 'prev'"
+          :version-to="item.versions.to ?? 'next'"
+        >
+          {{ $gettext('see the change') }}
+        </diff-link>
+      </template>
+    </div>
+
+    <div v-if="suggestions.length" class="buttons are-small mt-3">
+      <!-- the suggestions left "to check" (or stale) are applied one by one -->
+      <button v-if="highOnes.length" class="button is-primary" :disabled="locked" @click="applyAll">
+        {{
+          $ngettext('Apply the high suggestion', 'Apply the %{n} high suggestions', highOnes.length, {
+            n: highOnes.length,
+          })
+        }}
+      </button>
+      <router-link
+        class="button"
+        :to="{
+          name: letterToDocumentType[document.document_type ?? ''] + '-edit',
+          params: { id: document.document_id, lang: locale.lang },
+        }"
+        v-translate
+      >
+        Open the editor
+      </router-link>
+    </div>
+
+    <link-suggestion-correct
+      v-if="correcting"
+      :suggestion="correcting"
+      :fields="fields"
+      :at="correctingAt"
+      @cancel="correcting = null"
+      @apply="applyCorrection"
+    />
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, reactive, ref, shallowRef } from 'vue';
+
+import LinkSuggestionCorrect from './LinkSuggestionCorrect.vue';
+import LinkSuggestionExcerpt from './LinkSuggestionExcerpt.vue';
+import LinkSuggestionTarget from './LinkSuggestionTarget.vue';
+import { documentRoute } from './deleted-documents';
+import { excerptParts, inTextOrder, mainArea, mayHaveSaved, paragraphParts, type TextParts } from './link-suggestions';
+
+import type { ApiData } from '@/js/apis/BaseApi';
+import c2c from '@/js/apis/c2c';
+import {
+  LINK_SUGGESTION_DISMISS_REASONS,
+  type LinkSuggestion,
+  type LinkSuggestionApplyItem,
+  type LinkSuggestionDismissReason,
+  type SuggestedDocument,
+  type SuggestedLocale,
+} from '@/js/apis/c2c/schemas';
+import { useGlobalProperties } from '@/js/composables/global-properties';
+import constants from '@/js/constants';
+
+const props = defineProps<{ locale: SuggestedLocale }>();
+// the suggestions of the text changed (applied, dismissed, loaded again): the text may have left the list of the
+// API, or moved in its order (by number of suggestions), so the next pages start before it
+const emit = defineEmits<{ changed: []; asked: [Promise<boolean>] }>();
+
+type Done = {
+  suggestion: LinkSuggestion;
+  outcome: 'applied' | 'corrected' | 'dismissed';
+  target: SuggestedDocument;
+  versions?: { from: number | null; to: number | null };
+};
+
+const { $gettext, $documentUtils } = useGlobalProperties();
+const { letterToDocumentType } = constants;
+
+const document = computed(() => props.locale.document);
+const area = computed(() => mainArea(props.locale.document));
+
+const suggestions = ref<LinkSuggestion[]>(inTextOrder(props.locale.suggestions, props.locale.document));
+const version = ref(props.locale.version);
+const done = ref<Done[]>([]);
+const busy = ref(false);
+/**
+ * Tells the list a change is asked: the promise answers whether the text changed (or may have). A promise, not events:
+ * its answer reaches the list even once this box is gone (the filters changed meanwhile).
+ */
+function started(): (changed: boolean) => void {
+  let finish: (changed: boolean) => void = () => undefined;
+  emit('asked', new Promise<boolean>((resolve) => (finish = resolve)));
+  return finish;
+}
+const conflict = ref(false);
+const failed = ref(false);
+// a change without an answer: the suggestions shown may be gone, no other decision before they are loaded again
+const unconfirmed = ref(false);
+const locked = computed(() => busy.value || unconfirmed.value);
+const correcting = ref<LinkSuggestion | null>(null);
+// the mention Correct starts at, when another one than the suggested place
+const correctingAt = ref<[string, number, number] | null>(null);
+// the suggestion whose Dismiss menu is open
+const dismissing = ref<number | null>(null);
+
+// the texts of the locale, loaded at the first need: more context, the other mentions, a correction
+const texts = shallowRef<ApiData | null>(null);
+// the load of the texts, true once they are in fields (null: loaded again at the next need)
+let textsLoad: Promise<boolean> | null = null;
+const textsFailed = ref(false);
+const fields = reactive<Record<string, string | null>>({});
+const expanded = reactive(new Set<number>());
+
+const highOnes = computed(() => suggestions.value.filter((s) => s.level === 'high' && !s.stale));
+
+const titleOf = (doc: SuggestedDocument) =>
+  $documentUtils.getDocumentTitle({
+    type: doc.document_type ?? '',
+    title: doc.title,
+    title_prefix: doc.title_prefix,
+  }) || '#' + doc.document_id;
+
+function fieldLabel(field: string): string {
+  return $gettext(field);
+}
+
+function partsOf(suggestion: LinkSuggestion): TextParts {
+  const text = fields[suggestion.field];
+  if (expanded.has(suggestion.id) && typeof text === 'string') {
+    return paragraphParts(text, suggestion.start, suggestion.end);
+  }
+  return excerptParts(suggestion);
+}
+
+// a text loaded (null: an empty field)
+const hasText = (field: string) => typeof fields[field] === 'string';
+
+function mentionParts(field: string, start: number, end: number): TextParts {
+  return paragraphParts(fields[field] ?? '', start, end);
+}
+
+// the excerpt is cut, or it is the whole paragraph now
+const canExpand = (suggestion: LinkSuggestion) =>
+  expanded.has(suggestion.id) || (suggestion.excerpt ?? '').startsWith('…') || (suggestion.excerpt ?? '').endsWith('…');
+
+// the load the texts in fields come from: an answer to an older load is not used
+let textsGeneration = 0;
+
+/** The texts are of another version now: dropped, loaded again at the next need */
+function forgetTexts() {
+  // a Correct dialog open (its modal does not keep the focus) reads them: closed
+  correcting.value = null;
+  texts.value = null;
+  textsLoad = null;
+  textsGeneration++;
+  for (const field of Object.keys(fields)) {
+    delete fields[field];
+  }
+}
+
+/** The texts of the locale, in fields; false if they could not be loaded, or are of another version */
+function loadTexts(): Promise<boolean> {
+  if (!textsLoad) {
+    textsFailed.value = false;
+    const generation = textsGeneration;
+    textsLoad = new Promise((resolve) => {
+      texts.value = c2c.moderator.getDocumentLinkSuggestions(document.value.document_id).then(
+        (response) => {
+          if (generation !== textsGeneration) {
+            // the texts changed while it was asked (an apply): the answer of a new load
+            loadTexts().then(resolve);
+            return;
+          }
+          const locale = response.data.locales.find((l) => l.lang === props.locale.lang);
+          if (locale?.version !== version.value) {
+            // edited since the list was loaded: the positions of the suggestions are not those of this text
+            conflict.value = true;
+            forgetTexts();
+            resolve(false);
+            return;
+          }
+          for (const [field, text] of Object.entries(locale.fields ?? {})) {
+            fields[field] = text;
+          }
+          resolve(true);
+        },
+        () => {
+          if (generation !== textsGeneration) {
+            loadTexts().then(resolve);
+            return;
+          }
+          textsFailed.value = true;
+          forgetTexts();
+          resolve(false);
+        }
+      );
+    });
+  }
+  return textsLoad;
+}
+
+function toggle(suggestion: LinkSuggestion) {
+  if (expanded.has(suggestion.id)) {
+    expanded.delete(suggestion.id);
+    return;
+  }
+  expanded.add(suggestion.id);
+  loadTexts().then((loaded) => {
+    if (!loaded) {
+      expanded.delete(suggestion.id);
+    }
+  });
+}
+
+function closeDismiss(event: FocusEvent) {
+  const menu = event.currentTarget as HTMLElement;
+  if (!menu.contains(event.relatedTarget as Node | null)) {
+    dismissing.value = null;
+  }
+}
+
+function reasonsOf(suggestion: LinkSuggestion): string[] {
+  const reasons: string[] = [];
+  const { rule } = suggestion;
+  if (suggestion.associated) {
+    reasons.push($gettext('associated'));
+  } else if (typeof suggestion.distance_km === 'number') {
+    reasons.push($gettext('%{km} km', { km: Math.round(suggestion.distance_km * 10) / 10 }));
+  }
+  if (rule.startsWith('far')) {
+    reasons.push($gettext('the only one of that name within 30 km'));
+  }
+  if (rule.endsWith('short')) {
+    reasons.push($gettext('short name'));
+  }
+  if (rule.endsWith('route_title')) {
+    reasons.push($gettext('route title alone'));
+  }
+  if (rule.endsWith('prefixed')) {
+    reasons.push($gettext('with its waypoint'));
+  }
+  if (rule.startsWith('generic')) {
+    reasons.push($gettext('generic word: %{word}', { word: rule.slice('generic_'.length) }));
+  }
+  if (!suggestion.capitalized) {
+    reasons.push($gettext('lower case'));
+  }
+  return reasons;
+}
+
+function applyLabel(suggestion: LinkSuggestion): string {
+  switch (suggestion.action) {
+    case 'remove':
+      return $gettext('Remove this link');
+    case 'retarget':
+      return $gettext('Retarget');
+    default:
+      return $gettext('Apply');
+  }
+}
+
+function dismissLabel(reason: LinkSuggestionDismissReason): string {
+  switch (reason) {
+    case 'wrong_target':
+      return $gettext('Wrong document');
+    case 'not_a_name':
+      return $gettext('Not a name here');
+    default:
+      return $gettext('Not useful');
+  }
+}
+
+const isConflict = (error: unknown) => (error as { response?: { status?: number } })?.response?.status === 409;
+// no answer (the network): the change may have been made, and the list may have to count it
+
+function apply(items: LinkSuggestionApplyItem[], targets: Record<number, SuggestedDocument> = {}) {
+  if (version.value === null) {
+    return;
+  }
+  busy.value = true;
+  const finish = started();
+  conflict.value = failed.value = false;
+  c2c.moderator.applyLinkSuggestions(document.value.document_id, props.locale.lang, version.value, items).then(
+    (response) => {
+      const { data } = response;
+      const ids = new Set(items.map((item) => item.id));
+      const corrected = new Set(
+        items.filter((item) => item.target_id !== undefined || item.field !== undefined).map((item) => item.id)
+      );
+      for (const suggestion of suggestions.value.filter((s) => ids.has(s.id))) {
+        done.value.push({
+          suggestion,
+          outcome: corrected.has(suggestion.id) ? 'corrected' : 'applied',
+          target: targets[suggestion.id] ?? suggestion.target,
+          versions: data.versions,
+        });
+      }
+      version.value = data.version;
+      suggestions.value = inTextOrder(data.suggestions, props.locale.document);
+      expanded.clear();
+      // the texts changed: loaded again at the next need
+      forgetTexts();
+      busy.value = false;
+      finish(true);
+      emit('changed');
+    },
+    (error) => {
+      busy.value = false;
+      const maybe = mayHaveSaved(error);
+      finish(maybe);
+      conflict.value = isConflict(error);
+      unconfirmed.value = maybe;
+      if (maybe) {
+        correcting.value = null;
+      }
+      failed.value = !conflict.value && !maybe;
+    }
+  );
+}
+
+function applyAll() {
+  apply(highOnes.value.map((s) => ({ id: s.id })));
+}
+
+function correct(suggestion: LinkSuggestion, at: [string, number, number] | null = null) {
+  loadTexts().then((loaded) => {
+    // as it is now: an apply may have moved it, or replaced it, while the texts were loaded
+    const current = suggestions.value.find((s) => s.id === suggestion.id);
+    // not while an apply is pending: its answer replaces the texts of the dialog
+    // not when a correction is open already: a button behind it reached with the keyboard
+    if (loaded && current && !current.stale && !locked.value && !correcting.value) {
+      // a mention moved by an apply meanwhile: the dialog starts at the suggested place
+      correctingAt.value =
+        at && current.mentions.some(([field, start, end]) => field === at[0] && start === at[1] && end === at[2])
+          ? at
+          : null;
+      correcting.value = current;
+    }
+  });
+}
+
+function applyCorrection(item: LinkSuggestionApplyItem, target: SuggestedDocument) {
+  correcting.value = null;
+  // a decision taken meanwhile behind the dialog (it does not hold the keyboard) may have been made: not on the
+  // suggestions shown
+  if (locked.value) {
+    return;
+  }
+  apply([item], { [item.id]: target });
+}
+
+function dismiss(suggestion: LinkSuggestion, reason?: LinkSuggestionDismissReason) {
+  dismissing.value = null;
+  if (locked.value) {
+    return;
+  }
+  busy.value = true;
+  const finish = started();
+  failed.value = false;
+  c2c.moderator.dismissLinkSuggestion(suggestion.id, reason).then(
+    () => {
+      busy.value = false;
+      finish(true);
+      suggestions.value = suggestions.value.filter((s) => s.id !== suggestion.id);
+      done.value.push({ suggestion, outcome: 'dismissed', target: suggestion.target });
+      emit('changed');
+    },
+    (error) => {
+      busy.value = false;
+      const maybe = mayHaveSaved(error);
+      finish(maybe);
+      unconfirmed.value = maybe;
+      failed.value = !maybe;
+      if (maybe) {
+        correcting.value = null;
+      }
+    }
+  );
+}
+
+/** After a conflict: the version and the suggestions of the text now (the positions may have moved) */
+function reload() {
+  if (busy.value) {
+    return;
+  }
+  busy.value = true;
+  const finish = started();
+  forgetTexts();
+  textsFailed.value = false;
+  c2c.moderator.getDocumentLinkSuggestions(document.value.document_id).then(
+    (response) => {
+      const locale = response.data.locales.find((l) => l.lang === props.locale.lang);
+      version.value = locale?.version ?? null;
+      for (const [field, text] of Object.entries(locale?.fields ?? {})) {
+        fields[field] = text;
+      }
+      // no excerpt from this route: the whole paragraph is shown
+      suggestions.value = inTextOrder(locale?.suggestions ?? [], props.locale.document);
+      expanded.clear();
+      for (const suggestion of suggestions.value) {
+        expanded.add(suggestion.id);
+      }
+      // the texts of this version are in fields
+      textsLoad = Promise.resolve(true);
+      conflict.value = failed.value = unconfirmed.value = false;
+      busy.value = false;
+      finish(true);
+      emit('changed');
+    },
+    () => {
+      busy.value = false;
+      finish(false);
+      failed.value = true;
+    }
+  );
+}
+</script>
+
+<style scoped>
+.suggestion-line {
+  border-top: 1px solid var(--c2c-grey-lighter);
+  padding: 0.6rem 0;
+}
+
+.suggestion-line.is-done {
+  padding: 0.4rem 0;
+}
+
+.excerpt {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.field-name {
+  color: var(--c2c-grey);
+  margin-right: 0.5rem;
+  font-variant: small-caps;
+}
+
+.more-context {
+  height: auto;
+  padding: 0 0.25rem;
+  vertical-align: baseline;
+}
+
+.mention {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  margin-top: 0.4rem;
+}
+
+.mention .excerpt {
+  flex: 1;
+}
+</style>

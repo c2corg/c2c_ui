@@ -1,0 +1,347 @@
+<template>
+  <div>
+    <p class="mb-4" v-translate>
+      The names of waypoints and routes written in the texts of the collaborative documents without a link, the
+      documents linked twice and the links whose words name another document. Applying a suggestion writes a new version
+      of the text, commented with the counts of the links.
+    </p>
+
+    <div class="columns is-multiline is-mobile mb-2">
+      <div class="column is-narrow">
+        <label class="label is-small" for="link-suggestions-level" v-translate>Level</label>
+        <div class="select is-small">
+          <select id="link-suggestions-level" v-model="filters.level">
+            <option value="high">{{ $gettext('high') }}</option>
+            <option value="check">{{ $gettext('to check') }}</option>
+            <option value="">{{ $gettext('All') }}</option>
+          </select>
+        </div>
+      </div>
+      <div class="column is-narrow">
+        <label class="label is-small" for="link-suggestions-action" v-translate>Action</label>
+        <div class="select is-small">
+          <select id="link-suggestions-action" v-model="filters.action">
+            <option value="">{{ $gettext('All') }}</option>
+            <option value="add">{{ $gettext('Links to add') }}</option>
+            <option value="remove">{{ $gettext('Duplicate links') }}</option>
+            <option value="retarget">{{ $gettext('Links to another document') }}</option>
+          </select>
+        </div>
+      </div>
+      <div class="column is-narrow">
+        <label class="label is-small" for="link-suggestions-rule" v-translate>Rule</label>
+        <div class="select is-small">
+          <select id="link-suggestions-rule" v-model="filters.rule">
+            <option value="">{{ $gettext('All') }}</option>
+            <option v-for="rule of rules" :key="rule.rule" :value="rule.rule">
+              {{ rule.rule }} ({{ rule.count }})
+            </option>
+          </select>
+        </div>
+      </div>
+      <div class="column is-narrow">
+        <label class="label is-small" for="link-suggestions-type" v-translate>Document type</label>
+        <div class="select is-small">
+          <select id="link-suggestions-type" v-model="filters.docType">
+            <option value="">{{ $gettext('All') }}</option>
+            <option v-for="type of DOCUMENT_TYPES" :key="type" :value="type">
+              {{ $gettext(letterToDocumentType[type]) }}
+            </option>
+          </select>
+        </div>
+      </div>
+      <div class="column is-narrow">
+        <label class="label is-small" for="link-suggestions-lang" v-translate>Language</label>
+        <div class="select is-small">
+          <select id="link-suggestions-lang" v-model="filters.lang">
+            <option value="">{{ $gettext('All') }}</option>
+            <option v-for="lang of langs" :key="lang" :value="lang">{{ lang }}</option>
+          </select>
+        </div>
+      </div>
+      <div class="column is-narrow">
+        <label class="label is-small" for="link-suggestions-area" v-translate>Range</label>
+        <div class="select is-small">
+          <select id="link-suggestions-area" v-model="filters.area">
+            <option value="">{{ $gettext('All') }}</option>
+            <option v-for="range of ranges" :key="range.document_id" :value="String(range.document_id)">
+              {{ range.title ?? '#' + range.document_id }} ({{ range.texts }})
+            </option>
+          </select>
+        </div>
+      </div>
+      <div class="column is-narrow quality-column">
+        <button
+          class="button is-small"
+          :class="{ 'is-loading': savingNames > 0 }"
+          :disabled="savingNames > 0"
+          @click="showQuality = true"
+        >
+          <fa-icon icon="chart-bar" class="mr-1" />
+          <span v-translate>Quality</span>
+        </button>
+      </div>
+    </div>
+
+    <link-suggestion-quality v-if="showQuality" :save-name="saveName" @close="closeQuality" />
+
+    <div v-if="page.error" class="notification is-danger" v-translate>The suggestions could not be loaded.</div>
+    <p v-else-if="!page.loading && locales.length === 0" class="has-text-grey" v-translate>
+      No suggestion with these filters.
+    </p>
+    <p v-else-if="!page.loading || locales.length" class="has-text-grey is-size-7 mb-2">
+      {{ $gettext('Texts found:') }} {{ total }}
+      <template v-if="counts">
+        · {{ $gettext('Suggestions:') }}
+        <!-- with a level chosen, the API counts that level only: the other would read 0 -->
+        <template v-if="filters.level !== 'check'">{{ $gettext('high') }} {{ counts.high ?? 0 }}</template>
+        <template v-if="!filters.level"> · </template>
+        <template v-if="filters.level !== 'high'">{{ $gettext('to check') }} {{ counts.check ?? 0 }}</template>
+      </template>
+    </p>
+
+    <link-suggestion-box
+      v-for="locale of locales"
+      :key="`${generation}-${locale.document.document_id}-${locale.lang}`"
+      :locale="locale"
+      @changed="changed.add(key(locale))"
+      @asked="(done: Promise<boolean>) => track(locale, done)"
+    />
+
+    <div class="has-text-centered mt-4">
+      <button
+        v-if="more"
+        class="button"
+        :class="{ 'is-loading': page.loading }"
+        :disabled="page.loading"
+        data-scroll-top-avoid
+        @click="loadMore"
+        v-translate
+      >
+        More
+      </button>
+      <span v-else-if="page.loading" class="button is-loading is-white" />
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { reactive, ref, shallowRef, watch } from 'vue';
+
+import LinkSuggestionBox from './LinkSuggestionBox.vue';
+import LinkSuggestionQuality from './LinkSuggestionQuality.vue';
+import { mayHaveSaved } from './link-suggestions';
+
+import type { ApiData } from '@/js/apis/BaseApi';
+import c2c from '@/js/apis/c2c';
+import type {
+  LinkSuggestionAction,
+  LinkSuggestionLevel,
+  LinkSuggestionNameAction,
+  RangeCount,
+  SuggestedLocale,
+} from '@/js/apis/c2c/schemas';
+import constants from '@/js/constants';
+
+const PAGE_SIZE = 30;
+
+// the documents whose texts are analysed: the collaborative ones (not the outings, accident reports and personal
+// articles)
+const DOCUMENT_TYPES = ['w', 'r', 'c', 'b', 'a'];
+
+const { letterToDocumentType, langs } = constants;
+
+// the reliable suggestions first; all the actions
+const filters = reactive({
+  level: 'high' as LinkSuggestionLevel | '',
+  action: '' as LinkSuggestionAction | '',
+  rule: '',
+  docType: '',
+  lang: '',
+  area: '',
+});
+
+const locales = ref<SuggestedLocale[]>([]);
+const total = ref(0);
+const counts = ref<Record<string, number> | null>(null);
+// the ranges of the texts, for the area filter: those of the first page (all the filters but the area)
+const ranges = ref<RangeCount[]>([]);
+const rules = ref<{ rule: string; count: number }[]>([]);
+// the list the answers are for: a page asked before the filters changed is dropped
+const generation = ref(0);
+// where the last page ended in the list of the API
+let end = 0;
+// the texts whose suggestions changed since the last page was asked: out of the list of the API now, or elsewhere in its
+// order (by number of suggestions). Each may have left the texts before the end, so the next page starts that many texts
+// before it (the texts already loaded are left out).
+const changed = reactive(new Set<string>());
+// the changes asked, not answered yet: the API may have done them, and the list not know it yet. Kept when the filters
+// change: a change asked before may be done after the first page of the new list.
+const pending = new Set<Promise<boolean>>();
+// texts left after the last page asked
+const more = ref(false);
+const page = shallowRef<ApiData>(load(0));
+
+// the quality dialog shown; a name set otherwise there: suggestions removed or moved to "to check"
+const showQuality = ref(false);
+const namesChanged = ref(false);
+
+// the last request of the rules: an answer to an older one is dropped
+let rulesAsked = 0;
+
+function loadRules() {
+  const asked = ++rulesAsked;
+  c2c.moderator.getLinkSuggestionRules().then(
+    (response) => {
+      if (asked !== rulesAsked) {
+        return;
+      }
+      rules.value = response.data.rules
+        .map(({ rule, open }) => ({ rule, count: Object.values(open).reduce((a, b) => a + b, 0) }))
+        .filter((rule) => rule.count > 0)
+        .sort((a, b) => b.count - a.count);
+    },
+    () => undefined
+  );
+}
+
+loadRules();
+
+// the names being saved: the Quality dialog opens again once they are, so as to show what was saved
+const savingNames = ref(0);
+
+async function saveName(key: string, action: LinkSuggestionNameAction | null) {
+  savingNames.value++;
+  try {
+    const response = await c2c.moderator.setLinkSuggestionName(key, action);
+    nameChanged();
+    return response.data.action;
+  } catch (error) {
+    if (mayHaveSaved(error)) {
+      nameChanged();
+    }
+    throw error;
+  } finally {
+    savingNames.value--;
+  }
+}
+
+// the list and the rules load again once the dialog is closed, or at once if it is closed already
+function nameChanged() {
+  if (showQuality.value) {
+    namesChanged.value = true;
+  } else {
+    loadRules();
+    reload();
+  }
+}
+
+function closeQuality() {
+  showQuality.value = false;
+  if (namesChanged.value) {
+    namesChanged.value = false;
+    loadRules();
+    reload();
+  }
+}
+
+function load(offset: number, counted: string[] = []): ApiData {
+  const asked = generation.value;
+  return c2c.moderator
+    .getLinkSuggestions(offset, PAGE_SIZE, {
+      level: filters.level || undefined,
+      action: filters.action || undefined,
+      rule: filters.rule || undefined,
+      docType: filters.docType || undefined,
+      lang: filters.lang || undefined,
+      area: filters.area ? Number(filters.area) : undefined,
+    })
+    .then(
+      (response) => {
+        if (asked !== generation.value) {
+          return;
+        }
+        const { data } = response;
+        const known = new Set(locales.value.map(key));
+        locales.value.push(...data.locales.filter((locale) => !known.has(key(locale))));
+        total.value = data.total;
+        if (changed.size || pending.size) {
+          // texts changed while the page was asked, or a change not answered yet: the API may have computed it after,
+          // with texts moved before its offset. Its texts are kept, not where it ends: the next page starts as many
+          // texts before it.
+          end = offset;
+          more.value = true;
+        } else {
+          end = offset + data.locales.length;
+          more.value = end < data.total;
+        }
+        counts.value = data.counts;
+        // an area chosen: its ranges stay those of the list without it
+        if (data.ranges && !filters.area) {
+          ranges.value = data.ranges;
+        }
+      },
+      () => {
+        // the page not loaded: its changed texts count for the next one
+        if (asked === generation.value) {
+          counted.forEach((text) => changed.add(text));
+        }
+      }
+    );
+}
+
+function track(locale: SuggestedLocale, done: Promise<boolean>) {
+  pending.add(done);
+  done.then((changedIt) => {
+    pending.delete(done);
+    // also once its box is gone: the text may be in the list of the filters now
+    if (changedIt) {
+      changed.add(key(locale));
+    }
+  });
+}
+
+const key = (locale: SuggestedLocale) => `${locale.document.document_id}-${locale.lang}`;
+
+function loadMore() {
+  // one page at a time: an older answer would set where the list ends after a newer one
+  if (page.value.loading) {
+    return;
+  }
+  const counted = [...changed];
+  changed.clear();
+  page.value = load(Math.max(0, end - counted.length), counted);
+}
+
+watch(
+  () => ({ ...filters }),
+  (now, before) => {
+    // the ranges of another list: the area chosen may not be in it
+    if (now.area === before.area && now.area) {
+      filters.area = '';
+      return;
+    }
+    reload();
+  }
+);
+
+// the list again from its start
+function reload() {
+  generation.value++;
+  locales.value = [];
+  changed.clear();
+  end = 0;
+  more.value = false;
+  total.value = 0;
+  counts.value = null;
+  page.value = load(0);
+}
+</script>
+
+<style scoped>
+/* at the end of the filters, level with their selects */
+.quality-column {
+  align-self: flex-end;
+  margin-left: auto;
+}
+</style>

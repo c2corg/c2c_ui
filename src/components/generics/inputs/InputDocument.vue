@@ -49,10 +49,14 @@
               v-for="document of group.documents"
               :key="document.document_id"
               :href="linkOptions ? $router.resolve(documentLocation(document)).href : undefined"
+              :tabindex="linkOptions ? undefined : 0"
               v-on="
                 linkOptions
                   ? { click: (event: MouseEvent) => onOptionClick(event, document) }
-                  : { mousedown: (event: MouseEvent) => onOptionMousedown(event, document) }
+                  : {
+                      mousedown: (event: MouseEvent) => onOptionMousedown(event, document),
+                      keydown: (event: KeyboardEvent) => onOptionKeydown(event, document),
+                    }
               "
               @keydown.down.prevent="focusSibling($event, 1)"
               @keydown.up.prevent="focusSibling($event, -1)"
@@ -499,6 +503,13 @@ function onOptionMousedown(event: MouseEvent, document: C2cDocument) {
   toggle(document);
 }
 
+// a result that is not a link: Enter or Space picks it, as a click would (a link: Enter clicks it)
+function onOptionKeydown(event: KeyboardEvent, document: C2cDocument) {
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  event.preventDefault();
+  toggle(document);
+}
+
 // a plain click (or Enter) picks the document, and the parent goes to it: the link is not followed too; with a
 // modifier or the middle button, the browser opens the link in another tab and the search stays as it is
 function onOptionClick(event: MouseEvent, document: C2cDocument) {
@@ -510,13 +521,12 @@ function onOptionClick(event: MouseEvent, document: C2cDocument) {
 }
 
 // the keyboard: Down from the input to the first result, then Up and Down between the results, not the creation links
-// (Enter picks it)
+// (Enter picks it; Space too when the results are not links)
 function options(): HTMLElement[] {
   return [...(rootElement.value?.querySelectorAll<HTMLElement>('.dropdown-item-result') ?? [])];
 }
 
 function focusFirstOption(event: KeyboardEvent) {
-  if (!props.linkOptions) return;
   const first = options()[0];
   if (first) {
     event.preventDefault();
@@ -525,7 +535,6 @@ function focusFirstOption(event: KeyboardEvent) {
 }
 
 function focusSibling(event: KeyboardEvent, step: number) {
-  if (!props.linkOptions) return;
   const all = options();
   const index = all.indexOf(event.currentTarget as HTMLElement) + step;
   if (index < 0) {
@@ -553,7 +562,8 @@ defineExpose({ focus });
   padding: 0.2rem 1rem; /* 0.375rem 1rem */
 }
 
-.dropdown-item-option:hover {
+.dropdown-item-option:hover,
+.dropdown-item-option:focus-visible {
   background: var(--c2c-grey-lightest); /* TODO variables */
 }
 
