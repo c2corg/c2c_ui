@@ -246,8 +246,10 @@ defineExpose({ getExtent: (projection?: string) => mapElement.value!.getExtent(p
 
 @media screen and (--c2c-max-tablet) {
   .map-container {
-    /* under the form, the page scrolls: most of the window, which leaves room for the bars of the phone layout */
-    height: 75dvh;
+    /* under the form, the page scrolls: most of the window, which leaves room for the bars of the phone layout. svh, not
+       dvh: the address bar of the phones shows and hides while scrolling, and a dvh height would resize the map then,
+       moving its content (the map keeps its center) */
+    height: 75svh;
     padding: 0;
   }
 }
