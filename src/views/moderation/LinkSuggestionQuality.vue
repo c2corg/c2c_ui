@@ -171,8 +171,36 @@ const error = ref(false);
 // the names whose choice is being saved, or was not saved
 const busy = reactive(new Set<string>());
 const failed = reactive(new Set<string>());
-// without an answer, nor the names read again: the choice shown may not be the one saved
-const unconfirmed = reactive(new Set<string>());
+// without an answer, nor the names read again: the choice shown may not be the one saved (with when it was sent)
+const unconfirmed = reactive(new Map<string, number>());
+
+// orders the saves sent or answered and the readings of the names started: a reading tells only what came before it
+let clock = 0;
+// when the reading shown was started: an older one answering later is not shown
+let readingShown = 0;
+// the readings pending, and the choices saved meanwhile, with when: they win over a reading started before
+let reading = 0;
+const savedMeanwhile = new Map<string, { saved: LinkSuggestionNameAction | null; at: number }>();
+
+/** Shows the names read, unless a reading started later is already shown */
+function showReading(data: LinkSuggestionStats, started: number) {
+  if (started < readingShown) {
+    return;
+  }
+  readingShown = started;
+  stats.value = data;
+  for (const [key, { saved, at }] of savedMeanwhile) {
+    if (at > started) {
+      setRow(key, saved);
+    }
+  }
+  // the choices sent before that reading, and not being saved again, are known now
+  for (const [key, sent] of [...unconfirmed]) {
+    if (sent < started && !busy.has(key)) {
+      unconfirmed.delete(key);
+    }
+  }
+}
 
 const levelLabels = {
   allow: $gettext('allowed'),
@@ -180,12 +208,23 @@ const levelLabels = {
   block: $gettext('set aside'),
 };
 
+function readDone() {
+  reading--;
+  if (!reading) {
+    savedMeanwhile.clear();
+  }
+}
+
+reading++;
+const firstReading = ++clock;
 c2c.moderator.getLinkSuggestionStats().then(
   (response) => {
-    stats.value = response.data;
+    showReading(response.data, firstReading);
+    readDone();
   },
   () => {
     error.value = true;
+    readDone();
   }
 );
 
@@ -205,21 +244,11 @@ function duration(seconds: number | null) {
   return minutes ? `${minutes} min ${Math.round(seconds % 60)} s` : `${Math.round(seconds)} s`;
 }
 
-// the choices saved while the names were read again: that reading may be older, they win over it
-let rereading = 0;
-// the readings started, and the last one shown: an older one answering later is not shown
-let readings = 0;
-let readingShown = 0;
-const savedMeanwhile = new Map<string, LinkSuggestionNameAction | null>();
-
-/** Sets what the API kept on the row of a name as shown now (the names may have been read again since) */
-function setOverride(key: string, saved: LinkSuggestionNameAction | null) {
+/** Sets a choice on the row of a name as shown now (the names may have been read again since) */
+function setRow(key: string, saved: LinkSuggestionNameAction | null) {
   const row = stats.value?.names.find((n) => n.key === key);
   if (row) {
     row.override = saved;
-  }
-  if (rereading) {
-    savedMeanwhile.set(key, saved);
   }
 }
 
@@ -228,11 +257,15 @@ function setName(name: Name, value: string) {
   const action = (value || null) as LinkSuggestionNameAction | null;
   busy.add(key);
   failed.delete(key);
+  const sent = ++clock;
   props.saveName(key, action).then(
     (saved) => {
       busy.delete(key);
       unconfirmed.delete(key);
-      setOverride(key, saved);
+      setRow(key, saved);
+      if (reading) {
+        savedMeanwhile.set(key, { saved, at: ++clock });
+      }
     },
     (error: unknown) => {
       if (!mayHaveSaved(error)) {
@@ -242,38 +275,24 @@ function setName(name: Name, value: string) {
         return;
       }
       // no answer: it may have been saved; the names as they are now, before another choice
-      rereading++;
-      const reading = ++readings;
+      reading++;
+      const started = ++clock;
       const read = () => {
         busy.delete(key);
-        rereading--;
-        if (!rereading) {
-          savedMeanwhile.clear();
-        }
+        readDone();
       };
       c2c.moderator.getLinkSuggestionStats().then(
         (response) => {
-          if (reading < readingShown) {
-            // a later reading, already shown, tells this choice too
-            unconfirmed.delete(key);
-            read();
-            return;
-          }
-          readingShown = reading;
-          stats.value = response.data;
-          for (const [other, saved] of savedMeanwhile) {
-            setOverride(other, saved);
-          }
-          // a whole reading: every choice not being saved again now is known
-          for (const other of [...unconfirmed]) {
-            if (other === key || !busy.has(other)) {
-              unconfirmed.delete(other);
-            }
-          }
+          // shown, or not: the later reading shown tells this choice too
+          showReading(response.data, started);
+          unconfirmed.delete(key);
           read();
         },
         () => {
-          unconfirmed.add(key);
+          // unless a reading started since is shown
+          if (sent > readingShown) {
+            unconfirmed.set(key, sent);
+          }
           read();
         }
       );

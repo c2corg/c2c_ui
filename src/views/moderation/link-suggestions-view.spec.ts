@@ -1069,6 +1069,71 @@ describe('LinkSuggestionQuality', () => {
     expect(wrapper.find('.names').text()).not.toContain('May have been saved');
   });
 
+  describe('with names read again in between', () => {
+    const names = [
+      { key: 'bertol', decisions: 12, dismissed: 11, level: 'block', override: null },
+      { key: 'plan', decisions: 6, dismissed: 4, level: 'check', override: null },
+    ];
+    const read = (bertol: string | null, plan: string | null) => ({
+      data: {
+        ...STATS,
+        names: [
+          { ...names[0], override: bertol },
+          { ...names[1], override: plan },
+        ],
+      },
+    });
+    const pending = () => {
+      let resolve: (value: unknown) => void = () => {};
+      api.getLinkSuggestionStats.mockReturnValue(new ApiData(new Promise((done) => (resolve = done)) as never));
+      return resolve;
+    };
+    const mountWith = async (saveName: ReturnType<typeof vi.fn>) => {
+      api.getLinkSuggestionStats.mockReturnValue(answer(read(null, null).data));
+      const wrapper = mount(LinkSuggestionQuality, { props: { saveName }, global: global() });
+      await flushPromises();
+      return { wrapper, selects: () => wrapper.findAll('.names select') };
+    };
+
+    it('keeps telling a choice may have been saved after a reading started before it', async () => {
+      const { wrapper, selects } = await mountWith(vi.fn().mockRejectedValue(new Error('Network Error')));
+      const planRead = pending();
+      await selects()[1]!.setValue('allow');
+      await flushPromises();
+      // bertol sent after plan's reading started, and not read again
+      api.getLinkSuggestionStats.mockReturnValue(failure(503));
+      await selects()[0]!.setValue('allow');
+      await flushPromises();
+
+      planRead(read(null, 'allow'));
+      await flushPromises();
+      expect(wrapper.findAll('.names tbody tr')[0]!.text()).toContain('May have been saved');
+    });
+
+    it('shows a later reading rather than a choice saved before it', async () => {
+      const saveName = vi
+        .fn()
+        .mockRejectedValueOnce(new Error('Network Error'))
+        .mockResolvedValueOnce('allow')
+        .mockRejectedValueOnce(new Error('Network Error'));
+      const { selects } = await mountWith(saveName);
+      const planRead = pending();
+      await selects()[1]!.setValue('allow');
+      await flushPromises();
+      // bertol saved while plan is read again, then set again without an answer, and read again
+      await selects()[0]!.setValue('allow');
+      await flushPromises();
+      api.getLinkSuggestionStats.mockReturnValue(answer(read('block', 'allow').data));
+      await selects()[0]!.setValue('block');
+      await flushPromises();
+      expect((selects()[0]!.element as HTMLSelectElement).value).toBe('block');
+
+      planRead(read(null, 'allow'));
+      await flushPromises();
+      expect((selects()[0]!.element as HTMLSelectElement).value).toBe('block');
+    });
+  });
+
   it('keeps a choice saved while the names are read again', async () => {
     const names = [
       { key: 'bertol', decisions: 12, dismissed: 11, level: 'block', override: null },
