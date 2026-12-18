@@ -421,6 +421,19 @@ describe('LinkSuggestionBox', () => {
     expect(api.applyLinkSuggestions).toHaveBeenCalledWith(1, 'fr', 3, [{ id: 11 }]);
   });
 
+  it('hides Apply all once no high suggestion is left', async () => {
+    const left = suggestion(12, { level: 'check' });
+    api.applyLinkSuggestions.mockReturnValue(answer({ version: 4, versions: { from: 3, to: 4 }, suggestions: [left] }));
+    const suggestions = [suggestion(11), left];
+    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale({ suggestions }) }, global: global() });
+    await wrapper.findAll('.button.is-primary').at(-1)!.trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('Apply all');
+    // the one to check, still to apply one by one
+    expect(wrapper.findAll('.suggestion-line .button.is-primary')).toHaveLength(1);
+    expect(wrapper.text()).toContain('Open the editor');
+  });
+
   it('tells a text changed since, and loads it again', async () => {
     api.applyLinkSuggestions.mockReturnValue(failure(409));
     const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });

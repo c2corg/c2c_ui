@@ -162,7 +162,8 @@
     </div>
 
     <div v-if="suggestions.length" class="buttons are-small mt-3">
-      <button class="button is-primary" :disabled="busy || !highOnes.length" @click="applyAll">
+      <!-- the suggestions left "to check" (or stale) are applied one by one -->
+      <button v-if="highOnes.length" class="button is-primary" :disabled="busy" @click="applyAll">
         {{ $gettext('Apply all (%{n} high)', { n: highOnes.length }) }}
       </button>
       <router-link
