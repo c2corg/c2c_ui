@@ -82,6 +82,10 @@
       <thumbnail :img="picture" size="MI" sizes="(max-width: 37.5rem) 100vw, 37.5rem" alt="" />
     </router-link>
 
+    <!-- the elevation profile of the track, once the full document is there (the map's one is 2D); the map shows the
+         point under the cursor -->
+    <elevation-profile v-if="profileDocument" :document="profileDocument" class="map-document-sheet-profile" />
+
     <!-- the routes that start from a waypoint -->
     <section v-if="routes.length" class="map-document-sheet-section">
       <h3>{{ $gettext('Routes') }} · {{ routesTotal }}</h3>
@@ -157,7 +161,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, shallowRef, watch } from 'vue';
+import { computed, defineAsyncComponent, onBeforeUnmount, shallowRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
 import DocumentSheet, { type SheetTile } from './DocumentSheet.vue';
@@ -179,6 +183,9 @@ const props = defineProps<{
   opening?: boolean;
 }>();
 const emit = defineEmits<{ close: []; open: [] }>();
+
+// a chunk of its own (d3): only a sheet of a track needs it
+const ElevationProfile = defineAsyncComponent(() => import('@/views/document/utils/boxes/ElevationProfile.vue'));
 
 defineSlots<{
   // `document` is the full document, null until the page has answered
@@ -226,6 +233,10 @@ const associations = computed(
 // the document: https://github.com/c2corg/v6_api/issues/2853
 const SERVED = ['good service', 'seasonal service', 'poor service', 'nearby service'];
 const reachable = computed(() => SERVED.includes(merged.value.public_transportation_rating ?? ''));
+// a route or an outing with a track: its profile, from the full document
+const profileDocument = computed(() =>
+  ['r', 'o'].includes(props.document.type ?? '') && full.value?.geometry?.geom_detail ? full.value : null
+);
 const firstImage = computed(() => associations.value.images?.[0] ?? null);
 // an image document is its own picture (the list gives its file)
 const picture = computed(() =>
@@ -376,6 +387,11 @@ const hasMeta = computed(() => reachable.value || (merged.value.type === 'o' && 
 .map-document-sheet :deep(.document-sheet-icon:has(.map-document-sheet-activity)) {
   background: none;
   font-size: 2.3rem;
+}
+
+/* low: the sheet has room for little else */
+.map-document-sheet-profile :deep(.elevation-profile-chart) {
+  height: 140px;
 }
 
 .map-document-sheet-transit {

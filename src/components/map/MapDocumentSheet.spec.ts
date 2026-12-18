@@ -58,6 +58,7 @@ const mountSheet = (document: C2cDocument, props = {}) =>
         Activities: true,
         MarkerGpsTrace: true,
         MarkerImageCount: true,
+        ElevationProfile: { template: '<div />' },
       },
     },
   });
@@ -137,6 +138,28 @@ describe('MapDocumentSheet', () => {
     expect(rows[0].text()).toContain('felix');
     expect(rows[1].find('.map-document-sheet-conditions').html()).toContain('<strong>Bonne</strong> neige');
     expect(wrapper.find('.map-document-sheet-all').attributes('href')).toBe('/outings?r=7');
+  });
+
+  it('shows the elevation profile of a route once its full document, with a track, is there', async () => {
+    const line = JSON.stringify({
+      type: 'LineString',
+      coordinates: [
+        [0, 0, 100],
+        [100, 100, 200],
+      ],
+    });
+    stubFull({ geometry: { geom_detail: line } });
+    const wrapper = mountSheet(route(1, 'Face nord'), {});
+    expect(wrapper.find('.map-document-sheet-profile').exists()).toBe(false);
+    await flushPromises();
+    expect(wrapper.find('.map-document-sheet-profile').exists()).toBe(true);
+  });
+
+  it('has no profile for a document without a track', async () => {
+    stubFull({ geometry: { geom_detail: null } });
+    const wrapper = mountSheet(route(1, 'Face nord'));
+    await flushPromises();
+    expect(wrapper.find('.map-document-sheet-profile').exists()).toBe(false);
   });
 
   it('shows an outing with its conditions tile, date and author, and its conditions as summary', async () => {
