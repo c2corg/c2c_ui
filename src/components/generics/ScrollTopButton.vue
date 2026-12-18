@@ -65,10 +65,10 @@ onBeforeUnmount(() => {
   width: 2.75rem;
   height: 2.75rem;
   padding: 0;
-  border: 1px solid var(--c2c-grey-lighter);
+  border: 1px solid var(--app-border);
   border-radius: 50%;
-  background: var(--c2c-white);
-  color: var(--c2c-grey-darker);
+  background: var(--app-surface);
+  color: var(--c2c-text);
   font-size: 1.1rem;
   box-shadow: 0 2px 8px hsla(0, 0%, 0%, 0.15);
   cursor: pointer;
@@ -76,11 +76,11 @@ onBeforeUnmount(() => {
 }
 
 .scroll-top-button:hover {
-  background: var(--c2c-white-ter);
+  background: var(--c2c-hover-background);
 }
 
 .scroll-top-button:focus-visible {
-  outline: 2px solid var(--c2c-grey-dark);
+  outline: 2px solid var(--c2c-link);
   outline-offset: 2px;
 }
 

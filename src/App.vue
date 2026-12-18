@@ -412,6 +412,9 @@ button.dropdown-item {
   --app-accent-background: #fff5e6;
   /* the background of the previews (edited document, text of a section), light yellow */
   --app-preview-background: #ffffe0;
+  /* the words a text highlights (<mark>: the names of the suggested links), and their text: the browser's highlight */
+  --app-highlight: Mark;
+  --app-highlight-text: MarkText;
   --app-dark-background: #1a1a1a;
   --app-dark-field: #1f1f1f;
   --app-dark-surface-sunken: #232323;
@@ -495,6 +498,8 @@ html[data-theme='dark'] {
   --app-switch-off-border: var(--c2c-grey);
   --app-nav-background: var(--app-dark-field);
   --app-nav-hover: var(--app-dark-surface);
+  --app-highlight: #5a4a1f;
+  --app-highlight-text: #f5e8c8;
 
   /* the orange buttons of the site (c2c-color, "Join" in the navigation): their text stays dark, as on the light theme */
   .button.c2c-color,
@@ -642,6 +647,15 @@ html[data-theme='dark'] {
   .tag.is-success.is-light {
     background-color: #1f3d26;
     color: #a6e3b0;
+  }
+  /* the colors of the notifications of the same kind */
+  .tag.is-info.is-light {
+    background-color: #1e3a5f;
+    color: #d8e6f5;
+  }
+  .tag.is-warning.is-light {
+    background-color: #5a4a1f;
+    color: #f5e8c8;
   }
 
   /* the striped tables (history of a document), and the icon of a field being typed in ($grey-dark) */

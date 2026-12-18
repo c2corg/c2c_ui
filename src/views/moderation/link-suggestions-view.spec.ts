@@ -841,7 +841,7 @@ describe('LinkSuggestionQuality', () => {
     const runs = wrapper.findAll('.runs tbody tr');
     expect(runs[0]!.text()).toContain('1 min 15 s');
     // the failed run in red, with its error
-    expect(runs[1]!.classes()).toContain('has-background-danger-light');
+    expect(runs[1]!.find('.tag.is-danger').text()).toBe('failed');
     expect(runs[2]!.text()).toContain('MemoryError');
   });
 

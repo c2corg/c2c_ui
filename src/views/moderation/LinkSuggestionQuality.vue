@@ -14,7 +14,7 @@
           )
         }}
       </p>
-      <div class="table-container">
+      <div class="table-container mb-5">
         <table class="table is-narrow is-striped is-fullwidth is-size-7 rules">
           <thead>
             <tr>
@@ -33,7 +33,7 @@
           <tbody>
             <tr v-for="rule of stats.rules" :key="rule.rule">
               <td>
-                <code>{{ rule.rule }}</code>
+                <span class="code">{{ rule.rule }}</span>
                 <span v-if="rule.automatic_ready" class="tag is-success is-light ml-1" v-translate>
                   ready for automatic links
                 </span>
@@ -58,7 +58,7 @@
         check", then sets it aside. A choice here replaces the decisions; set aside removes its suggestions at once.
       </p>
       <p v-if="!stats.names.length" class="has-text-grey mb-4" v-translate>No name dismissed.</p>
-      <div v-else class="table-container">
+      <div v-else class="table-container mb-5">
         <table class="table is-narrow is-striped is-fullwidth is-size-7 names">
           <thead>
             <tr>
@@ -98,7 +98,7 @@
 
       <h3 class="title is-5" v-translate>Runs</h3>
       <p v-if="!stats.runs.length" class="has-text-grey" v-translate>No run yet.</p>
-      <div v-else class="table-container">
+      <div v-else class="table-container mb-5">
         <table class="table is-narrow is-fullwidth is-size-7 runs">
           <thead>
             <tr>
@@ -112,17 +112,20 @@
           </thead>
           <tbody>
             <template v-for="run of stats.runs" :key="run.started_at">
-              <tr :class="{ 'has-background-danger-light': run.error }">
+              <tr>
                 <td>{{ $dateUtils.toLocalizedString(run.started_at, 'lll') }}</td>
-                <td>{{ run.kind === 'full' ? $gettext('full') : $gettext('incremental') }}</td>
+                <td>
+                  {{ run.kind === 'full' ? $gettext('full') : $gettext('incremental') }}
+                  <span v-if="run.error" class="tag is-danger ml-1" v-translate>failed</span>
+                </td>
                 <td class="has-text-right">{{ duration(run.duration) }}</td>
                 <td class="has-text-right">{{ run.locales ?? '' }}</td>
                 <td class="has-text-right">{{ run.added ?? '' }}</td>
                 <td class="has-text-right">{{ run.removed ?? '' }}</td>
               </tr>
-              <tr v-if="run.error" class="has-background-danger-light">
-                <td colspan="6" class="has-text-danger">
-                  <code class="run-error">{{ run.error }}</code>
+              <tr v-if="run.error">
+                <td colspan="6">
+                  <span class="code run-error">{{ run.error }}</span>
                 </td>
               </tr>
             </template>
@@ -213,6 +216,10 @@ function setName(name: Name, value: string) {
 </script>
 
 <style scoped>
+.code {
+  font-family: monospace;
+}
+
 .run-error {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
