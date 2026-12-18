@@ -14,7 +14,7 @@ RUN node tools/generate-health.ts
 # (the same tag as the production stage), signed by the OpenResty release key (docker/openresty-release-key.asc,
 # fingerprint 25451EB088460026195BD62CB550E09EA0E98066). ngx_brotli: master, which builds with nginx >= 1.23 (its
 # v1.0.0rc tag doesn't)
-FROM openresty/openresty:1.31.9.1-1-bookworm AS brotli-module
+FROM openresty/openresty:1.31.9.1-2-bookworm AS brotli-module
 ARG NGX_BROTLI_COMMIT=a71f9312c2deb28875acc7bacfdd5695a111aa53
 # a failed download of ngx_brotli fails its pipe into tar
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
@@ -41,7 +41,7 @@ RUN ./configure --with-compat --add-dynamic-module=/build/ngx_brotli/static \
   && cp objs/ngx_http_brotli_static_module.so /build/
 
 # production stage
-FROM openresty/openresty:1.31.9.1-1-bookworm AS production-stage
+FROM openresty/openresty:1.31.9.1-2-bookworm AS production-stage
 RUN apt-get update && apt-get install -y gettext-base ca-certificates # envsubst; certificates of the API (docker/lua/c2c_head.lua)
 COPY --from=build-stage /dist /usr/share/nginx/html
 # loaded by docker/start.sh
