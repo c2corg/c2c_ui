@@ -87,7 +87,11 @@
     <p v-else-if="!page.loading || locales.length" class="has-text-grey is-size-7 mb-2">
       {{ $gettext('Texts found:') }} {{ total }}
       <template v-if="counts">
-        · {{ $gettext('high') }} {{ counts.high ?? 0 }} · {{ $gettext('to check') }} {{ counts.check ?? 0 }}
+        · {{ $gettext('Suggestions:') }}
+        <!-- with a level chosen, the API counts that level only: the other would read 0 -->
+        <template v-if="filters.level !== 'check'">{{ $gettext('high') }} {{ counts.high ?? 0 }}</template>
+        <template v-if="!filters.level"> · </template>
+        <template v-if="filters.level !== 'high'">{{ $gettext('to check') }} {{ counts.check ?? 0 }}</template>
       </template>
     </p>
 

@@ -138,6 +138,20 @@ const global = () => ({
 });
 
 describe('LinkSuggestions', () => {
+  it('counts the suggestions of the level chosen only', async () => {
+    api.getLinkSuggestions.mockReturnValue(answer({ total: 2, counts: { high: 5, check: 0 }, locales: [locale()] }));
+    const wrapper = mount(LinkSuggestions, { global: global() });
+    await flushPromises();
+    // high by default: no "to check 0" read as none at all
+    const summary = () => wrapper.find('p.is-size-7').text().replace(/\s+/g, ' ');
+    expect(summary()).toBe('Texts found: 2 · Suggestions: high 5');
+
+    api.getLinkSuggestions.mockReturnValue(answer({ total: 3, counts: { high: 5, check: 4 }, locales: [locale()] }));
+    await wrapper.find('#link-suggestions-level').setValue('');
+    await flushPromises();
+    expect(summary()).toBe('Texts found: 3 · Suggestions: high 5 · to check 4');
+  });
+
   it('asks the reliable suggestions of all the actions first, and filters by range', async () => {
     api.getLinkSuggestions.mockReturnValue(
       answer({
