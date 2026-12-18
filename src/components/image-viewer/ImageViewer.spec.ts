@@ -168,6 +168,16 @@ describe('ImageViewer', () => {
     wrapper.unmount();
   });
 
+  it('stays open on a trackpad pinch', async () => {
+    const { wrapper } = await showViewer();
+
+    window.dispatchEvent(new WheelEvent('wheel', { ctrlKey: true, deltaY: -1 }));
+    await flushPromises();
+
+    expect(wrapper.find('.image-viewer').exists()).toBe(true);
+    wrapper.unmount();
+  });
+
   it('closes on a vertical swipe', async () => {
     const { wrapper } = await showViewer();
 

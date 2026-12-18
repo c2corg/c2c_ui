@@ -293,7 +293,12 @@ function show(image: ViewerImage) {
     // Swiper Element events are prefixed with "swiper" since Swiper 10 (eventsPrefix)
     element.addEventListener('swiperinit', () => {
       // close on mouse wheel
-      window.addEventListener('wheel', close);
+      window.addEventListener('wheel', (event) => {
+        // macOS trackpad pinches arrive as control-wheel events: Swiper uses them to zoom the image
+        if (!event.ctrlKey) {
+          close();
+        }
+      });
       // close on vertical swipe
       zt = new ZingTouch.Region(element);
       zt.bind(element, 'swipe', (event) => {
