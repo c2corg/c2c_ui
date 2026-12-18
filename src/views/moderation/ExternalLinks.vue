@@ -497,6 +497,15 @@
       </section>
 
       <div v-if="actionError" class="notification is-danger" v-translate>The change could not be saved.</div>
+      <div v-if="replaceUnsure" class="notification is-warning is-light replace-unsure">
+        <button class="delete" :aria-label="$gettext('Close')" @click="replaceUnsure = null" />
+        {{
+          $gettext(
+            'The server took too long to answer: the address may have been replaced all the same. The list is loaded again: if the link is still listed, it was not replaced, or only in some documents.'
+          )
+        }}
+        <p class="is-size-7 url">{{ replaceUnsure }}</p>
+      </div>
       <div v-if="replaced" class="notification is-success is-light replaced">
         <button class="delete" :aria-label="$gettext('Close')" @click="replaced = null" />
         {{ $gettext('Address replaced, documents changed:') }} {{ replaced.documents }}
@@ -1136,6 +1145,15 @@ const replaceErrors = reactive(new Map<string, string>());
 const skippedBy = reactive(new Map<string, ReplaceSkipped[]>());
 // the last replacement done (its row left the list)
 const replaced = ref<{ url: string; new_url: string; documents: number } | null>(null);
+// a replacement whose answer did not come back (a proxy gave up: 502, 503, 504, or no answer): it may have been
+// done all the same, the list is loaded again to tell
+const replaceUnsure = ref<string | null>(null);
+
+/** Whether a failed request may have been done all the same: no answer of the API itself */
+function unsure(error: unknown): boolean {
+  const status = (error as { response?: { status?: number } } | null)?.response?.status;
+  return status === undefined || [502, 503, 504].includes(status);
+}
 
 type ReplaceSkipped = { document_id: number; lang?: string | null; field?: string | null };
 
@@ -1157,6 +1175,8 @@ function replaceError(error: unknown): string {
       return $gettext('The site refuses the link checker: change the link by hand.');
     case 'the site does not answer, try later':
       return $gettext('The site does not answer: try later.');
+    case 'the site answers too slowly, try later':
+      return $gettext('The site answers too slowly: try later.');
     default:
       return $gettext('The change could not be saved.');
   }
@@ -1182,6 +1202,7 @@ function replaceLink(link: ExternalLink) {
   }
   busy.value = 'replace:' + link.url;
   replaceErrors.delete(link.url);
+  replaceUnsure.value = null;
   // a temporary redirection accepted too: the moderator sees the new address in the confirmation, and the API
   // still refuses a home, login or missing page
   c2c.moderator.replaceExternalLink(link.url, newUrl, true).then(
@@ -1203,6 +1224,12 @@ function replaceLink(link: ExternalLink) {
     },
     (error: unknown) => {
       busy.value = null;
+      if (unsure(error)) {
+        confirming.value = null;
+        replaceUnsure.value = link.url;
+        reload();
+        return;
+      }
       const errors = apiErrors(error);
       const finalUrl = errors.find((e) => e.name === 'final_url')?.description;
       if (errors[0]?.description === 'the link now leads to another address' && finalUrl) {

@@ -2330,6 +2330,42 @@ describe('ExternalLinks', () => {
       expect(item.find('.replace').attributes('disabled')).toBeUndefined();
     });
 
+    it('says when the site answers too slowly', async () => {
+      api.replaceExternalLink.mockReturnValue(refused('the site answers too slowly, try later'));
+      const wrapper = await mountMoved();
+      await wrapper.find('.replace').trigger('click');
+      await wrapper.find('.replace-confirm-button').trigger('click');
+      await flushPromises();
+      const item = wrapper.findAll('.external-link-item')[0]!;
+      expect(item.find('.replace-error').text()).toBe('The site answers too slowly: try later.');
+    });
+
+    it.each([504, 502, undefined])(
+      'loads the list again when the answer did not come back (%s): the replacement may be done',
+      async (status) => {
+        api.replaceExternalLink.mockReturnValue(
+          new ApiData(Promise.reject(status ? { response: { status, data: '<html>Gateway Time-out</html>' } } : {}))
+        );
+        const wrapper = await mountMoved();
+        api.getExternalLinks.mockClear();
+        // replaced all the same: the link is not listed any more
+        api.getExternalLinks.mockReturnValue(
+          answer({ total: 1, counts: COUNTS, links: [externalLink('http://dead.example/a')] })
+        );
+        await wrapper.find('.replace').trigger('click');
+        await wrapper.find('.replace-confirm-button').trigger('click');
+        await flushPromises();
+        expect(wrapper.find('.replace-error').exists()).toBe(false);
+        expect(wrapper.text()).not.toContain('The change could not be saved.');
+        expect(wrapper.find('.replace-unsure').text()).toContain('may have been replaced');
+        expect(wrapper.find('.replace-unsure .url').text()).toBe('http://moved.example/old');
+        expect(api.getExternalLinks).toHaveBeenCalledWith(0, expect.any(Number), expect.anything());
+        expect(wrapper.findAll('.external-link-item').map((item) => item.find('.url a').text())).toEqual([
+          'http://dead.example/a',
+        ]);
+      }
+    );
+
     it('replaces at once a redirection not known permanent, without a second confirmation', async () => {
       api.replaceExternalLink.mockReturnValue(
         answer({ url: 'http://moved.example/old', new_url: 'https://moved.example/new', documents: [37], skipped: [] })
