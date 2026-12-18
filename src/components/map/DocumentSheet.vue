@@ -3,6 +3,7 @@
        image; from the bottom. The title and the thumbnail are real links (long press: the menu of the system; Ctrl,
        Cmd, middle click: another tab). Its own pointers and wheel, not those of the view under it -->
   <section class="document-sheet" :class="{ 'is-opening': opening }" :aria-label="title" @pointerdown.stop @wheel.stop>
+    <div v-if="$slots.back" class="document-sheet-back"><slot name="back" /></div>
     <div class="document-sheet-head">
       <span class="document-sheet-icon" aria-hidden="true">
         <slot name="icon" />
@@ -121,6 +122,25 @@ function onLinkClick(event: MouseEvent) {
 
 /* a narrow sheet (a phone): smaller icon and thumbnail leave their room to the title */
 @container (max-width: 22rem) {
+  /* the way back to the list the sheet was opened from */
+  .document-sheet-back {
+    margin-bottom: 0.25rem;
+    font-size: 0.85rem;
+  }
+
+  .document-sheet-back :deep(button) {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--c2c-primary-text);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .document-sheet-back :deep(button:hover) {
+    text-decoration: underline;
+  }
+
   .document-sheet-head {
     gap: 0.5rem;
   }

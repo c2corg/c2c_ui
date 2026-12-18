@@ -56,6 +56,7 @@
       @highlight-document="highlightFromPanel"
       @highlight-user-track="highlightedUserTrack = $event"
       @fit="fitLonLat"
+      @open-document="mapEl?.openSheet($event)"
     />
     <!-- the help of the editor, over the panel -->
     <div class="waypoints-map-view-help" />

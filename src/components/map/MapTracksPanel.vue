@@ -220,6 +220,7 @@
             <span class="panel-name">
               <router-link
                 :to="{ name: $documentUtils.getDocumentType(track.type), params: { id: track.document_id } }"
+                @click.capture="openRow($event, track)"
                 >{{ track.title }}</router-link
               >
               <span v-if="track.date_end" class="panel-meta">
@@ -249,7 +250,10 @@
           >
             <icon-waypoint-type :waypoint-type="waypoint.waypoint_type" fixed-width />
             <span class="panel-name">
-              <router-link :to="{ name: 'waypoint', params: { id: waypoint.document_id } }">
+              <router-link
+                :to="{ name: 'waypoint', params: { id: waypoint.document_id } }"
+                @click.capture="openRow($event, waypoint)"
+              >
                 <document-title :document="waypoint" />
               </router-link>
               <span v-if="waypoint.elevation" class="panel-meta">{{ waypoint.elevation }} m</span>
@@ -283,6 +287,7 @@ import {
 } from '@/js/geo/gps-file';
 import { gpsFileAccept, loadGpsFile } from '@/js/geo/gps-file-input';
 import { formatDistance } from '@/js/length-format';
+import { opensInNewTab } from '@/js/new-tab';
 import { toast } from '@/js/toast';
 import utils from '@/js/utils';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
@@ -321,6 +326,8 @@ const emit = defineEmits<{
   'edit-track': [id: string | null];
   // a new track to draw on the map
   'draw-track': [];
+  // a route, an outing or a waypoint of the lists: its sheet on the map
+  'open-document': [document: C2cDocument | DensityTrack];
 }>();
 
 const { $gettext, $language } = useGlobalProperties();
@@ -506,6 +513,14 @@ function onFileInput(event: Event) {
   // the same file can be chosen again
   input.value = '';
   if (files.length) void importFiles(files);
+}
+
+// a click on a row opens the sheet of the document on the map; the link stays one (Ctrl, Cmd, Shift, middle click:
+// its page in another tab)
+function openRow(event: MouseEvent, document: C2cDocument | DensityTrack) {
+  if (opensInNewTab(event)) return;
+  event.preventDefault();
+  emit('open-document', document);
 }
 
 // --- the item hovered on the map, shown in the list ---

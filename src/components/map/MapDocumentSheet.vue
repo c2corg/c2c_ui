@@ -15,6 +15,8 @@
     @close="$emit('close')"
     @open="$emit('open')"
   >
+    <template v-if="$slots.back" #back><slot name="back" /></template>
+
     <template #icon>
       <icon-waypoint-type
         v-if="document.type === 'w' && document.waypoint_type"
@@ -178,7 +180,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ close: []; open: [] }>();
 
-defineSlots<{ actions?: () => unknown }>();
+defineSlots<{ actions?: () => unknown; back?: () => unknown }>();
 
 const { $gettext, $documentUtils, $dateUtils, $filters, $language } = useGlobalProperties();
 const route = useRoute();
