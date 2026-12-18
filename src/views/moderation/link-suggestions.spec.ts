@@ -180,6 +180,17 @@ describe('code points', () => {
     expect(later.words).toBe('Bertol');
   });
 
+  it('does not cut an emoji in two when the paragraph is shortened', () => {
+    const long = '😀' + '!'.repeat(PARAGRAPH_CHARS - 1) + 'Galise' + '!'.repeat(PARAGRAPH_CHARS - 1) + '😀';
+    const start = PARAGRAPH_CHARS;
+    const tokens = tokenize(long, start, start + 6);
+    const galise = tokens.find((token) => token.text === 'Galise')!;
+    expect([galise.start, galise.end]).toEqual([start, start + 6]);
+    expect(tokens[0]!.text.startsWith('😀')).toBe(true);
+    expect(tokens.at(-1)!.text.endsWith('😀')).toBe(true);
+    expect(paragraphParts(long, start, start + 6).words).toBe('Galise');
+  });
+
   it('gives the tokens in code points', () => {
     const tokens = tokenize(text, 2, 8);
     const galise = tokens.find((token) => token.text === 'Galise')!;

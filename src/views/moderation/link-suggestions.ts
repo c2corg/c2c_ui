@@ -132,8 +132,17 @@ export function paragraphBounds(text: string, start: number, end: number): [numb
     const space = text.lastIndexOf(' ', end + PARAGRAPH_CHARS);
     last = space <= end ? end + PARAGRAPH_CHARS : space;
   }
+  // a cut without a space between the words keeps a character outside the basic plane (an emoji) whole
+  if (LOW_SURROGATE.test(text.charAt(first))) {
+    first--;
+  }
+  if (LOW_SURROGATE.test(text.charAt(last))) {
+    last++;
+  }
   return [first, last];
 }
+
+const LOW_SURROGATE = /[\uDC00-\uDFFF]/;
 
 /**
  * The whole paragraph of the words, cut around them (the "more context" of the list), "…" where it is shortened. The
