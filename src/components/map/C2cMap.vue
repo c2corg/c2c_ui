@@ -526,6 +526,10 @@
       @close="closeSheet"
       @open="closeSheet"
     >
+      <!-- what the page offers for a route or an outing, with its full document (its track) -->
+      <template v-if="$slots['sheet-actions'] && ['r', 'o'].includes(sheetDocument.type!)" #actions="{ document }">
+        <slot name="sheet-actions" :document="document" />
+      </template>
       <!-- opened from the "Tracks here" list: the way back to it -->
       <template v-if="sheetFromChooser" #back>
         <button type="button" @click="backToTrackPanel">

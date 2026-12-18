@@ -152,7 +152,7 @@
       </router-link>
     </section>
 
-    <template v-if="$slots.actions" #actions><slot name="actions" /></template>
+    <template v-if="$slots.actions" #actions><slot name="actions" :document="full" /></template>
   </document-sheet>
 </template>
 
@@ -180,7 +180,11 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ close: []; open: [] }>();
 
-defineSlots<{ actions?: () => unknown; back?: () => unknown }>();
+defineSlots<{
+  // `document` is the full document, null until the page has answered
+  actions?: (props: { document: C2cDocument | null }) => unknown;
+  back?: () => unknown;
+}>();
 
 const { $gettext, $documentUtils, $dateUtils, $filters, $language } = useGlobalProperties();
 const route = useRoute();

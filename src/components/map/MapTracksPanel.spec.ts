@@ -5,6 +5,8 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 
 import MapTracksPanel from './MapTracksPanel.vue';
 
+import { useGpsFilesStore } from '@/stores/gps-files';
+
 // the GPS files are kept in IndexedDB, which jsdom has not
 vi.mock('idb-keyval', () => ({
   del: async () => undefined,
@@ -153,5 +155,40 @@ describe('MapTracksPanel', () => {
       expect(folded(wrapper)).toEqual([false, false, false]);
       expect(sections(wrapper)[1].findAll('li')).toHaveLength(22);
     });
+  });
+
+  it('adds the file of a document once: the next time it shows the one already there', async () => {
+    const wrapper = await mountPanel({});
+    const file = () => ({
+      id: Math.random().toString(),
+      name: 'Boucle',
+      source: 'r1',
+      tracks: [
+        {
+          id: Math.random().toString(),
+          name: 'Boucle',
+          geometry: {
+            type: 'LineString',
+            coordinates: [
+              [5, 45, 0, 0],
+              [5.1, 45.1, 0, 0],
+            ],
+          },
+          color: '#f00',
+          visible: true,
+        },
+      ],
+      waypoints: [],
+      visible: true,
+      added: Date.now(),
+    });
+    const vm = wrapper.vm as unknown as { addGpsFile(file: object): void };
+    vm.addGpsFile(file());
+    vm.addGpsFile(file());
+    const store = useGpsFilesStore();
+    expect(store.files).toHaveLength(1);
+    expect(wrapper.emitted('update:selected')).toHaveLength(2);
+    expect(wrapper.emitted('update:selected')![1]).toEqual([[store.files[0].tracks[0].id]]);
+    expect(wrapper.emitted('fit')).toHaveLength(2);
   });
 });

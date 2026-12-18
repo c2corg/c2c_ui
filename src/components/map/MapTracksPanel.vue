@@ -592,6 +592,11 @@ async function importFiles(fileList: FileList | File[]) {
       toast({ message: `${file.name}: ${$gettext('No data could be extracted from GPS file')}`, type: 'is-danger' });
     }
   }
+  showFiles(added);
+}
+
+// files just added: the panel opens on them, the first track is selected, and the map shows them
+function showFiles(added: GpsFile[]) {
   if (!added.length) return;
   collapsed.value = false;
   const firstTrack = added.find((file) => file.tracks.length)?.tracks[0];
@@ -603,6 +608,16 @@ async function importFiles(fileList: FileList | File[]) {
       added.flatMap((file) => file.waypoints)
     )
   );
+}
+
+/**
+ * A file of the page (the track of a route or an outing): added, unless its source is already there, in which case that
+ * one is shown
+ */
+function addGpsFile(file: GpsFile) {
+  const existing = file.source ? gpsFiles.files.find((other) => other.source === file.source) : undefined;
+  if (!existing) gpsFiles.add(file);
+  showFiles([existing ?? file]);
 }
 
 function onFileInput(event: Event) {
@@ -658,7 +673,7 @@ watch(
   }
 );
 
-defineExpose({ importFiles });
+defineExpose({ importFiles, addGpsFile });
 </script>
 
 <style scoped>

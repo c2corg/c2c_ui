@@ -32,7 +32,20 @@
         @waypoints-overlay="waypointsShown = $event"
         @protection-areas="protectionAreasShown = $event"
         protection-areas-by-default
-      />
+      >
+        <!-- a route or an outing: its track goes to the tracks of the panel -->
+        <template #sheet-actions="{ document }">
+          <button
+            type="button"
+            class="button is-primary is-small"
+            :disabled="!document || (!inMyTracks(document) && !hasGpsTrack(document))"
+            @click="addToMyTracks(document!)"
+          >
+            <fa-icon :icon="inMyTracks(document) ? 'check' : 'plus'" />
+            <span>{{ inMyTracks(document) ? $gettext('In my tracks') : $gettext('Add to my tracks') }}</span>
+          </button>
+        </template>
+      </c2c-map>
       <div v-if="hint" class="map-hint" :class="{ 'is-bottom': editing }" role="status">{{ hint }}</div>
       <!-- a GPS file dragged over the page -->
       <div v-if="dragging" class="map-drop-zone">
@@ -78,7 +91,8 @@ import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { useFileDrop } from '@/js/composables/file-drop';
 import { useGlobalProperties } from '@/js/composables/global-properties';
-import { type GpsTrack, newId, nextColor } from '@/js/geo/gps-file';
+import { documentGpsFile, documentSource, hasGpsTrack } from '@/js/geo/document-gps-file';
+import { type GpsFile, type GpsTrack, newId, nextColor } from '@/js/geo/gps-file';
 import { gpsTrackEditGeometry, gpsTrackGeometry } from '@/js/geo/track-edit/document-geometry';
 import type { EditGeometry } from '@/js/geo/track-edit/track-ops';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
@@ -91,7 +105,7 @@ const ROUTE_NAME = 'waypoints-map';
 
 const route = useRoute();
 const router = useRouter();
-const { $gettext, $language, $screen } = useGlobalProperties();
+const { $gettext, $language, $screen, $documentUtils } = useGlobalProperties();
 
 const zoom = ref<number | null>(null);
 // the "Waypoints" button of the map: off, no waypoint is fetched nor shown
@@ -159,7 +173,10 @@ watch(search, load, { immediate: true });
 // --- the GPS files dropped on the map, and the panel of what it shows ---
 
 const mapEl = useTemplateRef<InstanceType<typeof C2cMap>>('map');
-const panelEl = useTemplateRef<{ importFiles(files: FileList | File[]): Promise<void> }>('panel');
+const panelEl = useTemplateRef<{
+  importFiles(files: FileList | File[]): Promise<void>;
+  addGpsFile(file: GpsFile): void;
+}>('panel');
 const gpsFiles = useGpsFilesStore();
 const highlightedUserTrack = ref<string | null>(null);
 const selectedTracks = ref<string[]>([]);
@@ -176,6 +193,16 @@ const userTracks = computed(() =>
     .flatMap((file) => file.tracks.filter((track) => track.visible && track.id !== editedTrackId.value))
     .map((track) => ({ id: track.id, color: track.color, geometry: track.geometry }))
 );
+
+// "Add to my tracks", in the sheet of a route or an outing: the track of its full document (the one of the lists is
+// simplified, without elevations), once; the next click shows the track already there
+const inMyTracks = (document: C2cDocument | null) =>
+  !!document && gpsFiles.files.some((file) => file.source === documentSource(document));
+
+function addToMyTracks(document: C2cDocument) {
+  const file = documentGpsFile(document, $documentUtils.getDocumentTitle(document, $language.current ?? undefined));
+  if (file) panelEl.value?.addGpsFile(file);
+}
 
 // --- a track edited on the map, or a new one drawn (track-editor.ts) ---
 
