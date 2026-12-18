@@ -362,6 +362,8 @@ function createChart() {
       },
       { passive: true }
     )
+    // a tap sends no move: the cursor goes where it lands
+    .on('pointerdown', setCursor, { passive: true })
     .on('pointermove', setCursor, { passive: true });
 
   // update the graph when it is resized

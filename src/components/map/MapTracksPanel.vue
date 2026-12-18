@@ -599,6 +599,10 @@ async function importFiles(fileList: FileList | File[]) {
 function showFiles(added: GpsFile[]) {
   if (!added.length) return;
   collapsed.value = false;
+  // what was added is in sight: the lists no longer take the panel, "My tracks" and the profile (with the warning that
+  // the tracks could not be kept) are unfolded
+  expanded.tracks = expanded.waypoints = false;
+  folded.value = new Set([...folded.value].filter((key) => key !== 'files' && key !== 'selected'));
   const firstTrack = added.find((file) => file.tracks.length)?.tracks[0];
   if (firstTrack) emit('update:selected', [firstTrack.id]);
   emit(
@@ -614,7 +618,9 @@ function showFiles(added: GpsFile[]) {
  * A file of the page (the track of a route or an outing): added, unless its source is already there, in which case that
  * one is shown
  */
-function addGpsFile(file: GpsFile) {
+async function addGpsFile(file: GpsFile) {
+  // the files kept in this browser are known first: one of them may be this document's
+  await gpsFiles.load();
   const existing = file.source ? gpsFiles.files.find((other) => other.source === file.source) : undefined;
   if (!existing) gpsFiles.add(file);
   showFiles([existing ?? file]);
@@ -634,6 +640,8 @@ function onFileInput(event: Event) {
 function openRow(event: MouseEvent, document: C2cDocument | DensityTrack) {
   if (opensInNewTab(event)) return;
   event.preventDefault();
+  // the click is not one "outside" the map, which closes a sheet below it
+  event.stopPropagation();
   emit('open-document', document);
 }
 

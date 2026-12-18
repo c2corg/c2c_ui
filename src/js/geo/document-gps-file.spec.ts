@@ -40,6 +40,7 @@ describe('documentGpsFile', () => {
   it('is null without a track, or with one that cannot be read', () => {
     expect(documentGpsFile({ type: 'r', document_id: 1, geometry: {} }, 'x')).toBeNull();
     expect(documentGpsFile({ type: 'r', document_id: 1, geometry: { geom_detail: 'not json' } }, 'x')).toBeNull();
+    expect(documentGpsFile({ type: 'r', document_id: 1, geometry: { geom_detail: 'null' } }, 'x')).toBeNull();
     expect(hasGpsTrack(null)).toBe(false);
     expect(hasGpsTrack(route)).toBe(true);
   });

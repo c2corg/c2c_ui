@@ -182,13 +182,44 @@ describe('MapTracksPanel', () => {
       visible: true,
       added: Date.now(),
     });
-    const vm = wrapper.vm as unknown as { addGpsFile(file: object): void };
-    vm.addGpsFile(file());
-    vm.addGpsFile(file());
+    const vm = wrapper.vm as unknown as { addGpsFile(file: object): Promise<void> };
+    await vm.addGpsFile(file());
+    await vm.addGpsFile(file());
     const store = useGpsFilesStore();
     expect(store.files).toHaveLength(1);
     expect(wrapper.emitted('update:selected')).toHaveLength(2);
     expect(wrapper.emitted('update:selected')![1]).toEqual([[store.files[0].tracks[0].id]]);
     expect(wrapper.emitted('fit')).toHaveLength(2);
+  });
+
+  it('unfolds the tracks and brings a list back to normal when a file is added', async () => {
+    const wrapper = await mountPanel({ overlayTracks: Array.from({ length: 22 }, (_, i) => track(i + 1)) });
+    await wrapper.findAll('.panel-section')[1].find('.panel-more button').trigger('click');
+    expect(wrapper.findAll('.panel-section')[0].classes('is-folded')).toBe(true);
+    const added = {
+      id: 'f',
+      name: 'f',
+      tracks: [
+        {
+          id: 't',
+          name: 't',
+          geometry: {
+            type: 'LineString',
+            coordinates: [
+              [5, 45, 0, 0],
+              [5.1, 45.1, 0, 0],
+            ],
+          },
+          color: '#f00',
+          visible: true,
+        },
+      ],
+      waypoints: [],
+      visible: true,
+      added: 1,
+    };
+    await (wrapper.vm as unknown as { addGpsFile(file: object): Promise<void> }).addGpsFile(added);
+    await flushPromises();
+    expect(wrapper.findAll('.panel-section').some((section) => section.classes('is-folded'))).toBe(false);
   });
 });

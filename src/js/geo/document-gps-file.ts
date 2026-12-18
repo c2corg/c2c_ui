@@ -22,13 +22,13 @@ export const hasGpsTrack = (document: DocumentWithTrack | null | undefined) => !
  */
 export function documentGpsFile(document: DocumentWithTrack, title: string): GpsFile | null {
   if (!hasGpsTrack(document)) return null;
-  let geometry;
+  let file: GpsFile | null;
   try {
-    geometry = JSON.parse(document.geometry!.geom_detail!);
+    // "null" parses, and has no geometry to convert
+    file = readGeoJson(title, geometryToLonLat(JSON.parse(document.geometry!.geom_detail!)));
   } catch {
     return null;
   }
-  const file = readGeoJson(title, geometryToLonLat(geometry));
   if (!file?.tracks.length) return null;
   // the title is a name, not a file name: no extension to cut
   file.tracks.forEach((track) => (track.name = title));

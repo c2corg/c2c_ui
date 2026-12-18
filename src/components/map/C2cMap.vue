@@ -499,7 +499,7 @@
               }"
               :target="openInNewTab ? '_blank' : undefined"
               @click.capture="onTrackRowClick($event, entry)"
-              @click="closeTrackPanel"
+              @click="!$event.defaultPrevented && closeTrackPanel()"
               >{{ entry.document.title }}</router-link
             >
             <div class="track-meta">
@@ -2321,6 +2321,7 @@ function openDocumentSheet(document: C2cDocument | DensityTrack) {
 function onTrackRowClick(event: MouseEvent, entry: TrackEntry) {
   if (props.openInNewTab || opensInNewTab(event)) return;
   event.preventDefault();
+  event.stopPropagation();
   sheetFromChooser.value = true;
   openSheet(entry.document as unknown as C2cDocument, null, false);
 }

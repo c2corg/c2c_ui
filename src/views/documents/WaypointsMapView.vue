@@ -175,7 +175,7 @@ watch(search, load, { immediate: true });
 const mapEl = useTemplateRef<InstanceType<typeof C2cMap>>('map');
 const panelEl = useTemplateRef<{
   importFiles(files: FileList | File[]): Promise<void>;
-  addGpsFile(file: GpsFile): void;
+  addGpsFile(file: GpsFile): Promise<void>;
 }>('panel');
 const gpsFiles = useGpsFilesStore();
 const highlightedUserTrack = ref<string | null>(null);
@@ -201,7 +201,7 @@ const inMyTracks = (document: C2cDocument | null) =>
 
 function addToMyTracks(document: C2cDocument) {
   const file = documentGpsFile(document, $documentUtils.getDocumentTitle(document, $language.current ?? undefined));
-  if (file) panelEl.value?.addGpsFile(file);
+  if (file) void panelEl.value?.addGpsFile(file);
 }
 
 // --- a track edited on the map, or a new one drawn (track-editor.ts) ---

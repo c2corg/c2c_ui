@@ -149,6 +149,10 @@ describe('ElevationProfile', () => {
       overlay.dispatchEvent(Object.assign(new MouseEvent(type), { pointerType }));
 
     pointer('pointerover', 'touch');
+    // a tap sends no move
+    pointer('pointerdown', 'touch');
+    expect(events.some(({ action }) => action === 'cursor_move')).toBe(true);
+    events.length = 0;
     pointer('pointermove', 'touch');
     expect(events.some(({ action }) => action === 'cursor_move')).toBe(true);
     pointer('pointerout', 'touch');
