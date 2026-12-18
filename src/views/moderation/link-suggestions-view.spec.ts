@@ -1000,6 +1000,33 @@ describe('LinkSuggestionQuality', () => {
     expect(wrapper.find('.names').text()).not.toContain('Not saved');
   });
 
+  it('clears every may-have-been-saved marker once the names are read again', async () => {
+    const names = [
+      { key: 'bertol', decisions: 12, dismissed: 11, level: 'block', override: null },
+      { key: 'plan', decisions: 6, dismissed: 4, level: 'check', override: null },
+    ];
+    api.getLinkSuggestionStats.mockReturnValue(answer({ ...STATS, names: names.map((name) => ({ ...name })) }));
+    const saveName = vi.fn().mockRejectedValue(new Error('Network Error'));
+    const wrapper = mount(LinkSuggestionQuality, { props: { saveName }, global: global() });
+    await flushPromises();
+    const selects = () => wrapper.findAll('.names select');
+
+    // bertol left unanswered, and not read again
+    api.getLinkSuggestionStats.mockReturnValue(failure(503));
+    await selects()[0]!.setValue('block');
+    await flushPromises();
+    expect(wrapper.find('.names').text()).toContain('May have been saved');
+
+    // plan left unanswered, read again: the reading tells bertol's choice too
+    api.getLinkSuggestionStats.mockReturnValue(
+      answer({ ...STATS, names: names.map((name) => ({ ...name, override: name.key === 'bertol' ? 'block' : null })) })
+    );
+    await selects()[1]!.setValue('allow');
+    await flushPromises();
+    expect(wrapper.find('.names').text()).not.toContain('May have been saved');
+    expect((selects()[0]!.element as HTMLSelectElement).value).toBe('block');
+  });
+
   it('keeps a choice saved while the names are read again', async () => {
     const names = [
       { key: 'bertol', decisions: 12, dismissed: 11, level: 'block', override: null },

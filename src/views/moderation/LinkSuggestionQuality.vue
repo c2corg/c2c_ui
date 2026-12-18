@@ -253,7 +253,12 @@ function setName(name: Name, value: string) {
           for (const [other, saved] of savedMeanwhile) {
             setOverride(other, saved);
           }
-          unconfirmed.delete(key);
+          // a whole reading: every choice not being saved again now is known
+          for (const other of [...unconfirmed]) {
+            if (other === key || !busy.has(other)) {
+              unconfirmed.delete(other);
+            }
+          }
           read();
         },
         () => {
