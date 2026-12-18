@@ -223,6 +223,37 @@ describe('InputDocument', () => {
     expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([[]]);
   });
 
+  it('lets the keyboard reach and pick a result that is not a link', async () => {
+    const wrapper = mountInput({});
+    await search(wrapper);
+
+    const options = wrapper.findAll('.dropdown-item-option');
+    expect(options.map((option) => option.attributes('tabindex'))).toEqual(['0', '0']);
+    // Down from the input to the first result, Down again to the next one, Up back
+    await wrapper.find('input').trigger('keydown', { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(options[0].element);
+    await options[0].trigger('keydown', { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(options[1].element);
+    await options[1].trigger('keydown', { key: 'ArrowUp' });
+    expect(document.activeElement).toBe(options[0].element);
+    // another key does nothing; Enter picks it
+    await options[0].trigger('keydown', { key: 'a' });
+    expect(wrapper.emitted('add')).toBeUndefined();
+    await options[0].trigger('keydown', { key: 'Enter' });
+    expect(wrapper.emitted('add')).toEqual([[routes[0]]]);
+  });
+
+  it('picks a result that is not a link with Space too', async () => {
+    const wrapper = mountInput({ multiple: true, modelValue: [] });
+    await search(wrapper);
+
+    const space = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+    wrapper.findAll('.dropdown-item-option')[1].element.dispatchEvent(space);
+    // not a scroll of the list
+    expect(space.defaultPrevented).toBe(true);
+    expect(wrapper.emitted('add')).toEqual([[routes[1]]]);
+  });
+
   it('shows the area of each waypoint and route: its range, else its province, else its country', async () => {
     const area = (document_id: number, area_type: string, title: string) => ({
       document_id,
