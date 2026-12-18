@@ -200,7 +200,10 @@ const inMyTracks = (document: C2cDocument | null) =>
   !!document && gpsFiles.files.some((file) => file.source === documentSource(document));
 
 function addToMyTracks(document: C2cDocument) {
-  const file = documentGpsFile(document, $documentUtils.getDocumentTitle(document, $language.current ?? undefined));
+  // the file already there first: the document may have lost its track since
+  const existing = gpsFiles.files.find((file) => file.source === documentSource(document));
+  const file =
+    existing ?? documentGpsFile(document, $documentUtils.getDocumentTitle(document, $language.current ?? undefined));
   if (file) void panelEl.value?.addGpsFile(file);
 }
 

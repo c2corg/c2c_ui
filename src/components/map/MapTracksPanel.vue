@@ -622,7 +622,15 @@ async function addGpsFile(file: GpsFile) {
   // the files kept in this browser are known first: one of them may be this document's
   await gpsFiles.load();
   const existing = file.source ? gpsFiles.files.find((other) => other.source === file.source) : undefined;
-  if (!existing) gpsFiles.add(file);
+  if (existing) {
+    // hidden since: it must show on the map
+    gpsFiles.update(existing, () => {
+      existing.visible = true;
+      existing.tracks.forEach((track) => (track.visible = true));
+    });
+  } else {
+    gpsFiles.add(file);
+  }
   showFiles([existing ?? file]);
 }
 

@@ -532,8 +532,10 @@ function updateChartXAxis() {
 
   line.transition().duration(1000).attr('d', nLine);
 
-  d3.select('.x.axis').call(axis);
-  d3.select('.x.axis .legend').text(legend);
+  // this chart's axis: several profiles can be on the page (the panel of /map and the sheet)
+  if (!container) return;
+  container.select('.x.axis').call(axis);
+  container.select('.x.axis .legend').text(legend);
 }
 
 watch(mode, updateChartXAxis);
@@ -551,6 +553,8 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  // a cursor kept on the map after a finger was lifted goes with its profile
+  emitCursorEndEvent();
   resizeObserver?.unobserve(graph.value!);
 });
 </script>

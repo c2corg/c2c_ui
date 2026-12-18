@@ -3079,6 +3079,8 @@ function openTrackPanel(entries: TrackEntry[], touch: boolean) {
 
 function closeTrackPanel() {
   recentRequest?.abort();
+  // the list behind a sheet is gone: the sheet has no way back to it
+  sheetFromChooser.value = false;
   trackPanelEntries.value = [];
   trackPanelTruncated.value = false;
   trackPanelCount.value = null;

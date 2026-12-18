@@ -192,6 +192,35 @@ describe('MapTracksPanel', () => {
     expect(wrapper.emitted('fit')).toHaveLength(2);
   });
 
+  it('shows again the file of a document that was hidden', async () => {
+    const wrapper = await mountPanel({});
+    const vm = wrapper.vm as unknown as { addGpsFile(file: object): Promise<void> };
+    const line = {
+      type: 'LineString',
+      coordinates: [
+        [5, 45, 0, 0],
+        [5.1, 45.1, 0, 0],
+      ],
+    };
+    const make = () => ({
+      id: Math.random().toString(),
+      name: 'B',
+      source: 'r1',
+      waypoints: [],
+      visible: true,
+      added: 1,
+      tracks: [{ id: Math.random().toString(), name: 'B', geometry: line, color: '#f00', visible: true }],
+    });
+    await vm.addGpsFile(make());
+    const store = useGpsFilesStore();
+    store.files[0].visible = false;
+    store.files[0].tracks[0].visible = false;
+    await vm.addGpsFile(make());
+    expect(store.files).toHaveLength(1);
+    expect(store.files[0].visible).toBe(true);
+    expect(store.files[0].tracks[0].visible).toBe(true);
+  });
+
   it('unfolds the tracks and brings a list back to normal when a file is added', async () => {
     const wrapper = await mountPanel({ overlayTracks: Array.from({ length: 22 }, (_, i) => track(i + 1)) });
     await wrapper.findAll('.panel-section')[1].find('.panel-more button').trigger('click');

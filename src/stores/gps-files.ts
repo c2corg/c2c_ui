@@ -43,6 +43,7 @@ export const useGpsFilesStore = defineStore('gps-files', () => {
 
   function load() {
     loading ??= (async () => {
+      loadFailed.value = false;
       try {
         const ids = (await keys()).filter((key): key is string => String(key).startsWith(GPS_FILE_KEY));
         const stored = (await getMany<GpsFile | undefined>(ids)).filter((file): file is GpsFile => !!file?.id);
@@ -54,6 +55,8 @@ export const useGpsFilesStore = defineStore('gps-files', () => {
         );
       } catch {
         loadFailed.value = true;
+        // the next call tries again
+        loading = null;
       }
     })();
     return loading;
