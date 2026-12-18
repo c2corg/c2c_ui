@@ -242,7 +242,7 @@ function createChart() {
     top: timeAvailable.value ? 40 : 26,
     right: 20,
     bottom: 22,
-    left: 40,
+    left: 48,
   };
 
   const width = size.width - margin.left - margin.right;
