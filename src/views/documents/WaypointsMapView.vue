@@ -320,8 +320,21 @@ const hint = computed(() => {
   border-left: 1px solid var(--c2c-grey-lighter);
 }
 
-.waypoints-map-view-panel.is-collapsed {
+/* folded, on the side: a header floating over the map, which takes the whole width (the buttons stay at hand) */
+.waypoints-map-view:not(.is-mobile) .waypoints-map-view-panel.is-collapsed {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  z-index: 3;
   width: auto;
+  max-width: calc(100% - 1rem);
+  border: 0;
+  border-radius: 8px;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
+}
+
+.waypoints-map-view:not(.is-mobile) .waypoints-map-view-panel.is-collapsed :deep(.panel-header) {
+  border-bottom: 0;
 }
 
 .waypoints-map-view-help {

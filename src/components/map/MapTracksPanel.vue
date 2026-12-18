@@ -6,6 +6,8 @@
       <button type="button" class="panel-toggle" :aria-expanded="!collapsed" @click="collapsed = !collapsed">
         <fa-icon :icon="toggleIcon" fixed-width />
         <strong>{{ $gettext('On the map') }}</strong>
+        <!-- folded, on the side: what the panel holds, since the lists are out of sight -->
+        <span v-if="collapsed && !bottom" class="panel-counts">{{ counts }}</span>
       </button>
       <button
         type="button"
@@ -344,7 +346,7 @@ const emit = defineEmits<{
   'open-document': [document: C2cDocument | DensityTrack];
 }>();
 
-const { $gettext, $language } = useGlobalProperties();
+const { $gettext, $ngettext, $language } = useGlobalProperties();
 const router = useRouter();
 const gpsFiles = useGpsFilesStore();
 
@@ -368,6 +370,14 @@ const listedWaypoints = computed(() =>
 
 const toggleIcon = computed(() =>
   props.bottom ? (collapsed.value ? 'chevron-up' : 'chevron-down') : collapsed.value ? 'chevron-left' : 'chevron-right'
+);
+// the lists, in one line
+const counts = computed(() =>
+  [
+    $ngettext('%{n} track', '%{n} tracks', trackCount.value),
+    $ngettext('%{n} route or outing', '%{n} routes and outings', props.overlayTracks.length),
+    ...(props.showWaypoints ? [$ngettext('%{n} waypoint', '%{n} waypoints', props.waypoints.length)] : []),
+  ].join(' · ')
 );
 const importTitle = computed(() =>
   $gettext('Drop GPX, KML, GeoJSON, FIT or TCX files on the map, or import them: they stay in this browser')
@@ -619,6 +629,13 @@ html[data-theme='dark'] .map-tracks-panel {
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+
+.panel-counts {
+  margin-left: 0.25rem;
+  color: var(--panel-muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
 }
 
 .panel-import {

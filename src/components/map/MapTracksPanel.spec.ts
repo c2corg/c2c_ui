@@ -37,6 +37,7 @@ const mountPanel = async (props: Record<string, unknown>) => {
         globalProperties: {
           $gettext: (text: string, params?: Record<string, unknown>) =>
             text.replace(/%\{(\w+)\}/g, (_, key) => String(params?.[key])),
+          $ngettext: (one: string, other: string, n: number) => (n === 1 ? one : other).replace('%{n}', String(n)),
           $language: { current: 'fr' },
           $dateUtils: { toLocalizedString: () => '' },
           $documentUtils: { getDocumentType: (type: string) => ({ o: 'outing', r: 'route', w: 'waypoint' })[type] },
@@ -91,5 +92,20 @@ describe('MapTracksPanel', () => {
     expect(wrapper.find('.is-highlighted').exists()).toBe(false);
     await wrapper.setProps({ highlightedDocument: tracks[2] });
     expect(wrapper.find('.is-highlighted').exists()).toBe(true);
+  });
+
+  it('says what it holds in its header once folded, on the side', async () => {
+    const props = {
+      overlayTracks: Array.from({ length: 22 }, (_, i) => track(i + 1)),
+      waypoints: Array.from({ length: 57 }, (_, i) => waypoint(i + 1)),
+    };
+    const wrapper = await mountPanel(props);
+    expect(wrapper.find('.panel-counts').exists()).toBe(false);
+    await wrapper.find('.panel-toggle').trigger('click');
+    expect(wrapper.find('.panel-counts').text()).toBe('0 tracks · 22 routes and outings · 57 waypoints');
+    expect(wrapper.find('.panel-body').attributes('style')).toContain('display: none');
+    // under the map, the header stays as it was
+    await wrapper.setProps({ bottom: true });
+    expect(wrapper.find('.panel-counts').exists()).toBe(false);
   });
 });
