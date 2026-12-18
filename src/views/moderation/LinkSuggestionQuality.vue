@@ -90,6 +90,9 @@
                   </select>
                 </div>
                 <span v-if="failed.has(name.key)" class="has-text-danger ml-1" v-translate>Not saved</span>
+                <span v-else-if="unconfirmed.has(name.key)" class="unconfirmed ml-1" v-translate>
+                  May have been saved
+                </span>
               </td>
             </tr>
           </tbody>
@@ -143,7 +146,7 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref, useTemplateRef } from 'vue';
 
-import { precision } from './link-suggestions';
+import { mayHaveSaved, precision } from './link-suggestions';
 
 import c2c from '@/js/apis/c2c';
 import type { LinkSuggestionNameAction, LinkSuggestionStats } from '@/js/apis/c2c/schemas';
@@ -169,6 +172,8 @@ const error = ref(false);
 // the names whose choice is being saved, or was not saved
 const busy = reactive(new Set<string>());
 const failed = reactive(new Set<string>());
+// without an answer, nor the names read again: the choice shown may not be the one saved
+const unconfirmed = reactive(new Set<string>());
 
 const levelLabels = {
   allow: $gettext('allowed'),
@@ -205,21 +210,41 @@ function setName(name: Name, value: string) {
   const action = (value || null) as LinkSuggestionNameAction | null;
   busy.add(name.key);
   failed.delete(name.key);
+  unconfirmed.delete(name.key);
   props.saveName(name.key, action).then(
     (saved) => {
       busy.delete(name.key);
       name.override = saved;
     },
-    () => {
-      busy.delete(name.key);
-      // shown again, the select goes back to the choice saved
-      failed.add(name.key);
+    (error: unknown) => {
+      if (!mayHaveSaved(error)) {
+        busy.delete(name.key);
+        // shown again, the select goes back to the choice saved
+        failed.add(name.key);
+        return;
+      }
+      // no answer: it may have been saved; the names as they are now, before another choice
+      c2c.moderator.getLinkSuggestionStats().then(
+        (response) => {
+          busy.delete(name.key);
+          stats.value = response.data;
+        },
+        () => {
+          busy.delete(name.key);
+          unconfirmed.add(name.key);
+        }
+      );
     }
   );
 }
 </script>
 
 <style scoped>
+/* not an error: a choice whose saving is not known */
+.unconfirmed {
+  color: var(--app-text-muted);
+}
+
 .code {
   font-family: monospace;
 }

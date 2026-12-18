@@ -927,12 +927,35 @@ describe('LinkSuggestionQuality', () => {
     await flushPromises();
     expect(saveName).toHaveBeenCalledWith('bertol', 'allow');
 
-    saveName.mockRejectedValue(new Error('500'));
+    saveName.mockRejectedValue({ response: { status: 500 } });
     await wrapper.find('.names select').setValue('block');
     await flushPromises();
     // not saved: the choice saved before is shown again
     expect(wrapper.find('.names').text()).toContain('Not saved');
     expect((wrapper.find('.names select').element as HTMLSelectElement).value).toBe('allow');
+  });
+
+  it('reads the names again after a name save left unanswered', async () => {
+    api.getLinkSuggestionStats.mockReturnValue(answer(STATS));
+    const saveName = vi.fn().mockRejectedValue(new Error('Network Error'));
+    const wrapper = mount(LinkSuggestionQuality, { props: { saveName }, global: global() });
+    await flushPromises();
+
+    // saved after all: the names read again show it
+    const names = STATS.names.map((name) => (name.key === 'bertol' ? { ...name, override: 'block' } : name));
+    api.getLinkSuggestionStats.mockReturnValue(answer({ ...STATS, names }));
+    await wrapper.find('.names select').setValue('block');
+    await flushPromises();
+    expect(api.getLinkSuggestionStats).toHaveBeenCalledTimes(2);
+    expect(wrapper.find('.names').text()).not.toContain('saved');
+    expect((wrapper.find('.names select').element as HTMLSelectElement).value).toBe('block');
+
+    // nor read again: neither saved nor not
+    api.getLinkSuggestionStats.mockReturnValue(failure(503));
+    await wrapper.find('.names select').setValue('allow');
+    await flushPromises();
+    expect(wrapper.find('.names').text()).toContain('May have been saved');
+    expect(wrapper.find('.names').text()).not.toContain('Not saved');
   });
 
   it('loads the list again once closed after a name was set', async () => {
