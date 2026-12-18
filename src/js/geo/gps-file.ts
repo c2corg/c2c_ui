@@ -32,6 +32,8 @@ export type GpsFile = {
   visible: boolean;
   // when it was added (ms): the files are listed in that order
   added: number;
+  // the document it was made from (a route, an outing: `r123`, `o456`, document-gps-file.ts), so that it is not added twice
+  source?: string;
 };
 
 // the colours of the tracks dropped, one after the other: none is the yellow of the documents, the orange of the

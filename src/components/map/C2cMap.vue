@@ -471,7 +471,7 @@
     <!-- the tracks under a click or a tap, in the map: the most recent outings first -->
     <div
       v-if="showDensityOverlays"
-      v-show="trackPanelEntries.length"
+      v-show="trackPanelEntries.length && !sheetFromChooser"
       class="ol-track-panel"
       :class="{ 'is-opening': !trackPanelReady }"
     >
@@ -498,7 +498,8 @@
                 params: { id: entry.document.document_id },
               }"
               :target="openInNewTab ? '_blank' : undefined"
-              @click="closeTrackPanel"
+              @click.capture="onTrackRowClick($event, entry)"
+              @click="!$event.defaultPrevented && closeTrackPanel()"
               >{{ entry.document.title }}</router-link
             >
             <div class="track-meta">
@@ -524,7 +525,18 @@
       :opening="!sheetReady"
       @close="closeSheet"
       @open="closeSheet"
-    />
+    >
+      <!-- what the page offers for a route or an outing, with its full document (its track) -->
+      <template v-if="$slots['sheet-actions'] && ['r', 'o'].includes(sheetDocument.type!)" #actions="{ document }">
+        <slot name="sheet-actions" :document="document" />
+      </template>
+      <!-- opened from the "Tracks here" list: the way back to it -->
+      <template v-if="sheetFromChooser" #back>
+        <button type="button" @click="backToTrackPanel">
+          <fa-icon icon="chevron-left" /> {{ $gettext('Tracks here') }} ({{ trackPanelEntries.length }})
+        </button>
+      </template>
+    </map-document-sheet>
   </div>
 </template>
 
@@ -2295,7 +2307,36 @@ function onSheetOutsideClick(event: MouseEvent) {
   if (sheetBelow.value && sheetDocument.value && !rootElementEl.value?.contains(event.target as Node)) closeSheet();
 }
 
+// the sheet was opened from a row of the "Tracks here" list, which waits behind it
+const sheetFromChooser = ref(false);
+
+/** The sheet of a document of the page's lists (the panel of /map): what a click on it on the map would open */
+function openDocumentSheet(document: C2cDocument | DensityTrack) {
+  closeTrackPanel();
+  sheetFromChooser.value = false;
+  openSheet(document as C2cDocument, null, false);
+}
+
+// a row of the "Tracks here" list: the sheet, with a link back to the list. Ctrl, Cmd, Shift, middle click: its page
+function onTrackRowClick(event: MouseEvent, entry: TrackEntry) {
+  if (props.openInNewTab || opensInNewTab(event)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  sheetFromChooser.value = true;
+  openSheet(entry.document as unknown as C2cDocument, null, false);
+}
+
+function backToTrackPanel() {
+  sheetFromChooser.value = false;
+  closeSheet();
+}
+
 function closeSheet() {
+  // the list behind the sheet goes with it
+  if (sheetFromChooser.value) {
+    sheetFromChooser.value = false;
+    closeTrackPanel();
+  }
   stopFollowSheet?.();
   stopFollowSheet = undefined;
   clearTimeout(sheetTimeout);
@@ -3038,6 +3079,8 @@ function openTrackPanel(entries: TrackEntry[], touch: boolean) {
 
 function closeTrackPanel() {
   recentRequest?.abort();
+  // the list behind a sheet is gone: the sheet has no way back to it
+  sheetFromChooser.value = false;
   trackPanelEntries.value = [];
   trackPanelTruncated.value = false;
   trackPanelCount.value = null;
@@ -4692,6 +4735,8 @@ defineExpose({
   fitMapToDocuments,
   isMovedByUser: () => userMoved,
   highlightOverlayTrack,
+  // the sheet of a route, an outing or a waypoint of the page's lists
+  openSheet: openDocumentSheet,
   getExtent,
   highlightStop,
   goAndZoomOnStop,

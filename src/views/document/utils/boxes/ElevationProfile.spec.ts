@@ -130,6 +130,41 @@ describe('ElevationProfile', () => {
     vi.unstubAllGlobals();
   });
 
+  it('follows a finger dragged on the profile, and keeps the cursor where it is lifted', async () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+      }
+    );
+    const events: { action: string }[] = [];
+    bus.on('elevation_profile', (event) => events.push(event as { action: string }));
+    const wrapper = mountProfile(track(), JSON.stringify({ type: 'Point', coordinates: [-8015003, 5860000] }));
+    await vi.waitFor(() => expect(wrapper.find('.elevation-profile-chart rect.overlay').exists()).toBe(true), {
+      timeout: 10000,
+    });
+    const overlay = wrapper.find('rect.overlay').element;
+    const pointer = (type: string, pointerType: string) =>
+      overlay.dispatchEvent(Object.assign(new MouseEvent(type), { pointerType }));
+
+    pointer('pointerover', 'touch');
+    // a tap sends no move
+    pointer('pointerdown', 'touch');
+    expect(events.some(({ action }) => action === 'cursor_move')).toBe(true);
+    events.length = 0;
+    pointer('pointermove', 'touch');
+    expect(events.some(({ action }) => action === 'cursor_move')).toBe(true);
+    pointer('pointerout', 'touch');
+    expect(events.some(({ action }) => action === 'cursor_end')).toBe(false);
+    // a mouse leaving it does
+    pointer('pointerout', 'mouse');
+    expect(events.some(({ action }) => action === 'cursor_end')).toBe(true);
+
+    wrapper.unmount();
+    vi.unstubAllGlobals();
+  });
+
   it('gives the times of day in the time zone of the outing, with its offset when it is not the local one', async () => {
     vi.stubGlobal(
       'ResizeObserver',
@@ -148,7 +183,7 @@ describe('ElevationProfile', () => {
     await wrapper.find('input[value=time]').setValue();
 
     await vi.waitFor(() => {
-      wrapper.find('rect.overlay').element.dispatchEvent(new MouseEvent('mousemove'));
+      wrapper.find('rect.overlay').element.dispatchEvent(new MouseEvent('pointermove'));
       expect(wrapper.findAll('text.bubble')[1]!.text()).toContain('Time 08:26 GMT-4');
     });
 
@@ -178,7 +213,7 @@ describe('ElevationProfile', () => {
     });
 
     // jsdom has no layout: the chart has a negative width, a pointer far on the left is past the end, 20 minutes on
-    wrapper.find('rect.overlay').element.dispatchEvent(new MouseEvent('mousemove', { clientX: -1000 }));
+    wrapper.find('rect.overlay').element.dispatchEvent(new MouseEvent('pointermove', { clientX: -1000 }));
     await vi.waitFor(() => expect(wrapper.findAll('text.bubble')[1]!.text()).toMatch(/Duration 0:20$/));
 
     wrapper.unmount();

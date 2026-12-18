@@ -43,6 +43,7 @@ export const useGpsFilesStore = defineStore('gps-files', () => {
 
   function load() {
     loading ??= (async () => {
+      loadFailed.value = false;
       try {
         const ids = (await keys()).filter((key): key is string => String(key).startsWith(GPS_FILE_KEY));
         const stored = (await getMany<GpsFile | undefined>(ids)).filter((file): file is GpsFile => !!file?.id);
@@ -54,6 +55,8 @@ export const useGpsFilesStore = defineStore('gps-files', () => {
         );
       } catch {
         loadFailed.value = true;
+        // the next call tries again
+        loading = null;
       }
     })();
     return loading;
@@ -141,6 +144,9 @@ export const useGpsFilesStore = defineStore('gps-files', () => {
     // the tracks of the files before the merge, put back if the merged track cannot be stored: so a later write of one of
     // these files (its colour, its visibility) does not remove from the storage a track that was not stored merged
     const before = new Map([...changed].map((file) => [file, file.tracks]));
+    // a file that took tracks from others no longer is the track of a document (put back if the merge is undone)
+    const sources = new Map([...changed].map((file) => [file, file.source]));
+    for (const file of changed) delete file.source;
     target.tracks = [...target.tracks];
     target.tracks.splice(
       target.tracks.findIndex((track) => track.id === tracks[0].id),
@@ -165,6 +171,7 @@ export const useGpsFilesStore = defineStore('gps-files', () => {
       }
       // undone: each file gets back the tracks merged, not those removed since (nor the others of a file deleted)
       before.forEach((previous, file) => {
+        file.source = sources.get(file);
         const kept = new Set(removed.has(file.id) ? [] : file.tracks.map((track) => track.id));
         file.tracks = previous.filter((track) => ids.has(track.id) || kept.has(track.id));
         // nor the waypoints of a file deleted

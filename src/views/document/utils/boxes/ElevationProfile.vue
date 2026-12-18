@@ -349,16 +349,22 @@ function createChart() {
     .attr('class', 'overlay')
     .attr('width', width)
     .attr('height', height)
-    .on('mouseover', () => showFocus(true), { passive: true })
+    // pointer events, not mouse ones: a finger dragged on the profile moves the cursor (and the point on the map), where
+    // mouse events only come from a tap; `touch-action: pan-y` (below) leaves the vertical drags to the page
+    .on('pointerover', () => showFocus(true), { passive: true })
     .on(
-      'mouseout',
-      () => {
+      'pointerout',
+      (event: PointerEvent) => {
+        // a finger lifted leaves the cursor where it was, as a tap does: the next tap elsewhere moves it
+        if (event.pointerType === 'touch') return;
         showFocus(false);
         emitCursorEndEvent();
       },
       { passive: true }
     )
-    .on('mousemove', setCursor, { passive: true });
+    // a tap sends no move: the cursor goes where it lands
+    .on('pointerdown', setCursor, { passive: true })
+    .on('pointermove', setCursor, { passive: true });
 
   // update the graph when it is resized
   resizeObserver = new ResizeObserver(([entry]) => {
@@ -438,7 +444,7 @@ function toggleFullScreenProfile() {
   emitToggleFullScreenEvent(fullScreenHidden.value);
 }
 
-function setCursor(mouseMoveEvent: MouseEvent) {
+function setCursor(mouseMoveEvent: PointerEvent) {
   const bisectDistance = d3.bisector((d: Point) => d.d).left;
   const bisectDate = d3.bisector((d: Point) => d.elapsed).left;
 
@@ -526,8 +532,10 @@ function updateChartXAxis() {
 
   line.transition().duration(1000).attr('d', nLine);
 
-  d3.select('.x.axis').call(axis);
-  d3.select('.x.axis .legend').text(legend);
+  // this chart's axis: several profiles can be on the page (the panel of /map and the sheet)
+  if (!container) return;
+  container.select('.x.axis').call(axis);
+  container.select('.x.axis .legend').text(legend);
 }
 
 watch(mode, updateChartXAxis);
@@ -545,6 +553,8 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  // a cursor kept on the map after a finger was lifted goes with its profile
+  emitCursorEndEvent();
   resizeObserver?.unobserve(graph.value!);
 });
 </script>
@@ -552,6 +562,10 @@ onBeforeUnmount(() => {
 <style scoped>
 :deep(.elevation-profile-chart) {
   height: 300px; /* default height on page */
+
+  /* a horizontal drag moves the cursor, a vertical one scrolls the page, the panel or the sheet. On the container: the
+     browsers do not read it on the shapes of an SVG, and a drag then scrolls (and cancels the pointer) */
+  touch-action: pan-y;
 
   /* the axes, their ticks (currentColor in d3) and the texts follow the theme: dark text, light on the dark theme */
   .axis {
