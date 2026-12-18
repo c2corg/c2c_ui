@@ -208,7 +208,7 @@
         </p>
         <ul class="panel-list">
           <li
-            v-for="track of overlayTracks"
+            v-for="track of shownOverlayTracks"
             :key="`${track.type}-${track.document_id}`"
             :ref="(element) => setItemElement(`${track.type}:${track.document_id}`, element)"
             class="panel-row"
@@ -229,6 +229,11 @@
             </span>
           </li>
         </ul>
+        <div v-if="overlayTracks.length > ROWS" class="panel-more">
+          <button type="button" @click="expanded.tracks = !expanded.tracks">
+            {{ expanded.tracks ? $gettext('Show fewer') : $gettext('%{n} more…', { n: overlayTracks.length - ROWS }) }}
+          </button>
+        </div>
       </section>
 
       <!-- the waypoints of the view, unless the "Waypoints" button of the map hides them -->
@@ -240,7 +245,7 @@
         <p v-if="!waypoints.length" class="panel-hint">{{ $gettext('Zoom in to see the waypoints') }}</p>
         <ul class="panel-list">
           <li
-            v-for="waypoint of shownWaypoints"
+            v-for="waypoint of listedWaypoints"
             :key="waypoint.document_id"
             :ref="(element) => setItemElement(`w:${waypoint.document_id}`, element)"
             class="panel-row"
@@ -260,6 +265,13 @@
             </span>
           </li>
         </ul>
+        <div v-if="shownWaypoints.length > ROWS" class="panel-more">
+          <button type="button" @click="expanded.waypoints = !expanded.waypoints">
+            {{
+              expanded.waypoints ? $gettext('Show fewer') : $gettext('%{n} more…', { n: shownWaypoints.length - ROWS })
+            }}
+          </button>
+        </div>
         <p v-if="waypoints.length > shownWaypoints.length" class="panel-hint">
           {{ $gettext('Zoom in to see all the waypoints') }}
         </p>
@@ -269,7 +281,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, type ComponentPublicInstance, onMounted, type PropType, ref, watch } from 'vue';
+import { computed, type ComponentPublicInstance, onMounted, type PropType, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
 import type { DensityTrack } from '@/components/map/density-overlays';
@@ -298,6 +310,8 @@ import ElevationProfile from '@/views/document/utils/boxes/ElevationProfile.vue'
 const accept = gpsFileAccept();
 // the waypoints listed at most: the map shows up to 500
 const MAX_WAYPOINTS = 200;
+// the rows of a list shown, the others behind its "N more…" line: a list does not push the others out of the panel
+const ROWS = 8;
 
 type Highlightable = { type?: string; document_id?: number };
 
@@ -346,6 +360,11 @@ const selectedTracks = computed(() =>
 );
 const selectedTrack = computed(() => selectedTracks.value.at(-1) ?? null);
 const shownWaypoints = computed(() => props.waypoints.slice(0, MAX_WAYPOINTS));
+const expanded = reactive({ tracks: false, waypoints: false });
+const shownOverlayTracks = computed(() => (expanded.tracks ? props.overlayTracks : props.overlayTracks.slice(0, ROWS)));
+const listedWaypoints = computed(() =>
+  expanded.waypoints ? shownWaypoints.value : shownWaypoints.value.slice(0, ROWS)
+);
 
 const toggleIcon = computed(() =>
   props.bottom ? (collapsed.value ? 'chevron-up' : 'chevron-down') : collapsed.value ? 'chevron-left' : 'chevron-right'
@@ -536,7 +555,8 @@ const isHighlighted = (document: Highlightable) =>
   props.highlightedDocument.type === document.type &&
   props.highlightedDocument.document_id === document.document_id;
 
-// the item hovered on the map scrolls into the list, unless the pointer is on the list (it hovers the item itself)
+// the item hovered on the map scrolls into the list, unless the pointer is on the list (it hovers the item itself). One
+// that is not in the list (behind "N more…", or the panel is folded) is not shown: nothing opens or moves for it
 function reveal(key: string | null) {
   if (!key || collapsed.value || body.value?.matches(':hover')) return;
   itemElements.get(key)?.scrollIntoView({ block: 'nearest' });
@@ -632,6 +652,19 @@ html[data-theme='dark'] .map-tracks-panel {
   gap: 0.35rem;
   margin-bottom: 0.25rem;
   font-weight: bold;
+}
+
+.panel-more button {
+  padding: 0.1rem 0.25rem;
+  border: 0;
+  background: none;
+  color: var(--c2c-primary-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.panel-more button:hover {
+  text-decoration: underline;
 }
 
 .panel-hint {

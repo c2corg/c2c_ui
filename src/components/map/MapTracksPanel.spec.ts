@@ -1,0 +1,95 @@
+import { flushPromises, mount } from '@vue/test-utils';
+import { createPinia, setActivePinia } from 'pinia';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createMemoryHistory, createRouter } from 'vue-router';
+
+import MapTracksPanel from './MapTracksPanel.vue';
+
+// the GPS files are kept in IndexedDB, which jsdom has not
+vi.mock('idb-keyval', () => ({
+  del: async () => undefined,
+  getMany: async () => [],
+  keys: async () => [],
+  set: async () => undefined,
+}));
+
+const track = (id: number) => ({ type: id % 2 ? 'o' : 'r', document_id: id, title: `Track ${id}`, date_end: null });
+const waypoint = (id: number) => ({ type: 'w', document_id: id, waypoint_type: 'summit', locales: [] });
+
+const mountPanel = async (props: Record<string, unknown>) => {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: ['route', 'outing', 'waypoint'].map((name) => ({
+      path: `/${name}/:id`,
+      name,
+      component: { render: () => null },
+    })),
+  });
+  await router.push('/route/1');
+  const wrapper = mount(MapTracksPanel, {
+    props,
+    global: {
+      plugins: [router, pinia],
+      stubs: { FaIcon: true, ElevationProfile: true, IconWaypointType: true, DocumentTitle: true },
+      config: {
+        globalProperties: {
+          $gettext: (text: string, params?: Record<string, unknown>) =>
+            text.replace(/%\{(\w+)\}/g, (_, key) => String(params?.[key])),
+          $language: { current: 'fr' },
+          $dateUtils: { toLocalizedString: () => '' },
+          $documentUtils: { getDocumentType: (type: string) => ({ o: 'outing', r: 'route', w: 'waypoint' })[type] },
+        } as never,
+      },
+    },
+  });
+  await flushPromises();
+  return wrapper;
+};
+
+describe('MapTracksPanel', () => {
+  // jsdom does not scroll
+  beforeEach(() => void (Element.prototype.scrollIntoView = vi.fn()));
+  afterEach(() => vi.restoreAllMocks());
+
+  it('lists 8 routes and outings, the others behind "N more…"', async () => {
+    const wrapper = await mountPanel({ overlayTracks: Array.from({ length: 22 }, (_, i) => track(i + 1)) });
+    const rows = () => wrapper.findAll('.panel-list')[0].findAll('li');
+    expect(rows()).toHaveLength(8);
+    const more = wrapper.find('.panel-more button');
+    expect(more.text()).toBe('14 more…');
+    await more.trigger('click');
+    expect(rows()).toHaveLength(22);
+    await wrapper.find('.panel-more button').trigger('click');
+    expect(rows()).toHaveLength(8);
+  });
+
+  it('has no "N more…" line for a short list', async () => {
+    const wrapper = await mountPanel({ overlayTracks: Array.from({ length: 8 }, (_, i) => track(i + 1)) });
+    expect(wrapper.find('.panel-more').exists()).toBe(false);
+  });
+
+  it('limits the waypoints too', async () => {
+    const wrapper = await mountPanel({ waypoints: Array.from({ length: 57 }, (_, i) => waypoint(i + 1)) });
+    expect(wrapper.findAll('.panel-list')[1].findAll('li')).toHaveLength(8);
+    expect(wrapper.find('.panel-more button').text()).toBe('49 more…');
+  });
+
+  it('asks the map for the sheet of a row, and leaves a Ctrl-click to the link', async () => {
+    const wrapper = await mountPanel({ overlayTracks: [track(1)] });
+    const link = wrapper.find('.panel-list a');
+    await link.trigger('click');
+    expect(wrapper.emitted('open-document')).toEqual([[track(1)]]);
+    await link.trigger('click', { ctrlKey: true });
+    expect(wrapper.emitted('open-document')).toHaveLength(1);
+  });
+
+  it('shows nothing for a hovered item that is not listed', async () => {
+    const tracks = Array.from({ length: 12 }, (_, i) => track(i + 1));
+    const wrapper = await mountPanel({ overlayTracks: tracks, highlightedDocument: tracks[10] });
+    expect(wrapper.find('.is-highlighted').exists()).toBe(false);
+    await wrapper.setProps({ highlightedDocument: tracks[2] });
+    expect(wrapper.find('.is-highlighted').exists()).toBe(true);
+  });
+});
