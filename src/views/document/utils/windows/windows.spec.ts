@@ -148,6 +148,23 @@ describe('document windows', () => {
     expect(router.currentRoute.value.params.id).toBe('34');
   });
 
+  it('stays on the page the user went to while the merge ran', async () => {
+    let answer: (value: unknown) => void = () => {};
+    api.mergeDocuments.mockReturnValue(new ApiData(new Promise((resolve) => (answer = resolve)) as never));
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const wrapper = mountWindow(MergeDocumentWindow, {});
+    wrapper.findComponent({ name: 'InputDocument' }).vm.$emit('update:modelValue', { document_id: 34, type: 'r' });
+    await flushPromises();
+
+    await wrapper.find('footer button').trigger('click');
+    await router.push('/routes');
+    answer({ data: {} });
+    await flushPromises();
+
+    expect(notify).toHaveBeenCalledWith('Documents merged', 'is-success');
+    expect(router.currentRoute.value.name).toBe('routes');
+  });
+
   it('tells which images are deleted with the document, and which ones are left orphan', async () => {
     api.getImagesOfDeletion.mockReturnValue(
       new ApiData(

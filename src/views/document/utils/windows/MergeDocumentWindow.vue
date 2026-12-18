@@ -112,9 +112,14 @@ function select(target: C2cDocument) {
 function mergeDocuments() {
   if (window.confirm($gettext('Are you sure you want to merge?'))) {
     const targetId = targetDocument.value!.document_id!;
+    // the page the merge was asked from: the user may go elsewhere while it runs
+    const from = router.currentRoute.value.fullPath;
     c2c.moderator.mergeDocuments(props.document.document_id!, targetId).then(() => {
-      hide();
       notify($gettext('Documents merged'), 'is-success');
+      if (router.currentRoute.value.fullPath !== from) {
+        return;
+      }
+      hide();
       // the source is now only a redirection: show the target, with the associations it received
       router.push({ name: documentType.value, params: { id: targetId } });
     });
