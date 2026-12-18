@@ -68,6 +68,9 @@
       <link-suggestions v-else-if="activeTab === 'missing-links'" />
       <image-duplicates v-else-if="activeTab === 'duplicates'" />
       <account-removals v-else-if="activeTab === 'accounts'" />
+
+      <!-- the lists of the tabs are long -->
+      <scroll-top-button />
     </template>
   </div>
 </template>
@@ -86,6 +89,7 @@ import LinkSuggestions from './LinkSuggestions.vue';
 import OrphanImages from './OrphanImages.vue';
 import SiteAddresses from './SiteAddresses.vue';
 
+import ScrollTopButton from '@/components/generics/ScrollTopButton.vue';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { useNoRobots } from '@/js/composables/head';
 import { useModerationRoles } from '@/js/composables/moderation';
