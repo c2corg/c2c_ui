@@ -6,7 +6,7 @@
     <div v-if="!canModerate" class="notification is-warning" v-translate>This page is reserved to the moderators.</div>
 
     <template v-else>
-      <div class="tabs is-boxed">
+      <div class="tabs is-boxed moderation-tabs">
         <ul>
           <li v-for="tab of tabs" :key="tab.name" :class="{ 'is-active': tab.name === activeTab }">
             <router-link v-if="tab.available" :to="{ name: 'moderation', params: { tab: tab.name } }">
@@ -172,6 +172,20 @@ const activeTab = computed(() => {
 </script>
 
 <style scoped>
+/* the tabs go on to the next line when they don't fit, not in a scroll: a line under each row, over the one under
+   the last row */
+.moderation-tabs {
+  overflow: visible;
+  white-space: normal;
+}
+.moderation-tabs ul {
+  flex-shrink: 1;
+  flex-wrap: wrap;
+}
+.moderation-tabs li {
+  border-bottom: 1px solid var(--c2c-grey-lighter);
+  margin-bottom: -1px;
+}
 .is-disabled {
   cursor: not-allowed;
   opacity: 0.5;
