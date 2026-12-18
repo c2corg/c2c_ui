@@ -78,7 +78,7 @@
       </div>
     </div>
 
-    <link-suggestion-quality v-if="showQuality" @changed="namesChanged = true" @close="closeQuality" />
+    <link-suggestion-quality v-if="showQuality" :save-name="saveName" @close="closeQuality" />
 
     <div v-if="page.error" class="notification is-danger" v-translate>The suggestions could not be loaded.</div>
     <p v-else-if="!page.loading && locales.length === 0" class="has-text-grey" v-translate>
@@ -123,7 +123,13 @@ import LinkSuggestionQuality from './LinkSuggestionQuality.vue';
 
 import type { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';
-import type { LinkSuggestionAction, LinkSuggestionLevel, RangeCount, SuggestedLocale } from '@/js/apis/c2c/schemas';
+import type {
+  LinkSuggestionAction,
+  LinkSuggestionLevel,
+  LinkSuggestionNameAction,
+  RangeCount,
+  SuggestedLocale,
+} from '@/js/apis/c2c/schemas';
 import constants from '@/js/constants';
 
 const PAGE_SIZE = 30;
@@ -169,9 +175,16 @@ const page = shallowRef<ApiData>(load(0));
 const showQuality = ref(false);
 const namesChanged = ref(false);
 
+// the last request of the rules: an answer to an older one is dropped
+let rulesAsked = 0;
+
 function loadRules() {
+  const asked = ++rulesAsked;
   c2c.moderator.getLinkSuggestionRules().then(
     (response) => {
+      if (asked !== rulesAsked) {
+        return;
+      }
       rules.value = response.data.rules
         .map(({ rule, open }) => ({ rule, count: Object.values(open).reduce((a, b) => a + b, 0) }))
         .filter((rule) => rule.count > 0)
@@ -182,6 +195,18 @@ function loadRules() {
 }
 
 loadRules();
+
+async function saveName(key: string, action: LinkSuggestionNameAction | null) {
+  const response = await c2c.moderator.setLinkSuggestionName(key, action);
+  // the list loads again once the dialog is closed, or at once if it is closed already
+  if (showQuality.value) {
+    namesChanged.value = true;
+  } else {
+    loadRules();
+    reload();
+  }
+  return response.data.action;
+}
 
 function closeQuality() {
   showQuality.value = false;

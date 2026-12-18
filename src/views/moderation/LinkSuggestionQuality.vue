@@ -151,8 +151,13 @@ import { useGlobalProperties } from '@/js/composables/global-properties';
 
 type Name = LinkSuggestionStats['names'][number];
 
-// changed: a name set otherwise, the suggestions of the list may have changed
-const emit = defineEmits<{ close: []; changed: [] }>();
+const props = defineProps<{
+  // saves how a name is suggested, and returns what the API kept: the list does it, so that it loads again once the
+  // name is saved (its suggestions removed or moved to "to check"), also when the dialog closed meanwhile
+  saveName: (key: string, action: LinkSuggestionNameAction | null) => Promise<LinkSuggestionNameAction | null>;
+}>();
+
+const emit = defineEmits<{ close: [] }>();
 
 const { $gettext } = useGlobalProperties();
 
@@ -200,11 +205,10 @@ function setName(name: Name, value: string) {
   const action = (value || null) as LinkSuggestionNameAction | null;
   busy.add(name.key);
   failed.delete(name.key);
-  c2c.moderator.setLinkSuggestionName(name.key, action).then(
-    (response) => {
+  props.saveName(name.key, action).then(
+    (saved) => {
       busy.delete(name.key);
-      name.override = response.data.action;
-      emit('changed');
+      name.override = saved;
     },
     () => {
       busy.delete(name.key);

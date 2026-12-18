@@ -22,13 +22,52 @@ export const FIELD_ORDER = [
   'gear',
 ];
 
+/** The text fields in the order the page of a document shows them: a waypoint but an access shows its description first */
+export function fieldOrder(document?: Pick<SuggestedDocument, 'document_type' | 'waypoint_type'>): string[] {
+  if (document?.document_type !== 'w' || document.waypoint_type === 'access') {
+    return FIELD_ORDER;
+  }
+  return FIELD_ORDER.map((field) => (field === 'access' ? 'description' : field === 'description' ? 'access' : field));
+}
+
 /** The suggestions in the order of their words in the document: by field, then by place in it */
-export function inTextOrder<T extends { field: string; start: number }>(suggestions: T[]): T[] {
+export function inTextOrder<T extends { field: string; start: number }>(
+  suggestions: T[],
+  document?: Pick<SuggestedDocument, 'document_type' | 'waypoint_type'>
+): T[] {
+  const order = fieldOrder(document);
   const rank = (field: string) => {
-    const at = FIELD_ORDER.indexOf(field);
-    return at < 0 ? FIELD_ORDER.length : at;
+    const at = order.indexOf(field);
+    return at < 0 ? order.length : at;
   };
   return [...suggestions].sort((a, b) => rank(a.field) - rank(b.field) || a.start - b.start);
+}
+
+const SURROGATES = /[\uD800-\uDFFF]/;
+
+/**
+ * The index in a JavaScript string (UTF-16 units) of a position the API counts in characters (code points, Python):
+ * they differ after a character outside the basic plane (an emoji)
+ */
+export function toUnits(text: string, points: number): number {
+  if (!SURROGATES.test(text)) {
+    return points;
+  }
+  let units = 0;
+  let count = 0;
+  for (const character of text) {
+    if (count >= points) {
+      break;
+    }
+    units += character.length;
+    count++;
+  }
+  return units;
+}
+
+/** The position in characters (code points, as the API counts) of an index in a JavaScript string */
+export function toPoints(text: string, units: number): number {
+  return SURROGATES.test(text) ? Array.from(text.slice(0, units)).length : units;
 }
 
 /** A text cut in three: the words of the suggestion highlighted between the two others */
@@ -44,8 +83,10 @@ export function excerptParts(suggestion: Pick<LinkSuggestion, 'excerpt' | 'start
     return { before: '', words: matched, after: '' };
   }
   const cut = start > EXCERPT_CHARS;
-  const at = Math.min(start, EXCERPT_CHARS) + (cut ? 1 : 0);
-  const to = at + (end - start);
+  // in characters, as the API cuts it
+  const from = Math.min(start, EXCERPT_CHARS) + (cut ? 1 : 0);
+  const at = toUnits(excerpt, from);
+  const to = toUnits(excerpt, from + (end - start));
   return { before: excerpt.slice(0, at), words: excerpt.slice(at, to), after: excerpt.slice(to) };
 }
 
@@ -56,8 +97,9 @@ export const PARAGRAPH_CHARS = 600;
 const isBreak = (line: string) => !line.trim() || /^#{1,6}\s/.test(line);
 
 /**
- * The bounds of the paragraph of a part of a text: its lines up to a blank line or a heading (in Markdown, a single
- * line break does not end a paragraph), a heading alone, and PARAGRAPH_CHARS at most on each side, cut between words
+ * The bounds of the paragraph of a part of a text (indices of the JavaScript string): its lines up to a blank line or a
+ * heading (in Markdown, a single line break does not end a paragraph), a heading alone, and PARAGRAPH_CHARS at most on
+ * each side, cut between words
  */
 export function paragraphBounds(text: string, start: number, end: number): [number, number] {
   let first = text.lastIndexOf('\n', start - 1) + 1;
@@ -93,8 +135,13 @@ export function paragraphBounds(text: string, start: number, end: number): [numb
   return [first, last];
 }
 
-/** The whole paragraph of the words, cut around them (the "more context" of the list), "…" where it is shortened */
-export function paragraphParts(text: string, start: number, end: number): TextParts {
+/**
+ * The whole paragraph of the words, cut around them (the "more context" of the list), "…" where it is shortened. The
+ * positions in characters, as the API counts them
+ */
+export function paragraphParts(text: string, startPoint: number, endPoint: number): TextParts {
+  const start = toUnits(text, startPoint);
+  const end = toUnits(text, endPoint);
   const [first, last] = paragraphBounds(text, start, end);
   const cutBefore = first > 0 && text[first - 1] !== '\n';
   const cutAfter = last < text.length && text[last] !== '\n';
@@ -113,9 +160,17 @@ const LINK_RE = /\[\[[^\]]*\]\]/g;
 
 /**
  * The paragraph around a part of a text, in tokens: the words (letters and digits, with the hyphens and apostrophes
- * inside) and what separates them. The words of a link cannot be picked
+ * inside) and what separates them. The words of a link cannot be picked. The positions in characters, as the API counts
+ * them, those of the tokens too
  */
-export function tokenize(text: string, start: number, end: number): Token[] {
+export function tokenize(text: string, startPoint: number, endPoint: number): Token[] {
+  const tokens = tokenizeUnits(text, toUnits(text, startPoint), toUnits(text, endPoint));
+  return SURROGATES.test(text)
+    ? tokens.map((token) => ({ ...token, start: toPoints(text, token.start), end: toPoints(text, token.end) }))
+    : tokens;
+}
+
+function tokenizeUnits(text: string, start: number, end: number): Token[] {
   const [first, last] = paragraphBounds(text, start, end);
   const links = [...text.matchAll(LINK_RE)].map((m) => [m.index, m.index + m[0].length]);
   const tokens: Token[] = [];

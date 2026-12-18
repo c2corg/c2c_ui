@@ -2,12 +2,16 @@ import { describe, expect, it } from 'vitest';
 
 import {
   excerptParts,
+  FIELD_ORDER,
+  fieldOrder,
   inTextOrder,
   mainArea,
   PARAGRAPH_CHARS,
   paragraphParts,
   pickWord,
   tokenize,
+  toPoints,
+  toUnits,
   wikiLink,
   precision,
 } from './link-suggestions';
@@ -155,5 +159,53 @@ describe('precision', () => {
       decided: 10,
     });
     expect(precision({ linked_by_contributor: 5 })).toBeNull();
+  });
+});
+
+describe('code points', () => {
+  // the API counts in code points, JavaScript strings in UTF-16 units: an emoji is 1 point, 2 units
+  const text = '😀 Galise et 😀 Bertol';
+
+  it('converts between points and units', () => {
+    expect(toUnits(text, 2)).toBe(3);
+    expect(toPoints(text, 3)).toBe(2);
+    expect(toUnits('Galise', 4)).toBe(4);
+    expect(toUnits(text, text.length + 5)).toBe(text.length);
+  });
+
+  it('highlights the words found after an emoji', () => {
+    const parts = paragraphParts(text, 2, 8);
+    expect(parts.words).toBe('Galise');
+    const later = paragraphParts(text, 14, 20);
+    expect(later.words).toBe('Bertol');
+  });
+
+  it('gives the tokens in code points', () => {
+    const tokens = tokenize(text, 2, 8);
+    const galise = tokens.find((token) => token.text === 'Galise')!;
+    expect([galise.start, galise.end]).toEqual([2, 8]);
+    const bertol = tokens.find((token) => token.text === 'Bertol')!;
+    expect([bertol.start, bertol.end]).toEqual([14, 20]);
+  });
+});
+
+describe('fieldOrder', () => {
+  it('puts the description before the access, but for an access point', () => {
+    const hut = fieldOrder({ document_type: 'w', waypoint_type: 'hut' });
+    expect(hut.indexOf('description')).toBeLessThan(hut.indexOf('access'));
+    const parking = fieldOrder({ document_type: 'w', waypoint_type: 'access' });
+    expect(parking.indexOf('access')).toBeLessThan(parking.indexOf('description'));
+    expect(fieldOrder()).toEqual(FIELD_ORDER);
+  });
+
+  it('sorts the suggestions of a hut in the order of its page', () => {
+    const sorted = inTextOrder(
+      [
+        { field: 'access', start: 0 },
+        { field: 'description', start: 5 },
+      ],
+      { document_type: 'w', waypoint_type: 'hut' }
+    );
+    expect(sorted.map((s) => s.field)).toEqual(['description', 'access']);
   });
 });

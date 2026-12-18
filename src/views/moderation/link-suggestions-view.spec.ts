@@ -521,6 +521,23 @@ describe('LinkSuggestionBox', () => {
     expect(wrapper.emitted('changed')).toHaveLength(1);
   });
 
+  it('tells the list an apply left unanswered may have been saved', async () => {
+    api.applyLinkSuggestions.mockReturnValue(new ApiData(Promise.reject(new Error('Network Error'))));
+    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });
+    await wrapper.find('.suggestion-line .button.is-primary').trigger('click');
+    await flushPromises();
+
+    // refused by the API: nothing saved
+    api.applyLinkSuggestions.mockReturnValue(failure(500));
+    await wrapper.find('.suggestion-line .button.is-primary').trigger('click');
+    await flushPromises();
+
+    const asked = wrapper.emitted('asked')!;
+    expect(asked).toHaveLength(2);
+    await expect(asked[0]![0]).resolves.toBe(true);
+    await expect(asked[1]![0]).resolves.toBe(false);
+  });
+
   it('loads the text again once, while it is asked', async () => {
     api.applyLinkSuggestions.mockReturnValue(failure(409));
     const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });
@@ -826,7 +843,7 @@ const STATS = {
 describe('LinkSuggestionQuality', () => {
   it('shows the measures of the rules, the names dismissed and the runs', async () => {
     api.getLinkSuggestionStats.mockReturnValue(answer(STATS));
-    const wrapper = mount(LinkSuggestionQuality, { global: global() });
+    const wrapper = mount(LinkSuggestionQuality, { props: { saveName: vi.fn() }, global: global() });
     await flushPromises();
 
     const rules = wrapper.findAll('.rules tbody tr');
@@ -845,24 +862,22 @@ describe('LinkSuggestionQuality', () => {
     expect(runs[2]!.text()).toContain('MemoryError');
   });
 
-  it('sets how a name is suggested, and tells the list', async () => {
+  it('sets how a name is suggested through the list', async () => {
     api.getLinkSuggestionStats.mockReturnValue(answer(STATS));
-    api.setLinkSuggestionName.mockReturnValue(answer({ key: 'bertol', action: 'allow' }));
-    const wrapper = mount(LinkSuggestionQuality, { global: global() });
+    const saveName = vi.fn().mockResolvedValue('allow');
+    const wrapper = mount(LinkSuggestionQuality, { props: { saveName }, global: global() });
     await flushPromises();
 
     await wrapper.find('.names select').setValue('allow');
     await flushPromises();
-    expect(api.setLinkSuggestionName).toHaveBeenCalledWith('bertol', 'allow');
-    expect(wrapper.emitted('changed')).toHaveLength(1);
+    expect(saveName).toHaveBeenCalledWith('bertol', 'allow');
 
-    api.setLinkSuggestionName.mockReturnValue(failure(500));
+    saveName.mockRejectedValue(new Error('500'));
     await wrapper.find('.names select').setValue('block');
     await flushPromises();
     // not saved: the choice saved before is shown again
     expect(wrapper.find('.names').text()).toContain('Not saved');
     expect((wrapper.find('.names select').element as HTMLSelectElement).value).toBe('allow');
-    expect(wrapper.emitted('changed')).toHaveLength(1);
   });
 
   it('loads the list again once closed after a name was set', async () => {
@@ -889,10 +904,70 @@ describe('LinkSuggestionQuality', () => {
       .find((b) => b.text() === 'Quality')!
       .trigger('click');
     await flushPromises();
-    wrapper.findComponent(LinkSuggestionQuality).vm.$emit('changed');
+    api.setLinkSuggestionName.mockReturnValue(answer({ key: 'bertol', action: 'allow' }));
+    await wrapper.findComponent(LinkSuggestionQuality).find('.names select').setValue('allow');
+    await flushPromises();
+    expect(api.setLinkSuggestionName).toHaveBeenCalledWith('bertol', 'allow');
+    // the list loads again once the dialog is closed, not before
+    expect(api.getLinkSuggestions).toHaveBeenCalledTimes(1);
     await wrapper.findComponent(LinkSuggestionQuality).findAll('button').at(-1)!.trigger('click');
     await flushPromises();
     expect(api.getLinkSuggestions).toHaveBeenCalledTimes(2);
     expect(api.getLinkSuggestionRules).toHaveBeenCalledTimes(2);
+  });
+
+  it('loads the list again when a name is saved after the dialog was closed', async () => {
+    api.getLinkSuggestions.mockReturnValue(answer({ total: 1, counts: { high: 1 }, locales: [locale()] }));
+    api.getLinkSuggestionStats.mockReturnValue(answer(STATS));
+    let saved: (value: unknown) => void = () => undefined;
+    api.setLinkSuggestionName.mockReturnValue(new Promise((resolve) => (saved = resolve)));
+    const wrapper = mount(LinkSuggestions, { global: global() });
+    await flushPromises();
+
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Quality')!
+      .trigger('click');
+    await flushPromises();
+    await wrapper.findComponent(LinkSuggestionQuality).find('.names select').setValue('block');
+    await wrapper.findComponent(LinkSuggestionQuality).findAll('button').at(-1)!.trigger('click');
+    await flushPromises();
+    // closed before the answer: nothing changed yet
+    expect(api.getLinkSuggestions).toHaveBeenCalledTimes(1);
+
+    saved({ data: { key: 'bertol', action: 'block' } });
+    await flushPromises();
+    expect(api.getLinkSuggestions).toHaveBeenCalledTimes(2);
+    expect(api.getLinkSuggestionRules).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the rules of the last request only', async () => {
+    let first: (value: unknown) => void = () => undefined;
+    api.getLinkSuggestionRules
+      .mockReturnValueOnce(new Promise((resolve) => (first = resolve)))
+      .mockReturnValueOnce(answer({ rules: [{ rule: 'assoc_full', open: { high: 2 } }] }));
+    api.getLinkSuggestions.mockReturnValue(answer({ total: 1, counts: { high: 1 }, locales: [locale()] }));
+    api.getLinkSuggestionStats.mockReturnValue(answer(STATS));
+    const wrapper = mount(LinkSuggestions, { global: global() });
+    await flushPromises();
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Quality')!
+      .trigger('click');
+    await flushPromises();
+    api.setLinkSuggestionName.mockReturnValue(answer({ key: 'bertol', action: 'allow' }));
+    await wrapper.findComponent(LinkSuggestionQuality).find('.names select').setValue('allow');
+    await flushPromises();
+    // closed after a change: the rules are asked again
+    wrapper.findComponent(LinkSuggestionQuality).vm.$emit('close');
+    await flushPromises();
+    expect(api.getLinkSuggestionRules).toHaveBeenCalledTimes(2);
+    const counted = wrapper.html();
+
+    // the first answer, older, comes last: it is dropped
+    first({ data: { rules: [{ rule: 'assoc_full', open: { high: 9 } }] } });
+    await flushPromises();
+    expect(wrapper.html()).toBe(counted);
+    expect(wrapper.find('#link-suggestions-rule').text()).toContain('assoc_full (2)');
   });
 });

@@ -96,4 +96,11 @@ onBeforeUnmount(() => {
   opacity: 0;
   transform: translate(-50%, 0.5rem);
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-top-fade-enter-active,
+  .scroll-top-fade-leave-active {
+    transition: none;
+  }
+}
 </style>

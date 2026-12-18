@@ -242,7 +242,7 @@ const { letterToDocumentType } = constants;
 const document = computed(() => props.locale.document);
 const area = computed(() => mainArea(props.locale.document));
 
-const suggestions = ref<LinkSuggestion[]>(inTextOrder(props.locale.suggestions));
+const suggestions = ref<LinkSuggestion[]>(inTextOrder(props.locale.suggestions, props.locale.document));
 const version = ref(props.locale.version);
 const done = ref<Done[]>([]);
 const busy = ref(false);
@@ -431,6 +431,8 @@ function dismissLabel(reason: LinkSuggestionDismissReason): string {
 }
 
 const isConflict = (error: unknown) => (error as { response?: { status?: number } })?.response?.status === 409;
+// no answer (the network): the change may have been made, and the list may have to count it
+const unanswered = (error: unknown) => !(error as { response?: unknown })?.response;
 
 function apply(items: LinkSuggestionApplyItem[], targets: Record<number, SuggestedDocument> = {}) {
   if (version.value === null) {
@@ -455,7 +457,7 @@ function apply(items: LinkSuggestionApplyItem[], targets: Record<number, Suggest
         });
       }
       version.value = data.version;
-      suggestions.value = inTextOrder(data.suggestions);
+      suggestions.value = inTextOrder(data.suggestions, props.locale.document);
       expanded.clear();
       // the texts changed: loaded again at the next need
       forgetTexts();
@@ -465,7 +467,7 @@ function apply(items: LinkSuggestionApplyItem[], targets: Record<number, Suggest
     },
     (error) => {
       busy.value = false;
-      finish(false);
+      finish(unanswered(error));
       conflict.value = isConflict(error);
       failed.value = !conflict.value;
     }
@@ -481,7 +483,8 @@ function correct(suggestion: LinkSuggestion, at: [string, number, number] | null
     // as it is now: an apply may have moved it, or replaced it, while the texts were loaded
     const current = suggestions.value.find((s) => s.id === suggestion.id);
     // not while an apply is pending: its answer replaces the texts of the dialog
-    if (loaded && current && !current.stale && !busy.value) {
+    // not when a correction is open already: a button behind it reached with the keyboard
+    if (loaded && current && !current.stale && !busy.value && !correcting.value) {
       // a mention moved by an apply meanwhile: the dialog starts at the suggested place
       correctingAt.value =
         at && current.mentions.some(([field, start, end]) => field === at[0] && start === at[1] && end === at[2])
@@ -510,9 +513,9 @@ function dismiss(suggestion: LinkSuggestion, reason?: LinkSuggestionDismissReaso
       done.value.push({ suggestion, outcome: 'dismissed', target: suggestion.target });
       emit('changed');
     },
-    () => {
+    (error) => {
       busy.value = false;
-      finish(false);
+      finish(unanswered(error));
       failed.value = true;
     }
   );
@@ -535,7 +538,7 @@ function reload() {
         fields[field] = text;
       }
       // no excerpt from this route: the whole paragraph is shown
-      suggestions.value = inTextOrder(locale?.suggestions ?? []);
+      suggestions.value = inTextOrder(locale?.suggestions ?? [], props.locale.document);
       expanded.clear();
       for (const suggestion of suggestions.value) {
         expanded.add(suggestion.id);
