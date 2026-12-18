@@ -811,6 +811,30 @@ describe('LinkSuggestionBox', () => {
     expect(wrapper.find('.suggestion-line .button.is-primary').attributes('disabled')).toBeDefined();
   });
 
+  it('closes an open correction when a decision behind it is left unanswered', async () => {
+    let unanswered: (error: unknown) => void = () => {};
+    api.applyLinkSuggestions.mockReturnValue(new ApiData(new Promise((_, reject) => (unanswered = reject)) as never));
+    const suggestions = [suggestion(11), suggestion(12, { level: 'check' })];
+    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale({ suggestions }) }, global: global() });
+    // the correction of a suggestion open, then an apply behind it (the dialog does not hold the keyboard)
+    await wrapper
+      .findAll('.suggestion-line .buttons .button')
+      .filter((b) => b.text() === 'Correct')[1]!
+      .trigger('click');
+    await flushPromises();
+    const dialog = wrapper.findComponent(LinkSuggestionCorrect);
+    expect(dialog.exists()).toBe(true);
+    await wrapper.findAll('.suggestion-line .button.is-primary')[0]!.trigger('click');
+
+    unanswered(new Error('Network Error'));
+    await flushPromises();
+    expect(wrapper.findComponent(LinkSuggestionCorrect).exists()).toBe(false);
+    // its Apply, had it been clicked, would not reach the API
+    dialog.vm.$emit('apply', { id: 12 }, galise);
+    await flushPromises();
+    expect(api.applyLinkSuggestions).toHaveBeenCalledTimes(1);
+  });
+
   it('corrects: other words and another document', async () => {
     api.applyLinkSuggestions.mockReturnValue(pending());
     const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });
@@ -957,6 +981,53 @@ describe('LinkSuggestionQuality', () => {
     await flushPromises();
     expect(wrapper.find('.names').text()).toContain('May have been saved');
     expect(wrapper.find('.names').text()).not.toContain('Not saved');
+  });
+
+  it('keeps telling a choice may have been saved when a retry is refused', async () => {
+    api.getLinkSuggestionStats.mockReturnValue(answer(STATS));
+    const saveName = vi.fn().mockRejectedValue(new Error('Network Error'));
+    const wrapper = mount(LinkSuggestionQuality, { props: { saveName }, global: global() });
+    await flushPromises();
+    api.getLinkSuggestionStats.mockReturnValue(failure(503));
+    await wrapper.find('.names select').setValue('block');
+    await flushPromises();
+    expect(wrapper.find('.names').text()).toContain('May have been saved');
+
+    saveName.mockRejectedValue({ response: { status: 500 } });
+    await wrapper.find('.names select').setValue('allow');
+    await flushPromises();
+    expect(wrapper.find('.names').text()).toContain('May have been saved');
+    expect(wrapper.find('.names').text()).not.toContain('Not saved');
+  });
+
+  it('keeps a choice saved while the names are read again', async () => {
+    const names = [
+      { key: 'bertol', decisions: 12, dismissed: 11, level: 'block', override: null },
+      { key: 'plan', decisions: 6, dismissed: 4, level: 'check', override: null },
+    ];
+    api.getLinkSuggestionStats.mockReturnValue(answer({ ...STATS, names: names.map((name) => ({ ...name })) }));
+    let saved: (value: unknown) => void = () => {};
+    const saveName = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Network Error'))
+      .mockReturnValueOnce(new Promise((resolve) => (saved = resolve)));
+    const wrapper = mount(LinkSuggestionQuality, { props: { saveName }, global: global() });
+    await flushPromises();
+
+    // the names read again for bertol, read before plan is saved
+    let read: (value: unknown) => void = () => {};
+    api.getLinkSuggestionStats.mockReturnValue(new ApiData(new Promise((resolve) => (read = resolve)) as never));
+    const selects = () => wrapper.findAll('.names select');
+    await selects()[0]!.setValue('block');
+    await selects()[1]!.setValue('allow');
+    await flushPromises();
+    saved('allow');
+    await flushPromises();
+    // read before plan was saved: its former choice
+    read({ data: { ...STATS, names: names.map((name) => ({ ...name })) } });
+    await flushPromises();
+
+    expect((selects()[1]!.element as HTMLSelectElement).value).toBe('allow');
   });
 
   it('loads the list again once closed after a name was set', async () => {

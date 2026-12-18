@@ -479,6 +479,9 @@ function apply(items: LinkSuggestionApplyItem[], targets: Record<number, Suggest
       finish(maybe);
       conflict.value = isConflict(error);
       unconfirmed.value = maybe;
+      if (maybe) {
+        correcting.value = null;
+      }
       failed.value = !conflict.value && !maybe;
     }
   );
@@ -507,6 +510,11 @@ function correct(suggestion: LinkSuggestion, at: [string, number, number] | null
 
 function applyCorrection(item: LinkSuggestionApplyItem, target: SuggestedDocument) {
   correcting.value = null;
+  // a decision taken meanwhile behind the dialog (it does not hold the keyboard) may have been made: not on the
+  // suggestions shown
+  if (locked.value) {
+    return;
+  }
   apply([item], { [item.id]: target });
 }
 
@@ -532,6 +540,9 @@ function dismiss(suggestion: LinkSuggestion, reason?: LinkSuggestionDismissReaso
       finish(maybe);
       unconfirmed.value = maybe;
       failed.value = !maybe;
+      if (maybe) {
+        correcting.value = null;
+      }
     }
   );
 }

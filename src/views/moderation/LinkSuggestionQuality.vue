@@ -89,10 +89,9 @@
                     <option value="block">{{ levelLabels.block }}</option>
                   </select>
                 </div>
-                <span v-if="failed.has(name.key)" class="has-text-danger ml-1" v-translate>Not saved</span>
-                <span v-else-if="unconfirmed.has(name.key)" class="unconfirmed ml-1" v-translate>
-                  May have been saved
-                </span>
+                <!-- a choice that may have been saved stays told so, even when another one is refused after it -->
+                <span v-if="unconfirmed.has(name.key)" class="unconfirmed ml-1" v-translate>May have been saved</span>
+                <span v-else-if="failed.has(name.key)" class="has-text-danger ml-1" v-translate>Not saved</span>
               </td>
             </tr>
           </tbody>
@@ -206,32 +205,60 @@ function duration(seconds: number | null) {
   return minutes ? `${minutes} min ${Math.round(seconds % 60)} s` : `${Math.round(seconds)} s`;
 }
 
+// the choices saved while the names were read again: that reading may be older, they win over it
+let rereading = 0;
+const savedMeanwhile = new Map<string, LinkSuggestionNameAction | null>();
+
+/** Sets what the API kept on the row of a name as shown now (the names may have been read again since) */
+function setOverride(key: string, saved: LinkSuggestionNameAction | null) {
+  const row = stats.value?.names.find((n) => n.key === key);
+  if (row) {
+    row.override = saved;
+  }
+  if (rereading) {
+    savedMeanwhile.set(key, saved);
+  }
+}
+
 function setName(name: Name, value: string) {
+  const key = name.key;
   const action = (value || null) as LinkSuggestionNameAction | null;
-  busy.add(name.key);
-  failed.delete(name.key);
-  unconfirmed.delete(name.key);
-  props.saveName(name.key, action).then(
+  busy.add(key);
+  failed.delete(key);
+  props.saveName(key, action).then(
     (saved) => {
-      busy.delete(name.key);
-      name.override = saved;
+      busy.delete(key);
+      unconfirmed.delete(key);
+      setOverride(key, saved);
     },
     (error: unknown) => {
       if (!mayHaveSaved(error)) {
-        busy.delete(name.key);
+        busy.delete(key);
         // shown again, the select goes back to the choice saved
-        failed.add(name.key);
+        failed.add(key);
         return;
       }
       // no answer: it may have been saved; the names as they are now, before another choice
+      rereading++;
+      const read = () => {
+        busy.delete(key);
+        rereading--;
+        if (!rereading) {
+          savedMeanwhile.clear();
+        }
+      };
       c2c.moderator.getLinkSuggestionStats().then(
         (response) => {
-          busy.delete(name.key);
           stats.value = response.data;
+          for (const [other, saved] of savedMeanwhile) {
+            setOverride(other, saved);
+          }
+          unconfirmed.delete(key);
+          read();
         },
         () => {
-          busy.delete(name.key);
-          unconfirmed.add(name.key);
+          unconfirmed.add(key);
+          read();
         }
       );
     }
