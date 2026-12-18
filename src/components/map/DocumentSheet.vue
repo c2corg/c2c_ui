@@ -27,6 +27,7 @@
         <thumbnail :img="thumbnail" size="SI" alt="" />
         <span class="document-sheet-thumbnail-open" aria-hidden="true"><fa-icon icon="external-link-alt" /></span>
       </router-link>
+      <slot name="head-actions" />
       <button type="button" class="document-sheet-close" :aria-label="$gettext('Close')" @click="$emit('close')">
         <fa-icon icon="xmark" />
       </button>
@@ -122,6 +123,11 @@ function onLinkClick(event: MouseEvent) {
 
 /* a narrow sheet (a phone): smaller icon and thumbnail leave their room to the title */
 @container (max-width: 22rem) {
+  /* the 4th fact needs room: three are enough for a phone */
+  .document-sheet-facts > :nth-child(n + 4) {
+    display: none;
+  }
+
   /* the way back to the list the sheet was opened from */
   .document-sheet-back {
     margin-bottom: 0.25rem;
