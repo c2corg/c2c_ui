@@ -808,6 +808,8 @@ const suggestedDocument = z.object({
   document_type: z.nullable(z.string()),
   title: z.nullable(z.string()),
   title_prefix: z.nullable(z.string()),
+  // a waypoint: hut, summit, access... (missing from an older API)
+  waypoint_type: z.nullish(z.string()),
   // ranges first, then administrative limits and countries
   areas: z.optional(z.array(suggestedArea)),
 });

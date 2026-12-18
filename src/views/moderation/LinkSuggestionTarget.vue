@@ -1,7 +1,11 @@
 <template>
   <span class="link-suggestion-target">
-    <icon-document :document-type="letterToDocumentType[document.document_type ?? '']" fixed-width />
+    <icon-waypoint-type v-if="document.waypoint_type" :waypoint-type="document.waypoint_type" fixed-width />
+    <icon-document v-else :document-type="letterToDocumentType[document.document_type ?? '']" fixed-width />
     <router-link :to="documentRoute(document.document_type ?? '', document.document_id)">{{ title }}</router-link>
+    <span v-if="document.waypoint_type" class="tag is-info is-light ml-1 waypoint-type">
+      {{ $gettext(document.waypoint_type, 'waypoint_types') }}
+    </span>
     <span v-if="area" class="tag is-light ml-1">{{ area }}</span>
   </span>
 </template>

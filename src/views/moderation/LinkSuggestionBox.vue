@@ -81,6 +81,15 @@
           >
             Link here instead
           </button>
+          <button
+            class="button is-small"
+            :disabled="busy || suggestion.stale || !hasText(field)"
+            :title="$gettext('Other words or another document, linked here')"
+            @click="correct(suggestion, [field, start, end])"
+            v-translate
+          >
+            Correct
+          </button>
         </div>
       </details>
 
@@ -186,6 +195,7 @@
       v-if="correcting"
       :suggestion="correcting"
       :fields="fields"
+      :at="correctingAt"
       @cancel="correcting = null"
       @apply="applyCorrection"
     />
@@ -248,6 +258,8 @@ function started(): (changed: boolean) => void {
 const conflict = ref(false);
 const failed = ref(false);
 const correcting = ref<LinkSuggestion | null>(null);
+// the mention Correct starts at, when another one than the suggested place
+const correctingAt = ref<[string, number, number] | null>(null);
 // the suggestion whose Dismiss menu is open
 const dismissing = ref<number | null>(null);
 
@@ -464,12 +476,17 @@ function applyAll() {
   apply(highOnes.value.map((s) => ({ id: s.id })));
 }
 
-function correct(suggestion: LinkSuggestion) {
+function correct(suggestion: LinkSuggestion, at: [string, number, number] | null = null) {
   loadTexts().then((loaded) => {
     // as it is now: an apply may have moved it, or replaced it, while the texts were loaded
     const current = suggestions.value.find((s) => s.id === suggestion.id);
     // not while an apply is pending: its answer replaces the texts of the dialog
     if (loaded && current && !current.stale && !busy.value) {
+      // a mention moved by an apply meanwhile: the dialog starts at the suggested place
+      correctingAt.value =
+        at && current.mentions.some(([field, start, end]) => field === at[0] && start === at[1] && end === at[2])
+          ? at
+          : null;
       correcting.value = current;
     }
   });

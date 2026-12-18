@@ -76,6 +76,8 @@ const props = defineProps<{
   suggestion: LinkSuggestion;
   // the texts of the locale, {field: text}
   fields: Record<string, string | null>;
+  // the mention chosen first: another one than the suggested place ([field, start, end])
+  at?: [string, number, number] | null;
 }>();
 
 const emit = defineEmits<{ cancel: []; apply: [item: LinkSuggestionApplyItem, target: SuggestedDocument] }>();
@@ -96,8 +98,13 @@ const mentions = computed<Mention[]>(() =>
 );
 
 const target = ref<SuggestedDocument>(props.suggestion.target);
-const where = ref(0);
-const selection = ref<[number, number]>([props.suggestion.start, props.suggestion.end]);
+const chosen = props.at
+  ? mentions.value.findIndex(([field, start]) => field === props.at![0] && start === props.at![1])
+  : -1;
+const where = ref(Math.max(0, chosen));
+const selection = ref<[number, number]>(
+  chosen > 0 ? [mentions.value[chosen]![1], mentions.value[chosen]![2]] : [props.suggestion.start, props.suggestion.end]
+);
 
 const mention = computed<Mention>(() => mentions.value[where.value] ?? mentions.value[0]);
 const text = computed(() => props.fields[mention.value[0]] ?? '');
@@ -120,6 +127,7 @@ function pick(document: C2cDocument) {
     document_type: document.type ?? null,
     title: $documentUtils.getDocumentTitle(document),
     title_prefix: null,
+    waypoint_type: document.waypoint_type ?? null,
   };
 }
 

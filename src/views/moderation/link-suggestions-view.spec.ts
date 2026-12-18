@@ -123,6 +123,7 @@ const global = () => ({
   stubs: {
     FaIcon: true,
     IconDocument: true,
+    IconWaypointType: true,
     ModalCard: ModalCardStub,
     InputDocument: { name: 'InputDocument', emits: ['add'], template: '<input class="input-document" />' },
   },
@@ -323,6 +324,18 @@ describe('LinkSuggestionBox', () => {
     expect(wrapper.text()).toContain('Vanoise');
   });
 
+  it('shows the kind of a waypoint to link, with its icon', () => {
+    const hut = { ...carro, areas: [], waypoint_type: 'hut' };
+    const wrapper = mount(LinkSuggestionBox, {
+      props: { locale: locale({ suggestions: [suggestion(11, { target: hut })] }) },
+      global: global(),
+    });
+    const target = wrapper.find('.suggestion-line .link-suggestion-target');
+    expect(target.find('icon-waypoint-type-stub').attributes('waypoint-type')).toBe('hut');
+    expect(target.find('icon-document-stub').exists()).toBe(false);
+    expect(target.find('.waypoint-type').text()).toBe('hut');
+  });
+
   it('loads the whole paragraph for more context', async () => {
     const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });
     await wrapper.find('.more-context').trigger('click');
@@ -350,7 +363,7 @@ describe('LinkSuggestionBox', () => {
     expect(wrapper.find('.more-context').text()).toBe('more context');
 
     await wrapper
-      .findAll('.suggestion-line .button')
+      .findAll('.suggestion-line .buttons .button')
       .find((b) => b.text() === 'Correct')!
       .trigger('click');
     await flushPromises();
@@ -362,7 +375,7 @@ describe('LinkSuggestionBox', () => {
     const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });
     const correct = () =>
       wrapper
-        .findAll('.suggestion-line .button')
+        .findAll('.suggestion-line .buttons .button')
         .find((b) => b.text() === 'Correct')!
         .trigger('click');
     await correct();
@@ -417,6 +430,32 @@ describe('LinkSuggestionBox', () => {
     await button.trigger('click');
     expect(api.applyLinkSuggestions).toHaveBeenCalledWith(1, 'fr', 3, [
       { id: 11, field: 'description', start: AGAIN, end: AGAIN + 6 },
+    ]);
+  });
+
+  it('corrects the words of another mention', async () => {
+    api.applyLinkSuggestions.mockReturnValue(pending());
+    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });
+    await wrapper.find('details').trigger('toggle');
+    await flushPromises();
+    await wrapper
+      .findAll('.mention button')
+      .find((b) => b.text() === 'Correct')!
+      .trigger('click');
+    await flushPromises();
+    const dialog = wrapper.findComponent(LinkSuggestionCorrect);
+    // the dialog starts at that mention: "la Galise encore"
+    const radios = dialog.findAll('input[type="radio"]');
+    expect((radios[1]!.element as HTMLInputElement).checked).toBe(true);
+    const words = dialog.findAll('.word');
+    const selected = words.findIndex((w) => w.classes('is-selected'));
+    expect(words[selected + 1]!.text()).toBe('encore');
+    await words[selected + 1]!.trigger('click');
+    expect(dialog.text()).toContain('[[waypoints/7|Galise encore]]');
+
+    await dialog.findAll('button').at(-1)!.trigger('click');
+    expect(api.applyLinkSuggestions).toHaveBeenCalledWith(1, 'fr', 3, [
+      { id: 11, field: 'description', start: AGAIN, end: AGAIN + 13 },
     ]);
   });
 
@@ -712,7 +751,7 @@ describe('LinkSuggestionBox', () => {
     api.applyLinkSuggestions.mockReturnValue(pending());
     const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });
     await wrapper
-      .findAll('.suggestion-line .button')
+      .findAll('.suggestion-line .buttons .button')
       .find((b) => b.text() === 'Correct')!
       .trigger('click');
     await flushPromises();
