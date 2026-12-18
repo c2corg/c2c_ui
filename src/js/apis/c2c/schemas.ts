@@ -918,6 +918,59 @@ export const linkSuggestionRules = z.object({
   rules: z.array(z.object({ rule: z.string(), open: z.record(z.string(), z.number()) })),
 });
 
+// how a name is suggested, as a moderator chose: set aside, to check, allowed (null: as the decisions say)
+export const LINK_SUGGESTION_NAME_ACTIONS = ['allow', 'check', 'block'] as const;
+export type LinkSuggestionNameAction = (typeof LINK_SUGGESTION_NAME_ACTIONS)[number];
+
+// GET /documents/link-suggestions/stats: the measures of the rules, the names most dismissed, the last runs
+export const linkSuggestionStats = z.object({
+  // the period of the decisions measured
+  days: z.number(),
+  rules: z.array(
+    z.object({
+      rule: z.string(),
+      open: z.record(z.string(), z.number()),
+      // by outcome: applied, corrected, dismissed, linked_by_contributor, automatic
+      decisions: z.record(z.string(), z.number()),
+      // applied, then the link removed
+      reverted: z.number(),
+      moderators: z.number(),
+      automatic_ready: z.boolean(),
+    })
+  ),
+  // the most dismissed first
+  names: z.array(
+    z.object({
+      key: z.string(),
+      decisions: z.number(),
+      dismissed: z.number(),
+      // as the decisions say
+      level: z.nullable(z.enum(['block', 'check'])),
+      override: z.nullable(z.enum(LINK_SUGGESTION_NAME_ACTIONS)),
+    })
+  ),
+  // the last ones first
+  runs: z.array(
+    z.object({
+      kind: z.string(),
+      started_at: z.string(),
+      // seconds
+      duration: z.nullable(z.number()),
+      locales: z.nullable(z.number()),
+      added: z.nullable(z.number()),
+      removed: z.nullable(z.number()),
+      error: z.nullable(z.string()),
+    })
+  ),
+});
+
+export type LinkSuggestionStats = z.input<typeof linkSuggestionStats>;
+
+export const linkSuggestionName = z.object({
+  key: z.string(),
+  action: z.nullable(z.enum(LINK_SUGGESTION_NAME_ACTIONS)),
+});
+
 export const linkSuggestionDismissed = z.object({ id: z.number(), outcome: z.literal('dismissed') });
 
 // GET /documents/site-addresses: the collaborative documents writing links to documents of the site as full

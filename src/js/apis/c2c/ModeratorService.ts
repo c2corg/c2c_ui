@@ -18,7 +18,9 @@ import {
   brokenLinksPage,
   documentLinkSuggestions,
   linkSuggestionDismissed,
+  linkSuggestionName,
   linkSuggestionRules,
+  linkSuggestionStats,
   linkSuggestionsApplied,
   linkSuggestionsPage,
   siteAddressesPage,
@@ -36,6 +38,7 @@ import {
   type LinkSuggestionApplyItem,
   type LinkSuggestionDismissReason,
   type LinkSuggestionLevel,
+  type LinkSuggestionNameAction,
 } from './schemas';
 import type { Api, DocumentId } from './types';
 
@@ -168,6 +171,16 @@ export default class ModeratorService {
   // the rules of the suggestions, with their open suggestions by level
   getLinkSuggestionRules() {
     return this.api.getValidated('/documents/link-suggestions/stats', linkSuggestionRules);
+  }
+
+  // the measures of the rules (decisions of the last `days`), the names most dismissed, the last runs
+  getLinkSuggestionStats() {
+    return this.api.getValidated('/documents/link-suggestions/stats', linkSuggestionStats);
+  }
+
+  // how a name is suggested: set aside (its open suggestions removed at once), to check, allowed; null: as decided
+  setLinkSuggestionName(key: string, action: LinkSuggestionNameAction | null) {
+    return this.api.postValidated('/documents/link-suggestions/name', linkSuggestionName, { key, action });
   }
 
   // the texts of a document, with their suggestions

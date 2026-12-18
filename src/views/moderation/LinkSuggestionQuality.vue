@@ -1,0 +1,220 @@
+<template>
+  <modal-card ref="modal" wide @hide="emit('close')">
+    <template #title>{{ $gettext('Quality of the suggestions') }}</template>
+
+    <div v-if="error" class="notification is-danger" v-translate>The measures could not be loaded.</div>
+    <div v-else-if="!stats" class="has-text-centered"><span class="button is-loading is-white" /></div>
+    <template v-else>
+      <h3 class="title is-5" v-translate>Rules</h3>
+      <p class="mb-2 is-size-7 has-text-grey">
+        {{
+          $gettext(
+            'The decisions of the last %{days} days. Precision: the suggestions applied as suggested, of those the moderators decided.',
+            { days: stats.days }
+          )
+        }}
+      </p>
+      <div class="table-container">
+        <table class="table is-narrow is-striped is-fullwidth is-size-7 rules">
+          <thead>
+            <tr>
+              <th v-translate>Rule</th>
+              <th class="has-text-right" v-translate>Open, high</th>
+              <th class="has-text-right" v-translate>Open, to check</th>
+              <th class="has-text-right" v-translate>Applied</th>
+              <th class="has-text-right" v-translate>Corrected</th>
+              <th class="has-text-right" v-translate>Dismissed</th>
+              <th class="has-text-right" v-translate>Reverted</th>
+              <th class="has-text-right" v-translate>Linked by contributors</th>
+              <th class="has-text-right" v-translate>Precision</th>
+              <th class="has-text-right" v-translate>Moderators</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="rule of stats.rules" :key="rule.rule">
+              <td>
+                <code>{{ rule.rule }}</code>
+                <span v-if="rule.automatic_ready" class="tag is-success is-light ml-1" v-translate>
+                  ready for automatic links
+                </span>
+              </td>
+              <td class="has-text-right">{{ rule.open.high ?? 0 }}</td>
+              <td class="has-text-right">{{ rule.open.check ?? 0 }}</td>
+              <td class="has-text-right">{{ rule.decisions.applied ?? 0 }}</td>
+              <td class="has-text-right">{{ rule.decisions.corrected ?? 0 }}</td>
+              <td class="has-text-right">{{ rule.decisions.dismissed ?? 0 }}</td>
+              <td class="has-text-right">{{ rule.reverted }}</td>
+              <td class="has-text-right">{{ rule.decisions.linked_by_contributor ?? 0 }}</td>
+              <td class="has-text-right precision">{{ precisionOf(rule.decisions) }}</td>
+              <td class="has-text-right">{{ rule.moderators }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="title is-5" v-translate>Names dismissed</h3>
+      <p class="mb-2 is-size-7 has-text-grey" v-translate>
+        The names the moderators dismissed, the most dismissed first. The job suggests a name often dismissed as "to
+        check", then sets it aside. A choice here replaces the decisions; set aside removes its suggestions at once.
+      </p>
+      <p v-if="!stats.names.length" class="has-text-grey mb-4" v-translate>No name dismissed.</p>
+      <div v-else class="table-container">
+        <table class="table is-narrow is-striped is-fullwidth is-size-7 names">
+          <thead>
+            <tr>
+              <th v-translate>Name</th>
+              <th class="has-text-right" v-translate>Decisions</th>
+              <th class="has-text-right" v-translate>Dismissed</th>
+              <th v-translate>As decided</th>
+              <th v-translate>Moderators' choice</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="name of stats.names" :key="name.key">
+              <td>{{ name.key }}</td>
+              <td class="has-text-right">{{ name.decisions }}</td>
+              <td class="has-text-right">{{ name.dismissed }}</td>
+              <td>{{ name.level ? levelLabels[name.level] : '' }}</td>
+              <td>
+                <div class="select is-small" :class="{ 'is-loading': busy.has(name.key) }">
+                  <select
+                    :value="name.override ?? ''"
+                    :disabled="busy.has(name.key)"
+                    :aria-label="$gettext('How « %{name} » is suggested', { name: name.key })"
+                    @change="setName(name, ($event.target as HTMLSelectElement).value)"
+                  >
+                    <option value="">{{ $gettext('As decided') }}</option>
+                    <option value="allow">{{ levelLabels.allow }}</option>
+                    <option value="check">{{ levelLabels.check }}</option>
+                    <option value="block">{{ levelLabels.block }}</option>
+                  </select>
+                </div>
+                <span v-if="failed.has(name.key)" class="has-text-danger ml-1" v-translate>Not saved</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="title is-5" v-translate>Runs</h3>
+      <p v-if="!stats.runs.length" class="has-text-grey" v-translate>No run yet.</p>
+      <div v-else class="table-container">
+        <table class="table is-narrow is-fullwidth is-size-7 runs">
+          <thead>
+            <tr>
+              <th v-translate>Started</th>
+              <th v-translate>Kind</th>
+              <th class="has-text-right" v-translate>Duration</th>
+              <th class="has-text-right" v-translate>Texts</th>
+              <th class="has-text-right" v-translate>Suggestions written</th>
+              <th class="has-text-right" v-translate>Replaced</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template v-for="run of stats.runs" :key="run.started_at">
+              <tr :class="{ 'has-background-danger-light': run.error }">
+                <td>{{ $dateUtils.toLocalizedString(run.started_at, 'lll') }}</td>
+                <td>{{ run.kind === 'full' ? $gettext('full') : $gettext('incremental') }}</td>
+                <td class="has-text-right">{{ duration(run.duration) }}</td>
+                <td class="has-text-right">{{ run.locales ?? '' }}</td>
+                <td class="has-text-right">{{ run.added ?? '' }}</td>
+                <td class="has-text-right">{{ run.removed ?? '' }}</td>
+              </tr>
+              <tr v-if="run.error" class="has-background-danger-light">
+                <td colspan="6" class="has-text-danger">
+                  <code class="run-error">{{ run.error }}</code>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+    </template>
+
+    <template #footer>
+      <button class="button" @click="modal?.hide()" v-translate>Close</button>
+    </template>
+  </modal-card>
+</template>
+
+<script setup lang="ts">
+import { onMounted, reactive, ref, useTemplateRef } from 'vue';
+
+import { precision } from './link-suggestions';
+
+import c2c from '@/js/apis/c2c';
+import type { LinkSuggestionNameAction, LinkSuggestionStats } from '@/js/apis/c2c/schemas';
+import { useGlobalProperties } from '@/js/composables/global-properties';
+
+type Name = LinkSuggestionStats['names'][number];
+
+// changed: a name set otherwise, the suggestions of the list may have changed
+const emit = defineEmits<{ close: []; changed: [] }>();
+
+const { $gettext } = useGlobalProperties();
+
+const modal = useTemplateRef<{ show: () => void; hide: () => void }>('modal');
+onMounted(() => modal.value?.show());
+
+const stats = ref<LinkSuggestionStats | null>(null);
+const error = ref(false);
+// the names whose choice is being saved, or was not saved
+const busy = reactive(new Set<string>());
+const failed = reactive(new Set<string>());
+
+const levelLabels = {
+  allow: $gettext('allowed'),
+  check: $gettext('to check'),
+  block: $gettext('set aside'),
+};
+
+c2c.moderator.getLinkSuggestionStats().then(
+  (response) => {
+    stats.value = response.data;
+  },
+  () => {
+    error.value = true;
+  }
+);
+
+function precisionOf(decisions: Record<string, number>) {
+  const measured = precision(decisions);
+  if (!measured) {
+    return '';
+  }
+  return `${Math.round(measured.share * 100)} % (${measured.decided})`;
+}
+
+function duration(seconds: number | null) {
+  if (seconds === null) {
+    return '';
+  }
+  const minutes = Math.floor(seconds / 60);
+  return minutes ? `${minutes} min ${Math.round(seconds % 60)} s` : `${Math.round(seconds)} s`;
+}
+
+function setName(name: Name, value: string) {
+  const action = (value || null) as LinkSuggestionNameAction | null;
+  busy.add(name.key);
+  failed.delete(name.key);
+  c2c.moderator.setLinkSuggestionName(name.key, action).then(
+    (response) => {
+      busy.delete(name.key);
+      name.override = response.data.action;
+      emit('changed');
+    },
+    () => {
+      busy.delete(name.key);
+      // shown again, the select goes back to the choice saved
+      failed.add(name.key);
+    }
+  );
+}
+</script>
+
+<style scoped>
+.run-error {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+</style>

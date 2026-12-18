@@ -9,6 +9,7 @@ import {
   pickWord,
   tokenize,
   wikiLink,
+  precision,
 } from './link-suggestions';
 
 describe('excerptParts', () => {
@@ -144,5 +145,15 @@ describe('wikiLink and mainArea', () => {
         ],
       })
     ).toBe('Vanoise');
+  });
+});
+
+describe('precision', () => {
+  it('counts the suggestions applied of those the moderators decided', () => {
+    expect(precision({ applied: 9, corrected: 0, dismissed: 1, linked_by_contributor: 5 })).toEqual({
+      share: 0.9,
+      decided: 10,
+    });
+    expect(precision({ linked_by_contributor: 5 })).toBeNull();
   });
 });

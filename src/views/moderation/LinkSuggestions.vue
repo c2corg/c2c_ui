@@ -70,7 +70,15 @@
           </select>
         </div>
       </div>
+      <div class="column is-narrow quality-column">
+        <button class="button is-small" @click="showQuality = true">
+          <fa-icon icon="chart-bar" class="mr-1" />
+          <span v-translate>Quality</span>
+        </button>
+      </div>
     </div>
+
+    <link-suggestion-quality v-if="showQuality" @changed="namesChanged = true" @close="closeQuality" />
 
     <div v-if="page.error" class="notification is-danger" v-translate>The suggestions could not be loaded.</div>
     <p v-else-if="!page.loading && locales.length === 0" class="has-text-grey" v-translate>
@@ -111,6 +119,7 @@
 import { reactive, ref, shallowRef, watch } from 'vue';
 
 import LinkSuggestionBox from './LinkSuggestionBox.vue';
+import LinkSuggestionQuality from './LinkSuggestionQuality.vue';
 
 import type { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';
@@ -156,15 +165,32 @@ const pending = new Set<Promise<boolean>>();
 const more = ref(false);
 const page = shallowRef<ApiData>(load(0));
 
-c2c.moderator.getLinkSuggestionRules().then(
-  (response) => {
-    rules.value = response.data.rules
-      .map(({ rule, open }) => ({ rule, count: Object.values(open).reduce((a, b) => a + b, 0) }))
-      .filter((rule) => rule.count > 0)
-      .sort((a, b) => b.count - a.count);
-  },
-  () => undefined
-);
+// the quality dialog shown; a name set otherwise there: suggestions removed or moved to "to check"
+const showQuality = ref(false);
+const namesChanged = ref(false);
+
+function loadRules() {
+  c2c.moderator.getLinkSuggestionRules().then(
+    (response) => {
+      rules.value = response.data.rules
+        .map(({ rule, open }) => ({ rule, count: Object.values(open).reduce((a, b) => a + b, 0) }))
+        .filter((rule) => rule.count > 0)
+        .sort((a, b) => b.count - a.count);
+    },
+    () => undefined
+  );
+}
+
+loadRules();
+
+function closeQuality() {
+  showQuality.value = false;
+  if (namesChanged.value) {
+    namesChanged.value = false;
+    loadRules();
+    reload();
+  }
+}
 
 function load(offset: number, counted: string[] = []): ApiData {
   const asked = generation.value;
@@ -242,14 +268,27 @@ watch(
       filters.area = '';
       return;
     }
-    generation.value++;
-    locales.value = [];
-    changed.clear();
-    end = 0;
-    more.value = false;
-    total.value = 0;
-    counts.value = null;
-    page.value = load(0);
+    reload();
   }
 );
+
+// the list again from its start
+function reload() {
+  generation.value++;
+  locales.value = [];
+  changed.clear();
+  end = 0;
+  more.value = false;
+  total.value = 0;
+  counts.value = null;
+  page.value = load(0);
+}
 </script>
+
+<style scoped>
+/* at the end of the filters, level with their selects */
+.quality-column {
+  align-self: flex-end;
+  margin-left: auto;
+}
+</style>

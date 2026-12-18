@@ -178,3 +178,13 @@ export function mainArea(document: SuggestedDocument): string | null {
   const area = areas.find((a) => a.area_type === 'range') ?? areas[0];
   return area?.title ?? null;
 }
+
+/**
+ * The precision of a rule: the suggestions applied as suggested, of those the moderators decided (applied, corrected,
+ * dismissed); null before any decision
+ */
+export function precision(decisions: Record<string, number>): { share: number; decided: number } | null {
+  const applied = decisions.applied ?? 0;
+  const decided = applied + (decisions.corrected ?? 0) + (decisions.dismissed ?? 0);
+  return decided ? { share: applied / decided, decided } : null;
+}

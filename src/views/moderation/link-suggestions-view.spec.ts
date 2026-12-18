@@ -5,6 +5,7 @@ import { createMemoryHistory, createRouter, type Router } from 'vue-router';
 
 import LinkSuggestionBox from './LinkSuggestionBox.vue';
 import LinkSuggestionCorrect from './LinkSuggestionCorrect.vue';
+import LinkSuggestionQuality from './LinkSuggestionQuality.vue';
 import LinkSuggestions from './LinkSuggestions.vue';
 
 import DiffLink from '@/components/generics/links/DiffLink.vue';
@@ -16,6 +17,8 @@ import documentUtils from '@/js/vue-plugins/document-utils';
 const api = vi.hoisted(() => ({
   getLinkSuggestions: vi.fn(),
   getLinkSuggestionRules: vi.fn(),
+  getLinkSuggestionStats: vi.fn(),
+  setLinkSuggestionName: vi.fn(),
   getDocumentLinkSuggestions: vi.fn(),
   applyLinkSuggestions: vi.fn(),
   dismissLinkSuggestion: vi.fn(),
@@ -124,7 +127,13 @@ const global = () => ({
     InputDocument: { name: 'InputDocument', emits: ['add'], template: '<input class="input-document" />' },
   },
   directives: { translate: {} },
-  config: { globalProperties: { $gettext: fakeGettext, $ngettext: fakeNgettext } as never },
+  config: {
+    globalProperties: {
+      $gettext: fakeGettext,
+      $ngettext: fakeNgettext,
+      $dateUtils: { toLocalizedString: (date: string) => date },
+    } as never,
+  },
 });
 
 describe('LinkSuggestions', () => {
@@ -729,5 +738,122 @@ describe('LinkSuggestionBox', () => {
       { id: 11, field: 'description', start: AT - 3, end: AT + 6, target_id: 8 },
     ]);
     expect(wrapper.findComponent(LinkSuggestionCorrect).exists()).toBe(false);
+  });
+});
+
+const STATS = {
+  days: 90,
+  rules: [
+    {
+      rule: 'assoc_full',
+      open: { high: 120, check: 0 },
+      decisions: { applied: 47, corrected: 2, dismissed: 1, linked_by_contributor: 3, automatic: 0 },
+      reverted: 0,
+      moderators: 2,
+      automatic_ready: false,
+    },
+    {
+      rule: 'far_full',
+      open: { high: 0, check: 40 },
+      decisions: { applied: 0, corrected: 0, dismissed: 0, linked_by_contributor: 0, automatic: 0 },
+      reverted: 0,
+      moderators: 0,
+      automatic_ready: false,
+    },
+  ],
+  names: [{ key: 'bertol', decisions: 12, dismissed: 11, level: 'block', override: null }],
+  runs: [
+    {
+      kind: 'incremental',
+      started_at: '2026-12-18T02:00:00Z',
+      duration: 75,
+      locales: 210,
+      added: 4,
+      removed: 3,
+      error: null,
+    },
+    {
+      kind: 'full',
+      started_at: '2026-12-14T01:00:00Z',
+      duration: null,
+      locales: null,
+      added: null,
+      removed: null,
+      error: 'MemoryError',
+    },
+  ],
+};
+
+describe('LinkSuggestionQuality', () => {
+  it('shows the measures of the rules, the names dismissed and the runs', async () => {
+    api.getLinkSuggestionStats.mockReturnValue(answer(STATS));
+    const wrapper = mount(LinkSuggestionQuality, { global: global() });
+    await flushPromises();
+
+    const rules = wrapper.findAll('.rules tbody tr');
+    expect(rules).toHaveLength(2);
+    // 47 applied of 50 decided
+    expect(rules[0]!.find('.precision').text()).toBe('94 % (50)');
+    // nothing decided: no precision
+    expect(rules[1]!.find('.precision').text()).toBe('');
+    expect(wrapper.find('.names tbody').text()).toContain('bertol');
+    expect((wrapper.find('.names select').element as HTMLSelectElement).value).toBe('');
+
+    const runs = wrapper.findAll('.runs tbody tr');
+    expect(runs[0]!.text()).toContain('1 min 15 s');
+    // the failed run in red, with its error
+    expect(runs[1]!.classes()).toContain('has-background-danger-light');
+    expect(runs[2]!.text()).toContain('MemoryError');
+  });
+
+  it('sets how a name is suggested, and tells the list', async () => {
+    api.getLinkSuggestionStats.mockReturnValue(answer(STATS));
+    api.setLinkSuggestionName.mockReturnValue(answer({ key: 'bertol', action: 'allow' }));
+    const wrapper = mount(LinkSuggestionQuality, { global: global() });
+    await flushPromises();
+
+    await wrapper.find('.names select').setValue('allow');
+    await flushPromises();
+    expect(api.setLinkSuggestionName).toHaveBeenCalledWith('bertol', 'allow');
+    expect(wrapper.emitted('changed')).toHaveLength(1);
+
+    api.setLinkSuggestionName.mockReturnValue(failure(500));
+    await wrapper.find('.names select').setValue('block');
+    await flushPromises();
+    // not saved: the choice saved before is shown again
+    expect(wrapper.find('.names').text()).toContain('Not saved');
+    expect((wrapper.find('.names select').element as HTMLSelectElement).value).toBe('allow');
+    expect(wrapper.emitted('changed')).toHaveLength(1);
+  });
+
+  it('loads the list again once closed after a name was set', async () => {
+    api.getLinkSuggestions.mockReturnValue(answer({ total: 1, counts: { high: 1 }, locales: [locale()] }));
+    api.getLinkSuggestionStats.mockReturnValue(answer(STATS));
+    const wrapper = mount(LinkSuggestions, { global: global() });
+    await flushPromises();
+    expect(api.getLinkSuggestions).toHaveBeenCalledTimes(1);
+
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Quality')!
+      .trigger('click');
+    await flushPromises();
+    const dialog = wrapper.findComponent(LinkSuggestionQuality);
+    // closed without a change: the list stays
+    await dialog.findAll('button').at(-1)!.trigger('click');
+    await flushPromises();
+    expect(wrapper.findComponent(LinkSuggestionQuality).exists()).toBe(false);
+    expect(api.getLinkSuggestions).toHaveBeenCalledTimes(1);
+
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Quality')!
+      .trigger('click');
+    await flushPromises();
+    wrapper.findComponent(LinkSuggestionQuality).vm.$emit('changed');
+    await wrapper.findComponent(LinkSuggestionQuality).findAll('button').at(-1)!.trigger('click');
+    await flushPromises();
+    expect(api.getLinkSuggestions).toHaveBeenCalledTimes(2);
+    expect(api.getLinkSuggestionRules).toHaveBeenCalledTimes(2);
   });
 });
