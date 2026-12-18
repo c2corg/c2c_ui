@@ -854,6 +854,15 @@ const STATS = {
   ],
 };
 
+// opens the Quality dialog of the list
+async function openQuality(wrapper: ReturnType<typeof mount>) {
+  await wrapper
+    .findAll('button')
+    .find((b) => b.text() === 'Quality')!
+    .trigger('click');
+  await flushPromises();
+}
+
 describe('LinkSuggestionQuality', () => {
   it('shows the measures of the rules, the names dismissed and the runs', async () => {
     api.getLinkSuggestionStats.mockReturnValue(answer(STATS));
@@ -901,11 +910,7 @@ describe('LinkSuggestionQuality', () => {
     await flushPromises();
     expect(api.getLinkSuggestions).toHaveBeenCalledTimes(1);
 
-    await wrapper
-      .findAll('button')
-      .find((b) => b.text() === 'Quality')!
-      .trigger('click');
-    await flushPromises();
+    await openQuality(wrapper);
     const dialog = wrapper.findComponent(LinkSuggestionQuality);
     // closed without a change: the list stays
     await dialog.findAll('button').at(-1)!.trigger('click');
@@ -913,11 +918,7 @@ describe('LinkSuggestionQuality', () => {
     expect(wrapper.findComponent(LinkSuggestionQuality).exists()).toBe(false);
     expect(api.getLinkSuggestions).toHaveBeenCalledTimes(1);
 
-    await wrapper
-      .findAll('button')
-      .find((b) => b.text() === 'Quality')!
-      .trigger('click');
-    await flushPromises();
+    await openQuality(wrapper);
     api.setLinkSuggestionName.mockReturnValue(answer({ key: 'bertol', action: 'allow' }));
     await wrapper.findComponent(LinkSuggestionQuality).find('.names select').setValue('allow');
     await flushPromises();
@@ -938,11 +939,7 @@ describe('LinkSuggestionQuality', () => {
     const wrapper = mount(LinkSuggestions, { global: global() });
     await flushPromises();
 
-    await wrapper
-      .findAll('button')
-      .find((b) => b.text() === 'Quality')!
-      .trigger('click');
-    await flushPromises();
+    await openQuality(wrapper);
     await wrapper.findComponent(LinkSuggestionQuality).find('.names select').setValue('block');
     await wrapper.findComponent(LinkSuggestionQuality).findAll('button').at(-1)!.trigger('click');
     await flushPromises();
@@ -963,11 +960,7 @@ describe('LinkSuggestionQuality', () => {
     api.getLinkSuggestionStats.mockReturnValue(answer(STATS));
     const wrapper = mount(LinkSuggestions, { global: global() });
     await flushPromises();
-    await wrapper
-      .findAll('button')
-      .find((b) => b.text() === 'Quality')!
-      .trigger('click');
-    await flushPromises();
+    await openQuality(wrapper);
     const dialog = wrapper.findComponent(LinkSuggestionQuality);
 
     api.setLinkSuggestionName.mockReturnValue(failure(500));
@@ -979,11 +972,7 @@ describe('LinkSuggestionQuality', () => {
     // refused: nothing to load again
     expect(api.getLinkSuggestions).toHaveBeenCalledTimes(1);
 
-    await wrapper
-      .findAll('button')
-      .find((b) => b.text() === 'Quality')!
-      .trigger('click');
-    await flushPromises();
+    await openQuality(wrapper);
     api.setLinkSuggestionName.mockReturnValue(new ApiData(Promise.reject(new Error('Network Error'))));
     await wrapper.findComponent(LinkSuggestionQuality).find('.names select').setValue('block');
     await flushPromises();
@@ -1001,11 +990,7 @@ describe('LinkSuggestionQuality', () => {
     api.getLinkSuggestionStats.mockReturnValue(answer(STATS));
     const wrapper = mount(LinkSuggestions, { global: global() });
     await flushPromises();
-    await wrapper
-      .findAll('button')
-      .find((b) => b.text() === 'Quality')!
-      .trigger('click');
-    await flushPromises();
+    await openQuality(wrapper);
     api.setLinkSuggestionName.mockReturnValue(answer({ key: 'bertol', action: 'allow' }));
     await wrapper.findComponent(LinkSuggestionQuality).find('.names select').setValue('allow');
     await flushPromises();
