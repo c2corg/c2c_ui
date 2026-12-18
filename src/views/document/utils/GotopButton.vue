@@ -5,8 +5,10 @@
 </template>
 
 <script setup lang="ts">
+import { scrollBehavior } from '@/js/reduced-motion';
+
 function onClick() {
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  window.scrollTo({ top: 0, behavior: scrollBehavior() });
 }
 </script>
 

@@ -100,6 +100,7 @@ import { documentOverlayFilters } from '@/components/map/density-overlays';
 import { LazyMapView } from '@/components/map/lazy-map-view';
 import transportService from '@/js/apis/transport-service';
 import { documentProperty, useDocumentType } from '@/js/properties';
+import { scrollBehavior } from '@/js/reduced-motion';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
 type Stop = {
@@ -372,7 +373,7 @@ function seeLineDetails(stopGroup: Stop[]) {
   selectedStop.value = stopGroup[0];
 
   nextTick(() => {
-    stopCards[groupId]?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    stopCards[groupId]?.scrollIntoView({ behavior: scrollBehavior(), block: 'nearest' });
   });
 }
 
@@ -413,7 +414,7 @@ function handleDocumentHighlight(document: MapDocument | null) {
 
             cardContainer.scrollTo({
               top: newScrollTop,
-              behavior: 'smooth',
+              behavior: scrollBehavior(),
             });
           }
         }

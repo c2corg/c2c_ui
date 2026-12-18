@@ -90,11 +90,14 @@ const buttons = [
   transition-duration: 1s;
 }
 
-.falling-image:hover {
-  animation-name: rotate;
-  animation-duration: 10s;
-  animation-iteration-count: infinite;
-  animation-timing-function: linear;
+/* the climber turns on hover, unless the user asked for less motion */
+@media (prefers-reduced-motion: no-preference) {
+  .falling-image:hover {
+    animation-name: rotate;
+    animation-duration: 10s;
+    animation-iteration-count: infinite;
+    animation-timing-function: linear;
+  }
 }
 
 @keyframes rotate {
