@@ -95,8 +95,9 @@ describe('MapDocumentSheet', () => {
     expect(wrapper.find('h2 a').attributes('href')).toBe('/routes/7');
     expect(wrapper.find('.document-sheet-icon').html()).toContain('mountain_climbing');
     expect(wrapper.find('.map-document-sheet-subtitle-text').text()).toBe('Massif du Mont-Blanc');
-    expect(wrapper.find('.document-sheet-subtitle').text()).toContain('SE');
-    expect(tileLabels(wrapper)).toEqual(['ratings', 'height_diff_up', 'elevation_max']);
+    // alpine: the 4th fact is the orientations; a narrow sheet has no 4th tile, they stay in the subtitle too
+    expect(tileLabels(wrapper)).toEqual(['ratings', 'height_diff_up', 'elevation_max', 'orientations']);
+    expect(wrapper.find('.map-document-sheet-orientations').text()).toContain('SE');
     expect(wrapper.find('.rating-stub').exists()).toBe(true);
     // the row under the tiles is for public transport only
     expect(wrapper.find('.document-sheet-meta').exists()).toBe(false);
@@ -110,6 +111,38 @@ describe('MapDocumentSheet', () => {
 
     expect(tileLabels(wrapper)).toEqual(['height_diff_up', 'durations']);
     expect(wrapper.text()).toContain('2–3 day(s)');
+  });
+
+  it('picks the facts by activity, and gives the line of the subtitle up when it has nothing to tell', () => {
+    stubFull();
+    const ski = mountSheet(
+      route(8, 'Col des Portes', {
+        activities: ['skitouring'],
+        global_rating: 'PD+',
+        height_diff_up: 1170,
+        elevation_max: 2915,
+        orientations: ['NW'],
+        route_length: 13800,
+      })
+    );
+    expect(tileLabels(ski)).toEqual(['ratings', 'height_diff_up', 'elevation_max', 'orientations']);
+
+    const rock = mountSheet(
+      route(9, 'Voie', {
+        activities: ['rock_climbing'],
+        global_rating: '6a',
+        height_diff_difficulties: 200,
+        height_diff_up: 300,
+      })
+    );
+    expect(tileLabels(rock)).toEqual(['ratings', 'height_diff_difficulties', 'height_diff_up']);
+    // no range, no small fact: no line
+    expect(rock.find('.document-sheet-subtitle').exists()).toBe(false);
+
+    // the orientations alone are a tile at hand, not a line of their own
+    const bare = mountSheet(route(10, 'Itinéraire', { orientations: ['N'] }));
+    expect(tileLabels(bare)).toEqual(['orientations']);
+    expect(bare.find('.document-sheet-subtitle').exists()).toBe(false);
   });
 
   it('lists the last outings of a route with the date, author and conditions, and a link to all', async () => {

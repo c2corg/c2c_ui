@@ -35,14 +35,17 @@
       >
         <!-- a route or an outing: its track goes to the tracks of the panel -->
         <template #sheet-actions="{ document }">
+          <!-- an icon in the header of the sheet: a button of text took a row of its own -->
           <button
             type="button"
-            class="button is-primary is-small"
+            class="sheet-track-button"
+            :class="{ 'is-added': inMyTracks(document) }"
             :disabled="!document || (!inMyTracks(document) && !hasGpsTrack(document))"
+            :title="inMyTracks(document) ? $gettext('In my tracks') : $gettext('Add to my tracks')"
+            :aria-label="inMyTracks(document) ? $gettext('In my tracks') : $gettext('Add to my tracks')"
             @click="addToMyTracks(document!)"
           >
             <fa-icon :icon="inMyTracks(document) ? 'check' : 'plus'" />
-            <span>{{ inMyTracks(document) ? $gettext('In my tracks') : $gettext('Add to my tracks') }}</span>
           </button>
         </template>
       </c2c-map>
@@ -329,6 +332,33 @@ const hint = computed(() => {
 </script>
 
 <style scoped>
+/* "Add to my tracks", a round icon button of the header of the sheet of a route or an outing */
+.sheet-track-button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  width: 2.1rem;
+  height: 2.1rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--c2c-primary);
+  color: white;
+  font-size: 0.95rem;
+  cursor: pointer;
+
+  &.is-added {
+    background: var(--c2c-white-ter);
+    color: var(--c2c-primary-text);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
 /* the map takes the whole page, under the navigation (and above the bottom bar of the phone layout): .fills-window,
    App.vue. The panel of what it shows is on its right, under it on a phone */
 .waypoints-map-view {

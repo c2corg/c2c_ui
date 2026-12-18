@@ -125,7 +125,15 @@ describe('ElevationProfile', () => {
     await vi.waitFor(() => expect(wrapper.find('.elevation-profile-chart svg path.line').exists()).toBe(true), {
       timeout: 10000,
     });
-    expect(wrapper.findAll('input[type=radio]')).toHaveLength(2);
+    // the way to read it (distance, time) is in the menu of a gear, closed at first
+    expect(wrapper.find('.elevation-profile-menu').exists()).toBe(false);
+    await wrapper.find('.elevation-profile-gear').trigger('click');
+    expect(wrapper.findAll('[role=menuitemradio]')).toHaveLength(2);
+    await wrapper.findAll('[role=menuitemradio]')[1].trigger('click');
+    expect(wrapper.find('.elevation-profile-menu').exists()).toBe(false);
+    // labelled ticks, and small ones between them
+    expect(wrapper.findAll('.x.axis .tick').length).toBeGreaterThan(1);
+    expect(wrapper.findAll('.y.axis .minor line').length).toBeGreaterThan(0);
     wrapper.unmount();
     vi.unstubAllGlobals();
   });
@@ -180,7 +188,8 @@ describe('ElevationProfile', () => {
     await vi.waitFor(() => expect(wrapper.find('.elevation-profile-chart rect.overlay').exists()).toBe(true), {
       timeout: 10000,
     });
-    await wrapper.find('input[value=time]').setValue();
+    await wrapper.find('.elevation-profile-gear').trigger('click');
+    await wrapper.findAll('[role=menuitemradio]')[1].trigger('click');
 
     await vi.waitFor(() => {
       wrapper.find('rect.overlay').element.dispatchEvent(new MouseEvent('pointermove'));
