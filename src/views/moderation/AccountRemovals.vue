@@ -45,6 +45,7 @@
         v-if="removals.length < total"
         class="button"
         :class="{ 'is-loading': page.loading }"
+        data-scroll-top-avoid
         @click="loadMore"
         v-translate
       >

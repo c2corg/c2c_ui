@@ -114,6 +114,7 @@
         class="button"
         :class="{ 'is-loading': page.loading }"
         :disabled="page.loading"
+        data-scroll-top-avoid
         @click="loadMore"
         v-translate
       >
