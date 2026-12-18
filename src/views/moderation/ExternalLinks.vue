@@ -484,7 +484,7 @@
         <button class="delete" :aria-label="$gettext('Close')" @click="replaceUnsure = null" />
         {{
           $gettext(
-            'The server took too long to answer: the address may have been replaced all the same. The list is loaded again: still listed, the link was not replaced.'
+            'The server took too long to answer: the address may have been replaced all the same. The list is loaded again: if the link is still listed, it was not replaced, or only in some documents.'
           )
         }}
         <p class="is-size-7 url">{{ replaceUnsure }}</p>
