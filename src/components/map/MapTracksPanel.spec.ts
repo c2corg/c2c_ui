@@ -108,4 +108,50 @@ describe('MapTracksPanel', () => {
     await wrapper.setProps({ bottom: true });
     expect(wrapper.find('.panel-counts').exists()).toBe(false);
   });
+
+  describe('on the side of the map', () => {
+    const lists = () => ({
+      overlayTracks: Array.from({ length: 22 }, (_, i) => track(i + 1)),
+      waypoints: Array.from({ length: 57 }, (_, i) => waypoint(i + 1)),
+    });
+    const sections = (wrapper: Awaited<ReturnType<typeof mountPanel>>) => wrapper.findAll('.panel-section');
+    const folded = (wrapper: Awaited<ReturnType<typeof mountPanel>>) =>
+      sections(wrapper).map((section) => section.classes('is-folded'));
+
+    it('folds a section to its title row, and unfolds it', async () => {
+      const wrapper = await mountPanel(lists());
+      expect(folded(wrapper)).toEqual([false, false, false]);
+      await sections(wrapper)[1].find('.panel-section-fold').trigger('click');
+      expect(folded(wrapper)).toEqual([false, true, false]);
+      // the count stays
+      expect(sections(wrapper)[1].find('.panel-section-title').text()).toContain('(22)');
+      await sections(wrapper)[1].find('.panel-section-fold').trigger('click');
+      expect(folded(wrapper)).toEqual([false, false, false]);
+    });
+
+    it('maximizes a list with its "N more…" line, and folds the others', async () => {
+      const wrapper = await mountPanel(lists());
+      await sections(wrapper)[1].find('.panel-more button').trigger('click');
+      expect(folded(wrapper)).toEqual([true, false, true]);
+      expect(sections(wrapper)[1].classes('is-maximized')).toBe(true);
+      expect(sections(wrapper)[1].findAll('li')).toHaveLength(22);
+      // the other list takes the panel in its turn
+      await sections(wrapper)[1].find('.panel-more button').trigger('click');
+      expect(folded(wrapper)).toEqual([false, false, false]);
+      await sections(wrapper)[2].find('.panel-more button').trigger('click');
+      expect(folded(wrapper)).toEqual([true, true, false]);
+      // the title of a folded section brings the panel back to normal
+      await sections(wrapper)[0].find('.panel-section-fold').trigger('click');
+      expect(folded(wrapper)).toEqual([false, false, false]);
+      expect(sections(wrapper)[2].findAll('li')).toHaveLength(8);
+    });
+
+    it('does not fold anything under the map', async () => {
+      const wrapper = await mountPanel({ ...lists(), bottom: true });
+      expect(wrapper.find('.panel-section-fold').exists()).toBe(false);
+      await sections(wrapper)[1].find('.panel-more button').trigger('click');
+      expect(folded(wrapper)).toEqual([false, false, false]);
+      expect(sections(wrapper)[1].findAll('li')).toHaveLength(22);
+    });
+  });
 });

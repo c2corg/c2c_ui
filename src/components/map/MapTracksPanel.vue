@@ -1,7 +1,11 @@
 <template>
   <!-- what the map of /map shows: the tracks of the GPS files dropped on it (kept in this browser), the routes and
        outings drawn by the overlays, the waypoints of the view. On the right of the map, under it on a phone -->
-  <aside class="map-tracks-panel" :class="{ 'is-collapsed': collapsed }" :aria-label="$gettext('On the map')">
+  <aside
+    class="map-tracks-panel"
+    :class="{ 'is-collapsed': collapsed, 'is-side': side }"
+    :aria-label="$gettext('On the map')"
+  >
     <header class="panel-header">
       <button type="button" class="panel-toggle" :aria-expanded="!collapsed" @click="collapsed = !collapsed">
         <fa-icon :icon="toggleIcon" fixed-width />
@@ -29,8 +33,11 @@
 
     <div v-show="!collapsed" ref="body" class="panel-body">
       <!-- the GPS files: file, then its tracks -->
-      <section class="panel-section">
-        <h3 class="panel-section-title">{{ $gettext('My tracks') }}</h3>
+      <map-panel-section :foldable="side" :folded="isFolded('files')" @toggle="toggleFold('files')">
+        <template #title>
+          {{ $gettext('My tracks') }}
+          <span v-if="trackCount" class="panel-meta">({{ trackCount }})</span>
+        </template>
         <p v-if="gpsFiles.loadFailed" class="panel-hint">
           {{ $gettext('The tracks kept in this browser could not be read') }}
         </p>
@@ -160,14 +167,20 @@
             $gettext('Ctrl-click or Shift-click the tracks (or press Space on them) to select several, and merge them')
           }}
         </p>
-      </section>
+      </map-panel-section>
 
       <!-- the track selected: its figures, its profile, what can be done with it -->
-      <section v-if="selectedTrack" class="panel-section panel-selected">
-        <h3 class="panel-section-title">
+      <map-panel-section
+        v-if="selectedTrack"
+        class="panel-selected"
+        :foldable="side"
+        :folded="isFolded('selected')"
+        @toggle="toggleFold('selected')"
+      >
+        <template #title>
           <span class="panel-swatch" :style="{ background: selectedTrack.color }" />
           {{ selectedTrack.name }}
-        </h3>
+        </template>
         <dl class="panel-figures">
           <div>
             <dt>{{ $gettext('Distance') }}</dt>
@@ -197,14 +210,20 @@
             <span>{{ $gettext('Download GPX') }}</span>
           </button>
         </div>
-      </section>
+      </map-panel-section>
 
       <!-- the routes and outings the overlays draw -->
-      <section class="panel-section">
-        <h3 class="panel-section-title">
+      <map-panel-section
+        class="is-list"
+        :class="{ 'is-maximized': maximized === 'tracks' }"
+        :foldable="side"
+        :folded="isFolded('tracks')"
+        @toggle="toggleFold('tracks')"
+      >
+        <template #title>
           {{ $gettext('Routes and outings') }}
           <span v-if="overlayTracks.length" class="panel-meta">({{ overlayTracks.length }})</span>
-        </h3>
+        </template>
         <p v-if="!overlayTracks.length" class="panel-hint">
           {{ $gettext('Turn on the Routes or Outings layer and zoom in to list their tracks') }}
         </p>
@@ -231,19 +250,31 @@
             </span>
           </li>
         </ul>
-        <div v-if="overlayTracks.length > ROWS" class="panel-more">
-          <button type="button" @click="expanded.tracks = !expanded.tracks">
-            {{ expanded.tracks ? $gettext('Show fewer') : $gettext('%{n} more…', { n: overlayTracks.length - ROWS }) }}
-          </button>
-        </div>
-      </section>
+        <template v-if="overlayTracks.length > ROWS" #footer>
+          <div v-if="overlayTracks.length > ROWS" class="panel-more">
+            <button type="button" @click="toggleExpanded('tracks')">
+              {{
+                expanded.tracks ? $gettext('Show fewer') : $gettext('%{n} more…', { n: overlayTracks.length - ROWS })
+              }}
+              <fa-icon v-if="side" :icon="expanded.tracks ? 'compress' : 'expand'" />
+            </button>
+          </div>
+        </template>
+      </map-panel-section>
 
       <!-- the waypoints of the view, unless the "Waypoints" button of the map hides them -->
-      <section v-if="showWaypoints" class="panel-section">
-        <h3 class="panel-section-title">
+      <map-panel-section
+        v-if="showWaypoints"
+        class="is-list"
+        :class="{ 'is-maximized': maximized === 'waypoints' }"
+        :foldable="side"
+        :folded="isFolded('waypoints')"
+        @toggle="toggleFold('waypoints')"
+      >
+        <template #title>
           {{ $gettext('Waypoints') }}
           <span v-if="waypoints.length" class="panel-meta">({{ waypoints.length }})</span>
-        </h3>
+        </template>
         <p v-if="!waypoints.length" class="panel-hint">{{ $gettext('Zoom in to see the waypoints') }}</p>
         <ul class="panel-list">
           <li
@@ -267,17 +298,22 @@
             </span>
           </li>
         </ul>
-        <div v-if="shownWaypoints.length > ROWS" class="panel-more">
-          <button type="button" @click="expanded.waypoints = !expanded.waypoints">
-            {{
-              expanded.waypoints ? $gettext('Show fewer') : $gettext('%{n} more…', { n: shownWaypoints.length - ROWS })
-            }}
-          </button>
-        </div>
+        <template v-if="shownWaypoints.length > ROWS" #footer>
+          <div v-if="shownWaypoints.length > ROWS" class="panel-more">
+            <button type="button" @click="toggleExpanded('waypoints')">
+              {{
+                expanded.waypoints
+                  ? $gettext('Show fewer')
+                  : $gettext('%{n} more…', { n: shownWaypoints.length - ROWS })
+              }}
+              <fa-icon v-if="side" :icon="expanded.waypoints ? 'compress' : 'expand'" />
+            </button>
+          </div>
+        </template>
         <p v-if="waypoints.length > shownWaypoints.length" class="panel-hint">
           {{ $gettext('Zoom in to see all the waypoints') }}
         </p>
-      </section>
+      </map-panel-section>
     </div>
   </aside>
 </template>
@@ -286,6 +322,7 @@
 import { computed, type ComponentPublicInstance, onMounted, type PropType, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
+import MapPanelSection from '@/components/map/MapPanelSection.vue';
 import type { DensityTrack } from '@/components/map/density-overlays';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { GPX_MIME } from '@/js/geo/formats/gpx';
@@ -362,7 +399,40 @@ const selectedTracks = computed(() =>
 );
 const selectedTrack = computed(() => selectedTracks.value.at(-1) ?? null);
 const shownWaypoints = computed(() => props.waypoints.slice(0, MAX_WAYPOINTS));
+// on the side of the map, the sections can be folded to their title row, and a list can take the whole panel (the others
+// are then folded: their counts stay in sight); under the map, a list only shows all its rows
+const side = computed(() => !props.bottom);
+const folded = ref(new Set<string>());
 const expanded = reactive({ tracks: false, waypoints: false });
+const maximized = computed<'tracks' | 'waypoints' | null>(() => {
+  if (!side.value) return null;
+  if (expanded.tracks && props.overlayTracks.length > ROWS) return 'tracks';
+  if (expanded.waypoints && shownWaypoints.value.length > ROWS) return 'waypoints';
+  return null;
+});
+// a section that another one maximized is folded too
+const isFolded = (key: string) =>
+  side.value && (folded.value.has(key) || (maximized.value !== null && maximized.value !== key));
+
+function toggleFold(key: string) {
+  // the title of a section folded by the maximized one brings the panel back to normal
+  if (maximized.value && maximized.value !== key) {
+    expanded.tracks = expanded.waypoints = false;
+    return;
+  }
+  const next = new Set(folded.value);
+  if (!next.delete(key)) next.add(key);
+  folded.value = next;
+}
+
+function toggleExpanded(key: 'tracks' | 'waypoints') {
+  expanded[key] = !expanded[key];
+  if (side.value && expanded[key]) {
+    // one list at a time takes the panel
+    expanded[key === 'tracks' ? 'waypoints' : 'tracks'] = false;
+    folded.value = new Set([...folded.value].filter((other) => other !== key));
+  }
+}
 const shownOverlayTracks = computed(() => (expanded.tracks ? props.overlayTracks : props.overlayTracks.slice(0, ROWS)));
 const listedWaypoints = computed(() =>
   expanded.waypoints ? shownWaypoints.value : shownWaypoints.value.slice(0, ROWS)
@@ -657,21 +727,22 @@ html[data-theme='dark'] .map-tracks-panel {
   padding: 0.25rem 0.5rem 0.75rem;
 }
 
+/* on the side of the map: the figures of the tracks take the height they need, the lists share the rest */
+.is-side .panel-body {
+  display: flex;
+  flex-direction: column;
+}
+
 .panel-section + .panel-section {
   margin-top: 0.75rem;
   padding-top: 0.5rem;
   border-top: 1px solid var(--c2c-grey-lighter);
 }
 
-.panel-section-title {
-  display: flex;
+.panel-more button {
+  display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  margin-bottom: 0.25rem;
-  font-weight: bold;
-}
-
-.panel-more button {
   padding: 0.1rem 0.25rem;
   border: 0;
   background: none;
