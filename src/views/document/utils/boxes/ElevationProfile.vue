@@ -559,6 +559,10 @@ onBeforeUnmount(() => {
 :deep(.elevation-profile-chart) {
   height: 300px; /* default height on page */
 
+  /* a horizontal drag moves the cursor, a vertical one scrolls the page, the panel or the sheet. On the container: the
+     browsers do not read it on the shapes of an SVG, and a drag then scrolls (and cancels the pointer) */
+  touch-action: pan-y;
+
   /* the axes, their ticks (currentColor in d3) and the texts follow the theme: dark text, light on the dark theme */
   .axis {
     color: var(--c2c-grey-darker);
@@ -600,9 +604,6 @@ onBeforeUnmount(() => {
   .overlay {
     fill: none;
     pointer-events: all;
-
-    /* a horizontal drag moves the cursor, a vertical one scrolls the page or the panel */
-    touch-action: pan-y;
   }
 }
 
