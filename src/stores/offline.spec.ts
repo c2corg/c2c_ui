@@ -6,7 +6,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reloadPagesAfterDeploy, useOfflineStore } from './offline';
 
 import { tileUrlsOf } from '@/pwa/offline-assets';
-import { listDocuments, OFFLINE_MODE, saveDocument as saveEntry, setAssets, setRedirectsTo } from '@/pwa/offline-store';
+import {
+  listDocuments,
+  OFFLINE_MODE,
+  saveDocument as saveEntry,
+  setAssets,
+  setDeclined,
+  setRedirectsTo,
+} from '@/pwa/offline-store';
 import { LEGACY_IMAGES_CACHE, LEGACY_TILES_CACHE, SAVED_ASSETS_CACHE } from '@/pwa/saved-assets';
 import { fakeCacheStorage } from '@/pwa/test-utils';
 import { tileCacheKey } from '@/pwa/tile-key';
@@ -273,6 +280,116 @@ describe('offline store', () => {
     const merged = { type: 'waypoint', id: 40, lang: 'fr', title: 'Refuge', folderId: 'f1', owners: [7] };
     const saveMerged = () =>
       saveEntry({ ...merged, data: { document_id: 40, cooked: { lang: 'fr' } }, mode: OFFLINE_MODE });
+
+    const flagged = async (id: number, redirectsTo: number, owners: number[], declined: number[] = []) => {
+      await saveEntry({
+        type: 'waypoint',
+        id,
+        lang: 'fr',
+        title: `#${id}`,
+        folderId: null,
+        owners,
+        data: {},
+        mode: OFFLINE_MODE,
+      });
+      await setRedirectsTo('waypoint', id, redirectsTo);
+      if (declined.length) {
+        await setDeclined('waypoint', id, declined);
+      }
+    };
+
+    it('moves a copy found merged after a pass that had nothing to move', async () => {
+      const offline = useOfflineStore();
+      await offline.ready;
+      await offline.followRedirections();
+
+      await flagged(40, 41, [7]);
+      await offline.refresh();
+      await offline.followRedirections();
+
+      expect(offline.isSaved('waypoint', 40)).toBe(false);
+      expect(offline.isOfflineReady('waypoint', 41)).toBe(true);
+    });
+
+    it('keeps the owners of a chain of merges, each copy read again before it moves', async () => {
+      await flagged(40, 41, [7]);
+      await flagged(41, 42, [8]);
+      await saveEntry({
+        type: 'waypoint',
+        id: 42,
+        lang: 'fr',
+        title: '#42',
+        folderId: null,
+        owners: [9],
+        data: {},
+        mode: OFFLINE_MODE,
+      });
+      const offline = useOfflineStore();
+      await offline.ready;
+      await offline.followRedirections();
+
+      expect(offline.savedDocs.map((entry) => entry.id)).toEqual([42]);
+      expect([...offline.find('waypoint', 42)!.owners!].sort()).toEqual([7, 8, 9]);
+    });
+
+    it('gives the target the users who declined the copy', async () => {
+      await flagged(40, 41, [], [5]);
+      const offline = useOfflineStore();
+      await offline.ready;
+      await offline.followRedirections();
+
+      expect(offline.find('waypoint', 41)).toMatchObject({ declined: [5] });
+    });
+
+    it('keeps the folder of a favourite of the target saved without its content', async () => {
+      await saveMerged();
+      await setRedirectsTo('waypoint', 40, 41);
+      await saveEntry({
+        type: 'waypoint',
+        id: 41,
+        lang: 'fr',
+        title: 'Goûter',
+        folderId: 'f2',
+        owners: [],
+        data: null,
+        mode: 'online',
+      });
+      const offline = useOfflineStore();
+      await offline.ready;
+      await offline.followRedirections();
+
+      expect(offline.find('waypoint', 41)).toMatchObject({ mode: OFFLINE_MODE, folderId: 'f2', owners: [7] });
+    });
+
+    it('leaves the target as it was when the copy is removed during its download', async () => {
+      await saveMerged();
+      await setRedirectsTo('waypoint', 40, 41);
+      const { default: c2c } = await import('@/js/apis/c2c');
+      const waypoints = c2c.waypoint as unknown as { getCooked: () => Promise<unknown> };
+      let answer: (value: unknown) => void = () => {};
+      const spy = vi.spyOn(waypoints, 'getCooked').mockReturnValue(new Promise((resolve) => (answer = resolve)));
+      const offline = useOfflineStore();
+      await offline.ready;
+
+      const moving = offline.followRedirections();
+      await vi.waitFor(() => expect(spy).toHaveBeenCalled());
+      await offline.removeDocument('waypoint', 40);
+      answer({ data: { document_id: 41, cooked: { lang: 'fr', title: 'Refuge du Goûter' } } });
+      await moving;
+
+      expect(offline.savedDocs).toEqual([]);
+      spy.mockRestore();
+    });
+
+    it('fails to save a document merged since, with no copy to move', async () => {
+      const offline = useOfflineStore();
+      await offline.ready;
+
+      await expect(
+        offline.saveDocument({ type: 'waypoint', id: 40, lang: 'fr', title: 'Refuge', mode: OFFLINE_MODE })
+      ).rejects.toThrow('merged into 41');
+      expect(offline.savedDocs).toEqual([]);
+    });
 
     it('moves to the target when downloaded again: same folder and owners, the title of the target', async () => {
       await saveMerged();

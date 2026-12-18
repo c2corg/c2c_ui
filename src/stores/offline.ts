@@ -285,11 +285,13 @@ export const useOfflineStore = defineStore('offline', () => {
       // merged into another document since it was saved: the copy goes there
       const redirectsTo = redirectionOf(data);
       if (redirectsTo !== null) {
-        if (find(type, id)) {
-          await idb.setRedirectsTo(type, id, redirectsTo);
-          await refresh();
-          await follow(find(type, id)!);
+        // nothing saved to move: not saved, the caller tells it failed
+        if (!find(type, id)) {
+          throw new Error(`${type}/${id} merged into ${redirectsTo}, with no saved copy`);
         }
+        await idb.setRedirectsTo(type, id, redirectsTo);
+        await refresh();
+        await follow(find(type, id)!);
         return;
       }
       // the files of the copy it replaces, which the new one may not use
@@ -354,16 +356,22 @@ export const useOfflineStore = defineStore('offline', () => {
     }
     const target = find(type, redirectsTo);
     const owners = [...new Set([...(target?.owners ?? []), ...(entry.owners ?? [])])];
-    if (target && isOfflineEntry(target)) {
+    // the users who kept the favourite of nobody out of their account: not offered the target either
+    const declined = [...new Set([...(target?.declined ?? []), ...(entry.declined ?? [])])];
+    // isOfflineEntry, a type guard, would leave nothing of target in the other branch
+    const offlineTarget = target && isOfflineEntry(target) ? target : undefined;
+    // a favourite of the target without its content
+    const bookmark = offlineTarget ? undefined : target;
+    if (offlineTarget) {
       await idb.setOwners(type, redirectsTo, owners);
     } else {
-      // a network error: the copy stays, moved at the next try
+      // a network error: the copy stays, moved at the next try. A favourite of the target keeps its folder
       await saveDocument({
         type,
         id: redirectsTo,
         lang: entry.lang,
         title: entry.title,
-        folderId: entry.folderId,
+        folderId: bookmark ? bookmark.folderId : entry.folderId,
         mode: OFFLINE_MODE,
         owners,
       });
@@ -372,29 +380,45 @@ export const useOfflineStore = defineStore('offline', () => {
       if (!saved || !isOfflineEntry(saved)) {
         return;
       }
+      // the copy removed during the download: the target goes back to what it was
+      if (!find(type, entry.id)) {
+        if (bookmark) {
+          await idb.setOwners(type, redirectsTo, bookmark.owners ?? []);
+          await makeOnline(type, redirectsTo);
+        } else {
+          await removeDocument(type, redirectsTo);
+        }
+        return;
+      }
       const title = titleOf(saved.data);
       if (title) {
         await idb.setTitle(type, redirectsTo, title);
       }
     }
+    await idb.setDeclined(type, redirectsTo, declined);
     await removeDocument(type, entry.id);
   }
 
-  // the copies the service worker, or a page, found merged: moved to the document they were merged into
-  // one pass at a time: two would download the same target
+  // the copies the service worker, or a page, found merged: moved to the document they were merged into.
+  // One pass at a time: two would download the same target. Each copy read again before it moves: an earlier move of
+  // the pass may have changed it (a chain of merges, 40 into 41 into 42)
   let following: Promise<void> | null = null;
-  function followRedirections() {
-    following ??= (async () => {
-      try {
-        for (const entry of savedDocs.value.filter((item) => item.redirectsTo !== undefined)) {
-          if (!isDownloading(entry.type, entry.id)) {
-            await follow(entry).catch(() => {});
-          }
-        }
-      } finally {
-        following = null;
+  async function followAll() {
+    const ids = savedDocs.value
+      .filter((item) => item.redirectsTo !== undefined)
+      .map((item) => [item.type, item.id] as const);
+    for (const [type, id] of ids) {
+      const entry = find(type, id);
+      if (entry && !isDownloading(type, id)) {
+        await follow(entry).catch(() => {});
       }
-    })();
+    }
+  }
+  function followRedirections() {
+    // cleared once assigned: a pass with nothing to move ends before the assignment
+    following ??= followAll().finally(() => {
+      following = null;
+    });
     return following;
   }
 
@@ -407,6 +431,12 @@ export const useOfflineStore = defineStore('offline', () => {
     await idb.setRedirectsTo(type, id, redirectsTo);
     await refresh();
     await follow(find(type, id)!).catch(() => {});
+  }
+
+  async function makeOnline(type: string, id: number) {
+    const keys = find(type, id)?.assets?.keys;
+    await idb.makeOnline(type, id);
+    await release(keys);
   }
 
   async function removeDocument(type: string, id: number) {
@@ -494,11 +524,7 @@ export const useOfflineStore = defineStore('offline', () => {
     // a saved document taken offline, or its copy downloaded again: in the same folder
     downloadForOffline: (entry: SavedEntry) => saveDocument({ ...entry, mode: OFFLINE_MODE }),
     // both free the space of its files
-    async makeOnline(type: string, id: number) {
-      const keys = find(type, id)?.assets?.keys;
-      await idb.makeOnline(type, id);
-      await release(keys);
-    },
+    makeOnline,
     removeDocument,
     followRedirections: () => followRedirections(),
     redirected,
