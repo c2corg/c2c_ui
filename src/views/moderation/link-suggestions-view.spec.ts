@@ -35,8 +35,8 @@ const galise = { document_id: 7, document_type: 'w', title: 'Pointe de la Galise
 const carro = { document_id: 8, document_type: 'w', title: 'Refuge du Carro', title_prefix: null };
 
 const TEXT =
-  'Intro.\nUne longue approche par la forêt et les alpages, puis le vallon. Monter à la Galise par le col, ' +
-  'puis la Galise encore, et redescendre par le même itinéraire sans aucune difficulté.\nFin.';
+  'Intro.\n\nUne longue approche par la forêt et les alpages, puis le vallon. Monter à la Galise par le col, ' +
+  'puis la Galise encore, et redescendre par le même itinéraire sans aucune difficulté.\n\nFin.';
 const AT = TEXT.indexOf('Galise');
 const AGAIN = TEXT.lastIndexOf('Galise');
 

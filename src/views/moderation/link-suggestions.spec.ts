@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { excerptParts, mainArea, paragraphParts, pickWord, tokenize, wikiLink } from './link-suggestions';
+import {
+  excerptParts,
+  mainArea,
+  PARAGRAPH_CHARS,
+  paragraphParts,
+  pickWord,
+  tokenize,
+  wikiLink,
+} from './link-suggestions';
 
 describe('excerptParts', () => {
   it('finds the words at the start of a text', () => {
@@ -28,14 +36,41 @@ describe('excerptParts', () => {
 });
 
 describe('paragraphParts', () => {
-  it('keeps the paragraph of the words', () => {
-    const text = 'Intro.\nMonter à la Galise par le col.\nFin.';
+  it('keeps the paragraph of the words, up to the blank lines', () => {
+    const text = 'Intro.\n\nMonter à la Galise\npar le col.\n\nFin.';
     const start = text.indexOf('Galise');
     expect(paragraphParts(text, start, start + 6)).toEqual({
       before: 'Monter à la ',
       words: 'Galise',
-      after: ' par le col.',
+      after: '\npar le col.',
     });
+  });
+
+  it('keeps the lines of a list, not the line of the words alone', () => {
+    const text =
+      "## Vercors\n19. La Goulandière, pas du Ranc\n20. Rochers d'Herbouilly : pas de l'Âne\n21. Vierge du Vercors";
+    const start = text.indexOf('Rochers');
+    const parts = paragraphParts(text, start, start + 20);
+    expect(parts.before).toBe('19. La Goulandière, pas du Ranc\n20. ');
+    expect(parts.after).toBe(" : pas de l'Âne\n21. Vierge du Vercors");
+  });
+
+  it('keeps a heading alone', () => {
+    const text = 'Avant.\n## Accès par la Galise\nAprès.';
+    const start = text.indexOf('Galise');
+    expect(paragraphParts(text, start, start + 6)).toEqual({ before: '## Accès par la ', words: 'Galise', after: '' });
+  });
+
+  it('cuts a long paragraph between words', () => {
+    const words = Array.from({ length: 400 }, (_, i) => `mot${i}`).join(' ');
+    const text = `${words} Galise ${words}`;
+    const start = text.indexOf('Galise');
+    const parts = paragraphParts(text, start, start + 6);
+    expect(parts.before.startsWith('…mot')).toBe(true);
+    expect(parts.before.length).toBeLessThanOrEqual(PARAGRAPH_CHARS + 1);
+    expect(parts.after.endsWith('…')).toBe(true);
+    expect(parts.after.length).toBeLessThanOrEqual(PARAGRAPH_CHARS + 1);
+    expect(parts.after).toMatch(/\d…$/);
   });
 });
 

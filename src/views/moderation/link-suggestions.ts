@@ -26,17 +26,60 @@ export function excerptParts(suggestion: Pick<LinkSuggestion, 'excerpt' | 'start
   return { before: excerpt.slice(0, at), words: excerpt.slice(at, to), after: excerpt.slice(to) };
 }
 
-/** The bounds of the paragraph (the lines) of a part of a text */
+/** The characters of a paragraph kept at most on each side of the words ("more context" of a long paragraph) */
+export const PARAGRAPH_CHARS = 600;
+
+/** A line which ends a paragraph of Markdown: a blank line or a heading */
+const isBreak = (line: string) => !line.trim() || /^#{1,6}\s/.test(line);
+
+/**
+ * The bounds of the paragraph of a part of a text: its lines up to a blank line or a heading (in Markdown, a single
+ * line break does not end a paragraph), a heading alone, and PARAGRAPH_CHARS at most on each side, cut between words
+ */
 export function paragraphBounds(text: string, start: number, end: number): [number, number] {
-  const first = text.lastIndexOf('\n', start - 1) + 1;
-  const last = text.indexOf('\n', end);
-  return [first, last < 0 ? text.length : last];
+  let first = text.lastIndexOf('\n', start - 1) + 1;
+  let last = text.indexOf('\n', end);
+  if (last < 0) {
+    last = text.length;
+  }
+  if (!isBreak(text.slice(first, last))) {
+    while (first > 0) {
+      const previous = text.lastIndexOf('\n', first - 2) + 1;
+      if (isBreak(text.slice(previous, first - 1))) {
+        break;
+      }
+      first = previous;
+    }
+    while (last < text.length) {
+      const next = text.indexOf('\n', last + 1);
+      const nextEnd = next < 0 ? text.length : next;
+      if (isBreak(text.slice(last + 1, nextEnd))) {
+        break;
+      }
+      last = nextEnd;
+    }
+  }
+  if (start - first > PARAGRAPH_CHARS) {
+    const space = text.indexOf(' ', start - PARAGRAPH_CHARS);
+    first = space < 0 || space >= start ? start - PARAGRAPH_CHARS : space + 1;
+  }
+  if (last - end > PARAGRAPH_CHARS) {
+    const space = text.lastIndexOf(' ', end + PARAGRAPH_CHARS);
+    last = space <= end ? end + PARAGRAPH_CHARS : space;
+  }
+  return [first, last];
 }
 
-/** The whole paragraph of the words, cut around them (the "more context" of the list) */
+/** The whole paragraph of the words, cut around them (the "more context" of the list), "…" where it is shortened */
 export function paragraphParts(text: string, start: number, end: number): TextParts {
   const [first, last] = paragraphBounds(text, start, end);
-  return { before: text.slice(first, start), words: text.slice(start, end), after: text.slice(end, last) };
+  const cutBefore = first > 0 && text[first - 1] !== '\n';
+  const cutAfter = last < text.length && text[last] !== '\n';
+  return {
+    before: (cutBefore ? '…' : '') + text.slice(first, start),
+    words: text.slice(start, end),
+    after: text.slice(end, last) + (cutAfter ? '…' : ''),
+  };
 }
 
 /** The words of a text a moderator can pick, and what is between them */
