@@ -222,13 +222,33 @@ function onImageError(event: Event) {
   img.src = miSrc;
 }
 
+// the same function is added and removed, so that no listener stays after the viewer is closed
+function onWheel(event: WheelEvent) {
+  // macOS trackpad pinches (and ctrl + wheel) arrive as control-wheel events: Swiper only zooms on pointer gestures, so
+  // zoom the image here, and keep the browser from zooming the page behind the viewer
+  if (event.ctrlKey) {
+    event.preventDefault();
+    const zoom = swiper.value?.swiper?.zoom;
+    if (zoom) {
+      const scale = Math.min(Math.max(zoom.scale * Math.exp(-event.deltaY * 0.01), 1), 3);
+      if (scale > 1) {
+        zoom.in(scale);
+      } else {
+        zoom.out();
+      }
+    }
+    return;
+  }
+  close();
+}
+
 function close() {
   if (isFullscreen.value) {
     exitFullscreen();
   }
   visible.value = false;
   // clean handlers
-  window.removeEventListener('wheel', close);
+  window.removeEventListener('wheel', onWheel);
   if (zt) {
     // the swiper element, still there until the viewer is hidden (was $refs.container, which did not exist)
     if (swiper.value) {
@@ -293,7 +313,7 @@ function show(image: ViewerImage) {
     // Swiper Element events are prefixed with "swiper" since Swiper 10 (eventsPrefix)
     element.addEventListener('swiperinit', () => {
       // close on mouse wheel
-      window.addEventListener('wheel', close);
+      window.addEventListener('wheel', onWheel, { passive: false });
       // close on vertical swipe
       zt = new ZingTouch.Region(element);
       zt.bind(element, 'swipe', (event) => {
@@ -459,6 +479,7 @@ document.addEventListener('fullscreenchange', onFullscreenChange);
 document.addEventListener('webkitfullscreenchange', onFullscreenChange);
 
 onBeforeUnmount(() => {
+  window.removeEventListener('wheel', onWheel);
   registerImageViewer(null);
   document.removeEventListener('fullscreenchange', onFullscreenChange);
   document.removeEventListener('webkitfullscreenchange', onFullscreenChange);
