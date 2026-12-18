@@ -22,6 +22,7 @@ import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
 
 import c2c from '@/js/apis/c2c';
+import type DocumentService from '@/js/apis/c2c/DocumentService';
 import type { ApiFavourite, ApiFavouriteFolder } from '@/js/apis/c2c/FavouritesService';
 import constants from '@/js/constants';
 import {
@@ -35,7 +36,7 @@ import {
   type FavouritesList,
   type PendingChange,
 } from '@/pwa/favourites-cache';
-import { isOfflineEntry, OFFLINE_MODE, type SavedEntry } from '@/pwa/offline-store';
+import { isOfflineEntry, OFFLINE_MODE, redirectionOf, type SavedEntry } from '@/pwa/offline-store';
 import { useLanguageStore } from '@/stores/language';
 import { useOfflineStore } from '@/stores/offline';
 import { useUserStore } from '@/stores/user';
@@ -266,13 +267,30 @@ export const useFavouritesStore = defineStore('favourites', () => {
     }
   }
 
-  // the copies of the user are their favourites (see the top)
+  // the copies of the user are their favourites (see the top). The API refuses a document merged into another one: its
+  // favourite moved to that one with the merge, the copy follows it
   async function pushOwnCopies() {
     for (const entry of shownEntries.value.filter((item) => !isOnAccount(item.type, item.id))) {
-      await change(
-        { op: 'add', type: entry.type, id: entry.id, folderId: null },
-        { type: entry.type, id: entry.id, title: entry.title, lang: entry.lang }
-      );
+      try {
+        await change(
+          { op: 'add', type: entry.type, id: entry.id, folderId: null },
+          { type: entry.type, id: entry.id, title: entry.title, lang: entry.lang }
+        );
+      } catch (error) {
+        if (isNetworkError(error)) {
+          throw error;
+        }
+        // a document deleted, or no network now: the copy stays as it is
+        await followIfMerged(entry).catch(() => {});
+      }
+    }
+  }
+
+  async function followIfMerged(entry: SavedEntry) {
+    const { data } = await (c2c[entry.type] as DocumentService).getCooked(entry.id, entry.lang);
+    const redirectsTo = redirectionOf(data);
+    if (redirectsTo !== null) {
+      await offline.redirected(entry.type, entry.id, redirectsTo);
     }
   }
 
@@ -323,6 +341,8 @@ export const useFavouritesStore = defineStore('favourites', () => {
       try {
         if (await flush()) {
           await load();
+          // the copies found merged meanwhile (by the service worker): moved before they are sent
+          await offline.followRedirections();
           await pushOwnCopies();
         }
       } finally {

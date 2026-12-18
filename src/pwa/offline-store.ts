@@ -35,6 +35,9 @@ export interface SavedEntry {
   // the users who chose to keep this favourite of nobody out of their account: it is not offered to them again
   declined?: number[];
   savedAt: number;
+  // the document was merged into this one (the API answers a redirection to it): the copy moves there
+  // (src/stores/offline.ts followRedirections), and is never overwritten by the redirection meanwhile
+  redirectsTo?: number;
   // the last copy of the document received (offline only), what its age is counted from
   downloadedAt: number | null;
   // the images and tiles of an offline document: done when all were tried, failed is how many could not be downloaded
@@ -84,6 +87,16 @@ export function withoutPersonal(type: string, data: any): any {
   }
   return Object.fromEntries(Object.entries(data).filter(([name]) => !XREPORT_PERSONAL_FIELDS.includes(name)));
 }
+
+// The answer of the API for a merged document: the id of the one it was merged into, and nothing else
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const redirectionOf = (data: any): number | null =>
+  typeof data?.redirects_to === 'number' ? data.redirects_to : null;
+
+// The title of a cooked document, as the favourites show it (title_prefix of a route: its main summit)
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const titleOf = (data: any): string =>
+  [data?.cooked?.title_prefix, data?.cooked?.title].filter(Boolean).join(' : ');
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const hasPersonal = (data: any) => !!data && XREPORT_PERSONAL_FIELDS.some((name) => name in data);
@@ -148,6 +161,11 @@ export const setOwners = (type: string, id: number, owners: number[]) => update(
 
 export const setDeclined = (type: string, id: number, declined: number[]) =>
   update(docKey(type, id), () => ({ declined }));
+
+export const setRedirectsTo = (type: string, id: number, redirectsTo: number) =>
+  update(docKey(type, id), () => ({ redirectsTo }));
+
+export const setTitle = (type: string, id: number, title: string) => update(docKey(type, id), () => ({ title }));
 
 export const setFolder = (type: string, id: number, folderId: string | null) =>
   update(docKey(type, id), () => ({ folderId }));

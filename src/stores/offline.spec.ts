@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reloadPagesAfterDeploy, useOfflineStore } from './offline';
 
 import { tileUrlsOf } from '@/pwa/offline-assets';
-import { listDocuments, OFFLINE_MODE, saveDocument as saveEntry, setAssets } from '@/pwa/offline-store';
+import { listDocuments, OFFLINE_MODE, saveDocument as saveEntry, setAssets, setRedirectsTo } from '@/pwa/offline-store';
 import { LEGACY_IMAGES_CACHE, LEGACY_TILES_CACHE, SAVED_ASSETS_CACHE } from '@/pwa/saved-assets';
 import { fakeCacheStorage } from '@/pwa/test-utils';
 import { tileCacheKey } from '@/pwa/tile-key';
@@ -24,7 +24,13 @@ const getCooked = vi.hoisted(() => async () => ({
     },
   },
 }));
-const getWaypoint = vi.hoisted(() => async (id: number) => ({ data: { document_id: id, cooked: { lang: 'fr' } } }));
+// waypoint 40 was merged into 41: the API answers a redirection
+const getWaypoint = vi.hoisted(
+  () => async (id: number) =>
+    id === 40
+      ? { data: { redirects_to: 41, available_langs: ['fr'] } }
+      : { data: { document_id: id, cooked: { lang: 'fr', title: id === 41 ? 'Refuge du Goûter' : '' } } }
+);
 vi.mock('@/js/apis/c2c', () => ({
   default: { getApiLang: (lang: string) => lang, route: { getCooked }, waypoint: { getCooked: getWaypoint } },
 }));
@@ -261,6 +267,76 @@ describe('offline store', () => {
     // now under the key of our cache
     expect(storage.keysOf(SAVED_ASSETS_CACHE)).toEqual([tileCacheKey(tile)]);
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  describe('a copy of a document merged into another one', () => {
+    const merged = { type: 'waypoint', id: 40, lang: 'fr', title: 'Refuge', folderId: 'f1', owners: [7] };
+    const saveMerged = () =>
+      saveEntry({ ...merged, data: { document_id: 40, cooked: { lang: 'fr' } }, mode: OFFLINE_MODE });
+
+    it('moves to the target when downloaded again: same folder and owners, the title of the target', async () => {
+      await saveMerged();
+      const offline = useOfflineStore();
+      await offline.ready;
+
+      await offline.downloadForOffline(offline.find('waypoint', 40)!);
+
+      expect(offline.isSaved('waypoint', 40)).toBe(false);
+      expect(offline.find('waypoint', 41)).toMatchObject({
+        mode: OFFLINE_MODE,
+        folderId: 'f1',
+        owners: [7],
+        title: 'Refuge du Goûter',
+        data: { document_id: 41 },
+      });
+    });
+
+    it('moves to the target when a page finds it merged', async () => {
+      await saveMerged();
+      const offline = useOfflineStore();
+      await offline.ready;
+
+      await offline.redirected('waypoint', 40, 41);
+
+      expect(offline.isSaved('waypoint', 40)).toBe(false);
+      expect(offline.isOfflineReady('waypoint', 41)).toBe(true);
+    });
+
+    it('moves at the start when the service worker found it merged; a copy of the target keeps its folder', async () => {
+      await saveMerged();
+      await setRedirectsTo('waypoint', 40, 41);
+      await saveEntry({
+        type: 'waypoint',
+        id: 41,
+        lang: 'fr',
+        title: 'Goûter',
+        folderId: 'f2',
+        owners: [8],
+        data: {},
+        mode: OFFLINE_MODE,
+      });
+      const offline = useOfflineStore();
+      await offline.ready;
+
+      await vi.waitFor(() => expect(offline.isSaved('waypoint', 40)).toBe(false));
+      expect(offline.find('waypoint', 41)).toMatchObject({ folderId: 'f2', owners: [8, 7], title: 'Goûter' });
+    });
+
+    it('stays until the target can be downloaded', async () => {
+      await saveMerged();
+      await setRedirectsTo('waypoint', 40, 41);
+      const { default: c2c } = await import('@/js/apis/c2c');
+      const waypoints = c2c.waypoint as unknown as { getCooked: () => Promise<unknown> };
+      const spy = vi.spyOn(waypoints, 'getCooked').mockRejectedValue(new TypeError('Failed to fetch'));
+      const offline = useOfflineStore();
+      await offline.ready;
+
+      await offline.followRedirections();
+
+      expect(offline.find('waypoint', 40)).toMatchObject({ redirectsTo: 41 });
+      expect(offline.isSaved('waypoint', 41)).toBe(false);
+      spy.mockRestore();
+    });
   });
 
   it('keeps a favourite without its content, with no network, in its folder', async () => {

@@ -36,15 +36,19 @@ const api = vi.hoisted(() => ({
   renameFolder: vi.fn(),
   deleteFolder: vi.fn(),
 }));
+// waypoint 33 was merged into 40
 const getCooked = vi.hoisted(() => async (id: number) => ({
-  data: {
-    document_id: id,
-    cooked: { lang: 'fr' },
-    associations: {
-      waypoints: [{ document_id: 30, locales: [{ title: 'Refuge' }] }],
-      waypoint_children: [{ document_id: 31, locales: [{ title: 'Sommet' }] }],
-    },
-  },
+  data:
+    id === 33
+      ? { redirects_to: 40 }
+      : {
+          document_id: id,
+          cooked: { lang: 'fr' },
+          associations: {
+            waypoints: [{ document_id: 30, locales: [{ title: 'Refuge' }] }],
+            waypoint_children: [{ document_id: 31, locales: [{ title: 'Sommet' }] }],
+          },
+        },
 }));
 vi.mock('@/js/apis/c2c', () => ({
   default: {
@@ -289,6 +293,29 @@ describe('favourites store', () => {
       await favourites.remove('outing', 50);
       expect(offline.find('outing', 50)).toBeUndefined();
       expect(favourites.isFavourite('outing', 50)).toBe(false);
+    });
+
+    it('moves an offline copy of a document merged since to the target, which the API moved the favourite to', async () => {
+      await saveEntry({
+        type: 'waypoint',
+        id: 33,
+        lang: 'fr',
+        title: 'Refuge (doublon)',
+        folderId: null,
+        mode: OFFLINE_MODE,
+        owners: [7],
+        data: { document_id: 33, cooked: { lang: 'fr' } },
+      });
+      // the API refuses a merged document
+      api.add.mockImplementation(() => Promise.reject({ response: { status: 400 } }));
+
+      const favourites = await startStore();
+      const offline = useOfflineStore();
+      await vi.waitFor(() => expect(offline.find('waypoint', 33)).toBeUndefined());
+
+      expect(api.add).toHaveBeenCalledTimes(1);
+      expect(offline.find('waypoint', 40)).toMatchObject({ mode: OFFLINE_MODE, owners: [7] });
+      expect(favourites.favourites.map((item) => `${item.type}/${item.id}`)).toEqual(['waypoint/40', 'route/12']);
     });
 
     it('saves the pack of the day in a new folder of the account', async () => {

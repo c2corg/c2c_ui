@@ -76,6 +76,16 @@ describe('offline store', () => {
     expect(await store.removePersonalData()).toBe(false);
   });
 
+  it('tells a merged document from its answer, and the title of a cooked one', () => {
+    expect(store.redirectionOf({ redirects_to: 41, available_langs: ['fr'] })).toBe(41);
+    expect(store.redirectionOf({ document_id: 40, cooked: { title: 'Refuge' } })).toBeNull();
+    expect(store.redirectionOf(null)).toBeNull();
+    expect(store.titleOf({ cooked: { title_prefix: 'Aiguille du Midi', title: 'Arête des Cosmiques' } })).toBe(
+      'Aiguille du Midi : Arête des Cosmiques'
+    );
+    expect(store.titleOf({ cooked: { title: 'Refuge' } })).toBe('Refuge');
+  });
+
   it('keeps the documents of a deleted folder, without folder', async () => {
     await store.saveFolder({ id: 'f1', name: 'Mont Blanc', section: 'online' });
     await store.saveDocument({ ...route('online'), folderId: 'f1' });

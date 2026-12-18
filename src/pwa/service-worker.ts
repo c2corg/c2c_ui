@@ -10,7 +10,7 @@ import { NavigationRoute, registerRoute } from 'workbox-routing';
 import { CacheFirst } from 'workbox-strategies';
 
 import { networkFirst } from '@/pwa/network-first';
-import { docKey, isOfflineEntry, type SavedEntry, withoutPersonal } from '@/pwa/offline-store';
+import { docKey, isOfflineEntry, redirectionOf, type SavedEntry, withoutPersonal } from '@/pwa/offline-store';
 import { RUNS_BUILD_MESSAGE } from '@/pwa/runs-build';
 import { keptAsset } from '@/pwa/saved-assets';
 import { keepShell, SHELL_CACHE, shellKey } from '@/pwa/shell';
@@ -94,9 +94,17 @@ registerRoute(
       },
       async (response) => {
         const entry = await saved();
-        if (isOfflineEntry(entry) && url.searchParams.get('cook') === entry.lang) {
+        if (!isOfflineEntry(entry)) {
+          return;
+        }
+        const answer = await response.json();
+        // merged into another document: the copy stays as it was, the app moves it there (src/stores/offline.ts)
+        const redirectsTo = redirectionOf(answer);
+        if (redirectsTo !== null) {
+          await set(key, { ...entry, redirectsTo } satisfies SavedEntry);
+        } else if (url.searchParams.get('cook') === entry.lang) {
           // the API answers the personal fields to the author and the moderators: never kept offline
-          const data = withoutPersonal(type, await response.json());
+          const data = withoutPersonal(type, answer);
           await set(key, { ...entry, data, downloadedAt: Date.now() } satisfies SavedEntry);
         }
       }
