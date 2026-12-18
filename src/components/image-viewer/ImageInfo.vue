@@ -56,7 +56,7 @@
         <ul>
           <li v-for="associated of associatedDocuments" :key="associated.document_id">
             <document-link :document="associated" class="associated-link has-text-light">
-              <icon-document :document-type="associated.documentType" fixed-width />
+              <icon-document :document-type="associated.documentType" fixed-width class="associated-icon" />
               <document-title :document="associated" uppercase-first-letter />
             </document-link>
           </li>
@@ -146,7 +146,12 @@ defineExpose({ show, hide, toggle, visible });
 /* a long title wraps beside its icon, not under it */
 .associated-link {
   display: flex;
-  gap: 0.25em;
+  gap: 0.5em;
   align-items: baseline;
+}
+
+/* the icon keeps its width beside a long title */
+.associated-icon {
+  flex-shrink: 0;
 }
 </style>

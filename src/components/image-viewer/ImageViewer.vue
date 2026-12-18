@@ -697,7 +697,8 @@ onBeforeUnmount(() => {
 }
 
 .image-viewer-info {
-  width: 20rem;
+  /* wider on large screens, for long document titles */
+  width: clamp(20rem, 25vw, 30rem);
   z-index: 1000;
   position: fixed;
   top: 3rem;
