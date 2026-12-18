@@ -207,6 +207,9 @@ function duration(seconds: number | null) {
 
 // the choices saved while the names were read again: that reading may be older, they win over it
 let rereading = 0;
+// the readings started, and the last one shown: an older one answering later is not shown
+let readings = 0;
+let readingShown = 0;
 const savedMeanwhile = new Map<string, LinkSuggestionNameAction | null>();
 
 /** Sets what the API kept on the row of a name as shown now (the names may have been read again since) */
@@ -240,6 +243,7 @@ function setName(name: Name, value: string) {
       }
       // no answer: it may have been saved; the names as they are now, before another choice
       rereading++;
+      const reading = ++readings;
       const read = () => {
         busy.delete(key);
         rereading--;
@@ -249,6 +253,13 @@ function setName(name: Name, value: string) {
       };
       c2c.moderator.getLinkSuggestionStats().then(
         (response) => {
+          if (reading < readingShown) {
+            // a later reading, already shown, tells this choice too
+            unconfirmed.delete(key);
+            read();
+            return;
+          }
+          readingShown = reading;
           stats.value = response.data;
           for (const [other, saved] of savedMeanwhile) {
             setOverride(other, saved);

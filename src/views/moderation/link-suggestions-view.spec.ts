@@ -1027,6 +1027,48 @@ describe('LinkSuggestionQuality', () => {
     expect((selects()[0]!.element as HTMLSelectElement).value).toBe('block');
   });
 
+  it('does not show the names read before others already shown', async () => {
+    const names = [
+      { key: 'bertol', decisions: 12, dismissed: 11, level: 'block', override: null },
+      { key: 'plan', decisions: 6, dismissed: 4, level: 'check', override: null },
+    ];
+    const read = (bertol: string | null, plan: string | null) => ({
+      data: {
+        ...STATS,
+        names: [
+          { ...names[0], override: bertol },
+          { ...names[1], override: plan },
+        ],
+      },
+    });
+    api.getLinkSuggestionStats.mockReturnValue(answer({ ...STATS, names: names.map((name) => ({ ...name })) }));
+    const saveName = vi.fn().mockRejectedValue(new Error('Network Error'));
+    const wrapper = mount(LinkSuggestionQuality, { props: { saveName }, global: global() });
+    await flushPromises();
+    const selects = () => wrapper.findAll('.names select');
+    const reading = () => {
+      let resolve: (value: unknown) => void = () => {};
+      api.getLinkSuggestionStats.mockReturnValue(new ApiData(new Promise((done) => (resolve = done)) as never));
+      return resolve;
+    };
+
+    const first = reading();
+    await selects()[0]!.setValue('block');
+    await flushPromises();
+    const second = reading();
+    await selects()[1]!.setValue('allow');
+    await flushPromises();
+
+    // the later reading answers first, then the earlier one, made before plan was saved
+    second(read('block', 'allow'));
+    await flushPromises();
+    first(read('block', null));
+    await flushPromises();
+    expect((selects()[0]!.element as HTMLSelectElement).value).toBe('block');
+    expect((selects()[1]!.element as HTMLSelectElement).value).toBe('allow');
+    expect(wrapper.find('.names').text()).not.toContain('May have been saved');
+  });
+
   it('keeps a choice saved while the names are read again', async () => {
     const names = [
       { key: 'bertol', decisions: 12, dismissed: 11, level: 'block', override: null },
