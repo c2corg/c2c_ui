@@ -9,8 +9,10 @@
       <span v-if="area" class="tag is-light ml-1">{{ area }}</span>
     </p>
 
-    <div v-if="conflict" class="notification is-warning is-light py-2">
-      <span v-translate>The text changed since the list was loaded.</span>
+    <!-- after a conflict, or a change without an answer (it may have been made): its suggestions as they are now -->
+    <div v-if="conflict || unconfirmed" class="notification is-warning is-light py-2">
+      <span v-if="conflict" v-translate>The text changed since the list was loaded.</span>
+      <span v-else v-translate>No answer from the server: the change may have been made.</span>
       <button class="button is-small ml-2" :disabled="busy" @click="reload" v-translate>Load it again</button>
     </div>
     <div v-else-if="failed" class="notification is-danger is-light py-2" v-translate>The change failed.</div>
@@ -75,7 +77,7 @@
           </p>
           <button
             class="button is-small"
-            :disabled="busy || suggestion.stale || !hasText(field)"
+            :disabled="locked || suggestion.stale || !hasText(field)"
             @click="apply([{ id: suggestion.id, field, start, end }])"
             v-translate
           >
@@ -83,7 +85,7 @@
           </button>
           <button
             class="button is-small"
-            :disabled="busy || suggestion.stale || !hasText(field)"
+            :disabled="locked || suggestion.stale || !hasText(field)"
             :title="$gettext('Other words or another document, linked here')"
             @click="correct(suggestion, [field, start, end])"
             v-translate
@@ -98,13 +100,17 @@
       </p>
 
       <div class="buttons are-small mt-2">
-        <button class="button is-primary" :disabled="busy || suggestion.stale" @click="apply([{ id: suggestion.id }])">
+        <button
+          class="button is-primary"
+          :disabled="locked || suggestion.stale"
+          @click="apply([{ id: suggestion.id }])"
+        >
           {{ applyLabel(suggestion) }}
         </button>
         <button
           v-if="suggestion.action === 'add'"
           class="button"
-          :disabled="busy || suggestion.stale"
+          :disabled="locked || suggestion.stale"
           @click="correct(suggestion)"
           v-translate
         >
@@ -120,7 +126,7 @@
           <div class="dropdown-trigger">
             <button
               class="button is-small"
-              :disabled="busy"
+              :disabled="locked"
               aria-haspopup="true"
               :aria-expanded="dismissing === suggestion.id"
               @click="dismissing = dismissing === suggestion.id ? null : suggestion.id"
@@ -172,7 +178,7 @@
 
     <div v-if="suggestions.length" class="buttons are-small mt-3">
       <!-- the suggestions left "to check" (or stale) are applied one by one -->
-      <button v-if="highOnes.length" class="button is-primary" :disabled="busy" @click="applyAll">
+      <button v-if="highOnes.length" class="button is-primary" :disabled="locked" @click="applyAll">
         {{
           $ngettext('Apply the high suggestion', 'Apply the %{n} high suggestions', highOnes.length, {
             n: highOnes.length,
@@ -257,6 +263,9 @@ function started(): (changed: boolean) => void {
 }
 const conflict = ref(false);
 const failed = ref(false);
+// a change without an answer: the suggestions shown may be gone, no other decision before they are loaded again
+const unconfirmed = ref(false);
+const locked = computed(() => busy.value || unconfirmed.value);
 const correcting = ref<LinkSuggestion | null>(null);
 // the mention Correct starts at, when another one than the suggested place
 const correctingAt = ref<[string, number, number] | null>(null);
@@ -466,9 +475,11 @@ function apply(items: LinkSuggestionApplyItem[], targets: Record<number, Suggest
     },
     (error) => {
       busy.value = false;
-      finish(mayHaveSaved(error));
+      const maybe = mayHaveSaved(error);
+      finish(maybe);
       conflict.value = isConflict(error);
-      failed.value = !conflict.value;
+      unconfirmed.value = maybe;
+      failed.value = !conflict.value && !maybe;
     }
   );
 }
@@ -483,7 +494,7 @@ function correct(suggestion: LinkSuggestion, at: [string, number, number] | null
     const current = suggestions.value.find((s) => s.id === suggestion.id);
     // not while an apply is pending: its answer replaces the texts of the dialog
     // not when a correction is open already: a button behind it reached with the keyboard
-    if (loaded && current && !current.stale && !busy.value && !correcting.value) {
+    if (loaded && current && !current.stale && !locked.value && !correcting.value) {
       // a mention moved by an apply meanwhile: the dialog starts at the suggested place
       correctingAt.value =
         at && current.mentions.some(([field, start, end]) => field === at[0] && start === at[1] && end === at[2])
@@ -514,8 +525,10 @@ function dismiss(suggestion: LinkSuggestion, reason?: LinkSuggestionDismissReaso
     },
     (error) => {
       busy.value = false;
-      finish(mayHaveSaved(error));
-      failed.value = true;
+      const maybe = mayHaveSaved(error);
+      finish(maybe);
+      unconfirmed.value = maybe;
+      failed.value = !maybe;
     }
   );
 }
@@ -544,7 +557,7 @@ function reload() {
       }
       // the texts of this version are in fields
       textsLoad = Promise.resolve(true);
-      conflict.value = failed.value = false;
+      conflict.value = failed.value = unconfirmed.value = false;
       busy.value = false;
       finish(true);
       emit('changed');

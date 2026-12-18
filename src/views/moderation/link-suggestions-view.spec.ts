@@ -535,21 +535,40 @@ describe('LinkSuggestionBox', () => {
     expect(wrapper.emitted('changed')).toHaveLength(1);
   });
 
-  it('tells the list an apply left unanswered may have been saved', async () => {
+  it('tells an apply left unanswered may have been saved, and asks to load the text again', async () => {
     api.applyLinkSuggestions.mockReturnValue(new ApiData(Promise.reject(new Error('Network Error'))));
     const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });
     await wrapper.find('.suggestion-line .button.is-primary').trigger('click');
     await flushPromises();
 
-    // refused by the API: nothing saved
+    await expect(wrapper.emitted('asked')![0]![0]).resolves.toBe(true);
+    expect(wrapper.text()).toContain('No answer from the server: the change may have been made.');
+    expect(wrapper.text()).not.toContain('The change failed.');
+    // no other decision on suggestions that may be gone
+    expect(wrapper.find('.suggestion-line .button.is-primary').attributes('disabled')).toBeDefined();
+
+    api.getDocumentLinkSuggestions.mockReturnValue(
+      answer({
+        document: galise,
+        locales: [{ lang: 'fr', version: 5, fields: { description: TEXT }, suggestions: [suggestion(14)] }],
+      })
+    );
+    await wrapper.find('.notification button').trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('No answer from the server');
+    expect(wrapper.find('.suggestion-line .button.is-primary').attributes('disabled')).toBeUndefined();
+  });
+
+  it('tells an apply refused by the API failed, nothing saved', async () => {
     api.applyLinkSuggestions.mockReturnValue(failure(500));
+    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });
     await wrapper.find('.suggestion-line .button.is-primary').trigger('click');
     await flushPromises();
 
-    const asked = wrapper.emitted('asked')!;
-    expect(asked).toHaveLength(2);
-    await expect(asked[0]![0]).resolves.toBe(true);
-    await expect(asked[1]![0]).resolves.toBe(false);
+    await expect(wrapper.emitted('asked')![0]![0]).resolves.toBe(false);
+    expect(wrapper.text()).toContain('The change failed.');
+    // tried again at will
+    expect(wrapper.find('.suggestion-line .button.is-primary').attributes('disabled')).toBeUndefined();
   });
 
   it('loads the text again once, while it is asked', async () => {
@@ -776,6 +795,19 @@ describe('LinkSuggestionBox', () => {
     expect(api.dismissLinkSuggestion).toHaveBeenCalledWith(11, 'wrong_target');
     expect(wrapper.find('.is-done').text()).toContain('Dismissed');
     expect(wrapper.find('.dropdown').exists()).toBe(false);
+  });
+
+  it('tells a dismissal left unanswered may have been saved', async () => {
+    api.dismissLinkSuggestion.mockReturnValue(failure(504));
+    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });
+    const dropdown = wrapper.find('.dropdown');
+    await dropdown.find('.dropdown-trigger button').trigger('click');
+    await dropdown.find('button.dropdown-item').trigger('click');
+    await flushPromises();
+
+    await expect(wrapper.emitted('asked')![0]![0]).resolves.toBe(true);
+    expect(wrapper.text()).toContain('No answer from the server: the change may have been made.');
+    expect(wrapper.find('.suggestion-line .button.is-primary').attributes('disabled')).toBeDefined();
   });
 
   it('corrects: other words and another document', async () => {
