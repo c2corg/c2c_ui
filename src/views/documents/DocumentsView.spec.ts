@@ -235,6 +235,8 @@ describe('DocumentsView', () => {
       vi.spyOn(wrapper.find('.result-section').element, 'getBoundingClientRect').mockReturnValue(rect(0, 1000));
       vi.spyOn(wrapper.find('.documents-container').element, 'getBoundingClientRect').mockReturnValue(rect(0, 600));
       const separator = wrapper.find('[role="separator"]');
+      // jsdom has no active pointer, so a real pointer capture throws
+      vi.spyOn(separator.element, 'setPointerCapture').mockReturnValue(undefined);
       const pointer = async (type: string, clientX = 0) => {
         separator.element.dispatchEvent(new MouseEvent(type, { button: 0, clientX }));
         await flushPromises();
