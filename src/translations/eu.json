@@ -1,12 +1,5 @@
 {
   "eu": {
-    "%{action} a new point on an existing line": "%{action}: puntu berri bat lehendik dagoen lerro batean",
-    "%{action} last point with the Backspace key": "%{action}: azken puntua, Backspace teklarekin",
-    "%{action} new lines chunks": "%{action}: lerro zati berriak",
-    "%{action} points by moving them": "%{action}: puntuak, mugituz",
-    "%{action} to start or load a new one": "%{action}: berri bat hasteko edo kargatzeko",
-    "%{action} with Alt + click": "%{action}: Alt + klik",
-    "%{action} with Ctrl + click": "%{action}: Ctrl + klik",
     "%{association} is a non profit organization, where volunteers manage the camptocamp.org website": "%{association} irabazi asmorik gabeko erakundea da, eta bertan boluntarioek kudeatzen dute camptocamp.org webgunea",
     "%{contests} are in memory of %{sophie}, who represents both all the friends who have died in the mountains (see also %{tribute}) and all those who keep Camptocamp alive.": "%{contests} %{sophie}-ren oroimenez egiten dira; mendian galdutako lagun guztiak (ikus baita ere %{tribute}) eta Camptocamp bizirik mantentzen duten guztiak ordezkatzen ditu.",
     "%{first}-%{last} of %{total}": {
@@ -92,10 +85,6 @@
       "Egilearen %{n} irudi pertsonal ere ezabatuko da",
       "Egilearen %{n} irudi pertsonal ere ezabatuko dira"
     ],
-    "%{n} point": [
-      "%{n} puntu",
-      "%{n} puntu"
-    ],
     "%{n} route added to your outing": [
       "%{n} ibilbide zure irteerari gehituta",
       "%{n} ibilbide zure irteerari gehituta"
@@ -133,10 +122,6 @@
       "(%{n} eremu falta da)",
       "(%{n} eremu falta dira)"
     ],
-    "(after: %{n} point)": [
-      "(ondoren: %{n} puntu)",
-      "(ondoren: %{n} puntu)"
-    ],
     "(frees %{size})": "(askatutako lekua: %{size})",
     "/ %{n} route": [
       "/ %{n} ibilbide",
@@ -165,7 +150,6 @@
     "Association": "Camptocamp Elkartea",
     "Attribution — You must give appropriate credit, provide a link to the license, and indicate if changes were made.": "Atribuzioa — Lanaren egilea zein den esan, lizentziara bideratzen duen lotura bat eman eta aldaketarik egin den esan behar da",
     "Author": "Egilea",
-    "Be careful:": "Kontuz:",
     "Camptocamp.org aims to facilitate information sharing between mountain addicts and contribute to the safety of mountain activities.": "Camptocamp.org elkartearen helburuak mendiko kirolarien artean informazioa banatzea eta mendiko aktibitateen ziurtasuna hobetzen parte hartzea da. ",
     "Cancel": "Ezeztatu",
     "Cancelled by %{user}, %{date}": "Bertan behera utzia: %{user}, %{date}",
@@ -213,10 +197,7 @@
     "Done on %{date}": "Eginda: %{date}",
     "Drop images here or click to upload": "Irudia jaregin edo klikatu aukera egiteko",
     "Easy snow ice mixed gear": "Alpinismo de nieve, hielo y mixto de F a PD+",
-    "Edit": {
-      "$$noContext": "Aldatu",
-      "yeti": "Aldatu"
-    },
+    "Edit": "Aldatu",
     "Elevations corrected with the terrain model: %{n} point replaced, offset removed: %{offset} m": [
       "Altitudeak lursail-ereduarekin zuzenduta: %{n} puntu ordezkatu da, desplazamendua kenduta: %{offset} m",
       "Altitudeak lursail-ereduarekin zuzenduta: %{n} puntu ordezkatu dira, desplazamendua kenduta: %{offset} m"
@@ -374,7 +355,6 @@
     "The names of the summits could not be loaded": "Ezin izan dira gailurren izenak kargatu",
     "The page you are looking for does not exist or is broken.": "Eskatutako orria ez dago",
     "The panorama could not be computed": "Ezin izan da panorama kalkulatu",
-    "This is a preview. Geometry is not simplified yet. Map interactions and export are disabled.": "Aurrebista bat da hau. Geometria ez da oraindik sinplifikatu. Maparekiko interakzioak eta esportazioa desgaituta daude.",
     "This is an archived version of this page, as of %{date}": "Orri honen artxibatutako bertsio bat da hau, data honetakoa: %{date}",
     "This picture depicts a book cover. It is the property of its editor and/or author. It is presented here only for illustration purposes.": "Irudi honek liburuaren azala erakusten du. Irudia editore edo/eta egileaeren jabetza da.",
     "This profile is only available to authenticated users.": "Profil hau izenpetutako erabiltzaileentzat soilik dago eskuragai",
