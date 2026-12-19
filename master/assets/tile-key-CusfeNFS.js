@@ -1,0 +1,2 @@
+var e=`https://media.camptocamp.org/opentopomap/`,t=/^https:\/\/[abc]\.tile\.opentopomap\.org\//,n=/^https:\/\/wmts1[0-4]\.geo\.admin\.ch\//,r=r=>r.replace(t,e).replace(n,`https://wmts10.geo.admin.ch/`),i=t=>t.startsWith(`https://media.camptocamp.org/opentopomap/`)?[`a`,`b`,`c`].map(n=>t.replace(e,`https://${n}.tile.opentopomap.org/`)):[];export{i as n,r,e as t};
+//# sourceMappingURL=tile-key-CusfeNFS.js.map

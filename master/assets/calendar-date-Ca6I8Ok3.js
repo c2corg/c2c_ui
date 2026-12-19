@@ -1,0 +1,2 @@
+function e(e,t,n={day:`numeric`,month:`short`,year:`numeric`}){return typeof e==`string`&&/^\d{4}-\d{2}-\d{2}$/.test(e)?new Date(`${e}T00:00:00Z`).toLocaleDateString(t,{...n,timeZone:`UTC`}):new Date(e).toLocaleDateString(t,n)}export{e as t};
+//# sourceMappingURL=calendar-date-Ca6I8Ok3.js.map

@@ -1,0 +1,2 @@
+import{Ci as e,Fi as t,Yi as n,hi as r,xi as i,zi as a}from"./vendor-Bp-oPe0n.js";import{n as o}from"./FieldView-B5c-Ai_C.js";import{Ct as s,on as c}from"./index-C1WH2LL0.js";var l=e({__name:`ActivitiesField`,props:{...s},setup(e){return(e,s)=>{let c=a(`activities`);return t(),r(o,{label:e.$gettext(`activities`)},{default:n(()=>[i(c,{activities:e.document.activities,class:`is-size-3 has-text-secondary`},null,8,[`activities`])]),_:1},8,[`label`])}}}),u=c(l,[[`__scopeId`,`data-v-c89f3fc1`]]);export{u as t};
+//# sourceMappingURL=ActivitiesField-BurvUyVY.js.map

@@ -1,0 +1,2 @@
+import{tn as e}from"./index-j_HX8Nw8.js";import{t}from"./common-BJ91dZ6W.js";function n(){let{$gettext:n,$dateUtils:r}=e();return(e,i)=>{if(i===`months`){let n=t.attributes.months.indexOf(e);return n===-1?e:r.month(n)}return n(e,i)}}export{n as t};
+//# sourceMappingURL=value-text-CMn0aJEg.js.map

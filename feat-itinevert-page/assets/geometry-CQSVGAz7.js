@@ -1,0 +1,2 @@
+function e(e){return e?.type===`LineString`?[e.coordinates]:e?.type===`MultiLineString`?e.coordinates:[]}var t=6371008.8,n=e=>e*Math.PI/180;function r(e,r){let i=n(r[1]-e[1]),a=n(r[0]-e[0]),o=Math.sin(i/2)**2+Math.cos(n(e[1]))*Math.cos(n(r[1]))*Math.sin(a/2)**2;return 2*t*Math.asin(Math.min(1,Math.sqrt(o)))}export{r as n,e as r,t};
+//# sourceMappingURL=geometry-CQSVGAz7.js.map

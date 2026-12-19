@@ -1,0 +1,2 @@
+import{$r as e,aa as t,pi as n}from"./vendor-B4PaBxII.js";var r=1024,i=1216,a=e(`screen`,()=>{let e=t(-1),a=[769,r,i].map(e=>window.matchMedia(`only screen and (max-width: ${e-1}px)`)),o=()=>{e.value=a.findIndex(e=>e.matches)};a.forEach(e=>e.addEventListener(`change`,o)),o();let s=n(()=>e.value===0),c=n(()=>e.value===1);return{isMobile:s,isTablet:c,isDesktop:n(()=>e.value===2),isWidescreen:n(()=>e.value===-1),isDesktopOrWider:n(()=>!s.value&&!c.value)}});export{a as t};
+//# sourceMappingURL=screen-C6rpx2GL.js.map

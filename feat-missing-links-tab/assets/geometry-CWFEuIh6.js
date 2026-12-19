@@ -1,0 +1,2 @@
+function e(e){return e?.type===`LineString`?[e.coordinates]:e?.type===`MultiLineString`?e.coordinates:[]}var t=6371008.8,n=e=>e*Math.PI/180;function r(e,r){let i=n(r[1]-e[1]),a=n(r[0]-e[0]),o=Math.sin(i/2)**2+Math.cos(n(e[1]))*Math.cos(n(r[1]))*Math.sin(a/2)**2;return 2*t*Math.asin(Math.min(1,Math.sqrt(o)))}function i(e,t){let r=n(t[0]-e[0]),i=Math.sin(r)*Math.cos(n(t[1])),a=Math.cos(n(e[1]))*Math.sin(n(t[1]))-Math.sin(n(e[1]))*Math.cos(n(t[1]))*Math.cos(r);return(Math.atan2(i,a)*180/Math.PI+360)%360}export{e as i,i as n,r,t};
+//# sourceMappingURL=geometry-CWFEuIh6.js.map

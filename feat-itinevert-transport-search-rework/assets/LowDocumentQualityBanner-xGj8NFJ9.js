@@ -1,0 +1,4 @@
+import{Bi as e,Ci as t,Fi as n,Xi as r,Yi as i,_i as a,bi as o,pi as s,xi as c,zi as l}from"./vendor-Bp-oPe0n.js";import{ct as u}from"./index-CcsL9frd.js";var d={class:`notification is-info no-print`},f=t({__name:`LowDocumentQualityBanner`,props:{...u},setup(t){let u=t,f=s(()=>u.document?u.document.cooked.lang:null);return(t,s)=>{let u=l(`edit-link`),p=e(`translate`);return n(),a(`div`,d,[r((n(),a(`span`,null,[...s[0]||=[o(`This document is a draft.`,-1)]])),[[p]]),s[3]||=o(),c(u,{document:t.document,lang:f.value},{default:i(()=>[r((n(),a(`span`,null,[...s[1]||=[o(`Feel free to edit it.`,-1)]])),[[p]])]),_:1},8,[`document`,`lang`]),s[4]||=o(),r((n(),a(`span`,null,[...s[2]||=[o(`
+      Provide information and improve its quality, following the contribution rules and respecting copyright.
+    `,-1)]])),[[p]])])}}});export{f as t};
+//# sourceMappingURL=LowDocumentQualityBanner-xGj8NFJ9.js.map
