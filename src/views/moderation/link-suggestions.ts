@@ -268,3 +268,62 @@ export function mayHaveSaved(error: unknown): boolean {
   const status = (error as { response?: { status?: number } })?.response?.status;
   return status === undefined || status === 502 || status === 503 || status === 504;
 }
+
+type Gettext = (text: string) => string;
+
+/**
+ * What a rule of the API finds, for the moderators ('' for a rule unknown here). Whole sentences: a rule is
+ * `<where>_<which name>` (`assoc_full`), `generic_<kind>` or one of its own.
+ */
+export function ruleDescription(rule: string, $gettext: Gettext): string {
+  switch (rule) {
+    case 'assoc_full':
+      return $gettext('The whole name of a document associated with the text (or with a document associated with it).');
+    case 'assoc_short':
+      return $gettext(
+        'The name without its generic words ("Galise" for "Pointe de la Galise") of a document associated with the text.'
+      );
+    case 'assoc_prefixed':
+      return $gettext('The whole title of a route associated with the text, with the name of its main waypoint.');
+    case 'assoc_route_title':
+      return $gettext('The title of a route associated with the text, without the name of its main waypoint.');
+    case 'near_full':
+      return $gettext('The whole name of a document within 10 km of the text, not associated with it.');
+    case 'near_prefixed':
+      return $gettext('The whole title of a route within 10 km of the text, not associated with it.');
+    case 'near_route_title':
+      return $gettext(
+        'The title of a route within 10 km of the text, without the name of its main waypoint, not associated with it.'
+      );
+    case 'far_full':
+      return $gettext(
+        'The whole name of a document farther than 10 km (up to 30 km) or without a place, the only one of this name.'
+      );
+    case 'far_prefixed':
+      return $gettext('The whole title of a route farther than 10 km (up to 30 km), the only one of this name.');
+    case 'climbing_site':
+      return $gettext(
+        'The name of a climbing site: often the name of the village or the place near it too, which the text may mean.'
+      );
+    case 'generic_parking':
+      return $gettext('Words such as "the car park" naming the only access point associated with the text.');
+    case 'generic_hut':
+      return $gettext('Words such as "the hut" naming the only hut associated with the text.');
+    case 'generic_summit':
+      return $gettext('Words such as "the summit" naming the only summit associated with the text.');
+    case 'generic_pass':
+      return $gettext('Words such as "the pass" naming the only pass associated with the text.');
+    case 'generic_lake':
+      return $gettext('Words such as "the lake" naming the only lake associated with the text.');
+    case 'generic_shelter':
+      return $gettext('Words such as "the shelter" naming the only shelter or bivouac associated with the text.');
+    case 'duplicate':
+      return $gettext(
+        'A document linked several times in the text: the first link out of the summary and the headings is kept, the others are removed.'
+      );
+    case 'retarget':
+      return $gettext('A link whose words name another document, associated or near: the link is moved to it.');
+    default:
+      return '';
+  }
+}

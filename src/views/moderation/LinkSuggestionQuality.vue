@@ -37,6 +37,7 @@
                 <span v-if="rule.automatic_ready" class="tag is-success is-light ml-1" v-translate>
                   ready for automatic links
                 </span>
+                <p class="rule-description">{{ ruleDescription(rule.rule, $gettext) }}</p>
               </td>
               <td class="has-text-right">{{ rule.open.high ?? 0 }}</td>
               <td class="has-text-right">{{ rule.open.check ?? 0 }}</td>
@@ -145,7 +146,7 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref, useTemplateRef } from 'vue';
 
-import { mayHaveSaved, precision } from './link-suggestions';
+import { mayHaveSaved, precision, ruleDescription } from './link-suggestions';
 
 import c2c from '@/js/apis/c2c';
 import type { LinkSuggestionNameAction, LinkSuggestionStats } from '@/js/apis/c2c/schemas';
@@ -312,6 +313,13 @@ function setName(name: Name, value: string) {
 /* not an error: a choice whose saving is not known */
 .unconfirmed {
   color: var(--app-text-muted);
+}
+
+/* what the rule finds, under its name: the column stays readable on a phone */
+.rule-description {
+  color: var(--app-text-muted);
+  min-width: 14rem;
+  max-width: 28rem;
 }
 
 .code {

@@ -15,6 +15,7 @@ import {
   toUnits,
   wikiLink,
   precision,
+  ruleDescription,
 } from './link-suggestions';
 
 describe('excerptParts', () => {
@@ -229,5 +230,30 @@ describe('mayHaveSaved', () => {
     expect(mayHaveSaved({ response: { status: 502 } })).toBe(true);
     expect(mayHaveSaved({ response: { status: 409 } })).toBe(false);
     expect(mayHaveSaved({ response: { status: 500 } })).toBe(false);
+  });
+});
+
+describe('ruleDescription', () => {
+  const $gettext = (text: string) => text;
+
+  it('tells what each rule of the API finds', () => {
+    const rules = [
+      ...['assoc', 'near'].flatMap((where) => ['full', 'prefixed', 'route_title'].map((name) => `${where}_${name}`)),
+      'assoc_short',
+      'far_full',
+      'far_prefixed',
+      ...['parking', 'hut', 'summit', 'pass', 'lake', 'shelter'].map((kind) => `generic_${kind}`),
+      'climbing_site',
+      'duplicate',
+      'retarget',
+    ];
+    const descriptions = rules.map((rule) => ruleDescription(rule, $gettext));
+    expect(descriptions.every((description) => description.length > 0)).toBe(true);
+    // one each
+    expect(new Set(descriptions).size).toBe(rules.length);
+  });
+
+  it('tells nothing of a rule unknown here', () => {
+    expect(ruleDescription('newer_rule', $gettext)).toBe('');
   });
 });

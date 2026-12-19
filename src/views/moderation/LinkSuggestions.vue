@@ -33,7 +33,12 @@
         <div class="select is-small">
           <select id="link-suggestions-rule" v-model="filters.rule">
             <option value="">{{ $gettext('All') }}</option>
-            <option v-for="rule of rules" :key="rule.rule" :value="rule.rule">
+            <option
+              v-for="rule of rules"
+              :key="rule.rule"
+              :value="rule.rule"
+              :title="ruleDescription(rule.rule, $gettext)"
+            >
               {{ rule.rule }} ({{ rule.count }})
             </option>
           </select>
@@ -130,7 +135,7 @@ import { reactive, ref, shallowRef, watch } from 'vue';
 
 import LinkSuggestionBox from './LinkSuggestionBox.vue';
 import LinkSuggestionQuality from './LinkSuggestionQuality.vue';
-import { mayHaveSaved } from './link-suggestions';
+import { mayHaveSaved, ruleDescription } from './link-suggestions';
 
 import type { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';

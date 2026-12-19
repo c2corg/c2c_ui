@@ -1074,6 +1074,8 @@ describe('LinkSuggestionQuality', () => {
 
     const rules = wrapper.findAll('.rules tbody tr');
     expect(rules).toHaveLength(2);
+    // what the rule finds, under its name
+    expect(rules[0]!.find('.rule-description').text()).toContain('The whole name of a document associated');
     // 47 applied of 50 decided
     expect(rules[0]!.find('.precision').text()).toBe('94 % (50)');
     // nothing decided: no precision
