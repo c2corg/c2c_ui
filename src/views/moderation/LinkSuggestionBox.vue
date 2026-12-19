@@ -2,7 +2,7 @@
   <div class="box link-suggestion-box">
     <!-- closed at first: the text and how many changes are left; a click opens it (not on the link to the text) -->
     <div class="box-header" @click="toggleOpen">
-      <p class="box-title">
+      <p :id="`${boxId}-title`" class="box-title">
         <icon-document :document-type="letterToDocumentType[document.document_type ?? '']" fixed-width />
         <router-link :to="documentRoute(document.document_type ?? '', document.document_id, locale.lang)">
           {{ titleOf(document) }}
@@ -10,13 +10,21 @@
         <span class="tag is-light ml-1">{{ locale.lang }}</span>
         <span v-if="area" class="tag is-light ml-1">{{ area }}</span>
       </p>
-      <button type="button" class="button is-small is-ghost box-toggle" :aria-expanded="open">
-        <span v-if="suggestions.length" class="box-count">
-          {{ $ngettext('%{n} suggestion', '%{n} suggestions', suggestions.length, { n: suggestions.length }) }}
-        </span>
-        <span v-else class="box-count has-text-grey" v-translate>All handled</span>
-        <span v-if="highOnes.length" class="tag is-success is-light ml-1">
-          {{ $ngettext('%{n} high', '%{n} high', highOnes.length, { n: highOnes.length }) }}
+      <!-- named by the text it opens too: a list of boxes reads "3 suggestions" for each -->
+      <button
+        type="button"
+        class="button is-small is-ghost box-toggle"
+        :aria-expanded="open"
+        :aria-labelledby="`${boxId}-title ${boxId}-count`"
+      >
+        <span :id="`${boxId}-count`" class="box-count-label">
+          <span v-if="suggestions.length" class="box-count">
+            {{ $ngettext('%{n} suggestion', '%{n} suggestions', suggestions.length, { n: suggestions.length }) }}
+          </span>
+          <span v-else class="box-count has-text-grey" v-translate>All handled</span>
+          <span v-if="highOnes.length" class="tag is-success is-light ml-1">
+            {{ $ngettext('%{n} high', '%{n} high', highOnes.length, { n: highOnes.length }) }}
+          </span>
         </span>
         <fa-icon :icon="open ? 'angle-up' : 'angle-down'" class="ml-2" />
       </button>
@@ -225,7 +233,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, shallowRef } from 'vue';
+import { computed, reactive, ref, shallowRef, useId } from 'vue';
 
 import LinkSuggestionCorrect from './LinkSuggestionCorrect.vue';
 import LinkSuggestionExcerpt from './LinkSuggestionExcerpt.vue';
@@ -297,6 +305,7 @@ const fields = reactive<Record<string, string | null>>({});
 const expanded = reactive(new Set<number>());
 // closed at first, opened by a click on its header
 const open = ref(false);
+const boxId = `link-suggestions-${useId()}`;
 
 function toggleOpen(event: MouseEvent) {
   if ((event.target as Element | null)?.closest('a')) {

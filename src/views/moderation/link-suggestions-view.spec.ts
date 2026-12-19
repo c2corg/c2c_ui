@@ -884,9 +884,23 @@ describe('LinkSuggestionBox', () => {
     expect(api.applyLinkSuggestions).toHaveBeenCalledTimes(1);
   });
 
-  it('names the box with no suggestion left', async () => {
-    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale({ suggestions: [] }) }, global: global() });
-    expect(wrapper.find('.box-toggle').text()).toBe('All handled');
+  it('names the toggle by its text and what is left, also with no suggestion left', async () => {
+    const wrapper = mount(LinkSuggestionBox, {
+      props: { locale: locale({ suggestions: [] }) },
+      global: global(),
+      attachTo: document.body,
+    });
+    const toggle = wrapper.find('.box-toggle');
+    // the accessible name: the elements it is labelled by, in order
+    const name = toggle
+      .attributes('aria-labelledby')!
+      .split(' ')
+      .map((id) => document.getElementById(id)!.textContent!.replace(/\s+/g, ' ').trim())
+      .join(' ');
+    expect(name).toContain('Galise');
+    expect(name).toContain('fr');
+    expect(name).toMatch(/All handled$/);
+    wrapper.unmount();
   });
 
   it('gives the texts asked during a reload from that reload', async () => {
