@@ -131,6 +131,16 @@ describe('ElevationProfile', () => {
     expect(wrapper.findAll('[role=menuitemradio]')).toHaveLength(2);
     await wrapper.findAll('[role=menuitemradio]')[1].trigger('click');
     expect(wrapper.find('.elevation-profile-menu').exists()).toBe(false);
+    // Escape closes the menu alone, with the focus on the gear: the sheet or the map around it keep their state
+    await wrapper.find('.elevation-profile-gear').trigger('click');
+    const outside = vi.fn();
+    window.document.addEventListener('keydown', outside, { once: true });
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    window.document.dispatchEvent(escape);
+    await nextTick();
+    expect(wrapper.find('.elevation-profile-menu').exists()).toBe(false);
+    expect(escape.defaultPrevented).toBe(true);
+    window.document.removeEventListener('keydown', outside);
     // labelled ticks, and small ones between them
     expect(wrapper.findAll('.x.axis .tick').length).toBeGreaterThan(1);
     expect(wrapper.findAll('.y.axis .minor line').length).toBeGreaterThan(0);

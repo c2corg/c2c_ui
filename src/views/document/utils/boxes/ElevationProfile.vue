@@ -3,6 +3,7 @@
     <!-- only a track with times has two ways to read it: a gear in the corner, and its small menu -->
     <div v-if="timeAvailable" ref="settings" class="elevation-profile-settings">
       <button
+        ref="gear"
         type="button"
         class="elevation-profile-gear"
         :title="$gettext('See profile based on:')"
@@ -13,7 +14,7 @@
       >
         <fa-icon icon="gear" />
       </button>
-      <div v-if="menuOpen" class="elevation-profile-menu" role="menu" @keydown.esc.stop="menuOpen = false">
+      <div v-if="menuOpen" class="elevation-profile-menu" role="menu">
         <button
           v-for="choice of modes"
           :key="choice.value"
@@ -44,6 +45,7 @@
 <script lang="ts">
 import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 
+import { useEscapeLayer } from '@/js/composables/escape-layer';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { useMapTrackCursor } from '@/js/composables/map-track-cursor';
 import debounce from '@/js/debounce';
@@ -123,6 +125,7 @@ const { $gettext, $language } = useGlobalProperties();
 
 const graph = useTemplateRef<HTMLDivElement>('graph');
 const settings = useTemplateRef<HTMLDivElement>('settings');
+const gear = useTemplateRef<HTMLButtonElement>('gear');
 
 /** The menu of the gear is open */
 const menuOpen = ref(false);
@@ -134,6 +137,11 @@ function chooseMode(value: string) {
   mode.value = value;
   menuOpen.value = false;
 }
+// Escape closes the menu alone (not the sheet or the full window map it is in), the focus back on the gear
+useEscapeLayer(menuOpen, () => {
+  menuOpen.value = false;
+  gear.value?.focus({ preventScroll: true });
+});
 // a click elsewhere closes the menu
 function closeMenuOutside(event: Event) {
   if (menuOpen.value && !settings.value?.contains(event.target as Node)) menuOpen.value = false;
@@ -407,7 +415,7 @@ function onResize(graphWidth: number, graphHeight: number) {
   focusv.attr('y2', height);
   bubble1.attr('x', (width - margin.left - margin.right) / 2);
   bubble2.attr('x', (width - margin.left - margin.right) / 2);
-  container.select('rect.overlay').attr('width', width);
+  container.select('rect.overlay').attr('width', width).attr('height', height);
   svg
     .attr('width', graphWidth)
     // while on fullscreen, the x axis switch is displayed in top right corner

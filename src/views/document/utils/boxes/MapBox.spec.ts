@@ -201,7 +201,7 @@ describe('MapBox', () => {
       const { wrapper } = await mountAt('/routes/1/fr?pin=window', 1400);
       expect(wrapper.find('#fullscreen-map-container').classes()).toContain('full-window');
 
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
       await flushPromises();
       expect(wrapper.find('#fullscreen-map-container').classes()).not.toContain('full-window');
 

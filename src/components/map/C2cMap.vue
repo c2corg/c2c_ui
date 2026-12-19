@@ -695,6 +695,7 @@ import type DocumentService from '@/js/apis/c2c/DocumentService';
 import photon from '@/js/apis/photon';
 import respecterCestProtegerService from '@/js/apis/respectercestproteger-service';
 import { isAutomatedBrowser } from '@/js/automated-browser';
+import { useEscapeLayer } from '@/js/composables/escape-layer';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { emitMapTrackCursor } from '@/js/composables/map-track-cursor';
 import { viewMode } from '@/js/composables/view-mode';
@@ -1161,19 +1162,16 @@ function onPointerDownOutsideLayerSwitcher(event: PointerEvent) {
   if (target.closest?.('.ol-control-layer-switcher-button, .c2c-map-offline-chip')) return;
   showLayerSwitcher.value = false;
 }
-function onEscapeLayerSwitcher(event: KeyboardEvent) {
-  if (event.key !== 'Escape') return;
+useEscapeLayer(showLayerSwitcher, () => {
   showLayerSwitcher.value = false;
   layerSwitcherButtonEl.value?.focus({ preventScroll: true });
-}
+});
 watch(
   showLayerSwitcher,
   (open) => {
     document.removeEventListener('pointerdown', onPointerDownOutsideLayerSwitcher, true);
-    document.removeEventListener('keydown', onEscapeLayerSwitcher);
     if (open) {
       document.addEventListener('pointerdown', onPointerDownOutsideLayerSwitcher, true);
-      document.addEventListener('keydown', onEscapeLayerSwitcher);
       mapRight.value = rootElementEl.value!.getBoundingClientRect().right;
       // in the dialog and the full-screen panel, which cover the layers button
       if (!layerPanelInMap.value) void nextTick(() => layerSwitcherEl.value?.focus({ preventScroll: true }));
@@ -2299,10 +2297,9 @@ function openSheet(document: C2cDocument, key: string | null, touch: boolean) {
   }
 }
 
-// Escape closes it, as a dialog; below the map, a click anywhere else in the page too (on the map, onClick does)
-function onSheetKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && sheetDocument.value) closeSheet();
-}
+// Escape closes it, as a dialog (unless a menu or the layers over it take the key first: escape-layer.ts); below the
+// map, a click anywhere else in the page too (on the map, onClick does)
+useEscapeLayer(() => !!sheetDocument.value, closeSheet);
 function onSheetOutsideClick(event: MouseEvent) {
   if (sheetBelow.value && sheetDocument.value && !rootElementEl.value?.contains(event.target as Node)) closeSheet();
 }
@@ -4683,7 +4680,6 @@ onMounted(() => {
   updateEditMapLink();
 
   document.addEventListener('fullscreenchange', onFullscreenChange);
-  document.addEventListener('keydown', onSheetKeydown);
   document.addEventListener('click', onSheetOutsideClick);
   window.addEventListener('resize', placeSheet);
   // scrolling the page past the map does not zoom or pan it; nothing to scroll in full screen
@@ -4711,7 +4707,6 @@ onBeforeUnmount(() => {
   clearTimeout(tapTimeout);
   stopFollowSheet?.();
   clearTimeout(sheetTimeout);
-  document.removeEventListener('keydown', onSheetKeydown);
   document.removeEventListener('click', onSheetOutsideClick);
   window.removeEventListener('resize', placeSheet);
   document.removeEventListener('fullscreenchange', onFullscreenChange);

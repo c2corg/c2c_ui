@@ -143,6 +143,31 @@ describe('MapDocumentSheet', () => {
     const bare = mountSheet(route(10, 'Itinéraire', { orientations: ['N'] }));
     expect(tileLabels(bare)).toEqual(['orientations']);
     expect(bare.find('.document-sheet-subtitle').exists()).toBe(false);
+
+    // as the 4th tile, and the only content of the line: the line is the narrow sheet's, hidden by CSS from 22rem up
+    const four = mountSheet(
+      route(11, 'Itinéraire', {
+        activities: ['skitouring'],
+        global_rating: 'F',
+        height_diff_up: 800,
+        elevation_max: 2500,
+        orientations: ['N'],
+      })
+    );
+    expect(four.classes()).toContain('is-orientations-only');
+    expect(four.find('.map-document-sheet-orientations').exists()).toBe(true);
+    // with a range, it is not only them
+    const withRange = mountSheet(
+      route(12, 'Itinéraire', {
+        activities: ['skitouring'],
+        global_rating: 'F',
+        height_diff_up: 800,
+        elevation_max: 2500,
+        orientations: ['N'],
+        areas: [{ area_type: 'range', title: 'Queyras' }],
+      })
+    );
+    expect(withRange.classes()).not.toContain('is-orientations-only');
   });
 
   it('lists the last outings of a route with the date, author and conditions, and a link to all', async () => {

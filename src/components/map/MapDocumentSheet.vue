@@ -5,6 +5,7 @@
        rest -->
   <document-sheet
     class="map-document-sheet"
+    :class="{ 'is-orientations-only': orientationsOnly }"
     :title="title"
     :to="location"
     :tiles="tiles"
@@ -410,7 +411,17 @@ const orientationsTileIndex = computed(() => tiles.value.findIndex((tile) => til
 const orientationsInSubtitle = computed(
   () => !!merged.value.orientations?.length && (orientationsTileIndex.value < 0 || orientationsTileIndex.value === 3)
 );
-// the subtitle is a line only if it has something to tell
+// the subtitle is a line only if it has something to tell; if it is only the orientations of the 4th tile, a sheet that
+// shows that tile has no line (CSS)
+const orientationsOnly = computed(
+  () =>
+    orientationsTileIndex.value === 3 &&
+    !subtitle.value &&
+    (merged.value.activities?.length ?? 0) <= 1 &&
+    !merged.value.geometry?.has_geom_detail &&
+    !merged.value.img_count
+);
+
 const hasSubtitle = computed(
   () =>
     !!subtitle.value ||
@@ -444,9 +455,14 @@ const hasMeta = computed(() => reachable.value || (merged.value.type === 'o' && 
   font-size: 2.3rem;
 }
 
-/* the orientations are a tile of a sheet wide enough for the 4th fact */
-@container (min-width: 22rem) {
+/* the orientations are a tile of a sheet wide enough for the 4th fact: DocumentSheet.vue hides it up to 22rem (included),
+   so this one only above; and a subtitle that is only them is not a row at all */
+@container (width > 22rem) {
   .map-document-sheet-orientations {
+    display: none;
+  }
+
+  .map-document-sheet.is-orientations-only :deep(.document-sheet-subtitle) {
     display: none;
   }
 }
