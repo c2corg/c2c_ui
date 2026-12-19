@@ -1,5 +1,5 @@
 // The Missing links tab of the moderation page: the suggested internal links, applied, corrected or dismissed
-import { flushPromises, mount } from '@vue/test-utils';
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryHistory, createRouter, type Router } from 'vue-router';
 
@@ -136,6 +136,12 @@ const global = () => ({
     } as never,
   },
 });
+
+/** A box of the list, opened: it starts closed */
+const opened = async <T extends VueWrapper>(wrapper: T) => {
+  await wrapper.find('.box-toggle').trigger('click');
+  return wrapper;
+};
 
 describe('LinkSuggestions', () => {
   it('counts the suggestions of the level chosen only', async () => {
@@ -330,20 +336,47 @@ describe('LinkSuggestions', () => {
 });
 
 describe('LinkSuggestionBox', () => {
-  it('shows the words highlighted in their excerpt, the document to link and why', () => {
+  it('starts closed: the text and how many suggestions are left, opened by a click', async () => {
+    const suggestions = [suggestion(11), suggestion(12, { level: 'check' }), suggestion(13)];
+    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale({ suggestions }) }, global: global() });
+    const toggle = wrapper.find('.box-toggle');
+    expect(wrapper.find('.box-header').text()).toContain('Galise');
+    expect(toggle.text()).toContain('3 suggestions');
+    expect(toggle.text()).toContain('2 high');
+    expect(toggle.attributes('aria-expanded')).toBe('false');
+    expect(wrapper.find('.suggestion-line').exists()).toBe(false);
+
+    // a click on the header, out of the button, opens it too
+    await wrapper.find('.box-title').trigger('click');
+    expect(toggle.attributes('aria-expanded')).toBe('true');
+    expect(wrapper.findAll('.suggestion-line')).toHaveLength(3);
+
+    await toggle.trigger('click');
+    expect(wrapper.find('.suggestion-line').exists()).toBe(false);
+  });
+
+  it('follows the link to the text without opening the box', async () => {
     const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });
+    await wrapper.find('.box-title a').trigger('click');
+    expect(wrapper.find('.box-toggle').attributes('aria-expanded')).toBe('false');
+  });
+
+  it('shows the words highlighted in their excerpt, the document to link and why', async () => {
+    const wrapper = await opened(mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() }));
     expect(wrapper.find('mark').text()).toBe('Galise');
     expect(wrapper.text()).toContain('Pointe de la Galise');
     expect(wrapper.text()).toContain('associated');
     expect(wrapper.text()).toContain('Vanoise');
   });
 
-  it('shows the kind of a waypoint to link, with its icon', () => {
+  it('shows the kind of a waypoint to link, with its icon', async () => {
     const hut = { ...carro, areas: [], waypoint_type: 'hut' };
-    const wrapper = mount(LinkSuggestionBox, {
-      props: { locale: locale({ suggestions: [suggestion(11, { target: hut })] }) },
-      global: global(),
-    });
+    const wrapper = await opened(
+      mount(LinkSuggestionBox, {
+        props: { locale: locale({ suggestions: [suggestion(11, { target: hut })] }) },
+        global: global(),
+      })
+    );
     const target = wrapper.find('.suggestion-line .link-suggestion-target');
     expect(target.find('icon-waypoint-type-stub').attributes('waypoint-type')).toBe('hut');
     expect(target.find('icon-document-stub').exists()).toBe(false);
@@ -351,7 +384,7 @@ describe('LinkSuggestionBox', () => {
   });
 
   it('loads the whole paragraph for more context', async () => {
-    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });
+    const wrapper = await opened(mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() }));
     await wrapper.find('.more-context').trigger('click');
     await flushPromises();
     expect(api.getDocumentLinkSuggestions).toHaveBeenCalledWith(1);
@@ -368,7 +401,7 @@ describe('LinkSuggestionBox', () => {
         locales: [{ lang: 'fr', version: 4, fields: { description: 'Intro. ' + TEXT }, suggestions: [] }],
       })
     );
-    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });
+    const wrapper = await opened(mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() }));
     await wrapper.find('.more-context').trigger('click');
     await flushPromises();
     expect(wrapper.text()).toContain('The text changed since the list was loaded.');
@@ -386,7 +419,7 @@ describe('LinkSuggestionBox', () => {
 
   it('tells the text could not be loaded, and tries again', async () => {
     api.getDocumentLinkSuggestions.mockReturnValue(failure(500));
-    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });
+    const wrapper = await opened(mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() }));
     const correct = () =>
       wrapper
         .findAll('.suggestion-line .buttons .button')
@@ -422,7 +455,7 @@ describe('LinkSuggestionBox', () => {
         suggestions: [],
       })
     );
-    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });
+    const wrapper = await opened(mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() }));
     await wrapper.find('.suggestion-line .button.is-primary').trigger('click');
     await flushPromises();
 
@@ -436,7 +469,7 @@ describe('LinkSuggestionBox', () => {
 
   it('links another mention instead', async () => {
     api.applyLinkSuggestions.mockReturnValue(pending());
-    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });
+    const wrapper = await opened(mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() }));
     await wrapper.find('details').trigger('toggle');
     await flushPromises();
     const button = wrapper.find('.mention button');
@@ -449,7 +482,7 @@ describe('LinkSuggestionBox', () => {
 
   it('corrects the words of another mention', async () => {
     api.applyLinkSuggestions.mockReturnValue(pending());
-    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });
+    const wrapper = await opened(mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() }));
     await wrapper.find('details').trigger('toggle');
     await flushPromises();
     await wrapper
@@ -473,13 +506,15 @@ describe('LinkSuggestionBox', () => {
     ]);
   });
 
-  it('lists the suggestions in the order of the document', () => {
+  it('lists the suggestions in the order of the document', async () => {
     const suggestions = [
       suggestion(11, { field: 'description', start: 40, end: 46 }),
       suggestion(12, { field: 'description', start: 5, end: 11 }),
       suggestion(13, { field: 'summary', start: 20, end: 26 }),
     ];
-    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale({ suggestions }) }, global: global() });
+    const wrapper = await opened(
+      mount(LinkSuggestionBox, { props: { locale: locale({ suggestions }) }, global: global() })
+    );
     expect(wrapper.findAll('.suggestion-line > .excerpt .field-name').map((f) => f.text())).toEqual([
       'summary',
       'description',
@@ -490,7 +525,9 @@ describe('LinkSuggestionBox', () => {
   it('applies everything reliable at once', async () => {
     api.applyLinkSuggestions.mockReturnValue(pending());
     const suggestions = [suggestion(11), suggestion(12, { level: 'check' }), suggestion(13, { stale: true })];
-    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale({ suggestions }) }, global: global() });
+    const wrapper = await opened(
+      mount(LinkSuggestionBox, { props: { locale: locale({ suggestions }) }, global: global() })
+    );
     const all = wrapper.findAll('.button.is-primary').at(-1)!;
     expect(all.text()).toBe('Apply the high suggestion');
     await all.trigger('click');
@@ -501,7 +538,9 @@ describe('LinkSuggestionBox', () => {
     const left = suggestion(12, { level: 'check' });
     api.applyLinkSuggestions.mockReturnValue(answer({ version: 4, versions: { from: 3, to: 4 }, suggestions: [left] }));
     const suggestions = [suggestion(11), left];
-    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale({ suggestions }) }, global: global() });
+    const wrapper = await opened(
+      mount(LinkSuggestionBox, { props: { locale: locale({ suggestions }) }, global: global() })
+    );
     await wrapper.findAll('.button.is-primary').at(-1)!.trigger('click');
     await flushPromises();
     expect(wrapper.text()).not.toContain('high suggestion');
@@ -512,7 +551,7 @@ describe('LinkSuggestionBox', () => {
 
   it('tells a text changed since, and loads it again', async () => {
     api.applyLinkSuggestions.mockReturnValue(failure(409));
-    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });
+    const wrapper = await opened(mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() }));
     await wrapper.find('.suggestion-line .button.is-primary').trigger('click');
     await flushPromises();
     expect(wrapper.text()).toContain('The text changed since the list was loaded.');
@@ -537,7 +576,7 @@ describe('LinkSuggestionBox', () => {
 
   it('tells an apply left unanswered may have been saved, and asks to load the text again', async () => {
     api.applyLinkSuggestions.mockReturnValue(new ApiData(Promise.reject(new Error('Network Error'))));
-    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });
+    const wrapper = await opened(mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() }));
     await wrapper.find('.suggestion-line .button.is-primary').trigger('click');
     await flushPromises();
 
@@ -562,7 +601,7 @@ describe('LinkSuggestionBox', () => {
 
   it('tells an apply refused by the API failed, nothing saved', async () => {
     api.applyLinkSuggestions.mockReturnValue(failure(500));
-    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });
+    const wrapper = await opened(mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() }));
     await wrapper.find('.suggestion-line .button.is-primary').trigger('click');
     await flushPromises();
 
@@ -574,7 +613,7 @@ describe('LinkSuggestionBox', () => {
 
   it('loads the text again once, while it is asked', async () => {
     api.applyLinkSuggestions.mockReturnValue(failure(409));
-    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });
+    const wrapper = await opened(mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() }));
     await wrapper.find('.suggestion-line .button.is-primary').trigger('click');
     await flushPromises();
     api.getDocumentLinkSuggestions.mockClear();
@@ -588,7 +627,7 @@ describe('LinkSuggestionBox', () => {
 
   it('tells the list a text emptied by another moderator meanwhile', async () => {
     api.applyLinkSuggestions.mockReturnValue(failure(409));
-    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });
+    const wrapper = await opened(mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() }));
     await wrapper.find('.suggestion-line .button.is-primary').trigger('click');
     await flushPromises();
     api.getDocumentLinkSuggestions.mockReturnValue(
@@ -622,10 +661,12 @@ describe('LinkSuggestionBox', () => {
         suggestions: [{ ...second, start: AGAIN + 7, end: AGAIN + 13 }],
       })
     );
-    const wrapper = mount(LinkSuggestionBox, {
-      props: { locale: locale({ suggestions: [suggestion(11), second] }) },
-      global: global(),
-    });
+    const wrapper = await opened(
+      mount(LinkSuggestionBox, {
+        props: { locale: locale({ suggestions: [suggestion(11), second] }) },
+        global: global(),
+      })
+    );
     // the texts of version 3 loaded
     await wrapper.find('.more-context').trigger('click');
     await flushPromises();
@@ -669,10 +710,12 @@ describe('LinkSuggestionBox', () => {
         suggestions: [{ ...second, start: AGAIN + 7, end: AGAIN + 13 }],
       })
     );
-    const wrapper = mount(LinkSuggestionBox, {
-      props: { locale: locale({ suggestions: [suggestion(11), second] }) },
-      global: global(),
-    });
+    const wrapper = await opened(
+      mount(LinkSuggestionBox, {
+        props: { locale: locale({ suggestions: [suggestion(11), second] }) },
+        global: global(),
+      })
+    );
     const lines = wrapper.findAll('.suggestion-line');
     await lines[1]!
       .findAll('.button')
@@ -705,10 +748,12 @@ describe('LinkSuggestionBox', () => {
       new ApiData(new Promise((resolve) => (answerTexts = resolve)) as never)
     );
     api.applyLinkSuggestions.mockReturnValue(pending());
-    const wrapper = mount(LinkSuggestionBox, {
-      props: { locale: locale({ suggestions: [suggestion(11), second] }) },
-      global: global(),
-    });
+    const wrapper = await opened(
+      mount(LinkSuggestionBox, {
+        props: { locale: locale({ suggestions: [suggestion(11), second] }) },
+        global: global(),
+      })
+    );
     const lines = wrapper.findAll('.suggestion-line');
     await lines[1]!
       .findAll('.button')
@@ -743,10 +788,12 @@ describe('LinkSuggestionBox', () => {
       })
     );
     const second = suggestion(12, { start: AGAIN, end: AGAIN + 6, mentions: [] });
-    const wrapper = mount(LinkSuggestionBox, {
-      props: { locale: locale({ suggestions: [suggestion(11), second] }) },
-      global: global(),
-    });
+    const wrapper = await opened(
+      mount(LinkSuggestionBox, {
+        props: { locale: locale({ suggestions: [suggestion(11), second] }) },
+        global: global(),
+      })
+    );
     const lines = wrapper.findAll('.suggestion-line');
     await lines[1]!
       .findAll('.button')
@@ -765,7 +812,7 @@ describe('LinkSuggestionBox', () => {
 
   it('forgets a failed reload once the text is loaded', async () => {
     api.applyLinkSuggestions.mockReturnValue(failure(409));
-    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });
+    const wrapper = await opened(mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() }));
     await wrapper.find('.suggestion-line .button.is-primary').trigger('click');
     await flushPromises();
     api.getDocumentLinkSuggestions.mockReturnValue(failure(500));
@@ -785,7 +832,7 @@ describe('LinkSuggestionBox', () => {
 
   it('dismisses with a reason', async () => {
     api.dismissLinkSuggestion.mockReturnValue(answer({ id: 11, outcome: 'dismissed' }));
-    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });
+    const wrapper = await opened(mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() }));
     // opened by a click too, for the keyboard
     const dropdown = wrapper.find('.dropdown');
     await dropdown.find('.dropdown-trigger button').trigger('click');
@@ -800,7 +847,7 @@ describe('LinkSuggestionBox', () => {
 
   it('tells a dismissal left unanswered may have been saved', async () => {
     api.dismissLinkSuggestion.mockReturnValue(failure(504));
-    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });
+    const wrapper = await opened(mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() }));
     const dropdown = wrapper.find('.dropdown');
     await dropdown.find('.dropdown-trigger button').trigger('click');
     await dropdown.find('button.dropdown-item').trigger('click');
@@ -815,7 +862,9 @@ describe('LinkSuggestionBox', () => {
     let unanswered: (error: unknown) => void = () => {};
     api.applyLinkSuggestions.mockReturnValue(new ApiData(new Promise((_, reject) => (unanswered = reject)) as never));
     const suggestions = [suggestion(11), suggestion(12, { level: 'check' })];
-    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale({ suggestions }) }, global: global() });
+    const wrapper = await opened(
+      mount(LinkSuggestionBox, { props: { locale: locale({ suggestions }) }, global: global() })
+    );
     // the correction of a suggestion open, then an apply behind it (the dialog does not hold the keyboard)
     await wrapper
       .findAll('.suggestion-line .buttons .button')
@@ -837,7 +886,7 @@ describe('LinkSuggestionBox', () => {
 
   it('corrects: other words and another document', async () => {
     api.applyLinkSuggestions.mockReturnValue(pending());
-    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() });
+    const wrapper = await opened(mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() }));
     await wrapper
       .findAll('.suggestion-line .buttons .button')
       .find((b) => b.text() === 'Correct')!

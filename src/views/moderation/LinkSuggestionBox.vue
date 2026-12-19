@@ -1,200 +1,215 @@
 <template>
   <div class="box link-suggestion-box">
-    <p class="mb-2">
-      <icon-document :document-type="letterToDocumentType[document.document_type ?? '']" fixed-width />
-      <router-link :to="documentRoute(document.document_type ?? '', document.document_id, locale.lang)">
-        {{ titleOf(document) }}
-      </router-link>
-      <span class="tag is-light ml-1">{{ locale.lang }}</span>
-      <span v-if="area" class="tag is-light ml-1">{{ area }}</span>
-    </p>
-
-    <!-- after a conflict, or a change without an answer (it may have been made): its suggestions as they are now -->
-    <div v-if="conflict || unconfirmed" class="notification is-warning is-light py-2">
-      <span v-if="conflict" v-translate>The text changed since the list was loaded.</span>
-      <span v-else v-translate>No answer from the server: the change may have been made.</span>
-      <button class="button is-small ml-2" :disabled="busy" @click="reload" v-translate>Load it again</button>
-    </div>
-    <div v-else-if="failed" class="notification is-danger is-light py-2" v-translate>The change failed.</div>
-    <div v-else-if="textsFailed" class="notification is-danger is-light py-2" v-translate>
-      The text could not be loaded.
-    </div>
-
-    <div v-for="suggestion of suggestions" :key="suggestion.id" class="suggestion-line">
-      <p class="excerpt is-size-7">
-        <span class="field-name">{{ fieldLabel(suggestion.field) }}</span>
-        <link-suggestion-excerpt :parts="partsOf(suggestion)" />
-        <button
-          v-if="canExpand(suggestion)"
-          class="button is-ghost is-small more-context"
-          :class="{ 'is-loading': texts?.loading && expanded.has(suggestion.id) }"
-          @click="toggle(suggestion)"
-        >
-          {{ expanded.has(suggestion.id) ? $gettext('less') : $gettext('more context') }}
-        </button>
+    <!-- closed at first: the text and how many changes are left; a click opens it (not on the link to the text) -->
+    <div class="box-header" @click="toggleOpen">
+      <p class="box-title">
+        <icon-document :document-type="letterToDocumentType[document.document_type ?? '']" fixed-width />
+        <router-link :to="documentRoute(document.document_type ?? '', document.document_id, locale.lang)">
+          {{ titleOf(document) }}
+        </router-link>
+        <span class="tag is-light ml-1">{{ locale.lang }}</span>
+        <span v-if="area" class="tag is-light ml-1">{{ area }}</span>
       </p>
-
-      <p class="mt-1">
-        <span class="tag" :class="suggestion.level === 'high' ? 'is-success is-light' : 'is-warning is-light'">
-          {{ suggestion.level === 'high' ? $gettext('high') : $gettext('to check') }}
+      <button type="button" class="button is-small is-ghost box-toggle" :aria-expanded="open">
+        <span v-if="suggestions.length" class="box-count">
+          {{ $ngettext('%{n} suggestion', '%{n} suggestions', suggestions.length, { n: suggestions.length }) }}
         </span>
-        <template v-if="suggestion.action === 'add'">
-          → <link-suggestion-target :document="suggestion.target" />
-          <span v-for="reason of reasonsOf(suggestion)" :key="reason" class="tag is-light ml-1">{{ reason }}</span>
-        </template>
-        <template v-else-if="suggestion.action === 'remove'">
-          <span class="ml-1" v-translate>Linked again:</span>
-          <link-suggestion-target :document="suggestion.target" />
-          <span class="tag is-light ml-1" v-translate>the first link is kept</span>
-        </template>
-        <template v-else>
-          <span class="ml-1" v-translate>Links to</span>
-          <link-suggestion-target v-if="suggestion.current_target" :document="suggestion.current_target" />
-          <span class="ml-1" v-translate>its words name</span>
-          <link-suggestion-target :document="suggestion.target" />
-        </template>
-      </p>
+        <span v-else-if="done.length" class="box-count has-text-grey" v-translate>All handled</span>
+        <span v-if="highOnes.length" class="tag is-success is-light ml-1">
+          {{ $ngettext('%{n} high', '%{n} high', highOnes.length, { n: highOnes.length }) }}
+        </span>
+        <fa-icon :icon="open ? 'angle-up' : 'angle-down'" class="ml-2" />
+      </button>
+    </div>
 
-      <details
-        v-if="suggestion.action === 'add' && suggestion.mentions.length"
-        class="mt-1 is-size-7"
-        @toggle="loadTexts"
-      >
-        <summary>
-          {{
-            $ngettext(
-              'Also mentioned %{n} more time: link it there instead',
-              'Also mentioned %{n} more times: link one of them instead',
-              suggestion.mentions.length
-            )
-          }}
-        </summary>
-        <p v-if="texts?.loading" class="has-text-grey" v-translate>Loading…</p>
-        <div v-for="([field, start, end], i) of suggestion.mentions" :key="i" class="mention">
-          <p class="excerpt">
-            <span class="field-name">{{ fieldLabel(field) }}</span>
-            <link-suggestion-excerpt v-if="hasText(field)" :parts="mentionParts(field, start, end)" />
-          </p>
+    <div v-if="open" class="box-body mt-2">
+      <!-- after a conflict, or a change without an answer (it may have been made): its suggestions as they are now -->
+      <div v-if="conflict || unconfirmed" class="notification is-warning is-light py-2">
+        <span v-if="conflict" v-translate>The text changed since the list was loaded.</span>
+        <span v-else v-translate>No answer from the server: the change may have been made.</span>
+        <button class="button is-small ml-2" :disabled="busy" @click="reload" v-translate>Load it again</button>
+      </div>
+      <div v-else-if="failed" class="notification is-danger is-light py-2" v-translate>The change failed.</div>
+      <div v-else-if="textsFailed" class="notification is-danger is-light py-2" v-translate>
+        The text could not be loaded.
+      </div>
+
+      <div v-for="suggestion of suggestions" :key="suggestion.id" class="suggestion-line">
+        <p class="excerpt is-size-7">
+          <span class="field-name">{{ fieldLabel(suggestion.field) }}</span>
+          <link-suggestion-excerpt :parts="partsOf(suggestion)" />
           <button
-            class="button is-small"
-            :disabled="locked || suggestion.stale || !hasText(field)"
-            @click="apply([{ id: suggestion.id, field, start, end }])"
-            v-translate
+            v-if="canExpand(suggestion)"
+            class="button is-ghost is-small more-context"
+            :class="{ 'is-loading': texts?.loading && expanded.has(suggestion.id) }"
+            @click="toggle(suggestion)"
           >
-            Link here instead
+            {{ expanded.has(suggestion.id) ? $gettext('less') : $gettext('more context') }}
+          </button>
+        </p>
+
+        <p class="mt-1">
+          <span class="tag" :class="suggestion.level === 'high' ? 'is-success is-light' : 'is-warning is-light'">
+            {{ suggestion.level === 'high' ? $gettext('high') : $gettext('to check') }}
+          </span>
+          <template v-if="suggestion.action === 'add'">
+            → <link-suggestion-target :document="suggestion.target" />
+            <span v-for="reason of reasonsOf(suggestion)" :key="reason" class="tag is-light ml-1">{{ reason }}</span>
+          </template>
+          <template v-else-if="suggestion.action === 'remove'">
+            <span class="ml-1" v-translate>Linked again:</span>
+            <link-suggestion-target :document="suggestion.target" />
+            <span class="tag is-light ml-1" v-translate>the first link is kept</span>
+          </template>
+          <template v-else>
+            <span class="ml-1" v-translate>Links to</span>
+            <link-suggestion-target v-if="suggestion.current_target" :document="suggestion.current_target" />
+            <span class="ml-1" v-translate>its words name</span>
+            <link-suggestion-target :document="suggestion.target" />
+          </template>
+        </p>
+
+        <details
+          v-if="suggestion.action === 'add' && suggestion.mentions.length"
+          class="mt-1 is-size-7"
+          @toggle="loadTexts"
+        >
+          <summary>
+            {{
+              $ngettext(
+                'Also mentioned %{n} more time: link it there instead',
+                'Also mentioned %{n} more times: link one of them instead',
+                suggestion.mentions.length
+              )
+            }}
+          </summary>
+          <p v-if="texts?.loading" class="has-text-grey" v-translate>Loading…</p>
+          <div v-for="([field, start, end], i) of suggestion.mentions" :key="i" class="mention">
+            <p class="excerpt">
+              <span class="field-name">{{ fieldLabel(field) }}</span>
+              <link-suggestion-excerpt v-if="hasText(field)" :parts="mentionParts(field, start, end)" />
+            </p>
+            <button
+              class="button is-small"
+              :disabled="locked || suggestion.stale || !hasText(field)"
+              @click="apply([{ id: suggestion.id, field, start, end }])"
+              v-translate
+            >
+              Link here instead
+            </button>
+            <button
+              class="button is-small"
+              :disabled="locked || suggestion.stale || !hasText(field)"
+              :title="$gettext('Other words or another document, linked here')"
+              @click="correct(suggestion, [field, start, end])"
+              v-translate
+            >
+              Correct
+            </button>
+          </div>
+        </details>
+
+        <p v-if="suggestion.stale" class="has-text-grey is-size-7 mt-1" v-translate>
+          The text changed: the next run updates this suggestion (within 10 minutes).
+        </p>
+
+        <div class="buttons are-small mt-2">
+          <button
+            class="button is-primary"
+            :disabled="locked || suggestion.stale"
+            @click="apply([{ id: suggestion.id }])"
+          >
+            {{ applyLabel(suggestion) }}
           </button>
           <button
-            class="button is-small"
-            :disabled="locked || suggestion.stale || !hasText(field)"
-            :title="$gettext('Other words or another document, linked here')"
-            @click="correct(suggestion, [field, start, end])"
+            v-if="suggestion.action === 'add'"
+            class="button"
+            :disabled="locked || suggestion.stale"
+            @click="correct(suggestion)"
             v-translate
           >
             Correct
           </button>
-        </div>
-      </details>
-
-      <p v-if="suggestion.stale" class="has-text-grey is-size-7 mt-1" v-translate>
-        The text changed: the next run updates this suggestion (within 10 minutes).
-      </p>
-
-      <div class="buttons are-small mt-2">
-        <button
-          class="button is-primary"
-          :disabled="locked || suggestion.stale"
-          @click="apply([{ id: suggestion.id }])"
-        >
-          {{ applyLabel(suggestion) }}
-        </button>
-        <button
-          v-if="suggestion.action === 'add'"
-          class="button"
-          :disabled="locked || suggestion.stale"
-          @click="correct(suggestion)"
-          v-translate
-        >
-          Correct
-        </button>
-        <!-- opened by a click too (keyboard); closed when the focus leaves it -->
-        <div
-          class="dropdown is-hoverable"
-          :class="{ 'is-active': dismissing === suggestion.id }"
-          @focusout="closeDismiss"
-          @keydown.esc="dismissing = null"
-        >
-          <div class="dropdown-trigger">
-            <button
-              class="button is-small"
-              :disabled="locked"
-              aria-haspopup="true"
-              :aria-expanded="dismissing === suggestion.id"
-              @click="dismissing = dismissing === suggestion.id ? null : suggestion.id"
-            >
-              <span v-translate>Dismiss</span>
-              <fa-icon icon="angle-down" class="ml-1" />
-            </button>
-          </div>
-          <div v-if="!locked" class="dropdown-menu" role="menu">
-            <div class="dropdown-content">
+          <!-- opened by a click too (keyboard); closed when the focus leaves it -->
+          <div
+            class="dropdown is-hoverable"
+            :class="{ 'is-active': dismissing === suggestion.id }"
+            @focusout="closeDismiss"
+            @keydown.esc="dismissing = null"
+          >
+            <div class="dropdown-trigger">
               <button
-                v-for="reason of LINK_SUGGESTION_DISMISS_REASONS"
-                :key="reason"
-                type="button"
-                class="dropdown-item"
-                @click="dismiss(suggestion, reason)"
+                class="button is-small"
+                :disabled="locked"
+                aria-haspopup="true"
+                :aria-expanded="dismissing === suggestion.id"
+                @click="dismissing = dismissing === suggestion.id ? null : suggestion.id"
               >
-                {{ dismissLabel(reason) }}
+                <span v-translate>Dismiss</span>
+                <fa-icon icon="angle-down" class="ml-1" />
               </button>
-              <button type="button" class="dropdown-item" @click="dismiss(suggestion)" v-translate>
-                Without a reason
-              </button>
+            </div>
+            <div v-if="!locked" class="dropdown-menu" role="menu">
+              <div class="dropdown-content">
+                <button
+                  v-for="reason of LINK_SUGGESTION_DISMISS_REASONS"
+                  :key="reason"
+                  type="button"
+                  class="dropdown-item"
+                  @click="dismiss(suggestion, reason)"
+                >
+                  {{ dismissLabel(reason) }}
+                </button>
+                <button type="button" class="dropdown-item" @click="dismiss(suggestion)" v-translate>
+                  Without a reason
+                </button>
+              </div>
             </div>
           </div>
         </div>
       </div>
-    </div>
 
-    <div v-for="item of done" :key="item.suggestion.id" class="suggestion-line is-done is-size-7">
-      <span class="has-text-weight-semibold">{{ item.suggestion.matched }}</span>
-      <template v-if="item.outcome === 'dismissed'">
-        · <span class="has-text-grey">{{ $gettext('Dismissed') }}</span>
-      </template>
-      <template v-else>
-        → <link-suggestion-target :document="item.target" /> ·
-        {{ item.outcome === 'corrected' ? $gettext('Corrected') : $gettext('Done') }}
-        <diff-link
-          v-if="item.versions"
-          :document-type="letterToDocumentType[document.document_type ?? '']"
-          :id="document.document_id"
-          :lang="locale.lang"
-          :version-from="item.versions.from ?? 'prev'"
-          :version-to="item.versions.to ?? 'next'"
+      <div v-for="item of done" :key="item.suggestion.id" class="suggestion-line is-done is-size-7">
+        <span class="has-text-weight-semibold">{{ item.suggestion.matched }}</span>
+        <template v-if="item.outcome === 'dismissed'">
+          · <span class="has-text-grey">{{ $gettext('Dismissed') }}</span>
+        </template>
+        <template v-else>
+          → <link-suggestion-target :document="item.target" /> ·
+          {{ item.outcome === 'corrected' ? $gettext('Corrected') : $gettext('Done') }}
+          <diff-link
+            v-if="item.versions"
+            :document-type="letterToDocumentType[document.document_type ?? '']"
+            :id="document.document_id"
+            :lang="locale.lang"
+            :version-from="item.versions.from ?? 'prev'"
+            :version-to="item.versions.to ?? 'next'"
+          >
+            {{ $gettext('see the change') }}
+          </diff-link>
+        </template>
+      </div>
+
+      <div v-if="suggestions.length" class="buttons are-small mt-3">
+        <!-- the suggestions left "to check" (or stale) are applied one by one -->
+        <button v-if="highOnes.length" class="button is-primary" :disabled="locked" @click="applyAll">
+          {{
+            $ngettext('Apply the high suggestion', 'Apply the %{n} high suggestions', highOnes.length, {
+              n: highOnes.length,
+            })
+          }}
+        </button>
+        <router-link
+          class="button"
+          :to="{
+            name: letterToDocumentType[document.document_type ?? ''] + '-edit',
+            params: { id: document.document_id, lang: locale.lang },
+          }"
+          v-translate
         >
-          {{ $gettext('see the change') }}
-        </diff-link>
-      </template>
-    </div>
-
-    <div v-if="suggestions.length" class="buttons are-small mt-3">
-      <!-- the suggestions left "to check" (or stale) are applied one by one -->
-      <button v-if="highOnes.length" class="button is-primary" :disabled="locked" @click="applyAll">
-        {{
-          $ngettext('Apply the high suggestion', 'Apply the %{n} high suggestions', highOnes.length, {
-            n: highOnes.length,
-          })
-        }}
-      </button>
-      <router-link
-        class="button"
-        :to="{
-          name: letterToDocumentType[document.document_type ?? ''] + '-edit',
-          params: { id: document.document_id, lang: locale.lang },
-        }"
-        v-translate
-      >
-        Open the editor
-      </router-link>
+          Open the editor
+        </router-link>
+      </div>
     </div>
 
     <link-suggestion-correct
@@ -279,6 +294,15 @@ let textsLoad: Promise<boolean> | null = null;
 const textsFailed = ref(false);
 const fields = reactive<Record<string, string | null>>({});
 const expanded = reactive(new Set<number>());
+// closed at first, opened by a click on its header
+const open = ref(false);
+
+function toggleOpen(event: MouseEvent) {
+  if ((event.target as Element | null)?.closest('a')) {
+    return;
+  }
+  open.value = !open.value;
+}
 
 const highOnes = computed(() => suggestions.value.filter((s) => s.level === 'high' && !s.stale));
 
@@ -586,6 +610,31 @@ function reload() {
 </script>
 
 <style scoped>
+.box-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  cursor: pointer;
+}
+
+.box-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.button.is-ghost.box-toggle {
+  margin-left: auto;
+  border: none;
+  text-decoration: none;
+}
+
+/* the ring for the keyboard only: a click on the header leaves none */
+.button.is-ghost.box-toggle:focus:not(:focus-visible) {
+  box-shadow: none;
+}
+
 .suggestion-line {
   border-top: 1px solid var(--c2c-grey-lighter);
   padding: 0.6rem 0;
