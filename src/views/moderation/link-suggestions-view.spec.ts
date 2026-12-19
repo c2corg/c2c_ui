@@ -1284,6 +1284,71 @@ describe('LinkSuggestionQuality', () => {
     });
   });
 
+  it.each([
+    ['the later reading first', true],
+    ['the failed reading first', false],
+  ])('clears a may-have-been-saved marker covered by a later reading, %s', async (_, laterFirst) => {
+    const names = [
+      { key: 'bertol', decisions: 12, dismissed: 11, level: 'block', override: null },
+      { key: 'plan', decisions: 6, dismissed: 4, level: 'check', override: null },
+    ];
+    const read = (bertol: string | null, plan: string | null) => ({
+      data: {
+        ...STATS,
+        names: [
+          { ...names[0], override: bertol },
+          { ...names[1], override: plan },
+        ],
+      },
+    });
+    const pending = () => {
+      const reading: { resolve: (value: unknown) => void; reject: (error: unknown) => void } = {
+        resolve: () => {},
+        reject: () => {},
+      };
+      api.getLinkSuggestionStats.mockReturnValue(
+        new ApiData(
+          new Promise((resolve, reject) => {
+            reading.resolve = resolve;
+            reading.reject = reject;
+          }) as never
+        )
+      );
+      return reading;
+    };
+    api.getLinkSuggestionStats.mockReturnValue(answer(read(null, null).data));
+    const saveName = vi.fn().mockRejectedValue(new Error('Network Error'));
+    const wrapper = mount(LinkSuggestionQuality, { props: { saveName }, global: global() });
+    await flushPromises();
+    const selects = () => wrapper.findAll('.names select');
+    // bertol left unanswered, not read again
+    api.getLinkSuggestionStats.mockReturnValue(failure(503));
+    await selects()[0]!.setValue('block');
+    await flushPromises();
+    expect(wrapper.find('.names').text()).toContain('May have been saved');
+
+    // tried again without an answer, then plan: two readings, plan's started after bertol's answer
+    const bertolRead = pending();
+    await selects()[0]!.setValue('allow');
+    await flushPromises();
+    const planRead = pending();
+    await selects()[1]!.setValue('allow');
+    await flushPromises();
+
+    if (laterFirst) {
+      planRead.resolve(read('allow', 'allow'));
+      await flushPromises();
+      bertolRead.reject({ response: { status: 503 } });
+    } else {
+      bertolRead.reject({ response: { status: 503 } });
+      await flushPromises();
+      planRead.resolve(read('allow', 'allow'));
+    }
+    await flushPromises();
+    expect((selects()[0]!.element as HTMLSelectElement).value).toBe('allow');
+    expect(wrapper.find('.names').text()).not.toContain('May have been saved');
+  });
+
   it('tells a retry was not saved once a reading told the choice before it', async () => {
     const names = [
       { key: 'bertol', decisions: 12, dismissed: 11, level: 'block', override: null },

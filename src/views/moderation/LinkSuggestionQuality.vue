@@ -297,9 +297,11 @@ function setName(name: Name, value: string) {
           read();
         },
         () => {
-          // unless a reading started since the answer is shown
+          // unless a reading started since the answer is shown: it told this choice, and any earlier one
           if (answered > readingShown) {
             unconfirmed.set(key, answered);
+          } else {
+            unconfirmed.delete(key);
           }
           read();
         }
