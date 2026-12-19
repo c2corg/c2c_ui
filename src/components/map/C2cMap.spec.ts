@@ -2686,6 +2686,86 @@ describe('C2cMap', () => {
     // the layer chosen in a test is stored: not for the next one
     afterEach(() => window.localStorage.removeItem('DocumentMap.preferences'));
 
+    describe('the tracks of the overlays', () => {
+      const hike = {
+        document_id: 1,
+        type: 'o',
+        title: 'Hike',
+        geometry: { geom_detail: line([6.8, 45.9], [6.81, 45.91]) },
+      };
+      const trackHit = {
+        layer: { id: 'tracks-outing-line' },
+        geometry: { type: 'LineString' },
+        properties: { key: 'track:outing:1' },
+      };
+      const clickOn = (map: FakeMap, originalEvent: Record<string, unknown> = { pointerType: 'mouse' }) =>
+        map.fire('click', { point: { x: 10, y: 10 }, lngLat: { lng: 6.8, lat: 45.9 }, originalEvent });
+      // the Outings overlay with its tracks drawn, then the view in 3D
+      const show3dTracks = async () => {
+        vi.spyOn(c2c, 'getOutingsTracks').mockResolvedValue({ data: { documents: [hike], truncated: false } } as never);
+        vi.spyOn(c2c, 'getOutingsHeatmap').mockResolvedValue({ data: { buckets: [] } } as never);
+        const mounted = await mountMap({ show3d: true });
+        mounted.map.zoom = 15;
+        await mounted.wrapper
+          .findAll('.layer-button, .overlay-chip')
+          .find((button) => button.text() === 'Outings')!
+          .trigger('click');
+        await flushPromises();
+        await open3d(mounted.wrapper);
+        return mounted;
+      };
+
+      it('opens the document of a track clicked, as in 2D', async () => {
+        const { wrapper, map } = await show3dTracks();
+        map.rendered = [trackHit];
+
+        clickOn(map);
+        await flushPromises();
+
+        expect(wrapper.find('.map-document-sheet').exists()).toBe(true);
+        expect(wrapper.find('.map-document-sheet').text()).toContain('Hike');
+        wrapper.unmount();
+      });
+
+      it('lists what is under a finger, in the panel of the tracks', async () => {
+        const { wrapper, map } = await show3dTracks();
+        map.rendered = [trackHit];
+
+        // a finger: the second tap of a double tap zooms, so the tap is waited for
+        vi.useFakeTimers();
+        clickOn(map, { pointerType: 'touch' });
+        await vi.advanceTimersByTimeAsync(250);
+        vi.useRealTimers();
+
+        expect(wrapper.find('.ol-track-panel').isVisible()).toBe(true);
+        expect(wrapper.find('.ol-track-panel').text()).toContain('Hike');
+        expect(wrapper.find('.map-document-sheet').exists()).toBe(false);
+        wrapper.unmount();
+      });
+
+      it('does nothing for a click elsewhere, and leaves the markers their own clicks', async () => {
+        const { wrapper, map } = await show3dTracks();
+        const identify = vi.mocked(respecterCestProtegerService.identify);
+        identify.mockClear();
+
+        map.rendered = [];
+        clickOn(map);
+        await flushPromises();
+        expect(wrapper.find('.map-document-sheet').exists()).toBe(false);
+        expect(wrapper.find('.ol-track-panel').isVisible()).toBe(false);
+        expect(identify).not.toHaveBeenCalled();
+
+        // a marker over the track: its own click, not that of the track
+        const marker = document.createElement('div');
+        marker.className = 'map-3d-marker';
+        map.rendered = [trackHit];
+        clickOn(map, { pointerType: 'mouse', target: marker });
+        await flushPromises();
+        expect(wrapper.find('.map-document-sheet').exists()).toBe(false);
+        wrapper.unmount();
+      });
+    });
+
     it('tilts the same map on the terrain, and goes back to the 2D view', async () => {
       const { wrapper, map } = await mountMap({ documents: [route], show3d: true });
       map.cameras.length = 0;

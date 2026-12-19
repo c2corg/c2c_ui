@@ -2361,8 +2361,14 @@ function openProtectionCard(event: MapMouseEvent, component: Component, props: R
 }
 
 function onDocumentsClick(event: MapMouseEvent) {
-  // in 3D, the documents have their markers: nothing of the 2D layers is under the pointer
-  if (is3d.value) return;
+  // in 3D, the documents have their markers (their own clicks) and nothing of the other 2D layers is under the pointer:
+  // only the tracks of the overlays, drawn on the terrain, are clicked
+  if (is3d.value) {
+    const target = event.originalEvent.target;
+    if (target instanceof Element && target.closest('.map-3d-marker')) return;
+    const tolerance = isTouch(event) ? TOUCH_HIT_TOLERANCE : HIT_TOLERANCE;
+    if (!tracksIn(hitsAt(event.point, tolerance, trackLayerIds)).length) return;
+  }
   const click = ++protectionClicks;
   mapPopup?.close(PROTECTION_CARD);
   // a lookup of the most recent documents, still running, is for an older click
