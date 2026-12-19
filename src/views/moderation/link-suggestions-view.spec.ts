@@ -884,6 +884,89 @@ describe('LinkSuggestionBox', () => {
     expect(api.applyLinkSuggestions).toHaveBeenCalledTimes(1);
   });
 
+  it('names the box with no suggestion left', async () => {
+    const wrapper = mount(LinkSuggestionBox, { props: { locale: locale({ suggestions: [] }) }, global: global() });
+    expect(wrapper.find('.box-toggle').text()).toBe('All handled');
+  });
+
+  it('gives the texts asked during a reload from that reload', async () => {
+    api.applyLinkSuggestions.mockReturnValue(failure(409));
+    const wrapper = await opened(mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() }));
+    await wrapper.find('.suggestion-line .button.is-primary').trigger('click');
+    await flushPromises();
+    api.getDocumentLinkSuggestions.mockClear();
+
+    let reloaded: (value: unknown) => void = () => {};
+    api.getDocumentLinkSuggestions.mockReturnValue(
+      new ApiData(new Promise((resolve) => (reloaded = resolve)) as never)
+    );
+    await wrapper.find('.notification button').trigger('click');
+    // more context while it is loaded again: no load of its own, which could answer after
+    await wrapper.find('.more-context').trigger('click');
+    expect(api.getDocumentLinkSuggestions).toHaveBeenCalledTimes(1);
+
+    reloaded({
+      data: {
+        document: galise,
+        locales: [{ lang: 'fr', version: 5, fields: { description: TEXT }, suggestions: [suggestion(14)] }],
+      },
+    });
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('The text changed since');
+    expect(wrapper.find('.excerpt').text()).toContain('Une longue approche');
+  });
+
+  it('closes the correction of a suggestion dismissed behind it', async () => {
+    api.dismissLinkSuggestion.mockReturnValue(answer({ id: 11, outcome: 'dismissed' }));
+    const suggestions = [suggestion(11), suggestion(12, { level: 'check' })];
+    const wrapper = await opened(
+      mount(LinkSuggestionBox, { props: { locale: locale({ suggestions }) }, global: global() })
+    );
+    await wrapper
+      .findAll('.suggestion-line .buttons .button')
+      .filter((b) => b.text() === 'Correct')[0]!
+      .trigger('click');
+    await flushPromises();
+    const dialog = wrapper.findComponent(LinkSuggestionCorrect);
+    expect(dialog.exists()).toBe(true);
+
+    await wrapper.findAll('.dropdown')[0]!.find('button.dropdown-item').trigger('click');
+    await flushPromises();
+    expect(wrapper.findComponent(LinkSuggestionCorrect).exists()).toBe(false);
+    // its Apply, had it been clicked, would not reach the API
+    dialog.vm.$emit('apply', { id: 11 }, galise);
+    await flushPromises();
+    expect(api.applyLinkSuggestions).not.toHaveBeenCalled();
+  });
+
+  it('keeps a correction while a decision behind it is pending', async () => {
+    let dismissed: (value: unknown) => void = () => {};
+    api.dismissLinkSuggestion.mockReturnValue(new ApiData(new Promise((resolve) => (dismissed = resolve)) as never));
+    api.applyLinkSuggestions.mockReturnValue(pending());
+    const suggestions = [suggestion(11), suggestion(12, { level: 'check' })];
+    const wrapper = await opened(
+      mount(LinkSuggestionBox, { props: { locale: locale({ suggestions }) }, global: global() })
+    );
+    await wrapper
+      .findAll('.suggestion-line .buttons .button')
+      .filter((b) => b.text() === 'Correct')[1]!
+      .trigger('click');
+    await flushPromises();
+    // another suggestion dismissed behind the dialog
+    await wrapper.findAll('.dropdown')[0]!.find('button.dropdown-item').trigger('click');
+    const dialog = wrapper.findComponent(LinkSuggestionCorrect);
+    expect(dialog.find('.button.is-primary').attributes('disabled')).toBeDefined();
+    dialog.vm.$emit('apply', { id: 12 }, galise);
+    await flushPromises();
+    expect(wrapper.findComponent(LinkSuggestionCorrect).exists()).toBe(true);
+    expect(api.applyLinkSuggestions).not.toHaveBeenCalled();
+
+    dismissed({ data: { id: 11, outcome: 'dismissed' } });
+    await flushPromises();
+    await wrapper.findComponent(LinkSuggestionCorrect).find('.button.is-primary').trigger('click');
+    expect(api.applyLinkSuggestions).toHaveBeenCalledWith(1, 'fr', 3, [{ id: 12 }]);
+  });
+
   it('corrects: other words and another document', async () => {
     api.applyLinkSuggestions.mockReturnValue(pending());
     const wrapper = await opened(mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() }));
@@ -1183,6 +1266,64 @@ describe('LinkSuggestionQuality', () => {
       await flushPromises();
       expect((selects()[0]!.element as HTMLSelectElement).value).toBe('block');
     });
+  });
+
+  it('tells a retry was not saved once a reading told the choice before it', async () => {
+    const names = [
+      { key: 'bertol', decisions: 12, dismissed: 11, level: 'block', override: null },
+      { key: 'plan', decisions: 6, dismissed: 4, level: 'check', override: null },
+    ];
+    api.getLinkSuggestionStats.mockReturnValue(answer({ ...STATS, names: names.map((name) => ({ ...name })) }));
+    let refused: (error: unknown) => void = () => {};
+    const saveName = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Network Error'))
+      .mockReturnValueOnce(new Promise((_, reject) => (refused = reject)))
+      .mockRejectedValueOnce(new Error('Network Error'));
+    const wrapper = mount(LinkSuggestionQuality, { props: { saveName }, global: global() });
+    await flushPromises();
+    const selects = () => wrapper.findAll('.names select');
+    // bertol left unanswered, not read again
+    api.getLinkSuggestionStats.mockReturnValue(failure(503));
+    await selects()[0]!.setValue('allow');
+    await flushPromises();
+    // tried again; meanwhile plan's reading tells bertol's choice
+    await selects()[0]!.setValue('block');
+    api.getLinkSuggestionStats.mockReturnValue(answer({ ...STATS, names: names.map((name) => ({ ...name })) }));
+    await selects()[1]!.setValue('allow');
+    await flushPromises();
+
+    refused({ response: { status: 500 } });
+    await flushPromises();
+    const bertol = wrapper.findAll('.names tbody tr')[0]!;
+    expect(bertol.text()).toContain('Not saved');
+    expect(bertol.text()).not.toContain('May have been saved');
+  });
+
+  it('tells a choice may have been saved after a reading started before its answer', async () => {
+    const names = [
+      { key: 'bertol', decisions: 12, dismissed: 11, level: 'block', override: null },
+      { key: 'plan', decisions: 6, dismissed: 4, level: 'check', override: null },
+    ];
+    api.getLinkSuggestionStats.mockReturnValue(answer({ ...STATS, names: names.map((name) => ({ ...name })) }));
+    let unanswered: (error: unknown) => void = () => {};
+    const saveName = vi
+      .fn()
+      .mockReturnValueOnce(new Promise((_, reject) => (unanswered = reject)))
+      .mockRejectedValueOnce(new Error('Network Error'));
+    const wrapper = mount(LinkSuggestionQuality, { props: { saveName }, global: global() });
+    await flushPromises();
+    const selects = () => wrapper.findAll('.names select');
+    // bertol sent; plan left unanswered and read again, while bertol waits for its answer
+    await selects()[0]!.setValue('allow');
+    await selects()[1]!.setValue('allow');
+    await flushPromises();
+
+    // bertol without an answer, not read again: the reading shown started before that answer
+    api.getLinkSuggestionStats.mockReturnValue(failure(503));
+    unanswered(new Error('Network Error'));
+    await flushPromises();
+    expect(wrapper.findAll('.names tbody tr')[0]!.text()).toContain('May have been saved');
   });
 
   it('keeps a choice saved while the names are read again', async () => {

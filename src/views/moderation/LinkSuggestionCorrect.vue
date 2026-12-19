@@ -56,7 +56,7 @@
 
     <template #footer>
       <button class="button" @click="modal?.hide()" v-translate>Cancel</button>
-      <button class="button is-primary" @click="confirm" v-translate>Apply the correction</button>
+      <button class="button is-primary" :disabled="locked" @click="confirm" v-translate>Apply the correction</button>
     </template>
   </modal-card>
 </template>
@@ -78,6 +78,8 @@ const props = defineProps<{
   fields: Record<string, string | null>;
   // the mention chosen first: another one than the suggested place ([field, start, end])
   at?: [string, number, number] | null;
+  // a decision pending behind the dialog: the correction waits for its answer
+  locked?: boolean;
 }>();
 
 const emit = defineEmits<{ cancel: []; apply: [item: LinkSuggestionApplyItem, target: SuggestedDocument] }>();

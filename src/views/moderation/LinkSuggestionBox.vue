@@ -14,7 +14,7 @@
         <span v-if="suggestions.length" class="box-count">
           {{ $ngettext('%{n} suggestion', '%{n} suggestions', suggestions.length, { n: suggestions.length }) }}
         </span>
-        <span v-else-if="done.length" class="box-count has-text-grey" v-translate>All handled</span>
+        <span v-else class="box-count has-text-grey" v-translate>All handled</span>
         <span v-if="highOnes.length" class="tag is-success is-light ml-1">
           {{ $ngettext('%{n} high', '%{n} high', highOnes.length, { n: highOnes.length }) }}
         </span>
@@ -217,6 +217,7 @@
       :suggestion="correcting"
       :fields="fields"
       :at="correctingAt"
+      :locked="locked"
       @cancel="correcting = null"
       @apply="applyCorrection"
     />
@@ -533,10 +534,15 @@ function correct(suggestion: LinkSuggestion, at: [string, number, number] | null
 }
 
 function applyCorrection(item: LinkSuggestionApplyItem, target: SuggestedDocument) {
-  correcting.value = null;
-  // a decision taken meanwhile behind the dialog (it does not hold the keyboard) may have been made: not on the
-  // suggestions shown
+  // a decision pending behind the dialog (it does not hold the keyboard): the correction is kept, to apply once
+  // answered (an answer that may change the text closes it)
   if (locked.value) {
+    return;
+  }
+  correcting.value = null;
+  // dismissed meanwhile, or made stale: not applied
+  const current = suggestions.value.find((s) => s.id === item.id);
+  if (!current || current.stale) {
     return;
   }
   apply([item], { [item.id]: target });
@@ -555,6 +561,10 @@ function dismiss(suggestion: LinkSuggestion, reason?: LinkSuggestionDismissReaso
       busy.value = false;
       finish(true);
       suggestions.value = suggestions.value.filter((s) => s.id !== suggestion.id);
+      // the correction of that suggestion, open behind: it is gone
+      if (correcting.value?.id === suggestion.id) {
+        correcting.value = null;
+      }
       done.value.push({ suggestion, outcome: 'dismissed', target: suggestion.target });
       emit('changed');
     },
@@ -580,7 +590,10 @@ function reload() {
   const finish = started();
   forgetTexts();
   textsFailed.value = false;
-  c2c.moderator.getDocumentLinkSuggestions(document.value.document_id).then(
+  // the texts asked meanwhile (more context, Correct) are those of this load: no other load answers after it
+  let loaded: (ok: boolean) => void = () => {};
+  textsLoad = new Promise((resolve) => (loaded = resolve));
+  texts.value = c2c.moderator.getDocumentLinkSuggestions(document.value.document_id).then(
     (response) => {
       const locale = response.data.locales.find((l) => l.lang === props.locale.lang);
       version.value = locale?.version ?? null;
@@ -594,13 +607,16 @@ function reload() {
         expanded.add(suggestion.id);
       }
       // the texts of this version are in fields
-      textsLoad = Promise.resolve(true);
+      loaded(true);
       conflict.value = failed.value = unconfirmed.value = false;
       busy.value = false;
       finish(true);
       emit('changed');
     },
     () => {
+      // loaded again at the next need
+      textsLoad = null;
+      loaded(false);
       busy.value = false;
       finish(false);
       failed.value = true;

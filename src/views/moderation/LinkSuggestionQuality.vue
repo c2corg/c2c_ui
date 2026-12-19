@@ -171,10 +171,11 @@ const error = ref(false);
 // the names whose choice is being saved, or was not saved
 const busy = reactive(new Set<string>());
 const failed = reactive(new Set<string>());
-// without an answer, nor the names read again: the choice shown may not be the one saved (with when it was sent)
+// without an answer, nor the names read again: the choice shown may not be the one saved (with when it was left
+// unanswered)
 const unconfirmed = reactive(new Map<string, number>());
 
-// orders the saves sent or answered and the readings of the names started: a reading tells only what came before it
+// orders the saves answered and the readings of the names started: a reading tells only what came before it
 let clock = 0;
 // when the reading shown was started: an older one answering later is not shown
 let readingShown = 0;
@@ -194,9 +195,9 @@ function showReading(data: LinkSuggestionStats, started: number) {
       setRow(key, saved);
     }
   }
-  // the choices sent before that reading, and not being saved again, are known now
-  for (const [key, sent] of [...unconfirmed]) {
-    if (sent < started && !busy.has(key)) {
+  // the choices left unanswered before that reading, and not being saved again, are known now
+  for (const [key, answered] of [...unconfirmed]) {
+    if (answered < started && !busy.has(key)) {
       unconfirmed.delete(key);
     }
   }
@@ -257,7 +258,6 @@ function setName(name: Name, value: string) {
   const action = (value || null) as LinkSuggestionNameAction | null;
   busy.add(key);
   failed.delete(key);
-  const sent = ++clock;
   props.saveName(key, action).then(
     (saved) => {
       busy.delete(key);
@@ -272,9 +272,16 @@ function setName(name: Name, value: string) {
         busy.delete(key);
         // shown again, the select goes back to the choice saved
         failed.add(key);
+        // an earlier choice without an answer, told since by a reading shown: known now
+        const earlier = unconfirmed.get(key);
+        if (earlier !== undefined && earlier < readingShown) {
+          unconfirmed.delete(key);
+        }
         return;
       }
-      // no answer: it may have been saved; the names as they are now, before another choice
+      // no answer: it may have been saved, even after the answer (a gateway timeout does not stop the API): only a
+      // reading started after that answer tells it; the names as they are now, before another choice
+      const answered = ++clock;
       reading++;
       const started = ++clock;
       const read = () => {
@@ -289,9 +296,9 @@ function setName(name: Name, value: string) {
           read();
         },
         () => {
-          // unless a reading started since is shown
-          if (sent > readingShown) {
-            unconfirmed.set(key, sent);
+          // unless a reading started since the answer is shown
+          if (answered > readingShown) {
+            unconfirmed.set(key, answered);
           }
           read();
         }
