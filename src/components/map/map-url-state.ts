@@ -145,16 +145,6 @@ function storedQuery(key = ''): LocationQuery {
   return (stored.get(`${key}settings`) ?? {}) as LocationQuery;
 }
 
-// the base map in grey under the slopes, kept on this device only (not in the URL): on unless turned off
-export const storedGreyMap = (key = '') => preferences().get(`${key}greyMap`) !== false;
-export function storeGreyMap(grey: boolean, key = '') {
-  try {
-    preferences().set(`${key}greyMap`, grey);
-  } catch {
-    // no storage: the choice lasts as long as the page
-  }
-}
-
 // the stored settings but the base layer: its category is stored instead (storedLayerCategory). The overlays some devices
 // stored before they were no longer kept are ignored
 export function storedMapSettings(key = ''): Partial<Omit<MapUrlState, 'base' | 'overlays' | 'points' | 'pin'>> {

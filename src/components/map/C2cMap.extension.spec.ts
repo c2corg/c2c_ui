@@ -268,7 +268,9 @@ describe('C2cMap, for its owner', () => {
     it('shows the sections of the owner before the common ones', async () => {
       const mounted = await mount({}, owner());
       await flushPromises();
-      const headers = mounted.wrapper.findAll('.ol-control-layer-switcher-layers > header').map((el) => el.text());
+      const headers = mounted.wrapper
+        .findAll('.ol-control-layer-switcher-layers > header')
+        .map((el) => (el.element.querySelector('span') ?? el.element).textContent!.trim());
       expect(headers.slice(0, 2)).toEqual(['Mine', 'Base layer']);
       expect(mounted.wrapper.find('.owner-group').text()).toBe('tiles');
       mounted.wrapper.unmount();
@@ -277,7 +279,9 @@ describe('C2cMap, for its owner', () => {
       const headers = async (props: Record<string, unknown>) => {
         const mounted = await mount({}, owner(props));
         await flushPromises();
-        const texts = mounted.wrapper.findAll('.ol-control-layer-switcher-layers > header').map((el) => el.text());
+        const texts = mounted.wrapper
+          .findAll('.ol-control-layer-switcher-layers > header')
+          .map((el) => (el.element.querySelector('span') ?? el.element).textContent!.trim());
         mounted.wrapper.unmount();
         return texts;
       };
@@ -358,11 +362,8 @@ describe('C2cMap, for its owner', () => {
       const [baseLayers, slopesLayers] = wrapper.findAll('.ol-control-layer-switcher .layer-group');
       await baseLayers.findAll(':scope > *')[1].trigger('click');
       await slopesLayers.findAll(':scope > *')[1].trigger('click');
-      await wrapper.find('.grey-map-toggle input').setValue(false);
       expect(stored()['portal-settings']).toEqual({ category: 'ortho', slopes: 'ign' });
-      expect(stored()['portal-greyMap']).toBe(false);
       expect(stored().settings).toBeUndefined();
-      expect(stored().greyMap).toBeUndefined();
       wrapper.unmount();
     });
     it('reads them back, and not those of the document pages', async () => {

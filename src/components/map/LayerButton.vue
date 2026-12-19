@@ -2,7 +2,7 @@
   <div
     class="layer-button"
     @click="$emit('click')"
-    :class="{ selected, outside: greyed, 'show-slider': showSlider, captioned }"
+    :class="{ selected, outside: greyed, grey, 'show-slider': showSlider, captioned }"
     :title="greyed ? $gettext('Not available here') : undefined"
     :style="captioned ? undefined : background"
   >
@@ -73,6 +73,11 @@ const props = defineProps({
     type: Number,
     default: undefined,
   },
+  // the map shows this layer in grey (the grey map setting): its thumbnail too, to tell the layers it concerns
+  grey: {
+    type: Boolean,
+    default: false,
+  },
   // a pictogram with its name under it, instead of a thumbnail with its name over it
   captioned: {
     type: Boolean,
@@ -128,8 +133,19 @@ watch(
   padding: 5px;
   vertical-align: bottom;
 
+  transition: filter 0.2s;
+
   &:hover {
     filter: brightness(80%);
+  }
+
+  /* before .outside, which is grey already and wins when both apply */
+  &.grey {
+    filter: grayscale(100%);
+
+    &:hover {
+      filter: grayscale(100%) brightness(80%);
+    }
   }
 
   &.outside {

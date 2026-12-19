@@ -27,8 +27,12 @@ anchors.lines)`) and the popup of the map (`overlay-popup.ts`: one card at a tim
   100; the 3D view lets its clicks go on). The `layer-sections` slot adds sections to the layer panel and
   `layerSections` orders them (`owner`, `basemaps`, `slopes`, `overlays`, `terrain`), `layerPanelTarget` shows the panel
   in the page, `settingsKey` keeps the settings under the owner's names. Yeti uses them (`YetiMap.vue`).
-- What a map keeps on the device: only a map with `rememberSettings` reads and writes its layers and its grey map (under
-  `settingsKey`); /map and the lists have the URL only. The "Waypoints" overlay is kept per `overlayScope`
+- What a map keeps on the device: only a map with `rememberSettings` reads and writes its layers (under `settingsKey`);
+  /map and the lists have the URL only. The grey map is not one of them: "grey whenever slopes are shown" is a setting
+  of the account (`map.force_grey_with_slopes`, `stores/synced-preferences.ts`), the same for every map. The "Grey map"
+  box of the Base layer section shows whether the map is grey now. Changed while slopes are shown (the expert ones from
+  zoom 11), it sets that setting; otherwise it greys the page only, until the page is left. The "Waypoints" overlay is
+  kept per `overlayScope`
   (`waypoints-overlay.ts`): the type of document on a document page, `map`, `list-<type>`, and one scope for each other
   map (`yeti`, `editor`, `partner-outings`, `itinevert`, `trip-planner`, `nearby-stops`, `outing-statistics`).
 - Specs: `maplibre-mock.ts` stands for MapLibre (no WebGL in jsdom), `test-utils.ts` mounts the map.

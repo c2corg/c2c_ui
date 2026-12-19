@@ -157,6 +157,16 @@ describe('a visitor', () => {
     expect(error).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps the grey map setting, a boolean', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const preferences = useSyncedPreferencesStore();
+
+    preferences.set('map.force_grey_with_slopes', false);
+    expect(preferences.get('map.force_grey_with_slopes')).toBe(false);
+    preferences.set('map.force_grey_with_slopes', 'no');
+    expect(preferences.get('map.force_grey_with_slopes')).toBe(false);
+  });
+
   it('ignores what is stored with a wrong value', () => {
     window.localStorage.setItem(
       STORAGE,

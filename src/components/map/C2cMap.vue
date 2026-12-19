@@ -245,7 +245,17 @@
           <template v-for="section of layerPanelSections" :key="section">
             <template v-if="section === 'owner'"><slot name="layer-sections" /></template>
             <template v-else-if="section === 'basemaps'">
-              <header v-translate>Base layer</header>
+              <header class="grey-map-header">
+                <span v-translate>Base layer</span>
+                <label class="grey-map-toggle">
+                  <input
+                    :checked="greyShown"
+                    type="checkbox"
+                    @change="setGreyMap(($event.target as HTMLInputElement).checked)"
+                  />
+                  {{ $gettext('Grey map') }}
+                </label>
+              </header>
               <div class="layer-group">
                 <layer-button
                   v-for="layer of is3d ? baseLayers3d : online ? baseLayers : offlineBaseLayers"
@@ -253,6 +263,7 @@
                   :layer="layer"
                   :selected="layer.title === (is3d ? base3d : shownBase)"
                   :outside="!appliesHere(layer)"
+                  :grey="greyShown"
                   title-context="Map layer"
                   @click="chooseBase(layer.title)"
                 />
@@ -260,13 +271,7 @@
             </template>
             <!-- no tiles without a network for the other layers, nor for the overlays: not offered -->
             <template v-else-if="section === 'slopes' && shownSlopeButtons.length">
-              <header class="slopes-header">
-                <span v-translate>Slopes</span>
-                <label v-if="shownSlopes.length" class="grey-map-toggle">
-                  <input v-model="greyMap" type="checkbox" />
-                  {{ $gettext('Grey map') }}
-                </label>
-              </header>
+              <header v-translate>Slopes</header>
               <div class="layer-group">
                 <layer-button
                   v-for="layer of shownSlopeButtons"
@@ -650,15 +655,7 @@ import {
 } from './map-layers';
 import { ESLOPE_PALETTE, registerSlopesProtocol } from './map-slopes';
 import { MAP_URL_KEYS, withoutDisplaySettings } from './map-url-keys';
-import {
-  parseMapUrl,
-  storedGreyMap,
-  storedLayerCategory,
-  storedMapSettings,
-  storeGreyMap,
-  storeMapSettings,
-  withMapUrl,
-} from './map-url-state';
+import { parseMapUrl, storedLayerCategory, storedMapSettings, storeMapSettings, withMapUrl } from './map-url-state';
 import { dotGlyph, lineGlyph } from './overlay-glyphs';
 import { createPopup, type OverlayPopup } from './overlay-popup';
 import type { Waypoint as CameraWaypoint } from './panorama-peaks';
@@ -710,6 +707,7 @@ import { tracksOverlayEnabled } from '@/js/tracks-overlay';
 import { documentLocation, type C2cDocument } from '@/js/vue-plugins/document-utils';
 import { useOfflineStore } from '@/stores/offline';
 import { PHONE_BREAKPOINT } from '@/stores/screen';
+import { useSyncedPreferencesStore } from '@/stores/synced-preferences';
 
 setWorkerUrl(workerUrl);
 registerNoBlankProtocol();
@@ -1036,12 +1034,6 @@ const slopesOpacity = ref<Record<string, number>>(
 const slopesRamp = `linear-gradient(to right, ${ESLOPE_PALETTE.map(
   ([, color], i) => `${color} ${(i * 100) / ESLOPE_PALETTE.length}% ${((i + 1) * 100) / ESLOPE_PALETTE.length}%`
 ).join(', ')})`;
-// the base map in grey under the slopes, which read better on it: on, and kept on this device only by the maps that
-// remember their settings (not /map, nor a list, which would share it with the document pages)
-const greyMap = ref(props.rememberSettings ? storedGreyMap(props.settingsKey) : true);
-watch(greyMap, (grey) => {
-  if (props.rememberSettings) storeGreyMap(grey, props.settingsKey);
-});
 // as the user chose (kept on this device for the document maps) or a link says, else the default of the page
 const protectionAreasVisible = ref(initialSettings.protection ?? props.protectionAreasByDefault);
 watch(protectionAreasVisible, (visible) => emit('protection-areas', visible), { immediate: true });
@@ -1790,7 +1782,7 @@ function showLayers() {
     set(layer.title, overlays && shownSlopes.value.includes(layer.title));
     map.setPaintProperty(layer.title, 'raster-opacity', slopesOpacity.value[layer.title]);
   }
-  set('grey-map', overlays && greyMap.value && shownSlopes.value.length > 0);
+  set('grey-map', overlays && greyShown.value);
   // the protection areas: lighter in 3D, multiplied onto the ground, which keeps its texture under their colours
   const protection = overlays && protectionAreasVisible.value && online.value;
   const opacity = protectionAreasOpacity.value;
@@ -2602,6 +2594,32 @@ const nearbyWaypoints = shallowRef<C2cDocument[]>([]);
 const nearbyTotal = ref(0);
 // the zoom of the map (MapLibre), after each move
 const mapZoom = ref<number | null>(null);
+
+// The base map in grey, which the slopes read better on. The setting of the account, "grey whenever slopes are shown"
+// (on unless turned off), applies while slopes are visible: the expert ones only from their minimum zoom, where their
+// tiles start. Ticking the box when none are visible greys this page only (greyOverride, not kept), until the box is
+// touched again with slopes shown
+const syncedPreferences = useSyncedPreferencesStore();
+const FORCE_GREY_KEY = 'map.force_grey_with_slopes';
+const forceGrey = computed(() => syncedPreferences.get<boolean>(FORCE_GREY_KEY) ?? true);
+const greyOverride = ref<boolean | null>(null);
+const slopesVisible = computed(() =>
+  shownSlopes.value.some(
+    (title) =>
+      title !== expertSlopesLayer.title || (mapZoom.value !== null && mapZoom.value >= (expertSlopesLayer.minzoom ?? 0))
+  )
+);
+const greyShown = computed(() => greyOverride.value ?? (forceGrey.value && slopesVisible.value));
+function setGreyMap(grey: boolean) {
+  // the live zoom, not that of the last move: a zoom animation may be crossing the minimum zoom of the expert slopes
+  if (map) mapZoom.value = map.getZoom();
+  if (slopesVisible.value) {
+    syncedPreferences.set(FORCE_GREY_KEY, grey);
+    greyOverride.value = null;
+  } else {
+    greyOverride.value = grey;
+  }
+}
 // the box of the waypoints shown, and the request that runs and its box: only the answer to the latest one is displayed
 let shownWaypoints: string | null = null;
 let waypointsRequest: AbortController | null = null;
@@ -4293,7 +4311,7 @@ watch(
     base3d,
     slopes,
     slopesOpacity,
-    greyMap,
+    greyShown,
     protectionAreasVisible,
     protectionAreasOpacity,
     shading,
@@ -5097,8 +5115,8 @@ button.ol-control-layer-switcher-close {
   cursor: pointer;
 }
 
-/* the grey map toggle at the right of the Slopes heading */
-.slopes-header {
+/* the grey map toggle at the right of the Base layer heading */
+.grey-map-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
