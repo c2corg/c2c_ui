@@ -10,7 +10,7 @@ import LinkSuggestions from './LinkSuggestions.vue';
 
 import DiffLink from '@/components/generics/links/DiffLink.vue';
 import { ApiData } from '@/js/apis/BaseApi';
-import type { LinkSuggestion, SuggestedLocale } from '@/js/apis/c2c/schemas';
+import type { LinkSuggestion, LinkSuggestionNameAction, SuggestedLocale } from '@/js/apis/c2c/schemas';
 import { fakeGettext, fakeNgettext } from '@/js/gettext-test-utils';
 import documentUtils from '@/js/vue-plugins/document-utils';
 
@@ -1088,7 +1088,9 @@ describe('LinkSuggestionQuality', () => {
       api.getLinkSuggestionStats.mockReturnValue(new ApiData(new Promise((done) => (resolve = done)) as never));
       return resolve;
     };
-    const mountWith = async (saveName: ReturnType<typeof vi.fn>) => {
+    const mountWith = async (
+      saveName: (key: string, action: LinkSuggestionNameAction | null) => Promise<LinkSuggestionNameAction | null>
+    ) => {
       api.getLinkSuggestionStats.mockReturnValue(answer(read(null, null).data));
       const wrapper = mount(LinkSuggestionQuality, { props: { saveName }, global: global() });
       await flushPromises();
