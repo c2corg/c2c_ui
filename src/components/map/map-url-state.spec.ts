@@ -3,10 +3,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { baseLayers, mapSlopeLayers } from './map-layers';
 import {
   parseMapUrl,
-  storedGreyMap,
   storedLayerCategory,
   storedMapSettings,
-  storeGreyMap,
   storeMapSettings,
   withMapUrl,
   type MapUrlState,
@@ -132,12 +130,6 @@ describe('withMapUrl', () => {
 
 describe('settings stored on this device', () => {
   afterEach(() => window.localStorage.removeItem('DocumentMap.preferences'));
-
-  it('keeps the grey map under the slopes, on by default', () => {
-    expect(storedGreyMap()).toBe(true);
-    storeGreyMap(false);
-    expect(storedGreyMap()).toBe(false);
-  });
 
   it('stores what differs from the default, with the ids of the URL, but no overlays nor pinned side', () => {
     storeMapSettings({ category: 'national', slopes: ['IGN Slopes'] }, DEFAULT);

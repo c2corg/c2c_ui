@@ -523,41 +523,125 @@ describe('C2cMap', () => {
     wrapper.unmount();
   });
 
-  it('greys the base map under the expert slopes, with its legend, unless turned off', async () => {
-    const { wrapper, map } = await mountMap();
-    const [, slopesLayers] = wrapper.findAll('.ol-control-layer-switcher .layer-group');
-    expect(wrapper.find('.grey-map-toggle').exists()).toBe(false);
+  describe('the grey map', () => {
+    const FORCE_GREY = 'map.force_grey_with_slopes';
+    const forced = () => {
+      const copy = JSON.parse(window.localStorage.getItem('SyncedPreferences.preferences') ?? '{}').visitor;
+      return copy?.entries?.[FORCE_GREY]?.v;
+    };
+    const baseButtons = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) =>
+      wrapper.findAll('.ol-control-layer-switcher .layer-group')[0].findAll(':scope > .layer-button');
+    const toggle = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) => wrapper.find('.grey-map-toggle input');
 
-    await slopesLayers.findAll(':scope > *')[0].trigger('click');
-    expect(map.layout['Expert slopes'].visibility).toBe('visible');
-    expect(map.layout['grey-map'].visibility).toBe('visible');
-    expect(wrapper.find('.c2c-map-slopes-legend').exists()).toBe(true);
+    beforeEach(() => window.localStorage.clear());
+    afterEach(() => window.localStorage.clear());
 
-    await wrapper.find('.grey-map-toggle input').setValue(false);
-    expect(map.layout['grey-map'].visibility).toBe('none');
-    window.localStorage.removeItem('DocumentMap.preferences');
-    wrapper.unmount();
-  });
+    it('has its toggle in the base layer section, shown with no slopes, and unticked', async () => {
+      const { wrapper, map } = await mountMap();
+      expect(wrapper.find('.grey-map-header').text()).toContain('Base layer');
+      expect((toggle(wrapper).element as HTMLInputElement).checked).toBe(false);
+      expect(map.layout['grey-map'].visibility).toBe('none');
+      expect(baseButtons(wrapper).some((button) => button.classes('grey'))).toBe(false);
+      wrapper.unmount();
+    });
 
-  it('keeps the grey map only for the maps that remember their settings, not for /map', async () => {
-    window.localStorage.setItem('DocumentMap.preferences', JSON.stringify({ greyMap: false }));
-    // a map of a document page reads and writes it
-    const document = await mountMap({ rememberSettings: true });
-    const [, documentSlopes] = document.wrapper.findAll('.ol-control-layer-switcher .layer-group');
-    await documentSlopes.findAll(':scope > *')[0].trigger('click');
-    expect(document.map.layout['grey-map'].visibility).toBe('none');
-    document.wrapper.unmount();
+    it('greys the base map under the slopes, with the thumbnails of the base layers, unless turned off', async () => {
+      const { wrapper, map } = await mountMap();
+      const [, slopesLayers] = wrapper.findAll('.ol-control-layer-switcher .layer-group');
+      // a national slope layer
+      await slopesLayers.findAll(':scope > *')[1].trigger('click');
+      expect(map.layout['grey-map'].visibility).toBe('visible');
+      expect((toggle(wrapper).element as HTMLInputElement).checked).toBe(true);
+      expect(baseButtons(wrapper).every((button) => button.classes('grey'))).toBe(true);
+      // the slopes are not greyed
+      expect(slopesLayers.findAll(':scope > .grey')).toHaveLength(0);
 
-    // /map is on by default, whatever a document page chose, and chooses for itself only
-    const page = await mountMap({ syncUrl: true });
-    const [, pageSlopes] = page.wrapper.findAll('.ol-control-layer-switcher .layer-group');
-    await pageSlopes.findAll(':scope > *')[0].trigger('click');
-    expect(page.map.layout['grey-map'].visibility).toBe('visible');
-    await page.wrapper.find('.grey-map-toggle input').setValue(false);
-    await page.wrapper.find('.grey-map-toggle input').setValue(true);
-    expect(JSON.parse(window.localStorage.getItem('DocumentMap.preferences')!).greyMap).toBe(false);
-    page.wrapper.unmount();
-    window.localStorage.removeItem('DocumentMap.preferences');
+      // turned off with slopes shown: the setting of the account
+      await toggle(wrapper).setValue(false);
+      expect(forced()).toBe(false);
+      expect(map.layout['grey-map'].visibility).toBe('none');
+      expect(baseButtons(wrapper).some((button) => button.classes('grey'))).toBe(false);
+      await toggle(wrapper).setValue(true);
+      expect(forced()).toBe(true);
+      expect(map.layout['grey-map'].visibility).toBe('visible');
+      wrapper.unmount();
+    });
+
+    it('greys the map under the expert slopes from their minimum zoom, with their legend', async () => {
+      state.zoom = 10;
+      const below = await mountMap();
+      await below.wrapper
+        .findAll('.ol-control-layer-switcher .layer-group')[1]
+        .findAll(':scope > *')[0]
+        .trigger('click');
+      expect(below.map.layout['Expert slopes'].visibility).toBe('visible');
+      expect(below.map.layout['grey-map'].visibility).toBe('none');
+      below.wrapper.unmount();
+
+      state.zoom = 11;
+      const above = await mountMap();
+      await above.wrapper
+        .findAll('.ol-control-layer-switcher .layer-group')[1]
+        .findAll(':scope > *')[0]
+        .trigger('click');
+      expect(above.map.layout['grey-map'].visibility).toBe('visible');
+      expect(above.wrapper.find('.c2c-map-slopes-legend').exists()).toBe(true);
+      above.wrapper.unmount();
+    });
+
+    it('reads the live zoom when the box is changed, not that of the last move', async () => {
+      state.zoom = 10;
+      const { wrapper, map } = await mountMap();
+      await wrapper.findAll('.ol-control-layer-switcher .layer-group')[1].findAll(':scope > *')[0].trigger('click');
+      // zooming in: the expert slopes appear at 11, before the move ends
+      map.zoom = 11;
+      await toggle(wrapper).setValue(true);
+      expect(forced()).toBe(true);
+      wrapper.unmount();
+    });
+
+    it('greys this page only when ticked with no slopes, and keeps it when slopes come', async () => {
+      const { wrapper, map } = await mountMap();
+      await toggle(wrapper).setValue(true);
+      expect(forced()).toBeUndefined();
+      expect(map.layout['grey-map'].visibility).toBe('visible');
+      expect(baseButtons(wrapper).every((button) => button.classes('grey'))).toBe(true);
+      await toggle(wrapper).setValue(false);
+      expect(map.layout['grey-map'].visibility).toBe('none');
+
+      // unticked here, it stays so when slopes are shown, until the box is touched with them shown
+      const [, slopesLayers] = wrapper.findAll('.ol-control-layer-switcher .layer-group');
+      await slopesLayers.findAll(':scope > *')[1].trigger('click');
+      expect(map.layout['grey-map'].visibility).toBe('none');
+      await toggle(wrapper).setValue(true);
+      expect(forced()).toBe(true);
+      expect(map.layout['grey-map'].visibility).toBe('visible');
+      wrapper.unmount();
+    });
+
+    it('follows the setting of the account, on every map, /map included, and is lost with the page', async () => {
+      const { wrapper: first } = await mountMap();
+      await first.findAll('.ol-control-layer-switcher .layer-group')[1].findAll(':scope > *')[1].trigger('click');
+      await toggle(first).setValue(false);
+      first.unmount();
+
+      for (const props of [{ rememberSettings: true }, { syncUrl: true }]) {
+        const page = await mountMap(props);
+        await page.wrapper
+          .findAll('.ol-control-layer-switcher .layer-group')[1]
+          .findAll(':scope > *')[1]
+          .trigger('click');
+        expect(page.map.layout['grey-map'].visibility).toBe('none');
+        expect((toggle(page.wrapper).element as HTMLInputElement).checked).toBe(false);
+        page.wrapper.unmount();
+      }
+
+      // a page-only grey is not kept
+      await toggle((await mountMap()).wrapper).setValue(true);
+      const again = await mountMap();
+      expect((toggle(again.wrapper).element as HTMLInputElement).checked).toBe(false);
+      again.wrapper.unmount();
+    });
   });
 
   it('without a network, keeps the base layer at best effort, says so, and offers only what works', async () => {
@@ -2601,6 +2685,86 @@ describe('C2cMap', () => {
     const shownMarkers = () => state.markers.filter((marker) => marker.added && !marker.removed);
     // the layer chosen in a test is stored: not for the next one
     afterEach(() => window.localStorage.removeItem('DocumentMap.preferences'));
+
+    describe('the tracks of the overlays', () => {
+      const hike = {
+        document_id: 1,
+        type: 'o',
+        title: 'Hike',
+        geometry: { geom_detail: line([6.8, 45.9], [6.81, 45.91]) },
+      };
+      const trackHit = {
+        layer: { id: 'tracks-outing-line' },
+        geometry: { type: 'LineString' },
+        properties: { key: 'track:outing:1' },
+      };
+      const clickOn = (map: FakeMap, originalEvent: Record<string, unknown> = { pointerType: 'mouse' }) =>
+        map.fire('click', { point: { x: 10, y: 10 }, lngLat: { lng: 6.8, lat: 45.9 }, originalEvent });
+      // the Outings overlay with its tracks drawn, then the view in 3D
+      const show3dTracks = async () => {
+        vi.spyOn(c2c, 'getOutingsTracks').mockResolvedValue({ data: { documents: [hike], truncated: false } } as never);
+        vi.spyOn(c2c, 'getOutingsHeatmap').mockResolvedValue({ data: { buckets: [] } } as never);
+        const mounted = await mountMap({ show3d: true });
+        mounted.map.zoom = 15;
+        await mounted.wrapper
+          .findAll('.layer-button, .overlay-chip')
+          .find((button) => button.text() === 'Outings')!
+          .trigger('click');
+        await flushPromises();
+        await open3d(mounted.wrapper);
+        return mounted;
+      };
+
+      it('opens the document of a track clicked, as in 2D', async () => {
+        const { wrapper, map } = await show3dTracks();
+        map.rendered = [trackHit];
+
+        clickOn(map);
+        await flushPromises();
+
+        expect(wrapper.find('.map-document-sheet').exists()).toBe(true);
+        expect(wrapper.find('.map-document-sheet').text()).toContain('Hike');
+        wrapper.unmount();
+      });
+
+      it('lists what is under a finger, in the panel of the tracks', async () => {
+        const { wrapper, map } = await show3dTracks();
+        map.rendered = [trackHit];
+
+        // a finger: the second tap of a double tap zooms, so the tap is waited for
+        vi.useFakeTimers();
+        clickOn(map, { pointerType: 'touch' });
+        await vi.advanceTimersByTimeAsync(250);
+        vi.useRealTimers();
+
+        expect(wrapper.find('.ol-track-panel').isVisible()).toBe(true);
+        expect(wrapper.find('.ol-track-panel').text()).toContain('Hike');
+        expect(wrapper.find('.map-document-sheet').exists()).toBe(false);
+        wrapper.unmount();
+      });
+
+      it('does nothing for a click elsewhere, and leaves the markers their own clicks', async () => {
+        const { wrapper, map } = await show3dTracks();
+        const identify = vi.mocked(respecterCestProtegerService.identify);
+        identify.mockClear();
+
+        map.rendered = [];
+        clickOn(map);
+        await flushPromises();
+        expect(wrapper.find('.map-document-sheet').exists()).toBe(false);
+        expect(wrapper.find('.ol-track-panel').isVisible()).toBe(false);
+        expect(identify).not.toHaveBeenCalled();
+
+        // a marker over the track: its own click, not that of the track
+        const marker = document.createElement('div');
+        marker.className = 'map-3d-marker';
+        map.rendered = [trackHit];
+        clickOn(map, { pointerType: 'mouse', target: marker });
+        await flushPromises();
+        expect(wrapper.find('.map-document-sheet').exists()).toBe(false);
+        wrapper.unmount();
+      });
+    });
 
     it('tilts the same map on the terrain, and goes back to the 2D view', async () => {
       const { wrapper, map } = await mountMap({ documents: [route], show3d: true });
