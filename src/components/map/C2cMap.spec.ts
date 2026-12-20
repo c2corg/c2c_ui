@@ -175,6 +175,20 @@ describe('C2cMap', () => {
     wrapper.unmount();
   });
 
+  it('draws the track of a route alone, without its single point (#3911), and its point when it has no track', async () => {
+    const withTrack = {
+      ...route,
+      geometry: { geom: point(6.8, 45.9), geom_detail: line([6.8, 45.9], [6.81, 45.91]) },
+    };
+    const tracked = await mountMap({ documents: [withTrack] });
+    expect(drawnKeys(tracked.map)).toEqual(['documents:r:1:detail']);
+    tracked.wrapper.unmount();
+
+    const untracked = await mountMap({ documents: [route] });
+    expect(drawnKeys(untracked.map)).toEqual(['documents:r:1:point']);
+    untracked.wrapper.unmount();
+  });
+
   it('draws the two versions of the diff: the old one in red under the new one in green', async () => {
     const version = (lon: number) => ({
       ...route,

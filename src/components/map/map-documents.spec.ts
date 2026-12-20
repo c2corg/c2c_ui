@@ -137,3 +137,26 @@ describe('the look of the markers, shared with the 3D view', () => {
     expect(waypointMarkerScale(15)).toBe(1);
   });
 });
+
+describe('documentFeatures of a document with a track', () => {
+  const point = '{"type":"Point","coordinates":[700000,5700000]}';
+  const track = '{"type":"LineString","coordinates":[[700000,5700000],[700100,5700100]]}';
+  const document = (type: string, geometry: { geom?: string; geom_detail?: string }) =>
+    ({ document_id: 1, type, geometry }) as unknown as C2cDocument;
+  const parts = (features: { part: string }[]) => features.map((feature) => feature.part);
+
+  it.each(['o', 'r'])('draws the track alone, without the single point, of a document of type %s', (type) => {
+    expect(parts(documentFeatures(document(type, { geom: point, geom_detail: track }), 'documents'))).toEqual([
+      'detail',
+    ]);
+  });
+
+  it.each(['o', 'r'])('draws the point of a document of type %s without a track', (type) => {
+    expect(parts(documentFeatures(document(type, { geom: point }), 'documents'))).toEqual(['point']);
+  });
+
+  it('keeps the point of both versions in the diff view', () => {
+    const route = document('r', { geom: point, geom_detail: track });
+    expect(parts(documentFeatures(route, 'documents', 'old'))).toEqual(['point', 'detail']);
+  });
+});
