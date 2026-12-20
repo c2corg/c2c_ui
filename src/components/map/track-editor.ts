@@ -25,6 +25,7 @@ import {
 import './track-editor.css';
 
 import { bearing, distance } from '@/js/geo/geometry';
+import { positionAlong } from '@/js/geo/track-edit/document-geometry';
 import {
   addLine,
   type Box,
@@ -96,6 +97,12 @@ export type TrackEditorState = {
   closed: boolean;
   /** Nothing with a mouse out of the map */
   action: EditAction | null;
+};
+
+// the middle of the first line of a geometry, if it has one
+const middleOf = (geometry: EditGeometry) => {
+  const line = geometry.lines.find((positions) => positions.length > 1);
+  return line ? positionAlong(line, 0.5).slice(0, 2) : null;
 };
 
 export type TrackEditorOptions = {
@@ -337,10 +344,15 @@ export class TrackEditor {
     };
   }
 
+  // a click on the map places the point of the document: it can, has none, and is not one the page always gives
+  private get placingPoint() {
+    return !!this.options.pointEditable && !this.options.pointRequired && !this.geometry.point;
+  }
+
   private action(): EditAction | null {
     // the mouse out of the map: no hint
     if (this.rectangle) return this.touch || this.pointed ? 'rectangle' : null;
-    const placing = this.options.pointEditable && !this.options.pointRequired && !this.geometry.point;
+    const placing = this.placingPoint;
     const idle = this.geometry.lines.some((line) => line.length) ? 'idle' : null;
     if (this.touch) {
       if (this.moving) return 'move';
@@ -605,16 +617,30 @@ export class TrackEditor {
     this.cancelDrag();
     this.clearHover();
     this.history.push(before);
-    this.geometry = geometry;
+    this.geometry = this.withMiddlePoint(before.geometry, geometry);
     this.selection = selection;
     if (selection?.kind !== 'vertex') this.inserting = false;
     this.locate();
     this.render();
     this.emitState();
-    this.options.onChange?.(geometry);
+    this.options.onChange?.(this.geometry);
     this.askElevations();
     // those found while a position was dragged, if the drag was given up for this change
     this.applyElevations();
+  }
+
+  /**
+   * The point of a document that always has one (the georef of an outing) is the middle of its track, until it is put
+   * somewhere else: it appears with the track, and follows it while it is where the middle was. In the same step of the
+   * history
+   */
+  private withMiddlePoint(before: EditGeometry, geometry: EditGeometry): EditGeometry {
+    if (!this.options.pointRequired || geometry.lines === before.lines || geometry.polygons) return geometry;
+    const middle = middleOf(geometry);
+    if (!middle) return geometry;
+    const previous = middleOf(before);
+    const there = geometry.point && previous && geometry.point[0] === previous[0] && geometry.point[1] === previous[1];
+    return !geometry.point || there ? { ...geometry, point: middle } : geometry;
   }
 
   private changeSpans(operation: (geometry: EditGeometry, span: Span) => EditGeometry) {
@@ -844,7 +870,7 @@ export class TrackEditor {
   }
 
   private clickEmpty(lngLat: number[]) {
-    if (this.options.pointEditable && !this.options.pointRequired && !this.geometry.point) {
+    if (this.placingPoint) {
       this.change(movePoint(this.geometry, lngLat), null);
     } else if ((this.drawing || this.inserting) && this.options.linesEditable) {
       this.addAt(lngLat);
@@ -1196,7 +1222,7 @@ export class TrackEditor {
           ? 'pointer'
           : on === 'segment' && this.hover
             ? 'copy'
-            : this.rectangle || this.drawing || this.inserting || (this.options.pointEditable && !this.geometry.point)
+            : this.rectangle || this.drawing || this.inserting || this.placingPoint
               ? 'crosshair'
               : '';
   }
@@ -1430,8 +1456,7 @@ export class TrackEditor {
 
     this.crosshairElement.classList.toggle(
       'is-visible',
-      this.touch &&
-        (this.drawing || this.inserting || !!this.moving || (!!this.options.pointEditable && !this.geometry.point))
+      this.touch && (this.drawing || this.inserting || !!this.moving || this.placingPoint)
     );
     this.updateInsertMarker();
     this.setCursor();

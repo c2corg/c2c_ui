@@ -180,6 +180,31 @@ describe('TrackEditor', () => {
     expect(editor.getGeometry().point).toBeNull();
   });
 
+  it('gives the required point the middle of the track drawn, and takes it along until it is moved', () => {
+    const editor = create({ pointEditable: true, pointRequired: true });
+    editor.setGeometry({ point: null, lines: [] });
+
+    click(6.8, 45.9);
+    expect(editor.getGeometry().point).toBeNull();
+    click(7, 45.9);
+    expect(editor.getGeometry().point?.[0]).toBeCloseTo(6.9, 6);
+    click(7.2, 45.9);
+    // the middle of the longer track
+    expect(editor.getGeometry().point?.[0]).toBeCloseTo(7, 6);
+
+    // moved by hand (here by the page): it stays where it was put
+    editor.setGeometry({ ...editor.getGeometry(), point: [6.5, 46] }, { undoable: true });
+    click(7.4, 45.9);
+    expect(editor.getGeometry().point).toEqual([6.5, 46]);
+  });
+
+  it('does not offer to place a required point', () => {
+    const editor = create({ pointEditable: true, pointRequired: true, linesEditable: false });
+    editor.setGeometry({ point: null, lines: [[]] });
+
+    expect(editor.state.action).toBeNull();
+  });
+
   it('stops drawing when the page gives it a track (a GPS file)', () => {
     const editor = create();
     editor.setGeometry({ point: null, lines: [] });
