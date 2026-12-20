@@ -131,6 +131,17 @@ describe('ElevationProfile', () => {
     expect(wrapper.findAll('[role=menuitemradio]')).toHaveLength(2);
     await wrapper.findAll('[role=menuitemradio]')[1].trigger('click');
     expect(wrapper.find('.elevation-profile-menu').exists()).toBe(false);
+    // a choice gives the focus back to the gear (the item goes with the menu)
+    await wrapper.find('.elevation-profile-gear').trigger('click');
+    await wrapper.findAll('[role=menuitemradio]')[0].trigger('click');
+    expect(wrapper.find('.elevation-profile-menu').exists()).toBe(false);
+    expect(window.document.activeElement).toBe(wrapper.find('.elevation-profile-gear').element);
+    // a press elsewhere closes it, even where a parent stops the pointerdowns that start in it (a sheet)
+    await wrapper.find('.elevation-profile-gear').trigger('click');
+    wrapper.element.parentElement?.addEventListener('pointerdown', (event) => event.stopPropagation(), { once: true });
+    wrapper.find('.elevation-profile-chart').element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    await nextTick();
+    expect(wrapper.find('.elevation-profile-menu').exists()).toBe(false);
     // Escape closes the menu alone, with the focus on the gear: the sheet or the map around it keep their state
     await wrapper.find('.elevation-profile-gear').trigger('click');
     const outside = vi.fn();

@@ -136,13 +136,16 @@ const modes = [
 function chooseMode(value: string) {
   mode.value = value;
   menuOpen.value = false;
+  // the item chosen goes with the menu: the focus back on the gear, as after Escape
+  gear.value?.focus({ preventScroll: true });
 }
 // Escape closes the menu alone (not the sheet or the full window map it is in), the focus back on the gear
 useEscapeLayer(menuOpen, () => {
   menuOpen.value = false;
   gear.value?.focus({ preventScroll: true });
 });
-// a click elsewhere closes the menu
+// a press elsewhere closes the menu; in the capture phase: a sheet stops the pointerdowns that start in it
+// (DocumentSheet.vue), which would never reach the document
 function closeMenuOutside(event: Event) {
   if (menuOpen.value && !settings.value?.contains(event.target as Node)) menuOpen.value = false;
 }
@@ -594,7 +597,7 @@ if (props.document.geometry && props.document.geometry.geom_detail) {
 }
 
 onMounted(() => {
-  window.document.addEventListener('pointerdown', closeMenuOutside, { passive: true });
+  window.document.addEventListener('pointerdown', closeMenuOutside, { passive: true, capture: true });
   if (hasData.value) {
     d3.then(createChart);
   }
@@ -603,7 +606,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
-  window.document.removeEventListener('pointerdown', closeMenuOutside);
+  window.document.removeEventListener('pointerdown', closeMenuOutside, { capture: true });
   // a cursor kept on the map after a finger was lifted goes with its profile
   emitCursorEndEvent();
   resizeObserver?.unobserve(graph.value!);
