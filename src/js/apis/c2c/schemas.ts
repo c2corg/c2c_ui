@@ -456,6 +456,7 @@ export const densityTrack = z.looseObject({
   document_id: z.optional(z.number()),
   id: z.optional(z.string()),
   source: z.optional(z.string()),
+  author: z.optional(z.string()),
   url: z.optional(z.string()),
   type: z.string(),
   title: z.nullish(z.string()),

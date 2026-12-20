@@ -474,6 +474,9 @@
           {{ $dateUtils.toLocalizedString(trackTooltip.document.date_end, 'll') }}
         </span>
         <document-rating :document="trackTooltip.document" class="track-meta" />
+        <span v-if="isPartnerTrack(trackTooltip.document)" class="track-meta">{{
+          partnerCredit(trackTooltip.document)
+        }}</span>
         <span v-if="trackTooltip.others" class="track-meta"
           >{{ $gettext('Others here:') }} {{ trackTooltip.others }}</span
         >
@@ -530,6 +533,7 @@
               </span>
               <document-rating :document="entry.document" />
               <activities :activities="entry.document.activities" class="is-size-5" />
+              <span v-if="isPartnerTrack(entry.document)">{{ partnerCredit(entry.document) }}</span>
             </div>
           </div>
         </li>
@@ -619,6 +623,7 @@ import {
   densityLayers,
   heatmapWeight,
   isPartnerTrack,
+  partnerCredit,
   overlayTrackId,
   overlayTracksOf,
   snapExtent,

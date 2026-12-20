@@ -78,6 +78,9 @@ export type OverlayTrack = DensityTrack | PartnerTrack;
 export const isPartnerTrack = (track: RawTrack): track is PartnerTrack =>
   track.document_id === undefined && !!track.id && !!track.source;
 
+/** The credit of a partner track: its author on the site, and the site ("© Bob / gulliver") */
+export const partnerCredit = (track: PartnerTrack) => `© ${track.author ? `${track.author} / ` : ''}${track.source}`;
+
 /** The tracks of an answer of the API that can be drawn: a document of c2c, or a partner outing */
 export const overlayTracksOf = (tracks: RawTrack[]): OverlayTrack[] =>
   tracks.filter((track): track is OverlayTrack => track.document_id !== undefined || isPartnerTrack(track));

@@ -6,8 +6,10 @@ import {
   heatmapWeight,
   isPartnerTrack,
   type OverlayTrack,
+  type PartnerTrack,
   overlayTrackId,
   overlayTracksOf,
+  partnerCredit,
   searchOverlayFilters,
   snapExtent,
   sortTracks,
@@ -256,6 +258,11 @@ describe('the tracks of the partner outings', () => {
 
     expect(densityTracks.safeParse(answer).success).toBe(true);
     expect(densityTracks.safeParse({ documents: [{ ...partner, id: 5 }], truncated: false }).success).toBe(false);
+  });
+
+  it('are credited to their author and their site, as far as the author is known', () => {
+    expect(partnerCredit({ ...partner, author: 'Bob' } as PartnerTrack)).toBe('© Bob / gulliver');
+    expect(partnerCredit({ ...partner, author: undefined } as PartnerTrack)).toBe('© gulliver');
   });
 
   it('are told from the documents of c2c, and what cannot be drawn is dropped', () => {
