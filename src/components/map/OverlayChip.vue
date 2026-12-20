@@ -45,7 +45,7 @@
 // page puts in the slot `settings`. The same props as LayerButton
 import { computed, type PropType, ref, useSlots, watch } from 'vue';
 
-import { assetUrl } from '@/js/asset-urls';
+import { layerUrl } from '@/js/asset-urls/layers';
 import { useUid } from '@/js/uid';
 
 export type OverlayChipLayer = {
@@ -55,8 +55,6 @@ export type OverlayChipLayer = {
   glyph?: string;
   /** Else its thumbnail, in src/assets/img/layers */
   image?: string;
-  /** The folder of its thumbnail in src/assets/img, 'layers' by default */
-  imageFolder?: string;
   /** Else its colour */
   color?: string;
 };
@@ -86,11 +84,9 @@ const slots = useSlots();
 const isConfigurable = computed(() => props.opacity !== undefined || !!slots.settings);
 
 const iconStyle = computed(() => {
-  const { glyph, image, imageFolder, color } = props.layer;
+  const { glyph, image, color } = props.layer;
   if (glyph) return undefined;
-  return image
-    ? { 'background-image': 'url(' + assetUrl(imageFolder ?? 'layers', image) + ')' }
-    : { 'background-color': color || '#333' };
+  return image ? { 'background-image': 'url(' + layerUrl(image) + ')' } : { 'background-color': color || '#333' };
 });
 
 watch(

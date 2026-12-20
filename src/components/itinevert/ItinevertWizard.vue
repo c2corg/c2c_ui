@@ -193,7 +193,7 @@ import itinevertService, {
   type StartingPoint,
 } from '@/js/apis/itinevert-service';
 import navitiaService from '@/js/apis/navitia-service';
-import { itinevertBanners } from '@/js/asset-urls';
+import { itinevertBanners } from '@/js/asset-urls/itinevert-banners';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import constants from '@/js/constants';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';

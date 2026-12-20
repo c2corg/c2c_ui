@@ -12,7 +12,7 @@
     <div
       class="layer-button-country"
       v-if="layer.country"
-      :style="{ 'background-image': 'url(' + assetUrl('flags', layer.country + '.svg') + ')' }"
+      :style="{ 'background-image': 'url(' + flagUrl(layer.country + '.svg') + ')' }"
     ></div>
     <div
       class="layer-button-config"
@@ -35,7 +35,8 @@
 // a dark bar; `captioned` is a landscape pictogram (80 x 50) whole in a bordered frame, the name under it
 import { computed, type PropType, ref, watch } from 'vue';
 
-import { assetUrl } from '@/js/asset-urls';
+import { flagUrl } from '@/js/asset-urls/flags';
+import { layerUrl } from '@/js/asset-urls/layers';
 import { useUid } from '@/js/uid';
 
 export type LayerButtonLayer = {
@@ -43,8 +44,11 @@ export type LayerButtonLayer = {
   title: string;
   /** Its thumbnail, in src/assets/img/layers, else its colour */
   image?: string;
-  /** The folder of its thumbnail in src/assets/img, 'layers' by default */
-  imageFolder?: string;
+  /**
+   * The URL of its thumbnail when it is not in src/assets/img/layers: the page that has it imports it from its own
+   * module of src/js/asset-urls, so that the others do not load its images
+   */
+  imageUrl?: string;
   color?: string;
   /** Its flag, in src/assets/img/flags */
   country?: string;
@@ -101,7 +105,7 @@ const titleId = computed(() => `layer-button-title-${uid}`);
 const greyed = computed(() => props.outside && !props.selected);
 const background = computed(() =>
   props.layer.image
-    ? { 'background-image': 'url(' + assetUrl(props.layer.imageFolder ?? 'layers', props.layer.image) + ')' }
+    ? { 'background-image': 'url(' + (props.layer.imageUrl ?? layerUrl(props.layer.image)) + ')' }
     : { 'background-color': props.layer.color || '#333' }
 );
 const isConfigurable = computed(() => props.opacity !== undefined);

@@ -31,7 +31,7 @@
                   class="transport-icon"
                   :class="getTransportClass(section)"
                 >
-                  <img :src="assetUrl('boxes', `${getTransportIcon(section)}.svg`)" :alt="getTransportClass(section)" />
+                  <img :src="boxUrl(`${getTransportIcon(section)}.svg`)" :alt="getTransportClass(section)" />
                 </div>
                 <div
                   v-else-if="
@@ -188,7 +188,7 @@
 <script setup lang="ts">
 import type { PropType } from 'vue';
 
-import { assetUrl } from '@/js/asset-urls';
+import { boxUrl } from '@/js/asset-urls/boxes';
 import planATripUtils, { type Section } from '@/js/plan-a-trip-utils';
 
 const {

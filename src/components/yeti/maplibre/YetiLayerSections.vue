@@ -58,6 +58,7 @@ import Toast from '@/components/yeti/Toast.vue';
 import { OWN_OVERLAYS_COUNT } from '@/components/yeti/maplibre/overlay';
 import { useYetixStore } from '@/components/yeti/yetix';
 import type { SelectorLayer } from '@/components/yeti/yetix-types';
+import { yetiLayerUrl } from '@/js/asset-urls/yeti-layers';
 
 const Yetix = useYetixStore();
 
@@ -73,7 +74,7 @@ const overlaysWithContent = computed(() => overlays.value.filter((layer) => laye
 const buttonLayer = (layer: SelectorLayer): LayerButtonLayer => ({
   title: layer.title,
   image: layer.image,
-  imageFolder: 'yeti/layers',
+  imageUrl: layer.image ? yetiLayerUrl(layer.image) : undefined,
   country: layer.country,
 });
 

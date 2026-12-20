@@ -5,7 +5,7 @@
         <div class="media-left">
           <figure class="image is-48x48">
             <img
-              :src="assetUrl('tracking', `${application.name}.png`)"
+              :src="trackingUrl(`${application.name}.png`)"
               :alt="$gettext(application.name)"
               class="rounded"
               :class="{ 'grayed-out': application.status === 'not-configured' }"
@@ -42,7 +42,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
-import { assetUrl } from '@/js/asset-urls';
+import { trackingUrl } from '@/js/asset-urls/tracking';
 
 const props = defineProps({
   application: {

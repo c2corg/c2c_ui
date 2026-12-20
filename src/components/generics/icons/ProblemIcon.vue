@@ -44,7 +44,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
-import { findAssetUrl } from '@/js/asset-urls';
+import { findAvalancheProblemUrl } from '@/js/asset-urls/avalanche-problems';
 
 // the EAWS pictogram of a typical avalanche situation, as Météo-France uses them (src/assets/img/avalanche-problems/
 // <type>.png: new snow, wind slab, persistent weak layers, wet snow, gliding snow; the avalancheProblems of the other
@@ -67,7 +67,7 @@ const props = withDefaults(defineProps<{ type: ProblemIconType | string; size?: 
 
 // the pictogram of Météo-France when we have it (drawn for a white background, kept on its own tile), else the SVG. Both
 // are decorative (empty alt, aria-hidden) without a title: a name is next to them, or the page names the problem
-const image = computed(() => findAssetUrl('avalanche-problems', `${props.type}.png`));
+const image = computed(() => findAvalancheProblemUrl(`${props.type}.png`));
 </script>
 
 <style scoped>

@@ -3,7 +3,7 @@
     <p class="title is-size-5" v-translate>Winter hiking routes</p>
     <ul>
       <li v-for="(item, i) of winterRouteLegend" :key="i">
-        <img class="image" :src="assetUrl('yeti/legends', item.image)" />
+        <img class="image" :src="yetiLegendUrl(item.image)" />
         <span class="title">{{ item.title }}</span>
         <span class="text" v-if="item.text">{{ item.text }}</span>
       </li>
@@ -15,7 +15,7 @@
 import { computed } from 'vue';
 
 import { useYetixStore } from '@/components/yeti/yetix';
-import { assetUrl } from '@/js/asset-urls';
+import { yetiLegendUrl } from '@/js/asset-urls/yeti-legends';
 
 const Yetix = useYetixStore();
 
