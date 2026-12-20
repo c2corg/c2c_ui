@@ -13,6 +13,7 @@ import c2c, { type LinkSuggestionsMatchRequest } from '@/js/apis/c2c';
 import constants from '@/js/constants';
 import { fromMatched, remap, type EditorSuggestion } from '@/js/link-suggestions';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
+import { useSyncedPreferencesStore } from '@/stores/synced-preferences';
 
 /** The pause in typing before a call */
 export const PAUSE_MS = 2000;
@@ -49,7 +50,13 @@ export type LinkSuggestions = {
   drop(suggestion: EditorSuggestion): void;
   /** Ask again now, after an error */
   retry(): void;
+  /** Whether the names to link are underlined in the texts: a preference of the user, on all their devices */
+  underlines: Ref<boolean>;
+  setUnderlines(on: boolean): void;
 };
+
+// the preference of the underlines (synced-preferences.ts)
+export const UNDERLINES_KEY = 'editor.link_underlines';
 
 export const LINK_SUGGESTIONS: InjectionKey<LinkSuggestions> = Symbol('link-suggestions');
 
@@ -92,6 +99,11 @@ export function useLinkSuggestions(options: {
   });
 
   const status = ref<LinkSuggestionsStatus>(analysed.value ? 'loading' : 'skipped');
+  // the store, once the setting is needed (a text with suggestions, the panel open)
+  let preferences: ReturnType<typeof useSyncedPreferencesStore> | null = null;
+  const synced = () => (preferences ??= useSyncedPreferencesStore());
+  // on for everyone, unless turned off
+  const underlines = computed(() => synced().get<boolean>(UNDERLINES_KEY) ?? true);
   // their positions in `base`, the texts as they were at the last change
   const suggestions = ref<EditorSuggestion[]>([]);
   let base: Record<string, string> = {};
@@ -245,5 +257,7 @@ export function useLinkSuggestions(options: {
       );
     },
     retry: () => schedule(0),
+    underlines,
+    setUnderlines: (on) => synced().set(UNDERLINES_KEY, on),
   };
 }

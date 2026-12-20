@@ -268,7 +268,13 @@ describe('MarkdownEditor, Missing links', () => {
   });
 
   function mountWithSuggestions(
-    options: { status?: string; list?: (typeof suggestion)[]; field?: string | null; provided?: boolean } = {}
+    options: {
+      status?: string;
+      list?: (typeof suggestion)[];
+      field?: string | null;
+      provided?: boolean;
+      underlines?: boolean;
+    } = {}
   ) {
     const list = ref(options.list ?? [suggestion]);
     const provided = {
@@ -276,6 +282,8 @@ describe('MarkdownEditor, Missing links', () => {
       forField: (field: string) => list.value.filter((s) => s.field === field),
       drop: vi.fn((s: typeof suggestion) => (list.value = list.value.filter((x) => x !== s))),
       retry: vi.fn(),
+      underlines: ref(options.underlines ?? true),
+      setUnderlines: vi.fn(),
     };
     const wrapper = mount(MarkdownEditor, {
       props: {
@@ -396,6 +404,110 @@ describe('MarkdownEditor, Missing links', () => {
     await button(wrapper).trigger('click');
     await wrapper.find('.missing-links .note button').trigger('click');
     expect(provided.retry).toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  const clickAt = async (wrapper: ReturnType<typeof mountWithSuggestions>['wrapper'], position: number) => {
+    const textarea = wrapper.get('textarea');
+    (textarea.element as HTMLTextAreaElement).setSelectionRange(position, position);
+    await textarea.trigger('click');
+    await nextTick();
+  };
+
+  it('underlines the names to link over the text, hidden from the screen readers', async () => {
+    const { wrapper } = mountWithSuggestions();
+    const overlay = wrapper.get('.link-underlines');
+    expect(overlay.attributes('aria-hidden')).toBe('true');
+    expect(overlay.text()).toBe(TEXT);
+    expect(overlay.find('mark').text()).toBe('refuge des Écrins');
+    wrapper.unmount();
+
+    // turned off by the user, or in the preview
+    const off = mountWithSuggestions({ underlines: false }).wrapper;
+    expect(off.find('.link-underlines').exists()).toBe(false);
+    off.unmount();
+  });
+
+  it('follows the text typed', async () => {
+    const { wrapper } = mountWithSuggestions();
+    const textarea = wrapper.get('textarea');
+    (textarea.element as HTMLTextAreaElement).value = TEXT.replace('Écrins', 'Ecrins');
+    await textarea.trigger('input');
+    // the words changed: no underline until the next answer
+    expect(wrapper.find('.link-underlines mark').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('opens the card of underlined words clicked, and links them', async () => {
+    const { wrapper, provided } = mountWithSuggestions();
+    await clickAt(wrapper, 15);
+    const card = wrapper.get('.link-card');
+    expect(card.attributes('role')).toBe('dialog');
+    expect(card.text()).toContain('Refuge des Écrins');
+    expect(card.find('.written').text()).toBe('[[waypoints/104115|refuge des Écrins]]');
+    expect(wrapper.find('.link-underlines mark').classes()).toContain('is-active');
+    // the focus stays in the text: typing goes on
+    expect(document.activeElement).not.toBe(card.find('button').element);
+
+    await card.find('button.is-primary').trigger('click');
+    expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([
+      'Depuis le [[waypoints/104115|refuge des Écrins]], rejoindre le glacier.',
+    ]);
+    expect(provided.drop).toHaveBeenCalledWith(suggestion);
+    expect(wrapper.find('.link-card').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('closes the card on a click elsewhere or a key typed, and opens none when the underlines are off', async () => {
+    const { wrapper } = mountWithSuggestions();
+    await clickAt(wrapper, 15);
+    await clickAt(wrapper, 2);
+    expect(wrapper.find('.link-card').exists()).toBe(false);
+
+    await clickAt(wrapper, 15);
+    await wrapper.get('textarea').trigger('keydown', { key: 'a' });
+    expect(wrapper.find('.link-card').exists()).toBe(false);
+    wrapper.unmount();
+
+    const off = mountWithSuggestions({ underlines: false }).wrapper;
+    await clickAt(off, 15);
+    expect(off.find('.link-card').exists()).toBe(false);
+    off.unmount();
+  });
+
+  it('opens the card with Alt+Enter, its Link button focused, and Esc goes back to the text', async () => {
+    const { wrapper } = mountWithSuggestions();
+    const textarea = wrapper.get('textarea');
+    (textarea.element as HTMLTextAreaElement).setSelectionRange(12, 12);
+    await textarea.trigger('keydown', { key: 'Enter', altKey: true });
+    await nextTick();
+    const card = wrapper.get('.link-card');
+    expect(document.activeElement).toBe(card.find('button.is-primary').element);
+
+    await card.trigger('keydown', { key: 'Escape' });
+    expect(wrapper.find('.link-card').exists()).toBe(false);
+    expect(document.activeElement).toBe(textarea.element);
+    expect((textarea.element as HTMLTextAreaElement).selectionStart).toBe(27);
+    wrapper.unmount();
+  });
+
+  it('changes the words of the card in the link dialog', async () => {
+    const { wrapper } = mountWithSuggestions();
+    await clickAt(wrapper, 15);
+    await wrapper.get('.link-card').findAll('button')[1]!.trigger('click');
+    const dialog = wrapper.getComponent(LinkHelperStub);
+    expect((dialog.vm as unknown as { showChange: ReturnType<typeof vi.fn> }).showChange).toHaveBeenCalledWith(
+      TEXT,
+      suggestion
+    );
+    wrapper.unmount();
+  });
+
+  it('saves the switch of the underlines as a preference of the user', async () => {
+    const { wrapper, provided } = mountWithSuggestions();
+    await button(wrapper).trigger('click');
+    await wrapper.get('.underline-switch input').setValue(false);
+    expect(provided.setUnderlines).toHaveBeenCalledWith(false);
     wrapper.unmount();
   });
 });

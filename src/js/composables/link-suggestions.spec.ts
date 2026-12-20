@@ -8,6 +8,11 @@ import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
 const api = vi.hoisted(() => ({ matchLinkSuggestions: vi.fn() }));
 vi.mock('@/js/apis/c2c', () => ({ default: api }));
+const preferences = vi.hoisted(() => {
+  const values: Record<string, unknown> = {};
+  return { values, get: (key: string) => values[key], set: (key: string, value: unknown) => (values[key] = value) };
+});
+vi.mock('@/stores/synced-preferences', () => ({ useSyncedPreferencesStore: () => preferences }));
 
 const hut = {
   document_id: 104115,
@@ -197,5 +202,12 @@ describe('useLinkSuggestions', () => {
     await type('Autre texte');
     await vi.advanceTimersByTimeAsync(MIN_INTERVAL_MS + PAUSE_MS);
     expect(api.matchLinkSuggestions).toHaveBeenCalledTimes(1);
+  });
+
+  it('underlines by default, until the user turns it off', () => {
+    const { suggestions } = setup(null);
+    expect(suggestions.underlines.value).toBe(true);
+    suggestions.setUnderlines(false);
+    expect(preferences.values['editor.link_underlines']).toBe(false);
   });
 });

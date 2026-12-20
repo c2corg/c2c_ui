@@ -164,6 +164,10 @@
           </div>
         </li>
       </ul>
+      <label v-if="linkSuggestions" class="checkbox underline-switch">
+        <input type="checkbox" :checked="underlinesOn" @change="onUnderlinesSwitch" />
+        {{ $gettext('Underline the names to link in the text') }}
+      </label>
     </div>
     <p class="is-sr-only" aria-live="polite">{{ announcement }}</p>
 
@@ -204,7 +208,58 @@
         @paste="onPaste"
         @focus="focus = true"
         @blur="focus = false"
+        @click="onTextareaClick"
+        @keydown="onTextareaKeydown"
+        @scroll="placeOverlay"
       />
+
+      <!-- the names to link, underlined: a copy of the text over the textarea, its letters transparent -->
+      <div v-if="showUnderlines" ref="overlay" class="link-underlines" aria-hidden="true" :style="overlayStyle">
+        <template v-for="(part, i) of overlayTextParts" :key="i">
+          <mark
+            v-if="part.suggestion"
+            :data-start="part.suggestion.start"
+            :class="{ 'is-active': card && card.start === part.suggestion.start }"
+            >{{ part.text }}</mark><template v-else>{{ part.text }}</template>
+        </template>
+      </div>
+
+      <!-- clicked or Alt+Enter on underlined words: what they would link to. On a phone, a bar above the keyboard -->
+      <div
+        v-if="card"
+        ref="cardElement"
+        class="link-card"
+        :class="{ 'is-bar': isPhone }"
+        role="dialog"
+        :aria-label="$gettext('Missing link')"
+        :style="isPhone ? barStyle : cardStyle"
+        @keydown.esc.stop="closeCard(true)"
+      >
+        <p class="suggestion-target">
+          <icon-waypoint-type
+            v-if="card.target.waypoint_type"
+            :waypoint-type="card.target.waypoint_type"
+            class="has-text-primary"
+          />
+          <icon-document
+            v-else
+            :document-type="$documentUtils.getDocumentType(card.target.document_type ?? undefined)"
+            class="has-text-primary"
+          />
+          <span>
+            <strong>{{ targetTitle(card) }}</strong>
+            <span v-if="targetDetails(card)" class="details">{{ targetDetails(card) }}</span>
+          </span>
+        </p>
+        <code v-if="!isPhone" class="written">{{ wikiLinkFor(card.target, card.matched) }}</code>
+        <div class="buttons are-small">
+          <button ref="cardLink" type="button" class="button is-primary" @click="linkFromCard">
+            {{ $gettext('Link') }}
+          </button>
+          <button type="button" class="button" @click="changeFromCard">{{ $gettext('Change…') }}</button>
+        </div>
+        <p v-if="!isPhone" class="hint">{{ $gettext('Alt+Enter in the text, Esc to close') }}</p>
+      </div>
 
       <markdown class="preview" v-if="preview && !cookerPromise.error" :content="cooked" />
 
@@ -222,10 +277,22 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, markRaw, onMounted, ref, useTemplateRef, watch, type PropType } from 'vue';
+import {
+  computed,
+  inject,
+  markRaw,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  useTemplateRef,
+  watch,
+  type PropType,
+} from 'vue';
 
 import EditorButton from './EditorButton.vue';
 import LinkHelper from './LinkHelper.vue';
+import { mirrorStyle, overlayParts } from './underline-overlay';
 import { activities, smileys, toCharacter } from './emojis';
 import type { PendingDocumentLink } from './link-helper';
 import Selection from './selection';
@@ -299,6 +366,7 @@ const cooked = computed(() => {
 // the textarea may be gone: a focused one removed with its form (back button) still fires change
 function onInput() {
   if (textarea.value) {
+    text.value = textarea.value.value;
     emit('update:modelValue', textarea.value.value);
   }
 }
@@ -318,12 +386,26 @@ watch(
     if (textarea.value!.value !== props.modelValue) {
       textarea.value!.value = props.modelValue;
     }
+    text.value = textarea.value!.value;
   }
 );
 
 onMounted(() => {
   textarea.value!.value = props.modelValue;
   selection = markRaw(new Selection(textarea.value!, onInput));
+  // the copy of the underlines follows the size of the textarea (resized, full screen, the window)
+  if (typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(() => placeOverlay());
+    resizeObserver.observe(textarea.value!);
+  }
+  window.visualViewport?.addEventListener('resize', placeBar);
+  window.visualViewport?.addEventListener('scroll', placeBar);
+});
+
+onBeforeUnmount(() => {
+  resizeObserver?.disconnect();
+  window.visualViewport?.removeEventListener('resize', placeBar);
+  window.visualViewport?.removeEventListener('scroll', placeBar);
 });
 
 // give back focus to textarea: event may have given focus to a button
@@ -539,6 +621,173 @@ function changeSuggestion(suggestion: EditorSuggestion) {
   linkWindow.value!.showChange(textarea.value!.value, suggestion);
 }
 
+// The underlines and the card (docs/link-suggestions.md of v6_api, step 3): the text, as typed
+const text = ref(props.modelValue);
+const overlay = useTemplateRef<HTMLElement>('overlay');
+const cardElement = useTemplateRef<HTMLElement>('cardElement');
+const cardLink = useTemplateRef<HTMLButtonElement>('cardLink');
+let resizeObserver: ResizeObserver | null = null;
+
+const underlinesOn = computed(() => linkSuggestions?.underlines.value ?? false);
+// the setting read last: only for a text with names to link
+const showUnderlines = computed(
+  () => hasLinkSuggestions.value && !preview.value && fieldSuggestions.value.length > 0 && underlinesOn.value
+);
+const overlayTextParts = computed(() =>
+  overlayParts(
+    text.value,
+    fieldSuggestions.value.filter((s) => text.value.slice(s.start, s.end) === s.matched)
+  )
+);
+const overlayStyle = ref<Record<string, string>>({});
+
+// a phone: a bar above the keyboard rather than a card the keyboard would hide
+const isPhone = ref(false);
+const PHONE_QUERY = '(max-width: 599px)';
+
+function placeOverlay() {
+  const area = textarea.value;
+  if (!area) {
+    return;
+  }
+  if (overlay.value) {
+    overlayStyle.value = mirrorStyle(area);
+    overlay.value.scrollTop = area.scrollTop;
+  }
+  placeCard();
+}
+
+watch([showUnderlines, text, () => fullScreen.value], () => nextTick(placeOverlay), { flush: 'post' });
+
+function onUnderlinesSwitch(event: Event) {
+  linkSuggestions?.setUnderlines((event.target as HTMLInputElement).checked);
+  if (!(event.target as HTMLInputElement).checked) {
+    closeCard(false);
+  }
+}
+
+// the card of a suggestion: its place under its words
+const card = ref<EditorSuggestion | null>(null);
+const cardStyle = ref<Record<string, string>>({});
+const barStyle = ref<Record<string, string>>({});
+
+const suggestionAt = (position: number) =>
+  fieldSuggestions.value.find(
+    (s) => position >= s.start && position <= s.end && text.value.slice(s.start, s.end) === s.matched
+  ) ?? null;
+
+function placeCard() {
+  if (!card.value || isPhone.value) {
+    return;
+  }
+  const mark = overlay.value?.querySelector<HTMLElement>(`mark[data-start="${card.value.start}"]`);
+  const content = textarea.value?.parentElement;
+  if (!mark || !content) {
+    return;
+  }
+  const words = mark.getBoundingClientRect();
+  const box = content.getBoundingClientRect();
+  const area = textarea.value!.getBoundingClientRect();
+  // out of view, scrolled away in the textarea: hidden until it is back
+  const hidden = words.bottom < area.top || words.top > area.bottom;
+  const width = Math.min(320, box.width - 16);
+  const left = Math.max(8, Math.min(words.left - box.left, box.width - width - 8));
+  cardStyle.value = {
+    top: `${words.bottom - box.top + 4}px`,
+    left: `${left}px`,
+    width: `${width}px`,
+    visibility: hidden ? 'hidden' : 'visible',
+  };
+}
+
+// the bar of a phone: at the bottom of what the keyboard leaves visible
+function placeBar() {
+  const viewport = window.visualViewport;
+  if (!card.value || !isPhone.value || !viewport) {
+    return;
+  }
+  // the height of the keyboard; without one, above the bottom bar of the app (the CSS)
+  const below = window.innerHeight - viewport.height - viewport.offsetTop;
+  barStyle.value = below > 1 ? { bottom: `${below}px` } : {};
+}
+
+function openCard(suggestion: EditorSuggestion, byKeyboard: boolean) {
+  isPhone.value = typeof window.matchMedia === 'function' && window.matchMedia(PHONE_QUERY).matches;
+  card.value = suggestion;
+  nextTick(() => {
+    placeCard();
+    placeBar();
+    if (byKeyboard) {
+      cardLink.value?.focus();
+    }
+  });
+}
+
+function closeCard(backToText: boolean) {
+  const closed = card.value;
+  card.value = null;
+  if (backToText && closed && textarea.value) {
+    textarea.value.focus();
+    textarea.value.setSelectionRange(closed.end, closed.end);
+  }
+}
+
+// a click or a tap on underlined words opens their card; elsewhere, it closes
+function onTextareaClick() {
+  const area = textarea.value!;
+  if (!showUnderlines.value || area.selectionStart !== area.selectionEnd) {
+    closeCard(false);
+    return;
+  }
+  const suggestion = suggestionAt(area.selectionStart);
+  if (suggestion) {
+    openCard(suggestion, false);
+  } else {
+    closeCard(false);
+  }
+}
+
+// Alt+Enter in underlined words opens their card, its Link button focused; any other key closes it
+function onTextareaKeydown(event: KeyboardEvent) {
+  if (event.key === 'Enter' && event.altKey && hasLinkSuggestions.value) {
+    const suggestion = suggestionAt(textarea.value!.selectionStart);
+    if (suggestion) {
+      event.preventDefault();
+      openCard(suggestion, true);
+    }
+    return;
+  }
+  if (card.value && !['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) {
+    closeCard(false);
+  }
+}
+
+function linkFromCard() {
+  const suggestion = card.value;
+  closeCard(false);
+  if (suggestion) {
+    linkSuggestion(suggestion);
+  }
+}
+
+function changeFromCard() {
+  const suggestion = card.value;
+  closeCard(false);
+  if (suggestion) {
+    changeSuggestion(suggestion);
+  }
+}
+
+// the words of the card changed or linked meanwhile: no card
+watch(fieldSuggestions, (now) => {
+  if (card.value && !now.some((s) => s.start === card.value!.start && s.matched === card.value!.matched)) {
+    const moved = now.find(
+      (s) => s.matched === card.value!.matched && s.target.document_id === card.value!.target.document_id
+    );
+    card.value = moved ?? null;
+  }
+});
+
 function replaceSuggestion(start: number, end: number, written: string) {
   if (changing) {
     linkSuggestions!.drop(changing);
@@ -686,6 +935,98 @@ function handleQuote() {
 
   .markdown-editor-content {
     position: relative;
+  }
+
+  /* the copy of the text over the textarea: only its underlines show (underline-overlay.ts) */
+  .link-underlines {
+    position: absolute;
+    z-index: 1;
+    margin: 0;
+    overflow: hidden;
+    pointer-events: none;
+    color: transparent;
+    background: none;
+
+    mark {
+      color: transparent;
+      background: none;
+      border-radius: 2px;
+      text-decoration: underline dotted var(--c2c-link-text);
+      text-decoration-thickness: 2px;
+      text-underline-offset: 3px;
+
+      &.is-active {
+        background: color-mix(in srgb, var(--c2c-link) 18%, transparent);
+      }
+    }
+  }
+
+  .link-card {
+    position: absolute;
+    z-index: 2;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--app-border);
+    border-radius: 4px;
+    background: var(--app-surface);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+
+    &.is-bar {
+      position: fixed;
+      bottom: var(--c2c-bottom-bar-height, 0px);
+      left: 0;
+      right: 0;
+      z-index: 40;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem 0.75rem;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.5rem 0.75rem calc(0.5rem + env(safe-area-inset-bottom));
+      border-width: 1px 0 0;
+      border-radius: 0;
+      box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.18);
+    }
+
+    .suggestion-target {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+      margin: 0;
+
+      .details {
+        margin-left: 0.5rem;
+        font-size: 0.875rem;
+        color: var(--app-text-muted);
+      }
+    }
+
+    .written {
+      display: block;
+      margin: 0.375rem 0;
+      color: inherit;
+      font-size: 0.8125rem;
+      overflow-wrap: anywhere;
+    }
+
+    .buttons {
+      margin: 0;
+
+      .button {
+        margin-bottom: 0;
+      }
+    }
+
+    .hint {
+      margin-top: 0.25rem;
+      font-size: 0.75rem;
+      color: var(--app-text-muted);
+    }
+  }
+
+  .underline-switch {
+    display: block;
+    margin-top: 0.375rem;
+    font-size: 0.875rem;
   }
 
   .missing-links-button {
