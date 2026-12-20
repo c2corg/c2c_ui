@@ -230,6 +230,20 @@ watch(
   }
 );
 
+// the address changed otherwise (the tab clicked again, without filters): the filters follow it. Those written above
+// are the same: nothing changes.
+watch(
+  () => route.query,
+  () => {
+    const asked = filtersOfRoute();
+    for (const name of Object.keys(asked) as (keyof typeof asked)[]) {
+      if (filters[name] !== asked[name]) {
+        (filters[name] as string) = asked[name];
+      }
+    }
+  }
+);
+
 const locales = ref<SuggestedLocale[]>([]);
 const total = ref(0);
 const counts = ref<Record<string, number> | null>(null);

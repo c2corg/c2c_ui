@@ -187,6 +187,21 @@ describe('LinkSuggestions', () => {
     expect(router.currentRoute.value.query).toEqual({ type: 'r', lang: 'fr', rule: 'near_full', action: 'remove' });
   });
 
+  it('follows the address changed otherwise: the tab clicked again shows every suggestion', async () => {
+    api.getLinkSuggestions.mockReturnValue(answer({ total: 1, counts: { high: 1 }, locales: [locale()] }));
+    await router.replace({ query: { level: 'check', type: 'r' } });
+    const wrapper = mount(LinkSuggestions, { global: global() });
+    await flushPromises();
+
+    await router.push({ query: {} });
+    await flushPromises();
+    expect((wrapper.find('#link-suggestions-level').element as HTMLSelectElement).value).toBe('');
+    expect((wrapper.find('#link-suggestions-type').element as HTMLSelectElement).value).toBe('');
+    expect(api.getLinkSuggestions).toHaveBeenLastCalledWith(0, 30, expect.objectContaining({ level: undefined }));
+    expect(api.getLinkSuggestions).toHaveBeenCalledTimes(2);
+    expect(router.currentRoute.value.query).toEqual({});
+  });
+
   it('tries the first page again, with the filters chosen', async () => {
     api.getLinkSuggestions.mockReturnValue(failure(502));
     const wrapper = mount(LinkSuggestions, { global: global() });
