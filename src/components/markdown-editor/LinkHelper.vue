@@ -331,8 +331,8 @@ function show(selected?: string | null) {
   label.value = inserted.label;
   target.value = null;
   resolved.value = null;
-  resolving = null;
-  // the same address as at the last opening: the watcher does not run, its document is read again here
+  // the same address as at the last opening: the watcher does not run, its document is read again here (unless
+  // still asked for: its answer comes)
   resolve(address.value);
   shown.value = true;
   modal.value!.show();
