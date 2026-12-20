@@ -127,7 +127,7 @@ describe('YetiMap', () => {
     expect(panel).not.toBeNull();
     // the group under the header of the base layers (the sections of Yeti come before)
     const baseHeader = [...panel.querySelectorAll('header')].find(
-      (header) => header.textContent?.trim() === 'Base layer'
+      (header) => header.querySelector('span')?.textContent?.trim() === 'Base layer'
     )!;
     baseHeader.nextElementSibling!.children[1].dispatchEvent(new MouseEvent('click', { bubbles: true }));
     await flushPromises();
