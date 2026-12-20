@@ -54,6 +54,10 @@
                   ? { click: (event: MouseEvent) => onOptionClick(event, document) }
                   : { mousedown: (event: MouseEvent) => onOptionMousedown(event, document) }
               "
+              :tabindex="linkOptions ? undefined : 0"
+              :role="linkOptions ? undefined : 'option'"
+              @keydown.enter="onOptionKey($event, document)"
+              @keydown.space="onOptionKey($event, document)"
               @keydown.down.prevent="focusSibling($event, 1)"
               @keydown.up.prevent="focusSibling($event, -1)"
               class="dropdown-item dropdown-item-option dropdown-item-result columns is-mobile is-gapless is-vcentered has-cursor-pointer"
@@ -533,6 +537,15 @@ function onOptionClick(event: MouseEvent, document: C2cDocument) {
   toggle(document);
 }
 
+// Enter or Space on a result which is not a link picks it (a link follows its click)
+function onOptionKey(event: KeyboardEvent, document: C2cDocument) {
+  if (props.linkOptions) {
+    return;
+  }
+  event.preventDefault();
+  toggle(document);
+}
+
 // the keyboard: Down from the input to the first result, then Up and Down between the results, not the creation links
 // (Enter picks it)
 function options(): HTMLElement[] {
@@ -540,7 +553,6 @@ function options(): HTMLElement[] {
 }
 
 function focusFirstOption(event: KeyboardEvent) {
-  if (!props.linkOptions) return;
   const first = options()[0];
   if (first) {
     event.preventDefault();
@@ -549,7 +561,6 @@ function focusFirstOption(event: KeyboardEvent) {
 }
 
 function focusSibling(event: KeyboardEvent, step: number) {
-  if (!props.linkOptions) return;
   const all = options();
   const index = all.indexOf(event.currentTarget as HTMLElement) + step;
   if (index < 0) {

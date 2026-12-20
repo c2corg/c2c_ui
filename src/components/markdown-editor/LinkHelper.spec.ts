@@ -107,6 +107,20 @@ describe('LinkHelper', () => {
     expect(written(wrapper)).toBe('[[routes/53811#descente|Dôme : Versant N]]');
   });
 
+  it('reads the document of the same address again when opened again', async () => {
+    api.getDocumentLink.mockResolvedValue({
+      data: { document_id: 53811, link: 'routes/53811', document_type: 'r', title: 'Versant N', title_prefix: 'Dôme' },
+    });
+    const wrapper = mountHelper();
+    const url = 'https://www.camptocamp.org/routes/53811';
+    await show(wrapper, url);
+    expect(written(wrapper)).toBe('[[routes/53811|Dôme : Versant N]]');
+
+    await show(wrapper, url);
+    expect(written(wrapper)).toBe('[[routes/53811|Dôme : Versant N]]');
+    expect(api.getDocumentLink).toHaveBeenCalledTimes(2);
+  });
+
   it('writes an address of the site the API does not give as a web link, to make internal later', async () => {
     api.getDocumentLink.mockRejectedValue(new Error('offline'));
     const wrapper = mountHelper();
