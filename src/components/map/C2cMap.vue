@@ -301,7 +301,14 @@
                       title: DENSITY_OVERLAYS[type].title,
                       glyph: lineGlyph(DENSITY_OVERLAYS[type].trackColor),
                     }"
-                  />
+                  >
+                    <!-- discreet: behind the gear of the outings overlay -->
+                    <template v-if="type === 'outing'" #settings>
+                      <input-checkbox v-model="partnerTracksEnabled" class="mt-2">
+                        <span v-translate>Include partner outings</span>
+                      </input-checkbox>
+                    </template>
+                  </overlay-chip>
                 </template>
                 <overlay-chip
                   v-if="showWaypointsOverlay"
@@ -491,13 +498,23 @@
       <ul>
         <li
           v-for="entry of trackPanelEntries"
-          :key="`${entry.document.type}-${entry.document.document_id}`"
+          :key="`${entry.document.type}-${overlayTrackId(entry.document)}`"
           @mouseenter="highlightTrack(entry)"
           @mouseleave="highlightTrack(null)"
         >
           <span class="track-swatch" :style="trackSwatchStyle(entry.document)" />
           <div class="track-description">
+            <!-- an outing of a partner: its page on their site -->
+            <a
+              v-if="isPartnerTrack(entry.document)"
+              :href="entry.document.url"
+              target="_blank"
+              rel="noopener"
+              @click="closeTrackPanel"
+              >{{ entry.document.title }}</a
+            >
             <router-link
+              v-else
               :to="{
                 name: $documentUtils.getDocumentType(entry.document.type),
                 params: { id: entry.document.document_id },
@@ -598,8 +615,12 @@ import {
   type DensityFilters,
   type DensityTrack,
   type DensityType,
+  type OverlayTrack,
   densityLayers,
   heatmapWeight,
+  isPartnerTrack,
+  overlayTrackId,
+  overlayTracksOf,
   snapExtent,
   sortTracks,
   trackHighlightLayers,
@@ -711,7 +732,7 @@ import type { EditGeometry } from '@/js/geo/track-edit/track-ops';
 import { positionError } from '@/js/geolocation';
 import { formatDistance } from '@/js/length-format';
 import { opensInNewTab } from '@/js/new-tab';
-import { isOtherSite } from '@/js/partner-sources';
+import { isOtherSite, sourceColor } from '@/js/partner-sources';
 import { replaceRoute } from '@/js/replace-route';
 import { dayIn, formatTimeOfDay, timeZoneOf } from '@/js/time-zone';
 import { notify, toast } from '@/js/toast';
@@ -1268,6 +1289,10 @@ const attributions = computed(() => {
   }
   const credits = shown.filter(inView).map((layer) => layer.attribution);
   if (is3d.value) credits.push(terrainSource.attribution);
+  // the tracks of the partner outings drawn
+  if (partnerSources.value.length && !flyover.value) {
+    credits.push($gettext('%{sources} contributors', { sources: partnerSources.value.join(', ') }));
+  }
   credits.push(...props.extraAttributions);
   return [...new Set(credits)];
 });
@@ -2363,7 +2388,8 @@ function pickAt(point: { x: number; y: number }, tolerance: number, otherLayerId
       : hits.find((h) => !trackLayerIds.includes(h.layer.id));
   // the most recent track, else the marker
   const document =
-    clickedTracks[0]?.document ?? (hit ? featuresByKey.get(hit.properties?.key as string)?.document : undefined);
+    (clickedTracks[0]?.document as DensityTrack | undefined) ??
+    (hit ? featuresByKey.get(hit.properties?.key as string)?.document : undefined);
   return { clickedTracks, hit, document };
 }
 
@@ -2442,7 +2468,7 @@ function onDocumentsClick(event: MapMouseEvent) {
     } else if ((document.type as string) === 'z') {
       emit('waypoint-clicked', document);
     } else if (document.type === 's') {
-      emit('stop-clicked', document.document_id);
+      emit('stop-clicked', document.document_id as number);
     } else if (isNavigable(document as C2cDocument)) {
       // Ctrl, Cmd, Shift: another tab, as a link. Otherwise a sheet of what the page answers first, with links to it
       // (on a canvas, a finger can neither open another tab nor ask for the menu of the system)
@@ -2753,7 +2779,7 @@ watch(online, (value) => value && updateWaypointsOverlay());
 
 // --- the "Tracks" and "Routes" overlays ---
 
-type TrackEntry = { document: DensityTrack; type: DensityType; geometry: Geometry };
+type TrackEntry = { document: OverlayTrack; type: DensityType; geometry: Geometry };
 
 // the overlays are on every map, except when comparing two versions of a document
 const showDensityOverlays = computed(() => tracksOverlayEnabled && !props.oldDocument && !props.newDocument);
@@ -2762,6 +2788,10 @@ const densityEnabled = reactive<Record<DensityType, boolean>>({
   outing: showDensityOverlays.value && !!initialSettings.overlays?.includes('outing'),
   route: showDensityOverlays.value && !!initialSettings.overlays?.includes('route'),
 });
+// the tracks of the partner outings (skitour, gulliver...) in the outings overlay: an option behind its gear, off by default
+const partnerTracksEnabled = ref(showDensityOverlays.value && !!initialSettings.partnerTracks);
+// the sources of the partner tracks drawn, for the attributions
+const partnerSources = ref<string[]>([]);
 // set when the API answers that the overlays are turned off: they are no longer offered
 const densityUnavailable = ref(false);
 // the tracks drawn, by key, with the ones of the panel
@@ -2774,7 +2804,7 @@ const trackPanelCount = ref<{ count: number; capped: boolean } | null>(null);
 // false just after a tap opened the panel: the click that follows it would land on the panel
 const trackPanelReady = ref(true);
 // the track under the pointer, and how many others are there
-const trackTooltip = ref<{ document: DensityTrack; others: number } | null>(null);
+const trackTooltip = ref<{ document: OverlayTrack; others: number } | null>(null);
 let trackTooltipMarker: Marker | null = null;
 let highlightedTrack: TrackEntry | null = null;
 
@@ -2913,7 +2943,15 @@ function onEditAction(action: MapEditAction) {
 // the routes and outings drawn by each overlay, for the page to list them
 const overlayTracks: Record<DensityType, DensityTrack[]> = { outing: [], route: [] };
 
-function setOverlayTracks(type: DensityType, documents: DensityTrack[]) {
+function setOverlayTracks(type: DensityType, tracks: OverlayTrack[]) {
+  if (type === 'outing') {
+    // plain ids: they go to the attributions, which are HTML
+    partnerSources.value = [...new Set(tracks.filter(isPartnerTrack).map((track) => track.source))]
+      .filter((source) => /^[\w-]+$/.test(source))
+      .sort();
+  }
+  // the lists of the pages are of the documents of c2c: the partner tracks are on the map only
+  const documents = tracks.filter((track): track is DensityTrack => !isPartnerTrack(track));
   if (!overlayTracks[type].length && !documents.length) return;
   overlayTracks[type] = documents;
   emit('overlay-tracks', sortTracks([...overlayTracks.outing, ...overlayTracks.route]));
@@ -2939,16 +2977,20 @@ const densityRequestIds: Record<DensityType, number> = { outing: 0, route: 0 };
 
 const densityFilters = (type: DensityType) => (type === 'outing' ? props.tracksFilters : props.routesFilters) ?? {};
 
-function trackSwatchStyle(document: DensityTrack) {
+function trackSwatchStyle(document: OverlayTrack) {
   const { trackColor, casingColor } = DENSITY_OVERLAYS[document.type === 'o' ? 'outing' : 'route'];
-  return { background: trackColor, borderColor: casingColor };
+  return isPartnerTrack(document)
+    ? { background: sourceColor(document.source), borderColor: '#ffffff' }
+    : { background: trackColor, borderColor: casingColor };
 }
 
 // the track drawn again on top, thicker
 function highlightTrack(entry: TrackEntry | null) {
   highlightedTrack = entry;
   (map?.getSource('track-highlight') as GeoJSONSource | undefined)?.setData(
-    entry ? { type: 'Feature', geometry: entry.geometry, properties: { type: entry.type } } : EMPTY_COLLECTION
+    entry
+      ? { type: 'Feature', geometry: entry.geometry, properties: { type: entry.type, ...trackSource(entry) } }
+      : EMPTY_COLLECTION
   );
 }
 
@@ -2958,14 +3000,16 @@ function hideTrackTooltip() {
 }
 
 // the entries of the tracks of an answer of the API, in longitude, latitude
-const trackEntries = (type: DensityType, documents: DensityTrack[]) =>
+const trackEntries = (type: DensityType, documents: OverlayTrack[]) =>
   documents.map((document) => ({
     document,
     type,
     geometry: geometryToLonLat(JSON.parse(document.geometry.geom_detail) as Geometry & { coordinates: Position[] }),
   }));
 
-const trackKey = (entry: TrackEntry) => `track:${entry.type}:${entry.document.document_id}`;
+const trackKey = (entry: TrackEntry) => `track:${entry.type}:${overlayTrackId(entry.document)}`;
+// the property of the features of a partner track that has its color (density-overlays.ts)
+const trackSource = (entry: TrackEntry) => (isPartnerTrack(entry.document) ? { source: entry.document.source } : {});
 
 function showDensity(type: DensityType, heatmap: boolean) {
   map?.setLayoutProperty(`heatmap-${type}`, 'visibility', visibility(heatmap));
@@ -3012,7 +3056,9 @@ async function updateDensityOverlay(type: DensityType) {
   // a box on a grid, so that small moves of the map ask for the same thing: the answer is already there (and the
   // browser keeps it, the API lets it)
   const params = { ...densityFilters(type), bbox: snapExtent(getExtent()).join(',') };
-  const key = JSON.stringify([params, $language.current, tracksShown]);
+  // the partner tracks are drawn with the tracks only: the density and the lists of the most recent ones are of c2c
+  const trackParams = type === 'outing' && partnerTracksEnabled.value ? { ...params, partners: 1 } : params;
+  const key = JSON.stringify([tracksShown ? trackParams : params, $language.current, tracksShown]);
   if (key === shownDensity[type]) return;
   const requestId = ++densityRequestIds[type];
   const isCurrent = () => requestId === densityRequestIds[type] && densityEnabled[type] && !!map;
@@ -3021,23 +3067,24 @@ async function updateDensityOverlay(type: DensityType) {
   const { signal } = (densityRequests[type] = new AbortController());
   try {
     if (tracksShown) {
-      const { data } = await overlay.getTracks({ ...params, pl: $language.current }, signal);
+      const { data } = await overlay.getTracks({ ...trackParams, pl: $language.current }, signal);
       if (!isCurrent()) return;
       if (!data.truncated) {
         closeTrackPanel();
         [...tracks.keys()].filter((k) => k.startsWith(`track:${type}:`)).forEach((k) => tracks.delete(k));
-        const entries = trackEntries(type, data.documents);
+        const drawn = overlayTracksOf(data.documents);
+        const entries = trackEntries(type, drawn);
         entries.forEach((entry) => tracks.set(trackKey(entry), entry));
         (map!.getSource(`tracks-${type}`) as GeoJSONSource).setData({
           type: 'FeatureCollection',
           features: entries.map((entry) => ({
             type: 'Feature',
             geometry: entry.geometry,
-            properties: { key: trackKey(entry) },
+            properties: { key: trackKey(entry), ...trackSource(entry) },
           })),
         });
         showDensity(type, false);
-        setOverlayTracks(type, data.documents);
+        setOverlayTracks(type, drawn);
         shownDensity[type] = key;
         return;
       }
@@ -3142,7 +3189,7 @@ function listRecentTracks(event: MapMouseEvent, touch: boolean) {
         signal
       );
       return {
-        entries: trackEntries(type, data.documents),
+        entries: trackEntries(type, overlayTracksOf(data.documents)),
         truncated: data.truncated,
         count: data.count,
         capped: data.count_capped ?? false,
@@ -4531,6 +4578,7 @@ function writeSettingsToUrl() {
       base: base.value,
       slopes: slopes.value,
       overlays: DENSITY_TYPES.filter((type) => densityEnabled[type]),
+      partnerTracks: partnerTracksEnabled.value,
       points: pointOverlays.shownIds(),
       // only when it differs from the default of the page: no noise in the URLs of /map
       ...(showWaypointsOverlay.value &&
@@ -4548,9 +4596,17 @@ function writeSettingsToUrl() {
     replaceRoute(router, { query, hash: route.hash }, writeSettingsToUrl);
 }
 watch(
-  [base, slopes, protectionAreasVisible, () => props.pinnedSide, () => pointOverlays.shownIds().join()],
+  [
+    base,
+    slopes,
+    protectionAreasVisible,
+    partnerTracksEnabled,
+    () => props.pinnedSide,
+    () => pointOverlays.shownIds().join(),
+  ],
   writeSettingsToUrl
 );
+watch(partnerTracksEnabled, () => updateDensityOverlay('outing'));
 // a document page shows the settings kept on this device: they are written at once, and again on the page of the next
 // document (a link to it has none)
 if (props.rememberSettings) {
@@ -4565,10 +4621,12 @@ watch(settingsInUrl, () => {
     base: baseLayers[0].title,
     slopes: [],
     overlays: [],
+    partnerTracks: false,
     protection: props.protectionAreasByDefault,
     ...parseMapUrl(route.query),
   };
   base.value = settings.base;
+  partnerTracksEnabled.value = showDensityOverlays.value && settings.partnerTracks;
   if (settings.slopes.join() !== slopes.value.join()) slopes.value = settings.slopes;
   protectionAreasVisible.value = settings.protection;
   for (const type of DENSITY_TYPES)

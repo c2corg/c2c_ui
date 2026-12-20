@@ -11,6 +11,7 @@ import { DISPLAY_URL_KEYS } from './map-url-keys';
 import type { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';
 import type { densityHeatmap, densityTrack, densityTracks } from '@/js/apis/c2c/schemas';
+import { SOURCE_COLORS } from '@/js/partner-sources';
 
 export type DensityType = 'outing' | 'route';
 
@@ -67,7 +68,22 @@ export function heatmapWeight(count: number, maxCount: number) {
 // the answers of the endpoints, once the request is done
 export type DensityHeatmap = z.input<typeof densityHeatmap>;
 export type DensityTracks = z.input<typeof densityTracks>;
-export type DensityTrack = z.input<typeof densityTrack>;
+type RawTrack = z.input<typeof densityTrack>;
+// a track of a document of c2c, or of a partner outing (`partners=1`: no document, but the id `<source>:<id>`, its
+// source and the url of its page there)
+export type DensityTrack = RawTrack & { document_id: number };
+export type PartnerTrack = RawTrack & { id: string; source: string };
+export type OverlayTrack = DensityTrack | PartnerTrack;
+
+export const isPartnerTrack = (track: RawTrack): track is PartnerTrack =>
+  track.document_id === undefined && !!track.id && !!track.source;
+
+/** The tracks of an answer of the API that can be drawn: a document of c2c, or a partner outing */
+export const overlayTracksOf = (tracks: RawTrack[]): OverlayTrack[] =>
+  tracks.filter((track): track is OverlayTrack => track.document_id !== undefined || isPartnerTrack(track));
+
+/** The key of a track on the map: the id of a partner outing, else the id of the document */
+export const overlayTrackId = (track: OverlayTrack) => (isPartnerTrack(track) ? track.id : track.document_id);
 
 export const DENSITY_OVERLAYS: Record<
   DensityType,
@@ -117,18 +133,44 @@ const heatmapColor = (gradient: string[]): ExpressionSpecification => [
   }),
 ];
 
+// The color of a track of a partner outing, by the `source` of its feature (the outings of c2c have none, and keep the
+// color of their overlay). Partner colors are dark, so their casing is white (that of the routes overlay)
+const sourceTrackColor = (trackColor: string): ExpressionSpecification =>
+  [
+    'match',
+    ['to-string', ['coalesce', ['get', 'source'], '']],
+    ...Object.entries(SOURCE_COLORS)
+      .filter(([source]) => source !== 'c2c')
+      .flatMap(([source, color]) => [source, color]),
+    trackColor,
+  ] as ExpressionSpecification;
+const partnerCasingColor = (casingColor: string): ExpressionSpecification => [
+  'case',
+  ['has', 'source'],
+  '#ffffff',
+  casingColor,
+];
+
 const trackLayers = (id: string, type: DensityType, casingWidth: number, width: number): LayerSpecification[] => {
   const { casingColor, trackColor } = DENSITY_OVERLAYS[type];
   const layout = { 'line-cap': 'round', 'line-join': 'round' } as const;
+  // only the outings have tracks of partners
+  const partners = type === 'outing';
   return [
     {
       id: `${id}-casing`,
       type: 'line',
       source: id,
       layout,
-      paint: { 'line-color': casingColor, 'line-width': casingWidth },
+      paint: { 'line-color': partners ? partnerCasingColor(casingColor) : casingColor, 'line-width': casingWidth },
     },
-    { id: `${id}-line`, type: 'line', source: id, layout, paint: { 'line-color': trackColor, 'line-width': width } },
+    {
+      id: `${id}-line`,
+      type: 'line',
+      source: id,
+      layout,
+      paint: { 'line-color': partners ? sourceTrackColor(trackColor) : trackColor, 'line-width': width },
+    },
   ];
 };
 
@@ -266,7 +308,7 @@ export function searchOverlayFilters(
 
 // The tracks in the order they are listed: the routes first, by title (there are fewer of them), then the outings,
 // the most recent ones first.
-export function sortTracks<T extends Pick<DensityTrack, 'type' | 'title' | 'date_end' | 'document_id'>>(
+export function sortTracks<T extends Pick<OverlayTrack, 'type' | 'title' | 'date_end' | 'document_id' | 'id'>>(
   tracks: T[]
 ): T[] {
   const rank = (track: T) => (track.type === 'o' ? 1 : 0);
@@ -277,8 +319,12 @@ export function sortTracks<T extends Pick<DensityTrack, 'type' | 'title' | 'date
     }
     if (a.type === 'o') {
       // ISO dates: the text order is the date one
-      return (b.date_end ?? '').localeCompare(a.date_end ?? '') || b.document_id - a.document_id;
+      return (
+        (b.date_end ?? '').localeCompare(a.date_end ?? '') ||
+        (b.document_id ?? 0) - (a.document_id ?? 0) ||
+        (b.id ?? '').localeCompare(a.id ?? '')
+      );
     }
-    return (a.title ?? '').localeCompare(b.title ?? '') || a.document_id - b.document_id;
+    return (a.title ?? '').localeCompare(b.title ?? '') || (a.document_id ?? 0) - (b.document_id ?? 0);
   });
 }

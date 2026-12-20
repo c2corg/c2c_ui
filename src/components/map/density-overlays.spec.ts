@@ -1,12 +1,20 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  densityLayers,
   documentOverlayFilters,
   heatmapWeight,
+  isPartnerTrack,
+  type OverlayTrack,
+  overlayTrackId,
+  overlayTracksOf,
   searchOverlayFilters,
   snapExtent,
   sortTracks,
+  trackHighlightLayers,
 } from './density-overlays';
+
+import { densityTracks } from '@/js/apis/c2c/schemas';
 
 describe('snapExtent', () => {
   it('contains the view, and is at most one and a half times as wide', () => {
@@ -227,5 +235,64 @@ describe('heatmapWeight', () => {
 
   it('copes with an empty map', () => {
     expect(heatmapWeight(0, 0)).toBe(0);
+  });
+});
+
+describe('the tracks of the partner outings', () => {
+  const geometry = { geom_detail: '{"type":"LineString","coordinates":[[0,0],[1,1]]}' };
+  const hike = { document_id: 7, type: 'o', title: 'Hike', date_end: '2024-01-02', geometry };
+  const partner = {
+    id: 'gulliver:42',
+    source: 'gulliver',
+    type: 'o',
+    title: 'Gita',
+    url: 'https://www.gulliver.it/itinerari/x/42/',
+    date_end: '2024-01-03',
+    geometry,
+  };
+
+  it('are accepted by the answer of the API, next to those of c2c', () => {
+    const answer = { documents: [hike, partner], truncated: false };
+
+    expect(densityTracks.safeParse(answer).success).toBe(true);
+    expect(densityTracks.safeParse({ documents: [{ ...partner, id: 5 }], truncated: false }).success).toBe(false);
+  });
+
+  it('are told from the documents of c2c, and what cannot be drawn is dropped', () => {
+    expect(isPartnerTrack(partner)).toBe(true);
+    expect(isPartnerTrack(hike)).toBe(false);
+    const unknown = { type: 'o', geometry };
+
+    expect(overlayTracksOf([hike, partner, unknown])).toEqual([hike, partner]);
+    expect([hike, partner].map((track) => overlayTrackId(track as never))).toEqual([7, 'gulliver:42']);
+  });
+
+  it('are listed with the outings of c2c, the most recent first, without a document id', () => {
+    const older = { ...partner, id: 'skitour:1', source: 'skitour', date_end: '2024-01-02' };
+
+    expect(sortTracks<OverlayTrack>([hike, older, partner]).map((track) => track.document_id ?? track.id)).toEqual([
+      'gulliver:42',
+      7,
+      'skitour:1',
+    ]);
+  });
+
+  it('are drawn in the color of their source, on a white casing, only for the outings', () => {
+    const paint = (layers: { id: string; paint?: unknown }[], id: string) =>
+      (layers.find((layer) => layer.id === id)!.paint as Record<string, unknown>)['line-color'];
+    const outing = densityLayers('outing');
+
+    const line = paint(outing, 'tracks-outing-line') as unknown[];
+    // the source of the feature, a color per source, and the orange of c2c for the others
+    expect(line[0]).toBe('match');
+    expect(line).toContain('skitour');
+    expect(line).toContain('#1c5a8c');
+    expect(line).not.toContain('c2c');
+    expect(line.at(-1)).toBe('#ff9933');
+    expect(paint(outing, 'tracks-outing-casing')).toEqual(['case', ['has', 'source'], '#ffffff', '#2b2b2b']);
+    // the highlight of a track too
+    expect((paint(trackHighlightLayers(), 'track-highlight-line-outing') as unknown[])[0]).toBe('match');
+    // the routes have no partner
+    expect(paint(densityLayers('route'), 'tracks-route-line')).toBe('#337ab7');
   });
 });
