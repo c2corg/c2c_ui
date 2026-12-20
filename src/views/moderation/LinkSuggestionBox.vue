@@ -869,10 +869,11 @@ function reload() {
   gap: 0.25rem;
 }
 
-/* sticks to the bottom of the screen while the box goes on below it; at its end once the end is in sight */
+/* sticks to the bottom of the screen while the box goes on below it; at its end once the end is in sight. Above the
+   bottom bar of the mobile shell (fixed, over the page): at the bottom of the screen, it would hide the bar */
 .save-bar {
   position: sticky;
-  bottom: 0;
+  bottom: var(--c2c-bottom-bar-height);
   z-index: 2;
   display: flex;
   flex-wrap: wrap;
