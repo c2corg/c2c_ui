@@ -323,8 +323,7 @@ function nameChanged() {
   if (showQuality.value) {
     namesChanged.value = true;
   } else {
-    loadRules();
-    reload();
+    refreshAfterNames();
   }
 }
 
@@ -332,7 +331,14 @@ function closeQuality() {
   showQuality.value = false;
   if (namesChanged.value) {
     namesChanged.value = false;
-    loadRules();
+    refreshAfterNames();
+  }
+}
+
+// marks not saved are kept on a refusal: the list stays as it is, the suggestions a name removed are stale on save
+function refreshAfterNames() {
+  loadRules();
+  if (leaveUnsaved()) {
     reload();
   }
 }

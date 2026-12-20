@@ -728,8 +728,9 @@ function markCorrection(item: LinkSuggestionApplyItem, target: SuggestedDocument
   mark(item, target);
 }
 
-// a duplicate removed is undone from the history (its links), as a decision without its id (dismissed before)
-const canUndo = (item: Done) => item.decision !== null && item.suggestion.action !== 'remove';
+// a duplicate removed is undone from the history (its links); a duplicate dismissed, here
+const canUndo = (item: Done) =>
+  item.decision !== null && (item.outcome === 'dismissed' || item.suggestion.action !== 'remove');
 
 /** Take back a decision saved: a dismissal, or a link (a new version of the text) */
 function undo(item: Done) {

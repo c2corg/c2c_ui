@@ -1305,6 +1305,24 @@ describe('LinkSuggestionBox', () => {
       expect(wrapper.findAll('.suggestion-line')).toHaveLength(1);
     });
 
+    it('undoes a duplicate dismissed, not a duplicate removed', async () => {
+      const duplicate = () => locale({ suggestions: [suggestion(11, { action: 'remove' })] });
+      api.dismissLinkSuggestion.mockReturnValue(answer({ id: 11, outcome: 'dismissed', decision: 92 }));
+      const wrapper = await opened(mount(LinkSuggestionBox, { props: { locale: duplicate() }, global: global() }));
+      await wrapper.find('button.dropdown-item').trigger('click');
+      await save(wrapper);
+      await flushPromises();
+      expect(wrapper.find('.is-done .undo').exists()).toBe(true);
+
+      api.applyLinkSuggestions.mockReturnValue(applied({ decisions: [{ suggestion: 11, decision: 93 }] }));
+      const removed = await opened(mount(LinkSuggestionBox, { props: { locale: duplicate() }, global: global() }));
+      await removed.find('.suggestion-line .button.is-primary').trigger('click');
+      await save(removed);
+      await flushPromises();
+      expect(removed.find('.is-done').exists()).toBe(true);
+      expect(removed.find('.is-done .undo').exists()).toBe(false);
+    });
+
     it('sends a link edited by someone else since to the history', async () => {
       api.applyLinkSuggestions.mockReturnValue(applied());
       api.undoLinkSuggestion.mockReturnValue(failure(409));
@@ -1793,6 +1811,39 @@ describe('LinkSuggestionQuality', () => {
     await flushPromises();
     expect(api.getLinkSuggestions).toHaveBeenCalledTimes(2);
     expect(api.getLinkSuggestionRules).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks before a name changed loads the list again over changes marked, not saved', async () => {
+    api.getLinkSuggestions.mockReturnValue(answer({ total: 1, counts: { high: 1 }, locales: [locale()] }));
+    api.getLinkSuggestionStats.mockReturnValue(answer(STATS));
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('confirm', confirm);
+    const wrapper = mount(LinkSuggestions, { global: global() });
+    await flushPromises();
+    const box = await opened(wrapper.findComponent(LinkSuggestionBox));
+    await box.find('.suggestion-line .button.is-primary').trigger('click');
+
+    await openQuality(wrapper);
+    api.setLinkSuggestionName.mockReturnValue(answer({ key: 'bertol', action: 'allow' }));
+    await wrapper.findComponent(LinkSuggestionQuality).find('.names select').setValue('allow');
+    await flushPromises();
+    await wrapper.findComponent(LinkSuggestionQuality).findAll('button').at(-1)!.trigger('click');
+    await flushPromises();
+    // refused: the list and the mark kept, the rules read again
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(api.getLinkSuggestions).toHaveBeenCalledTimes(1);
+    expect(api.getLinkSuggestionRules).toHaveBeenCalledTimes(2);
+    expect(wrapper.find('.is-draft').exists()).toBe(true);
+
+    confirm.mockReturnValue(true);
+    await openQuality(wrapper);
+    await wrapper.findComponent(LinkSuggestionQuality).find('.names select').setValue('block');
+    await flushPromises();
+    await wrapper.findComponent(LinkSuggestionQuality).findAll('button').at(-1)!.trigger('click');
+    await flushPromises();
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(api.getLinkSuggestions).toHaveBeenCalledTimes(2);
+    vi.unstubAllGlobals();
   });
 
   it('loads the list again when a name is saved after the dialog was closed', async () => {
