@@ -488,6 +488,35 @@ describe('InputDocument', () => {
       expect(listed(wrapper)).toEqual(['@anna']);
     });
 
+    it('picks a result with the keyboard: Down from the input, Down between the results, Enter', async () => {
+      vi.useFakeTimers();
+      const hut = { document_id: 104115, type: 'w', locales: [{ title: 'Refuge des Écrins' }] };
+      const pass = { document_id: 38093, type: 'w', locales: [{ title: 'Col des Écrins' }] };
+      const wrapper = mount(InputDocument, {
+        props: {
+          documentType: 'waypoint',
+          modelValue: undefined,
+          loadSuggestions: vi.fn().mockResolvedValue([hut, pass]),
+        },
+        global,
+        attachTo: document.body,
+      });
+      await wrapper.find('input').trigger('focus');
+      await flushPromises();
+
+      await wrapper.find('input').trigger('keydown', { key: 'ArrowDown' });
+      const options = wrapper.findAll('.dropdown-item-result');
+      expect(options[0]!.attributes('tabindex')).toBe('0');
+      expect(options[0]!.attributes('role')).toBe('option');
+      expect(document.activeElement).toBe(options[0]!.element);
+      await options[0]!.trigger('keydown', { key: 'ArrowDown' });
+      expect(document.activeElement).toBe(options[1]!.element);
+
+      await options[1]!.trigger('keydown', { key: 'Enter' });
+      expect(wrapper.emitted('add')).toEqual([[pass]]);
+      wrapper.unmount();
+    });
+
     it('starts from the text given, and filters documents suggested on their title under their header', async () => {
       vi.useFakeTimers();
       const hut = { document_id: 104115, type: 'w', locales: [{ title: 'Refuge des Écrins' }] };

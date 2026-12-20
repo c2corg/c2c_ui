@@ -177,8 +177,22 @@ const editedLocale = computed(() => props.document.locales![0]);
 // the documents associated with the edited one, which its texts often name: proposed first by the link button of the
 // markdown fields (not the images, inserted by their own button, nor the users)
 const LINKED_ASSOCIATIONS = ['waypoints', 'routes', 'articles', 'books', 'areas', 'xreports', 'outings'] as const;
+// the type of the documents of each list, for one given without it (its link is written from its type)
+const ASSOCIATION_TYPES: Record<(typeof LINKED_ASSOCIATIONS)[number], string> = {
+  waypoints: 'w',
+  routes: 'r',
+  articles: 'c',
+  books: 'b',
+  areas: 'a',
+  xreports: 'x',
+  outings: 'o',
+};
 const associatedDocuments = computed<C2cDocument[]>(() =>
-  LINKED_ASSOCIATIONS.flatMap((name) => props.document.associations?.[name] ?? [])
+  LINKED_ASSOCIATIONS.flatMap((name) =>
+    (props.document.associations?.[name] ?? []).map((document) =>
+      document.type ? document : { ...document, type: ASSOCIATION_TYPES[name] }
+    )
+  )
 );
 
 // what the field edits: its value is bound by the field name, whatever the type of the field

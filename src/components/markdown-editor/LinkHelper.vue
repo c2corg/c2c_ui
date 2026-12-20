@@ -7,12 +7,26 @@
     <div class="tabs">
       <ul role="tablist">
         <li :class="{ 'is-active': tab === 'document' }">
-          <a role="tab" :aria-selected="tab === 'document'" href="#" @click.prevent="tab = 'document'">
+          <a
+            id="link-helper-tab-document"
+            role="tab"
+            aria-controls="link-helper-panel"
+            :aria-selected="tab === 'document'"
+            href="#"
+            @click.prevent="tab = 'document'"
+          >
             {{ $gettext('Camptocamp document') }}
           </a>
         </li>
         <li :class="{ 'is-active': tab === 'address' }">
-          <a role="tab" :aria-selected="tab === 'address'" href="#" @click.prevent="tab = 'address'">
+          <a
+            id="link-helper-tab-address"
+            role="tab"
+            aria-controls="link-helper-panel"
+            :aria-selected="tab === 'address'"
+            href="#"
+            @click.prevent="tab = 'address'"
+          >
             {{ $gettext('Web address') }}
           </a>
         </li>
@@ -20,7 +34,13 @@
     </div>
 
     <!-- a document of the site: [[type/id|label]] -->
-    <div v-if="tab === 'document'" class="field">
+    <div
+      v-if="tab === 'document'"
+      id="link-helper-panel"
+      class="field"
+      role="tabpanel"
+      aria-labelledby="link-helper-tab-document"
+    >
       <label class="label">{{ $gettext('Search a document') }}</label>
       <input-document
         v-if="shown"
@@ -40,7 +60,7 @@
     </div>
 
     <!-- a web address; one of a document of the site is written [[type/id#anchor|label]] too -->
-    <div v-else class="field">
+    <div v-else id="link-helper-panel" class="field" role="tabpanel" aria-labelledby="link-helper-tab-address">
       <label class="label" for="link-helper-url">{{ $gettext('Web address') }}</label>
       <div class="control">
         <input id="link-helper-url" ref="urlInput" v-model="url" class="input" inputmode="url" placeholder="https://" />
@@ -127,13 +147,23 @@ const targetTitle = computed(() => (target.value ? $documentUtils.getDocumentTit
 const address = computed(() => parseSiteDocumentAddress(url.value));
 const resolved = ref<{ documentId: number; link: string; title: string } | null>(null);
 
-watch(address, (current) => {
-  if (!current || resolved.value?.documentId === current.documentId) {
+// the document of the address typed, read once per address (the one asked for, or got)
+let resolving: number | null = null;
+
+function resolve(current: ReturnType<typeof parseSiteDocumentAddress>) {
+  if (!current || resolved.value?.documentId === current.documentId || resolving === current.documentId) {
     return;
   }
   resolved.value = null;
+  resolving = current.documentId;
+  const done = () => {
+    if (resolving === current.documentId) {
+      resolving = null;
+    }
+  };
   c2c.getDocumentLink(current.documentId, $language.current).then(
     (response) => {
+      done();
       // the address may have changed meanwhile
       if (address.value?.documentId !== current.documentId) {
         return;
@@ -150,9 +180,11 @@ watch(address, (current) => {
       };
     },
     // unknown, or the API failing: written as a web link, made internal later if the API answers then
-    () => undefined
+    done
   );
-});
+}
+
+watch(address, resolve);
 
 const defaultLabel = computed(() => {
   if (tab.value === 'document') {
@@ -185,6 +217,9 @@ function show(selected?: string | null) {
   label.value = inserted.label;
   target.value = null;
   resolved.value = null;
+  resolving = null;
+  // the same address as at the last opening: the watcher does not run, its document is read again here
+  resolve(address.value);
   shown.value = true;
   modal.value!.show();
   nextTick(() => (tab.value === 'document' ? search.value?.focus?.() : urlInput.value?.focus()));
