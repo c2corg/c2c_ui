@@ -165,7 +165,7 @@ describe('TrackEditor', () => {
     expect(editor.getGeometry().point).toBeNull();
   });
 
-  it('moves the required point (the georef of an outing), never places nor deletes it', () => {
+  it('places and moves the required point (the georef of an outing), never deletes it', () => {
     const editor = create({ pointEditable: true, pointRequired: true, linesEditable: false });
     editor.setGeometry({ point: [6.8, 45.9], lines: [[]] });
 
@@ -177,7 +177,7 @@ describe('TrackEditor', () => {
 
     editor.setGeometry({ point: null, lines: [[]] });
     click(6.8, 45.9);
-    expect(editor.getGeometry().point).toBeNull();
+    expect(editor.getGeometry().point).toEqual([6.8, 45.9]);
   });
 
   it('gives the required point the middle of the track drawn, and takes it along until it is moved', () => {
@@ -198,11 +198,15 @@ describe('TrackEditor', () => {
     expect(editor.getGeometry().point).toEqual([6.5, 46]);
   });
 
-  it('does not offer to place a required point', () => {
-    const editor = create({ pointEditable: true, pointRequired: true, linesEditable: false });
-    editor.setGeometry({ point: null, lines: [[]] });
+  it('places the required point by a click once the drawing is over', () => {
+    const editor = create({ pointEditable: true, pointRequired: true });
+    editor.setGeometry({ point: null, lines: [] });
+    editor.setDrawing(false);
 
-    expect(editor.state.action).toBeNull();
+    click(6.8, 45.9);
+
+    expect(editor.getGeometry().point).toEqual([6.8, 45.9]);
+    expect(editor.getGeometry().lines.flat()).toHaveLength(0);
   });
 
   it('stops drawing when the page gives it a track (a GPS file)', () => {

@@ -108,7 +108,7 @@ const middleOf = (geometry: EditGeometry) => {
 export type TrackEditorOptions = {
   /** The point of the document can be placed and moved */
   pointEditable?: boolean;
-  /** The point is always there: it is moved, never placed by a click nor deleted (the georef of an outing) */
+  /** The point is placed and moved, never deleted: the document always has one (the georef of an outing) */
   pointRequired?: boolean;
   /** The lines (or rings) can be drawn and changed */
   linesEditable?: boolean;
@@ -344,9 +344,11 @@ export class TrackEditor {
     };
   }
 
-  // a click on the map places the point of the document: it can, has none, and is not one the page always gives
+  // a click on the map places the point of the document: it can be, and there is none yet. The georef of an outing
+  // (required) waits while a track is drawn: it comes with it, at its middle, and is placed once the drawing ends
   private get placingPoint() {
-    return !!this.options.pointEditable && !this.options.pointRequired && !this.geometry.point;
+    const drawingLines = (this.drawing || this.inserting) && !!this.options.linesEditable;
+    return !!this.options.pointEditable && !this.geometry.point && !(this.options.pointRequired && drawingLines);
   }
 
   private action(): EditAction | null {

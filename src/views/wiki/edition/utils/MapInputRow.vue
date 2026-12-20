@@ -214,14 +214,13 @@ async function setGeometry(input: GpsInput) {
   if (props.document !== target) return;
   const lines = file?.tracks.flatMap(trackLines);
   const waypoint = file?.waypoints[0]?.coordinates.slice(0, 2) ?? null;
-  if (!file || (!lines?.length && !(waypoint && parts.value.pointEditable && !parts.value.pointRequired))) {
+  if (!file || (!lines?.length && !(waypoint && parts.value.pointEditable))) {
     toast({ message: $gettext('No data could be extracted from GPS file'), type: 'is-danger' });
     return;
   }
-  // the waypoint of the file is the point of the document, as before (not for an outing, whose point is its routes')
-  // an outing, whose georef is the middle of its track (as the API does when it was not moved)
-  const placeable = parts.value.pointEditable && !parts.value.pointRequired;
-  const point = waypoint && placeable ? waypoint : editGeometry.value.point;
+  // the waypoint of the file is the point of the document, as before (an outing's georef is the middle of its track
+  // when there is one, below)
+  const point = waypoint && parts.value.pointEditable ? waypoint : editGeometry.value.point;
   if (!lines?.length || !parts.value.linesEditable) {
     onEdit({ ...editGeometry.value, point });
     return;

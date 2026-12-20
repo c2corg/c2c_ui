@@ -20,8 +20,8 @@ type EditedDocument = { type?: string; geometry?: DocumentGeometry | null };
 
 /**
  * What the edition map lets change in a document: its point (not for an area), its lines. The point of an outing, its
- * georef, is moved but never placed by a click nor deleted: the API always gives it one (the middle of its track, or
- * the routes')
+ * georef, is placed and moved, but never deleted: the API always gives it one (the middle of its track, or the
+ * routes')
  */
 export function editableParts(document: EditedDocument, geomDetailEditable: boolean) {
   return {

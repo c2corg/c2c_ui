@@ -127,7 +127,7 @@
       v-if="edit && editorState"
       :state="editorState"
       :lines-editable="edit.linesEditable"
-      :point-editable="edit.pointEditable && !edit.pointRequired"
+      :point-editable="edit.pointEditable"
       :closable="editClosable"
       :resettable="!!initialEditGeometry"
       :help-target="isFullscreen ? undefined : edit.helpTarget"
@@ -762,7 +762,7 @@ const PROTECTION_FILL_COLOR = [
 export type MapEdit = {
   geometry: EditGeometry;
   pointEditable: boolean;
-  // the point is always there: moved, never placed nor deleted
+  // the point is placed and moved, never deleted
   pointRequired?: boolean;
   linesEditable: boolean;
   color?: string;
