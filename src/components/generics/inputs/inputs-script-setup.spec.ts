@@ -514,6 +514,10 @@ describe('InputDocument', () => {
 
       await options[1]!.trigger('keydown', { key: 'Enter' });
       expect(wrapper.emitted('add')).toEqual([[pass]]);
+      // the results closed, the focus back in the input, without opening them again
+      await flushPromises();
+      expect(document.activeElement).toBe(wrapper.find('input').element);
+      expect(wrapper.find('.dropdown-item-result').exists()).toBe(false);
       wrapper.unmount();
     });
 
