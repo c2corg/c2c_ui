@@ -37,9 +37,11 @@
         <span v-else v-translate>No answer from the server: the change may have been made.</span>
         <button class="button is-small ml-2" :disabled="busy" @click="reload" v-translate>Load it again</button>
       </div>
-      <div v-else-if="failed" class="notification is-danger is-light py-2" v-translate>The change failed.</div>
-      <div v-else-if="textsFailed" class="notification is-danger is-light py-2" v-translate>
-        The text could not be loaded.
+      <!-- loaded again here: the list and the place in it stay -->
+      <div v-else-if="failed || textsFailed" class="notification is-danger is-light py-2">
+        <span v-if="failed" v-translate>The change failed.</span>
+        <span v-else v-translate>The text could not be loaded.</span>
+        <button class="button is-small ml-2" :disabled="busy" @click="reload" v-translate>Load it again</button>
       </div>
 
       <div v-for="suggestion of suggestions" :key="suggestion.id" class="suggestion-line">
@@ -590,7 +592,7 @@ function dismiss(suggestion: LinkSuggestion, reason?: LinkSuggestionDismissReaso
   );
 }
 
-/** After a conflict: the version and the suggestions of the text now (the positions may have moved) */
+/** After a conflict or a failure: the version and the suggestions of the text now (the positions may have moved) */
 function reload() {
   if (busy.value) {
     return;

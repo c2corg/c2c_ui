@@ -145,20 +145,88 @@ const opened = async <T extends VueWrapper>(wrapper: T) => {
 
 describe('LinkSuggestions', () => {
   it('counts the suggestions of the level chosen only', async () => {
-    api.getLinkSuggestions.mockReturnValue(answer({ total: 2, counts: { high: 5, check: 0 }, locales: [locale()] }));
+    api.getLinkSuggestions.mockReturnValue(answer({ total: 3, counts: { high: 5, check: 4 }, locales: [locale()] }));
     const wrapper = mount(LinkSuggestions, { global: global() });
     await flushPromises();
-    // high by default: no "to check 0" read as none at all
+    // every level by default
     const summary = () => wrapper.find('p.is-size-7').text().replace(/\s+/g, ' ');
-    expect(summary()).toBe('Texts found: 2 · Suggestions: high 5');
-
-    api.getLinkSuggestions.mockReturnValue(answer({ total: 3, counts: { high: 5, check: 4 }, locales: [locale()] }));
-    await wrapper.find('#link-suggestions-level').setValue('');
-    await flushPromises();
     expect(summary()).toBe('Texts found: 3 · Suggestions: high 5 · to check 4');
+
+    // high chosen: no "to check 0" read as none at all
+    api.getLinkSuggestions.mockReturnValue(answer({ total: 2, counts: { high: 5, check: 0 }, locales: [locale()] }));
+    await wrapper.find('#link-suggestions-level').setValue('high');
+    await flushPromises();
+    expect(summary()).toBe('Texts found: 2 · Suggestions: high 5');
   });
 
-  it('asks the reliable suggestions of all the actions first, and filters by range', async () => {
+  it('keeps the filters in the address, and reads them from it', async () => {
+    api.getLinkSuggestions.mockReturnValue(answer({ total: 1, counts: { high: 1 }, locales: [locale()] }));
+    // as a page loaded again: an unknown value is no filter
+    await router.replace({
+      query: { level: 'check', type: 'r', lang: 'fr', rule: 'near_full', area: '50', action: 'x' },
+    });
+    const wrapper = mount(LinkSuggestions, { global: global() });
+    await flushPromises();
+    expect(api.getLinkSuggestions).toHaveBeenCalledWith(0, 30, {
+      level: 'check',
+      action: undefined,
+      rule: 'near_full',
+      docType: 'r',
+      lang: 'fr',
+      area: 50,
+    });
+    const value = (id: string) => (wrapper.find(`#link-suggestions-${id}`).element as HTMLSelectElement).value;
+    expect(value('level')).toBe('check');
+    // shown although it has no suggestion counted
+    expect(value('rule')).toBe('near_full');
+
+    await wrapper.find('#link-suggestions-level').setValue('');
+    await wrapper.find('#link-suggestions-action').setValue('remove');
+    await flushPromises();
+    // the range set aside with another filter changed
+    expect(router.currentRoute.value.query).toEqual({ type: 'r', lang: 'fr', rule: 'near_full', action: 'remove' });
+  });
+
+  it('tries the first page again, with the filters chosen', async () => {
+    api.getLinkSuggestions.mockReturnValue(failure(502));
+    const wrapper = mount(LinkSuggestions, { global: global() });
+    await flushPromises();
+    expect(wrapper.text()).toContain('The suggestions could not be loaded.');
+
+    api.getLinkSuggestions.mockReturnValue(answer({ total: 1, counts: { high: 1 }, locales: [locale()] }));
+    await wrapper
+      .findAll('.notification button')
+      .find((b) => b.text() === 'Try again')!
+      .trigger('click');
+    await flushPromises();
+    expect(api.getLinkSuggestions).toHaveBeenLastCalledWith(0, 30, expect.anything());
+    expect(wrapper.text()).not.toContain('could not be loaded');
+    expect(wrapper.findAllComponents(LinkSuggestionBox)).toHaveLength(1);
+  });
+
+  it('tries a page after the first again where it failed, the texts shown kept', async () => {
+    const locales = (from: number, n: number) =>
+      Array.from({ length: n }, (_, i) => locale({ document: { ...locale().document, document_id: from + i } }));
+    api.getLinkSuggestions.mockReturnValue(answer({ total: 40, counts: {}, locales: locales(100, 30) }));
+    const wrapper = mount(LinkSuggestions, { global: global() });
+    await flushPromises();
+    api.getLinkSuggestions.mockReturnValue(failure(502));
+    await wrapper.find('.has-text-centered .button').trigger('click');
+    await flushPromises();
+    expect(wrapper.findAllComponents(LinkSuggestionBox)).toHaveLength(30);
+    // told where the list stops, instead of More
+    expect(wrapper.find('.has-text-centered .notification').text()).toContain('could not be loaded');
+    expect(wrapper.findAll('.has-text-centered > .button')).toHaveLength(0);
+
+    api.getLinkSuggestions.mockReturnValue(answer({ total: 40, counts: {}, locales: locales(130, 10) }));
+    await wrapper.find('.has-text-centered .notification button').trigger('click');
+    await flushPromises();
+    expect(api.getLinkSuggestions).toHaveBeenLastCalledWith(30, 30, expect.anything());
+    expect(wrapper.findAllComponents(LinkSuggestionBox)).toHaveLength(40);
+    expect(wrapper.text()).not.toContain('could not be loaded');
+  });
+
+  it('asks the suggestions of every level and action first, and filters by range', async () => {
     api.getLinkSuggestions.mockReturnValue(
       answer({
         total: 1,
@@ -171,7 +239,7 @@ describe('LinkSuggestions', () => {
     await flushPromises();
 
     expect(api.getLinkSuggestions).toHaveBeenCalledWith(0, 30, {
-      level: 'high',
+      level: undefined,
       action: undefined,
       rule: undefined,
       docType: undefined,
@@ -609,6 +677,12 @@ describe('LinkSuggestionBox', () => {
     expect(wrapper.text()).toContain('The change failed.');
     // tried again at will
     expect(wrapper.find('.suggestion-line .button.is-primary').attributes('disabled')).toBeUndefined();
+
+    // or the text loaded again, in its place in the list
+    await wrapper.find('.notification button').trigger('click');
+    await flushPromises();
+    expect(api.getDocumentLinkSuggestions).toHaveBeenCalledTimes(1);
+    expect(wrapper.text()).not.toContain('The change failed.');
   });
 
   it('loads the text again once, while it is asked', async () => {

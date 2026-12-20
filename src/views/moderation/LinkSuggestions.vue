@@ -11,9 +11,9 @@
         <label class="label is-small" for="link-suggestions-level" v-translate>Level</label>
         <div class="select is-small">
           <select id="link-suggestions-level" v-model="filters.level">
+            <option value="">{{ $gettext('All') }}</option>
             <option value="high">{{ $gettext('high') }}</option>
             <option value="check">{{ $gettext('to check') }}</option>
-            <option value="">{{ $gettext('All') }}</option>
           </select>
         </div>
       </div>
@@ -34,7 +34,7 @@
           <select id="link-suggestions-rule" v-model="filters.rule">
             <option value="">{{ $gettext('All') }}</option>
             <option
-              v-for="rule of rules"
+              v-for="rule of ruleOptions"
               :key="rule.rule"
               :value="rule.rule"
               :title="ruleDescription(rule.rule, $gettext)"
@@ -90,7 +90,10 @@
 
     <link-suggestion-quality v-if="showQuality" :save-name="saveName" @close="closeQuality" />
 
-    <div v-if="page.error" class="notification is-danger" v-translate>The suggestions could not be loaded.</div>
+    <div v-if="page.error && !locales.length" class="notification is-danger">
+      <span v-translate>The suggestions could not be loaded.</span>
+      <button class="button is-small ml-2" @click="loadMore" v-translate>Try again</button>
+    </div>
     <p v-else-if="!page.loading && locales.length === 0" class="has-text-grey" v-translate>
       No suggestion with these filters.
     </p>
@@ -114,8 +117,13 @@
     />
 
     <div class="has-text-centered mt-4">
+      <!-- a page after the first: tried again from where the list is, the texts shown stay -->
+      <div v-if="page.error && locales.length" class="notification is-danger has-text-left">
+        <span v-translate>The suggestions could not be loaded.</span>
+        <button class="button is-small ml-2" @click="loadMore" v-translate>Try again</button>
+      </div>
       <button
-        v-if="more"
+        v-if="more && !page.error"
         class="button"
         :class="{ 'is-loading': page.loading }"
         :disabled="page.loading"
@@ -131,7 +139,8 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref, shallowRef, watch } from 'vue';
+import { computed, reactive, ref, shallowRef, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 
 import LinkSuggestionBox from './LinkSuggestionBox.vue';
 import LinkSuggestionQuality from './LinkSuggestionQuality.vue';
@@ -156,15 +165,70 @@ const DOCUMENT_TYPES = ['w', 'r', 'c', 'b', 'a'];
 
 const { letterToDocumentType, langs } = constants;
 
-// the reliable suggestions first; all the actions
-const filters = reactive({
-  level: 'high' as LinkSuggestionLevel | '',
-  action: '' as LinkSuggestionAction | '',
-  rule: '',
-  docType: '',
-  lang: '',
-  area: '',
-});
+const LEVELS: LinkSuggestionLevel[] = ['high', 'check'];
+const ACTIONS: LinkSuggestionAction[] = ['add', 'remove', 'retarget'];
+
+// the filters are in the address (as the searches of the documents): a page loaded again keeps them
+const route = useRoute();
+const router = useRouter();
+// the name of each filter in the address
+const QUERY_KEYS = {
+  level: 'level',
+  action: 'action',
+  rule: 'rule',
+  docType: 'type',
+  lang: 'lang',
+  area: 'area',
+} as const;
+
+/** The filters of the address, each one checked: an unknown value is no filter */
+function filtersOfRoute() {
+  const value = (name: string) => {
+    const found = route.query[name];
+    return typeof found === 'string' ? found : '';
+  };
+  const level = value(QUERY_KEYS.level) as LinkSuggestionLevel;
+  const action = value(QUERY_KEYS.action) as LinkSuggestionAction;
+  const rule = value(QUERY_KEYS.rule);
+  const docType = value(QUERY_KEYS.docType);
+  const lang = value(QUERY_KEYS.lang);
+  const area = value(QUERY_KEYS.area);
+  return {
+    level: LEVELS.includes(level) ? level : ('' as const),
+    action: ACTIONS.includes(action) ? action : ('' as const),
+    rule: /^[a-z_]+$/.test(rule) ? rule : '',
+    docType: DOCUMENT_TYPES.includes(docType) ? docType : '',
+    lang: (langs as readonly string[]).includes(lang) ? lang : '',
+    area: /^\d+$/.test(area) ? area : '',
+  };
+}
+
+// every level and action by default
+const filters = reactive<{
+  level: LinkSuggestionLevel | '';
+  action: LinkSuggestionAction | '';
+  rule: string;
+  docType: string;
+  lang: string;
+  area: string;
+}>(filtersOfRoute());
+
+// the filters chosen written in the address, in place (no step in the history), the others left out
+watch(
+  () => ({ ...filters }),
+  (now) => {
+    const query = { ...route.query };
+    for (const [name, key] of Object.entries(QUERY_KEYS)) {
+      const value = now[name as keyof typeof now];
+      if (value) {
+        query[key] = value;
+      } else {
+        delete query[key];
+      }
+    }
+    router.replace({ query });
+  }
+);
 
 const locales = ref<SuggestedLocale[]>([]);
 const total = ref(0);
@@ -172,6 +236,12 @@ const counts = ref<Record<string, number> | null>(null);
 // the ranges of the texts, for the area filter: those of the first page (all the filters but the area)
 const ranges = ref<RangeCount[]>([]);
 const rules = ref<{ rule: string; count: number }[]>([]);
+// the rule chosen stays in the list, also without suggestions left (or before the rules are loaded)
+const ruleOptions = computed(() =>
+  filters.rule && !rules.value.some(({ rule }) => rule === filters.rule)
+    ? [...rules.value, { rule: filters.rule, count: 0 }]
+    : rules.value
+);
 // the list the answers are for: a page asked before the filters changed is dropped
 const generation = ref(0);
 // where the last page ended in the list of the API
@@ -281,8 +351,8 @@ function load(offset: number, counted: string[] = []): ApiData {
           more.value = end < data.total;
         }
         counts.value = data.counts;
-        // an area chosen: its ranges stay those of the list without it
-        if (data.ranges && !filters.area) {
+        // an area chosen: its ranges stay those of the list without it (unless none was read: the address chose it)
+        if (data.ranges && (!filters.area || !ranges.value.length)) {
           ranges.value = data.ranges;
         }
       },
