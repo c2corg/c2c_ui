@@ -211,12 +211,27 @@ describe('MarkdownEditor', () => {
       wrapper.unmount();
     });
 
-    it('given to the link window, is written [[type/id|text]]', async () => {
+    it('written by the link window before the API gave its document, becomes [[type/id|text]] when it does', async () => {
       api.getDocumentLink.mockReturnValue(answer(link));
       const wrapper = mountEditor('');
-      (wrapper.vm as unknown as { insertLink: (chunk: string, url: string) => void }).insertLink('the summit', ADDRESS);
+      const { insertLink } = wrapper.vm as unknown as {
+        insertLink: (written: string, pending: { address: object; label: string | null } | null) => void;
+      };
+      insertLink(`[the summit](${ADDRESS})`, { address: { documentId: 12, anchor: null }, label: 'the summit' });
       await flushPromises();
       expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual(['[[waypoints/12|the summit]]']);
+      wrapper.unmount();
+    });
+
+    it('writes what the link window gives, in place of the selection, the cursor after it', async () => {
+      const wrapper = mountEditor('Depuis le refuge, monter');
+      const textarea = wrapper.get('textarea').element as HTMLTextAreaElement;
+      textarea.setSelectionRange(10, 16);
+      const { insertLink } = wrapper.vm as unknown as { insertLink: (written: string, pending: null) => void };
+      insertLink('[[waypoints/104115|refuge]]', null);
+      expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual(['Depuis le [[waypoints/104115|refuge]], monter']);
+      expect(textarea.selectionStart).toBe(37);
+      expect(api.getDocumentLink).not.toHaveBeenCalled();
       wrapper.unmount();
     });
   });

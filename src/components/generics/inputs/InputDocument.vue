@@ -39,8 +39,8 @@
         <div class="dropdown-content">
           <div v-for="group of groups" :key="group.key">
             <div v-if="group.header" class="dropdown-item has-text-weight-bold is-size-5">
-              <!-- if several type are requested, add an header -->
-              {{ $filters.uppercaseFirstLetter($gettext(group.type + 's')) }}
+              <!-- if several type are requested, add an header; the suggestions have their own, if given -->
+              {{ group.label ?? $filters.uppercaseFirstLetter($gettext(group.type + 's')) }}
             </div>
             <!-- a link (linkOptions: the search of the top bar): Ctrl, Cmd, middle click and long press open it elsewhere;
                  a plain click picks it, and the parent goes to it (not the link too: one navigation) -->
@@ -204,6 +204,16 @@ const props = defineProps({
     type: Function as PropType<() => Promise<C2cDocument[]>>,
     default: null,
   },
+  // the header of the suggestions (none without it)
+  suggestionsHeader: {
+    type: String,
+    default: null,
+  },
+  // the text searched first (the words selected in the editor, for the link dialog)
+  initialText: {
+    type: String,
+    default: '',
+  },
   // on a phone held upright, fill the screen while searching (not for an input already at the top of the screen)
   sheetOnPhone: {
     type: Boolean,
@@ -220,7 +230,7 @@ const emit = defineEmits(['add', 'update:modelValue', 'load-options']);
 
 const { $documentUtils, $language } = useGlobalProperties();
 
-const searchText = ref('');
+const searchText = ref(props.initialText);
 const promise = ref<{ data?: SearchResults | null }>({});
 const input = useTemplateRef<HTMLInputElement>('input');
 const rootElement = useTemplateRef<HTMLElement>('root');
@@ -289,19 +299,32 @@ const normalize = (text: string) =>
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
 
-// the suggestions matching the typed text, on their name or their forum name
+// the suggestions matching the typed words, on their name or their forum name (users), or their title (documents)
 const shownSuggestions = computed(() => {
   if (!showSuggestions.value || !suggestions.value) {
     return [];
   }
-  const text = normalize(searchText.value.trim());
-  return suggestions.value.filter(
-    (document) =>
-      !text || [document.name, document.forum_username].some((name) => normalize(String(name ?? '')).includes(text))
-  );
+  // each word typed, in any of them: "refuge ecrins" finds the Refuge des Écrins
+  const words = normalize(searchText.value).split(/\s+/).filter(Boolean);
+  return suggestions.value.filter((document) => {
+    const names = normalize([document.name, document.forum_username, suggestionTitle(document)].join(' '));
+    return words.every((word) => names.includes(word));
+  });
 });
 
-type Group = { key: string; type: string; header: boolean; searched: boolean; documents: C2cDocument[] };
+// the title of a suggested document (a user has none: its name is searched)
+const suggestionTitle = (document: C2cDocument) =>
+  document.type && document.type !== 'u' ? $documentUtils.getDocumentTitle(document) : null;
+
+type Group = {
+  key: string;
+  type: string;
+  header: boolean;
+  // the header shown instead of the type's
+  label?: string;
+  searched: boolean;
+  documents: C2cDocument[];
+};
 
 // what the dropdown lists: the suggestions first, then the search results not already among them
 const groups = computed<Group[]>(() => {
@@ -313,7 +336,8 @@ const groups = computed<Group[]>(() => {
     result.push({
       key: 'suggestions',
       type: documentTypes_.value[0]!,
-      header: false,
+      header: Boolean(props.suggestionsHeader),
+      label: props.suggestionsHeader ?? undefined,
       searched: false,
       documents: shownSuggestions.value,
     });

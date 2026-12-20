@@ -88,21 +88,18 @@ describe('AlertWindow', () => {
 });
 
 describe('LinkHelper', () => {
-  it('inserts the link, with defaults for a new one', async () => {
+  it('inserts a web link written in its address tab, then closes', async () => {
     const wrapper = mount(LinkHelper, { global });
-    const helper = wrapper.vm as unknown as { show(chunk?: string, url?: string): void };
+    const helper = wrapper.vm as unknown as { show(selected?: string): void };
 
     helper.show();
     await nextTick();
-    const [text, url] = wrapper.findAll('input');
-    expect((text.element as HTMLInputElement).value).toBe('text to display');
-    expect((url.element as HTMLInputElement).value).toBe('https:\\\\');
+    await wrapper.findAll('[role=tab]')[1]!.trigger('click');
+    await wrapper.find('#link-helper-url').setValue('https://example.org');
+    await wrapper.find('#link-helper-label').setValue('Example');
+    await wrapper.find('.is-primary').trigger('click');
 
-    await text.setValue('Camptocamp');
-    await url.setValue('https://www.camptocamp.org');
-    await wrapper.find('.is-success').trigger('click');
-
-    expect(wrapper.emitted('insert')).toEqual([['Camptocamp', 'https://www.camptocamp.org']]);
+    expect(wrapper.emitted('insert')).toEqual([['[Example](https://example.org)', null]]);
     expect(isShown(wrapper, ModalCard)).toBe(false);
   });
 });

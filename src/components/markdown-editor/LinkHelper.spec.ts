@@ -1,0 +1,132 @@
+import { flushPromises, mount } from '@vue/test-utils';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { defineComponent, h } from 'vue';
+
+import LinkHelper from './LinkHelper.vue';
+
+const api = vi.hoisted(() => ({ getDocumentLink: vi.fn() }));
+vi.mock('@/js/apis/c2c', () => ({ default: api }));
+
+const ModalCard = defineComponent({
+  name: 'ModalCard',
+  emits: ['hide'],
+  setup(_, { slots, expose, emit }) {
+    expose({ show: () => undefined, hide: () => emit('hide') });
+    return () => h('div', [slots.title?.(), slots.default?.(), slots.footer?.()]);
+  },
+});
+
+const InputDocument = defineComponent({
+  name: 'InputDocument',
+  props: ['documentType', 'modelValue', 'initialText', 'loadSuggestions', 'suggestionsHeader', 'placeholder'],
+  emits: ['add'],
+  setup(_, { expose }) {
+    expose({ focus: () => undefined });
+    return () => h('div', { class: 'input-document' });
+  },
+});
+
+const hut = { type: 'w', document_id: 104115, locales: [{ lang: 'fr', title: 'Refuge des Écrins' }] };
+
+const mountHelper = () =>
+  mount(LinkHelper, {
+    props: { documents: [hut] },
+    global: {
+      config: {
+        globalProperties: {
+          $gettext: (text: string, params?: Record<string, string>) =>
+            text.replace(/%\{(\w+)\}/g, (_, key: string) => params?.[key] ?? ''),
+          $filters: { uppercaseFirstLetter: (text: string) => text },
+          $language: { current: 'fr' },
+          $documentUtils: {
+            getDocumentType: (letter: string) => ({ w: 'waypoint', r: 'route' })[letter],
+            getDocumentTitle: (doc: {
+              title?: string;
+              title_prefix?: string | null;
+              locales?: { title: string }[];
+            }) => {
+              const title = doc.title ?? doc.locales?.[0]?.title ?? '';
+              return doc.title_prefix ? `${doc.title_prefix} : ${title}` : title;
+            },
+          },
+        } as never,
+      },
+      stubs: { ModalCard, InputDocument, DocumentTitle: true, IconDocument: true },
+      directives: { translate: {} },
+    },
+  });
+
+const show = async (wrapper: ReturnType<typeof mountHelper>, selected: string) => {
+  (wrapper.vm as unknown as { show: (selected: string) => void }).show(selected);
+  await flushPromises();
+};
+
+const written = (wrapper: ReturnType<typeof mountHelper>) => wrapper.find('.written code').text();
+
+describe('LinkHelper', () => {
+  beforeEach(() => {
+    api.getDocumentLink.mockReset();
+  });
+
+  it('searches the selected words, the associated documents first, and links the document chosen', async () => {
+    const wrapper = mountHelper();
+    await show(wrapper, 'refuge des Écrins');
+
+    const search = wrapper.getComponent(InputDocument);
+    expect(search.props('initialText')).toBe('refuge des Écrins');
+    expect(search.props('suggestionsHeader')).toBe('Associated with this document');
+    await expect(search.props('loadSuggestions')()).resolves.toEqual([hut]);
+    expect(wrapper.find('.written').exists()).toBe(false);
+
+    search.vm.$emit('add', hut);
+    await flushPromises();
+    expect(written(wrapper)).toBe('[[waypoints/104115|refuge des Écrins]]');
+
+    await wrapper.findAll('.buttons .button')[0]!.trigger('click');
+    expect(wrapper.emitted('insert')).toEqual([['[[waypoints/104115|refuge des Écrins]]', null]]);
+  });
+
+  it('displays the title of the document when no words were selected', async () => {
+    const wrapper = mountHelper();
+    await show(wrapper, '');
+    wrapper.getComponent(InputDocument).vm.$emit('add', hut);
+    await flushPromises();
+    expect(written(wrapper)).toBe('[[waypoints/104115|Refuge des Écrins]]');
+  });
+
+  it('writes an address of the site selected as a link to its document', async () => {
+    api.getDocumentLink.mockResolvedValue({
+      data: { document_id: 53811, link: 'routes/53811', document_type: 'r', title: 'Versant N', title_prefix: 'Dôme' },
+    });
+    const wrapper = mountHelper();
+    await show(wrapper, 'https://www.camptocamp.org/routes/53811/fr/dome#descente');
+
+    expect(wrapper.find('#link-helper-url').exists()).toBe(true);
+    expect(api.getDocumentLink).toHaveBeenCalledWith(53811, 'fr');
+    expect(wrapper.find('[role=status]').text()).toContain('“Dôme : Versant N”');
+    expect(written(wrapper)).toBe('[[routes/53811#descente|Dôme : Versant N]]');
+  });
+
+  it('writes an address of the site the API does not give as a web link, to make internal later', async () => {
+    api.getDocumentLink.mockRejectedValue(new Error('offline'));
+    const wrapper = mountHelper();
+    const url = 'https://www.camptocamp.org/waypoints/104115';
+    await show(wrapper, url);
+    await wrapper.find('#link-helper-label').setValue('le refuge');
+
+    await wrapper.findAll('.buttons .button')[0]!.trigger('click');
+    expect(wrapper.emitted('insert')).toEqual([
+      [`[le refuge](${url})`, { address: { documentId: 104115, anchor: null }, label: 'le refuge' }],
+    ]);
+  });
+
+  it('writes an address of another site as a web link', async () => {
+    const wrapper = mountHelper();
+    await show(wrapper, '');
+    await wrapper.findAll('[role=tab]')[1]!.trigger('click');
+    await wrapper.find('#link-helper-url').setValue('https://example.org/topo');
+    await wrapper.find('#link-helper-label').setValue('le topo');
+    expect(written(wrapper)).toBe('[le topo](https://example.org/topo)');
+    expect(api.getDocumentLink).not.toHaveBeenCalled();
+  });
+});

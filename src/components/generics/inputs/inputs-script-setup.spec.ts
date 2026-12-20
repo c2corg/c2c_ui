@@ -26,6 +26,7 @@ const globalProperties = {
     isInArray: (array: { document_id: number }[], document: { document_id: number }) =>
       array.some((item) => item.document_id === document.document_id),
     getLocaleSmart: (document: { locales?: { title: string }[] }) => document.locales?.[0],
+    getDocumentTitle: (document: { locales?: { title: string }[] }) => document.locales?.[0]?.title ?? '',
   },
   $dateUtils: {
     parseDate: (value: string) => dayjs(value).toDate(),
@@ -485,6 +486,35 @@ describe('InputDocument', () => {
 
       expect(loadSuggestions).toHaveBeenCalledTimes(2);
       expect(listed(wrapper)).toEqual(['@anna']);
+    });
+
+    it('starts from the text given, and filters documents suggested on their title under their header', async () => {
+      vi.useFakeTimers();
+      const hut = { document_id: 104115, type: 'w', locales: [{ title: 'Refuge des Écrins' }] };
+      const pass = { document_id: 38093, type: 'w', locales: [{ title: 'Col des Écrins' }] };
+      vi.spyOn(c2c, 'search').mockReturnValue(
+        new ApiData(Promise.resolve({ data: { waypoints: { documents: [] } } } as never))
+      );
+      const wrapper = mount(InputDocument, {
+        props: {
+          documentType: 'waypoint',
+          modelValue: undefined,
+          initialText: 'refuge ecrins',
+          loadSuggestions: vi.fn().mockResolvedValue([hut, pass]),
+          suggestionsHeader: 'Associated with this document',
+        },
+        global,
+        attachTo: document.body,
+      });
+      expect((wrapper.find('input').element as HTMLInputElement).value).toBe('refuge ecrins');
+
+      await wrapper.find('input').trigger('focus');
+      await vi.advanceTimersByTimeAsync(300);
+      await flushPromises();
+      expect(c2c.search).toHaveBeenCalledWith(expect.objectContaining({ q: 'refuge ecrins' }));
+      expect(wrapper.find('.dropdown-item.has-text-weight-bold').text()).toBe('Associated with this document');
+      expect(wrapper.findAll('.dropdown-item-option')).toHaveLength(1);
+      wrapper.unmount();
     });
   });
 

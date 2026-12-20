@@ -136,7 +136,7 @@
       </div>
     </div>
 
-    <link-helper ref="linkWindow" @insert="insertLink" />
+    <link-helper ref="linkWindow" :documents="documents" @insert="insertLink" />
   </div>
 </template>
 
@@ -146,6 +146,7 @@ import { computed, markRaw, onMounted, ref, useTemplateRef, watch, type PropType
 import EditorButton from './EditorButton.vue';
 import LinkHelper from './LinkHelper.vue';
 import { activities, smileys, toCharacter } from './emojis';
+import type { PendingDocumentLink } from './link-helper';
 import Selection from './selection';
 
 import c2c from '@/js/apis/c2c';
@@ -153,6 +154,7 @@ import { useGlobalProperties } from '@/js/composables/global-properties';
 import cooker from '@/js/cooker';
 import type { Image } from '@/js/image-urls';
 import { parseSiteDocumentAddress, wikilink, type SiteDocumentAddress } from '@/js/site-links';
+import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
 // an image document associated to the edited one: its title is the legend
 type EditorImage = Image & { locales?: { title?: string | null }[] };
@@ -171,6 +173,11 @@ const props = defineProps({
     type: Array as PropType<EditorImage[]>,
     default: () => [],
   },
+  // the documents associated with the edited one, proposed first by the link button
+  documents: {
+    type: Array as PropType<C2cDocument[]>,
+    default: () => [],
+  },
 });
 
 const emit = defineEmits(['update:modelValue']);
@@ -186,7 +193,7 @@ const cookerPromise = ref<ReturnType<typeof cooker.cook> & { loading?: boolean; 
   {} as ReturnType<typeof cooker.cook>
 );
 const textarea = useTemplateRef<HTMLTextAreaElement>('textarea');
-const linkWindow = useTemplateRef<{ show(chunk?: string | null, url?: string | null): void }>('linkWindow');
+const linkWindow = useTemplateRef<{ show(selected?: string | null): void }>('linkWindow');
 // a helper around the textarea, not state to observe
 let selection: Selection;
 
@@ -291,16 +298,17 @@ function handleHeading() {
 }
 
 function handleLink() {
-  linkWindow.value!.show(selection.text, '');
+  linkWindow.value!.show(selection.text);
 }
 
-function insertLink(chunk: string, url: string) {
+// what the link dialog wrote, in place of the selection; an address of the site whose document the API did not give
+// yet becomes [[type/id|label]] when it does
+function insertLink(written: string, pending: PendingDocumentLink | null) {
   const start = selection.start;
-  const written = `[${chunk}](${url})`;
   selection.setText(written);
-  const address = parseSiteDocumentAddress(url);
-  if (address) {
-    linkDocumentLater(start, written, address, chunk);
+  selection.set(start + written.length);
+  if (pending) {
+    linkDocumentLater(start, written, pending.address, pending.label);
   }
   focusTextarea();
 }
