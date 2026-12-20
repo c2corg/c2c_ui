@@ -23,6 +23,7 @@ import {
   linkSuggestionStats,
   linkSuggestionsApplied,
   linkSuggestionsPage,
+  linkSuggestionUndone,
   siteAddressesPage,
   siteAddressesRewrite,
   orphanImagesPage,
@@ -200,6 +201,10 @@ export default class ModeratorService {
 
   dismissLinkSuggestion(id: number, reason?: LinkSuggestionDismissReason) {
     return this.api.postValidated('/documents/link-suggestions/dismiss', linkSuggestionDismissed, { id, reason });
+  }
+  /** Undo a decision of the moderator: a dismissal, or a link applied (`version`: the version of the text seen) */
+  undoLinkSuggestion(decision: number, version?: number) {
+    return this.api.postValidated('/documents/link-suggestions/undo', linkSuggestionUndone, { decision, version });
   }
 
   /*

@@ -22,6 +22,7 @@ const api = vi.hoisted(() => ({
   getDocumentLinkSuggestions: vi.fn(),
   applyLinkSuggestions: vi.fn(),
   dismissLinkSuggestion: vi.fn(),
+  undoLinkSuggestion: vi.fn(),
 }));
 
 vi.mock('@/js/apis/c2c', () => ({ default: { moderator: api } }));
@@ -96,6 +97,7 @@ beforeEach(async () => {
       { path: '/routes/:id/:lang?', name: 'route', component: Empty },
       { path: '/routes/edit/:id/:lang', name: 'route-edit', component: Empty },
       { path: '/routes/diff/:id/:lang/:versionFrom/:versionTo', name: 'route-diff', component: Empty },
+      { path: '/routes/history/:id/:lang', name: 'route-history', component: Empty },
       { path: '/waypoints/:id/:lang?', name: 'waypoint', component: Empty },
     ],
   });
@@ -136,6 +138,17 @@ const global = () => ({
     } as never,
   },
 });
+
+/** Save the changes marked in a box */
+const save = async (wrapper: VueWrapper) => {
+  await wrapper.find('.save-bar .button.is-primary').trigger('click');
+};
+
+/** Mark the first suggestion to apply, and save it */
+const applyFirst = async (wrapper: VueWrapper) => {
+  await wrapper.find('.suggestion-line .button.is-primary').trigger('click');
+  await save(wrapper);
+};
 
 /** A box of the list, opened: it starts closed */
 const opened = async <T extends VueWrapper>(wrapper: T) => {
@@ -200,6 +213,35 @@ describe('LinkSuggestions', () => {
     expect(api.getLinkSuggestions).toHaveBeenLastCalledWith(0, 30, expect.objectContaining({ level: undefined }));
     expect(api.getLinkSuggestions).toHaveBeenCalledTimes(2);
     expect(router.currentRoute.value.query).toEqual({});
+  });
+
+  it('asks before changes marked, not saved, are lost to other filters', async () => {
+    api.getLinkSuggestions.mockReturnValue(answer({ total: 1, counts: { high: 1 }, locales: [locale()] }));
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('confirm', confirm);
+    const wrapper = mount(LinkSuggestions, { global: global() });
+    await flushPromises();
+    const box = await opened(wrapper.findComponent(LinkSuggestionBox));
+    await box.find('.suggestion-line .button.is-primary').trigger('click');
+
+    await wrapper.find('#link-suggestions-level').setValue('check');
+    await flushPromises();
+    expect(confirm).toHaveBeenCalledTimes(1);
+    // kept: the filters as they were, the mark too
+    expect((wrapper.find('#link-suggestions-level').element as HTMLSelectElement).value).toBe('');
+    expect(api.getLinkSuggestions).toHaveBeenCalledTimes(1);
+    expect(wrapper.find('.is-draft').exists()).toBe(true);
+
+    confirm.mockReturnValue(true);
+    await wrapper.find('#link-suggestions-level').setValue('check');
+    await flushPromises();
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(api.getLinkSuggestions).toHaveBeenCalledTimes(2);
+    // nothing marked any more: no question
+    await wrapper.find('#link-suggestions-level').setValue('high');
+    await flushPromises();
+    expect(confirm).toHaveBeenCalledTimes(2);
+    vi.unstubAllGlobals();
   });
 
   it('tries the first page again, with the filters chosen', async () => {
@@ -535,11 +577,12 @@ describe('LinkSuggestionBox', () => {
         comment: 'Liens internes ajoutés : 1',
         applied: 1,
         corrected: 0,
+        decisions: [{ suggestion: 11, decision: 90 }],
         suggestions: [],
       })
     );
     const wrapper = await opened(mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() }));
-    await wrapper.find('.suggestion-line .button.is-primary').trigger('click');
+    await applyFirst(wrapper);
     await flushPromises();
 
     expect(api.applyLinkSuggestions).toHaveBeenCalledWith(1, 'fr', 3, [{ id: 11 }]);
@@ -558,6 +601,8 @@ describe('LinkSuggestionBox', () => {
     const button = wrapper.find('.mention button');
     expect(button.text()).toBe('Link here instead');
     await button.trigger('click');
+    expect(wrapper.find('.draft-state').text()).toContain('Linked there when saved');
+    await save(wrapper);
     expect(api.applyLinkSuggestions).toHaveBeenCalledWith(1, 'fr', 3, [
       { id: 11, field: 'description', start: AGAIN, end: AGAIN + 6 },
     ]);
@@ -584,6 +629,7 @@ describe('LinkSuggestionBox', () => {
     expect(dialog.text()).toContain('[[waypoints/7|Galise encore]]');
 
     await dialog.findAll('button').at(-1)!.trigger('click');
+    await save(wrapper);
     expect(api.applyLinkSuggestions).toHaveBeenCalledWith(1, 'fr', 3, [
       { id: 11, field: 'description', start: AGAIN, end: AGAIN + 13 },
     ]);
@@ -605,26 +651,34 @@ describe('LinkSuggestionBox', () => {
     ]);
   });
 
-  it('applies everything reliable at once', async () => {
+  it('chooses everything reliable at once, saved with the rest', async () => {
     api.applyLinkSuggestions.mockReturnValue(pending());
     const suggestions = [suggestion(11), suggestion(12, { level: 'check' }), suggestion(13, { stale: true })];
     const wrapper = await opened(
       mount(LinkSuggestionBox, { props: { locale: locale({ suggestions }) }, global: global() })
     );
-    const all = wrapper.findAll('.button.is-primary').at(-1)!;
-    expect(all.text()).toBe('Apply the high suggestion');
+    const all = wrapper.findAll('.buttons .button').find((b) => b.text() === 'Choose the high suggestion')!;
     await all.trigger('click');
+    expect(api.applyLinkSuggestions).not.toHaveBeenCalled();
+    expect(wrapper.text()).not.toContain('Choose the high suggestion');
+    await save(wrapper);
     expect(api.applyLinkSuggestions).toHaveBeenCalledWith(1, 'fr', 3, [{ id: 11 }]);
   });
 
   it('hides the button of the high suggestions once none is left', async () => {
     const left = suggestion(12, { level: 'check' });
-    api.applyLinkSuggestions.mockReturnValue(answer({ version: 4, versions: { from: 3, to: 4 }, suggestions: [left] }));
+    api.applyLinkSuggestions.mockReturnValue(
+      answer({ version: 4, versions: { from: 3, to: 4 }, decisions: [], suggestions: [left] })
+    );
     const suggestions = [suggestion(11), left];
     const wrapper = await opened(
       mount(LinkSuggestionBox, { props: { locale: locale({ suggestions }) }, global: global() })
     );
-    await wrapper.findAll('.button.is-primary').at(-1)!.trigger('click');
+    await wrapper
+      .findAll('.buttons .button')
+      .find((b) => b.text() === 'Choose the high suggestion')!
+      .trigger('click');
+    await save(wrapper);
     await flushPromises();
     expect(wrapper.text()).not.toContain('high suggestion');
     // the one to check, still to apply one by one
@@ -635,7 +689,7 @@ describe('LinkSuggestionBox', () => {
   it('tells a text changed since, and loads it again', async () => {
     api.applyLinkSuggestions.mockReturnValue(failure(409));
     const wrapper = await opened(mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() }));
-    await wrapper.find('.suggestion-line .button.is-primary').trigger('click');
+    await applyFirst(wrapper);
     await flushPromises();
     expect(wrapper.text()).toContain('The text changed since the list was loaded.');
 
@@ -652,7 +706,9 @@ describe('LinkSuggestionBox', () => {
     expect(wrapper.find('.excerpt').text()).toContain('Une longue approche');
 
     api.applyLinkSuggestions.mockReturnValue(pending());
-    await wrapper.find('.suggestion-line .button.is-primary').trigger('click');
+    // the mark of a suggestion gone: dropped
+    expect(wrapper.find('.save-bar').exists()).toBe(false);
+    await applyFirst(wrapper);
     expect(api.applyLinkSuggestions).toHaveBeenLastCalledWith(1, 'fr', 5, [{ id: 14 }]);
     expect(wrapper.emitted('changed')).toHaveLength(1);
   });
@@ -660,15 +716,14 @@ describe('LinkSuggestionBox', () => {
   it('tells an apply left unanswered may have been saved, and asks to load the text again', async () => {
     api.applyLinkSuggestions.mockReturnValue(new ApiData(Promise.reject(new Error('Network Error'))));
     const wrapper = await opened(mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() }));
-    await wrapper.find('.suggestion-line .button.is-primary').trigger('click');
+    await applyFirst(wrapper);
     await flushPromises();
 
     await expect(wrapper.emitted('asked')![0]![0]).resolves.toBe(true);
     expect(wrapper.text()).toContain('No answer from the server: the change may have been made.');
     expect(wrapper.text()).not.toContain('The change failed.');
-    // no other decision on suggestions that may be gone: no apply, no dismissal (its menu opens on hover too)
-    expect(wrapper.find('.suggestion-line .button.is-primary').attributes('disabled')).toBeDefined();
-    expect(wrapper.find('.dropdown-menu').exists()).toBe(false);
+    // no other decision on suggestions that may be gone: no save, no undo, no mark
+    expect(wrapper.find('.save-bar .button.is-primary').attributes('disabled')).toBeDefined();
 
     api.getDocumentLinkSuggestions.mockReturnValue(
       answer({
@@ -685,13 +740,13 @@ describe('LinkSuggestionBox', () => {
   it('tells an apply refused by the API failed, nothing saved', async () => {
     api.applyLinkSuggestions.mockReturnValue(failure(500));
     const wrapper = await opened(mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() }));
-    await wrapper.find('.suggestion-line .button.is-primary').trigger('click');
+    await applyFirst(wrapper);
     await flushPromises();
 
     await expect(wrapper.emitted('asked')![0]![0]).resolves.toBe(false);
     expect(wrapper.text()).toContain('The change failed.');
-    // tried again at will
-    expect(wrapper.find('.suggestion-line .button.is-primary').attributes('disabled')).toBeUndefined();
+    // tried again at will: the marks kept
+    expect(wrapper.find('.save-bar .button.is-primary').attributes('disabled')).toBeUndefined();
 
     // or the text loaded again, in its place in the list
     await wrapper.find('.notification button').trigger('click');
@@ -703,7 +758,7 @@ describe('LinkSuggestionBox', () => {
   it('loads the text again once, while it is asked', async () => {
     api.applyLinkSuggestions.mockReturnValue(failure(409));
     const wrapper = await opened(mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() }));
-    await wrapper.find('.suggestion-line .button.is-primary').trigger('click');
+    await applyFirst(wrapper);
     await flushPromises();
     api.getDocumentLinkSuggestions.mockClear();
     api.getDocumentLinkSuggestions.mockReturnValue(pending());
@@ -717,7 +772,7 @@ describe('LinkSuggestionBox', () => {
   it('tells the list a text emptied by another moderator meanwhile', async () => {
     api.applyLinkSuggestions.mockReturnValue(failure(409));
     const wrapper = await opened(mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() }));
-    await wrapper.find('.suggestion-line .button.is-primary').trigger('click');
+    await applyFirst(wrapper);
     await flushPromises();
     api.getDocumentLinkSuggestions.mockReturnValue(
       answer({
@@ -747,6 +802,7 @@ describe('LinkSuggestionBox', () => {
         comment: '',
         applied: 1,
         corrected: 0,
+        decisions: [{ suggestion: 11, decision: 90 }],
         suggestions: [{ ...second, start: AGAIN + 7, end: AGAIN + 13 }],
       })
     );
@@ -759,7 +815,7 @@ describe('LinkSuggestionBox', () => {
     // the texts of version 3 loaded
     await wrapper.find('.more-context').trigger('click');
     await flushPromises();
-    await wrapper.find('.suggestion-line .button.is-primary').trigger('click');
+    await applyFirst(wrapper);
     await flushPromises();
 
     // version 4 asked: the excerpt until it is there, not the words of version 3 at the new positions
@@ -796,6 +852,7 @@ describe('LinkSuggestionBox', () => {
         comment: '',
         applied: 1,
         corrected: 0,
+        decisions: [{ suggestion: 11, decision: 90 }],
         suggestions: [{ ...second, start: AGAIN + 7, end: AGAIN + 13 }],
       })
     );
@@ -811,6 +868,7 @@ describe('LinkSuggestionBox', () => {
       .find((b) => b.text() === 'Correct')!
       .trigger('click');
     await lines[0]!.find('.button.is-primary').trigger('click');
+    await save(wrapper);
     await flushPromises();
 
     // the answer of the load asked before the apply: version 3, dropped; the text loaded again
@@ -849,6 +907,7 @@ describe('LinkSuggestionBox', () => {
       .find((b) => b.text() === 'Correct')!
       .trigger('click');
     await lines[0]!.find('.button.is-primary').trigger('click');
+    await save(wrapper);
     // the text of this version, before the apply answers
     answerTexts({
       data: { document: galise, locales: [{ lang: 'fr', version: 3, fields: { description: TEXT }, suggestions: [] }] },
@@ -873,6 +932,7 @@ describe('LinkSuggestionBox', () => {
         comment: 'Liens internes ajoutés : 1',
         applied: 1,
         corrected: 0,
+        decisions: [{ suggestion: 11, decision: 90 }],
         suggestions: [suggestion(12, { start: AGAIN, end: AGAIN + 6, mentions: [] })],
       })
     );
@@ -890,8 +950,9 @@ describe('LinkSuggestionBox', () => {
       .trigger('click');
     await flushPromises();
     expect(wrapper.findComponent(LinkSuggestionCorrect).exists()).toBe(true);
-    // the modal does not keep the focus: Apply of another suggestion reached behind it
+    // the modal does not keep the focus: Apply of another suggestion, and Save, reached behind it
     await lines[0]!.find('.button.is-primary').trigger('click');
+    await save(wrapper);
     await flushPromises();
     expect(wrapper.findComponent(LinkSuggestionCorrect).exists()).toBe(false);
     const asked = wrapper.emitted('asked')!;
@@ -902,7 +963,7 @@ describe('LinkSuggestionBox', () => {
   it('forgets a failed reload once the text is loaded', async () => {
     api.applyLinkSuggestions.mockReturnValue(failure(409));
     const wrapper = await opened(mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() }));
-    await wrapper.find('.suggestion-line .button.is-primary').trigger('click');
+    await applyFirst(wrapper);
     await flushPromises();
     api.getDocumentLinkSuggestions.mockReturnValue(failure(500));
     await wrapper.find('.notification button').trigger('click');
@@ -920,7 +981,7 @@ describe('LinkSuggestionBox', () => {
   });
 
   it('dismisses with a reason', async () => {
-    api.dismissLinkSuggestion.mockReturnValue(answer({ id: 11, outcome: 'dismissed' }));
+    api.dismissLinkSuggestion.mockReturnValue(answer({ id: 11, outcome: 'dismissed', decision: 91 }));
     const wrapper = await opened(mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() }));
     // opened by a click too, for the keyboard
     const dropdown = wrapper.find('.dropdown');
@@ -928,6 +989,8 @@ describe('LinkSuggestionBox', () => {
     expect(dropdown.classes()).toContain('is-active');
     expect(dropdown.find('.dropdown-trigger button').attributes('aria-expanded')).toBe('true');
     await dropdown.find('button.dropdown-item').trigger('click');
+    expect(wrapper.find('.draft-state').text()).toContain('Dismissed when saved: Wrong document');
+    await save(wrapper);
     await flushPromises();
     expect(api.dismissLinkSuggestion).toHaveBeenCalledWith(11, 'wrong_target');
     expect(wrapper.find('.is-done').text()).toContain('Dismissed');
@@ -940,11 +1003,12 @@ describe('LinkSuggestionBox', () => {
     const dropdown = wrapper.find('.dropdown');
     await dropdown.find('.dropdown-trigger button').trigger('click');
     await dropdown.find('button.dropdown-item').trigger('click');
+    await save(wrapper);
     await flushPromises();
 
     await expect(wrapper.emitted('asked')![0]![0]).resolves.toBe(true);
     expect(wrapper.text()).toContain('No answer from the server: the change may have been made.');
-    expect(wrapper.find('.suggestion-line .button.is-primary').attributes('disabled')).toBeDefined();
+    expect(wrapper.find('.save-bar .button.is-primary').attributes('disabled')).toBeDefined();
   });
 
   it('closes an open correction when a decision behind it is left unanswered', async () => {
@@ -963,6 +1027,7 @@ describe('LinkSuggestionBox', () => {
     const dialog = wrapper.findComponent(LinkSuggestionCorrect);
     expect(dialog.exists()).toBe(true);
     await wrapper.findAll('.suggestion-line .button.is-primary')[0]!.trigger('click');
+    await save(wrapper);
 
     unanswered(new Error('Network Error'));
     await flushPromises();
@@ -995,7 +1060,7 @@ describe('LinkSuggestionBox', () => {
   it('gives the texts asked during a reload from that reload', async () => {
     api.applyLinkSuggestions.mockReturnValue(failure(409));
     const wrapper = await opened(mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() }));
-    await wrapper.find('.suggestion-line .button.is-primary').trigger('click');
+    await applyFirst(wrapper);
     await flushPromises();
     api.getDocumentLinkSuggestions.mockClear();
 
@@ -1020,7 +1085,7 @@ describe('LinkSuggestionBox', () => {
   });
 
   it('closes the correction of a suggestion dismissed behind it', async () => {
-    api.dismissLinkSuggestion.mockReturnValue(answer({ id: 11, outcome: 'dismissed' }));
+    api.dismissLinkSuggestion.mockReturnValue(answer({ id: 11, outcome: 'dismissed', decision: 91 }));
     const suggestions = [suggestion(11), suggestion(12, { level: 'check' })];
     const wrapper = await opened(
       mount(LinkSuggestionBox, { props: { locale: locale({ suggestions }) }, global: global() })
@@ -1034,6 +1099,7 @@ describe('LinkSuggestionBox', () => {
     expect(dialog.exists()).toBe(true);
 
     await wrapper.findAll('.dropdown')[0]!.find('button.dropdown-item').trigger('click');
+    await save(wrapper);
     await flushPromises();
     expect(wrapper.findComponent(LinkSuggestionCorrect).exists()).toBe(false);
     // its Apply, had it been clicked, would not reach the API
@@ -1055,8 +1121,9 @@ describe('LinkSuggestionBox', () => {
       .filter((b) => b.text() === 'Correct')[1]!
       .trigger('click');
     await flushPromises();
-    // another suggestion dismissed behind the dialog
+    // another suggestion dismissed behind the dialog, saved
     await wrapper.findAll('.dropdown')[0]!.find('button.dropdown-item').trigger('click');
+    await save(wrapper);
     const dialog = wrapper.findComponent(LinkSuggestionCorrect);
     expect(dialog.find('.button.is-primary').attributes('disabled')).toBeDefined();
     dialog.vm.$emit('apply', { id: 12 }, galise);
@@ -1064,9 +1131,10 @@ describe('LinkSuggestionBox', () => {
     expect(wrapper.findComponent(LinkSuggestionCorrect).exists()).toBe(true);
     expect(api.applyLinkSuggestions).not.toHaveBeenCalled();
 
-    dismissed({ data: { id: 11, outcome: 'dismissed' } });
+    dismissed({ data: { id: 11, outcome: 'dismissed', decision: 91 } });
     await flushPromises();
     await wrapper.findComponent(LinkSuggestionCorrect).find('.button.is-primary').trigger('click');
+    await save(wrapper);
     expect(api.applyLinkSuggestions).toHaveBeenCalledWith(1, 'fr', 3, [{ id: 12 }]);
   });
 
@@ -1096,10 +1164,183 @@ describe('LinkSuggestionBox', () => {
     expect(dialog.text()).toContain('[[waypoints/8|la Galise]]');
 
     await dialog.findAll('button').at(-1)!.trigger('click');
+    expect(wrapper.findComponent(LinkSuggestionCorrect).exists()).toBe(false);
+    expect(wrapper.find('.draft-state').text()).toContain('Linked to Refuge du Carro when saved');
+    await save(wrapper);
     expect(api.applyLinkSuggestions).toHaveBeenCalledWith(1, 'fr', 3, [
       { id: 11, field: 'description', start: AT - 3, end: AT + 6, target_id: 8 },
     ]);
-    expect(wrapper.findComponent(LinkSuggestionCorrect).exists()).toBe(false);
+  });
+
+  describe('marks, saved together, and undo', () => {
+    const second = () => suggestion(12, { start: AGAIN, end: AGAIN + 6, mentions: [], level: 'check' });
+    const applied = (extra: object = {}) =>
+      answer({
+        document_id: 1,
+        lang: 'fr',
+        version: 4,
+        versions: { from: 10, to: 12 },
+        comment: 'Liens internes ajoutés : 1',
+        applied: 1,
+        corrected: 0,
+        decisions: [{ suggestion: 11, decision: 90 }],
+        suggestions: [],
+        ...extra,
+      });
+    const twoLines = () =>
+      opened(
+        mount(LinkSuggestionBox, {
+          props: { locale: locale({ suggestions: [suggestion(11), second()] }) },
+          global: global(),
+        })
+      );
+
+    it('marks without writing, until the changes are saved: one version, then the dismissals', async () => {
+      const order: string[] = [];
+      api.applyLinkSuggestions.mockImplementation(() => {
+        order.push('apply');
+        return applied({ suggestions: [{ ...second(), start: AGAIN + 7, end: AGAIN + 13 }] });
+      });
+      api.dismissLinkSuggestion.mockImplementation(() => {
+        order.push('dismiss');
+        return answer({ id: 12, outcome: 'dismissed', decision: 91 });
+      });
+      const wrapper = await twoLines();
+      await wrapper.find('.suggestion-line .button.is-primary').trigger('click');
+      await wrapper.findAll('.dropdown')[0]!.findAll('button.dropdown-item').at(-1)!.trigger('click');
+
+      expect(api.applyLinkSuggestions).not.toHaveBeenCalled();
+      expect(api.dismissLinkSuggestion).not.toHaveBeenCalled();
+      expect(wrapper.findAll('.suggestion-line.is-draft')).toHaveLength(2);
+      expect(wrapper.find('.box-toggle').text()).toContain('2 not saved');
+      expect(wrapper.emitted('drafts')!.at(-1)).toEqual([2]);
+      expect(wrapper.find('.save-bar').text()).toContain('Save 2 changes');
+      expect(wrapper.find('.save-bar').text()).toContain('1 link: one version of the text · 1 dismissal');
+
+      await save(wrapper);
+      await flushPromises();
+      expect(order).toEqual(['apply', 'dismiss']);
+      expect(api.applyLinkSuggestions).toHaveBeenCalledWith(1, 'fr', 3, [{ id: 11 }]);
+      expect(api.dismissLinkSuggestion).toHaveBeenCalledWith(12, undefined);
+      expect(wrapper.findAll('.is-done')).toHaveLength(2);
+      expect(wrapper.find('.save-bar').exists()).toBe(false);
+      expect(wrapper.emitted('drafts')!.at(-1)).toEqual([0]);
+      // one change for the list, both made
+      const asked = wrapper.emitted('asked')!;
+      expect(asked).toHaveLength(1);
+      await expect(asked[0]![0]).resolves.toBe(true);
+      expect(wrapper.emitted('changed')).toHaveLength(1);
+    });
+
+    it('cancels a mark, or all of them, without a trace', async () => {
+      const wrapper = await twoLines();
+      await wrapper.find('.suggestion-line .button.is-primary').trigger('click');
+      await wrapper.find('.draft-state button').trigger('click');
+      expect(wrapper.find('.is-draft').exists()).toBe(false);
+
+      await wrapper.findAll('.suggestion-line .button.is-primary')[0]!.trigger('click');
+      await wrapper.findAll('.suggestion-line .button.is-primary')[0]!.trigger('click');
+      expect(wrapper.findAll('.is-draft')).toHaveLength(2);
+      await wrapper
+        .findAll('.save-bar .button')
+        .find((b) => b.text() === 'Discard')!
+        .trigger('click');
+      expect(wrapper.find('.is-draft').exists()).toBe(false);
+      expect(api.applyLinkSuggestions).not.toHaveBeenCalled();
+    });
+
+    it('undoes a link saved: the suggestion back, as the new version has it', async () => {
+      api.applyLinkSuggestions.mockReturnValue(applied());
+      api.undoLinkSuggestion.mockReturnValue(
+        answer({
+          document_id: 1,
+          lang: 'fr',
+          version: 5,
+          versions: { from: 12, to: 13 },
+          comment: 'Liens internes annulés : 1',
+          restored: 15,
+          suggestions: [suggestion(15)],
+        })
+      );
+      const wrapper = await opened(mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() }));
+      await applyFirst(wrapper);
+      await flushPromises();
+
+      await wrapper.find('.is-done .undo').trigger('click');
+      await flushPromises();
+      // the moderator's decision, at the version of the text the apply wrote
+      expect(api.undoLinkSuggestion).toHaveBeenCalledWith(90, 4);
+      expect(wrapper.find('.is-done').exists()).toBe(false);
+      expect(wrapper.find('mark').text()).toBe('Galise');
+      expect(wrapper.emitted('changed')).toHaveLength(2);
+
+      // applied again from the new version
+      api.applyLinkSuggestions.mockReturnValue(pending());
+      await applyFirst(wrapper);
+      expect(api.applyLinkSuggestions).toHaveBeenLastCalledWith(1, 'fr', 5, [{ id: 15 }]);
+    });
+
+    it('undoes a dismissal saved, without the version', async () => {
+      api.dismissLinkSuggestion.mockReturnValue(answer({ id: 11, outcome: 'dismissed', decision: 91 }));
+      api.undoLinkSuggestion.mockReturnValue(
+        answer({
+          document_id: 1,
+          lang: 'fr',
+          version: 3,
+          versions: null,
+          comment: null,
+          restored: 16,
+          suggestions: [suggestion(16)],
+        })
+      );
+      const wrapper = await opened(mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() }));
+      await wrapper.find('button.dropdown-item').trigger('click');
+      await save(wrapper);
+      await flushPromises();
+
+      await wrapper.find('.is-done .undo').trigger('click');
+      await flushPromises();
+      expect(api.undoLinkSuggestion).toHaveBeenCalledWith(91, undefined);
+      expect(wrapper.find('.is-done').exists()).toBe(false);
+      expect(wrapper.findAll('.suggestion-line')).toHaveLength(1);
+    });
+
+    it('sends a link edited by someone else since to the history', async () => {
+      api.applyLinkSuggestions.mockReturnValue(applied());
+      api.undoLinkSuggestion.mockReturnValue(failure(409));
+      const wrapper = await opened(mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() }));
+      await applyFirst(wrapper);
+      await flushPromises();
+
+      await wrapper.find('.is-done .undo').trigger('click');
+      await flushPromises();
+      const line = wrapper.find('.is-done');
+      expect(line.text()).toContain('The text changed since: undo it from its history.');
+      expect(line.find('a[href="/routes/history/1/fr"]').exists()).toBe(true);
+      expect(line.find('.undo').attributes('disabled')).toBeDefined();
+      await expect(wrapper.emitted('asked')![1]![0]).resolves.toBe(false);
+    });
+
+    it('undoes nothing while changes are marked, nor a decision made before by someone else', async () => {
+      api.applyLinkSuggestions.mockReturnValue(
+        applied({ suggestions: [{ ...second(), start: AGAIN + 7, end: AGAIN + 13 }] })
+      );
+      const wrapper = await twoLines();
+      await applyFirst(wrapper);
+      await flushPromises();
+      await wrapper.find('.suggestion-line .button.is-primary').trigger('click');
+      const undo = wrapper.find('.is-done .undo');
+      expect(undo.attributes('disabled')).toBeDefined();
+      expect(undo.attributes('title')).toBe('Save or discard the changes first');
+
+      api.dismissLinkSuggestion.mockReturnValue(answer({ id: 12, outcome: 'dismissed', decision: null }));
+      await wrapper.find('.draft-state button').trigger('click');
+      await wrapper.find('button.dropdown-item').trigger('click');
+      await save(wrapper);
+      await flushPromises();
+      expect(wrapper.findAll('.is-done')).toHaveLength(2);
+      expect(wrapper.findAll('.is-done .undo')).toHaveLength(1);
+    });
   });
 });
 

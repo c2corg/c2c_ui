@@ -114,6 +114,7 @@
       :locale="locale"
       @changed="changed.add(key(locale))"
       @asked="(done: Promise<boolean>) => track(locale, done)"
+      @drafts="(n: number) => setUnsaved(locale, n)"
     />
 
     <div class="has-text-centered mt-4">
@@ -139,7 +140,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, shallowRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import LinkSuggestionBox from './LinkSuggestionBox.vue';
@@ -155,6 +156,7 @@ import type {
   RangeCount,
   SuggestedLocale,
 } from '@/js/apis/c2c/schemas';
+import { useGlobalProperties } from '@/js/composables/global-properties';
 import constants from '@/js/constants';
 
 const PAGE_SIZE = 30;
@@ -164,6 +166,7 @@ const PAGE_SIZE = 30;
 const DOCUMENT_TYPES = ['w', 'r', 'c', 'b', 'a'];
 
 const { letterToDocumentType, langs } = constants;
+const { $gettext } = useGlobalProperties();
 
 const LEVELS: LinkSuggestionLevel[] = ['high', 'check'];
 const ACTIONS: LinkSuggestionAction[] = ['add', 'remove', 'retarget'];
@@ -402,9 +405,56 @@ function loadMore() {
   page.value = load(Math.max(0, end - counted.length), counted);
 }
 
+// the changes marked in the boxes, not saved, by text: lost when the list is loaded again, or the page left
+const unsaved = reactive(new Map<string, number>());
+const unsavedCount = computed(() => [...unsaved.values()].reduce((a, b) => a + b, 0));
+
+function setUnsaved(locale: SuggestedLocale, n: number) {
+  if (n) {
+    unsaved.set(key(locale), n);
+  } else {
+    unsaved.delete(key(locale));
+  }
+}
+
+const leaveUnsaved = () =>
+  !unsavedCount.value || window.confirm($gettext('Changes are marked, not saved: they will be lost. Go on?'));
+
+// another page (the filters change the query of this one, and ask themselves)
+const removeGuard = router.beforeEach((to, from) => to.path === from.path || leaveUnsaved());
+
+function beforeUnload(event: BeforeUnloadEvent) {
+  if (unsavedCount.value) {
+    event.preventDefault();
+  }
+}
+
+onMounted(() => window.addEventListener('beforeunload', beforeUnload));
+onBeforeUnmount(() => {
+  window.removeEventListener('beforeunload', beforeUnload);
+  removeGuard();
+});
+
+// the filters put back as they were (the changes not saved kept): that change loads nothing
+let restoring = false;
+// the loss of the changes not saved accepted: asked once for the filters changed (the area may be reset after)
+let accepted = false;
+
 watch(
   () => ({ ...filters }),
   (now, before) => {
+    if (restoring) {
+      restoring = false;
+      return;
+    }
+    if (!accepted) {
+      if (!leaveUnsaved()) {
+        restoring = true;
+        Object.assign(filters, before);
+        return;
+      }
+      accepted = true;
+    }
     // the ranges of another list: the area chosen may not be in it
     if (now.area === before.area && now.area) {
       filters.area = '';
@@ -417,6 +467,8 @@ watch(
 // the list again from its start
 function reload() {
   generation.value++;
+  accepted = false;
+  unsaved.clear();
   locales.value = [];
   changed.clear();
   end = 0;

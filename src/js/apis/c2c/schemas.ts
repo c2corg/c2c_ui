@@ -909,11 +909,28 @@ export const linkSuggestionsApplied = z.object({
   comment: z.string(),
   applied: z.number(),
   corrected: z.number(),
+  // the decision of each suggestion applied, to undo it
+  decisions: z.array(z.object({ suggestion: z.number(), decision: z.number() })),
   // the suggestions left in this text, at their new positions
   suggestions: z.array(linkSuggestion),
 });
 
 export type LinkSuggestionsApplied = z.input<typeof linkSuggestionsApplied>;
+
+// POST /documents/link-suggestions/undo: a decision of the moderator undone (a dismissal, or a link applied: a new
+// version of the text), the suggestion back
+export const linkSuggestionUndone = z.object({
+  document_id: z.number(),
+  lang: z.string(),
+  version: z.number(),
+  // a link undone: the version written (null: a dismissal, the text unchanged)
+  versions: z.nullable(z.object({ from: z.nullable(z.number()), to: z.nullable(z.number()) })),
+  comment: z.nullable(z.string()),
+  // the suggestion back (null: not in the text any more, the next run decides)
+  restored: z.nullable(z.number()),
+  // the suggestions of the text, at their new positions
+  suggestions: z.array(linkSuggestion),
+});
 
 // GET /documents/link-suggestions/stats: the rules, with their open suggestions (the filter of the list)
 export const linkSuggestionRules = z.object({
@@ -973,7 +990,12 @@ export const linkSuggestionName = z.object({
   action: z.nullable(z.enum(LINK_SUGGESTION_NAME_ACTIONS)),
 });
 
-export const linkSuggestionDismissed = z.object({ id: z.number(), outcome: z.literal('dismissed') });
+// decision: to undo it (null: the pair was dismissed before)
+export const linkSuggestionDismissed = z.object({
+  id: z.number(),
+  outcome: z.literal('dismissed'),
+  decision: z.nullable(z.number()),
+});
 
 // GET /documents/site-addresses: the collaborative documents writing links to documents of the site as full
 // addresses, with the [[type/id|label]] each one would become (moderators)
