@@ -95,8 +95,8 @@ describe('LinkHelper', () => {
     helper.show();
     await nextTick();
     await wrapper.findAll('[role=tab]')[1]!.trigger('click');
-    await wrapper.find('#link-helper-url').setValue('https://example.org');
-    await wrapper.find('#link-helper-label').setValue('Example');
+    await wrapper.find('input[id$="-url"]').setValue('https://example.org');
+    await wrapper.find('input[id$="-label"]').setValue('Example');
     await wrapper.find('.is-primary').trigger('click');
 
     expect(wrapper.emitted('insert')).toEqual([['[Example](https://example.org)', null]]);

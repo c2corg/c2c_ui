@@ -387,7 +387,14 @@ function onTextInput(event: Event) {
   onFocus();
 }
 
+// the focus given back to the input after a result picked with the keyboard: the results stay closed
+let quietFocus = false;
+
 function onFocus() {
+  if (quietFocus) {
+    quietFocus = false;
+    return;
+  }
   openSheet();
   if (props.loadSuggestions) {
     showSuggestions.value = true;
@@ -543,7 +550,17 @@ function onOptionKey(event: KeyboardEvent, document: C2cDocument) {
     return;
   }
   event.preventDefault();
+  // the results close (but in the full screen search of several documents): the focus goes back to the input, to
+  // search the next one, rather than to the page with the result removed
+  const staysOpen = sheetOpen.value && props.multiple;
   toggle(document);
+  if (!staysOpen) {
+    quietFocus = true;
+    input.value?.focus();
+    if (globalThis.document.activeElement !== input.value) {
+      quietFocus = false;
+    }
+  }
 }
 
 // the keyboard: Down from the input to the first result, then Up and Down between the results, not the creation links

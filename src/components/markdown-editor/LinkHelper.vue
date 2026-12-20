@@ -9,9 +9,9 @@
       <ul role="tablist">
         <li :class="{ 'is-active': tab === 'document' }">
           <a
-            id="link-helper-tab-document"
+            :id="`${uid}-tab-document`"
             role="tab"
-            aria-controls="link-helper-panel"
+            :aria-controls="`${uid}-panel`"
             :aria-selected="tab === 'document'"
             href="#"
             @click.prevent="tab = 'document'"
@@ -21,9 +21,9 @@
         </li>
         <li :class="{ 'is-active': tab === 'address' }">
           <a
-            id="link-helper-tab-address"
+            :id="`${uid}-tab-address`"
             role="tab"
-            aria-controls="link-helper-panel"
+            :aria-controls="`${uid}-panel`"
             :aria-selected="tab === 'address'"
             href="#"
             @click.prevent="tab = 'address'"
@@ -37,10 +37,10 @@
     <!-- a document of the site: [[type/id|label]]; changing a suggestion (no tabs), the one suggested first -->
     <div
       v-if="change || tab === 'document'"
-      id="link-helper-panel"
+      :id="`${uid}-panel`"
       class="field"
       :role="change ? undefined : 'tabpanel'"
-      :aria-labelledby="change ? undefined : 'link-helper-tab-document'"
+      :aria-labelledby="change ? undefined : `${uid}-tab-document`"
     >
       <label class="label">{{ change ? $gettext('Document') : $gettext('Search a document') }}</label>
       <input-document
@@ -63,10 +63,10 @@
     </div>
 
     <!-- a web address; one of a document of the site is written [[type/id#anchor|label]] too -->
-    <div v-else id="link-helper-panel" class="field" role="tabpanel" aria-labelledby="link-helper-tab-address">
-      <label class="label" for="link-helper-url">{{ $gettext('Web address') }}</label>
+    <div v-else :id="`${uid}-panel`" class="field" role="tabpanel" :aria-labelledby="`${uid}-tab-address`">
+      <label class="label" :for="`${uid}-url`">{{ $gettext('Web address') }}</label>
       <div class="control">
-        <input id="link-helper-url" ref="urlInput" v-model="url" class="input" inputmode="url" placeholder="https://" />
+        <input :id="`${uid}-url`" ref="urlInput" v-model="url" class="input" inputmode="url" placeholder="https://" />
       </div>
       <p v-if="address" class="help" role="status">
         <template v-if="resolved">
@@ -104,7 +104,7 @@
         <legend class="label">{{ $gettext('Place') }}</legend>
         <p class="help">{{ $gettext('The name is written several times: one link per document, choose where.') }}</p>
         <label v-for="(parts, i) of placeExcerpts" :key="i" class="radio place">
-          <input type="radio" name="link-helper-place" :checked="i === change.place" @change="movePlace(i)" />
+          <input type="radio" :name="`${uid}-place`" :checked="i === change.place" @change="movePlace(i)" />
           <span class="excerpt"
             >{{ parts.before }}<strong>{{ parts.words }}</strong
             >{{ parts.after }}</span
@@ -114,11 +114,11 @@
     </template>
 
     <div v-else class="field">
-      <label class="label" for="link-helper-label">
+      <label class="label" :for="`${uid}-label`">
         {{ $filters.uppercaseFirstLetter($gettext('text to display')) }}
       </label>
       <div class="control">
-        <input id="link-helper-label" v-model="label" class="input" :placeholder="defaultLabel" />
+        <input :id="`${uid}-label`" v-model="label" class="input" :placeholder="defaultLabel" />
       </div>
     </div>
 
@@ -139,7 +139,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, useTemplateRef, watch, type PropType } from 'vue';
+import { computed, nextTick, ref, useId, useTemplateRef, watch, type PropType } from 'vue';
 
 import { linkMarkup, parseInsertedLink, type PendingDocumentLink } from './link-helper';
 
@@ -175,6 +175,9 @@ const emit = defineEmits<{
 }>();
 
 const { $gettext, $documentUtils, $language } = useGlobalProperties();
+
+// the ids of this dialog: one per text field of the form, all kept in the page
+const uid = useId();
 
 const modal = useTemplateRef<{ show(): void; hide(): void }>('modal');
 const search = useTemplateRef<{ focus(): void }>('search');
