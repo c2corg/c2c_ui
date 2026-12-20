@@ -313,6 +313,15 @@ describe('documentEditGeometry and documentGeometryOf', () => {
     expect(present.geom_detail).not.toBeNull();
   });
 
+  it('keeps the georef of an outing the editor has no point for', () => {
+    const none: EditGeometry = { point: null, lines: [] };
+
+    const kept = documentGeometryOf(none, { pointRequired: true, currentPoint: pointText(7, 46) });
+
+    expect('geom' in kept).toBe(false);
+    expect(documentGeometryOf(none, { pointRequired: true }).geom).toBeNull();
+  });
+
   it('keeps the point of a waypoint alone', () => {
     const { geom, geom_detail: detail } = documentGeometryOf({ point: [6, 45], lines: [] });
 

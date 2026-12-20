@@ -64,9 +64,10 @@ export function documentGeometryOf(
   geometry: EditGeometry,
   {
     pointEditable = true,
+    pointRequired = false,
     currentPoint = null,
     ...options
-  }: GeometryOptions & { pointEditable?: boolean; currentPoint?: string | null } = {}
+  }: GeometryOptions & { pointEditable?: boolean; pointRequired?: boolean; currentPoint?: string | null } = {}
 ): { geom?: string | null; geom_detail: string | null } {
   const lines = linesGeometry(geometry, options);
   const detail = lines ? JSON.stringify(geometryFromLonLat(lines as never)) : null;
@@ -76,6 +77,8 @@ export function documentGeometryOf(
   if (!pointEditable) {
     return currentPoint || !middle ? { geom_detail: detail } : { geom: pointText(middle), geom_detail: detail };
   }
+  // a required point (the georef of an outing) is never emptied: the editor without one leaves the document's
+  if (pointRequired && !geometry.point && currentPoint) return { geom_detail: detail };
   const point = geometry.point ?? middle;
   return { geom: point ? pointText(point) : null, geom_detail: detail };
 }

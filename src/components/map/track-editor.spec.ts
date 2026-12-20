@@ -201,6 +201,20 @@ describe('TrackEditor', () => {
     expect(editor.state.drawing).toBe(false);
   });
 
+  it('goes on drawing when the page changes the point of a document that has a track', () => {
+    const editor = create();
+    const line = [
+      [6.8, 45.9, NaN, NaN],
+      [6.9, 45.9, NaN, NaN],
+    ];
+    editor.setGeometry({ point: null, lines: [line] });
+    editor.setDrawing(true);
+
+    editor.setGeometry({ point: [6.85, 45.9], lines: [line.map((p) => [...p])] }, { undoable: true });
+
+    expect(editor.state.drawing).toBe(true);
+  });
+
   it('deletes the selection with Delete', () => {
     const editor = create();
     editor.setGeometry({

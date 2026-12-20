@@ -179,6 +179,7 @@ function writeGeometry(geometry: EditGeometry) {
   document.geometry = document.geometry ?? {};
   const { geom, geom_detail: detail } = documentGeometryOf(geometry, {
     pointEditable: parts.value.pointEditable,
+    pointRequired: parts.value.pointRequired,
     currentPoint: document.geometry.geom ?? null,
   });
   if (geom !== undefined) document.geometry.geom = geom;
@@ -190,10 +191,13 @@ function writeGeometry(geometry: EditGeometry) {
 let georefMoved: object | null = null;
 const samePoint = (a: number[] | null, b: number[] | null) => (a && b ? a[0] === b[0] && a[1] === b[1] : a === b);
 
+// a track being imported: the georef it sets is not one moved by hand
+let importing = false;
+
 // changed on the map
 function onEdit(geometry: EditGeometry) {
   // the georef of an outing moved by hand: a new track no longer takes it to its middle
-  if (!samePoint(geometry.point, editGeometry.value.point)) georefMoved = toRaw(props.document);
+  if (!importing && !samePoint(geometry.point, editGeometry.value.point)) georefMoved = toRaw(props.document);
   editGeometry.value = geometry;
   writeGeometry(geometry);
 }
@@ -229,7 +233,12 @@ async function setGeometry(input: GpsInput) {
     if (first) geometry.point = positionAlong(first, 0.5);
   }
   // a step of the edition: it can be undone on the map
-  onEdit(geometry);
+  importing = true;
+  try {
+    onEdit(geometry);
+  } finally {
+    importing = false;
+  }
   // a new track: its elevations are its own, until corrected
   markDemElevation(props.document, false);
   emit('track', { ...times, activity: ('activity' in input && input.activity) || null });

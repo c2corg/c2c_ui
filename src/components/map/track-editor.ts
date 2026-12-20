@@ -281,14 +281,16 @@ export class TrackEditor {
       this.elevationsFound.clear();
       this.elevationsWaiting.clear();
     }
+    const hadLines = this.geometry.lines.some((line) => line.length);
     this.geometry = geometry;
     this.selection = null;
     this.inserting = false;
     this.stopMoving(false);
     // nothing yet: drawing it
     if (!undoable) this.drawing = !!this.options.linesEditable && !geometry.lines.some((line) => line.length);
-    // a track given by the page (a GPS file) is there to see, not to go on drawing
-    else if (geometry.lines.some((line) => line.length)) this.drawing = false;
+    // a track given by the page (a GPS file) to a document with none is there to see, not to go on drawing (a change of
+    // its point only, from the coordinate boxes, leaves the drawing as it is)
+    else if (!hadLines && geometry.lines.some((line) => line.length)) this.drawing = false;
     this.render();
     this.emitState();
     this.askElevations();
