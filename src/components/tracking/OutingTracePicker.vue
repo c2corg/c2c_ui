@@ -77,6 +77,7 @@ const today = ref(new Date());
 const loadingId = ref<number | null>(null);
 let shownAt = 0;
 let loads = 0;
+let loadErrorShown = false;
 
 async function load() {
   const userId = $user.id!;
@@ -97,8 +98,18 @@ async function load() {
     today.value = new Date();
     activities.value = [...(list ?? [])].sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
     state.value = 'list';
-  } catch {
-    // no network, service unavailable: nothing shown, the file import stays
+  } catch (error) {
+    // no network, service unavailable: the file import stays, but the failure is not silent: once, as the list
+    // is loaded again each time the page is shown
+    console.error('Error retrieving tracking activities :', error);
+    if (!loadErrorShown) {
+      loadErrorShown = true;
+      toast({
+        message: $gettext('The activities of your tracker could not be retrieved'),
+        type: 'is-danger',
+        position: 'center',
+      });
+    }
   }
 }
 
