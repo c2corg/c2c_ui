@@ -335,11 +335,17 @@ function closeQuality() {
   }
 }
 
-// marks not saved are kept on a refusal: the list stays as it is, the suggestions a name removed are stale on save
+// the list loaded before a name changed, kept for the marks not saved: its offsets may skip texts now
+let outdated = false;
+
+// marks not saved are kept on a refusal: the list stays as it is (the suggestions a name removed are stale on save),
+// and is loaded again from its start by More
 function refreshAfterNames() {
   loadRules();
   if (leaveUnsaved()) {
     reload();
+  } else {
+    outdated = true;
   }
 }
 
@@ -404,6 +410,12 @@ const key = (locale: SuggestedLocale) => `${locale.document.document_id}-${local
 function loadMore() {
   // one page at a time: an older answer would set where the list ends after a newer one
   if (page.value.loading) {
+    return;
+  }
+  if (outdated) {
+    if (leaveUnsaved()) {
+      reload();
+    }
     return;
   }
   const counted = [...changed];
@@ -474,6 +486,7 @@ watch(
 function reload() {
   generation.value++;
   accepted = false;
+  outdated = false;
   unsaved.clear();
   locales.value = [];
   changed.clear();

@@ -1814,7 +1814,7 @@ describe('LinkSuggestionQuality', () => {
   });
 
   it('asks before a name changed loads the list again over changes marked, not saved', async () => {
-    api.getLinkSuggestions.mockReturnValue(answer({ total: 1, counts: { high: 1 }, locales: [locale()] }));
+    api.getLinkSuggestions.mockReturnValue(answer({ total: 40, counts: { high: 40 }, locales: [locale()] }));
     api.getLinkSuggestionStats.mockReturnValue(answer(STATS));
     const confirm = vi.fn(() => false);
     vi.stubGlobal('confirm', confirm);
@@ -1834,15 +1834,32 @@ describe('LinkSuggestionQuality', () => {
     expect(api.getLinkSuggestions).toHaveBeenCalledTimes(1);
     expect(api.getLinkSuggestionRules).toHaveBeenCalledTimes(2);
     expect(wrapper.find('.is-draft').exists()).toBe(true);
-
+    // More does not go on from an offset of the list before the name: it loads it again, once accepted
+    const more = () => wrapper.findAll('button').find((b) => b.text() === 'More')!;
+    await more().trigger('click');
+    await flushPromises();
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(api.getLinkSuggestions).toHaveBeenCalledTimes(1);
     confirm.mockReturnValue(true);
+    await more().trigger('click');
+    await flushPromises();
+    expect(api.getLinkSuggestions).toHaveBeenLastCalledWith(0, 30, expect.anything());
+    expect(api.getLinkSuggestions).toHaveBeenCalledTimes(2);
+    expect(wrapper.find('.is-draft').exists()).toBe(false);
+
+    // a mark again, the name accepted this time: the list loads again at once
+    await (
+      await opened(wrapper.findComponent(LinkSuggestionBox))
+    )
+      .find('.suggestion-line .button.is-primary')
+      .trigger('click');
     await openQuality(wrapper);
     await wrapper.findComponent(LinkSuggestionQuality).find('.names select').setValue('block');
     await flushPromises();
     await wrapper.findComponent(LinkSuggestionQuality).findAll('button').at(-1)!.trigger('click');
     await flushPromises();
-    expect(confirm).toHaveBeenCalledTimes(2);
-    expect(api.getLinkSuggestions).toHaveBeenCalledTimes(2);
+    expect(confirm).toHaveBeenCalledTimes(4);
+    expect(api.getLinkSuggestions).toHaveBeenCalledTimes(3);
     vi.unstubAllGlobals();
   });
 
