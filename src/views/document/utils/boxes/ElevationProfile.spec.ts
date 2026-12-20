@@ -138,7 +138,9 @@ describe('ElevationProfile', () => {
     expect(window.document.activeElement).toBe(wrapper.find('.elevation-profile-gear').element);
     // a press elsewhere closes it, even where a parent stops the pointerdowns that start in it (a sheet)
     await wrapper.find('.elevation-profile-gear').trigger('click');
-    wrapper.element.parentElement?.addEventListener('pointerdown', (event) => event.stopPropagation(), { once: true });
+    wrapper.element.parentElement?.addEventListener('pointerdown', (event: Event) => event.stopPropagation(), {
+      once: true,
+    });
     wrapper.find('.elevation-profile-chart').element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
     await nextTick();
     expect(wrapper.find('.elevation-profile-menu').exists()).toBe(false);
