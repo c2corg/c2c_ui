@@ -4,22 +4,34 @@ import { type LocationQueryRaw, type LocationQueryValue, useRoute, useRouter } f
 
 import type Field from '@/js/constants/Field';
 
-export function useQueryItem(getField: () => Field) {
+export type QueryItemOptions = {
+  // another key of the query than the one of the field (the filters of the overlays of the map, which are not those of
+  // the page: they must not search its documents). The field then does not belong to a list: no page to reset, and
+  // the URL is replaced, not added to the history
+  key?: () => string | undefined;
+};
+
+export function useQueryItem(getField: () => Field, options: QueryItemOptions = {}) {
   const route = useRoute();
   const router = useRouter();
+  const getKey = () => options.key?.() ?? (getField().url as string);
 
   const urlValue = computed<LocationQueryValue | LocationQueryValue[] | undefined>({
-    get: () => route.query[getField().url as string],
+    get: () => route.query[getKey()],
     set(value) {
       const field = getField();
-      const url = field.url as string;
+      const url = getKey();
       const query: LocationQueryRaw = { ...route.query };
       query[url] = value === field.defaultUrlQuery ? undefined : value;
 
       if (query[url] !== route.query[url]) {
-        // we always reset offset to first page
-        query.offset = undefined;
-        router.push({ query });
+        if (options.key?.() === undefined) {
+          // we always reset offset to first page
+          query.offset = undefined;
+          router.push({ query });
+        } else {
+          router.replace({ query });
+        }
       }
     },
   });

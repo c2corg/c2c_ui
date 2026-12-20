@@ -17,17 +17,29 @@
     <span :id="titleId" class="overlay-chip-title">{{ $gettext(layer.title, titleContext) }}</span>
     <button
       v-if="isConfigurable && selected"
+      ref="gear"
       type="button"
       class="overlay-chip-config"
       :title="$gettext('Configure layer')"
       :aria-label="$gettext('Configure layer')"
       :aria-expanded="showSlider"
+      :aria-haspopup="settingsTitle ? 'dialog' : undefined"
       @click.stop="showSlider = !showSlider"
     >
       <fa-icon icon="gear" />
+      <template v-if="badge > 0">
+        <span class="overlay-chip-badge" aria-hidden="true">{{ badge }}</span>
+        <span class="is-sr-only">{{
+          $ngettext('%{n} active filter', '%{n} active filters', badge, { n: badge })
+        }}</span>
+      </template>
     </button>
-    <div v-if="showSlider" class="overlay-chip-settings" @click.stop>
-      <slot name="settings" />
+    <div
+      v-if="showSlider && (opacity !== undefined || (!settingsTitle && slots.settings))"
+      class="overlay-chip-settings"
+      @click.stop
+    >
+      <slot v-if="!settingsTitle" name="settings" />
       <input-slider
         v-if="opacity !== undefined"
         v-model="percent"
@@ -36,14 +48,26 @@
         :lazy="false"
       />
     </div>
+    <map-popover
+      v-if="showSlider && settingsTitle"
+      :title="settingsTitle"
+      :anchor="gearEl"
+      :beside="panelEl"
+      @close="showSlider = false"
+    >
+      <slot name="settings" />
+    </map-popover>
   </div>
 </template>
 
 <script setup lang="ts">
 // An overlay of the layer panel of the map (C2cMap.vue), in the compact form: its icon and its name on one line, the
 // settings under it, behind a gear, when it has some: the slider of its opacity (v-model:opacity, from 0 to 1) and what the
-// page puts in the slot `settings`. The same props as LayerButton
-import { computed, type PropType, ref, useSlots, watch } from 'vue';
+// page puts in the slot `settings`: under the chip, or in a popover next to it (`settingsTitle`), for settings that do
+// not fit its width. The same props as LayerButton
+import { computed, type PropType, ref, useSlots, useTemplateRef, watch } from 'vue';
+
+import MapPopover from './MapPopover.vue';
 
 import { assetUrl } from '@/js/asset-urls';
 import { useUid } from '@/js/uid';
@@ -69,12 +93,19 @@ const props = defineProps({
   outside: { type: Boolean, default: false },
   // from 0 to 1: the layer can be configured, with a slider, when it has one
   opacity: { type: Number, default: undefined },
+  // the slot `settings` opens in a popover with this title (a sheet at the bottom on a phone), not under the chip
+  settingsTitle: { type: String, default: undefined },
+  // the number of settings that differ from the default, on the gear (0: none)
+  badge: { type: Number, default: 0 },
 });
 
 const emit = defineEmits<{ click: []; 'update:opacity': [opacity: number] }>();
 
 const { uid } = useUid();
 const showSlider = ref(false);
+const gearEl = useTemplateRef<HTMLElement>('gear');
+// the panel of the layers that holds the chip: the popover opens beside it, not over the other chips
+const panelEl = computed(() => gearEl.value?.closest<HTMLElement>('.ol-control-layer-switcher') ?? null);
 const percent = computed({
   get: () => Math.round((props.opacity ?? 1) * 100),
   set: (value: number) => emit('update:opacity', value / 100),
@@ -195,6 +226,7 @@ watch(
 
 .overlay-chip-config {
   flex: none;
+  position: relative;
   padding: 2px;
   color: inherit;
   font-size: 0.9em;
@@ -202,6 +234,25 @@ watch(
   background: none;
   border: 0;
   cursor: pointer;
+}
+
+/* the number of filters on, over the corner of the gear: the orange of the site under dark text, on the blue panel and
+   on the light one */
+.overlay-chip-badge {
+  position: absolute;
+  top: -5px;
+  right: -7px;
+  min-width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  padding: 0 3px;
+  color: var(--c2c-black);
+  font-size: 10px;
+  font-weight: bold;
+  line-height: 14px;
+  text-align: center;
+  background: var(--c2c-secondary);
+  border-radius: 7px;
 }
 
 .overlay-chip-settings {

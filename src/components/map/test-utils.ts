@@ -48,6 +48,7 @@ export const mountMap = async (props: Record<string, unknown> = {}, component: C
             typeof values === 'object' && values
               ? text.replace(/%\{(\w+)\}/g, (_, name) => String((values as Record<string, unknown>)[name]))
               : text,
+          $ngettext: (one: string, many: string, n: number) => (n === 1 ? one : many).replace('%{n}', String(n)),
           $user: { isLogged: false },
           $language: { current: 'fr' },
           $documentUtils: {

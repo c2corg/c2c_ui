@@ -6,8 +6,14 @@
       :checked="value_.includes(activity) || null"
       :class="{ 'with-labels': showLabels }"
       class="input-item has-cursor-pointer"
+      role="button"
+      tabindex="0"
+      :aria-pressed="value_.includes(activity)"
+      :aria-label="showLabels ? undefined : $gettext(activity, 'activities')"
       :title="showLabels ? undefined : $gettext(activity, 'activities')"
       @click="toggle(activity)"
+      @keydown.enter.prevent="toggle(activity)"
+      @keydown.space.prevent="toggle(activity)"
     >
       <icon-activity :activity="activity" />
       <span v-if="showLabels" class="is-size-6 input-label">
@@ -86,6 +92,7 @@ const activities = computed(() => {
   }
 
   .input-label {
+    color: var(--c2c-text);
     text-align: center;
   }
 }

@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import OverlayChip from './OverlayChip.vue';
 
@@ -83,5 +83,104 @@ describe('OverlayChip', () => {
     // no slider without an opacity
     expect(wrapper.findComponent({ name: 'InputSlider' }).exists()).toBe(false);
     expect(wrapper.emitted('click')).toBeUndefined();
+  });
+
+  describe('with its settings in a popover', () => {
+    const mountDensityChip = (props: Record<string, unknown> = {}) =>
+      mount(OverlayChip, {
+        attachTo: document.body,
+        props: { layer: { title: 'Outings', color: '#f93' }, selected: true, settingsTitle: 'Activities', ...props },
+        slots: { settings: '<button class="my-setting">Skiing</button>' },
+        global: {
+          config: {
+            globalProperties: {
+              $gettext: (text: string) => text,
+              $ngettext: (one: string, many: string, n: number) => (n === 1 ? one : many).replace('%{n}', String(n)),
+            } as never,
+          },
+          stubs: { FaIcon: true, InputSlider: true },
+        },
+      });
+
+    afterEach(() => {
+      document.body.innerHTML = '';
+    });
+
+    it('opens them in a dialog next to the chip, not under it, from a gear that says so', async () => {
+      const wrapper = mountDensityChip();
+      const gear = wrapper.find('.overlay-chip-config');
+      expect(gear.attributes('aria-haspopup')).toBe('dialog');
+      expect(gear.attributes('aria-expanded')).toBe('false');
+      expect(document.querySelector('.map-popover')).toBeNull();
+
+      await gear.trigger('click');
+      const popover = document.querySelector('.map-popover')!;
+      expect(gear.attributes('aria-expanded')).toBe('true');
+      expect(popover.getAttribute('role')).toBe('dialog');
+      expect(document.getElementById(popover.getAttribute('aria-labelledby')!)!.textContent).toBe('Activities');
+      expect(popover.querySelector('.my-setting')).not.toBeNull();
+      // not in the chip, which keeps its size
+      expect(wrapper.find('.overlay-chip-settings').exists()).toBe(false);
+      expect(wrapper.find('.my-setting').exists()).toBe(false);
+      expect(wrapper.emitted('click')).toBeUndefined();
+      wrapper.unmount();
+    });
+
+    it('closes the popover on Escape, giving the focus back to the gear, on a click outside, and on its button', async () => {
+      const wrapper = mountDensityChip();
+      const gear = wrapper.find('.overlay-chip-config');
+      const open = async () => {
+        if (!document.querySelector('.map-popover')) await gear.trigger('click');
+        expect(document.querySelector('.map-popover')).not.toBeNull();
+        await new Promise((resolve) => setTimeout(resolve));
+      };
+
+      await open();
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await wrapper.vm.$nextTick();
+      expect(document.querySelector('.map-popover')).toBeNull();
+      expect(document.activeElement).toBe(gear.element);
+
+      await open();
+      // a click in the popover keeps it
+      document.querySelector('.my-setting')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      await wrapper.vm.$nextTick();
+      expect(document.querySelector('.map-popover')).not.toBeNull();
+      document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      await wrapper.vm.$nextTick();
+      expect(document.querySelector('.map-popover')).toBeNull();
+
+      await open();
+      (document.querySelector('.map-popover .delete') as HTMLElement).click();
+      await wrapper.vm.$nextTick();
+      expect(document.querySelector('.map-popover')).toBeNull();
+      wrapper.unmount();
+    });
+
+    it('closes it with the overlay, and says how many filters are on, on the gear', async () => {
+      const wrapper = mountDensityChip({ badge: 3 });
+      expect(wrapper.find('.overlay-chip-badge').text()).toBe('3');
+      expect(wrapper.find('.overlay-chip-badge').attributes('aria-hidden')).toBe('true');
+      expect(wrapper.find('.overlay-chip-config .is-sr-only').text()).toBe('3 active filters');
+      await wrapper.setProps({ badge: 1 });
+      expect(wrapper.find('.overlay-chip-config .is-sr-only').text()).toBe('1 active filter');
+      await wrapper.setProps({ badge: 0 });
+      expect(wrapper.find('.overlay-chip-badge').exists()).toBe(false);
+
+      await wrapper.find('.overlay-chip-config').trigger('click');
+      expect(document.querySelector('.map-popover')).not.toBeNull();
+      await wrapper.setProps({ selected: false });
+      expect(document.querySelector('.map-popover')).toBeNull();
+      wrapper.unmount();
+    });
+
+    it('keeps the slider of the opacity under the chip', async () => {
+      const wrapper = mountDensityChip({ opacity: 0.5 });
+      await wrapper.find('.overlay-chip-config').trigger('click');
+      expect(wrapper.find('.overlay-chip-settings').exists()).toBe(true);
+      expect(wrapper.findComponent({ name: 'InputSlider' }).exists()).toBe(true);
+      expect(wrapper.find('.my-setting').exists()).toBe(false);
+      wrapper.unmount();
+    });
   });
 });

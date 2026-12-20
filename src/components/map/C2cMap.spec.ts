@@ -1252,6 +1252,93 @@ describe('C2cMap', () => {
     });
   });
 
+  describe('the filters of the page on the density overlays', () => {
+    // a page that gives the map filters of its own, as /map does (WaypointsMapView.vue)
+    const filtered = (props: Record<string, unknown>) =>
+      defineComponent({
+        setup: () => () =>
+          h(C2cMap, props, {
+            'density-settings': ({ type }: { type: string }) =>
+              h('p', { class: `my-filter my-filter-${type}` }, 'Skiing'),
+            'density-filters': () => h('p', { class: 'my-tags' }, 'tags'),
+          }),
+      });
+    const chip = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper'], title: string) =>
+      wrapper.findAll('.overlay-chip').find((candidate) => candidate.text().startsWith(title))!;
+
+    it('puts a gear on the Outings and Routes chips, with the number of filters on, and what the page puts in a popover', async () => {
+      vi.spyOn(c2c, 'getOutingsHeatmap').mockResolvedValue({ data: { buckets: [] } } as never);
+      vi.spyOn(c2c, 'getRoutesHeatmap').mockResolvedValue({ data: { buckets: [] } } as never);
+      const { wrapper } = await mount(
+        {},
+        filtered({ syncUrl: true, densitySettingsTitle: 'Activities', densityFilterCount: 2 }),
+        '/?overlays=outing'
+      );
+      await flushPromises();
+
+      // the chip that is on has a gear and the tags are under the chips; the other one has neither
+      expect(chip(wrapper, 'Outings').find('.overlay-chip-config').exists()).toBe(true);
+      expect(chip(wrapper, 'Outings').find('.overlay-chip-badge').text()).toBe('2');
+      expect(chip(wrapper, 'Routes').find('.overlay-chip-config').exists()).toBe(false);
+      expect(wrapper.find('.overlay-group-filters .my-tags').exists()).toBe(true);
+
+      // the panel, which is over the page on a small map: the gear is in the body
+      await wrapper.get('.ol-control-layer-switcher-button button').trigger('click');
+      (document.querySelector('.overlay-chip-config') as HTMLElement).click();
+      await flushPromises();
+      expect(document.querySelector('.map-popover .my-filter-outing')).not.toBeNull();
+      expect(document.querySelector('.map-popover-title')!.textContent).toBe('Activities');
+
+      // a click in the popover is not outside the panel of the layers: it stays open
+      document.querySelector('.my-filter')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      await flushPromises();
+      expect((document.querySelector('.ol-control-layer-switcher') as HTMLElement).style.display).not.toBe('none');
+      wrapper.unmount();
+    });
+
+    it('has no filter gear nor tags on a page that has no filters for them, as a list', async () => {
+      vi.spyOn(c2c, 'getOutingsHeatmap').mockResolvedValue({ data: { buckets: [] } } as never);
+      const { wrapper } = await mountMap({ syncUrl: true }, '/?overlays=outing,route');
+      // the gear of the outings overlay is the one of its partner tracks, not a filter of the page
+      expect(chip(wrapper, 'Routes').find('.overlay-chip-config').exists()).toBe(false);
+      expect(wrapper.find('.overlay-group-filters').exists()).toBe(false);
+      wrapper.unmount();
+    });
+
+    it('asks the API once for a burst of changes of the filters, for each overlay', async () => {
+      vi.useFakeTimers();
+      try {
+        const outings = vi.spyOn(c2c, 'getOutingsHeatmap').mockResolvedValue({ data: { buckets: [] } } as never);
+        const routes = vi.spyOn(c2c, 'getRoutesHeatmap').mockResolvedValue({ data: { buckets: [] } } as never);
+        const props = reactive<Record<string, unknown>>({ syncUrl: true, tracksFilters: null, routesFilters: null });
+        const { wrapper } = await mount(
+          {},
+          defineComponent({ setup: () => () => h(C2cMap, props) }),
+          '/?overlays=outing,route'
+        );
+        await flushPromises();
+        expect([outings, routes].map((spy) => spy.mock.calls.length)).toEqual([1, 1]);
+
+        for (const act of ['skitouring', 'skitouring,hiking', 'skitouring,hiking,snowshoeing']) {
+          props.tracksFilters = { act };
+          props.routesFilters = { act };
+          await flushPromises();
+          await vi.advanceTimersByTimeAsync(100);
+        }
+        // nothing asked yet: the last change is waited for
+        expect([outings, routes].map((spy) => spy.mock.calls.length)).toEqual([1, 1]);
+
+        await vi.advanceTimersByTimeAsync(300);
+        expect([outings, routes].map((spy) => spy.mock.calls.length)).toEqual([2, 2]);
+        expect(outings.mock.calls[1][0]).toMatchObject({ act: 'skitouring,hiking,snowshoeing' });
+        expect(routes.mock.calls[1][0]).toMatchObject({ act: 'skitouring,hiking,snowshoeing' });
+        wrapper.unmount();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
   describe('settings of the document maps, kept on this device', () => {
     const heatmap = () =>
       vi
