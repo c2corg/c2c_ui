@@ -828,6 +828,42 @@ export const siteAddressesPage = z.object({
 });
 
 // GET /documents/link/{id}: a document as a [[type/id|label]] links it
+// POST /documents/link-suggestions/match: the names to link in a text being edited (the editor, for every
+// contributor). The positions are in characters (code points), as Python counts them
+const matchedDocument = z.object({
+  document_id: z.number(),
+  document_type: z.nullable(z.string()),
+  waypoint_type: z.nullable(z.string()),
+  // in the language of the text, else in the first of the default ones
+  title: z.nullable(z.string()),
+  title_prefix: z.nullable(z.string()),
+  elevation: z.nullable(z.number()),
+  // ranges first, then administrative limits and countries
+  areas: z.array(
+    z.object({ document_id: z.number(), area_type: z.nullable(z.string()), title: z.nullable(z.string()) })
+  ),
+});
+
+export const linkSuggestionsMatched = z.object({
+  // false: a document the suggestions skip (an outing, a personal article...)
+  analysed: z.boolean(),
+  suggestions: z.array(
+    z.object({
+      field: z.string(),
+      start: z.number(),
+      end: z.number(),
+      matched: z.string(),
+      // the other places of the name: [field, start, end]
+      mentions: z.array(z.tuple([z.string(), z.number(), z.number()])),
+      target: matchedDocument,
+    })
+  ),
+});
+
+export type LinkSuggestionsMatched = z.input<typeof linkSuggestionsMatched>;
+export type MatchedSuggestion = LinkSuggestionsMatched['suggestions'][number];
+export type MatchedDocument = MatchedSuggestion['target'];
+
 export const documentLink = z.object({
   document_id: z.number(),
   // routes/123: its real type, the target of a merge

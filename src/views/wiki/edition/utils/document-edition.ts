@@ -12,6 +12,7 @@ import {
   onBeforeMount,
   onBeforeUnmount,
   onMounted,
+  provide,
   ref,
   watch,
   type Ref,
@@ -24,6 +25,7 @@ import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { apiErrors, errorText, type ShownApiError } from '@/js/apis/c2c/api-errors';
 import { useNoRobots } from '@/js/composables/head';
+import { LINK_SUGGESTIONS, useLinkSuggestions } from '@/js/composables/link-suggestions';
 import constants from '@/js/constants';
 import type Field from '@/js/constants/Field';
 import fieldsProperties from '@/js/constants/fieldsProperties.json';
@@ -83,6 +85,9 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
   const document = computed(() => promise.value.data ?? undefined);
   // in edit mode, there is only one locale
   const editedLocale = computed(() => (document.value ? document.value.locales![0] : null));
+
+  // the names to link in the texts, for the Missing links panel of each text field (MarkdownEditor.vue)
+  provide(LINK_SUGGESTIONS, useLinkSuggestions({ document, documentType, lang }));
 
   const service = (type: string) => c2c[type] as DocumentService;
 

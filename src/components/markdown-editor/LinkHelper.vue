@@ -1,10 +1,11 @@
 <template>
   <modal-card ref="modal" @hide="shown = false">
     <template #title>
-      <div v-translate>Insert link</div>
+      <div v-if="change">{{ $gettext('Change the link « %{words} »', { words: change.suggestion.matched }) }}</div>
+      <div v-else v-translate>Insert link</div>
     </template>
 
-    <div class="tabs">
+    <div v-if="!change" class="tabs">
       <ul role="tablist">
         <li :class="{ 'is-active': tab === 'document' }">
           <a role="tab" :aria-selected="tab === 'document'" href="#" @click.prevent="tab = 'document'">
@@ -19,17 +20,19 @@
       </ul>
     </div>
 
-    <!-- a document of the site: [[type/id|label]] -->
-    <div v-if="tab === 'document'" class="field">
-      <label class="label">{{ $gettext('Search a document') }}</label>
+    <!-- a document of the site: [[type/id|label]]; changing a suggestion, the one suggested first -->
+    <div v-if="change || tab === 'document'" class="field">
+      <label class="label">{{ change ? $gettext('Document') : $gettext('Search a document') }}</label>
       <input-document
         v-if="shown"
         ref="search"
         :document-type="DOCUMENT_TYPES"
         :model-value="target"
         :initial-text="initialText"
-        :load-suggestions="documents.length ? loadAssociated : undefined"
-        :suggestions-header="$gettext('Associated with this document')"
+        :load-suggestions="change ? loadChangeDocuments : documents.length ? loadAssociated : undefined"
+        :suggestions-header="
+          change ? $gettext('Suggested, then associated') : $gettext('Associated with this document')
+        "
         :placeholder="$gettext('Title of a waypoint, a route, an article…')"
         @add="pick"
       />
@@ -55,7 +58,42 @@
       </p>
     </div>
 
-    <div class="field">
+    <!-- changing a suggestion: other words, another place of the name -->
+    <template v-if="change">
+      <div class="field">
+        <span class="label">{{ $gettext('Words') }}</span>
+        <p class="help">
+          {{ $gettext('Click a word to extend the link to it, its first or last word to take it out.') }}
+        </p>
+        <p ref="wordsList" class="words">
+          <template v-for="(token, i) of change.tokens" :key="i">
+            <button
+              v-if="token.word"
+              type="button"
+              class="word"
+              :class="{ 'is-selected': inWords(token) }"
+              :aria-pressed="inWords(token)"
+              :disabled="token.inLink"
+              @click="pickToken(token)"
+            >
+              {{ token.text }}</button><template v-else>{{ token.text }}</template>
+          </template>
+        </p>
+      </div>
+      <fieldset v-if="change.places.length > 1" class="field">
+        <legend class="label">{{ $gettext('Place') }}</legend>
+        <p class="help">{{ $gettext('The name is written several times: one link per document, choose where.') }}</p>
+        <label v-for="(parts, i) of placeExcerpts" :key="i" class="radio place">
+          <input type="radio" name="link-helper-place" :checked="i === change.place" @change="movePlace(i)" />
+          <span class="excerpt"
+            >{{ parts.before }}<strong>{{ parts.words }}</strong
+            >{{ parts.after }}</span
+          >
+        </label>
+      </fieldset>
+    </template>
+
+    <div v-else class="field">
       <label class="label" for="link-helper-label">
         {{ $filters.uppercaseFirstLetter($gettext('text to display')) }}
       </label>
@@ -71,7 +109,9 @@
 
     <template #footer>
       <div class="buttons">
-        <button class="button is-primary" :disabled="!written" @click="insert" v-translate>Insert link</button>
+        <button class="button is-primary" :disabled="!written" @click="insert">
+          {{ change ? $gettext('Link') : $gettext('Insert link') }}
+        </button>
         <button class="button" @click="hide" v-translate>Cancel</button>
       </div>
     </template>
@@ -84,7 +124,16 @@ import { computed, nextTick, ref, useTemplateRef, watch, type PropType } from 'v
 import { linkMarkup, parseInsertedLink, type PendingDocumentLink } from './link-helper';
 
 import c2c from '@/js/apis/c2c';
+import type { MatchedDocument } from '@/js/apis/c2c/schemas';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import {
+  excerptParts,
+  lineTokens,
+  pickWord,
+  wikiLinkFor,
+  type EditorSuggestion,
+  type Token,
+} from '@/js/link-suggestions';
 import { parseSiteDocumentAddress } from '@/js/site-links';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
@@ -99,13 +148,18 @@ const props = defineProps({
   },
 });
 
-const emit = defineEmits<{ insert: [written: string, pending: PendingDocumentLink | null] }>();
+const emit = defineEmits<{
+  insert: [written: string, pending: PendingDocumentLink | null];
+  // a suggestion changed: the link to write in place of the text from start to end
+  replace: [start: number, end: number, written: string];
+}>();
 
 const { $gettext, $documentUtils, $language } = useGlobalProperties();
 
 const modal = useTemplateRef<{ show(): void; hide(): void }>('modal');
 const search = useTemplateRef<{ focus(): void }>('search');
 const urlInput = useTemplateRef<HTMLInputElement>('urlInput');
+const wordsList = useTemplateRef<HTMLElement>('wordsList');
 
 // the search is mounted again at each opening, with the words selected then
 const shown = ref(false);
@@ -174,10 +228,70 @@ const link = computed(() =>
   })
 );
 
-const written = computed(() => link.value?.written ?? '');
+// changing a suggestion of the Missing links panel: its text, the places of its name, the one chosen, the words
+type Change = {
+  text: string;
+  suggestion: EditorSuggestion;
+  places: [number, number][];
+  place: number;
+  words: [number, number];
+  tokens: Token[];
+};
+const change = ref<Change | null>(null);
+
+const asDocument = (document: MatchedDocument): C2cDocument => ({
+  document_id: document.document_id,
+  type: document.document_type ?? undefined,
+  title: document.title,
+  title_prefix: document.title_prefix,
+  waypoint_type: document.waypoint_type ?? undefined,
+  elevation: document.elevation ?? undefined,
+});
+
+const loadChangeDocuments = () => {
+  const suggested = asDocument(change.value!.suggestion.target);
+  return Promise.resolve([
+    suggested,
+    ...props.documents.filter((document) => document.document_id !== suggested.document_id),
+  ]);
+};
+
+const inWords = (token: Token) =>
+  !!change.value && token.start >= change.value.words[0] && token.end <= change.value.words[1];
+
+function pickToken(token: Token) {
+  const picked = change.value && pickWord(change.value.tokens, change.value.words, token);
+  if (picked) {
+    change.value!.words = picked;
+  }
+}
+
+function movePlace(i: number) {
+  const current = change.value!;
+  current.place = i;
+  current.words = [...current.places[i]!];
+  current.tokens = lineTokens(current.text, current.words[0], current.words[1]);
+}
+
+const placeExcerpts = computed(() =>
+  (change.value?.places ?? []).map(([start, end]) => excerptParts(change.value!.text, start, end, 40))
+);
+
+const written = computed(() => {
+  if (change.value) {
+    const document = target.value;
+    if (!document?.document_id) {
+      return '';
+    }
+    const words = change.value.text.slice(...change.value.words);
+    return wikiLinkFor({ document_id: document.document_id, document_type: document.type }, words);
+  }
+  return link.value?.written ?? '';
+});
 
 /** Open the dialog on the selected words: an address goes to the web tab, other words are searched */
 function show(selected?: string | null) {
+  change.value = null;
   const inserted = parseInsertedLink(selected ?? '');
   tab.value = inserted.tab;
   url.value = inserted.url;
@@ -190,11 +304,38 @@ function show(selected?: string | null) {
   nextTick(() => (tab.value === 'document' ? search.value?.focus?.() : urlInput.value?.focus()));
 }
 
+/** Open the dialog on a suggestion of the Missing links panel: another document, other words, another place */
+function showChange(text: string, suggestion: EditorSuggestion) {
+  change.value = {
+    text,
+    suggestion,
+    places: [[suggestion.start, suggestion.end], ...suggestion.mentions],
+    place: 0,
+    words: [suggestion.start, suggestion.end],
+    tokens: lineTokens(text, suggestion.start, suggestion.end),
+  };
+  tab.value = 'document';
+  initialText.value = '';
+  label.value = '';
+  target.value = asDocument(suggestion.target);
+  shown.value = true;
+  modal.value!.show();
+  // the words, not the search: on a phone, the search would open full screen over the words and the places
+  nextTick(() => wordsList.value?.querySelector<HTMLElement>('.word.is-selected')?.focus());
+}
+
 function hide() {
   modal.value!.hide();
 }
 
 function insert() {
+  if (change.value) {
+    if (written.value) {
+      emit('replace', change.value.words[0], change.value.words[1], written.value);
+    }
+    hide();
+    return;
+  }
   if (!link.value) {
     return;
   }
@@ -202,10 +343,47 @@ function insert() {
   hide();
 }
 
-defineExpose({ show });
+defineExpose({ show, showChange });
 </script>
 
 <style scoped>
+.words {
+  line-height: 2;
+
+  .word {
+    border: 1px solid transparent;
+    border-radius: 3px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    padding: 0 0.15rem;
+    cursor: pointer;
+
+    &.is-selected {
+      border-color: var(--c2c-link);
+      background: color-mix(in srgb, var(--c2c-link) 18%, transparent);
+    }
+
+    &:disabled {
+      cursor: default;
+      opacity: 0.6;
+    }
+  }
+}
+
+.place {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  margin: 0.25rem 0 0;
+}
+
+fieldset {
+  border: 0;
+  padding: 0;
+  margin-inline: 0;
+}
+
 .target {
   margin-top: 0.5rem;
   display: flex;
