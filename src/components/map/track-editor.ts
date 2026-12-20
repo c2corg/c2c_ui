@@ -101,6 +101,8 @@ export type TrackEditorState = {
 export type TrackEditorOptions = {
   /** The point of the document can be placed and moved */
   pointEditable?: boolean;
+  /** The point is always there: it is moved, never placed by a click nor deleted (the georef of an outing) */
+  pointRequired?: boolean;
   /** The lines (or rings) can be drawn and changed */
   linesEditable?: boolean;
   /** The touch mode, at first */
@@ -285,6 +287,8 @@ export class TrackEditor {
     this.stopMoving(false);
     // nothing yet: drawing it
     if (!undoable) this.drawing = !!this.options.linesEditable && !geometry.lines.some((line) => line.length);
+    // a track given by the page (a GPS file) is there to see, not to go on drawing
+    else if (geometry.lines.some((line) => line.length)) this.drawing = false;
     this.render();
     this.emitState();
     this.askElevations();
@@ -295,7 +299,7 @@ export class TrackEditor {
   }
 
   /** What can be edited, and the colour of the lines */
-  setOptions(options: Pick<TrackEditorOptions, 'pointEditable' | 'linesEditable' | 'color'>) {
+  setOptions(options: Pick<TrackEditorOptions, 'pointEditable' | 'pointRequired' | 'linesEditable' | 'color'>) {
     Object.assign(this.options, options);
     if (!this.options.linesEditable) {
       this.drawing = false;
@@ -334,7 +338,7 @@ export class TrackEditor {
   private action(): EditAction | null {
     // the mouse out of the map: no hint
     if (this.rectangle) return this.touch || this.pointed ? 'rectangle' : null;
-    const placing = this.options.pointEditable && !this.geometry.point;
+    const placing = this.options.pointEditable && !this.options.pointRequired && !this.geometry.point;
     const idle = this.geometry.lines.some((line) => line.length) ? 'idle' : null;
     if (this.touch) {
       if (this.moving) return 'move';
@@ -450,7 +454,7 @@ export class TrackEditor {
     } else if (selection?.kind === 'vertex') {
       this.deleteVertex(selection.vertex);
     } else if (selection?.kind === 'point') {
-      this.change({ ...this.geometry, point: null }, null);
+      this.deletePoint();
     } else if (this.drawing) {
       const line = this.geometry.lines.length - 1;
       const positions = this.geometry.lines[line];
@@ -503,10 +507,19 @@ export class TrackEditor {
     if (hasTimes(this.geometry)) this.change(withoutTimes(this.geometry), this.selection);
   }
 
+  private deletePoint() {
+    if (!this.options.pointRequired) this.change({ ...this.geometry, point: null }, null);
+  }
+
   /** No point, no line */
   clear() {
     const geometry = { ...EMPTY_GEOMETRY, ...(this.geometry.polygons ? { polygons: [] } : {}) };
-    this.change(this.options.pointEditable ? geometry : { ...geometry, point: this.geometry.point }, null);
+    this.change(
+      this.options.pointEditable && !this.options.pointRequired
+        ? geometry
+        : { ...geometry, point: this.geometry.point },
+      null
+    );
     this.setDrawing(true);
   }
 
@@ -791,7 +804,7 @@ export class TrackEditor {
     // Shift, Ctrl, Cmd: delete
     if (original && (original.shiftKey || original.ctrlKey || original.metaKey)) {
       if (vertex) this.deleteVertex(vertex);
-      else if (this.pointAt(event.point)) this.change({ ...this.geometry, point: null }, null);
+      else if (this.pointAt(event.point)) this.deletePoint();
       return;
     }
     if (this.touch) {
@@ -829,7 +842,7 @@ export class TrackEditor {
   }
 
   private clickEmpty(lngLat: number[]) {
-    if (this.options.pointEditable && !this.geometry.point) {
+    if (this.options.pointEditable && !this.options.pointRequired && !this.geometry.point) {
       this.change(movePoint(this.geometry, lngLat), null);
     } else if ((this.drawing || this.inserting) && this.options.linesEditable) {
       this.addAt(lngLat);

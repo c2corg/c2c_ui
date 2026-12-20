@@ -165,6 +165,42 @@ describe('TrackEditor', () => {
     expect(editor.getGeometry().point).toBeNull();
   });
 
+  it('moves the required point (the georef of an outing), never places nor deletes it', () => {
+    const editor = create({ pointEditable: true, pointRequired: true, linesEditable: false });
+    editor.setGeometry({ point: [6.8, 45.9], lines: [[]] });
+
+    click(6.8, 45.9, { ctrlKey: true });
+    expect(editor.getGeometry().point).toEqual([6.8, 45.9]);
+
+    editor.clear();
+    expect(editor.getGeometry().point).toEqual([6.8, 45.9]);
+
+    editor.setGeometry({ point: null, lines: [[]] });
+    click(6.8, 45.9);
+    expect(editor.getGeometry().point).toBeNull();
+  });
+
+  it('stops drawing when the page gives it a track (a GPS file)', () => {
+    const editor = create();
+    editor.setGeometry({ point: null, lines: [] });
+    expect(editor.state.drawing).toBe(true);
+
+    editor.setGeometry(
+      {
+        point: null,
+        lines: [
+          [
+            [6.8, 45.9, NaN, NaN],
+            [6.9, 45.9, NaN, NaN],
+          ],
+        ],
+      },
+      { undoable: true }
+    );
+
+    expect(editor.state.drawing).toBe(false);
+  });
+
   it('deletes the selection with Delete', () => {
     const editor = create();
     editor.setGeometry({

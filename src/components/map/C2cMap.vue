@@ -127,7 +127,7 @@
       v-if="edit && editorState"
       :state="editorState"
       :lines-editable="edit.linesEditable"
-      :point-editable="edit.pointEditable"
+      :point-editable="edit.pointEditable && !edit.pointRequired"
       :closable="editClosable"
       :resettable="!!initialEditGeometry"
       :help-target="isFullscreen ? undefined : edit.helpTarget"
@@ -762,6 +762,8 @@ const PROTECTION_FILL_COLOR = [
 export type MapEdit = {
   geometry: EditGeometry;
   pointEditable: boolean;
+  // the point is always there: moved, never placed nor deleted
+  pointRequired?: boolean;
   linesEditable: boolean;
   color?: string;
   key?: string | number;
@@ -2824,7 +2826,12 @@ function updateEditor() {
     editKey = undefined;
     return;
   }
-  const options = { pointEditable: edit.pointEditable, linesEditable: edit.linesEditable, color: edit.color };
+  const options = {
+    pointEditable: edit.pointEditable,
+    pointRequired: edit.pointRequired,
+    linesEditable: edit.linesEditable,
+    color: edit.color,
+  };
   if (!editor) {
     editor = new TrackEditor(map, {
       ...options,

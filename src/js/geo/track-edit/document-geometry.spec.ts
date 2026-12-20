@@ -243,8 +243,17 @@ describe('documentEditGeometry and documentGeometryOf', () => {
   });
 
   it('says what can be edited', () => {
-    expect(editableParts({ type: 'w' }, false)).toEqual({ pointEditable: true, linesEditable: false });
-    expect(editableParts({ type: 'o' }, true)).toEqual({ pointEditable: false, linesEditable: true });
+    expect(editableParts({ type: 'w' }, false)).toEqual({
+      pointEditable: true,
+      pointRequired: false,
+      linesEditable: false,
+    });
+    // the georef of an outing is moved, but always there
+    expect(editableParts({ type: 'o' }, true)).toEqual({
+      pointEditable: true,
+      pointRequired: true,
+      linesEditable: true,
+    });
     expect(editableParts({ type: 'a' }, true).pointEditable).toBe(false);
   });
 
