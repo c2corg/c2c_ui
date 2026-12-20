@@ -28,33 +28,27 @@ const InputDocument = defineComponent({
 
 const hut = { type: 'w', document_id: 104115, locales: [{ lang: 'fr', title: 'Refuge des Écrins' }] };
 
-const mountHelper = () =>
-  mount(LinkHelper, {
-    props: { documents: [hut] },
-    global: {
-      config: {
-        globalProperties: {
-          $gettext: (text: string, params?: Record<string, string>) =>
-            text.replace(/%\{(\w+)\}/g, (_, key: string) => params?.[key] ?? ''),
-          $filters: { uppercaseFirstLetter: (text: string) => text },
-          $language: { current: 'fr' },
-          $documentUtils: {
-            getDocumentType: (letter: string) => ({ w: 'waypoint', r: 'route' })[letter],
-            getDocumentTitle: (doc: {
-              title?: string;
-              title_prefix?: string | null;
-              locales?: { title: string }[];
-            }) => {
-              const title = doc.title ?? doc.locales?.[0]?.title ?? '';
-              return doc.title_prefix ? `${doc.title_prefix} : ${title}` : title;
-            },
-          },
-        } as never,
+const helperGlobal = () => ({
+  config: {
+    globalProperties: {
+      $gettext: (text: string, params?: Record<string, string>) =>
+        text.replace(/%\{(\w+)\}/g, (_, key: string) => params?.[key] ?? ''),
+      $filters: { uppercaseFirstLetter: (text: string) => text },
+      $language: { current: 'fr' },
+      $documentUtils: {
+        getDocumentType: (letter: string) => ({ w: 'waypoint', r: 'route' })[letter],
+        getDocumentTitle: (doc: { title?: string; title_prefix?: string | null; locales?: { title: string }[] }) => {
+          const title = doc.title ?? doc.locales?.[0]?.title ?? '';
+          return doc.title_prefix ? `${doc.title_prefix} : ${title}` : title;
+        },
       },
-      stubs: { ModalCard, InputDocument, DocumentTitle: true, IconDocument: true },
-      directives: { translate: {} },
-    },
-  });
+    } as never,
+  },
+  stubs: { ModalCard, InputDocument, DocumentTitle: true, IconDocument: true },
+  directives: { translate: {} },
+});
+
+const mountHelper = () => mount(LinkHelper, { props: { documents: [hut] }, global: helperGlobal() });
 
 const show = async (wrapper: ReturnType<typeof mountHelper>, selected: string) => {
   (wrapper.vm as unknown as { show: (selected: string) => void }).show(selected);
@@ -101,7 +95,7 @@ describe('LinkHelper', () => {
     const wrapper = mountHelper();
     await show(wrapper, 'https://www.camptocamp.org/routes/53811/fr/dome#descente');
 
-    expect(wrapper.find('#link-helper-url').exists()).toBe(true);
+    expect(wrapper.find('input[id$="-url"]').exists()).toBe(true);
     expect(api.getDocumentLink).toHaveBeenCalledWith(53811, 'fr');
     expect(wrapper.find('[role=status]').text()).toContain('“Dôme : Versant N”');
     expect(written(wrapper)).toBe('[[routes/53811#descente|Dôme : Versant N]]');
@@ -141,7 +135,7 @@ describe('LinkHelper', () => {
     const wrapper = mountHelper();
     const url = 'https://www.camptocamp.org/waypoints/104115';
     await show(wrapper, url);
-    await wrapper.find('#link-helper-label').setValue('le refuge');
+    await wrapper.find('input[id$="-label"]').setValue('le refuge');
 
     await wrapper.findAll('.buttons .button')[0]!.trigger('click');
     expect(wrapper.emitted('insert')).toEqual([
@@ -149,12 +143,29 @@ describe('LinkHelper', () => {
     ]);
   });
 
+  it('gives each dialog of a form its own ids, its labels tied to its fields', async () => {
+    // a form has a dialog for each of its text fields, all in the page
+    const wrapper = mount(
+      defineComponent({ render: () => h('div', [h(LinkHelper, { documents: [] }), h(LinkHelper, { documents: [] })]) }),
+      { global: helperGlobal() }
+    );
+    const [first, second] = wrapper.findAllComponents(LinkHelper);
+    for (const dialog of [first!, second!]) {
+      (dialog.vm as unknown as { show: (selected: string) => void }).show('https://example.org');
+    }
+    await flushPromises();
+    const ids = wrapper.findAll('[id]').map((e) => e.attributes('id'));
+    expect(new Set(ids).size).toBe(ids.length);
+    const label = second!.find('label[for$="-url"]');
+    expect(second!.find(`[id="${label.attributes('for')}"]`).element.tagName).toBe('INPUT');
+  });
+
   it('writes an address of another site as a web link', async () => {
     const wrapper = mountHelper();
     await show(wrapper, '');
     await wrapper.findAll('[role=tab]')[1]!.trigger('click');
-    await wrapper.find('#link-helper-url').setValue('https://example.org/topo');
-    await wrapper.find('#link-helper-label').setValue('le topo');
+    await wrapper.find('input[id$="-url"]').setValue('https://example.org/topo');
+    await wrapper.find('input[id$="-label"]').setValue('le topo');
     expect(written(wrapper)).toBe('[le topo](https://example.org/topo)');
     expect(api.getDocumentLink).not.toHaveBeenCalled();
   });
