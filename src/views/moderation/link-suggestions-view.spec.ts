@@ -1863,6 +1863,36 @@ describe('LinkSuggestionQuality', () => {
     vi.unstubAllGlobals();
   });
 
+  it('offers to load a list of one page again once kept over a name changed', async () => {
+    api.getLinkSuggestions.mockReturnValue(answer({ total: 1, counts: { high: 1 }, locales: [locale()] }));
+    api.getLinkSuggestionStats.mockReturnValue(answer(STATS));
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('confirm', confirm);
+    const wrapper = mount(LinkSuggestions, { global: global() });
+    await flushPromises();
+    const box = await opened(wrapper.findComponent(LinkSuggestionBox));
+    await box.find('.suggestion-line .button.is-primary').trigger('click');
+    expect(wrapper.find('.outdated').exists()).toBe(false);
+
+    await openQuality(wrapper);
+    api.setLinkSuggestionName.mockReturnValue(answer({ key: 'bertol', action: 'allow' }));
+    await wrapper.findComponent(LinkSuggestionQuality).find('.names select').setValue('allow');
+    await flushPromises();
+    await wrapper.findComponent(LinkSuggestionQuality).findAll('button').at(-1)!.trigger('click');
+    await flushPromises();
+    // no More on a single page: the notice loads it again, once the marks may go
+    expect(wrapper.findAll('button').some((b) => b.text() === 'More')).toBe(false);
+    await wrapper.find('.outdated button').trigger('click');
+    await flushPromises();
+    expect(api.getLinkSuggestions).toHaveBeenCalledTimes(1);
+    confirm.mockReturnValue(true);
+    await wrapper.find('.outdated button').trigger('click');
+    await flushPromises();
+    expect(api.getLinkSuggestions).toHaveBeenCalledTimes(2);
+    expect(wrapper.find('.outdated').exists()).toBe(false);
+    vi.unstubAllGlobals();
+  });
+
   it('loads the list again when a name is saved after the dialog was closed', async () => {
     api.getLinkSuggestions.mockReturnValue(answer({ total: 1, counts: { high: 1 }, locales: [locale()] }));
     api.getLinkSuggestionStats.mockReturnValue(answer(STATS));

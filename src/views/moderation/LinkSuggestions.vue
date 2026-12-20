@@ -90,6 +90,12 @@
 
     <link-suggestion-quality v-if="showQuality" :save-name="saveName" @close="closeQuality" />
 
+    <!-- kept over a name changed for the marks not saved: loaded again on demand (also with no More) -->
+    <div v-if="outdated" class="notification is-warning outdated">
+      <span v-translate>The names changed since this list was loaded.</span>
+      <button class="button is-small ml-2" @click="reloadOutdated" v-translate>Load the list again</button>
+    </div>
+
     <div v-if="page.error && !locales.length" class="notification is-danger">
       <span v-translate>The suggestions could not be loaded.</span>
       <button class="button is-small ml-2" @click="loadMore" v-translate>Try again</button>
@@ -336,7 +342,7 @@ function closeQuality() {
 }
 
 // the list loaded before a name changed, kept for the marks not saved: its offsets may skip texts now
-let outdated = false;
+const outdated = ref(false);
 
 // marks not saved are kept on a refusal: the list stays as it is (the suggestions a name removed are stale on save),
 // and is loaded again from its start by More
@@ -345,7 +351,13 @@ function refreshAfterNames() {
   if (leaveUnsaved()) {
     reload();
   } else {
-    outdated = true;
+    outdated.value = true;
+  }
+}
+
+function reloadOutdated() {
+  if (leaveUnsaved()) {
+    reload();
   }
 }
 
@@ -412,10 +424,8 @@ function loadMore() {
   if (page.value.loading) {
     return;
   }
-  if (outdated) {
-    if (leaveUnsaved()) {
-      reload();
-    }
+  if (outdated.value) {
+    reloadOutdated();
     return;
   }
   const counted = [...changed];
@@ -486,7 +496,7 @@ watch(
 function reload() {
   generation.value++;
   accepted = false;
-  outdated = false;
+  outdated.value = false;
   unsaved.clear();
   locales.value = [];
   changed.clear();
