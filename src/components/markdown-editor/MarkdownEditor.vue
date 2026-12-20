@@ -292,10 +292,10 @@ import {
 
 import EditorButton from './EditorButton.vue';
 import LinkHelper from './LinkHelper.vue';
-import { mirrorStyle, overlayParts } from './underline-overlay';
 import { activities, smileys, toCharacter } from './emojis';
 import type { PendingDocumentLink } from './link-helper';
 import Selection from './selection';
+import { mirrorStyle, overlayParts } from './underline-overlay';
 
 import c2c from '@/js/apis/c2c';
 import { useGlobalProperties } from '@/js/composables/global-properties';
