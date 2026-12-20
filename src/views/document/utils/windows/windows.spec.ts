@@ -114,6 +114,40 @@ describe('document windows', () => {
     expect(router.currentRoute.value.name).toBe('routes');
   });
 
+  it('closes the window and tells the document is deleted', async () => {
+    api.deleteDocument.mockReturnValue(response());
+
+    await confirm(mountWindow(DeleteDocumentWindow, {}));
+
+    expect(modal.hide).toHaveBeenCalledOnce();
+    expect(notify).toHaveBeenCalledWith('Document deleted', 'is-success');
+  });
+
+  it('deletes only once while the API answers, and disables the button meanwhile', async () => {
+    let answer: (value: unknown) => void = () => {};
+    api.deleteDocument.mockReturnValue(new ApiData(new Promise((resolve) => (answer = resolve)) as never));
+    const wrapper = mountWindow(DeleteDocumentWindow, {});
+
+    await confirm(wrapper);
+    await confirm(wrapper);
+
+    expect(api.deleteDocument).toHaveBeenCalledOnce();
+    expect(wrapper.findComponent(ModalStub).attributes('confirm-disabled')).toBe('true');
+    answer({ data: {} });
+    await flushPromises();
+    expect(notify).toHaveBeenCalledOnce();
+  });
+
+  it('does not close the window nor notify when the deletion fails', async () => {
+    api.deleteDocument.mockReturnValue(new ApiData(Promise.reject(new Error('boom')) as never));
+
+    await confirm(mountWindow(DeleteDocumentWindow, {}));
+
+    expect(modal.hide).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
+    expect(router.currentRoute.value.name).toBe('route-version');
+  });
+
   it('stays on the page, and tells the id deleted even when the document shown changed meanwhile', async () => {
     let answer: (value: unknown) => void = () => {};
     api.deleteDocument.mockReturnValue(new ApiData(new Promise((resolve) => (answer = resolve)) as never));

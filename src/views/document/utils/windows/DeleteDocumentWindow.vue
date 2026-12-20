@@ -2,7 +2,7 @@
   <modal-confirmation
     ref="modalWindow"
     :promise="promise"
-    :confirm-disabled="!!refusal || checking"
+    :confirm-disabled="!!refusal || checking || deleting"
     @confirm="executeDelete"
   >
     <template #title>
@@ -68,6 +68,7 @@ import type { EmbeddingDocument, ImagesOfDeletion } from '@/js/apis/c2c/schemas'
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import constants from '@/js/constants';
 import { documentProperty, useDocumentType } from '@/js/properties';
+import { notify } from '@/js/toast';
 
 const props = defineProps({
   ...documentProperty,
@@ -112,6 +113,9 @@ const breaking = computed(() => {
 // the API is asked whether it would refuse: no deletion meanwhile
 const checking = computed(() => !!images.value?.loading);
 
+// the deletion is running (or done, until the page changes): not asked twice, the second one would be a 404
+const deleting = computed(() => !!promise.value?.loading);
+
 // the API refuses this deletion: its reason (a refused 4xx; not a network error)
 const refusal = computed(() => {
   const error = images.value?.error as { response?: { status?: number } } | undefined;
@@ -135,16 +139,17 @@ function show() {
 defineExpose({ show });
 
 function executeDelete() {
-  if (refusal.value || checking.value) {
+  if (refusal.value || checking.value || deleting.value) {
     return;
   }
   const documentId = props.document.document_id!;
   promise.value = c2c.moderator.deleteDocument(documentId).then(() => {
+    notify($gettext('Document deleted'), 'is-success');
+    // not the window of another document, opened meanwhile
+    if (props.document.document_id === documentId) {
+      modalWindowRef.value!.hide();
+    }
     if (props.stayOnPage) {
-      // not the window of another document, opened meanwhile
-      if (props.document.document_id === documentId) {
-        modalWindowRef.value!.hide();
-      }
       emit('deleted', documentId);
     } else {
       router.push({ name: documentType.value + 's' });
