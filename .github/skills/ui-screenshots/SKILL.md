@@ -54,9 +54,11 @@ The cookie banner and the onboarding tour are dismissed for every shot by the pa
 A clean shot of a map, on a desktop or a phone, with no script: `map` (waits for the canvas, parks the pointer so the
 side menu stays shut, shoots the map alone or one corner of it) and `phone` (touch, mobile viewport, scale factor 2).
 Put the state of the map in the path: `slopes=expert` (zoom 11 or more), `layer=`, `overlays=`, `bbox=` (EPSG:3857
-metres, `bbox=645000,5702000,649000,5705000` is a 4 km view near Grenoble, used below). The map tiles come from the
-network: in a sandbox that blocks them the base map stays blank. The slopes are computed in the browser from terrain
-tiles, which need the network too (Mapterhorn): with no network at all, only the markers show.
+metres, `bbox=645000,5702000,649000,5705000` is a 4 km view near Grenoble, used below).
+
+What a headless shot shows: the OpenTopoMap base layer stays blank (it does not load in headless Chromium, with or
+without a network), the markers and tracks show, and so do the slopes. The slopes are computed in the browser from
+terrain tiles (Mapterhorn), so they need the network: in a sandbox that blocks it, they are blank too.
 
 ```json
 [
