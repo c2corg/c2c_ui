@@ -203,14 +203,18 @@
         ref="textarea"
         class="textarea"
         :placeholder="placeholder"
-        @input="onInput"
+        :aria-autocomplete="listOpen ? 'list' : undefined"
+        :aria-controls="listOpen ? listId : undefined"
+        :aria-activedescendant="listActiveId"
+        @input="onTextareaInput"
         @change="onInput"
         @paste="onPaste"
         @focus="onTextareaFocus"
-        @blur="focus = false"
+        @blur="onTextareaBlur"
         @pointerdown="onTextareaPointerdown"
         @click="onTextareaClick"
         @keydown="onTextareaKeydown"
+        @keyup="onTextareaKeyup"
         @scroll="placeOverlay"
       />
 
@@ -263,6 +267,22 @@
         <p v-if="!isPhone" class="hint">{{ $gettext('Alt+Enter in the text, Esc to close') }}</p>
       </div>
 
+      <!-- [[ typed: the documents to link (wikilink-autocomplete.ts). On a phone, a bar above the keyboard -->
+      <wikilink-list
+        v-if="listOpen"
+        ref="wikilinkList"
+        :id="listId"
+        :groups="listGroups"
+        :active-id="listActiveId"
+        :status="listStatus"
+        :query="listQuery"
+        :phone="isPhone"
+        :title="listTitle"
+        :style="isPhone ? barStyle : listStyle"
+        @pick="pickFromList"
+        @close="closeListToText"
+      />
+
       <markdown class="preview" v-if="preview && !cookerPromise.error" :content="cooked" />
 
       <div
@@ -287,17 +307,21 @@ import {
   onBeforeUnmount,
   onMounted,
   ref,
+  useId,
   useTemplateRef,
   watch,
+  type ComponentPublicInstance,
   type PropType,
 } from 'vue';
 
 import EditorButton from './EditorButton.vue';
 import LinkHelper from './LinkHelper.vue';
+import WikilinkList from './WikilinkList.vue';
 import { activities, smileys, toCharacter } from './emojis';
 import type { PendingDocumentLink } from './link-helper';
 import Selection from './selection';
 import { mirrorStyle, overlayParts } from './underline-overlay';
+import { caretBox, useWikilinkAutocomplete } from './wikilink-autocomplete';
 
 import c2c from '@/js/apis/c2c';
 import { useGlobalProperties } from '@/js/composables/global-properties';
@@ -339,7 +363,7 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue']);
 
-const { $gettext, $documentUtils, $language } = useGlobalProperties();
+const { $gettext, $ngettext, $documentUtils, $language } = useGlobalProperties();
 
 const focus = ref(false);
 const preview = ref(false);
@@ -405,6 +429,8 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  closeList();
+  clearTimeout(listAnnouncement);
   stopOutsideWatch();
   lateChecks.forEach(clearTimeout);
   resizeObserver?.disconnect();
@@ -650,7 +676,12 @@ const showUnderlines = computed(
 const overlayTextParts = computed(() =>
   overlayParts(
     text.value,
-    fieldSuggestions.value.filter((s) => text.value.slice(s.start, s.end) === s.matched)
+    fieldSuggestions.value.filter(
+      (s) =>
+        text.value.slice(s.start, s.end) === s.matched &&
+        // not in the [[ being typed: its words are searched, not to link
+        !(listOpen.value && s.start < listStart.value + 2 + listQuery.value.length && s.end > listStart.value)
+    )
   )
 );
 const overlayStyle = ref<Record<string, string>>({});
@@ -670,6 +701,7 @@ function placeOverlay() {
     overlay.value.scrollTop = area.scrollTop;
   }
   placeCard();
+  placeList();
 }
 
 watch([showUnderlines, text, () => fullScreen.value], () => nextTick(placeOverlay), { flush: 'post' });
@@ -725,7 +757,7 @@ function placeCard() {
 // the bar of a phone: at the bottom of what the keyboard leaves visible
 function placeBar() {
   const viewport = window.visualViewport;
-  if (!card.value || !isPhone.value || !viewport) {
+  if (!(card.value || listOpen.value) || !isPhone.value || !viewport) {
     return;
   }
   // with a keyboard, its top is the bottom of the visual viewport: the bar ends there, over the bottom bar of the app
@@ -756,6 +788,7 @@ function stopOutsideWatch() {
 }
 
 function openCard(suggestion: EditorSuggestion, byKeyboard: boolean) {
+  closeList();
   isPhone.value = typeof window.matchMedia === 'function' && window.matchMedia(PHONE_QUERY).matches;
   card.value = suggestion;
   lateChecks.forEach(clearTimeout);
@@ -780,7 +813,7 @@ function followTheKeyboard() {
   }
   const until = Date.now() + 1500;
   const step = () => {
-    if (!card.value || Date.now() > until) {
+    if (!(card.value || listOpen.value) || Date.now() > until) {
       return;
     }
     placeBar();
@@ -801,6 +834,7 @@ function closeCard(backToText: boolean) {
 
 // a click or a tap on underlined words opens their card; elsewhere, it closes
 function onTextareaClick() {
+  caretMoved();
   if (!openCardAtCaret()) {
     checkTheCaretLater();
   }
@@ -853,6 +887,9 @@ function keepTheKeyboard(event: MouseEvent) {
 
 // Alt+Enter in underlined words opens their card, its Link button focused; any other key closes it
 function onTextareaKeydown(event: KeyboardEvent) {
+  if (onListKeydown(event)) {
+    return;
+  }
   if (event.key === 'Enter' && event.altKey && showUnderlines.value) {
     const suggestion = suggestionAt(textarea.value!.selectionStart);
     if (suggestion) {
@@ -922,6 +959,206 @@ function replaceSuggestion(start: number, end: number, written: string) {
   replaceText(moved.start, moved.end, written);
   announce($gettext('Link written.'));
 }
+
+// The autocomplete of [[ (wikilink-autocomplete.ts, docs/link-suggestions.md of v6_api, step 4): the documents
+// associated in the editor first, then the site search in the language edited: waypoints and routes, and outings for
+// an outing (those of other people)
+const listId = useId();
+const edited = computed(() => linkSuggestions?.edited?.value ?? null);
+const listLang = () => edited.value?.lang ?? $language.current;
+const listTitle = (document: C2cDocument) => $documentUtils.getDocumentTitle(document, listLang());
+const {
+  open: listOpen,
+  start: listStart,
+  query: listQuery,
+  active: listActive,
+  activeId: listActiveId,
+  groups: listGroups,
+  options: listOptions,
+  status: listStatus,
+  update: updateList,
+  move: moveInList,
+  close: closeList,
+  dismiss: dismissList,
+} = useWikilinkAutocomplete({
+  id: listId,
+  associated: () => props.documents,
+  types: () => (edited.value?.type === 'o' ? ['w', 'r', 'o'] : ['w', 'r']),
+  lang: listLang,
+  editedId: () => edited.value?.id ?? null,
+  title: listTitle,
+});
+const wikilinkList = useTemplateRef<ComponentPublicInstance>('wikilinkList');
+const listStyle = ref<Record<string, string>>({});
+
+// typed: opens or follows the list; pasted, the caret only moved
+function onTextareaInput(event: Event) {
+  onInput();
+  const pasted = (event as InputEvent).inputType?.startsWith('insertFromPaste') ?? false;
+  listFollows(pasted ? 'moved' : 'typed');
+}
+
+function listFollows(how: 'typed' | 'moved' | 'forced') {
+  const area = textarea.value;
+  if (!area) {
+    return;
+  }
+  if (area.selectionStart !== area.selectionEnd) {
+    closeList();
+    return;
+  }
+  updateList(area.value, area.selectionStart, how);
+}
+
+// a click, an arrow: the list closes when the caret leaves the [[ being typed
+function caretMoved() {
+  if (listOpen.value) {
+    listFollows('moved');
+  }
+}
+
+const CARET_KEYS = ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'];
+
+function onTextareaKeyup(event: KeyboardEvent) {
+  if (CARET_KEYS.includes(event.key)) {
+    caretMoved();
+  }
+}
+
+function onTextareaBlur() {
+  focus.value = false;
+  // a press on the list keeps the focus in the text: this is leaving the text
+  closeList();
+}
+
+// the keys of the list, while it is open; Ctrl+Space opens it again in an unfinished [[. True when handled
+function onListKeydown(event: KeyboardEvent): boolean {
+  if (!listOpen.value) {
+    if (event.key === ' ' && event.ctrlKey && !event.altKey && !event.metaKey) {
+      listFollows('forced');
+      if (listOpen.value) {
+        event.preventDefault();
+        return true;
+      }
+    }
+    return false;
+  }
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    if (listOptions.value.length) {
+      event.preventDefault();
+      moveInList(event.key === 'ArrowDown' ? 1 : -1);
+    }
+    return true;
+  }
+  if (event.key === 'Escape') {
+    // not the full screen editor nor a dialog around it
+    event.preventDefault();
+    event.stopPropagation();
+    dismissList();
+    return true;
+  }
+  if ((event.key === 'Enter' || event.key === 'Tab') && !event.shiftKey && !event.ctrlKey && !event.metaKey) {
+    const option = listOptions.value[listActive.value];
+    // Alt+Enter (the card of a missing link) does nothing while the list is open
+    if (event.altKey) {
+      event.preventDefault();
+      return true;
+    }
+    if (option) {
+      event.preventDefault();
+      pickFromList(option.document);
+      return true;
+    }
+    // nothing to pick: a newline, a tab out of the text
+    closeList();
+  }
+  return false;
+}
+
+// the [[ and the words typed become [[type/id|title]] (a ]] already after them too), the caret after it
+function pickFromList(document: C2cDocument) {
+  const area = textarea.value;
+  if (!area || !listOpen.value) {
+    return;
+  }
+  const start = listStart.value;
+  let end = start + 2 + listQuery.value.length;
+  if (area.value.startsWith(']]', end)) {
+    end += 2;
+  }
+  const title = listTitle(document);
+  closeList();
+  replaceText(start, end, wikiLinkFor({ document_id: document.document_id!, document_type: document.type }, title));
+  announce($gettext('Linked to %{title}.', { title }));
+}
+
+function closeListToText() {
+  dismissList();
+  focusTextarea();
+}
+
+// under the line of the [[, its left edge at the [[; above it when the window has no room below; hidden while the
+// line is scrolled out of the textarea
+function placeList() {
+  const area = textarea.value;
+  const content = area?.parentElement;
+  if (!listOpen.value || isPhone.value || !area || !content) {
+    return;
+  }
+  const caret = caretBox(area, listStart.value);
+  const box = content.getBoundingClientRect();
+  const width = Math.min(360, box.width - 16);
+  const left = Math.max(8, Math.min(caret.left, box.width - width - 8));
+  const height = (wikilinkList.value?.$el as HTMLElement | undefined)?.offsetHeight ?? 0;
+  const above = box.top + caret.bottom + 4 + height > window.innerHeight && box.top + caret.top - 4 - height > 0;
+  const hidden = caret.bottom < area.offsetTop || caret.top > area.offsetTop + area.offsetHeight;
+  listStyle.value = {
+    top: above ? `${caret.top - 4 - height}px` : `${caret.bottom + 4}px`,
+    left: `${left}px`,
+    width: `${width}px`,
+    visibility: hidden ? 'hidden' : 'visible',
+  };
+}
+
+// opened: the card closes (one at a time), the list is placed, at the caret or above the keyboard of a phone
+watch(listOpen, (opened) => {
+  if (!opened) {
+    return;
+  }
+  isPhone.value = typeof window.matchMedia === 'function' && window.matchMedia(PHONE_QUERY).matches;
+  if (card.value) {
+    closeCard(false);
+  }
+  nextTick(() => {
+    placeList();
+    placeBar();
+    followTheKeyboard();
+  });
+});
+
+// its height changes with the options: placed again (above the line, its bottom stays there)
+watch([listGroups, listStatus], () => nextTick(placeList));
+
+// said by the screen readers once the list stops changing, not at each key
+let listAnnouncement: ReturnType<typeof setTimeout> | undefined;
+watch([listOpen, listStatus, () => listOptions.value.length], () => {
+  clearTimeout(listAnnouncement);
+  if (!listOpen.value || !['results', 'none'].includes(listStatus.value)) {
+    return;
+  }
+  listAnnouncement = setTimeout(() => {
+    const count = listOptions.value.length;
+    announce(
+      count
+        ? $ngettext(
+            '%{n} document, arrows to choose, Enter to link',
+            '%{n} documents, arrows to choose, Enter to link',
+            count
+          )
+        : $gettext('No document found')
+    );
+  }, 500);
+});
 
 function togglePanel(name: 'image' | 'emoji' | 'links') {
   panel.value = panel.value === name ? null : name;
@@ -1274,7 +1511,8 @@ function handleQuote() {
   flex-direction: column;
 
   /* the bottom bar of the app is under the full screen editor: the bar of a phone at the bottom, without a keyboard */
-  .link-card.is-bar {
+  .link-card.is-bar,
+  .wikilink-list.is-bar {
     bottom: 0;
   }
 
