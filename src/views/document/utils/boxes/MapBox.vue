@@ -88,6 +88,7 @@ import { documentOverlayFilters } from '@/components/map/density-overlays';
 import { LazyMapView } from '@/components/map/lazy-map-view';
 import { parseMapUrl } from '@/components/map/map-url-state';
 import { documentOverlayScope } from '@/components/map/waypoints-overlay';
+import { useEscapeLayer } from '@/js/composables/escape-layer';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import bus from '@/js/event-bus';
 import { GPX_MIME, writeGpx } from '@/js/geo/formats/gpx';
@@ -183,11 +184,9 @@ function setPinnedMode(mode: number) {
 }
 
 // Esc leaves the full window map (in the OS full screen, the browser takes it to leave the full screen first)
-function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && fullWindow.value && !window.document.fullscreenElement) {
-    setPinnedMode(0);
-  }
-}
+useEscapeLayer(fullWindow, () => {
+  if (!window.document.fullscreenElement) setPinnedMode(0);
+});
 
 function resizePin() {
   togglePinToSide(false);
@@ -239,13 +238,11 @@ onMounted(() => {
   pinAtStart();
   bus.on('elevation_profile', onElevationProfile);
   window.addEventListener('resize', resizePin);
-  window.addEventListener('keydown', onKeydown);
 });
 
 onBeforeUnmount(() => {
   bus.off('elevation_profile', onElevationProfile);
   window.removeEventListener('resize', resizePin);
-  window.removeEventListener('keydown', onKeydown);
   if (pinnedMode.value) setPinnedMode(0);
 });
 </script>
