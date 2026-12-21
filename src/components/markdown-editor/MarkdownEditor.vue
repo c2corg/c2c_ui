@@ -1,5 +1,5 @@
 <template>
-  <div class="markdown-editor" :class="{ 'is-active': focus, fullScreen: fullScreen }">
+  <div class="markdown-editor" :class="{ 'is-active': focus, fullScreen: fullScreen }" :style="fullScreenStyle">
     <div class="button-bar">
       <div class="buttons has-addons is-pulled-right">
         <editor-button
@@ -150,6 +150,7 @@ import Selection from './selection';
 
 import c2c from '@/js/apis/c2c';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { useVisibleArea } from '@/js/composables/visible-area';
 import cooker from '@/js/cooker';
 import type { Image } from '@/js/image-urls';
 import { parseSiteDocumentAddress, wikilink, type SiteDocumentAddress } from '@/js/site-links';
@@ -180,6 +181,11 @@ const { $gettext, $documentUtils, $language } = useGlobalProperties();
 const focus = ref(false);
 const preview = ref(false);
 const fullScreen = ref(false);
+// in full screen, the editor fills what the on-screen keyboard leaves visible: its buttons stay on the screen
+const visibleArea = useVisibleArea(fullScreen);
+const fullScreenStyle = computed(
+  () => visibleArea.value && { top: `${visibleArea.value.top}px`, height: `${visibleArea.value.height}px` }
+);
 // the helper open under the buttons
 const panel = ref<'image' | 'emoji' | null>(null);
 const cookerPromise = ref<ReturnType<typeof cooker.cook> & { loading?: boolean; error?: unknown }>(
@@ -221,6 +227,18 @@ watch(
       textarea.value!.value = props.modelValue;
     }
   }
+);
+
+// the browser moves the visible area to show the caret, and the editor follows it: its text scrolls by as much, to
+// stay where it is on the screen (the caret would go under the keyboard)
+watch(
+  visibleArea,
+  (area, previous) => {
+    if (area && previous && area.top !== previous.top) {
+      textarea.value!.scrollTop += area.top - previous.top;
+    }
+  },
+  { flush: 'post' }
 );
 
 onMounted(() => {
@@ -527,14 +545,19 @@ function handleQuote() {
   height: 100%;
   display: flex;
   flex-direction: column;
+  /* follows the visible area at once */
+  transition: none;
 
   .markdown-editor-content {
     flex-grow: 1;
+    min-height: 0;
 
     textarea {
       height: 100%;
       resize: None;
       max-height: None;
+      /* the end of the text reached, the page behind does not scroll */
+      overscroll-behavior: contain;
     }
   }
 }
