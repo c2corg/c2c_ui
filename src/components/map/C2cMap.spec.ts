@@ -589,6 +589,22 @@ describe('C2cMap', () => {
       above.wrapper.unmount();
     });
 
+    it('has one legend bar for each slope layer shown', async () => {
+      const { wrapper } = await mountMap();
+      const legend = wrapper.find('.c2c-map-slopes-legend');
+      const bars = () => legend.findAll('.c2c-map-slopes-ramp').map((bar) => bar.attributes('aria-label'));
+      const buttons = () => wrapper.findAll('.ol-control-layer-switcher .layer-group')[1].findAll(':scope > *');
+      expect(bars()).toEqual([]);
+      await buttons()[2].trigger('click');
+      expect(bars()).toEqual(['SwissTopo Slopes']);
+      await buttons()[1].trigger('click');
+      expect(bars()).toEqual(['IGN Slopes', 'SwissTopo Slopes']);
+      await buttons()[2].trigger('click');
+      await buttons()[1].trigger('click');
+      expect(bars()).toEqual([]);
+      wrapper.unmount();
+    });
+
     it('offers to edit the map of OpenStreetMap in its credits, not as a button', async () => {
       const { wrapper } = await mountMap();
       const link = wrapper.find('.c2c-map-controls-above .ol-attribution a[href*="openstreetmap.org/#map="]');
