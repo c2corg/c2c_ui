@@ -113,6 +113,11 @@ onBeforeUnmount(() => {
   transform: translate(-50%, calc(-1 * var(--scroll-top-lift, 0px)));
 }
 
+/* in the middle of the page beside the side menu (App.vue), as the More of the lists: over it when it comes under */
+html[data-shell='desktop'] .scroll-top-button {
+  left: calc(50% + var(--c2c-sidemenu-width) / 2);
+}
+
 .scroll-top-button:hover {
   background: var(--c2c-hover-background);
 }
