@@ -7,7 +7,7 @@ import MarkdownEditor from './MarkdownEditor.vue';
 import { ApiData } from '@/js/apis/BaseApi';
 import { LINK_SUGGESTIONS } from '@/js/composables/link-suggestions';
 
-const api = vi.hoisted(() => ({ getDocumentLink: vi.fn(), search: vi.fn() }));
+const api = vi.hoisted(() => ({ getDocumentLink: vi.fn(), search: vi.fn(), outing: { getAll: vi.fn() } }));
 vi.mock('@/js/apis/c2c', () => ({ default: api }));
 
 const EditorButton = defineComponent({
@@ -679,6 +679,7 @@ describe('MarkdownEditor, [[ autocomplete', () => {
               text.replace(/%\{(\w+)\}/g, (_, key: string) => params?.[key] ?? ''),
             $ngettext: (one: string, many: string, n: number) => (n === 1 ? one : many).replace('%{n}', String(n)),
             $filters: { uppercaseFirstLetter: (text: string) => text },
+            $user: { id: 286 },
             $language: { current: 'fr' },
             $documentUtils: {
               getDocumentType: (letter: string) => ({ w: 'waypoint', r: 'route', o: 'outing' })[letter],
@@ -720,6 +721,8 @@ describe('MarkdownEditor, [[ autocomplete', () => {
   beforeEach(() => {
     api.search.mockReset();
     api.search.mockResolvedValue({ data: { waypoints: { documents: [] }, routes: { documents: [] } } });
+    api.outing.getAll.mockReset();
+    api.outing.getAll.mockResolvedValue({ data: { documents: [], total: 0 } });
   });
 
   it('opens on [[ with the associated documents, the edited one left out, tied to the text for screen readers', async () => {
@@ -763,18 +766,20 @@ describe('MarkdownEditor, [[ autocomplete', () => {
     wrapper.unmount();
   });
 
-  it('searches the site in the language edited: waypoints and routes, outings too for an outing', async () => {
+  it('searches the site in the language edited: waypoints and routes, and for an outing those of the user', async () => {
     vi.useFakeTimers();
     const wrapper = mountAutocomplete();
     await type(wrapper, '[[pointe lach');
     await vi.advanceTimersByTimeAsync(400);
     expect(api.search).toHaveBeenCalledWith({ q: 'pointe lach', t: 'w,r', limit: 7, l: 'it', pl: 'it' });
+    expect(api.outing.getAll).not.toHaveBeenCalled();
     wrapper.unmount();
 
     const outing = mountAutocomplete({ edited: { lang: 'de', type: 'o', id: 1 } });
     await type(outing, '[[pointe lach');
     await vi.advanceTimersByTimeAsync(400);
-    expect(api.search).toHaveBeenLastCalledWith({ q: 'pointe lach', t: 'w,r,o', limit: 7, l: 'de', pl: 'de' });
+    expect(api.search).toHaveBeenLastCalledWith({ q: 'pointe lach', t: 'w,r', limit: 7, l: 'de', pl: 'de' });
+    expect(api.outing.getAll).toHaveBeenCalledWith({ q: 'pointe lach', u: 286, limit: 7, pl: 'de' });
     outing.unmount();
     vi.useRealTimers();
   });

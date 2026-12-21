@@ -363,7 +363,7 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue']);
 
-const { $gettext, $ngettext, $documentUtils, $language } = useGlobalProperties();
+const { $gettext, $ngettext, $documentUtils, $language, $user } = useGlobalProperties();
 
 const focus = ref(false);
 const preview = ref(false);
@@ -961,8 +961,8 @@ function replaceSuggestion(start: number, end: number, written: string) {
 }
 
 // The autocomplete of [[ (wikilink-autocomplete.ts, docs/link-suggestions.md of v6_api, step 4): the documents
-// associated in the editor first, then the site search in the language edited: waypoints and routes, and outings for
-// an outing (those of other people)
+// associated in the editor first, then the site search in the language edited: waypoints and routes, and for an outing
+// the outings of the user editing it (those they are associated with)
 const listId = useId();
 const edited = computed(() => linkSuggestions?.edited?.value ?? null);
 const listLang = () => edited.value?.lang ?? $language.current;
@@ -983,7 +983,8 @@ const {
 } = useWikilinkAutocomplete({
   id: listId,
   associated: () => props.documents,
-  types: () => (edited.value?.type === 'o' ? ['w', 'r', 'o'] : ['w', 'r']),
+  types: () => ['w', 'r'],
+  outingsOf: () => (edited.value?.type === 'o' ? ($user.id ?? null) : null),
   lang: listLang,
   editedId: () => edited.value?.id ?? null,
   title: listTitle,

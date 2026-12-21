@@ -12,7 +12,7 @@ import {
 
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
-const api = vi.hoisted(() => ({ search: vi.fn() }));
+const api = vi.hoisted(() => ({ search: vi.fn(), outing: { getAll: vi.fn() } }));
 vi.mock('@/js/apis/c2c', () => ({ default: api }));
 
 describe('queryAt', () => {
@@ -65,6 +65,7 @@ describe('useWikilinkAutocomplete', () => {
 
   let scope: ReturnType<typeof effectScope>;
   let types = ['w', 'r'];
+  let outingsOf: number | null = null;
 
   function setup() {
     scope = effectScope();
@@ -73,6 +74,7 @@ describe('useWikilinkAutocomplete', () => {
         id: 'list',
         associated: () => [hut, summit, image],
         types: () => types,
+        outingsOf: () => outingsOf,
         lang: () => 'it',
         editedId: () => 53872,
         title: (document) => (document.title_prefix ? `${document.title_prefix} : ${document.title}` : document.title!),
@@ -83,6 +85,8 @@ describe('useWikilinkAutocomplete', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     types = ['w', 'r'];
+    outingsOf = null;
+    api.outing.getAll.mockReset();
     api.search.mockReset();
     api.search.mockResolvedValue({
       data: {
@@ -149,12 +153,28 @@ describe('useWikilinkAutocomplete', () => {
     expect(api.search.mock.calls[1]![0].q).toBe('cosmi');
   });
 
-  it('searches outings too when asked', async () => {
-    types = ['w', 'r', 'o'];
+  it('searches the outings of a user when asked, under the site search', async () => {
+    outingsOf = 286;
+    const outing = { document_id: 648964, title: 'Aiguille du Midi: Cosmiques ridge', date_start: '2015-06-01' };
+    api.outing.getAll.mockResolvedValue({ data: { documents: [outing], total: 1 } });
     const list = setup();
     list.update('[[cosm', 6, 'typed');
     await vi.runAllTimersAsync();
-    expect(api.search.mock.calls[0]![0].t).toBe('w,r,o');
+    expect(api.search.mock.calls[0]![0].t).toBe('w,r');
+    expect(api.outing.getAll).toHaveBeenCalledWith({ q: 'cosm', u: 286, limit: 7, pl: 'it' });
+    expect(list.groups.value.map((g) => [g.key, g.options.map((o) => o.document.document_id)])).toEqual([
+      ['associated', [37614]],
+      ['w', [1]],
+      ['o', [648964]],
+    ]);
+    expect(api.outing.getAll).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not search outings for no user', async () => {
+    const list = setup();
+    list.update('[[cosm', 6, 'typed');
+    await vi.runAllTimersAsync();
+    expect(api.outing.getAll).not.toHaveBeenCalled();
   });
 
   it('says when nothing is found, and a space then closes it for this [[', async () => {

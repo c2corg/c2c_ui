@@ -11,6 +11,7 @@ import { computed, ref, watch } from 'vue';
 import { mirrorStyle } from './underline-overlay';
 
 import c2c from '@/js/apis/c2c';
+import type DocumentService from '@/js/apis/c2c/DocumentService';
 import constants from '@/js/constants';
 import debounce from '@/js/debounce';
 import { isSearchable } from '@/js/search-text';
@@ -100,8 +101,10 @@ export function useWikilinkAutocomplete(options: {
   // an id for the options (aria-activedescendant)
   id: string;
   associated: () => C2cDocument[];
-  // the letters of the types searched
+  // the letters of the types of the site search
   types: () => string[];
+  // a user whose outings are searched too (GET /outings?q&u: those they are associated with), or null
+  outingsOf?: () => number | null;
   lang: () => string;
   // the edited document, left out
   editedId: () => number | null;
@@ -144,7 +147,7 @@ export function useWikilinkAutocomplete(options: {
       result.push({ key: 'associated', options: associatedOptions.value.map(option) });
     }
     const found = answers.value.get(searched.value) ?? [];
-    for (const type of options.types()) {
+    for (const type of [...options.types(), ...(options.outingsOf?.() ? ['o'] : [])]) {
       const documents = found.filter((document) => document.type === type && !shown.has(document.document_id!));
       if (documents.length) {
         result.push({ key: type, options: documents.map(option) });
@@ -167,21 +170,37 @@ export function useWikilinkAutocomplete(options: {
 
   const activeId = computed(() => (open.value ? flat.value[active.value]?.id : undefined));
 
+  // the site search: its results of the types searched
+  async function searchSite(words: string): Promise<C2cDocument[]> {
+    const types = options.types();
+    const lang = options.lang();
+    const response = await c2c.search({ q: words, t: types.join(','), limit: SEARCH_LIMIT, l: lang, pl: lang });
+    const data = response.data as unknown as Record<string, { documents?: C2cDocument[] } | undefined>;
+    return types.flatMap(
+      (type) =>
+        data[constants.letterToDocumentType[type as keyof typeof constants.letterToDocumentType] + 's']?.documents ?? []
+    );
+  }
+
+  // the outings of a user (those they are associated with) matching the words, if asked
+  async function searchOutings(words: string): Promise<C2cDocument[]> {
+    const user = options.outingsOf?.() ?? null;
+    if (!user) {
+      return [];
+    }
+    const lang = options.lang();
+    const response = await (c2c.outing as DocumentService).getAll({ q: words, u: user, limit: SEARCH_LIMIT, pl: lang });
+    return (response.data.documents as C2cDocument[]).map((document) => ({ ...document, type: 'o' }));
+  }
+
   const search = debounce((words: string, search: number) => {
     if (search !== searches) {
       return;
     }
-    const types = options.types();
-    c2c.search({ q: words, t: types.join(','), limit: SEARCH_LIMIT, l: options.lang(), pl: options.lang() }).then(
-      (response) => {
-        const data = response.data as unknown as Record<string, { documents?: C2cDocument[] } | undefined>;
-        const documents = types.flatMap(
-          (type) =>
-            data[constants.letterToDocumentType[type as keyof typeof constants.letterToDocumentType] + 's']
-              ?.documents ?? []
-        );
+    Promise.all([searchSite(words), searchOutings(words)]).then(
+      ([found, outings]) => {
         if (open.value) {
-          answers.value = new Map(answers.value).set(words, documents);
+          answers.value = new Map(answers.value).set(words, [...found, ...outings]);
         }
       },
       // the search failing: the list says no document, the associated ones stay
