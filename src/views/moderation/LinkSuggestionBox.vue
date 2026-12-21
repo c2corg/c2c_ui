@@ -753,9 +753,11 @@ function undo(item: Done) {
     (response) => {
       const { data } = response;
       done.value = done.value.filter((d) => d !== item);
+      // a link taken back writes a version; a dismissal none, but the text may have been edited by someone else since
+      const textChanged = data.versions || data.version !== version.value;
       version.value = data.version;
       suggestions.value = inTextOrder(data.suggestions, props.locale.document);
-      if (data.versions) {
+      if (textChanged) {
         expanded.clear();
         forgetTexts();
       }

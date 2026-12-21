@@ -1427,6 +1427,35 @@ describe('LinkSuggestionBox', () => {
       expect(wrapper.findAll('.suggestion-line')).toHaveLength(1);
     });
 
+    it('drops the texts loaded when a dismissal taken back answers a version edited since', async () => {
+      api.dismissLinkSuggestion.mockReturnValue(answer({ id: 11, outcome: 'dismissed', decision: 91 }));
+      api.undoLinkSuggestion.mockReturnValue(
+        answer({
+          document_id: 1,
+          lang: 'fr',
+          version: 4,
+          versions: null,
+          comment: null,
+          restored: 16,
+          suggestions: [suggestion(16)],
+        })
+      );
+      const wrapper = await opened(mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() }));
+      await wrapper.find('.more-context').trigger('click');
+      await flushPromises();
+      expect(api.getDocumentLinkSuggestions).toHaveBeenCalledTimes(1);
+      await wrapper.find('button.dropdown-item').trigger('click');
+      await save(wrapper);
+      await flushPromises();
+
+      // edited by someone else meanwhile: the texts of version 3 are not those of the positions of version 4
+      await wrapper.find('.is-done .undo').trigger('click');
+      await flushPromises();
+      await wrapper.find('.more-context').trigger('click');
+      await flushPromises();
+      expect(api.getDocumentLinkSuggestions).toHaveBeenCalledTimes(2);
+    });
+
     it('undoes a duplicate dismissed, not a duplicate removed', async () => {
       const duplicate = () => locale({ suggestions: [suggestion(11, { action: 'remove' })] });
       api.dismissLinkSuggestion.mockReturnValue(answer({ id: 11, outcome: 'dismissed', decision: 92 }));
