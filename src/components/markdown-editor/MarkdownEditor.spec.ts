@@ -329,6 +329,8 @@ describe('MarkdownEditor, Missing links', () => {
     expect(button(wrapper).attributes('aria-label')).toBe('Missing links: 1');
     expect(button(wrapper).attributes('aria-expanded')).toBe('false');
     expect(button(wrapper).find('.count').text()).toBe('1');
+    // not the link icon of the button next to it, which inserts a link
+    expect(button(wrapper).find('fa-icon-stub').attributes('icon')).toBe('lightbulb');
     wrapper.unmount();
 
     for (const options of [{ provided: false }, { field: null }, { status: 'skipped' }]) {

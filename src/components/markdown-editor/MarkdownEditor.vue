@@ -45,7 +45,7 @@
           :title="missingLinksLabel"
           @click="togglePanel('links')"
         >
-          <span class="icon"><fa-icon icon="link" /></span>
+          <span class="icon"><fa-icon icon="lightbulb" /></span>
           <span v-if="suggestionsStatus === 'loading' && !fieldSuggestions.length" class="icon is-small">
             <fa-icon icon="spinner" spin />
           </span>
