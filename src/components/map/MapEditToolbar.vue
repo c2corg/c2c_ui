@@ -11,7 +11,7 @@
     @mouseover="onMouseOver"
     @mouseout="label = null"
   >
-    <div class="ol-control map-edit-rail">
+    <div ref="rail" class="ol-control map-edit-rail">
       <button
         v-if="linesEditable"
         type="button"
@@ -134,6 +134,7 @@
     <!-- the selection: what it is, and what can be done with it; without one, the figures of the whole track -->
     <div
       v-if="state.selection || state.figures.count"
+      ref="selectionRow"
       class="ol-control map-edit-selection"
       :class="{ 'is-selection': state.selection === 'span' }"
       role="status"
@@ -189,7 +190,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, useTemplateRef, watch, type PropType } from 'vue';
+import { computed, onBeforeUnmount, ref, useTemplateRef, watch, type PropType } from 'vue';
 
 import MapEditHelp from './MapEditHelp.vue';
 import { deleteTitle, EDIT_KEYS, editButtons, editHints } from './map-edit-texts';
@@ -233,6 +234,27 @@ defineEmits<{ action: [action: MapEditAction] }>();
 const { $gettext, $ngettext, $language } = useGlobalProperties();
 
 const root = useTemplateRef<HTMLElement>('root');
+const rail = useTemplateRef<HTMLElement>('rail');
+const selectionRow = useTemplateRef<HTMLElement>('selectionRow');
+
+// the row of the selection can be taller than one button (its text is on several lines on a narrow map): the rail, which
+// starts under it, follows its measured height
+let rowObserver: ResizeObserver | undefined;
+watch(
+  selectionRow,
+  (row) => {
+    rowObserver?.disconnect();
+    rowObserver = undefined;
+    if (!row) return rail.value?.style.removeProperty('--map-edit-selection-height');
+    if (typeof ResizeObserver === 'undefined') return;
+    rowObserver = new ResizeObserver(() =>
+      rail.value?.style.setProperty('--map-edit-selection-height', `${row.offsetHeight}px`)
+    );
+    rowObserver.observe(row);
+  },
+  { flush: 'post' }
+);
+onBeforeUnmount(() => rowObserver?.disconnect());
 const more = ref(false);
 const help = ref(false);
 
@@ -282,21 +304,31 @@ const hint = computed(() => {
   display: contents;
 }
 
-/* a column at the top right, under the row of the selection (which can be there as soon as there is a point), and not
-   over the credits at the bottom (the bottom of the corner of the scale and of the legend is measured, C2cMap.vue) */
+/* a column at the top right, under the row of the selection (which can be there as soon as there is a point, and taller than
+   a button: measured), over the credits at the bottom (the boxes of the credits, and of the scale and the legend under
+   them, are measured too, C2cMap.vue); it scrolls when it is taller than the room left */
 .map-edit-rail {
-  top: calc(1em + var(--map-button-size) + 4px + var(--map-inset-top, 0px));
+  --rail-top: calc(
+    1em + var(--map-inset-top, 0px) + max(var(--map-button-size) + 4px, var(--map-edit-selection-height, 0px))
+  );
+
+  top: var(--rail-top);
   right: 0.5em;
   display: flex;
   flex-direction: column;
   gap: 2px;
   max-height: calc(
-    100% - 3em - 2 * var(--map-button-size) - var(--map-corner-height, 0px) - var(--map-inset-top, 0px) -
+    100% - var(--rail-top) - 1.5em - 1px - var(--map-corner-height, 0px) - var(--map-credits-height, 0px) -
       var(--map-inset-bottom, 0px)
   );
   overflow-y: auto;
   /* room for the ring of the active buttons */
   padding: 3px;
+}
+
+/* the buttons keep their size, the rail scrolls */
+.map-edit-rail button {
+  flex-shrink: 0;
 }
 
 /* a finger needs more room between the buttons */

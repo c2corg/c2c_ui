@@ -3861,15 +3861,20 @@ function bounds3dOf(markers: Marker3d[], lines: FeatureCollection): Extent {
   return [extent[0] - margin, extent[1] - margin, extent[2] + margin, extent[3] + margin];
 }
 
-// the box of the scale and of the legend of the slopes grows and shrinks (the legend comes and goes): what is above it
-// follows, measured
+// the box of the scale and of the legend of the slopes grows and shrinks (the legend comes and goes), and so does that of
+// the credits above it (open or not): what is over or beside them follows, measured. On the root of the map, for the
+// credits and for the buttons of the geometry editor (MapEditToolbar.vue)
 function keepClearOfCorner(created: MapLibreMap) {
-  const corner = created.getContainer().querySelector<HTMLElement>('.maplibregl-ctrl-bottom-right');
-  if (!corner || typeof ResizeObserver === 'undefined') return;
-  // on the root of the map: the credits and the buttons of the geometry editor keep clear of it
-  const root = corner.closest<HTMLElement>('.c2c-map');
-  const observer = new ResizeObserver(() => root?.style.setProperty('--map-corner-height', `${corner.offsetHeight}px`));
+  const root = created.getContainer().closest<HTMLElement>('.c2c-map');
+  const corner = root?.querySelector<HTMLElement>('.maplibregl-ctrl-bottom-right');
+  const above = root?.querySelector<HTMLElement>('.c2c-map-controls-above');
+  if (!root || !corner || !above || typeof ResizeObserver === 'undefined') return;
+  const observer = new ResizeObserver(() => {
+    root.style.setProperty('--map-corner-height', `${corner.offsetHeight}px`);
+    root.style.setProperty('--map-credits-height', `${above.offsetHeight}px`);
+  });
   observer.observe(corner);
+  observer.observe(above);
   created.once('remove', () => observer.disconnect());
 }
 
