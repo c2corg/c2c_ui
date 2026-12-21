@@ -26,6 +26,7 @@ const globalProperties = {
     isInArray: (array: { document_id: number }[], document: { document_id: number }) =>
       array.some((item) => item.document_id === document.document_id),
     getLocaleSmart: (document: { locales?: { title: string }[] }) => document.locales?.[0],
+    getDocumentTitle: (document: { locales?: { title: string }[] }) => document.locales?.[0]?.title ?? '',
   },
   $dateUtils: {
     parseDate: (value: string) => dayjs(value).toDate(),
@@ -485,6 +486,91 @@ describe('InputDocument', () => {
 
       expect(loadSuggestions).toHaveBeenCalledTimes(2);
       expect(listed(wrapper)).toEqual(['@anna']);
+    });
+
+    it('picks a result with the keyboard: Down from the input, Down between the results, Enter', async () => {
+      vi.useFakeTimers();
+      const hut = { document_id: 104115, type: 'w', locales: [{ title: 'Refuge des Écrins' }] };
+      const pass = { document_id: 38093, type: 'w', locales: [{ title: 'Col des Écrins' }] };
+      const wrapper = mount(InputDocument, {
+        props: {
+          documentType: 'waypoint',
+          modelValue: undefined,
+          loadSuggestions: vi.fn().mockResolvedValue([hut, pass]),
+        },
+        global,
+        attachTo: document.body,
+      });
+      await wrapper.find('input').trigger('focus');
+      await flushPromises();
+
+      await wrapper.find('input').trigger('keydown', { key: 'ArrowDown' });
+      const options = wrapper.findAll('.dropdown-item-result');
+      expect(options[0]!.attributes('tabindex')).toBe('0');
+      expect(options[0]!.attributes('role')).toBe('option');
+      expect(document.activeElement).toBe(options[0]!.element);
+      await options[0]!.trigger('keydown', { key: 'ArrowDown' });
+      expect(document.activeElement).toBe(options[1]!.element);
+
+      await options[1]!.trigger('keydown', { key: 'Enter' });
+      expect(wrapper.emitted('add')).toEqual([[pass]]);
+      // the results closed, the focus back in the input, without opening them again
+      await flushPromises();
+      expect(document.activeElement).toBe(wrapper.find('input').element);
+      expect(wrapper.find('.dropdown-item-result').exists()).toBe(false);
+      // Enter still held repeats in the input: ignored until released
+      const input = wrapper.find('input').element;
+      const keydown = (repeat: boolean) => {
+        const event = new KeyboardEvent('keydown', { key: 'Enter', repeat, cancelable: true });
+        input.dispatchEvent(event);
+        return event.defaultPrevented;
+      };
+      expect(keydown(true)).toBe(true);
+      input.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter' }));
+      expect(keydown(true)).toBe(false);
+
+      // released elsewhere: a new press there ends the suppression
+      const options2 = async () => {
+        await wrapper.find('input').trigger('focus');
+        await flushPromises();
+        await wrapper.find('input').trigger('keydown', { key: 'ArrowDown' });
+        await wrapper.findAll('.dropdown-item-result')[0]!.trigger('keydown', { key: 'Enter' });
+        await flushPromises();
+      };
+      await options2();
+      expect(keydown(true)).toBe(true);
+      expect(keydown(false)).toBe(false);
+      expect(keydown(true)).toBe(false);
+      wrapper.unmount();
+    });
+
+    it('starts from the text given, and filters documents suggested on their title under their header', async () => {
+      vi.useFakeTimers();
+      const hut = { document_id: 104115, type: 'w', locales: [{ title: 'Refuge des Écrins' }] };
+      const pass = { document_id: 38093, type: 'w', locales: [{ title: 'Col des Écrins' }] };
+      vi.spyOn(c2c, 'search').mockReturnValue(
+        new ApiData(Promise.resolve({ data: { waypoints: { documents: [] } } } as never))
+      );
+      const wrapper = mount(InputDocument, {
+        props: {
+          documentType: 'waypoint',
+          modelValue: undefined,
+          initialText: 'refuge ecrins',
+          loadSuggestions: vi.fn().mockResolvedValue([hut, pass]),
+          suggestionsHeader: 'Associated with this document',
+        },
+        global,
+        attachTo: document.body,
+      });
+      expect((wrapper.find('input').element as HTMLInputElement).value).toBe('refuge ecrins');
+
+      await wrapper.find('input').trigger('focus');
+      await vi.advanceTimersByTimeAsync(300);
+      await flushPromises();
+      expect(c2c.search).toHaveBeenCalledWith(expect.objectContaining({ q: 'refuge ecrins' }));
+      expect(wrapper.find('.dropdown-item.has-text-weight-bold').text()).toBe('Associated with this document');
+      expect(wrapper.findAll('.dropdown-item-option')).toHaveLength(1);
+      wrapper.unmount();
     });
   });
 
