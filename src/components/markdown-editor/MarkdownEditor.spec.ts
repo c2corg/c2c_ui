@@ -880,6 +880,17 @@ describe('MarkdownEditor, [[ autocomplete', () => {
     const bar = wrapper.get('.wikilink-list');
     expect(bar.classes()).toContain('is-bar');
     expect(bar.attributes('style')).toContain('top: 430px');
+
+    // a taller keyboard, without an event of the visual viewport: placed again at the next key
+    Object.assign(viewport, { height: 330 });
+    await type(wrapper, 'Voir [[r');
+    expect(bar.attributes('style')).toContain('top: 360px');
+    // or told to the window only
+    Object.assign(viewport, { height: 300 });
+    window.dispatchEvent(new Event('resize'));
+    await nextTick();
+    expect(bar.attributes('style')).toContain('top: 330px');
+
     const press = new MouseEvent('mousedown', { cancelable: true, bubbles: true });
     bar.element.dispatchEvent(press);
     expect(press.defaultPrevented).toBe(true);

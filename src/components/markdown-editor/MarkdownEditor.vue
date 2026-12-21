@@ -426,6 +426,8 @@ onMounted(() => {
   }
   window.visualViewport?.addEventListener('resize', placeBar);
   window.visualViewport?.addEventListener('scroll', placeBar);
+  // a browser which shrinks the page above the keyboard may only say so to the window
+  window.addEventListener('resize', placeBar);
 });
 
 onBeforeUnmount(() => {
@@ -436,6 +438,7 @@ onBeforeUnmount(() => {
   resizeObserver?.disconnect();
   window.visualViewport?.removeEventListener('resize', placeBar);
   window.visualViewport?.removeEventListener('scroll', placeBar);
+  window.removeEventListener('resize', placeBar);
 });
 
 // give back focus to textarea: event may have given focus to a button
@@ -1029,6 +1032,11 @@ function listFollows(how: 'typed' | 'moved' | 'forced') {
     return;
   }
   updateList(area.value, area.selectionStart, how);
+  // the keyboard of a phone may have changed since the bar was placed, without an event of the visual viewport (its
+  // first opening, another layout of keys): placed again at each key
+  if (listOpen.value && isPhone.value) {
+    placeBar();
+  }
 }
 
 // a click, an arrow: the list closes when the caret leaves the [[ being typed
