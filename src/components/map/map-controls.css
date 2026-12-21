@@ -35,6 +35,12 @@
   &.ol-touch {
     --map-button-scale: 1.14;
 
+    /* the credits and the link to edit the map: as big as the buttons of the geometry editor (MapEditToolbar.vue), a
+       good size for a finger; the link keeps its ratio to the others (C2cMap.vue) */
+    .c2c-map-controls-above {
+      --map-button-scale: 1.5;
+    }
+
     .ol-control button,
     .ol-control > a {
       font-size: calc(var(--map-button-scale) * 1em);
@@ -135,11 +141,9 @@
   }
 
   .ol-attribution {
-    /* above the scale, which it covers once open */
+    /* above the scale and the legend, in the column of the controls over them (C2cMap.vue) */
     z-index: 3;
     text-align: right;
-    bottom: calc(0.5em + var(--map-inset-bottom));
-    right: 0.5em;
     max-width: calc(100% - 1.3em);
     display: flex;
     flex-flow: row-reverse;
@@ -189,7 +193,7 @@
   /* the MapLibre scale at the place and with the look of the OpenLayers one (.ol-scale-line and its inner element):
      the corner container is the light rounded frame, the scale the grey bracket inside it */
   .maplibregl-ctrl-bottom-right {
-    right: calc(1em + var(--map-button-size));
+    right: 0.5em;
     bottom: calc(0.5em + 1px + var(--map-inset-bottom));
     padding: 2px;
     border-radius: 4px;

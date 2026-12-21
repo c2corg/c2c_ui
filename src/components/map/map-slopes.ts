@@ -24,6 +24,41 @@ export const ESLOPE_PALETTE: [number, string][] = [
   [65, '#aaaaaa'],
 ];
 
+/**
+ * The legend of the slopes, as in eslopemap but from 20° to 70° (nothing is drawn under 20°, and 65° and more is one
+ * grey)
+ */
+export const SLOPE_LEGEND_MIN = 20;
+export const SLOPE_LEGEND_MAX = 70;
+export const SLOPE_LEGEND_TICKS = Array.from(
+  { length: (SLOPE_LEGEND_MAX - SLOPE_LEGEND_MIN) / 5 + 1 },
+  (_, i) => SLOPE_LEGEND_MIN + i * 5
+);
+/** The labelled ticks: every 10° on a wide legend, 30°, 45° and 60° on a narrow one */
+export const SLOPE_LEGEND_LABELS: Record<number, { wide: boolean; narrow: boolean }> = {
+  20: { wide: true, narrow: false },
+  30: { wide: true, narrow: true },
+  40: { wide: true, narrow: false },
+  45: { wide: false, narrow: true },
+  50: { wide: true, narrow: false },
+  60: { wide: true, narrow: true },
+  70: { wide: true, narrow: false },
+};
+
+/** Where a slope is on the legend bar, in percent */
+export function slopeLegendPercent(degrees: number): number {
+  return ((degrees - SLOPE_LEGEND_MIN) * 100) / (SLOPE_LEGEND_MAX - SLOPE_LEGEND_MIN);
+}
+
+/** The CSS gradient of the legend bar: one flat band per step of the palette */
+export function slopeLegendGradient(): string {
+  const stops = ESLOPE_PALETTE.map(([from, color], i) => {
+    const to = ESLOPE_PALETTE[i + 1]?.[0] ?? SLOPE_LEGEND_MAX;
+    return `${color} ${slopeLegendPercent(from)}% ${slopeLegendPercent(to)}%`;
+  });
+  return `linear-gradient(to right, ${stops.join(', ')})`;
+}
+
 /** The colour of each degree from 0 to 90, RGBA: transparent under the first step */
 export function paletteTable(): Uint8Array {
   const table = new Uint8Array(91 * 4);

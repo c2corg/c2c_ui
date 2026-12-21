@@ -416,12 +416,6 @@
       <div v-else v-translate>Loading...</div>
     </div>
 
-    <div v-show="shownBase === 'OpenTopoMap' && !is3d && online" class="ol-control ol-control-edit-map">
-      <a :href="editMapLink ?? undefined" :title="$gettext('Edit and improve map on Openstreetmap.org')"
-        ><fa-icon icon="map"
-      /></a>
-    </div>
-
     <!-- without a network: said next to the layer switcher, which tells what each layer shows (offlineStatus) -->
     <div v-if="offlineStatus.length && !showLayerSwitcher" class="ol-control c2c-map-offline-chip" role="status">
       <button type="button" @click.stop="showLayerSwitcher = true">
@@ -430,31 +424,62 @@
       </button>
     </div>
 
-    <!-- the ramp of the expert slopes, while they are shown -->
+    <!-- the colours of the expert slopes, while they are shown: moved by MapLibre into its bottom-right corner (above
+         the scale), so that it keeps clear of the other controls whatever the size of the screen -->
     <div
-      v-if="shownSlopes.includes(expertSlopesLayer.title) && !flyover"
-      class="ol-control c2c-map-slopes-legend"
+      ref="slopesLegend"
+      v-show="shownSlopes.includes(expertSlopesLayer.title) && !flyover"
+      class="c2c-map-slopes-legend maplibregl-ctrl"
+      role="img"
+      :aria-label="$gettext('Expert slopes', 'Map slopes layer')"
       :title="$gettext('Expert slopes', 'Map slopes layer')"
     >
-      <span>{{ ESLOPE_PALETTE[0][0] }}°</span>
-      <span class="c2c-map-slopes-ramp" :style="{ background: slopesRamp }" />
-      <span>{{ ESLOPE_PALETTE.at(-1)![0] }}°+</span>
+      <div class="c2c-map-slopes-ramp" :style="{ background: slopeLegendGradient() }" />
+      <div class="c2c-map-slopes-scale" aria-hidden="true">
+        <span
+          v-for="degrees of SLOPE_LEGEND_TICKS"
+          :key="degrees"
+          class="c2c-map-slopes-tick"
+          :class="{ 'c2c-map-slopes-tick--major': degrees in SLOPE_LEGEND_LABELS }"
+          :style="{ left: `${slopeLegendPercent(degrees)}%` }"
+        >
+          <span
+            v-if="degrees in SLOPE_LEGEND_LABELS"
+            class="c2c-map-slopes-label"
+            :class="{
+              'c2c-map-slopes-label--wide': !SLOPE_LEGEND_LABELS[degrees].narrow,
+              'c2c-map-slopes-label--narrow': !SLOPE_LEGEND_LABELS[degrees].wide,
+            }"
+            >{{ degrees }}°</span
+          >
+        </span>
+      </div>
     </div>
 
-    <!-- the credits of the visible layers, collapsed at first -->
-    <div class="ol-attribution ol-unselectable ol-control" :class="{ 'ol-collapsed': attributionCollapsed }">
-      <button
-        type="button"
-        :title="$gettext('Attributions', 'Map controls')"
-        :aria-expanded="!attributionCollapsed"
-        @click="attributionCollapsed = !attributionCollapsed"
-      >
-        <fa-icon :icon="attributionCollapsed ? 'info' : 'chevron-right'" />
-      </button>
-      <ul>
-        <!-- eslint-disable-next-line vue/no-v-html: our own constants (map-layers.ts, map-3d-terrain.ts) -->
-        <li v-for="attribution of attributions" :key="attribution" v-html="attribution" />
-      </ul>
+    <!-- above the corner of the scale (and of the legend of the slopes), which is at the bottom right: the credits, and
+         over them the link to edit the map -->
+    <div ref="controlsAbove" class="c2c-map-controls-above">
+      <!-- the credits of the visible layers, collapsed at first -->
+      <div class="ol-attribution ol-unselectable ol-control" :class="{ 'ol-collapsed': attributionCollapsed }">
+        <button
+          type="button"
+          :title="$gettext('Attributions', 'Map controls')"
+          :aria-expanded="!attributionCollapsed"
+          @click="attributionCollapsed = !attributionCollapsed"
+        >
+          <fa-icon :icon="attributionCollapsed ? 'info' : 'chevron-right'" />
+        </button>
+        <ul>
+          <!-- eslint-disable-next-line vue/no-v-html: our own constants (map-layers.ts, map-3d-terrain.ts) -->
+          <li v-for="attribution of attributions" :key="attribution" v-html="attribution" />
+        </ul>
+      </div>
+
+      <div v-show="shownBase === 'OpenTopoMap' && !is3d && online" class="ol-control ol-control-edit-map">
+        <a :href="editMapLink ?? undefined" :title="$gettext('Edit and improve map on Openstreetmap.org')"
+          ><fa-icon icon="map"
+        /></a>
+      </div>
     </div>
 
     <!-- the "Waypoints" overlay, too far out or with too many waypoints in the view -->
@@ -665,7 +690,13 @@ import {
   swissProtectionLayers,
   worldLayer,
 } from './map-layers';
-import { ESLOPE_PALETTE, registerSlopesProtocol } from './map-slopes';
+import {
+  SLOPE_LEGEND_LABELS,
+  SLOPE_LEGEND_TICKS,
+  registerSlopesProtocol,
+  slopeLegendGradient,
+  slopeLegendPercent,
+} from './map-slopes';
 import { MAP_URL_KEYS, withoutDisplaySettings } from './map-url-keys';
 import { parseMapUrl, storedLayerCategory, storedMapSettings, storeMapSettings, withMapUrl } from './map-url-state';
 import { dotGlyph, lineGlyph } from './overlay-glyphs';
@@ -1042,10 +1073,8 @@ const slopes = ref<string[]>(initialSettings.slopes ?? []);
 const slopesOpacity = ref<Record<string, number>>(
   Object.fromEntries(mapSlopeLayers.map((layer) => [layer.title, layer.opacity ?? 1]))
 );
-// the legend of the expert slopes: their colours side by side
-const slopesRamp = `linear-gradient(to right, ${ESLOPE_PALETTE.map(
-  ([, color], i) => `${color} ${(i * 100) / ESLOPE_PALETTE.length}% ${((i + 1) * 100) / ESLOPE_PALETTE.length}%`
-).join(', ')})`;
+const slopesLegend = ref<HTMLElement>();
+const controlsAbove = ref<HTMLElement>();
 // as the user chose (kept on this device for the document maps) or a link says, else the default of the page
 const protectionAreasVisible = ref(initialSettings.protection ?? props.protectionAreasByDefault);
 watch(protectionAreasVisible, (visible) => emit('protection-areas', visible), { immediate: true });
@@ -3832,6 +3861,18 @@ function bounds3dOf(markers: Marker3d[], lines: FeatureCollection): Extent {
   return [extent[0] - margin, extent[1] - margin, extent[2] + margin, extent[3] + margin];
 }
 
+// the box of the scale and of the legend of the slopes grows and shrinks (the legend comes and goes): what is above it
+// follows, measured
+function keepClearOfCorner(created: MapLibreMap) {
+  const corner = created.getContainer().querySelector<HTMLElement>('.maplibregl-ctrl-bottom-right');
+  if (!corner || typeof ResizeObserver === 'undefined') return;
+  const observer = new ResizeObserver(() =>
+    controlsAbove.value?.style.setProperty('--map-corner-height', `${corner.offsetHeight}px`)
+  );
+  observer.observe(corner);
+  created.once('remove', () => observer.disconnect());
+}
+
 function setRotation(enabled: boolean) {
   if (!map) return;
   for (const handler of [map.dragRotate, map.touchPitch, map.keyboard]) {
@@ -4631,7 +4672,12 @@ onMounted(() => {
   loaded = new Promise((resolve) => created.once('load', () => resolve()));
   setRotation(false);
 
+  // a bottom corner of MapLibre stacks its controls upwards, in the order they are added: the legend of the slopes at the
+  // bottom, then the scale
+  const legend = slopesLegend.value;
+  if (legend) created.addControl({ onAdd: () => legend, onRemove: () => undefined }, 'bottom-right');
   created.addControl(new ScaleControl(), 'bottom-right');
+  keepClearOfCorner(created);
   created.on('rotate', () => (bearing.value = created.getBearing()));
   created.on('load', () => {
     showLayers();
@@ -5181,23 +5227,74 @@ button.ol-control-layer-switcher-close {
   }
 }
 
-/* above the edit-map link of OpenTopoMap, which sits at the same corner */
-.c2c-map-slopes-legend {
-  bottom: calc(1.8em + 2 * var(--map-button-size) + var(--map-inset-bottom, 0px));
-  right: 0.5em;
-  display: flex;
-  align-items: center;
-  gap: 0.3em;
-  padding: 0.25em 0.6em;
-  font-size: 1em;
+/* in the bottom-right corner of MapLibre, above the scale (map-controls.css): the width follows the screen */
+.c2c-map-slopes-legend.maplibregl-ctrl {
+  --legend-width: clamp(11em, 42vw, 20em);
+
+  box-sizing: content-box;
+  width: var(--legend-width);
+  /* the bar and the scale under it end at the same place */
+  margin: 0 1px 2px;
+  padding: 0.3em 0 0;
+  float: right;
+  font-size: clamp(11px, 2.6vw, 14px);
   color: #333333;
-  background-color: rgba(255, 255, 255, 0.8);
 }
 
 .c2c-map-slopes-ramp {
-  width: 12em;
-  height: 1.2em;
-  border-radius: 3px;
+  height: 1.1em;
+  /* outside the bar, so that the gradient spans the same width as the scale under it */
+  box-shadow: 0 0 0 1px #666666;
+}
+
+.c2c-map-slopes-scale {
+  position: relative;
+  height: 2em;
+}
+
+.c2c-map-slopes-tick {
+  position: absolute;
+  top: 0;
+  height: 0.4em;
+  margin-left: -0.5px;
+  border-left: 1px solid #666666;
+
+  &--major {
+    height: 0.7em;
+  }
+}
+
+/* centered under its tick, the first and the last kept inside the bar */
+.c2c-map-slopes-label {
+  position: absolute;
+  top: 0.8em;
+  left: 0;
+  transform: translateX(-50%);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* 30°, 45° and 60° only on a narrow screen, every 10° else */
+.c2c-map-slopes-label--narrow {
+  display: none;
+}
+
+@media (width <= 480px) {
+  .c2c-map-slopes-label--wide {
+    display: none;
+  }
+
+  .c2c-map-slopes-label--narrow {
+    display: block;
+  }
+}
+
+.c2c-map-slopes-tick:first-child .c2c-map-slopes-label {
+  transform: none;
+}
+
+.c2c-map-slopes-tick:last-child .c2c-map-slopes-label {
+  transform: translateX(-100%);
 }
 
 /* the layer thumbnails are cropped to the button */
@@ -5425,10 +5522,28 @@ html[data-theme='dark'] .ol-control-use-map-as-filter.ol-control-use-map-as-filt
   pointer-events: none;
 }
 
+/* the credits, and over them the link to edit the map, right over the corner of the scale */
+.c2c-map-controls-above {
+  position: absolute;
+  right: 0.5em;
+  bottom: calc(1em + 1px + var(--map-corner-height, 0px) + var(--map-inset-bottom));
+  max-width: calc(100% - 1em);
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-end;
+  gap: 0.5em;
+  /* the map between them stays the map */
+  pointer-events: none;
+
+  > .ol-control {
+    position: relative;
+    inset: auto;
+    pointer-events: auto;
+  }
+}
+
 /* discreet: smaller and paler than the other buttons, not to be taken for the draw button of the geometry editor */
 .ol-control-edit-map {
-  bottom: calc(1em + var(--map-button-size) + var(--map-inset-bottom));
-  right: 0.5em;
   font-size: 0.8em;
   opacity: 0.6;
 
