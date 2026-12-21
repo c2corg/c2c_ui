@@ -377,7 +377,12 @@ watch(
   () => drafts.size,
   (n) => emit('drafts', n)
 );
-onBeforeUnmount(() => emit('drafts', 0));
+// gone (the list replaced, its marks told lost): a save running sends nothing more after the request in flight
+let gone = false;
+onBeforeUnmount(() => {
+  gone = true;
+  emit('drafts', 0);
+});
 const highLeft = computed(() => highOnes.value.filter((s) => !drafts.has(s.id)));
 const saveSummary = computed(() => {
   const dismissals = [...drafts.values()].filter((draft) => draft.dismiss).length;
@@ -633,6 +638,9 @@ async function save() {
       saved = true;
     }
     for (const [suggestion, reason] of dismissals) {
+      if (gone) {
+        break;
+      }
       // linked by the apply (its document): done
       if (!suggestions.value.some((s) => s.id === suggestion.id)) {
         drafts.delete(suggestion.id);

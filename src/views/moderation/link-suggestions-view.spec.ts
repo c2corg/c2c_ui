@@ -1232,6 +1232,35 @@ describe('LinkSuggestionBox', () => {
       expect(wrapper.emitted('changed')).toHaveLength(1);
     });
 
+    it('sends nothing more once the box is gone in the middle of a save', async () => {
+      let answered: (value: unknown) => void = () => {};
+      api.applyLinkSuggestions.mockReturnValue(new ApiData(new Promise((resolve) => (answered = resolve)) as never));
+      api.dismissLinkSuggestion.mockReturnValue(answer({ id: 12, outcome: 'dismissed', decision: 91 }));
+      const wrapper = await twoLines();
+      await wrapper.find('.suggestion-line .button.is-primary').trigger('click');
+      await wrapper.findAll('.dropdown')[0]!.findAll('button.dropdown-item').at(-1)!.trigger('click');
+      await save(wrapper);
+      expect(api.applyLinkSuggestions).toHaveBeenCalled();
+
+      // the list replaced while the apply is in flight: the dismissal, not sent yet, is not sent
+      wrapper.unmount();
+      answered({
+        data: {
+          document_id: 1,
+          lang: 'fr',
+          version: 4,
+          versions: { from: 10, to: 12 },
+          comment: '',
+          applied: 1,
+          corrected: 0,
+          decisions: [{ suggestion: 11, decision: 90 }],
+          suggestions: [{ ...second(), start: AGAIN + 7, end: AGAIN + 13 }],
+        },
+      });
+      await flushPromises();
+      expect(api.dismissLinkSuggestion).not.toHaveBeenCalled();
+    });
+
     it('cancels a mark, or all of them, without a trace', async () => {
       const wrapper = await twoLines();
       await wrapper.find('.suggestion-line .button.is-primary').trigger('click');
