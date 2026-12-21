@@ -10,6 +10,8 @@
 import { computed, onScopeDispose, ref, watch, type InjectionKey, type Ref } from 'vue';
 
 import c2c, { type LinkSuggestionsMatchRequest } from '@/js/apis/c2c';
+import { linkSuggestionsMatched } from '@/js/apis/c2c/schemas';
+import { checkResponse } from '@/js/apis/check-response';
 import constants from '@/js/constants';
 import { fromMatched, remap, type EditorSuggestion } from '@/js/link-suggestions';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
@@ -174,7 +176,10 @@ export function useLinkSuggestions(options: {
       inFlight = false;
       if (again && !disposed) {
         again = false;
-        schedule(0);
+        // typed since: the call waits for the pause it scheduled
+        if (timer === undefined) {
+          schedule(0);
+        }
       }
     };
     const error = () => {
@@ -186,6 +191,8 @@ export function useLinkSuggestions(options: {
       if (id !== calls || disposed) {
         return;
       }
+      // checked here even in production: an answer not as expected is an error, with Retry, not a document skipped
+      checkResponse(linkSuggestionsMatched, response.data, 'POST /documents/link-suggestions/match', true);
       if (!response.data.analysed) {
         status.value = 'skipped';
         suggestions.value = [];
@@ -230,6 +237,8 @@ export function useLinkSuggestions(options: {
     () => options.document.value,
     (document, previous) => {
       if (document && !previous) {
+        // the answer for a document edited before is not taken
+        calls++;
         base = { ...texts.value };
         schedule(0);
       }
