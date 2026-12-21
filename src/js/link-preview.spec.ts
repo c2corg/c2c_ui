@@ -168,8 +168,7 @@ describe('link-preview', () => {
   });
 
   it.each([
-    // the preview, then the whole document (link-preview-fallback.ts)
-    [404, 2],
+    [404, 1],
     [500, 2],
   ])('has no popup on an error %i, asked %i time(s)', async (status, times) => {
     get.mockRejectedValue(new HttpError('error', 'ERR', {} as never, httpResponse({ data: {}, status }) as never));
@@ -180,30 +179,6 @@ describe('link-preview', () => {
       expect(linkPreview.value).toBeNull();
     }
     expect(get).toHaveBeenCalledTimes(times);
-  });
-
-  // TODO: remove with link-preview-fallback.ts. A module of its own: it remembers that the API has no previews
-  it('uses the whole document of an API without previews, then no longer asks for them', async () => {
-    vi.resetModules();
-    const { default: api } = await import('@/js/apis/c2c');
-    const { HttpError: ApiError } = await import('@/js/apis/http');
-    const fresh = await import('@/js/link-preview');
-    vi.spyOn(api.http, 'get').mockImplementation(((url: string) => {
-      get(url);
-      return url.endsWith('/preview')
-        ? Promise.reject(new ApiError('error', 'ERR', {} as never, httpResponse({ data: {}, status: 404 }) as never))
-        : Promise.resolve(httpResponse({ data: { redirects_to: 0, document_id: 7, locales: [] }, status: 200 }));
-    }) as never);
-    for (const id of [21, 22]) {
-      const anchor = document.createElement('a');
-      document.body.append(anchor);
-      fresh.previewOnHover(anchor, { documentType: 'article', id, lang: 'fr', path: '/' });
-      pointer(anchor, 'pointerenter');
-      await wait(300);
-      expect(fresh.linkPreview.value?.document?.document_id).toBe(7);
-      fresh.closeLinkPreview();
-    }
-    expect(get.mock.calls.map(([url]) => url)).toEqual(['/articles/21/fr/preview', '/articles/21', '/articles/22']);
   });
 
   it('is for the mouse only', async () => {
