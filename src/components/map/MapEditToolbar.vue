@@ -347,7 +347,7 @@ const hint = computed(() => {
   padding: 2px 2px 2px 0.6em;
   white-space: nowrap;
   /* readable on any map, as the hint */
-  background: rgba(255, 255, 255, 0.9);
+  background: var(--app-surface);
   color: var(--c2c-text);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
 }
@@ -369,7 +369,8 @@ const hint = computed(() => {
   max-width: calc(100% - 8em);
   padding: 0.2em 0.6em;
   border-radius: 4px;
-  background: rgba(255, 255, 255, 0.9);
+  background: var(--app-surface);
+  color: var(--c2c-text);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
   font-size: 0.85rem;
   text-align: center;
