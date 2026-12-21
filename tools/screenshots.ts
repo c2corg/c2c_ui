@@ -1,13 +1,14 @@
 /*
  * Screenshots of the UI at exact window sizes, to compare a layout before and after a change.
  *
- *   node tools/screenshots.ts shoot <shots.json> <out dir> [--filter <text>] [--base <url>] [--backend <name>]
+ *   node tools/screenshots.ts shoot <shots.json> <out dir> [--filter <text>] [--base <url>] [--backend <name>] [--scrollbars]
  *       Takes each shot of the list in a fresh headless Chromium context (service workers blocked, ads and analytics
- *       aborted, the cookie banner and the onboarding tour already dismissed). --base: the served UI (default
+ *       aborted, the cookie banner, the onboarding tour and the disclaimer of Yeti already dismissed). --base: the served UI (default
  *       http://localhost:8080, npm run serve). --backend: the backend chosen as by the backend selector of the
  *       navigation (default localhost, the local API on :6543; prod goes through the proxy of the dev server and
  *       gets HTTP 429 after a few pages). The local API only allows the :8080 origin: on another port, web security
- *       is turned off. --filter: only the shots whose name holds the text.
+ *       is turned off. --filter: only the shots whose name holds the text. --scrollbars: scrollbars that take their
+ *       width, as on a desktop with a mouse (headless Chromium hides them).
  *
  *   node tools/screenshots.ts compare <before dir> <after dir> <out dir> [--filter <text>]
  *       For each image of both dirs: SAME, or DIFF with the box of the changed pixels, and the two side by side in
@@ -27,8 +28,8 @@
  * selectors clicked before (the credits button: ".ol-attribution button"). The path holds the state of the map:
  * /map?slopes=expert&bbox=645000,5702000,649000,5705000 (the expert slopes need a zoom of 11 or more).
  *
- * The cookie banner and the onboarding tour are dismissed for every shot, by the storage of the page (the choices
- * they keep), before the page loads: no click on them. --backend is the storage of the backend too.
+ * The cookie banner, the onboarding tour and the disclaimer of Yeti are dismissed for every shot, by the storage of the
+ * page (the choices they keep), before the page loads: no click on them. --backend is the storage of the backend too.
  *
  * Needs the Chromium of Playwright: npx playwright install chromium-headless-shell. See
  * .github/skills/ui-screenshots for the before/after workflow.
@@ -101,6 +102,7 @@ const { positionals, values } = parseArgs({
     filter: { type: 'string', default: '' },
     base: { type: 'string', default: 'http://localhost:8080' },
     backend: { type: 'string', default: 'localhost' },
+    scrollbars: { type: 'boolean', default: false },
   },
 });
 const [command, ...args] = positionals;
@@ -118,7 +120,11 @@ async function shoot(shotsFile: string, outDir: string) {
   );
   mkdirSync(outDir, { recursive: true });
   const crossOrigin = values.backend === 'localhost' && new URL(values.base).port !== '8080';
-  const browser = await chromium.launch({ executablePath, args: crossOrigin ? ['--disable-web-security'] : [] });
+  const browser = await chromium.launch({
+    executablePath,
+    args: crossOrigin ? ['--disable-web-security'] : [],
+    ...(values.scrollbars && { ignoreDefaultArgs: ['--hide-scrollbars'] }),
+  });
   for (const shot of shots) {
     const context = await browser.newContext({
       viewport: { width: shot.width, height: shot.height },
@@ -130,6 +136,8 @@ async function shoot(shotsFile: string, outDir: string) {
       sessionStorage.setItem('SiteConfiguration.backend', backend);
       localStorage.setItem('Gdpr.preferences', JSON.stringify({ choice: { date: Date.now() } }));
       localStorage.setItem('Onboarding.preferences', JSON.stringify({ done: true }));
+      // the disclaimer of Yeti, which covers its page
+      localStorage.setItem('Yeti.preferences', JSON.stringify({ 'yeti-disclaimer': true }));
     }, values.backend);
     await context.route(/googletag|doubleclick|googlesyndication|google-analytics|googletagmanager|matomo/, (route) =>
       route.abort()
