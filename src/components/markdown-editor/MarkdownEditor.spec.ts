@@ -395,7 +395,7 @@ describe('MarkdownEditor, Missing links', () => {
       ['Ah. ' + TEXT, 'Ah. Depu[[waypoints/104115|le refuge des Écrins]], rejoindre le glacier.'],
       [TEXT.replace('refuge', 'gîte'), undefined],
     ] as const) {
-      const { wrapper } = mountWithSuggestions();
+      const { wrapper, provided } = mountWithSuggestions();
       await button(wrapper).trigger('click');
       await wrapper.find('.suggestion').findAll('button')[1]!.trigger('click');
       // a pasted address became a link meanwhile
@@ -405,8 +405,52 @@ describe('MarkdownEditor, Missing links', () => {
       const textarea = wrapper.get('textarea').element as HTMLTextAreaElement;
       expect(textarea.value).toBe(expected ?? now);
       expect(wrapper.find('[aria-live]').text()).toBe(expected ? 'Link written.' : '');
+      // the suggestion stays in the list when nothing is written
+      expect(provided.drop).toHaveBeenCalledTimes(expected ? 1 : 0);
       wrapper.unmount();
     }
+  });
+
+  it('writes the change between two pasted addresses that became links while the dialog was open', async () => {
+    const ADDRESS = 'https://www.camptocamp.org/summits/12/fr/x';
+    const LINK = '[[waypoints/12|Granier]]';
+    const resolves: ((value: unknown) => void)[] = [];
+    api.getDocumentLink.mockReset();
+    api.getDocumentLink.mockImplementation(
+      () => new ApiData(new Promise((resolve) => resolves.push(resolve)) as never)
+    );
+    const { wrapper, provided, list } = mountWithSuggestions();
+    const textarea = wrapper.get('textarea').element as HTMLTextAreaElement;
+    for (const at of [0, ADDRESS.length + TEXT.length]) {
+      textarea.setSelectionRange(at, at);
+      const event = new Event('paste', { cancelable: true }) as ClipboardEvent;
+      Object.defineProperty(event, 'clipboardData', { value: { getData: () => ADDRESS } });
+      textarea.dispatchEvent(event);
+    }
+    expect(textarea.value).toBe(ADDRESS + TEXT + ADDRESS);
+    const shifted = { ...suggestion, start: suggestion.start + ADDRESS.length, end: suggestion.end + ADDRESS.length };
+    list.value = [shifted];
+    await button(wrapper).trigger('click');
+    await wrapper.find('.suggestion').findAll('button')[1]!.trigger('click');
+
+    const data = { document_id: 12, link: 'waypoints/12', document_type: 'w', title: 'Granier', title_prefix: null };
+    // the one after the words first: the other one is still where it was pasted
+    resolves[1]!({ data });
+    await flushPromises();
+    resolves[0]!({ data });
+    await flushPromises();
+    expect(textarea.value).toBe(LINK + TEXT + LINK);
+    wrapper
+      .getComponent(LinkHelperStub)
+      .vm.$emit('replace', ADDRESS.length + 4, ADDRESS.length + 27, '[[waypoints/104115|le refuge des Écrins]]');
+    await flushPromises();
+
+    expect(textarea.value).toBe(LINK + 'Depu[[waypoints/104115|le refuge des Écrins]], rejoindre le glacier.' + LINK);
+    // the suggestion where it went, not where it was when the dialog opened
+    expect(provided.drop).toHaveBeenCalledWith(
+      expect.objectContaining({ start: suggestion.start + LINK.length, end: suggestion.end + LINK.length })
+    );
+    wrapper.unmount();
   });
 
   it('writes nothing for words no more in the text', async () => {

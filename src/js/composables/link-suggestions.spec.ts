@@ -234,11 +234,54 @@ describe('useLinkSuggestions', () => {
   });
 
   it('tells an answer not as expected as an error', async () => {
-    api.matchLinkSuggestions.mockImplementationOnce(() => Promise.resolve({ data: { analysed: true } }));
-    const { suggestions } = setup();
+    for (const data of [{ analysed: true }, {}, '<html></html>']) {
+      api.matchLinkSuggestions.mockImplementationOnce(() => Promise.resolve({ data }));
+      const { suggestions, scope } = setup();
+      await vi.advanceTimersByTimeAsync(0);
+      await flushPromises();
+      expect(suggestions.status.value).toBe('error');
+      scope.stop();
+    }
+  });
+
+  it('keeps the pause after what was typed when the call on its way is answered', async () => {
+    let resolveFirst: (value: unknown) => void = () => undefined;
+    api.matchLinkSuggestions.mockImplementationOnce(() => new Promise((resolve) => (resolveFirst = resolve)));
+    const { type } = setup();
     await vi.advanceTimersByTimeAsync(0);
+    // a call asked while the first is on its way
+    await type('Ah. ' + TEXT);
+    await vi.advanceTimersByTimeAsync(MIN_INTERVAL_MS);
+    // typed again, then the first call answered before the pause is over
+    await type('Ah ah. ' + TEXT);
+    await vi.advanceTimersByTimeAsync(PAUSE_MS / 2);
+    resolveFirst(await answer());
     await flushPromises();
-    expect(suggestions.status.value).toBe('error');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(api.matchLinkSuggestions).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(PAUSE_MS / 2);
+    expect(api.matchLinkSuggestions).toHaveBeenCalledTimes(2);
+    expect(api.matchLinkSuggestions.mock.calls[1]![0].fields.description).toBe('Ah ah. ' + TEXT);
+  });
+
+  it('ignores the answer for the document edited before another one loaded', async () => {
+    let resolveFirst: (value: unknown) => void = () => undefined;
+    api.matchLinkSuggestions.mockImplementationOnce(() => new Promise((resolve) => (resolveFirst = resolve)));
+    api.matchLinkSuggestions.mockImplementationOnce(() => new Promise(() => undefined));
+    const { doc, suggestions } = setup();
+    await vi.advanceTimersByTimeAsync(0);
+    // another document edited in the same view
+    doc.value = undefined;
+    await nextTick();
+    doc.value = route({ document_id: 1 });
+    await nextTick();
+    resolveFirst(await answer());
+    await flushPromises();
+    expect(suggestions.forField('description')).toEqual([]);
+    expect(suggestions.status.value).toBe('loading');
+    await vi.advanceTimersByTimeAsync(MIN_INTERVAL_MS);
+    expect(api.matchLinkSuggestions).toHaveBeenCalledTimes(2);
   });
 
   it('sends the language of the texts', async () => {
