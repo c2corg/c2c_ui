@@ -5231,8 +5231,9 @@ button.ol-control-layer-switcher-close {
 .c2c-map-slopes-legend.maplibregl-ctrl {
   box-sizing: content-box;
   width: 200px;
-  /* the bar and the scale under it end at the same place; no room under it, the corner box has its own padding */
-  margin: 0 1px;
+  /* the bar and the scale over it end at the same place; some room above, none under it (the corner box has its own
+     padding) */
+  margin: 5px 1px 0;
   padding: 0;
   float: right;
   font-size: 10px;
