@@ -17,6 +17,7 @@ import {
 } from './density-overlays';
 
 import { densityTracks } from '@/js/apis/c2c/schemas';
+import { OTHER_SOURCE_COLOR } from '@/js/partner-sources';
 
 describe('snapExtent', () => {
   it('contains the view, and is at most one and a half times as wide', () => {
@@ -290,15 +291,19 @@ describe('the tracks of the partner outings', () => {
     const outing = densityLayers('outing');
 
     const line = paint(outing, 'tracks-outing-line') as unknown[];
-    // the source of the feature, a color per source, and the orange of c2c for the others
-    expect(line[0]).toBe('match');
-    expect(line).toContain('skitour');
-    expect(line).toContain('#1c5a8c');
-    expect(line).not.toContain('c2c');
+    // a feature with a source: a color per source, the grey of the list for the others; without one (c2c): the orange
+    expect(line[0]).toBe('case');
+    expect(line[1]).toEqual(['has', 'source']);
+    const bySource = line[2] as unknown[];
+    expect(bySource[0]).toBe('match');
+    expect(bySource).toContain('skitour');
+    expect(bySource).toContain('#1c5a8c');
+    expect(bySource).not.toContain('c2c');
+    expect(bySource.at(-1)).toBe(OTHER_SOURCE_COLOR);
     expect(line.at(-1)).toBe('#ff9933');
     expect(paint(outing, 'tracks-outing-casing')).toEqual(['case', ['has', 'source'], '#ffffff', '#2b2b2b']);
     // the highlight of a track too
-    expect((paint(trackHighlightLayers(), 'track-highlight-line-outing') as unknown[])[0]).toBe('match');
+    expect((paint(trackHighlightLayers(), 'track-highlight-line-outing') as unknown[])[0]).toBe('case');
     // the routes have no partner
     expect(paint(densityLayers('route'), 'tracks-route-line')).toBe('#337ab7');
   });

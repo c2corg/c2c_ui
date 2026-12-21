@@ -11,7 +11,7 @@ import { DISPLAY_URL_KEYS } from './map-url-keys';
 import type { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';
 import type { densityHeatmap, densityTrack, densityTracks } from '@/js/apis/c2c/schemas';
-import { SOURCE_COLORS } from '@/js/partner-sources';
+import { OTHER_SOURCE_COLOR, SOURCE_COLORS } from '@/js/partner-sources';
 
 export type DensityType = 'outing' | 'route';
 
@@ -137,16 +137,19 @@ const heatmapColor = (gradient: string[]): ExpressionSpecification => [
 ];
 
 // The color of a track of a partner outing, by the `source` of its feature (the outings of c2c have none, and keep the
-// color of their overlay). Partner colors are dark, so their casing is white (that of the routes overlay)
-const sourceTrackColor = (trackColor: string): ExpressionSpecification =>
-  [
+// color of their overlay; a source without a color of its own has the grey of the list, `sourceColor`). Partner colors
+// are dark, so their casing is white (that of the routes overlay)
+const sourceTrackColor = (trackColor: string): ExpressionSpecification => {
+  const bySource = [
     'match',
-    ['to-string', ['coalesce', ['get', 'source'], '']],
+    ['to-string', ['get', 'source']],
     ...Object.entries(SOURCE_COLORS)
       .filter(([source]) => source !== 'c2c')
       .flatMap(([source, color]) => [source, color]),
-    trackColor,
+    OTHER_SOURCE_COLOR,
   ] as ExpressionSpecification;
+  return ['case', ['has', 'source'], bySource, trackColor];
+};
 const partnerCasingColor = (casingColor: string): ExpressionSpecification => [
   'case',
   ['has', 'source'],
