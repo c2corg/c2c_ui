@@ -572,20 +572,32 @@ function onOptionKey(event: KeyboardEvent, document: C2cDocument) {
 // the key which picked a result, still held when the focus is back in the input, repeats there: its repeats are
 // neither typed (Space) nor handled (Enter) until it is released
 function ignoreRepeats(target: HTMLInputElement, key: string) {
+  const stop = () => {
+    target.removeEventListener('keydown', onKeydown, true);
+    target.removeEventListener('keyup', onKeyup);
+    target.removeEventListener('blur', stop);
+  };
   const onKeydown = (event: KeyboardEvent) => {
-    if (event.key === key && event.repeat) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
+    if (event.key !== key) {
+      return;
     }
+    if (!event.repeat) {
+      // a new press: the key was released elsewhere
+      stop();
+      return;
+    }
+    event.preventDefault();
+    event.stopImmediatePropagation();
   };
   const onKeyup = (event: KeyboardEvent) => {
     if (event.key === key) {
-      target.removeEventListener('keydown', onKeydown, true);
-      target.removeEventListener('keyup', onKeyup);
+      stop();
     }
   };
   target.addEventListener('keydown', onKeydown, true);
   target.addEventListener('keyup', onKeyup);
+  // released while the focus is elsewhere: not seen here
+  target.addEventListener('blur', stop);
 }
 
 // the keyboard: Down from the input to the first result, then Up and Down between the results, not the creation links
