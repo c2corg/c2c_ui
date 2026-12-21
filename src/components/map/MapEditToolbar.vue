@@ -282,23 +282,25 @@ const hint = computed(() => {
   display: contents;
 }
 
-/* a column on the right, under the search of a place */
+/* a column at the top right, under the row of the selection (which can be there as soon as there is a point), and not
+   over the credits at the bottom (the bottom of the corner of the scale and of the legend is measured, C2cMap.vue) */
 .map-edit-rail {
-  top: 50%;
+  top: calc(1em + var(--map-button-size) + 4px + var(--map-inset-top, 0px));
   right: 0.5em;
-  transform: translateY(-50%);
   display: flex;
   flex-direction: column;
   gap: 2px;
-  max-height: calc(100% - 6em);
+  max-height: calc(
+    100% - 3em - 2 * var(--map-button-size) - var(--map-corner-height, 0px) - var(--map-inset-top, 0px) -
+      var(--map-inset-bottom, 0px)
+  );
   overflow-y: auto;
   /* room for the ring of the active buttons */
   padding: 3px;
 }
 
-/* a finger needs bigger buttons */
+/* a finger needs more room between the buttons */
 .ol-touch .map-edit-rail {
-  --map-button-scale: 1.5;
   gap: 4px;
 }
 

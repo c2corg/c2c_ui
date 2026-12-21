@@ -108,6 +108,10 @@ node tools/screenshots.ts shoot /tmp/c2c-shots/shots.json /tmp/c2c-shots/after -
 node tools/screenshots.ts compare /tmp/c2c-shots/before /tmp/c2c-shots/after /tmp/c2c-shots/cmp
 ```
 
+Keep `tools/screenshots.ts` itself out of what is reverted for the baseline (`git stash -- . ':!tools'`, or leave it
+out of the `git checkout` list): an older copy silently ignores the newer options (`map`, `phone`, `tapDocument`), and
+the two series would differ by more than the UI.
+
 The dev server reloads the changed files: wait a second after `stash`/`pop`. Keep `before/`, and shoot again only
 the shots of what changed (`--filter`).
 

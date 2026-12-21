@@ -457,7 +457,7 @@
     </div>
 
     <!-- above the corner of the scale (and of the legend of the slopes), which is at the bottom right: the credits -->
-    <div ref="controlsAbove" class="c2c-map-controls-above">
+    <div class="c2c-map-controls-above">
       <!-- the credits of the visible layers, collapsed at first -->
       <div class="ol-attribution ol-unselectable ol-control" :class="{ 'ol-collapsed': attributionCollapsed }">
         <button
@@ -1074,7 +1074,6 @@ const slopesOpacity = ref<Record<string, number>>(
   Object.fromEntries(mapSlopeLayers.map((layer) => [layer.title, layer.opacity ?? 1]))
 );
 const slopesLegend = ref<HTMLElement>();
-const controlsAbove = ref<HTMLElement>();
 // as the user chose (kept on this device for the document maps) or a link says, else the default of the page
 const protectionAreasVisible = ref(initialSettings.protection ?? props.protectionAreasByDefault);
 watch(protectionAreasVisible, (visible) => emit('protection-areas', visible), { immediate: true });
@@ -3866,9 +3865,9 @@ function bounds3dOf(markers: Marker3d[], lines: FeatureCollection): Extent {
 function keepClearOfCorner(created: MapLibreMap) {
   const corner = created.getContainer().querySelector<HTMLElement>('.maplibregl-ctrl-bottom-right');
   if (!corner || typeof ResizeObserver === 'undefined') return;
-  const observer = new ResizeObserver(() =>
-    controlsAbove.value?.style.setProperty('--map-corner-height', `${corner.offsetHeight}px`)
-  );
+  // on the root of the map: the credits and the buttons of the geometry editor keep clear of it
+  const root = corner.closest<HTMLElement>('.c2c-map');
+  const observer = new ResizeObserver(() => root?.style.setProperty('--map-corner-height', `${corner.offsetHeight}px`));
   observer.observe(corner);
   created.once('remove', () => observer.disconnect());
 }
@@ -5259,7 +5258,7 @@ button.ol-control-layer-switcher-close {
   margin-left: -0.5px;
   border-left: 1px solid #666666;
 
-  &--major {
+  &.c2c-map-slopes-tick--major {
     height: 0.7em;
   }
 }

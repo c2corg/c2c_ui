@@ -12,9 +12,10 @@
   --ol-brand-color: #00aaff;
 
   /*
-   * outer size of a button: 1.375em plus 1px margin on each side, buttons are 1.14 times bigger on touch devices, and
-   * 1.4 times in full screen there (the map is the whole screen, a finger needs a bigger target), stacked controls are
-   * positioned in em with it so they never overlap, even when the browser scales the text up (Android font size
+   * THE size of the buttons of the map (the layers, 3D, position and credits buttons, the zoom, the buttons of the
+   * geometry editor...), with two values: 1 with a mouse, 1.5 on a touch device, in full screen too (a finger needs a
+   * bigger target). The outer size of a button is 1.375em times it, plus 1px of margin on each side. Stacked controls
+   * are positioned in em from it, so they never overlap, even when the browser scales the text up (Android font size
    * setting)
    */
   --map-button-scale: 1;
@@ -33,12 +34,7 @@
   --map-filter-switch-height: 2rem;
 
   &.ol-touch {
-    --map-button-scale: 1.14;
-
-    /* the credits: as big as the buttons of the geometry editor (MapEditToolbar.vue), a good size for a finger */
-    .c2c-map-controls-above {
-      --map-button-scale: 1.5;
-    }
+    --map-button-scale: 1.5;
 
     .ol-control button,
     .ol-control > a {
@@ -48,7 +44,6 @@
 
   &.ol-touch:fullscreen,
   :fullscreen &.ol-touch {
-    --map-button-scale: 1.4;
     --map-inset-top: 1em;
     --map-inset-bottom: 1em;
   }
@@ -143,7 +138,8 @@
     /* above the scale and the legend, in the column of the controls over them (C2cMap.vue) */
     z-index: 3;
     text-align: right;
-    max-width: calc(100% - 1.3em);
+    /* of its column (C2cMap.vue), which is at most the width of the map less its margins */
+    max-width: 100%;
     display: flex;
     flex-flow: row-reverse;
     align-items: center;
