@@ -323,6 +323,12 @@ onMounted(() => {
       // fails here (401, network, ...) looks identical to "no tracker connected" otherwise, which
       // made a JWT misconfiguration between v6_api and c2c_tracking very hard to notice.
       console.error('Error retrieving tracking status :', error);
+      toast({
+        message: $gettext('Your activity tracker could not be reached: you can still upload a GPS file.'),
+        type: 'is-danger',
+        position: 'center',
+        duration: 6000,
+      });
     }
   );
 });

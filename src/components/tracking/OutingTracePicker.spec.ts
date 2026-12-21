@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import OutingTracePicker from './OutingTracePicker.vue';
 
 import trackingService, { type Activity } from '@/js/apis/tracking-service';
+import * as toastModule from '@/js/toast';
 
 const RouterLink = { props: ['to'], template: '<a :href="`/${to.name}`"><slot /></a>' };
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -110,6 +111,21 @@ describe('OutingTracePicker', () => {
     const wrapper = await mountPicker([], null, false);
 
     expect(wrapper.find('a').attributes('href')).toBe('/trackers');
+  });
+
+  it('tells the user, and logs, when the activities cannot be retrieved', async () => {
+    const error = new Error('down');
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const toast = vi.spyOn(toastModule, 'toast').mockImplementation(() => undefined);
+    vi.spyOn(trackingService, 'getStatus').mockRejectedValue(error);
+
+    const wrapper = mount(OutingTracePicker, { props: { pickedId: null, day: null }, global });
+    await flushPromises();
+
+    expect(consoleError).toHaveBeenCalledWith('Error retrieving tracking activities :', error);
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ type: 'is-danger' }));
+    expect(wrapper.find('a').exists()).toBe(false);
   });
 
   it('emits the picked activity with its track, not right after the list appeared', async () => {
