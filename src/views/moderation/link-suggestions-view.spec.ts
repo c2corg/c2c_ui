@@ -1717,13 +1717,20 @@ describe('LinkSuggestionQuality', () => {
     await flushPromises();
     expect(wrapper.find('.names').text()).toContain('May have been saved');
 
-    // tried again without an answer, then plan: two readings, plan's started after bertol's answer
+    // no other choice of bertol before reading again: read again (Refresh), then plan, read after it: two readings
+    expect(selects()[0]!.attributes('disabled')).toBeDefined();
     const bertolRead = pending();
-    await selects()[0]!.setValue('allow');
+    await wrapper
+      .findAll('.names button')
+      .find((b) => b.text() === 'Refresh')!
+      .trigger('click');
     await flushPromises();
     const planRead = pending();
     await selects()[1]!.setValue('allow');
     await flushPromises();
+    // the first reading, bertol's after its answer, the Refresh and plan's after its answer
+    expect(api.getLinkSuggestionStats).toHaveBeenCalledTimes(4);
+    expect(saveName).toHaveBeenCalledTimes(2);
 
     if (laterFirst) {
       planRead.resolve(read('allow', 'allow'));
