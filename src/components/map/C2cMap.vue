@@ -9,6 +9,7 @@
       'c2c-map--sync-call': callCard,
       'c2c-map--filter-switch': filterControlShown && !filterControlTarget,
       'c2c-map--editing': !!editorState,
+      'c2c-map--narrow': mapSize.width < PHONE_BREAKPOINT,
       'c2c-map--track-times': bigEnoughForTrackTimes || isFullscreen,
       [`c2c-map--cursor-${pointerCursor}`]: !!pointerCursor,
       'c2c-map--flyover-window': flyoverWindow || panoramaWindow,
@@ -5228,64 +5229,62 @@ button.ol-control-layer-switcher-close {
 
 /* in the bottom-right corner of MapLibre, above the scale (map-controls.css): the width follows the screen */
 .c2c-map-slopes-legend.maplibregl-ctrl {
-  --legend-width: clamp(11em, 42vw, 20em);
-
   box-sizing: content-box;
-  width: var(--legend-width);
-  /* the bar and the scale under it end at the same place */
-  margin: 0 1px 2px;
-  padding: 0.3em 0 0;
+  width: 200px;
+  /* the bar and the scale under it end at the same place; no room under it, the corner box has its own padding */
+  margin: 0 1px;
+  padding: 0;
   float: right;
-  font-size: clamp(11px, 2.6vw, 14px);
+  font-size: 10px;
+  line-height: 1;
   color: #333333;
 }
 
+/* a narrow map (the phone breakpoint, whatever the page): a shorter bar, and 30°, 45° and 60° only */
+.c2c-map--narrow .c2c-map-slopes-legend.maplibregl-ctrl {
+  width: 150px;
+}
+
 .c2c-map-slopes-ramp {
-  height: 1.1em;
+  height: 8px;
   /* outside the bar, so that the gradient spans the same width as the scale under it */
   box-shadow: 0 0 0 1px #666666;
 }
 
 .c2c-map-slopes-scale {
   position: relative;
-  height: 2em;
+  height: 16px;
 }
 
 .c2c-map-slopes-tick {
   position: absolute;
-  top: 0;
-  height: 0.4em;
+  top: 1px;
+  height: 3px;
   margin-left: -0.5px;
   border-left: 1px solid #666666;
 
   &.c2c-map-slopes-tick--major {
-    height: 0.7em;
+    height: 5px;
   }
 }
 
 /* centered under its tick, the first and the last kept inside the bar */
 .c2c-map-slopes-label {
   position: absolute;
-  top: 0.8em;
+  top: 6px;
   left: 0;
   transform: translateX(-50%);
-  line-height: 1;
   white-space: nowrap;
 }
 
-/* 30°, 45° and 60° only on a narrow screen, every 10° else */
-.c2c-map-slopes-label--narrow {
+/* every 10° on a wide map, 30°, 45° and 60° on a narrow one */
+.c2c-map-slopes-label--narrow,
+.c2c-map--narrow .c2c-map-slopes-label--wide {
   display: none;
 }
 
-@media (width <= 480px) {
-  .c2c-map-slopes-label--wide {
-    display: none;
-  }
-
-  .c2c-map-slopes-label--narrow {
-    display: block;
-  }
+.c2c-map--narrow .c2c-map-slopes-label--narrow {
+  display: block;
 }
 
 .c2c-map-slopes-tick:first-child .c2c-map-slopes-label {

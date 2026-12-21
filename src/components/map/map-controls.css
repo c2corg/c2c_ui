@@ -13,7 +13,7 @@
 
   /*
    * THE size of the buttons of the map (the layers, 3D, position and credits buttons, the zoom, the buttons of the
-   * geometry editor...), with two values: 1 with a mouse, 1.5 on a touch device, in full screen too (a finger needs a
+   * geometry editor...), with two values: 1 with a mouse, 1.4 on a touch device, in full screen too (a finger needs a
    * bigger target). The outer size of a button is 1.375em times it, plus 1px of margin on each side. Stacked controls
    * are positioned in em from it, so they never overlap, even when the browser scales the text up (Android font size
    * setting)
@@ -34,7 +34,7 @@
   --map-filter-switch-height: 2rem;
 
   &.ol-touch {
-    --map-button-scale: 1.5;
+    --map-button-scale: 1.4;
 
     .ol-control button,
     .ol-control > a {
