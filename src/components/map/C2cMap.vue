@@ -4378,7 +4378,6 @@ watch(
     underBase,
     shownSlopes,
     shadingStrength,
-    () => appSettings.effectiveTheme,
   ],
   () => {
     showLayers();
@@ -4386,6 +4385,11 @@ watch(
   }
 );
 watch([is3d, base3d, flyover], () => showVectorMap());
+// the background follows the theme, once the style is loaded: the system may change it at any time
+watch(
+  () => appSettings.effectiveTheme,
+  () => void loaded.then(showLayers)
+);
 
 // the network lost in 3D: back to the 2D map, whose tiles may be downloaded
 watch(online, (isOnline) => {

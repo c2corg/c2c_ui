@@ -5,7 +5,7 @@ import { defineComponent, h, reactive } from 'vue';
 import type { LocationQueryRaw, Router } from 'vue-router';
 
 import C2cMap from './C2cMap.vue';
-import { type FakeMap, resetMocks, state } from './maplibre-mock';
+import { FakeMap, resetMocks, state } from './maplibre-mock';
 import { mountMap as mount } from './test-utils';
 import { storeWaypointsOverlay } from './waypoints-overlay';
 
@@ -534,6 +534,26 @@ describe('C2cMap', () => {
     appSettings.setTheme('light');
     await flushPromises();
     expect(map.paint.background['background-color']).toBe('white');
+    wrapper.unmount();
+  });
+
+  it('leaves the layers alone when the theme changes before the style is loaded', async () => {
+    const fire = FakeMap.prototype.fire;
+    const held = vi.spyOn(FakeMap.prototype, 'fire').mockImplementation(function (this: FakeMap, type, event) {
+      if (type !== 'load') fire.call(this, type, event);
+    });
+    const { wrapper, map } = await mountMap();
+    // MapLibre throws until its style is loaded
+    const setLayoutProperty = vi.spyOn(map, 'setLayoutProperty');
+    useAppSettingsStore().setTheme('dark');
+    await flushPromises();
+    expect(setLayoutProperty).not.toHaveBeenCalled();
+
+    held.mockRestore();
+    map.fire('load');
+    await flushPromises();
+    expect(map.paint.background['background-color']).toBe('#3a3a3a');
+    useAppSettingsStore().setTheme('light');
     wrapper.unmount();
   });
 
