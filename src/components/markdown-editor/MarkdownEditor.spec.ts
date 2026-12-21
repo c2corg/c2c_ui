@@ -445,7 +445,7 @@ describe('MarkdownEditor, Missing links', () => {
     expect(card.attributes('role')).toBe('dialog');
     expect(card.text()).toContain('Refuge des Écrins');
     expect(card.find('.written').text()).toBe('[[waypoints/104115|refuge des Écrins]]');
-    expect(wrapper.find('.link-underlines mark').classes()).toContain('is-active');
+    expect(wrapper.find('.link-underlines mark').classes()).toContain('is-current');
     // the focus stays in the text: typing goes on
     expect(document.activeElement).not.toBe(card.find('button').element);
 
@@ -473,6 +473,47 @@ describe('MarkdownEditor, Missing links', () => {
     await clickAt(off, 15);
     expect(off.find('.link-card').exists()).toBe(false);
     off.unmount();
+  });
+
+  it('closes the card on a pointer outside its editor, not on the card itself', async () => {
+    const { wrapper } = mountWithSuggestions();
+    await clickAt(wrapper, 15);
+    wrapper.get('.link-card button').element.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await nextTick();
+    expect(wrapper.find('.link-card').exists()).toBe(true);
+
+    const other = document.createElement('input');
+    document.body.appendChild(other);
+    other.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await nextTick();
+    expect(wrapper.find('.link-card').exists()).toBe(false);
+    other.remove();
+    wrapper.unmount();
+  });
+
+  it('closes the card when the underlines go (preview, setting), and Alt+Enter opens none then', async () => {
+    const { wrapper, provided } = mountWithSuggestions();
+    await clickAt(wrapper, 15);
+    provided.underlines.value = false;
+    await nextTick();
+    expect(wrapper.find('.link-card').exists()).toBe(false);
+
+    const textarea = wrapper.get('textarea');
+    (textarea.element as HTMLTextAreaElement).setSelectionRange(12, 12);
+    await textarea.trigger('keydown', { key: 'Enter', altKey: true });
+    await nextTick();
+    expect(wrapper.find('.link-card').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('shows in the card the document of a new answer for the same words', async () => {
+    const { wrapper, list } = mountWithSuggestions();
+    await clickAt(wrapper, 15);
+    const other = { ...hut, document_id: 38093, title: 'Refuge du Glacier Blanc' };
+    list.value = [{ ...suggestion, target: other }];
+    await nextTick();
+    expect(wrapper.get('.link-card .written').text()).toBe('[[waypoints/38093|refuge des Écrins]]');
+    wrapper.unmount();
   });
 
   it('opens the card with Alt+Enter, its Link button focused, and Esc goes back to the text', async () => {

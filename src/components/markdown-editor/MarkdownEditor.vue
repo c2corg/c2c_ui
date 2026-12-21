@@ -219,7 +219,7 @@
           <mark
             v-if="part.suggestion"
             :data-start="part.suggestion.start"
-            :class="{ 'is-active': card && card.start === part.suggestion.start }"
+            :class="{ 'is-current': card && card.start === part.suggestion.start }"
             >{{ part.text }}</mark><template v-else>{{ part.text }}</template>
         </template>
       </div>
@@ -403,6 +403,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  stopOutsideWatch();
   resizeObserver?.disconnect();
   window.visualViewport?.removeEventListener('resize', placeBar);
   window.visualViewport?.removeEventListener('scroll', placeBar);
@@ -711,9 +712,26 @@ function placeBar() {
   barStyle.value = below > 1 ? { bottom: `${below}px` } : {};
 }
 
+// a pointer or the focus elsewhere than the text or the card (another field, another editor) closes it
+function onOutside(event: Event) {
+  const target = event.target as Node | null;
+  if (target && (textarea.value?.contains(target) || cardElement.value?.contains(target))) {
+    return;
+  }
+  closeCard(false);
+}
+
+function stopOutsideWatch() {
+  document.removeEventListener('pointerdown', onOutside, true);
+  document.removeEventListener('focusin', onOutside, true);
+}
+
 function openCard(suggestion: EditorSuggestion, byKeyboard: boolean) {
   isPhone.value = typeof window.matchMedia === 'function' && window.matchMedia(PHONE_QUERY).matches;
   card.value = suggestion;
+  stopOutsideWatch();
+  document.addEventListener('pointerdown', onOutside, true);
+  document.addEventListener('focusin', onOutside, true);
   nextTick(() => {
     placeCard();
     placeBar();
@@ -726,6 +744,7 @@ function openCard(suggestion: EditorSuggestion, byKeyboard: boolean) {
 function closeCard(backToText: boolean) {
   const closed = card.value;
   card.value = null;
+  stopOutsideWatch();
   if (backToText && closed && textarea.value) {
     textarea.value.focus();
     textarea.value.setSelectionRange(closed.end, closed.end);
@@ -749,7 +768,7 @@ function onTextareaClick() {
 
 // Alt+Enter in underlined words opens their card, its Link button focused; any other key closes it
 function onTextareaKeydown(event: KeyboardEvent) {
-  if (event.key === 'Enter' && event.altKey && hasLinkSuggestions.value) {
+  if (event.key === 'Enter' && event.altKey && showUnderlines.value) {
     const suggestion = suggestionAt(textarea.value!.selectionStart);
     if (suggestion) {
       event.preventDefault();
@@ -778,13 +797,26 @@ function changeFromCard() {
   }
 }
 
-// the words of the card changed or linked meanwhile: no card
+// the card follows the suggestions: the same words (their document may have changed with a new answer), the same
+// words and document moved, or no card
 watch(fieldSuggestions, (now) => {
-  if (card.value && !now.some((s) => s.start === card.value!.start && s.matched === card.value!.matched)) {
-    const moved = now.find(
-      (s) => s.matched === card.value!.matched && s.target.document_id === card.value!.target.document_id
-    );
-    card.value = moved ?? null;
+  const shown = card.value;
+  if (!shown) {
+    return;
+  }
+  card.value =
+    now.find((s) => s.start === shown.start && s.matched === shown.matched) ??
+    now.find((s) => s.matched === shown.matched && s.target.document_id === shown.target.document_id) ??
+    null;
+  if (!card.value) {
+    stopOutsideWatch();
+  }
+});
+
+// no underlines (the preview, the setting turned off in another editor): no card
+watch(showUnderlines, (shown) => {
+  if (!shown && card.value) {
+    closeCard(false);
   }
 });
 
@@ -955,7 +987,7 @@ function handleQuote() {
       text-decoration-thickness: 2px;
       text-underline-offset: 3px;
 
-      &.is-active {
+      &.is-current {
         background: color-mix(in srgb, var(--c2c-link) 18%, transparent);
       }
     }
