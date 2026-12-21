@@ -581,22 +581,39 @@ describe('MarkdownEditor, Missing links', () => {
     vi.unstubAllGlobals();
   });
 
-  it('opens the card when the tap which focused the text gives its caret late', async () => {
+  it('opens the card when the tap which focused the text gives its caret late, focus and click in any order', async () => {
     vi.useFakeTimers();
-    const { wrapper } = mountWithSuggestions();
-    const textarea = wrapper.get('textarea');
-    const area = textarea.element as HTMLTextAreaElement;
-    area.focus();
-    await textarea.trigger('focus');
-    // the click comes with the caret where it was, the phone puts it under the finger right after
-    area.setSelectionRange(0, 0);
-    await textarea.trigger('click');
-    expect(wrapper.find('.link-card').exists()).toBe(false);
-    area.setSelectionRange(15, 15);
-    await vi.advanceTimersByTimeAsync(100);
-    expect(wrapper.find('.link-card').exists()).toBe(true);
-    wrapper.unmount();
+    for (const clickFirst of [false, true]) {
+      const { wrapper } = mountWithSuggestions();
+      const textarea = wrapper.get('textarea');
+      const area = textarea.element as HTMLTextAreaElement;
+      area.setSelectionRange(0, 0);
+      await textarea.trigger('pointerdown');
+      // the click comes with the caret where it was, the phone puts it under the finger after the first look
+      const events = clickFirst ? ['click', 'focus'] : ['focus', 'click'];
+      for (const event of events) {
+        if (event === 'focus') {
+          area.focus();
+        }
+        await textarea.trigger(event);
+      }
+      expect(wrapper.find('.link-card').exists()).toBe(false);
+      await vi.advanceTimersByTimeAsync(150);
+      area.setSelectionRange(15, 15);
+      await vi.advanceTimersByTimeAsync(300);
+      expect(wrapper.find('.link-card').exists()).toBe(true);
+      wrapper.unmount();
+    }
     vi.useRealTimers();
+  });
+
+  it('uses the bar of a phone on a touch screen in landscape too', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('pointer: coarse'), media: query }));
+    const { wrapper } = mountWithSuggestions();
+    await clickAt(wrapper, 15);
+    expect(wrapper.get('.link-card').classes()).toContain('is-bar');
+    wrapper.unmount();
+    vi.unstubAllGlobals();
   });
 
   it('opens the card with Alt+Enter, its Link button focused, and Esc goes back to the text', async () => {

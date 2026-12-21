@@ -208,6 +208,7 @@
         @paste="onPaste"
         @focus="onTextareaFocus"
         @blur="focus = false"
+        @pointerdown="onTextareaPointerdown"
         @click="onTextareaClick"
         @keydown="onTextareaKeydown"
         @scroll="placeOverlay"
@@ -405,6 +406,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   stopOutsideWatch();
+  lateChecks.forEach(clearTimeout);
   resizeObserver?.disconnect();
   window.visualViewport?.removeEventListener('resize', placeBar);
   window.visualViewport?.removeEventListener('scroll', placeBar);
@@ -655,7 +657,8 @@ const overlayStyle = ref<Record<string, string>>({});
 
 // a phone: a bar above the keyboard rather than a card the keyboard would hide
 const isPhone = ref(false);
-const PHONE_QUERY = '(max-width: 599px)';
+// a narrow screen, or a touch one (a phone in landscape, a tablet): an on-screen keyboard
+const PHONE_QUERY = '(max-width: 599px), (pointer: coarse)';
 
 function placeOverlay() {
   const area = textarea.value;
@@ -677,6 +680,13 @@ function onUnderlinesSwitch(event: Event) {
     closeCard(false);
   }
 }
+
+// the tap which focuses the text: a phone may put the caret where it was tapped after the click or the focus (its
+// keyboard opening), in either order: looked at again a little later, as long as no card is open
+let tappedAt = 0;
+let focusedAt = 0;
+const FRESH_MS = 800;
+let lateChecks: ReturnType<typeof setTimeout>[] = [];
 
 // the card of a suggestion: its place under its words
 const card = ref<EditorSuggestion | null>(null);
@@ -748,6 +758,7 @@ function stopOutsideWatch() {
 function openCard(suggestion: EditorSuggestion, byKeyboard: boolean) {
   isPhone.value = typeof window.matchMedia === 'function' && window.matchMedia(PHONE_QUERY).matches;
   card.value = suggestion;
+  lateChecks.forEach(clearTimeout);
   stopOutsideWatch();
   document.addEventListener('pointerdown', onOutside, true);
   document.addEventListener('focusin', onOutside, true);
@@ -767,7 +778,7 @@ function followTheKeyboard() {
   if (!isPhone.value || typeof requestAnimationFrame !== 'function') {
     return;
   }
-  const until = Date.now() + 1000;
+  const until = Date.now() + 1500;
   const step = () => {
     if (!card.value || Date.now() > until) {
       return;
@@ -790,16 +801,27 @@ function closeCard(backToText: boolean) {
 
 // a click or a tap on underlined words opens their card; elsewhere, it closes
 function onTextareaClick() {
-  if (openCardAtCaret()) {
+  if (!openCardAtCaret()) {
+    checkTheCaretLater();
+  }
+}
+
+function checkTheCaretLater() {
+  if (Date.now() - tappedAt > FRESH_MS || Date.now() - focusedAt > FRESH_MS) {
     return;
   }
-  // the tap which focuses the text: a phone may put the caret where it was tapped after the click (its keyboard
-  // opening): looked at again a little later
-  if (Date.now() - focusedAt < FRESH_FOCUS_MS) {
-    for (const delay of [100, 350]) {
-      setTimeout(() => !card.value && document.activeElement === textarea.value && openCardAtCaret(), delay);
-    }
-  }
+  lateChecks.forEach(clearTimeout);
+  lateChecks = [100, 350, 700].map((delay) =>
+    setTimeout(() => {
+      if (!card.value && document.activeElement === textarea.value) {
+        openCardAtCaret();
+      }
+    }, delay)
+  );
+}
+
+function onTextareaPointerdown() {
+  tappedAt = Date.now();
 }
 
 // the card of the words at the caret, if any; else no card
@@ -815,13 +837,10 @@ function openCardAtCaret() {
   return false;
 }
 
-// when the text got the focus: a tap which focuses it may give its caret late (see onTextareaClick)
-let focusedAt = 0;
-const FRESH_FOCUS_MS = 600;
-
 function onTextareaFocus() {
   focus.value = true;
   focusedAt = Date.now();
+  checkTheCaretLater();
 }
 
 // a tap on the bar of a phone, out of its buttons, does not take the focus from the text: the keyboard stays, and the
