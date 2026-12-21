@@ -24,6 +24,8 @@
         @edit-end="Yetix.setEditMode(false)"
       >
         <template #layer-sections><yeti-layer-sections /></template>
+        <template #before-data-avalanche><yeti-overlay-chip overlay="bulletins" /></template>
+        <template #after-data-avalanche><yeti-overlay-chip overlay="winterRoutes" /></template>
       </c2c-map>
       <!-- what the layers on show tell: the risk, the winter routes -->
       <yeti-map-legend />
@@ -40,6 +42,7 @@ import C2cMap, { type MapEdit } from '@/components/map/C2cMap.vue';
 import type { MapLoaded, MapPointerHandler } from '@/components/map/map-extension';
 import YetiMapLegend from '@/components/yeti/YetiMapLegend.vue';
 import YetiLayerSections from '@/components/yeti/maplibre/YetiLayerSections.vue';
+import YetiOverlayChip from '@/components/yeti/maplibre/YetiOverlayChip.vue';
 import { fetchRouteDocument, frameRouteDocument } from '@/components/yeti/maplibre/route-document';
 import { editGeometryToRoute, routeToEditGeometry } from '@/components/yeti/maplibre/route-edit';
 import { yetiOverlays } from '@/components/yeti/maplibre/yeti-overlays';

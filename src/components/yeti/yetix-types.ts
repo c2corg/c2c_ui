@@ -14,7 +14,6 @@ export type SelectorLayer = {
   disabled?: { condition: boolean; title?: string; message?: string };
   action?: () => void;
   contentComponent?: Component;
-  contentTitleComponent?: Component;
 };
 
 // the legend of the yeti risk, from the yeti API: texts by language

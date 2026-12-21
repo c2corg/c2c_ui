@@ -75,8 +75,3 @@ export function overlayScope() {
 }
 
 export const visibility = (visible: boolean) => (visible ? 'visible' : 'none');
-
-// The overlays of Yeti that are its own, with a button at the first places of the selector of the store (the bulletins, the
-// winter routes, the protected areas): the panel of Yeti lists them. The overlays of icons come after them, with the
-// buttons of the panel of every map
-export const OWN_OVERLAYS_COUNT = 3;

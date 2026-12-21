@@ -2328,6 +2328,26 @@ describe('C2cMap', () => {
       ).toContain('selected');
       wrapper.unmount();
     });
+
+    it('puts what its owner gives on either side of Data-Avalanche', async () => {
+      const chip = (title: string) => () => h('div', { class: 'overlay-chip' }, [h('span', title)]);
+      const Owner = defineComponent({
+        setup: () => () =>
+          h(
+            C2cMap,
+            { documents: [] },
+            { 'before-data-avalanche': chip('Before'), 'after-data-avalanche': chip('After') }
+          ),
+      });
+      const { wrapper } = await mount({}, Owner);
+      await flushPromises();
+      const titles = wrapper
+        .findAll('.overlay-group > .overlay-chip')
+        .map((element) => element.find('span:not([class*=icon]):not([class*=glyph])').text());
+      const at = titles.indexOf('Data-Avalanche');
+      expect(titles.slice(at - 1, at + 3)).toEqual(['Before', 'Data-Avalanche', 'After', 'Nivose beacons']);
+      wrapper.unmount();
+    });
   });
 
   describe('the "Waypoints" button of /map', () => {
