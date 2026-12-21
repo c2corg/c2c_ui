@@ -456,8 +456,7 @@
       </div>
     </div>
 
-    <!-- above the corner of the scale (and of the legend of the slopes), which is at the bottom right: the credits, and
-         over them the link to edit the map -->
+    <!-- above the corner of the scale (and of the legend of the slopes), which is at the bottom right: the credits -->
     <div ref="controlsAbove" class="c2c-map-controls-above">
       <!-- the credits of the visible layers, collapsed at first -->
       <div class="ol-attribution ol-unselectable ol-control" :class="{ 'ol-collapsed': attributionCollapsed }">
@@ -472,13 +471,14 @@
         <ul>
           <!-- eslint-disable-next-line vue/no-v-html: our own constants (map-layers.ts, map-3d-terrain.ts) -->
           <li v-for="attribution of attributions" :key="attribution" v-html="attribution" />
+          <!-- on the map of OpenStreetMap, not in 3D: where the map can be improved, in words, not an icon that looks
+               like the buttons of the geometry editor -->
+          <li v-if="shownBase === 'OpenTopoMap' && !is3d && online" class="c2c-map-edit-link">
+            <a :href="editMapLink ?? undefined" target="_blank" rel="noopener">{{
+              $gettext('Edit and improve map on Openstreetmap.org')
+            }}</a>
+          </li>
         </ul>
-      </div>
-
-      <div v-show="shownBase === 'OpenTopoMap' && !is3d && online" class="ol-control ol-control-edit-map">
-        <a :href="editMapLink ?? undefined" :title="$gettext('Edit and improve map on Openstreetmap.org')"
-          ><fa-icon icon="map"
-        /></a>
       </div>
     </div>
 
@@ -5522,40 +5522,21 @@ html[data-theme='dark'] .ol-control-use-map-as-filter.ol-control-use-map-as-filt
   pointer-events: none;
 }
 
-/* the credits, and over them the link to edit the map, right over the corner of the scale */
+/* the credits, right over the corner of the scale and of the legend */
 .c2c-map-controls-above {
   position: absolute;
   right: 0.5em;
   bottom: calc(1em + 1px + var(--map-corner-height, 0px) + var(--map-inset-bottom));
   max-width: calc(100% - 1em);
   display: flex;
-  flex-direction: column-reverse;
-  align-items: flex-end;
-  gap: 0.5em;
-  /* the map between them stays the map */
+  justify-content: flex-end;
+  /* the map beside it stays the map */
   pointer-events: none;
 
   > .ol-control {
     position: relative;
     inset: auto;
     pointer-events: auto;
-  }
-}
-
-/* discreet: smaller and paler than the other buttons, not to be taken for the draw button of the geometry editor */
-.ol-control-edit-map {
-  font-size: 0.8em;
-  opacity: 0.6;
-
-  /* the map in the middle of its button */
-  a {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  svg {
-    height: 0.7em;
   }
 }
 

@@ -35,8 +35,7 @@
   &.ol-touch {
     --map-button-scale: 1.14;
 
-    /* the credits and the link to edit the map: as big as the buttons of the geometry editor (MapEditToolbar.vue), a
-       good size for a finger; the link keeps its ratio to the others (C2cMap.vue) */
+    /* the credits: as big as the buttons of the geometry editor (MapEditToolbar.vue), a good size for a finger */
     .c2c-map-controls-above {
       --map-button-scale: 1.5;
     }

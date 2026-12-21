@@ -49,6 +49,41 @@ A JSON array in `/tmp/c2c-shots/shots.json`. Cover, for each component touched:
 The cookie banner and the onboarding tour are dismissed for every shot by the page's storage, before it loads: no
 `click` needed for them. A `click` is only for what the change needs (an open menu, a tab).
 
+### Maps
+
+A clean shot of a map, on a desktop or a phone, with no script: `map` (waits for the canvas, parks the pointer so the
+side menu stays shut, shoots the map alone or one corner of it) and `phone` (touch, mobile viewport, scale factor 2).
+Put the state of the map in the path: `slopes=expert` (zoom 11 or more), `layer=`, `overlays=`, `bbox=` (EPSG:3857
+metres, `bbox=645000,5702000,649000,5705000` is a 4 km view near Grenoble, used below). The map tiles come from the
+network: in a sandbox without it only the slopes (computed in the browser from the terrain tiles) and the markers show.
+
+```json
+[
+  {
+    "name": "corner-desktop",
+    "path": "/map?slopes=expert&bbox=645000,5702000,649000,5705000",
+    "width": 1280,
+    "height": 720,
+    "map": { "corner": "bottom-right", "size": [640, 300] }
+  },
+  {
+    "name": "corner-desktop-credits",
+    "path": "/map?slopes=expert&bbox=645000,5702000,649000,5705000",
+    "width": 1280,
+    "height": 720,
+    "map": { "corner": "bottom-right", "size": [640, 300], "click": [".ol-attribution button"] }
+  },
+  {
+    "name": "corner-phone",
+    "path": "/map?slopes=expert&bbox=645000,5702000,649000,5705000",
+    "width": 390,
+    "height": 780,
+    "phone": true,
+    "map": { "corner": "bottom-right" }
+  }
+]
+```
+
 A hand-written Playwright script has none of that: dismiss the cookie banner (`Tout refuser`) before shooting, and
 clip below it. Park the pointer away from the left (`page.mouse.move(1000, 600)`): Playwright's mouse starts at 0,0,
 which opens the side menu over the first column of cards, and a shot of a card's hover moves it onto the card. Shoot
