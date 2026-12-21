@@ -40,9 +40,7 @@ export interface IconOverlayConfig {
   // the features shown, from the state of the store (undefined: all)
   filter?: () => FilterSpecification | undefined;
   // its button, without what the store gives it
-  selector: (
-    translate: Translate
-  ) => Pick<SelectorLayer, 'title' | 'image' | 'small' | 'contentComponent' | 'contentTitleComponent'>;
+  selector: (translate: Translate) => Pick<SelectorLayer, 'title' | 'image' | 'small' | 'contentComponent'>;
   // its card
   card: (properties: Record<string, unknown>) => { component: Component; props: Record<string, unknown> };
 }

@@ -87,18 +87,4 @@ describe('YetiLayerSections', () => {
     await nextTick();
     expect(wrapper.findAll('.yeti-layer-blend')).toHaveLength(0);
   });
-  it("lists the overlays that are Yeti's own, not the overlays of icons of the panel of every map", () => {
-    const Yetix = useYetixStore();
-    Yetix.addLayerToOverlaysLayersSelector({ title: 'Avalanche bulletins', checked: false, image: 'avalanche.jpg' }, 0);
-    Yetix.addLayerToOverlaysLayersSelector(
-      { title: 'Winter hiking routes', checked: false, image: 'winter-route.png' },
-      1
-    );
-    Yetix.addLayerToOverlaysLayersSelector({ title: 'Nivose beacons', checked: false, image: 'nivose.png' }, 3);
-    const wrapper = mountSections();
-    expect(wrapper.findAll('.layer-button').map((button) => button.text())).toEqual([
-      'Avalanche bulletins',
-      'Winter hiking routes',
-    ]);
-  });
 });

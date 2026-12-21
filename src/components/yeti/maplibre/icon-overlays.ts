@@ -10,7 +10,6 @@ import LinkPopup from './popups/LinkPopup.vue';
 import NivosePopup from './popups/NivosePopup.vue';
 
 import DataAvalancheLayerContent from '@/components/yeti/layers/DataAvalancheLayerContent.vue';
-import DataAvalancheLayerContentTitle from '@/components/yeti/layers/DataAvalancheLayerContentTitle.vue';
 import { useYetixStore } from '@/components/yeti/yetix';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -64,7 +63,6 @@ const configs = (): IconOverlayConfig[] => {
         image: 'data-avalanche.png',
         small: true,
         contentComponent: DataAvalancheLayerContent,
-        contentTitleComponent: DataAvalancheLayerContentTitle,
       }),
       card: (properties) => ({
         component: DataAvalanchePopup,

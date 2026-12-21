@@ -10,7 +10,6 @@ import { overlayScope, type OverlayHost, type Translate, visibility, type YetiOv
 
 import type { MapAnchors } from '@/components/map/map-extension';
 import WinterRouteLayerContent from '@/components/yeti/layers/WinterRouteLayerContent.vue';
-import WinterRouteLayerContentTitle from '@/components/yeti/layers/WinterRouteLayerContentTitle.vue';
 import { useYetixStore } from '@/components/yeti/yetix';
 import type { WinterRoute } from '@/components/yeti/yetix-types';
 import { geometryToLonLat, fromLonLat } from '@/js/geo/projection';
@@ -158,7 +157,6 @@ export function winterRoutesOverlay($gettext: Translate): YetiOverlay {
           action: () => Yetix.setShowWinterRoute(!Yetix.showWinterRoute),
           image: 'winter-route.png',
           contentComponent: WinterRouteLayerContent,
-          contentTitleComponent: WinterRouteLayerContentTitle,
         }));
         watch(selector, (value) => Yetix.addLayerToOverlaysLayersSelector({ ...value }, 1), {
           immediate: true,

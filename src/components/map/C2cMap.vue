@@ -333,15 +333,14 @@
                   @click="protectionAreasVisible = !protectionAreasVisible"
                 />
                 <!-- $gettext('Data-Avalanche') $gettext('Nivose beacons') $gettext('ROMMA stations') $gettext('FlowCapt sensors') $gettext('FF Vol Libre') -->
-                <overlay-chip
-                  v-for="overlay of pointOverlays.buttons"
-                  :key="overlay.name"
-                  :layer="overlay.layer"
-                  :selected="overlay.isShown()"
-                  @click="overlay.toggle()"
-                >
-                  <template v-if="overlay.settings" #settings><component :is="overlay.settings" /></template>
-                </overlay-chip>
+                <template v-for="overlay of pointOverlays.buttons" :key="overlay.name">
+                  <!-- what the owner of the map puts on either side of Data-Avalanche: .overlay-chip elements -->
+                  <slot v-if="overlay.name === 'dataAvalanche'" name="before-data-avalanche" />
+                  <overlay-chip :layer="overlay.layer" :selected="overlay.isShown()" @click="overlay.toggle()">
+                    <template v-if="overlay.settings" #settings><component :is="overlay.settings" /></template>
+                  </overlay-chip>
+                  <slot v-if="overlay.name === 'dataAvalanche'" name="after-data-avalanche" />
+                </template>
               </div>
             </template>
             <template v-else-if="section === 'terrain' && is3d">

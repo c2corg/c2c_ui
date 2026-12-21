@@ -1,6 +1,7 @@
 <template>
-  <!-- the sections of Yeti in the layer panel of the shared map (the layer-sections slot of C2cMap): what it computes,
-       then what it shows over the map. Each button is a SelectorLayer of the store, as the OpenLayers panel had them -->
+  <!-- the section of Yeti in the layer panel of the shared map (the layer-sections slot of C2cMap): what it computes. What
+       it shows over the map is among the overlays of the panel (YetiOverlayChip.vue). Each button is a SelectorLayer of
+       the store, as the OpenLayers panel had them -->
   <header>YETI</header>
   <div class="layer-group">
     <layer-button
@@ -20,29 +21,6 @@
     <input v-model="layer.blendModes" type="checkbox" />
     {{ $gettext('Blend pixels') }}
   </label>
-  <!-- what is shown over the map and is Yeti's: the bulletins, the winter routes. The overlays of icons are in the panel
-       of every map (C2cMap), with their settings -->
-  <template v-if="overlays.length">
-    <header>{{ $gettext('Snow, avalanche and weather') }}</header>
-    <div class="layer-group">
-      <layer-button
-        v-for="layer of overlays"
-        :key="layer.title"
-        :layer="buttonLayer(layer)"
-        :selected="layer.checked"
-        captioned
-        @click="click(layer)"
-      />
-    </div>
-    <div class="yeti-layer-contents">
-      <dropdown-content v-for="layer of overlaysWithContent" :key="layer.title" class="mb-2">
-        <component :is="layer.contentTitleComponent" :layer="layer" />
-        <template #content>
-          <component :is="layer.contentComponent" />
-        </template>
-      </dropdown-content>
-    </div>
-  </template>
   <toast ref="disabledToast">
     <template #title>{{ disabledText.title }}</template>
     {{ disabledText.message }}
@@ -53,9 +31,7 @@
 import { computed, ref, useTemplateRef } from 'vue';
 
 import LayerButton, { type LayerButtonLayer } from '@/components/map/LayerButton.vue';
-import DropdownContent from '@/components/yeti/DropdownContent.vue';
 import Toast from '@/components/yeti/Toast.vue';
-import { OWN_OVERLAYS_COUNT } from '@/components/yeti/maplibre/overlay';
 import { useYetixStore } from '@/components/yeti/yetix';
 import type { SelectorLayer } from '@/components/yeti/yetix-types';
 
@@ -66,8 +42,6 @@ const real = (layers: SelectorLayer[]) => layers.filter((layer) => layer.title);
 const yetiLayers = computed(() => real(Yetix.yetiLayersSelector as SelectorLayer[]));
 // the blend is a choice of a layer on show
 const blendable = computed(() => yetiLayers.value.filter((layer) => layer.checked && layer.blendModes !== undefined));
-const overlays = computed(() => real((Yetix.overlaysLayersSelector as SelectorLayer[]).slice(0, OWN_OVERLAYS_COUNT)));
-const overlaysWithContent = computed(() => overlays.value.filter((layer) => layer.checked && layer.contentComponent));
 
 // the thumbnails of Yeti are in their own folder
 const buttonLayer = (layer: SelectorLayer): LayerButtonLayer => ({
