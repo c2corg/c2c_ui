@@ -122,6 +122,9 @@ export function useLinkSuggestions(options: {
   let calls = 0;
   let lastCall = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  // one call at a time: the text changed meanwhile, asked again once it is answered
+  let inFlight = false;
+  let again = false;
   let waitingForThePage = false;
   let disposed = false;
 
@@ -134,7 +137,8 @@ export function useLinkSuggestions(options: {
       document_id: document.document_id,
       document_type: letter.value!,
       article_type: letter.value === 'c' ? (document.article_type ?? null) : undefined,
-      lang: options.lang.value,
+      // the language of the texts sent (a new document: the one chosen in the form)
+      lang: (document.locales?.[0]?.lang as string | undefined) || options.lang.value,
       fields: sent,
       associations,
       point: pointOf(document),
@@ -150,7 +154,10 @@ export function useLinkSuggestions(options: {
   }
 
   function call() {
-    timer = undefined;
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      timer = undefined;
+    }
     if (disposed || !options.document.value) {
       return;
     }
@@ -166,32 +173,60 @@ export function useLinkSuggestions(options: {
       }
       return;
     }
+    if (inFlight) {
+      again = true;
+      return;
+    }
     const sent = { ...texts.value };
     const id = ++calls;
     lastCall = Date.now();
     status.value = 'loading';
-    const failed = () => {
+    inFlight = true;
+    const settled = () => {
+      inFlight = false;
+      if (again && !disposed) {
+        again = false;
+        schedule(0);
+      }
+    };
+    const error = () => {
       if (id === calls && !disposed) {
         status.value = 'error';
       }
     };
+    const answered = (response: Awaited<ReturnType<typeof c2c.matchLinkSuggestions>>) => {
+      if (id !== calls || disposed) {
+        return;
+      }
+      if (!response.data.analysed) {
+        status.value = 'skipped';
+        suggestions.value = [];
+        return;
+      }
+      // typed meanwhile: the positions follow
+      base = { ...texts.value };
+      suggestions.value = remapAll(fromMatched(response.data.suggestions, sent), sent, base);
+      status.value = 'ready';
+    };
     try {
-      c2c.matchLinkSuggestions(body(sent)).then((response) => {
-        if (id !== calls || disposed) {
-          return;
+      c2c.matchLinkSuggestions(body(sent)).then(
+        (response) => {
+          try {
+            answered(response);
+          } catch {
+            // an answer not as expected: as an error, with Retry
+            error();
+          }
+          settled();
+        },
+        () => {
+          error();
+          settled();
         }
-        if (!response.data.analysed) {
-          status.value = 'skipped';
-          suggestions.value = [];
-          return;
-        }
-        // typed meanwhile: the positions follow
-        base = { ...texts.value };
-        suggestions.value = remapAll(fromMatched(response.data.suggestions, sent), sent, base);
-        status.value = 'ready';
-      }, failed);
+      );
     } catch {
-      failed();
+      error();
+      settled();
     }
   }
 
@@ -236,6 +271,13 @@ export function useLinkSuggestions(options: {
     if (now) {
       schedule(0);
     } else {
+      // the call on its way is not answered
+      calls++;
+      again = false;
+      if (timer !== undefined) {
+        clearTimeout(timer);
+        timer = undefined;
+      }
       suggestions.value = [];
     }
   });

@@ -210,7 +210,8 @@ export function pickWord(tokens: Token[], selection: [number, number], token: To
   }
   const from = Math.min(start, token.start);
   const to = Math.max(end, token.end);
-  if (tokens.some((t) => t.inLink && t.start < to && t.end > from)) {
+  // not over a link, nor over the marks of an emphasis or of code, which the label would take half of
+  if (tokens.some((t) => t.start < to && t.end > from && (t.inLink || (!t.word && /[*_`]/.test(t.text))))) {
     return null;
   }
   return [from, to];

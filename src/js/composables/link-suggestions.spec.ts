@@ -191,6 +191,64 @@ describe('useLinkSuggestions', () => {
     visibility.mockRestore();
   });
 
+  it('sends one call at a time: the text typed meanwhile is asked once it is answered', async () => {
+    let resolveFirst: (value: unknown) => void = () => undefined;
+    api.matchLinkSuggestions.mockImplementationOnce(() => new Promise((resolve) => (resolveFirst = resolve)));
+    const { type } = setup();
+    await vi.advanceTimersByTimeAsync(0);
+    await type('Ah. ' + TEXT);
+    await vi.advanceTimersByTimeAsync(MIN_INTERVAL_MS + PAUSE_MS);
+    expect(api.matchLinkSuggestions).toHaveBeenCalledTimes(1);
+
+    resolveFirst(await answer());
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(api.matchLinkSuggestions).toHaveBeenCalledTimes(2);
+    expect(api.matchLinkSuggestions.mock.calls[1]![0].fields.description).toBe('Ah. ' + TEXT);
+  });
+
+  it('sends nothing more when the page is shown again before a call scheduled', async () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    const { type } = setup();
+    await vi.advanceTimersByTimeAsync(0);
+    await type('Ah. ' + TEXT);
+    visibility.mockReturnValue('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(MIN_INTERVAL_MS + PAUSE_MS);
+    expect(api.matchLinkSuggestions).toHaveBeenCalledTimes(1);
+    visibility.mockRestore();
+  });
+
+  it('ignores the answer of a call made before the article became personal', async () => {
+    let resolveFirst: (value: unknown) => void = () => undefined;
+    api.matchLinkSuggestions.mockImplementationOnce(() => new Promise((resolve) => (resolveFirst = resolve)));
+    const { doc, suggestions } = setup(route({ type: 'c', article_type: 'collab' }), 'article');
+    await vi.advanceTimersByTimeAsync(0);
+    doc.value = { ...doc.value!, article_type: 'personal' };
+    await nextTick();
+    resolveFirst(await answer());
+    await flushPromises();
+    expect(suggestions.status.value).toBe('skipped');
+    expect(suggestions.forField('description')).toEqual([]);
+  });
+
+  it('tells an answer not as expected as an error', async () => {
+    api.matchLinkSuggestions.mockImplementationOnce(() => Promise.resolve({ data: { analysed: true } }));
+    const { suggestions } = setup();
+    await vi.advanceTimersByTimeAsync(0);
+    await flushPromises();
+    expect(suggestions.status.value).toBe('error');
+  });
+
+  it('sends the language of the texts', async () => {
+    const document = route();
+    (document.locales![0] as { lang: string }).lang = 'it';
+    setup(document);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(api.matchLinkSuggestions.mock.calls[0]![0].lang).toBe('it');
+  });
+
   it('drops a suggestion linked, and asks nothing once its scope is gone', async () => {
     const { suggestions, scope, type } = setup();
     await vi.advanceTimersByTimeAsync(0);

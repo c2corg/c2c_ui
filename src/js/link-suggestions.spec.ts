@@ -138,4 +138,15 @@ describe('lineTokens and pickWord', () => {
     expect(pickWord(tokens, [buet, buet + 4], word('Buet'))).toBeNull();
     expect(pickWord(tokens, [buet, buet + 4], word('Vallorcine'))).toBeNull();
   });
+
+  it('does not extend the words over the marks of an emphasis or of code', () => {
+    const marked = '*Refuge* du Buet, `Col` du Buet';
+    const marks = lineTokens(marked, 1, 7);
+    const at = (w: string, from = 0) => marks.find((t) => t.text === w && t.start >= from)!;
+    expect(pickWord(marks, [1, 7], at('Buet'))).toBeNull();
+    expect(pickWord(marks, [marked.indexOf('Col'), marked.indexOf('Col') + 3], at('Buet', 20))).toBeNull();
+    // without marks between: extended
+    const du = marked.indexOf('du');
+    expect(marked.slice(...pickWord(marks, [du, du + 2], at('Buet'))!)).toBe('du Buet');
+  });
 });
