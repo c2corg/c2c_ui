@@ -222,7 +222,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, markRaw, onMounted, ref, useTemplateRef, watch, type PropType } from 'vue';
+import { computed, inject, markRaw, nextTick, onMounted, ref, useTemplateRef, watch, type PropType } from 'vue';
 
 import EditorButton from './EditorButton.vue';
 import LinkHelper from './LinkHelper.vue';
@@ -235,7 +235,7 @@ import { useGlobalProperties } from '@/js/composables/global-properties';
 import { LINK_SUGGESTIONS } from '@/js/composables/link-suggestions';
 import cooker from '@/js/cooker';
 import type { Image } from '@/js/image-urls';
-import { excerptParts, wikiLinkFor, type EditorSuggestion } from '@/js/link-suggestions';
+import { excerptParts, remap, wikiLinkFor, type EditorSuggestion } from '@/js/link-suggestions';
 import { parseSiteDocumentAddress, wikilink, type SiteDocumentAddress } from '@/js/site-links';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
@@ -504,11 +504,19 @@ function replaceText(start: number, end: number, written: string) {
 const stillThere = (suggestion: EditorSuggestion) =>
   textarea.value?.value.slice(suggestion.start, suggestion.end) === suggestion.matched;
 
+// emptied first, so that the same message twice is read again
+function announce(message: string) {
+  announcement.value = '';
+  nextTick(() => (announcement.value = message));
+}
+
 function announceLinked(title: string) {
-  announcement.value = $gettext('Linked to %{title}. %{count} left.', {
-    title,
-    count: String(fieldSuggestions.value.length),
-  });
+  announce(
+    $gettext('Linked to %{title}. %{count} left.', {
+      title,
+      count: String(fieldSuggestions.value.length),
+    })
+  );
 }
 
 function linkSuggestion(suggestion: EditorSuggestion) {
@@ -527,8 +535,9 @@ function showSuggestion(suggestion: EditorSuggestion) {
   area.setSelectionRange(suggestion.start, suggestion.end);
 }
 
-// the suggestion being changed in the link dialog
+// the suggestion being changed in the link dialog, and the text it was opened on
 let changing: EditorSuggestion | null = null;
+let changingText = '';
 
 function changeSuggestion(suggestion: EditorSuggestion) {
   if (!stillThere(suggestion)) {
@@ -536,16 +545,26 @@ function changeSuggestion(suggestion: EditorSuggestion) {
     return;
   }
   changing = suggestion;
-  linkWindow.value!.showChange(textarea.value!.value, suggestion);
+  changingText = textarea.value!.value;
+  linkWindow.value!.showChange(changingText, suggestion);
 }
 
 function replaceSuggestion(start: number, end: number, written: string) {
-  if (changing) {
-    linkSuggestions!.drop(changing);
-    changing = null;
+  const suggestion = changing;
+  changing = null;
+  if (!suggestion) {
+    return;
   }
-  replaceText(start, end, written);
-  announcement.value = $gettext('Link written.');
+  linkSuggestions!.drop(suggestion);
+  // the text changed while the dialog was open (a pasted address became a link): the words chosen follow it, and
+  // nothing is written if they were edited
+  const now = textarea.value!.value;
+  const moved = remap([{ ...suggestion, start, end, mentions: [] }], changingText, now)[0];
+  if (!moved || now.slice(moved.start, moved.end) !== changingText.slice(start, end)) {
+    return;
+  }
+  replaceText(moved.start, moved.end, written);
+  announce($gettext('Link written.'));
 }
 
 function togglePanel(name: 'image' | 'emoji' | 'links') {

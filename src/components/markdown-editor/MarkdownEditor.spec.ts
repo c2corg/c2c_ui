@@ -380,6 +380,25 @@ describe('MarkdownEditor, Missing links', () => {
     wrapper.unmount();
   });
 
+  it('writes the change where the words went if the text changed while the dialog was open, else nothing', async () => {
+    for (const [now, expected] of [
+      ['Ah. ' + TEXT, 'Ah. Depu[[waypoints/104115|le refuge des Écrins]], rejoindre le glacier.'],
+      [TEXT.replace('refuge', 'gîte'), undefined],
+    ] as const) {
+      const { wrapper } = mountWithSuggestions();
+      await button(wrapper).trigger('click');
+      await wrapper.find('.suggestion').findAll('button')[1]!.trigger('click');
+      // a pasted address became a link meanwhile
+      (wrapper.get('textarea').element as HTMLTextAreaElement).value = now;
+      wrapper.getComponent(LinkHelperStub).vm.$emit('replace', 4, 27, '[[waypoints/104115|le refuge des Écrins]]');
+      await flushPromises();
+      const textarea = wrapper.get('textarea').element as HTMLTextAreaElement;
+      expect(textarea.value).toBe(expected ?? now);
+      expect(wrapper.find('[aria-live]').text()).toBe(expected ? 'Link written.' : '');
+      wrapper.unmount();
+    }
+  });
+
   it('writes nothing for words no more in the text', async () => {
     const moved = { ...suggestion, start: 0, end: 17 };
     const { wrapper, provided } = mountWithSuggestions({ list: [moved] });
