@@ -535,6 +535,39 @@ describe('MarkdownEditor, Missing links', () => {
     wrapper.unmount();
   });
 
+  it('on a phone, puts the bar right above the keyboard, from the top of the visual viewport', async () => {
+    const viewport = Object.assign(new EventTarget(), { height: 400, offsetTop: 30, width: 390 });
+    vi.stubGlobal('visualViewport', viewport);
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('max-width'), media: query }));
+    vi.stubGlobal('innerHeight', 800);
+    const { wrapper } = mountWithSuggestions();
+    await clickAt(wrapper, 15);
+    await nextTick();
+    const bar = wrapper.get('.link-card');
+    expect(bar.classes()).toContain('is-bar');
+    expect(bar.attributes('style')).toContain('top: 430px');
+    expect(bar.attributes('style')).toContain('translateY(-100%)');
+
+    // a browser which shrinks the page above the keyboard: the text focused tells it
+    const textarea = wrapper.get('textarea').element as HTMLTextAreaElement;
+    textarea.focus();
+    vi.stubGlobal('innerHeight', 500);
+    Object.assign(viewport, { height: 500, offsetTop: 0 });
+    viewport.dispatchEvent(new Event('resize'));
+    await nextTick();
+    expect(bar.attributes('style')).toContain('top: 500px');
+
+    // the keyboard closed: above the bottom bar of the app (the CSS)
+    textarea.blur();
+    vi.stubGlobal('innerHeight', 800);
+    Object.assign(viewport, { height: 800, offsetTop: 0 });
+    viewport.dispatchEvent(new Event('resize'));
+    await nextTick();
+    expect(bar.attributes('style') ?? '').not.toContain('top:');
+    wrapper.unmount();
+    vi.unstubAllGlobals();
+  });
+
   it('opens the card with Alt+Enter, its Link button focused, and Esc goes back to the text', async () => {
     const { wrapper } = mountWithSuggestions();
     const textarea = wrapper.get('textarea');

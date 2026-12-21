@@ -717,9 +717,17 @@ function placeBar() {
   if (!card.value || !isPhone.value || !viewport) {
     return;
   }
-  // the height of the keyboard; without one, above the bottom bar of the app (the CSS)
-  const below = window.innerHeight - viewport.height - viewport.offsetTop;
-  barStyle.value = below > 1 ? { bottom: `${below}px` } : {};
+  // with a keyboard, its top is the bottom of the visual viewport: the bar ends there, over the bottom bar of the app
+  // (placed from the top of the layout viewport, as the visual one is measured: window.innerHeight, with the
+  // address bar of a phone browser, is not the height a fixed `bottom` is measured from). A browser either lays the
+  // page over the keyboard (the visual viewport shorter) or shrinks the page above it (the app's bottom bar then
+  // above the keyboard): the text focused tells the keyboard in both cases. Without one, above the bottom bar of the
+  // app (the CSS)
+  const keyboard =
+    document.activeElement === textarea.value || window.innerHeight - viewport.height - viewport.offsetTop > 1;
+  barStyle.value = keyboard
+    ? { top: `${viewport.offsetTop + viewport.height}px`, bottom: 'auto', transform: 'translateY(-100%)' }
+    : {};
 }
 
 // a pointer or the focus elsewhere than the text or the card (another field, another editor) closes it
