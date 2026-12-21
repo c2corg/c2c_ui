@@ -528,6 +528,19 @@ describe('InputDocument', () => {
       expect(keydown(true)).toBe(true);
       input.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter' }));
       expect(keydown(true)).toBe(false);
+
+      // released elsewhere: a new press there ends the suppression
+      const options2 = async () => {
+        await wrapper.find('input').trigger('focus');
+        await flushPromises();
+        await wrapper.find('input').trigger('keydown', { key: 'ArrowDown' });
+        await wrapper.findAll('.dropdown-item-result')[0]!.trigger('keydown', { key: 'Enter' });
+        await flushPromises();
+      };
+      await options2();
+      expect(keydown(true)).toBe(true);
+      expect(keydown(false)).toBe(false);
+      expect(keydown(true)).toBe(false);
       wrapper.unmount();
     });
 
