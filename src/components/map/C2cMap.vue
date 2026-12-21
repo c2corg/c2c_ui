@@ -225,7 +225,7 @@
           `ol-control-layer-switcher--${embeddedPanel ? 'embedded' : layerPanelForm}`,
           { 'ol-control-layer-switcher--low': mapSize.height < 450 },
         ]"
-        :style="{ '--map-right': `${mapRight}px` }"
+        :style="{ '--map-right': `${mapRight}px`, '--layer-scrollbar-width': `${layerScrollbarWidth}px` }"
         :role="layerPanelInMap || embeddedPanel ? undefined : 'dialog'"
         :aria-label="$gettext('Layers', 'Map controls')"
         tabindex="-1"
@@ -257,7 +257,7 @@
                   {{ $gettext('Grey map') }}
                 </label>
               </header>
-              <div class="layer-group">
+              <div class="layer-group layer-group--row">
                 <layer-button
                   v-for="layer of is3d ? baseLayers3d : online ? baseLayers : offlineBaseLayers"
                   :key="layer.title"
@@ -273,7 +273,7 @@
             <!-- no tiles without a network for the other layers, nor for the overlays: not offered -->
             <template v-else-if="section === 'slopes' && shownSlopeButtons.length">
               <header v-translate>Slopes</header>
-              <div class="layer-group">
+              <div class="layer-group layer-group--row">
                 <layer-button
                   v-for="layer of shownSlopeButtons"
                   :key="layer.title"
@@ -739,7 +739,7 @@ import { createPopup, type OverlayPopup } from './overlay-popup';
 import type { Waypoint as CameraWaypoint } from './panorama-peaks';
 import { scrollPassthrough } from './scroll-passthrough';
 import { sheetPlacement } from './sheet-placement';
-import { followSheet } from './sheet-scroll';
+import { followSheet, revealMap } from './sheet-scroll';
 import { TrackEditor, type TrackEditorState } from './track-editor';
 import { trackTimeElement, trackTimePoints } from './track-times';
 import {
@@ -1209,6 +1209,9 @@ const embeddedPanel = computed(() => !!props.layerPanelTarget && !isFullscreen.v
 const layerPanelSections = computed(() => layerPanelOrder(props.layerSections));
 // where the dialog goes, on the right of the map
 const mapRight = ref(0);
+// the width a scrollbar takes from the panel (0 for those drawn over the content, as on a phone), to make room for it
+const layerScrollbarWidth = ref(0);
+let stopRevealMap: (() => void) | undefined;
 const layerSwitcherEl = useTemplateRef<HTMLElement>('layerSwitcher');
 const layerSwitcherButtonEl = useTemplateRef<HTMLElement>('layerSwitcherButton');
 
@@ -1227,11 +1230,12 @@ watch(
   showLayerSwitcher,
   (open) => {
     document.removeEventListener('pointerdown', onPointerDownOutsideLayerSwitcher, true);
+    stopRevealMap?.();
+    stopRevealMap = undefined;
     if (open) {
       document.addEventListener('pointerdown', onPointerDownOutsideLayerSwitcher, true);
       mapRight.value = rootElementEl.value!.getBoundingClientRect().right;
-      // in the dialog and the full-screen panel, which cover the layers button
-      if (!layerPanelInMap.value) void nextTick(() => layerSwitcherEl.value?.focus({ preventScroll: true }));
+      void nextTick(showLayerPanel);
     } else if (layerSwitcherEl.value?.contains(document.activeElement)) {
       // before the panel is hidden: the focus back on the layers button
       layerSwitcherButtonEl.value?.focus({ preventScroll: true });
@@ -1239,6 +1243,21 @@ watch(
   },
   { flush: 'pre' }
 );
+
+// once the panel opened is shown
+function showLayerPanel() {
+  const panel = layerSwitcherEl.value;
+  if (!panel) return;
+  const list = panel.querySelector<HTMLElement>('.ol-control-layer-switcher-layers')!;
+  layerScrollbarWidth.value = list.offsetWidth - list.clientWidth;
+  if (layerPanelInMap.value) return;
+  // the dialog and the full-screen panel cover the layers button
+  panel.focus({ preventScroll: true });
+  // on a phone, a panel at the bottom of the window: the page scrolls to show the map above it
+  if (layerPanelForm.value === 'fullscreen' && window.innerWidth < PHONE_BREAKPOINT) {
+    stopRevealMap = revealMap(panel, rootElementEl.value!);
+  }
+}
 
 const isFullscreen = ref(false);
 const bearing = ref(0);
@@ -4865,6 +4884,7 @@ onBeforeUnmount(() => {
   clearTimeout(resizeTimer);
   clearTimeout(tapTimeout);
   stopFollowSheet?.();
+  stopRevealMap?.();
   clearTimeout(sheetTimeout);
   document.removeEventListener('click', onSheetOutsideClick);
   window.removeEventListener('resize', placeSheet);
@@ -4906,6 +4926,8 @@ defineExpose({
 </script>
 
 <style scoped>
+@import '@/assets/css/media.css';
+
 .c2c-map {
   position: relative;
   width: 100%;
@@ -5115,10 +5137,11 @@ defineExpose({
 }
 
 /* the layer panel (layerPanelForm): sections of tiles wrapped in rows, as wide as --layer-columns tiles at most, as
-   high as its tiles, scrolled when there is less room; teleported over the page, where the styles of the map don't apply */
+   high as its tiles, scrolled when there is less room (the width of a scrollbar added, so that it takes no column);
+   teleported over the page, where the styles of the map don't apply */
 .ol-control-layer-switcher {
   --layer-columns: 4;
-  --layer-panel-width: calc(var(--layer-columns) * 86px + 12px);
+  --layer-panel-width: calc(var(--layer-columns) * 86px + 12px + var(--layer-scrollbar-width, 0px));
   --layer-panel-background: rgb(0, 59, 136, 0.8);
 
   position: absolute;
@@ -5150,6 +5173,11 @@ defineExpose({
   left: 0;
   right: 0;
   bottom: 0;
+
+  /* on a phone, part of the map left in sight above it */
+  @media (--c2c-phone) {
+    max-height: 75%;
+  }
 }
 
 /* the page not dimmed: the layers chosen seen on the map */
@@ -5180,13 +5208,18 @@ defineExpose({
   }
 }
 
-/* translucent, the map seen under it; 3 columns on a phone */
+/* translucent, the map seen under it; on a phone a panel at the bottom of the window, the map above it (revealMap) */
 .ol-control-layer-switcher--fullscreen {
   --layer-panel-background: rgb(0, 59, 136, 0.55);
 
   position: fixed;
   z-index: 1500;
   inset: 0;
+
+  @media (--c2c-phone) {
+    top: auto;
+    max-height: 75%;
+  }
 
   .ol-control-layer-switcher-title,
   header {
@@ -5204,6 +5237,8 @@ defineExpose({
 .ol-control-layer-switcher--embedded {
   --layer-panel-background: transparent;
   --layer-button-selected-color: var(--c2c-primary);
+  /* darkened as over the map, a tile would stand out on the page instead of receding */
+  --layer-button-outside-filter: grayscale(100%) contrast(45%) brightness(115%);
   --overlay-chip-background: #f3f5f8;
   --overlay-chip-background-hover: #e6eaf0;
   --overlay-chip-background-selected: #e7f0fc;
@@ -5228,6 +5263,7 @@ defineExpose({
 .ol-control-layer-switcher-layers {
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   /* room under the tiles for the close button */
   padding: 0 10px 60px;
 
@@ -5258,7 +5294,7 @@ defineExpose({
      three or more in the wide one (the drawer over the width of a small window). The columns are counted from their
      smallest width: with a largest width in the range, auto-fill counts those and leaves a single column */
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 120px), 1fr));
   gap: 8px;
   /* room for the check badges */
   padding: 4px 4px 0 0;
@@ -5268,6 +5304,29 @@ defineExpose({
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+/* in one column (a phone), the base maps and the slopes each in a row scrolled sideways: less height, more map. Not in
+   a drawer on the left, which is as narrow as its tiles */
+@media (--c2c-phone) {
+  :is(
+      .ol-control-layer-switcher--drawer-bottom,
+      .ol-control-layer-switcher--fullscreen,
+      .ol-control-layer-switcher--embedded
+    )
+    .ol-control-layer-switcher-layers
+    .layer-group--row {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+
+    > :deep(*) {
+      flex: none;
+      scroll-snap-align: start;
+    }
+  }
 }
 
 /* the headings in sight while scrolling */

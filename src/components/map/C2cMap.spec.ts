@@ -4329,6 +4329,34 @@ describe('C2cMap layer panel', () => {
     await flushPromises();
     expect(isOpen()).toBe(false);
   });
+
+  it.each([
+    ['on a phone', 375, true],
+    ['not above the dialog of a larger window', 1024, false],
+  ])('scrolls the page to show the map above the panel %s', async (_, width, scrolls) => {
+    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined);
+    const innerWidth = window.innerWidth;
+    vi.stubGlobal('innerWidth', width);
+    // the map above the window: the user sees its layers button only
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, -100, width, 200));
+
+    wrapper = await open();
+
+    expect(scrollBy.mock.calls.length > 0).toBe(scrolls);
+    if (scrolls) expect(scrollBy).toHaveBeenCalledWith(expect.objectContaining({ top: -100 }));
+    rect.mockRestore();
+    scrollBy.mockRestore();
+    vi.stubGlobal('innerWidth', innerWidth);
+  });
+
+  it('gives its base maps and its slopes a row of their own, scrolled sideways on a phone', async () => {
+    wrapper = await open();
+    const rows = [...panel().querySelectorAll('.layer-group--row')];
+    expect(rows.map((row) => row.previousElementSibling!.textContent!.trim())).toEqual([
+      expect.stringContaining('Base layer'),
+      'Slopes',
+    ]);
+  });
 });
 
 describe('C2cMap edition of a geometry', () => {
