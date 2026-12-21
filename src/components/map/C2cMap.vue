@@ -509,13 +509,14 @@
           <div class="track-description">
             <!-- an outing of a partner: its page on their site -->
             <a
-              v-if="isPartnerTrack(entry.document)"
-              :href="entry.document.url"
+              v-if="isPartnerTrack(entry.document) && httpUrl(entry.document.url)"
+              :href="httpUrl(entry.document.url)"
               target="_blank"
               rel="noopener"
               @click="closeTrackPanel"
               >{{ entry.document.title }}</a
             >
+            <span v-else-if="isPartnerTrack(entry.document)">{{ entry.document.title }}</span>
             <router-link
               v-else
               :to="{
@@ -737,7 +738,7 @@ import type { EditGeometry } from '@/js/geo/track-edit/track-ops';
 import { positionError } from '@/js/geolocation';
 import { formatDistance } from '@/js/length-format';
 import { opensInNewTab } from '@/js/new-tab';
-import { isOtherSite, sourceColor } from '@/js/partner-sources';
+import { httpUrl, isOtherSite, sourceColor } from '@/js/partner-sources';
 import { replaceRoute } from '@/js/replace-route';
 import { dayIn, formatTimeOfDay, timeZoneOf } from '@/js/time-zone';
 import { notify, toast } from '@/js/toast';
@@ -2261,7 +2262,8 @@ function openTab(location: RouteLocationRaw) {
 function openDocument(document: C2cDocument, newTab: boolean) {
   // an outing of another site: its page there, in a new tab
   if (isOtherSite(document)) {
-    if (document.url) window.open(document.url, '_blank', 'noopener');
+    const url = httpUrl(document.url);
+    if (url) window.open(url, '_blank', 'noopener');
     return;
   }
   const location = documentLocation(document);
