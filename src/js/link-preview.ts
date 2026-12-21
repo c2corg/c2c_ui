@@ -3,19 +3,19 @@
  * opens a popup with the summary of its document (LinkPreview.vue, one for the whole site); also when the link gets the
  * keyboard focus. Nothing on touch screens, where a tap follows the link.
  *
+ * Loaded by link-preview-loader.ts, for the devices with a mouse only.
+ *
  * The popup stays open while the mouse is on the link or on the popup, itself a link to the document.
  */
-import { ref, shallowRef } from 'vue';
+import { shallowRef } from 'vue';
 
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { isHttpError } from '@/js/apis/http';
 import type { Image } from '@/js/image-urls';
 import { fetchPreviewFallback } from '@/js/link-preview-fallback';
+import { canHover, linkPreviewRequested } from '@/js/link-preview-loader';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
-
-// the documents with a preview (v6_api GET /<type>s/:id/:lang/preview)
-const PREVIEWED_TYPES = ['route', 'waypoint', 'outing', 'article', 'book'];
 
 // how long the mouse stays on a link before its popup opens: long enough not to open it when the mouse only passes
 const OPEN_DELAY = 300;
@@ -45,9 +45,6 @@ export type LinkTarget = Pick<PreviewedLink, 'documentType' | 'id' | 'lang' | 'p
 
 /** The popup shown: its link, and its document once loaded */
 export const linkPreview = shallowRef<{ link: PreviewedLink; document: DocumentPreview | null } | null>(null);
-
-/** True once a link was hovered: App.vue then renders (and loads) LinkPreview */
-export const linkPreviewRequested = ref(false);
 
 let openTimer: ReturnType<typeof setTimeout> | undefined;
 let closeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -138,9 +135,9 @@ export function closeLinkPreview() {
   close();
 }
 
-/** Closes the popup of a link of this element, about to change or to go */
-export function closeLinkPreviewIn(container: HTMLElement | null) {
-  if (asked && container?.contains(asked.anchor)) {
+/** Closes the popup of a link that is no longer in the page */
+export function closeGoneLinkPreview() {
+  if (asked && !asked.anchor.isConnected) {
     closeLinkPreview();
   }
 }
@@ -157,9 +154,6 @@ export function leaveLinkPreview() {
   closeTimer = setTimeout(close, CLOSE_DELAY);
 }
 
-// a mouse or a trackpad, whatever the size of the window
-const canHover = () => window.matchMedia?.('(hover: hover) and (pointer: fine)').matches ?? false;
-
 // the line of a link under the mouse, the first one without a mouse
 function lineAt(anchor: HTMLElement, event: MouseEvent): number {
   const lines = Array.from(anchor.getClientRects());
@@ -171,10 +165,6 @@ function lineAt(anchor: HTMLElement, event: MouseEvent): number {
 
 /** Opens the preview of the document of a link when it is hovered or focused */
 export function previewOnHover(anchor: HTMLElement, target: LinkTarget) {
-  if (!PREVIEWED_TYPES.includes(target.documentType)) {
-    return;
-  }
-
   const openSoon = (line: number) => {
     if (asked?.anchor === anchor) {
       // back on the link of the popup

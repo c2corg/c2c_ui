@@ -5,8 +5,8 @@ import c2c from '@/js/apis/c2c';
 import { HttpError } from '@/js/apis/http';
 import { httpResponse } from '@/js/apis/http-test-utils';
 import {
+  closeGoneLinkPreview,
   closeLinkPreview,
-  closeLinkPreviewIn,
   keepLinkPreview,
   leaveLinkPreview,
   linkPreview,
@@ -231,21 +231,16 @@ describe('link-preview', () => {
     expect(linkPreview.value).toBeNull();
   });
 
-  it('is only for the types with a preview', async () => {
-    const { anchor } = addLink('area');
-    pointer(anchor, 'pointerenter');
-    await wait(1000);
-    expect(get).not.toHaveBeenCalled();
-  });
-
   it('closes when the link is clicked, or its text changes', async () => {
     const { anchor } = addLink();
     pointer(anchor, 'pointerenter');
     await wait(300);
-    closeLinkPreviewIn(document.createElement('div'));
+    closeGoneLinkPreview();
     expect(linkPreview.value).not.toBeNull();
-    closeLinkPreviewIn(document.body);
+    anchor.remove();
+    closeGoneLinkPreview();
     expect(linkPreview.value).toBeNull();
+    document.body.append(anchor);
 
     pointer(anchor, 'pointerenter');
     await wait(100);

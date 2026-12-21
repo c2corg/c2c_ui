@@ -5,7 +5,7 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
+import { onBeforeUnmount, onMounted, onUnmounted, useTemplateRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
 import c2c from '@/js/apis/c2c';
@@ -21,7 +21,7 @@ import {
   type ImageSize,
 } from '@/js/image-urls';
 import { injectLinkMarks, linkMarkRoute, markLinks } from '@/js/link-marks';
-import { closeLinkPreviewIn, previewOnHover } from '@/js/link-preview';
+import { addLinkPreview, closeGoneLinkPreview } from '@/js/link-preview-loader';
 import { loadSanitizer } from '@/js/sanitizer';
 import { addPlayButtons, addThumbnails, applyCredits, videoKeys } from '@/js/video-links';
 import type { ViewerImage } from '@/js/vue-plugins/image-viewer';
@@ -137,8 +137,8 @@ async function compute() {
 
   // props.content comes from wiki articles converted from user-authored markdown:
   // sanitize it before injecting it in the DOM to prevent stored XSS.
-  closeLinkPreviewIn(container);
   container.innerHTML = sanitizeRichHtml(props.content);
+  closeGoneLinkPreview();
 
   if (props.content.includes('c2c:role')) {
     computeFigures(container.querySelectorAll('figure[c2c\\:role=embedded-figure]'));
@@ -358,7 +358,7 @@ function computeAnchors(anchors: Iterable<HTMLAnchorElement>) {
         router.push(fullPath);
       }
     });
-    previewOnHover(anchor, {
+    addLinkPreview(anchor, {
       documentType: resolved.name as string,
       id: Number(resolved.params.id),
       lang: attribute('c2c:lang') ?? $language.current!,
@@ -383,9 +383,11 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
-  closeLinkPreviewIn(containerEl.value);
   window.removeEventListener('beforeprint', loadAllImages);
 });
+
+// its links are out of the page then
+onUnmounted(closeGoneLinkPreview);
 </script>
 
 <style>

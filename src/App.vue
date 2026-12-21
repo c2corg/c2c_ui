@@ -79,7 +79,7 @@ import SiteNotice from './views/SiteNotice.vue';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { useHasTopAd, useIsHomePage } from '@/js/composables/home-page';
 import { useSideMenuCanPin, useSideMenuPinned } from '@/js/composables/side-menu';
-import { linkPreviewRequested } from '@/js/link-preview';
+import { linkPreviewRequested } from '@/js/link-preview-loader';
 import { imageViewerRequested } from '@/js/vue-plugins/image-viewer';
 import { isStandalone } from '@/pwa/install';
 import { remind, shouldRemind } from '@/pwa/offline-reminder';
