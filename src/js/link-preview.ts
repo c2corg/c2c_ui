@@ -11,6 +11,7 @@ import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { isHttpError } from '@/js/apis/http';
 import type { Image } from '@/js/image-urls';
+import { fetchPreviewFallback } from '@/js/link-preview-fallback';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
 // the documents with a preview (v6_api GET /<type>s/:id/:lang/preview)
@@ -56,8 +57,27 @@ let asked: PreviewedLink | null = null;
 
 const cache = new Map<string, { time: number; preview: Promise<DocumentPreview | null> }>();
 
+// TODO: remove with link-preview-fallback.ts. True once the API gave a document but not its preview: it has no previews
+let withoutEndpoint = false;
+
 async function fetchPreview(documentType: string, id: number, lang: string): Promise<DocumentPreview | null> {
   const service = c2c[documentType as 'route'] as DocumentService;
+  if (!withoutEndpoint) {
+    try {
+      return await fetchFromEndpoint(service, id, lang);
+    } catch (error) {
+      if (!isHttpError(error) || error.response?.status !== 404) {
+        throw error;
+      }
+    }
+  }
+  // no such endpoint, or no such document: the same error, which this one then gives too
+  const preview = await fetchPreviewFallback(service, id, lang);
+  withoutEndpoint = true;
+  return preview;
+}
+
+async function fetchFromEndpoint(service: DocumentService, id: number, lang: string): Promise<DocumentPreview | null> {
   let { data } = await service.getPreview(id, lang);
   if ('redirects_to' in data && data.redirects_to) {
     // a merged document: the one it was merged into
