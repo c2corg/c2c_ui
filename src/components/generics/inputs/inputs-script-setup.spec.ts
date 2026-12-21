@@ -518,6 +518,16 @@ describe('InputDocument', () => {
       await flushPromises();
       expect(document.activeElement).toBe(wrapper.find('input').element);
       expect(wrapper.find('.dropdown-item-result').exists()).toBe(false);
+      // Enter still held repeats in the input: ignored until released
+      const input = wrapper.find('input').element;
+      const keydown = (repeat: boolean) => {
+        const event = new KeyboardEvent('keydown', { key: 'Enter', repeat, cancelable: true });
+        input.dispatchEvent(event);
+        return event.defaultPrevented;
+      };
+      expect(keydown(true)).toBe(true);
+      input.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter' }));
+      expect(keydown(true)).toBe(false);
       wrapper.unmount();
     });
 

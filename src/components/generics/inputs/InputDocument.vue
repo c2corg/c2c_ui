@@ -550,6 +550,10 @@ function onOptionKey(event: KeyboardEvent, document: C2cDocument) {
     return;
   }
   event.preventDefault();
+  // a key held down picks once
+  if (event.repeat) {
+    return;
+  }
   // the results close (but in the full screen search of several documents): the focus goes back to the input, to
   // search the next one, rather than to the page with the result removed
   const staysOpen = sheetOpen.value && props.multiple;
@@ -557,10 +561,31 @@ function onOptionKey(event: KeyboardEvent, document: C2cDocument) {
   if (!staysOpen) {
     quietFocus = true;
     input.value?.focus();
-    if (globalThis.document.activeElement !== input.value) {
+    if (input.value && globalThis.document.activeElement === input.value) {
+      ignoreRepeats(input.value, event.key);
+    } else {
       quietFocus = false;
     }
   }
+}
+
+// the key which picked a result, still held when the focus is back in the input, repeats there: its repeats are
+// neither typed (Space) nor handled (Enter) until it is released
+function ignoreRepeats(target: HTMLInputElement, key: string) {
+  const onKeydown = (event: KeyboardEvent) => {
+    if (event.key === key && event.repeat) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  };
+  const onKeyup = (event: KeyboardEvent) => {
+    if (event.key === key) {
+      target.removeEventListener('keydown', onKeydown, true);
+      target.removeEventListener('keyup', onKeyup);
+    }
+  };
+  target.addEventListener('keydown', onKeydown, true);
+  target.addEventListener('keyup', onKeyup);
 }
 
 // the keyboard: Down from the input to the first result, then Up and Down between the results, not the creation links
