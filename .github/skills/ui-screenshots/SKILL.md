@@ -49,6 +49,44 @@ A JSON array in `/tmp/c2c-shots/shots.json`. Cover, for each component touched:
 The cookie banner and the onboarding tour are dismissed for every shot by the page's storage, before it loads: no
 `click` needed for them. A `click` is only for what the change needs (an open menu, a tab).
 
+### Maps
+
+A clean shot of a map, on a desktop or a phone, with no script: `map` (waits for the canvas, parks the pointer so the
+side menu stays shut, shoots the map alone or one corner of it) and `phone` (touch, mobile viewport, scale factor 2).
+Put the state of the map in the path: `slopes=expert` (zoom 11 or more), `layer=`, `overlays=`, `bbox=` (EPSG:3857
+metres, `bbox=645000,5702000,649000,5705000` is a 4 km view near Grenoble, used below).
+
+What a headless shot shows: the OpenTopoMap base layer stays blank (it does not load in headless Chromium, with or
+without a network), the markers and tracks show, and so do the slopes. The slopes are computed in the browser from
+terrain tiles (Mapterhorn), so they need the network: in a sandbox that blocks it, they are blank too.
+
+```json
+[
+  {
+    "name": "corner-desktop",
+    "path": "/map?slopes=expert&bbox=645000,5702000,649000,5705000",
+    "width": 1280,
+    "height": 720,
+    "map": { "corner": "bottom-right", "size": [640, 300] }
+  },
+  {
+    "name": "corner-desktop-credits",
+    "path": "/map?slopes=expert&bbox=645000,5702000,649000,5705000",
+    "width": 1280,
+    "height": 720,
+    "map": { "corner": "bottom-right", "size": [640, 300], "click": [".ol-attribution button"] }
+  },
+  {
+    "name": "corner-phone",
+    "path": "/map?slopes=expert&bbox=645000,5702000,649000,5705000",
+    "width": 390,
+    "height": 780,
+    "phone": true,
+    "map": { "corner": "bottom-right" }
+  }
+]
+```
+
 A hand-written Playwright script has none of that: dismiss the cookie banner (`Tout refuser`) before shooting, and
 clip below it. Park the pointer away from the left (`page.mouse.move(1000, 600)`): Playwright's mouse starts at 0,0,
 which opens the side menu over the first column of cards, and a shot of a card's hover moves it onto the card. Shoot
@@ -72,6 +110,10 @@ git stash pop                  # or: git checkout HEAD -- <changed files>
 node tools/screenshots.ts shoot /tmp/c2c-shots/shots.json /tmp/c2c-shots/after --base http://localhost:8095
 node tools/screenshots.ts compare /tmp/c2c-shots/before /tmp/c2c-shots/after /tmp/c2c-shots/cmp
 ```
+
+Keep `tools/screenshots.ts` itself out of what is reverted for the baseline (`git stash -- . ':!tools'`, or leave it
+out of the `git checkout` list): an older copy silently ignores the newer options (`map`, `phone`, `tapDocument`), and
+the two series would differ by more than the UI.
 
 The dev server reloads the changed files: wait a second after `stash`/`pop`. Keep `before/`, and shoot again only
 the shots of what changed (`--filter`).

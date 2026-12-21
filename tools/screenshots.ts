@@ -17,7 +17,15 @@
  *   run? (a script run in the page before the shot), log? (a script whose result is printed: measures),
  *   element? (a selector: shoot only that element), fullPage?, touch? (a phone: a finger, not a mouse),
  *   tapDocument? ({ type: 'r' | 'w' | 'o', index? }: a finger taps the point of the map of that type, the index-th
- *   one drawn (default 0): the document sheet opens, as on a phone) }
+ *   one drawn (default 0): the document sheet opens, as on a phone),
+ *   phone? (a real phone: touch, mobile viewport, device scale factor 2),
+ *   map? ({ corner?, size?, click? }: a clean shot of the map, see below) }
+ *
+ * A map shot ("map": {}) waits for the canvas of the map, parks the pointer (else the side menu opens over the map),
+ * and shoots the map alone: all of it, or a corner of it ("corner": "bottom-right", "top-left"...) of "size" pixels
+ * (a number, or [width, height]; default 520x300 on a desktop, the width of the map on a phone). "click" is a list of
+ * selectors clicked before (the credits button: ".ol-attribution button"). The path holds the state of the map:
+ * /map?slopes=expert&bbox=645000,5702000,649000,5705000 (the expert slopes need a zoom of 11 or more).
  *
  * The cookie banner and the onboarding tour are dismissed for every shot, by the storage of the page (the choices
  * they keep), before the page loads: no click on them. --backend is the storage of the backend too.
@@ -44,6 +52,12 @@ type Shot = {
   element?: string;
   fullPage?: boolean;
   touch?: boolean;
+  phone?: boolean;
+  map?: {
+    corner?: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+    size?: number | [number, number];
+    click?: string[];
+  };
   tapDocument?: { type: 'r' | 'w' | 'o'; index?: number };
 };
 
@@ -109,7 +123,8 @@ async function shoot(shotsFile: string, outDir: string) {
     const context = await browser.newContext({
       viewport: { width: shot.width, height: shot.height },
       serviceWorkers: 'block',
-      hasTouch: Boolean(shot.touch || shot.tapDocument),
+      hasTouch: Boolean(shot.touch || shot.tapDocument || shot.phone),
+      ...(shot.phone && { isMobile: true, deviceScaleFactor: 2 }),
     });
     await context.addInitScript((backend) => {
       sessionStorage.setItem('SiteConfiguration.backend', backend);
@@ -147,7 +162,30 @@ async function shoot(shotsFile: string, outDir: string) {
         print(shot.name, JSON.stringify(await page.evaluate(shot.log)));
       }
       const path = join(outDir, `${shot.name}.png`);
-      if (shot.element) {
+      if (shot.map) {
+        const map = page.locator('.c2c-map').first();
+        await map.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+        await page.waitForSelector('.c2c-map-canvas canvas', { state: 'attached', timeout: 15_000 });
+        // the pointer away from the side menu (at the left) and from the controls
+        await page.mouse.move(shot.width / 2, shot.height / 2);
+        for (const selector of shot.map.click ?? []) {
+          await page.locator(selector).first().click({ timeout: 5000 });
+        }
+        await page.waitForTimeout(1500);
+        const box = (await map.boundingBox())!;
+        const asked = shot.map.size ?? (shot.phone ? box.width : 520);
+        const [width, height] = Array.isArray(asked) ? asked : [asked, 300];
+        const size = { width: Math.min(width, box.width), height: Math.min(height, box.height) };
+        const corner = shot.map.corner;
+        const clip = corner
+          ? {
+              x: corner.endsWith('right') ? box.x + box.width - size.width : box.x,
+              y: corner.startsWith('bottom') ? box.y + box.height - size.height : box.y,
+              ...size,
+            }
+          : box;
+        await page.screenshot({ path, clip });
+      } else if (shot.element) {
         const element = page.locator(shot.element).first();
         await element.scrollIntoViewIfNeeded();
         await element.screenshot({ path });

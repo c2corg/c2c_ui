@@ -589,6 +589,14 @@ describe('C2cMap', () => {
       above.wrapper.unmount();
     });
 
+    it('offers to edit the map of OpenStreetMap in its credits, not as a button', async () => {
+      const { wrapper } = await mountMap();
+      const link = wrapper.find('.c2c-map-controls-above .ol-attribution a[href*="openstreetmap.org/#map="]');
+      expect(link.exists()).toBe(true);
+      expect(wrapper.find('.ol-control-edit-map').exists()).toBe(false);
+      wrapper.unmount();
+    });
+
     it('reads the live zoom when the box is changed, not that of the last move', async () => {
       state.zoom = 10;
       const { wrapper, map } = await mountMap();
