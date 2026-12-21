@@ -425,17 +425,23 @@
       </button>
     </div>
 
-    <!-- the colours of the expert slopes, while they are shown: moved by MapLibre into its bottom-right corner (above
-         the scale), so that it keeps clear of the other controls whatever the size of the screen -->
+    <!-- the colours of the slopes shown, one bar by layer over one scale: moved by MapLibre into its bottom-right corner
+         (above the scale of the map), so that it keeps clear of the other controls whatever the size of the screen -->
     <div
       ref="slopesLegend"
-      v-show="shownSlopes.includes(expertSlopesLayer.title) && !flyover"
+      v-show="legendSlopes.length"
       class="c2c-map-slopes-legend maplibregl-ctrl"
-      role="img"
-      :aria-label="$gettext('Expert slopes', 'Map slopes layer')"
-      :title="$gettext('Expert slopes', 'Map slopes layer')"
+      :title="legendSlopes.map((layer) => $gettext(layer.title, 'Map slopes layer')).join(', ')"
     >
-      <div class="c2c-map-slopes-ramp" :style="{ background: slopeLegendGradient() }" />
+      <div
+        v-for="layer of legendSlopes"
+        :key="layer.title"
+        class="c2c-map-slopes-ramp"
+        role="img"
+        :aria-label="$gettext(layer.title, 'Map slopes layer')"
+        :title="$gettext(layer.title, 'Map slopes layer')"
+        :style="{ background: slopeLegendGradient(SLOPE_PALETTES[layer.title]) }"
+      />
       <div class="c2c-map-slopes-scale" aria-hidden="true">
         <span
           v-for="degrees of SLOPE_LEGEND_TICKS"
@@ -694,6 +700,7 @@ import {
 import {
   SLOPE_LEGEND_LABELS,
   SLOPE_LEGEND_TICKS,
+  SLOPE_PALETTES,
   registerSlopesProtocol,
   slopeLegendGradient,
   slopeLegendPercent,
@@ -1283,6 +1290,11 @@ function appliesHere(layer: MapLayer): boolean {
   const place = is3d.value ? viewCenter.value : viewExtent.value;
   return !place || layerCovers(layer, place);
 }
+
+// the slope layers the legend has a bar for; none in the flyover, which shows none (showLayers)
+const legendSlopes = computed(() =>
+  flyover.value ? [] : mapSlopeLayers.filter((layer) => shownSlopes.value.includes(layer.title))
+);
 
 // the credits of what is shown: the base layer (and the world one under the orthophotos in 3D), the slopes, the
 // protection areas, the terrain in 3D
@@ -5250,6 +5262,11 @@ button.ol-control-layer-switcher-close {
   height: 8px;
   /* outside the bar, so that the gradient spans the same width as the scale under it */
   box-shadow: 0 0 0 1px #666666;
+
+  /* several slope layers shown: their bars apart */
+  & + .c2c-map-slopes-ramp {
+    margin-top: 3px;
+  }
 }
 
 .c2c-map-slopes-scale {
