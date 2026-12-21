@@ -206,7 +206,7 @@
         @input="onInput"
         @change="onInput"
         @paste="onPaste"
-        @focus="focus = true"
+        @focus="onTextareaFocus"
         @blur="focus = false"
         @click="onTextareaClick"
         @keydown="onTextareaKeydown"
@@ -234,6 +234,7 @@
         :aria-label="$gettext('Missing link')"
         :style="isPhone ? barStyle : cardStyle"
         @keydown.esc.stop="closeCard(true)"
+        @mousedown="keepTheKeyboard"
       >
         <p class="suggestion-target">
           <icon-waypoint-type
@@ -753,10 +754,28 @@ function openCard(suggestion: EditorSuggestion, byKeyboard: boolean) {
   nextTick(() => {
     placeCard();
     placeBar();
+    followTheKeyboard();
     if (byKeyboard) {
       cardLink.value?.focus();
     }
   });
+}
+
+// the keyboard of a phone may still be opening (the tap which focused the text): the bar follows it at each frame for
+// a while, the events of the visual viewport not always coming at its end
+function followTheKeyboard() {
+  if (!isPhone.value || typeof requestAnimationFrame !== 'function') {
+    return;
+  }
+  const until = Date.now() + 1000;
+  const step = () => {
+    if (!card.value || Date.now() > until) {
+      return;
+    }
+    placeBar();
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
 
 function closeCard(backToText: boolean) {
@@ -771,16 +790,45 @@ function closeCard(backToText: boolean) {
 
 // a click or a tap on underlined words opens their card; elsewhere, it closes
 function onTextareaClick() {
-  const area = textarea.value!;
-  if (!showUnderlines.value || area.selectionStart !== area.selectionEnd) {
-    closeCard(false);
+  if (openCardAtCaret()) {
     return;
   }
-  const suggestion = suggestionAt(area.selectionStart);
+  // the tap which focuses the text: a phone may put the caret where it was tapped after the click (its keyboard
+  // opening): looked at again a little later
+  if (Date.now() - focusedAt < FRESH_FOCUS_MS) {
+    for (const delay of [100, 350]) {
+      setTimeout(() => !card.value && document.activeElement === textarea.value && openCardAtCaret(), delay);
+    }
+  }
+}
+
+// the card of the words at the caret, if any; else no card
+function openCardAtCaret() {
+  const area = textarea.value!;
+  const suggestion =
+    showUnderlines.value && area.selectionStart === area.selectionEnd ? suggestionAt(area.selectionStart) : null;
   if (suggestion) {
     openCard(suggestion, false);
-  } else {
-    closeCard(false);
+    return true;
+  }
+  closeCard(false);
+  return false;
+}
+
+// when the text got the focus: a tap which focuses it may give its caret late (see onTextareaClick)
+let focusedAt = 0;
+const FRESH_FOCUS_MS = 600;
+
+function onTextareaFocus() {
+  focus.value = true;
+  focusedAt = Date.now();
+}
+
+// a tap on the bar of a phone, out of its buttons, does not take the focus from the text: the keyboard stays, and the
+// bar above it
+function keepTheKeyboard(event: MouseEvent) {
+  if (isPhone.value) {
+    event.preventDefault();
   }
 }
 
@@ -1205,6 +1253,11 @@ function handleQuote() {
   height: 100%;
   display: flex;
   flex-direction: column;
+
+  /* the bottom bar of the app is under the full screen editor: the bar of a phone at the bottom, without a keyboard */
+  .link-card.is-bar {
+    bottom: 0;
+  }
 
   .markdown-editor-content {
     flex-grow: 1;

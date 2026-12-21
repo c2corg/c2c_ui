@@ -570,6 +570,35 @@ describe('MarkdownEditor, Missing links', () => {
     vi.unstubAllGlobals();
   });
 
+  it('on a phone, a tap on the bar out of its buttons keeps the focus (and the keyboard) in the text', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('max-width'), media: query }));
+    const { wrapper } = mountWithSuggestions();
+    await clickAt(wrapper, 15);
+    const tap = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    wrapper.get('.link-card').element.dispatchEvent(tap);
+    expect(tap.defaultPrevented).toBe(true);
+    wrapper.unmount();
+    vi.unstubAllGlobals();
+  });
+
+  it('opens the card when the tap which focused the text gives its caret late', async () => {
+    vi.useFakeTimers();
+    const { wrapper } = mountWithSuggestions();
+    const textarea = wrapper.get('textarea');
+    const area = textarea.element as HTMLTextAreaElement;
+    area.focus();
+    await textarea.trigger('focus');
+    // the click comes with the caret where it was, the phone puts it under the finger right after
+    area.setSelectionRange(0, 0);
+    await textarea.trigger('click');
+    expect(wrapper.find('.link-card').exists()).toBe(false);
+    area.setSelectionRange(15, 15);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(wrapper.find('.link-card').exists()).toBe(true);
+    wrapper.unmount();
+    vi.useRealTimers();
+  });
+
   it('opens the card with Alt+Enter, its Link button focused, and Esc goes back to the text', async () => {
     const { wrapper } = mountWithSuggestions();
     const textarea = wrapper.get('textarea');
