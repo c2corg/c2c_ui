@@ -6,94 +6,100 @@
       of the text, commented with the counts of the links.
     </p>
 
-    <div class="columns is-multiline is-mobile mb-2">
-      <div class="column is-narrow">
-        <label class="label is-small" for="link-suggestions-level" v-translate>Level</label>
-        <div class="select is-small">
-          <select id="link-suggestions-level" v-model="filters.level">
-            <option value="">{{ $gettext('All') }}</option>
-            <option value="high">{{ $gettext('high') }}</option>
-            <option value="check">{{ $gettext('to check') }}</option>
-          </select>
+    <!-- not while a box saves: the list loaded again would take its box, and the Undo of what it saved, away -->
+    <fieldset class="filters" :disabled="saving > 0">
+      <div class="columns is-multiline is-mobile mb-2">
+        <div class="column is-narrow">
+          <label class="label is-small" for="link-suggestions-level" v-translate>Level</label>
+          <div class="select is-small">
+            <select id="link-suggestions-level" v-model="filters.level">
+              <option value="">{{ $gettext('All') }}</option>
+              <option value="high">{{ $gettext('high') }}</option>
+              <option value="check">{{ $gettext('to check') }}</option>
+            </select>
+          </div>
+        </div>
+        <div class="column is-narrow">
+          <label class="label is-small" for="link-suggestions-action" v-translate>Action</label>
+          <div class="select is-small">
+            <select id="link-suggestions-action" v-model="filters.action">
+              <option value="">{{ $gettext('All') }}</option>
+              <option value="add">{{ $gettext('Links to add') }}</option>
+              <option value="remove">{{ $gettext('Duplicate links') }}</option>
+              <option value="retarget">{{ $gettext('Links to another document') }}</option>
+            </select>
+          </div>
+        </div>
+        <div class="column is-narrow">
+          <label class="label is-small" for="link-suggestions-rule" v-translate>Rule</label>
+          <div class="select is-small">
+            <select id="link-suggestions-rule" v-model="filters.rule">
+              <option value="">{{ $gettext('All') }}</option>
+              <option
+                v-for="rule of ruleOptions"
+                :key="rule.rule"
+                :value="rule.rule"
+                :title="ruleDescription(rule.rule, $gettext)"
+              >
+                {{ rule.rule }} ({{ rule.count }})
+              </option>
+            </select>
+          </div>
+        </div>
+        <div class="column is-narrow">
+          <label class="label is-small" for="link-suggestions-type" v-translate>Document type</label>
+          <div class="select is-small">
+            <select id="link-suggestions-type" v-model="filters.docType">
+              <option value="">{{ $gettext('All') }}</option>
+              <option v-for="type of DOCUMENT_TYPES" :key="type" :value="type">
+                {{ $gettext(letterToDocumentType[type]) }}
+              </option>
+            </select>
+          </div>
+        </div>
+        <div class="column is-narrow">
+          <label class="label is-small" for="link-suggestions-lang" v-translate>Language</label>
+          <div class="select is-small">
+            <select id="link-suggestions-lang" v-model="filters.lang">
+              <option value="">{{ $gettext('All') }}</option>
+              <option v-for="lang of langs" :key="lang" :value="lang">{{ lang }}</option>
+            </select>
+          </div>
+        </div>
+        <div class="column is-narrow">
+          <label class="label is-small" for="link-suggestions-area" v-translate>Range</label>
+          <div class="select is-small">
+            <select id="link-suggestions-area" v-model="filters.area">
+              <option value="">{{ $gettext('All') }}</option>
+              <option v-for="range of ranges" :key="range.document_id" :value="String(range.document_id)">
+                {{ range.title ?? '#' + range.document_id }} ({{ range.texts }})
+              </option>
+            </select>
+          </div>
+        </div>
+        <div class="column is-narrow quality-column">
+          <button
+            class="button is-small"
+            :class="{ 'is-loading': savingNames > 0 }"
+            :disabled="savingNames > 0"
+            @click="showQuality = true"
+          >
+            <fa-icon icon="chart-bar" class="mr-1" />
+            <span v-translate>Quality</span>
+          </button>
         </div>
       </div>
-      <div class="column is-narrow">
-        <label class="label is-small" for="link-suggestions-action" v-translate>Action</label>
-        <div class="select is-small">
-          <select id="link-suggestions-action" v-model="filters.action">
-            <option value="">{{ $gettext('All') }}</option>
-            <option value="add">{{ $gettext('Links to add') }}</option>
-            <option value="remove">{{ $gettext('Duplicate links') }}</option>
-            <option value="retarget">{{ $gettext('Links to another document') }}</option>
-          </select>
-        </div>
-      </div>
-      <div class="column is-narrow">
-        <label class="label is-small" for="link-suggestions-rule" v-translate>Rule</label>
-        <div class="select is-small">
-          <select id="link-suggestions-rule" v-model="filters.rule">
-            <option value="">{{ $gettext('All') }}</option>
-            <option
-              v-for="rule of ruleOptions"
-              :key="rule.rule"
-              :value="rule.rule"
-              :title="ruleDescription(rule.rule, $gettext)"
-            >
-              {{ rule.rule }} ({{ rule.count }})
-            </option>
-          </select>
-        </div>
-      </div>
-      <div class="column is-narrow">
-        <label class="label is-small" for="link-suggestions-type" v-translate>Document type</label>
-        <div class="select is-small">
-          <select id="link-suggestions-type" v-model="filters.docType">
-            <option value="">{{ $gettext('All') }}</option>
-            <option v-for="type of DOCUMENT_TYPES" :key="type" :value="type">
-              {{ $gettext(letterToDocumentType[type]) }}
-            </option>
-          </select>
-        </div>
-      </div>
-      <div class="column is-narrow">
-        <label class="label is-small" for="link-suggestions-lang" v-translate>Language</label>
-        <div class="select is-small">
-          <select id="link-suggestions-lang" v-model="filters.lang">
-            <option value="">{{ $gettext('All') }}</option>
-            <option v-for="lang of langs" :key="lang" :value="lang">{{ lang }}</option>
-          </select>
-        </div>
-      </div>
-      <div class="column is-narrow">
-        <label class="label is-small" for="link-suggestions-area" v-translate>Range</label>
-        <div class="select is-small">
-          <select id="link-suggestions-area" v-model="filters.area">
-            <option value="">{{ $gettext('All') }}</option>
-            <option v-for="range of ranges" :key="range.document_id" :value="String(range.document_id)">
-              {{ range.title ?? '#' + range.document_id }} ({{ range.texts }})
-            </option>
-          </select>
-        </div>
-      </div>
-      <div class="column is-narrow quality-column">
-        <button
-          class="button is-small"
-          :class="{ 'is-loading': savingNames > 0 }"
-          :disabled="savingNames > 0"
-          @click="showQuality = true"
-        >
-          <fa-icon icon="chart-bar" class="mr-1" />
-          <span v-translate>Quality</span>
-        </button>
-      </div>
-    </div>
+    </fieldset>
+    <p v-if="saving > 0" class="help mb-2" v-translate>The filters wait for the changes being saved.</p>
 
     <link-suggestion-quality v-if="showQuality" :save-name="saveName" @close="closeQuality" />
 
     <!-- kept over a name changed for the marks not saved: loaded again on demand (also with no More) -->
     <div v-if="outdated" class="notification is-warning outdated">
       <span v-translate>The names changed since this list was loaded.</span>
-      <button class="button is-small ml-2" @click="reloadOutdated" v-translate>Load the list again</button>
+      <button class="button is-small ml-2" :disabled="saving > 0" @click="reloadOutdated" v-translate>
+        Load the list again
+      </button>
     </div>
 
     <div v-if="page.error && !locales.length" class="notification is-danger">
@@ -276,6 +282,8 @@ const changed = reactive(new Set<string>());
 // the changes asked, not answered yet: the API may have done them, and the list not know it yet. Kept when the filters
 // change: a change asked before may be done after the first page of the new list.
 const pending = new Set<Promise<boolean>>();
+// how many of them: the filters wait for them
+const saving = ref(0);
 // texts left after the last page asked
 const more = ref(false);
 const page = shallowRef<ApiData>(load(0));
@@ -408,8 +416,10 @@ function load(offset: number, counted: string[] = []): ApiData {
 
 function track(locale: SuggestedLocale, done: Promise<boolean>) {
   pending.add(done);
+  saving.value++;
   done.then((changedIt) => {
     pending.delete(done);
+    saving.value--;
     // also once its box is gone: the text may be in the list of the filters now
     if (changedIt) {
       changed.add(key(locale));
@@ -492,8 +502,22 @@ watch(
   }
 );
 
+// the list loaded again once the changes asked are answered (the filters set from the address meanwhile): their boxes
+// would be taken away, with the Undo of what they saved
+let waitingSaves = false;
+
 // the list again from its start
 function reload() {
+  if (pending.size) {
+    if (!waitingSaves) {
+      waitingSaves = true;
+      void Promise.allSettled([...pending]).then(() => {
+        waitingSaves = false;
+        reload();
+      });
+    }
+    return;
+  }
   generation.value++;
   accepted = false;
   outdated.value = false;
@@ -509,6 +533,13 @@ function reload() {
 </script>
 
 <style scoped>
+.filters {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
 /* at the end of the filters, level with their selects */
 .quality-column {
   align-self: flex-end;

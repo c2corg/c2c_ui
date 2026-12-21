@@ -244,6 +244,60 @@ describe('LinkSuggestions', () => {
     vi.unstubAllGlobals();
   });
 
+  it('waits for a save before the filters change: its box, and the Undo of what it saved, stay', async () => {
+    api.getLinkSuggestions.mockReturnValue(answer({ total: 1, counts: { high: 1 }, locales: [locale()] }));
+    let dismissed: (value: unknown) => void = () => {};
+    api.dismissLinkSuggestion.mockReturnValue(new ApiData(new Promise((resolve) => (dismissed = resolve)) as never));
+    const wrapper = mount(LinkSuggestions, { global: global() });
+    await flushPromises();
+    const box = await opened(wrapper.findComponent(LinkSuggestionBox));
+    await box.find('button.dropdown-item').trigger('click');
+    await save(box);
+    await flushPromises();
+
+    // the filters and the Quality dialog, in a fieldset disabled
+    const level = () => wrapper.find('#link-suggestions-level').element as HTMLSelectElement;
+    expect(level().matches(':disabled')).toBe(true);
+    expect(wrapper.find('.quality-column button').element.matches(':disabled')).toBe(true);
+    expect(wrapper.text()).toContain('The filters wait for the changes being saved.');
+
+    dismissed({ data: { id: 11, outcome: 'dismissed', decision: 91 } });
+    await flushPromises();
+    expect(level().matches(':disabled')).toBe(false);
+    expect(wrapper.text()).not.toContain('The filters wait');
+    expect(wrapper.find('.is-done .undo').exists()).toBe(true);
+    expect(api.getLinkSuggestions).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads the list for filters set from the address once the saves are answered', async () => {
+    api.getLinkSuggestions.mockReturnValue(answer({ total: 1, counts: { high: 1 }, locales: [locale()] }));
+    vi.stubGlobal(
+      'confirm',
+      vi.fn(() => true)
+    );
+    let dismissed: (value: unknown) => void = () => {};
+    api.dismissLinkSuggestion.mockReturnValue(new ApiData(new Promise((resolve) => (dismissed = resolve)) as never));
+    await router.replace({ query: { level: 'check' } });
+    const wrapper = mount(LinkSuggestions, { global: global() });
+    await flushPromises();
+    const box = await opened(wrapper.findComponent(LinkSuggestionBox));
+    await box.find('button.dropdown-item').trigger('click');
+    await save(box);
+    await flushPromises();
+
+    // the tab clicked again: every suggestion, once the dismissal is answered
+    await router.push({ query: {} });
+    await flushPromises();
+    expect(api.getLinkSuggestions).toHaveBeenCalledTimes(1);
+    expect(wrapper.findComponent(LinkSuggestionBox).exists()).toBe(true);
+
+    dismissed({ data: { id: 11, outcome: 'dismissed', decision: 91 } });
+    await flushPromises();
+    expect(api.getLinkSuggestions).toHaveBeenCalledTimes(2);
+    expect(api.getLinkSuggestions).toHaveBeenLastCalledWith(0, 30, expect.objectContaining({ level: undefined }));
+    vi.unstubAllGlobals();
+  });
+
   it('tries the first page again, with the filters chosen', async () => {
     api.getLinkSuggestions.mockReturnValue(failure(502));
     const wrapper = mount(LinkSuggestions, { global: global() });
@@ -392,26 +446,28 @@ describe('LinkSuggestions', () => {
     expect(wrapper.find('.has-text-centered .button').exists()).toBe(false);
   });
 
-  it('counts a change asked before the filters changed, answered after', async () => {
+  it('loads the list of other filters once a change asked before is answered', async () => {
     const locales = (from: number, n: number) =>
       Array.from({ length: n }, (_, i) => locale({ document: { ...locale().document, document_id: from + i } }));
     api.getLinkSuggestions.mockReturnValue(answer({ total: 60, counts: {}, locales: locales(100, 30) }));
     const wrapper = mount(LinkSuggestions, { global: global() });
     await flushPromises();
 
-    // an apply asked, then the language chosen: the box of the text is gone before its answer
+    // an apply asked, then the language chosen (from the address: the filters are disabled meanwhile)
     let done: (changed: boolean) => void = () => undefined;
     wrapper.findAllComponents(LinkSuggestionBox)[0]!.vm.$emit('asked', new Promise((resolve) => (done = resolve)));
-    await wrapper.find('#link-suggestions-lang').setValue('fr');
+    await router.push({ query: { lang: 'fr' } });
     await flushPromises();
+    expect(api.getLinkSuggestions).toHaveBeenCalledTimes(1);
     done(true);
     await flushPromises();
-
-    // the first page of the new list was asked while the change was pending: the next one starts before its end
-    api.getLinkSuggestions.mockReturnValue(answer({ total: 59, counts: {}, locales: locales(130, 30) }));
+    // asked after the change: the API counts it, the next page starts at the end of the first
+    expect(api.getLinkSuggestions).toHaveBeenCalledTimes(2);
+    expect(api.getLinkSuggestions).toHaveBeenLastCalledWith(0, 30, expect.objectContaining({ lang: 'fr' }));
+    api.getLinkSuggestions.mockReturnValue(answer({ total: 59, counts: {}, locales: locales(130, 29) }));
     await wrapper.find('.has-text-centered .button').trigger('click');
     await flushPromises();
-    expect(api.getLinkSuggestions).toHaveBeenLastCalledWith(0, 30, expect.objectContaining({ lang: 'fr' }));
+    expect(api.getLinkSuggestions).toHaveBeenLastCalledWith(30, 30, expect.objectContaining({ lang: 'fr' }));
   });
 
   it('asks one page at a time', async () => {
