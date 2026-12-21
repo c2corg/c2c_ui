@@ -215,7 +215,7 @@ const mapInstance = useTemplateRef<InstanceType<typeof C2cMap>>('mapInstance');
 // the list scrolls in its own container on large screens, which the router knows nothing about
 const documentsContainer = useTemplateRef<HTMLElement>('documentsContainer');
 
-const promise = ref<ApiData | { data?: undefined }>({});
+const promise = ref<ApiData | { data?: undefined; error?: undefined }>({});
 const displayMode = ref('both');
 const listMode = ref(false);
 const highlightedDocument = ref<C2cDocument>();
@@ -262,9 +262,25 @@ const searchKey = computed(() => JSON.stringify([route.path, searchQuery.value, 
 // the "Tracks" and "Routes" overlays of the map follow the search
 const overlayFilters = computed(() => searchOverlayFilters(documentType.value, route.query));
 
-const documentsShownOnMap = computed(() =>
-  filteredWaypoints.value.concat(documents.value ? documents.value.documents : [])
+// the documents of the last search that came, which the map keeps showing while the next one loads: it does not blink at
+// each search (each move of the map, with the filter on its extent). A search is a new request, its data empty until
+// the response: the results below show their loading state, not the map. The data of a search replaced is not looked at
+// (the stale responses are ignored), and the documents of another type are not those of the map
+const lastMapSearch = ref<{ type: string; documents: C2cDocument[] }>();
+watch(
+  () => [promise.value.data, promise.value.error] as const,
+  ([data, error]) => {
+    if (data) lastMapSearch.value = { type: documentType.value, documents: data.documents };
+    // a failed search: the map does not keep showing what the results no longer are
+    else if (error) lastMapSearch.value = undefined;
+  },
+  { immediate: true }
 );
+const mapSearchDocuments = computed(() =>
+  lastMapSearch.value?.type === documentType.value ? lastMapSearch.value.documents : []
+);
+
+const documentsShownOnMap = computed(() => filteredWaypoints.value.concat(mapSearchDocuments.value));
 
 usePullRefresh(() => {
   load();
