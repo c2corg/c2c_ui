@@ -25,6 +25,7 @@ import {
 import './track-editor.css';
 
 import { bearing, distance } from '@/js/geo/geometry';
+import { positionAlong } from '@/js/geo/track-edit/document-geometry';
 import {
   addLine,
   type Box,
@@ -98,9 +99,17 @@ export type TrackEditorState = {
   action: EditAction | null;
 };
 
+// the middle of the first line of a geometry, if it has one
+const middleOf = (geometry: EditGeometry) => {
+  const line = geometry.lines.find((positions) => positions.length > 1);
+  return line ? positionAlong(line, 0.5).slice(0, 2) : null;
+};
+
 export type TrackEditorOptions = {
   /** The point of the document can be placed and moved */
   pointEditable?: boolean;
+  /** The point is placed and moved, never deleted: the document always has one (the georef of an outing) */
+  pointRequired?: boolean;
   /** The lines (or rings) can be drawn and changed */
   linesEditable?: boolean;
   /** The touch mode, at first */
@@ -279,12 +288,16 @@ export class TrackEditor {
       this.elevationsFound.clear();
       this.elevationsWaiting.clear();
     }
+    const hadLines = this.geometry.lines.some((line) => line.length);
     this.geometry = geometry;
     this.selection = null;
     this.inserting = false;
     this.stopMoving(false);
     // nothing yet: drawing it
     if (!undoable) this.drawing = !!this.options.linesEditable && !geometry.lines.some((line) => line.length);
+    // a track given by the page (a GPS file) to a document with none is there to see, not to go on drawing (a change of
+    // its point only, from the coordinate boxes, leaves the drawing as it is)
+    else if (!hadLines && geometry.lines.some((line) => line.length)) this.drawing = false;
     this.render();
     this.emitState();
     this.askElevations();
@@ -295,7 +308,7 @@ export class TrackEditor {
   }
 
   /** What can be edited, and the colour of the lines */
-  setOptions(options: Pick<TrackEditorOptions, 'pointEditable' | 'linesEditable' | 'color'>) {
+  setOptions(options: Pick<TrackEditorOptions, 'pointEditable' | 'pointRequired' | 'linesEditable' | 'color'>) {
     Object.assign(this.options, options);
     if (!this.options.linesEditable) {
       this.drawing = false;
@@ -331,10 +344,17 @@ export class TrackEditor {
     };
   }
 
+  // a click on the map places the point of the document: it can be, and there is none yet. The georef of an outing
+  // (required) waits while a track is drawn: it comes with it, at its middle, and is placed once the drawing ends
+  private get placingPoint() {
+    const drawingLines = (this.drawing || this.inserting) && !!this.options.linesEditable;
+    return !!this.options.pointEditable && !this.geometry.point && !(this.options.pointRequired && drawingLines);
+  }
+
   private action(): EditAction | null {
     // the mouse out of the map: no hint
     if (this.rectangle) return this.touch || this.pointed ? 'rectangle' : null;
-    const placing = this.options.pointEditable && !this.geometry.point;
+    const placing = this.placingPoint;
     const idle = this.geometry.lines.some((line) => line.length) ? 'idle' : null;
     if (this.touch) {
       if (this.moving) return 'move';
@@ -450,7 +470,7 @@ export class TrackEditor {
     } else if (selection?.kind === 'vertex') {
       this.deleteVertex(selection.vertex);
     } else if (selection?.kind === 'point') {
-      this.change({ ...this.geometry, point: null }, null);
+      this.deletePoint();
     } else if (this.drawing) {
       const line = this.geometry.lines.length - 1;
       const positions = this.geometry.lines[line];
@@ -503,10 +523,19 @@ export class TrackEditor {
     if (hasTimes(this.geometry)) this.change(withoutTimes(this.geometry), this.selection);
   }
 
+  private deletePoint() {
+    if (!this.options.pointRequired) this.change({ ...this.geometry, point: null }, null);
+  }
+
   /** No point, no line */
   clear() {
     const geometry = { ...EMPTY_GEOMETRY, ...(this.geometry.polygons ? { polygons: [] } : {}) };
-    this.change(this.options.pointEditable ? geometry : { ...geometry, point: this.geometry.point }, null);
+    this.change(
+      this.options.pointEditable && !this.options.pointRequired
+        ? geometry
+        : { ...geometry, point: this.geometry.point },
+      null
+    );
     this.setDrawing(true);
   }
 
@@ -590,16 +619,30 @@ export class TrackEditor {
     this.cancelDrag();
     this.clearHover();
     this.history.push(before);
-    this.geometry = geometry;
+    this.geometry = this.withMiddlePoint(before.geometry, geometry);
     this.selection = selection;
     if (selection?.kind !== 'vertex') this.inserting = false;
     this.locate();
     this.render();
     this.emitState();
-    this.options.onChange?.(geometry);
+    this.options.onChange?.(this.geometry);
     this.askElevations();
     // those found while a position was dragged, if the drag was given up for this change
     this.applyElevations();
+  }
+
+  /**
+   * The point of a document that always has one (the georef of an outing) is the middle of its track, until it is put
+   * somewhere else: it appears with the track, and follows it while it is where the middle was. In the same step of the
+   * history
+   */
+  private withMiddlePoint(before: EditGeometry, geometry: EditGeometry): EditGeometry {
+    if (!this.options.pointRequired || geometry.lines === before.lines || geometry.polygons) return geometry;
+    const middle = middleOf(geometry);
+    if (!middle) return geometry;
+    const previous = middleOf(before);
+    const there = geometry.point && previous && geometry.point[0] === previous[0] && geometry.point[1] === previous[1];
+    return !geometry.point || there ? { ...geometry, point: middle } : geometry;
   }
 
   private changeSpans(operation: (geometry: EditGeometry, span: Span) => EditGeometry) {
@@ -791,7 +834,7 @@ export class TrackEditor {
     // Shift, Ctrl, Cmd: delete
     if (original && (original.shiftKey || original.ctrlKey || original.metaKey)) {
       if (vertex) this.deleteVertex(vertex);
-      else if (this.pointAt(event.point)) this.change({ ...this.geometry, point: null }, null);
+      else if (this.pointAt(event.point)) this.deletePoint();
       return;
     }
     if (this.touch) {
@@ -829,7 +872,7 @@ export class TrackEditor {
   }
 
   private clickEmpty(lngLat: number[]) {
-    if (this.options.pointEditable && !this.geometry.point) {
+    if (this.placingPoint) {
       this.change(movePoint(this.geometry, lngLat), null);
     } else if ((this.drawing || this.inserting) && this.options.linesEditable) {
       this.addAt(lngLat);
@@ -1181,7 +1224,7 @@ export class TrackEditor {
           ? 'pointer'
           : on === 'segment' && this.hover
             ? 'copy'
-            : this.rectangle || this.drawing || this.inserting || (this.options.pointEditable && !this.geometry.point)
+            : this.rectangle || this.drawing || this.inserting || this.placingPoint
               ? 'crosshair'
               : '';
   }
@@ -1415,8 +1458,7 @@ export class TrackEditor {
 
     this.crosshairElement.classList.toggle(
       'is-visible',
-      this.touch &&
-        (this.drawing || this.inserting || !!this.moving || (!!this.options.pointEditable && !this.geometry.point))
+      this.touch && (this.drawing || this.inserting || !!this.moving || this.placingPoint)
     );
     this.updateInsertMarker();
     this.setCursor();

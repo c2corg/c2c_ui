@@ -75,6 +75,7 @@ import {
   documentGeometryOf,
   editableParts,
   importedGeometry,
+  positionAlong,
 } from '@/js/geo/track-edit/document-geometry';
 import type { EditGeometry } from '@/js/geo/track-edit/track-ops';
 import { documentProperty } from '@/js/properties';
@@ -178,6 +179,7 @@ function writeGeometry(geometry: EditGeometry) {
   document.geometry = document.geometry ?? {};
   const { geom, geom_detail: detail } = documentGeometryOf(geometry, {
     pointEditable: parts.value.pointEditable,
+    pointRequired: parts.value.pointRequired,
     currentPoint: document.geometry.geom ?? null,
   });
   if (geom !== undefined) document.geometry.geom = geom;
@@ -185,8 +187,16 @@ function writeGeometry(geometry: EditGeometry) {
   written = { document, geom: document.geometry.geom ?? null, geom_detail: document.geometry.geom_detail ?? null };
 }
 
+// the document whose georef was moved by hand (on the map, in the coordinate boxes)
+let georefMoved: object | null = null;
+const samePoint = (a: number[] | null, b: number[] | null) => (a && b ? a[0] === b[0] && a[1] === b[1] : a === b);
+
 // changed on the map
 function onEdit(geometry: EditGeometry) {
+  // the georef of an outing moved by hand, the lines as they were (the editor takes it along with a track it changes):
+  // a new track no longer takes it to its middle
+  if (geometry.lines === editGeometry.value.lines && !samePoint(geometry.point, editGeometry.value.point))
+    georefMoved = toRaw(props.document);
   editGeometry.value = geometry;
   writeGeometry(geometry);
 }
@@ -208,13 +218,18 @@ async function setGeometry(input: GpsInput) {
     toast({ message: $gettext('No data could be extracted from GPS file'), type: 'is-danger' });
     return;
   }
-  // the waypoint of the file is the point of the document, as before (not for an outing, whose point is its routes')
+  // the waypoint of the file is the point of the document, as before (an outing's georef is the middle of its track
+  // when there is one, below)
   const point = waypoint && parts.value.pointEditable ? waypoint : editGeometry.value.point;
   if (!lines?.length || !parts.value.linesEditable) {
     onEdit({ ...editGeometry.value, point });
     return;
   }
   const { geometry, times } = importedGeometry(lines, props.document.type, point);
+  if (parts.value.pointRequired && georefMoved !== toRaw(props.document)) {
+    const first = geometry.lines.find((line) => line.length > 1);
+    if (first) geometry.point = positionAlong(first, 0.5);
+  }
   // a step of the edition: it can be undone on the map
   onEdit(geometry);
   // a new track: its elevations are its own, until corrected
@@ -292,6 +307,7 @@ const lonLat = computed<[number, number] | null>(() => {
 function setGeometryPoint([lon, lat]: [number, number]) {
   props.document.geometry = props.document.geometry ?? {};
   props.document.geometry.geom = JSON.stringify({ type: 'Point', coordinates: fromLonLat([lon, lat]) });
+  georefMoved = toRaw(props.document);
 }
 
 onMounted(() => {

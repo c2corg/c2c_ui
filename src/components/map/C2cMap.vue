@@ -789,6 +789,8 @@ const PROTECTION_FILL_COLOR = [
 export type MapEdit = {
   geometry: EditGeometry;
   pointEditable: boolean;
+  // the point is placed and moved, never deleted
+  pointRequired?: boolean;
   linesEditable: boolean;
   color?: string;
   key?: string | number;
@@ -2861,7 +2863,12 @@ function updateEditor() {
     editKey = undefined;
     return;
   }
-  const options = { pointEditable: edit.pointEditable, linesEditable: edit.linesEditable, color: edit.color };
+  const options = {
+    pointEditable: edit.pointEditable,
+    pointRequired: edit.pointRequired,
+    linesEditable: edit.linesEditable,
+    color: edit.color,
+  };
   if (!editor) {
     editor = new TrackEditor(map, {
       ...options,
