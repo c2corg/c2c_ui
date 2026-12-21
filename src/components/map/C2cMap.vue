@@ -5393,11 +5393,12 @@ html[data-theme='dark'] .ol-control-use-map-as-filter.ol-control-use-map-as-filt
 .ol-control-recenter-on-propositions {
   top: calc(57px + var(--map-inset-top));
   left: calc(1em + var(--map-button-size));
-  background: rgba(255, 255, 255, 0.9);
+  background: var(--app-surface);
+  color: var(--c2c-text);
   padding: 5px;
 
   li:hover {
-    background: lightgrey;
+    background: var(--c2c-hover-background);
     cursor: pointer;
   }
 }
