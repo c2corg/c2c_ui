@@ -18,6 +18,8 @@ or noise) before going on.
 - `npm run serve` (port 8080). On another port (`npx vite --port 8095 --strictPort`, then `--base
 http://localhost:8095`), the tool turns off web security: the local API only allows the :8080 origin.
 - The VS Code browser clamps the viewport to its panel: use the tool, not it, for exact sizes.
+- Headless Chromium hides the scrollbars: for a box that scrolls and whose width matters (a panel of fixed columns),
+  shoot with `--scrollbars` too, to see them take their width as on a desktop with a mouse.
 
 ## 2. List the shots
 
@@ -46,8 +48,14 @@ A JSON array in `/tmp/c2c-shots/shots.json`. Cover, for each component touched:
 ]
 ```
 
-The cookie banner and the onboarding tour are dismissed for every shot by the page's storage, before it loads: no
-`click` needed for them. A `click` is only for what the change needs (an open menu, a tab).
+The cookie banner, the onboarding tour and the disclaimer of Yeti (`/yeti`, which covers the whole portal) are
+dismissed for every shot by the page's storage, before it loads: no `click` needed for them. A `click` is only for what
+the change needs (an open menu, a tab). If a shot shows another first-visit screen, dismiss it the same way in the tool,
+not shot by shot.
+
+Look at every image before trusting a `SAME` or a `DIFF`: an overlay, or a `run` that scrolled to the wrong place,
+gives two identical images of something else. A `log` of what the shot is about (the class of a form, a count of items
+per row) tells at once that a shot missed it.
 
 ### Maps
 
@@ -101,6 +109,16 @@ Measures beat images for offsets: a `log` script printing `getBoundingClientRect
 gives a diff of numbers. To render a hidden state without data, `run` can add the markup, with the `data-v-` attribute
 of the component for its scoped styles.
 
+### The layer panel
+
+`click` on `.ol-control-layer-switcher-button button`. Its form follows the size of the map, not of the window
+(`layerPanelForm` in `C2cMap.vue`), so `log` the class of `.ol-control-layer-switcher` to know which one a shot got:
+
+- a drawer, on `/map` and on the lists (`/outings`): on a phone, show the map of a list first
+  (`.header-right button.is-hidden-tablet`);
+- the dialog or the phone panel, on a document page (`/routes/<id>`);
+- embedded in the page, on `/yeti`: no button, scroll to it with `run`.
+
 ## 3. Shoot before, then after
 
 ```sh
@@ -110,6 +128,12 @@ git stash pop                  # or: git checkout HEAD -- <changed files>
 node tools/screenshots.ts shoot /tmp/c2c-shots/shots.json /tmp/c2c-shots/after --base http://localhost:8095
 node tools/screenshots.ts compare /tmp/c2c-shots/before /tmp/c2c-shots/after /tmp/c2c-shots/cmp
 ```
+
+`shoot` exits with 1 when a shot fails: in one command line, chain the steps with `;`, not `&&`, or the changes stay
+stashed. Until they are back, don't edit nor commit them (a shoot in the background takes minutes).
+
+A new file is not stashed by a plain `git stash`: `git stash push -u -- src` takes it too. On a branch stacked on
+another pull request, the baseline is that branch, not `origin/master`.
 
 Keep `tools/screenshots.ts` itself out of what is reverted for the baseline (`git stash -- . ':!tools'`, or leave it
 out of the `git checkout` list): an older copy silently ignores the newer options (`map`, `phone`, `tapDocument`), and
