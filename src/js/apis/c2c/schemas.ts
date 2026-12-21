@@ -449,9 +449,15 @@ export const densityHeatmap = z.object({
 });
 
 // GET /outings/map/tracks, /routes/map/tracks: the tracks (GeoJSON) in a box, none if there are too many of them
-// (with the activities, the dates of an outing and the ratings that are set: the fields of the documents listing)
+// (with the activities, the dates of an outing and the ratings that are set: the fields of the documents listing).
+// With `partners=1` the outings overlay also gets the tracks of the partner outings: no `document_id`, but an `id`
+// (`<source>:<id on the source>`), the `source` (skitour, gulliver...) and the `url` of the report there
 export const densityTrack = z.looseObject({
-  document_id: z.number(),
+  document_id: z.optional(z.number()),
+  id: z.optional(z.string()),
+  source: z.optional(z.string()),
+  author: z.optional(z.string()),
+  url: z.optional(z.string()),
   type: z.string(),
   title: z.nullish(z.string()),
   geometry: z.object({ geom_detail: z.string() }),
