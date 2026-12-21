@@ -291,11 +291,12 @@ function createChart() {
   updateAxisTicks(width, height);
 
   container.append('g').attr('class', 'y axis').call(yAxis);
+  // the mode may have been chosen while d3 was loading
   container
     .append('g')
     .attr('class', 'x axis')
     .attr('transform', 'translate(0,' + height + ')')
-    .call(x1Axis);
+    .call(mode.value === 'distance' ? x1Axis : x2Axis);
   drawMinorTicks();
 
   // data lines: a line for each part of the track, in one path
@@ -318,7 +319,11 @@ function createChart() {
   }
 
   // display line path
-  line = container.append('path').datum(data).attr('class', 'line').attr('d', dLine);
+  line = container
+    .append('path')
+    .datum(data)
+    .attr('class', 'line')
+    .attr('d', mode.value === 'distance' ? dLine : tLine);
 
   // Display point information on hover
   focusv = container
@@ -579,13 +584,14 @@ useMapTrackCursor(
 );
 
 function updateChartXAxis() {
+  // not drawn yet: createChart reads the mode
+  if (!line) return;
   const nLine = mode.value === 'distance' ? dLine : tLine;
   const axis = mode.value === 'distance' ? x1Axis : x2Axis;
 
   line.transition().duration(1000).attr('d', nLine);
 
   // this chart's axis: several profiles can be on the page (the panel of /map and the sheet)
-  if (!container) return;
   container.select('.x.axis').call(axis);
   drawMinorTicks();
 }

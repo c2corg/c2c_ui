@@ -334,6 +334,31 @@ describe('ElevationProfile', () => {
     vi.unstubAllGlobals();
   });
 
+  it('draws by time when it is chosen before d3 is loaded', async () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+      }
+    );
+    await new Promise<void>((resolve) => d3.then(resolve));
+    const queued: (() => void)[] = [];
+    const then = vi.spyOn(d3, 'then').mockImplementation((callback: () => void) => void queued.push(callback));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const wrapper = mountProfile(track());
+    then.mockRestore();
+    await wrapper.find('.elevation-profile-gear').trigger('click');
+    await wrapper.findAll('[role=menuitemradio]')[1].trigger('click');
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+    queued.forEach((callback) => callback());
+    // the labels of a duration, the last one in hours
+    expect(wrapper.findAll('.x.axis .tick text').at(-1)!.text()).toMatch(/^\d+:\d{2}\u00a0h$/);
+    wrapper.unmount();
+    vi.unstubAllGlobals();
+  });
+
   it('shows nothing for a track without elevations', () => {
     const wrapper = mountProfile(track(false));
 
