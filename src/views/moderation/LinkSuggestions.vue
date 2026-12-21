@@ -90,7 +90,10 @@
         </div>
       </div>
     </fieldset>
-    <p v-if="saving > 0" class="help mb-2" v-translate>The filters wait for the changes being saved.</p>
+    <p v-if="waitingSaves" class="help mb-2" v-translate>
+      The list is loaded again once the changes being saved are answered.
+    </p>
+    <p v-else-if="saving > 0" class="help mb-2" v-translate>The filters wait for the changes being saved.</p>
 
     <link-suggestion-quality v-if="showQuality" :save-name="saveName" @close="closeQuality" />
 
@@ -124,6 +127,7 @@
       v-for="locale of locales"
       :key="`${generation}-${locale.document.document_id}-${locale.lang}`"
       :locale="locale"
+      :inert="waitingSaves || undefined"
       @changed="changed.add(key(locale))"
       @asked="(done: Promise<boolean>) => track(locale, done)"
       @drafts="(n: number) => setUnsaved(locale, n)"
@@ -139,7 +143,7 @@
         v-if="more && !page.error"
         class="button"
         :class="{ 'is-loading': page.loading }"
-        :disabled="page.loading"
+        :disabled="page.loading || waitingSaves"
         data-scroll-top-avoid
         @click="loadMore"
         v-translate
@@ -431,7 +435,8 @@ const key = (locale: SuggestedLocale) => `${locale.document.document_id}-${local
 
 function loadMore() {
   // one page at a time: an older answer would set where the list ends after a newer one
-  if (page.value.loading) {
+  // nor while the list waits to be loaded again: the page would be dropped
+  if (page.value.loading || waitingSaves.value) {
     return;
   }
   if (outdated.value) {
@@ -503,16 +508,16 @@ watch(
 );
 
 // the list loaded again once the changes asked are answered (the filters set from the address meanwhile): their boxes
-// would be taken away, with the Undo of what they saved
-let waitingSaves = false;
+// would be taken away, with the Undo of what they saved. Meanwhile the boxes take no change (it would be lost unasked)
+const waitingSaves = ref(false);
 
 // the list again from its start
 function reload() {
   if (pending.size) {
-    if (!waitingSaves) {
-      waitingSaves = true;
+    if (!waitingSaves.value) {
+      waitingSaves.value = true;
       void Promise.allSettled([...pending]).then(() => {
-        waitingSaves = false;
+        waitingSaves.value = false;
         reload();
       });
     }

@@ -298,6 +298,43 @@ describe('LinkSuggestions', () => {
     vi.unstubAllGlobals();
   });
 
+  it('takes no change in the boxes, nor a page more, while the list waits to be loaded again', async () => {
+    const second = locale({ document: { ...locale().document, document_id: 2 } });
+    api.getLinkSuggestions.mockReturnValue(answer({ total: 50, counts: { high: 2 }, locales: [locale(), second] }));
+    vi.stubGlobal(
+      'confirm',
+      vi.fn(() => true)
+    );
+    let dismissed: (value: unknown) => void = () => {};
+    api.dismissLinkSuggestion.mockReturnValue(new ApiData(new Promise((resolve) => (dismissed = resolve)) as never));
+    await router.replace({ query: { level: 'check' } });
+    const wrapper = mount(LinkSuggestions, { global: global() });
+    await flushPromises();
+    const box = await opened(wrapper.findComponent(LinkSuggestionBox));
+    await box.find('button.dropdown-item').trigger('click');
+    await save(box);
+    await flushPromises();
+    const more = () => wrapper.findAll('button').find((b) => b.text() === 'More')!;
+    expect(more().element.matches(':disabled')).toBe(false);
+    expect(wrapper.findAllComponents(LinkSuggestionBox)[1].attributes('inert')).toBeUndefined();
+
+    await router.push({ query: {} });
+    await flushPromises();
+    // a mark in another box would be lost with the list, unasked: the boxes are inert
+    for (const other of wrapper.findAllComponents(LinkSuggestionBox)) {
+      expect(other.attributes('inert')).toBeDefined();
+    }
+    expect(more().element.matches(':disabled')).toBe(true);
+    expect(wrapper.text()).toContain('The list is loaded again once the changes being saved are answered.');
+
+    dismissed({ data: { id: 11, outcome: 'dismissed', decision: 91 } });
+    await flushPromises();
+    expect(api.getLinkSuggestions).toHaveBeenCalledTimes(2);
+    expect(wrapper.findAllComponents(LinkSuggestionBox)[0].attributes('inert')).toBeUndefined();
+    expect(wrapper.text()).not.toContain('The list is loaded again');
+    vi.unstubAllGlobals();
+  });
+
   it('tries the first page again, with the filters chosen', async () => {
     api.getLinkSuggestions.mockReturnValue(failure(502));
     const wrapper = mount(LinkSuggestions, { global: global() });
