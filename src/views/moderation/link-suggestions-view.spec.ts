@@ -1508,7 +1508,7 @@ describe('LinkSuggestionQuality', () => {
     expect(wrapper.find('.names').text()).not.toContain('Not saved');
   });
 
-  it('keeps telling a choice may have been saved when a retry is refused', async () => {
+  it('takes no other choice of a name that may have been saved until the names are read again', async () => {
     api.getLinkSuggestionStats.mockReturnValue(answer(STATS));
     const saveName = vi.fn().mockRejectedValue(new Error('Network Error'));
     const wrapper = mount(LinkSuggestionQuality, { props: { saveName }, global: global() });
@@ -1517,12 +1517,25 @@ describe('LinkSuggestionQuality', () => {
     await wrapper.find('.names select').setValue('block');
     await flushPromises();
     expect(wrapper.find('.names').text()).toContain('May have been saved');
+    // the value shown may not be the one saved: no choice from it
+    expect(wrapper.find('.names select').attributes('disabled')).toBeDefined();
+    const refresh = () => wrapper.findAll('.names button').find((b) => b.text() === 'Refresh')!;
 
-    saveName.mockRejectedValue({ response: { status: 500 } });
-    await wrapper.find('.names select').setValue('allow');
+    // still not read: still told so
+    await refresh().trigger('click');
     await flushPromises();
     expect(wrapper.find('.names').text()).toContain('May have been saved');
-    expect(wrapper.find('.names').text()).not.toContain('Not saved');
+    expect(wrapper.find('.names select').attributes('disabled')).toBeDefined();
+
+    // read: the choice saved, and another one possible
+    const names = STATS.names.map((name) => (name.key === 'bertol' ? { ...name, override: 'block' } : name));
+    api.getLinkSuggestionStats.mockReturnValue(answer({ ...STATS, names }));
+    await refresh().trigger('click');
+    await flushPromises();
+    expect(wrapper.find('.names').text()).not.toContain('May have been saved');
+    expect(wrapper.find('.names select').attributes('disabled')).toBeUndefined();
+    expect((wrapper.find('.names select').element as HTMLSelectElement).value).toBe('block');
+    expect(saveName).toHaveBeenCalledTimes(1);
   });
 
   it('clears every may-have-been-saved marker once the names are read again', async () => {
@@ -1724,38 +1737,6 @@ describe('LinkSuggestionQuality', () => {
     await flushPromises();
     expect((selects()[0]!.element as HTMLSelectElement).value).toBe('allow');
     expect(wrapper.find('.names').text()).not.toContain('May have been saved');
-  });
-
-  it('tells a retry was not saved once a reading told the choice before it', async () => {
-    const names = [
-      { key: 'bertol', decisions: 12, dismissed: 11, level: 'block', override: null },
-      { key: 'plan', decisions: 6, dismissed: 4, level: 'check', override: null },
-    ];
-    api.getLinkSuggestionStats.mockReturnValue(answer({ ...STATS, names: names.map((name) => ({ ...name })) }));
-    let refused: (error: unknown) => void = () => {};
-    const saveName = vi
-      .fn()
-      .mockRejectedValueOnce(new Error('Network Error'))
-      .mockReturnValueOnce(new Promise((_, reject) => (refused = reject)))
-      .mockRejectedValueOnce(new Error('Network Error'));
-    const wrapper = mount(LinkSuggestionQuality, { props: { saveName }, global: global() });
-    await flushPromises();
-    const selects = () => wrapper.findAll('.names select');
-    // bertol left unanswered, not read again
-    api.getLinkSuggestionStats.mockReturnValue(failure(503));
-    await selects()[0]!.setValue('allow');
-    await flushPromises();
-    // tried again; meanwhile plan's reading tells bertol's choice
-    await selects()[0]!.setValue('block');
-    api.getLinkSuggestionStats.mockReturnValue(answer({ ...STATS, names: names.map((name) => ({ ...name })) }));
-    await selects()[1]!.setValue('allow');
-    await flushPromises();
-
-    refused({ response: { status: 500 } });
-    await flushPromises();
-    const bertol = wrapper.findAll('.names tbody tr')[0]!;
-    expect(bertol.text()).toContain('Not saved');
-    expect(bertol.text()).not.toContain('May have been saved');
   });
 
   it('tells a choice may have been saved after a reading started before its answer', async () => {

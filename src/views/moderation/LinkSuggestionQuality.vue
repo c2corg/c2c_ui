@@ -80,7 +80,7 @@
                 <div class="select is-small" :class="{ 'is-loading': busy.has(name.key) }">
                   <select
                     :value="name.override ?? ''"
-                    :disabled="busy.has(name.key)"
+                    :disabled="busy.has(name.key) || unconfirmed.has(name.key)"
                     :aria-label="$gettext('How « %{name} » is suggested', { name: name.key })"
                     @change="setName(name, ($event.target as HTMLSelectElement).value)"
                   >
@@ -90,8 +90,21 @@
                     <option value="block">{{ levelLabels.block }}</option>
                   </select>
                 </div>
-                <!-- a choice that may have been saved stays told so, even when another one is refused after it -->
-                <span v-if="unconfirmed.has(name.key)" class="unconfirmed ml-1" v-translate>May have been saved</span>
+                <!-- a choice that may have been saved: no other one until the names are read again, it would be made
+                from a value maybe not saved -->
+                <template v-if="unconfirmed.has(name.key)">
+                  <span class="unconfirmed ml-1" v-translate>May have been saved</span>
+                  <button
+                    type="button"
+                    class="button is-small ml-1"
+                    :class="{ 'is-loading': rereading }"
+                    :disabled="rereading"
+                    @click="readAgain"
+                    v-translate
+                  >
+                    Refresh
+                  </button>
+                </template>
                 <span v-else-if="failed.has(name.key)" class="has-text-danger ml-1" v-translate>Not saved</span>
               </td>
             </tr>
@@ -230,6 +243,26 @@ c2c.moderator.getLinkSuggestionStats().then(
   }
 );
 
+// the names read again on demand, after a choice left unanswered that the reading after it could not tell
+const rereading = ref(false);
+function readAgain() {
+  reading++;
+  const started = ++clock;
+  rereading.value = true;
+  c2c.moderator.getLinkSuggestionStats().then(
+    (response) => {
+      showReading(response.data, started);
+      rereading.value = false;
+      readDone();
+    },
+    () => {
+      // still not known: the choice stays told so, to read again
+      rereading.value = false;
+      readDone();
+    }
+  );
+}
+
 function precisionOf(decisions: Record<string, number>) {
   const measured = precision(decisions);
   if (!measured) {
@@ -273,11 +306,6 @@ function setName(name: Name, value: string) {
         busy.delete(key);
         // shown again, the select goes back to the choice saved
         failed.add(key);
-        // an earlier choice without an answer, told since by a reading shown: known now
-        const earlier = unconfirmed.get(key);
-        if (earlier !== undefined && earlier < readingShown) {
-          unconfirmed.delete(key);
-        }
         return;
       }
       // no answer: it may have been saved, even after the answer (a gateway timeout does not stop the API): only a
