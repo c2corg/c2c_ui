@@ -553,6 +553,9 @@ function linkDocumentLater(start: number, written: string, address: SiteDocument
       area.value = area.value.slice(0, start) + link + area.value.slice(start + written.length);
       const shifted = caret >= start + written.length ? caret + link.length - written.length : caret;
       area.setSelectionRange(shifted, shifted);
+      if (changing) {
+        changingSteps.push(area.value);
+      }
       onInput();
     },
     // the API failing, the document unknown: the address stays as written
@@ -647,9 +650,20 @@ function showSuggestion(suggestion: EditorSuggestion) {
   area.setSelectionRange(suggestion.start, suggestion.end);
 }
 
-// the suggestion being changed in the link dialog, and the text it was opened on
+// the suggestion being changed in the link dialog, the text it was opened on, and the text after each pasted address
+// that became a link meanwhile (one edit each: a place follows them one by one)
 let changing: EditorSuggestion | null = null;
 let changingText = '';
+let changingSteps: string[] = [];
+
+function followChanges(suggestion: EditorSuggestion): EditorSuggestion | undefined {
+  const texts = [changingText, ...changingSteps, textarea.value!.value];
+  let moved: EditorSuggestion | undefined = suggestion;
+  for (let i = 1; moved && i < texts.length; i++) {
+    moved = remap([moved], texts[i - 1]!, texts[i]!)[0];
+  }
+  return moved;
+}
 
 function changeSuggestion(suggestion: EditorSuggestion) {
   if (!stillThere(suggestion)) {
@@ -658,6 +672,7 @@ function changeSuggestion(suggestion: EditorSuggestion) {
   }
   changing = suggestion;
   changingText = textarea.value!.value;
+  changingSteps = [];
   linkWindow.value!.showChange(changingText, suggestion);
 }
 
@@ -948,13 +963,18 @@ function replaceSuggestion(start: number, end: number, written: string) {
   if (!suggestion) {
     return;
   }
-  linkSuggestions!.drop(suggestion);
-  // the text changed while the dialog was open (a pasted address became a link): the words chosen follow it, and
+  // the text changed while the dialog was open (pasted addresses became links): the words chosen follow it, and
   // nothing is written if they were edited
   const now = textarea.value!.value;
-  const moved = remap([{ ...suggestion, start, end, mentions: [] }], changingText, now)[0];
+  const moved = followChanges({ ...suggestion, start, end, mentions: [] });
+  // the suggestion, where it is now
+  const primary = followChanges(suggestion);
+  changingSteps = [];
   if (!moved || now.slice(moved.start, moved.end) !== changingText.slice(start, end)) {
     return;
+  }
+  if (primary) {
+    linkSuggestions!.drop(primary);
   }
   replaceText(moved.start, moved.end, written);
   announce($gettext('Link written.'));
