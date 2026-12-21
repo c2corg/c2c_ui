@@ -717,6 +717,7 @@ import { dayIn, formatTimeOfDay, timeZoneOf } from '@/js/time-zone';
 import { notify, toast } from '@/js/toast';
 import { tracksOverlayEnabled } from '@/js/tracks-overlay';
 import { documentLocation, type C2cDocument } from '@/js/vue-plugins/document-utils';
+import { useAppSettingsStore } from '@/stores/app-settings';
 import { useOfflineStore } from '@/stores/offline';
 import { PHONE_BREAKPOINT } from '@/stores/screen';
 import { useSyncedPreferencesStore } from '@/stores/synced-preferences';
@@ -1066,6 +1067,7 @@ const flightsDrawn = ref<'air' | 'ground' | null>(null);
 // it has none. A map opened without a network has nothing in memory: the downloaded layer instead. A layer chosen
 // offline is not kept: back to the one chosen before when the network comes back
 const offline = useOfflineStore();
+const appSettings = useAppSettingsStore();
 const online = computed(() => offline.online);
 const downloadedLayers = computed(() => {
   const titles = new Set<string>();
@@ -1773,6 +1775,13 @@ function updateEditMapLink() {
 
 const AUTOMATED = isAutomatedBrowser();
 
+// where a tile is missing, or still loading: the colour of the horizon in 3D, else a dark grey on the dark theme
+// (--app-dark-surface-raised of App.vue: MapLibre takes no custom property)
+const backgroundColor = computed(() => {
+  if (is3d.value) return '#e6eef5';
+  return appSettings.effectiveTheme === 'dark' ? '#3a3a3a' : 'white';
+});
+
 function showLayers() {
   if (!map) return;
   const set = (id: string, visible: boolean) => map!.setLayoutProperty(id, 'visibility', visibility(visible));
@@ -1818,7 +1827,7 @@ function showLayers() {
   set('documents-3d', is3d.value && !flyover.value);
   set('documents-3d-casing', is3d.value && !flyover.value);
   set('flight-shadows', is3d.value && !flyover.value);
-  map.setPaintProperty('background', 'background-color', is3d.value ? '#e6eef5' : 'white');
+  map.setPaintProperty('background', 'background-color', backgroundColor.value);
 }
 
 // offline, the slopes downloaded only
@@ -2002,7 +2011,7 @@ function style() {
     ),
   };
   const layers: LayerSpecification[] = [
-    { id: 'background', type: 'background', paint: { 'background-color': 'white' } },
+    { id: 'background', type: 'background', paint: { 'background-color': backgroundColor.value } },
     raster(worldLayer, 'world'),
     ...baseLayers.map((layer) => raster(layer)),
     ...baseLayers3dTiles.map((layer) => raster(layer, layer3dId(layer))),
@@ -4369,6 +4378,7 @@ watch(
     underBase,
     shownSlopes,
     shadingStrength,
+    () => appSettings.effectiveTheme,
   ],
   () => {
     showLayers();

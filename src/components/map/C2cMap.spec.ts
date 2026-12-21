@@ -18,6 +18,7 @@ import respecterCestProtegerService from '@/js/apis/respectercestproteger-servic
 import bus from '@/js/event-bus';
 import { extentToLonLat, fromLonLat } from '@/js/geo/projection';
 import type { EditGeometry } from '@/js/geo/track-edit/track-ops';
+import { useAppSettingsStore } from '@/stores/app-settings';
 import { useOfflineStore } from '@/stores/offline';
 
 vi.mock('maplibre-gl', () => import('./maplibre-mock'));
@@ -520,6 +521,19 @@ describe('C2cMap', () => {
 
     await slopesLayers.findAll(':scope > *')[1].trigger('click');
     expect(selectedTitles(wrapper)[1]).toBe('');
+    wrapper.unmount();
+  });
+
+  it('is dark where a tile is missing on the dark theme, and follows a change of theme', async () => {
+    const { wrapper, map } = await mountMap();
+    const appSettings = useAppSettingsStore();
+    expect(map.paint.background['background-color']).toBe('white');
+    appSettings.setTheme('dark');
+    await flushPromises();
+    expect(map.paint.background['background-color']).toBe('#3a3a3a');
+    appSettings.setTheme('light');
+    await flushPromises();
+    expect(map.paint.background['background-color']).toBe('white');
     wrapper.unmount();
   });
 
