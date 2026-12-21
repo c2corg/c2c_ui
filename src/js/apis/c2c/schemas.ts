@@ -429,6 +429,23 @@ export type Xreport = z.input<typeof xreport>;
 // GET /<type>s/:id of a merged document: only the document it was merged into (v6_api views/document.py)
 export const redirection = z.object({ redirects_to: z.number(), available_langs: z.nullish(z.array(z.string())) });
 
+// GET /<type>s/:id/:lang/preview, for the popup of the links (link-preview.ts): a document as in the listings, with one
+// locale, whose summary is short, and one image; or the document it was merged into
+export const documentPreview = z.union([
+  z.extend(document, {
+    locales: z.array(z.extend(locale, { summary: z.nullish(z.string()) })),
+    image: z.nullish(
+      z.object({
+        document_id: z.number(),
+        filename: z.string(),
+        width: z.nullish(z.number()),
+        height: z.nullish(z.number()),
+      })
+    ),
+  }),
+  redirection,
+]);
+
 // the full schema of each document type, by its name in the API urls
 export const fullDocuments: Record<string, z.ZodMiniType> = {
   area,

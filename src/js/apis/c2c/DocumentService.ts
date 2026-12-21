@@ -1,6 +1,6 @@
 import * as z from 'zod/mini';
 
-import { document, documentsPage, fullDocuments, redirection } from './schemas';
+import { document, documentPreview, documentsPage, fullDocuments, redirection } from './schemas';
 import type { Api, DocumentId, Params } from './types';
 
 export default class DocumentService {
@@ -68,6 +68,11 @@ export default class DocumentService {
 
       download();
     });
+  }
+
+  /** What the popup of a link to the document shows, or the document it was merged into */
+  getPreview(id: DocumentId, lang: string) {
+    return this.api.getValidated(`/${this.documentType}s/${id}/${this.api.getApiLang(lang)}/preview`, documentPreview);
   }
 
   // the full schema of the type (the common fields for a type without one), or a merged document

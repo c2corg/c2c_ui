@@ -21,6 +21,7 @@ import {
   type ImageSize,
 } from '@/js/image-urls';
 import { injectLinkMarks, linkMarkRoute, markLinks } from '@/js/link-marks';
+import { closeLinkPreviewIn, previewOnHover } from '@/js/link-preview';
 import { loadSanitizer } from '@/js/sanitizer';
 import { addPlayButtons, addThumbnails, applyCredits, videoKeys } from '@/js/video-links';
 import type { ViewerImage } from '@/js/vue-plugins/image-viewer';
@@ -136,6 +137,7 @@ async function compute() {
 
   // props.content comes from wiki articles converted from user-authored markdown:
   // sanitize it before injecting it in the DOM to prevent stored XSS.
+  closeLinkPreviewIn(container);
   container.innerHTML = sanitizeRichHtml(props.content);
 
   if (props.content.includes('c2c:role')) {
@@ -356,6 +358,12 @@ function computeAnchors(anchors: Iterable<HTMLAnchorElement>) {
         router.push(fullPath);
       }
     });
+    previewOnHover(anchor, {
+      documentType: resolved.name as string,
+      id: Number(resolved.params.id),
+      lang: attribute('c2c:lang') ?? $language.current!,
+      path: fullPath,
+    });
   }
 }
 
@@ -375,6 +383,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  closeLinkPreviewIn(containerEl.value);
   window.removeEventListener('beforeprint', loadAllImages);
 });
 </script>

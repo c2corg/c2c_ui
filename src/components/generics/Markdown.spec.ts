@@ -7,6 +7,7 @@ import Markdown from './Markdown.vue';
 
 import c2c from '@/js/apis/c2c';
 import { LINK_MARKS_KEY, type LinkMarks } from '@/js/link-marks';
+import * as linkPreview from '@/js/link-preview';
 import { loadSanitizer } from '@/js/sanitizer';
 
 // '@/js/config' reads CAMPTOCAMP_CONFIG, a constant injected by Vite (see vite.config.ts)
@@ -54,6 +55,19 @@ const mountMarkdown = async (content: string, marks?: ReturnType<typeof ref<Link
 };
 
 describe('Markdown', () => {
+  it('previews the documents of its links', async () => {
+    const preview = vi.spyOn(linkPreview, 'previewOnHover');
+    const link = (attributes: string) => `<a c2c:role="internal-link" c2c:document-type="routes" ${attributes}>a</a>`;
+    await mountMarkdown(
+      `<p>${link('c2c:document-id="12"')} ${link('c2c:document-id="13" c2c:lang="it" c2c:slug="x" c2c:anchor="top"')}</p>`
+    );
+    expect(preview.mock.calls.map(([, target]) => target)).toEqual([
+      { documentType: 'route', id: 12, lang: 'fr', path: '/routes/12' },
+      { documentType: 'route', id: 13, lang: 'it', path: '/routes/13/it/x#top' },
+    ]);
+    preview.mockRestore();
+  });
+
   it('shows the credit of the videos the API knows', async () => {
     const getVideos = vi.spyOn(c2c, 'getVideos').mockReturnValue({
       then: (callback: (response: unknown) => void) =>
