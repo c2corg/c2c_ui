@@ -64,7 +64,7 @@ defineEmits<{ close: [] }>();
   text-decoration: underline;
 }
 .icon-popup-content :deep(.footer) {
-  background: var(--c2c-grey-lighter);
+  background: var(--c2c-hover-background);
   margin: 10px -5px -5px;
 }
 .icon-popup-content :deep(.popup-graphs) {
