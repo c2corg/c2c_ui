@@ -45,9 +45,16 @@ export function queryAt(text: string, caret: number): { start: number; query: st
   return { start, query };
 }
 
-/** In a code block (between ``` lines) or a code span (after an odd number of ` on its line) */
+/**
+ * In a code block (between ``` lines, or indented by 4 spaces or a tab as the Code button writes it, a list item aside)
+ * or a code span (after an odd number of ` on its line)
+ */
 export function inCode(text: string, position: number): boolean {
   const line = text.lastIndexOf('\n', position - 1) + 1;
+  const indented = /^( {4}|\t)/.test(text.slice(line, position)) && !/^\s*([*+-]|\d+\.)\s/.test(text.slice(line));
+  if (indented) {
+    return true;
+  }
   const fences = text
     .slice(0, line)
     .split('\n')
@@ -79,6 +86,8 @@ export function caretBox(area: HTMLTextAreaElement, position: number): { top: nu
   const marker = document.createElement('span');
   marker.textContent = '\u200b';
   mirror.appendChild(marker);
+  // the text after it gives the copy the height of the textarea: its scrollTop, below, is not cut to a shorter one
+  mirror.appendChild(document.createTextNode(area.value.slice(position)));
   parent.appendChild(mirror);
   mirror.scrollTop = area.scrollTop;
   const box = parent.getBoundingClientRect();
@@ -121,6 +130,8 @@ export function useWikilinkAutocomplete(options: {
   // the answers of the searches of the open list, by the words searched
   const answers = ref(new Map<string, C2cDocument[]>());
   let searches = 0;
+  // each opening of the list, which searches its words again (closed and opened in the same tick, open stays true)
+  const openings = ref(0);
 
   const searched = computed(() => query.value.trim());
 
@@ -197,22 +208,18 @@ export function useWikilinkAutocomplete(options: {
     if (search !== searches) {
       return;
     }
-    Promise.all([searchSite(words), searchOutings(words)]).then(
+    // a search failing gives no document, the other one still its results, the associated ones staying
+    void Promise.all([searchSite(words).catch(() => []), searchOutings(words).catch(() => [])]).then(
       ([found, outings]) => {
-        if (open.value) {
+        // the answer of an older search (the words changed, the list closed and opened again) is dropped
+        if (open.value && search === searches) {
           answers.value = new Map(answers.value).set(words, [...found, ...outings]);
-        }
-      },
-      // the search failing: the list says no document, the associated ones stay
-      () => {
-        if (open.value) {
-          answers.value = new Map(answers.value).set(words, []);
         }
       }
     );
   }, SEARCH_DELAY_MS);
 
-  watch([open, searched], () => {
+  watch([open, searched, openings], () => {
     const search_ = ++searches;
     const words = searched.value;
     if (open.value && isSearchable(words) && !answers.value.has(words)) {
@@ -266,6 +273,9 @@ export function useWikilinkAutocomplete(options: {
     }
     if (found.start !== start.value || found.query !== query.value) {
       active.value = 0;
+    }
+    if (!open.value) {
+      openings.value++;
     }
     open.value = true;
     start.value = found.start;

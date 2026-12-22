@@ -870,6 +870,30 @@ describe('MarkdownEditor, [[ autocomplete', () => {
     wrapper.unmount();
   });
 
+  it('closes when Up moves the caret out of the [[, the list having no option', async () => {
+    const wrapper = mountAutocomplete();
+    await type(wrapper, 'Ligne\nVoir [[xyz');
+    expect(wrapper.find('[role="listbox"]').exists()).toBe(true);
+    await key(wrapper, 'ArrowUp');
+    area(wrapper).setSelectionRange(2, 2);
+    await wrapper.get('textarea').trigger('keyup', { key: 'ArrowUp' });
+    expect(wrapper.find('[role="listbox"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('writes the link where the [[ is now, the text having changed without typing', async () => {
+    const wrapper = mountAutocomplete();
+    await type(wrapper, 'Une adresse longue. Voir [[ref');
+    // the parent gives a shorter text before it (a pasted address made a link), the caret kept after the words
+    await wrapper.setProps({ modelValue: 'Un lien. Voir [[ref' });
+    area(wrapper).setSelectionRange(19, 19);
+    await wrapper.get('[role="option"]').trigger('click');
+    expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([
+      'Un lien. Voir [[waypoints/37614|Refuge des Cosmiques]]',
+    ]);
+    wrapper.unmount();
+  });
+
   it('on a phone, is a bar above the keyboard, a tap on it keeping the focus in the text', async () => {
     const viewport = Object.assign(new EventTarget(), { height: 400, offsetTop: 30, width: 390 });
     vi.stubGlobal('visualViewport', viewport);

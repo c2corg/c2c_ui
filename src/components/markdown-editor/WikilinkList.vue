@@ -167,7 +167,8 @@ watch(
     }
 
     .option {
-      min-height: 3rem;
+      /* a touch target whatever the size of the text */
+      min-height: 48px;
     }
   }
 }

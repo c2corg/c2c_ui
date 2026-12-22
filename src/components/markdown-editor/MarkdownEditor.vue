@@ -411,6 +411,8 @@ watch(
   () => {
     if (textarea.value!.value !== props.modelValue) {
       textarea.value!.value = props.modelValue;
+      // a text given by the parent: the [[ being typed is looked for again
+      caretMoved();
     }
     text.value = textarea.value!.value;
   }
@@ -560,6 +562,8 @@ function linkDocumentLater(start: number, written: string, address: SiteDocument
         changingSteps.push(area.value);
       }
       onInput();
+      // the [[ being typed may have moved with the text
+      caretMoved();
     },
     // the API failing, the document unknown: the address stays as written
     () => undefined
@@ -1046,7 +1050,8 @@ function caretMoved() {
   }
 }
 
-const CARET_KEYS = ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'];
+// Up and Down move the caret when the list has no option to move to
+const CARET_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'];
 
 function onTextareaKeyup(event: KeyboardEvent) {
   if (CARET_KEYS.includes(event.key)) {
@@ -1108,6 +1113,11 @@ function onListKeydown(event: KeyboardEvent): boolean {
 function pickFromList(document: C2cDocument) {
   const area = textarea.value;
   if (!area || !listOpen.value) {
+    return;
+  }
+  // the [[ and the words as they are now in the text (moved by a change of the text not typed): none, nothing written
+  listFollows('moved');
+  if (!listOpen.value) {
     return;
   }
   const start = listStart.value;

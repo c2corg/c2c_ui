@@ -46,6 +46,10 @@ describe('inCode', () => {
     expect(inCode('a `b [[', 5)).toBe(true);
     expect(inCode('```\n[[', 4)).toBe(true);
     expect(inCode('```\ncode\n```\n[[', 13)).toBe(false);
+    // indented code, as the Code button writes it, but not an item of a list
+    expect(inCode('text\n\n    [[', 12)).toBe(true);
+    expect(inCode('\t[[', 1)).toBe(true);
+    expect(inCode('* a\n    * [[', 10)).toBe(false);
   });
 });
 
@@ -168,6 +172,39 @@ describe('useWikilinkAutocomplete', () => {
       ['o', [648964]],
     ]);
     expect(api.outing.getAll).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the results of one search when the other fails', async () => {
+    outingsOf = 286;
+    const outing = { document_id: 648964, title: 'Cosmiques ridge', type: 'o' };
+    api.outing.getAll.mockResolvedValue({ data: { documents: [outing], total: 1 } });
+    api.search.mockRejectedValue(new Error('down'));
+    const list = setup();
+    list.update('[[cosm', 6, 'typed');
+    await vi.runAllTimersAsync();
+    expect(list.groups.value.map((g) => g.key)).toEqual(['associated', 'o']);
+
+    api.search.mockResolvedValue({ data: { waypoints: { documents: [{ ...hut, document_id: 1 }] } } });
+    api.outing.getAll.mockRejectedValue(new Error('down'));
+    list.update('[[cosmi', 7, 'typed');
+    await vi.runAllTimersAsync();
+    expect(list.groups.value.map((g) => g.key)).toEqual(['associated', 'w']);
+  });
+
+  it('drops the answer of a search older than the words typed since', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    api.search.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    const list = setup();
+    list.update('[[cosm', 6, 'typed');
+    await vi.advanceTimersByTimeAsync(SEARCH_DELAY_MS);
+    // closed and opened again on the same words: a new search, answered first
+    list.dismiss();
+    list.update('[[cosm', 6, 'forced');
+    await vi.runAllTimersAsync();
+    expect(list.groups.value.map((g) => g.key)).toEqual(['associated', 'w']);
+    answer({ data: {} });
+    await vi.runAllTimersAsync();
+    expect(list.groups.value.map((g) => g.key)).toEqual(['associated', 'w']);
   });
 
   it('does not search outings for no user', async () => {
