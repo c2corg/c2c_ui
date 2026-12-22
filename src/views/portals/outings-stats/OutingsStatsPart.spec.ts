@@ -119,7 +119,7 @@ describe('OutingsStatsPart', () => {
     const wrapper = await mountStats();
 
     expect(totals(wrapper, 0)).toEqual(['1', '2']); // by year: 2020, 2021
-    expect(totals(wrapper, 2)).toEqual(['1.2\u00a0km', '300\u00a0m']); // height difference
+    expect(totals(wrapper, 2)).toEqual(['1200\u00a0m', '300\u00a0m']); // height difference, in meters
     wrapper.unmount();
   });
 
@@ -133,7 +133,7 @@ describe('OutingsStatsPart', () => {
         '2021 · hiking, 1 outing, Total: 2 outings',
       ])
     );
-    expect(partLabels(wrapper, 2)).toContain('2020 · skitouring, 1.2\u00a0km');
+    expect(partLabels(wrapper, 2)).toContain('2020 · skitouring, 1200\u00a0m');
 
     await wrapper.findAll('.buttons button')[1].trigger('click');
     await vi.waitFor(() => expect(partLabels(wrapper, 1)).toContain('m6 · hiking, 2 days, Total: 3 days'));

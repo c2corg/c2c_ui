@@ -170,6 +170,11 @@ const formatLengthInMeter = function (length: number) {
   return `${value}\u00a0${unit}`;
 };
 
+// 560 m, 38 000 m (fr): the totals and the tooltips of the height differences stay in meters, as the outings give them
+const formatHeightInMeter = function (height: number) {
+  return `${formatNumber(Math.round(height), $language?.current)}\u00a0m`;
+};
+
 // 12, 1,5 (fr): the outings of several activities count a fraction in each of them
 const formatCount = function (count: number) {
   return formatNumber(count, $language?.current, { maximumFractionDigits: 1 });
@@ -233,7 +238,7 @@ function withLabels<T>(histogram: StackedHistogram<T>, countUnit: (typeof UNITS)
   if (countUnit) {
     histogram.valueFormat(formatCount).valueLabel((count: number) => countLabel(count, countUnit));
   } else {
-    histogram.valueFormat(formatLengthInMeter);
+    histogram.valueFormat(formatHeightInMeter);
   }
   return histogram;
 }
