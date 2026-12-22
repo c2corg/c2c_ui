@@ -79,7 +79,7 @@ describe('MapBox', () => {
     expect(snowOverlays('b', ['skitouring'])).toBe(false);
   });
 
-  it('shows the sensitive areas by default on the map of a route or a waypoint only', () => {
+  it('shows the sensitive areas by default on the map of a route, a waypoint or an outing', () => {
     const shownByDefault = (type: string) =>
       mount(MapBox, {
         props: { document: { type, document_id: 1, areas: [], activities: [], geometry: {} } },
@@ -110,10 +110,11 @@ describe('MapBox', () => {
         .findComponent({ name: 'LazyMapView' })
         .props('protectionAreasByDefault');
 
-    // the page of a route says "Please refer to the map" when the view has some
+    // seen without asking: the page of a route says "Please refer to the map" when the view has some
     expect(shownByDefault('r')).toBe(true);
     expect(shownByDefault('w')).toBe(true);
-    expect(shownByDefault('o')).toBe(false);
+    expect(shownByDefault('o')).toBe(true);
+    expect(shownByDefault('b')).toBe(false);
   });
 
   it('downloads the track as GPX and KML, in WGS 84', async () => {
