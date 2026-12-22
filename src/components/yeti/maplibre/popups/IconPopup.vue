@@ -31,7 +31,7 @@ defineEmits<{ close: [] }>();
 .icon-popup {
   min-width: 150px;
   max-width: 100%;
-  background: var(--c2c-white);
+  background: var(--app-surface);
   color: var(--c2c-text);
   border-radius: 4px;
   box-shadow:
