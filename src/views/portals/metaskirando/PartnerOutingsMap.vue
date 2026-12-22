@@ -6,6 +6,7 @@
       ref="map"
       :documents="documents"
       overlay-scope="partner-outings"
+      snow-overlays
       :highlighted-document="highlightedDocument"
       :initial-extent="initialExtent"
       sync-url

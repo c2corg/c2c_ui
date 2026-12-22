@@ -11,6 +11,7 @@ import config from '@/js/config';
 import { lineCoordinates } from '@/js/geo/geometry';
 import { extentFromLonLat } from '@/js/geo/projection';
 import { getEmbeddedImage, getEmbeddedImageUrl, getImageUrl, type Image, type ImageFormat } from '@/js/image-urls';
+import { hasWinterActivity } from '@/js/winter-activities';
 
 // The format the browser takes in the <picture> of Thumbnail.vue and Markdown.vue: AVIF where it exists (no WebP:
 // c2corg/c2c_images#1160), else the original.
@@ -175,8 +176,6 @@ const IGN_SLOPES: OfflineLayer = { layer: layerTitled('IGN Slopes'), zooms: ZOOM
 const IGN_ES: OfflineLayer = { layer: layerTitled('IGN raster (es)'), zooms: ZOOMS, maxTiles: 400 };
 const ICGC: OfflineLayer = { layer: layerTitled('ICGC raster (ca)'), zooms: ZOOMS, maxTiles: 400 };
 
-export const SLOPE_ACTIVITIES = ['skitouring', 'snowshoeing', 'snow_ice_mixed', 'ice_climbing'];
-
 interface OfflineDocument {
   geometry?: { geom?: string | null; geom_detail?: string | null } | null;
   activities?: string[] | null;
@@ -191,7 +190,7 @@ export function offlineLayersOf(document: OfflineDocument): OfflineLayer[] {
   const france = countries.has('fr');
   const spain = countries.has('es');
   const catalonia = countries.has('catalonia');
-  const slopes = (document.activities ?? []).some((activity) => SLOPE_ACTIVITIES.includes(activity));
+  const slopes = hasWinterActivity(document.activities);
   return [
     OPENTOPOMAP,
     ...(swiss ? [SWISSTOPO] : []),

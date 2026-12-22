@@ -172,14 +172,77 @@ describe('winterRoutesOverlay', () => {
     let reply!: (value: Response) => void;
     fetchSpy.mockImplementationOnce(() => new Promise<Response>((resolve) => (reply = resolve)));
     click(undefined as never, handler);
-    // the layer is hidden, another overlay opens its card on the next click
-    Yetix.setShowWinterRoute(false);
-    click(undefined as never, handler);
+    // another overlay takes the next click and opens its card: with shift, which keeps the selection asked
+    host.click(true);
     reply(routeResponse(route(1)));
     await flushPromises();
     expect(host.popup.close).not.toHaveBeenCalled();
     // the selection is still the answer to its click
     expect(Yetix.winterRoutes.map((r) => r.properties.id)).toEqual([1]);
+  });
+  it('drops the answer when a later click that it did not get came, or another sheet, or the layer hidden', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const host = fakeHost();
+    const Yetix = useYetixStore();
+    Yetix.setShowWinterRoute(true);
+    winterRoutesOverlay((text) => text).add(newMap() as never, anchors, host);
+    const replies: ((value: Response) => void)[] = [];
+    fetchSpy.mockImplementation(() => new Promise<Response>((resolve) => replies.push(resolve)));
+    const ask = async (then: () => void) => {
+      click(undefined as never, host.handlers[0]);
+      then();
+      await nextTick();
+      replies.at(-1)!(routeResponse(route(1)));
+      await flushPromises();
+    };
+    // an icon over the route takes the next click, before this handler
+    await ask(() => host.click());
+    // a sheet opened from a list
+    await ask(() => host.state.resets++);
+    await ask(() => Yetix.setShowWinterRoute(false));
+    expect(Yetix.winterRoutes).toEqual([]);
+    expect(host.popup.close).not.toHaveBeenCalled();
+  });
+  it('leaves the click to a document or a track under the pointer, and selects nothing on a map without selection', () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => answer(route(1)));
+    const host = fakeHost();
+    useYetixStore().setShowWinterRoute(true);
+    winterRoutesOverlay((text) => text).add(newMap() as never, anchors, host);
+    host.hasDocumentAt.mockReturnValueOnce(true);
+    click(undefined as never, host.handlers[0]);
+    host.state.skiRoutesSelectable = false;
+    click(undefined as never, host.handlers[0]);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+  it('is hidden, without legend nor credit nor selection, where the map does not offer it', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const map = newMap();
+    const host = fakeHost();
+    const Yetix = useYetixStore();
+    Yetix.setShowWinterRoute(true);
+    winterRoutesOverlay((text) => text).add(map as never, anchors, host);
+    Yetix.setWinterRoutes([route(1)]);
+    host.state.snowOverlays.value = false;
+    await nextTick();
+    expect(map.layout['yeti-winter-routes'].visibility).toBe('none');
+    expect(Yetix.winterRouteLegend).toBeNull();
+    expect(host.setAttributions).toHaveBeenLastCalledWith('yeti-winter-routes', []);
+    expect(Yetix.winterRoutes).toEqual([]);
+    click(map, host.handlers[0]);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    // the choice of the user is kept: the layer comes back where it is offered
+    host.state.snowOverlays.value = true;
+    await nextTick();
+    expect(map.layout['yeti-winter-routes'].visibility).toBe('visible');
+  });
+  it('clears the selection when it is removed with its map', () => {
+    const Yetix = useYetixStore();
+    Yetix.setShowWinterRoute(true);
+    const overlay = winterRoutesOverlay((text) => text);
+    overlay.add(newMap() as never, anchors, fakeHost());
+    Yetix.setWinterRoutes([route(1)]);
+    overlay.remove();
+    expect(Yetix.winterRoutes).toEqual([]);
   });
   it('closes the card another layer opened under the click that found the route', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(() => answer(route(1)));

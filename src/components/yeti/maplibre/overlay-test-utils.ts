@@ -1,12 +1,14 @@
 // For the specs of the overlays: the host the page gives them
 import { vi } from 'vitest';
+import { ref } from 'vue';
 
 import type { OverlayHost } from './overlay';
 
 import type { MapPointerHandler } from '@/components/map/map-extension';
 import type { OverlayPopup, PopupOwner } from '@/components/map/overlay-popup';
 
-// handlers added, and a popup that records what it is asked
+// handlers added, and a popup that records what it is asked. The map of the host offers all, has no document, and counts
+// the clicks given to the handlers as C2cMap counts those of the map
 export function fakeHost() {
   const handlers: MapPointerHandler[] = [];
   // as the real one: one card at a time, closed only by its owner
@@ -24,13 +26,36 @@ export function fakeHost() {
     }),
     isOpen: vi.fn<OverlayPopup['isOpen']>((by) => shown && (by === undefined || by === owner)),
   };
+  // what a spec may change
+  const state = { snowOverlays: ref(true), skiRoutesSelectable: true, clicks: 0, resets: 0 };
   const host = {
     handlers,
     popup,
+    state,
     setAttributions: vi.fn<OverlayHost['setAttributions']>(),
+    openBulletin: vi.fn<OverlayHost['openBulletin']>(),
+    snowOverlays: () => state.snowOverlays.value,
+    skiRoutesSelectable: () => state.skiRoutesSelectable,
+    clickCount: () => state.clicks,
+    resetCount: () => state.resets,
+    hasDocumentAt: vi.fn<OverlayHost['hasDocumentAt']>(() => false),
+    // a click of the map that no handler of these had
+    click(shiftKey = false) {
+      state.clicks++;
+      if (!shiftKey) state.resets++;
+    },
     addPointerHandler(handler: MapPointerHandler) {
-      handlers.push(handler);
-      return () => handlers.splice(handlers.indexOf(handler), 1);
+      const counted: MapPointerHandler = {
+        ...handler,
+        onClick:
+          handler.onClick &&
+          ((event, hits) => {
+            host.click((event.originalEvent as MouseEvent | undefined)?.shiftKey);
+            return handler.onClick!(event, hits);
+          }),
+      };
+      handlers.push(counted);
+      return () => handlers.splice(handlers.indexOf(counted), 1);
     },
   };
   return host satisfies OverlayHost;

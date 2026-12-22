@@ -164,7 +164,7 @@ describe('bulletinsOverlay', () => {
       rating: { level: 3, problems: ['wind_slab'] },
     });
     (props['onOpen-bulletin'] as () => void)();
-    expect(Yetix.selectedBulletin).toEqual({ regionId: 'FR-03', name: 'Mont Blanc' });
+    expect(host.openBulletin).toHaveBeenCalledWith({ regionId: 'FR-03', name: 'Mont Blanc' });
     expect(host.popup.close).toHaveBeenCalled();
   });
   it('closes the popup on a click elsewhere, and does not take the clicks while hidden', async () => {

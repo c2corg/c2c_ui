@@ -25,6 +25,7 @@
         <lazy-map-view
           ref="mapInstance"
           :documents="new Array(document)"
+          :snow-overlays="snowOverlays"
           :check-protection-areas="['r', 'w'].includes(document.type!)"
           :protection-areas-by-default="document.type === 'w' && document.waypoint_type === 'paragliding_takeoff'"
           :tracks-filters="overlayFilters.outing"
@@ -96,6 +97,7 @@ import { KML_MIME, writeKml } from '@/js/geo/formats/kml';
 import type { ExportedFeature } from '@/js/geo/formats/xml';
 import { documentProperty, useDocumentType } from '@/js/properties';
 import utils from '@/js/utils';
+import { hasWinterActivity } from '@/js/winter-activities';
 import { TABLET_BREAKPOINT } from '@/stores/screen';
 
 const props = defineProps({ ...documentProperty });
@@ -109,6 +111,10 @@ const route = useRoute();
 const show3d = computed(() => ['r', 'o', 'w'].includes(props.document.type!));
 const { $documentUtils } = useGlobalProperties();
 const { documentType } = useDocumentType(props);
+// the avalanches, the bulletins and the ski routes: for a route or an outing of winter
+const snowOverlays = computed(
+  () => ['r', 'o'].includes(props.document.type!) && hasWinterActivity(props.document.activities)
+);
 // the "Tracks" and "Routes" overlays of the map show what is linked to the document
 const overlayFilters = computed(() => documentOverlayFilters(props.document));
 

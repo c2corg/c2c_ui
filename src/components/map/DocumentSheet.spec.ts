@@ -35,6 +35,13 @@ describe('DocumentSheet', () => {
     expect(wrapper.find('button:not(.document-sheet-close)').exists()).toBe(false);
   });
 
+  it('has a title without a link for what has no page', () => {
+    const wrapper = mountSheet({ to: undefined, thumbnail: { document_id: 3, filename: 'a.jpg' } });
+
+    expect(wrapper.find('h2').text()).toBe('Éperon de la Brenva');
+    expect(wrapper.find('a').exists()).toBe(false);
+  });
+
   it('links a thumbnail of the first image to the document, with a small open icon', () => {
     expect(mountSheet().find('.document-sheet-thumbnail').exists()).toBe(false);
 

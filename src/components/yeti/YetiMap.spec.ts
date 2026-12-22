@@ -6,6 +6,7 @@ import YetiMap from './YetiMap.vue';
 import { wpsAnswer } from './maplibre/yeti-result.spec';
 import { YETI_LAYER_PANEL_ID } from './yeti-map-settings';
 import { useYetixStore } from './yetix';
+import yetixEvents from './yetix-events';
 
 import C2cMap from '@/components/map/C2cMap.vue';
 import { resetMocks, state } from '@/components/map/maplibre-mock';
@@ -135,6 +136,65 @@ describe('YetiMap', () => {
     expect(stored['yeti-map-settings']).toEqual({ category: 'ortho' });
     expect(stored.settings).toBeUndefined();
     wrapper.unmount();
+  });
+
+  describe('the bulletins and the ski routes', () => {
+    const skiRoute = (id: number) => ({
+      type: 'Feature' as const,
+      geometry: {
+        type: 'LineString' as const,
+        coordinates: [
+          [6.8, 45.9],
+          [6.81, 45.91],
+        ],
+      },
+      properties: { id, start: 'Trelechamp', stop: `Summit ${id}` },
+    });
+    // the routes selected on the map, then "+" in their sheet
+    const addSelected = async (routes: ReturnType<typeof skiRoute>[]) => {
+      const added: unknown[] = [];
+      const listen = (feature: unknown) => added.push(feature);
+      yetixEvents.on('addFeature', listen);
+      const message = vi.spyOn(toast, 'toast').mockReturnValue(undefined as never);
+      const mounted = await mountYeti();
+      const Yetix = useYetixStore();
+      Yetix.setShowWinterRoute(true);
+      Yetix.setWinterRoutes(routes);
+      await flushPromises();
+      const button = mounted.wrapper.get('.winter-route-sheet .sheet-outing-button');
+      expect(button.attributes()).toMatchObject({ title: 'Add to my outing', 'aria-label': 'Add to my outing' });
+      await button.trigger('click');
+      await flushPromises();
+      yetixEvents.off('addFeature', listen);
+      return { ...mounted, Yetix, added, message };
+    };
+
+    it('adds the route selected to the outing under its name, and opens it', async () => {
+      const { wrapper, Yetix, added, message } = await addSelected([skiRoute(1)]);
+      expect(added).toEqual([skiRoute(1)]);
+      expect(Yetix.featuresTitle).toBe('From Trelechamp to Summit 1');
+      expect(Yetix.activeTab).toBe(2);
+      expect([Yetix.showWinterRoute, Yetix.winterRoutes.length]).toEqual([false, 0]);
+      expect(wrapper.find('.winter-route-sheet').exists()).toBe(false);
+      expect((message.mock.calls[0][0].message as HTMLElement).textContent).toContain('1 route added to your outing');
+      wrapper.unmount();
+    });
+    it('adds several routes, counted before the selection goes', async () => {
+      const { wrapper, added, message } = await addSelected([skiRoute(1), skiRoute(2)]);
+      expect(added).toHaveLength(2);
+      expect((message.mock.calls[0][0].message as HTMLElement).textContent).toContain('2 routes added to your outing');
+      wrapper.unmount();
+    });
+    it('shows those of an old ?yeti= link without keeping the choice, and writes them in no other key', async () => {
+      const { wrapper, map, router } = await mountYeti('/yeti?yeti=bulletins,winter-routes');
+      const Yetix = useYetixStore();
+      expect([Yetix.showAvalancheBulletins, Yetix.showWinterRoute]).toEqual([true, true]);
+      expect(map.layout['yeti-winter-routes'].visibility).toBe('visible');
+      expect(map.layout['yeti-bulletins-rated'].visibility).toBe('visible');
+      expect(getPreferences('Yeti').get('yeti-map-layers-overlays')).toBeFalsy();
+      expect(router.currentRoute.value.query).toEqual({ yeti: 'bulletins,winter-routes' });
+      wrapper.unmount();
+    });
   });
 
   describe('the route', () => {

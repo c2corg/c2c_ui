@@ -48,6 +48,7 @@ const configs = (): IconOverlayConfig[] => {
       id: 'yeti-data-avalanche',
       priority: 40,
       index: 3,
+      snow: true,
       color: DATA_AVALANCHE_COLOR,
       images: () => ({
         recent: dataAvalancheIcon(COLOR_RECENT),
@@ -78,6 +79,7 @@ const configs = (): IconOverlayConfig[] => {
       id: 'yeti-nivoses',
       priority: 41,
       index: 4,
+      snow: true,
       color: NIVOSES_COLOR,
       images: letterImages('nivoses', NIVOSES_COLOR),
       selector: ($t) => ({ title: $t('Nivose beacons'), image: 'nivose.png', small: true }),

@@ -11,6 +11,20 @@ export type MapAnchor = (typeof MAP_ANCHORS)[number];
 // the id of the layer to add before, undefined for the top of the stack (what `addLayer` takes)
 export type MapAnchors = Record<MapAnchor, string | undefined>;
 
+// What an overlay asks of the map it is on
+export interface MapContext {
+  // whether the map offers Data-Avalanche, the Nivose beacons, the avalanche bulletins and the ski routes (reactive)
+  snowOverlays(): boolean;
+  // whether ski routes can be selected on it (reactive)
+  skiRoutesSelectable(): boolean;
+  // the clicks of the map, counted, whichever handler has them
+  clickCount(): number;
+  // grows with each click without Shift and each sheet opened: what was asked before is no longer wanted
+  resetCount(): number;
+  // whether a click there is for a document or a track, which wins over what an overlay has under it
+  hasDocumentAt(event: MapMouseEvent): boolean;
+}
+
 // What the map gives its owner once its style is loaded (the `loaded` event). The style is made once and changed in place
 // (the base layer, 2D and 3D, the slopes show and hide layers): the layers added then stay, at their anchor.
 export interface MapLoaded {
@@ -19,6 +33,8 @@ export interface MapLoaded {
   // the popup of the map: one card at a time, for its overlays, the sensitive areas and its owner's. It moves the map to show
   // the card whole
   popup: OverlayPopup;
+  // for the overlays of the owner
+  context: MapContext;
 }
 
 // The built-in priorities: the editor has the clicks first, then the 3D view, then the documents. An owner picks a number

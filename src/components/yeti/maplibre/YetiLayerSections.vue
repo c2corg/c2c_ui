@@ -1,6 +1,6 @@
 <template>
   <!-- the section of Yeti in the layer panel of the shared map (the layer-sections slot of C2cMap): what it computes. What
-       it shows over the map is among the overlays of the panel (YetiOverlayChip.vue). Each button is a SelectorLayer of
+       it shows over the map is among the overlays of the panel (default-overlays.ts). Each button is a SelectorLayer of
        the store, as the OpenLayers panel had them -->
   <header>YETI</header>
   <div class="layer-group">

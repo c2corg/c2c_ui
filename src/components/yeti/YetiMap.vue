@@ -9,6 +9,9 @@
         show-recenter-on
         show-center-on-geolocation
         remember-settings
+        snow-overlays
+        ski-routes-selectable
+        owner-draws-bulletins-and-routes
         overlay-scope="yeti"
         sync-view
         :settings-key="YETI_SETTINGS_KEY"
@@ -24,25 +27,45 @@
         @edit-end="Yetix.setEditMode(false)"
       >
         <template #layer-sections><yeti-layer-sections /></template>
-        <template #before-data-avalanche><yeti-overlay-chip overlay="bulletins" /></template>
-        <template #after-data-avalanche><yeti-overlay-chip overlay="winterRoutes" /></template>
+        <!-- in the sheet of the ski routes selected: into "My outing" -->
+        <template #route-actions="{ routes }">
+          <button
+            type="button"
+            class="sheet-outing-button"
+            :title="$gettext('Add to my outing')"
+            :aria-label="$gettext('Add to my outing')"
+            @click="addToOuting(routes)"
+          >
+            <fa-icon icon="plus" />
+          </button>
+        </template>
       </c2c-map>
       <!-- what the layers on show tell: the risk, the winter routes -->
       <yeti-map-legend />
+      <!-- the message shown once the ski routes are added: the sheet is gone by then -->
+      <div>
+        <toast ref="toastLayer">
+          <template #title><span v-translate>Winter routes</span></template>
+          <span>
+            {{ $ngettext('%{n} route added to your outing', '%{n} routes added to your outing', addedRoutes) }}
+          </span>
+        </toast>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import type { Map as MapLibreMap } from 'maplibre-gl';
-import { computed, onBeforeUnmount, ref, shallowRef, toRaw, useId, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, toRaw, useId, useTemplateRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import C2cMap, { type MapEdit } from '@/components/map/C2cMap.vue';
 import type { MapLoaded, MapPointerHandler } from '@/components/map/map-extension';
+import { winterRouteTitle } from '@/components/map/winter-route';
+import Toast from '@/components/yeti/Toast.vue';
 import YetiMapLegend from '@/components/yeti/YetiMapLegend.vue';
 import YetiLayerSections from '@/components/yeti/maplibre/YetiLayerSections.vue';
-import YetiOverlayChip from '@/components/yeti/maplibre/YetiOverlayChip.vue';
 import { fetchRouteDocument, frameRouteDocument } from '@/components/yeti/maplibre/route-document';
 import { editGeometryToRoute, routeToEditGeometry } from '@/components/yeti/maplibre/route-edit';
 import { yetiOverlays } from '@/components/yeti/maplibre/yeti-overlays';
@@ -50,7 +73,8 @@ import { importRouteFile } from '@/components/yeti/route-import';
 import { migrateStoredLayers, YETI_LAYER_PANEL_ID, YETI_SETTINGS_KEY } from '@/components/yeti/yeti-map-settings';
 import { parseYetiUrl, withYetiUrl, YETI_URL_KEY, YETI_URL_LAYERS } from '@/components/yeti/yeti-url';
 import { useYetixStore } from '@/components/yeti/yetix';
-import type { RouteLine } from '@/components/yeti/yetix-types';
+import yetixEvents from '@/components/yeti/yetix-events';
+import type { RouteLine, SelectedBulletin, WinterRoute } from '@/components/yeti/yetix-types';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { fromLonLat, toLonLat } from '@/js/geo/projection';
 import type { EditGeometry } from '@/js/geo/track-edit/track-ops';
@@ -88,6 +112,24 @@ onBeforeUnmount(() => overlays.forEach((overlay) => overlay.remove()));
 function onDrop(event: DragEvent) {
   const file = event.dataTransfer?.files[0];
   if (file) void importRouteFile(file, $gettext);
+}
+
+// --- the ski routes selected, added to the route ---
+
+const toastLayer = useTemplateRef<InstanceType<typeof Toast>>('toastLayer');
+const addedRoutes = ref(0);
+
+async function addToOuting(routes: WinterRoute[]) {
+  addedRoutes.value = routes.length;
+  routes.forEach((winterRoute) => yetixEvents.emit('addFeature', winterRoute));
+  if (routes.length === 1) Yetix.setFeaturesTitle(winterRouteTitle(routes[0], $gettext, $language.current));
+  Yetix.setWinterRoutes([]);
+  // "My outing"
+  Yetix.setActiveTab(2);
+  Yetix.setShowWinterRoute(false);
+  // the message with its count
+  await nextTick();
+  toastLayer.value!.toast({ duration: 2000 });
 }
 
 // --- the route: drawn by routeOverlay, edited by the editor of the shared map (the `edit` prop) ---
@@ -132,12 +174,12 @@ watch(
 // --- what Yeti shows, in the URL (yeti-url.ts) ---
 
 const store = Yetix as unknown as Record<string, unknown>;
-// a link says which of its layers are shown: the others are hidden
+// a link says which of its layers are shown: the others are hidden, for this page only (the choice kept stays)
 const linkedLayers = parseYetiUrl(route.query);
 if (linkedLayers)
   for (const { id, flag, setter } of YETI_URL_LAYERS) {
     const show = linkedLayers.includes(id);
-    if (store[flag] !== show) (store[setter] as (show: boolean) => void)(show);
+    if (store[flag] !== show) (store[setter] as (show: boolean, persist: boolean) => void)(show, false);
   }
 const shownLayers = () => YETI_URL_LAYERS.filter(({ flag }) => store[flag]).map(({ id }) => id);
 function writeLayersToUrl() {
@@ -180,10 +222,13 @@ watch(
 const creditsByOwner = ref<Record<string, string[]>>({});
 const credits = computed(() => Object.values(creditsByOwner.value).flat());
 
-function onLoaded({ map, anchors, popup }: MapLoaded) {
+function onLoaded({ map, anchors, popup, context }: MapLoaded) {
   const host = {
+    ...context,
     addPointerHandler: (handler: MapPointerHandler) => mapElement.value!.addPointerHandler(handler),
     popup,
+    // the Bulletin tab of the panel (YetiView)
+    openBulletin: (bulletin: SelectedBulletin) => Yetix.setSelectedBulletin(bulletin),
     setAttributions(owner: string, list: string[]) {
       const others = Object.entries(creditsByOwner.value).filter(([name]) => name !== owner);
       creditsByOwner.value = Object.fromEntries(list.length ? [...others, [owner, list]] : others);
@@ -261,5 +306,22 @@ defineExpose({ getExtent: (projection?: string) => mapElement.value!.getExtent(p
   .map-container {
     min-height: 100%;
   }
+}
+
+/* "Add to my outing", a round icon button of the header of the sheet of the ski routes */
+.sheet-outing-button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  width: 2.1rem;
+  height: 2.1rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--c2c-primary);
+  color: white;
+  font-size: 0.95rem;
+  cursor: pointer;
 }
 </style>

@@ -66,7 +66,6 @@
         <input-checkbox v-model="winterRouteLayer.checked" @change="winterRouteLayer.action">
           <span v-translate>Visible layer</span>
         </input-checkbox>
-        <component :is="winterRouteLayer.contentComponent" v-if="winterRouteLayer.checked" class="mt-2" />
       </div>
     </div>
 

@@ -37,6 +37,21 @@ describe('MapInputRow', () => {
     expect(wrapper.findComponent({ name: 'C2cMap' }).props('show3d')).toBe(true);
   });
 
+  it('offers the layers of winter as the activities of the form say', async () => {
+    const wrapper = await mountRow(() => Promise.resolve({ data: {} }));
+    const snowOverlays = () => wrapper.findComponent({ name: 'C2cMap' }).props('snowOverlays');
+    expect(snowOverlays()).toBe(false);
+
+    await wrapper.setProps({
+      document: { type: 'r', activities: ['skitouring'], geometry: { geom: null, geom_detail: null } } as never,
+    });
+    expect(snowOverlays()).toBe(true);
+    await wrapper.setProps({
+      document: { type: 'r', activities: ['hiking'], geometry: { geom: null, geom_detail: null } } as never,
+    });
+    expect(snowOverlays()).toBe(false);
+  });
+
   it('invites the users uploading GPS files without a linked account to link one', async () => {
     const wrapper = await mountRow(() => Promise.resolve({ data: { strava: 'not-configured' } }));
 

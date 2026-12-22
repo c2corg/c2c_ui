@@ -68,6 +68,24 @@ describe('iconOverlay', () => {
     expect(map.layout['yeti-nivoses'].visibility).toBe('none');
     expect(Yetix.overlaysLayersSelector[4]).toMatchObject({ title: 'Nivose beacons', checked: false, small: true });
   });
+  it('is neither drawn nor asked for on a map that does not offer it, the choice kept', async () => {
+    const get = vi.spyOn(http, 'get').mockResolvedValue(httpResponse({ data: collection(station('Col', 6.5)) }));
+    const map = newMap();
+    const host = fakeHost();
+    host.state.snowOverlays.value = false;
+    const Yetix = useYetixStore();
+    Yetix.setShowNivoses(true);
+    overlayNamed('yeti-nivoses').add(map as never, anchors, host);
+    await flushPromises();
+    expect(map.layout['yeti-nivoses'].visibility).toBe('none');
+    expect(get).not.toHaveBeenCalled();
+    expect(Yetix.showNivoses).toBe(true);
+
+    host.state.snowOverlays.value = true;
+    await flushPromises();
+    expect(map.layout['yeti-nivoses'].visibility).toBe('visible');
+    expect(get).toHaveBeenCalledOnce();
+  });
   it('asks for its data when it is first shown only, and gives them to the store and the map, each with its icon', async () => {
     const get = vi.spyOn(http, 'get').mockResolvedValue(httpResponse({ data: collection(station('Col', 6.5)) }));
     const map = newMap();

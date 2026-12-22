@@ -332,15 +332,16 @@
                   v-model:opacity="protectionAreasOpacity"
                   @click="protectionAreasVisible = !protectionAreasVisible"
                 />
-                <!-- $gettext('Data-Avalanche') $gettext('Nivose beacons') $gettext('ROMMA stations') $gettext('FlowCapt sensors') $gettext('FF Vol Libre') -->
-                <template v-for="overlay of pointOverlays.buttons" :key="overlay.name">
-                  <!-- what the owner of the map puts on either side of Data-Avalanche: .overlay-chip elements -->
-                  <slot v-if="overlay.name === 'dataAvalanche'" name="before-data-avalanche" />
-                  <overlay-chip :layer="overlay.layer" :selected="overlay.isShown()" @click="overlay.toggle()">
-                    <template v-if="overlay.settings" #settings><component :is="overlay.settings" /></template>
-                  </overlay-chip>
-                  <slot v-if="overlay.name === 'dataAvalanche'" name="after-data-avalanche" />
-                </template>
+                <!-- $gettext('Avalanche bulletins') $gettext('Data-Avalanche') $gettext('Winter hiking routes') $gettext('Nivose beacons') $gettext('ROMMA stations') $gettext('FlowCapt sensors') $gettext('FF Vol Libre') -->
+                <overlay-chip
+                  v-for="overlay of overlayButtons"
+                  :key="overlay.name"
+                  :layer="overlay.layer"
+                  :selected="overlay.isShown()"
+                  @click="toggleOverlay(overlay.toggle)"
+                >
+                  <template v-if="overlay.settings" #settings><component :is="overlay.settings" /></template>
+                </overlay-chip>
               </div>
             </template>
             <template v-else-if="section === 'terrain' && is3d">
@@ -604,6 +605,27 @@
         </button>
       </template>
     </map-document-sheet>
+
+    <!-- the ski routes selected, in the place of the sheet of a document -->
+    <winter-route-sheet
+      v-if="routeSheetShown"
+      :routes="selectedRoutes"
+      :class="{ 'is-below': sheetBelow }"
+      :style="sheetBelow ? sheetStyle : undefined"
+      @close="closeRouteSheet"
+    >
+      <template v-if="$slots['route-actions']" #actions="{ routes }">
+        <slot name="route-actions" :routes="routes" />
+      </template>
+    </winter-route-sheet>
+
+    <!-- the bulletin of a region, over the page: what is being edited or read there stays. Over the whole page, but in
+         full screen, which only shows what is in its element -->
+    <teleport to="body" :disabled="isFullscreen">
+      <modal-card v-if="openedBulletin" ref="bulletinModal" @hide="openedBulletin = null">
+        <bulletin-detail :selected="openedBulletin" @close="openedBulletin = null" />
+      </modal-card>
+    </teleport>
   </div>
 </template>
 
@@ -650,6 +672,7 @@ import MapDocumentSheet from './MapDocumentSheet.vue';
 import MapEditToolbar, { type MapEditAction } from './MapEditToolbar.vue';
 import OverlayChip from './OverlayChip.vue';
 import SwissProtectionAreaInformation from './SwissProtectionAreaInformation.vue';
+import WinterRouteSheet from './WinterRouteSheet.vue';
 import { BIODIV_KINDS, biodivKind, isAerialArea, OTHER_KIND, type BiodivRule } from './biodiv-areas';
 import { useDefaultOverlayButtons, defaultOverlays } from './default-overlays';
 import {
@@ -709,6 +732,7 @@ import {
   LAYER_PANEL_SECTIONS,
   type LayerPanelSection,
   type MapAnchors,
+  type MapContext,
   type MapLoaded,
   type MapPointerHandler,
   POINTER_PRIORITY,
@@ -761,6 +785,10 @@ import {
   type WaypointsOverlayScope,
 } from './waypoints-overlay';
 
+import ModalCard from '@/components/generics/modals/ModalCard.vue';
+import type { OverlayHost, YetiOverlay } from '@/components/yeti/maplibre/overlay';
+import { useYetixStore } from '@/components/yeti/yetix';
+import type { SelectedBulletin } from '@/components/yeti/yetix-types';
 import biodivSportsService from '@/js/apis/biodivsports-service';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
@@ -797,6 +825,9 @@ import { useAppSettingsStore } from '@/stores/app-settings';
 import { useOfflineStore } from '@/stores/offline';
 import { PHONE_BREAKPOINT } from '@/stores/screen';
 import { useSyncedPreferencesStore } from '@/stores/synced-preferences';
+
+// the detail of an avalanche bulletin and its charts: only loaded when one is opened
+const BulletinDetail = defineAsyncComponent(() => import('@/components/yeti/BulletinDetail.vue'));
 
 setWorkerUrl(workerUrl);
 registerNoBlankProtocol();
@@ -884,6 +915,23 @@ const props = defineProps({
   },
   // on: the waypoints all in the colour of the site, not in the one of their category
   monochromeMarkers: {
+    type: Boolean,
+    default: false,
+  },
+  // on: a map of winter, which offers Data-Avalanche, the Nivose beacons, the avalanche bulletins and the ski routes. A
+  // layer switched on but not offered is neither drawn, fetched, clickable nor written in the URL; the choice is kept
+  snowOverlays: {
+    type: Boolean,
+    default: false,
+  },
+  // on: ski routes can be selected, shown in a sheet (the `route-actions` slot has what the page offers for them)
+  skiRoutesSelectable: {
+    type: Boolean,
+    default: false,
+  },
+  // on: the owner of the map draws the bulletins and the ski routes itself (Yeti, yeti-overlays.ts): the map does not add
+  // them, leaves them out of ?overlays= (Yeti has a key of its own) and has no legend for the routes (Yeti has its own)
+  ownerDrawsBulletinsAndRoutes: {
     type: Boolean,
     default: false,
   },
@@ -1344,7 +1392,11 @@ const baseLayers3d = [...orthoLayers, ...vectorLayers, worldLayer];
 
 // the button of the protection areas
 // the biodiv-sports areas (species and regulatory: nature reserves, biotope orders...) and the Swiss ones
-const pointOverlays = useDefaultOverlayButtons();
+const pointOverlays = useDefaultOverlayButtons({
+  snow: () => props.snowOverlays,
+  onYeti: () => props.ownerDrawsBulletinsAndRoutes,
+});
+const overlayButtons = pointOverlays.buttons;
 // what the link of the page says of them, else what this device shows (the store keeps it)
 if (initialSettings.points) pointOverlays.showOnly(initialSettings.points);
 const protectionAreasLayerButton = { title: 'Sensitive areas', image: 'fauna.jpg' };
@@ -1364,8 +1416,15 @@ const legendSlopes = computed(() =>
   flyover.value ? [] : mapSlopeLayers.filter((layer) => shownSlopes.value.includes(layer.title))
 );
 
+// those of the data the overlays of the map show, by overlay (setAttributions of their host)
+const overlayCredits = ref<Record<string, string[]>>({});
+function setAttributions(owner: string, credits: string[]) {
+  const others = Object.entries(overlayCredits.value).filter(([name]) => name !== owner);
+  overlayCredits.value = Object.fromEntries(credits.length ? [...others, [owner, credits]] : others);
+}
+
 // the credits of what is shown: the base layer (and the world one under the orthophotos in 3D), the slopes, the
-// protection areas, the terrain in 3D
+// protection areas, the terrain in 3D, the overlays
 const attributions = computed(() => {
   const shown = is3d.value
     ? [...[...orthoLayers, ...vectorLayers].filter((layer) => layer.title === base3d.value), worldLayer]
@@ -1381,7 +1440,7 @@ const attributions = computed(() => {
   if (partnerSources.value.length && !flyover.value) {
     credits.push($gettext('%{sources} contributors', { sources: partnerSources.value.join(', ') }));
   }
-  credits.push(...props.extraAttributions);
+  credits.push(...Object.values(overlayCredits.value).flat(), ...props.extraAttributions);
   return [...new Set(credits)];
 });
 
@@ -2376,7 +2435,7 @@ const sheetBelow = computed(
 const sheetStyle = shallowRef<Record<string, string> | undefined>();
 function placeSheet() {
   const map = rootElementEl.value;
-  if (!map || !sheetDocument.value || !sheetBelow.value) return;
+  if (!map || !(sheetDocument.value || routeSheetShown.value) || !sheetBelow.value) return;
   // the side menu covers the page at its left: the room it leaves is where the page starts
   const pageLeft = window.document.querySelector('.page-content')?.getBoundingClientRect().left ?? 0;
   const { left, width } = sheetPlacement(
@@ -2387,36 +2446,78 @@ function placeSheet() {
   );
   sheetStyle.value = { left: `${left}px`, right: 'auto', width: `${width}px`, maxWidth: 'none', margin: '0' };
 }
-watch([sheetDocument, sheetBelow, mapSize], placeSheet, { flush: 'post' });
+// the ski routes selected (the store, shared by the maps), where the map selects them and shows them
+const Yetix = useYetixStore();
+const selectedRoutes = computed(() =>
+  props.skiRoutesSelectable && props.snowOverlays && Yetix.showWinterRoute ? Yetix.winterRoutes : []
+);
+const routeSheetShown = computed(() => selectedRoutes.value.length > 0);
+watch([sheetDocument, routeSheetShown, sheetBelow, mapSize], placeSheet, { flush: 'post' });
 // false just after a tap opened the sheet: the click that follows it would land on its links
 const sheetReady = ref(true);
 let sheetTimeout: ReturnType<typeof setTimeout> | undefined;
 let stopFollowSheet: (() => void) | undefined;
 
+// below the map, the sheet may be under the window: the page follows it as it grows
+function followShownSheet() {
+  stopFollowSheet?.();
+  stopFollowSheet = undefined;
+  if (!sheetBelow.value) return;
+  nextTick(() => {
+    const sheet = rootElementEl.value?.querySelector<HTMLElement>('.map-document-sheet');
+    if (sheet && rootElementEl.value) stopFollowSheet = followSheet(sheet, rootElementEl.value);
+  });
+}
+
 function openSheet(document: C2cDocument, key: string | null, touch: boolean) {
   hideTrackTooltip();
+  // one sheet at a time, and no more answer for the ski routes asked before
+  resetCount++;
+  clearRoutes();
   sheetDocument.value = document;
   sheetKey.value = key;
   renderDocuments();
   clearTimeout(sheetTimeout);
   sheetReady.value = !touch;
   if (touch) sheetTimeout = setTimeout(() => (sheetReady.value = true), 500);
-  // below the map, it may be under the window: the page follows it as it grows
-  stopFollowSheet?.();
-  stopFollowSheet = undefined;
-  if (sheetBelow.value) {
-    nextTick(() => {
-      const sheet = rootElementEl.value?.querySelector<HTMLElement>('.map-document-sheet');
-      if (sheet && rootElementEl.value) stopFollowSheet = followSheet(sheet, rootElementEl.value);
-    });
-  }
+  followShownSheet();
 }
+
+function clearRoutes() {
+  if (props.skiRoutesSelectable && Yetix.winterRoutes.length) Yetix.setWinterRoutes([]);
+}
+
+// the sheet of the ski routes closed: the selection goes, and what is still asked for it
+function closeRouteSheet() {
+  resetCount++;
+  clearRoutes();
+}
+useEscapeLayer(routeSheetShown, closeRouteSheet);
+
+// a ski route selected takes the place of what else a click opened, or is still asking for
+watch(selectedRoutes, (routes) => {
+  if (!routes.length) return;
+  protectionClicks++;
+  recentRequest?.abort();
+  closeTrackPanel();
+  closeSheet();
+});
+// after the one above, which closes the sheet of a document and stops following it
+watch(
+  routeSheetShown,
+  (shown) => {
+    if (shown) followShownSheet();
+  },
+  { flush: 'post' }
+);
 
 // Escape closes it, as a dialog (unless a menu or the layers over it take the key first: escape-layer.ts); below the
 // map, a click anywhere else in the page too (on the map, onClick does)
 useEscapeLayer(() => !!sheetDocument.value, closeSheet);
 function onSheetOutsideClick(event: MouseEvent) {
-  if (sheetBelow.value && sheetDocument.value && !rootElementEl.value?.contains(event.target as Node)) closeSheet();
+  if (!sheetBelow.value || rootElementEl.value?.contains(event.target as Node)) return;
+  if (sheetDocument.value) closeSheet();
+  if (routeSheetShown.value) closeRouteSheet();
 }
 
 // the sheet was opened from a row of the "Tracks here" list, which waits behind it
@@ -2511,6 +2612,30 @@ function onClick3d(event: MapMouseEvent) {
   const target = event.originalEvent.target;
   if (!(target instanceof Element && target.closest('.map-3d-marker'))) closeSheet();
   return false;
+}
+
+// whether a click on this document does something (onDocumentsClick): not on the document of the page
+function isClickable(document: C2cDocument) {
+  const properties = document.properties as { nonInteractive?: boolean } | undefined;
+  if (properties?.nonInteractive) return document.type === 'w' && document.waypoint_type === 'access';
+  return (document.type as string) === 'z' || document.type === 's' || isNavigable(document);
+}
+
+// whether a click there is for a document or a track (3D markers and the tracks of GPS files included): it wins over a
+// bulletin or a ski route, whose handlers have the click before onDocumentsClick
+function hasDocumentAt(event: MapMouseEvent) {
+  const tolerance = isTouch(event) ? TOUCH_HIT_TOLERANCE : HIT_TOLERANCE;
+  if (is3d.value) {
+    const target = event.originalEvent.target;
+    if (target instanceof Element && target.closest('.map-3d-marker-link')) return true;
+    return tracksIn(hitsAt(event.point, tolerance, trackLayerIds)).length > 0;
+  }
+  const { clickedTracks, document } = pickAt(event.point, tolerance);
+  return (
+    clickedTracks.length > 0 ||
+    !!userTrackAt(event.point, tolerance) ||
+    (!!document && isClickable(document as C2cDocument))
+  );
 }
 
 // The card of a sensitive area is in the popup of the map (the one of the overlays: one card at a time), closed by a click
@@ -2648,21 +2773,86 @@ function anchors(): MapAnchors {
   };
 }
 
-// the overlays of points every map offers (default-overlays.ts), removed with the map
+// --- the overlays of the map (default-overlays.ts), removed with it ---
+
 const appContext = getCurrentInstance()!.appContext;
-const defaultOverlayInstances = defaultOverlays($gettext);
-onBeforeUnmount(() => defaultOverlayInstances.forEach((overlay) => overlay.remove()));
+const mapOverlays: YetiOverlay[] = defaultOverlays($gettext);
+onBeforeUnmount(() => mapOverlays.forEach((overlay) => overlay.remove()));
+
+// the clicks of the map, counted for the answers that come after them (MapContext)
+let clickCount = 0;
+let resetCount = 0;
+const mapContext: MapContext = {
+  snowOverlays: () => props.snowOverlays,
+  skiRoutesSelectable: () => props.skiRoutesSelectable,
+  clickCount: () => clickCount,
+  resetCount: () => resetCount,
+  hasDocumentAt,
+};
+
+// the detail of a bulletin, opened from its card, over the map
+const openedBulletin = shallowRef<SelectedBulletin | null>(null);
+const bulletinModal = useTemplateRef<InstanceType<typeof ModalCard>>('bulletinModal');
+watch(openedBulletin, (bulletin) => bulletin && bulletinModal.value?.show(), { flush: 'post' });
+useEscapeLayer(
+  () => !!openedBulletin.value,
+  () => (openedBulletin.value = null)
+);
+
+// what the overlays of the map are added with, once its style is loaded
+let overlayTarget: { map: MapLibreMap; anchors: MapAnchors; host: OverlayHost } | null = null;
+let snowOverlaysAdded = false;
+
+// The bulletins and the ski routes: their modules (and turf) are loaded the first time the map offers them, but on Yeti,
+// which adds them itself
+async function addSnowOverlays() {
+  const target = overlayTarget;
+  if (!target || snowOverlaysAdded || !props.snowOverlays || props.ownerDrawsBulletinsAndRoutes) return;
+  snowOverlaysAdded = true;
+  try {
+    const [{ bulletinsOverlay }, { winterRoutesOverlay }] = await Promise.all([
+      import('@/components/yeti/maplibre/bulletins-overlay'),
+      import('@/components/yeti/maplibre/winter-routes-overlay'),
+    ]);
+    // the map gone with its page meanwhile
+    if (map !== target.map) return;
+    for (const overlay of [bulletinsOverlay($gettext), winterRoutesOverlay($gettext)]) {
+      mapOverlays.push(overlay);
+      overlay.add(target.map, target.anchors, target.host);
+    }
+  } catch (error) {
+    // no network, or the chunk of a former version of the app: asked again the next time they are offered or clicked
+    snowOverlaysAdded = false;
+    console.warn(error);
+  }
+}
+// a click on a chip also asks again for what could not be loaded
+function toggleOverlay(toggle: () => void) {
+  toggle();
+  void addSnowOverlays();
+}
+watch(
+  () => props.snowOverlays,
+  (snow) => {
+    if (snow) void addSnowOverlays();
+    else openedBulletin.value = null;
+  }
+);
 
 function notifyLoaded(created: MapLibreMap) {
   const popup = createPopup(created, appContext);
   mapPopup = popup;
-  const loaded: MapLoaded = { map: created, anchors: anchors(), popup };
-  const host = {
+  const loaded: MapLoaded = { map: created, anchors: anchors(), popup, context: mapContext };
+  const host: OverlayHost = {
+    ...mapContext,
     addPointerHandler,
-    popup: mapPopup,
-    setAttributions: () => {},
+    popup,
+    setAttributions,
+    openBulletin: (bulletin) => (openedBulletin.value = bulletin),
   };
-  defaultOverlayInstances.forEach((overlay) => overlay.add(loaded.map, loaded.anchors, host));
+  mapOverlays.forEach((overlay) => overlay.add(loaded.map, loaded.anchors, host));
+  overlayTarget = { map: created, anchors: loaded.anchors, host };
+  void addSnowOverlays();
   emit('loaded', loaded);
 }
 
@@ -2684,6 +2874,8 @@ function hitsFor(handler: MapPointerHandler, event: MapMouseEvent) {
 }
 
 function dispatchClick(event: MapMouseEvent) {
+  clickCount++;
+  if (!(event.originalEvent as MouseEvent | undefined)?.shiftKey) resetCount++;
   for (const handler of handlers.list()) {
     if (handler.onClick && handler.onClick(event, hitsFor(handler, event)) === true) return;
   }
@@ -3238,6 +3430,7 @@ let trackPanelTimeout: ReturnType<typeof setTimeout> | undefined;
 let recentRequest: AbortController | undefined;
 
 function openTrackPanel(entries: TrackEntry[], touch: boolean) {
+  clearRoutes();
   closeSheet();
   trackPanelEntries.value = entries;
   trackPanelTruncated.value = false;
@@ -5331,6 +5524,11 @@ defineExpose({
   gap: 8px;
   /* room for the check badges */
   padding: 4px 4px 0 0;
+
+  /* the legend of the ski routes, a text: across the panel, once opened behind the gear of its chip */
+  :deep(.overlay-chip:has(.winter-route-legend)) {
+    grid-column: 1 / -1;
+  }
 }
 
 .overlay-group-filters {

@@ -1,7 +1,8 @@
-// The winter hiking routes: a WMS layer of the ENSG (raster tiles under the lines), the routes selected on the map drawn
-// over it, and the legend. A click asks the WMS which route is there (GetFeatureInfo), from the longitude and latitude
-// clicked and the bounds of the map: a raster has no feature to pick on the map. Shift adds to or takes from the
-// selection
+// The winter hiking routes (ski routes): a WMS layer of the ENSG (raster tiles under the lines), the routes selected on the
+// map drawn over it, and the legend. A click asks the WMS which route is there (GetFeatureInfo), from the longitude and
+// latitude clicked and the bounds of the map: a raster has no feature to pick on the map. Shift adds to or takes from the
+// selection, shown in the sheet of the map (WinterRouteSheet.vue). On the maps that offer it (the `snow-overlays` of
+// C2cMap): Yeti adds it, the other maps load it when they first offer it; routes are selected where the map allows it
 import type { GeoJSONSource, Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl';
 import { computed, watch } from 'vue';
 
@@ -9,7 +10,7 @@ import { ICON_MIN_ZOOM_MAPLIBRE } from './bulletins-overlay';
 import { overlayScope, type OverlayHost, type Translate, visibility, type YetiOverlay } from './overlay';
 
 import type { MapAnchors } from '@/components/map/map-extension';
-import WinterRouteLayerContent from '@/components/yeti/layers/WinterRouteLayerContent.vue';
+import { winterRouteKey } from '@/components/map/winter-route';
 import { useYetixStore } from '@/components/yeti/yetix';
 import type { WinterRoute } from '@/components/yeti/yetix-types';
 import { geometryToLonLat, fromLonLat } from '@/js/geo/projection';
@@ -150,13 +151,15 @@ export function winterRoutesOverlay($gettext: Translate): YetiOverlay {
           anchors.lines
         );
 
+        // switched on (the store, shared by the maps) and offered by this one
+        const shown = () => Yetix.showWinterRoute && host.snowOverlays();
+
         const selector = computed(() => ({
           id: 'winter-route',
           title: $gettext('Winter hiking routes'),
           checked: Yetix.showWinterRoute,
           action: () => Yetix.setShowWinterRoute(!Yetix.showWinterRoute),
           image: 'winter-route.png',
-          contentComponent: WinterRouteLayerContent,
         }));
         watch(selector, (value) => Yetix.addLayerToOverlaysLayersSelector({ ...value }, 1), {
           immediate: true,
@@ -174,20 +177,24 @@ export function winterRoutesOverlay($gettext: Translate): YetiOverlay {
           },
         ];
         watch(
-          () => Yetix.showWinterRoute,
+          shown,
           (show) => {
             for (const id of [ROUTES, HALO, SELECTED]) map.setLayoutProperty(id, 'visibility', visibility(show));
             Yetix.setWinterRouteLegend(show ? legend() : null);
             host.setAttributions(ROUTES, show ? [ATTRIBUTION] : []);
+            // a hidden layer has no selection
+            if (!show) Yetix.setWinterRoutes([]);
           },
           { immediate: true }
         );
         base.onRemove(() => {
           Yetix.setWinterRouteLegend(null);
           host.setAttributions(ROUTES, []);
+          // nor has a map that goes: the store is shared by the maps
+          Yetix.setWinterRoutes([]);
         });
 
-        // the selection is in the store: the panel adds it to the outing and clears it
+        // the selection is in the store: the sheet of the map shows it, the page adds it and clears it
         watch(
           () => Yetix.winterRoutes,
           (routes) =>
@@ -200,18 +207,17 @@ export function winterRoutesOverlay($gettext: Translate): YetiOverlay {
 
         let removed = false;
         base.onRemove(() => (removed = true));
-        // A click without shift starts a selection (`sequence`): the answers of the clicks before it are no longer wanted.
-        // The clicks with shift add to the selection of the clicks before them: their answers are applied in the order of
-        // the clicks, whichever comes first (`applied`: the application of the last click)
-        let sequence = 0;
+        // A click without shift starts a selection, as a sheet opened or closed does (resetCount): the answers of the
+        // clicks before it are no longer wanted. The clicks with shift add to the selection of the clicks before them:
+        // their answers are applied in the order of the clicks, whichever comes first (`applied`: the application of the
+        // last click)
         let applied: Promise<void> = Promise.resolve();
-        // the clicks of the map, all of them: the card that a click opened after this one asked is not for this answer to close
-        let clicks = 0;
-        const select = (event: MapMouseEvent, click: number) => {
+        const select = (event: MapMouseEvent) => {
           const shift = (event.originalEvent as MouseEvent).shiftKey;
           const { bounds, size, pixel } = questionAt(map, event.point);
-          if (!shift) sequence++;
-          const asked = sequence;
+          const asked = host.resetCount();
+          // all the clicks of the map: the card that a click opened after this one asked is not for this answer to close
+          const click = host.clickCount();
           const answer = fetch(featureInfoUrl(bounds, size, pixel))
             .then(async (response) => {
               if (!response.ok) throw new Error(`Winter route lookup failed: HTTP ${response.status}`);
@@ -233,18 +239,17 @@ export function winterRoutesOverlay($gettext: Translate): YetiOverlay {
             .then((outcome) => {
               if ('error' in outcome) throw outcome.error;
               const { json } = outcome;
-              if (removed || asked !== sequence) return;
+              if (removed || !shown() || asked !== host.resetCount()) return;
               // without shift, the selection starts again; getFeatureInfo gives one route
               const next = shift ? [...Yetix.winterRoutes] : [];
               const found = json.features.length ? routeInDegrees(json.features[0] as WinterRoute) : undefined;
               if (found) {
-                const same = next.findIndex((route) => route.properties.id === found.properties.id);
+                const same = next.findIndex((route) => winterRouteKey(route) === winterRouteKey(found));
                 // shift on a route selected takes it from the selection
                 if (same >= 0) next.splice(same, 1);
                 else next.push(found);
-                // what another layer opened under this click goes: the route is what was meant. Not the card of a click
-                // after it (the layer hidden meanwhile, a bulletin opened)
-                if (click === clicks) host.popup.close();
+                // what another layer opened under this click goes: the route is what was meant
+                if (click === host.clickCount()) host.popup.close();
               }
               Yetix.setWinterRoutes(next);
             })
@@ -252,12 +257,12 @@ export function winterRoutesOverlay($gettext: Translate): YetiOverlay {
         };
 
         // asked on each click: a raster has nothing to pick on the map. It cannot say at once whether a route is there,
-        // so the layers under it get the click as well
+        // so the layers under it get the click as well. A document or a track under the pointer has it
         base.addHandler(host, {
           priority: 45,
           onClick(event) {
-            const click = ++clicks;
-            if (Yetix.showWinterRoute && map.getZoom() >= ICON_MIN_ZOOM_MAPLIBRE) select(event, click);
+            const asks = shown() && host.skiRoutesSelectable() && map.getZoom() >= ICON_MIN_ZOOM_MAPLIBRE;
+            if (asks && !host.hasDocumentAt(event)) select(event);
             return false;
           },
         });

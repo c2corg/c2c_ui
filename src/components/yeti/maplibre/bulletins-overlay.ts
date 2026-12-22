@@ -1,9 +1,10 @@
 // The avalanche bulletins: the EAWS micro-regions of the c2c API (GeoJSON, polygons in degrees), the ones with no current
 // rating in grey below, the rated ones over them in the colour of their danger (a `match` expression on the id of the
 // region, as the ratings arrive), a diamond with the danger at the heart of each from zoom 11 (of OpenLayers), and the
-// popup of a region on a click
+// popup of a region on a click. On the maps that offer it (the `snow-overlays` of C2cMap): Yeti adds it, the other maps
+// load it when they first offer it
 import type { ExpressionSpecification, GeoJSONSource, Map as MapLibreMap, MapGeoJSONFeature } from 'maplibre-gl';
-import { computed, h, render, watch } from 'vue';
+import { computed, watch } from 'vue';
 
 import {
   currentIds,
@@ -16,11 +17,11 @@ import {
   type RatedRow,
   ratedRows,
 } from './bulletin-regions-layout';
+import { diamondSvg, ICON_SIZE } from './diamond-icon';
 import { addSvgImage } from './icon-images';
 import { overlayScope, type OverlayHost, type Translate, visibility, type YetiOverlay } from './overlay';
 import BulletinPopup, { type BulletinPopupData } from './popups/BulletinPopup.vue';
 
-import IconBra from '@/components/generics/icons/IconBra.vue';
 import type { MapAnchors } from '@/components/map/map-extension';
 import { useYetixStore } from '@/components/yeti/yetix';
 import avalancheBulletins, {
@@ -50,7 +51,6 @@ const FADE_START_ZOOM = 8;
 // the inner band along the borders (the halo of the former map) shows up to this zoom (OpenLayers)
 const BAND_MAX_ZOOM = 13;
 export const ICON_MIN_ZOOM = 11;
-const ICON_SIZE = 80;
 export const ZOOM_OFFSET = 1;
 // the same zoom for the layers that show with the diamonds, in the zoom of MapLibre (a hair under, for the zoom of a fit)
 export const ICON_MIN_ZOOM_MAPLIBRE = ICON_MIN_ZOOM - ZOOM_OFFSET - 0.001;
@@ -89,15 +89,6 @@ const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: 
 const NONE: ExpressionSpecification = ['in', ['get', 'id'], ['literal', []]];
 
 type Region = GeoJSON.Feature<GeoJSON.Geometry, AvalancheRegionProperties>;
-
-// the diamond of IconBra (one source for the popup and the map), as the SVG of an image
-export function diamondSvg(level: number): string {
-  const container = document.createElement('div');
-  render(h(IconBra, { level, size: ICON_SIZE }), container);
-  const svg = container.innerHTML;
-  render(null, container);
-  return svg;
-}
 
 // the colour of the rated regions: by id, one branch for each danger level
 export function ratedColor(byLevel: Map<number, string[]>): ExpressionSpecification | string {
@@ -212,6 +203,8 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
 
         let removed = false;
         base.onRemove(() => (removed = true));
+        // switched on (the store, shared by the maps) and offered by this one
+        const shown = () => Yetix.showAvalancheBulletins && host.snowOverlays();
 
         // --- what the layer shows: each part loaded (and retried) on its own whenever the layer is shown
         let regions: Region[] = [];
@@ -316,7 +309,7 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
             if (removed) return;
             // the colours and diamonds of the ended ratings go, whatever becomes of the request for the next ones
             refreshStyles();
-            if (Yetix.showAvalancheBulletins) void loadRatings();
+            if (shown()) void loadRatings();
           }, delay);
         }
         // true once the ratings are fetched again (the popup of a region then reads them anew)
@@ -371,7 +364,7 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
         };
 
         const onMoveEnd = () => {
-          if (Yetix.showAvalancheBulletins && regions.length) updateDiamonds();
+          if (shown() && regions.length) updateDiamonds();
         };
         map.on('moveend', onMoveEnd);
         base.onRemove(() => map.off('moveend', onMoveEnd));
@@ -402,7 +395,7 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
           if (host.popup.isOpen(owner)) host.popup.close(owner);
         };
         watch(
-          () => Yetix.showAvalancheBulletins,
+          shown,
           (show) => {
             for (const id of layerIds) map.setLayoutProperty(id, 'visibility', visibility(show));
             if (show) {
@@ -441,7 +434,7 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
             {
               data,
               'onOpen-bulletin': () => {
-                Yetix.setSelectedBulletin({ regionId: data.regionId, name: data.name ?? data.regionId });
+                host.openBulletin({ regionId: data.regionId, name: data.name ?? data.regionId });
                 close();
               },
             },
@@ -454,10 +447,11 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
           priority: 50,
           layers: [NEUTRAL, RATED],
           onClick(event, hits: MapGeoJSONFeature[]) {
-            if (!Yetix.showAvalancheBulletins) return false;
+            if (!shown()) return false;
             const hit = hits[0];
             const regionId = hit?.properties?.id as string | undefined;
-            if (!hit || !regionId) {
+            // a document or a track over the region has the click
+            if (!hit || !regionId || host.hasDocumentAt(event)) {
               close();
               return false;
             }

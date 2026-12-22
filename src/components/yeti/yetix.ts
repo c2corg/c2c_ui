@@ -291,16 +291,16 @@ export const useYetixStore = defineStore('yetix', () => {
   function setSelectedBulletin(bulletin: SelectedBulletin | null) {
     state.selectedBulletin = bulletin;
   }
-  function setShowAvalancheBulletins(showAvalancheBulletins: boolean) {
+  function setShowAvalancheBulletins(showAvalancheBulletins: boolean, persist = true) {
     state.showAvalancheBulletins = showAvalancheBulletins;
-    setOverlaysToLocalStorage({ avalanche: showAvalancheBulletins });
+    if (persist) setOverlaysToLocalStorage({ avalanche: showAvalancheBulletins });
   }
   function setWinterRoutes(routes: WinterRoute[]) {
     state.winterRoutes = routes;
   }
-  function setShowWinterRoute(showWinterRoute: boolean) {
+  function setShowWinterRoute(showWinterRoute: boolean, persist = true) {
     state.showWinterRoute = showWinterRoute;
-    setOverlaysToLocalStorage({ winterRoute: showWinterRoute });
+    if (persist) setOverlaysToLocalStorage({ winterRoute: showWinterRoute });
   }
   function setWinterRouteLegend(winterRouteLegend: WinterRouteLegendItem[] | null) {
     state.winterRouteLegend = winterRouteLegend;

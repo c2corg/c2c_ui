@@ -35,6 +35,21 @@ const mockRequests = () => {
   return { getAll, answers };
 };
 
+// the ski routes selected, given to the button of the page as the sheet of the map gives them
+let selectedRoutes: unknown[] = [];
+const added: unknown[] = [];
+const MapTracksPanelStub = {
+  name: 'MapTracksPanel',
+  props: { showWaypoints: Boolean },
+  methods: {
+    async addGpsFile(file: { source: string }) {
+      added.push(file.source);
+      useGpsFilesStore().files.push(file as never);
+    },
+  },
+  render: () => null,
+};
+
 const mountView = async (url: string, isMobile = false) => {
   const pinia = createPinia();
   setActivePinia(pinia);
@@ -59,6 +74,7 @@ const mountView = async (url: string, isMobile = false) => {
       stubs: {
         C2cMap: {
           name: 'C2cMap',
+          inheritAttrs: false,
           props: {
             documents: Array,
             forceFilter: Boolean,
@@ -70,9 +86,14 @@ const mountView = async (url: string, isMobile = false) => {
             densityFilterCount: Number,
             densitySettingsTitle: String,
             protectionAreasByDefault: Boolean,
+            snowOverlays: Boolean,
+            skiRoutesSelectable: Boolean,
           },
-          render: () => null,
+          render(this: { $slots: Record<string, (props: object) => unknown> }) {
+            return selectedRoutes.length ? this.$slots['route-actions']?.({ routes: selectedRoutes }) : null;
+          },
         },
+        MapTracksPanel: MapTracksPanelStub,
       },
     },
   });
@@ -235,6 +256,40 @@ describe('WaypointsMapView', () => {
     map().vm.$emit('waypoints-overlay', true);
     await flushPromises();
     expect(getAll).toHaveBeenCalledTimes(2);
+  });
+
+  it('offers the layers of winter and adds the ski routes selected to the tracks, once', async () => {
+    mockRequests();
+    const skiRoute = (id: number) => ({
+      type: 'Feature',
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [6.8, 45.9],
+          [6.81, 45.91],
+        ],
+      },
+      properties: { id, name: `Route ${id}` },
+    });
+    selectedRoutes = [skiRoute(1), skiRoute(2)];
+    const { wrapper, map } = await mountView('/map');
+    expect(map().props()).toMatchObject({ snowOverlays: true, skiRoutesSelectable: true });
+    const button = () => wrapper.find('.sheet-track-button');
+    expect(button().attributes()).toMatchObject({ title: 'Add to my tracks', 'aria-label': 'Add to my tracks' });
+
+    await button().trigger('click');
+    await flushPromises();
+    expect(added).toEqual(['winter-route-1', 'winter-route-2']);
+    const files = useGpsFilesStore().files;
+    expect(files.map((file) => file.tracks[0].name)).toEqual(['Route 1', 'Route 2']);
+    expect(button().attributes('title')).toBe('In my tracks');
+    expect(button().classes()).toContain('is-added');
+
+    // again: the panel is given the files it has, which it adds once
+    await button().trigger('click');
+    await flushPromises();
+    expect(added).toEqual(['winter-route-1', 'winter-route-2', 'winter-route-1', 'winter-route-2']);
+    selectedRoutes = [];
   });
 
   describe('a track drawn on the map', () => {
