@@ -7,9 +7,8 @@ import { riskOverlay } from './risk-overlay';
 import { routeOverlay } from './route-overlay';
 import { winterRoutesOverlay } from './winter-routes-overlay';
 
-// the coverage under the risk: it whitens the map around the area, the risk is drawn over it. The bulletins come after the
-// risk: MapLibre blends (multiply) a layer with the previous layer only, so the risk image must follow the coverage
-// directly, and it was lost when the bulletins were put between them
+// the coverage under the risk: it whitens the map around the area, the risk is drawn over it. In 3D, MapLibre blends the
+// risk (multiply) with nothing if a layer of symbols or circles is right under it (maplibre/maplibre-gl-js#9103)
 export const yetiOverlays = ($gettext: Translate): YetiOverlay[] => [
   coverageOverlay($gettext),
   riskOverlay($gettext),

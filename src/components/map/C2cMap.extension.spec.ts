@@ -241,7 +241,7 @@ describe('C2cMap, for its owner', () => {
 
   describe('the attributions', () => {
     const credits = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) =>
-      wrapper.findAll('.ol-attribution li').map((li) => li.text());
+      wrapper.findAll('.ol-attribution li:not(.c2c-map-edit-link)').map((li) => li.text());
 
     it('lists those of its owner after those of its layers, and follows them', async () => {
       const { wrapper } = await mountMap({ extraAttributions: ['Service A'] });

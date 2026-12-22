@@ -5,7 +5,7 @@ import { defineComponent, h, reactive } from 'vue';
 import type { LocationQueryRaw, Router } from 'vue-router';
 
 import C2cMap from './C2cMap.vue';
-import { type FakeMap, resetMocks, state } from './maplibre-mock';
+import { FakeMap, resetMocks, state } from './maplibre-mock';
 import { mountMap as mount } from './test-utils';
 import { storeWaypointsOverlay } from './waypoints-overlay';
 
@@ -18,6 +18,7 @@ import respecterCestProtegerService from '@/js/apis/respectercestproteger-servic
 import bus from '@/js/event-bus';
 import { extentToLonLat, fromLonLat } from '@/js/geo/projection';
 import type { EditGeometry } from '@/js/geo/track-edit/track-ops';
+import { useAppSettingsStore } from '@/stores/app-settings';
 import { useOfflineStore } from '@/stores/offline';
 
 vi.mock('maplibre-gl', () => import('./maplibre-mock'));
@@ -523,6 +524,39 @@ describe('C2cMap', () => {
     wrapper.unmount();
   });
 
+  it('is dark where a tile is missing on the dark theme, and follows a change of theme', async () => {
+    const { wrapper, map } = await mountMap();
+    const appSettings = useAppSettingsStore();
+    expect(map.paint.background['background-color']).toBe('white');
+    appSettings.setTheme('dark');
+    await flushPromises();
+    expect(map.paint.background['background-color']).toBe('#3a3a3a');
+    appSettings.setTheme('light');
+    await flushPromises();
+    expect(map.paint.background['background-color']).toBe('white');
+    wrapper.unmount();
+  });
+
+  it('leaves the layers alone when the theme changes before the style is loaded', async () => {
+    const fire = FakeMap.prototype.fire;
+    const held = vi.spyOn(FakeMap.prototype, 'fire').mockImplementation(function (this: FakeMap, type, event) {
+      if (type !== 'load') fire.call(this, type, event);
+    });
+    const { wrapper, map } = await mountMap();
+    // MapLibre throws until its style is loaded
+    const setLayoutProperty = vi.spyOn(map, 'setLayoutProperty');
+    useAppSettingsStore().setTheme('dark');
+    await flushPromises();
+    expect(setLayoutProperty).not.toHaveBeenCalled();
+
+    held.mockRestore();
+    map.fire('load');
+    await flushPromises();
+    expect(map.paint.background['background-color']).toBe('#3a3a3a');
+    useAppSettingsStore().setTheme('light');
+    wrapper.unmount();
+  });
+
   describe('the grey map', () => {
     const FORCE_GREY = 'map.force_grey_with_slopes';
     const forced = () => {
@@ -587,6 +621,30 @@ describe('C2cMap', () => {
       expect(above.map.layout['grey-map'].visibility).toBe('visible');
       expect(above.wrapper.find('.c2c-map-slopes-legend').exists()).toBe(true);
       above.wrapper.unmount();
+    });
+
+    it('has one legend bar for each slope layer shown', async () => {
+      const { wrapper } = await mountMap();
+      const legend = wrapper.find('.c2c-map-slopes-legend');
+      const bars = () => legend.findAll('.c2c-map-slopes-ramp').map((bar) => bar.attributes('aria-label'));
+      const buttons = () => wrapper.findAll('.ol-control-layer-switcher .layer-group')[1].findAll(':scope > *');
+      expect(bars()).toEqual([]);
+      await buttons()[2].trigger('click');
+      expect(bars()).toEqual(['SwissTopo Slopes']);
+      await buttons()[1].trigger('click');
+      expect(bars()).toEqual(['IGN Slopes', 'SwissTopo Slopes']);
+      await buttons()[2].trigger('click');
+      await buttons()[1].trigger('click');
+      expect(bars()).toEqual([]);
+      wrapper.unmount();
+    });
+
+    it('offers to edit the map of OpenStreetMap in its credits, not as a button', async () => {
+      const { wrapper } = await mountMap();
+      const link = wrapper.find('.c2c-map-controls-above .ol-attribution a[href*="openstreetmap.org/#map="]');
+      expect(link.exists()).toBe(true);
+      expect(wrapper.find('.ol-control-edit-map').exists()).toBe(false);
+      wrapper.unmount();
     });
 
     it('reads the live zoom when the box is changed, not that of the last move', async () => {
@@ -966,6 +1024,152 @@ describe('C2cMap', () => {
     wrapper.unmount();
   });
 
+  describe('the tracks of the partner outings, in the Outings overlay', () => {
+    const hike = {
+      document_id: 1,
+      type: 'o',
+      title: 'Hike',
+      geometry: { geom_detail: line([6.8, 45.9], [6.81, 45.91]) },
+    };
+    const partner = (source: string, id: number) => ({
+      id: `${source}:${id}`,
+      source,
+      url: `https://${source}.example/${id}`,
+      type: 'o',
+      title: `Partner ${id}`,
+      date_end: '2024-01-03',
+      geometry: { geom_detail: line([6.82, 45.9], [6.83, 45.91]) },
+    });
+    const outingsChip = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) =>
+      wrapper.findAll('.overlay-chip').find((chip) => chip.find('.overlay-chip-title').text() === 'Outings')!;
+    const show = async (props: Record<string, unknown> = {}, path = '/') => {
+      const getTracks = vi.spyOn(c2c, 'getOutingsTracks').mockImplementation((async (
+        params: Record<string, unknown>
+      ) => ({
+        data: {
+          documents: params.partners ? [hike, partner('skitour', 2), partner('gulliver', 3)] : [hike],
+          truncated: false,
+        },
+      })) as never);
+      vi.spyOn(c2c, 'getOutingsHeatmap').mockResolvedValue({ data: { buckets: [] } } as never);
+      const mounted = await mountMap(props, path);
+      mounted.map.zoom = 15;
+      // a link can have it on already
+      if (!outingsChip(mounted.wrapper).classes().includes('selected'))
+        await outingsChip(mounted.wrapper).trigger('click');
+      else mounted.map.fire('moveend');
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      await flushPromises();
+      return { ...mounted, getTracks };
+    };
+    const option = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) =>
+      outingsChip(wrapper).find('.overlay-chip-settings input[type=checkbox]');
+    const features = (map: FakeMap) => (map.data['tracks-outing'] as FeatureCollection).features;
+    const queryOf = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) =>
+      (wrapper.vm as unknown as { $route: { query: Record<string, string> } }).$route.query;
+
+    it('are off by default: the option is behind the gear of the overlay, and the API is not asked', async () => {
+      const { wrapper, map, getTracks } = await show();
+
+      expect(getTracks).toHaveBeenCalledTimes(1);
+      expect(getTracks.mock.calls[0][0]).not.toHaveProperty('partners');
+      expect(option(wrapper).exists()).toBe(false);
+      expect(outingsChip(wrapper).find('.overlay-chip-config').exists()).toBe(true);
+      // only the outings overlay has the option
+      expect(
+        wrapper.findAll('.overlay-chip-config').filter((gear) => gear.element.closest('.overlay-chip'))
+      ).toHaveLength(1);
+      expect(features(map)).toHaveLength(1);
+      expect(wrapper.find('.ol-attribution').text()).not.toContain('contributors');
+      wrapper.unmount();
+    });
+
+    it('are asked with partners=1 once the option is checked, drawn by source, and credited', async () => {
+      const { wrapper, map, getTracks } = await show({ syncUrl: true });
+      await outingsChip(wrapper).find('.overlay-chip-config').trigger('click');
+
+      await option(wrapper).setValue(true);
+      await flushPromises();
+
+      expect(getTracks).toHaveBeenCalledTimes(2);
+      expect(getTracks.mock.calls[1][0]).toMatchObject({ partners: 1 });
+      expect(features(map).map((feature) => feature.properties)).toEqual([
+        { key: 'track:outing:1' },
+        { key: 'track:outing:skitour:2', source: 'skitour' },
+        { key: 'track:outing:gulliver:3', source: 'gulliver' },
+      ]);
+      expect(wrapper.find('.ol-attribution').text()).toContain('gulliver, skitour contributors');
+      expect(queryOf(wrapper).overlays).toBe('outing,partners');
+
+      // unchecked: the tracks of c2c only, and no credit
+      await option(wrapper).setValue(false);
+      await flushPromises();
+      expect(getTracks.mock.calls[2][0]).not.toHaveProperty('partners');
+      expect(features(map)).toHaveLength(1);
+      expect(wrapper.find('.ol-attribution').text()).not.toContain('contributors');
+      expect(queryOf(wrapper).overlays).toBe('outing');
+      wrapper.unmount();
+    });
+
+    it('are asked from the start by a link with the token, and not by the heatmap', async () => {
+      const { wrapper, map, getTracks } = await show({ syncUrl: true }, '/?overlays=outing,partners');
+
+      expect(getTracks.mock.calls[0][0]).toMatchObject({ partners: 1 });
+      expect(features(map)).toHaveLength(3);
+      await outingsChip(wrapper).find('.overlay-chip-config').trigger('click');
+      expect((option(wrapper).element as HTMLInputElement).checked).toBe(true);
+
+      // too many tracks: the density, of c2c
+      const heatmap = vi.spyOn(c2c, 'getOutingsHeatmap');
+      getTracks.mockResolvedValue({ data: { documents: [], truncated: true } } as never);
+      map.extent = [0, 40, 10, 50];
+      map.fire('moveend');
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      await flushPromises();
+      expect(heatmap.mock.calls.at(-1)![0]).not.toHaveProperty('partners');
+      expect(wrapper.find('.ol-attribution').text()).not.toContain('contributors');
+      wrapper.unmount();
+    });
+
+    it('are not in the lists of the pages, which are of the documents of c2c', async () => {
+      const { wrapper } = await show({ syncUrl: true }, '/?overlays=outing,partners');
+
+      expect(wrapper.emitted('overlay-tracks')!.at(-1)).toEqual([[hike]]);
+      wrapper.unmount();
+    });
+
+    it('open the page of the partner in the panel of the tracks, not a document of c2c', async () => {
+      const { wrapper, map } = await show({ syncUrl: true }, '/?overlays=outing,partners');
+      map.rendered = [
+        {
+          layer: { id: 'tracks-outing-line' },
+          geometry: { type: 'LineString' },
+          properties: { key: 'track:outing:1' },
+        },
+        {
+          layer: { id: 'tracks-outing-line' },
+          geometry: { type: 'LineString' },
+          properties: { key: 'track:outing:skitour:2', source: 'skitour' },
+        },
+      ];
+
+      map.fire('click', {
+        point: { x: 10, y: 10 },
+        lngLat: { lng: 6.8, lat: 45.9 },
+        originalEvent: { pointerType: 'mouse' },
+      });
+      await flushPromises();
+
+      const links = wrapper.findAll('.ol-track-panel li a');
+      expect(links.map((link) => [link.text(), link.attributes('href')])).toEqual([
+        ['Partner 2', 'https://skitour.example/2'],
+        ['Hike', '/outings/1'],
+      ]);
+      expect(links[0].attributes('target')).toBe('_blank');
+      wrapper.unmount();
+    });
+  });
+
   describe('a click on the density of an overlay', () => {
     const outingLine = line([6.8, 45.9], [6.81, 45.91]);
     const recentOuting = (title: string) => ({
@@ -1079,6 +1283,98 @@ describe('C2cMap', () => {
       expect(wrapper.find('.ol-track-panel').text()).toContain('Recent hike');
       expect(identify).toHaveBeenCalledTimes(1);
       wrapper.unmount();
+    });
+  });
+
+  describe('the filters of the page on the density overlays', () => {
+    // a page that gives the map filters of its own, as /map does (WaypointsMapView.vue)
+    const filtered = (props: Record<string, unknown>) =>
+      defineComponent({
+        setup: () => () =>
+          h(C2cMap, props, {
+            'density-settings': ({ type }: { type: string }) =>
+              h('p', { class: `my-filter my-filter-${type}` }, 'Skiing'),
+            'density-filters': () => h('p', { class: 'my-tags' }, 'tags'),
+          }),
+      });
+    const chip = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper'], title: string) =>
+      wrapper.findAll('.overlay-chip').find((candidate) => candidate.text().startsWith(title))!;
+
+    it('puts a gear on the Outings and Routes chips, with the number of filters on, and what the page puts in a popover', async () => {
+      vi.spyOn(c2c, 'getOutingsHeatmap').mockResolvedValue({ data: { buckets: [] } } as never);
+      vi.spyOn(c2c, 'getRoutesHeatmap').mockResolvedValue({ data: { buckets: [] } } as never);
+      const { wrapper } = await mount(
+        {},
+        filtered({ syncUrl: true, densitySettingsTitle: 'Activities', densityFilterCount: 2 }),
+        '/?overlays=outing'
+      );
+      await flushPromises();
+
+      // the chip that is on has a gear and the tags are under the chips; the other one has neither
+      expect(chip(wrapper, 'Outings').find('.overlay-chip-config').exists()).toBe(true);
+      expect(chip(wrapper, 'Outings').find('.overlay-chip-badge').text()).toBe('2');
+      expect(chip(wrapper, 'Routes').find('.overlay-chip-config').exists()).toBe(false);
+      expect(wrapper.find('.overlay-group-filters .my-tags').exists()).toBe(true);
+
+      // the panel, which is over the page on a small map: the gear is in the body
+      await wrapper.get('.ol-control-layer-switcher-button button').trigger('click');
+      (document.querySelector('.overlay-chip-config') as HTMLElement).click();
+      await flushPromises();
+      expect(document.querySelector('.map-popover .my-filter-outing')).not.toBeNull();
+      expect(document.querySelector('.map-popover-title')!.textContent).toBe('Activities');
+
+      // a click in the popover is not outside the panel of the layers: it stays open
+      document.querySelector('.my-filter')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      await flushPromises();
+      expect((document.querySelector('.ol-control-layer-switcher') as HTMLElement).style.display).not.toBe('none');
+
+      // the panel closed from its button, as with the keyboard (no pointer outside the popover): the popover with it
+      (document.querySelector('.ol-control-layer-switcher-close') as HTMLElement).click();
+      await flushPromises();
+      expect(document.querySelector('.map-popover')).toBeNull();
+      wrapper.unmount();
+    });
+
+    it('has no filter gear nor tags on a page that has no filters for them, as a list', async () => {
+      vi.spyOn(c2c, 'getOutingsHeatmap').mockResolvedValue({ data: { buckets: [] } } as never);
+      const { wrapper } = await mountMap({ syncUrl: true }, '/?overlays=outing,route');
+      // the gear of the outings overlay is the one of its partner tracks, not a filter of the page
+      expect(chip(wrapper, 'Routes').find('.overlay-chip-config').exists()).toBe(false);
+      expect(wrapper.find('.overlay-group-filters').exists()).toBe(false);
+      wrapper.unmount();
+    });
+
+    it('asks the API once for a burst of changes of the filters, for each overlay', async () => {
+      vi.useFakeTimers();
+      try {
+        const outings = vi.spyOn(c2c, 'getOutingsHeatmap').mockResolvedValue({ data: { buckets: [] } } as never);
+        const routes = vi.spyOn(c2c, 'getRoutesHeatmap').mockResolvedValue({ data: { buckets: [] } } as never);
+        const props = reactive<Record<string, unknown>>({ syncUrl: true, tracksFilters: null, routesFilters: null });
+        const { wrapper } = await mount(
+          {},
+          defineComponent({ setup: () => () => h(C2cMap, props) }),
+          '/?overlays=outing,route'
+        );
+        await flushPromises();
+        expect([outings, routes].map((spy) => spy.mock.calls.length)).toEqual([1, 1]);
+
+        for (const act of ['skitouring', 'skitouring,hiking', 'skitouring,hiking,snowshoeing']) {
+          props.tracksFilters = { act };
+          props.routesFilters = { act };
+          await flushPromises();
+          await vi.advanceTimersByTimeAsync(100);
+        }
+        // nothing asked yet: the last change is waited for
+        expect([outings, routes].map((spy) => spy.mock.calls.length)).toEqual([1, 1]);
+
+        await vi.advanceTimersByTimeAsync(300);
+        expect([outings, routes].map((spy) => spy.mock.calls.length)).toEqual([2, 2]);
+        expect(outings.mock.calls[1][0]).toMatchObject({ act: 'skitouring,hiking,snowshoeing' });
+        expect(routes.mock.calls[1][0]).toMatchObject({ act: 'skitouring,hiking,snowshoeing' });
+        wrapper.unmount();
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 
@@ -4158,6 +4454,34 @@ describe('C2cMap layer panel', () => {
     pointerDown(document.querySelector('.ol-control-layer-switcher-backdrop')!);
     await flushPromises();
     expect(isOpen()).toBe(false);
+  });
+
+  it.each([
+    ['on a phone', 375, true],
+    ['not above the dialog of a larger window', 1024, false],
+  ])('scrolls the page to show the map above the panel %s', async (_, width, scrolls) => {
+    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined);
+    const innerWidth = window.innerWidth;
+    vi.stubGlobal('innerWidth', width);
+    // the map above the window: the user sees its layers button only
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, -100, width, 200));
+
+    wrapper = await open();
+
+    expect(scrollBy.mock.calls.length > 0).toBe(scrolls);
+    if (scrolls) expect(scrollBy).toHaveBeenCalledWith(expect.objectContaining({ top: -100 }));
+    rect.mockRestore();
+    scrollBy.mockRestore();
+    vi.stubGlobal('innerWidth', innerWidth);
+  });
+
+  it('gives its base maps and its slopes a row of their own, scrolled sideways on a phone', async () => {
+    wrapper = await open();
+    const rows = [...panel().querySelectorAll('.layer-group--row')];
+    expect(rows.map((row) => row.previousElementSibling!.textContent!.trim())).toEqual([
+      expect.stringContaining('Base layer'),
+      'Slopes',
+    ]);
   });
 });
 

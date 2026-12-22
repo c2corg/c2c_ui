@@ -36,6 +36,32 @@ describe('the overlays of points in the URL', () => {
   });
 });
 
+describe('the tracks of the partner outings in the URL', () => {
+  it('are a token of the key of the overlays, with the outings overlay', () => {
+    expect(parseMapUrl({ overlays: 'outing,partners,nivoses' })).toEqual({
+      overlays: ['outing'],
+      partnerTracks: true,
+      points: ['nivoses'],
+    });
+    expect(parseMapUrl({ overlays: 'outing' })).toEqual({ overlays: ['outing'], points: [] });
+    expect(parseMapUrl({ bbox: '1,2,3,4' })).toEqual({});
+
+    expect(withMapUrl({}, state({ overlays: ['outing'], partnerTracks: true, points: ['romma'] }), DEFAULT)).toEqual({
+      overlays: 'outing,partners,romma',
+    });
+    expect(withMapUrl({}, state({ overlays: ['outing'], partnerTracks: false }), DEFAULT)).toEqual({
+      overlays: 'outing',
+    });
+  });
+
+  it('are not written without the outings overlay, and never as a key of their own', () => {
+    expect(withMapUrl({}, state({ overlays: ['route'], partnerTracks: true }), DEFAULT)).toEqual({
+      overlays: 'route',
+    });
+    expect(withMapUrl({ partners: '1' }, state(), DEFAULT)).toEqual({ partners: '1' });
+  });
+});
+
 describe('parseMapUrl', () => {
   it('reads nothing from a query without map settings', () => {
     expect(parseMapUrl({ bbox: '1,2,3,4' })).toEqual({});

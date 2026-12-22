@@ -18,10 +18,15 @@ import {
 type DocumentGeometry = { geom?: string | null; geom_detail?: string | null };
 type EditedDocument = { type?: string; geometry?: DocumentGeometry | null };
 
-/** What the edition map lets change in a document: its point (not for an outing, an area), its lines */
+/**
+ * What the edition map lets change in a document: its point (not for an area), its lines. The point of an outing, its
+ * georef, is placed and moved, but never deleted: the API always gives it one (the middle of its track, or the
+ * routes')
+ */
 export function editableParts(document: EditedDocument, geomDetailEditable: boolean) {
   return {
-    pointEditable: document.type !== 'o' && document.type !== 'a',
+    pointEditable: document.type !== 'a',
+    pointRequired: document.type === 'o',
     linesEditable: geomDetailEditable,
   };
 }
@@ -59,9 +64,10 @@ export function documentGeometryOf(
   geometry: EditGeometry,
   {
     pointEditable = true,
+    pointRequired = false,
     currentPoint = null,
     ...options
-  }: GeometryOptions & { pointEditable?: boolean; currentPoint?: string | null } = {}
+  }: GeometryOptions & { pointEditable?: boolean; pointRequired?: boolean; currentPoint?: string | null } = {}
 ): { geom?: string | null; geom_detail: string | null } {
   const lines = linesGeometry(geometry, options);
   const detail = lines ? JSON.stringify(geometryFromLonLat(lines as never)) : null;
@@ -71,6 +77,8 @@ export function documentGeometryOf(
   if (!pointEditable) {
     return currentPoint || !middle ? { geom_detail: detail } : { geom: pointText(middle), geom_detail: detail };
   }
+  // a required point (the georef of an outing) is never emptied: the editor without one leaves the document's
+  if (pointRequired && !geometry.point && currentPoint) return { geom_detail: detail };
   const point = geometry.point ?? middle;
   return { geom: point ? pointText(point) : null, geom_detail: detail };
 }

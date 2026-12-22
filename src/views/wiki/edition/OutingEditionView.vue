@@ -76,9 +76,12 @@
         </div>
 
         <!-- the routes of Favourites saved offline: at hand without a network, or just after coming down from one -->
-        <div v-if="offlineRoutes.length" class="field">
+        <div v-if="offlineRoutes.length" class="field box">
           <label class="label"><fa-icon icon="bookmark" />&nbsp;{{ $gettext('My routes saved offline') }}</label>
-          <div v-for="route of offlineRoutes" :key="route.document_id">
+          <div v-if="offlineRoutes.length > OFFLINE_PAGE" class="mb-2">
+            <input-checkbox v-model="filterOffline">{{ $gettext('Filter by activity, map and name') }}</input-checkbox>
+          </div>
+          <div v-for="route of matchingOfflineRoutes.slice(0, offlineLimit)" :key="route.document_id">
             <input-checkbox
               :model-value="routeIsAssociated(route.document_id!)"
               @update:model-value="changeRouteAssociation($event, route)"
@@ -87,9 +90,22 @@
               <document-title :document="route" />
             </input-checkbox>
           </div>
+          <p v-if="!matchingOfflineRoutes.length">{{ $gettext('No result found') }}</p>
+          <button
+            v-if="matchingOfflineRoutes.length > offlineLimit"
+            type="button"
+            class="button is-small mt-2"
+            @click="offlineLimit += MORE"
+          >
+            {{ $gettext('Show more routes') }} ({{ matchingOfflineRoutes.length - offlineLimit }})
+          </button>
         </div>
 
         <div v-if="possibleRoutes.length !== 0" class="field">
+          <!-- told apart from the routes saved offline above -->
+          <label v-if="offlineRoutes.length" class="label">
+            <fa-icon icon="map" />&nbsp;{{ $gettext('Routes on the map') }}
+          </label>
           <div v-for="route of possibleRoutes" :key="route.document_id">
             <input-checkbox
               :model-value="routeIsAssociated(route.document_id!)"
@@ -379,7 +395,7 @@ import MapInputRow from './utils/MapInputRow.vue';
 import QualityField from './utils/QualityField.vue';
 import { useDocumentEdition } from './utils/document-edition';
 import { forgetTrackSetAside, takeTrackSetAside, trackFromHash } from './utils/prefill-from-query';
-import { useRouteProposals } from './utils/route-proposals';
+import { MORE, isInBbox, normalize, routeFilter, useRouteProposals } from './utils/route-proposals';
 
 import OutingTracePicker from '@/components/tracking/OutingTracePicker.vue';
 import c2c from '@/js/apis/c2c';
@@ -572,6 +588,28 @@ const {
   activities: () => document.value?.activities ?? [],
   title: (route) => $documentUtils.getDocumentTitle(route),
 });
+
+// the routes saved offline listed before "show more"
+const OFFLINE_PAGE = 5;
+const offlineLimit = ref(OFFLINE_PAGE);
+// on demand, only those that fit the activities of the outing, the map and the name typed
+const filterOffline = ref(false);
+const matchingOfflineRoutes = computed(() => {
+  // without its checkbox (few routes), the filter does not apply
+  if (!filterOffline.value || offlineRoutes.value.length <= OFFLINE_PAGE) {
+    return offlineRoutes.value;
+  }
+  const matches = routeFilter(document.value?.activities ?? [], routeTitle.value, (route) =>
+    $documentUtils.getDocumentTitle(route)
+  );
+  return offlineRoutes.value.filter((route) => matches(route) && (!bbox.value || isInBbox(route, bbox.value)));
+});
+
+// the list starts short again when the filter is toggled, or what it filters on changes
+watch(
+  () => filterOffline.value && JSON.stringify([normalize(routeTitle.value), document.value?.activities, bbox.value]),
+  () => (offlineLimit.value = OFFLINE_PAGE)
+);
 
 const initialExtent = computed(() => {
   if (pageRoute.query.initial_bbox) {

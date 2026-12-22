@@ -148,11 +148,13 @@ watch(
     }
   }
 
+  /* darkened, never transparent: the map seen under the panel would wash the tile out. A panel on a light page sets
+     its own, pale */
   &.outside {
-    filter: grayscale(100%) opacity(45%);
+    filter: var(--layer-button-outside-filter, grayscale(100%) brightness(55%));
 
     &:hover {
-      filter: grayscale(100%) opacity(70%);
+      filter: var(--layer-button-outside-filter, grayscale(100%) brightness(55%)) brightness(130%);
     }
   }
 }
@@ -259,7 +261,7 @@ watch(
   }
 
   &.outside:hover {
-    filter: grayscale(100%) opacity(70%);
+    filter: var(--layer-button-outside-filter, grayscale(100%) brightness(55%)) brightness(130%);
   }
 
   /* the frame of the one selected is that of the pictogram, not of the name too */

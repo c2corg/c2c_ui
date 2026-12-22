@@ -27,7 +27,7 @@ describe('yetiOverlays', () => {
     const first = (prefix: string) => ids.findIndex((id) => id.startsWith(prefix));
     const last = (prefix: string) => ids.findLastIndex((id) => id.startsWith(prefix));
     expect(last('yeti-coverage')).toBeLessThan(ids.indexOf('yeti-risk'));
-    // the whole risk (image, extent, edge) before the regions of the bulletins: the image is multiplied onto what is under it
+    // the whole risk (image, extent, edge) before the regions of the bulletins
     expect(ids.indexOf('yeti-extent-edge')).toBeLessThan(first('yeti-bulletins'));
     expect(ids.indexOf('yeti-extent-edge')).toBeLessThan(first('yeti-winter'));
     // all of them under the layers of the documents

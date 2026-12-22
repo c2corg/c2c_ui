@@ -1,5 +1,7 @@
+// The page scrolled so that the map stays in sight beside what was opened on it.
 // The sheet of a document hangs below a low map, where it may be under the window. The page scrolls to show it whole,
 // but never so far that the map leaves the top of the window: the map is what the sheet is about.
+// The layer panel of a low map on a phone covers the bottom of the window: the page scrolls to show the map above it.
 
 import { prefersReducedMotion } from '@/js/reduced-motion';
 
@@ -19,6 +21,15 @@ export function sheetScrollDelta(sheetBottom: number, mapTop: number, viewportHe
   return Math.max(0, Math.min(sheetOverflow, mapRoom));
 }
 
+/**
+ * How far the page scrolls so that the map shows above a panel at the bottom of the window: down until the bottom of
+ * the map is above the panel, as far as its top reaching `topOffset` (the navigation); up (negative) when its top is
+ * above.
+ */
+export function panelScrollDelta(mapTop: number, mapBottom: number, panelTop: number, topOffset: number) {
+  return Math.min(Math.max(0, mapBottom - panelTop), mapTop - topOffset);
+}
+
 // a CSS variable of the app that is a length (the fixed bars of the navigation), in px
 function barHeight(reference: HTMLElement, variable: string) {
   const probe = document.createElement('div');
@@ -29,24 +40,13 @@ function barHeight(reference: HTMLElement, variable: string) {
   return height;
 }
 
-/**
- * Scrolls the page to the whole sheet, again each time the sheet grows, until the user scrolls or touches the page.
- * Returns the function that stops it.
- */
-export function followSheet(sheet: HTMLElement, map: HTMLElement) {
+// scrolls the page by what `delta` says, again each time `element` changes size, until the user scrolls or touches the
+// page. Returns the function that stops it
+function followScroll(element: HTMLElement, delta: () => number) {
   const smooth = !prefersReducedMotion();
-  const topOffset = barHeight(map, '--c2c-navbar-height');
-  // the tab bar of a phone covers the bottom of the window
-  const bottomOffset = barHeight(map, '--c2c-bottom-bar-height');
-
   const scroll = () => {
-    const delta = sheetScrollDelta(
-      sheet.getBoundingClientRect().bottom,
-      map.getBoundingClientRect().top,
-      window.innerHeight - bottomOffset,
-      topOffset
-    );
-    if (delta > 0) window.scrollBy?.({ top: delta, behavior: smooth ? 'smooth' : 'auto' });
+    const top = delta();
+    if (top) window.scrollBy?.({ top, behavior: smooth ? 'smooth' : 'auto' });
   };
 
   const observer = new ResizeObserver(scroll);
@@ -57,8 +57,35 @@ export function followSheet(sheet: HTMLElement, map: HTMLElement) {
     USER_EVENTS.forEach((type) => window.removeEventListener(type, stop, true));
   }
 
-  observer.observe(sheet);
+  observer.observe(element);
   USER_EVENTS.forEach((type) => window.addEventListener(type, stop, { capture: true, passive: true }));
   scroll();
   return stop;
+}
+
+/**
+ * Scrolls the page to the whole sheet, again each time the sheet grows, until the user scrolls or touches the page.
+ * Returns the function that stops it.
+ */
+export function followSheet(sheet: HTMLElement, map: HTMLElement) {
+  const topOffset = barHeight(map, '--c2c-navbar-height');
+  // the tab bar of a phone covers the bottom of the window
+  const bottomOffset = barHeight(map, '--c2c-bottom-bar-height');
+  return followScroll(sheet, () =>
+    sheetScrollDelta(
+      sheet.getBoundingClientRect().bottom,
+      map.getBoundingClientRect().top,
+      window.innerHeight - bottomOffset,
+      topOffset
+    )
+  );
+}
+
+/** Scrolls the page to show the map above a panel fixed at the bottom of the window, as followSheet does for a sheet. */
+export function revealMap(panel: HTMLElement, map: HTMLElement) {
+  const topOffset = barHeight(map, '--c2c-navbar-height');
+  return followScroll(panel, () => {
+    const { top, bottom } = map.getBoundingClientRect();
+    return panelScrollDelta(top, bottom, panel.getBoundingClientRect().top, topOffset);
+  });
 }
