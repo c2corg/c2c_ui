@@ -403,7 +403,15 @@ import type { Activity, Geometry } from '@/js/apis/tracking-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { CONFIDENT_FIT } from '@/js/geo/locate-images';
 import { hasTimedTrack, locateOutingImages } from '@/js/locate-outing-images';
-import { OutingFill, ROUTE_FIELDS, routeFacts, trackFacts, type TrackTimes } from '@/js/outing-fill';
+import {
+  OutingFill,
+  ROUTE_FIELDS,
+  ROUTE_HEIGHTS,
+  ROUTE_RATINGS,
+  routeFacts,
+  trackFacts,
+  type TrackTimes,
+} from '@/js/outing-fill';
 import { trackTimeZone } from '@/js/time-zone';
 import { notify, toast } from '@/js/toast';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
@@ -575,7 +583,8 @@ const activitiesKey = (doc: C2cDocument | undefined) => (doc?.activities ?? []).
 
 // the fields the linked routes fill, recomputed from all of them on each link or unlink: what they filled before goes
 // back first (see routeFacts()). On a change of the activities, the routes do not fill them again: the user who
-// unchecked the last one is choosing another
+// unchecked the last one is choosing another, and meanwhile no figure (routeFacts() would take those of the activity
+// of the routes, hidden without any activity)
 function fillFromRoutes({ activities = true } = {}) {
   const doc = document.value!;
   fill ??= new OutingFill(doc);
@@ -588,6 +597,9 @@ function fillFromRoutes({ activities = true } = {}) {
   );
   if (!activities) {
     delete facts.activities;
+    if (!doc.activities?.length) {
+      [...ROUTE_HEIGHTS, ...ROUTE_RATINGS].forEach((field) => delete facts[field]);
+    }
   }
   fill.write('route', facts);
   routesFilledFor = activitiesKey(doc);
@@ -667,6 +679,8 @@ function afterLoad() {
     }
   }
   fill = new OutingFill(doc);
+  // the activities as loaded (a draft): the figures the routes filled for them stay, until the activities change
+  routesFilledFor = activitiesKey(doc);
   // a new outing: what the links that opened the form gave was filled, not entered. The routes they link, in their
   // order (not the one of the answers), fill it as any linked route
   if (mode.value === 'add' && !draftId.value) {

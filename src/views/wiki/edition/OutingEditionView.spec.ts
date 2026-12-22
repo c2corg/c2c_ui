@@ -517,7 +517,7 @@ describe('OutingEditionView', () => {
       // a ski touring route, a tracker activity recorded as a hike
       const doc = outing(null);
       doc.associations!.routes!.push({ ...route(1), ski_rating: '3.2', labande_global_rating: 'AD' });
-      const edition = await open(doc);
+      const edition = await open({ ...doc, locales: [{ lang: 'fr', title: '' }] } as C2cDocument);
       const ratings = () => [edition.document().ski_rating, edition.document().labande_global_rating];
       expect(edition.document().activities).toEqual(['skitouring']);
       expect(ratings()).toEqual(['3.2', 'AD']);
@@ -530,10 +530,34 @@ describe('OutingEditionView', () => {
       edition.document().activities = ['skitouring'];
       await vi.waitFor(() => expect(ratings()).toEqual(['3.2', 'AD']));
 
-      // the last activity unchecked: the routes do not check it again, the user is choosing another
+      // the last activity unchecked: the routes do not check it again, the user is choosing another; meanwhile no
+      // figure, hidden without any activity
       edition.document().activities = [];
-      await nextTick();
+      await vi.waitFor(() => expect(ratings()).toEqual([null, null]));
       expect(edition.document().activities).toEqual([]);
+      // the title of the route stays
+      expect(edition.document().locales![0].title).toBe('1');
+
+      edition.document().activities = ['skitouring'];
+      await vi.waitFor(() => expect(ratings()).toEqual(['3.2', 'AD']));
+    });
+
+    it('fills nothing from the routes when a draft opens, only when its activities change', async () => {
+      const doc = outing(TRACK);
+      doc.associations!.routes!.push({ ...route(1), ski_rating: '3.2', height_diff_up: 1000 });
+      api.suggestRoutes.mockResolvedValue({ data: { documents: [], total: 0 } });
+      const edition = mountEdition(OutingEditionView, 'outing');
+      // a draft: afterLoad() at once, the routes do not fill it
+      edition.draftId.value = 'draft';
+      edition.setDocument({ ...doc, activities: ['skitouring'], locales: [{ lang: 'fr', title: 'Mine' }] });
+      edition.hooks().afterLoad!();
+      await nextTick();
+      await nextTick();
+      expect([edition.document().ski_rating, edition.document().height_diff_up]).toEqual([undefined, undefined]);
+
+      edition.document().activities = ['skitouring', 'snowshoeing'];
+      await vi.waitFor(() => expect(edition.document().height_diff_up).toBe(1000));
+      expect(edition.document().locales![0].title).toBe('Mine');
     });
 
     it('gives back what a track filled when another replaces it, but not what the user changed since', async () => {
