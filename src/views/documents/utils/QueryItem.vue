@@ -69,7 +69,7 @@
     </div>
 
     <div v-else-if="field.queryMode === 'activities'" class="control">
-      <input-activity v-model="value" />
+      <input-activity v-model="value" :show-labels="showLabels" />
     </div>
 
     <div v-else-if="field.queryMode === 'date'">
@@ -88,7 +88,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, type Ref } from 'vue';
+import { computed, defineAsyncComponent, type PropType, type Ref } from 'vue';
 
 import DateQueryItem from './DateQueryItem.vue';
 import DatesQueryItem from './DatesQueryItem.vue';
@@ -109,12 +109,28 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  // the name of each activity under its icon
+  showLabels: {
+    type: Boolean,
+    default: false,
+  },
+  // the key of the query that holds the value, when it is not the one of the field (url): a filter that is not one of the
+  // page, and goes in the URL with its own name (the activities of the overlays of the map, overlay-activities.ts)
+  urlKey: {
+    type: String,
+    default: undefined,
+  },
+  // what the inputs show, when it is not what the field reads in the URL: a value cleaned up by who filters on it
+  read: {
+    type: Function as PropType<() => unknown>,
+    default: undefined,
+  },
 });
 
 const { $gettext } = useGlobalProperties();
 const valueText = useValueText();
 // the value of the url, as the inputs take it
-const value = useQueryItem(() => props.field).value as Ref<any>;
+const value = useQueryItem(() => props.field, { key: () => props.urlKey, read: props.read }).value as Ref<any>;
 const uid = nextUid();
 
 // the field name names the slider handles for assistive technologies

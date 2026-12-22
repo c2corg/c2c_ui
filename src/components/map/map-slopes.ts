@@ -8,8 +8,11 @@ import { terrainBitmap } from './map-3d-terrain';
 export const SLOPES_PROTOCOL = 'c2c-slope';
 const SIZE = 512;
 
-// eslo14, from 20° to 65°+ (CC0, https://github.com/eslopemap/eslope): [from this slope in degrees, colour]
-export const ESLOPE_PALETTE: [number, string][] = [
+/** The colours of a slope layer: [from this slope in degrees, colour], each up to the next one */
+export type SlopePalette = [number, string][];
+
+// eslo14, from 20° to 65°+ (CC0, https://github.com/eslopemap/eslope)
+export const ESLOPE_PALETTE: SlopePalette = [
   [20, '#c0ffff'],
   [24, '#57ffff'],
   [28, '#00d3db'],
@@ -23,6 +26,66 @@ export const ESLOPE_PALETTE: [number, string][] = [
   [57, '#0000ff'],
   [65, '#aaaaaa'],
 ];
+
+// the national slope layers, in the colours of their tiles. IGN France: 40-45° is a pure red there, not the crimson of
+// its own legend, and 45° and more is one purple
+export const IGN_SLOPES_PALETTE: SlopePalette = [
+  [30, '#f1e70b'],
+  [35, '#f86f21'],
+  [40, '#f80000'],
+  [45, '#cb87ba'],
+];
+export const SWISSTOPO_SLOPES_PALETTE: SlopePalette = [
+  [30, '#f2e50a'],
+  [35, '#f46f24'],
+  [40, '#de055b'],
+  [45, '#c889bb'],
+  [50, '#4b4b4b'],
+];
+
+/** The palette of each slope layer (mapSlopeLayers), by its title: what the legend shows */
+export const SLOPE_PALETTES: Record<string, SlopePalette> = {
+  'Expert slopes': ESLOPE_PALETTE,
+  'IGN Slopes': IGN_SLOPES_PALETTE,
+  'SwissTopo Slopes': SWISSTOPO_SLOPES_PALETTE,
+};
+
+/**
+ * The legend of the slopes, as in eslopemap but from 20° to 70° for every layer (the expert ones draw nothing under
+ * 20°, the national ones under 30°)
+ */
+export const SLOPE_LEGEND_MIN = 20;
+export const SLOPE_LEGEND_MAX = 70;
+export const SLOPE_LEGEND_TICKS = Array.from(
+  { length: (SLOPE_LEGEND_MAX - SLOPE_LEGEND_MIN) / 5 + 1 },
+  (_, i) => SLOPE_LEGEND_MIN + i * 5
+);
+/** The labelled ticks: every 10° on a wide legend, 30°, 45° and 60° on a narrow one */
+export const SLOPE_LEGEND_LABELS: Record<number, { wide: boolean; narrow: boolean }> = {
+  20: { wide: true, narrow: false },
+  30: { wide: true, narrow: true },
+  40: { wide: true, narrow: false },
+  45: { wide: false, narrow: true },
+  50: { wide: true, narrow: false },
+  60: { wide: true, narrow: true },
+  70: { wide: true, narrow: false },
+};
+
+/** Where a slope is on the legend bar, in percent */
+export function slopeLegendPercent(degrees: number): number {
+  return ((degrees - SLOPE_LEGEND_MIN) * 100) / (SLOPE_LEGEND_MAX - SLOPE_LEGEND_MIN);
+}
+
+/** The CSS gradient of a legend bar: one flat band per step of the palette, empty under the first one */
+export function slopeLegendGradient(palette: SlopePalette): string {
+  const stops = palette.map(([from, color], i) => {
+    const to = palette[i + 1]?.[0] ?? SLOPE_LEGEND_MAX;
+    return `${color} ${slopeLegendPercent(from)}% ${slopeLegendPercent(to)}%`;
+  });
+  // said, else CSS extends the first colour to the start of the bar
+  stops.unshift(`transparent 0% ${slopeLegendPercent(palette[0][0])}%`);
+  return `linear-gradient(to right, ${stops.join(', ')})`;
+}
 
 /** The colour of each degree from 0 to 90, RGBA: transparent under the first step */
 export function paletteTable(): Uint8Array {

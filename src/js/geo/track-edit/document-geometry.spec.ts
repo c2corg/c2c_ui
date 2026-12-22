@@ -243,8 +243,17 @@ describe('documentEditGeometry and documentGeometryOf', () => {
   });
 
   it('says what can be edited', () => {
-    expect(editableParts({ type: 'w' }, false)).toEqual({ pointEditable: true, linesEditable: false });
-    expect(editableParts({ type: 'o' }, true)).toEqual({ pointEditable: false, linesEditable: true });
+    expect(editableParts({ type: 'w' }, false)).toEqual({
+      pointEditable: true,
+      pointRequired: false,
+      linesEditable: false,
+    });
+    // the georef of an outing is moved, but always there
+    expect(editableParts({ type: 'o' }, true)).toEqual({
+      pointEditable: true,
+      pointRequired: true,
+      linesEditable: true,
+    });
     expect(editableParts({ type: 'a' }, true).pointEditable).toBe(false);
   });
 
@@ -302,6 +311,15 @@ describe('documentEditGeometry and documentGeometryOf', () => {
     expect(toLonLat(JSON.parse(missing.geom!).coordinates as number[])[0]).toBeCloseTo(6.1, 4);
     expect('geom' in present).toBe(false);
     expect(present.geom_detail).not.toBeNull();
+  });
+
+  it('keeps the georef of an outing the editor has no point for', () => {
+    const none: EditGeometry = { point: null, lines: [] };
+
+    const kept = documentGeometryOf(none, { pointRequired: true, currentPoint: pointText(7, 46) });
+
+    expect('geom' in kept).toBe(false);
+    expect(documentGeometryOf(none, { pointRequired: true }).geom).toBeNull();
   });
 
   it('keeps the point of a waypoint alone', () => {

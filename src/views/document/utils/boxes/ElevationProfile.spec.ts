@@ -125,7 +125,38 @@ describe('ElevationProfile', () => {
     await vi.waitFor(() => expect(wrapper.find('.elevation-profile-chart svg path.line').exists()).toBe(true), {
       timeout: 10000,
     });
-    expect(wrapper.findAll('input[type=radio]')).toHaveLength(2);
+    // the way to read it (distance, time) is in the menu of a gear, closed at first
+    expect(wrapper.find('.elevation-profile-menu').exists()).toBe(false);
+    await wrapper.find('.elevation-profile-gear').trigger('click');
+    expect(wrapper.findAll('[role=menuitemradio]')).toHaveLength(2);
+    await wrapper.findAll('[role=menuitemradio]')[1].trigger('click');
+    expect(wrapper.find('.elevation-profile-menu').exists()).toBe(false);
+    // a choice gives the focus back to the gear (the item goes with the menu)
+    await wrapper.find('.elevation-profile-gear').trigger('click');
+    await wrapper.findAll('[role=menuitemradio]')[0].trigger('click');
+    expect(wrapper.find('.elevation-profile-menu').exists()).toBe(false);
+    expect(window.document.activeElement).toBe(wrapper.find('.elevation-profile-gear').element);
+    // a press elsewhere closes it, even where a parent stops the pointerdowns that start in it (a sheet)
+    await wrapper.find('.elevation-profile-gear').trigger('click');
+    wrapper.element.parentElement?.addEventListener('pointerdown', (event: Event) => event.stopPropagation(), {
+      once: true,
+    });
+    wrapper.find('.elevation-profile-chart').element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    await nextTick();
+    expect(wrapper.find('.elevation-profile-menu').exists()).toBe(false);
+    // Escape closes the menu alone, with the focus on the gear: the sheet or the map around it keep their state
+    await wrapper.find('.elevation-profile-gear').trigger('click');
+    const outside = vi.fn();
+    window.document.addEventListener('keydown', outside, { once: true });
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    window.document.dispatchEvent(escape);
+    await nextTick();
+    expect(wrapper.find('.elevation-profile-menu').exists()).toBe(false);
+    expect(escape.defaultPrevented).toBe(true);
+    window.document.removeEventListener('keydown', outside);
+    // labelled ticks, and small ones between them
+    expect(wrapper.findAll('.x.axis .tick').length).toBeGreaterThan(1);
+    expect(wrapper.findAll('.y.axis .minor line').length).toBeGreaterThan(0);
     wrapper.unmount();
     vi.unstubAllGlobals();
   });
@@ -180,7 +211,8 @@ describe('ElevationProfile', () => {
     await vi.waitFor(() => expect(wrapper.find('.elevation-profile-chart rect.overlay').exists()).toBe(true), {
       timeout: 10000,
     });
-    await wrapper.find('input[value=time]').setValue();
+    await wrapper.find('.elevation-profile-gear').trigger('click');
+    await wrapper.findAll('[role=menuitemradio]')[1].trigger('click');
 
     await vi.waitFor(() => {
       wrapper.find('rect.overlay').element.dispatchEvent(new MouseEvent('pointermove'));
@@ -299,6 +331,31 @@ describe('ElevationProfile', () => {
     expect(() => queued.forEach((callback) => callback())).not.toThrow();
     expect(replacement.find('.elevation-profile-chart svg').exists()).toBe(true);
     replacement.unmount();
+    vi.unstubAllGlobals();
+  });
+
+  it('draws by time when it is chosen before d3 is loaded', async () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+      }
+    );
+    await new Promise<void>((resolve) => d3.then(resolve));
+    const queued: (() => void)[] = [];
+    const then = vi.spyOn(d3, 'then').mockImplementation((callback: () => void) => void queued.push(callback));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const wrapper = mountProfile(track());
+    then.mockRestore();
+    await wrapper.find('.elevation-profile-gear').trigger('click');
+    await wrapper.findAll('[role=menuitemradio]')[1].trigger('click');
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+    queued.forEach((callback) => callback());
+    // the labels of a duration, the last one in hours
+    expect(wrapper.findAll('.x.axis .tick text').at(-1)!.text()).toMatch(/^\d+:\d{2}\u00a0h$/);
+    wrapper.unmount();
     vi.unstubAllGlobals();
   });
 

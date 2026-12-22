@@ -13,6 +13,8 @@
         :highlighted-user-tracks="highlightedUserTracks"
         :tracks-filters="overlayFilters.outing"
         :routes-filters="overlayFilters.route"
+        :density-settings-title="$gettext('Activities')"
+        :density-filter-count="overlayActivityList.length"
         overlay-scope="map"
         sync-url
         force-filter
@@ -33,16 +35,22 @@
         @protection-areas="protectionAreasShown = $event"
         protection-areas-by-default
       >
+        <!-- the activities the Outings and Routes overlays show: behind the gear of each, and the ones chosen under them -->
+        <template #density-settings><overlay-activity-filter /></template>
+        <template #density-filters><overlay-activity-tags /></template>
         <!-- a route or an outing: its track goes to the tracks of the panel -->
         <template #sheet-actions="{ document }">
+          <!-- an icon in the header of the sheet: a button of text took a row of its own -->
           <button
             type="button"
-            class="button is-primary is-small"
+            class="sheet-track-button"
+            :class="{ 'is-added': inMyTracks(document) }"
             :disabled="!document || (!inMyTracks(document) && !hasGpsTrack(document))"
+            :title="inMyTracks(document) ? $gettext('In my tracks') : $gettext('Add to my tracks')"
+            :aria-label="inMyTracks(document) ? $gettext('In my tracks') : $gettext('Add to my tracks')"
             @click="addToMyTracks(document!)"
           >
             <fa-icon :icon="inMyTracks(document) ? 'check' : 'plus'" />
-            <span>{{ inMyTracks(document) ? $gettext('In my tracks') : $gettext('Add to my tracks') }}</span>
           </button>
         </template>
       </c2c-map>
@@ -82,10 +90,13 @@ import { useRoute, useRouter } from 'vue-router';
 
 import C2cMap, { type MapEdit } from '@/components/map/C2cMap.vue';
 import MapTracksPanel from '@/components/map/MapTracksPanel.vue';
+import OverlayActivityFilter from '@/components/map/OverlayActivityFilter.vue';
+import OverlayActivityTags from '@/components/map/OverlayActivityTags.vue';
 import { EUROPE_BBOX, WIDE_BBOX } from '@/components/map/default-extents';
-import { type DensityTrack, searchOverlayFilters } from '@/components/map/density-overlays';
+import type { DensityTrack } from '@/components/map/density-overlays';
 import { PROTECTION_AREAS_MIN_ZOOM } from '@/components/map/map-layers';
 import { MONOCHROME_URL_KEY, withoutDisplaySettings } from '@/components/map/map-url-keys';
+import { overlayActivities, overlayActivityFilters } from '@/components/map/overlay-activities';
 import { WAYPOINTS_LIMIT, waypointsZoomedIn } from '@/components/map/waypoints-overlay';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
@@ -125,8 +136,10 @@ const highlightedWaypoint = computed(() =>
 // a new map for a link without an extent (the menu entry, clicked again): it opens on the default one
 const mapKey = ref(0);
 
-// the search filters of the link apply to the overlays too
-const overlayFilters = computed(() => searchOverlayFilters('waypoint', route.query));
+// the overlays have a filter of their own, which is not the search of the waypoints: the activities of the gear of the
+// Outings and Routes chips (?oact=, kept out of that search by withoutDisplaySettings), the same for both
+const overlayActivityList = computed(() => overlayActivities(route.query));
+const overlayFilters = computed(() => overlayActivityFilters(overlayActivityList.value));
 
 // the map filters the waypoints with its extent, always: a link without one opens on a large area
 watch(
@@ -329,6 +342,33 @@ const hint = computed(() => {
 </script>
 
 <style scoped>
+/* "Add to my tracks", a round icon button of the header of the sheet of a route or an outing */
+.sheet-track-button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  width: 2.1rem;
+  height: 2.1rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--c2c-primary);
+  color: white;
+  font-size: 0.95rem;
+  cursor: pointer;
+
+  &.is-added {
+    background: var(--c2c-white-ter);
+    color: var(--c2c-primary-text);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
 /* the map takes the whole page, under the navigation (and above the bottom bar of the phone layout): .fills-window,
    App.vue. The panel of what it shows is on its right, under it on a phone */
 .waypoints-map-view {
