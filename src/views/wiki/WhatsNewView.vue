@@ -2,8 +2,37 @@
   <div class="section content">
     <html-header :title="$gettext('Recent changes')" />
 
-    <div clas="links">
+    <div class="links">
       <association-history-link :user-id="userId" v-translate>Associations history</association-history-link>
+    </div>
+
+    <div class="whatsnew-filters">
+      <div class="buttons type-chips" role="group" :aria-label="$gettext('Document types')">
+        <button
+          v-for="type of TYPES"
+          :key="type"
+          type="button"
+          class="button is-small is-rounded"
+          :class="{ 'is-primary is-light': chosenTypes.includes(letter(type)) }"
+          :aria-pressed="chosenTypes.includes(letter(type))"
+          @click="toggleType(letter(type))"
+        >
+          <icon-document :document-type="type" />&nbsp;{{ $filters.uppercaseFirstLetter($gettext(type + 's')) }}
+        </button>
+      </div>
+      <div class="columns is-multiline">
+        <div class="column is-half-tablet is-one-third-desktop">
+          <query-item :field="langField" />
+        </div>
+        <div class="column is-half-tablet is-one-third-desktop">
+          <query-item :field="qualityField" />
+        </div>
+        <div v-if="filtering" class="column is-narrow">
+          <button type="button" class="button is-small" @click="clearFilters">
+            {{ $gettext('Clear the filters') }}
+          </button>
+        </div>
+      </div>
     </div>
 
     <table v-infinite-scroll="{ load, disabled: disableInfiniteSCroll, distance: 100 }">
@@ -61,6 +90,10 @@
       </tr>
     </table>
 
+    <p v-if="filtering && endOfFeed && !feed.length" class="has-text-centered has-text-grey">
+      {{ $gettext('No change matches these filters.') }}
+    </p>
+
     <loading-notification :promise="promise" />
   </div>
 </template>
@@ -75,8 +108,12 @@ import type { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { useNoRobots } from '@/js/composables/head';
+import { useQueryItem } from '@/js/composables/query-item';
+import constants from '@/js/constants';
+import Field from '@/js/constants/Field';
 import infiniteScroll from '@/js/directives/infinite-scroll';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
+import QueryItem from '@/views/documents/utils/QueryItem.vue';
 
 const vInfiniteScroll = infiniteScroll;
 
@@ -88,6 +125,38 @@ const { $documentUtils } = useGlobalProperties();
 
 // a change of the feed (version, author, comment...), with the type of its document
 type Change = { document: C2cDocument & { type: string; documentType: string }; [property: string]: any };
+
+// The filters, in the URL as the API takes them: the types (t), the languages of the changed locales (l) and the
+// quality of the documents (qa, a range as in the document lists). The API lists all types but the outings when none
+// is chosen; the profiles are never listed.
+const TYPES = ['route', 'waypoint', 'image', 'article', 'book', 'xreport', 'area', 'map', 'outing'];
+const FILTERS = ['t', 'l', 'qa'];
+const letter = (type: string) => constants.objectDefinitions[type].letter;
+const typesField = new Field('Document types', {
+  url: 't',
+  queryMode: 'multiSelect',
+  values: TYPES.map(letter),
+  i18n: false,
+});
+const langField = constants.objectDefinitions.route.fields.lang;
+const qualityField = constants.objectDefinitions.route.fields.quality;
+const typesQuery = useQueryItem(() => typesField).value;
+const chosenTypes = computed(() => typesQuery.value as string[]);
+
+function toggleType(type: string) {
+  const types = chosenTypes.value;
+  typesQuery.value = types.includes(type) ? types.filter((item) => item !== type) : [...types, type];
+}
+
+const filtering = computed(() => FILTERS.some((key) => route.query[key]));
+
+function clearFilters() {
+  const query = { ...route.query };
+  for (const key of FILTERS) {
+    delete query[key];
+  }
+  router.push({ query });
+}
 
 const promise = ref<ApiData | { loading?: boolean; data?: undefined }>({});
 const feed = ref<Change[]>([]);
@@ -105,9 +174,15 @@ const nextQuery = computed(() => {
   return Object.assign({}, route.query, { token: promise.value.data.pagination_token });
 });
 
+// the filters changed while a page was loading: its answer is left out
+let generation = 0;
+
 function initialize() {
+  generation++;
   feed.value = [];
   endOfFeed.value = false;
+  // a new feed: no pagination token, and the loading of the previous one no longer blocks
+  promise.value = {};
 
   if (route.hash) {
     // keep compatible with v6 AngularJs hacks...
@@ -129,8 +204,13 @@ function load() {
   }
 
   const request = c2c.getRecentChanges(nextQuery.value as Record<string, string>);
+  const requestGeneration = generation;
   promise.value = request;
-  request.then(() => onLoad(request));
+  request.then(() => {
+    if (requestGeneration === generation) {
+      onLoad(request);
+    }
+  });
 }
 
 function onLoad(request: ApiData) {
@@ -146,6 +226,10 @@ watch(() => route.fullPath, initialize, { immediate: true });
 </script>
 
 <style scoped>
+.whatsnew-filters {
+  margin-bottom: 1rem;
+}
+
 td {
   white-space: nowrap;
 }
