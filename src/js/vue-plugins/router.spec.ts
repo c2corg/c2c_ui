@@ -79,6 +79,14 @@ describe('router scroll behavior', () => {
     });
   });
 
+  it('stays where it is when a page changes a display key of its own (meta.displayQueryKeys)', () => {
+    const stations = (query = {}) => route('', query, '/snow-stations');
+    expect(scrollBehavior(stations({ open: 'pyrenees,corsica' }), stations({ open: 'pyrenees' }), null)).toBe(false);
+    expect(scrollBehavior(stations(), stations({ open: 'pyrenees' }), null)).toBe(false);
+    // not on a page without it
+    expect(scrollBehavior(route('', { open: 'pyrenees' }), route(), null)).toEqual({ left: 0, top: 0 });
+  });
+
   it('scrolls to the top when other parameters change, as a new page of a list', () => {
     expect(scrollBehavior(route('', { offset: '30' }), route(), null)).toEqual({ left: 0, top: 0 });
     expect(scrollBehavior(route('', { offset: '30', layer: 'esri' }), route(), null)).toEqual({ left: 0, top: 0 });
