@@ -34,7 +34,7 @@ async function show(documentType: string, document: object | null) {
       stubs: {
         transition: false,
         'document-rating': { template: '<i class="rating" />' },
-        thumbnail: { props: ['img', 'sizes'], template: '<img class="photo" :src="img.filename" />' },
+        thumbnail: { props: ['img', 'size'], template: '<img class="photo" :src="img.filename" />' },
         ...Object.fromEntries(
           [
             'icon-document',

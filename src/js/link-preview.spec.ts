@@ -63,20 +63,76 @@ describe('link-preview', () => {
   it('opens once the mouse stayed on the link', async () => {
     const { anchor, id } = addLink();
     pointer(anchor, 'pointerenter');
-    await wait(299);
+    // its document is asked sooner
+    await wait(79);
     expect(get).not.toHaveBeenCalled();
     await wait(1);
     expect(get.mock.calls[0][0]).toBe(`/routes/${id}/fr/preview`);
+    await wait(219);
+    expect(linkPreview.value).toBeNull();
+    await wait(1);
+    expect(get).toHaveBeenCalledTimes(1);
     expect(linkPreview.value).toMatchObject({ link: { anchor, id }, document: { document_id: id } });
   });
 
   it('asks nothing when the mouse only passes', async () => {
     const { anchor } = addLink();
     pointer(anchor, 'pointerenter');
-    await wait(200);
+    await wait(70);
     pointer(anchor, 'pointerleave');
     await wait(1000);
     expect(get).not.toHaveBeenCalled();
+  });
+
+  describe('the photo', () => {
+    // the addresses loaded before the popup opens
+    let loaded: string[];
+    const withPhoto = (id: number, filename: string) =>
+      httpResponse({
+        data: { document_id: id, type: 'r', locales: [], image: { document_id: 5, filename } },
+        status: 200,
+      });
+
+    beforeEach(() => {
+      loaded = [];
+      vi.spyOn(HTMLImageElement.prototype, 'src', 'set').mockImplementation(function (this: HTMLImageElement, src) {
+        loaded.push(this.parentElement?.querySelector('source')?.srcset ?? '', src);
+      });
+    });
+
+    it('loads before the popup opens, in the medium size', async () => {
+      const { anchor, id } = addLink();
+      get.mockResolvedValue(withPhoto(id, '1775368790_1.jpg'));
+      pointer(anchor, 'pointerenter');
+      await wait(100);
+      expect(linkPreview.value).toBeNull();
+      expect(loaded).toEqual([
+        expect.stringMatching(/\/1775368790_1MI\.avif$/),
+        expect.stringMatching(/\/1775368790_1MI\.jpg$/),
+      ]);
+    });
+
+    it('is not loaded for a link left', async () => {
+      let respond!: (response: unknown) => void;
+      get.mockReturnValue(new Promise((resolve) => (respond = resolve)));
+      const { anchor, id } = addLink();
+      pointer(anchor, 'pointerenter');
+      await wait(100);
+      pointer(anchor, 'pointerleave');
+      respond(withPhoto(id, '1775368790_2.jpg'));
+      await wait(1000);
+      expect(loaded).toEqual([]);
+    });
+  });
+
+  it('asks nothing sooner when the browser saves data', async () => {
+    vi.stubGlobal('navigator', { connection: { saveData: true } });
+    const { anchor } = addLink();
+    pointer(anchor, 'pointerenter');
+    await wait(299);
+    expect(get).not.toHaveBeenCalled();
+    await wait(1);
+    expect(linkPreview.value).not.toBeNull();
   });
 
   it('stays open on the popup, and closes after the mouse left', async () => {

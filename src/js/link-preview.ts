@@ -12,12 +12,14 @@ import { shallowRef } from 'vue';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { isHttpError } from '@/js/apis/http';
-import type { Image } from '@/js/image-urls';
+import { getImageUrl, type Image } from '@/js/image-urls';
 import { canHover, linkPreviewRequested } from '@/js/link-preview-loader';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
 // how long the mouse stays on a link before its popup opens: long enough not to open it when the mouse only passes
 const OPEN_DELAY = 300;
+// its document, then its photo, are asked sooner, for the popup to open with them
+const LOAD_DELAY = 80;
 // shorter when a popup is already open: the user is looking at the previews
 const NEXT_OPEN_DELAY = 120;
 // how long the popup stays once the mouse left: the time to reach it from the link
@@ -46,6 +48,9 @@ export type LinkTarget = Pick<PreviewedLink, 'documentType' | 'id' | 'lang' | 'p
 export const linkPreview = shallowRef<{ link: PreviewedLink; document: DocumentPreview | null } | null>(null);
 
 let openTimer: ReturnType<typeof setTimeout> | undefined;
+let loadTimer: ReturnType<typeof setTimeout> | undefined;
+// what the popup about to open asked already
+let early: { anchor: HTMLElement; preview: Promise<DocumentPreview | null> } | null = null;
 let closeTimer: ReturnType<typeof setTimeout> | undefined;
 let slowTimer: ReturnType<typeof setTimeout> | undefined;
 // the last link asked: the answer of another one is not shown
@@ -84,6 +89,42 @@ function loadPreview({ documentType, id, lang }: LinkTarget): Promise<DocumentPr
   return preview;
 }
 
+/** Loads what the popup of a link shows, before it opens */
+async function loadEarly(anchor: HTMLElement, target: LinkTarget) {
+  const asked = { anchor, preview: loadPreview(target) };
+  early = asked;
+  // the code of the popup
+  linkPreviewRequested.value = true;
+  const image = (await asked.preview)?.image;
+  // not for a link the mouse only passed over
+  if (image && early === asked) {
+    loadPhoto(image);
+  }
+}
+
+// as Thumbnail.vue shows it: the browser takes the format it knows, and finds it in its cache then
+function loadPhoto(image: Image) {
+  const picture = document.createElement('picture');
+  const avif = getImageUrl(image, 'MI', 'avif');
+  if (avif) {
+    const source = document.createElement('source');
+    source.type = 'image/avif';
+    source.srcset = avif;
+    picture.append(source);
+  }
+  const img = document.createElement('img');
+  picture.append(img);
+  img.src = getImageUrl(image, 'MI')!;
+}
+
+const savesData = () => !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
+
+function cancelOpening() {
+  clearTimeout(openTimer);
+  clearTimeout(loadTimer);
+  early = null;
+}
+
 async function open(link: PreviewedLink) {
   close();
   if (!link.anchor.isConnected) {
@@ -92,7 +133,7 @@ async function open(link: PreviewedLink) {
   asked = link;
   linkPreviewRequested.value = true;
   slowTimer = setTimeout(() => (linkPreview.value = { link, document: null }), SLOW_DELAY);
-  const document = await loadPreview(link);
+  const document = await (early?.anchor === link.anchor ? early.preview : loadPreview(link));
   if (asked !== link) {
     return;
   }
@@ -116,7 +157,7 @@ function close() {
 /** Closes the popup, and forgets the one about to open */
 export function closeLinkPreview() {
   mouseOn = null;
-  clearTimeout(openTimer);
+  cancelOpening();
   close();
 }
 
@@ -140,7 +181,7 @@ export function leaveLinkPreview() {
 }
 
 function closeSoon() {
-  clearTimeout(openTimer);
+  cancelOpening();
   clearTimeout(closeTimer);
   closeTimer = setTimeout(close, CLOSE_DELAY);
 }
@@ -166,7 +207,10 @@ export function previewOnHover(anchor: HTMLElement, target: LinkTarget, openFocu
       clearTimeout(closeTimer);
       return;
     }
-    clearTimeout(openTimer);
+    cancelOpening();
+    if (!savesData()) {
+      loadTimer = setTimeout(() => void loadEarly(anchor, target), LOAD_DELAY);
+    }
     openTimer = setTimeout(
       () => void open({ ...target, anchor, line }),
       linkPreview.value ? NEXT_OPEN_DELAY : OPEN_DELAY

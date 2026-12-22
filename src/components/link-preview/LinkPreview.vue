@@ -60,13 +60,13 @@
           <p v-if="summary" class="link-preview-summary">{{ summary }}</p>
         </div>
 
-        <!-- a photo fills its band; an image, and the cover of a book, are shown whole -->
+        <!-- MI only, also where the screen would take BI: ten times heavier, for little at this size.
+             A photo fills its band; an image, and the cover of a book, are shown whole -->
         <thumbnail
           v-if="document.image && brokenImage !== document.image.document_id"
           :key="document.image.document_id"
           :img="document.image"
           size="MI"
-          :sizes="documentType === 'book' ? undefined : '360px'"
           class="link-preview-photo"
           :class="{ 'is-cover': documentType === 'book', 'is-image': documentType === 'image' }"
           alt=""
