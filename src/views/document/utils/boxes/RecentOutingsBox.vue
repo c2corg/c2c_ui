@@ -11,9 +11,11 @@
       <span v-else v-translate>Last outings</span>
     </div>
 
-    <div v-for="(outing, i) of outings" :key="i">
-      <pretty-outing-link :outing="outing" />
-    </div>
+    <search-results :results="outingResults">
+      <div v-for="(outing, i) of outings" :key="i">
+        <pretty-outing-link :outing="outing" />
+      </div>
+    </search-results>
 
     <!-- the partner outings linked to the waypoint, or of the partner routes matching the route: the other sites -->
     <div v-if="otherOutings.length" class="other-sites" data-test="other-sites">
@@ -68,9 +70,11 @@
 <script setup lang="ts">
 import { computed, ref, toRef } from 'vue';
 
+import SearchResults from '@/components/SearchResults.vue';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { useViewMode } from '@/js/composables/view-mode';
 import { documentProperty, useDocumentType } from '@/js/properties';
+import { completeResults, type SearchResults as Results } from '@/js/search-context';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import PrettyPartnerOutingLink from '@/views/portals/metaskirando/PrettyPartnerOutingLink.vue';
 import { OTHER_SITES_ROWS, outingIds } from '@/views/portals/metaskirando/other-sites';
@@ -152,6 +156,27 @@ const allOutingsQuery = computed(() => {
   const query: Record<string, number | undefined> = {};
   query[props.document.type!] = props.document.document_id;
   return query;
+});
+
+// what the page of an outing opened from the box goes through: the outings of the box, then for a route or a waypoint
+// the older ones. The API sorts the outings of a same day otherwise in a search: it is read from its start, the outings
+// already in the box are skipped
+const outingResults = computed<Results>(() => {
+  const page = associations.value.recent_outings;
+  if (!page || !['route', 'waypoint'].includes(documentType.value)) {
+    // the API has no search of the outings associated to the other documents
+    return completeResults('outing', outings.value, null);
+  }
+  const query = props.includeEmptyOutings ? allOutingsQuery.value : { ...allOutingsQuery.value, qa: 'draft,great' };
+  const isComplete = page.documents.length >= page.total;
+  return {
+    documentType: 'outing',
+    documents: outings.value,
+    query,
+    start: 0,
+    end: isComplete ? page.total : 0,
+    total: page.total,
+  };
 });
 
 const showAddOutingButton = computed(() => {

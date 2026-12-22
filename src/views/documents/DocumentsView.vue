@@ -181,7 +181,7 @@ import NearMeButton from './utils/NearMeButton.vue';
 import PageNavigation from './utils/PageNavigation.vue';
 import PageSelector from './utils/PageSelector.vue';
 import QueryItems from './utils/QueryItems.vue';
-import { normalizedPageQuery } from './utils/page-query';
+import { getOffset, normalizedPageQuery } from './utils/page-query';
 import { MAX_RESULTS_WIDTH, MIN_RESULTS_WIDTH, useResultsSplitter } from './utils/results-splitter';
 
 import type C2cMap from '@/components/map/C2cMap.vue';
@@ -196,6 +196,7 @@ import { useGlobalProperties } from '@/js/composables/global-properties';
 import { usePullRefresh } from '@/js/composables/pull-refresh';
 import constants from '@/js/constants';
 import bus from '@/js/event-bus';
+import { provideSearchResults } from '@/js/search-context';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
 import { hasWinterActivity } from '@/js/winter-activities';
@@ -260,6 +261,26 @@ const queryWithoutOffsetAndSort = computed(() => {
 const searchQuery = computed(() => withoutDisplaySettings(route.query));
 // the page the results are those of: how they are shown does not change them
 const searchKey = computed(() => JSON.stringify([route.path, searchQuery.value, route.hash]));
+
+// the page of a document opened from the results goes to the previous and next ones
+provideSearchResults(() => {
+  if (!documents.value) {
+    return null;
+  }
+  const query = { ...searchQuery.value };
+  delete query.offset;
+  delete query.limit;
+  const start = getOffset(route);
+  const results = documents.value.documents as C2cDocument[];
+  return {
+    documentType: documentType.value,
+    documents: results,
+    query,
+    start,
+    end: start + results.length,
+    total: documents.value.total,
+  };
+});
 
 // the avalanches, the bulletins and the ski routes: for a list filtered on an activity of winter
 const snowOverlays = computed(() => hasWinterActivity(String(route.query.act ?? '').split(',')));
