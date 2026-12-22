@@ -23,11 +23,16 @@ import { getPreferences } from '@/js/vue-plugins/local-storage';
 // people shared, never change one (default-overlays.ts has the layers they stand for)
 export const POINT_OVERLAY_IDS = ['data-avalanche', 'nivoses', 'romma', 'flowcapt', 'ffvl'] as const;
 export type PointOverlayId = (typeof POINT_OVERLAY_IDS)[number];
+// the tracks of the partner outings in the "Tracks" (outings) overlay: a token of the same key (?overlays=outing,partners),
+// which only counts with the outings overlay (no key of its own: the unknown ones end up in the filters of a list)
+export const PARTNER_TRACKS_TOKEN = 'partners';
 
 export type MapUrlState = {
   base: string;
   slopes: string[];
   overlays: DensityType[];
+  // the tracks of the partner outings are in the "Tracks" overlay (off when it is)
+  partnerTracks?: boolean;
   // the overlays of points shown; undefined when the link does not say (what this device shows stays)
   points?: PointOverlayId[];
   // the "Waypoints" overlay, on or off; not given when it is the default of the page (waypoints-overlay.ts)
@@ -95,6 +100,7 @@ export function parseMapUrl(query: LocationQuery): Partial<MapUrlState> {
   if (query.overlays !== undefined) {
     state.overlays = DENSITY_TYPES.filter((type) => list(query.overlays).includes(type));
     state.points = POINT_OVERLAY_IDS.filter((id) => list(query.overlays).includes(id));
+    if (list(query.overlays).includes(PARTNER_TRACKS_TOKEN)) state.partnerTracks = true;
   }
 
   const waypoints = first(query.waypoints);
@@ -124,7 +130,8 @@ export function withMapUrl(
   if (state.base !== defaultBase && BASE_IDS[state.base]) result.layer = BASE_IDS[state.base];
   const slopes = state.slopes.map((title) => SLOPE_IDS[title]).filter(Boolean);
   if (slopes.length) result.slopes = slopes.join(',');
-  const overlays = [...state.overlays, ...(state.points ?? [])];
+  const partners = state.partnerTracks && state.overlays.includes('outing') ? [PARTNER_TRACKS_TOKEN] : [];
+  const overlays = [...state.overlays, ...partners, ...(state.points ?? [])];
   if (overlays.length) result.overlays = overlays.join(',');
   if (state.waypoints !== undefined) result.waypoints = state.waypoints ? '1' : '0';
   if (state.protection !== defaultProtection) result.protection = state.protection ? '1' : '0';
@@ -147,7 +154,9 @@ function storedQuery(key = ''): LocationQuery {
 
 // the stored settings but the base layer: its category is stored instead (storedLayerCategory). The overlays some devices
 // stored before they were no longer kept are ignored
-export function storedMapSettings(key = ''): Partial<Omit<MapUrlState, 'base' | 'overlays' | 'points' | 'pin'>> {
+export function storedMapSettings(
+  key = ''
+): Partial<Omit<MapUrlState, 'base' | 'overlays' | 'partnerTracks' | 'points' | 'pin'>> {
   const { slopes, protection } = parseMapUrl(storedQuery(key));
   return { ...(slopes && { slopes }), ...(protection !== undefined && { protection }) };
 }
@@ -165,7 +174,9 @@ export function storedLayerCategory(key = ''): LayerCategory | undefined {
 // what differs from the default is written; the overlays and the pinned side are not kept from a page to the next (a pin
 // a device stored before is dropped at the next change)
 export function storeMapSettings(
-  change: Partial<Omit<MapUrlState, 'base' | 'overlays' | 'points' | 'pin'>> & { category?: LayerCategory },
+  change: Partial<Omit<MapUrlState, 'base' | 'overlays' | 'partnerTracks' | 'points' | 'pin'>> & {
+    category?: LayerCategory;
+  },
   defaultBase: string,
   key = ''
 ) {

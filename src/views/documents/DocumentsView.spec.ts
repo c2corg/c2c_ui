@@ -7,6 +7,7 @@ import DocumentsView from './DocumentsView.vue';
 import DisplayModeSwitch from './utils/DisplayModeSwitch.vue';
 import PageNavigation from './utils/PageNavigation.vue';
 
+import { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
@@ -178,6 +179,100 @@ describe('DocumentsView', () => {
     await flushPromises();
     expect(wrapper.find('.result-section').classes()).toContain('mobile-mode-map');
     expect(toggle().attributes('title')).toBe('Show results');
+  });
+
+  describe('documents on the map while a search loads', () => {
+    // a search whose response is given when the test wants it (an ApiData, as the API services return)
+    const pendingSearch = () => {
+      let respond!: (documents: object[] | Error) => void;
+      const apiData = new ApiData(
+        new Promise<never>((resolve, reject) => {
+          respond = (documents) =>
+            documents instanceof Error
+              ? reject(documents)
+              : resolve({ data: { documents, total: documents.length } } as never);
+        })
+      );
+      return { apiData: apiData as never, respond };
+    };
+    const shownOnMap = (wrapper: Awaited<ReturnType<typeof mountView>>['wrapper']) =>
+      wrapper.findComponent({ ref: 'mapInstance' }).vm.$attrs.documents as { document_id: number }[];
+    const ids = (wrapper: Awaited<ReturnType<typeof mountView>>['wrapper']) =>
+      shownOnMap(wrapper).map((document) => document.document_id);
+
+    it('keeps the documents of the previous search until those of the new one come', async () => {
+      const { wrapper, router, getAll } = await mountView('/routes?act=hiking', 2, [
+        { document_id: 1 },
+        { document_id: 2 },
+      ]);
+      expect(ids(wrapper)).toEqual([1, 2]);
+
+      const next = pendingSearch();
+      getAll.mockReturnValue(next.apiData);
+      await router.replace({ query: { act: 'skitouring' } });
+      await flushPromises();
+
+      // loading: the results show it, the map does not blink
+      expect(wrapper.findComponent({ name: 'LoadingNotification' }).exists()).toBe(true);
+      expect(ids(wrapper)).toEqual([1, 2]);
+
+      next.respond([{ document_id: 3 }]);
+      await flushPromises();
+      expect(ids(wrapper)).toEqual([3]);
+    });
+
+    it('ignores the response of a search replaced by another one', async () => {
+      const { wrapper, router, getAll } = await mountView('/routes?act=hiking', 1, [{ document_id: 1 }]);
+      const slow = pendingSearch();
+      const fast = pendingSearch();
+
+      getAll.mockReturnValue(slow.apiData);
+      await router.replace({ query: { act: 'skitouring' } });
+      await flushPromises();
+      getAll.mockReturnValue(fast.apiData);
+      await router.replace({ query: { act: 'alpineclimbing' } });
+      await flushPromises();
+
+      fast.respond([{ document_id: 3 }]);
+      await flushPromises();
+      expect(ids(wrapper)).toEqual([3]);
+
+      // the first search answers last: it is not the page's any more
+      slow.respond([{ document_id: 2 }]);
+      await flushPromises();
+      expect(ids(wrapper)).toEqual([3]);
+      // nor the results
+      expect(wrapper.findComponent(PageNavigation).props('documents')).toMatchObject({
+        documents: [{ document_id: 3 }],
+      });
+    });
+
+    it('empties the map when a search fails', async () => {
+      const { wrapper, router, getAll } = await mountView('/routes?act=hiking', 1, [{ document_id: 1 }]);
+      const next = pendingSearch();
+      getAll.mockReturnValue(next.apiData);
+      await router.replace({ query: { act: 'skitouring' } });
+      await flushPromises();
+      expect(ids(wrapper)).toEqual([1]);
+
+      next.respond(new Error('500'));
+      await flushPromises();
+      expect(ids(wrapper)).toEqual([]);
+    });
+
+    it('does not keep the documents of another type', async () => {
+      const { wrapper, router } = await mountView('/routes', 1, [{ document_id: 1 }]);
+      const next = pendingSearch();
+      vi.spyOn(c2c.waypoint as DocumentService, 'getAll').mockReturnValue(next.apiData);
+
+      await router.replace('/waypoints');
+      await flushPromises();
+      expect(ids(wrapper)).toEqual([]);
+
+      next.respond([{ document_id: 4 }]);
+      await flushPromises();
+      expect(ids(wrapper)).toEqual([4]);
+    });
   });
 
   describe('splitter between the results and the map', () => {

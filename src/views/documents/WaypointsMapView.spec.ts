@@ -65,6 +65,10 @@ const mountView = async (url: string, isMobile = false) => {
             monochromeMarkers: Boolean,
             edit: Object,
             overlayScope: String,
+            tracksFilters: Object,
+            routesFilters: Object,
+            densityFilterCount: Number,
+            densitySettingsTitle: String,
             protectionAreasByDefault: Boolean,
           },
           render: () => null,
@@ -143,6 +147,55 @@ describe('WaypointsMapView', () => {
 
     await zoomTo(8);
     expect(map().props('documents')).toEqual([]);
+  });
+
+  describe('the activities of the Outings and Routes overlays (?oact=)', () => {
+    it('filters both overlays by them, and none without them', async () => {
+      mockRequests();
+      const none = await mountView('/map?bbox=1,2,3,4&overlays=outing,route');
+      expect(none.map().props()).toMatchObject({ tracksFilters: null, routesFilters: null, densityFilterCount: 0 });
+
+      // in the order of the filters of the lists; an unknown activity is ignored
+      const { map, router } = await mountView('/map?bbox=1,2,3,4&oact=hiking,nonsense,skitouring');
+      expect(map().props()).toMatchObject({
+        tracksFilters: { act: 'skitouring,hiking' },
+        routesFilters: { act: 'skitouring,hiking' },
+        densityFilterCount: 2,
+        densitySettingsTitle: 'Activities',
+      });
+
+      await router.replace({ query: { bbox: '1,2,3,4', oact: 'snowshoeing' } });
+      await flushPromises();
+      expect(map().props()).toMatchObject({
+        tracksFilters: { act: 'snowshoeing' },
+        routesFilters: { act: 'snowshoeing' },
+      });
+    });
+
+    it('does not search the waypoints with them: `oact` is not `act`', async () => {
+      const { getAll } = mockRequests();
+      const { zoomTo, map, router } = await mountView('/map?bbox=1,2,3,4&oact=hiking&wtyp=summit');
+      await zoomTo(12);
+      expect(getAll).toHaveBeenCalledTimes(1);
+      expect(getAll).toHaveBeenCalledWith({ bbox: '1,2,3,4', wtyp: 'summit', limit: 500, pl: 'fr' });
+
+      // another selection: the same waypoints, no new search; the filters of the overlays are the only ones to change
+      await router.replace({ query: { ...router.currentRoute.value.query, oact: 'skitouring,hiking' } });
+      await flushPromises();
+      expect(getAll).toHaveBeenCalledTimes(1);
+      expect(map().props('tracksFilters')).toEqual({ act: 'skitouring,hiking' });
+
+      // `act` is the search of the waypoints, and not the filter of the overlays
+      await router.replace({ query: { ...router.currentRoute.value.query, act: 'hiking' } });
+      await flushPromises();
+      expect(getAll).toHaveBeenLastCalledWith({
+        bbox: '1,2,3,4',
+        wtyp: 'summit',
+        act: 'hiking',
+        limit: 500,
+        pl: 'fr',
+      });
+    });
   });
 
   it('keeps the waypoints shown until those of the last move come, and says when some are missing', async () => {

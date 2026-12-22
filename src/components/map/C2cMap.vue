@@ -9,6 +9,7 @@
       'c2c-map--sync-call': callCard,
       'c2c-map--filter-switch': filterControlShown && !filterControlTarget,
       'c2c-map--editing': !!editorState,
+      'c2c-map--narrow': mapSize.width < PHONE_BREAKPOINT,
       'c2c-map--track-times': bigEnoughForTrackTimes || isFullscreen,
       [`c2c-map--cursor-${pointerCursor}`]: !!pointerCursor,
       'c2c-map--flyover-window': flyoverWindow || panoramaWindow,
@@ -224,7 +225,7 @@
           `ol-control-layer-switcher--${embeddedPanel ? 'embedded' : layerPanelForm}`,
           { 'ol-control-layer-switcher--low': mapSize.height < 450 },
         ]"
-        :style="{ '--map-right': `${mapRight}px` }"
+        :style="{ '--map-right': `${mapRight}px`, '--layer-scrollbar-width': `${layerScrollbarWidth}px` }"
         :role="layerPanelInMap || embeddedPanel ? undefined : 'dialog'"
         :aria-label="$gettext('Layers', 'Map controls')"
         tabindex="-1"
@@ -256,7 +257,7 @@
                   {{ $gettext('Grey map') }}
                 </label>
               </header>
-              <div class="layer-group">
+              <div class="layer-group layer-group--row">
                 <layer-button
                   v-for="layer of is3d ? baseLayers3d : online ? baseLayers : offlineBaseLayers"
                   :key="layer.title"
@@ -272,7 +273,7 @@
             <!-- no tiles without a network for the other layers, nor for the overlays: not offered -->
             <template v-else-if="section === 'slopes' && shownSlopeButtons.length">
               <header v-translate>Slopes</header>
-              <div class="layer-group">
+              <div class="layer-group layer-group--row">
                 <layer-button
                   v-for="layer of shownSlopeButtons"
                   :key="layer.title"
@@ -301,7 +302,23 @@
                       title: DENSITY_OVERLAYS[type].title,
                       glyph: lineGlyph(DENSITY_OVERLAYS[type].trackColor),
                     }"
-                  />
+                    :settings-title="$slots['density-settings'] ? densitySettingsTitle : undefined"
+                    :badge="densityFilterCount"
+                    :panel-shown="embeddedPanel || showLayerSwitcher"
+                  >
+                    <!-- discreet: behind the gear of the outings overlay -->
+                    <!-- the filters of the page (its own, not the search of its documents): behind the gear -->
+                    <template v-if="type === 'outing' || $slots['density-settings']" #settings>
+                      <input-checkbox v-if="type === 'outing'" v-model="partnerTracksEnabled" class="mt-2">
+                        <span v-translate>Include partner outings</span>
+                      </input-checkbox>
+                      <slot v-if="$slots['density-settings']" name="density-settings" :type="type" />
+                    </template>
+                  </overlay-chip>
+                  <!-- the filters of the page on the overlays on show, to take off, under their chips -->
+                  <div v-if="$slots['density-filters'] && densityOn" class="overlay-group-filters">
+                    <slot name="density-filters" />
+                  </div>
                 </template>
                 <overlay-chip
                   v-if="showWaypointsOverlay"
@@ -416,12 +433,6 @@
       <div v-else v-translate>Loading...</div>
     </div>
 
-    <div v-show="shownBase === 'OpenTopoMap' && !is3d && online" class="ol-control ol-control-edit-map">
-      <a :href="editMapLink ?? undefined" :title="$gettext('Edit and improve map on Openstreetmap.org')"
-        ><fa-icon icon="map"
-      /></a>
-    </div>
-
     <!-- without a network: said next to the layer switcher, which tells what each layer shows (offlineStatus) -->
     <div v-if="offlineStatus.length && !showLayerSwitcher" class="ol-control c2c-map-offline-chip" role="status">
       <button type="button" @click.stop="showLayerSwitcher = true">
@@ -430,31 +441,68 @@
       </button>
     </div>
 
-    <!-- the ramp of the expert slopes, while they are shown -->
+    <!-- the colours of the slopes shown, one bar by layer over one scale: moved by MapLibre into its bottom-right corner
+         (above the scale of the map), so that it keeps clear of the other controls whatever the size of the screen -->
     <div
-      v-if="shownSlopes.includes(expertSlopesLayer.title) && !flyover"
-      class="ol-control c2c-map-slopes-legend"
-      :title="$gettext('Expert slopes', 'Map slopes layer')"
+      ref="slopesLegend"
+      v-show="legendSlopes.length"
+      class="c2c-map-slopes-legend maplibregl-ctrl"
+      :title="legendSlopes.map((layer) => $gettext(layer.title, 'Map slopes layer')).join(', ')"
     >
-      <span>{{ ESLOPE_PALETTE[0][0] }}°</span>
-      <span class="c2c-map-slopes-ramp" :style="{ background: slopesRamp }" />
-      <span>{{ ESLOPE_PALETTE.at(-1)![0] }}°+</span>
+      <div
+        v-for="layer of legendSlopes"
+        :key="layer.title"
+        class="c2c-map-slopes-ramp"
+        role="img"
+        :aria-label="$gettext(layer.title, 'Map slopes layer')"
+        :title="$gettext(layer.title, 'Map slopes layer')"
+        :style="{ background: slopeLegendGradient(SLOPE_PALETTES[layer.title]) }"
+      />
+      <div class="c2c-map-slopes-scale" aria-hidden="true">
+        <span
+          v-for="degrees of SLOPE_LEGEND_TICKS"
+          :key="degrees"
+          class="c2c-map-slopes-tick"
+          :class="{ 'c2c-map-slopes-tick--major': degrees in SLOPE_LEGEND_LABELS }"
+          :style="{ left: `${slopeLegendPercent(degrees)}%` }"
+        >
+          <span
+            v-if="degrees in SLOPE_LEGEND_LABELS"
+            class="c2c-map-slopes-label"
+            :class="{
+              'c2c-map-slopes-label--wide': !SLOPE_LEGEND_LABELS[degrees].narrow,
+              'c2c-map-slopes-label--narrow': !SLOPE_LEGEND_LABELS[degrees].wide,
+            }"
+            >{{ degrees }}°</span
+          >
+        </span>
+      </div>
     </div>
 
-    <!-- the credits of the visible layers, collapsed at first -->
-    <div class="ol-attribution ol-unselectable ol-control" :class="{ 'ol-collapsed': attributionCollapsed }">
-      <button
-        type="button"
-        :title="$gettext('Attributions', 'Map controls')"
-        :aria-expanded="!attributionCollapsed"
-        @click="attributionCollapsed = !attributionCollapsed"
-      >
-        <fa-icon :icon="attributionCollapsed ? 'info' : 'chevron-right'" />
-      </button>
-      <ul>
-        <!-- eslint-disable-next-line vue/no-v-html: our own constants (map-layers.ts, map-3d-terrain.ts) -->
-        <li v-for="attribution of attributions" :key="attribution" v-html="attribution" />
-      </ul>
+    <!-- above the corner of the scale (and of the legend of the slopes), which is at the bottom right: the credits -->
+    <div class="c2c-map-controls-above">
+      <!-- the credits of the visible layers, collapsed at first -->
+      <div class="ol-attribution ol-unselectable ol-control" :class="{ 'ol-collapsed': attributionCollapsed }">
+        <button
+          type="button"
+          :title="$gettext('Attributions', 'Map controls')"
+          :aria-expanded="!attributionCollapsed"
+          @click="attributionCollapsed = !attributionCollapsed"
+        >
+          <fa-icon :icon="attributionCollapsed ? 'info' : 'chevron-right'" />
+        </button>
+        <ul>
+          <!-- eslint-disable-next-line vue/no-v-html: our own constants (map-layers.ts, map-3d-terrain.ts) -->
+          <li v-for="attribution of attributions" :key="attribution" v-html="attribution" />
+          <!-- on the map of OpenStreetMap, not in 3D: where the map can be improved, in words, not an icon that looks
+               like the buttons of the geometry editor -->
+          <li v-if="shownBase === 'OpenTopoMap' && !is3d && online" class="c2c-map-edit-link">
+            <a :href="editMapLink ?? undefined" target="_blank" rel="noopener">{{
+              $gettext('Edit and improve map on Openstreetmap.org')
+            }}</a>
+          </li>
+        </ul>
+      </div>
     </div>
 
     <!-- the "Waypoints" overlay, too far out or with too many waypoints in the view -->
@@ -467,6 +515,9 @@
           {{ $dateUtils.toLocalizedString(trackTooltip.document.date_end, 'll') }}
         </span>
         <document-rating :document="trackTooltip.document" class="track-meta" />
+        <span v-if="isPartnerTrack(trackTooltip.document)" class="track-meta">{{
+          partnerCredit(trackTooltip.document)
+        }}</span>
         <span v-if="trackTooltip.others" class="track-meta"
           >{{ $gettext('Others here:') }} {{ trackTooltip.others }}</span
         >
@@ -491,13 +542,24 @@
       <ul>
         <li
           v-for="entry of trackPanelEntries"
-          :key="`${entry.document.type}-${entry.document.document_id}`"
+          :key="`${entry.document.type}-${overlayTrackId(entry.document)}`"
           @mouseenter="highlightTrack(entry)"
           @mouseleave="highlightTrack(null)"
         >
           <span class="track-swatch" :style="trackSwatchStyle(entry.document)" />
           <div class="track-description">
+            <!-- an outing of a partner: its page on their site -->
+            <a
+              v-if="isPartnerTrack(entry.document) && httpUrl(entry.document.url)"
+              :href="httpUrl(entry.document.url)"
+              target="_blank"
+              rel="noopener"
+              @click="closeTrackPanel"
+              >{{ entry.document.title }}</a
+            >
+            <span v-else-if="isPartnerTrack(entry.document)">{{ entry.document.title }}</span>
             <router-link
+              v-else
               :to="{
                 name: $documentUtils.getDocumentType(entry.document.type),
                 params: { id: entry.document.document_id },
@@ -513,6 +575,7 @@
               </span>
               <document-rating :document="entry.document" />
               <activities :activities="entry.document.activities" class="is-size-5" />
+              <span v-if="isPartnerTrack(entry.document)">{{ partnerCredit(entry.document) }}</span>
             </div>
           </div>
         </li>
@@ -592,14 +655,20 @@ import { BIODIV_KINDS, biodivKind, isAerialArea, OTHER_KIND, type BiodivRule } f
 import { useDefaultOverlayButtons, defaultOverlays } from './default-overlays';
 import {
   DENSITY_FETCH_DEBOUNCE,
+  DENSITY_FILTER_DEBOUNCE,
   DENSITY_OVERLAYS,
   DENSITY_TRACKS_MIN_ZOOM,
   DENSITY_TYPES,
   type DensityFilters,
   type DensityTrack,
   type DensityType,
+  type OverlayTrack,
   densityLayers,
   heatmapWeight,
+  isPartnerTrack,
+  partnerCredit,
+  overlayTrackId,
+  overlayTracksOf,
   snapExtent,
   sortTracks,
   trackHighlightLayers,
@@ -665,7 +734,14 @@ import {
   swissProtectionLayers,
   worldLayer,
 } from './map-layers';
-import { ESLOPE_PALETTE, registerSlopesProtocol } from './map-slopes';
+import {
+  SLOPE_LEGEND_LABELS,
+  SLOPE_LEGEND_TICKS,
+  SLOPE_PALETTES,
+  registerSlopesProtocol,
+  slopeLegendGradient,
+  slopeLegendPercent,
+} from './map-slopes';
 import { MAP_URL_KEYS, withoutDisplaySettings } from './map-url-keys';
 import { parseMapUrl, storedLayerCategory, storedMapSettings, storeMapSettings, withMapUrl } from './map-url-state';
 import { dotGlyph, lineGlyph } from './overlay-glyphs';
@@ -673,7 +749,7 @@ import { createPopup, type OverlayPopup } from './overlay-popup';
 import type { Waypoint as CameraWaypoint } from './panorama-peaks';
 import { scrollPassthrough } from './scroll-passthrough';
 import { sheetPlacement } from './sheet-placement';
-import { followSheet } from './sheet-scroll';
+import { followSheet, revealMap } from './sheet-scroll';
 import { TrackEditor, type TrackEditorState } from './track-editor';
 import { trackTimeElement, trackTimePoints } from './track-times';
 import {
@@ -692,6 +768,7 @@ import type DocumentService from '@/js/apis/c2c/DocumentService';
 import photon from '@/js/apis/photon';
 import respecterCestProtegerService from '@/js/apis/respectercestproteger-service';
 import { isAutomatedBrowser } from '@/js/automated-browser';
+import { useEscapeLayer } from '@/js/composables/escape-layer';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { emitMapTrackCursor } from '@/js/composables/map-track-cursor';
 import { viewMode } from '@/js/composables/view-mode';
@@ -711,12 +788,13 @@ import type { EditGeometry } from '@/js/geo/track-edit/track-ops';
 import { positionError } from '@/js/geolocation';
 import { formatDistance } from '@/js/length-format';
 import { opensInNewTab } from '@/js/new-tab';
-import { isOtherSite } from '@/js/partner-sources';
+import { httpUrl, isOtherSite, sourceColor } from '@/js/partner-sources';
 import { replaceRoute } from '@/js/replace-route';
 import { dayIn, formatTimeOfDay, timeZoneOf } from '@/js/time-zone';
 import { notify, toast } from '@/js/toast';
 import { tracksOverlayEnabled } from '@/js/tracks-overlay';
 import { documentLocation, type C2cDocument } from '@/js/vue-plugins/document-utils';
+import { useAppSettingsStore } from '@/stores/app-settings';
 import { useOfflineStore } from '@/stores/offline';
 import { PHONE_BREAKPOINT } from '@/stores/screen';
 import { useSyncedPreferencesStore } from '@/stores/synced-preferences';
@@ -762,6 +840,8 @@ const PROTECTION_FILL_COLOR = [
 export type MapEdit = {
   geometry: EditGeometry;
   pointEditable: boolean;
+  // the point is placed and moved, never deleted
+  pointRequired?: boolean;
   linesEditable: boolean;
   color?: string;
   key?: string | number;
@@ -909,6 +989,16 @@ const props = defineProps({
     type: Object as PropType<DensityFilters>,
     default: null,
   },
+  // the page lets the user filter the two overlays (slots `density-settings`, under a gear on each overlay, and
+  // `density-filters`, under them): the title of what the gear opens, and the number of filters on (its badge)
+  densitySettingsTitle: {
+    type: String,
+    default: '',
+  },
+  densityFilterCount: {
+    type: Number,
+    default: 0,
+  },
   // the type of page the map is on (waypoints-overlay.ts), whose on/off state of the "Waypoints" overlay it shows and
   // keeps; without one, that of a document (off by default). On /map ('map'), the page draws the waypoints itself: the
   // map only says whether they are shown (waypoints-overlay)
@@ -1042,10 +1132,7 @@ const slopes = ref<string[]>(initialSettings.slopes ?? []);
 const slopesOpacity = ref<Record<string, number>>(
   Object.fromEntries(mapSlopeLayers.map((layer) => [layer.title, layer.opacity ?? 1]))
 );
-// the legend of the expert slopes: their colours side by side
-const slopesRamp = `linear-gradient(to right, ${ESLOPE_PALETTE.map(
-  ([, color], i) => `${color} ${(i * 100) / ESLOPE_PALETTE.length}% ${((i + 1) * 100) / ESLOPE_PALETTE.length}%`
-).join(', ')})`;
+const slopesLegend = ref<HTMLElement>();
 // as the user chose (kept on this device for the document maps) or a link says, else the default of the page
 const protectionAreasVisible = ref(initialSettings.protection ?? props.protectionAreasByDefault);
 watch(protectionAreasVisible, (visible) => emit('protection-areas', visible), { immediate: true });
@@ -1066,6 +1153,7 @@ const flightsDrawn = ref<'air' | 'ground' | null>(null);
 // it has none. A map opened without a network has nothing in memory: the downloaded layer instead. A layer chosen
 // offline is not kept: back to the one chosen before when the network comes back
 const offline = useOfflineStore();
+const appSettings = useAppSettingsStore();
 const online = computed(() => offline.online);
 const downloadedLayers = computed(() => {
   const titles = new Set<string>();
@@ -1143,6 +1231,9 @@ const embeddedPanel = computed(() => !!props.layerPanelTarget && !isFullscreen.v
 const layerPanelSections = computed(() => layerPanelOrder(props.layerSections));
 // where the dialog goes, on the right of the map
 const mapRight = ref(0);
+// the width a scrollbar takes from the panel (0 for those drawn over the content, as on a phone), to make room for it
+const layerScrollbarWidth = ref(0);
+let stopRevealMap: (() => void) | undefined;
 const layerSwitcherEl = useTemplateRef<HTMLElement>('layerSwitcher');
 const layerSwitcherButtonEl = useTemplateRef<HTMLElement>('layerSwitcherButton');
 
@@ -1150,25 +1241,24 @@ const layerSwitcherButtonEl = useTemplateRef<HTMLElement>('layerSwitcherButton')
 function onPointerDownOutsideLayerSwitcher(event: PointerEvent) {
   const target = event.target as Element;
   if (layerSwitcherEl.value?.contains(target)) return;
-  if (target.closest?.('.ol-control-layer-switcher-button, .c2c-map-offline-chip')) return;
+  // the popover of the settings of an overlay (MapPopover.vue) is in the body, but it is the panel's
+  if (target.closest?.('.ol-control-layer-switcher-button, .c2c-map-offline-chip, .map-popover')) return;
   showLayerSwitcher.value = false;
 }
-function onEscapeLayerSwitcher(event: KeyboardEvent) {
-  if (event.key !== 'Escape') return;
+useEscapeLayer(showLayerSwitcher, () => {
   showLayerSwitcher.value = false;
   layerSwitcherButtonEl.value?.focus({ preventScroll: true });
-}
+});
 watch(
   showLayerSwitcher,
   (open) => {
     document.removeEventListener('pointerdown', onPointerDownOutsideLayerSwitcher, true);
-    document.removeEventListener('keydown', onEscapeLayerSwitcher);
+    stopRevealMap?.();
+    stopRevealMap = undefined;
     if (open) {
       document.addEventListener('pointerdown', onPointerDownOutsideLayerSwitcher, true);
-      document.addEventListener('keydown', onEscapeLayerSwitcher);
       mapRight.value = rootElementEl.value!.getBoundingClientRect().right;
-      // in the dialog and the full-screen panel, which cover the layers button
-      if (!layerPanelInMap.value) void nextTick(() => layerSwitcherEl.value?.focus({ preventScroll: true }));
+      void nextTick(showLayerPanel);
     } else if (layerSwitcherEl.value?.contains(document.activeElement)) {
       // before the panel is hidden: the focus back on the layers button
       layerSwitcherButtonEl.value?.focus({ preventScroll: true });
@@ -1176,6 +1266,21 @@ watch(
   },
   { flush: 'pre' }
 );
+
+// once the panel opened is shown
+function showLayerPanel() {
+  const panel = layerSwitcherEl.value;
+  if (!panel) return;
+  const list = panel.querySelector<HTMLElement>('.ol-control-layer-switcher-layers')!;
+  layerScrollbarWidth.value = list.offsetWidth - list.clientWidth;
+  if (layerPanelInMap.value) return;
+  // the dialog and the full-screen panel cover the layers button
+  panel.focus({ preventScroll: true });
+  // on a phone, a panel at the bottom of the window: the page scrolls to show the map above it
+  if (layerPanelForm.value === 'fullscreen' && window.innerWidth < PHONE_BREAKPOINT) {
+    stopRevealMap = revealMap(panel, rootElementEl.value!);
+  }
+}
 
 const isFullscreen = ref(false);
 const bearing = ref(0);
@@ -1255,6 +1360,11 @@ function appliesHere(layer: MapLayer): boolean {
   return !place || layerCovers(layer, place);
 }
 
+// the slope layers the legend has a bar for; none in the flyover, which shows none (showLayers)
+const legendSlopes = computed(() =>
+  flyover.value ? [] : mapSlopeLayers.filter((layer) => shownSlopes.value.includes(layer.title))
+);
+
 // the credits of what is shown: the base layer (and the world one under the orthophotos in 3D), the slopes, the
 // protection areas, the terrain in 3D
 const attributions = computed(() => {
@@ -1268,6 +1378,10 @@ const attributions = computed(() => {
   }
   const credits = shown.filter(inView).map((layer) => layer.attribution);
   if (is3d.value) credits.push(terrainSource.attribution);
+  // the tracks of the partner outings drawn
+  if (partnerSources.value.length && !flyover.value) {
+    credits.push($gettext('%{sources} contributors', { sources: partnerSources.value.join(', ') }));
+  }
   credits.push(...props.extraAttributions);
   return [...new Set(credits)];
 });
@@ -1773,6 +1887,13 @@ function updateEditMapLink() {
 
 const AUTOMATED = isAutomatedBrowser();
 
+// where a tile is missing, or still loading: the colour of the horizon in 3D, else a dark grey on the dark theme
+// (--app-dark-surface-raised of App.vue: MapLibre takes no custom property)
+const backgroundColor = computed(() => {
+  if (is3d.value) return '#e6eef5';
+  return appSettings.effectiveTheme === 'dark' ? '#3a3a3a' : 'white';
+});
+
 function showLayers() {
   if (!map) return;
   const set = (id: string, visible: boolean) => map!.setLayoutProperty(id, 'visibility', visibility(visible));
@@ -1818,7 +1939,7 @@ function showLayers() {
   set('documents-3d', is3d.value && !flyover.value);
   set('documents-3d-casing', is3d.value && !flyover.value);
   set('flight-shadows', is3d.value && !flyover.value);
-  map.setPaintProperty('background', 'background-color', is3d.value ? '#e6eef5' : 'white');
+  map.setPaintProperty('background', 'background-color', backgroundColor.value);
 }
 
 // offline, the slopes downloaded only
@@ -2002,7 +2123,7 @@ function style() {
     ),
   };
   const layers: LayerSpecification[] = [
-    { id: 'background', type: 'background', paint: { 'background-color': 'white' } },
+    { id: 'background', type: 'background', paint: { 'background-color': backgroundColor.value } },
     raster(worldLayer, 'world'),
     ...baseLayers.map((layer) => raster(layer)),
     ...baseLayers3dTiles.map((layer) => raster(layer, layer3dId(layer))),
@@ -2231,7 +2352,8 @@ function openTab(location: RouteLocationRaw) {
 function openDocument(document: C2cDocument, newTab: boolean) {
   // an outing of another site: its page there, in a new tab
   if (isOtherSite(document)) {
-    if (document.url) window.open(document.url, '_blank', 'noopener');
+    const url = httpUrl(document.url);
+    if (url) window.open(url, '_blank', 'noopener');
     return;
   }
   const location = documentLocation(document);
@@ -2291,10 +2413,9 @@ function openSheet(document: C2cDocument, key: string | null, touch: boolean) {
   }
 }
 
-// Escape closes it, as a dialog; below the map, a click anywhere else in the page too (on the map, onClick does)
-function onSheetKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && sheetDocument.value) closeSheet();
-}
+// Escape closes it, as a dialog (unless a menu or the layers over it take the key first: escape-layer.ts); below the
+// map, a click anywhere else in the page too (on the map, onClick does)
+useEscapeLayer(() => !!sheetDocument.value, closeSheet);
 function onSheetOutsideClick(event: MouseEvent) {
   if (sheetBelow.value && sheetDocument.value && !rootElementEl.value?.contains(event.target as Node)) closeSheet();
 }
@@ -2363,7 +2484,8 @@ function pickAt(point: { x: number; y: number }, tolerance: number, otherLayerId
       : hits.find((h) => !trackLayerIds.includes(h.layer.id));
   // the most recent track, else the marker
   const document =
-    clickedTracks[0]?.document ?? (hit ? featuresByKey.get(hit.properties?.key as string)?.document : undefined);
+    (clickedTracks[0]?.document as DensityTrack | undefined) ??
+    (hit ? featuresByKey.get(hit.properties?.key as string)?.document : undefined);
   return { clickedTracks, hit, document };
 }
 
@@ -2442,7 +2564,7 @@ function onDocumentsClick(event: MapMouseEvent) {
     } else if ((document.type as string) === 'z') {
       emit('waypoint-clicked', document);
     } else if (document.type === 's') {
-      emit('stop-clicked', document.document_id);
+      emit('stop-clicked', document.document_id as number);
     } else if (isNavigable(document as C2cDocument)) {
       // Ctrl, Cmd, Shift: another tab, as a link. Otherwise a sheet of what the page answers first, with links to it
       // (on a canvas, a finger can neither open another tab nor ask for the menu of the system)
@@ -2753,7 +2875,7 @@ watch(online, (value) => value && updateWaypointsOverlay());
 
 // --- the "Tracks" and "Routes" overlays ---
 
-type TrackEntry = { document: DensityTrack; type: DensityType; geometry: Geometry };
+type TrackEntry = { document: OverlayTrack; type: DensityType; geometry: Geometry };
 
 // the overlays are on every map, except when comparing two versions of a document
 const showDensityOverlays = computed(() => tracksOverlayEnabled && !props.oldDocument && !props.newDocument);
@@ -2762,8 +2884,13 @@ const densityEnabled = reactive<Record<DensityType, boolean>>({
   outing: showDensityOverlays.value && !!initialSettings.overlays?.includes('outing'),
   route: showDensityOverlays.value && !!initialSettings.overlays?.includes('route'),
 });
+// the tracks of the partner outings (skitour, gulliver...) in the outings overlay: an option behind its gear, off by default
+const partnerTracksEnabled = ref(showDensityOverlays.value && !!initialSettings.partnerTracks);
+// the sources of the partner tracks drawn, for the attributions
+const partnerSources = ref<string[]>([]);
 // set when the API answers that the overlays are turned off: they are no longer offered
 const densityUnavailable = ref(false);
+const densityOn = computed(() => DENSITY_TYPES.some((type) => densityEnabled[type]));
 // the tracks drawn, by key, with the ones of the panel
 const tracks = new Map<string, TrackEntry>();
 // the tracks under a click or a tap, to choose from; only the most recent ones (a place too busy to draw its tracks)
@@ -2774,7 +2901,7 @@ const trackPanelCount = ref<{ count: number; capped: boolean } | null>(null);
 // false just after a tap opened the panel: the click that follows it would land on the panel
 const trackPanelReady = ref(true);
 // the track under the pointer, and how many others are there
-const trackTooltip = ref<{ document: DensityTrack; others: number } | null>(null);
+const trackTooltip = ref<{ document: OverlayTrack; others: number } | null>(null);
 let trackTooltipMarker: Marker | null = null;
 let highlightedTrack: TrackEntry | null = null;
 
@@ -2824,7 +2951,12 @@ function updateEditor() {
     editKey = undefined;
     return;
   }
-  const options = { pointEditable: edit.pointEditable, linesEditable: edit.linesEditable, color: edit.color };
+  const options = {
+    pointEditable: edit.pointEditable,
+    pointRequired: edit.pointRequired,
+    linesEditable: edit.linesEditable,
+    color: edit.color,
+  };
   if (!editor) {
     editor = new TrackEditor(map, {
       ...options,
@@ -2913,7 +3045,15 @@ function onEditAction(action: MapEditAction) {
 // the routes and outings drawn by each overlay, for the page to list them
 const overlayTracks: Record<DensityType, DensityTrack[]> = { outing: [], route: [] };
 
-function setOverlayTracks(type: DensityType, documents: DensityTrack[]) {
+function setOverlayTracks(type: DensityType, tracks: OverlayTrack[]) {
+  if (type === 'outing') {
+    // plain ids: they go to the attributions, which are HTML
+    partnerSources.value = [...new Set(tracks.filter(isPartnerTrack).map((track) => track.source))]
+      .filter((source) => /^[\w-]+$/.test(source))
+      .sort();
+  }
+  // the lists of the pages are of the documents of c2c: the partner tracks are on the map only
+  const documents = tracks.filter((track): track is DensityTrack => !isPartnerTrack(track));
   if (!overlayTracks[type].length && !documents.length) return;
   overlayTracks[type] = documents;
   emit('overlay-tracks', sortTracks([...overlayTracks.outing, ...overlayTracks.route]));
@@ -2939,16 +3079,20 @@ const densityRequestIds: Record<DensityType, number> = { outing: 0, route: 0 };
 
 const densityFilters = (type: DensityType) => (type === 'outing' ? props.tracksFilters : props.routesFilters) ?? {};
 
-function trackSwatchStyle(document: DensityTrack) {
+function trackSwatchStyle(document: OverlayTrack) {
   const { trackColor, casingColor } = DENSITY_OVERLAYS[document.type === 'o' ? 'outing' : 'route'];
-  return { background: trackColor, borderColor: casingColor };
+  return isPartnerTrack(document)
+    ? { background: sourceColor(document.source), borderColor: '#ffffff' }
+    : { background: trackColor, borderColor: casingColor };
 }
 
 // the track drawn again on top, thicker
 function highlightTrack(entry: TrackEntry | null) {
   highlightedTrack = entry;
   (map?.getSource('track-highlight') as GeoJSONSource | undefined)?.setData(
-    entry ? { type: 'Feature', geometry: entry.geometry, properties: { type: entry.type } } : EMPTY_COLLECTION
+    entry
+      ? { type: 'Feature', geometry: entry.geometry, properties: { type: entry.type, ...trackSource(entry) } }
+      : EMPTY_COLLECTION
   );
 }
 
@@ -2958,14 +3102,16 @@ function hideTrackTooltip() {
 }
 
 // the entries of the tracks of an answer of the API, in longitude, latitude
-const trackEntries = (type: DensityType, documents: DensityTrack[]) =>
+const trackEntries = (type: DensityType, documents: OverlayTrack[]) =>
   documents.map((document) => ({
     document,
     type,
     geometry: geometryToLonLat(JSON.parse(document.geometry.geom_detail) as Geometry & { coordinates: Position[] }),
   }));
 
-const trackKey = (entry: TrackEntry) => `track:${entry.type}:${entry.document.document_id}`;
+const trackKey = (entry: TrackEntry) => `track:${entry.type}:${overlayTrackId(entry.document)}`;
+// the property of the features of a partner track that has its color (density-overlays.ts)
+const trackSource = (entry: TrackEntry) => (isPartnerTrack(entry.document) ? { source: entry.document.source } : {});
 
 function showDensity(type: DensityType, heatmap: boolean) {
   map?.setLayoutProperty(`heatmap-${type}`, 'visibility', visibility(heatmap));
@@ -3012,7 +3158,9 @@ async function updateDensityOverlay(type: DensityType) {
   // a box on a grid, so that small moves of the map ask for the same thing: the answer is already there (and the
   // browser keeps it, the API lets it)
   const params = { ...densityFilters(type), bbox: snapExtent(getExtent()).join(',') };
-  const key = JSON.stringify([params, $language.current, tracksShown]);
+  // the partner tracks are drawn with the tracks only: the density and the lists of the most recent ones are of c2c
+  const trackParams = type === 'outing' && partnerTracksEnabled.value ? { ...params, partners: 1 } : params;
+  const key = JSON.stringify([tracksShown ? trackParams : params, $language.current, tracksShown]);
   if (key === shownDensity[type]) return;
   const requestId = ++densityRequestIds[type];
   const isCurrent = () => requestId === densityRequestIds[type] && densityEnabled[type] && !!map;
@@ -3021,23 +3169,24 @@ async function updateDensityOverlay(type: DensityType) {
   const { signal } = (densityRequests[type] = new AbortController());
   try {
     if (tracksShown) {
-      const { data } = await overlay.getTracks({ ...params, pl: $language.current }, signal);
+      const { data } = await overlay.getTracks({ ...trackParams, pl: $language.current }, signal);
       if (!isCurrent()) return;
       if (!data.truncated) {
         closeTrackPanel();
         [...tracks.keys()].filter((k) => k.startsWith(`track:${type}:`)).forEach((k) => tracks.delete(k));
-        const entries = trackEntries(type, data.documents);
+        const drawn = overlayTracksOf(data.documents);
+        const entries = trackEntries(type, drawn);
         entries.forEach((entry) => tracks.set(trackKey(entry), entry));
         (map!.getSource(`tracks-${type}`) as GeoJSONSource).setData({
           type: 'FeatureCollection',
           features: entries.map((entry) => ({
             type: 'Feature',
             geometry: entry.geometry,
-            properties: { key: trackKey(entry) },
+            properties: { key: trackKey(entry), ...trackSource(entry) },
           })),
         });
         showDensity(type, false);
-        setOverlayTracks(type, data.documents);
+        setOverlayTracks(type, drawn);
         shownDensity[type] = key;
         return;
       }
@@ -3142,7 +3291,7 @@ function listRecentTracks(event: MapMouseEvent, touch: boolean) {
         signal
       );
       return {
-        entries: trackEntries(type, data.documents),
+        entries: trackEntries(type, overlayTracksOf(data.documents)),
         truncated: data.truncated,
         count: data.count,
         capped: data.count_capped ?? false,
@@ -3832,6 +3981,23 @@ function bounds3dOf(markers: Marker3d[], lines: FeatureCollection): Extent {
   return [extent[0] - margin, extent[1] - margin, extent[2] + margin, extent[3] + margin];
 }
 
+// the box of the scale and of the legend of the slopes grows and shrinks (the legend comes and goes), and so does that of
+// the credits above it (open or not): what is over or beside them follows, measured. On the root of the map, for the
+// credits and for the buttons of the geometry editor (MapEditToolbar.vue)
+function keepClearOfCorner(created: MapLibreMap) {
+  const root = created.getContainer().closest<HTMLElement>('.c2c-map');
+  const corner = root?.querySelector<HTMLElement>('.maplibregl-ctrl-bottom-right');
+  const above = root?.querySelector<HTMLElement>('.c2c-map-controls-above');
+  if (!root || !corner || !above || typeof ResizeObserver === 'undefined') return;
+  const observer = new ResizeObserver(() => {
+    root.style.setProperty('--map-corner-height', `${corner.offsetHeight}px`);
+    root.style.setProperty('--map-credits-height', `${above.offsetHeight}px`);
+  });
+  observer.observe(corner);
+  observer.observe(above);
+  created.once('remove', () => observer.disconnect());
+}
+
 function setRotation(enabled: boolean) {
   if (!map) return;
   for (const handler of [map.dragRotate, map.touchPitch, map.keyboard]) {
@@ -4376,6 +4542,11 @@ watch(
   }
 );
 watch([is3d, base3d, flyover], () => showVectorMap());
+// the background follows the theme, once the style is loaded: the system may change it at any time
+watch(
+  () => appSettings.effectiveTheme,
+  () => void loaded.then(showLayers)
+);
 
 // the network lost in 3D: back to the 2D map, whose tiles may be downloaded
 watch(online, (isOnline) => {
@@ -4531,6 +4702,7 @@ function writeSettingsToUrl() {
       base: base.value,
       slopes: slopes.value,
       overlays: DENSITY_TYPES.filter((type) => densityEnabled[type]),
+      partnerTracks: partnerTracksEnabled.value,
       points: pointOverlays.shownIds(),
       // only when it differs from the default of the page: no noise in the URLs of /map
       ...(showWaypointsOverlay.value &&
@@ -4548,9 +4720,17 @@ function writeSettingsToUrl() {
     replaceRoute(router, { query, hash: route.hash }, writeSettingsToUrl);
 }
 watch(
-  [base, slopes, protectionAreasVisible, () => props.pinnedSide, () => pointOverlays.shownIds().join()],
+  [
+    base,
+    slopes,
+    protectionAreasVisible,
+    partnerTracksEnabled,
+    () => props.pinnedSide,
+    () => pointOverlays.shownIds().join(),
+  ],
   writeSettingsToUrl
 );
+watch(partnerTracksEnabled, () => updateDensityOverlay('outing'));
 // a document page shows the settings kept on this device: they are written at once, and again on the page of the next
 // document (a link to it has none)
 if (props.rememberSettings) {
@@ -4565,10 +4745,12 @@ watch(settingsInUrl, () => {
     base: baseLayers[0].title,
     slopes: [],
     overlays: [],
+    partnerTracks: false,
     protection: props.protectionAreasByDefault,
     ...parseMapUrl(route.query),
   };
   base.value = settings.base;
+  partnerTracksEnabled.value = showDensityOverlays.value && settings.partnerTracks;
   if (settings.slopes.join() !== slopes.value.join()) slopes.value = settings.slopes;
   protectionAreasVisible.value = settings.protection;
   for (const type of DENSITY_TYPES)
@@ -4578,14 +4760,12 @@ watch(settingsInUrl, () => {
 });
 
 // the filters are compared by content: the parent may give a new (but identical) object each time the route changes
-watch(
-  () => JSON.stringify(props.tracksFilters),
-  () => updateDensityOverlay('outing')
+// and a burst of changes (activities toggled one after the other) asks the API once
+const refreshDensity = Object.fromEntries(
+  DENSITY_TYPES.map((type) => [type, debounce(() => updateDensityOverlay(type), DENSITY_FILTER_DEBOUNCE)])
 );
-watch(
-  () => JSON.stringify(props.routesFilters),
-  () => updateDensityOverlay('route')
-);
+watch(() => JSON.stringify(props.tracksFilters), refreshDensity.outing);
+watch(() => JSON.stringify(props.routesFilters), refreshDensity.route);
 
 watch([() => props.userTracks, () => props.highlightedUserTracks], () => void loaded.then(drawUserTracks), {
   deep: true,
@@ -4631,7 +4811,12 @@ onMounted(() => {
   loaded = new Promise((resolve) => created.once('load', () => resolve()));
   setRotation(false);
 
+  // a bottom corner of MapLibre stacks its controls upwards, in the order they are added: the legend of the slopes at the
+  // bottom, then the scale
+  const legend = slopesLegend.value;
+  if (legend) created.addControl({ onAdd: () => legend, onRemove: () => undefined }, 'bottom-right');
   created.addControl(new ScaleControl(), 'bottom-right');
+  keepClearOfCorner(created);
   created.on('rotate', () => (bearing.value = created.getBearing()));
   created.on('load', () => {
     showLayers();
@@ -4707,7 +4892,6 @@ onMounted(() => {
   updateEditMapLink();
 
   document.addEventListener('fullscreenchange', onFullscreenChange);
-  document.addEventListener('keydown', onSheetKeydown);
   document.addEventListener('click', onSheetOutsideClick);
   window.addEventListener('resize', placeSheet);
   // scrolling the page past the map does not zoom or pan it; nothing to scroll in full screen
@@ -4734,8 +4918,8 @@ onBeforeUnmount(() => {
   clearTimeout(resizeTimer);
   clearTimeout(tapTimeout);
   stopFollowSheet?.();
+  stopRevealMap?.();
   clearTimeout(sheetTimeout);
-  document.removeEventListener('keydown', onSheetKeydown);
   document.removeEventListener('click', onSheetOutsideClick);
   window.removeEventListener('resize', placeSheet);
   document.removeEventListener('fullscreenchange', onFullscreenChange);
@@ -4776,6 +4960,8 @@ defineExpose({
 </script>
 
 <style scoped>
+@import '@/assets/css/media.css';
+
 .c2c-map {
   position: relative;
   width: 100%;
@@ -4985,10 +5171,11 @@ defineExpose({
 }
 
 /* the layer panel (layerPanelForm): sections of tiles wrapped in rows, as wide as --layer-columns tiles at most, as
-   high as its tiles, scrolled when there is less room; teleported over the page, where the styles of the map don't apply */
+   high as its tiles, scrolled when there is less room (the width of a scrollbar added, so that it takes no column);
+   teleported over the page, where the styles of the map don't apply */
 .ol-control-layer-switcher {
   --layer-columns: 4;
-  --layer-panel-width: calc(var(--layer-columns) * 86px + 12px);
+  --layer-panel-width: calc(var(--layer-columns) * 86px + 12px + var(--layer-scrollbar-width, 0px));
   --layer-panel-background: rgb(0, 59, 136, 0.8);
 
   position: absolute;
@@ -5020,6 +5207,11 @@ defineExpose({
   left: 0;
   right: 0;
   bottom: 0;
+
+  /* on a phone, part of the map left in sight above it */
+  @media (--c2c-phone) {
+    max-height: 75%;
+  }
 }
 
 /* the page not dimmed: the layers chosen seen on the map */
@@ -5050,13 +5242,18 @@ defineExpose({
   }
 }
 
-/* translucent, the map seen under it; 3 columns on a phone */
+/* translucent, the map seen under it; on a phone a panel at the bottom of the window, the map above it (revealMap) */
 .ol-control-layer-switcher--fullscreen {
   --layer-panel-background: rgb(0, 59, 136, 0.55);
 
   position: fixed;
   z-index: 1500;
   inset: 0;
+
+  @media (--c2c-phone) {
+    top: auto;
+    max-height: 75%;
+  }
 
   .ol-control-layer-switcher-title,
   header {
@@ -5074,6 +5271,8 @@ defineExpose({
 .ol-control-layer-switcher--embedded {
   --layer-panel-background: transparent;
   --layer-button-selected-color: var(--c2c-primary);
+  /* darkened as over the map, a tile would stand out on the page instead of receding */
+  --layer-button-outside-filter: grayscale(100%) contrast(45%) brightness(115%);
   --overlay-chip-background: #f3f5f8;
   --overlay-chip-background-hover: #e6eaf0;
   --overlay-chip-background-selected: #e7f0fc;
@@ -5098,6 +5297,7 @@ defineExpose({
 .ol-control-layer-switcher-layers {
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   /* room under the tiles for the close button */
   padding: 0 10px 60px;
 
@@ -5128,16 +5328,43 @@ defineExpose({
      three or more in the wide one (the drawer over the width of a small window). The columns are counted from their
      smallest width: with a largest width in the range, auto-fill counts those and leaves a single column */
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 120px), 1fr));
   gap: 8px;
   /* room for the check badges */
   padding: 4px 4px 0 0;
+}
+
+.overlay-group-filters {
+  grid-column: 1 / -1;
 }
 
 .ol-control-layer-switcher-layers :slotted(.layer-group) {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+/* in one column (a phone), the base maps and the slopes each in a row scrolled sideways: less height, more map. Not in
+   a drawer on the left, which is as narrow as its tiles */
+@media (--c2c-phone) {
+  :is(
+      .ol-control-layer-switcher--drawer-bottom,
+      .ol-control-layer-switcher--fullscreen,
+      .ol-control-layer-switcher--embedded
+    )
+    .ol-control-layer-switcher-layers
+    .layer-group--row {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+
+    > :deep(*) {
+      flex: none;
+      scroll-snap-align: start;
+    }
+  }
 }
 
 /* the headings in sight while scrolling */
@@ -5181,23 +5408,78 @@ button.ol-control-layer-switcher-close {
   }
 }
 
-/* above the edit-map link of OpenTopoMap, which sits at the same corner */
-.c2c-map-slopes-legend {
-  bottom: calc(1.8em + 2 * var(--map-button-size) + var(--map-inset-bottom, 0px));
-  right: 0.5em;
-  display: flex;
-  align-items: center;
-  gap: 0.3em;
-  padding: 0.25em 0.6em;
-  font-size: 1em;
+/* in the bottom-right corner of MapLibre, above the scale (map-controls.css): the width follows the screen */
+.c2c-map-slopes-legend.maplibregl-ctrl {
+  box-sizing: content-box;
+  width: 200px;
+  /* the bar and the scale over it end at the same place; some room above, none under it (the corner box has its own
+     padding) */
+  margin: 5px 1px 0;
+  padding: 0;
+  float: right;
+  font-size: 10px;
+  line-height: 1;
   color: #333333;
-  background-color: rgba(255, 255, 255, 0.8);
+}
+
+/* a narrow map (the phone breakpoint, whatever the page): a shorter bar, and 30°, 45° and 60° only */
+.c2c-map--narrow .c2c-map-slopes-legend.maplibregl-ctrl {
+  width: 150px;
 }
 
 .c2c-map-slopes-ramp {
-  width: 12em;
-  height: 1.2em;
-  border-radius: 3px;
+  height: 8px;
+  /* outside the bar, so that the gradient spans the same width as the scale under it */
+  box-shadow: 0 0 0 1px #666666;
+
+  /* several slope layers shown: their bars apart */
+  & + .c2c-map-slopes-ramp {
+    margin-top: 3px;
+  }
+}
+
+.c2c-map-slopes-scale {
+  position: relative;
+  height: 16px;
+}
+
+.c2c-map-slopes-tick {
+  position: absolute;
+  top: 1px;
+  height: 3px;
+  margin-left: -0.5px;
+  border-left: 1px solid #666666;
+
+  &.c2c-map-slopes-tick--major {
+    height: 5px;
+  }
+}
+
+/* centered under its tick, the first and the last kept inside the bar */
+.c2c-map-slopes-label {
+  position: absolute;
+  top: 6px;
+  left: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+/* every 10° on a wide map, 30°, 45° and 60° on a narrow one */
+.c2c-map-slopes-label--narrow,
+.c2c-map--narrow .c2c-map-slopes-label--wide {
+  display: none;
+}
+
+.c2c-map--narrow .c2c-map-slopes-label--narrow {
+  display: block;
+}
+
+.c2c-map-slopes-tick:first-child .c2c-map-slopes-label {
+  transform: none;
+}
+
+.c2c-map-slopes-tick:last-child .c2c-map-slopes-label {
+  transform: translateX(-100%);
 }
 
 /* the layer thumbnails are cropped to the button */
@@ -5393,11 +5675,12 @@ html[data-theme='dark'] .ol-control-use-map-as-filter.ol-control-use-map-as-filt
 .ol-control-recenter-on-propositions {
   top: calc(57px + var(--map-inset-top));
   left: calc(1em + var(--map-button-size));
-  background: rgba(255, 255, 255, 0.9);
+  background: var(--app-surface);
+  color: var(--c2c-text);
   padding: 5px;
 
   li:hover {
-    background: lightgrey;
+    background: var(--c2c-hover-background);
     cursor: pointer;
   }
 }
@@ -5425,22 +5708,21 @@ html[data-theme='dark'] .ol-control-use-map-as-filter.ol-control-use-map-as-filt
   pointer-events: none;
 }
 
-/* discreet: smaller and paler than the other buttons, not to be taken for the draw button of the geometry editor */
-.ol-control-edit-map {
-  bottom: calc(1em + var(--map-button-size) + var(--map-inset-bottom));
+/* the credits, right over the corner of the scale and of the legend */
+.c2c-map-controls-above {
+  position: absolute;
   right: 0.5em;
-  font-size: 0.8em;
-  opacity: 0.6;
+  bottom: calc(1em + 1px + var(--map-corner-height, 0px) + var(--map-inset-bottom));
+  max-width: calc(100% - 1em);
+  display: flex;
+  justify-content: flex-end;
+  /* the map beside it stays the map */
+  pointer-events: none;
 
-  /* the map in the middle of its button */
-  a {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  svg {
-    height: 0.7em;
+  > .ol-control {
+    position: relative;
+    inset: auto;
+    pointer-events: auto;
   }
 }
 

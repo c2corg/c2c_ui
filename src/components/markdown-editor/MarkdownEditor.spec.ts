@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, isProxy, nextTick, ref } from 'vue';
 
 import MarkdownEditor from './MarkdownEditor.vue';
@@ -693,6 +693,75 @@ describe('MarkdownEditor, Missing links', () => {
     await button(wrapper).trigger('click');
     await wrapper.get('.underline-switch input').setValue(false);
     expect(provided.setUnderlines).toHaveBeenCalledWith(false);
+    wrapper.unmount();
+  });
+});
+
+describe('MarkdownEditor in full screen, with an on-screen keyboard', () => {
+  const viewport = Object.assign(new EventTarget(), { offsetTop: 0, height: 800, scale: 1 });
+  const change = async (values: Partial<{ offsetTop: number; height: number; scale: number }>, event = 'resize') => {
+    Object.assign(viewport, values);
+    viewport.dispatchEvent(new Event(event));
+    await flushPromises();
+  };
+
+  beforeEach(() => {
+    Object.assign(viewport, { offsetTop: 0, height: 800, scale: 1 });
+    vi.stubGlobal('visualViewport', viewport);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('fills the visible area, its text staying in place on the screen', async () => {
+    const wrapper = mountEditor('Text');
+    const { style } = wrapper.element as HTMLElement;
+    const textarea = wrapper.find('textarea').element;
+    expect(style.height).toBe('');
+
+    await wrapper.find('.expand').trigger('click');
+    expect([style.top, style.height]).toEqual(['0px', '800px']);
+
+    await change({ height: 400 });
+    expect([style.top, style.height]).toEqual(['0px', '400px']);
+
+    await change({ offsetTop: 150 }, 'scroll');
+    expect([style.top, style.height]).toEqual(['150px', '400px']);
+    expect(textarea.scrollTop).toBe(150);
+
+    // the keyboard closed
+    await change({ offsetTop: 0, height: 800 });
+    expect([style.top, style.height]).toEqual(['0px', '800px']);
+    expect(textarea.scrollTop).toBe(0);
+
+    await wrapper.find('.compress').trigger('click');
+    await change({ height: 400 });
+    expect([style.top, style.height]).toEqual(['', '']);
+    wrapper.unmount();
+  });
+
+  it('stays at the end of the text when the keyboard closes', async () => {
+    const wrapper = mountEditor('Text');
+    await wrapper.find('.expand').trigger('click');
+    await change({ offsetTop: 300, height: 400 });
+
+    // a text of 2000px: as a browser does, the scroll is kept within what the height of the editor leaves
+    const editor = wrapper.element as HTMLElement;
+    let scroll = 1600;
+    const clamp = (value: number) => Math.max(0, Math.min(value, 2000 - parseFloat(editor.style.height)));
+    Object.defineProperty(wrapper.find('textarea').element, 'scrollTop', {
+      get: () => (scroll = clamp(scroll)),
+      set: (value: number) => (scroll = clamp(value)),
+    });
+
+    await change({ offsetTop: 0, height: 800 });
+    expect(wrapper.find('textarea').element.scrollTop).toBe(1200);
+    wrapper.unmount();
+  });
+
+  it('does not follow a zoom with the fingers', async () => {
+    const wrapper = mountEditor('Text');
+    await wrapper.find('.expand').trigger('click');
+    await change({ offsetTop: 100, height: 300, scale: 2 });
+    expect((wrapper.element as HTMLElement).style.height).toBe('800px');
     wrapper.unmount();
   });
 });

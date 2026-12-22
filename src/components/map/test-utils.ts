@@ -7,6 +7,8 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 
 import C2cMap from './C2cMap.vue';
 
+import InputCheckbox from '@/components/generics/inputs/InputCheckbox.vue';
+
 // not implemented in jsdom
 vi.stubGlobal(
   'ResizeObserver',
@@ -41,7 +43,12 @@ export const mountMap = async (props: Record<string, unknown> = {}, component: C
       plugins: [router, createPinia()],
       config: {
         globalProperties: {
-          $gettext: (text: string) => text,
+          // the values of `%{name}` when given (the second argument is a context when it is a string)
+          $gettext: (text: string, values?: unknown) =>
+            typeof values === 'object' && values
+              ? text.replace(/%\{(\w+)\}/g, (_, name) => String((values as Record<string, unknown>)[name]))
+              : text,
+          $ngettext: (one: string, many: string, n: number) => (n === 1 ? one : many).replace('%{n}', String(n)),
           $user: { isLogged: false },
           $language: { current: 'fr' },
           $documentUtils: {
@@ -66,6 +73,8 @@ export const mountMap = async (props: Record<string, unknown> = {}, component: C
           },
         } as never,
       },
+      // the options of the overlays are real checkboxes (globally registered in the app)
+      components: { InputCheckbox },
       stubs: { FaIcon: true, InputSlider: true },
       directives: { translate: {} },
     },
