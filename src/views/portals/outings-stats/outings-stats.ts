@@ -290,23 +290,32 @@ export class StackedHistogram<T> extends Histogram<T, StackedBar> {
     return this;
   }
 
-  // the total of a stack in its tooltip, from its value with its unit: Total: 12 outings
+  // the total of a stack in the labels of its parts for screen readers, from its value with its unit: Total: 12 outings
   totalLabel(totalLabelGetter: (value: string) => string) {
     this._totalLabel = totalLabelGetter;
     return this;
   }
 
-  /** The lines of the tooltip of a part of a stack: the bar and the part, its value, and the total of the stack. */
+  /**
+   * The lines of the tooltip of a part of a stack: the bar and the part, and its value. Not the total of the stack,
+   * which is not the one of the part hovered: it is above the stack.
+   */
   tooltipLines(bar: StackedBar): string[] {
     const valueLabel = this._valueLabel ?? this._valueFormat;
-    const lines = [`${this._xTickLabel(bar.x)} · ${this._getCategoryLabel(bar.category)}`, valueLabel(bar.y)];
+    return [`${this._xTickLabel(bar.x)} · ${this._getCategoryLabel(bar.category)}`, valueLabel(bar.y)];
+  }
+
+  /** The label of a part for screen readers: its tooltip, and the total of its stack, hidden to them above it. */
+  partLabel(bar: StackedBar): string {
+    const valueLabel = this._valueLabel ?? this._valueFormat;
+    const lines = this.tooltipLines(bar);
     const total = this._totals.get(bar.x) ?? bar.y;
 
     // a stack of several parts
     if (total !== bar.y) {
       lines.push(this._totalLabel(valueLabel(total)));
     }
-    return lines;
+    return lines.join(', ');
   }
 
   drawLegend() {
@@ -368,7 +377,7 @@ export class StackedHistogram<T> extends Histogram<T, StackedBar> {
   drawRectangles() {
     const rectangles = this._svg.selectAll('.bar').data(this._values).enter();
     const dataUrl = this._dataUrl;
-    const label = (bar: StackedBar) => this.tooltipLines(bar).join(', ');
+    const label = (bar: StackedBar) => this.partLabel(bar);
 
     // the name of a part for the screen readers: of its link, or of its rectangle
     const links = dataUrl
@@ -395,7 +404,7 @@ export class StackedHistogram<T> extends Histogram<T, StackedBar> {
     this._bindTooltip();
   }
 
-  // the total of each stack above it, when all of them fit in their bars (otherwise their tooltips give them)
+  // the total of each stack above it, when all of them fit in their bars
   protected _drawTotals() {
     const fontSize = 10;
     const totals = [...this._totals].map(([x, total]) => ({ x, label: this._valueFormat(total), total }));

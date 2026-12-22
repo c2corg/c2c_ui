@@ -158,7 +158,8 @@ describe('OutingsStatsPart', () => {
     expect(tooltip.hidden).toBe(true);
     pointer('pointerover', 'mouse');
     expect(tooltip.hidden).toBe(false);
-    expect(tooltip.textContent).toBe('2021 · hiking1 outingTotal: 2 outings');
+    // not the total of the stack, which is not the one of the part
+    expect(tooltip.textContent).toBe('2021 · hiking1 outing');
     expect(part.classList).toContain('is-active');
     pointer('pointerout', 'mouse');
     expect(tooltip.hidden).toBe(true);
