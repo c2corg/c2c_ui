@@ -57,9 +57,10 @@ export function meteoOverlay(): YetiOverlay {
           { immediate: true }
         );
 
-        // the last of the handlers: what is under the click has it first
+        // after the icons of the overlays and the protection areas (what is under the click has it first), but before the
+        // regions of the bulletins (50): they cover the map, and would open their popup instead of the forecast
         base.addHandler(host, {
-          priority: 90,
+          priority: 49,
           onClick(event) {
             if (!meteoTab.value) return false;
             const { lng, lat } = event.lngLat;
