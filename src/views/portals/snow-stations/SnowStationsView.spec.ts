@@ -55,6 +55,19 @@ describe('SnowStationsView', () => {
     expect(router.currentRoute.value.query.open).toBeUndefined();
   });
 
+  it('follows the URL while the page stays: a link without regions closes them', async () => {
+    const { wrapper, router } = await mountView('/snow-stations?open=corsica');
+    expect(wrapper.findAll('img')).toHaveLength(2);
+
+    await router.push('/snow-stations');
+    await flushPromises();
+    expect(wrapper.findAll('img')).toHaveLength(0);
+
+    await regionButton(wrapper, 'Corse').trigger('click');
+    await flushPromises();
+    expect(router.currentRoute.value.query.open).toBe('corsica');
+  });
+
   it('replaces a chart that fails to load', async () => {
     const { wrapper } = await mountView('/snow-stations?open=corsica');
     await wrapper.find('img').trigger('error');

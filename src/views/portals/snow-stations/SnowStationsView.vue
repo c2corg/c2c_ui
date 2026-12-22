@@ -73,12 +73,15 @@ import {
 const route = useRoute();
 const router = useRouter();
 
-// the open regions are in the query (?open=pyrenees,corsica): a link opens the same ones
-const fromQuery = typeof route.query.open === 'string' ? route.query.open.split(',') : [];
-const openRegions = reactive(new Set(snowStationRegions.filter((region) => fromQuery.includes(region))));
+// the open regions are those of the query (?open=pyrenees,corsica), read at each change of the URL: a link, back and
+// forward open the same ones
+const openRegions = computed(() => {
+  const open = typeof route.query.open === 'string' ? route.query.open.split(',') : [];
+  return new Set(snowStationRegions.filter((region) => open.includes(region)));
+});
 const failed = reactive(new Set<string>());
 
-const allOpen = computed(() => openRegions.size === snowStationRegions.length);
+const allOpen = computed(() => openRegions.value.size === snowStationRegions.length);
 
 const stationsOf = (region: SnowStationRegion) => snowStations.filter((station) => station.region === region);
 
@@ -92,26 +95,17 @@ const regionLabels: Record<SnowStationRegion, string> = {
   corsica: 'Corse',
 };
 
-const saveToQuery = () => {
-  const open = snowStationRegions.filter((region) => openRegions.has(region)).join(',');
+const setOpen = (regions: SnowStationRegion[]) => {
+  const open = snowStationRegions.filter((region) => regions.includes(region)).join(',');
   void router.replace({ query: { ...route.query, open: open || undefined } });
 };
 
 const toggle = (region: SnowStationRegion) => {
-  if (!openRegions.delete(region)) {
-    openRegions.add(region);
-  }
-  saveToQuery();
+  const open = [...openRegions.value];
+  setOpen(openRegions.value.has(region) ? open.filter((other) => other !== region) : [...open, region]);
 };
 
-const toggleAll = () => {
-  if (allOpen.value) {
-    openRegions.clear();
-  } else {
-    snowStationRegions.forEach((region) => openRegions.add(region));
-  }
-  saveToQuery();
-};
+const toggleAll = () => setOpen(allOpen.value ? [] : snowStationRegions);
 </script>
 
 <style scoped>
