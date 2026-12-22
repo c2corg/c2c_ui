@@ -2796,7 +2796,8 @@ let clickCount = 0;
 let resetCount = 0;
 const mapContext: MapContext = {
   snowOverlays: () => props.snowOverlays,
-  airspacesOverlay: () => props.airspacesOverlay,
+  // hidden while the flyover plays (the choice is kept: they are back after it)
+  airspacesOverlay: () => props.airspacesOverlay && !flyover.value,
   skiRoutesSelectable: () => props.skiRoutesSelectable,
   clickCount: () => clickCount,
   resetCount: () => resetCount,

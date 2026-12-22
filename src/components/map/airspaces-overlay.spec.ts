@@ -107,11 +107,24 @@ describe('airspacesOverlay', () => {
       expect.any(Symbol)
     );
 
-    // nothing there, or a document over it
+    // nothing there, or a document over it: the click is not for it, and its card is closed
     expect(click([])).toBe(false);
+    expect(host.popup.isOpen()).toBe(false);
+    expect(click([hit('tma', 4500)])).toBe(true);
     host.hasDocumentAt.mockReturnValue(true);
     expect(click([hit('tma', 4500)])).toBe(false);
-    expect(host.popup.open).toHaveBeenCalledOnce();
+    expect(host.popup.isOpen()).toBe(false);
+    expect(host.popup.open).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves the card of another overlay open on a click that is not for it', async () => {
+    const host = fakeHost();
+    airspacesOverlay().add(newMap() as never, anchors, host);
+    useYetixStore().setShowAirspaces(true, false);
+    await nextTick();
+    host.popup.open(event, AirspaceInformation, {}, Symbol('another'));
+    expect(host.handlers[0].onClick!(event, [] as never)).toBe(false);
+    expect(host.popup.isOpen()).toBe(true);
   });
 
   it('closes its card when hidden or removed, and takes its credit away', async () => {

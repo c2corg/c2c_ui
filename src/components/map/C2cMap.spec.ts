@@ -3465,6 +3465,25 @@ describe('C2cMap', () => {
         wrapper.unmount();
       });
 
+      it('hides the airspaces during the flyover, and keeps the choice of the user', async () => {
+        const yetix = useYetixStore();
+        yetix.setShowAirspaces(true, false);
+        const { wrapper, map } = await mountMap({ documents: [outing], show3d: true, airspacesOverlay: true });
+        await flushPromises();
+        expect(map.layout['airspaces-fill'].visibility).toBe('visible');
+
+        await play(wrapper);
+        expect(map.layout['airspaces-fill'].visibility).toBe('none');
+        expect(map.layout['airspaces-line'].visibility).toBe('none');
+        expect(yetix.showAirspaces).toBe(true);
+
+        await wrapper.find('.map-flyover-close button').trigger('click');
+        await flushPromises();
+        expect(map.layout['airspaces-fill'].visibility).toBe('visible');
+        yetix.setShowAirspaces(false, false);
+        wrapper.unmount();
+      });
+
       it('leaves the filter of a list as it was: the box of the map, not that of the flyover', async () => {
         const { wrapper, map } = await mountMap({ documents: [outing], show3d: true }, '/outings?bbox=1,2,3,4');
         await open3d(wrapper);

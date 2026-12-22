@@ -96,9 +96,12 @@ export function airspacesOverlay(): YetiOverlay {
           priority: AIRSPACES_PRIORITY,
           layers: [AIRSPACES_FILL],
           onClick(event: MapMouseEvent, hits: MapGeoJSONFeature[]) {
-            if (!shown() || !hits.length || host.hasDocumentAt(event)) return false;
-            const airspaces = airspacesUnder(hits);
-            if (!airspaces.length) return false;
+            // a click elsewhere, or on a document, closes the card of a previous one (the popup keeps it else)
+            const airspaces = shown() && !host.hasDocumentAt(event) ? airspacesUnder(hits) : [];
+            if (!airspaces.length) {
+              close();
+              return false;
+            }
             host.popup.open(event.lngLat, AirspaceInformation, { airspaces }, owner);
             return true;
           },
