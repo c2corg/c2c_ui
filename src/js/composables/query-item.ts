@@ -9,6 +9,8 @@ export type QueryItemOptions = {
   // the page: they must not search its documents). The field then does not belong to a list: no page to reset, and
   // the URL is replaced, not added to the history
   key?: () => string | undefined;
+  // what the value is, when it is not what the field reads in the URL (Field.urlToValue)
+  read?: () => unknown;
 };
 
 export function useQueryItem(getField: () => Field, options: QueryItemOptions = {}) {
@@ -37,7 +39,7 @@ export function useQueryItem(getField: () => Field, options: QueryItemOptions = 
   });
 
   const value = computed({
-    get: () => getField().urlToValue(urlValue.value),
+    get: () => (options.read ? options.read() : getField().urlToValue(urlValue.value)),
     set(value: unknown) {
       urlValue.value = getField().valueToUrl(value) as string;
     },

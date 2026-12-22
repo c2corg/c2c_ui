@@ -2,7 +2,7 @@
   <!-- the activities of the filter of the lists (QueryItem.vue), on the key of the overlays: ticking one applies it at once -->
   <div class="overlay-activity-filter">
     <p class="overlay-activity-hint">{{ $gettext('One selection for the Outings and the Routes overlays.') }}</p>
-    <query-item :field="field" :url-key="OVERLAY_ACTIVITIES_URL_KEY" show-labels />
+    <query-item :field="field" :url-key="OVERLAY_ACTIVITIES_URL_KEY" :read="read" show-labels />
     <footer class="overlay-activity-footer">
       <button type="button" class="overlay-activity-clear" :disabled="!activities.length" @click="clear">
         {{ $gettext('Clear') }}
@@ -19,6 +19,8 @@ import QueryItem from '@/views/documents/utils/QueryItem.vue';
 
 const field = activitiesField();
 const { activities, clear } = useOverlayActivities();
+// the toggles show what the overlays are filtered by, not the URL as it was written (?oact=hiking,hiking)
+const read = () => activities.value;
 </script>
 
 <style scoped>

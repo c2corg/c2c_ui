@@ -101,6 +101,18 @@ describe('OverlayActivityFilter', () => {
     expect(query().act).toBe('hiking');
   });
 
+  it('shows as ticked what the overlays are filtered by, however the URL writes it', async () => {
+    const { wrapper, query } = await mountWidget(OverlayActivityFilter, '/map?oact=%20hiking%20,hiking,surfing');
+    const pressed = () => wrapper.findAll('.input-item[aria-pressed=true]').map((item) => item.text());
+    expect(pressed()).toEqual(['hiking']);
+
+    // one click takes it off, each of its occurrences
+    await wrapper.find('.input-item[aria-pressed=true]').trigger('click');
+    await flushPromises();
+    expect(query()).toEqual({});
+    expect(pressed()).toEqual([]);
+  });
+
   it('clears them, and offers to clear only when there are some', async () => {
     const { wrapper, query } = await mountWidget(OverlayActivityFilter, '/map?bbox=1,2,3,4&oact=skitouring,hiking');
     const clear = wrapper.find('.overlay-activity-clear');
