@@ -54,6 +54,8 @@ describe('PartnerOutingsMap', () => {
       syncUrl: true,
       showFilterControl: true,
     });
+    // ski outings: the avalanches, the bulletins and the ski routes are offered
+    expect(mapView(wrapper).vm.$attrs['snow-overlays']).toBe('');
   });
 
   it('explains the colours of the located outings, and the approximate style only when some are', async () => {

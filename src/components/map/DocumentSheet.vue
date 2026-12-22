@@ -1,7 +1,8 @@
 <template>
-  <!-- a document clicked or tapped in the map, the panorama or the camera view: what it is, a few facts, its first
-       image; from the bottom. The title and the thumbnail are real links (long press: the menu of the system; Ctrl,
-       Cmd, middle click: another tab). Its own pointers and wheel, not those of the view under it -->
+  <!-- a document clicked or tapped in the map, the panorama or the camera view (or ski routes, which have no page):
+       what it is, a few facts, its first image; from the bottom. The title and the thumbnail are real links (long press:
+       the menu of the system; Ctrl, Cmd, middle click: another tab). Its own pointers and wheel, not those of the view
+       under it -->
   <section class="document-sheet" :class="{ 'is-opening': opening }" :aria-label="title" @pointerdown.stop @wheel.stop>
     <div v-if="$slots.back" class="document-sheet-back"><slot name="back" /></div>
     <div class="document-sheet-head">
@@ -10,14 +11,15 @@
       </span>
       <div class="document-sheet-title">
         <h2>
-          <router-link :to="to" :target="openInNewTab ? '_blank' : undefined" @click="onLinkClick">{{
+          <router-link v-if="to" :to="to" :target="openInNewTab ? '_blank' : undefined" @click="onLinkClick">{{
             title
           }}</router-link>
+          <template v-else>{{ title }}</template>
         </h2>
         <span v-if="$slots.subtitle" class="document-sheet-subtitle"><slot name="subtitle" /></span>
       </div>
       <router-link
-        v-if="thumbnail"
+        v-if="thumbnail && to"
         :to="to"
         :target="openInNewTab ? '_blank' : undefined"
         class="document-sheet-thumbnail"
@@ -62,8 +64,8 @@ export type SheetTile = { key: string; label: string; value?: string };
 
 const props = defineProps<{
   title: string;
-  /** Where the document is */
-  to: RouteLocationRaw;
+  /** Where the document is; none for what has no page (a ski route) */
+  to?: RouteLocationRaw;
   /** Up to 3 facts, shown as tiles; the `tile-value` slot draws a value that is more than text */
   tiles?: SheetTile[];
   summary?: string;

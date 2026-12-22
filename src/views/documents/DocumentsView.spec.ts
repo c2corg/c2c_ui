@@ -133,6 +133,20 @@ describe('DocumentsView', () => {
     expect(seen).toEqual(['map', undefined]);
   });
 
+  it('gives the map the layers of winter when the list is filtered on an activity of winter', async () => {
+    const snowOverlays = async (url: string) =>
+      (await mountView(url)).wrapper.findComponent({ ref: 'mapInstance' }).vm.$attrs['snow-overlays'];
+
+    expect(await snowOverlays('/routes')).toBe(false);
+    expect(await snowOverlays('/routes?act=hiking,rock_climbing')).toBe(false);
+    expect(await snowOverlays('/routes?act=hiking,skitouring')).toBe(true);
+    // and follows the filter
+    const { wrapper, router } = await mountView('/routes?act=hiking');
+    await router.replace({ query: { act: 'snowshoeing' } });
+    await flushPromises();
+    expect(wrapper.findComponent({ ref: 'mapInstance' }).vm.$attrs['snow-overlays']).toBe(true);
+  });
+
   it('shows the pagination below the results, when there are several pages', async () => {
     const { wrapper } = await mountView('/routes', 100);
 

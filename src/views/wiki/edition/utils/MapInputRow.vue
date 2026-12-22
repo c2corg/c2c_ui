@@ -37,6 +37,7 @@
           :documents="mapDocuments"
           :edit="edit"
           overlay-scope="editor"
+          :snow-overlays="snowOverlays"
           show-center-on-geolocation
           show-recenter-on
           show3d
@@ -81,6 +82,7 @@ import type { EditGeometry } from '@/js/geo/track-edit/track-ops';
 import { documentProperty } from '@/js/properties';
 import { notify, toast } from '@/js/toast';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
+import { hasWinterActivity } from '@/js/winter-activities';
 
 const props = defineProps({
   ...documentProperty,
@@ -125,6 +127,11 @@ function openGPSModal() {
 }
 
 // --- the geometry on the map (C2cMap, track-editor.ts) ---
+
+// the avalanches, the bulletins and the ski routes: for a route or an outing of winter, as the form says
+const snowOverlays = computed(
+  () => ['r', 'o'].includes(props.document.type!) && hasWinterActivity(props.document.activities)
+);
 
 // the associated documents around (the routes of an outing), and the waypoints of the document, not editable (#5049)
 const mapDocuments = computed(() => [

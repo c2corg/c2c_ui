@@ -1,7 +1,11 @@
 // A route or an outing of the site as a GPS file of the panel of /map ("Add to my tracks"): its track, read from the
-// full document (the geometry of the map's lists is 2D and simplified), in longitude and latitude.
+// full document (the geometry of the map's lists is 2D and simplified), in longitude and latitude. A ski route of the map
+// (winter-route.ts) too.
 import { type GpsFile, readGeoJson } from './gps-file';
 import { geometryToLonLat } from './projection';
+
+import { winterRouteKey } from '@/components/map/winter-route';
+import type { WinterRoute } from '@/components/yeti/yetix-types';
 
 type DocumentWithTrack = {
   type?: string;
@@ -34,5 +38,17 @@ export function documentGpsFile(document: DocumentWithTrack, title: string): Gps
   file.tracks.forEach((track) => (track.name = title));
   file.waypoints = [];
   file.source = documentSource(document);
+  return file;
+}
+
+export const winterRouteSource = (route: WinterRoute) => `winter-route-${winterRouteKey(route)}`;
+
+/** The GPS file of a ski route (its geometry in longitude and latitude), named `title`, or null when it has no line */
+export function winterRouteGpsFile(route: WinterRoute, title: string): GpsFile | null {
+  const file = readGeoJson(title, route.geometry);
+  if (!file?.tracks.length) return null;
+  file.tracks.forEach((track) => (track.name = title));
+  file.waypoints = [];
+  file.source = winterRouteSource(route);
   return file;
 }

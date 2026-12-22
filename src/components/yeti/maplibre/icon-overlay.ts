@@ -31,6 +31,8 @@ export interface IconOverlayConfig {
   priority: number;
   // the place of its button among the overlays of Yeti
   index: number;
+  // only on the maps that offer the overlays of winter (the `snow-overlays` of C2cMap)
+  snow?: boolean;
   // the colour of the header of its card
   color: string;
   // its icons, SVG by image name
@@ -40,9 +42,7 @@ export interface IconOverlayConfig {
   // the features shown, from the state of the store (undefined: all)
   filter?: () => FilterSpecification | undefined;
   // its button, without what the store gives it
-  selector: (
-    translate: Translate
-  ) => Pick<SelectorLayer, 'title' | 'image' | 'small' | 'contentComponent' | 'contentTitleComponent'>;
+  selector: (translate: Translate) => Pick<SelectorLayer, 'title' | 'image' | 'small' | 'contentComponent'>;
   // its card
   card: (properties: Record<string, unknown>) => { component: Component; props: Record<string, unknown> };
 }
@@ -55,13 +55,15 @@ export function iconOverlay(config: IconOverlayConfig, $gettext: Translate): Yet
   // the store by name: its state, its getter of what is shown, its mutations and its request
   const store = Yetix as unknown as Record<string, unknown>;
   const Name = capitalized(config.name);
-  const shown = () => store['show' + Name] as boolean;
+  const enabled = () => store['show' + Name] as boolean;
   const setShown = store['setShow' + Name] as (show: boolean) => void;
   const setData = store['set' + Name] as (data: unknown[]) => void;
   const fetchData = store['fetch' + Name] as () => Promise<{ data: FeatureCollection<Point> }>;
 
   return {
     add(map: MapLibreMap, anchors: MapAnchors, host: OverlayHost) {
+      // switched on (the store, shared by the maps) and offered by this one
+      const shown = () => enabled() && (!config.snow || host.snowOverlays());
       base.start(map, () => {
         base.addSource(map, config.id, { type: 'geojson', data: EMPTY, generateId: true });
         base.addLayer(

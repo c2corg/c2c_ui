@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { documentGpsFile, documentSource, hasGpsTrack } from './document-gps-file';
+import {
+  documentGpsFile,
+  documentSource,
+  hasGpsTrack,
+  winterRouteGpsFile,
+  winterRouteSource,
+} from './document-gps-file';
 import { fromLonLat } from './projection';
 
 // a track in EPSG:3857 with elevations, as `geom_detail` of the full document
@@ -47,5 +53,33 @@ describe('documentGpsFile', () => {
 
   it('names its source after the type and the id', () => {
     expect(documentSource({ type: 'o', document_id: 456 })).toBe('o456');
+  });
+});
+
+describe('winterRouteGpsFile', () => {
+  const skiRoute = (coordinates: number[][]) => ({
+    type: 'Feature' as const,
+    geometry: { type: 'LineString' as const, coordinates },
+    properties: { id: 12, name: 'Haute Route' },
+  });
+
+  it('makes a track of the line, without elevations, named as told, with a source of its own', () => {
+    const file = winterRouteGpsFile(
+      skiRoute([
+        [6.8, 45.9],
+        [6.81, 45.91],
+      ]),
+      'From A to B. 1.2 km'
+    )!;
+    expect(file.source).toBe(winterRouteSource(skiRoute([])));
+    expect(file.source).toBe('winter-route-12');
+    expect(file.waypoints).toEqual([]);
+    expect(file.tracks.map((track) => track.name)).toEqual(['From A to B. 1.2 km']);
+    const [first] = (file.tracks[0].geometry as { coordinates: number[][] }).coordinates;
+    expect(first.slice(0, 2)).toEqual([6.8, 45.9]);
+  });
+
+  it('is null without a line', () => {
+    expect(winterRouteGpsFile(skiRoute([]), 'Nothing')).toBeNull();
   });
 });

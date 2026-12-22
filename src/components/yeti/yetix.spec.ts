@@ -80,6 +80,16 @@ describe('Yetix store', () => {
     expect(stored()['yeti-map-layers-overlays']).toEqual({ nivoses: true, ffvl: false });
   });
 
+  it('shows the bulletins and the ski routes of a link without keeping the choice', async () => {
+    window.localStorage.clear();
+    const { Yetix } = await loadYetix();
+    Yetix.setShowAvalancheBulletins(true, false);
+    Yetix.setShowWinterRoute(true, false);
+    expect([Yetix.showAvalancheBulletins, Yetix.showWinterRoute]).toEqual([true, true]);
+    expect(window.localStorage.getItem('Yeti.preferences')).toBeNull();
+    Yetix.setShowWinterRoute(true);
+    expect(window.localStorage.getItem('Yeti.preferences')).toContain('winter');
+  });
   it('resets to defaults, then restores the stored overlays and route', async () => {
     window.localStorage.setItem(
       'Yeti.preferences',

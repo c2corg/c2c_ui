@@ -170,6 +170,7 @@
         :tracks-filters="overlayFilters.outing"
         :routes-filters="overlayFilters.route"
         :biodiv-sports-activities="document.activities"
+        :snow-overlays="hasWinterActivity(document.activities)"
         @has-protection-area="$emit('has-protection-area')"
         @waypoint-clicked="handleWaypointClicked"
       />
@@ -194,6 +195,7 @@ import { fromLonLat, toLonLat } from '@/js/geo/projection';
 import planATripUtils, { type Section } from '@/js/plan-a-trip-utils';
 import { documentProperty, useDocumentType } from '@/js/properties';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
+import { hasWinterActivity } from '@/js/winter-activities';
 
 type Waypoint = { id: number; title: string; coordinates: number[] };
 type Address = { address?: string; geometry?: { coordinates?: number[] } };

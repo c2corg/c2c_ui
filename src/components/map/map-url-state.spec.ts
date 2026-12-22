@@ -28,6 +28,10 @@ describe('the overlays of points in the URL', () => {
     });
   });
 
+  it('has the bulletins and the ski routes among them', () => {
+    expect(parseMapUrl({ overlays: 'bulletins,winter-routes' }).points).toEqual(['bulletins', 'winter-routes']);
+  });
+
   it('writes them after the tracks, none when nothing is shown', () => {
     expect(withMapUrl({}, state({ overlays: ['outing'], points: ['data-avalanche', 'romma'] }), DEFAULT)).toEqual({
       overlays: 'outing,data-avalanche,romma',

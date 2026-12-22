@@ -14,17 +14,28 @@ The Yeti portal is on it too (`YetiMap.vue`): OpenLayers is no longer used.
   documents (`map-documents.ts`), the overlays (`density-overlays.ts`), the editor (`track-editor.ts`, its operations in
   `src/js/geo/track-edit/`), the times of a track (`track-times.ts`), the settings in the URL (`map-url-state.ts`).
 - Loaded when used: the flyover (`MapFlyover.vue`, `map-3d-flyover.ts`), the panorama (`MapPanorama.vue`,
-  `panorama*.ts`), the camera view (`CameraView.vue`), deck.gl for the paragliding flights (`map-3d-flight-layers.ts`).
+  `panorama*.ts`), the camera view (`CameraView.vue`), deck.gl for the paragliding flights (`map-3d-flight-layers.ts`),
+  the avalanche bulletins and the ski routes (below) and the detail of a bulletin.
 - The GPS files: read by `src/js/geo/gps-file-input.ts` (inputs, drops, tracker activities), `gps-file.ts` (GeoJSON,
   the tracks) and `gps-file-read.ts` with the formats of `src/js/geo/formats/` (`gpx.ts`, `kml.ts`, `tcx.ts`, `fit.ts`:
   the reader of each, and the writer of GPX and KML; loaded when such a file comes); kept on the device by
   `src/stores/gps-files.ts` for the map of /map (`MapTracksPanel.vue`).
+- The overlays of points (`default-overlays.ts`; their code is in `src/components/yeti/maplibre/`): ROMMA, FlowCapt and
+  FF Vol Libre on every map; Data-Avalanche, the Nivose beacons, the avalanche bulletins and the winter hiking routes
+  (ski routes) on the maps of winter only, those with `snowOverlays`. A page says so with `hasWinterActivity`
+  (`src/js/winter-activities.ts`), /map, Yeti and the partner outings always. The choice of the user is kept where a
+  layer is not offered: it is neither drawn, fetched, clickable nor written in the URL. With `skiRoutesSelectable` (/map,
+  Yeti) a click selects a ski route, shown in `WinterRouteSheet.vue`, whose `route-actions` slot is what the page does
+  with it. A document or a track under the pointer has the click. Yeti draws the bulletins and the routes itself
+  (`ownerDrawsBulletinsAndRoutes`, `yeti-overlays.ts`); its coverage is one more id of `?overlays=`, on its map only.
 - For the page that owns the map (`map-extension.ts`; nothing in `C2cMap` is named after an owner): the `loaded` event
   gives the map, the anchors of the layer stack (`overlays`, `lines`, `points`, `top`: `map.addLayer(layer,
 anchors.lines)`) and the popup of the map (`overlay-popup.ts`: one card at a time, which moves the map to show it whole).
   The style is made once and changed in place, so the layers added then stay. `addPointerHandler` adds a handler to the
-  ordered chain of the clicks and hovers (the first that returns `true` has the event: editor 0, 3D view 10, documents
-  100; the 3D view lets its clicks go on). The `layer-sections` slot adds sections to the layer panel and
+  ordered chain of the clicks and hovers (the first that returns `true` has the event: editor 0, 3D view 10, the icon
+  overlays 40 to 44, ski routes 45, protection areas 48, bulletins 50, documents 100; the 3D view lets its clicks go on).
+  The `context` of the `loaded` event tells an overlay of the owner what the map offers, its clicks and whether a
+  document is under the pointer. The `layer-sections` slot adds sections to the layer panel and
   `layerSections` orders them (`owner`, `basemaps`, `slopes`, `overlays`, `terrain`), `layerPanelTarget` shows the panel
   in the page, `settingsKey` keeps the settings under the owner's names. Yeti uses them (`YetiMap.vue`).
 - What a map keeps on the device: only a map with `rememberSettings` reads and writes its layers (under `settingsKey`);
@@ -35,4 +46,6 @@ anchors.lines)`) and the popup of the map (`overlay-popup.ts`: one card at a tim
   kept per `overlayScope`
   (`waypoints-overlay.ts`): the type of document on a document page, `map`, `list-<type>`, and one scope for each other
   map (`yeti`, `editor`, `partner-outings`, `itinevert`, `trip-planner`, `nearby-stops`, `outing-statistics`).
+- Shift+click: MapLibre's box zoom takes Shift+press and suppresses the click after it, so the map makes the click itself
+  when the pointer did not move (`onShiftClick`); a drag zooms to the box as before.
 - Specs: `maplibre-mock.ts` stands for MapLibre (no WebGL in jsdom), `test-utils.ts` mounts the map.

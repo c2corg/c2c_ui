@@ -156,6 +156,7 @@
           :tracks-filters="overlayFilters.outing"
           :routes-filters="overlayFilters.route"
           :overlay-scope="listOverlayScope(documentType)"
+          :snow-overlays="snowOverlays"
           sync-url
           @highlight-document="highlightedDocument = $event ?? undefined"
           :show-filter-control="showResults"
@@ -197,6 +198,7 @@ import constants from '@/js/constants';
 import bus from '@/js/event-bus';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
+import { hasWinterActivity } from '@/js/winter-activities';
 
 // lazy (ag-grid is big): an async component, as Vue 3 no longer takes a plain function returning the import
 const DocumentsTable = defineAsyncComponent(() => import('@/components/datatable/DocumentsTable.vue'));
@@ -259,6 +261,8 @@ const searchQuery = computed(() => withoutDisplaySettings(route.query));
 // the page the results are those of: how they are shown does not change them
 const searchKey = computed(() => JSON.stringify([route.path, searchQuery.value, route.hash]));
 
+// the avalanches, the bulletins and the ski routes: for a list filtered on an activity of winter
+const snowOverlays = computed(() => hasWinterActivity(String(route.query.act ?? '').split(',')));
 // the "Tracks" and "Routes" overlays of the map follow the search
 const overlayFilters = computed(() => searchOverlayFilters(documentType.value, route.query));
 

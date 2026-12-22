@@ -16,6 +16,8 @@
         :density-settings-title="$gettext('Activities')"
         :density-filter-count="overlayActivityList.length"
         overlay-scope="map"
+        snow-overlays
+        ski-routes-selectable
         sync-url
         force-filter
         :monochrome-markers="route.query[MONOCHROME_URL_KEY] === 'true'"
@@ -51,6 +53,19 @@
             @click="addToMyTracks(document!)"
           >
             <fa-icon :icon="inMyTracks(document) ? 'check' : 'plus'" />
+          </button>
+        </template>
+        <!-- the ski routes selected: their lines go to the tracks of the panel too -->
+        <template #route-actions="{ routes }">
+          <button
+            type="button"
+            class="sheet-track-button"
+            :class="{ 'is-added': routesInMyTracks(routes) }"
+            :title="routesInMyTracks(routes) ? $gettext('In my tracks') : $gettext('Add to my tracks')"
+            :aria-label="routesInMyTracks(routes) ? $gettext('In my tracks') : $gettext('Add to my tracks')"
+            @click="addRoutesToMyTracks(routes)"
+          >
+            <fa-icon :icon="routesInMyTracks(routes) ? 'check' : 'plus'" />
           </button>
         </template>
       </c2c-map>
@@ -98,11 +113,19 @@ import { PROTECTION_AREAS_MIN_ZOOM } from '@/components/map/map-layers';
 import { MONOCHROME_URL_KEY, withoutDisplaySettings } from '@/components/map/map-url-keys';
 import { overlayActivities, overlayActivityFilters } from '@/components/map/overlay-activities';
 import { WAYPOINTS_LIMIT, waypointsZoomedIn } from '@/components/map/waypoints-overlay';
+import { winterRouteTitle } from '@/components/map/winter-route';
+import type { WinterRoute } from '@/components/yeti/yetix-types';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { useFileDrop } from '@/js/composables/file-drop';
 import { useGlobalProperties } from '@/js/composables/global-properties';
-import { documentGpsFile, documentSource, hasGpsTrack } from '@/js/geo/document-gps-file';
+import {
+  documentGpsFile,
+  documentSource,
+  hasGpsTrack,
+  winterRouteGpsFile,
+  winterRouteSource,
+} from '@/js/geo/document-gps-file';
 import { type GpsFile, type GpsTrack, newId, nextColor } from '@/js/geo/gps-file';
 import { gpsTrackEditGeometry, gpsTrackGeometry } from '@/js/geo/track-edit/document-geometry';
 import type { EditGeometry } from '@/js/geo/track-edit/track-ops';
@@ -218,6 +241,20 @@ function addToMyTracks(document: C2cDocument) {
   const file =
     existing ?? documentGpsFile(document, $documentUtils.getDocumentTitle(document, $language.current ?? undefined));
   if (file) void panelEl.value?.addGpsFile(file);
+}
+
+// "Add to my tracks", in the sheet of the ski routes: each in a file of its own (without elevations: the WMS has none)
+const routesInMyTracks = (routes: WinterRoute[]) =>
+  routes.every((winterRoute) => gpsFiles.files.some((file) => file.source === winterRouteSource(winterRoute)));
+
+async function addRoutesToMyTracks(routes: WinterRoute[]) {
+  for (const winterRoute of routes) {
+    const file =
+      gpsFiles.files.find((other) => other.source === winterRouteSource(winterRoute)) ??
+      winterRouteGpsFile(winterRoute, winterRouteTitle(winterRoute, $gettext, $language.current));
+    // one after the other: the panel reads its files before it adds one
+    if (file) await panelEl.value?.addGpsFile(file);
+  }
 }
 
 // --- a track edited on the map, or a new one drawn (track-editor.ts) ---
@@ -342,7 +379,7 @@ const hint = computed(() => {
 </script>
 
 <style scoped>
-/* "Add to my tracks", a round icon button of the header of the sheet of a route or an outing */
+/* "Add to my tracks", a round icon button of the header of the sheet of a route, an outing or ski routes */
 .sheet-track-button {
   display: flex;
   flex: none;

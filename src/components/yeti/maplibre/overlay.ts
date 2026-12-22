@@ -1,21 +1,24 @@
-// What Yeti draws on the shared map (C2cMap): each overlay is a plain TS module, given the map and the anchors of its
-// layer stack once the style is loaded (`loaded`, map-extension.ts). It reads what it needs from the Yetix store (what is
-// shown, the data), never keeps map objects in it, and takes all it added away in remove()
+// What is drawn over the shared map (C2cMap), by Yeti and by the map itself: each overlay is a plain TS module, given the
+// map and the anchors of its layer stack once the style is loaded (`loaded`, map-extension.ts). It reads what it needs
+// from the Yetix store (what is shown, the data), never keeps map objects in it, and takes all it added away in remove()
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { effectScope, type EffectScope } from 'vue';
 
-import type { MapAnchors, MapPointerHandler } from '@/components/map/map-extension';
+import type { MapAnchors, MapContext, MapPointerHandler } from '@/components/map/map-extension';
 import type { OverlayPopup } from '@/components/map/overlay-popup';
+import type { SelectedBulletin } from '@/components/yeti/yetix-types';
 
 // the $gettext of the app, given by the component that builds the overlays
 export type Translate = (text: string, context?: string) => string;
 
-// What the page gives the overlays besides the map: the chain of the clicks and hovers of C2cMap, a popup, and the credits
-// of the data they show (an empty list takes the ones of the owner away)
-export interface OverlayHost {
+// What the page gives the overlays besides the map: what they ask of it (MapContext), the chain of the clicks and hovers
+// of C2cMap, a popup, the credits of the data they show (an empty list takes the ones of the owner away), and where the
+// detail of a bulletin goes
+export interface OverlayHost extends MapContext {
   addPointerHandler(handler: MapPointerHandler): () => void;
   popup: OverlayPopup;
   setAttributions(owner: string, credits: string[]): void;
+  openBulletin(bulletin: SelectedBulletin): void;
 }
 
 export interface YetiOverlay {
@@ -75,8 +78,3 @@ export function overlayScope() {
 }
 
 export const visibility = (visible: boolean) => (visible ? 'visible' : 'none');
-
-// The overlays of Yeti that are its own, with a button at the first places of the selector of the store (the bulletins, the
-// winter routes, the protected areas): the panel of Yeti lists them. The overlays of icons come after them, with the
-// buttons of the panel of every map
-export const OWN_OVERLAYS_COUNT = 3;

@@ -2121,7 +2121,7 @@ describe('C2cMap', () => {
     it('follows the point overlays in the URL but only stores toggles made by the user', async () => {
       const key = 'Yeti.preferences';
       window.localStorage.removeItem(key);
-      const { wrapper } = await mountMap({ syncUrl: true }, '/routes?overlays=nivoses,ffvl');
+      const { wrapper } = await mountMap({ syncUrl: true, snowOverlays: true }, '/routes?overlays=nivoses,ffvl');
       const yetix = useYetixStore();
       expect([yetix.showNivoses, yetix.showFfvl, yetix.showRomma]).toEqual([true, true, false]);
       const router = (wrapper.vm as unknown as { $router: Router }).$router;
@@ -2420,7 +2420,7 @@ describe('C2cMap', () => {
       wrapper.findAll('.overlay-chip-title').map((title) => title.text());
 
     it('lists Data-Avalanche, the beacons and stations among the overlays, off until the user shows them', async () => {
-      const { wrapper } = await mountMap({ documents: [] });
+      const { wrapper } = await mountMap({ documents: [], snowOverlays: true });
       expect(chips(wrapper)).toEqual(
         expect.arrayContaining([
           'Data-Avalanche',
@@ -2452,6 +2452,52 @@ describe('C2cMap', () => {
           .find((chip) => chip.find('.overlay-chip-title').text() === 'Nivose beacons')!
           .classes()
       ).toContain('selected');
+      wrapper.unmount();
+    });
+
+    it('lists the layers of winter in their order only on the maps that offer them, and keeps the choice', async () => {
+      const offered = await mountMap({ documents: [], snowOverlays: true });
+      const titles = chips(offered.wrapper);
+      const at = titles.indexOf('Avalanche bulletins');
+      expect(titles.slice(at, at + 7)).toEqual([
+        'Avalanche bulletins',
+        'Data-Avalanche',
+        'Winter hiking routes',
+        'Nivose beacons',
+        'ROMMA stations',
+        'FlowCapt sensors',
+        'FF Vol Libre',
+      ]);
+      offered.wrapper.unmount();
+
+      const fetchSpy = vi.spyOn(globalThis, 'fetch');
+      const { wrapper, router, map } = await mountMap({ documents: [], syncUrl: true }, '/routes?overlays=romma');
+      // switched on elsewhere: the store is shared by the maps (each mount of the tests has its own: the one of this map)
+      const yetix = useYetixStore();
+      yetix.setShowAvalancheBulletins(true, false);
+      yetix.setShowWinterRoute(true, false);
+      yetix.setShowDataAvalanche(true, false);
+      yetix.setShowNivoses(true, false);
+      // the overlays loaded on demand would be there
+      await import('@/components/yeti/maplibre/bulletins-overlay');
+      await import('@/components/yeti/maplibre/winter-routes-overlay');
+      await flushPromises();
+      for (const title of ['Avalanche bulletins', 'Data-Avalanche', 'Winter hiking routes', 'Nivose beacons']) {
+        expect(chips(wrapper)).not.toContain(title);
+      }
+      // nothing of them is drawn, asked or written, and the choice stays for the next map that offers them
+      expect(map.getLayersOrder()).not.toContain('yeti-winter-routes');
+      const visibility = (id: string) => map.layout[id].visibility;
+      expect(['yeti-romma', 'yeti-nivoses', 'yeti-data-avalanche'].map(visibility)).toEqual([
+        'visible',
+        'none',
+        'none',
+      ]);
+      expect(fetchSpy.mock.calls.map(([url]) => String(url)).join()).not.toMatch(/nivose|avalanche|bulletin|ensg/i);
+      expect(router.currentRoute.value.query.overlays).toBe('romma');
+      expect([yetix.showAvalancheBulletins, yetix.showWinterRoute, yetix.showDataAvalanche, yetix.showNivoses]).toEqual(
+        [true, true, true, true]
+      );
       wrapper.unmount();
     });
   });

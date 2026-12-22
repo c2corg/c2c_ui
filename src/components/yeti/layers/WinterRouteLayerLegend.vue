@@ -1,6 +1,6 @@
 <template>
-  <div>
-    <p class="title is-size-5" v-translate>Winter hiking routes</p>
+  <div class="winter-route-legend">
+    <p class="title is-size-5 legend-heading" v-translate>Winter hiking routes</p>
     <ul>
       <li v-for="(item, i) of winterRouteLegend" :key="i">
         <img class="image" :src="assetUrl('yeti/legends', item.image)" />
@@ -37,5 +37,26 @@ li {
 .text {
   display: block;
   padding-left: 30px;
+}
+
+/* behind the gear of its chip, in the layer panel (C2cMap.vue): small, in the colour of the panel, without the heading
+   that the chip already says */
+.overlay-chip-settings {
+  .legend-heading {
+    display: none;
+  }
+
+  li {
+    padding: 2px 0;
+  }
+
+  .title {
+    color: inherit;
+    font-size: inherit;
+  }
+
+  .text {
+    padding-left: 0;
+  }
 }
 </style>

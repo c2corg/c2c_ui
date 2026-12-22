@@ -19,9 +19,19 @@ import { MAP_URL_KEYS } from './map-url-keys';
 
 import { getPreferences } from '@/js/vue-plugins/local-storage';
 
-// the overlays of points, in the key of the overlays of the tracks (?overlays=outing,nivoses): their ids are part of the URLs
-// people shared, never change one (default-overlays.ts has the layers they stand for)
-export const POINT_OVERLAY_IDS = ['data-avalanche', 'nivoses', 'romma', 'flowcapt', 'ffvl'] as const;
+// the overlays of points, the avalanche bulletins, the ski routes and the coverage of Yeti (on its map only), in the key of the overlays of the tracks
+// (?overlays=outing,nivoses): their ids are part of the URLs people shared, never change one (default-overlays.ts has the
+// layers they stand for)
+export const POINT_OVERLAY_IDS = [
+  'coverage',
+  'bulletins',
+  'data-avalanche',
+  'winter-routes',
+  'nivoses',
+  'romma',
+  'flowcapt',
+  'ffvl',
+] as const;
 export type PointOverlayId = (typeof POINT_OVERLAY_IDS)[number];
 // the tracks of the partner outings in the "Tracks" (outings) overlay: a token of the same key (?overlays=outing,partners),
 // which only counts with the outings overlay (no key of its own: the unknown ones end up in the filters of a list)

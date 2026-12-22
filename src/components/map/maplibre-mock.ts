@@ -131,8 +131,18 @@ export class FakeMap {
     return this;
   }
 
+  // the zoom to a box dragged with Shift
+  boxFits: { from: unknown; to: unknown; bearing: number }[] = [];
+  fitScreenCoordinates(from: unknown, to: unknown, bearing: number) {
+    this.boxFits.push({ from, to, bearing });
+  }
+
   /** What the map would do on an event */
-  fire(type: string, event: Record<string, unknown> = {}) {
+  fire(typeOrEvent: string | MapMouseEvent, given: Record<string, unknown> = {}) {
+    const [type, event] =
+      typeof typeOrEvent === 'string'
+        ? [typeOrEvent, given]
+        : [typeOrEvent.type, typeOrEvent as unknown as Record<string, unknown>];
     (this.listeners.get(type) ?? []).slice().forEach((listener) => listener(event));
   }
 
@@ -425,6 +435,21 @@ export class FakePopup {
     this.open = false;
     (this.listeners.get('close') ?? []).forEach((listener) => listener());
     return this;
+  }
+}
+
+// a mouse event of the map made by its owner (the Shift+click): where the pointer is on the map, and there on the ground
+export class MapMouseEvent {
+  point: { x: number; y: number };
+  lngLat: { lng: number; lat: number };
+
+  constructor(
+    public type: string,
+    public target: FakeMap,
+    public originalEvent: MouseEvent
+  ) {
+    this.point = { x: originalEvent.clientX, y: originalEvent.clientY };
+    this.lngLat = target.unproject([this.point.x, this.point.y]);
   }
 }
 

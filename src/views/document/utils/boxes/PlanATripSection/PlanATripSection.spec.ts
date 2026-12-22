@@ -107,6 +107,14 @@ describe('PlanATripSection', () => {
     vi.useRealTimers();
   });
 
+  it('gives the map the layers of winter for a document of winter only', async () => {
+    const snowOverlays = async (document: object) =>
+      (await mountSection(document)).findComponent(MapViewStub).vm.$attrs['snow-overlays'];
+
+    expect(await snowOverlays({ activities: ['skitouring'] })).toBe(true);
+    expect(await snowOverlays({ activities: ['hiking'] })).toBe(false);
+  });
+
   it('selects the only access point served', async () => {
     const wrapper = await mountSection();
 

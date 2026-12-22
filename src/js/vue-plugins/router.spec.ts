@@ -49,7 +49,7 @@ describe('router scroll behavior', () => {
   });
 
   it('stays where it is when the user chooses a layer: any key of the state of the map, alone or together', () => {
-    // the settings of the map, the layers of Yeti, the view of a list
+    // the settings of the map, the view of a list
     const changes: Record<string, string>[] = [
       { layer: 'esri' },
       { slopes: 'ign,swiss' },
@@ -59,7 +59,6 @@ describe('router scroll behavior', () => {
       { pin: 'left' },
       { view: 'map' },
       { monochrome: 'true' },
-      { yeti: 'bulletins,winter-routes' },
       { bbox: '1,2,3,4' },
     ];
     for (const change of changes) {
@@ -70,8 +69,14 @@ describe('router scroll behavior', () => {
     // every key of the list is one of them
     expect(MAP_STATE_URL_KEYS).toEqual(expect.arrayContaining(changes.flatMap((change) => Object.keys(change))));
     // but not with a search filter of a list changed too, nor on another page
-    expect(scrollBehavior(route('', { yeti: 'bulletins', act: 'hiking' }), route(), null)).toEqual({ left: 0, top: 0 });
-    expect(scrollBehavior(route('', { yeti: 'bulletins' }), route('', {}, '/yeti'), null)).toEqual({ left: 0, top: 0 });
+    expect(scrollBehavior(route('', { overlays: 'bulletins', act: 'hiking' }), route(), null)).toEqual({
+      left: 0,
+      top: 0,
+    });
+    expect(scrollBehavior(route('', { overlays: 'bulletins' }), route('', {}, '/yeti'), null)).toEqual({
+      left: 0,
+      top: 0,
+    });
   });
 
   it('scrolls to the top when other parameters change, as a new page of a list', () => {
