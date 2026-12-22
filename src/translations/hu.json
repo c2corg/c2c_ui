@@ -363,7 +363,6 @@
     "Directions (Google Maps)": "Útvonaltervezés (Google Maps)",
     "Disclaimer": "Jogi nyilatkozat",
     "Distance": "Távolság",
-    "Distance (km)": "Távolság (km)",
     "Do you really want to leave? you have unsaved changes!": "Valóban távozni akarsz? Vannak függőben levő, elmentetlen változtatásaid.",
     "Document quality": "Dokumentum minősége",
     "Donate": "Adományozás",
@@ -372,7 +371,6 @@
     "Draw": "Rajzol",
     "Drop images here or click to upload": "Húzz ide képeket a feltöltéshez",
     "Duration": "Időtartam",
-    "Duration (hrs)": "Időtartam (óra)",
     "EULA": "végfelhasználói licencszerződés",
     "Easy mountain climbing gear": "Könnyű hegymászó felszerelés",
     "Easy snow ice mixed gear": "Könnyű hó jég mix felszerelés",
@@ -384,7 +382,6 @@
     "Elementary": "Elemi",
     "Elementary Reduction Method": "Elemi Redukciós Módszer",
     "Elevation": "Magasság",
-    "Elevation (m)": "Magasság (m)",
     "Elevations corrected with the terrain model: %{n} point replaced, offset removed: %{offset} m": [
       "Magasságok javítva a terepmodell alapján: %{n} pont cserélve, eltávolított eltolás: %{offset} m",
       "Magasságok javítva a terepmodell alapján: %{n} pont cserélve, eltávolított eltolás: %{offset} m"

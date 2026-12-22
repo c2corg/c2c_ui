@@ -80,6 +80,7 @@
       "%{n} Meter",
       "%{n} Meter"
     ],
+    "%{n} more…": "%{n} mehr...",
     "%{n} offline topo to check.": [
       "%{n} zu prüfendes Offline-Topo.",
       "%{n} zu prüfende Offline-Topos."
@@ -107,6 +108,14 @@
     "%{n} route added to your outing": [
       "%{n} Route zu Ihrem Tourenbericht hinzugefügt",
       "%{n} Routen zu Ihrem Tourenbericht hinzugefügt"
+    ],
+    "%{n} route or outing": [
+      "%{n} Routen und Tourenberichte",
+      "%{n} Routen und Tourenberichte"
+    ],
+    "%{n} waypoint": [
+      "%{n} Wegpunkte",
+      "%{n} Wegpunkte"
     ],
     "%{previous} or try the following pages:": "%{previous} oder versuchen Sie die folgenden Seiten:",
     "%{report} in the %{serac}, where incidents and accidents are shared so that everyone can learn from them.": "%{report} in der %{serac}, in der Vorfälle und Unfälle geteilt werden, damit alle daraus lernen können.",
@@ -264,6 +273,7 @@
     "Add to favourites": "Zu Favoriten hinzufügen",
     "Add to my favourites": "Zu meinen Favoriten hinzufügen",
     "Add to my outing": "Meinem Tourenbericht hinzufügen",
+    "Add to my tracks": "Meinen Tracks hinzufügen",
     "Added to favourites.": "Zu Favoriten hinzugefügt.",
     "Additional information": "Weitere Informationen",
     "Address of the copy": "Adresse der Kopie",
@@ -366,6 +376,7 @@
     "Beware of case-sensitive login and password": "Achten Sie bei Login und Passwort auf Groß- und Kleinschreibung",
     "Biotope protection order": "Biotopschutzverordnung ",
     "Birds of prey and cliff birds": "Greifvögel und Felsbrüter",
+    "Blend pixels": "Pixel vermischen",
     "Block account": "Konto blockieren",
     "Bolted rock climbing gear": "Mehrseillängensportkletterei",
     "Book content": "Buchinhalt",
@@ -614,7 +625,6 @@
     "Display": "Anzeige",
     "Dispositions": "Dispositionen",
     "Distance": "Länge",
-    "Distance (km)": "Länge (km)",
     "Distance from the route access point": "Entfernung vom Zugangspunkt der Route",
     "Do not trust this site": "Dieser Webseite nicht anvertrauen",
     "Do you really want to leave? you have unsaved changes!": "Wollen Sie diese Seite wirklich verlassen? Nicht gespeicherte Änderungen gehen verloren!",
@@ -622,6 +632,7 @@
     "Document quality": "Dokumentqualität",
     "Document types": "Dokumenttypen",
     "Documents I bookmarked, and their offline copies": "Meine gemerkten Dokumente und ihre Offline-Kopien",
+    "Documents merged": "Dokumente zusammengeführt",
     "Domain for sale": "Domain steht zum Verkauf",
     "Domain for sale?": "Domain steht zum Verkauf?",
     "Domain not found for now": "Domain bis jetzt nicht gefunden.",
@@ -657,7 +668,6 @@
     "Dry your skins by the stove.": "Trocknen Sie die Felle am Ofen.",
     "Duplicate images": "Doppelte Bilder",
     "Duration": "Zeit",
-    "Duration (hrs)": "Zeit (Stunden)",
     "E.g. South face of the Dent du Requin, normal route": "Z. B. Südwand der Dent du Requin, Normalroute",
     "ESRI World Imagery": {
       "Map layer": "ESRI Luftbild"
@@ -679,7 +689,6 @@
     "Elementary": "Elementar",
     "Elementary Reduction Method": "Elementare Reduktionsmethode",
     "Elevation": "Höhe",
-    "Elevation (m)": "Höhe (m)",
     "Elevation gain / loss": "Aufstieg / Abstieg",
     "Elevation of continuous snow cover:": "Höhe der durchgehenden Schneedecke:",
     "Elevation profile": "Höhenprofil",
@@ -731,6 +740,7 @@
     "Feature temporarily unavailable": "Aktion vorübergehend nicht verfügbar",
     "Feel free to edit it.": "Sie können es gerne bearbeiten.",
     "Fell into a crevasse": "In eine Gletscherspalte gefallen",
+    "Fill in and correct the elevations of the route with the terrain model": "Höhenangaben der Route mithilfe des Geländemodells ergänzen und korrigieren",
     "Fill in the title, the date, the activity or the route before saving a draft.": "Füllen Sie den Titel, das Datum, die Aktivität oder die Route aus, bevor Sie den Entwurf speichern.",
     "Fill the missing elevations, remove the offset and the spikes, with a digital elevation model": "Fehlende Höhen ergänzen, Versatz und Ausreißer entfernen, mit einem digitalen Höhenmodell",
     "Filter on map extent": "Nach Kartenausschnitt filtern",
@@ -901,6 +911,7 @@
     "In favourites, saved offline": "In den Favoriten offline gespeichert.",
     "In favourites, saved offline: an old copy, download it again from Favourites": "In den Favoriten offline gespeichert: veraltete Kopie. Laden Sie sie erneut über „Favoriten“ herunter.",
     "In favourites, saved offline: incomplete, download it again from Favourites": "In den Favoriten offline gespeichert: unvollständige Kopie. Laden Sie sie erneut über \"Favoriten\" herunter",
+    "In my tracks": "in meinen Tracks",
     "In progress": "In Bearbeitung",
     "In the copy opened:": "In der geöffneten Kopie:",
     "In the outing form, Save without publishing keeps the outing here, complete or not.": "Im Tourenformular speichert „Speichern ohne Veröffentlichung“ die Tour hier, unabhängig davon, ob sie vollständig ist oder nicht.",
@@ -1647,6 +1658,7 @@
     "Small group without distance": "Kleingruppe ohne Abstand",
     "Snow (cm) / Rain (mm)": "Schnee (cm) / Regen (mm)",
     "Snow quality and snow cover": "Schneequalität und Schneedecke",
+    "Snow, avalanche and weather": "Schnee, Lawinen und Wetter",
     "Snowpack stability": "Stabilität der Schneedecke",
     "Soft mobility outing": "Tour mit sanfter Mobilität",
     "Some changes to your favourites are not sent yet: without a network they will be lost. Sign out anyway?": "Einige Änderungen an Ihren Favoriten wurden noch nicht gesendet: Ohne Netzwerk gehen sie verloren. Trotzdem abmelden?",
@@ -1834,6 +1846,8 @@
     "The request goes back in progress, until a moderator of this side validates it again.": "Der Antrag wird wieder auf „In Bearbeitung“ gesetzt, bis ein Moderator dieses Bereichs ihn erneut bestätigt.",
     "The results displayed take into account your departure date and time.": "Die angezeigten Ergebnisse berücksichtigen Ihr Abfahrtsdatum und Ihre Abfahrtszeit.",
     "The reviews": "Die Überprüfungen",
+    "The server took too long to answer: the address may have been replaced all the same. The list is loaded again: if the link is still listed, it was not replaced, or only in some documents.": "Der Server hat zu lange gebraucht, um zu antworten: Die Adresse wurde möglicherweise trotzdem ersetzt. Die Liste wird erneut geladen: Wenn der Link weiterhin aufgeführt ist, wurde er nicht ersetzt oder nur in einigen Dokumenten.",
+    "The site answers too slowly: try later.": "Die Webseite antwortet zu langsam: Versuchen Sie es späeter erneut.",
     "The site does not answer: try later.": "Die Website antwortet nicht: Versuchen Sie es später erneut.",
     "The site forbids the link checkers (robots.txt): never asked. Followed only once said still the right page, or of a trusted site.": "Die Website verbietet Link-Checker (robots.txt): nie abgefragt. Erst verfolgt, wenn als weiterhin richtige Seite markiert oder von einer vertrauenswürdigen Website.",
     "The site is fine, but this page is gone, or replaced by a generic one. Never followed, even of a trusted site, until undone. To correct in the texts.": "Die Website funktioniert, aber diese Seite existiert nicht mehr oder wurde durch eine allgemeine Seite ersetzt. Nie verfolgt, auch nicht bei einer vertrauenswürdigen Website, bis dies rückgängig gemacht wird. In den Texten zu korrigieren.",

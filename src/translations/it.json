@@ -597,7 +597,6 @@
     "Display": "Visualizzazione",
     "Dispositions": "Disposizione",
     "Distance": "Distanza",
-    "Distance (km)": "Distanza (km)",
     "Distance from the route access point": "Distanza dal punto di accesso dell’itinerario",
     "Do not trust this site": "Non fidarti più di questo sito",
     "Do you really want to leave? you have unsaved changes!": "Sei sicuro di voler lasciare questa pagina? Le modifiche non sono state salvate!",
@@ -640,7 +639,6 @@
     "Dry your skins by the stove.": "Fai asciugare le pelli vicino alla stufa.",
     "Duplicate images": "Immagini duplicate",
     "Duration": "Durata",
-    "Duration (hrs)": "Durata (h)",
     "E.g. South face of the Dent du Requin, normal route": "Es.: versante sud della Dent du Requin, via normale",
     "ESRI World Imagery": {
       "Map layer": "ESRI Sat"
@@ -662,7 +660,6 @@
     "Elementary": "Elementare",
     "Elementary Reduction Method": "Metodo di riduzione elementare",
     "Elevation": "Quota",
-    "Elevation (m)": "Altitudine (m)",
     "Elevation gain / loss": "Dislivello positivo / negativo",
     "Elevation of continuous snow cover:": "Quota dell'innevamento continuo:",
     "Elevation profile": "Profilo altimetrico",
