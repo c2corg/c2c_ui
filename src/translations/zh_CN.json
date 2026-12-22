@@ -256,6 +256,7 @@
     "Choose %{addToHome}, then Add.": "选择%{addToHome}，然后点击“添加”。",
     "Choose %{install} or %{addToHome}.": "选择%{install}或%{addToHome}。",
     "Choose file": "选择文件",
+    "Clear": "清除所有",
     "Click to delete the %{n} selected point": [
       "点击删除选中的%{n}个点"
     ],
