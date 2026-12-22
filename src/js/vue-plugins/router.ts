@@ -160,7 +160,7 @@ const routes: RouteRecordRaw[] = [
   },
   { path: '/yeti/:document_id(\\d+)?/:page?', name: 'yeti', component: YetiView },
   { path: '/metaskirando', name: 'metaskirando', component: MetaskirandoView },
-  // the charts of the automatic snow stations of Météo-France (the Nivo page of metaskirando), linked from nowhere yet
+  // the charts of the automatic snow stations of Météo-France (the Nivo page of metaskirando)
   {
     path: '/snow-stations',
     name: 'snow-stations',
