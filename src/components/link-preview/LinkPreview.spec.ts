@@ -126,7 +126,7 @@ describe('LinkPreview', () => {
       image: { document_id: 4, filename: 'cover.jpg' },
     });
     expect(text(wrapper)).toBe('A title Book · book_types:topo Rébuffat');
-    expect(wrapper.find('.photo').classes()).toContain('is-cover');
+    expect(wrapper.find('.link-preview-photo').classes()).toContain('is-cover');
   });
 
   it('shows an image whole, with who made it', async () => {
@@ -139,7 +139,7 @@ describe('LinkPreview', () => {
       image,
     });
     expect(text(titled.wrapper)).toBe('A title Image · Mont-Blanc date:2026-07-12T06:00:00 Ann At dawn');
-    expect(titled.wrapper.find('.photo').classes()).toContain('is-image');
+    expect(titled.wrapper.find('.link-preview-photo').classes()).toContain('is-image');
 
     const untitled = await show('image', {
       locales: [{ lang: 'en', title: '' }],
@@ -151,6 +151,22 @@ describe('LinkPreview', () => {
     expect(untitled.wrapper.find('.link-preview-title').exists()).toBe(false);
   });
 
+  it('shows that a photo is coming, until it is loaded', async () => {
+    const image = { document_id: 6, filename: 'photo.jpg' };
+    const { wrapper } = await show('route', { locales: locales(), image });
+    const icon = () => wrapper.find('.link-preview-photo-icon').exists();
+    expect(icon()).toBe(true);
+    expect(wrapper.find('.link-preview-photo').classes()).toContain('is-loading');
+    await wrapper.find('.photo').trigger('load');
+    expect(icon()).toBe(false);
+    expect(wrapper.find('.link-preview-photo').classes()).not.toContain('is-loading');
+
+    // the popup of another link to the same document: its image loads again
+    linkPreview.value = { ...linkPreview.value!, link: { ...linkPreview.value!.link } };
+    await flushPromises();
+    expect(icon()).toBe(true);
+  });
+
   it('has no empty band for an image that cannot be shown', async () => {
     const { wrapper } = await show('book', { locales: locales(), image: { document_id: 5, filename: 'gone.jpg' } });
     const image = wrapper.find('.photo');
@@ -160,7 +176,7 @@ describe('LinkPreview', () => {
     expect(wrapper.find('.photo').exists()).toBe(true);
     Object.defineProperty(image.element, 'currentSrc', { value: 'https://media/goneMI.jpg' });
     await image.trigger('error');
-    expect(wrapper.find('.photo').exists()).toBe(false);
+    expect(wrapper.find('.link-preview-photo').exists()).toBe(false);
 
     // tried again the next time
     const again = linkPreview.value!;

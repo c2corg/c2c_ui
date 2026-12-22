@@ -62,16 +62,26 @@
 
         <!-- MI only, also where the screen would take BI: ten times heavier, for little at this size.
              A photo fills its band; an image, and the cover of a book, are shown whole -->
-        <thumbnail
+        <div
           v-if="document.image && brokenImage !== document.image.document_id"
           :key="document.image.document_id"
-          :img="document.image"
-          size="MI"
           class="link-preview-photo"
-          :class="{ 'is-cover': documentType === 'book', 'is-image': documentType === 'image' }"
-          alt=""
-          @error="onImageError"
-        />
+          :class="{
+            'is-cover': documentType === 'book',
+            'is-image': documentType === 'image',
+            'is-loading': loadedImage !== document.image.document_id,
+          }"
+        >
+          <!-- a photo is coming -->
+          <fa-icon v-if="loadedImage !== document.image.document_id" icon="image" class="link-preview-photo-icon" />
+          <thumbnail
+            :img="document.image"
+            size="MI"
+            alt=""
+            @load="loadedImage = document.image.document_id"
+            @error="onImageError"
+          />
+        </div>
       </template>
     </router-link>
   </transition>
@@ -169,6 +179,8 @@ const summary = computed(() => {
   return typeof text === 'string' ? $filters.stripMarkdown(text).trim() : '';
 });
 
+// the image shown, once loaded
+const loadedImage = ref<number>();
 // an image that cannot be shown leaves no empty band
 const brokenImage = ref<number>();
 function onImageError(event: Event) {
@@ -213,7 +225,7 @@ watch(
 // the image may load the next time
 watch(
   () => shown.value?.link,
-  () => (brokenImage.value = undefined)
+  () => (brokenImage.value = loadedImage.value = undefined)
 );
 
 const onMove = () => updatePlace();
@@ -323,7 +335,7 @@ onBeforeUnmount(() => {
 }
 
 .link-preview-photo {
-  display: block;
+  position: relative;
   overflow: hidden;
   height: 150px;
   border-radius: 0 0 3px 3px;
@@ -334,6 +346,11 @@ onBeforeUnmount(() => {
     width: 100%;
     height: 100%;
     object-fit: cover;
+    transition: opacity 0.2s;
+  }
+
+  &.is-loading :deep(img) {
+    opacity: 0;
   }
 
   &.is-cover {
@@ -349,6 +366,24 @@ onBeforeUnmount(() => {
     :deep(img) {
       object-fit: contain;
     }
+  }
+}
+
+.link-preview-photo-icon {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  color: var(--c2c-grey);
+  font-size: 2.5rem;
+  opacity: 0.5;
+
+  /* not for a photo already there, or about to be */
+  animation: link-preview-photo-icon 0.2s 0.1s both;
+}
+
+@keyframes link-preview-photo-icon {
+  from {
+    opacity: 0;
   }
 }
 
@@ -386,7 +421,8 @@ onBeforeUnmount(() => {
 
 @media (prefers-reduced-motion: reduce) {
   .link-preview-enter-active,
-  .link-preview-leave-active {
+  .link-preview-leave-active,
+  .link-preview-photo :deep(img) {
     transition: none;
   }
 }
