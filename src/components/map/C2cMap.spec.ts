@@ -3466,9 +3466,9 @@ describe('C2cMap', () => {
       });
 
       it('hides the airspaces during the flyover, and keeps the choice of the user', async () => {
+        const { wrapper, map } = await mountMap({ documents: [outing], show3d: true, airspacesOverlay: true });
         const yetix = useYetixStore();
         yetix.setShowAirspaces(true, false);
-        const { wrapper, map } = await mountMap({ documents: [outing], show3d: true, airspacesOverlay: true });
         await flushPromises();
         expect(map.layout['airspaces-fill'].visibility).toBe('visible');
 
