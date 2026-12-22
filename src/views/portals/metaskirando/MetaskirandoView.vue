@@ -28,7 +28,11 @@
           </button>
         </span>
       </div>
-      <p class="subtitle is-6">{{ $gettext('Outings from other sites') }}</p>
+      <p class="subtitle is-6">
+        {{ $gettext('Outings from other sites') }} ·
+        <!-- the Nivo page of the former metaskirando site -->
+        <router-link :to="{ name: 'snow-stations' }">{{ $gettext('Automatic snow stations') }}</router-link>
+      </p>
 
       <div class="filters">
         <div class="area-row">
