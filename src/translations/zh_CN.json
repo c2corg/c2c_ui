@@ -364,7 +364,6 @@
     "Disclaimer": "免责声明",
     "Dispositions": "规定",
     "Distance": "路程",
-    "Distance (km)": "路程(km)",
     "Do you really want to leave? you have unsaved changes!": "你确定要离开吗？你有未保存的修改！",
     "Document quality": "文档质量",
     "Donate": "捐赠",
@@ -373,7 +372,6 @@
     "Draw": "绘制",
     "Drop images here or click to upload": "拖拽图片到这里或者点击来上传",
     "Duration": "时长",
-    "Duration (hrs)": "时长(小时)",
     "ESRI World Imagery": {
       "Map layer": "ESRI世界影像"
     },
@@ -389,7 +387,6 @@
     "Elementary": "基本",
     "Elementary Reduction Method": "基本风险降低方法",
     "Elevation": "海拔",
-    "Elevation (m)": "海拔(m)",
     "Elevation profile": "高程剖面图",
     "Elevations corrected with the terrain model: %{n} point replaced, offset removed: %{offset} m": [
       "已使用地形模型校正海拔：替换了%{n}个点，移除偏移量：%{offset} m"
@@ -863,7 +860,6 @@
     "Try again later or %{contact}.": "请稍后重试或%{contact}。",
     "Types and styles": "类型和风格",
     "Types of belay and protection used, verifications between climbers, snowpack stability tests, testing of avalanche transceivers, etc.": "所使用的保护方式和保护点类型，登山者之间的互相检查，雪堆稳定性测试，雪崩收发器测试等。",
-    "URL": "网址",
     "Unblock account": "取消冻结账号",
     "Unfold section": "展开章节",
     "Unformatted text": "未格式化的文字",
