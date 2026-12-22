@@ -1,0 +1,91 @@
+<template>
+  <div class="recent-outings">
+    <button
+      type="button"
+      class="button is-small"
+      data-test="outings-toggle"
+      :aria-expanded="open"
+      :aria-controls="open ? panelId : undefined"
+      @click="toggle"
+    >
+      <span>{{ $gettext('Recent outings') }}</span>
+      <fa-icon :icon="open ? 'angle-up' : 'angle-down'" class="ml-1" />
+    </button>
+
+    <div v-if="open" :id="panelId" class="outings-panel" aria-live="polite">
+      <p v-if="loading" class="py-2">
+        <fa-icon icon="spinner" spin />
+        <span class="ml-2">{{ $gettext('Loading the outings') }}</span>
+      </p>
+      <p v-else-if="failed" class="py-2">
+        <span class="has-text-danger mr-2">{{ $gettext('The outings could not be loaded') }}</span>
+        <button type="button" class="button is-small" @click="load">{{ $gettext('Retry') }}</button>
+      </p>
+      <p v-else-if="!outings.length" class="py-2 is-italic">{{ $gettext('No outing in the last 14 days') }}</p>
+      <template v-else>
+        <partner-outing-row v-for="outing of outings" :key="outing.id" :outing="outing" />
+        <p v-if="total > outings.length" class="is-size-7 is-italic">
+          {{ $gettext('The %{n} latest of %{total} outings', { n: outings.length, total }) }}
+        </p>
+      </template>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { onBeforeUnmount, ref, shallowRef, useId } from 'vue';
+
+import partnerOutings, { type PartnerOuting } from '@/js/apis/partner-outings-service';
+import { useGlobalProperties } from '@/js/composables/global-properties';
+import { WINTER_ACTIVITIES } from '@/js/winter-activities';
+import PartnerOutingRow from '@/views/portals/metaskirando/PartnerOutingRow.vue';
+
+const props = defineProps({
+  regionId: {
+    type: String,
+    required: true,
+  },
+});
+
+const { $language } = useGlobalProperties();
+
+const panelId = useId();
+const open = ref(false);
+const loading = ref(false);
+const failed = ref(false);
+const loaded = ref(false);
+const outings = shallowRef<PartnerOuting[]>([]);
+const total = ref(0);
+const aborter = new AbortController();
+onBeforeUnmount(() => aborter.abort());
+
+async function load() {
+  loading.value = true;
+  failed.value = false;
+  try {
+    const answer = await partnerOutings.getAll(
+      { region: props.regionId, act: [...WINTER_ACTIVITIES], limit: 20, pl: $language.current },
+      aborter.signal
+    );
+    outings.value = answer.items;
+    total.value = answer.total;
+    loaded.value = true;
+  } catch {
+    failed.value = true;
+  } finally {
+    loading.value = false;
+  }
+}
+
+// requested only once the expander is opened
+function toggle() {
+  open.value = !open.value;
+  if (open.value && !loaded.value && !loading.value) load();
+}
+</script>
+
+<style scoped>
+.outings-panel {
+  margin-top: 0.5rem;
+}
+</style>

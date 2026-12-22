@@ -92,6 +92,14 @@ export function useMainMenuItems() {
       match: ['yeti'],
       iconComponent: IconYeti,
     },
+    // the avalanche danger and the snow of all the regions
+    {
+      key: 'conditions',
+      label: label($gettext('conditions')),
+      to: { name: 'conditions' },
+      match: ['conditions'],
+      icon: 'mountain',
+    },
     // the waypoints, on the map with the density of the outings and of the routes (the overlays)
     {
       key: 'map',

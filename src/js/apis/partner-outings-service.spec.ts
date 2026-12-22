@@ -62,6 +62,11 @@ describe('partner outings service', () => {
     ]);
   });
 
+  it('asks the outings of a massif', () => {
+    expect(service.params({ region: 'FR-14' })).toEqual({ region: 'FR-14' });
+    expect(service.params({ region: '' })).toEqual({});
+  });
+
   it('keeps a zero offset', () => {
     expect(service.params({ offset: 0 })).toEqual({ offset: 0 });
   });

@@ -127,6 +127,10 @@ const SnowStationsView = translatedView(
   'portals/snow-stations/SnowStationsView',
   () => import('@/views/portals/snow-stations/SnowStationsView.vue')
 );
+const ConditionsView = translatedView(
+  'portals/conditions/ConditionsView',
+  () => import('@/views/portals/conditions/ConditionsView.vue')
+);
 // the pages of the phone layout (bottom tab bar)
 const MeView = translatedView('user/MeView', () => import('@/views/user/MeView.vue'));
 const SettingsView = translatedView('user/SettingsView', () => import('@/views/user/SettingsView.vue'));
@@ -160,6 +164,8 @@ const routes: RouteRecordRaw[] = [
   },
   { path: '/yeti/:document_id(\\d+)?/:page?', name: 'yeti', component: YetiView },
   { path: '/metaskirando', name: 'metaskirando', component: MetaskirandoView },
+  // the danger and the snow of all the regions with an avalanche bulletin, in a table
+  { path: '/conditions', name: 'conditions', component: ConditionsView },
   // the charts of the automatic snow stations of Météo-France (the Nivo page of metaskirando)
   {
     path: '/snow-stations',
