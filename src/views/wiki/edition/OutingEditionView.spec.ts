@@ -1,4 +1,4 @@
-import { RouterLinkStub } from '@vue/test-utils';
+import { RouterLinkStub, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 
@@ -46,6 +46,19 @@ const outing = (geomDetail: string | null): C2cDocument => ({
 });
 
 const route = (id: number): C2cDocument => ({ document_id: id, type: 'r', activities: ['skitouring'], locales: [] });
+
+// a route of Favourites saved offline
+const saved = (doc: C2cDocument) => ({
+  type: 'route' as const,
+  id: doc.document_id!,
+  lang: 'fr',
+  data: doc,
+  title: '',
+  folderId: null,
+  mode: OFFLINE_MODE as SavedMode,
+  savedAt: 0,
+  downloadedAt: 0,
+});
 
 describe('OutingEditionView', () => {
   beforeEach(() => {
@@ -181,19 +194,7 @@ describe('OutingEditionView', () => {
     const edition = mountEdition(OutingEditionView, 'outing');
     const offline = useOfflineStore();
     offline.online = true;
-    offline.savedDocs = [
-      {
-        type: 'route',
-        id: 7,
-        lang: 'fr',
-        data: route(7),
-        title: 'Arête',
-        folderId: null,
-        mode: OFFLINE_MODE,
-        savedAt: 0,
-        downloadedAt: 0,
-      },
-    ];
+    offline.savedDocs = [saved(route(7))];
     const savedOffline = () =>
       edition.wrapper.findAll('label').some((l) => l.text().includes('My routes saved offline'));
 
@@ -209,22 +210,124 @@ describe('OutingEditionView', () => {
     await vi.waitFor(() => expect(savedOffline()).toBe(true));
   });
 
+  describe('many routes saved offline', () => {
+    // a route at [x, x], titled by its id (see mountEdition())
+    const at = (id: number, x: number, activities = ['skitouring']): C2cDocument => ({
+      ...route(id),
+      activities,
+      geometry: { geom: JSON.stringify({ type: 'Point', coordinates: [x, x] }) },
+    });
+    const open = async (routes: C2cDocument[], doc = outing(null)) => {
+      const edition = mountEdition(OutingEditionView, 'outing');
+      const offline = useOfflineStore();
+      offline.online = true;
+      offline.savedDocs = routes.map(saved);
+      edition.setDocument(doc);
+      await vi.waitFor(() => expect(edition.wrapper.find('.field.box').exists()).toBe(true));
+      return edition;
+    };
+    const box = (edition: ReturnType<typeof mountEdition>) => edition.wrapper.find('.field.box');
+    const listed = (edition: ReturnType<typeof mountEdition>) => box(edition).findAll('document-title-stub').length;
+    const filter = (edition: ReturnType<typeof mountEdition>) =>
+      box(edition)
+        .findAllComponents({ name: 'InputCheckbox' })
+        .find((checkbox: VueWrapper) => checkbox.text().includes('Filter by activity, map and name'));
+    const button = (edition: ReturnType<typeof mountEdition>) =>
+      box(edition)
+        .findAll('button')
+        .find((b) => b.text().startsWith('Show more routes'));
+    const toggleFilter = async (edition: ReturnType<typeof mountEdition>, on: boolean) => {
+      filter(edition)!.vm.$emit('update:modelValue', on);
+      await nextTick();
+    };
+
+    it('lists 5 first, then more on demand, short again when the filter is toggled', async () => {
+      const edition = await open(Array.from({ length: 30 }, (_, i) => route(i + 1)));
+
+      expect(listed(edition)).toBe(5);
+      expect(button(edition)!.text()).toBe('Show more routes (25)');
+      await button(edition)!.trigger('click');
+      expect(listed(edition)).toBe(25);
+      expect(button(edition)!.text()).toBe('Show more routes (5)');
+      await button(edition)!.trigger('click');
+      expect(listed(edition)).toBe(30);
+      expect(button(edition)).toBeUndefined();
+
+      await toggleFilter(edition, true);
+      expect(listed(edition)).toBe(5);
+    });
+
+    it('offers the filter above 5 routes only', async () => {
+      const edition = await open(Array.from({ length: 5 }, (_, i) => route(i + 1)));
+      expect(listed(edition)).toBe(5);
+      expect(filter(edition)).toBeUndefined();
+      expect(button(edition)).toBeUndefined();
+
+      useOfflineStore().savedDocs.push(saved(route(6)));
+      await nextTick();
+      expect(filter(edition)).toBeDefined();
+    });
+
+    it('filters on the activities of the outing, the map and the name typed', async () => {
+      const routes = [
+        at(11, 100),
+        at(12, 100, ['hiking']),
+        at(13, 900),
+        { ...route(14), geometry: { geom: null } },
+        at(21, 100),
+        at(22, 100),
+      ];
+      const edition = await open(routes);
+      const count = async (expected: number) => {
+        await nextTick();
+        expect(listed(edition)).toBe(expected);
+      };
+      await toggleFilter(edition, true);
+      // nothing to filter on yet
+      await button(edition)!.trigger('click');
+      await count(6);
+
+      edition.document().activities = ['skitouring'];
+      await count(5);
+
+      // without a readable point, the route is kept
+      edition.wrapper.findComponent({ name: 'MapInputRow' }).vm.$emit('move', [0, 0, 500, 500]);
+      await count(4);
+
+      await edition.wrapper.find('input.input[placeholder="Name"]').setValue('1');
+      await count(3);
+
+      await edition.wrapper.find('input.input[placeholder="Name"]').setValue('nowhere');
+      await count(0);
+      expect(box(edition).text()).toContain('No result found');
+      expect(filter(edition)).toBeDefined();
+
+      await toggleFilter(edition, false);
+      await count(5);
+      expect(box(edition).text()).not.toContain('No result found');
+    });
+
+    it('heads the list of the routes on the map when there are routes saved offline', async () => {
+      const doc = outing(null);
+      doc.associations!.routes!.push(route(1));
+      const edition = mountEdition(OutingEditionView, 'outing');
+      useOfflineStore().online = true;
+      edition.setDocument(doc);
+      const heading = () => edition.wrapper.findAll('label').some((l) => l.text().includes('Routes on the map'));
+      await vi.waitFor(() => expect(edition.wrapper.findAll('document-title-stub')).toHaveLength(1));
+      expect(heading()).toBe(false);
+
+      useOfflineStore().savedDocs = [saved(route(7))];
+      await nextTick();
+      expect(heading()).toBe(true);
+    });
+  });
+
   it('fills from all the linked routes, again on each link or unlink, never over what the user entered', async () => {
     api.suggestRoutes.mockResolvedValue({ data: { documents: [], total: 0 } });
     const edition = mountEdition(OutingEditionView, 'outing');
     const offline = useOfflineStore();
     offline.online = true;
-    const saved = (doc: C2cDocument) => ({
-      type: 'route' as const,
-      id: doc.document_id!,
-      lang: 'fr',
-      data: doc,
-      title: '',
-      folderId: null,
-      mode: OFFLINE_MODE as SavedMode,
-      savedAt: 0,
-      downloadedAt: 0,
-    });
     offline.savedDocs = [
       saved({ ...route(7), height_diff_up: 1500, elevation_max: 3000, geometry: { geom: 'seven' } }),
       saved({ ...route(8), height_diff_up: 1800, elevation_max: 2800, geometry: { geom: 'eight' } }),
