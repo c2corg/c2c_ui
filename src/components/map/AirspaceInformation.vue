@@ -19,7 +19,9 @@
         </li>
       </ul>
       <p v-if="hidden" class="airspace-more">{{ $gettext('+ %{count} more airspaces here', { count: hidden }) }}</p>
-      <p class="airspace-source"><a href="https://www.openaip.net" target="_blank" rel="noopener">{{ source }}</a></p>
+      <p class="airspace-source">
+        <a href="https://www.openaip.net" target="_blank" rel="noopener">{{ source }}</a>
+      </p>
       <p class="airspace-warning">{{ warning }}</p>
     </div>
   </icon-popup>
