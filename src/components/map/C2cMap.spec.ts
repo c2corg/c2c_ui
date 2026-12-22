@@ -5,7 +5,7 @@ import { defineComponent, h, reactive } from 'vue';
 import type { LocationQueryRaw, Router } from 'vue-router';
 
 import C2cMap from './C2cMap.vue';
-import { type FakeMap, resetMocks, state } from './maplibre-mock';
+import { FakeMap, resetMocks, state } from './maplibre-mock';
 import { mountMap as mount } from './test-utils';
 import { storeWaypointsOverlay } from './waypoints-overlay';
 
@@ -18,6 +18,7 @@ import respecterCestProtegerService from '@/js/apis/respectercestproteger-servic
 import bus from '@/js/event-bus';
 import { extentToLonLat, fromLonLat } from '@/js/geo/projection';
 import type { EditGeometry } from '@/js/geo/track-edit/track-ops';
+import { useAppSettingsStore } from '@/stores/app-settings';
 import { useOfflineStore } from '@/stores/offline';
 
 vi.mock('maplibre-gl', () => import('./maplibre-mock'));
@@ -520,6 +521,39 @@ describe('C2cMap', () => {
 
     await slopesLayers.findAll(':scope > *')[1].trigger('click');
     expect(selectedTitles(wrapper)[1]).toBe('');
+    wrapper.unmount();
+  });
+
+  it('is dark where a tile is missing on the dark theme, and follows a change of theme', async () => {
+    const { wrapper, map } = await mountMap();
+    const appSettings = useAppSettingsStore();
+    expect(map.paint.background['background-color']).toBe('white');
+    appSettings.setTheme('dark');
+    await flushPromises();
+    expect(map.paint.background['background-color']).toBe('#3a3a3a');
+    appSettings.setTheme('light');
+    await flushPromises();
+    expect(map.paint.background['background-color']).toBe('white');
+    wrapper.unmount();
+  });
+
+  it('leaves the layers alone when the theme changes before the style is loaded', async () => {
+    const fire = FakeMap.prototype.fire;
+    const held = vi.spyOn(FakeMap.prototype, 'fire').mockImplementation(function (this: FakeMap, type, event) {
+      if (type !== 'load') fire.call(this, type, event);
+    });
+    const { wrapper, map } = await mountMap();
+    // MapLibre throws until its style is loaded
+    const setLayoutProperty = vi.spyOn(map, 'setLayoutProperty');
+    useAppSettingsStore().setTheme('dark');
+    await flushPromises();
+    expect(setLayoutProperty).not.toHaveBeenCalled();
+
+    held.mockRestore();
+    map.fire('load');
+    await flushPromises();
+    expect(map.paint.background['background-color']).toBe('#3a3a3a');
+    useAppSettingsStore().setTheme('light');
     wrapper.unmount();
   });
 
