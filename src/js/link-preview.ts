@@ -50,6 +50,8 @@ let closeTimer: ReturnType<typeof setTimeout> | undefined;
 let slowTimer: ReturnType<typeof setTimeout> | undefined;
 // the last link asked: the answer of another one is not shown
 let asked: PreviewedLink | null = null;
+// the mouse is on a link or on the popup: the keyboard leaving the link does not close it
+let mouseOn = false;
 
 const cache = new Map<string, { time: number; preview: Promise<DocumentPreview | null> }>();
 
@@ -111,6 +113,7 @@ function close() {
 
 /** Closes the popup, and forgets the one about to open */
 export function closeLinkPreview() {
+  mouseOn = false;
   clearTimeout(openTimer);
   close();
 }
@@ -124,11 +127,17 @@ export function closeGoneLinkPreview() {
 
 /** The mouse is on the link of the popup, or on the popup */
 export function keepLinkPreview() {
+  mouseOn = true;
   clearTimeout(closeTimer);
 }
 
 /** The mouse left the link of the popup, or the popup */
 export function leaveLinkPreview() {
+  mouseOn = false;
+  closeSoon();
+}
+
+function closeSoon() {
   clearTimeout(openTimer);
   clearTimeout(closeTimer);
   closeTimer = setTimeout(close, CLOSE_DELAY);
@@ -148,7 +157,7 @@ export function previewOnHover(anchor: HTMLElement, target: LinkTarget) {
   const openSoon = (line: number) => {
     if (asked?.anchor === anchor) {
       // back on the link of the popup
-      keepLinkPreview();
+      clearTimeout(closeTimer);
       return;
     }
     clearTimeout(openTimer);
@@ -161,6 +170,7 @@ export function previewOnHover(anchor: HTMLElement, target: LinkTarget) {
   anchor.addEventListener('pointerenter', (event) => {
     // the finger or the pen of a device that has a mouse too
     if (event.pointerType === 'mouse' && canHover()) {
+      mouseOn = true;
       openSoon(lineAt(anchor, event));
     }
   });
@@ -171,10 +181,26 @@ export function previewOnHover(anchor: HTMLElement, target: LinkTarget) {
       openSoon(0);
     }
   });
-  anchor.addEventListener('blur', leaveLinkPreview);
+  anchor.addEventListener('blur', () => {
+    if (!mouseOn) {
+      closeSoon();
+    }
+  });
   // the link is followed
   anchor.addEventListener('click', closeLinkPreview);
+
+  // reached with the keyboard while this module loaded
+  if (canHover() && anchor.matches(':focus-visible')) {
+    openSoon(0);
+  }
 }
+
+// here and not in the popup, for the first one: it can be closed while it loads
+window.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') {
+    closeLinkPreview();
+  }
+});
 
 // the space between the link and the popup, and between the popup and the edges of the window
 export const LINK_GAP = 8;
@@ -185,12 +211,12 @@ type Size = { width: number; height: number };
 
 /**
  * Where the popup goes in the window: under the line of the link, or above without room under it (its bottom is then
- * what stays in place when its height changes)
+ * what stays in place when its height changes). `keepAbove`: it is above already
  */
-export function placeLinkPreview(line: Box, popup: Size, page: Size) {
+export function placeLinkPreview(line: Box, popup: Size, page: Size, keepAbove = false) {
   const left = Math.max(EDGE_GAP, Math.min(line.left, page.width - popup.width - EDGE_GAP));
   const roomUnder = page.height - line.bottom;
-  const under = popup.height + LINK_GAP + EDGE_GAP <= roomUnder || roomUnder >= line.top;
+  const under = !keepAbove && (popup.height + LINK_GAP + EDGE_GAP <= roomUnder || roomUnder >= line.top);
   return under
     ? { above: false, left, top: line.bottom + LINK_GAP }
     : { above: true, left, bottom: page.height - line.top + LINK_GAP };

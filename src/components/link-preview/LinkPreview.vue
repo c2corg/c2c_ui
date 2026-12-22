@@ -130,7 +130,9 @@ const hasRating = computed(
     ['route', 'outing'].includes(documentType.value) &&
     Object.entries(document.value!).some(
       ([name, value]) =>
-        value && /_rating$/.test(name) && !['condition_rating', 'public_transportation_rating'].includes(name)
+        value &&
+        /_(rating|exposition)$/.test(name) &&
+        !['condition_rating', 'public_transportation_rating'].includes(name)
     )
 );
 const elevation = computed(() => document.value!.elevation ?? document.value!.elevation_max);
@@ -172,9 +174,11 @@ function onImageError(event: Event) {
 }
 
 const popup = useTemplateRef<ComponentPublicInstance>('popup');
+// about the height of a popup with a photo: the room kept while its document loads, for it not to change side then
+const LOADED_HEIGHT = 380;
 const place = reactive<{ above: boolean; style: Record<string, string> }>({ above: false, style: {} });
 
-function updatePlace() {
+function updatePlace({ keepSide = false } = {}) {
   const element = popup.value?.$el as HTMLElement | undefined;
   if (!shown.value || !element) {
     return;
@@ -186,35 +190,39 @@ function updatePlace() {
   }
   const { above, ...position } = placeLinkPreview(
     anchor.getClientRects()[line] ?? anchor.getBoundingClientRect(),
-    { width: element.offsetWidth, height: element.offsetHeight },
-    { width: window.document.documentElement.clientWidth, height: window.innerHeight }
+    { width: element.offsetWidth, height: document.value ? element.offsetHeight : LOADED_HEIGHT },
+    { width: window.document.documentElement.clientWidth, height: window.innerHeight },
+    keepSide && place.above
   );
   place.above = above;
   place.style = Object.fromEntries(Object.entries(position).map(([side, value]) => [side, `${value}px`]));
 }
 
 // placed with its height, before it is painted
-watch([shown, brokenImage], () => void nextTick(updatePlace), { immediate: true });
+watch(
+  [shown, brokenImage],
+  ([now], [before]) => void nextTick(() => updatePlace({ keepSide: !!now && now.link === before?.link })),
+  { immediate: true }
+);
+// the image may load the next time
+watch(
+  () => shown.value?.link,
+  () => (brokenImage.value = undefined)
+);
 
-function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape') {
-    closeLinkPreview();
-  }
-}
+const onMove = () => updatePlace();
 
 // another page, without a click on the link (the back button...)
 watch(() => route.fullPath, closeLinkPreview);
 
 onMounted(() => {
   // with capture: the scroll of a window over the page too
-  window.addEventListener('scroll', updatePlace, { capture: true, passive: true });
-  window.addEventListener('resize', updatePlace);
-  window.addEventListener('keydown', onKeydown);
+  window.addEventListener('scroll', onMove, { capture: true, passive: true });
+  window.addEventListener('resize', onMove);
 });
 onBeforeUnmount(() => {
-  window.removeEventListener('scroll', updatePlace, { capture: true });
-  window.removeEventListener('resize', updatePlace);
-  window.removeEventListener('keydown', onKeydown);
+  window.removeEventListener('scroll', onMove, { capture: true });
+  window.removeEventListener('resize', onMove);
 });
 </script>
 

@@ -139,6 +139,31 @@ describe('LinkPreview', () => {
     Object.defineProperty(image.element, 'currentSrc', { value: 'https://media/goneMI.jpg' });
     await image.trigger('error');
     expect(wrapper.find('.photo').exists()).toBe(false);
+
+    // tried again the next time
+    const again = linkPreview.value!;
+    linkPreview.value = null;
+    await flushPromises();
+    linkPreview.value = { ...again, link: { ...again.link } };
+    await flushPromises();
+    expect(wrapper.find('.photo').exists()).toBe(true);
+  });
+
+  it('shows the rating of a route with an exposition only', async () => {
+    const { wrapper } = await show('route', { locales: locales(), hiking_mtb_exposition: 'E3' });
+    expect(wrapper.find('.rating').exists()).toBe(true);
+  });
+
+  it('does not change side when its document comes', async () => {
+    const { wrapper, anchor } = await show('route', null);
+    // 768 px high: room for the grey lines under the link, not for the whole popup
+    anchor.getClientRects = () => [{ left: 50, top: 500, bottom: 520 }] as never;
+    window.dispatchEvent(new Event('scroll'));
+    await flushPromises();
+    expect(wrapper.find('.is-above').exists()).toBe(true);
+    linkPreview.value = { ...linkPreview.value!, document: { locales: locales() } as DocumentPreview };
+    await flushPromises();
+    expect(wrapper.find('.is-above').exists()).toBe(true);
   });
 
   it('shows grey lines while its document loads', async () => {
@@ -174,7 +199,7 @@ describe('LinkPreview', () => {
     const { wrapper } = await show('route', { locales: locales() });
     const remove = vi.spyOn(window, 'removeEventListener');
     wrapper.unmount();
-    expect(remove.mock.calls.map(([name]) => name)).toEqual(expect.arrayContaining(['scroll', 'resize', 'keydown']));
+    expect(remove.mock.calls.map(([name]) => name)).toEqual(expect.arrayContaining(['scroll', 'resize']));
     remove.mockRestore();
   });
 });

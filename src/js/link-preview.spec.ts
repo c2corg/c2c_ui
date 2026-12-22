@@ -206,6 +206,42 @@ describe('link-preview', () => {
     expect(linkPreview.value).toBeNull();
   });
 
+  it('opens for a link focused while the previews loaded', async () => {
+    const anchor = document.createElement('a');
+    document.body.append(anchor);
+    vi.spyOn(anchor, 'matches').mockImplementation((selector: string) => selector === ':focus-visible');
+    previewOnHover(anchor, { documentType: 'route', id: nextId++, lang: 'fr', path: '/' });
+    await wait(300);
+    expect(linkPreview.value?.link.anchor).toBe(anchor);
+  });
+
+  it('stays open under the mouse when the keyboard leaves the link', async () => {
+    const { anchor } = addLink();
+    vi.spyOn(anchor, 'matches').mockReturnValue(true);
+    anchor.dispatchEvent(new Event('focus'));
+    await wait(300);
+    // the mouse on the popup
+    keepLinkPreview();
+    anchor.dispatchEvent(new Event('blur'));
+    await wait(1000);
+    expect(linkPreview.value).not.toBeNull();
+    leaveLinkPreview();
+    await wait(250);
+    expect(linkPreview.value).toBeNull();
+  });
+
+  it('does not open after Escape, even while its document loads', async () => {
+    let respond!: (response: unknown) => void;
+    get.mockReturnValue(new Promise((resolve) => (respond = resolve)));
+    const { anchor, id } = addLink();
+    pointer(anchor, 'pointerenter');
+    await wait(310);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    respond(answer(id));
+    await wait(1000);
+    expect(linkPreview.value).toBeNull();
+  });
+
   it('closes when the link is clicked, or its text changes', async () => {
     const { anchor } = addLink();
     pointer(anchor, 'pointerenter');
@@ -251,6 +287,12 @@ describe('placeLinkPreview', () => {
     expect(placeLinkPreview({ left: 100, top: 90, bottom: 110 }, popup, { width: 1000, height: 300 }).above).toBe(
       false
     );
+  });
+
+  it('stays above once it is', () => {
+    const line = { left: 100, top: 400, bottom: 420 };
+    expect(placeLinkPreview(line, { width: 360, height: 100 }, page).above).toBe(false);
+    expect(placeLinkPreview(line, { width: 360, height: 100 }, page, true).above).toBe(true);
   });
 
   it('stays in the window', () => {
