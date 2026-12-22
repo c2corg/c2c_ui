@@ -1293,6 +1293,11 @@ describe('C2cMap', () => {
       document.querySelector('.my-filter')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
       await flushPromises();
       expect((document.querySelector('.ol-control-layer-switcher') as HTMLElement).style.display).not.toBe('none');
+
+      // the panel closed from its button, as with the keyboard (no pointer outside the popover): the popover with it
+      (document.querySelector('.ol-control-layer-switcher-close') as HTMLElement).click();
+      await flushPromises();
+      expect(document.querySelector('.map-popover')).toBeNull();
       wrapper.unmount();
     });
 

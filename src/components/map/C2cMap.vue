@@ -304,6 +304,7 @@
                     }"
                     :settings-title="$slots['density-settings'] ? densitySettingsTitle : undefined"
                     :badge="densityFilterCount"
+                    :panel-shown="embeddedPanel || showLayerSwitcher"
                   >
                     <!-- discreet: behind the gear of the outings overlay -->
                     <!-- the filters of the page (its own, not the search of its documents): behind the gear -->

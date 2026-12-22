@@ -98,6 +98,8 @@ const props = defineProps({
   settingsTitle: { type: String, default: undefined },
   // the number of settings that differ from the default, on the gear (0: none)
   badge: { type: Number, default: 0 },
+  // whether the panel that holds the chip is on show: its popover, out of the panel, closes with it
+  panelShown: { type: Boolean, default: true },
 });
 
 const emit = defineEmits<{ click: []; 'update:opacity': [opacity: number] }>();
@@ -131,6 +133,12 @@ watch(
   () => props.selected,
   (selected) => {
     if (!selected) showSlider.value = false;
+  }
+);
+watch(
+  () => props.panelShown,
+  (shown) => {
+    if (!shown && props.settingsTitle) showSlider.value = false;
   }
 );
 </script>
