@@ -870,6 +870,16 @@ describe('MarkdownEditor, [[ autocomplete', () => {
     wrapper.unmount();
   });
 
+  it('leaves the Enter of an input method composing a word to it', async () => {
+    const wrapper = mountAutocomplete();
+    await type(wrapper, 'Voir [[');
+    const event = new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, cancelable: true });
+    area(wrapper).dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    expect(wrapper.find('[role="listbox"]').exists()).toBe(true);
+    wrapper.unmount();
+  });
+
   it('closes when Up moves the caret out of the [[, the list having no option', async () => {
     const wrapper = mountAutocomplete();
     await type(wrapper, 'Ligne\nVoir [[xyz');

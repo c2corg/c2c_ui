@@ -1067,6 +1067,10 @@ function onTextareaBlur() {
 
 // the keys of the list, while it is open; Ctrl+Space opens it again in an unfinished [[. True when handled
 function onListKeydown(event: KeyboardEvent): boolean {
+  // the keys of an input method composing a word (its Enter confirms the word) are its own
+  if (event.isComposing || event.keyCode === 229) {
+    return false;
+  }
   if (!listOpen.value) {
     if (event.key === ' ' && event.ctrlKey && !event.altKey && !event.metaKey) {
       listFollows('forced');
