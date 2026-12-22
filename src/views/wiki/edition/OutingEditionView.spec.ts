@@ -498,6 +498,21 @@ describe('OutingEditionView', () => {
       expect([loaded.ski_rating, loaded.height_diff_up, loaded.locales![0].title]).toEqual([undefined, undefined, '']);
     });
 
+    it('fills from the route of the page a draft without route is continued from', async () => {
+      const doc = outing(null);
+      doc.associations!.routes!.push({ ...route(1), ski_rating: '3.2', height_diff_up: 1000 });
+      api.suggestRoutes.mockResolvedValue({ data: { documents: [], total: 0 } });
+      const edition = mountEdition(OutingEditionView, 'outing');
+      // the draft got the route of the page in loadDraft()
+      edition.draftId.value = 'draft';
+      edition.routeAddedToDraft.value = true;
+      edition.setDocument({ ...doc, activities: ['skitouring'], locales: [{ lang: 'fr', title: '' }] });
+      edition.hooks().afterLoad!();
+
+      const loaded = edition.document();
+      expect([loaded.ski_rating, loaded.height_diff_up, loaded.locales![0].title]).toEqual(['3.2', 1000, '1']);
+    });
+
     it('gives back what a track filled when another replaces it, but not what the user changed since', async () => {
       const edition = await open(outing(null));
       await readTrack(edition, TRACK, { activity });

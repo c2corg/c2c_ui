@@ -413,12 +413,22 @@ import { useOfflineStore } from '@/stores/offline';
 const { $documentUtils, $dateUtils, $user, $gettext, $ngettext, $language } = useGlobalProperties();
 const pageRoute = useRoute();
 
-const { fields, saving, mode, document, save, draftId, givenInUrl, keepOnPhone, saveWithoutPublishing } =
-  useDocumentEdition({
-    afterLoad,
-    beforeSave,
-    afterSaved,
-  });
+const {
+  fields,
+  saving,
+  mode,
+  document,
+  save,
+  draftId,
+  routeAddedToDraft,
+  givenInUrl,
+  keepOnPhone,
+  saveWithoutPublishing,
+} = useDocumentEdition({
+  afterLoad,
+  beforeSave,
+  afterSaved,
+});
 const offline = useOfflineStore();
 
 const mapInput = useTemplateRef<InstanceType<typeof MapInputRow>>('mapInput');
@@ -653,6 +663,9 @@ function afterLoad() {
     fill.clear(ROUTE_FIELDS.filter((field) => field !== 'activities' && !given.includes(field)));
     const filled = Object.keys(fill.snapshot()).filter((field) => !given.includes(field));
     fill.record('prefill', Object.fromEntries(filled.map((field) => [field, null])));
+    fillFromRoutes();
+  } else if (draftId.value && routeAddedToDraft.value) {
+    // a draft continued from a route's page: that route fills the fields still empty, as a route linked
     fillFromRoutes();
   }
   loadedTrack = doc.geometry?.geom_detail;
