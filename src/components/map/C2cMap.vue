@@ -302,14 +302,23 @@
                       title: DENSITY_OVERLAYS[type].title,
                       glyph: lineGlyph(DENSITY_OVERLAYS[type].trackColor),
                     }"
+                    :settings-title="$slots['density-settings'] ? densitySettingsTitle : undefined"
+                    :badge="densityFilterCount"
+                    :panel-shown="embeddedPanel || showLayerSwitcher"
                   >
                     <!-- discreet: behind the gear of the outings overlay -->
-                    <template v-if="type === 'outing'" #settings>
-                      <input-checkbox v-model="partnerTracksEnabled" class="mt-2">
+                    <!-- the filters of the page (its own, not the search of its documents): behind the gear -->
+                    <template v-if="type === 'outing' || $slots['density-settings']" #settings>
+                      <input-checkbox v-if="type === 'outing'" v-model="partnerTracksEnabled" class="mt-2">
                         <span v-translate>Include partner outings</span>
                       </input-checkbox>
+                      <slot v-if="$slots['density-settings']" name="density-settings" :type="type" />
                     </template>
                   </overlay-chip>
+                  <!-- the filters of the page on the overlays on show, to take off, under their chips -->
+                  <div v-if="$slots['density-filters'] && densityOn" class="overlay-group-filters">
+                    <slot name="density-filters" />
+                  </div>
                 </template>
                 <overlay-chip
                   v-if="showWaypointsOverlay"
@@ -646,6 +655,7 @@ import { BIODIV_KINDS, biodivKind, isAerialArea, OTHER_KIND, type BiodivRule } f
 import { useDefaultOverlayButtons, defaultOverlays } from './default-overlays';
 import {
   DENSITY_FETCH_DEBOUNCE,
+  DENSITY_FILTER_DEBOUNCE,
   DENSITY_OVERLAYS,
   DENSITY_TRACKS_MIN_ZOOM,
   DENSITY_TYPES,
@@ -978,6 +988,16 @@ const props = defineProps({
     type: Object as PropType<DensityFilters>,
     default: null,
   },
+  // the page lets the user filter the two overlays (slots `density-settings`, under a gear on each overlay, and
+  // `density-filters`, under them): the title of what the gear opens, and the number of filters on (its badge)
+  densitySettingsTitle: {
+    type: String,
+    default: '',
+  },
+  densityFilterCount: {
+    type: Number,
+    default: 0,
+  },
   // the type of page the map is on (waypoints-overlay.ts), whose on/off state of the "Waypoints" overlay it shows and
   // keeps; without one, that of a document (off by default). On /map ('map'), the page draws the waypoints itself: the
   // map only says whether they are shown (waypoints-overlay)
@@ -1219,7 +1239,8 @@ const layerSwitcherButtonEl = useTemplateRef<HTMLElement>('layerSwitcherButton')
 function onPointerDownOutsideLayerSwitcher(event: PointerEvent) {
   const target = event.target as Element;
   if (layerSwitcherEl.value?.contains(target)) return;
-  if (target.closest?.('.ol-control-layer-switcher-button, .c2c-map-offline-chip')) return;
+  // the popover of the settings of an overlay (MapPopover.vue) is in the body, but it is the panel's
+  if (target.closest?.('.ol-control-layer-switcher-button, .c2c-map-offline-chip, .map-popover')) return;
   showLayerSwitcher.value = false;
 }
 useEscapeLayer(showLayerSwitcher, () => {
@@ -2860,6 +2881,7 @@ const partnerTracksEnabled = ref(showDensityOverlays.value && !!initialSettings.
 const partnerSources = ref<string[]>([]);
 // set when the API answers that the overlays are turned off: they are no longer offered
 const densityUnavailable = ref(false);
+const densityOn = computed(() => DENSITY_TYPES.some((type) => densityEnabled[type]));
 // the tracks drawn, by key, with the ones of the panel
 const tracks = new Map<string, TrackEntry>();
 // the tracks under a click or a tap, to choose from; only the most recent ones (a place too busy to draw its tracks)
@@ -4724,14 +4746,12 @@ watch(settingsInUrl, () => {
 });
 
 // the filters are compared by content: the parent may give a new (but identical) object each time the route changes
-watch(
-  () => JSON.stringify(props.tracksFilters),
-  () => updateDensityOverlay('outing')
+// and a burst of changes (activities toggled one after the other) asks the API once
+const refreshDensity = Object.fromEntries(
+  DENSITY_TYPES.map((type) => [type, debounce(() => updateDensityOverlay(type), DENSITY_FILTER_DEBOUNCE)])
 );
-watch(
-  () => JSON.stringify(props.routesFilters),
-  () => updateDensityOverlay('route')
-);
+watch(() => JSON.stringify(props.tracksFilters), refreshDensity.outing);
+watch(() => JSON.stringify(props.routesFilters), refreshDensity.route);
 
 watch([() => props.userTracks, () => props.highlightedUserTracks], () => void loaded.then(drawUserTracks), {
   deep: true,
@@ -5298,6 +5318,10 @@ defineExpose({
   gap: 8px;
   /* room for the check badges */
   padding: 4px 4px 0 0;
+}
+
+.overlay-group-filters {
+  grid-column: 1 / -1;
 }
 
 .ol-control-layer-switcher-layers :slotted(.layer-group) {

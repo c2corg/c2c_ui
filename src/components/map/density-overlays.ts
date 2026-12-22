@@ -23,6 +23,9 @@ export const DENSITY_TRACKS_MIN_ZOOM = 13;
 // how long to wait, after the map stops moving, before fetching new overlay data (avoids firing a request on every
 // intermediate step of a pan/zoom gesture)
 export const DENSITY_FETCH_DEBOUNCE = 400;
+// the same, after a change of the filters of an overlay (the activities, toggled one after the other): a burst of changes
+// is one request
+export const DENSITY_FILTER_DEBOUNCE = 250;
 
 export const DENSITY_TYPES: DensityType[] = ['outing', 'route'];
 

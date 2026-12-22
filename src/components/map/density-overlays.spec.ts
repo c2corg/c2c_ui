@@ -119,6 +119,13 @@ describe('searchOverlayFilters', () => {
     expect(searchOverlayFilters('route', { overlays: 'outing', view: 'map' })).toEqual({ outing: null, route: {} });
   });
 
+  it('does not take the activities of the overlays of /map for a filter either', () => {
+    expect(searchOverlayFilters('route', { oact: 'hiking', act: 'skitouring' })).toEqual({
+      outing: { act: 'skitouring' },
+      route: { act: 'skitouring' },
+    });
+  });
+
   it('applies the search filters to the overlay of the searched type', () => {
     expect(searchOverlayFilters('outing', query)).toEqual({
       outing: { act: 'hiking', date: '2016-01-01' },

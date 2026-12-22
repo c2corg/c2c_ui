@@ -5,6 +5,7 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 
 import QueryItem from './QueryItem.vue';
 
+import InputActivity from '@/components/generics/inputs/InputActivity.vue';
 import InputCheckbox from '@/components/generics/inputs/InputCheckbox.vue';
 import constants from '@/js/constants';
 import { DATE_INPUT_SEARCH_DELAY } from '@/js/date-input';
@@ -209,5 +210,55 @@ describe('QueryItem', () => {
     await checkbox.setValue(false);
     await flushPromises();
     expect(router.currentRoute.value.query.rtp).toBeUndefined();
+  });
+
+  describe('on a key of its own (url-key)', () => {
+    const mountActivities = async (path: string, props: Record<string, unknown> = {}) => {
+      const router = createRouter({
+        history: createMemoryHistory(),
+        routes: [{ path: '/outings', name: 'outings', component: { render: () => h('div') } }],
+      });
+      await router.push(path);
+      const wrapper = mount(QueryItem, {
+        props: { field: constants.objectDefinitions.outing.fields.activities, ...props },
+        global: {
+          plugins: [router],
+          components: { InputActivity },
+          config: { globalProperties: { $gettext: (text: string) => text } as never },
+        },
+      });
+      await flushPromises();
+      return { wrapper, router, query: () => router.currentRoute.value.query };
+    };
+
+    it('reads and writes that key, not the one of the field, replacing the page without going back to the first page', async () => {
+      const { wrapper, router, query } = await mountActivities('/outings?act=hiking&offset=30&oact=skitouring', {
+        urlKey: 'oact',
+      });
+      const push = vi.spyOn(router, 'push');
+      // the activities of the key, not those of `act`
+      expect(wrapper.findAll('.input-item[aria-pressed=true]')).toHaveLength(1);
+      expect(wrapper.findAll('.input-item')[0].attributes('aria-pressed')).toBe('true');
+
+      await wrapper.findAll('.input-item')[5].trigger('click');
+      await flushPromises();
+      expect(query()).toEqual({ act: 'hiking', offset: '30', oact: 'skitouring,hiking' });
+      expect(push).not.toHaveBeenCalled();
+    });
+
+    it('is a filter of a list without it: the key of the field, a new entry of the history, the first page', async () => {
+      const { wrapper, router, query } = await mountActivities('/outings?act=hiking&offset=30');
+      const push = vi.spyOn(router, 'push');
+
+      await wrapper.findAll('.input-item')[0].trigger('click');
+      await flushPromises();
+      expect(push).toHaveBeenCalledTimes(1);
+      expect(query()).toEqual({ act: 'hiking,skitouring' });
+    });
+
+    it('can show the name of each activity', async () => {
+      const { wrapper } = await mountActivities('/outings', { showLabels: true });
+      expect(wrapper.findAll('.input-label')[0].text()).toBe('skitouring');
+    });
   });
 });
