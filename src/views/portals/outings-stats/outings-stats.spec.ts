@@ -21,6 +21,11 @@ describe('outingDays', () => {
     expect(outingDays({ date_start: '2024-03-30', date_end: '2024-04-01' })).toHaveLength(3);
   });
 
+  it('gives the start only when the dates span more than a year (most likely a typo)', () => {
+    expect(outingDays({ date_start: '1921-07-01', date_end: '2021-07-02' })).toEqual(['1921-07-01']);
+    expect(outingDays({ date_start: '2024-01-01', date_end: '2024-12-31' })).toHaveLength(366);
+  });
+
   it('gives nothing without a start', () => {
     expect(outingDays({})).toEqual([]);
   });

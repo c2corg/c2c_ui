@@ -338,6 +338,8 @@ export class StackedHistogram<T> extends Histogram<T, StackedBar> {
 }
 
 const DAY_LENGTH = 24 * 60 * 60 * 1000;
+// longer than this, the dates are most likely a typo (a start in 1921 for 2021): the outing counts its start only
+const MAX_OUTING_DAYS = 366;
 
 /**
  * The days of an outing, from its start to its end (its start when it has no end), as YYYY-MM-DD dates: the statistics
@@ -352,6 +354,10 @@ export function outingDays(outing: { date_start?: string | null; date_end?: stri
   const start = Date.parse(`${outing.date_start}T00:00:00Z`);
   const end = outing.date_end ? Date.parse(`${outing.date_end}T00:00:00Z`) : start;
   const days = [outing.date_start];
+
+  if (end - start >= MAX_OUTING_DAYS * DAY_LENGTH) {
+    return days;
+  }
 
   for (let day = start + DAY_LENGTH; day <= end; day += DAY_LENGTH) {
     days.push(new Date(day).toISOString().substring(0, 10));
