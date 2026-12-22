@@ -21,10 +21,10 @@
         </button>
       </div>
       <div class="columns is-multiline">
-        <div class="column is-half-tablet is-one-third-desktop">
+        <div class="column is-half-tablet is-4-desktop">
           <query-item :field="langField" />
         </div>
-        <div class="column is-half-tablet is-one-third-desktop">
+        <div class="column is-half-tablet is-4-desktop">
           <query-item :field="qualityField" />
         </div>
         <div v-if="filtering" class="column is-narrow">
