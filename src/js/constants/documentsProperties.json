@@ -150,8 +150,6 @@
       { "id": "date_start", "properties": { "url": "date", "required": false } },
       { "id": "dates", "properties": { "url": "date", "required": false } },
       { "id": "disable_comments" },
-      { "id": "disable_view_count" },
-      { "id": "view_count" },
       { "id": "elevation_access", "properties": { "url": "oparka" } },
       {
         "id": "elevation_down_snow",
@@ -206,6 +204,7 @@
       { "id": "partial_trip" },
       { "id": "participant_count" },
       { "id": "public_transport", "properties": { "url": "owpt" } },
+      { "id": "public_view_count" },
       { "id": "quality", "properties": { "url": "qa" } },
       { "id": "rock_free_rating", "properties": { "url": "frat", "activities": ["rock_climbing"] } },
       { "id": "ski_rating", "properties": { "url": "trat", "activities": ["skitouring"] } },

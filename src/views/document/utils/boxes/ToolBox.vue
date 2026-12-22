@@ -93,7 +93,10 @@
 
     <div class="view-count" v-if="viewCount">
       <icon-view-count fixed-width></icon-view-count>
-      <span>{{ viewCount.i18nName }}</span> {{ viewCount.value }}
+      {{ $ngettext('%{n} view', '%{n} views', viewCount.count) }}
+      <span v-if="!viewCount.isPublic" class="view-count-private">
+        ({{ $gettext('visible to the participants only') }})
+      </span>
     </div>
 
     <tool-box-button
@@ -271,6 +274,7 @@ import AssociationsWindow from '@/components/association-editor/AssociationsWind
 import IconQuality from '@/components/generics/icons/IconQuality.vue';
 import IconViewCount from '@/components/generics/icons/IconViewCount.vue';
 import c2c from '@/js/apis/c2c';
+import type { Outing } from '@/js/apis/c2c/schemas';
 import { useEditable } from '@/js/composables/editable';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { useModerationRoles } from '@/js/composables/moderation';
@@ -464,21 +468,16 @@ const quality = computed(() => {
   };
 });
 
+// the views of an outing: null for a reader who may not see them (the views are private unless the outing makes
+// them public, v6_api views/outing.py)
 const viewCount = computed(() => {
-  const fields = constants.objectDefinitions[documentType.value].fields;
-  if (!fields.view_count) {
-    return undefined;
+  if (documentType.value !== 'outing') {
+    return null;
   }
-  // null when the API hides the counter (disabled on this outing, viewer not associated with it)
-  const value = (props.document as Record<string, unknown>)[fields.view_count.name];
-  if (value === null || value === undefined) {
-    return undefined;
-  }
-  return {
-    ...fields.view_count,
-    value,
-    i18nName: $gettext(fields.view_count.name),
-  };
+  const outing = props.document as Pick<Outing, 'view_count' | 'public_view_count'>;
+  return typeof outing.view_count === 'number'
+    ? { count: outing.view_count, isPublic: !!outing.public_view_count }
+    : null;
 });
 
 const fundraiser = computed(() => getFundraiser(props.document as Parameters<typeof getFundraiser>[0]));
@@ -649,9 +648,13 @@ if ($user.isModerator && documentType.value === 'profile') {
   content: ' \2022  ';
 }
 
+.view-count-private {
+  color: var(--app-text-muted);
+  font-size: 0.85em;
+}
+
 /* a colon after the label, with a non-breaking space before it in French */
-.quality span:nth-of-type(1),
-.view-count span:nth-of-type(1) {
+.quality span:nth-of-type(1) {
   :lang(fr) &::after {
     content: '\00a0:';
   }

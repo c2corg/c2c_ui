@@ -58,6 +58,22 @@ describe('offline store', () => {
     expect((await only()).data).toEqual({ document_id: 7, event_type: 'stone_ice_fall' });
   });
 
+  it('keeps an outing offline without its private views', async () => {
+    // as the API answers one of its users
+    const outing = (views: object) => ({
+      ...route('offline'),
+      type: 'outing',
+      id: 8,
+      data: { document_id: 8, ...views },
+    });
+
+    await store.saveDocument(outing({ view_count: 42, public_view_count: false }));
+    expect((await only()).data).toEqual({ document_id: 8, view_count: null, public_view_count: false });
+
+    await store.saveDocument(outing({ view_count: 42, public_view_count: true }));
+    expect((await only()).data).toEqual({ document_id: 8, view_count: 42, public_view_count: true });
+  });
+
   it('removes the personal information of the incident reports saved before', async () => {
     const { set } = await import('idb-keyval');
     await store.saveDocument(route('offline'));

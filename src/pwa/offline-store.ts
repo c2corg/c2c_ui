@@ -82,7 +82,14 @@ export const XREPORT_PERSONAL_FIELDS = [
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function withoutPersonal(type: string, data: any): any {
-  if (type !== 'xreport' || !data) {
+  if (!data) {
+    return data;
+  }
+  if (type === 'outing' && 'view_count' in data && !data.public_view_count) {
+    // the views of an outing, which the API shows to its users only unless they are public (v6_api views/outing.py)
+    return { ...data, view_count: null };
+  }
+  if (type !== 'xreport') {
     return data;
   }
   return Object.fromEntries(Object.entries(data).filter(([name]) => !XREPORT_PERSONAL_FIELDS.includes(name)));

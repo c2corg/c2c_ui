@@ -291,10 +291,13 @@
           />
           <form-field :document="document" :field="fields.disable_comments" />
         </div>
-        <!-- null: the API hides the flag from users who are neither associated with the outing nor moderators;
-          it is then left untouched (the API keeps the current value when it receives null) -->
-        <div class="columns" v-if="document.disable_view_count !== null">
-          <form-field :document="document" :field="fields.disable_view_count" />
+        <!-- unticked: only the users of the outing see its number of views -->
+        <div class="columns">
+          <form-field
+            :document="document"
+            :field="fields.public_view_count"
+            :label="$gettext('Show the number of views to everyone')"
+          />
         </div>
       </form-section>
 
