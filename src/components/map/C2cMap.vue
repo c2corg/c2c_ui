@@ -674,7 +674,7 @@ import MapEditToolbar, { type MapEditAction } from './MapEditToolbar.vue';
 import OverlayChip from './OverlayChip.vue';
 import SwissProtectionAreaInformation from './SwissProtectionAreaInformation.vue';
 import WinterRouteSheet from './WinterRouteSheet.vue';
-import { airspacesOverlay } from './airspaces-overlay';
+import { airspacesOverlay as newAirspacesOverlay } from './airspaces-overlay';
 import { BIODIV_KINDS, biodivKind, isAerialArea, OTHER_KIND, type BiodivRule } from './biodiv-areas';
 import { useDefaultOverlayButtons, defaultOverlays } from './default-overlays';
 import {
@@ -2788,7 +2788,7 @@ function anchors(): MapAnchors {
 // --- the overlays of the map (default-overlays.ts), removed with it ---
 
 const appContext = getCurrentInstance()!.appContext;
-const mapOverlays: YetiOverlay[] = [...defaultOverlays($gettext), airspacesOverlay()];
+const mapOverlays: YetiOverlay[] = [...defaultOverlays($gettext), newAirspacesOverlay()];
 onBeforeUnmount(() => mapOverlays.forEach((overlay) => overlay.remove()));
 
 // the clicks of the map, counted for the answers that come after them (MapContext)

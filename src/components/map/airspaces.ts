@@ -86,7 +86,7 @@ export const airspaceTypeName = (type: number) => TYPE_NAMES[type] ?? 'Airspace'
 
 // the ICAO class: 0 A to 6 G; 8 is none (the special use airspaces)
 export const icaoClassLetter = (icaoClass: number | null | undefined) =>
-  icaoClass != null && icaoClass >= 0 && icaoClass <= 6 ? 'ABCDEFG'[icaoClass] : null;
+  typeof icaoClass === 'number' && icaoClass >= 0 && icaoClass <= 6 ? 'ABCDEFG'[icaoClass] : null;
 
 // the units and the references of a limit
 const METER = 0;
@@ -104,7 +104,7 @@ export function formatAirspaceLimit(
   datum: number | null | undefined,
   groundLabel: string
 ): string {
-  if (value == null || unit == null) return '?';
+  if (typeof value !== 'number' || typeof unit !== 'number') return '?';
   if (unit === FLIGHT_LEVEL) return `FL ${value} (≈ ${Math.round(value * 100 * FEET_IN_METERS)} m)`;
   if (value === 0 && datum === GROUND) return groundLabel;
   const reference = datum === GROUND ? ' AGL' : datum === SEA_LEVEL ? ' AMSL' : '';
@@ -118,7 +118,7 @@ export function formatAirspaceLimit(
 // floor last
 function floorOrder(airspace: AirspaceProperties): [number, number] {
   const { lower_value: value, lower_unit: unit, lower_datum: datum } = airspace;
-  if (value == null || unit == null) return [2, 0];
+  if (typeof value !== 'number' || typeof unit !== 'number') return [2, 0];
   const feet = unit === FLIGHT_LEVEL ? value * 100 : unit === METER ? value / FEET_IN_METERS : value;
   return [datum === GROUND ? 0 : 1, feet];
 }
