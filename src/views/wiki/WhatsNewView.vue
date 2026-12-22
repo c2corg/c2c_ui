@@ -176,6 +176,9 @@ const nextQuery = computed(() => {
 
 // the filters changed while a page was loading: its answer is left out
 let generation = 0;
+// the filters of the feed shown, user included, to tell a new filter from another change of the URL
+let shownFilters: string | null = null;
+const filtersOf = () => JSON.stringify(['u', ...FILTERS].map((key) => route.query[key] ?? null));
 
 function initialize() {
   generation++;
@@ -190,6 +193,16 @@ function initialize() {
     // route watcher will call load
     return;
   }
+
+  const filters = filtersOf();
+  if (shownFilters !== null && filters !== shownFilters && route.query.token) {
+    // a token in the URL is a page of the previous filters
+    const query = { ...route.query };
+    delete query.token;
+    router.replace({ query });
+    return;
+  }
+  shownFilters = filters;
 
   load();
 }

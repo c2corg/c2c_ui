@@ -102,6 +102,19 @@ describe('WhatsNewView', () => {
     expect(router.currentRoute.value.query.t).toBe('m');
   });
 
+  it('drops a token of the URL when the filters change', async () => {
+    const getRecentChanges = vi.spyOn(c2c, 'getRecentChanges').mockImplementation(() => answer([change(1, 'A')]));
+    const { wrapper, router } = await mountView('/whatsnew?token=50');
+    // a page of the feed, from a link
+    expect(getRecentChanges).toHaveBeenLastCalledWith({ token: '50' });
+
+    await typeChip(wrapper, 'books').trigger('click');
+    await flushPromises();
+
+    expect(router.currentRoute.value.query).toEqual({ t: 'b' });
+    expect(getRecentChanges).toHaveBeenLastCalledWith({ t: 'b' });
+  });
+
   it('leaves out the answer of the filters given up while it was loading', async () => {
     let resolveFirst: (value: unknown) => void = () => {};
     const first = new ApiData(new Promise((resolve) => (resolveFirst = resolve)) as never);
