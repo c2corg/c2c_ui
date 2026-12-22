@@ -478,6 +478,20 @@ describe('outing drafts', () => {
 
     expect(api.route).toHaveBeenCalledWith(52184);
     expect(vm.document!.associations!.routes).toEqual([{ document_id: 52184, type: 'r' }]);
+    // the view fills the draft from it
+    expect(vm.routeAddedToDraft).toBe(true);
+  });
+
+  it('keeps the route of a draft continued from the page of another one', async () => {
+    api.queueGet.mockResolvedValue({
+      id: 'd1',
+      payload: { locales: [{ lang: 'fr', title: '' }], associations: { routes: [{ document_id: 1, type: 'r' }] } },
+    });
+    const { vm } = await mountAt('/outings/add/fr?draft=d1&r=52184');
+
+    expect(api.route).not.toHaveBeenCalled();
+    expect(vm.document!.associations!.routes).toEqual([{ document_id: 1, type: 'r' }]);
+    expect(vm.routeAddedToDraft).toBe(false);
   });
 
   it('keeps the route of the latest address when two lookups cross', async () => {
