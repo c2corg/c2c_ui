@@ -804,7 +804,8 @@ watch(
     if (to === from) {
       return;
     }
-    if (!to) {
+    // removed: the document loaded without a track (undefined, then null) had none to give back
+    if (!to && from) {
       giveBackTrack();
     }
     suggest(to);

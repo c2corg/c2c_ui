@@ -482,6 +482,22 @@ describe('OutingEditionView', () => {
       expect(edition.document().date_start).toBeUndefined();
     });
 
+    it('fills nothing from the routes when a draft without track opens', async () => {
+      const doc = outing(null);
+      doc.associations!.routes!.push({ ...route(1), ski_rating: '3.2', height_diff_up: 1000 });
+      api.suggestRoutes.mockResolvedValue({ data: { documents: [], total: 0 } });
+      const edition = mountEdition(OutingEditionView, 'outing');
+      // a draft: afterLoad() at once, the routes do not fill it
+      edition.draftId.value = 'draft';
+      edition.setDocument({ ...doc, activities: ['skitouring'], locales: [{ lang: 'fr', title: '' }] });
+      edition.hooks().afterLoad!();
+      await nextTick();
+      await nextTick();
+
+      const loaded = edition.document();
+      expect([loaded.ski_rating, loaded.height_diff_up, loaded.locales![0].title]).toEqual([undefined, undefined, '']);
+    });
+
     it('gives back what a track filled when another replaces it, but not what the user changed since', async () => {
       const edition = await open(outing(null));
       await readTrack(edition, TRACK, { activity });
