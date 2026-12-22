@@ -75,17 +75,20 @@ export default class DocumentService {
     return z.union([fullDocuments[this.documentType] ?? document, redirection]) as unknown as typeof document;
   }
 
+  // never the page of the document (getCooked): the editor, the map sheets... not counted in its views (view=0)
   get(id: DocumentId, lang?: string, signal?: AbortSignal) {
     return this.api.getValidated('/' + this.documentType + 's/' + id, this.documentSchema, {
-      params: { l: this.api.getApiLang(lang) },
+      params: { l: this.api.getApiLang(lang), view: 0 },
       signal,
     });
   }
 
-  getCooked(id: DocumentId, prefered_lang: string) {
+  // `view`: the reader opens the document (its page, an image in the viewer), counted in its views; the other reads
+  // (favourites, offline copies, prints, statistics...) send view=0 (v6_api view_count.py)
+  getCooked(id: DocumentId, prefered_lang: string, { view = false } = {}) {
     prefered_lang = this.api.getApiLang(prefered_lang);
     const promise = this.api.getValidated(
-      '/' + this.documentType + 's/' + id + `?cook=${prefered_lang}`,
+      '/' + this.documentType + 's/' + id + `?cook=${prefered_lang}` + (view ? '' : '&view=0'),
       this.documentSchema
     );
 
