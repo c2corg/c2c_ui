@@ -45,10 +45,10 @@ const handler = () => ({
   },
 });
 
-// MapLibre fetches the url of an image source: the Content-Security-Policy of the site (connect-src, docker/nginx.conf)
-// blocks a data: one, which works on a development server, without it
+// MapLibre fetches the url of an image source: a data: one depends on the Content-Security-Policy of the site (data: in
+// connect-src, docker/nginx.conf), which a development server does not send. The image is to be given decoded
 function refuseDataUrl(url?: string) {
-  if (url?.startsWith('data:')) throw new Error('The CSP blocks the data: URL of an image source: give it the image');
+  if (url?.startsWith('data:')) throw new Error('A data: URL given to an image source: give it the decoded image');
 }
 
 export class FakeMap {

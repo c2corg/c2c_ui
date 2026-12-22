@@ -61,8 +61,8 @@ export function riskOverlay($gettext: Translate): YetiOverlay {
   return {
     add(map: MapLibreMap, anchors: MapAnchors, host: OverlayHost) {
       base.start(map, () => {
-        // no url, here or in updateImage: MapLibre fetches it, and the Content-Security-Policy of the site
-        // (docker/nginx.conf, connect-src) blocks the fetch of a data: one. The image is decoded here instead (img-src)
+        // no url, here or in updateImage: MapLibre would fetch it, which depends on data: in the connect-src of the site
+        // (docker/nginx.conf), and says nothing when it fails. The image is decoded here instead
         base.addSource(map, IMAGE, { type: 'image', coordinates: NOWHERE });
         base.addSource(map, EXTENT, { type: 'geojson', data: EMPTY });
         base.addSource(map, EDGE, { type: 'geojson', data: EMPTY });
