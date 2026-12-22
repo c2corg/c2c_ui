@@ -3,6 +3,7 @@
 import type { GeoJSONSource, ImageSource, Map as MapLibreMap } from 'maplibre-gl';
 import { computed, watch } from 'vue';
 
+import { loadImage } from './icon-images';
 import { overlayScope, type OverlayHost, type Translate, visibility, type YetiOverlay } from './overlay';
 import { imageCoordinates, parseYetiResult, type YetiResult } from './yeti-result';
 
@@ -14,8 +15,6 @@ const IMAGE = 'yeti-risk';
 const EXTENT = 'yeti-extent';
 const EDGE = 'yeti-extent-edge';
 const EMPTY = { type: 'FeatureCollection', features: [] } as GeoJSON.FeatureCollection;
-const EMPTY_PNG =
-  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
 // a transparent pixel for a reset, given to the source as it is (`image`, not `url`): a reset made by an image that loads
 // could come after the next result and replace it
 const emptyImage = () => {
@@ -62,7 +61,9 @@ export function riskOverlay($gettext: Translate): YetiOverlay {
   return {
     add(map: MapLibreMap, anchors: MapAnchors, host: OverlayHost) {
       base.start(map, () => {
-        base.addSource(map, IMAGE, { type: 'image', url: EMPTY_PNG, coordinates: NOWHERE });
+        // no url, here or in updateImage: MapLibre fetches it, and the Content-Security-Policy of the site
+        // (docker/nginx.conf, connect-src) blocks the fetch of a data: one. The image is decoded here instead (img-src)
+        base.addSource(map, IMAGE, { type: 'image', coordinates: NOWHERE });
         base.addSource(map, EXTENT, { type: 'geojson', data: EMPTY });
         base.addSource(map, EDGE, { type: 'geojson', data: EMPTY });
         // the risk is multiplied onto the map, in its colours (the blend of the pixels), under the names and lines
@@ -146,7 +147,24 @@ export function riskOverlay($gettext: Translate): YetiOverlay {
           Yetix.setYetiOk(false);
           Yetix.setYetiLegend(null);
         }
-        base.onRemove(() => host.setAttributions(IMAGE, []));
+        base.onRemove(() => {
+          current = null;
+          host.setAttributions(IMAGE, []);
+        });
+
+        async function drawImage(result: YetiResult) {
+          try {
+            const image = await loadImage(result.image);
+            // another result, none, or the map gone since
+            if (current !== result) return;
+            (map.getSource(IMAGE) as ImageSource).updateImage({ image, coordinates: imageCoordinates(result.bbox) });
+          } catch (error) {
+            if (current !== result) return;
+            console.warn(error);
+            invalidate();
+            apply();
+          }
+        }
 
         watch(
           () => Yetix.yetiData,
@@ -170,10 +188,7 @@ export function riskOverlay($gettext: Translate): YetiOverlay {
               return;
             }
             current = result;
-            (map.getSource(IMAGE) as ImageSource).updateImage({
-              url: result.image,
-              coordinates: imageCoordinates(result.bbox),
-            });
+            void drawImage(result);
             host.setAttributions(IMAGE, result.attributions);
             Yetix.setYetiOk(true);
             Yetix.setYetiLegend(result.legend);

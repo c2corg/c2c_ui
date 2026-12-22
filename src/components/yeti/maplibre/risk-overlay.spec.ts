@@ -1,6 +1,8 @@
+import { flushPromises } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 
+import { loadImage } from './icon-images';
 import { fakeHost } from './overlay-test-utils';
 import { extentDonut, riskOverlay } from './risk-overlay';
 import { wpsAnswer } from './yeti-result.spec';
@@ -9,6 +11,10 @@ import type { MapAnchors } from '@/components/map/map-extension';
 import { FakeMap, resetMocks } from '@/components/map/maplibre-mock';
 import { useYetixStore } from '@/components/yeti/yetix';
 import { fromLonLat } from '@/js/geo/projection';
+
+// jsdom decodes no image
+vi.mock('./icon-images', () => ({ loadImage: vi.fn() }));
+const decoded = { decoded: true } as unknown as HTMLImageElement;
 
 const anchors: MapAnchors = { overlays: 'filter-outline', lines: 'documents', points: 'points', top: undefined };
 const newMap = () =>
@@ -21,7 +27,10 @@ const newMap = () =>
     },
   } as never);
 
-beforeEach(resetMocks);
+beforeEach(() => {
+  resetMocks();
+  vi.mocked(loadImage).mockReset().mockResolvedValue(decoded);
+});
 
 describe('riskOverlay', () => {
   it('adds its layers under the overlays anchor, hidden until a risk is computed', () => {
@@ -46,9 +55,12 @@ describe('riskOverlay', () => {
     Yetix.setYetiData(wpsAnswer());
     await nextTick();
 
+    await flushPromises();
+
+    expect(loadImage).toHaveBeenCalledWith('data:image/png;base64,AAAA');
     expect(map.imageUpdates.at(-1)).toMatchObject({
       id: 'yeti-risk',
-      url: 'data:image/png;base64,AAAA',
+      image: decoded,
       coordinates: [
         [6.1, 45.2],
         [6.3, 45.2],
@@ -67,6 +79,43 @@ describe('riskOverlay', () => {
     await nextTick();
     expect(map.layout['yeti-risk'].visibility).toBe('none');
     expect(map.layout['yeti-extent-edge'].visibility).toBe('none');
+  });
+  it('never gives the map a URL to fetch: the CSP of the site blocks a data: one', async () => {
+    const Yetix = useYetixStore();
+    const map = newMap();
+    riskOverlay((text) => text).add(map as never, anchors, fakeHost());
+    Yetix.setYetiData(wpsAnswer());
+    await flushPromises();
+    expect(map.style.sources['yeti-risk']).not.toHaveProperty('url');
+    expect(map.imageUpdates).toHaveLength(1);
+    expect(map.imageUpdates[0].url).toBeUndefined();
+  });
+  it('does not draw an image decoded after the next computation has started', async () => {
+    const Yetix = useYetixStore();
+    const map = newMap();
+    let decode!: (image: HTMLImageElement) => void;
+    vi.mocked(loadImage).mockReturnValueOnce(new Promise((resolve) => (decode = resolve)));
+    riskOverlay((text) => text).add(map as never, anchors, fakeHost());
+    Yetix.setYetiData(wpsAnswer());
+    await nextTick();
+    Yetix.setYetiData(null);
+    await nextTick();
+    decode(decoded);
+    await flushPromises();
+    expect(map.imageUpdates.map(({ image }) => image)).not.toContain(decoded);
+  });
+  it('shows no risk, not an empty frame, when the image cannot be decoded', async () => {
+    const Yetix = useYetixStore();
+    const map = newMap();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.mocked(loadImage).mockRejectedValueOnce(new Error('not an image'));
+    riskOverlay((text) => text).add(map as never, anchors, fakeHost());
+    Yetix.setYetiData(wpsAnswer());
+    await flushPromises();
+    expect(warn).toHaveBeenCalled();
+    expect(Yetix.yetiOk).toBe(false);
+    expect(map.layout['yeti-extent'].visibility).toBe('none');
+    warn.mockRestore();
   });
   it('hides the risk while the next one is computed', async () => {
     const Yetix = useYetixStore();
