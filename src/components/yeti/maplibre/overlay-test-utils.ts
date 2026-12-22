@@ -27,7 +27,13 @@ export function fakeHost() {
     isOpen: vi.fn<OverlayPopup['isOpen']>((by) => shown && (by === undefined || by === owner)),
   };
   // what a spec may change
-  const state = { snowOverlays: ref(true), skiRoutesSelectable: true, clicks: 0, resets: 0 };
+  const state = {
+    snowOverlays: ref(true),
+    airspacesOverlay: ref(true),
+    skiRoutesSelectable: true,
+    clicks: 0,
+    resets: 0,
+  };
   const host = {
     handlers,
     popup,
@@ -35,6 +41,7 @@ export function fakeHost() {
     setAttributions: vi.fn<OverlayHost['setAttributions']>(),
     openBulletin: vi.fn<OverlayHost['openBulletin']>(),
     snowOverlays: () => state.snowOverlays.value,
+    airspacesOverlay: () => state.airspacesOverlay.value,
     skiRoutesSelectable: () => state.skiRoutesSelectable,
     clickCount: () => state.clicks,
     resetCount: () => state.resets,

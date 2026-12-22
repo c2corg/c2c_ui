@@ -1,14 +1,16 @@
-// The overlays of the layer panel that are not tracks, waypoints nor areas: the avalanche bulletins, Data-Avalanche, the
-// ski routes, the Nivose beacons, the ROMMA stations, the FlowCapt sensors and the FF Vol Libre beacons. ROMMA, FlowCapt
-// and FF Vol Libre are offered by every map; the others by the maps of winter (the `snow-overlays` of C2cMap). The icons
-// are drawn by icon overlays, which ask for their data when first shown; the bulletins and the ski routes by overlays of
-// their own, loaded when first offered. What is shown is kept by the Yetix store (its overlays of the map are stored with
-// it), so a layer is shown when it is switched on and offered
+// The overlays of the layer panel that are not tracks, waypoints nor sensitive areas: the avalanche bulletins,
+// Data-Avalanche, the ski routes, the Nivose beacons, the ROMMA stations, the FlowCapt sensors, the FF Vol Libre beacons
+// and the airspaces. ROMMA, FlowCapt and FF Vol Libre are offered by every map; the airspaces by the maps of paragliding,
+// the outings and /map (the `airspaces-overlay` of C2cMap, airspaces-overlay.ts); the others by the maps of winter (the
+// `snow-overlays` of C2cMap). The icons are drawn by icon overlays, which ask for their data when first shown; the
+// bulletins and the ski routes by overlays of their own, loaded when first offered. What is shown is kept by the Yetix
+// store (its overlays of the map are stored with it), so a layer is shown when it is switched on and offered
 import { computed, type Component } from 'vue';
 
 import type { OverlayChipLayer } from './OverlayChip.vue';
+import { AIRSPACE_COLORS } from './airspaces';
 import type { PointOverlayId } from './map-url-state';
-import { dataAvalancheGlyph, ffvlGlyph, letterGlyph, lineGlyph } from './overlay-glyphs';
+import { airspaceGlyph, dataAvalancheGlyph, ffvlGlyph, letterGlyph, lineGlyph } from './overlay-glyphs';
 
 import DataAvalancheLayerContent from '@/components/yeti/layers/DataAvalancheLayerContent.vue';
 import WinterRouteLayerLegend from '@/components/yeti/layers/WinterRouteLayerLegend.vue';
@@ -26,12 +28,14 @@ import { useYetixStore } from '@/components/yeti/yetix';
 
 export interface DefaultOverlay {
   // in the store: show<Name> and setShow<Name>
-  name: IconOverlayName | 'avalancheBulletins' | 'winterRoute';
+  name: IconOverlayName | 'avalancheBulletins' | 'winterRoute' | 'airspaces';
   // in the URL (map-url-state.ts)
   id: PointOverlayId;
   layer: () => OverlayChipLayer;
   // only on the maps of winter
   snow?: boolean;
+  // only on the maps that offer the airspaces
+  airspaces?: boolean;
   // what the user can set or read once it is shown, behind its gear (`onYeti`: the legend of Yeti is elsewhere)
   settings?: (onYeti: boolean) => Component | undefined;
 }
@@ -70,20 +74,34 @@ export const DEFAULT_OVERLAYS: DefaultOverlay[] = [
     layer: () => ({ title: 'FlowCapt sensors', glyph: letterGlyph('F', FLOWCAPT_COLOR) }),
   },
   { name: 'ffvl', id: 'ffvl', layer: () => ({ title: 'FF Vol Libre', glyph: ffvlGlyph() }) },
+  {
+    name: 'airspaces',
+    id: 'airspaces',
+    layer: () => ({ title: 'Airspaces', glyph: airspaceGlyph(AIRSPACE_COLORS.controlled, AIRSPACE_COLORS.restricted) }),
+    airspaces: true,
+  },
 ];
 
 // the coverage of Yeti: on its map only, with its button in the section of Yeti. In the URL as the others
 const COVERAGE = { name: 'areas', id: 'coverage' } as const;
 
 // the chips of the overlays the map offers, whether each is shown, and the way to toggle it; and which are shown, as the
-// ids of the URL. `snow`: the map is one of winter; `onYeti`: it is the one of Yeti
-export function useDefaultOverlayButtons({ snow, onYeti }: { snow: () => boolean; onYeti: () => boolean }) {
+// ids of the URL. `snow`: the map is one of winter; `airspaces`: it offers the airspaces; `onYeti`: it is the one of Yeti
+export function useDefaultOverlayButtons({
+  snow,
+  airspaces = () => false,
+  onYeti,
+}: {
+  snow: () => boolean;
+  airspaces?: () => boolean;
+  onYeti: () => boolean;
+}) {
   const store = useYetixStore() as unknown as Record<string, unknown>;
   const capitalized = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
   const enabled = (name: string) => store['show' + capitalized(name)] as boolean;
   const setEnabled = (name: string, show: boolean, persist: boolean) =>
     (store['setShow' + capitalized(name)] as (show: boolean, persist: boolean) => void)(show, persist);
-  const offered = (overlay: DefaultOverlay) => !overlay.snow || snow();
+  const offered = (overlay: DefaultOverlay) => (!overlay.snow || snow()) && (!overlay.airspaces || airspaces());
   // those of the URL of the map
   const linked = () => [...(onYeti() ? [COVERAGE] : []), ...DEFAULT_OVERLAYS.filter(offered)];
   const chips = DEFAULT_OVERLAYS.map((overlay) => ({ overlay, layer: overlay.layer() }));

@@ -31,6 +31,7 @@ export const POINT_OVERLAY_IDS = [
   'romma',
   'flowcapt',
   'ffvl',
+  'airspaces',
 ] as const;
 export type PointOverlayId = (typeof POINT_OVERLAY_IDS)[number];
 // the tracks of the partner outings in the "Tracks" (outings) overlay: a token of the same key (?overlays=outing,partners),

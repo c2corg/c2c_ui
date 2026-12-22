@@ -332,7 +332,7 @@
                   v-model:opacity="protectionAreasOpacity"
                   @click="protectionAreasVisible = !protectionAreasVisible"
                 />
-                <!-- $gettext('Avalanche bulletins') $gettext('Data-Avalanche') $gettext('Winter hiking routes') $gettext('Nivose beacons') $gettext('ROMMA stations') $gettext('FlowCapt sensors') $gettext('FF Vol Libre') -->
+                <!-- $gettext('Avalanche bulletins') $gettext('Data-Avalanche') $gettext('Winter hiking routes') $gettext('Nivose beacons') $gettext('ROMMA stations') $gettext('FlowCapt sensors') $gettext('FF Vol Libre') $gettext('Airspaces') -->
                 <overlay-chip
                   v-for="overlay of overlayButtons"
                   :key="overlay.name"
@@ -674,6 +674,7 @@ import MapEditToolbar, { type MapEditAction } from './MapEditToolbar.vue';
 import OverlayChip from './OverlayChip.vue';
 import SwissProtectionAreaInformation from './SwissProtectionAreaInformation.vue';
 import WinterRouteSheet from './WinterRouteSheet.vue';
+import { airspacesOverlay } from './airspaces-overlay';
 import { BIODIV_KINDS, biodivKind, isAerialArea, OTHER_KIND, type BiodivRule } from './biodiv-areas';
 import { useDefaultOverlayButtons, defaultOverlays } from './default-overlays';
 import {
@@ -924,6 +925,12 @@ const props = defineProps({
   // on: a map of winter, which offers Data-Avalanche, the Nivose beacons, the avalanche bulletins and the ski routes. A
   // layer switched on but not offered is neither drawn, fetched, clickable nor written in the URL; the choice is kept
   snowOverlays: {
+    type: Boolean,
+    default: false,
+  },
+  // on: a map of paragliding, of the outings or /map, which offers the airspaces of openAIP (airspaces-overlay.ts), off
+  // until the user shows them. Not offered, they are neither drawn, fetched, clickable nor written in the URL
+  airspacesOverlay: {
     type: Boolean,
     default: false,
   },
@@ -1398,6 +1405,7 @@ const baseLayers3d = [...orthoLayers, ...vectorLayers, worldLayer];
 // the biodiv-sports areas (species and regulatory: nature reserves, biotope orders...) and the Swiss ones
 const pointOverlays = useDefaultOverlayButtons({
   snow: () => props.snowOverlays,
+  airspaces: () => props.airspacesOverlay,
   onYeti: () => props.ownerDrawsBulletinsAndRoutes,
 });
 const overlayButtons = pointOverlays.buttons;
@@ -2780,7 +2788,7 @@ function anchors(): MapAnchors {
 // --- the overlays of the map (default-overlays.ts), removed with it ---
 
 const appContext = getCurrentInstance()!.appContext;
-const mapOverlays: YetiOverlay[] = defaultOverlays($gettext);
+const mapOverlays: YetiOverlay[] = [...defaultOverlays($gettext), airspacesOverlay()];
 onBeforeUnmount(() => mapOverlays.forEach((overlay) => overlay.remove()));
 
 // the clicks of the map, counted for the answers that come after them (MapContext)
@@ -2788,6 +2796,7 @@ let clickCount = 0;
 let resetCount = 0;
 const mapContext: MapContext = {
   snowOverlays: () => props.snowOverlays,
+  airspacesOverlay: () => props.airspacesOverlay,
   skiRoutesSelectable: () => props.skiRoutesSelectable,
   clickCount: () => clickCount,
   resetCount: () => resetCount,

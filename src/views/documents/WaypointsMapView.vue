@@ -17,6 +17,7 @@
         :density-filter-count="overlayActivityList.length"
         overlay-scope="map"
         snow-overlays
+        airspaces-overlay
         ski-routes-selectable
         sync-url
         force-filter

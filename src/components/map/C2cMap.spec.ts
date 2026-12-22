@@ -2500,6 +2500,30 @@ describe('C2cMap', () => {
       );
       wrapper.unmount();
     });
+
+    it('offers the airspaces only where the page says so, off, then drawn, credited and in the URL', async () => {
+      const elsewhere = await mountMap({ documents: [] });
+      expect(chips(elsewhere.wrapper)).not.toContain('Airspaces');
+      elsewhere.wrapper.unmount();
+
+      const { wrapper, map, router } = await mountMap({ documents: [], airspacesOverlay: true, syncUrl: true }, '/map');
+      const titles = chips(wrapper);
+      expect(titles.indexOf('Airspaces')).toBe(titles.indexOf('FF Vol Libre') + 1);
+      expect(map.layout['airspaces-fill'].visibility).toBe('none');
+      expect(wrapper.find('.ol-attribution').text()).not.toContain('openAIP');
+
+      await wrapper
+        .findAll('.overlay-chip')
+        .find((chip) => chip.find('.overlay-chip-title').text() === 'Airspaces')!
+        .trigger('click');
+      await flushPromises();
+      expect(useYetixStore().showAirspaces).toBe(true);
+      expect(map.layout['airspaces-fill'].visibility).toBe('visible');
+      expect(wrapper.find('.ol-attribution').text()).toContain('openAIP');
+      expect(router.currentRoute.value.query.overlays).toBe('airspaces');
+      useYetixStore().setShowAirspaces(false);
+      wrapper.unmount();
+    });
   });
 
   describe('the "Waypoints" button of /map', () => {

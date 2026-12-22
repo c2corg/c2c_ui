@@ -15,6 +15,8 @@ export type MapAnchors = Record<MapAnchor, string | undefined>;
 export interface MapContext {
   // whether the map offers Data-Avalanche, the Nivose beacons, the avalanche bulletins and the ski routes (reactive)
   snowOverlays(): boolean;
+  // whether the map offers the airspaces of openAIP: paragliding, the outings, /map (reactive)
+  airspacesOverlay(): boolean;
   // whether ski routes can be selected on it (reactive)
   skiRoutesSelectable(): boolean;
   // the clicks of the map, counted, whichever handler has them
