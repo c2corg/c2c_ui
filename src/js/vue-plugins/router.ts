@@ -165,7 +165,13 @@ const routes: RouteRecordRaw[] = [
   { path: '/yeti/:document_id(\\d+)?/:page?', name: 'yeti', component: YetiView },
   { path: '/metaskirando', name: 'metaskirando', component: MetaskirandoView },
   // the danger and the snow of all the regions with an avalanche bulletin, in a table
-  { path: '/conditions', name: 'conditions', component: ConditionsView },
+  {
+    path: '/conditions',
+    name: 'conditions',
+    component: ConditionsView,
+    // its filters and sort (conditions-query.ts): a click on the header, which stays in view, does not scroll up
+    meta: { displayQueryKeys: ['q', 'c', 'danger', 'snow', 'km', 'days', 'alt', 'sort', 'group'] },
+  },
   // the charts of the automatic snow stations of Météo-France (the Nivo page of metaskirando)
   {
     path: '/snow-stations',
