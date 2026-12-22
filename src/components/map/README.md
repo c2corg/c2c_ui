@@ -46,4 +46,6 @@ anchors.lines)`) and the popup of the map (`overlay-popup.ts`: one card at a tim
   kept per `overlayScope`
   (`waypoints-overlay.ts`): the type of document on a document page, `map`, `list-<type>`, and one scope for each other
   map (`yeti`, `editor`, `partner-outings`, `itinevert`, `trip-planner`, `nearby-stops`, `outing-statistics`).
+- Shift+click: MapLibre's box zoom takes Shift+press and suppresses the click after it, so the map makes the click itself
+  when the pointer did not move (`onShiftClick`); a drag zooms to the box as before.
 - Specs: `maplibre-mock.ts` stands for MapLibre (no WebGL in jsdom), `test-utils.ts` mounts the map.

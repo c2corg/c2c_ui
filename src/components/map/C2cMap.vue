@@ -639,8 +639,9 @@ import {
   type GeoJSONSource,
   type LayerSpecification,
   Map as MapLibreMap,
-  type MapMouseEvent,
+  MapMouseEvent,
   Marker,
+  type Point as Point2D,
   type RasterTileSource,
   ScaleControl,
   setWorkerUrl,
@@ -851,6 +852,8 @@ const PITCH_3D = 60;
 // how far from a line or an icon a pointer still hits it, in pixels: the tracks are thin, a finger is not
 const HIT_TOLERANCE = 6;
 const TOUCH_HIT_TOLERANCE = 14;
+// how far the pointer of a click may move, in pixels (that of MapLibre by default)
+const CLICK_TOLERANCE = 3;
 
 // a track of a GPS file dropped on the map, in degrees
 export type UserTrack = { id: string; color: string; geometry: Geometry };
@@ -2930,6 +2933,22 @@ function onMapClick(event: MapMouseEvent) {
   }
 }
 
+// Shift+press is a box zoom for MapLibre, which suppresses the click that follows it even when the pointer did not move: a
+// press without a drag is a click of the map (and of a 3D marker), a drag the usual zoom to the box
+function onShiftClick(originalEvent: MouseEvent) {
+  if (!map) return;
+  showLayerSwitcher.value = false;
+  const marker = originalEvent.target instanceof Element && originalEvent.target.closest('.map-3d-marker-link');
+  const clicked = marker && markerClicks.get(marker);
+  if (clicked) clicked(originalEvent);
+  onMapClick(new MapMouseEvent('click', map, originalEvent));
+}
+
+function onBoxZoomEnd(zoomed: MapLibreMap, start: Point2D, end: Point2D, originalEvent: MouseEvent) {
+  if (Math.hypot(end.x - start.x, end.y - start.y) < CLICK_TOLERANCE) onShiftClick(originalEvent);
+  else zoomed.fitScreenCoordinates(start, end, zoomed.getBearing(), { linear: true }, { originalEvent });
+}
+
 // --- the "Waypoints" overlay (waypoints-overlay.ts) ---
 
 // green, as the summits
@@ -4099,6 +4118,9 @@ function documents3d() {
   return { lines, markers };
 }
 
+// what a click on a 3D marker does, for the Shift+click that MapLibre keeps from it (onShiftClick)
+const markerClicks = new WeakMap<Element, (event: MouseEvent) => void>();
+
 function addMarkers(created: MapLibreMap, markers: Marker3d[]) {
   shownMarkers.push(
     ...markers.map((marker) => {
@@ -4109,6 +4131,7 @@ function addMarkers(created: MapLibreMap, markers: Marker3d[]) {
         let touch = false;
         element.addEventListener('pointerdown', (event) => (touch = event.pointerType === 'touch'));
         element.addEventListener('click', (event) => onMarker3dClick(document, marker.key, event, touch));
+        markerClicks.set(element, (event) => onMarker3dClick(document, marker.key, event, false));
         // the middle button: a new tab, not the scrolling cursor
         element.addEventListener('mousedown', (event) => {
           if (event.button === 1) event.preventDefault();
@@ -4993,6 +5016,8 @@ onMounted(() => {
       // before it moved into this map
       dragRotate: false,
       touchPitch: false,
+      clickTolerance: CLICK_TOLERANCE,
+      boxZoom: { boxZoomEnd: onBoxZoomEnd },
     });
   } catch {
     // no WebGL 2: no map
@@ -5062,6 +5087,10 @@ onMounted(() => {
   created.on('zoom', sizePositionAccuracy);
   created.on('move', () => followingPosition.value === 'moved' && drawPositionLine());
   created.on('click', onMapClick);
+  // the pointer did not move at all (also fired by Escape during a drag, which cancels it)
+  created.on('boxzoomcancel', ({ originalEvent }) => {
+    if (originalEvent instanceof MouseEvent) onShiftClick(originalEvent);
+  });
   created.on('dblclick', () => clearTimeout(tapTimeout));
 
   drawDocumentMarkers();

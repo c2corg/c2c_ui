@@ -443,4 +443,59 @@ describe('C2cMap, the layers of winter', () => {
       wrapper.unmount();
     });
   });
+
+  describe('a Shift+click', () => {
+    type BoxZoom = {
+      boxZoomEnd: (map: FakeMap, from: { x: number; y: number }, to: { x: number; y: number }, e: MouseEvent) => void;
+    };
+    const boxZoomEnd = (map: FakeMap, to: number) =>
+      (map.options.boxZoom as BoxZoom).boxZoomEnd(
+        map,
+        { x: 10, y: 10 },
+        { x: 10 + to, y: 10 },
+        new MouseEvent('mouseup', { shiftKey: true, clientX: 10 + to, clientY: 10 })
+      );
+
+    it('adds a ski route when the pointer did not move, or barely: a drag zooms to the box', async () => {
+      const { wrapper, map } = await mountWinter();
+      await showRoutes();
+      answers = [[route(1)], [route(2)], [route(3)]];
+      await click(map);
+      // not at all: MapLibre cancels its box zoom
+      map.fire('boxzoomcancel', { originalEvent: new MouseEvent('mouseup', { shiftKey: true }) });
+      await flushPromises();
+      expect(useYetixStore().winterRoutes).toHaveLength(2);
+      boxZoomEnd(map, 2);
+      await flushPromises();
+      expect(useYetixStore().winterRoutes).toHaveLength(3);
+      expect(map.boxFits).toEqual([]);
+
+      map.bearing = 30;
+      boxZoomEnd(map, 40);
+      await flushPromises();
+      expect(routeRequests()).toHaveLength(3);
+      expect(map.boxFits).toEqual([{ from: { x: 10, y: 10 }, to: { x: 50, y: 10 }, bearing: 30 }]);
+      wrapper.unmount();
+    });
+    it('does nothing when Escape cancels the box', async () => {
+      const { wrapper, map } = await mountWinter();
+      await showRoutes();
+      map.fire('boxzoomcancel', { originalEvent: new KeyboardEvent('keydown', { key: 'Escape' }) });
+      await flushPromises();
+      expect(routeRequests()).toHaveLength(0);
+      wrapper.unmount();
+    });
+    it('opens a document clicked in another tab', async () => {
+      const open = vi.spyOn(window, 'open').mockReturnValue(null);
+      const { wrapper, map } = await mount({ documents: [outing(1), outing(2)] }, C2cMap).then(async (mounted) => {
+        await flushPromises();
+        return { ...mounted, map: state.maps.at(-1)! };
+      });
+      map.rendered = [documentHit];
+      map.fire('boxzoomcancel', { originalEvent: new MouseEvent('mouseup', { shiftKey: true }) });
+      await flushPromises();
+      expect(open).toHaveBeenCalledWith(expect.stringMatching(/\/routes\/2$/), '_blank');
+      wrapper.unmount();
+    });
+  });
 });
