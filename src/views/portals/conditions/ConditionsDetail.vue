@@ -130,10 +130,6 @@ const props = defineProps({
     type: Object as PropType<ReadonlySet<string>>,
     required: true,
   },
-  altitude: {
-    type: Number,
-    required: true,
-  },
 });
 
 const emit = defineEmits<{ star: [id: string] }>();
@@ -148,7 +144,7 @@ const selected = computed<SelectedBulletin | null>(() =>
 
 const meters = (value: number | null) => (value === null ? $gettext('Not provided') : `${value} m`);
 
-// each side of the depth, with its altitude when it is not the one chosen
+// each side of the depth, with the altitude it is for
 const depthSides = computed(() =>
   (['north', 'south'] as const).map((side) => {
     const level = row.value?.depth?.[side];
@@ -185,7 +181,8 @@ async function fetchBulletins() {
   }
 }
 
-watch(() => [row.value?.id, row.value?.day?.date, $language.current], fetchBulletins, { immediate: true });
+// one source each: the row is another object each time the figures or the time change, with the same bulletin
+watch([() => row.value?.id, () => row.value?.day?.date, () => $language.current], fetchBulletins, { immediate: true });
 </script>
 
 <style scoped>

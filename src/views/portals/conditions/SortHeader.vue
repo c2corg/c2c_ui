@@ -4,9 +4,8 @@
     class="sort-header"
     :class="{ 'is-sorted': active }"
     :aria-sort="active ? (direction === 'asc' ? 'ascending' : 'descending') : undefined"
-    :title="title"
   >
-    <button type="button" :data-sort="column" @click="$emit('sort', column)">
+    <button type="button" :data-sort="column" :title="title" @click="$emit('sort', column)">
       <slot />
       <fa-icon v-if="active" :icon="direction === 'asc' ? 'angle-up' : 'angle-down'" class="sort-icon" />
     </button>

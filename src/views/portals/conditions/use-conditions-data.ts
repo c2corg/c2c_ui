@@ -57,12 +57,12 @@ export function useConditionsData(language: () => string) {
     }
   }
 
-  /** Loads what is not there: all at first, what failed on a retry */
+  /** Loads what is not there: all at first, what failed on a retry (the names in another language too) */
   async function load() {
     loading.value = true;
     await Promise.all([
       latest.value ? undefined : loadLatest(),
-      regions.value ? undefined : loadRegions(),
+      regions.value && !failed.value.regions ? undefined : loadRegions(),
       snow.value ? undefined : loadSnow(),
     ]);
     loading.value = false;

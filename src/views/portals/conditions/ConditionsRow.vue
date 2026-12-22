@@ -24,7 +24,7 @@
         :aria-controls="open ? panelId : undefined"
         @click="emit('toggle')"
       >
-        <fa-icon icon="angle-down" fixed-width class="chevron" :rotation="open ? undefined : 270" />
+        <fa-icon :icon="open ? 'chevron-down' : 'chevron-right'" fixed-width class="chevron" />
         <!-- the country follows the name, on the same lines -->
         <span>
           <span class="region-name">{{ lead.name }}</span>
@@ -112,7 +112,7 @@
     <td :colspan="columns.count">
       <!-- its content does not widen the table -->
       <div :id="panelId" class="detail-panel">
-        <conditions-detail :group="group" :starred="starred" :altitude="altitude" @star="emit('star', $event)" />
+        <conditions-detail :group="group" :starred="starred" @star="emit('star', $event)" />
       </div>
     </td>
   </tr>
@@ -229,7 +229,7 @@ const snowElevation = computed(() => {
 <style scoped>
 .row-toggle {
   display: inline-flex;
-  align-items: baseline;
+  align-items: flex-start;
   padding: 0;
   border: 0;
   background: none;
@@ -244,8 +244,11 @@ const snowElevation = computed(() => {
   text-decoration: underline;
 }
 
+/* in the middle of the first line of the name (line height: 1.4) */
 .chevron {
   flex: none;
+  height: 1em;
+  margin-top: 0.2em;
   color: var(--app-text-muted);
 }
 

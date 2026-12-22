@@ -60,7 +60,8 @@ export type Level = { value: number; elevation: number };
 
 /**
  * The value at an altitude from values at some elevations: the one of that level, else interpolated between the two
- * around it, else the nearest one (never extrapolated). `elevation` is the altitude the value is for.
+ * around it, else the nearest one (never extrapolated). `elevation` is the altitude the value is for. Not rounded: the
+ * values may be summed.
  */
 export function atAltitude(levels: Level[], altitude: number): Level | null {
   if (!levels.length) return null;
@@ -70,7 +71,7 @@ export function atAltitude(levels: Level[], altitude: number): Level | null {
   if (above === 0 || sorted[above].elevation === altitude) return sorted[above];
   const [low, high] = [sorted[above - 1], sorted[above]];
   const ratio = (altitude - low.elevation) / (high.elevation - low.elevation);
-  return { value: Math.round(low.value + (high.value - low.value) * ratio), elevation: altitude };
+  return { value: low.value + (high.value - low.value) * ratio, elevation: altitude };
 }
 
 export type NewSnow = {
@@ -115,8 +116,8 @@ export function newSnow(days: SnowDays | undefined, today: string, window: numbe
     elevations.add(low.elevation);
   }
   return {
-    min,
-    max,
+    min: Math.round(min),
+    max: Math.round(max),
     from: addDays(last, 1 - window),
     to: last,
     covered,
@@ -127,14 +128,14 @@ export function newSnow(days: SnowDays | undefined, today: string, window: numbe
 
 export type Depth = { date: string; north: Level | null; south: Level | null };
 
-const depthSide = (snow: AvalancheSnow, side: 'north' | 'south', altitude: number) =>
-  atAltitude(
-    snow.depth.flatMap((level) => {
-      const value = level[side];
-      return value === null ? [] : [{ elevation: level.elevation, value }];
-    }),
-    altitude
-  );
+function depthSide(snow: AvalancheSnow, side: 'north' | 'south', altitude: number): Level | null {
+  const levels = snow.depth.flatMap((level) => {
+    const value = level[side];
+    return value === null ? [] : [{ elevation: level.elevation, value }];
+  });
+  const at = atAltitude(levels, altitude);
+  return at && { ...at, value: Math.round(at.value) };
+}
 
 /** The depth of the last day that has one, today or yesterday */
 export function snowDepth(days: SnowDays | undefined, today: string, altitude: number): Depth | null {
@@ -350,10 +351,13 @@ function matchesRegion(row: RegionRow, { country, maxDanger, minSnow, maxKm }: F
   );
 }
 
-/** The groups with a region that passes all the filters, whole */
+/** The groups with a region that passes all the filters, whole, those that pass first: the first one names the group */
 export function filterGroups(groups: Group[], filters: Filters): Group[] {
   const words = normalize(filters.text).split(/\s+/).filter(Boolean);
-  return groups.filter((group) => group.regions.some((row) => matchesRegion(row, filters, words)));
+  return groups.flatMap(({ key, regions }) => {
+    const passes = new Set(regions.filter((row) => matchesRegion(row, filters, words)));
+    return passes.size ? [{ key, regions: [...passes, ...regions.filter((row) => !passes.has(row))] }] : [];
+  });
 }
 
 // --- sort

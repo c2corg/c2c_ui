@@ -4,8 +4,6 @@ import type { SortKey } from './conditions';
 type Gettext = (text: string) => string;
 
 export function sortLabels($gettext: Gettext): Record<SortKey, string> {
-  const north = $gettext('north side');
-  const south = $gettext('south side');
   return {
     name: $gettext('Region'),
     danger: $gettext('Danger'),
@@ -13,10 +11,10 @@ export function sortLabels($gettext: Gettext): Record<SortKey, string> {
     problems: $gettext('Problems'),
     aspects: $gettext('Aspects'),
     snow: $gettext('New snow'),
-    depthN: `${$gettext('Snow depth')}, ${north}`,
-    depthS: `${$gettext('Snow depth')}, ${south}`,
-    lineN: `${$gettext('Snow line')}, ${north}`,
-    lineS: `${$gettext('Snow line')}, ${south}`,
+    depthN: $gettext('Snow depth, north side'),
+    depthS: $gettext('Snow depth, south side'),
+    lineN: $gettext('Snow line, north side'),
+    lineS: $gettext('Snow line, south side'),
     distance: $gettext('Distance'),
   };
 }

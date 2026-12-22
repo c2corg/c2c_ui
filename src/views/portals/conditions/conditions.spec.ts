@@ -134,6 +134,9 @@ describe('newSnow', () => {
     const snow = days({ '2026-12-22': slf(10, 30), '2026-12-21': slf(0, 10) });
     expect(newSnow(snow, TODAY, 2, 2000)).toMatchObject({ min: 25, max: 25, elevations: [2000] });
     expect(newSnow(snow, TODAY, 2, 3000)).toMatchObject({ min: 40, elevations: [2500] });
+    // rounded once summed: 0.5 cm a day is not 1 cm a day
+    const thin = days({ '2026-12-22': slf(0, 1), '2026-12-21': slf(0, 1), '2026-12-20': slf(0, 1) });
+    expect(newSnow(thin, TODAY, 3, 2000)).toMatchObject({ min: 2, max: 2, covered: 3 });
   });
 });
 
@@ -303,7 +306,8 @@ describe('groups, filters and sort', () => {
   });
   it('filters by text, without accents or case, on every name of a group, which stays whole', () => {
     const groups = groupRows(list(), true);
-    expect(ids(filterGroups(groups, { ...NO_FILTER, text: 'ZILLER' }))).toEqual([['AT-01', 'AT-02']]);
+    // the one found names the group
+    expect(ids(filterGroups(groups, { ...NO_FILTER, text: 'ZILLER' }))).toEqual([['AT-02', 'AT-01']]);
     expect(ids(filterGroups(groups, { ...NO_FILTER, text: 'otz' }))).toEqual([['AT-01', 'AT-02']]);
     expect(ids(filterGroups(groups, { ...NO_FILTER, text: 'ver ors' }))).toEqual([['FR-01']]);
     expect(filterGroups(groups, { ...NO_FILTER, text: 'otz ziller' })).toEqual([]);

@@ -23,7 +23,10 @@
       </p>
       <p v-else-if="!outings.length" class="py-2 is-italic">{{ $gettext('No outing in the last 14 days') }}</p>
       <template v-else>
-        <partner-outing-row v-for="outing of outings" :key="outing.id" :outing="outing" />
+        <template v-for="[day, ofDay] of outingsByDay" :key="day">
+          <p class="outings-day" data-test="outings-day">{{ longDay(day, $language.current) }}</p>
+          <partner-outing-row v-for="outing of ofDay" :key="outing.id" :outing="outing" />
+        </template>
         <p v-if="total > outings.length" class="is-size-7 is-italic">
           {{ $gettext('The %{n} latest of %{total} outings', { n: outings.length, total }) }}
         </p>
@@ -33,7 +36,9 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, ref, shallowRef, useId } from 'vue';
+import { computed, onBeforeUnmount, ref, shallowRef, useId } from 'vue';
+
+import { longDay } from './conditions-format';
 
 import partnerOutings, { type PartnerOuting } from '@/js/apis/partner-outings-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
@@ -56,6 +61,12 @@ const failed = ref(false);
 const loaded = ref(false);
 const outings = shallowRef<PartnerOuting[]>([]);
 const total = ref(0);
+// the rows do not say their day: the latest first, as answered
+const outingsByDay = computed(() => {
+  const days = new Map<string, PartnerOuting[]>();
+  for (const outing of outings.value) days.set(outing.date, [...(days.get(outing.date) ?? []), outing]);
+  return days;
+});
 const aborter = new AbortController();
 onBeforeUnmount(() => aborter.abort());
 
@@ -87,5 +98,11 @@ function toggle() {
 <style scoped>
 .outings-panel {
   margin-top: 0.5rem;
+}
+
+.outings-day {
+  margin-top: 0.5rem;
+  font-size: var(--c2c-size-7);
+  font-weight: bold;
 }
 </style>

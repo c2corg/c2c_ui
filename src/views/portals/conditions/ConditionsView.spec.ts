@@ -1,5 +1,6 @@
-import { flushPromises, mount } from '@vue/test-utils';
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { reactive } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
 import ConditionsView from './ConditionsView.vue';
@@ -19,7 +20,6 @@ const globalProperties = {
     typeof params === 'object' ? interpolate(text, params as Record<string, unknown>) : text,
   $ngettext: (one: string, many: string, n: number, params?: Record<string, unknown>) =>
     interpolate(n === 1 ? one : many, { n, ...params }),
-  $language: { current: 'fr' },
 };
 
 const latest = [
@@ -40,6 +40,9 @@ const regions = [
 let outings: ReturnType<typeof vi.spyOn>;
 let bulletins: ReturnType<typeof vi.spyOn>;
 let snow: ReturnType<typeof vi.spyOn>;
+
+// the pages left would still listen to the document
+enableAutoUnmount(afterEach);
 
 beforeEach(() => {
   // cached in memory: cleared through the preferences, not the storage
@@ -73,8 +76,8 @@ async function mountView(url = '/conditions') {
   const wrapper = mount(ConditionsView, {
     global: {
       plugins: [router],
-      config: { globalProperties: globalProperties as never },
-      stubs: { FaIcon: true, BulletinDetail: true, ProblemIcon: true },
+      config: { globalProperties: { ...globalProperties, $language: reactive({ current: 'fr' }) } as never },
+      stubs: { FaIcon: true, BulletinDetail: true, ProblemIcon: true, PartnerOutingRow: true },
     },
   });
   await flushPromises();
@@ -160,6 +163,60 @@ describe('ConditionsView', () => {
       expect.anything()
     );
     expect(wrapper.text()).toContain('No outing in the last 14 days');
+  });
+
+  it('says the day of the recent outings', async () => {
+    const outing = (id: string, date: string) => ({ id, date, title: `Outing ${id}` });
+    outings.mockResolvedValue({
+      items: [outing('1', '2026-12-21'), outing('2', '2026-12-21'), outing('3', '2026-12-19')],
+      total: 30,
+    } as never);
+    const { wrapper } = await mountView();
+    await wrapper.find('[data-row="FR-14"] .row-toggle').trigger('click');
+    await wrapper.find('[data-test="outings-toggle"]').trigger('click');
+    await flushPromises();
+
+    const days = wrapper.findAll('[data-test="outings-day"]').map((day) => day.text());
+    expect(days).toEqual(['lundi 21 décembre', 'samedi 19 décembre']);
+    expect(wrapper.findAllComponents({ name: 'PartnerOutingRow' })).toHaveLength(3);
+    expect(wrapper.text()).toContain('The 3 latest of 30 outings');
+  });
+
+  it('does not ask for the bulletin again while the page stays open, nor when the figures change', async () => {
+    const { wrapper } = await mountView();
+    await wrapper.find('[data-row="FR-14"] .row-toggle').trigger('click');
+    await flushPromises();
+
+    // the time is read again: every row is computed again
+    vi.setSystemTime(new Date('2026-12-22T19:01:00+01:00'));
+    document.dispatchEvent(new Event('visibilitychange'));
+    await wrapper.find('[data-test="altitude"]').setValue('2500');
+    await flushPromises();
+    expect(bulletins).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks a bulletin that ends while the page stays open', async () => {
+    const { wrapper } = await mountView();
+    const row = () => wrapper.find('[data-section="all"] [data-row="FR-14"]').text();
+    expect(row()).not.toContain('expired');
+
+    vi.setSystemTime(new Date('2026-12-23T18:00:00+01:00'));
+    document.dispatchEvent(new Event('visibilitychange'));
+    await flushPromises();
+    expect(row()).toContain('expired');
+  });
+
+  it('loads the names again on a retry when those of another language failed', async () => {
+    const { wrapper } = await mountView();
+    const getRegions = vi.mocked(avalancheBulletins.getRegions).mockRejectedValueOnce(new Error('down'));
+    wrapper.vm.$.appContext.config.globalProperties.$language.current = 'de';
+    await flushPromises();
+    expect(wrapper.find('[data-test="partial"]').exists()).toBe(true);
+
+    await wrapper.find('[data-test="partial"] button').trigger('click');
+    await flushPromises();
+    expect(getRegions).toHaveBeenLastCalledWith('de', expect.anything());
+    expect(wrapper.find('[data-test="partial"]').exists()).toBe(false);
   });
 
   it('asks for the region of a group before fetching anything about it', async () => {
