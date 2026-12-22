@@ -141,7 +141,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, markRaw, onMounted, ref, useTemplateRef, watch, type PropType } from 'vue';
+import { computed, markRaw, nextTick, onMounted, ref, useTemplateRef, watch, type PropType } from 'vue';
 
 import EditorButton from './EditorButton.vue';
 import LinkHelper from './LinkHelper.vue';
@@ -230,16 +230,17 @@ watch(
 );
 
 // the browser moves the visible area to show the caret, and the editor follows it: its text scrolls by as much, to
-// stay where it is on the screen (the caret would go under the keyboard)
-watch(
-  visibleArea,
-  (area, previous) => {
-    if (area && previous && area.top !== previous.top) {
-      textarea.value!.scrollTop += area.top - previous.top;
+// stay where it is on the screen (the caret would go under the keyboard). From the scroll before the new height: at the
+// end of the text, the browser already reduces it when the textarea grows (keyboard closed)
+watch(visibleArea, async (area, previous) => {
+  if (area && previous && area.top !== previous.top) {
+    const scrollTop = textarea.value!.scrollTop + area.top - previous.top;
+    await nextTick();
+    if (textarea.value) {
+      textarea.value.scrollTop = scrollTop;
     }
-  },
-  { flush: 'post' }
-);
+  }
+});
 
 onMounted(() => {
   textarea.value!.value = props.modelValue;

@@ -263,6 +263,25 @@ describe('MarkdownEditor in full screen, with an on-screen keyboard', () => {
     wrapper.unmount();
   });
 
+  it('stays at the end of the text when the keyboard closes', async () => {
+    const wrapper = mountEditor('Text');
+    await wrapper.find('.expand').trigger('click');
+    await change({ offsetTop: 300, height: 400 });
+
+    // a text of 2000px: as a browser does, the scroll is kept within what the height of the editor leaves
+    const editor = wrapper.element as HTMLElement;
+    let scroll = 1600;
+    const clamp = (value: number) => Math.max(0, Math.min(value, 2000 - parseFloat(editor.style.height)));
+    Object.defineProperty(wrapper.find('textarea').element, 'scrollTop', {
+      get: () => (scroll = clamp(scroll)),
+      set: (value: number) => (scroll = clamp(value)),
+    });
+
+    await change({ offsetTop: 0, height: 800 });
+    expect(wrapper.find('textarea').element.scrollTop).toBe(1200);
+    wrapper.unmount();
+  });
+
   it('does not follow a zoom with the fingers', async () => {
     const wrapper = mountEditor('Text');
     await wrapper.find('.expand').trigger('click');
