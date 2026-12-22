@@ -513,6 +513,29 @@ describe('OutingEditionView', () => {
       expect([loaded.ski_rating, loaded.height_diff_up, loaded.locales![0].title]).toEqual(['3.2', 1000, '1']);
     });
 
+    it('fills from the routes the figures of the activities of the track, then of those the user chooses', async () => {
+      // a ski touring route, a tracker activity recorded as a hike
+      const doc = outing(null);
+      doc.associations!.routes!.push({ ...route(1), ski_rating: '3.2', labande_global_rating: 'AD' });
+      const edition = await open(doc);
+      const ratings = () => [edition.document().ski_rating, edition.document().labande_global_rating];
+      expect(edition.document().activities).toEqual(['skitouring']);
+      expect(ratings()).toEqual(['3.2', 'AD']);
+
+      await readTrack(edition, TRACK, { activity: { ...activity, c2cActivities: ['hiking'] } });
+      expect(edition.document().activities).toEqual(['hiking']);
+      // hidden for a hike, they would be stored and found by the searches
+      await vi.waitFor(() => expect(ratings()).toEqual([null, null]));
+
+      edition.document().activities = ['skitouring'];
+      await vi.waitFor(() => expect(ratings()).toEqual(['3.2', 'AD']));
+
+      // the last activity unchecked: the routes do not check it again, the user is choosing another
+      edition.document().activities = [];
+      await nextTick();
+      expect(edition.document().activities).toEqual([]);
+    });
+
     it('gives back what a track filled when another replaces it, but not what the user changed since', async () => {
       const edition = await open(outing(null));
       await readTrack(edition, TRACK, { activity });

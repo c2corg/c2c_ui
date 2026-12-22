@@ -568,17 +568,29 @@ function followElevation({ from, to }: { from: string; to: string }) {
   }
 }
 
+// the activities the routes last filled for: the figures of others are hidden, but would be stored and found by the
+// searches (a tracker activity recorded as a hike on a ski touring route, an activity changed by the user)
+let routesFilledFor: string | null = null;
+const activitiesKey = (doc: C2cDocument | undefined) => (doc?.activities ?? []).join(',');
+
 // the fields the linked routes fill, recomputed from all of them on each link or unlink: what they filled before goes
-// back first (see routeFacts())
-function fillFromRoutes() {
+// back first (see routeFacts()). On a change of the activities, the routes do not fill them again: the user who
+// unchecked the last one is choosing another
+function fillFromRoutes({ activities = true } = {}) {
   const doc = document.value!;
   fill ??= new OutingFill(doc);
   fill.giveBack('route');
   // the activities not filled by the routes (entered, given in the url, by the track) choose the figures they fill
-  fill.write(
-    'route',
-    routeFacts(routes(), (route) => $documentUtils.getDocumentTitle(route, doc.locales?.[0]?.lang), doc.activities)
+  const facts = routeFacts(
+    routes(),
+    (route) => $documentUtils.getDocumentTitle(route, doc.locales?.[0]?.lang),
+    doc.activities
   );
+  if (!activities) {
+    delete facts.activities;
+  }
+  fill.write('route', facts);
+  routesFilledFor = activitiesKey(doc);
 }
 
 const routes = () => document.value!.associations!.routes!;
@@ -798,6 +810,16 @@ function getCurrentDateString() {
 }
 
 watch(showBothDates, handleDates);
+
+// the activities of a new outing changed (by the user, a track): the routes fill the figures of the new ones
+watch(
+  () => activitiesKey(document.value),
+  (key) => {
+    if (mode.value === 'add' && fill && key !== routesFilledFor && document.value?.associations?.routes?.length) {
+      fillFromRoutes({ activities: false });
+    }
+  }
+);
 
 // the track removed: what it filled goes back where not edited since, and the linked routes fill what is empty again
 function giveBackTrack() {
