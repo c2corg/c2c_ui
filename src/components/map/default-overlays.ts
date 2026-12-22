@@ -32,8 +32,6 @@ export interface DefaultOverlay {
   layer: () => OverlayChipLayer;
   // only on the maps of winter
   snow?: boolean;
-  // Yeti draws it itself, and writes it in a key of its URL (yeti-url.ts)
-  byYeti?: boolean;
   // what the user can set or read once it is shown, behind its gear (`onYeti`: the legend of Yeti is elsewhere)
   settings?: (onYeti: boolean) => Component | undefined;
 }
@@ -44,7 +42,6 @@ export const DEFAULT_OVERLAYS: DefaultOverlay[] = [
     id: 'bulletins',
     layer: () => ({ title: 'Avalanche bulletins', glyph: diamondSvg(3) }),
     snow: true,
-    byYeti: true,
   },
   {
     name: 'dataAvalanche',
@@ -58,7 +55,6 @@ export const DEFAULT_OVERLAYS: DefaultOverlay[] = [
     id: 'winter-routes',
     layer: () => ({ title: 'Winter hiking routes', glyph: lineGlyph('#f5340a') }),
     snow: true,
-    byYeti: true,
     settings: (onYeti) => (onYeti ? undefined : WinterRouteLayerLegend),
   },
   {
@@ -76,6 +72,9 @@ export const DEFAULT_OVERLAYS: DefaultOverlay[] = [
   { name: 'ffvl', id: 'ffvl', layer: () => ({ title: 'FF Vol Libre', glyph: ffvlGlyph() }) },
 ];
 
+// the coverage of Yeti: on its map only, with its button in the section of Yeti. In the URL as the others
+const COVERAGE = { name: 'areas', id: 'coverage' } as const;
+
 // the chips of the overlays the map offers, whether each is shown, and the way to toggle it; and which are shown, as the
 // ids of the URL. `snow`: the map is one of winter; `onYeti`: it is the one of Yeti
 export function useDefaultOverlayButtons({ snow, onYeti }: { snow: () => boolean; onYeti: () => boolean }) {
@@ -85,8 +84,8 @@ export function useDefaultOverlayButtons({ snow, onYeti }: { snow: () => boolean
   const setEnabled = (name: string, show: boolean, persist: boolean) =>
     (store['setShow' + capitalized(name)] as (show: boolean, persist: boolean) => void)(show, persist);
   const offered = (overlay: DefaultOverlay) => !overlay.snow || snow();
-  // those of the URL of the map: Yeti writes its own ones in its own key
-  const linked = () => DEFAULT_OVERLAYS.filter((overlay) => offered(overlay) && !(onYeti() && overlay.byYeti));
+  // those of the URL of the map
+  const linked = () => [...(onYeti() ? [COVERAGE] : []), ...DEFAULT_OVERLAYS.filter(offered)];
   const chips = DEFAULT_OVERLAYS.map((overlay) => ({ overlay, layer: overlay.layer() }));
 
   return {

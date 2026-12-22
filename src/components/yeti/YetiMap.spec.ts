@@ -185,14 +185,19 @@ describe('YetiMap', () => {
       expect((message.mock.calls[0][0].message as HTMLElement).textContent).toContain('2 routes added to your outing');
       wrapper.unmount();
     });
-    it('shows those of an old ?yeti= link without keeping the choice, and writes them in no other key', async () => {
-      const { wrapper, map, router } = await mountYeti('/yeti?yeti=bulletins,winter-routes');
+    it('shows what a link says, the coverage too, without keeping the choice, and writes what is shown', async () => {
+      const { wrapper, map, router } = await mountYeti('/yeti?overlays=coverage,bulletins,winter-routes');
       const Yetix = useYetixStore();
-      expect([Yetix.showAvalancheBulletins, Yetix.showWinterRoute]).toEqual([true, true]);
+      expect([Yetix.showAreas, Yetix.showAvalancheBulletins, Yetix.showWinterRoute]).toEqual([true, true, true]);
       expect(map.layout['yeti-winter-routes'].visibility).toBe('visible');
       expect(map.layout['yeti-bulletins-rated'].visibility).toBe('visible');
       expect(getPreferences('Yeti').get('yeti-map-layers-overlays')).toBeFalsy();
-      expect(router.currentRoute.value.query).toEqual({ yeti: 'bulletins,winter-routes' });
+      const query = () => router.currentRoute.value.query;
+      expect(query()).toEqual({ overlays: 'coverage,bulletins,winter-routes' });
+      Yetix.setShowAreas(false);
+      Yetix.setShowNivoses(true);
+      await flushPromises();
+      expect(query()).toEqual({ overlays: 'bulletins,winter-routes,nivoses' });
       wrapper.unmount();
     });
   });

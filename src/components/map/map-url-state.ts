@@ -19,10 +19,11 @@ import { MAP_URL_KEYS } from './map-url-keys';
 
 import { getPreferences } from '@/js/vue-plugins/local-storage';
 
-// the overlays of points, the avalanche bulletins and the ski routes, in the key of the overlays of the tracks
+// the overlays of points, the avalanche bulletins, the ski routes and the coverage of Yeti (on its map only), in the key of the overlays of the tracks
 // (?overlays=outing,nivoses): their ids are part of the URLs people shared, never change one (default-overlays.ts has the
-// layers they stand for). Yeti writes its bulletins and ski routes in a key of its own (yeti-url.ts)
+// layers they stand for)
 export const POINT_OVERLAY_IDS = [
+  'coverage',
   'bulletins',
   'data-avalanche',
   'winter-routes',

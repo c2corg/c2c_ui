@@ -201,7 +201,7 @@ describe('C2cMap, the layers of winter', () => {
     expect(map.getLayer('yeti-winter-routes')).toBeUndefined();
     expect(warn).not.toHaveBeenCalled();
   });
-  it('leaves them to an owner that draws them itself, and out of its URL', async () => {
+  it('leaves them to an owner that draws them itself, in the URL as on the other maps', async () => {
     const { wrapper, router } = await mount(
       { documents: [], snowOverlays: true, ownerDrawsBulletinsAndRoutes: true, syncUrl: true },
       C2cMap,
@@ -216,19 +216,22 @@ describe('C2cMap, the layers of winter', () => {
     await chip(wrapper, 'Avalanche bulletins').trigger('click');
     await flushPromises();
     expect([yetix.showWinterRoute, yetix.showAvalancheBulletins, yetix.showNivoses]).toEqual([true, true, true]);
-    expect(router.currentRoute.value.query.overlays).toBe('nivoses');
-    // nor does a link say anything of them
+    expect(router.currentRoute.value.query.overlays).toBe('bulletins,winter-routes,nivoses');
+    // and a link says which are shown
     await router.push('/routes?overlays=romma');
     await flushPromises();
-    expect([yetix.showWinterRoute, yetix.showAvalancheBulletins, yetix.showNivoses]).toEqual([true, true, false]);
+    expect([yetix.showWinterRoute, yetix.showAvalancheBulletins, yetix.showNivoses]).toEqual([false, false, false]);
     expect(map.getLayer('yeti-winter-routes')).toBeUndefined();
     // no legend of the routes: the owner has its own
     expect(chip(wrapper, 'Winter hiking routes').find('.overlay-chip-config').exists()).toBe(false);
     wrapper.unmount();
   });
   it('writes them in the URL and reads them from a link, without keeping what the link says', async () => {
-    const { wrapper, router, map } = await mountWinter({ syncUrl: true }, '/map?overlays=winter-routes,bulletins');
+    const link = '/map?overlays=winter-routes,bulletins,coverage';
+    const { wrapper, router, map } = await mountWinter({ syncUrl: true }, link);
     const yetix = useYetixStore();
+    // the coverage is only on the map of Yeti
+    expect(yetix.showAreas).toBe(false);
     const overlays = () => (router as Router).currentRoute.value.query.overlays;
     expect([yetix.showWinterRoute, yetix.showAvalancheBulletins]).toEqual([true, true]);
     expect(map.layout['yeti-winter-routes'].visibility).toBe('visible');

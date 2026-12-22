@@ -27,7 +27,7 @@ The Yeti portal is on it too (`YetiMap.vue`): OpenLayers is no longer used.
   layer is not offered: it is neither drawn, fetched, clickable nor written in the URL. With `skiRoutesSelectable` (/map,
   Yeti) a click selects a ski route, shown in `WinterRouteSheet.vue`, whose `route-actions` slot is what the page does
   with it. A document or a track under the pointer has the click. Yeti draws the bulletins and the routes itself
-  (`ownerDrawsBulletinsAndRoutes`, `yeti-overlays.ts`) and writes them in its own `?yeti=`.
+  (`ownerDrawsBulletinsAndRoutes`, `yeti-overlays.ts`); its coverage is one more id of `?overlays=`, on its map only.
 - For the page that owns the map (`map-extension.ts`; nothing in `C2cMap` is named after an owner): the `loaded` event
   gives the map, the anchors of the layer stack (`overlays`, `lines`, `points`, `top`: `map.addLayer(layer,
 anchors.lines)`) and the popup of the map (`overlay-popup.ts`: one card at a time, which moves the map to show it whole).

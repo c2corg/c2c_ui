@@ -933,7 +933,8 @@ const props = defineProps({
     default: false,
   },
   // on: the owner of the map draws the bulletins and the ski routes itself (Yeti, yeti-overlays.ts): the map does not add
-  // them, leaves them out of ?overlays= (Yeti has a key of its own) and has no legend for the routes (Yeti has its own)
+  // them, and has no legend for the routes (Yeti has its own). They are in ?overlays= as on the other maps, with the
+  // coverage of Yeti
   ownerDrawsBulletinsAndRoutes: {
     type: Boolean,
     default: false,
