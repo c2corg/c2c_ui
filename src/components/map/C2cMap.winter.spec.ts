@@ -477,6 +477,14 @@ describe('C2cMap, the layers of winter', () => {
       expect(map.boxFits).toEqual([{ from: { x: 10, y: 10 }, to: { x: 50, y: 10 }, bearing: 30 }]);
       wrapper.unmount();
     });
+    it('is a click of the map for all that listens to it, the editor of a track included', async () => {
+      const { wrapper, map } = await mountWinter();
+      const listener = vi.fn();
+      map.on('click', listener);
+      map.fire('boxzoomcancel', { originalEvent: new MouseEvent('mouseup', { shiftKey: true }) });
+      expect(listener).toHaveBeenCalledOnce();
+      wrapper.unmount();
+    });
     it('does nothing when Escape cancels the box', async () => {
       const { wrapper, map } = await mountWinter();
       await showRoutes();

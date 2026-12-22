@@ -2941,7 +2941,8 @@ function onShiftClick(originalEvent: MouseEvent) {
   const marker = originalEvent.target instanceof Element && originalEvent.target.closest('.map-3d-marker-link');
   const clicked = marker && markerClicks.get(marker);
   if (clicked) clicked(originalEvent);
-  onMapClick(new MapMouseEvent('click', map, originalEvent));
+  // on the map itself, not onMapClick alone: the editor of a track listens to it too (Shift+click deletes a point)
+  map.fire(new MapMouseEvent('click', map, originalEvent));
 }
 
 function onBoxZoomEnd(zoomed: MapLibreMap, start: Point2D, end: Point2D, originalEvent: MouseEvent) {
@@ -3449,7 +3450,8 @@ let trackPanelTimeout: ReturnType<typeof setTimeout> | undefined;
 let recentRequest: AbortController | undefined;
 
 function openTrackPanel(entries: TrackEntry[], touch: boolean) {
-  clearRoutes();
+  // one of them at a time, and no more answer for the ski routes asked before
+  closeRouteSheet();
   closeSheet();
   trackPanelEntries.value = entries;
   trackPanelTruncated.value = false;

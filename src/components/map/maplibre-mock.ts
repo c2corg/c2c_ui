@@ -132,7 +132,11 @@ export class FakeMap {
   }
 
   /** What the map would do on an event */
-  fire(type: string, event: Record<string, unknown> = {}) {
+  fire(typeOrEvent: string | MapMouseEvent, given: Record<string, unknown> = {}) {
+    const [type, event] =
+      typeof typeOrEvent === 'string'
+        ? [typeOrEvent, given]
+        : [typeOrEvent.type, typeOrEvent as unknown as Record<string, unknown>];
     (this.listeners.get(type) ?? []).slice().forEach((listener) => listener(event));
   }
 
