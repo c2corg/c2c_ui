@@ -210,8 +210,9 @@ export function winterRoutesOverlay($gettext: Translate): YetiOverlay {
         // A click without shift starts a selection, as a sheet opened or closed does (resetCount): the answers of the
         // clicks before it are no longer wanted. The clicks with shift add to the selection of the clicks before them:
         // their answers are applied in the order of the clicks, whichever comes first (`applied`: the application of the
-        // last click)
+        // last click, and `appliedFor` its resetCount: a click with shift does not wait for answers no longer wanted)
         let applied: Promise<void> = Promise.resolve();
+        let appliedFor = host.resetCount();
         const select = (event: MapMouseEvent) => {
           const shift = (event.originalEvent as MouseEvent).shiftKey;
           const { bounds, size, pixel } = questionAt(map, event.point);
@@ -234,7 +235,9 @@ export function winterRoutesOverlay($gettext: Translate): YetiOverlay {
             );
           // the request is made at once, its answer applied after those of the clicks before it (a click without shift does
           // not wait for them: they are dropped)
-          applied = (shift ? applied : Promise.resolve())
+          const previous = shift && asked === appliedFor ? applied : Promise.resolve();
+          appliedFor = asked;
+          applied = previous
             .then(() => answer)
             .then((outcome) => {
               if ('error' in outcome) throw outcome.error;

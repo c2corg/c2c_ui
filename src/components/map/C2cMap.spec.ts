@@ -2456,7 +2456,6 @@ describe('C2cMap', () => {
     });
 
     it('lists the layers of winter in their order only on the maps that offer them, and keeps the choice', async () => {
-      const yetix = useYetixStore();
       const offered = await mountMap({ documents: [], snowOverlays: true });
       const titles = chips(offered.wrapper);
       const at = titles.indexOf('Avalanche bulletins');
@@ -2471,13 +2470,15 @@ describe('C2cMap', () => {
       ]);
       offered.wrapper.unmount();
 
-      // switched on by a map that offers them: the store is shared by the maps
+      const fetchSpy = vi.spyOn(globalThis, 'fetch');
+      const { wrapper, router, map } = await mountMap({ documents: [], syncUrl: true }, '/routes?overlays=romma');
+      // switched on elsewhere: the store is shared by the maps (each mount of the tests has its own: the one of this map)
+      const yetix = useYetixStore();
       yetix.setShowAvalancheBulletins(true, false);
       yetix.setShowWinterRoute(true, false);
       yetix.setShowDataAvalanche(true, false);
       yetix.setShowNivoses(true, false);
-      const fetchSpy = vi.spyOn(globalThis, 'fetch');
-      const { wrapper, router, map } = await mountMap({ documents: [], syncUrl: true }, '/routes?overlays=romma');
+      await flushPromises();
       for (const title of ['Avalanche bulletins', 'Data-Avalanche', 'Winter hiking routes', 'Nivose beacons']) {
         expect(chips(wrapper)).not.toContain(title);
       }

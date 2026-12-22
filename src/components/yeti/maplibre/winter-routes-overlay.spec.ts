@@ -378,6 +378,23 @@ describe('winterRoutesOverlay', () => {
     await flushPromises();
     expect(Yetix.winterRoutes.map((r) => r.properties.id)).toEqual([4]);
   });
+  it('does not make a click with shift wait for a click that a sheet opened since made void', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const host = fakeHost();
+    const Yetix = useYetixStore();
+    Yetix.setShowWinterRoute(true);
+    winterRoutesOverlay((text) => text).add(newMap() as never, anchors, host);
+    const [handler] = host.handlers;
+    // never answered
+    fetchSpy.mockImplementationOnce(() => new Promise<Response>(() => undefined));
+    click(undefined as never, handler);
+    // a document has the next click
+    host.click();
+    fetchSpy.mockImplementationOnce(() => answer(route(2)));
+    click(undefined as never, handler, true);
+    await flushPromises();
+    expect(Yetix.winterRoutes.map((r) => r.properties.id)).toEqual([2]);
+  });
   it('takes all it added away', () => {
     const map = newMap();
     const host = fakeHost();
