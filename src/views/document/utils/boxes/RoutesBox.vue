@@ -63,12 +63,7 @@
         <span v-translate>Filter results</span>&nbsp;<span class="badge">{{ totalRoutes }}</span>
       </router-link>
       <add-link document-type="route" :query="query" class="button is-primary" />
-      <print-button
-        class="button is-primary"
-        forced-document-type="route"
-        :forced-query="query"
-        :forced-route-name="'routes/print'"
-      />
+      <print-button v-if="source.length" document-type="route" :query="query" class="print-link" />
     </div>
   </div>
 </template>
@@ -180,6 +175,10 @@ h3 {
 
 .button {
   vertical-align: bottom;
+  margin-left: 1rem;
+}
+
+.print-link {
   margin-left: 1rem;
 }
 

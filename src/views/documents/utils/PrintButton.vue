@@ -30,27 +30,24 @@ const props = defineProps({
     type: String,
     default: 'button',
   },
-  forcedDocumentType: {
+  // the listed results: by default those of the list page the button is on, e.g. the routes of a waypoint elsewhere
+  documentType: {
     type: String,
     default: null,
   },
-  forcedQuery: {
+  query: {
     type: Object,
-    default: null,
-  },
-  forcedRouteName: {
-    type: String,
     default: null,
   },
 });
 
 const route = useRoute();
 
-const { documentType } = useUrlFilters();
+const { documentType: listDocumentType } = useUrlFilters();
 
+// a named route: a path without leading slash would be relative to the page, e.g. /waypoints/1/fr/routes/print
 const path = computed(() => ({
-  path: (props.forcedDocumentType ? props.forcedDocumentType : documentType.value) + 's/print',
-  query: props.forcedQuery ? props.forcedQuery : route.query,
-  name: props.forcedRouteName ? props.forcedRouteName : null,
+  name: (props.documentType ?? listDocumentType.value) + 's-print',
+  query: props.query ?? route.query,
 }));
 </script>
