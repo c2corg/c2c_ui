@@ -11,6 +11,15 @@
           <input-activity v-model="activities" @update:model-value="onFilter" />
         </div>
         <span class="is-flex header-right">
+          <!-- the Nivo page of the former metaskirando site -->
+          <router-link
+            :to="{ name: 'snow-stations' }"
+            class="button is-small header-item"
+            :title="$gettext('Automatic snow stations')"
+          >
+            <span class="icon is-small"><fa-icon icon="chart-bar" class="has-text-primary" /></span>
+            <span class="is-hidden-mobile">{{ $gettext('Automatic snow stations') }}</span>
+          </router-link>
           <display-mode-switch
             class="header-item is-hidden-mobile"
             :model-value="displayMode"

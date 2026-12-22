@@ -123,6 +123,10 @@ const MetaskirandoView = translatedView(
   'portals/metaskirando/MetaskirandoView',
   () => import('@/views/portals/metaskirando/MetaskirandoView.vue')
 );
+const SnowStationsView = translatedView(
+  'portals/snow-stations/SnowStationsView',
+  () => import('@/views/portals/snow-stations/SnowStationsView.vue')
+);
 // the pages of the phone layout (bottom tab bar)
 const MeView = translatedView('user/MeView', () => import('@/views/user/MeView.vue'));
 const SettingsView = translatedView('user/SettingsView', () => import('@/views/user/SettingsView.vue'));
@@ -156,6 +160,14 @@ const routes: RouteRecordRaw[] = [
   },
   { path: '/yeti/:document_id(\\d+)?/:page?', name: 'yeti', component: YetiView },
   { path: '/metaskirando', name: 'metaskirando', component: MetaskirandoView },
+  // the charts of the automatic snow stations of Météo-France (the Nivo page of metaskirando)
+  {
+    path: '/snow-stations',
+    name: 'snow-stations',
+    component: SnowStationsView,
+    // its open regions: opening one keeps the page where it is
+    meta: { displayQueryKeys: ['open'] },
+  },
   { path: '/outings-stats', name: 'outings-stats', component: OutingsStatsView },
   { path: '/locate-images', name: 'locate-images', component: LocateImagesView, meta: { requiresAuth: true } },
   { path: '/sophie-picture-contest/:year(\\d+)?', name: 'sophie-picture-contest', component: SophiePictureContestView },
@@ -265,14 +277,15 @@ routes.push({ path: '/:pathMatch(.*)*', name: '404', component: NotFoundView });
 let cancelPendingScroll: (() => void) | null = null;
 
 // the same page, with only the state of its map changed in the query: its settings and view, the layers of Yeti, the
-// view of a list (MAP_STATE_URL_KEYS, one list for all of them)
+// view of a list (MAP_STATE_URL_KEYS, one list for all of them), or the display keys of the page (meta.displayQueryKeys)
 function onlyDisplaySettingsChanged(to: RouteLocationNormalized, from: RouteLocationNormalized): boolean {
   if (to.path !== from.path || to.hash !== from.hash) return false;
+  const displayKeys = (to.meta.displayQueryKeys as string[] | undefined) ?? [];
   const keys = new Set([...Object.keys(to.query), ...Object.keys(from.query)]);
   let changed = false;
   for (const key of keys) {
     if (JSON.stringify(to.query[key]) === JSON.stringify(from.query[key])) continue;
-    if (!MAP_STATE_URL_KEYS.includes(key)) return false;
+    if (!MAP_STATE_URL_KEYS.includes(key) && !displayKeys.includes(key)) return false;
     changed = true;
   }
   return changed;

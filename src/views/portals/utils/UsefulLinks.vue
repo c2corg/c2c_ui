@@ -10,17 +10,10 @@
             Get ready for your climb
           </router-link>
         </li>
+        <!-- Yeti, SERAC and Metaskirando are in the main menu -->
         <li>
-          <router-link :to="{ name: 'yeti' }" v-translate>Yeti: a tool to assess the avalanche risk</router-link>
-        </li>
-        <li>
-          <router-link :to="{ name: 'metaskirando' }" v-translate>
-            Metaskirando: an aggregator of ski outings in Europe
-          </router-link>
-        </li>
-        <li>
-          <router-link :to="{ name: 'serac' }" v-translate>
-            SERAC: accidents and incidents in the mountains
+          <router-link :to="{ name: 'snow-stations' }" v-translate>
+            Automatic snow stations: snow depth, wind and temperature
           </router-link>
         </li>
         <li>
