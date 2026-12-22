@@ -53,7 +53,9 @@ const props = defineProps({ ...documentProperty });
 const { $gettext } = useGlobalProperties();
 
 // the FFVL is the only source for now: another one would need its own title and link
-const shown = computed(() => (props.document.restrictions ?? []).filter((restriction) => restriction.source === 'ffvl'));
+const shown = computed(() =>
+  (props.document.restrictions ?? []).filter((restriction) => restriction.source === 'ffvl')
+);
 
 // the statuses of the FFVL open data (terrains.json, December 2026), from open to forbidden; another one is shown as
 // the FFVL writes it
