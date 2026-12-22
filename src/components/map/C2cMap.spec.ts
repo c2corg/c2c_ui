@@ -2478,12 +2478,21 @@ describe('C2cMap', () => {
       yetix.setShowWinterRoute(true, false);
       yetix.setShowDataAvalanche(true, false);
       yetix.setShowNivoses(true, false);
+      // the overlays loaded on demand would be there
+      await import('@/components/yeti/maplibre/bulletins-overlay');
+      await import('@/components/yeti/maplibre/winter-routes-overlay');
       await flushPromises();
       for (const title of ['Avalanche bulletins', 'Data-Avalanche', 'Winter hiking routes', 'Nivose beacons']) {
         expect(chips(wrapper)).not.toContain(title);
       }
       // nothing of them is drawn, asked or written, and the choice stays for the next map that offers them
       expect(map.getLayersOrder()).not.toContain('yeti-winter-routes');
+      const visibility = (id: string) => map.layout[id].visibility;
+      expect(['yeti-romma', 'yeti-nivoses', 'yeti-data-avalanche'].map(visibility)).toEqual([
+        'visible',
+        'none',
+        'none',
+      ]);
       expect(fetchSpy.mock.calls.map(([url]) => String(url)).join()).not.toMatch(/nivose|avalanche|bulletin|ensg/i);
       expect(router.currentRoute.value.query.overlays).toBe('romma');
       expect([yetix.showAvalancheBulletins, yetix.showWinterRoute, yetix.showDataAvalanche, yetix.showNivoses]).toEqual(
