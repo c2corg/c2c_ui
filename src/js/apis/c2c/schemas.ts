@@ -107,6 +107,25 @@ const fullDocument = <T extends z.core.$ZodShape, L extends z.core.$ZodShape>(fi
     ...fields,
   });
 
+// what an official source says of a paragliding take-off or landing today (v6_api waypoint_restrictions/read.py,
+// #2806): harvested, read-only; the texts as the source publishes them (French for the FFVL)
+export const waypointRestriction = z.object({
+  // 'ffvl'
+  source: z.string(),
+  // the id of the site in the source (the FFVL suid)
+  source_ref: z.string(),
+  // as the source says it: 'actif', 'interdit', 'non_praticable_temporaire'...
+  status: z.nullish(z.string()),
+  restrictions: z.nullish(z.string()),
+  warnings: z.nullish(z.string()),
+  // a temporary alert (works, helicopters...)
+  alert: z.nullish(z.string()),
+  // ISO 8601
+  source_updated_at: z.nullish(z.string()),
+  fetched_at: z.string(),
+});
+export type WaypointRestriction = z.input<typeof waypointRestriction>;
+
 // GET /waypoints/:id (v6_api models/waypoint.py)
 export const waypoint = fullDocument(
   {
@@ -159,6 +178,8 @@ export const waypoint = fullDocument(
     slackline_types: z.nullish(z.array(oneOf('slackline_types'))),
     slackline_length_min: z.nullish(z.number()),
     slackline_length_max: z.nullish(z.number()),
+    // take-offs and landings only, outside the editing view (a list, empty without any)
+    restrictions: z.optional(z.array(waypointRestriction)),
   },
   {
     access: z.nullish(z.string()),

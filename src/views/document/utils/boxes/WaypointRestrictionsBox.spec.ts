@@ -1,0 +1,108 @@
+import { shallowMount } from '@vue/test-utils';
+import { describe, expect, it } from 'vitest';
+
+import WaypointRestrictionsBox from './WaypointRestrictionsBox.vue';
+
+import type { WaypointRestriction } from '@/js/apis/c2c/schemas';
+import type { C2cDocument } from '@/js/vue-plugins/document-utils';
+
+// as GET /waypoints/{id} gives it (v6_api tests/waypoint_restrictions/test_read.py)
+const restriction = (fields: Partial<WaypointRestriction> = {}): WaypointRestriction => ({
+  source: 'ffvl',
+  source_ref: '1447',
+  status: 'actif',
+  restrictions: null,
+  warnings: null,
+  alert: null,
+  source_updated_at: '2026-11-16T15:27:04+00:00',
+  fetched_at: '2026-12-15T06:00:00+00:00',
+  ...fields,
+});
+
+const mountBox = (restrictions?: WaypointRestriction[]) =>
+  shallowMount(WaypointRestrictionsBox, {
+    props: {
+      document: { type: 'w', document_id: 1, waypoint_type: 'paragliding_takeoff', restrictions } as C2cDocument,
+    },
+    global: {
+      stubs: { FaIcon: true },
+      config: {
+        globalProperties: {
+          $gettext: (text: string, params?: Record<string, string>) =>
+            text.replace(/%\{(\w+)\}/g, (_, key: string) => params?.[key] ?? ''),
+          $dateUtils: { toLocalizedString: (date: string) => `day of ${date.slice(0, 10)}` },
+        } as never,
+      },
+    },
+  });
+
+describe('WaypointRestrictionsBox', () => {
+  it('is not shown without restrictions', () => {
+    // another waypoint type (no field), a take-off without any, the editing view
+    expect(mountBox().find('.waypoint-restrictions-box').exists()).toBe(false);
+    expect(mountBox([]).find('.waypoint-restrictions-box').exists()).toBe(false);
+    // an unknown source has no title nor link here
+    expect(
+      mountBox([restriction({ source: 'other' })])
+        .find('.waypoint-restrictions-box')
+        .exists()
+    ).toBe(false);
+  });
+
+  it('shows the status, the texts of the FFVL, the page of the site and its date', () => {
+    const wrapper = mountBox([
+      restriction({
+        status: 'non_praticable_temporaire',
+        alert: 'Hélicoptères sous le col',
+        restrictions: 'Interdit du 15 février au 15 juin\n(nidification)',
+        warnings: 'Ligne électrique en bout d’attéro',
+      }),
+    ]);
+
+    const tag = wrapper.find('.tag');
+    expect(tag.text()).toBe('Temporarily closed');
+    expect(tag.classes()).toContain('is-danger');
+    expect(wrapper.find('.restriction-alert').text()).toContain('Hélicoptères sous le col');
+    const texts = wrapper.findAll('.restriction-field .restriction-text').map((text) => text.text());
+    expect(texts).toEqual(['Interdit du 15 février au 15 juin\n(nidification)', 'Ligne électrique en bout d’attéro']);
+    expect(wrapper.find('.restriction-source a').attributes('href')).toBe(
+      'https://federation.ffvl.fr/sites_pratique/voir/1447'
+    );
+    expect(wrapper.find('.restriction-source').text()).toContain('updated by the FFVL on day of 2026-11-16');
+  });
+
+  it('colours the statuses from open to forbidden, and shows an unknown one as the FFVL writes it', () => {
+    const tagOf = (status: string) => mountBox([restriction({ status })]).find('.tag');
+
+    expect(tagOf('actif').classes()).toContain('is-success');
+    expect(tagOf('actif_autorisation_systematique_requise').classes()).toContain('is-warning');
+    expect(tagOf('interdit_sauf_autorisation').classes()).toContain('is-danger');
+    expect(tagOf('interdit').text()).toBe('Forbidden');
+    expect(tagOf('en_cours_de_validation').text()).toBe('en_cours_de_validation');
+    expect(tagOf('en_cours_de_validation').classes()).toContain('is-light');
+  });
+
+  it('leaves out what says there is nothing to say, and the missing parts', () => {
+    for (const warnings of ['RAS', 'r.a.s.', 'Rien à signaler', 'néant']) {
+      expect(
+        mountBox([restriction({ warnings })])
+          .find('.restriction-field')
+          .exists()
+      ).toBe(false);
+    }
+    const wrapper = mountBox([restriction({ status: null, source_updated_at: null, warnings: 'ras, sauf le vent' })]);
+    expect(wrapper.find('.tag').exists()).toBe(false);
+    expect(wrapper.find('.restriction-alert').exists()).toBe(false);
+    expect(wrapper.find('.restriction-field').text()).toContain('ras, sauf le vent');
+    expect(wrapper.find('.restriction-source').text()).not.toContain('updated');
+  });
+
+  it('shows the texts as text, not as HTML', () => {
+    const wrapper = mountBox([restriction({ restrictions: '<b>Interdit</b> <img src=x onerror=alert(1)>' })]);
+
+    expect(wrapper.find('.restriction-field img').exists()).toBe(false);
+    expect(wrapper.find('.restriction-field .restriction-text').text()).toBe(
+      '<b>Interdit</b> <img src=x onerror=alert(1)>'
+    );
+  });
+});
