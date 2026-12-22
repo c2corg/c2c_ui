@@ -129,6 +129,28 @@ describe('LinkPreview', () => {
     expect(wrapper.find('.photo').classes()).toContain('is-cover');
   });
 
+  it('shows an image whole, with who made it', async () => {
+    const image = { document_id: 12, filename: 'summit.jpg' };
+    const titled = await show('image', {
+      locales: locales('At dawn'),
+      date_time: '2026-07-12T06:00:00',
+      author: 'Ann',
+      creator: { name: 'Bob' },
+      image,
+    });
+    expect(text(titled.wrapper)).toBe('A title Image · Mont-Blanc date:2026-07-12T06:00:00 Ann At dawn');
+    expect(titled.wrapper.find('.photo').classes()).toContain('is-image');
+
+    const untitled = await show('image', {
+      locales: [{ lang: 'en', title: '' }],
+      author: null,
+      creator: { name: 'Bob' },
+      image,
+    });
+    expect(text(untitled.wrapper)).toBe('Image · Mont-Blanc Bob');
+    expect(untitled.wrapper.find('.link-preview-title').exists()).toBe(false);
+  });
+
   it('has no empty band for an image that cannot be shown', async () => {
     const { wrapper } = await show('book', { locales: locales(), image: { document_id: 5, filename: 'gone.jpg' } });
     const image = wrapper.find('.photo');

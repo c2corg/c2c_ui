@@ -50,8 +50,10 @@ let closeTimer: ReturnType<typeof setTimeout> | undefined;
 let slowTimer: ReturnType<typeof setTimeout> | undefined;
 // the last link asked: the answer of another one is not shown
 let asked: PreviewedLink | null = null;
-// the mouse is on a link or on the popup: the keyboard leaving the link does not close it
-let mouseOn = false;
+// the link the mouse is on, or whose popup it is on
+let mouseOn: HTMLElement | null = null;
+// the last link asked for, by the mouse or the keyboard: its popup is open or about to
+let wanted: HTMLElement | null = null;
 
 const cache = new Map<string, { time: number; preview: Promise<DocumentPreview | null> }>();
 
@@ -113,7 +115,7 @@ function close() {
 
 /** Closes the popup, and forgets the one about to open */
 export function closeLinkPreview() {
-  mouseOn = false;
+  mouseOn = null;
   clearTimeout(openTimer);
   close();
 }
@@ -127,13 +129,13 @@ export function closeGoneLinkPreview() {
 
 /** The mouse is on the link of the popup, or on the popup */
 export function keepLinkPreview() {
-  mouseOn = true;
+  mouseOn = linkPreview.value?.link.anchor ?? null;
   clearTimeout(closeTimer);
 }
 
 /** The mouse left the link of the popup, or the popup */
 export function leaveLinkPreview() {
-  mouseOn = false;
+  mouseOn = null;
   closeSoon();
 }
 
@@ -152,9 +154,13 @@ function lineAt(anchor: HTMLElement, event: MouseEvent): number {
   );
 }
 
-/** Opens the preview of the document of a link when it is hovered or focused */
-export function previewOnHover(anchor: HTMLElement, target: LinkTarget) {
+/**
+ * Opens the preview of the document of a link when it is hovered or focused. `openFocused`: also for the keyboard focus
+ * it has already, reached while this module loaded
+ */
+export function previewOnHover(anchor: HTMLElement, target: LinkTarget, openFocused = true) {
   const openSoon = (line: number) => {
+    wanted = anchor;
     if (asked?.anchor === anchor) {
       // back on the link of the popup
       clearTimeout(closeTimer);
@@ -170,7 +176,7 @@ export function previewOnHover(anchor: HTMLElement, target: LinkTarget) {
   anchor.addEventListener('pointerenter', (event) => {
     // the finger or the pen of a device that has a mouse too
     if (event.pointerType === 'mouse' && canHover()) {
-      mouseOn = true;
+      mouseOn = anchor;
       openSoon(lineAt(anchor, event));
     }
   });
@@ -182,15 +188,15 @@ export function previewOnHover(anchor: HTMLElement, target: LinkTarget) {
     }
   });
   anchor.addEventListener('blur', () => {
-    if (!mouseOn) {
+    // not the popup of another link, nor under the mouse
+    if (wanted === anchor && mouseOn !== anchor) {
       closeSoon();
     }
   });
   // the link is followed
   anchor.addEventListener('click', closeLinkPreview);
 
-  // reached with the keyboard while this module loaded
-  if (canHover() && anchor.matches(':focus-visible')) {
+  if (openFocused && canHover() && anchor.matches(':focus-visible')) {
     openSoon(0);
   }
 }

@@ -21,7 +21,8 @@
 
       <template v-else>
         <div class="link-preview-text" :lang="document.locales?.[0]?.lang">
-          <p class="link-preview-title">{{ $documentUtils.getDocumentTitle(document) }}</p>
+          <!-- an image may have no title -->
+          <p v-if="title" class="link-preview-title">{{ title }}</p>
           <p class="link-preview-kind">
             <icon-waypoint-type v-if="documentType === 'waypoint'" :waypoint-type="document.waypoint_type" />
             <icon-document v-else :document-type="documentType" />
@@ -46,9 +47,9 @@
               <fa-icon icon="bed" class="card-icon" />
               {{ $gettext(hutCategory, 'custodianship_types') }}
             </span>
-            <span v-if="document.date_end">
+            <span v-if="date">
               <fa-icon icon="calendar" class="card-icon" />
-              {{ $dateUtils.toLocalizedString(document.date_end, 'll') }}
+              {{ $dateUtils.toLocalizedString(date, 'll') }}
             </span>
             <span v-if="author">
               <fa-icon icon="pen" class="card-icon" />
@@ -59,7 +60,7 @@
           <p v-if="summary" class="link-preview-summary">{{ summary }}</p>
         </div>
 
-        <!-- a photo fills its band; the cover of a book is shown whole -->
+        <!-- a photo fills its band; an image, and the cover of a book, are shown whole -->
         <thumbnail
           v-if="document.image && brokenImage !== document.image.document_id"
           :key="document.image.document_id"
@@ -67,7 +68,7 @@
           size="MI"
           :sizes="documentType === 'book' ? undefined : '360px'"
           class="link-preview-photo"
-          :class="{ 'is-cover': documentType === 'book' }"
+          :class="{ 'is-cover': documentType === 'book', 'is-image': documentType === 'image' }"
           alt=""
           @error="onImageError"
         />
@@ -109,6 +110,7 @@ const route = useRoute();
 const document = computed(() => shown.value?.document ?? null);
 const documentType = computed(() => shown.value?.link.documentType ?? '');
 
+const title = computed(() => $documentUtils.getDocumentTitle(document.value!));
 const kind = computed(() => {
   const doc = document.value!;
   const texts = {
@@ -119,6 +121,7 @@ const kind = computed(() => {
       $gettext('article'),
       doc.categories?.map((category) => $gettext(category, 'article_categories')).join(', '),
     ],
+    image: () => [$gettext('image'), $documentUtils.getSortedAreaList(doc)],
     book: () => [$gettext('book'), doc.book_types?.map((type) => $gettext(type, 'book_types')).join(', ')],
   }[documentType.value]!();
   return $filters.uppercaseFirstLetter(texts.filter(Boolean).join(' · '));
@@ -142,9 +145,11 @@ const hutCategory = computed(() => {
   if (!category || category === 'shelter') return null;
   return category === 'wardened' ? 'accessible_when_wardened' : category;
 });
-// the name of an outing's author, or the author of a book
+// the day of an outing, or of a photo
+const date = computed(() => document.value!.date_end ?? document.value!.date_time);
+// the name of an outing's author, the author of a book, or the one of an image, else who uploaded it
 const author = computed(() => {
-  const value = document.value!.author;
+  const value = document.value!.author || document.value!.creator;
   return typeof value === 'string' ? value : value?.name;
 });
 const hasFacts = computed(() => {
@@ -155,7 +160,7 @@ const hasFacts = computed(() => {
     elevation.value ||
     doc.height_diff_up ||
     hutCategory.value ||
-    doc.date_end ||
+    date.value ||
     author.value
   );
 });
@@ -174,8 +179,9 @@ function onImageError(event: Event) {
 }
 
 const popup = useTemplateRef<ComponentPublicInstance>('popup');
-// about the height of a popup with a photo: the room kept while its document loads, for it not to change side then
-const LOADED_HEIGHT = 380;
+// the height of the tallest popup (.link-preview-text and .link-preview-photo): the room kept while its document loads,
+// for it not to change side then
+const maxHeight = () => (documentType.value === 'image' ? 512 : 422);
 const place = reactive<{ above: boolean; style: Record<string, string> }>({ above: false, style: {} });
 
 function updatePlace({ keepSide = false } = {}) {
@@ -190,7 +196,7 @@ function updatePlace({ keepSide = false } = {}) {
   }
   const { above, ...position } = placeLinkPreview(
     anchor.getClientRects()[line] ?? anchor.getBoundingClientRect(),
-    { width: element.offsetWidth, height: document.value ? element.offsetHeight : LOADED_HEIGHT },
+    { width: element.offsetWidth, height: document.value ? element.offsetHeight : maxHeight() },
     { width: window.document.documentElement.clientWidth, height: window.innerHeight },
     keepSide && place.above
   );
@@ -256,16 +262,24 @@ onBeforeUnmount(() => {
   }
 }
 
+/* the height of a popup is limited (maxHeight) */
 .link-preview-text {
+  overflow: hidden;
+  max-height: 270px;
   padding: 0.75rem 1rem;
 }
 
 .link-preview-title {
+  display: -webkit-box;
+  overflow: hidden;
   color: var(--c2c-grey-darker);
   font-size: 1.15rem;
   font-weight: 700;
   line-height: 1.3;
   overflow-wrap: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 
   .link-preview:hover & {
     text-decoration: underline;
@@ -324,7 +338,14 @@ onBeforeUnmount(() => {
 
   &.is-cover {
     padding: 0.6rem;
+  }
 
+  &.is-image {
+    height: 240px;
+  }
+
+  &.is-cover,
+  &.is-image {
     :deep(img) {
       object-fit: contain;
     }

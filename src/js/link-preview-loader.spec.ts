@@ -43,8 +43,15 @@ describe('link-preview-loader', () => {
     await vi.waitFor(() => expect(loaded.closeGoneLinkPreview).toHaveBeenCalled());
     expect(loaded.times).toBe(1);
     expect(loaded.previewOnHover.mock.calls).toEqual([
-      [anchor, target('route')],
-      [anchor, target('book')],
+      [anchor, target('route'), true],
+      [anchor, target('book'), true],
     ]);
+  });
+
+  it('opens no preview for the focused link after Escape while they load', async () => {
+    loader.addLinkPreview(anchor, target('image'));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await flushPromises();
+    await vi.waitFor(() => expect(loaded.previewOnHover).toHaveBeenCalledWith(anchor, target('image'), false));
   });
 });

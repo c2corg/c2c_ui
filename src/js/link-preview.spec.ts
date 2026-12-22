@@ -230,6 +230,32 @@ describe('link-preview', () => {
     expect(linkPreview.value).toBeNull();
   });
 
+  it('closes when the keyboard leaves its link, with the mouse on another one', async () => {
+    const hovered = addLink();
+    const focused = addLink();
+    vi.spyOn(focused.anchor, 'matches').mockReturnValue(true);
+    pointer(hovered.anchor, 'pointerenter');
+    await wait(300);
+    focused.anchor.dispatchEvent(new Event('focus'));
+    await wait(300);
+    expect(linkPreview.value?.link.anchor).toBe(focused.anchor);
+    focused.anchor.dispatchEvent(new Event('blur'));
+    await wait(250);
+    expect(linkPreview.value).toBeNull();
+  });
+
+  it('stays open when the keyboard leaves another link', async () => {
+    const hovered = addLink();
+    const other = addLink();
+    pointer(hovered.anchor, 'pointerenter');
+    await wait(300);
+    pointer(hovered.anchor, 'pointerleave');
+    keepLinkPreview();
+    other.anchor.dispatchEvent(new Event('blur'));
+    await wait(1000);
+    expect(linkPreview.value?.link.anchor).toBe(hovered.anchor);
+  });
+
   it('does not open after Escape, even while its document loads', async () => {
     let respond!: (response: unknown) => void;
     get.mockReturnValue(new Promise((resolve) => (respond = resolve)));
