@@ -1,10 +1,12 @@
 <template>
-  <!-- over the page, in the body: the panel of the layers that holds the gear scrolls and clips what it holds. Not a
-       modal dialog: the map stays usable, the focus goes in and comes back to the gear on Escape -->
-  <teleport to="body">
+  <!-- over the page, in the body: the panel of the layers that holds the gear scrolls and clips what it holds. In the
+       fullscreen element when there is one, which hides all that is outside it. Not a modal dialog: the map stays usable,
+       the focus goes in and comes back to the gear on Escape -->
+  <teleport :to="fullscreen ?? 'body'">
     <div
       ref="popover"
       class="map-popover"
+      :class="{ 'map-popover--fullscreen': fullscreen }"
       role="dialog"
       tabindex="-1"
       :aria-labelledby="titleId"
@@ -30,7 +32,7 @@
 // A small dialog next to the element that opened it (`anchor`: its gear), as a sheet at the bottom of the screen on a phone
 // (the style says which: no test of the screen here). It asks to close (`close`) on Escape, on a click or a tap outside
 // it (the anchor excepted: it toggles the popover itself) and on its close button.
-import { nextTick, onBeforeUnmount, onMounted, type PropType, ref, useTemplateRef } from 'vue';
+import { nextTick, onBeforeUnmount, onMounted, type PropType, ref, shallowRef, useTemplateRef } from 'vue';
 
 import { useUid } from '@/js/uid';
 
@@ -46,6 +48,7 @@ const { uid } = useUid();
 const titleId = `map-popover-title-${uid}`;
 const popoverEl = useTemplateRef<HTMLElement>('popover');
 const position = ref({ left: 0, top: 0 });
+const fullscreen = shallowRef(document.fullscreenElement);
 
 const MARGIN = 8;
 
@@ -70,6 +73,12 @@ function close() {
   emit('close');
 }
 
+async function onFullscreenChange() {
+  fullscreen.value = document.fullscreenElement;
+  await nextTick();
+  place();
+}
+
 function onPointerDown(event: PointerEvent) {
   const target = event.target as Node;
   if (popoverEl.value?.contains(target) || props.anchor?.contains(target)) return;
@@ -91,6 +100,7 @@ let resizeObserver: ResizeObserver | undefined;
 onMounted(async () => {
   document.addEventListener('pointerdown', onPointerDown, true);
   document.addEventListener('keydown', onKeyDown, true);
+  document.addEventListener('fullscreenchange', onFullscreenChange);
   // scrolled: the gear moves with its panel
   window.addEventListener('scroll', place, true);
   window.addEventListener('resize', place);
@@ -107,6 +117,7 @@ onBeforeUnmount(() => {
   resizeObserver?.disconnect();
   document.removeEventListener('pointerdown', onPointerDown, true);
   document.removeEventListener('keydown', onKeyDown, true);
+  document.removeEventListener('fullscreenchange', onFullscreenChange);
   window.removeEventListener('scroll', place, true);
   window.removeEventListener('resize', place);
 });
@@ -150,6 +161,11 @@ onBeforeUnmount(() => {
     border-width: 1px 0 0;
     border-radius: 14px 14px 0 0;
   }
+}
+
+/* no bottom bar in full screen: the sheet of a phone goes down to the bottom */
+.map-popover--fullscreen {
+  --c2c-bottom-bar-height: 0px;
 }
 
 .map-popover-header {

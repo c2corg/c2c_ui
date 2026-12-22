@@ -174,6 +174,25 @@ describe('OverlayChip', () => {
       wrapper.unmount();
     });
 
+    it('opens the dialog in the fullscreen element, which hides the body, and follows it', async () => {
+      let fullscreenElement: Element | null = document.body.appendChild(document.createElement('div'));
+      Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => fullscreenElement });
+      try {
+        const wrapper = mountDensityChip();
+        await wrapper.find('.overlay-chip-config').trigger('click');
+        const popover = document.querySelector('.map-popover')!;
+        expect(popover.parentElement).toBe(fullscreenElement);
+
+        fullscreenElement = null;
+        document.dispatchEvent(new Event('fullscreenchange'));
+        await wrapper.vm.$nextTick();
+        expect(popover.parentElement).toBe(document.body);
+        wrapper.unmount();
+      } finally {
+        delete (document as { fullscreenElement?: Element | null }).fullscreenElement;
+      }
+    });
+
     it('keeps the slider of the opacity under the chip', async () => {
       const wrapper = mountDensityChip({ opacity: 0.5 });
       await wrapper.find('.overlay-chip-config').trigger('click');
