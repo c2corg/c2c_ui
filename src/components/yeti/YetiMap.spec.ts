@@ -28,6 +28,7 @@ vi.mock('@/js/icons', async (importOriginal) => ({
 // no image to decode in jsdom: the icons are the ones the map is given
 vi.mock('./maplibre/icon-images', async (original) => ({
   ...(await original<typeof import('./maplibre/icon-images')>()),
+  loadImage: () => Promise.resolve({}),
   addSvgImage: async (
     map: { hasImage(id: string): boolean; addImage(id: string, image: unknown): void },
     id: string

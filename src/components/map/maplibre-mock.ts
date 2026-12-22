@@ -45,6 +45,12 @@ const handler = () => ({
   },
 });
 
+// MapLibre fetches the url of an image source: the Content-Security-Policy of the site (connect-src, docker/nginx.conf)
+// blocks a data: one, which works on a development server, without it
+function refuseDataUrl(url?: string) {
+  if (url?.startsWith('data:')) throw new Error('The CSP blocks the data: URL of an image source: give it the image');
+}
+
 export class FakeMap {
   // the style, as given then changed (addSource, addLayer...); addSprite is the one method of MapLibre's style used
   style: StyleSpecification & {
@@ -137,8 +143,10 @@ export class FakeMap {
     const source = this.style.sources[id];
     if (source?.type === 'image') {
       return {
-        updateImage: (options: { url?: string; image?: unknown; coordinates: number[][] }) =>
-          this.imageUpdates.push({ id, ...options }),
+        updateImage: (options: { url?: string; image?: unknown; coordinates: number[][] }) => {
+          refuseDataUrl(options.url);
+          this.imageUpdates.push({ id, ...options });
+        },
       };
     }
     if (id in this.data) return { setData: (data: unknown) => (this.data[id] = data) };
@@ -266,6 +274,7 @@ export class FakeMap {
   }
   addSource(id: string, source: StyleSpecification['sources'][string]) {
     if (id in this.style.sources) throw new Error(`source ${id} already added`);
+    if (source.type === 'image') refuseDataUrl(source.url);
     this.style.sources[id] = source;
     if ('data' in source) this.data[id] = source.data;
   }
