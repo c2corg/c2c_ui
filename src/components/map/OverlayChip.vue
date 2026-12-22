@@ -22,6 +22,7 @@
       class="overlay-chip-config"
       :title="$gettext('Configure layer')"
       :aria-label="$gettext('Configure layer')"
+      :aria-describedby="badge > 0 ? countId : undefined"
       :aria-expanded="showSlider"
       :aria-haspopup="settingsTitle ? 'dialog' : undefined"
       @click.stop="showSlider = !showSlider"
@@ -29,7 +30,7 @@
       <fa-icon icon="gear" />
       <template v-if="badge > 0">
         <span class="overlay-chip-badge" aria-hidden="true">{{ badge }}</span>
-        <span class="is-sr-only">{{
+        <span :id="countId" class="is-sr-only">{{
           $ngettext('%{n} active filter', '%{n} active filters', badge, { n: badge })
         }}</span>
       </template>
@@ -111,6 +112,8 @@ const percent = computed({
   set: (value: number) => emit('update:opacity', value / 100),
 });
 const titleId = computed(() => `overlay-chip-title-${uid}`);
+// the label of the gear hides what it holds: the number of filters describes it
+const countId = computed(() => `overlay-chip-count-${uid}`);
 const greyed = computed(() => props.outside && !props.selected);
 const slots = useSlots();
 // a gear when it is shown and has something to set: its opacity, or what the page puts in the slot `settings`

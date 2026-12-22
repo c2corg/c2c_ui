@@ -161,11 +161,16 @@ describe('OverlayChip', () => {
       const wrapper = mountDensityChip({ badge: 3 });
       expect(wrapper.find('.overlay-chip-badge').text()).toBe('3');
       expect(wrapper.find('.overlay-chip-badge').attributes('aria-hidden')).toBe('true');
-      expect(wrapper.find('.overlay-chip-config .is-sr-only').text()).toBe('3 active filters');
+      const description = () => {
+        const id = wrapper.find('.overlay-chip-config').attributes('aria-describedby');
+        return id && document.getElementById(id)!.textContent;
+      };
+      expect(description()).toBe('3 active filters');
       await wrapper.setProps({ badge: 1 });
-      expect(wrapper.find('.overlay-chip-config .is-sr-only').text()).toBe('1 active filter');
+      expect(description()).toBe('1 active filter');
       await wrapper.setProps({ badge: 0 });
       expect(wrapper.find('.overlay-chip-badge').exists()).toBe(false);
+      expect(description()).toBeUndefined();
 
       await wrapper.find('.overlay-chip-config').trigger('click');
       expect(document.querySelector('.map-popover')).not.toBeNull();
