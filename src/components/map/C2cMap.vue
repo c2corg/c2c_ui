@@ -5497,9 +5497,9 @@ defineExpose({
   --layer-button-selected-color: var(--c2c-primary);
   /* darkened as over the map, a tile would stand out on the page instead of receding */
   --layer-button-outside-filter: grayscale(100%) contrast(45%) brightness(115%);
-  --overlay-chip-background: #f3f5f8;
-  --overlay-chip-background-hover: #e6eaf0;
-  --overlay-chip-background-selected: #e7f0fc;
+  --overlay-chip-background: var(--c2c-hover-background);
+  --overlay-chip-background-hover: var(--c2c-grey-lighter);
+  --overlay-chip-background-selected: var(--c2c-primary-light);
 
   position: static;
   max-height: none;
