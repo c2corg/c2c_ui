@@ -674,7 +674,7 @@ import MapEditToolbar, { type MapEditAction } from './MapEditToolbar.vue';
 import OverlayChip from './OverlayChip.vue';
 import SwissProtectionAreaInformation from './SwissProtectionAreaInformation.vue';
 import WinterRouteSheet from './WinterRouteSheet.vue';
-import { BIODIV_KINDS, biodivKind, isAerialArea, OTHER_KIND, type BiodivRule } from './biodiv-areas';
+import { BIODIV_KINDS, biodivKind, isAerialArea, isLargeArea, OTHER_KIND, type BiodivRule } from './biodiv-areas';
 import { useDefaultOverlayButtons, defaultOverlays } from './default-overlays';
 import {
   DENSITY_FETCH_DEBOUNCE,
@@ -860,6 +860,8 @@ export type UserTrack = { id: string; color: string; geometry: Geometry };
 
 // the colour of the BiodivSports areas, by kind (nature reserve, grouse...): those that concern flying are told by
 // their thicker dark outline
+// the fill of a large area (biodiv-areas.ts), a part of that of the others
+const LARGE_AREA_FILL = 0.3;
 const PROTECTION_FILL_COLOR = [
   'match',
   ['get', 'kind'],
@@ -1987,7 +1989,15 @@ function showLayers() {
     map.setPaintProperty(layer.title, 'raster-layer-blend', is3d.value ? 'multiply' : 'normal');
   }
   set('protection-fill', protection);
-  map.setPaintProperty('protection-fill', 'fill-opacity', is3d.value ? 0.4 : opacity * 0.5);
+  // the large areas (a nature reserve over a whole massif) lighter, as on cartes.gouv.fr: the map and the small areas
+  // over them are read, their outline tells where they are
+  const fillOpacity = is3d.value ? 0.4 : opacity * 0.5;
+  map.setPaintProperty('protection-fill', 'fill-opacity', [
+    'case',
+    ['==', ['get', 'large'], true],
+    fillOpacity * LARGE_AREA_FILL,
+    fillOpacity,
+  ]);
   map.setPaintProperty('protection-fill', 'fill-layer-blend', is3d.value ? 'multiply' : 'normal');
   set('protection-line', protection);
   map.setPaintProperty('protection-line', 'line-color', is3d.value ? 'rgb(120, 95, 0)' : 'rgb(100, 100, 100)');
@@ -3877,6 +3887,8 @@ function loadProtectionAreas() {
           properties: {
             // drawn with a thicker dark outline
             aerial: isAerialArea(result.practices),
+            // a lighter fill: it would cover the whole massif
+            large: isLargeArea(result.geometry),
             // its colour
             kind,
             biodivData: JSON.stringify({

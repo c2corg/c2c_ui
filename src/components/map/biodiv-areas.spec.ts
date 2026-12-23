@@ -5,8 +5,10 @@ import {
   biodivKind,
   biodivKindOf,
   biodivRuleName,
+  geometryAreaKm2,
   isAerialArea,
   isAerialRule,
+  isLargeArea,
   OTHER_KIND,
   sensitiveAreaHeader,
 } from './biodiv-areas';
@@ -73,5 +75,35 @@ describe('biodiv-areas', () => {
     expect(biodivRuleName({ code: 'PARAGLIDING-FORBIDDEN', name: 'Parapente interdit' })).toBe('Parapente interdit');
     expect(biodivRuleName({ code: 'MOTORIZED-AIRCRAFT-REGULATED', name: null })).toBe('Motorized aircraft regulated');
     expect(biodivRuleName({ code: 'HORSE-FORBIDDEN', name: '' })).toBe('Horse forbidden');
+  });
+
+  describe('the size of an area', () => {
+    // a square of 0.1° at 45°N: 11.1 km by 7.9 km, 87.6 km²
+    const square = (lon: number, lat: number, side: number) => [
+      [lon, lat],
+      [lon + side, lat],
+      [lon + side, lat + side],
+      [lon, lat + side],
+      [lon, lat],
+    ];
+
+    it('is in km², whatever the direction of the ring, the holes taken off', () => {
+      expect(geometryAreaKm2({ type: 'Polygon', coordinates: [square(6, 45, 0.1)] })).toBeCloseTo(87.6, 0);
+      expect(geometryAreaKm2({ type: 'Polygon', coordinates: [square(6, 45, 0.1).reverse()] })).toBeCloseTo(87.6, 0);
+      expect(
+        geometryAreaKm2({ type: 'Polygon', coordinates: [square(6, 45, 0.1), square(6.02, 45.02, 0.05)] })
+      ).toBeCloseTo(87.6 * 0.75, 0);
+      expect(
+        geometryAreaKm2({ type: 'MultiPolygon', coordinates: [[square(6, 45, 0.1)], [square(7, 45, 0.1)]] })
+      ).toBeCloseTo(175.2, 0);
+      expect(geometryAreaKm2({ type: 'Point', coordinates: [6, 45] })).toBe(0);
+      expect(geometryAreaKm2(null)).toBe(0);
+    });
+
+    it('makes an area large over 10 km²: a nature reserve over a massif, not the area of a species', () => {
+      expect(isLargeArea({ type: 'Polygon', coordinates: [square(6, 45, 0.1)] })).toBe(true);
+      // 0.03°: under 8 km²
+      expect(isLargeArea({ type: 'Polygon', coordinates: [square(6, 45, 0.03)] })).toBe(false);
+    });
   });
 });

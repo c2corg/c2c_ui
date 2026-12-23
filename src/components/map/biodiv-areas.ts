@@ -106,3 +106,39 @@ export function biodivKind(name: string | undefined): BiodivKind {
 
 export const biodivKindOf = (kind: string | undefined) =>
   BIODIV_KINDS.find((candidate) => candidate.kind === kind) ?? OTHER_KIND;
+
+// A large area: the nature reserve of the Hauts de Chartreuse (44 km²), the heart of a park... Around Grenoble, the
+// half of the areas are under 0.3 km², two over 10 km². Their fill, as that of the small ones, would cover the whole
+// massif and the small areas over it: it is lighter, as on cartes.gouv.fr, and their outline tells where they are
+export const LARGE_AREA_KM2 = 10;
+
+// the area of a polygon or multipolygon in degrees (WGS 84), in km²: the shoelace formula on the degrees made
+// kilometres at the latitude of each ring, close enough for an area of a few km² to some hundreds; the holes are taken off
+export function geometryAreaKm2(geometry: { type: string; coordinates?: unknown } | null | undefined): number {
+  if (!geometry) return 0;
+  const polygons =
+    geometry.type === 'Polygon'
+      ? [geometry.coordinates as number[][][]]
+      : geometry.type === 'MultiPolygon'
+        ? (geometry.coordinates as number[][][][])
+        : [];
+  const KM_PER_DEGREE = 111.32;
+  const ringArea = (ring: number[][]) => {
+    if (ring.length < 3) return 0;
+    const latitude = (ring.reduce((sum, [, lat]) => sum + lat, 0) / ring.length) * (Math.PI / 180);
+    let sum = 0;
+    ring.forEach(([x1, y1], i) => {
+      const [x2, y2] = ring[(i + 1) % ring.length];
+      sum += x1 * y2 - x2 * y1;
+    });
+    return (Math.abs(sum) / 2) * KM_PER_DEGREE ** 2 * Math.cos(latitude);
+  };
+  return polygons.reduce(
+    (total, [outer, ...holes]) =>
+      total + (outer ? ringArea(outer) : 0) - holes.reduce((sum, hole) => sum + ringArea(hole), 0),
+    0
+  );
+}
+
+export const isLargeArea = (geometry: Parameters<typeof geometryAreaKm2>[0]) =>
+  geometryAreaKm2(geometry) > LARGE_AREA_KM2;

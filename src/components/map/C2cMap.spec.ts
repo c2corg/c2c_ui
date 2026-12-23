@@ -2691,6 +2691,35 @@ describe('C2cMap', () => {
       state.zoom = 11;
     });
 
+    it('draw a large area (a nature reserve over a massif) lighter than the small ones', async () => {
+      // 0.1° around 45.9°: some 85 km²
+      const reserve = {
+        id: 2,
+        name: 'Réserve naturelle',
+        geometry: {
+          type: 'Polygon',
+          coordinates: [
+            [
+              [6.75, 45.85],
+              [6.85, 45.85],
+              [6.85, 45.95],
+              [6.75, 45.95],
+              [6.75, 45.85],
+            ],
+          ],
+        },
+      };
+      fetchData.mockResolvedValue({ data: { results: [area(1), reserve] } } as never);
+      const { wrapper, map } = await mountMap({ protectionAreasByDefault: true });
+      await moveTo(map, viewAround(6.8, 45.9, 5000));
+      expect(areas(map).map((feature) => feature.properties!.large)).toEqual([false, true]);
+      // at the default opacity of the layer (0.7): 0.35 for a small area, a third of it for a large one
+      const [, , large, small] = map.paint['protection-fill']['fill-opacity'] as [string, unknown, number, number];
+      expect(small).toBeCloseTo(0.35);
+      expect(large).toBeCloseTo(0.105);
+      wrapper.unmount();
+    });
+
     it('are offered by every map, hidden until the user shows them', async () => {
       fetchData.mockResolvedValue({ data: { results: [area(1)] } } as never);
       const { wrapper, map } = await mountMap();
@@ -3716,7 +3745,11 @@ describe('C2cMap', () => {
         'raster-opacity': 0.7,
         'raster-layer-blend': 'multiply',
       });
-      expect(map.paint['protection-fill']).toMatchObject({ 'fill-opacity': 0.4, 'fill-layer-blend': 'multiply' });
+      expect(map.paint['protection-fill']).toMatchObject({
+        // 0.4, and lighter for a large area
+        'fill-opacity': ['case', ['==', ['get', 'large'], true], expect.closeTo(0.12), 0.4],
+        'fill-layer-blend': 'multiply',
+      });
       expect(map.paint['IGN Slopes']).toEqual({ 'raster-opacity': 0.4 });
       expect(map.getLayer('Expert slopes')).toMatchObject({ paint: { 'raster-layer-blend': 'multiply' } });
       wrapper.unmount();
