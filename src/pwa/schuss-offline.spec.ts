@@ -1,3 +1,4 @@
+// @vitest-environment node
 // The game for the hut kept for offline: its view, its font and its dictionary fetched once online
 import { describe, expect, it, vi } from 'vitest';
 

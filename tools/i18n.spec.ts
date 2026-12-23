@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
 import { buildPo, type LocaleMessages, parsePo, setTranslation } from './i18n.ts';

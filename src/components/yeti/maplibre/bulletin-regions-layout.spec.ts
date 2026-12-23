@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
 import { currentIds, hiddenIds, idsByLevel, interiorPoint, isCurrent, ratedRows } from './bulletin-regions-layout';

@@ -1,3 +1,4 @@
+// @vitest-environment node
 // Slalom gates in the ski game: the steering is in slope pixels, so the gates must be too, whatever the screen width
 import { describe, expect, it } from 'vitest';
 

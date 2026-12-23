@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
 import { editGeometryToRoute, routeBounds, routeLinesOf, routeToEditGeometry } from './route-edit';
