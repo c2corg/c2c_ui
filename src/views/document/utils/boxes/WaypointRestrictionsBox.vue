@@ -10,11 +10,11 @@
         </span>
       </div>
 
-      <div v-if="restriction.alert" class="notification is-danger is-light restriction-alert">
+      <div v-if="hasText(restriction.alert)" class="notification is-danger is-light restriction-alert">
         <fa-icon icon="triangle-exclamation" class="mr-1" />
         <span class="restriction-text">{{ restriction.alert }}</span>
       </div>
-      <div v-if="restriction.restrictions" class="restriction-field">
+      <div v-if="hasText(restriction.restrictions)" class="restriction-field">
         <p class="has-text-weight-bold">{{ $gettext('Restrictions') }}</p>
         <p class="restriction-text">{{ restriction.restrictions }}</p>
       </div>
@@ -61,19 +61,29 @@ const shown = computed(() =>
 // the FFVL writes it
 // $gettext('Open') $gettext('Open, authorisation always required') $gettext('Forbidden without authorisation')
 // $gettext('Forbidden') $gettext('Temporarily closed')
-const STATUSES: Record<string, { label: string; level: 'success' | 'warning' | 'danger' }> = {
-  actif: { label: 'Open', level: 'success' },
-  actif_autorisation_systematique_requise: { label: 'Open, authorisation always required', level: 'warning' },
-  interdit_sauf_autorisation: { label: 'Forbidden without authorisation', level: 'danger' },
-  interdit: { label: 'Forbidden', level: 'danger' },
-  non_praticable_temporaire: { label: 'Temporarily closed', level: 'danger' },
+// a Map, so that a status such as 'constructor' is not found on the prototype of an object
+const STATUSES = new Map<string, { label: string; level: 'success' | 'warning' | 'danger' }>([
+  ['actif', { label: 'Open', level: 'success' }],
+  ['actif_autorisation_systematique_requise', { label: 'Open, authorisation always required', level: 'warning' }],
+  ['interdit_sauf_autorisation', { label: 'Forbidden without authorisation', level: 'danger' }],
+  ['interdit', { label: 'Forbidden', level: 'danger' }],
+  ['non_praticable_temporaire', { label: 'Temporarily closed', level: 'danger' }],
+]);
+const statusLabel = (status: string) => {
+  const known = STATUSES.get(status);
+  return known ? $gettext(known.label) : status;
 };
-const statusLabel = (status: string) => (STATUSES[status] ? $gettext(STATUSES[status].label) : status);
-const statusClass = (status: string) => (STATUSES[status] ? `is-${STATUSES[status].level}` : 'is-light');
+const statusClass = (status: string) => {
+  const known = STATUSES.get(status);
+  return known ? `is-${known.level}` : 'is-light';
+};
+
+// a text made only of spaces or line breaks is no text
+const hasText = (text: string | null | undefined) => !!text?.trim();
 
 // many sites of the FFVL say there is nothing to say ('RAS', 'néant'): no section for those
 const NOTHING = /^\s*(r\.?\s*a\.?\s*s\.?|rien à signaler|néant|aucune?|non|sans objet)\s*$/i;
-const meaningful = (text: string | null | undefined) => !!text && !NOTHING.test(text);
+const meaningful = (text: string | null | undefined) => hasText(text) && !NOTHING.test(text as string);
 
 // the page of the site, from its id (the url of the waypoint may be another address of the same site)
 const siteUrl = (restriction: WaypointRestriction) =>

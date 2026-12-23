@@ -80,16 +80,25 @@ describe('WaypointRestrictionsBox', () => {
     expect(tagOf('interdit').text()).toBe('Forbidden');
     expect(tagOf('en_cours_de_validation').text()).toBe('en_cours_de_validation');
     expect(tagOf('en_cours_de_validation').classes()).toContain('is-light');
+    // names of the prototype of an object are no statuses
+    for (const status of ['constructor', 'toString', '__proto__']) {
+      expect(tagOf(status).text()).toBe(status);
+      expect(tagOf(status).classes()).toContain('is-light');
+    }
   });
 
   it('leaves out what says there is nothing to say, and the missing parts', () => {
-    for (const warnings of ['RAS', 'r.a.s.', 'Rien à signaler', 'néant']) {
+    for (const warnings of ['RAS', 'r.a.s.', 'Rien à signaler', 'néant', '   ', '\n\n', ' \t\r\n ']) {
       expect(
         mountBox([restriction({ warnings })])
           .find('.restriction-field')
           .exists()
       ).toBe(false);
     }
+    // texts made only of spaces or line breaks
+    const blank = mountBox([restriction({ alert: ' \n ', restrictions: '\n\t' })]);
+    expect(blank.find('.restriction-alert').exists()).toBe(false);
+    expect(blank.find('.restriction-field').exists()).toBe(false);
     const wrapper = mountBox([restriction({ status: null, source_updated_at: null, warnings: 'ras, sauf le vent' })]);
     expect(wrapper.find('.tag').exists()).toBe(false);
     expect(wrapper.find('.restriction-alert').exists()).toBe(false);
