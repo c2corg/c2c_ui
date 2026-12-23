@@ -96,6 +96,15 @@ describe('ItinevertCityView', () => {
     expect(wrapper.find('.itinevert-city-word').text()).toContain('Write it');
   });
 
+  it('shows the page of the town whose access points chose the hubs', async () => {
+    getHubs.mockResolvedValue({ data: { insee: '38185', hubs: [hub, { ...hub, id: 'stop_area:2', page: 281891 }] } });
+    const wrapper = await mountView('grenoble');
+
+    const word = wrapper.find('.itinevert-city-word').text();
+    expect(word).toContain('Edit');
+    expect(word).not.toContain('Write it');
+  });
+
   it('tells when the town has no page', async () => {
     const wrapper = await mountView('atlantis');
 

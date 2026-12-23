@@ -30,12 +30,6 @@ export const ITINEVERT_CITIES: readonly ItinevertCity[] = [
   { slug: 'tours', name: 'Tours', lon: 0.6936, lat: 47.3897, insee: '37261' },
 ];
 
-/**
- * The collaborative article of a town ("the word of the members"), by slug: none yet, the community writes them, then
- * their ids go here
- */
-export const ITINEVERT_CITY_ARTICLES: Readonly<Record<string, number>> = {};
-
 export function findCity(slug: unknown): ItinevertCity | undefined {
   return ITINEVERT_CITIES.find((city) => city.slug === slug);
 }

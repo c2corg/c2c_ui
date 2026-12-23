@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildListingQuery, ITINEVERT_PARTNERS } from './itinevert-landing';
+import { buildListingQuery, ITINEVERT_PARTNERS, outingDays } from './itinevert-landing';
 import { toSearchQuery } from './itinevert-search';
 
 describe('the query of the routes listing of the landing page', () => {
@@ -39,5 +39,19 @@ describe('the partners of the landing page', () => {
       'Alpes-là',
     ]);
     expect(ITINEVERT_PARTNERS.every((partner) => partner.logo)).toBe(true);
+  });
+});
+
+describe('the number of days of an outing', () => {
+  it('counts the first and the last day', () => {
+    expect(outingDays({ date_start: '2026-12-05', date_end: '2026-12-05' })).toBe(1);
+    expect(outingDays({ date_start: '2026-10-28', date_end: '2026-11-01' })).toBe(5);
+    // over the change of time
+    expect(outingDays({ date_start: '2026-10-24', date_end: '2026-10-26' })).toBe(3);
+  });
+
+  it('is one day without its dates', () => {
+    expect(outingDays({ date_start: '2026-12-05' })).toBe(1);
+    expect(outingDays({})).toBe(1);
   });
 });

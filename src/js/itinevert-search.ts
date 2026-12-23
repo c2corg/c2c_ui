@@ -34,6 +34,8 @@ export type Hub = {
   cached?: boolean;
   /** The distance from the address of the search, in meters */
   distance?: number;
+  /** The page of the town (an article) whose access point chose the hub: none for a hub of the rule */
+  page?: number;
 };
 
 export type HubsAnswer = { insee: string | null; hubs: Hub[]; day_class?: string };
