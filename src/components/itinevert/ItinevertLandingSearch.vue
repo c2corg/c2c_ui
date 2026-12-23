@@ -23,7 +23,8 @@
             :hubs="hubs"
             :hubs-loading="hubsLoading"
             :insee="insee"
-            :hub-label="hubLabel" fullwidth
+            :hub-label="hubLabel"
+            fullwidth
             @select-saved="selectSavedHub"
           />
           <span
@@ -224,7 +225,6 @@ async function search() {
   font-size: 0.85rem;
   font-style: italic;
 }
-
 
 .landing-search-levels {
   margin-top: 1.5rem;
