@@ -2776,7 +2776,6 @@ function onDocumentsClick(event: MapMouseEvent) {
     if (!tracksIn(hitsAt(event.point, tolerance, trackLayerIds)).length) return;
   }
   const click = ++protectionClicks;
-  closeProtectionSheet();
   // a lookup of the most recent documents, still running, is for an older click
   recentRequest?.abort();
   closeSheet();
@@ -2847,11 +2846,16 @@ function identifySwissProtection(event: MapMouseEvent, state: { click: number })
       if (data.results?.length) {
         // if there are several results, then there must be an area and an allowed path. select area
         if (state.click !== protectionClicks) return;
-        openProtectionCard(SwissProtectionAreaInformation, {
-          data:
-            data.results.find((result: { geometry: { type: string } }) => result.geometry.type === 'MultiPolygon') ??
-            data.results[0],
-        });
+        openProtectionCard(
+          SwissProtectionAreaInformation,
+          {
+            data:
+              data.results.find((result: { geometry: { type: string } }) => result.geometry.type === 'MultiPolygon') ??
+              data.results[0],
+          },
+          // after a tap, the click a phone sends must not follow its links either
+          isTouch(event)
+        );
       }
     });
 }
@@ -2993,6 +2997,9 @@ function hitsFor(handler: MapPointerHandler, event: MapMouseEvent) {
 function dispatchClick(event: MapMouseEvent) {
   clickCount++;
   if (!(event.originalEvent as MouseEvent | undefined)?.shiftKey) resetCount++;
+  // the card of a sensitive area goes with any click in the map, even one a handler before the documents takes (a
+  // station, a blank click in 3D); the click on another area opens its own after
+  closeProtectionSheet();
   for (const handler of handlers.list()) {
     if (handler.onClick && handler.onClick(event, hitsFor(handler, event)) === true) return;
   }

@@ -152,7 +152,8 @@ export const PROTECTION_OUTLINE_COLOR = 'rgb(128, 42, 66)';
 const REGULATORY_KINDS: readonly string[] = ['nature-reserve', 'biotope-order', 'hunting-reserve'];
 
 // Biodiv'Sports gives the regulations (rules) of the regulatory areas only: nature reserves, orders of protection,
-// hunting reserves, natural areas of a department (ENS). The kind read in the name stands for an area without them
+// hunting reserves, a natural area of a department (ENS) under an order. The kind read in the name stands for an area
+// without them; an ENS without them binds no one: a recommendation
 export function biodivStatus(kind: string | undefined, rules: BiodivRule[] | undefined): BiodivStatus {
   return rules?.length || (kind && REGULATORY_KINDS.includes(kind)) ? 'regulated' : 'recommended';
 }

@@ -5,6 +5,7 @@ import { defineComponent, h, reactive } from 'vue';
 import type { LocationQueryRaw, Router } from 'vue-router';
 
 import C2cMap from './C2cMap.vue';
+import type { MapPointerHandler } from './map-extension';
 import { FakeMap, resetMocks, state } from './maplibre-mock';
 import { mountMap as mount } from './test-utils';
 import { storeWaypointsOverlay } from './waypoints-overlay';
@@ -3011,6 +3012,17 @@ describe('C2cMap', () => {
 
       // a click where there is no area closes it
       map.rendered = [];
+      click(map);
+      await flushPromises();
+      expect(sheet().exists()).toBe(false);
+
+      // and one an overlay takes before the documents (a station, whose card opens in the popup)
+      map.rendered = [area];
+      click(map);
+      await flushPromises();
+      expect(sheet().exists()).toBe(true);
+      const station: MapPointerHandler = { priority: 40, onClick: () => true };
+      (wrapper.vm as unknown as { addPointerHandler: (h: MapPointerHandler) => void }).addPointerHandler(station);
       click(map);
       await flushPromises();
       expect(sheet().exists()).toBe(false);
