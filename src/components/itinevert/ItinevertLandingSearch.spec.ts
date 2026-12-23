@@ -30,7 +30,12 @@ const mountForm = async (proposition: object = town) => {
   const wrapper = mount(ItinevertLandingSearch, {
     global: {
       plugins: [router],
-      config: { globalProperties: { $gettext: (text: string) => text } as never },
+      config: {
+        globalProperties: {
+          $gettext: (text: string, params?: Record<string, string>) =>
+            typeof params === 'object' ? text.replace(/%\{(\w+)\}/g, (_, key: string) => params[key]) : text,
+        } as never,
+      },
       stubs: {
         FaIcon: true,
         InputAddress: {
@@ -53,7 +58,7 @@ describe('ItinevertLandingSearch', () => {
     getReachable.mockReset().mockResolvedValue({ data: { origin: hub.id, date: '2026-12-19', routes: [] } });
   });
 
-  it('redirects to the routes listing with the search and the filters of the level', async () => {
+  it('redirects to the routes listing with the search, the activity and the filters of the level', async () => {
     const { wrapper, router } = await mountForm();
     await wrapper.findAll('.landing-level')[1].trigger('click');
     await wrapper.find('input[type=date]').setValue('2026-12-19');
@@ -72,25 +77,40 @@ describe('ItinevertLandingSearch', () => {
     });
   });
 
-  it('redirects with the search alone when no level is chosen', async () => {
+  it('starts with the first level, and has the activity alone when the user chooses the filters', async () => {
     const { wrapper, router } = await mountForm();
+    expect(wrapper.findAll('.landing-level')[0].attributes('aria-pressed')).toBe('true');
+    await wrapper.find('select[id$=activity]').setValue('snowshoeing');
+    await wrapper.findAll('.landing-level')[4].trigger('click');
     await wrapper.find('input[type=date]').setValue('2026-12-19');
     await flushPromises();
     await wrapper.find('form').trigger('submit');
     await flushPromises();
 
-    expect(router.currentRoute.value.query).toEqual({ itv: 'stop_area:1,2026-12-19', itvp: '5.715,45.191' });
+    expect(router.currentRoute.value.query).toEqual({
+      act: 'snowshoeing',
+      itv: 'stop_area:1,2026-12-19',
+      itvp: '5.715,45.191',
+    });
   });
 
-  it('shows the filters of the chosen level, and drops them when it is chosen again', async () => {
+  it('tells what the level filters, the dangerous one in red', async () => {
     const { wrapper } = await mountForm();
-    const button = wrapper.findAll('.landing-level')[0];
-    expect(wrapper.find('.landing-presets').exists()).toBe(false);
-    await button.trigger('click');
-    expect(wrapper.find('.landing-presets').text()).toContain('T1 - T2');
-    expect(wrapper.find('.landing-presets').text()).toContain('0 - 600 m');
-    await button.trigger('click');
-    expect(wrapper.find('.landing-presets').exists()).toBe(false);
+    expect(wrapper.find('.landing-level-summary').text()).toBe(
+      'T1 to T2 · less than 600 m of height difference · one day at most'
+    );
+    await wrapper.findAll('.landing-level')[3].trigger('click');
+    expect(wrapper.find('.landing-level-summary').classes()).toContain('is-dangerous');
+    expect(wrapper.find('.landing-level-summary').text()).toContain('T4 to T5');
+  });
+
+  it('shows when the search of the hub is not computed yet', async () => {
+    getHubs.mockResolvedValue({ data: { insee: '38185', hubs: [{ ...hub, cached: false }] } });
+    const { wrapper } = await mountForm();
+    await wrapper.find('input[type=date]').setValue('2026-12-19');
+    await flushPromises();
+
+    expect(wrapper.find('.landing-search-new').exists()).toBe(true);
   });
 
   it('stays on the page with a message when the search fails', async () => {

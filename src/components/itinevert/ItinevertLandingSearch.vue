@@ -3,7 +3,7 @@
     <div class="landing-search-fields">
       <div class="landing-search-field">
         <!-- the input of input-address takes no id: a caption, not a label -->
-        <span class="landing-search-caption">{{ $gettext('From my town') }}</span>
+        <span class="landing-search-caption">{{ $gettext('I leave from the town') }}</span>
         <input-address
           :placeholder="$gettext('Enter a town')"
           :show-address-propositions="true"
@@ -12,12 +12,24 @@
       </div>
 
       <div v-if="hubs.length" class="landing-search-field">
-        <label :for="`${id}-hub`">{{ $gettext('Leaving from') }}</label>
-        <span v-if="hubs.length === 1" :id="`${id}-hub`" class="landing-search-single">{{ hubLabel(hubs[0]) }}</span>
-        <span v-else class="select is-fullwidth">
-          <select :id="`${id}-hub`" v-model="origin">
-            <option v-for="hub of hubs" :key="hub.id" :value="hub.id">{{ hubLabel(hub) }}</option>
-          </select>
+        <label :for="`${id}-hub`">{{ $gettext('From the transport hub') }}</label>
+        <span class="landing-search-hub">
+          <span v-if="hubs.length === 1" :id="`${id}-hub`" class="landing-search-single">{{ hubLabel(hubs[0]) }}</span>
+          <span v-else class="select is-fullwidth">
+            <select :id="`${id}-hub`" v-model="origin">
+              <option v-for="hub of hubs" :key="hub.id" :value="hub.id">{{ hubLabel(hub) }}</option>
+            </select>
+          </span>
+          <span
+            v-if="selectedHub && !selectedHub.cached"
+            class="landing-search-new"
+            tabindex="0"
+            role="img"
+            :title="notComputedTitle"
+            :aria-label="notComputedTitle"
+          >
+            <fa-icon icon="clock" aria-hidden="true" />
+          </span>
         </span>
       </div>
       <p v-else-if="hubsLoading" class="landing-search-field landing-search-loading">
@@ -33,6 +45,15 @@
           }}
         </span>
       </div>
+
+      <div class="landing-search-field">
+        <label :for="`${id}-activity`">{{ $gettext('Activity') }}</label>
+        <span class="select is-fullwidth">
+          <select :id="`${id}-activity`" v-model="activity">
+            <option v-for="item of activities" :key="item" :value="item">{{ $gettext(item, 'activities') }}</option>
+          </select>
+        </span>
+      </div>
     </div>
 
     <fieldset class="landing-search-levels">
@@ -40,35 +61,27 @@
       <div class="landing-levels">
         <button
           v-for="item of levels"
-          :key="item.id"
+          :key="item"
           type="button"
-          class="landing-level"
-          :class="{ 'is-selected': level?.id === item.id, 'is-danger': item.id === 'expert' }"
-          :aria-pressed="level?.id === item.id"
-          @click="toggleLevel(item)"
+          class="button landing-level"
+          :class="{
+            'is-primary': level === item && item !== dangerousLevel,
+            'is-danger': level === item && item === dangerousLevel,
+          }"
+          :aria-pressed="level === item"
+          @click="level = item"
         >
-          <strong>{{ levelTitle(item.id) }}</strong>
-          <span>{{ levelDescription(item.id) }}</span>
+          {{ levelTitle(item) }}
         </button>
       </div>
-      <ul v-if="level" class="tags landing-presets">
-        <li class="tag">
-          {{ $gettext('Activities') }}:
-          {{ level.activities.map((activity) => $gettext(activity, 'activities')).join(', ') }}
-        </li>
-        <li v-for="rating of level.ratings" :key="rating.key" class="tag">
-          {{ $gettext(rating.field) }}: {{ rating.min }} - {{ rating.max }}
-        </li>
-        <li v-if="level.heightDiffMax !== undefined" class="tag">
-          {{ $gettext('height_diff_up') }}: 0 - {{ level.heightDiffMax }} m
-        </li>
-      </ul>
+      <p class="landing-level-summary" :class="{ 'is-dangerous': level === dangerousLevel }">{{ summary }}</p>
     </fieldset>
 
     <div class="landing-search-actions">
       <button type="submit" class="button is-primary is-medium" :disabled="!origin || !date || searching">
         <fa-icon v-if="searching" icon="circle-notch" spin aria-hidden="true" />
-        <span>{{ $gettext('Find routes') }}</span>
+        <fa-icon v-else icon="search" aria-hidden="true" />
+        <span>{{ $gettext('See the reachable routes') }}</span>
       </button>
     </div>
     <p v-if="errorMessage" class="landing-search-error">{{ errorMessage }}</p>
@@ -76,56 +89,84 @@
 </template>
 
 <script setup lang="ts">
-import { ref, useId } from 'vue';
+import { computed, ref, useId } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { useHubSearch } from '@/js/composables/hub-search';
 import { ensureItinevertSearch } from '@/js/composables/itinevert-search';
 import { buildListingQuery } from '@/js/itinevert-landing';
-import { ITINEVERT_LEVELS, type ItinevertLevel, type ItinevertLevelId } from '@/js/itinevert-levels';
+import {
+  DANGEROUS_LEVEL,
+  ITINEVERT_ACTIVITIES,
+  ITINEVERT_LEVEL_IDS,
+  type ItinevertActivity,
+  type ItinevertLevelId,
+  levelPreset,
+} from '@/js/itinevert-levels';
 import { toSearchQuery } from '@/js/itinevert-search';
 
 const { $gettext } = useGlobalProperties();
 const router = useRouter();
 const id = `landing-search-${useId()}`;
 
-const { today, maxDate, town, date, hubs, origin, hubsLoading, errorMessage, hubLabel, errorMessageOf, selectTown } =
-  useHubSearch();
+const {
+  today,
+  maxDate,
+  town,
+  date,
+  hubs,
+  origin,
+  hubsLoading,
+  errorMessage,
+  selectedHub,
+  notComputedTitle,
+  hubLabel,
+  errorMessageOf,
+  selectTown,
+} = useHubSearch();
 
-const levels = ITINEVERT_LEVELS;
-const level = ref<ItinevertLevel | undefined>();
+const activities = ITINEVERT_ACTIVITIES;
+const levels = ITINEVERT_LEVEL_IDS;
+const dangerousLevel = DANGEROUS_LEVEL;
+const activity = ref<ItinevertActivity>('hiking');
+// the level of the mockup chosen first
+const level = ref<ItinevertLevelId>('family');
 const searching = ref(false);
-
-function toggleLevel(item: ItinevertLevel) {
-  level.value = level.value?.id === item.id ? undefined : item;
-}
 
 function levelTitle(levelId: ItinevertLevelId): string {
   switch (levelId) {
-    case 'beginner':
-      return $gettext('Beginner / family');
-    case 'intermediate':
-      return $gettext('Intermediate');
+    case 'family':
+      return $gettext('Beginner or family');
+    case 'regular':
+      return $gettext('Regular');
     case 'confirmed':
       return $gettext('Confirmed');
+    case 'expert':
+      return $gettext('Expert: exposed alpine terrain');
     default:
-      return $gettext('Expert');
+      return $gettext('I choose my filters');
   }
 }
 
-function levelDescription(levelId: ItinevertLevelId): string {
-  switch (levelId) {
-    case 'beginner':
-      return $gettext('Easy and short outings, with children too');
-    case 'intermediate':
-      return $gettext('Day outings, up to 1200 m of height difference');
-    case 'confirmed':
-      return $gettext('No limit of height difference, but no very technical terrain');
-    default:
-      return $gettext('Dangerous terrain: mountaineering, climbing and ski touring need experience and equipment');
+/** What the level filters, for the chosen activity */
+const summary = computed(() => {
+  const preset = levelPreset(level.value, activity.value);
+  const parts: string[] = [];
+  if (preset.rating) {
+    parts.push($gettext('%{min} to %{max}', { min: preset.rating.min, max: preset.rating.max }));
   }
-}
+  if (preset.heightDiffMax !== undefined) {
+    parts.push($gettext('less than %{meters} m of height difference', { meters: String(preset.heightDiffMax) }));
+  }
+  if (preset.oneDay) {
+    parts.push($gettext('one day at most'));
+  }
+  if (level.value === DANGEROUS_LEVEL) {
+    parts.push($gettext('exposed passages where a fall can be fatal'));
+  }
+  return parts.length ? parts.join(' · ') : $gettext('No filter added');
+});
 
 async function search() {
   if (!origin.value || !date.value) {
@@ -137,7 +178,7 @@ async function search() {
   try {
     // computed before the listing reads it
     await ensureItinevertSearch(searchQuery);
-    await router.push({ name: 'routes', query: buildListingQuery(searchQuery, level.value) });
+    await router.push({ name: 'routes', query: buildListingQuery(searchQuery, level.value, activity.value) });
   } catch (error) {
     errorMessage.value = errorMessageOf(error);
   } finally {
@@ -191,55 +232,30 @@ async function search() {
 }
 
 .landing-levels {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 0.75rem;
-}
-
-@media screen and (--c2c-max-tablet) {
-  .landing-levels {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
-@media screen and (--c2c-phone) {
-  .landing-levels {
-    grid-template-columns: 1fr;
-  }
-}
-
-.landing-level {
   display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  padding: 0.75rem;
-  text-align: left;
-  background: var(--app-surface);
-  border: 2px solid var(--c2c-grey-light);
-  border-radius: 6px;
-  cursor: pointer;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
 
-  span {
-    font-size: 0.85rem;
-  }
+.landing-level-summary {
+  margin-top: 0.75rem;
+  font-weight: 600;
 
-  &:hover,
-  &:focus-visible {
-    border-color: var(--c2c-primary);
-  }
-
-  &.is-selected {
-    border-color: var(--c2c-primary);
-    background: var(--c2c-primary-light);
-  }
-
-  &.is-danger.is-selected {
-    border-color: var(--c2c-danger);
+  &.is-dangerous {
+    color: var(--c2c-danger);
   }
 }
 
-.landing-presets {
-  margin-top: 0.75rem;
+.landing-search-hub {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+}
+
+.landing-search-new {
+  color: var(--c2c-grey-dark);
+  cursor: help;
 }
 
 .landing-search-actions {
