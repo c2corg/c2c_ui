@@ -288,6 +288,42 @@ describe('bulletinsOverlay', () => {
     expect(click(300, 300, [fill])).toBe(false);
     expect(host.popup.isOpen()).toBe(false);
   });
+  it('has the pointer cursor on the diamond, unless a document is there', async () => {
+    const map = newMap();
+    map.project = (() => ({ x: 100, y: 100 })) as never;
+    const host = fakeHost();
+    const Yetix = useYetixStore();
+    bulletinsOverlay((text) => text).add(map as never, anchors, host);
+    Yetix.setShowAvalancheBulletins(true);
+    await flushPromises();
+    const handler = host.handlers.find(({ onHover }) => onHover)!;
+    const diamond = {
+      properties: { id: 'FR-03', level: 3 },
+      geometry: { type: 'Point', coordinates: [6.5, 45.5] },
+      layer: { id: 'yeti-bulletins-diamonds' },
+    };
+    const hover = (x: number, hits: unknown[]) => handler.onHover!({ point: { x, y: 100 } } as never, hits as never);
+
+    expect(hover(100, [diamond])).toBe(true);
+    expect(map.canvas.style.cursor).toBe('pointer');
+    // where its image is empty
+    expect(hover(65, [diamond])).toBe(false);
+    expect(map.canvas.style.cursor).toBe('');
+    // the cursor of another overlay stays
+    map.canvas.style.cursor = 'pointer';
+    hover(300, []);
+    expect(map.canvas.style.cursor).toBe('pointer');
+    map.canvas.style.cursor = '';
+
+    host.hasDocumentAt.mockReturnValueOnce(true);
+    expect(hover(100, [diamond])).toBe(false);
+    expect(map.canvas.style.cursor).toBe('');
+
+    hover(100, [diamond]);
+    Yetix.setShowAvalancheBulletins(false);
+    await nextTick();
+    expect(map.canvas.style.cursor).toBe('');
+  });
   it('takes the colour and the diamond of a rating away when its bulletin ends, and asks for the next ones', async () => {
     const end = Date.now() + 60 * 60 * 1000;
     vi.mocked(avalancheBulletins.getLatestRatings).mockResolvedValueOnce([

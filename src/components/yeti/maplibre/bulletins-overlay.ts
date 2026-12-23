@@ -403,6 +403,14 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
           selected = null;
           if (host.popup.isOpen(owner)) host.popup.close(owner);
         };
+        // only the cursor set here is taken away, not that of another overlay
+        let hovering = false;
+        const unhover = () => {
+          if (!hovering) return;
+          hovering = false;
+          map.getCanvas().style.cursor = '';
+        };
+        base.onRemove(unhover);
         watch(
           shown,
           (show) => {
@@ -411,7 +419,10 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
               load();
               // the map may have moved while it was hidden
               if (regions.length) updateDiamonds();
-            } else close();
+            } else {
+              close();
+              unhover();
+            }
           },
           { immediate: true }
         );
@@ -452,19 +463,22 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
           selected = data.regionId;
         };
 
-        // the region of a click: anywhere in it as long as it has its colour, on its diamond only after (the fills are still
-        // found under the pointer, with nothing to see)
-        const regionAt = (event: MapMouseEvent, hits: MapGeoJSONFeature[]) => {
-          if (map.getZoom() < BORDER_ZOOM_MAPLIBRE) {
-            return hits.find((hit) => hit.layer.id !== DIAMONDS)?.properties as AvalancheRegionProperties | undefined;
-          }
-          const diamond = hits.find((hit) => {
+        // the diamond under the pointer, on what is drawn of it
+        const diamondAt = (event: MapMouseEvent, hits: MapGeoJSONFeature[]) =>
+          hits.find((hit) => {
             if (hit.layer.id !== DIAMONDS) return false;
             const centre = map.project((hit.geometry as GeoJSON.Point).coordinates as [number, number]);
             const x = event.point.x - centre.x;
             const y = event.point.y - centre.y;
             return x >= DIAMOND_BOX.left && x <= DIAMOND_BOX.right && y >= DIAMOND_BOX.top && y <= DIAMOND_BOX.bottom;
           });
+        // the region of a click: anywhere in it as long as it has its colour, on its diamond only after (the fills are still
+        // found under the pointer, with nothing to see)
+        const regionAt = (event: MapMouseEvent, hits: MapGeoJSONFeature[]) => {
+          if (map.getZoom() < BORDER_ZOOM_MAPLIBRE) {
+            return hits.find((hit) => hit.layer.id !== DIAMONDS)?.properties as AvalancheRegionProperties | undefined;
+          }
+          const diamond = diamondAt(event, hits);
           return diamond && regions.find((region) => region.properties.id === diamond.properties.id)?.properties;
         };
 
@@ -500,6 +514,21 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
           },
         });
         base.onRemove(close);
+        // the pointer cursor on a diamond. A handler of its own: the regions are not looked for at each move
+        base.addHandler(host, {
+          priority: 50,
+          layers: [DIAMONDS],
+          onHover(event, hits: MapGeoJSONFeature[]) {
+            // a document or a track over the diamond has the pointer, as it has the click
+            if (!shown() || !diamondAt(event, hits) || host.hasDocumentAt(event)) {
+              unhover();
+              return false;
+            }
+            hovering = true;
+            map.getCanvas().style.cursor = 'pointer';
+            return true;
+          },
+        });
       });
     },
     remove: () => base.stop(),
