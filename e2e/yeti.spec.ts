@@ -37,8 +37,8 @@ test('Yeti: a click on the map gives the forecast, over the regions of the bulle
   // the widget of Meteoblue: its address is what tells the place that was clicked
   await page.route(/meteoblue\.com/, (route) => route.fulfill({ contentType: 'text/html', body: '<html></html>' }));
   // one region over the whole Alps, whatever the regions of the API
-  const regions = page.waitForResponse(/:6543\/avalanche-regions/);
-  await page.route(/:6543\/avalanche-regions/, (route) =>
+  const regions = page.waitForResponse(/:6543\/avalanche\/regions\/polygons/);
+  await page.route(/:6543\/avalanche\/regions\/polygons/, (route) =>
     route.fulfill({
       contentType: 'application/json',
       headers: { 'access-control-allow-origin': '*' },

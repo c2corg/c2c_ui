@@ -31,8 +31,8 @@ import BulletinPopup, { type BulletinPopupData } from './popups/BulletinPopup.vu
 import type { MapAnchors } from '@/components/map/map-extension';
 import { useYetixStore } from '@/components/yeti/yetix';
 import avalancheBulletins, {
+  type AvalancheDangerDay,
   type AvalancheRegionProperties,
-  type RegionRating,
 } from '@/js/apis/avalanche-bulletin-service';
 import { getRegionGeoJson } from '@/js/apis/avalanche-regions';
 import { dangerColor } from '@/js/danger-colors';
@@ -83,19 +83,22 @@ const fade = (opacity: number): ExpressionSpecification => [
 ];
 // the width of the borders: doubled once the colour is gone
 const BORDER_WIDTH: ExpressionSpecification = ['step', ['zoom'], 1, BORDER_ZOOM_MAPLIBRE + 0.001, 2];
-// the inner band: wide (a line is centred on the border, the half outside is hidden under the neighbour's colour or
-// the map) while the colour fades, narrow after it
-const BAND_WIDTH: ExpressionSpecification = [
+// the inner band: wide while the colour fades, narrow after it. Inside the region only (its line is moved inwards by half
+// its width): centred on the border, the band of the region drawn last would cover the one of its neighbour
+const bandWidth = (factor: number): ExpressionSpecification => [
   'interpolate',
   ['linear'],
   ['zoom'],
   ml(FADE_START_ZOOM),
-  6,
+  3 * factor,
   BORDER_ZOOM_MAPLIBRE,
-  12,
+  6 * factor,
   BORDER_ZOOM_MAPLIBRE + 1,
-  6,
+  3 * factor,
 ];
+const BAND_WIDTH = bandWidth(1);
+// positive: towards the inside of a polygon
+const BAND_OFFSET = bandWidth(0.5);
 const LEVELS = [0, 1, 2, 3, 4, 5];
 // the ratings change with every bulletin (and end with it): fetched again once old, or when one of them is over
 const RATINGS_MAX_AGE = 15 * 60 * 1000;
@@ -171,6 +174,7 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
               'line-color': ratedColor(new Map()) as string,
               'line-opacity': 0.75,
               'line-width': BAND_WIDTH,
+              'line-offset': BAND_OFFSET,
             },
           },
           anchors.overlays
@@ -222,9 +226,9 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
 
         // --- what the layer shows: each part loaded (and retried) on its own whenever the layer is shown
         let regions: Region[] = [];
-        let ratings: RegionRating[] = [];
-        // the region ids covered by a service (any coverage), for the MeteoMont rule; null while /services is not known
-        // yet, or the endpoint is missing: a current rating is enough proof of coverage either way
+        let ratings: AvalancheDangerDay[] = [];
+        // the region ids covered by a service (any coverage), for the MeteoMont rule; null while the regions of the API
+        // are not known yet: a current rating is enough proof of coverage either way
         let covered: Set<string> | null = null;
         const points = new Map<string, GeoJSON.Position>();
 
@@ -272,7 +276,7 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
                 ? [
                     {
                       type: 'Feature' as const,
-                      properties: { id, level: rows.get(id)!.maxRating },
+                      properties: { id, level: rows.get(id)!.danger.max },
                       geometry: { type: 'Point' as const, coordinates },
                     },
                   ]
@@ -290,7 +294,6 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
           regionsLoading = true;
           getRegionGeoJson(useLanguageStore().current)
             .then((features) => {
-              // none: the endpoint is not deployed yet
               if (!features.length || removed) return;
               regions = features as Region[];
               points.clear();
@@ -336,7 +339,7 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
           }
           ratingsLoading = true;
           return avalancheBulletins
-            .getLatestRatings()
+            .getLatestDays()
             .then((rows) => {
               if (removed) return false;
               ratings = rows;
@@ -345,7 +348,7 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
               // the first to end of those still current
               ratingsExpireAt = Math.min(
                 Infinity,
-                ...rows.filter((row) => isCurrent(row)).map((row) => Date.parse(row.validEnd ?? '') || Infinity)
+                ...rows.filter((row) => isCurrent(row)).map((row) => Date.parse(row.danger.validEnd ?? '') || Infinity)
               );
               refreshStyles();
               scheduleExpiry();
@@ -360,13 +363,11 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
           if (covered || servicesLoading) return;
           servicesLoading = true;
           avalancheBulletins
-            .getServices()
-            .then((services) => {
-              // none (the endpoint is not deployed yet): asked again the next time
-              if (!services.length || removed) return;
-              covered = new Set(
-                services.filter((service) => service.coverage !== 'none').flatMap((service) => service.regions)
-              );
+            .getRegions(useLanguageStore().current)
+            .then((list) => {
+              // none (an empty database): asked again the next time
+              if (!list.length || removed) return;
+              covered = new Set(list.filter((region) => region.service).map((region) => region.id));
               refreshStyles();
             })
             .catch(() => undefined)
@@ -447,10 +448,10 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
           const row: RatedRow | undefined = ratedRows(ratings).get(regionId);
           return row
             ? {
-                level: row.maxRating,
-                groupId: row.groupId ?? undefined,
-                problems: row.problems ?? [],
-                validEnd: row.validEnd ?? undefined,
+                level: row.danger.max,
+                groupId: row.danger.groupId ?? undefined,
+                problems: row.danger.problems,
+                validEnd: row.danger.validEnd ?? undefined,
               }
             : null;
         };

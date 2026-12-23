@@ -1,10 +1,12 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { baseLayers, mapSlopeLayers } from './map-layers';
 import {
   parseMapUrl,
   storedLayerCategory,
+  storedMapDisplay,
   storedMapSettings,
+  storeMapDisplay,
   storeMapSettings,
   withMapUrl,
   type MapUrlState,
@@ -242,5 +244,42 @@ describe('settings stored on this device', () => {
     expect(storedLayerCategory()).toBe('national');
     window.localStorage.setItem('DocumentMap.preferences', JSON.stringify({ settings: 42 }));
     expect(storedMapSettings()).toEqual({});
+  });
+});
+
+describe('the rest of what a map shows, kept on this device', () => {
+  beforeEach(() => window.localStorage.clear());
+  afterEach(() => window.localStorage.clear());
+
+  it('keeps each change with the others, under the key of the map only', () => {
+    storeMapDisplay({ base: 'IGN maps' }, 'own-');
+    storeMapDisplay({ overlays: ['outing'] }, 'own-');
+    storeMapDisplay({ partnerTracks: true }, 'own-');
+    storeMapDisplay({ slopesOpacity: { 'IGN Slopes': 0.4 }, protectionOpacity: 0.5 }, 'own-');
+    storeMapDisplay({ grey: true, greyWithSlopes: false }, 'own-');
+    expect(storedMapDisplay('own-')).toEqual({
+      base: 'IGN maps',
+      overlays: ['outing'],
+      partnerTracks: true,
+      slopesOpacity: { 'IGN Slopes': 0.4 },
+      protectionOpacity: 0.5,
+      grey: true,
+      greyWithSlopes: false,
+    });
+    expect(storedMapDisplay('')).toEqual({});
+    // one slider: the others stay
+    storeMapDisplay({ slopesOpacity: { 'Expert slopes': 0.2 } }, 'own-');
+    expect(storedMapDisplay('own-').slopesOpacity).toEqual({ 'IGN Slopes': 0.4, 'Expert slopes': 0.2 });
+    storeMapDisplay({ overlays: [] }, 'own-');
+    expect(storedMapDisplay('own-').overlays).toEqual([]);
+  });
+
+  it('ignores what is not valid', () => {
+    const store = (display: unknown) =>
+      window.localStorage.setItem('DocumentMap.preferences', JSON.stringify({ 'own-display': display }));
+    store({ layer: 'nope', slopesOpacity: { ign: 3, nope: 1 }, protectionOpacity: 'a', grey: 1 });
+    expect(storedMapDisplay('own-')).toEqual({ slopesOpacity: {} });
+    store(42);
+    expect(storedMapDisplay('own-')).toEqual({});
   });
 });

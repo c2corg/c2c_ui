@@ -2119,7 +2119,7 @@ describe('C2cMap', () => {
     const queryOf = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) =>
       (wrapper.vm as unknown as { $route: { query: Record<string, unknown> } }).$route.query;
 
-    it('follows the point overlays in the URL but only stores toggles made by the user', async () => {
+    it('follows the point overlays in the URL, and leaves those stored for Yeti alone, even after a click', async () => {
       const key = 'Yeti.preferences';
       window.localStorage.removeItem(key);
       const { wrapper } = await mountMap({ syncUrl: true, snowOverlays: true }, '/routes?overlays=nivoses,ffvl');
@@ -2136,14 +2136,11 @@ describe('C2cMap', () => {
         .trigger('click');
       await flushPromises();
       expect(queryOf(wrapper).overlays).toBe('romma,flowcapt');
-      const saved = window.localStorage.getItem(key);
-      expect(JSON.parse(saved!)['yeti-map-layers-overlays']).toEqual({ flowcapt: true });
       await router.push('/map?overlays=outing');
       await flushPromises();
       expect(yetix.showFlowcapt).toBe(false);
-      expect(window.localStorage.getItem(key)).toBe(saved);
+      expect(window.localStorage.getItem(key)).toBeNull();
       wrapper.unmount();
-      window.localStorage.removeItem(key);
     });
 
     it('writes the view only for a page that asks, replacing its URL as the map moves', async () => {
