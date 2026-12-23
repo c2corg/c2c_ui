@@ -1,6 +1,6 @@
 // The overlays of the layer panel that are not tracks, waypoints nor areas: the avalanche bulletins, Data-Avalanche, the
-// ski routes, the Nivose beacons, the ROMMA stations, the FlowCapt sensors and the FF Vol Libre beacons. ROMMA, FlowCapt
-// and FF Vol Libre are offered by every map; the others by the maps of winter (the `snow-overlays` of C2cMap). The icons
+// ski routes, the Nivose beacons, the ROMMA stations, the FlowCapt sensors and the FFVL beacons. ROMMA, FlowCapt
+// and FFVL beacons are offered by every map; the others by the maps of winter (the `snow-overlays` of C2cMap). The icons
 // are drawn by icon overlays, which ask for their data when first shown; the bulletins and the ski routes by overlays of
 // their own, loaded when first offered. What is shown is kept by the Yetix store (its overlays of the map are stored with
 // it), so a layer is shown when it is switched on and offered
@@ -69,7 +69,7 @@ export const DEFAULT_OVERLAYS: DefaultOverlay[] = [
     id: 'flowcapt',
     layer: () => ({ title: 'FlowCapt sensors', glyph: letterGlyph('F', FLOWCAPT_COLOR) }),
   },
-  { name: 'ffvl', id: 'ffvl', layer: () => ({ title: 'FF Vol Libre', glyph: ffvlGlyph() }) },
+  { name: 'ffvl', id: 'ffvl', layer: () => ({ title: 'FFVL beacons', glyph: ffvlGlyph() }) },
 ];
 
 // the coverage of Yeti: on its map only, with its button in the section of Yeti. In the URL as the others

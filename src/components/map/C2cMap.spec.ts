@@ -2440,7 +2440,7 @@ describe('C2cMap', () => {
           'Nivose beacons',
           'ROMMA stations',
           'FlowCapt sensors',
-          'FF Vol Libre',
+          'FFVL beacons',
         ])
       );
       const yetix = useYetixStore();
@@ -2479,7 +2479,7 @@ describe('C2cMap', () => {
         'Nivose beacons',
         'ROMMA stations',
         'FlowCapt sensors',
-        'FF Vol Libre',
+        'FFVL beacons',
       ]);
       offered.wrapper.unmount();
 
