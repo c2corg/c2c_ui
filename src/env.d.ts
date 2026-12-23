@@ -23,6 +23,8 @@ interface UrlsConfiguration {
   polarClientId?: string;
   corosConnectAuthUrl?: string;
   corosClientId?: string;
+  // the collaborative article of the Itinévert page, created in each environment (its id differs from one to another)
+  itinevertArticleId?: number;
 }
 
 interface BuildConfiguration {

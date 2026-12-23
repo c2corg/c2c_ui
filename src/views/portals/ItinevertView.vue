@@ -16,39 +16,32 @@
     </header>
 
     <p v-if="!articleId" class="notification is-info">
-      {{
-        $gettext(
-          'Draft of the page: once written in a collaborative article of the wiki, the members change its texts, its cards and their order.'
-        )
-      }}
+      {{ $gettext('This page is not written yet.') }}
     </p>
-
-    <p v-if="failed" class="notification is-danger">{{ $gettext('The page could not be loaded.') }}</p>
+    <p v-else-if="failed" class="notification is-danger">{{ $gettext('The page could not be loaded.') }}</p>
     <p v-else-if="!content" class="itinevert-loading">
       <fa-icon icon="circle-notch" spin aria-hidden="true" />
     </p>
-    <markdown v-else class="itinevert-content" :content="content" :document-id="articleId ?? undefined" />
+    <markdown v-else class="itinevert-content" :content="content" :document-id="articleId" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue';
 
-import draft from './itinevert-page.fr.md?raw';
-
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { useGlobalProperties } from '@/js/composables/global-properties';
-import { ITINEVERT_PAGE_ARTICLE_ID } from '@/js/itinevert-landing';
+import config from '@/js/config';
 
 /**
  * The Itinévert page: a collaborative article of the wiki, laid out by the members with the layout blocks (cards, tabs,
- * columns) and the modules of the site (the search, the latest outings...: markdown-modules.ts). Until the article is
- * written, its draft (itinevert-page.fr.md), cooked by the API.
+ * columns) and the modules of the site (the search, the latest outings...: markdown-modules.ts). Its id differs from
+ * one environment to another: in the configuration of each backend (vite.config.ts).
  */
 const { $language } = useGlobalProperties();
 
-const articleId: number | null = ITINEVERT_PAGE_ARTICLE_ID;
+const articleId = config.urls.itinevertArticleId;
 const title = ref('');
 const content = ref('');
 const failed = ref(false);
@@ -61,13 +54,6 @@ if (articleId) {
       const { cooked } = data as { cooked?: { title?: string | null; description?: string | null } };
       title.value = cooked?.title ?? '';
       content.value = cooked?.description ?? '';
-    })
-    .catch(() => (failed.value = true));
-} else {
-  c2c
-    .cooker({ description: draft })
-    .then(({ data }) => {
-      content.value = (data as { description?: string }).description ?? '';
     })
     .catch(() => (failed.value = true));
 }
