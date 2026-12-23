@@ -92,14 +92,6 @@ export function useMainMenuItems() {
       match: ['yeti'],
       iconComponent: IconYeti,
     },
-    // the avalanche danger and the snow of all the regions
-    {
-      key: 'conditions',
-      label: label($gettext('conditions')),
-      to: { name: 'conditions' },
-      match: ['conditions'],
-      icon: 'mountain',
-    },
     // the waypoints, on the map with the density of the outings and of the routes (the overlays)
     {
       key: 'map',
@@ -107,6 +99,14 @@ export function useMainMenuItems() {
       to: { name: 'waypoints-map', query: { overlays: 'outing,route' } },
       match: ['waypoints-map'],
       icon: 'map',
+    },
+    // the avalanche danger and the snow of all the regions
+    {
+      key: 'conditions',
+      label: label($gettext('conditions')),
+      to: { name: 'conditions' },
+      match: ['conditions'],
+      icon: 'mountain',
     },
     // the outings of the other sites, next to those of c2c
     {
