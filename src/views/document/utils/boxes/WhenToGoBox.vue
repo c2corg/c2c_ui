@@ -229,6 +229,12 @@ function monthTitle(month: WhenToGoMonth) {
   filter: brightness(0.82);
 }
 
+/* the green lightens instead: darker, it would come close to the grey and the orange */
+.when-to-go-month:hover .when-to-go-bar.is-few,
+.when-to-go-month:focus .when-to-go-bar.is-few {
+  filter: brightness(1.15);
+}
+
 .when-to-go-bar-area {
   display: flex;
   align-items: flex-end;
