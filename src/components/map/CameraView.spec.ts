@@ -405,6 +405,28 @@ describe('CameraView', () => {
     again.unmount();
   });
 
+  it('tilts nothing by the small drift of a drag across, but follows one that goes on up or down', async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    const pointer = pointerOn(wrapper);
+    // 200 px across, 30 px down on the way
+    pointer('pointerdown', 1, 100, 400);
+    for (let i = 1; i <= 10; i++) pointer('pointermove', 1, 100 + 20 * i, 400 + 3 * i);
+    expect(lined(wrapper).handTurn).toBeLessThan(0);
+    expect(lined(wrapper).handTilt).toBe(0);
+    // then down in the same drag: tilted from there, without the drift before
+    pointer('pointermove', 1, 300, 445);
+    const { handTurn, handTilt } = lined(wrapper);
+    expect(handTilt / -handTurn).toBeCloseTo(15 / 200, 5);
+    pointer('pointerup', 1, 300, 445);
+    // the next one across: the drift again ignored
+    pointer('pointerdown', 1, 300, 400);
+    for (let i = 1; i <= 5; i++) pointer('pointermove', 1, 300 - 20 * i, 400 + 3 * i);
+    pointer('pointerup', 1, 200, 415);
+    expect(lined(wrapper).handTilt).toBe(handTilt);
+    wrapper.unmount();
+  });
+
   it('lines up nothing with the finger left after a pinch', async () => {
     const wrapper = mountView();
     await flushPromises();

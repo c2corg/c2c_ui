@@ -175,6 +175,11 @@ const SENSOR_WAIT = 2_000;
 const RELOAD_DISTANCE = 500;
 // the tilt lined up by hand: this much at most (radians), more is no error of the sensors
 const MAX_TILT = 10 * RAD;
+// a drag across drifts a little up or down: it tilts nothing until this far up or down (CSS pixels), and either this
+// much of the way across or, on a long drag, that far
+const TILT_START = 10;
+const TILT_SLOPE = 0.4;
+const TILT_FAR = 40;
 // the compass lined up by hand: kept for the next openings within this distance (m)
 const KEPT_DISTANCE = 2_000;
 // the points of the lines this far apart at most (m)
@@ -1199,6 +1204,9 @@ let moved = 0;
 let tap = false;
 // a pinch: the finger left once the other one is lifted lines up nothing, until it is lifted too
 let pinched = false;
+// how far the drag went, and whether it goes up or down enough to tilt (then until its end)
+let [dragX, dragY] = [0, 0];
+let tilting = false;
 // a drag of this gesture changed the alignment
 let aligned = false;
 
@@ -1223,6 +1231,8 @@ function onPointerDown(event: PointerEvent) {
   if (pointers.size > 1) pinched = true;
   moved = 0;
   pinch = 0;
+  [dragX, dragY] = [0, 0];
+  tilting = false;
 }
 
 // the last finger lifted
@@ -1266,13 +1276,17 @@ function onPointerMove(event: PointerEvent) {
     if (pinched) return;
     const [dx, dy] = [point.x - last.x, point.y - last.y];
     moved += Math.abs(dx) + Math.abs(dy);
+    dragX += dx;
+    dragY += dy;
+    const rise = Math.abs(dragY);
+    tilting ||= rise > TILT_START && (rise > TILT_SLOPE * Math.abs(dragX) || rise > TILT_FAR);
     if (moved <= 5) return;
     const focal = currentScreen(canvas).focal;
     // dragged to the right: the names follow, the camera as if turned to the left; dragged down: as if tilted up;
-    // both at once
+    // both at once, but for the drift of a drag across
     const [turn, tilt] = [handTurn, handTilt];
     handTurn -= (dx * ratio) / focal;
-    handTilt = Math.max(-MAX_TILT, Math.min(MAX_TILT, handTilt + (dy * ratio) / focal));
+    if (tilting) handTilt = Math.max(-MAX_TILT, Math.min(MAX_TILT, handTilt + (dy * ratio) / focal));
     // against the tilt limit: nothing lined up
     if (handTurn !== turn || handTilt !== tilt) {
       aligned = true;

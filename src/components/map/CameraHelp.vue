@@ -76,12 +76,14 @@ const PINCH_HAND =
 
 .camera-help-drawing {
   position: relative;
-  flex: 0 1 330px;
-  width: min(100%, 330px);
-  height: 330px;
-  min-width: 0;
-  min-height: 0;
-  max-height: 100%;
+  flex: none;
+  /* of the view (the container): the camera still seen around */
+  width: min(230px, 30cqh);
+  aspect-ratio: 1;
+
+  @container (orientation: landscape) {
+    width: min(230px, 58cqh, 38cqw);
+  }
 
   /* what is behind, blurred and darkened, fading out: the white drawing seen over a bright sky and snow */
   &::before {
