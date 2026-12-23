@@ -55,6 +55,8 @@ export type LinkSuggestions = {
   /** Whether the names to link are underlined in the texts: a preference of the user, on all their devices */
   underlines: Ref<boolean>;
   setUnderlines(on: boolean): void;
+  /** What is edited: its language, the letter of its type, its id (null for a new document), for the `[[` autocomplete */
+  edited?: Ref<{ lang: string; type: string | null; id: number | null }>;
 };
 
 // the preference of the underlines (synced-preferences.ts)
@@ -310,5 +312,10 @@ export function useLinkSuggestions(options: {
     retry: () => schedule(0),
     underlines,
     setUnderlines: (on) => synced().set(UNDERLINES_KEY, on),
+    edited: computed(() => ({
+      lang: options.lang.value,
+      type: letter.value ?? null,
+      id: options.document.value?.document_id ?? null,
+    })),
   };
 }
