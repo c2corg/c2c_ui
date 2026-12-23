@@ -3,13 +3,13 @@
     <html-header :title="deleted ? $gettext('Document deleted') : $gettext('Page not found')" />
 
     <div class="content">
-      <h1 v-translate>Ooops</h1>
-      <!-- a document the API answers 410 Gone for (LoadingNotification.vue) -->
+      <!-- a document the API answers 410 Gone for (LoadingNotification.vue): removed on purpose, no "Ooops" -->
       <template v-if="deleted">
-        <h3 v-translate>Document deleted</h3>
+        <h1 v-translate>Document deleted</h1>
         <p v-translate>This document has been deleted and is no longer available.</p>
       </template>
       <template v-else>
+        <h1 v-translate>Ooops</h1>
         <h3 v-translate>Page not found</h3>
         <p v-translate>The page you are looking for does not exist or is broken.</p>
       </template>

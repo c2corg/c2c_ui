@@ -93,6 +93,7 @@ describe('NotFoundView', () => {
   it('says the page does not exist', () => {
     const text = mountView().text();
 
+    expect(text).toContain('Ooops');
     expect(text).toContain('Page not found');
     expect(text).not.toContain('Document deleted');
   });
@@ -102,6 +103,8 @@ describe('NotFoundView', () => {
 
     expect(wrapper.text()).toContain('Document deleted');
     expect(wrapper.text()).toContain('This document has been deleted and is no longer available.');
+    expect(wrapper.find('h1').text()).toBe('Document deleted');
+    expect(wrapper.text()).not.toContain('Ooops');
     expect(wrapper.text()).not.toContain('Page not found');
     expect(wrapper.findAll('a[data-to]')).toHaveLength(9);
   });
