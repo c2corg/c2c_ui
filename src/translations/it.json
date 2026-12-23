@@ -14,8 +14,14 @@
     },
     "%{association} is a non profit organization, where volunteers manage the camptocamp.org website": "%{association} è un'organizzazione senza scopo di lucro, dove i volontari gestiscono il sito web camptocamp.org",
     "%{contests} are in memory of %{sophie}, who represents both all the friends who have died in the mountains (see also %{tribute}) and all those who keep Camptocamp alive.": "%{contests} sono in memoria di %{sophie}, che rappresenta sia tutti gli amici scomparsi in montagna (vedi anche %{tribute}) sia tutti coloro che fanno vivere Camptocamp.",
+    "%{covered} of %{n} day": [
+      "%{covered} giorno su %{n}",
+      "%{covered} giorni su %{n}",
+      "%{covered} giorni su %{n}"
+    ],
     "%{day} (forecast): fresh snow %{min} to %{max} cm, rain %{rain} mm": "%{day} (previsione): neve fresca da %{min} a %{max} cm, pioggia %{rain} mm",
     "%{day}: fresh snow %{min} to %{max} cm, rain %{rain} mm": "%{day}: neve fresca da %{min} a %{max} cm, pioggia %{rain} mm",
+    "%{depth} cm at %{elevation} m": "%{depth} cm a %{elevation} m",
     "%{elevation}: %{north} (north), %{south} (south)": "%{elevation}: %{north} (nord), %{south} (sud)",
     "%{first}-%{last} of %{total}": {
       "1-30 of 200 results": "%{first}-%{last} su %{total}"
@@ -160,6 +166,11 @@
       "%{n} immagine personale del suo autore eliminata anch'essa",
       "%{n} di immagini personali del suo autore eliminate anch'esse",
       "%{n} immagini personali del suo autore eliminate anch'esse"
+    ],
+    "%{n} region": [
+      "%{n} regione",
+      "%{n} regioni",
+      "%{n} regioni"
     ],
     "%{n} route added to your outing": [
       "%{n} itinerario aggiunto alla tua gita",
@@ -319,9 +330,11 @@
     "Address of the copy": "Indirizzo della copia",
     "Address replaced, documents changed:": "Indirizzo sostituito, documenti modificati:",
     "Advertisement cookies": "Cookie pubblicitari",
+    "After %{date}: %{trend}": "Dopo il %{date}: %{trend}",
     "All": "Tutto",
     "All handled": "Tutto gestito",
     "All in store for you:": "Tutto quello che c'è per te:",
+    "All regions": "Tutte le regioni",
     "All sites": "Tutti i siti",
     "All the links of the site are followed, even those not checked or redirected to another site, but the dead, failing, for sale, changed ones, and those said not the right page any more or taken over.": "Tutti i link del sito sono seguiti, anche quelli non verificati o reindirizzati verso un altro sito, tranne quelli morti, in errore, in vendita, cambiati, e quelli segnalati come non più la pagina giusta o rilevati da terzi.",
     "Allow all": "Accetto tutto",
@@ -358,6 +371,7 @@
     "Anonymization": "Anonimizzazione",
     "Another document": "Un altro documento",
     "Another mention": "Un’altra menzione",
+    "Any": "Qualsiasi",
     "App guide": "Guida dell'app",
     "Applications": "Applicazioni",
     "Applied": "Applicati",
@@ -380,9 +394,12 @@
     "Articles, waypoints or routes to be linked.": "Articoli, punti di passaggio o itinerari da associare.",
     "Articles, waypoints, routes or books to be linked.": "Articoli, punti di passaggio, itinerari o libri da associare.",
     "As decided": "Come deciso",
+    "As published by the FFVL (in French). Check the rules of the site before flying.": "Come pubblicato dalla FFVL (in francese). Verifica le regole del sito prima di volare.",
     "As the name suggests, this method is intended for beginners. Therefore, the safety margin must be particularly important. No parameter other than the danger level is specified. Orientation is ignored.": "Questo metodo si rivolge ai principianti. Quindi, il margine di sicurezza deve essere molto importante. L'unico dato da inserire è il grado di pericolo che si legge sul bollettino di valanga. Non si tiene conto dell'esposizione dei pendii.",
+    "Ascending order": "Ordine crescente",
     "Ask the hut keeper about tomorrow’s forecast.": "Chiedi al gestore il meteo di domani.",
     "Asked by the user on %{date}": "Richiesto dall'utente il %{date}",
+    "Aspects": "Esposizioni",
     "Associated outings": "Gite associate",
     "Associated routes": "Itinerari associati",
     "Associated routes cotations": "Difficoltà degli itinerari associati al punto di passaggio",
@@ -408,6 +425,7 @@
     "Automatic snow stations: snow depth, wind and temperature": "Stazioni nivometriche automatiche: altezza della neve, vento e temperatura",
     "Avalanche bulletin": "Bollettino valanghe",
     "Avalanche bulletins": "Bollettini valanghe",
+    "Avalanche danger and snow by region": "Pericolo valanghe e neve per regione",
     "Avalanche risk": "Rischio valanghe",
     "Avalanche risk evaluation tool:": "Strumento di valutazione del rischio valanghe:",
     "Average slope (degrees)": "Pendenza media (gradi)",
@@ -485,6 +503,7 @@
     "Choice of massif": "Scelta del massiccio",
     "Choose %{addToHome}, then Add.": "Scegli %{addToHome}, poi Aggiungi.",
     "Choose %{install} or %{addToHome}.": "Scegli %{install} o %{addToHome}.",
+    "Choose a region of the group to keep in my massifs": "Scegli una regione del gruppo da tenere nei miei massicci",
     "Choose another copy": "Scegli un'altra copia",
     "Choose file": "Scegliere il file",
     "Choose the activity and the date before saving.": "Scegli l'attività e la data prima di salvare.",
@@ -529,6 +548,7 @@
     "Comments are disabled.": "I commenti non sono autorizzati su questo documento.",
     "Communication of the individual objectives and expectations, the thoughts and observations during the outing, discussions on new strategies, the way the group conducted itself and divided responsibilities, was the group used to working together, core aspirations, etc.": "Comunicazione degli obiettivi e aspirazioni di ognuno, delle paure e osservazioni durante la gita. Briefing per le nuove strategie, elementi di gestione del gruppo e di responsabilità, gruppo di persone che si conoscono, emulazione, etc.",
     "Compare selected versions": "Comparare le versioni selezionate",
+    "Comparison altitude": "Quota di confronto",
     "Compass corrected to the left:": "Bussola corretta verso sinistra:",
     "Compass corrected to the right:": "Bussola corretta verso destra:",
     "Compute one for a specific zone from the “Risk” tab": "Calcolane uno per una zona specifica dalla scheda «Rischio»",
@@ -538,6 +558,7 @@
     "Concerns flying": "Riguarda il volo libero",
     "Concerns flying: minimum overflight height": "Riguarda il volo libero: altezza minima di sorvolo",
     "Conditions": "Condizioni",
+    "Conditions of all the regions": "Condizioni di tutte le regioni",
     "Configure activity trackers": "Configura i rilevatori di attività",
     "Configure cookies": "Scegli i cookies",
     "Configure layer": "Configurare",
@@ -594,6 +615,7 @@
     "Couldn't check whether you can change its title.": "Impossibile verificare se puoi cambiarne il titolo.",
     "Couldn't load this photo": "Impossibile caricare questa foto",
     "Count": "Conteggio",
+    "Country": "Paese",
     "Coup de coeur": {
       "Sophie picture context": "Colpo di fulmine"
     },
@@ -610,8 +632,12 @@
     "Current map view is not covered by YETI. Only french mountains are as of now (determined by a dashed stroke).": "Questa zona della mappa non è coperta da YETI. Per ora sono coperti solo i massicci francesi (delimitati da una linea tratteggiata).",
     "Current map view is too large. Please zoom to level %{zoom}.": "La zona della mappa è troppo grande. Esegui lo zoom fino al livello %{zoom}.",
     "Current password": "Password attuale",
+    "Danger": "Pericolo",
+    "Danger %{level} of 5": "Pericolo %{level} su 5",
     "Danger at the highest point of the outing": "Pericolo nel punto più alto della gita",
     "Danger at the highest point of the route": "Pericolo nel punto più alto dell'itinerario",
+    "Danger for %{date}": "Pericolo per il %{date}",
+    "Danger for %{date}, unless the row says otherwise": "Pericolo per il %{date}, salvo diversa indicazione nella riga",
     "Danger level": "Grado del pericolo",
     "Danger level %{level}": "Grado di pericolo %{level}",
     "Danger level from the avalanche bulletin applies to all orientations. The compass rose distinguishes the most critical sectors presenting an increased risk.": "Il grado di pericolo del bollettino concerne tutte le orientazioni. La rosa dei venti evidenzia i settori con rischio maggiore.",
@@ -630,6 +656,9 @@
     "Dead": "Morto",
     "Decimal degrees": "Gradi decimali",
     "Decisions": "Decisioni",
+    "Decreasing": {
+      "avalanche danger trend": "In calo"
+    },
     "Define the mountain range I wish to travel to by public transport": "Definisci il massiccio che desideri raggiungere con i mezzi pubblici",
     "Degrees and decimal minutes, as on most GPS": "Gradi e minuti decimali, come sulla maggior parte dei GPS",
     "Degrees, minutes, seconds": "Gradi, minuti, secondi",
@@ -661,6 +690,7 @@
     "Densify: add a point in the middle of each segment": "Densifica: aggiungi un punto al centro di ogni segmento",
     "Deny all": "Rifiutare tutto",
     "Departure": "Partenza",
+    "Descending order": "Ordine decrescente",
     "Descent rate": "Velocità di discesa",
     "Describe access": "Descrivi l'accesso",
     "Describe access period": "Precisare il periodo di accesso",
@@ -690,6 +720,7 @@
     "Details on participants and event context": "Dettagli sui partecipanti e sul contesto dell'evento",
     "Differences between versions": "Differenze tra le versioni",
     "Different high/low danger?": "Grado pericolo alto/basso differente?",
+    "Differs between the regions: unfold the row": "Varia tra le regioni: espandi la riga",
     "Direction": "Direzione",
     "Directions (Google Maps)": "Andarci (Google Maps)",
     "Disabled at this zoom level": "Disabilitato a questo livello di zoom",
@@ -705,10 +736,12 @@
     "Dispositions": "Disposizione",
     "Distance": "Distanza",
     "Distance from the route access point": "Distanza dal punto di accesso dell’itinerario",
+    "Distances are approximate, as the crow flies. Your position stays in your browser.": "Le distanze sono approssimative, in linea d’aria. La tua posizione resta nel browser.",
     "Do not trust this site": "Non fidarti più di questo sito",
     "Do you really want to leave? you have unsaved changes!": "Sei sicuro di voler lasciare questa pagina? Le modifiche non sono state salvate!",
     "Do you want to delete this document?": "Vuoi eliminare questo documento?",
     "Document": "Documento",
+    "Document deleted": "Documento eliminato",
     "Document quality": "Qualità del documento",
     "Document type": "Tipo di documento",
     "Document types": "Tipi di documento",
@@ -796,6 +829,7 @@
     },
     "Esc to close": "Esc per chiudere",
     "Everything about ratings : difficulties, exposition...": "Inserire i gradi relativi all'itinerario (difficoltà, esposizione, attrezzatura)",
+    "Evolution of the danger after the day of the bulletin": "Evoluzione del pericolo dopo il giorno del bollettino",
     "Expand": "Aprire",
     "Expand all": "Espandi tutto",
     "Expert": "Esperto",
@@ -806,7 +840,8 @@
     "Export route": "Esportare la traccia",
     "Export to CSV": "Esporta in formato CSV",
     "Extent": "Estensione",
-    "FF Vol Libre": "FFVL",
+    "FFVL beacons": "Balise FFVL",
+    "FFVL information": "Informazioni FFVL",
     "Failed at least 3 times over 2 weeks, or no web address (a file of a computer, a malformed address). Not followed. Checked again every 3 months. To correct or remove in the texts.": "In errore almeno 3 volte in 2 settimane, o senza indirizzo web (un file di un computer, un indirizzo malformato). Non seguito. Riverificato ogni 3 mesi. Da correggere o rimuovere nei testi.",
     "Failed lately: page not found, no such domain, invalid certificate, sent to the home page or a login page, password asked... Not followed. Checked again every week: dead after 3 failures over 2 weeks, back to fine at the first good answer.": "In errore di recente: pagina non trovata, dominio inesistente, certificato non valido, rinvio alla pagina iniziale o a una pagina di accesso, password richiesta... Non seguito. Riverificato ogni settimana: morto dopo 3 errori in 2 settimane, di nuovo valido alla prima risposta buona.",
     "Failing": "In errore",
@@ -829,6 +864,7 @@
     "Fill in the title, the date, the activity or the route before saving a draft.": "Compila il titolo, la data, l'attività o l'itinerario prima di salvare una bozza.",
     "Fill the missing elevations, remove the offset and the spikes, with a digital elevation model": "Completare le elevazioni mancanti, rimuovere lo scostamento e i picchi, con un modello digitale del terreno",
     "Filter by activity, map and name": "Filtra per attività, mappa e nome",
+    "Filter by name": "Filtra per nome",
     "Filter on map extent": "Limitare la ricerca alla zona visibile sulla carta",
     "Filter results": "Filtrare i risultati",
     "Filter these outings": "Filtra queste gite",
@@ -856,6 +892,8 @@
     "For a link redirected to another address: the texts of the documents get the new address, each document a new version in your name (undone from its history). The link is checked again first: only a redirection to a page that answers is used, not one to a home or login page. Open the new address first: replace only if it is the right page.": "Per un link reindirizzato verso un altro indirizzo: i testi dei documenti ricevono il nuovo indirizzo, ogni documento una nuova versione a tuo nome (annullabile dalla sua cronologia). Il link viene prima verificato di nuovo: si usa solo un reindirizzamento verso una pagina che risponde, non verso una pagina iniziale o di accesso. Apri prima il nuovo indirizzo: sostituisci solo se è la pagina giusta.",
     "For the moderators": "Per i moderatori",
     "For the moderators of the topoguide": "Per i moderatori della guida degli itinerari",
+    "Forbidden": "Vietato",
+    "Forbidden without authorisation": "Vietato senza autorizzazione",
     "Forget my default areas": "Dimentica le mie zone predefinite",
     "Forgot password?": "Password dimenticata?",
     "Format of the coordinates": "Formato delle coordinate",
@@ -874,6 +912,7 @@
     "Fresh snow max": "Neve fresca max",
     "Fresh snow min": "Neve fresca min",
     "From": "Da",
+    "From %{from} to %{to}": "Dal %{from} al %{to}",
     "From %{start} to %{end}": "Da %{start} a %{end}",
     "From danger 3, consider the slopes which dominate the route": "Dal grado 3, si deve tenere conto dei pendii sopra l'itinerario",
     "Full bulletin": "Bollettino",
@@ -901,6 +940,7 @@
     },
     "Grey map": "Carta in grigio",
     "Group": "Gruppo",
+    "Group regions sharing a bulletin": "Raggruppa le regioni con lo stesso bollettino",
     "Group size": "Dimensione del gruppo",
     "Grouse and ptarmigan": "Tetraonidi e pernice bianca",
     "Had a timetable for the route been foreseen? Did you maintain the schedule? Was time a factor in causing the incident?": "Era stato previsto un orario per il percorso? È stato mantenuto l'orario? Il tempo è stato un fattore che ha causato l'incidente?",
@@ -1004,6 +1044,9 @@
     "Include summary": "Includere il riassunto",
     "Incomplete": "Incompleto",
     "Incomplete certificate": "Certificato incompleto",
+    "Increasing": {
+      "avalanche danger trend": "In aumento"
+    },
     "Information about the terrain, like elevations, lengths...": "Dati relativi al terreno (altitudine, lunghezza...)",
     "Information on the location of the incident. Mark the location on the map above, even if you cannot do very accurately, (in which case give more details here). After completing the report, you can associate it to a route, a climbing site or an outing.": "Informazioni sul luogo dell'incidente. Segna il luogo sulla mappa qui sopra, anche se non puoi farlo con molta precisione (in tal caso dai più dettagli qui). Dopo aver completato il rapporto, puoi associarlo a un itinerario, un sito di arrampicata o una gita.",
     "Informations about the access": "Informazioni sull'accesso stradale o i mezzi pubblici",
@@ -1037,6 +1080,7 @@
     "Join the segments into one": "Unisci i segmenti in uno",
     "Join us": "Unisciti a noi",
     "Keep": "Tieni",
+    "Keep %{name} in my massifs": "Tieni %{name} nei miei massicci",
     "Keep as favourite, remove the offline copy": "Mantieni nei preferiti, rimuovi la copia offline",
     "Keep on this device": "Tieni su questo dispositivo",
     "Keep the menu open": "Mantieni il menu aperto",
@@ -1135,6 +1179,7 @@
     "Load the list again": "Ricarica l’elenco",
     "Loading access points...": "Caricamento dei punti di accesso…",
     "Loading the bulletin": "Caricamento del bollettino",
+    "Loading the outings": "Caricamento delle gite",
     "Loading...": "Caricamento...",
     "Loading…": "Caricamento…",
     "Local file": "File locale",
@@ -1178,6 +1223,7 @@
     "Masked": "Nascosto",
     "Matches the route %{title} on camptocamp.org": "Corrisponde all'itinerario %{title} su camptocamp.org",
     "Max terrain slope": "Pendenza max del terreno",
+    "Maximum danger": "Pericolo massimo",
     "May have been saved": "Potrebbe essere stato salvato",
     "Me": "Io",
     "Me → Settings: light or dark theme, text size, the introduction to see again…": "Io → Parametri: tema chiaro o scuro, dimensione del testo, l’introduzione da rivedere…",
@@ -1201,6 +1247,7 @@
     "Merged into it before, to undo after this one:": "Uniti a esso in precedenza, da annullare dopo questa:",
     "Merging a source document with a target document transfers all associations of the source document to the target document, and sets up a redirection from the source to the target document.": "L'unione di un documento di origine con un documento di destinazione trasferisce tutte le associazioni del documento di origine al documento di destinazione, e imposta un reindirizzamento dal documento di origine a quello di destinazione.",
     "Methods": "Metodi",
+    "Minimum new snow (cm)": "Neve fresca minima (cm)",
     "Minutes: a number from 0 to 59.999": "Minuti: un numero da 0 a 59,999",
     "Minutes: a whole number from 0 to 59": "Minuti: un numero intero da 0 a 59",
     "Misc data about the waypoint": "Dati vari sul punto di passaggio",
@@ -1245,6 +1292,7 @@
     "My drafts": "Le mie bozze",
     "My edits": "Le mie modifiche",
     "My followed users": "Utenti che seguo",
+    "My massifs": "I miei massicci",
     "My outing": "La mia gita",
     "My outings": "Le mie gite",
     "My outings in figures and charts": "Le mie gite in cifre e grafici",
@@ -1262,6 +1310,7 @@
     "Near me": "Vicino a me",
     "Near-accidents = delicate situation not leading to physical injury but could have lead to a much more serious event.": "Mancato infortunio (Quasi incidenti) = situazione delicata che non porta a lesioni fisiche ma che avrebbe potuto portare a un evento molto più grave.",
     "Near-accidents are valuable": "I mancati incidenti hanno un valore",
+    "Nearest": "Più vicino",
     "Necessary cookies": "Cookies necessari",
     "Necessary cookies are essential for the proper functioning of our website and cannot be disabled. They are sent to your computer or device when you ask for a specific action or service, e.g. when you log in, fill out a form or define your cookie preferences. If you configure your computer to block these cookies or to warn you of their existence, our website will not function fully.": "I cookie necessari sono essenziali per il corretto funzionamento del nostro sito web e non possono essere disabilitati. Vengono inviati al tuo computer o dispositivo quando richiedi un'azione o un servizio specifico, ad esempio quando accedi, compili un modulo o definisci le tue preferenze sui cookie. Se configuri il tuo computer per bloccare questi cookie o per avvisarti della loro esistenza, il nostro sito web non funzionerà completamente.",
     "Need a network": "Serve la rete",
@@ -1279,6 +1328,7 @@
     "New route": "Nuovo itinerario",
     "New since last visit": "Nuovo dall’ultima visita",
     "New snow": "Neve fresca",
+    "New snow over": "Neve fresca superiore a",
     "New title of the photo already on this page": "Nuovo titolo della foto già presente in questa pagina",
     "New waypoint": "Nuovo punto di passaggio",
     "Next": "Successivo",
@@ -1295,6 +1345,7 @@
     "No answer from the server: the change may have been made.": "Nessuna risposta dal server: la modifica potrebbe essere stata fatta.",
     "No archive": "Nessun archivio",
     "No avalanche bulletin right now": "Nessun bollettino valanghe al momento",
+    "No avalanche bulletin right now: the services publish them in season.": "Nessun bollettino valanghe al momento: i servizi li pubblicano in stagione.",
     "No broken image.": "Nessuna immagine non funzionante.",
     "No broken link.": "Nessun collegamento interrotto.",
     "No change matches these filters.": "Nessuna modifica corrisponde a questi filtri.",
@@ -1321,11 +1372,13 @@
     "No orientation selected": "Nessun orientamento selezionato",
     "No orphan image.": "Nessuna immagine orfana.",
     "No outing for these filters": "Nessuna gita per questi filtri",
+    "No outing in the last 14 days": "Nessuna gita negli ultimi 14 giorni",
     "No permission to delete this document": {
       "API message": "Nessuna autorizzazione per eliminare questo documento"
     },
     "No public transport found": "Nessun trasporto pubblico trovato",
     "No reduction factor": "Nessun fattore di riduzione",
+    "No region matches these filters": "Nessuna regione corrisponde a questi filtri",
     "No request to handle.": "Nessuna richiesta da gestire.",
     "No request.": "Nessuna richiesta.",
     "No result found": "Nessun risultato trovato",
@@ -1367,6 +1420,7 @@
     "Not checked yet, or the site gave only answers telling nothing (refused, overloaded...). Followed only once said still the right page, or of a trusted site.": "Non ancora verificato, o il sito ha dato solo risposte che non dicono nulla (rifiuto, sovraccarico...). Seguito solo una volta segnalato come ancora la pagina giusta, o se è di un sito affidabile.",
     "Not duplicates": "Non sono duplicati",
     "Not logged in": "Non hai effettuato l’accesso",
+    "Not provided": "Non indicato",
     "Not removed before": "Non eliminato prima del",
     "Not replaced in these texts, where the address is written otherwise: to change by hand.": "Non sostituito in questi testi, dove l'indirizzo è scritto diversamente: da modificare a mano.",
     "Not saved": "Non salvato",
@@ -1381,6 +1435,7 @@
     "Numbers": "Dati",
     "Off-piste snow depth": "Altezza della neve fuori pista",
     "Off? Drag to line up the white line": "Sfasata? Trascina per allineare la linea bianca",
+    "Official bulletin": "Bollettino ufficiale",
     "Offline copies of other people on this device": "Copie offline di altre persone su questo dispositivo",
     "Offline copy removed. The topo stays in your favourites.": "Copia offline rimossa. L'itinerario resta nei tuoi preferiti.",
     "Offline: open Favourites": "Offline: apri Preferiti",
@@ -1407,10 +1462,12 @@
     "Only the initial author can delete this document": {
       "API message": "Solo l’autore iniziale può eliminare questo documento"
     },
+    "Only the maximum danger of each bulletin is shown: unfold a region for the rest.": "Viene mostrato solo il pericolo massimo di ogni bollettino: espandi una regione per il resto.",
     "Only the most recent ones are listed": "Sono elencati solo i più recenti",
     "Only the title of this photo changes.": "Cambia solo il titolo di questa foto.",
     "Only this site": "Solo questo sito",
     "Ooops": "Oops",
+    "Open": "Aperto",
     "Open a route, a waypoint or an outing, and tap the bookmark at the top.": "Apri un itinerario, un punto di passaggio o una gita e tocca il segnalibro in alto.",
     "Open fields to deeply explain the event circumstances.": "Campo libero per spiegare estensivamente le circostanze dell'evento.",
     "Open fields to detail the picture's context": "Campo libero per descrivere il contesto della foto",
@@ -1422,10 +1479,12 @@
     "Open the copy first, then check it:": "Apri prima la copia, poi controllala:",
     "Open the document": "Apri il documento",
     "Open the editor": "Apri l’editor",
+    "Open, authorisation always required": "Aperto, autorizzazione sempre richiesta",
     "Open, high": "Aperti, sicuri",
     "Open, to check": "Aperti, da verificare",
     "Opens an email with the context filled in": "Apre un'email con il contesto già compilato",
     "Operator": "Operatore",
+    "Options": "Opzioni",
     "Ordered list": "Lista ordinata",
     "Ordnance Survey (uk)": {
       "Map layer": "Ordnance Survey (UK)"
@@ -1460,6 +1519,7 @@
     "Outings without a network": "Gite senza rete",
     "Outings, with the latest conditions in the mountains": "Gite, con le condizioni più recenti in montagna",
     "Overlays": "Livelli sovrapposti",
+    "PDF bulletin of %{name}": "Bollettino PDF di %{name}",
     "Pack saved offline, in Favourites: the route and its waypoints (%{n} document).": [
       "Pacchetto salvato offline, in Preferiti: l'itinerario e i suoi punti di passaggio (%{n} documento).",
       "Pacchetto salvato offline, in Preferiti: l'itinerario e i suoi punti di passaggio (%{n} di documenti).",
@@ -1467,6 +1527,7 @@
     ],
     "Page not found": "Pagina non trovata",
     "Page not found?": "Pagina non trovata?",
+    "Page of the site on ffvl.fr": "Pagina del sito ffvl.fr",
     "Pagination": "Paginazione",
     "Pan the map to move the point, tap it again to stop": "Sposta la mappa per spostare il punto, toccalo di nuovo per fermarti",
     "Paragliding outings": "Gite in parapendio",
@@ -1555,6 +1616,7 @@
     "Prix du public": {
       "Sophie picture context": "Premio del pubblico"
     },
+    "Problems": "Problemi",
     "Processed from %{date}": "Elaborata a partire dal %{date}",
     "Professional Reduction Method": "Metodo di riduzione professionale",
     "Progress": {
@@ -1592,8 +1654,10 @@
     "Recent changes": "Cambiamenti recenti",
     "Recent first": "Più recenti prima",
     "Recent first: sort from A to Z": "Più recenti prima: ordina dalla A alla Z",
+    "Recent outings": "Gite recenti",
     "Recenter on your current position": "Centrare sulla tua posizione",
     "Recenter on...": "Centrare su...",
+    "Recommended area": "Zona consigliata",
     "Recorded by your activity tracker on %{date}": "Registrato dal tuo rilevatore di attività %{date}",
     "Recorded today by your activity tracker": "Registrato oggi dal tuo rilevatore di attività",
     "Recorded yesterday by your activity tracker": "Registrato ieri dal tuo rilevatore di attività",
@@ -1603,7 +1667,9 @@
     "Redirected to another site. Followed only once said still the right page, or of a trusted site. To open.": "Reindirizzato verso un altro sito. Seguito solo una volta segnalato come ancora la pagina giusta, o se è di un sito affidabile. Da aprire.",
     "Redo": "Ripeti",
     "Refresh": "Ricaricare",
+    "Region": "Regione",
     "Register": "Registrati",
+    "Regulated area": "Zona regolamentata",
     "Regulations": "Regolamentazione",
     "Remember me": "Ricordami",
     "Remove": "Togliere",
@@ -1657,6 +1723,7 @@
     "Restore this document": "Ripristina questo documento",
     "Restore this version": "Ripristinare questa versione",
     "Restored:": "Ripristinato:",
+    "Restrictions": "Restrizioni",
     "Results shown alone": "Risultati mostrati da soli",
     "Resume": "Riprendi",
     "Retarget": "Cambia destinazione",
@@ -1783,6 +1850,8 @@
     ],
     "Show document history": "Mostrare la cronologia del documento",
     "Show fewer": "Mostra meno",
+    "Show less": "Mostra meno",
+    "Show more": "Mostra di più",
     "Show more routes": "Mostra più itinerari",
     "Show nearby stops": "Mostra le fermate vicine",
     "Show on the map": "Mostra sulla mappa",
@@ -1820,6 +1889,14 @@
     "Small group with load shedding distance": "Piccolo gruppo con distanza di sicurezza",
     "Small group without distance": "Piccolo gruppo senza distanza di sicurezza",
     "Snow (cm) / Rain (mm)": "Neve (cm) / Pioggia (mm)",
+    "Snow depth": "Altezza neve",
+    "Snow depth, north side": "Altezza neve, versante nord",
+    "Snow depth, south side": "Altezza neve, versante sud",
+    "Snow figures": "Dati nivologici",
+    "Snow figures are published for France (new snow, depth, snow line) and Switzerland (new snow) only.": "I dati nivologici sono pubblicati solo per la Francia (neve fresca, altezza, limite neve) e la Svizzera (neve fresca).",
+    "Snow line": "Limite neve",
+    "Snow line, north side": "Limite neve, versante nord",
+    "Snow line, south side": "Limite neve, versante sud",
     "Snow quality and snow cover": "Qualità della neve e innevamento",
     "Snowpack stability": "Stabilità del manto nevoso",
     "Soft mobility outing": "Gita a mobilità dolce",
@@ -1843,6 +1920,7 @@
     },
     "Split into two segments here": "Dividi in due segmenti qui",
     "Split: the selection becomes a segment of its own": "Dividi: la selezione diventa un segmento a sé",
+    "Star a massif to keep it at the top of this page.": "Aggiungi un massiccio ai preferiti per tenerlo in cima a questa pagina.",
     "Start": "Via!",
     "Start a new outing": "Inizia una nuova gita",
     "Start a search again": "Avvia nuovamente la ricerca",
@@ -1853,6 +1931,9 @@
     "Status updates from followed users are always shown.": "Gli aggiornamenti degli utenti seguiti sono sempre mostrati.",
     "Statuses shown:": "Stati mostrati:",
     "Stay careful while skiing": "Sciare con prudenza",
+    "Steady": {
+      "avalanche danger trend": "Stabile"
+    },
     "Steep": "Ripida",
     "Steep outings: ski rating 4.1 or more, or very steep": "Gite ripide: valutazione sci 4.1 o più, o molto ripide",
     "Step %{n}": "Passo %{n}",
@@ -1893,6 +1974,7 @@
     "Tap to jump over cliffs": "Tocca per saltare le fasce rocciose",
     "Tap to place the point at the ✛ cross": "Tocca per posizionare il punto alla croce ✛",
     "Target:": "Documento da conservare (destinazione):",
+    "Temporarily closed": "Temporaneamente chiuso",
     "Terms of Service need to be accepted": {
       "API message": "Le Condizioni Generali d'Uso devono essere accettate"
     },
@@ -1908,6 +1990,7 @@
       "Vengono ripristinate anche le %{n} di immagini eliminate con esso.",
       "Vengono ripristinate anche le %{n} immagini eliminate con esso."
     ],
+    "The %{n} latest of %{total} outings": "Le ultime %{n} gite su %{total}",
     "The %{n} merge into it before is listed again.": [
       "Anche %{n} unione fatta in precedenza in esso torna nell'elenco.",
       "Anche le %{n} di unioni fatte in precedenza in esso tornano nell'elenco.",
@@ -1934,6 +2017,7 @@
     "The change failed.": "La modifica non è riuscita.",
     "The closed account (&quot;Compte fermé&quot;), in the topoguide and in the forum.": "L'account chiuso (&quot;Compte fermé&quot;), nella guida degli itinerari e nel forum.",
     "The collaborative documents that link other documents of the site by their full address (https://www.camptocamp.org/…). Written [[routes/123|label]], such a link opens in the site, in the language of the reader, and follows the renamed documents. Rewrite gives each document a new version in your name; a text where the address cannot be rewritten safely (in a code block…) is left as it is, to edit by hand.": "I documenti collaborativi che collegano altri documenti del sito con il loro indirizzo completo (https://www.camptocamp.org/…). Scritto [[routes/123|etichetta]], un tale link si apre nel sito, nella lingua del lettore, e segue i documenti rinominati. Riscrivi dà a ogni documento una nuova versione a tuo nome; un testo in cui l’indirizzo non può essere riscritto in modo sicuro (in un blocco di codice…) resta così com’è, da modificare a mano.",
+    "The conditions could not be loaded": "Impossibile caricare le condizioni",
     "The copy is a file (PDF, image...), not a web page: open it to see whether it is the right one.": "La copia è un file (PDF, immagine...), non una pagina web: aprila per vedere se è quello giusto.",
     "The copy looks like a domain for sale.": "La copia sembra un dominio in vendita.",
     "The copy looks like the home page of the site, not the page cited.": "La copia sembra la pagina iniziale del sito, non la pagina citata.",
@@ -1944,6 +2028,7 @@
     "The deleted documents could not be loaded.": "Impossibile caricare i documenti eliminati.",
     "The destination can be a mountain range or a maximum travel time from your starting point.": "La destinazione può essere un massiccio o un tempo massimo di viaggio dalla partenza.",
     "The details could not be loaded.": "Impossibile caricare i dettagli.",
+    "The distance needs your position: it is not applied without it.": "La distanza richiede la tua posizione: senza di essa non viene applicata.",
     "The document changed on Camptocamp since: restoring replaces those changes.": "Il documento è cambiato su Camptocamp nel frattempo: ripristinare sostituisce quelle modifiche.",
     "The document comes back with its history and links, as it was when deleted.": "Il documento torna con la sua cronologia e le sue associazioni, com'era al momento dell'eliminazione.",
     "The document could not be rewritten.": "Non è stato possibile riscrivere il documento.",
@@ -2001,8 +2086,10 @@
     "The name is written several times: one link per document, choose where.": "Il nome compare più volte: un link per documento, scegli dove.",
     "The name of a climbing site: often the name of the village or the place near it too, which the text may mean.": "Il nome di un sito di arrampicata: spesso anche quello del paese o del luogo vicino, che il testo può indicare.",
     "The name without its generic words (&quot;Galise&quot; for &quot;Pointe de la Galise&quot;) of a document associated with the text.": "Il nome senza le sue parole generiche (&quot;Galise&quot; per &quot;Pointe de la Galise&quot;) di un documento associato al testo.",
+    "The names and the snow figures could not be loaded": "Impossibile caricare i nomi e i dati nivologici",
     "The names changed since this list was loaded.": "I nomi sono cambiati da quando questo elenco è stato caricato.",
     "The names come next.": "I nomi arrivano dopo.",
+    "The names of the regions could not be loaded": "Impossibile caricare i nomi delle regioni",
     "The names of the summits could not be loaded": "Non è stato possibile caricare i nomi delle cime",
     "The names of waypoints and routes written in the texts of the collaborative documents without a link, the documents linked twice and the links whose words name another document. Applying a suggestion writes a new version of the text, commented with the counts of the links.": "I nomi di punti di passaggio e itinerari scritti senza link nei testi dei documenti collaborativi, i documenti collegati due volte e i link le cui parole nominano un altro documento. Applicare un suggerimento scrive una nuova versione del testo, commentata con il numero dei link.",
     "The names the moderators dismissed, the most dismissed first. The job suggests a name often dismissed as &quot;to check&quot;, then sets it aside. A choice here replaces the decisions; set aside removes its suggestions at once.": "I nomi rifiutati dai moderatori, i più rifiutati per primi. L’elaborazione suggerisce un nome spesso rifiutato come &quot;da verificare&quot;, poi lo mette da parte. Una scelta qui sostituisce le decisioni; messo da parte rimuove subito i suoi suggerimenti.",
@@ -2012,6 +2099,7 @@
     "The orphan images could not be loaded.": "Impossibile caricare le immagini orfane.",
     "The other account of the user: its forum account is found by the API.": "L'altro account dell'utente: il suo account del forum viene trovato dall'API.",
     "The outings I took part in": "Le gite a cui ho partecipato",
+    "The outings could not be loaded": "Impossibile caricare le gite",
     "The page changed: it may not be the right one any more.": "La pagina è cambiata: potrebbe non essere più quella giusta.",
     "The page does not answer any more.": "La pagina non risponde più.",
     "The page failed at the last checks.": "La pagina non ha superato gli ultimi controlli.",
@@ -2036,6 +2124,7 @@
     "The site refuses the link checker: change the link by hand.": "Il sito rifiuta il verificatore di link: modifica il link a mano.",
     "The slope must be between 0 and 80 deg": "La pendenza deve essere compresa tra 0 e 80 deg",
     "The slope must be between 50 and 3000m high": "L'altezza del pendio deve essere compresa tra 50 e 3000m",
+    "The snow figures could not be loaded": "Impossibile caricare i dati nivologici",
     "The source no longer redirects to the target": {
       "API message": "L'origine non reindirizza più alla destinazione"
     },
@@ -2088,17 +2177,20 @@
     "These are positive experiences that reveal usefull risk-management skills.": "Queste sono esperienze positive che rivelano utili capacità di gestione del rischio.",
     "These cookies are used to provide you with personalized advertising based on your browsing on the site. They track your activities on the site in order to display relevant ads tailored to your interests. By disabling these cookies, you will continue to see ads, but they will no longer be tailored to your preferences.": "Questi cookie servono a mostrarti pubblicità personalizzata in base alla navigazione sul sito. Tracciano le tue attività sul sito per visualizzare annunci pertinenti. Disabilitandoli continuerai a vedere pubblicità, ma non sarà più personalizzata in base ai tuoi interessi.",
     "These favourites were saved on this device while logged out. Add them to your account?": "Questi preferiti sono stati salvati su questo dispositivo senza accesso. Vuoi aggiungerli al tuo account?",
+    "These regions share their bulletin. Choose one for its figures, bulletin and outings.": "Queste regioni condividono il bollettino. Scegline una per i suoi dati, il bollettino e le gite.",
     "They are saved in your account: log in to choose them.": "Sono salvate nel tuo account: accedi per sceglierle.",
     "They stay in your favourites.": "Restano nei tuoi preferiti.",
     "This activity has no GPS trace.": "Questa attività non ha una traccia GPS.",
     "This address is not a copy of this link in the Wayback Machine.": "Questo indirizzo non è una copia di questo link nella Wayback Machine.",
     "This book cover is the property of its editor and/or author": "La copertina di questo libro è di proprietà dell'editore e/o dell'autore",
     "This browser cannot use the camera.": "Questo browser non può usare la fotocamera.",
+    "This bulletin is over": "Questo bollettino è scaduto",
     "This content is licensed under Creative Commons BY-NC-ND 3.0": "Il contenuto è sotto la licenza Creative Commons BY-NC-ND 3.0",
     "This content is licensed under Creative Commons BY-SA 3.0": "Il contenuto è sotto la licenza Creative Commons BY-SA 3.0",
     "This device": "Questo dispositivo",
     "This device does not tell its orientation.": "Questo dispositivo non indica il suo orientamento.",
     "This device is supported by the Petzl Foundation": "Questo dispositivo è supportato dalla Fondazione Petzl",
+    "This document has been deleted and is no longer available.": "Questo documento è stato eliminato e non è più disponibile.",
     "This document has no image yet. Add them from its page (“Add images”), then insert them here.": "Questo documento non ha ancora immagini. Aggiungile dalla sua pagina («Aggiungi delle immagini»), poi inseriscile qui.",
     "This document is a draft.": "Questo documento è in bozza.",
     "This document was already restored": {
@@ -2224,6 +2316,8 @@
     "Translate": "Tradurre",
     "Transport & road or PT access": "Accesso stradale / mezzi pubblici",
     "Trend": "Tendenza",
+    "Trend after": "Tendenza dopo",
+    "Trend after %{date}": "Tendenza dopo il %{date}",
     "Tribute to the departed contributors": "Omaggio ai contributori scomparsi",
     "Tricky sections": "Passaggi delicati",
     "Triggered avalanches": "Valanghe provocate",
@@ -2265,6 +2359,7 @@
     "Uploaded within %{span}": "Caricate in %{span}",
     "Use YETI to better analyze avalanche risk": "Usa YETI per analizzare meglio il rischio di valanghe",
     "Use current location": "Usa la posizione attuale",
+    "Use my position": "Usa la mia posizione",
     "Use the new address": "Usa il nuovo indirizzo",
     "Use these areas by default": "Usa queste zone come predefinite",
     "Use this copy": "Usa questa copia",
@@ -2307,6 +2402,7 @@
     "Want to take part or get involved? Join us!": "Vuoi partecipare o metterti in gioco? Unisciti a noi!",
     "Warning, this transport is on demand ⚠": "Attenzione, questo trasporto è a chiamata ⚠",
     "Warning: This action cannot be undone!": "Attenzione: questa azione è irreversibile!",
+    "Warnings": "Avvertenze",
     "Watch on %{site} (new tab)": "Guarda su %{site} (nuova scheda)",
     "Waypoint's main properties": "Dati principali sul punto di passaggio",
     "Waypoint's textual description": "Descrizione testuale del punto di passaggio",
@@ -2319,6 +2415,7 @@
     "Weather forecast (meteoblue)": "Previsioni meteo (meteoblue)",
     "Web address": "Indirizzo web",
     "Website": "Sito web",
+    "Website of %{service}": "Sito di %{service}",
     "Welcome to Camptocamp": "Benvenuto su Camptocamp",
     "Welcome to Camptocamp, the mountain sports community!": "Benvenuto a Camptocamp, la comunità degli sport di montagna!",
     "Welcome to Itinévert, the tool for planning your outing using public transport.": "Benvenuto su Itinévert, lo strumento per pianificare la tua gita con i mezzi pubblici.",
@@ -2347,6 +2444,7 @@
     "With the %{method} (MRP), you can refine the hazard potential, set group size and any precautionary measures being considered.": "Con il %{method} (MRP), puoi definire meglio il potenziale di pericolo, impostare la dimensione del gruppo ed eventuali misure precauzionali previste.",
     "Withdraw": "Ritira",
     "Withdraw the validation": "Ritira la convalida",
+    "Within (km)": "Entro (km)",
     "Without a network, Save keeps the outing as a draft on the phone. With one, Save without publishing does the same, even with fields left to fill in.": "Senza rete, Salva tiene la gita come bozza sul telefono. Con la rete, Salva senza pubblicare fa lo stesso, anche con campi da compilare.",
     "Without a network, open it from Favourites: it opens as with one.": "Senza rete, aprilo da Preferiti: si apre come con la rete.",
     "Without a reason": "Senza motivo",
@@ -2404,6 +2502,7 @@
     "Zoom out and it will be OK": "Riduci lo zoom per rendere attiva la funzione",
     "Zoom to": "Ingrandisci su",
     "Zoomed: click to go back to the whole view": "Ingrandito: clicca per tornare alla vista completa",
+    "about %{km} km, as the crow flies": "circa %{km} km in linea d’aria",
     "above %{elevation}": "sopra %{elevation}",
     "access": {
       "$$noContext": "accesso stradale o TP",
@@ -2504,6 +2603,7 @@
       "article_categories": "associazione"
     },
     "associations": "Associazioni",
+    "at %{elevation}, from %{from} to %{to}": "a %{elevation}, da %{from} a %{to}",
     "at least one route required": {
       "API message": "Selezionare almeno un itinerario"
     },
@@ -2797,6 +2897,7 @@
     "expert": {
       "autonomies": "esperto"
     },
+    "expired": "scaduto",
     "exposed": {
       "rain_proof_types": "esposto"
     },
@@ -2834,6 +2935,7 @@
     },
     "fnumber": "Apertura",
     "focal_length": "focale",
+    "for %{date}": "per il %{date}",
     "form.": "modulo.",
     "fr": {
       "langs": "francese"
@@ -3112,7 +3214,9 @@
     "no association to the main waypoint": {
       "API message": "il punto di passaggio principale non è associato"
     },
+    "no current bulletin": "nessun bollettino in corso",
     "no info": "nessuna informazione",
+    "no rating": "nessuna valutazione",
     "no service": {
       "public_transportation_ratings": "nessun servizio"
     },
@@ -3128,6 +3232,7 @@
     "non_autonomous": {
       "autonomies": "non autonomo"
     },
+    "north side": "versante nord",
     "not available offline": "non disponibile offline",
     "nothing to locate: %{n}": "niente da localizzare: %{n}",
     "novel": {
@@ -3487,6 +3592,7 @@
     "sometimes": {
       "snow_clearance_ratings": "talvolta"
     },
+    "south side": "versante sud",
     "sport_climbing": {
       "event_activities": "Arrampicata"
     },
@@ -3586,8 +3692,10 @@
       "tracking": "Autorizzazioni insufficienti"
     },
     "untitled": "senza titolo",
+    "updated by the FFVL on %{date}": "aggiornato dalla FFVL il %{date}",
     "url": "URL",
     "users": "utenti",
+    "varies": "variabile",
     "vertical": {
       "climbing_styles": "verticale"
     },
