@@ -59,6 +59,8 @@ export function useHubSearch(initialDate?: string) {
         return $gettext('This search is being computed: please try again in a minute.');
       case 'no_coverage':
         return $gettext('No public transport data for this town.');
+      case 'itinevert_unavailable':
+        return $gettext('The Itinévert search is not available on this server yet.');
       default:
         return $gettext('The search failed. Please try again later.');
     }

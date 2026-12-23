@@ -11,15 +11,19 @@
         />
       </div>
 
-      <div v-if="hubs.length" class="landing-search-field">
+      <!-- shown from the start, to tell the way the search goes: the town, then its hub -->
+      <div class="landing-search-field">
         <label :for="`${id}-hub`">{{ $gettext('From the transport hub') }}</label>
         <span class="landing-search-hub">
-          <span v-if="hubs.length === 1" :id="`${id}-hub`" class="landing-search-single">{{ hubLabel(hubs[0]) }}</span>
-          <span v-else class="select is-fullwidth">
-            <select :id="`${id}-hub`" v-model="origin">
+          <span class="select is-fullwidth">
+            <select :id="`${id}-hub`" v-model="origin" :disabled="!hubs.length">
+              <option v-if="!hubs.length" :value="null" disabled>
+                {{ hubsLoading ? $gettext('Looking for the transport hubs') : $gettext('Choose a town first') }}
+              </option>
               <option v-for="hub of hubs" :key="hub.id" :value="hub.id">{{ hubLabel(hub) }}</option>
             </select>
           </span>
+          <fa-icon v-if="hubsLoading" icon="circle-notch" spin aria-hidden="true" />
           <span
             v-if="selectedHub && !selectedHub.cached"
             class="landing-search-new"
@@ -32,9 +36,6 @@
           </span>
         </span>
       </div>
-      <p v-else-if="hubsLoading" class="landing-search-field landing-search-loading">
-        <fa-icon icon="circle-notch" spin aria-hidden="true" /> {{ $gettext('Looking for the transport hubs') }}
-      </p>
 
       <div class="landing-search-field">
         <label :for="`${id}-date`">{{ $gettext('On') }}</label>
@@ -215,9 +216,6 @@ async function search() {
   font-style: italic;
 }
 
-.landing-search-loading {
-  align-self: center;
-}
 
 .landing-search-levels {
   margin-top: 1.5rem;

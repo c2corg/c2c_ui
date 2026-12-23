@@ -13,15 +13,19 @@
         />
       </div>
 
-      <div v-if="hubs.length" class="hub-search-field">
+      <!-- shown from the start, to tell the way the search goes: the town, then its hub -->
+      <div class="hub-search-field">
         <label :for="`${id}-hub`">{{ $gettext('Leaving from') }}</label>
         <span class="hub-search-hub">
-          <span v-if="hubs.length === 1" :id="`${id}-hub`" class="hub-search-single">{{ hubLabel(hubs[0]) }}</span>
-          <span v-else class="select">
-            <select :id="`${id}-hub`" v-model="origin">
+          <span class="select">
+            <select :id="`${id}-hub`" v-model="origin" :disabled="!hubs.length">
+              <option v-if="!hubs.length" :value="null" disabled>
+                {{ hubsLoading ? $gettext('Looking for the transport hubs') : $gettext('Choose a town first') }}
+              </option>
               <option v-for="hub of hubs" :key="hub.id" :value="hub.id">{{ hubLabel(hub) }}</option>
             </select>
           </span>
+          <fa-icon v-if="hubsLoading" icon="circle-notch" spin aria-hidden="true" />
           <span
             v-if="selectedHub && !selectedHub.cached"
             class="hub-search-new"
@@ -34,9 +38,6 @@
           </span>
         </span>
       </div>
-      <p v-else-if="hubsLoading" class="hub-search-field hub-search-loading">
-        <fa-icon icon="circle-notch" spin aria-hidden="true" /> {{ $gettext('Looking for the transport hubs') }}
-      </p>
 
       <div class="hub-search-field">
         <label :for="`${id}-date`">{{ $gettext('On') }}</label>
@@ -225,18 +226,12 @@ function clearSearch() {
   min-height: 2.5rem;
 }
 
-.hub-search-single {
-  font-weight: normal;
-}
 
 .hub-search-new {
   color: var(--c2c-grey-dark);
   cursor: help;
 }
 
-.hub-search-loading {
-  align-self: center;
-}
 
 .hub-search-actions {
   display: flex;
