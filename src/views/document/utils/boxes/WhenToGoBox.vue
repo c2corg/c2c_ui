@@ -23,7 +23,7 @@
         </div>
       </div>
       <p v-if="periodLabel" class="when-to-go-period">
-        <strong>{{ result.quietCompared ? $gettext('Recommended period') : $gettext('Least busy period') }}</strong>
+        <strong>{{ result.quietCompared ? $gettext('Recommended period:') : $gettext('Least busy period:') }}</strong>
         {{ periodLabel }}
       </p>
     </template>
@@ -91,12 +91,15 @@ const busynessLabel = computed(() => {
   }
 });
 
-// "April to June, September and October": the periods in words, as the language lists them
+// "April to June, September and October": the periods in words, as the language lists them; two months in a row are
+// two words
 const periodLabel = computed(() => {
-  const words = periods(result.value?.recommended ?? []).map(([start, end]) =>
+  const words = periods(result.value?.recommended ?? []).flatMap(([start, end]) =>
     start === end
-      ? $dateUtils.month(start)
-      : $gettext('%{start} to %{end}', 'period', { start: $dateUtils.month(start), end: $dateUtils.month(end) })
+      ? [$dateUtils.month(start)]
+      : (end + 12 - start) % 12 === 1
+        ? [$dateUtils.month(start), $dateUtils.month(end)]
+        : [$gettext('%{start} to %{end}', 'period', { start: $dateUtils.month(start), end: $dateUtils.month(end) })]
   );
   return words.length ? new Intl.ListFormat($language.current, { type: 'conjunction' }).format(words) : '';
 });
