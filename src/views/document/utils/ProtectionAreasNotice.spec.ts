@@ -72,7 +72,8 @@ describe('ProtectionAreasNotice', () => {
     expect(rules[0]!.find('img').attributes('src')).toContain('DOGS-LEASH_111.svg');
     expect(rules[0]!.find('[role=tooltip]').text()).toContain('even a friendly dog frightens wildlife');
     expect(rules[0]!.attributes('aria-label')).toBe('Chiens autorisés, tenus en laisse');
-    // no pictogram: an icon in its place
+    // no pictogram: a sign drawn as the pictograms are, a plane for the flights
     expect(rules[1]!.find('img').exists()).toBe(false);
+    expect(rules[1]!.find('.protection-area-rule-fallback').exists()).toBe(true);
   });
 });

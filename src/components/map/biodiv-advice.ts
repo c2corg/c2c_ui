@@ -72,6 +72,21 @@ export const ruleTip = (rule: BiodivRule, $gettext: Gettext) => ruleTips($gettex
 export const rulePictogram = (rule: BiodivRule) =>
   rule.pictogram && !/\/NONE\.svg$/i.test(rule.pictogram) ? rule.pictogram : null;
 
+// the icon of a regulation without pictogram (NONE.svg: the flights, climbing, skiing regulated), drawn as the
+// pictograms are: a yellow sign on a green square
+export function ruleFallbackIcon(rule: BiodivRule): string {
+  if (/AIRCRAFT|PARAGLIDING|HANGGLIDER|DRONE/.test(rule.code)) {
+    return 'plane';
+  }
+  if (/SKI/.test(rule.code)) {
+    return 'person-skiing';
+  }
+  if (/CLIMBING|BOLTING/.test(rule.code)) {
+    return 'mountain';
+  }
+  return 'info';
+}
+
 // the description of an area as paragraphs of text: Biodiv'Sports gives HTML, with <br /> and entities
 export const descriptionParagraphs = (html: string | null | undefined): string[] =>
   (html ?? '')

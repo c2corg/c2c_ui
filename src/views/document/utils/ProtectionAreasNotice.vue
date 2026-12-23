@@ -1,5 +1,5 @@
 <template>
-  <div v-if="areas.length || swiss" class="notification is-info protection-area-info no-print">
+  <div v-if="areas.length || swiss" class="notification is-info is-light protection-area-info no-print">
     <strong v-translate>Sensitive areas</strong>
     <template v-if="areas.length">
       <p>{{ intro }}</p>
@@ -7,18 +7,18 @@
         <p class="protection-area-header">
           <span
             v-if="isRegulatedArea(area.kind, area.rules)"
-            class="tag is-danger is-light"
+            class="tag is-danger"
             :title="$gettext('Rules set by law: they must be followed')"
             v-translate
             >Regulated</span
           >
-          <span v-else class="tag is-info is-light" :title="$gettext('Advice to protect wildlife')" v-translate
+          <span v-else class="tag is-info" :title="$gettext('Advice to protect wildlife')" v-translate
             >Recommended</span
           >
           <strong>{{ area.title }}</strong>
           <span v-if="periodLabel(area.period)" class="protection-area-period">
             · {{ periodLabel(area.period) }}
-            <span v-if="inForce(area.period)" class="tag is-warning is-light" v-translate>now</span>
+            <span v-if="inForce(area.period)" class="tag is-warning" v-translate>now</span>
           </span>
         </p>
         <p class="protection-area-advice">{{ kindAdvice(area.kind, $gettext) }}</p>
@@ -26,7 +26,7 @@
           <li v-for="rule of area.rules" :key="rule.code">
             <button type="button" class="protection-area-rule" :aria-label="biodivRuleName(rule)">
               <img v-if="rulePictogram(rule)" :src="rulePictogram(rule)!" alt="" loading="lazy" />
-              <fa-icon v-else icon="ban" />
+              <span v-else class="protection-area-rule-fallback"><fa-icon :icon="ruleFallbackIcon(rule)" /></span>
               <span class="protection-area-rule-tip" role="tooltip">
                 <strong>{{ biodivRuleName(rule) }}</strong>
                 <span v-if="ruleTip(rule, $gettext)">{{ ruleTip(rule, $gettext) }}</span>
@@ -61,6 +61,7 @@ import {
   descriptionParagraphs,
   isRegulatedArea,
   kindAdvice,
+  ruleFallbackIcon,
   rulePictogram,
   ruleTip,
 } from '@/components/map/biodiv-advice';
@@ -123,50 +124,80 @@ const inForce = (period: boolean[] | null) => !!period?.[new Date().getMonth()];
 </script>
 
 <style scoped>
-.protection-area {
-  margin: 0.5rem 0;
+.protection-area-info a:not(.button) {
+  color: var(--c2c-link-text);
+  text-decoration: none;
 }
 
-.protection-area-header .tag {
-  margin-right: 0.25rem;
-  vertical-align: text-bottom;
+.protection-area-info a:not(.button):hover {
+  text-decoration: underline;
+}
+
+.protection-area {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.protection-area-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  align-items: center;
 }
 
 .protection-area-period,
-.protection-area-source {
+.protection-area-source,
+.protection-area-more {
   font-size: 0.875rem;
 }
 
 .protection-area-advice {
-  margin-top: 0.125rem;
+  margin: 0.375rem 0;
 }
 
 .protection-area-rules {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.375rem;
-  margin: 0.375rem 0;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
 }
 
-/* the pictogram of a regulation, as on the signs of the parks; its meaning over it, on hover or on a tap (focus) */
+/* the pictogram of a regulation, a sign of the parks (a yellow sign on a green square); its meaning over it, on hover
+   or on a tap (focus) */
 .protection-area-rule {
   position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.25rem;
-  height: 2.25rem;
+  display: block;
+  width: 3rem;
+  height: 3rem;
   padding: 0;
   border: 0;
-  border-radius: 50%;
-  background: white;
-  color: var(--app-text-muted);
+  border-radius: 4px;
+  background: none;
   cursor: help;
 }
 
-.protection-area-rule img {
+.protection-area-rule img,
+.protection-area-rule-fallback {
+  display: block;
   width: 100%;
   height: 100%;
+  border-radius: 4px;
+}
+
+/* the colours of the pictograms of Biodiv'Sports */
+.protection-area-rule-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(0, 113, 60);
+  color: rgb(255, 221, 0);
+  font-size: 1.5rem;
+}
+
+.protection-area-rule:focus-visible {
+  outline: 2px solid var(--c2c-primary);
+  outline-offset: 2px;
 }
 
 .protection-area-rule-tip {
@@ -177,19 +208,26 @@ const inForce = (period: boolean[] | null) => !!period?.[new Date().getMonth()];
   display: none;
   width: max-content;
   max-width: 16rem;
-  padding: 0.375rem 0.5rem;
+  padding: 0.5rem 0.625rem;
   border: 1px solid var(--app-border);
-  border-radius: 4px;
+  border-radius: var(--c2c-radius);
   background: var(--app-surface);
-  font-size: 0.8125rem;
-  line-height: 1.3;
+  color: var(--c2c-text);
+  font-size: 0.875rem;
+  font-weight: normal;
+  line-height: 1.35;
   text-align: left;
   transform: translateX(-50%);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 
 .protection-area-rule-tip > * {
   display: block;
+}
+
+.protection-area-rule-tip > strong {
+  margin-bottom: 0.125rem;
+  color: var(--c2c-text);
 }
 
 .protection-area-rule:hover .protection-area-rule-tip,
@@ -198,12 +236,11 @@ const inForce = (period: boolean[] | null) => !!period?.[new Date().getMonth()];
 }
 
 .protection-area-more summary {
+  color: var(--c2c-link-text);
   cursor: pointer;
-  font-size: 0.875rem;
 }
 
 .protection-area-more p {
-  margin-top: 0.25rem;
-  font-size: 0.875rem;
+  margin-top: 0.375rem;
 }
 </style>
