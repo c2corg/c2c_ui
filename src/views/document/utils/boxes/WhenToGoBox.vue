@@ -1,50 +1,59 @@
 <template>
-  <div v-if="result || softMobilityOutings" class="box no-print when-to-go-box">
-    <h2 class="title is-2">{{ $gettext('frequentation') }}</h2>
-    <template v-if="result">
-      <p v-if="result.busyness" class="when-to-go-tags">
-        <span class="tag when-to-go-busyness" :class="`is-${result.busyness}`">{{ busynessLabel }}</span>
-      </p>
-      <!-- the outings by month, compared with the busiest one, in the colour of what most of them say of the crowd:
-           green for few people, grey when crowded, orange when overcrowded; hatched with too few answers -->
-      <div class="when-to-go-chart" role="img" :aria-label="chartLabel">
-        <div
-          v-for="month of result.months"
-          :key="month.month"
-          class="when-to-go-month"
-          :class="{ 'is-recommended': month.recommended }"
-          tabindex="0"
-        >
-          <span class="when-to-go-tip" role="tooltip">{{ monthTitle(month) }}</span>
-          <div class="when-to-go-bar-area">
+  <!-- a section of the text of the route, under the remarks, as they are: its title, then what it tells -->
+  <div v-if="result || softMobilityOutings" class="no-print when-to-go-box">
+    <accordion-item>
+      <template #title>
+        <h2 class="title is-2">
+          <span>{{ $filters.uppercaseFirstLetter($gettext('frequentation')) }}</span>
+        </h2>
+      </template>
+      <template #content>
+        <template v-if="result">
+          <p v-if="result.busyness" class="when-to-go-tags">
+            <span class="tag when-to-go-busyness" :class="`is-${result.busyness}`">{{ busynessLabel }}</span>
+          </p>
+          <!-- the outings by month, compared with the busiest one, in the colour of what most of them say of the crowd:
+               green for few people, grey when crowded, orange when overcrowded; hatched with too few answers -->
+          <div class="when-to-go-chart" role="img" :aria-label="chartLabel">
             <div
-              v-if="month.inSeason"
-              class="when-to-go-bar"
-              :class="`is-${month.crowd}`"
-              :style="{ height: `${Math.max(month.height, 0.08) * 100}%` }"
-            />
-            <div v-else class="when-to-go-bar is-off-season" />
+              v-for="month of result.months"
+              :key="month.month"
+              class="when-to-go-month"
+              :class="{ 'is-recommended': month.recommended }"
+              tabindex="0"
+            >
+              <span class="when-to-go-tip" role="tooltip">{{ monthTitle(month) }}</span>
+              <div class="when-to-go-bar-area">
+                <div
+                  v-if="month.inSeason"
+                  class="when-to-go-bar"
+                  :class="`is-${month.crowd}`"
+                  :style="{ height: `${Math.max(month.height, 0.08) * 100}%` }"
+                />
+                <div v-else class="when-to-go-bar is-off-season" />
+              </div>
+              <span class="when-to-go-letter" aria-hidden="true">{{ $dateUtils.month(month.month).charAt(0) }}</span>
+            </div>
           </div>
-          <span class="when-to-go-letter" aria-hidden="true">{{ $dateUtils.month(month.month).charAt(0) }}</span>
-        </div>
-      </div>
-      <p v-if="periodLabel" class="when-to-go-period">
-        <strong>{{ result.fewPeople ? $gettext('Recommended period:') : $gettext('Least busy period:') }}</strong>
-        {{ periodLabel }}
-      </p>
-    </template>
-    <router-link
-      v-if="softMobilityOutings"
-      :to="{ name: 'outings', query: { r: String(document.document_id), owpt: 'true' } }"
-      class="button when-to-go-soft-mobility"
-    >
-      <fa-icon icon="bus" />
-      <span>{{
-        $ngettext('%{n} outing done by soft mobility', '%{n} outings done by soft mobility', softMobilityOutings, {
-          n: softMobilityOutings,
-        })
-      }}</span>
-    </router-link>
+          <p v-if="periodLabel" class="when-to-go-period">
+            <strong>{{ result.fewPeople ? $gettext('Recommended period:') : $gettext('Least busy period:') }}</strong>
+            {{ periodLabel }}
+          </p>
+        </template>
+        <router-link
+          v-if="softMobilityOutings"
+          :to="{ name: 'outings', query: { r: String(document.document_id), owpt: 'true' } }"
+          class="button when-to-go-soft-mobility"
+        >
+          <fa-icon icon="bus" />
+          <span>{{
+            $ngettext('%{n} outing done by soft mobility', '%{n} outings done by soft mobility', softMobilityOutings, {
+              n: softMobilityOutings,
+            })
+          }}</span>
+        </router-link>
+      </template>
+    </accordion-item>
   </div>
 </template>
 
@@ -140,6 +149,15 @@ function monthTitle(month: WhenToGoMonth) {
   --crowd-few: var(--c2c-green);
   --crowd-crowded: #bfbfbf;
   --crowd-overcrowded: var(--c2c-secondary);
+
+  margin-bottom: 1.5rem;
+
+  /* the title of the other sections of the text (MarkdownSection.vue) */
+  .title {
+    font-size: 1.8rem !important;
+    margin-bottom: 0.5em !important;
+    border-bottom: 1px solid var(--c2c-grey-lighter);
+  }
 }
 
 .when-to-go-tags {

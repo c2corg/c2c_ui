@@ -110,6 +110,9 @@
             </template>
           </markdown-section>
 
+          <!-- when to go, under the remarks: how crowded the route is by month -->
+          <when-to-go-box v-if="!version && document.document_id" :document="document" />
+
           <fundraiser-banner :document="document" />
 
           <markdown-section :document="document" :field="fields.gear">
@@ -130,8 +133,6 @@
 
           <div style="clear: both" />
         </div>
-
-        <when-to-go-box v-if="!version && document.document_id" :document="document" />
 
         <transports-box :document="document" />
 
