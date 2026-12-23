@@ -2559,11 +2559,11 @@ const sheetReady = ref(true);
 let sheetTimeout: ReturnType<typeof setTimeout> | undefined;
 let stopFollowSheet: (() => void) | undefined;
 
-// below the map, the sheet may be under the window: the page follows it as it grows
+// below a low map, or at the bottom of a map that goes under the window (or the tab bar of a phone), the sheet may be
+// out of sight: the page follows it as it grows. Nothing moves when it shows whole
 function followShownSheet() {
   stopFollowSheet?.();
   stopFollowSheet = undefined;
-  if (!sheetBelow.value) return;
   nextTick(() => {
     const sheet = rootElementEl.value?.querySelector<HTMLElement>('.map-document-sheet');
     if (sheet && rootElementEl.value) stopFollowSheet = followSheet(sheet, rootElementEl.value);
@@ -5295,6 +5295,7 @@ defineExpose({
   highlightOverlayTrack,
   // the sheet of a route, an outing or a waypoint of the page's lists
   openSheet: openDocumentSheet,
+  closeSheet,
   getExtent,
   highlightStop,
   goAndZoomOnStop,

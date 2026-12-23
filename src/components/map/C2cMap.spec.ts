@@ -379,6 +379,21 @@ describe('C2cMap', () => {
         vi.stubGlobal('ResizeObserver', observer);
       }
     });
+    it('scrolls the page to the sheet at the bottom of a map that goes under the window', async () => {
+      const { wrapper } = await mountMap({ documents: [] });
+      const scrollBy = vi.spyOn(window, 'scrollBy').mockReturnValue(undefined);
+      const rect = vi
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockReturnValue({ top: 200, bottom: window.innerHeight + 60 } as DOMRect);
+      wrapper.vm.openSheet(route as never);
+      await flushPromises();
+      expect(wrapper.find('.document-sheet').classes()).not.toContain('is-below');
+      // 60px out of sight, and the room kept under the sheet
+      expect(scrollBy).toHaveBeenCalledWith(expect.objectContaining({ top: 72 }));
+      rect.mockRestore();
+      scrollBy.mockRestore();
+      wrapper.unmount();
+    });
     it('opens an outing of another site on its page there, in a new tab', async () => {
       const outing = {
         type: 'o',
