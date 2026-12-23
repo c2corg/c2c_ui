@@ -42,7 +42,7 @@
           :pinned-side="pinnedSide"
           :show3d="show3d"
           :show-panorama="document.type === 'w'"
-          @has-protection-area="$emit('has-protection-area')"
+          @has-protection-area="onProtectionArea"
           @protection-areas-crossed="$emit('protection-areas-crossed', $event)"
           @pin-to-top-clicked="onPinClicked"
         />
@@ -50,6 +50,11 @@
 
       <elevation-profile :document="document" v-if="showElevationProfile" @has-data="elevationProfileHasData = true" />
     </div>
+
+    <!-- the page warns about sensitive areas: a link to its notice (ProtectionAreasNotice) -->
+    <p v-if="hasProtectionArea" class="has-text-centered protection-areas-link">
+      <a href="#sensitive-areas" @click.prevent="scrollToProtectionAreas" v-translate>Sensitive areas</a>
+    </p>
 
     <div class="buttons is-centered">
       <button v-if="showDownloadTraceButtons" class="button is-primary is-small" @click="downloadGpx">GPX</button>
@@ -104,12 +109,21 @@ import { TABLET_BREAKPOINT } from '@/stores/screen';
 
 const props = defineProps({ ...documentProperty });
 
-defineEmits<{
+const emit = defineEmits<{
   'has-protection-area': [];
   'protection-areas-crossed': [areas: CrossedArea[]];
 }>();
 
 const route = useRoute();
+
+// the map found sensitive areas, which the page warns about: a link under the map to its notice
+const hasProtectionArea = ref(false);
+function onProtectionArea() {
+  hasProtectionArea.value = true;
+  emit('has-protection-area');
+}
+const scrollToProtectionAreas = () =>
+  document.getElementById('sensitive-areas')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
 // the 3D view for routes, outings and waypoints: around their waypoints (an outing: those of its routes) or their point
 // when they have no track
@@ -259,6 +273,14 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.protection-areas-link {
+  margin: 0.5rem 0;
+}
+
+.protection-areas-link a {
+  text-decoration: underline;
+}
+
 .buttons .button span + span,
 .buttons .button .fa-icon + span {
   margin-left: 0.4rem;

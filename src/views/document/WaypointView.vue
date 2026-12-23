@@ -199,7 +199,8 @@ const capacityContext = computed(() =>
 
 const showMainBox = computed(() => {
   const { summary, access_period, description, access, external_resources } = locale.value!;
-  return summary || access_period || description || access || external_resources;
+  // the notice of the sensitive areas too: a waypoint without text is still in them
+  return summary || access_period || description || access || external_resources || hasProtectionArea.value;
 });
 
 const showTransportBox = computed(() => {

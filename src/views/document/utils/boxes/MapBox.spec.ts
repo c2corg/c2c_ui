@@ -117,6 +117,54 @@ describe('MapBox', () => {
     expect(shownByDefault('b')).toBe(false);
   });
 
+  it('links to the notice of the sensitive areas under the map, once the map found some', async () => {
+    const wrapper = mount(MapBox, {
+      props: { document: { type: 'r', document_id: 1, areas: [], activities: [], geometry: {} } },
+      attachTo: document.body,
+      global: {
+        plugins: [
+          createRouter({
+            history: createMemoryHistory(),
+            routes: [{ path: '/:p(.*)*', component: { render: () => null } }],
+          }),
+        ],
+        directives: { translate: {} },
+        stubs: {
+          DocumentLink: true,
+          IconArea: true,
+          LazyMapView: { name: 'LazyMapView', emits: ['has-protection-area'], render: () => null },
+          MapLinks: true,
+          ElevationProfile: true,
+          FaIcon: true,
+        },
+        config: {
+          globalProperties: {
+            $gettext: (value: string) => value,
+            $documentUtils: { getDocumentType: () => 'route' },
+            $screen: { isMobile: false },
+          } as never,
+        },
+      },
+    });
+    expect(wrapper.find('.protection-areas-link').exists()).toBe(false);
+
+    wrapper.findComponent({ name: 'LazyMapView' }).vm.$emit('has-protection-area');
+    await flushPromises();
+    expect(wrapper.emitted('has-protection-area')).toHaveLength(1);
+    const link = wrapper.find('.protection-areas-link a');
+    expect(link.text()).toBe('Sensitive areas');
+
+    // a click scrolls to the notice
+    const notice = document.createElement('div');
+    notice.id = 'sensitive-areas';
+    notice.scrollIntoView = vi.fn();
+    document.body.appendChild(notice);
+    await link.trigger('click');
+    expect(notice.scrollIntoView).toHaveBeenCalled();
+    notice.remove();
+    wrapper.unmount();
+  });
+
   it('downloads the track as GPX and KML, in WGS 84', async () => {
     const download = vi.spyOn(utils, 'download').mockImplementation(() => undefined);
     const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:p(.*)*', component: MapBox }] });

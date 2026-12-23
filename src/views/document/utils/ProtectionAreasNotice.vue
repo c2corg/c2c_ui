@@ -1,5 +1,9 @@
 <template>
-  <div v-if="areas.length || swiss" class="notification is-info is-light protection-area-info no-print">
+  <div
+    v-if="areas.length || swiss"
+    id="sensitive-areas"
+    class="notification is-info is-light protection-area-info no-print"
+  >
     <strong v-translate>Sensitive areas</strong>
     <template v-if="areas.length">
       <p>{{ intro }}</p>
