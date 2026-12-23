@@ -22,18 +22,37 @@
           </span>
         </p>
         <p class="protection-area-advice">{{ kindAdvice(area.kind, $gettext) }}</p>
-        <ul v-if="area.rules.length" class="protection-area-rules">
-          <li v-for="rule of area.rules" :key="rule.code">
-            <button type="button" class="protection-area-rule" :aria-label="biodivRuleName(rule)">
-              <img v-if="rulePictogram(rule)" :src="rulePictogram(rule)!" alt="" loading="lazy" />
-              <span v-else class="protection-area-rule-fallback"><fa-icon :icon="ruleFallbackIcon(rule)" /></span>
-              <span class="protection-area-rule-tip" role="tooltip">
-                <strong>{{ biodivRuleName(rule) }}</strong>
-                <span v-if="ruleTip(rule, $gettext)">{{ ruleTip(rule, $gettext) }}</span>
-              </span>
-            </button>
-          </li>
-        </ul>
+        <template v-if="area.rules.length">
+          <ul class="protection-area-rules">
+            <li v-for="rule of area.rules" :key="rule.code">
+              <button
+                type="button"
+                class="protection-area-rule"
+                :class="{ 'is-active': isActive(area, rule) }"
+                :aria-label="biodivRuleName(rule)"
+                :aria-pressed="isActive(area, rule)"
+                @mouseenter="activate(area, rule)"
+                @focus="activate(area, rule)"
+                @click="activate(area, rule)"
+              >
+                <img v-if="rulePictogram(rule)" :src="rulePictogram(rule)!" alt="" loading="lazy" />
+                <span v-else class="protection-area-rule-fallback"><fa-icon :icon="ruleFallbackIcon(rule)" /></span>
+              </button>
+            </li>
+          </ul>
+          <!-- what the sign under the pointer, or the last tapped, means: under the signs, never cut by the edge -->
+          <p class="protection-area-rule-tip" aria-live="polite">
+            <template v-if="activeRule(area)">
+              <strong>{{ biodivRuleName(activeRule(area)!) }}</strong>
+              <template v-if="ruleTip(activeRule(area)!, $gettext)">
+                · {{ ruleTip(activeRule(area)!, $gettext) }}</template
+              >
+            </template>
+            <span v-else class="protection-area-rule-hint" v-translate
+              >Point at or tap a sign to see what it means.</span
+            >
+          </p>
+        </template>
         <details v-if="descriptionParagraphs(area.description).length || area.infoUrl" class="protection-area-more">
           <summary v-translate>Learn more</summary>
           <p v-for="(paragraph, i) of descriptionParagraphs(area.description)" :key="i">{{ paragraph }}</p>
@@ -55,7 +74,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, type PropType } from 'vue';
+import { computed, reactive, type PropType } from 'vue';
 
 import {
   descriptionParagraphs,
@@ -65,7 +84,7 @@ import {
   rulePictogram,
   ruleTip,
 } from '@/components/map/biodiv-advice';
-import { biodivKindOf, biodivRuleName } from '@/components/map/biodiv-areas';
+import { biodivKindOf, biodivRuleName, type BiodivRule } from '@/components/map/biodiv-areas';
 import type { CrossedArea } from '@/components/map/protection-crossing';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 
@@ -119,6 +138,12 @@ function periodLabel(period: boolean[] | null): string | null {
   return $gettext('%{start} to %{end}', 'period', { start: $dateUtils.month(start), end: $dateUtils.month(end) });
 }
 
+// the sign shown under the signs of each area, by the id of the area
+const activeRules = reactive(new Map<number, string>());
+const activate = (area: CrossedArea, rule: BiodivRule) => activeRules.set(area.id, rule.code);
+const isActive = (area: CrossedArea, rule: BiodivRule) => activeRules.get(area.id) === rule.code;
+const activeRule = (area: CrossedArea) => area.rules.find((rule) => isActive(area, rule));
+
 // does the area apply this month?
 const inForce = (period: boolean[] | null) => !!period?.[new Date().getMonth()];
 </script>
@@ -131,6 +156,12 @@ const inForce = (period: boolean[] | null) => !!period?.[new Date().getMonth()];
 
 .protection-area-info a:not(.button):hover {
   text-decoration: underline;
+}
+
+/* the text in the colour of the site, the title of the notice in that of the notice */
+.protection-area-info p,
+.protection-area-info .protection-area {
+  color: var(--c2c-text);
 }
 
 .protection-area {
@@ -195,44 +226,19 @@ const inForce = (period: boolean[] | null) => !!period?.[new Date().getMonth()];
   font-size: 1.5rem;
 }
 
-.protection-area-rule:focus-visible {
+.protection-area-rule:focus-visible,
+.protection-area-rule.is-active {
   outline: 2px solid var(--c2c-primary);
   outline-offset: 2px;
 }
 
 .protection-area-rule-tip {
-  position: absolute;
-  bottom: calc(100% + 0.375rem);
-  left: 50%;
-  z-index: 10;
-  display: none;
-  width: max-content;
-  max-width: 16rem;
-  padding: 0.5rem 0.625rem;
-  border: 1px solid var(--app-border);
-  border-radius: var(--c2c-radius);
-  background: var(--app-surface);
-  color: var(--c2c-text);
+  min-height: 1.5em;
   font-size: 0.875rem;
-  font-weight: normal;
-  line-height: 1.35;
-  text-align: left;
-  transform: translateX(-50%);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 
-.protection-area-rule-tip > * {
-  display: block;
-}
-
-.protection-area-rule-tip > strong {
-  margin-bottom: 0.125rem;
-  color: var(--c2c-text);
-}
-
-.protection-area-rule:hover .protection-area-rule-tip,
-.protection-area-rule:focus .protection-area-rule-tip {
-  display: block;
+.protection-area-rule-hint {
+  color: var(--app-text-muted);
 }
 
 .protection-area-more summary {

@@ -53,7 +53,7 @@ describe('ProtectionAreasNotice', () => {
     expect(more.find('a').attributes('href')).toBe('https://biodiv-sports.fr/static/static_pages/?id=2');
   });
 
-  it('shows the pictograms of the rules with their meaning, and marks the area as regulated', () => {
+  it('shows the pictograms of the rules with their meaning, and marks the area as regulated', async () => {
     const wrapper = mountNotice([
       area({
         kind: 'nature-reserve',
@@ -70,7 +70,10 @@ describe('ProtectionAreasNotice', () => {
     expect(wrapper.find('.protection-area-header .tag').text()).toBe('Regulated');
     const rules = wrapper.findAll('.protection-area-rule');
     expect(rules[0]!.find('img').attributes('src')).toContain('DOGS-LEASH_111.svg');
-    expect(rules[0]!.find('[role=tooltip]').text()).toContain('even a friendly dog frightens wildlife');
+    // its meaning under the signs, once pointed at or tapped
+    expect(wrapper.find('.protection-area-rule-tip').text()).toBe('Point at or tap a sign to see what it means.');
+    await rules[0]!.trigger('click');
+    expect(wrapper.find('.protection-area-rule-tip').text()).toContain('even a friendly dog frightens wildlife');
     expect(rules[0]!.attributes('aria-label')).toBe('Chiens autorisés, tenus en laisse');
     // no pictogram: a sign drawn as the pictograms are, a plane for the flights
     expect(rules[1]!.find('img').exists()).toBe(false);

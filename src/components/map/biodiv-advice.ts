@@ -73,8 +73,11 @@ export const rulePictogram = (rule: BiodivRule) =>
   rule.pictogram && !/\/NONE\.svg$/i.test(rule.pictogram) ? rule.pictogram : null;
 
 // the icon of a regulation without pictogram (NONE.svg: the flights, climbing, skiing regulated), drawn as the
-// pictograms are: a yellow sign on a green square
+// pictograms are: a yellow sign on a green square; a helicopter for the motorized flights, a plane for the others
 export function ruleFallbackIcon(rule: BiodivRule): string {
+  if (/^MOTORIZED-AIRCRAFT/.test(rule.code)) {
+    return 'helicopter';
+  }
   if (/AIRCRAFT|PARAGLIDING|HANGGLIDER|DRONE/.test(rule.code)) {
     return 'plane';
   }
