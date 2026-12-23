@@ -553,6 +553,12 @@ function onSubmitDisclaimer() {
   mix-blend-mode: multiply;
 }
 
+/* the logos are pictures on white, dark on the dark page once multiplied: a white box keeps the colors of the partners */
+html[data-theme='dark'] .yeti-logos {
+  background: #fff;
+  mix-blend-mode: normal;
+}
+
 .yeti-overlay {
   position: absolute;
   z-index: 10;
