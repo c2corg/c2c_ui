@@ -847,6 +847,7 @@ import {
 import type { EditGeometry } from '@/js/geo/track-edit/track-ops';
 import { positionError } from '@/js/geolocation';
 import { formatDistance } from '@/js/length-format';
+import { canHover } from '@/js/link-preview-loader';
 import { opensInNewTab } from '@/js/new-tab';
 import { httpUrl, isOtherSite, sourceColor } from '@/js/partner-sources';
 import { replaceRoute } from '@/js/replace-route';
@@ -2424,8 +2425,9 @@ function onPointerMove(event: MapMouseEvent) {
   } else {
     hideTrackTooltip();
   }
-  // a sensitive area, where there is neither a document nor a track: what it is, its card on a click
-  const area = !track && !key && !userTrack ? protectionAreaAt(event.point) : null;
+  // a sensitive area, where there is neither a document nor a track: what it is, its card on a click. Not after a tap
+  // (a phone sends a mousemove with it): the tooltip would stay over the map
+  const area = !track && !key && !userTrack && canHover() ? protectionAreaAt(event.point) : null;
   if (area) {
     protectionTooltip.value = area;
     protectionTooltipMarker?.setLngLat(event.lngLat).addTo(map!);
@@ -2737,6 +2739,7 @@ function openProtectionCard(component: Component, props: Record<string, unknown>
   // after a tap, the click a phone sends must not follow its links
   sheetReady.value = !touch;
   if (touch) sheetTimeout = setTimeout(() => (sheetReady.value = true), 500);
+  hideProtectionTooltip();
   protectionSheet.value = { component: markRaw(component), props };
   followShownSheet();
 }

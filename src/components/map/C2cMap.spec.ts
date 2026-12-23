@@ -2899,29 +2899,50 @@ describe('C2cMap', () => {
 
     it('tells the area under the pointer in a tooltip: its name, its status and its kind', async () => {
       vi.mocked(biodivSportsService.fetchData).mockResolvedValue({ data: { results: [] } } as never);
-      const { wrapper, map } = await mountMap({ protectionAreasByDefault: true });
-      const tooltip = () => wrapper.find('.protection-tooltip');
-      map.rendered = [area];
-      map.fire('mousemove', {
-        point: { x: 10, y: 10 },
-        lngLat: { lng: 6.8, lat: 45.9 },
-        originalEvent: { buttons: 0 },
-      });
-      await flushPromises();
-      expect(tooltip().isVisible()).toBe(true);
-      expect(tooltip().text()).toContain('Réserve des Bauges');
-      expect(tooltip().text()).toContain('Regulated area · Nature reserve');
-      expect(state.markers.some((marker) => marker.element === tooltip().element && marker.added)).toBe(true);
+      // a mouse; a phone sends a mousemove with a tap: no tooltip there
+      let mouse = false;
+      const matchMedia = window.matchMedia;
+      window.matchMedia = ((query: string) => ({
+        get matches() {
+          return mouse && query.includes('hover');
+        },
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })) as unknown as typeof window.matchMedia;
+      try {
+        const { wrapper, map } = await mountMap({ protectionAreasByDefault: true });
+        const tooltip = () => wrapper.find('.protection-tooltip');
+        const hover = async () => {
+          map.fire('mousemove', {
+            point: { x: 10, y: 10 },
+            lngLat: { lng: 6.8, lat: 45.9 },
+            originalEvent: { buttons: 0 },
+          });
+          await flushPromises();
+        };
+        map.rendered = [area];
+        await hover();
+        expect(tooltip().isVisible()).toBe(false);
 
-      map.rendered = [];
-      map.fire('mousemove', {
-        point: { x: 10, y: 10 },
-        lngLat: { lng: 6.8, lat: 45.9 },
-        originalEvent: { buttons: 0 },
-      });
-      await flushPromises();
-      expect(tooltip().isVisible()).toBe(false);
-      wrapper.unmount();
+        mouse = true;
+        await hover();
+        expect(tooltip().isVisible()).toBe(true);
+        expect(tooltip().text()).toContain('Réserve des Bauges');
+        expect(tooltip().text()).toContain('Regulated area · Nature reserve');
+        expect(state.markers.some((marker) => marker.element === tooltip().element && marker.added)).toBe(true);
+        // a click opens its card, without the tooltip over it
+        click(map);
+        await flushPromises();
+        expect(tooltip().isVisible()).toBe(false);
+
+        await hover();
+        map.rendered = [];
+        await hover();
+        expect(tooltip().isVisible()).toBe(false);
+        wrapper.unmount();
+      } finally {
+        window.matchMedia = matchMedia;
+      }
     });
 
     it('opens in the sheet of the map, in the place of that of a document, and can be dismissed by the user', async () => {
