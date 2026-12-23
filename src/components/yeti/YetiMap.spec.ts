@@ -220,6 +220,50 @@ describe('YetiMap', () => {
       expect((message.mock.calls[0][0].message as HTMLElement).textContent).toContain('Col du Joly');
       wrapper.unmount();
     });
+    it('adds a track from the list of those under a click, whole, and says when it cannot be loaded', async () => {
+      const { wrapper } = await mountYeti();
+      const Yetix = useYetixStore();
+      const message = vi.spyOn(toast, 'toast').mockReturnValue(undefined as never);
+      const close = vi.fn();
+      const slot = mount(
+        {},
+        defineComponent({
+          setup: () => () =>
+            h(
+              'div',
+              wrapper.findComponent(C2cMap).vm.$slots['track-actions']!({
+                document: { document_id: 7, type: 'r' },
+                close,
+              } as never)
+            ),
+        })
+      );
+      const button = (await slot).wrapper.get('.sheet-outing-button');
+      const get = vi.spyOn(c2c.route as DocumentService, 'get').mockRejectedValueOnce(new Error('offline'));
+      await button.trigger('click');
+      await flushPromises();
+      expect(message).toHaveBeenCalledWith(expect.objectContaining({ type: 'is-danger' }));
+      expect([close.mock.calls.length, Yetix.features.length]).toEqual([0, 0]);
+
+      const coordinates = [
+        [...fromLonLat([6, 45]), 1200],
+        [...fromLonLat([6.1, 45.1]), 1300],
+      ];
+      get.mockResolvedValueOnce({
+        data: {
+          document_id: 7,
+          type: 'r',
+          title: 'Col du Joly',
+          geometry: { geom_detail: JSON.stringify({ type: 'LineString', coordinates }) },
+        },
+      } as never);
+      await button.trigger('click');
+      await flushPromises();
+      expect(close).toHaveBeenCalledOnce();
+      expect(Yetix.features[0][1][2]).toBe(1300);
+      expect(Yetix.featuresTitle).toBe('Col du Joly');
+      wrapper.unmount();
+    });
     it('shows what a link says, the coverage too, without keeping the choice, and writes what is shown', async () => {
       const { wrapper, map, router } = await mountYeti('/yeti?overlays=coverage,bulletins,winter-routes');
       const Yetix = useYetixStore();

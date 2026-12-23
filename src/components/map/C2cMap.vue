@@ -589,6 +589,13 @@
               <span v-if="isPartnerTrack(entry.document)">{{ partnerCredit(entry.document) }}</span>
             </div>
           </div>
+          <!-- what the page offers for a route or an outing of c2c, without opening its sheet -->
+          <slot
+            v-if="!isPartnerTrack(entry.document)"
+            name="track-actions"
+            :document="entry.document"
+            :close="closeTrackPanel"
+          />
         </li>
       </ul>
     </div>
@@ -2561,11 +2568,11 @@ let stopFollowSheet: (() => void) | undefined;
 
 // below a low map, or at the bottom of a map that goes under the window (or the tab bar of a phone), the sheet may be
 // out of sight: the page follows it as it grows. Nothing moves when it shows whole
-function followShownSheet() {
+function followShownSheet(selector = '.map-document-sheet') {
   stopFollowSheet?.();
   stopFollowSheet = undefined;
   nextTick(() => {
-    const sheet = rootElementEl.value?.querySelector<HTMLElement>('.map-document-sheet');
+    const sheet = rootElementEl.value?.querySelector<HTMLElement>(selector);
     if (sheet && rootElementEl.value) stopFollowSheet = followSheet(sheet, rootElementEl.value);
   });
 }
@@ -3582,6 +3589,7 @@ function openTrackPanel(entries: TrackEntry[], touch: boolean) {
   clearTimeout(trackPanelTimeout);
   trackPanelReady.value = !touch;
   if (touch) trackPanelTimeout = setTimeout(() => (trackPanelReady.value = true), 500);
+  followShownSheet('.ol-track-panel');
 }
 
 function closeTrackPanel() {
@@ -6114,7 +6122,8 @@ html[data-theme='dark'] .ol-control-use-map-as-filter.ol-control-use-map-as-filt
 
 .ol-track-panel {
   position: absolute;
-  z-index: 2;
+  /* over the credits of the map */
+  z-index: 4;
   right: 0.5em;
   bottom: calc(0.5em + var(--map-inset-bottom));
   left: 0.5em;
