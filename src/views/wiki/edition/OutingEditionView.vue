@@ -434,6 +434,7 @@ const {
   saveWithoutPublishing,
 } = useDocumentEdition({
   afterLoad,
+  afterRestore,
   beforeSave,
   afterSaved,
 });
@@ -784,6 +785,17 @@ function handleDates() {
 
 function setCurrentDate() {
   currentDate.value = getCurrentDateString();
+}
+
+// the copy of an edition left unsaved put back: its values count as entered (what filled the form as loaded may have
+// filled the same values: given back, they would be lost), and its activities are those its figures were filled for
+function afterRestore() {
+  const doc = document.value;
+  if (!doc) {
+    return;
+  }
+  fill = new OutingFill(doc);
+  routesFilledFor = activitiesKey(doc);
 }
 
 function beforeSave() {

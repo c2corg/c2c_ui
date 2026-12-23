@@ -560,6 +560,25 @@ describe('OutingEditionView', () => {
       expect(edition.document().locales![0].title).toBe('Mine');
     });
 
+    it('keeps the values of a copy restored, even those the routes filled the same', async () => {
+      // opened from a ski touring route; the copy of an earlier visit, a hike with that rating entered
+      const doc = outing(null);
+      doc.associations!.routes!.push({ ...route(1), ski_rating: '3.2' });
+      const edition = await open(doc);
+      expect(edition.document().ski_rating).toBe('3.2');
+
+      Object.assign(edition.document(), { activities: ['hiking'], ski_rating: '3.2' });
+      edition.hooks().afterRestore!();
+      await nextTick();
+      await nextTick();
+      expect(edition.document().ski_rating).toBe('3.2');
+
+      // the activities changed afterwards: the routes still fill what is empty
+      edition.document().ski_rating = null;
+      edition.document().activities = ['skitouring'];
+      await vi.waitFor(() => expect(edition.document().ski_rating).toBe('3.2'));
+    });
+
     it('gives back what a track filled when another replaces it, but not what the user changed since', async () => {
       const edition = await open(outing(null));
       await readTrack(edition, TRACK, { activity });

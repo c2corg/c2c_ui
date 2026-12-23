@@ -59,7 +59,12 @@ function applyCopy(doc: C2cDocument, copy: C2cDocument) {
  * out). Returns done(), to call once the document is saved, published, or kept as a draft: its copy is no longer
  * needed.
  */
-export function useEditAutosave(document: ComputedRef<C2cDocument | null | undefined>, key: () => string | null) {
+// restored: called once the copy is put back in the document, before its watchers run
+export function useEditAutosave(
+  document: ComputedRef<C2cDocument | null | undefined>,
+  key: () => string | null,
+  restored?: () => void
+) {
   const offer = ref<AutosaveOffer | null>(null);
   // the edition under way: its key, the document as loaded, and the copy offered
   // doc: the document edited, written under its own key even once the form shows another one. dirty: changed since,
@@ -162,6 +167,7 @@ export function useEditAutosave(document: ComputedRef<C2cDocument | null | undef
     // a copy of an earlier visit: its track is not the one corrected with the terrain model in this one, if any
     markDemElevation(doc, false);
     offer.value = null;
+    restored?.();
   }
 
   async function discard() {
