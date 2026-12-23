@@ -53,6 +53,11 @@ describe('ProtectionAreasNotice', () => {
     expect(more.find('a').attributes('href')).toBe('https://biodiv-sports.fr/static/static_pages/?id=2');
   });
 
+  it('gives a pilot advice for the air, not the paths, on an area for flights', () => {
+    const wrapper = mountNotice([area({ kind: 'birds-of-prey', aerial: true })]);
+    expect(wrapper.find('.protection-area-advice').text()).toContain('fly over the area above the height it sets');
+  });
+
   it('shows the pictograms of the rules with their meaning, and marks the area as regulated', async () => {
     const wrapper = mountNotice([
       area({

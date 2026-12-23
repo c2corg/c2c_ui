@@ -704,6 +704,7 @@ import {
   biodivStatus,
   biodivStatusOf,
   isAerialArea,
+  isAerialRule,
   isLargeArea,
   PROTECTION_OUTLINE_COLOR,
   type BiodivRule,
@@ -812,7 +813,13 @@ import {
 import { dotGlyph, lineGlyph } from './overlay-glyphs';
 import { createPopup } from './overlay-popup';
 import type { Waypoint as CameraWaypoint } from './panorama-peaks';
-import { crossedAreas, documentPoints, type CrossedArea } from './protection-crossing';
+import {
+  crossedAreas,
+  documentFlights,
+  documentPoints,
+  segmentCrossedAreas,
+  type CrossedArea,
+} from './protection-crossing';
 import { scrollPassthrough } from './scroll-passthrough';
 import { sheetPlacement } from './sheet-placement';
 import { followSheet, revealMap } from './sheet-scroll';
@@ -4081,10 +4088,19 @@ function loadProtectionAreas() {
         biodivSportsAreasChecked = true;
         // the areas that the document really crosses (its track, or its points); without a located document, those of
         // the view
-        const points = documentPoints(props.documents?.[0]);
-        const crossed = points.length
+        const located = props.documents?.[0];
+        const points = documentPoints(located);
+        const flying = !!props.biodivSportsActivities?.includes('paragliding');
+        const aerial = (result: BiodivResult) =>
+          isAerialArea(result.practices) || !!result.rules?.some((rule) => isAerialRule(rule));
+        let crossed = points.length
           ? crossedAreas(results, points)
           : results.filter((result) => intersects(geometryExtent(result.geometry), viewLonLat));
+        // the areas for flights that a flight without track passes over, between its take-off and its landing
+        if (flying && points.length) {
+          const flown = segmentCrossedAreas(results.filter(aerial), documentFlights(located));
+          crossed = results.filter((result) => crossed.includes(result) || flown.includes(result));
+        }
         if (crossed.length) {
           notifyProtectionAreas();
           emit(
@@ -4097,6 +4113,7 @@ function loadProtectionAreas() {
               description: result.description || null,
               period: result.period ?? null,
               rules: result.rules ?? [],
+              aerial: flying && aerial(result),
             }))
           );
         }

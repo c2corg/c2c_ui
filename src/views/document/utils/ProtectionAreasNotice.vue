@@ -21,7 +21,7 @@
             <span v-if="inForce(area.period)" class="tag is-warning" v-translate>now</span>
           </span>
         </p>
-        <p class="protection-area-advice">{{ kindAdvice(area.kind, $gettext) }}</p>
+        <p class="protection-area-advice">{{ areaAdvice(area, $gettext) }}</p>
         <template v-if="area.rules.length">
           <ul class="protection-area-rules">
             <li v-for="rule of area.rules" :key="rule.code">
@@ -78,8 +78,8 @@ import { computed, reactive, type PropType } from 'vue';
 
 import {
   descriptionParagraphs,
+  areaAdvice,
   isRegulatedArea,
-  kindAdvice,
   ruleFallbackIcon,
   rulePictogram,
   ruleTip,

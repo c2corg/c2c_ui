@@ -2770,6 +2770,30 @@ describe('C2cMap', () => {
       wrapper.unmount();
     });
 
+    it('tell a flight without track about the areas for flights between its take-off and its landing', async () => {
+      // an area for flights at 6.8, a land one at 6.81, both between the take-off (6.79) and the landing (6.82)
+      const aerial = { ...area(1), practices: [3] };
+      const land = { ...area(2, 6.81), practices: [1] };
+      fetchData.mockResolvedValue({ data: { results: [aerial, land] } } as never);
+      const flight = {
+        ...route,
+        geometry: { geom: point(6.79, 45.9) },
+        associations: {
+          waypoints: [waypoint(2, 'paragliding_takeoff', 6.79), waypoint(3, 'paragliding_landing', 6.82)],
+        },
+      };
+      const { wrapper, map } = await mountMap({
+        checkProtectionAreas: true,
+        documents: [flight],
+        biodivSportsActivities: ['paragliding'],
+      });
+      await moveTo(map, viewAround(6.8, 45.9, 3000));
+      const crossed = wrapper.emitted('protection-areas-crossed')![0]![0] as { id: number; aerial: boolean }[];
+      // neither end is in an area: the area for flights is flown over, the land one is left alone
+      expect(crossed.map(({ id, aerial }) => ({ id, aerial }))).toEqual([{ id: 1, aerial: true }]);
+      wrapper.unmount();
+    });
+
     it('hidden, are loaded once to tell the page about those of its view', async () => {
       fetchData.mockResolvedValue({ data: { results: [area(1)] } } as never);
       const { wrapper, map } = await mountMap({ checkProtectionAreas: true });

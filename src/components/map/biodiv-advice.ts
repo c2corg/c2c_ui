@@ -32,6 +32,15 @@ export function kindAdvice(kind: string, $gettext: Gettext): string {
   return advices[kind as BiodivKind] ?? advices.other;
 }
 
+// the advice for an area, to a pilot when it is an area for flights on the page of a flight: the paths mean nothing in
+// the air
+export const areaAdvice = (area: { kind: string; aerial?: boolean }, $gettext: Gettext): string =>
+  area.aerial
+    ? $gettext(
+        'A wing overhead scares birds off their nests: fly over the area above the height it sets, and do not fly low along its cliffs.'
+      )
+    : kindAdvice(area.kind, $gettext);
+
 // why a regulation exists, shown over its pictogram; the regulations not listed show their official name
 const ruleTips = ($gettext: Gettext): Record<string, string | undefined> => ({
   'DOGS-LEASH': $gettext(

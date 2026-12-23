@@ -18,6 +18,8 @@ export interface CrossedArea {
   // the 12 months, true when the area applies
   period: boolean[] | null;
   rules: BiodivRule[];
+  // an area for flights, on the page of a flight: the advice is for pilots
+  aerial?: boolean;
 }
 
 type Position = number[];
@@ -111,6 +113,28 @@ export function crossedAreas<T extends { geometry: Geometry }>(
   });
 }
 
+// do the segments a-b and c-d cross (in longitude and latitude, a few kilometres)?
+function segmentsCross(a: Position, b: Position, c: Position, d: Position): boolean {
+  const side = (p: Position, q: Position, r: Position) =>
+    Math.sign((q[0]! - p[0]!) * (r[1]! - p[1]!) - (q[1]! - p[1]!) * (r[0]! - p[0]!));
+  return side(a, b, c) !== side(a, b, d) && side(c, d, a) !== side(c, d, b);
+}
+
+/**
+ * The areas that one of the segments crosses the outline of: a flight from its take-off to its landing passes over
+ * areas neither of them is in. The ends are tested as points, by crossedAreas.
+ */
+export function segmentCrossedAreas<T extends { geometry: Geometry }>(areas: T[], segments: Position[][]): T[] {
+  if (!segments.length) return [];
+  return areas.filter((area) =>
+    polygons(area.geometry).some((polygon) =>
+      polygon.some((ring) =>
+        ring.some((point, i) => i !== 0 && segments.some(([a, b]) => segmentsCross(a!, b!, ring[i - 1]!, point)))
+      )
+    )
+  );
+}
+
 // the positions of a geometry of the API (EPSG:3857, as JSON), in longitude and latitude
 function positions(json: string | null | undefined): Position[] {
   if (!json) return [];
@@ -133,6 +157,7 @@ function positions(json: string | null | undefined): Position[] {
 // a document of the API, as far as its geometry and those of its waypoints go
 interface LocatedDocument {
   geometry?: { geom?: string | null; geom_detail?: string | null } | null;
+  waypoint_type?: string | null;
   associations?: { waypoints?: LocatedDocument[] } | null;
 }
 
@@ -151,4 +176,19 @@ export function documentPoints(document: LocatedDocument | null | undefined): Po
     ...positions(document.geometry?.geom),
     ...(document.associations?.waypoints ?? []).flatMap((waypoint) => positions(waypoint.geometry?.geom)),
   ];
+}
+
+/**
+ * The flights of a route without track, from each of its take-offs to each of its landings: a paragliding route rarely
+ * has a track, and the flight between its two points may cross an area for flights.
+ */
+export function documentFlights(document: LocatedDocument | null | undefined): Position[][] {
+  if (!document || document.geometry?.geom_detail) return [];
+  const waypoints = document.associations?.waypoints ?? [];
+  const pointsOf = (type: string) =>
+    waypoints
+      .filter((waypoint) => waypoint.waypoint_type === type)
+      .flatMap((waypoint) => positions(waypoint.geometry?.geom));
+  const landings = pointsOf('paragliding_landing');
+  return pointsOf('paragliding_takeoff').flatMap((takeoff) => landings.map((landing) => [takeoff, landing]));
 }
