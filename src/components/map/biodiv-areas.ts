@@ -38,9 +38,9 @@ export function biodivRuleName(rule: BiodivRule): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-// The kinds of areas, each with its label (a msgid), told in the card of an area: the map draws their status. Biodiv'Sports has no field for it: the
-// species of an area (species_id) are hundreds of local entries, some of them regulatory areas. So the kind is read in
-// the name of the area, in French, English and Italian (the languages asked to Biodiv'Sports), the first that matches.
+// The kinds of areas, each with its label (a msgid), told in the card of an area: the map draws their status.
+// Biodiv'Sports has no field for it: the species of an area (species_id) are hundreds of local entries, some of them
+// regulatory areas. So the kind is read in the name of the area, in French, English and Italian (the languages asked to Biodiv'Sports), the first that matches.
 // The regulatory areas come first: "APPB Faucon pèlerin et Hibou grand-duc" is an order of protection.
 export const BIODIV_KINDS = [
   {
@@ -155,4 +155,10 @@ const REGULATORY_KINDS: readonly string[] = ['nature-reserve', 'biotope-order', 
 // hunting reserves, natural areas of a department (ENS). The kind read in the name stands for an area without them
 export function biodivStatus(kind: string | undefined, rules: BiodivRule[] | undefined): BiodivStatus {
   return rules?.length || (kind && REGULATORY_KINDS.includes(kind)) ? 'regulated' : 'recommended';
+}
+
+// the status of an area as the map keeps it (its biodivData), told again from its kind and rules if it has none
+export function biodivStatusOf(data: { status?: unknown; kind?: unknown; rules?: unknown }) {
+  if (data.status === 'regulated' || data.status === 'recommended') return BIODIV_STATUSES[data.status];
+  return BIODIV_STATUSES[biodivStatus(data.kind as string | undefined, data.rules as BiodivRule[] | undefined)];
 }

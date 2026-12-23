@@ -70,10 +70,9 @@ import { computed } from 'vue';
 
 import DocumentSheet from './DocumentSheet.vue';
 import {
-  BIODIV_STATUSES,
   biodivKindOf,
   biodivRuleName,
-  biodivStatus,
+  biodivStatusOf,
   isAerialArea,
   isAerialRule,
   type BiodivRule,
@@ -102,11 +101,7 @@ const descriptionParagraphs = computed(() =>
 
 // its kind (nature reserve, grouse...), and its status, in its colour on the map
 const kind = computed(() => biodivKindOf(props.data.kind as string | undefined));
-const status = computed(() =>
-  props.data.status
-    ? BIODIV_STATUSES[props.data.status === 'regulated' ? 'regulated' : 'recommended']
-    : BIODIV_STATUSES[biodivStatus(props.data.kind as string | undefined, props.data.rules as BiodivRule[] | undefined)]
-);
+const status = computed(() => biodivStatusOf(props.data));
 
 // whether the area concerns flying (Biodiv'Sports practice "Aerial"), and its regulations, those about flying first
 const aerial = computed(() => isAerialArea(props.data.practices as number[] | undefined));

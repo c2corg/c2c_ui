@@ -702,6 +702,7 @@ import {
   biodivKind,
   biodivKindOf,
   biodivStatus,
+  biodivStatusOf,
   isAerialArea,
   isLargeArea,
   PROTECTION_OUTLINE_COLOR,
@@ -2462,13 +2463,8 @@ function protectionAreaAt(point: Point2D) {
   if (!protectionAreasVisible.value) return null;
   const hit = hitsAt(point, 0, ['protection-fill'])[0];
   if (!hit) return null;
-  const data = JSON.parse(hit.properties.biodivData as string) as {
-    title?: string;
-    kind?: string;
-    status?: string;
-    rules?: BiodivRule[];
-  };
-  const status = BIODIV_STATUSES[data.status === 'regulated' ? 'regulated' : biodivStatus(data.kind, data.rules)];
+  const data = JSON.parse(hit.properties.biodivData as string) as { title?: string; kind?: string };
+  const status = biodivStatusOf(data);
   const kind = $gettext(biodivKindOf(data.kind).label);
   return { title: data.title || kind, meta: `${$gettext(status.label)} · ${kind}`, color: status.color };
 }

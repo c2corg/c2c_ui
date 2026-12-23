@@ -7,6 +7,7 @@ import {
   biodivKindOf,
   biodivRuleName,
   biodivStatus,
+  biodivStatusOf,
   geometryAreaKm2,
   isAerialArea,
   isAerialRule,
@@ -75,6 +76,13 @@ describe('biodiv-areas', () => {
     expect(biodivStatus(undefined, undefined)).toBe('recommended');
     expect(BIODIV_STATUSES.regulated.color).toBe('rgb(251, 52, 24)');
     expect(BIODIV_STATUSES.recommended.color).toBe('rgb(251, 201, 0)');
+  });
+
+  it('takes the status kept by the map, or tells it again from the kind and rules of an older one', () => {
+    expect(biodivStatusOf({ status: 'regulated', kind: 'grouse' })).toBe(BIODIV_STATUSES.regulated);
+    expect(biodivStatusOf({ status: 'recommended', kind: 'nature-reserve' })).toBe(BIODIV_STATUSES.recommended);
+    expect(biodivStatusOf({ kind: 'nature-reserve' })).toBe(BIODIV_STATUSES.regulated);
+    expect(biodivStatusOf({ status: 'unknown', kind: 'grouse' })).toBe(BIODIV_STATUSES.recommended);
   });
 
   it('tells what concerns flying', () => {
