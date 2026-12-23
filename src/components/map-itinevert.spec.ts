@@ -158,9 +158,10 @@ describe('BiodivInformation', () => {
     expect(mountPeriod(months(0)).find('.area-contact').exists()).toBe(false);
   });
 
-  it('is a card of the popup of the map, with its header', () => {
+  it('is a sheet of the map, as those of the documents, with its header', () => {
     const wrapper = mountPeriod(months(0));
-    expect(wrapper.find('.icon-popup-header').text()).toBe('Sensitive area');
+    expect(wrapper.find('.document-sheet.map-document-sheet').exists()).toBe(true);
+    expect(wrapper.find('.area-header').text()).toBe('Sensitive area');
   });
 
   describe('flying', () => {
@@ -184,7 +185,7 @@ describe('BiodivInformation', () => {
         'Réserve des Bauges'
       );
       const unnamed = mountArea({ title: null, kind: 'hunting-reserve' });
-      expect(unnamed.find('.area-title').text()).toBe('Hunting reserve or research area');
+      expect(unnamed.find('h2').text()).toBe('Hunting reserve or research area');
     });
 
     it('tells an area concerns flying, with its minimum overflight height', () => {

@@ -1,10 +1,17 @@
 <template>
-  <!-- the card of a protection area of the Swiss federal map, in a popup of the map as those of the stations -->
-  <icon-popup class="protection-card" closable @close="$emit('close')">
-    <template #header>{{ sensitiveAreaHeader($gettext) }}</template>
+  <!-- a protection area of the Swiss federal map, in the sheet of the documents, as those of Biodiv'Sports
+       (BiodivInformation.vue) -->
+  <document-sheet
+    class="map-document-sheet protection-sheet"
+    :title="data.properties.label || type"
+    @close="$emit('close')"
+  >
+    <template #icon><fa-icon icon="exclamation-circle" /></template>
+    <template #subtitle>
+      <span class="area-header">{{ sensitiveAreaHeader($gettext) }}</span>
+      <span class="swiss-type">{{ type }}</span>
+    </template>
     <div class="area-card">
-      <p class="swiss-type">{{ type }}</p>
-      <p class="area-title">{{ data.properties.label }}</p>
       <table>
         <tbody>
           <tr v-if="protectionStatus">
@@ -29,15 +36,15 @@
         <a :href="url" class="external-link" target="_blank" rel="noopener"><span v-translate>Learn more</span></a>
       </p>
     </div>
-  </icon-popup>
+  </document-sheet>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
 
+import DocumentSheet from './DocumentSheet.vue';
 import { sensitiveAreaHeader } from './biodiv-areas';
 
-import IconPopup from '@/components/yeti/maplibre/popups/IconPopup.vue';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { httpUrl } from '@/js/http-url';
 import utils from '@/js/utils';
@@ -85,21 +92,8 @@ const url = computed(() => httpUrl(props.data.properties.url_kanton) ?? '');
 
 <style scoped>
 .area-card {
-  width: 300px;
-  max-width: 100%;
   font-size: 0.9em;
   text-align: left;
-  user-select: text;
-}
-
-.swiss-type {
-  margin-bottom: 0;
-}
-
-.area-title {
-  margin-bottom: 0.4rem;
-  font-weight: bold;
-  font-size: 1.05em;
 }
 
 table td {

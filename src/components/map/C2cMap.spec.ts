@@ -2890,37 +2890,71 @@ describe('C2cMap', () => {
       },
     };
 
-    it('opens in the popup of the map and can be dismissed by the user', async () => {
+    it('opens in the sheet of the map, in the place of that of a document, and can be dismissed by the user', async () => {
       vi.mocked(biodivSportsService.fetchData).mockResolvedValue({ data: { results: [] } } as never);
       const { wrapper, map } = await mountMap({ protectionAreasByDefault: true });
       map.rendered = [area];
       click(map);
       await flushPromises();
-      const popup = state.popups[0];
-      expect(popup.isOpen()).toBe(true);
-      expect(popup.lngLat).toMatchObject({ lng: 6.8, lat: 45.9 });
-      const card = (popup.content as HTMLElement).textContent!;
+      const sheet = () => wrapper.find('.c2c-map > .protection-sheet');
+      // not in the popup of the map, which hid the map and the area
+      expect(state.popups.every((popup) => !popup.isOpen())).toBe(true);
+      expect(sheet().exists()).toBe(true);
+      expect(sheet().find('h2').text()).toBe('Réserve des Bauges');
+      const card = sheet().text();
       expect(card).toContain('Sensitive area');
-      expect(card).toContain('Réserve des Bauges');
+      expect(card).toContain('Nature reserve');
       expect(card).toContain('Contact OFB');
       expect(card).toContain('Learn more');
 
-      const closeButton = () =>
-        (popup.content as HTMLElement).querySelector<HTMLButtonElement>('button[aria-label="Close"]')!;
-      closeButton().click();
-      expect(popup.isOpen()).toBe(false);
+      await sheet().find('button[aria-label="Close"]').trigger('click');
+      expect(sheet().exists()).toBe(false);
       click(map);
-      closeButton().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      expect(popup.isOpen()).toBe(false);
+      await flushPromises();
+      expect(sheet().exists()).toBe(true);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await flushPromises();
+      expect(sheet().exists()).toBe(false);
       click(map);
-      expect(popup.isOpen()).toBe(true);
+      await flushPromises();
+      expect(sheet().exists()).toBe(true);
 
       // a click where there is no area closes it
       map.rendered = [];
       click(map);
       await flushPromises();
-      expect(popup.isOpen()).toBe(false);
+      expect(sheet().exists()).toBe(false);
       wrapper.unmount();
+    });
+
+    it('hangs below a low map, the box of a document page, as the sheet of a document', async () => {
+      let resized: (width: number, height: number) => void = () => {};
+      const observer = globalThis.ResizeObserver;
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(
+            callback: (entries: { contentRect: { width: number; height: number }; target: Element }[]) => void
+          ) {
+            resized = (width, height) =>
+              callback([{ contentRect: { width, height }, target: document.createElement('div') }]);
+          }
+          observe() {}
+          disconnect() {}
+        }
+      );
+      try {
+        vi.mocked(biodivSportsService.fetchData).mockResolvedValue({ data: { results: [] } } as never);
+        const { wrapper, map } = await mountMap({ protectionAreasByDefault: true });
+        resized(300, 300);
+        map.rendered = [area];
+        click(map);
+        await flushPromises();
+        expect(wrapper.find('.c2c-map > .protection-sheet').classes()).toContain('is-below');
+        wrapper.unmount();
+      } finally {
+        vi.stubGlobal('ResizeObserver', observer);
+      }
     });
   });
 

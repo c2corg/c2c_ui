@@ -619,6 +619,17 @@
       </template>
     </winter-route-sheet>
 
+    <!-- the sensitive area clicked or tapped, in the place of the sheet of a document -->
+    <component
+      :is="protectionSheet.component"
+      v-if="protectionSheet"
+      v-bind="protectionSheet.props"
+      :opening="!sheetReady"
+      :class="{ 'is-below': sheetBelow }"
+      :style="sheetBelow ? sheetStyle : undefined"
+      @close="closeProtectionSheet"
+    />
+
     <!-- the bulletin of a region, over the page: what is being edited or read there stays. Over the whole page, but in
          full screen, which only shows what is in its element -->
     <teleport to="body" :disabled="isFullscreen">
@@ -655,6 +666,7 @@ import {
   defineAsyncComponent,
   nextTick,
   getCurrentInstance,
+  markRaw,
   onBeforeUnmount,
   onMounted,
   type PropType,
@@ -769,7 +781,7 @@ import {
 import { MAP_URL_KEYS, withoutDisplaySettings } from './map-url-keys';
 import { parseMapUrl, storedLayerCategory, storedMapSettings, storeMapSettings, withMapUrl } from './map-url-state';
 import { dotGlyph, lineGlyph } from './overlay-glyphs';
-import { createPopup, type OverlayPopup } from './overlay-popup';
+import { createPopup } from './overlay-popup';
 import type { Waypoint as CameraWaypoint } from './panorama-peaks';
 import { scrollPassthrough } from './scroll-passthrough';
 import { sheetPlacement } from './sheet-placement';
@@ -2439,6 +2451,8 @@ function openDocument(document: C2cDocument, newTab: boolean) {
 // --- the sheet of a document clicked or tapped ---
 
 const sheetDocument = shallowRef<C2cDocument | null>(null);
+// a sensitive area clicked or tapped, in its place (openProtectionCard)
+const protectionSheet = shallowRef<{ component: Component; props: Record<string, unknown> } | null>(null);
 // a map too low for the sheet (the box of a document page): it hangs below it, over what follows (the elevation
 // profile), and the map stays in sight
 const SHEET_BELOW_MAX_HEIGHT = 450;
@@ -2449,7 +2463,7 @@ const sheetBelow = computed(
 const sheetStyle = shallowRef<Record<string, string> | undefined>();
 function placeSheet() {
   const map = rootElementEl.value;
-  if (!map || !(sheetDocument.value || routeSheetShown.value) || !sheetBelow.value) return;
+  if (!map || !(sheetDocument.value || routeSheetShown.value || protectionSheet.value) || !sheetBelow.value) return;
   // the side menu covers the page at its left: the room it leaves is where the page starts
   const pageLeft = window.document.querySelector('.page-content')?.getBoundingClientRect().left ?? 0;
   const { left, width } = sheetPlacement(
@@ -2466,7 +2480,7 @@ const selectedRoutes = computed(() =>
   props.skiRoutesSelectable && props.snowOverlays && Yetix.showWinterRoute ? Yetix.winterRoutes : []
 );
 const routeSheetShown = computed(() => selectedRoutes.value.length > 0);
-watch([sheetDocument, routeSheetShown, sheetBelow, mapSize], placeSheet, { flush: 'post' });
+watch([sheetDocument, routeSheetShown, protectionSheet, sheetBelow, mapSize], placeSheet, { flush: 'post' });
 // false just after a tap opened the sheet: the click that follows it would land on its links
 const sheetReady = ref(true);
 let sheetTimeout: ReturnType<typeof setTimeout> | undefined;
@@ -2488,6 +2502,7 @@ function openSheet(document: C2cDocument, key: string | null, touch: boolean) {
   // one sheet at a time, and no more answer for the ski routes asked before
   resetCount++;
   clearRoutes();
+  closeProtectionSheet();
   sheetDocument.value = document;
   sheetKey.value = key;
   renderDocuments();
@@ -2515,6 +2530,7 @@ watch(selectedRoutes, (routes) => {
   recentRequest?.abort();
   closeTrackPanel();
   closeSheet();
+  closeProtectionSheet();
 });
 // after the one above, which closes the sheet of a document and stops following it
 watch(
@@ -2532,6 +2548,7 @@ function onSheetOutsideClick(event: MouseEvent) {
   if (!sheetBelow.value || rootElementEl.value?.contains(event.target as Node)) return;
   if (sheetDocument.value) closeSheet();
   if (routeSheetShown.value) closeRouteSheet();
+  closeProtectionSheet();
 }
 
 // the sheet was opened from a row of the "Tracks here" list, which waits behind it
@@ -2652,14 +2669,28 @@ function hasDocumentAt(event: MapMouseEvent) {
   );
 }
 
-// The card of a sensitive area is in the popup of the map (the one of the overlays: one card at a time), closed by a click
-// elsewhere. The clicks are counted: an answer of the Swiss federal map that comes after another click is not wanted
-const PROTECTION_CARD = Symbol('protection-areas');
+// The card of a sensitive area is in the sheet of the documents (one sheet at a time): below a low map, from the bottom
+// of a large one, it hides neither the area nor the map, on a phone either. Closed by a click elsewhere, Escape or its
+// button. The clicks are counted: an answer of the Swiss federal map that comes after another click is not wanted
 let protectionClicks = 0;
-let mapPopup: OverlayPopup | undefined;
-function openProtectionCard(event: MapMouseEvent, component: Component, props: Record<string, unknown>) {
-  mapPopup?.open(event.lngLat, component, props, PROTECTION_CARD);
+function openProtectionCard(component: Component, props: Record<string, unknown>, touch = false) {
+  closeSheet();
+  if (routeSheetShown.value) closeRouteSheet();
+  // after a tap, the click a phone sends must not follow its links
+  sheetReady.value = !touch;
+  if (touch) sheetTimeout = setTimeout(() => (sheetReady.value = true), 500);
+  protectionSheet.value = { component: markRaw(component), props };
+  followShownSheet();
 }
+function closeProtectionSheet() {
+  if (!protectionSheet.value) return;
+  stopFollowSheet?.();
+  stopFollowSheet = undefined;
+  clearTimeout(sheetTimeout);
+  sheetReady.value = true;
+  protectionSheet.value = null;
+}
+useEscapeLayer(() => !!protectionSheet.value, closeProtectionSheet);
 
 function onDocumentsClick(event: MapMouseEvent) {
   // in 3D, the documents have their markers (their own clicks) and nothing of the other 2D layers is under the pointer:
@@ -2671,7 +2702,7 @@ function onDocumentsClick(event: MapMouseEvent) {
     if (!tracksIn(hitsAt(event.point, tolerance, trackLayerIds)).length) return;
   }
   const click = ++protectionClicks;
-  mapPopup?.close(PROTECTION_CARD);
+  closeProtectionSheet();
   // a lookup of the most recent documents, still running, is for an older click
   recentRequest?.abort();
   closeSheet();
@@ -2712,7 +2743,7 @@ function onDocumentsClick(event: MapMouseEvent) {
       else openSheet(document as C2cDocument, (hit?.properties?.key as string | undefined) ?? null, touch);
     }
   } else if (hit?.layer.id === 'protection-fill') {
-    openProtectionCard(event, BiodivInformation, { data: JSON.parse(hit.properties.biodivData as string) });
+    openProtectionCard(BiodivInformation, { data: JSON.parse(hit.properties.biodivData as string) }, touch);
   } else if (!hit) {
     // a click on the density of an overlay: the most recent documents there
     // (the identification of the protection areas goes on: they may be at the same place)
@@ -2742,7 +2773,7 @@ function identifySwissProtection(event: MapMouseEvent, state: { click: number })
       if (data.results?.length) {
         // if there are several results, then there must be an area and an allowed path. select area
         if (state.click !== protectionClicks) return;
-        openProtectionCard(event, SwissProtectionAreaInformation, {
+        openProtectionCard(SwissProtectionAreaInformation, {
           data:
             data.results.find((result: { geometry: { type: string } }) => result.geometry.type === 'MultiPolygon') ??
             data.results[0],
@@ -2765,8 +2796,7 @@ function onProtectionClick(event: MapMouseEvent) {
   if (document || clickedTracks.length) return false;
   const click = ++protectionClicks;
   if (hit?.layer.id === 'protection-fill') {
-    closeSheet();
-    openProtectionCard(event, BiodivInformation, { data: JSON.parse(hit.properties.biodivData as string) });
+    openProtectionCard(BiodivInformation, { data: JSON.parse(hit.properties.biodivData as string) }, touch);
     return true;
   }
   if (hit) return false;
@@ -2855,7 +2885,6 @@ watch(
 
 function notifyLoaded(created: MapLibreMap) {
   const popup = createPopup(created, appContext);
-  mapPopup = popup;
   const loaded: MapLoaded = { map: created, anchors: anchors(), popup, context: mapContext };
   const host: OverlayHost = {
     ...mapContext,

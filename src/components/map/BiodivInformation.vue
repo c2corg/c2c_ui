@@ -1,18 +1,22 @@
 <template>
-  <!-- the card of a sensitive area in a popup of the map, as those of the stations: its header, its content -->
-  <icon-popup class="protection-card" closable @close="$emit('close')">
-    <template #header>{{ sensitiveAreaHeader($gettext) }}</template>
+  <!-- a sensitive area clicked or tapped in the map, in the sheet of the documents (DocumentSheet.vue): below a low map
+       (the box of a document page), from the bottom of a large one; it hides neither the area nor the map. Biodiv'Sports
+       has no name for some areas in English or Italian: their kind instead -->
+  <document-sheet
+    class="map-document-sheet protection-sheet"
+    :title="data.title || $gettext(kind.label)"
+    @close="$emit('close')"
+  >
+    <!-- its kind, in its colour on the map -->
+    <template #icon><span class="biodiv-kind-color" :style="{ backgroundColor: kind.color }" /></template>
+    <!-- the kinds of biodiv-areas.ts: $gettext('Nature reserve') $gettext('Biotope protection order')
+         $gettext('Wildlife quiet zone') $gettext('Hunting reserve or research area') $gettext('Grouse and ptarmigan')
+         $gettext('Birds of prey and cliff birds') $gettext('Ibex, chamois and bats') $gettext('Other sensitive area') -->
+    <template #subtitle>
+      <span class="area-header">{{ sensitiveAreaHeader($gettext) }}</span>
+      <span class="biodiv-kind">{{ $gettext(kind.label) }}</span>
+    </template>
     <div class="area-card">
-      <!-- the kinds of biodiv-areas.ts: $gettext('Nature reserve') $gettext('Biotope protection order')
-           $gettext('Wildlife quiet zone') $gettext('Hunting reserve or research area') $gettext('Grouse and ptarmigan')
-           $gettext('Birds of prey and cliff birds') $gettext('Ibex, chamois and bats') $gettext('Other sensitive area') -->
-      <p class="biodiv-kind">
-        <span class="biodiv-kind-color" :style="{ backgroundColor: kind.color }" />
-        <span>{{ $gettext(kind.label) }}</span>
-      </p>
-      <!-- Biodiv'Sports has no name for some areas in English or Italian: their kind instead -->
-      <p class="area-title">{{ data.title || $gettext(kind.label) }}</p>
-
       <!-- the months of the year, those of the sensitive period marked -->
       <p v-if="data.period" class="biodiv-months" role="img" :aria-label="period" :title="period">
         <fa-icon icon="calendar" class="mr-1" />
@@ -57,12 +61,13 @@
         <a v-if="data.kmlUrl" :href="data.kmlUrl" target="_blank" rel="noopener">KML</a>
       </p>
     </div>
-  </icon-popup>
+  </document-sheet>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
 
+import DocumentSheet from './DocumentSheet.vue';
 import {
   biodivKindOf,
   biodivRuleName,
@@ -72,7 +77,6 @@ import {
   type BiodivRule,
 } from './biodiv-areas';
 
-import IconPopup from '@/components/yeti/maplibre/popups/IconPopup.vue';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { sanitizeHtml } from '@/js/sanitize-html';
 import utils from '@/js/utils';
@@ -145,33 +149,18 @@ const period = computed(() => {
 
 <style scoped>
 .area-card {
-  width: 300px;
-  max-width: 100%;
   font-size: 0.9em;
   text-align: left;
-  user-select: text;
 
   p {
     margin-bottom: 0.4rem;
   }
 }
 
-.area-title {
-  font-weight: bold;
-  font-size: 1.05em;
-}
-
-.biodiv-kind {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-}
-
 .biodiv-kind-color {
-  flex: none;
-  width: 1rem;
-  height: 1rem;
-  border-radius: 2px;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 3px;
   opacity: 0.8;
 }
 
