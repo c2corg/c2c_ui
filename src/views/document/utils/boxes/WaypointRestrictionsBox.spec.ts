@@ -106,6 +106,53 @@ describe('WaypointRestrictionsBox', () => {
     expect(wrapper.find('.restriction-source').text()).not.toContain('updated');
   });
 
+  it('folds a long text to its first lines, and unfolds it on demand', async () => {
+    // the rules of the ski area of Mont Lachat: many lines
+    const long = Array.from({ length: 12 }, (_, line) => `Ligne ${line + 1} du règlement du domaine`).join('\n');
+    const wrapper = mountBox([restriction({ restrictions: long, warnings: 'Attention au télésiège' })]);
+    const [rules, warnings] = wrapper.findAll('.restriction-field');
+
+    const text = rules.find('.restriction-text');
+    const button = rules.find('button.restriction-more');
+    // all the text is there, only its first lines are shown
+    expect(text.text()).toBe(long);
+    expect(text.classes()).toContain('is-folded');
+    expect(button.text()).toBe('Show more');
+    expect(button.attributes('aria-expanded')).toBe('false');
+    expect(button.attributes('aria-controls')).toBe(text.attributes('id'));
+
+    await button.trigger('click');
+    expect(text.classes()).not.toContain('is-folded');
+    expect(button.text()).toBe('Show less');
+    expect(button.attributes('aria-expanded')).toBe('true');
+    await button.trigger('click');
+    expect(text.classes()).toContain('is-folded');
+
+    // a short text is shown whole, with no button
+    expect(warnings.find('.restriction-text').classes()).not.toContain('is-folded');
+    expect(warnings.find('button').exists()).toBe(false);
+    // one long line, as many characters as fill the first lines on a phone
+    const line = mountBox([restriction({ warnings: 'Interdit. '.repeat(40) })]);
+    expect(line.find('.restriction-text').classes()).toContain('is-folded');
+  });
+
+  it('counts the full lines of a text, not its blank lines, and leaves them out of the folded text', async () => {
+    // four paragraphs, as the FFVL writes them: shown whole
+    const four = mountBox([restriction({ restrictions: 'Un\r\n\r\nDeux\r\n\r\nTrois\r\n\r\nQuatre' })]);
+    expect(four.find('.restriction-text').classes()).not.toContain('is-folded');
+    expect(four.find('button.restriction-more').exists()).toBe(false);
+
+    // five: folded, its first full lines one after the other
+    const wrapper = mountBox([restriction({ restrictions: 'Un\r\n\r\nDeux\r\n\r\nTrois\r\n\r\nQuatre\r\n\r\nCinq' })]);
+    const text = wrapper.find('.restriction-text');
+    expect(text.classes()).toContain('is-folded');
+    expect(text.text()).toBe('Un\nDeux\nTrois\nQuatre\nCinq');
+
+    // unfolded, the text as written, its paragraphs apart
+    await wrapper.find('button.restriction-more').trigger('click');
+    expect(text.text()).toContain('Un\r\n\r\nDeux');
+  });
+
   it('shows the texts as text, not as HTML', () => {
     const wrapper = mountBox([restriction({ restrictions: '<b>Interdit</b> <img src=x onerror=alert(1)>' })]);
 
