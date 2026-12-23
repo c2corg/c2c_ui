@@ -91,6 +91,12 @@ const url = computed(() => httpUrl(props.data.properties.url_kanton) ?? '');
 </script>
 
 <style scoped>
+/* a neutral circle rather than the orange one of the documents, as the areas of Biodiv'Sports */
+.protection-sheet :deep(.document-sheet-icon) {
+  background: var(--c2c-grey-lighter);
+  color: var(--c2c-grey-dark);
+}
+
 .area-card {
   font-size: 0.9em;
   text-align: left;

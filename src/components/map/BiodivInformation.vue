@@ -157,6 +157,11 @@ const period = computed(() => {
   }
 }
 
+/* the colour of the kind, on a neutral circle rather than the orange one of the documents */
+.protection-sheet :deep(.document-sheet-icon) {
+  background: var(--c2c-grey-lighter);
+}
+
 .biodiv-kind-color {
   width: 1.1rem;
   height: 1.1rem;
