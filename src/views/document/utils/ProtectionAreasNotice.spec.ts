@@ -17,9 +17,9 @@ const area = (overrides: Partial<CrossedArea> = {}): CrossedArea => ({
   ...overrides,
 });
 
-const mountNotice = (areas: CrossedArea[]) =>
+const mountNotice = (areas: CrossedArea[], props: Record<string, unknown> = {}) =>
   mount(ProtectionAreasNotice, {
-    props: { areas },
+    props: { areas, ...props },
     global: {
       directives: { translate: {} },
       stubs: { FaIcon: true },
@@ -116,5 +116,18 @@ describe('ProtectionAreasNotice', () => {
     const wrapper = mountNotice([area()]);
     expect(wrapper.find('details.protection-area').exists()).toBe(false);
     expect(wrapper.find('p').text()).toBe('This route crosses a sensitive area:');
+  });
+
+  it('speaks of the document: an outing crosses the areas, an image or an incident is in them', () => {
+    expect(mountNotice([area()], { documentType: 'o' }).find('p').text()).toBe('This outing crosses a sensitive area:');
+    expect(
+      mountNotice([area(), area({ id: 2 })], { documentType: 'i' })
+        .find('p')
+        .text()
+    ).toMatch(/^This place is in 2 sensitive areas/);
+    // a Swiss area, without detail
+    expect(mountNotice([], { documentType: 'x', swiss: true }).find('p').text()).toBe(
+      'There are sensitive areas around this place. Please refer to the map.'
+    );
   });
 });

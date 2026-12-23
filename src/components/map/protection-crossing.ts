@@ -1,5 +1,5 @@
-// Which sensitive areas a route or a waypoint really crosses: its track, or else its point and the points of its
-// waypoints, inside an area or within a few metres of it. The page warns about those, not about every area of the map.
+// Which sensitive areas a document really crosses: its track, or else its point and the points of its waypoints
+// and routes, inside an area or within a few metres of it. The page warns about those, not about every area of the map.
 import type { Geometry } from 'geojson';
 
 import type { BiodivRule } from './biodiv-areas';
@@ -158,12 +158,12 @@ function positions(json: string | null | undefined): Position[] {
 interface LocatedDocument {
   geometry?: { geom?: string | null; geom_detail?: string | null } | null;
   waypoint_type?: string | null;
-  associations?: { waypoints?: LocatedDocument[] } | null;
+  associations?: { waypoints?: LocatedDocument[]; routes?: LocatedDocument[] } | null;
 }
 
 /**
  * The points of a document to test against the areas: its track when it has one (thinned), or else its point and the
- * points of its associated waypoints. Empty when nothing is located.
+ * points of its associated waypoints and routes (those of an outing). Empty when nothing is located.
  */
 export function documentPoints(document: LocatedDocument | null | undefined): Position[] {
   if (!document) return [];
@@ -174,7 +174,9 @@ export function documentPoints(document: LocatedDocument | null | undefined): Po
   }
   return [
     ...positions(document.geometry?.geom),
-    ...(document.associations?.waypoints ?? []).flatMap((waypoint) => positions(waypoint.geometry?.geom)),
+    ...[...(document.associations?.waypoints ?? []), ...(document.associations?.routes ?? [])].flatMap((associated) =>
+      positions(associated.geometry?.geom)
+    ),
   ];
 }
 

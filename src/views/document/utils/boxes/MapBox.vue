@@ -26,7 +26,7 @@
           ref="mapInstance"
           :documents="new Array(document)"
           :snow-overlays="snowOverlays"
-          :check-protection-areas="['r', 'w'].includes(document.type!)"
+          :check-protection-areas="['r', 'w', 'o', 'x', 'i'].includes(document.type!)"
           :protection-areas-by-default="['r', 'w', 'o'].includes(document.type!)"
           :tracks-filters="overlayFilters.outing"
           :routes-filters="overlayFilters.route"

@@ -81,6 +81,15 @@ describe('documentPoints', () => {
     expect(points).toHaveLength(2);
   });
 
+  it('reads the points of the routes of an outing without a track', () => {
+    const points = documentPoints({
+      geometry: { geom: apiGeometry('Point', [[6, 45]]) },
+      associations: { routes: [{ geometry: { geom: apiGeometry('Point', [[6.1, 45.1]]) } }] },
+    });
+    expect(points).toHaveLength(2);
+    expect(points[1]![0]).toBeCloseTo(6.1);
+  });
+
   it('is empty without a geometry', () => {
     expect(documentPoints(null)).toEqual([]);
     expect(documentPoints({ geometry: { geom: 'not json' } })).toEqual([]);

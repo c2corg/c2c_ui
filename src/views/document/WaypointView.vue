@@ -124,7 +124,7 @@
           <markdown-section :document="document" :field="fields.access_period" :title="accessPeriodTitle" />
           <protection-areas-notice
             v-if="hasProtectionArea"
-            is-waypoint
+            document-type="w"
             :areas="crossedAreas"
             :swiss="!crossedAreas.length"
           />

@@ -111,7 +111,7 @@
       </component>
       <p v-translate>Please refer to the map.</p>
     </template>
-    <p v-else v-translate>There are sensitive areas on this route. Please refer to the map.</p>
+    <p v-else>{{ genericLabel }}</p>
   </div>
 </template>
 
@@ -131,10 +131,10 @@ import type { CrossedArea } from '@/components/map/protection-crossing';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 
 const props = defineProps({
-  // a waypoint is in the areas, a route crosses them
-  isWaypoint: {
-    type: Boolean,
-    default: false,
+  // the type of the document: a route or an outing crosses the areas, a waypoint, an image or an incident is in them
+  documentType: {
+    type: String,
+    default: 'r',
   },
   areas: {
     type: Array as PropType<CrossedArea[]>,
@@ -157,15 +157,18 @@ const several = computed(() => props.areas.length > 1);
 const intro = computed(() => {
   const count = props.areas.length;
   if (count === 1) {
-    return props.isWaypoint
-      ? $gettext('This waypoint is in a sensitive area:')
-      : $gettext('This route crosses a sensitive area:');
+    switch (props.documentType) {
+      case 'r':
+        return $gettext('This route crosses a sensitive area:');
+      case 'o':
+        return $gettext('This outing crosses a sensitive area:');
+      case 'w':
+        return $gettext('This waypoint is in a sensitive area:');
+      default:
+        return $gettext('This place is in a sensitive area:');
+    }
   }
-  const parts = [
-    props.isWaypoint
-      ? $ngettext('This waypoint is in %{n} sensitive area', 'This waypoint is in %{n} sensitive areas', count)
-      : $ngettext('This route crosses %{n} sensitive area', 'This route crosses %{n} sensitive areas', count),
-  ];
+  const parts = [countLabel(count)];
   const regulated = props.areas.filter((area) => isRegulatedArea(area.kind, area.rules)).length;
   if (regulated) {
     parts.push($ngettext('%{n} regulated', '%{n} regulated', regulated));
@@ -175,6 +178,32 @@ const intro = computed(() => {
     parts.push($ngettext('%{n} in force this month', '%{n} in force this month', now));
   }
   return parts.join(' · ');
+});
+
+// "This route crosses 3 sensitive areas"
+function countLabel(count: number): string {
+  switch (props.documentType) {
+    case 'r':
+      return $ngettext('This route crosses %{n} sensitive area', 'This route crosses %{n} sensitive areas', count);
+    case 'o':
+      return $ngettext('This outing crosses %{n} sensitive area', 'This outing crosses %{n} sensitive areas', count);
+    case 'w':
+      return $ngettext('This waypoint is in %{n} sensitive area', 'This waypoint is in %{n} sensitive areas', count);
+    default:
+      return $ngettext('This place is in %{n} sensitive area', 'This place is in %{n} sensitive areas', count);
+  }
+}
+
+// the generic sentence, for a Swiss area: it comes without detail
+const genericLabel = computed(() => {
+  switch (props.documentType) {
+    case 'r':
+      return $gettext('There are sensitive areas on this route. Please refer to the map.');
+    case 'o':
+      return $gettext('There are sensitive areas on this outing. Please refer to the map.');
+    default:
+      return $gettext('There are sensitive areas around this place. Please refer to the map.');
+  }
 });
 
 // those in force this month first, then those set by law
@@ -242,6 +271,11 @@ const inForce = (period: boolean[] | null) => !!period?.[new Date().getMonth()];
 </script>
 
 <style scoped>
+.protection-area-info {
+  overflow: hidden;
+  margin-bottom: 1.5rem;
+}
+
 .protection-area-info a:not(.button) {
   color: var(--c2c-link-text);
   text-decoration: none;
