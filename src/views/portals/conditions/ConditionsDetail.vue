@@ -172,7 +172,7 @@ const failed = ref(false);
 let aborter = new AbortController();
 onBeforeUnmount(() => aborter.abort());
 // what `bulletins` answers
-let shown = { id: '', date: '', lang: '' };
+let shown = { id: '', lang: '' };
 
 async function fetchBulletins() {
   aborter.abort();
@@ -185,17 +185,17 @@ async function fetchBulletins() {
     bulletins.value = region ? [] : null;
     return;
   }
-  const asked = { id: region.id, date: region.day.date, lang: $language.current };
+  const asked = { id: region.id, lang: $language.current };
   // a new publication for the region shown: the former one stays until it is there
   if (asked.id !== shown.id || asked.lang !== shown.lang) bulletins.value = null;
   try {
-    const answer = await avalancheBulletins.getBulletins(asked.id, asked.date, asked.lang, signal);
+    const answer = await avalancheBulletins.getBulletins(asked.id, region.day.date, asked.lang, signal);
     if (signal.aborted) return;
     bulletins.value = answer;
     shown = asked;
   } catch {
-    // quietly kept when it is for the same day
-    if (signal.aborted || (bulletins.value && asked.date === shown.date)) return;
+    if (signal.aborted) return;
+    // the former bulletin could contradict the danger now shown on the row
     bulletins.value = null;
     failed.value = true;
   }

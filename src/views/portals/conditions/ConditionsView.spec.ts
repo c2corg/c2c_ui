@@ -452,16 +452,24 @@ describe('ConditionsView', () => {
     expect(bulletins).toHaveBeenLastCalledWith('AT-02', '2026-12-24', 'fr', expect.anything());
   });
 
-  it('keeps the open bulletin when the one published again for the same day cannot be loaded', async () => {
+  it('drops the open bulletin when the one published again cannot be loaded, until a retry', async () => {
+    const bulletin = (bulletinID: string) => [{ bulletinID, regions: [] }] as never;
+    bulletins.mockResolvedValue(bulletin('former'));
     const { wrapper } = await mountView();
     await wrapper.find('[data-row="FR-14"] .row-toggle').trigger('click');
     await flushPromises();
-    bulletins.mockRejectedValue(new Error('down'));
+    bulletins.mockRejectedValueOnce(new Error('down')).mockResolvedValue(bulletin('new'));
     vi.mocked(avalancheBulletins.getLatestDays).mockResolvedValue([dangerDay('FR-14', 4)]);
 
     await timePasses('2026-12-22T19:16:00+01:00');
     expect(bulletins).toHaveBeenCalledTimes(2);
     const panel = wrapper.findComponent({ name: 'BulletinDetail' });
-    expect(panel.props()).toMatchObject({ bulletins: [], failed: false });
+    expect(panel.props()).toMatchObject({ bulletins: null, failed: true });
+
+    await wrapper.find('.detail-bulletin > button').trigger('click');
+    await flushPromises();
+    expect(bulletins).toHaveBeenCalledTimes(3);
+    expect(panel.props()).toMatchObject({ bulletins: [{ bulletinID: 'new' }], failed: false });
+    expect(wrapper.find('.detail-bulletin > button').exists()).toBe(false);
   });
 });
