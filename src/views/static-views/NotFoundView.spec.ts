@@ -32,8 +32,9 @@ const documentIcons = Object.fromEntries(
   ).map(([path, component]) => [path.split('/').pop()!.replace('.vue', ''), component])
 );
 
-const mountView = () =>
+const mountView = (props: { deleted?: boolean } = {}) =>
   mount(NotFoundView, {
+    props,
     global: {
       components: { RouterLink, FaIcon, FaLayers, ...documentIcons },
       config: {
@@ -87,5 +88,21 @@ describe('NotFoundView', () => {
     icons.forEach((names) => expect(names.length).toBeGreaterThan(0));
     expect(icons[0]).toEqual(['home']);
     expect(icons[2]).toEqual(['map-marker-alt']);
+  });
+
+  it('says the page does not exist', () => {
+    const text = mountView().text();
+
+    expect(text).toContain('Page not found');
+    expect(text).not.toContain('Document deleted');
+  });
+
+  it('says the document was deleted, with the same links', () => {
+    const wrapper = mountView({ deleted: true });
+
+    expect(wrapper.text()).toContain('Document deleted');
+    expect(wrapper.text()).toContain('This document has been deleted and is no longer available.');
+    expect(wrapper.text()).not.toContain('Page not found');
+    expect(wrapper.findAll('a[data-to]')).toHaveLength(9);
   });
 });

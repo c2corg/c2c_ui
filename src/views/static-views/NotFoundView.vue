@@ -1,12 +1,18 @@
 <template>
   <section class="section has-text-centered">
-    <html-header :title="$gettext('Page not found')" />
+    <html-header :title="deleted ? $gettext('Document deleted') : $gettext('Page not found')" />
 
     <div class="content">
       <h1 v-translate>Ooops</h1>
-      <h3 v-translate>Page not found</h3>
-
-      <p v-translate>The page you are looking for does not exist or is broken.</p>
+      <!-- a document the API answers 410 Gone for (LoadingNotification.vue) -->
+      <template v-if="deleted">
+        <h3 v-translate>Document deleted</h3>
+        <p v-translate>This document has been deleted and is no longer available.</p>
+      </template>
+      <template v-else>
+        <h3 v-translate>Page not found</h3>
+        <p v-translate>The page you are looking for does not exist or is broken.</p>
+      </template>
       <p>
         <translated-parts :message="$gettext('%{previous} or try the following pages:')">
           <template #previous>
@@ -37,6 +43,11 @@
 <script setup lang="ts">
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { useNoRobots } from '@/js/composables/head';
+
+defineProps<{
+  // a deleted document, not a page that doesn't exist
+  deleted?: boolean;
+}>();
 
 useNoRobots();
 
