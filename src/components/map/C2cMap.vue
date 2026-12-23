@@ -2006,7 +2006,11 @@ function showLayers() {
       !AUTOMATED && (layer.title === visibleBase || layer.title === underBase.value) && (!is3d.value || !!layer.in3d);
     set(layer.title, shown && !(is3d.value && layer.tiles3d));
     if (!layer.tiles3d) continue;
-    // in 2D, from a zoom on only (raster() stops the other tiles there)
+    // in 2D, from a zoom on only, where the other tiles stop. Not without the network: those in memory are enlarged under
+    // the ones of tiles3d, which may never have been loaded
+    if (layer.tiles3dFrom !== undefined) {
+      map.setLayerZoomRange(layer.title, 0, online.value ? layer.tiles3dFrom + TILES_3D_OVERLAP : LAST_LAYER_ZOOM);
+    }
     set(layer3dId(layer), shown && (is3d.value || layer.tiles3dFrom !== undefined));
     map.setLayerZoomRange(layer3dId(layer), is3d.value ? 0 : (layer.tiles3dFrom ?? 0), LAST_LAYER_ZOOM);
   }
@@ -2154,8 +2158,6 @@ const raster = (layer: MapLayer, id = layer.title): LayerSpecification => ({
   id,
   type: 'raster',
   source: id,
-  // the tiles of tiles3d take over (showLayers)
-  ...(id === layer.title && layer.tiles3dFrom !== undefined && { maxzoom: layer.tiles3dFrom + TILES_3D_OVERLAP }),
   layout: { visibility: 'none' },
   paint: {
     'raster-opacity': layer.opacity ?? 1,
