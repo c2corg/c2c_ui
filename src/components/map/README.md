@@ -22,9 +22,9 @@ The Yeti portal is on it too (`YetiMap.vue`): OpenLayers is no longer used.
   `src/stores/gps-files.ts` for the map of /map (`MapTracksPanel.vue`).
 - The overlays of points (`default-overlays.ts`; their code is in `src/components/yeti/maplibre/`): ROMMA, FlowCapt and
   FF Vol Libre on every map; the airspaces of openAIP (`airspaces-overlay.ts`: vector tiles of the API, a card of those
-  under a click, in the sheet of the map as that of a sensitive area) on the maps that say so (`airspacesOverlay`: paragliding, the outings, /map); Data-Avalanche, the
-  Nivose beacons, the avalanche bulletins and the winter hiking routes (ski routes) on the maps of winter only, those
-  with `snowOverlays`. A page says so with `hasWinterActivity`
+  under a click, in the sheet of the map as that of a sensitive area) on the maps that say so (`airspacesOverlay`:
+  paragliding, the outings, /map); Data-Avalanche, the Nivose beacons, the avalanche bulletins and the winter hiking
+  routes (ski routes) on the maps of winter only, those with `snowOverlays`. A page says so with `hasWinterActivity`
   (`src/js/winter-activities.ts`), /map, Yeti and the partner outings always. The choice of the user is kept where a
   layer is not offered: it is neither drawn, fetched, clickable nor written in the URL. With `skiRoutesSelectable` (/map,
   Yeti) a click selects a ski route, shown in `WinterRouteSheet.vue`, whose `route-actions` slot is what the page does
