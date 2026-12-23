@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils';
+import { mount, RouterLinkStub } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { h } from 'vue';
 
@@ -11,7 +11,7 @@ const show = vi.fn();
 const mountBanner = () =>
   mount(GdprBanner, {
     global: {
-      stubs: { GdprModal: { methods: { show }, render: () => h('div') } },
+      stubs: { RouterLink: RouterLinkStub, GdprModal: { methods: { show }, render: () => h('div') } },
       config: { globalProperties: { $gdpr: { get: () => null, setAll: vi.fn() } } as never },
       directives: { translate: {} },
     },
@@ -29,6 +29,13 @@ describe('GdprBanner', () => {
     bus.emit('show-gdpr');
 
     expect(show).toHaveBeenCalledTimes(1);
+  });
+
+  it('links to the article about the GDPR, in a new tab', () => {
+    const link = mountBanner().getComponent(RouterLinkStub);
+
+    expect(link.props('to')).toEqual({ name: 'article', params: { id: 369568 } });
+    expect(link.attributes('target')).toBe('_blank');
   });
 
   it('stops listening once destroyed', () => {

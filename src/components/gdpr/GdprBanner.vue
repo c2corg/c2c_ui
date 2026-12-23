@@ -9,6 +9,7 @@
           our website and to tailor the advertising you see. You can accept or reject all, or
         </span>
         <button type="button" class="link-button" @click="showGdprModal()" v-translate>configure your choices</button>.
+        <gdpr-article-link />
       </div>
       <div class="buttons mt-2 is-flex is-justify-content-flex-end">
         <button @click="acceptGdpr(false)" class="button is-danger" v-translate>Deny all</button>
@@ -22,6 +23,7 @@
 <script setup lang="ts">
 import { computed, onBeforeMount, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
 
+import GdprArticleLink from './GdprArticleLink.vue';
 import GdprModal from './GdprModal.vue';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
