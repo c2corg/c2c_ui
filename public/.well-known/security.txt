@@ -1,0 +1,5 @@
+# How to report a security problem on camptocamp.org (RFC 9116)
+Contact: https://www.camptocamp.org/articles/106727
+Expires: 2027-12-31T23:00:00.000Z
+Preferred-Languages: fr, en
+Canonical: https://www.camptocamp.org/.well-known/security.txt
