@@ -4,7 +4,6 @@ import { isFavouriteHub, MAX_RECENT_HUBS, rememberHub, toggleFavouriteHub, useRe
 
 import { getPreferences } from '@/js/vue-plugins/local-storage';
 
-
 const grenoble = { id: 'stop_area:1', name: 'Grenoble', lon: 5.7146, lat: 45.1914, insee: '38185' };
 const voiron = { id: 'stop_area:2', name: 'Voiron', lon: 5.5916, lat: 45.3642, insee: '38563' };
 
