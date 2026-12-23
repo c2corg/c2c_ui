@@ -171,8 +171,6 @@ const bulletins = shallowRef<AvalancheBulletin[] | null>(null);
 const failed = ref(false);
 let aborter = new AbortController();
 onBeforeUnmount(() => aborter.abort());
-// what `bulletins` answers
-let shown = { id: '', lang: '' };
 
 async function fetchBulletins() {
   aborter.abort();
@@ -180,24 +178,15 @@ async function fetchBulletins() {
   const { signal } = aborter;
   failed.value = false;
   const region = row.value;
-  // without a latest danger, there is no day to ask for
-  if (!region?.day) {
-    bulletins.value = region ? [] : null;
-    return;
-  }
-  const asked = { id: region.id, lang: $language.current };
-  // a new publication for the region shown: the former one stays until it is there
-  if (asked.id !== shown.id || asked.lang !== shown.lang) bulletins.value = null;
+  // without a latest danger, there is no day to ask for. The former bulletin goes at once: it could contradict the
+  // danger now shown on the row
+  bulletins.value = region && !region.day ? [] : null;
+  if (!region?.day) return;
   try {
-    const answer = await avalancheBulletins.getBulletins(asked.id, region.day.date, asked.lang, signal);
-    if (signal.aborted) return;
-    bulletins.value = answer;
-    shown = asked;
+    const answer = await avalancheBulletins.getBulletins(region.id, region.day.date, $language.current, signal);
+    if (!signal.aborted) bulletins.value = answer;
   } catch {
-    if (signal.aborted) return;
-    // the former bulletin could contradict the danger now shown on the row
-    bulletins.value = null;
-    failed.value = true;
+    if (!signal.aborted) failed.value = true;
   }
 }
 
