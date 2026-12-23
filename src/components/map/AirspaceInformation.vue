@@ -75,8 +75,9 @@ const floorOf = (airspace: AirspaceProperties) =>
 const ceilingOf = (airspace: AirspaceProperties) =>
   formatAirspaceLimit(airspace.upper_value, airspace.upper_unit, airspace.upper_datum, $gettext('Ground'));
 
-// openAIP, CC BY-NC 4.0: credited on the sheet too
-const source = computed(() => `${$gettext('Source:')} openAIP (CC BY-NC 4.0)`);
+// openAIP, CC BY-NC 4.0: credited on the sheet too. In the context of the data: 'Source:' alone is the source document
+// of a merge
+const source = computed(() => `${$gettext('Source:', 'data')} openAIP (CC BY-NC 4.0)`);
 const warning = computed(() =>
   $gettext('Not for operational use: check the official aeronautical information (AIP) and the NOTAMs before flying.')
 );
