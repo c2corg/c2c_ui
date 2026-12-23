@@ -1,7 +1,7 @@
 import { flushPromises } from '@vue/test-utils';
 import type { FeatureCollection } from 'geojson';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { defineComponent, h, reactive } from 'vue';
+import { type Component, defineComponent, h, reactive } from 'vue';
 import type { LocationQueryRaw, Router } from 'vue-router';
 
 import C2cMap from './C2cMap.vue';
@@ -378,6 +378,21 @@ describe('C2cMap', () => {
       } finally {
         vi.stubGlobal('ResizeObserver', observer);
       }
+    });
+    it('scrolls the page to the sheet at the bottom of a map that goes under the window', async () => {
+      const { wrapper } = await mountMap({ documents: [] });
+      const scrollBy = vi.spyOn(window, 'scrollBy').mockReturnValue(undefined);
+      const rect = vi
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockReturnValue({ top: 200, bottom: window.innerHeight + 60 } as DOMRect);
+      wrapper.vm.openSheet(route as never);
+      await flushPromises();
+      expect(wrapper.find('.document-sheet').classes()).not.toContain('is-below');
+      // 60px out of sight, and the room kept under the sheet
+      expect(scrollBy).toHaveBeenCalledWith(expect.objectContaining({ top: 72 }));
+      rect.mockRestore();
+      scrollBy.mockRestore();
+      wrapper.unmount();
     });
     it('opens an outing of another site on its page there, in a new tab', async () => {
       const outing = {
@@ -3205,10 +3220,12 @@ describe('C2cMap', () => {
       const clickOn = (map: FakeMap, originalEvent: Record<string, unknown> = { pointerType: 'mouse' }) =>
         map.fire('click', { point: { x: 10, y: 10 }, lngLat: { lng: 6.8, lat: 45.9 }, originalEvent });
       // the Outings overlay with its tracks drawn, then the view in 3D
-      const show3dTracks = async () => {
+      const show3dTracks = async (component: Component = C2cMap) => {
         vi.spyOn(c2c, 'getOutingsTracks').mockResolvedValue({ data: { documents: [hike], truncated: false } } as never);
         vi.spyOn(c2c, 'getOutingsHeatmap').mockResolvedValue({ data: { buckets: [] } } as never);
-        const mounted = await mountMap({ show3d: true });
+        const { wrapper } = await mount({ show3d: true }, component, '/');
+        await flushPromises();
+        const mounted = { wrapper, map: state.maps[state.maps.length - 1] };
         mounted.map.zoom = 15;
         await mounted.wrapper
           .findAll('.layer-button, .overlay-chip')
@@ -3244,6 +3261,41 @@ describe('C2cMap', () => {
         expect(wrapper.find('.ol-track-panel').isVisible()).toBe(true);
         expect(wrapper.find('.ol-track-panel').text()).toContain('Hike');
         expect(wrapper.find('.map-document-sheet').exists()).toBe(false);
+        wrapper.unmount();
+      });
+
+      it('closes the list for a track the page is done with, not the sheet opened since', async () => {
+        const Owner = defineComponent({
+          setup: () => () =>
+            h(
+              C2cMap,
+              { show3d: true },
+              {
+                'track-actions': ({ close }: { close: () => void }) => h('button', { class: 'done', onClick: close }),
+              }
+            ),
+        });
+        const { wrapper, map } = await show3dTracks(Owner);
+        map.rendered = [trackHit];
+        // one clock to the end: Vue drops the events older than their listener
+        vi.useFakeTimers();
+        const list = async () => {
+          clickOn(map, { pointerType: 'touch' });
+          await vi.advanceTimersByTimeAsync(250);
+        };
+        await list();
+        const done = wrapper.get('.ol-track-panel .done').element as HTMLButtonElement;
+        wrapper.findComponent(C2cMap).vm.openSheet({ ...route, document_id: 99 } as never);
+        await flushPromises();
+        done.click();
+        await flushPromises();
+        expect(wrapper.find('.map-document-sheet').exists()).toBe(true);
+
+        await list();
+        await wrapper.get('.ol-track-panel .done').trigger('click');
+        expect(wrapper.find('.ol-track-panel').isVisible()).toBe(false);
+        expect(wrapper.find('.map-document-sheet').exists()).toBe(false);
+        vi.useRealTimers();
         wrapper.unmount();
       });
 

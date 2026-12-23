@@ -589,6 +589,13 @@
               <span v-if="isPartnerTrack(entry.document)">{{ partnerCredit(entry.document) }}</span>
             </div>
           </div>
+          <!-- what the page offers for a route or an outing of c2c, without opening its sheet -->
+          <slot
+            v-if="!isPartnerTrack(entry.document)"
+            name="track-actions"
+            :document="entry.document"
+            :close="() => closeTrackEntry(entry)"
+          />
         </li>
       </ul>
     </div>
@@ -2580,13 +2587,13 @@ const sheetReady = ref(true);
 let sheetTimeout: ReturnType<typeof setTimeout> | undefined;
 let stopFollowSheet: (() => void) | undefined;
 
-// below the map, the sheet may be under the window: the page follows it as it grows
-function followShownSheet() {
+// below a low map, or at the bottom of a map that goes under the window (or the tab bar of a phone), the sheet may be
+// out of sight: the page follows it as it grows. Nothing moves when it shows whole
+function followShownSheet(selector = '.map-document-sheet') {
   stopFollowSheet?.();
   stopFollowSheet = undefined;
-  if (!sheetBelow.value) return;
   nextTick(() => {
-    const sheet = rootElementEl.value?.querySelector<HTMLElement>('.map-document-sheet');
+    const sheet = rootElementEl.value?.querySelector<HTMLElement>(selector);
     if (sheet && rootElementEl.value) stopFollowSheet = followSheet(sheet, rootElementEl.value);
   });
 }
@@ -3612,6 +3619,7 @@ function openTrackPanel(entries: TrackEntry[], touch: boolean) {
   clearTimeout(trackPanelTimeout);
   trackPanelReady.value = !touch;
   if (touch) trackPanelTimeout = setTimeout(() => (trackPanelReady.value = true), 500);
+  followShownSheet('.ol-track-panel');
 }
 
 function closeTrackPanel() {
@@ -3622,6 +3630,15 @@ function closeTrackPanel() {
   trackPanelTruncated.value = false;
   trackPanelCount.value = null;
   highlightTrack(null);
+}
+
+// The page is done with a track of the list, maybe after a request: the list goes, or the sheet of this track, but not
+// what was opened since
+function closeTrackEntry(entry: TrackEntry) {
+  const shown = sheetDocument.value;
+  if (shown ? shown.document_id !== entry.document.document_id : !trackPanelEntries.value.includes(entry)) return;
+  closeSheet();
+  closeTrackPanel();
 }
 
 // How far from a click, in pixels, the documents are listed when the overlay is a heatmap, and how many (the most
@@ -5341,6 +5358,7 @@ defineExpose({
   highlightOverlayTrack,
   // the sheet of a route, an outing or a waypoint of the page's lists
   openSheet: openDocumentSheet,
+  closeSheet,
   getExtent,
   highlightStop,
   goAndZoomOnStop,
@@ -5575,7 +5593,7 @@ defineExpose({
   --layer-panel-background: rgb(0, 59, 136, 0.8);
 
   position: absolute;
-  z-index: 4;
+  z-index: 5;
   display: flex;
   flex-direction: column;
   max-height: 100%;
@@ -6159,7 +6177,8 @@ html[data-theme='dark'] .ol-control-use-map-as-filter.ol-control-use-map-as-filt
 
 .ol-track-panel {
   position: absolute;
-  z-index: 2;
+  /* over the credits of the map, under the drawer of the layers */
+  z-index: 4;
   right: 0.5em;
   bottom: calc(0.5em + var(--map-inset-bottom));
   left: 0.5em;
