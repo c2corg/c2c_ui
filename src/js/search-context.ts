@@ -167,12 +167,17 @@ export function withPage(
   const added = page.documents.filter((document) => !known.has(document.document_id)).map(toSearchResult);
 
   if (side === 'before') {
-    return { ...context, documents: [...added, ...context.documents], start: offset };
+    return { ...context, documents: [...added, ...context.documents], start: offset, total: page.total };
   }
   const end = offset + page.documents.length;
   // a page that brings nothing is the end of the search, whatever its total says
   const total = added.length || end > context.end ? page.total : end;
   return { ...context, documents: [...context.documents, ...added], end, total };
+}
+
+/** The context when no page of its search joins it any more: it ends there, rather than leave out results silently */
+export function withoutMore(context: SearchContext, side: Side): SearchContext {
+  return side === 'before' ? { ...context, start: 0 } : { ...context, total: context.end };
 }
 
 /** The context once a document of it was merged into another one, which takes its place unless it is there already */

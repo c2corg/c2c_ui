@@ -23,6 +23,7 @@ import {
   saveSearchContext,
   SEARCH_CONTEXT_STATE,
   withMergedDocument,
+  withoutMore,
   withPage,
   type SearchContext,
   type SearchResult,
@@ -85,15 +86,17 @@ export function provideSearchNavigation(documentId: MaybeRefOrGetter<number>, en
   function load(asked: SearchContext, side: Side, [overlap, ...wider]: number[]) {
     const page = adjacentPage(asked, side, overlap)!;
     (c2c[asked.documentType] as DocumentService).getAll({ ...asked.query, ...page }).then(({ data }) => {
-      // the user may have left for a document of another list meanwhile
-      if (context.value?.id !== asked.id) {
+      // meanwhile, the user may have left for a document of another list, or come back to this edge: asked twice, the
+      // same page is only added once
+      if (context.value !== asked) {
         return;
       }
-      if (wider.length && !isJoined(asked, side, page.offset, data.documents)) {
+      const joined = isJoined(asked, side, page.offset, data.documents);
+      if (!joined && wider.length) {
         load(asked, side, wider);
         return;
       }
-      context.value = withPage(context.value, side, page.offset, data);
+      context.value = joined ? withPage(asked, side, page.offset, data) : withoutMore(asked, side);
       saveSearchContext(context.value);
     });
   }

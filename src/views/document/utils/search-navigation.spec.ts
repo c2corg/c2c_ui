@@ -167,6 +167,54 @@ describe('the navigation in the search of a document', () => {
     expect(getAll).toHaveBeenCalledTimes(added > 5 ? 2 : 1);
   });
 
+  it('is not cut short by two answers for the same page (back and forth at the edge)', async () => {
+    store({ documents: docs(1, 30), end: 30, total: 90 });
+    const answers: (() => void)[] = [];
+    getAll.mockImplementation(({ offset, limit }: { offset: number; limit: number }) => {
+      const data = { documents: docs(1, 90).slice(offset, offset + limit), total: 90 };
+      return new Promise((resolve) => answers.push(() => resolve({ data })));
+    });
+    const { router } = await mountAt('/routes/30', 'a');
+    for (const id of [29, 30]) {
+      await router.push({ path: `/routes/${id}`, state: { [SEARCH_CONTEXT_STATE]: 'a' } });
+      await flushPromises();
+    }
+    for (const answer of answers) {
+      answer();
+      await flushPromises();
+    }
+
+    expect(readSearchContext('a')).toMatchObject({ end: 60, total: 90 });
+  });
+
+  it('knows of the results added to the search from the page before the list', async () => {
+    store({ documents: docs(31, 60), start: 30, end: 60, total: 60 });
+    serve(docs(1, 90));
+    await mountAt('/routes/31', 'a');
+
+    expect(readSearchContext('a')).toMatchObject({ start: 0, end: 60, total: 90 });
+  });
+
+  it.each([
+    ['is empty now', []],
+    ['has nothing in common with the list any more', docs(1001, 1400)],
+  ])('stops at the edges of the list when the search %s', async (_, now) => {
+    for (const [path, edge] of [
+      ['/routes/301', 'Previous result'],
+      ['/routes/330', 'Next result'],
+    ]) {
+      getAll.mockReset();
+      store({ documents: docs(301, 330), start: 300, end: 330, total: 400 });
+      serve(now);
+      const { arrow } = await mountAt(path, 'a');
+
+      // the page, and the wider one
+      expect(getAll).toHaveBeenCalledTimes(2);
+      expect(arrow(edge).exists()).toBe(false);
+      expect(readSearchContext('a')?.documents).toHaveLength(30);
+    }
+  });
+
   it('keeps the arrow disabled when the request fails', async () => {
     store({ total: 5 });
     // as ApiData.then(): the error is not thrown
