@@ -1,8 +1,14 @@
 <template>
-  <!-- the card of the airspaces under a click, in the popup of the map: each with its type, its class and its limits,
-       the lowest first, then the source and the warning. No date: the tiles have none (c2corg/v6_api#3021) -->
-  <icon-popup class="airspace-card" :color="AIRSPACE_COLORS.controlled" closable @close="$emit('close')">
-    <template #header>{{ $gettext('Airspaces') }}</template>
+  <!-- the airspaces under a click, in the sheet of the documents (DocumentSheet.vue), as a sensitive area: below a low
+       map (the box of a document page), from the bottom of a large one; it hides neither the airspaces nor the map. Each
+       with its type, its class and its limits, the lowest first, then the source and the warning. No date: the tiles
+       have none (c2corg/v6_api#3021) -->
+  <document-sheet class="map-document-sheet airspace-sheet" :title="$gettext('Airspaces')" @close="$emit('close')">
+    <!-- the colour of the lowest one on the map -->
+    <template #icon><span class="airspace-color" :style="{ backgroundColor: colorOf(airspaces[0]) }" /></template>
+    <template #subtitle>
+      <span>{{ $ngettext('%{n} airspace here', '%{n} airspaces here', airspaces.length) }}</span>
+    </template>
     <div class="airspace-content">
       <!-- the types of airspaces.ts: $gettext('Restricted area') $gettext('Danger area') $gettext('Prohibited area')
            $gettext('Gliding sector') $gettext('Air sports or recreational activity')
@@ -24,12 +30,13 @@
       </p>
       <p class="airspace-warning">{{ warning }}</p>
     </div>
-  </icon-popup>
+  </document-sheet>
 </template>
 
 <script setup lang="ts">
 import { computed, type PropType } from 'vue';
 
+import DocumentSheet from './DocumentSheet.vue';
 import {
   AIRSPACE_COLORS,
   airspaceFamily,
@@ -39,10 +46,9 @@ import {
   type AirspaceProperties,
 } from './airspaces';
 
-import IconPopup from '@/components/yeti/maplibre/popups/IconPopup.vue';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 
-// a card stays small on a phone: the lowest ones, those a pilot meets first
+// the sheet stays small on a phone: the lowest ones, those a pilot meets first
 const MAX_SHOWN = 4;
 
 const props = defineProps({
@@ -56,7 +62,8 @@ const { $gettext } = useGlobalProperties();
 const shown = computed(() => props.airspaces.slice(0, MAX_SHOWN));
 const hidden = computed(() => Math.max(0, props.airspaces.length - MAX_SHOWN));
 
-const colorOf = (airspace: AirspaceProperties) => AIRSPACE_COLORS[airspaceFamily(airspace.type)];
+const colorOf = (airspace: AirspaceProperties | undefined) =>
+  airspace ? AIRSPACE_COLORS[airspaceFamily(airspace.type)] : AIRSPACE_COLORS.controlled;
 // its type, and its ICAO class when it has one
 function typeOf(airspace: AirspaceProperties) {
   const type = $gettext(airspaceTypeName(airspace.type));
@@ -68,7 +75,7 @@ const floorOf = (airspace: AirspaceProperties) =>
 const ceilingOf = (airspace: AirspaceProperties) =>
   formatAirspaceLimit(airspace.upper_value, airspace.upper_unit, airspace.upper_datum, $gettext('Ground'));
 
-// openAIP, CC BY-NC 4.0: credited on the card too
+// openAIP, CC BY-NC 4.0: credited on the sheet too
 const source = computed(() => `${$gettext('Source:')} openAIP (CC BY-NC 4.0)`);
 const warning = computed(() =>
   $gettext('Not for operational use: check the official aeronautical information (AIP) and the NOTAMs before flying.')
@@ -77,11 +84,8 @@ const warning = computed(() =>
 
 <style scoped>
 .airspace-content {
-  width: 300px;
-  max-width: 100%;
   font-size: 0.9em;
   text-align: left;
-  user-select: text;
 
   p {
     margin-bottom: 0.25rem;
@@ -90,6 +94,11 @@ const warning = computed(() =>
   .airspace-warning {
     margin-bottom: 0;
   }
+}
+
+/* the colour of the lowest airspace, on a neutral circle rather than the orange one of the documents */
+.airspace-sheet :deep(.document-sheet-icon) {
+  background: var(--c2c-grey-lighter);
 }
 
 .airspace + .airspace {

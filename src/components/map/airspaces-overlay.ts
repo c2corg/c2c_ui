@@ -1,5 +1,6 @@
 // The airspaces of openAIP (airspaces.ts): the vector tiles of the API under the lines of the documents, a light fill
-// and an outline in the colour of their family, and a card of those under a click. Off by default; offered on the maps
+// and an outline in the colour of their family, and a card of those under a click, in the sheet of the map as that of a
+// sensitive area (it hides neither the airspaces nor the map, on a phone either). Off by default; offered on the maps
 // of paragliding, the outings and /map (the `airspaces-overlay` of C2cMap); whether they are shown is kept by the Yetix
 // store, as for the other overlays of the panel (default-overlays.ts)
 import type { Map as MapLibreMap, MapGeoJSONFeature, MapMouseEvent } from 'maplibre-gl';
@@ -71,11 +72,8 @@ export function airspacesOverlay(): YetiOverlay {
 
         // switched on (the store, shared by the maps) and offered by this one
         const shown = () => Yetix.showAirspaces && host.airspacesOverlay();
-        // the owner of the popup: hiding the layer closes its card, not that of another
-        const owner = Symbol(AIRSPACES_SOURCE);
-        const close = () => {
-          if (host.popup.isOpen(owner)) host.popup.close(owner);
-        };
+        // hiding the layer closes its card, not that of another (a sensitive area)
+        const close = () => host.sheet.close(AirspaceInformation);
         watch(
           shown,
           (show) => {
@@ -96,13 +94,10 @@ export function airspacesOverlay(): YetiOverlay {
           priority: AIRSPACES_PRIORITY,
           layers: [AIRSPACES_FILL],
           onClick(event: MapMouseEvent, hits: MapGeoJSONFeature[]) {
-            // a click elsewhere, or on a document, closes the card of a previous one (the popup keeps it else)
+            // any click in the map closed the card of a previous one (C2cMap); a document under it keeps the click
             const airspaces = shown() && !host.hasDocumentAt(event) ? airspacesUnder(hits) : [];
-            if (!airspaces.length) {
-              close();
-              return false;
-            }
-            host.popup.open(event.lngLat, AirspaceInformation, { airspaces }, owner);
+            if (!airspaces.length) return false;
+            host.sheet.open(AirspaceInformation, { airspaces }, event);
             return true;
           },
         });

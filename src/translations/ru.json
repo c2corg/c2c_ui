@@ -314,6 +314,7 @@
     "Choose %{addToHome}, then Add.": "Выберите %{addToHome}, затем «Добавить».",
     "Choose %{install} or %{addToHome}.": "Выберите %{install} или %{addToHome}.",
     "Choose file": "Выберите файл",
+    "Clear": "стереть",
     "Click to delete the %{n} selected point": [
       "Нажмите, чтобы удалить %{n} выбранную точку",
       "Нажмите, чтобы удалить %{n} выбранные точки",

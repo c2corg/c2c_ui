@@ -85,7 +85,7 @@ describe('airspacesOverlay', () => {
     expect(host.setAttributions).toHaveBeenLastCalledWith('airspaces', []);
   });
 
-  it('opens the card of the airspaces under a click, after the documents, the lowest first', async () => {
+  it('opens the card of the airspaces under a click in the sheet, after the documents, lowest first', async () => {
     const host = fakeHost();
     airspacesOverlay().add(newMap() as never, anchors, host);
     const [handler] = host.handlers;
@@ -95,36 +95,38 @@ describe('airspacesOverlay', () => {
 
     // hidden: the click is not for it
     expect(click([hit('tma', 4500)])).toBe(false);
-    expect(host.popup.open).not.toHaveBeenCalled();
+    expect(host.sheet.open).not.toHaveBeenCalled();
 
     useYetixStore().setShowAirspaces(true, false);
     await flushPromises();
     expect(click([hit('tma', 4500), hit('ctr', 2000), hit('tma', 4500)])).toBe(true);
-    expect(host.popup.open).toHaveBeenCalledWith(
-      { lng: 6.1, lat: 45.9 },
+    expect(host.sheet.open).toHaveBeenCalledWith(
       AirspaceInformation,
       { airspaces: [expect.objectContaining({ openaip_id: 'ctr' }), expect.objectContaining({ openaip_id: 'tma' })] },
-      expect.any(Symbol)
+      event
     );
+    // in the sheet, not in a popup over the map
+    expect(host.popup.open).not.toHaveBeenCalled();
 
-    // nothing there, or a document over it: the click is not for it, and its card is closed
+    // nothing there, or a document over it: the click is not for it
     expect(click([])).toBe(false);
-    expect(host.popup.isOpen()).toBe(false);
-    expect(click([hit('tma', 4500)])).toBe(true);
     host.hasDocumentAt.mockReturnValue(true);
     expect(click([hit('tma', 4500)])).toBe(false);
-    expect(host.popup.isOpen()).toBe(false);
-    expect(host.popup.open).toHaveBeenCalledTimes(2);
+    expect(host.sheet.open).toHaveBeenCalledTimes(1);
   });
 
-  it('leaves the card of another overlay open on a click that is not for it', async () => {
+  it('leaves the card of a sensitive area open, when it is hidden', async () => {
     const host = fakeHost();
     airspacesOverlay().add(newMap() as never, anchors, host);
-    useYetixStore().setShowAirspaces(true, false);
+    const Yetix = useYetixStore();
+    Yetix.setShowAirspaces(true, false);
     await nextTick();
-    host.popup.open(event, AirspaceInformation, {}, Symbol('another'));
+    const another = {};
+    host.sheet.open(another, {}, event);
     expect(host.handlers[0].onClick!(event, [] as never)).toBe(false);
-    expect(host.popup.isOpen()).toBe(true);
+    Yetix.setShowAirspaces(false, false);
+    await nextTick();
+    expect(host.sheet.card?.component).toBe(another);
   });
 
   it('closes its card when hidden or removed, and takes its credit away', async () => {
@@ -136,12 +138,17 @@ describe('airspacesOverlay', () => {
     Yetix.setShowAirspaces(true, false);
     await nextTick();
     host.handlers[0].onClick!(event, [hit('ctr', 0)] as never);
-    expect(host.popup.isOpen()).toBe(true);
+    expect(host.sheet.card?.component).toBe(AirspaceInformation);
     Yetix.setShowAirspaces(false, false);
     await nextTick();
-    expect(host.popup.isOpen()).toBe(false);
+    expect(host.sheet.card).toBeNull();
+    Yetix.setShowAirspaces(true, false);
+    await nextTick();
+    host.handlers[0].onClick!(event, [hit('ctr', 0)] as never);
+    expect(host.sheet.card?.component).toBe(AirspaceInformation);
 
     overlay.remove();
+    expect(host.sheet.card).toBeNull();
     expect(host.setAttributions).toHaveBeenLastCalledWith('airspaces', []);
     expect(host.handlers).toHaveLength(0);
     expect(map.getSource('airspaces')).toBeUndefined();

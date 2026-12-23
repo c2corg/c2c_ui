@@ -26,6 +26,12 @@ const regionButton = (wrapper: Awaited<ReturnType<typeof mountView>>['wrapper'],
   wrapper.findAll('.region-toggle').find((button) => button.text().includes(label))!;
 
 describe('SnowStationsView', () => {
+  it('lists the stations of a massif one after the other', () => {
+    const massifs = snowStations.map((station) => `${station.region}/${station.massif}`);
+    const groups = massifs.filter((massif, index) => massif !== massifs[index - 1]);
+    expect(groups).toEqual([...new Set(massifs)]);
+  });
+
   it('requests no chart until a region is opened, then only its charts', async () => {
     const { wrapper, router } = await mountView('/snow-stations');
     expect(wrapper.findAll('img')).toHaveLength(0);

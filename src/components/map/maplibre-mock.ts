@@ -370,6 +370,7 @@ export class FakeMarker {
   element?: HTMLElement;
   lngLat?: [number, number];
   rotation = 0;
+  offset: [number, number] = [0, 0];
   added = false;
   removed = false;
 
@@ -386,6 +387,10 @@ export class FakeMarker {
   }
   setRotation(rotation: number) {
     this.rotation = rotation;
+    return this;
+  }
+  setOffset(offset: [number, number]) {
+    this.offset = offset;
     return this;
   }
   addTo() {

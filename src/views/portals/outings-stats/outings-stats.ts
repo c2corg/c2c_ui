@@ -27,8 +27,8 @@ export class Histogram<T, V extends Bar = Bar> {
   protected _getY: (datum: T) => YValue = () => 1;
   protected _xUrl: ((value: number) => string) | null = null;
 
-  // set the dimensions and margins of the graph
-  protected _margin = { top: 10, right: 30, bottom: 50, left: 40 };
+  // set the dimensions and margins of the graph: the top one holds the totals above the bars
+  protected _margin = { top: 22, right: 30, bottom: 50, left: 40 };
   protected _width: number;
   protected _height: number;
 
@@ -174,6 +174,12 @@ export class StackedHistogram<T> extends Histogram<T, StackedBar> {
   protected _categories: string[] = [];
   protected _categoryUrl: ((category: string) => string) | null = null;
   protected _dataUrl: ((x: number, category: string) => string) | null = null;
+  protected _valueFormat: (value: number) => string = formatNumber;
+  protected _valueLabel: ((value: number) => string) | null = null;
+  protected _totalLabel: (value: string) => string = (value) => `Total: ${value}`;
+  protected _totals = new Map<number, number>(); // the height of each stack, by x
+  protected _tooltip: HTMLDivElement | null = null;
+  protected _activePart: SVGRectElement | null = null;
 
   protected _computeValues() {
     const values: Record<string, StackedBar> = {};
@@ -236,6 +242,11 @@ export class StackedHistogram<T> extends Histogram<T, StackedBar> {
     }
 
     this._values = Object.values(values);
+
+    this._totals = new Map();
+    for (const value of this._values) {
+      this._totals.set(value.x, Math.max(this._totals.get(value.x) ?? 0, value.yUp));
+    }
   }
 
   categoryUrl(_categoryUrlGetter: ((category: string) => string) | null) {
@@ -265,6 +276,46 @@ export class StackedHistogram<T> extends Histogram<T, StackedBar> {
   dataUrl(dataUrlGetter: ((x: number, category: string) => string) | null) {
     this._dataUrl = dataUrlGetter;
     return this;
+  }
+
+  // a value as a number, as the totals above the bars show it: 12, 1.5, 1,200 m
+  valueFormat(valueFormatter: (value: number) => string) {
+    this._valueFormat = valueFormatter;
+    return this;
+  }
+
+  // a value with its unit, as the tooltips give it: 12 outings, 1.5 days, 1,200 m (by default, the number)
+  valueLabel(valueLabelGetter: (value: number) => string) {
+    this._valueLabel = valueLabelGetter;
+    return this;
+  }
+
+  // the total of a stack in the labels of its parts for screen readers, from its value with its unit: Total: 12 outings
+  totalLabel(totalLabelGetter: (value: string) => string) {
+    this._totalLabel = totalLabelGetter;
+    return this;
+  }
+
+  /**
+   * The lines of the tooltip of a part of a stack: the bar and the part, and its value. Not the total of the stack,
+   * which is not the one of the part hovered: it is above the stack.
+   */
+  tooltipLines(bar: StackedBar): string[] {
+    const valueLabel = this._valueLabel ?? this._valueFormat;
+    return [`${this._xTickLabel(bar.x)} · ${this._getCategoryLabel(bar.category)}`, valueLabel(bar.y)];
+  }
+
+  /** The label of a part for screen readers: its tooltip, and the total of its stack, hidden to them above it. */
+  partLabel(bar: StackedBar): string {
+    const valueLabel = this._valueLabel ?? this._valueFormat;
+    const lines = this.tooltipLines(bar);
+    const total = this._totals.get(bar.x) ?? bar.y;
+
+    // a stack of several parts
+    if (total !== bar.y) {
+      lines.push(this._totalLabel(valueLabel(total)));
+    }
+    return lines.join(', ');
   }
 
   drawLegend() {
@@ -326,13 +377,184 @@ export class StackedHistogram<T> extends Histogram<T, StackedBar> {
   drawRectangles() {
     const rectangles = this._svg.selectAll('.bar').data(this._values).enter();
     const dataUrl = this._dataUrl;
+    const label = (bar: StackedBar) => this.partLabel(bar);
 
-    (dataUrl ? rectangles.append('a').attr('xlink:href', (value) => dataUrl(value.x, value.category)) : rectangles)
+    // the name of a part for the screen readers: of its link, or of its rectangle
+    const links = dataUrl
+      ? rectangles
+          .append<SVGAElement>('a')
+          .attr('xlink:href', (value) => dataUrl(value.x, value.category))
+          .attr('aria-label', label)
+      : null;
+
+    const rects = (links ?? rectangles)
       .append('rect')
+      .attr('class', 'bar')
       .attr('x', (d) => this._xScale(d.x)!)
       .attr('width', this._xScale.bandwidth())
       .attr('y', (d) => this._yScale(d.yUp))
       .attr('height', (d) => this._yScale(d.yDown) - this._yScale(d.yUp))
       .style('fill', (d) => d.color);
+
+    if (!links) {
+      rects.attr('role', 'img').attr('aria-label', label);
+    }
+
+    this._drawTotals();
+    this._bindTooltip();
   }
+
+  // the total of each stack above it, when all of them fit in their bars
+  protected _drawTotals() {
+    const fontSize = 10;
+    const totals = [...this._totals].map(([x, total]) => ({ x, label: this._valueFormat(total), total }));
+    // no layout to measure them before they are drawn: about 0.6 em by digit
+    const fits = totals.every(({ label }) => label.length * fontSize * 0.6 <= this._xScale.bandwidth() + 4);
+
+    if (!fits) {
+      return;
+    }
+
+    this._svg
+      .append('g')
+      .attr('class', 'totals')
+      .attr('aria-hidden', 'true') // the labels of the parts give them
+      .style('font-size', `${fontSize}px`)
+      .style('fill', 'currentColor')
+      .selectAll('text')
+      .data(totals)
+      .enter()
+      .append('text')
+      .attr('x', (d) => this._xScale(d.x)! + this._xScale.bandwidth() / 2)
+      .attr('y', (d) => this._yScale(d.total) - 3)
+      .attr('text-anchor', 'middle')
+      .text((d) => d.label);
+  }
+
+  /*
+   * The tooltip of the parts: on hover with a mouse, on focus of their links with the keyboard, on tap on a touch
+   * screen. A first tap on a part shows its tooltip, a second one follows its link. One set of listeners on the graph,
+   * for all its parts.
+   */
+  protected _bindTooltip() {
+    const container = this._htmlElement;
+    const tooltip = document.createElement('div');
+    tooltip.className = 'stats-tooltip';
+    tooltip.setAttribute('aria-hidden', 'true'); // the labels of the parts give it
+    tooltip.hidden = true;
+    container.style.position = 'relative';
+    container.appendChild(tooltip);
+    this._tooltip = tooltip;
+
+    const svg = container.querySelector('svg')!;
+    // the rectangle of the part under an event: itself, or in the link of the part
+    const partOf = (event: Event) => {
+      const target = event.target as Element;
+      return (target.closest('rect.bar') ??
+        target.closest('a')?.querySelector('rect.bar') ??
+        null) as SVGRectElement | null;
+    };
+    let pointerType = 'mouse';
+
+    svg.addEventListener('pointerdown', (event) => {
+      pointerType = event.pointerType;
+      if (!partOf(event)) {
+        this.hideTooltip(); // a tap out of the parts
+      }
+    });
+    svg.addEventListener('pointerover', (event) => {
+      const part = partOf(event);
+      if (part && event.pointerType !== 'touch') {
+        this.showTooltip(part);
+      }
+    });
+    svg.addEventListener('pointerout', (event) => {
+      if (partOf(event) && event.pointerType !== 'touch') {
+        this.hideTooltip();
+      }
+    });
+    // with the keyboard (a tap may focus the link before its click: the click shows the tooltip)
+    svg.addEventListener('focusin', (event) => {
+      const part = partOf(event);
+      if (part && pointerType !== 'touch') {
+        this.showTooltip(part);
+      }
+    });
+    svg.addEventListener('focusout', () => this.hideTooltip());
+    svg.addEventListener('click', (event) => {
+      const part = partOf(event);
+      if (part && pointerType === 'touch' && this._activePart !== part) {
+        event.preventDefault(); // the first tap on a part shows its tooltip, not its outings
+        this.showTooltip(part);
+      }
+      pointerType = 'mouse';
+    });
+  }
+
+  showTooltip(part: SVGRectElement) {
+    const tooltip = this._tooltip!;
+    const bar: StackedBar = d3.select(part).datum();
+
+    tooltip.replaceChildren(
+      ...this.tooltipLines(bar).map((line) => {
+        const div = document.createElement('div');
+        div.textContent = line;
+        return div;
+      })
+    );
+    tooltip.hidden = false;
+    this._activePart?.classList.remove('is-active');
+    part.classList.add('is-active');
+    this._activePart = part;
+
+    // above the part, centered, in the graph
+    const containerBox = this._htmlElement.getBoundingClientRect();
+    const box = part.getBoundingClientRect();
+    const left = box.left + box.width / 2 - containerBox.left - tooltip.offsetWidth / 2;
+    const maxLeft = containerBox.width - tooltip.offsetWidth;
+    tooltip.style.left = `${Math.max(0, Math.min(left, maxLeft))}px`;
+    tooltip.style.top = `${Math.max(0, box.top - containerBox.top - tooltip.offsetHeight - 4)}px`;
+  }
+
+  hideTooltip() {
+    if (this._tooltip) {
+      this._tooltip.hidden = true;
+    }
+    this._activePart?.classList.remove('is-active');
+    this._activePart = null;
+  }
+}
+
+// 12, 1.5: the parts of the outings of several activities are fractions
+function formatNumber(value: number): string {
+  return String(Math.round(value * 10) / 10);
+}
+
+const DAY_LENGTH = 24 * 60 * 60 * 1000;
+// longer than this, the dates are most likely a typo (a start in 1921 for 2021): the outing counts its start only
+const MAX_OUTING_DAYS = 366;
+
+/**
+ * The days of an outing, from its start to its end (its start when it has no end), as YYYY-MM-DD dates: the statistics
+ * by days count each of them in its own month and year.
+ */
+export function outingDays(outing: { date_start?: string | null; date_end?: string | null }): string[] {
+  if (!outing.date_start) {
+    return [];
+  }
+
+  // UTC midnights: no daylight saving shift between two days
+  const start = Date.parse(`${outing.date_start}T00:00:00Z`);
+  const end = outing.date_end ? Date.parse(`${outing.date_end}T00:00:00Z`) : start;
+  const days = [outing.date_start];
+
+  if (end - start >= MAX_OUTING_DAYS * DAY_LENGTH) {
+    return days;
+  }
+
+  for (let day = start + DAY_LENGTH; day <= end; day += DAY_LENGTH) {
+    days.push(new Date(day).toISOString().substring(0, 10));
+  }
+
+  return days;
 }

@@ -2,14 +2,24 @@ import { describe, expect, it } from 'vitest';
 
 import { currentIds, hiddenIds, idsByLevel, interiorPoint, isCurrent, ratedRows } from './bulletin-regions-layout';
 
-import type { RegionRating } from '@/js/apis/avalanche-bulletin-service';
+import type { AvalancheDangerDay } from '@/js/apis/avalanche-bulletin-service';
 
 const NOW = Date.parse('2026-01-20T12:00:00Z');
-const rating = (regionId: string, maxRating: number | null | undefined, validEnd?: string): RegionRating => ({
-  regionId,
-  mainDate: '2026-01-20',
-  maxRating,
-  validEnd,
+const rating = (region: string, max: number | null, validEnd: string | null = null): AvalancheDangerDay => ({
+  region,
+  date: '2026-01-20',
+  danger: {
+    max,
+    low: max,
+    high: max,
+    elevationBound: null,
+    bands: [],
+    trend: null,
+    problems: [],
+    aspects: [],
+    validEnd,
+    groupId: null,
+  },
 });
 
 describe('the ratings of the regions', () => {
@@ -23,7 +33,6 @@ describe('the ratings of the regions', () => {
       [
         rating('FR-03', 3),
         rating('FR-04', null),
-        rating('FR-05', undefined),
         rating('FR-06', 2, '2026-01-19T00:00:00Z'),
         rating('FR-07', 3),
         rating('FR-08', 5),

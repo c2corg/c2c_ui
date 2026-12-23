@@ -482,6 +482,103 @@ describe('OutingEditionView', () => {
       expect(edition.document().date_start).toBeUndefined();
     });
 
+    it('fills nothing from the routes when a draft without track opens', async () => {
+      const doc = outing(null);
+      doc.associations!.routes!.push({ ...route(1), ski_rating: '3.2', height_diff_up: 1000 });
+      api.suggestRoutes.mockResolvedValue({ data: { documents: [], total: 0 } });
+      const edition = mountEdition(OutingEditionView, 'outing');
+      // a draft: afterLoad() at once, the routes do not fill it
+      edition.draftId.value = 'draft';
+      edition.setDocument({ ...doc, activities: ['skitouring'], locales: [{ lang: 'fr', title: '' }] });
+      edition.hooks().afterLoad!();
+      await nextTick();
+      await nextTick();
+
+      const loaded = edition.document();
+      expect([loaded.ski_rating, loaded.height_diff_up, loaded.locales![0].title]).toEqual([undefined, undefined, '']);
+    });
+
+    it('fills from the route of the page a draft without route is continued from', async () => {
+      const doc = outing(null);
+      doc.associations!.routes!.push({ ...route(1), ski_rating: '3.2', height_diff_up: 1000 });
+      api.suggestRoutes.mockResolvedValue({ data: { documents: [], total: 0 } });
+      const edition = mountEdition(OutingEditionView, 'outing');
+      // the draft got the route of the page in loadDraft()
+      edition.draftId.value = 'draft';
+      edition.routeAddedToDraft.value = true;
+      edition.setDocument({ ...doc, activities: ['skitouring'], locales: [{ lang: 'fr', title: '' }] });
+      edition.hooks().afterLoad!();
+
+      const loaded = edition.document();
+      expect([loaded.ski_rating, loaded.height_diff_up, loaded.locales![0].title]).toEqual(['3.2', 1000, '1']);
+    });
+
+    it('fills from the routes the figures of the activities of the track, then of those the user chooses', async () => {
+      // a ski touring route, a tracker activity recorded as a hike
+      const doc = outing(null);
+      doc.associations!.routes!.push({ ...route(1), ski_rating: '3.2', labande_global_rating: 'AD' });
+      const edition = await open({ ...doc, locales: [{ lang: 'fr', title: '' }] } as C2cDocument);
+      const ratings = () => [edition.document().ski_rating, edition.document().labande_global_rating];
+      expect(edition.document().activities).toEqual(['skitouring']);
+      expect(ratings()).toEqual(['3.2', 'AD']);
+
+      await readTrack(edition, TRACK, { activity: { ...activity, c2cActivities: ['hiking'] } });
+      expect(edition.document().activities).toEqual(['hiking']);
+      // hidden for a hike, they would be stored and found by the searches
+      await vi.waitFor(() => expect(ratings()).toEqual([null, null]));
+
+      edition.document().activities = ['skitouring'];
+      await vi.waitFor(() => expect(ratings()).toEqual(['3.2', 'AD']));
+
+      // the last activity unchecked: the routes do not check it again, the user is choosing another; meanwhile no
+      // figure, hidden without any activity
+      edition.document().activities = [];
+      await vi.waitFor(() => expect(ratings()).toEqual([null, null]));
+      expect(edition.document().activities).toEqual([]);
+      // the title of the route stays
+      expect(edition.document().locales![0].title).toBe('1');
+
+      edition.document().activities = ['skitouring'];
+      await vi.waitFor(() => expect(ratings()).toEqual(['3.2', 'AD']));
+    });
+
+    it('fills nothing from the routes when a draft opens, only when its activities change', async () => {
+      const doc = outing(TRACK);
+      doc.associations!.routes!.push({ ...route(1), ski_rating: '3.2', height_diff_up: 1000 });
+      api.suggestRoutes.mockResolvedValue({ data: { documents: [], total: 0 } });
+      const edition = mountEdition(OutingEditionView, 'outing');
+      // a draft: afterLoad() at once, the routes do not fill it
+      edition.draftId.value = 'draft';
+      edition.setDocument({ ...doc, activities: ['skitouring'], locales: [{ lang: 'fr', title: 'Mine' }] });
+      edition.hooks().afterLoad!();
+      await nextTick();
+      await nextTick();
+      expect([edition.document().ski_rating, edition.document().height_diff_up]).toEqual([undefined, undefined]);
+
+      edition.document().activities = ['skitouring', 'snowshoeing'];
+      await vi.waitFor(() => expect(edition.document().height_diff_up).toBe(1000));
+      expect(edition.document().locales![0].title).toBe('Mine');
+    });
+
+    it('keeps the values of a copy restored, even those the routes filled the same', async () => {
+      // opened from a ski touring route; the copy of an earlier visit, a hike with that rating entered
+      const doc = outing(null);
+      doc.associations!.routes!.push({ ...route(1), ski_rating: '3.2' });
+      const edition = await open(doc);
+      expect(edition.document().ski_rating).toBe('3.2');
+
+      Object.assign(edition.document(), { activities: ['hiking'], ski_rating: '3.2' });
+      edition.hooks().afterRestore!();
+      await nextTick();
+      await nextTick();
+      expect(edition.document().ski_rating).toBe('3.2');
+
+      // the activities changed afterwards: the routes still fill what is empty
+      edition.document().ski_rating = null;
+      edition.document().activities = ['skitouring'];
+      await vi.waitFor(() => expect(edition.document().ski_rating).toBe('3.2'));
+    });
+
     it('gives back what a track filled when another replaces it, but not what the user changed since', async () => {
       const edition = await open(outing(null));
       await readTrack(edition, TRACK, { activity });

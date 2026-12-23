@@ -8,23 +8,3 @@
 .map-overlay-popup .maplibregl-popup-tip {
   display: none;
 }
-
-/* Keep the whole protection or airspace card within the map, including the margins for panToShow: its body scrolls. */
-.map-overlay-popup:has(.protection-card, .airspace-card) {
-  max-width: calc(100% - 50px);
-  max-height: calc(100% - 50px);
-
-  .maplibregl-popup-content,
-  .maplibregl-popup-content > div,
-  .protection-card,
-  .airspace-card {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    min-height: 0;
-  }
-
-  .icon-popup-content {
-    overflow: auto;
-  }
-}

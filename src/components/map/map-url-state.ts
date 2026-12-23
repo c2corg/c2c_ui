@@ -207,3 +207,74 @@ export function storeMapSettings(
     // no storage (private window, full or blocked): the settings last as long as the page
   }
 }
+
+// The rest of what a map shows, kept on this device only for the maps that ask for it (the rememberDisplay of C2cMap: a tool
+// one comes back to, as Yeti, not the page of a document): the base layer itself, not only its category, the "Tracks" and
+// "Routes" overlays, the opacities, and a grey map of its own, apart from the setting of the account the others follow
+export type MapDisplay = {
+  base: string;
+  overlays: DensityType[];
+  partnerTracks: boolean;
+  // by title of layer
+  slopesOpacity: Record<string, number>;
+  protectionOpacity: number;
+  // the map is grey, with or without slopes
+  grey: boolean;
+  // the map is grey whenever slopes are shown
+  greyWithSlopes: boolean;
+};
+
+const isOpacity = (value: unknown): value is number => typeof value === 'number' && value >= 0 && value <= 1;
+
+function storedDisplay(key: string): Record<string, unknown> {
+  const stored = preferences();
+  // what another tab stored since this one read it
+  stored.reload();
+  const value = stored.get<unknown>(`${key}display`);
+  return value !== null && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+}
+
+export function storedMapDisplay(key: string): Partial<MapDisplay> {
+  const { layer, overlays, slopesOpacity, protectionOpacity, grey, greyWithSlopes } = storedDisplay(key);
+  const display: Partial<MapDisplay> = {};
+  const { base } = parseMapUrl({ layer: first(layer) });
+  if (base) display.base = base;
+  if (overlays !== undefined) {
+    display.overlays = DENSITY_TYPES.filter((type) => list(overlays).includes(type));
+    display.partnerTracks = list(overlays).includes(PARTNER_TRACKS_TOKEN);
+  }
+  if (slopesOpacity !== null && typeof slopesOpacity === 'object') {
+    display.slopesOpacity = Object.fromEntries(
+      Object.entries(slopesOpacity)
+        .filter(([id, opacity]) => slopeTitles[id] && isOpacity(opacity))
+        .map(([id, opacity]) => [slopeTitles[id], opacity as number])
+    );
+  }
+  if (isOpacity(protectionOpacity)) display.protectionOpacity = protectionOpacity;
+  if (typeof grey === 'boolean') display.grey = grey;
+  if (typeof greyWithSlopes === 'boolean') display.greyWithSlopes = greyWithSlopes;
+  return display;
+}
+
+/** What the user changed, kept with the rest: with the ids of the URL, as the settings */
+export function storeMapDisplay(change: Partial<MapDisplay>, key: string) {
+  const { base, overlays, partnerTracks, slopesOpacity, ...others } = change;
+  const kept = storedMapDisplay(key);
+  const stored: Record<string, unknown> = { ...storedDisplay(key), ...others };
+  if (base && BASE_IDS[base]) stored.layer = BASE_IDS[base];
+  if (overlays || partnerTracks !== undefined) {
+    const partners = partnerTracks ?? kept.partnerTracks;
+    stored.overlays = [...(overlays ?? kept.overlays ?? []), ...(partners ? [PARTNER_TRACKS_TOKEN] : [])].join(',');
+  }
+  if (slopesOpacity) {
+    // the layers changed, with those already kept
+    stored.slopesOpacity = Object.fromEntries(
+      Object.entries({ ...kept.slopesOpacity, ...slopesOpacity }).map(([title, opacity]) => [SLOPE_IDS[title], opacity])
+    );
+  }
+  try {
+    preferences().set(`${key}display`, stored);
+  } catch {
+    // no storage (private window, full or blocked): what is shown lasts as long as the page
+  }
+}

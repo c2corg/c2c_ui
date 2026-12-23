@@ -5,6 +5,7 @@ import { defineComponent, h, reactive } from 'vue';
 import type { LocationQueryRaw, Router } from 'vue-router';
 
 import C2cMap from './C2cMap.vue';
+import type { MapPointerHandler } from './map-extension';
 import { FakeMap, resetMocks, state } from './maplibre-mock';
 import { mountMap as mount } from './test-utils';
 import { storeWaypointsOverlay } from './waypoints-overlay';
@@ -2118,7 +2119,7 @@ describe('C2cMap', () => {
     const queryOf = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) =>
       (wrapper.vm as unknown as { $route: { query: Record<string, unknown> } }).$route.query;
 
-    it('follows the point overlays in the URL but only stores toggles made by the user', async () => {
+    it('follows the point overlays in the URL, and leaves those stored for Yeti alone, even after a click', async () => {
       const key = 'Yeti.preferences';
       window.localStorage.removeItem(key);
       const { wrapper } = await mountMap({ syncUrl: true, snowOverlays: true }, '/routes?overlays=nivoses,ffvl');
@@ -2135,14 +2136,11 @@ describe('C2cMap', () => {
         .trigger('click');
       await flushPromises();
       expect(queryOf(wrapper).overlays).toBe('romma,flowcapt');
-      const saved = window.localStorage.getItem(key);
-      expect(JSON.parse(saved!)['yeti-map-layers-overlays']).toEqual({ flowcapt: true });
       await router.push('/map?overlays=outing');
       await flushPromises();
       expect(yetix.showFlowcapt).toBe(false);
-      expect(window.localStorage.getItem(key)).toBe(saved);
+      expect(window.localStorage.getItem(key)).toBeNull();
       wrapper.unmount();
-      window.localStorage.removeItem(key);
     });
 
     it('writes the view only for a page that asks, replacing its URL as the map moves', async () => {
@@ -2524,6 +2522,51 @@ describe('C2cMap', () => {
       useYetixStore().setShowAirspaces(false);
       wrapper.unmount();
     });
+
+    it('opens the card of the airspaces in the sheet of the map, as that of a sensitive area', async () => {
+      const { wrapper, map } = await mountMap({ documents: [], airspacesOverlay: true });
+      useYetixStore().setShowAirspaces(true, false);
+      await flushPromises();
+      const click = () =>
+        map.fire('click', { point: { x: 10, y: 10 }, lngLat: { lng: 6.1, lat: 45.9 }, originalEvent: {} });
+      const sheet = () => wrapper.find('.c2c-map > .airspace-sheet');
+      map.rendered = [
+        {
+          layer: { id: 'airspaces-fill' },
+          geometry: { type: 'Polygon' },
+          properties: { openaip_id: 'ctr', name: 'CTR Annecy', type: 4, lower_value: 0, lower_unit: 1, lower_datum: 0 },
+        },
+      ];
+      click();
+      await flushPromises();
+      // not in the popup of the map, which hid the map and the airspace
+      expect(state.popups.every((popup) => !popup.isOpen())).toBe(true);
+      expect(sheet().exists()).toBe(true);
+      expect(sheet().find('h2').text()).toBe('Airspaces');
+      expect(sheet().text()).toContain('CTR Annecy');
+      expect(sheet().text()).toContain('openAIP');
+
+      await sheet().find('button[aria-label="Close"]').trigger('click');
+      expect(sheet().exists()).toBe(false);
+      click();
+      await flushPromises();
+      expect(sheet().exists()).toBe(true);
+      // a click where there is none closes it, and so does hiding them
+      map.rendered = [];
+      click();
+      await flushPromises();
+      expect(sheet().exists()).toBe(false);
+      map.rendered = [
+        { layer: { id: 'airspaces-fill' }, geometry: { type: 'Polygon' }, properties: { openaip_id: 'ctr', type: 4 } },
+      ];
+      click();
+      await flushPromises();
+      expect(sheet().exists()).toBe(true);
+      useYetixStore().setShowAirspaces(false, false);
+      await flushPromises();
+      expect(sheet().exists()).toBe(false);
+      wrapper.unmount();
+    });
   });
 
   describe('the "Waypoints" button of /map', () => {
@@ -2715,6 +2758,43 @@ describe('C2cMap', () => {
       state.zoom = 11;
     });
 
+    it('draw a large area (a nature reserve over a massif) lighter than the small ones', async () => {
+      // 0.1° around 45.9°: some 85 km²
+      const reserve = {
+        id: 2,
+        name: 'Réserve naturelle',
+        geometry: {
+          type: 'Polygon',
+          coordinates: [
+            [
+              [6.75, 45.85],
+              [6.85, 45.85],
+              [6.85, 45.95],
+              [6.75, 45.95],
+              [6.75, 45.85],
+            ],
+          ],
+        },
+      };
+      fetchData.mockResolvedValue({ data: { results: [area(1), reserve] } } as never);
+      const { wrapper, map } = await mountMap({ protectionAreasByDefault: true });
+      await moveTo(map, viewAround(6.8, 45.9, 5000));
+      expect(areas(map).map((feature) => feature.properties!.large)).toEqual([false, true]);
+      // red for a regulation (a reserve), yellow for a recommendation (the area of a species), as on the Swiss map
+      expect(areas(map).map((feature) => feature.properties!.status)).toEqual(['recommended', 'regulated']);
+      expect(map.getLayer('protection-fill')).toMatchObject({
+        paint: {
+          'fill-color': ['match', ['get', 'status'], 'regulated', 'rgb(251, 52, 24)', 'rgb(251, 201, 0)'],
+        },
+      });
+      expect(map.paint['protection-line']['line-color']).toBe('rgb(128, 42, 66)');
+      // at the default opacity of the layer (0.7): 0.35 for a small area, a third of it for a large one
+      const [, , large, small] = map.paint['protection-fill']['fill-opacity'] as [string, unknown, number, number];
+      expect(small).toBeCloseTo(0.35);
+      expect(large).toBeCloseTo(0.105);
+      wrapper.unmount();
+    });
+
     it('are offered by every map, hidden until the user shows them', async () => {
       fetchData.mockResolvedValue({ data: { results: [area(1)] } } as never);
       const { wrapper, map } = await mountMap();
@@ -2824,7 +2904,7 @@ describe('C2cMap', () => {
       wrapper.unmount();
     });
 
-    it('colour the areas by kind, outline those that concern flying, and keep what concerns flying', async () => {
+    it('colour the areas by status, outline those that concern flying, and keep what concerns flying', async () => {
       const aerial = {
         ...area(1),
         name: 'Réserve naturelle nationale du Bout du Lac',
@@ -2840,11 +2920,13 @@ describe('C2cMap', () => {
       await moveTo(map, viewAround(6.8, 45.9, 500));
 
       const [first, second, third] = areas(map);
-      expect(first.properties).toMatchObject({ aerial: true, kind: 'nature-reserve' });
-      expect(second.properties).toMatchObject({ aerial: false, kind: 'other' });
-      expect(third.properties).toMatchObject({ aerial: false, kind: 'grouse' });
+      // a reserve, with regulations: red; the area of a species: yellow
+      expect(first.properties).toMatchObject({ aerial: true, status: 'regulated' });
+      expect(second.properties).toMatchObject({ aerial: false, status: 'recommended' });
+      expect(third.properties).toMatchObject({ aerial: false, status: 'recommended' });
       expect(JSON.parse(first.properties!.biodivData as string)).toMatchObject({
         kind: 'nature-reserve',
+        status: 'regulated',
         practices: [3, 1],
         elevation: 300,
         rules: [{ code: 'DRONE-FORBIDDEN' }],
@@ -2857,11 +2939,8 @@ describe('C2cMap', () => {
         filter: ['==', ['get', 'aerial'], true],
         paint: { 'line-color': 'rgb(30, 30, 30)', 'line-width': 2.5 },
       });
-      // a colour by kind, yellow for the others
-      const fillColor = (layer('protection-fill').paint as Record<string, unknown>)['fill-color'] as unknown[];
-      expect(fillColor.slice(0, 2)).toEqual(['match', ['get', 'kind']]);
-      expect(fillColor).toContain('grouse');
-      expect(fillColor.at(-1)).toBe('rgb(251, 201, 0)');
+      // the kind of a species stays in the card of the area
+      expect(JSON.parse(third.properties!.biodivData as string)).toMatchObject({ kind: 'grouse' });
       expect(map.layout['protection-line-aerial'].visibility).toBe('visible');
       wrapper.unmount();
     });
@@ -2885,37 +2964,165 @@ describe('C2cMap', () => {
       },
     };
 
-    it('opens in the popup of the map and can be dismissed by the user', async () => {
+    it('tells the area under the pointer in a tooltip: its name, its status and its kind', async () => {
+      vi.mocked(biodivSportsService.fetchData).mockResolvedValue({ data: { results: [] } } as never);
+      // a mouse; a phone sends a mousemove with a tap: no tooltip there
+      let mouse = false;
+      const matchMedia = window.matchMedia;
+      window.matchMedia = ((query: string) => ({
+        get matches() {
+          return mouse && query.includes('hover');
+        },
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })) as unknown as typeof window.matchMedia;
+      try {
+        const { wrapper, map } = await mountMap({ protectionAreasByDefault: true });
+        const tooltip = () => wrapper.find('.protection-tooltip');
+        const hover = async () => {
+          map.fire('mousemove', {
+            point: { x: 10, y: 10 },
+            lngLat: { lng: 6.8, lat: 45.9 },
+            originalEvent: { buttons: 0 },
+          });
+          await flushPromises();
+        };
+        map.rendered = [area];
+        await hover();
+        expect(tooltip().isVisible()).toBe(false);
+
+        mouse = true;
+        await hover();
+        expect(tooltip().isVisible()).toBe(true);
+        expect(tooltip().text()).toContain('Réserve des Bauges');
+        expect(tooltip().text()).toContain('Regulated area · Nature reserve');
+        expect(state.markers.some((marker) => marker.element === tooltip().element && marker.added)).toBe(true);
+        // a click opens its card, without the tooltip over it
+        click(map);
+        await flushPromises();
+        expect(tooltip().isVisible()).toBe(false);
+
+        await hover();
+        map.rendered = [];
+        await hover();
+        expect(tooltip().isVisible()).toBe(false);
+        wrapper.unmount();
+      } finally {
+        window.matchMedia = matchMedia;
+      }
+    });
+
+    it('keeps its tooltip inside the map, which clips it: aside near a side, below the pointer near the top', async () => {
+      vi.mocked(biodivSportsService.fetchData).mockResolvedValue({ data: { results: [] } } as never);
+      const matchMedia = window.matchMedia;
+      window.matchMedia = ((query: string) => ({
+        matches: query.includes('hover'),
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })) as unknown as typeof window.matchMedia;
+      try {
+        const { wrapper, map } = await mountMap({ protectionAreasByDefault: true });
+        const element = wrapper.find('.protection-tooltip').element as HTMLElement;
+        Object.defineProperty(element, 'offsetWidth', { value: 200 });
+        Object.defineProperty(element, 'offsetHeight', { value: 40 });
+        Object.defineProperty(map.getContainer(), 'clientWidth', { value: 600 });
+        const marker = state.markers.find((m) => m.element === element)!;
+        const hover = async (x: number, y: number) => {
+          map.fire('mousemove', { point: { x, y }, lngLat: { lng: 6.8, lat: 45.9 }, originalEvent: { buttons: 0 } });
+          await flushPromises();
+        };
+        map.rendered = [area];
+
+        await hover(300, 300);
+        expect(marker.offset).toEqual([0, -12]);
+        // its half width (100) and a margin past the left side, its height above the top
+        await hover(10, 10);
+        expect(marker.offset).toEqual([94, 52]);
+        await hover(590, 300);
+        expect(marker.offset).toEqual([-94, -12]);
+        wrapper.unmount();
+      } finally {
+        window.matchMedia = matchMedia;
+      }
+    });
+
+    it('opens in the sheet of the map, in the place of that of a document, and can be dismissed by the user', async () => {
       vi.mocked(biodivSportsService.fetchData).mockResolvedValue({ data: { results: [] } } as never);
       const { wrapper, map } = await mountMap({ protectionAreasByDefault: true });
       map.rendered = [area];
       click(map);
       await flushPromises();
-      const popup = state.popups[0];
-      expect(popup.isOpen()).toBe(true);
-      expect(popup.lngLat).toMatchObject({ lng: 6.8, lat: 45.9 });
-      const card = (popup.content as HTMLElement).textContent!;
-      expect(card).toContain('Sensitive area');
-      expect(card).toContain('Réserve des Bauges');
+      const sheet = () => wrapper.find('.c2c-map > .protection-sheet');
+      // not in the popup of the map, which hid the map and the area
+      expect(state.popups.every((popup) => !popup.isOpen())).toBe(true);
+      expect(sheet().exists()).toBe(true);
+      expect(sheet().find('h2').text()).toBe('Réserve des Bauges');
+      const card = sheet().text();
+      // a nature reserve: a regulation
+      expect(card).toContain('Regulated area');
+      expect(card).toContain('Nature reserve');
       expect(card).toContain('Contact OFB');
       expect(card).toContain('Learn more');
 
-      const closeButton = () =>
-        (popup.content as HTMLElement).querySelector<HTMLButtonElement>('button[aria-label="Close"]')!;
-      closeButton().click();
-      expect(popup.isOpen()).toBe(false);
+      await sheet().find('button[aria-label="Close"]').trigger('click');
+      expect(sheet().exists()).toBe(false);
       click(map);
-      closeButton().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      expect(popup.isOpen()).toBe(false);
+      await flushPromises();
+      expect(sheet().exists()).toBe(true);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await flushPromises();
+      expect(sheet().exists()).toBe(false);
       click(map);
-      expect(popup.isOpen()).toBe(true);
+      await flushPromises();
+      expect(sheet().exists()).toBe(true);
 
       // a click where there is no area closes it
       map.rendered = [];
       click(map);
       await flushPromises();
-      expect(popup.isOpen()).toBe(false);
+      expect(sheet().exists()).toBe(false);
+
+      // and one an overlay takes before the documents (a station, whose card opens in the popup)
+      map.rendered = [area];
+      click(map);
+      await flushPromises();
+      expect(sheet().exists()).toBe(true);
+      const station: MapPointerHandler = { priority: 40, onClick: () => true };
+      (wrapper.vm as unknown as { addPointerHandler: (h: MapPointerHandler) => void }).addPointerHandler(station);
+      click(map);
+      await flushPromises();
+      expect(sheet().exists()).toBe(false);
       wrapper.unmount();
+    });
+
+    it('hangs below a low map, the box of a document page, as the sheet of a document', async () => {
+      let resized: (width: number, height: number) => void = () => {};
+      const observer = globalThis.ResizeObserver;
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(
+            callback: (entries: { contentRect: { width: number; height: number }; target: Element }[]) => void
+          ) {
+            resized = (width, height) =>
+              callback([{ contentRect: { width, height }, target: document.createElement('div') }]);
+          }
+          observe() {}
+          disconnect() {}
+        }
+      );
+      try {
+        vi.mocked(biodivSportsService.fetchData).mockResolvedValue({ data: { results: [] } } as never);
+        const { wrapper, map } = await mountMap({ protectionAreasByDefault: true });
+        resized(300, 300);
+        map.rendered = [area];
+        click(map);
+        await flushPromises();
+        expect(wrapper.find('.c2c-map > .protection-sheet').classes()).toContain('is-below');
+        wrapper.unmount();
+      } finally {
+        vi.stubGlobal('ResizeObserver', observer);
+      }
     });
   });
 
@@ -3759,7 +3966,11 @@ describe('C2cMap', () => {
         'raster-opacity': 0.7,
         'raster-layer-blend': 'multiply',
       });
-      expect(map.paint['protection-fill']).toMatchObject({ 'fill-opacity': 0.4, 'fill-layer-blend': 'multiply' });
+      expect(map.paint['protection-fill']).toMatchObject({
+        // 0.4, and lighter for a large area
+        'fill-opacity': ['case', ['==', ['get', 'large'], true], expect.closeTo(0.12), 0.4],
+        'fill-layer-blend': 'multiply',
+      });
       expect(map.paint['IGN Slopes']).toEqual({ 'raster-opacity': 0.4 });
       expect(map.getLayer('Expert slopes')).toMatchObject({ paint: { 'raster-layer-blend': 'multiply' } });
       wrapper.unmount();

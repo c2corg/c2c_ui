@@ -1,4 +1,13 @@
-import type { DangerRating, DangerRatingValue, ValidTimePeriod } from '@/js/apis/avalanche-bulletin-service';
+import type {
+  AvalancheDay,
+  DangerRating,
+  DangerRatingValue,
+  ValidTimePeriod,
+} from '@/js/apis/avalanche-bulletin-service';
+
+// the danger of a day is current until the end of the bulletin it comes from: a page may stay open past it
+export const isCurrent = ({ danger }: Pick<AvalancheDay, 'danger'>, now = Date.now()) =>
+  !danger?.validEnd || Date.parse(danger.validEnd) > now;
 
 // The problems of a bulletin (EAWS avalancheProblems, and Météo-France's situations avalancheuses typiques, the same
 // ids): labels for ProblemIcon.vue (BulletinDetail.vue, the map layer's popup)

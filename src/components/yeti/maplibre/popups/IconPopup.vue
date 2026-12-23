@@ -31,7 +31,7 @@ defineEmits<{ close: [] }>();
 .icon-popup {
   min-width: 150px;
   max-width: 100%;
-  background: var(--c2c-white);
+  background: var(--app-surface);
   color: var(--c2c-text);
   border-radius: 4px;
   box-shadow:
@@ -64,7 +64,7 @@ defineEmits<{ close: [] }>();
   text-decoration: underline;
 }
 .icon-popup-content :deep(.footer) {
-  background: var(--c2c-grey-lighter);
+  background: var(--c2c-hover-background);
   margin: 10px -5px -5px;
 }
 .icon-popup-content :deep(.popup-graphs) {

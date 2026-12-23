@@ -4,7 +4,8 @@
 //   const { document, fields, ... } = useDocumentEdition({ beforeSave });
 //
 // A view may give afterLoad(), beforeSave() and afterSave() hooks: they are called when the document is loaded,
-// before it's checked and saved, and once its saving has started; afterSaved() once an edited document is saved.
+// before it's checked and saved, and once its saving has started; afterSaved() once an edited document is saved,
+// afterRestore() once the copy of an edition left unsaved is put back.
 import {
   computed,
   getCurrentInstance,
@@ -12,6 +13,7 @@ import {
   onBeforeMount,
   onBeforeUnmount,
   onMounted,
+  provide,
   ref,
   watch,
   type Ref,
@@ -24,6 +26,7 @@ import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { apiErrors, errorText, type ShownApiError } from '@/js/apis/c2c/api-errors';
 import { useNoRobots } from '@/js/composables/head';
+import { LINK_SUGGESTIONS, useLinkSuggestions } from '@/js/composables/link-suggestions';
 import constants from '@/js/constants';
 import type Field from '@/js/constants/Field';
 import fieldsProperties from '@/js/constants/fieldsProperties.json';
@@ -37,6 +40,8 @@ import { useEditAutosave } from '@/views/wiki/edition/utils/edit-autosave';
 
 export type EditionHooks = {
   afterLoad?: () => void;
+  // the copy of an edition left unsaved put back in the document (edit-autosave.ts)
+  afterRestore?: () => void;
   beforeSave?: () => void;
   afterSave?: () => void;
   // once an edited document is saved, before leaving the form: its failures do not stop it
@@ -65,6 +70,8 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
   const modified = ref(false);
   // an outing draft of the device (src/stores/outing-queue.ts), edited again: ?draft=<its id>
   const draftId = ref<string | null>(null);
+  // the draft continued from a route's page got that route (see loadDraft()): the view fills from it
+  const routeAddedToDraft = ref(false);
   // the fields of a new document given in its url (?date_start=, ?title=…): see prefillFromQuery()
   const givenInUrl = ref<string[]>([]);
   // who writes, read when the form opens: a session refused while saving signs the user out (user.id null) before the
@@ -84,17 +91,24 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
   // in edit mode, there is only one locale
   const editedLocale = computed(() => (document.value ? document.value.locales![0] : null));
 
+  // the names to link in the texts, for the Missing links panel of each text field (MarkdownEditor.vue)
+  provide(LINK_SUGGESTIONS, useLinkSuggestions({ document, documentType, lang }));
+
   const service = (type: string) => c2c[type] as DocumentService;
 
   // a copy of the form while it is edited, offered back if it is left by mistake (src/pwa/edit-autosave.ts). A new
   // document has none of its own id: its copy is the one of its type and language, until saved
-  const autosave = useEditAutosave(document, () => {
-    if (author === null) {
-      return null;
-    }
-    const id = mode.value === 'edit' ? documentId.value : draftId.value ? `draft-${draftId.value}` : 'new';
-    return autosaveKey(author, documentType.value, id, lang.value);
-  });
+  const autosave = useEditAutosave(
+    document,
+    () => {
+      if (author === null) {
+        return null;
+      }
+      const id = mode.value === 'edit' ? documentId.value : draftId.value ? `draft-${draftId.value}` : 'new';
+      return autosaveKey(author, documentType.value, id, lang.value);
+    },
+    () => hooks.afterRestore?.()
+  );
 
   function cleanErrors() {
     for (const field of Object.values(fields.value)) {
@@ -231,11 +245,13 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
     draftId.value = id;
     const draft = Object.assign(globals.$documentUtils.buildDocument(documentType.value, lang.value), item.payload);
     // continued from a route's page (?r=<its id>): a draft saved without a route gets that one
+    routeAddedToDraft.value = false;
     if (route.query.r && !draft.associations?.routes?.length) {
-      await addRouteOf(draft, Number(route.query.r));
+      const added = await addRouteOf(draft, Number(route.query.r));
       if (route.fullPath !== requested) {
         return;
       }
+      routeAddedToDraft.value = added;
     }
     promise.value = { data: draft };
     modified.value = true;
@@ -253,6 +269,7 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
     if (found) {
       globals.$documentUtils.addAssociation(draft, found);
     }
+    return !!found;
   }
 
   // display a popup with info from fields that contains an error
@@ -596,6 +613,7 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
     editedLocale,
     save,
     draftId,
+    routeAddedToDraft,
     givenInUrl,
     keepOnPhone,
     saveWithoutPublishing,

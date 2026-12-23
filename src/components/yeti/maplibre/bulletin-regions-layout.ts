@@ -1,33 +1,32 @@
-// What the layer of the avalanche bulletins draws, from its regions and their ratings: pure functions
+// What the layer of the avalanche bulletins draws, from its regions and their danger: pure functions
 import { featureCollection, polygon } from '@turf/helpers';
 import { intersect } from '@turf/intersect';
 import type { Geometry, MultiPolygon, Polygon, Position } from 'geojson';
 
-import type { RegionRating } from '@/js/apis/avalanche-bulletin-service';
+import { isCurrent } from '@/components/yeti/avalanche-bulletin';
+import type { AvalancheDanger, AvalancheDangerDay } from '@/js/apis/avalanche-bulletin-service';
+
+export { isCurrent };
 
 // a region whose service is read (CAAML or a pyAvaCore rating), but kept as an overlay by MeteoMont over AINEVA regions
-// it shares with: hidden unless it is itself covered (a current rating, or /services says so)
+// it shares with: hidden unless it is itself covered (a current danger, or a service in /avalanche/regions)
 export const HIDDEN_PREFIX = 'IT-MeteoMont-';
 
-// a rating is current until the end of the bulletin it comes from: the layer may stay open past it
-export const isCurrent = (rating: RegionRating, now = Date.now()) =>
-  !rating.validEnd || Date.parse(rating.validEnd) > now;
+export type RatedRow = AvalancheDangerDay & { danger: AvalancheDanger & { max: number } };
 
-export type RatedRow = RegionRating & { maxRating: number };
-
-// the current rows with a danger: what the polygons are coloured with, the diamonds, the popup (a row with no
-// `maxRating` is a region the service covers with no distinct rating: covered, but not coloured)
-export function ratedRows(ratings: RegionRating[], now = Date.now()): Map<string, RatedRow> {
+// the current rows with a danger: what the polygons are coloured with, the diamonds, the popup (a row with no `max` is
+// a region the service covers with no distinct rating: covered, but not coloured)
+export function ratedRows(days: AvalancheDangerDay[], now = Date.now()): Map<string, RatedRow> {
   return new Map(
-    ratings
-      .filter((rating) => isCurrent(rating, now) && typeof rating.maxRating === 'number')
-      .map((rating) => [rating.regionId, rating as RatedRow])
+    days
+      .filter((day) => isCurrent(day, now) && typeof day.danger.max === 'number')
+      .map((day) => [day.region, day as RatedRow])
   );
 }
 
 // the ids of the regions that have a bulletin right now, whatever their danger
-export const currentIds = (ratings: RegionRating[], now = Date.now()) =>
-  new Set(ratings.filter((rating) => isCurrent(rating, now)).map((rating) => rating.regionId));
+export const currentIds = (days: AvalancheDangerDay[], now = Date.now()) =>
+  new Set(days.filter((day) => isCurrent(day, now)).map((day) => day.region));
 
 // the regions the layer does not draw: the MeteoMont overlays with nothing current and no service that covers them
 export function hiddenIds(regionIds: string[], current: Set<string>, covered: Set<string> | null): string[] {
@@ -37,7 +36,7 @@ export function hiddenIds(regionIds: string[], current: Set<string>, covered: Se
 // the ids by danger level: what a `match` expression of the colour is made of
 export function idsByLevel(rows: Map<string, RatedRow>): Map<number, string[]> {
   const byLevel = new Map<number, string[]>();
-  for (const [id, row] of rows) byLevel.set(row.maxRating, [...(byLevel.get(row.maxRating) ?? []), id]);
+  for (const [id, { danger }] of rows) byLevel.set(danger.max, [...(byLevel.get(danger.max) ?? []), id]);
   return byLevel;
 }
 

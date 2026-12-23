@@ -28,7 +28,7 @@
           :snow-overlays="snowOverlays"
           :airspaces-overlay="airspacesOverlay"
           :check-protection-areas="['r', 'w'].includes(document.type!)"
-          :protection-areas-by-default="document.type === 'w' && document.waypoint_type === 'paragliding_takeoff'"
+          :protection-areas-by-default="['r', 'w', 'o'].includes(document.type!)"
           :tracks-filters="overlayFilters.outing"
           :routes-filters="overlayFilters.route"
           :overlay-scope="documentOverlayScope(document.type)"

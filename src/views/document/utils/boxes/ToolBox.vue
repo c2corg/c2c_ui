@@ -22,6 +22,14 @@
       icon="sun"
     />
 
+    <!-- what naturalists observed around the document: just a link, no request from the site -->
+    <tool-box-button
+      v-if="linkToObservations"
+      :href="linkToObservations"
+      :label="$gettext('Wildlife and plants observed nearby (iNaturalist)')"
+      icon="paw"
+    />
+
     <tool-box-button
       v-if="shouldAddDirections"
       :href="linkToGoogleMapsDirections"
@@ -529,6 +537,15 @@ const linkToMeteoBlue = computed(() => {
   const elevation =
     props.document.elevation ?? props.document.difficulties_height ?? props.document.elevation_max ?? '';
   return `https://meteoblue.com/${lang}/${coords}${elevation}`;
+});
+
+// the observations of wildlife and plants within 3 km of a route or of a waypoint, on iNaturalist
+const linkToObservations = computed(() => {
+  if ((props.document.type !== 'w' && props.document.type !== 'r') || !props.document.geometry?.geom) {
+    return null;
+  }
+  const [lon, lat] = toLonLat(coordinates());
+  return `https://www.inaturalist.org/observations?lat=${lat!.toFixed(4)}&lng=${lon!.toFixed(4)}&radius=3`;
 });
 
 const shouldAddDirections = computed(

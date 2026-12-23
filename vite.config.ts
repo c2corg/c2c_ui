@@ -469,7 +469,9 @@ export default defineConfig({
 
   build: {
     // build.target is derived from the browsers of .browserslistrc by plugin-legacy (modernTargets)
-    sourcemap: true,
+    // no source maps in the image: nothing reads them in production (no error monitoring), and public maps hand out the
+    // original source with its comments
+    sourcemap: false,
     // with the targets of css.lightningcss, not build.target
     cssMinify: 'lightningcss',
     rolldownOptions: {

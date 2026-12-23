@@ -1,12 +1,13 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { defineComponent, h, isProxy } from 'vue';
+import { defineComponent, h, isProxy, nextTick, ref } from 'vue';
 
 import MarkdownEditor from './MarkdownEditor.vue';
 
 import { ApiData } from '@/js/apis/BaseApi';
+import { LINK_SUGGESTIONS } from '@/js/composables/link-suggestions';
 
-const api = vi.hoisted(() => ({ getDocumentLink: vi.fn() }));
+const api = vi.hoisted(() => ({ getDocumentLink: vi.fn(), search: vi.fn(), outing: { getAll: vi.fn() } }));
 vi.mock('@/js/apis/c2c', () => ({ default: api }));
 
 const EditorButton = defineComponent({
@@ -234,6 +235,705 @@ describe('MarkdownEditor', () => {
       expect(api.getDocumentLink).not.toHaveBeenCalled();
       wrapper.unmount();
     });
+  });
+});
+
+describe('MarkdownEditor, Missing links', () => {
+  const TEXT = 'Depuis le refuge des Écrins, rejoindre le glacier.';
+  const hut = {
+    document_id: 104115,
+    document_type: 'w',
+    waypoint_type: 'hut',
+    title: 'Refuge des Écrins',
+    title_prefix: null,
+    elevation: 3175,
+    areas: [{ document_id: 14400, area_type: 'range', title: 'Écrins' }],
+  };
+  const suggestion = {
+    field: 'description',
+    start: 10,
+    end: 27,
+    matched: 'refuge des Écrins',
+    mentions: [],
+    target: hut,
+  };
+
+  const LinkHelperStub = defineComponent({
+    name: 'LinkHelper',
+    emits: ['insert', 'replace'],
+    setup(_, { expose }) {
+      expose({ show: vi.fn(), showChange: vi.fn() });
+      return () => h('div');
+    },
+  });
+
+  function mountWithSuggestions(
+    options: {
+      status?: string;
+      list?: (typeof suggestion)[];
+      field?: string | null;
+      provided?: boolean;
+      underlines?: boolean;
+    } = {}
+  ) {
+    const list = ref(options.list ?? [suggestion]);
+    const provided = {
+      status: ref(options.status ?? 'ready'),
+      forField: (field: string) => list.value.filter((s) => s.field === field),
+      drop: vi.fn((s: typeof suggestion) => (list.value = list.value.filter((x) => x !== s))),
+      retry: vi.fn(),
+      underlines: ref(options.underlines ?? true),
+      setUnderlines: vi.fn(),
+    };
+    const wrapper = mount(MarkdownEditor, {
+      props: {
+        modelValue: TEXT,
+        suggestionField: options.field === undefined ? 'description' : (options.field ?? undefined),
+      },
+      attachTo: document.body,
+      global: {
+        provide: options.provided === false ? {} : { [LINK_SUGGESTIONS as symbol]: provided },
+        config: {
+          globalProperties: {
+            $gettext: (text: string, params?: Record<string, string>) =>
+              text.replace(/%\{(\w+)\}/g, (_, key: string) => params?.[key] ?? ''),
+            $filters: { uppercaseFirstLetter: (text: string) => text },
+            $language: { current: 'fr' },
+            $documentUtils: {
+              getDocumentType: () => 'waypoint',
+              getDocumentTitle: (doc: { title: string; title_prefix?: string | null }) =>
+                doc.title_prefix ? `${doc.title_prefix} : ${doc.title}` : doc.title,
+            },
+          } as never,
+        },
+        stubs: {
+          EditorButton,
+          LinkHelper: LinkHelperStub,
+          Markdown: true,
+          Thumbnail: true,
+          IconActivity: true,
+          IconWaypointType: true,
+          IconDocument: true,
+          FaIcon: true,
+        },
+        directives: { translate: {} },
+      },
+    });
+    return { wrapper, provided, list };
+  }
+
+  const button = (wrapper: ReturnType<typeof mountWithSuggestions>['wrapper']) => wrapper.find('.missing-links-button');
+
+  it('shows the count of the field in its button, only where suggestions are given', async () => {
+    const { wrapper } = mountWithSuggestions();
+    expect(button(wrapper).attributes('aria-label')).toBe('Missing links: 1');
+    expect(button(wrapper).attributes('aria-expanded')).toBe('false');
+    expect(button(wrapper).find('.count').text()).toBe('1');
+    // not the link icon of the button next to it, which inserts a link
+    expect(button(wrapper).find('fa-icon-stub').attributes('icon')).toBe('lightbulb');
+    wrapper.unmount();
+
+    for (const options of [{ provided: false }, { field: null }, { status: 'skipped' }]) {
+      const other = mountWithSuggestions(options).wrapper;
+      expect(button(other).exists()).toBe(false);
+      other.unmount();
+    }
+  });
+
+  it('lists the suggestions of the field, and links one in the text', async () => {
+    const { wrapper, provided } = mountWithSuggestions();
+    await button(wrapper).trigger('click');
+    expect(button(wrapper).attributes('aria-expanded')).toBe('true');
+
+    const row = wrapper.find('.suggestion');
+    expect(row.find('.excerpt').text()).toBe('Depuis le refuge des Écrins, rejoindre le glacier.');
+    expect(row.find('.excerpt strong').text()).toBe('refuge des Écrins');
+    expect(row.find('.suggestion-target').text()).toContain('Refuge des Écrins');
+    expect(row.find('.details').text()).toBe('3175 m · Écrins');
+
+    await row.findAll('button')[0]!.trigger('click');
+    expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([
+      'Depuis le [[waypoints/104115|refuge des Écrins]], rejoindre le glacier.',
+    ]);
+    expect(provided.drop).toHaveBeenCalledWith(suggestion);
+    expect(wrapper.find('[aria-live]').text()).toBe('Linked to Refuge des Écrins. 0 left.');
+    expect(wrapper.find('.missing-links .note').text()).toBe('No missing link found in this text.');
+    wrapper.unmount();
+  });
+
+  it('shows the words in the text', async () => {
+    const { wrapper } = mountWithSuggestions();
+    await button(wrapper).trigger('click');
+    await wrapper.find('.suggestion').findAll('button')[2]!.trigger('click');
+    const textarea = wrapper.get('textarea').element as HTMLTextAreaElement;
+    expect([textarea.selectionStart, textarea.selectionEnd]).toEqual([10, 27]);
+    expect(document.activeElement).toBe(textarea);
+    wrapper.unmount();
+  });
+
+  it('changes a suggestion in the link dialog, and writes what it gives', async () => {
+    const { wrapper, provided } = mountWithSuggestions();
+    await button(wrapper).trigger('click');
+    await wrapper.find('.suggestion').findAll('button')[1]!.trigger('click');
+    const dialog = wrapper.getComponent(LinkHelperStub);
+    expect((dialog.vm as unknown as { showChange: ReturnType<typeof vi.fn> }).showChange).toHaveBeenCalledWith(
+      TEXT,
+      suggestion
+    );
+
+    dialog.vm.$emit('replace', 4, 27, '[[waypoints/104115|le refuge des Écrins]]');
+    await nextTick();
+    expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([
+      'Depu[[waypoints/104115|le refuge des Écrins]], rejoindre le glacier.',
+    ]);
+    expect(provided.drop).toHaveBeenCalledWith(suggestion);
+    wrapper.unmount();
+  });
+
+  it('writes the change where the words went if the text changed while the dialog was open, else nothing', async () => {
+    for (const [now, expected] of [
+      ['Ah. ' + TEXT, 'Ah. Depu[[waypoints/104115|le refuge des Écrins]], rejoindre le glacier.'],
+      [TEXT.replace('refuge', 'gîte'), undefined],
+    ] as const) {
+      const { wrapper, provided } = mountWithSuggestions();
+      await button(wrapper).trigger('click');
+      await wrapper.find('.suggestion').findAll('button')[1]!.trigger('click');
+      // a pasted address became a link meanwhile
+      (wrapper.get('textarea').element as HTMLTextAreaElement).value = now;
+      wrapper.getComponent(LinkHelperStub).vm.$emit('replace', 4, 27, '[[waypoints/104115|le refuge des Écrins]]');
+      await flushPromises();
+      const textarea = wrapper.get('textarea').element as HTMLTextAreaElement;
+      expect(textarea.value).toBe(expected ?? now);
+      expect(wrapper.find('[aria-live]').text()).toBe(expected ? 'Link written.' : '');
+      // the suggestion stays in the list when nothing is written
+      expect(provided.drop).toHaveBeenCalledTimes(expected ? 1 : 0);
+      wrapper.unmount();
+    }
+  });
+
+  it('writes the change between two pasted addresses that became links while the dialog was open', async () => {
+    const ADDRESS = 'https://www.camptocamp.org/summits/12/fr/x';
+    const LINK = '[[waypoints/12|Granier]]';
+    const resolves: ((value: unknown) => void)[] = [];
+    api.getDocumentLink.mockReset();
+    api.getDocumentLink.mockImplementation(
+      () => new ApiData(new Promise((resolve) => resolves.push(resolve)) as never)
+    );
+    const { wrapper, provided, list } = mountWithSuggestions();
+    const textarea = wrapper.get('textarea').element as HTMLTextAreaElement;
+    for (const at of [0, ADDRESS.length + TEXT.length]) {
+      textarea.setSelectionRange(at, at);
+      const event = new Event('paste', { cancelable: true }) as ClipboardEvent;
+      Object.defineProperty(event, 'clipboardData', { value: { getData: () => ADDRESS } });
+      textarea.dispatchEvent(event);
+    }
+    expect(textarea.value).toBe(ADDRESS + TEXT + ADDRESS);
+    const shifted = { ...suggestion, start: suggestion.start + ADDRESS.length, end: suggestion.end + ADDRESS.length };
+    list.value = [shifted];
+    await button(wrapper).trigger('click');
+    await wrapper.find('.suggestion').findAll('button')[1]!.trigger('click');
+
+    const data = { document_id: 12, link: 'waypoints/12', document_type: 'w', title: 'Granier', title_prefix: null };
+    // the one after the words first: the other one is still where it was pasted
+    resolves[1]!({ data });
+    await flushPromises();
+    resolves[0]!({ data });
+    await flushPromises();
+    expect(textarea.value).toBe(LINK + TEXT + LINK);
+    wrapper
+      .getComponent(LinkHelperStub)
+      .vm.$emit('replace', ADDRESS.length + 4, ADDRESS.length + 27, '[[waypoints/104115|le refuge des Écrins]]');
+    await flushPromises();
+
+    expect(textarea.value).toBe(LINK + 'Depu[[waypoints/104115|le refuge des Écrins]], rejoindre le glacier.' + LINK);
+    // the suggestion where it went, not where it was when the dialog opened
+    expect(provided.drop).toHaveBeenCalledWith(
+      expect.objectContaining({ start: suggestion.start + LINK.length, end: suggestion.end + LINK.length })
+    );
+    wrapper.unmount();
+  });
+
+  it('writes nothing for words no more in the text', async () => {
+    const moved = { ...suggestion, start: 0, end: 17 };
+    const { wrapper, provided } = mountWithSuggestions({ list: [moved] });
+    await button(wrapper).trigger('click');
+    await wrapper.find('.suggestion').findAll('button')[0]!.trigger('click');
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+    expect(provided.drop).toHaveBeenCalledWith(moved);
+    wrapper.unmount();
+  });
+
+  it('says when the suggestions are unavailable, and asks again', async () => {
+    const { wrapper, provided } = mountWithSuggestions({ status: 'error', list: [] });
+    expect(button(wrapper).attributes('aria-label')).toBe('Missing links: unavailable');
+    await button(wrapper).trigger('click');
+    await wrapper.find('.missing-links .note button').trigger('click');
+    expect(provided.retry).toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  const clickAt = async (wrapper: ReturnType<typeof mountWithSuggestions>['wrapper'], position: number) => {
+    const textarea = wrapper.get('textarea');
+    (textarea.element as HTMLTextAreaElement).setSelectionRange(position, position);
+    await textarea.trigger('click');
+    await nextTick();
+  };
+
+  it('underlines the names to link over the text, hidden from the screen readers', async () => {
+    const { wrapper } = mountWithSuggestions();
+    const overlay = wrapper.get('.link-underlines');
+    expect(overlay.attributes('aria-hidden')).toBe('true');
+    expect(overlay.text()).toBe(TEXT);
+    expect(overlay.find('mark').text()).toBe('refuge des Écrins');
+    wrapper.unmount();
+
+    // turned off by the user, or in the preview
+    const off = mountWithSuggestions({ underlines: false }).wrapper;
+    expect(off.find('.link-underlines').exists()).toBe(false);
+    off.unmount();
+  });
+
+  it('follows the text typed', async () => {
+    const { wrapper } = mountWithSuggestions();
+    const textarea = wrapper.get('textarea');
+    (textarea.element as HTMLTextAreaElement).value = TEXT.replace('Écrins', 'Ecrins');
+    await textarea.trigger('input');
+    // the words changed: no underline until the next answer
+    expect(wrapper.find('.link-underlines mark').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('opens the card of underlined words clicked, and links them', async () => {
+    const { wrapper, provided } = mountWithSuggestions();
+    await clickAt(wrapper, 15);
+    const card = wrapper.get('.link-card');
+    expect(card.attributes('role')).toBe('dialog');
+    expect(card.text()).toContain('Refuge des Écrins');
+    expect(card.find('.written').text()).toBe('[[waypoints/104115|refuge des Écrins]]');
+    expect(wrapper.find('.link-underlines mark').classes()).toContain('is-current');
+    // the focus stays in the text: typing goes on
+    expect(document.activeElement).not.toBe(card.find('button').element);
+
+    await card.find('button.is-primary').trigger('click');
+    expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([
+      'Depuis le [[waypoints/104115|refuge des Écrins]], rejoindre le glacier.',
+    ]);
+    expect(provided.drop).toHaveBeenCalledWith(suggestion);
+    expect(wrapper.find('.link-card').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('closes the card on a click elsewhere or a key typed, and opens none when the underlines are off', async () => {
+    const { wrapper } = mountWithSuggestions();
+    await clickAt(wrapper, 15);
+    await clickAt(wrapper, 2);
+    expect(wrapper.find('.link-card').exists()).toBe(false);
+
+    await clickAt(wrapper, 15);
+    await wrapper.get('textarea').trigger('keydown', { key: 'a' });
+    expect(wrapper.find('.link-card').exists()).toBe(false);
+    wrapper.unmount();
+
+    const off = mountWithSuggestions({ underlines: false }).wrapper;
+    await clickAt(off, 15);
+    expect(off.find('.link-card').exists()).toBe(false);
+    off.unmount();
+  });
+
+  it('closes the card on a pointer outside its editor, not on the card itself', async () => {
+    const { wrapper } = mountWithSuggestions();
+    await clickAt(wrapper, 15);
+    wrapper.get('.link-card button').element.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await nextTick();
+    expect(wrapper.find('.link-card').exists()).toBe(true);
+
+    const other = document.createElement('input');
+    document.body.appendChild(other);
+    other.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await nextTick();
+    expect(wrapper.find('.link-card').exists()).toBe(false);
+    other.remove();
+    wrapper.unmount();
+  });
+
+  it('closes the card when the underlines go (preview, setting), and Alt+Enter opens none then', async () => {
+    const { wrapper, provided } = mountWithSuggestions();
+    await clickAt(wrapper, 15);
+    provided.underlines.value = false;
+    await nextTick();
+    expect(wrapper.find('.link-card').exists()).toBe(false);
+
+    const textarea = wrapper.get('textarea');
+    (textarea.element as HTMLTextAreaElement).setSelectionRange(12, 12);
+    await textarea.trigger('keydown', { key: 'Enter', altKey: true });
+    await nextTick();
+    expect(wrapper.find('.link-card').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('shows in the card the document of a new answer for the same words', async () => {
+    const { wrapper, list } = mountWithSuggestions();
+    await clickAt(wrapper, 15);
+    const other = { ...hut, document_id: 38093, title: 'Refuge du Glacier Blanc' };
+    list.value = [{ ...suggestion, target: other }];
+    await nextTick();
+    expect(wrapper.get('.link-card .written').text()).toBe('[[waypoints/38093|refuge des Écrins]]');
+    wrapper.unmount();
+  });
+
+  it('on a phone, puts the bar right above the keyboard, from the top of the visual viewport', async () => {
+    const viewport = Object.assign(new EventTarget(), { height: 400, offsetTop: 30, width: 390 });
+    vi.stubGlobal('visualViewport', viewport);
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('max-width'), media: query }));
+    vi.stubGlobal('innerHeight', 800);
+    const { wrapper } = mountWithSuggestions();
+    await clickAt(wrapper, 15);
+    await nextTick();
+    const bar = wrapper.get('.link-card');
+    expect(bar.classes()).toContain('is-bar');
+    expect(bar.attributes('style')).toContain('top: 430px');
+    expect(bar.attributes('style')).toContain('translateY(-100%)');
+
+    // a browser which shrinks the page above the keyboard: the text focused tells it
+    const textarea = wrapper.get('textarea').element as HTMLTextAreaElement;
+    textarea.focus();
+    vi.stubGlobal('innerHeight', 500);
+    Object.assign(viewport, { height: 500, offsetTop: 0 });
+    viewport.dispatchEvent(new Event('resize'));
+    await nextTick();
+    expect(bar.attributes('style')).toContain('top: 500px');
+
+    // the keyboard closed: above the bottom bar of the app (the CSS)
+    textarea.blur();
+    vi.stubGlobal('innerHeight', 800);
+    Object.assign(viewport, { height: 800, offsetTop: 0 });
+    viewport.dispatchEvent(new Event('resize'));
+    await nextTick();
+    expect(bar.attributes('style') ?? '').not.toContain('top:');
+    wrapper.unmount();
+    vi.unstubAllGlobals();
+  });
+
+  it('on a phone, a tap on the bar out of its buttons keeps the focus (and the keyboard) in the text', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('max-width'), media: query }));
+    const { wrapper } = mountWithSuggestions();
+    await clickAt(wrapper, 15);
+    const tap = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    wrapper.get('.link-card').element.dispatchEvent(tap);
+    expect(tap.defaultPrevented).toBe(true);
+    wrapper.unmount();
+    vi.unstubAllGlobals();
+  });
+
+  it('opens the card when the tap which focused the text gives its caret late, focus and click in any order', async () => {
+    vi.useFakeTimers();
+    for (const clickFirst of [false, true]) {
+      const { wrapper } = mountWithSuggestions();
+      const textarea = wrapper.get('textarea');
+      const area = textarea.element as HTMLTextAreaElement;
+      area.setSelectionRange(0, 0);
+      await textarea.trigger('pointerdown');
+      // the click comes with the caret where it was, the phone puts it under the finger after the first look
+      const events = clickFirst ? ['click', 'focus'] : ['focus', 'click'];
+      for (const event of events) {
+        if (event === 'focus') {
+          area.focus();
+        }
+        await textarea.trigger(event);
+      }
+      expect(wrapper.find('.link-card').exists()).toBe(false);
+      await vi.advanceTimersByTimeAsync(150);
+      area.setSelectionRange(15, 15);
+      await vi.advanceTimersByTimeAsync(300);
+      expect(wrapper.find('.link-card').exists()).toBe(true);
+      wrapper.unmount();
+    }
+    vi.useRealTimers();
+  });
+
+  it('uses the bar of a phone on a touch screen in landscape too', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('pointer: coarse'), media: query }));
+    const { wrapper } = mountWithSuggestions();
+    await clickAt(wrapper, 15);
+    expect(wrapper.get('.link-card').classes()).toContain('is-bar');
+    wrapper.unmount();
+    vi.unstubAllGlobals();
+  });
+
+  it('opens the card with Alt+Enter, its Link button focused, and Esc goes back to the text', async () => {
+    const { wrapper } = mountWithSuggestions();
+    const textarea = wrapper.get('textarea');
+    (textarea.element as HTMLTextAreaElement).setSelectionRange(12, 12);
+    await textarea.trigger('keydown', { key: 'Enter', altKey: true });
+    await nextTick();
+    const card = wrapper.get('.link-card');
+    expect(document.activeElement).toBe(card.find('button.is-primary').element);
+
+    await card.trigger('keydown', { key: 'Escape' });
+    expect(wrapper.find('.link-card').exists()).toBe(false);
+    expect(document.activeElement).toBe(textarea.element);
+    expect((textarea.element as HTMLTextAreaElement).selectionStart).toBe(27);
+    wrapper.unmount();
+  });
+
+  it('changes the words of the card in the link dialog', async () => {
+    const { wrapper } = mountWithSuggestions();
+    await clickAt(wrapper, 15);
+    await wrapper.get('.link-card').findAll('button')[1]!.trigger('click');
+    const dialog = wrapper.getComponent(LinkHelperStub);
+    expect((dialog.vm as unknown as { showChange: ReturnType<typeof vi.fn> }).showChange).toHaveBeenCalledWith(
+      TEXT,
+      suggestion
+    );
+    wrapper.unmount();
+  });
+
+  it('saves the switch of the underlines as a preference of the user', async () => {
+    const { wrapper, provided } = mountWithSuggestions();
+    await button(wrapper).trigger('click');
+    await wrapper.get('.underline-switch input').setValue(false);
+    expect(provided.setUnderlines).toHaveBeenCalledWith(false);
+    wrapper.unmount();
+  });
+});
+
+describe('MarkdownEditor, [[ autocomplete', () => {
+  const hut = { document_id: 37614, type: 'w', waypoint_type: 'hut', elevation: 3613, title: 'Refuge des Cosmiques' };
+  const summit = { document_id: 37323, type: 'w', waypoint_type: 'summit', elevation: 3842, title: 'Aiguille du Midi' };
+  const route = { document_id: 53872, type: 'r', title: 'Éperon des Cosmiques', title_prefix: 'Aiguille du Midi' };
+
+  function mountAutocomplete(options: { text?: string; edited?: { lang: string; type: string; id: number } } = {}) {
+    const provided = {
+      status: ref('skipped'),
+      forField: () => [],
+      drop: vi.fn(),
+      retry: vi.fn(),
+      underlines: ref(true),
+      setUnderlines: vi.fn(),
+      edited: ref(options.edited ?? { lang: 'it', type: 'r', id: 53872 }),
+    };
+    return mount(MarkdownEditor, {
+      props: { modelValue: options.text ?? '', documents: [hut, summit, route], suggestionField: 'description' },
+      attachTo: document.body,
+      global: {
+        provide: { [LINK_SUGGESTIONS as symbol]: provided },
+        config: {
+          globalProperties: {
+            $gettext: (text: string, params?: Record<string, string>) =>
+              text.replace(/%\{(\w+)\}/g, (_, key: string) => params?.[key] ?? ''),
+            $ngettext: (one: string, many: string, n: number) => (n === 1 ? one : many).replace('%{n}', String(n)),
+            $filters: { uppercaseFirstLetter: (text: string) => text },
+            $user: { id: 286 },
+            $language: { current: 'fr' },
+            $documentUtils: {
+              getDocumentType: (letter: string) => ({ w: 'waypoint', r: 'route', o: 'outing' })[letter],
+              getDocumentTitle: (doc: { title: string; title_prefix?: string | null }) =>
+                doc.title_prefix ? `${doc.title_prefix} : ${doc.title}` : doc.title,
+            },
+          } as never,
+        },
+        stubs: {
+          EditorButton,
+          LinkHelper: true,
+          Markdown: true,
+          Thumbnail: true,
+          IconActivity: true,
+          IconWaypointType: true,
+          IconDocument: true,
+        },
+        directives: { translate: {} },
+      },
+    });
+  }
+
+  type Wrapper = ReturnType<typeof mountAutocomplete>;
+  const area = (wrapper: Wrapper) => wrapper.get('textarea').element as HTMLTextAreaElement;
+
+  // typed: the text, the caret at its end (or at `caret`), then the input event
+  async function type(wrapper: Wrapper, text: string, caret = text.length) {
+    const textarea = area(wrapper);
+    textarea.focus();
+    textarea.value = text;
+    textarea.setSelectionRange(caret, caret);
+    await wrapper.get('textarea').trigger('input');
+    await nextTick();
+  }
+
+  const key = (wrapper: Wrapper, key: string, options: Record<string, unknown> = {}) =>
+    wrapper.get('textarea').trigger('keydown', { key, ...options });
+
+  beforeEach(() => {
+    api.search.mockReset();
+    api.search.mockResolvedValue({ data: { waypoints: { documents: [] }, routes: { documents: [] } } });
+    api.outing.getAll.mockReset();
+    api.outing.getAll.mockResolvedValue({ data: { documents: [], total: 0 } });
+  });
+
+  it('opens on [[ with the associated documents, the edited one left out, tied to the text for screen readers', async () => {
+    const wrapper = mountAutocomplete();
+    await type(wrapper, 'Retour par le [[');
+    const listbox = wrapper.get('[role="listbox"]');
+    const options = listbox.findAll('[role="option"]');
+    expect(options.map((o) => o.find('strong').text())).toEqual(['Refuge des Cosmiques', 'Aiguille du Midi']);
+    expect(options[0]!.text()).toContain('hut · 3613 m');
+    const textarea = wrapper.get('textarea');
+    expect(textarea.attributes('aria-autocomplete')).toBe('list');
+    expect(textarea.attributes('aria-controls')).toBe(listbox.attributes('id'));
+    expect(textarea.attributes('aria-activedescendant')).toBe(options[0]!.attributes('id'));
+    expect(options[0]!.attributes('aria-selected')).toBe('true');
+    wrapper.unmount();
+  });
+
+  it('writes the link of the option chosen with the arrows, in place of the [[ and the words typed', async () => {
+    const wrapper = mountAutocomplete();
+    await type(wrapper, 'Retour par le [[aig puis');
+    // the caret after the words
+    await type(wrapper, 'Retour par le [[aig puis', 19);
+    await key(wrapper, 'ArrowDown');
+    await key(wrapper, 'ArrowUp');
+    await key(wrapper, 'Enter');
+    expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([
+      'Retour par le [[waypoints/37323|Aiguille du Midi]] puis',
+    ]);
+    expect(area(wrapper).selectionStart).toBe(50);
+    expect(wrapper.find('[role="listbox"]').exists()).toBe(false);
+    await nextTick();
+    expect(wrapper.find('[aria-live]').text()).toBe('Linked to Aiguille du Midi.');
+    wrapper.unmount();
+  });
+
+  it('replaces a ]] already after the words, and links with a tap on an option', async () => {
+    const wrapper = mountAutocomplete();
+    await type(wrapper, 'Voir [[ref]]', 10);
+    await wrapper.get('[role="option"]').trigger('click');
+    expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual(['Voir [[waypoints/37614|Refuge des Cosmiques]]']);
+    wrapper.unmount();
+  });
+
+  it('searches the site in the language edited: waypoints and routes, and for an outing those of the user', async () => {
+    vi.useFakeTimers();
+    const wrapper = mountAutocomplete();
+    await type(wrapper, '[[pointe lach');
+    await vi.advanceTimersByTimeAsync(400);
+    expect(api.search).toHaveBeenCalledWith({ q: 'pointe lach', t: 'w,r', limit: 7, l: 'it', pl: 'it' });
+    expect(api.outing.getAll).not.toHaveBeenCalled();
+    wrapper.unmount();
+
+    const outing = mountAutocomplete({ edited: { lang: 'de', type: 'o', id: 1 } });
+    await type(outing, '[[pointe lach');
+    await vi.advanceTimersByTimeAsync(400);
+    expect(api.search).toHaveBeenLastCalledWith({ q: 'pointe lach', t: 'w,r', limit: 7, l: 'de', pl: 'de' });
+    expect(api.outing.getAll).toHaveBeenCalledWith({ q: 'pointe lach', u: 286, limit: 7, pl: 'de' });
+    outing.unmount();
+    vi.useRealTimers();
+  });
+
+  it('closes on Esc, without leaving the full screen, and opens again on Ctrl+Space only', async () => {
+    const wrapper = mountAutocomplete();
+    const outside = vi.fn();
+    document.addEventListener('keydown', outside);
+    await type(wrapper, 'Voir [[ref');
+    await key(wrapper, 'Escape');
+    expect(wrapper.find('[role="listbox"]').exists()).toBe(false);
+    expect(outside).not.toHaveBeenCalled();
+    await type(wrapper, 'Voir [[refu');
+    expect(wrapper.find('[role="listbox"]').exists()).toBe(false);
+    await key(wrapper, ' ', { ctrlKey: true });
+    expect(wrapper.find('[role="listbox"]').exists()).toBe(true);
+    document.removeEventListener('keydown', outside);
+    wrapper.unmount();
+  });
+
+  it('closes when the caret leaves the [[, a ] is typed, or the text loses the focus', async () => {
+    const wrapper = mountAutocomplete();
+    await type(wrapper, 'Voir [[ref');
+    area(wrapper).setSelectionRange(2, 2);
+    await wrapper.get('textarea').trigger('click');
+    expect(wrapper.find('[role="listbox"]').exists()).toBe(false);
+
+    await type(wrapper, 'Voir [[ref');
+    await type(wrapper, 'Voir [[ref]');
+    expect(wrapper.find('[role="listbox"]').exists()).toBe(false);
+
+    await type(wrapper, 'Voir [[ref]] [[');
+    await wrapper.get('textarea').trigger('blur');
+    expect(wrapper.find('[role="listbox"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('lets Enter write a newline when there is nothing to pick', async () => {
+    const wrapper = mountAutocomplete();
+    await type(wrapper, 'Voir [[xyz');
+    const event = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
+    area(wrapper).dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('leaves the Enter of an input method composing a word to it', async () => {
+    const wrapper = mountAutocomplete();
+    await type(wrapper, 'Voir [[');
+    const event = new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, cancelable: true });
+    area(wrapper).dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    expect(wrapper.find('[role="listbox"]').exists()).toBe(true);
+    wrapper.unmount();
+  });
+
+  it('closes when Up moves the caret out of the [[, the list having no option', async () => {
+    const wrapper = mountAutocomplete();
+    await type(wrapper, 'Ligne\nVoir [[xyz');
+    expect(wrapper.find('[role="listbox"]').exists()).toBe(true);
+    await key(wrapper, 'ArrowUp');
+    area(wrapper).setSelectionRange(2, 2);
+    await wrapper.get('textarea').trigger('keyup', { key: 'ArrowUp' });
+    expect(wrapper.find('[role="listbox"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('writes the link where the [[ is now, the text having changed without typing', async () => {
+    const wrapper = mountAutocomplete();
+    await type(wrapper, 'Une adresse longue. Voir [[ref');
+    // the parent gives a shorter text before it (a pasted address made a link), the caret kept after the words
+    await wrapper.setProps({ modelValue: 'Un lien. Voir [[ref' });
+    area(wrapper).setSelectionRange(19, 19);
+    await wrapper.get('[role="option"]').trigger('click');
+    expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([
+      'Un lien. Voir [[waypoints/37614|Refuge des Cosmiques]]',
+    ]);
+    wrapper.unmount();
+  });
+
+  it('on a phone, is a bar above the keyboard, a tap on it keeping the focus in the text', async () => {
+    const viewport = Object.assign(new EventTarget(), { height: 400, offsetTop: 30, width: 390 });
+    vi.stubGlobal('visualViewport', viewport);
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('max-width'), media: query }));
+    const wrapper = mountAutocomplete();
+    await type(wrapper, 'Voir [[');
+    await nextTick();
+    const bar = wrapper.get('.wikilink-list');
+    expect(bar.classes()).toContain('is-bar');
+    expect(bar.attributes('style')).toContain('top: 430px');
+
+    // a taller keyboard, without an event of the visual viewport: placed again at the next key
+    Object.assign(viewport, { height: 330 });
+    await type(wrapper, 'Voir [[r');
+    expect(bar.attributes('style')).toContain('top: 360px');
+    // or told to the window only
+    Object.assign(viewport, { height: 300 });
+    window.dispatchEvent(new Event('resize'));
+    await nextTick();
+    expect(bar.attributes('style')).toContain('top: 330px');
+
+    const press = new MouseEvent('mousedown', { cancelable: true, bubbles: true });
+    bar.element.dispatchEvent(press);
+    expect(press.defaultPrevented).toBe(true);
+
+    await bar.get('button.close').trigger('click');
+    expect(wrapper.find('.wikilink-list').exists()).toBe(false);
+    expect(document.activeElement).toBe(area(wrapper));
+    wrapper.unmount();
+    vi.unstubAllGlobals();
   });
 });
 

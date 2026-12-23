@@ -1,8 +1,8 @@
 // What is drawn over the shared map (C2cMap), by Yeti and by the map itself: each overlay is a plain TS module, given the
 // map and the anchors of its layer stack once the style is loaded (`loaded`, map-extension.ts). It reads what it needs
 // from the Yetix store (what is shown, the data), never keeps map objects in it, and takes all it added away in remove()
-import type { Map as MapLibreMap } from 'maplibre-gl';
-import { effectScope, type EffectScope } from 'vue';
+import type { Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl';
+import { effectScope, type Component, type EffectScope } from 'vue';
 
 import type { MapAnchors, MapContext, MapPointerHandler } from '@/components/map/map-extension';
 import type { OverlayPopup } from '@/components/map/overlay-popup';
@@ -12,13 +12,23 @@ import type { SelectedBulletin } from '@/components/yeti/yetix-types';
 export type Translate = (text: string, context?: string) => string;
 
 // What the page gives the overlays besides the map: what they ask of it (MapContext), the chain of the clicks and hovers
-// of C2cMap, a popup, the credits of the data they show (an empty list takes the ones of the owner away), and where the
-// detail of a bulletin goes
+// of C2cMap, a popup, the sheet of the map, the credits of the data they show (an empty list takes the ones of the owner
+// away), and where the detail of a bulletin goes
 export interface OverlayHost extends MapContext {
   addPointerHandler(handler: MapPointerHandler): () => void;
   popup: OverlayPopup;
+  sheet: OverlaySheet;
   setAttributions(owner: string, credits: string[]): void;
   openBulletin(bulletin: SelectedBulletin): void;
+}
+
+// The sheet of the documents of C2cMap, for a card that hides neither what was clicked nor the map (a sensitive area,
+// the airspaces): one at a time, closed by any click in the map, Escape or its button. The component is a
+// DocumentSheet with a `close` event; after a tap (the event of the click), the click a phone sends does not follow its
+// links. close() takes away the card of that component only, not that of another
+export interface OverlaySheet {
+  open(component: Component, props: Record<string, unknown>, event: MapMouseEvent): void;
+  close(component: Component): void;
 }
 
 export interface YetiOverlay {

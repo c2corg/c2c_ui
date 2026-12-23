@@ -33,7 +33,7 @@ describe('BulletinDetail', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it('shows the bulletins it is given without fetching them, and names a region given alone by its bulletin', async () => {
-    const fetch = vi.spyOn(avalancheBulletins, 'getLatestBulletins');
+    const fetch = vi.spyOn(avalancheBulletins, 'getBulletins');
     const wrapper = mountDetail({ bulletins: [bulletin] });
     await flushPromises();
 
@@ -62,5 +62,23 @@ describe('BulletinDetail', () => {
     const old = { ...bulletin, validTime: { endTime: '2020-01-02T16:00:00Z' } };
     expect(mountDetail({ bulletins: [old] }).text()).toContain('Validity date expired');
     expect(mountDetail({ bulletins: [old], historical: true }).text()).not.toContain('Validity date expired');
+  });
+
+  it('fetches the latest bulletin of the region it is not given', async () => {
+    const fetch = vi.spyOn(avalancheBulletins, 'getBulletins').mockResolvedValue([bulletin] as never);
+    const wrapper = mountDetail({});
+    await flushPromises();
+
+    expect(fetch).toHaveBeenCalledWith('FR-03', 'latest', 'fr');
+    expect(wrapper.text()).toContain('Sunny');
+  });
+
+  it('shows the trend, a list or the one object of Slovakia, not an empty one', () => {
+    const trend = (tendency: unknown) => mountDetail({ bulletins: [{ ...bulletin, tendency }] }).text();
+
+    expect(trend([{ highlights: 'Stable' }])).toContain('Stable');
+    expect(trend({ highlights: 'Persistent' })).toContain('Persistent');
+    expect(trend([{}])).not.toContain('Trend');
+    expect(trend(null)).not.toContain('Trend');
   });
 });

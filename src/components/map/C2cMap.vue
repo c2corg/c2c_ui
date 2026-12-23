@@ -524,6 +524,17 @@
       </template>
     </div>
 
+    <!-- the sensitive area under the pointer: its name, its status and its kind; its card on a click -->
+    <div ref="protectionTooltip" v-show="protectionTooltip" class="ol-track-tooltip protection-tooltip">
+      <template v-if="protectionTooltip">
+        <strong>{{ protectionTooltip.title }}</strong>
+        <span class="track-meta">
+          <span class="protection-tooltip-color" :style="{ backgroundColor: protectionTooltip.color }" />
+          {{ protectionTooltip.meta }}
+        </span>
+      </template>
+    </div>
+
     <!-- the tracks under a click or a tap, in the map: the most recent outings first -->
     <div
       v-if="showDensityOverlays"
@@ -619,6 +630,17 @@
       </template>
     </winter-route-sheet>
 
+    <!-- the sensitive area clicked or tapped, in the place of the sheet of a document -->
+    <component
+      :is="protectionSheet.component"
+      v-if="protectionSheet"
+      v-bind="protectionSheet.props"
+      :opening="!sheetReady"
+      :class="{ 'is-below': sheetBelow }"
+      :style="sheetBelow ? sheetStyle : undefined"
+      @close="closeProtectionSheet"
+    />
+
     <!-- the bulletin of a region, over the page: what is being edited or read there stays. Over the whole page, but in
          full screen, which only shows what is in its element -->
     <teleport to="body" :disabled="isFullscreen">
@@ -655,6 +677,7 @@ import {
   defineAsyncComponent,
   nextTick,
   getCurrentInstance,
+  markRaw,
   onBeforeUnmount,
   onMounted,
   type PropType,
@@ -675,7 +698,17 @@ import OverlayChip from './OverlayChip.vue';
 import SwissProtectionAreaInformation from './SwissProtectionAreaInformation.vue';
 import WinterRouteSheet from './WinterRouteSheet.vue';
 import { airspacesOverlay as newAirspacesOverlay } from './airspaces-overlay';
-import { BIODIV_KINDS, biodivKind, isAerialArea, OTHER_KIND, type BiodivRule } from './biodiv-areas';
+import {
+  BIODIV_STATUSES,
+  biodivKind,
+  biodivKindOf,
+  biodivStatus,
+  biodivStatusOf,
+  isAerialArea,
+  isLargeArea,
+  PROTECTION_OUTLINE_COLOR,
+  type BiodivRule,
+} from './biodiv-areas';
 import { useDefaultOverlayButtons, defaultOverlays } from './default-overlays';
 import {
   DENSITY_FETCH_DEBOUNCE,
@@ -768,9 +801,17 @@ import {
   slopeLegendPercent,
 } from './map-slopes';
 import { MAP_URL_KEYS, withoutDisplaySettings } from './map-url-keys';
-import { parseMapUrl, storedLayerCategory, storedMapSettings, storeMapSettings, withMapUrl } from './map-url-state';
+import {
+  parseMapUrl,
+  storedLayerCategory,
+  storedMapDisplay,
+  storedMapSettings,
+  storeMapDisplay,
+  storeMapSettings,
+  withMapUrl,
+} from './map-url-state';
 import { dotGlyph, lineGlyph } from './overlay-glyphs';
-import { createPopup, type OverlayPopup } from './overlay-popup';
+import { createPopup } from './overlay-popup';
 import type { Waypoint as CameraWaypoint } from './panorama-peaks';
 import { scrollPassthrough } from './scroll-passthrough';
 import { sheetPlacement } from './sheet-placement';
@@ -816,6 +857,7 @@ import {
 import type { EditGeometry } from '@/js/geo/track-edit/track-ops';
 import { positionError } from '@/js/geolocation';
 import { formatDistance } from '@/js/length-format';
+import { canHover } from '@/js/link-preview-loader';
 import { opensInNewTab } from '@/js/new-tab';
 import { httpUrl, isOtherSite, sourceColor } from '@/js/partner-sources';
 import { replaceRoute } from '@/js/replace-route';
@@ -861,12 +903,17 @@ export type UserTrack = { id: string; color: string; geometry: Geometry };
 
 // the colour of the BiodivSports areas, by kind (nature reserve, grouse...): those that concern flying are told by
 // their thicker dark outline
-const PROTECTION_FILL_COLOR = [
+// the fill of a large area (biodiv-areas.ts), a part of that of the others
+const LARGE_AREA_FILL = 0.3;
+// the colour of an area, by its status (biodiv-areas.ts): red, a regulation; yellow, a recommendation; as on the Swiss
+// map of the tranquillity zones
+const PROTECTION_FILL_COLOR: ExpressionSpecification = [
   'match',
-  ['get', 'kind'],
-  ...BIODIV_KINDS.flatMap(({ kind, color }) => [kind, color]),
-  OTHER_KIND.color,
-] as unknown as ExpressionSpecification; // the spread of pairs is valid but too loose for the tuple type
+  ['get', 'status'],
+  'regulated',
+  BIODIV_STATUSES.regulated.color,
+  BIODIV_STATUSES.recommended.color,
+];
 
 // a geometry edited on the map (track-editor.ts), in degrees: the point of a document, its lines or the rings of its
 // area; what can be changed. A new `key`: another geometry, its history starts again (else a new geometry given is a
@@ -995,6 +1042,12 @@ const props = defineProps({
   // shows them on its page. Only for the page of a document, whose query is not used for anything else (a listing's query
   // is its search filters)
   rememberSettings: {
+    type: Boolean,
+    default: false,
+  },
+  // with rememberSettings and a settingsKey: the rest of what the map shows is kept too, for a map one comes back to (Yeti):
+  // the base layer itself, the overlays of the tracks, the opacities, and its own grey map (MapDisplay, map-url-state.ts)
+  rememberDisplay: {
     type: Boolean,
     default: false,
   },
@@ -1161,11 +1214,15 @@ const emit = defineEmits<{
 const route = useRoute();
 const router = useRouter();
 // the settings of the document maps on this device, and what the link of the page says (it wins, for this page only)
-const initialSettings = props.rememberSettings
-  ? { ...storedMapSettings(props.settingsKey), ...parseMapUrl(route.query) }
-  : props.syncUrl
-    ? parseMapUrl(route.query)
-    : {};
+const linkSettings = props.rememberSettings || props.syncUrl ? parseMapUrl(route.query) : {};
+const initialDisplay = props.rememberDisplay ? storedMapDisplay(props.settingsKey) : {};
+const initialSettings: ReturnType<typeof parseMapUrl> = {
+  ...(props.rememberSettings && storedMapSettings(props.settingsKey)),
+  ...(initialDisplay.base && { base: initialDisplay.base }),
+  // a link with overlays says them all, the partner tracks included
+  ...(!linkSettings.overlays && { overlays: initialDisplay.overlays, partnerTracks: initialDisplay.partnerTracks }),
+  ...linkSettings,
+};
 const { $documentUtils, $gettext, $language } = useGlobalProperties();
 const trackTooltipEl = useTemplateRef<HTMLElement>('trackTooltip');
 
@@ -1187,14 +1244,15 @@ const base = ref(
 );
 const base3d = ref(worldLayer.title);
 const slopes = ref<string[]>(initialSettings.slopes ?? []);
-const slopesOpacity = ref<Record<string, number>>(
-  Object.fromEntries(mapSlopeLayers.map((layer) => [layer.title, layer.opacity ?? 1]))
-);
+const slopesOpacity = ref<Record<string, number>>({
+  ...Object.fromEntries(mapSlopeLayers.map((layer) => [layer.title, layer.opacity ?? 1])),
+  ...initialDisplay.slopesOpacity,
+});
 const slopesLegend = ref<HTMLElement>();
 // as the user chose (kept on this device for the document maps) or a link says, else the default of the page
 const protectionAreasVisible = ref(initialSettings.protection ?? props.protectionAreasByDefault);
 watch(protectionAreasVisible, (visible) => emit('protection-areas', visible), { immediate: true });
-const protectionAreasOpacity = ref(swissProtectionLayers[0].opacity ?? 1);
+const protectionAreasOpacity = ref(initialDisplay.protectionOpacity ?? swissProtectionLayers[0].opacity ?? 1);
 const shading = ref(false);
 // our shading: its strength (hillshade-exaggeration), set by the slider of its button
 const shadingStrength = ref(0.4);
@@ -1759,7 +1817,9 @@ let userMoved = false;
 // a resize, a pin or a full screen change, the map keeps its view when the user moved it, and when it is the filter of
 // the search (its extent is then the results). Otherwise it fits its documents, the tilt and the bearing kept
 async function fitMapToDocuments(force?: boolean) {
-  if (!force && (userMoved || filterDocumentsWithMap.value)) {
+  // a map without documents whose page keeps the view (syncView, Yeti): the view it was given, nothing to fit
+  const ownView = props.syncView && !props.documents?.length;
+  if (!force && (userMoved || filterDocumentsWithMap.value || ownView)) {
     return rounded(getExtent());
   }
   // a peak of the panorama shown on the map: there, not back on the documents (the full screen left, the window of a
@@ -1995,11 +2055,20 @@ function showLayers() {
     map.setPaintProperty(layer.title, 'raster-layer-blend', is3d.value ? 'multiply' : 'normal');
   }
   set('protection-fill', protection);
-  map.setPaintProperty('protection-fill', 'fill-opacity', is3d.value ? 0.4 : opacity * 0.5);
+  // the large areas (a nature reserve over a whole massif) lighter, as on cartes.gouv.fr: the map and the small areas
+  // over them are read, their outline tells where they are
+  const fillOpacity = is3d.value ? 0.4 : opacity * 0.5;
+  map.setPaintProperty('protection-fill', 'fill-opacity', [
+    'case',
+    ['==', ['get', 'large'], true],
+    fillOpacity * LARGE_AREA_FILL,
+    fillOpacity,
+  ]);
   map.setPaintProperty('protection-fill', 'fill-layer-blend', is3d.value ? 'multiply' : 'normal');
   set('protection-line', protection);
-  map.setPaintProperty('protection-line', 'line-color', is3d.value ? 'rgb(120, 95, 0)' : 'rgb(100, 100, 100)');
-  map.setPaintProperty('protection-line', 'line-opacity', is3d.value ? 0.6 : opacity * 0.5);
+  // a dark outline, as on the Swiss map
+  map.setPaintProperty('protection-line', 'line-color', is3d.value ? 'rgb(120, 95, 0)' : PROTECTION_OUTLINE_COLOR);
+  map.setPaintProperty('protection-line', 'line-opacity', is3d.value ? 0.6 : opacity);
   // the areas that concern flying stand out: a thicker dark outline, as opaque as the setting
   set('protection-line-aerial', protection);
   map.setPaintProperty('protection-line-aerial', 'line-opacity', is3d.value ? 0.9 : opacity);
@@ -2382,10 +2451,55 @@ function onPointerMove(event: MapMouseEvent) {
   // not over the panel of the tracks, which tells it all
   if (track && !trackPanelEntries.value.length) {
     trackTooltip.value = { document: track.document, others: hoveredTracks.length - 1 };
-    trackTooltipMarker?.setLngLat(event.lngLat).addTo(map!);
+    if (trackTooltipMarker) void placeTooltip(trackTooltipMarker.setLngLat(event.lngLat).addTo(map!), event.point);
   } else {
     hideTrackTooltip();
   }
+  // a sensitive area, where there is neither a document nor a track: what it is, its card on a click. Not after a tap
+  // (a phone sends a mousemove with it): the tooltip would stay over the map
+  const area = !track && !key && !userTrack && canHover() ? protectionAreaAt(event.point) : null;
+  if (area) {
+    protectionTooltip.value = area;
+    if (protectionTooltipMarker) {
+      void placeTooltip(protectionTooltipMarker.setLngLat(event.lngLat).addTo(map!), event.point);
+    }
+    pointerCursor.value ??= 'pointer';
+  } else {
+    hideProtectionTooltip();
+  }
+}
+
+// a tooltip over the pointer, kept inside the map (which clips it): moved aside near a side, below the pointer near
+// the top. Measured once its new content is rendered: before, a tooltip just shown has no size
+const TOOLTIP_GAP = 12;
+const TOOLTIP_MARGIN = 4;
+async function placeTooltip(marker: Marker, point: Point2D) {
+  await nextTick();
+  if (!map) return;
+  const { clientWidth: width } = map.getContainer();
+  const { offsetWidth: w, offsetHeight: h } = marker.getElement();
+  const right = Math.max(0, w / 2 + TOOLTIP_MARGIN - point.x);
+  const left = Math.max(0, point.x + w / 2 + TOOLTIP_MARGIN - width);
+  const below = point.y - TOOLTIP_GAP - h < TOOLTIP_MARGIN;
+  marker.setOffset([right - left, below ? h + TOOLTIP_GAP : -TOOLTIP_GAP]);
+}
+
+// the sensitive area under the pointer, told by its tooltip
+const protectionTooltipEl = useTemplateRef<HTMLElement>('protectionTooltip');
+const protectionTooltip = ref<{ title: string; meta: string; color: string } | null>(null);
+let protectionTooltipMarker: Marker | null = null;
+function protectionAreaAt(point: Point2D) {
+  if (!protectionAreasVisible.value) return null;
+  const hit = hitsAt(point, 0, ['protection-fill'])[0];
+  if (!hit) return null;
+  const data = JSON.parse(hit.properties.biodivData as string) as { title?: string; kind?: string };
+  const status = biodivStatusOf(data);
+  const kind = $gettext(biodivKindOf(data.kind).label);
+  return { title: data.title || kind, meta: `${$gettext(status.label)} · ${kind}`, color: status.color };
+}
+function hideProtectionTooltip() {
+  protectionTooltip.value = null;
+  protectionTooltipMarker?.remove();
 }
 
 // the hover of the documents (their highlight, their tooltip), not the cursor: whoever has the pointer sets it
@@ -2401,6 +2515,7 @@ function clearDocumentHover() {
   }
   moveTrackCursor(null);
   hideTrackTooltip();
+  hideProtectionTooltip();
 }
 
 function onPointerOut() {
@@ -2413,6 +2528,7 @@ function onPointerOut() {
   moveTrackCursor(null);
   pointerCursor.value = null;
   hideTrackTooltip();
+  hideProtectionTooltip();
 }
 
 function openTab(location: RouteLocationRaw) {
@@ -2437,6 +2553,8 @@ function openDocument(document: C2cDocument, newTab: boolean) {
 // --- the sheet of a document clicked or tapped ---
 
 const sheetDocument = shallowRef<C2cDocument | null>(null);
+// a sensitive area clicked or tapped, in its place (openProtectionCard)
+const protectionSheet = shallowRef<{ component: Component; props: Record<string, unknown> } | null>(null);
 // a map too low for the sheet (the box of a document page): it hangs below it, over what follows (the elevation
 // profile), and the map stays in sight
 const SHEET_BELOW_MAX_HEIGHT = 450;
@@ -2447,7 +2565,7 @@ const sheetBelow = computed(
 const sheetStyle = shallowRef<Record<string, string> | undefined>();
 function placeSheet() {
   const map = rootElementEl.value;
-  if (!map || !(sheetDocument.value || routeSheetShown.value) || !sheetBelow.value) return;
+  if (!map || !(sheetDocument.value || routeSheetShown.value || protectionSheet.value) || !sheetBelow.value) return;
   // the side menu covers the page at its left: the room it leaves is where the page starts
   const pageLeft = window.document.querySelector('.page-content')?.getBoundingClientRect().left ?? 0;
   const { left, width } = sheetPlacement(
@@ -2464,7 +2582,7 @@ const selectedRoutes = computed(() =>
   props.skiRoutesSelectable && props.snowOverlays && Yetix.showWinterRoute ? Yetix.winterRoutes : []
 );
 const routeSheetShown = computed(() => selectedRoutes.value.length > 0);
-watch([sheetDocument, routeSheetShown, sheetBelow, mapSize], placeSheet, { flush: 'post' });
+watch([sheetDocument, routeSheetShown, protectionSheet, sheetBelow, mapSize], placeSheet, { flush: 'post' });
 // false just after a tap opened the sheet: the click that follows it would land on its links
 const sheetReady = ref(true);
 let sheetTimeout: ReturnType<typeof setTimeout> | undefined;
@@ -2486,6 +2604,7 @@ function openSheet(document: C2cDocument, key: string | null, touch: boolean) {
   // one sheet at a time, and no more answer for the ski routes asked before
   resetCount++;
   clearRoutes();
+  closeProtectionSheet();
   sheetDocument.value = document;
   sheetKey.value = key;
   renderDocuments();
@@ -2513,6 +2632,7 @@ watch(selectedRoutes, (routes) => {
   recentRequest?.abort();
   closeTrackPanel();
   closeSheet();
+  closeProtectionSheet();
 });
 // after the one above, which closes the sheet of a document and stops following it
 watch(
@@ -2530,6 +2650,7 @@ function onSheetOutsideClick(event: MouseEvent) {
   if (!sheetBelow.value || rootElementEl.value?.contains(event.target as Node)) return;
   if (sheetDocument.value) closeSheet();
   if (routeSheetShown.value) closeRouteSheet();
+  closeProtectionSheet();
 }
 
 // the sheet was opened from a row of the "Tracks here" list, which waits behind it
@@ -2650,14 +2771,30 @@ function hasDocumentAt(event: MapMouseEvent) {
   );
 }
 
-// The card of a sensitive area is in the popup of the map (the one of the overlays: one card at a time), closed by a click
-// elsewhere. The clicks are counted: an answer of the Swiss federal map that comes after another click is not wanted
-const PROTECTION_CARD = Symbol('protection-areas');
+// The card of a sensitive area is in the sheet of the documents (one sheet at a time): below a low map, from the bottom
+// of a large one, it hides neither the area nor the map, on a phone either. Closed by a click elsewhere, Escape or its
+// button. The clicks are counted: an answer of the Swiss federal map that comes after another click is not wanted. The
+// airspaces have their card there too (the `sheet` of the overlays)
 let protectionClicks = 0;
-let mapPopup: OverlayPopup | undefined;
-function openProtectionCard(event: MapMouseEvent, component: Component, props: Record<string, unknown>) {
-  mapPopup?.open(event.lngLat, component, props, PROTECTION_CARD);
+function openProtectionCard(component: Component, props: Record<string, unknown>, touch = false) {
+  closeSheet();
+  if (routeSheetShown.value) closeRouteSheet();
+  // after a tap, the click a phone sends must not follow its links
+  sheetReady.value = !touch;
+  if (touch) sheetTimeout = setTimeout(() => (sheetReady.value = true), 500);
+  hideProtectionTooltip();
+  protectionSheet.value = { component: markRaw(component), props };
+  followShownSheet();
 }
+function closeProtectionSheet() {
+  if (!protectionSheet.value) return;
+  stopFollowSheet?.();
+  stopFollowSheet = undefined;
+  clearTimeout(sheetTimeout);
+  sheetReady.value = true;
+  protectionSheet.value = null;
+}
+useEscapeLayer(() => !!protectionSheet.value, closeProtectionSheet);
 
 function onDocumentsClick(event: MapMouseEvent) {
   // in 3D, the documents have their markers (their own clicks) and nothing of the other 2D layers is under the pointer:
@@ -2669,7 +2806,6 @@ function onDocumentsClick(event: MapMouseEvent) {
     if (!tracksIn(hitsAt(event.point, tolerance, trackLayerIds)).length) return;
   }
   const click = ++protectionClicks;
-  mapPopup?.close(PROTECTION_CARD);
   // a lookup of the most recent documents, still running, is for an older click
   recentRequest?.abort();
   closeSheet();
@@ -2710,7 +2846,7 @@ function onDocumentsClick(event: MapMouseEvent) {
       else openSheet(document as C2cDocument, (hit?.properties?.key as string | undefined) ?? null, touch);
     }
   } else if (hit?.layer.id === 'protection-fill') {
-    openProtectionCard(event, BiodivInformation, { data: JSON.parse(hit.properties.biodivData as string) });
+    openProtectionCard(BiodivInformation, { data: JSON.parse(hit.properties.biodivData as string) }, touch);
   } else if (!hit) {
     // a click on the density of an overlay: the most recent documents there
     // (the identification of the protection areas goes on: they may be at the same place)
@@ -2740,11 +2876,16 @@ function identifySwissProtection(event: MapMouseEvent, state: { click: number })
       if (data.results?.length) {
         // if there are several results, then there must be an area and an allowed path. select area
         if (state.click !== protectionClicks) return;
-        openProtectionCard(event, SwissProtectionAreaInformation, {
-          data:
-            data.results.find((result: { geometry: { type: string } }) => result.geometry.type === 'MultiPolygon') ??
-            data.results[0],
-        });
+        openProtectionCard(
+          SwissProtectionAreaInformation,
+          {
+            data:
+              data.results.find((result: { geometry: { type: string } }) => result.geometry.type === 'MultiPolygon') ??
+              data.results[0],
+          },
+          // after a tap, the click a phone sends must not follow its links either
+          isTouch(event)
+        );
       }
     });
 }
@@ -2763,8 +2904,7 @@ function onProtectionClick(event: MapMouseEvent) {
   if (document || clickedTracks.length) return false;
   const click = ++protectionClicks;
   if (hit?.layer.id === 'protection-fill') {
-    closeSheet();
-    openProtectionCard(event, BiodivInformation, { data: JSON.parse(hit.properties.biodivData as string) });
+    openProtectionCard(BiodivInformation, { data: JSON.parse(hit.properties.biodivData as string) }, touch);
     return true;
   }
   if (hit) return false;
@@ -2855,12 +2995,17 @@ watch(
 
 function notifyLoaded(created: MapLibreMap) {
   const popup = createPopup(created, appContext);
-  mapPopup = popup;
   const loaded: MapLoaded = { map: created, anchors: anchors(), popup, context: mapContext };
   const host: OverlayHost = {
     ...mapContext,
     addPointerHandler,
     popup,
+    sheet: {
+      open: (component, cardProps, event) => openProtectionCard(component, cardProps, isTouch(event)),
+      close: (component) => {
+        if (protectionSheet.value?.component === component) closeProtectionSheet();
+      },
+    },
     setAttributions,
     openBulletin: (bulletin) => (openedBulletin.value = bulletin),
   };
@@ -2890,6 +3035,9 @@ function hitsFor(handler: MapPointerHandler, event: MapMouseEvent) {
 function dispatchClick(event: MapMouseEvent) {
   clickCount++;
   if (!(event.originalEvent as MouseEvent | undefined)?.shiftKey) resetCount++;
+  // the card of a sensitive area goes with any click in the map, even one a handler before the documents takes (a
+  // station, a blank click in 3D); the click on another area opens its own after
+  closeProtectionSheet();
   for (const handler of handlers.list()) {
     if (handler.onClick && handler.onClick(event, hitsFor(handler, event)) === true) return;
   }
@@ -2989,11 +3137,14 @@ const mapZoom = ref<number | null>(null);
 // The base map in grey, which the slopes read better on. The setting of the account, "grey whenever slopes are shown"
 // (on unless turned off), applies while slopes are visible: the expert ones only from their minimum zoom, where their
 // tiles start. Ticking the box when none are visible greys this page only (greyOverride, not kept), until the box is
-// touched again with slopes shown
+// touched again with slopes shown. A map with rememberDisplay has both of its own, kept on this device
 const syncedPreferences = useSyncedPreferencesStore();
 const FORCE_GREY_KEY = 'map.force_grey_with_slopes';
-const forceGrey = computed(() => syncedPreferences.get<boolean>(FORCE_GREY_KEY) ?? true);
-const greyOverride = ref<boolean | null>(null);
+const ownForceGrey = ref(initialDisplay.greyWithSlopes ?? true);
+const forceGrey = computed(() =>
+  props.rememberDisplay ? ownForceGrey.value : (syncedPreferences.get<boolean>(FORCE_GREY_KEY) ?? true)
+);
+const greyOverride = ref<boolean | null>(initialDisplay.grey || null);
 const slopesVisible = computed(() =>
   shownSlopes.value.some(
     (title) =>
@@ -3005,11 +3156,14 @@ function setGreyMap(grey: boolean) {
   // the live zoom, not that of the last move: a zoom animation may be crossing the minimum zoom of the expert slopes
   if (map) mapZoom.value = map.getZoom();
   if (slopesVisible.value) {
-    syncedPreferences.set(FORCE_GREY_KEY, grey);
+    if (props.rememberDisplay) ownForceGrey.value = grey;
+    else syncedPreferences.set(FORCE_GREY_KEY, grey);
     greyOverride.value = null;
   } else {
     greyOverride.value = grey;
   }
+  // unticked without slopes, it is back to the default: not kept, or the next slopes would never be greyed
+  storeDisplay({ grey: greyOverride.value === true, greyWithSlopes: forceGrey.value });
 }
 // the box of the waypoints shown, and the request that runs and its box: only the answer to the latest one is displayed
 let shownWaypoints: string | null = null;
@@ -3368,6 +3522,9 @@ function setDensityOverlay(type: DensityType, enabled: boolean) {
 
 function toggleDensityOverlay(type: DensityType) {
   setDensityOverlay(type, !densityEnabled[type]);
+  // this one only: the other may be shown by the link of the page
+  const kept = props.rememberDisplay ? (storedMapDisplay(props.settingsKey).overlays ?? []) : [];
+  storeDisplay({ overlays: DENSITY_TYPES.filter((t) => (t === type ? densityEnabled[t] : kept.includes(t))) });
   writeSettingsToUrl();
 }
 
@@ -3881,18 +4038,22 @@ function loadProtectionAreas() {
       const results = (response as { data?: { results?: BiodivResult[] } } | undefined)?.data?.results ?? [];
       for (const result of results) {
         const kind = biodivKind(result.name);
+        const status = biodivStatus(kind, result.rules);
         biodivAreas.set(result.id, {
           type: 'Feature',
           geometry: result.geometry,
           properties: {
             // drawn with a thicker dark outline
             aerial: isAerialArea(result.practices),
-            // its colour
-            kind,
+            // a lighter fill: it would cover the whole massif
+            large: isLargeArea(result.geometry),
+            // its colour: regulated or recommended
+            status,
             biodivData: JSON.stringify({
               source: 'biodivsports',
               title: result.name,
               kind,
+              status,
               description: result.description,
               infoUrl: result.info_url,
               kmlUrl: result.kml_url,
@@ -4889,6 +5050,18 @@ function storeSetting(change: Parameters<typeof storeMapSettings>[0]) {
   if (props.rememberSettings) storeMapSettings(change, baseLayers[0].title, props.settingsKey);
 }
 
+// the same for the rest of what the map shows, on the maps that keep it (rememberDisplay)
+function storeDisplay(change: Parameters<typeof storeMapDisplay>[0]) {
+  if (props.rememberDisplay) storeMapDisplay(change, props.settingsKey);
+}
+// the layer whose slider moved only: another tab may have changed the others
+watch(slopesOpacity, (value, previous) =>
+  storeDisplay({
+    slopesOpacity: Object.fromEntries(Object.entries(value).filter(([title, opacity]) => opacity !== previous[title])),
+  })
+);
+watch(protectionAreasOpacity, (value) => storeDisplay({ protectionOpacity: value }));
+
 // a click on a base layer, in 2D or in 3D: its category is kept. A layer chosen in 3D that 2D has not (Sentinel-2) gives
 // 2D the layer of its category
 function chooseBase(title: string) {
@@ -4902,10 +5075,11 @@ function chooseBase(title: string) {
   if (baseLayers.some((layer) => layer.title === title)) base.value = title;
   else if (category) base.value = baseLayerOf(category, documentsCountry());
   storeSetting({ category });
+  storeDisplay({ base: base.value });
 }
 
 // the document whose link asked for a base layer (?layer=ign): the layer stays on its page, even in the URL the map writes
-const linkedDocument = initialSettings.base ? route.params.id : undefined;
+const linkedDocument = linkSettings.base ? route.params.id : undefined;
 // another document in the same map (the page of a document followed by another one): the layer of its country
 watch(documentsCountry, (country) => {
   if (props.rememberSettings && (linkedDocument === undefined || route.params.id !== linkedDocument))
@@ -4958,7 +5132,10 @@ watch(
   ],
   writeSettingsToUrl
 );
-watch(partnerTracksEnabled, () => updateDensityOverlay('outing'));
+watch(partnerTracksEnabled, (partnerTracks) => {
+  updateDensityOverlay('outing');
+  storeDisplay({ partnerTracks });
+});
 // a document page shows the settings kept on this device: they are written at once, and again on the page of the next
 // document (a link to it has none)
 if (props.rememberSettings) {
@@ -5077,6 +5254,8 @@ onMounted(() => {
   });
   created.on('mousemove', dispatchHover);
   created.on('mouseout', onPointerOut);
+  // it must not catch the pointer either
+  protectionTooltipMarker = new Marker({ element: protectionTooltipEl.value!, anchor: 'bottom', offset: [0, -12] });
   if (showDensityOverlays.value) {
     // it must not catch the pointer, or hovering the track would hide it
     trackTooltipMarker = new Marker({ element: trackTooltipEl.value!, anchor: 'bottom', offset: [0, -12] });
@@ -5507,9 +5686,9 @@ defineExpose({
   --layer-button-selected-color: var(--c2c-primary);
   /* darkened as over the map, a tile would stand out on the page instead of receding */
   --layer-button-outside-filter: grayscale(100%) contrast(45%) brightness(115%);
-  --overlay-chip-background: #f3f5f8;
-  --overlay-chip-background-hover: #e6eaf0;
-  --overlay-chip-background-selected: #e7f0fc;
+  --overlay-chip-background: var(--c2c-hover-background);
+  --overlay-chip-background-hover: var(--c2c-grey-lighter);
+  --overlay-chip-background-selected: var(--c2c-primary-light);
 
   position: static;
   max-height: none;
@@ -5966,6 +6145,8 @@ html[data-theme='dark'] .ol-control-use-map-as-filter.ol-control-use-map-as-filt
 }
 
 .ol-track-tooltip {
+  /* over the controls of the map */
+  z-index: 3;
   display: flex;
   flex-direction: column;
   background: var(--app-surface);
@@ -5981,6 +6162,16 @@ html[data-theme='dark'] .ol-control-use-map-as-filter.ol-control-use-map-as-filt
     color: var(--app-text-muted);
     font-size: 0.85em;
   }
+}
+
+.protection-tooltip-color {
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-right: 0.25em;
+  border: 1px solid rgb(128, 42, 66);
+  border-radius: 2px;
+  opacity: 0.8;
 }
 
 .ol-track-panel {

@@ -135,8 +135,8 @@ beforeEach(() => {
       },
     },
   ] as never);
-  vi.spyOn(avalancheBulletins, 'getLatestRatings').mockResolvedValue([]);
-  vi.spyOn(avalancheBulletins, 'getServices').mockResolvedValue([]);
+  vi.spyOn(avalancheBulletins, 'getLatestDays').mockResolvedValue([]);
+  vi.spyOn(avalancheBulletins, 'getRegions').mockResolvedValue([]);
   const yetix = useYetixStoreOfTheMap();
   yetix?.setWinterRoutes([]);
 });
@@ -420,6 +420,8 @@ describe('C2cMap, the layers of winter', () => {
     const openBulletin = async (map: FakeMap) => {
       useYetixStore().setShowAvalancheBulletins(true, false);
       await flushPromises();
+      // the regions have their colour: a click anywhere in them
+      map.zoom = 8;
       map.rendered = [
         { layer: { id: 'yeti-bulletins-neutral' }, properties: { id: 'FR-03', name: 'Mont Blanc' }, geometry: {} },
       ];

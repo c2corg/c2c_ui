@@ -429,6 +429,23 @@ export type Xreport = z.input<typeof xreport>;
 // GET /<type>s/:id of a merged document: only the document it was merged into (v6_api views/document.py)
 export const redirection = z.object({ redirects_to: z.number(), available_langs: z.nullish(z.array(z.string())) });
 
+// GET /<type>s/:id/:lang/preview, for the popup of the links (link-preview.ts): a document as in the listings, with one
+// locale, whose summary is short, and one image; or the document it was merged into
+export const documentPreview = z.union([
+  z.extend(document, {
+    locales: z.array(z.extend(locale, { summary: z.nullish(z.string()) })),
+    image: z.nullish(
+      z.object({
+        document_id: z.number(),
+        filename: z.string(),
+        width: z.nullish(z.number()),
+        height: z.nullish(z.number()),
+      })
+    ),
+  }),
+  redirection,
+]);
+
 // the full schema of each document type, by its name in the API urls
 export const fullDocuments: Record<string, z.ZodMiniType> = {
   area,
@@ -792,6 +809,217 @@ export const brokenLinksPage = z.object({
   links: z.array(brokenLink),
 });
 
+// GET /documents/link-suggestions: the names of waypoints and routes written in texts without a link, the documents
+// linked twice and the links whose words name another document, suggested to the moderators
+export const LINK_SUGGESTION_LEVELS = ['high', 'check'] as const;
+export const LINK_SUGGESTION_ACTIONS = ['add', 'remove', 'retarget'] as const;
+export const LINK_SUGGESTION_DISMISS_REASONS = ['wrong_target', 'not_a_name', 'not_useful'] as const;
+
+export type LinkSuggestionLevel = (typeof LINK_SUGGESTION_LEVELS)[number];
+export type LinkSuggestionAction = (typeof LINK_SUGGESTION_ACTIONS)[number];
+export type LinkSuggestionDismissReason = (typeof LINK_SUGGESTION_DISMISS_REASONS)[number];
+
+const suggestedArea = z.object({
+  document_id: z.number(),
+  // range, admin_limits or country
+  area_type: z.nullable(z.string()),
+  title: z.nullable(z.string()),
+});
+
+const suggestedDocument = z.object({
+  document_id: z.number(),
+  document_type: z.nullable(z.string()),
+  title: z.nullable(z.string()),
+  title_prefix: z.nullable(z.string()),
+  // a waypoint: hut, summit, access... (missing from an older API)
+  waypoint_type: z.nullish(z.string()),
+  // ranges first, then administrative limits and countries
+  areas: z.optional(z.array(suggestedArea)),
+});
+
+export type SuggestedDocument = z.input<typeof suggestedDocument>;
+
+const linkSuggestion = z.object({
+  id: z.number(),
+  // add: a name without a link; remove: a document linked again; retarget: a link whose words name another document
+  action: z.enum(LINK_SUGGESTION_ACTIONS),
+  field: z.string(),
+  // the offsets of the name, or of the link ([[...]])
+  start: z.number(),
+  end: z.number(),
+  // the words, as written
+  matched: z.string(),
+  // the name, folded
+  key: z.string(),
+  rule: z.string(),
+  level: z.enum(LINK_SUGGESTION_LEVELS),
+  associated: z.boolean(),
+  distance_km: z.nullish(z.number()),
+  capitalized: z.boolean(),
+  // add: the other mentions of the name; remove: all the links to remove. [field, start, end]
+  mentions: z.array(z.tuple([z.string(), z.number(), z.number()])),
+  target: suggestedDocument,
+  // retarget: the document linked now
+  current_target: z.nullable(suggestedDocument),
+  // the text changed since the analysis: the positions may be wrong until the next run
+  stale: z.boolean(),
+  // the text around, the words cut at the ends marked with "…" (the list only)
+  excerpt: z.nullish(z.string()),
+});
+
+export type LinkSuggestion = z.input<typeof linkSuggestion>;
+
+const suggestedLocale = z.object({
+  document: suggestedDocument,
+  lang: z.string(),
+  // the version of the locale now
+  version: z.nullable(z.number()),
+  suggestions: z.array(linkSuggestion),
+});
+
+export type SuggestedLocale = z.input<typeof suggestedLocale>;
+
+const rangeCount = z.object({
+  document_id: z.number(),
+  title: z.nullable(z.string()),
+  texts: z.number(),
+});
+
+export type RangeCount = z.input<typeof rangeCount>;
+
+export const linkSuggestionsPage = z.object({
+  // the texts with suggestions
+  total: z.number(),
+  // on the first page: the ranges of these texts (the filters but the area), the most first
+  ranges: z.nullish(z.array(rangeCount)),
+  counts: z.record(z.string(), z.number()),
+  locales: z.array(suggestedLocale),
+});
+
+// GET /documents/link-suggestions/{id}: the texts of a document and their suggestions
+export const documentLinkSuggestions = z.object({
+  document: suggestedDocument,
+  locales: z.array(
+    z.object({
+      lang: z.string(),
+      version: z.nullable(z.number()),
+      // {field: text}, in the page order
+      fields: z.record(z.string(), z.nullable(z.string())),
+      suggestions: z.array(linkSuggestion),
+    })
+  ),
+});
+
+export type DocumentLinkSuggestions = z.input<typeof documentLinkSuggestions>;
+
+// POST /documents/link-suggestions/apply: a new version of the locale with the links
+export type LinkSuggestionApplyItem = {
+  id: number;
+  // corrected: another document to link (add, retarget)
+  target_id?: number;
+  // corrected: other words, or another mention of the name (add)
+  field?: string;
+  start?: number;
+  end?: number;
+};
+
+export const linkSuggestionsApplied = z.object({
+  document_id: z.number(),
+  lang: z.string(),
+  version: z.number(),
+  // the versions to compare
+  versions: z.object({ from: z.nullable(z.number()), to: z.nullable(z.number()) }),
+  comment: z.string(),
+  applied: z.number(),
+  corrected: z.number(),
+  // the decision of each suggestion applied, to undo it
+  decisions: z.array(z.object({ suggestion: z.number(), decision: z.number() })),
+  // the suggestions left in this text, at their new positions
+  suggestions: z.array(linkSuggestion),
+});
+
+export type LinkSuggestionsApplied = z.input<typeof linkSuggestionsApplied>;
+
+// POST /documents/link-suggestions/undo: a decision of the moderator undone (a dismissal, or a link applied: a new
+// version of the text), the suggestion back
+export const linkSuggestionUndone = z.object({
+  document_id: z.number(),
+  lang: z.string(),
+  version: z.number(),
+  // a link undone: the version written (null: a dismissal, the text unchanged)
+  versions: z.nullable(z.object({ from: z.nullable(z.number()), to: z.nullable(z.number()) })),
+  comment: z.nullable(z.string()),
+  // the suggestion back (null: not in the text any more, the next run decides)
+  restored: z.nullable(z.number()),
+  // the suggestions of the text, at their new positions
+  suggestions: z.array(linkSuggestion),
+});
+
+// GET /documents/link-suggestions/stats: the rules, with their open suggestions (the filter of the list)
+export const linkSuggestionRules = z.object({
+  rules: z.array(z.object({ rule: z.string(), open: z.record(z.string(), z.number()) })),
+});
+
+// how a name is suggested, as a moderator chose: set aside, to check, allowed (null: as the decisions say)
+export const LINK_SUGGESTION_NAME_ACTIONS = ['allow', 'check', 'block'] as const;
+export type LinkSuggestionNameAction = (typeof LINK_SUGGESTION_NAME_ACTIONS)[number];
+
+// GET /documents/link-suggestions/stats: the measures of the rules, the names most dismissed, the last runs
+export const linkSuggestionStats = z.object({
+  // the period of the decisions measured
+  days: z.number(),
+  rules: z.array(
+    z.object({
+      rule: z.string(),
+      open: z.record(z.string(), z.number()),
+      // by outcome: applied, corrected, dismissed, linked_by_contributor, automatic
+      decisions: z.record(z.string(), z.number()),
+      // applied, then the link removed
+      reverted: z.number(),
+      moderators: z.number(),
+      automatic_ready: z.boolean(),
+    })
+  ),
+  // the most dismissed first
+  names: z.array(
+    z.object({
+      key: z.string(),
+      decisions: z.number(),
+      dismissed: z.number(),
+      // as the decisions say
+      level: z.nullable(z.enum(['block', 'check'])),
+      override: z.nullable(z.enum(LINK_SUGGESTION_NAME_ACTIONS)),
+    })
+  ),
+  // the last ones first
+  runs: z.array(
+    z.object({
+      kind: z.string(),
+      started_at: z.string(),
+      // seconds
+      duration: z.nullable(z.number()),
+      locales: z.nullable(z.number()),
+      added: z.nullable(z.number()),
+      removed: z.nullable(z.number()),
+      error: z.nullable(z.string()),
+    })
+  ),
+});
+
+export type LinkSuggestionStats = z.input<typeof linkSuggestionStats>;
+
+export const linkSuggestionName = z.object({
+  key: z.string(),
+  action: z.nullable(z.enum(LINK_SUGGESTION_NAME_ACTIONS)),
+});
+
+// decision: to undo it (null: the pair was dismissed before)
+export const linkSuggestionDismissed = z.object({
+  id: z.number(),
+  outcome: z.literal('dismissed'),
+  decision: z.nullable(z.number()),
+});
+
 // GET /documents/site-addresses: the collaborative documents writing links to documents of the site as full
 // addresses, with the [[type/id|label]] each one would become (moderators)
 const siteAddressRewrite = z.object({
@@ -834,6 +1062,42 @@ export const siteAddressesPage = z.object({
 });
 
 // GET /documents/link/{id}: a document as a [[type/id|label]] links it
+// POST /documents/link-suggestions/match: the names to link in a text being edited (the editor, for every
+// contributor). The positions are in characters (code points), as Python counts them
+const matchedDocument = z.object({
+  document_id: z.number(),
+  document_type: z.nullable(z.string()),
+  waypoint_type: z.nullable(z.string()),
+  // in the language of the text, else in the first of the default ones
+  title: z.nullable(z.string()),
+  title_prefix: z.nullable(z.string()),
+  elevation: z.nullable(z.number()),
+  // ranges first, then administrative limits and countries
+  areas: z.array(
+    z.object({ document_id: z.number(), area_type: z.nullable(z.string()), title: z.nullable(z.string()) })
+  ),
+});
+
+export const linkSuggestionsMatched = z.object({
+  // false: a document the suggestions skip (an outing, a personal article...)
+  analysed: z.boolean(),
+  suggestions: z.array(
+    z.object({
+      field: z.string(),
+      start: z.number(),
+      end: z.number(),
+      matched: z.string(),
+      // the other places of the name: [field, start, end]
+      mentions: z.array(z.tuple([z.string(), z.number(), z.number()])),
+      target: matchedDocument,
+    })
+  ),
+});
+
+export type LinkSuggestionsMatched = z.input<typeof linkSuggestionsMatched>;
+export type MatchedSuggestion = LinkSuggestionsMatched['suggestions'][number];
+export type MatchedDocument = MatchedSuggestion['target'];
+
 export const documentLink = z.object({
   document_id: z.number(),
   // routes/123: its real type, the target of a merge

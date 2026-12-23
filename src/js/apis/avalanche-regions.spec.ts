@@ -23,7 +23,7 @@ describe('findAvalancheRegions', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it('skips a region Turf cannot test, without hiding the others', async () => {
-    vi.spyOn(avalancheBulletins, 'getRegions').mockResolvedValue({
+    vi.spyOn(avalancheBulletins, 'getRegionPolygons').mockResolvedValue({
       type: 'FeatureCollection',
       features: [
         feature('NULL', null),
