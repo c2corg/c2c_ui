@@ -2006,11 +2006,7 @@ function showLayers() {
       !AUTOMATED && (layer.title === visibleBase || layer.title === underBase.value) && (!is3d.value || !!layer.in3d);
     set(layer.title, shown && !(is3d.value && layer.tiles3d));
     if (!layer.tiles3d) continue;
-    // in 2D, from a zoom on only, where the other tiles stop. Not without the network: those in memory are enlarged under
-    // the ones of tiles3d, which may never have been loaded
-    if (layer.tiles3dFrom !== undefined) {
-      map.setLayerZoomRange(layer.title, 0, online.value ? layer.tiles3dFrom + TILES_3D_OVERLAP : LAST_LAYER_ZOOM);
-    }
+    // in 2D, from a zoom on only, over the other tiles
     set(layer3dId(layer), shown && (is3d.value || layer.tiles3dFrom !== undefined));
     map.setLayerZoomRange(layer3dId(layer), is3d.value ? 0 : (layer.tiles3dFrom ?? 0), LAST_LAYER_ZOOM);
   }
@@ -2151,8 +2147,10 @@ const baseLayers3dTiles = baseLayers.filter((layer) => layer.tiles3d);
 const layer3dId = (layer: MapLayer) => `${layer.title} 3D`;
 // the last zoom of the style layers of MapLibre
 const LAST_LAYER_ZOOM = 24;
-// both tiles are drawn on these zooms: no gap while the next ones load
-const TILES_3D_OVERLAP = 0.1;
+// the source of a base layer in 2D: under the tiles of tiles3d, it stops at its last tiles before them, already in memory
+// when zooming in. They are seen enlarged while the others load, or without a network
+const baseSource = (layer: MapLayer) =>
+  rasterSource(layer.tiles3dFrom === undefined ? layer : { ...layer, maxzoom: Math.ceil(layer.tiles3dFrom) });
 
 const raster = (layer: MapLayer, id = layer.title): LayerSpecification => ({
   id,
@@ -2222,7 +2220,7 @@ function style() {
     shading: terrainSource,
     world: rasterSource(worldLayer),
     ...Object.fromEntries(
-      [...baseLayers, ...mapSlopeLayers, ...swissProtectionLayers].map((layer) => [layer.title, rasterSource(layer)])
+      [...baseLayers, ...mapSlopeLayers, ...swissProtectionLayers].map((layer) => [layer.title, baseSource(layer)])
     ),
     ...Object.fromEntries(
       baseLayers3dTiles.map((layer) => [layer3dId(layer), rasterSource({ ...layer, ...layer.tiles3d! })])

@@ -4034,22 +4034,12 @@ describe('C2cMap', () => {
 
       expect(map.layout['IGN maps'].visibility).toBe('visible');
       expect(map.layout['IGN maps 3D'].visibility).toBe('visible');
-      // the SCAN 100 under it stops where it starts, just after: no gap
       expect(map.zoomRanges['IGN maps 3D']).toEqual([12.5, 24]);
-      expect(map.zoomRanges['IGN maps']).toEqual([0, 12.6]);
-      // the Plan IGN starts at z17
-      expect(map.style.sources['IGN maps']).toMatchObject({ maxzoom: 16 });
       expect(map.style.sources['IGN maps 3D']).toMatchObject({ maxzoom: 16 });
-
-      // without the network, the SCAN 100 in memory stays under it, enlarged: the TOP 25 may never have been loaded
-      const offline = useOfflineStore();
-      offline.online = false;
-      await flushPromises();
-      expect(map.zoomRanges['IGN maps']).toEqual([0, 24]);
-      expect(map.zoomRanges['IGN maps 3D']).toEqual([12.5, 24]);
-      offline.online = true;
-      await flushPromises();
-      expect(map.zoomRanges['IGN maps']).toEqual([0, 12.6]);
+      // the SCAN 100 stays under it, enlarged from its tiles of z13: no blank while the TOP 25 loads, or offline
+      expect(map.zoomRanges['IGN maps']).toBeUndefined();
+      expect(map.style.layers.find((layer) => layer.id === 'IGN maps')).not.toHaveProperty('maxzoom');
+      expect(map.style.sources['IGN maps']).toMatchObject({ maxzoom: 13 });
 
       // another base layer: neither is left
       await wrapper
