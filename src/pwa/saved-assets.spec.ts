@@ -1,3 +1,4 @@
+// @vitest-environment node
 // The images and tiles of the documents saved offline, in a cache that never expires
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
 import { apparentAltitude, dayPath, moonPhase, moonPosition, startOfDay, sunPosition } from './sun-position';

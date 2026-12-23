@@ -26,7 +26,7 @@ permissions:
 
 jobs:
   build:
-    # not on a draft pull request; every other job needs this one, so they are skipped too
+    # not on a draft pull request; every other job needs this one or the test job, so they are skipped too
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -55,41 +55,34 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
           cache: 'npm'
-      - name: npm install, lint, test and build
+      - name: npm install, lint and build
+        # the unit tests run in the test job, at the same time
         run: |
           npm ci
           npm run lint:no-fix
-          npm test
           npm run build
         env:
           CI: ${{ true }}
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # The layers come from the GitHub Actions cache (the nginx Brotli module above all, compiled from source). No
+      # manual reset is needed: a changed Dockerfile, package-lock.json or base image builds new layers, and GitHub
+      # drops the entries unused for 7 days. The image pushed by the docker job always rebuilds its last stage, so its
+      # system packages are never older than the build. To empty it anyway: delete the `buildkit-*` and
+      # `index-buildkit-*` caches (Actions > Caches, or `gh cache delete`), or rename the scope
+      - name: Build the image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          tags: c2c_ui:test
+          load: true
+          cache-from: type=gha,scope=c2c_ui
+          cache-to: type=gha,scope=c2c_ui,mode=max
       - name: Test the image
         # the Lua tests of the head tags of the document pages, and a smoke test of the image serving them
         run: |
-          docker build -t c2c_ui:test .
           docker run --rm -v "$PWD:/src" -w /src -e 'LUA_CPATH=/usr/local/openresty/lualib/?.so;;' c2c_ui:test \
             /usr/local/openresty/luajit/bin/luajit docker/lua/c2c_head_spec.lua
           docker/test-head.sh c2c_ui:test
-      - name: Docker meta
-        id: docker_meta
-        if: "contains(github.ref, 'refs/tags/') || github.ref == 'refs/heads/master'"
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
-        with:
-          # list of Docker images to use as base name for tags
-          images: c2corg/c2c_ui
-      - name: Login to DockerHub
-        if: "contains(github.ref, 'refs/tags/') || github.ref == 'refs/heads/master'"
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_PASSWORD }}
-      - name: Build and push Docker images
-        if: "contains(github.ref, 'refs/tags/') || github.ref == 'refs/heads/master'"
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          push: true
-          tags: ${{ steps.docker_meta.outputs.tags }}
-          labels: ${{ steps.docker_meta.outputs.labels }}
       # Releases are not previewed (see the github-pages job): no GitHub Pages build for tags
       - name: Get branch name
         if: "!startsWith(github.ref, 'refs/tags/')"
@@ -122,8 +115,65 @@ jobs:
           name: github-pages
           path: dist/*
 
+  test:
+    # not on a draft pull request, as the build job
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Use Node.js lts/*
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+          cache: 'npm'
+      - name: npm install and test
+        run: |
+          npm ci
+          npm test
+        env:
+          CI: ${{ true }}
+
+  docker:
+    # once the build (lint, image tests) and the unit tests passed
+    needs: [build, test]
+    if: "contains(github.ref, 'refs/tags/') || github.ref == 'refs/heads/master'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Docker meta
+        id: docker_meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          # list of Docker images to use as base name for tags
+          images: c2corg/c2c_ui
+      - name: Login to DockerHub
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build and push Docker images
+        # the layers of the build job (see its cache), but for the last stage: built again, with the current system
+        # packages
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.docker_meta.outputs.tags }}
+          labels: ${{ steps.docker_meta.outputs.labels }}
+          cache-from: type=gha,scope=c2c_ui
+          no-cache-filters: production-stage
+
   github-pages:
-    needs: build
+    needs: [build, test]
     # Forks get a read-only token here: gh-pages-fork-preview.yml publishes their build.
     # Dependabot PRs are never previewed: checking the branch name too, since
     # github.actor is whoever triggered the run (e.g. a maintainer re-running it).
@@ -213,7 +263,7 @@ jobs:
           REPO: ${{ github.repository }}
 
   create-release:
-    needs: build
+    needs: docker
     if: "startsWith(github.ref, 'refs/tags/v')"
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -231,7 +281,7 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
 
   push-i18n:
-    needs: build
+    needs: [build, test]
     if: "github.ref == 'refs/heads/master' && github.repository == 'c2corg/c2c_ui'"
     runs-on: ubuntu-latest
     timeout-minutes: 10

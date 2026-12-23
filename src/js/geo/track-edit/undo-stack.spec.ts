@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
 import { createUndoStack, MAX_UNDO } from './undo-stack';
