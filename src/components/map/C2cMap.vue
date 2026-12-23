@@ -1809,7 +1809,9 @@ let userMoved = false;
 // a resize, a pin or a full screen change, the map keeps its view when the user moved it, and when it is the filter of
 // the search (its extent is then the results). Otherwise it fits its documents, the tilt and the bearing kept
 async function fitMapToDocuments(force?: boolean) {
-  if (!force && (userMoved || filterDocumentsWithMap.value)) {
+  // a map without documents whose page keeps the view (syncView, Yeti): the view it was given, nothing to fit
+  const ownView = props.syncView && !props.documents?.length;
+  if (!force && (userMoved || filterDocumentsWithMap.value || ownView)) {
     return rounded(getExtent());
   }
   // a peak of the panorama shown on the map: there, not back on the documents (the full screen left, the window of a
@@ -5035,7 +5037,12 @@ function storeSetting(change: Parameters<typeof storeMapSettings>[0]) {
 function storeDisplay(change: Parameters<typeof storeMapDisplay>[0]) {
   if (props.rememberDisplay) storeMapDisplay(change, props.settingsKey);
 }
-watch(slopesOpacity, (value) => storeDisplay({ slopesOpacity: value }));
+// the layer whose slider moved only: another tab may have changed the others
+watch(slopesOpacity, (value, previous) =>
+  storeDisplay({
+    slopesOpacity: Object.fromEntries(Object.entries(value).filter(([title, opacity]) => opacity !== previous[title])),
+  })
+);
 watch(protectionAreasOpacity, (value) => storeDisplay({ protectionOpacity: value }));
 
 // a click on a base layer, in 2D or in 3D: its category is kept. A layer chosen in 3D that 2D has not (Sentinel-2) gives

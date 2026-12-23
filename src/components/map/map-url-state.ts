@@ -266,8 +266,9 @@ export function storeMapDisplay(change: Partial<MapDisplay>, key: string) {
     stored.overlays = [...(overlays ?? kept.overlays ?? []), ...(partners ? [PARTNER_TRACKS_TOKEN] : [])].join(',');
   }
   if (slopesOpacity) {
+    // the layers changed, with those already kept
     stored.slopesOpacity = Object.fromEntries(
-      Object.entries(slopesOpacity).map(([title, opacity]) => [SLOPE_IDS[title], opacity])
+      Object.entries({ ...kept.slopesOpacity, ...slopesOpacity }).map(([title, opacity]) => [SLOPE_IDS[title], opacity])
     );
   }
   try {

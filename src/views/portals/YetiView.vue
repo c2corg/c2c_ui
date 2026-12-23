@@ -335,10 +335,10 @@ function closeBulletin() {
   Yetix.setSelectedBulletin(null);
 }
 
-// tmp: set default values for persistent state
-Yetix.setDefault();
 // before the next page is set up: its maps show their own overlays, not those of Yeti
 onBeforeUnmount(() => Yetix.leave());
+// tmp: set default values for persistent state
+Yetix.setDefault();
 // remove all previous events (navigating from other c2c pages)
 yetixEvents.all.clear();
 

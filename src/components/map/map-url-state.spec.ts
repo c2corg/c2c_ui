@@ -267,6 +267,9 @@ describe('the rest of what a map shows, kept on this device', () => {
       greyWithSlopes: false,
     });
     expect(storedMapDisplay('')).toEqual({});
+    // one slider: the others stay
+    storeMapDisplay({ slopesOpacity: { 'Expert slopes': 0.2 } }, 'own-');
+    expect(storedMapDisplay('own-').slopesOpacity).toEqual({ 'IGN Slopes': 0.4, 'Expert slopes': 0.2 });
     storeMapDisplay({ overlays: [] }, 'own-');
     expect(storedMapDisplay('own-').overlays).toEqual([]);
   });

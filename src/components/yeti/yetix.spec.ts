@@ -93,6 +93,14 @@ describe('Yetix store', () => {
     ]);
   });
 
+  it('keeps the overlays another tab stored meanwhile', async () => {
+    const { Yetix } = await loadYetix();
+    Yetix.setDefault();
+    window.localStorage.setItem('Yeti.preferences', JSON.stringify({ 'yeti-map-layers-overlays': { nivoses: true } }));
+    Yetix.setShowAreas(true);
+    expect(stored()['yeti-map-layers-overlays']).toEqual({ nivoses: true, areas: true });
+  });
+
   it('keeps the overlays of Yeti and those of the other maps apart', async () => {
     const { Yetix } = await loadYetix();
     // on another map

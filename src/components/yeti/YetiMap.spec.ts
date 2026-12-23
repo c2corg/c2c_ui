@@ -148,6 +148,16 @@ describe('YetiMap', () => {
     expect(storedMapDisplay('')).toEqual({});
     wrapper.unmount();
   });
+  it('keeps the view it reopened on when the map goes full screen before any move', async () => {
+    getPreferences('Yeti').set('yeti-map-position', { center: fromLonLat([7, 46]), zoom: 12.5 });
+    const { wrapper, map } = await mountYeti();
+    const cameras = map.cameras.length;
+    const shared = wrapper.findComponent(C2cMap).vm as unknown as { fitMapToDocuments(): Promise<unknown> };
+    // the rule of a resize and of a full screen change
+    await shared.fitMapToDocuments();
+    expect(map.cameras).toHaveLength(cameras);
+    wrapper.unmount();
+  });
   it('leaves the view to the link when it has a bbox', async () => {
     getPreferences('Yeti').set('yeti-map-position', { center: fromLonLat([7, 46]), zoom: 12.5 });
     const { wrapper, map } = await mountYeti('/yeti?bbox=700000,5700000,720000,5720000');

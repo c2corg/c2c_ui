@@ -1,7 +1,12 @@
 // What Yeti keeps of its former OpenLayers map: the names of its settings on the shared map (C2cMap), and the layers
 // chosen on the former one (#5648)
 import { baseLayers, categoryOf, mapSlopeLayers } from '@/components/map/map-layers';
-import { storeMapDisplay, storeMapSettings } from '@/components/map/map-url-state';
+import {
+  storedLayerCategory,
+  storedMapDisplay,
+  storeMapDisplay,
+  storeMapSettings,
+} from '@/components/map/map-url-state';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
 
 // The prefix of the names the shared map keeps its settings under (the settingsKey of C2cMap): next to the other
@@ -20,15 +25,24 @@ export function migrateStoredLayers() {
   const own = getPreferences('DocumentMap');
   // what another tab stored since this one read it
   own.reload();
-  if (own.get(`${YETI_SETTINGS_KEY}settings`) !== undefined) return;
-  const known = new Set(mapSlopeLayers.map((layer) => layer.title));
-  storeMapSettings(
-    {
-      category: typeof base === 'string' ? categoryOf(base) : undefined,
-      slopes: Array.isArray(slopes) ? slopes.filter((title): title is string => known.has(title)) : [],
-    },
-    baseLayers[0].title,
-    YETI_SETTINGS_KEY
-  );
-  if (typeof base === 'string') storeMapDisplay({ base }, YETI_SETTINGS_KEY);
+  if (own.get(`${YETI_SETTINGS_KEY}settings`) === undefined) {
+    const known = new Set(mapSlopeLayers.map((layer) => layer.title));
+    storeMapSettings(
+      {
+        category: typeof base === 'string' ? categoryOf(base) : undefined,
+        slopes: Array.isArray(slopes) ? slopes.filter((title): title is string => known.has(title)) : [],
+      },
+      baseLayers[0].title,
+      YETI_SETTINGS_KEY
+    );
+  }
+  // The layer itself, also on the devices where only its category was read before: unless the user chose one since (its
+  // category is then another one, or a layer is kept)
+  if (
+    typeof base === 'string' &&
+    !storedMapDisplay(YETI_SETTINGS_KEY).base &&
+    categoryOf(base) === (storedLayerCategory(YETI_SETTINGS_KEY) ?? categoryOf(baseLayers[0].title))
+  ) {
+    storeMapDisplay({ base }, YETI_SETTINGS_KEY);
+  }
 }

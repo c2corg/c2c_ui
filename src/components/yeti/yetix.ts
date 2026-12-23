@@ -184,8 +184,14 @@ export const useYetixStore = defineStore('yetix', () => {
   // the choices made on Yeti only: those of the other maps last as long as the app is open
   function setOverlaysToLocalStorage(overlay: Overlays) {
     if (!otherMapsOverlays) return;
+    // what another tab stored since this one read it
+    preferences.reload();
     const overlays = preferences.get('yeti-map-layers-overlays', {}) as Overlays;
-    preferences.set('yeti-map-layers-overlays', { ...overlays, ...overlay });
+    try {
+      preferences.set('yeti-map-layers-overlays', { ...overlays, ...overlay });
+    } catch {
+      // no storage (private window, full or blocked): the choice lasts as long as the page
+    }
   }
 
   // T: the data of the answer, as the caller reads it
@@ -391,7 +397,8 @@ export const useYetixStore = defineStore('yetix', () => {
     // revert all state properties to default: a fresh copy, as the arrays are changed in place (it shared the
     // default arrays, and skipped the values null by default)
     Object.assign(state, defaultState());
-    // read localstorage and modify
+    // read localstorage and modify, with what another tab stored
+    preferences.reload();
     const mapOverlays = preferences.get('yeti-map-layers-overlays', {
       avalanche: showAvalancheBulletins.value,
       winterRoute: showWinterRoute.value,
