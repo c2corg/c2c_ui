@@ -19,14 +19,14 @@ export type TrackFacts = Partial<Record<TrackField, string | number | string[]>>
 
 // what the linked routes fill: the fields of propagateRoutePropertiesToOutingProperties(), the activities, the title
 // (of the first locale) and the location point (geometry.geom)
-const ROUTE_HEIGHTS = [
+export const ROUTE_HEIGHTS = [
   'elevation_min',
   'elevation_max',
   'height_diff_down',
   'height_diff_up',
   'height_diff_difficulties',
 ];
-const ROUTE_RATINGS = [
+export const ROUTE_RATINGS = [
   'global_rating',
   'engagement_rating',
   'equipment_rating',

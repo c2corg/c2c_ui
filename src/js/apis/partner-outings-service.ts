@@ -178,6 +178,8 @@ export type PartnerOutingsQuery = {
   sources?: string[];
   // the outings linked to this c2c waypoint (any role), and the c2c outings of its routes; `date` may span 366 days
   w?: number;
+  // the outings located in this EAWS avalanche region (FR-14): those without a location are left out
+  region?: string;
   limit?: number;
   offset?: number;
   // the language of the titles of c2c and of the area names
@@ -224,6 +226,9 @@ class PartnerOutingsService {
     }
     if (query.w !== undefined) {
       params.w = query.w;
+    }
+    if (query.region) {
+      params.region = query.region;
     }
     if (query.date) {
       params.date = query.date;

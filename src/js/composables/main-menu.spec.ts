@@ -106,10 +106,11 @@ describe('the map in the main menu', () => {
     sessionStorage.clear();
   });
 
-  it('is followed by Metaskirando, before the moderation', () => {
-    expect(keysFor({ isLogged: false }).menu.slice(-2)).toEqual(['map', 'metaskirando']);
-    expect(keysFor({ isLogged: true, isModerator: true, id: 1 }).menu.slice(-3)).toEqual([
+  it('is followed by the conditions and Metaskirando, before the moderation', () => {
+    expect(keysFor({ isLogged: false }).menu.slice(-3)).toEqual(['map', 'conditions', 'metaskirando']);
+    expect(keysFor({ isLogged: true, isModerator: true, id: 1 }).menu.slice(-4)).toEqual([
       'map',
+      'conditions',
       'metaskirando',
       'moderation',
     ]);

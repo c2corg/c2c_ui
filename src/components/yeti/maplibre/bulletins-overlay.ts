@@ -1,9 +1,15 @@
 // The avalanche bulletins: the EAWS micro-regions of the c2c API (GeoJSON, polygons in degrees), the ones with no current
 // rating in grey below, the rated ones over them in the colour of their danger (a `match` expression on the id of the
 // region, as the ratings arrive), a diamond with the danger at the heart of each from zoom 11 (of OpenLayers), and the
-// popup of a region on a click. On the maps that offer it (the `snow-overlays` of C2cMap): Yeti adds it, the other maps
-// load it when they first offer it
-import type { ExpressionSpecification, GeoJSONSource, Map as MapLibreMap, MapGeoJSONFeature } from 'maplibre-gl';
+// popup of a region on a click (on its diamond only, once the colour is gone). On the maps that offer it (the
+// `snow-overlays` of C2cMap): Yeti adds it, the other maps load it when they first offer it
+import type {
+  ExpressionSpecification,
+  GeoJSONSource,
+  Map as MapLibreMap,
+  MapGeoJSONFeature,
+  MapMouseEvent,
+} from 'maplibre-gl';
 import { computed, watch } from 'vue';
 
 import {
@@ -25,8 +31,8 @@ import BulletinPopup, { type BulletinPopupData } from './popups/BulletinPopup.vu
 import type { MapAnchors } from '@/components/map/map-extension';
 import { useYetixStore } from '@/components/yeti/yetix';
 import avalancheBulletins, {
+  type AvalancheDangerDay,
   type AvalancheRegionProperties,
-  type RegionRating,
 } from '@/js/apis/avalanche-bulletin-service';
 import { getRegionGeoJson } from '@/js/apis/avalanche-regions';
 import { dangerColor } from '@/js/danger-colors';
@@ -46,6 +52,14 @@ const DIAMOND_MIN_ZOOM = 8;
 // from this zoom (OpenLayers) the colour is gone, only the borders stay (thicker), and each diamond follows the part of
 // its region in view
 const BORDER_ZOOM = 10;
+// what is drawn of the image of a diamond (IconBra), in pixels from its centre: the diamond, and from level 2 the weather
+// on its right, wider with the danger. The rest of the image is empty, but MapLibre finds the whole of it under the pointer
+const DIAMOND_RADIUS = 20.5;
+const WEATHER_TOP = -17;
+const WEATHER_RIGHT = [0, 0, 19, 29, 37, 37];
+const onDiamond = (x: number, y: number, level: number) =>
+  Math.abs(x) + Math.abs(y) <= DIAMOND_RADIUS ||
+  (x >= 0 && x <= (WEATHER_RIGHT[level] ?? 0) && y >= WEATHER_TOP && y <= 0);
 // the colour of the regions fades out between these zooms (OpenLayers)
 const FADE_START_ZOOM = 8;
 // the inner band along the borders (the halo of the former map) shows up to this zoom (OpenLayers)
@@ -69,19 +83,22 @@ const fade = (opacity: number): ExpressionSpecification => [
 ];
 // the width of the borders: doubled once the colour is gone
 const BORDER_WIDTH: ExpressionSpecification = ['step', ['zoom'], 1, BORDER_ZOOM_MAPLIBRE + 0.001, 2];
-// the inner band: wide (a line is centred on the border, the half outside is hidden under the neighbour's colour or
-// the map) while the colour fades, narrow after it
-const BAND_WIDTH: ExpressionSpecification = [
+// the inner band: wide while the colour fades, narrow after it. Inside the region only (its line is moved inwards by half
+// its width): centred on the border, the band of the region drawn last would cover the one of its neighbour
+const bandWidth = (factor: number): ExpressionSpecification => [
   'interpolate',
   ['linear'],
   ['zoom'],
   ml(FADE_START_ZOOM),
-  6,
+  3 * factor,
   BORDER_ZOOM_MAPLIBRE,
-  12,
+  6 * factor,
   BORDER_ZOOM_MAPLIBRE + 1,
-  6,
+  3 * factor,
 ];
+const BAND_WIDTH = bandWidth(1);
+// positive: towards the inside of a polygon
+const BAND_OFFSET = bandWidth(0.5);
 const LEVELS = [0, 1, 2, 3, 4, 5];
 // the ratings change with every bulletin (and end with it): fetched again once old, or when one of them is over
 const RATINGS_MAX_AGE = 15 * 60 * 1000;
@@ -157,6 +174,7 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
               'line-color': ratedColor(new Map()) as string,
               'line-opacity': 0.75,
               'line-width': BAND_WIDTH,
+              'line-offset': BAND_OFFSET,
             },
           },
           anchors.overlays
@@ -208,9 +226,9 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
 
         // --- what the layer shows: each part loaded (and retried) on its own whenever the layer is shown
         let regions: Region[] = [];
-        let ratings: RegionRating[] = [];
-        // the region ids covered by a service (any coverage), for the MeteoMont rule; null while /services is not known
-        // yet, or the endpoint is missing: a current rating is enough proof of coverage either way
+        let ratings: AvalancheDangerDay[] = [];
+        // the region ids covered by a service (any coverage), for the MeteoMont rule; null while the regions of the API
+        // are not known yet: a current rating is enough proof of coverage either way
         let covered: Set<string> | null = null;
         const points = new Map<string, GeoJSON.Position>();
 
@@ -258,7 +276,7 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
                 ? [
                     {
                       type: 'Feature' as const,
-                      properties: { id, level: rows.get(id)!.maxRating },
+                      properties: { id, level: rows.get(id)!.danger.max },
                       geometry: { type: 'Point' as const, coordinates },
                     },
                   ]
@@ -276,7 +294,6 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
           regionsLoading = true;
           getRegionGeoJson(useLanguageStore().current)
             .then((features) => {
-              // none: the endpoint is not deployed yet
               if (!features.length || removed) return;
               regions = features as Region[];
               points.clear();
@@ -307,6 +324,8 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
           expiryTimer = setTimeout(() => {
             expiryTimer = undefined;
             if (removed) return;
+            // the pointer may be on a diamond that goes, and not move
+            unhover();
             // the colours and diamonds of the ended ratings go, whatever becomes of the request for the next ones
             refreshStyles();
             if (shown()) void loadRatings();
@@ -320,7 +339,7 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
           }
           ratingsLoading = true;
           return avalancheBulletins
-            .getLatestRatings()
+            .getLatestDays()
             .then((rows) => {
               if (removed) return false;
               ratings = rows;
@@ -329,7 +348,7 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
               // the first to end of those still current
               ratingsExpireAt = Math.min(
                 Infinity,
-                ...rows.filter((row) => isCurrent(row)).map((row) => Date.parse(row.validEnd ?? '') || Infinity)
+                ...rows.filter((row) => isCurrent(row)).map((row) => Date.parse(row.danger.validEnd ?? '') || Infinity)
               );
               refreshStyles();
               scheduleExpiry();
@@ -344,13 +363,11 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
           if (covered || servicesLoading) return;
           servicesLoading = true;
           avalancheBulletins
-            .getServices()
-            .then((services) => {
-              // none (the endpoint is not deployed yet): asked again the next time
-              if (!services.length || removed) return;
-              covered = new Set(
-                services.filter((service) => service.coverage !== 'none').flatMap((service) => service.regions)
-              );
+            .getRegions(useLanguageStore().current)
+            .then((list) => {
+              // none (an empty database): asked again the next time
+              if (!list.length || removed) return;
+              covered = new Set(list.filter((region) => region.service).map((region) => region.id));
               refreshStyles();
             })
             .catch(() => undefined)
@@ -394,6 +411,14 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
           selected = null;
           if (host.popup.isOpen(owner)) host.popup.close(owner);
         };
+        // only the cursor set here is taken away, not that of another overlay
+        let hovering = false;
+        const unhover = () => {
+          if (!hovering) return;
+          hovering = false;
+          map.getCanvas().style.cursor = '';
+        };
+        base.onRemove(unhover);
         watch(
           shown,
           (show) => {
@@ -402,7 +427,10 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
               load();
               // the map may have moved while it was hidden
               if (regions.length) updateDiamonds();
-            } else close();
+            } else {
+              close();
+              unhover();
+            }
           },
           { immediate: true }
         );
@@ -420,10 +448,10 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
           const row: RatedRow | undefined = ratedRows(ratings).get(regionId);
           return row
             ? {
-                level: row.maxRating,
-                groupId: row.groupId ?? undefined,
-                problems: row.problems ?? [],
-                validEnd: row.validEnd ?? undefined,
+                level: row.danger.max,
+                groupId: row.danger.groupId ?? undefined,
+                problems: row.danger.problems,
+                validEnd: row.danger.validEnd ?? undefined,
               }
             : null;
         };
@@ -443,23 +471,44 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
           selected = data.regionId;
         };
 
+        // the diamond under the pointer, on what is drawn of it
+        const diamondAt = (event: MapMouseEvent, hits: MapGeoJSONFeature[]) => {
+          // it grows in the first zoom it shows at (`icon-size`)
+          const size = Math.min(map.getZoom() - DIAMOND_MIN_ZOOM_MAPLIBRE, 1);
+          if (size <= 0) return undefined;
+          return hits.find((hit) => {
+            if (hit.layer.id !== DIAMONDS) return false;
+            const centre = map.project((hit.geometry as GeoJSON.Point).coordinates as [number, number]);
+            const { x, y } = event.point;
+            return onDiamond((x - centre.x) / size, (y - centre.y) / size, hit.properties.level as number);
+          });
+        };
+        // the region of a click: the one of the diamond there, else anywhere in it as long as it has its colour (the fills are
+        // still found under the pointer after, with nothing to see)
+        const regionAt = (event: MapMouseEvent, hits: MapGeoJSONFeature[]) => {
+          const diamond = diamondAt(event, hits);
+          if (diamond) return regions.find((region) => region.properties.id === diamond.properties.id)?.properties;
+          if (map.getZoom() >= BORDER_ZOOM_MAPLIBRE) return undefined;
+          return hits.find((hit) => hit.layer.id !== DIAMONDS)?.properties as AvalancheRegionProperties | undefined;
+        };
+
         base.addHandler(host, {
           priority: 50,
-          layers: [NEUTRAL, RATED],
+          layers: [NEUTRAL, RATED, DIAMONDS],
           onClick(event, hits: MapGeoJSONFeature[]) {
             if (!shown()) return false;
-            const hit = hits[0];
-            const regionId = hit?.properties?.id as string | undefined;
+            const region = regionAt(event, hits);
+            const regionId = region?.id;
             // a document or a track over the region has the click
-            if (!hit || !regionId || host.hasDocumentAt(event)) {
+            if (!region || !regionId || host.hasDocumentAt(event)) {
               close();
               return false;
             }
             const lngLat: [number, number] = [event.lngLat.lng, event.lngLat.lat];
             const data: BulletinPopupData = {
               regionId,
-              name: (hit.properties.name as string | undefined) ?? null,
-              country: country(hit.properties.country as string | null | undefined),
+              name: region.name ?? null,
+              country: country(region.country),
               rating: ratingOf(regionId),
             };
             // a long session: the ratings may be over by now, asked again for the next click
@@ -475,6 +524,21 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
           },
         });
         base.onRemove(close);
+        // the pointer cursor on a diamond. A handler of its own: the regions are not looked for at each move
+        base.addHandler(host, {
+          priority: 50,
+          layers: [DIAMONDS],
+          onHover(event, hits: MapGeoJSONFeature[]) {
+            // a document or a track over the diamond has the pointer, as it has the click
+            if (!shown() || !diamondAt(event, hits) || host.hasDocumentAt(event)) {
+              unhover();
+              return false;
+            }
+            hovering = true;
+            map.getCanvas().style.cursor = 'pointer';
+            return true;
+          },
+        });
       });
     },
     remove: () => base.stop(),

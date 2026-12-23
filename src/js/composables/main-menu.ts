@@ -100,6 +100,14 @@ export function useMainMenuItems() {
       match: ['waypoints-map'],
       icon: 'map',
     },
+    // the avalanche danger and the snow of all the regions
+    {
+      key: 'conditions',
+      label: label($gettext('conditions')),
+      to: { name: 'conditions' },
+      match: ['conditions'],
+      icon: 'mountain',
+    },
     // the outings of the other sites, next to those of c2c
     {
       key: 'metaskirando',

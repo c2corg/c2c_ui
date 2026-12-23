@@ -206,6 +206,11 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  // the time of a page that stays open: the bulletin is flagged once over. Else read when the bulletin changes
+  now: {
+    type: Number,
+    default: undefined,
+  },
   // a digest for a narrow column: the danger and the problems, the rest on demand (more)
   compact: {
     type: Boolean,
@@ -249,7 +254,12 @@ const windElevations = computed(() => meteoFrance.value.weather?.windElevations 
 const forecasts = computed(() => meteoFrance.value.weather?.forecasts ?? []);
 // the days after the publication are forecasts, the others observations
 const published = computed(() => bulletin.value?.validTime?.startTime?.slice(0, 10));
-const tendency = computed(() => bulletin.value?.tendency?.[0]);
+// the first of a list, or the one object Slovakia sends; none without anything to show (an empty one of ICGC)
+const tendency = computed(() => {
+  const value = bulletin.value?.tendency;
+  const first = Array.isArray(value) ? value[0] : value;
+  return first?.tendencyType || first?.highlights || first?.comment ? first : undefined;
+});
 // the PDF of Météo-France, else the website of the service
 const officialUrl = computed(() =>
   props.selected.regionId.startsWith('FR-')
@@ -258,7 +268,7 @@ const officialUrl = computed(() =>
 );
 const expired = computed(() => {
   const end = bulletin.value?.validTime?.endTime;
-  return !props.historical && !!end && Date.now() > new Date(end).getTime();
+  return !props.historical && !!end && (props.now ?? Date.now()) > new Date(end).getTime();
 });
 
 const problems = computed(() => bulletin.value?.avalancheProblems ?? []);
@@ -315,7 +325,7 @@ watch(
     fetchFailed.value = false;
     fetching.value = true;
     try {
-      const bulletins = await avalancheBulletins.getLatestBulletins(regionId, lang);
+      const bulletins = await avalancheBulletins.getBulletins(regionId, 'latest', lang);
       // another massif may have been opened meanwhile
       if (regionId === props.selected.regionId) {
         fetched.value = bulletins[0] ?? null;

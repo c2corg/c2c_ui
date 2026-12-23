@@ -36,7 +36,16 @@ type Method = {
 // the overlays shown, stored in the preferences
 type Overlays = Partial<
   Record<
-    'avalanche' | 'winterRoute' | 'protectedAreas' | 'dataAvalanche' | 'nivoses' | 'romma' | 'flowcapt' | 'ffvl',
+    | 'avalanche'
+    | 'winterRoute'
+    | 'protectedAreas'
+    | 'dataAvalanche'
+    | 'dataAvalancheAll'
+    | 'nivoses'
+    | 'romma'
+    | 'flowcapt'
+    | 'ffvl'
+    | 'areas',
     boolean
   >
 >;
@@ -141,10 +150,17 @@ function addLayerToSelector(selector: SelectorLayer[], layer: SelectorLayer, ind
   selector.splice(index, 1, layer);
 }
 
-function setOverlaysToLocalStorage(overlay: Overlays) {
-  const overlays = preferences.get('yeti-map-layers-overlays', {}) as Overlays;
-  preferences.set('yeti-map-layers-overlays', { ...overlays, ...overlay });
-}
+// the overlays every map offers (default-overlays.ts): their switches are in this store, for all the maps
+const SHARED_OVERLAYS = [
+  'showAvalancheBulletins',
+  'showWinterRoute',
+  'showDataAvalanche',
+  'dataAvalancheAll',
+  'showNivoses',
+  'showRomma',
+  'showFlowcapt',
+  'showFfvl',
+] as const;
 
 /**
  * The store: its computed getters expose the read-only state. Functions act as mutations (to mutate state) or actions
@@ -160,6 +176,23 @@ export type WpsAltiResult = {
 export const useYetixStore = defineStore('yetix', () => {
   /** Read-only reactive state */
   const state = reactive(defaultState()) as State;
+
+  // What the other maps show of the overlays, put aside while Yeti is open (setDefault) and given back when it is left
+  // (leave): neither changes what the other shows. Null when Yeti is not open
+  let otherMapsOverlays: Record<(typeof SHARED_OVERLAYS)[number], boolean> | null = null;
+
+  // the choices made on Yeti only: those of the other maps last as long as the app is open
+  function setOverlaysToLocalStorage(overlay: Overlays) {
+    if (!otherMapsOverlays) return;
+    // what another tab stored since this one read it
+    preferences.reload();
+    const overlays = preferences.get('yeti-map-layers-overlays', {}) as Overlays;
+    try {
+      preferences.set('yeti-map-layers-overlays', { ...overlays, ...overlay });
+    } catch {
+      // no storage (private window, full or blocked): the choice lasts as long as the page
+    }
+  }
 
   // T: the data of the answer, as the caller reads it
   function fetchApi<T = unknown>(url: string) {
@@ -262,8 +295,9 @@ export const useYetixStore = defineStore('yetix', () => {
   function setAreaOk(areaOk: boolean) {
     state.areaOk = areaOk;
   }
-  function setShowAreas(showAreas: boolean) {
+  function setShowAreas(showAreas: boolean, persist = true) {
     state.showAreas = showAreas;
+    if (persist) setOverlaysToLocalStorage({ areas: showAreas });
   }
   function setFeatures(features: RouteLine[]) {
     // the lines of the route, in degrees: the array is replaced, never changed in place
@@ -339,6 +373,7 @@ export const useYetixStore = defineStore('yetix', () => {
   }
   function setDataAvalancheAll(dataAvalancheAll: boolean) {
     state.dataAvalancheAll = dataAvalancheAll;
+    setOverlaysToLocalStorage({ dataAvalancheAll });
   }
   function setFfvl(ffvl: FeatureProperties[]) {
     state.ffvl = ffvl;
@@ -353,11 +388,17 @@ export const useYetixStore = defineStore('yetix', () => {
   function setEditMode(editMode: boolean) {
     state.editMode = editMode;
   }
+  // Yeti is opened
   function setDefault() {
+    otherMapsOverlays ??= Object.fromEntries(SHARED_OVERLAYS.map((name) => [name, state[name]])) as Record<
+      (typeof SHARED_OVERLAYS)[number],
+      boolean
+    >;
     // revert all state properties to default: a fresh copy, as the arrays are changed in place (it shared the
     // default arrays, and skipped the values null by default)
     Object.assign(state, defaultState());
-    // read localstorage and modify
+    // read localstorage and modify, with what another tab stored
+    preferences.reload();
     const mapOverlays = preferences.get('yeti-map-layers-overlays', {
       avalanche: showAvalancheBulletins.value,
       winterRoute: showWinterRoute.value,
@@ -376,6 +417,8 @@ export const useYetixStore = defineStore('yetix', () => {
     setShowRomma(mapOverlays.romma!, false);
     setShowFlowcapt(mapOverlays.flowcapt!, false);
     setShowFfvl(mapOverlays.ffvl!, false);
+    setShowAreas(!!mapOverlays.areas, false);
+    state.dataAvalancheAll = !!mapOverlays.dataAvalancheAll;
     // features (routeLayer)
     // first, get saved features
     const savedFeatures = (preferences.get('yeti-map-features', []) as number[][][]).map((line) =>
@@ -390,6 +433,12 @@ export const useYetixStore = defineStore('yetix', () => {
       setFeatures(savedFeatures);
       setFeaturesTitle(preferences.get('yeti-map-features-title', state.featuresTitle) as string);
     }
+  }
+
+  // Yeti is left for another page
+  function leave() {
+    if (otherMapsOverlays) Object.assign(state, otherMapsOverlays);
+    otherMapsOverlays = null;
   }
 
   // actions
@@ -511,6 +560,7 @@ export const useYetixStore = defineStore('yetix', () => {
     setMapZoom,
     setEditMode,
     setDefault,
+    leave,
     fetchAreas,
     fetchNivoses,
     fetchRomma,

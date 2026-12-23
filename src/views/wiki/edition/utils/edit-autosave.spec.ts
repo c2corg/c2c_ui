@@ -32,13 +32,16 @@ let edition: ReturnType<typeof useEditAutosave>;
 let mounted: { unmount: () => void } | null = null;
 const data = ref<C2cDocument | null>(null);
 const key = ref<string | null>(KEY);
+// the views told of a copy restored: given its description, to check it is restored first
+const restored = vi.fn();
 
 async function mountForm() {
   const Form = {
     setup() {
       edition = useEditAutosave(
         computed(() => data.value),
-        () => key.value
+        () => key.value,
+        () => restored(data.value?.locales?.[0]?.description)
       );
       return () => h('textarea');
     },
@@ -151,9 +154,12 @@ describe('useEditAutosave', () => {
     expect(edition.offer.value).toEqual({ savedAt: 1000, changedSince: true });
     expect(description()).toBe('Avant');
 
+    expect(restored).not.toHaveBeenCalled();
     edition.restore();
     expect(edition.offer.value).toBeNull();
     expect(description()).toBe('Gardé');
+    // told once the copy is put back
+    expect(restored).toHaveBeenCalledExactlyOnceWith('Gardé');
     // saved on top of the document as it is now: the API takes these versions
     expect(data.value!.version).toBe(5);
     expect(data.value!.locales![0]!.version).toBe(10);

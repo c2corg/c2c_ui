@@ -601,7 +601,7 @@ function ignoreRepeats(target: HTMLInputElement, key: string) {
 }
 
 // the keyboard: Down from the input to the first result, then Up and Down between the results, not the creation links
-// (Enter picks it)
+// (Enter picks it; Space too when the results are not links)
 function options(): HTMLElement[] {
   return [...(rootElement.value?.querySelectorAll<HTMLElement>('.dropdown-item-result') ?? [])];
 }
@@ -642,7 +642,8 @@ defineExpose({ focus });
   padding: 0.2rem 1rem; /* 0.375rem 1rem */
 }
 
-.dropdown-item-option:hover {
+.dropdown-item-option:hover,
+.dropdown-item-option:focus-visible {
   background: var(--c2c-grey-lightest); /* TODO variables */
 }
 

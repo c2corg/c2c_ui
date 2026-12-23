@@ -155,7 +155,7 @@ const regionLabel = (region: Region) =>
 const dangerOf = (region: Region) => {
   const bulletin = regionBulletin(region);
   // the summary of the region is the one of today: not for the day of an outing
-  const summary = isOuting.value ? undefined : (region.rating?.maxRating ?? undefined);
+  const summary = isOuting.value ? undefined : (region.rating?.danger.max ?? undefined);
   return (bulletin && dangerAtElevation(bulletin.dangerRatings, elevation.value)) ?? summary ?? 0;
 };
 // the most dangerous first
@@ -282,10 +282,8 @@ function fetchBulletins() {
   fetchStarted = true;
   for (const region of regions.value ?? []) {
     region.bulletins = null;
-    (isOuting.value
-      ? avalancheBulletins.getBulletinsOfDay(region.regionId, day.value, $language.current, aborter.signal)
-      : avalancheBulletins.getLatestBulletins(region.regionId, $language.current, aborter.signal)
-    )
+    avalancheBulletins
+      .getBulletins(region.regionId, isOuting.value ? day.value : 'latest', $language.current, aborter.signal)
       .then((bulletins) => (region.bulletins = bulletins))
       .catch(() => {
         if (!aborter.signal.aborted) region.failed = true;

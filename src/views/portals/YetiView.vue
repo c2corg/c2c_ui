@@ -75,6 +75,12 @@
 
             <panel v-if="selectedBulletin" :index="bulletinTabIndex">
               <bulletin-detail :selected="selectedBulletin" @close="closeBulletin" />
+              <p class="yeti-conditions-link">
+                <router-link :to="{ name: 'conditions' }">
+                  <fa-icon icon="table" />
+                  <span class="ml-1">{{ $gettext('Conditions of all the regions') }}</span>
+                </router-link>
+              </p>
             </panel>
           </div>
 
@@ -114,7 +120,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import {
+  computed,
+  defineAsyncComponent,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  useTemplateRef,
+  watch,
+} from 'vue';
 import { useRoute } from 'vue-router';
 
 import YetiArticle from '@/components/yeti/Article.vue';
@@ -326,6 +341,8 @@ function closeBulletin() {
   Yetix.setSelectedBulletin(null);
 }
 
+// before the next page is set up: its maps show their own overlays, not those of Yeti
+onBeforeUnmount(() => Yetix.leave());
 // tmp: set default values for persistent state
 Yetix.setDefault();
 // remove all previous events (navigating from other c2c pages)
@@ -522,6 +539,12 @@ function onSubmitDisclaimer() {
 
 .yeti-validation--bottom {
   margin-top: 1rem;
+}
+
+.yeti-conditions-link {
+  margin: 0.5rem 0;
+  font-size: var(--c2c-size-7);
+  text-align: right;
 }
 
 .yeti-logos {

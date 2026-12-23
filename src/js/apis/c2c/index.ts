@@ -14,10 +14,26 @@ import {
   rotatedImage,
   searchResults,
   documentLink,
+  linkSuggestionsMatched,
   videoCredits,
 } from './schemas';
 import { type SessionRefusal, sentWithFormerToken, sessionRefusal } from './session-refusal';
 import type { Params } from './types';
+
+/** What the editor sends to find the names to link in the language it edits (see matchLinkSuggestions) */
+export type LinkSuggestionsMatchRequest = {
+  // undefined for a document being created
+  document_id?: number;
+  // its letter: r, w, c, b, a
+  document_type: string;
+  article_type?: string | null;
+  lang: string;
+  fields: Record<string, string | null>;
+  // the documents associated in the editor, saved or not
+  associations?: number[];
+  // its point in the editor (EPSG:3857)
+  point?: [number, number];
+};
 
 import BaseApi from '@/js/apis/BaseApi';
 import { type HttpRequestConfig, type HttpResponse, isHttpError } from '@/js/apis/http';
@@ -198,6 +214,11 @@ export class CamptocampApi extends BaseApi {
   // title (404: no such document)
   getDocumentLink(documentId: number, lang?: string) {
     return this.getValidated(`/documents/link/${documentId}`, documentLink, { params: { lang } });
+  }
+
+  // the links to add in a text being edited (docs/link-suggestions.md of v6_api, step 3): nothing is stored
+  matchLinkSuggestions(body: LinkSuggestionsMatchRequest) {
+    return this.postValidated('/documents/link-suggestions/match', linkSuggestionsMatched, body);
   }
 
   cooker(data: object) {

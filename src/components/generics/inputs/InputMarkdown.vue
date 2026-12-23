@@ -6,6 +6,7 @@
       :placeholder="placeholder"
       :images="images"
       :documents="documents"
+      :suggestion-field="suggestionField"
     />
   </div>
 </template>
@@ -27,6 +28,11 @@ const props = defineProps({
   images: {
     type: Array as PropType<InstanceType<typeof MarkdownEditor>['images']>,
     default: () => [],
+  },
+  // the field of the document edited, whose names to link the editor lists (Missing links)
+  suggestionField: {
+    type: String,
+    default: null,
   },
   // the documents associated with the edited one, for the link button of the editor
   documents: {

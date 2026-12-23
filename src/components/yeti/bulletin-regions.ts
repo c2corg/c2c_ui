@@ -2,18 +2,22 @@ import { buffer as turfBuffer } from '@turf/buffer';
 import { simplify as turfSimplify } from '@turf/simplify';
 import type { Feature as GeoJsonFeature, Geometry as GeoJsonGeometry, MultiPolygon, Polygon } from 'geojson';
 
-import avalancheBulletins, { type AvalancheBulletin, type RegionRating } from '@/js/apis/avalanche-bulletin-service';
+import { isCurrent } from '@/components/yeti/avalanche-bulletin';
+import avalancheBulletins, {
+  type AvalancheBulletin,
+  type AvalancheDangerDay,
+} from '@/js/apis/avalanche-bulletin-service';
 import { findAvalancheRegions } from '@/js/apis/avalanche-regions';
 import { geometryToLonLat } from '@/js/geo/projection';
 
-// the EAWS region of a document (none when the c2c API has no bulletin for it), its danger summary (null: none today)
+// the EAWS region of a document (none when the c2c API has no bulletin for it), its danger summary (null: none current)
 // for an instant display before the full bulletins are fetched, and the bulletins themselves: undefined until asked,
 // null while fetched
 export type Region = {
   regionId: string;
   // the name the regions of the API give, for the label while there is no bulletin (or it does not name the region)
   name?: string;
-  rating: RegionRating | null;
+  rating: AvalancheDangerDay | null;
   bulletins?: AvalancheBulletin[] | null;
   failed: boolean;
 };
@@ -24,7 +28,7 @@ export type DocumentGeometry = { geom?: string | null; geom_detail?: string | nu
 /**
  * The EAWS micro-regions the geometries cross (the union for several), each with today's danger summary when the c2c
  * API has one. Empty when there is no geometry, or no region. Always the current region boundaries (not the ones of a
- * past day, for an outing): `getRegions` has no "regions as of a day" parameter, and they rarely change.
+ * past day, for an outing): the polygons are not asked as of a past day, and they rarely change.
  */
 export async function findBulletinRegions(geometries: DocumentGeometry[]): Promise<Region[]> {
   const usable = geometries.filter((geometry) => geometry?.geom_detail || geometry?.geom);
@@ -51,8 +55,9 @@ export async function findBulletinRegions(geometries: DocumentGeometry[]): Promi
     return [];
   }
 
-  const ratings = await avalancheBulletins.getLatestRatings().catch(() => [] as RegionRating[]);
-  const ratingById = new Map(ratings.map((rating) => [rating.regionId, rating]));
+  const days = await avalancheBulletins.getLatestDays().catch(() => [] as AvalancheDangerDay[]);
+  // one that is over is not the danger of today
+  const ratingById = new Map(days.filter((day) => isCurrent(day)).map((day) => [day.region, day]));
   return [...regionNames].map(([regionId, name]) => ({
     regionId,
     name,

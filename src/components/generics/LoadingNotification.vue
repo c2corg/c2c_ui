@@ -2,7 +2,7 @@
   <div>
     <div v-if="!promise.data && !promise.error" class="notification is-primary">Loading</div>
 
-    <not-found v-else-if="isNotFound" />
+    <not-found v-else-if="isNotFound || isDeleted" :deleted="isDeleted" />
 
     <div v-else-if="promise.error" class="notification is-danger">
       {{ promise.error.message }}
@@ -26,5 +26,7 @@ const props = defineProps({
 });
 
 // not "notFound": <not-found> would resolve to it, not to the component
-const isNotFound = computed(() => Boolean(props.promise?.error?.response?.status === 404));
+const isNotFound = computed(() => props.promise?.error?.response?.status === 404);
+// a deleted document: the API answers 410 Gone
+const isDeleted = computed(() => props.promise?.error?.response?.status === 410);
 </script>

@@ -50,7 +50,7 @@ The Vue.js frontend of camptocamp.org: Vue 3, Vue Router, Pinia, Bulma (CSS), Ty
   revert, i18n (`semantic-pull-request.yml`). Releases follow SemVer (`package.json` version = tag).
 - Name branches after the change, `<type>/<short-description>` (e.g. `fix/mobile-more-menu-alignment`), never the
   generated `claude/...` or `ccr-...` names of Claude Code cloud sessions.
-- Commits are authored by the person behind the change; Claude is credited with a `Co-Authored-By` trailer. The git
+- Commits are authored by the person behind the change; a `Co-Authored-By: Claude` trailer is optional. The git
   hooks and the pull request check refuse a generated branch name and commits by `Claude <noreply@anthropic.com>`:
   rename the branch, or ask the person to set their identity (`docs/claude-code-cloud.md`). Never invent a git
   identity, never skip the hooks (`--no-verify`).
