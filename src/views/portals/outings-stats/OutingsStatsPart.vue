@@ -32,6 +32,12 @@
       <season-evolution :outings="outings" />
     </div>
 
+    <!-- the indicator of the outings by public transport (c2corg/c2c_ui#5757) -->
+    <div class="result-section">
+      <h2 class="title is-4" v-translate>By public transport</h2>
+      <public-transport-share :outings="outings" />
+    </div>
+
     <div class="columns result-section">
       <div class="column">
         <h2 class="title is-4" v-translate>height_diff_up</h2>
@@ -83,6 +89,7 @@
 import { onMounted, ref, useTemplateRef, watch, type PropType } from 'vue';
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router';
 
+import PublicTransportShare from './PublicTransportShare.vue';
 import SeasonEvolution from './SeasonEvolution.vue';
 import { outingDays, StackedHistogram } from './outings-stats';
 
