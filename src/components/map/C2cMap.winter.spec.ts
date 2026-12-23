@@ -420,6 +420,8 @@ describe('C2cMap, the layers of winter', () => {
     const openBulletin = async (map: FakeMap) => {
       useYetixStore().setShowAvalancheBulletins(true, false);
       await flushPromises();
+      // the regions have their colour: a click anywhere in them
+      map.zoom = 8;
       map.rendered = [
         { layer: { id: 'yeti-bulletins-neutral' }, properties: { id: 'FR-03', name: 'Mont Blanc' }, geometry: {} },
       ];

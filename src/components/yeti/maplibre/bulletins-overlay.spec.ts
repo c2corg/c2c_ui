@@ -32,6 +32,13 @@ const newMap = () =>
       layers: ['filter-outline', 'documents', 'points'].map((id) => ({ id, type: 'line', source: 's' })),
     },
   } as never);
+// at a zoom where the regions have their colour, and the clicks anywhere in them
+const colouredMap = () => {
+  const map = newMap();
+  map.zoom = 8;
+  return map;
+};
+const RATED = { id: 'yeti-bulletins-rated' };
 
 const region = (id: string, extra: Record<string, unknown> = {}) => ({
   type: 'Feature' as const,
@@ -144,16 +151,16 @@ describe('bulletinsOverlay', () => {
     expect((diamonds[0].geometry as GeoJSON.Point).coordinates).toEqual([6.5, 45.5]);
   });
   it('opens the popup of the region clicked, with its rating, and the bulletin from it', async () => {
-    const map = newMap();
+    const map = colouredMap();
     const host = fakeHost();
     const Yetix = useYetixStore();
     bulletinsOverlay((text) => text).add(map as never, anchors, host);
     Yetix.setShowAvalancheBulletins(true);
     await flushPromises();
     const [handler] = host.handlers;
-    expect(handler.layers).toEqual(['yeti-bulletins-neutral', 'yeti-bulletins-rated']);
+    expect(handler.layers).toEqual(['yeti-bulletins-neutral', 'yeti-bulletins-rated', 'yeti-bulletins-diamonds']);
 
-    const hit = { properties: { id: 'FR-03', name: 'Mont Blanc', country: 'FR' }, geometry: {} };
+    const hit = { properties: { id: 'FR-03', name: 'Mont Blanc', country: 'FR' }, geometry: {}, layer: RATED };
     expect(handler.onClick!({ lngLat: { lng: 6.5, lat: 45.5 } } as never, [hit] as never)).toBe(true);
 
     const [lngLat, , props = {}] = host.popup.open.mock.calls[0];
@@ -170,8 +177,8 @@ describe('bulletinsOverlay', () => {
   it('closes the popup on a click elsewhere, and does not take the clicks while hidden', async () => {
     const host = fakeHost();
     const Yetix = useYetixStore();
-    bulletinsOverlay((text) => text).add(newMap() as never, anchors, host);
-    const hit = { properties: { id: 'FR-03' }, geometry: {} };
+    bulletinsOverlay((text) => text).add(colouredMap() as never, anchors, host);
+    const hit = { properties: { id: 'FR-03' }, geometry: {}, layer: RATED };
     const click = (hits: unknown[]) =>
       host.handlers[0].onClick!({ lngLat: { lng: 6, lat: 45 } } as never, hits as never);
     expect(click([hit])).toBe(false);
@@ -185,12 +192,12 @@ describe('bulletinsOverlay', () => {
   it('does not close the card of another overlay when it is hidden', async () => {
     const host = fakeHost();
     const Yetix = useYetixStore();
-    bulletinsOverlay((text) => text).add(newMap() as never, anchors, host);
+    bulletinsOverlay((text) => text).add(colouredMap() as never, anchors, host);
     Yetix.setShowAvalancheBulletins(true);
     await flushPromises();
     host.handlers[0].onClick!(
       { lngLat: { lng: 6, lat: 45 } } as never,
-      [{ properties: { id: 'FR-03' }, geometry: {} }] as never
+      [{ properties: { id: 'FR-03' }, geometry: {}, layer: RATED }] as never
     );
     expect(host.popup.isOpen()).toBe(true);
     // a station took the popup since
@@ -203,7 +210,7 @@ describe('bulletinsOverlay', () => {
   it('shows the refreshed ratings on the card of the region clicked, not over the one clicked after', async () => {
     const host = fakeHost();
     const Yetix = useYetixStore();
-    bulletinsOverlay((text) => text).add(newMap() as never, anchors, host);
+    bulletinsOverlay((text) => text).add(colouredMap() as never, anchors, host);
     Yetix.setShowAvalancheBulletins(true);
     await flushPromises();
     // a long session: the ratings are old
@@ -216,7 +223,7 @@ describe('bulletinsOverlay', () => {
       const click = (id: string) =>
         host.handlers[0].onClick!(
           { lngLat: { lng: 6, lat: 45 } } as never,
-          [{ properties: { id }, geometry: {} }] as never
+          [{ properties: { id }, geometry: {}, layer: RATED }] as never
         );
       click('FR-03');
       click('FR-04');
@@ -234,7 +241,7 @@ describe('bulletinsOverlay', () => {
   it('shows the refreshed rating on the card of the region still open', async () => {
     const host = fakeHost();
     const Yetix = useYetixStore();
-    bulletinsOverlay((text) => text).add(newMap() as never, anchors, host);
+    bulletinsOverlay((text) => text).add(colouredMap() as never, anchors, host);
     Yetix.setShowAvalancheBulletins(true);
     await flushPromises();
     vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 16 * 60 * 1000 });
@@ -242,7 +249,7 @@ describe('bulletinsOverlay', () => {
       vi.mocked(avalancheBulletins.getLatestRatings).mockResolvedValueOnce([rating('FR-03', 4)]);
       host.handlers[0].onClick!(
         { lngLat: { lng: 6, lat: 45 } } as never,
-        [{ properties: { id: 'FR-03' }, geometry: {} }] as never
+        [{ properties: { id: 'FR-03' }, geometry: {}, layer: RATED }] as never
       );
       await flushPromises();
       expect(host.popup.open).toHaveBeenCalledTimes(2);
@@ -250,6 +257,36 @@ describe('bulletinsOverlay', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+  it('opens the popup on the diamond only, once the colour of the regions is gone', async () => {
+    const map = newMap();
+    map.zoom = 9;
+    // the diamond is at (100, 100) on the screen
+    map.project = (() => ({ x: 100, y: 100 })) as never;
+    const host = fakeHost();
+    const Yetix = useYetixStore();
+    bulletinsOverlay((text) => text).add(map as never, anchors, host);
+    Yetix.setShowAvalancheBulletins(true);
+    await flushPromises();
+    const fill = { properties: { id: 'FR-03', name: 'Region FR-03' }, geometry: {}, layer: RATED };
+    const diamond = {
+      properties: { id: 'FR-03', level: 3 },
+      geometry: { type: 'Point', coordinates: [6.5, 45.5] },
+      layer: { id: 'yeti-bulletins-diamonds' },
+    };
+    const click = (x: number, y: number, hits: unknown[]) =>
+      host.handlers[0].onClick!({ lngLat: { lng: 6.5, lat: 45.5 }, point: { x, y } } as never, hits as never);
+
+    expect(click(300, 300, [fill])).toBe(false);
+    // in the image of the diamond, where it is empty
+    expect(click(65, 100, [diamond, fill])).toBe(false);
+    expect(host.popup.open).not.toHaveBeenCalled();
+    expect(click(110, 95, [diamond, fill])).toBe(true);
+    // the name comes from the region, the diamond has none
+    expect(cardOf(host, 0)).toMatchObject({ regionId: 'FR-03', name: 'Region FR-03', rating: { level: 3 } });
+    // beside it: closes the card
+    expect(click(300, 300, [fill])).toBe(false);
+    expect(host.popup.isOpen()).toBe(false);
   });
   it('takes the colour and the diamond of a rating away when its bulletin ends, and asks for the next ones', async () => {
     const end = Date.now() + 60 * 60 * 1000;

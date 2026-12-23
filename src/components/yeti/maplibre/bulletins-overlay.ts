@@ -1,9 +1,15 @@
 // The avalanche bulletins: the EAWS micro-regions of the c2c API (GeoJSON, polygons in degrees), the ones with no current
 // rating in grey below, the rated ones over them in the colour of their danger (a `match` expression on the id of the
 // region, as the ratings arrive), a diamond with the danger at the heart of each from zoom 11 (of OpenLayers), and the
-// popup of a region on a click. On the maps that offer it (the `snow-overlays` of C2cMap): Yeti adds it, the other maps
-// load it when they first offer it
-import type { ExpressionSpecification, GeoJSONSource, Map as MapLibreMap, MapGeoJSONFeature } from 'maplibre-gl';
+// popup of a region on a click (on its diamond only, once the colour is gone). On the maps that offer it (the
+// `snow-overlays` of C2cMap): Yeti adds it, the other maps load it when they first offer it
+import type {
+  ExpressionSpecification,
+  GeoJSONSource,
+  Map as MapLibreMap,
+  MapGeoJSONFeature,
+  MapMouseEvent,
+} from 'maplibre-gl';
 import { computed, watch } from 'vue';
 
 import {
@@ -46,6 +52,9 @@ const DIAMOND_MIN_ZOOM = 8;
 // from this zoom (OpenLayers) the colour is gone, only the borders stay (thicker), and each diamond follows the part of
 // its region in view
 const BORDER_ZOOM = 10;
+// what is drawn of the image of a diamond, in pixels from its centre (the weather of the high dangers is on its right):
+// the image is wider, with nothing around, and MapLibre finds the whole of it under the pointer
+const DIAMOND_BOX = { left: -20, right: 32, top: -20, bottom: 20 };
 // the colour of the regions fades out between these zooms (OpenLayers)
 const FADE_START_ZOOM = 8;
 // the inner band along the borders (the halo of the former map) shows up to this zoom (OpenLayers)
@@ -443,23 +452,39 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
           selected = data.regionId;
         };
 
+        // the region of a click: anywhere in it as long as it has its colour, on its diamond only after (the fills are still
+        // found under the pointer, with nothing to see)
+        const regionAt = (event: MapMouseEvent, hits: MapGeoJSONFeature[]) => {
+          if (map.getZoom() < BORDER_ZOOM_MAPLIBRE) {
+            return hits.find((hit) => hit.layer.id !== DIAMONDS)?.properties as AvalancheRegionProperties | undefined;
+          }
+          const diamond = hits.find((hit) => {
+            if (hit.layer.id !== DIAMONDS) return false;
+            const centre = map.project((hit.geometry as GeoJSON.Point).coordinates as [number, number]);
+            const x = event.point.x - centre.x;
+            const y = event.point.y - centre.y;
+            return x >= DIAMOND_BOX.left && x <= DIAMOND_BOX.right && y >= DIAMOND_BOX.top && y <= DIAMOND_BOX.bottom;
+          });
+          return diamond && regions.find((region) => region.properties.id === diamond.properties.id)?.properties;
+        };
+
         base.addHandler(host, {
           priority: 50,
-          layers: [NEUTRAL, RATED],
+          layers: [NEUTRAL, RATED, DIAMONDS],
           onClick(event, hits: MapGeoJSONFeature[]) {
             if (!shown()) return false;
-            const hit = hits[0];
-            const regionId = hit?.properties?.id as string | undefined;
+            const region = regionAt(event, hits);
+            const regionId = region?.id;
             // a document or a track over the region has the click
-            if (!hit || !regionId || host.hasDocumentAt(event)) {
+            if (!region || !regionId || host.hasDocumentAt(event)) {
               close();
               return false;
             }
             const lngLat: [number, number] = [event.lngLat.lng, event.lngLat.lat];
             const data: BulletinPopupData = {
               regionId,
-              name: (hit.properties.name as string | undefined) ?? null,
-              country: country(hit.properties.country as string | null | undefined),
+              name: region.name ?? null,
+              country: country(region.country),
               rating: ratingOf(regionId),
             };
             // a long session: the ratings may be over by now, asked again for the next click
