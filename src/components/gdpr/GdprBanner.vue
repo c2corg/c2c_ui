@@ -1,6 +1,7 @@
 <template>
   <div class="no-print">
-    <div class="gdpr-content" :class="{ active: active }">
+    <!-- inert while it is off screen: its controls must not take the keyboard focus -->
+    <div class="gdpr-content" :class="{ active: active }" :inert="!active">
       <h2 class="title" v-translate>Control the use of your personal data</h2>
       <div class="message">
         <span v-translate class="has-text-justified">
@@ -9,6 +10,7 @@
           our website and to tailor the advertising you see. You can accept or reject all, or
         </span>
         <button type="button" class="link-button" @click="showGdprModal()" v-translate>configure your choices</button>.
+        <gdpr-article-link />
       </div>
       <div class="buttons mt-2 is-flex is-justify-content-flex-end">
         <button @click="acceptGdpr(false)" class="button is-danger" v-translate>Deny all</button>
@@ -22,6 +24,7 @@
 <script setup lang="ts">
 import { computed, onBeforeMount, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
 
+import GdprArticleLink from './GdprArticleLink.vue';
 import GdprModal from './GdprModal.vue';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
