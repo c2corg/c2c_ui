@@ -13,8 +13,9 @@
           :key="month.month"
           class="when-to-go-month"
           :class="{ 'is-recommended': month.recommended }"
-          :title="monthTitle(month)"
+          tabindex="0"
         >
+          <span class="when-to-go-tip" role="tooltip">{{ monthTitle(month) }}</span>
           <div class="when-to-go-bar-area">
             <div
               v-if="month.inSeason"
@@ -132,13 +133,13 @@ function monthTitle(month: WhenToGoMonth) {
 </script>
 
 <style scoped>
-/* what most outings say of the crowd: green for few people, a neutral grey when crowded, orange when overcrowded (that
-   of the density of the outings on the map). Green and orange are told apart by the colour-blind (deuteranopia and
-   protanopia), the bars also say it with the answer on hover and the recommended months in words */
+/* what most outings say of the crowd, in the colours of the site: green for few people, a neutral grey when crowded,
+   orange when overcrowded. The colour-blind hardly tell this green from this orange: each bar says it in words on hover
+   or focus, and the recommended months are written below */
 .when-to-go-box {
-  --crowd-few: #5cb85c;
+  --crowd-few: var(--c2c-green);
   --crowd-crowded: #bfbfbf;
-  --crowd-overcrowded: #d9540a;
+  --crowd-overcrowded: var(--c2c-secondary);
 }
 
 .when-to-go-tags {
@@ -168,10 +169,64 @@ function monthTitle(month: WhenToGoMonth) {
 }
 
 .when-to-go-month {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
   align-items: center;
+  cursor: default;
+}
+
+.when-to-go-month:focus {
+  outline: none;
+}
+
+.when-to-go-month:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--c2c-link-text);
+  outline-offset: 2px;
+}
+
+/* the month in words, above its bar, on hover, or on tap and keyboard focus */
+.when-to-go-tip {
+  position: absolute;
+  bottom: calc(100% + 0.25rem);
+  left: 50%;
+  z-index: 2;
+  display: none;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  background: var(--c2c-text);
+  color: var(--app-surface);
+  font-size: 0.75rem;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.when-to-go-month:first-child .when-to-go-tip,
+.when-to-go-month:nth-child(2) .when-to-go-tip,
+.when-to-go-month:nth-child(3) .when-to-go-tip {
+  left: 0;
+  transform: none;
+}
+
+.when-to-go-month:last-child .when-to-go-tip,
+.when-to-go-month:nth-last-child(2) .when-to-go-tip,
+.when-to-go-month:nth-last-child(3) .when-to-go-tip {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+
+.when-to-go-month:hover .when-to-go-tip,
+.when-to-go-month:focus .when-to-go-tip {
+  display: block;
+}
+
+.when-to-go-month:hover .when-to-go-bar,
+.when-to-go-month:focus .when-to-go-bar {
+  filter: brightness(0.82);
 }
 
 .when-to-go-bar-area {
