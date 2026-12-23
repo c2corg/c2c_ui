@@ -13,15 +13,19 @@
         />
       </div>
 
-      <div v-if="hubs.length" class="hub-search-field">
+      <!-- shown from the start, to tell the way the search goes: the town, then its hub -->
+      <div class="hub-search-field">
         <label :for="`${id}-hub`">{{ $gettext('Leaving from') }}</label>
         <span class="hub-search-hub">
-          <span v-if="hubs.length === 1" :id="`${id}-hub`" class="hub-search-single">{{ hubLabel(hubs[0]) }}</span>
-          <span v-else class="select">
-            <select :id="`${id}-hub`" v-model="origin">
-              <option v-for="hub of hubs" :key="hub.id" :value="hub.id">{{ hubLabel(hub) }}</option>
-            </select>
-          </span>
+          <hub-select
+            :id="`${id}-hub`"
+            v-model:origin="origin"
+            :hubs="hubs"
+            :hubs-loading="hubsLoading"
+            :insee="insee"
+            :hub-label="hubLabel"
+            @select-saved="selectSavedHub"
+          />
           <span
             v-if="selectedHub && !selectedHub.cached"
             class="hub-search-new"
@@ -34,9 +38,6 @@
           </span>
         </span>
       </div>
-      <p v-else-if="hubsLoading" class="hub-search-field hub-search-loading">
-        <fa-icon icon="circle-notch" spin aria-hidden="true" /> {{ $gettext('Looking for the transport hubs') }}
-      </p>
 
       <div class="hub-search-field">
         <label :for="`${id}-date`">{{ $gettext('On') }}</label>
@@ -68,6 +69,7 @@
 import { computed, ref, useId, watch } from 'vue';
 import { type LocationQuery, useRoute, useRouter } from 'vue-router';
 
+import HubSelect from '@/components/itinevert/HubSelect.vue';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { useHubSearch } from '@/js/composables/hub-search';
 import { ensureItinevertSearch, useItinevertSearch } from '@/js/composables/itinevert-search';
@@ -105,6 +107,10 @@ const {
   errorMessageOf,
   loadHubs,
   selectTown,
+  townKey,
+  savedTown,
+  selectSavedHub,
+  rememberSelectedHub,
 } = useHubSearch(activeSearch.value?.date);
 
 // arriving with a search in the url (a link, a reload): the form is shown, to change or remove it
@@ -116,8 +122,10 @@ const searching = ref(false);
 
 // The town field shows the town of the search of the url, which a link or a reload gives with the hub only: it is
 // built again (the key) when the search is known
-const townKey = ref(0);
 const townProposition = computed(() => {
+  if (savedTown.value) {
+    return savedTown.value;
+  }
   const answer = itinevert.value;
   if (!activeSearch.value || answer?.origin !== activeSearch.value.origin) {
     return null;
@@ -144,6 +152,7 @@ watch(
     insee.value = answer.origin_insee;
     origin.value = answer.origin;
     date.value = answer.date;
+    savedTown.value = null;
     townKey.value += 1;
     void loadHubs();
   },
@@ -163,6 +172,7 @@ async function search() {
   try {
     // computed before the listing reads it
     await ensureItinevertSearch(searchQuery);
+    rememberSelectedHub();
     const query: LocationQuery = { ...route.query, ...searchQuery };
     if (!(ITINEVERT_POSITION_QUERY_KEY in searchQuery)) {
       delete query[ITINEVERT_POSITION_QUERY_KEY];
@@ -225,18 +235,12 @@ function clearSearch() {
   min-height: 2.5rem;
 }
 
-.hub-search-single {
-  font-weight: normal;
-}
 
 .hub-search-new {
   color: var(--c2c-grey-dark);
   cursor: help;
 }
 
-.hub-search-loading {
-  align-self: center;
-}
 
 .hub-search-actions {
   display: flex;

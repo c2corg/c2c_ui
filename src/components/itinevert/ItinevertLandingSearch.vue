@@ -5,21 +5,27 @@
         <!-- the input of input-address takes no id: a caption, not a label -->
         <span class="landing-search-caption">{{ $gettext('I leave from the town') }}</span>
         <input-address
+          :key="townKey"
+          :default-address="savedTown"
           :placeholder="$gettext('Enter a town')"
           :show-address-propositions="true"
           @update:props="selectTown"
         />
       </div>
 
-      <div v-if="hubs.length" class="landing-search-field">
+      <!-- shown from the start, to tell the way the search goes: the town, then its hub -->
+      <div class="landing-search-field">
         <label :for="`${id}-hub`">{{ $gettext('From the transport hub') }}</label>
         <span class="landing-search-hub">
-          <span v-if="hubs.length === 1" :id="`${id}-hub`" class="landing-search-single">{{ hubLabel(hubs[0]) }}</span>
-          <span v-else class="select is-fullwidth">
-            <select :id="`${id}-hub`" v-model="origin">
-              <option v-for="hub of hubs" :key="hub.id" :value="hub.id">{{ hubLabel(hub) }}</option>
-            </select>
-          </span>
+          <hub-select
+            :id="`${id}-hub`"
+            v-model:origin="origin"
+            :hubs="hubs"
+            :hubs-loading="hubsLoading"
+            :insee="insee"
+            :hub-label="hubLabel" fullwidth
+            @select-saved="selectSavedHub"
+          />
           <span
             v-if="selectedHub && !selectedHub.cached"
             class="landing-search-new"
@@ -32,9 +38,6 @@
           </span>
         </span>
       </div>
-      <p v-else-if="hubsLoading" class="landing-search-field landing-search-loading">
-        <fa-icon icon="circle-notch" spin aria-hidden="true" /> {{ $gettext('Looking for the transport hubs') }}
-      </p>
 
       <div class="landing-search-field">
         <label :for="`${id}-date`">{{ $gettext('On') }}</label>
@@ -92,6 +95,7 @@
 import { computed, ref, useId } from 'vue';
 import { useRouter } from 'vue-router';
 
+import HubSelect from '@/components/itinevert/HubSelect.vue';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { useHubSearch } from '@/js/composables/hub-search';
 import { ensureItinevertSearch } from '@/js/composables/itinevert-search';
@@ -114,6 +118,7 @@ const {
   today,
   maxDate,
   town,
+  insee,
   date,
   hubs,
   origin,
@@ -124,6 +129,10 @@ const {
   hubLabel,
   errorMessageOf,
   selectTown,
+  townKey,
+  savedTown,
+  selectSavedHub,
+  rememberSelectedHub,
 } = useHubSearch();
 
 const activities = ITINEVERT_ACTIVITIES;
@@ -178,6 +187,7 @@ async function search() {
   try {
     // computed before the listing reads it
     await ensureItinevertSearch(searchQuery);
+    rememberSelectedHub();
     await router.push({ name: 'routes', query: buildListingQuery(searchQuery, level.value, activity.value) });
   } catch (error) {
     errorMessage.value = errorMessageOf(error);
@@ -215,9 +225,6 @@ async function search() {
   font-style: italic;
 }
 
-.landing-search-loading {
-  align-self: center;
-}
 
 .landing-search-levels {
   margin-top: 1.5rem;

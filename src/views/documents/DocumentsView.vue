@@ -64,6 +64,7 @@
           <near-me-button v-if="documentAreGeoLocalized" class="header-item" />
         </span>
       </div>
+      <itinevert-search-summary v-if="documentType === 'route'" :total="documents?.total" />
 
       <!-- the map is hidden in the list of a phone: its filter on the extent is shown on the line of the filters (C2cMap) -->
       <query-items class="filter-section" :list-mode="listMode" @documents-load="onQueryDocumentsLoad">
@@ -186,6 +187,7 @@ import { normalizedPageQuery } from './utils/page-query';
 import { MAX_RESULTS_WIDTH, MIN_RESULTS_WIDTH, useResultsSplitter } from './utils/results-splitter';
 
 import HubSearchForm from '@/components/itinevert/HubSearchForm.vue';
+import ItinevertSearchSummary from '@/components/itinevert/ItinevertSearchSummary.vue';
 import type C2cMap from '@/components/map/C2cMap.vue';
 import { searchOverlayFilters } from '@/components/map/density-overlays';
 import { LazyMapView } from '@/components/map/lazy-map-view';

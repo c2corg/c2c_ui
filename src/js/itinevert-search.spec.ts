@@ -105,5 +105,7 @@ describe('itinevert search', () => {
     const error = { response: { data: { errors: [{ description: 'date_out_of_range' }] } } };
     expect(errorId(error)).toBe('date_out_of_range');
     expect(errorId(new Error('network'))).toBeNull();
+    // a server without Itinévert (not deployed yet)
+    expect(errorId({ response: { status: 404, data: 'Not Found' } })).toBe('itinevert_unavailable');
   });
 });
