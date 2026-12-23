@@ -45,10 +45,10 @@
           <button
             type="button"
             class="sheet-outing-button"
-            :disabled="!hasGpsTrack(document)"
+            :disabled="!hasGpsTrack(document) || addingTrack !== null"
             :title="$gettext('Add to my outing')"
             :aria-label="$gettext('Add to my outing')"
-            @click="addDocumentToOuting(document!)"
+            @click="addSheetToOuting(document!)"
           >
             <fa-icon icon="plus" />
           </button>
@@ -163,8 +163,12 @@ function addDocumentToOuting(document: C2cDocument) {
   const title = $documentUtils.getDocumentTitle(document, $language.current ?? undefined);
   yetixEvents.emit('addFeature', { geometry: geometryToLonLat(JSON.parse(document.geometry!.geom_detail!)) });
   Yetix.setFeaturesTitle(title);
-  mapElement.value!.closeSheet();
   void showAdded(1, title);
+}
+
+function addSheetToOuting(document: C2cDocument) {
+  addDocumentToOuting(document);
+  mapElement.value!.closeSheet();
 }
 
 // a track of the map: the map has it simplified and without its elevations, the document has it whole

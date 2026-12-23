@@ -594,7 +594,7 @@
             v-if="!isPartnerTrack(entry.document)"
             name="track-actions"
             :document="entry.document"
-            :close="closeTrackPanel"
+            :close="() => closeTrackEntry(entry)"
           />
         </li>
       </ul>
@@ -3602,6 +3602,15 @@ function closeTrackPanel() {
   highlightTrack(null);
 }
 
+// The page is done with a track of the list, maybe after a request: the list goes, or the sheet of this track, but not
+// what was opened since
+function closeTrackEntry(entry: TrackEntry) {
+  const shown = sheetDocument.value;
+  if (shown ? shown.document_id !== entry.document.document_id : !trackPanelEntries.value.includes(entry)) return;
+  closeSheet();
+  closeTrackPanel();
+}
+
 // How far from a click, in pixels, the documents are listed when the overlay is a heatmap, and how many (the most
 // recent ones; the API says when there are more)
 const RECENT_CLICK_RADIUS = 20;
@@ -5538,7 +5547,7 @@ defineExpose({
   --layer-panel-background: rgb(0, 59, 136, 0.8);
 
   position: absolute;
-  z-index: 4;
+  z-index: 5;
   display: flex;
   flex-direction: column;
   max-height: 100%;
@@ -6122,7 +6131,7 @@ html[data-theme='dark'] .ol-control-use-map-as-filter.ol-control-use-map-as-filt
 
 .ol-track-panel {
   position: absolute;
-  /* over the credits of the map */
+  /* over the credits of the map, under the drawer of the layers */
   z-index: 4;
   right: 0.5em;
   bottom: calc(0.5em + var(--map-inset-bottom));
