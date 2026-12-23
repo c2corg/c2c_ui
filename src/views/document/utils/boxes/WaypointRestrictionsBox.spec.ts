@@ -136,6 +136,23 @@ describe('WaypointRestrictionsBox', () => {
     expect(line.find('.restriction-text').classes()).toContain('is-folded');
   });
 
+  it('counts the full lines of a text, not its blank lines, and leaves them out of the folded text', async () => {
+    // four paragraphs, as the FFVL writes them: shown whole
+    const four = mountBox([restriction({ restrictions: 'Un\r\n\r\nDeux\r\n\r\nTrois\r\n\r\nQuatre' })]);
+    expect(four.find('.restriction-text').classes()).not.toContain('is-folded');
+    expect(four.find('button.restriction-more').exists()).toBe(false);
+
+    // five: folded, its first full lines one after the other
+    const wrapper = mountBox([restriction({ restrictions: 'Un\r\n\r\nDeux\r\n\r\nTrois\r\n\r\nQuatre\r\n\r\nCinq' })]);
+    const text = wrapper.find('.restriction-text');
+    expect(text.classes()).toContain('is-folded');
+    expect(text.text()).toBe('Un\nDeux\nTrois\nQuatre\nCinq');
+
+    // unfolded, the text as written, its paragraphs apart
+    await wrapper.find('button.restriction-more').trigger('click');
+    expect(text.text()).toContain('Un\r\n\r\nDeux');
+  });
+
   it('shows the texts as text, not as HTML', () => {
     const wrapper = mountBox([restriction({ restrictions: '<b>Interdit</b> <img src=x onerror=alert(1)>' })]);
 

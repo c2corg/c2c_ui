@@ -18,7 +18,7 @@
            below it -->
       <div v-for="field of fieldsOf(restriction)" :key="field.key" class="restriction-field">
         <p class="has-text-weight-bold">{{ field.label }}</p>
-        <p :id="field.id" class="restriction-text" :class="{ 'is-folded': folded(field) }">{{ field.text }}</p>
+        <p :id="field.id" class="restriction-text" :class="{ 'is-folded': folded(field) }">{{ shownText(field) }}</p>
         <button
           v-if="field.long"
           type="button"
@@ -93,11 +93,19 @@ const hasText = (text: string | null | undefined) => !!text?.trim();
 const NOTHING = /^\s*(r\.?\s*a\.?\s*s\.?|rien à signaler|néant|aucune?|non|sans objet)\s*$/i;
 const meaningful = (text: string | null | undefined) => hasText(text) && !NOTHING.test(text as string);
 
-// Long: more lines than the folded text shows (FOLDED_LINES, in the CSS too), or as many characters as fill them on a
-// phone. A folded text shows its first lines; its button shows the rest
-const FOLDED_LINES = 5;
-const LONG_CHARACTERS = 350;
-const isLong = (text: string) => text.trim().split('\n').length > FOLDED_LINES || text.trim().length > LONG_CHARACTERS;
+// the lines of a text, as the FFVL writes them (\r\n), without its blank lines: those only part its paragraphs
+const fullLines = (text: string) =>
+  text
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+// Long: more full lines than the folded text shows (FOLDED_LINES, in the CSS too), or as many characters as fill them
+// on a phone. A folded text shows its first full lines, its blank lines left out; its button shows the whole text
+const FOLDED_LINES = 4;
+const LONG_CHARACTERS = 280;
+const isLong = (text: string) => fullLines(text).length > FOLDED_LINES || text.trim().length > LONG_CHARACTERS;
 
 // the restrictions and the warnings, those that say something
 const fieldsOf = (restriction: WaypointRestriction) =>
@@ -110,6 +118,7 @@ const fieldsOf = (restriction: WaypointRestriction) =>
       key,
       label,
       text: text as string,
+      foldedText: fullLines(text as string).join('\n'),
       long: isLong(text as string),
       // the id of the text, for the button that unfolds it
       id: `restriction-${restriction.source}-${key}`,
@@ -118,6 +127,8 @@ const fieldsOf = (restriction: WaypointRestriction) =>
 // the texts unfolded by their button
 const unfolded = reactive(new Set<string>());
 const folded = (field: { id: string; long: boolean }) => field.long && !unfolded.has(field.id);
+const shownText = (field: { id: string; long: boolean; text: string; foldedText: string }) =>
+  folded(field) ? field.foldedText : field.text;
 function toggle(id: string) {
   if (unfolded.has(id)) unfolded.delete(id);
   else unfolded.add(id);
@@ -160,8 +171,8 @@ const siteUrl = (restriction: WaypointRestriction) =>
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 5;
-  line-clamp: 5;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
 }
 
 .restriction-more {
