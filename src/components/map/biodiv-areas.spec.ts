@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 
 import {
   BIODIV_KINDS,
+  BIODIV_STATUSES,
   biodivKind,
   biodivKindOf,
   biodivRuleName,
+  biodivStatus,
+  biodivStatusOf,
   geometryAreaKm2,
   isAerialArea,
   isAerialRule,
@@ -55,11 +58,31 @@ describe('biodiv-areas', () => {
     expect(biodivKind('Zone de quiétude du Lagopède alpin')).toBe('quiet-zone');
   });
 
-  it('gives each kind its own colour, and a colour to an unknown kind', () => {
-    const colors = [...BIODIV_KINDS, OTHER_KIND].map(({ color }) => color);
-    expect(new Set(colors).size).toBe(colors.length);
+  it('gives each kind its label, and one to an unknown kind', () => {
+    const labels = [...BIODIV_KINDS, OTHER_KIND].map(({ label }) => label);
+    expect(new Set(labels).size).toBe(labels.length);
     expect(biodivKindOf('grouse').label).toBe('Grouse and ptarmigan');
     expect(biodivKindOf('unknown')).toBe(OTHER_KIND);
+  });
+
+  it('tells a regulated area from a recommended one, in the colours of the Swiss map', () => {
+    // the regulations Biodiv'Sports gives
+    expect(biodivStatus('other', [{ code: 'CAMPING-FORBIDDEN', name: 'Camping interdit' }])).toBe('regulated');
+    // a reserve or an order of protection without them
+    expect(biodivStatus('nature-reserve', [])).toBe('regulated');
+    expect(biodivStatus('biotope-order', undefined)).toBe('regulated');
+    // the area of a species
+    expect(biodivStatus('grouse', [])).toBe('recommended');
+    expect(biodivStatus(undefined, undefined)).toBe('recommended');
+    expect(BIODIV_STATUSES.regulated.color).toBe('rgb(251, 52, 24)');
+    expect(BIODIV_STATUSES.recommended.color).toBe('rgb(251, 201, 0)');
+  });
+
+  it('takes the status kept by the map, or tells it again from the kind and rules of an older one', () => {
+    expect(biodivStatusOf({ status: 'regulated', kind: 'grouse' })).toBe(BIODIV_STATUSES.regulated);
+    expect(biodivStatusOf({ status: 'recommended', kind: 'nature-reserve' })).toBe(BIODIV_STATUSES.recommended);
+    expect(biodivStatusOf({ kind: 'nature-reserve' })).toBe(BIODIV_STATUSES.regulated);
+    expect(biodivStatusOf({ status: 'unknown', kind: 'grouse' })).toBe(BIODIV_STATUSES.recommended);
   });
 
   it('tells what concerns flying', () => {
