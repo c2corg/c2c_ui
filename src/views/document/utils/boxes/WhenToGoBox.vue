@@ -5,8 +5,8 @@
       <p v-if="result.busyness" class="when-to-go-tags">
         <span class="tag when-to-go-busyness" :class="`is-${result.busyness}`">{{ busynessLabel }}</span>
       </p>
-      <!-- the outings by month, compared with the busiest one, in the colour of how crowded they say it was: green when
-           quiet, orange when crowded -->
+      <!-- the outings by month, compared with the busiest one, in the colour of what most of them say of the crowd:
+           green for few people, grey when crowded, orange when overcrowded; hatched with too few answers -->
       <div class="when-to-go-chart" role="img" :aria-label="chartLabel">
         <div
           v-for="month of result.months"
@@ -16,14 +16,19 @@
           :title="monthTitle(month)"
         >
           <div class="when-to-go-bar-area">
-            <div v-if="month.inSeason" class="when-to-go-bar" :style="barStyle(month)" />
+            <div
+              v-if="month.inSeason"
+              class="when-to-go-bar"
+              :class="`is-${month.crowd}`"
+              :style="{ height: `${Math.max(month.height, 0.08) * 100}%` }"
+            />
             <div v-else class="when-to-go-bar is-off-season" />
           </div>
           <span class="when-to-go-letter" aria-hidden="true">{{ $dateUtils.month(month.month).charAt(0) }}</span>
         </div>
       </div>
       <p v-if="periodLabel" class="when-to-go-period">
-        <strong>{{ result.quietCompared ? $gettext('Recommended period:') : $gettext('Least busy period:') }}</strong>
+        <strong>{{ result.fewPeople ? $gettext('Recommended period:') : $gettext('Least busy period:') }}</strong>
         {{ periodLabel }}
       </p>
     </template>
@@ -111,29 +116,29 @@ const chartLabel = computed(() =>
     .join(', ')
 );
 
+// "July: 115 outings, most say “overcrowded”"
 function monthTitle(month: WhenToGoMonth) {
-  return $ngettext('%{month}: %{n} outing', '%{month}: %{n} outings', month.outings, {
+  const outings = $ngettext('%{month}: %{n} outing', '%{month}: %{n} outings', month.outings, {
     month: $dateUtils.month(month.month),
     n: month.outings,
   });
-}
-
-// the height of the bar (its outings), and its colour (how crowded): light green when quiet, orange when crowded
-function barStyle(month: WhenToGoMonth) {
-  const quiet = Math.round((1 - (month.rank ?? 1)) * 100);
-  return {
-    height: `${Math.max(month.height, 0.08) * 100}%`,
-    backgroundColor: `color-mix(in oklab, var(--crowding-quiet) ${quiet}%, var(--crowding-crowded))`,
-  };
+  if (!month.inSeason) {
+    return outings;
+  }
+  return month.frequentation
+    ? `${outings}, ${$gettext('most say “%{answer}”', { answer: $gettext(month.frequentation, 'frequentation_types') })}`
+    : `${outings}, ${$gettext('not enough answers about the crowd')}`;
 }
 </script>
 
 <style scoped>
-/* from quiet to crowded: a light green to an orange, of lightness apart, told apart by the colour-blind (deuteranopia
-   and protanopia), the orange of the density of the outings on the map */
+/* what most outings say of the crowd: green for few people, a neutral grey when crowded, orange when overcrowded (that
+   of the density of the outings on the map). Green and orange are told apart by the colour-blind (deuteranopia and
+   protanopia), the bars also say it with the answer on hover and the recommended months in words */
 .when-to-go-box {
-  --crowding-quiet: #b5dbb0;
-  --crowding-crowded: #e0640f;
+  --crowd-few: #5cb85c;
+  --crowd-crowded: #bfbfbf;
+  --crowd-overcrowded: #d9540a;
 }
 
 .when-to-go-tags {
@@ -142,21 +147,17 @@ function barStyle(month: WhenToGoMonth) {
 
 /* the colours of the bars, lighter */
 .when-to-go-busyness.is-quiet {
-  background: color-mix(in oklab, var(--crowding-quiet) 45%, var(--app-surface));
+  background: color-mix(in oklab, var(--crowd-few) 22%, var(--app-surface));
   color: #2e6b2a;
 }
 
 .when-to-go-busyness.is-busy {
-  background: color-mix(
-    in oklab,
-    color-mix(in oklab, var(--crowding-quiet), var(--crowding-crowded)) 25%,
-    var(--app-surface)
-  );
-  color: #6b4a12;
+  background: color-mix(in oklab, var(--crowd-crowded) 45%, var(--app-surface));
+  color: var(--c2c-grey-darker);
 }
 
 .when-to-go-busyness.is-very-busy {
-  background: color-mix(in oklab, var(--crowding-crowded) 20%, var(--app-surface));
+  background: color-mix(in oklab, var(--crowd-overcrowded) 18%, var(--app-surface));
   color: #8a3a00;
 }
 
@@ -183,6 +184,27 @@ function barStyle(month: WhenToGoMonth) {
 .when-to-go-bar {
   width: 100%;
   border-radius: 4px 4px 0 0;
+}
+
+.when-to-go-bar.is-few {
+  background: var(--crowd-few);
+}
+
+.when-to-go-bar.is-crowded {
+  background: var(--crowd-crowded);
+}
+
+.when-to-go-bar.is-overcrowded {
+  background: var(--crowd-overcrowded);
+}
+
+/* too few answers to tell */
+.when-to-go-bar.is-unknown {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--c2c-grey-lighter) 0 3px,
+    color-mix(in oklab, var(--c2c-grey-lighter) 40%, var(--app-surface)) 3px 6px
+  );
 }
 
 .when-to-go-bar.is-off-season {

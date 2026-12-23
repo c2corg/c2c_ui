@@ -1,8 +1,14 @@
-// The box "When to go" of a route (#5765): its outings by month, how busy the route is compared with the other routes
-// of its activity, and the months to go, those of the season that its outings say are the least crowded. The ranks come
-// from the API (GET /routes/:id/crowding), computed every night among the routes of the same activity: no threshold
-// here but the middle of the ranks.
+// The box "Frequentation" of a route (#5765): its outings by month, in the colour of what most of them say of the crowd
+// (frequentation), how busy the route is compared with the other routes of its activity, and the months to go: those
+// of the season when few people are met. From the API (GET /routes/:id/crowding), computed every night.
 import type { RouteCrowding } from '@/js/apis/c2c/schemas';
+
+// the answers of the outings about the crowd, from the least to the most
+export const FREQUENTATIONS = ['quiet', 'some', 'crowded', 'overcrowded'] as const;
+export type Frequentation = (typeof FREQUENTATIONS)[number];
+
+// the colour of a bar: few people (quiet, some), crowded, overcrowded; unknown with too few answers
+export type Crowd = 'few' | 'crowded' | 'overcrowded' | 'unknown';
 
 // a month of the chart, 0 for January
 export interface WhenToGoMonth {
@@ -10,9 +16,10 @@ export interface WhenToGoMonth {
   outings: number;
   // the height of the bar: its outings compared with the busiest month of the route, 0 to 1; 0 out of season
   height: number;
-  // how crowded, compared with the months of the other routes of the activity: 0 (the least) to 1; null out of season
-  rank: number | null;
   inSeason: boolean;
+  // what most of its outings say (the median answer); null with fewer than MIN_ANSWERS, or out of season
+  frequentation: Frequentation | null;
+  crowd: Crowd;
   recommended: boolean;
 }
 
@@ -22,14 +29,13 @@ export interface WhenToGo {
   months: WhenToGoMonth[];
   // compared with the other routes of the activity; null with too few outings telling how crowded it was
   busyness: Busyness | null;
-  // the months to go (0 for January), and whether they are quiet compared with the other routes or only the least
-  // crowded of this one
+  // the months to go (0 for January), and whether few people are met then or they are only the least crowded months
   recommended: number[];
-  quietCompared: boolean;
+  fewPeople: boolean;
 }
 
-// the outings telling how crowded it was that a recommendation needs, as the rank of the route in the API
-const MIN_RATED = 10;
+// the answers a month needs for its colour
+export const MIN_ANSWERS = 5;
 
 export function busynessOf(rank: number | null): Busyness | null {
   if (rank === null) {
@@ -39,45 +45,67 @@ export function busynessOf(rank: number | null): Busyness | null {
   return rank >= 0.8 ? 'very-busy' : rank >= 0.5 ? 'busy' : 'quiet';
 }
 
+// the median answer: the first one that half of the answers reach; null with too few answers
+export function medianFrequentation(counts: Record<Frequentation, number>): Frequentation | null {
+  const total = FREQUENTATIONS.reduce((sum, level) => sum + counts[level], 0);
+  if (total < MIN_ANSWERS) {
+    return null;
+  }
+  let reached = 0;
+  for (const level of FREQUENTATIONS) {
+    reached += counts[level];
+    if (reached * 2 >= total) {
+      return level;
+    }
+  }
+  return null;
+}
+
+const crowdOf = (frequentation: Frequentation | null): Crowd =>
+  frequentation === null ? 'unknown' : frequentation === 'quiet' || frequentation === 'some' ? 'few' : frequentation;
+
 // null for a route without months: fewer than 20 outings
 export function whenToGo(crowding: RouteCrowding): WhenToGo | null {
   if (!crowding.months.length) {
     return null;
   }
   const byMonth = new Map(crowding.months.map((month) => [month.month - 1, month]));
-  const inSeason = crowding.months.filter((month) => month.in_season && month.rank !== null);
+  const inSeason = crowding.months.filter((month) => month.in_season);
   const peak = Math.max(...inSeason.map((month) => month.outings), 1);
+  const medians = new Map(crowding.months.map((month) => [month.month - 1, medianFrequentation(month.frequentation)]));
 
-  let recommended: number[] = [];
-  let quietCompared = false;
-  if (crowding.rated >= MIN_RATED && inSeason.length) {
-    // less crowded than half of the months of the other routes
-    recommended = inSeason.filter((month) => month.rank! < 0.5).map((month) => month.month - 1);
-    quietCompared = recommended.length > 0;
-    if (!quietCompared) {
-      // else the least crowded third of the season of the route
-      const ranks = inSeason.map((month) => month.rank!);
-      const [low, high] = [Math.min(...ranks), Math.max(...ranks)];
-      recommended = inSeason.filter((month) => month.rank! <= low + (high - low) / 3).map((month) => month.month - 1);
-    }
+  // the months of the season whose answers are known: those when few people are met, else the least crowded ones if
+  // they are less crowded than others
+  const known = inSeason
+    .map((month) => month.month - 1)
+    .filter((month) => medians.get(month))
+    .map((month) => ({ month, level: FREQUENTATIONS.indexOf(medians.get(month)!) }));
+  let recommended = known.filter(({ level }) => level <= 1).map(({ month }) => month);
+  const fewPeople = recommended.length > 0;
+  if (!fewPeople && known.length) {
+    const levels = known.map(({ level }) => level);
+    const [low, high] = [Math.min(...levels), Math.max(...levels)];
+    recommended = low < high ? known.filter(({ level }) => level === low).map(({ month }) => month) : [];
   }
 
   return {
     months: Array.from({ length: 12 }, (_, month) => {
       const data = byMonth.get(month);
       const season = !!data?.in_season;
+      const frequentation = season ? (medians.get(month) ?? null) : null;
       return {
         month,
         outings: data?.outings ?? 0,
         height: season ? data!.outings / peak : 0,
-        rank: season ? (data!.rank ?? null) : null,
         inSeason: season,
+        frequentation,
+        crowd: crowdOf(frequentation),
         recommended: recommended.includes(month),
       };
     }),
     busyness: busynessOf(crowding.rank),
     recommended,
-    quietCompared,
+    fewPeople,
   };
 }
 

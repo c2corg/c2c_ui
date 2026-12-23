@@ -1,61 +1,81 @@
 import { describe, expect, it } from 'vitest';
 
-import { busynessOf, periods, whenToGo } from './when-to-go';
+import { busynessOf, medianFrequentation, periods, whenToGo } from './when-to-go';
 
 import type { RouteCrowding } from '@/js/apis/c2c/schemas';
 
-const month = (number: number, outings: number, rank: number | null, inSeason = true) => ({
+// a month: its outings, and the answers quiet, some, crowded, overcrowded
+const month = (number: number, outings: number, answers: number[], inSeason = true) => ({
   month: number,
   outings,
-  rated: outings,
+  frequentation: { quiet: answers[0]!, some: answers[1]!, crowded: answers[2]!, overcrowded: answers[3]! },
   in_season: inSeason,
-  rank: inSeason ? rank : null,
 });
 
-const crowding = (months: RouteCrowding['months'], rank: number | null = 0.9, rated = 100): RouteCrowding => ({
+const crowding = (months: RouteCrowding['months'], rank: number | null = 0.9): RouteCrowding => ({
   outings: months.reduce((sum, m) => sum + m.outings, 0),
-  rated,
+  rated: 100,
   rank,
   months,
 });
 
+describe('medianFrequentation', () => {
+  it('is what half of the answers reach', () => {
+    // the Cosmiques in June and in September, Chamechaude in April
+    expect(medianFrequentation({ quiet: 3, some: 19, crowded: 15, overcrowded: 49 })).toBe('overcrowded');
+    expect(medianFrequentation({ quiet: 0, some: 15, crowded: 17, overcrowded: 9 })).toBe('crowded');
+    expect(medianFrequentation({ quiet: 1, some: 13, crowded: 4, overcrowded: 2 })).toBe('some');
+  });
+
+  it('needs 5 answers', () => {
+    expect(medianFrequentation({ quiet: 4, some: 0, crowded: 0, overcrowded: 0 })).toBeNull();
+  });
+});
+
 describe('whenToGo', () => {
-  it('recommends the months of the season quieter than the middle of the other routes', () => {
+  it('recommends the months of the season when few people are met, in the colour of the answers', () => {
     const result = whenToGo(
       crowding([
-        month(5, 70, 0.7),
-        month(6, 139, 0.9),
-        month(7, 115, 0.95),
-        month(8, 67, 0.85),
-        month(9, 70, 0.4),
-        month(10, 55, 0.3),
-        month(11, 2, null, false),
+        month(1, 142, [0, 17, 17, 17]),
+        month(2, 109, [1, 6, 13, 22]),
+        month(3, 77, [3, 4, 14, 14]),
+        month(4, 56, [1, 13, 4, 2]),
+        month(11, 24, [3, 1, 6, 4], false),
+        month(12, 76, [2, 5, 6, 20]),
       ])
     )!;
-    expect(result.recommended).toEqual([8, 9]);
-    expect(result.quietCompared).toBe(true);
-    expect(result.busyness).toBe('very-busy');
-    // the busiest month is the top of the chart; out of season: no bar
-    expect(result.months[5]!.height).toBe(1);
-    expect(result.months[10]).toMatchObject({ outings: 2, height: 0, rank: null, inSeason: false, recommended: false });
-    expect(result.months[9]!.rank).toBe(0.3);
-    expect(result.months[0]).toMatchObject({ outings: 0, height: 0, inSeason: false });
+    expect(result.recommended).toEqual([3]);
+    expect(result.fewPeople).toBe(true);
+    expect(result.months.map((m) => m.crowd)).toEqual([
+      'crowded',
+      'overcrowded',
+      'crowded',
+      'few',
+      ...Array(6).fill('unknown'),
+      // out of season: no colour
+      'unknown',
+      'overcrowded',
+    ]);
+    expect(result.months[0]!.height).toBe(1);
+    expect(result.months[10]).toMatchObject({ outings: 24, height: 0, inSeason: false, frequentation: null });
   });
 
-  it('else recommends the least crowded third of the season of the route', () => {
-    const result = whenToGo(crowding([month(1, 50, 0.9), month(2, 40, 0.95), month(3, 30, 0.6)]))!;
-    expect(result.recommended).toEqual([2]);
-    expect(result.quietCompared).toBe(false);
+  it('else recommends the least crowded months, if some are less crowded than others', () => {
+    const result = whenToGo(crowding([month(6, 139, [3, 19, 15, 49]), month(9, 70, [0, 15, 17, 9])]))!;
+    expect(result.recommended).toEqual([8]);
+    expect(result.fewPeople).toBe(false);
+    const same = whenToGo(crowding([month(6, 50, [0, 0, 0, 10]), month(7, 50, [0, 0, 0, 10])]))!;
+    expect(same.recommended).toEqual([]);
   });
 
-  it('recommends nothing with too few outings telling how crowded it was', () => {
-    const result = whenToGo(crowding([month(1, 50, 0.2), month(2, 40, 0.3)], null, 4))!;
+  it('leaves the months with too few answers out of the recommendation', () => {
+    const result = whenToGo(crowding([month(6, 50, [3, 0, 0, 0]), month(7, 50, [0, 0, 5, 5])]))!;
+    expect(result.months[5]!.crowd).toBe('unknown');
     expect(result.recommended).toEqual([]);
-    expect(result.busyness).toBeNull();
   });
 
   it('has nothing to show for a route with few outings', () => {
-    expect(whenToGo(crowding([], null, 0))).toBeNull();
+    expect(whenToGo(crowding([], null))).toBeNull();
   });
 });
 
