@@ -403,7 +403,15 @@ import type { Activity, Geometry } from '@/js/apis/tracking-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { CONFIDENT_FIT } from '@/js/geo/locate-images';
 import { hasTimedTrack, locateOutingImages } from '@/js/locate-outing-images';
-import { OutingFill, ROUTE_FIELDS, routeFacts, trackFacts, type TrackTimes } from '@/js/outing-fill';
+import {
+  OutingFill,
+  ROUTE_FIELDS,
+  ROUTE_HEIGHTS,
+  ROUTE_RATINGS,
+  routeFacts,
+  trackFacts,
+  type TrackTimes,
+} from '@/js/outing-fill';
 import { trackTimeZone } from '@/js/time-zone';
 import { notify, toast } from '@/js/toast';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
@@ -426,6 +434,7 @@ const {
   saveWithoutPublishing,
 } = useDocumentEdition({
   afterLoad,
+  afterRestore,
   beforeSave,
   afterSaved,
 });
@@ -568,17 +577,33 @@ function followElevation({ from, to }: { from: string; to: string }) {
   }
 }
 
+// the activities the routes last filled for: the figures of others are hidden, but would be stored and found by the
+// searches (a tracker activity recorded as a hike on a ski touring route, an activity changed by the user)
+let routesFilledFor: string | null = null;
+const activitiesKey = (doc: C2cDocument | undefined) => (doc?.activities ?? []).join(',');
+
 // the fields the linked routes fill, recomputed from all of them on each link or unlink: what they filled before goes
-// back first (see routeFacts())
-function fillFromRoutes() {
+// back first (see routeFacts()). On a change of the activities, the routes do not fill them again: the user who
+// unchecked the last one is choosing another, and meanwhile no figure (routeFacts() would take those of the activity
+// of the routes, hidden without any activity)
+function fillFromRoutes({ activities = true } = {}) {
   const doc = document.value!;
   fill ??= new OutingFill(doc);
   fill.giveBack('route');
   // the activities not filled by the routes (entered, given in the url, by the track) choose the figures they fill
-  fill.write(
-    'route',
-    routeFacts(routes(), (route) => $documentUtils.getDocumentTitle(route, doc.locales?.[0]?.lang), doc.activities)
+  const facts = routeFacts(
+    routes(),
+    (route) => $documentUtils.getDocumentTitle(route, doc.locales?.[0]?.lang),
+    doc.activities
   );
+  if (!activities) {
+    delete facts.activities;
+    if (!doc.activities?.length) {
+      [...ROUTE_HEIGHTS, ...ROUTE_RATINGS].forEach((field) => delete facts[field]);
+    }
+  }
+  fill.write('route', facts);
+  routesFilledFor = activitiesKey(doc);
 }
 
 const routes = () => document.value!.associations!.routes!;
@@ -655,6 +680,8 @@ function afterLoad() {
     }
   }
   fill = new OutingFill(doc);
+  // the activities as loaded (a draft): the figures the routes filled for them stay, until the activities change
+  routesFilledFor = activitiesKey(doc);
   // a new outing: what the links that opened the form gave was filled, not entered. The routes they link, in their
   // order (not the one of the answers), fill it as any linked route
   if (mode.value === 'add' && !draftId.value) {
@@ -760,6 +787,17 @@ function setCurrentDate() {
   currentDate.value = getCurrentDateString();
 }
 
+// the copy of an edition left unsaved put back: its values count as entered (what filled the form as loaded may have
+// filled the same values: given back, they would be lost), and its activities are those its figures were filled for
+function afterRestore() {
+  const doc = document.value;
+  if (!doc) {
+    return;
+  }
+  fill = new OutingFill(doc);
+  routesFilledFor = activitiesKey(doc);
+}
+
 function beforeSave() {
   handleDates();
   quality.value!.beforeSave();
@@ -798,6 +836,16 @@ function getCurrentDateString() {
 }
 
 watch(showBothDates, handleDates);
+
+// the activities of a new outing changed (by the user, a track): the routes fill the figures of the new ones
+watch(
+  () => activitiesKey(document.value),
+  (key) => {
+    if (mode.value === 'add' && fill && key !== routesFilledFor && document.value?.associations?.routes?.length) {
+      fillFromRoutes({ activities: false });
+    }
+  }
+);
 
 // the track removed: what it filled goes back where not edited since, and the linked routes fill what is empty again
 function giveBackTrack() {

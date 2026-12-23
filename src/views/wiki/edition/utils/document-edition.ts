@@ -4,7 +4,8 @@
 //   const { document, fields, ... } = useDocumentEdition({ beforeSave });
 //
 // A view may give afterLoad(), beforeSave() and afterSave() hooks: they are called when the document is loaded,
-// before it's checked and saved, and once its saving has started; afterSaved() once an edited document is saved.
+// before it's checked and saved, and once its saving has started; afterSaved() once an edited document is saved,
+// afterRestore() once the copy of an edition left unsaved is put back.
 import {
   computed,
   getCurrentInstance,
@@ -37,6 +38,8 @@ import { useEditAutosave } from '@/views/wiki/edition/utils/edit-autosave';
 
 export type EditionHooks = {
   afterLoad?: () => void;
+  // the copy of an edition left unsaved put back in the document (edit-autosave.ts)
+  afterRestore?: () => void;
   beforeSave?: () => void;
   afterSave?: () => void;
   // once an edited document is saved, before leaving the form: its failures do not stop it
@@ -90,13 +93,17 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
 
   // a copy of the form while it is edited, offered back if it is left by mistake (src/pwa/edit-autosave.ts). A new
   // document has none of its own id: its copy is the one of its type and language, until saved
-  const autosave = useEditAutosave(document, () => {
-    if (author === null) {
-      return null;
-    }
-    const id = mode.value === 'edit' ? documentId.value : draftId.value ? `draft-${draftId.value}` : 'new';
-    return autosaveKey(author, documentType.value, id, lang.value);
-  });
+  const autosave = useEditAutosave(
+    document,
+    () => {
+      if (author === null) {
+        return null;
+      }
+      const id = mode.value === 'edit' ? documentId.value : draftId.value ? `draft-${draftId.value}` : 'new';
+      return autosaveKey(author, documentType.value, id, lang.value);
+    },
+    () => hooks.afterRestore?.()
+  );
 
   function cleanErrors() {
     for (const field of Object.values(fields.value)) {
