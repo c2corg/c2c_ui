@@ -43,6 +43,14 @@
       :icon="['miscs', 'paragliding']"
     />
 
+    <!-- the statistics of the outings of a route or of a waypoint: by year, by month, their season over the years -->
+    <tool-box-button
+      v-if="linkToOutingsStatistics"
+      :to="linkToOutingsStatistics"
+      :label="$gettext('Outings statistics')"
+      icon="chart-bar"
+    />
+
     <tool-box-button
       v-if="fundraiser"
       :label="$gettext('Contribute to maintainance')"
@@ -497,6 +505,20 @@ const linkToParaglidingOutings = computed(() => ({
     ].join(','),
   },
 }));
+
+// the outings statistics of a route (r) or of a waypoint (w), when it has outings: never an empty page
+const linkToOutingsStatistics = computed(() => {
+  const type = props.document.type;
+  if (type !== 'r' && type !== 'w') {
+    return null;
+  }
+  const recentOutings = (props.document.associations as { recent_outings?: { total?: number } } | undefined)
+    ?.recent_outings;
+  if (!recentOutings?.total) {
+    return null;
+  }
+  return { name: 'outings-stats', query: { [type]: String(props.document.document_id) } };
+});
 
 const shouldAddWheatherLink = computed(
   () => (props.document.type === 'w' || props.document.type === 'r') && props.document?.geometry?.geom
