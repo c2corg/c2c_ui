@@ -6,7 +6,7 @@
         <span class="tag when-to-go-busyness" :class="`is-${result.busyness}`">{{ busynessLabel }}</span>
       </p>
       <!-- the outings by month, compared with the busiest one, in the colour of how crowded they say it was: green when
-           quiet, grey when crowded -->
+           quiet, orange when crowded -->
       <div class="when-to-go-chart" role="img" :aria-label="chartLabel">
         <div
           v-for="month of result.months"
@@ -30,7 +30,7 @@
     <router-link
       v-if="softMobilityOutings"
       :to="{ name: 'outings', query: { r: String(document.document_id), owpt: 'true' } }"
-      class="button is-primary when-to-go-soft-mobility"
+      class="button when-to-go-soft-mobility"
     >
       <fa-icon icon="bus" />
       <span>{{
@@ -118,34 +118,46 @@ function monthTitle(month: WhenToGoMonth) {
   });
 }
 
-// the height of the bar (its outings), and its colour (how crowded): green when quiet, grey when crowded
+// the height of the bar (its outings), and its colour (how crowded): light green when quiet, orange when crowded
 function barStyle(month: WhenToGoMonth) {
-  const green = Math.round((1 - (month.rank ?? 1)) * 100);
+  const quiet = Math.round((1 - (month.rank ?? 1)) * 100);
   return {
     height: `${Math.max(month.height, 0.08) * 100}%`,
-    backgroundColor: `color-mix(in oklab, var(--c2c-green) ${green}%, var(--c2c-grey-light))`,
+    backgroundColor: `color-mix(in oklab, var(--crowding-quiet) ${quiet}%, var(--crowding-crowded))`,
   };
 }
 </script>
 
 <style scoped>
+/* from quiet to crowded: a light green to an orange, of lightness apart, told apart by the colour-blind (deuteranopia
+   and protanopia), the orange of the density of the outings on the map */
+.when-to-go-box {
+  --crowding-quiet: #b5dbb0;
+  --crowding-crowded: #e0640f;
+}
+
 .when-to-go-tags {
   margin-bottom: 0.75rem;
 }
 
-/* the colours of the bars: green when quiet, grey when crowded */
+/* the colours of the bars, lighter */
 .when-to-go-busyness.is-quiet {
-  background: color-mix(in oklab, var(--c2c-green) 20%, var(--app-surface));
-  color: color-mix(in oklab, var(--c2c-green) 55%, black);
+  background: color-mix(in oklab, var(--crowding-quiet) 45%, var(--app-surface));
+  color: #2e6b2a;
 }
 
 .when-to-go-busyness.is-busy {
-  background: color-mix(in oklab, var(--c2c-green) 12%, var(--c2c-grey-lighter));
+  background: color-mix(
+    in oklab,
+    color-mix(in oklab, var(--crowding-quiet), var(--crowding-crowded)) 25%,
+    var(--app-surface)
+  );
+  color: #6b4a12;
 }
 
 .when-to-go-busyness.is-very-busy {
-  background: var(--c2c-grey-lighter);
-  color: var(--c2c-grey-darker);
+  background: color-mix(in oklab, var(--crowding-crowded) 20%, var(--app-surface));
+  color: #8a3a00;
 }
 
 .when-to-go-chart {
