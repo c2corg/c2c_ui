@@ -732,7 +732,7 @@ describe('C2cMap', () => {
     await flushPromises();
     expect(map.layout['IGN maps'].visibility).toBe('visible');
     expect(map.layout['IGN Slopes'].visibility).toBe('visible');
-    expect(map.reloaded).toEqual(['IGN maps']);
+    expect(map.reloaded).toEqual(['IGN maps', 'IGN maps 3D']);
     expect(wrapper.find('.c2c-map-offline-chip').exists()).toBe(false);
     wrapper.unmount();
   });
@@ -4011,6 +4011,7 @@ describe('C2cMap', () => {
       // the TOP 25 at every zoom, also far from the camera (small zooms)
       expect(map.layout['IGN maps'].visibility).toBe('none');
       expect(map.layout['IGN maps 3D'].visibility).toBe('visible');
+      expect(map.zoomRanges['IGN maps 3D']).toEqual([0, 24]);
       expect(map.style.sources['IGN maps 3D']).toMatchObject({ minzoom: 6, maxzoom: 16 });
       expect((map.style.sources['IGN maps 3D'] as { tiles: string[] }).tiles[0]).toMatch(
         /^https:\/\/data\.geopf\.fr\/private\/wmts\?apikey=/
@@ -4024,6 +4025,28 @@ describe('C2cMap', () => {
       await wrapper.find('.ol-control-3d button').trigger('click');
       await flushPromises();
       expect(map.layout['IGN maps'].visibility).toBe('visible');
+      expect(map.zoomRanges['IGN maps 3D']).toEqual([12.5, 24]);
+      wrapper.unmount();
+    });
+
+    it('shows the TOP 25 in 2D from z14 on and never the Plan IGN, which has no contour lines', async () => {
+      const { wrapper, map } = await mountMap({ documents: [route], rememberSettings: true }, '/routes/1/fr?layer=ign');
+
+      expect(map.layout['IGN maps'].visibility).toBe('visible');
+      expect(map.layout['IGN maps 3D'].visibility).toBe('visible');
+      // the SCAN 100 under it stops where it starts, just after: no gap
+      expect(map.zoomRanges['IGN maps 3D']).toEqual([12.5, 24]);
+      expect(map.style.layers.find((layer) => layer.id === 'IGN maps')).toMatchObject({ maxzoom: 12.6 });
+      // the Plan IGN starts at z17
+      expect(map.style.sources['IGN maps']).toMatchObject({ maxzoom: 16 });
+      expect(map.style.sources['IGN maps 3D']).toMatchObject({ maxzoom: 16 });
+
+      // another base layer: neither is left
+      await wrapper
+        .findAll('.layer-button')
+        .find((button) => button.text() === 'OpenTopoMap')!
+        .trigger('click');
+      expect(map.layout['IGN maps'].visibility).toBe('none');
       expect(map.layout['IGN maps 3D'].visibility).toBe('none');
       wrapper.unmount();
     });

@@ -2005,7 +2005,10 @@ function showLayers() {
     const shown =
       !AUTOMATED && (layer.title === visibleBase || layer.title === underBase.value) && (!is3d.value || !!layer.in3d);
     set(layer.title, shown && !(is3d.value && layer.tiles3d));
-    if (layer.tiles3d) set(layer3dId(layer), shown && is3d.value);
+    if (!layer.tiles3d) continue;
+    // in 2D, from a zoom on only (raster() stops the other tiles there)
+    set(layer3dId(layer), shown && (is3d.value || layer.tiles3dFrom !== undefined));
+    map.setLayerZoomRange(layer3dId(layer), is3d.value ? 0 : (layer.tiles3dFrom ?? 0), LAST_LAYER_ZOOM);
   }
   set('world', is3d.value && !AUTOMATED);
   // the flyover over the orthophoto alone: no shading, slopes, protection areas nor names over it
@@ -2139,14 +2142,20 @@ function toggleSlope(title: string) {
   slopes.value = slopes.value.includes(title) ? slopes.value.filter((t) => t !== title) : [...slopes.value, title];
 }
 
-// the base layers with other tiles in 3D (tiles3d), drawn there by a layer of their own
+// the base layers with other tiles in 3D (tiles3d), drawn there, and in 2D from tiles3dFrom on, by a layer of their own
 const baseLayers3dTiles = baseLayers.filter((layer) => layer.tiles3d);
 const layer3dId = (layer: MapLayer) => `${layer.title} 3D`;
+// the last zoom of the style layers of MapLibre
+const LAST_LAYER_ZOOM = 24;
+// both tiles are drawn on these zooms: no gap while the next ones load
+const TILES_3D_OVERLAP = 0.1;
 
 const raster = (layer: MapLayer, id = layer.title): LayerSpecification => ({
   id,
   type: 'raster',
   source: id,
+  // the tiles of tiles3d take over (showLayers)
+  ...(id === layer.title && layer.tiles3dFrom !== undefined && { maxzoom: layer.tiles3dFrom + TILES_3D_OVERLAP }),
   layout: { visibility: 'none' },
   paint: {
     'raster-opacity': layer.opacity ?? 1,
@@ -4901,8 +4910,11 @@ watch(online, (isOnline) => {
   seenOnline.value = true;
   offlineBase.value = null;
   const layer = baseLayers.find((item) => item.title === base.value);
-  const source = layer && (map?.getSource(layer.title) as RasterTileSource | undefined);
-  source?.setTiles?.(layer!.tiles);
+  if (!layer) return;
+  const askAgain = (id: string, tiles: string[]) =>
+    (map?.getSource(id) as RasterTileSource | undefined)?.setTiles?.(tiles);
+  askAgain(layer.title, layer.tiles);
+  if (layer.tiles3d) askAgain(layer3dId(layer), layer.tiles3d.tiles);
 });
 
 // deep 1: also when documents are added to or removed from the array, as Vue 2 array watchers did
