@@ -1,6 +1,6 @@
 import { mount, RouterLinkStub } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { h } from 'vue';
+import { h, nextTick } from 'vue';
 
 import GdprBanner from './GdprBanner.vue';
 
@@ -36,6 +36,18 @@ describe('GdprBanner', () => {
 
     expect(link.props('to')).toEqual({ name: 'article', params: { id: 369568 } });
     expect(link.attributes('target')).toBe('_blank');
+  });
+
+  it('is out of the tab order until it shows', async () => {
+    const content = mountBanner().get('.gdpr-content');
+    // jsdom has no inert property: Vue writes its value in the attribute
+    expect(content.attributes('inert')).toBe('true');
+
+    window.dispatchEvent(new Event('scroll'));
+    await nextTick();
+
+    expect(content.classes()).toContain('active');
+    expect(content.attributes('inert')).toBe('false');
   });
 
   it('stops listening once destroyed', () => {

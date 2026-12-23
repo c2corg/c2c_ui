@@ -1,6 +1,7 @@
 <template>
   <div class="no-print">
-    <div class="gdpr-content" :class="{ active: active }">
+    <!-- inert while it is off screen: its controls must not take the keyboard focus -->
+    <div class="gdpr-content" :class="{ active: active }" :inert="!active">
       <h2 class="title" v-translate>Control the use of your personal data</h2>
       <div class="message">
         <span v-translate class="has-text-justified">
