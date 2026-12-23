@@ -1,7 +1,7 @@
 // What Yeti keeps of its former OpenLayers map: the names of its settings on the shared map (C2cMap), and the layers
 // chosen on the former one (#5648)
 import { baseLayers, categoryOf, mapSlopeLayers } from '@/components/map/map-layers';
-import { storeMapSettings } from '@/components/map/map-url-state';
+import { storeMapDisplay, storeMapSettings } from '@/components/map/map-url-state';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
 
 // The prefix of the names the shared map keeps its settings under (the settingsKey of C2cMap): next to the other
@@ -10,7 +10,7 @@ export const YETI_SETTINGS_KEY = 'yeti-map-';
 export const YETI_LAYER_PANEL_ID = 'yeti-layer-panel';
 
 // The layers chosen on the former OpenLayers map (their titles, 'yeti-map-layers-base' and 'yeti-map-layers-slopes'),
-// read once for the shared map: it keeps the category of the base layer, and the slopes, under its own names. Once it
+// read once for the shared map: it keeps the base layer, its category and the slopes under its own names. Once it
 // has stored its own, the old ones are not read again. They are left in place, harmless
 export function migrateStoredLayers() {
   const yeti = getPreferences('Yeti');
@@ -30,4 +30,5 @@ export function migrateStoredLayers() {
     baseLayers[0].title,
     YETI_SETTINGS_KEY
   );
+  if (typeof base === 'string') storeMapDisplay({ base }, YETI_SETTINGS_KEY);
 }

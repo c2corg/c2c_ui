@@ -114,7 +114,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import {
+  computed,
+  defineAsyncComponent,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  useTemplateRef,
+  watch,
+} from 'vue';
 import { useRoute } from 'vue-router';
 
 import YetiArticle from '@/components/yeti/Article.vue';
@@ -328,6 +337,8 @@ function closeBulletin() {
 
 // tmp: set default values for persistent state
 Yetix.setDefault();
+// before the next page is set up: its maps show their own overlays, not those of Yeti
+onBeforeUnmount(() => Yetix.leave());
 // remove all previous events (navigating from other c2c pages)
 yetixEvents.all.clear();
 

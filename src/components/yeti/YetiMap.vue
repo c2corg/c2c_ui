@@ -9,6 +9,7 @@
         show-recenter-on
         show-center-on-geolocation
         remember-settings
+        remember-display
         snow-overlays
         ski-routes-selectable
         owner-draws-bulletins-and-routes
@@ -101,7 +102,9 @@ migrateStoredLayers();
 const mapElement = useTemplateRef<InstanceType<typeof C2cMap>>('map');
 const fullscreenId = useId();
 
-// the view of the last visit, unless the link says where to look (?bbox, which the map shows itself)
+// the view of the last visit, unless the link says where to look (?bbox, which the map shows itself). Read now: the map
+// writes its own view there as soon as it is made, before it is loaded
+const linkedView = !!route.query.bbox;
 const { $documentUtils, $gettext, $language } = useGlobalProperties();
 const overlays = yetiOverlays($gettext);
 onBeforeUnmount(() => overlays.forEach((overlay) => overlay.remove()));
@@ -215,7 +218,7 @@ function onLoaded({ map, anchors, popup, context }: MapLoaded) {
     },
   };
   overlays.forEach((overlay) => overlay.add(map, anchors, host));
-  if (!route.query.bbox) {
+  if (!linkedView) {
     const stored = preferences.get<{ center: number[]; zoom: number } | undefined>('yeti-map-position');
     map.jumpTo({
       center: (stored ? toLonLat(stored.center) : DEFAULT_CENTER) as [number, number],

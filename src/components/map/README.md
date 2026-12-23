@@ -28,6 +28,9 @@ The Yeti portal is on it too (`YetiMap.vue`): OpenLayers is no longer used.
   Yeti) a click selects a ski route, shown in `WinterRouteSheet.vue`, whose `route-actions` slot is what the page does
   with it. A document or a track under the pointer has the click. Yeti draws the bulletins and the routes itself
   (`ownerDrawsBulletinsAndRoutes`, `yeti-overlays.ts`); its coverage is one more id of `?overlays=`, on its map only.
+- Yeti and the other maps do not share what they show: the switches of the overlays of points are in one store (`yetix.ts`),
+  which puts those of the other maps aside when Yeti opens (`setDefault`) and gives them back when it is left (`leave`).
+  Only the choices made on Yeti are stored.
 - For the page that owns the map (`map-extension.ts`; nothing in `C2cMap` is named after an owner): the `loaded` event
   gives the map, the anchors of the layer stack (`overlays`, `lines`, `points`, `top`: `map.addLayer(layer,
 anchors.lines)`) and the popup of the map (`overlay-popup.ts`: one card at a time, which moves the map to show it whole).
@@ -42,8 +45,9 @@ anchors.lines)`) and the popup of the map (`overlay-popup.ts`: one card at a tim
   /map and the lists have the URL only. The grey map is not one of them: "grey whenever slopes are shown" is a setting
   of the account (`map.force_grey_with_slopes`, `stores/synced-preferences.ts`), the same for every map. The "Grey map"
   box of the Base layer section shows whether the map is grey now. Changed while slopes are shown (the expert ones from
-  zoom 11), it sets that setting; otherwise it greys the page only, until the page is left. The "Waypoints" overlay is
-  kept per `overlayScope`
+  zoom 11), it sets that setting; otherwise it greys the page only, until the page is left. With `rememberDisplay` (Yeti),
+  the map also keeps the base layer itself (not only its category), the Outings and Routes overlays, the opacities and a
+  grey map of its own, apart from the account. The "Waypoints" overlay is kept per `overlayScope`
   (`waypoints-overlay.ts`): the type of document on a document page, `map`, `list-<type>`, and one scope for each other
   map (`yeti`, `editor`, `partner-outings`, `itinevert`, `trip-planner`, `nearby-stops`, `outing-statistics`).
 - Shift+click: MapLibre's box zoom takes Shift+press and suppresses the click after it, so the map makes the click itself

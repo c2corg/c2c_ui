@@ -800,7 +800,15 @@ import {
   slopeLegendPercent,
 } from './map-slopes';
 import { MAP_URL_KEYS, withoutDisplaySettings } from './map-url-keys';
-import { parseMapUrl, storedLayerCategory, storedMapSettings, storeMapSettings, withMapUrl } from './map-url-state';
+import {
+  parseMapUrl,
+  storedLayerCategory,
+  storedMapDisplay,
+  storedMapSettings,
+  storeMapDisplay,
+  storeMapSettings,
+  withMapUrl,
+} from './map-url-state';
 import { dotGlyph, lineGlyph } from './overlay-glyphs';
 import { createPopup } from './overlay-popup';
 import type { Waypoint as CameraWaypoint } from './panorama-peaks';
@@ -1030,6 +1038,12 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  // with rememberSettings and a settingsKey: the rest of what the map shows is kept too, for a map one comes back to (Yeti):
+  // the base layer itself, the overlays of the tracks, the opacities, and its own grey map (MapDisplay, map-url-state.ts)
+  rememberDisplay: {
+    type: Boolean,
+    default: false,
+  },
   // the credits of what its owner shows on the map (HTML, as those of the layers), after those of the map's own layers
   extraAttributions: {
     type: Array as PropType<string[]>,
@@ -1193,11 +1207,15 @@ const emit = defineEmits<{
 const route = useRoute();
 const router = useRouter();
 // the settings of the document maps on this device, and what the link of the page says (it wins, for this page only)
-const initialSettings = props.rememberSettings
-  ? { ...storedMapSettings(props.settingsKey), ...parseMapUrl(route.query) }
-  : props.syncUrl
-    ? parseMapUrl(route.query)
-    : {};
+const linkSettings = props.rememberSettings || props.syncUrl ? parseMapUrl(route.query) : {};
+const initialDisplay = props.rememberDisplay ? storedMapDisplay(props.settingsKey) : {};
+const initialSettings: ReturnType<typeof parseMapUrl> = {
+  ...(props.rememberSettings && storedMapSettings(props.settingsKey)),
+  ...(initialDisplay.base && { base: initialDisplay.base }),
+  // a link with overlays says them all, the partner tracks included
+  ...(!linkSettings.overlays && { overlays: initialDisplay.overlays, partnerTracks: initialDisplay.partnerTracks }),
+  ...linkSettings,
+};
 const { $documentUtils, $gettext, $language } = useGlobalProperties();
 const trackTooltipEl = useTemplateRef<HTMLElement>('trackTooltip');
 
@@ -1219,14 +1237,15 @@ const base = ref(
 );
 const base3d = ref(worldLayer.title);
 const slopes = ref<string[]>(initialSettings.slopes ?? []);
-const slopesOpacity = ref<Record<string, number>>(
-  Object.fromEntries(mapSlopeLayers.map((layer) => [layer.title, layer.opacity ?? 1]))
-);
+const slopesOpacity = ref<Record<string, number>>({
+  ...Object.fromEntries(mapSlopeLayers.map((layer) => [layer.title, layer.opacity ?? 1])),
+  ...initialDisplay.slopesOpacity,
+});
 const slopesLegend = ref<HTMLElement>();
 // as the user chose (kept on this device for the document maps) or a link says, else the default of the page
 const protectionAreasVisible = ref(initialSettings.protection ?? props.protectionAreasByDefault);
 watch(protectionAreasVisible, (visible) => emit('protection-areas', visible), { immediate: true });
-const protectionAreasOpacity = ref(swissProtectionLayers[0].opacity ?? 1);
+const protectionAreasOpacity = ref(initialDisplay.protectionOpacity ?? swissProtectionLayers[0].opacity ?? 1);
 const shading = ref(false);
 // our shading: its strength (hillshade-exaggeration), set by the slider of its button
 const shadingStrength = ref(0.4);
@@ -3099,11 +3118,14 @@ const mapZoom = ref<number | null>(null);
 // The base map in grey, which the slopes read better on. The setting of the account, "grey whenever slopes are shown"
 // (on unless turned off), applies while slopes are visible: the expert ones only from their minimum zoom, where their
 // tiles start. Ticking the box when none are visible greys this page only (greyOverride, not kept), until the box is
-// touched again with slopes shown
+// touched again with slopes shown. A map with rememberDisplay has both of its own, kept on this device
 const syncedPreferences = useSyncedPreferencesStore();
 const FORCE_GREY_KEY = 'map.force_grey_with_slopes';
-const forceGrey = computed(() => syncedPreferences.get<boolean>(FORCE_GREY_KEY) ?? true);
-const greyOverride = ref<boolean | null>(null);
+const ownForceGrey = ref(initialDisplay.greyWithSlopes ?? true);
+const forceGrey = computed(() =>
+  props.rememberDisplay ? ownForceGrey.value : (syncedPreferences.get<boolean>(FORCE_GREY_KEY) ?? true)
+);
+const greyOverride = ref<boolean | null>(initialDisplay.grey || null);
 const slopesVisible = computed(() =>
   shownSlopes.value.some(
     (title) =>
@@ -3115,11 +3137,14 @@ function setGreyMap(grey: boolean) {
   // the live zoom, not that of the last move: a zoom animation may be crossing the minimum zoom of the expert slopes
   if (map) mapZoom.value = map.getZoom();
   if (slopesVisible.value) {
-    syncedPreferences.set(FORCE_GREY_KEY, grey);
+    if (props.rememberDisplay) ownForceGrey.value = grey;
+    else syncedPreferences.set(FORCE_GREY_KEY, grey);
     greyOverride.value = null;
   } else {
     greyOverride.value = grey;
   }
+  // unticked without slopes, it is back to the default: not kept, or the next slopes would never be greyed
+  storeDisplay({ grey: greyOverride.value === true, greyWithSlopes: forceGrey.value });
 }
 // the box of the waypoints shown, and the request that runs and its box: only the answer to the latest one is displayed
 let shownWaypoints: string | null = null;
@@ -3478,6 +3503,9 @@ function setDensityOverlay(type: DensityType, enabled: boolean) {
 
 function toggleDensityOverlay(type: DensityType) {
   setDensityOverlay(type, !densityEnabled[type]);
+  // this one only: the other may be shown by the link of the page
+  const kept = props.rememberDisplay ? (storedMapDisplay(props.settingsKey).overlays ?? []) : [];
+  storeDisplay({ overlays: DENSITY_TYPES.filter((t) => (t === type ? densityEnabled[t] : kept.includes(t))) });
   writeSettingsToUrl();
 }
 
@@ -5003,6 +5031,13 @@ function storeSetting(change: Parameters<typeof storeMapSettings>[0]) {
   if (props.rememberSettings) storeMapSettings(change, baseLayers[0].title, props.settingsKey);
 }
 
+// the same for the rest of what the map shows, on the maps that keep it (rememberDisplay)
+function storeDisplay(change: Parameters<typeof storeMapDisplay>[0]) {
+  if (props.rememberDisplay) storeMapDisplay(change, props.settingsKey);
+}
+watch(slopesOpacity, (value) => storeDisplay({ slopesOpacity: value }));
+watch(protectionAreasOpacity, (value) => storeDisplay({ protectionOpacity: value }));
+
 // a click on a base layer, in 2D or in 3D: its category is kept. A layer chosen in 3D that 2D has not (Sentinel-2) gives
 // 2D the layer of its category
 function chooseBase(title: string) {
@@ -5016,10 +5051,11 @@ function chooseBase(title: string) {
   if (baseLayers.some((layer) => layer.title === title)) base.value = title;
   else if (category) base.value = baseLayerOf(category, documentsCountry());
   storeSetting({ category });
+  storeDisplay({ base: base.value });
 }
 
 // the document whose link asked for a base layer (?layer=ign): the layer stays on its page, even in the URL the map writes
-const linkedDocument = initialSettings.base ? route.params.id : undefined;
+const linkedDocument = linkSettings.base ? route.params.id : undefined;
 // another document in the same map (the page of a document followed by another one): the layer of its country
 watch(documentsCountry, (country) => {
   if (props.rememberSettings && (linkedDocument === undefined || route.params.id !== linkedDocument))
@@ -5072,7 +5108,10 @@ watch(
   ],
   writeSettingsToUrl
 );
-watch(partnerTracksEnabled, () => updateDensityOverlay('outing'));
+watch(partnerTracksEnabled, (partnerTracks) => {
+  updateDensityOverlay('outing');
+  storeDisplay({ partnerTracks });
+});
 // a document page shows the settings kept on this device: they are written at once, and again on the page of the next
 // document (a link to it has none)
 if (props.rememberSettings) {

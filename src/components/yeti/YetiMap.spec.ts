@@ -1,6 +1,7 @@
 import { flushPromises } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { type Component, defineComponent, h, nextTick } from 'vue';
+import { type Component, defineComponent, h, nextTick, onMounted } from 'vue';
+import { useRouter } from 'vue-router';
 
 import YetiMap from './YetiMap.vue';
 import { wpsAnswer } from './maplibre/yeti-result.spec';
@@ -9,6 +10,8 @@ import { useYetixStore } from './yetix';
 import yetixEvents from './yetix-events';
 
 import C2cMap from '@/components/map/C2cMap.vue';
+import { baseLayers } from '@/components/map/map-layers';
+import { storedMapDisplay, storedMapSettings } from '@/components/map/map-url-state';
 import { resetMocks, state } from '@/components/map/maplibre-mock';
 import { mountMap as mount } from '@/components/map/test-utils';
 import c2c from '@/js/apis/c2c';
@@ -97,6 +100,53 @@ describe('YetiMap', () => {
     expect(center[1]).toBeCloseTo(46);
     expect(zoom).toBe(11.5);
     second.wrapper.unmount();
+  });
+  it('goes back to the last visit although the map writes its first view in the URL before it is loaded', async () => {
+    getPreferences('Yeti').set('yeti-map-position', { center: fromLonLat([7, 46]), zoom: 12.5 });
+    const Parent = defineComponent({
+      setup() {
+        const router = useRouter();
+        // after the setup of the map, before its load event
+        onMounted(() => void router.replace({ query: { bbox: '-512045,4665546,1312045,6534454' } }));
+        return () => h(YetiMap);
+      },
+    });
+    // a style takes longer to load than the URL to change
+    const later = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation((load) => void setTimeout(load, 20));
+    const { wrapper, map, router } = await mountYeti('/yeti', Parent);
+    later.mockRestore();
+    await vi.waitFor(() => expect(map.cameras.some((camera) => camera.zoom === 11.5)).toBe(true));
+    expect(router.currentRoute.value.query.bbox).toBeTruthy();
+    wrapper.unmount();
+  });
+  it('finds again what its map showed: the base layer itself, the tracks and the grey map, the account untouched', async () => {
+    const first = await mountYeti();
+    const panel = () => document.querySelector(`#${YETI_LAYER_PANEL_ID} .ol-control-layer-switcher`)!;
+    const group = (title: string) =>
+      [...panel().querySelectorAll('header')].find((header) => header.textContent?.includes(title))!
+        .nextElementSibling!;
+    const ign = baseLayers.findIndex((layer) => layer.title === 'IGN maps');
+    group('Base layer').children[ign].dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    const grey = () => panel().querySelector<HTMLInputElement>('.grey-map-toggle input')!;
+    grey().click();
+    await flushPromises();
+    const shared = first.wrapper.findComponent(C2cMap).vm as unknown as {
+      toggleDensityOverlay(type: string): void;
+    };
+    shared.toggleDensityOverlay('route');
+    await flushPromises();
+    first.wrapper.unmount();
+    document.getElementById(YETI_LAYER_PANEL_ID)?.remove();
+
+    const { wrapper, map, router } = await mountYeti();
+    expect(router.currentRoute.value.query).toMatchObject({ layer: 'ign', overlays: 'route' });
+    expect(map.layout['IGN maps'].visibility).toBe('visible');
+    expect(grey().checked).toBe(true);
+    expect(window.localStorage.getItem('SyncedPreferences.preferences') ?? '').not.toContain('grey');
+    // the document pages keep theirs
+    expect(storedMapSettings()).toEqual({});
+    expect(storedMapDisplay('')).toEqual({});
+    wrapper.unmount();
   });
   it('leaves the view to the link when it has a bbox', async () => {
     getPreferences('Yeti').set('yeti-map-position', { center: fromLonLat([7, 46]), zoom: 12.5 });
