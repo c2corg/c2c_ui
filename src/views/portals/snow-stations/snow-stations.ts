@@ -74,7 +74,6 @@ export const snowStations: SnowStation[] = [
   { code: 'LARDI', massif: 'Haute-Bigorre', name: 'Lac d’Ardiden', altitude: 2445, region: 'pyrenees' },
   { code: 'AIGTE', massif: 'Aure-Louron', name: 'Aiguillettes (tunnel de Bielsa)', altitude: 2120, region: 'pyrenees' },
   { code: 'LOUDE', massif: 'Aure-Louron', name: 'Loudenvielle', altitude: 1587, region: 'pyrenees' },
-  { code: 'MAUPA', massif: 'Luchonnais', name: 'Maupas', altitude: 2430, region: 'pyrenees' },
   { code: 'PAULA', massif: 'Couserans', name: 'Port d’Aula', altitude: 2140, region: 'pyrenees' },
   { code: 'ASTON', massif: 'Haute-Ariège', name: 'Aston', altitude: 1781, region: 'pyrenees' },
   { code: 'HOSPI', massif: 'Haute-Ariège', name: 'L’Hospitalet', altitude: 2293, region: 'pyrenees' },
