@@ -1,12 +1,6 @@
 /** The landing page of Itinévert: the query of the routes listing a search leads to, and the constants of the page. */
 import { type ItinevertActivity, type ItinevertLevelId, levelToQuery } from '@/js/itinevert-levels';
 
-/**
- * The collaborative article of the Itinévert page, laid out by the members (layout blocks and modules, ItinevertView):
- * null until it is written, the page shows its draft (itinevert-page.fr.md)
- */
-export const ITINEVERT_PAGE_ARTICLE_ID: number | null = null;
-
 /** The query of the routes listing: the activity and the filters of the level, then the search (`itv`, `itvp`) */
 export function buildListingQuery(
   searchQuery: Record<string, string>,

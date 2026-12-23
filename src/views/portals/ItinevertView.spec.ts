@@ -1,20 +1,17 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const cooker = vi.fn();
 const getCooked = vi.fn();
 
 vi.mock('@/js/apis/c2c', () => ({
   default: {
-    cooker: (...args: unknown[]) => cooker(...args),
     article: { getCooked: (...args: unknown[]) => getCooked(...args) },
   },
 }));
-vi.mock('./itinevert-page.fr.md?raw', () => ({ default: '# Draft of the page' }));
 
-const mountView = async (articleId: number | null) => {
+const mountView = async (articleId: number | undefined) => {
   vi.resetModules();
-  vi.doMock('@/js/itinevert-landing', () => ({ ITINEVERT_PAGE_ARTICLE_ID: articleId }));
+  vi.doMock('@/js/config', () => ({ default: { urls: { itinevertArticleId: articleId } } }));
   const { default: ItinevertView } = await import('./ItinevertView.vue');
   const wrapper = mount(ItinevertView, {
     global: {
@@ -36,20 +33,18 @@ const mountView = async (articleId: number | null) => {
 
 describe('ItinevertView', () => {
   beforeEach(() => {
-    cooker.mockReset().mockResolvedValue({ data: { description: '<p>Cooked draft</p>' } });
     getCooked.mockReset().mockResolvedValue({
       data: { cooked: { title: 'Itinévert, the article', description: '<p>Cooked article</p>' } },
     });
   });
 
-  afterEach(() => vi.doUnmock('@/js/itinevert-landing'));
+  afterEach(() => vi.doUnmock('@/js/config'));
 
-  it('cooks the draft while the article is not written, and says it is a draft', async () => {
-    const wrapper = await mountView(null);
+  it('says the page is not written yet in an environment without its article', async () => {
+    const wrapper = await mountView(undefined);
 
-    expect(cooker).toHaveBeenCalledWith({ description: '# Draft of the page' });
     expect(getCooked).not.toHaveBeenCalled();
-    expect(wrapper.find('.markdown').html()).toContain('Cooked draft');
+    expect(wrapper.find('.markdown').exists()).toBe(false);
     expect(wrapper.find('.notification.is-info').exists()).toBe(true);
     expect(wrapper.find('.edit').exists()).toBe(false);
   });
@@ -58,7 +53,6 @@ describe('ItinevertView', () => {
     const wrapper = await mountView(12345);
 
     expect(getCooked).toHaveBeenCalledWith(12345, 'fr');
-    expect(cooker).not.toHaveBeenCalled();
     expect(wrapper.find('h1').text()).toBe('Itinévert, the article');
     expect(wrapper.find('.markdown').html()).toContain('Cooked article');
     expect(wrapper.find('.markdown').attributes('data-id')).toBe('12345');

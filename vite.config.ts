@@ -42,6 +42,8 @@ const urlsConfigurations: Record<string, UrlsConfiguration> = {
     polarClientId: '5a9f9ddd-fc15-48d2-bc56-86b43d491cc9',
     corosConnectAuthUrl: 'https://open.coros.com/oauth2/authorize',
     corosClientId: 'f263ed9257c74e808befaf548a27852c',
+    // the article of the Itinévert page (/itinevert): to set once created, see the pull request c2corg/c2c_ui#5381
+    itinevertArticleId: undefined,
   },
   localhost: {
     name: 'localhost',
@@ -66,6 +68,9 @@ urlsConfigurations.preprod = {
   forum: 'https://forum.preprod.camptocamp.org',
   // Google's public test key: the production one is tied to the production domain
   recaptchaKey: '6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI', // gitleaks:allow
+  // the article of the Itinévert page created in the preprod; once the preprod is a copy of the production made after
+  // it was created there, remove this line: the production's id is then the right one
+  itinevertArticleId: undefined,
 };
 
 const config: BuildConfiguration = {
