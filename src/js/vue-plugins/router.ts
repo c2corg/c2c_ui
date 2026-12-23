@@ -44,6 +44,10 @@ const WaypointsMapView = translatedView(
 );
 const HomeView = translatedView('portals/HomeView', () => import('@/views/portals/HomeView.vue'));
 const ItinevertView = translatedView('portals/ItinevertView', () => import('@/views/portals/ItinevertView.vue'));
+const ItinevertCityView = translatedView(
+  'portals/ItinevertCityView',
+  () => import('@/views/portals/ItinevertCityView.vue')
+);
 const SophiePictureContestView = translatedView(
   'portals/SophiePictureContestView',
   () => import('@/views/portals/SophiePictureContestView.vue')
@@ -138,6 +142,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/', name: 'home', component: HomeView },
   { path: '/topoguide', name: 'topoguide', component: TopoguideView },
   { path: '/itinevert', name: 'itinevert', component: ItinevertView },
+  { path: '/itinevert/:city', name: 'itinevert-city', component: ItinevertCityView },
   { path: '/map', name: 'waypoints-map', component: WaypointsMapView },
   // the topographic maps were at /maps (links of the API, of other sites)
   { path: '/maps/:rest(.*)*', redirect: (to) => '/papermaps' + to.fullPath.slice('/maps'.length) },

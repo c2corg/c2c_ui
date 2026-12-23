@@ -35,6 +35,7 @@ describe('ItinevertView', () => {
     const titles = wrapper.findAll('h2').map((h2) => h2.text());
 
     expect(titles).toEqual([
+      'Ideas from your town',
       'On Camptocamp, you can',
       'They went there without a car',
       'Prepare your outing without a car',
@@ -49,6 +50,12 @@ describe('ItinevertView', () => {
 
     expect(getAll).toHaveBeenCalledWith({ owpt: 'true', limit: 3 });
     expect(wrapper.findAll('.outing').map((card) => card.text())).toEqual(['Outing 1', 'Outing 2', 'Outing 3']);
+  });
+
+  it('links to the page of each town of the mockup', async () => {
+    const wrapper = await mountView();
+
+    expect(wrapper.findAll('.itinevert-city-link')).toHaveLength(22);
   });
 
   it('shows the logo of every partner', async () => {
