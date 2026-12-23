@@ -472,4 +472,33 @@ describe('ConditionsView', () => {
     expect(panel.props()).toMatchObject({ bulletins: [{ bulletinID: 'new' }], failed: false });
     expect(wrapper.find('.detail-bulletin > button').exists()).toBe(false);
   });
+
+  it('gives up a refresh that stalls, so that the next one and a retry still go through', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    vi.setSystemTime(new Date('2026-12-22T19:00:00+01:00'));
+    const getLatestDays = vi.mocked(avalancheBulletins.getLatestDays);
+    vi.mocked(avalancheBulletins.getRegions).mockRejectedValueOnce(new Error('down'));
+    const { wrapper } = await mountView();
+    // never settles by itself: rejects when aborted, as fetch does
+    snow.mockImplementationOnce(
+      (_from: string, _to: string, signal: AbortSignal) =>
+        new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(new Error('canceled'))))
+    );
+
+    await timePasses('2026-12-22T19:16:00+01:00');
+    await vi.advanceTimersByTimeAsync(30_000);
+    // as a failed one: what was there stays, without a word about it
+    expect(wrapper.find('[data-row="FR-14"]').text()).toContain('20–40');
+    expect(wrapper.find('[data-test="partial"]').text()).not.toContain('snow');
+
+    getLatestDays.mockResolvedValue([dangerDay('FR-14', 5)]);
+    await timePasses('2026-12-22T19:32:00+01:00');
+    expect(getLatestDays).toHaveBeenCalledTimes(3);
+    expect(wrapper.find('[data-section="all"] [data-row="FR-14"]').text()).toContain('5');
+
+    await wrapper.find('[data-test="partial"] button').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-test="partial"]').exists()).toBe(false);
+    expect(names(wrapper, 'all')).toEqual(['Oisans']);
+  });
 });

@@ -14,6 +14,8 @@ import avalancheBulletins, {
 const SNOW_DAYS = 7;
 // the age the danger and the snow are asked again at
 const MAX_AGE = 15 * 60 * 1000;
+// a refresh is given up after this: fetch has no timeout, and a stalled request would hold back the next ones
+const REFRESH_DEADLINE = 30 * 1000;
 
 export function useConditionsData(language: () => string) {
   const latest = shallowRef<AvalancheDangerDay[] | null>(null);
@@ -27,9 +29,11 @@ export function useConditionsData(language: () => string) {
 
   // when the danger was last loaded, or asked again
   let checkedAt = 0;
-  async function loadLatest() {
+  async function loadLatest(signal = aborter.signal) {
     try {
-      latest.value = await avalancheBulletins.getLatestDays(aborter.signal);
+      const days = await avalancheBulletins.getLatestDays(signal);
+      if (signal.aborted) return;
+      latest.value = days;
       checkedAt = Date.now();
       failed.value.latest = false;
     } catch {
@@ -51,10 +55,12 @@ export function useConditionsData(language: () => string) {
     }
   }
 
-  async function loadSnow() {
+  async function loadSnow(signal = aborter.signal) {
     const today = parisDay();
     try {
-      snow.value = await avalancheBulletins.getSnowDays(addDays(today, -SNOW_DAYS), today, aborter.signal);
+      const days = await avalancheBulletins.getSnowDays(addDays(today, -SNOW_DAYS), today, signal);
+      if (signal.aborted) return;
+      snow.value = days;
       failed.value.snow = false;
     } catch {
       // figures already there are kept, without a word
@@ -69,7 +75,16 @@ export function useConditionsData(language: () => string) {
     if (loading.value || refreshing || !latest.value || Date.now() - checkedAt < MAX_AGE) return;
     // a failure is not retried before the same age
     checkedAt = Date.now();
-    refreshing = Promise.all([loadLatest(), loadSnow()]).finally(() => (refreshing = undefined));
+    // aborted by the deadline, or with the rest on unmount
+    const deadline = new AbortController();
+    const abort = () => deadline.abort();
+    aborter.signal.addEventListener('abort', abort);
+    const timer = setTimeout(abort, REFRESH_DEADLINE);
+    refreshing = Promise.all([loadLatest(deadline.signal), loadSnow(deadline.signal)]).finally(() => {
+      clearTimeout(timer);
+      aborter.signal.removeEventListener('abort', abort);
+      refreshing = undefined;
+    });
   }
 
   /** Loads what is not there: all at first, what failed on a retry (the names in another language too) */
