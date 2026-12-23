@@ -2,9 +2,9 @@
 import { vi } from 'vitest';
 import { ref, type Component } from 'vue';
 
-import type { OverlayHost, OverlaySheet } from './overlay';
+import type { OverlayHost } from './overlay';
 
-import type { MapPointerHandler } from '@/components/map/map-extension';
+import type { MapPointerHandler, OverlaySheet } from '@/components/map/map-extension';
 import type { OverlayPopup, PopupOwner } from '@/components/map/overlay-popup';
 
 // handlers added, and a popup and a sheet that record what they are asked. The map of the host offers all, has no

@@ -770,6 +770,7 @@ import {
   type MapContext,
   type MapLoaded,
   type MapPointerHandler,
+  type OverlaySheet,
   POINTER_PRIORITY,
   layerPanelOrder,
   pointerHandlers,
@@ -2995,17 +2996,18 @@ watch(
 
 function notifyLoaded(created: MapLibreMap) {
   const popup = createPopup(created, appContext);
-  const loaded: MapLoaded = { map: created, anchors: anchors(), popup, context: mapContext };
+  const sheet: OverlaySheet = {
+    open: (component, cardProps, event) => openProtectionCard(component, cardProps, isTouch(event)),
+    close: (component) => {
+      if (protectionSheet.value?.component === component) closeProtectionSheet();
+    },
+  };
+  const loaded: MapLoaded = { map: created, anchors: anchors(), popup, sheet, context: mapContext };
   const host: OverlayHost = {
     ...mapContext,
     addPointerHandler,
     popup,
-    sheet: {
-      open: (component, cardProps, event) => openProtectionCard(component, cardProps, isTouch(event)),
-      close: (component) => {
-        if (protectionSheet.value?.component === component) closeProtectionSheet();
-      },
-    },
+    sheet,
     setAttributions,
     openBulletin: (bulletin) => (openedBulletin.value = bulletin),
   };

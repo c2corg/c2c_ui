@@ -205,11 +205,12 @@ watch(
 const creditsByOwner = ref<Record<string, string[]>>({});
 const credits = computed(() => Object.values(creditsByOwner.value).flat());
 
-function onLoaded({ map, anchors, popup, context }: MapLoaded) {
+function onLoaded({ map, anchors, popup, sheet, context }: MapLoaded) {
   const host = {
     ...context,
     addPointerHandler: (handler: MapPointerHandler) => mapElement.value!.addPointerHandler(handler),
     popup,
+    sheet,
     // the Bulletin tab of the panel (YetiView)
     openBulletin: (bulletin: SelectedBulletin) => Yetix.setSelectedBulletin(bulletin),
     setAttributions(owner: string, list: string[]) {
