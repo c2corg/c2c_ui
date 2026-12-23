@@ -15,6 +15,17 @@
     </section>
 
     <section class="itinevert-section">
+      <h2 class="title is-4">{{ $gettext('Ideas from your town') }}</h2>
+      <ul class="itinevert-cities">
+        <li v-for="city of cities" :key="city.slug">
+          <router-link :to="{ name: 'itinevert-city', params: { city: city.slug } }" class="itinevert-city-link">
+            {{ city.name }}
+          </router-link>
+        </li>
+      </ul>
+    </section>
+
+    <section class="itinevert-section">
       <h2 class="title is-4">{{ $gettext('On Camptocamp, you can') }}</h2>
       <div class="itinevert-features">
         <article v-for="feature of features" :key="feature.icon" class="box itinevert-feature">
@@ -88,11 +99,13 @@ import ItinevertLandingSearch from '../../components/itinevert/ItinevertLandingS
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { ITINEVERT_CITIES } from '@/js/itinevert-cities';
 import { ITINEVERT_EXAMPLE_ROUTE_ID, ITINEVERT_GUIDE_ARTICLE_ID, ITINEVERT_PARTNERS } from '@/js/itinevert-landing';
 
 const { $gettext } = useGlobalProperties();
 
 const partners = ITINEVERT_PARTNERS;
+const cities = ITINEVERT_CITIES;
 const guideArticleId = ITINEVERT_GUIDE_ARTICLE_ID;
 
 // the latest outings made with soft mobility
@@ -170,6 +183,21 @@ const features: Feature[] = [
   .title {
     margin-bottom: 0;
   }
+}
+
+.itinevert-cities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.itinevert-city-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.25em;
+  padding: 0 0.9em;
+  border-radius: 290486px;
+  background: var(--c2c-white-ter);
 }
 
 .itinevert-features {
