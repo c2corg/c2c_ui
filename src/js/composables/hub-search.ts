@@ -10,6 +10,7 @@ import {
   type Position,
   todayInFrance,
 } from '@/js/itinevert-search';
+import { rememberHub, type SavedHub } from '@/js/recent-hubs';
 import { type Place, updatePlace } from '@/js/recent-places';
 
 /** The next Saturday on or after `today` (YYYY-MM-DD): the default date of a search */
@@ -36,6 +37,9 @@ export function useHubSearch(initialDate?: string) {
   const origin = ref<string | null>(null);
   const hubsLoading = ref(false);
   const errorMessage = ref<string | null>(null);
+  // the town field, built again (the key) to show the hub chosen without a town
+  const townKey = ref(0);
+  const savedTown = ref<{ properties: { name: string }; geometry: { coordinates: number[] } } | null>(null);
 
   const selectedHub = computed(() => hubs.value.find((hub) => hub.id === origin.value));
   const notComputedTitle = computed(() => $gettext('Result not cached yet: computing it can take up to 30 seconds'));
@@ -102,10 +106,30 @@ export function useHubSearch(initialDate?: string) {
     // a place chosen before: its town and the hub chosen from it then
     const place = proposition ? proposition.place : undefined;
     town.value = coordinates ? { lon: coordinates[0], lat: coordinates[1] } : null;
+    savedTown.value = null;
     insee.value = place?.insee ?? null;
     hubs.value = [];
     origin.value = place?.hub ?? null;
     void loadHubs();
+  }
+
+  /** A hub searched from before, chosen without its town: the hubs of its town, from the cache of the API */
+  function selectSavedHub(hub: SavedHub) {
+    town.value = { lon: hub.lon, lat: hub.lat };
+    insee.value = hub.insee;
+    hubs.value = [];
+    origin.value = hub.id;
+    savedTown.value = { properties: { name: hub.name }, geometry: { coordinates: [hub.lon, hub.lat] } };
+    townKey.value += 1;
+    void loadHubs();
+  }
+
+  /** Keep the hub of a search, proposed next time without the town */
+  function rememberSelectedHub() {
+    const hub = selectedHub.value;
+    if (hub && insee.value) {
+      rememberHub({ id: hub.id, name: hub.name, lon: hub.lon, lat: hub.lat, insee: insee.value });
+    }
   }
 
   // the hub chosen from a place kept in this browser, proposed first next time
@@ -131,5 +155,9 @@ export function useHubSearch(initialDate?: string) {
     errorMessageOf,
     loadHubs,
     selectTown,
+    townKey,
+    savedTown,
+    selectSavedHub,
+    rememberSelectedHub,
   };
 }

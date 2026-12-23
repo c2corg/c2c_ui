@@ -5,6 +5,8 @@
         <!-- the input of input-address takes no id: a caption, not a label -->
         <span class="landing-search-caption">{{ $gettext('I leave from the town') }}</span>
         <input-address
+          :key="townKey"
+          :default-address="savedTown"
           :placeholder="$gettext('Enter a town')"
           :show-address-propositions="true"
           @update:props="selectTown"
@@ -15,15 +17,15 @@
       <div class="landing-search-field">
         <label :for="`${id}-hub`">{{ $gettext('From the transport hub') }}</label>
         <span class="landing-search-hub">
-          <span class="select is-fullwidth">
-            <select :id="`${id}-hub`" v-model="origin" :disabled="!hubs.length">
-              <option v-if="!hubs.length" :value="null" disabled>
-                {{ hubsLoading ? $gettext('Looking for the transport hubs') : $gettext('Choose a town first') }}
-              </option>
-              <option v-for="hub of hubs" :key="hub.id" :value="hub.id">{{ hubLabel(hub) }}</option>
-            </select>
-          </span>
-          <fa-icon v-if="hubsLoading" icon="circle-notch" spin aria-hidden="true" />
+          <hub-select
+            :id="`${id}-hub`"
+            v-model:origin="origin"
+            :hubs="hubs"
+            :hubs-loading="hubsLoading"
+            :insee="insee"
+            :hub-label="hubLabel" fullwidth
+            @select-saved="selectSavedHub"
+          />
           <span
             v-if="selectedHub && !selectedHub.cached"
             class="landing-search-new"
@@ -93,6 +95,7 @@
 import { computed, ref, useId } from 'vue';
 import { useRouter } from 'vue-router';
 
+import HubSelect from '@/components/itinevert/HubSelect.vue';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { useHubSearch } from '@/js/composables/hub-search';
 import { ensureItinevertSearch } from '@/js/composables/itinevert-search';
@@ -115,6 +118,7 @@ const {
   today,
   maxDate,
   town,
+  insee,
   date,
   hubs,
   origin,
@@ -125,6 +129,10 @@ const {
   hubLabel,
   errorMessageOf,
   selectTown,
+  townKey,
+  savedTown,
+  selectSavedHub,
+  rememberSelectedHub,
 } = useHubSearch();
 
 const activities = ITINEVERT_ACTIVITIES;
@@ -179,6 +187,7 @@ async function search() {
   try {
     // computed before the listing reads it
     await ensureItinevertSearch(searchQuery);
+    rememberSelectedHub();
     await router.push({ name: 'routes', query: buildListingQuery(searchQuery, level.value, activity.value) });
   } catch (error) {
     errorMessage.value = errorMessageOf(error);
