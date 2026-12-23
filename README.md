@@ -88,33 +88,23 @@ applies it on top of the build configuration (`vite.config.ts`).
 
 ## Previews de PR
 
-Chaque PR (hors PR venant d'un fork) build le front et le publie automatiquement
-sur `gh-pages`, à l'URL `https://c2corg.github.io/c2c_ui/<nom-de-branche>/`
-(cf. `.github/workflows/ci.yml`, job `github-pages`). Depuis que ce job tourne
-dans l'environnement GitHub `pr-preview` pour les événements `pull_request`,
-il attend l'approbation d'un reviewer avant de déployer quoi que ce soit —
-n'importe qui ne peut plus déclencher une publication publique juste en
-poussant sur une branche.
+Chaque PR build le front et le publie sur `gh-pages`, à l'URL `https://c2corg.github.io/c2c_ui/<nom-de-branche>/`
+(`pr-<numéro>` pour une PR venant d'un fork), et poste (puis met à jour) un commentaire sur la PR avec son URL.
+La liste des previews : <https://c2corg.github.io/c2c_ui/> (`index.html` de la branche `gh-pages`).
 
-Une fois la preview déployée, le job poste (puis met à jour aux déploiements
-suivants) un commentaire sur la PR avec son URL.
+- PR d'une branche du repo : `.github/workflows/ci.yml`, job `github-pages`, environnement `pr-preview`.
+- PR d'un fork : son run `pull_request` n'a qu'un token en lecture seule, il ne peut que builder.
+  `.github/workflows/gh-pages-fork-preview.yml` (`workflow_run`, toujours la version de `master`) publie ensuite ce
+  build sans exécuter le code du fork, une fois l'environnement `fork-preview` approuvé par un mainteneur : les scripts
+  de la preview tournent sur `c2corg.github.io`, à côté des autres previews (et de leur `localStorage`). Relire le code
+  avant d'approuver.
 
-**Configuration à faire une seule fois** (repo Settings, accès admin requis —
-pas quelque chose qu'un commit peut faire) :
-
-1. Settings → Environments → New environment → nommer `pr-preview`.
-2. "Required reviewers" → ajouter les mainteneurs habilités à approuver une
-   preview (l'équipe qui merge d'habitude sur ce repo).
-3. Ne rien configurer sur l'environnement `github-pages-deploy` (utilisé pour
-   les push sur `master`, donc du code déjà relu au moment du merge —
-   pas de friction supplémentaire à ajouter là).
+**Configuration à faire une seule fois** (repo Settings, accès admin requis) : Settings → Environments →
+`fork-preview` → "Required reviewers" → les mainteneurs. Sans cette règle, GitHub crée l'environnement sans protection
+au premier run et la preview d'un fork part sans approbation. `pr-preview` (branches du repo, dont les auteurs ont déjà
+le droit d'écrire sur `gh-pages`) et `github-pages-deploy` (`master`) restent sans règle.
 
 Les tags (releases) ne sont pas publiés : rien ne supprimait leur dossier, et
 un par release a fait dépasser au site la limite de 1 Go de GitHub Pages, ce
 qui faisait échouer ses déploiements. Les previews d'une PR sont supprimées à
 sa fermeture (`.github/workflows/gh-pages-cleanup.yml`).
-
-Sans cette étape, GitHub crée l'environnement `pr-preview` sans aucune règle
-de protection au premier run et le déploiement continue de partir sans
-approbation — la protection ne prend effet qu'une fois la règle posée dans
-Settings.
