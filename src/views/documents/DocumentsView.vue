@@ -56,6 +56,7 @@
           <print-button v-if="appSettings.isMobileShell" display="icon" class="header-item" />
         </span>
       </div>
+      <itinevert-search-summary v-if="documentType === 'route'" :total="documents?.total" />
 
       <!-- the map is hidden in the list of a phone: its filter on the extent, when on, is told and removed here (C2cMap) -->
       <query-items
@@ -199,8 +200,9 @@ import { normalizedPageQuery } from './utils/page-query';
 import { MAX_RESULTS_WIDTH, MIN_RESULTS_WIDTH, useResultsSplitter } from './utils/results-splitter';
 
 import SkeletonCard from '@/components/cards/SkeletonCard.vue';
-import type C2cMap from '@/components/map/C2cMap.vue';
 import HubSearchForm from '@/components/itinevert/HubSearchForm.vue';
+import ItinevertSearchSummary from '@/components/itinevert/ItinevertSearchSummary.vue';
+import type C2cMap from '@/components/map/C2cMap.vue';
 import { searchOverlayFilters } from '@/components/map/density-overlays';
 import { LazyMapView } from '@/components/map/lazy-map-view';
 import { VIEW_URL_KEY, withoutDisplaySettings } from '@/components/map/map-url-keys';
