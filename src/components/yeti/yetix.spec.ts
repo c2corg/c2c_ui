@@ -72,23 +72,66 @@ describe('Yetix store', () => {
 
   it('stores the overlays shown', async () => {
     const { Yetix } = await loadYetix();
+    Yetix.setDefault();
 
     Yetix.setShowNivoses(true);
     Yetix.setShowFfvl(false);
+    Yetix.setShowAreas(true);
+    Yetix.setDataAvalancheAll(true);
 
     expect(Yetix.showNivoses).toBe(true);
-    expect(stored()['yeti-map-layers-overlays']).toEqual({ nivoses: true, ffvl: false });
+    const overlays = { nivoses: true, ffvl: false, areas: true, dataAvalancheAll: true };
+    expect(stored()['yeti-map-layers-overlays']).toMatchObject(overlays);
+    // the next visit
+    Yetix.leave();
+    Yetix.setDefault();
+    expect([Yetix.showNivoses, Yetix.showFfvl, Yetix.showAreas, Yetix.dataAvalancheAll]).toEqual([
+      true,
+      false,
+      true,
+      true,
+    ]);
+  });
+
+  it('keeps the overlays another tab stored meanwhile', async () => {
+    const { Yetix } = await loadYetix();
+    Yetix.setDefault();
+    window.localStorage.setItem('Yeti.preferences', JSON.stringify({ 'yeti-map-layers-overlays': { nivoses: true } }));
+    Yetix.setShowAreas(true);
+    expect(stored()['yeti-map-layers-overlays']).toEqual({ nivoses: true, areas: true });
+  });
+
+  it('keeps the overlays of Yeti and those of the other maps apart', async () => {
+    const { Yetix } = await loadYetix();
+    // on another map
+    Yetix.setShowRomma(true);
+    expect(stored()['yeti-map-layers-overlays']).toBeUndefined();
+
+    Yetix.setDefault();
+    expect(Yetix.showRomma).toBeFalsy();
+    Yetix.setShowNivoses(true);
+
+    Yetix.leave();
+    expect([Yetix.showRomma, Yetix.showNivoses]).toEqual([true, false]);
+    Yetix.setShowNivoses(false);
+    Yetix.setShowFlowcapt(true);
+
+    Yetix.setDefault();
+    expect(Yetix.showNivoses).toBe(true);
+    expect(Yetix.showRomma).toBeFalsy();
+    expect(Yetix.showFlowcapt).toBeFalsy();
   });
 
   it('shows the bulletins and the ski routes of a link without keeping the choice', async () => {
     window.localStorage.clear();
     const { Yetix } = await loadYetix();
+    Yetix.setDefault();
     Yetix.setShowAvalancheBulletins(true, false);
     Yetix.setShowWinterRoute(true, false);
     expect([Yetix.showAvalancheBulletins, Yetix.showWinterRoute]).toEqual([true, true]);
-    expect(window.localStorage.getItem('Yeti.preferences')).toBeNull();
+    expect(stored()['yeti-map-layers-overlays']).toMatchObject({ avalanche: false, winterRoute: false });
     Yetix.setShowWinterRoute(true);
-    expect(window.localStorage.getItem('Yeti.preferences')).toContain('winter');
+    expect(stored()['yeti-map-layers-overlays']).toMatchObject({ avalanche: false, winterRoute: true });
   });
   it('resets to defaults, then restores the stored overlays and route', async () => {
     window.localStorage.setItem(
