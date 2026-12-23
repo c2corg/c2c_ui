@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildListingQuery, ITINEVERT_PARTNERS, outingDays } from './itinevert-landing';
+import { buildListingQuery, drawAtRandom, outingDays } from './itinevert-landing';
 import { toSearchQuery } from './itinevert-search';
 
 describe('the query of the routes listing of the landing page', () => {
@@ -29,19 +29,6 @@ describe('the query of the routes listing of the landing page', () => {
   });
 });
 
-describe('the partners of the landing page', () => {
-  it('has the partners of the mockup, each with a logo', () => {
-    expect(ITINEVERT_PARTNERS.map((partner) => partner.name)).toEqual([
-      'Fondation Petzl',
-      'FFCAM',
-      'Mountain Wilderness France',
-      'Protect Our Winters France',
-      'Alpes-là',
-    ]);
-    expect(ITINEVERT_PARTNERS.every((partner) => partner.logo)).toBe(true);
-  });
-});
-
 describe('the number of days of an outing', () => {
   it('counts the first and the last day', () => {
     expect(outingDays({ date_start: '2026-12-05', date_end: '2026-12-05' })).toBe(1);
@@ -53,5 +40,27 @@ describe('the number of days of an outing', () => {
   it('is one day without its dates', () => {
     expect(outingDays({ date_start: '2026-12-05' })).toBe(1);
     expect(outingDays({})).toBe(1);
+  });
+});
+
+describe('drawAtRandom', () => {
+  it('draws a few different items', () => {
+    const items = [1, 2, 3, 4, 5, 6, 7, 8];
+    const drawn = drawAtRandom(items, 3);
+
+    expect(drawn).toHaveLength(3);
+    expect(new Set(drawn).size).toBe(3);
+    expect(drawn.every((item) => items.includes(item))).toBe(true);
+  });
+
+  it('draws all the items when there are few', () => {
+    expect(drawAtRandom([1, 2], 6).sort()).toEqual([1, 2]);
+  });
+
+  it('leaves the list as it is', () => {
+    const items = [1, 2, 3];
+    drawAtRandom(items, 2, () => 0);
+
+    expect(items).toEqual([1, 2, 3]);
   });
 });

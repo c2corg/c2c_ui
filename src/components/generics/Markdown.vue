@@ -1,11 +1,24 @@
 <template>
-  <div class="content markdown-content" ref="container" />
+  <div v-bind="$attrs" class="content markdown-content" ref="container" />
+  <!-- the modules of the text (layout-blocks.ts), in their place: outside of the element whose content is replaced -->
+  <teleport v-for="slot of moduleSlots" :key="slot.key" :to="slot.element">
+    <component :is="slot.component" v-bind="slot.props" />
+  </teleport>
   <!-- TODO find a way without aditionnal element
     <div style="clear:both"/> -->
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, onUnmounted, useTemplateRef, watch } from 'vue';
+import {
+  type Component,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  onUnmounted,
+  shallowRef,
+  useTemplateRef,
+  watch,
+} from 'vue';
 import { useRouter } from 'vue-router';
 
 import c2c from '@/js/apis/c2c';
@@ -20,8 +33,10 @@ import {
   getThumbnailSize,
   type ImageSize,
 } from '@/js/image-urls';
+import { layoutCards, layoutTabs, readModules } from '@/js/layout-blocks';
 import { injectLinkMarks, linkMarkRoute, markLinks } from '@/js/link-marks';
 import { addLinkPreview, closeGoneLinkPreview } from '@/js/link-preview-loader';
+import { moduleOf } from '@/js/markdown-modules';
 import { loadSanitizer } from '@/js/sanitizer';
 import { addPlayButtons, addThumbnails, applyCredits, videoKeys } from '@/js/video-links';
 import type { ViewerImage } from '@/js/vue-plugins/image-viewer';
@@ -81,7 +96,17 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  // the document of the text, for its modules (the ideas of outings of the page of a town...)
+  documentId: {
+    type: Number,
+    default: undefined,
+  },
 });
+
+defineOptions({ inheritAttrs: false });
+
+type MountedModule = { key: number; element: HTMLElement; component: Component; props: Record<string, unknown> };
+const moduleSlots = shallowRef<MountedModule[]>([]);
 
 const router = useRouter();
 const { $imageViewer, $language, $gettext, $dateUtils } = useGlobalProperties();
@@ -135,6 +160,15 @@ async function compute() {
     }
   };
 
+  // the modules leave the elements that are replaced
+  if (moduleSlots.value.length) {
+    moduleSlots.value = [];
+    await nextTick();
+    if (asked !== computing) {
+      return;
+    }
+  }
+
   // props.content comes from wiki articles converted from user-authored markdown:
   // sanitize it before injecting it in the DOM to prevent stored XSS.
   container.innerHTML = sanitizeRichHtml(props.content);
@@ -150,6 +184,32 @@ async function compute() {
     addClasses('div[c2c\\:role=warning]', ['notification', 'is-warning']);
     addClasses('div[c2c\\:role=danger]', ['notification', 'is-danger']);
     addClasses('table[c2c\\:role=ltag]', ['table']);
+
+    // the layout blocks (layout-blocks.ts): before the play buttons, which go with the links of the cards
+    layoutCards(container, {
+      video: $gettext('Video'),
+      forum: $gettext('Forum'),
+      article: $gettext('Article'),
+      outing: $gettext('Outing'),
+      route: $gettext('Route'),
+      document: $gettext('Document'),
+      link: $gettext('Link'),
+      text: '',
+    });
+    layoutTabs(container, { tabs: $gettext('Tabs') });
+    moduleSlots.value = readModules(container).flatMap((slot, key) => {
+      const module = moduleOf(slot.name);
+      return module
+        ? [
+            {
+              key,
+              element: slot.element,
+              component: module.component,
+              props: module.props(slot.options, props.documentId),
+            },
+          ]
+        : [];
+    });
   }
 
   // the links of videos: from the sanitized content, which turns the old players into links (sanitize-html.ts)
@@ -451,6 +511,120 @@ a.link-mark {
 
   @media print {
     display: none !important;
+  }
+}
+
+/* the layout blocks (layout-blocks.ts) */
+div[c2c\:role='columns'] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+  gap: 1.5rem;
+  margin-bottom: 1rem;
+}
+
+div[c2c\:role='cards'] {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.markdown-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--c2c-radius, 6px);
+  background: var(--c2c-white, #fff);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
+  transition: box-shadow 0.15s;
+
+  &:hover,
+  &:focus-within {
+    box-shadow: 0 3px 10px rgb(0 0 0 / 18%);
+  }
+}
+
+/* a strip of the colour of the kind: the events of the forum in orange, the videos in blue... */
+.markdown-card-band {
+  height: 0.4rem;
+  background: var(--c2c-grey-light);
+
+  .is-forum > & {
+    background: var(--c2c-secondary);
+  }
+  .is-video > & {
+    background: var(--c2c-primary);
+  }
+  .is-article > &,
+  .is-document > & {
+    background: var(--c2c-success, #48c78e);
+  }
+  .is-outing > &,
+  .is-route > & {
+    background: var(--c2c-info);
+  }
+}
+
+.markdown-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.75rem 1rem;
+}
+
+.markdown-card-kind {
+  color: var(--c2c-grey-darker);
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.markdown-card-title {
+  font-weight: 600;
+
+  /* the whole card leads where its link does; a video plays with its own button, over it */
+  > a:not([c2c\:role='video'])::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+}
+
+.markdown-card-description {
+  font-size: 0.9rem;
+}
+
+div[c2c\:role='tabs'] {
+  margin-bottom: 1rem;
+}
+
+.markdown-tablist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-bottom: 0.75rem;
+  border-bottom: 2px solid var(--c2c-grey-lighter);
+}
+
+.markdown-tab {
+  margin-bottom: -2px;
+  padding: 0.5rem 1rem;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--c2c-grey-darker);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+
+  &[aria-selected='true'] {
+    border-bottom-color: var(--c2c-primary);
+    color: var(--c2c-primary);
   }
 }
 

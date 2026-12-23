@@ -14,6 +14,7 @@
             v-if="document.cooked[field.name]"
             :class="{ 'is-italic': field.name === 'summary' }"
             :content="document.cooked[field.name]"
+            :document-id="document.document_id"
             :personal="personal"
           />
           <slot name="after" />
@@ -25,6 +26,7 @@
         v-if="document.cooked[field.name]"
         :class="{ 'is-italic': field.name === 'summary' }"
         :content="document.cooked[field.name]"
+        :document-id="document.document_id"
         :personal="personal"
       />
       <slot name="after" />

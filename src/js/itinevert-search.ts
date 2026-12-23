@@ -102,6 +102,11 @@ export function getHubs(lon: number, lat: number, date?: string, insee?: string)
   return api.get<HubsAnswer>('/itinevert/hubs', { params });
 }
 
+/** The hubs of the page of a town (an article of soft mobility): the access waypoints associated to it */
+export function getHubsOfPage(page: number, date?: string) {
+  return api.get<HubsAnswer>('/itinevert/hubs', { params: date ? { page, date } : { page } });
+}
+
 /**
  * The real timetables of the date for the access waypoints of a route, from the address: two light requests of the API,
  * not cached by it

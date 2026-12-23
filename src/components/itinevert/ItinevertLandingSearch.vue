@@ -49,16 +49,25 @@
           }}
         </span>
       </div>
-
-      <div class="landing-search-field">
-        <label :for="`${id}-activity`">{{ $gettext('Activity') }}</label>
-        <span class="select is-fullwidth">
-          <select :id="`${id}-activity`" v-model="activity">
-            <option v-for="item of activities" :key="item" :value="item">{{ $gettext(item, 'activities') }}</option>
-          </select>
-        </span>
-      </div>
     </div>
+
+    <fieldset class="landing-search-activities">
+      <legend>{{ $gettext('Activity') }}</legend>
+      <div class="landing-activities">
+        <button
+          v-for="item of activities"
+          :key="item"
+          type="button"
+          class="landing-activity"
+          :class="{ 'is-selected': activity === item }"
+          :aria-pressed="activity === item"
+          @click="activity = item"
+        >
+          <icon-activity :activity="item" />
+          <span>{{ $gettext(item, 'activities') }}</span>
+        </button>
+      </div>
+    </fieldset>
 
     <fieldset class="landing-search-levels">
       <legend>{{ $gettext('My level') }}</legend>
@@ -67,18 +76,15 @@
           v-for="item of levels"
           :key="item"
           type="button"
-          class="button landing-level"
-          :class="{
-            'is-primary': level === item && item !== dangerousLevel,
-            'is-danger': level === item && item === dangerousLevel,
-          }"
+          class="landing-level"
+          :class="{ 'is-selected': level === item, 'is-dangerous': item === dangerousLevel }"
           :aria-pressed="level === item"
           @click="level = item"
         >
-          {{ levelTitle(item) }}
+          <strong class="landing-level-title">{{ levelTitle(item) }}</strong>
+          <span class="landing-level-summary">{{ summaryOf(item) }}</span>
         </button>
       </div>
-      <p class="landing-level-summary" :class="{ 'is-dangerous': level === dangerousLevel }">{{ summary }}</p>
     </fieldset>
 
     <div class="landing-search-actions">
@@ -93,7 +99,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, useId } from 'vue';
+import { ref, useId } from 'vue';
 import { useRouter } from 'vue-router';
 
 import HubSelect from '@/components/itinevert/HubSelect.vue';
@@ -159,9 +165,9 @@ function levelTitle(levelId: ItinevertLevelId): string {
   }
 }
 
-/** What the level filters, for the chosen activity */
-const summary = computed(() => {
-  const preset = levelPreset(level.value, activity.value);
+/** What a level filters, for the chosen activity */
+function summaryOf(levelId: ItinevertLevelId): string {
+  const preset = levelPreset(levelId, activity.value);
   const parts: string[] = [];
   if (preset.rating) {
     parts.push($gettext('%{min} to %{max}', { min: preset.rating.min, max: preset.rating.max }));
@@ -172,11 +178,11 @@ const summary = computed(() => {
   if (preset.oneDay) {
     parts.push($gettext('one day at most'));
   }
-  if (level.value === DANGEROUS_LEVEL) {
+  if (levelId === DANGEROUS_LEVEL) {
     parts.push($gettext('exposed passages where a fall can be fatal'));
   }
   return parts.length ? parts.join(' · ') : $gettext('No filter added');
-});
+}
 
 async function search() {
   if (!origin.value || !date.value) {
@@ -226,6 +232,7 @@ async function search() {
   font-style: italic;
 }
 
+.landing-search-activities,
 .landing-search-levels {
   margin-top: 1.5rem;
   border: 0;
@@ -238,19 +245,72 @@ async function search() {
   }
 }
 
-.landing-levels {
+.landing-activities {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
 }
 
-.landing-level-summary {
-  margin-top: 0.75rem;
-  font-weight: 600;
+.landing-activity {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 5.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid var(--c2c-grey-light);
+  border-radius: 0.5rem;
+  background: var(--c2c-white);
+  font-size: 0.85rem;
+  cursor: pointer;
+
+  &.is-selected {
+    border-color: var(--c2c-primary);
+    background: var(--c2c-primary-light);
+    font-weight: bold;
+  }
+}
+
+.landing-levels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.75rem;
+}
+
+.landing-level {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-height: 7rem;
+  padding: 1rem;
+  border: 2px solid var(--c2c-grey-light);
+  border-radius: 0.5rem;
+  background: var(--c2c-white);
+  text-align: left;
+  cursor: pointer;
+
+  &.is-selected {
+    border-color: var(--c2c-primary);
+    background: var(--c2c-primary-light);
+  }
 
   &.is-dangerous {
-    color: var(--c2c-danger);
+    border-color: color-mix(in srgb, var(--c2c-danger) 45%, white);
+
+    &.is-selected {
+      border-color: var(--c2c-danger);
+      background: var(--c2c-danger);
+      color: var(--c2c-white);
+    }
   }
+}
+
+.landing-level-title {
+  font-size: 1.1rem;
+}
+
+.landing-level-summary {
+  font-size: 0.9rem;
 }
 
 .landing-search-hub {
