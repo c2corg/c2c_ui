@@ -57,6 +57,8 @@
       </div>
     </div>
 
+    <p class="mb-4"><gdpr-article-link /></p>
+
     <template #footer>
       <div class="buttons is-flex is-justify-content-flex-end">
         <button class="button" @click="hide" v-translate>Cancel</button>
@@ -68,6 +70,8 @@
 
 <script setup lang="ts">
 import { ref, useTemplateRef } from 'vue';
+
+import GdprArticleLink from './GdprArticleLink.vue';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
 

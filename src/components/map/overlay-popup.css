@@ -8,22 +8,3 @@
 .map-overlay-popup .maplibregl-popup-tip {
   display: none;
 }
-
-/* Keep the whole protection card within the map, including the margins for panToShow. */
-.map-overlay-popup:has(.protection-card) {
-  max-width: calc(100% - 50px);
-  max-height: calc(100% - 50px);
-
-  .maplibregl-popup-content,
-  .maplibregl-popup-content > div,
-  .protection-card {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    min-height: 0;
-  }
-
-  .icon-popup-content {
-    overflow: auto;
-  }
-}

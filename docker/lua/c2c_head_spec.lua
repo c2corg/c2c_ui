@@ -87,6 +87,14 @@ test('parse_path: document views only', function()
   equal(head.parse_path('/'), nil)
 end)
 
+test('page_status: 404 and 410 of the API, nothing for any other answer', function()
+  equal(head.page_status(404), 404)
+  equal(head.page_status(410), 410)
+  for _, status in ipairs({ 200, 403, 429, 500, 502, 504 }) do
+    equal(head.page_status(status), nil)
+  end
+end)
+
 test('pick_lang: path, then Accept-Language, then French', function()
   equal(head.pick_lang('it', 'de-DE,de;q=0.9'), 'it')
   equal(head.pick_lang(nil, 'de-DE,de;q=0.9'), 'de')

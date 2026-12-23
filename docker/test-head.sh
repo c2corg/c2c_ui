@@ -1,6 +1,6 @@
 #!/bin/sh
-# Smoke test of the head tags of the document pages (docker/lua/c2c_head.lua) in the image, against a fake API that
-# serves the cooked route fixture, reached through C2C_HEAD_API_URL (the public API URL doesn't exist).
+# Smoke test of the head tags and statuses of the document pages (docker/lua/c2c_head.lua) in the image, against a fake
+# API (a route, a deleted document, 404 otherwise) reached through C2C_HEAD_API_URL (the public API URL doesn't exist).
 # Then a container with an invalid C2C_HEAD_API_URL must start without it.
 # Needs Docker, python3 and curl; run from the repository root:
 #
@@ -26,10 +26,29 @@ fail() {
   exit 1
 }
 
-# the fake API: /routes/57?cook=fr is the file routes/57 (http.server ignores the query), any other document is a 404
-mkdir "$api_dir/routes"
-cp src/js/apis/c2c/fixtures/route-cooked.json "$api_dir/routes/57"
-python3 -m http.server "$api_port" --bind 127.0.0.1 --directory "$api_dir" > /dev/null 2>&1 &
+# the fake API: /routes/57?cook=fr is the cooked route fixture, /routes/59 a deleted document (410), any other document
+# is a 404
+cp src/js/apis/c2c/fixtures/route-cooked.json "$api_dir/route-57.json"
+cat > "$api_dir/api.py" << 'EOF'
+import http.server, sys
+
+ROUTE = open(sys.argv[2], 'rb').read()
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        path = self.path.split('?')[0]
+        status, body = (200, ROUTE) if path == '/routes/57' else (410, b'{}') if path == '/routes/59' else (404, b'{}')
+        self.send_response(status)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+http.server.HTTPServer(('127.0.0.1', int(sys.argv[1])), Handler).serve_forever()
+EOF
+python3 "$api_dir/api.py" "$api_port" "$api_dir/route-57.json" > /dev/null 2>&1 &
 api_pid=$!
 
 container=$(docker run -d --network host -e PORT="$ui_port" -e HEALTH_HTTP_PORT=8091 -e LISTEN_FLAGS= \
@@ -43,6 +62,11 @@ done
 
 page() {
   curl -sf "http://127.0.0.1:$ui_port$1" || fail "GET $1 failed"
+}
+
+# the status of a page (index.html whatever the status: no -f)
+status() {
+  curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$ui_port$1"
 }
 
 html=$(page /routes/57/fr/e2e-voie)
@@ -107,13 +131,22 @@ for path in /routes/57/fr "/assets/$(echo "$assets" | grep -m1 '\.css$')"; do
   done
 done
 
+# a document the API doesn't have: its status, with index.html (the app shows its not-found or deleted message)
+[ "$(status /routes/58/fr)" = 404 ] || fail "/routes/58/fr: not a 404"
+[ "$(status /routes/59/fr/deleted)" = 410 ] || fail "/routes/59/fr/deleted: not a 410"
+curl -s "http://127.0.0.1:$ui_port/routes/59/fr" | grep -q '<title>Camptocamp.org</title>' ||
+  fail "/routes/59/fr: no index.html with the 410"
+
 # from the cache this time: the fake API is gone
 kill "$api_pid"
 api_pid=""
 page /routes/57/fr | grep -q 'id="meta-og-title"' || fail "document tags not cached"
+[ "$(status /routes/59/fr)" = 410 ] || fail "/routes/59/fr: 410 not cached"
+# no API: not known as missing, a 200
+[ "$(status /routes/60/fr)" = 200 ] || fail "/routes/60/fr without the API: not a 200"
 
 # no API, no document, or not a document page: index.html as it is
-for path in /routes/58/fr /routes /routes/edit/57/fr /; do
+for path in /routes/60/fr /routes /routes/edit/57/fr /; do
   html=$(page "$path")
   echo "$html" | grep -q 'id="meta-og-title"' && fail "document tags on $path: $html"
   echo "$html" | grep -q '<title>Camptocamp.org</title>' || fail "no index.html on $path: $html"

@@ -49,6 +49,8 @@ const SPECS: Spec[] = [
   { pattern: /^favourites\.order$/, schema: z.enum(['alphabetical', 'recent']), rule: 'newest' },
   // the YETI disclaimer was accepted (src/views/portals/YetiView.vue)
   { pattern: /^yeti\.disclaimer_accepted$/, schema: z.boolean(), rule: 'newest' },
+  // the names to link underlined in the texts of the editor (MarkdownEditor.vue, Missing links)
+  { pattern: /^editor\.link_underlines$/, schema: z.boolean(), rule: 'newest' },
   // the format of the coordinates in the edit forms (CoordinateInput.vue)
   { pattern: /^coordinates\.format$/, schema: z.enum(['decimal', 'dms', 'dm', 'utm', 'lv95']), rule: 'newest' },
   // the base map is greyed whenever slopes are shown on it, on unless turned off (src/components/map/C2cMap.vue)

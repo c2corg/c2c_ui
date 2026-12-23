@@ -170,3 +170,69 @@ describe('LinkHelper', () => {
     expect(api.getDocumentLink).not.toHaveBeenCalled();
   });
 });
+
+describe('LinkHelper, changing a suggestion', () => {
+  const text = 'Départ de la gare du Buet à Vallorcine.\nRetour au Buet.';
+  const buet = text.indexOf('Buet');
+  const again = text.lastIndexOf('Buet');
+  const hamlet = {
+    document_id: 104355,
+    document_type: 'w',
+    waypoint_type: 'access',
+    title: 'Le Buet (lieu-dit)',
+    title_prefix: null,
+    elevation: 1330,
+    areas: [],
+  };
+  const suggestion = {
+    field: 'description',
+    start: buet,
+    end: buet + 4,
+    matched: 'Buet',
+    mentions: [[again, again + 4]] as [number, number][],
+    target: hamlet,
+  };
+
+  const open = async () => {
+    const wrapper = mountHelper();
+    (wrapper.vm as unknown as { showChange: (text: string, s: typeof suggestion) => void }).showChange(
+      text,
+      suggestion
+    );
+    await flushPromises();
+    return wrapper;
+  };
+
+  it('starts from the document suggested, the associated ones after it', async () => {
+    const wrapper = await open();
+    expect(wrapper.text()).toContain('Change the link « Buet »');
+    expect(wrapper.find('[role=tab]').exists()).toBe(false);
+    expect(written(wrapper)).toBe('[[waypoints/104355|Buet]]');
+    const search = wrapper.getComponent(InputDocument);
+    const proposed = await search.props('loadSuggestions')();
+    expect(proposed.map((d: { document_id: number }) => d.document_id)).toEqual([104355, 104115]);
+
+    // another document
+    search.vm.$emit('add', hut);
+    await flushPromises();
+    expect(written(wrapper)).toBe('[[waypoints/104115|Buet]]');
+  });
+
+  it('widens the words, moves the link to another place, and gives what to write', async () => {
+    const wrapper = await open();
+    const word = (w: string) => wrapper.findAll('.word').find((b) => b.text() === w)!;
+    await word('gare').trigger('click');
+    expect(written(wrapper)).toBe('[[waypoints/104355|gare du Buet]]');
+    expect(word('du').attributes('aria-pressed')).toBe('true');
+
+    const places = wrapper.findAll('input[type=radio]');
+    expect(places).toHaveLength(2);
+    await places[1]!.setValue(true);
+    expect(written(wrapper)).toBe('[[waypoints/104355|Buet]]');
+    expect(wrapper.findAll('.word').map((b) => b.text())).toEqual(['Retour', 'au', 'Buet']);
+
+    await wrapper.findAll('.buttons .button')[0]!.trigger('click');
+    expect(wrapper.emitted('replace')).toEqual([[again, again + 4, '[[waypoints/104355|Buet]]']]);
+    expect(wrapper.emitted('insert')).toBeUndefined();
+  });
+});

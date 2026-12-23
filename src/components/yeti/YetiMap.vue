@@ -9,6 +9,7 @@
         show-recenter-on
         show-center-on-geolocation
         remember-settings
+        remember-display
         snow-overlays
         ski-routes-selectable
         owner-draws-bulletins-and-routes
@@ -101,7 +102,9 @@ migrateStoredLayers();
 const mapElement = useTemplateRef<InstanceType<typeof C2cMap>>('map');
 const fullscreenId = useId();
 
-// the view of the last visit, unless the link says where to look (?bbox, which the map shows itself)
+// the view of the last visit, unless the link says where to look (?bbox, which the map shows itself). Read now: the map
+// writes its own view there as soon as it is made, before it is loaded
+const linkedView = !!route.query.bbox;
 const { $documentUtils, $gettext, $language } = useGlobalProperties();
 const overlays = yetiOverlays($gettext);
 onBeforeUnmount(() => overlays.forEach((overlay) => overlay.remove()));
@@ -215,7 +218,7 @@ function onLoaded({ map, anchors, popup, context }: MapLoaded) {
     },
   };
   overlays.forEach((overlay) => overlay.add(map, anchors, host));
-  if (!route.query.bbox) {
+  if (!linkedView) {
     const stored = preferences.get<{ center: number[]; zoom: number } | undefined>('yeti-map-position');
     map.jumpTo({
       center: (stored ? toLonLat(stored.center) : DEFAULT_CENTER) as [number, number],
@@ -233,7 +236,10 @@ function onLoaded({ map, anchors, popup, context }: MapLoaded) {
       .then((loaded) => {
         if (toRaw(Yetix.features) !== started) return;
         // the zoom of Yeti, one more than MapLibre's
+        // the link shows its route: the view of the user is kept for the next visit, until they move the map
+        framingRoute = true;
         frameRouteDocument(map, loaded, Yetix.VALID_MINIMUM_MAP_ZOOM - TILE_SIZE_ZOOM_OFFSET);
+        framingRoute = false;
         Yetix.setFeatures(loaded.lines);
         // a route without detail: its place is shown, and it is no route of Yeti
         if (loaded.lines.length) Yetix.setFeaturesTitle(loaded.title);
@@ -243,7 +249,11 @@ function onLoaded({ map, anchors, popup, context }: MapLoaded) {
   }
 }
 
+// the moves of a frame are made at once (no animation)
+let framingRoute = false;
+
 function storePosition(map: MapLibreMap) {
+  if (framingRoute) return;
   const { lng, lat } = map.getCenter();
   preferences.set('yeti-map-position', { center: fromLonLat([lng, lat]), zoom: yetiZoom(map.getZoom()) });
 }
