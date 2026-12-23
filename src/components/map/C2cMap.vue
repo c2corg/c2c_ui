@@ -2032,8 +2032,11 @@ function showLayers() {
   for (const layer of baseLayers) {
     const shown =
       !AUTOMATED && (layer.title === visibleBase || layer.title === underBase.value) && (!is3d.value || !!layer.in3d);
-    set(layer.title, shown && !(is3d.value && layer.tiles3d));
-    if (layer.tiles3d) set(layer3dId(layer), shown && is3d.value);
+    set(layer.title, shown && !(is3d.value && layer.detailTiles));
+    if (!layer.detailTiles) continue;
+    // in 2D, from a zoom on only, over the other tiles
+    set(detailLayerId(layer), shown && (is3d.value || layer.detailTilesFrom !== undefined));
+    map.setLayerZoomRange(detailLayerId(layer), is3d.value ? 0 : (layer.detailTilesFrom ?? 0), LAST_LAYER_ZOOM);
   }
   set('world', is3d.value && !AUTOMATED);
   // the flyover over the orthophoto alone: no shading, slopes, protection areas nor names over it
@@ -2167,9 +2170,16 @@ function toggleSlope(title: string) {
   slopes.value = slopes.value.includes(title) ? slopes.value.filter((t) => t !== title) : [...slopes.value, title];
 }
 
-// the base layers with other tiles in 3D (tiles3d), drawn there by a layer of their own
-const baseLayers3dTiles = baseLayers.filter((layer) => layer.tiles3d);
-const layer3dId = (layer: MapLayer) => `${layer.title} 3D`;
+// the base layers with detailed tiles (detailTiles), drawn by a layer of their own: at every zoom in 3D, from
+// detailTilesFrom on in 2D
+const detailedBaseLayers = baseLayers.filter((layer) => layer.detailTiles);
+const detailLayerId = (layer: MapLayer) => `${layer.title} detail`;
+// the last zoom of the style layers of MapLibre
+const LAST_LAYER_ZOOM = 24;
+// the source of a base layer in 2D: under the detailed tiles, it stops at its last tiles before them, already in memory
+// when zooming in. They are seen enlarged while the detailed ones load, or without a network
+const baseSource = (layer: MapLayer) =>
+  rasterSource(layer.detailTilesFrom === undefined ? layer : { ...layer, maxzoom: Math.ceil(layer.detailTilesFrom) });
 
 const raster = (layer: MapLayer, id = layer.title): LayerSpecification => ({
   id,
@@ -2239,10 +2249,10 @@ function style() {
     shading: terrainSource,
     world: rasterSource(worldLayer),
     ...Object.fromEntries(
-      [...baseLayers, ...mapSlopeLayers, ...swissProtectionLayers].map((layer) => [layer.title, rasterSource(layer)])
+      [...baseLayers, ...mapSlopeLayers, ...swissProtectionLayers].map((layer) => [layer.title, baseSource(layer)])
     ),
     ...Object.fromEntries(
-      baseLayers3dTiles.map((layer) => [layer3dId(layer), rasterSource({ ...layer, ...layer.tiles3d! })])
+      detailedBaseLayers.map((layer) => [detailLayerId(layer), rasterSource({ ...layer, ...layer.detailTiles! })])
     ),
     protection: { type: 'geojson', data: EMPTY_COLLECTION },
     'grey-map': { type: 'geojson', data: WORLD_POLYGON },
@@ -2264,7 +2274,7 @@ function style() {
     { id: 'background', type: 'background', paint: { 'background-color': backgroundColor.value } },
     raster(worldLayer, 'world'),
     ...baseLayers.map((layer) => raster(layer)),
-    ...baseLayers3dTiles.map((layer) => raster(layer, layer3dId(layer))),
+    ...detailedBaseLayers.map((layer) => raster(layer, detailLayerId(layer))),
     // over the base map (raster or vector, map-3d-vector.ts), white in 'color' blending: its luminosity, no colour
     {
       id: 'grey-map',
@@ -4948,8 +4958,11 @@ watch(online, (isOnline) => {
   seenOnline.value = true;
   offlineBase.value = null;
   const layer = baseLayers.find((item) => item.title === base.value);
-  const source = layer && (map?.getSource(layer.title) as RasterTileSource | undefined);
-  source?.setTiles?.(layer!.tiles);
+  if (!layer) return;
+  const reloadTiles = (id: string, tiles: string[]) =>
+    (map?.getSource(id) as RasterTileSource | undefined)?.setTiles?.(tiles);
+  reloadTiles(layer.title, layer.tiles);
+  if (layer.detailTiles) reloadTiles(detailLayerId(layer), layer.detailTiles.tiles);
 });
 
 // deep 1: also when documents are added to or removed from the array, as Vue 2 array watchers did

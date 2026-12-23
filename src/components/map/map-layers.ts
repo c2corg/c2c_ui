@@ -31,9 +31,11 @@ export type MapLayer = {
   opacity?: number;
   // allowed in the 3D view by the licence and service terms of the layer (assessment of 2026-11-10)
   in3d?: boolean;
-  // other tiles of the same map in 3D: the view reads the tiles of the small zooms away from the camera, where the
-  // service of the 2D layer may show other maps
-  tiles3d?: Pick<MapLayer, 'tiles' | 'minzoom' | 'maxzoom'>;
+  // the most detailed tiles of the same map, for the 3D view at every zoom: it reads the tiles of the small zooms away
+  // from the camera, where `tiles` may show other maps
+  detailTiles?: Pick<MapLayer, 'tiles' | 'minzoom' | 'maxzoom'>;
+  // the 2D map shows them too, from this zoom of MapLibre on
+  detailTilesFrom?: number;
 };
 
 // the IGN France orthophotos are read through this protocol, which drops their white outside France (map-3d-layers.ts)
@@ -120,13 +122,17 @@ export const baseLayers: MapLayer[] = [
     image: 'ign.jpg',
     country: 'fr',
     tiles: [ignFr('GEOGRAPHICALGRIDSYSTEMS.MAPS')],
-    maxzoom: 17,
+    // the last zoom of the TOP 25, enlarged past it: the next one is the Plan IGN, without contour lines
+    maxzoom: 16,
     attribution: IGN_FR,
     // the licence of the SCAN 25 says nothing of 3D, the same use as 2D (checked 2026-11-20)
     in3d: true,
     // the TOP 25 only, at every zoom (6 to 16, enlarged past it): the IGN maps show the SCAN 100 and others at the
     // small zooms, the 3D view would show them beyond the TOP 25 near the camera
-    tiles3d: { tiles: [ignFr('GEOGRAPHICALGRIDSYSTEMS.MAPS.SCAN25TOUR')], minzoom: 6, maxzoom: 16 },
+    detailTiles: { tiles: [ignFr('GEOGRAPHICALGRIDSYSTEMS.MAPS.SCAN25TOUR')], minzoom: 6, maxzoom: 16 },
+    // in 2D, the TOP 25 one zoom earlier than the IGN maps, which show the SCAN 100 up to their tiles of z14: on a wider
+    // area, to prepare a long route. 12.5 is where MapLibre goes from the tiles of z13 to those of z14
+    detailTilesFrom: 12.5,
   },
   {
     // $gettext('IGN ortho', 'Map layer')
