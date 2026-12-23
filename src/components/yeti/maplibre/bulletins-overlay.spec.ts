@@ -324,6 +324,40 @@ describe('bulletinsOverlay', () => {
     await nextTick();
     expect(map.canvas.style.cursor).toBe('');
   });
+  it('takes what is drawn of the diamond, for the click and the cursor: its weather too, not its empty corners', async () => {
+    const map = newMap();
+    map.project = (() => ({ x: 100, y: 100 })) as never;
+    const host = fakeHost();
+    const Yetix = useYetixStore();
+    bulletinsOverlay((text) => text).add(map as never, anchors, host);
+    Yetix.setShowAvalancheBulletins(true);
+    await flushPromises();
+    const [clicks, hovers] = host.handlers;
+    const at = (x: number, y: number, level: number) => {
+      const event = { lngLat: { lng: 6.5, lat: 45.5 }, point: { x: 100 + x, y: 100 + y } } as never;
+      const hits = [
+        {
+          properties: { id: 'FR-03', level },
+          geometry: { type: 'Point', coordinates: [6.5, 45.5] },
+          layer: { id: 'yeti-bulletins-diamonds' },
+        },
+      ] as never;
+      return [clicks.onClick!(event, hits), hovers.onHover!(event, hits)];
+    };
+    for (const zoom of [8, 9]) {
+      map.zoom = zoom;
+      expect(at(0, 19, 1)).toEqual([true, true]);
+      expect(at(18, 18, 4)).toEqual([false, false]);
+      // the weather of the high dangers
+      expect(at(34, -4, 4)).toEqual([true, true]);
+      expect(at(34, -4, 3)).toEqual([false, false]);
+      expect(at(16, -10, 1)).toEqual([false, false]);
+    }
+    // half its size
+    map.zoom = 7.5;
+    expect(at(0, 9, 1)).toEqual([true, true]);
+    expect(at(0, 15, 1)).toEqual([false, false]);
+  });
   it('takes the colour and the diamond of a rating away when its bulletin ends, and asks for the next ones', async () => {
     const end = Date.now() + 60 * 60 * 1000;
     vi.mocked(avalancheBulletins.getLatestRatings).mockResolvedValueOnce([
@@ -332,7 +366,8 @@ describe('bulletinsOverlay', () => {
     const map = newMap();
     const Yetix = useYetixStore();
     const overlay = bulletinsOverlay((text) => text);
-    overlay.add(map as never, anchors, fakeHost());
+    const host = fakeHost();
+    overlay.add(map as never, anchors, host);
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
     try {
       Yetix.setShowAvalancheBulletins(true);
@@ -340,6 +375,15 @@ describe('bulletinsOverlay', () => {
       expect(map.filters['yeti-bulletins-rated']).toEqual(['in', ['get', 'id'], ['literal', ['FR-03']]]);
       const diamonds = () => (map.data['yeti-bulletins-diamonds'] as GeoJSON.FeatureCollection).features;
       expect(diamonds()).toHaveLength(1);
+      // the pointer stays on the diamond
+      map.project = (() => ({ x: 100, y: 100 })) as never;
+      const hit = {
+        properties: { id: 'FR-03', level: 3 },
+        geometry: { type: 'Point', coordinates: [6.5, 45.5] },
+        layer: { id: 'yeti-bulletins-diamonds' },
+      };
+      host.handlers.at(-1)!.onHover!({ point: { x: 100, y: 100 } } as never, [hit] as never);
+      expect(map.canvas.style.cursor).toBe('pointer');
       expect(avalancheBulletins.getLatestRatings).toHaveBeenCalledTimes(1);
 
       // the new request fails: the ended rating is gone all the same
@@ -347,6 +391,7 @@ describe('bulletinsOverlay', () => {
       await vi.advanceTimersByTimeAsync(60 * 60 * 1000 + 10);
       expect(map.filters['yeti-bulletins-rated']).toEqual(['in', ['get', 'id'], ['literal', []]]);
       expect(diamonds()).toEqual([]);
+      expect(map.canvas.style.cursor).toBe('');
       expect(avalancheBulletins.getLatestRatings).toHaveBeenCalledTimes(2);
     } finally {
       vi.useRealTimers();

@@ -52,9 +52,14 @@ const DIAMOND_MIN_ZOOM = 8;
 // from this zoom (OpenLayers) the colour is gone, only the borders stay (thicker), and each diamond follows the part of
 // its region in view
 const BORDER_ZOOM = 10;
-// what is drawn of the image of a diamond, in pixels from its centre (the weather of the high dangers is on its right):
-// the image is wider, with nothing around, and MapLibre finds the whole of it under the pointer
-const DIAMOND_BOX = { left: -20, right: 32, top: -20, bottom: 20 };
+// what is drawn of the image of a diamond (IconBra), in pixels from its centre: the diamond, and from level 2 the weather
+// on its right, wider with the danger. The rest of the image is empty, but MapLibre finds the whole of it under the pointer
+const DIAMOND_RADIUS = 20.5;
+const WEATHER_TOP = -17;
+const WEATHER_RIGHT = [0, 0, 19, 29, 37, 37];
+const onDiamond = (x: number, y: number, level: number) =>
+  Math.abs(x) + Math.abs(y) <= DIAMOND_RADIUS ||
+  (x >= 0 && x <= (WEATHER_RIGHT[level] ?? 0) && y >= WEATHER_TOP && y <= 0);
 // the colour of the regions fades out between these zooms (OpenLayers)
 const FADE_START_ZOOM = 8;
 // the inner band along the borders (the halo of the former map) shows up to this zoom (OpenLayers)
@@ -316,6 +321,8 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
           expiryTimer = setTimeout(() => {
             expiryTimer = undefined;
             if (removed) return;
+            // the pointer may be on a diamond that goes, and not move
+            unhover();
             // the colours and diamonds of the ended ratings go, whatever becomes of the request for the next ones
             refreshStyles();
             if (shown()) void loadRatings();
@@ -464,22 +471,24 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
         };
 
         // the diamond under the pointer, on what is drawn of it
-        const diamondAt = (event: MapMouseEvent, hits: MapGeoJSONFeature[]) =>
-          hits.find((hit) => {
+        const diamondAt = (event: MapMouseEvent, hits: MapGeoJSONFeature[]) => {
+          // it grows in the first zoom it shows at (`icon-size`)
+          const size = Math.min(map.getZoom() - DIAMOND_MIN_ZOOM_MAPLIBRE, 1);
+          if (size <= 0) return undefined;
+          return hits.find((hit) => {
             if (hit.layer.id !== DIAMONDS) return false;
             const centre = map.project((hit.geometry as GeoJSON.Point).coordinates as [number, number]);
-            const x = event.point.x - centre.x;
-            const y = event.point.y - centre.y;
-            return x >= DIAMOND_BOX.left && x <= DIAMOND_BOX.right && y >= DIAMOND_BOX.top && y <= DIAMOND_BOX.bottom;
+            const { x, y } = event.point;
+            return onDiamond((x - centre.x) / size, (y - centre.y) / size, hit.properties.level as number);
           });
-        // the region of a click: anywhere in it as long as it has its colour, on its diamond only after (the fills are still
-        // found under the pointer, with nothing to see)
+        };
+        // the region of a click: the one of the diamond there, else anywhere in it as long as it has its colour (the fills are
+        // still found under the pointer after, with nothing to see)
         const regionAt = (event: MapMouseEvent, hits: MapGeoJSONFeature[]) => {
-          if (map.getZoom() < BORDER_ZOOM_MAPLIBRE) {
-            return hits.find((hit) => hit.layer.id !== DIAMONDS)?.properties as AvalancheRegionProperties | undefined;
-          }
           const diamond = diamondAt(event, hits);
-          return diamond && regions.find((region) => region.properties.id === diamond.properties.id)?.properties;
+          if (diamond) return regions.find((region) => region.properties.id === diamond.properties.id)?.properties;
+          if (map.getZoom() >= BORDER_ZOOM_MAPLIBRE) return undefined;
+          return hits.find((hit) => hit.layer.id !== DIAMONDS)?.properties as AvalancheRegionProperties | undefined;
         };
 
         base.addHandler(host, {
