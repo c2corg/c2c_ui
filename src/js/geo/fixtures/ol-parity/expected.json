@@ -1,0 +1,1037 @@
+{
+  "gpx-track-two-segments": {
+    "fileName": "track.gpx",
+    "file": "gpx-track-two-segments.gpx",
+    "attempts": [
+      {
+        "format": "gpx",
+        "features": [
+          {
+            "name": "Col",
+            "geometry": {
+              "type": "MultiLineString",
+              "coordinates": [
+                [
+                  [6, 45, 1000, 1768032000],
+                  [6.1, 45.1, 1100, 1768037400.5]
+                ],
+                [
+                  [7, 46, 5, 0],
+                  [7.1, 46.1, 0, 0]
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      { "format": "kml", "features": [] },
+      { "format": "tcx", "features": [] }
+    ]
+  },
+  "gpx-track-no-elevation-no-time": {
+    "fileName": "track.gpx",
+    "file": "gpx-track-no-elevation-no-time.gpx",
+    "attempts": [
+      {
+        "format": "gpx",
+        "features": [
+          {
+            "name": null,
+            "geometry": {
+              "type": "MultiLineString",
+              "coordinates": [
+                [
+                  [6, 45, 0, 0],
+                  [6.1, 45.1, 0, 0],
+                  [6.2, 45.2, 0, 0]
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      { "format": "kml", "features": [] },
+      { "format": "tcx", "features": [] }
+    ]
+  },
+  "gpx-route": {
+    "fileName": "route.gpx",
+    "file": "gpx-route.gpx",
+    "attempts": [
+      {
+        "format": "gpx",
+        "features": [
+          {
+            "name": "Itinéraire",
+            "geometry": {
+              "type": "LineString",
+              "coordinates": [
+                [6, 45, 1, 0],
+                [6.1, 45.1, 2, 0],
+                [6.2, 45.2, 3, 0]
+              ]
+            }
+          }
+        ]
+      },
+      { "format": "kml", "features": [] },
+      { "format": "tcx", "features": [] }
+    ]
+  },
+  "gpx-waypoints-only": {
+    "fileName": "points.gpx",
+    "file": "gpx-waypoints-only.gpx",
+    "attempts": [
+      {
+        "format": "gpx",
+        "features": [
+          { "name": "Refuge", "geometry": { "type": "Point", "coordinates": [6, 45, 1200, 1768032000] } },
+          { "name": null, "geometry": { "type": "Point", "coordinates": [7, 46, 0, 0] } },
+          { "name": "Col", "geometry": { "type": "Point", "coordinates": [8, 47, 0, 0] } }
+        ]
+      },
+      { "format": "kml", "features": [] },
+      { "format": "tcx", "features": [] }
+    ]
+  },
+  "gpx-mixed-order": {
+    "fileName": "mixed.gpx",
+    "file": "gpx-mixed-order.gpx",
+    "attempts": [
+      {
+        "format": "gpx",
+        "features": [
+          { "name": "A", "geometry": { "type": "Point", "coordinates": [6, 45, 0, 0] } },
+          {
+            "name": "T",
+            "geometry": {
+              "type": "MultiLineString",
+              "coordinates": [
+                [
+                  [6, 45, 1, 0],
+                  [6.1, 45.1, 2, 0]
+                ]
+              ]
+            }
+          },
+          {
+            "name": "R",
+            "geometry": {
+              "type": "LineString",
+              "coordinates": [
+                [7, 46, 0, 0],
+                [7.1, 46.1, 0, 0]
+              ]
+            }
+          },
+          { "name": null, "geometry": { "type": "Point", "coordinates": [9, 48, 0, 0] } }
+        ]
+      },
+      { "format": "kml", "features": [] },
+      { "format": "tcx", "features": [] }
+    ]
+  },
+  "gpx-without-namespace": {
+    "fileName": "plain.gpx",
+    "file": "gpx-without-namespace.gpx",
+    "attempts": [
+      {
+        "format": "gpx",
+        "features": [
+          {
+            "name": "N",
+            "geometry": {
+              "type": "MultiLineString",
+              "coordinates": [
+                [
+                  [6, 45, 10, 0],
+                  [6.1, 45.1, 20, 0]
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      { "format": "kml", "features": [] },
+      { "format": "tcx", "features": [] }
+    ]
+  },
+  "gpx-1-0-namespace": {
+    "fileName": "old.gpx",
+    "file": "gpx-1-0-namespace.gpx",
+    "attempts": [
+      {
+        "format": "gpx",
+        "features": [
+          {
+            "name": null,
+            "geometry": {
+              "type": "MultiLineString",
+              "coordinates": [
+                [
+                  [6, 45, 10, 1768032000],
+                  [6.1, 45.1, 20, 1768037400.5]
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      { "format": "kml", "features": [] },
+      { "format": "tcx", "features": [] }
+    ]
+  },
+  "gpx-two-names-last-wins": {
+    "fileName": "names.gpx",
+    "file": "gpx-two-names-last-wins.gpx",
+    "attempts": [
+      {
+        "format": "gpx",
+        "features": [
+          {
+            "name": "B",
+            "geometry": {
+              "type": "MultiLineString",
+              "coordinates": [
+                [
+                  [6, 45, 0, 0],
+                  [6.1, 45.1, 0, 0]
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      { "format": "kml", "features": [] },
+      { "format": "tcx", "features": [] }
+    ]
+  },
+  "gpx-not-numbers": {
+    "fileName": "nan.gpx",
+    "file": "gpx-not-numbers.gpx",
+    "attempts": [
+      {
+        "format": "gpx",
+        "features": [
+          {
+            "name": null,
+            "geometry": {
+              "type": "MultiLineString",
+              "coordinates": [
+                [
+                  [6, 45, 0, 0],
+                  [6.1, 45.1, 0, 0]
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      { "format": "kml", "features": [] },
+      { "format": "tcx", "features": [] }
+    ]
+  },
+  "gpx-empty-segment-and-one-point-track": {
+    "fileName": "empty.gpx",
+    "file": "gpx-empty-segment-and-one-point-track.gpx",
+    "attempts": [
+      {
+        "format": "gpx",
+        "features": [
+          { "name": "Empty", "geometry": { "type": "MultiLineString", "coordinates": [[]] } },
+          { "name": "One", "geometry": { "type": "MultiLineString", "coordinates": [[[6, 45, 1, 0]]] } },
+          {
+            "name": "Two",
+            "geometry": {
+              "type": "MultiLineString",
+              "coordinates": [
+                [],
+                [
+                  [6, 45, 0, 0],
+                  [6.1, 45.1, 0, 0]
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      { "format": "kml", "features": [] },
+      { "format": "tcx", "features": [] }
+    ]
+  },
+  "gpx-extensions-and-metadata": {
+    "fileName": "ext.gpx",
+    "file": "gpx-extensions-and-metadata.gpx",
+    "attempts": [
+      {
+        "format": "gpx",
+        "features": [
+          {
+            "name": "Ext",
+            "geometry": {
+              "type": "MultiLineString",
+              "coordinates": [
+                [
+                  [6, 45, 10, 1768032000],
+                  [6.1, 45.1, 20, 1768037400.5]
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      { "format": "kml", "features": [] },
+      { "format": "tcx", "features": [] }
+    ]
+  },
+  "gpx-time-with-offset-and-milliseconds": {
+    "fileName": "time.gpx",
+    "file": "gpx-time-with-offset-and-milliseconds.gpx",
+    "attempts": [
+      {
+        "format": "gpx",
+        "features": [
+          {
+            "name": null,
+            "geometry": {
+              "type": "MultiLineString",
+              "coordinates": [
+                [
+                  [6, 45, 10, 1772352000],
+                  [6.1, 45.1, 20, 1772352030.25]
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      { "format": "kml", "features": [] },
+      { "format": "tcx", "features": [] }
+    ]
+  },
+  "gpx-negative-and-decimal-coordinates": {
+    "fileName": "neg.gpx",
+    "file": "gpx-negative-and-decimal-coordinates.gpx",
+    "attempts": [
+      {
+        "format": "gpx",
+        "features": [
+          {
+            "name": null,
+            "geometry": {
+              "type": "MultiLineString",
+              "coordinates": [
+                [
+                  [151.2093, -33.8688, -12.5, 1768032000],
+                  [151.21, -33.87, 0, 1768037400.5]
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      { "format": "kml", "features": [] },
+      { "format": "tcx", "features": [] }
+    ]
+  },
+  "gpx-points-without-position": {
+    "fileName": "nopos.gpx",
+    "file": "gpx-points-without-position.gpx",
+    "attempts": [
+      {
+        "format": "gpx",
+        "features": [
+          {
+            "name": null,
+            "geometry": {
+              "type": "MultiLineString",
+              "coordinates": [
+                [
+                  [0, 0, 5, 0],
+                  [6.1, 45.1, 0, 0],
+                  [null, null, 0, 0]
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      { "format": "kml", "features": [] },
+      { "format": "tcx", "features": [] }
+    ]
+  },
+  "gpx-other-namespace": {
+    "fileName": "other.gpx",
+    "file": "gpx-other-namespace.gpx",
+    "attempts": [
+      { "format": "gpx", "features": [] },
+      { "format": "kml", "features": [] },
+      { "format": "tcx", "features": [] }
+    ],
+    "deviation": "The elements are found whatever their namespace (a GPX or TCX written with another namespace is read); OpenLayers read nothing from such a file."
+  },
+  "kml-linestring-3d": {
+    "fileName": "line.kml",
+    "file": "kml-linestring-3d.kml",
+    "attempts": [
+      {
+        "format": "kml",
+        "features": [
+          {
+            "name": "Ligne",
+            "geometry": {
+              "type": "LineString",
+              "coordinates": [
+                [6, 45, 1000, 0],
+                [6.1, 45.1, 1100, 0],
+                [6.2, 45.2, 1200, 0]
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "kml-linestring-2d-and-newlines": {
+    "fileName": "line2d.kml",
+    "file": "kml-linestring-2d-and-newlines.kml",
+    "attempts": [
+      {
+        "format": "kml",
+        "features": [
+          {
+            "name": null,
+            "geometry": {
+              "type": "LineString",
+              "coordinates": [
+                [6, 45, 0, 0],
+                [6.1, 45.1, 0, 0],
+                [6.2, 45.2, 0, 0]
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "kml-point": {
+    "fileName": "point.kml",
+    "file": "kml-point.kml",
+    "attempts": [
+      {
+        "format": "kml",
+        "features": [
+          { "name": "Sommet", "geometry": { "type": "Point", "coordinates": [6.5, 45.5, 4000, 0] } },
+          { "name": null, "geometry": { "type": "Point", "coordinates": [7, 46, 0, 0] } }
+        ]
+      }
+    ]
+  },
+  "kml-folders-and-documents": {
+    "fileName": "folders.kml",
+    "file": "kml-folders-and-documents.kml",
+    "attempts": [
+      {
+        "format": "kml",
+        "features": [
+          { "name": "P", "geometry": { "type": "Point", "coordinates": [6, 45, 0, 0] } },
+          {
+            "name": "L",
+            "geometry": {
+              "type": "LineString",
+              "coordinates": [
+                [6, 45, 0, 0],
+                [6.1, 45.1, 0, 0]
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "kml-multigeometry-of-lines": {
+    "fileName": "multi.kml",
+    "file": "kml-multigeometry-of-lines.kml",
+    "attempts": [
+      {
+        "format": "kml",
+        "features": [
+          {
+            "name": "M",
+            "geometry": {
+              "type": "MultiLineString",
+              "coordinates": [
+                [
+                  [6, 45, 0, 0],
+                  [6.1, 45.1, 0, 0]
+                ],
+                [
+                  [7, 46, 0, 0],
+                  [7.1, 46.1, 0, 0]
+                ]
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "kml-multigeometry-mixed": {
+    "fileName": "mixed.kml",
+    "file": "kml-multigeometry-mixed.kml",
+    "attempts": [{ "format": "kml", "features": [{ "name": "Mixed" }] }]
+  },
+  "kml-polygon": {
+    "fileName": "polygon.kml",
+    "file": "kml-polygon.kml",
+    "attempts": [{ "format": "kml", "features": [{ "name": "Zone" }] }]
+  },
+  "kml-gx-track": {
+    "fileName": "gx.kml",
+    "file": "kml-gx-track.kml",
+    "attempts": [
+      {
+        "format": "kml",
+        "features": [
+          {
+            "name": "Trk",
+            "geometry": {
+              "type": "LineString",
+              "coordinates": [
+                [6, 45, 1000, 1768032000000],
+                [6.1, 45.1, 1100, 1768037400500]
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "deviation": "The times of a gx:Track are in seconds, as in the other formats and in the rest of the app; OpenLayers gave milliseconds."
+  },
+  "kml-gx-multitrack": {
+    "fileName": "gxmulti.kml",
+    "file": "kml-gx-multitrack.kml",
+    "attempts": [
+      {
+        "format": "kml",
+        "features": [
+          {
+            "name": null,
+            "geometry": {
+              "type": "MultiLineString",
+              "coordinates": [
+                [
+                  [6, 45, 1000, 1768032000000],
+                  [6.1, 45.1, 1100, 1768037400500]
+                ],
+                [
+                  [7, 46, 1, 1768032000000],
+                  [7.1, 46.1, 2, 1768037400500]
+                ]
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "deviation": "The times of a gx:Track are in seconds, as in the other formats and in the rest of the app; OpenLayers gave milliseconds."
+  },
+  "kml-gx-track-with-a-bad-coordinate": {
+    "fileName": "gxbad.kml",
+    "file": "kml-gx-track-with-a-bad-coordinate.kml",
+    "attempts": [
+      {
+        "format": "kml",
+        "features": [
+          {
+            "name": null,
+            "geometry": {
+              "type": "LineString",
+              "coordinates": [
+                [6, 45, 1000, 1768032000000],
+                [6.2, 45.2, 1200, 1768037400500]
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "deviation": "The times of a gx:Track are in seconds, as in the other formats and in the rest of the app; OpenLayers gave milliseconds."
+  },
+  "kml-last-geometry-of-a-placemark-wins": {
+    "fileName": "last.kml",
+    "file": "kml-last-geometry-of-a-placemark-wins.kml",
+    "attempts": [
+      {
+        "format": "kml",
+        "features": [
+          {
+            "name": "Both",
+            "geometry": {
+              "type": "LineString",
+              "coordinates": [
+                [6, 45, 0, 0],
+                [6.1, 45.1, 0, 0]
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "kml-spaces-around-commas-and-exponents": {
+    "fileName": "spaces.kml",
+    "file": "kml-spaces-around-commas-and-exponents.kml",
+    "attempts": [
+      {
+        "format": "kml",
+        "features": [
+          {
+            "name": null,
+            "geometry": {
+              "type": "LineString",
+              "coordinates": [
+                [6, 45, 10, 0],
+                [6.5, 45.5, 20, 0]
+              ]
+            }
+          },
+          {
+            "name": null,
+            "geometry": {
+              "type": "LineString",
+              "coordinates": [
+                [10, 45, 0, 0],
+                [20, 50, 3, 0]
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "kml-invalid-coordinates": {
+    "fileName": "invalid.kml",
+    "file": "kml-invalid-coordinates.kml",
+    "attempts": [
+      {
+        "format": "kml",
+        "features": [
+          { "name": "Bad" },
+          {
+            "name": "Good",
+            "geometry": {
+              "type": "LineString",
+              "coordinates": [
+                [6, 45, 0, 0],
+                [6.1, 45.1, 0, 0]
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "kml-name-in-cdata-and-styles": {
+    "fileName": "styled.kml",
+    "file": "kml-name-in-cdata-and-styles.kml",
+    "attempts": [
+      {
+        "format": "kml",
+        "features": [
+          {
+            "name": "Col <b>du</b> Lautaret",
+            "geometry": {
+              "type": "LineString",
+              "coordinates": [
+                [6, 45, 1, 0],
+                [6.1, 45.1, 2, 0]
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "kml-altitude-mode-and-tessellate": {
+    "fileName": "alt.kml",
+    "file": "kml-altitude-mode-and-tessellate.kml",
+    "attempts": [
+      {
+        "format": "kml",
+        "features": [
+          {
+            "name": null,
+            "geometry": {
+              "type": "LineString",
+              "coordinates": [
+                [6, 45, 0, 0],
+                [6.1, 45.1, 0, 0]
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "kml-empty-placemarks": {
+    "fileName": "empty.kml",
+    "file": "kml-empty-placemarks.kml",
+    "attempts": [
+      {
+        "format": "kml",
+        "features": [
+          { "name": "Nothing" },
+          { "name": "Empty line", "geometry": { "type": "LineString", "coordinates": [] } }
+        ]
+      }
+    ]
+  },
+  "kml-without-namespace": {
+    "fileName": "plain.kml",
+    "file": "kml-without-namespace.kml",
+    "attempts": [
+      {
+        "format": "kml",
+        "features": [
+          {
+            "name": "N",
+            "geometry": {
+              "type": "LineString",
+              "coordinates": [
+                [6, 45, 0, 0],
+                [6.1, 45.1, 0, 0]
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "kml-in-a-file-named-gpx": {
+    "fileName": "actually-kml.gpx",
+    "file": "kml-in-a-file-named-gpx.gpx",
+    "attempts": [
+      { "format": "gpx", "features": [] },
+      {
+        "format": "kml",
+        "features": [
+          {
+            "name": "K",
+            "geometry": {
+              "type": "LineString",
+              "coordinates": [
+                [6, 45, 0, 0],
+                [6.1, 45.1, 0, 0]
+              ]
+            }
+          }
+        ]
+      },
+      { "format": "tcx", "features": [] }
+    ]
+  },
+  "kml-2-0-namespace": {
+    "fileName": "old.kml",
+    "file": "kml-2-0-namespace.kml",
+    "attempts": [
+      {
+        "format": "kml",
+        "features": [
+          {
+            "name": "Old",
+            "geometry": {
+              "type": "LineString",
+              "coordinates": [
+                [6, 45, 0, 0],
+                [6.1, 45.1, 0, 0]
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "tcx-lap": {
+    "fileName": "activity.tcx",
+    "file": "tcx-lap.tcx",
+    "attempts": [
+      {
+        "format": "tcx",
+        "features": [
+          {
+            "name": null,
+            "geometry": {
+              "type": "LineString",
+              "coordinates": [
+                [5.7, 45.1, 1200, 1768032000],
+                [5.8, 45.2, 1300, 1768037400.5]
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "tcx-several-tracks-in-a-lap": {
+    "fileName": "tracks.tcx",
+    "file": "tcx-several-tracks-in-a-lap.tcx",
+    "attempts": [
+      {
+        "format": "tcx",
+        "features": [
+          {
+            "name": null,
+            "geometry": {
+              "type": "MultiLineString",
+              "coordinates": [
+                [
+                  [5.7, 45.1, 0, 0],
+                  [5.8, 45.2, 0, 0]
+                ],
+                [
+                  [6.7, 46.1, 0, 0],
+                  [6.8, 46.2, 0, 0]
+                ]
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "tcx-laps-and-courses": {
+    "fileName": "course.tcx",
+    "file": "tcx-laps-and-courses.tcx",
+    "attempts": [
+      {
+        "format": "tcx",
+        "features": [
+          {
+            "name": null,
+            "geometry": {
+              "type": "LineString",
+              "coordinates": [
+                [5.7, 45.1, 1, 1768032000],
+                [5.8, 45.2, 2, 1768037400.5]
+              ]
+            }
+          },
+          {
+            "name": null,
+            "geometry": {
+              "type": "LineString",
+              "coordinates": [
+                [6, 46, 3, 0],
+                [6.1, 46.1, 4, 0]
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "tcx-track-of-one-point": {
+    "fileName": "one.tcx",
+    "file": "tcx-track-of-one-point.tcx",
+    "attempts": [{ "format": "tcx", "features": [] }]
+  },
+  "tcx-point-without-position": {
+    "fileName": "nopos.tcx",
+    "file": "tcx-point-without-position.tcx",
+    "attempts": [{ "format": "tcx", "features": [] }]
+  },
+  "tcx-without-altitude-nor-time": {
+    "fileName": "plain.tcx",
+    "file": "tcx-without-altitude-nor-time.tcx",
+    "attempts": [
+      {
+        "format": "tcx",
+        "features": [
+          {
+            "name": null,
+            "geometry": {
+              "type": "LineString",
+              "coordinates": [
+                [5.7, 45.1, 0, 0],
+                [5.8, 45.2, 0, 0],
+                [5.9, 45.3, 0, 0]
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "tcx-in-a-file-named-gpx": {
+    "fileName": "actually-tcx.gpx",
+    "file": "tcx-in-a-file-named-gpx.gpx",
+    "attempts": [
+      { "format": "gpx", "features": [] },
+      { "format": "kml", "features": [] },
+      {
+        "format": "tcx",
+        "features": [
+          {
+            "name": null,
+            "geometry": {
+              "type": "LineString",
+              "coordinates": [
+                [5.7, 45.1, 1, 1768032000],
+                [5.8, 45.2, 2, 1768037400.5]
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "tcx-other-namespace": {
+    "fileName": "other.tcx",
+    "file": "tcx-other-namespace.tcx",
+    "attempts": [{ "format": "tcx", "features": [] }],
+    "deviation": "The elements are found whatever their namespace (a GPX or TCX written with another namespace is read); OpenLayers read nothing from such a file."
+  },
+  "tcx-heart-rate-and-extensions": {
+    "fileName": "hr.tcx",
+    "file": "tcx-heart-rate-and-extensions.tcx",
+    "attempts": [
+      {
+        "format": "tcx",
+        "features": [
+          {
+            "name": null,
+            "geometry": {
+              "type": "LineString",
+              "coordinates": [
+                [5.7, 45.1, 10, 1768032000],
+                [5.8, 45.2, 20, 1768037400.5]
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "broken-xml": {
+    "fileName": "broken.gpx",
+    "file": "broken-xml.gpx",
+    "attempts": [
+      { "format": "gpx", "features": [] },
+      { "format": "kml", "features": [] },
+      { "format": "tcx", "features": [] }
+    ]
+  },
+  "empty-file": {
+    "fileName": "empty.gpx",
+    "file": "empty-file.gpx",
+    "attempts": [
+      { "format": "gpx", "features": [] },
+      { "format": "kml", "features": [] },
+      { "format": "tcx", "features": [] }
+    ]
+  },
+  "html-page": { "fileName": "page.kml", "file": "html-page.kml", "attempts": [{ "format": "kml", "features": [] }] },
+  "text-file": {
+    "fileName": "notes.gpx",
+    "file": "text-file.gpx",
+    "attempts": [
+      { "format": "gpx", "features": [] },
+      { "format": "kml", "features": [] },
+      { "format": "tcx", "features": [] }
+    ]
+  },
+  "fit-activity": {
+    "fileName": "ride.fit",
+    "file": "fit-activity.fit.b64",
+    "attempts": [
+      {
+        "format": "fit",
+        "features": [
+          {
+            "name": null,
+            "geometry": {
+              "type": "LineString",
+              "coordinates": [
+                [5.999999977648258, 45, 1000, 1700000000],
+                [6.001000022515655, 45.000999961048365, 1001, 1700000010],
+                [6.001999983564019, 45.00200000591576, 1002, 1700000020],
+                [6.003000028431416, 45.002999966964126, 1003, 1700000030],
+                [6.00399998947978, 45.00400001183152, 1004, 1700000040]
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "fit-longer-activity": {
+    "fileName": "long.fit",
+    "file": "fit-longer-activity.fit.b64",
+    "attempts": [
+      {
+        "format": "fit",
+        "features": [
+          {
+            "name": null,
+            "geometry": {
+              "type": "LineString",
+              "coordinates": [
+                [5.999999977648258, 45, 1000, 1700000000],
+                [6.001000022515655, 45.000999961048365, 1001, 1700000010],
+                [6.001999983564019, 45.00200000591576, 1002, 1700000020],
+                [6.003000028431416, 45.002999966964126, 1003, 1700000030],
+                [6.00399998947978, 45.00400001183152, 1004, 1700000040],
+                [6.0050000343471766, 45.00499997287989, 1005, 1700000050],
+                [6.005999995395541, 45.00600001774728, 1006, 1700000060],
+                [6.0070000402629375, 45.00699997879565, 1007, 1700000070],
+                [6.008000001311302, 45.008000023663044, 1008, 1700000080],
+                [6.008999962359667, 45.00899998471141, 1009, 1700000090],
+                [6.010000007227063, 45.010000029578805, 1010, 1700000100],
+                [6.010999968275428, 45.01099999062717, 1011, 1700000110],
+                [6.012000013142824, 45.012000035494566, 1012, 1700000120],
+                [6.012999974191189, 45.01299999654293, 1013, 1700000130],
+                [6.014000019058585, 45.01400004141033, 1014, 1700000140],
+                [6.01499998010695, 45.01500000245869, 1015, 1700000150],
+                [6.016000024974346, 45.015999963507056, 1016, 1700000160],
+                [6.016999986022711, 45.01700000837445, 1017, 1700000170],
+                [6.018000030890107, 45.01799996942282, 1018, 1700000180],
+                [6.018999991938472, 45.019000014290214, 1019, 1700000190]
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "fit-without-time": {
+    "fileName": "notime.fit",
+    "file": "fit-without-time.fit.b64",
+    "attempts": [
+      {
+        "format": "fit",
+        "features": [
+          {
+            "name": null,
+            "geometry": {
+              "type": "LineString",
+              "coordinates": [
+                [5.999999977648258, 45, 1000, 0],
+                [6.001000022515655, 45.000999961048365, 1001, 0],
+                [6.001999983564019, 45.00200000591576, 1002, 0],
+                [6.003000028431416, 45.002999966964126, 1003, 0]
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "fit-not-a-fit-file": {
+    "fileName": "text.fit",
+    "file": "fit-not-a-fit-file.fit.b64",
+    "attempts": [
+      { "format": "fit", "features": [{ "name": null, "geometry": { "type": "LineString", "coordinates": [] } }] }
+    ]
+  }
+}

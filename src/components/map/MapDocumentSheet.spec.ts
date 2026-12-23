@@ -58,6 +58,7 @@ const mountSheet = (document: C2cDocument, props = {}) =>
         Activities: true,
         MarkerGpsTrace: true,
         MarkerImageCount: true,
+        ElevationProfile: { template: '<div />' },
       },
     },
   });
@@ -94,8 +95,9 @@ describe('MapDocumentSheet', () => {
     expect(wrapper.find('h2 a').attributes('href')).toBe('/routes/7');
     expect(wrapper.find('.document-sheet-icon').html()).toContain('mountain_climbing');
     expect(wrapper.find('.map-document-sheet-subtitle-text').text()).toBe('Massif du Mont-Blanc');
-    expect(wrapper.find('.document-sheet-subtitle').text()).toContain('SE');
-    expect(tileLabels(wrapper)).toEqual(['ratings', 'height_diff_up', 'elevation_max']);
+    // alpine: the 4th fact is the orientations; a narrow sheet has no 4th tile, they stay in the subtitle too
+    expect(tileLabels(wrapper)).toEqual(['ratings', 'height_diff_up', 'elevation_max', 'orientations']);
+    expect(wrapper.find('.map-document-sheet-orientations').text()).toContain('SE');
     expect(wrapper.find('.rating-stub').exists()).toBe(true);
     // the row under the tiles is for public transport only
     expect(wrapper.find('.document-sheet-meta').exists()).toBe(false);
@@ -109,6 +111,63 @@ describe('MapDocumentSheet', () => {
 
     expect(tileLabels(wrapper)).toEqual(['height_diff_up', 'durations']);
     expect(wrapper.text()).toContain('2–3 day(s)');
+  });
+
+  it('picks the facts by activity, and gives the line of the subtitle up when it has nothing to tell', () => {
+    stubFull();
+    const ski = mountSheet(
+      route(8, 'Col des Portes', {
+        activities: ['skitouring'],
+        global_rating: 'PD+',
+        height_diff_up: 1170,
+        elevation_max: 2915,
+        orientations: ['NW'],
+        route_length: 13800,
+      })
+    );
+    expect(tileLabels(ski)).toEqual(['ratings', 'height_diff_up', 'elevation_max', 'orientations']);
+
+    const rock = mountSheet(
+      route(9, 'Voie', {
+        activities: ['rock_climbing'],
+        global_rating: '6a',
+        height_diff_difficulties: 200,
+        height_diff_up: 300,
+      })
+    );
+    expect(tileLabels(rock)).toEqual(['ratings', 'height_diff_difficulties', 'height_diff_up']);
+    // no range, no small fact: no line
+    expect(rock.find('.document-sheet-subtitle').exists()).toBe(false);
+
+    // the orientations alone are a tile at hand, not a line of their own
+    const bare = mountSheet(route(10, 'Itinéraire', { orientations: ['N'] }));
+    expect(tileLabels(bare)).toEqual(['orientations']);
+    expect(bare.find('.document-sheet-subtitle').exists()).toBe(false);
+
+    // as the 4th tile, and the only content of the line: the line is the narrow sheet's, hidden by CSS from 22rem up
+    const four = mountSheet(
+      route(11, 'Itinéraire', {
+        activities: ['skitouring'],
+        global_rating: 'F',
+        height_diff_up: 800,
+        elevation_max: 2500,
+        orientations: ['N'],
+      })
+    );
+    expect(four.classes()).toContain('is-orientations-only');
+    expect(four.find('.map-document-sheet-orientations').exists()).toBe(true);
+    // with a range, it is not only them
+    const withRange = mountSheet(
+      route(12, 'Itinéraire', {
+        activities: ['skitouring'],
+        global_rating: 'F',
+        height_diff_up: 800,
+        elevation_max: 2500,
+        orientations: ['N'],
+        areas: [{ area_type: 'range', title: 'Queyras' }],
+      })
+    );
+    expect(withRange.classes()).not.toContain('is-orientations-only');
   });
 
   it('lists the last outings of a route with the date, author and conditions, and a link to all', async () => {
@@ -137,6 +196,28 @@ describe('MapDocumentSheet', () => {
     expect(rows[0].text()).toContain('felix');
     expect(rows[1].find('.map-document-sheet-conditions').html()).toContain('<strong>Bonne</strong> neige');
     expect(wrapper.find('.map-document-sheet-all').attributes('href')).toBe('/outings?r=7');
+  });
+
+  it('shows the elevation profile of a route once its full document, with a track, is there', async () => {
+    const line = JSON.stringify({
+      type: 'LineString',
+      coordinates: [
+        [0, 0, 100],
+        [100, 100, 200],
+      ],
+    });
+    stubFull({ geometry: { geom_detail: line } });
+    const wrapper = mountSheet(route(1, 'Face nord'), {});
+    expect(wrapper.find('.map-document-sheet-profile').exists()).toBe(false);
+    await flushPromises();
+    expect(wrapper.find('.map-document-sheet-profile').exists()).toBe(true);
+  });
+
+  it('has no profile for a document without a track', async () => {
+    stubFull({ geometry: { geom_detail: null } });
+    const wrapper = mountSheet(route(1, 'Face nord'));
+    await flushPromises();
+    expect(wrapper.find('.map-document-sheet-profile').exists()).toBe(false);
   });
 
   it('shows an outing with its conditions tile, date and author, and its conditions as summary', async () => {

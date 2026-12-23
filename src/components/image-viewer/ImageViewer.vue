@@ -139,7 +139,14 @@ import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { registerImageViewer, type ViewerImage } from '@/js/vue-plugins/image-viewer';
 
 type SwiperContainer = HTMLElement & { swiper: Swiper; initialize(): void };
-type ShownImage = ViewerImage & { imgSrc?: string; avifSrc?: string; miSrc?: string; miAvifSrc?: string };
+// source: the image as first given, read again when the viewer is shown (its AVIF thumbnails may be published since)
+type ShownImage = ViewerImage & {
+  source: ViewerImage;
+  imgSrc?: string;
+  avifSrc?: string;
+  miSrc?: string;
+  miAvifSrc?: string;
+};
 // Safari
 type WebkitFullscreen = { webkitRequestFullscreen?(): void; webkitExitFullscreen?(): void };
 
@@ -180,15 +187,18 @@ const swiper = useTemplateRef<SwiperContainer>('swiper');
 const infoPanel = useTemplateRef<{ hide(): void; toggle(documentId: number): void; visible: boolean }>('infoPanel');
 let zt: InstanceType<typeof ZingTouch.Region> | null = null;
 
+function sources(image: ViewerImage) {
+  return {
+    imgSrc: getImageUrl(image, 'BI'),
+    avifSrc: getImageUrl(image, 'BI', 'avif'),
+    miSrc: getImageUrl(image, 'MI'),
+    miAvifSrc: getImageUrl(image, 'MI', 'avif'),
+  };
+}
+
 function push(image: ViewerImage) {
   if (images.value.findIndex((item) => item.document_id === image.document_id) === -1) {
-    images.value.push({
-      ...image,
-      imgSrc: getImageUrl(image, 'BI'),
-      avifSrc: getImageUrl(image, 'BI', 'avif'),
-      miSrc: getImageUrl(image, 'MI'),
-      miAvifSrc: getImageUrl(image, 'MI', 'avif'),
-    });
+    images.value.push({ ...image, source: image, ...sources(image) });
   }
 }
 
@@ -212,13 +222,33 @@ function onImageError(event: Event) {
   img.src = miSrc;
 }
 
+// the same function is added and removed, so that no listener stays after the viewer is closed
+function onWheel(event: WheelEvent) {
+  // macOS trackpad pinches (and ctrl + wheel) arrive as control-wheel events: Swiper only zooms on pointer gestures, so
+  // zoom the image here, and keep the browser from zooming the page behind the viewer
+  if (event.ctrlKey) {
+    event.preventDefault();
+    const zoom = swiper.value?.swiper?.zoom;
+    if (zoom) {
+      const scale = Math.min(Math.max(zoom.scale * Math.exp(-event.deltaY * 0.01), 1), 3);
+      if (scale > 1) {
+        zoom.in(scale);
+      } else {
+        zoom.out();
+      }
+    }
+    return;
+  }
+  close();
+}
+
 function close() {
   if (isFullscreen.value) {
     exitFullscreen();
   }
   visible.value = false;
   // clean handlers
-  window.removeEventListener('wheel', close);
+  window.removeEventListener('wheel', onWheel);
   if (zt) {
     // the swiper element, still there until the viewer is hidden (was $refs.container, which did not exist)
     if (swiper.value) {
@@ -245,6 +275,10 @@ function show(image: ViewerImage) {
   if (initialSlide === -1) {
     initialSlide = images.value.length;
     push(image);
+  }
+  // the AVIF thumbnails of the images just uploaded may have been published since they were pushed
+  for (const item of images.value) {
+    Object.assign(item, sources(item.source));
   }
 
   activeDocument.value = images.value[initialSlide];
@@ -279,7 +313,7 @@ function show(image: ViewerImage) {
     // Swiper Element events are prefixed with "swiper" since Swiper 10 (eventsPrefix)
     element.addEventListener('swiperinit', () => {
       // close on mouse wheel
-      window.addEventListener('wheel', close);
+      window.addEventListener('wheel', onWheel, { passive: false });
       // close on vertical swipe
       zt = new ZingTouch.Region(element);
       zt.bind(element, 'swipe', (event) => {
@@ -445,6 +479,7 @@ document.addEventListener('fullscreenchange', onFullscreenChange);
 document.addEventListener('webkitfullscreenchange', onFullscreenChange);
 
 onBeforeUnmount(() => {
+  window.removeEventListener('wheel', onWheel);
   registerImageViewer(null);
   document.removeEventListener('fullscreenchange', onFullscreenChange);
   document.removeEventListener('webkitfullscreenchange', onFullscreenChange);
@@ -683,7 +718,8 @@ onBeforeUnmount(() => {
 }
 
 .image-viewer-info {
-  width: 20rem;
+  /* wider on large screens, for long document titles */
+  width: clamp(20rem, 25vw, 30rem);
   z-index: 1000;
   position: fixed;
   top: 3rem;

@@ -1,0 +1,77 @@
+import { flushPromises, mount } from '@vue/test-utils';
+import { describe, expect, it } from 'vitest';
+import { createMemoryHistory, createRouter } from 'vue-router';
+
+import SnowStationsView from './SnowStationsView.vue';
+import { snowStations } from './snow-stations';
+
+const mountView = async (path: string) => {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/snow-stations', name: 'snow-stations', component: { render: () => null } }],
+  });
+  await router.push(path);
+  const wrapper = mount(SnowStationsView, {
+    global: {
+      plugins: [router],
+      config: { globalProperties: { $gettext: (text: string) => text } as never },
+      directives: { translate: {} },
+      stubs: { FaIcon: true, HtmlHeader: true },
+    },
+  });
+  return { wrapper, router };
+};
+
+const regionButton = (wrapper: Awaited<ReturnType<typeof mountView>>['wrapper'], label: string) =>
+  wrapper.findAll('.region-toggle').find((button) => button.text().includes(label))!;
+
+describe('SnowStationsView', () => {
+  it('requests no chart until a region is opened, then only its charts', async () => {
+    const { wrapper, router } = await mountView('/snow-stations');
+    expect(wrapper.findAll('img')).toHaveLength(0);
+
+    await regionButton(wrapper, 'Corse').trigger('click');
+    await flushPromises();
+
+    expect(wrapper.findAll('img').map((img) => img.attributes('src'))).toEqual([
+      'https://rwg.meteofrance.com/internet2018client/2.0/files/mountain/observations/SPONDS.gif',
+      'https://rwg.meteofrance.com/internet2018client/2.0/files/mountain/observations/MANICS.gif',
+    ]);
+    expect(router.currentRoute.value.query.open).toBe('corsica');
+  });
+
+  it('opens the regions of the query, and expands then collapses them all', async () => {
+    const { wrapper, router } = await mountView('/snow-stations?open=pyrenees,unknown');
+    const pyrenees = snowStations.filter((station) => station.region === 'pyrenees');
+    expect(wrapper.findAll('img')).toHaveLength(pyrenees.length);
+
+    await wrapper.find('.buttons button').trigger('click');
+    await flushPromises();
+    expect(wrapper.findAll('img')).toHaveLength(snowStations.length);
+
+    await wrapper.find('.buttons button').trigger('click');
+    await flushPromises();
+    expect(wrapper.findAll('img')).toHaveLength(0);
+    expect(router.currentRoute.value.query.open).toBeUndefined();
+  });
+
+  it('follows the URL while the page stays: a link without regions closes them', async () => {
+    const { wrapper, router } = await mountView('/snow-stations?open=corsica');
+    expect(wrapper.findAll('img')).toHaveLength(2);
+
+    await router.push('/snow-stations');
+    await flushPromises();
+    expect(wrapper.findAll('img')).toHaveLength(0);
+
+    await regionButton(wrapper, 'Corse').trigger('click');
+    await flushPromises();
+    expect(router.currentRoute.value.query.open).toBe('corsica');
+  });
+
+  it('replaces a chart that fails to load', async () => {
+    const { wrapper } = await mountView('/snow-stations?open=corsica');
+    await wrapper.find('img').trigger('error');
+    expect(wrapper.findAll('img')).toHaveLength(1);
+    expect(wrapper.text()).toContain('Chart unavailable');
+  });
+});

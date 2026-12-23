@@ -19,10 +19,32 @@ import { MAP_URL_KEYS } from './map-url-keys';
 
 import { getPreferences } from '@/js/vue-plugins/local-storage';
 
+// the overlays of points, the avalanche bulletins, the ski routes and the coverage of Yeti (on its map only), in the key of the overlays of the tracks
+// (?overlays=outing,nivoses): their ids are part of the URLs people shared, never change one (default-overlays.ts has the
+// layers they stand for)
+export const POINT_OVERLAY_IDS = [
+  'coverage',
+  'bulletins',
+  'data-avalanche',
+  'winter-routes',
+  'nivoses',
+  'romma',
+  'flowcapt',
+  'ffvl',
+] as const;
+export type PointOverlayId = (typeof POINT_OVERLAY_IDS)[number];
+// the tracks of the partner outings in the "Tracks" (outings) overlay: a token of the same key (?overlays=outing,partners),
+// which only counts with the outings overlay (no key of its own: the unknown ones end up in the filters of a list)
+export const PARTNER_TRACKS_TOKEN = 'partners';
+
 export type MapUrlState = {
   base: string;
   slopes: string[];
   overlays: DensityType[];
+  // the tracks of the partner outings are in the "Tracks" overlay (off when it is)
+  partnerTracks?: boolean;
+  // the overlays of points shown; undefined when the link does not say (what this device shows stays)
+  points?: PointOverlayId[];
   // the "Waypoints" overlay, on or off; not given when it is the default of the page (waypoints-overlay.ts)
   waypoints?: boolean;
   // the protection areas shown or hidden; in a URL, only when it differs from the default of the page
@@ -87,6 +109,8 @@ export function parseMapUrl(query: LocationQuery): Partial<MapUrlState> {
 
   if (query.overlays !== undefined) {
     state.overlays = DENSITY_TYPES.filter((type) => list(query.overlays).includes(type));
+    state.points = POINT_OVERLAY_IDS.filter((id) => list(query.overlays).includes(id));
+    if (list(query.overlays).includes(PARTNER_TRACKS_TOKEN)) state.partnerTracks = true;
   }
 
   const waypoints = first(query.waypoints);
@@ -116,7 +140,9 @@ export function withMapUrl(
   if (state.base !== defaultBase && BASE_IDS[state.base]) result.layer = BASE_IDS[state.base];
   const slopes = state.slopes.map((title) => SLOPE_IDS[title]).filter(Boolean);
   if (slopes.length) result.slopes = slopes.join(',');
-  if (state.overlays.length) result.overlays = state.overlays.join(',');
+  const partners = state.partnerTracks && state.overlays.includes('outing') ? [PARTNER_TRACKS_TOKEN] : [];
+  const overlays = [...state.overlays, ...partners, ...(state.points ?? [])];
+  if (overlays.length) result.overlays = overlays.join(',');
   if (state.waypoints !== undefined) result.waypoints = state.waypoints ? '1' : '0';
   if (state.protection !== defaultProtection) result.protection = state.protection ? '1' : '0';
   if (state.pin) result.pin = state.pin;
@@ -124,36 +150,30 @@ export function withMapUrl(
   return result;
 }
 
-// the settings stored on this device are written as a query would be: the same ids, the same reading
+// the settings stored on this device are written as a query would be: the same ids, the same reading. A map has them
+// under the names of its own when its owner gives a key (the settingsKey of C2cMap): a prefix of the names, so that
+// another portal keeps its choices apart from those of the document pages
 const preferences = () => getPreferences('DocumentMap');
 
-function storedQuery(): LocationQuery {
+function storedQuery(key = ''): LocationQuery {
   const stored = preferences();
   // what another tab stored since this one read it
   stored.reload();
-  return (stored.get('settings') ?? {}) as LocationQuery;
-}
-
-// the base map in grey under the slopes, kept on this device only (not in the URL): on unless turned off
-export const storedGreyMap = () => preferences().get('greyMap') !== false;
-export function storeGreyMap(grey: boolean) {
-  try {
-    preferences().set('greyMap', grey);
-  } catch {
-    // no storage: the choice lasts as long as the page
-  }
+  return (stored.get(`${key}settings`) ?? {}) as LocationQuery;
 }
 
 // the stored settings but the base layer: its category is stored instead (storedLayerCategory). The overlays some devices
 // stored before they were no longer kept are ignored
-export function storedMapSettings(): Partial<Omit<MapUrlState, 'base' | 'overlays' | 'pin'>> {
-  const { slopes, protection } = parseMapUrl(storedQuery());
+export function storedMapSettings(
+  key = ''
+): Partial<Omit<MapUrlState, 'base' | 'overlays' | 'partnerTracks' | 'points' | 'pin'>> {
+  const { slopes, protection } = parseMapUrl(storedQuery(key));
   return { ...(slopes && { slopes }), ...(protection !== undefined && { protection }) };
 }
 
 // the category of base layer chosen on this device; the devices that stored a layer (before the categories) keep its one
-export function storedLayerCategory(): LayerCategory | undefined {
-  const query = storedQuery();
+export function storedLayerCategory(key = ''): LayerCategory | undefined {
+  const query = storedQuery(key);
   const category = first(query.category) as LayerCategory;
   if (LAYER_CATEGORIES.includes(category)) return category;
   const base = parseMapUrl(query).base;
@@ -164,11 +184,14 @@ export function storedLayerCategory(): LayerCategory | undefined {
 // what differs from the default is written; the overlays and the pinned side are not kept from a page to the next (a pin
 // a device stored before is dropped at the next change)
 export function storeMapSettings(
-  change: Partial<Omit<MapUrlState, 'base' | 'overlays' | 'pin'>> & { category?: LayerCategory },
-  defaultBase: string
+  change: Partial<Omit<MapUrlState, 'base' | 'overlays' | 'partnerTracks' | 'points' | 'pin'>> & {
+    category?: LayerCategory;
+  },
+  defaultBase: string,
+  key = ''
 ) {
-  const { category = storedLayerCategory(), ...settings } = change;
-  const { protection, ...state } = { slopes: [], overlays: [], ...storedMapSettings(), ...settings };
+  const { category = storedLayerCategory(key), ...settings } = change;
+  const { protection, ...state } = { slopes: [], overlays: [], ...storedMapSettings(key), ...settings };
   try {
     const query: LocationQueryRaw = withMapUrl(
       {},
@@ -178,7 +201,7 @@ export function storeMapSettings(
     // the choice of the user, shown or hidden: the pages have different defaults
     if (protection !== undefined) query.protection = protection ? '1' : '0';
     if (category && category !== categoryOf(defaultBase)) query.category = category;
-    preferences().set('settings', query);
+    preferences().set(`${key}settings`, query);
   } catch {
     // no storage (private window, full or blocked): the settings last as long as the page
   }

@@ -1,15 +1,16 @@
 import { flushPromises, RouterLinkStub, shallowMount } from '@vue/test-utils';
-import Feature from 'ol/Feature';
-import LineString from 'ol/geom/LineString';
 import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 import { defineComponent, nextTick } from 'vue';
 
 import YetiView from './YetiView.vue';
 
 import ValidationButton from '@/components/yeti/ValidationButton.vue';
+import { YETI_LAYER_PANEL_ID } from '@/components/yeti/yeti-map-settings';
 import { useYetixStore } from '@/components/yeti/yetix';
 import http from '@/js/apis/http';
 import { httpResponse } from '@/js/apis/http-test-utils';
+import { getPreferences } from '@/js/vue-plugins/local-storage';
+import { useSyncedPreferencesStore } from '@/stores/synced-preferences';
 
 // the query of the page (a route page links to the bulletin of its region)
 const routeQuery = vi.hoisted(() => ({ value: {} as Record<string, string> }));
@@ -17,7 +18,10 @@ vi.mock('vue-router', async (original) => ({
   ...(await original<typeof import('vue-router')>()),
   useRoute: () => ({ query: routeQuery.value, params: {}, fullPath: '/yeti' }),
 }));
-afterEach(() => (routeQuery.value = {}));
+afterEach(() => {
+  routeQuery.value = {};
+  window.localStorage.clear();
+});
 
 // the store of each test, in the Pinia src/test-setup.ts activates
 let Yetix: ReturnType<typeof useYetixStore>;
@@ -54,6 +58,42 @@ describe('YetiView FAQ link', () => {
   });
 });
 
+describe('YetiView disclaimer', () => {
+  beforeEach(() => window.localStorage.clear());
+
+  const disclaimerShown = (wrapper: ReturnType<typeof mountView>) => wrapper.find('.yeti-overlay form').exists();
+
+  it('keeps the disclaimer accepted in the synced preferences', async () => {
+    const wrapper = mountView();
+    expect(disclaimerShown(wrapper)).toBe(true);
+
+    await wrapper.find('.yeti-overlay form').trigger('submit');
+
+    expect(disclaimerShown(wrapper)).toBe(false);
+    expect(useSyncedPreferencesStore().get('yeti.disclaimer_accepted')).toBe(true);
+  });
+
+  it('hides the disclaimer accepted on another device', async () => {
+    const wrapper = mountView();
+
+    useSyncedPreferencesStore().set('yeti.disclaimer_accepted', true);
+    await nextTick();
+
+    expect(disclaimerShown(wrapper)).toBe(false);
+  });
+
+  it('moves the disclaimer accepted on this device only to the synced preferences', () => {
+    getPreferences('Yeti').set('yeti-disclaimer', 'validated');
+
+    const wrapper = mountView();
+
+    expect(disclaimerShown(wrapper)).toBe(false);
+    expect(useSyncedPreferencesStore().get('yeti.disclaimer_accepted')).toBe(true);
+    getPreferences('Yeti').reload();
+    expect(getPreferences('Yeti').get('yeti-disclaimer')).toBeUndefined();
+  });
+});
+
 describe('YetiView tabs', () => {
   it('shows the tabs once loaded', () => {
     mountView();
@@ -83,17 +123,24 @@ describe('YetiView tabs', () => {
     mountView();
 
     Yetix.setFeatures([
-      new Feature(
-        new LineString([
-          [0, 0],
-          [1, 1],
-        ])
-      ),
+      [
+        [0, 0, 0],
+        [1, 1, 0],
+      ],
     ]);
     await nextTick();
 
     const routeTab = (Yetix.tabs as { id: string; counter?: { text: unknown } }[]).find((tab) => tab.id === 'route');
     expect(routeTab?.counter?.text).toBe(1);
+  });
+});
+
+describe('YetiView map', () => {
+  it('shows the shared map, and leaves the Layers tab to it', () => {
+    const wrapper = mountView();
+
+    expect(wrapper.findComponent(YetiMapStub).exists()).toBe(true);
+    expect(wrapper.find(`#${YETI_LAYER_PANEL_ID}`).exists()).toBe(true);
   });
 });
 

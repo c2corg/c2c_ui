@@ -2,13 +2,9 @@
   <div>
     <div class="legend">
       <div>
-        <div class="legend-button is-pulled-right ol-control">
+        <div class="legend-button">
           <button type="button" @click="showLegend = !showLegend">
             <span v-translate>Legend</span>
-            <fa-layers class="icon" v-if="atLeastOneLegend">
-              <fa-icon icon="circle" transform="shrink-2 up-18 left-2" />
-              <fa-icon icon="check-circle" inverse transform="shrink-2 up-18 left-2" class="icon-notification" />
-            </fa-layers>
           </button>
         </div>
       </div>
@@ -26,8 +22,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 
-import WinterRouteLayerLegend from '@/components/yeti/map-layers/WinterRouteLayerLegend.vue';
-import YetiLayerLegend from '@/components/yeti/map-layers/YetiLayerLegend.vue';
+import WinterRouteLayerLegend from '@/components/yeti/layers/WinterRouteLayerLegend.vue';
+import YetiLayerLegend from '@/components/yeti/layers/YetiLayerLegend.vue';
 import { useYetixStore } from '@/components/yeti/yetix';
 
 const Yetix = useYetixStore();
@@ -42,56 +38,64 @@ const atLeastOneLegend = computed(() => yetiLegend.value || winterRouteLegend.va
 <style scoped>
 @import '@/assets/css/media.css';
 
+/* as the controls of the other maps (map-controls.css): a blue button on a translucent grey, 0.5em from the edges of the
+   map (.yeti-map, which holds it); and its content as their attribution, white and a little transparent. The content
+   scrolls when the map is not tall enough for it (a phone) */
 .legend {
   position: absolute;
   z-index: 6;
-  top: 1.25rem;
-  right: 1.25rem;
-  max-width: 400px;
+  top: 0.5em;
+  right: 0.5em;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  max-width: min(400px, calc(100% - 1em));
+  max-height: calc(100% - 1em);
+  text-align: right;
 
   .legend-button {
-    position: static;
+    display: inline-block;
+    padding: 1px;
+    border-radius: 4px;
+    background-color: rgba(128, 128, 128, 0.25);
 
     button {
-      width: auto;
-      padding: 0 0.5em;
+      position: relative;
+      height: 1.375em;
+      padding: 0 0.6em;
+      font-size: 0.9em;
+      font-weight: bold;
+      line-height: 1;
+      color: var(--c2c-white);
+      white-space: nowrap;
+      cursor: pointer;
+      background-color: rgba(0, 60, 136, 0.6);
+      border: none;
+      border-radius: 2px;
+
+      &:hover,
+      &:focus {
+        outline: 1px solid var(--c2c-white);
+      }
     }
   }
 
   .legend-content {
-    margin-top: 0.5rem;
-    margin-left: 1.25rem;
-    border-radius: 2px;
-    border: 1px solid var(--app-border);
-    padding: 0.5rem;
-    background: var(--app-surface);
+    min-height: 0;
+    margin-top: 0.5em;
+    overflow-y: auto;
+    padding: 0.5rem 0.75rem;
+    text-align: left;
     color: var(--c2c-text);
-    clear: both;
+    background: rgba(255, 255, 255, 0.9);
+    border-radius: 4px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
   }
 
   .legend-item + .legend-item {
     margin-top: 2rem;
     padding-top: 1em;
     border-top: solid 1px var(--c2c-grey-lighter);
-  }
-}
-
-.icon {
-  position: absolute;
-  top: 7px;
-  right: -10px;
-}
-.icon-notification {
-  color: var(--c2c-primary);
-}
-
-@media screen and (--c2c-max-tablet) {
-  .legend {
-    top: 0.5rem;
-
-    .legend-content {
-      margin-left: 0.5rem;
-    }
   }
 }
 </style>

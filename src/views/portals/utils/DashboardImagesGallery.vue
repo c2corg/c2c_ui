@@ -37,6 +37,8 @@ const GALLERY_SIZE = 10;
 const imagesPromise = ref(
   (c2c.image as DocumentService).getAll({
     limit: 60,
+    // without the images of the user profiles
+    home: true,
   })
 );
 

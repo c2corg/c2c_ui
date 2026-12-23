@@ -429,6 +429,23 @@ export type Xreport = z.input<typeof xreport>;
 // GET /<type>s/:id of a merged document: only the document it was merged into (v6_api views/document.py)
 export const redirection = z.object({ redirects_to: z.number(), available_langs: z.nullish(z.array(z.string())) });
 
+// GET /<type>s/:id/:lang/preview, for the popup of the links (link-preview.ts): a document as in the listings, with one
+// locale, whose summary is short, and one image; or the document it was merged into
+export const documentPreview = z.union([
+  z.extend(document, {
+    locales: z.array(z.extend(locale, { summary: z.nullish(z.string()) })),
+    image: z.nullish(
+      z.object({
+        document_id: z.number(),
+        filename: z.string(),
+        width: z.nullish(z.number()),
+        height: z.nullish(z.number()),
+      })
+    ),
+  }),
+  redirection,
+]);
+
 // the full schema of each document type, by its name in the API urls
 export const fullDocuments: Record<string, z.ZodMiniType> = {
   area,
@@ -449,9 +466,15 @@ export const densityHeatmap = z.object({
 });
 
 // GET /outings/map/tracks, /routes/map/tracks: the tracks (GeoJSON) in a box, none if there are too many of them
-// (with the activities, the dates of an outing and the ratings that are set: the fields of the documents listing)
+// (with the activities, the dates of an outing and the ratings that are set: the fields of the documents listing).
+// With `partners=1` the outings overlay also gets the tracks of the partner outings: no `document_id`, but an `id`
+// (`<source>:<id on the source>`), the `source` (skitour, gulliver...) and the `url` of the report there
 export const densityTrack = z.looseObject({
-  document_id: z.number(),
+  document_id: z.optional(z.number()),
+  id: z.optional(z.string()),
+  source: z.optional(z.string()),
+  author: z.optional(z.string()),
+  url: z.optional(z.string()),
   type: z.string(),
   title: z.nullish(z.string()),
   geometry: z.object({ geom_detail: z.string() }),
@@ -872,6 +895,8 @@ const externalLinkDocument = z.object({
   // the labels of the link in its texts ('': an image alone), and whether a text writes the address alone
   // (optional: older API)
   labels: z.nullish(z.array(z.string())),
+  // its labels that are the address of another site than the link (optional: older API)
+  other_site_labels: z.nullish(z.array(z.string())),
   bare: z.nullish(z.boolean()),
   // when and by whom the link was last added to the document (null: before it was recorded; optional: older API)
   added_at: z.nullish(z.string()),
@@ -898,6 +923,19 @@ const linkArchive = z.object({
 });
 
 export type LinkArchive = z.input<typeof linkArchive>;
+
+// the video of a link to YouTube, Vimeo or Dailymotion, as its site says (the video checker of the API)
+const linkVideo = z.object({
+  provider: z.string(),
+  video_id: z.string(),
+  // ok (it plays), gone (removed), restricted (private, or not playable on other sites), unchecked
+  status: z.string(),
+  title: z.nullish(z.string()),
+  author_name: z.nullish(z.string()),
+  checked_at: z.nullish(z.string()),
+});
+
+export type LinkVideo = z.input<typeof linkVideo>;
 
 const externalLink = z.object({
   url: z.string(),
@@ -933,6 +971,8 @@ const externalLink = z.object({
   new: z.nullish(z.boolean()),
   // its archived copy (null: never looked up; optional: older API)
   archive: z.nullish(linkArchive),
+  // null: not a video (optional: older API)
+  video: z.nullish(linkVideo),
   documents_count: z.number(),
   documents: z.array(externalLinkDocument),
 });
@@ -948,6 +988,8 @@ export const externalLinksPage = z.object({
   new_links: z.nullish(z.number()),
   // the links whose texts link their archived copy (optional: older API)
   archived_links: z.nullish(z.number()),
+  // the links of videos removed or not playable (optional: older API)
+  videos_not_playable: z.nullish(z.number()),
   links: z.array(externalLink),
 });
 
@@ -1139,3 +1181,21 @@ export const accountRemovalsCount = z.object({
 export const rotatedImage = z.object({
   filename: z.string(),
 });
+
+// GET /videos: what the sites of the videos of a page said of them, read by the API from its database (v6_api
+// web/videos.py); the videos it does not know are left out
+export const videoCredit = z.object({
+  provider: z.string(),
+  video_id: z.string(),
+  status: z.string(),
+  title: z.nullish(z.string()),
+  author_name: z.nullish(z.string()),
+  author_url: z.nullish(z.string()),
+  duration: z.nullish(z.number()),
+  // width / height; none for YouTube
+  aspect_ratio: z.nullish(z.number()),
+});
+
+export type VideoCredit = z.output<typeof videoCredit>;
+
+export const videoCredits = z.object({ videos: z.array(videoCredit) });

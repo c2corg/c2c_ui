@@ -5,10 +5,11 @@ import { defineComponent, h, reactive } from 'vue';
 import type { LocationQueryRaw, Router } from 'vue-router';
 
 import C2cMap from './C2cMap.vue';
-import { type FakeMap, resetMocks, state } from './maplibre-mock';
+import { FakeMap, resetMocks, state } from './maplibre-mock';
 import { mountMap as mount } from './test-utils';
 import { storeWaypointsOverlay } from './waypoints-overlay';
 
+import { useYetixStore } from '@/components/yeti/yetix';
 import { ApiData } from '@/js/apis/BaseApi';
 import biodivSportsService from '@/js/apis/biodivsports-service';
 import c2c from '@/js/apis/c2c';
@@ -17,6 +18,7 @@ import respecterCestProtegerService from '@/js/apis/respectercestproteger-servic
 import bus from '@/js/event-bus';
 import { extentToLonLat, fromLonLat } from '@/js/geo/projection';
 import type { EditGeometry } from '@/js/geo/track-edit/track-ops';
+import { useAppSettingsStore } from '@/stores/app-settings';
 import { useOfflineStore } from '@/stores/offline';
 
 vi.mock('maplibre-gl', () => import('./maplibre-mock'));
@@ -522,20 +524,182 @@ describe('C2cMap', () => {
     wrapper.unmount();
   });
 
-  it('greys the base map under the expert slopes, with its legend, unless turned off', async () => {
+  it('is dark where a tile is missing on the dark theme, and follows a change of theme', async () => {
     const { wrapper, map } = await mountMap();
-    const [, slopesLayers] = wrapper.findAll('.ol-control-layer-switcher .layer-group');
-    expect(wrapper.find('.grey-map-toggle').exists()).toBe(false);
-
-    await slopesLayers.findAll(':scope > *')[0].trigger('click');
-    expect(map.layout['Expert slopes'].visibility).toBe('visible');
-    expect(map.layout['grey-map'].visibility).toBe('visible');
-    expect(wrapper.find('.c2c-map-slopes-legend').exists()).toBe(true);
-
-    await wrapper.find('.grey-map-toggle input').setValue(false);
-    expect(map.layout['grey-map'].visibility).toBe('none');
-    window.localStorage.removeItem('DocumentMap.preferences');
+    const appSettings = useAppSettingsStore();
+    expect(map.paint.background['background-color']).toBe('white');
+    appSettings.setTheme('dark');
+    await flushPromises();
+    expect(map.paint.background['background-color']).toBe('#3a3a3a');
+    appSettings.setTheme('light');
+    await flushPromises();
+    expect(map.paint.background['background-color']).toBe('white');
     wrapper.unmount();
+  });
+
+  it('leaves the layers alone when the theme changes before the style is loaded', async () => {
+    const fire = FakeMap.prototype.fire;
+    const held = vi.spyOn(FakeMap.prototype, 'fire').mockImplementation(function (this: FakeMap, type, event) {
+      if (type !== 'load') fire.call(this, type, event);
+    });
+    const { wrapper, map } = await mountMap();
+    // MapLibre throws until its style is loaded
+    const setLayoutProperty = vi.spyOn(map, 'setLayoutProperty');
+    useAppSettingsStore().setTheme('dark');
+    await flushPromises();
+    expect(setLayoutProperty).not.toHaveBeenCalled();
+
+    held.mockRestore();
+    map.fire('load');
+    await flushPromises();
+    expect(map.paint.background['background-color']).toBe('#3a3a3a');
+    useAppSettingsStore().setTheme('light');
+    wrapper.unmount();
+  });
+
+  describe('the grey map', () => {
+    const FORCE_GREY = 'map.force_grey_with_slopes';
+    const forced = () => {
+      const copy = JSON.parse(window.localStorage.getItem('SyncedPreferences.preferences') ?? '{}').visitor;
+      return copy?.entries?.[FORCE_GREY]?.v;
+    };
+    const baseButtons = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) =>
+      wrapper.findAll('.ol-control-layer-switcher .layer-group')[0].findAll(':scope > .layer-button');
+    const toggle = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) => wrapper.find('.grey-map-toggle input');
+
+    beforeEach(() => window.localStorage.clear());
+    afterEach(() => window.localStorage.clear());
+
+    it('has its toggle in the base layer section, shown with no slopes, and unticked', async () => {
+      const { wrapper, map } = await mountMap();
+      expect(wrapper.find('.grey-map-header').text()).toContain('Base layer');
+      expect((toggle(wrapper).element as HTMLInputElement).checked).toBe(false);
+      expect(map.layout['grey-map'].visibility).toBe('none');
+      expect(baseButtons(wrapper).some((button) => button.classes('grey'))).toBe(false);
+      wrapper.unmount();
+    });
+
+    it('greys the base map under the slopes, with the thumbnails of the base layers, unless turned off', async () => {
+      const { wrapper, map } = await mountMap();
+      const [, slopesLayers] = wrapper.findAll('.ol-control-layer-switcher .layer-group');
+      // a national slope layer
+      await slopesLayers.findAll(':scope > *')[1].trigger('click');
+      expect(map.layout['grey-map'].visibility).toBe('visible');
+      expect((toggle(wrapper).element as HTMLInputElement).checked).toBe(true);
+      expect(baseButtons(wrapper).every((button) => button.classes('grey'))).toBe(true);
+      // the slopes are not greyed
+      expect(slopesLayers.findAll(':scope > .grey')).toHaveLength(0);
+
+      // turned off with slopes shown: the setting of the account
+      await toggle(wrapper).setValue(false);
+      expect(forced()).toBe(false);
+      expect(map.layout['grey-map'].visibility).toBe('none');
+      expect(baseButtons(wrapper).some((button) => button.classes('grey'))).toBe(false);
+      await toggle(wrapper).setValue(true);
+      expect(forced()).toBe(true);
+      expect(map.layout['grey-map'].visibility).toBe('visible');
+      wrapper.unmount();
+    });
+
+    it('greys the map under the expert slopes from their minimum zoom, with their legend', async () => {
+      state.zoom = 10;
+      const below = await mountMap();
+      await below.wrapper
+        .findAll('.ol-control-layer-switcher .layer-group')[1]
+        .findAll(':scope > *')[0]
+        .trigger('click');
+      expect(below.map.layout['Expert slopes'].visibility).toBe('visible');
+      expect(below.map.layout['grey-map'].visibility).toBe('none');
+      below.wrapper.unmount();
+
+      state.zoom = 11;
+      const above = await mountMap();
+      await above.wrapper
+        .findAll('.ol-control-layer-switcher .layer-group')[1]
+        .findAll(':scope > *')[0]
+        .trigger('click');
+      expect(above.map.layout['grey-map'].visibility).toBe('visible');
+      expect(above.wrapper.find('.c2c-map-slopes-legend').exists()).toBe(true);
+      above.wrapper.unmount();
+    });
+
+    it('has one legend bar for each slope layer shown', async () => {
+      const { wrapper } = await mountMap();
+      const legend = wrapper.find('.c2c-map-slopes-legend');
+      const bars = () => legend.findAll('.c2c-map-slopes-ramp').map((bar) => bar.attributes('aria-label'));
+      const buttons = () => wrapper.findAll('.ol-control-layer-switcher .layer-group')[1].findAll(':scope > *');
+      expect(bars()).toEqual([]);
+      await buttons()[2].trigger('click');
+      expect(bars()).toEqual(['SwissTopo Slopes']);
+      await buttons()[1].trigger('click');
+      expect(bars()).toEqual(['IGN Slopes', 'SwissTopo Slopes']);
+      await buttons()[2].trigger('click');
+      await buttons()[1].trigger('click');
+      expect(bars()).toEqual([]);
+      wrapper.unmount();
+    });
+
+    it('offers to edit the map of OpenStreetMap in its credits, not as a button', async () => {
+      const { wrapper } = await mountMap();
+      const link = wrapper.find('.c2c-map-controls-above .ol-attribution a[href*="openstreetmap.org/#map="]');
+      expect(link.exists()).toBe(true);
+      expect(wrapper.find('.ol-control-edit-map').exists()).toBe(false);
+      wrapper.unmount();
+    });
+
+    it('reads the live zoom when the box is changed, not that of the last move', async () => {
+      state.zoom = 10;
+      const { wrapper, map } = await mountMap();
+      await wrapper.findAll('.ol-control-layer-switcher .layer-group')[1].findAll(':scope > *')[0].trigger('click');
+      // zooming in: the expert slopes appear at 11, before the move ends
+      map.zoom = 11;
+      await toggle(wrapper).setValue(true);
+      expect(forced()).toBe(true);
+      wrapper.unmount();
+    });
+
+    it('greys this page only when ticked with no slopes, and keeps it when slopes come', async () => {
+      const { wrapper, map } = await mountMap();
+      await toggle(wrapper).setValue(true);
+      expect(forced()).toBeUndefined();
+      expect(map.layout['grey-map'].visibility).toBe('visible');
+      expect(baseButtons(wrapper).every((button) => button.classes('grey'))).toBe(true);
+      await toggle(wrapper).setValue(false);
+      expect(map.layout['grey-map'].visibility).toBe('none');
+
+      // unticked here, it stays so when slopes are shown, until the box is touched with them shown
+      const [, slopesLayers] = wrapper.findAll('.ol-control-layer-switcher .layer-group');
+      await slopesLayers.findAll(':scope > *')[1].trigger('click');
+      expect(map.layout['grey-map'].visibility).toBe('none');
+      await toggle(wrapper).setValue(true);
+      expect(forced()).toBe(true);
+      expect(map.layout['grey-map'].visibility).toBe('visible');
+      wrapper.unmount();
+    });
+
+    it('follows the setting of the account, on every map, /map included, and is lost with the page', async () => {
+      const { wrapper: first } = await mountMap();
+      await first.findAll('.ol-control-layer-switcher .layer-group')[1].findAll(':scope > *')[1].trigger('click');
+      await toggle(first).setValue(false);
+      first.unmount();
+
+      for (const props of [{ rememberSettings: true }, { syncUrl: true }]) {
+        const page = await mountMap(props);
+        await page.wrapper
+          .findAll('.ol-control-layer-switcher .layer-group')[1]
+          .findAll(':scope > *')[1]
+          .trigger('click');
+        expect(page.map.layout['grey-map'].visibility).toBe('none');
+        expect((toggle(page.wrapper).element as HTMLInputElement).checked).toBe(false);
+        page.wrapper.unmount();
+      }
+
+      // a page-only grey is not kept
+      await toggle((await mountMap()).wrapper).setValue(true);
+      const again = await mountMap();
+      expect((toggle(again.wrapper).element as HTMLInputElement).checked).toBe(false);
+      again.wrapper.unmount();
+    });
   });
 
   it('without a network, keeps the base layer at best effort, says so, and offers only what works', async () => {
@@ -841,7 +1005,8 @@ describe('C2cMap', () => {
       .mockResolvedValueOnce({ data: { buckets: [{ x: 750000, y: 5760000, count: 3 }] } } as never)
       .mockRejectedValueOnce({ response: { status: 503 } });
     const { wrapper, map } = await mountMap();
-    const outings = () => wrapper.findAll('.layer-button').filter((button) => button.text() === 'Outings');
+    const outings = () =>
+      wrapper.findAll('.layer-button, .overlay-chip').filter((button) => button.text() === 'Outings');
 
     await outings()[0].trigger('click');
     await flushPromises();
@@ -857,6 +1022,152 @@ describe('C2cMap', () => {
     expect(outings()).toHaveLength(0);
     expect(map.layout['heatmap-outing'].visibility).toBe('none');
     wrapper.unmount();
+  });
+
+  describe('the tracks of the partner outings, in the Outings overlay', () => {
+    const hike = {
+      document_id: 1,
+      type: 'o',
+      title: 'Hike',
+      geometry: { geom_detail: line([6.8, 45.9], [6.81, 45.91]) },
+    };
+    const partner = (source: string, id: number) => ({
+      id: `${source}:${id}`,
+      source,
+      url: `https://${source}.example/${id}`,
+      type: 'o',
+      title: `Partner ${id}`,
+      date_end: '2024-01-03',
+      geometry: { geom_detail: line([6.82, 45.9], [6.83, 45.91]) },
+    });
+    const outingsChip = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) =>
+      wrapper.findAll('.overlay-chip').find((chip) => chip.find('.overlay-chip-title').text() === 'Outings')!;
+    const show = async (props: Record<string, unknown> = {}, path = '/') => {
+      const getTracks = vi.spyOn(c2c, 'getOutingsTracks').mockImplementation((async (
+        params: Record<string, unknown>
+      ) => ({
+        data: {
+          documents: params.partners ? [hike, partner('skitour', 2), partner('gulliver', 3)] : [hike],
+          truncated: false,
+        },
+      })) as never);
+      vi.spyOn(c2c, 'getOutingsHeatmap').mockResolvedValue({ data: { buckets: [] } } as never);
+      const mounted = await mountMap(props, path);
+      mounted.map.zoom = 15;
+      // a link can have it on already
+      if (!outingsChip(mounted.wrapper).classes().includes('selected'))
+        await outingsChip(mounted.wrapper).trigger('click');
+      else mounted.map.fire('moveend');
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      await flushPromises();
+      return { ...mounted, getTracks };
+    };
+    const option = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) =>
+      outingsChip(wrapper).find('.overlay-chip-settings input[type=checkbox]');
+    const features = (map: FakeMap) => (map.data['tracks-outing'] as FeatureCollection).features;
+    const queryOf = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) =>
+      (wrapper.vm as unknown as { $route: { query: Record<string, string> } }).$route.query;
+
+    it('are off by default: the option is behind the gear of the overlay, and the API is not asked', async () => {
+      const { wrapper, map, getTracks } = await show();
+
+      expect(getTracks).toHaveBeenCalledTimes(1);
+      expect(getTracks.mock.calls[0][0]).not.toHaveProperty('partners');
+      expect(option(wrapper).exists()).toBe(false);
+      expect(outingsChip(wrapper).find('.overlay-chip-config').exists()).toBe(true);
+      // only the outings overlay has the option
+      expect(
+        wrapper.findAll('.overlay-chip-config').filter((gear) => gear.element.closest('.overlay-chip'))
+      ).toHaveLength(1);
+      expect(features(map)).toHaveLength(1);
+      expect(wrapper.find('.ol-attribution').text()).not.toContain('contributors');
+      wrapper.unmount();
+    });
+
+    it('are asked with partners=1 once the option is checked, drawn by source, and credited', async () => {
+      const { wrapper, map, getTracks } = await show({ syncUrl: true });
+      await outingsChip(wrapper).find('.overlay-chip-config').trigger('click');
+
+      await option(wrapper).setValue(true);
+      await flushPromises();
+
+      expect(getTracks).toHaveBeenCalledTimes(2);
+      expect(getTracks.mock.calls[1][0]).toMatchObject({ partners: 1 });
+      expect(features(map).map((feature) => feature.properties)).toEqual([
+        { key: 'track:outing:1' },
+        { key: 'track:outing:skitour:2', source: 'skitour' },
+        { key: 'track:outing:gulliver:3', source: 'gulliver' },
+      ]);
+      expect(wrapper.find('.ol-attribution').text()).toContain('gulliver, skitour contributors');
+      expect(queryOf(wrapper).overlays).toBe('outing,partners');
+
+      // unchecked: the tracks of c2c only, and no credit
+      await option(wrapper).setValue(false);
+      await flushPromises();
+      expect(getTracks.mock.calls[2][0]).not.toHaveProperty('partners');
+      expect(features(map)).toHaveLength(1);
+      expect(wrapper.find('.ol-attribution').text()).not.toContain('contributors');
+      expect(queryOf(wrapper).overlays).toBe('outing');
+      wrapper.unmount();
+    });
+
+    it('are asked from the start by a link with the token, and not by the heatmap', async () => {
+      const { wrapper, map, getTracks } = await show({ syncUrl: true }, '/?overlays=outing,partners');
+
+      expect(getTracks.mock.calls[0][0]).toMatchObject({ partners: 1 });
+      expect(features(map)).toHaveLength(3);
+      await outingsChip(wrapper).find('.overlay-chip-config').trigger('click');
+      expect((option(wrapper).element as HTMLInputElement).checked).toBe(true);
+
+      // too many tracks: the density, of c2c
+      const heatmap = vi.spyOn(c2c, 'getOutingsHeatmap');
+      getTracks.mockResolvedValue({ data: { documents: [], truncated: true } } as never);
+      map.extent = [0, 40, 10, 50];
+      map.fire('moveend');
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      await flushPromises();
+      expect(heatmap.mock.calls.at(-1)![0]).not.toHaveProperty('partners');
+      expect(wrapper.find('.ol-attribution').text()).not.toContain('contributors');
+      wrapper.unmount();
+    });
+
+    it('are not in the lists of the pages, which are of the documents of c2c', async () => {
+      const { wrapper } = await show({ syncUrl: true }, '/?overlays=outing,partners');
+
+      expect(wrapper.emitted('overlay-tracks')!.at(-1)).toEqual([[hike]]);
+      wrapper.unmount();
+    });
+
+    it('open the page of the partner in the panel of the tracks, not a document of c2c', async () => {
+      const { wrapper, map } = await show({ syncUrl: true }, '/?overlays=outing,partners');
+      map.rendered = [
+        {
+          layer: { id: 'tracks-outing-line' },
+          geometry: { type: 'LineString' },
+          properties: { key: 'track:outing:1' },
+        },
+        {
+          layer: { id: 'tracks-outing-line' },
+          geometry: { type: 'LineString' },
+          properties: { key: 'track:outing:skitour:2', source: 'skitour' },
+        },
+      ];
+
+      map.fire('click', {
+        point: { x: 10, y: 10 },
+        lngLat: { lng: 6.8, lat: 45.9 },
+        originalEvent: { pointerType: 'mouse' },
+      });
+      await flushPromises();
+
+      const links = wrapper.findAll('.ol-track-panel li a');
+      expect(links.map((link) => [link.text(), link.attributes('href')])).toEqual([
+        ['Partner 2', 'https://skitour.example/2'],
+        ['Hike', '/outings/1'],
+      ]);
+      expect(links[0].attributes('target')).toBe('_blank');
+      wrapper.unmount();
+    });
   });
 
   describe('a click on the density of an overlay', () => {
@@ -880,7 +1191,7 @@ describe('C2cMap', () => {
       const mounted = await mountMap(props, path);
       mounted.map.zoom = 15;
       await mounted.wrapper
-        .findAll('.layer-button')
+        .findAll('.layer-button, .overlay-chip')
         .find((button) => button.text() === 'Outings')!
         .trigger('click');
       await flushPromises();
@@ -975,6 +1286,98 @@ describe('C2cMap', () => {
     });
   });
 
+  describe('the filters of the page on the density overlays', () => {
+    // a page that gives the map filters of its own, as /map does (WaypointsMapView.vue)
+    const filtered = (props: Record<string, unknown>) =>
+      defineComponent({
+        setup: () => () =>
+          h(C2cMap, props, {
+            'density-settings': ({ type }: { type: string }) =>
+              h('p', { class: `my-filter my-filter-${type}` }, 'Skiing'),
+            'density-filters': () => h('p', { class: 'my-tags' }, 'tags'),
+          }),
+      });
+    const chip = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper'], title: string) =>
+      wrapper.findAll('.overlay-chip').find((candidate) => candidate.text().startsWith(title))!;
+
+    it('puts a gear on the Outings and Routes chips, with the number of filters on, and what the page puts in a popover', async () => {
+      vi.spyOn(c2c, 'getOutingsHeatmap').mockResolvedValue({ data: { buckets: [] } } as never);
+      vi.spyOn(c2c, 'getRoutesHeatmap').mockResolvedValue({ data: { buckets: [] } } as never);
+      const { wrapper } = await mount(
+        {},
+        filtered({ syncUrl: true, densitySettingsTitle: 'Activities', densityFilterCount: 2 }),
+        '/?overlays=outing'
+      );
+      await flushPromises();
+
+      // the chip that is on has a gear and the tags are under the chips; the other one has neither
+      expect(chip(wrapper, 'Outings').find('.overlay-chip-config').exists()).toBe(true);
+      expect(chip(wrapper, 'Outings').find('.overlay-chip-badge').text()).toBe('2');
+      expect(chip(wrapper, 'Routes').find('.overlay-chip-config').exists()).toBe(false);
+      expect(wrapper.find('.overlay-group-filters .my-tags').exists()).toBe(true);
+
+      // the panel, which is over the page on a small map: the gear is in the body
+      await wrapper.get('.ol-control-layer-switcher-button button').trigger('click');
+      (document.querySelector('.overlay-chip-config') as HTMLElement).click();
+      await flushPromises();
+      expect(document.querySelector('.map-popover .my-filter-outing')).not.toBeNull();
+      expect(document.querySelector('.map-popover-title')!.textContent).toBe('Activities');
+
+      // a click in the popover is not outside the panel of the layers: it stays open
+      document.querySelector('.my-filter')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      await flushPromises();
+      expect((document.querySelector('.ol-control-layer-switcher') as HTMLElement).style.display).not.toBe('none');
+
+      // the panel closed from its button, as with the keyboard (no pointer outside the popover): the popover with it
+      (document.querySelector('.ol-control-layer-switcher-close') as HTMLElement).click();
+      await flushPromises();
+      expect(document.querySelector('.map-popover')).toBeNull();
+      wrapper.unmount();
+    });
+
+    it('has no filter gear nor tags on a page that has no filters for them, as a list', async () => {
+      vi.spyOn(c2c, 'getOutingsHeatmap').mockResolvedValue({ data: { buckets: [] } } as never);
+      const { wrapper } = await mountMap({ syncUrl: true }, '/?overlays=outing,route');
+      // the gear of the outings overlay is the one of its partner tracks, not a filter of the page
+      expect(chip(wrapper, 'Routes').find('.overlay-chip-config').exists()).toBe(false);
+      expect(wrapper.find('.overlay-group-filters').exists()).toBe(false);
+      wrapper.unmount();
+    });
+
+    it('asks the API once for a burst of changes of the filters, for each overlay', async () => {
+      vi.useFakeTimers();
+      try {
+        const outings = vi.spyOn(c2c, 'getOutingsHeatmap').mockResolvedValue({ data: { buckets: [] } } as never);
+        const routes = vi.spyOn(c2c, 'getRoutesHeatmap').mockResolvedValue({ data: { buckets: [] } } as never);
+        const props = reactive<Record<string, unknown>>({ syncUrl: true, tracksFilters: null, routesFilters: null });
+        const { wrapper } = await mount(
+          {},
+          defineComponent({ setup: () => () => h(C2cMap, props) }),
+          '/?overlays=outing,route'
+        );
+        await flushPromises();
+        expect([outings, routes].map((spy) => spy.mock.calls.length)).toEqual([1, 1]);
+
+        for (const act of ['skitouring', 'skitouring,hiking', 'skitouring,hiking,snowshoeing']) {
+          props.tracksFilters = { act };
+          props.routesFilters = { act };
+          await flushPromises();
+          await vi.advanceTimersByTimeAsync(100);
+        }
+        // nothing asked yet: the last change is waited for
+        expect([outings, routes].map((spy) => spy.mock.calls.length)).toEqual([1, 1]);
+
+        await vi.advanceTimersByTimeAsync(300);
+        expect([outings, routes].map((spy) => spy.mock.calls.length)).toEqual([2, 2]);
+        expect(outings.mock.calls[1][0]).toMatchObject({ act: 'skitouring,hiking,snowshoeing' });
+        expect(routes.mock.calls[1][0]).toMatchObject({ act: 'skitouring,hiking,snowshoeing' });
+        wrapper.unmount();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
   describe('settings of the document maps, kept on this device', () => {
     const heatmap = () =>
       vi
@@ -995,7 +1398,7 @@ describe('C2cMap', () => {
       await baseLayers.findAll(':scope > *')[1].trigger('click');
       await slopesLayers.findAll(':scope > *')[1].trigger('click');
       await wrapper
-        .findAll('.layer-button')
+        .findAll('.layer-button, .overlay-chip')
         .find((button) => button.text() === 'Outings')!
         .trigger('click');
       await flushPromises();
@@ -1711,6 +2114,52 @@ describe('C2cMap', () => {
     });
   });
 
+  describe('the overlays of points and the view in the URL', () => {
+    const queryOf = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) =>
+      (wrapper.vm as unknown as { $route: { query: Record<string, unknown> } }).$route.query;
+
+    it('follows the point overlays in the URL but only stores toggles made by the user', async () => {
+      const key = 'Yeti.preferences';
+      window.localStorage.removeItem(key);
+      const { wrapper } = await mountMap({ syncUrl: true, snowOverlays: true }, '/routes?overlays=nivoses,ffvl');
+      const yetix = useYetixStore();
+      expect([yetix.showNivoses, yetix.showFfvl, yetix.showRomma]).toEqual([true, true, false]);
+      const router = (wrapper.vm as unknown as { $router: Router }).$router;
+      await router.push('/routes?overlays=romma');
+      await flushPromises();
+      expect([yetix.showNivoses, yetix.showFfvl, yetix.showRomma]).toEqual([false, false, true]);
+      expect(window.localStorage.getItem(key)).toBeNull();
+      await wrapper
+        .findAll('.overlay-chip')
+        .find((chip) => chip.find('.overlay-chip-title').text() === 'FlowCapt sensors')!
+        .trigger('click');
+      await flushPromises();
+      expect(queryOf(wrapper).overlays).toBe('romma,flowcapt');
+      const saved = window.localStorage.getItem(key);
+      expect(JSON.parse(saved!)['yeti-map-layers-overlays']).toEqual({ flowcapt: true });
+      await router.push('/map?overlays=outing');
+      await flushPromises();
+      expect(yetix.showFlowcapt).toBe(false);
+      expect(window.localStorage.getItem(key)).toBe(saved);
+      wrapper.unmount();
+      window.localStorage.removeItem(key);
+    });
+
+    it('writes the view only for a page that asks, replacing its URL as the map moves', async () => {
+      const { wrapper, map } = await mountMap({ syncView: true }, '/yeti');
+      map.fire('moveend');
+      await flushPromises();
+      expect(String(queryOf(wrapper).bbox).split(',')).toHaveLength(4);
+      wrapper.unmount();
+
+      const other = await mountMap({}, '/yeti');
+      other.map.fire('moveend');
+      await flushPromises();
+      expect(queryOf(other.wrapper).bbox).toBeUndefined();
+      other.wrapper.unmount();
+    });
+  });
+
   describe('settings in the URL of a list (syncUrl)', () => {
     const queryOf = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) =>
       (wrapper.vm as unknown as { $route: { query: unknown } }).$route.query;
@@ -1743,7 +2192,7 @@ describe('C2cMap', () => {
       await baseLayers.findAll(':scope > *')[1].trigger('click');
       await slopesLayers.findAll(':scope > *')[1].trigger('click');
       await wrapper
-        .findAll('.layer-button')
+        .findAll('.layer-button, .overlay-chip')
         .find((button) => button.text() === 'Routes')!
         .trigger('click');
       await flushPromises();
@@ -1783,7 +2232,7 @@ describe('C2cMap', () => {
       expect(map.layout['heatmap-route'].visibility).toBe('visible');
 
       await wrapper
-        .findAll('.layer-button')
+        .findAll('.layer-button, .overlay-chip')
         .find((button) => button.text() === 'Outings')!
         .trigger('click');
       await flushPromises();
@@ -1803,7 +2252,7 @@ describe('C2cMap', () => {
       (wrapper.vm as unknown as { $route: { query: unknown } }).$route.query;
     const stored = () => JSON.parse(window.localStorage.getItem('DocumentMap.preferences') ?? '{}');
     const button = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) =>
-      wrapper.findAll('.layer-button').find((element) => element.text() === 'Waypoints');
+      wrapper.findAll('.layer-button, .overlay-chip').find((element) => element.text() === 'Waypoints');
     const answer = (documents: object[], total = documents.length) =>
       vi.spyOn(c2c.waypoint as DocumentService, 'getAll').mockResolvedValue({ data: { documents, total } } as never);
     const nearbyKeys = (map: FakeMap) => drawnKeys(map).filter((key) => key.startsWith('nearby:'));
@@ -1966,11 +2415,98 @@ describe('C2cMap', () => {
     });
   });
 
+  describe('the overlays of points, offered by every map', () => {
+    const chips = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) =>
+      wrapper.findAll('.overlay-chip-title').map((title) => title.text());
+
+    it('lists Data-Avalanche, the beacons and stations among the overlays, off until the user shows them', async () => {
+      const { wrapper } = await mountMap({ documents: [], snowOverlays: true });
+      expect(chips(wrapper)).toEqual(
+        expect.arrayContaining([
+          'Data-Avalanche',
+          'Nivose beacons',
+          'ROMMA stations',
+          'FlowCapt sensors',
+          'FF Vol Libre',
+        ])
+      );
+      const yetix = useYetixStore();
+      expect(yetix.showNivoses).toBe(false);
+      await wrapper
+        .findAll('.overlay-chip')
+        .find((chip) => chip.find('.overlay-chip-title').text() === 'Nivose beacons')!
+        .trigger('click');
+      expect(yetix.showNivoses).toBe(true);
+      // only Data-Avalanche has settings: the whole history
+      expect(wrapper.findAll('.overlay-chip-config')).toHaveLength(0);
+      const avalanche = wrapper
+        .findAll('.overlay-chip')
+        .find((chip) => chip.find('.overlay-chip-title').text() === 'Data-Avalanche')!;
+      await avalanche.trigger('click');
+      expect(avalanche.find('.overlay-chip-config').exists()).toBe(true);
+      await avalanche.find('.overlay-chip-config').trigger('click');
+      expect(avalanche.text()).toContain('View all avalanche history');
+      expect(
+        wrapper
+          .findAll('.overlay-chip')
+          .find((chip) => chip.find('.overlay-chip-title').text() === 'Nivose beacons')!
+          .classes()
+      ).toContain('selected');
+      wrapper.unmount();
+    });
+
+    it('lists the layers of winter in their order only on the maps that offer them, and keeps the choice', async () => {
+      const offered = await mountMap({ documents: [], snowOverlays: true });
+      const titles = chips(offered.wrapper);
+      const at = titles.indexOf('Avalanche bulletins');
+      expect(titles.slice(at, at + 7)).toEqual([
+        'Avalanche bulletins',
+        'Data-Avalanche',
+        'Winter hiking routes',
+        'Nivose beacons',
+        'ROMMA stations',
+        'FlowCapt sensors',
+        'FF Vol Libre',
+      ]);
+      offered.wrapper.unmount();
+
+      const fetchSpy = vi.spyOn(globalThis, 'fetch');
+      const { wrapper, router, map } = await mountMap({ documents: [], syncUrl: true }, '/routes?overlays=romma');
+      // switched on elsewhere: the store is shared by the maps (each mount of the tests has its own: the one of this map)
+      const yetix = useYetixStore();
+      yetix.setShowAvalancheBulletins(true, false);
+      yetix.setShowWinterRoute(true, false);
+      yetix.setShowDataAvalanche(true, false);
+      yetix.setShowNivoses(true, false);
+      // the overlays loaded on demand would be there
+      await import('@/components/yeti/maplibre/bulletins-overlay');
+      await import('@/components/yeti/maplibre/winter-routes-overlay');
+      await flushPromises();
+      for (const title of ['Avalanche bulletins', 'Data-Avalanche', 'Winter hiking routes', 'Nivose beacons']) {
+        expect(chips(wrapper)).not.toContain(title);
+      }
+      // nothing of them is drawn, asked or written, and the choice stays for the next map that offers them
+      expect(map.getLayersOrder()).not.toContain('yeti-winter-routes');
+      const visibility = (id: string) => map.layout[id].visibility;
+      expect(['yeti-romma', 'yeti-nivoses', 'yeti-data-avalanche'].map(visibility)).toEqual([
+        'visible',
+        'none',
+        'none',
+      ]);
+      expect(fetchSpy.mock.calls.map(([url]) => String(url)).join()).not.toMatch(/nivose|avalanche|bulletin|ensg/i);
+      expect(router.currentRoute.value.query.overlays).toBe('romma');
+      expect([yetix.showAvalancheBulletins, yetix.showWinterRoute, yetix.showDataAvalanche, yetix.showNivoses]).toEqual(
+        [true, true, true, true]
+      );
+      wrapper.unmount();
+    });
+  });
+
   describe('the "Waypoints" button of /map', () => {
     const queryOf = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) =>
       (wrapper.vm as unknown as { $route: { query: unknown } }).$route.query;
     const button = (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) =>
-      wrapper.findAll('.layer-button').find((element) => element.text() === 'Waypoints');
+      wrapper.findAll('.layer-button, .overlay-chip').find((element) => element.text() === 'Waypoints');
 
     beforeEach(() => window.localStorage.removeItem('DocumentMap.preferences'));
     afterEach(() => window.localStorage.removeItem('DocumentMap.preferences'));
@@ -2162,7 +2698,9 @@ describe('C2cMap', () => {
       expect(fetchData).not.toHaveBeenCalled();
       expect(map.layout['protection-fill']?.visibility ?? 'none').toBe('none');
 
-      const button = wrapper.findAll('.layer-button').find((candidate) => candidate.text() === 'Sensitive areas')!;
+      const button = wrapper
+        .findAll('.layer-button, .overlay-chip')
+        .find((candidate) => candidate.text() === 'Sensitive areas')!;
       await button.trigger('click');
       await flushPromises();
       expect(fetchData).toHaveBeenCalledTimes(1);
@@ -2186,7 +2724,9 @@ describe('C2cMap', () => {
       expect(wrapper.find('.c2c-map-hint').exists()).toBe(false);
       expect(map.layout['protection-fill'].visibility).toBe('visible');
 
-      const button = wrapper.findAll('.layer-button').find((candidate) => candidate.text() === 'Sensitive areas')!;
+      const button = wrapper
+        .findAll('.layer-button, .overlay-chip')
+        .find((candidate) => candidate.text() === 'Sensitive areas')!;
       await button.trigger('click');
       await flushPromises();
       expect(map.layout['protection-fill'].visibility).toBe('none');
@@ -2299,6 +2839,58 @@ describe('C2cMap', () => {
       expect(fillColor).toContain('grouse');
       expect(fillColor.at(-1)).toBe('rgb(251, 201, 0)');
       expect(map.layout['protection-line-aerial'].visibility).toBe('visible');
+      wrapper.unmount();
+    });
+  });
+
+  describe('the card of a sensitive area', () => {
+    const click = (map: FakeMap) =>
+      map.fire('click', { point: { x: 10, y: 10 }, lngLat: { lng: 6.8, lat: 45.9 }, originalEvent: {} });
+    const area = {
+      layer: { id: 'protection-fill' },
+      geometry: { type: 'Polygon' },
+      properties: {
+        biodivData: JSON.stringify({
+          title: 'Réserve des Bauges',
+          kind: 'nature-reserve',
+          period: Array.from({ length: 12 }, (_, month) => month < 3),
+          description: 'Texte',
+          contact: 'Contact <b>OFB</b>',
+          infoUrl: 'https://biodiv-sports.fr/area/1',
+        }),
+      },
+    };
+
+    it('opens in the popup of the map and can be dismissed by the user', async () => {
+      vi.mocked(biodivSportsService.fetchData).mockResolvedValue({ data: { results: [] } } as never);
+      const { wrapper, map } = await mountMap({ protectionAreasByDefault: true });
+      map.rendered = [area];
+      click(map);
+      await flushPromises();
+      const popup = state.popups[0];
+      expect(popup.isOpen()).toBe(true);
+      expect(popup.lngLat).toMatchObject({ lng: 6.8, lat: 45.9 });
+      const card = (popup.content as HTMLElement).textContent!;
+      expect(card).toContain('Sensitive area');
+      expect(card).toContain('Réserve des Bauges');
+      expect(card).toContain('Contact OFB');
+      expect(card).toContain('Learn more');
+
+      const closeButton = () =>
+        (popup.content as HTMLElement).querySelector<HTMLButtonElement>('button[aria-label="Close"]')!;
+      closeButton().click();
+      expect(popup.isOpen()).toBe(false);
+      click(map);
+      closeButton().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expect(popup.isOpen()).toBe(false);
+      click(map);
+      expect(popup.isOpen()).toBe(true);
+
+      // a click where there is no area closes it
+      map.rendered = [];
+      click(map);
+      await flushPromises();
+      expect(popup.isOpen()).toBe(false);
       wrapper.unmount();
     });
   });
@@ -2436,6 +3028,86 @@ describe('C2cMap', () => {
     // the layer chosen in a test is stored: not for the next one
     afterEach(() => window.localStorage.removeItem('DocumentMap.preferences'));
 
+    describe('the tracks of the overlays', () => {
+      const hike = {
+        document_id: 1,
+        type: 'o',
+        title: 'Hike',
+        geometry: { geom_detail: line([6.8, 45.9], [6.81, 45.91]) },
+      };
+      const trackHit = {
+        layer: { id: 'tracks-outing-line' },
+        geometry: { type: 'LineString' },
+        properties: { key: 'track:outing:1' },
+      };
+      const clickOn = (map: FakeMap, originalEvent: Record<string, unknown> = { pointerType: 'mouse' }) =>
+        map.fire('click', { point: { x: 10, y: 10 }, lngLat: { lng: 6.8, lat: 45.9 }, originalEvent });
+      // the Outings overlay with its tracks drawn, then the view in 3D
+      const show3dTracks = async () => {
+        vi.spyOn(c2c, 'getOutingsTracks').mockResolvedValue({ data: { documents: [hike], truncated: false } } as never);
+        vi.spyOn(c2c, 'getOutingsHeatmap').mockResolvedValue({ data: { buckets: [] } } as never);
+        const mounted = await mountMap({ show3d: true });
+        mounted.map.zoom = 15;
+        await mounted.wrapper
+          .findAll('.layer-button, .overlay-chip')
+          .find((button) => button.text() === 'Outings')!
+          .trigger('click');
+        await flushPromises();
+        await open3d(mounted.wrapper);
+        return mounted;
+      };
+
+      it('opens the document of a track clicked, as in 2D', async () => {
+        const { wrapper, map } = await show3dTracks();
+        map.rendered = [trackHit];
+
+        clickOn(map);
+        await flushPromises();
+
+        expect(wrapper.find('.map-document-sheet').exists()).toBe(true);
+        expect(wrapper.find('.map-document-sheet').text()).toContain('Hike');
+        wrapper.unmount();
+      });
+
+      it('lists what is under a finger, in the panel of the tracks', async () => {
+        const { wrapper, map } = await show3dTracks();
+        map.rendered = [trackHit];
+
+        // a finger: the second tap of a double tap zooms, so the tap is waited for
+        vi.useFakeTimers();
+        clickOn(map, { pointerType: 'touch' });
+        await vi.advanceTimersByTimeAsync(250);
+        vi.useRealTimers();
+
+        expect(wrapper.find('.ol-track-panel').isVisible()).toBe(true);
+        expect(wrapper.find('.ol-track-panel').text()).toContain('Hike');
+        expect(wrapper.find('.map-document-sheet').exists()).toBe(false);
+        wrapper.unmount();
+      });
+
+      it('does nothing for a click elsewhere, and leaves the markers their own clicks', async () => {
+        const { wrapper, map } = await show3dTracks();
+        const identify = vi.mocked(respecterCestProtegerService.identify);
+        identify.mockClear();
+
+        map.rendered = [];
+        clickOn(map);
+        await flushPromises();
+        expect(wrapper.find('.map-document-sheet').exists()).toBe(false);
+        expect(wrapper.find('.ol-track-panel').isVisible()).toBe(false);
+        expect(identify).not.toHaveBeenCalled();
+
+        // a marker over the track: its own click, not that of the track
+        const marker = document.createElement('div');
+        marker.className = 'map-3d-marker';
+        map.rendered = [trackHit];
+        clickOn(map, { pointerType: 'mouse', target: marker });
+        await flushPromises();
+        expect(wrapper.find('.map-document-sheet').exists()).toBe(false);
+        wrapper.unmount();
+      });
+    });
+
     it('tilts the same map on the terrain, and goes back to the 2D view', async () => {
       const { wrapper, map } = await mountMap({ documents: [route], show3d: true });
       map.cameras.length = 0;
@@ -2454,6 +3126,70 @@ describe('C2cMap', () => {
       expect(map.cameras.at(-1)).toMatchObject({ zoom: 11, pitch: 0, bearing: 0 });
       expect(map.dragRotate.enabled).toBe(false);
       expect(map.layout['documents-icon'].visibility).toBe('visible');
+      wrapper.unmount();
+    });
+
+    it('opens the sheet of a waypoint marker clicked, as in 2D, or the waypoint in a new tab with ctrl', async () => {
+      const hut = { document_id: 5, type: 'w', waypoint_type: 'hut', geometry: { geom: point(6.81, 45.91) } };
+      const { wrapper } = await mountMap({
+        documents: [{ ...route, associations: { waypoints: [hut] } }],
+        show3d: true,
+      });
+      const push = vi.spyOn(wrapper.vm.$router, 'push');
+      const open = vi.spyOn(window, 'open').mockReturnValue(null);
+      vi.spyOn(c2c.waypoint as DocumentService, 'get').mockReturnValue(new ApiData(new Promise(() => {})));
+      await open3d(wrapper);
+      const element = shownMarkers()
+        .map((marker) => marker.getElement())
+        .find((element) => element.dataset.key === 'waypoints:w:5:point')!;
+      // the disc of the 2D marker: the colour of its category (yellow: a hut of unknown category), translucent
+      expect(element.querySelector<HTMLElement>('.map-3d-marker-body')!.style.backgroundColor).toBe(
+        'rgba(201, 151, 0, 0.65)'
+      );
+
+      element.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await flushPromises();
+      expect(push).not.toHaveBeenCalled();
+      expect(wrapper.find('.document-sheet').exists()).toBe(true);
+      expect(element.classList).toContain('is-highlighted');
+
+      element.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
+      expect(open).toHaveBeenCalledWith(expect.stringMatching(/\/waypoints\/5$/), '_blank');
+      await flushPromises();
+      expect(wrapper.find('.document-sheet').exists()).toBe(false);
+      expect(element.classList).not.toContain('is-highlighted');
+      wrapper.unmount();
+    });
+
+    it('names a highlighted line with its label, a highlighted marker on itself only', async () => {
+      const hut = { document_id: 5, type: 'w', waypoint_type: 'hut', geometry: { geom: point(6.81, 45.91) } };
+      // a name to show: no label without one
+      const title = 'Voie';
+      const withLine = {
+        ...route,
+        title,
+        geometry: { geom: point(6.8, 45.9), geom_detail: line([6.8, 45.9], [6.81, 45.91]) },
+        associations: { waypoints: [hut] },
+      };
+      const other = { ...route, document_id: 2, title };
+      const { wrapper } = await mountMap({ documents: [withLine, other], show3d: true });
+      await open3d(wrapper);
+      const labels = () =>
+        shownMarkers()
+          .map((marker) => marker.getElement())
+          .filter((element) => element.classList.contains('c2c-map-label'));
+
+      await wrapper.setProps({ highlightedDocument: withLine });
+      await flushPromises();
+      expect(labels().map((element) => element.textContent)).toEqual(['Voie']);
+
+      await wrapper.setProps({ highlightedDocument: other });
+      await flushPromises();
+      expect(labels()).toHaveLength(0);
+      const marker = shownMarkers()
+        .map((marker) => marker.getElement())
+        .find((element) => element.dataset.key === 'documents:r:2:point')!;
+      expect(marker.classList).toContain('is-highlighted');
       wrapper.unmount();
     });
 
@@ -2649,7 +3385,7 @@ describe('C2cMap', () => {
         const { wrapper, map } = await mountMap({ documents: [french], show3d: true });
         await open3d(wrapper);
         await wrapper
-          .findAll('.layer-button')
+          .findAll('.layer-button, .overlay-chip')
           .find((button) => button.text() === 'SwissTopo ortho')!
           .trigger('click');
         await flushPromises();
@@ -2682,7 +3418,7 @@ describe('C2cMap', () => {
           .spyOn(c2c, 'getOutingsHeatmap')
           .mockResolvedValue({ data: { buckets: [{ x: 750000, y: 5760000, count: 3 }] } } as never);
         const { wrapper, map } = await mountMap({ documents: [outing], show3d: true });
-        const outings = wrapper.findAll('.layer-button').find((button) => button.text() === 'Outings')!;
+        const outings = wrapper.findAll('.layer-button, .overlay-chip').find((button) => button.text() === 'Outings')!;
         await outings.trigger('click');
         await flushPromises();
         expect(map.layout['heatmap-outing'].visibility).toBe('visible');
@@ -3029,7 +3765,7 @@ describe('C2cMap', () => {
 
       // the orthophoto, with the names of swisstopo over it: the first map is removed
       await wrapper
-        .findAll('.layer-button')
+        .findAll('.layer-button, .overlay-chip')
         .find((button) => button.text() === 'SwissTopo ortho')!
         .trigger('click');
       await flushPromises();
@@ -3073,7 +3809,7 @@ describe('C2cMap', () => {
       await open3d(wrapper);
       // the world orthophoto has no 2D layer: the orthophoto of the country in 2D
       await wrapper
-        .findAll('.layer-button')
+        .findAll('.layer-button, .overlay-chip')
         .find((button) => button.text() === 'Sentinel-2')!
         .trigger('click');
       await flushPromises();
@@ -3091,7 +3827,7 @@ describe('C2cMap', () => {
       const { wrapper, map } = await mountMap({ documents: [route], show3d: true });
 
       await open3d(wrapper);
-      expect(wrapper.findAll('.layer-button').map((button) => button.text())).not.toContain('Relief');
+      expect(wrapper.findAll('.layer-button, .overlay-chip').map((button) => button.text())).not.toContain('Relief');
       expect(map.style.layers.map((layer) => layer.id)).not.toContain('relief');
       wrapper.unmount();
     });
@@ -3146,7 +3882,7 @@ describe('C2cMap', () => {
       );
       const click = (title: string) =>
         wrapper
-          .findAll('.layer-button')
+          .findAll('.layer-button, .overlay-chip')
           .find((button) => button.text() === title)!
           .trigger('click');
 
@@ -3169,7 +3905,7 @@ describe('C2cMap', () => {
 
       await open3d(wrapper);
       await wrapper
-        .findAll('.layer-button')
+        .findAll('.layer-button, .overlay-chip')
         .find((button) => button.text() === 'Shading')!
         .trigger('click');
 
@@ -3764,6 +4500,34 @@ describe('C2cMap layer panel', () => {
     pointerDown(document.querySelector('.ol-control-layer-switcher-backdrop')!);
     await flushPromises();
     expect(isOpen()).toBe(false);
+  });
+
+  it.each([
+    ['on a phone', 375, true],
+    ['not above the dialog of a larger window', 1024, false],
+  ])('scrolls the page to show the map above the panel %s', async (_, width, scrolls) => {
+    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined);
+    const innerWidth = window.innerWidth;
+    vi.stubGlobal('innerWidth', width);
+    // the map above the window: the user sees its layers button only
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, -100, width, 200));
+
+    wrapper = await open();
+
+    expect(scrollBy.mock.calls.length > 0).toBe(scrolls);
+    if (scrolls) expect(scrollBy).toHaveBeenCalledWith(expect.objectContaining({ top: -100 }));
+    rect.mockRestore();
+    scrollBy.mockRestore();
+    vi.stubGlobal('innerWidth', innerWidth);
+  });
+
+  it('gives its base maps and its slopes a row of their own, scrolled sideways on a phone', async () => {
+    wrapper = await open();
+    const rows = [...panel().querySelectorAll('.layer-group--row')];
+    expect(rows.map((row) => row.previousElementSibling!.textContent!.trim())).toEqual([
+      expect.stringContaining('Base layer'),
+      'Slopes',
+    ]);
   });
 });
 

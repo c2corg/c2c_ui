@@ -47,6 +47,12 @@ const SPECS: Spec[] = [
   { pattern: /^home\.personal_feed$/, schema: z.boolean(), rule: 'newest' },
   // the order of the favourites (FavouritesView.vue)
   { pattern: /^favourites\.order$/, schema: z.enum(['alphabetical', 'recent']), rule: 'newest' },
+  // the YETI disclaimer was accepted (src/views/portals/YetiView.vue)
+  { pattern: /^yeti\.disclaimer_accepted$/, schema: z.boolean(), rule: 'newest' },
+  // the format of the coordinates in the edit forms (CoordinateInput.vue)
+  { pattern: /^coordinates\.format$/, schema: z.enum(['decimal', 'dms', 'dm', 'utm', 'lv95']), rule: 'newest' },
+  // the base map is greyed whenever slopes are shown on it, on unless turned off (src/components/map/C2cMap.vue)
+  { pattern: /^map\.force_grey_with_slopes$/, schema: z.boolean(), rule: 'newest' },
 ];
 
 // a value, and when it was set: by the API for the values of the account, by this device for the others

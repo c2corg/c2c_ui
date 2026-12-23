@@ -20,7 +20,12 @@ const mountSection = (template: string, document: object) =>
         stubs: {
           AccordionItem,
           FaIcon: true,
-          Markdown: { props: ['content'], render: () => h('div', { class: 'markdown' }) },
+          Markdown: {
+            props: ['content', 'personal'],
+            render(this: { personal: boolean }) {
+              return h('div', { class: 'markdown', 'data-personal': String(this.personal) });
+            },
+          },
         },
         // read by the <script setup> section: global properties, not mocks
         config: {
@@ -68,5 +73,24 @@ describe('MarkdownSection', () => {
     );
 
     expect(wrapper.find('.markdown-section').exists()).toBe(false);
+  });
+
+  it('tells the text of a personal document (its videos show their thumbnail)', () => {
+    const personal = (document: object) =>
+      mountSection(`<markdown-section :document="document" :field="field" />`, {
+        ...documentWith('A video'),
+        ...document,
+      })
+        .find('.markdown')
+        .attributes('data-personal');
+
+    expect(personal({ type: 'o' })).toBe('true');
+    expect(personal({ type: 'u' })).toBe('true');
+    expect(personal({ type: 'x' })).toBe('true');
+    expect(personal({ type: 'c', article_type: 'personal' })).toBe('true');
+    expect(personal({ type: 'i', image_type: 'personal' })).toBe('true');
+    expect(personal({ type: 'r' })).toBe('false');
+    expect(personal({ type: 'c', article_type: 'collab' })).toBe('false');
+    expect(personal({ type: 'i', image_type: 'collaborative' })).toBe('false');
   });
 });

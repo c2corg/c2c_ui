@@ -3,7 +3,7 @@
   <div class="waypoints-map-view fills-window" :class="{ 'is-mobile': $screen.isMobile }" v-on="dropListeners">
     <html-header :title="$gettext('map')" />
     <div class="waypoints-map-view-map">
-      <map-view
+      <c2c-map
         v-if="route.query.bbox"
         ref="map"
         :key="mapKey"
@@ -13,7 +13,11 @@
         :highlighted-user-tracks="highlightedUserTracks"
         :tracks-filters="overlayFilters.outing"
         :routes-filters="overlayFilters.route"
+        :density-settings-title="$gettext('Activities')"
+        :density-filter-count="overlayActivityList.length"
         overlay-scope="map"
+        snow-overlays
+        ski-routes-selectable
         sync-url
         force-filter
         :monochrome-markers="route.query[MONOCHROME_URL_KEY] === 'true'"
@@ -32,7 +36,39 @@
         @waypoints-overlay="waypointsShown = $event"
         @protection-areas="protectionAreasShown = $event"
         protection-areas-by-default
-      />
+      >
+        <!-- the activities the Outings and Routes overlays show: behind the gear of each, and the ones chosen under them -->
+        <template #density-settings><overlay-activity-filter /></template>
+        <template #density-filters><overlay-activity-tags /></template>
+        <!-- a route or an outing: its track goes to the tracks of the panel -->
+        <template #sheet-actions="{ document }">
+          <!-- an icon in the header of the sheet: a button of text took a row of its own -->
+          <button
+            type="button"
+            class="sheet-track-button"
+            :class="{ 'is-added': inMyTracks(document) }"
+            :disabled="!document || (!inMyTracks(document) && !hasGpsTrack(document))"
+            :title="inMyTracks(document) ? $gettext('In my tracks') : $gettext('Add to my tracks')"
+            :aria-label="inMyTracks(document) ? $gettext('In my tracks') : $gettext('Add to my tracks')"
+            @click="addToMyTracks(document!)"
+          >
+            <fa-icon :icon="inMyTracks(document) ? 'check' : 'plus'" />
+          </button>
+        </template>
+        <!-- the ski routes selected: their lines go to the tracks of the panel too -->
+        <template #route-actions="{ routes }">
+          <button
+            type="button"
+            class="sheet-track-button"
+            :class="{ 'is-added': routesInMyTracks(routes) }"
+            :title="routesInMyTracks(routes) ? $gettext('In my tracks') : $gettext('Add to my tracks')"
+            :aria-label="routesInMyTracks(routes) ? $gettext('In my tracks') : $gettext('Add to my tracks')"
+            @click="addRoutesToMyTracks(routes)"
+          >
+            <fa-icon :icon="routesInMyTracks(routes) ? 'check' : 'plus'" />
+          </button>
+        </template>
+      </c2c-map>
       <div v-if="hint" class="map-hint" :class="{ 'is-bottom': editing }" role="status">{{ hint }}</div>
       <!-- a GPS file dragged over the page -->
       <div v-if="dragging" class="map-drop-zone">
@@ -56,6 +92,7 @@
       @highlight-document="highlightFromPanel"
       @highlight-user-track="highlightedUserTrack = $event"
       @fit="fitLonLat"
+      @open-document="mapEl?.openSheet($event)"
     />
     <!-- the help of the editor, over the panel -->
     <div class="waypoints-map-view-help" />
@@ -66,18 +103,30 @@
 import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
-import type { MapEdit } from '@/components/map/C2cMap.vue';
+import C2cMap, { type MapEdit } from '@/components/map/C2cMap.vue';
 import MapTracksPanel from '@/components/map/MapTracksPanel.vue';
+import OverlayActivityFilter from '@/components/map/OverlayActivityFilter.vue';
+import OverlayActivityTags from '@/components/map/OverlayActivityTags.vue';
 import { EUROPE_BBOX, WIDE_BBOX } from '@/components/map/default-extents';
-import { type DensityTrack, searchOverlayFilters } from '@/components/map/density-overlays';
+import type { DensityTrack } from '@/components/map/density-overlays';
 import { PROTECTION_AREAS_MIN_ZOOM } from '@/components/map/map-layers';
 import { MONOCHROME_URL_KEY, withoutDisplaySettings } from '@/components/map/map-url-keys';
+import { overlayActivities, overlayActivityFilters } from '@/components/map/overlay-activities';
 import { WAYPOINTS_LIMIT, waypointsZoomedIn } from '@/components/map/waypoints-overlay';
+import { winterRouteTitle } from '@/components/map/winter-route';
+import type { WinterRoute } from '@/components/yeti/yetix-types';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { useFileDrop } from '@/js/composables/file-drop';
 import { useGlobalProperties } from '@/js/composables/global-properties';
-import { type GpsTrack, newId, nextColor } from '@/js/geo/gps-file';
+import {
+  documentGpsFile,
+  documentSource,
+  hasGpsTrack,
+  winterRouteGpsFile,
+  winterRouteSource,
+} from '@/js/geo/document-gps-file';
+import { type GpsFile, type GpsTrack, newId, nextColor } from '@/js/geo/gps-file';
 import { gpsTrackEditGeometry, gpsTrackGeometry } from '@/js/geo/track-edit/document-geometry';
 import type { EditGeometry } from '@/js/geo/track-edit/track-ops';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
@@ -90,7 +139,7 @@ const ROUTE_NAME = 'waypoints-map';
 
 const route = useRoute();
 const router = useRouter();
-const { $gettext, $language, $screen } = useGlobalProperties();
+const { $gettext, $language, $screen, $documentUtils } = useGlobalProperties();
 
 const zoom = ref<number | null>(null);
 // the "Waypoints" button of the map: off, no waypoint is fetched nor shown
@@ -110,8 +159,10 @@ const highlightedWaypoint = computed(() =>
 // a new map for a link without an extent (the menu entry, clicked again): it opens on the default one
 const mapKey = ref(0);
 
-// the search filters of the link apply to the overlays too
-const overlayFilters = computed(() => searchOverlayFilters('waypoint', route.query));
+// the overlays have a filter of their own, which is not the search of the waypoints: the activities of the gear of the
+// Outings and Routes chips (?oact=, kept out of that search by withoutDisplaySettings), the same for both
+const overlayActivityList = computed(() => overlayActivities(route.query));
+const overlayFilters = computed(() => overlayActivityFilters(overlayActivityList.value));
 
 // the map filters the waypoints with its extent, always: a link without one opens on a large area
 watch(
@@ -157,11 +208,11 @@ watch(search, load, { immediate: true });
 
 // --- the GPS files dropped on the map, and the panel of what it shows ---
 
-const mapEl = useTemplateRef<{
-  fitLonLat(extent: number[]): void;
-  highlightOverlayTrack(type: string | null, id: number | null): void;
-}>('map');
-const panelEl = useTemplateRef<{ importFiles(files: FileList | File[]): Promise<void> }>('panel');
+const mapEl = useTemplateRef<InstanceType<typeof C2cMap>>('map');
+const panelEl = useTemplateRef<{
+  importFiles(files: FileList | File[]): Promise<void>;
+  addGpsFile(file: GpsFile): Promise<void>;
+}>('panel');
 const gpsFiles = useGpsFilesStore();
 const highlightedUserTrack = ref<string | null>(null);
 const selectedTracks = ref<string[]>([]);
@@ -178,6 +229,33 @@ const userTracks = computed(() =>
     .flatMap((file) => file.tracks.filter((track) => track.visible && track.id !== editedTrackId.value))
     .map((track) => ({ id: track.id, color: track.color, geometry: track.geometry }))
 );
+
+// "Add to my tracks", in the sheet of a route or an outing: the track of its full document (the one of the lists is
+// simplified, without elevations), once; the next click shows the track already there
+const inMyTracks = (document: C2cDocument | null) =>
+  !!document && gpsFiles.files.some((file) => file.source === documentSource(document));
+
+function addToMyTracks(document: C2cDocument) {
+  // the file already there first: the document may have lost its track since
+  const existing = gpsFiles.files.find((file) => file.source === documentSource(document));
+  const file =
+    existing ?? documentGpsFile(document, $documentUtils.getDocumentTitle(document, $language.current ?? undefined));
+  if (file) void panelEl.value?.addGpsFile(file);
+}
+
+// "Add to my tracks", in the sheet of the ski routes: each in a file of its own (without elevations: the WMS has none)
+const routesInMyTracks = (routes: WinterRoute[]) =>
+  routes.every((winterRoute) => gpsFiles.files.some((file) => file.source === winterRouteSource(winterRoute)));
+
+async function addRoutesToMyTracks(routes: WinterRoute[]) {
+  for (const winterRoute of routes) {
+    const file =
+      gpsFiles.files.find((other) => other.source === winterRouteSource(winterRoute)) ??
+      winterRouteGpsFile(winterRoute, winterRouteTitle(winterRoute, $gettext, $language.current));
+    // one after the other: the panel reads its files before it adds one
+    if (file) await panelEl.value?.addGpsFile(file);
+  }
+}
 
 // --- a track edited on the map, or a new one drawn (track-editor.ts) ---
 
@@ -301,6 +379,33 @@ const hint = computed(() => {
 </script>
 
 <style scoped>
+/* "Add to my tracks", a round icon button of the header of the sheet of a route, an outing or ski routes */
+.sheet-track-button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  width: 2.1rem;
+  height: 2.1rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--c2c-primary);
+  color: white;
+  font-size: 0.95rem;
+  cursor: pointer;
+
+  &.is-added {
+    background: var(--c2c-white-ter);
+    color: var(--c2c-primary-text);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
 /* the map takes the whole page, under the navigation (and above the bottom bar of the phone layout): .fills-window,
    App.vue. The panel of what it shows is on its right, under it on a phone */
 .waypoints-map-view {
@@ -322,8 +427,21 @@ const hint = computed(() => {
   border-left: 1px solid var(--c2c-grey-lighter);
 }
 
-.waypoints-map-view-panel.is-collapsed {
+/* folded, on the side: a header floating over the map, which takes the whole width (the buttons stay at hand) */
+.waypoints-map-view:not(.is-mobile) .waypoints-map-view-panel.is-collapsed {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  z-index: 3;
   width: auto;
+  max-width: calc(100% - 1rem);
+  border: 0;
+  border-radius: 8px;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
+}
+
+.waypoints-map-view:not(.is-mobile) .waypoints-map-view-panel.is-collapsed :deep(.panel-header) {
+  border-bottom: 0;
 }
 
 .waypoints-map-view-help {
@@ -341,7 +459,7 @@ const hint = computed(() => {
   left: 0;
   width: auto;
   max-width: none;
-  height: 35%;
+  height: 50%;
 }
 
 .waypoints-map-view.is-mobile {
@@ -351,7 +469,7 @@ const hint = computed(() => {
 .is-mobile .waypoints-map-view-panel {
   width: auto;
   max-width: none;
-  height: 35%;
+  height: 50%;
   border-left: 0;
   border-top: 1px solid var(--c2c-grey-lighter);
 }

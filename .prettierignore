@@ -1,5 +1,6 @@
 src/assets/font-awesome-custom/
 src/translations/
+docs/
 dist/
 node_modules/
 .husky/

@@ -10,7 +10,7 @@ import { NavigationRoute, registerRoute } from 'workbox-routing';
 import { CacheFirst } from 'workbox-strategies';
 
 import { networkFirst } from '@/pwa/network-first';
-import { docKey, isOfflineEntry, type SavedEntry, withoutPersonal } from '@/pwa/offline-store';
+import { docKey, isOfflineEntry, redirectionOf, type SavedEntry, withoutPersonal } from '@/pwa/offline-store';
 import { RUNS_BUILD_MESSAGE } from '@/pwa/runs-build';
 import { keptAsset } from '@/pwa/saved-assets';
 import { keepShell, SHELL_CACHE, shellKey } from '@/pwa/shell';
@@ -94,9 +94,17 @@ registerRoute(
       },
       async (response) => {
         const entry = await saved();
-        if (isOfflineEntry(entry) && url.searchParams.get('cook') === entry.lang) {
+        if (!isOfflineEntry(entry)) {
+          return;
+        }
+        const answer = await response.json();
+        // merged into another document: the copy stays as it was, the app moves it there (src/stores/offline.ts)
+        const redirectsTo = redirectionOf(answer);
+        if (redirectsTo !== null) {
+          await set(key, { ...entry, redirectsTo } satisfies SavedEntry);
+        } else if (url.searchParams.get('cook') === entry.lang) {
           // the API answers the personal fields to the author and the moderators: never kept offline
-          const data = withoutPersonal(type, await response.json());
+          const data = withoutPersonal(type, answer);
           await set(key, { ...entry, data, downloadedAt: Date.now() } satisfies SavedEntry);
         }
       }
@@ -109,10 +117,10 @@ registerRoute(
 // kept: the <img> and tiles of the pages are opaque answers (status 0), the browser counts several MB of quota for each.
 // The downloads themselves (cache: 'reload') go to the network untouched
 const isAsset = (url: URL) =>
+  // our images, and the map tiles we serve: OpenTopoMap through our cache (tile-key.ts)
   (url.origin !== self.location.origin &&
     /(^|\.)camptocamp\.org$/.test(url.hostname) &&
     (url.pathname.startsWith('/images/proxy/') || /\.(jpe?g|png|gif|svg|webp|avif)$/i.test(url.pathname))) ||
-  url.hostname.endsWith('.tile.opentopomap.org') ||
   // the SwissTopo maps and slopes, the IGN slopes, the maps of the IGN of Spain and of the ICGC (offline-assets.ts)
   /^wmts1[0-4]\.geo\.admin\.ch$/.test(url.hostname) ||
   (url.hostname === 'data.geopf.fr' && url.pathname === '/wmts') ||

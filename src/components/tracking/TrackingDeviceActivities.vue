@@ -49,7 +49,14 @@ function loadActivities() {
       (response) => {
         activities.value = response.data;
       },
-      () => undefined
+      (error) => {
+        console.error('Error retrieving tracking activities :', error);
+        toast({
+          message: $gettext('The activities of your tracker could not be retrieved'),
+          type: 'is-danger',
+          position: 'center',
+        });
+      }
     )
     // also when they could not be loaded: "No activity found" then, not loading forever
     .finally(() => (loading.value = false));

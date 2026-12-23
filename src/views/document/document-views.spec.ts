@@ -66,7 +66,6 @@ const globalComponents = Object.fromEntries(
         .substring(1)
     ),
     'document-card',
-    'map-view',
     'fa-icon',
     'fa-layers',
   ].map((name) => [name, Empty])

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { effectScope, nextTick, ref } from 'vue';
 
-import { DEBOUNCE, MORE, PAGE, encodeTrack, normalize, useRouteProposals } from './route-proposals';
+import { DEBOUNCE, MORE, PAGE, encodeTrack, isInBbox, normalize, useRouteProposals } from './route-proposals';
 
 import { decodePolyline } from '@/js/geo/polyline';
 import { fromLonLat } from '@/js/geo/projection';
@@ -81,6 +81,22 @@ describe('normalize', () => {
   it('ignores case and accents', () => {
     expect(normalize(' Écrins ')).toBe('ecrins');
     expect(normalize('Aiguille du Goûter')).toContain('gouter');
+  });
+});
+
+describe('isInBbox', () => {
+  const at = (geom: string | null) => ({ geometry: { geom } }) as C2cDocument;
+
+  it('tells whether the point is in the box', () => {
+    expect(isInBbox(at('{"type":"Point","coordinates":[5,5]}'), [0, 0, 10, 10])).toBe(true);
+    expect(isInBbox(at('{"type":"Point","coordinates":[5,15]}'), [0, 0, 10, 10])).toBe(false);
+  });
+
+  it('keeps a route without a readable point', () => {
+    for (const geom of [null, '', 'not JSON', '{}']) {
+      expect(isInBbox(at(geom), [0, 0, 10, 10])).toBe(true);
+    }
+    expect(isInBbox({} as C2cDocument, [0, 0, 10, 10])).toBe(true);
   });
 });
 

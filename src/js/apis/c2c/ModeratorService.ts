@@ -152,6 +152,7 @@ export default class ModeratorService {
       hand,
       newLinks,
       archived,
+      videos,
     }: {
       statuses?: ExternalLinkFilter[];
       host?: string;
@@ -160,6 +161,7 @@ export default class ModeratorService {
       hand?: boolean;
       newLinks?: boolean;
       archived?: boolean;
+      videos?: boolean;
     } = {}
   ) {
     return this.api.getValidated('/documents/external-links', externalLinksPage, {
@@ -177,6 +179,8 @@ export default class ModeratorService {
         new: newLinks || undefined,
         // the links whose texts link their archived copy (Wayback Machine)
         archived: archived || undefined,
+        // the links of the video sites, the removed or not playable videos first (whatever their status)
+        video: videos || undefined,
       },
     });
   }

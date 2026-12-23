@@ -1,22 +1,25 @@
 <template>
-  <!-- a document clicked or tapped in the map, the panorama or the camera view: what it is, a few facts, its first
-       image; from the bottom. The title and the thumbnail are real links (long press: the menu of the system; Ctrl,
-       Cmd, middle click: another tab). Its own pointers and wheel, not those of the view under it -->
+  <!-- a document clicked or tapped in the map, the panorama or the camera view (or ski routes, which have no page):
+       what it is, a few facts, its first image; from the bottom. The title and the thumbnail are real links (long press:
+       the menu of the system; Ctrl, Cmd, middle click: another tab). Its own pointers and wheel, not those of the view
+       under it -->
   <section class="document-sheet" :class="{ 'is-opening': opening }" :aria-label="title" @pointerdown.stop @wheel.stop>
+    <div v-if="$slots.back" class="document-sheet-back"><slot name="back" /></div>
     <div class="document-sheet-head">
       <span class="document-sheet-icon" aria-hidden="true">
         <slot name="icon" />
       </span>
       <div class="document-sheet-title">
         <h2>
-          <router-link :to="to" :target="openInNewTab ? '_blank' : undefined" @click="onLinkClick">{{
+          <router-link v-if="to" :to="to" :target="openInNewTab ? '_blank' : undefined" @click="onLinkClick">{{
             title
           }}</router-link>
+          <template v-else>{{ title }}</template>
         </h2>
         <span v-if="$slots.subtitle" class="document-sheet-subtitle"><slot name="subtitle" /></span>
       </div>
       <router-link
-        v-if="thumbnail"
+        v-if="thumbnail && to"
         :to="to"
         :target="openInNewTab ? '_blank' : undefined"
         class="document-sheet-thumbnail"
@@ -26,6 +29,7 @@
         <thumbnail :img="thumbnail" size="SI" alt="" />
         <span class="document-sheet-thumbnail-open" aria-hidden="true"><fa-icon icon="external-link-alt" /></span>
       </router-link>
+      <slot name="head-actions" />
       <button type="button" class="document-sheet-close" :aria-label="$gettext('Close')" @click="$emit('close')">
         <fa-icon icon="xmark" />
       </button>
@@ -60,8 +64,8 @@ export type SheetTile = { key: string; label: string; value?: string };
 
 const props = defineProps<{
   title: string;
-  /** Where the document is */
-  to: RouteLocationRaw;
+  /** Where the document is; none for what has no page (a ski route) */
+  to?: RouteLocationRaw;
   /** Up to 3 facts, shown as tiles; the `tile-value` slot draws a value that is more than text */
   tiles?: SheetTile[];
   summary?: string;
@@ -121,6 +125,30 @@ function onLinkClick(event: MouseEvent) {
 
 /* a narrow sheet (a phone): smaller icon and thumbnail leave their room to the title */
 @container (max-width: 22rem) {
+  /* the 4th fact needs room: three are enough for a phone */
+  .document-sheet-facts > :nth-child(n + 4) {
+    display: none;
+  }
+
+  /* the way back to the list the sheet was opened from */
+  .document-sheet-back {
+    margin-bottom: 0.25rem;
+    font-size: 0.85rem;
+  }
+
+  .document-sheet-back :deep(button) {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--c2c-primary-text);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .document-sheet-back :deep(button:hover) {
+    text-decoration: underline;
+  }
+
   .document-sheet-head {
     gap: 0.5rem;
   }

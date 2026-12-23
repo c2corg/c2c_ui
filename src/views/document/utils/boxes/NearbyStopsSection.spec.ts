@@ -27,7 +27,7 @@ const accessWaypoint = {
 // the map, its methods spied
 const highlightStop = vi.fn();
 const MapViewStub = defineComponent({
-  name: 'MapView',
+  name: 'LazyMapView',
   emits: ['highlight-document'],
   setup(_, { expose }) {
     expose({ highlightStop, goAndZoomOnStop: vi.fn(), resetStopStyles: vi.fn() });
@@ -35,7 +35,7 @@ const MapViewStub = defineComponent({
   },
 });
 
-const mountSection = async () => {
+const mountSection = async (activities: string[] = []) => {
   vi.mocked(transportService.getStopareasForDocuments).mockResolvedValue({
     // two lines at the station, one line in the village
     stopareas: [stop(10, 'Gare', 'L1', 650000), stop(11, 'Gare', 'L2', 650001), stop(20, 'Village', 'L3', 651000)],
@@ -45,10 +45,10 @@ const mountSection = async () => {
 
   const wrapper = mount(NearbyStopsSection, {
     props: {
-      document: { type: 'r', document_id: 1, activities: [], associations: { waypoints: [accessWaypoint] } } as never,
+      document: { type: 'r', document_id: 1, activities, associations: { waypoints: [accessWaypoint] } } as never,
     },
     global: {
-      stubs: { MapView: MapViewStub },
+      stubs: { LazyMapView: MapViewStub },
       config: {
         globalProperties: {
           $gettext: (value: string) => value,
@@ -88,6 +88,14 @@ describe('NearbyStopsSection', () => {
     expect(
       (wrapper.emitted('stops-updated')![0][0] as { document_id: number }[]).map((doc) => doc.document_id)
     ).toEqual([10, 20]);
+  });
+
+  it('gives the map the layers of winter for a document of winter only', async () => {
+    const snowOverlays = async (activities: string[]) =>
+      (await mountSection(activities)).findComponent(MapViewStub).vm.$attrs['snow-overlays'];
+
+    expect(await snowOverlays(['snowshoeing'])).toBe(true);
+    expect(await snowOverlays(['hiking'])).toBe(false);
   });
 
   it('expands and collapses the lines of a stop on click', async () => {

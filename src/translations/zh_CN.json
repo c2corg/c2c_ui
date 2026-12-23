@@ -12,13 +12,6 @@
     "4": {
       "paragliding_ratings": "P4"
     },
-    "%{action} a new point on an existing line": "在已有线条上%{action}新点",
-    "%{action} last point with the Backspace key": "用退格键%{action}最后一个点",
-    "%{action} new lines chunks": "%{action}新的线条块",
-    "%{action} points by moving them": "通过移动来%{action}点",
-    "%{action} to start or load a new one": "%{action}以开始或加载新路线",
-    "%{action} with Alt + click": "使用 Alt + 点击%{action}",
-    "%{action} with Ctrl + click": "使用 Ctrl + 点击%{action}",
     "%{association} is a non profit organization, where volunteers manage the camptocamp.org website": "%{association}是一个非营利组织，由志愿者管理 camptocamp.org 网站",
     "%{contests} are in memory of %{sophie}, who represents both all the friends who have died in the mountains (see also %{tribute}) and all those who keep Camptocamp alive.": "%{contests}是为了纪念%{sophie}，她既代表了所有在山中遇难的朋友（另见%{tribute}），也代表了所有让 Camptocamp 充满活力的人。",
     "%{first}-%{last} of %{total}": {
@@ -84,9 +77,6 @@
     "%{n} personal image of its author also deleted": [
       "其作者的%{n}张个人图片也已删除"
     ],
-    "%{n} point": [
-      "%{n}个点"
-    ],
     "%{n} route added to your outing": [
       "已将%{n}条路线添加到你的出行记录"
     ],
@@ -121,9 +111,6 @@
     "%{user} has updated the xreport": "%{user} 更新了该事故报告",
     "(%{n} missing field)": [
       "（缺少%{n}个字段）"
-    ],
-    "(after: %{n} point)": [
-      "（简化后：%{n}个点）"
     ],
     "(frees %{size})": "（释放%{size}）",
     "/ %{n} route": [
@@ -245,7 +232,6 @@
       "Map layer": "Austria Sat"
     },
     "Be careful, in wet snow, no factor to reduce orientation or attendance can be applied.": "注意，在湿雪中，不能应用任何减少朝向或发生率的因素。",
-    "Be careful:": "注意：",
     "Beginner": "初学者",
     "Beginner Reduction Method": "初学者风险降低方法",
     "Beware of case-sensitive login and password": "请注意用户名和密码的大小写",
@@ -270,6 +256,7 @@
     "Choose %{addToHome}, then Add.": "选择%{addToHome}，然后点击“添加”。",
     "Choose %{install} or %{addToHome}.": "选择%{install}或%{addToHome}。",
     "Choose file": "选择文件",
+    "Clear": "清除所有",
     "Click to delete the %{n} selected point": [
       "点击删除选中的%{n}个点"
     ],
@@ -320,11 +307,7 @@
       "Sophie picture context": "爱上某事"
     },
     "Crag climbing gear": "攀岩装备",
-    "Create": {
-      "yeti": "创建"
-    },
     "Create a new report": "创建新报告",
-    "Create a simplified version of the geometry by reducing the amount of points": "通过减少点的数量来创建简化版本",
     "Created on": "创建于",
     "Creation?": "创作？",
     "Current map view is not covered by YETI. Only french mountains are as of now (determined by a dashed stroke).": "YETI不涵盖当前地图视图。目前只有法国山脉（由虚线确定）。",
@@ -338,16 +321,10 @@
     "Danger rating - low": "危险等级 - 低",
     "Danger rating - moderate": "危险等级 - 中等",
     "Danger rating - very high": "危险等级 - 非常高",
-    "Danger:": "危险:",
     "Data like orientation, rock type, route type (such as return trip or loop) and route configuration type (such as ridge or gully).": "朝向、岩石类型、路线类型(如原路返回或环线)以及线路地形类型(如山脊或冲沟)",
     "Day": "日期",
     "Deletable until %{date}": "%{date}前可删除",
-    "Delete": {
-      "$$noContext": "删除",
-      "yeti": "删除"
-    },
-    "Delete a line chunk": "删除行块",
-    "Delete a point": "删除点",
+    "Delete": "删除",
     "Delete image": "删除图片",
     "Delete route": "删除路线",
     "Delete this document": "删除文档",
@@ -388,30 +365,21 @@
     "Disclaimer": "免责声明",
     "Dispositions": "规定",
     "Distance": "路程",
-    "Distance (km)": "路程(km)",
     "Do you really want to leave? you have unsaved changes!": "你确定要离开吗？你有未保存的修改！",
     "Document quality": "文档质量",
     "Donate": "捐赠",
     "Done on %{date}": "已于%{date}完成",
     "Download outings": "下载出行记录",
-    "Draw": {
-      "$$noContext": "绘制",
-      "yeti": "绘制"
-    },
-    "Drawing tips": "绘制技巧",
+    "Draw": "绘制",
     "Drop images here or click to upload": "拖拽图片到这里或者点击来上传",
     "Duration": "时长",
-    "Duration (hrs)": "时长(小时)",
     "ESRI World Imagery": {
       "Map layer": "ESRI世界影像"
     },
     "EULA": "最终用户许可协议",
     "Easy mountain climbing gear": "简单登山装备",
     "Easy snow ice mixed gear": "简单冰雪混合攀登装备",
-    "Edit": {
-      "$$noContext": "编辑",
-      "yeti": "编辑"
-    },
+    "Edit": "编辑",
     "Edit a document": "编辑文档",
     "Edit and improve map on Openstreetmap.org": "在 Openstreetmap.org 上编辑和改进地图",
     "Edit associations": "编辑相关资料",
@@ -420,7 +388,6 @@
     "Elementary": "基本",
     "Elementary Reduction Method": "基本风险降低方法",
     "Elevation": "海拔",
-    "Elevation (m)": "海拔(m)",
     "Elevation profile": "高程剖面图",
     "Elevations corrected with the terrain model: %{n} point replaced, offset removed: %{offset} m": [
       "已使用地形模型校正海拔：替换了%{n}个点，移除偏移量：%{offset} m"
@@ -462,7 +429,6 @@
     "Forum username": "论坛用户名",
     "From %{start} to %{end}": "从%{start}到%{end}",
     "From danger 3, consider the slopes which dominate the route": "从危险等级3开始，考虑路线的主要坡道",
-    "From the interface": "从界面",
     "Full bulletin": "完整公告",
     "Fullname": "全名",
     "GPS Track": "GPS航迹",
@@ -585,7 +551,6 @@
     "Map filter on": "地图过滤开启",
     "Map, guidebook, known route, planning for a plan B, (re) evaluation of route during trip?": "地图、路书、已知路线、备用计划、出行中的再评估",
     "Masked": "被屏蔽",
-    "Massifs could not be loaded": "无法加载山区",
     "Merge %{n} copy into #%{id}": [
       "将%{n}个副本合并到 #%{id}"
     ],
@@ -608,7 +573,6 @@
     "Modified the": {
       "modification date": "修改于"
     },
-    "More info": "更多信息",
     "More routes are available. You can move the map, specify the name or set an activity to filter them out.": "更多路线可供选择。您可以移动地图、指定名称或设置活动以筛选它们。",
     "Move the map to put the point under the cross": "移动地图，将该点置于十字下方",
     "Move the point": "移动该点",
@@ -631,7 +595,6 @@
     "New waypoint": "新的路点",
     "Nivose beacon": "Nivose 信标",
     "Nivose beacons": "Nivose 信标",
-    "No": "不",
     "No account yet?": "没有账号？",
     "No activity found": "未找到活动",
     "No activity retrieved yet. Have you connected your trackers?": "尚未检索到任何活动。你有没有连接你的追踪器？",
@@ -651,12 +614,10 @@
     "NoDerivatives — If you remix, transform, or build upon the material, you may not distribute the modified material.": "禁止演绎 - 如果您在材料上进行重新组合，转换或构建，则不能分发修改后的材料。",
     "NonCommercial — You may not use the material for commercial purposes.": "非商业用途——您不得将其用于商业目的。",
     "Not before %{date}": "不早于%{date}",
-    "Not simplified yet": "还未简化",
     "Note that comments have to be transferred manually in Discourse before merging.": "请注意，合并评论之前，请将它们在Discourse里手动转移。",
     "Number of documents": "文档数量",
     "Numbers": "数据",
     "Ok": "OK",
-    "On a drawn line": "在一条画出的线上",
     "Ooops": "哎呀",
     "Open fields to deeply explain the event circumstances.": "展开以深入解释事件情况。",
     "Open fields to detail the picture's context": "展开以详细说明图片背景",
@@ -794,7 +755,6 @@
     "Seems fine! :)": "看起来不错！:)",
     "Select an activity to load geographical data into document.": "选择一个活动以将地理数据加载到文档中。",
     "Select option": "选择选项",
-    "Select tolerance (preview result on map)": "选择容差（在地图上预览结果）",
     "Send reset email": "发送重置邮件",
     "Sensitive area:": "敏感地区",
     "Sensitive areas": "敏感地区",
@@ -807,14 +767,12 @@
     "Show on the map": "在地图上显示",
     "Show only updates from followed users in the homepage feed": "在主页订阅仅显示关注用户的更新",
     "Sign in to camptocamp today, it's free": "立即登录 camptocamp，它是免费的",
-    "Simplify": "简化",
     "Skiability": "可滑雪性",
     "Skitouring gear": "滑雪装备",
     "Slopes": "坡度",
     "Small group = 2 to 4 people": "小团队 = 2至4个人",
     "Small group with load shedding distance": "具有降低雪层负载的间隔的小团队",
     "Small group without distance": "没有间隔的小团队",
-    "Snow cover from %{north} m (north), %{south} m (south)": "积雪覆盖：北坡%{north} m起，南坡%{south} m起",
     "Soft mobility outing": "软交通出行",
     "Sophie Picture Contest": "Sophie 摄影比赛",
     "Sort by": "排序方式",
@@ -868,7 +826,6 @@
     "This field must be a valid ISBN.": {
       "API message": "该字段必须是一个有效的ISBN号"
     },
-    "This is a preview. Geometry is not simplified yet. Map interactions and export are disabled.": "这是预览。几何图形尚未简化。地图交互和导出已禁用。",
     "This is an archived version of this page, as of %{date}": "这是此页面的存档版本，截至%{date}",
     "This is the first version": "这是第一个版本",
     "This is the last version": "这是最后一个版本",
@@ -904,7 +861,6 @@
     "Try again later or %{contact}.": "请稍后重试或%{contact}。",
     "Types and styles": "类型和风格",
     "Types of belay and protection used, verifications between climbers, snowpack stability tests, testing of avalanche transceivers, etc.": "所使用的保护方式和保护点类型，登山者之间的互相检查，雪堆稳定性测试，雪崩收发器测试等。",
-    "URL": "网址",
     "Unblock account": "取消冻结账号",
     "Unfold section": "展开章节",
     "Unformatted text": "未格式化的文字",
@@ -1886,7 +1842,6 @@
       "author_statuses": "受次要影响"
     },
     "see actual version": "查看实际版本",
-    "sensitive_months:": "敏感的月份",
     "service_on_demand": {
       "public_transportation_types": "按需服务"
     },

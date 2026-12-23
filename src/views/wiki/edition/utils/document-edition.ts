@@ -65,6 +65,8 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
   const modified = ref(false);
   // an outing draft of the device (src/stores/outing-queue.ts), edited again: ?draft=<its id>
   const draftId = ref<string | null>(null);
+  // the draft continued from a route's page got that route (see loadDraft()): the view fills from it
+  const routeAddedToDraft = ref(false);
   // the fields of a new document given in its url (?date_start=, ?title=…): see prefillFromQuery()
   const givenInUrl = ref<string[]>([]);
   // who writes, read when the form opens: a session refused while saving signs the user out (user.id null) before the
@@ -231,11 +233,13 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
     draftId.value = id;
     const draft = Object.assign(globals.$documentUtils.buildDocument(documentType.value, lang.value), item.payload);
     // continued from a route's page (?r=<its id>): a draft saved without a route gets that one
+    routeAddedToDraft.value = false;
     if (route.query.r && !draft.associations?.routes?.length) {
-      await addRouteOf(draft, Number(route.query.r));
+      const added = await addRouteOf(draft, Number(route.query.r));
       if (route.fullPath !== requested) {
         return;
       }
+      routeAddedToDraft.value = added;
     }
     promise.value = { data: draft };
     modified.value = true;
@@ -253,6 +257,7 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
     if (found) {
       globals.$documentUtils.addAssociation(draft, found);
     }
+    return !!found;
   }
 
   // display a popup with info from fields that contains an error
@@ -596,6 +601,7 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
     editedLocale,
     save,
     draftId,
+    routeAddedToDraft,
     givenInUrl,
     keepOnPhone,
     saveWithoutPublishing,

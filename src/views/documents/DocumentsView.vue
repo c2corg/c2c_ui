@@ -150,15 +150,16 @@
         @dblclick="splitter.reset"
       />
       <div v-if="showMap" class="column map-container">
-        <map-view
+        <lazy-map-view
           ref="mapInstance"
           :documents="documentsShownOnMap"
           :highlighted-document="highlightedDocument"
           :tracks-filters="overlayFilters.outing"
           :routes-filters="overlayFilters.route"
           :overlay-scope="listOverlayScope(documentType)"
+          :snow-overlays="snowOverlays"
           sync-url
-          @highlight-document="highlightedDocument = $event"
+          @highlight-document="highlightedDocument = $event ?? undefined"
           :show-filter-control="showResults"
           :filter-control-target="$screen.isMobile ? '#map-filter-slot' : ''"
           :force-filter="!showResults"
@@ -185,7 +186,9 @@ import { normalizedPageQuery } from './utils/page-query';
 import { MAX_RESULTS_WIDTH, MIN_RESULTS_WIDTH, useResultsSplitter } from './utils/results-splitter';
 
 import HubSearchForm from '@/components/itinevert/HubSearchForm.vue';
+import type C2cMap from '@/components/map/C2cMap.vue';
 import { searchOverlayFilters } from '@/components/map/density-overlays';
+import { LazyMapView } from '@/components/map/lazy-map-view';
 import { VIEW_URL_KEY, withoutDisplaySettings } from '@/components/map/map-url-keys';
 import { listOverlayScope } from '@/components/map/waypoints-overlay';
 import { ApiData } from '@/js/apis/BaseApi';
@@ -199,6 +202,7 @@ import bus from '@/js/event-bus';
 import { ITINEVERT_QUERY_KEY, parseQueryValue } from '@/js/itinevert-search';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
+import { hasWinterActivity } from '@/js/winter-activities';
 
 // lazy (ag-grid is big): an async component, as Vue 3 no longer takes a plain function returning the import
 const DocumentsTable = defineAsyncComponent(() => import('@/components/datatable/DocumentsTable.vue'));
@@ -213,11 +217,11 @@ const router = useRouter();
 const { $gettext, $screen } = useGlobalProperties();
 
 // the map component: OpenLayers needs an explicit resize when its container changes
-const mapInstance = useTemplateRef<{ resize(): void }>('mapInstance');
+const mapInstance = useTemplateRef<InstanceType<typeof C2cMap>>('mapInstance');
 // the list scrolls in its own container on large screens, which the router knows nothing about
 const documentsContainer = useTemplateRef<HTMLElement>('documentsContainer');
 
-const promise = ref<ApiData | { data?: undefined }>({});
+const promise = ref<ApiData | { data?: undefined; error?: undefined }>({});
 const displayMode = ref('both');
 const listMode = ref(false);
 const highlightedDocument = ref<C2cDocument>();
@@ -261,12 +265,30 @@ const searchQuery = computed(() => withoutDisplaySettings(route.query));
 // the page the results are those of: how they are shown does not change them
 const searchKey = computed(() => JSON.stringify([route.path, searchQuery.value, route.hash]));
 
+// the avalanches, the bulletins and the ski routes: for a list filtered on an activity of winter
+const snowOverlays = computed(() => hasWinterActivity(String(route.query.act ?? '').split(',')));
 // the "Tracks" and "Routes" overlays of the map follow the search
 const overlayFilters = computed(() => searchOverlayFilters(documentType.value, route.query));
 
-const documentsShownOnMap = computed(() =>
-  filteredWaypoints.value.concat(documents.value ? documents.value.documents : [])
+// the documents of the last search that came, which the map keeps showing while the next one loads: it does not blink at
+// each search (each move of the map, with the filter on its extent). A search is a new request, its data empty until
+// the response: the results below show their loading state, not the map. The data of a search replaced is not looked at
+// (the stale responses are ignored), and the documents of another type are not those of the map
+const lastMapSearch = ref<{ type: string; documents: C2cDocument[] }>();
+watch(
+  () => [promise.value.data, promise.value.error] as const,
+  ([data, error]) => {
+    if (data) lastMapSearch.value = { type: documentType.value, documents: data.documents };
+    // a failed search: the map does not keep showing what the results no longer are
+    else if (error) lastMapSearch.value = undefined;
+  },
+  { immediate: true }
 );
+const mapSearchDocuments = computed(() =>
+  lastMapSearch.value?.type === documentType.value ? lastMapSearch.value.documents : []
+);
+
+const documentsShownOnMap = computed(() => filteredWaypoints.value.concat(mapSearchDocuments.value));
 
 usePullRefresh(() => {
   load();

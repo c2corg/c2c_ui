@@ -160,6 +160,15 @@ describe('the GPS files store', () => {
     expect(merged.geometry.coordinates).toEqual([c.geometry.coordinates, b.geometry.coordinates]);
   });
 
+  it('forgets the document of a file that took tracks from another', () => {
+    const store = useGpsFilesStore();
+    const [a, b] = [track('a', 1000), track('b', 2000)];
+    store.add({ ...file('f', [a]), source: 'r1' });
+    store.add({ ...file('g', [b]), source: 'r2' });
+    store.merge([a, b]);
+    expect(store.files.map((f) => f.source)).toEqual([undefined]);
+  });
+
   it('stores the merge: the file of the merged track, and none for the file left empty', async () => {
     const store = useGpsFilesStore();
     const [a, b] = [track('a', 1000), track('b', 2000)];

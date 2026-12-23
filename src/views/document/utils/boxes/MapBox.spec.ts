@@ -21,7 +21,7 @@ describe('MapBox', () => {
         stubs: {
           DocumentLink: { props: ['document'], template: '<a>{{ document.name }}</a>' },
           IconArea: true,
-          MapView: true,
+          LazyMapView: true,
           MapLinks: true,
           ElevationProfile: true,
           FaIcon: true,
@@ -41,6 +41,82 @@ describe('MapBox', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
+  it('offers the layers of winter on the map of a route or an outing of winter only', () => {
+    const snowOverlays = (type: string, activities: string[]) =>
+      mount(MapBox, {
+        props: { document: { type, document_id: 1, areas: [], activities, geometry: {} } },
+        global: {
+          plugins: [
+            createRouter({
+              history: createMemoryHistory(),
+              routes: [{ path: '/:p(.*)*', component: { render: () => null } }],
+            }),
+          ],
+          stubs: {
+            DocumentLink: true,
+            IconArea: true,
+            LazyMapView: { name: 'LazyMapView', props: { snowOverlays: Boolean }, render: () => null },
+            MapLinks: true,
+            ElevationProfile: true,
+            FaIcon: true,
+          },
+          config: {
+            globalProperties: {
+              $gettext: (value: string) => value,
+              $documentUtils: { getDocumentType: () => 'route' },
+              $screen: { isMobile: false },
+            } as never,
+          },
+        },
+      })
+        .findComponent({ name: 'LazyMapView' })
+        .props('snowOverlays');
+
+    expect(snowOverlays('r', ['skitouring'])).toBe(true);
+    expect(snowOverlays('o', ['hiking', 'ice_climbing'])).toBe(true);
+    expect(snowOverlays('r', ['hiking'])).toBe(false);
+    // an image or a book may say an activity: not a route nor an outing
+    expect(snowOverlays('b', ['skitouring'])).toBe(false);
+  });
+
+  it('shows the sensitive areas by default on the map of a route, a waypoint or an outing', () => {
+    const shownByDefault = (type: string) =>
+      mount(MapBox, {
+        props: { document: { type, document_id: 1, areas: [], activities: [], geometry: {} } },
+        global: {
+          plugins: [
+            createRouter({
+              history: createMemoryHistory(),
+              routes: [{ path: '/:p(.*)*', component: { render: () => null } }],
+            }),
+          ],
+          stubs: {
+            DocumentLink: true,
+            IconArea: true,
+            LazyMapView: { name: 'LazyMapView', props: { protectionAreasByDefault: Boolean }, render: () => null },
+            MapLinks: true,
+            ElevationProfile: true,
+            FaIcon: true,
+          },
+          config: {
+            globalProperties: {
+              $gettext: (value: string) => value,
+              $documentUtils: { getDocumentType: () => 'route' },
+              $screen: { isMobile: false },
+            } as never,
+          },
+        },
+      })
+        .findComponent({ name: 'LazyMapView' })
+        .props('protectionAreasByDefault');
+
+    // seen without asking: the page of a route says "Please refer to the map" when the view has some
+    expect(shownByDefault('r')).toBe(true);
+    expect(shownByDefault('w')).toBe(true);
+    expect(shownByDefault('o')).toBe(true);
+    expect(shownByDefault('b')).toBe(false);
+  });
+
   it('downloads the track as GPX and KML, in WGS 84', async () => {
     const download = vi.spyOn(utils, 'download').mockImplementation(() => undefined);
     const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:p(.*)*', component: MapBox }] });
@@ -59,7 +135,7 @@ describe('MapBox', () => {
         stubs: {
           DocumentLink: true,
           IconArea: true,
-          MapView: true,
+          LazyMapView: true,
           MapLinks: true,
           ElevationProfile: true,
           FaIcon: true,
@@ -112,7 +188,7 @@ describe('MapBox', () => {
           stubs: {
             DocumentLink: true,
             IconArea: true,
-            MapView: {
+            LazyMapView: {
               template: '<div />',
               methods: { fitMapToDocuments, isMovedByUser: () => movedByUser },
             },
@@ -201,7 +277,7 @@ describe('MapBox', () => {
       const { wrapper } = await mountAt('/routes/1/fr?pin=window', 1400);
       expect(wrapper.find('#fullscreen-map-container').classes()).toContain('full-window');
 
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
       await flushPromises();
       expect(wrapper.find('#fullscreen-map-container').classes()).not.toContain('full-window');
 
@@ -266,8 +342,8 @@ describe('MapBox', () => {
             }),
           ],
           stubs: {
-            MapView: {
-              name: 'MapView',
+            LazyMapView: {
+              name: 'LazyMapView',
               props: { showCenterOnGeolocation: Boolean, followPosition: Boolean },
               template: '<div class="map" />',
             },
@@ -286,7 +362,7 @@ describe('MapBox', () => {
           },
         },
       });
-      const map = wrapper.findComponent({ name: 'MapView' });
+      const map = wrapper.findComponent({ name: 'LazyMapView' });
       const props = { button: map.props('showCenterOnGeolocation'), follow: map.props('followPosition') };
       wrapper.unmount();
       vi.unstubAllGlobals();

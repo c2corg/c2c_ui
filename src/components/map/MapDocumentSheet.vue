@@ -5,6 +5,7 @@
        rest -->
   <document-sheet
     class="map-document-sheet"
+    :class="{ 'is-orientations-only': orientationsOnly }"
     :title="title"
     :to="location"
     :tiles="tiles"
@@ -15,6 +16,8 @@
     @close="$emit('close')"
     @open="$emit('open')"
   >
+    <template v-if="$slots.back" #back><slot name="back" /></template>
+
     <template #icon>
       <icon-waypoint-type
         v-if="document.type === 'w' && document.waypoint_type"
@@ -29,17 +32,22 @@
       <icon-document v-else-if="documentType" :document-type="documentType" />
     </template>
 
-    <!-- one line, if it fits: the range or the date, then the small facts as icons -->
-    <template #subtitle>
+    <!-- one line, if it has something to tell: the range or the date, then the small facts as icons. The orientations
+         are a tile when the sheet has room for 4 (they stay here when it has not) -->
+    <template v-if="hasSubtitle" #subtitle>
       <span v-if="subtitle" class="map-document-sheet-subtitle-text">{{ subtitle }}</span>
       <activities
         v-if="(merged.activities?.length ?? 0) > 1"
         :activities="merged.activities!.slice(1)"
         class="has-text-secondary"
       />
-      <span v-if="merged.orientations?.length" :title="$gettext('orientations')">
+      <span
+        v-if="orientationsInSubtitle"
+        :title="$gettext('orientations')"
+        :class="{ 'map-document-sheet-orientations': orientationsTileIndex === 3 }"
+      >
         <fa-icon icon="compass" />
-        {{ merged.orientations.join(', ') }}
+        {{ merged.orientations?.join(', ') }}
       </span>
       <marker-gps-trace v-if="merged.geometry?.has_geom_detail" />
       <span v-if="merged.img_count">
@@ -79,6 +87,10 @@
     >
       <thumbnail :img="picture" size="MI" sizes="(max-width: 37.5rem) 100vw, 37.5rem" alt="" />
     </router-link>
+
+    <!-- the elevation profile of the track, once the full document is there (the map's one is 2D); the map shows the
+         point under the cursor -->
+    <elevation-profile v-if="profileDocument" :document="profileDocument" class="map-document-sheet-profile" />
 
     <!-- the routes that start from a waypoint -->
     <section v-if="routes.length" class="map-document-sheet-section">
@@ -150,12 +162,13 @@
       </router-link>
     </section>
 
-    <template v-if="$slots.actions" #actions><slot name="actions" /></template>
+    <!-- in the header, an icon: a button of text under the facts took a row of its own -->
+    <template v-if="$slots.actions" #head-actions><slot name="actions" :document="full" /></template>
   </document-sheet>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, shallowRef, watch } from 'vue';
+import { computed, defineAsyncComponent, onBeforeUnmount, shallowRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
 import DocumentSheet, { type SheetTile } from './DocumentSheet.vue';
@@ -166,6 +179,7 @@ import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import type { Image } from '@/js/image-urls';
 import { renderInlineMarkdown } from '@/js/inline-markdown';
+import { formatDistance } from '@/js/length-format';
 import { opensInNewTab } from '@/js/new-tab';
 import { documentLocation, type C2cDocument } from '@/js/vue-plugins/document-utils';
 
@@ -178,7 +192,14 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ close: []; open: [] }>();
 
-defineSlots<{ actions?: () => unknown }>();
+// a chunk of its own (d3): only a sheet of a track needs it
+const ElevationProfile = defineAsyncComponent(() => import('@/views/document/utils/boxes/ElevationProfile.vue'));
+
+defineSlots<{
+  // `document` is the full document, null until the page has answered
+  actions?: (props: { document: C2cDocument | null }) => unknown;
+  back?: () => unknown;
+}>();
 
 const { $gettext, $documentUtils, $dateUtils, $filters, $language } = useGlobalProperties();
 const route = useRoute();
@@ -220,6 +241,10 @@ const associations = computed(
 // the document: https://github.com/c2corg/v6_api/issues/2853
 const SERVED = ['good service', 'seasonal service', 'poor service', 'nearby service'];
 const reachable = computed(() => SERVED.includes(merged.value.public_transportation_rating ?? ''));
+// a route or an outing with a track: its profile, from the full document
+const profileDocument = computed(() =>
+  ['r', 'o'].includes(props.document.type ?? '') && full.value?.geometry?.geom_detail ? full.value : null
+);
 const firstImage = computed(() => associations.value.images?.[0] ?? null);
 // an image document is its own picture (the list gives its file)
 const picture = computed(() =>
@@ -276,7 +301,8 @@ onBeforeUnmount(() => request?.abort());
 // --- what is shown, by type ---
 
 const subtitle = computed(() => {
-  const { document } = props;
+  // the merged one: the areas of the full document, when the map gave none
+  const document = merged.value;
   const parts: string[] = [];
   if (document.type === 'w') {
     parts.push($filters.uppercaseFirstLetter($gettext(document.waypoint_type!, 'waypoint_types')));
@@ -296,29 +322,60 @@ const subtitle = computed(() => {
 });
 
 const metres = (value: unknown) => (typeof value === 'number' && value !== 0 ? `${value} m` : undefined);
+const kilometres = (value: unknown) =>
+  typeof value === 'number' && value > 0 ? formatDistance(value, $language.current) : undefined;
 const range = (min: unknown, max: unknown, unit = '') =>
   min && max && min !== max ? `${min}–${max}${unit}` : min || max ? `${min || max}${unit}` : undefined;
 
-// at most 3 facts, the first of what a page of this type starts with; none is shown empty (the altitude of a
+type Candidate = [string, string, string | undefined];
+
+// what a reader of each kind of route looks for first, most important first; a fact the document does not have is
+// skipped, the next one takes its place (a page that shows 3 or 4 facts, never an empty one)
+const WINTER = ['skitouring', 'snowshoeing'];
+const CLIMBING = ['rock_climbing', 'ice_climbing', 'snow_ice_mixed'];
+const WALKING = ['hiking', 'mountain_biking', 'via_ferrata', 'slacklining', 'paragliding'];
+const routeOrder = (activities: string[] = []) => {
+  const main = activities[0] ?? '';
+  if (WINTER.includes(main))
+    return ['ratings', 'height_diff_up', 'elevation_max', 'orientations', 'route_length', 'durations'];
+  if (CLIMBING.includes(main))
+    return ['ratings', 'height_diff_difficulties', 'route_length', 'height_diff_up', 'durations', 'orientations'];
+  if (WALKING.includes(main))
+    return ['ratings', 'height_diff_up', 'durations', 'route_length', 'elevation_max', 'orientations'];
+  // alpine: the climb, the top, the time it takes, and what is hard in it
+  return ['ratings', 'height_diff_up', 'elevation_max', 'durations', 'height_diff_difficulties', 'orientations'];
+};
+
+// at most 4 facts (the 4th only when the sheet is wide: DocumentSheet.vue); none is shown empty (the altitude of a
 // waypoint is in its subtitle)
+const TILES = 4;
 const tiles = computed<SheetTile[]>(() => {
   const d = merged.value;
-  const candidates: [string, string, string | undefined][] = [];
-  const ratings: [string, string, string | undefined] = [
-    'ratings',
-    $gettext('ratings'),
-    $documentUtils.hasRating(d) ? '' : undefined,
-  ];
+  const candidates: Candidate[] = [];
+  const ratings: Candidate = ['ratings', $gettext('ratings'), $documentUtils.hasRating(d) ? '' : undefined];
+  const orientations: Candidate = ['orientations', $gettext('orientations'), d.orientations?.join(', ') || undefined];
   switch (d.type) {
-    case 'r':
-      candidates.push(
+    case 'r': {
+      const all: Record<string, Candidate> = {
         ratings,
-        ['height_diff_up', $gettext('height_diff_up'), metres(d.height_diff_up)],
-        ['height_diff_difficulties', $gettext('height_diff_difficulties'), metres(d.height_diff_difficulties)],
-        ['elevation_max', $gettext('elevation_max'), metres(d.elevation_max)],
-        ['durations', $gettext('durations'), range(d.durations?.[0], d.durations?.at(-1), ` ${$gettext('day(s)')}`)]
-      );
+        height_diff_up: ['height_diff_up', $gettext('height_diff_up'), metres(d.height_diff_up)],
+        height_diff_difficulties: [
+          'height_diff_difficulties',
+          $gettext('height_diff_difficulties'),
+          metres(d.height_diff_difficulties),
+        ],
+        elevation_max: ['elevation_max', $gettext('elevation_max'), metres(d.elevation_max)],
+        route_length: ['route_length', $gettext('route_length'), kilometres(d.route_length)],
+        durations: [
+          'durations',
+          $gettext('durations'),
+          range(d.durations?.[0], d.durations?.at(-1), ` ${$gettext('day(s)')}`),
+        ],
+        orientations,
+      };
+      candidates.push(...routeOrder(d.activities ?? undefined).map((key) => all[key]));
       break;
+    }
     case 'o':
       candidates.push(
         [
@@ -328,7 +385,8 @@ const tiles = computed<SheetTile[]>(() => {
         ],
         ratings,
         ['height_diff_up', $gettext('height_diff_up'), metres(d.height_diff_up)],
-        ['elevation_max', $gettext('elevation_max'), metres(d.elevation_max)]
+        ['elevation_max', $gettext('elevation_max'), metres(d.elevation_max)],
+        ['length_total', $gettext('length_total'), kilometres(d.length_total)]
       );
       break;
     case 'w':
@@ -344,9 +402,34 @@ const tiles = computed<SheetTile[]>(() => {
   }
   return candidates
     .filter(([, , value]) => value !== undefined)
-    .slice(0, 3)
+    .slice(0, TILES)
     .map(([key, label, value]) => ({ key, label, value }));
 });
+
+// the orientations: a tile; as the 4th one, which a narrow sheet does not show, they are in the subtitle too
+const orientationsTileIndex = computed(() => tiles.value.findIndex((tile) => tile.key === 'orientations'));
+const orientationsInSubtitle = computed(
+  () => !!merged.value.orientations?.length && (orientationsTileIndex.value < 0 || orientationsTileIndex.value === 3)
+);
+// the subtitle is a line only if it has something to tell; if it is only the orientations of the 4th tile, a sheet that
+// shows that tile has no line (CSS)
+const orientationsOnly = computed(
+  () =>
+    orientationsTileIndex.value === 3 &&
+    !subtitle.value &&
+    (merged.value.activities?.length ?? 0) <= 1 &&
+    !merged.value.geometry?.has_geom_detail &&
+    !merged.value.img_count
+);
+
+const hasSubtitle = computed(
+  () =>
+    !!subtitle.value ||
+    (merged.value.activities?.length ?? 0) > 1 ||
+    orientationsInSubtitle.value ||
+    !!merged.value.geometry?.has_geom_detail ||
+    !!merged.value.img_count
+);
 
 // the meta row: public transport only, the other facts are icons in the subtitle
 const hasMeta = computed(() => reachable.value || (merged.value.type === 'o' && !!merged.value.public_transport));
@@ -370,6 +453,23 @@ const hasMeta = computed(() => reachable.value || (merged.value.type === 'o' && 
 .map-document-sheet :deep(.document-sheet-icon:has(.map-document-sheet-activity)) {
   background: none;
   font-size: 2.3rem;
+}
+
+/* the orientations are a tile of a sheet wide enough for the 4th fact: DocumentSheet.vue hides it up to 22rem (included),
+   so this one only above; and a subtitle that is only them is not a row at all */
+@container (width > 22rem) {
+  .map-document-sheet-orientations {
+    display: none;
+  }
+
+  .map-document-sheet.is-orientations-only :deep(.document-sheet-subtitle) {
+    display: none;
+  }
+}
+
+/* low: the sheet has room for little else */
+.map-document-sheet-profile :deep(.elevation-profile-chart) {
+  height: 140px;
 }
 
 .map-document-sheet-transit {

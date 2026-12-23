@@ -1,10 +1,11 @@
 // The layers of the maps, as data: the 2D and 3D views and the Yeti portal build their layers from these entries
-// (rasterSource() for MapLibre, map-layers-ol.ts for the OpenLayers map of Yeti). Web Mercator tiles only, given by URL templates:
+// (rasterSource() for MapLibre). Web Mercator tiles only, given by URL templates:
 // {z}/{x}/{y} for XYZ and WMTS, {bbox-epsg-3857} for WMS.
 import type { RasterSourceSpecification } from 'maplibre-gl';
 
 import config from '@/js/config';
 import { extentFromLonLat } from '@/js/geo/projection';
+import { OPENTOPOMAP_TILES } from '@/pwa/tile-key';
 
 // the kinds of base layer: what a document map keeps from a document to the next one, rather than a layer, which may not
 // cover the next document (a national map, a national orthophoto)
@@ -83,7 +84,8 @@ export const baseLayers: MapLayer[] = [
     title: 'OpenTopoMap',
     category: 'topo',
     image: 'opentopomap.jpg',
-    tiles: ['a', 'b', 'c'].map((s) => `https://${s}.tile.opentopomap.org/{z}/{x}/{y}.png`),
+    // through our cache of the OpenTopoMap tiles (OPENTOPOMAP_TILES), the production one in every environment
+    tiles: [`${OPENTOPOMAP_TILES}{z}/{x}/{y}.png`],
     maxzoom: 17,
     attribution:
       `© ${link('//openstreetmap.org/copyright', 'OpenStreetMap')} | ` +

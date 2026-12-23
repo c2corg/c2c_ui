@@ -24,6 +24,10 @@ export async function keptAsset(url: string): Promise<Response | undefined> {
       (await caches.match(key, { cacheName: SAVED_ASSETS_CACHE })) ??
       (await caches.match(key, { cacheName: LEGACY_IMAGES_CACHE })) ??
       (await caches.match(key, { cacheName: LEGACY_TILES_CACHE })) ??
+      // an OpenTopoMap tile not moved to its key yet (moveToTileKeys): the first start of the new version may be
+      // offline, its map asking tiles while the move runs, or the move may have failed
+      // ponytail: remove after 2027-06-15, with moveToTileKeys
+      (await firstMatch(formerTileKeys(key), SAVED_ASSETS_CACHE)) ??
       (await firstMatch(formerTileKeys(key), LEGACY_TILES_CACHE))
     );
   } catch {
@@ -126,6 +130,25 @@ export async function migrateLegacyAssets(urls: string[]): Promise<KeptAssets> {
     result.keys.push(key);
   }
   return result;
+}
+
+// ponytail: remove after 2027-06-15, with migrateTileKeys (src/stores/offline.ts)
+/**
+ * Moves the files of the keys kept under a former key of their tile to its key now (tile-key.ts): the OpenTopoMap tiles
+ * of the copies saved before our cache, under the server a. Returns the keys of the files as they are now.
+ */
+export async function moveToTileKeys(keys: string[]): Promise<string[]> {
+  const cache = await caches.open(SAVED_ASSETS_CACHE);
+  for (const key of keys) {
+    const now = assetKey(key);
+    // not there: moved already for another copy with this tile, or cleared by the browser (checkAssets tells)
+    const response = now === key ? undefined : await cache.match(key);
+    if (response) {
+      await cache.put(now, response);
+      await cache.delete(key);
+    }
+  }
+  return [...new Set(keys.map(assetKey))];
 }
 
 /** How many of the keys the cache no longer holds. */

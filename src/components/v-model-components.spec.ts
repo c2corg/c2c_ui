@@ -4,8 +4,6 @@ import { type Component, type ComponentPublicInstance, nextTick } from 'vue';
 
 import InputRadioButton from '@/components/generics/inputs/InputRadioButton.vue';
 import InputSlider from '@/components/generics/inputs/InputSlider.vue';
-import LayerButton from '@/components/yeti/LayerButton.vue';
-import YetiSlider from '@/components/yeti/Slider.vue';
 import DisplayModeSwitch from '@/views/documents/utils/DisplayModeSwitch.vue';
 import UserFormField from '@/views/user/utils/FormField.vue';
 import InputConditionsLevels from '@/views/wiki/edition/utils/InputConditionsLevels.vue';
@@ -53,42 +51,6 @@ describe('v-model components', () => {
 
     await handles[0].trigger('keydown', { key: 'ArrowRight' });
     expect(wrapper.vm.value).toEqual([125, 3000]);
-  });
-
-  it('Yeti Slider', async () => {
-    const wrapper = mountWithVModel(YetiSlider, 0.5, ':min="0" :max="1" :interval="0.1"');
-
-    await wrapper.find('[role=slider]').trigger('keydown', { key: 'ArrowRight' });
-    expect(wrapper.vm.value).toBe(0.6);
-  });
-
-  it('Yeti LayerButton, as a checkbox', async () => {
-    const wrapper = mountWithVModel(LayerButton, false);
-    const checkbox = wrapper.find<HTMLInputElement>('input[type=checkbox]');
-
-    await checkbox.setValue(true);
-    expect(wrapper.vm.value).toBe(true);
-
-    wrapper.vm.value = false;
-    await nextTick();
-    expect(checkbox.element.checked).toBe(false);
-  });
-
-  it('Yeti LayerButton, as a radio of base layers', async () => {
-    const layers = [{ title: 'a' }, { title: 'b' }];
-    const wrapper = mount(
-      {
-        components: { LayerButton },
-        template: `<div><layer-button v-for="layer of layers" :key="layer.title" type="radio" name="base" v-model="selected" :model="layer" /></div>`,
-        data: () => ({ layers, selected: layers[0] }),
-      },
-      { global, attachTo: document.body }
-    ) as unknown as VueWrapper<ComponentPublicInstance & { selected: { title: string } }>;
-    const radios = wrapper.findAll<HTMLInputElement>('input[type=radio]');
-    expect(radios.map((radio) => radio.element.checked)).toEqual([true, false]);
-
-    await radios[1].setValue(true);
-    expect(wrapper.vm.selected.title).toBe('b');
   });
 
   it('DisplayModeSwitch', async () => {

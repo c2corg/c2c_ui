@@ -16,11 +16,14 @@ import {
   isOfflineEntry,
   OFFLINE_MODE,
   ONLINE_MODE,
+  redirectionOf,
+  titleOf,
   type Attention,
   type Folder,
   type SavedEntry,
   type SavedMode,
 } from '@/pwa/offline-store';
+import { tileCacheKey } from '@/pwa/tile-key';
 
 // The code that downloads the files of the documents saved offline, and checks them (with the layers of the map whose
 // tiles it keeps): loaded by the first download or check, after the first render, not with the start of the app
@@ -116,7 +119,11 @@ export const useOfflineStore = defineStore('offline', () => {
     const used = new Set<string>();
     for (const entry of savedDocs.value) {
       if (entry.mode === OFFLINE_MODE) {
-        entry.assets?.keys?.forEach((key) => used.add(key));
+        entry.assets?.keys?.forEach((key) => {
+          used.add(key);
+          // a tile another copy moved already, for this one still to move (migrateTileKeys)
+          used.add(tileCacheKey(key));
+        });
       }
     }
     downloadingKeys.forEach((keys) => keys.forEach((key) => used.add(key)));
@@ -160,6 +167,24 @@ export const useOfflineStore = defineStore('offline', () => {
     if (legacy.length) {
       await refresh();
     }
+  }
+
+  // The OpenTopoMap tiles of the copies saved before our cache of them (15/12/2026), under the key of the server a: moved
+  // to their key now, once, so the map finds them
+  // ponytail: remove after 2027-06-15, with moveToTileKeys: a copy not opened since keeps its document, not its map
+  async function migrateTileKeys() {
+    const former = savedDocs.value.filter(
+      (entry) => !isDownloading(entry.type, entry.id) && entry.assets?.keys?.some((key) => tileCacheKey(key) !== key)
+    );
+    if (!former.length) {
+      return;
+    }
+    const { moveToTileKeys } = await savedAssets();
+    for (const entry of former) {
+      await moveToTileKeys([...entry.assets!.keys!]);
+      await idb.moveAssetKeys(entry.type, entry.id, tileCacheKey);
+    }
+    await refresh();
   }
 
   // The files of the offline copies still in the cache: the browser may have cleared them (short of space, data of the
@@ -221,11 +246,13 @@ export const useOfflineStore = defineStore('offline', () => {
     .then(removePersonalData)
     .then(migrateOwners)
     .then(migrateLegacy)
+    .then(migrateTileKeys)
     .then(checkAssets)
     .catch(() => {});
   // after the checks: not in the way of the start of the page
   void ready.then(() => {
     if (online.value) {
+      void followRedirections();
       void reloadPagesAfterDeploy(savedDocs.value.filter(isOfflineEntry).map((entry) => entry.type));
     }
   });
@@ -255,6 +282,18 @@ export const useOfflineStore = defineStore('offline', () => {
       const lang = c2c.getApiLang(args.lang);
       // whatever its type: kept as the API answered it
       const data: SavedEntry['data'] = (await (c2c[type] as DocumentService).getCooked(id, lang)).data;
+      // merged into another document since it was saved: the copy goes there
+      const redirectsTo = redirectionOf(data);
+      if (redirectsTo !== null) {
+        // nothing saved to move: not saved, the caller tells it failed
+        if (!find(type, id)) {
+          throw new Error(`${type}/${id} merged into ${redirectsTo}, with no saved copy`);
+        }
+        await idb.setRedirectsTo(type, id, redirectsTo);
+        await refresh();
+        await follow(find(type, id)!);
+        return;
+      }
       // the files of the copy it replaces, which the new one may not use
       const formerKeys = find(type, id)?.assets?.keys;
       await idb.saveDocument({ type, id, lang, data, title, folderId, mode, owners });
@@ -305,6 +344,105 @@ export const useOfflineStore = defineStore('offline', () => {
       downloading.value.delete(key);
       progress.value.delete(key);
     }
+  }
+
+  // A copy of a document merged into another one: the other one downloaded instead, for the same owners, in the same
+  // folder, then the copy removed. Their favourite moved on the API with the merge. A copy of the target already there
+  // keeps its own folder, and takes the owners of this one too
+  async function follow(entry: SavedEntry) {
+    const { type, redirectsTo } = entry;
+    if (redirectsTo === undefined) {
+      return;
+    }
+    const target = find(type, redirectsTo);
+    const owners = [...new Set([...(target?.owners ?? []), ...(entry.owners ?? [])])];
+    // the users who kept the favourite of nobody out of their account: not offered the target either
+    const declined = [...new Set([...(target?.declined ?? []), ...(entry.declined ?? [])])];
+    // isOfflineEntry, a type guard, would leave nothing of target in the other branch
+    const offlineTarget = target && isOfflineEntry(target) ? target : undefined;
+    // a favourite of the target without its content
+    const bookmark = offlineTarget ? undefined : target;
+    if (offlineTarget) {
+      await idb.setOwners(type, redirectsTo, owners);
+    } else {
+      // a network error: the copy stays, moved at the next try. A favourite of the target keeps its folder
+      await saveDocument({
+        type,
+        id: redirectsTo,
+        lang: entry.lang,
+        title: entry.title,
+        folderId: bookmark ? bookmark.folderId : entry.folderId,
+        mode: OFFLINE_MODE,
+        owners,
+      });
+      const saved = find(type, redirectsTo);
+      // being downloaded already (another try): the copy stays until the target is there
+      if (!saved || !isOfflineEntry(saved)) {
+        return;
+      }
+      // the copy removed during the download: the target goes back to what it was
+      if (!find(type, entry.id)) {
+        if (bookmark) {
+          await idb.setOwners(type, redirectsTo, bookmark.owners ?? []);
+          await makeOnline(type, redirectsTo);
+        } else {
+          await removeDocument(type, redirectsTo);
+        }
+        return;
+      }
+      const title = titleOf(saved.data);
+      if (title) {
+        await idb.setTitle(type, redirectsTo, title);
+      }
+    }
+    await idb.setDeclined(type, redirectsTo, declined);
+    await removeDocument(type, entry.id);
+  }
+
+  // the copies the service worker, or a page, found merged: moved to the document they were merged into.
+  // One pass at a time: two would download the same target. Each copy read again before it moves: an earlier move of
+  // the pass may have changed it (a chain of merges, 40 into 41 into 42)
+  let following: Promise<void> | null = null;
+  async function followAll() {
+    const ids = savedDocs.value
+      .filter((item) => item.redirectsTo !== undefined)
+      .map((item) => [item.type, item.id] as const);
+    for (const [type, id] of ids) {
+      const entry = find(type, id);
+      if (entry && !isDownloading(type, id)) {
+        await follow(entry).catch(() => {});
+      }
+    }
+  }
+  function followRedirections() {
+    // cleared once assigned: a pass with nothing to move ends before the assignment
+    following ??= followAll().finally(() => {
+      following = null;
+    });
+    return following;
+  }
+
+  // a page found this document merged into another one (the API answered a redirection): its copy moves there
+  async function redirected(type: string, id: number, redirectsTo: number) {
+    const entry = find(type, id);
+    if (!entry || !isOfflineEntry(entry) || isDownloading(type, id)) {
+      return;
+    }
+    await idb.setRedirectsTo(type, id, redirectsTo);
+    await refresh();
+    await follow(find(type, id)!).catch(() => {});
+  }
+
+  async function makeOnline(type: string, id: number) {
+    const keys = find(type, id)?.assets?.keys;
+    await idb.makeOnline(type, id);
+    await release(keys);
+  }
+
+  async function removeDocument(type: string, id: number) {
+    const keys = find(type, id)?.assets?.keys;
+    await idb.deleteDocument(type, id);
+    await release(keys);
   }
 
   // the share of the files of a download in progress, 0 to 100; null before its files are known
@@ -386,16 +524,10 @@ export const useOfflineStore = defineStore('offline', () => {
     // a saved document taken offline, or its copy downloaded again: in the same folder
     downloadForOffline: (entry: SavedEntry) => saveDocument({ ...entry, mode: OFFLINE_MODE }),
     // both free the space of its files
-    async makeOnline(type: string, id: number) {
-      const keys = find(type, id)?.assets?.keys;
-      await idb.makeOnline(type, id);
-      await release(keys);
-    },
-    async removeDocument(type: string, id: number) {
-      const keys = find(type, id)?.assets?.keys;
-      await idb.deleteDocument(type, id);
-      await release(keys);
-    },
+    makeOnline,
+    removeDocument,
+    followRedirections: () => followRedirections(),
+    redirected,
     moveToFolder: (type: string, id: number, folderId: string | null) => changed(idb.setFolder(type, id, folderId)),
     setOwners: (type: string, id: number, owners: number[]) => changed(idb.setOwners(type, id, owners)),
     setDeclined: (type: string, id: number, declined: number[]) => changed(idb.setDeclined(type, id, declined)),

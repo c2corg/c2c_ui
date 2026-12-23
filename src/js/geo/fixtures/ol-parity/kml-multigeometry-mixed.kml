@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2">
+<Placemark><name>Mixed</name><MultiGeometry><LineString><coordinates>6,45 6.1,45.1</coordinates></LineString><Point><coordinates>7,46</coordinates></Point></MultiGeometry></Placemark>
+</kml>

@@ -5,9 +5,10 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
+import { onBeforeUnmount, onMounted, onUnmounted, useTemplateRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
+import c2c from '@/js/apis/c2c';
 import { markArchiveLinks } from '@/js/archive-links';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import config from '@/js/config';
@@ -20,7 +21,9 @@ import {
   type ImageSize,
 } from '@/js/image-urls';
 import { injectLinkMarks, linkMarkRoute, markLinks } from '@/js/link-marks';
+import { addLinkPreview, closeGoneLinkPreview } from '@/js/link-preview-loader';
 import { loadSanitizer } from '@/js/sanitizer';
+import { addPlayButtons, addThumbnails, applyCredits, videoKeys } from '@/js/video-links';
 import type { ViewerImage } from '@/js/vue-plugins/image-viewer';
 
 // copied from vue router : https://github.com/vuejs/vue-router/blob/dev/src/components/link.js
@@ -72,6 +75,11 @@ const props = defineProps({
   content: {
     type: String,
     required: true,
+  },
+  // the text of a personal document (outing, profile...): its [video] alone on a line show their thumbnail
+  personal: {
+    type: Boolean,
+    default: false,
   },
 });
 
@@ -130,20 +138,39 @@ async function compute() {
   // props.content comes from wiki articles converted from user-authored markdown:
   // sanitize it before injecting it in the DOM to prevent stored XSS.
   container.innerHTML = sanitizeRichHtml(props.content);
+  closeGoneLinkPreview();
 
   if (props.content.includes('c2c:role')) {
     computeFigures(container.querySelectorAll('figure[c2c\\:role=embedded-figure]'));
     computeImages(container.querySelectorAll<EmbeddedImage>('img[c2c\\:role=embedded-image]'));
     computeEmojis(container.querySelectorAll<HTMLImageElement>('img[c2c\\:role=emoji]'));
     computeAnchors(container.querySelectorAll<HTMLAnchorElement>('a[c2c\\:role=internal-link]'));
-    computeVideos(container.querySelectorAll('div[c2c\\:role=video] > iframe'));
 
     addClasses('div[c2c\\:role=info]', ['notification', 'is-info']);
     addClasses('div[c2c\\:role=warning]', ['notification', 'is-warning']);
     addClasses('div[c2c\\:role=danger]', ['notification', 'is-danger']);
-    addClasses('div[c2c\\:role=video]', ['no-print']);
     addClasses('table[c2c\\:role=ltag]', ['table']);
   }
+
+  // the links of videos: from the sanitized content, which turns the old players into links (sanitize-html.ts)
+  addPlayButtons(
+    container,
+    {
+      play: $gettext('play', 'video'),
+      close: $gettext('close', 'video'),
+      player: (title) => $gettext('Video player: %{title}', { title }),
+      watchOn: (site) => $gettext('Watch on %{site} (new tab)', { site }),
+    },
+    // the shape of the player of a Vimeo or Dailymotion video, from its thumbnail (through the API)
+    { thumbnailUrl: (key) => c2c.videoThumbnailUrl(key) }
+  );
+  if (props.personal) {
+    addThumbnails(container, {
+      url: (key) => c2c.videoThumbnailUrl(key),
+      label: (title) => $gettext('Play the video: %{title}', { title }),
+    });
+  }
+  loadVideoCredits(container, asked);
 
   // the copies of pages gone (Wayback Machine): readers know they will see an old page
   markArchiveLinks(container, {
@@ -160,14 +187,22 @@ async function compute() {
   applyLinkMarks();
 }
 
-function computeVideos(iframes: Iterable<Element>) {
-  for (const iframe of iframes) {
-    iframe.setAttribute('allowfullscreen', 'true');
-    // Restrict what the embedded video player (YouTube/Vimeo/Dailymotion) iframe
-    // can do: allow-scripts and allow-same-origin are required by these players'
-    // own embed code, allow-presentation is required for fullscreen playback.
-    // Notably missing: allow-top-navigation, allow-popups, allow-forms...
-    iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');
+// the videos of GET /videos asked at once
+const VIDEOS_PER_REQUEST = 100;
+
+/** Shows the title, author and duration of the videos, once the API gives them (video-links.ts applyCredits) */
+function loadVideoCredits(container: HTMLElement, asked: number) {
+  const keys = videoKeys(container);
+  for (let start = 0; start < keys.length; start += VIDEOS_PER_REQUEST) {
+    c2c.getVideos(keys.slice(start, start + VIDEOS_PER_REQUEST)).then((response) => {
+      // a content changed meanwhile has its own links
+      if (asked === computing) {
+        applyCredits(container, response.data.videos, {
+          gone: $gettext('video removed'),
+          restricted: $gettext('video not playable here'),
+        });
+      }
+    });
   }
 }
 
@@ -323,6 +358,12 @@ function computeAnchors(anchors: Iterable<HTMLAnchorElement>) {
         router.push(fullPath);
       }
     });
+    addLinkPreview(anchor, {
+      documentType: resolved.name as string,
+      id: Number(resolved.params.id),
+      lang: attribute('c2c:lang') ?? $language.current!,
+      path: fullPath,
+    });
   }
 }
 
@@ -344,6 +385,9 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('beforeprint', loadAllImages);
 });
+
+// its links are out of the page then
+onUnmounted(closeGoneLinkPreview);
 </script>
 
 <style>
@@ -511,17 +555,120 @@ div[c2c\:role='danger'] {
   overflow: hidden;
 }
 
-div[c2c\:role='video'] {
+/* the play button after the link of a video (video-links.ts) */
+.video-play {
+  display: inline-block;
+  padding: 0 0.45em;
+  border: 0;
+  border-radius: 3px;
+  background: var(--c2c-grey-dark);
+  color: var(--c2c-white);
+  font: inherit;
+  font-size: 0.75em;
+  font-weight: 600;
+  line-height: 1.6;
+  vertical-align: 0.1em;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--c2c-grey-darker);
+  }
+}
+
+/* the author and the site of a video, after its play button */
+.video-credit {
+  color: var(--c2c-grey);
+}
+
+/*
+ * the box of a video, its thumbnail or its player: the shape of the video (--video-shape, width / height, video-links.ts)
+ * or 16:9, at most 560 px wide and 70 % of the screen high (a vertical video)
+ */
+.video-thumbnail,
+.video-player iframe {
+  width: min(560px, 100%, calc(70vh * var(--video-shape, 16 / 9)));
+  max-width: 100%;
+  aspect-ratio: var(--video-shape, 16 / 9);
+}
+
+/* the thumbnail of a [video] alone on its line, in a personal document: under its link, the player in its place */
+.video-thumbnail {
+  position: relative;
+  display: block;
+  margin: 0 auto 0.4em;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--c2c-grey-lighter);
+  cursor: pointer;
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    /* the 4:3 thumbnails of YouTube have black bands (or the sides of a Short, blurred) */
+    object-fit: cover;
+  }
+
+  .video-thumbnail-play {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    padding: 0.2em 0.8em;
+    border-radius: 6px;
+    background: rgb(0 0 0 / 70%);
+    color: var(--c2c-white);
+    font-size: 1.5em;
+    line-height: 1.4;
+  }
+
+  .video-thumbnail-duration {
+    position: absolute;
+    right: 0.5em;
+    bottom: 0.5em;
+    padding: 0 0.4em;
+    border-radius: 3px;
+    background: rgb(0 0 0 / 75%);
+    color: var(--c2c-white);
+    font-size: 0.8em;
+    font-weight: 600;
+    line-height: 1.6;
+  }
+
+  &:hover .video-thumbnail-play {
+    background: rgb(0 0 0 / 85%);
+  }
+}
+
+.video-playing > .video-thumbnail {
+  display: none;
+}
+
+/* a video shown by its thumbnail: the link, its author and site under it, centred as a caption */
+.video-embed {
+  text-align: center;
+
+  .video-player {
+    margin: 0 0 0.4em;
+  }
+}
+
+/* a thumbnail plays the video, which then has the controls of its site: no play button beside its link */
+.video-embed .video-play {
+  display: none;
+}
+
+/* the player, added under the paragraph of the link on a click */
+.video-player {
+  margin: 0.5em 0 1em;
   text-align: center;
 
   iframe {
-    width: 400px;
-    height: 250px;
-    max-width: 100%;
-    @media screen and (--c2c-min-tablet) {
-      width: 420px;
-      height: 315px;
-    }
+    height: auto;
+    border: 0;
   }
 }
 

@@ -76,6 +76,16 @@ describe('offline store', () => {
     expect(await store.removePersonalData()).toBe(false);
   });
 
+  it('tells a merged document from its answer, and the title of a cooked one', () => {
+    expect(store.redirectionOf({ redirects_to: 41, available_langs: ['fr'] })).toBe(41);
+    expect(store.redirectionOf({ document_id: 40, cooked: { title: 'Refuge' } })).toBeNull();
+    expect(store.redirectionOf(null)).toBeNull();
+    expect(store.titleOf({ cooked: { title_prefix: 'Aiguille du Midi', title: 'Arête des Cosmiques' } })).toBe(
+      'Aiguille du Midi : Arête des Cosmiques'
+    );
+    expect(store.titleOf({ cooked: { title: 'Refuge' } })).toBe('Refuge');
+  });
+
   it('keeps the documents of a deleted folder, without folder', async () => {
     await store.saveFolder({ id: 'f1', name: 'Mont Blanc', section: 'online' });
     await store.saveDocument({ ...route('online'), folderId: 'f1' });
@@ -116,5 +126,18 @@ describe('offline store', () => {
     await store.setAssets('route', 12, { done: true, failed: 0, keys: ['a'] });
     await store.setMissing('route', 12, 1);
     expect((await only()).assets).toEqual({ done: true, failed: 0, keys: ['a'], missing: 1 });
+  });
+
+  it('moves the keys of an offline copy from the keys stored now', async () => {
+    await store.saveDocument(route('offline'));
+    // a download done since the move read the copy: its own keys, already the keys now
+    await store.setAssets('route', 12, { done: true, failed: 0, keys: ['new/1', 'new/2'], bytes: 20 });
+    await store.moveAssetKeys('route', 12, (key) => key.replace('old/', 'new/'));
+    expect((await only()).assets).toEqual({ done: true, failed: 0, keys: ['new/1', 'new/2'], bytes: 20 });
+
+    // a copy saved before: its keys moved, the same file once
+    await store.setAssets('route', 12, { done: true, failed: 0, keys: ['old/1', 'new/1', 'old/2'] });
+    await store.moveAssetKeys('route', 12, (key) => key.replace('old/', 'new/'));
+    expect((await only()).assets?.keys).toEqual(['new/1', 'new/2']);
   });
 });

@@ -162,16 +162,15 @@
 
     <!-- the map on which documents are displayed -->
     <div class="plan-trip-map">
-      <map-view
+      <lazy-map-view
         ref="mapInstance"
         :documents="filteredDocuments"
+        overlay-scope="trip-planner"
         :check-protection-areas="!!document.type && ['r', 'w'].includes(document.type)"
         :tracks-filters="overlayFilters.outing"
         :routes-filters="overlayFilters.route"
         :biodiv-sports-activities="document.activities"
-        :full-screen-element-id="
-          !$screen.isMobile && showElevationProfile && elevationProfileHasData ? 'fullscreen-map-container' : null
-        "
+        :snow-overlays="hasWinterActivity(document.activities)"
         @has-protection-area="$emit('has-protection-area')"
         @waypoint-clicked="handleWaypointClicked"
       />
@@ -188,6 +187,7 @@ import PlanATripResults from './PlanATripResults.vue';
 import start from '@/assets/img/boxes/geoloc-2.svg';
 import type C2cMap from '@/components/map/C2cMap.vue';
 import { documentOverlayFilters } from '@/components/map/density-overlays';
+import { LazyMapView } from '@/components/map/lazy-map-view';
 import NavitiaService, { type DatetimeRepresents, type Journey, type JourneyOptions } from '@/js/apis/navitia-service';
 import transportService from '@/js/apis/transport-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
@@ -195,6 +195,7 @@ import { fromLonLat, toLonLat } from '@/js/geo/projection';
 import planATripUtils, { type Section } from '@/js/plan-a-trip-utils';
 import { documentProperty, useDocumentType } from '@/js/properties';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
+import { hasWinterActivity } from '@/js/winter-activities';
 
 type Waypoint = { id: number; title: string; coordinates: number[] };
 type Address = { address?: string; geometry?: { coordinates?: number[] } };
@@ -228,14 +229,6 @@ type MapDocument = Record<string, any>;
 
 const props = defineProps({
   ...documentProperty,
-  showElevationProfile: {
-    type: Boolean,
-    default: false,
-  },
-  elevationProfileHasData: {
-    type: Boolean,
-    default: false,
-  },
   // the route of a document, for its durations
   document: {
     type: Object as PropType<C2cDocument & { calculated_duration?: number | null; durations?: string[] | null }>,
@@ -664,7 +657,7 @@ async function fetchExtendedTimeframeJourney(
 }
 
 /** Get the selected access waypoint on the map */
-function handleWaypointClicked(document: { document_id: number }) {
+function handleWaypointClicked(document: C2cDocument) {
   const waypoint = accessWaypoints.value.find((w) => w.id === document.document_id);
   if (waypoint) {
     currentData.value.selectedWaypoint = waypoint;

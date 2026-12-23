@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2">
+<Placemark><name>Ligne</name><LineString><coordinates>6,45,1000 6.1,45.1,1100 6.2,45.2,1200</coordinates></LineString></Placemark>
+</kml>

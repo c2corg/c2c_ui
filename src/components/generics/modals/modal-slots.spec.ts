@@ -64,4 +64,25 @@ describe('ModalCard slots', () => {
     expect(wrapper.find('.modal-card-head').exists()).toBe(false);
     expect(wrapper.find('.modal-card-body').text()).toBe('Body');
   });
+
+  it('renders the actions in the header, and no footer when none is passed', () => {
+    const wrapper = mount(
+      parent(`<modal-card>
+        <template #title><span>Region</span></template>
+        <template #actions><a href="#">Full bulletin</a></template>
+        <p>Body</p>
+      </modal-card>`)
+    );
+
+    expect(wrapper.find('.modal-card-head .modal-card-actions a').text()).toBe('Full bulletin');
+    // the header wraps on a narrow screen
+    expect(wrapper.find('.modal-card-head').classes()).toContain('has-actions');
+    expect(wrapper.find('.modal-card-foot').exists()).toBe(false);
+  });
+
+  it('renders no actions without them', () => {
+    const wrapper = mount(parent(`<modal-card><template #title>T</template><p>Body</p></modal-card>`));
+
+    expect(wrapper.find('.modal-card-actions').exists()).toBe(false);
+  });
 });

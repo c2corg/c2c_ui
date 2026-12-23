@@ -48,7 +48,7 @@ api.navitia.io
 # Yeti: BRA, station list, and the WMS layers (routes, protected areas)
 api.ensg.eu
 
-# map base layers (src/components/map/map-layers.ts, src/components/yeti/map-layers/)
+# map base layers (src/components/map/map-layers.ts)
 data.geopf.fr
 *.geo.admin.ch
 *.tile.opentopomap.org

@@ -1,10 +1,10 @@
-import { fromLonLat } from 'ol/proj';
 import { describe, expect, it } from 'vitest';
 
+import { fromLonLat } from './geo/projection';
 import { bboxAround } from './geo-bbox';
 
 describe('bboxAround', () => {
-  it('centers on the position, in web mercator as OpenLayers projects it', () => {
+  it('centers on the position, in web mercator', () => {
     const [minX, minY, maxX, maxY] = bboxAround(6.87, 45.92, 10).split(',').map(Number);
     const [x, y] = fromLonLat([6.87, 45.92]);
     expect(Math.abs((minX + maxX) / 2 - x)).toBeLessThan(2);

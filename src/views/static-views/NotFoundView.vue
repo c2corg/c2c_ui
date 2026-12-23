@@ -23,7 +23,9 @@
         :to="button.to"
         class="is-size-4 has-text-normal has-hover-background has-text-weight-bold"
       >
-        <component :is="button.iconComponent || 'fa-icon'" :icon="button.icon" class="has-text-secondary is-size-1" />
+        <!-- no icon attribute for a document icon: it would fall through to its fa-icon and replace its icon -->
+        <component :is="button.iconComponent" v-if="button.iconComponent" class="has-text-secondary is-size-1" />
+        <fa-icon v-else :icon="button.icon" class="has-text-secondary is-size-1" />
         <div>{{ $filters.uppercaseFirstLetter(button.text) }}</div>
       </router-link>
     </div>
@@ -88,11 +90,14 @@ const buttons = [
   transition-duration: 1s;
 }
 
-.falling-image:hover {
-  animation-name: rotate;
-  animation-duration: 10s;
-  animation-iteration-count: infinite;
-  animation-timing-function: linear;
+/* the climber turns on hover, unless the user asked for less motion */
+@media (prefers-reduced-motion: no-preference) {
+  .falling-image:hover {
+    animation-name: rotate;
+    animation-duration: 10s;
+    animation-iteration-count: infinite;
+    animation-timing-function: linear;
+  }
 }
 
 @keyframes rotate {

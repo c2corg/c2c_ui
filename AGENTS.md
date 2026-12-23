@@ -24,6 +24,14 @@ The Vue.js frontend of camptocamp.org: Vue 3, Vue Router, Pinia, Bulma (CSS), Ty
   which `index.html` requests with the app, and one per view, requested with its page. Wrap a new lazy view of the router
   in `translatedView()` (`tools/vite-plugin-translations.ts`, `src/js/translations.ts`, `src/js/view-translations.ts`).
 
+## Dark mode
+
+- The site has a light and a dark theme (`html[data-theme='dark']`): any design or CSS change must take both into
+  account, and be checked in both in a browser before it is done.
+- Use the color tokens (`--app-surface`, `--c2c-text`...), never a fixed color for a surface or its text, and set the
+  background and the text color together: a fixed white background under the text of the theme is unreadable in dark.
+  Which token to use: "The dark theme" in [src/assets/css/README.md](src/assets/css/README.md).
+
 ## Commands
 
 - `npm ci`; `npm run serve` (dev server on :8080, on the production API by default: see the README for the backend).

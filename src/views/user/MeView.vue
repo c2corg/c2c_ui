@@ -147,6 +147,13 @@ const sections = computed<Section[]>(() => {
         to: accountTo('outings'),
       },
       {
+        key: 'statistics',
+        label: $gettext('My statistics'),
+        desc: $gettext('My outings in figures and charts'),
+        icon: 'chart-bar',
+        to: accountTo('statistics'),
+      },
+      {
         key: 'changes',
         label: $gettext('My edits'),
         desc: $gettext('Routes, waypoints, images, articles I created or edited'),

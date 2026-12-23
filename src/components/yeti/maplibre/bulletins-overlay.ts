@@ -1,0 +1,482 @@
+// The avalanche bulletins: the EAWS micro-regions of the c2c API (GeoJSON, polygons in degrees), the ones with no current
+// rating in grey below, the rated ones over them in the colour of their danger (a `match` expression on the id of the
+// region, as the ratings arrive), a diamond with the danger at the heart of each from zoom 11 (of OpenLayers), and the
+// popup of a region on a click. On the maps that offer it (the `snow-overlays` of C2cMap): Yeti adds it, the other maps
+// load it when they first offer it
+import type { ExpressionSpecification, GeoJSONSource, Map as MapLibreMap, MapGeoJSONFeature } from 'maplibre-gl';
+import { computed, watch } from 'vue';
+
+import {
+  currentIds,
+  hiddenIds,
+  idsByLevel,
+  interiorPoint,
+  isCurrent,
+  viewportBox,
+  visiblePoint,
+  type RatedRow,
+  ratedRows,
+} from './bulletin-regions-layout';
+import { diamondSvg, ICON_SIZE } from './diamond-icon';
+import { addSvgImage } from './icon-images';
+import { overlayScope, type OverlayHost, type Translate, visibility, type YetiOverlay } from './overlay';
+import BulletinPopup, { type BulletinPopupData } from './popups/BulletinPopup.vue';
+
+import type { MapAnchors } from '@/components/map/map-extension';
+import { useYetixStore } from '@/components/yeti/yetix';
+import avalancheBulletins, {
+  type AvalancheRegionProperties,
+  type RegionRating,
+} from '@/js/apis/avalanche-bulletin-service';
+import { getRegionGeoJson } from '@/js/apis/avalanche-regions';
+import { dangerColor } from '@/js/danger-colors';
+import { useLanguageStore } from '@/stores/language';
+
+const REGIONS = 'yeti-bulletins';
+const DIAMONDS = 'yeti-bulletins-diamonds';
+const NEUTRAL = `${REGIONS}-neutral`;
+const NEUTRAL_LINE = `${REGIONS}-neutral-line`;
+const RATED = `${REGIONS}-rated`;
+const RATED_BAND = `${REGIONS}-rated-band`;
+const RATED_LINE = `${REGIONS}-rated-line`;
+const NEUTRAL_COLOR = '153, 153, 153';
+// the diamond at the heart of each rated region shows from this zoom of OpenLayers on, the winter routes (see
+// ICON_MIN_ZOOM) from a later one
+const DIAMOND_MIN_ZOOM = 8;
+// from this zoom (OpenLayers) the colour is gone, only the borders stay (thicker), and each diamond follows the part of
+// its region in view
+const BORDER_ZOOM = 10;
+// the colour of the regions fades out between these zooms (OpenLayers)
+const FADE_START_ZOOM = 8;
+// the inner band along the borders (the halo of the former map) shows up to this zoom (OpenLayers)
+const BAND_MAX_ZOOM = 13;
+export const ICON_MIN_ZOOM = 11;
+export const ZOOM_OFFSET = 1;
+// the same zoom for the layers that show with the diamonds, in the zoom of MapLibre (a hair under, for the zoom of a fit)
+export const ICON_MIN_ZOOM_MAPLIBRE = ICON_MIN_ZOOM - ZOOM_OFFSET - 0.001;
+const DIAMOND_MIN_ZOOM_MAPLIBRE = DIAMOND_MIN_ZOOM - ZOOM_OFFSET;
+const BORDER_ZOOM_MAPLIBRE = BORDER_ZOOM - ZOOM_OFFSET;
+const ml = (zoom: number) => zoom - ZOOM_OFFSET;
+// the opacity of a fill: full up to the start of the fade, none from the border zoom on
+const fade = (opacity: number): ExpressionSpecification => [
+  'interpolate',
+  ['linear'],
+  ['zoom'],
+  ml(FADE_START_ZOOM),
+  opacity,
+  BORDER_ZOOM_MAPLIBRE,
+  0,
+];
+// the width of the borders: doubled once the colour is gone
+const BORDER_WIDTH: ExpressionSpecification = ['step', ['zoom'], 1, BORDER_ZOOM_MAPLIBRE + 0.001, 2];
+// the inner band: wide (a line is centred on the border, the half outside is hidden under the neighbour's colour or
+// the map) while the colour fades, narrow after it
+const BAND_WIDTH: ExpressionSpecification = [
+  'interpolate',
+  ['linear'],
+  ['zoom'],
+  ml(FADE_START_ZOOM),
+  6,
+  BORDER_ZOOM_MAPLIBRE,
+  12,
+  BORDER_ZOOM_MAPLIBRE + 1,
+  6,
+];
+const LEVELS = [0, 1, 2, 3, 4, 5];
+// the ratings change with every bulletin (and end with it): fetched again once old, or when one of them is over
+const RATINGS_MAX_AGE = 15 * 60 * 1000;
+const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
+const NONE: ExpressionSpecification = ['in', ['get', 'id'], ['literal', []]];
+
+type Region = GeoJSON.Feature<GeoJSON.Geometry, AvalancheRegionProperties>;
+
+// the colour of the rated regions: by id, one branch for each danger level
+export function ratedColor(byLevel: Map<number, string[]>): ExpressionSpecification | string {
+  const fallback = dangerColor(0);
+  if (!byLevel.size) return fallback;
+  const branches = [...byLevel].flatMap(([level, ids]) => [ids, dangerColor(level)]);
+  return ['match', ['get', 'id'], ...branches, fallback] as unknown as ExpressionSpecification;
+}
+
+const inIds = (ids: string[]): ExpressionSpecification => ['in', ['get', 'id'], ['literal', ids]];
+
+export function bulletinsOverlay($gettext: Translate): YetiOverlay {
+  const base = overlayScope();
+  const Yetix = useYetixStore();
+
+  return {
+    add(map: MapLibreMap, anchors: MapAnchors, host: OverlayHost) {
+      base.start(map, () => {
+        base.addSource(map, REGIONS, { type: 'geojson', data: EMPTY });
+        base.addSource(map, DIAMONDS, { type: 'geojson', data: EMPTY });
+        const hidden = { visibility: 'none' } as const;
+        base.addLayer(
+          map,
+          {
+            id: NEUTRAL,
+            type: 'fill',
+            source: REGIONS,
+            layout: hidden,
+            paint: { 'fill-color': `rgb(${NEUTRAL_COLOR})`, 'fill-opacity': fade(0.45) },
+          },
+          anchors.overlays
+        );
+        base.addLayer(
+          map,
+          {
+            id: NEUTRAL_LINE,
+            type: 'line',
+            source: REGIONS,
+            layout: hidden,
+            paint: { 'line-color': `rgba(${NEUTRAL_COLOR}, 0.8)`, 'line-width': BORDER_WIDTH },
+          },
+          anchors.overlays
+        );
+        base.addLayer(
+          map,
+          {
+            id: RATED,
+            type: 'fill',
+            source: REGIONS,
+            filter: NONE,
+            layout: hidden,
+            paint: { 'fill-color': ratedColor(new Map()) as string, 'fill-opacity': fade(0.9) },
+          },
+          anchors.overlays
+        );
+        base.addLayer(
+          map,
+          {
+            id: RATED_BAND,
+            type: 'line',
+            source: REGIONS,
+            filter: NONE,
+            maxzoom: ml(BAND_MAX_ZOOM),
+            layout: hidden,
+            paint: {
+              'line-color': ratedColor(new Map()) as string,
+              'line-opacity': 0.75,
+              'line-width': BAND_WIDTH,
+            },
+          },
+          anchors.overlays
+        );
+        base.addLayer(
+          map,
+          {
+            id: RATED_LINE,
+            type: 'line',
+            source: REGIONS,
+            filter: NONE,
+            layout: hidden,
+            paint: { 'line-color': 'rgba(0, 0, 0, 0.85)', 'line-width': BORDER_WIDTH },
+          },
+          anchors.overlays
+        );
+        base.addLayer(
+          map,
+          {
+            id: DIAMONDS,
+            type: 'symbol',
+            source: DIAMONDS,
+            minzoom: DIAMOND_MIN_ZOOM_MAPLIBRE,
+            layout: {
+              ...hidden,
+              'icon-image': ['concat', `${DIAMONDS}-`, ['to-string', ['get', 'level']]],
+              // from nothing at the minimum zoom to full size a zoom further
+              'icon-size': [
+                'interpolate',
+                ['linear'],
+                ['zoom'],
+                DIAMOND_MIN_ZOOM_MAPLIBRE,
+                0,
+                DIAMOND_MIN_ZOOM_MAPLIBRE + 1,
+                1,
+              ],
+              'icon-allow-overlap': true,
+              'icon-ignore-placement': true,
+            },
+          },
+          anchors.points
+        );
+        const layerIds = [NEUTRAL, NEUTRAL_LINE, RATED, RATED_BAND, RATED_LINE, DIAMONDS];
+
+        let removed = false;
+        base.onRemove(() => (removed = true));
+        // switched on (the store, shared by the maps) and offered by this one
+        const shown = () => Yetix.showAvalancheBulletins && host.snowOverlays();
+
+        // --- what the layer shows: each part loaded (and retried) on its own whenever the layer is shown
+        let regions: Region[] = [];
+        let ratings: RegionRating[] = [];
+        // the region ids covered by a service (any coverage), for the MeteoMont rule; null while /services is not known
+        // yet, or the endpoint is missing: a current rating is enough proof of coverage either way
+        let covered: Set<string> | null = null;
+        const points = new Map<string, GeoJSON.Position>();
+
+        function refreshStyles() {
+          const rows = ratedRows(ratings);
+          const ids = [...rows.keys()];
+          const hide = hiddenIds(
+            regions.map((region) => region.properties.id),
+            currentIds(ratings),
+            covered
+          );
+          map.setFilter(NEUTRAL, ['!', ['any', inIds(ids), inIds(hide)]] as ExpressionSpecification);
+          map.setFilter(NEUTRAL_LINE, ['!', ['any', inIds(ids), inIds(hide)]] as ExpressionSpecification);
+          map.setFilter(RATED, inIds(ids));
+          map.setFilter(RATED_BAND, inIds(ids));
+          map.setFilter(RATED_LINE, inIds(ids));
+          const color = ratedColor(idsByLevel(rows));
+          map.setPaintProperty(RATED, 'fill-color', color);
+          map.setPaintProperty(RATED_BAND, 'line-color', color);
+          updateDiamonds();
+        }
+
+        // the diamonds: at the heart of each region, or of the part of it in view once the colour is gone
+        function updateDiamonds() {
+          const rows = ratedRows(ratings);
+          const ids = [...rows.keys()];
+          const bounds = map.getBounds();
+          const view =
+            map.getZoom() >= BORDER_ZOOM_MAPLIBRE
+              ? viewportBox([bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()])
+              : null;
+          const inView = new Map<string, GeoJSON.Position>();
+          if (view) {
+            for (const region of regions) {
+              if (!rows.has(region.properties.id)) continue;
+              const point = visiblePoint(region.geometry, view);
+              if (point) inView.set(region.properties.id, point);
+            }
+          }
+          (map.getSource(DIAMONDS) as GeoJSONSource).setData({
+            type: 'FeatureCollection',
+            features: ids.flatMap((id) => {
+              const coordinates = inView.get(id) ?? points.get(id);
+              return coordinates
+                ? [
+                    {
+                      type: 'Feature' as const,
+                      properties: { id, level: rows.get(id)!.maxRating },
+                      geometry: { type: 'Point' as const, coordinates },
+                    },
+                  ]
+                : [];
+            }),
+          });
+        }
+
+        // the three requests are independent: one that fails (or finds nothing yet) leaves the layer as it is, without
+        // the others, and is made again the next time the layer is shown (or a region clicked)
+        let regionsLoaded = false;
+        let regionsLoading = false;
+        function loadRegions() {
+          if (regionsLoaded || regionsLoading) return;
+          regionsLoading = true;
+          getRegionGeoJson(useLanguageStore().current)
+            .then((features) => {
+              // none: the endpoint is not deployed yet
+              if (!features.length || removed) return;
+              regions = features as Region[];
+              points.clear();
+              for (const region of regions) {
+                const point = interiorPoint(region.geometry);
+                if (point) points.set(region.properties.id, point);
+              }
+              (map.getSource(REGIONS) as GeoJSONSource).setData({ type: 'FeatureCollection', features: regions });
+              regionsLoaded = true;
+              refreshStyles();
+            })
+            .catch(() => undefined)
+            .finally(() => (regionsLoading = false));
+        }
+
+        let ratingsLoadedAt = 0;
+        let ratingsExpireAt = Infinity;
+        let ratingsLoading = false;
+        // the first rating to end: the styles drawn from the ids of the ratings must not keep a danger past its bulletin
+        let expiryTimer: ReturnType<typeof setTimeout> | undefined;
+        base.onRemove(() => clearTimeout(expiryTimer));
+        function scheduleExpiry() {
+          clearTimeout(expiryTimer);
+          expiryTimer = undefined;
+          if (!Number.isFinite(ratingsExpireAt)) return;
+          // a delay over 2^31 ms would fire at once
+          const delay = Math.min(Math.max(ratingsExpireAt - Date.now(), 0) + 1, 2 ** 31 - 1);
+          expiryTimer = setTimeout(() => {
+            expiryTimer = undefined;
+            if (removed) return;
+            // the colours and diamonds of the ended ratings go, whatever becomes of the request for the next ones
+            refreshStyles();
+            if (shown()) void loadRatings();
+          }, delay);
+        }
+        // true once the ratings are fetched again (the popup of a region then reads them anew)
+        function loadRatings(): Promise<boolean> {
+          const now = Date.now();
+          if (ratingsLoading || (ratingsLoadedAt && now - ratingsLoadedAt < RATINGS_MAX_AGE && now < ratingsExpireAt)) {
+            return Promise.resolve(false);
+          }
+          ratingsLoading = true;
+          return avalancheBulletins
+            .getLatestRatings()
+            .then((rows) => {
+              if (removed) return false;
+              ratings = rows;
+              // none (the harvest has not run yet): not kept for the freshness window, asked again the next time
+              ratingsLoadedAt = rows.length ? Date.now() : 0;
+              // the first to end of those still current
+              ratingsExpireAt = Math.min(
+                Infinity,
+                ...rows.filter((row) => isCurrent(row)).map((row) => Date.parse(row.validEnd ?? '') || Infinity)
+              );
+              refreshStyles();
+              scheduleExpiry();
+              return true;
+            })
+            .catch(() => false)
+            .finally(() => (ratingsLoading = false));
+        }
+
+        let servicesLoading = false;
+        function loadServices() {
+          if (covered || servicesLoading) return;
+          servicesLoading = true;
+          avalancheBulletins
+            .getServices()
+            .then((services) => {
+              // none (the endpoint is not deployed yet): asked again the next time
+              if (!services.length || removed) return;
+              covered = new Set(
+                services.filter((service) => service.coverage !== 'none').flatMap((service) => service.regions)
+              );
+              refreshStyles();
+            })
+            .catch(() => undefined)
+            .finally(() => (servicesLoading = false));
+        }
+
+        const load = () => {
+          loadRegions();
+          loadRatings();
+          loadServices();
+        };
+
+        const onMoveEnd = () => {
+          if (shown() && regions.length) updateDiamonds();
+        };
+        map.on('moveend', onMoveEnd);
+        base.onRemove(() => map.off('moveend', onMoveEnd));
+
+        // the diamonds are images of the map, one for each danger level
+        Promise.all(
+          LEVELS.map((level) => addSvgImage(map, `${DIAMONDS}-${level}`, diamondSvg(level), ICON_SIZE))
+        ).catch((error) => console.warn(error));
+
+        // --- the button, and showing it (from the panel, or the "Visible on map" checkbox of the bulletin form)
+        const selector = computed(() => ({
+          title: $gettext('Avalanche bulletins'),
+          checked: Yetix.showAvalancheBulletins,
+          action: () => Yetix.setShowAvalancheBulletins(!Yetix.showAvalancheBulletins),
+          image: 'avalanche.jpg',
+        }));
+        watch(selector, (value) => Yetix.addLayerToOverlaysLayersSelector({ ...value }, 0), {
+          immediate: true,
+          deep: true,
+        });
+
+        // the owner of the popup: hiding the overlay closes its card, not that of another overlay
+        const owner = Symbol(REGIONS);
+        // the region of the card, to show a refreshed rating only on the card of that region
+        let selected: string | null = null;
+        const close = () => {
+          selected = null;
+          if (host.popup.isOpen(owner)) host.popup.close(owner);
+        };
+        watch(
+          shown,
+          (show) => {
+            for (const id of layerIds) map.setLayoutProperty(id, 'visibility', visibility(show));
+            if (show) {
+              load();
+              // the map may have moved while it was hidden
+              if (regions.length) updateDiamonds();
+            } else close();
+          },
+          { immediate: true }
+        );
+
+        // --- the popup of a region
+        const country = (code: string | null | undefined) => {
+          if (!code) return null;
+          try {
+            return new Intl.DisplayNames([useLanguageStore().current], { type: 'region' }).of(code) ?? code;
+          } catch {
+            return code;
+          }
+        };
+        const ratingOf = (regionId: string): BulletinPopupData['rating'] => {
+          const row: RatedRow | undefined = ratedRows(ratings).get(regionId);
+          return row
+            ? {
+                level: row.maxRating,
+                groupId: row.groupId ?? undefined,
+                problems: row.problems ?? [],
+                validEnd: row.validEnd ?? undefined,
+              }
+            : null;
+        };
+        const show = (lngLat: [number, number], data: BulletinPopupData) => {
+          host.popup.open(
+            lngLat,
+            BulletinPopup,
+            {
+              data,
+              'onOpen-bulletin': () => {
+                host.openBulletin({ regionId: data.regionId, name: data.name ?? data.regionId });
+                close();
+              },
+            },
+            owner
+          );
+          selected = data.regionId;
+        };
+
+        base.addHandler(host, {
+          priority: 50,
+          layers: [NEUTRAL, RATED],
+          onClick(event, hits: MapGeoJSONFeature[]) {
+            if (!shown()) return false;
+            const hit = hits[0];
+            const regionId = hit?.properties?.id as string | undefined;
+            // a document or a track over the region has the click
+            if (!hit || !regionId || host.hasDocumentAt(event)) {
+              close();
+              return false;
+            }
+            const lngLat: [number, number] = [event.lngLat.lng, event.lngLat.lat];
+            const data: BulletinPopupData = {
+              regionId,
+              name: (hit.properties.name as string | undefined) ?? null,
+              country: country(hit.properties.country as string | null | undefined),
+              rating: ratingOf(regionId),
+            };
+            // a long session: the ratings may be over by now, asked again for the next click
+            void loadRatings().then((refreshed) => {
+              // the popup of the same region, still open (not closed, nor the one of another region or overlay since): shows
+              // the new rating
+              if (refreshed && selected === regionId && host.popup.isOpen(owner)) {
+                show(lngLat, { ...data, rating: ratingOf(regionId) });
+              }
+            });
+            show(lngLat, data);
+            return true;
+          },
+        });
+        base.onRemove(close);
+      });
+    },
+    remove: () => base.stop(),
+  };
+}

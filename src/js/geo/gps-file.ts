@@ -2,9 +2,9 @@
 // server. A file becomes its tracks (a GPX track with its segments, a GPX route, a KML or GeoJSON line) and its
 // waypoints, in longitude and latitude, [lon, lat, elevation, time in seconds] (0 where the file has none).
 //
-// The reading of the files: GeoJSON here, the other formats in gps-file-read.ts (OpenLayers, loaded when such a file
-// comes); gps-file-input.ts reads the files of the inputs and of the drops.
-import { writeGpx } from './formats';
+// The reading of the files: GeoJSON here, the other formats in gps-file-read.ts (the readers of js/geo/formats, loaded
+// when such a file comes); gps-file-input.ts reads the files of the inputs and of the drops.
+import { writeGpx } from './formats/gpx';
 import { lineCoordinates } from './geometry';
 import { fromLonLat, geometryFromLonLat } from './projection';
 import { computeKeyFigures, computeProfile, SMOOTHING_RADIUS } from './track-statistics';
@@ -32,6 +32,8 @@ export type GpsFile = {
   visible: boolean;
   // when it was added (ms): the files are listed in that order
   added: number;
+  // the document it was made from (a route, an outing: `r123`, `o456`, document-gps-file.ts), so that it is not added twice
+  source?: string;
 };
 
 // the colours of the tracks dropped, one after the other: none is the yellow of the documents, the orange of the

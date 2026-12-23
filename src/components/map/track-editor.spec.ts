@@ -165,6 +165,85 @@ describe('TrackEditor', () => {
     expect(editor.getGeometry().point).toBeNull();
   });
 
+  it('places and moves the required point (the georef of an outing), never deletes it', () => {
+    const editor = create({ pointEditable: true, pointRequired: true, linesEditable: false });
+    editor.setGeometry({ point: [6.8, 45.9], lines: [[]] });
+
+    click(6.8, 45.9, { ctrlKey: true });
+    expect(editor.getGeometry().point).toEqual([6.8, 45.9]);
+
+    editor.clear();
+    expect(editor.getGeometry().point).toEqual([6.8, 45.9]);
+
+    editor.setGeometry({ point: null, lines: [[]] });
+    click(6.8, 45.9);
+    expect(editor.getGeometry().point).toEqual([6.8, 45.9]);
+  });
+
+  it('gives the required point the middle of the track drawn, and takes it along until it is moved', () => {
+    const editor = create({ pointEditable: true, pointRequired: true });
+    editor.setGeometry({ point: null, lines: [] });
+
+    click(6.8, 45.9);
+    expect(editor.getGeometry().point).toBeNull();
+    click(7, 45.9);
+    expect(editor.getGeometry().point?.[0]).toBeCloseTo(6.9, 6);
+    click(7.2, 45.9);
+    // the middle of the longer track
+    expect(editor.getGeometry().point?.[0]).toBeCloseTo(7, 6);
+
+    // moved by hand (here by the page): it stays where it was put
+    editor.setGeometry({ ...editor.getGeometry(), point: [6.5, 46] }, { undoable: true });
+    click(7.4, 45.9);
+    expect(editor.getGeometry().point).toEqual([6.5, 46]);
+  });
+
+  it('places the required point by a click once the drawing is over', () => {
+    const editor = create({ pointEditable: true, pointRequired: true });
+    editor.setGeometry({ point: null, lines: [] });
+    editor.setDrawing(false);
+
+    click(6.8, 45.9);
+
+    expect(editor.getGeometry().point).toEqual([6.8, 45.9]);
+    expect(editor.getGeometry().lines.flat()).toHaveLength(0);
+  });
+
+  it('stops drawing when the page gives it a track (a GPS file)', () => {
+    const editor = create();
+    editor.setGeometry({ point: null, lines: [] });
+    expect(editor.state.drawing).toBe(true);
+
+    editor.setGeometry(
+      {
+        point: null,
+        lines: [
+          [
+            [6.8, 45.9, NaN, NaN],
+            [6.9, 45.9, NaN, NaN],
+          ],
+        ],
+      },
+      { undoable: true }
+    );
+
+    expect(editor.state.drawing).toBe(false);
+  });
+
+  it('goes on drawing when the page changes the point of a document that has a track', () => {
+    const editor = create();
+    const line = [
+      [6.8, 45.9, NaN, NaN],
+      [6.9, 45.9, NaN, NaN],
+    ];
+    editor.setGeometry({ point: null, lines: [line] });
+    editor.setDrawing(true);
+
+    editor.setGeometry({ point: [6.85, 45.9], lines: [line.map((p) => [...p])] }, { undoable: true });
+
+    expect(editor.state.drawing).toBe(true);
+  });
+
   it('deletes the selection with Delete', () => {
     const editor = create();
     editor.setGeometry({
@@ -520,6 +599,133 @@ describe('TrackEditor', () => {
       expect(setData).not.toHaveBeenCalled();
       expect(map.data['edit-lines']).toBe(lines);
       expect(editor.getGeometry().lines[0]).toHaveLength(20000);
+    });
+  });
+
+  describe('the label of the segment being drawn', () => {
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    const move = (lng: number, lat: number) =>
+      map.fire('mousemove', { point: pixel(lng, lat), lngLat: { lng, lat }, originalEvent: {} });
+    const label = () =>
+      state.markers
+        .filter((marker) => !marker.removed)
+        .find((marker) => marker.element?.className === 'track-editor-label');
+
+    it('shows the distance and the bearing at once, and the elevation when it comes', async () => {
+      let answer: (values: number[]) => void = () => undefined;
+      const elevations = vi.fn(() => new Promise<number[]>((resolve) => (answer = resolve)));
+      const editor = create({ elevations, language: 'en' });
+      editor.setGeometry({ point: null, lines: [] });
+      click(6, 45);
+      elevations.mockClear();
+
+      // 0.01 degree to the north: about 1.1 km
+      move(6, 45.01);
+      await frame();
+      expect(label()?.element?.textContent).toBe('1.1 km · 0°');
+      expect(label()?.lngLat).toEqual([6, 45.01]);
+      expect(elevations).toHaveBeenCalledWith([[6, 45.01]]);
+
+      answer([2345.4]);
+      await flushPromises();
+      expect(label()?.element?.textContent).toBe('1.1 km · 0° · 2345 m');
+    });
+
+    it('asks the elevation once a frame at most, and drops the answers of the places left', async () => {
+      const answers: ((values: number[]) => void)[] = [];
+      const elevations = vi.fn(() => new Promise<number[]>((resolve) => answers.push(resolve)));
+      const editor = create({ elevations, language: 'en' });
+      editor.setGeometry({ point: null, lines: [] });
+      click(6, 45);
+      elevations.mockClear();
+      answers.length = 0;
+
+      move(6.001, 45);
+      move(6.002, 45);
+      move(6.003, 45);
+      await frame();
+      // three moves, one frame, one request, for the last place
+      expect(elevations).toHaveBeenCalledTimes(1);
+      expect(elevations).toHaveBeenLastCalledWith([[6.003, 45]]);
+
+      // the pointer moved again, then the first answer comes late
+      move(6.004, 45);
+      await frame();
+      expect(elevations).toHaveBeenCalledTimes(2);
+      answers[0]([100]);
+      await flushPromises();
+      expect(label()?.element?.textContent).not.toContain('100');
+      answers[1]([200]);
+      await flushPromises();
+      expect(label()?.element?.textContent).toMatch(/ · 90° · 200 m$/);
+
+      // a frame without a new place asks nothing
+      map.fire('mousemove', { point: pixel(6.004, 45), lngLat: { lng: 6.004, lat: 45 }, originalEvent: {} });
+      await frame();
+      expect(elevations).toHaveBeenCalledTimes(2);
+    });
+
+    it('shows the segment of the moment when the elevation comes, not the one of the request', async () => {
+      let answer: (values: number[]) => void = () => undefined;
+      const elevations = vi.fn(() => new Promise<number[]>((resolve) => (answer = resolve)));
+      const editor = create({ elevations, language: 'en' });
+      editor.setGeometry({ point: null, lines: [] });
+      click(6, 45);
+      click(6.05, 45);
+      move(6.05, 45.05);
+      await frame();
+      // from the second position, to the north
+      expect(label()?.element?.textContent).toBe('5.6 km · 0°');
+
+      // undone while the elevation is on its way, the pointer still: from the first position now
+      editor.undo();
+      await frame();
+      expect(label()?.element?.textContent).toBe('6.8 km · 35°');
+      answer([900]);
+      await flushPromises();
+      expect(label()?.element?.textContent).toBe('6.8 km · 35° · 900 m');
+    });
+
+    it('leaves the elevation out when it is unknown (offline), or fails', async () => {
+      const editor = create({ elevations: async (lngLats) => lngLats.map(() => NaN) });
+      editor.setGeometry({ point: null, lines: [] });
+      click(6, 45);
+
+      move(6.01, 45);
+      await frame();
+      await flushPromises();
+      expect(label()?.element?.textContent).toMatch(/^\d.* · 90°$/);
+    });
+
+    it('is not drawn without a terrain model, and goes with the drawing', async () => {
+      const editor = create();
+      editor.setGeometry({ point: null, lines: [] });
+      expect(label()).toBeUndefined();
+      click(6, 45);
+      move(6, 45.001);
+      await frame();
+      expect(label()?.element?.textContent).toBe('110 m · 0°');
+
+      // Escape: no more drawing
+      editor.setDrawing(false);
+      await frame();
+      expect(label()).toBeUndefined();
+    });
+
+    it('is not shown while the pointer is out of the map, or before a first position', async () => {
+      const editor = create();
+      editor.setGeometry({ point: null, lines: [] });
+      move(6, 45);
+      await frame();
+      expect(label()).toBeUndefined();
+
+      click(6, 45);
+      move(6.001, 45);
+      await frame();
+      expect(label()).toBeDefined();
+      map.fire('mouseout', {});
+      await frame();
+      expect(label()).toBeUndefined();
     });
   });
 

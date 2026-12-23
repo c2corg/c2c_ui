@@ -5,6 +5,7 @@
       @update:model-value="value_ = $event"
       :placeholder="placeholder"
       :images="images"
+      :documents="documents"
     />
   </div>
 </template>
@@ -25,6 +26,11 @@ const props = defineProps({
   // the images of the edited document, for the image button of the editor
   images: {
     type: Array as PropType<InstanceType<typeof MarkdownEditor>['images']>,
+    default: () => [],
+  },
+  // the documents associated with the edited one, for the link button of the editor
+  documents: {
+    type: Array as PropType<InstanceType<typeof MarkdownEditor>['documents']>,
     default: () => [],
   },
 });
