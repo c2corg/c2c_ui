@@ -191,6 +191,8 @@ export function maxSearchDate(today: string, days = config.itinevertMaxDaysAhead
 
 /** The id of the error of the API, as its views raise them (date_out_of_range, unknown_hub...) */
 export function errorId(error: unknown): string | null {
-  const data = (error as { response?: { data?: { errors?: { description?: string }[] } } })?.response?.data;
-  return data?.errors?.[0]?.description ?? null;
+  const response = (error as { response?: { status?: number; data?: { errors?: { description?: string }[] } } })
+    ?.response;
+  // a 404 without an error of the API: a server without the routes of Itinévert (not deployed yet)
+  return response?.data?.errors?.[0]?.description ?? (response?.status === 404 ? 'itinevert_unavailable' : null);
 }
