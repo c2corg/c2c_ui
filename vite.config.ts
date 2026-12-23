@@ -70,7 +70,7 @@ urlsConfigurations.preprod = {
   recaptchaKey: '6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI', // gitleaks:allow
   // the article of the Itinévert page created in the preprod; once the preprod is a copy of the production made after
   // it was created there, remove this line: the production's id is then the right one
-  itinevertArticleId: undefined,
+  itinevertArticleId: 1964319,
 };
 
 const config: BuildConfiguration = {

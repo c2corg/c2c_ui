@@ -247,6 +247,6 @@ watch([level, activity], async () => {
 }
 
 .itinevert-ideas-error {
-  color: var(--c2c-danger, #f14668);
+  color: var(--c2c-danger);
 }
 </style>
