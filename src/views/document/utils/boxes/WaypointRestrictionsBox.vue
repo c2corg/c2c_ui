@@ -14,13 +14,21 @@
         <fa-icon icon="triangle-exclamation" class="mr-1" />
         <span class="restriction-text">{{ restriction.alert }}</span>
       </div>
-      <div v-if="hasText(restriction.restrictions)" class="restriction-field">
-        <p class="has-text-weight-bold">{{ $gettext('Restrictions') }}</p>
-        <p class="restriction-text">{{ restriction.restrictions }}</p>
-      </div>
-      <div v-if="meaningful(restriction.warnings)" class="restriction-field">
-        <p class="has-text-weight-bold">{{ $gettext('Warnings') }}</p>
-        <p class="restriction-text">{{ restriction.warnings }}</p>
+      <!-- a long text (the rules of a whole ski area) shows its first lines, and the rest on demand: the page goes on
+           below it -->
+      <div v-for="field of fieldsOf(restriction)" :key="field.key" class="restriction-field">
+        <p class="has-text-weight-bold">{{ field.label }}</p>
+        <p :id="field.id" class="restriction-text" :class="{ 'is-folded': folded(field) }">{{ field.text }}</p>
+        <button
+          v-if="field.long"
+          type="button"
+          class="button is-small is-text restriction-more"
+          :aria-expanded="unfolded.has(field.id)"
+          :aria-controls="field.id"
+          @click="toggle(field.id)"
+        >
+          {{ unfolded.has(field.id) ? $gettext('Show less') : $gettext('Show more') }}
+        </button>
       </div>
 
       <p class="restriction-source is-size-7 has-text-grey">
@@ -42,7 +50,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, reactive } from 'vue';
 
 import type { WaypointRestriction } from '@/js/apis/c2c/schemas';
 import { useGlobalProperties } from '@/js/composables/global-properties';
@@ -85,6 +93,36 @@ const hasText = (text: string | null | undefined) => !!text?.trim();
 const NOTHING = /^\s*(r\.?\s*a\.?\s*s\.?|rien à signaler|néant|aucune?|non|sans objet)\s*$/i;
 const meaningful = (text: string | null | undefined) => hasText(text) && !NOTHING.test(text as string);
 
+// Long: more lines than the folded text shows (FOLDED_LINES, in the CSS too), or as many characters as fill them on a
+// phone. A folded text shows its first lines; its button shows the rest
+const FOLDED_LINES = 5;
+const LONG_CHARACTERS = 350;
+const isLong = (text: string) => text.trim().split('\n').length > FOLDED_LINES || text.trim().length > LONG_CHARACTERS;
+
+// the restrictions and the warnings, those that say something
+const fieldsOf = (restriction: WaypointRestriction) =>
+  [
+    { key: 'restrictions', label: $gettext('Restrictions'), text: restriction.restrictions, shown: hasText },
+    { key: 'warnings', label: $gettext('Warnings'), text: restriction.warnings, shown: meaningful },
+  ]
+    .filter((field) => field.shown(field.text))
+    .map(({ key, label, text }) => ({
+      key,
+      label,
+      text: text as string,
+      long: isLong(text as string),
+      // the id of the text, for the button that unfolds it
+      id: `restriction-${restriction.source}-${key}`,
+    }));
+
+// the texts unfolded by their button
+const unfolded = reactive(new Set<string>());
+const folded = (field: { id: string; long: boolean }) => field.long && !unfolded.has(field.id);
+function toggle(id: string) {
+  if (unfolded.has(id)) unfolded.delete(id);
+  else unfolded.add(id);
+}
+
 // the page of the site, from its id (the url of the waypoint may be another address of the same site)
 const siteUrl = (restriction: WaypointRestriction) =>
   `https://federation.ffvl.fr/sites_pratique/voir/${encodeURIComponent(restriction.source_ref)}`;
@@ -115,6 +153,23 @@ const siteUrl = (restriction: WaypointRestriction) =>
 .restriction-text {
   white-space: pre-line;
   overflow-wrap: anywhere;
+}
+
+/* its first lines (FOLDED_LINES) */
+.restriction-text.is-folded {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  line-clamp: 5;
+}
+
+.restriction-more {
+  height: auto;
+  padding: 0;
+  margin-top: 0.25rem;
+  color: var(--c2c-link-text, inherit);
+  text-decoration: none;
 }
 
 .restriction-source {
