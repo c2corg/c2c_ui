@@ -13,6 +13,7 @@ vi.mock('@/js/itinevert-search', async (importOriginal) => ({
 
 const { default: ItinevertLandingSearch } = await import('./ItinevertLandingSearch.vue');
 const { rememberPlace, useRecentPlaces } = await import('@/js/recent-places');
+const { isFavouriteHub, rememberHub, useRecentHubs } = await import('@/js/recent-hubs');
 
 const hub = { id: 'stop_area:1', name: 'Grenoble', lon: 5.7, lat: 45.1, lines: 12, modes: {}, cached: true };
 
@@ -145,5 +146,42 @@ describe('ItinevertLandingSearch', () => {
       hub: 'stop_area:1',
       hubName: 'Grenoble',
     });
+  });
+
+  it('keeps the hub of a search, with its town', async () => {
+    const { wrapper } = await mountForm();
+    await wrapper.find('input[type=date]').setValue('2026-12-19');
+    await flushPromises();
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+
+    expect(useRecentHubs().recent.value).toEqual([
+      { id: 'stop_area:1', name: 'Grenoble', lon: 5.7, lat: 45.1, insee: '38185' },
+    ]);
+  });
+
+  it('searches from a hub searched from before, without its town', async () => {
+    const voiron = { id: 'stop_area:9', name: 'Voiron', lon: 5.59, lat: 45.36, insee: '38563' };
+    rememberHub(voiron);
+    const { wrapper } = await mountForm();
+    getHubs.mockResolvedValue({ data: { insee: '38563', hubs: [{ ...hub, ...voiron }] } });
+    const select = wrapper.find('select');
+    expect(select.findAll('optgroup').map((group) => group.attributes('label'))).toEqual([
+      'Recent hubs',
+      'Hubs of the town',
+    ]);
+    await select.setValue('stop_area:9');
+    await flushPromises();
+
+    // the hubs of its town, from the cache of the API
+    expect(getHubs).toHaveBeenLastCalledWith(5.59, 45.36, expect.any(String), '38563');
+    expect((select.element as HTMLSelectElement).value).toBe('stop_area:9');
+  });
+
+  it('adds the hub chosen to the favourites', async () => {
+    const { wrapper } = await mountForm();
+    await wrapper.find('.hub-select-favourite').trigger('click');
+
+    expect(isFavouriteHub('stop_area:1')).toBe(true);
   });
 });
