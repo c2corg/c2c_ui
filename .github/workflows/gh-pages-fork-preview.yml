@@ -1,0 +1,122 @@
+name: GitHub Pages preview of fork pull requests
+
+# A pull request from a fork gets a read-only token: ci.yml builds its preview but can't publish it. This workflow
+# starts when ci.yml completes and publishes that build to c2corg.github.io/c2c_ui/pr-<number>/. It always runs the
+# version of this file on master, with a write token: it never runs the fork's code, it only copies the static files
+# its build uploaded, and only once a maintainer approves the `fork-preview` environment (required reviewers, set in
+# Settings > Environments): the preview's scripts run on c2corg.github.io, next to the other previews.
+on:
+  workflow_run:
+    workflows: [Continuous integration]
+    types: [completed]
+
+# read only by default; each job declares what it writes
+permissions:
+  contents: read
+
+jobs:
+  find-pull-request:
+    # apart from the deploy: its approval is only asked for when there is a build to publish
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.fork
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      # read: to list the artifacts of the ci.yml run
+      actions: read
+      pull-requests: read
+    outputs:
+      number: ${{ steps.pr.outputs.number }}
+    steps:
+      - name: Find the pull request
+        # workflow_run lists no pull request for a fork: find the open one of its branch, still at the built commit and
+        # not a draft. No build to publish (e.g. it was a draft then): nothing to find
+        id: pr
+        run: |
+          PR=$(gh api -X GET "repos/$REPO/pulls" -f state=open -f head="$OWNER:$BRANCH" \
+            --jq ".[] | select(.head.sha == \"$SHA\" and (.draft | not)) | .number" | head -n 1)
+          ARTIFACT=$(gh api "repos/$REPO/actions/runs/$RUN/artifacts" --jq '.artifacts[] | select(.name == "github-pages") | .id')
+          if [ -z "$PR" ] || [ -z "$ARTIFACT" ]; then
+            echo "Nothing to publish: pull request '$PR' (open, of $OWNER:$BRANCH at $SHA), artifact '$ARTIFACT'"
+          else
+            echo "number=$PR" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.event.workflow_run.id }}
+          OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+
+  deploy:
+    needs: find-pull-request
+    if: needs.find-pull-request.outputs.number
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: fork-preview
+    # a newer build of the pull request cancels this one, even while it waits for its approval: deployed in parallel,
+    # the older one could finish last and replace the newer preview. The clean-up stays outside this group
+    concurrency:
+      group: fork-preview-${{ needs.find-pull-request.outputs.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: write
+      # read: to download the artifact of the ci.yml run
+      actions: read
+      # write: to comment the preview URL on the pull request
+      pull-requests: write
+    steps:
+      - name: Check the build is still the pull request's head
+        # the approval may come after a newer push: publish only the current head
+        id: head
+        run: |
+          HEAD=$(gh pr view "$PR" --repo "$REPO" --json headRefOid --jq .headRefOid)
+          if [ "$HEAD" = "$SHA" ]; then echo "current=true" >> "$GITHUB_OUTPUT"; else echo "Superseded by $HEAD: skipped"; fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ needs.find-pull-request.outputs.number }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+      - name: Checkout the scripts
+        if: steps.head.outputs.current
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: ci
+          sparse-checkout: .github/scripts
+      - name: Checkout gh-pages
+        if: steps.head.outputs.current
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: gh-pages
+          path: pages
+      - name: Retrieve github pages artifact
+        if: steps.head.outputs.current
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: github-pages
+          path: ${{ runner.temp }}/site
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Commit and push files
+        if: steps.head.outputs.current
+        working-directory: pages
+        run: |
+          ../ci/.github/scripts/gh-pages.sh deploy "pr-$PR" "$RUNNER_TEMP/site" "Deploy pull request #$PR"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ needs.find-pull-request.outputs.number }}
+          REPO: ${{ github.repository }}
+      - name: Comment the preview URL on the pull request
+        if: steps.head.outputs.current
+        # best effort: a failure here must not fail a deploy that went through
+        continue-on-error: true
+        working-directory: pages
+        run: ../ci/.github/scripts/gh-pages.sh comment "pr-$PR" "$SHA"
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ needs.find-pull-request.outputs.number }}
+          REPO: ${{ github.repository }}
