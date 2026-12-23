@@ -4011,18 +4011,48 @@ function notifyProtectionAreas() {
 const contains = (outer: Extent, inner: Extent) =>
   outer[0] <= inner[0] && outer[1] <= inner[1] && outer[2] >= inner[2] && outer[3] >= inner[3];
 
+// the extent (EPSG:3857) of points in longitude and latitude, widened by about 300 m
+function pointsExtent(points: number[][]): Extent {
+  const lons = points.map(([lon]) => lon!);
+  const lats = points.map(([, lat]) => lat!);
+  const [west, south] = fromLonLat([Math.min(...lons) - 0.004, Math.min(...lats) - 0.003]);
+  const [east, north] = fromLonLat([Math.max(...lons) + 0.004, Math.max(...lats) + 0.003]);
+  return [west!, south!, east!, north!];
+}
+
 // the areas of the view and half a view around it: small moves and zooming in reuse them
 function loadProtectionAreas() {
   // offline, the request fails, and its extent would never be asked again
   if (!map || !online.value) return;
   // hidden, they are loaded only for the page to be told about those of its first view
-  if (!protectionAreasVisible.value && (!props.checkProtectionAreas || biodivSportsAreasChecked)) return;
-  // zoomed out, the areas are hidden: nothing to load
-  if (map.getZoom() < PROTECTION_AREAS_MIN_ZOOM) return;
+  const checking = !!props.checkProtectionAreas && !biodivSportsAreasChecked;
+  if (!protectionAreasVisible.value && !checking) return;
   const view = getExtent();
-  if (protectionAreasExtents.some((loaded) => contains(loaded, view))) return;
-  const margin = (view[2] - view[0]) / 2;
-  const extent: Extent = [view[0] - margin, view[1] - margin, view[2] + margin, view[3] + margin];
+
+  if (!swissProtectionAreasChecked) {
+    swissProtectionAreasChecked = true;
+    if (intersects(view, swissExtent)) {
+      respecterCestProtegerService.hasArea(view).then(
+        (hasArea) => hasArea && notifyProtectionAreas(),
+        () => {}
+      );
+    }
+  }
+
+  // the page of a located document is told about the areas it crosses whatever the zoom: a long route is first seen
+  // zoomed out, where the areas are hidden. Those around its points are asked, not those of the view
+  const points = checking ? documentPoints(props.documents?.[0]) : [];
+  let extent: Extent;
+  if (map.getZoom() >= PROTECTION_AREAS_MIN_ZOOM) {
+    if (protectionAreasExtents.some((loaded) => contains(loaded, view))) return;
+    const margin = (view[2] - view[0]) / 2;
+    extent = [view[0] - margin, view[1] - margin, view[2] + margin, view[3] + margin];
+  } else if (points.length) {
+    extent = pointsExtent(points);
+  } else {
+    // zoomed out, the areas are hidden: nothing to load
+    return;
+  }
   protectionAreasExtents.push(extent);
 
   const areas = biodivSportsService
@@ -4070,16 +4100,6 @@ function loadProtectionAreas() {
       map?.once('moveend', () => protectionAreasExtents.splice(protectionAreasExtents.indexOf(extent), 1));
       throw error;
     });
-
-  if (!swissProtectionAreasChecked) {
-    swissProtectionAreasChecked = true;
-    if (intersects(view, swissExtent)) {
-      respecterCestProtegerService.hasArea(view).then(
-        (hasArea) => hasArea && notifyProtectionAreas(),
-        () => {}
-      );
-    }
-  }
 
   if (!biodivSportsAreasChecked) {
     const viewLonLat = extentToLonLat(view);

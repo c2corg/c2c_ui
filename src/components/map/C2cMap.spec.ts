@@ -2794,6 +2794,23 @@ describe('C2cMap', () => {
       wrapper.unmount();
     });
 
+    it('tell a long route seen zoomed out about the areas it crosses: those around its points', async () => {
+      fetchData.mockResolvedValue({ data: { results: [area(1)] } } as never);
+      // zoomed out: the areas are hidden, those of the view are not loaded
+      state.zoom = 9;
+      const { wrapper, map } = await mountMap({ checkProtectionAreas: true, documents: [route] });
+      await moveTo(map, viewAround(6.8, 45.9, 40000));
+      expect(fetchData).toHaveBeenCalledTimes(1);
+      // a few hundred metres around the point of the route, not the view
+      const [west, south, east, north] = fetchData.mock.calls[0]![0];
+      expect(west).toBeGreaterThan(6.79);
+      expect(east).toBeLessThan(6.81);
+      expect(south).toBeGreaterThan(45.89);
+      expect(north).toBeLessThan(45.91);
+      expect(wrapper.emitted('protection-areas-crossed')![0]![0]).toMatchObject([{ id: 1 }]);
+      wrapper.unmount();
+    });
+
     it('hidden, are loaded once to tell the page about those of its view', async () => {
       fetchData.mockResolvedValue({ data: { results: [area(1)] } } as never);
       const { wrapper, map } = await mountMap({ checkProtectionAreas: true });
