@@ -135,8 +135,8 @@ beforeEach(() => {
       },
     },
   ] as never);
-  vi.spyOn(avalancheBulletins, 'getLatestRatings').mockResolvedValue([]);
-  vi.spyOn(avalancheBulletins, 'getServices').mockResolvedValue([]);
+  vi.spyOn(avalancheBulletins, 'getLatestDays').mockResolvedValue([]);
+  vi.spyOn(avalancheBulletins, 'getRegions').mockResolvedValue([]);
   const yetix = useYetixStoreOfTheMap();
   yetix?.setWinterRoutes([]);
 });

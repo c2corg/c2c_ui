@@ -1,6 +1,6 @@
 import type { FeatureCollection, Geometry } from 'geojson';
 
-import { HttpClient, isHttpError } from '@/js/apis/http';
+import { HttpClient } from '@/js/apis/http';
 import config from '@/js/config';
 
 // The avalanche bulletins of the c2c API, as CAAML v6 (the EAWS format): the French massifs (with what CAAML has no
@@ -93,29 +93,69 @@ export type AvalancheBulletin = {
   weatherForecast?: Texts;
   travelAdvisory?: Texts;
   weatherReview?: Texts;
-  tendency?: Tendency[];
+  // a list, or one object (Slovakia)
+  tendency?: Tendency[] | Tendency | null;
   // ALBINA.mainDate: the day the bulletin is valid for
   customData?: { ALBINA?: { mainDate?: string }; MeteoFrance?: MeteoFranceData };
 };
 
 export type AvalancheBulletins = { bulletins: AvalancheBulletin[] };
 
-// one row per EAWS micro-region, for a day: the summary the map layer colours regions with (no bulletin text). The
-// ratings are numbers, 1 (low) to 5 (very high), unlike the CAAML `mainValue` of a bulletin; null: no rating (a region
-// with no distinct one). groupId: regions sharing the exact same bulletin (a hover/stroke hint, never a merge)
-export type RegionRating = {
-  regionId: string;
-  mainDate: string;
-  maxRating?: number | null;
-  ratingLow?: number | null;
-  ratingHigh?: number | null;
-  elevationBound?: string | null;
-  problems?: string[];
-  aspects?: string[];
-  validEnd?: string | null;
-  groupId?: string | null;
+export type AvalancheTrend = 'decreasing' | 'steady' | 'increasing';
+
+// the danger of a region for the day a bulletin is valid for: the summary the maps and the table of the conditions use
+// (no bulletin text). The ratings are numbers, 1 (low) to 5 (very high), unlike the CAAML `mainValue` of a bulletin;
+// null: no rating, which is not a low danger
+export type AvalancheDanger = {
+  max: number | null;
+  low: number | null;
+  high: number | null;
+  // meters, or 'treeline'
+  elevationBound: string | null;
+  bands: { lower: string | null; upper: string | null; rating: number | null; period: string }[];
+  // the evolution after this day, not since the day before
+  trend: AvalancheTrend | null;
+  problems: string[];
+  aspects: string[];
+  validEnd: string | null;
+  // the same for the regions sharing a bulletin (it changes at each publication); null groups nothing
+  groupId: string | null;
 };
-export type RegionRatings = { regions: RegionRating[] };
+
+// the snow of a region on the day it fell or was measured: centimetres and meters, raw values with their elevation. A
+// missing figure is null or left out, never 0
+export type AvalancheSnow = {
+  new: { elevation: number; min: number; max: number; forecast: boolean }[];
+  depth: { elevation: number; north: number | null; south: number | null }[];
+  // the lower limit of the continuous snow cover
+  limit: { north: number | null; south: number | null } | null;
+};
+
+// one EAWS micro-region and one day. `date` does not mean the same for both: the day the bulletin is valid for (often
+// tomorrow) for the danger, the day the snow fell for the snow. `danger` and `snow` are absent when not asked, null
+// without data
+export type AvalancheDay = {
+  region: string;
+  date: string;
+  danger?: AvalancheDanger | null;
+  snow?: AvalancheSnow | null;
+};
+export type AvalancheDays = { days: AvalancheDay[] };
+export type AvalancheDangerDay = AvalancheDay & { danger: AvalancheDanger };
+
+// one EAWS micro-region, without its polygon
+export type AvalancheRegion = {
+  id: string;
+  name: string;
+  country: string | null;
+  // a point inside the region, [lon, lat]
+  center: [number, number];
+  // [west, south, east, north]
+  bbox: [number, number, number, number];
+  // null when no service we read covers the region; 'rating': only the danger
+  service: { id: string; name: string; url: string | null; coverage: 'bulletin' | 'rating' } | null;
+  hasPdf: boolean;
+};
 
 // one EAWS micro-region (GeoJSON properties, WGS84 polygon): what the map layer draws and bulletin-regions.ts
 // intersects a route or an outing against. country/provider are null for a region with no service reading it yet.
@@ -127,19 +167,7 @@ export type AvalancheRegionProperties = {
   startDate?: string;
   endDate?: string;
 };
-export type AvalancheRegions = FeatureCollection<Geometry, AvalancheRegionProperties>;
-
-export type AvalancheServiceCoverage = 'bulletin' | 'rating' | 'none';
-// an EAWS service (SLF, AINEVA...): the regions it covers, and coverage (full CAAML, danger-only, or not read)
-export type AvalancheService = {
-  id: string;
-  name: string;
-  coverage: AvalancheServiceCoverage;
-  // the official page(s) of the service, by language when the service gives several
-  urls?: Record<string, string>;
-  regions: string[];
-};
-export type AvalancheServices = { services: AvalancheService[] };
+export type AvalanchePolygons = FeatureCollection<Geometry, AvalancheRegionProperties>;
 
 class AvalancheBulletinService {
   http: HttpClient;
@@ -148,86 +176,61 @@ class AvalancheBulletinService {
     this.http = new HttpClient({ baseURL: config.urls.api });
   }
 
-  /** The last bulletins published for an EAWS region (FR-03, CH-4231...): none out of season */
-  getLatestBulletins(regionId: string, lang?: string, signal?: AbortSignal) {
-    const code = apiLang(lang);
-    const params = code ? { lang: code } : {};
-    return this.http
-      .get<AvalancheBulletins>(`/avalanche-bulletins/regions/${regionId}/latest`, { params, signal })
-      .then((response) => response.data.bulletins);
-  }
-
   /**
-   * The bulletins of an EAWS region for a day (YYYY-MM-DD, the day they are valid for): none when the API has nothing
-   * stored for it (404)
+   * The bulletins of an EAWS region (FR-03, CH-4231...) still valid ('latest'), or those of a day (YYYY-MM-DD, the day
+   * they are valid for): none when the API has none
    */
-  getBulletinsOfDay(regionId: string, day: string, lang?: string, signal?: AbortSignal) {
+  getBulletins(regionId: string, date = 'latest', lang?: string, signal?: AbortSignal) {
     const code = apiLang(lang);
-    const params = code ? { lang: code } : {};
+    const params = { region: regionId, date, ...(code ? { lang: code } : {}) };
     return this.http
-      .get<AvalancheBulletins>(`/avalanche-bulletins/regions/${regionId}/${day}`, { params, signal })
-      .then((response) => response.data.bulletins)
-      .catch((error: unknown) => {
-        if (isHttpError(error) && error.response?.status === 404) return [];
-        throw error;
-      });
+      .get<AvalancheBulletins>('/avalanche/bulletins', { params, signal })
+      .then((response) => response.data.bulletins);
   }
 
   /** The official PDF of a French massif, through the API: the key of Météo-France stays on the server */
   pdfUrl(regionId: string) {
-    return `${config.urls.api}/avalanche-bulletins/regions/${regionId}/latest/pdf`;
+    return `${config.urls.api}/avalanche/bulletins/${regionId}/pdf`;
   }
 
-  /** The danger summary of every EAWS region with a current rating: what the map layer colours itself with */
-  getLatestRatings(signal?: AbortSignal) {
+  /**
+   * The latest danger of every EAWS region, one row per region. The days differ between regions, and a row may be over
+   * (`danger.validEnd`)
+   */
+  getLatestDays(signal?: AbortSignal) {
     return this.http
-      .get<RegionRatings>('/avalanche-bulletins/ratings/latest', { signal })
+      .get<AvalancheDays>('/avalanche/days', { params: { date: 'latest' }, signal })
+      .then((response) => response.data.days.filter((day): day is AvalancheDangerDay => !!day.danger));
+  }
+
+  /** The snow of every EAWS region that has some, from a day to another (YYYY-MM-DD, both included) */
+  getSnowDays(from: string, to: string, signal?: AbortSignal) {
+    return this.http
+      .get<AvalancheDays>('/avalanche/days', { params: { from, to, include: 'snow' }, signal })
+      .then((response) => response.data.days);
+  }
+
+  /** The EAWS micro-regions valid today, with or without a bulletin, without their polygons */
+  getRegions(lang?: string, signal?: AbortSignal) {
+    const code = apiLang(lang);
+    const params = code ? { lang: code } : {};
+    return this.http
+      .get<{ regions: AvalancheRegion[] }>('/avalanche/regions', { params, signal })
       .then((response) => response.data.regions);
   }
 
-  /** The ratings of a day (YYYY-MM-DD): none when the API has nothing stored for it (404) */
-  getRatingsOfDay(day: string, signal?: AbortSignal) {
-    return this.http
-      .get<RegionRatings>(`/avalanche-bulletins/ratings/${day}`, { signal })
-      .then((response) => response.data.regions)
-      .catch((error: unknown) => {
-        if (isHttpError(error) && error.response?.status === 404) return [];
-        throw error;
-      });
-  }
-
   /**
-   * The EAWS services, and the regions they cover: not built yet on every deployment (preprod before production), so a
-   * missing endpoint (404) degrades to no service known, rather than failing the map layer
+   * The polygons of the EAWS micro-regions valid today, simplified, as GeoJSON (WGS84): drawn by the map layer, and
+   * tested against a document's geometry by bulletin-regions.ts. Fetched for the whole of Europe rather than
+   * bbox-per-move: the simplified set is small (~500 regions), so one request (cached by `avalanche-regions.ts`, one
+   * ETag) is simpler and cheaper than refetching while panning.
    */
-  getServices(signal?: AbortSignal) {
-    return this.http
-      .get<AvalancheServices>('/avalanche-bulletins/services', { signal })
-      .then((response) => response.data.services)
-      .catch((error: unknown) => {
-        if (isHttpError(error) && error.response?.status === 404) return [];
-        throw error;
-      });
-  }
-
-  /**
-   * The EAWS micro-regions valid today, simplified, as GeoJSON (WGS84): drawn by the map layer, and tested against a
-   * document's geometry by bulletin-regions.ts. None when the endpoint is not deployed (404). Fetched for the whole of
-   * Europe rather than bbox-per-move: the simplified set is small (~500 regions), so one request (cached by
-   * `avalanche-regions.ts`, one ETag) is simpler and cheaper than refetching while panning.
-   */
-  getRegions(lang?: string, signal?: AbortSignal) {
+  getRegionPolygons(lang?: string, signal?: AbortSignal) {
     const code = apiLang(lang);
     const params = { simplified: 1, ...(code ? { lang: code } : {}) };
     return this.http
-      .get<AvalancheRegions>('/avalanche-regions', { params, signal })
-      .then((response) => response.data)
-      .catch((error: unknown) => {
-        if (isHttpError(error) && error.response?.status === 404) {
-          return { type: 'FeatureCollection', features: [] } as AvalancheRegions;
-        }
-        throw error;
-      });
+      .get<AvalanchePolygons>('/avalanche/regions/polygons', { params, signal })
+      .then((response) => response.data);
   }
 }
 

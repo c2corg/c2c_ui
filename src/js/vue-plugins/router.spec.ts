@@ -5,6 +5,7 @@ import router from './router';
 
 import { MAP_STATE_URL_KEYS } from '@/components/map/map-url-keys';
 import bus from '@/js/event-bus';
+import { queryFromState, stateFromQuery } from '@/views/portals/conditions/conditions-query';
 
 // what the scroll behavior gives: a position, false or nothing
 type ScrollResult = Awaited<ReturnType<RouterScrollBehavior>>;
@@ -83,6 +84,20 @@ describe('router scroll behavior', () => {
     const stations = (query = {}) => route('', query, '/snow-stations');
     expect(scrollBehavior(stations({ open: 'pyrenees,corsica' }), stations({ open: 'pyrenees' }), null)).toBe(false);
     expect(scrollBehavior(stations(), stations({ open: 'pyrenees' }), null)).toBe(false);
+    // the filters and the sort of the conditions: all the keys that page writes
+    const all = {
+      q: 'a',
+      c: 'FR',
+      danger: '1',
+      snow: '5',
+      km: '10',
+      days: '1',
+      alt: '1500',
+      sort: '-snow',
+      group: '0',
+    };
+    expect(queryFromState(stateFromQuery(all))).toEqual(all);
+    expect(scrollBehavior(route('', all, '/conditions'), route('', {}, '/conditions'), null)).toBe(false);
     // not on a page without it
     expect(scrollBehavior(route('', { open: 'pyrenees' }), route(), null)).toEqual({ left: 0, top: 0 });
   });

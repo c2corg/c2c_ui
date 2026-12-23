@@ -1,7 +1,7 @@
 /*
- * The EAWS micro-regions, from the c2c API (avalanche-bulletin-service.ts#getRegions): a single, shared fetch, read
+ * The EAWS micro-regions, from the c2c API (avalanche-bulletin-service.ts#getRegionPolygons): a single, shared fetch, read
  * by the map layer (bulletins-overlay.ts) and by bulletin-regions.ts (which regions a route or an outing
- * crosses). Fetched once, not re-fetched while panning the map (see getRegions' doc): one promise per language,
+ * crosses). Fetched once, not re-fetched while panning the map (see getRegionPolygons' doc): one promise per language,
  * reused by every caller.
  */
 import { booleanIntersects as turfBooleanIntersects } from '@turf/boolean-intersects';
@@ -18,10 +18,10 @@ function fetchRegions(lang: string): Promise<RegionFeature[]> {
   let promise = regionsByLang.get(lang);
   if (!promise) {
     promise = avalancheBulletins
-      .getRegions(lang)
+      .getRegionPolygons(lang)
       .then((collection) => {
         if (!collection.features.length) {
-          regionsByLang.delete(lang); // none yet (endpoint not deployed): ask again next time
+          regionsByLang.delete(lang); // none (an empty database): ask again next time
         }
         return collection.features;
       })

@@ -17,7 +17,7 @@ const route = {
 const makeRegion = () => ({
   regionId: 'FR-03',
   name: 'Mont-Blanc (regions)',
-  rating: { regionId: 'FR-03', mainDate: '2026-01-01', maxRating: 4 },
+  rating: { region: 'FR-03', date: '2026-01-01', danger: { max: 4 } },
   failed: false,
 });
 // 2 below 2400 m, 3 above
@@ -35,7 +35,7 @@ vi.mock('@/components/yeti/bulletin-regions', () => ({
   findBulletinRegions: (...args: unknown[]) => findBulletinRegions(...args),
 }));
 
-const mountBox = async (isMobile = false, document: object = route, fetcher = () => getLatest) => {
+const mountBox = async (isMobile = false, document: object = route) => {
   const wrapper = mount(AvalancheBox, {
     props: { document: document as never },
     global: {
@@ -67,20 +67,18 @@ const mountBox = async (isMobile = false, document: object = route, fetcher = ()
     },
   });
   // the regions, then the bulletins once the browser is idle
-  await vi.waitFor(() => expect(fetcher()).toHaveBeenCalled());
+  await vi.waitFor(() => expect(getBulletins).toHaveBeenCalled());
   await flushPromises();
   return wrapper;
 };
 
-let getLatest: ReturnType<typeof vi.fn>;
-let getOfDay: ReturnType<typeof vi.fn>;
+let getBulletins: ReturnType<typeof vi.fn>;
 
 describe('AvalancheBox', () => {
   beforeEach(() => {
     // a new object each time: the box writes the bulletins and the failure onto its regions
     findBulletinRegions.mockImplementation(async () => [makeRegion()]);
-    getLatest = vi.spyOn(avalancheBulletins, 'getLatestBulletins').mockResolvedValue([bulletin] as never) as never;
-    getOfDay = vi.spyOn(avalancheBulletins, 'getBulletinsOfDay').mockResolvedValue([bulletin] as never) as never;
+    getBulletins = vi.spyOn(avalancheBulletins, 'getBulletins').mockResolvedValue([bulletin] as never) as never;
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -90,14 +88,14 @@ describe('AvalancheBox', () => {
   it('fetches the bulletins of the regions of the route in the background, and gives the danger at its elevation', async () => {
     const wrapper = await mountBox();
 
-    expect(getLatest).toHaveBeenCalledWith('FR-03', 'fr', expect.any(AbortSignal));
+    expect(getBulletins).toHaveBeenCalledWith('FR-03', 'latest', 'fr', expect.any(AbortSignal));
     // 3 at 3000 m, not the max (4) of the rating
     expect(wrapper.find('.icon-bra-level').text()).toBe('3');
     // the official bulletin, not the ENSG page; YETI on its bulletin
-    expect(wrapper.find('a[href]').attributes('href')).toMatch(/\/avalanche-bulletins\/regions\/FR-03\/latest\/pdf$/);
+    expect(wrapper.find('a[href]').attributes('href')).toMatch(/\/avalanche\/bulletins\/FR-03\/pdf$/);
     expect(JSON.parse(wrapper.find('.router-link').attributes('data-to')!).query).toEqual({ bulletin: 'FR-03' });
 
-    const signal = getLatest.mock.calls[0][2] as AbortSignal;
+    const signal = getBulletins.mock.calls[0][3] as AbortSignal;
     wrapper.unmount();
     expect(signal.aborted).toBe(true);
   });
@@ -108,7 +106,7 @@ describe('AvalancheBox', () => {
 
     expect(links).toHaveLength(2);
     const official = links[0];
-    expect(official.attributes('href')).toMatch(/\/avalanche-bulletins\/regions\/FR-03\/latest\/pdf$/);
+    expect(official.attributes('href')).toMatch(/\/avalanche\/bulletins\/FR-03\/pdf$/);
     expect(official.attributes('target')).toBe('_blank');
     expect(official.attributes('rel')).toBe('noopener');
     expect(JSON.parse(links[1].attributes('data-to')!).query).toEqual({ bulletin: 'FR-03' });
@@ -117,14 +115,14 @@ describe('AvalancheBox', () => {
 
   it('names a region by the bulletin, else by the regions of the API, else by its id', async () => {
     // no bulletin yet (being fetched): the name of the regions of the API
-    getLatest.mockReturnValue(new Promise(() => {}));
+    getBulletins.mockReturnValue(new Promise(() => {}));
     const pending = await mountBox();
     expect(pending.find('.avalanche-box').text()).toContain('Mont-Blanc (regions)');
     pending.unmount();
 
     // the bulletin names it
-    getLatest.mockClear();
-    getLatest.mockResolvedValue([bulletin] as never);
+    getBulletins.mockClear();
+    getBulletins.mockResolvedValue([bulletin] as never);
     const bulletinNamed = await mountBox();
     expect(bulletinNamed.find('.avalanche-box').text()).toContain('Mont-Blanc');
     expect(bulletinNamed.find('.avalanche-box').text()).not.toContain('(regions)');
@@ -132,8 +130,8 @@ describe('AvalancheBox', () => {
 
     // neither has a name
     findBulletinRegions.mockImplementation(async () => [{ ...makeRegion(), name: undefined }]);
-    getLatest.mockClear();
-    getLatest.mockReturnValue(new Promise(() => {}));
+    getBulletins.mockClear();
+    getBulletins.mockReturnValue(new Promise(() => {}));
     const unnamed = await mountBox();
     // the label of the region itself, not the id the modal's stub of the detail prints
     expect(unnamed.find('.avalanche-box .has-text-centered > span').text()).toBe('FR-03');
@@ -172,7 +170,7 @@ describe('AvalancheBox', () => {
   });
 
   it('opened before the browser is idle: fetches the bulletins at once, once', async () => {
-    getLatest.mockReturnValue(new Promise(() => {}));
+    getBulletins.mockReturnValue(new Promise(() => {}));
     const wrapper = mount(AvalancheBox, {
       props: { document: route as never },
       global: {
@@ -199,12 +197,12 @@ describe('AvalancheBox', () => {
     });
     await vi.waitFor(() => expect(wrapper.find('.bulletin-toggle').exists()).toBe(true));
     await wrapper.find('.bulletin-toggle').trigger('click');
-    expect(getLatest).toHaveBeenCalledTimes(1);
+    expect(getBulletins).toHaveBeenCalledTimes(1);
     // being fetched by the box, not by the detail
     expect(wrapper.find('.bulletin-panel .bulletin-detail').text()).toBe('true');
 
     await new Promise((resolve) => setTimeout(resolve, 300));
-    expect(getLatest).toHaveBeenCalledTimes(1);
+    expect(getBulletins).toHaveBeenCalledTimes(1);
     wrapper.unmount();
   });
 
@@ -228,13 +226,13 @@ describe('AvalancheBox', () => {
       geometry: route.geometry,
       associations: { routes: [{ document_id: 1, elevation_max: 3000, geometry: route.geometry }] },
     };
-    const mountOuting = (document: object = outing) => mountBox(false, document, () => getOfDay);
+    const mountOuting = (document: object = outing) => mountBox(false, document);
 
     it('fetches the bulletin of its first day, and gives the danger at its elevation', async () => {
       const wrapper = await mountOuting();
 
-      expect(getOfDay).toHaveBeenCalledWith('FR-03', '2026-02-10', 'fr', expect.any(AbortSignal));
-      expect(getLatest).not.toHaveBeenCalled();
+      expect(getBulletins).toHaveBeenCalledWith('FR-03', '2026-02-10', 'fr', expect.any(AbortSignal));
+      expect(getBulletins).not.toHaveBeenCalledWith('FR-03', 'latest', 'fr', expect.any(AbortSignal));
       // 2 at 2000 m (the route goes up to 3000 m), not the 4 of the rating of today
       expect(wrapper.find('.icon-bra-level').text()).toBe('2');
       // the day of the outing is the one of the page: no date line
@@ -260,7 +258,7 @@ describe('AvalancheBox', () => {
       const wrapper = await mountOuting({ ...outing, date_start: today });
       await wrapper.find('.bulletin-toggle').trigger('click');
 
-      expect(getOfDay).toHaveBeenCalledWith('FR-03', today, 'fr', expect.any(AbortSignal));
+      expect(getBulletins).toHaveBeenCalledWith('FR-03', today, 'fr', expect.any(AbortSignal));
       // the bulletin of its day, not flagged expired once it ends (at 18:00, the outing still today)
       expect(wrapper.find('.bulletin-detail').attributes('data-historical')).toBe('true');
       expect(wrapper.find('a[href]').exists()).toBe(false);
@@ -268,25 +266,25 @@ describe('AvalancheBox', () => {
     });
 
     it('is hidden until its bulletins are there', async () => {
-      getOfDay.mockReturnValue(new Promise(() => {}));
+      getBulletins.mockReturnValue(new Promise(() => {}));
       const wrapper = await mountOuting();
       expect(wrapper.find('.avalanche-box').exists()).toBe(false);
     });
 
     it('is hidden when the bulletins cannot be fetched', async () => {
-      getOfDay.mockRejectedValue(new Error('500'));
+      getBulletins.mockRejectedValue(new Error('500'));
       const wrapper = await mountOuting();
       expect(wrapper.find('.avalanche-box').exists()).toBe(false);
     });
 
     it('is hidden when no bulletin is stored for the day', async () => {
-      getOfDay.mockResolvedValue([]);
+      getBulletins.mockResolvedValue([]);
       const wrapper = await mountOuting();
       expect(wrapper.find('.avalanche-box').exists()).toBe(false);
     });
 
     it('shows the day of the bulletin when it is not the one of the outing', async () => {
-      getOfDay.mockResolvedValue([{ ...bulletin, customData: { ALBINA: { mainDate: '2026-02-11' } } }]);
+      getBulletins.mockResolvedValue([{ ...bulletin, customData: { ALBINA: { mainDate: '2026-02-11' } } }]);
       const wrapper = await mountOuting();
       expect(wrapper.text()).toContain('2026-02-11');
     });
