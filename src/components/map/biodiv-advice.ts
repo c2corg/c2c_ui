@@ -90,9 +90,10 @@ export function ruleFallbackIcon(rule: BiodivRule): string {
   return 'info';
 }
 
-// the description of an area as paragraphs of text: Biodiv'Sports gives HTML, with <br /> and entities
+// the description of an area as paragraphs of text: Biodiv'Sports gives HTML, with <br /> and entities. The text of
+// each paragraph, as the browser parses it, drops the tags and decodes the entities
 export const descriptionParagraphs = (html: string | null | undefined): string[] =>
   (html ?? '')
     .split(/<br ?\/?>/)
-    .map((paragraph) => (utils.decodeHtmlEntities(paragraph.replace(/<[^>]*>/g, '')) ?? '').trim())
+    .map((paragraph) => (utils.decodeHtmlEntities(paragraph) ?? '').trim())
     .filter(Boolean);
