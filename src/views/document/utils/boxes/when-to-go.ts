@@ -10,6 +10,8 @@ export interface WhenToGoMonth {
   outings: number;
   // the height of the bar: its outings compared with the busiest month of the route, 0 to 1; 0 out of season
   height: number;
+  // how crowded, compared with the months of the other routes of the activity: 0 (the least) to 1; null out of season
+  rank: number | null;
   inSeason: boolean;
   recommended: boolean;
 }
@@ -68,6 +70,7 @@ export function whenToGo(crowding: RouteCrowding): WhenToGo | null {
         month,
         outings: data?.outings ?? 0,
         height: season ? data!.outings / peak : 0,
+        rank: season ? (data!.rank ?? null) : null,
         inSeason: season,
         recommended: recommended.includes(month),
       };

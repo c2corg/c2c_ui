@@ -37,7 +37,8 @@ describe('whenToGo', () => {
     expect(result.busyness).toBe('very-busy');
     // the busiest month is the top of the chart; out of season: no bar
     expect(result.months[5]!.height).toBe(1);
-    expect(result.months[10]).toMatchObject({ outings: 2, height: 0, inSeason: false, recommended: false });
+    expect(result.months[10]).toMatchObject({ outings: 2, height: 0, rank: null, inSeason: false, recommended: false });
+    expect(result.months[9]!.rank).toBe(0.3);
     expect(result.months[0]).toMatchObject({ outings: 0, height: 0, inSeason: false });
   });
 

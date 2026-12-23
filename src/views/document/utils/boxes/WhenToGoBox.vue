@@ -1,15 +1,12 @@
 <template>
   <div v-if="result || softMobilityOutings" class="box no-print when-to-go-box">
-    <h2 class="title is-2" v-translate>When to go</h2>
+    <h2 class="title is-2">{{ $gettext('frequentation') }}</h2>
     <template v-if="result">
-      <p class="when-to-go-tags">
-        <span v-if="result.busyness" class="tag is-light">{{ busynessLabel }}</span>
-        <span v-if="periodLabel" class="when-to-go-period">
-          <strong>{{ result.quietCompared ? $gettext('Recommended period') : $gettext('Least busy period') }}</strong>
-          {{ periodLabel }}
-        </span>
+      <p v-if="result.busyness" class="when-to-go-tags">
+        <span class="tag when-to-go-busyness" :class="`is-${result.busyness}`">{{ busynessLabel }}</span>
       </p>
-      <!-- the outings by month, compared with the busiest one: green when there are few, grey when there are many -->
+      <!-- the outings by month, compared with the busiest one, in the colour of how crowded they say it was: green when
+           quiet, grey when crowded -->
       <div class="when-to-go-chart" role="img" :aria-label="chartLabel">
         <div
           v-for="month of result.months"
@@ -19,20 +16,21 @@
           :title="monthTitle(month)"
         >
           <div class="when-to-go-bar-area">
-            <div v-if="month.inSeason" class="when-to-go-bar" :style="barStyle(month.height)" />
+            <div v-if="month.inSeason" class="when-to-go-bar" :style="barStyle(month)" />
             <div v-else class="when-to-go-bar is-off-season" />
           </div>
           <span class="when-to-go-letter" aria-hidden="true">{{ $dateUtils.month(month.month).charAt(0) }}</span>
         </div>
       </div>
-      <p class="when-to-go-legend">
-        {{ $gettext('Outings by month. Grey dash: few or no outings.') }}
+      <p v-if="periodLabel" class="when-to-go-period">
+        <strong>{{ result.quietCompared ? $gettext('Recommended period') : $gettext('Least busy period') }}</strong>
+        {{ periodLabel }}
       </p>
     </template>
     <router-link
       v-if="softMobilityOutings"
       :to="{ name: 'outings', query: { r: String(document.document_id), owpt: 'true' } }"
-      class="button is-small is-primary is-outlined when-to-go-soft-mobility"
+      class="button is-primary when-to-go-soft-mobility"
     >
       <fa-icon icon="bus" />
       <span>{{
@@ -62,7 +60,7 @@ const props = defineProps({
   },
 });
 
-const { $gettext, $ngettext, $dateUtils } = useGlobalProperties();
+const { $gettext, $ngettext, $dateUtils, $language } = useGlobalProperties();
 
 const result = ref<WhenToGo | null>(null);
 // the outings of the route done by public transport (owpt), for the link to them
@@ -93,14 +91,15 @@ const busynessLabel = computed(() => {
   }
 });
 
-// "September – October", "January, March"
-const periodLabel = computed(() =>
-  periods(result.value?.recommended ?? [])
-    .map(([start, end]) =>
-      start === end ? $dateUtils.month(start) : `${$dateUtils.month(start)} – ${$dateUtils.month(end)}`
-    )
-    .join(', ')
-);
+// "April to June, September and October": the periods in words, as the language lists them
+const periodLabel = computed(() => {
+  const words = periods(result.value?.recommended ?? []).map(([start, end]) =>
+    start === end
+      ? $dateUtils.month(start)
+      : $gettext('%{start} to %{end}', 'period', { start: $dateUtils.month(start), end: $dateUtils.month(end) })
+  );
+  return words.length ? new Intl.ListFormat($language.current, { type: 'conjunction' }).format(words) : '';
+});
 
 const chartLabel = computed(() =>
   (result.value?.months ?? [])
@@ -116,11 +115,11 @@ function monthTitle(month: WhenToGoMonth) {
   });
 }
 
-// the height of the bar, and its colour: green for a low bar, grey for a high one
-function barStyle(height: number) {
-  const green = Math.round((1 - height) * 100);
+// the height of the bar (its outings), and its colour (how crowded): green when quiet, grey when crowded
+function barStyle(month: WhenToGoMonth) {
+  const green = Math.round((1 - (month.rank ?? 1)) * 100);
   return {
-    height: `${Math.max(height, 0.08) * 100}%`,
+    height: `${Math.max(month.height, 0.08) * 100}%`,
     backgroundColor: `color-mix(in oklab, var(--c2c-green) ${green}%, var(--c2c-grey-light))`,
   };
 }
@@ -128,11 +127,22 @@ function barStyle(height: number) {
 
 <style scoped>
 .when-to-go-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  align-items: center;
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+/* the colours of the bars: green when quiet, grey when crowded */
+.when-to-go-busyness.is-quiet {
+  background: color-mix(in oklab, var(--c2c-green) 20%, var(--app-surface));
+  color: color-mix(in oklab, var(--c2c-green) 55%, black);
+}
+
+.when-to-go-busyness.is-busy {
+  background: color-mix(in oklab, var(--c2c-green) 12%, var(--c2c-grey-lighter));
+}
+
+.when-to-go-busyness.is-very-busy {
+  background: var(--c2c-grey-lighter);
+  color: var(--c2c-grey-darker);
 }
 
 .when-to-go-chart {
@@ -173,20 +183,17 @@ function barStyle(height: number) {
 
 .is-recommended .when-to-go-letter {
   font-weight: bold;
-  color: var(--c2c-primary-text);
 }
 
-.when-to-go-legend {
-  margin-top: 0.25rem;
-  font-size: 0.75rem;
-  color: var(--app-text-muted);
+.when-to-go-period {
+  margin-top: 0.5rem;
 }
 
 .when-to-go-soft-mobility {
-  margin-top: 0.75rem;
+  margin-top: 1rem;
 }
 
 .when-to-go-soft-mobility .svg-inline--fa {
-  margin-right: 0.375rem;
+  margin-right: 0.5rem;
 }
 </style>
