@@ -1,0 +1,217 @@
+/**
+ * The layout blocks of the texts (v6_api #3058): cards, columns, tabs and modules, with which the members lay out a
+ * page of the wiki (the Itinévert page...) without any change of code. The API cooks them as:
+ *
+ *     <div c2c:role="cards"><p><a …>Title</a> description<br><a …>…</a></p></div>
+ *     <div c2c:role="columns"><div c2c:role="column">…</div>…</div>
+ *     <div c2c:role="tabs"><div c2c:role="tab" c2c:label="Day outings">…</div>…</div>
+ *     <div c2c:role="module" c2c:module="outings" c2c:options="count=3"></div>
+ *
+ * The columns are only styled (Markdown.vue). Each line of a cards block becomes a card, in the order written
+ * (layoutCards), the tabs get their buttons (layoutTabs), and the modules are filled by the components of
+ * markdown-modules.ts (readModules).
+ */
+
+/** What a card leads to, for its label and its colour */
+export type CardKind = 'video' | 'forum' | 'article' | 'outing' | 'route' | 'document' | 'link' | 'text';
+
+export type CardLabels = Record<CardKind, string>;
+
+// the documents of the internal links ([[articles/12|…]]) with a kind of their own
+const DOCUMENT_KINDS: Record<string, CardKind> = { articles: 'article', outings: 'outing', routes: 'route' };
+
+const FORUM_HOST = 'forum.camptocamp.org';
+
+/** The kind of a card, from its link */
+export function cardKind(link: HTMLAnchorElement | null): CardKind {
+  if (!link) {
+    return 'text';
+  }
+  if (link.getAttribute('c2c:role') === 'video') {
+    return 'video';
+  }
+  if (link.getAttribute('c2c:role') === 'internal-link') {
+    return DOCUMENT_KINDS[link.getAttribute('c2c:document-type') ?? ''] ?? 'document';
+  }
+  try {
+    if (new URL(link.getAttribute('href') ?? '', 'https://www.camptocamp.org').hostname === FORUM_HOST) {
+      return 'forum';
+    }
+  } catch {
+    // an address that does not parse: a plain link
+  }
+  return 'link';
+}
+
+/** The lines of a cards block: the nodes between its line breaks and paragraphs, without the blank ones */
+function cardLines(block: Element): Node[][] {
+  const lines: Node[][] = [];
+  let line: Node[] = [];
+  const end = () => {
+    if (line.some((node) => node.textContent?.trim() || (node instanceof Element && node.querySelector('img')))) {
+      lines.push(line);
+    }
+    line = [];
+  };
+  for (const child of Array.from(block.childNodes)) {
+    // a paragraph: its lines; any other element (a list, an image): a card of its own
+    if (child instanceof HTMLParagraphElement) {
+      for (const node of Array.from(child.childNodes)) {
+        if (node instanceof HTMLBRElement) {
+          end();
+        } else {
+          line.push(node);
+        }
+      }
+      end();
+    } else if (child instanceof HTMLUListElement || child instanceof HTMLOListElement) {
+      for (const item of Array.from(child.children)) {
+        line.push(...Array.from(item.childNodes));
+        end();
+      }
+    } else {
+      line.push(child);
+      if (child instanceof Element) {
+        end();
+      }
+    }
+  }
+  end();
+  return lines;
+}
+
+/**
+ * Turns each line of the cards blocks into a card: its first link (title of the card, kept as it is, so that a video
+ * still plays and an internal link still opens in the page), and the rest of the line as its description.
+ */
+export function layoutCards(container: HTMLElement, labels: CardLabels) {
+  for (const block of container.querySelectorAll<HTMLElement>('div[c2c\\:role=cards]')) {
+    const cards = cardLines(block).map((line) => {
+      const card = document.createElement('div');
+      const nodes = line;
+      const link =
+        (nodes.find((node) => node instanceof HTMLAnchorElement) as HTMLAnchorElement | undefined) ??
+        (nodes.map((node) => (node instanceof Element ? node.querySelector('a') : null)).find((found) => found) as
+          HTMLAnchorElement | undefined) ??
+        null;
+      const kind = cardKind(link);
+      card.className = `markdown-card is-${kind}`;
+
+      const band = document.createElement('div');
+      band.className = 'markdown-card-band';
+      band.setAttribute('aria-hidden', 'true');
+      const body = document.createElement('div');
+      body.className = 'markdown-card-body';
+      const label = document.createElement('span');
+      label.className = 'markdown-card-kind';
+      label.textContent = labels[kind];
+      body.append(label);
+
+      if (link && nodes.includes(link)) {
+        const title = document.createElement('span');
+        title.className = 'markdown-card-title';
+        title.append(link);
+        body.append(title);
+        const description = nodes.filter((node) => node !== link);
+        if (description.some((node) => node.textContent?.trim())) {
+          const text = document.createElement('span');
+          text.className = 'markdown-card-description';
+          text.append(...description);
+          // the dash or colon written between the link and its description
+          if (text.firstChild?.nodeType === Node.TEXT_NODE) {
+            text.firstChild.textContent = text.firstChild.textContent!.replace(/^[\s:–—-]+/, '');
+          }
+          body.append(text);
+        }
+      } else {
+        const text = document.createElement('span');
+        text.className = 'markdown-card-title';
+        text.append(...nodes);
+        body.append(text);
+      }
+      card.append(band, body);
+      return card;
+    });
+    block.replaceChildren(...cards);
+  }
+}
+
+export type TabLabels = { tabs: string };
+
+let tabsCount = 0;
+
+/** Gives each tabs block its buttons; the first tab is shown */
+export function layoutTabs(container: HTMLElement, labels: TabLabels) {
+  for (const block of container.querySelectorAll<HTMLElement>('div[c2c\\:role=tabs]')) {
+    const panels = Array.from(block.children).filter(
+      (child): child is HTMLElement => child instanceof HTMLElement && child.getAttribute('c2c:role') === 'tab'
+    );
+    if (!panels.length) {
+      continue;
+    }
+    const prefix = `markdown-tabs-${++tabsCount}`;
+    const list = document.createElement('div');
+    list.className = 'markdown-tablist';
+    list.setAttribute('role', 'tablist');
+    list.setAttribute('aria-label', labels.tabs);
+
+    const buttons = panels.map((panel, i) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.id = `${prefix}-tab-${i}`;
+      button.className = 'markdown-tab';
+      button.setAttribute('role', 'tab');
+      button.setAttribute('aria-controls', `${prefix}-panel-${i}`);
+      button.textContent = panel.getAttribute('c2c:label') ?? '';
+      panel.id = `${prefix}-panel-${i}`;
+      panel.setAttribute('role', 'tabpanel');
+      panel.setAttribute('aria-labelledby', button.id);
+      panel.tabIndex = 0;
+      return button;
+    });
+
+    const select = (index: number, focus = false) => {
+      buttons.forEach((button, i) => {
+        const selected = i === index;
+        button.setAttribute('aria-selected', String(selected));
+        button.tabIndex = selected ? 0 : -1;
+        panels[i].hidden = !selected;
+      });
+      if (focus) {
+        buttons[index].focus();
+      }
+    };
+    buttons.forEach((button, i) => {
+      button.addEventListener('click', () => select(i));
+      // the keys of the tabs pattern (WAI-ARIA)
+      button.addEventListener('keydown', (event) => {
+        const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: buttons.length - 1 }[event.key];
+        if (next !== undefined) {
+          event.preventDefault();
+          select((next + buttons.length) % buttons.length, true);
+        }
+      });
+    });
+    list.append(...buttons);
+    block.prepend(list);
+    select(0);
+  }
+}
+
+/** A module of a text: the element it fills, its name and its options (`count=3` gives { count: '3' }) */
+export type ModuleSlot = { element: HTMLElement; name: string; options: Record<string, string> };
+
+const OPTION_RE = /^([a-z][a-z0-9_-]{0,30})=([\w-]{1,60})$/;
+
+export function readModules(container: HTMLElement): ModuleSlot[] {
+  return Array.from(container.querySelectorAll<HTMLElement>('div[c2c\\:role=module]')).map((element) => {
+    const options: Record<string, string> = {};
+    for (const option of (element.getAttribute('c2c:options') ?? '').split(/\s+/)) {
+      const match = OPTION_RE.exec(option);
+      if (match) {
+        options[match[1]] = match[2];
+      }
+    }
+    return { element, name: element.getAttribute('c2c:module') ?? '', options };
+  });
+}

@@ -46,6 +46,10 @@ const RICH_CONTENT_ATTR_ALLOWLIST = [
   'c2c:video-id',
   'c2c:start',
   'c2c:form',
+  // the layout blocks (v6_api #3058, layout-blocks.ts)
+  'c2c:label',
+  'c2c:module',
+  'c2c:options',
 ];
 
 const RICH_CONTENT_CONFIG: Config = {

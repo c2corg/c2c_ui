@@ -39,6 +39,7 @@ const mountForm = async (proposition: object = town) => {
       },
       stubs: {
         FaIcon: true,
+        IconActivity: true,
         InputAddress: {
           emits: ['update:props'],
           setup: () => ({ proposition }),
@@ -81,7 +82,7 @@ describe('ItinevertLandingSearch', () => {
   it('starts with the first level, and has the activity alone when the user chooses the filters', async () => {
     const { wrapper, router } = await mountForm();
     expect(wrapper.findAll('.landing-level')[0].attributes('aria-pressed')).toBe('true');
-    await wrapper.find('select[id$=activity]').setValue('snowshoeing');
+    await wrapper.findAll('.landing-activity')[1].trigger('click');
     await wrapper.findAll('.landing-level')[4].trigger('click');
     await wrapper.find('input[type=date]').setValue('2026-12-19');
     await flushPromises();
@@ -95,14 +96,33 @@ describe('ItinevertLandingSearch', () => {
     });
   });
 
-  it('tells what the level filters, the dangerous one in red', async () => {
+  it('tells what each level filters, the dangerous one in red', async () => {
     const { wrapper } = await mountForm();
-    expect(wrapper.find('.landing-level-summary').text()).toBe(
+    const cards = wrapper.findAll('.landing-level');
+    expect(cards[0].find('.landing-level-summary').text()).toBe(
       'T1 to T2 · less than 600 m of height difference · one day at most'
     );
-    await wrapper.findAll('.landing-level')[3].trigger('click');
-    expect(wrapper.find('.landing-level-summary').classes()).toContain('is-dangerous');
-    expect(wrapper.find('.landing-level-summary').text()).toContain('T4 to T5');
+    expect(cards[3].find('.landing-level-summary').text()).toContain('T4 to T5');
+    expect(cards[3].classes()).toContain('is-dangerous');
+    await cards[3].trigger('click');
+    expect(cards[3].classes()).toContain('is-selected');
+    expect(cards[3].attributes('aria-pressed')).toBe('true');
+    expect(cards[0].attributes('aria-pressed')).toBe('false');
+  });
+
+  it('chooses the activity with its icon button', async () => {
+    const { wrapper, router } = await mountForm();
+    const buttons = wrapper.findAll('.landing-activity');
+    expect(buttons[0].attributes('aria-pressed')).toBe('true');
+    await buttons[1].trigger('click');
+    expect(buttons[1].attributes('aria-pressed')).toBe('true');
+    expect(buttons[0].attributes('aria-pressed')).toBe('false');
+    await wrapper.find('input[type=date]').setValue('2026-12-19');
+    await flushPromises();
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+
+    expect(router.currentRoute.value.query.act).toBe('snowshoeing');
   });
 
   it('shows when the search of the hub is not computed yet', async () => {
