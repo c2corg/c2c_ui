@@ -2713,6 +2713,14 @@ describe('C2cMap', () => {
       const { wrapper, map } = await mountMap({ protectionAreasByDefault: true });
       await moveTo(map, viewAround(6.8, 45.9, 5000));
       expect(areas(map).map((feature) => feature.properties!.large)).toEqual([false, true]);
+      // red for a regulation (a reserve), yellow for a recommendation (the area of a species), as on the Swiss map
+      expect(areas(map).map((feature) => feature.properties!.status)).toEqual(['recommended', 'regulated']);
+      expect(map.getLayer('protection-fill')).toMatchObject({
+        paint: {
+          'fill-color': ['match', ['get', 'status'], 'regulated', 'rgb(251, 52, 24)', 'rgb(251, 201, 0)'],
+        },
+      });
+      expect(map.paint['protection-line']['line-color']).toBe('rgb(128, 42, 66)');
       // at the default opacity of the layer (0.7): 0.35 for a small area, a third of it for a large one
       const [, , large, small] = map.paint['protection-fill']['fill-opacity'] as [string, unknown, number, number];
       expect(small).toBeCloseTo(0.35);
@@ -2829,7 +2837,7 @@ describe('C2cMap', () => {
       wrapper.unmount();
     });
 
-    it('colour the areas by kind, outline those that concern flying, and keep what concerns flying', async () => {
+    it('colour the areas by status, outline those that concern flying, and keep what concerns flying', async () => {
       const aerial = {
         ...area(1),
         name: 'Réserve naturelle nationale du Bout du Lac',
@@ -2845,11 +2853,13 @@ describe('C2cMap', () => {
       await moveTo(map, viewAround(6.8, 45.9, 500));
 
       const [first, second, third] = areas(map);
-      expect(first.properties).toMatchObject({ aerial: true, kind: 'nature-reserve' });
-      expect(second.properties).toMatchObject({ aerial: false, kind: 'other' });
-      expect(third.properties).toMatchObject({ aerial: false, kind: 'grouse' });
+      // a reserve, with regulations: red; the area of a species: yellow
+      expect(first.properties).toMatchObject({ aerial: true, status: 'regulated' });
+      expect(second.properties).toMatchObject({ aerial: false, status: 'recommended' });
+      expect(third.properties).toMatchObject({ aerial: false, status: 'recommended' });
       expect(JSON.parse(first.properties!.biodivData as string)).toMatchObject({
         kind: 'nature-reserve',
+        status: 'regulated',
         practices: [3, 1],
         elevation: 300,
         rules: [{ code: 'DRONE-FORBIDDEN' }],
@@ -2862,11 +2872,8 @@ describe('C2cMap', () => {
         filter: ['==', ['get', 'aerial'], true],
         paint: { 'line-color': 'rgb(30, 30, 30)', 'line-width': 2.5 },
       });
-      // a colour by kind, yellow for the others
-      const fillColor = (layer('protection-fill').paint as Record<string, unknown>)['fill-color'] as unknown[];
-      expect(fillColor.slice(0, 2)).toEqual(['match', ['get', 'kind']]);
-      expect(fillColor).toContain('grouse');
-      expect(fillColor.at(-1)).toBe('rgb(251, 201, 0)');
+      // the kind of a species stays in the card of the area
+      expect(JSON.parse(third.properties!.biodivData as string)).toMatchObject({ kind: 'grouse' });
       expect(map.layout['protection-line-aerial'].visibility).toBe('visible');
       wrapper.unmount();
     });
@@ -2890,6 +2897,33 @@ describe('C2cMap', () => {
       },
     };
 
+    it('tells the area under the pointer in a tooltip: its name, its status and its kind', async () => {
+      vi.mocked(biodivSportsService.fetchData).mockResolvedValue({ data: { results: [] } } as never);
+      const { wrapper, map } = await mountMap({ protectionAreasByDefault: true });
+      const tooltip = () => wrapper.find('.protection-tooltip');
+      map.rendered = [area];
+      map.fire('mousemove', {
+        point: { x: 10, y: 10 },
+        lngLat: { lng: 6.8, lat: 45.9 },
+        originalEvent: { buttons: 0 },
+      });
+      await flushPromises();
+      expect(tooltip().isVisible()).toBe(true);
+      expect(tooltip().text()).toContain('Réserve des Bauges');
+      expect(tooltip().text()).toContain('Regulated area · Nature reserve');
+      expect(state.markers.some((marker) => marker.element === tooltip().element && marker.added)).toBe(true);
+
+      map.rendered = [];
+      map.fire('mousemove', {
+        point: { x: 10, y: 10 },
+        lngLat: { lng: 6.8, lat: 45.9 },
+        originalEvent: { buttons: 0 },
+      });
+      await flushPromises();
+      expect(tooltip().isVisible()).toBe(false);
+      wrapper.unmount();
+    });
+
     it('opens in the sheet of the map, in the place of that of a document, and can be dismissed by the user', async () => {
       vi.mocked(biodivSportsService.fetchData).mockResolvedValue({ data: { results: [] } } as never);
       const { wrapper, map } = await mountMap({ protectionAreasByDefault: true });
@@ -2902,7 +2936,8 @@ describe('C2cMap', () => {
       expect(sheet().exists()).toBe(true);
       expect(sheet().find('h2').text()).toBe('Réserve des Bauges');
       const card = sheet().text();
-      expect(card).toContain('Sensitive area');
+      // a nature reserve: a regulation
+      expect(card).toContain('Regulated area');
       expect(card).toContain('Nature reserve');
       expect(card).toContain('Contact OFB');
       expect(card).toContain('Learn more');

@@ -7,13 +7,14 @@
     :title="data.title || $gettext(kind.label)"
     @close="$emit('close')"
   >
-    <!-- its kind, in its colour on the map -->
-    <template #icon><span class="biodiv-kind-color" :style="{ backgroundColor: kind.color }" /></template>
+    <!-- its status, in its colour on the map: regulated (red) or recommended (yellow) -->
+    <template #icon><span class="biodiv-kind-color" :style="{ backgroundColor: status.color }" /></template>
     <!-- the kinds of biodiv-areas.ts: $gettext('Nature reserve') $gettext('Biotope protection order')
          $gettext('Wildlife quiet zone') $gettext('Hunting reserve or research area') $gettext('Grouse and ptarmigan')
          $gettext('Birds of prey and cliff birds') $gettext('Ibex, chamois and bats') $gettext('Other sensitive area') -->
     <template #subtitle>
-      <span class="area-header">{{ sensitiveAreaHeader($gettext) }}</span>
+      <!-- $gettext('Regulated area') $gettext('Recommended area') -->
+      <span class="area-header">{{ $gettext(status.label) }}</span>
       <span class="biodiv-kind">{{ $gettext(kind.label) }}</span>
     </template>
     <div class="area-card">
@@ -69,11 +70,12 @@ import { computed } from 'vue';
 
 import DocumentSheet from './DocumentSheet.vue';
 import {
+  BIODIV_STATUSES,
   biodivKindOf,
   biodivRuleName,
+  biodivStatus,
   isAerialArea,
   isAerialRule,
-  sensitiveAreaHeader,
   type BiodivRule,
 } from './biodiv-areas';
 
@@ -98,8 +100,13 @@ const descriptionParagraphs = computed(() =>
     .map((paragraph) => utils.decodeHtmlEntities(paragraph))
 );
 
-// its kind (nature reserve, grouse...), in the colour of the map
+// its kind (nature reserve, grouse...), and its status, in its colour on the map
 const kind = computed(() => biodivKindOf(props.data.kind as string | undefined));
+const status = computed(() =>
+  props.data.status
+    ? BIODIV_STATUSES[props.data.status === 'regulated' ? 'regulated' : 'recommended']
+    : BIODIV_STATUSES[biodivStatus(props.data.kind as string | undefined, props.data.rules as BiodivRule[] | undefined)]
+);
 
 // whether the area concerns flying (Biodiv'Sports practice "Aerial"), and its regulations, those about flying first
 const aerial = computed(() => isAerialArea(props.data.practices as number[] | undefined));
@@ -165,6 +172,7 @@ const period = computed(() => {
 .biodiv-kind-color {
   width: 1.1rem;
   height: 1.1rem;
+  border: 1px solid rgb(128, 42, 66);
   border-radius: 3px;
   opacity: 0.8;
 }

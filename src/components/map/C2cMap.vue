@@ -524,6 +524,17 @@
       </template>
     </div>
 
+    <!-- the sensitive area under the pointer: its name, its status and its kind; its card on a click -->
+    <div ref="protectionTooltip" v-show="protectionTooltip" class="ol-track-tooltip protection-tooltip">
+      <template v-if="protectionTooltip">
+        <strong>{{ protectionTooltip.title }}</strong>
+        <span class="track-meta">
+          <span class="protection-tooltip-color" :style="{ backgroundColor: protectionTooltip.color }" />
+          {{ protectionTooltip.meta }}
+        </span>
+      </template>
+    </div>
+
     <!-- the tracks under a click or a tap, in the map: the most recent outings first -->
     <div
       v-if="showDensityOverlays"
@@ -686,7 +697,16 @@ import MapEditToolbar, { type MapEditAction } from './MapEditToolbar.vue';
 import OverlayChip from './OverlayChip.vue';
 import SwissProtectionAreaInformation from './SwissProtectionAreaInformation.vue';
 import WinterRouteSheet from './WinterRouteSheet.vue';
-import { BIODIV_KINDS, biodivKind, isAerialArea, isLargeArea, OTHER_KIND, type BiodivRule } from './biodiv-areas';
+import {
+  BIODIV_STATUSES,
+  biodivKind,
+  biodivKindOf,
+  biodivStatus,
+  isAerialArea,
+  isLargeArea,
+  PROTECTION_OUTLINE_COLOR,
+  type BiodivRule,
+} from './biodiv-areas';
 import { useDefaultOverlayButtons, defaultOverlays } from './default-overlays';
 import {
   DENSITY_FETCH_DEBOUNCE,
@@ -874,12 +894,15 @@ export type UserTrack = { id: string; color: string; geometry: Geometry };
 // their thicker dark outline
 // the fill of a large area (biodiv-areas.ts), a part of that of the others
 const LARGE_AREA_FILL = 0.3;
-const PROTECTION_FILL_COLOR = [
+// the colour of an area, by its status (biodiv-areas.ts): red, a regulation; yellow, a recommendation; as on the Swiss
+// map of the tranquillity zones
+const PROTECTION_FILL_COLOR: ExpressionSpecification = [
   'match',
-  ['get', 'kind'],
-  ...BIODIV_KINDS.flatMap(({ kind, color }) => [kind, color]),
-  OTHER_KIND.color,
-] as unknown as ExpressionSpecification; // the spread of pairs is valid but too loose for the tuple type
+  ['get', 'status'],
+  'regulated',
+  BIODIV_STATUSES.regulated.color,
+  BIODIV_STATUSES.recommended.color,
+];
 
 // a geometry edited on the map (track-editor.ts), in degrees: the point of a document, its lines or the rings of its
 // area; what can be changed. A new `key`: another geometry, its history starts again (else a new geometry given is a
@@ -2012,8 +2035,9 @@ function showLayers() {
   ]);
   map.setPaintProperty('protection-fill', 'fill-layer-blend', is3d.value ? 'multiply' : 'normal');
   set('protection-line', protection);
-  map.setPaintProperty('protection-line', 'line-color', is3d.value ? 'rgb(120, 95, 0)' : 'rgb(100, 100, 100)');
-  map.setPaintProperty('protection-line', 'line-opacity', is3d.value ? 0.6 : opacity * 0.5);
+  // a dark outline, as on the Swiss map
+  map.setPaintProperty('protection-line', 'line-color', is3d.value ? 'rgb(120, 95, 0)' : PROTECTION_OUTLINE_COLOR);
+  map.setPaintProperty('protection-line', 'line-opacity', is3d.value ? 0.6 : opacity);
   // the areas that concern flying stand out: a thicker dark outline, as opaque as the setting
   set('protection-line-aerial', protection);
   map.setPaintProperty('protection-line-aerial', 'line-opacity', is3d.value ? 0.9 : opacity);
@@ -2400,6 +2424,38 @@ function onPointerMove(event: MapMouseEvent) {
   } else {
     hideTrackTooltip();
   }
+  // a sensitive area, where there is neither a document nor a track: what it is, its card on a click
+  const area = !track && !key && !userTrack ? protectionAreaAt(event.point) : null;
+  if (area) {
+    protectionTooltip.value = area;
+    protectionTooltipMarker?.setLngLat(event.lngLat).addTo(map!);
+    pointerCursor.value ??= 'pointer';
+  } else {
+    hideProtectionTooltip();
+  }
+}
+
+// the sensitive area under the pointer, told by its tooltip
+const protectionTooltipEl = useTemplateRef<HTMLElement>('protectionTooltip');
+const protectionTooltip = ref<{ title: string; meta: string; color: string } | null>(null);
+let protectionTooltipMarker: Marker | null = null;
+function protectionAreaAt(point: Point2D) {
+  if (!protectionAreasVisible.value) return null;
+  const hit = hitsAt(point, 0, ['protection-fill'])[0];
+  if (!hit) return null;
+  const data = JSON.parse(hit.properties.biodivData as string) as {
+    title?: string;
+    kind?: string;
+    status?: string;
+    rules?: BiodivRule[];
+  };
+  const status = BIODIV_STATUSES[data.status === 'regulated' ? 'regulated' : biodivStatus(data.kind, data.rules)];
+  const kind = $gettext(biodivKindOf(data.kind).label);
+  return { title: data.title || kind, meta: `${$gettext(status.label)} · ${kind}`, color: status.color };
+}
+function hideProtectionTooltip() {
+  protectionTooltip.value = null;
+  protectionTooltipMarker?.remove();
 }
 
 // the hover of the documents (their highlight, their tooltip), not the cursor: whoever has the pointer sets it
@@ -2415,6 +2471,7 @@ function clearDocumentHover() {
   }
   moveTrackCursor(null);
   hideTrackTooltip();
+  hideProtectionTooltip();
 }
 
 function onPointerOut() {
@@ -2427,6 +2484,7 @@ function onPointerOut() {
   moveTrackCursor(null);
   pointerCursor.value = null;
   hideTrackTooltip();
+  hideProtectionTooltip();
 }
 
 function openTab(location: RouteLocationRaw) {
@@ -3910,6 +3968,7 @@ function loadProtectionAreas() {
       const results = (response as { data?: { results?: BiodivResult[] } } | undefined)?.data?.results ?? [];
       for (const result of results) {
         const kind = biodivKind(result.name);
+        const status = biodivStatus(kind, result.rules);
         biodivAreas.set(result.id, {
           type: 'Feature',
           geometry: result.geometry,
@@ -3918,12 +3977,13 @@ function loadProtectionAreas() {
             aerial: isAerialArea(result.practices),
             // a lighter fill: it would cover the whole massif
             large: isLargeArea(result.geometry),
-            // its colour
-            kind,
+            // its colour: regulated or recommended
+            status,
             biodivData: JSON.stringify({
               source: 'biodivsports',
               title: result.name,
               kind,
+              status,
               description: result.description,
               infoUrl: result.info_url,
               kmlUrl: result.kml_url,
@@ -5108,6 +5168,8 @@ onMounted(() => {
   });
   created.on('mousemove', dispatchHover);
   created.on('mouseout', onPointerOut);
+  // it must not catch the pointer either
+  protectionTooltipMarker = new Marker({ element: protectionTooltipEl.value!, anchor: 'bottom', offset: [0, -12] });
   if (showDensityOverlays.value) {
     // it must not catch the pointer, or hovering the track would hide it
     trackTooltipMarker = new Marker({ element: trackTooltipEl.value!, anchor: 'bottom', offset: [0, -12] });
@@ -6012,6 +6074,16 @@ html[data-theme='dark'] .ol-control-use-map-as-filter.ol-control-use-map-as-filt
     color: var(--app-text-muted);
     font-size: 0.85em;
   }
+}
+
+.protection-tooltip-color {
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-right: 0.25em;
+  border: 1px solid rgb(128, 42, 66);
+  border-radius: 2px;
+  opacity: 0.8;
 }
 
 .ol-track-panel {

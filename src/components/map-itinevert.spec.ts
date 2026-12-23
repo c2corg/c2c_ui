@@ -161,7 +161,8 @@ describe('BiodivInformation', () => {
   it('is a sheet of the map, as those of the documents, with its header', () => {
     const wrapper = mountPeriod(months(0));
     expect(wrapper.find('.document-sheet.map-document-sheet').exists()).toBe(true);
-    expect(wrapper.find('.area-header').text()).toBe('Sensitive area');
+    // its status: recommended without regulations
+    expect(wrapper.find('.area-header').text()).toBe('Recommended area');
   });
 
   describe('flying', () => {
@@ -173,10 +174,16 @@ describe('BiodivInformation', () => {
       { code: 'NON-MOTORIZED-AIRCRAFT-REGULATED', name: 'Non-motorized aircraft regulated' },
     ];
 
-    it('shows the kind of the area in its colour on the map', () => {
+    it('shows the kind of the area, and its status in its colour on the map', () => {
       const wrapper = mountArea({ kind: 'grouse' });
       expect(wrapper.find('.biodiv-kind').text()).toBe('Grouse and ptarmigan');
-      expect(wrapper.find('.biodiv-kind-color').attributes('style')).toContain('rgb(150, 90, 200)');
+      // the area of a species: a recommendation, yellow
+      expect(wrapper.find('.area-header').text()).toBe('Recommended area');
+      expect(wrapper.find('.biodiv-kind-color').attributes('style')).toContain('rgb(251, 201, 0)');
+      // a reserve: a regulation, red
+      const reserve = mountArea({ kind: 'nature-reserve', status: 'regulated' });
+      expect(reserve.find('.area-header').text()).toBe('Regulated area');
+      expect(reserve.find('.biodiv-kind-color').attributes('style')).toContain('rgb(251, 52, 24)');
       expect(mountArea({}).find('.biodiv-kind').text()).toBe('Other sensitive area');
     });
 
