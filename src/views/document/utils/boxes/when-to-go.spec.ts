@@ -20,7 +20,7 @@ const crowding = (months: RouteCrowding['months'], rank: number | null = 0.9): R
 });
 
 describe('medianFrequentation', () => {
-  it('is what half of the answers reach', () => {
+  it('is what more than half of the answers reach', () => {
     // the Cosmiques in June and in September, Chamechaude in April
     expect(medianFrequentation({ quiet: 3, some: 19, crowded: 15, overcrowded: 49 })).toBe('overcrowded');
     expect(medianFrequentation({ quiet: 0, some: 15, crowded: 17, overcrowded: 9 })).toBe('crowded');
@@ -29,6 +29,11 @@ describe('medianFrequentation', () => {
 
   it('needs 5 answers', () => {
     expect(medianFrequentation({ quiet: 4, some: 0, crowded: 0, overcrowded: 0 })).toBeNull();
+  });
+
+  it('gives a tie to the more crowded', () => {
+    // the Cosmiques in August: half of the answers overcrowded
+    expect(medianFrequentation({ quiet: 0, some: 5, crowded: 14, overcrowded: 19 })).toBe('overcrowded');
   });
 });
 

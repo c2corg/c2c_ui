@@ -45,7 +45,8 @@ export function busynessOf(rank: number | null): Busyness | null {
   return rank >= 0.8 ? 'very-busy' : rank >= 0.5 ? 'busy' : 'quiet';
 }
 
-// the median answer: the first one that half of the answers reach; null with too few answers
+// the median answer: the first one that more than half of the answers reach (a tie goes to the more crowded: no month
+// recommended by a hair); null with too few answers
 export function medianFrequentation(counts: Record<Frequentation, number>): Frequentation | null {
   const total = FREQUENTATIONS.reduce((sum, level) => sum + counts[level], 0);
   if (total < MIN_ANSWERS) {
@@ -54,7 +55,7 @@ export function medianFrequentation(counts: Record<Frequentation, number>): Freq
   let reached = 0;
   for (const level of FREQUENTATIONS) {
     reached += counts[level];
-    if (reached * 2 >= total) {
+    if (reached * 2 > total) {
       return level;
     }
   }
