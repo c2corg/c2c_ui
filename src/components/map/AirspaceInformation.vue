@@ -20,8 +20,8 @@
             <span>{{ typeOf(airspace) }}</span>
           </p>
           <p class="airspace-name">{{ airspace.name || $gettext(airspaceTypeName(airspace.type)) }}</p>
-          <p>{{ $gettext('Floor') }}: {{ floorOf(airspace) }}</p>
-          <p>{{ $gettext('Ceiling') }}: {{ ceilingOf(airspace) }}</p>
+          <p>{{ $gettext('Floor: %{limit}', { limit: floorOf(airspace) }) }}</p>
+          <p>{{ $gettext('Ceiling: %{limit}', { limit: ceilingOf(airspace) }) }}</p>
         </li>
       </ul>
       <p v-if="hidden" class="airspace-more">{{ $gettext('+ %{count} more airspaces here', { count: hidden }) }}</p>
