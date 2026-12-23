@@ -8,6 +8,7 @@ import {
   faCompass as faCompassRegular,
   faFaceFrown as faFaceFrownRegular,
   faHourglass as faHourglassRegular,
+  faStar as faStarRegular,
   faTrashAlt as faTrashAltRegular,
   faWindowMaximize as faWindowMaximizeRegular,
 } from '@fortawesome/free-regular-svg-icons';
@@ -441,6 +442,7 @@ export default function install(app: App) {
     faClockRegular,
     faFaceFrownRegular,
     faHourglassRegular,
+    faStarRegular,
     faTrashAltRegular,
     faCompassRegular,
     faWindowMaximizeRegular,

@@ -12,10 +12,13 @@ vi.mock('@/js/itinevert-search', async (importOriginal) => ({
 }));
 
 const { default: ItinevertLandingSearch } = await import('./ItinevertLandingSearch.vue');
+const { rememberPlace, useRecentPlaces } = await import('@/js/recent-places');
 
 const hub = { id: 'stop_area:1', name: 'Grenoble', lon: 5.7, lat: 45.1, lines: 12, modes: {}, cached: true };
 
-const mountForm = async () => {
+const town = { geometry: { coordinates: [5.71464, 45.19143] } };
+
+const mountForm = async (proposition: object = town) => {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -32,8 +35,8 @@ const mountForm = async () => {
         FaIcon: true,
         InputAddress: {
           emits: ['update:props'],
-          template:
-            '<button type="button" class="town" @click="$emit(\'update:props\', { geometry: { coordinates: [5.71464, 45.19143] } })" />',
+          setup: () => ({ proposition }),
+          template: '<button type="button" class="town" @click="$emit(\'update:props\', proposition)" />',
         },
       },
     },
@@ -45,6 +48,7 @@ const mountForm = async () => {
 
 describe('ItinevertLandingSearch', () => {
   beforeEach(() => {
+    window.localStorage.clear();
     getHubs.mockReset().mockResolvedValue({ data: { insee: '38185', hubs: [hub] } });
     getReachable.mockReset().mockResolvedValue({ data: { origin: hub.id, date: '2026-12-19', routes: [] } });
   });
@@ -99,5 +103,27 @@ describe('ItinevertLandingSearch', () => {
 
     expect(router.currentRoute.value.name).toBe('home');
     expect(wrapper.find('.landing-search-error').text()).toContain('not known yet');
+  });
+
+  it('starts from a place chosen before: its town, from the cache of the API, and its hub', async () => {
+    const other = { ...hub, id: 'stop_area:2', name: 'Grenoble Universités' };
+    getHubs.mockResolvedValue({ data: { insee: '38185', hubs: [hub, other] } });
+    const place = { label: 'Grenoble', lon: 5.7146, lat: 45.1914, insee: '38185', hub: 'stop_area:2' };
+    rememberPlace(place);
+    const { wrapper } = await mountForm({ geometry: { coordinates: [place.lon, place.lat] }, place });
+
+    expect(getHubs).toHaveBeenCalledWith(place.lon, place.lat, expect.any(String), '38185');
+    expect((wrapper.find('select').element as HTMLSelectElement).value).toBe('stop_area:2');
+  });
+
+  it('keeps the town and the hub of a place chosen', async () => {
+    rememberPlace({ label: 'Grenoble', lon: 5.71464, lat: 45.19143 });
+    await mountForm();
+
+    expect(useRecentPlaces().recent.value[0]).toMatchObject({
+      insee: '38185',
+      hub: 'stop_area:1',
+      hubName: 'Grenoble',
+    });
   });
 });

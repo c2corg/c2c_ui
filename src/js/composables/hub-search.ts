@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import {
@@ -10,6 +10,7 @@ import {
   type Position,
   todayInFrance,
 } from '@/js/itinevert-search';
+import { type Place, updatePlace } from '@/js/recent-places';
 
 /** The next Saturday on or after `today` (YYYY-MM-DD): the default date of a search */
 export function nextSaturday(today: string): string {
@@ -74,6 +75,10 @@ export function useHubSearch(initialDate?: string) {
       const { data } = await getHubs(town.value.lon, town.value.lat, date.value, insee.value ?? undefined);
       insee.value = data.insee;
       hubs.value = data.hubs;
+      // the town of a place kept in this browser: its hubs are then read from the cache of the API, no Navitia call
+      if (data.insee && town.value) {
+        updatePlace(town.value, { insee: data.insee });
+      }
       // the hub chosen stays chosen; else the first: the API puts first the best for the address (a gate already
       // computed when it is nearly as good)
       if (!data.hubs.some((hub) => hub.id === origin.value)) {
@@ -90,14 +95,23 @@ export function useHubSearch(initialDate?: string) {
     }
   }
 
-  function selectTown(proposition: { geometry?: { coordinates?: number[] } } | '') {
+  function selectTown(proposition: { geometry?: { coordinates?: number[] }; place?: Place } | '') {
     const coordinates = proposition ? proposition.geometry?.coordinates : undefined;
+    // a place chosen before: its town and the hub chosen from it then
+    const place = proposition ? proposition.place : undefined;
     town.value = coordinates ? { lon: coordinates[0], lat: coordinates[1] } : null;
-    insee.value = null;
+    insee.value = place?.insee ?? null;
     hubs.value = [];
-    origin.value = null;
+    origin.value = place?.hub ?? null;
     void loadHubs();
   }
+
+  // the hub chosen from a place kept in this browser, proposed first next time
+  watch(selectedHub, (hub) => {
+    if (hub && town.value) {
+      updatePlace(town.value, { hub: hub.id, hubName: hub.name });
+    }
+  });
 
   return {
     today,
