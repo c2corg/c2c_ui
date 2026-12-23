@@ -88,7 +88,12 @@
             <div class="columns is-mobile is-vcentered">
               <div class="column has-text-centered">
                 <a href="http://www.geodata-paris.fr">
-                  <picture>
+                  <!-- the white version of the logo, from the graphic charter of the school -->
+                  <picture v-if="appSettings.effectiveTheme === 'dark'" key="dark">
+                    <source srcset="@/assets/img/yeti/logo-geodataparis-white.webp" type="image/webp" />
+                    <img src="@/assets/img/yeti/logo-geodataparis-white.png" alt="Logo Géodata Paris" loading="lazy" />
+                  </picture>
+                  <picture v-else key="light">
                     <source srcset="@/assets/img/yeti/logo-geodataparis.webp" type="image/webp" />
                     <source srcset="@/assets/img/yeti/logo-geodataparis.avif" type="image/avif" />
                     <img src="@/assets/img/yeti/logo-geodataparis.jpg" alt="Logo Géodata Paris" loading="lazy" />
@@ -101,6 +106,7 @@
                     <source srcset="@/assets/img/yeti/logo-fondation-petzl.webp" type="image/webp" />
                     <source srcset="@/assets/img/yeti/logo-fondation-petzl.avif" type="image/avif" />
                     <img
+                      class="yeti-logo-petzl"
                       src="@/assets/img/yeti/logo-fondation-petzl.jpg"
                       alt="Logo Fondation Petzl"
                       width="90"
@@ -150,8 +156,10 @@ import { useGlobalProperties } from '@/js/composables/global-properties';
 import { type Extent, extentToLonLat } from '@/js/geo/projection';
 import { scrollBehavior } from '@/js/reduced-motion';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
+import { useAppSettingsStore } from '@/stores/app-settings';
 import { useSyncedPreferencesStore } from '@/stores/synced-preferences';
 
+const appSettings = useAppSettingsStore();
 const Yetix = useYetixStore();
 
 defineOptions({ name: 'Yeti' });
@@ -551,6 +559,18 @@ function onSubmitDisclaimer() {
   box-shadow: none;
   background: none;
   mix-blend-mode: multiply;
+}
+
+/* the logos on the dark page: the black one of Petzl is a picture on white, inverted, and its background, then black,
+   disappears once screened; the one of Géodata Paris has its own white version */
+html[data-theme='dark'] .yeti-logos {
+  background: none;
+  box-shadow: none;
+  mix-blend-mode: screen;
+
+  .yeti-logo-petzl {
+    filter: invert(1);
+  }
 }
 
 .yeti-overlay {
