@@ -558,7 +558,7 @@ div[c2c\:role='cards'] {
   }
   .is-article > &,
   .is-document > & {
-    background: var(--c2c-success, #48c78e);
+    background: var(--c2c-green);
   }
   .is-outing > &,
   .is-route > & {
