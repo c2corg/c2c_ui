@@ -1,0 +1,78 @@
+import { mount } from '@vue/test-utils';
+import { describe, expect, it } from 'vitest';
+
+import ProtectionAreasNotice from './ProtectionAreasNotice.vue';
+
+import type { CrossedArea } from '@/components/map/protection-crossing';
+import { fakeGettext, fakeNgettext } from '@/js/gettext-test-utils';
+
+const area = (overrides: Partial<CrossedArea> = {}): CrossedArea => ({
+  id: 1,
+  title: 'Tétras-lyre - hiver',
+  kind: 'grouse',
+  infoUrl: 'https://biodiv-sports.fr/static/static_pages/?id=2',
+  description: 'Zone de tranquillité&nbsp;hivernale<br />Pour ne pas le <b>déranger</b> : restez sur les traces.',
+  period: Array.from({ length: 12 }, (_, month) => month < 4 || month === 11),
+  rules: [],
+  ...overrides,
+});
+
+const mountNotice = (areas: CrossedArea[]) =>
+  mount(ProtectionAreasNotice, {
+    props: { areas },
+    global: {
+      directives: { translate: {} },
+      stubs: { FaIcon: true },
+      config: {
+        globalProperties: {
+          $gettext: fakeGettext,
+          $ngettext: fakeNgettext,
+          $dateUtils: {
+            month: (month: number) => `month ${month}`,
+            hasSinglePeriod: () => true,
+          },
+        } as never,
+      },
+    },
+  });
+
+describe('ProtectionAreasNotice', () => {
+  it('says what to do in plain words, and folds the official description and its link', () => {
+    const wrapper = mountNotice([area()]);
+    expect(wrapper.find('.protection-area-advice').text()).toContain('keep to the existing tracks');
+    // advice, not a law: no rules and a species area
+    expect(wrapper.find('.protection-area-header .tag').text()).toBe('Recommended');
+    // the name is no link any more: the official page is under "Learn more"
+    expect(wrapper.find('.protection-area-header a').exists()).toBe(false);
+    const more = wrapper.find('details.protection-area-more');
+    expect(more.findAll('p').map((p) => p.text().replace(/\s+/g, ' '))).toEqual([
+      'Zone de tranquillité hivernale',
+      'Pour ne pas le déranger : restez sur les traces.',
+      'Grouse and ptarmigan · Official information',
+    ]);
+    expect(more.find('a').attributes('href')).toBe('https://biodiv-sports.fr/static/static_pages/?id=2');
+  });
+
+  it('shows the pictograms of the rules with their meaning, and marks the area as regulated', () => {
+    const wrapper = mountNotice([
+      area({
+        kind: 'nature-reserve',
+        rules: [
+          {
+            code: 'DOGS-LEASH',
+            name: 'Chiens autorisés, tenus en laisse',
+            pictogram: 'https://biodiv-sports.fr/media/upload/rules/DOGS-LEASH_111.svg',
+          },
+          { code: 'CLIMBING-REGULATED', name: 'Escalade réglementée', pictogram: 'https://x/NONE.svg' },
+        ],
+      }),
+    ]);
+    expect(wrapper.find('.protection-area-header .tag').text()).toBe('Regulated');
+    const rules = wrapper.findAll('.protection-area-rule');
+    expect(rules[0]!.find('img').attributes('src')).toContain('DOGS-LEASH_111.svg');
+    expect(rules[0]!.find('[role=tooltip]').text()).toContain('even a friendly dog frightens wildlife');
+    expect(rules[0]!.attributes('aria-label')).toBe('Chiens autorisés, tenus en laisse');
+    // no pictogram: an icon in its place
+    expect(rules[1]!.find('img').exists()).toBe(false);
+  });
+});

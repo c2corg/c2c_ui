@@ -4094,6 +4094,7 @@ function loadProtectionAreas() {
               title: result.name,
               kind: biodivKind(result.name),
               infoUrl: result.info_url || null,
+              description: result.description || null,
               period: result.period ?? null,
               rules: result.rules ?? [],
             }))

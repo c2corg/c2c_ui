@@ -3,20 +3,51 @@
     <strong v-translate>Sensitive areas</strong>
     <template v-if="areas.length">
       <p>{{ intro }}</p>
-      <ul>
-        <li v-for="area of areas" :key="area.id">
-          <a v-if="area.infoUrl" :href="area.infoUrl" target="_blank" rel="noopener">{{ area.title }}</a>
-          <span v-else>{{ area.title }}</span>
-          <span class="protection-area-kind">, {{ $gettext(biodivKindOf(area.kind).label) }}</span>
+      <div v-for="area of areas" :key="area.id" class="protection-area">
+        <p class="protection-area-header">
+          <span
+            v-if="isRegulatedArea(area.kind, area.rules)"
+            class="tag is-danger is-light"
+            :title="$gettext('Rules set by law: they must be followed')"
+            v-translate
+            >Regulated</span
+          >
+          <span v-else class="tag is-info is-light" :title="$gettext('Advice to protect wildlife')" v-translate
+            >Recommended</span
+          >
+          <strong>{{ area.title }}</strong>
           <span v-if="periodLabel(area.period)" class="protection-area-period">
             · {{ periodLabel(area.period) }}
             <span v-if="inForce(area.period)" class="tag is-warning is-light" v-translate>now</span>
           </span>
-          <span v-if="area.rules.length" class="protection-area-rules">
-            · {{ area.rules.map(biodivRuleName).join(', ') }}
-          </span>
-        </li>
-      </ul>
+        </p>
+        <p class="protection-area-advice">{{ kindAdvice(area.kind, $gettext) }}</p>
+        <ul v-if="area.rules.length" class="protection-area-rules">
+          <li v-for="rule of area.rules" :key="rule.code">
+            <button type="button" class="protection-area-rule" :aria-label="biodivRuleName(rule)">
+              <img v-if="rulePictogram(rule)" :src="rulePictogram(rule)!" alt="" loading="lazy" />
+              <fa-icon v-else icon="ban" />
+              <span class="protection-area-rule-tip" role="tooltip">
+                <strong>{{ biodivRuleName(rule) }}</strong>
+                <span v-if="ruleTip(rule, $gettext)">{{ ruleTip(rule, $gettext) }}</span>
+              </span>
+            </button>
+          </li>
+        </ul>
+        <details v-if="descriptionParagraphs(area.description).length || area.infoUrl" class="protection-area-more">
+          <summary v-translate>Learn more</summary>
+          <p v-for="(paragraph, i) of descriptionParagraphs(area.description)" :key="i">{{ paragraph }}</p>
+          <p class="protection-area-source">
+            {{ $gettext(biodivKindOf(area.kind).label) }}
+            <template v-if="area.infoUrl">
+              ·
+              <a :href="area.infoUrl" class="external-link" target="_blank" rel="noopener" v-translate
+                >Official information</a
+              >
+            </template>
+          </p>
+        </details>
+      </div>
       <p v-translate>Please refer to the map.</p>
     </template>
     <p v-else v-translate>There are sensitive areas on this route. Please refer to the map.</p>
@@ -26,6 +57,13 @@
 <script setup lang="ts">
 import { computed, type PropType } from 'vue';
 
+import {
+  descriptionParagraphs,
+  isRegulatedArea,
+  kindAdvice,
+  rulePictogram,
+  ruleTip,
+} from '@/components/map/biodiv-advice';
 import { biodivKindOf, biodivRuleName } from '@/components/map/biodiv-areas';
 import type { CrossedArea } from '@/components/map/protection-crossing';
 import { useGlobalProperties } from '@/js/composables/global-properties';
@@ -85,14 +123,87 @@ const inForce = (period: boolean[] | null) => !!period?.[new Date().getMonth()];
 </script>
 
 <style scoped>
-.protection-area-info ul {
-  margin: 0.25rem 0 0.5rem 1.25rem;
-  list-style: disc;
+.protection-area {
+  margin: 0.5rem 0;
 }
 
-.protection-area-kind,
+.protection-area-header .tag {
+  margin-right: 0.25rem;
+  vertical-align: text-bottom;
+}
+
 .protection-area-period,
+.protection-area-source {
+  font-size: 0.875rem;
+}
+
+.protection-area-advice {
+  margin-top: 0.125rem;
+}
+
 .protection-area-rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0.375rem 0;
+}
+
+/* the pictogram of a regulation, as on the signs of the parks; its meaning over it, on hover or on a tap (focus) */
+.protection-area-rule {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: white;
+  color: var(--app-text-muted);
+  cursor: help;
+}
+
+.protection-area-rule img {
+  width: 100%;
+  height: 100%;
+}
+
+.protection-area-rule-tip {
+  position: absolute;
+  bottom: calc(100% + 0.375rem);
+  left: 50%;
+  z-index: 10;
+  display: none;
+  width: max-content;
+  max-width: 16rem;
+  padding: 0.375rem 0.5rem;
+  border: 1px solid var(--app-border);
+  border-radius: 4px;
+  background: var(--app-surface);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  text-align: left;
+  transform: translateX(-50%);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+
+.protection-area-rule-tip > * {
+  display: block;
+}
+
+.protection-area-rule:hover .protection-area-rule-tip,
+.protection-area-rule:focus .protection-area-rule-tip {
+  display: block;
+}
+
+.protection-area-more summary {
+  cursor: pointer;
+  font-size: 0.875rem;
+}
+
+.protection-area-more p {
+  margin-top: 0.25rem;
   font-size: 0.875rem;
 }
 </style>

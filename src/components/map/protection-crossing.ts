@@ -13,6 +13,8 @@ export interface CrossedArea {
   // its kind (biodivKind), for its label
   kind: string;
   infoUrl: string | null;
+  // its description by Biodiv'Sports (HTML), often what to do there
+  description: string | null;
   // the 12 months, true when the area applies
   period: boolean[] | null;
   rules: BiodivRule[];
