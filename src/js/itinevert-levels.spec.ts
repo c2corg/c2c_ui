@@ -1,31 +1,35 @@
 import { describe, expect, it } from 'vitest';
 
-import { findLevel, ITINEVERT_LEVELS, levelToQuery } from './itinevert-levels';
+import { ITINEVERT_ACTIVITIES, ITINEVERT_LEVEL_IDS, levelPreset, levelToQuery } from './itinevert-levels';
 
 describe('the levels of the landing page', () => {
-  it('has the four levels, from the easiest to the most dangerous', () => {
-    expect(ITINEVERT_LEVELS.map((level) => level.id)).toEqual(['beginner', 'intermediate', 'confirmed', 'expert']);
+  it('has the five levels of the mockup, from the easiest to the choice of the user', () => {
+    expect(ITINEVERT_LEVEL_IDS).toEqual(['family', 'regular', 'confirmed', 'expert', 'custom']);
   });
 
-  it('turns a level into the filters of the routes listing', () => {
-    expect(levelToQuery(findLevel('beginner')!)).toEqual({ act: 'hiking', hrat: 'T1,T2', hdif: '0,600' });
-    expect(levelToQuery(findLevel('intermediate')!)).toEqual({ act: 'hiking', hrat: 'T1,T3', hdif: '0,1200' });
+  it('turns a level of hiking into the filters of the routes listing, as in the mockup', () => {
+    expect(levelToQuery('family', 'hiking')).toEqual({ act: 'hiking', hrat: 'T1,T2', hdif: '0,600', time: '1,1' });
+    expect(levelToQuery('regular', 'hiking')).toEqual({ act: 'hiking', hrat: 'T1,T3', hdif: '0,1200' });
+    expect(levelToQuery('confirmed', 'hiking')).toEqual({ act: 'hiking', hrat: 'T1,T3' });
+    expect(levelToQuery('expert', 'hiking')).toEqual({ act: 'hiking', hrat: 'T4,T5' });
   });
 
-  it('lifts the limit of height difference of the intermediate level for the confirmed one', () => {
-    const query = levelToQuery(findLevel('confirmed')!);
-    expect(query.hdif).toBeUndefined();
-    expect(query.hrat).toBe('T1,T4');
+  it('uses the rating scale of the activity', () => {
+    expect(levelToQuery('regular', 'snowshoeing')).toMatchObject({ act: 'snowshoeing', wrat: 'R1,R3' });
+    expect(levelToQuery('confirmed', 'skitouring')).toMatchObject({ act: 'skitouring', trat: '1.1,3.3' });
+    expect(levelToQuery('expert', 'mountain_climbing')).toMatchObject({ grat: 'D-,ED7' });
+    expect(levelToQuery('family', 'rock_climbing')).toMatchObject({ frat: '2,4c' });
   });
 
-  it('puts no limit of difficulty on the expert level', () => {
-    const query = levelToQuery(findLevel('expert')!);
-    expect(Object.keys(query)).toEqual(['act']);
-    expect(query.act.split(',')).toContain('mountain_climbing');
+  it('has a preset of every level for every activity', () => {
+    for (const activity of ITINEVERT_ACTIVITIES) {
+      for (const level of ITINEVERT_LEVEL_IDS.filter((id) => id !== 'custom')) {
+        expect(levelPreset(level, activity).rating).toBeDefined();
+      }
+    }
   });
 
-  it('finds no level for an unknown id', () => {
-    expect(findLevel('unknown')).toBeUndefined();
-    expect(findLevel(null)).toBeUndefined();
+  it('adds no filter but the activity when the user chooses the filters', () => {
+    expect(levelToQuery('custom', 'skitouring')).toEqual({ act: 'skitouring' });
   });
 });

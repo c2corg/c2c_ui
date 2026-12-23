@@ -6,40 +6,72 @@
       <img class="itinevert-logo" src="@/assets/img/logo_itinévert_orange.svg" alt="Itinévert" />
       <div>
         <h1 class="title is-3">{{ $gettext('Itinévert: soft mobility, ready to go') }}</h1>
-        <p class="subtitle is-5">
-          {{
-            $gettext('Find the mountain routes you can reach by public transport, from your town, on the day you want.')
-          }}
-        </p>
+        <p class="subtitle is-5">{{ $gettext('Routes you can reach by public transport from your home.') }}</p>
       </div>
     </header>
 
     <section class="box">
-      <h2 class="title is-4">{{ $gettext('Where do you want to leave from?') }}</h2>
       <itinevert-landing-search />
     </section>
 
-    <section class="box">
-      <h2 class="title is-4">{{ $gettext('Soft mobility features of camptocamp') }}</h2>
+    <section class="itinevert-section">
+      <h2 class="title is-4">{{ $gettext('On Camptocamp, you can') }}</h2>
       <div class="itinevert-features">
-        <article v-for="feature of features" :key="feature.icon" class="itinevert-feature">
+        <article v-for="feature of features" :key="feature.icon" class="box itinevert-feature">
           <fa-icon :icon="feature.icon" class="itinevert-feature-icon" aria-hidden="true" />
-          <div>
-            <h3 class="title is-6">{{ feature.title }}</h3>
-            <p>{{ feature.text }}</p>
-            <router-link v-if="feature.to" :to="feature.to">{{ feature.link }}</router-link>
-          </div>
+          <h3 class="title is-5">{{ feature.title }}</h3>
+          <p>{{ feature.text }}</p>
+          <router-link :to="feature.to" class="itinevert-feature-link">{{ feature.link }}</router-link>
         </article>
       </div>
     </section>
 
-    <section class="box">
-      <h2 class="title is-4">{{ $gettext('Partners') }}</h2>
+    <section class="itinevert-section">
+      <div class="itinevert-section-header">
+        <h2 class="title is-4">{{ $gettext('They went there without a car') }}</h2>
+        <router-link :to="{ name: 'outings', query: { owpt: 'true' } }">
+          {{ $gettext('All the outings with soft mobility') }}
+        </router-link>
+      </div>
+      <loading-notification :promise="outingsPromise" />
+      <div v-if="outings.length" class="itinevert-outings">
+        <document-card v-for="outing of outings" :key="outing.document_id" :document="outing" />
+      </div>
+    </section>
+
+    <section class="box itinevert-guide">
+      <div class="itinevert-guide-text">
+        <h2 class="title is-4">{{ $gettext('Prepare your outing without a car') }}</h2>
+        <p class="itinevert-guide-subtitle">
+          {{ $gettext('A guide written by the community, in the wiki of Camptocamp.') }}
+        </p>
+        <ul>
+          <li>{{ $gettext('Choose the direction of the loop according to the timetables of the way back') }}</li>
+          <li>{{ $gettext('Enjoy the traverses: no need to go back to the car') }}</li>
+          <li>{{ $gettext('Keep a margin before the last departure') }}</li>
+          <li>{{ $gettext('The last kilometre: seasonal buses, on-demand transport') }}</li>
+        </ul>
+      </div>
+      <div class="itinevert-guide-actions">
+        <router-link :to="{ name: 'article', params: { id: guideArticleId } }" class="button is-primary">
+          {{ $gettext('Read the guide') }}
+        </router-link>
+        <router-link
+          :to="{ name: 'article-edit', params: { id: guideArticleId, lang: $language.current } }"
+          class="button"
+        >
+          <fa-icon icon="edit" aria-hidden="true" />
+          <span>{{ $gettext('Complete the guide') }}</span>
+        </router-link>
+      </div>
+    </section>
+
+    <section class="itinevert-section">
+      <h2 class="title is-5">{{ $gettext('Partners') }}</h2>
       <ul class="itinevert-partners">
         <li v-for="partner of partners" :key="partner.name">
-          <a :href="partner.url" target="_blank" rel="noopener">
-            <img v-if="partner.logo" :src="partner.logo" :alt="partner.name" class="itinevert-partner-logo" />
-            <span v-else>{{ partner.name }}</span>
+          <a :href="partner.url" target="_blank" rel="noopener" class="itinevert-partner">
+            <img :src="partner.logo" :alt="partner.name" class="itinevert-partner-logo" />
           </a>
         </li>
       </ul>
@@ -48,56 +80,62 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue';
 import type { RouteLocationRaw } from 'vue-router';
 
 import ItinevertLandingSearch from '../../components/itinevert/ItinevertLandingSearch.vue';
 
+import c2c from '@/js/apis/c2c';
+import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { useGlobalProperties } from '@/js/composables/global-properties';
-import { ITINEVERT_GUIDE_ARTICLE_ID, ITINEVERT_PARTNERS } from '@/js/itinevert-landing';
+import { ITINEVERT_EXAMPLE_ROUTE_ID, ITINEVERT_GUIDE_ARTICLE_ID, ITINEVERT_PARTNERS } from '@/js/itinevert-landing';
 
 const { $gettext } = useGlobalProperties();
 
 const partners = ITINEVERT_PARTNERS;
+const guideArticleId = ITINEVERT_GUIDE_ARTICLE_ID;
 
-type Feature = { icon: string; title: string; text: string; link?: string; to?: RouteLocationRaw };
+// the latest outings made with soft mobility
+const outingsPromise = (c2c.outing as DocumentService).getAll({ owpt: 'true', limit: 3 });
+const outings = computed(() => outingsPromise.data?.documents ?? []);
+
+type Feature = { icon: string; title: string; text: string; link: string; to: RouteLocationRaw };
 
 const features: Feature[] = [
   {
-    icon: 'filter',
-    title: $gettext('"Soft mobility" filter of the topoguide'),
-    text: $gettext('Keep only the routes you can reach from your town without a car.'),
-    link: $gettext('Search the routes'),
-    to: { name: 'routes' },
-  },
-  {
-    icon: 'bus',
-    title: $gettext('"Public transport" filter of the topoguide'),
-    text: $gettext('Keep only the routes with an access by public transport.'),
-    link: $gettext('Routes accessible by public transport'),
+    icon: 'compass',
+    title: $gettext('Filter the routes'),
+    text: $gettext(
+      'In the Topoguide, with the filter "Accessible by public transport", or by searching the routes from your home.'
+    ),
+    link: $gettext('Open the topoguide'),
     to: { name: 'routes', query: { rtp: 'true' } },
   },
   {
-    icon: 'info-circle',
-    title: $gettext('Access by public transport of the routes'),
-    text: $gettext('The route pages tell how to get to the departure by public transport.'),
-  },
-  {
     icon: 'route',
-    title: $gettext('Route planner'),
-    text: $gettext('Compute the journey to the start of a route, from your address, on the day of your outing.'),
+    title: $gettext('Compute your journey'),
+    text: $gettext(
+      'On the page of a route: the accessibility box, the stops nearby and the computation of the journey from your home.'
+    ),
+    link: $gettext('See an example of route page'),
+    to: { name: 'route', params: { id: ITINEVERT_EXAMPLE_ROUTE_ID } },
   },
   {
-    icon: 'search',
-    title: $gettext('Outings search'),
-    text: $gettext('Filter the outings of the community made with soft mobility.'),
-    link: $gettext('Outings with soft mobility'),
+    icon: 'sun',
+    title: $gettext('Find outings without a car'),
+    text: $gettext(
+      'With the filter "Outing with soft mobility", for ideas of outings by public transport, by bike, on foot or otherwise!'
+    ),
+    link: $gettext('See these outings'),
     to: { name: 'outings', query: { owpt: 'true' } },
   },
   {
-    icon: 'book-open',
-    title: $gettext('Community guide'),
-    text: $gettext('A guide written and edited by the community to travel to the mountains with soft mobility.'),
-    link: $gettext('Read the guide'),
+    icon: 'newspaper',
+    title: $gettext('Contribute to the wiki'),
+    text: $gettext(
+      'Fill in the public transport of the access points and tick "soft mobility" in your outings: every addition improves the search.'
+    ),
+    link: $gettext('How to contribute'),
     to: { name: 'article', params: { id: ITINEVERT_GUIDE_ARTICLE_ID } },
   },
 ];
@@ -117,35 +155,106 @@ const features: Feature[] = [
   flex-shrink: 0;
 }
 
+.itinevert-section {
+  margin: 1.5rem 0;
+}
+
+.itinevert-section-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+
+  .title {
+    margin-bottom: 0;
+  }
+}
+
 .itinevert-features {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
-  gap: 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 1rem;
 }
 
 .itinevert-feature {
   display: flex;
-  gap: 1rem;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 0;
+
+  .title {
+    margin-bottom: 0;
+  }
 }
 
 .itinevert-feature-icon {
-  flex-shrink: 0;
-  margin-top: 0.25rem;
-  font-size: 1.5rem;
-  color: var(--c2c-primary);
-  width: 2rem;
+  font-size: 1.6rem;
+  color: var(--c2c-secondary);
+}
+
+.itinevert-feature-link {
+  margin-top: auto;
+  font-weight: 600;
+}
+
+.itinevert-outings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: 1rem;
+}
+
+.itinevert-guide {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+}
+
+.itinevert-guide-text {
+  flex: 1 1 24rem;
+
+  ul {
+    list-style: disc;
+    padding-left: 1.25rem;
+    line-height: 1.8;
+  }
+}
+
+.itinevert-guide-subtitle {
+  color: var(--c2c-grey-dark);
+  margin-bottom: 0.5rem;
+}
+
+.itinevert-guide-actions {
+  flex: 0 1 15rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.6rem;
 }
 
 .itinevert-partners {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 1.5rem 2.5rem;
+  gap: 1rem;
+}
+
+.itinevert-partner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 11rem;
+  height: 5.5rem;
+  padding: 0.5rem;
+  background: var(--c2c-white);
+  border-radius: 4px;
 }
 
 .itinevert-partner-logo {
-  height: 4rem;
-  width: auto;
+  max-width: 100%;
+  max-height: 100%;
 }
 
 @media screen and (--c2c-phone) {
