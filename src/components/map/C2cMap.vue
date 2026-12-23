@@ -2421,7 +2421,7 @@ function onPointerMove(event: MapMouseEvent) {
   // not over the panel of the tracks, which tells it all
   if (track && !trackPanelEntries.value.length) {
     trackTooltip.value = { document: track.document, others: hoveredTracks.length - 1 };
-    trackTooltipMarker?.setLngLat(event.lngLat).addTo(map!);
+    if (trackTooltipMarker) void placeTooltip(trackTooltipMarker.setLngLat(event.lngLat).addTo(map!), event.point);
   } else {
     hideTrackTooltip();
   }
@@ -2430,11 +2430,28 @@ function onPointerMove(event: MapMouseEvent) {
   const area = !track && !key && !userTrack && canHover() ? protectionAreaAt(event.point) : null;
   if (area) {
     protectionTooltip.value = area;
-    protectionTooltipMarker?.setLngLat(event.lngLat).addTo(map!);
+    if (protectionTooltipMarker) {
+      void placeTooltip(protectionTooltipMarker.setLngLat(event.lngLat).addTo(map!), event.point);
+    }
     pointerCursor.value ??= 'pointer';
   } else {
     hideProtectionTooltip();
   }
+}
+
+// a tooltip over the pointer, kept inside the map (which clips it): moved aside near a side, below the pointer near
+// the top. Measured once its new content is rendered: before, a tooltip just shown has no size
+const TOOLTIP_GAP = 12;
+const TOOLTIP_MARGIN = 4;
+async function placeTooltip(marker: Marker, point: Point2D) {
+  await nextTick();
+  if (!map) return;
+  const { clientWidth: width } = map.getContainer();
+  const { offsetWidth: w, offsetHeight: h } = marker.getElement();
+  const right = Math.max(0, w / 2 + TOOLTIP_MARGIN - point.x);
+  const left = Math.max(0, point.x + w / 2 + TOOLTIP_MARGIN - width);
+  const below = point.y - TOOLTIP_GAP - h < TOOLTIP_MARGIN;
+  marker.setOffset([right - left, below ? h + TOOLTIP_GAP : -TOOLTIP_GAP]);
 }
 
 // the sensitive area under the pointer, told by its tooltip
@@ -6062,6 +6079,8 @@ html[data-theme='dark'] .ol-control-use-map-as-filter.ol-control-use-map-as-filt
 }
 
 .ol-track-tooltip {
+  /* over the controls of the map */
+  z-index: 3;
   display: flex;
   flex-direction: column;
   background: var(--app-surface);

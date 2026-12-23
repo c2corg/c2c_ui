@@ -2945,6 +2945,40 @@ describe('C2cMap', () => {
       }
     });
 
+    it('keeps its tooltip inside the map, which clips it: aside near a side, below the pointer near the top', async () => {
+      vi.mocked(biodivSportsService.fetchData).mockResolvedValue({ data: { results: [] } } as never);
+      const matchMedia = window.matchMedia;
+      window.matchMedia = ((query: string) => ({
+        matches: query.includes('hover'),
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })) as unknown as typeof window.matchMedia;
+      try {
+        const { wrapper, map } = await mountMap({ protectionAreasByDefault: true });
+        const element = wrapper.find('.protection-tooltip').element as HTMLElement;
+        Object.defineProperty(element, 'offsetWidth', { value: 200 });
+        Object.defineProperty(element, 'offsetHeight', { value: 40 });
+        Object.defineProperty(map.getContainer(), 'clientWidth', { value: 600 });
+        const marker = state.markers.find((m) => m.element === element)!;
+        const hover = async (x: number, y: number) => {
+          map.fire('mousemove', { point: { x, y }, lngLat: { lng: 6.8, lat: 45.9 }, originalEvent: { buttons: 0 } });
+          await flushPromises();
+        };
+        map.rendered = [area];
+
+        await hover(300, 300);
+        expect(marker.offset).toEqual([0, -12]);
+        // its half width (100) and a margin past the left side, its height above the top
+        await hover(10, 10);
+        expect(marker.offset).toEqual([94, 52]);
+        await hover(590, 300);
+        expect(marker.offset).toEqual([-94, -12]);
+        wrapper.unmount();
+      } finally {
+        window.matchMedia = matchMedia;
+      }
+    });
+
     it('opens in the sheet of the map, in the place of that of a document, and can be dismissed by the user', async () => {
       vi.mocked(biodivSportsService.fetchData).mockResolvedValue({ data: { results: [] } } as never);
       const { wrapper, map } = await mountMap({ protectionAreasByDefault: true });
