@@ -84,4 +84,37 @@ describe('ProtectionAreasNotice', () => {
     expect(rules[1]!.find('img').exists()).toBe(false);
     expect(rules[1]!.find('.protection-area-rule-fallback').exists()).toBe(true);
   });
+
+  it('sums several areas up: their signs once, then one folded line each, those in force first', async () => {
+    const leash = { code: 'DOGS-LEASH', name: 'Chiens en laisse', pictogram: 'https://x/DOGS-LEASH.svg' };
+    const fire = { code: 'FIRE-FORBIDDEN', name: 'Feu interdit', pictogram: 'https://x/FIRE.svg' };
+    const summer = Array.from({ length: 12 }, (_, month) => month === (new Date().getMonth() + 6) % 12);
+    const wrapper = mountNotice([
+      area({ id: 1, title: 'Hors saison', period: summer }),
+      area({ id: 2, title: 'Réserve', kind: 'nature-reserve', rules: [leash, fire], period: null }),
+      area({ id: 3, title: 'En vigueur', rules: [leash], period: Array(12).fill(true) }),
+    ]);
+    expect(wrapper.find('p').text()).toBe('This route crosses 3 sensitive areas · 2 regulated · 1 in force this month');
+    // the signs of all the areas, each once
+    const signs = wrapper.findAll(':scope > .protection-area-rules .protection-area-rule');
+    expect(signs.map((sign) => sign.attributes('aria-label'))).toEqual(['Chiens en laisse', 'Feu interdit']);
+    await signs[0]!.trigger('click');
+    expect(wrapper.find(':scope > .protection-area-rule-tip').text().replace(/\s+/g, ' ')).toContain(
+      'Chiens en laisse · 2 areas · Dogs on a lead'
+    );
+    // one folded line each: in force this month, then set by law, then the others
+    const lines = wrapper.findAll('details.protection-area');
+    expect(lines.map((line) => line.find('summary strong').text())).toEqual(['En vigueur', 'Réserve', 'Hors saison']);
+    expect(lines.every((line) => line.attributes('open') === undefined)).toBe(true);
+    expect(lines[1]!.findAll('.protection-area-mini-rules img')).toHaveLength(2);
+    // a line unfolded shows it all: no second fold for the description
+    expect(lines[0]!.find('details').exists()).toBe(false);
+    expect(lines[0]!.find('.protection-area-more').text()).toContain('Zone de tranquillité');
+  });
+
+  it('keeps one area unfolded, without summary', () => {
+    const wrapper = mountNotice([area()]);
+    expect(wrapper.find('details.protection-area').exists()).toBe(false);
+    expect(wrapper.find('p').text()).toBe('This route crosses a sensitive area:');
+  });
 });
