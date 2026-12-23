@@ -812,6 +812,7 @@ import {
 import { dotGlyph, lineGlyph } from './overlay-glyphs';
 import { createPopup } from './overlay-popup';
 import type { Waypoint as CameraWaypoint } from './panorama-peaks';
+import { crossedAreas, documentPoints, type CrossedArea } from './protection-crossing';
 import { scrollPassthrough } from './scroll-passthrough';
 import { sheetPlacement } from './sheet-placement';
 import { followSheet, revealMap } from './sheet-scroll';
@@ -1183,6 +1184,8 @@ const emit = defineEmits<{
   // the Done button of the edition (editClosable)
   'edit-end': [];
   'has-protection-area': [];
+  // the Biodiv'Sports areas that the document crosses (checkProtectionAreas), for the warning of its page
+  'protection-areas-crossed': [areas: CrossedArea[]];
   'highlight-document': [document: C2cDocument | null];
   // the protection areas shown or not, at once and after each click
   'protection-areas': [visible: boolean];
@@ -4076,8 +4079,25 @@ function loadProtectionAreas() {
     areas.then(
       (results) => {
         biodivSportsAreasChecked = true;
-        if (results.some((result) => intersects(geometryExtent(result.geometry), viewLonLat))) {
+        // the areas that the document really crosses (its track, or its points); without a located document, those of
+        // the view
+        const points = documentPoints(props.documents?.[0]);
+        const crossed = points.length
+          ? crossedAreas(results, points)
+          : results.filter((result) => intersects(geometryExtent(result.geometry), viewLonLat));
+        if (crossed.length) {
           notifyProtectionAreas();
+          emit(
+            'protection-areas-crossed',
+            crossed.map((result) => ({
+              id: result.id,
+              title: result.name,
+              kind: biodivKind(result.name),
+              infoUrl: result.info_url || null,
+              period: result.period ?? null,
+              rules: result.rules ?? [],
+            }))
+          );
         }
       },
       () => {}

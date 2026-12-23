@@ -43,6 +43,7 @@
           :show3d="show3d"
           :show-panorama="document.type === 'w'"
           @has-protection-area="$emit('has-protection-area')"
+          @protection-areas-crossed="$emit('protection-areas-crossed', $event)"
           @pin-to-top-clicked="onPinClicked"
         />
       </div>
@@ -88,6 +89,7 @@ import type C2cMap from '@/components/map/C2cMap.vue';
 import { documentOverlayFilters } from '@/components/map/density-overlays';
 import { LazyMapView } from '@/components/map/lazy-map-view';
 import { parseMapUrl } from '@/components/map/map-url-state';
+import type { CrossedArea } from '@/components/map/protection-crossing';
 import { documentOverlayScope } from '@/components/map/waypoints-overlay';
 import { useEscapeLayer } from '@/js/composables/escape-layer';
 import { useGlobalProperties } from '@/js/composables/global-properties';
@@ -102,7 +104,10 @@ import { TABLET_BREAKPOINT } from '@/stores/screen';
 
 const props = defineProps({ ...documentProperty });
 
-defineEmits(['has-protection-area']);
+defineEmits<{
+  'has-protection-area': [];
+  'protection-areas-crossed': [areas: CrossedArea[]];
+}>();
 
 const route = useRoute();
 
