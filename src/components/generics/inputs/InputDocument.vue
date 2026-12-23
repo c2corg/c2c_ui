@@ -49,14 +49,10 @@
               v-for="document of group.documents"
               :key="document.document_id"
               :href="linkOptions ? $router.resolve(documentLocation(document)).href : undefined"
-              :tabindex="linkOptions ? undefined : 0"
               v-on="
                 linkOptions
                   ? { click: (event: MouseEvent) => onOptionClick(event, document) }
-                  : {
-                      mousedown: (event: MouseEvent) => onOptionMousedown(event, document),
-                      keydown: (event: KeyboardEvent) => onOptionKeydown(event, document),
-                    }
+                  : { mousedown: (event: MouseEvent) => onOptionMousedown(event, document) }
               "
               :tabindex="linkOptions ? undefined : 0"
               :role="linkOptions ? undefined : 'option'"
@@ -535,13 +531,6 @@ function onOptionMousedown(event: MouseEvent, document: C2cDocument) {
   if (sheetOpen.value && props.multiple) {
     event.preventDefault();
   }
-  toggle(document);
-}
-
-// a result that is not a link: Enter or Space picks it, as a click would (a link: Enter clicks it)
-function onOptionKeydown(event: KeyboardEvent, document: C2cDocument) {
-  if (event.key !== 'Enter' && event.key !== ' ') return;
-  event.preventDefault();
   toggle(document);
 }
 
