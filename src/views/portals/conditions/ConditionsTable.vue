@@ -65,15 +65,16 @@
       </tr>
       <conditions-row
         v-for="group of section.groups"
-        :key="group.key"
+        :key="stableKey(group)"
         :group="group"
         :columns="columns"
-        :open="openRows.has(`${section.key}/${group.key}`)"
+        :open="openRows.has(`${section.key}/${stableKey(group)}`)"
         :common-date="commonDate"
         :starred="starred"
         :altitude="altitude"
         :unclamped="unclamped"
-        @toggle="emit('toggle', `${section.key}/${group.key}`)"
+        :now="now"
+        @toggle="emit('toggle', `${section.key}/${stableKey(group)}`)"
         @star="emit('star', $event)"
       />
       <tr v-if="!section.groups.length">
@@ -94,7 +95,7 @@ import { computed, type PropType } from 'vue';
 import ConditionsRow from './ConditionsRow.vue';
 import SortHeader from './SortHeader.vue';
 import type { Columns } from './columns';
-import type { Group, SortDirection, SortKey } from './conditions';
+import { stableKey, type Group, type SortDirection, type SortKey } from './conditions';
 import { sortLabels } from './sort-labels';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
@@ -143,6 +144,10 @@ const props = defineProps({
   unclamped: {
     type: Boolean,
     default: false,
+  },
+  now: {
+    type: Number,
+    required: true,
   },
 });
 

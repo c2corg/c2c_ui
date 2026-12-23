@@ -112,7 +112,7 @@
     <td :colspan="columns.count">
       <!-- its content does not widen the table -->
       <div :id="panelId" class="detail-panel">
-        <conditions-detail :group="group" :starred="starred" @star="emit('star', $event)" />
+        <conditions-detail :group="group" :starred="starred" :now="now" @star="emit('star', $event)" />
       </div>
     </td>
   </tr>
@@ -167,6 +167,10 @@ const props = defineProps({
   unclamped: {
     type: Boolean,
     default: false,
+  },
+  now: {
+    type: Number,
+    required: true,
   },
 });
 

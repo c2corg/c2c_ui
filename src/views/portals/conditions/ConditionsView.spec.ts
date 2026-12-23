@@ -4,11 +4,15 @@ import { reactive } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
 import ConditionsView from './ConditionsView.vue';
+import RecentOutings from './RecentOutings.vue';
 import { dangerDay, newSnowOf, region } from './fixtures';
 
 import avalancheBulletins from '@/js/apis/avalanche-bulletin-service';
 import partnerOutings from '@/js/apis/partner-outings-service';
+import { getPosition } from '@/js/geolocation';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
+
+vi.mock('@/js/geolocation', () => ({ getPosition: vi.fn() }));
 
 const interpolate = (text: string, params: Record<string, unknown>) =>
   text.replace(/%\{(\w+)\}/g, (_, name) => String(params[name]));
@@ -20,6 +24,7 @@ const globalProperties = {
     typeof params === 'object' ? interpolate(text, params as Record<string, unknown>) : text,
   $ngettext: (one: string, many: string, n: number, params?: Record<string, unknown>) =>
     interpolate(n === 1 ? one : many, { n, ...params }),
+  $dateUtils: { toLocalizedString: (date: Date) => date.toISOString() },
 };
 
 const latest = [
@@ -67,7 +72,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function mountView(url = '/conditions') {
+async function mountView(url = '/conditions', stubs: Record<string, boolean> = {}) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [{ path: '/conditions', name: 'conditions', component: ConditionsView }],
@@ -77,11 +82,20 @@ async function mountView(url = '/conditions') {
     global: {
       plugins: [router],
       config: { globalProperties: { ...globalProperties, $language: reactive({ current: 'fr' }) } as never },
-      stubs: { FaIcon: true, BulletinDetail: true, ProblemIcon: true, PartnerOutingRow: true },
+      stubs: { FaIcon: true, BulletinDetail: true, ProblemIcon: true, PartnerOutingRow: true, ...stubs },
+      // the site registers v-translate for BulletinDetail, when it is not stubbed
+      directives: { translate: {} },
     },
   });
   await flushPromises();
   return { wrapper, router };
+}
+
+// the page reads the time again, as at each tick of its clock
+async function timePasses(time: string) {
+  vi.setSystemTime(new Date(time));
+  document.dispatchEvent(new Event('visibilitychange'));
+  await flushPromises();
 }
 
 type View = Awaited<ReturnType<typeof mountView>>['wrapper'];
@@ -264,5 +278,190 @@ describe('ConditionsView', () => {
     expect(wrapper.find('[data-test="no-bulletin"]').exists()).toBe(true);
     expect(wrapper.find('[data-row="FR-14"]').text()).toContain('no current bulletin');
     expect(wrapper.find('[data-section="all"]').exists()).toBe(false);
+  });
+
+  it('flags the open bulletin once it is over', async () => {
+    bulletins.mockResolvedValue([
+      { bulletinID: '1', regions: [], validTime: { endTime: '2026-12-22T19:05:00+01:00' } },
+    ] as never);
+    const { wrapper } = await mountView('/conditions', { BulletinDetail: false });
+    await wrapper.find('[data-row="FR-14"] .row-toggle').trigger('click');
+    await flushPromises();
+    const panel = () => wrapper.find('.bulletin-detail').text();
+    expect(panel()).not.toContain('Validity date expired');
+
+    await timePasses('2026-12-22T19:06:00+01:00');
+    expect(panel()).toContain('Validity date expired');
+    expect(bulletins).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the altitude of a link followed on the page, even the default one', async () => {
+    const { wrapper, router } = await mountView();
+    await router.push('/conditions?alt=2000');
+    await flushPromises();
+    await wrapper.find('[data-test="text-filter"]').setValue('ver');
+    await flushPromises();
+    expect(router.currentRoute.value.query).toEqual({ q: 'ver', alt: '2000' });
+  });
+
+  it('says nothing of a late failure to locate once the position is known', async () => {
+    const answers: { resolve: (position: object) => void; reject: (error: Error) => void }[] = [];
+    vi.mocked(getPosition).mockImplementation(
+      () => new Promise((resolve, reject) => answers.push({ resolve: resolve as never, reject }))
+    );
+    const locate = async (first: 'success' | 'failure') => {
+      answers.length = 0;
+      const { wrapper } = await mountView();
+      await wrapper.find('[data-test="position"]').trigger('click');
+      await wrapper.find('[data-test="position"]').trigger('click');
+      const succeed = () => answers[1].resolve({ longitude: 6, latitude: 45 });
+      const fail = () => answers[0].reject(new Error('Location refused'));
+      for (const answer of first === 'success' ? [succeed, fail] : [fail, succeed]) {
+        answer();
+        await flushPromises();
+      }
+      expect(wrapper.find('[data-section="nearest"]').exists()).toBe(true);
+      expect(wrapper.text()).not.toContain('Location refused');
+    };
+
+    await locate('success');
+    await locate('failure');
+  });
+
+  it('asks for the outings again in another language, ignoring the answers for the former one', async () => {
+    const titled = (title: string) => ({ items: [{ id: title, date: '2026-12-21', title }], total: 1 }) as never;
+    let answerFrench!: (value: never) => void;
+    outings.mockImplementationOnce(() => new Promise<never>((resolve) => (answerFrench = resolve)));
+    const { wrapper } = await mountView();
+    await wrapper.find('[data-row="FR-14"] .row-toggle').trigger('click');
+    const toggle = () => wrapper.find('[data-test="outings-toggle"]').trigger('click');
+    const language = (current: string) => (wrapper.vm.$.appContext.config.globalProperties.$language.current = current);
+    const shown = () =>
+      wrapper
+        .findComponent(RecentOutings)
+        .findAllComponents({ name: 'PartnerOutingRow' })
+        .map((row) => (row.props() as { outing: { title: string } }).outing.title);
+    await toggle();
+
+    outings.mockResolvedValue(titled('Deutsch'));
+    language('de');
+    await flushPromises();
+    answerFrench(titled('Français'));
+    await flushPromises();
+    expect(outings).toHaveBeenLastCalledWith(expect.objectContaining({ pl: 'de' }), expect.anything());
+    expect(shown()).toEqual(['Deutsch']);
+
+    // closed: asked again only once opened
+    await toggle();
+    outings.mockResolvedValue(titled('Italiano'));
+    language('it');
+    await flushPromises();
+    expect(outings).toHaveBeenCalledTimes(2);
+    await toggle();
+    await flushPromises();
+    expect(outings).toHaveBeenLastCalledWith(expect.objectContaining({ pl: 'it' }), expect.anything());
+    expect(shown()).toEqual(['Italiano']);
+  });
+
+  it('ignores the failure of an obsolete request of the names, even in the same language', async () => {
+    const requests: { resolve: (list: typeof regions) => void; reject: (error: Error) => void }[] = [];
+    vi.mocked(avalancheBulletins.getRegions).mockImplementation(
+      () => new Promise((resolve, reject) => requests.push({ resolve, reject }))
+    );
+    const { wrapper } = await mountView();
+    const { $language } = wrapper.vm.$.appContext.config.globalProperties;
+    $language.current = 'de';
+    await flushPromises();
+    $language.current = 'fr';
+    await flushPromises();
+    expect(requests).toHaveLength(3);
+
+    requests[2].resolve(regions);
+    requests[0].reject(new Error('down'));
+    requests[1].resolve([]);
+    await flushPromises();
+    expect(wrapper.find('[data-test="partial"]').exists()).toBe(false);
+    expect(names(wrapper, 'all')).toContain('Oisans');
+  });
+
+  it('asks for the danger and the snow again once old, only while the page is visible', async () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    const getLatestDays = vi.mocked(avalancheBulletins.getLatestDays);
+    const { wrapper } = await mountView();
+
+    await timePasses('2026-12-22T19:16:00+01:00');
+    expect(getLatestDays).toHaveBeenCalledTimes(1);
+
+    visibility.mockReturnValue('visible');
+    getLatestDays.mockResolvedValue([dangerDay('FR-14', 5)]);
+    await timePasses('2026-12-22T19:16:00+01:00');
+    expect(getLatestDays).toHaveBeenCalledTimes(2);
+    expect(snow).toHaveBeenCalledTimes(2);
+    expect(names(wrapper, 'all')).toEqual(['Oisans']);
+
+    await timePasses('2026-12-22T19:30:00+01:00');
+    expect(getLatestDays).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps what is shown when asking again fails, and waits before the next try', async () => {
+    const getLatestDays = vi.mocked(avalancheBulletins.getLatestDays);
+    const { wrapper } = await mountView();
+    getLatestDays.mockRejectedValue(new Error('down'));
+    snow.mockRejectedValue(new Error('down'));
+
+    await timePasses('2026-12-22T19:16:00+01:00');
+    await timePasses('2026-12-22T19:17:00+01:00');
+    expect(getLatestDays).toHaveBeenCalledTimes(2);
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    expect(wrapper.find('[data-row="FR-14"]').text()).toContain('20–40');
+    expect(names(wrapper, 'all')).toContain('Oisans');
+
+    await timePasses('2026-12-22T19:32:00+01:00');
+    expect(getLatestDays).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not overlap the requests asked again', async () => {
+    const getLatestDays = vi.mocked(avalancheBulletins.getLatestDays);
+    await mountView();
+    getLatestDays.mockImplementation(() => new Promise(() => {}));
+
+    await timePasses('2026-12-22T19:16:00+01:00');
+    await timePasses('2026-12-22T19:40:00+01:00');
+    expect(getLatestDays).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps a row open through a new publication, and reloads its bulletin only when it changed', async () => {
+    const { wrapper } = await mountView();
+    await wrapper.find('[data-section="all"] [data-row="group-1-2026-12-23"] .row-toggle').trigger('click');
+    await wrapper.find('[data-region="AT-02"]').trigger('click');
+    await flushPromises();
+
+    await timePasses('2026-12-22T19:16:00+01:00');
+    expect(bulletins).toHaveBeenCalledTimes(1);
+
+    const published = { groupId: '2', validEnd: '2026-12-24T16:00:00+00:00' };
+    vi.mocked(avalancheBulletins.getLatestDays).mockResolvedValue([
+      dangerDay('AT-01', 3, published, '2026-12-24'),
+      dangerDay('AT-02', 3, published, '2026-12-24'),
+    ]);
+    await timePasses('2026-12-22T19:32:00+01:00');
+    const row = wrapper.find('[data-row="group-2-2026-12-24"] .row-toggle');
+    expect(row.attributes('aria-expanded')).toBe('true');
+    expect(wrapper.find('[data-region="AT-02"]').attributes('aria-pressed')).toBe('true');
+    expect(bulletins).toHaveBeenCalledTimes(2);
+    expect(bulletins).toHaveBeenLastCalledWith('AT-02', '2026-12-24', 'fr', expect.anything());
+  });
+
+  it('keeps the open bulletin when the one published again for the same day cannot be loaded', async () => {
+    const { wrapper } = await mountView();
+    await wrapper.find('[data-row="FR-14"] .row-toggle').trigger('click');
+    await flushPromises();
+    bulletins.mockRejectedValue(new Error('down'));
+    vi.mocked(avalancheBulletins.getLatestDays).mockResolvedValue([dangerDay('FR-14', 4)]);
+
+    await timePasses('2026-12-22T19:16:00+01:00');
+    expect(bulletins).toHaveBeenCalledTimes(2);
+    const panel = wrapper.findComponent({ name: 'BulletinDetail' });
+    expect(panel.props()).toMatchObject({ bulletins: [], failed: false });
   });
 });

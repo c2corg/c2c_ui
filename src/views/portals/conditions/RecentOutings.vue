@@ -36,7 +36,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, useId } from 'vue';
+import { computed, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue';
 
 import { longDay } from './conditions-format';
 
@@ -67,26 +67,40 @@ const outingsByDay = computed(() => {
   for (const outing of outings.value) days.set(outing.date, [...(days.get(outing.date) ?? []), outing]);
   return days;
 });
-const aborter = new AbortController();
+let aborter = new AbortController();
 onBeforeUnmount(() => aborter.abort());
 
 async function load() {
+  aborter.abort();
+  aborter = new AbortController();
+  const { signal } = aborter;
   loading.value = true;
   failed.value = false;
   try {
     const answer = await partnerOutings.getAll(
       { region: props.regionId, act: [...WINTER_ACTIVITIES], limit: 20, pl: $language.current },
-      aborter.signal
+      signal
     );
+    if (signal.aborted) return;
     outings.value = answer.items;
     total.value = answer.total;
     loaded.value = true;
   } catch {
-    failed.value = true;
+    if (!signal.aborted) failed.value = true;
   } finally {
-    loading.value = false;
+    if (!signal.aborted) loading.value = false;
   }
 }
+
+// the titles are in the language asked
+watch(
+  () => $language.current,
+  () => {
+    aborter.abort();
+    loaded.value = loading.value = failed.value = false;
+    if (open.value) load();
+  }
+);
 
 // requested only once the expander is opened
 function toggle() {

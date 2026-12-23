@@ -49,6 +49,9 @@ describe('the query of the conditions', () => {
     };
     expect(stateFromQuery(query)).toEqual(defaults);
   });
+  it('sorts by ascending name for a wrong key, even a descending one', () => {
+    expect(stateFromQuery({ sort: '-score' })).toEqual(defaults);
+  });
   it('takes the altitude of the link over the remembered one', () => {
     expect(stateFromQuery({}, 2500).altitude).toBe(2500);
     expect(stateFromQuery({ alt: '1500' }, 2500).altitude).toBe(1500);

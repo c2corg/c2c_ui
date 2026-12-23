@@ -62,6 +62,7 @@
           :starred="starred"
           :open-rows="openRows"
           :unclamped="!!state.text.trim()"
+          :now="now"
           @sort="onSort"
           @toggle="toggleRow"
           @star="toggleStar"
@@ -122,7 +123,7 @@ const router = useRouter();
 
 const title = computed(() => uppercaseFirstLetter($gettext('conditions')));
 
-const { latest, regions, snow, loading, failed, load } = useConditionsData(() => $language.current);
+const { latest, regions, snow, loading, failed, load, refresh } = useConditionsData(() => $language.current);
 
 // what was not loaded besides the danger
 const missing = computed(() => {
@@ -164,6 +165,7 @@ watch(
   (query) => {
     // not when leaving the page
     if (route.name !== 'conditions') return;
+    if (isAltitude(Number(query.alt))) chosenAltitude = true;
     const next = stateFromQuery(query, readAltitude());
     if (JSON.stringify(queryFromState(next, true)) !== JSON.stringify(queryFromState(state.value, true))) {
       state.value = next;
@@ -180,10 +182,16 @@ async function askPosition() {
   positionError.value = undefined;
   try {
     const { longitude, latitude } = await getPosition($gettext);
-    position.value = [longitude, latitude];
+    setPosition([longitude, latitude]);
   } catch (error) {
-    positionError.value = (error as Error).message;
+    // a late failure says nothing once the position is known
+    if (!position.value) positionError.value = (error as Error).message;
   }
+}
+
+function setPosition(found: Position) {
+  position.value = found;
+  positionError.value = undefined;
 }
 
 // --- the stars
@@ -197,10 +205,13 @@ function toggleStar(id: string) {
   writeStars([...next]);
 }
 
-// --- the time: the bulletins end while the page stays open
+// --- the time: the bulletins end, and new ones are published, while the page stays open
 
 const now = ref(Date.now());
-const tick = () => (now.value = Date.now());
+function tick() {
+  now.value = Date.now();
+  if (document.visibilityState === 'visible') refresh();
+}
 let timer: ReturnType<typeof setInterval> | undefined;
 
 onMounted(() => {
@@ -211,7 +222,7 @@ onMounted(() => {
   writeQuery();
   load();
   grantedPosition().then((granted) => {
-    if (granted && !position.value) position.value = granted;
+    if (granted && !position.value) setPosition(granted);
   });
 });
 

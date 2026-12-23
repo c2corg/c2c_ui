@@ -206,6 +206,11 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  // the time of a page that stays open: the bulletin is flagged once over. Else read when the bulletin changes
+  now: {
+    type: Number,
+    default: undefined,
+  },
   // a digest for a narrow column: the danger and the problems, the rest on demand (more)
   compact: {
     type: Boolean,
@@ -263,7 +268,7 @@ const officialUrl = computed(() =>
 );
 const expired = computed(() => {
   const end = bulletin.value?.validTime?.endTime;
-  return !props.historical && !!end && Date.now() > new Date(end).getTime();
+  return !props.historical && !!end && (props.now ?? Date.now()) > new Date(end).getTime();
 });
 
 const problems = computed(() => bulletin.value?.avalancheProblems ?? []);

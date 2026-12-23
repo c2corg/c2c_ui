@@ -41,7 +41,8 @@ export function isAltitude(value: unknown): value is number {
 export function stateFromQuery(query: Query, rememberedAltitude?: number): ViewState {
   const altitude = Number(query.alt);
   const sorted = text(query.sort).replace(/^-/, '');
-  const sort = (SORT_KEYS as readonly string[]).includes(sorted) ? (sorted as SortKey) : 'name';
+  const known = (SORT_KEYS as readonly string[]).includes(sorted);
+  const sort = known ? (sorted as SortKey) : 'name';
   return {
     text: text(query.q),
     country: /^[A-Z]{2}$/.test(text(query.c)) ? text(query.c) : '',
@@ -51,7 +52,7 @@ export function stateFromQuery(query: Query, rememberedAltitude?: number): ViewS
     window: integer(query.days, 1, MAX_WINDOW) ?? DEFAULT_WINDOW,
     altitude: isAltitude(altitude) ? altitude : (rememberedAltitude ?? DEFAULT_ALTITUDE),
     sort,
-    direction: text(query.sort).startsWith('-') ? 'desc' : 'asc',
+    direction: known && text(query.sort).startsWith('-') ? 'desc' : 'asc',
     grouped: query.group !== '0',
   };
 }

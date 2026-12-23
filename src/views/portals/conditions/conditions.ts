@@ -298,6 +298,9 @@ export function groupRows(rows: RegionRow[], grouped: boolean): Group[] {
   return [...groups].map(([key, regions]) => ({ key, regions: regions.sort(compareNames) }));
 }
 
+/** What an open row is known by: the key of a group changes with each publication of its bulletin, its regions do not */
+export const stableKey = ({ regions }: Group) => regions.map((row) => row.id).sort()[0];
+
 /** The distance of a group is that of its nearest region */
 export function groupDistance({ regions }: Group): Distance | null {
   return (

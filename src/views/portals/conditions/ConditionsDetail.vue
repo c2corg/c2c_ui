@@ -97,7 +97,7 @@
       </div>
 
       <div class="detail-bulletin">
-        <bulletin-detail :selected="selected!" :bulletins="bulletins" :failed="failed" embedded />
+        <bulletin-detail :selected="selected!" :bulletins="bulletins" :failed="failed" :now="now" embedded />
         <button v-if="failed" type="button" class="button is-small" @click="fetchBulletins">
           {{ $gettext('Retry') }}
         </button>
@@ -130,6 +130,10 @@ const props = defineProps({
     type: Object as PropType<ReadonlySet<string>>,
     required: true,
   },
+  now: {
+    type: Number,
+    required: true,
+  },
 });
 
 const emit = defineEmits<{ star: [id: string] }>();
@@ -137,7 +141,11 @@ const emit = defineEmits<{ star: [id: string] }>();
 const { $gettext, $language } = useGlobalProperties();
 
 const chosenId = ref<string | null>(props.group.regions.length === 1 ? props.group.regions[0].id : null);
-const row = computed(() => props.group.regions.find((region) => region.id === chosenId.value) ?? null);
+// a region left alone by a new publication needs no choice
+const row = computed(() => {
+  const { regions } = props.group;
+  return regions.length === 1 ? regions[0] : (regions.find((region) => region.id === chosenId.value) ?? null);
+});
 const selected = computed<SelectedBulletin | null>(() =>
   row.value ? { regionId: row.value.id, name: row.value.name } : null
 );
@@ -163,6 +171,8 @@ const bulletins = shallowRef<AvalancheBulletin[] | null>(null);
 const failed = ref(false);
 let aborter = new AbortController();
 onBeforeUnmount(() => aborter.abort());
+// what `bulletins` answers
+let shown = { id: '', date: '', lang: '' };
 
 async function fetchBulletins() {
   aborter.abort();
@@ -171,18 +181,38 @@ async function fetchBulletins() {
   failed.value = false;
   const region = row.value;
   // without a latest danger, there is no day to ask for
-  bulletins.value = region && !region.day ? [] : null;
-  if (!region?.day) return;
+  if (!region?.day) {
+    bulletins.value = region ? [] : null;
+    return;
+  }
+  const asked = { id: region.id, date: region.day.date, lang: $language.current };
+  // a new publication for the region shown: the former one stays until it is there
+  if (asked.id !== shown.id || asked.lang !== shown.lang) bulletins.value = null;
   try {
-    const answer = await avalancheBulletins.getBulletins(region.id, region.day.date, $language.current, signal);
-    if (!signal.aborted) bulletins.value = answer;
+    const answer = await avalancheBulletins.getBulletins(asked.id, asked.date, asked.lang, signal);
+    if (signal.aborted) return;
+    bulletins.value = answer;
+    shown = asked;
   } catch {
-    if (!signal.aborted) failed.value = true;
+    // quietly kept when it is for the same day
+    if (signal.aborted || (bulletins.value && asked.date === shown.date)) return;
+    bulletins.value = null;
+    failed.value = true;
   }
 }
 
 // one source each: the row is another object each time the figures or the time change, with the same bulletin
-watch([() => row.value?.id, () => row.value?.day?.date, () => $language.current], fetchBulletins, { immediate: true });
+watch(
+  [
+    () => row.value?.id,
+    () => row.value?.day?.date,
+    // a bulletin published again for the same day
+    () => JSON.stringify(row.value?.day?.danger),
+    () => $language.current,
+  ],
+  fetchBulletins,
+  { immediate: true }
+);
 </script>
 
 <style scoped>
