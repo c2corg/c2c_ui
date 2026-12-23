@@ -28,6 +28,9 @@ class BiodivSportsService {
       // practices, elevation and rules: whether an area concerns flying, above which height, and its regulations; contact:
       // who to ask about it
       fields: 'id,geometry,name,description,info_url,period,kml_url,contact,practices,elevation,rules',
+      // every area of the year, as Biodiv'Sports and cartes.gouv.fr show them: without it, only those sensitive this
+      // month (the nests of the eagles are not seen in December); the popup tells the sensitive months
+      period: 'ignore',
     };
 
     if (activities?.length) {
