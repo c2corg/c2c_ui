@@ -26,6 +26,12 @@
       </div>
     </div>
 
+    <!-- how the season moves over the years: the share of each month, by window of years -->
+    <div class="result-section">
+      <h2 class="title is-4" v-translate>Season over the years</h2>
+      <season-evolution :outings="outings" />
+    </div>
+
     <div class="columns result-section">
       <div class="column">
         <h2 class="title is-4" v-translate>height_diff_up</h2>
@@ -77,6 +83,7 @@
 import { onMounted, ref, useTemplateRef, watch, type PropType } from 'vue';
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router';
 
+import SeasonEvolution from './SeasonEvolution.vue';
 import { outingDays, StackedHistogram } from './outings-stats';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
