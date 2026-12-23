@@ -20,6 +20,8 @@
       </div>
 
       <div class="column is-9 is-12-print">
+        <!-- before the fields: whether one may fly from this take-off today -->
+        <waypoint-restrictions-box :document="document" />
         <div class="box">
           <div class="columns is-multiline">
             <div class="column is-4">
@@ -158,6 +160,7 @@ import RecentOutingsBox from './utils/boxes/RecentOutingsBox.vue';
 import RoutesBox from './utils/boxes/RoutesBox.vue';
 import ToolBox from './utils/boxes/ToolBox.vue';
 import TransportsBox from './utils/boxes/TransportsBox.vue';
+import WaypointRestrictionsBox from './utils/boxes/WaypointRestrictionsBox.vue';
 import { documentViewProps, useDocumentView } from './utils/document-view';
 import DoubleNumericField from './utils/field-viewers/DoubleNumericField.vue';
 import FieldView from './utils/field-viewers/FieldView.vue';
