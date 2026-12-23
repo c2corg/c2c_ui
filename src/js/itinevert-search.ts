@@ -119,6 +119,18 @@ export function toQueryValue(search: ItinevertSearch): string {
   return `${search.origin},${search.date}`;
 }
 
+/**
+ * The `itv` and `itvp` parameters of a search: the position (the address) is optional, and rounded, so that the exact
+ * address of someone is not in a url that can be shared
+ */
+export function toSearchQuery(search: ItinevertSearch, position?: Position | null): Record<string, string> {
+  const query: Record<string, string> = { [ITINEVERT_QUERY_KEY]: toQueryValue(search) };
+  if (position) {
+    query[ITINEVERT_POSITION_QUERY_KEY] = toPositionValue(position);
+  }
+  return query;
+}
+
 /** The search of an `itv` parameter, null when there is none or it is invalid */
 export function parseQueryValue(value: unknown): ItinevertSearch | null {
   if (typeof value !== 'string') {
