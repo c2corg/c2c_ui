@@ -133,6 +133,18 @@ describe('bulletinsOverlay', () => {
       '["zoom"],7,0,8,1'
     );
   });
+  it('draws the coloured band inside the region only: moved inwards by half its width, at every zoom', () => {
+    const map = newMap();
+    bulletinsOverlay((text) => text).add(map as never, anchors, fakeHost());
+    const { paint } = map.getLayer('yeti-bulletins-rated-band') as unknown as {
+      paint: Record<'line-width' | 'line-offset', unknown[]>;
+    };
+    // ['interpolate', ['linear'], ['zoom'], zoom, value, zoom, value...]
+    const stops = (expression: unknown[]) => expression.slice(3) as number[];
+    const widths = stops(paint['line-width']);
+    expect(widths).toHaveLength(6);
+    expect(stops(paint['line-offset'])).toEqual(widths.map((value, i) => (i % 2 ? value / 2 : value)));
+  });
   it('keeps the diamond at the heart of its region below the zoom of the borders', async () => {
     const map = newMap();
     map.zoom = 6;

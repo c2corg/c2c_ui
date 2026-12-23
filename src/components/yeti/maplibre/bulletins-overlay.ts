@@ -69,19 +69,22 @@ const fade = (opacity: number): ExpressionSpecification => [
 ];
 // the width of the borders: doubled once the colour is gone
 const BORDER_WIDTH: ExpressionSpecification = ['step', ['zoom'], 1, BORDER_ZOOM_MAPLIBRE + 0.001, 2];
-// the inner band: wide (a line is centred on the border, the half outside is hidden under the neighbour's colour or
-// the map) while the colour fades, narrow after it
-const BAND_WIDTH: ExpressionSpecification = [
+// the inner band: wide while the colour fades, narrow after it. Inside the region only (its line is moved inwards by half
+// its width): centred on the border, the band of the region drawn last would cover the one of its neighbour
+const bandWidth = (factor: number): ExpressionSpecification => [
   'interpolate',
   ['linear'],
   ['zoom'],
   ml(FADE_START_ZOOM),
-  6,
+  3 * factor,
   BORDER_ZOOM_MAPLIBRE,
-  12,
+  6 * factor,
   BORDER_ZOOM_MAPLIBRE + 1,
-  6,
+  3 * factor,
 ];
+const BAND_WIDTH = bandWidth(1);
+// positive: towards the inside of a polygon
+const BAND_OFFSET = bandWidth(0.5);
 const LEVELS = [0, 1, 2, 3, 4, 5];
 // the ratings change with every bulletin (and end with it): fetched again once old, or when one of them is over
 const RATINGS_MAX_AGE = 15 * 60 * 1000;
@@ -157,6 +160,7 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
               'line-color': ratedColor(new Map()) as string,
               'line-opacity': 0.75,
               'line-width': BAND_WIDTH,
+              'line-offset': BAND_OFFSET,
             },
           },
           anchors.overlays
