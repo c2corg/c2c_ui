@@ -235,12 +235,10 @@ function clearSearch() {
   min-height: 2.5rem;
 }
 
-
 .hub-search-new {
   color: var(--c2c-grey-dark);
   cursor: help;
 }
-
 
 .hub-search-actions {
   display: flex;
