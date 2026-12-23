@@ -261,6 +261,7 @@ async function search() {
   border: 2px solid var(--c2c-grey-light);
   border-radius: 0.5rem;
   background: var(--c2c-white);
+  font: inherit;
   font-size: 0.85rem;
   cursor: pointer;
 
@@ -278,6 +279,7 @@ async function search() {
 }
 
 .landing-level {
+  font: inherit;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -296,16 +298,18 @@ async function search() {
 
   &.is-dangerous {
     border-color: color-mix(in srgb, var(--c2c-danger) 45%, white);
+    color: color-mix(in srgb, var(--c2c-danger) 60%, black);
 
+    /* a light background and dark text: white on this red is too pale to read */
     &.is-selected {
       border-color: var(--c2c-danger);
-      background: var(--c2c-danger);
-      color: var(--c2c-white);
+      background: color-mix(in srgb, var(--c2c-danger) 12%, white);
     }
   }
 }
 
 .landing-level-title {
+  color: inherit;
   font-size: 1.1rem;
 }
 

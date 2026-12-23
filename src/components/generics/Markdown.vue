@@ -599,6 +599,13 @@ div[c2c\:role='cards'] {
   font-size: 0.9rem;
 }
 
+/* over the link of the whole card: the other links of the line, the marks of the moderators, the play button */
+.markdown-card-description a,
+.markdown-card-title > :not(a) {
+  position: relative;
+  z-index: 1;
+}
+
 div[c2c\:role='tabs'] {
   margin-bottom: 1rem;
 }

@@ -5,7 +5,11 @@
     <header class="itinevert-hero">
       <img class="itinevert-logo" src="@/assets/img/logo_itinévert_orange.svg" alt="Itinévert" />
       <h1 class="title is-3">{{ title || $gettext('Itinévert: soft mobility, ready to go') }}</h1>
-      <router-link v-if="articleId" :to="{ name: 'article', params: { id: articleId } }" class="itinevert-edit">
+      <router-link
+        v-if="articleId"
+        :to="{ name: 'article-edit', params: { id: articleId, lang: $language.current } }"
+        class="itinevert-edit"
+      >
         <fa-icon icon="edit" aria-hidden="true" />
         <span>{{ $gettext('Edit this page') }}</span>
       </router-link>
