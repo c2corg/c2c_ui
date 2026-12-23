@@ -108,7 +108,7 @@ describe('WaypointRestrictionsBox', () => {
 
   it('folds a long text to its first lines, and unfolds it on demand', async () => {
     // the rules of the ski area of Mont Lachat: many lines
-    const long = Array.from({ length: 12 }, (_, line) => `Ligne ${line + 1} du règlement du domaine skiable`).join('\n');
+    const long = Array.from({ length: 12 }, (_, line) => `Ligne ${line + 1} du règlement du domaine`).join('\n');
     const wrapper = mountBox([restriction({ restrictions: long, warnings: 'Attention au télésiège' })]);
     const [rules, warnings] = wrapper.findAll('.restriction-field');
 
