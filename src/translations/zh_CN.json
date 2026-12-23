@@ -17,6 +17,7 @@
     "%{first}-%{last} of %{total}": {
       "1-30 of 200 results": "%{first}-%{last}，共%{total}条"
     },
+    "%{km} km": "%{km} 公里",
     "%{n} copy": [
       "%{n}个副本"
     ],
@@ -29,17 +30,26 @@
     "%{n} day left to undo it": [
       "还剩%{n}天可撤销"
     ],
+    "%{n} dismissal": [
+      "%{n} 条忽略"
+    ],
     "%{n} document deleted": [
       "已删除%{n}个文档"
     ],
     "%{n} document to change": [
       "%{n}个文档需要修改"
     ],
+    "%{n} document, arrows to choose, Enter to link": [
+      "%{n} 个文档，用方向键选择，按 Enter 链接"
+    ],
     "%{n} failure since %{date}": [
       "自%{date}起失败%{n}次"
     ],
     "%{n} file no longer on this device": [
       "%{n}个文件已不在此设备上"
+    ],
+    "%{n} high": [
+      "%{n} 条可靠"
     ],
     "%{n} image": [
       "%{n}张图片"
@@ -59,8 +69,14 @@
     "%{n} link not restored, its other document was deleted since.": [
       "%{n}个关联未恢复，其另一文档此后已被删除。"
     ],
+    "%{n} link: one version of the text": [
+      "%{n} 个链接：文本的一个版本"
+    ],
     "%{n} meter": [
       "%{n}米"
+    ],
+    "%{n} not saved": [
+      "%{n} 项未保存"
     ],
     "%{n} offline topo to check.": [
       "%{n}个离线路书需要检查。"
@@ -79,6 +95,9 @@
     ],
     "%{n} route added to your outing": [
       "已将%{n}条路线添加到你的出行记录"
+    ],
+    "%{n} suggestion": [
+      "%{n} 条建议"
     ],
     "%{previous} or try the following pages:": "%{previous}或者尝试以下页面：",
     "%{report} in the %{serac}, where incidents and accidents are shared so that everyone can learn from them.": "在%{serac}中%{report}，在这里分享事件和事故，以便大家从中吸取教训。",
@@ -168,10 +187,14 @@
     "5min": {
       "access_times": "5分钟"
     },
+    "A document linked several times in the text: the first link out of the summary and the headings is kept, the others are removed.": "在文本中被多次链接的文档：保留摘要和标题之外的第一个链接，删除其他链接。",
+    "A link whose words name another document, associated or near: the link is moved to it.": "文字指向另一个已关联或邻近文档的链接：将链接移到该文档。",
+    "A space closes the list, Esc too": "空格或 Esc 关闭列表",
     "Above the point": "高于该点",
     "Accident database": "事故数据库",
     "Account": "账号",
     "Action": {
+      "$$noContext": "操作",
       "Sophie picture context": "行动"
     },
     "Action - prix du jury": {
@@ -191,7 +214,13 @@
     "Add title…": "添加标题...",
     "Additional information": "附加信息",
     "All": "全部",
+    "All handled": "已全部处理",
     "Allow all": "允许所有",
+    "Already in a link": "已在链接中",
+    "Also mentioned %{n} more time: link it there instead": [
+      "还提到了 %{n} 次：改为链接其中一处"
+    ],
+    "Alt+Enter in the text, Esc to close": "在文本中按 Alt+Enter，按 Esc 关闭",
     "Altitude": "海拔",
     "Altitude is mandatory when danger high and low are different. Please set altitude as specified on avalanche bulletin for the specific area.": "当危险等级不同时，海拔是必需的。请按照对应区域的雪崩公告设置海拔高度。",
     "An error occurred, connection status could not be retrieved. Please refresh the page.": "发生错误，无法检索连接状态。请刷新页面。",
@@ -199,7 +228,12 @@
     "An error occurred, couldn't (un)mask version": "发生错误，无法（取消）屏蔽版本",
     "An error occurred, couldn't save images": "发生错误，无法保存图像",
     "Anonymity and confidentiality": "匿名与保密",
+    "Another document": "其他文档",
+    "Another mention": "其他提及",
     "Applications": "应用",
+    "Applied": "已应用",
+    "Apply": "应用",
+    "Apply the correction": "应用更正",
     "Are you sure you want to delete this locale?": "你确定要删除这个语言版本吗？",
     "Are you sure you want to merge?": "你确定要合并吗？",
     "Are you sure you want to revert to this version of the document?": "你确定要还原到此版本的文档吗？",
@@ -208,6 +242,7 @@
     "Area too large (current zoom: %{zoom}, needed: %{minimum})": "区域太大（当前缩放：%{zoom}，需要：%{minimum}）",
     "Articles, waypoints or routes to be linked.": "关联的文章、路点和路线。",
     "Articles, waypoints, routes or books to be linked.": "关联的文章、路点、路线和书籍。",
+    "As decided": "按决定",
     "As the name suggests, this method is intended for beginners. Therefore, the safety margin must be particularly important. No parameter other than the danger level is specified. Orientation is ignored.": "顾名思义，此方法适用于初学者。因此，安全余量就显得尤为重要。除了危险等级，没有指定其他参数。朝向被忽略。",
     "Asked by the user on %{date}": "用户于%{date}提出申请",
     "Associated outings": "关联的出行记录",
@@ -249,6 +284,9 @@
     "Cards mode": "卡片模式",
     "Change account parameters": "修改账号参数",
     "Change password": "修改密码",
+    "Change the link « %{words} »": "更改链接“%{words}”",
+    "Changes are marked, not saved: they will be lost. Go on?": "有已标记但未保存的修改：它们将会丢失。是否继续？",
+    "Change…": "更改…",
     "Checked %{ago}": "%{ago}已检查",
     "Checked by hand on %{date}": "已于%{date}手动检查",
     "Checking...": "检查中...",
@@ -256,7 +294,12 @@
     "Choose %{addToHome}, then Add.": "选择%{addToHome}，然后点击“添加”。",
     "Choose %{install} or %{addToHome}.": "选择%{install}或%{addToHome}。",
     "Choose file": "选择文件",
+    "Choose the high suggestion": [
+      "选择 %{n} 条可靠建议"
+    ],
     "Clear": "清除所有",
+    "Click a word to extend the link to it, its first or last word to take it out.": "点击一个词将链接扩展到该词，点击链接的第一个或最后一个词将其移出。",
+    "Click a word to extend the link to it; click its first or last word to take it out.": "点击一个词将链接扩展到该词；点击链接的第一个或最后一个词将其移出。",
     "Click to delete the %{n} selected point": [
       "点击删除选中的%{n}个点"
     ],
@@ -303,6 +346,9 @@
     "Contributions": "贡献",
     "Contributor": "贡献者",
     "Control the use of your personal data": "控制如何使用你的个人数据",
+    "Correct": "更正",
+    "Correct « %{words} »": "更正“%{words}”",
+    "Corrected": "已更正",
     "Coup de coeur": {
       "Sophie picture context": "爱上某事"
     },
@@ -323,6 +369,7 @@
     "Danger rating - very high": "危险等级 - 非常高",
     "Data like orientation, rock type, route type (such as return trip or loop) and route configuration type (such as ridge or gully).": "朝向、岩石类型、路线类型(如原路返回或环线)以及线路地形类型(如山脊或冲沟)",
     "Day": "日期",
+    "Decisions": "决定",
     "Deletable until %{date}": "%{date}前可删除",
     "Delete": "删除",
     "Delete image": "删除图片",
@@ -362,16 +409,25 @@
     "Different high/low danger?": "不同的高或低危险等级？",
     "Direction": "方向",
     "Directions (Google Maps)": "导航（谷歌地图）",
+    "Discard": "放弃",
     "Disclaimer": "免责声明",
+    "Dismiss": "忽略",
+    "Dismissed": "已忽略",
+    "Dismissed when saved": "保存时忽略",
+    "Dismissed when saved: %{reason}": "保存时忽略：%{reason}",
     "Dispositions": "规定",
     "Distance": "路程",
     "Do you really want to leave? you have unsaved changes!": "你确定要离开吗？你有未保存的修改！",
+    "Document": "文档",
     "Document quality": "文档质量",
+    "Document type": "文档类型",
+    "Documents to link": "要链接的文档",
     "Donate": "捐赠",
     "Done on %{date}": "已于%{date}完成",
     "Download outings": "下载出行记录",
     "Draw": "绘制",
     "Drop images here or click to upload": "拖拽图片到这里或者点击来上传",
+    "Duplicate links": "重复链接",
     "Duration": "时长",
     "ESRI World Imagery": {
       "Map layer": "ESRI世界影像"
@@ -397,6 +453,7 @@
     "Ended by confusing suffix": {
       "API message": "以令人困惑的后缀结尾"
     },
+    "Esc to close": "按 Esc 关闭",
     "Everything about ratings : difficulties, exposition...": "所有定级有关的：难度、暴露感...",
     "Expand": "展开",
     "Expert": "专家",
@@ -460,6 +517,7 @@
     "History is missing, please provide it if you have information.": "缺少历史信息，如果你有相关信息，请补充。",
     "Home": "主页",
     "How is my testimony used ? How / why is it useful ?": "我的反馈是怎样被使用的？为什么它是有用的？",
+    "How « %{name} » is suggested": "如何建议“%{name}”",
     "I choose to cancel the outing": "我选择取消出行",
     "I contribute": "我贡献",
     "I have read and agree to the %{terms}.": "我已阅读并同意%{terms}。",
@@ -507,7 +565,9 @@
       "API message": "无效的邮箱地址"
     },
     "Issue report": "问题报告",
+    "Kind": "类型",
     "Know more about SERAC": "了解关于SERAC的更多",
+    "Language": "语言",
     "Large group = 5 people and more": "大团队 = 5人及以上",
     "Large group with load shedding distance": "具有降低雪层负载的间隔的大团队",
     "Last activities": "最新活动",
@@ -525,15 +585,34 @@
     "Legend": "图例",
     "Let's make our feedbacks valuable": "让我们的反馈更有价值",
     "Let's preserve our playground! I create an account on Outdoorvision to share my GPS tracks for the preservation and design of my practice sites in France.": "让我们保护我们的乐园！我在 Outdoorvision 上创建一个帐户，以分享我的 GPS 轨迹，以保护和设计在法国的活动场地。",
+    "Level": "级别",
     "Library: %{articles} and %{books}": "资料库：%{articles}和%{books}",
     "Licenses": "许可协议",
     "Lines chunks": "线条块",
+    "Link": "链接",
+    "Link here instead": "改为在此链接",
+    "Link removed when saved": "保存时删除链接",
+    "Link to": "链接到",
+    "Link written.": "链接已写入。",
+    "Linked again:": "再次链接：",
+    "Linked by contributors": "贡献者添加的链接",
+    "Linked there when saved": "保存时在该处链接",
+    "Linked to %{title} when saved": "保存时链接到 %{title}",
+    "Linked to %{title}.": "已链接到 %{title}。",
+    "Linked to %{title}. %{count} left.": "已链接到 %{title}。还剩 %{count} 个。",
+    "Linked when saved": "保存时链接",
     "Links": "链接",
+    "Links to": "链接到",
+    "Links to add": "待添加的链接",
+    "Links to another document": "指向其他文档的链接",
     "List mode": "列表模式",
     "List of versions for language:": "不同语言版本列表",
+    "Load it again": "重新加载",
     "Load my preferences": "加载我的偏好设置",
     "Load shedding distance": "降低雪层负载的距离",
+    "Load the list again": "重新加载列表",
     "Loading...": "加载中...",
+    "Loading…": "加载中…",
     "Local file": "本地文件",
     "Location / elevation / orientation": "位置/海拔/朝向",
     "Log in to post a comment": "登录以发表评论",
@@ -543,6 +622,7 @@
     },
     "Logout": "登出",
     "Longitude": "经度",
+    "Looking for the names to link…": "正在查找要链接的名称…",
     "Low danger level from the avalanche bulletin": "雪崩公告给出的低危险等级",
     "Main information about the route, such as title, activity, GPS, and waypoint (which mountain, place).": "有关路线的主要信息，例如标题、运动、GPS航迹和路点（哪个山、地方）。",
     "Main informations about your outing": "你的出行记录的主要信息",
@@ -551,6 +631,7 @@
     "Map filter on": "地图过滤开启",
     "Map, guidebook, known route, planning for a plan B, (re) evaluation of route during trip?": "地图、路书、已知路线、备用计划、出行中的再评估",
     "Masked": "被屏蔽",
+    "May have been saved": "可能已保存",
     "Merge %{n} copy into #%{id}": [
       "将%{n}个副本合并到 #%{id}"
     ],
@@ -566,10 +647,16 @@
       "API message": "缺少验证码"
     },
     "Missing danger level": "缺少危险等级",
+    "Missing link": "缺失的链接",
+    "Missing links": "缺失的链接",
+    "Missing links: %{count}": "缺失的链接：%{count}",
+    "Missing links: unavailable": "缺失的链接：不可用",
     "Missing method": "缺少方法",
     "Mobilité douce": {
       "Sophie picture context": "绿色出行"
     },
+    "Moderators": "版主",
+    "Moderators' choice": "版主的选择",
     "Modified the": {
       "modification date": "修改于"
     },
@@ -584,6 +671,8 @@
     "My preferences": "我的偏好设置",
     "My profile": "我的个人资料",
     "My statistics": "我的统计",
+    "Name": "名称",
+    "Names dismissed": "被忽略的名称",
     "Narration": "文字描述",
     "Near-accidents = delicate situation not leading to physical injury but could have lead to a much more serious event.": "未遂事故——没有导致人身伤害但是可能会导致更严重事件的微妙情形。",
     "Near-accidents are valuable": "未遂事故是很宝贵的",
@@ -598,14 +687,21 @@
     "No account yet?": "没有账号？",
     "No activity found": "未找到活动",
     "No activity retrieved yet. Have you connected your trackers?": "尚未检索到任何活动。你有没有连接你的追踪器？",
+    "No answer from the server: the change may have been made.": "服务器没有响应：修改可能已经完成。",
     "No avalanche bulletin right now": "目前没有雪崩公告",
     "No data could be extracted from GPS file": "无法从 GPS 文件中提取数据",
+    "No document found": "未找到文档",
+    "No document found for “%{query}”.": "未找到与“%{query}”相关的文档。",
     "No match?": "没有匹配内容？",
+    "No missing link found in this text.": "在此文本中未发现缺失的链接。",
+    "No name dismissed.": "没有被忽略的名称。",
     "No orientation selected": "未选择朝向",
     "No reduction factor": "没有降低因数",
     "No result found": "没有找到结果",
     "No route right now": "目前没有路线",
+    "No run yet.": "尚未运行。",
     "No selected hazard potential. Set danger level first.": "没有选定的潜在危险。首先设置危险等级。",
+    "No suggestion with these filters.": "这些筛选条件下没有建议。",
     "No sun": "无日照",
     "No title": "没有标题",
     "No user with this email": {
@@ -613,18 +709,27 @@
     },
     "NoDerivatives — If you remix, transform, or build upon the material, you may not distribute the modified material.": "禁止演绎 - 如果您在材料上进行重新组合，转换或构建，则不能分发修改后的材料。",
     "NonCommercial — You may not use the material for commercial purposes.": "非商业用途——您不得将其用于商业目的。",
+    "Not a name here": "此处不是名称",
     "Not before %{date}": "不早于%{date}",
+    "Not saved": "未保存",
+    "Not useful": "没有用",
     "Note that comments have to be transferred manually in Discourse before merging.": "请注意，合并评论之前，请将它们在Discourse里手动转移。",
     "Number of documents": "文档数量",
     "Numbers": "数据",
     "Ok": "OK",
+    "One link per document: choose where it goes.": "每个文档一个链接：请选择放在哪里。",
     "Ooops": "哎呀",
     "Open fields to deeply explain the event circumstances.": "展开以深入解释事件情况。",
     "Open fields to detail the picture's context": "展开以详细说明图片背景",
     "Open in a new tab": "在新标签页中打开",
+    "Open the editor": "打开编辑器",
+    "Open, high": "未处理，可靠",
+    "Open, to check": "未处理，待检查",
     "Ordered list": "有序列表",
     "Orientations": "朝向",
     "Other options": "其他选项",
+    "Other words": "其他文字",
+    "Other words or another document, linked here": "其他文字或其他文档，在此链接",
     "Oups! Something went wrong with forum. Here is the message :": "哎呀！论坛出现错误。这是信息：",
     "Oups! something went wrong...": "哎呀！出现错误...",
     "Our website uses cookies provided by ourselves and third parties. Some cookies are necessary for the website, while you can adjust others at any time, in particular those that allow us to understand the performance of our website and to tailor the advertising you see. You can accept or reject all, or": "我们的网站使用我们自己和第三方提供的 cookie。 有些 cookie 是网站所必需的，而您可以随时调整其他 cookie，尤其是那些能让我们了解网站性能和为您定制所见广告的 cookie。 你可以接受或拒绝所有，或",
@@ -663,6 +768,7 @@
     "Personal feed on": "个人订阅设置开启",
     "Personal informations": "个人信息",
     "Pitch description tag": "攀爬段描述标签",
+    "Place": "位置",
     "Play": {
       "Map controls": "播放"
     },
@@ -679,6 +785,7 @@
     "Post the first comment": "发表第一条评论",
     "Precise localisation of the shooting": "拍摄的精确位置",
     "Precise location of the event.": "事件的精确位置",
+    "Precision": "精确率",
     "Press enter to select": "按Enter来选择",
     "Preview": "预览",
     "Print": "打印",
@@ -707,9 +814,12 @@
     "Protection status": "保护状态",
     "Provide information and improve its quality, following the contribution rules and respecting copyright.": "提供信息并提高其质量，遵守贡献规则并尊重版权。",
     "Put it back": "放回原处",
+    "Quality": "质量",
+    "Quality of the suggestions": "建议质量",
     "Quote": "引用",
     "ROMMA station": "ROMMA 基站",
     "ROMMA stations": "ROMMA 基站",
+    "Range": "山脉",
     "Recent changes": "近期修改",
     "Recenter on your current position": "调整地图中心到你现在的位置",
     "Recenter on...": "调整地图中心到...",
@@ -717,6 +827,8 @@
     "Refresh": "刷新",
     "Register": "注册",
     "Remove": "移除",
+    "Remove this link": "删除此链接",
+    "Replaced": "已替换",
     "Replay": {
       "Map controls": "重播"
     },
@@ -731,19 +843,31 @@
     "Residual risk >1.3": "剩余风险 >1.3",
     "Residual risk >1.5": "剩余风险 >1.5",
     "Restore this version": "还原此版本",
+    "Retarget": "更正目标",
+    "Retargeted when saved": "保存时更正目标",
     "Retry": "重试",
+    "Reverted": "已撤销",
     "Revoke": "撤销",
     "Risky slopes": "有风险的坡道",
     "Risky slopes, increased risk due to orientation": "有风险的坡道，因为朝向而增加的风险",
     "Rotate image left": "向左旋转图像",
     "Rotate image right": "向右旋转图像",
     "Route": "路线",
+    "Rule": "规则",
+    "Rules": "规则",
+    "Runs": "运行记录",
     "SERAC database": "SERAC 数据库",
     "SERAC is a worldwide incidents and accidents database aiming at increasing safety in rock climbing and mountain sports.": "SERAC是一个全球性的事件和事故数据库，旨在提高攀岩和山地运动的安全性。",
     "SERAC is built upon a kindness mindset. We thank you to improve it": "SERAC是好心建立的，我们感谢您对它进行改进",
     "Save": "保存",
+    "Save %{n} change": [
+      "保存 %{n} 项修改"
+    ],
+    "Save or discard the changes first": "请先保存或放弃修改",
     "Search ...": "搜索 ...",
     "Search a document to associate...": "搜索文档进行关联",
+    "Search a waypoint or a route": "搜索路点或路线",
+    "Searching…": "搜索中…",
     "See from here": "从这里看",
     "See from my position": "从我的位置查看",
     "See more results": "查看更多结果",
@@ -781,6 +905,7 @@
       "$$noContext": "速度",
       "Map controls": "速度"
     },
+    "Started": "开始时间",
     "Statistical cookies": "统计 Cookies",
     "Statistics": "统计",
     "Stay careful while skiing": "滑雪时小心",
@@ -790,6 +915,9 @@
     "Subcription revoked": "订阅已取消",
     "Submit": "提交",
     "Suggested rating": "建议定级",
+    "Suggested, then associated": "建议的，然后是已关联的",
+    "Suggestions written": "写入的建议",
+    "Suggestions:": "建议：",
     "Summary": "总结",
     "Summit": "山峰",
     "SwissTopo Slopes": {
@@ -799,6 +927,8 @@
     "Tap the menu %{menu} of the browser.": "点击浏览器的菜单%{menu}。",
     "Target:": "目标：",
     "Terrain": "地形",
+    "Texts": "文本",
+    "Texts found:": "找到的文本：",
     "Thanks to the statistical cookies provided by ourselves and other companies, we can evaluate the visit on our website and know the sources of traffic. Data we obtain help us understand what visitors like and improve our website. If you reject them, we cannot improve your experience.": "由于我们自己和其他公司提供的统计 cookie，我们可以评估对我们网站的访问并了解流量来源。我们获得的数据有助于我们了解访问者的喜好并改进我们的网站。 如果您拒绝它们，我们将无法改善您的体验。",
     "The %{n} image deleted with it is restored too.": [
       "随之删除的%{n}张图片也已恢复。"
@@ -808,12 +938,37 @@
     ],
     "The MRD method (beginner) is allowed when danger is 3 maximum. Choose another method: MRE or MRP.": "当危险等级最大为3时，允许使用MRD方法（初学者）。选择另一种方法：MRE或MRP。",
     "The Sophie Picture Contests": "Sophie 摄影比赛",
+    "The change failed.": "修改失败。",
+    "The decisions of the last %{days} days. Precision: the suggestions applied as suggested, of those the moderators decided.": "最近 %{days} 天的决定。精确率：在版主已作出决定的建议中，按建议原样应用的比例。",
+    "The filters wait for the changes being saved.": "筛选条件将等待正在保存的修改完成。",
     "The hazard potential is calculated from the danger level of the avalanche bulletin. It can be fine-tuned by selecting a potential within the danger level’s corresponding range. For example: the avalanche bulletin evokes a danger 3 just after a period in danger 4. We can then indicate a hazard potential of 12 instead of 8.": "潜在危险是根据雪崩公告的危险等级计算出来的。可以通过选择危险等级对应范围内的危险高低进行微调。例如：雪崩公告在危险等级4后立即变为危险等级3。然后我们可以表明潜在危险为12而不是8。",
+    "The list is loaded again once the changes being saved are answered.": "正在保存的修改得到响应后，将重新加载列表。",
+    "The measures could not be loaded.": "无法加载统计数据。",
+    "The name is written several times: one link per document, choose where.": "该名称出现了多次：每个文档一个链接，请选择位置。",
+    "The name of a climbing site: often the name of the village or the place near it too, which the text may mean.": "攀岩场的名称：通常也是附近村庄或地点的名称，文本可能指的是后者。",
+    "The name without its generic words (&quot;Galise&quot; for &quot;Pointe de la Galise&quot;) of a document associated with the text.": "与文本关联的文档去掉通用词后的名称（&quot;Pointe de la Galise&quot; 写作 &quot;Galise&quot;）。",
+    "The names changed since this list was loaded.": "自此列表加载以来名称已更改。",
     "The names of the summits could not be loaded": "无法加载山峰名称",
+    "The names of waypoints and routes written in the texts of the collaborative documents without a link, the documents linked twice and the links whose words name another document. Applying a suggestion writes a new version of the text, commented with the counts of the links.": "协作文档文本中未加链接的路点和路线名称、被链接两次的文档，以及文字指向另一文档的链接。应用一条建议会写入文本的新版本，并以链接数量作为注释。",
+    "The names the moderators dismissed, the most dismissed first. The job suggests a name often dismissed as &quot;to check&quot;, then sets it aside. A choice here replaces the decisions; set aside removes its suggestions at once.": "版主忽略的名称，按被忽略次数从多到少排列。后台任务会将经常被忽略的名称建议为&quot;待检查&quot;，之后将其搁置。此处的选择会取代原有决定；选择“搁置”会立即删除其建议。",
     "The page you are looking for does not exist or is broken.": "您查找的页面不存在或已损坏。",
     "The panorama could not be computed": "无法计算全景",
     "The slope must be between 0 and 80 deg": "坡度必须在0到80度之间",
     "The slope must be between 50 and 3000m high": "坡高必须在50到3000米之间",
+    "The suggestions are unavailable for now.": "建议暂时不可用。",
+    "The suggestions could not be loaded.": "无法加载建议。",
+    "The text changed since the list was loaded.": "自列表加载以来文本已更改。",
+    "The text changed since: undo it from its history.": "此后文本已更改：请在其历史记录中撤销。",
+    "The text changed: the next run updates this suggestion (within 10 minutes).": "文本已更改：下一次运行会更新此建议（10 分钟内）。",
+    "The text could not be loaded.": "无法加载文本。",
+    "The title of a route associated with the text, without the name of its main waypoint.": "与文本关联的路线标题，不含其主要路点的名称。",
+    "The title of a route within 10 km of the text, without the name of its main waypoint, not associated with it.": "距文本 10 公里内、未与其关联的路线标题，不含其主要路点的名称。",
+    "The whole name of a document associated with the text (or with a document associated with it).": "与文本（或与文本关联的文档）关联的文档的完整名称。",
+    "The whole name of a document farther than 10 km (up to 30 km) or without a place, the only one of this name.": "距离超过 10 公里（最多 30 公里）或没有位置的文档的完整名称，且是唯一同名的文档。",
+    "The whole name of a document within 10 km of the text, not associated with it.": "距文本 10 公里内、未与其关联的文档的完整名称。",
+    "The whole title of a route associated with the text, with the name of its main waypoint.": "与文本关联的路线的完整标题，包含其主要路点的名称。",
+    "The whole title of a route farther than 10 km (up to 30 km), the only one of this name.": "距离超过 10 公里（最多 30 公里）的路线的完整标题，且是唯一同名的路线。",
+    "The whole title of a route within 10 km of the text, not associated with it.": "距文本 10 公里内、未与其关联的路线的完整标题。",
     "The “slope traveled frequently” factor is not taken into account by the application, as it is often difficult to ascertain when preparing for an outing.": "该应用没有考虑“经常经过的坡道”因素，因为在准备出行时通常很难确定。",
     "There are sensitive areas on this route. Please refer to the map.": "这条路线上有敏感区域。请参考地图。",
     "These are positive experiences that reveal usefull risk-management skills.": "这些积极的经验展现了有用的风险管理技能。",
@@ -859,9 +1014,11 @@
     "Transport & road or PT access": "交通节点",
     "Tribute to the departed contributors": "缅怀已故的贡献者",
     "Try again later or %{contact}.": "请稍后重试或%{contact}。",
+    "Type to search the site": "输入以搜索本站",
     "Types and styles": "类型和风格",
     "Types of belay and protection used, verifications between climbers, snowpack stability tests, testing of avalanche transceivers, etc.": "所使用的保护方式和保护点类型，登山者之间的互相检查，雪堆稳定性测试，雪崩收发器测试等。",
     "Unblock account": "取消冻结账号",
+    "Underline the names to link in the text": "在文本中为要链接的名称加下划线",
     "Unfold section": "展开章节",
     "Unformatted text": "未格式化的文字",
     "Unordered list": "无序列表",
@@ -899,9 +1056,18 @@
     "With the %{method} (MRD), you do not have to enter any parameters other than the danger level given by the avalanche bulletin.": "使用%{method}（MRD），除雪崩公告给出的危险等级外，无需输入任何其他参数。",
     "With the %{method} (MRE), you can enter the sectors of the compass rose that are reported as critical in the avalanche bulletin.": "使用%{method}（MRE），你可以输入雪崩公告中报告为危险的罗盘方位扇区。",
     "With the %{method} (MRP), you can refine the hazard potential, set group size and any precautionary measures being considered.": "使用%{method}（MRP），你可以细化潜在危险，设置团队人数以及考虑采取的预防措施。",
+    "Without a reason": "不说明原因",
     "Without c2c account": "没有c2c账号",
+    "Words": "文字",
+    "Words such as &quot;the car park&quot; naming the only access point associated with the text.": "诸如&quot;停车场&quot;之类的词，指与文本关联的唯一交通节点。",
+    "Words such as &quot;the hut&quot; naming the only hut associated with the text.": "诸如&quot;小屋&quot;之类的词，指与文本关联的唯一登山小屋。",
+    "Words such as &quot;the lake&quot; naming the only lake associated with the text.": "诸如&quot;湖&quot;之类的词，指与文本关联的唯一湖泊。",
+    "Words such as &quot;the pass&quot; naming the only pass associated with the text.": "诸如&quot;山口&quot;之类的词，指与文本关联的唯一山道。",
+    "Words such as &quot;the shelter&quot; naming the only shelter or bivouac associated with the text.": "诸如&quot;庇护所&quot;之类的词，指与文本关联的唯一庇护所或营地。",
+    "Words such as &quot;the summit&quot; naming the only summit associated with the text.": "诸如&quot;山顶&quot;之类的词，指与文本关联的唯一山峰。",
     "Written by %{user}": "作者：%{user}",
     "Written by %{user}, %{date}": "作者：%{user}，%{date}",
+    "Wrong document": "错误的文档",
     "You are trying to compare versions of a document of which at least one version is masked.": "您正在尝试比较的文档至少有一个版本被屏蔽。",
     "You are trying to view a masked version of a document.": "您正在尝试查看文档的屏蔽版本。",
     "You are using a custom sort": "你正在使用自定义排序",
@@ -963,6 +1129,7 @@
     },
     "age": "年龄",
     "aid_rating": "器械攀登定级",
+    "allowed": "允许",
     "alpine_climbing": {
       "event_activities": "高山岩石"
     },
@@ -996,6 +1163,7 @@
       "rock_types": "人工的"
     },
     "ascending sort": "升序排序",
+    "associated": "已关联",
     "association": {
       "article_categories": "c2c协会"
     },
@@ -1293,6 +1461,7 @@
     "face": {
       "route_configuration_types": "岩面"
     },
+    "failed": "失败",
     "failed: %{n}": "失败：%{n}",
     "farm_sale": {
       "product_types": "农场买卖"
@@ -1327,6 +1496,7 @@
       "langs": "français"
     },
     "frequentation": "拥挤程度",
+    "full": "完整",
     "garmin": "Garmin Connect™",
     "gas_unstaffed": "无看守时是否提供燃气",
     "gear": {
@@ -1334,6 +1504,7 @@
       "article_categories": "装备"
     },
     "gender": "性别",
+    "generic word: %{word}": "通用词：%{word}",
     "geolocation": "地理坐标",
     "geology": {
       "image_categories": "地质"
@@ -1396,6 +1567,7 @@
       "$$noContext": "帮助",
       "image_categories": "帮助"
     },
+    "high": "可靠",
     "highline": {
       "slackline_types": "高空扁带"
     },
@@ -1436,6 +1608,7 @@
     },
     "including dominant slopes": "包括主要坡道",
     "increase_impact": "加重事件后果的因素",
+    "incremental": "增量",
     "injury_without_fall": {
       "event_types": "受伤但无坠落"
     },
@@ -1456,6 +1629,7 @@
     "it": {
       "langs": "italiano"
     },
+    "its words name": "其文字指的是",
     "key_needed": {
       "custodianship_types": "需要钥匙"
     },
@@ -1471,6 +1645,7 @@
     "langs": "语言",
     "length": "长度",
     "length_total": "行程总长",
+    "less": "收起",
     "level_1": {
       "avalanche_levels": "1级 - 低风险"
     },
@@ -1503,6 +1678,7 @@
     "loop_hut": {
       "route_types": "带登山小屋环线"
     },
+    "lower case": "小写",
     "magazine": {
       "book_types": "杂志"
     },
@@ -1530,6 +1706,7 @@
     "mollasse_calcaire": {
       "rock_types": "磨拉岩"
     },
+    "more context": "更多上下文",
     "more_than_3m": {
       "severities": "3个月以上"
     },
@@ -1775,6 +1952,7 @@
       "area_types": "山脉"
     },
     "ratings": "定级",
+    "ready for automatic links": "可自动链接",
     "recent_avalanche": {
       "avalanche_signs": "最近的雪崩"
     },
@@ -1811,6 +1989,7 @@
       "climbing_styles": "屋檐"
     },
     "route": "路线",
+    "route title alone": "仅路线标题",
     "route_description": "路线描述",
     "route_history": "路线历史",
     "route_length": "路线长度",
@@ -1842,9 +2021,11 @@
       "author_statuses": "受次要影响"
     },
     "see actual version": "查看实际版本",
+    "see the change": "查看修改",
     "service_on_demand": {
       "public_transportation_types": "按需服务"
     },
+    "set aside": "搁置",
     "setup-failed": {
       "tracking": "设置失败"
     },
@@ -1855,6 +2036,7 @@
     "shelter": {
       "waypoint_types": "庇护所"
     },
+    "short name": "短名称",
     "show all": "显示所有",
     "single": {
       "climbing_outdoor_types": "单段"
@@ -1960,6 +2142,7 @@
     },
     "strava": "Strava",
     "strong text": "加粗字体",
+    "suggested": "建议",
     "summary": "总结",
     "summit": {
       "waypoint_types": "山峰"
@@ -1979,6 +2162,8 @@
       "weather_station_types": "温度"
     },
     "text to display": "显示的文字",
+    "the first link is kept": "保留第一个链接",
+    "the only one of that name within 30 km": "30 公里内唯一同名",
     "this message": "此消息",
     "through #%{id}": "通过 #%{id}",
     "time_management": "时间管理",
@@ -1987,6 +2172,7 @@
     "to": {
       "period": "到"
     },
+    "to check": "待检查",
     "topo": {
       "book_types": "路书",
       "image_categories": "路书"
@@ -2064,12 +2250,14 @@
       "period": "整年"
     },
     "width": "宽度",
+    "will write": "将写入",
     "wind_direction": {
       "weather_station_types": "风向"
     },
     "wind_speed": {
       "weather_station_types": "风速"
     },
+    "with its waypoint": "带其路点",
     "write a summary": "写总结",
     "write your comments": "写下你的评论",
     "xreport": "事故报告",
@@ -2080,6 +2268,7 @@
     },
     "zh": {
       "langs": "简体中文"
-    }
+    },
+    "↑ ↓ to choose, Enter to link, Esc to close": "↑ ↓ 选择，Enter 链接，Esc 关闭"
   }
 }
