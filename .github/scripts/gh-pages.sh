@@ -50,9 +50,12 @@ case $1 in
 deploy)
   publish "$2" "$4" "$3"
   # the pull request closed since its deploy started (e.g. while waiting for its approval): its clean-up may have run
-  # before this push, found no folder, and left this one behind. Remove it
-  if [ -n "${PR-}" ] && [ "$(pr_state)" != OPEN ]; then
-    publish "$2" "Remove $2 preview (pull request closed during the deploy)"
+  # before this push, found no folder, and left this one behind. Remove it. A failed lookup fails the job (set -e)
+  if [ -n "${PR-}" ]; then
+    state=$(pr_state)
+    if [ "$state" = CLOSED ] || [ "$state" = MERGED ]; then
+      publish "$2" "Remove $2 preview (pull request closed during the deploy)"
+    fi
   fi
   ;;
 remove) publish "$2" "$3" ;;

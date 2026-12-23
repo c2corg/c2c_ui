@@ -89,7 +89,8 @@ applies it on top of the build configuration (`vite.config.ts`).
 ## Previews de PR
 
 Chaque PR build le front et le publie sur `gh-pages`, à l'URL `https://c2corg.github.io/c2c_ui/<nom-de-branche>/`
-(`pr-<numéro>` pour une PR venant d'un fork), et poste (puis met à jour) un commentaire sur la PR avec son URL.
+(`pr-<numéro>` pour une PR venant d'un fork), et poste (puis met à jour) un commentaire sur la PR avec son URL. Rien
+ne tourne sur une PR en draft : la preview arrive quand elle passe "Ready for review".
 La liste des previews : <https://c2corg.github.io/c2c_ui/> (`index.html` de la branche `gh-pages`).
 
 - PR d'une branche du repo : `.github/workflows/ci.yml`, job `github-pages`, environnement `pr-preview`.
