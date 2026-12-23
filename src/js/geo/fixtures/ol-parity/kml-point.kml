@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2">
+<Placemark><name>Sommet</name><Point><coordinates>6.5,45.5,4000</coordinates></Point></Placemark><Placemark><Point><coordinates>7,46</coordinates></Point></Placemark>
+</kml>

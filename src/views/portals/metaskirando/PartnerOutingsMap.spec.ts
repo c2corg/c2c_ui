@@ -10,7 +10,7 @@ import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
 // the map of the site, stubbed: what the wrapper gives it and what it tells back
 const MapView = {
-  name: 'MapView',
+  name: 'LazyMapView',
   props: {
     documents: { type: Array, default: null },
     highlightedDocument: { type: Object, default: null },
@@ -26,7 +26,7 @@ const mountMap = (props: Record<string, unknown> = {}) =>
     props: props as never,
     global: {
       config: { globalProperties: { $gettext: (text: string) => text } as never },
-      stubs: { MapView },
+      stubs: { LazyMapView: MapView },
     },
   });
 
@@ -54,6 +54,8 @@ describe('PartnerOutingsMap', () => {
       syncUrl: true,
       showFilterControl: true,
     });
+    // ski outings: the avalanches, the bulletins and the ski routes are offered
+    expect(mapView(wrapper).vm.$attrs['snow-overlays']).toBe('');
   });
 
   it('explains the colours of the located outings, and the approximate style only when some are', async () => {

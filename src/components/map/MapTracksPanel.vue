@@ -1,11 +1,17 @@
 <template>
   <!-- what the map of /map shows: the tracks of the GPS files dropped on it (kept in this browser), the routes and
        outings drawn by the overlays, the waypoints of the view. On the right of the map, under it on a phone -->
-  <aside class="map-tracks-panel" :class="{ 'is-collapsed': collapsed }" :aria-label="$gettext('On the map')">
+  <aside
+    class="map-tracks-panel"
+    :class="{ 'is-collapsed': collapsed, 'is-side': side }"
+    :aria-label="$gettext('On the map')"
+  >
     <header class="panel-header">
       <button type="button" class="panel-toggle" :aria-expanded="!collapsed" @click="collapsed = !collapsed">
         <fa-icon :icon="toggleIcon" fixed-width />
         <strong>{{ $gettext('On the map') }}</strong>
+        <!-- folded, on the side: what the panel holds, since the lists are out of sight -->
+        <span v-if="collapsed && !bottom" class="panel-counts">{{ counts }}</span>
       </button>
       <button
         type="button"
@@ -27,8 +33,11 @@
 
     <div v-show="!collapsed" ref="body" class="panel-body">
       <!-- the GPS files: file, then its tracks -->
-      <section class="panel-section">
-        <h3 class="panel-section-title">{{ $gettext('My tracks') }}</h3>
+      <map-panel-section :foldable="side" :folded="isFolded('files')" @toggle="toggleFold('files')">
+        <template #title>
+          {{ $gettext('My tracks') }}
+          <span v-if="trackCount" class="panel-meta">({{ trackCount }})</span>
+        </template>
         <p v-if="gpsFiles.loadFailed" class="panel-hint">
           {{ $gettext('The tracks kept in this browser could not be read') }}
         </p>
@@ -158,14 +167,20 @@
             $gettext('Ctrl-click or Shift-click the tracks (or press Space on them) to select several, and merge them')
           }}
         </p>
-      </section>
+      </map-panel-section>
 
       <!-- the track selected: its figures, its profile, what can be done with it -->
-      <section v-if="selectedTrack" class="panel-section panel-selected">
-        <h3 class="panel-section-title">
+      <map-panel-section
+        v-if="selectedTrack"
+        class="panel-selected"
+        :foldable="side"
+        :folded="isFolded('selected')"
+        @toggle="toggleFold('selected')"
+      >
+        <template #title>
           <span class="panel-swatch" :style="{ background: selectedTrack.color }" />
           {{ selectedTrack.name }}
-        </h3>
+        </template>
         <dl class="panel-figures">
           <div>
             <dt>{{ $gettext('Distance') }}</dt>
@@ -195,20 +210,26 @@
             <span>{{ $gettext('Download GPX') }}</span>
           </button>
         </div>
-      </section>
+      </map-panel-section>
 
       <!-- the routes and outings the overlays draw -->
-      <section class="panel-section">
-        <h3 class="panel-section-title">
+      <map-panel-section
+        class="is-list"
+        :class="{ 'is-maximized': maximized === 'tracks' }"
+        :foldable="side"
+        :folded="isFolded('tracks')"
+        @toggle="toggleFold('tracks')"
+      >
+        <template #title>
           {{ $gettext('Routes and outings') }}
           <span v-if="overlayTracks.length" class="panel-meta">({{ overlayTracks.length }})</span>
-        </h3>
+        </template>
         <p v-if="!overlayTracks.length" class="panel-hint">
           {{ $gettext('Turn on the Routes or Outings layer and zoom in to list their tracks') }}
         </p>
         <ul class="panel-list">
           <li
-            v-for="track of overlayTracks"
+            v-for="track of shownOverlayTracks"
             :key="`${track.type}-${track.document_id}`"
             :ref="(element) => setItemElement(`${track.type}:${track.document_id}`, element)"
             class="panel-row"
@@ -220,6 +241,7 @@
             <span class="panel-name">
               <router-link
                 :to="{ name: $documentUtils.getDocumentType(track.type), params: { id: track.document_id } }"
+                @click.capture="openRow($event, track)"
                 >{{ track.title }}</router-link
               >
               <span v-if="track.date_end" class="panel-meta">
@@ -228,18 +250,35 @@
             </span>
           </li>
         </ul>
-      </section>
+        <template v-if="overlayTracks.length > ROWS" #footer>
+          <div v-if="overlayTracks.length > ROWS" class="panel-more">
+            <button type="button" @click="toggleExpanded('tracks')">
+              {{
+                expanded.tracks ? $gettext('Show fewer') : $gettext('%{n} more…', { n: overlayTracks.length - ROWS })
+              }}
+              <fa-icon v-if="side" :icon="expanded.tracks ? 'compress' : 'expand'" />
+            </button>
+          </div>
+        </template>
+      </map-panel-section>
 
       <!-- the waypoints of the view, unless the "Waypoints" button of the map hides them -->
-      <section v-if="showWaypoints" class="panel-section">
-        <h3 class="panel-section-title">
+      <map-panel-section
+        v-if="showWaypoints"
+        class="is-list"
+        :class="{ 'is-maximized': maximized === 'waypoints' }"
+        :foldable="side"
+        :folded="isFolded('waypoints')"
+        @toggle="toggleFold('waypoints')"
+      >
+        <template #title>
           {{ $gettext('Waypoints') }}
           <span v-if="waypoints.length" class="panel-meta">({{ waypoints.length }})</span>
-        </h3>
+        </template>
         <p v-if="!waypoints.length" class="panel-hint">{{ $gettext('Zoom in to see the waypoints') }}</p>
         <ul class="panel-list">
           <li
-            v-for="waypoint of shownWaypoints"
+            v-for="waypoint of listedWaypoints"
             :key="waypoint.document_id"
             :ref="(element) => setItemElement(`w:${waypoint.document_id}`, element)"
             class="panel-row"
@@ -249,27 +288,44 @@
           >
             <icon-waypoint-type :waypoint-type="waypoint.waypoint_type" fixed-width />
             <span class="panel-name">
-              <router-link :to="{ name: 'waypoint', params: { id: waypoint.document_id } }">
+              <router-link
+                :to="{ name: 'waypoint', params: { id: waypoint.document_id } }"
+                @click.capture="openRow($event, waypoint)"
+              >
                 <document-title :document="waypoint" />
               </router-link>
               <span v-if="waypoint.elevation" class="panel-meta">{{ waypoint.elevation }} m</span>
             </span>
           </li>
         </ul>
+        <template v-if="shownWaypoints.length > ROWS" #footer>
+          <div v-if="shownWaypoints.length > ROWS" class="panel-more">
+            <button type="button" @click="toggleExpanded('waypoints')">
+              {{
+                expanded.waypoints
+                  ? $gettext('Show fewer')
+                  : $gettext('%{n} more…', { n: shownWaypoints.length - ROWS })
+              }}
+              <fa-icon v-if="side" :icon="expanded.waypoints ? 'compress' : 'expand'" />
+            </button>
+          </div>
+        </template>
         <p v-if="waypoints.length > shownWaypoints.length" class="panel-hint">
           {{ $gettext('Zoom in to see all the waypoints') }}
         </p>
-      </section>
+      </map-panel-section>
     </div>
   </aside>
 </template>
 
 <script setup lang="ts">
-import { computed, type ComponentPublicInstance, onMounted, type PropType, ref, watch } from 'vue';
+import { computed, type ComponentPublicInstance, onMounted, type PropType, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
+import MapPanelSection from '@/components/map/MapPanelSection.vue';
 import type { DensityTrack } from '@/components/map/density-overlays';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { GPX_MIME } from '@/js/geo/formats/gpx';
 import { lineCoordinates } from '@/js/geo/geometry';
 import {
   type GpsFile,
@@ -282,6 +338,7 @@ import {
 } from '@/js/geo/gps-file';
 import { gpsFileAccept, loadGpsFile } from '@/js/geo/gps-file-input';
 import { formatDistance } from '@/js/length-format';
+import { opensInNewTab } from '@/js/new-tab';
 import { toast } from '@/js/toast';
 import utils from '@/js/utils';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
@@ -292,6 +349,8 @@ import ElevationProfile from '@/views/document/utils/boxes/ElevationProfile.vue'
 const accept = gpsFileAccept();
 // the waypoints listed at most: the map shows up to 500
 const MAX_WAYPOINTS = 200;
+// the rows of a list shown, the others behind its "N more…" line: a list does not push the others out of the panel
+const ROWS = 8;
 
 type Highlightable = { type?: string; document_id?: number };
 
@@ -320,9 +379,11 @@ const emit = defineEmits<{
   'edit-track': [id: string | null];
   // a new track to draw on the map
   'draw-track': [];
+  // a route, an outing or a waypoint of the lists: its sheet on the map
+  'open-document': [document: C2cDocument | DensityTrack];
 }>();
 
-const { $gettext, $language } = useGlobalProperties();
+const { $gettext, $ngettext, $language } = useGlobalProperties();
 const router = useRouter();
 const gpsFiles = useGpsFilesStore();
 
@@ -338,9 +399,55 @@ const selectedTracks = computed(() =>
 );
 const selectedTrack = computed(() => selectedTracks.value.at(-1) ?? null);
 const shownWaypoints = computed(() => props.waypoints.slice(0, MAX_WAYPOINTS));
+// on the side of the map, the sections can be folded to their title row, and a list can take the whole panel (the others
+// are then folded: their counts stay in sight); under the map, a list only shows all its rows
+const side = computed(() => !props.bottom);
+const folded = ref(new Set<string>());
+const expanded = reactive({ tracks: false, waypoints: false });
+const maximized = computed<'tracks' | 'waypoints' | null>(() => {
+  if (!side.value) return null;
+  if (expanded.tracks && props.overlayTracks.length > ROWS) return 'tracks';
+  if (expanded.waypoints && shownWaypoints.value.length > ROWS) return 'waypoints';
+  return null;
+});
+// a section that another one maximized is folded too
+const isFolded = (key: string) =>
+  side.value && (folded.value.has(key) || (maximized.value !== null && maximized.value !== key));
+
+function toggleFold(key: string) {
+  // the title of a section folded by the maximized one brings the panel back to normal
+  if (maximized.value && maximized.value !== key) {
+    expanded.tracks = expanded.waypoints = false;
+    return;
+  }
+  const next = new Set(folded.value);
+  if (!next.delete(key)) next.add(key);
+  folded.value = next;
+}
+
+function toggleExpanded(key: 'tracks' | 'waypoints') {
+  expanded[key] = !expanded[key];
+  if (side.value && expanded[key]) {
+    // one list at a time takes the panel
+    expanded[key === 'tracks' ? 'waypoints' : 'tracks'] = false;
+    folded.value = new Set([...folded.value].filter((other) => other !== key));
+  }
+}
+const shownOverlayTracks = computed(() => (expanded.tracks ? props.overlayTracks : props.overlayTracks.slice(0, ROWS)));
+const listedWaypoints = computed(() =>
+  expanded.waypoints ? shownWaypoints.value : shownWaypoints.value.slice(0, ROWS)
+);
 
 const toggleIcon = computed(() =>
   props.bottom ? (collapsed.value ? 'chevron-up' : 'chevron-down') : collapsed.value ? 'chevron-left' : 'chevron-right'
+);
+// the lists, in one line
+const counts = computed(() =>
+  [
+    $ngettext('%{n} track', '%{n} tracks', trackCount.value),
+    $ngettext('%{n} route or outing', '%{n} routes and outings', props.overlayTracks.length),
+    ...(props.showWaypoints ? [$ngettext('%{n} waypoint', '%{n} waypoints', props.waypoints.length)] : []),
+  ].join(' · ')
 );
 const importTitle = computed(() =>
   $gettext('Drop GPX, KML, GeoJSON, FIT or TCX files on the map, or import them: they stay in this browser')
@@ -463,7 +570,7 @@ function removeTrack(id: string) {
 
 // a GPX file named after the file or the track
 function download(text: string, name: string) {
-  utils.download(text, `${name.replace(/\.[^.]+$/, '') || 'track'}.gpx`, 'application/gpx+xml');
+  utils.download(text, `${name.replace(/\.[^.]+$/, '') || 'track'}.gpx`, GPX_MIME);
 }
 
 function exportTracks(tracks: GpsTrack[], name: string) {
@@ -485,8 +592,17 @@ async function importFiles(fileList: FileList | File[]) {
       toast({ message: `${file.name}: ${$gettext('No data could be extracted from GPS file')}`, type: 'is-danger' });
     }
   }
+  showFiles(added);
+}
+
+// files just added: the panel opens on them, the first track is selected, and the map shows them
+function showFiles(added: GpsFile[]) {
   if (!added.length) return;
   collapsed.value = false;
+  // what was added is in sight: the lists no longer take the panel, "My tracks" and the profile (with the warning that
+  // the tracks could not be kept) are unfolded
+  expanded.tracks = expanded.waypoints = false;
+  folded.value = new Set([...folded.value].filter((key) => key !== 'files' && key !== 'selected'));
   const firstTrack = added.find((file) => file.tracks.length)?.tracks[0];
   if (firstTrack) emit('update:selected', [firstTrack.id]);
   emit(
@@ -498,6 +614,26 @@ async function importFiles(fileList: FileList | File[]) {
   );
 }
 
+/**
+ * A file of the page (the track of a route or an outing): added, unless its source is already there, in which case that
+ * one is shown
+ */
+async function addGpsFile(file: GpsFile) {
+  // the files kept in this browser are known first: one of them may be this document's
+  await gpsFiles.load();
+  const existing = file.source ? gpsFiles.files.find((other) => other.source === file.source) : undefined;
+  if (existing) {
+    // hidden since: it must show on the map
+    gpsFiles.update(existing, () => {
+      existing.visible = true;
+      existing.tracks.forEach((track) => (track.visible = true));
+    });
+  } else {
+    gpsFiles.add(file);
+  }
+  showFiles([existing ?? file]);
+}
+
 function onFileInput(event: Event) {
   const input = event.target as HTMLInputElement;
   // a copy: the list of the input empties with it
@@ -505,6 +641,16 @@ function onFileInput(event: Event) {
   // the same file can be chosen again
   input.value = '';
   if (files.length) void importFiles(files);
+}
+
+// a click on a row opens the sheet of the document on the map; the link stays one (Ctrl, Cmd, Shift, middle click:
+// its page in another tab)
+function openRow(event: MouseEvent, document: C2cDocument | DensityTrack) {
+  if (opensInNewTab(event)) return;
+  event.preventDefault();
+  // the click is not one "outside" the map, which closes a sheet below it
+  event.stopPropagation();
+  emit('open-document', document);
 }
 
 // --- the item hovered on the map, shown in the list ---
@@ -520,7 +666,8 @@ const isHighlighted = (document: Highlightable) =>
   props.highlightedDocument.type === document.type &&
   props.highlightedDocument.document_id === document.document_id;
 
-// the item hovered on the map scrolls into the list, unless the pointer is on the list (it hovers the item itself)
+// the item hovered on the map scrolls into the list, unless the pointer is on the list (it hovers the item itself). One
+// that is not in the list (behind "N more…", or the panel is folded) is not shown: nothing opens or moves for it
 function reveal(key: string | null) {
   if (!key || collapsed.value || body.value?.matches(':hover')) return;
   itemElements.get(key)?.scrollIntoView({ block: 'nearest' });
@@ -542,7 +689,7 @@ watch(
   }
 );
 
-defineExpose({ importFiles });
+defineExpose({ importFiles, addGpsFile });
 </script>
 
 <style scoped>
@@ -585,6 +732,13 @@ html[data-theme='dark'] .map-tracks-panel {
   cursor: pointer;
 }
 
+.panel-counts {
+  margin-left: 0.25rem;
+  color: var(--panel-muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
 .panel-import {
   position: relative;
   overflow: hidden;
@@ -604,18 +758,32 @@ html[data-theme='dark'] .map-tracks-panel {
   padding: 0.25rem 0.5rem 0.75rem;
 }
 
+/* on the side of the map: the figures of the tracks take the height they need, the lists share the rest */
+.is-side .panel-body {
+  display: flex;
+  flex-direction: column;
+}
+
 .panel-section + .panel-section {
   margin-top: 0.75rem;
   padding-top: 0.5rem;
   border-top: 1px solid var(--c2c-grey-lighter);
 }
 
-.panel-section-title {
-  display: flex;
+.panel-more button {
+  display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  margin-bottom: 0.25rem;
-  font-weight: bold;
+  padding: 0.1rem 0.25rem;
+  border: 0;
+  background: none;
+  color: var(--c2c-primary-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.panel-more button:hover {
+  text-decoration: underline;
 }
 
 .panel-hint {

@@ -1,14 +1,51 @@
 THE map component (`C2cMap.vue`), on [MapLibre GL JS](https://maplibre.org/): the maps of the pages and the edition of the
 geometries (`track-editor.ts`, from the track editor of [eslopemap](https://github.com/eslopemap/eslopemap.github.io)).
-The Yeti portal is still on OpenLayers: `map-layers-ol.ts` and `src/js/libs/ol.ts` are only for it.
+The Yeti portal is on it too (`YetiMap.vue`): OpenLayers is no longer used.
 
-- The pages use `<map-view>` (`C2cMap.vue`, loaded on first use), the edition forms `MapInputRow.vue`.
+- `LazyMapView` (`lazy-map-view.ts`, an async component, `<lazy-map-view>`) where the map is one part of a page: a
+  static import makes the chunk of the page wait for `C2cMap.vue` and MapLibre (about half of the startup JS, #4876)
+  before the page renders or asks for its document, and fail with it; `LazyMapView` lets the page render first and loads
+  the map when it is mounted (not when it is seen: being under the fold changes nothing). Its template ref is null until
+  then: keep the `?.`. A static `import C2cMap` only where the page has nothing to show without the map: the map pages
+  (`/map`, the statistics of an outing) and the edition forms (`MapInputRow.vue`, whose views call the map as soon as
+  they load). Type a ref with `InstanceType<typeof C2cMap>`, with a type-only import where the map is lazy, which keeps
+  the chunk apart.
 - Data and engines without Vue, next to the component: the layers (`map-layers.ts`, `map-slopes.ts`, `map-3d-*.ts`), the
   documents (`map-documents.ts`), the overlays (`density-overlays.ts`), the editor (`track-editor.ts`, its operations in
   `src/js/geo/track-edit/`), the times of a track (`track-times.ts`), the settings in the URL (`map-url-state.ts`).
 - Loaded when used: the flyover (`MapFlyover.vue`, `map-3d-flyover.ts`), the panorama (`MapPanorama.vue`,
-  `panorama*.ts`), the camera view (`CameraView.vue`), deck.gl for the paragliding flights (`map-3d-flight-layers.ts`).
+  `panorama*.ts`), the camera view (`CameraView.vue`), deck.gl for the paragliding flights (`map-3d-flight-layers.ts`),
+  the avalanche bulletins and the ski routes (below) and the detail of a bulletin.
 - The GPS files: read by `src/js/geo/gps-file-input.ts` (inputs, drops, tracker activities), `gps-file.ts` (GeoJSON,
-  the tracks) and `gps-file-read.ts` (GPX, KML, TCX, FIT with OpenLayers, loaded when such a file comes); kept on the
-  device by `src/stores/gps-files.ts` for the map of /map (`MapTracksPanel.vue`).
+  the tracks) and `gps-file-read.ts` with the formats of `src/js/geo/formats/` (`gpx.ts`, `kml.ts`, `tcx.ts`, `fit.ts`:
+  the reader of each, and the writer of GPX and KML; loaded when such a file comes); kept on the device by
+  `src/stores/gps-files.ts` for the map of /map (`MapTracksPanel.vue`).
+- The overlays of points (`default-overlays.ts`; their code is in `src/components/yeti/maplibre/`): ROMMA, FlowCapt and
+  FF Vol Libre on every map; Data-Avalanche, the Nivose beacons, the avalanche bulletins and the winter hiking routes
+  (ski routes) on the maps of winter only, those with `snowOverlays`. A page says so with `hasWinterActivity`
+  (`src/js/winter-activities.ts`), /map, Yeti and the partner outings always. The choice of the user is kept where a
+  layer is not offered: it is neither drawn, fetched, clickable nor written in the URL. With `skiRoutesSelectable` (/map,
+  Yeti) a click selects a ski route, shown in `WinterRouteSheet.vue`, whose `route-actions` slot is what the page does
+  with it. A document or a track under the pointer has the click. Yeti draws the bulletins and the routes itself
+  (`ownerDrawsBulletinsAndRoutes`, `yeti-overlays.ts`); its coverage is one more id of `?overlays=`, on its map only.
+- For the page that owns the map (`map-extension.ts`; nothing in `C2cMap` is named after an owner): the `loaded` event
+  gives the map, the anchors of the layer stack (`overlays`, `lines`, `points`, `top`: `map.addLayer(layer,
+anchors.lines)`) and the popup of the map (`overlay-popup.ts`: one card at a time, which moves the map to show it whole).
+  The style is made once and changed in place, so the layers added then stay. `addPointerHandler` adds a handler to the
+  ordered chain of the clicks and hovers (the first that returns `true` has the event: editor 0, 3D view 10, the icon
+  overlays 40 to 44, ski routes 45, protection areas 48, bulletins 50, documents 100; the 3D view lets its clicks go on).
+  The `context` of the `loaded` event tells an overlay of the owner what the map offers, its clicks and whether a
+  document is under the pointer. The `layer-sections` slot adds sections to the layer panel and
+  `layerSections` orders them (`owner`, `basemaps`, `slopes`, `overlays`, `terrain`), `layerPanelTarget` shows the panel
+  in the page, `settingsKey` keeps the settings under the owner's names. Yeti uses them (`YetiMap.vue`).
+- What a map keeps on the device: only a map with `rememberSettings` reads and writes its layers (under `settingsKey`);
+  /map and the lists have the URL only. The grey map is not one of them: "grey whenever slopes are shown" is a setting
+  of the account (`map.force_grey_with_slopes`, `stores/synced-preferences.ts`), the same for every map. The "Grey map"
+  box of the Base layer section shows whether the map is grey now. Changed while slopes are shown (the expert ones from
+  zoom 11), it sets that setting; otherwise it greys the page only, until the page is left. The "Waypoints" overlay is
+  kept per `overlayScope`
+  (`waypoints-overlay.ts`): the type of document on a document page, `map`, `list-<type>`, and one scope for each other
+  map (`yeti`, `editor`, `partner-outings`, `itinevert`, `trip-planner`, `nearby-stops`, `outing-statistics`).
+- Shift+click: MapLibre's box zoom takes Shift+press and suppresses the click after it, so the map makes the click itself
+  when the pointer did not move (`onShiftClick`); a drag zooms to the box as before.
 - Specs: `maplibre-mock.ts` stands for MapLibre (no WebGL in jsdom), `test-utils.ts` mounts the map.

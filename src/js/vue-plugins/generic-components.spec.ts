@@ -9,7 +9,6 @@ import install from './generic-components';
 import DocumentCard from '@/components/cards/DocumentCard.vue';
 import InputDate from '@/components/generics/inputs/InputDate.vue';
 import InputDocument from '@/components/generics/inputs/InputDocument.vue';
-import C2cMap from '@/components/map/C2cMap.vue';
 
 // vitest runs from the repository root
 const genericsDir = resolve('src/components/generics');
@@ -24,7 +23,7 @@ describe('generic-components', () => {
       file.endsWith('.vue')
     );
 
-    const generics = [...registered.keys()].filter((name) => !['DocumentCard', 'MapView'].includes(name));
+    const generics = [...registered.keys()].filter((name) => name !== 'DocumentCard');
     expect(generics).toHaveLength(files.length);
     expect(registered.has('loading-notification')).toBe(true);
     expect(registered.has('document-rating')).toBe(true);
@@ -48,11 +47,8 @@ describe('generic-components', () => {
     expect(registered.get('DocumentCard')).toBe(DocumentCard);
   });
 
-  it('loads the MapView component (MapLibre) on first use, not at startup', async () => {
-    const mapView = registered.get('MapView') as { __asyncLoader?: () => Promise<Component> };
-    expect(mapView).not.toBe(C2cMap);
-    expect(mapView.__asyncLoader).toBeTypeOf('function');
-    expect(await mapView.__asyncLoader!()).toBe(C2cMap);
+  it('does not register the map: pages import MapView (map-view.ts)', () => {
+    expect(registered.has('MapView')).toBe(false);
   });
 
   it('registers real components, not module namespaces', () => {

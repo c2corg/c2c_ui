@@ -76,13 +76,15 @@
     </div>
 
     <div class="public-transports-map" v-if="showAccessibilityInfo">
-      <map-view
+      <lazy-map-view
         ref="mapInstance"
         :documents="filteredDocuments"
+        overlay-scope="nearby-stops"
         :check-protection-areas="!!document.type && ['r', 'w'].includes(document.type)"
         :tracks-filters="overlayFilters.outing"
         :routes-filters="overlayFilters.route"
         :biodiv-sports-activities="document.activities"
+        :snow-overlays="hasWinterActivity(document.activities)"
         @has-protection-area="$emit('has-protection-area')"
         @stop-clicked="handleStopClicked"
         @highlight-document="handleDocumentHighlight"
@@ -96,9 +98,12 @@ import { computed, nextTick, ref, useTemplateRef, watch, type ComponentPublicIns
 
 import type C2cMap from '@/components/map/C2cMap.vue';
 import { documentOverlayFilters } from '@/components/map/density-overlays';
+import { LazyMapView } from '@/components/map/lazy-map-view';
 import transportService from '@/js/apis/transport-service';
 import { documentProperty, useDocumentType } from '@/js/properties';
+import { scrollBehavior } from '@/js/reduced-motion';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
+import { hasWinterActivity } from '@/js/winter-activities';
 
 type Stop = {
   id: number;
@@ -370,7 +375,7 @@ function seeLineDetails(stopGroup: Stop[]) {
   selectedStop.value = stopGroup[0];
 
   nextTick(() => {
-    stopCards[groupId]?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    stopCards[groupId]?.scrollIntoView({ behavior: scrollBehavior(), block: 'nearest' });
   });
 }
 
@@ -411,7 +416,7 @@ function handleDocumentHighlight(document: MapDocument | null) {
 
             cardContainer.scrollTo({
               top: newScrollTop,
-              behavior: 'smooth',
+              behavior: scrollBehavior(),
             });
           }
         }

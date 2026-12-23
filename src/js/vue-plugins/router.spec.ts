@@ -3,6 +3,7 @@ import type { RouteLocationNormalized, RouterScrollBehavior } from 'vue-router';
 
 import router from './router';
 
+import { MAP_STATE_URL_KEYS } from '@/components/map/map-url-keys';
 import bus from '@/js/event-bus';
 
 // what the scroll behavior gives: a position, false or nothing
@@ -33,6 +34,57 @@ describe('router scroll behavior', () => {
     expect(scrollBehavior(route('', { layer: 'esri' }), route(), saved)).toEqual(saved);
     // nothing left waiting for the view to trigger the scroll
     expect(bus.all.get('trigger-scroll') ?? []).toEqual([]);
+  });
+
+  it('stays where it is when the map moves: only the bbox of the query changes, as a pinch zoom on a phone does', () => {
+    expect(scrollBehavior(route('', { bbox: '1,2,3,4' }), route('', { bbox: '5,6,7,8' }), null)).toBe(false);
+    expect(scrollBehavior(route('', { bbox: '1,2,3,4' }), route(), null)).toBe(false);
+    expect(scrollBehavior(route('', { view: 'map', bbox: '1,2,3,4' }), route('', { view: 'map' }), null)).toBe(false);
+    // not on another page, nor with another search filter
+    expect(scrollBehavior(route('', { bbox: '1,2,3,4' }), route('', {}, '/routes/2'), null)).toEqual({
+      left: 0,
+      top: 0,
+    });
+    expect(scrollBehavior(route('', { bbox: '1,2,3,4', act: 'hiking' }), route(), null)).toEqual({ left: 0, top: 0 });
+  });
+
+  it('stays where it is when the user chooses a layer: any key of the state of the map, alone or together', () => {
+    // the settings of the map, the view of a list
+    const changes: Record<string, string>[] = [
+      { layer: 'esri' },
+      { slopes: 'ign,swiss' },
+      { overlays: 'outings' },
+      { waypoints: '1' },
+      { protection: '0' },
+      { pin: 'left' },
+      { view: 'map' },
+      { monochrome: 'true' },
+      { bbox: '1,2,3,4' },
+    ];
+    for (const change of changes) {
+      expect(scrollBehavior(route('', change), route(), null)).toBe(false);
+      expect(scrollBehavior(route('', {}), route('', change), null)).toBe(false);
+    }
+    expect(scrollBehavior(route('', Object.assign({}, ...changes)), route(), null)).toBe(false);
+    // every key of the list is one of them
+    expect(MAP_STATE_URL_KEYS).toEqual(expect.arrayContaining(changes.flatMap((change) => Object.keys(change))));
+    // but not with a search filter of a list changed too, nor on another page
+    expect(scrollBehavior(route('', { overlays: 'bulletins', act: 'hiking' }), route(), null)).toEqual({
+      left: 0,
+      top: 0,
+    });
+    expect(scrollBehavior(route('', { overlays: 'bulletins' }), route('', {}, '/yeti'), null)).toEqual({
+      left: 0,
+      top: 0,
+    });
+  });
+
+  it('stays where it is when a page changes a display key of its own (meta.displayQueryKeys)', () => {
+    const stations = (query = {}) => route('', query, '/snow-stations');
+    expect(scrollBehavior(stations({ open: 'pyrenees,corsica' }), stations({ open: 'pyrenees' }), null)).toBe(false);
+    expect(scrollBehavior(stations(), stations({ open: 'pyrenees' }), null)).toBe(false);
+    // not on a page without it
+    expect(scrollBehavior(route('', { open: 'pyrenees' }), route(), null)).toEqual({ left: 0, top: 0 });
   });
 
   it('scrolls to the top when other parameters change, as a new page of a list', () => {

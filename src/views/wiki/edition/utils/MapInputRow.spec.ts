@@ -5,6 +5,7 @@ import MapInputRow from './MapInputRow.vue';
 
 import trackingService from '@/js/apis/tracking-service';
 import { fromLonLat } from '@/js/geo/projection';
+import * as toastModule from '@/js/toast';
 
 vi.mock('@/components/map/map-3d-terrain', () => ({
   sampleTerrain: async (points: unknown[]) => points.map(() => 2000),
@@ -36,6 +37,21 @@ describe('MapInputRow', () => {
     expect(wrapper.findComponent({ name: 'C2cMap' }).props('show3d')).toBe(true);
   });
 
+  it('offers the layers of winter as the activities of the form say', async () => {
+    const wrapper = await mountRow(() => Promise.resolve({ data: {} }));
+    const snowOverlays = () => wrapper.findComponent({ name: 'C2cMap' }).props('snowOverlays');
+    expect(snowOverlays()).toBe(false);
+
+    await wrapper.setProps({
+      document: { type: 'r', activities: ['skitouring'], geometry: { geom: null, geom_detail: null } } as never,
+    });
+    expect(snowOverlays()).toBe(true);
+    await wrapper.setProps({
+      document: { type: 'r', activities: ['hiking'], geometry: { geom: null, geom_detail: null } } as never,
+    });
+    expect(snowOverlays()).toBe(false);
+  });
+
   it('invites the users uploading GPS files without a linked account to link one', async () => {
     const wrapper = await mountRow(() => Promise.resolve({ data: { strava: 'not-configured' } }));
 
@@ -57,6 +73,28 @@ describe('MapInputRow', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     expect(invite(await mountRow(() => Promise.reject(new Error('down'))))).toBe(false);
     expect(invite(await mountRow(() => Promise.resolve({ data: { strava: 'not-configured' } }), false))).toBe(false);
+  });
+
+  it('tells the user, and logs, when the tracking status cannot be retrieved', async () => {
+    const error = new Error('down');
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const toast = vi.spyOn(toastModule, 'toast').mockImplementation(() => undefined);
+
+    const wrapper = await mountRow(() => Promise.reject(error));
+
+    expect(consoleError).toHaveBeenCalledWith('Error retrieving tracking status :', error);
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ type: 'is-danger' }));
+    // the local GPS upload stays
+    expect(wrapper.findComponent({ name: 'GpsFileUpload' }).exists()).toBe(true);
+  });
+
+  it('does not notify the user when the tracking status is retrieved', async () => {
+    const toast = vi.spyOn(toastModule, 'toast').mockImplementation(() => undefined);
+
+    await mountRow(() => Promise.resolve({ data: { strava: 'configured' } }));
+
+    expect(toast).not.toHaveBeenCalled();
   });
 
   it('corrects the elevations without a new track: what the tracker activity filled stays', async () => {

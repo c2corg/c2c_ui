@@ -26,7 +26,6 @@ const globalComponentNames = [
       .substring(1)
   ),
   'document-card',
-  'map-view',
   'fa-icon',
   'fa-layers',
   'router-link',

@@ -36,6 +36,8 @@
           :initial-extent="initialExtent ?? undefined"
           :documents="mapDocuments"
           :edit="edit"
+          overlay-scope="editor"
+          :snow-overlays="snowOverlays"
           show-center-on-geolocation
           show-recenter-on
           show3d
@@ -43,17 +45,8 @@
           @edit="onEdit"
         />
       </div>
-      <div class="column is-6">
-        <div class="field">
-          <label class="label">{{ $gettext('Longitude') }}</label>
-          <input-simple type="number" postfix="°E" v-model="longitude" @update:model-value="setGeometryPoint" />
-        </div>
-      </div>
-      <div class="column is-6">
-        <div class="field">
-          <label class="label">{{ $gettext('Latitude') }}</label>
-          <input-simple type="number" postfix="°N" v-model="latitude" @update:model-value="setGeometryPoint" />
-        </div>
+      <div class="column is-12">
+        <coordinate-input :model-value="lonLat" @update:model-value="setGeometryPoint" />
       </div>
     </div>
   </div>
@@ -61,6 +54,8 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, shallowRef, toRaw, useTemplateRef, watch, type PropType } from 'vue';
+
+import CoordinateInput from './CoordinateInput.vue';
 
 // imported, not the global async map-view: the edition views call the map as soon as they load, and the edition
 // chunk is lazy anyway (#4876)
@@ -81,11 +76,13 @@ import {
   documentGeometryOf,
   editableParts,
   importedGeometry,
+  positionAlong,
 } from '@/js/geo/track-edit/document-geometry';
 import type { EditGeometry } from '@/js/geo/track-edit/track-ops';
 import { documentProperty } from '@/js/properties';
 import { notify, toast } from '@/js/toast';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
+import { hasWinterActivity } from '@/js/winter-activities';
 
 const props = defineProps({
   ...documentProperty,
@@ -120,8 +117,6 @@ useFormField('formSection', reactive({ visible: true, hasError: false }));
 const map = useTemplateRef<InstanceType<typeof C2cMap>>('map');
 const gpsUploadModal = useTemplateRef<InstanceType<typeof GpsUploadModal>>('gpsUploadModal');
 
-const latitude = ref<number | string | null>(null);
-const longitude = ref<number | string | null>(null);
 const hasTrackingActivities = ref(false);
 // no tracking device account linked, not even one whose token was lost: invited to link one
 const trackingLinked = ref<boolean | null>(null);
@@ -132,6 +127,11 @@ function openGPSModal() {
 }
 
 // --- the geometry on the map (C2cMap, track-editor.ts) ---
+
+// the avalanches, the bulletins and the ski routes: for a route or an outing of winter, as the form says
+const snowOverlays = computed(
+  () => ['r', 'o'].includes(props.document.type!) && hasWinterActivity(props.document.activities)
+);
 
 // the associated documents around (the routes of an outing), and the waypoints of the document, not editable (#5049)
 const mapDocuments = computed(() => [
@@ -186,6 +186,7 @@ function writeGeometry(geometry: EditGeometry) {
   document.geometry = document.geometry ?? {};
   const { geom, geom_detail: detail } = documentGeometryOf(geometry, {
     pointEditable: parts.value.pointEditable,
+    pointRequired: parts.value.pointRequired,
     currentPoint: document.geometry.geom ?? null,
   });
   if (geom !== undefined) document.geometry.geom = geom;
@@ -193,8 +194,16 @@ function writeGeometry(geometry: EditGeometry) {
   written = { document, geom: document.geometry.geom ?? null, geom_detail: document.geometry.geom_detail ?? null };
 }
 
+// the document whose georef was moved by hand (on the map, in the coordinate boxes)
+let georefMoved: object | null = null;
+const samePoint = (a: number[] | null, b: number[] | null) => (a && b ? a[0] === b[0] && a[1] === b[1] : a === b);
+
 // changed on the map
 function onEdit(geometry: EditGeometry) {
+  // the georef of an outing moved by hand, the lines as they were (the editor takes it along with a track it changes):
+  // a new track no longer takes it to its middle
+  if (geometry.lines === editGeometry.value.lines && !samePoint(geometry.point, editGeometry.value.point))
+    georefMoved = toRaw(props.document);
   editGeometry.value = geometry;
   writeGeometry(geometry);
 }
@@ -216,13 +225,18 @@ async function setGeometry(input: GpsInput) {
     toast({ message: $gettext('No data could be extracted from GPS file'), type: 'is-danger' });
     return;
   }
-  // the waypoint of the file is the point of the document, as before (not for an outing, whose point is its routes')
+  // the waypoint of the file is the point of the document, as before (an outing's georef is the middle of its track
+  // when there is one, below)
   const point = waypoint && parts.value.pointEditable ? waypoint : editGeometry.value.point;
   if (!lines?.length || !parts.value.linesEditable) {
     onEdit({ ...editGeometry.value, point });
     return;
   }
   const { geometry, times } = importedGeometry(lines, props.document.type, point);
+  if (parts.value.pointRequired && georefMoved !== toRaw(props.document)) {
+    const first = geometry.lines.find((line) => line.length > 1);
+    if (first) geometry.point = positionAlong(first, 0.5);
+  }
   // a step of the edition: it can be undone on the map
   onEdit(geometry);
   // a new track: its elevations are its own, until corrected
@@ -288,31 +302,20 @@ async function fixElevation() {
   }
 }
 
-function setGeometryPoint() {
-  if (latitude.value === null || longitude.value === null) {
-    return;
-  }
+// the point of the document, in longitude and latitude, for the coordinate boxes
+const lonLat = computed<[number, number] | null>(() => {
+  const geom = props.document?.geometry?.geom;
+  if (!geom) return null;
+  const [lon, lat] = toLonLat(JSON.parse(geom).coordinates as number[]);
+  return [lon, lat];
+});
 
-  const lon = parseFloat(String(longitude.value).replace(',', '.'));
-  const lat = parseFloat(String(latitude.value).replace(',', '.'));
-
-  if (!Number.isFinite(lon) || !Number.isFinite(lat)) return;
+// typed in the coordinate boxes, in any format
+function setGeometryPoint([lon, lat]: [number, number]) {
   props.document.geometry = props.document.geometry ?? {};
   props.document.geometry.geom = JSON.stringify({ type: 'Point', coordinates: fromLonLat([lon, lat]) });
+  georefMoved = toRaw(props.document);
 }
-
-function setLatitudeLongitude() {
-  if (!props.document?.geometry?.geom) {
-    return;
-  }
-
-  const coords = toLonLat(JSON.parse(props.document.geometry.geom).coordinates as number[]);
-
-  longitude.value = Math.round(coords[0] * 1000000) / 1000000;
-  latitude.value = Math.round(coords[1] * 1000000) / 1000000;
-}
-
-watch(() => props.document?.geometry?.geom, setLatitudeLongitude, { immediate: true });
 
 onMounted(() => {
   trackingService.getStatus($user.id!).then(
@@ -327,6 +330,12 @@ onMounted(() => {
       // fails here (401, network, ...) looks identical to "no tracker connected" otherwise, which
       // made a JWT misconfiguration between v6_api and c2c_tracking very hard to notice.
       console.error('Error retrieving tracking status :', error);
+      toast({
+        message: $gettext('Your activity tracker could not be reached: you can still upload a GPS file.'),
+        type: 'is-danger',
+        position: 'center',
+        duration: 6000,
+      });
     }
   );
 });

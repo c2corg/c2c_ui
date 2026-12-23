@@ -1,13 +1,14 @@
 /*
  * Screenshots of the UI at exact window sizes, to compare a layout before and after a change.
  *
- *   node tools/screenshots.ts shoot <shots.json> <out dir> [--filter <text>] [--base <url>] [--backend <name>]
+ *   node tools/screenshots.ts shoot <shots.json> <out dir> [--filter <text>] [--base <url>] [--backend <name>] [--scrollbars]
  *       Takes each shot of the list in a fresh headless Chromium context (service workers blocked, ads and analytics
- *       aborted, the cookie banner and the onboarding tour already dismissed). --base: the served UI (default
+ *       aborted, the cookie banner, the onboarding tour and the disclaimer of Yeti already dismissed). --base: the served UI (default
  *       http://localhost:8080, npm run serve). --backend: the backend chosen as by the backend selector of the
  *       navigation (default localhost, the local API on :6543; prod goes through the proxy of the dev server and
  *       gets HTTP 429 after a few pages). The local API only allows the :8080 origin: on another port, web security
- *       is turned off. --filter: only the shots whose name holds the text.
+ *       is turned off. --filter: only the shots whose name holds the text. --scrollbars: scrollbars that take their
+ *       width, as on a desktop with a mouse (headless Chromium hides them).
  *
  *   node tools/screenshots.ts compare <before dir> <after dir> <out dir> [--filter <text>]
  *       For each image of both dirs: SAME, or DIFF with the box of the changed pixels, and the two side by side in
@@ -17,10 +18,18 @@
  *   run? (a script run in the page before the shot), log? (a script whose result is printed: measures),
  *   element? (a selector: shoot only that element), fullPage?, touch? (a phone: a finger, not a mouse),
  *   tapDocument? ({ type: 'r' | 'w' | 'o', index? }: a finger taps the point of the map of that type, the index-th
- *   one drawn (default 0): the document sheet opens, as on a phone) }
+ *   one drawn (default 0): the document sheet opens, as on a phone),
+ *   phone? (a real phone: touch, mobile viewport, device scale factor 2),
+ *   map? ({ corner?, size?, click? }: a clean shot of the map, see below) }
  *
- * The cookie banner and the onboarding tour are dismissed for every shot, by the storage of the page (the choices
- * they keep), before the page loads: no click on them. --backend is the storage of the backend too.
+ * A map shot ("map": {}) waits for the canvas of the map, parks the pointer (else the side menu opens over the map),
+ * and shoots the map alone: all of it, or a corner of it ("corner": "bottom-right", "top-left"...) of "size" pixels
+ * (a number, or [width, height]; default 520x300 on a desktop, the width of the map on a phone). "click" is a list of
+ * selectors clicked before (the credits button: ".ol-attribution button"). The path holds the state of the map:
+ * /map?slopes=expert&bbox=645000,5702000,649000,5705000 (the expert slopes need a zoom of 11 or more).
+ *
+ * The cookie banner, the onboarding tour and the disclaimer of Yeti are dismissed for every shot, by the storage of the
+ * page (the choices they keep), before the page loads: no click on them. --backend is the storage of the backend too.
  *
  * Needs the Chromium of Playwright: npx playwright install chromium-headless-shell. See
  * .github/skills/ui-screenshots for the before/after workflow.
@@ -44,6 +53,12 @@ type Shot = {
   element?: string;
   fullPage?: boolean;
   touch?: boolean;
+  phone?: boolean;
+  map?: {
+    corner?: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+    size?: number | [number, number];
+    click?: string[];
+  };
   tapDocument?: { type: 'r' | 'w' | 'o'; index?: number };
 };
 
@@ -87,6 +102,7 @@ const { positionals, values } = parseArgs({
     filter: { type: 'string', default: '' },
     base: { type: 'string', default: 'http://localhost:8080' },
     backend: { type: 'string', default: 'localhost' },
+    scrollbars: { type: 'boolean', default: false },
   },
 });
 const [command, ...args] = positionals;
@@ -104,17 +120,24 @@ async function shoot(shotsFile: string, outDir: string) {
   );
   mkdirSync(outDir, { recursive: true });
   const crossOrigin = values.backend === 'localhost' && new URL(values.base).port !== '8080';
-  const browser = await chromium.launch({ executablePath, args: crossOrigin ? ['--disable-web-security'] : [] });
+  const browser = await chromium.launch({
+    executablePath,
+    args: crossOrigin ? ['--disable-web-security'] : [],
+    ...(values.scrollbars && { ignoreDefaultArgs: ['--hide-scrollbars'] }),
+  });
   for (const shot of shots) {
     const context = await browser.newContext({
       viewport: { width: shot.width, height: shot.height },
       serviceWorkers: 'block',
-      hasTouch: Boolean(shot.touch || shot.tapDocument),
+      hasTouch: Boolean(shot.touch || shot.tapDocument || shot.phone),
+      ...(shot.phone && { isMobile: true, deviceScaleFactor: 2 }),
     });
     await context.addInitScript((backend) => {
       sessionStorage.setItem('SiteConfiguration.backend', backend);
       localStorage.setItem('Gdpr.preferences', JSON.stringify({ choice: { date: Date.now() } }));
       localStorage.setItem('Onboarding.preferences', JSON.stringify({ done: true }));
+      // the disclaimer of Yeti, which covers its page
+      localStorage.setItem('Yeti.preferences', JSON.stringify({ 'yeti-disclaimer': true }));
     }, values.backend);
     await context.route(/googletag|doubleclick|googlesyndication|google-analytics|googletagmanager|matomo/, (route) =>
       route.abort()
@@ -147,7 +170,30 @@ async function shoot(shotsFile: string, outDir: string) {
         print(shot.name, JSON.stringify(await page.evaluate(shot.log)));
       }
       const path = join(outDir, `${shot.name}.png`);
-      if (shot.element) {
+      if (shot.map) {
+        const map = page.locator('.c2c-map').first();
+        await map.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+        await page.waitForSelector('.c2c-map-canvas canvas', { state: 'attached', timeout: 15_000 });
+        // the pointer away from the side menu (at the left) and from the controls
+        await page.mouse.move(shot.width / 2, shot.height / 2);
+        for (const selector of shot.map.click ?? []) {
+          await page.locator(selector).first().click({ timeout: 5000 });
+        }
+        await page.waitForTimeout(1500);
+        const box = (await map.boundingBox())!;
+        const asked = shot.map.size ?? (shot.phone ? box.width : 520);
+        const [width, height] = Array.isArray(asked) ? asked : [asked, 300];
+        const size = { width: Math.min(width, box.width), height: Math.min(height, box.height) };
+        const corner = shot.map.corner;
+        const clip = corner
+          ? {
+              x: corner.endsWith('right') ? box.x + box.width - size.width : box.x,
+              y: corner.startsWith('bottom') ? box.y + box.height - size.height : box.y,
+              ...size,
+            }
+          : box;
+        await page.screenshot({ path, clip });
+      } else if (shot.element) {
         const element = page.locator(shot.element).first();
         await element.scrollIntoViewIfNeeded();
         await element.screenshot({ path });

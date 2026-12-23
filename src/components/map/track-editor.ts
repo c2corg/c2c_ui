@@ -12,6 +12,8 @@
 // - touch mode (a finger): a crosshair at the centre, a tap adds a position there; a tap on a position, and the map
 //   panned under it moves it.
 // The positions drawn or moved get their elevation from the terrain model, when `elevations` is given.
+// While drawing, a label at the end of the preview tells its distance from the last position, its bearing and the
+// elevation there (the same `elevations`, so the same terrain tiles as the positions drawn).
 import {
   type GeoJSONSource,
   type Map as MapLibreMap,
@@ -22,6 +24,8 @@ import {
 
 import './track-editor.css';
 
+import { bearing, distance } from '@/js/geo/geometry';
+import { positionAlong } from '@/js/geo/track-edit/document-geometry';
 import {
   addLine,
   type Box,
@@ -57,6 +61,7 @@ import {
   withoutTimes,
 } from '@/js/geo/track-edit/track-ops';
 import { createUndoStack } from '@/js/geo/track-edit/undo-stack';
+import { formatDistance, formatNumber } from '@/js/length-format';
 
 /** What a click (or a tap, in the touch mode) does where the pointer is: the hint of the page */
 export type EditAction =
@@ -94,9 +99,17 @@ export type TrackEditorState = {
   action: EditAction | null;
 };
 
+// the middle of the first line of a geometry, if it has one
+const middleOf = (geometry: EditGeometry) => {
+  const line = geometry.lines.find((positions) => positions.length > 1);
+  return line ? positionAlong(line, 0.5).slice(0, 2) : null;
+};
+
 export type TrackEditorOptions = {
   /** The point of the document can be placed and moved */
   pointEditable?: boolean;
+  /** The point is placed and moved, never deleted: the document always has one (the georef of an outing) */
+  pointRequired?: boolean;
   /** The lines (or rings) can be drawn and changed */
   linesEditable?: boolean;
   /** The touch mode, at first */
@@ -108,6 +121,8 @@ export type TrackEditorOptions = {
   /** After each change (not during a drag), and when elevations come */
   onChange?: (geometry: EditGeometry) => void;
   onState?: (state: TrackEditorState) => void;
+  /** The language of the numbers of the label drawn near the preview (distance, bearing, elevation) */
+  language?: string;
   /** The titles of what the editor shows on the map */
   texts?: { drawHere?: string; tooManyPositions?: string };
   /** Something the user must be told (an action that was not done) */
@@ -199,6 +214,13 @@ export class TrackEditor {
   private rectangleElement: HTMLElement;
   private crosshairElement: HTMLElement;
   private insertMarker: Marker | null = null;
+  // the label of the preview: where it is, and its elevation (null until known; the latest request only is kept)
+  private labelMarker: Marker | null = null;
+  private labelAt = '';
+  private labelElevation: number | null = null;
+  // the segment the label shows: the one of the last render, not the one of the request (an undo changes it)
+  private labelSegment: number[][] | null = null;
+  private labelRequest = 0;
   private frame = 0;
   // what the sources show, to set them again only when it changes
   private rendered = new Map<string, unknown[]>();
@@ -266,12 +288,16 @@ export class TrackEditor {
       this.elevationsFound.clear();
       this.elevationsWaiting.clear();
     }
+    const hadLines = this.geometry.lines.some((line) => line.length);
     this.geometry = geometry;
     this.selection = null;
     this.inserting = false;
     this.stopMoving(false);
     // nothing yet: drawing it
     if (!undoable) this.drawing = !!this.options.linesEditable && !geometry.lines.some((line) => line.length);
+    // a track given by the page (a GPS file) to a document with none is there to see, not to go on drawing (a change of
+    // its point only, from the coordinate boxes, leaves the drawing as it is)
+    else if (!hadLines && geometry.lines.some((line) => line.length)) this.drawing = false;
     this.render();
     this.emitState();
     this.askElevations();
@@ -282,7 +308,7 @@ export class TrackEditor {
   }
 
   /** What can be edited, and the colour of the lines */
-  setOptions(options: Pick<TrackEditorOptions, 'pointEditable' | 'linesEditable' | 'color'>) {
+  setOptions(options: Pick<TrackEditorOptions, 'pointEditable' | 'pointRequired' | 'linesEditable' | 'color'>) {
     Object.assign(this.options, options);
     if (!this.options.linesEditable) {
       this.drawing = false;
@@ -318,10 +344,17 @@ export class TrackEditor {
     };
   }
 
+  // a click on the map places the point of the document: it can be, and there is none yet. The georef of an outing
+  // (required) waits while a track is drawn: it comes with it, at its middle, and is placed once the drawing ends
+  private get placingPoint() {
+    const drawingLines = (this.drawing || this.inserting) && !!this.options.linesEditable;
+    return !!this.options.pointEditable && !this.geometry.point && !(this.options.pointRequired && drawingLines);
+  }
+
   private action(): EditAction | null {
     // the mouse out of the map: no hint
     if (this.rectangle) return this.touch || this.pointed ? 'rectangle' : null;
-    const placing = this.options.pointEditable && !this.geometry.point;
+    const placing = this.placingPoint;
     const idle = this.geometry.lines.some((line) => line.length) ? 'idle' : null;
     if (this.touch) {
       if (this.moving) return 'move';
@@ -437,7 +470,7 @@ export class TrackEditor {
     } else if (selection?.kind === 'vertex') {
       this.deleteVertex(selection.vertex);
     } else if (selection?.kind === 'point') {
-      this.change({ ...this.geometry, point: null }, null);
+      this.deletePoint();
     } else if (this.drawing) {
       const line = this.geometry.lines.length - 1;
       const positions = this.geometry.lines[line];
@@ -490,10 +523,19 @@ export class TrackEditor {
     if (hasTimes(this.geometry)) this.change(withoutTimes(this.geometry), this.selection);
   }
 
+  private deletePoint() {
+    if (!this.options.pointRequired) this.change({ ...this.geometry, point: null }, null);
+  }
+
   /** No point, no line */
   clear() {
     const geometry = { ...EMPTY_GEOMETRY, ...(this.geometry.polygons ? { polygons: [] } : {}) };
-    this.change(this.options.pointEditable ? geometry : { ...geometry, point: this.geometry.point }, null);
+    this.change(
+      this.options.pointEditable && !this.options.pointRequired
+        ? geometry
+        : { ...geometry, point: this.geometry.point },
+      null
+    );
     this.setDrawing(true);
   }
 
@@ -530,6 +572,7 @@ export class TrackEditor {
     container.removeEventListener('contextmenu', this.onContextMenu);
     cancelAnimationFrame(this.frame);
     this.insertMarker?.remove();
+    this.labelMarker?.remove();
     this.rectangleElement.remove();
     this.crosshairElement.remove();
     map.dragPan?.enable();
@@ -576,16 +619,30 @@ export class TrackEditor {
     this.cancelDrag();
     this.clearHover();
     this.history.push(before);
-    this.geometry = geometry;
+    this.geometry = this.withMiddlePoint(before.geometry, geometry);
     this.selection = selection;
     if (selection?.kind !== 'vertex') this.inserting = false;
     this.locate();
     this.render();
     this.emitState();
-    this.options.onChange?.(geometry);
+    this.options.onChange?.(this.geometry);
     this.askElevations();
     // those found while a position was dragged, if the drag was given up for this change
     this.applyElevations();
+  }
+
+  /**
+   * The point of a document that always has one (the georef of an outing) is the middle of its track, until it is put
+   * somewhere else: it appears with the track, and follows it while it is where the middle was. In the same step of the
+   * history
+   */
+  private withMiddlePoint(before: EditGeometry, geometry: EditGeometry): EditGeometry {
+    if (!this.options.pointRequired || geometry.lines === before.lines || geometry.polygons) return geometry;
+    const middle = middleOf(geometry);
+    if (!middle) return geometry;
+    const previous = middleOf(before);
+    const there = geometry.point && previous && geometry.point[0] === previous[0] && geometry.point[1] === previous[1];
+    return !geometry.point || there ? { ...geometry, point: middle } : geometry;
   }
 
   private changeSpans(operation: (geometry: EditGeometry, span: Span) => EditGeometry) {
@@ -777,7 +834,7 @@ export class TrackEditor {
     // Shift, Ctrl, Cmd: delete
     if (original && (original.shiftKey || original.ctrlKey || original.metaKey)) {
       if (vertex) this.deleteVertex(vertex);
-      else if (this.pointAt(event.point)) this.change({ ...this.geometry, point: null }, null);
+      else if (this.pointAt(event.point)) this.deletePoint();
       return;
     }
     if (this.touch) {
@@ -815,7 +872,7 @@ export class TrackEditor {
   }
 
   private clickEmpty(lngLat: number[]) {
-    if (this.options.pointEditable && !this.geometry.point) {
+    if (this.placingPoint) {
       this.change(movePoint(this.geometry, lngLat), null);
     } else if ((this.drawing || this.inserting) && this.options.linesEditable) {
       this.addAt(lngLat);
@@ -1167,7 +1224,7 @@ export class TrackEditor {
           ? 'pointer'
           : on === 'segment' && this.hover
             ? 'copy'
-            : this.rectangle || this.drawing || this.inserting || (this.options.pointEditable && !this.geometry.point)
+            : this.rectangle || this.drawing || this.inserting || this.placingPoint
               ? 'crosshair'
               : '';
   }
@@ -1392,15 +1449,16 @@ export class TrackEditor {
       'edit-hover',
       this.hover ? [feature({ type: 'Point', coordinates: lngLat(this.unprojected(this.hover.point)) })] : []
     );
+    const preview = this.previewLines();
     this.setData(
       'edit-preview',
-      this.previewLines().map((coordinates) => feature({ type: 'LineString', coordinates }))
+      preview.map((coordinates) => feature({ type: 'LineString', coordinates }))
     );
+    this.updateLabel(preview[0]);
 
     this.crosshairElement.classList.toggle(
       'is-visible',
-      this.touch &&
-        (this.drawing || this.inserting || !!this.moving || (!!this.options.pointEditable && !this.geometry.point))
+      this.touch && (this.drawing || this.inserting || !!this.moving || this.placingPoint)
     );
     this.updateInsertMarker();
     this.setCursor();
@@ -1449,6 +1507,54 @@ export class TrackEditor {
       [at(last[last.length - 1]), target],
       ...(this.geometry.polygons && last.length > 1 ? [[target, at(last[0])]] : []),
     ];
+  }
+
+  // the label at the end of the preview: its distance from the last position and its bearing at once, the elevation
+  // when the terrain model answers (not at all offline). Rendering is once per frame, and an answer for a place the
+  // pointer left is dropped
+  private updateLabel(segment: number[][] | undefined) {
+    if (!segment) {
+      this.labelRequest++;
+      this.labelAt = '';
+      this.labelSegment = null;
+      this.labelMarker?.remove();
+      this.labelMarker = null;
+      return;
+    }
+    const [from, to] = segment;
+    this.labelSegment = segment;
+    const key = `${to[0]},${to[1]}`;
+    if (key !== this.labelAt) {
+      this.labelAt = key;
+      this.labelElevation = null;
+      const request = ++this.labelRequest;
+      this.options.elevations?.([[to[0], to[1]]]).then(
+        (values) => {
+          if (this.destroyed || request !== this.labelRequest || !Number.isFinite(values[0])) return;
+          this.labelElevation = values[0];
+          if (this.labelSegment) this.showLabel(this.labelSegment[0], this.labelSegment[1]);
+        },
+        () => undefined
+      );
+    }
+    this.showLabel(from, to);
+  }
+
+  private showLabel(from: number[], to: number[]) {
+    if (!this.labelMarker) {
+      const element = document.createElement('div');
+      element.className = 'track-editor-label';
+      this.labelMarker = new Marker({ element, anchor: 'top-left', offset: [14, 14] }).setLngLat([to[0], to[1]]);
+      this.labelMarker.addTo(this.map);
+    }
+    const language = this.options.language;
+    const parts = [
+      formatDistance(distance(from, to), language),
+      `${Math.round(bearing(from, to)) % 360}°`,
+      ...(this.labelElevation === null ? [] : [`${formatNumber(this.labelElevation, language)} m`]),
+    ];
+    this.labelMarker.setLngLat([to[0], to[1]]);
+    this.labelMarker.getElement().textContent = parts.join(' · ');
   }
 
   // the "+" button next to the position selected: insert after it

@@ -18,6 +18,7 @@
     </div>
     <site-notice class="no-print site-notice" />
     <image-viewer v-if="imageViewerRequested" />
+    <link-preview v-if="linkPreviewRequested" />
     <helper-window />
     <alert-window />
 
@@ -78,6 +79,7 @@ import SiteNotice from './views/SiteNotice.vue';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { useHasTopAd, useIsHomePage } from '@/js/composables/home-page';
 import { useSideMenuCanPin, useSideMenuPinned } from '@/js/composables/side-menu';
+import { linkPreviewRequested } from '@/js/link-preview-loader';
 import { imageViewerRequested } from '@/js/vue-plugins/image-viewer';
 import { isStandalone } from '@/pwa/install';
 import { remind, shouldRemind } from '@/pwa/offline-reminder';
@@ -89,6 +91,8 @@ import { useSyncedPreferencesStore } from '@/stores/synced-preferences';
 
 // loaded with the first image shown, with Swiper (#4877)
 const ImageViewer = defineAsyncComponent(() => import('./components/image-viewer/ImageViewer.vue'));
+// loaded with the first link hovered
+const LinkPreview = defineAsyncComponent(() => import('./components/link-preview/LinkPreview.vue'));
 
 defineOptions({ name: 'App' });
 

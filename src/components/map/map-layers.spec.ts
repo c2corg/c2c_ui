@@ -1,5 +1,3 @@
-import type TileLayer from 'ol/layer/Tile';
-import type UrlTile from 'ol/source/UrlTile';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -12,40 +10,39 @@ import {
   countryOfAreas,
   layerCovers,
   orthoLayers,
+  slopeLayers,
   swissExtent,
+  swissProtectionLayers,
   worldLayer,
 } from './map-layers';
-import { cartoLayers, dataLayers, protectionAreasLayers } from './map-layers-ol';
 
-const isSwisstopo = (layer: TileLayer<UrlTile>) =>
-  layer
-    .getSource()!
-    .getUrls()
-    ?.some((url) => url.includes('.geo.admin.ch/'));
+import { extentFromLonLat } from '@/js/geo/projection';
 
-// the links of the attributions of a layer
-const attributionLinks = (layer: TileLayer<UrlTile>) =>
-  [layer.getSource()!.getAttributions()!({} as never)]
-    .flat()
-    .flatMap((html) => [...new DOMParser().parseFromString(html, 'text/html').querySelectorAll('a')]);
+// the layers of the catalogue the maps draw
+const catalogue = [...baseLayers, ...slopeLayers, ...swissProtectionLayers];
+
+// the links of the attribution of a layer
+const attributionLinks = (attribution: string) => [
+  ...new DOMParser().parseFromString(attribution, 'text/html').querySelectorAll('a'),
+];
 
 describe('map-layers', () => {
   it('limits the swisstopo layers to Switzerland', () => {
-    // the protection areas layers are visible on every map: without an extent, they load tiles everywhere
-    const layers = [...cartoLayers(), ...dataLayers(), ...protectionAreasLayers()].filter(isSwisstopo);
+    // the protection areas layers are visible on every map: without bounds, they load tiles everywhere
+    const layers = catalogue.filter((layer) => layer.tiles.some((url) => url.includes('.geo.admin.ch/')));
 
-    expect(layers.map((layer) => layer.get('title'))).toEqual([
+    expect(layers.map((layer) => layer.title)).toEqual([
       'SwissTopo',
       'SwissTopo ortho',
       'SwissTopo Slopes',
       'Swiss tranquility zones',
       'Swiss fauna protection zones',
     ]);
-    layers.forEach((layer) => expect(layer.getExtent()).toEqual(swissExtent));
+    layers.forEach((layer) => expect(extentFromLonLat(layer.bounds!)).toEqual(swissExtent));
   });
 
   it('opens the attribution links in a new tab, without referrer', () => {
-    const links = [...cartoLayers(), ...dataLayers(), ...protectionAreasLayers()].flatMap(attributionLinks);
+    const links = catalogue.flatMap((layer) => attributionLinks(layer.attribution));
 
     expect(links.length).toBeGreaterThan(10);
     for (const link of links) {
@@ -54,14 +51,12 @@ describe('map-layers', () => {
   });
 
   it('offers the public transport map as a base layer, after the first two', () => {
-    const titles = cartoLayers().map((layer) => layer.get('title'));
-
-    expect(titles.slice(0, 3)).toEqual(['OpenTopoMap', 'ESRI World Imagery', 'Public transport']);
-    const layer = cartoLayers()[2] as TileLayer<UrlTile>;
-    expect(layer.getSource()!.getUrls()).toEqual([
-      'https://media.camptocamp.org/public-transport/tiles/{z}/{x}/{y}.png',
+    expect(baseLayers.slice(0, 3).map((layer) => layer.title)).toEqual([
+      'OpenTopoMap',
+      'ESRI World Imagery',
+      'Public transport',
     ]);
-    expect(layer.getVisible()).toBe(false);
+    expect(baseLayers[2].tiles).toEqual(['https://media.camptocamp.org/public-transport/tiles/{z}/{x}/{y}.png']);
   });
 
   it('offers the public transport map in 3D without making it the default one', () => {

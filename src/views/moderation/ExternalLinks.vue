@@ -87,6 +87,9 @@
               handChecks
             }}</span>
             <span v-if="tab === 'archived'" class="tag is-rounded ml-1">{{ archivedLinks }}</span>
+            <span v-if="tab === 'videos'" class="tag is-rounded ml-1" :class="{ 'is-danger': videosNotPlayable }">{{
+              videosNotPlayable
+            }}</span>
           </a>
         </li>
       </ul>
@@ -215,8 +218,14 @@
           <div class="is-flex is-justify-content-space-between is-align-items-start">
             <div class="link-body">
               <p class="is-size-7">
-                <span class="tag mr-2" :class="tagClass(link.status)">{{ statusLabel(link.status) }}</span>
-                <span v-if="detail(link)" class="has-text-grey mr-2">{{ detail(link) }}</span>
+                <!-- the videos: what their site says (the video checker) only; the link checker's status says
+                     nothing of them, their sites answer 200 even for a removed video -->
+                <template v-if="!videosOnly">
+                  <span class="tag mr-2 link-status-tag" :class="tagClass(link.status)">{{
+                    statusLabel(link.status)
+                  }}</span>
+                  <span v-if="detail(link)" class="has-text-grey mr-2">{{ detail(link) }}</span>
+                </template>
                 <span
                   v-if="link.review"
                   class="tag is-light mr-2"
@@ -224,6 +233,10 @@
                 >
                   {{ reviewLabel(link.review) }}
                 </span>
+                <!-- a video: what its site says of it (the video checker), in every list -->
+                <span v-if="link.video" class="tag mr-2 video-tag" :class="videoTagClass(link.video)">{{
+                  videoLabel(link.video)
+                }}</span>
                 <!-- added lately by a contributor, not reviewed: in every list -->
                 <span v-if="link.new" class="tag is-primary is-light mr-2 new-tag">{{ $gettext('New') }}</span>
                 <!-- reviewed, but still to do: the address in the texts to update -->
@@ -232,6 +245,12 @@
                   class="tag is-info is-light new-address-tag"
                   >{{ $gettext('New address to use') }}</span
                 >
+              </p>
+              <p
+                v-if="link.video?.status === 'ok' && link.video.title"
+                class="is-size-7 has-text-grey mt-1 video-credit"
+              >
+                {{ link.video.title }}<template v-if="link.video.author_name"> · {{ link.video.author_name }}</template>
               </p>
               <p v-if="link.reviewed_at" class="is-size-7 has-text-grey mt-1 reviewed-by">
                 {{
@@ -317,7 +336,7 @@
                   </li>
                 </ul>
               </div>
-              <div v-if="titleChanged(link)" class="is-size-7 mt-1 title-change">
+              <div v-if="!videosOnly && titleChanged(link)" class="is-size-7 mt-1 title-change">
                 <p>
                   <span class="has-text-grey">{{ referenceTitleLabel(link) }}</span> « {{ link.first_title }} »
                 </p>
@@ -325,10 +344,21 @@
                   <span class="has-text-grey">{{ $gettext('Title now:') }}</span> « {{ link.last_title }} »
                 </p>
               </div>
-              <p v-else-if="link.last_title" class="is-size-7 mt-1">
+              <p v-else-if="!videosOnly && link.last_title" class="is-size-7 mt-1">
                 <span class="has-text-grey">{{ $gettext('Title:') }}</span> « {{ link.last_title }} »
               </p>
-              <p class="is-size-7 has-text-grey mt-1">
+              <!-- the videos: when the video checker asked their site -->
+              <p v-if="videosOnly" class="is-size-7 has-text-grey mt-1 video-checked">
+                <template v-if="link.video?.checked_at">
+                  {{ $gettext('Checked %{ago}', { ago: $dateUtils.timeAgo(link.video.checked_at) }) }}
+                </template>
+                <template v-else>{{ $gettext('Not checked yet') }}</template>
+                <!-- "Check again" asked (recheck): said here too -->
+                <template v-if="recheckPending(link)">
+                  · {{ $gettext('to be checked again at the next run') }}</template
+                >
+              </p>
+              <p v-else class="is-size-7 has-text-grey mt-1">
                 <template v-if="link.failures && link.first_failure_at">
                   {{
                     $ngettext('%{n} failure since %{date}', '%{n} failures since %{date}', link.failures, {
@@ -367,6 +397,17 @@
                   <template v-for="label of doc.labels ?? []" :key="label">
                     <span v-if="label" class="is-size-7 ml-1 link-label">«&nbsp;{{ label }}&nbsp;»</span>
                     <span v-else class="tag is-light ml-1 image-tag">{{ $gettext('Image') }}</span>
+                    <!-- a new link whose label is the address of another site: half updated, or deceptive -->
+                    <span
+                      v-if="label && link.new && doc.other_site_labels?.includes(label)"
+                      class="tag is-warning is-light ml-1 other-site-tag"
+                      :title="
+                        $gettext(
+                          'This label is the address of another site than the link: the link was half updated, or it is deceptive'
+                        )
+                      "
+                      >{{ $gettext('Label of another site') }}</span
+                    >
                   </template>
                   <span
                     v-if="doc.bare"
@@ -456,6 +497,15 @@
       </section>
 
       <div v-if="actionError" class="notification is-danger" v-translate>The change could not be saved.</div>
+      <div v-if="replaceUnsure" class="notification is-warning is-light replace-unsure">
+        <button class="delete" :aria-label="$gettext('Close')" @click="replaceUnsure = null" />
+        {{
+          $gettext(
+            'The server took too long to answer: the address may have been replaced all the same. The list is loaded again: if the link is still listed, it was not replaced, or only in some documents.'
+          )
+        }}
+        <p class="is-size-7 url">{{ replaceUnsure }}</p>
+      </div>
       <div v-if="replaced" class="notification is-success is-light replaced">
         <button class="delete" :aria-label="$gettext('Close')" @click="replaced = null" />
         {{ $gettext('Address replaced, documents changed:') }} {{ replaced.documents }}
@@ -491,6 +541,7 @@ import { apiErrors } from '@/js/apis/c2c/api-errors';
 import {
   EXTERNAL_LINK_FILTERS,
   type ExternalLink,
+  type LinkVideo,
   type ExternalLinkFilter,
   type ExternalLinkReview,
   type LinkArchive as Archive,
@@ -545,8 +596,8 @@ const { letterToDocumentType } = constants;
 const titleOf = (doc: ListedDocument) => documentTitle($documentUtils, doc);
 
 // the lists: waiting for a decision (or still to do), settled, added lately, to check by hand, replaced by their
-// archived copy
-const VIEWS = ['review', 'reviewed', 'new', 'hand', 'archived'] as const;
+// archived copy, of the video sites
+const VIEWS = ['review', 'reviewed', 'new', 'hand', 'archived', 'videos'] as const;
 type View = (typeof VIEWS)[number];
 
 // opened from a link marked on a document page (link-marks.ts)
@@ -569,6 +620,8 @@ const hand = computed(() => view.value === 'hand');
 const newOnly = computed(() => view.value === 'new');
 // the links whose texts link their archived copy
 const archivedOnly = computed(() => view.value === 'archived');
+// the links of the video sites, the removed or not playable videos first
+const videosOnly = computed(() => view.value === 'videos');
 // the lists filtered by status
 const byStatus = computed(() => view.value === 'review' || view.value === 'reviewed');
 
@@ -581,6 +634,7 @@ const q = ref(routeAsked.url);
 const handChecks = ref(0);
 const newLinks = ref(0);
 const archivedLinks = ref(0);
+const videosNotPlayable = ref(0);
 
 const links = ref<ExternalLink[]>([]);
 const total = ref(0);
@@ -631,6 +685,8 @@ function viewLabel(tab: View): string {
       return $gettext('New links');
     case 'archived':
       return $gettext('Archived');
+    case 'videos':
+      return $gettext('Videos');
     default:
       return $gettext('To check by hand');
   }
@@ -653,6 +709,10 @@ function viewHelp(tab: View): string {
     case 'archived':
       return $gettext(
         'The links replaced in the texts by the copy of their page the Wayback Machine kept, the last decided first. Another copy can be chosen, or the decision undone: the texts link the address again.'
+      );
+    case 'videos':
+      return $gettext(
+        'The links to YouTube, Vimeo and Dailymotion, whatever their status, the videos their site says removed or not playable on other sites first. These sites show a page even for a removed video: the video checker asks them about each video.'
       );
     default:
       return $gettext(
@@ -802,6 +862,33 @@ function reviewLabel(review: string): string {
 const titleChanged = (link: ExternalLink) =>
   !!link.first_title && !!link.last_title && link.first_title !== link.last_title;
 
+/** What the site of a video says of it, in short */
+function videoLabel(video: LinkVideo): string {
+  switch (video.status) {
+    case 'gone':
+      return $gettext('video removed');
+    case 'restricted':
+      return $gettext('video not playable here');
+    case 'ok':
+      return $gettext('video plays');
+    default:
+      return $gettext('video not checked yet');
+  }
+}
+
+function videoTagClass(video: LinkVideo): string {
+  switch (video.status) {
+    case 'gone':
+      return 'is-danger';
+    case 'restricted':
+      return 'is-warning';
+    case 'ok':
+      return 'is-success is-light';
+    default:
+      return 'is-light';
+  }
+}
+
 /** The title of reference: the one of the first check, or of the review saying the link genuine */
 function referenceTitleLabel(link: ExternalLink): string {
   if (link.review === 'genuine' && link.reviewed_at) {
@@ -819,6 +906,7 @@ function filters() {
     hand: hand.value,
     newLinks: newOnly.value,
     archived: archivedOnly.value,
+    videos: videosOnly.value,
   };
 }
 
@@ -840,12 +928,14 @@ function setCounts(data: {
   hand_checks?: number | null;
   new_links?: number | null;
   archived_links?: number | null;
+  videos_not_playable?: number | null;
 }) {
   total.value = data.total;
   counts.value = data.counts;
   handChecks.value = data.hand_checks ?? 0;
   newLinks.value = data.new_links ?? 0;
   archivedLinks.value = data.archived_links ?? 0;
+  videosNotPlayable.value = data.videos_not_playable ?? 0;
 }
 
 /** The counts again, after a change made here: the list stays as it is (no jump to the top) */
@@ -872,6 +962,11 @@ function stillListed(link: ExternalLink): boolean {
   }
   if (hand.value) {
     return !!link.hand_check_due;
+  }
+  if (videosOnly.value) {
+    // every link of a video site, a review or a trusted site does not change it (a video written in a field,
+    // or an older API: no video said)
+    return true;
   }
   const listed: ExternalLinkFilter = link.review === 'gone' ? 'gone' : link.status;
   if (!statuses.value.includes(listed)) {
@@ -1050,6 +1145,15 @@ const replaceErrors = reactive(new Map<string, string>());
 const skippedBy = reactive(new Map<string, ReplaceSkipped[]>());
 // the last replacement done (its row left the list)
 const replaced = ref<{ url: string; new_url: string; documents: number } | null>(null);
+// a replacement whose answer did not come back (a proxy gave up: 502, 503, 504, or no answer): it may have been
+// done all the same, the list is loaded again to tell
+const replaceUnsure = ref<string | null>(null);
+
+/** Whether a failed request may have been done all the same: no answer of the API itself */
+function unsure(error: unknown): boolean {
+  const status = (error as { response?: { status?: number } } | null)?.response?.status;
+  return status === undefined || [502, 503, 504].includes(status);
+}
 
 type ReplaceSkipped = { document_id: number; lang?: string | null; field?: string | null };
 
@@ -1071,6 +1175,8 @@ function replaceError(error: unknown): string {
       return $gettext('The site refuses the link checker: change the link by hand.');
     case 'the site does not answer, try later':
       return $gettext('The site does not answer: try later.');
+    case 'the site answers too slowly, try later':
+      return $gettext('The site answers too slowly: try later.');
     default:
       return $gettext('The change could not be saved.');
   }
@@ -1096,6 +1202,7 @@ function replaceLink(link: ExternalLink) {
   }
   busy.value = 'replace:' + link.url;
   replaceErrors.delete(link.url);
+  replaceUnsure.value = null;
   // a temporary redirection accepted too: the moderator sees the new address in the confirmation, and the API
   // still refuses a home, login or missing page
   c2c.moderator.replaceExternalLink(link.url, newUrl, true).then(
@@ -1117,6 +1224,12 @@ function replaceLink(link: ExternalLink) {
     },
     (error: unknown) => {
       busy.value = null;
+      if (unsure(error)) {
+        confirming.value = null;
+        replaceUnsure.value = link.url;
+        reload();
+        return;
+      }
       const errors = apiErrors(error);
       const finalUrl = errors.find((e) => e.name === 'final_url')?.description;
       if (errors[0]?.description === 'the link now leads to another address' && finalUrl) {

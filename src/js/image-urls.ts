@@ -12,6 +12,10 @@ export type Image = {
   height?: number | null;
 };
 
+// the pause before each check of the AVIF thumbnails of a just uploaded image, in ms: they are published up to 20 s after
+// the upload (THUMBNAILS_PUBLISH_DELAY), or later when they take longer to build
+export const MODERN_THUMBNAILS_CHECK_DELAYS = [10_000, 20_000, 40_000, 80_000];
+
 export type ImageSize = 'SI' | 'MI' | 'BI';
 
 // the box each thumbnail fits in, without enlarging the original (v6_images: convert -resize 1500x1500>, 400x400>)
@@ -107,7 +111,7 @@ export const getImageUrl = function (image: Image, size?: ImageSize, format?: Im
       throw new Error('Invalid size');
     }
 
-    backendFilename = image.filename.replace('.', `${size}.`).replace('.svg', '.jpg');
+    backendFilename = image.filename.replace('.', `${size}.`).replace(/\.(svg|avif)$/, '.jpg');
     if (format) {
       // Until all images are migrated only images uploaded after a given timestamp
       // or with an id greater than a given one have their AVIF versions
@@ -169,7 +173,7 @@ export const getEmbeddedImage = function (img: Element): Image {
   const image: Image = { document_id: Number(img.getAttribute('c2c:document-id')) };
   const url = img.getAttribute('c2c:url');
   if (url && config.urls.media && url.startsWith(`${config.urls.media}/`)) {
-    // 123_456MI.jpg: 123_456.jpg (an SVG original has JPG thumbnails, which getImageUrl gives from either name)
+    // 123_456MI.jpg: 123_456.jpg (an SVG or AVIF original has JPG thumbnails, which getImageUrl gives from either name)
     image.filename = url.slice(config.urls.media.length + 1).replace(/(SI|MI|BI)(\.[a-z0-9]+)$/i, '$2');
   }
   const width = Number(img.getAttribute('c2c:width'));
@@ -179,4 +183,32 @@ export const getEmbeddedImage = function (img: Element): Image {
     image.height = height;
   }
   return image;
+};
+
+/**
+ * Calls `ready` once the AVIF thumbnail of a just uploaded image (modernThumbnailsPending) can be loaded, so that it is
+ * offered instead of the JPG one without a reload of the page. Checked by loading it, which also fills the cache of the
+ * browser: a browser without AVIF never calls it. Gives up after the last delay: the JPG one stays.
+ */
+export const whenModernThumbnailReady = function (image: Image, ready: () => void): void {
+  const url = getImageUrl({ ...image, modernThumbnailsPending: false }, 'BI', 'avif');
+  if (!url) {
+    return;
+  }
+  const check = async (attempt: number) => {
+    const delay = MODERN_THUMBNAILS_CHECK_DELAYS[attempt];
+    if (delay === undefined) {
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    try {
+      const probe = new Image();
+      probe.src = url;
+      await probe.decode();
+      ready();
+    } catch {
+      await check(attempt + 1);
+    }
+  };
+  void check(0);
 };

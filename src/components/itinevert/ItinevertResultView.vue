@@ -97,12 +97,13 @@
           :document-type="documentType"
           :highlighted-document="highlightedDocument ?? undefined"
           :open-in-new-tab="true"
+          overlay-scope="itinevert"
           @highlight-document="highlightedDocument = $event"
           class="documents-table"
         />
       </div>
       <div v-if="showMap" class="column map-container">
-        <map-view
+        <lazy-map-view
           ref="map"
           :documents="documentsShownOnMap"
           :highlighted-document="highlightedDocument"
@@ -127,7 +128,9 @@ import DisplayModeSwitch from '../../views/documents/utils/DisplayModeSwitch.vue
 
 import ItinevertPageSelector from './ItinevertPageSelector.vue';
 
+import type C2cMap from '@/components/map/C2cMap.vue';
 import { searchOverlayFilters } from '@/components/map/density-overlays';
+import { LazyMapView } from '@/components/map/lazy-map-view';
 import itinevertService, { POLYGON_STYLE, type Query } from '@/js/apis/itinevert-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import constants from '@/js/constants';
@@ -193,7 +196,7 @@ const queryHasTags = ref(false);
 const offset = ref(0);
 const limit = ref(30);
 const promise = ref<ResultPromise | Record<string, never>>({});
-const map = useTemplateRef<{ resize(): void }>('map');
+const map = useTemplateRef<InstanceType<typeof C2cMap>>('map');
 
 const showMap = computed(() => ['both', 'map'].includes(displayMode.value));
 const showResults = computed(() => ['result', 'both'].includes(displayMode.value));

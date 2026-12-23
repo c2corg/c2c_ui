@@ -25,16 +25,29 @@ import { useRoute } from 'vue-router';
 
 import { useUrlFilters } from '@/js/composables/url-filters';
 
-defineProps({
+const props = defineProps({
   display: {
     type: String,
     default: 'button',
+  },
+  // the listed results: by default those of the list page the button is on, e.g. the routes of a waypoint elsewhere
+  documentType: {
+    type: String,
+    default: null,
+  },
+  query: {
+    type: Object,
+    default: null,
   },
 });
 
 const route = useRoute();
 
-const { documentType } = useUrlFilters();
+const { documentType: listDocumentType } = useUrlFilters();
 
-const path = computed(() => ({ path: documentType.value + 's/print', query: route.query }));
+// a named route: a path without leading slash would be relative to the page, e.g. /waypoints/1/fr/routes/print
+const path = computed(() => ({
+  name: (props.documentType ?? listDocumentType.value) + 's-print',
+  query: props.query ?? route.query,
+}));
 </script>

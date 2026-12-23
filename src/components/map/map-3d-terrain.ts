@@ -78,11 +78,15 @@ async function tileAt(z: number, x: number, y: number): Promise<[number, Elevati
   for (let zoom = z; zoom >= 0; zoom--) {
     const shift = z - zoom;
     const key = `${zoom}/${x >> shift}/${y >> shift}`;
-    if (!decoded.has(key))
-      decoded.set(
-        key,
-        elevations(zoom, x >> shift, y >> shift).catch(() => null)
-      );
+    if (!decoded.has(key)) {
+      // none where it failed (its parent then), but asked again next time, as terrainBitmap does: a failure seen while
+      // the pointer moves over the map must not leave the positions placed later without elevation
+      const tile: Promise<Elevations | null> = elevations(zoom, x >> shift, y >> shift).catch(() => {
+        if (decoded.get(key) === tile) decoded.delete(key);
+        return null;
+      });
+      decoded.set(key, tile);
+    }
     const tile = await decoded.get(key)!;
     if (tile) return [zoom, tile];
   }

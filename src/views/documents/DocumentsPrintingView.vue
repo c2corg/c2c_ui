@@ -46,6 +46,7 @@ import { useGlobalProperties } from '@/js/composables/global-properties';
 import concurrencyLimit from '@/js/concurrency-limit';
 import constants from '@/js/constants';
 import type Field from '@/js/constants/Field';
+import { scrollBehavior } from '@/js/reduced-motion';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import AreaView from '@/views/document/AreaView.vue';
 import ArticleView from '@/views/document/ArticleView.vue';
@@ -139,7 +140,7 @@ function scrollTo(name: string | number) {
     const docRect = docEl.getBoundingClientRect();
     const elRect = el.getBoundingClientRect();
     const y = elRect.top - docRect.top;
-    window.scrollTo({ top: y - 50, behavior: 'smooth' }); // navbar height ...
+    window.scrollTo({ top: y - 50, behavior: scrollBehavior() }); // navbar height ...
   }
 }
 </script>

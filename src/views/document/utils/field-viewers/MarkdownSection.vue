@@ -14,6 +14,7 @@
             v-if="document.cooked[field.name]"
             :class="{ 'is-italic': field.name === 'summary' }"
             :content="document.cooked[field.name]"
+            :personal="personal"
           />
           <slot name="after" />
         </div>
@@ -24,6 +25,7 @@
         v-if="document.cooked[field.name]"
         :class="{ 'is-italic': field.name === 'summary' }"
         :content="document.cooked[field.name]"
+        :personal="personal"
       />
       <slot name="after" />
     </div>
@@ -50,6 +52,14 @@ const props = defineProps({
 });
 
 const { $language } = useGlobalProperties();
+
+// a personal document (CC BY-NC-ND, as getDocumentLicense): its author chose to show a video, not a collaborative text
+const personal = computed(
+  () =>
+    ['o', 'u', 'x'].includes(props.document.type ?? '') ||
+    props.document.article_type === 'personal' ||
+    props.document.image_type === 'personal'
+);
 
 const lang = computed(() => {
   const current_lang = $language.current;

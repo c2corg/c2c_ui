@@ -27,3 +27,13 @@ export const isApproximateQuality = (quality: string | null | undefined) =>
 
 /** Whether a document of the site comes from another site (a partner outing), and not from camptocamp.org */
 export const isOtherSite = (document: C2cDocument) => !!document.source && document.source !== 'c2c';
+
+/** The url if it is an http(s) one, else undefined: a link to a partner site is never a `javascript:` or `data:` one */
+export const httpUrl = (url: string | null | undefined): string | undefined => {
+  try {
+    const { protocol } = new URL(url ?? '');
+    return protocol === 'https:' || protocol === 'http:' ? (url as string) : undefined;
+  } catch {
+    return undefined;
+  }
+};

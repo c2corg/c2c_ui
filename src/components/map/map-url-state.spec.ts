@@ -3,10 +3,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { baseLayers, mapSlopeLayers } from './map-layers';
 import {
   parseMapUrl,
-  storedGreyMap,
   storedLayerCategory,
   storedMapSettings,
-  storeGreyMap,
   storeMapSettings,
   withMapUrl,
   type MapUrlState,
@@ -22,6 +20,52 @@ const state = (change: Partial<MapUrlState> = {}): MapUrlState => ({
   ...change,
 });
 
+describe('the overlays of points in the URL', () => {
+  it('reads them from the key of the overlays, apart from the tracks, and ignores the unknown ones', () => {
+    expect(parseMapUrl({ overlays: 'route,nivoses,unknown,ffvl' })).toEqual({
+      overlays: ['route'],
+      points: ['nivoses', 'ffvl'],
+    });
+  });
+
+  it('has the bulletins and the ski routes among them', () => {
+    expect(parseMapUrl({ overlays: 'bulletins,winter-routes' }).points).toEqual(['bulletins', 'winter-routes']);
+  });
+
+  it('writes them after the tracks, none when nothing is shown', () => {
+    expect(withMapUrl({}, state({ overlays: ['outing'], points: ['data-avalanche', 'romma'] }), DEFAULT)).toEqual({
+      overlays: 'outing,data-avalanche,romma',
+    });
+    expect(withMapUrl({ overlays: 'nivoses' }, state({ points: [] }), DEFAULT)).toEqual({});
+  });
+});
+
+describe('the tracks of the partner outings in the URL', () => {
+  it('are a token of the key of the overlays, with the outings overlay', () => {
+    expect(parseMapUrl({ overlays: 'outing,partners,nivoses' })).toEqual({
+      overlays: ['outing'],
+      partnerTracks: true,
+      points: ['nivoses'],
+    });
+    expect(parseMapUrl({ overlays: 'outing' })).toEqual({ overlays: ['outing'], points: [] });
+    expect(parseMapUrl({ bbox: '1,2,3,4' })).toEqual({});
+
+    expect(withMapUrl({}, state({ overlays: ['outing'], partnerTracks: true, points: ['romma'] }), DEFAULT)).toEqual({
+      overlays: 'outing,partners,romma',
+    });
+    expect(withMapUrl({}, state({ overlays: ['outing'], partnerTracks: false }), DEFAULT)).toEqual({
+      overlays: 'outing',
+    });
+  });
+
+  it('are not written without the outings overlay, and never as a key of their own', () => {
+    expect(withMapUrl({}, state({ overlays: ['route'], partnerTracks: true }), DEFAULT)).toEqual({
+      overlays: 'route',
+    });
+    expect(withMapUrl({ partners: '1' }, state(), DEFAULT)).toEqual({ partners: '1' });
+  });
+});
+
 describe('parseMapUrl', () => {
   it('reads nothing from a query without map settings', () => {
     expect(parseMapUrl({ bbox: '1,2,3,4' })).toEqual({});
@@ -29,7 +73,11 @@ describe('parseMapUrl', () => {
 
   it('reads the "Waypoints" overlay apart from the other ones, and writes it back only when given', () => {
     expect(parseMapUrl({ waypoints: '1' })).toEqual({ waypoints: true });
-    expect(parseMapUrl({ waypoints: '0', overlays: 'outing' })).toEqual({ waypoints: false, overlays: ['outing'] });
+    expect(parseMapUrl({ waypoints: '0', overlays: 'outing' })).toEqual({
+      waypoints: false,
+      overlays: ['outing'],
+      points: [],
+    });
     expect(parseMapUrl({ waypoints: 'yes' })).toEqual({});
     expect(withMapUrl({}, state({ waypoints: false }), DEFAULT)).toEqual({ waypoints: '0' });
     expect(withMapUrl({}, state({ waypoints: true }), DEFAULT)).toEqual({ waypoints: '1' });
@@ -43,6 +91,7 @@ describe('parseMapUrl', () => {
       base: 'SwissTopo',
       slopes: ['IGN Slopes', 'SwissTopo Slopes'],
       overlays: ['outing', 'route'],
+      points: [],
       protection: true,
       pin: 'right',
     });
@@ -58,6 +107,7 @@ describe('parseMapUrl', () => {
     ).toEqual({
       slopes: ['IGN Slopes'],
       overlays: [],
+      points: [],
     });
   });
 
@@ -110,12 +160,6 @@ describe('withMapUrl', () => {
 
 describe('settings stored on this device', () => {
   afterEach(() => window.localStorage.removeItem('DocumentMap.preferences'));
-
-  it('keeps the grey map under the slopes, on by default', () => {
-    expect(storedGreyMap()).toBe(true);
-    storeGreyMap(false);
-    expect(storedGreyMap()).toBe(false);
-  });
 
   it('stores what differs from the default, with the ids of the URL, but no overlays nor pinned side', () => {
     storeMapSettings({ category: 'national', slopes: ['IGN Slopes'] }, DEFAULT);

@@ -6,6 +6,9 @@ const byFileName = (modules: Record<string, string>): Record<string, string> =>
   Object.fromEntries(Object.entries(modules).map(([path, url]) => [path.split('/').pop(), url]));
 
 const folders: Record<string, Record<string, string>> = {
+  'avalanche-problems': byFileName(
+    import.meta.glob<string>('@/assets/img/avalanche-problems/*.png', { eager: true, import: 'default' })
+  ),
   boxes: byFileName(import.meta.glob<string>('@/assets/img/boxes/*.svg', { eager: true, import: 'default' })),
   flags: byFileName(import.meta.glob<string>('@/assets/img/flags/*.svg', { eager: true, import: 'default' })),
   layers: byFileName(
@@ -25,11 +28,16 @@ const folders: Record<string, Record<string, string>> = {
  * module would.
  */
 export function assetUrl(folder: string, fileName: string): string {
-  const url = folders[folder]?.[fileName];
+  const url = findAssetUrl(folder, fileName);
   if (url === undefined) {
     throw new Error(`Cannot find image '${folder}/${fileName}'`);
   }
   return url;
+}
+
+/** Like `assetUrl`, for an image that may not exist: undefined then */
+export function findAssetUrl(folder: string, fileName: string): string | undefined {
+  return folders[folder]?.[fileName];
 }
 
 // Banner images of the itinevert wizard, one is picked randomly

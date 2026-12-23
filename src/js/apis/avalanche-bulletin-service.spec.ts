@@ -29,11 +29,38 @@ describe('avalanche bulletin service', () => {
     });
   });
 
+  it('asks for the Chinese of the API (zh) when the UI is in zh_CN', async () => {
+    const get = vi.spyOn(avalancheBulletins.http, 'get').mockResolvedValue(httpResponse({ data: { bulletins: [] } }));
+
+    await avalancheBulletins.getLatestBulletins('FR-03', 'zh_CN');
+    expect(get).toHaveBeenLastCalledWith('/avalanche-bulletins/regions/FR-03/latest', {
+      params: { lang: 'zh' },
+      signal: undefined,
+    });
+    await avalancheBulletins.getRegions('zh_CN');
+    expect(get).toHaveBeenLastCalledWith('/avalanche-regions', {
+      params: { simplified: 1, lang: 'zh' },
+      signal: undefined,
+    });
+  });
+
   it('gives no bulletin when none is stored for the day (404), fails on other errors', async () => {
     const get = vi.spyOn(avalancheBulletins.http, 'get').mockRejectedValue(failure(404));
     expect(await avalancheBulletins.getBulletinsOfDay('FR-03', '2020-01-01')).toEqual([]);
 
     get.mockRejectedValue(failure(500));
     await expect(avalancheBulletins.getBulletinsOfDay('FR-03', '2020-01-01')).rejects.toThrow('failed');
+  });
+
+  it('gives no regions when the endpoint is not deployed (404), fails on other errors', async () => {
+    const get = vi.spyOn(avalancheBulletins.http, 'get').mockRejectedValue(failure(404));
+    expect(await avalancheBulletins.getRegions('fr')).toEqual({ type: 'FeatureCollection', features: [] });
+    expect(get).toHaveBeenCalledWith('/avalanche-regions', {
+      params: { simplified: 1, lang: 'fr' },
+      signal: undefined,
+    });
+
+    get.mockRejectedValue(failure(503));
+    await expect(avalancheBulletins.getRegions('fr')).rejects.toThrow('failed');
   });
 });

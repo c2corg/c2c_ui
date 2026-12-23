@@ -31,7 +31,7 @@ describe('elevation_profile event', () => {
           }),
         ],
         stubs: {
-          MapView: true,
+          LazyMapView: true,
           MapLinks: true,
           ElevationProfile: {
             emits: ['has-data'],
@@ -125,7 +125,73 @@ describe('ElevationProfile', () => {
     await vi.waitFor(() => expect(wrapper.find('.elevation-profile-chart svg path.line').exists()).toBe(true), {
       timeout: 10000,
     });
-    expect(wrapper.findAll('input[type=radio]')).toHaveLength(2);
+    // the way to read it (distance, time) is in the menu of a gear, closed at first
+    expect(wrapper.find('.elevation-profile-menu').exists()).toBe(false);
+    await wrapper.find('.elevation-profile-gear').trigger('click');
+    expect(wrapper.findAll('[role=menuitemradio]')).toHaveLength(2);
+    await wrapper.findAll('[role=menuitemradio]')[1].trigger('click');
+    expect(wrapper.find('.elevation-profile-menu').exists()).toBe(false);
+    // a choice gives the focus back to the gear (the item goes with the menu)
+    await wrapper.find('.elevation-profile-gear').trigger('click');
+    await wrapper.findAll('[role=menuitemradio]')[0].trigger('click');
+    expect(wrapper.find('.elevation-profile-menu').exists()).toBe(false);
+    expect(window.document.activeElement).toBe(wrapper.find('.elevation-profile-gear').element);
+    // a press elsewhere closes it, even where a parent stops the pointerdowns that start in it (a sheet)
+    await wrapper.find('.elevation-profile-gear').trigger('click');
+    wrapper.element.parentElement?.addEventListener('pointerdown', (event: Event) => event.stopPropagation(), {
+      once: true,
+    });
+    wrapper.find('.elevation-profile-chart').element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    await nextTick();
+    expect(wrapper.find('.elevation-profile-menu').exists()).toBe(false);
+    // Escape closes the menu alone, with the focus on the gear: the sheet or the map around it keep their state
+    await wrapper.find('.elevation-profile-gear').trigger('click');
+    const outside = vi.fn();
+    window.document.addEventListener('keydown', outside, { once: true });
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    window.document.dispatchEvent(escape);
+    await nextTick();
+    expect(wrapper.find('.elevation-profile-menu').exists()).toBe(false);
+    expect(escape.defaultPrevented).toBe(true);
+    window.document.removeEventListener('keydown', outside);
+    // labelled ticks, and small ones between them
+    expect(wrapper.findAll('.x.axis .tick').length).toBeGreaterThan(1);
+    expect(wrapper.findAll('.y.axis .minor line').length).toBeGreaterThan(0);
+    wrapper.unmount();
+    vi.unstubAllGlobals();
+  });
+
+  it('follows a finger dragged on the profile, and keeps the cursor where it is lifted', async () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+      }
+    );
+    const events: { action: string }[] = [];
+    bus.on('elevation_profile', (event) => events.push(event as { action: string }));
+    const wrapper = mountProfile(track(), JSON.stringify({ type: 'Point', coordinates: [-8015003, 5860000] }));
+    await vi.waitFor(() => expect(wrapper.find('.elevation-profile-chart rect.overlay').exists()).toBe(true), {
+      timeout: 10000,
+    });
+    const overlay = wrapper.find('rect.overlay').element;
+    const pointer = (type: string, pointerType: string) =>
+      overlay.dispatchEvent(Object.assign(new MouseEvent(type), { pointerType }));
+
+    pointer('pointerover', 'touch');
+    // a tap sends no move
+    pointer('pointerdown', 'touch');
+    expect(events.some(({ action }) => action === 'cursor_move')).toBe(true);
+    events.length = 0;
+    pointer('pointermove', 'touch');
+    expect(events.some(({ action }) => action === 'cursor_move')).toBe(true);
+    pointer('pointerout', 'touch');
+    expect(events.some(({ action }) => action === 'cursor_end')).toBe(false);
+    // a mouse leaving it does
+    pointer('pointerout', 'mouse');
+    expect(events.some(({ action }) => action === 'cursor_end')).toBe(true);
+
     wrapper.unmount();
     vi.unstubAllGlobals();
   });
@@ -145,10 +211,11 @@ describe('ElevationProfile', () => {
     await vi.waitFor(() => expect(wrapper.find('.elevation-profile-chart rect.overlay').exists()).toBe(true), {
       timeout: 10000,
     });
-    await wrapper.find('input[value=time]').setValue();
+    await wrapper.find('.elevation-profile-gear').trigger('click');
+    await wrapper.findAll('[role=menuitemradio]')[1].trigger('click');
 
     await vi.waitFor(() => {
-      wrapper.find('rect.overlay').element.dispatchEvent(new MouseEvent('mousemove'));
+      wrapper.find('rect.overlay').element.dispatchEvent(new MouseEvent('pointermove'));
       expect(wrapper.findAll('text.bubble')[1]!.text()).toContain('Time 08:26 GMT-4');
     });
 
@@ -178,7 +245,7 @@ describe('ElevationProfile', () => {
     });
 
     // jsdom has no layout: the chart has a negative width, a pointer far on the left is past the end, 20 minutes on
-    wrapper.find('rect.overlay').element.dispatchEvent(new MouseEvent('mousemove', { clientX: -1000 }));
+    wrapper.find('rect.overlay').element.dispatchEvent(new MouseEvent('pointermove', { clientX: -1000 }));
     await vi.waitFor(() => expect(wrapper.findAll('text.bubble')[1]!.text()).toMatch(/Duration 0:20$/));
 
     wrapper.unmount();
@@ -241,6 +308,53 @@ describe('ElevationProfile', () => {
     const path = wrapper.find('path.line').attributes('d')!;
     expect(path).not.toContain('NaN');
     expect(path.match(/[ML]/g)).toEqual(['M', 'L', 'L']);
+    wrapper.unmount();
+    vi.unstubAllGlobals();
+  });
+
+  it('does not fail when its chart is made once d3 is loaded and it is already gone', async () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+      }
+    );
+    // d3 loads late: the charts are queued
+    const queued: (() => void)[] = [];
+    const then = vi.spyOn(d3, 'then').mockImplementation((callback: () => void) => void queued.push(callback));
+    const gone = mountProfile(track());
+    gone.unmount();
+    const replacement = mountProfile(track());
+    then.mockRestore();
+    expect(queued).toHaveLength(2);
+    expect(() => queued.forEach((callback) => callback())).not.toThrow();
+    expect(replacement.find('.elevation-profile-chart svg').exists()).toBe(true);
+    replacement.unmount();
+    vi.unstubAllGlobals();
+  });
+
+  it('draws by time when it is chosen before d3 is loaded', async () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+      }
+    );
+    await new Promise<void>((resolve) => d3.then(resolve));
+    const queued: (() => void)[] = [];
+    const then = vi.spyOn(d3, 'then').mockImplementation((callback: () => void) => void queued.push(callback));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const wrapper = mountProfile(track());
+    then.mockRestore();
+    await wrapper.find('.elevation-profile-gear').trigger('click');
+    await wrapper.findAll('[role=menuitemradio]')[1].trigger('click');
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+    queued.forEach((callback) => callback());
+    // the labels of a duration, the last one in hours
+    expect(wrapper.findAll('.x.axis .tick text').at(-1)!.text()).toMatch(/^\d+:\d{2}\u00a0h$/);
     wrapper.unmount();
     vi.unstubAllGlobals();
   });

@@ -68,3 +68,14 @@
   background: #3e8ed0;
   color: white;
 }
+
+/* while drawing: the distance, bearing and elevation of the segment being drawn, near its end */
+.track-editor-label {
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: rgba(44, 62, 80, 0.85);
+  color: white;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}

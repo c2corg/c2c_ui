@@ -1,5 +1,5 @@
 <template>
-  <div class="markdown-editor" :class="{ 'is-active': focus, fullScreen: fullScreen }">
+  <div class="markdown-editor" :class="{ 'is-active': focus, fullScreen: fullScreen }" :style="fullScreenStyle">
     <div class="button-bar">
       <div class="buttons has-addons is-pulled-right">
         <editor-button
@@ -136,23 +136,26 @@
       </div>
     </div>
 
-    <link-helper ref="linkWindow" @insert="insertLink" />
+    <link-helper ref="linkWindow" :documents="documents" @insert="insertLink" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, markRaw, onMounted, ref, useTemplateRef, watch, type PropType } from 'vue';
+import { computed, markRaw, nextTick, onMounted, ref, useTemplateRef, watch, type PropType } from 'vue';
 
 import EditorButton from './EditorButton.vue';
 import LinkHelper from './LinkHelper.vue';
 import { activities, smileys, toCharacter } from './emojis';
+import type { PendingDocumentLink } from './link-helper';
 import Selection from './selection';
 
 import c2c from '@/js/apis/c2c';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { useVisibleArea } from '@/js/composables/visible-area';
 import cooker from '@/js/cooker';
 import type { Image } from '@/js/image-urls';
 import { parseSiteDocumentAddress, wikilink, type SiteDocumentAddress } from '@/js/site-links';
+import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
 // an image document associated to the edited one: its title is the legend
 type EditorImage = Image & { locales?: { title?: string | null }[] };
@@ -171,6 +174,11 @@ const props = defineProps({
     type: Array as PropType<EditorImage[]>,
     default: () => [],
   },
+  // the documents associated with the edited one, proposed first by the link button
+  documents: {
+    type: Array as PropType<C2cDocument[]>,
+    default: () => [],
+  },
 });
 
 const emit = defineEmits(['update:modelValue']);
@@ -180,13 +188,18 @@ const { $gettext, $documentUtils, $language } = useGlobalProperties();
 const focus = ref(false);
 const preview = ref(false);
 const fullScreen = ref(false);
+// in full screen, the editor fills what the on-screen keyboard leaves visible: its buttons stay on the screen
+const visibleArea = useVisibleArea(fullScreen);
+const fullScreenStyle = computed(
+  () => visibleArea.value && { top: `${visibleArea.value.top}px`, height: `${visibleArea.value.height}px` }
+);
 // the helper open under the buttons
 const panel = ref<'image' | 'emoji' | null>(null);
 const cookerPromise = ref<ReturnType<typeof cooker.cook> & { loading?: boolean; error?: unknown }>(
   {} as ReturnType<typeof cooker.cook>
 );
 const textarea = useTemplateRef<HTMLTextAreaElement>('textarea');
-const linkWindow = useTemplateRef<{ show(chunk?: string | null, url?: string | null): void }>('linkWindow');
+const linkWindow = useTemplateRef<{ show(selected?: string | null): void }>('linkWindow');
 // a helper around the textarea, not state to observe
 let selection: Selection;
 
@@ -222,6 +235,19 @@ watch(
     }
   }
 );
+
+// the browser moves the visible area to show the caret, and the editor follows it: its text scrolls by as much, to
+// stay where it is on the screen (the caret would go under the keyboard). From the scroll before the new height: at the
+// end of the text, the browser already reduces it when the textarea grows (keyboard closed)
+watch(visibleArea, async (area, previous) => {
+  if (area && previous && area.top !== previous.top) {
+    const scrollTop = textarea.value!.scrollTop + area.top - previous.top;
+    await nextTick();
+    if (textarea.value) {
+      textarea.value.scrollTop = scrollTop;
+    }
+  }
+});
 
 onMounted(() => {
   textarea.value!.value = props.modelValue;
@@ -291,16 +317,17 @@ function handleHeading() {
 }
 
 function handleLink() {
-  linkWindow.value!.show(selection.text, '');
+  linkWindow.value!.show(selection.text);
 }
 
-function insertLink(chunk: string, url: string) {
+// what the link dialog wrote, in place of the selection; an address of the site whose document the API did not give
+// yet becomes [[type/id|label]] when it does
+function insertLink(written: string, pending: PendingDocumentLink | null) {
   const start = selection.start;
-  const written = `[${chunk}](${url})`;
   selection.setText(written);
-  const address = parseSiteDocumentAddress(url);
-  if (address) {
-    linkDocumentLater(start, written, address, chunk);
+  selection.set(start + written.length);
+  if (pending) {
+    linkDocumentLater(start, written, pending.address, pending.label);
   }
   focusTextarea();
 }
@@ -527,14 +554,19 @@ function handleQuote() {
   height: 100%;
   display: flex;
   flex-direction: column;
+  /* follows the visible area at once */
+  transition: none;
 
   .markdown-editor-content {
     flex-grow: 1;
+    min-height: 0;
 
     textarea {
       height: 100%;
       resize: None;
       max-height: None;
+      /* the end of the text reached, the page behind does not scroll */
+      overscroll-behavior: contain;
     }
   }
 }

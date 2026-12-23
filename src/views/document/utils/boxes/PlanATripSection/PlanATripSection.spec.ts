@@ -34,7 +34,7 @@ const journey = (date: string) => ({
 });
 
 const MapViewStub = defineComponent({
-  name: 'MapView',
+  name: 'LazyMapView',
   setup(_, { expose }) {
     expose({ recenterOnDocuments: vi.fn() });
     return () => null;
@@ -53,7 +53,7 @@ const mountSection = async (document = {}) => {
       } as never,
     },
     global: {
-      stubs: { MapView: MapViewStub, PlanATripForm: true, PlanATripResults: true },
+      stubs: { LazyMapView: MapViewStub, PlanATripForm: true, PlanATripResults: true },
       config: {
         globalProperties: {
           $gettext: fakeGettext,
@@ -105,6 +105,14 @@ describe('PlanATripSection', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it('gives the map the layers of winter for a document of winter only', async () => {
+    const snowOverlays = async (document: object) =>
+      (await mountSection(document)).findComponent(MapViewStub).vm.$attrs['snow-overlays'];
+
+    expect(await snowOverlays({ activities: ['skitouring'] })).toBe(true);
+    expect(await snowOverlays({ activities: ['hiking'] })).toBe(false);
   });
 
   it('selects the only access point served', async () => {

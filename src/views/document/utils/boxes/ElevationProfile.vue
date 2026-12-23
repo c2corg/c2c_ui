@@ -1,27 +1,34 @@
 <template>
   <div v-if="hasData" class="elevation-profile-container" :class="{ hidden: fullScreenHidden }">
-    <form v-if="timeAvailable" class="has-text-centered">
-      <span class="is-size-7" v-translate>See profile based on:</span>
-      <br />
-
-      <input
-        id="c2c-elevation-profile-distance"
-        v-model="mode"
-        type="radio"
-        value="distance"
-        class="is-checkradio is-small is-primary"
-      />
-      <label v-translate for="c2c-elevation-profile-distance">Distance</label>
-
-      <input
-        id="c2c-elevation-profile-time"
-        v-model="mode"
-        type="radio"
-        value="time"
-        class="is-checkradio is-small is-primary"
-      />
-      <label v-translate for="c2c-elevation-profile-time">Time</label>
-    </form>
+    <!-- only a track with times has two ways to read it: a gear in the corner, and its small menu -->
+    <div v-if="timeAvailable" ref="settings" class="elevation-profile-settings">
+      <button
+        ref="gear"
+        type="button"
+        class="elevation-profile-gear"
+        :title="$gettext('See profile based on:')"
+        :aria-label="$gettext('See profile based on:')"
+        aria-haspopup="menu"
+        :aria-expanded="menuOpen"
+        @click="menuOpen = !menuOpen"
+      >
+        <fa-icon icon="gear" />
+      </button>
+      <div v-if="menuOpen" class="elevation-profile-menu" role="menu">
+        <button
+          v-for="choice of modes"
+          :key="choice.value"
+          type="button"
+          role="menuitemradio"
+          :aria-checked="mode === choice.value"
+          :class="{ 'is-active': mode === choice.value }"
+          @click="chooseMode(choice.value)"
+        >
+          <fa-icon icon="check" class="elevation-profile-menu-check" />
+          {{ choice.label }}
+        </button>
+      </div>
+    </div>
 
     <div ref="graph" class="elevation-profile-chart" />
 
@@ -38,6 +45,7 @@
 <script lang="ts">
 import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 
+import { useEscapeLayer } from '@/js/composables/escape-layer';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { useMapTrackCursor } from '@/js/composables/map-track-cursor';
 import debounce from '@/js/debounce';
@@ -116,6 +124,31 @@ const emit = defineEmits(['has-data']);
 const { $gettext, $language } = useGlobalProperties();
 
 const graph = useTemplateRef<HTMLDivElement>('graph');
+const settings = useTemplateRef<HTMLDivElement>('settings');
+const gear = useTemplateRef<HTMLButtonElement>('gear');
+
+/** The menu of the gear is open */
+const menuOpen = ref(false);
+const modes = [
+  { value: 'distance', label: $gettext('Distance') },
+  { value: 'time', label: $gettext('Time') },
+];
+function chooseMode(value: string) {
+  mode.value = value;
+  menuOpen.value = false;
+  // the item chosen goes with the menu: the focus back on the gear, as after Escape
+  gear.value?.focus({ preventScroll: true });
+}
+// Escape closes the menu alone (not the sheet or the full window map it is in), the focus back on the gear
+useEscapeLayer(menuOpen, () => {
+  menuOpen.value = false;
+  gear.value?.focus({ preventScroll: true });
+});
+// a press elsewhere closes the menu; in the capture phase: a sheet stops the pointerdowns that start in it
+// (DocumentSheet.vue), which would never reach the document
+function closeMenuOutside(event: Event) {
+  if (menuOpen.value && !settings.value?.contains(event.target as Node)) menuOpen.value = false;
+}
 
 /** Indicates whether there is any elevation data to display */
 const hasData = ref(false);
@@ -172,12 +205,9 @@ let debouncedOnResize: (width: number, height: number) => void;
 
 const i18n_ = {
   elevation: $gettext('Elevation'),
-  elevation_legend: $gettext('Elevation (m)'),
   distance: $gettext('Distance'),
-  distance_legend: $gettext('Distance (km)'),
   time: $gettext('Time'),
   duration: $gettext('Duration'),
-  duration_legend: $gettext('Duration (hrs)'),
 };
 
 function computeCoords() {
@@ -205,81 +235,69 @@ function computeCoords() {
 }
 
 function createChart() {
+  // queued until d3 is loaded: the chart may be gone by then (a parent that remounts it)
+  const wrapper = graph.value;
+  if (!wrapper) return;
   data = profilePoints(lines, timeAvailable.value);
 
   // create chart
-  const wrapper = graph.value!;
 
   const size = {
     width: wrapper.offsetWidth,
     height: wrapper.offsetHeight,
   };
 
+  // the room of the figures that follow the cursor (two lines with times), of the last label with its unit and of
+  // the labels of the elevations
   margin = {
-    top: 40,
-    right: 10,
-    bottom: 25,
-    left: 35,
+    top: timeAvailable.value ? 40 : 26,
+    right: 20,
+    bottom: 22,
+    left: 48,
   };
 
   const width = size.width - margin.left - margin.right;
   const height = size.height - margin.top - margin.bottom;
 
   // Add an SVG element with the desired dimensions and margin
-  svg = d3.select(graph.value!).append('svg').attr('width', size.width).attr('height', size.height);
+  svg = d3.select(wrapper).append('svg').attr('width', size.width).attr('height', size.height);
   container = svg.append('g').attr('transform', 'translate(' + margin.left + ',' + margin.top + ')');
 
   // Scales and axes
   y = d3.scaleLinear().range([height, 0]);
-  yAxis = d3
-    .axisLeft()
-    .scale(y)
-    .tickFormat((t: number) => formatNumber(t, $language?.current));
+  yAxis = d3.axisLeft().scale(y).tickSize(6).tickSizeOuter(0);
+  // the last label tells the unit, where a legend would be over the line
+  yAxis.tickFormat(withUnit(yAxis, (t: number) => formatNumber(t, $language?.current), 'm'));
   y.domain(d3.extent(data, (d: Point) => d.ele)).nice();
 
   x1 = d3.scaleLinear().range([0, width]);
-  x1Axis = d3
-    .axisBottom()
-    .scale(x1)
-    .tickFormat((t: number) => formatNumber(t, $language?.current, { maximumFractionDigits: 2 }));
+  x1Axis = d3.axisBottom().scale(x1).tickSize(6).tickSizeOuter(0);
+  x1Axis.tickFormat(
+    withUnit(x1Axis, (t: number) => formatNumber(t, $language?.current, { maximumFractionDigits: 2 }), 'km')
+  );
   x1.domain(d3.extent(data, (d: Point) => d.d)).nice();
 
   if (timeAvailable.value) {
     x2 = d3.scaleTime().range([0, width]);
-    x2Axis = d3
-      .axisBottom()
-      .scale(x2)
-      // force display of elapsed time as hrs:mins. It is not datetime!
-      .tickFormat((t: number) => ~~(t / 3600000) + ':' + d3.format('02d')(~~((t % 3600000) / 60000)));
+    x2Axis = d3.axisBottom().scale(x2).tickSize(6).tickSizeOuter(0);
+    // force display of elapsed time as hrs:mins. It is not datetime!
+    x2Axis.tickFormat(
+      withUnit(x2Axis, (t: number) => ~~(t / 3600000) + ':' + d3.format('02d')(~~((t % 3600000) / 60000)), 'h')
+    );
 
     x2.domain(d3.extent(data, (d: Point) => d.elapsed)).nice(d3.timeHour);
   }
 
-  updateXAxisTicks(width);
+  updateAxisTicks(width, height);
 
-  container
-    .append('g')
-    .attr('class', 'y axis')
-    .call(yAxis)
-    .append('text')
-    .attr('transform', 'rotate(-90)')
-    .attr('y', 6)
-    .attr('dy', '.5em')
-    .attr('class', 'legend')
-    .style('text-anchor', 'end')
-    .text(i18n_.elevation_legend);
-
+  container.append('g').attr('class', 'y axis').call(yAxis);
+  // the mode may have been chosen while d3 was loading
   container
     .append('g')
     .attr('class', 'x axis')
     .attr('transform', 'translate(0,' + height + ')')
-    .call(x1Axis)
-    .append('text')
-    .attr('x', size.width - margin.left - margin.right)
-    .attr('dy', '-.5em')
-    .attr('class', 'legend')
-    .style('text-anchor', 'end')
-    .text(i18n_.distance_legend);
+    .call(mode.value === 'distance' ? x1Axis : x2Axis);
+  drawMinorTicks();
 
   // data lines: a line for each part of the track, in one path
   const byPart = (partLine: (points: Point[]) => string) => (points: Point[]) =>
@@ -301,7 +319,11 @@ function createChart() {
   }
 
   // display line path
-  line = container.append('path').datum(data).attr('class', 'line').attr('d', dLine);
+  line = container
+    .append('path')
+    .datum(data)
+    .attr('class', 'line')
+    .attr('d', mode.value === 'distance' ? dLine : tLine);
 
   // Display point information on hover
   focusv = container
@@ -310,7 +332,7 @@ function createChart() {
     .attr('x1', 0)
     .attr('y1', 0)
     .attr('x2', 0)
-    .attr('y2', size.height - margin.bottom - margin.top)
+    .attr('y2', height)
     .style('display', 'none');
 
   focush = container
@@ -347,16 +369,22 @@ function createChart() {
     .attr('class', 'overlay')
     .attr('width', width)
     .attr('height', height)
-    .on('mouseover', () => showFocus(true), { passive: true })
+    // pointer events, not mouse ones: a finger dragged on the profile moves the cursor (and the point on the map), where
+    // mouse events only come from a tap; `touch-action: pan-y` (below) leaves the vertical drags to the page
+    .on('pointerover', () => showFocus(true), { passive: true })
     .on(
-      'mouseout',
-      () => {
+      'pointerout',
+      (event: PointerEvent) => {
+        // a finger lifted leaves the cursor where it was, as a tap does: the next tap elsewhere moves it
+        if (event.pointerType === 'touch') return;
         showFocus(false);
         emitCursorEndEvent();
       },
       { passive: true }
     )
-    .on('mousemove', setCursor, { passive: true });
+    // a tap sends no move: the cursor goes where it lands
+    .on('pointerdown', setCursor, { passive: true })
+    .on('pointermove', setCursor, { passive: true });
 
   // update the graph when it is resized
   resizeObserver = new ResizeObserver(([entry]) => {
@@ -368,7 +396,7 @@ function createChart() {
       debouncedOnResize(entry.contentRect.width, entry.contentRect.height);
     }
   });
-  resizeObserver.observe(graph.value!);
+  resizeObserver.observe(wrapper);
 }
 
 function onResize(graphWidth: number, graphHeight: number) {
@@ -376,26 +404,26 @@ function onResize(graphWidth: number, graphHeight: number) {
   const height = graphHeight - margin.top - margin.bottom;
 
   // recompute axes, lines and resize elements
-  updateXAxisTicks(width);
   x1.range([0, width]);
   if (timeAvailable.value) {
     x2.range([0, width]);
   }
+  y.range([height, 0]);
+  updateAxisTicks(width, height);
   const axis = mode.value === 'distance' ? x1Axis : x2Axis;
   container
     .select('.x.axis')
     .call(axis)
     .attr('transform', 'translate(0,' + height + ')');
-  container.select('.x.axis .legend').attr('x', width);
-
-  y.range([height, 0]);
   container.select('.y.axis').call(yAxis);
+  drawMinorTicks();
 
   line.attr('d', mode.value === 'distance' ? dLine : tLine);
   focush.attr('x2', width);
+  focusv.attr('y2', height);
   bubble1.attr('x', (width - margin.left - margin.right) / 2);
   bubble2.attr('x', (width - margin.left - margin.right) / 2);
-  container.select('rect.overlay').attr('width', width);
+  container.select('rect.overlay').attr('width', width).attr('height', height);
   svg
     .attr('width', graphWidth)
     // while on fullscreen, the x axis switch is displayed in top right corner
@@ -416,15 +444,53 @@ function isFullView() {
   return !!window.document.fullscreenElement || !!graph.value?.closest('.full-window');
 }
 
-function updateXAxisTicks(width: number) {
-  // try to avoid too many ticks on x axis if the graph is small.
-  // with null, we let d3 decide
-  let ticksCount: number | null = Math.round(width / 40);
-  ticksCount = ticksCount < 8 ? ticksCount : null;
-  x1Axis?.ticks(ticksCount);
-  if (timeAvailable.value) {
-    x2Axis?.ticks(ticksCount);
-  }
+/** A tick label, the last one with the unit of the axis (the axis has no legend to cross the line) */
+function withUnit(axis: any, format: (t: number) => string, unit: string) {
+  return (t: number, i: number) => {
+    const count = axis.scale().ticks(...axis.tickArguments()).length;
+    return i === count - 1 ? `${format(t)}\u00a0${unit}` : format(t);
+  };
+}
+
+/** The room of the chart sets the number of labels, not a fixed one: a label every ~60 px on a row, ~30 px on a column */
+function updateAxisTicks(width: number, height: number) {
+  const xCount = Math.max(2, Math.round(width / 60));
+  x1Axis?.ticks(xCount);
+  x2Axis?.ticks(xCount);
+  yAxis?.ticks(Math.max(2, Math.round(height / 30)));
+}
+
+/** The small ticks between the labelled ones, of the axes as they are now: 4 or 5 per step, half the size */
+function drawMinorTicks() {
+  const draw = (selector: string, axis: any, horizontal: boolean) => {
+    const group = container.select(selector);
+    group.select('g.minor').remove();
+    const scale = axis.scale();
+    const [first, second] = scale.ticks(...axis.tickArguments()).map(Number);
+    if (second === undefined) return;
+    const step = second - first;
+    // 1, 2 and 5 times a power of ten (distances, elevations): 5, 4 and 5 parts; the hours of a duration: 2 parts
+    const mantissa = Math.round(step / 10 ** Math.floor(Math.log10(step)));
+    const parts = scale.invert && scale.domain()[0] instanceof Date ? 2 : mantissa === 2 ? 4 : 5;
+    const [low, high] = scale
+      .domain()
+      .map(Number)
+      .sort((a: number, b: number) => a - b);
+    const minor = group.append('g').attr('class', 'minor');
+    const from = Math.ceil((low - first) / (step / parts));
+    for (let k = from; first + (k * step) / parts <= high; k++) {
+      if (k % parts === 0) continue;
+      const position = scale(first + (k * step) / parts);
+      minor
+        .append('line')
+        .attr(horizontal ? 'y1' : 'x1', position)
+        .attr(horizontal ? 'y2' : 'x2', position)
+        .attr(horizontal ? 'x1' : 'y1', 0)
+        .attr(horizontal ? 'x2' : 'y2', horizontal ? -3 : 3);
+    }
+  };
+  draw('.y.axis', yAxis, true);
+  draw('.x.axis', mode.value === 'distance' ? x1Axis : x2Axis, false);
 }
 
 function toggleFullScreenProfile() {
@@ -436,7 +502,7 @@ function toggleFullScreenProfile() {
   emitToggleFullScreenEvent(fullScreenHidden.value);
 }
 
-function setCursor(mouseMoveEvent: MouseEvent) {
+function setCursor(mouseMoveEvent: PointerEvent) {
   const bisectDistance = d3.bisector((d: Point) => d.d).left;
   const bisectDate = d3.bisector((d: Point) => d.elapsed).left;
 
@@ -518,14 +584,16 @@ useMapTrackCursor(
 );
 
 function updateChartXAxis() {
+  // not drawn yet: createChart reads the mode
+  if (!line) return;
   const nLine = mode.value === 'distance' ? dLine : tLine;
   const axis = mode.value === 'distance' ? x1Axis : x2Axis;
-  const legend = mode.value === 'distance' ? i18n_.distance_legend : i18n_.duration_legend;
 
   line.transition().duration(1000).attr('d', nLine);
 
-  d3.select('.x.axis').call(axis);
-  d3.select('.x.axis .legend').text(legend);
+  // this chart's axis: several profiles can be on the page (the panel of /map and the sheet)
+  container.select('.x.axis').call(axis);
+  drawMinorTicks();
 }
 
 watch(mode, updateChartXAxis);
@@ -535,6 +603,7 @@ if (props.document.geometry && props.document.geometry.geom_detail) {
 }
 
 onMounted(() => {
+  window.document.addEventListener('pointerdown', closeMenuOutside, { passive: true, capture: true });
   if (hasData.value) {
     d3.then(createChart);
   }
@@ -543,6 +612,9 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  window.document.removeEventListener('pointerdown', closeMenuOutside, { capture: true });
+  // a cursor kept on the map after a finger was lifted goes with its profile
+  emitCursorEndEvent();
   resizeObserver?.unobserve(graph.value!);
 });
 </script>
@@ -550,6 +622,10 @@ onBeforeUnmount(() => {
 <style scoped>
 :deep(.elevation-profile-chart) {
   height: 300px; /* default height on page */
+
+  /* a horizontal drag moves the cursor, a vertical one scrolls the page, the panel or the sheet. On the container: the
+     browsers do not read it on the shapes of an SVG, and a drag then scrolls (and cancels the pointer) */
+  touch-action: pan-y;
 
   /* the axes, their ticks (currentColor in d3) and the texts follow the theme: dark text, light on the dark theme */
   .axis {
@@ -563,14 +639,24 @@ onBeforeUnmount(() => {
     shape-rendering: crispEdges;
   }
 
-  .axis .legend {
-    fill: currentColor;
+  /* the domain line is a hairline, the labelled ticks (6 px) a bit darker than the small ones (3 px) */
+  .axis path {
+    stroke-opacity: 0.6;
+  }
+
+  .axis .tick text {
+    font-size: 11px;
+  }
+
+  .axis .minor line {
+    stroke-opacity: 0.45;
   }
 
   .line {
     fill: none;
     stroke: red;
-    stroke-width: 3px;
+    stroke-width: 2.5px;
+    stroke-linejoin: round;
   }
 
   .circle {
@@ -597,6 +683,84 @@ onBeforeUnmount(() => {
 
 :deep(.elevation-profile-fullscreen-toggle) {
   display: none;
+}
+
+.elevation-profile-container {
+  position: relative;
+}
+
+/* a gear in the top right corner of the chart, and its menu under it */
+.elevation-profile-settings {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 2;
+}
+
+.elevation-profile-gear {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--c2c-grey);
+  font-size: 0.9rem;
+  cursor: pointer;
+
+  &:hover,
+  &[aria-expanded='true'] {
+    background: var(--c2c-white-ter);
+    color: var(--c2c-grey-darker);
+  }
+}
+
+.elevation-profile-menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 7rem;
+  padding: 0.25rem;
+  border-radius: 8px;
+  background: var(--app-surface, white);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 25%);
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.35rem 0.6rem;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--c2c-text);
+    font-size: 0.85rem;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--c2c-white-ter);
+    }
+
+    &.is-active {
+      font-weight: 700;
+    }
+  }
+
+  /* the tick of the way chosen: its room stays, for the labels to line up */
+  .elevation-profile-menu-check {
+    width: 0.8rem;
+    visibility: hidden;
+    color: var(--c2c-primary-text);
+  }
+
+  .is-active .elevation-profile-menu-check {
+    visibility: visible;
+  }
 }
 
 :is(:fullscreen, .full-window) .elevation-profile-container {
@@ -630,12 +794,6 @@ onBeforeUnmount(() => {
     border: 0;
     padding: 0;
     box-shadow: 1px -4px 5px rgb(0 0 0 / 20%);
-  }
-
-  > form {
-    position: absolute;
-    right: 0;
-    z-index: 2;
   }
 
   .elevation-profile-chart {

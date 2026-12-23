@@ -8,9 +8,17 @@ import {
   isAerialArea,
   isAerialRule,
   OTHER_KIND,
+  sensitiveAreaHeader,
 } from './biodiv-areas';
 
 describe('biodiv-areas', () => {
+  it('names the header of the card of an area as the translated message of its former window, without its colon', () => {
+    expect(sensitiveAreaHeader((message) => message)).toBe('Sensitive area');
+    expect(sensitiveAreaHeader((message) => (message === 'Sensitive area:' ? 'Zone sensible :' : message))).toBe(
+      'Zone sensible'
+    );
+  });
+
   it('reads the kind of an area in its name, in French, English or Italian', () => {
     expect(biodivKind("Réserve naturelle nationale du Bout du Lac d'Annecy")).toBe('nature-reserve');
     expect(biodivKind('Réserve Naturelle Régionale de la Tourbière des Saisies')).toBe('nature-reserve');

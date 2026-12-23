@@ -35,6 +35,21 @@ const mockRequests = () => {
   return { getAll, answers };
 };
 
+// the ski routes selected, given to the button of the page as the sheet of the map gives them
+let selectedRoutes: unknown[] = [];
+const added: unknown[] = [];
+const MapTracksPanelStub = {
+  name: 'MapTracksPanel',
+  props: { showWaypoints: Boolean },
+  methods: {
+    async addGpsFile(file: { source: string }) {
+      added.push(file.source);
+      useGpsFilesStore().files.push(file as never);
+    },
+  },
+  render: () => null,
+};
+
 const mountView = async (url: string, isMobile = false) => {
   const pinia = createPinia();
   setActivePinia(pinia);
@@ -57,23 +72,33 @@ const mountView = async (url: string, isMobile = false) => {
         } as never,
       },
       stubs: {
-        MapView: {
-          name: 'MapView',
+        C2cMap: {
+          name: 'C2cMap',
+          inheritAttrs: false,
           props: {
             documents: Array,
             forceFilter: Boolean,
             monochromeMarkers: Boolean,
             edit: Object,
             overlayScope: String,
+            tracksFilters: Object,
+            routesFilters: Object,
+            densityFilterCount: Number,
+            densitySettingsTitle: String,
             protectionAreasByDefault: Boolean,
+            snowOverlays: Boolean,
+            skiRoutesSelectable: Boolean,
           },
-          render: () => null,
+          render(this: { $slots: Record<string, (props: object) => unknown> }) {
+            return selectedRoutes.length ? this.$slots['route-actions']?.({ routes: selectedRoutes }) : null;
+          },
         },
+        MapTracksPanel: MapTracksPanelStub,
       },
     },
   });
   await flushPromises();
-  const map = () => wrapper.findComponent({ name: 'MapView' });
+  const map = () => wrapper.findComponent({ name: 'C2cMap' });
   const zoomTo = async (zoom: number) => {
     map().vm.$emit('zoom', zoom);
     await flushPromises();
@@ -145,6 +170,55 @@ describe('WaypointsMapView', () => {
     expect(map().props('documents')).toEqual([]);
   });
 
+  describe('the activities of the Outings and Routes overlays (?oact=)', () => {
+    it('filters both overlays by them, and none without them', async () => {
+      mockRequests();
+      const none = await mountView('/map?bbox=1,2,3,4&overlays=outing,route');
+      expect(none.map().props()).toMatchObject({ tracksFilters: null, routesFilters: null, densityFilterCount: 0 });
+
+      // in the order of the filters of the lists; an unknown activity is ignored
+      const { map, router } = await mountView('/map?bbox=1,2,3,4&oact=hiking,nonsense,skitouring');
+      expect(map().props()).toMatchObject({
+        tracksFilters: { act: 'skitouring,hiking' },
+        routesFilters: { act: 'skitouring,hiking' },
+        densityFilterCount: 2,
+        densitySettingsTitle: 'Activities',
+      });
+
+      await router.replace({ query: { bbox: '1,2,3,4', oact: 'snowshoeing' } });
+      await flushPromises();
+      expect(map().props()).toMatchObject({
+        tracksFilters: { act: 'snowshoeing' },
+        routesFilters: { act: 'snowshoeing' },
+      });
+    });
+
+    it('does not search the waypoints with them: `oact` is not `act`', async () => {
+      const { getAll } = mockRequests();
+      const { zoomTo, map, router } = await mountView('/map?bbox=1,2,3,4&oact=hiking&wtyp=summit');
+      await zoomTo(12);
+      expect(getAll).toHaveBeenCalledTimes(1);
+      expect(getAll).toHaveBeenCalledWith({ bbox: '1,2,3,4', wtyp: 'summit', limit: 500, pl: 'fr' });
+
+      // another selection: the same waypoints, no new search; the filters of the overlays are the only ones to change
+      await router.replace({ query: { ...router.currentRoute.value.query, oact: 'skitouring,hiking' } });
+      await flushPromises();
+      expect(getAll).toHaveBeenCalledTimes(1);
+      expect(map().props('tracksFilters')).toEqual({ act: 'skitouring,hiking' });
+
+      // `act` is the search of the waypoints, and not the filter of the overlays
+      await router.replace({ query: { ...router.currentRoute.value.query, act: 'hiking' } });
+      await flushPromises();
+      expect(getAll).toHaveBeenLastCalledWith({
+        bbox: '1,2,3,4',
+        wtyp: 'summit',
+        act: 'hiking',
+        limit: 500,
+        pl: 'fr',
+      });
+    });
+  });
+
   it('keeps the waypoints shown until those of the last move come, and says when some are missing', async () => {
     const { answers } = mockRequests();
     const { router, map, zoomTo, hint } = await mountView('/map?bbox=1,2,3,4&monochrome=true');
@@ -182,6 +256,40 @@ describe('WaypointsMapView', () => {
     map().vm.$emit('waypoints-overlay', true);
     await flushPromises();
     expect(getAll).toHaveBeenCalledTimes(2);
+  });
+
+  it('offers the layers of winter and adds the ski routes selected to the tracks, once', async () => {
+    mockRequests();
+    const skiRoute = (id: number) => ({
+      type: 'Feature',
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [6.8, 45.9],
+          [6.81, 45.91],
+        ],
+      },
+      properties: { id, name: `Route ${id}` },
+    });
+    selectedRoutes = [skiRoute(1), skiRoute(2)];
+    const { wrapper, map } = await mountView('/map');
+    expect(map().props()).toMatchObject({ snowOverlays: true, skiRoutesSelectable: true });
+    const button = () => wrapper.find('.sheet-track-button');
+    expect(button().attributes()).toMatchObject({ title: 'Add to my tracks', 'aria-label': 'Add to my tracks' });
+
+    await button().trigger('click');
+    await flushPromises();
+    expect(added).toEqual(['winter-route-1', 'winter-route-2']);
+    const files = useGpsFilesStore().files;
+    expect(files.map((file) => file.tracks[0].name)).toEqual(['Route 1', 'Route 2']);
+    expect(button().attributes('title')).toBe('In my tracks');
+    expect(button().classes()).toContain('is-added');
+
+    // again: the panel is given the files it has, which it adds once
+    await button().trigger('click');
+    await flushPromises();
+    expect(added).toEqual(['winter-route-1', 'winter-route-2', 'winter-route-1', 'winter-route-2']);
+    selectedRoutes = [];
   });
 
   describe('a track drawn on the map', () => {

@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AvalancheBox from './AvalancheBox.vue';
 
 import avalancheBulletins from '@/js/apis/avalanche-bulletin-service';
-import yetiService from '@/js/apis/yeti-service';
 
 // a route at Chamonix (EPSG:3857), up to 3000 m, in the Mont-Blanc massif
 const route = {
@@ -14,33 +13,13 @@ const route = {
   elevation_max: 3000,
   geometry: { geom: JSON.stringify({ type: 'Point', coordinates: [765000, 5767000] }) },
 };
-const massif = {
-  type: 'Feature',
-  properties: { name: 'Mont-Blanc', country: 'France' },
-  geometry: {
-    type: 'Polygon',
-    coordinates: [
-      [
-        [6.7, 45.8],
-        [7.0, 45.8],
-        [7.0, 46.0],
-        [6.7, 46.0],
-        [6.7, 45.8],
-      ],
-    ],
-  },
-};
-// the summary of api.ensg.eu: the max of the massif, and the ENSG page that goes away
-const summary = {
-  id: 'mb',
-  name: 'Mont-Blanc',
-  zone: 'Mont-Blanc',
-  country: 'France',
-  urls: [{ url: 'https://metaskirando.ovh/showbra.php?massif=3' }],
-  danger: { max: 4 },
-  orientations: {},
-  validUntil: '',
-};
+// what findBulletinRegions gives: the EAWS region of the route, and its rating of today (danger 4)
+const makeRegion = () => ({
+  regionId: 'FR-03',
+  name: 'Mont-Blanc (regions)',
+  rating: { regionId: 'FR-03', mainDate: '2026-01-01', maxRating: 4 },
+  failed: false,
+});
 // 2 below 2400 m, 3 above
 const bulletin = {
   bulletinID: 'b1',
@@ -50,6 +29,11 @@ const bulletin = {
     { mainValue: 'considerable', elevation: { lowerBound: '2400' } },
   ],
 };
+
+const findBulletinRegions = vi.fn();
+vi.mock('@/components/yeti/bulletin-regions', () => ({
+  findBulletinRegions: (...args: unknown[]) => findBulletinRegions(...args),
+}));
 
 const mountBox = async (isMobile = false, document: object = route, fetcher = () => getLatest) => {
   const wrapper = mount(AvalancheBox, {
@@ -74,11 +58,15 @@ const mountBox = async (isMobile = false, document: object = route, fetcher = ()
           template:
             '<div class="bulletin-detail" :data-compact="compact" :data-historical="historical">{{ selected.regionId }}</div>',
         },
-        ModalCard: { template: '<div class="modal-card-stub"><slot /></div>', methods: { show: vi.fn() } },
+        ModalCard: {
+          template:
+            '<div class="modal-card-stub"><header class="modal-actions"><slot name="actions" /></header><slot /><footer v-if="$slots.footer" class="modal-footer"><slot name="footer" /></footer></div>',
+          methods: { show: vi.fn() },
+        },
       },
     },
   });
-  // the zones, then the bulletins once the browser is idle
+  // the regions, then the bulletins once the browser is idle
   await vi.waitFor(() => expect(fetcher()).toHaveBeenCalled());
   await flushPromises();
   return wrapper;
@@ -89,10 +77,8 @@ let getOfDay: ReturnType<typeof vi.fn>;
 
 describe('AvalancheBox', () => {
   beforeEach(() => {
-    vi.spyOn(yetiService, 'zonesBra').mockResolvedValue({
-      data: { type: 'FeatureCollection', features: [massif] },
-    } as never);
-    vi.spyOn(yetiService, 'bra').mockResolvedValue({ data: { zones: [summary] } } as never);
+    // a new object each time: the box writes the bulletins and the failure onto its regions
+    findBulletinRegions.mockImplementation(async () => [makeRegion()]);
     getLatest = vi.spyOn(avalancheBulletins, 'getLatestBulletins').mockResolvedValue([bulletin] as never) as never;
     getOfDay = vi.spyOn(avalancheBulletins, 'getBulletinsOfDay').mockResolvedValue([bulletin] as never) as never;
   });
@@ -105,7 +91,7 @@ describe('AvalancheBox', () => {
     const wrapper = await mountBox();
 
     expect(getLatest).toHaveBeenCalledWith('FR-03', 'fr', expect.any(AbortSignal));
-    // 3 at 3000 m, not the max (4) of the summary
+    // 3 at 3000 m, not the max (4) of the rating
     expect(wrapper.find('.icon-bra-level').text()).toBe('3');
     // the official bulletin, not the ENSG page; YETI on its bulletin
     expect(wrapper.find('a[href]').attributes('href')).toMatch(/\/avalanche-bulletins\/regions\/FR-03\/latest\/pdf$/);
@@ -114,6 +100,43 @@ describe('AvalancheBox', () => {
     const signal = getLatest.mock.calls[0][2] as AbortSignal;
     wrapper.unmount();
     expect(signal.aborted).toBe(true);
+  });
+
+  it('puts the links of the full bulletin in the header of its popup, with no footer', async () => {
+    const wrapper = await mountBox();
+    const links = wrapper.findAll('.modal-actions a');
+
+    expect(links).toHaveLength(2);
+    const official = links[0];
+    expect(official.attributes('href')).toMatch(/\/avalanche-bulletins\/regions\/FR-03\/latest\/pdf$/);
+    expect(official.attributes('target')).toBe('_blank');
+    expect(official.attributes('rel')).toBe('noopener');
+    expect(JSON.parse(links[1].attributes('data-to')!).query).toEqual({ bulletin: 'FR-03' });
+    expect(wrapper.find('.modal-footer').exists()).toBe(false);
+  });
+
+  it('names a region by the bulletin, else by the regions of the API, else by its id', async () => {
+    // no bulletin yet (being fetched): the name of the regions of the API
+    getLatest.mockReturnValue(new Promise(() => {}));
+    const pending = await mountBox();
+    expect(pending.find('.avalanche-box').text()).toContain('Mont-Blanc (regions)');
+    pending.unmount();
+
+    // the bulletin names it
+    getLatest.mockClear();
+    getLatest.mockResolvedValue([bulletin] as never);
+    const bulletinNamed = await mountBox();
+    expect(bulletinNamed.find('.avalanche-box').text()).toContain('Mont-Blanc');
+    expect(bulletinNamed.find('.avalanche-box').text()).not.toContain('(regions)');
+    bulletinNamed.unmount();
+
+    // neither has a name
+    findBulletinRegions.mockImplementation(async () => [{ ...makeRegion(), name: undefined }]);
+    getLatest.mockClear();
+    getLatest.mockReturnValue(new Promise(() => {}));
+    const unnamed = await mountBox();
+    // the label of the region itself, not the id the modal's stub of the detail prints
+    expect(unnamed.find('.avalanche-box .has-text-centered > span').text()).toBe('FR-03');
   });
 
   it('unfolds on a long hover, not a short one; a click pins it', async () => {
@@ -212,18 +235,24 @@ describe('AvalancheBox', () => {
 
       expect(getOfDay).toHaveBeenCalledWith('FR-03', '2026-02-10', 'fr', expect.any(AbortSignal));
       expect(getLatest).not.toHaveBeenCalled();
-      // 2 at 2000 m (the route goes up to 3000 m), not the 4 of the summary of today
+      // 2 at 2000 m (the route goes up to 3000 m), not the 4 of the rating of today
       expect(wrapper.find('.icon-bra-level').text()).toBe('2');
       // the day of the outing is the one of the page: no date line
       expect(wrapper.text()).not.toContain('2026-02-10');
       // no official bulletin (the PDF is the latest), nor YETI (it shows the latest too)
       expect(wrapper.find('a[href]').exists()).toBe(false);
       expect(wrapper.find('.router-link').exists()).toBe(false);
+      // so nothing in the header of the popup, and no footer
+      expect(wrapper.find('.modal-actions').text()).toBe('');
+      expect(wrapper.find('.modal-actions').element.children).toHaveLength(0);
+      expect(wrapper.find('.modal-footer').exists()).toBe(false);
     });
 
     it('takes the elevation of its route without one, and its regions from the routes without geometry', async () => {
       const wrapper = await mountOuting({ ...outing, elevation_max: null, geometry: null });
       expect(wrapper.find('.icon-bra-level').text()).toBe('3');
+      // looked up with the geometry of the route, not none
+      expect(findBulletinRegions).toHaveBeenCalledWith([route.geometry]);
     });
 
     it('gives the bulletin of its day, even today: neither flagged expired, nor the latest PDF or YETI', async () => {

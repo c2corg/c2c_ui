@@ -1,5 +1,6 @@
 // MapLibre for the specs: it needs WebGL, which jsdom has not. A map that records what it is asked, as data the
 // specs read: vi.mock('maplibre-gl', () => import('./maplibre-mock'))
+import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 import type { StyleSpecification } from 'maplibre-gl';
 import { vi } from 'vitest';
 
@@ -9,6 +10,7 @@ type Bounds = [number, number, number, number];
 export const state = {
   maps: [] as FakeMap[],
   markers: [] as FakeMarker[],
+  popups: [] as FakePopup[],
   // false: the map cannot be created, as without WebGL 2
   webgl: true,
   // the view of the maps created, in longitude, latitude
@@ -20,6 +22,7 @@ export const state = {
 export function resetMocks() {
   state.maps.length = 0;
   state.markers.length = 0;
+  state.popups.length = 0;
   state.webgl = true;
   state.extent = [6.7, 45.8, 6.9, 46.0];
   state.zoom = 10;
@@ -41,6 +44,12 @@ const handler = () => ({
     this.rotation = false;
   },
 });
+
+// MapLibre fetches the url of an image source: the Content-Security-Policy of the site (connect-src, docker/nginx.conf)
+// blocks a data: one, which works on a development server, without it
+function refuseDataUrl(url?: string) {
+  if (url?.startsWith('data:')) throw new Error('The CSP blocks the data: URL of an image source: give it the image');
+}
 
 export class FakeMap {
   // the style, as given then changed (addSource, addLayer...); addSprite is the one method of MapLibre's style used
@@ -122,13 +131,34 @@ export class FakeMap {
     return this;
   }
 
+  // the zoom to a box dragged with Shift
+  boxFits: { from: unknown; to: unknown; bearing: number }[] = [];
+  fitScreenCoordinates(from: unknown, to: unknown, bearing: number) {
+    this.boxFits.push({ from, to, bearing });
+  }
+
   /** What the map would do on an event */
-  fire(type: string, event: Record<string, unknown> = {}) {
+  fire(typeOrEvent: string | MapMouseEvent, given: Record<string, unknown> = {}) {
+    const [type, event] =
+      typeof typeOrEvent === 'string'
+        ? [typeOrEvent, given]
+        : [typeOrEvent.type, typeOrEvent as unknown as Record<string, unknown>];
     (this.listeners.get(type) ?? []).slice().forEach((listener) => listener(event));
   }
 
   addControl() {}
+  // the images given to the image sources (updateImage)
+  imageUpdates: { id: string; url?: string; image?: unknown; coordinates: number[][] }[] = [];
   getSource(id: string) {
+    const source = this.style.sources[id];
+    if (source?.type === 'image') {
+      return {
+        updateImage: (options: { url?: string; image?: unknown; coordinates: number[][] }) => {
+          refuseDataUrl(options.url);
+          this.imageUpdates.push({ id, ...options });
+        },
+      };
+    }
     if (id in this.data) return { setData: (data: unknown) => (this.data[id] = data) };
     // a raster source: its tiles asked again
     return id in this.style.sources ? { setTiles: () => this.reloaded.push(id) } : undefined;
@@ -206,10 +236,19 @@ export class FakeMap {
     // as close as it can for a point
     return { center: [(west + east) / 2, (south + north) / 2], zoom: west === east ? 22 : 12 };
   }
+  // the moves by pixels (panBy)
+  pans: { by: [number, number]; options?: Record<string, unknown> }[] = [];
+  panBy(by: [number, number], options?: Record<string, unknown>) {
+    this.pans.push({ by, options });
+    return this;
+  }
   jumpTo(camera: Record<string, unknown>) {
     this.cameras.push(camera);
     if (typeof camera.pitch === 'number') this.pitch = camera.pitch;
     if (typeof camera.zoom === 'number') this.zoom = camera.zoom;
+  }
+  setZoom(zoom: number) {
+    this.jumpTo({ zoom });
   }
   easeTo(camera: Record<string, unknown>) {
     this.jumpTo(camera);
@@ -245,6 +284,7 @@ export class FakeMap {
   }
   addSource(id: string, source: StyleSpecification['sources'][string]) {
     if (id in this.style.sources) throw new Error(`source ${id} already added`);
+    if (source.type === 'image') refuseDataUrl(source.url);
     this.style.sources[id] = source;
     if ('data' in source) this.data[id] = source.data;
   }
@@ -257,6 +297,11 @@ export class FakeMap {
   }
   addLayer(layer: StyleSpecification['layers'][number], before?: string) {
     if (this.getLayer(layer.id)) throw new Error(`layer ${layer.id} already added`);
+    // what MapLibre refuses, the map of the specs refuses: an expression a property does not take, a missing source
+    const errors = validateStyleMin({ version: 8, sources: this.style.sources, layers: [layer] } as never).filter(
+      ({ message }) => !/glyphs|sprite/.test(message)
+    );
+    if (errors.length) throw new Error(errors.map(({ message }) => message).join('\n'));
     const index = before ? this.style.layers.findIndex((l) => l.id === before) : -1;
     this.style.layers.splice(index < 0 ? this.style.layers.length : index, 0, layer);
   }
@@ -300,6 +345,20 @@ export class FakeMap {
     const bearing = (Math.atan2(to.lng - from.lng, to.lat - from.lat) * 180) / Math.PI;
     return { center: [to.lng, to.lat], elevation: altitudeTo, zoom: 13, pitch: 60, bearing, altitudeFrom };
   }
+  // the states of the features of the sources (setFeatureState), by source then id
+  featureStates: Record<string, Record<string | number, Record<string, unknown>>> = {};
+  setFeatureState({ source, id }: { source: string; id: string | number }, change: Record<string, unknown>) {
+    const states = (this.featureStates[source] ??= {});
+    states[id] = { ...states[id], ...change };
+  }
+  removeFeatureState({ source, id }: { source: string; id?: string | number }) {
+    if (id === undefined) delete this.featureStates[source];
+    else delete this.featureStates[source]?.[id];
+  }
+  setFilter(id: string, filter: unknown) {
+    this.filters[id] = filter;
+  }
+  filters: Record<string, unknown> = {};
   resize() {}
   stop() {}
   remove() {
@@ -338,6 +397,62 @@ export class FakeMarker {
   }
 }
 
+// a popup of the map (the content of the owner of the map: its DOM element), as it is shown or not
+export class FakePopup {
+  options: Record<string, unknown>;
+  content?: Node;
+  lngLat?: [number, number];
+  open = false;
+  listeners = new Map<string, (() => void)[]>();
+
+  constructor(options: Record<string, unknown> = {}) {
+    this.options = options;
+    state.popups.push(this);
+  }
+  setDOMContent(content: Node) {
+    this.content = content;
+    return this;
+  }
+  setLngLat(lngLat: [number, number]) {
+    this.lngLat = lngLat;
+    return this;
+  }
+  // as MapLibre: a popup already open is removed first, and emits `close` at once
+  addTo() {
+    this.remove();
+    this.open = true;
+    return this;
+  }
+  isOpen() {
+    return this.open;
+  }
+  on(type: string, listener: () => void) {
+    this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
+    return this;
+  }
+  remove() {
+    if (!this.open) return this;
+    this.open = false;
+    (this.listeners.get('close') ?? []).forEach((listener) => listener());
+    return this;
+  }
+}
+
+// a mouse event of the map made by its owner (the Shift+click): where the pointer is on the map, and there on the ground
+export class MapMouseEvent {
+  point: { x: number; y: number };
+  lngLat: { lng: number; lat: number };
+
+  constructor(
+    public type: string,
+    public target: FakeMap,
+    public originalEvent: MouseEvent
+  ) {
+    this.point = { x: originalEvent.clientX, y: originalEvent.clientY };
+    this.lngLat = target.unproject([this.point.x, this.point.y]);
+  }
+}
+
 export class LngLat {
   constructor(
     public lng: number,
@@ -348,7 +463,7 @@ export class LngLat {
   }
 }
 
-export { FakeMap as Map, FakeMarker as Marker };
+export { FakeMap as Map, FakeMarker as Marker, FakePopup as Popup };
 export class ScaleControl {}
 export const setWorkerUrl = () => {};
 export const addProtocol = vi.fn();

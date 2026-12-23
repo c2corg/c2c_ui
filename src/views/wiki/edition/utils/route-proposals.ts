@@ -64,6 +64,24 @@ export function normalize(text: string): string {
     .trim();
 }
 
+// the routes that share one of the activities (all of them without any) and whose title holds the text typed
+export function routeFilter(activities: string[], text: string, title: (route: C2cDocument) => string) {
+  const typed = normalize(text);
+  return (route: C2cDocument) =>
+    (!activities.length || !!route.activities?.some((activity) => activities.includes(activity))) &&
+    (!typed || normalize(title(route)).includes(typed));
+}
+
+// whether the point of a route (GeoJSON in EPSG:3857) is in the box: a route without a readable one is not ruled out
+export function isInBbox(route: C2cDocument, [minX, minY, maxX, maxY]: number[]): boolean {
+  try {
+    const [x, y] = JSON.parse(route.geometry!.geom!).coordinates;
+    return !(x < minX! || x > maxX! || y < minY! || y > maxY!);
+  } catch {
+    return true;
+  }
+}
+
 interface Options {
   // the routes already associated: always shown, never proposed again
   associated: () => C2cDocument[];
@@ -149,16 +167,11 @@ export function useRouteProposals({ associated, activities, title }: Options) {
   // suggestions first (best first), then the routes of the search; each route once, the associated ones apart
   const proposals = computed(() => {
     const seen = new Set(associated().map((route) => route.document_id));
-    const wanted = activities();
-    const typed = normalize(text.value);
+    const matches = routeFilter(activities(), text.value, title);
     const result: C2cDocument[] = [];
 
     for (const route of suggestions.value ?? []) {
-      if (
-        !seen.has(route.document_id) &&
-        (!wanted.length || route.activities?.some((activity) => wanted.includes(activity))) &&
-        (!typed || normalize(title(route)).includes(typed))
-      ) {
+      if (!seen.has(route.document_id) && matches(route)) {
         seen.add(route.document_id);
         result.push(route);
       }

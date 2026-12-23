@@ -156,7 +156,6 @@
     },
     "Ice and dry climbing gear": "Ice-climbing and dry-tooling",
     "Information about the terrain, like elevations, lengths...": "Information about the terrain, like height diffs, lengths...",
-    "Interpolate value should be a number > 0": "Interpolate value should be a positive number",
     "It has already been used, has expired, or was replaced by a more recent request: only the link of the last email sent works.": "The link has already been used, has expired, or was replaced by a more recent request: only the link of the last email sent works.",
     "Itinevert": "Itinévert",
     "Login": "Sign in",
@@ -221,7 +220,6 @@
     "There are sensitive areas on this route. Please refer to the map.": "There are sensitive areas on or near this route. Please consult the map to locate them, you can click on the areas for detailed information on the measures to be taken.",
     "This field is too long": "Text is too long",
     "This field is too short": "Text is too short",
-    "Too much points": "Too many points",
     "Topoguide - prix du jury": {
       "Sophie picture context": "Topoguide - Jury prize"
     },
@@ -701,7 +699,6 @@
       "author_statuses": "secondary victim"
     },
     "see actual version": "see current version",
-    "sensitive_months:": "Vigilance period:",
     "service_on_demand": {
       "public_transportation_types": "service on demand"
     },

@@ -31,6 +31,7 @@ const globalProperties = {
   $gettext: (text: string) => text,
   $filters: { uppercaseFirstLetter: (text: string) => text },
   $language: { current: 'fr' },
+  $screen: { isMobile: false },
   $user: { isLogged: false, isModerator: false, id: 1 },
   $documentUtils: {
     getDocumentTitle: (document: { title: string }) => document.title,
@@ -408,6 +409,28 @@ describe('AssociationItems', () => {
 });
 
 describe('DocumentsTable', () => {
+  // on phones the page scrolls: nothing gives the grid a height, so it must take the one of its rows (blank page else)
+  it.each([
+    [true, 'autoHeight'],
+    [false, 'normal'],
+  ])('has the layout of the grid for isMobile=%s: %s', (isMobile, domLayout) => {
+    const wrapper = mount(DocumentsTable, {
+      props: { documentType: 'outing', documents: { documents: [] } },
+      global: {
+        plugins: [
+          createRouter({
+            history: createMemoryHistory(),
+            routes: [{ path: '/:p(.*)*', component: { render: () => null } }],
+          }),
+        ],
+        config: { globalProperties: { ...globalProperties, $screen: { isMobile } } as never },
+        stubs: { AgGridVue: true },
+      },
+    });
+
+    expect(wrapper.findComponent({ name: 'AgGridVue' }).props('domLayout')).toBe(domLayout);
+  });
+
   it('exports the ratings of a route as they are shown', () => {
     const wrapper = mount(DocumentsTable, {
       props: { documentType: 'route', documents: { documents: [] } },

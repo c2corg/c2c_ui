@@ -22,11 +22,12 @@
           'fill-parent': !pinnedMode,
         }"
       >
-        <map-view
+        <lazy-map-view
           ref="mapInstance"
           :documents="new Array(document)"
+          :snow-overlays="snowOverlays"
           :check-protection-areas="['r', 'w'].includes(document.type!)"
-          :protection-areas-by-default="document.type === 'w' && document.waypoint_type === 'paragliding_takeoff'"
+          :protection-areas-by-default="['r', 'w', 'o'].includes(document.type!)"
           :tracks-filters="overlayFilters.outing"
           :routes-filters="overlayFilters.route"
           :overlay-scope="documentOverlayScope(document.type)"
@@ -83,14 +84,20 @@ import { useRoute } from 'vue-router';
 import ElevationProfile from './ElevationProfile.vue';
 import MapLinks from './MapLinks.vue';
 
+import type C2cMap from '@/components/map/C2cMap.vue';
 import { documentOverlayFilters } from '@/components/map/density-overlays';
+import { LazyMapView } from '@/components/map/lazy-map-view';
 import { parseMapUrl } from '@/components/map/map-url-state';
 import { documentOverlayScope } from '@/components/map/waypoints-overlay';
+import { useEscapeLayer } from '@/js/composables/escape-layer';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import bus from '@/js/event-bus';
-import { writeGpx, writeKml, type ExportedFeature } from '@/js/geo/formats';
+import { GPX_MIME, writeGpx } from '@/js/geo/formats/gpx';
+import { KML_MIME, writeKml } from '@/js/geo/formats/kml';
+import type { ExportedFeature } from '@/js/geo/formats/xml';
 import { documentProperty, useDocumentType } from '@/js/properties';
 import utils from '@/js/utils';
+import { hasWinterActivity } from '@/js/winter-activities';
 import { TABLET_BREAKPOINT } from '@/stores/screen';
 
 const props = defineProps({ ...documentProperty });
@@ -104,11 +111,15 @@ const route = useRoute();
 const show3d = computed(() => ['r', 'o', 'w'].includes(props.document.type!));
 const { $documentUtils } = useGlobalProperties();
 const { documentType } = useDocumentType(props);
+// the avalanches, the bulletins and the ski routes: for a route or an outing of winter
+const snowOverlays = computed(
+  () => ['r', 'o'].includes(props.document.type!) && hasWinterActivity(props.document.activities)
+);
 // the "Tracks" and "Routes" overlays of the map show what is linked to the document
 const overlayFilters = computed(() => documentOverlayFilters(props.document));
 
 // named apart from the map-view tag
-const mapInstance = useTemplateRef<{ fitMapToDocuments(): void; isMovedByUser(): boolean }>('mapInstance');
+const mapInstance = useTemplateRef<InstanceType<typeof C2cMap>>('mapInstance');
 
 const mapLinksAreVisible = ref(false);
 const elevationProfileHasData = ref(false);
@@ -179,22 +190,20 @@ function setPinnedMode(mode: number) {
 }
 
 // Esc leaves the full window map (in the OS full screen, the browser takes it to leave the full screen first)
-function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && fullWindow.value && !window.document.fullscreenElement) {
-    setPinnedMode(0);
-  }
-}
+useEscapeLayer(fullWindow, () => {
+  if (!window.document.fullscreenElement) setPinnedMode(0);
+});
 
 function resizePin() {
   togglePinToSide(false);
 }
 
 function downloadKml() {
-  downloadFeature(writeKml, '.kml', 'application/vnd.google-earth.kml+xml');
+  downloadFeature(writeKml, '.kml', KML_MIME);
 }
 
 function downloadGpx() {
-  downloadFeature(writeGpx, '.gpx', 'application/gpx+xml');
+  downloadFeature(writeGpx, '.gpx', GPX_MIME);
 }
 
 // only the geometry of the document, not the associated documents
@@ -235,13 +244,11 @@ onMounted(() => {
   pinAtStart();
   bus.on('elevation_profile', onElevationProfile);
   window.addEventListener('resize', resizePin);
-  window.addEventListener('keydown', onKeydown);
 });
 
 onBeforeUnmount(() => {
   bus.off('elevation_profile', onElevationProfile);
   window.removeEventListener('resize', resizePin);
-  window.removeEventListener('keydown', onKeydown);
   if (pinnedMode.value) setPinnedMode(0);
 });
 </script>

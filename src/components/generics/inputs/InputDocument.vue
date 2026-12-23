@@ -25,10 +25,10 @@
             :class="{ 'is-danger': hasError, 'is-small': isSmall }"
             type="text"
             :placeholder="placeholder || $gettext('Search ...')"
-            @input="onFocus"
+            :value="searchText"
+            @input="onTextInput"
             @focus="onFocus"
             @keydown.down="focusFirstOption"
-            v-model="searchText"
           />
           <span class="icon is-left">
             <fa-icon icon="search" />
@@ -39,8 +39,8 @@
         <div class="dropdown-content">
           <div v-for="group of groups" :key="group.key">
             <div v-if="group.header" class="dropdown-item has-text-weight-bold is-size-5">
-              <!-- if several type are requested, add an header -->
-              {{ $filters.uppercaseFirstLetter($gettext(group.type + 's')) }}
+              <!-- if several type are requested, add an header; the suggestions have their own, if given -->
+              {{ group.label ?? $filters.uppercaseFirstLetter($gettext(group.type + 's')) }}
             </div>
             <!-- a link (linkOptions: the search of the top bar): Ctrl, Cmd, middle click and long press open it elsewhere;
                  a plain click picks it, and the parent goes to it (not the link too: one navigation) -->
@@ -54,6 +54,10 @@
                   ? { click: (event: MouseEvent) => onOptionClick(event, document) }
                   : { mousedown: (event: MouseEvent) => onOptionMousedown(event, document) }
               "
+              :tabindex="linkOptions ? undefined : 0"
+              :role="linkOptions ? undefined : 'option'"
+              @keydown.enter="onOptionKey($event, document)"
+              @keydown.space="onOptionKey($event, document)"
               @keydown.down.prevent="focusSibling($event, 1)"
               @keydown.up.prevent="focusSibling($event, -1)"
               class="dropdown-item dropdown-item-option dropdown-item-result columns is-mobile is-gapless is-vcentered has-cursor-pointer"
@@ -204,6 +208,16 @@ const props = defineProps({
     type: Function as PropType<() => Promise<C2cDocument[]>>,
     default: null,
   },
+  // the header of the suggestions (none without it)
+  suggestionsHeader: {
+    type: String,
+    default: null,
+  },
+  // the text searched first (the words selected in the editor, for the link dialog)
+  initialText: {
+    type: String,
+    default: '',
+  },
   // on a phone held upright, fill the screen while searching (not for an input already at the top of the screen)
   sheetOnPhone: {
     type: Boolean,
@@ -220,7 +234,7 @@ const emit = defineEmits(['add', 'update:modelValue', 'load-options']);
 
 const { $documentUtils, $language } = useGlobalProperties();
 
-const searchText = ref('');
+const searchText = ref(props.initialText);
 const promise = ref<{ data?: SearchResults | null }>({});
 const input = useTemplateRef<HTMLInputElement>('input');
 const rootElement = useTemplateRef<HTMLElement>('root');
@@ -289,19 +303,32 @@ const normalize = (text: string) =>
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
 
-// the suggestions matching the typed text, on their name or their forum name
+// the suggestions matching the typed words, on their name or their forum name (users), or their title (documents)
 const shownSuggestions = computed(() => {
   if (!showSuggestions.value || !suggestions.value) {
     return [];
   }
-  const text = normalize(searchText.value.trim());
-  return suggestions.value.filter(
-    (document) =>
-      !text || [document.name, document.forum_username].some((name) => normalize(String(name ?? '')).includes(text))
-  );
+  // each word typed, in any of them: "refuge ecrins" finds the Refuge des Écrins
+  const words = normalize(searchText.value).split(/\s+/).filter(Boolean);
+  return suggestions.value.filter((document) => {
+    const names = normalize([document.name, document.forum_username, suggestionTitle(document)].join(' '));
+    return words.every((word) => names.includes(word));
+  });
 });
 
-type Group = { key: string; type: string; header: boolean; searched: boolean; documents: C2cDocument[] };
+// the title of a suggested document (a user has none: its name is searched)
+const suggestionTitle = (document: C2cDocument) =>
+  document.type && document.type !== 'u' ? $documentUtils.getDocumentTitle(document) : null;
+
+type Group = {
+  key: string;
+  type: string;
+  header: boolean;
+  // the header shown instead of the type's
+  label?: string;
+  searched: boolean;
+  documents: C2cDocument[];
+};
 
 // what the dropdown lists: the suggestions first, then the search results not already among them
 const groups = computed<Group[]>(() => {
@@ -313,7 +340,8 @@ const groups = computed<Group[]>(() => {
     result.push({
       key: 'suggestions',
       type: documentTypes_.value[0]!,
-      header: false,
+      header: Boolean(props.suggestionsHeader),
+      label: props.suggestionsHeader ?? undefined,
       searched: false,
       documents: shownSuggestions.value,
     });
@@ -347,7 +375,26 @@ function closeDropdown() {
   showSuggestions.value = false;
 }
 
+// the search typed last: the answer of an older one, coming after it, is dropped
+let lastSearch = 0;
+
+// not v-model: v-model waits for the end of a composition, and a phone keyboard composes the word being typed
+// until a space or Enter, so the search would only start then
+function onTextInput(event: Event) {
+  searchText.value = (event.target as HTMLInputElement).value;
+  // the pending answers are of an older text, even before the debounced search of this one starts
+  lastSearch++;
+  onFocus();
+}
+
+// the focus given back to the input after a result picked with the keyboard: the results stay closed
+let quietFocus = false;
+
 function onFocus() {
+  if (quietFocus) {
+    quietFocus = false;
+    return;
+  }
   openSheet();
   if (props.loadSuggestions) {
     showSuggestions.value = true;
@@ -375,6 +422,7 @@ function onWindowClick(event: MouseEvent) {
 }
 
 function loadOptions() {
+  const search = ++lastSearch;
   promise.value = c2c
     .search({
       q: searchText.value,
@@ -384,6 +432,9 @@ function loadOptions() {
       pl: $language.current,
     })
     .then((response) => {
+      if (search !== lastSearch) {
+        return;
+      }
       response.data.profiles = response.data.users;
       emit('load-options', response.data);
     });
@@ -493,6 +544,62 @@ function onOptionClick(event: MouseEvent, document: C2cDocument) {
   toggle(document);
 }
 
+// Enter or Space on a result which is not a link picks it (a link follows its click)
+function onOptionKey(event: KeyboardEvent, document: C2cDocument) {
+  if (props.linkOptions) {
+    return;
+  }
+  event.preventDefault();
+  // a key held down picks once
+  if (event.repeat) {
+    return;
+  }
+  // the results close (but in the full screen search of several documents): the focus goes back to the input, to
+  // search the next one, rather than to the page with the result removed
+  const staysOpen = sheetOpen.value && props.multiple;
+  toggle(document);
+  if (!staysOpen) {
+    quietFocus = true;
+    input.value?.focus();
+    if (input.value && globalThis.document.activeElement === input.value) {
+      ignoreRepeats(input.value, event.key);
+    } else {
+      quietFocus = false;
+    }
+  }
+}
+
+// the key which picked a result, still held when the focus is back in the input, repeats there: its repeats are
+// neither typed (Space) nor handled (Enter) until it is released
+function ignoreRepeats(target: HTMLInputElement, key: string) {
+  const stop = () => {
+    target.removeEventListener('keydown', onKeydown, true);
+    target.removeEventListener('keyup', onKeyup);
+    target.removeEventListener('blur', stop);
+  };
+  const onKeydown = (event: KeyboardEvent) => {
+    if (event.key !== key) {
+      return;
+    }
+    if (!event.repeat) {
+      // a new press: the key was released elsewhere
+      stop();
+      return;
+    }
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+  const onKeyup = (event: KeyboardEvent) => {
+    if (event.key === key) {
+      stop();
+    }
+  };
+  target.addEventListener('keydown', onKeydown, true);
+  target.addEventListener('keyup', onKeyup);
+  // released while the focus is elsewhere: not seen here
+  target.addEventListener('blur', stop);
+}
+
 // the keyboard: Down from the input to the first result, then Up and Down between the results, not the creation links
 // (Enter picks it)
 function options(): HTMLElement[] {
@@ -500,7 +607,6 @@ function options(): HTMLElement[] {
 }
 
 function focusFirstOption(event: KeyboardEvent) {
-  if (!props.linkOptions) return;
   const first = options()[0];
   if (first) {
     event.preventDefault();
@@ -509,7 +615,6 @@ function focusFirstOption(event: KeyboardEvent) {
 }
 
 function focusSibling(event: KeyboardEvent, step: number) {
-  if (!props.linkOptions) return;
   const all = options();
   const index = all.indexOf(event.currentTarget as HTMLElement) + step;
   if (index < 0) {

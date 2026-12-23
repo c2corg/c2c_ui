@@ -96,6 +96,16 @@ describe('upload-file toMetadata', () => {
     });
   });
 
+  it('detects the gain map of an HDR photo in its XMP, and not an XMP without it', () => {
+    expect(
+      toMetadata({ xmp: { _raw: '<rdf xmlns:hdrgm="http://ns.adobe.com/hdr-gain-map/1.0/"/>' } } as ExpandedTags).hdr
+    ).toBe(true);
+    expect(
+      toMetadata({ xmp: { _raw: '<rdf xmlns:xmp="http://ns.adobe.com/xap/1.0/"/>' } } as ExpandedTags).hdr
+    ).toBeUndefined();
+    expect(toMetadata({} as ExpandedTags).hdr).toBeUndefined();
+  });
+
   it('drops the values the form refuses: 0 for unknown, an altitude below the sea', () => {
     const unknown = {
       ...iphone,
@@ -136,25 +146,40 @@ describe('upload-file toMetadata', () => {
 });
 
 describe('upload-file storedSize', () => {
+  // the table of c2corg/c2c_images#1264, to a pixel as in c2c_images: the sides are rounded down
   it.each([
     // [width, height, stored]
-    [4032, 3024, { width: 3072, height: 2304 }], // 12 MP phone photo
-    [3024, 4032, { width: 2304, height: 3072 }], // portrait
-    [5184, 3200, { width: 3072, height: 1896 }],
-    [3072, 2048, undefined], // already small enough
+    [4080, 3072, undefined], // 12 MP phone photo: the floor of 4096 x 3072 keeps it
+    [3072, 4080, undefined], // and its portrait
+    [4032, 3024, undefined],
+    [3024, 4032, undefined],
     [1200, 800, undefined],
-    [8000, 3000, { width: 5461, height: 2048 }], // panorama: short side 2048
-    [12000, 3000, { width: 8000, height: 2000 }], // panorama: 16 megapixels
-    [3000, 9000, { width: 2048, height: 6144 }], // vertical panorama
-    [6000, 2000, undefined], // panorama of 12 megapixels
+    [5712, 4284, { width: 4096, height: 3072 }], // 24 MP phone photo
+    [8160, 6144, { width: 4087, height: 3078 }], // 50 MP mode
+    [6000, 4000, { width: 4608, height: 3072 }], // camera 3:2: a height of 3072 px
+    [4000, 6000, { width: 2896, height: 4344 }], // its portrait: the floor
+    [5760, 3240, { width: 5461, height: 3072 }], // 16:9
+    [8000, 4000, { width: 6144, height: 3072 }], // 2:1
+    [12000, 4000, { width: 7745, height: 2581 }], // panorama 3:1: the ceiling of 20 MP
+    [12000, 2000, { width: 10954, height: 1825 }], // panorama 6:1
+    [3000, 9000, { width: 2048, height: 6144 }], // vertical panorama: the floor
   ])('%i x %i', (width, height, stored) => {
     expect(storedSize(width, height)).toEqual(stored);
   });
 
-  it('keeps the panoramas under 16 megapixels whatever their ratio', () => {
+  it('keeps the panoramas under 20 megapixels whatever their ratio', () => {
     const { width, height } = storedSize(36000, 3000)!;
-    expect(width * height).toBeLessThanOrEqual(16_000_000);
+    expect(width * height).toBeLessThanOrEqual(20_000_000);
     expect(width / height).toBeCloseTo(12, 1);
+  });
+
+  it('also keeps the images under the size of a canvas, when asked', () => {
+    // the budget of a 3:1 panorama is 20 MP: over the 16.7 MP of the canvas of Safari
+    const { width, height } = storedSize(12000, 4000, 4096 * 4096)!;
+    expect(width * height).toBeLessThanOrEqual(4096 * 4096);
+    expect(width / height).toBeCloseTo(3, 2);
+    // under both: kept
+    expect(storedSize(4080, 3072, 4096 * 4096)).toBeUndefined();
   });
 });
 
@@ -267,13 +292,102 @@ describe('upload-file uploadFile', () => {
     });
   });
 
-  it('reduces a large photo, as JPEG 0.9', async () => {
-    const { sent, document, dataUrls } = await upload(file('photo.jpg', 'image/jpeg', { width: 4032, height: 3024 }));
+  it('reduces a photo over the pixel budget, as JPEG 0.9', async () => {
+    const { sent, document, dataUrls } = await upload(file('photo.jpg', 'image/jpeg', { width: 6000, height: 4000 }));
 
     expect(sent).not.toBeInstanceOf(File);
-    expect(drawn).toEqual({ width: 3072, height: 2304, rotation: 0, type: 'image/jpeg', quality: 0.9 });
-    expect(document).toMatchObject({ width: 3072, height: 2304, file_size: 8 });
+    expect(drawn).toEqual({ width: 4608, height: 3072, rotation: 0, type: 'image/jpeg', quality: 0.9 });
+    expect(document).toMatchObject({ width: 4608, height: 3072, file_size: 8 });
     expect(dataUrls).toEqual(['blob:2']);
+  });
+
+  it.each([
+    { width: 4080, height: 3072 },
+    { width: 3072, height: 4080 },
+  ])('sends a 12 MP phone photo of $width x $height as it is', async (size) => {
+    const photo = file('photo.jpg', 'image/jpeg', size);
+    const { sent, document } = await upload(photo);
+    expect(sent).toBe(photo);
+    expect(drawn).toBeUndefined();
+    expect(document).toMatchObject(size);
+  });
+
+  it('reduces a panorama at the size of a canvas, under its budget of 20 MP', async () => {
+    await upload(file('panorama.jpg', 'image/jpeg', { width: 12000, height: 4000 }));
+    // 16.7 MP at most: Safari cannot draw more
+    expect(drawn!.width * drawn!.height).toBeLessThanOrEqual(4096 * 4096);
+    expect(drawn!.width / drawn!.height).toBeCloseTo(3, 2);
+  });
+
+  it('also reduces to the size of a canvas an image to turn, under its budget', async () => {
+    // 18 MP, under the 20 MP budget of a 3:1 panorama
+    await upload(file('panorama.jpg', 'image/jpeg', { width: 7300, height: 2465 }), 90);
+    expect(drawn!.width * drawn!.height).toBeLessThanOrEqual(4096 * 4096);
+    expect(drawn!.rotation).toBe(90);
+  });
+
+  it('applies the budget to the image as the user turned it', async () => {
+    // 4000 x 6000 turned to a 6000 x 4000 landscape: the budget of a landscape (4608 x 3072), drawn before the rotation
+    const { document } = await upload(file('photo.jpg', 'image/jpeg', { width: 4000, height: 6000 }), 90);
+    expect(drawn).toMatchObject({ width: 3072, height: 4608, rotation: 90 });
+    expect(document).toMatchObject({ width: 4608, height: 3072 });
+  });
+
+  it('sends an HDR photo as it is, also over the budget: the server keeps its gain map', async () => {
+    ExifReader.load.mockResolvedValue({
+      xmp: { _raw: '<x:xmpmeta xmlns:hdrgm="http://ns.adobe.com/hdr-gain-map/1.0/"/>' },
+    });
+    const photo = file('hdr.jpg', 'image/jpeg', { width: 6000, height: 4000 });
+    const { sent, document } = await upload(photo);
+    expect(sent).toBe(photo);
+    expect(drawn).toBeUndefined();
+    expect(document).toMatchObject({ width: 6000, height: 4000 });
+  });
+
+  it('draws an HDR photo the user turned, or over the size the server accepts: its gain map is lost', async () => {
+    ExifReader.load.mockResolvedValue({ xmp: { _raw: 'http://ns.adobe.com/hdr-gain-map/1.0/' } });
+    await upload(file('hdr.jpg', 'image/jpeg', { width: 4080, height: 3072 }), 90);
+    expect(drawn).toMatchObject({ rotation: 90 });
+
+    drawn = undefined;
+    const big = file('hdr.jpg', 'image/jpeg', { width: 6000, height: 4000 });
+    Object.defineProperty(big, 'size', { value: 21 * 1024 * 1024 });
+    const { sent } = await upload(big);
+    expect(sent).not.toBe(big);
+    expect(drawn).toMatchObject({ width: 4608, height: 3072 });
+  });
+
+  it('draws a PNG smaller until it fits the size the server accepts', async () => {
+    const MiB = 1024 * 1024;
+    const sizes = [30 * MiB, 25 * MiB, 12 * MiB];
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (
+      this: HTMLCanvasElement,
+      callback: BlobCallback,
+      type?: string
+    ) {
+      const blob = new Blob(['rendered'], { type });
+      Object.defineProperty(blob, 'size', { value: sizes.shift() });
+      callback(blob);
+    });
+    const big = file('screenshot.png', 'image/png', { width: 4080, height: 3072 });
+    Object.defineProperty(big, 'size', { value: 21 * MiB });
+
+    const { sent, document } = await upload(big);
+
+    expect(sent.size).toBe(12 * MiB);
+    expect(sizes).toEqual([]);
+    // drawn three times: at 4080 x 3072, then smaller twice (30 and 25 MiB are over the limit)
+    expect(drawn!.width).toBeLessThan(3200);
+    expect(document.width).toBe(drawn!.width);
+  });
+
+  it('draws a photo under the budget when it is over the size the server accepts', async () => {
+    const big = file('photo.jpg', 'image/jpeg', { width: 4080, height: 3072 });
+    Object.defineProperty(big, 'size', { value: 21 * 1024 * 1024 });
+    const { sent, document } = await upload(big);
+    expect(sent).not.toBe(big);
+    expect(drawn).toMatchObject({ width: 4080, height: 3072, rotation: 0 });
+    expect(document).toMatchObject({ width: 4080, height: 3072 });
   });
 
   it('keeps PNG as PNG', async () => {
@@ -345,7 +459,7 @@ describe('upload-file uploadFile', () => {
     const onFailure = vi.fn();
     const onSuccess = vi.fn();
     await uploadFile(
-      file('photo.jpg', 'image/jpeg', { width: 4032, height: 3024 }),
+      file('photo.jpg', 'image/jpeg', { width: 6000, height: 4000 }),
       0,
       vi.fn(),
       vi.fn(),

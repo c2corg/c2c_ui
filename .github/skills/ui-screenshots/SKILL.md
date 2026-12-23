@@ -18,6 +18,8 @@ or noise) before going on.
 - `npm run serve` (port 8080). On another port (`npx vite --port 8095 --strictPort`, then `--base
 http://localhost:8095`), the tool turns off web security: the local API only allows the :8080 origin.
 - The VS Code browser clamps the viewport to its panel: use the tool, not it, for exact sizes.
+- Headless Chromium hides the scrollbars: for a box that scrolls and whose width matters (a panel of fixed columns),
+  shoot with `--scrollbars` too, to see them take their width as on a desktop with a mouse.
 
 ## 2. List the shots
 
@@ -46,8 +48,52 @@ A JSON array in `/tmp/c2c-shots/shots.json`. Cover, for each component touched:
 ]
 ```
 
-The cookie banner and the onboarding tour are dismissed for every shot by the page's storage, before it loads: no
-`click` needed for them. A `click` is only for what the change needs (an open menu, a tab).
+The cookie banner, the onboarding tour and the disclaimer of Yeti (`/yeti`, which covers the whole portal) are
+dismissed for every shot by the page's storage, before it loads: no `click` needed for them. A `click` is only for what
+the change needs (an open menu, a tab). If a shot shows another first-visit screen, dismiss it the same way in the tool,
+not shot by shot.
+
+Look at every image before trusting a `SAME` or a `DIFF`: an overlay, or a `run` that scrolled to the wrong place,
+gives two identical images of something else. A `log` of what the shot is about (the class of a form, a count of items
+per row) tells at once that a shot missed it.
+
+### Maps
+
+A clean shot of a map, on a desktop or a phone, with no script: `map` (waits for the canvas, parks the pointer so the
+side menu stays shut, shoots the map alone or one corner of it) and `phone` (touch, mobile viewport, scale factor 2).
+Put the state of the map in the path: `slopes=expert` (zoom 11 or more), `layer=`, `overlays=`, `bbox=` (EPSG:3857
+metres, `bbox=645000,5702000,649000,5705000` is a 4 km view near Grenoble, used below).
+
+What a headless shot shows: the OpenTopoMap base layer stays blank (it does not load in headless Chromium, with or
+without a network), the markers and tracks show, and so do the slopes. The slopes are computed in the browser from
+terrain tiles (Mapterhorn), so they need the network: in a sandbox that blocks it, they are blank too.
+
+```json
+[
+  {
+    "name": "corner-desktop",
+    "path": "/map?slopes=expert&bbox=645000,5702000,649000,5705000",
+    "width": 1280,
+    "height": 720,
+    "map": { "corner": "bottom-right", "size": [640, 300] }
+  },
+  {
+    "name": "corner-desktop-credits",
+    "path": "/map?slopes=expert&bbox=645000,5702000,649000,5705000",
+    "width": 1280,
+    "height": 720,
+    "map": { "corner": "bottom-right", "size": [640, 300], "click": [".ol-attribution button"] }
+  },
+  {
+    "name": "corner-phone",
+    "path": "/map?slopes=expert&bbox=645000,5702000,649000,5705000",
+    "width": 390,
+    "height": 780,
+    "phone": true,
+    "map": { "corner": "bottom-right" }
+  }
+]
+```
 
 A hand-written Playwright script has none of that: dismiss the cookie banner (`Tout refuser`) before shooting, and
 clip below it. Park the pointer away from the left (`page.mouse.move(1000, 600)`): Playwright's mouse starts at 0,0,
@@ -63,6 +109,16 @@ Measures beat images for offsets: a `log` script printing `getBoundingClientRect
 gives a diff of numbers. To render a hidden state without data, `run` can add the markup, with the `data-v-` attribute
 of the component for its scoped styles.
 
+### The layer panel
+
+`click` on `.ol-control-layer-switcher-button button`. Its form follows the size of the map, not of the window
+(`layerPanelForm` in `C2cMap.vue`), so `log` the class of `.ol-control-layer-switcher` to know which one a shot got:
+
+- a drawer, on `/map` and on the lists (`/outings`): on a phone, show the map of a list first
+  (`.header-right button.is-hidden-tablet`);
+- the dialog or the phone panel, on a document page (`/routes/<id>`);
+- embedded in the page, on `/yeti`: no button, scroll to it with `run`.
+
 ## 3. Shoot before, then after
 
 ```sh
@@ -72,6 +128,16 @@ git stash pop                  # or: git checkout HEAD -- <changed files>
 node tools/screenshots.ts shoot /tmp/c2c-shots/shots.json /tmp/c2c-shots/after --base http://localhost:8095
 node tools/screenshots.ts compare /tmp/c2c-shots/before /tmp/c2c-shots/after /tmp/c2c-shots/cmp
 ```
+
+`shoot` exits with 1 when a shot fails: in one command line, chain the steps with `;`, not `&&`, or the changes stay
+stashed. Until they are back, don't edit nor commit them (a shoot in the background takes minutes).
+
+A new file is not stashed by a plain `git stash`: `git stash push -u -- src` takes it too. On a branch stacked on
+another pull request, the baseline is that branch, not `origin/master`.
+
+Keep `tools/screenshots.ts` itself out of what is reverted for the baseline (`git stash -- . ':!tools'`, or leave it
+out of the `git checkout` list): an older copy silently ignores the newer options (`map`, `phone`, `tapDocument`), and
+the two series would differ by more than the UI.
 
 The dev server reloads the changed files: wait a second after `stash`/`pop`. Keep `before/`, and shoot again only
 the shots of what changed (`--filter`).

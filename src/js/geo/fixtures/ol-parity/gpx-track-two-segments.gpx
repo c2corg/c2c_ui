@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="test" xmlns="http://www.topografix.com/GPX/1/1">
+<trk><name>Col</name><trkseg><trkpt lat="45" lon="6"><ele>1000</ele><time>2026-01-10T08:00:00Z</time></trkpt><trkpt lat="45.1" lon="6.1"><ele>1100</ele><time>2026-01-10T09:30:00.500Z</time></trkpt></trkseg><trkseg><trkpt lat="46" lon="7"><ele>5</ele></trkpt><trkpt lat="46.1" lon="7.1"></trkpt></trkseg></trk>
+</gpx>

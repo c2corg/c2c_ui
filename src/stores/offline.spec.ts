@@ -6,9 +6,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reloadPagesAfterDeploy, useOfflineStore } from './offline';
 
 import { tileUrlsOf } from '@/pwa/offline-assets';
-import { listDocuments, OFFLINE_MODE, saveDocument as saveEntry, setAssets } from '@/pwa/offline-store';
+import {
+  listDocuments,
+  OFFLINE_MODE,
+  saveDocument as saveEntry,
+  setAssets,
+  setDeclined,
+  setRedirectsTo,
+} from '@/pwa/offline-store';
 import { LEGACY_IMAGES_CACHE, LEGACY_TILES_CACHE, SAVED_ASSETS_CACHE } from '@/pwa/saved-assets';
 import { fakeCacheStorage } from '@/pwa/test-utils';
+import { tileCacheKey } from '@/pwa/tile-key';
 
 // a route with one image in its text and a point: one image and the tiles around the point to download
 const getCooked = vi.hoisted(() => async () => ({
@@ -23,7 +31,13 @@ const getCooked = vi.hoisted(() => async () => ({
     },
   },
 }));
-const getWaypoint = vi.hoisted(() => async (id: number) => ({ data: { document_id: id, cooked: { lang: 'fr' } } }));
+// waypoint 40 was merged into 41: the API answers a redirection
+const getWaypoint = vi.hoisted(
+  () => async (id: number) =>
+    id === 40
+      ? { data: { redirects_to: 41, available_langs: ['fr'] } }
+      : { data: { document_id: id, cooked: { lang: 'fr', title: id === 41 ? 'Refuge du Goûter' : '' } } }
+);
 vi.mock('@/js/apis/c2c', () => ({
   default: { getApiLang: (lang: string) => lang, route: { getCooked }, waypoint: { getCooked: getWaypoint } },
 }));
@@ -98,7 +112,7 @@ describe('offline store', () => {
     // the image did not arrive: the download is not complete
     expect(entry.assets).toMatchObject({ done: true, failed: 1 });
     // the tiles around the point are kept, with what they and the document weigh
-    const tiles = tileUrlsOf(POINT);
+    const tiles = tileUrlsOf(POINT).map(tileCacheKey);
     expect(entry.assets?.keys?.sort()).toEqual([...tiles].sort());
     expect(storage.keysOf(SAVED_ASSETS_CACHE)).toEqual([...tiles].sort());
     expect(entry.assets?.bytes).toBe(tiles.length * 10 + new Blob([JSON.stringify(entry.data)]).size);
@@ -160,7 +174,7 @@ describe('offline store', () => {
     for (const id of [12, 13]) {
       await offline.saveDocument({ type: 'route', id, lang: 'fr', title: 'Arête', mode: OFFLINE_MODE });
     }
-    const tiles = [...tileUrlsOf(POINT)].sort();
+    const tiles = tileUrlsOf(POINT).map(tileCacheKey).sort();
 
     await offline.removeDocument('route', 12);
     expect(storage.keysOf(SAVED_ASSETS_CACHE)).toEqual(tiles);
@@ -184,7 +198,52 @@ describe('offline store', () => {
     await offline.refresh();
 
     await offline.downloadForOffline(offline.find('route', 12)!);
-    expect(storage.keysOf(SAVED_ASSETS_CACHE)).toEqual([...tileUrlsOf(POINT)].sort());
+    expect(storage.keysOf(SAVED_ASSETS_CACHE)).toEqual(tileUrlsOf(POINT).map(tileCacheKey).sort());
+  });
+
+  it('moves the OpenTopoMap tiles of the copies saved before our cache to their key now, once', async () => {
+    // two copies saved between 17/11/2026 and our cache: one tile under the server a, which both use
+    const data = { document_id: 12, cooked: {}, geometry: POINT };
+    const former = 'https://a.tile.opentopomap.org/11/1062/729.png';
+    const image = 'https://media.camptocamp.org/c2corg-active/1MI.jpg';
+    storage.put(SAVED_ASSETS_CACHE, former, '0123456789');
+    storage.put(SAVED_ASSETS_CACHE, image, 'image');
+    for (const id of [12, 13]) {
+      await saveEntry({ type: 'route', id, lang: 'fr', data, title: 'Arête', folderId: null, mode: OFFLINE_MODE });
+      // a check before said the tile was missing, under the key the map asks now
+      await setAssets('route', id, { done: true, failed: 0, keys: [former, image], bytes: 15, missing: 1 });
+    }
+
+    const offline = useOfflineStore();
+    await offline.ready;
+    const now = tileCacheKey(former);
+    for (const id of [12, 13]) {
+      // nothing lost: the check after the move finds every file
+      expect(offline.find('route', id)?.assets).toMatchObject({ keys: [now, image], bytes: 15, missing: 0 });
+    }
+    expect(storage.keysOf(SAVED_ASSETS_CACHE)).toEqual([image, now].sort());
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('keeps a shared tile moved for a copy removed, while another copy still has it under its former key', async () => {
+    const offline = useOfflineStore();
+    await offline.ready;
+    // the move went through the copy 12, not yet through 13: one file, under the key now
+    const former = 'https://a.tile.opentopomap.org/11/1062/729.png';
+    const now = tileCacheKey(former);
+    const data = { document_id: 12, cooked: {}, geometry: POINT };
+    storage.put(SAVED_ASSETS_CACHE, now, '0123456789');
+    for (const [id, key] of [
+      [12, now],
+      [13, former],
+    ] as const) {
+      await saveEntry({ type: 'route', id, lang: 'fr', data, title: 'Arête', folderId: null, mode: OFFLINE_MODE });
+      await setAssets('route', id, { done: true, failed: 0, keys: [key] });
+    }
+    await offline.refresh();
+
+    await offline.removeDocument('route', 12);
+    expect(storage.keysOf(SAVED_ASSETS_CACHE)).toEqual([now]);
   });
 
   it('moves the files of the topos saved before to their cache, and removes the former caches', async () => {
@@ -203,7 +262,7 @@ describe('offline store', () => {
     storage.put(LEGACY_IMAGES_CACHE, 'https://example.org/gone.png', 'gone');
 
     const offline = useOfflineStore();
-    await vi.waitFor(() => expect(offline.find('route', 12)?.assets?.keys).toEqual([tile]));
+    await vi.waitFor(() => expect(offline.find('route', 12)?.assets?.keys).toEqual([tileCacheKey(tile)]));
 
     expect(offline.find('route', 12)?.assets).toMatchObject({
       done: true,
@@ -212,8 +271,189 @@ describe('offline store', () => {
       bytes: 10 + new Blob([JSON.stringify(data)]).size,
     });
     expect([...storage.stores.keys()]).toEqual([SAVED_ASSETS_CACHE]);
-    expect(storage.keysOf(SAVED_ASSETS_CACHE)).toEqual([tile]);
+    // now under the key of our cache
+    expect(storage.keysOf(SAVED_ASSETS_CACHE)).toEqual([tileCacheKey(tile)]);
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  describe('a copy of a document merged into another one', () => {
+    const merged = { type: 'waypoint', id: 40, lang: 'fr', title: 'Refuge', folderId: 'f1', owners: [7] };
+    const saveMerged = () =>
+      saveEntry({ ...merged, data: { document_id: 40, cooked: { lang: 'fr' } }, mode: OFFLINE_MODE });
+
+    const flagged = async (id: number, redirectsTo: number, owners: number[], declined: number[] = []) => {
+      await saveEntry({
+        type: 'waypoint',
+        id,
+        lang: 'fr',
+        title: `#${id}`,
+        folderId: null,
+        owners,
+        data: {},
+        mode: OFFLINE_MODE,
+      });
+      await setRedirectsTo('waypoint', id, redirectsTo);
+      if (declined.length) {
+        await setDeclined('waypoint', id, declined);
+      }
+    };
+
+    it('moves a copy found merged after a pass that had nothing to move', async () => {
+      const offline = useOfflineStore();
+      await offline.ready;
+      await offline.followRedirections();
+
+      await flagged(40, 41, [7]);
+      await offline.refresh();
+      await offline.followRedirections();
+
+      expect(offline.isSaved('waypoint', 40)).toBe(false);
+      expect(offline.isOfflineReady('waypoint', 41)).toBe(true);
+    });
+
+    it('keeps the owners of a chain of merges, each copy read again before it moves', async () => {
+      await flagged(40, 41, [7]);
+      await flagged(41, 42, [8]);
+      await saveEntry({
+        type: 'waypoint',
+        id: 42,
+        lang: 'fr',
+        title: '#42',
+        folderId: null,
+        owners: [9],
+        data: {},
+        mode: OFFLINE_MODE,
+      });
+      const offline = useOfflineStore();
+      await offline.ready;
+      await offline.followRedirections();
+
+      expect(offline.savedDocs.map((entry) => entry.id)).toEqual([42]);
+      expect([...offline.find('waypoint', 42)!.owners!].sort()).toEqual([7, 8, 9]);
+    });
+
+    it('gives the target the users who declined the copy', async () => {
+      await flagged(40, 41, [], [5]);
+      const offline = useOfflineStore();
+      await offline.ready;
+      await offline.followRedirections();
+
+      expect(offline.find('waypoint', 41)).toMatchObject({ declined: [5] });
+    });
+
+    it('keeps the folder of a favourite of the target saved without its content', async () => {
+      await saveMerged();
+      await setRedirectsTo('waypoint', 40, 41);
+      await saveEntry({
+        type: 'waypoint',
+        id: 41,
+        lang: 'fr',
+        title: 'Goûter',
+        folderId: 'f2',
+        owners: [],
+        data: null,
+        mode: 'online',
+      });
+      const offline = useOfflineStore();
+      await offline.ready;
+      await offline.followRedirections();
+
+      expect(offline.find('waypoint', 41)).toMatchObject({ mode: OFFLINE_MODE, folderId: 'f2', owners: [7] });
+    });
+
+    it('leaves the target as it was when the copy is removed during its download', async () => {
+      await saveMerged();
+      await setRedirectsTo('waypoint', 40, 41);
+      const { default: c2c } = await import('@/js/apis/c2c');
+      const waypoints = c2c.waypoint as unknown as { getCooked: () => Promise<unknown> };
+      let answer: (value: unknown) => void = () => {};
+      const spy = vi.spyOn(waypoints, 'getCooked').mockReturnValue(new Promise((resolve) => (answer = resolve)));
+      const offline = useOfflineStore();
+      await offline.ready;
+
+      const moving = offline.followRedirections();
+      await vi.waitFor(() => expect(spy).toHaveBeenCalled());
+      await offline.removeDocument('waypoint', 40);
+      answer({ data: { document_id: 41, cooked: { lang: 'fr', title: 'Refuge du Goûter' } } });
+      await moving;
+
+      expect(offline.savedDocs).toEqual([]);
+      spy.mockRestore();
+    });
+
+    it('fails to save a document merged since, with no copy to move', async () => {
+      const offline = useOfflineStore();
+      await offline.ready;
+
+      await expect(
+        offline.saveDocument({ type: 'waypoint', id: 40, lang: 'fr', title: 'Refuge', mode: OFFLINE_MODE })
+      ).rejects.toThrow('merged into 41');
+      expect(offline.savedDocs).toEqual([]);
+    });
+
+    it('moves to the target when downloaded again: same folder and owners, the title of the target', async () => {
+      await saveMerged();
+      const offline = useOfflineStore();
+      await offline.ready;
+
+      await offline.downloadForOffline(offline.find('waypoint', 40)!);
+
+      expect(offline.isSaved('waypoint', 40)).toBe(false);
+      expect(offline.find('waypoint', 41)).toMatchObject({
+        mode: OFFLINE_MODE,
+        folderId: 'f1',
+        owners: [7],
+        title: 'Refuge du Goûter',
+        data: { document_id: 41 },
+      });
+    });
+
+    it('moves to the target when a page finds it merged', async () => {
+      await saveMerged();
+      const offline = useOfflineStore();
+      await offline.ready;
+
+      await offline.redirected('waypoint', 40, 41);
+
+      expect(offline.isSaved('waypoint', 40)).toBe(false);
+      expect(offline.isOfflineReady('waypoint', 41)).toBe(true);
+    });
+
+    it('moves at the start when the service worker found it merged; a copy of the target keeps its folder', async () => {
+      await saveMerged();
+      await setRedirectsTo('waypoint', 40, 41);
+      await saveEntry({
+        type: 'waypoint',
+        id: 41,
+        lang: 'fr',
+        title: 'Goûter',
+        folderId: 'f2',
+        owners: [8],
+        data: {},
+        mode: OFFLINE_MODE,
+      });
+      const offline = useOfflineStore();
+      await offline.ready;
+
+      await vi.waitFor(() => expect(offline.isSaved('waypoint', 40)).toBe(false));
+      expect(offline.find('waypoint', 41)).toMatchObject({ folderId: 'f2', owners: [8, 7], title: 'Goûter' });
+    });
+
+    it('stays until the target can be downloaded', async () => {
+      await saveMerged();
+      await setRedirectsTo('waypoint', 40, 41);
+      const { default: c2c } = await import('@/js/apis/c2c');
+      const waypoints = c2c.waypoint as unknown as { getCooked: () => Promise<unknown> };
+      const spy = vi.spyOn(waypoints, 'getCooked').mockRejectedValue(new TypeError('Failed to fetch'));
+      const offline = useOfflineStore();
+      await offline.ready;
+
+      await offline.followRedirections();
+
+      expect(offline.find('waypoint', 40)).toMatchObject({ redirectsTo: 41 });
+      expect(offline.isSaved('waypoint', 41)).toBe(false);
+      spy.mockRestore();
+    });
   });
 
   it('keeps a favourite without its content, with no network, in its folder', async () => {

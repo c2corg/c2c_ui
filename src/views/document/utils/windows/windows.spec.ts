@@ -5,6 +5,7 @@ import { createMemoryHistory, createRouter, type Router } from 'vue-router';
 
 import DeleteDocumentWindow from './DeleteDocumentWindow.vue';
 import DeleteLocaleWindow from './DeleteLocaleWindow.vue';
+import MergeDocumentWindow from './MergeDocumentWindow.vue';
 import RevertVersionWindow from './RevertVersionWindow.vue';
 import TranslateWindow from './TranslateWindow.vue';
 
@@ -14,11 +15,15 @@ import { fakeGettext, fakeNgettext } from '@/js/gettext-test-utils';
 const api = vi.hoisted(() => ({
   deleteDocument: vi.fn(),
   deleteLocale: vi.fn(),
+  mergeDocuments: vi.fn(),
   revertDocument: vi.fn(),
   getImagesOfDeletion: vi.fn(),
 }));
 
 vi.mock('@/js/apis/c2c', () => ({ default: { moderator: api } }));
+
+const { notify } = vi.hoisted(() => ({ notify: vi.fn() }));
+vi.mock('@/js/toast', () => ({ notify }));
 
 const response = () => new ApiData(Promise.resolve({ data: {} } as never));
 
@@ -56,7 +61,16 @@ const mountWindow = (component: object, props: object, isModerator = true) =>
     props: { document: montBlanc, ...props },
     global: {
       plugins: [router],
-      stubs: { ModalConfirmation: ModalStub, ModalWindow: ModalStub, EditLink: true },
+      stubs: {
+        ModalConfirmation: ModalStub,
+        ModalWindow: ModalStub,
+        // the merge window has its buttons in the footer
+        ModalCard: { ...ModalStub, template: '<div><slot /><slot name="footer" /></div>' },
+        InputDocument: { name: 'InputDocument', emits: ['update:modelValue'], template: '<div />' },
+        MergeDocumentLink: true,
+        FaIcon: true,
+        EditLink: true,
+      },
       config: {
         globalProperties: {
           $gettext: fakeGettext,
@@ -115,6 +129,40 @@ describe('document windows', () => {
     // the window of the other document stays open, and no list
     expect(modal.hide).not.toHaveBeenCalled();
     expect(router.currentRoute.value.name).toBe('route-version');
+  });
+
+  it('goes to the target document once merged, with a notice', async () => {
+    api.mergeDocuments.mockReturnValue(response());
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const wrapper = mountWindow(MergeDocumentWindow, {});
+    wrapper.findComponent({ name: 'InputDocument' }).vm.$emit('update:modelValue', { document_id: 34, type: 'r' });
+    await flushPromises();
+
+    await wrapper.find('footer button').trigger('click');
+    await flushPromises();
+
+    expect(api.mergeDocuments).toHaveBeenCalledWith(12, 34);
+    expect(modal.hide).toHaveBeenCalled();
+    expect(notify).toHaveBeenCalledWith('Documents merged', 'is-success');
+    expect(router.currentRoute.value.name).toBe('route');
+    expect(router.currentRoute.value.params.id).toBe('34');
+  });
+
+  it('stays on the page the user went to while the merge ran', async () => {
+    let answer: (value: unknown) => void = () => {};
+    api.mergeDocuments.mockReturnValue(new ApiData(new Promise((resolve) => (answer = resolve)) as never));
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const wrapper = mountWindow(MergeDocumentWindow, {});
+    wrapper.findComponent({ name: 'InputDocument' }).vm.$emit('update:modelValue', { document_id: 34, type: 'r' });
+    await flushPromises();
+
+    await wrapper.find('footer button').trigger('click');
+    await router.push('/routes');
+    answer({ data: {} });
+    await flushPromises();
+
+    expect(notify).toHaveBeenCalledWith('Documents merged', 'is-success');
+    expect(router.currentRoute.value.name).toBe('routes');
   });
 
   it('tells which images are deleted with the document, and which ones are left orphan', async () => {

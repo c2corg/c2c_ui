@@ -209,6 +209,8 @@ describe('readGpsFile', () => {
   it('gives null for a file without tracks nor waypoints', () => {
     expect(readGpsFile('empty.gpx', gpx(''))).toBeNull();
     expect(readGpsFile('notes.txt', 'hello')).toBeNull();
+    // bytes too few to be a FIT file
+    expect(readGpsFile('ride.fit', new ArrayBuffer(2))).toBeNull();
   });
 });
 

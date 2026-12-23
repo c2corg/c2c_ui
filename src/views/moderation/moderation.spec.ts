@@ -1279,6 +1279,7 @@ describe('ExternalLinks', () => {
       hand: false,
       newLinks: false,
       archived: false,
+      videos: false,
     });
     expect((wrapper.find('input.link-search').element as HTMLInputElement).value).toBe('http://dead.example/a');
   });
@@ -1376,6 +1377,7 @@ describe('ExternalLinks', () => {
       hand: false,
       newLinks: false,
       archived: false,
+      videos: false,
     });
     const hosts = wrapper.findAll('.external-host');
     expect(hosts.map((host) => host.find('h3').text())).toEqual([
@@ -1441,6 +1443,7 @@ describe('ExternalLinks', () => {
       hand: false,
       newLinks: false,
       archived: false,
+      videos: false,
     });
     await flushPromises();
     await wrapper.find('.host-name').trigger('click');
@@ -1512,6 +1515,37 @@ describe('ExternalLinks', () => {
     // an older API: nothing said
     expect(older!.find('.link-label').exists()).toBe(false);
     expect(older!.find('.bare-tag').exists()).toBe(false);
+  });
+
+  it('tags the labels of a new link that are the address of another site', async () => {
+    const doc = {
+      document_id: 37,
+      document_type: 'r',
+      title: 'Voie',
+      title_prefix: null,
+      langs: ['fr'],
+      labels: ['le topo', 'trusted.org'],
+      other_site_labels: ['trusted.org'],
+    };
+    api.getExternalLinks.mockReturnValue(
+      answer({
+        total: 2,
+        counts: COUNTS,
+        links: [
+          externalLink('http://spam.example/', { new: true, documents: [doc] }),
+          // not a new link: not tagged
+          externalLink('http://old.example/', { new: false, documents: [{ ...doc, document_id: 38 }] }),
+        ],
+      })
+    );
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    const [fresh, old] = wrapper.findAll('.documents li');
+    const tags = fresh!.findAll('.other-site-tag');
+    expect(tags.map((tag) => tag.text())).toEqual(['Label of another site']);
+    // right after the label it is about
+    expect(tags[0]!.element.previousElementSibling!.textContent).toBe('«\u00a0trusted.org\u00a0»');
+    expect(old!.find('.other-site-tag').exists()).toBe(false);
   });
 
   it('lists the new links, when and by whom they were added, and drops one once reviewed', async () => {
@@ -1619,6 +1653,112 @@ describe('ExternalLinks', () => {
     expect(api.reviewExternalLink).toHaveBeenCalledWith('http://gallica.example/1', 'gone');
     // it leaves the links to check by hand
     expect(api.getExternalLinks).toHaveBeenCalledTimes(3);
+  });
+
+  it('lists the links of the videos, what their site says of each', async () => {
+    const video = (url: string, status: string, extra: Partial<ExternalLink['video']> = {}) =>
+      externalLink(url, {
+        status: 'ok',
+        error: null,
+        http_status: 200,
+        failures: 0,
+        video: { provider: 'youtube', video_id: url.slice(-11), status, checked_at: null, ...extra },
+      });
+    api.getExternalLinks.mockReturnValue(
+      answer({
+        total: 3,
+        counts: COUNTS,
+        videos_not_playable: 1,
+        links: [
+          video('https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'gone'),
+          video('https://www.youtube.com/watch?v=aqz-KE-bpKQ', 'ok', {
+            title: 'Big Buck Bunny',
+            author_name: 'Blender',
+          }),
+          video('https://www.youtube.com/watch?v=aaaaaaaaaaa', 'unchecked'),
+        ],
+      })
+    );
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    expect(wrapper.find('.view-videos').text().replace(/\s+/g, ' ')).toBe('Videos 1');
+
+    await wrapper.find('.view-videos').trigger('click');
+    expect(api.getExternalLinks.mock.lastCall![2].videos).toBe(true);
+    await flushPromises();
+    expect(wrapper.findAll('.status-filter')).toHaveLength(0);
+    const items = wrapper.findAll('.external-link-item');
+    expect(items.map((item) => item.find('.video-tag').text())).toEqual([
+      'video removed',
+      'video plays',
+      'video not checked yet',
+    ]);
+    expect(items[0]!.find('.video-tag').classes()).toContain('is-danger');
+    expect(items[1]!.find('.video-credit').text().replace(/\s+/g, ' ')).toBe('Big Buck Bunny · Blender');
+    expect(items[0]!.find('.video-credit').exists()).toBe(false);
+    // what the video checker says only: not the link checker's status, nor its page title
+    expect(items.every((item) => !item.find('.link-status-tag').exists())).toBe(true);
+    expect(items.map((item) => item.find('.video-checked').text())).toEqual([
+      'Not checked yet',
+      'Not checked yet',
+      'Not checked yet',
+    ]);
+  });
+
+  it('dates a video from the video checker, a link from the link checker', async () => {
+    const link = externalLink('https://vimeo.com/10042498', {
+      status: 'unchecked',
+      last_checked_at: null,
+      last_title: 'Vimeo page',
+      video: {
+        provider: 'vimeo',
+        video_id: '10042498',
+        status: 'ok',
+        checked_at: new Date(Date.now() - 27 * 60 * 1000).toISOString(),
+      },
+    });
+    api.getExternalLinks.mockReturnValue(answer({ total: 1, counts: COUNTS, videos_not_playable: 0, links: [link] }));
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    // the other lists: the link checker's status
+    expect(wrapper.find('.link-status-tag').exists()).toBe(true);
+
+    await wrapper.find('.view-videos').trigger('click');
+    await flushPromises();
+    const item = wrapper.find('.external-link-item');
+    expect(item.find('.link-status-tag').exists()).toBe(false);
+    expect(item.find('.video-checked').text()).toMatch(/^Checked /);
+    expect(item.text()).not.toContain('Vimeo page');
+
+    // "Check again": said, without the link checker's date
+    api.recheckExternalLink.mockReturnValue(answer({ url: link.url, next_check_at: null }));
+    await item.find('.recheck').trigger('click');
+    await flushPromises();
+    const checked = wrapper.find('.external-link-item .video-checked').text();
+    expect(checked).toContain('to be checked again at the next run');
+    expect(checked).toMatch(/^Checked /);
+  });
+
+  it('keeps a reviewed link in the videos, whatever its site says', async () => {
+    api.getExternalLinks.mockReturnValue(
+      answer({
+        total: 1,
+        counts: COUNTS,
+        videos_not_playable: 0,
+        // a video written in a field: no video said
+        links: [externalLink('https://youtu.be/dQw4w9WgXcQ', { video: null })],
+      })
+    );
+    api.reviewExternalLink.mockReturnValue(
+      new ApiData(Promise.resolve({ data: { url: 'https://youtu.be/dQw4w9WgXcQ', review: 'genuine' } }) as never)
+    );
+    const wrapper = mount(ExternalLinks, { global: global() });
+    await flushPromises();
+    await wrapper.find('.view-videos').trigger('click');
+    await flushPromises();
+    await wrapper.find('.review-genuine').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('.external-link-item').text()).toContain('Reviewed genuine');
   });
 
   it('says a trusted site that cannot be checked is taken as genuine', async () => {
@@ -2031,6 +2171,7 @@ describe('ExternalLinks', () => {
       ['false', '-1'],
       ['false', '-1'],
       ['false', '-1'],
+      ['false', '-1'],
     ]);
     expect(wrapper.find('[role="tabpanel"]').attributes('aria-labelledby')).toBe('external-links-tab-review');
 
@@ -2041,11 +2182,11 @@ describe('ExternalLinks', () => {
     await wrapper.find('[role="tablist"]').trigger('keydown', { key: 'ArrowLeft' });
     await wrapper.find('[role="tablist"]').trigger('keydown', { key: 'ArrowLeft' });
     await flushPromises();
-    // from the first, the last: the archived links
-    expect(api.getExternalLinks.mock.lastCall![2].archived).toBe(true);
+    // from the first, the last: the links of the videos
+    expect(api.getExternalLinks.mock.lastCall![2].videos).toBe(true);
     await wrapper.find('[role="tablist"]').trigger('keydown', { key: 'ArrowLeft' });
     await flushPromises();
-    expect(api.getExternalLinks.mock.lastCall![2].hand).toBe(true);
+    expect(api.getExternalLinks.mock.lastCall![2].archived).toBe(true);
     await wrapper.find('[role="tablist"]').trigger('keydown', { key: 'Home' });
     await flushPromises();
     expect(wrapper.find('[role="tabpanel"]').attributes('aria-labelledby')).toBe('external-links-tab-review');
@@ -2188,6 +2329,42 @@ describe('ExternalLinks', () => {
       // the row stays, the button too (to try again later)
       expect(item.find('.replace').attributes('disabled')).toBeUndefined();
     });
+
+    it('says when the site answers too slowly', async () => {
+      api.replaceExternalLink.mockReturnValue(refused('the site answers too slowly, try later'));
+      const wrapper = await mountMoved();
+      await wrapper.find('.replace').trigger('click');
+      await wrapper.find('.replace-confirm-button').trigger('click');
+      await flushPromises();
+      const item = wrapper.findAll('.external-link-item')[0]!;
+      expect(item.find('.replace-error').text()).toBe('The site answers too slowly: try later.');
+    });
+
+    it.each([504, 502, undefined])(
+      'loads the list again when the answer did not come back (%s): the replacement may be done',
+      async (status) => {
+        api.replaceExternalLink.mockReturnValue(
+          new ApiData(Promise.reject(status ? { response: { status, data: '<html>Gateway Time-out</html>' } } : {}))
+        );
+        const wrapper = await mountMoved();
+        api.getExternalLinks.mockClear();
+        // replaced all the same: the link is not listed any more
+        api.getExternalLinks.mockReturnValue(
+          answer({ total: 1, counts: COUNTS, links: [externalLink('http://dead.example/a')] })
+        );
+        await wrapper.find('.replace').trigger('click');
+        await wrapper.find('.replace-confirm-button').trigger('click');
+        await flushPromises();
+        expect(wrapper.find('.replace-error').exists()).toBe(false);
+        expect(wrapper.text()).not.toContain('The change could not be saved.');
+        expect(wrapper.find('.replace-unsure').text()).toContain('may have been replaced');
+        expect(wrapper.find('.replace-unsure .url').text()).toBe('http://moved.example/old');
+        expect(api.getExternalLinks).toHaveBeenCalledWith(0, expect.any(Number), expect.anything());
+        expect(wrapper.findAll('.external-link-item').map((item) => item.find('.url a').text())).toEqual([
+          'http://dead.example/a',
+        ]);
+      }
+    );
 
     it('replaces at once a redirection not known permanent, without a second confirmation', async () => {
       api.replaceExternalLink.mockReturnValue(

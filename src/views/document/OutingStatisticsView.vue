@@ -7,7 +7,13 @@
     <template v-if="document">
       <!-- the map of the outing page (C2cMap), with the layers kept on this device and in the URL (map-url-state) -->
       <div class="outing-statistics-map no-print">
-        <map-view :documents="[document]" remember-settings show3d />
+        <c2c-map
+          :documents="[document]"
+          :snow-overlays="hasWinterActivity(document.activities)"
+          remember-settings
+          overlay-scope="outing-statistics"
+          show3d
+        />
       </div>
 
       <div class="section outing-statistics-panel">
@@ -73,6 +79,7 @@ import {
   type XMode,
 } from './utils/statistics/statistics-series';
 
+import C2cMap from '@/components/map/C2cMap.vue';
 import { sampleTerrain } from '@/components/map/map-3d-terrain';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
@@ -93,6 +100,7 @@ import {
 } from '@/js/geo/track-statistics';
 import { linesWithSeconds } from '@/js/geo/track-time';
 import { formatNumber } from '@/js/length-format';
+import { hasWinterActivity } from '@/js/winter-activities';
 
 useNoRobots();
 

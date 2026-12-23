@@ -12,13 +12,6 @@
     "4": {
       "paragliding_ratings": "P4"
     },
-    "%{action} a new point on an existing line": "%{action} novo točko na obstoječi črti",
-    "%{action} last point with the Backspace key": "%{action} zadnjo točko s tipko Backspace",
-    "%{action} new lines chunks": "%{action} nove dele črte",
-    "%{action} points by moving them": "%{action} točke tako, da jih premaknete",
-    "%{action} to start or load a new one": "%{action}, da znova začnete ali naložite novega",
-    "%{action} with Alt + click": "%{action} z Alt + klik",
-    "%{action} with Ctrl + click": "%{action} s Ctrl + klik",
     "%{association} is a non profit organization, where volunteers manage the camptocamp.org website": "%{association} je neprofitna organizacija, v kateri prostovoljci upravljajo spletno stran camptocamp.org",
     "%{contests} are in memory of %{sophie}, who represents both all the friends who have died in the mountains (see also %{tribute}) and all those who keep Camptocamp alive.": "%{contests} so v spomin na %{sophie}, ki predstavlja hkrati vse prijatelje, preminule v gorah (glej tudi %{tribute}), in vse, ki ohranjajo Camptocamp pri življenju.",
     "%{first}-%{last} of %{total}": {
@@ -144,12 +137,6 @@
       "Izbrisane tudi %{n} osebne slike avtorja dokumenta",
       "Izbrisanih tudi %{n} osebnih slik avtorja dokumenta"
     ],
-    "%{n} point": [
-      "%{n} točka",
-      "%{n} točki",
-      "%{n} točke",
-      "%{n} točk"
-    ],
     "%{n} route added to your outing": [
       "K vašemu vzponu je dodana %{n} smer",
       "K vašemu vzponu sta dodani %{n} smeri",
@@ -191,13 +178,6 @@
       "(%{n} manjkajoča polja)",
       "(%{n} manjkajočih polj)"
     ],
-    "(after: %{n} point)": [
-      "(po: %{n} točka)",
-      "(po: %{n} točki)",
-      "(po: %{n} točke)",
-      "(po: %{n} točk)"
-    ],
-    "(forecast)": "(napoved)",
     "(frees %{size})": "(sprosti %{size})",
     "(temporary redirection)": "(začasna preusmeritev)",
     "/ %{n} route": [
@@ -257,7 +237,6 @@
     "Action - prix du public": {
       "Sophie picture context": "Akcija - nagrada občinstva"
     },
-    "Action is disabled. You must confirm simplified geometry first.": "Dejanje je onemogočeno. Najprej morate potrditi poenostavljeno geometrijo.",
     "Actions": "Dejanja",
     "Activity feed": "Tok dejavnosti",
     "Activity trackers": "Sledilci dejavnosti",
@@ -269,9 +248,7 @@
     "Add an avalanche report": "Dodaj poročilo o plazu",
     "Add here maps not automatically referenced": "Tukaj dodajte zemljevide, ki niso samodejno navedeni",
     "Add images": "Dodaj slike",
-    "Add more points": "Dodajte več točk",
     "Add my outing": "Dodaj moj vzpon",
-    "Add or remove point": "Dodaj ali odstrani točko",
     "Add page break before each document": "Dodajte prelom strani pred vsakim dokumentom",
     "Add the first outing": "Objavi prvi vzpon",
     "Add title…": "Dodaj naslov...",
@@ -356,7 +333,6 @@
     "Back to the top": "Na vrh strani",
     "Back with a network, open My drafts (in your account menu) and publish: nothing is sent without you. A new outing form also offers to continue your drafts.": "Ko imate znova na voljo povezavo, odprite »Moji osnutki« (v meniju vašega računa) in objavite – brez vaše privolitve se ne pošlje ničesar. Obrazec za nov Vzpon prav tako omogoča nadaljevanje dela na osnutkih.",
     "Base layer": "Zemljevidi",
-    "Base layers": "Osnovni sloji",
     "Basemap (at)": {
       "Map layer": "Avstrija"
     },
@@ -364,7 +340,6 @@
       "Map layer": "Avstrija Sat"
     },
     "Be careful, in wet snow, no factor to reduce orientation or attendance can be applied.": "Bodite previdni, v mokrem snegu, ni nobenega faktorja orientacije ali obljudenosti mogoče uporabiti.",
-    "Be careful:": "Pozor:",
     "Be mindful of the departure time for your return trip!": "Bodite pozorni na čas odhoda za povratno potovanje!",
     "Beginner": "Začetnik",
     "Beginner Reduction Method": "zmanjševalno metodo za začetnike",
@@ -417,6 +392,7 @@
     "Choose %{install} or %{addToHome}.": "Izberite %{install} ali %{addToHome}.",
     "Choose file": "Izberite datoteko",
     "Choose the activity and the date before saving.": "Pred shranjevanjem izberi dejavnost in datum.",
+    "Clear": "Briši",
     "Clear the geometry": "Počisti geometrijo",
     "Click a point to select it": "Kliknite točko, da jo izberete",
     "Click on the map to get weather forecasts": "Kliknite na zemljevid za pridobitev vremenskih napovedi",
@@ -504,11 +480,7 @@
       "Sophie picture context": "Srce bije"
     },
     "Crag climbing gear": "Oprema za plezališče",
-    "Create": {
-      "yeti": "Ustvari"
-    },
     "Create a new report": "Ustvarite novo poročilo",
-    "Create a simplified version of the geometry by reducing the amount of points": "Ustvarite poenostavljeno različico geometrije z zmanjšanjem števila točk",
     "Create an account": "Ustvari račun",
     "Create an account to find your favourites on all your devices.": "Ustvarite račun, da boste imeli dostop do svojih priljubljenih vsebin v vseh svojih napravah.",
     "Create an outing with this track": "S to sledjo ustvarite Vzpon",
@@ -530,7 +502,6 @@
     "Danger rating - low": "Majhna nevarnost",
     "Danger rating - moderate": "Zmerna nevarnost",
     "Danger rating - very high": "Zelo velika nevarnost",
-    "Danger:": "Nevarnost:",
     "Dark": "Temna",
     "Dark theme and larger text: Me → Settings.": "Temna tema in večje besedilo: Jaz → Nastavitve.",
     "Data like orientation, rock type, route type (such as return trip or loop) and route configuration type (such as ridge or gully).": "Podatki, kot so orientacija, vrsta kamnine, vrsta itinerarja (povratno, zanka ...) in konfiguracija smeri (npr greben ali žleb).",
@@ -539,12 +510,7 @@
     "Day": "Dan",
     "Define the mountain range I wish to travel to by public transport": "Določite gorsko skupino, do katere želite potovati z javnim prevozom",
     "Deletable until %{date}": "Lahko se izbriše do %{date}",
-    "Delete": {
-      "$$noContext": "Izbriši",
-      "yeti": "Izbrišite"
-    },
-    "Delete a line chunk": "Izbrišite del črte",
-    "Delete a point": "Izbrišite točko",
+    "Delete": "Izbriši",
     "Delete folder": "Izbriši mapo",
     "Delete image": "Izbriši sliko",
     "Delete route": "Izbrišite itinerar",
@@ -601,7 +567,6 @@
     "Display": "Prikaz",
     "Dispositions": "Pravila obnašanja",
     "Distance": "Razdalja",
-    "Distance (km)": "Razdalja (km)",
     "Distance from the route access point": "Oddaljenost od izhodišča za smer",
     "Do you really want to leave? you have unsaved changes!": "Ali res želite zapustiti to stran? Imate neshranjene spremembe!",
     "Do you want to delete this document?": "Ali želite izbrisati ta dokument?",
@@ -626,30 +591,22 @@
     "Drag a rectangle over the points to select": "Povlecite pravokotnik čez točke, da jih izberete",
     "Drag to move it. Summits too close together or too far apart? Pinch to fit them.": "Povlecite za premikanje. So vrhovi preblizu ali predaleč drug od drugega? S stiskom prstov prilagodite njihov razmik.",
     "Drag to resize the map, double-click to reset": "Povlecite za spremembo velikosti zemljevida, dvokliknite za ponastavitev",
-    "Draw": {
-      "$$noContext": "Narišite",
-      "yeti": "Narišite"
-    },
+    "Draw": "Narišite",
     "Draw a new track on the map": "Na zemljevidu nariši novo črto",
     "Draw another area": "Nariši drugo območje",
     "Draw another segment": "Nariši še en segment",
     "Draw here": "Riši tukaj",
     "Draw the area: click to add a point": "Nariši območje: klikni za dodajanje točke",
     "Draw: click to add a point": "Riši: klikni za dodajanje točke",
-    "Drawing tips": "Nasveti za risanje",
     "Drawn track": "Narisana sled",
     "Drop GPX, KML, GeoJSON, FIT or TCX files on the map, or import them: they stay in this browser": "Povlecite datoteke GPX, KML, GeoJSON, FIT ali TCX na zemljevid oziroma jih uvozite; datoteke ostanejo v tem brskalniku.",
     "Drop images here or click to upload": "Povlecite slike sem ali kliknite, da izberete. \nTe slike bodo izdane pod licenco <a href=\"https://www.camptocamp.org/articles/106728\">Creative Commons</a>.\nČe niste avtor slike, je ne smete naložiti, razen če je avtor dal soglasje, da se distribuira pod ustrezno Creative-Commons licenco. \nBrskalnik pred pošiljanjem spremeni velikost slik, večjih od 2Mo.",
     "Drop your GPS files here: they stay in this browser": "Sem povlecite datoteke GPS: ostanejo v tem brskalniku",
     "Duration": "Čas",
-    "Duration (hrs)": "Trajanje (h)",
     "E.g. South face of the Dent du Requin, normal route": "Npr. Južna stena Dent du Requin, običajna smer",
     "Easy mountain climbing gear": "Alpinizem (skala)",
     "Easy snow ice mixed gear": "Alpinizem sneg/led/kombinirano",
-    "Edit": {
-      "$$noContext": "Urejanje",
-      "yeti": "Uredi"
-    },
+    "Edit": "Urejanje",
     "Edit a document": "Uredi dokument",
     "Edit and improve map on Openstreetmap.org": "Uredi in izboljšaj zemljevid na Openstreetmap.org",
     "Edit associations": "Uredi povezavo z drugimi dokumenti",
@@ -661,7 +618,6 @@
     "Elementary": "Pripravnik",
     "Elementary Reduction Method": "zmanjševalno metodo za pripravnike",
     "Elevation": "Višina",
-    "Elevation (m)": "Višina (m)",
     "Elevation gain / loss": "Pridobljena / izgubljena nadmorska višina",
     "Elevation profile": "Višinski profil",
     "Elevations corrected with the terrain model: %{n} point replaced, offset removed: %{offset} m": [
@@ -741,12 +697,9 @@
     "Forum: a place to chat about technical matters, or just petty talk": "Forum: prostor za razpravo o tehničnih zadevah ali za klepet",
     "Forum: the discussions of the community, with your notifications.": "Forum: razprave skupnosti, skupaj z vašimi obvestili.",
     "Free this space": "Sprostite ta prostor",
-    "Fresh snow": "Svež sneg",
-    "Fresh snow in 24 h (cm)": "Svež sneg v 24 urah (cm)",
     "From": "Od",
     "From %{start} to %{end}": "Od %{start} do %{end}",
     "From danger 3, consider the slopes which dominate the route": "Od nevarnosti 3 navzgor, upoštevajte pobočja nad potjo.",
-    "From the interface": "Iz vmesnika",
     "Full bulletin": "Celoten bilten",
     "Full view": "Celoten prikaz",
     "Fullname": "Ime na Wikivodniku",
@@ -756,7 +709,6 @@
     "General": "Splošno",
     "General information": "Splošne informacije",
     "Generate elevations": "Ustvari višine",
-    "Generate new elevations": "Ustvari nove višine",
     "Geographical data could not be retrieved": "Sledi dejavnosti ni bilo mogoče pridobiti",
     "Geolocation": "Geolokacija",
     "Geolocation is not supported by your browser.": "Geolokacija v vašem brskalniku ni podprta.",
@@ -880,7 +832,6 @@
     "Internal error, please retry": {
       "API message": "Interna napaka, poskusite znova"
     },
-    "Interpolate value should be a number > 0": "Interpolirana vrednost mora biti število > 0",
     "Invalid date": "Neveljaven datum",
     "Invalid email address": {
       "API message": "Nepravilen e-mail naslov"
@@ -889,7 +840,6 @@
     "Invalid password": {
       "API message": "Neveljavno geslo"
     },
-    "Invalid value": "Neveljavna vrednost",
     "Issue report": "Prijava problema",
     "It has already been used, has expired, or was replaced by a more recent request: only the link of the last email sent works.": "Že je bil uporabljen, je potekel ali pa ga je nadomestil novejši zahtevek: deluje le povezava iz zadnjega poslanega e-maila.",
     "It seems your trip can not be completed on the selected date and time": "Kaže, da vašega potovanja na izbrani datum in ob izbrani uri ni mogoče izvesti",
@@ -1000,7 +950,6 @@
     "Map shown alone": "Prikaz samo zemljevida",
     "Map, guidebook, known route, planning for a plan B, (re) evaluation of route during trip?": "Zemljevid, vodnički, poznavanje smeri, predvidevanje plana B, ponovno ocenjevanje smeri med turo?",
     "Masked": "Zamaskirano",
-    "Massifs could not be loaded": "Gorskih skupin ni bilo mogoče naložiti",
     "Matches the route %{title} on camptocamp.org": "Ujema se s smerjo %{title} na camptocamp.org",
     "Max terrain slope": "Največji naklon terena",
     "Me": "Jaz",
@@ -1017,9 +966,7 @@
     "Merge into #%{id}": "Združi v #%{id}",
     "Merge the selected tracks": "Združi izbrane sledi",
     "Merge with other document": "Združi z drugim dokumentom",
-    "Merged regions": "Združena območja",
     "Merging a source document with a target document transfers all associations of the source document to the target document, and sets up a redirection from the source to the target document.": "Združitev izvornega dokumenta s ciljnim dokumentom prenese vse povezave izvornega dokumenta na ciljni dokument in nastavi preusmeritev iz izvornega v ciljni dokument.",
-    "Metaskirando: an aggregator of ski outings in Europe": "Metaskirando: zbiralnik smučarskih tur v Evropi",
     "Meteo": "Vremenska",
     "Methods": "Metode",
     "Misc data about the waypoint": "Razni podatki o točki",
@@ -1038,7 +985,6 @@
     },
     "More": "Več",
     "More details": "Več podrobnosti",
-    "More info": "Več informacij",
     "More info on meteoblue.com": "Več informacij na meteoblue.com",
     "More routes are available. You can move the map, specify the name or set an activity to filter them out.": "Več smeri je na voljo. Zemljevid lahko premaknete, določite ime ali nastavite dejavnost, da jih filtrirate.",
     "More than 30 days old": "Starejše od 30 dni",
@@ -1071,7 +1017,6 @@
     "Necessary cookies": "Potrebni piškotki",
     "Necessary cookies are essential for the proper functioning of our website and cannot be disabled. They are sent to your computer or device when you ask for a specific action or service, e.g. when you log in, fill out a form or define your cookie preferences. If you configure your computer to block these cookies or to warn you of their existence, our website will not function fully.": "Potrebni piškotki so bistveni za pravilno delovanje našega spletnega mesta in jih ni mogoče onemogočiti. Pošljejo se na vaš računalnik ali napravo, ko zahtevate določeno dejanje ali storitev, npr. ko se prijavite, izpolnite obrazec ali določite svoje nastavitve piškotkov. Če nastavite svoj računalnik tako, da blokira te piškotke ali vas opozori na njihov obstoj, naše spletno mesto ne bo delovalo v celoti.",
     "Need a network": "Omrežje potrebno",
-    "Network error.": "Napaka v omrežju.",
     "New": "Novo",
     "New folder": "Nova mapa",
     "New outing": "Nov vzpon",
@@ -1086,7 +1031,6 @@
     "Next page": "Naslednja stran",
     "Nivose beacon": "Nivose postaja",
     "Nivose beacons": "Nivose postaje",
-    "No": "Ne",
     "No access points available": "Na voljo ni izhodišč",
     "No account yet?": "Še nimate računa?",
     "No activity found": "Na voljo ni nobena dejavnost",
@@ -1123,14 +1067,12 @@
     "Non sensitive period": "Neobčutljivo obdobje",
     "NonCommercial — You may not use the material for commercial purposes.": "NonCommercial – gradiva ne smete uporabljati v komercialne namene.",
     "Normal": "Običajna",
-    "North (cm)": "Sever (cm)",
     "North up": {
       "Map controls": "Sever gor"
     },
     "Not available here": "Ni tukaj na voljo",
     "Not before %{date}": "Ne pred %{date}",
     "Not logged in": "Niste prijavljeni",
-    "Not simplified yet": "Ne še poenostavljeno",
     "Note that comments have to be transferred manually in Discourse before merging.": "Komentarje je treba ročno prenesti v Discourse, preden združite dokumente.",
     "Note that the topoguide username will be the one mentioned in the attribution of the content you contributed to.": "Ime na wikivodniku bo pripisano k vsebini, ki jo prispevate na wikivodniku.",
     "Note which route this outing is: you will link it later from My drafts.": "Zabeleži, katera smer je to: pozneje jo boste lahko povezali iz razdelka »Moji osnutki«.",
@@ -1143,7 +1085,6 @@
     "Offline: open Favourites": "Offline: odpri Priljubljene",
     "Ok": "OK",
     "Old copy": "Stara kopija",
-    "On a drawn line": "Na narisano črto",
     "On a point": "Na točki",
     "On a route, tap Add my outing: the form opens even without a network.": "Na dokumentu Smer, tapni »Dodaj moj vzpon«: obrazec se odpre tudi brez omrežja.",
     "On a topo, tap the bookmark at the top: it goes to your favourites.": "Tapnite zaznamek na vrhu opisa – s tem ga boste dodali med priljubljene.",
@@ -1154,8 +1095,6 @@
     "On this device:": "Na tej napravi:",
     "On your phone, open this site in the browser, then add it to the home screen from the Share menu (iPhone) or the ⋮ menu (Android).": "Na telefonu odprite to spletno mesto v brskalniku, nato pa ga dodajte na začetni zaslon prek menija za deljenje (iPhone) ali menija ⋮ (Android).",
     "On {site}": "Na {site}",
-    "One or more line chunks will generate more than 3000 points. Adjust distance to generate less points.": "En ali več delov črt bo ustvarilo več kot 3000 točk. Prilagodite razdaljo, da ustvarite manj točk.",
-    "One or more route could not be processed:": "Enega ali več delov črt ni bilo mogoče obdelati:",
     "Only documents less than 30 days old can be deleted": {
       "API message": "Izbrisati je mogoče le dokumente, ki so stari manj kot 30 dni"
     },
@@ -1167,7 +1106,6 @@
     "Only the most recent ones are listed": "Navedene so le najnovejše",
     "Only the title of this photo changes.": "Spremeni se le naslov te fotografije.",
     "Ooops": "Ups",
-    "Opacity": "Neprosojnost",
     "Open a route, a waypoint or an outing, and tap the bookmark at the top.": "Izberi smer, točko ali vzpon in tapni zaznamek na vrhu.",
     "Open fields to deeply explain the event circumstances.": "Prosta polja za poglobljeno razlago okoliščin dogodka",
     "Open fields to detail the picture's context": "Prosto polje za podroben opis konteksta slike",
@@ -1302,7 +1240,6 @@
       "Map controls": "Napredek"
     },
     "Protect document": "Zaščiti dokument",
-    "Protected areas": "Zavarovana območja",
     "Protection area:": "Varovalno območje:",
     "Protection status": "Stopnja zaščite",
     "Provide information and improve its quality, following the contribution rules and respecting copyright.": "Vabljeni, da dopolnite informacije in izboljšate kakovost dokumenta, ob upoštevanju pravil o prispevkih in spoštovanju avtorskih pravic.",
@@ -1338,7 +1275,6 @@
     "Refresh": "Osveži",
     "Register": "Registriraj se",
     "Regulations": "Predpisi",
-    "Regulatory zone": "Regulativno območje",
     "Remember me": "Zapomni si me",
     "Remove": "Odstrani",
     "Remove account": "Odstrani račun",
@@ -1397,7 +1333,6 @@
     "SERAC database": "bazo podatkov SERAC",
     "SERAC is a worldwide incidents and accidents database aiming at increasing safety in rock climbing and mountain sports.": "SERAC je svetovna baza podatkov o incidentih in nesrečah, katere cilj je povečati varnost pri plezanju in drugih gorskih športih.",
     "SERAC is built upon a kindness mindset. We thank you to improve it": "SERAC je zasnovan v duhu dobrohotnosti in deljenja, hvala da ga izboljšate.",
-    "SERAC: accidents and incidents in the mountains": "SERAC: nesreče in incidenti v gorah",
     "Save": "Shrani",
     "Save as the pack of the day": "Shrani kot paket dneva",
     "Save offline": "Shrani offline",
@@ -1438,10 +1373,8 @@
     "See the surroundings with the camera": "Oglejte si okolico s kamero",
     "Seems fine! :)": "K izračunu!",
     "Select an activity to load geographical data into document.": "Izberite dejavnost za pridobitev GPS sledi in jo vključite v dokument.",
-    "Select one or more winter routes on the map": "Na zemljevidu izberite eno ali več zimskih smeri",
     "Select option": "Izberite možnost",
     "Select the points in a rectangle": "Izberi točke v pravokotniku",
-    "Select tolerance (preview result on map)": "Izberite toleranco (predogled na zemljevidu)",
     "Send reset email": "Pošlji e-pošto za ponastavitev",
     "Sensitive area:": "Občutljivo območje:",
     "Sensitive areas": "Občutljivi predeli",
@@ -1477,7 +1410,6 @@
     "Sign in to publish your outings. They stay saved on this device.": "Prijavite se, da objavite svoje vzpone. Ti ostanejo shranjeni v tej napravi.",
     "Sign in to see your drafts.": "Prijavite se za ogled osnutkov.",
     "Sign in to see yours.": "Prijavite se, da si ogledate svoje.",
-    "Simplify": "Poenostavi",
     "Simplify the selection": "Poenostavi izbiro",
     "Simplify: fewer points, keeping the peaks and the dips": "Poenostavi: manj točk, pri čemer ohranimo najvišje in nižinske",
     "Skiability": "Smučljivost",
@@ -1489,7 +1421,6 @@
     "Small group = 2 to 4 people": "Mala skupina = 2 do 4 ljudi",
     "Small group with load shedding distance": "Mala skupina z razbremenitveno razdaljo",
     "Small group without distance": "Mala skupina brez razbremenitvene razdalje",
-    "Snow cover from %{north} m (north), %{south} m (south)": "Snežna odeja od %{north} m (sever), %{south} m (jug)",
     "Snow quality and snow cover": "Kakovost snega in snežna odeja",
     "Snowpack stability": "Stabilnost snežne odeje",
     "Soft mobility outing": "Izlet z mehko mobilnostjo",
@@ -1504,15 +1435,12 @@
     "Sort by": "Razvrsti po",
     "Source unavailable": "Vir ni na voljo",
     "Source:": "Dokument, ki ga je treba združiti (vir): ",
-    "South (cm)": "Jug (cm)",
     "Spam": "Neželena pošta",
-    "Species zone": "Območje vrste",
     "Speed": {
       "$$noContext": "Hitrost",
       "Map controls": "Hitrost"
     },
     "Split into two segments here": "Tukaj razdelji na dva segmenta",
-    "Split line": "Razdeli črto",
     "Split: the selection becomes a segment of its own": "Razdelitev: izbira postane samostojen segment",
     "Start a new outing": "Začni nov Vzpon",
     "Start a search again": "Ponovno začni iskanje",
@@ -1641,7 +1569,6 @@
       "API message": "To polje mora biti veljaven ISBN."
     },
     "This image is linked to this document only. Unlinked, it would be linked to no document: nobody would find it any more.": "Ta slika je povezana samo s tem dokumentom. Če povezavo odstranimo, ne bo več povezana z nobenim dokumentom - nihče je ne bo mogel več najti.",
-    "This is a preview. Geometry is not simplified yet. Map interactions and export are disabled.": "To je predogled. Geometrija še ni poenostavljena. Interakcije z zemljevidom in izvoz so onemogočeni.",
     "This is an archived version of this page, as of %{date}": "To je arhivirana različica te strani, na dan %{date}",
     "This is the first version": "To je prva verzija",
     "This is the last version": "To je zadnja verzija",
@@ -1665,6 +1592,7 @@
     },
     "This route guide has an estimated theoretical duration of %{duration}.": "Ocenjeno teoretično trajanje te smeri je %{duration}.",
     "This route is partially accessible by public transport.": "Ta smer je delno dostopna z javnim prevozom.",
+    "This search has expired, please search again.": "To iskanje je poteklo; prosimo, poiščite znova.",
     "This site is maintained by local actors. Support them to help keep it open!": "To plezališče vzdržujejo lokalni akterji. Podprite jih in pomagajte ohraniti njegovo delovanje!",
     "This tool allows you to search for routes or access points accessible by public transport in mainland France.": "To orodje vam omogoča iskanje smeri ali izhodišč, do katerih je mogoče priti z javnim prevozom v Franciji.",
     "This tool estimates the technical difficulty of a ski route (ski rating).": "To orodje oceni tehnično težavnost smučarske ture (smučarska ocena).",
@@ -1699,7 +1627,6 @@
     "Toggle fullscreen": "Preklopi na celozaslonski način",
     "Too many points: select a shorter part, or use a wider spacing": "Preveč točk: izberite krajši del ali uporabite večji razmik",
     "Too many results: please refine your search.": "Preveč rezultatov: prosimo, izboljšajte iskanje",
-    "Too much points": "Preveč točk",
     "Topoguide": {
       "$$noContext": "Wikivodnik",
       "Sophie picture context": "Wikivodnik"
@@ -1806,7 +1733,6 @@
     "Why install it?": "Zakaj jo namestiti?",
     "Wide and constant": "Široko in konstantno",
     "Wildlife quiet zone": "Mirno območje za živali",
-    "Will generate new points along route, at regular interval, defined by distance in meters": "Ustvarjene bodo nove točke vzdolž črte, v rednem intervalu, določen po razdalji v metrih",
     "Wind": "Veter",
     "Wind slab": "Napihan sneg",
     "Winter hiking routes": "Zimske planinske smeri (poti)",
@@ -1821,7 +1747,6 @@
     "Written by %{user}, %{date}": "Avtor: %{user}, %{date}",
     "X axis": "os X",
     "YETI Risk": "YETI Tveganje",
-    "Yeti: a tool to assess the avalanche risk": "YETI : orodje za ocenjevanje nevarnosti plazov",
     "You are editing a draft saved on this device. Save publishes it; Save without publishing keeps your changes as a draft.": "Urejate osnutek, shranjen v tej napravi. Z izbiro »Shrani« vsebino objavite, z izbiro »Shrani brez objave« pa spremembe ohranite kot osnutek.",
     "You are looking for ____ accessible by public transport": "Iščete ____ dostopno z javnim prevozom",
     "You are trying to compare versions of a document of which at least one version is masked.": "Poskušate primerjati različice dokumenta, od katerega je vsaj ena različica maskirana.",
@@ -2806,7 +2731,6 @@
     },
     "see actual version": "glej trenutno različico",
     "selected": "izbrano",
-    "sensitive_months:": "Obdobje pazljivosti: ",
     "service_on_demand": {
       "public_transportation_types": "na zahtevo"
     },

@@ -12,13 +12,6 @@
     "4": {
       "paragliding_ratings": "P4"
     },
-    "%{action} a new point on an existing line": "%{action}: új pont egy meglévő vonalon",
-    "%{action} last point with the Backspace key": "%{action}: az utolsó pont a Backspace billentyűvel",
-    "%{action} new lines chunks": "%{action}: új vonalszakaszok",
-    "%{action} points by moving them": "%{action}: pontok mozgatással",
-    "%{action} to start or load a new one": "%{action}: új útvonal kezdéséhez vagy betöltéséhez",
-    "%{action} with Alt + click": "%{action}: Alt + kattintás",
-    "%{action} with Ctrl + click": "%{action}: Ctrl + kattintás",
     "%{association} is a non profit organization, where volunteers manage the camptocamp.org website": "%{association} egy nonprofit szervezet, amelyben önkéntesek működtetik a camptocamp.org weboldalt",
     "%{contests} are in memory of %{sophie}, who represents both all the friends who have died in the mountains (see also %{tribute}) and all those who keep Camptocamp alive.": "%{contests} %{sophie} emlékére jöttek létre, aki egyszerre képviseli a hegyekben elhunyt összes barátot (lásd még: %{tribute}) és mindazokat, akik életben tartják a Camptocampot.",
     "%{first}-%{last} of %{total}": {
@@ -104,10 +97,6 @@
       "A szerző %{n} személyes képe is törlődik",
       "A szerző %{n} személyes képe is törlődik"
     ],
-    "%{n} point": [
-      "%{n} pont",
-      "%{n} pont"
-    ],
     "%{n} route added to your outing": [
       "%{n} útvonal hozzáadva a kiruccanásodhoz",
       "%{n} útvonal hozzáadva a kiruccanásodhoz"
@@ -144,10 +133,6 @@
     "(%{n} missing field)": [
       "(%{n} hiányzó mező)",
       "(%{n} hiányzó mező)"
-    ],
-    "(after: %{n} point)": [
-      "(utána: %{n} pont)",
-      "(utána: %{n} pont)"
     ],
     "(frees %{size})": "(felszabadul: %{size})",
     "/ %{n} route": [
@@ -262,7 +247,6 @@
       "Map layer": "Ausztria Sat (?)"
     },
     "Be careful, in wet snow, no factor to reduce orientation or attendance can be applied.": "Figyelem, nedves hóban nem vehetők figyelembe a tájolásból vagy a gyakori bejárásból származó rizikócsökkentő faktorok.",
-    "Be careful:": "Figyelem:",
     "Beginner": "Kezdő",
     "Beginner Reduction Method": "rizikócsökkentési módszer kezdők számára",
     "Beware of case-sensitive login and password": "Figyelj a kis- és nagybetűkre a jelszónál és bejelentkezési azonosítónál.",
@@ -285,6 +269,7 @@
     "Child": "Gyermek",
     "Choose %{addToHome}, then Add.": "Válaszd ki: %{addToHome}, majd: Hozzáadás.",
     "Choose %{install} or %{addToHome}.": "Válaszd ki: %{install} vagy %{addToHome}.",
+    "Clear": "Törlés",
     "Click to delete the %{n} selected point": [
       "Kattints a kijelölt %{n} pont törléséhez",
       "Kattints a kijelölt %{n} pont törléséhez"
@@ -326,9 +311,6 @@
     "Coup de coeur": {
       "Sophie picture context": "Imádnivaló"
     },
-    "Create": {
-      "yeti": "Létrehoz"
-    },
     "Create a new report": "Új jelentés készítése",
     "Created on": "Létrehozás dátuma",
     "Creation?": "Létrehozás?",
@@ -345,12 +327,7 @@
     "Data like orientation, rock type, route type (such as return trip or loop) and route configuration type (such as ridge or gully).": "Adatok, mint például orientáció, szikla típus, út típus (pl. oda-vissza, vagy körtúra) és út körülmények (pl. gerinc vagy vízmosás).",
     "Day": "Nap",
     "Deletable until %{date}": "Törölhető eddig: %{date}",
-    "Delete": {
-      "$$noContext": "Törlés",
-      "yeti": "Törlés"
-    },
-    "Delete a line chunk": "Vonalszakasz törlése",
-    "Delete a point": "Pont törlése",
+    "Delete": "Törlés",
     "Delete image": "Kép törlése",
     "Delete route": "Út törlése",
     "Delete this document": "Dokumentum törlése",
@@ -387,27 +364,18 @@
     "Directions (Google Maps)": "Útvonaltervezés (Google Maps)",
     "Disclaimer": "Jogi nyilatkozat",
     "Distance": "Távolság",
-    "Distance (km)": "Távolság (km)",
     "Do you really want to leave? you have unsaved changes!": "Valóban távozni akarsz? Vannak függőben levő, elmentetlen változtatásaid.",
     "Document quality": "Dokumentum minősége",
     "Donate": "Adományozás",
     "Done on %{date}": "Végrehajtva: %{date}",
     "Download outings": "Kiruccanások letöltése",
-    "Draw": {
-      "$$noContext": "Rajzol",
-      "yeti": "Rajzol"
-    },
-    "Drawing tips": "Rajzolási tippek",
+    "Draw": "Rajzol",
     "Drop images here or click to upload": "Húzz ide képeket a feltöltéshez",
     "Duration": "Időtartam",
-    "Duration (hrs)": "Időtartam (óra)",
     "EULA": "végfelhasználói licencszerződés",
     "Easy mountain climbing gear": "Könnyű hegymászó felszerelés",
     "Easy snow ice mixed gear": "Könnyű hó jég mix felszerelés",
-    "Edit": {
-      "$$noContext": "Szerkeszt",
-      "yeti": "Szerkesztzerkeszt"
-    },
+    "Edit": "Szerkeszt",
     "Edit a document": "Dokumentum szerkesztése",
     "Edit associations": "Társítások szerkesztése",
     "Edit categories": "Kategóriák szerkesztése",
@@ -415,7 +383,6 @@
     "Elementary": "Elemi",
     "Elementary Reduction Method": "Elemi Redukciós Módszer",
     "Elevation": "Magasság",
-    "Elevation (m)": "Magasság (m)",
     "Elevations corrected with the terrain model: %{n} point replaced, offset removed: %{offset} m": [
       "Magasságok javítva a terepmodell alapján: %{n} pont cserélve, eltávolított eltolás: %{offset} m",
       "Magasságok javítva a terepmodell alapján: %{n} pont cserélve, eltávolított eltolás: %{offset} m"
@@ -443,7 +410,6 @@
     "Forum username": "Fórum felhasználónév",
     "From %{start} to %{end}": "%{start} – %{end}",
     "From danger 3, consider the slopes which dominate the route": "3. veszélyfokozattól vedd figyelembe a lejtőket, amik az utat dominálják",
-    "From the interface": "A felhasználói felületről",
     "Full bulletin": "Teljes hírlevél",
     "Fullname": "Teljes név",
     "GPS Track": "GPS útvonal",
@@ -540,7 +506,6 @@
     "Map filter off": "Térkép szűrő kikapcsolva",
     "Map filter on": "Térkép szűrő bekapcsolva",
     "Map, guidebook, known route, planning for a plan B, (re) evaluation of route during trip?": "Térkép, utikalauz, ismert út, B terv, az útvonal újraértékelése menet közben?",
-    "Massifs could not be loaded": "Hegységeket nem sikerült betölteni",
     "Merge %{n} copy into #%{id}": [
       "%{n} másolat összeolvasztása ide: #%{id}",
       "%{n} másolat összeolvasztása ide: #%{id}"
@@ -564,7 +529,6 @@
     "Modified the": {
       "modification date": "Módosította"
     },
-    "More info": "További információk",
     "More routes are available. You can move the map, specify the name or set an activity to filter them out.": "További utak elérhetők. Mozgathatod a térképet, megadhatod a nevet vagy beállíthatsz egy tevékenységtípust a szűréshez.",
     "Move the map to put the point under the cross": "Mozgasd a térképet, hogy a pont a kereszt alá kerüljön",
     "Move the point": "Pont áthelyezése",
@@ -585,7 +549,6 @@
     "New password": "Új jelszó",
     "New route": "Új útvonal",
     "New waypoint": "Új útvonalpont",
-    "No": "Nem",
     "No account yet?": "Még nincs fiókod?",
     "No avalanche bulletin right now": "Jelenleg nincs elérhető lavinajelentés",
     "No data could be extracted from GPS file": "A GPS file-ból nem sikerült adatokat kinyerni",
@@ -602,11 +565,9 @@
     "NoDerivatives — If you remix, transform, or build upon the material, you may not distribute the modified material.": "NoDerivatives - Ha megváltoztatod, átalakítod az eredeti anyagot, vagy erre alapozva hozol létre valamit, nem terjesztheted a megváltoztatott anyagot.",
     "NonCommercial — You may not use the material for commercial purposes.": "NonCommercial - Nem használhatod az anyagot kereskedelmi célokra.",
     "Not before %{date}": "Legkorábban: %{date}",
-    "Not simplified yet": "Még nincs egyszerűsítve",
     "Note that comments have to be transferred manually in Discourse before merging.": "Tudd, hogy a megjegyzéseket először kézzel át kell tenni a \"Beszélgetés\"-be, mielőtt össze lehet őket vonni.",
     "Numbers": "Számok",
     "Ok": "Rendben",
-    "On a drawn line": "Egy rajzolt vonalon",
     "Ooops": "Hoppácska",
     "Open fields to deeply explain the event circumstances.": "Szabad mező az esemény körülményeinek igen részletes leírására",
     "Open fields to detail the picture's context": "Szabad mező a kép körülményeinek leírására",
@@ -725,7 +686,6 @@
     "See the latest version": "Utolsó verzió megtekintése",
     "Seems fine! :)": "Jónak tűnik! :)",
     "Select option": "Opció kiválasztása",
-    "Select tolerance (preview result on map)": "Hibatűrés kiválasztása (előnézet a térképen)",
     "Send reset email": "Visszaállító email küldése",
     "Sensitive area:": "Érzékeny terület:",
     "Sensitive areas": "Érzékeny területek",
@@ -736,14 +696,12 @@
     "ShareAlike — If you remix, transform, or build upon the material, you must distribute your contributions under the same license as the original.": "ShareAlike - ha más anyagokkal kevered, átalakítod ezt az anyagot, vagy erre alapozva újat hozol létre, ezt az eredetivel azonos felhasználási feltételekkel kell megtenned. ",
     "Show on the map": "Megjelenítés a térképen",
     "Show only updates from followed users in the homepage feed": "Csak a követett felhasználók bejegyzéseinek követése a hírfolyamban",
-    "Simplify": "Egyszerűsítés",
     "Skiability": "Síelhetőség",
     "Skitouring gear": "Sítúrázó felszerelés",
     "Slopes": "Lejtők",
     "Small group = 2 to 4 people": "Kis csoport = 2-4 ember",
     "Small group with load shedding distance": "Kis csoport terheléscsökkentő távolságtartással",
     "Small group without distance": "Kis csoport távolságtartás nélkül",
-    "Snow cover from %{north} m (north), %{south} m (south)": "Hótakaró: északon %{north} m-től, délen %{south} m-től",
     "Sort by": "Rendezés",
     "Source:": "Forrás:",
     "Speed": {
@@ -789,7 +747,6 @@
     "This field must be a valid ISBN.": {
       "API message": "Ennek a mezőnek egy érvényes ISBN-t kell tartalmaznia"
     },
-    "This is a preview. Geometry is not simplified yet. Map interactions and export are disabled.": "Ez egy előnézet. A geometria még nincs egyszerűsítve. A térképes interakciók és az exportálás le vannak tiltva.",
     "This is an archived version of this page, as of %{date}": "Ez az oldal archivált változata, állapot: %{date}",
     "This is the first version": "Ez az első verzió",
     "This is the last version": "Ez az utolsó verzió",
@@ -1696,7 +1653,6 @@
       "author_statuses": "másodlagosan_érintett"
     },
     "see actual version": "aktuális verzió megtekintése",
-    "sensitive_months:": "érzékeny_hónapok:",
     "service_on_demand": {
       "public_transportation_types": "szükség_szerinti_szolgáltatás"
     },

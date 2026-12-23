@@ -1,5 +1,20 @@
 <template>
   <div>
+    <!-- a multi-day outing counts once, or for each of its days in its month and its year -->
+    <div class="buttons has-addons" role="group" :aria-label="$gettext('Count')">
+      <button
+        v-for="option of UNITS"
+        :key="option"
+        type="button"
+        class="button is-small"
+        :class="{ 'is-primary': unit === option }"
+        :aria-pressed="unit === option"
+        @click="unit = option"
+      >
+        {{ unitLabel(option) }}
+      </button>
+    </div>
+
     <div class="columns result-section">
       <div class="column">
         <h2 class="title is-4" v-translate>By year</h2>
@@ -59,15 +74,15 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, useTemplateRef, watch, type PropType } from 'vue';
+import { onMounted, ref, useTemplateRef, watch, type PropType } from 'vue';
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router';
 
-import { StackedHistogram } from './outings-stats';
+import { outingDays, StackedHistogram } from './outings-stats';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import constants from '@/js/constants';
 import common from '@/js/constants/common.json';
-import { formatLength } from '@/js/length-format';
+import { formatLength, formatNumber } from '@/js/length-format';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
 // an outing of the list
@@ -155,6 +170,16 @@ const formatLengthInMeter = function (length: number) {
   return `${value}\u00a0${unit}`;
 };
 
+// 560 m, 38 000 m (fr): the totals and the tooltips of the height differences stay in meters, as the outings give them
+const formatHeightInMeter = function (height: number) {
+  return `${formatNumber(Math.round(height), $language?.current)}\u00a0m`;
+};
+
+// 12, 1,5 (fr): the outings of several activities count a fraction in each of them
+const formatCount = function (count: number) {
+  return formatNumber(count, $language?.current, { maximumFractionDigits: 1 });
+};
+
 const activitySplittedValue = function (outing: Outing, value: number | null | undefined) {
   /* returns an object where:
 
@@ -187,7 +212,46 @@ const props = defineProps({
 
 const route = useRoute();
 const router = useRouter();
-const { $gettext, $dateUtils, $language } = useGlobalProperties();
+const { $gettext, $ngettext, $dateUtils, $language } = useGlobalProperties();
+
+// what the graphs by year and by month count: the outings, or their days
+const UNITS = ['outings', 'days'] as const;
+const unit = ref<(typeof UNITS)[number]>('outings');
+
+function unitLabel(option: (typeof UNITS)[number]) {
+  // 'days' is a lowercase word of the translations
+  const label = option === 'days' ? $gettext('days') : $gettext('Outings');
+  return label.charAt(0).toLocaleUpperCase() + label.slice(1);
+}
+
+// a count with its unit, in the tooltips of the bars: 1 outing, 12 days
+function countLabel(count: number, countUnit: (typeof UNITS)[number]) {
+  const n = formatCount(count);
+  return countUnit === 'days'
+    ? $ngettext('%{n} day', '%{n} days', count, { n })
+    : $ngettext('%{n} outing', '%{n} outings', count, { n });
+}
+
+// the totals above the bars, and the tooltips of their parts
+function withLabels<T>(histogram: StackedHistogram<T>, countUnit: (typeof UNITS)[number] | null = 'outings') {
+  histogram.totalLabel((value: string) => $gettext('Total: %{value}', { value }));
+  if (countUnit) {
+    histogram.valueFormat(formatCount).valueLabel((count: number) => countLabel(count, countUnit));
+  } else {
+    histogram.valueFormat(formatHeightInMeter);
+  }
+  return histogram;
+}
+
+// one item per outing, or per day of each outing
+function repartitionItems(): Outing[] {
+  if (unit.value === 'outings') {
+    return props.outings;
+  }
+  return props.outings.flatMap((outing) =>
+    outingDays(outing).map((day) => ({ date_start: day, activities: outing.activities }))
+  );
+}
 
 // the elements of the graphs
 const graphs = {
@@ -280,12 +344,13 @@ function urlBuilder(fields: Record<string, unknown>) {
   return router.resolve({ name: 'outings', query }).fullPath;
 }
 
-function createGraphs() {
+function createRepartitionGraphs() {
   // we can't filter outings containing two activities
   // so we display a filter on legend only for the first part (all activities)
   const categoryUrlGetter = props.activity ? null : (category: string) => urlBuilder({ activities: category });
+  const items = repartitionItems();
 
-  new StackedHistogram(props.outings, graphs.year_repartition.value!, getOutingYear)
+  withLabels(new StackedHistogram(items, graphs.year_repartition.value!, getOutingYear), unit.value)
     .y((d: Outing) => d.activities)
     .color(getActivityColor)
     .categoryUrl(categoryUrlGetter)
@@ -294,7 +359,7 @@ function createGraphs() {
     .dataUrl(props.activity ? null : (year: number, category: string) => urlBuilder({ year, activities: category }))
     .draw();
 
-  new StackedHistogram(props.outings, graphs.month_repartition.value!, getOutingMonth)
+  withLabels(new StackedHistogram(items, graphs.month_repartition.value!, getOutingMonth), unit.value)
     .y((d: Outing) => d.activities)
     .color(getActivityColor)
     .xTickLabel($dateUtils.month)
@@ -302,8 +367,12 @@ function createGraphs() {
     .categoryLabel((activity: string) => $gettext(activity, 'activities'))
     .xDomain([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) // always display all months
     .draw();
+}
 
-  new StackedHistogram(props.outings, graphs.height_diff_up.value!, getOutingYear)
+function createGraphs() {
+  createRepartitionGraphs();
+
+  withLabels(new StackedHistogram(props.outings, graphs.height_diff_up.value!, getOutingYear), null)
     .y((outing: Outing) => activitySplittedValue(outing, outing.height_diff_up))
     .color(getActivityColor)
     .yTickLabel(formatLengthInMeter)
@@ -315,7 +384,7 @@ function createGraphs() {
     )
     .draw();
 
-  new StackedHistogram(props.outings, graphs.height_diff_difficulties.value!, getOutingYear)
+  withLabels(new StackedHistogram(props.outings, graphs.height_diff_difficulties.value!, getOutingYear), null)
     .y((outing: Outing) => activitySplittedValue(outing, outing.height_diff_difficulties))
     .color(getActivityColor)
     .yTickLabel(formatLengthInMeter)
@@ -333,7 +402,7 @@ function createGraphs() {
     )
     .draw();
 
-  new StackedHistogram(props.outings, graphs.rock_free_rating.value!, getOutingYear)
+  withLabels(new StackedHistogram(props.outings, graphs.rock_free_rating.value!, getOutingYear))
     .y((d: Outing) => d.rock_free_rating)
     .color(getRockRatingColor)
     .categoryUrl((rock_free_rating: string) => urlBuilder({ rock_free_rating }))
@@ -341,7 +410,7 @@ function createGraphs() {
     .dataUrl((year: number, rock_free_rating: string) => urlBuilder({ year, rock_free_rating }))
     .draw();
 
-  new StackedHistogram(props.outings, graphs.global_rating.value!, getOutingYear)
+  withLabels(new StackedHistogram(props.outings, graphs.global_rating.value!, getOutingYear))
     .y((d: Outing) => d.global_rating)
     .color(getGlobalRatingColor)
     .categoryUrl((global_rating: string) => urlBuilder({ global_rating }))
@@ -350,7 +419,7 @@ function createGraphs() {
     .dataUrl((year: number, global_rating: string) => urlBuilder({ year, global_rating }))
     .draw();
 
-  new StackedHistogram(props.outings, graphs.labande_global_rating.value!, getOutingYear)
+  withLabels(new StackedHistogram(props.outings, graphs.labande_global_rating.value!, getOutingYear))
     .y((d: Outing) => d.labande_global_rating)
     .color(getGlobalRatingColor)
     .categoryUrl((labande_global_rating: string) => urlBuilder({ labande_global_rating }))
@@ -359,7 +428,7 @@ function createGraphs() {
     .dataUrl((year: number, labande_global_rating: string) => urlBuilder({ year, labande_global_rating }))
     .draw();
 
-  new StackedHistogram(props.outings, graphs.ski_rating.value!, getOutingYear)
+  withLabels(new StackedHistogram(props.outings, graphs.ski_rating.value!, getOutingYear))
     .y((d: Outing) => d.ski_rating)
     .color(getSkiRatingColor)
     .categoryUrl((ski_rating: string) => urlBuilder({ ski_rating }))
@@ -367,7 +436,7 @@ function createGraphs() {
     .dataUrl((year: number, ski_rating: string) => urlBuilder({ year, ski_rating }))
     .draw();
 
-  new StackedHistogram(props.outings, graphs.ice_rating.value!, getOutingYear)
+  withLabels(new StackedHistogram(props.outings, graphs.ice_rating.value!, getOutingYear))
     .y((d: Outing) => d.ice_rating)
     .color(getIceRatingColor)
     .categoryUrl((ice_rating: string) => urlBuilder({ ice_rating }))
@@ -375,7 +444,7 @@ function createGraphs() {
     .dataUrl((year: number, ice_rating: string) => urlBuilder({ year, ice_rating }))
     .draw();
 
-  new StackedHistogram(props.outings, graphs.hiking_rating.value!, getOutingYear)
+  withLabels(new StackedHistogram(props.outings, graphs.hiking_rating.value!, getOutingYear))
     .y((d: Outing) => d.hiking_rating)
     .color(getHikingRatingColor)
     .categoryUrl((hiking_rating: string) => urlBuilder({ hiking_rating }))
@@ -385,6 +454,28 @@ function createGraphs() {
 }
 
 watch(() => props.outings, createGraphs);
+watch(unit, createRepartitionGraphs);
 
 onMounted(createGraphs);
 </script>
+
+<style scoped>
+:deep(.stats-tooltip) {
+  position: absolute;
+  z-index: 1;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--app-border);
+  border-radius: 4px;
+  background: var(--app-surface);
+  box-shadow: 0 2px 6px rgba(10, 10, 10, 0.2);
+  color: var(--c2c-text);
+  font-size: 0.75rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+:deep(.bar.is-active) {
+  stroke: currentColor;
+  stroke-width: 1.5px;
+}
+</style>
