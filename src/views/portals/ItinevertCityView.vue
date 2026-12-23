@@ -41,7 +41,7 @@
         <p v-else>
           {{
             $gettext(
-              'The useful networks, the summer lines to the mountains, the seasonal shuttles and the favourite outings of the members: this part is a collaborative article, nobody has written it yet.'
+              'The useful networks, the summer lines to the mountains, the seasonal shuttles and the favourite outings of the members: this part is a collaborative article, nobody has written it yet. Write it in the category "Soft mobility", and associate to it the access points of the station and of the useful stops: they become the transport hubs of the town.'
             )
           }}
           <router-link :to="{ name: 'article-add', params: { lang: $language.current } }">
@@ -112,7 +112,7 @@ import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { nextSaturday, useHubSearch } from '@/js/composables/hub-search';
 import { ensureItinevertSearch } from '@/js/composables/itinevert-search';
-import { drawAtRandom, findCity, ITINEVERT_CITY_ARTICLES } from '@/js/itinevert-cities';
+import { drawAtRandom, findCity } from '@/js/itinevert-cities';
 import { type ItinevertLevelId, levelToQuery } from '@/js/itinevert-levels';
 import { getHubs, type Hub, todayInFrance, toSearchQuery } from '@/js/itinevert-search';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
@@ -126,13 +126,14 @@ const route = useRoute();
 const { errorMessageOf } = useHubSearch();
 
 const city = computed(() => findCity(route.params.city));
-const articleId = computed(() => (city.value ? ITINEVERT_CITY_ARTICLES[city.value.slug] : undefined));
 
 // the levels of hiking of the mockup
 const levels: ItinevertLevelId[] = ['family', 'regular', 'confirmed', 'expert'];
 const level = ref<ItinevertLevelId>('family');
 
 const hub = ref<Hub | null>(null);
+// the page of the town: the collaborative article of soft mobility whose access points chose its hubs
+const articleId = ref<number | undefined>(undefined);
 const searchQuery = ref<Record<string, string> | null>(null);
 const pool = shallowRef<C2cDocument[]>([]);
 const ideas = shallowRef<C2cDocument[]>([]);
@@ -159,6 +160,7 @@ function draw() {
 /** The main hub of the town and its search on the next Saturday: computed by the first visitor, then in cache */
 async function loadSearch() {
   hub.value = null;
+  articleId.value = undefined;
   searchQuery.value = null;
   pool.value = [];
   ideas.value = [];
@@ -175,6 +177,7 @@ async function loadSearch() {
       return;
     }
     hub.value = data.hubs[0] ?? null;
+    articleId.value = data.hubs.find((other) => other.page)?.page;
     if (!hub.value) {
       errorMessage.value = $gettext('No public transport stop found in this town.');
       return;

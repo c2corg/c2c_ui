@@ -50,6 +50,60 @@
       </div>
     </section>
 
+    <section class="itinevert-section">
+      <div class="itinevert-section-header">
+        <h2 class="title is-4">{{ $gettext('Recent trips with soft mobility') }}</h2>
+        <router-link :to="{ name: 'outings', query: tripsQuery }">
+          {{ $gettext('All the trips with soft mobility') }}
+        </router-link>
+      </div>
+      <p class="itinevert-section-subtitle">
+        {{ $gettext('Outings of several days without a car: from a base, or as a traverse from station to station.') }}
+      </p>
+      <loading-notification :promise="tripsPromise" />
+      <div v-if="trips.length" class="itinevert-outings itinevert-trips">
+        <document-card v-for="trip of trips" :key="trip.document_id" :document="trip" />
+      </div>
+    </section>
+
+    <section class="box itinevert-events">
+      <h2 class="title is-4">{{ $gettext('Soft mobility events') }}</h2>
+      <div class="itinevert-events-grid">
+        <article class="itinevert-challenge">
+          <h3 class="title is-5">{{ challenge.name }} {{ challenge.season }}</h3>
+          <p>
+            {{
+              $gettext(
+                'Organised by the FFCAM and the FFME, Camptocamp being a partner: after each outing with soft mobility, earn points for your club or association, until %{date}. Entering the outing on Camptocamp earns more points.',
+                { date: challengeEnd }
+              )
+            }}
+          </p>
+          <p class="buttons">
+            <a :href="challenge.url" target="_blank" rel="noopener" class="button is-primary">
+              {{ $gettext('Take part') }}
+            </a>
+            <a :href="challengeTopicUrl" class="button">{{ $gettext('Read the announcement') }}</a>
+          </p>
+        </article>
+        <div class="itinevert-meetings">
+          <h3 class="title is-5">{{ $gettext('Next meetings') }}</h3>
+          <ul v-if="events.length" class="itinevert-meetings-list">
+            <li v-for="event of events" :key="event.id">
+              <a :href="forum.topicUrl(event)">{{ event.title }}</a>
+              <span class="itinevert-meetings-date">{{ formatDay(event.created_at) }}</span>
+            </li>
+          </ul>
+          <p v-else class="itinevert-meetings-none">
+            {{ $gettext('No event announced on the forum at the moment.') }}
+          </p>
+          <router-link :to="{ name: 'article', params: { id: portalArticleId } }">
+            {{ $gettext('Ideas of outings without a car by town, massif and line') }}
+          </router-link>
+        </div>
+      </div>
+    </section>
+
     <section class="box itinevert-guide">
       <div class="itinevert-guide-text">
         <h2 class="title is-4">{{ $gettext('Prepare your outing without a car') }}</h2>
@@ -91,18 +145,29 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onMounted, shallowRef } from 'vue';
 import type { RouteLocationRaw } from 'vue-router';
 
 import ItinevertLandingSearch from '../../components/itinevert/ItinevertLandingSearch.vue';
 
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
+import forum, { type TaggedTopic } from '@/js/apis/forum';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { ITINEVERT_CITIES } from '@/js/itinevert-cities';
-import { ITINEVERT_EXAMPLE_ROUTE_ID, ITINEVERT_GUIDE_ARTICLE_ID, ITINEVERT_PARTNERS } from '@/js/itinevert-landing';
+import {
+  ITINEVERT_CHALLENGE,
+  ITINEVERT_EVENTS_COUNT,
+  ITINEVERT_EVENTS_TAG,
+  ITINEVERT_EXAMPLE_ROUTE_ID,
+  ITINEVERT_GUIDE_ARTICLE_ID,
+  ITINEVERT_PARTNERS,
+  ITINEVERT_PORTAL_ARTICLE_ID,
+  ITINEVERT_TRIP_MIN_DAYS,
+  outingDays,
+} from '@/js/itinevert-landing';
 
-const { $gettext } = useGlobalProperties();
+const { $gettext, $language } = useGlobalProperties();
 
 const partners = ITINEVERT_PARTNERS;
 const cities = ITINEVERT_CITIES;
@@ -111,6 +176,43 @@ const guideArticleId = ITINEVERT_GUIDE_ARTICLE_ID;
 // the latest outings made with soft mobility
 const outingsPromise = (c2c.outing as DocumentService).getAll({ owpt: 'true', limit: 3 });
 const outings = computed(() => outingsPromise.data?.documents ?? []);
+
+// the latest trips (outings of several days) with soft mobility: `odays` filters them in the API, they are checked
+// here too, for an API without that filter
+const TRIPS = 3;
+const tripsQuery = { owpt: 'true', odays: String(ITINEVERT_TRIP_MIN_DAYS) };
+const tripsPromise = (c2c.outing as DocumentService).getAll({ ...tripsQuery, limit: 30 });
+const trips = computed(() => {
+  const shown = new Set(outings.value.map((outing) => outing.document_id));
+  return (tripsPromise.data?.documents ?? [])
+    .filter((outing) => outingDays(outing) >= ITINEVERT_TRIP_MIN_DAYS && !shown.has(outing.document_id))
+    .slice(0, TRIPS);
+});
+
+// the events: the challenge of the season, and the latest topics of the forum with the tag of the soft mobility
+const challenge = ITINEVERT_CHALLENGE;
+const challengeTopicUrl = forum.topicUrl({ id: challenge.forumTopicId, slug: '-' });
+const portalArticleId = ITINEVERT_PORTAL_ARTICLE_ID;
+const events = shallowRef<TaggedTopic[]>([]);
+
+function formatDay(day: string): string {
+  return new Date(day.length === 10 ? `${day}T12:00:00Z` : day).toLocaleDateString($language.current ?? undefined, {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
+const challengeEnd = formatDay(challenge.end);
+
+onMounted(() => {
+  forum
+    .getTaggedTopics(ITINEVERT_EVENTS_TAG)
+    .then((topics) => (events.value = topics.slice(0, ITINEVERT_EVENTS_COUNT)))
+    // the forum away: the challenge and the portal stay
+    .catch(() => (events.value = []));
+});
 
 type Feature = { icon: string; title: string; text: string; link: string; to: RouteLocationRaw };
 
@@ -231,6 +333,36 @@ const features: Feature[] = [
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
   gap: 1rem;
+}
+
+.itinevert-section-subtitle {
+  margin-bottom: 1rem;
+  color: var(--c2c-grey-dark);
+}
+
+.itinevert-events-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: 1.5rem;
+}
+
+.itinevert-meetings-list {
+  margin-bottom: 1rem;
+}
+
+.itinevert-meetings-list li {
+  margin-bottom: 0.5rem;
+}
+
+.itinevert-meetings-date,
+.itinevert-meetings-none {
+  margin-left: 0.5rem;
+  color: var(--c2c-grey-dark);
+}
+
+.itinevert-meetings-none {
+  margin-left: 0;
+  margin-bottom: 1rem;
 }
 
 .itinevert-guide {

@@ -34,3 +34,36 @@ export function buildListingQuery(
 ): Record<string, string> {
   return { ...levelToQuery(level, activity), ...searchQuery };
 }
+
+/** The portal "Changer d'approche" of the topoguide: the articles of soft mobility by town, massif and line */
+export const ITINEVERT_PORTAL_ARTICLE_ID = 219827;
+
+/**
+ * The forum tag of the soft mobility events: the moderators put it on the announcements (challenges, evenings,
+ * meetings), the page shows the latest ones
+ */
+export const ITINEVERT_EVENTS_TAG = 'mobilite-douce';
+export const ITINEVERT_EVENTS_COUNT = 3;
+
+/** The challenge of the season, Camptocamp being a partner: to update once a season */
+export const ITINEVERT_CHALLENGE = {
+  name: 'Challenge Éco-mobilité Montagne',
+  season: '2026-2027',
+  end: '2027-06-17',
+  forumTopicId: 372176,
+  url: 'https://linktr.ee/ChallengeEcoMobilite',
+} as const;
+
+/** The trips with soft mobility: the outings of two days or more */
+export const ITINEVERT_TRIP_MIN_DAYS = 2;
+
+/** The number of days of an outing, the first and the last included; 1 without its dates */
+export function outingDays(outing: object): number {
+  // the documents of a listing are not typed by kind
+  const { date_start: start, date_end: end } = outing as { date_start?: unknown; date_end?: unknown };
+  if (typeof start !== 'string' || typeof end !== 'string' || !start || !end) {
+    return 1;
+  }
+  const days = (Date.parse(end) - Date.parse(start)) / 86400000;
+  return Number.isFinite(days) ? Math.max(Math.round(days) + 1, 1) : 1;
+}

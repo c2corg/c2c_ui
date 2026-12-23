@@ -83,3 +83,27 @@ describe('forum logout', () => {
     expect(forum.http.delete).not.toHaveBeenCalled();
   });
 });
+
+describe('forum tagged topics', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const event = { id: 372176, title: 'Lancement du Challenge', slug: 'lancement', created_at: '2026-12-14T10:00:00Z' };
+
+  it('reads the topics of a tag', async () => {
+    vi.spyOn(forum.http, 'get').mockResolvedValue(httpResponse({ data: { topic_list: { topics: [event] } } }));
+
+    const topics = await forum.getTaggedTopics('mobilite-douce');
+
+    expect(forum.http.get).toHaveBeenCalledWith('/tag/mobilite-douce.json');
+    expect(topics).toEqual([event]);
+    expect(forum.topicUrl(event)).toMatch(/\/t\/lancement\/372176$/);
+  });
+
+  it('has no topics while nobody has used the tag', async () => {
+    vi.spyOn(forum.http, 'get').mockRejectedValue({ response: { status: 404 } });
+
+    await expect(forum.getTaggedTopics('mobilite-douce')).resolves.toEqual([]);
+  });
+});
