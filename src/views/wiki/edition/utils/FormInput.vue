@@ -39,6 +39,7 @@
     :placeholder="placeholder"
     :images="document.associations?.images ?? []"
     :documents="associatedDocuments"
+    :suggestion-field="field.parent === 'locales' ? field.name : null"
     v-model="object[field.name]"
   />
 

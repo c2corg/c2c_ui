@@ -1,10 +1,11 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { defineComponent, h, isProxy } from 'vue';
+import { defineComponent, h, isProxy, nextTick, ref } from 'vue';
 
 import MarkdownEditor from './MarkdownEditor.vue';
 
 import { ApiData } from '@/js/apis/BaseApi';
+import { LINK_SUGGESTIONS } from '@/js/composables/link-suggestions';
 
 const api = vi.hoisted(() => ({ getDocumentLink: vi.fn() }));
 vi.mock('@/js/apis/c2c', () => ({ default: api }));
@@ -234,6 +235,233 @@ describe('MarkdownEditor', () => {
       expect(api.getDocumentLink).not.toHaveBeenCalled();
       wrapper.unmount();
     });
+  });
+});
+
+describe('MarkdownEditor, Missing links', () => {
+  const TEXT = 'Depuis le refuge des Écrins, rejoindre le glacier.';
+  const hut = {
+    document_id: 104115,
+    document_type: 'w',
+    waypoint_type: 'hut',
+    title: 'Refuge des Écrins',
+    title_prefix: null,
+    elevation: 3175,
+    areas: [{ document_id: 14400, area_type: 'range', title: 'Écrins' }],
+  };
+  const suggestion = {
+    field: 'description',
+    start: 10,
+    end: 27,
+    matched: 'refuge des Écrins',
+    mentions: [],
+    target: hut,
+  };
+
+  const LinkHelperStub = defineComponent({
+    name: 'LinkHelper',
+    emits: ['insert', 'replace'],
+    setup(_, { expose }) {
+      expose({ show: vi.fn(), showChange: vi.fn() });
+      return () => h('div');
+    },
+  });
+
+  function mountWithSuggestions(
+    options: { status?: string; list?: (typeof suggestion)[]; field?: string | null; provided?: boolean } = {}
+  ) {
+    const list = ref(options.list ?? [suggestion]);
+    const provided = {
+      status: ref(options.status ?? 'ready'),
+      forField: (field: string) => list.value.filter((s) => s.field === field),
+      drop: vi.fn((s: typeof suggestion) => (list.value = list.value.filter((x) => x !== s))),
+      retry: vi.fn(),
+    };
+    const wrapper = mount(MarkdownEditor, {
+      props: {
+        modelValue: TEXT,
+        suggestionField: options.field === undefined ? 'description' : (options.field ?? undefined),
+      },
+      attachTo: document.body,
+      global: {
+        provide: options.provided === false ? {} : { [LINK_SUGGESTIONS as symbol]: provided },
+        config: {
+          globalProperties: {
+            $gettext: (text: string, params?: Record<string, string>) =>
+              text.replace(/%\{(\w+)\}/g, (_, key: string) => params?.[key] ?? ''),
+            $filters: { uppercaseFirstLetter: (text: string) => text },
+            $language: { current: 'fr' },
+            $documentUtils: {
+              getDocumentType: () => 'waypoint',
+              getDocumentTitle: (doc: { title: string; title_prefix?: string | null }) =>
+                doc.title_prefix ? `${doc.title_prefix} : ${doc.title}` : doc.title,
+            },
+          } as never,
+        },
+        stubs: {
+          EditorButton,
+          LinkHelper: LinkHelperStub,
+          Markdown: true,
+          Thumbnail: true,
+          IconActivity: true,
+          IconWaypointType: true,
+          IconDocument: true,
+          FaIcon: true,
+        },
+        directives: { translate: {} },
+      },
+    });
+    return { wrapper, provided, list };
+  }
+
+  const button = (wrapper: ReturnType<typeof mountWithSuggestions>['wrapper']) => wrapper.find('.missing-links-button');
+
+  it('shows the count of the field in its button, only where suggestions are given', async () => {
+    const { wrapper } = mountWithSuggestions();
+    expect(button(wrapper).attributes('aria-label')).toBe('Missing links: 1');
+    expect(button(wrapper).attributes('aria-expanded')).toBe('false');
+    expect(button(wrapper).find('.count').text()).toBe('1');
+    // not the link icon of the button next to it, which inserts a link
+    expect(button(wrapper).find('fa-icon-stub').attributes('icon')).toBe('lightbulb');
+    wrapper.unmount();
+
+    for (const options of [{ provided: false }, { field: null }, { status: 'skipped' }]) {
+      const other = mountWithSuggestions(options).wrapper;
+      expect(button(other).exists()).toBe(false);
+      other.unmount();
+    }
+  });
+
+  it('lists the suggestions of the field, and links one in the text', async () => {
+    const { wrapper, provided } = mountWithSuggestions();
+    await button(wrapper).trigger('click');
+    expect(button(wrapper).attributes('aria-expanded')).toBe('true');
+
+    const row = wrapper.find('.suggestion');
+    expect(row.find('.excerpt').text()).toBe('Depuis le refuge des Écrins, rejoindre le glacier.');
+    expect(row.find('.excerpt strong').text()).toBe('refuge des Écrins');
+    expect(row.find('.suggestion-target').text()).toContain('Refuge des Écrins');
+    expect(row.find('.details').text()).toBe('3175 m · Écrins');
+
+    await row.findAll('button')[0]!.trigger('click');
+    expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([
+      'Depuis le [[waypoints/104115|refuge des Écrins]], rejoindre le glacier.',
+    ]);
+    expect(provided.drop).toHaveBeenCalledWith(suggestion);
+    expect(wrapper.find('[aria-live]').text()).toBe('Linked to Refuge des Écrins. 0 left.');
+    expect(wrapper.find('.missing-links .note').text()).toBe('No missing link found in this text.');
+    wrapper.unmount();
+  });
+
+  it('shows the words in the text', async () => {
+    const { wrapper } = mountWithSuggestions();
+    await button(wrapper).trigger('click');
+    await wrapper.find('.suggestion').findAll('button')[2]!.trigger('click');
+    const textarea = wrapper.get('textarea').element as HTMLTextAreaElement;
+    expect([textarea.selectionStart, textarea.selectionEnd]).toEqual([10, 27]);
+    expect(document.activeElement).toBe(textarea);
+    wrapper.unmount();
+  });
+
+  it('changes a suggestion in the link dialog, and writes what it gives', async () => {
+    const { wrapper, provided } = mountWithSuggestions();
+    await button(wrapper).trigger('click');
+    await wrapper.find('.suggestion').findAll('button')[1]!.trigger('click');
+    const dialog = wrapper.getComponent(LinkHelperStub);
+    expect((dialog.vm as unknown as { showChange: ReturnType<typeof vi.fn> }).showChange).toHaveBeenCalledWith(
+      TEXT,
+      suggestion
+    );
+
+    dialog.vm.$emit('replace', 4, 27, '[[waypoints/104115|le refuge des Écrins]]');
+    await nextTick();
+    expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([
+      'Depu[[waypoints/104115|le refuge des Écrins]], rejoindre le glacier.',
+    ]);
+    expect(provided.drop).toHaveBeenCalledWith(suggestion);
+    wrapper.unmount();
+  });
+
+  it('writes the change where the words went if the text changed while the dialog was open, else nothing', async () => {
+    for (const [now, expected] of [
+      ['Ah. ' + TEXT, 'Ah. Depu[[waypoints/104115|le refuge des Écrins]], rejoindre le glacier.'],
+      [TEXT.replace('refuge', 'gîte'), undefined],
+    ] as const) {
+      const { wrapper, provided } = mountWithSuggestions();
+      await button(wrapper).trigger('click');
+      await wrapper.find('.suggestion').findAll('button')[1]!.trigger('click');
+      // a pasted address became a link meanwhile
+      (wrapper.get('textarea').element as HTMLTextAreaElement).value = now;
+      wrapper.getComponent(LinkHelperStub).vm.$emit('replace', 4, 27, '[[waypoints/104115|le refuge des Écrins]]');
+      await flushPromises();
+      const textarea = wrapper.get('textarea').element as HTMLTextAreaElement;
+      expect(textarea.value).toBe(expected ?? now);
+      expect(wrapper.find('[aria-live]').text()).toBe(expected ? 'Link written.' : '');
+      // the suggestion stays in the list when nothing is written
+      expect(provided.drop).toHaveBeenCalledTimes(expected ? 1 : 0);
+      wrapper.unmount();
+    }
+  });
+
+  it('writes the change between two pasted addresses that became links while the dialog was open', async () => {
+    const ADDRESS = 'https://www.camptocamp.org/summits/12/fr/x';
+    const LINK = '[[waypoints/12|Granier]]';
+    const resolves: ((value: unknown) => void)[] = [];
+    api.getDocumentLink.mockReset();
+    api.getDocumentLink.mockImplementation(
+      () => new ApiData(new Promise((resolve) => resolves.push(resolve)) as never)
+    );
+    const { wrapper, provided, list } = mountWithSuggestions();
+    const textarea = wrapper.get('textarea').element as HTMLTextAreaElement;
+    for (const at of [0, ADDRESS.length + TEXT.length]) {
+      textarea.setSelectionRange(at, at);
+      const event = new Event('paste', { cancelable: true }) as ClipboardEvent;
+      Object.defineProperty(event, 'clipboardData', { value: { getData: () => ADDRESS } });
+      textarea.dispatchEvent(event);
+    }
+    expect(textarea.value).toBe(ADDRESS + TEXT + ADDRESS);
+    const shifted = { ...suggestion, start: suggestion.start + ADDRESS.length, end: suggestion.end + ADDRESS.length };
+    list.value = [shifted];
+    await button(wrapper).trigger('click');
+    await wrapper.find('.suggestion').findAll('button')[1]!.trigger('click');
+
+    const data = { document_id: 12, link: 'waypoints/12', document_type: 'w', title: 'Granier', title_prefix: null };
+    // the one after the words first: the other one is still where it was pasted
+    resolves[1]!({ data });
+    await flushPromises();
+    resolves[0]!({ data });
+    await flushPromises();
+    expect(textarea.value).toBe(LINK + TEXT + LINK);
+    wrapper
+      .getComponent(LinkHelperStub)
+      .vm.$emit('replace', ADDRESS.length + 4, ADDRESS.length + 27, '[[waypoints/104115|le refuge des Écrins]]');
+    await flushPromises();
+
+    expect(textarea.value).toBe(LINK + 'Depu[[waypoints/104115|le refuge des Écrins]], rejoindre le glacier.' + LINK);
+    // the suggestion where it went, not where it was when the dialog opened
+    expect(provided.drop).toHaveBeenCalledWith(
+      expect.objectContaining({ start: suggestion.start + LINK.length, end: suggestion.end + LINK.length })
+    );
+    wrapper.unmount();
+  });
+
+  it('writes nothing for words no more in the text', async () => {
+    const moved = { ...suggestion, start: 0, end: 17 };
+    const { wrapper, provided } = mountWithSuggestions({ list: [moved] });
+    await button(wrapper).trigger('click');
+    await wrapper.find('.suggestion').findAll('button')[0]!.trigger('click');
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+    expect(provided.drop).toHaveBeenCalledWith(moved);
+    wrapper.unmount();
+  });
+
+  it('says when the suggestions are unavailable, and asks again', async () => {
+    const { wrapper, provided } = mountWithSuggestions({ status: 'error', list: [] });
+    expect(button(wrapper).attributes('aria-label')).toBe('Missing links: unavailable');
+    await button(wrapper).trigger('click');
+    await wrapper.find('.missing-links .note button').trigger('click');
+    expect(provided.retry).toHaveBeenCalled();
+    wrapper.unmount();
   });
 });
 

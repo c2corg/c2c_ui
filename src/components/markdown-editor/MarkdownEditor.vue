@@ -33,6 +33,27 @@
           :tooltip="$gettext('Insert image')"
         />
         <editor-button icon="link" :disabled="preview" @click="handleLink" :tooltip="$gettext('Insert link')" />
+        <!-- the names of waypoints and routes to link in this text (a button, not a link: focusable, expanded) -->
+        <button
+          v-if="hasLinkSuggestions"
+          type="button"
+          class="button has-text-primary missing-links-button"
+          :class="{ 'is-selected': panel === 'links' }"
+          :disabled="preview"
+          :aria-expanded="panel === 'links'"
+          :aria-label="missingLinksLabel"
+          :title="missingLinksLabel"
+          @click="togglePanel('links')"
+        >
+          <span class="icon"><fa-icon icon="lightbulb" /></span>
+          <span v-if="suggestionsStatus === 'loading' && !fieldSuggestions.length" class="icon is-small">
+            <fa-icon icon="spinner" spin />
+          </span>
+          <span v-else-if="suggestionsStatus === 'error'" class="count is-unavailable">!</span>
+          <span v-else class="count" :class="{ 'is-zero': !fieldSuggestions.length }">
+            {{ fieldSuggestions.length }}
+          </span>
+        </button>
         <editor-button
           icon="grin"
           :disabled="preview"
@@ -86,6 +107,66 @@
       </button>
     </div>
 
+    <!-- the names to link: a row each, its words in their sentence, the document, and what can be done -->
+    <div
+      v-if="panel === 'links' && !preview"
+      class="helper-panel missing-links"
+      role="region"
+      :aria-label="$gettext('Missing links')"
+    >
+      <p v-if="suggestionsStatus === 'error'" class="note">
+        {{ $gettext('The suggestions are unavailable for now.') }}
+        <button type="button" class="button is-small is-text" @click="linkSuggestions!.retry()">
+          {{ $gettext('Retry') }}
+        </button>
+      </p>
+      <p v-else-if="!fieldSuggestions.length" class="note">
+        {{
+          suggestionsStatus === 'loading'
+            ? $gettext('Looking for the names to link…')
+            : $gettext('No missing link found in this text.')
+        }}
+      </p>
+      <ul v-else class="suggestion-list">
+        <li v-for="suggestion of fieldSuggestions" :key="suggestionKey(suggestion)" class="suggestion">
+          <p class="excerpt">
+            {{ excerptOf(suggestion).before }}<strong>{{ excerptOf(suggestion).words }}</strong
+            >{{ excerptOf(suggestion).after }}
+          </p>
+          <div class="suggestion-row">
+            <p class="suggestion-target">
+              <icon-waypoint-type
+                v-if="suggestion.target.waypoint_type"
+                :waypoint-type="suggestion.target.waypoint_type"
+                class="has-text-primary"
+              />
+              <icon-document
+                v-else
+                :document-type="$documentUtils.getDocumentType(suggestion.target.document_type ?? undefined)"
+                class="has-text-primary"
+              />
+              <span>
+                <strong>{{ targetTitle(suggestion) }}</strong>
+                <span v-if="targetDetails(suggestion)" class="details">{{ targetDetails(suggestion) }}</span>
+              </span>
+            </p>
+            <div class="buttons are-small">
+              <button type="button" class="button is-primary" @click="linkSuggestion(suggestion)">
+                {{ $gettext('Link') }}
+              </button>
+              <button type="button" class="button" @click="changeSuggestion(suggestion)">
+                {{ $gettext('Change…') }}
+              </button>
+              <button type="button" class="button" @click="showSuggestion(suggestion)">
+                {{ $gettext('Show') }}
+              </button>
+            </div>
+          </div>
+        </li>
+      </ul>
+    </div>
+    <p class="is-sr-only" aria-live="polite">{{ announcement }}</p>
+
     <div v-if="panel === 'emoji' && !preview" class="helper-panel">
       <div class="choices">
         <button
@@ -136,12 +217,12 @@
       </div>
     </div>
 
-    <link-helper ref="linkWindow" :documents="documents" @insert="insertLink" />
+    <link-helper ref="linkWindow" :documents="documents" @insert="insertLink" @replace="replaceSuggestion" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, markRaw, nextTick, onMounted, ref, useTemplateRef, watch, type PropType } from 'vue';
+import { computed, inject, markRaw, nextTick, onMounted, ref, useTemplateRef, watch, type PropType } from 'vue';
 
 import EditorButton from './EditorButton.vue';
 import LinkHelper from './LinkHelper.vue';
@@ -151,9 +232,11 @@ import Selection from './selection';
 
 import c2c from '@/js/apis/c2c';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { LINK_SUGGESTIONS } from '@/js/composables/link-suggestions';
 import { useVisibleArea } from '@/js/composables/visible-area';
 import cooker from '@/js/cooker';
 import type { Image } from '@/js/image-urls';
+import { excerptParts, remap, wikiLinkFor, type EditorSuggestion } from '@/js/link-suggestions';
 import { parseSiteDocumentAddress, wikilink, type SiteDocumentAddress } from '@/js/site-links';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
@@ -179,6 +262,11 @@ const props = defineProps({
     type: Array as PropType<C2cDocument[]>,
     default: () => [],
   },
+  // the field of the document it edits (description...): its names to link are listed by the Missing links button
+  suggestionField: {
+    type: String,
+    default: null,
+  },
 });
 
 const emit = defineEmits(['update:modelValue']);
@@ -194,12 +282,15 @@ const fullScreenStyle = computed(
   () => visibleArea.value && { top: `${visibleArea.value.top}px`, height: `${visibleArea.value.height}px` }
 );
 // the helper open under the buttons
-const panel = ref<'image' | 'emoji' | null>(null);
+const panel = ref<'image' | 'emoji' | 'links' | null>(null);
 const cookerPromise = ref<ReturnType<typeof cooker.cook> & { loading?: boolean; error?: unknown }>(
   {} as ReturnType<typeof cooker.cook>
 );
 const textarea = useTemplateRef<HTMLTextAreaElement>('textarea');
-const linkWindow = useTemplateRef<{ show(selected?: string | null): void }>('linkWindow');
+const linkWindow = useTemplateRef<{
+  show(selected?: string | null): void;
+  showChange(text: string, suggestion: EditorSuggestion): void;
+}>('linkWindow');
 // a helper around the textarea, not state to observe
 let selection: Selection;
 
@@ -369,6 +460,9 @@ function linkDocumentLater(start: number, written: string, address: SiteDocument
       area.value = area.value.slice(0, start) + link + area.value.slice(start + written.length);
       const shifted = caret >= start + written.length ? caret + link.length - written.length : caret;
       area.setSelectionRange(shifted, shifted);
+      if (changing) {
+        changingSteps.push(area.value);
+      }
       onInput();
     },
     // the API failing, the document unknown: the address stays as written
@@ -376,7 +470,143 @@ function linkDocumentLater(start: number, written: string, address: SiteDocument
   );
 }
 
-function togglePanel(name: 'image' | 'emoji') {
+// the names to link of the edited language (the edition views provide them), those of this field
+const linkSuggestions = inject(LINK_SUGGESTIONS, null);
+const suggestionsStatus = computed(() => linkSuggestions?.status.value ?? 'skipped');
+const hasLinkSuggestions = computed(
+  () => !!linkSuggestions && !!props.suggestionField && suggestionsStatus.value !== 'skipped'
+);
+const fieldSuggestions = computed(() =>
+  linkSuggestions && props.suggestionField ? linkSuggestions.forField(props.suggestionField) : []
+);
+const missingLinksLabel = computed(() =>
+  suggestionsStatus.value === 'error'
+    ? $gettext('Missing links: unavailable')
+    : $gettext('Missing links: %{count}', { count: String(fieldSuggestions.value.length) })
+);
+// said by the screen readers after a link, not while typing
+const announcement = ref('');
+
+const suggestionKey = (suggestion: EditorSuggestion) => `${suggestion.start}-${suggestion.target.document_id}`;
+const excerptOf = (suggestion: EditorSuggestion) =>
+  excerptParts(textarea.value?.value ?? props.modelValue, suggestion.start, suggestion.end);
+const targetTitle = (suggestion: EditorSuggestion) =>
+  $documentUtils.getDocumentTitle({
+    type: suggestion.target.document_type ?? undefined,
+    title: suggestion.target.title,
+    title_prefix: suggestion.target.title_prefix,
+  });
+// a waypoint's elevation and range tell namesakes apart
+function targetDetails(suggestion: EditorSuggestion): string {
+  const range = suggestion.target.areas.find((area) => area.area_type === 'range')?.title;
+  const elevation = suggestion.target.elevation ? `${suggestion.target.elevation} m` : null;
+  return [elevation, range].filter(Boolean).join(' · ');
+}
+
+// the text from start to end becomes `written`, kept in the undo history of the browser where it can
+function replaceText(start: number, end: number, written: string) {
+  const area = textarea.value!;
+  area.focus();
+  area.setSelectionRange(start, end);
+  let inserted = false;
+  try {
+    inserted = document.execCommand('insertText', false, written);
+  } catch {
+    inserted = false;
+  }
+  if (!inserted || area.value.slice(start, start + written.length) !== written) {
+    selection.set(start, end);
+    selection.setText(written);
+  }
+  area.setSelectionRange(start + written.length, start + written.length);
+  onInput();
+}
+
+// the words still those suggested: a suggestion is only applied to the text it was found in
+const stillThere = (suggestion: EditorSuggestion) =>
+  textarea.value?.value.slice(suggestion.start, suggestion.end) === suggestion.matched;
+
+// emptied first, so that the same message twice is read again
+function announce(message: string) {
+  announcement.value = '';
+  nextTick(() => (announcement.value = message));
+}
+
+function announceLinked(title: string) {
+  announce(
+    $gettext('Linked to %{title}. %{count} left.', {
+      title,
+      count: String(fieldSuggestions.value.length),
+    })
+  );
+}
+
+function linkSuggestion(suggestion: EditorSuggestion) {
+  if (!stillThere(suggestion)) {
+    linkSuggestions!.drop(suggestion);
+    return;
+  }
+  linkSuggestions!.drop(suggestion);
+  replaceText(suggestion.start, suggestion.end, wikiLinkFor(suggestion.target, suggestion.matched));
+  announceLinked(targetTitle(suggestion));
+}
+
+function showSuggestion(suggestion: EditorSuggestion) {
+  const area = textarea.value!;
+  area.focus();
+  area.setSelectionRange(suggestion.start, suggestion.end);
+}
+
+// the suggestion being changed in the link dialog, the text it was opened on, and the text after each pasted address
+// that became a link meanwhile (one edit each: a place follows them one by one)
+let changing: EditorSuggestion | null = null;
+let changingText = '';
+let changingSteps: string[] = [];
+
+function followChanges(suggestion: EditorSuggestion): EditorSuggestion | undefined {
+  const texts = [changingText, ...changingSteps, textarea.value!.value];
+  let moved: EditorSuggestion | undefined = suggestion;
+  for (let i = 1; moved && i < texts.length; i++) {
+    moved = remap([moved], texts[i - 1]!, texts[i]!)[0];
+  }
+  return moved;
+}
+
+function changeSuggestion(suggestion: EditorSuggestion) {
+  if (!stillThere(suggestion)) {
+    linkSuggestions!.drop(suggestion);
+    return;
+  }
+  changing = suggestion;
+  changingText = textarea.value!.value;
+  changingSteps = [];
+  linkWindow.value!.showChange(changingText, suggestion);
+}
+
+function replaceSuggestion(start: number, end: number, written: string) {
+  const suggestion = changing;
+  changing = null;
+  if (!suggestion) {
+    return;
+  }
+  // the text changed while the dialog was open (pasted addresses became links): the words chosen follow it, and
+  // nothing is written if they were edited
+  const now = textarea.value!.value;
+  const moved = followChanges({ ...suggestion, start, end, mentions: [] });
+  // the suggestion, where it is now
+  const primary = followChanges(suggestion);
+  changingSteps = [];
+  if (!moved || now.slice(moved.start, moved.end) !== changingText.slice(start, end)) {
+    return;
+  }
+  if (primary) {
+    linkSuggestions!.drop(primary);
+  }
+  replaceText(moved.start, moved.end, written);
+  announce($gettext('Link written.'));
+}
+
+function togglePanel(name: 'image' | 'emoji' | 'links') {
   panel.value = panel.value === name ? null : name;
 }
 
@@ -514,6 +744,85 @@ function handleQuote() {
 
   .markdown-editor-content {
     position: relative;
+  }
+
+  .missing-links-button {
+    gap: 0.25rem;
+
+    &.is-selected {
+      background: var(--c2c-hover-background);
+    }
+
+    .count {
+      min-width: 1.25rem;
+      height: 1.25rem;
+      padding: 0 0.3rem;
+      border-radius: 0.625rem;
+      background: var(--c2c-color-base-c2c);
+      color: #1d1200;
+      font-size: 0.75rem;
+      font-weight: 700;
+      line-height: 1.25rem;
+      text-align: center;
+
+      &.is-zero,
+      &.is-unavailable {
+        background: var(--c2c-grey-lighter);
+        color: var(--c2c-grey-dark);
+      }
+    }
+  }
+
+  .missing-links {
+    .suggestion-list {
+      display: grid;
+      gap: 0.375rem;
+      max-height: 20rem;
+      overflow-y: auto;
+    }
+
+    .suggestion {
+      padding: 0.375rem 0.5rem;
+      border: 1px solid var(--app-border);
+      border-radius: 3px;
+      background: var(--app-surface);
+    }
+
+    .excerpt {
+      font-size: 0.875rem;
+      color: var(--app-text-muted);
+      margin-bottom: 0.25rem;
+      overflow-wrap: anywhere;
+    }
+
+    .suggestion-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem 0.75rem;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .suggestion-target {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+      margin: 0;
+
+      .details {
+        margin-left: 0.5rem;
+        font-size: 0.875rem;
+        color: var(--app-text-muted);
+      }
+    }
+
+    .buttons {
+      margin: 0;
+
+      .button {
+        margin-bottom: 0;
+      }
+    }
   }
 
   textarea,
