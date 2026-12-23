@@ -38,7 +38,7 @@
           <path class="camera-help-hand" :d="PINCH_HAND" />
           <path class="camera-help-hand camera-help-hand--inside" :d="PINCH_HAND" />
           <path class="camera-help-fold" d="M73 22 75 42M92.5 30 93.5 48M109 45V58" />
-          <path class="camera-help-arrow" d="M46-46 74-74M72.8-61 74-74 61-72.8M-46 46-74 74M-72.8 61-74 74-61 72.8" />
+          <path class="camera-help-arrow" d="M46-46 74-74M72.8-61 74-74 61-72.8M-25 53-53 81M-51.8 68-53 81-40 79.8" />
         </g>
       </svg>
     </div>
@@ -50,7 +50,7 @@
 // leaves a white outline around them all. The tip of the finger that drags at 0,0; those that pinch around it
 const DRAG_HAND = 'M0 8V92M20 76V92M39 80V96M57 87V102M-24 88-4 116M0 90 57 100 55 124 44 146H12L-2 118Z';
 const PINCH_HAND =
-  'M30-30 52-6 64 28M-30 30 2 40 40 68M82 12 84 36M101 24 102 46M117 40 116 58M64 28 116 56 112 88 98 116H66L40 70Z';
+  'M30-30 52-6 64 28M-9 37 14 45 40 68M82 12 84 36M101 24 102 46M117 40 116 58M64 28 116 56 112 88 98 116H66L40 70Z';
 </script>
 
 <style scoped>
