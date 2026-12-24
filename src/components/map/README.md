@@ -12,7 +12,8 @@ The Yeti portal is on it too (`YetiMap.vue`): OpenLayers is no longer used.
   the chunk apart.
 - Data and engines without Vue, next to the component: the layers (`map-layers.ts`, `map-slopes.ts`, `map-3d-*.ts`), the
   documents (`map-documents.ts`), the overlays (`density-overlays.ts`), the editor (`track-editor.ts`, its operations in
-  `src/js/geo/track-edit/`), the times of a track (`track-times.ts`), the settings in the URL (`map-url-state.ts`).
+  `src/js/geo/track-edit/`; its paths come from `src/js/apis/routing-service.ts`), the times of a track
+  (`track-times.ts`), the settings in the URL (`map-url-state.ts`).
 - Loaded when used: the flyover (`MapFlyover.vue`, `map-3d-flyover.ts`), the panorama (`MapPanorama.vue`,
   `panorama*.ts`), the camera view (`CameraView.vue`, its drawing of the terrain in `panorama-shade.ts`), deck.gl for
   the paragliding flights (`map-3d-flight-layers.ts`), the avalanche bulletins and the ski routes (below) and the detail

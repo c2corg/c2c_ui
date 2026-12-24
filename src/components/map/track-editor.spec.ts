@@ -1092,4 +1092,208 @@ describe('TrackEditor in a tilted view', () => {
 
     expect(positions(editor.getGeometry())).toEqual([[[6.8, 45.9]]]);
   });
+
+  describe('the drawing modes', () => {
+    // the ways are answered when the test says
+    type Answer = (path: number[][] | null) => Promise<void>;
+    const following = (options: TrackEditorOptions = {}) => {
+      const answers: Answer[] = [];
+      const follow = vi.fn(
+        () =>
+          new Promise<number[][] | null>((resolve) =>
+            answers.push(async (path) => {
+              resolve(path);
+              await flushPromises();
+            })
+          )
+      );
+      const editor = create({ mode: 'paths', follow: { paths: follow }, ...options });
+      editor.setGeometry({ point: null, lines: [] });
+      return { editor, follow, answers };
+    };
+
+    it('draws a straight line at once, and bends it along the path once found, its ends on the path', async () => {
+      const onChange = vi.fn();
+      const { editor, follow, answers } = following({ onChange });
+      click(6, 45);
+      expect(follow).not.toHaveBeenCalled();
+      click(6.1, 45);
+      expect(follow).toHaveBeenCalledWith([6, 45], [6.1, 45], expect.any(AbortSignal));
+      expect(positions(editor.getGeometry())).toEqual([
+        [
+          [6, 45],
+          [6.1, 45],
+        ],
+      ]);
+      expect(editor.state.following).toBe(true);
+
+      onChange.mockClear();
+      const path = [
+        [6.0001, 45],
+        [6.05, 45.02],
+        [6.0999, 45],
+      ];
+      await answers[0](path);
+      expect(positions(editor.getGeometry())).toEqual([path]);
+      expect(editor.state.following).toBe(false);
+      expect(onChange).toHaveBeenCalledTimes(1);
+
+      // one step for a click, the way included
+      editor.undo();
+      expect(positions(editor.getGeometry())).toEqual([[[6, 45]]]);
+      editor.redo();
+      expect(positions(editor.getGeometry())).toEqual([path]);
+    });
+
+    it('keeps a position that is far from the path, and joins it', async () => {
+      const { editor, answers } = following();
+      click(6, 45);
+      click(6.1, 45);
+      await answers[0]([
+        [6, 45],
+        [6.07, 45],
+      ]);
+      expect(positions(editor.getGeometry())).toEqual([
+        [
+          [6, 45],
+          [6.07, 45],
+          [6.1, 45],
+        ],
+      ]);
+    });
+
+    it('bends the lines of quick clicks, whatever the order of the answers', async () => {
+      const first = [
+        [6, 45],
+        [6.05, 45.02],
+        [6.0999, 45],
+      ];
+      const second = [
+        [6.0999, 45],
+        [6.15, 45.02],
+        [6.2, 45],
+      ];
+      for (const order of [
+        [0, 1],
+        [1, 0],
+      ]) {
+        const { editor, answers } = following();
+        click(6, 45);
+        click(6.1, 45);
+        click(6.2, 45);
+        for (const i of order) await answers[i]([first, second][i]);
+        const line = positions(editor.getGeometry())[0];
+        expect(line[1]).toEqual([6.05, 45.02]);
+        expect(line.at(-2)).toEqual([6.15, 45.02]);
+        expect(line.at(-1)).toEqual([6.2, 45]);
+        editor.destroy();
+      }
+    });
+
+    it('drops the path of a line that was undone or changed, and finds it again with a redo', async () => {
+      const { editor, answers } = following();
+      click(6, 45);
+      click(6.1, 45);
+      editor.undo();
+      const path = [
+        [6, 45],
+        [6.05, 45.02],
+        [6.1, 45],
+      ];
+      await answers[0](path);
+      expect(positions(editor.getGeometry())).toEqual([[[6, 45]]]);
+      editor.redo();
+      expect(positions(editor.getGeometry())).toEqual([path]);
+
+      click(6.2, 45);
+      // the last position deleted: nothing to bend
+      click(6.2, 45, { shiftKey: true });
+      await answers[1]([
+        [6.1, 45],
+        [6.15, 45.02],
+        [6.2, 45],
+      ]);
+      expect(positions(editor.getGeometry())).toEqual([path]);
+    });
+
+    it('keeps the straight line and says so without a path', async () => {
+      const onNotice = vi.fn();
+      const { editor, answers } = following({ onNotice, texts: { noPath: 'No path' } });
+      click(6, 45);
+      click(6.1, 45);
+      await answers[0](null);
+      expect(onNotice).toHaveBeenCalledWith('No path');
+      expect(positions(editor.getGeometry())[0]).toHaveLength(2);
+      expect(editor.state.following).toBe(false);
+    });
+
+    it('looks for no path in the straight mode', () => {
+      const { editor, follow } = following();
+      editor.setMode('straight');
+      click(6, 45);
+      click(6.1, 45);
+      expect(follow).not.toHaveBeenCalled();
+      expect(editor.state).toMatchObject({ mode: 'straight', drawing: true });
+    });
+
+    describe('freehand', () => {
+      const pointer = (target: EventTarget, type: string, x: number, y: number, init: object = {}) =>
+        target.dispatchEvent(
+          Object.assign(new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: y }), {
+            pointerId: 1,
+            isPrimary: true,
+            ...init,
+          })
+        );
+      const freehand = () => {
+        const onChange = vi.fn();
+        const editor = create({ onChange });
+        editor.setGeometry({ point: null, lines: [] });
+        editor.setMode('freehand');
+        return { editor, onChange };
+      };
+
+      it('draws the line that a drag follows, in one step, and lets the map pan again', () => {
+        const { editor, onChange } = freehand();
+        const pan = vi.spyOn(map.dragPan, 'enable');
+        pointer(container, 'pointerdown', 6000, 45000);
+        for (let x = 6010; x <= 6100; x += 10) pointer(window, 'pointermove', x, 45000 + (x === 6050 ? 40 : 0));
+        expect(onChange).not.toHaveBeenCalled();
+        pointer(window, 'pointerup', 6100, 45000);
+
+        const line = positions(editor.getGeometry())[0];
+        expect(line[0]).toEqual([6, 45]);
+        expect(line.at(-1)).toEqual([6.1, 45]);
+        // the straight parts have fewer points, the peak is kept
+        expect(line).toContainEqual([6.05, 45.04]);
+        expect(onChange).toHaveBeenCalledTimes(1);
+        expect(pan).toHaveBeenCalled();
+
+        // the next line goes on from it
+        pointer(container, 'pointerdown', 6110, 45000);
+        pointer(window, 'pointermove', 6150, 45000);
+        pointer(window, 'pointerup', 6150, 45000);
+        expect(editor.getGeometry().lines).toHaveLength(1);
+        editor.undo();
+        expect(positions(editor.getGeometry())[0]).toEqual(line);
+      });
+
+      it('adds a point with a click, and gives the map to a second finger', () => {
+        const { editor, onChange } = freehand();
+        pointer(container, 'pointerdown', 6000, 45000);
+        pointer(window, 'pointermove', 6002, 45000);
+        pointer(window, 'pointerup', 6002, 45000);
+        click(6, 45);
+        expect(positions(editor.getGeometry())).toEqual([[[6, 45]]]);
+
+        onChange.mockClear();
+        pointer(container, 'pointerdown', 6010, 45000);
+        pointer(window, 'pointermove', 6050, 45000);
+        pointer(container, 'pointerdown', 6200, 45000, { pointerId: 2, isPrimary: false });
+        pointer(window, 'pointerup', 6050, 45000);
+        expect(positions(editor.getGeometry())).toEqual([[[6, 45]]]);
+        expect(onChange).not.toHaveBeenCalled();
+      });
+    });
+  });
 });

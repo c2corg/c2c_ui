@@ -10,6 +10,8 @@ const state: TrackEditorState = {
   canUndo: false,
   canRedo: false,
   drawing: false,
+  mode: 'paths',
+  following: false,
   inserting: false,
   rectangle: false,
   touch: false,
@@ -56,5 +58,45 @@ describe('MapEditToolbar', () => {
 
   it('has no button of a new line for a page that does not edit lines', () => {
     expect(newLineButton(mountToolbar({ newLineShown: true, linesEditable: false }))).toHaveLength(0);
+  });
+
+  describe('the drawing modes', () => {
+    const modes = ['paths', 'straight', 'freehand'];
+    const menu = (wrapper: ReturnType<typeof mountToolbar>) => wrapper.find('.map-edit-modes');
+
+    it('are not offered to a page that does not ask for them', () => {
+      const wrapper = mountToolbar({ state: { ...state, drawing: true } });
+      expect(menu(wrapper).exists()).toBe(false);
+      expect(wrapper.find('[aria-label^="Drawing mode"]').exists()).toBe(false);
+    });
+
+    it('are shown to choose from when nothing is drawn yet, until the first point', async () => {
+      const wrapper = mountToolbar({ modes, state: { ...state, drawing: true } });
+      expect(
+        menu(wrapper)
+          .findAll('strong')
+          .map((name) => name.text())
+      ).toEqual(['Paths', 'Off-trail', 'Freehand']);
+      expect(menu(wrapper).find('[aria-pressed=true]').text()).toContain('Paths');
+      await wrapper.setProps({ state: { ...state, drawing: true, empty: false, positions: 1 } });
+      expect(menu(wrapper).exists()).toBe(false);
+    });
+
+    it('are chosen behind the button of the current one, and the menu closes', async () => {
+      const wrapper = mountToolbar({ modes });
+      expect(menu(wrapper).exists()).toBe(false);
+      await wrapper.find('[aria-label="Drawing mode: Paths"]').trigger('click');
+      await menu(wrapper).findAll('button')[2].trigger('click');
+      expect(wrapper.emitted('mode')).toEqual([['freehand']]);
+      expect(menu(wrapper).exists()).toBe(false);
+    });
+
+    it('say that a path is being looked for', () => {
+      expect(
+        mountToolbar({ state: { ...state, following: true } })
+          .find('.map-edit-hint')
+          .text()
+      ).toContain('Looking');
+    });
   });
 });

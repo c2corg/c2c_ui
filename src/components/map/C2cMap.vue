@@ -133,7 +133,9 @@
       :resettable="!!initialEditGeometry"
       :help-target="isFullscreen ? undefined : edit.helpTarget"
       :new-line-shown="edit.newLineShown"
+      :modes="edit.modes"
       @action="onEditAction"
+      @mode="editor?.setMode($event)"
     />
 
     <!-- 3D view: the same map, tilted on the terrain -->
@@ -849,7 +851,7 @@ import {
 import { scrollPassthrough } from './scroll-passthrough';
 import { dockedSheetHeight, sheetPlacement } from './sheet-placement';
 import { barHeight, followSheet, revealMap } from './sheet-scroll';
-import { TrackEditor, type TrackEditorState } from './track-editor';
+import { type DrawingMode, TrackEditor, type TrackEditorState } from './track-editor';
 import { trackTimeElement, trackTimePoints } from './track-times';
 import {
   defaultWaypointsOverlay,
@@ -870,6 +872,7 @@ import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import photon from '@/js/apis/photon';
 import respecterCestProtegerService from '@/js/apis/respectercestproteger-service';
+import routingService from '@/js/apis/routing-service';
 import { isAutomatedBrowser } from '@/js/automated-browser';
 import { useEscapeLayer } from '@/js/composables/escape-layer';
 import { useGlobalProperties } from '@/js/composables/global-properties';
@@ -966,6 +969,8 @@ export type MapEdit = {
    * several parts
    */
   newLineShown?: boolean;
+  /** The drawing modes to choose from, the first one at first; without them, straight lines */
+  modes?: DrawingMode[];
 };
 
 // an area of BiodivSports
@@ -3438,6 +3443,8 @@ function updateEditor() {
     editor = new TrackEditor(map, {
       ...options,
       elevations: editElevations,
+      mode: edit.modes?.[0],
+      follow: { paths: routingService.findPath },
       language: $language.current ?? undefined,
       onChange: (geometry) => {
         // the line drawn is not a document the map fits once it comes
@@ -3448,6 +3455,7 @@ function updateEditor() {
       texts: {
         drawHere: $gettext('Draw here'),
         tooManyPositions: $gettext('Too many points: select a shorter part, or use a wider spacing'),
+        noPath: $gettext('No path found here: a straight line is drawn'),
       },
       onNotice: (message) => notify(message, 'is-warning'),
     });
