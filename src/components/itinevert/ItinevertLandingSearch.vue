@@ -1,5 +1,7 @@
 <template>
-  <form class="landing-search" @submit.prevent="search">
+  <form class="landing-search" :aria-labelledby="`${id}-title`" @submit.prevent="search">
+    <h2 :id="`${id}-title`" class="landing-search-title">{{ $gettext('Which routes can I reach from home?') }}</h2>
+
     <fieldset class="landing-search-activities">
       <legend>{{ $gettext('Activity') }}</legend>
       <div class="landing-activities">
@@ -18,7 +20,7 @@
       </div>
     </fieldset>
 
-    <fieldset class="landing-search-levels">
+    <fieldset v-if="withLevels" class="landing-search-levels">
       <legend>{{ $gettext('My level') }}</legend>
       <div class="landing-levels">
         <button
@@ -26,12 +28,13 @@
           :key="item"
           type="button"
           class="landing-level"
-          :class="{ 'is-selected': level === item, 'is-dangerous': item === dangerousLevel }"
+          :class="[`is-${item}`, { 'is-selected': level === item, 'is-dangerous': item === dangerousLevel }]"
           :aria-pressed="level === item"
           @click="level = item"
         >
           <strong class="landing-level-title">{{ levelTitle(item) }}</strong>
-          <span class="landing-level-summary">{{ summaryOf(item) }}</span>
+          <span class="landing-level-text">{{ levelText(item) }}</span>
+          <span class="landing-level-filters">{{ filtersOf(item) }}</span>
         </button>
       </div>
     </fieldset>
@@ -81,10 +84,14 @@
         <input :id="`${id}-date`" v-model="date" type="date" class="input" :min="today" :max="maxDate" required />
       </div>
       <div class="landing-search-actions">
-        <button type="submit" class="button is-primary is-medium" :disabled="!origin || !date || searching">
-          <fa-icon v-if="searching" icon="circle-notch" spin aria-hidden="true" />
-          <fa-icon v-else icon="search" aria-hidden="true" />
-          <span>{{ $gettext('See the reachable routes') }}</span>
+        <button
+          type="submit"
+          class="button is-primary"
+          :class="{ 'is-loading': searching }"
+          :disabled="!origin || !date || searching"
+        >
+          <fa-icon icon="search" aria-hidden="true" />
+          <span class="ml-1">{{ $gettext('See the reachable routes') }}</span>
         </button>
       </div>
     </div>
@@ -96,7 +103,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, useId, watch } from 'vue';
+import { computed, ref, useId, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
 import HubSelect from '@/components/itinevert/HubSelect.vue';
@@ -107,6 +114,7 @@ import { buildListingQuery } from '@/js/itinevert-landing';
 import {
   DANGEROUS_LEVEL,
   ITINEVERT_ACTIVITIES,
+  hasLevels,
   ITINEVERT_LEVEL_IDS,
   type ItinevertActivity,
   type ItinevertLevelId,
@@ -147,6 +155,8 @@ const activity = ref<ItinevertActivity>('hiking');
 // the level of the mockup chosen first
 const level = ref<ItinevertLevelId>('family');
 const searching = ref(false);
+// paragliding and slacklining have no rating on their routes: only the activity filters
+const withLevels = computed(() => hasLevels(activity.value));
 
 // whether each hub has its search of the new date in cache
 watch(date, () => void loadHubs());
@@ -160,27 +170,37 @@ function levelTitle(levelId: ItinevertLevelId): string {
     case 'confirmed':
       return $gettext('Confirmed');
     case 'expert':
-      return $gettext('Expert: exposed alpine terrain');
+      return $gettext('Expert');
     default:
       return $gettext('I choose my filters');
   }
 }
 
+/** What a level is for, whatever the activity */
+function levelText(levelId: ItinevertLevelId): string {
+  switch (levelId) {
+    case 'family':
+      return $gettext('Easy and short, one day at most.');
+    case 'regular':
+      return $gettext('Sustained outings on good terrain.');
+    case 'confirmed':
+      return $gettext('Varied terrain, long days.');
+    case 'expert':
+      return $gettext('Exposed terrain, where a fall can be fatal.');
+    default:
+      return $gettext('Only the activity: you set the rest.');
+  }
+}
+
 /** What a level filters, for the chosen activity */
-function summaryOf(levelId: ItinevertLevelId): string {
+function filtersOf(levelId: ItinevertLevelId): string {
   const preset = levelPreset(levelId, activity.value);
   const parts: string[] = [];
   if (preset.rating) {
     parts.push($gettext('%{min} to %{max}', { min: preset.rating.min, max: preset.rating.max }));
   }
   if (preset.heightDiffMax !== undefined) {
-    parts.push($gettext('less than %{meters} m of height difference', { meters: String(preset.heightDiffMax) }));
-  }
-  if (preset.oneDay) {
-    parts.push($gettext('one day at most'));
-  }
-  if (levelId === DANGEROUS_LEVEL) {
-    parts.push($gettext('exposed passages where a fall can be fatal'));
+    parts.push($gettext('< %{meters} m', { meters: String(preset.heightDiffMax) }));
   }
   return parts.length ? parts.join(' · ') : $gettext('No filter added');
 }
@@ -196,7 +216,10 @@ async function search() {
     // computed before the listing reads it
     await ensureItinevertSearch(searchQuery);
     rememberSelectedHub();
-    await router.push({ name: 'routes', query: buildListingQuery(searchQuery, level.value, activity.value) });
+    await router.push({
+      name: 'routes',
+      query: buildListingQuery(searchQuery, withLevels.value ? level.value : 'custom', activity.value),
+    });
   } catch (error) {
     errorMessage.value = errorMessageOf(error);
   } finally {
@@ -217,6 +240,13 @@ async function search() {
   border-radius: var(--c2c-radius);
   background: var(--app-surface);
   box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
+  container-type: inline-size;
+}
+
+.landing-search-title {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
 }
 
 .landing-search-activities,
@@ -236,7 +266,7 @@ async function search() {
 .landing-activities {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem;
+  gap: 0.5rem 0;
 }
 
 .landing-activity {
@@ -244,13 +274,14 @@ async function search() {
   flex-direction: column;
   align-items: center;
   gap: 0.25rem;
-  width: 6.5rem;
+  width: 5.75rem;
   padding: 0;
   border: 0;
   background: none;
   color: var(--c2c-grey-dark);
   font: inherit;
-  font-size: 0.85rem;
+  font-size: 0.8rem;
+  line-height: 1.2;
   text-align: center;
   cursor: pointer;
 
@@ -280,50 +311,90 @@ html[data-theme='dark'] .landing-activity-icon {
   box-shadow: 0 0 0 1px var(--app-dark-border);
 }
 
+/* the cards of the levels: all of the same size, the title, what it is for, then its filters at the bottom */
 .landing-levels {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
   gap: 0.75rem;
+
+  /* from the width of the box, not of the window (media.css) */
+  @container (min-width: 36rem) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  @container (min-width: 56rem) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
 }
 
+/* each level its colour of the site: on its title, and on the card selected */
 .landing-level {
+  --level-color: var(--c2c-grey);
+
   font: inherit;
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  min-height: 7rem;
-  padding: 1rem;
-  border: 2px solid var(--c2c-grey-light);
-  border-radius: 0.5rem;
+  gap: 0.35rem;
+  padding: 0.85rem 1rem;
+  border: 2px solid var(--c2c-grey-lighter);
+  border-radius: var(--c2c-radius);
   background: var(--app-surface);
   color: var(--c2c-text);
+  line-height: 1.3;
   text-align: left;
   cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s;
+
+  &.is-family {
+    --level-color: var(--c2c-green);
+  }
+  &.is-regular {
+    --level-color: var(--c2c-primary);
+  }
+  &.is-confirmed {
+    --level-color: var(--c2c-secondary);
+  }
+  &.is-expert {
+    --level-color: var(--c2c-black);
+  }
+
+  &:hover {
+    border-color: color-mix(in srgb, var(--level-color) 45%, transparent);
+  }
 
   &.is-selected {
-    border-color: var(--c2c-primary);
-    background: var(--c2c-primary-light);
-  }
-
-  &.is-dangerous {
-    border-color: color-mix(in srgb, var(--c2c-danger) 45%, white);
-    color: color-mix(in srgb, var(--c2c-danger) 60%, black);
-
-    /* a light background and dark text: white on this red is too pale to read */
-    &.is-selected {
-      border-color: var(--c2c-danger);
-      background: color-mix(in srgb, var(--c2c-danger) 12%, white);
-    }
+    border-color: var(--level-color);
+    background: color-mix(in srgb, var(--level-color) 10%, var(--app-surface));
   }
 }
 
+/* black on the dark surface: the colour of the text instead */
+html[data-theme='dark'] .landing-level.is-expert {
+  --level-color: var(--c2c-text);
+}
+
+/* darker than the colour itself: the orange and the green are too pale for a text on white */
 .landing-level-title {
-  color: inherit;
-  font-size: 1.1rem;
+  color: color-mix(in srgb, var(--level-color) 80%, black);
+  font-size: 1.05rem;
 }
 
-.landing-level-summary {
-  font-size: 0.9rem;
+html[data-theme='dark'] .landing-level-title {
+  color: color-mix(in srgb, var(--level-color) 80%, white);
+}
+
+.landing-level-text {
+  font-size: 0.85rem;
+}
+
+.landing-level-filters {
+  margin-top: auto;
+  padding-top: 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 600;
 }
 
 /* the town, the hub, the date and the button on one row */
@@ -358,8 +429,10 @@ html[data-theme='dark'] .landing-activity-icon {
   cursor: help;
 }
 
-.landing-search-actions .button {
-  width: 100%;
+/* the button of the site, its own size, at the height of the fields */
+.landing-search-actions {
+  display: flex;
+  align-items: flex-end;
 }
 
 .landing-search-note {

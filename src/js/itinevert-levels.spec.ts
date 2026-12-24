@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { ITINEVERT_ACTIVITIES, ITINEVERT_LEVEL_IDS, levelPreset, levelToQuery } from './itinevert-levels';
+import { hasLevels, ITINEVERT_ACTIVITIES, ITINEVERT_LEVEL_IDS, levelPreset, levelToQuery } from './itinevert-levels';
 
 describe('the levels of the landing page', () => {
   it('has the five levels of the mockup, from the easiest to the choice of the user', () => {
@@ -21,8 +21,17 @@ describe('the levels of the landing page', () => {
     expect(levelToQuery('family', 'rock_climbing')).toMatchObject({ frat: '2,4c' });
   });
 
-  it('has a preset of every level for every activity', () => {
-    for (const activity of ITINEVERT_ACTIVITIES) {
+  it('has the eleven activities of Camptocamp, with levels where their routes have a rating', () => {
+    expect(ITINEVERT_ACTIVITIES).toHaveLength(11);
+    expect(ITINEVERT_ACTIVITIES.filter((activity) => !hasLevels(activity))).toEqual(['paragliding', 'slacklining']);
+    expect(levelToQuery('family', 'paragliding')).toEqual({ act: 'paragliding' });
+    expect(levelToQuery('regular', 'via_ferrata')).toMatchObject({ krat: 'K1,K3', hdif: '0,1200' });
+    expect(levelToQuery('expert', 'ice_climbing')).toMatchObject({ irat: '5+,7+' });
+    expect(levelToQuery('confirmed', 'mountain_biking')).toMatchObject({ mbdr: 'V1,V4' });
+  });
+
+  it('has a preset of every level for every activity with levels', () => {
+    for (const activity of ITINEVERT_ACTIVITIES.filter(hasLevels)) {
       for (const level of ITINEVERT_LEVEL_IDS.filter((id) => id !== 'custom')) {
         expect(levelPreset(level, activity).rating).toBeDefined();
       }

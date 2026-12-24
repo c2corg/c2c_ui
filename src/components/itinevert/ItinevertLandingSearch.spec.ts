@@ -2,6 +2,8 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
+import { ITINEVERT_ACTIVITIES } from '@/js/itinevert-levels';
+
 const getHubs = vi.fn();
 const getReachable = vi.fn();
 
@@ -53,6 +55,10 @@ const mountForm = async (proposition: object = town) => {
   return { wrapper, router };
 };
 
+// the buttons of the activities, in the order of the topoguide filter (ITINEVERT_ACTIVITIES)
+const HIKING = ITINEVERT_ACTIVITIES.indexOf('hiking');
+const SNOWSHOEING = ITINEVERT_ACTIVITIES.indexOf('snowshoeing');
+
 describe('ItinevertLandingSearch', () => {
   beforeEach(() => {
     window.localStorage.clear();
@@ -82,7 +88,7 @@ describe('ItinevertLandingSearch', () => {
   it('starts with the first level, and has the activity alone when the user chooses the filters', async () => {
     const { wrapper, router } = await mountForm();
     expect(wrapper.findAll('.landing-level')[0].attributes('aria-pressed')).toBe('true');
-    await wrapper.findAll('.landing-activity')[1].trigger('click');
+    await wrapper.findAll('.landing-activity')[SNOWSHOEING].trigger('click');
     await wrapper.findAll('.landing-level')[4].trigger('click');
     await wrapper.find('input[type=date]').setValue('2026-12-19');
     await flushPromises();
@@ -99,10 +105,8 @@ describe('ItinevertLandingSearch', () => {
   it('tells what each level filters, the dangerous one in red', async () => {
     const { wrapper } = await mountForm();
     const cards = wrapper.findAll('.landing-level');
-    expect(cards[0].find('.landing-level-summary').text()).toBe(
-      'T1 to T2 · less than 600 m of height difference · one day at most'
-    );
-    expect(cards[3].find('.landing-level-summary').text()).toContain('T4 to T5');
+    expect(cards[0].find('.landing-level-filters').text()).toBe('T1 to T2 · < 600 m');
+    expect(cards[3].find('.landing-level-filters').text()).toBe('T4 to T5');
     expect(cards[3].classes()).toContain('is-dangerous');
     await cards[3].trigger('click');
     expect(cards[3].classes()).toContain('is-selected');
@@ -113,16 +117,33 @@ describe('ItinevertLandingSearch', () => {
   it('chooses the activity with its icon button', async () => {
     const { wrapper, router } = await mountForm();
     const buttons = wrapper.findAll('.landing-activity');
-    expect(buttons[0].attributes('aria-pressed')).toBe('true');
-    await buttons[1].trigger('click');
-    expect(buttons[1].attributes('aria-pressed')).toBe('true');
-    expect(buttons[0].attributes('aria-pressed')).toBe('false');
+    expect(buttons).toHaveLength(11);
+    expect(buttons[HIKING].attributes('aria-pressed')).toBe('true');
+    await buttons[SNOWSHOEING].trigger('click');
+    expect(buttons[SNOWSHOEING].attributes('aria-pressed')).toBe('true');
+    expect(buttons[HIKING].attributes('aria-pressed')).toBe('false');
     await wrapper.find('input[type=date]').setValue('2026-12-19');
     await flushPromises();
     await wrapper.find('form').trigger('submit');
     await flushPromises();
 
     expect(router.currentRoute.value.query.act).toBe('snowshoeing');
+  });
+
+  it('hides the levels of an activity without rating, and searches with the activity only', async () => {
+    const { wrapper, router } = await mountForm();
+    await wrapper.findAll('.landing-activity')[ITINEVERT_ACTIVITIES.indexOf('paragliding')].trigger('click');
+    expect(wrapper.find('.landing-search-levels').exists()).toBe(false);
+    await wrapper.find('input[type=date]').setValue('2026-12-19');
+    await flushPromises();
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+
+    expect(router.currentRoute.value.query).toEqual({
+      act: 'paragliding',
+      itv: 'stop_area:1,2026-12-19',
+      itvp: '5.715,45.191',
+    });
   });
 
   it('shows when the search of the hub is not computed yet', async () => {
