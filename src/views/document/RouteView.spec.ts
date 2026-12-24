@@ -4,8 +4,10 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 
 import RouteView from './RouteView.vue';
 import TransportsBox from './utils/boxes/TransportsBox.vue';
+import LabelValue from './utils/field-viewers/LabelValue.vue';
 
 import { ApiData } from '@/js/apis/BaseApi';
+import { fakeNgettext } from '@/js/gettext-test-utils';
 
 const route = {
   document_id: 12,
@@ -42,10 +44,11 @@ const mountAt = async (path: string, props = {}) => {
     props,
     global: {
       plugins: [router],
-      stubs: { LoadingNotification: true, FieldView: true, EditLink: true, RouterLink: true },
+      stubs: { LoadingNotification: true, FieldView: true, LabelValue: false, EditLink: true, RouterLink: true },
       config: {
         globalProperties: {
           $gettext: (s: string) => s,
+          $ngettext: fakeNgettext,
           $screen: { isMobile: false },
           $filters: { uppercaseFirstLetter: (s: string) => s },
           $language: { current: 'fr', getIsoLanguageTerritory: (lang: string) => lang },
@@ -78,5 +81,16 @@ describe('RouteView', () => {
     const wrapper = await mountAt('/routes/print', { draft: structuredClone(route) });
 
     expect(wrapper.findComponent(TransportsBox).exists()).toBe(false);
+  });
+
+  it.each([
+    [['1'], '1 day'],
+    [['1', '2'], '1, 2 days'],
+    [['10+'], '10+ days'],
+  ])('gives the durations %j as %s', async (durations, text) => {
+    const wrapper = await mountAt('/routes/print', { draft: { ...structuredClone(route), durations } });
+    const field = wrapper.findAllComponents(LabelValue).find((label) => label.props('label') === 'durations');
+
+    expect(field?.text()).toBe(`durations ${text}`);
   });
 });

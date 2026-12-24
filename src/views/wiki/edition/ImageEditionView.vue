@@ -48,7 +48,7 @@
         </div>
       </form-section>
 
-      <form-section :title="$gettext('geolocation')" :sub-title="$gettext('Precise localisation of the shooting')">
+      <form-section :title="$gettext('Geolocation')" :sub-title="$gettext('Precise localisation of the shooting')">
         <div class="columns is-multiline">
           <form-field class="is-6" :document="document" :field="fields.elevation" />
         </div>

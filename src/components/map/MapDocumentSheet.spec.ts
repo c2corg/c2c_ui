@@ -7,6 +7,7 @@ import MapDocumentSheet from './MapDocumentSheet.vue';
 import { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
+import { fakeNgettext } from '@/js/gettext-test-utils';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
 const router = createRouter({
@@ -24,6 +25,7 @@ const router = createRouter({
 const names: Record<string, string> = { r: 'route', w: 'waypoint', o: 'outing' };
 const globalProperties = {
   $gettext: (text: string) => text,
+  $ngettext: fakeNgettext,
   $language: { current: 'fr' },
   $filters: { uppercaseFirstLetter: (text: string) => text, stripMarkdown: (text: string) => text },
   $dateUtils: { toLocalizedString: (date: string) => `on ${date}` },
@@ -110,7 +112,7 @@ describe('MapDocumentSheet', () => {
     const wrapper = mountSheet(route(7, 'Tour des Cerces', { height_diff_up: 900, durations: ['2', '3'] }));
 
     expect(tileLabels(wrapper)).toEqual(['height_diff_up', 'durations']);
-    expect(wrapper.text()).toContain('2–3 day(s)');
+    expect(wrapper.text()).toContain('2–3 days');
   });
 
   it('picks the facts by activity, and gives the line of the subtitle up when it has nothing to tell', () => {
