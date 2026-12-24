@@ -145,6 +145,25 @@ describe('layoutCards', () => {
     stop();
   });
 
+  it.each([
+    // a phone: one card and a part of the next, never a card wider than the row
+    [360, '1.35'],
+    // three cards of 14rem fit: two and a part of the third
+    [720, '2.65'],
+  ])('shows the cards of a row %ipx wide that scrolls %s at a time', (width, shown) => {
+    const clientWidth = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
+    const container = containerOf(html);
+    const stop = layoutCards(container, {
+      scroll: { previous: 'Previous', next: 'Next', previousIcon: '<svg></svg>', nextIcon: '<svg></svg>' },
+    });
+    const block = container.querySelector<HTMLElement>('.markdown-cards > [c2c\\:role="cards"]')!;
+
+    expect(block.classList.contains('is-scrolling')).toBe(true);
+    expect(block.style.getPropertyValue('--markdown-cards-shown')).toBe(shown);
+    stop();
+    clientWidth.mockRestore();
+  });
+
   it('knows the kind of a link', () => {
     expect(cardKind(null)).toBe('text');
     const link = (attributes: string) => {
