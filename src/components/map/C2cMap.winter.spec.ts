@@ -6,7 +6,7 @@ import { defineComponent, h, nextTick } from 'vue';
 import type { Router } from 'vue-router';
 
 import C2cMap from './C2cMap.vue';
-import type { MapPointerHandler } from './map-extension';
+import type { MapLoaded, MapPointerHandler } from './map-extension';
 import { type FakeMap, resetMocks, state } from './maplibre-mock';
 import { mountMap as mount } from './test-utils';
 
@@ -477,6 +477,44 @@ describe('C2cMap, the layers of winter', () => {
       expect(sheet(wrapper).exists()).toBe(true);
       await click(map, { shiftKey: true });
       expect(cardOpen()).toBe(false);
+      expect(sheet(wrapper).exists()).toBe(true);
+      wrapper.unmount();
+    });
+    it('stays off just after a tap when newer data comes, and any card leaves its sheet to the routes with Shift', async () => {
+      const { wrapper, map } = await mountWinter();
+      const { sheet: cards } = wrapper.findComponent(C2cMap).emitted('loaded')![0][0] as MapLoaded;
+      const Card = defineComponent({
+        props: { opening: Boolean, level: { type: Number, default: 0 } },
+        setup: (props) => () => h('div', { class: ['test-card', { off: props.opening }] }, String(props.level)),
+      });
+      const card = () => wrapper.find('.test-card');
+      const event = (originalEvent: object) => ({ originalEvent, point: { x: 10, y: 10 } }) as never;
+      const owner = Symbol('card');
+      vi.useFakeTimers();
+      try {
+        cards.open(Card, { level: 2 }, event({ pointerType: 'touch' }), { owner });
+        await nextTick();
+        expect(card().classes()).toContain('off');
+        cards.open(Card, { level: 3 }, undefined, { owner });
+        await nextTick();
+        expect(card().text()).toBe('3');
+        expect(card().classes()).toContain('off');
+        vi.advanceTimersByTime(500);
+        await nextTick();
+        expect(card().classes()).not.toContain('off');
+      } finally {
+        vi.useRealTimers();
+      }
+
+      await showRoutes();
+      answers = [[route(1)]];
+      await click(map);
+      expect(card().exists()).toBe(false);
+      expect(sheet(wrapper).exists()).toBe(true);
+      await click(map, { shiftKey: true });
+      cards.open(Card, {}, event({ shiftKey: true }), { owner });
+      await nextTick();
+      expect(card().exists()).toBe(false);
       expect(sheet(wrapper).exists()).toBe(true);
       wrapper.unmount();
     });

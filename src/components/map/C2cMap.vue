@@ -3061,11 +3061,17 @@ watch(
 function notifyLoaded(created: MapLibreMap) {
   const sheet: OverlaySheet = {
     open(component, cardProps, event, { owner, underRoutes = false } = {}) {
-      if (underRoutes && routeSheetShown.value) {
+      const shown = protectionSheet.value;
+      // not a click, but newer data for the card shown: it keeps its place and, just after a tap, its links off
+      if (!event && shown && shown.owner === (owner ?? component)) {
+        protectionSheet.value = { component: markRaw(component), props: cardProps, owner: shown.owner };
+        return;
+      }
+      if (routeSheetShown.value) {
         // the click with Shift is for the selection of the ski routes, whose sheet stays
-        if (shiftClick) return;
+        if (event && shiftClick) return;
         // without: only the selection goes, the answer for a route under this click is still wanted
-        clearRoutes();
+        if (underRoutes) clearRoutes();
       }
       openProtectionCard(component, cardProps, !!event && isTouch(event), owner);
     },

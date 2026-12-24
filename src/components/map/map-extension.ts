@@ -6,7 +6,8 @@ import type { Component } from 'vue';
 // The sheet of the documents of C2cMap, for the card of what is clicked (a station, the region of a bulletin, a sensitive
 // area, the airspaces): one at a time, closed by any click in the map, Escape or its button. The component is a
 // DocumentSheet with the class `map-document-sheet` and a `close` event; after a tap (the event of the click), the click a
-// phone sends does not follow its links.
+// phone sends does not follow its links. A click with Shift opens nothing in place of the ski routes selected. Opened
+// again by its owner without an event, it only takes the new props.
 export interface OverlaySheet {
   open(
     component: Component,
@@ -15,7 +16,7 @@ export interface OverlaySheet {
     options?: {
       // what close() and isOpen() know it by, the component when absent
       owner?: SheetOwner;
-      // a ski route found under the same click takes its place, and it leaves theirs to the ones selected with Shift
+      // a ski route found under the same click takes its place
       underRoutes?: boolean;
     }
   ): void;
