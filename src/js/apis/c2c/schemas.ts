@@ -1467,3 +1467,23 @@ export const videoCredit = z.object({
 export type VideoCredit = z.output<typeof videoCredit>;
 
 export const videoCredits = z.object({ videos: z.array(videoCredit) });
+
+// GET /routes/:id/crowding: by month, the outings of a route and what they say of the crowd (frequentation), and the
+// route ranked among the routes of the same activity (v6_api web/route_crowding.py); no months for a route with fewer
+// than 20 outings
+export const crowdingMonth = z.object({
+  month: z.number(),
+  outings: z.number(),
+  frequentation: z.object({ quiet: z.number(), some: z.number(), crowded: z.number(), overcrowded: z.number() }),
+  in_season: z.boolean(),
+});
+
+export const routeCrowding = z.object({
+  outings: z.number(),
+  rated: z.number(),
+  // 0 (the least crowded of the activity) to 1; null with fewer than 10 outings telling it
+  rank: z.nullable(z.number()),
+  months: z.array(crowdingMonth),
+});
+
+export type RouteCrowding = z.output<typeof routeCrowding>;

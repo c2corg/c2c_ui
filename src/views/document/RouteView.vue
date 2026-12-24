@@ -110,6 +110,9 @@
             </template>
           </markdown-section>
 
+          <!-- when to go, under the remarks: how crowded the route is by month -->
+          <when-to-go-box v-if="!version && document.document_id" :document="document" />
+
           <fundraiser-banner :document="document" />
 
           <markdown-section :document="document" :field="fields.gear">
@@ -167,6 +170,7 @@ import RecentOutingsBox from './utils/boxes/RecentOutingsBox.vue';
 import RoutesBox from './utils/boxes/RoutesBox.vue';
 import ToolBox from './utils/boxes/ToolBox.vue';
 import TransportsBox from './utils/boxes/TransportsBox.vue';
+import WhenToGoBox from './utils/boxes/WhenToGoBox.vue';
 import { documentViewProps, useDocumentView } from './utils/document-view';
 import ActivitiesField from './utils/field-viewers/ActivitiesField.vue';
 import DoubleNumericField from './utils/field-viewers/DoubleNumericField.vue';
