@@ -784,7 +784,8 @@ div[c2c\:role='cards'] {
 .markdown-card-title {
   font-weight: 600;
 
-  /* two lines at most: the cards of a row keep close heights */
+  /* the title and the facts of the document on two lines at most, the description on three: the cards of a row keep
+     the same shape */
   > a {
     display: -webkit-box;
     overflow: hidden;
@@ -801,8 +802,18 @@ div[c2c\:role='cards'] {
   }
 }
 
+.markdown-card-body:has(.document-preview-card-facts) .markdown-card-title > a {
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+}
+
 .markdown-card-description {
+  display: -webkit-box;
+  overflow: hidden;
   font-size: 0.9rem;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
 }
 
 /* the lines of a card are spaced by its body: not the margin of the paragraphs of a text (.content p), an empty line */

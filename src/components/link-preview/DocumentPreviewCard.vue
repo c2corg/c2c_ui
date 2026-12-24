@@ -95,13 +95,20 @@ function onImageError(event: Event) {
 
 .document-preview-card-facts {
   display: flex;
-  flex-wrap: wrap;
+  /* one line: with the title, the two lines of the top of the card */
+  overflow: hidden;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 0.25rem 0.75rem;
   /* the lines of the card are spaced by its body (Markdown.vue) */
   margin: 0;
   font-size: 0.85rem;
   line-height: 1.4;
+
+  /* cut at the end of the line, not squeezed */
+  > :deep(*) {
+    flex-shrink: 0;
+  }
 
   /* the icons, as on the cards of the documents */
   :deep(.card-icon) {
