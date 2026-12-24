@@ -1255,6 +1255,27 @@ describe('CameraView', () => {
       wrapper.unmount();
     });
 
+    it('leaves nothing of the drawing over the camera without sensors', async () => {
+      vi.stubGlobal('DeviceOrientationEvent', undefined);
+      const frames: FrameRequestCallback[] = [];
+      vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback));
+      const clearRect = vi.fn();
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ clearRect } as never);
+      const wrapper = mountView();
+      await flushPromises();
+      const vm = wrapper.vm as unknown as { placed: object[]; drawing: boolean };
+      // a name of the drawing, then back to the camera
+      vm.drawing = true;
+      vm.placed = [{}];
+      clearRect.mockClear();
+      await switchView(wrapper);
+      frames.splice(0).forEach((frame) => frame(0));
+      expect(vm.placed).toEqual([]);
+      // the lines and the names, and the small map
+      expect(clearRect).toHaveBeenCalledTimes(2);
+      wrapper.unmount();
+    });
+
     it('asks for the shading once drawn, then for that of another theme, not that of another terrain', async () => {
       const [lon, lat] = HERE;
       const sheet = (theme: string, east = 0) => ({ lon: lon + east, lat, theme, columns: 1, rows: 1 });

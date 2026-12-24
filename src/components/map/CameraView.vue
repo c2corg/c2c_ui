@@ -972,10 +972,22 @@ function settle(): boolean {
   return true;
 }
 
+// nowhere to look (no sensor, the drawing left): nothing of it stays over the camera, to see nor to tap
+function clearDrawn() {
+  placed = [];
+  drawn = null;
+  for (const canvas of [canvasElement.value, miniMapElement.value])
+    canvas?.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
+}
+
 function draw() {
   frame = 0;
   const canvas = canvasElement.value;
-  if (!canvas || !canvas.width || !(rotation || look)) return;
+  if (!canvas || !canvas.width) return;
+  if (!rotation && !look) {
+    clearDrawn();
+    return;
+  }
   if (settle()) scheduleDraw();
   if (rotation) checkTurn(cameraFrame(rotation, screenAngle()));
   const view = currentView();
