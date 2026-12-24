@@ -38,8 +38,11 @@ describe('the values of a weather station', () => {
     expect([0, 22, 23, 90, 225, 337, 338, 360].map(compassPoint)).toEqual([0, 0, 1, 2, 5, 7, 0, 0]);
   });
 
-  it('holds a value older than a day and a half for old', () => {
-    expect(isStale('2026-12-23T03:00:00Z', now)).toBe(false);
-    expect(isStale('2026-12-22T17:00:00Z', now)).toBe(true);
+  it('holds a value older than a day and a half for old, later for the daily files of Météo-France', () => {
+    expect(isStale('2026-12-23T03:00:00Z', 'arpa_piemonte', now)).toBe(false);
+    expect(isStale('2026-12-22T17:00:00Z', 'arpa_piemonte', now)).toBe(true);
+    expect(isStale('2026-12-22T17:00:00Z', 'meteofrance', now)).toBe(false);
+    expect(isStale('2026-12-22T00:00:00Z', 'meteofrance', now)).toBe(false);
+    expect(isStale('2026-12-21T23:00:00Z', 'meteofrance', now)).toBe(true);
   });
 });

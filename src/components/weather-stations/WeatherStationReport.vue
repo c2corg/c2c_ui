@@ -67,7 +67,7 @@ import { gifStationOf, seasonChartUrl, weekChartUrl } from '@/views/portals/snow
 
 const props = defineProps<{
   stationId: string;
-  /** The station as the list of stations gave it: shown before the observations come, and if they do not */
+  /** The station as the list of stations gave it: shown until the observations come, and if they do not */
   station?: WeatherStation;
   /** No link to the charts of Météo-France where they are beside */
   withoutGif?: boolean;
@@ -105,7 +105,8 @@ function load() {
 watch(() => props.stationId, load, { immediate: true });
 onBeforeUnmount(() => request?.abort());
 
-const shown = computed(() => props.station ?? observations.value?.station);
+// the station as it is now once the observations come: the list of the map is read once, and grows old
+const shown = computed(() => observations.value?.station ?? props.station);
 const isEmpty = computed(() => !!observations.value && !observations.value.times.length);
 const metadataUrl = computed(() => httpUrl(shown.value?.metadata_url));
 const gif = computed(() => (props.withoutGif ? undefined : gifStationOf(props.stationId)));
@@ -146,7 +147,7 @@ const readings = computed(() => {
         value: format(reading),
         time: reading.time,
         formattedTime: formatTime(reading.time, language),
-        stale: isStale(reading.time),
+        stale: isStale(reading.time, station.provider),
       },
     ];
   };

@@ -4,11 +4,15 @@
 // the time zone of every time shown
 export const TIME_ZONE = 'Europe/Paris';
 
-// a value older than this is not the current one. The files of Météo-France are read once a day and are up to 27 hours
-// old by then: that much is normal
-export const STALE_AFTER = 36 * 60 * 60 * 1000;
+const HOUR = 60 * 60 * 1000;
 
-export const isStale = (time: string, now = Date.now()) => now - Date.parse(time) > STALE_AFTER;
+// a value older than this is not the current one. The files of Météo-France are read once a day: by the next evening,
+// the newest value of a station read by an observer in the morning is already a day and a half old
+const STALE_AFTER: Record<string, number> = { meteofrance: 54 * HOUR };
+const STALE_AFTER_DEFAULT = 36 * HOUR;
+
+export const isStale = (time: string, provider: string, now = Date.now()) =>
+  now - Date.parse(time) > (STALE_AFTER[provider] ?? STALE_AFTER_DEFAULT);
 
 // the API gives the wind in m/s
 export const kmh = (metresPerSecond: number) => metresPerSecond * 3.6;

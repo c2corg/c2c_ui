@@ -15,7 +15,17 @@ import * as toasts from '@/js/toast';
 const feature = (id: string, name: string, properties: Record<string, unknown> = {}) => ({
   type: 'Feature',
   geometry: { type: 'Point', coordinates: [7.15, 44.18] },
-  properties: { id, name, elevation: 1912, sensors: ['snow_depth'], latest: {}, ...properties },
+  properties: {
+    id,
+    name,
+    provider: id.split(':')[0],
+    attribution: 'Météo-France',
+    license: 'Licence Ouverte 2.0',
+    elevation: 1912,
+    sensors: ['snow_depth'],
+    latest: {},
+    ...properties,
+  },
 });
 // the list of the stations of the API, or the one of the nearest
 const stations = (...features: ReturnType<typeof feature>[]) =>
@@ -118,6 +128,16 @@ describe('SnowStationsView', () => {
     expect(wrapper.find('.unavailable').text()).toBe('The weather stations are not available for now.');
   });
 
+  it('takes an empty list of stations for unavailable: none harvested yet', async () => {
+    stations();
+    const { wrapper } = await mountView('/snow-stations?open=corsica');
+    await flushPromises();
+    expect(wrapper.find('.near-me').exists()).toBe(false);
+    expect(wrapper.find('.unavailable').text()).toBe('The weather stations are not available for now.');
+    expect(wrapper.findAll('img')).toHaveLength(2);
+    expect(wrapper.find('.source').text()).toContain('Source:');
+  });
+
   it('asks for the list once, and for a chart only when it is opened', async () => {
     const sponde = snowStations.find((station) => station.code === 'SPOND')!;
     const get = stations(feature(weatherStationId(sponde)!, 'SPONDE-NIVOSE'));
@@ -149,7 +169,11 @@ describe('SnowStationsView', () => {
           temperature: { value: -1.4, time: '2026-10-01T03:00:00Z' },
         },
       }),
-      feature('arpa_piemonte:PIE_001', 'Argentera', { distance: 23456 })
+      feature('arpa_piemonte:PIE_001', 'Argentera', {
+        distance: 23456,
+        attribution: 'ARPA Liguria',
+        license: 'CC BY 4.0',
+      })
     );
     vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-12-24T06:00:00Z') });
     vi.spyOn(geolocation, 'getPosition').mockResolvedValue({ longitude: 7.15004, latitude: 44.18006 } as never);
@@ -170,14 +194,22 @@ describe('SnowStationsView', () => {
     expect(snow.find('time').text()).toBe('24 Dec, 04:00');
     expect(snow.classes()).not.toContain('is-stale');
     expect(temperature.classes()).toContain('is-stale');
+    // each card credits its own provider
+    expect(isola.find('.nearby-credit').text()).toBe('Data: Météo-France (Licence Ouverte 2.0)');
+    expect(argentera.find('.nearby-credit').text()).toBe('Data: ARPA Liguria (CC BY 4.0)');
+    expect(wrapper.find('.intro').text()).toContain('mountain weather stations');
+    expect(wrapper.find('.source').text()).toContain('Source of the images:');
 
     expect(wrapper.findComponent(WeatherStationReport).exists()).toBe(false);
     await argentera.find('.chart-toggle').trigger('click');
     expect(wrapper.findComponent(WeatherStationReport).props('stationId')).toBe('arpa_piemonte:PIE_001');
+    // the report gives the credit then
+    expect(argentera.find('.nearby-credit').exists()).toBe(false);
   });
 
   it('says why there is no station near: a position refused, a failure, none found', async () => {
-    const get = stations();
+    // none near, not none at all: the list of all of them has one
+    const get = stations(feature('meteofrance:06073005', 'ISOLA 2000'));
     const position = vi.spyOn(geolocation, 'getPosition').mockRejectedValueOnce(new Error('Location refused.'));
     const notify = vi.spyOn(toasts, 'notify').mockImplementation(() => {});
     const { wrapper } = await mountView('/snow-stations');
@@ -190,6 +222,9 @@ describe('SnowStationsView', () => {
     expect(button.attributes('disabled')).toBeUndefined();
 
     position.mockResolvedValue({ longitude: 7, latitude: 44 } as never);
+    get.mockImplementation(
+      () => Promise.resolve(httpResponse({ data: { type: 'FeatureCollection', features: [] } })) as never
+    );
     await button.trigger('click');
     await flushPromises();
     expect(wrapper.find('.near-me').text()).toContain('No weather station found.');

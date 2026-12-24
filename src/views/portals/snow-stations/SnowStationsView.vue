@@ -4,9 +4,12 @@
     <h1 class="title is-1 has-text-centered" v-translate>Automatic snow stations</h1>
     <p class="intro has-text-centered">
       {{
-        $gettext(
-          'Wind, temperature and snow depth over the last 7 days, measured by the automatic stations of Météo-France.'
-        )
+        // with the weather stations of the API, the page is not only about the charts of Météo-France
+        stations
+          ? $gettext('Snow depth, temperature and wind of the mountain weather stations over the last 7 days.')
+          : $gettext(
+              'Wind, temperature and snow depth over the last 7 days, measured by the automatic stations of Météo-France.'
+            )
       }}
     </p>
 
@@ -34,6 +37,10 @@
               <span v-if="value.stale" class="tag">{{ $gettext('Old value') }}</span>
             </li>
           </ul>
+          <!-- each provider has its own credit; the report, once open, gives it -->
+          <p v-if="!openCharts.has(`near:${station.id}`)" class="is-size-7 nearby-credit">
+            {{ $gettext('Data: %{credit}', { credit: `${station.attribution} (${station.license})` }) }}
+          </p>
           <button
             type="button"
             class="button is-small chart-toggle"
@@ -116,7 +123,7 @@
       </div>
     </section>
     <p class="source has-text-centered is-size-7">
-      {{ $gettext('Source:', 'data') }}
+      {{ stations ? $gettext('Source of the images:') : $gettext('Source:', 'data') }}
       <a href="https://meteofrance.com/meteo-montagne" target="_blank" rel="noopener">Météo-France</a>
     </p>
   </div>
@@ -200,8 +207,9 @@ onBeforeUnmount(() => request.abort());
 
 c2c.getWeatherStations({}, request.signal).then(
   ({ data }) => {
-    // an answer that is not the one of the API (a page in the place of the route)
-    if (!Array.isArray(data.features)) unavailable.value = true;
+    // no station at all while the API harvests none yet; or an answer that is not the one of the API (a page in the place
+    // of the route)
+    if (!Array.isArray(data.features) || !data.features.length) unavailable.value = true;
     else stations.value = new Map(data.features.map(({ properties }) => [properties.id, properties]));
   },
   () => (unavailable.value = !request.signal.aborted)
@@ -254,7 +262,7 @@ const placeOf = ({ elevation, distance }: WeatherStation) =>
     .join(' · ');
 
 // the latest snow depth and temperature, each with its own time
-const valuesOf = ({ latest = {} }: WeatherStation) =>
+const valuesOf = ({ provider, latest = {} }: WeatherStation) =>
   [
     { key: 'snow_depth', label: $gettext('Snow depth'), format: formatSnowDepth },
     { key: 'temperature', label: $gettext('Temperature'), format: formatTemperature },
@@ -267,7 +275,7 @@ const valuesOf = ({ latest = {} }: WeatherStation) =>
         value: format(reading.value, $language.current),
         time: reading.time,
         formattedTime: formatTime(reading.time, $language.current),
-        stale: isStale(reading.time),
+        stale: isStale(reading.time, provider),
       },
     ];
   });

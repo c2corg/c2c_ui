@@ -79,12 +79,12 @@ describe('WeatherStationReport', () => {
   });
 
   it('does not show an old value as current, nor a value never measured', async () => {
-    answer(observations());
     const station = {
       ...STATION,
       sensors: ['snow_depth', 'temperature', 'wind'],
       latest: { snow_depth: { value: 80, time: '2026-10-09T03:00:00Z' } },
     };
+    answer(observations(station));
     const wrapper = mountReport({ station });
     await flushPromises();
     expect(reading(wrapper, 'snow_depth').classes()).toContain('is-stale');
@@ -114,13 +114,14 @@ describe('WeatherStationReport', () => {
     // no sensor of snow or temperature: no row for them
     expect(wrapper.findAll('.weather-station-readings > div')).toHaveLength(2);
 
-    await wrapper.setProps({
-      station: {
-        ...station,
-        latest: { ...station.latest, wind_direction: { value: 90, time: '2026-12-23T00:00:00Z' } },
-      },
-    });
-    expect(reading(wrapper, 'wind_speed').find('strong').text()).toBe('18\u00a0km/h');
+    const older = {
+      ...station,
+      latest: { ...station.latest, wind_direction: { value: 90, time: '2026-12-23T00:00:00Z' } },
+    };
+    answer({ station: older, times: [time], series: { wind_speed: [5] } });
+    const other = mountReport({ station: older });
+    await flushPromises();
+    expect(reading(other, 'wind_speed').find('strong').text()).toBe('18\u00a0km/h');
   });
 
   it('credits the provider and links its page and the charts of Météo-France', async () => {
@@ -142,6 +143,24 @@ describe('WeatherStationReport', () => {
       ],
     ]);
     expect(links(mountReport({ stationId: id, station: { ...STATION, id }, withoutGif: true }))).toHaveLength(1);
+  });
+
+  it('takes the station of the observations over that of the list, which is read once', async () => {
+    const fresh = { ...STATION, latest: { snow_depth: { value: 61, time: '2026-12-24T05:00:00Z' } } };
+    answer(observations(fresh));
+    const wrapper = mountReport();
+    expect(reading(wrapper, 'snow_depth').find('strong').text()).toBe('52\u00a0cm');
+    await flushPromises();
+    expect(reading(wrapper, 'snow_depth').find('strong').text()).toBe('61\u00a0cm');
+  });
+
+  it('charts what the answer has: a variable without a value in the period is not in the series', async () => {
+    answer({ station: STATION, times: ['2026-12-24T04:00:00Z'], series: { temperature: [-1.4] } });
+    const wrapper = mountReport();
+    await flushPromises();
+    expect(wrapper.find('[data-test="snowDepth"]').exists()).toBe(false);
+    expect(wrapper.find('[data-test="temperature"]').exists()).toBe(true);
+    expect(wrapper.text()).toContain('No snow depth measured over the last 7 days.');
   });
 
   it('says when the station is read by an observer', async () => {
