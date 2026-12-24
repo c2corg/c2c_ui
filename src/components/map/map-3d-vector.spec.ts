@@ -1,3 +1,4 @@
+// @vitest-environment node
 import type { LayerSpecification, StyleSpecification } from 'maplibre-gl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 

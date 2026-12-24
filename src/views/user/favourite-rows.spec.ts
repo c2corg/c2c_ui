@@ -1,3 +1,4 @@
+// @vitest-environment node
 // The state of an offline copy, as its tags and badges show it
 import { describe, expect, it } from 'vitest';
 

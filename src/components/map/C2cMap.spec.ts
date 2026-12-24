@@ -1,7 +1,7 @@
 import { flushPromises } from '@vue/test-utils';
 import type { FeatureCollection } from 'geojson';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { defineComponent, h, reactive } from 'vue';
+import { type Component, defineComponent, h, reactive } from 'vue';
 import type { LocationQueryRaw, Router } from 'vue-router';
 
 import C2cMap from './C2cMap.vue';
@@ -379,6 +379,21 @@ describe('C2cMap', () => {
         vi.stubGlobal('ResizeObserver', observer);
       }
     });
+    it('scrolls the page to the sheet at the bottom of a map that goes under the window', async () => {
+      const { wrapper } = await mountMap({ documents: [] });
+      const scrollBy = vi.spyOn(window, 'scrollBy').mockReturnValue(undefined);
+      const rect = vi
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockReturnValue({ top: 200, bottom: window.innerHeight + 60 } as DOMRect);
+      wrapper.vm.openSheet(route as never);
+      await flushPromises();
+      expect(wrapper.find('.document-sheet').classes()).not.toContain('is-below');
+      // 60px out of sight, and the room kept under the sheet
+      expect(scrollBy).toHaveBeenCalledWith(expect.objectContaining({ top: 72 }));
+      rect.mockRestore();
+      scrollBy.mockRestore();
+      wrapper.unmount();
+    });
     it('opens an outing of another site on its page there, in a new tab', async () => {
       const outing = {
         type: 'o',
@@ -732,7 +747,7 @@ describe('C2cMap', () => {
     await flushPromises();
     expect(map.layout['IGN maps'].visibility).toBe('visible');
     expect(map.layout['IGN Slopes'].visibility).toBe('visible');
-    expect(map.reloaded).toEqual(['IGN maps']);
+    expect(map.reloaded).toEqual(['IGN maps', 'IGN maps detail']);
     expect(wrapper.find('.c2c-map-offline-chip').exists()).toBe(false);
     wrapper.unmount();
   });
@@ -2425,7 +2440,7 @@ describe('C2cMap', () => {
           'Nivose beacons',
           'ROMMA stations',
           'FlowCapt sensors',
-          'FF Vol Libre',
+          'FFVL beacons',
         ])
       );
       const yetix = useYetixStore();
@@ -2464,7 +2479,7 @@ describe('C2cMap', () => {
         'Nivose beacons',
         'ROMMA stations',
         'FlowCapt sensors',
-        'FF Vol Libre',
+        'FFVL beacons',
       ]);
       offered.wrapper.unmount();
 
@@ -2506,7 +2521,7 @@ describe('C2cMap', () => {
 
       const { wrapper, map, router } = await mountMap({ documents: [], airspacesOverlay: true, syncUrl: true }, '/map');
       const titles = chips(wrapper);
-      expect(titles.indexOf('Airspaces')).toBe(titles.indexOf('FF Vol Libre') + 1);
+      expect(titles.indexOf('Airspaces')).toBe(titles.indexOf('FFVL beacons') + 1);
       expect(map.layout['airspaces-fill'].visibility).toBe('none');
       expect(wrapper.find('.ol-attribution').text()).not.toContain('openAIP');
 
@@ -3274,10 +3289,12 @@ describe('C2cMap', () => {
       const clickOn = (map: FakeMap, originalEvent: Record<string, unknown> = { pointerType: 'mouse' }) =>
         map.fire('click', { point: { x: 10, y: 10 }, lngLat: { lng: 6.8, lat: 45.9 }, originalEvent });
       // the Outings overlay with its tracks drawn, then the view in 3D
-      const show3dTracks = async () => {
+      const show3dTracks = async (component: Component = C2cMap) => {
         vi.spyOn(c2c, 'getOutingsTracks').mockResolvedValue({ data: { documents: [hike], truncated: false } } as never);
         vi.spyOn(c2c, 'getOutingsHeatmap').mockResolvedValue({ data: { buckets: [] } } as never);
-        const mounted = await mountMap({ show3d: true });
+        const { wrapper } = await mount({ show3d: true }, component, '/');
+        await flushPromises();
+        const mounted = { wrapper, map: state.maps[state.maps.length - 1] };
         mounted.map.zoom = 15;
         await mounted.wrapper
           .findAll('.layer-button, .overlay-chip')
@@ -3313,6 +3330,41 @@ describe('C2cMap', () => {
         expect(wrapper.find('.ol-track-panel').isVisible()).toBe(true);
         expect(wrapper.find('.ol-track-panel').text()).toContain('Hike');
         expect(wrapper.find('.map-document-sheet').exists()).toBe(false);
+        wrapper.unmount();
+      });
+
+      it('closes the list for a track the page is done with, not the sheet opened since', async () => {
+        const Owner = defineComponent({
+          setup: () => () =>
+            h(
+              C2cMap,
+              { show3d: true },
+              {
+                'track-actions': ({ close }: { close: () => void }) => h('button', { class: 'done', onClick: close }),
+              }
+            ),
+        });
+        const { wrapper, map } = await show3dTracks(Owner);
+        map.rendered = [trackHit];
+        // one clock to the end: Vue drops the events older than their listener
+        vi.useFakeTimers();
+        const list = async () => {
+          clickOn(map, { pointerType: 'touch' });
+          await vi.advanceTimersByTimeAsync(250);
+        };
+        await list();
+        const done = wrapper.get('.ol-track-panel .done').element as HTMLButtonElement;
+        wrapper.findComponent(C2cMap).vm.openSheet({ ...route, document_id: 99 } as never);
+        await flushPromises();
+        done.click();
+        await flushPromises();
+        expect(wrapper.find('.map-document-sheet').exists()).toBe(true);
+
+        await list();
+        await wrapper.get('.ol-track-panel .done').trigger('click');
+        expect(wrapper.find('.ol-track-panel').isVisible()).toBe(false);
+        expect(wrapper.find('.map-document-sheet').exists()).toBe(false);
+        vi.useRealTimers();
         wrapper.unmount();
       });
 
@@ -4095,12 +4147,13 @@ describe('C2cMap', () => {
       await open3d(wrapper);
       // the TOP 25 at every zoom, also far from the camera (small zooms)
       expect(map.layout['IGN maps'].visibility).toBe('none');
-      expect(map.layout['IGN maps 3D'].visibility).toBe('visible');
-      expect(map.style.sources['IGN maps 3D']).toMatchObject({ minzoom: 6, maxzoom: 16 });
-      expect((map.style.sources['IGN maps 3D'] as { tiles: string[] }).tiles[0]).toMatch(
+      expect(map.layout['IGN maps detail'].visibility).toBe('visible');
+      expect(map.zoomRanges['IGN maps detail']).toEqual([0, 24]);
+      expect(map.style.sources['IGN maps detail']).toMatchObject({ minzoom: 6, maxzoom: 16 });
+      expect((map.style.sources['IGN maps detail'] as { tiles: string[] }).tiles[0]).toMatch(
         /^https:\/\/data\.geopf\.fr\/private\/wmts\?apikey=/
       );
-      expect((map.style.sources['IGN maps 3D'] as { tiles: string[] }).tiles[0]).toContain(
+      expect((map.style.sources['IGN maps detail'] as { tiles: string[] }).tiles[0]).toContain(
         'LAYER=GEOGRAPHICALGRIDSYSTEMS.MAPS.SCAN25TOUR&'
       );
       // a raster map with its own relief: our shading stays off
@@ -4109,7 +4162,29 @@ describe('C2cMap', () => {
       await wrapper.find('.ol-control-3d button').trigger('click');
       await flushPromises();
       expect(map.layout['IGN maps'].visibility).toBe('visible');
-      expect(map.layout['IGN maps 3D'].visibility).toBe('none');
+      expect(map.zoomRanges['IGN maps detail']).toEqual([12.5, 24]);
+      wrapper.unmount();
+    });
+
+    it('shows the TOP 25 in 2D from z14 on and never the Plan IGN, which has no contour lines', async () => {
+      const { wrapper, map } = await mountMap({ documents: [route], rememberSettings: true }, '/routes/1/fr?layer=ign');
+
+      expect(map.layout['IGN maps'].visibility).toBe('visible');
+      expect(map.layout['IGN maps detail'].visibility).toBe('visible');
+      expect(map.zoomRanges['IGN maps detail']).toEqual([12.5, 24]);
+      expect(map.style.sources['IGN maps detail']).toMatchObject({ maxzoom: 16 });
+      // the SCAN 100 stays under it, enlarged from its tiles of z13: no blank while the TOP 25 loads, or offline
+      expect(map.zoomRanges['IGN maps']).toBeUndefined();
+      expect(map.style.layers.find((layer) => layer.id === 'IGN maps')).not.toHaveProperty('maxzoom');
+      expect(map.style.sources['IGN maps']).toMatchObject({ maxzoom: 13 });
+
+      // another base layer: neither is left
+      await wrapper
+        .findAll('.layer-button')
+        .find((button) => button.text() === 'OpenTopoMap')!
+        .trigger('click');
+      expect(map.layout['IGN maps'].visibility).toBe('none');
+      expect(map.layout['IGN maps detail'].visibility).toBe('none');
       wrapper.unmount();
     });
 

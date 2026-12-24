@@ -105,11 +105,13 @@ const activities = computed(() => {
 /* the icon is a disc (currentColor) with the pictogram cut out: the white behind it is the pictogram, as on the light theme
    (white on #888 is 3.5:1; the checked disc is --c2c-primary, white on it 4.7:1). Only the grey glow of the shadow is
    wrong on a dark surface: a thin outline instead */
-html[data-theme='dark'] .input-item svg {
-  box-shadow: 0 0 0 1px var(--app-dark-border);
-}
+@media screen {
+  html[data-theme='dark'] .input-item svg {
+    box-shadow: 0 0 0 1px var(--app-dark-border);
+  }
 
-html[data-theme='dark'] .input-item:hover svg {
-  box-shadow: 0 0 0 2px var(--c2c-grey);
+  html[data-theme='dark'] .input-item:hover svg {
+    box-shadow: 0 0 0 2px var(--c2c-grey);
+  }
 }
 </style>

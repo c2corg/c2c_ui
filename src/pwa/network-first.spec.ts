@@ -1,3 +1,4 @@
+// @vitest-environment node
 // The network first, the copy without it: and a storage that fails is never an error of the page
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 

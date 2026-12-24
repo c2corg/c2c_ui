@@ -332,7 +332,7 @@
                   v-model:opacity="protectionAreasOpacity"
                   @click="protectionAreasVisible = !protectionAreasVisible"
                 />
-                <!-- $gettext('Avalanche bulletins') $gettext('Data-Avalanche') $gettext('Winter hiking routes') $gettext('Nivose beacons') $gettext('ROMMA stations') $gettext('FlowCapt sensors') $gettext('FF Vol Libre') $gettext('Airspaces') -->
+                <!-- $gettext('Avalanche bulletins') $gettext('Data-Avalanche') $gettext('Winter hiking routes') $gettext('Nivose beacons') $gettext('ROMMA stations') $gettext('FlowCapt sensors') $gettext('FFVL beacons') $gettext('Airspaces') -->
                 <overlay-chip
                   v-for="overlay of overlayButtons"
                   :key="overlay.name"
@@ -589,6 +589,13 @@
               <span v-if="isPartnerTrack(entry.document)">{{ partnerCredit(entry.document) }}</span>
             </div>
           </div>
+          <!-- what the page offers for a route or an outing of c2c, without opening its sheet -->
+          <slot
+            v-if="!isPartnerTrack(entry.document)"
+            name="track-actions"
+            :document="entry.document"
+            :close="() => closeTrackEntry(entry)"
+          />
         </li>
       </ul>
     </div>
@@ -2034,8 +2041,11 @@ function showLayers() {
   for (const layer of baseLayers) {
     const shown =
       !AUTOMATED && (layer.title === visibleBase || layer.title === underBase.value) && (!is3d.value || !!layer.in3d);
-    set(layer.title, shown && !(is3d.value && layer.tiles3d));
-    if (layer.tiles3d) set(layer3dId(layer), shown && is3d.value);
+    set(layer.title, shown && !(is3d.value && layer.detailTiles));
+    if (!layer.detailTiles) continue;
+    // in 2D, from a zoom on only, over the other tiles
+    set(detailLayerId(layer), shown && (is3d.value || layer.detailTilesFrom !== undefined));
+    map.setLayerZoomRange(detailLayerId(layer), is3d.value ? 0 : (layer.detailTilesFrom ?? 0), LAST_LAYER_ZOOM);
   }
   set('world', is3d.value && !AUTOMATED);
   // the flyover over the orthophoto alone: no shading, slopes, protection areas nor names over it
@@ -2169,9 +2179,16 @@ function toggleSlope(title: string) {
   slopes.value = slopes.value.includes(title) ? slopes.value.filter((t) => t !== title) : [...slopes.value, title];
 }
 
-// the base layers with other tiles in 3D (tiles3d), drawn there by a layer of their own
-const baseLayers3dTiles = baseLayers.filter((layer) => layer.tiles3d);
-const layer3dId = (layer: MapLayer) => `${layer.title} 3D`;
+// the base layers with detailed tiles (detailTiles), drawn by a layer of their own: at every zoom in 3D, from
+// detailTilesFrom on in 2D
+const detailedBaseLayers = baseLayers.filter((layer) => layer.detailTiles);
+const detailLayerId = (layer: MapLayer) => `${layer.title} detail`;
+// the last zoom of the style layers of MapLibre
+const LAST_LAYER_ZOOM = 24;
+// the source of a base layer in 2D: under the detailed tiles, it stops at its last tiles before them, already in memory
+// when zooming in. They are seen enlarged while the detailed ones load, or without a network
+const baseSource = (layer: MapLayer) =>
+  rasterSource(layer.detailTilesFrom === undefined ? layer : { ...layer, maxzoom: Math.ceil(layer.detailTilesFrom) });
 
 const raster = (layer: MapLayer, id = layer.title): LayerSpecification => ({
   id,
@@ -2241,10 +2258,10 @@ function style() {
     shading: terrainSource,
     world: rasterSource(worldLayer),
     ...Object.fromEntries(
-      [...baseLayers, ...mapSlopeLayers, ...swissProtectionLayers].map((layer) => [layer.title, rasterSource(layer)])
+      [...baseLayers, ...mapSlopeLayers, ...swissProtectionLayers].map((layer) => [layer.title, baseSource(layer)])
     ),
     ...Object.fromEntries(
-      baseLayers3dTiles.map((layer) => [layer3dId(layer), rasterSource({ ...layer, ...layer.tiles3d! })])
+      detailedBaseLayers.map((layer) => [detailLayerId(layer), rasterSource({ ...layer, ...layer.detailTiles! })])
     ),
     protection: { type: 'geojson', data: EMPTY_COLLECTION },
     'grey-map': { type: 'geojson', data: WORLD_POLYGON },
@@ -2266,7 +2283,7 @@ function style() {
     { id: 'background', type: 'background', paint: { 'background-color': backgroundColor.value } },
     raster(worldLayer, 'world'),
     ...baseLayers.map((layer) => raster(layer)),
-    ...baseLayers3dTiles.map((layer) => raster(layer, layer3dId(layer))),
+    ...detailedBaseLayers.map((layer) => raster(layer, detailLayerId(layer))),
     // over the base map (raster or vector, map-3d-vector.ts), white in 'color' blending: its luminosity, no colour
     {
       id: 'grey-map',
@@ -2589,13 +2606,13 @@ const sheetReady = ref(true);
 let sheetTimeout: ReturnType<typeof setTimeout> | undefined;
 let stopFollowSheet: (() => void) | undefined;
 
-// below the map, the sheet may be under the window: the page follows it as it grows
-function followShownSheet() {
+// below a low map, or at the bottom of a map that goes under the window (or the tab bar of a phone), the sheet may be
+// out of sight: the page follows it as it grows. Nothing moves when it shows whole
+function followShownSheet(selector = '.map-document-sheet') {
   stopFollowSheet?.();
   stopFollowSheet = undefined;
-  if (!sheetBelow.value) return;
   nextTick(() => {
-    const sheet = rootElementEl.value?.querySelector<HTMLElement>('.map-document-sheet');
+    const sheet = rootElementEl.value?.querySelector<HTMLElement>(selector);
     if (sheet && rootElementEl.value) stopFollowSheet = followSheet(sheet, rootElementEl.value);
   });
 }
@@ -3631,6 +3648,7 @@ function openTrackPanel(entries: TrackEntry[], touch: boolean) {
   clearTimeout(trackPanelTimeout);
   trackPanelReady.value = !touch;
   if (touch) trackPanelTimeout = setTimeout(() => (trackPanelReady.value = true), 500);
+  followShownSheet('.ol-track-panel');
 }
 
 function closeTrackPanel() {
@@ -3641,6 +3659,15 @@ function closeTrackPanel() {
   trackPanelTruncated.value = false;
   trackPanelCount.value = null;
   highlightTrack(null);
+}
+
+// The page is done with a track of the list, maybe after a request: the list goes, or the sheet of this track, but not
+// what was opened since
+function closeTrackEntry(entry: TrackEntry) {
+  const shown = sheetDocument.value;
+  if (shown ? shown.document_id !== entry.document.document_id : !trackPanelEntries.value.includes(entry)) return;
+  closeSheet();
+  closeTrackPanel();
 }
 
 // How far from a click, in pixels, the documents are listed when the overlay is a heatmap, and how many (the most
@@ -4950,8 +4977,11 @@ watch(online, (isOnline) => {
   seenOnline.value = true;
   offlineBase.value = null;
   const layer = baseLayers.find((item) => item.title === base.value);
-  const source = layer && (map?.getSource(layer.title) as RasterTileSource | undefined);
-  source?.setTiles?.(layer!.tiles);
+  if (!layer) return;
+  const reloadTiles = (id: string, tiles: string[]) =>
+    (map?.getSource(id) as RasterTileSource | undefined)?.setTiles?.(tiles);
+  reloadTiles(layer.title, layer.tiles);
+  if (layer.detailTiles) reloadTiles(detailLayerId(layer), layer.detailTiles.tiles);
 });
 
 // deep 1: also when documents are added to or removed from the array, as Vue 2 array watchers did
@@ -5360,6 +5390,7 @@ defineExpose({
   highlightOverlayTrack,
   // the sheet of a route, an outing or a waypoint of the page's lists
   openSheet: openDocumentSheet,
+  closeSheet,
   getExtent,
   highlightStop,
   goAndZoomOnStop,
@@ -5594,7 +5625,7 @@ defineExpose({
   --layer-panel-background: rgb(0, 59, 136, 0.8);
 
   position: absolute;
-  z-index: 4;
+  z-index: 5;
   display: flex;
   flex-direction: column;
   max-height: 100%;
@@ -6039,25 +6070,27 @@ button.ol-control-layer-switcher-close {
 }
 
 /* the dark theme: the card and the control are dark, the text a light orange (the dark one of the light theme is too dim) */
-html[data-theme='dark'] .ol-control-use-map-as-filter {
-  background: rgba(34, 34, 34, 0.85);
-}
+@media screen {
+  html[data-theme='dark'] .ol-control-use-map-as-filter {
+    background: rgba(34, 34, 34, 0.85);
+  }
 
-/* the checked track is a translucent navy (rgba(0, 60, 136, 0.6)): lost on the dark card. The info blue, as on the other switches */
-html[data-theme='dark']
-  .ol-control-use-map-as-filter:not(.ol-control-use-map-as-filter--call)
-  .is-info:checked
-  + label::before {
-  background-color: var(--c2c-info);
-}
+  /* the checked track is a translucent navy (rgba(0, 60, 136, 0.6)): lost on the dark card. The info blue, as on the other switches */
+  html[data-theme='dark']
+    .ol-control-use-map-as-filter:not(.ol-control-use-map-as-filter--call)
+    .is-info:checked
+    + label::before {
+    background-color: var(--c2c-info);
+  }
 
-html[data-theme='dark'] .ol-control-use-map-as-filter.ol-control-use-map-as-filter--call {
-  border-color: #f93;
-  background: rgb(34, 34, 34);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+  html[data-theme='dark'] .ol-control-use-map-as-filter.ol-control-use-map-as-filter--call {
+    border-color: #f93;
+    background: rgb(34, 34, 34);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
 
-  label {
-    color: #ffb366;
+    label {
+      color: #ffb366;
+    }
   }
 }
 
@@ -6178,7 +6211,8 @@ html[data-theme='dark'] .ol-control-use-map-as-filter.ol-control-use-map-as-filt
 
 .ol-track-panel {
   position: absolute;
-  z-index: 2;
+  /* over the credits of the map, under the drawer of the layers */
+  z-index: 4;
   right: 0.5em;
   bottom: calc(0.5em + var(--map-inset-bottom));
   left: 0.5em;

@@ -334,7 +334,9 @@ html[data-shell='desktop'] {
 }
 
 /* the dark theme of the app (src/stores/app-settings.ts, App.vue): the box around the tiles while they load */
-html[data-theme='dark'] :is(.map-container, .full-window) {
-  background: var(--app-dark-surface);
+@media screen {
+  html[data-theme='dark'] :is(.map-container, .full-window) {
+    background: var(--app-dark-surface);
+  }
 }
 </style>

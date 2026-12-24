@@ -43,7 +43,9 @@ defineOptions({ name: 'LogoCtc' });
    In dark mode the textual ".org" + the camp-to-camp logotype turn white
    so they read on the dark top bar. The orange mountain glyph keeps its
    brand color in both themes. */
-html[data-theme='dark'] .logo-ctc .logo-text {
-  fill: var(--app-dark-text-strong);
+@media screen {
+  html[data-theme='dark'] .logo-ctc .logo-text {
+    fill: var(--app-dark-text-strong);
+  }
 }
 </style>

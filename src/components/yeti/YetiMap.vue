@@ -28,6 +28,32 @@
         @edit-end="Yetix.setEditMode(false)"
       >
         <template #layer-sections><yeti-layer-sections /></template>
+        <!-- in the list of the tracks under a click: into "My outing" at once, without opening the sheet -->
+        <template #track-actions="{ document, close }">
+          <button
+            type="button"
+            class="sheet-outing-button is-in-list"
+            :disabled="addingTrack !== null"
+            :title="$gettext('Add to my outing')"
+            :aria-label="$gettext('Add to my outing')"
+            @click="addTrackToOuting(document, close)"
+          >
+            <fa-icon icon="plus" />
+          </button>
+        </template>
+        <!-- in the sheet of a route or an outing: its track into "My outing" -->
+        <template #sheet-actions="{ document }">
+          <button
+            type="button"
+            class="sheet-outing-button"
+            :disabled="!hasGpsTrack(document) || addingTrack !== null"
+            :title="$gettext('Add to my outing')"
+            :aria-label="$gettext('Add to my outing')"
+            @click="addSheetToOuting(document!)"
+          >
+            <fa-icon icon="plus" />
+          </button>
+        </template>
         <!-- in the sheet of the ski routes selected: into "My outing" -->
         <template #route-actions="{ routes }">
           <button
@@ -43,10 +69,10 @@
       </c2c-map>
       <!-- what the layers on show tell: the risk, the winter routes -->
       <yeti-map-legend />
-      <!-- the message shown once the ski routes are added: the sheet is gone by then -->
+      <!-- the message shown once the routes are added: the sheet is gone by then -->
       <div>
         <toast ref="toastLayer">
-          <template #title><span v-translate>Winter routes</span></template>
+          <template #title>{{ addedTitle }}</template>
           <span>
             {{ $ngettext('%{n} route added to your outing', '%{n} routes added to your outing', addedRoutes) }}
           </span>
@@ -62,6 +88,7 @@ import { computed, nextTick, onBeforeUnmount, ref, shallowRef, toRaw, useId, use
 import { useRoute, useRouter } from 'vue-router';
 
 import C2cMap, { type MapEdit } from '@/components/map/C2cMap.vue';
+import type { DensityTrack } from '@/components/map/density-overlays';
 import type { MapLoaded, MapPointerHandler } from '@/components/map/map-extension';
 import { winterRouteTitle } from '@/components/map/winter-route';
 import Toast from '@/components/yeti/Toast.vue';
@@ -75,9 +102,14 @@ import { migrateStoredLayers, YETI_LAYER_PANEL_ID, YETI_SETTINGS_KEY } from '@/c
 import { useYetixStore } from '@/components/yeti/yetix';
 import yetixEvents from '@/components/yeti/yetix-events';
 import type { RouteLine, SelectedBulletin, WinterRoute } from '@/components/yeti/yetix-types';
+import c2c from '@/js/apis/c2c';
+import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { useGlobalProperties } from '@/js/composables/global-properties';
-import { fromLonLat, toLonLat } from '@/js/geo/projection';
+import { hasGpsTrack } from '@/js/geo/document-gps-file';
+import { fromLonLat, geometryToLonLat, toLonLat } from '@/js/geo/projection';
 import type { EditGeometry } from '@/js/geo/track-edit/track-ops';
+import { toast as showToast } from '@/js/toast';
+import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
 
 const Yetix = useYetixStore();
@@ -115,19 +147,59 @@ function onDrop(event: DragEvent) {
   if (file) void importRouteFile(file, $gettext);
 }
 
-// --- the ski routes selected, added to the route ---
+// --- the ski routes selected, or the document whose sheet is open, added to the route ---
 
 const toastLayer = useTemplateRef<InstanceType<typeof Toast>>('toastLayer');
 const addedRoutes = ref(0);
+const addedTitle = ref('');
 
-async function addToOuting(routes: WinterRoute[]) {
-  addedRoutes.value = routes.length;
+function addToOuting(routes: WinterRoute[]) {
   routes.forEach((winterRoute) => yetixEvents.emit('addFeature', winterRoute));
   if (routes.length === 1) Yetix.setFeaturesTitle(winterRouteTitle(routes[0], $gettext, $language.current));
   Yetix.setWinterRoutes([]);
+  Yetix.setShowWinterRoute(false);
+  void showAdded(routes.length, $gettext('Winter routes'));
+}
+
+// the track of a route or an outing of Camptocamp (the full document, in EPSG:3857 as the API keeps it)
+function addDocumentToOuting(document: C2cDocument) {
+  const title = $documentUtils.getDocumentTitle(document, $language.current ?? undefined);
+  yetixEvents.emit('addFeature', { geometry: geometryToLonLat(JSON.parse(document.geometry!.geom_detail!)) });
+  Yetix.setFeaturesTitle(title);
+  void showAdded(1, title);
+}
+
+function addSheetToOuting(document: C2cDocument) {
+  addDocumentToOuting(document);
+  mapElement.value!.closeSheet();
+}
+
+// a track of the map: the map has it simplified and without its elevations, the document has it whole
+const addingTrack = ref<number | null>(null);
+let unmounted = false;
+onBeforeUnmount(() => (unmounted = true));
+
+async function addTrackToOuting(track: DensityTrack, close: () => void) {
+  addingTrack.value = track.document_id;
+  try {
+    const service = (track.type === 'r' ? c2c.route : c2c.outing) as DocumentService;
+    const document = (await service.get(track.document_id, $language.current)).data as C2cDocument;
+    if (unmounted) return;
+    if (!hasGpsTrack(document)) throw new Error('The document has no track');
+    close();
+    addDocumentToOuting(document);
+  } catch {
+    if (!unmounted) showToast({ message: $gettext('Error while loading data'), type: 'is-danger' });
+  } finally {
+    addingTrack.value = null;
+  }
+}
+
+async function showAdded(count: number, title: string) {
+  addedRoutes.value = count;
+  addedTitle.value = title;
   // "My outing"
   Yetix.setActiveTab(2);
-  Yetix.setShowWinterRoute(false);
   // the message with its count
   await nextTick();
   toastLayer.value!.toast({ duration: 2000 });
@@ -299,7 +371,7 @@ defineExpose({ getExtent: (projection?: string) => mapElement.value!.getExtent(p
   }
 }
 
-/* "Add to my outing", a round icon button of the header of the sheet of the ski routes */
+/* "Add to my outing", a round icon button of the header of the sheets (a route, an outing, the ski routes) */
 .sheet-outing-button {
   display: flex;
   flex: none;
@@ -314,5 +386,15 @@ defineExpose({ getExtent: (projection?: string) => mapElement.value!.getExtent(p
   color: white;
   font-size: 0.95rem;
   cursor: pointer;
+
+  &.is-in-list {
+    align-self: center;
+  }
+
+  /* no track, or not known yet */
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
 }
 </style>

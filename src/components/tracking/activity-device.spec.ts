@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
 import { activityDevice, activitySources, shortDeviceName, vendorNames } from './activity-device';

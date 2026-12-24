@@ -1,10 +1,11 @@
 name: Clean up GitHub Pages preview
 
-# Remove the c2corg.github.io/c2c_ui/<branch>/ preview deployed by ci.yml
-# once its pull request is merged or closed, so gh-pages does not keep
-# growing until it exceeds the Pages deployment size limit.
+# Remove the c2corg.github.io/c2c_ui/<folder>/ preview deployed by ci.yml or gh-pages-fork-preview.yml once its pull
+# request is merged or closed, so gh-pages does not keep growing until it exceeds the Pages deployment size limit.
+# pull_request_target: the token of a pull_request run from a fork can't push. It runs this file from master and never
+# checks out the pull request's code: safe
 on:
-  pull_request:
+  pull_request_target:
     types: [closed]
 
 # read only by default; each job declares what it writes
@@ -13,45 +14,32 @@ permissions:
 
 jobs:
   remove-preview:
-    # Previews are never deployed for forks or dependabot (see ci.yml)
-    if: "!github.event.pull_request.head.repo.fork && !startsWith(github.head_ref, 'dependabot/')"
+    # Previews are never deployed for dependabot (see ci.yml); a fork's branch of that name is previewed
+    if: "github.event.pull_request.head.repo.fork || !startsWith(github.head_ref, 'dependabot/')"
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # No concurrency group shared with ci.yml's deploy: GitHub keeps one pending run per group and cancels the older
-    # one, which left previews behind. The push is retried instead (below)
+    # one, which left previews behind. The push is retried instead (gh-pages.sh)
     permissions:
       contents: write
     steps:
-      - name: Checkout repository
+      - name: Checkout the scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: ci
+          sparse-checkout: .github/scripts
+      - name: Checkout gh-pages
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: gh-pages
+          path: pages
       - name: Remove preview folder
-        # Same branch name cleaning as ci.yml (first "/" replaced by "-")
+        # Same folder name as ci.yml: pr-<number> for a fork, else the branch with its "/" replaced by "-"
+        working-directory: pages
         run: |
-          FOLDER="${BRANCH/\//-}"
-          if [ -z "$FOLDER" ] || [ ! -d "$FOLDER" ]; then
-            echo "No preview folder for $BRANCH"
-            exit 0
-          fi
-          git config --global user.email "action@github.com"
-          git config --global user.name "GitHub Action"
-          # gh-pages is kept as a single parentless commit holding the current site (see ci.yml, #5084), force-pushed
-          # with a lease: another deploy or clean-up may have pushed meanwhile (each in its own folder), start again
-          # from it and retry
-          for attempt in 1 2 3 4 5; do
-            BASE=$(git rev-parse HEAD)
-            git rm -rq -- "$FOLDER"
-            COMMIT=$(git commit-tree "$(git write-tree)" -m "Remove $BRANCH branch preview")
-            git push --force-with-lease=gh-pages:"$BASE" origin "$COMMIT:refs/heads/gh-pages" && exit 0
-            sleep $((attempt * 5))
-            git fetch origin gh-pages
-            git reset -q --hard origin/gh-pages
-            if [ ! -d "$FOLDER" ]; then
-              echo "Preview folder for $BRANCH already removed"
-              exit 0
-            fi
-          done
-          exit 1
+          if [ "$FORK" = true ]; then FOLDER="pr-$PR"; else FOLDER="${BRANCH//\//-}"; fi
+          ../ci/.github/scripts/gh-pages.sh remove "$FOLDER" "Remove $FOLDER preview"
         env:
           BRANCH: ${{ github.head_ref }}
+          FORK: ${{ github.event.pull_request.head.repo.fork }}
+          PR: ${{ github.event.pull_request.number }}

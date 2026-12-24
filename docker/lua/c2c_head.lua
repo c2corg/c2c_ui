@@ -9,6 +9,10 @@
 -- The language versions of the document are listed as hreflang alternates: /<type>s/<id>/<lang> for each language,
 -- and /<type>s/<id> (the language of the browser) as x-default.
 --
+-- A document the API doesn't have answers its status: 404, or 410 Gone for a deleted document (the page is the same
+-- index.html, the app shows its not-found or deleted message), so that search engines drop the page instead of indexing
+-- a page that says "not found" as a page found.
+--
 -- The functions are pure, except M.render (ngx): docker/lua/c2c_head_spec.lua tests them with a plain LuaJIT.
 local cjson = require('cjson.safe')
 
@@ -199,6 +203,15 @@ function M.alternates(available_langs, doc_type, id)
   return links
 end
 
+--- The status of the page of a document the API answered with this status: 404 or 410, nil (200) for any other, an
+-- error of the API not being a missing document
+function M.page_status(api_status)
+  if api_status == 404 or api_status == 410 then
+    return api_status
+  end
+  return nil
+end
+
 --- The page title and head tags of a document (the decoded ?cook= API response), nil when there is nothing to show
 -- (urls: api and media base URLs)
 function M.build(doc, doc_type, id, lang, urls)
@@ -269,7 +282,7 @@ function M.urls(html)
   return api and media and { api = api, media = media } or nil
 end
 
--- the title and tags of a document, from the cache or the API (subrequest to /_c2c_head_api, see nginx.conf)
+-- the title, tags and page status of a document, from the cache or the API (subrequest to /_c2c_head_api, see nginx.conf)
 -- (api_url: where to ask the API, which may be an internal address)
 local function head_of(doc_type, id, lang, urls, api_url)
   local cache = ngx.shared.c2c_head
@@ -277,28 +290,32 @@ local function head_of(doc_type, id, lang, urls, api_url)
   local cached = cache:get(key)
   if cached then
     local entry = cjson.decode(cached)
-    return entry and entry.title, entry and entry.tags
+    return entry and entry.title, entry and entry.tags, entry and entry.status
   end
 
-  local page_title, tags
+  local page_title, tags, status
   local response = ngx.location.capture('/_c2c_head_api', {
     ctx = { url = api_url .. '/' .. doc_type .. 's/' .. id .. '?cook=' .. lang },
   })
   if response.status == 200 then
     page_title, tags = M.build(cjson.decode(response.body), doc_type, id, lang, urls)
   else
-    ngx.log(ngx.WARN, 'c2c_head: API answered ', response.status, ' for ', key)
+    status = M.page_status(response.status)
+    if not status then
+      ngx.log(ngx.WARN, 'c2c_head: API answered ', response.status, ' for ', key)
+    end
   end
 
   if page_title then
     cache:set(key, cjson.encode({ title = page_title, tags = tags }), M.CACHE_TTL)
   else
-    cache:set(key, '{}', M.MISS_TTL)
+    cache:set(key, cjson.encode({ status = status }), M.MISS_TTL)
   end
-  return page_title, tags
+  return page_title, tags, status
 end
 
---- index.html for the current request: with the head of the document on a document page, unchanged otherwise
+--- index.html for the current request: with the head of the document on a document page, unchanged otherwise; the
+-- status of the response set for a document the API doesn't have
 function M.render(html)
   local path = ngx.var.request_uri:match('^[^?#]*')
   local doc_type, id, path_lang = M.parse_path(path)
@@ -318,10 +335,13 @@ function M.render(html)
   -- C2C_HEAD_API_URL (docker/start.sh), else the public API URL of the page
   local internal_api = ngx.var.c2c_head_api
   local api_url = internal_api ~= '' and internal_api or urls.api
-  local ok, page_title, tags = pcall(head_of, doc_type, id, lang, urls, api_url)
+  local ok, page_title, tags, status = pcall(head_of, doc_type, id, lang, urls, api_url)
   if not ok then
     ngx.log(ngx.ERR, 'c2c_head: ', page_title)
     return html
+  end
+  if status then
+    ngx.status = status
   end
   return page_title and M.inject(html, page_title, tags) or html
 end

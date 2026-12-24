@@ -2,13 +2,7 @@
   <!-- over the map (C2cMap.vue, in full screen or over the whole window): the camera, and over it what is drawn of the
        terrain seen from the position followed. Everything that moves with the device is drawn on the canvases, never
        in the page: a text of the page changed at each move restyles the whole page (its :has() selectors) -->
-  <div
-    ref="rootElement"
-    class="camera-view"
-    :class="{ 'camera-view--aligning': aligning }"
-    @click.stop
-    @wheel.stop.prevent
-  >
+  <div ref="rootElement" class="camera-view" @click.stop @wheel.stop.prevent>
     <!-- the picture of the camera, turned with the device by the browser, always as the screen -->
     <!-- never in a small window (Chrome on Android puts a video playing in full screen in one when the home screen is
          shown, the page still visible): closed instead, the camera with it -->
@@ -32,12 +26,11 @@
         @pointercancel="onPointerCancel"
       />
 
-      <!-- what went wrong; under the card of the alignment while it is there -->
-      <p
-        v-if="message && !aligning"
-        class="camera-view-message"
-        :class="{ 'camera-view-message--error': message.error }"
-      >
+      <!-- how to line up the white line with the ridges: by itself the first time, then with its button -->
+      <camera-help v-if="helpShown" />
+
+      <!-- what went wrong -->
+      <p v-if="message" class="camera-view-message" :class="{ 'camera-view-message--error': message.error }">
         {{ message.text }}
       </p>
 
@@ -49,32 +42,17 @@
         <span class="camera-view-loading-hint">{{ $gettext('The names come next.') }}</span>
       </div>
 
-      <!-- the compass off: a drag lines up the white line with the ridges -->
+      <!-- the same drawing again, until the view is lined up -->
       <button
-        v-else-if="skyline && !aligning && !selected"
+        v-if="helpReady && !helpShown && !adjusted"
         type="button"
-        class="camera-view-chip"
-        @click="aligning = true"
+        class="camera-view-help"
+        :title="$gettext('Line up the white line with the ridges')"
+        :aria-label="$gettext('Line up the white line with the ridges')"
+        @click="openHelp"
       >
-        <fa-icon icon="compass" />
-        <span>{{ $gettext('Off? Drag to line up the white line') }}</span>
+        <fa-icon icon="question" />
       </button>
-
-      <div v-if="aligning" class="camera-view-card camera-view-align">
-        <span class="camera-view-card-title">{{ $gettext('Line up the white line with the ridges') }}</span>
-        <span class="camera-view-card-text">
-          {{ $gettext('Drag to move it. Summits too close together or too far apart? Pinch to fit them.') }}
-        </span>
-        <span v-if="correction" class="camera-view-card-text">{{ correction }}</span>
-        <div class="camera-view-align-buttons">
-          <button type="button" class="button is-small" @click="backToCompass">
-            {{ $gettext('Back to the compass') }}
-          </button>
-          <button type="button" class="button is-small is-primary" @click="aligning = false">
-            {{ $gettext('Done') }}
-          </button>
-        </div>
-      </div>
 
       <!-- closed: back to the map -->
       <button
@@ -130,6 +108,7 @@ let kept: { position: [number, number]; turn: number; tilt: number } | null = nu
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 
+import CameraHelp from './CameraHelp.vue';
 import PeakSheet from './PeakSheet.vue';
 import { columnOf, type Peak, type SeenPeak, type SeenTrack, type Skyline } from './panorama';
 import {
@@ -163,7 +142,7 @@ import { type CameraTerrain, crestAlpha, type DrawnLabel, labelHit } from './pan
 import { fetchPeaks, peakOf, type Waypoint } from './panorama-peaks';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
-import { formatLength, formatNumber } from '@/js/length-format';
+import { formatLength } from '@/js/length-format';
 
 const props = defineProps<{
   /** The position followed, [lon, lat] */
@@ -196,6 +175,11 @@ const SENSOR_WAIT = 2_000;
 const RELOAD_DISTANCE = 500;
 // the tilt lined up by hand: this much at most (radians), more is no error of the sensors
 const MAX_TILT = 10 * RAD;
+// a drag across drifts a little up or down: it tilts nothing until this far up or down (CSS pixels), and either this
+// much of the way across or, on a long drag, that far
+const TILT_START = 10;
+const TILT_SLOPE = 0.4;
+const TILT_FAR = 40;
 // the compass lined up by hand: kept for the next openings within this distance (m)
 const KEPT_DISTANCE = 2_000;
 // the points of the lines this far apart at most (m)
@@ -236,6 +220,9 @@ const WAYPOINT_TEXT = 11;
 const WAYPOINT_LEFT_CLEAR = 160;
 const WAYPOINT_RIGHT_CLEAR = 112;
 const WAYPOINTS_KEY = 'camera-view-waypoints';
+// the drawing of the gestures: shown by itself until seen once on the device; hidden once the camera turned this far
+const HELP_KEY = 'camera-view-help';
+const HELP_TURN = 90 * RAD;
 
 const videoElement = ref<HTMLVideoElement>();
 const rootElement = ref<HTMLDivElement>();
@@ -397,6 +384,7 @@ function readShowWaypoints(): boolean {
 }
 const showWaypoints = ref(readShowWaypoints());
 watch(showWaypoints, (shown) => {
+  closeHelp();
   try {
     localStorage.setItem(WAYPOINTS_KEY, String(shown));
   } catch {
@@ -627,6 +615,7 @@ function draw() {
   if (settle()) scheduleDraw();
   checkTurn(cameraFrame(rotation, screenAngle()));
   const view = currentView();
+  followHelp(view);
   const still = !changed && drawn && dot(view.forward, drawn.forward) > STILL && dot(view.up, drawn.up) > STILL;
   // the field across the screen (the picture is cropped to cover it)
   if (!still || miniMapChanged)
@@ -659,7 +648,7 @@ function cased(context: CanvasRenderingContext2D, path: Path2D, width: number, c
 }
 
 // the ridge lines of the panorama (the crests, each one joined to the same ridge in the next column), thin, fainter far
-// away, in a few batches of whiteness; brighter while the compass is lined up by hand (more to line up with). At each
+// away, in a few batches of whiteness; brighter while the view is lined up by hand (more to line up with). At each
 // move, thousands of crests: their directions computed once for a terrain, only those of the columns on the screen
 // projected, and each ridge drawn as one line from its first column on the screen (not a piece for each column)
 let ridgeCache: {
@@ -1204,48 +1193,22 @@ function drawMiniMap(heading: number, halfField: number) {
   context.textBaseline = 'alphabetic';
 }
 
-// --- the hand: a drag lines up the compass, a pinch fits the field of view, a tap on a name tells of it ---
+// --- the hand: a drag lines up the compass and the tilt, a pinch fits the field of view, a tap on a name tells of it ---
 
+// a drag or a pinch under way: the white line and the ridges stand out, the rest fades
 const aligning = ref(false);
-// what the drag changed, written once the finger is lifted (not at each move: see the template)
-const correction = ref('');
 const selected = shallowRef<SeenPeak | null>(null);
 const pointers = new Map<number, { x: number; y: number }>();
 let pinch = 0;
 let moved = 0;
 let tap = false;
-// what a drag lines up: the compass (across) or the tilt (up and down), by where it first goes, not both at once
-let dragAxis: 'turn' | 'tilt' | null = null;
 // a pinch: the finger left once the other one is lifted lines up nothing, until it is lifted too
 let pinched = false;
+// how far the drag went, and whether it goes up or down enough to tilt (then until its end)
+let [dragX, dragY] = [0, 0];
+let tilting = false;
 // a drag of this gesture changed the alignment
 let aligned = false;
-let [dragX, dragY] = [0, 0];
-
-// the corrections in degrees, to a tenth (a tilt is a fraction of a degree)
-const degreesOf = (angle: number) =>
-  formatNumber(Math.abs(angle / RAD), $language.current, { maximumFractionDigits: 1 });
-function showCorrection() {
-  const parts: string[] = [];
-  if (degreesOf(handTurn) !== '0') {
-    const side =
-      handTurn < 0 ? $gettext('Compass corrected to the left:') : $gettext('Compass corrected to the right:');
-    parts.push(`${side} ${degreesOf(handTurn)}°.`);
-  }
-  if (degreesOf(handTilt) !== '0') {
-    const side = handTilt > 0 ? $gettext('Tilt corrected upwards:') : $gettext('Tilt corrected downwards:');
-    parts.push(`${side} ${degreesOf(handTilt)}°.`);
-  }
-  correction.value = parts.length ? `${parts.join(' ')} ${$gettext('Kept while you stay around here.')}` : '';
-}
-
-function backToCompass() {
-  handTurn = 0;
-  handTilt = 0;
-  kept = null;
-  correction.value = '';
-  aligning.value = false;
-}
 
 // a point of the screen in the canvas (CSS pixels), the layer turned or not
 function canvasPoint(event: MouseEvent): { x: number; y: number } {
@@ -1261,13 +1224,22 @@ function canvasPoint(event: MouseEvent): { x: number; y: number } {
 function onPointerDown(event: PointerEvent) {
   canvasElement.value!.setPointerCapture(event.pointerId);
   pointers.set(event.pointerId, canvasPoint(event));
-  tap = pointers.size === 1;
+  // the drawing of the gestures there: a tap only hides it, a drag or a pinch lines up at once
+  tap = pointers.size === 1 && !helpShown.value;
+  closeHelp();
   // a second finger: a pinch, even lifted before either finger moved
   if (pointers.size > 1) pinched = true;
   moved = 0;
   pinch = 0;
-  dragAxis = null;
   [dragX, dragY] = [0, 0];
+  tilting = false;
+}
+
+// the last finger lifted
+function endGesture() {
+  pinched = false;
+  aligned = false;
+  aligning.value = false;
 }
 
 function onPointerCancel(event: PointerEvent) {
@@ -1275,10 +1247,7 @@ function onPointerCancel(event: PointerEvent) {
   if (!pointers.delete(event.pointerId)) return;
   pinch = 0;
   tap = false;
-  if (!pointers.size) {
-    pinched = false;
-    aligned = false;
-  }
+  if (!pointers.size) endGesture();
 }
 
 function onPointerMove(event: PointerEvent) {
@@ -1293,8 +1262,13 @@ function onPointerMove(event: PointerEvent) {
     const distance = Math.hypot(a.x - b.x, a.y - b.y);
     // spread apart: the names spread too, the field narrower
     if (pinch) {
-      field = Math.max(FIELD_MIN, Math.min(FIELD_MAX, 2 * Math.atan(Math.tan(field / 2) * (pinch / distance))));
-      saveField();
+      const fitted = Math.max(FIELD_MIN, Math.min(FIELD_MAX, 2 * Math.atan(Math.tan(field / 2) * (pinch / distance))));
+      if (fitted !== field) {
+        field = fitted;
+        saveField();
+        aligning.value = true;
+        adjusted.value = true;
+      }
     }
     pinch = distance;
     moved += 10;
@@ -1304,19 +1278,22 @@ function onPointerMove(event: PointerEvent) {
     moved += Math.abs(dx) + Math.abs(dy);
     dragX += dx;
     dragY += dy;
+    const rise = Math.abs(dragY);
+    tilting ||= rise > TILT_START && (rise > TILT_SLOPE * Math.abs(dragX) || rise > TILT_FAR);
     if (moved <= 5) return;
-    dragAxis ??= Math.abs(dragX) >= Math.abs(dragY) ? 'turn' : 'tilt';
     const focal = currentScreen(canvas).focal;
-    // dragged to the right: the names follow, the camera as if turned to the left; dragged down: as if tilted up
+    // dragged to the right: the names follow, the camera as if turned to the left; dragged down: as if tilted up;
+    // both at once, but for the drift of a drag across
     const [turn, tilt] = [handTurn, handTilt];
-    if (dragAxis === 'turn') handTurn -= (dx * ratio) / focal;
-    else handTilt = Math.max(-MAX_TILT, Math.min(MAX_TILT, handTilt + (dy * ratio) / focal));
+    handTurn -= (dx * ratio) / focal;
+    if (tilting) handTilt = Math.max(-MAX_TILT, Math.min(MAX_TILT, handTilt + (dy * ratio) / focal));
     // against the tilt limit: nothing lined up
-    if (handTurn !== turn || handTilt !== tilt) aligned = true;
-    if (!aligning.value) {
-      aligning.value = true;
-      selected.value = null;
+    if (handTurn !== turn || handTilt !== tilt) {
+      aligned = true;
+      adjusted.value = true;
     }
+    aligning.value = true;
+    selected.value = null;
   }
   scheduleMiniMap();
   redraw();
@@ -1328,16 +1305,10 @@ function onPointerUp(event: PointerEvent) {
   pinch = 0;
   const lined = aligned;
   // the gesture over: what it lined up, if anything, kept now or never
-  if (!pointers.size) {
-    pinched = false;
-    aligned = false;
-  }
+  if (!pointers.size) endGesture();
   if (moved > 5) {
     // a drag lined up the compass or the tilt: kept for around here (a pinch alone keeps only its field)
-    if (lined) {
-      keepTurn();
-      showCorrection();
-    }
+    if (lined) keepTurn();
     return;
   }
   if (!tap || pointers.size) return;
@@ -1348,6 +1319,50 @@ function onPointerUp(event: PointerEvent) {
 }
 
 watch([aligning, selected], redraw);
+
+// --- how to line up the view ---
+
+const helpShown = ref(false);
+// lined up since the view is open: the help no longer offered
+const adjusted = ref(false);
+// the azimuth of the camera when the drawing came
+let helpFrom: number | null = null;
+function readHelpSeen(): boolean {
+  try {
+    return localStorage.getItem(HELP_KEY) === 'seen';
+  } catch {
+    return false;
+  }
+}
+function openHelp() {
+  helpFrom = null;
+  helpShown.value = true;
+  selected.value = null;
+}
+function closeHelp() {
+  if (!helpShown.value) return;
+  helpShown.value = false;
+  try {
+    localStorage.setItem(HELP_KEY, 'seen');
+  } catch {
+    // not kept: shown by itself next time
+  }
+}
+// turned far from where the drawing came: its reader looks around, no longer at it. Not looking nearly up or down,
+// where the azimuth tells nothing
+function followHelp(view: CameraFrame) {
+  if (!helpShown.value || Math.abs(view.forward[2]) > 0.8) return;
+  const azimuth = azimuthOfVector(view.forward);
+  helpFrom ??= azimuth;
+  if (Math.cos(azimuth - helpFrom) <= Math.cos(HELP_TURN)) closeHelp();
+}
+// the white line there to line up: the terrain read, the orientation known
+const helpReady = computed(() => !!skyline.value && !loading.value && sensed.value);
+const stopFirstHelp = watch(helpReady, (ready) => {
+  if (!ready) return;
+  stopFirstHelp();
+  if (!adjusted.value && !readHelpSeen()) openHelp();
+});
 
 // --- what is said at the top ---
 
@@ -1438,15 +1453,11 @@ function checkTurn(screen: CameraFrame) {
 // in the frame of before (what it lined up kept)
 watch(turn, () => {
   if (pointers.size) {
-    if (aligned) {
-      keepTurn();
-      showCorrection();
-    }
+    if (aligned) keepTurn();
     pointers.clear();
     pinch = 0;
     tap = false;
-    pinched = false;
-    aligned = false;
+    endGesture();
   }
   miniMapChanged = true;
   redraw();
@@ -1464,7 +1475,6 @@ onMounted(() => {
   if (kept && distanceTo(kept.position, props.position) < KEPT_DISTANCE) {
     handTurn = kept.turn;
     handTilt = kept.tilt;
-    showCorrection();
   }
   resize();
   observer = new ResizeObserver(resize);
@@ -1537,8 +1547,7 @@ onBeforeUnmount(() => {
   left: 50%;
 }
 
-.camera-view-message,
-.camera-view-chip {
+.camera-view-message {
   position: absolute;
   top: calc(env(safe-area-inset-top) + 0.75rem);
   left: 50%;
@@ -1558,20 +1567,6 @@ onBeforeUnmount(() => {
 
 .camera-view-message--error {
   background: rgba(160, 20, 20, 0.85);
-}
-
-/* under the message, when there is one */
-.camera-view-message ~ .camera-view-chip {
-  top: calc(env(safe-area-inset-top) + 3rem);
-}
-
-.camera-view-chip {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  min-height: 2rem;
-  border: 0;
-  cursor: pointer;
 }
 
 .camera-view-loading {
@@ -1615,47 +1610,10 @@ onBeforeUnmount(() => {
   }
 }
 
-/* low on the screen, above the small map: the middle and the top, where the skyline is lined up, left clear; held
-   sideways, between the small map and the button of the waypoints */
-.camera-view-card {
-  position: absolute;
-  right: 0.75rem;
-  bottom: calc(env(safe-area-inset-bottom) + 162px);
-  left: 0.75rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  max-width: 26rem;
-  margin: 0 auto;
-  padding: 0.8rem 0.9rem;
-  border-radius: 12px;
-  background: rgba(20, 28, 36, 0.85);
-
-  @container (orientation: landscape) {
-    right: 68px;
-    bottom: calc(env(safe-area-inset-bottom) + 52px);
-    left: 100px;
-  }
-}
-
-.camera-view-card-title {
-  font-weight: 700;
-}
-
-.camera-view-card-text {
-  color: #c9d3dd;
-  font-size: 0.85rem;
-}
-
-.camera-view-align-buttons {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
-}
-
 /* the waypoints of the route shown or not: a round button above the strip of the directions, on the right; orange
    while they are */
 .camera-view-close,
+.camera-view-help,
 .camera-view-waypoints {
   position: absolute;
   right: 12px;
@@ -1672,8 +1630,15 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 
-.camera-view-close {
+.camera-view-close,
+.camera-view-help {
   top: calc(env(safe-area-inset-top) + 12px);
+}
+
+/* on the other side of the button to close */
+.camera-view-help {
+  right: auto;
+  left: 12px;
 }
 
 .camera-view-waypoints {

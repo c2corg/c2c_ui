@@ -21,6 +21,10 @@
       "%{n} egun geratzen da desegiteko",
       "%{n} egun geratzen dira desegiteko"
     ],
+    "%{n} dismissal": [
+      "%{n} baztertze",
+      "%{n} baztertze"
+    ],
     "%{n} document deleted": [
       "%{n} dokumentu ezabatuta",
       "%{n} dokumentu ezabatuta"
@@ -29,6 +33,10 @@
       "%{n} dokumentu aldatzeko",
       "%{n} dokumentu aldatzeko"
     ],
+    "%{n} document, arrows to choose, Enter to link": [
+      "Dokumentu %{n}, geziak aukeratzeko, Enter estekatzeko",
+      "%{n} dokumentu, geziak aukeratzeko, Enter estekatzeko"
+    ],
     "%{n} failure since %{date}": [
       "%{n} hutsegite (lehena: %{date})",
       "%{n} hutsegite (lehena: %{date})"
@@ -36,6 +44,10 @@
     "%{n} file no longer on this device": [
       "%{n} fitxategi ez dago jada gailu honetan",
       "%{n} fitxategi ez daude jada gailu honetan"
+    ],
+    "%{n} high": [
+      "%{n} fidagarri",
+      "%{n} fidagarri"
     ],
     "%{n} image": [
       "%{n} irudi",
@@ -61,9 +73,17 @@
       "%{n} lotura ez da berreskuratu, haren beste dokumentua geroztik ezabatu baita.",
       "%{n} lotura ez dira berreskuratu, haien beste dokumentuak geroztik ezabatu baitira."
     ],
+    "%{n} link: one version of the text": [
+      "%{n} esteka: testuaren bertsio bat",
+      "%{n} esteka: testuaren bertsio bat"
+    ],
     "%{n} meter": [
       "%{n} metro",
       "%{n} metro"
+    ],
+    "%{n} not saved": [
+      "%{n} gorde gabe",
+      "%{n} gorde gabe"
     ],
     "%{n} offline topo to check.": [
       "Lineaz kanpoko %{n} krokis egiaztatu behar da.",
@@ -88,6 +108,10 @@
     "%{n} route added to your outing": [
       "%{n} ibilbide zure irteerari gehituta",
       "%{n} ibilbide zure irteerari gehituta"
+    ],
+    "%{n} suggestion": [
+      "%{n} iradokizun",
+      "%{n} iradokizun"
     ],
     "%{previous} or try the following pages:": "%{previous}, edo saiatu orri hauekin:",
     "%{report} in the %{serac}, where incidents and accidents are shared so that everyone can learn from them.": "%{report}. Gorabeherak eta istripuak hemen partekatzen dira, denek haietatik ikas dezaten: %{serac}.",
@@ -129,9 +153,13 @@
     ],
     "10 meters minimum while ascending": "Gutxienez 10 metro goraka",
     "10+ days": "10+ egun",
+    "A document linked several times in the text: the first link out of the summary and the headings is kept, the others are removed.": "Testuan hainbat aldiz estekatutako dokumentu bat: laburpenetik eta izenburuetatik kanpoko lehen esteka mantentzen da, besteak kentzen dira.",
+    "A link whose words name another document, associated or near: the link is moved to it.": "Hitzek beste dokumentu bat, lotua edo hurbilekoa, izendatzen duten esteka: esteka hartara eramaten da.",
+    "A space closes the list, Esc too": "Zuriune batek zerrenda ixten du, Esc-ek ere bai",
     "Above the point": "Puntuaren gainetik",
     "Accident database": "Istripu datu-basea",
     "Action": {
+      "$$noContext": "Ekintza",
       "Sophie picture context": "Ekintza"
     },
     "Action - prix du jury": {
@@ -143,7 +171,20 @@
     "Activity feed": "aktibitate jarioa",
     "Add here maps not automatically referenced": "Automatikoki kargatu ez diren mapak hemen gehitu",
     "Add images": "Irudia gehitu",
+    "All handled": "Dena landuta",
+    "Already in a link": "Esteka batean dago jada",
+    "Also mentioned %{n} more time: link it there instead": [
+      "Beste %{n} aldiz aipatua: estekatu hor ordez",
+      "Beste %{n} aldiz aipatua: estekatu horietako bat ordez"
+    ],
+    "Alt+Enter in the text, Esc to close": "Alt+Enter testuan, Esc ixteko",
+    "Another document": "Beste dokumentu bat",
+    "Another mention": "Beste aipamen bat",
+    "Applied": "Aplikatua",
+    "Apply": "Aplikatu",
+    "Apply the correction": "Aplikatu zuzenketa",
     "Area too large (current zoom: %{zoom}, needed: %{minimum})": "Eremu handiegia (uneko zooma: %{zoom}, beharrezkoa: %{minimum})",
+    "As decided": "Erabakien arabera",
     "Asked by the user on %{date}": "Erabiltzaileak eskatua: %{date}",
     "Associated outings": "Lotutako irteerak",
     "Associated routes": "Lotutako ibilbideak",
@@ -155,10 +196,19 @@
     "Cancelled by %{user}, %{date}": "Bertan behera utzia: %{user}, %{date}",
     "Change account parameters": "Kontuaren xehetasunak aldatu",
     "Change password": "Pasahitza aldatu",
+    "Change the link « %{words} »": "Aldatu « %{words} » esteka",
+    "Changes are marked, not saved: they will be lost. Go on?": "Aldaketak markatuta daude, gorde gabe: galdu egingo dira. Jarraitu?",
+    "Change…": "Aldatu…",
     "Checked %{ago}": "Egiaztatua: %{ago}",
     "Checked by hand on %{date}": "Eskuz egiaztatua: %{date}",
     "Choose %{addToHome}, then Add.": "Aukeratu %{addToHome}, eta gero Gehitu.",
     "Choose %{install} or %{addToHome}.": "Aukeratu %{install} edo %{addToHome}.",
+    "Choose the high suggestion": [
+      "Aukeratu iradokizun fidagarria",
+      "Aukeratu %{n} iradokizun fidagarriak"
+    ],
+    "Click a word to extend the link to it, its first or last word to take it out.": "Egin klik hitz batean esteka bertaraino zabaltzeko, edo lehen edo azken hitzean kentzeko.",
+    "Click a word to extend the link to it; click its first or last word to take it out.": "Egin klik hitz batean esteka bertaraino zabaltzeko; egin klik lehen edo azken hitzean kentzeko.",
     "Click to delete the %{n} selected point": [
       "Egin klik hautatutako %{n} puntua ezabatzeko",
       "Egin klik hautatutako %{n} puntuak ezabatzeko"
@@ -171,6 +221,9 @@
     "Compare selected versions": "Aukeratutako bertsioak alderatu",
     "Computing the panorama": "Panorama kalkulatzen",
     "Contact": "Kontaktua",
+    "Correct": "Zuzendu",
+    "Correct « %{words} »": "Zuzendu « %{words} »",
+    "Corrected": "Zuzendua",
     "Coup de coeur": {
       "Sophie picture context": "Gogokoena"
     },
@@ -179,6 +232,7 @@
     "Current password": "Oraingo pasahitza",
     "Date": "Data",
     "Day": "Eguna",
+    "Decisions": "Erabakiak",
     "Deletable until %{date}": "Ezabatzeko epea: %{date}",
     "Deleted by %{user}, %{date}": "%{user} erabiltzaileak ezabatua, %{date}",
     "Deleted with %{document} by %{user}, %{date}": "%{document} dokumentuarekin batera ezabatua, %{user} erabiltzaileak, %{date}",
@@ -192,9 +246,18 @@
     "Describe opening periods": "Irekiera denboraldia zehaztu",
     "Describe road access": "Abiagunea deskribatu ",
     "Direction": "Norabidea",
+    "Discard": "Baztertu aldaketak",
+    "Dismiss": "Baztertu",
+    "Dismissed": "Baztertua",
+    "Dismissed when saved": "Baztertua gordetzean",
+    "Dismissed when saved: %{reason}": "Baztertua gordetzean: %{reason}",
     "Distance": "Distantzia",
+    "Document": "Dokumentua",
+    "Document type": "Dokumentu mota",
+    "Documents to link": "Estekatzeko dokumentuak",
     "Done on %{date}": "Eginda: %{date}",
     "Drop images here or click to upload": "Irudia jaregin edo klikatu aukera egiteko",
+    "Duplicate links": "Esteka bikoiztuak",
     "Easy snow ice mixed gear": "Alpinismo de nieve, hielo y mixto de F a PD+",
     "Edit": "Aldatu",
     "Elevations corrected with the terrain model: %{n} point replaced, offset removed: %{offset} m": [
@@ -202,6 +265,7 @@
       "Altitudeak lursail-ereduarekin zuzenduta: %{n} puntu ordezkatu dira, desplazamendua kenduta: %{offset} m"
     ],
     "Email": "email helbidea",
+    "Esc to close": "Esc ixteko",
     "Faune / Flore": {
       "Sophie picture context": "Fauna / Flora"
     },
@@ -209,6 +273,7 @@
       "Sophie picture context": "Fauna / Flora / Sailkaezina"
     },
     "Filter on map extent": "bilaketa mapan ikusten den eremura mugatu",
+    "Filters": "Filtroak",
     "Follow the track": {
       "Map controls": "Hurratsari jarraitu"
     },
@@ -225,6 +290,7 @@
       "yeti": "Bertsioak"
     },
     "Home": "Sarrera orria",
+    "How « %{name} » is suggested": "Nola iradokitzen den « %{name} »",
     "I have read and agree to the %{terms}.": "%{terms} irakurri ditut eta onartzen ditut.",
     "Ice and dry climbing gear": "Escalada en hielo y dry-tooling",
     "If you see any improvements or missing lines, you can provide feedback via the links provided in %{message}.": "Hobekuntzarik edo falta diren lerrorik ikusten baduzu, iritzia eman dezakezu esteka hauen bidez: %{message}.",
@@ -235,34 +301,81 @@
     "Invalid email address": {
       "API message": "Email helbidea ez da egokia"
     },
+    "Kind": "Mota",
+    "Language": "Hizkuntza",
     "Last outings": "Azken irteerak",
     "Latitude": "Latitudea",
+    "Level": "Maila",
     "Library: %{articles} and %{books}": "Liburutegia: %{articles} eta %{books}",
+    "Link": "Esteka",
+    "Link here instead": "Estekatu hemen ordez",
+    "Link removed when saved": "Esteka kendua gordetzean",
+    "Link to": "Estekatu hona",
+    "Link written.": "Esteka idatzita.",
+    "Linked again:": "Berriro estekatua:",
+    "Linked by contributors": "Laguntzaileek estekatua",
+    "Linked there when saved": "Hor estekatua gordetzean",
+    "Linked to %{title} when saved": "%{title}(e)ra estekatua gordetzean",
+    "Linked to %{title}.": "%{title} dokumentura estekatua.",
+    "Linked to %{title}. %{count} left.": "%{title}(e)ra estekatua. %{count} geratzen dira.",
+    "Linked when saved": "Estekatua gordetzean",
+    "Links to": "Hona estekatzen du:",
+    "Links to add": "Gehitzeko estekak",
+    "Links to another document": "Beste dokumentu baterako estekak",
     "List of versions for language:": "Hizkuntzaren araberako bertsio zerrenda",
+    "Load it again": "Kargatu berriro",
+    "Load the list again": "Kargatu zerrenda berriro",
+    "Loading…": "Kargatzen…",
     "Login": "Konektatu",
     "Logout": "Deskonektatu",
+    "Looking for the names to link…": "Estekatzeko izenak bilatzen…",
     "Make profile page public": "Profilaren orria publikoa egin",
+    "May have been saved": "Agian gorde da",
     "Merge %{n} copy into #%{id}": [
       "Bateratu %{n} kopia #%{id} irudian",
       "Bateratu %{n} kopia #%{id} irudian"
     ],
     "Merge into #%{id}": "Bateratu #%{id} irudian",
+    "Missing link": "Falta den esteka",
+    "Missing links": "Falta diren estekak",
+    "Missing links: %{count}": "Falta diren estekak: %{count}",
+    "Missing links: unavailable": "Falta diren estekak: ez dago eskuragarri",
     "Mobilité douce": {
       "Sophie picture context": "Mugikortasun leuna"
     },
+    "Moderators": "Moderatzaileak",
+    "Moderators' choice": "Moderatzaileen aukera",
     "More": "Gehiago",
     "Move the map to put the point under the cross": "Mugitu mapa puntua gurutzearen azpian jartzeko",
     "Move the point": "Mugitu puntua",
     "My account": "Nire kontua",
     "My preferences": "Nire lehentasunak",
     "My profile": "Nire profila",
+    "Name": "Izena",
+    "Names dismissed": "Baztertutako izenak",
     "New password": "Pasahitz berria",
     "No account yet?": "Konturik ez al duzu ?",
+    "No answer from the server: the change may have been made.": "Zerbitzariak ez du erantzun: baliteke aldaketa egin izana.",
+    "No document found": "Ez da dokumenturik aurkitu",
+    "No document found for “%{query}”.": "Ez da dokumenturik aurkitu «%{query}» bilaketarako.",
+    "No missing link found in this text.": "Ez da falta den estekarik aurkitu testu honetan.",
+    "No name dismissed.": "Ez dago baztertutako izenik.",
+    "No run yet.": "Oraindik ez dago exekuziorik.",
+    "No suggestion with these filters.": "Ez dago iradokizunik iragazki hauekin.",
     "No sun": "Eguzkirik ez",
     "NoDerivatives — If you remix, transform, or build upon the material, you may not distribute the modified material.": "Aldaketarik ez — Aldaketa edo konposiziorik egin ezkero ez duzu banatzeko eskubiderik",
     "NonCommercial — You may not use the material for commercial purposes.": "Erabilera komertzialik ez — Ez duzu lan honen erabilera komertzialik egiteko eskubiderik.",
+    "Not a name here": "Hemen ez da izen bat",
     "Not before %{date}": "Ez data hau baino lehen: %{date}",
+    "Not saved": "Gorde gabe",
+    "Not useful": "Ez da erabilgarria",
     "Numbers": "Datuak",
+    "One link per document: choose where it goes.": "Esteka bat dokumentu bakoitzeko: aukeratu non doan.",
+    "Open the editor": "Ireki editorea",
+    "Open, high": "Irekiak, fidagarriak",
+    "Open, to check": "Irekiak, egiaztatzeko",
+    "Other words": "Beste hitz batzuk",
+    "Other words or another document, linked here": "Beste hitz batzuk edo beste dokumentu bat, hemen estekatuak",
     "Outings": "Irteerak",
     "Outings with a GPS track and images: %{scanned} / %{total}": "GPS arrastoa eta irudiak dituzten irteerak: %{scanned} / %{total}",
     "Pack saved offline, in Favourites: the route and its waypoints (%{n} document).": [
@@ -284,6 +397,7 @@
     },
     "Personal feed off": "Jario pertsonala geldirik dago",
     "Personal feed on": "Jario pertsonala martxan dago",
+    "Place": "Lekua",
     "Play": {
       "Map controls": "Erreproduzitu"
     },
@@ -291,6 +405,7 @@
       "Map controls": "Hurratsa erreproduzitu"
     },
     "Post the first comment": "Lehen iruzkina eman",
+    "Precision": "Zehaztasuna",
     "Preview": "Aurreikusi",
     "Printed on %{date}": "Inprimatze data: %{date}",
     "Prix Spécial du Jury": {
@@ -309,18 +424,36 @@
     "Progress": {
       "Map controls": "Aurrerapena"
     },
+    "Quality": "Kalitatea",
+    "Quality of the suggestions": "Iradokizunen kalitatea",
+    "Range": "Mendilerroa",
     "Recenter on your current position": "Zure kokalekuan zentratu",
     "Recenter on...": "Zentratu",
     "Recorded by your activity tracker on %{date}": "Zure jarduera-jarraitzaileak grabatua: %{date}",
     "Register": "Izena eman",
     "Remember me": "Gogoratu",
+    "Remove this link": "Kendu esteka hau",
+    "Replaced": "Ordeztua",
     "Replay": {
       "Map controls": "Berriro erreproduzitu"
     },
     "Reset password": "Pasahitza berrasieratu",
+    "Retarget": "Zuzendu helburua",
+    "Retargeted when saved": "Helburua zuzendua gordetzean",
+    "Reverted": "Desegina",
     "Routes": "Ibilbideak",
+    "Rule": "Araua",
+    "Rules": "Arauak",
+    "Runs": "Exekuzioak",
     "Save": "Gorde",
+    "Save %{n} change": [
+      "Gorde aldaketa %{n}",
+      "Gorde %{n} aldaketa"
+    ],
+    "Save or discard the changes first": "Gorde edo baztertu aldaketak lehenik",
     "Search ...": "Bilatu ...",
+    "Search a waypoint or a route": "Bilatu bide-puntu bat edo ibilbide bat",
+    "Searching…": "Bilatzen…",
     "See from here": "Ikusi hemendik",
     "See from my position": "Ikusi nire kokapenetik",
     "See the activity of this contributor in your feed": "Kolaboratzaile honen aktibitateak zure web-jarioan ikusi",
@@ -337,11 +470,17 @@
       "$$noContext": "Abiadura",
       "Map controls": "Abiadura"
     },
+    "Started": "Hasiera",
     "Step %{n}": "%{n}. urratsa",
     "Stop following this contributor": "Kolaboratzaile hau ez jarraitu",
+    "Suggested, then associated": "Iradokia, gero lotua",
+    "Suggestions written": "Idatzitako iradokizunak",
+    "Suggestions:": "Iradokizunak:",
     "Summit": "Gaillurra",
     "Tap %{share} (at the bottom of Safari, or next to the address).": "Sakatu %{share} (Safariren behealdean edo helbidearen ondoan).",
     "Tap the menu %{menu} of the browser.": "Sakatu nabigatzailearen menua: %{menu}.",
+    "Texts": "Testuak",
+    "Texts found:": "Aurkitutako testuak:",
     "The %{n} image deleted with it is restored too.": [
       "Berarekin batera ezabatutako %{n} irudia ere berreskuratu da.",
       "Berarekin batera ezabatutako %{n} irudiak ere berreskuratu dira."
@@ -351,9 +490,34 @@
       "Lehenago bertan egindako %{n} bateratzeak berriro zerrendatu dira."
     ],
     "The Sophie Picture Contests": "Sophie argazki lehiaketak",
+    "The change failed.": "Aldaketak huts egin du.",
+    "The decisions of the last %{days} days. Precision: the suggestions applied as suggested, of those the moderators decided.": "Azken %{days} egunetako erabakiak. Zehaztasuna: moderatzaileek erabakitakoen artean, iradoki bezala aplikatutako iradokizunak.",
+    "The filters wait for the changes being saved.": "Iragazkiak gordetzen ari diren aldaketen zain daude.",
+    "The list is loaded again once the changes being saved are answered.": "Zerrenda berriro kargatuko da gordetzen ari diren aldaketek erantzuna jasotzen dutenean.",
+    "The measures could not be loaded.": "Ezin izan dira neurketak kargatu.",
+    "The name is written several times: one link per document, choose where.": "Izena hainbat aldiz idatzita dago: esteka bat dokumentu bakoitzeko, aukeratu non.",
+    "The name of a climbing site: often the name of the village or the place near it too, which the text may mean.": "Eskalada gune baten izena: askotan inguruko herriaren edo lekuaren izena ere bada, eta testuak hura adieraz dezake.",
+    "The name without its generic words (&quot;Galise&quot; for &quot;Pointe de la Galise&quot;) of a document associated with the text.": "Testuari lotutako dokumentu baten izena, hitz generikorik gabe (&quot;Galise&quot;, &quot;Pointe de la Galise&quot;-rentzat).",
+    "The names changed since this list was loaded.": "Izenak aldatu egin dira zerrenda hau kargatu zenetik.",
     "The names of the summits could not be loaded": "Ezin izan dira gailurren izenak kargatu",
+    "The names of waypoints and routes written in the texts of the collaborative documents without a link, the documents linked twice and the links whose words name another document. Applying a suggestion writes a new version of the text, commented with the counts of the links.": "Dokumentu kolaboratiboen testuetan estekarik gabe idatzitako bide-puntu eta ibilbideen izenak, bi aldiz estekatutako dokumentuak eta hitzek beste dokumentu bat izendatzen duten estekak. Iradokizun bat aplikatzeak testuaren bertsio berri bat idazten du, esteken kopuruarekin iruzkinduta.",
+    "The names the moderators dismissed, the most dismissed first. The job suggests a name often dismissed as &quot;to check&quot;, then sets it aside. A choice here replaces the decisions; set aside removes its suggestions at once.": "Moderatzaileek baztertutako izenak, gehien baztertuak lehenik. Lanak askotan baztertutako izen bat &quot;egiaztatzeko&quot; gisa iradokitzen du, eta gero alde batera uzten du. Hemengo aukera batek erabakiak ordezten ditu; alde batera utziak bere iradokizunak berehala kentzen ditu.",
     "The page you are looking for does not exist or is broken.": "Eskatutako orria ez dago",
     "The panorama could not be computed": "Ezin izan da panorama kalkulatu",
+    "The suggestions are unavailable for now.": "Iradokizunak ez daude eskuragarri oraingoz.",
+    "The suggestions could not be loaded.": "Ezin izan dira iradokizunak kargatu.",
+    "The text changed since the list was loaded.": "Testua aldatu egin da zerrenda kargatu zenetik.",
+    "The text changed since: undo it from its history.": "Testua aldatu egin da geroztik: desegin bere historiatik.",
+    "The text changed: the next run updates this suggestion (within 10 minutes).": "Testua aldatu egin da: hurrengo exekuzioak iradokizun hau eguneratuko du (10 minutu barru gehienez).",
+    "The text could not be loaded.": "Ezin izan da testua kargatu.",
+    "The title of a route associated with the text, without the name of its main waypoint.": "Testuari lotutako ibilbide baten izenburua, bere bide-puntu nagusiaren izenik gabe.",
+    "The title of a route within 10 km of the text, without the name of its main waypoint, not associated with it.": "Testutik 10 km baino gutxiagora dagoen ibilbide baten izenburua, bere bide-puntu nagusiaren izenik gabe, testuari lotu gabea.",
+    "The whole name of a document associated with the text (or with a document associated with it).": "Testuari (edo testuari lotutako dokumentu bati) lotutako dokumentu baten izen osoa.",
+    "The whole name of a document farther than 10 km (up to 30 km) or without a place, the only one of this name.": "10 km baino urrunago (30 km arte) edo kokapenik gabe dagoen dokumentu baten izen osoa, izen horretako bakarra.",
+    "The whole name of a document within 10 km of the text, not associated with it.": "Testutik 10 km baino gutxiagora dagoen dokumentu baten izen osoa, testuari lotu gabea.",
+    "The whole title of a route associated with the text, with the name of its main waypoint.": "Testuari lotutako ibilbide baten izenburu osoa, bere bide-puntu nagusiaren izenarekin.",
+    "The whole title of a route farther than 10 km (up to 30 km), the only one of this name.": "10 km baino urrunago (30 km arte) dagoen ibilbide baten izenburu osoa, izen horretako bakarra.",
+    "The whole title of a route within 10 km of the text, not associated with it.": "Testutik 10 km baino gutxiagora dagoen ibilbide baten izenburu osoa, testuari lotu gabea.",
     "This is an archived version of this page, as of %{date}": "Orri honen artxibatutako bertsio bat da hau, data honetakoa: %{date}",
     "This picture depicts a book cover. It is the property of its editor and/or author. It is presented here only for illustration purposes.": "Irudi honek liburuaren azala erakusten du. Irudia editore edo/eta egileaeren jabetza da.",
     "This profile is only available to authenticated users.": "Profil hau izenpetutako erabiltzaileentzat soilik dago eskuragai",
@@ -372,7 +536,9 @@
     },
     "Tribute to the departed contributors": "Omenaldia galdutako laguntzaileei",
     "Try again later or %{contact}.": "Saiatu berriro geroago edo %{contact}.",
+    "Type to search the site": "Idatzi gunean bilatzeko",
     "Types and styles": "Mota eta estiloa",
+    "Underline the names to link in the text": "Azpimarratu testuan estekatzeko izenak",
     "Unsaved changes from your last edit were kept on this device on %{date}.": "Zure azken edizioko gorde gabeko aldaketak gailu honetan gorde ziren (%{date}).",
     "Upload a GPS track": "GPS hurratsa gehitu",
     "Uploaded within %{span}": "Igotze-tartea: %{span}",
@@ -384,8 +550,17 @@
     "With the %{method} (MRD), you do not have to enter any parameters other than the danger level given by the avalanche bulletin.": "%{method} (MRD) erabilita, ez duzu elur-jausien buletinak emandako arrisku-maila baino beste parametrorik sartu behar.",
     "With the %{method} (MRE), you can enter the sectors of the compass rose that are reported as critical in the avalanche bulletin.": "%{method} (MRE) erabilita, elur-jausien buletinean kritikotzat jotzen diren iparrorratz-arrosaren sektoreak sar ditzakezu.",
     "With the %{method} (MRP), you can refine the hazard potential, set group size and any precautionary measures being considered.": "%{method} (MRP) erabilita, arrisku-potentziala doitu, taldearen tamaina ezarri eta aintzat hartzen dituzun neurri prebentiboak zehaztu ditzakezu.",
+    "Without a reason": "Arrazoirik gabe",
+    "Words": "Hitzak",
+    "Words such as &quot;the car park&quot; naming the only access point associated with the text.": "Testuari lotutako abiapuntu bakarra izendatzen duten hitzak, &quot;aparkalekua&quot; adibidez.",
+    "Words such as &quot;the hut&quot; naming the only hut associated with the text.": "Testuari lotutako aterpe bakarra izendatzen duten hitzak, &quot;aterpea&quot; adibidez.",
+    "Words such as &quot;the lake&quot; naming the only lake associated with the text.": "Testuari lotutako laku bakarra izendatzen duten hitzak, &quot;lakua&quot; adibidez.",
+    "Words such as &quot;the pass&quot; naming the only pass associated with the text.": "Testuari lotutako lepo bakarra izendatzen duten hitzak, &quot;lepoa&quot; adibidez.",
+    "Words such as &quot;the shelter&quot; naming the only shelter or bivouac associated with the text.": "Testuari lotutako estalpe edo bibak bakarra izendatzen duten hitzak, &quot;estalpea&quot; adibidez.",
+    "Words such as &quot;the summit&quot; naming the only summit associated with the text.": "Testuari lotutako gailur bakarra izendatzen duten hitzak, &quot;gailurra&quot; adibidez.",
     "Written by %{user}": "Egilea: %{user}",
     "Written by %{user}, %{date}": "Egilea: %{user}, %{date}",
+    "Wrong document": "Dokumentu okerra",
     "Zoom in": {
       "Map controls": "Handiagotu"
     },
@@ -417,6 +592,7 @@
       "area_types": "administratzaile limiteak"
     },
     "aid_rating": "Eskalada artifizialeko zailtasuna",
+    "allowed": "baimendua",
     "already used username": {
       "API message": "Deitura hau honezkero erabilita dago"
     },
@@ -434,6 +610,7 @@
     "artificial": {
       "rock_types": "artifiziala"
     },
+    "associated": "lotua",
     "association": {
       "article_categories": "elkartea"
     },
@@ -679,6 +856,7 @@
     "face": {
       "route_configuration_types": "aurpegia"
     },
+    "failed": "huts egin du",
     "failed: %{n}": "hutsegiteak: %{n}",
     "farm_sale": {
       "product_types": "produktu lokalen salme ta zuzena"
@@ -693,12 +871,14 @@
       "langs": "frantsesa"
     },
     "frequentation": "Jendetza",
+    "full": "osoa",
     "garmin": "Garmin Connect™",
     "gas_unstaffed": "gasa gordetako sasoitik kanpora",
     "gear": {
       "$$noContext": "Materiala",
       "article_categories": "materiala"
     },
+    "generic word: %{word}": "hitz generikoa: %{word}",
     "geolocation": "geolokalizazioa",
     "geology": {
       "image_categories": "geologia"
@@ -756,6 +936,7 @@
       "$$noContext": "laguntza",
       "image_categories": "laguntza"
     },
+    "high": "fidagarria",
     "hiking": {
       "activities": "Ibilaldia / Trail"
     },
@@ -787,6 +968,7 @@
     "impossible": {
       "glacier_ratings": "igarogaitz - ezin da pasatu"
     },
+    "incremental": "inkrementala",
     "inside": {
       "rain_proof_types": "barnean"
     },
@@ -801,6 +983,7 @@
     "it": {
       "langs": "italiera"
     },
+    "its words name": "bere hitzek izendatzen dute",
     "key_needed": {
       "custodianship_types": "sartzeko giltza behar da"
     },
@@ -816,6 +999,7 @@
     "langs": "Hiukuntzak",
     "length": "Luzera",
     "length_total": "Luzera osoa",
+    "less": "gutxiago",
     "lift_access": "igogailu mekanikoak",
     "lift_status": "Igogailu mekanikoak",
     "local_product": {
@@ -830,6 +1014,7 @@
     "loop_hut": {
       "route_types": "zirkuitua (aterpea)"
     },
+    "lower case": "minuskulaz",
     "magazine": {
       "book_types": "aldizkaria"
     },
@@ -850,6 +1035,7 @@
     "mollasse_calcaire": {
       "rock_types": "molasa"
     },
+    "more context": "testuinguru gehiago",
     "mountain_biking": {
       "activities": "Mendiko bizikleta"
     },
@@ -1035,6 +1221,7 @@
       "area_types": "mendilerroa"
     },
     "ratings": "Kotazioak",
+    "ready for automatic links": "esteka automatikoetarako prest",
     "recent_avalanche": {
       "avalanche_signs": "Elur-jausi berri baten aztarnak"
     },
@@ -1063,6 +1250,7 @@
       "climbing_styles": "teilatua"
     },
     "route": "ibilbidea",
+    "route title alone": "ibilbidearen izenburua soilik",
     "route_description": "Ibilbidearen deskripzioa",
     "route_history": "ibilbidearen historioa",
     "route_length": "ibilbidearen luzeera",
@@ -1083,12 +1271,15 @@
     "seasonal service": {
       "public_transportation_ratings": "sasoiko zerbitzua"
     },
+    "see the change": "ikusi aldaketa",
     "service_on_demand": {
       "public_transportation_types": "eskatutako zerbitzua"
     },
+    "set aside": "alde batera utzia",
     "shelter": {
       "waypoint_types": "estalpea"
     },
+    "short name": "izen laburra",
     "single": {
       "climbing_outdoor_types": "kirol eskalada"
     },
@@ -1151,6 +1342,7 @@
       "article_categories": "kontakizuna"
     },
     "strava": "Strava",
+    "suggested": "iradokia",
     "summary": "laburpena",
     "summit": {
       "waypoint_types": "gaillurra"
@@ -1168,10 +1360,13 @@
     "temperature": {
       "weather_station_types": "tenperatura"
     },
+    "the first link is kept": "lehen esteka mantentzen da",
+    "the only one of that name within 30 km": "izen horretako bakarra 30 km-ko inguruan",
     "this message": "mezu hau",
     "through #%{id}": "#%{id} irudiaren bidez",
     "timing": "Iraupena",
     "title": "Titulua",
+    "to check": "egiaztatzeko",
     "topo": {
       "book_types": "krokisa",
       "image_categories": "krokisa"
@@ -1222,17 +1417,20 @@
     },
     "weather_station_types": "Meteorologia estazioak neurtutako aldagaiak",
     "width": "zabalera",
+    "will write": "idatziko du",
     "wind_direction": {
       "weather_station_types": "haizearen norabidea"
     },
     "wind_speed": {
       "weather_station_types": "haizearen abiadura"
     },
+    "with its waypoint": "bere bide-puntuarekin",
     "write a summary": "Laburpena hemen adierazi",
     "write your comments": "Zure iruzkina utzi",
     "yes": {
       "$$noContext": "bai",
       "parking_fee_types": "bai"
-    }
+    },
+    "↑ ↓ to choose, Enter to link, Esc to close": "↑ ↓ aukeratzeko, Enter estekatzeko, Esc ixteko"
   }
 }

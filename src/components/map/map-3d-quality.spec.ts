@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 
 import { FrameQuality, isSoftwareRendering, qualityLevels } from './map-3d-quality';

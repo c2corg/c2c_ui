@@ -66,10 +66,11 @@ const locLowIsEast = computed(() => props.danger.locLow === 'E');
 line,
 polygon {
   fill: none;
-  stroke: #000;
+  stroke: var(--c2c-text);
   stroke-width: 2;
 }
 text {
+  fill: var(--c2c-text);
   font-family: sans-serif;
   font-size: 20px;
   font-weight: bold;

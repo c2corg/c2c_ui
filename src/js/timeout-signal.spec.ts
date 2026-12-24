@@ -1,3 +1,4 @@
+// @vitest-environment node
 // The timeout signal, without AbortSignal.timeout on iOS 15
 import { afterEach, describe, expect, it, vi } from 'vitest';
 

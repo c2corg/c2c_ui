@@ -418,16 +418,18 @@ h2 {
 
 <style>
 /* the dark theme of the app (src/stores/app-settings.ts, App.vue): dark rows, the light text stays readable */
-html[data-theme='dark'] .diff-view {
-  --diff-background: var(--app-dark-surface-sunken);
-  --diff-ellipsed-background: var(--app-dark-surface);
-  --diff-row-border: var(--app-dark-surface-raised);
-  --diff-del-row-background: #3d2326;
-  --diff-del-row-border: #e5484d;
-  --diff-ins-row-background: #1f3527;
-  --diff-ins-row-border: #46a758;
-  --diff-fake-row-background: var(--app-dark-field);
-  --diff-del-text-background: #7a2e35;
-  --diff-ins-text-background: #2f6b3d;
+@media screen {
+  html[data-theme='dark'] .diff-view {
+    --diff-background: var(--app-dark-surface-sunken);
+    --diff-ellipsed-background: var(--app-dark-surface);
+    --diff-row-border: var(--app-dark-surface-raised);
+    --diff-del-row-background: #3d2326;
+    --diff-del-row-border: #e5484d;
+    --diff-ins-row-background: #1f3527;
+    --diff-ins-row-border: #46a758;
+    --diff-fake-row-background: var(--app-dark-field);
+    --diff-del-text-background: #7a2e35;
+    --diff-ins-text-background: #2f6b3d;
+  }
 }
 </style>

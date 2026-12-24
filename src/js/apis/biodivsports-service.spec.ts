@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import biodivSportsService from './biodivsports-service';
@@ -27,7 +28,14 @@ describe('biodivSportsService', () => {
     expect(get.mock.calls[0]).toEqual([
       '/sensitivearea/',
       {
-        params: expect.objectContaining({ in_bbox: '6,45,7,46', language: 'fr', practices: '1,2,4', page_size: '100' }),
+        params: expect.objectContaining({
+          in_bbox: '6,45,7,46',
+          language: 'fr',
+          practices: '1,2,4',
+          page_size: '100',
+          // every area of the year, not only those sensitive this month
+          period: 'ignore',
+        }),
       },
     ]);
     // the next page is asked by the URL the answer gives

@@ -246,6 +246,84 @@ describe('YetiMap', () => {
       expect((message.mock.calls[0][0].message as HTMLElement).textContent).toContain('2 routes added to your outing');
       wrapper.unmount();
     });
+    it('adds the track of the route or the outing whose sheet is open, and closes the sheet', async () => {
+      const line = [
+        [6.8, 45.9, 1300],
+        [6.81, 45.91, 1400],
+      ];
+      const outing = { document_id: 7, type: 'o', title: 'Col du Joly' };
+      let answer!: (value: unknown) => void;
+      vi.spyOn(c2c.outing as DocumentService, 'get').mockReturnValue(
+        new Promise((resolve) => (answer = resolve)) as never
+      );
+      const message = vi.spyOn(toast, 'toast').mockReturnValue(undefined as never);
+      const { wrapper } = await mountYeti();
+      const Yetix = useYetixStore();
+      wrapper.findComponent(C2cMap).vm.openSheet(outing as never);
+      await flushPromises();
+      // its track is not known yet
+      const button = wrapper.get<HTMLButtonElement>('.map-document-sheet .sheet-outing-button');
+      expect(button.element.disabled).toBe(true);
+
+      const coordinates = line.map(([lon, lat, elevation]) => [...fromLonLat([lon, lat]), elevation]);
+      const geom_detail = JSON.stringify({ type: 'LineString', coordinates });
+      answer({ data: { ...outing, geometry: { geom_detail } } });
+      await flushPromises();
+      expect(button.element.disabled).toBe(false);
+      await button.trigger('click');
+      await flushPromises();
+
+      expect(Yetix.features).toHaveLength(1);
+      expect(Yetix.features[0][1]).toEqual([expect.closeTo(6.81), expect.closeTo(45.91), 1400]);
+      expect([Yetix.featuresTitle, Yetix.activeTab]).toEqual(['Col du Joly', 2]);
+      expect(wrapper.find('.map-document-sheet').exists()).toBe(false);
+      expect((message.mock.calls[0][0].message as HTMLElement).textContent).toContain('Col du Joly');
+      wrapper.unmount();
+    });
+    it('adds a track from the list of those under a click, whole, and says when it cannot be loaded', async () => {
+      const { wrapper } = await mountYeti();
+      const Yetix = useYetixStore();
+      const message = vi.spyOn(toast, 'toast').mockReturnValue(undefined as never);
+      const close = vi.fn();
+      const slot = mount(
+        {},
+        defineComponent({
+          setup: () => () =>
+            h(
+              'div',
+              wrapper.findComponent(C2cMap).vm.$slots['track-actions']!({
+                document: { document_id: 7, type: 'r' },
+                close,
+              } as never)
+            ),
+        })
+      );
+      const button = (await slot).wrapper.get('.sheet-outing-button');
+      const get = vi.spyOn(c2c.route as DocumentService, 'get').mockRejectedValueOnce(new Error('offline'));
+      await button.trigger('click');
+      await flushPromises();
+      expect(message).toHaveBeenCalledWith(expect.objectContaining({ type: 'is-danger' }));
+      expect([close.mock.calls.length, Yetix.features.length]).toEqual([0, 0]);
+
+      const coordinates = [
+        [...fromLonLat([6, 45]), 1200],
+        [...fromLonLat([6.1, 45.1]), 1300],
+      ];
+      get.mockResolvedValueOnce({
+        data: {
+          document_id: 7,
+          type: 'r',
+          title: 'Col du Joly',
+          geometry: { geom_detail: JSON.stringify({ type: 'LineString', coordinates }) },
+        },
+      } as never);
+      await button.trigger('click');
+      await flushPromises();
+      expect(close).toHaveBeenCalledOnce();
+      expect(Yetix.features[0][1][2]).toBe(1300);
+      expect(Yetix.featuresTitle).toBe('Col du Joly');
+      wrapper.unmount();
+    });
     it('shows what a link says, the coverage too, without keeping the choice, and writes what is shown', async () => {
       const { wrapper, map, router } = await mountYeti('/yeti?overlays=coverage,bulletins,winter-routes');
       const Yetix = useYetixStore();

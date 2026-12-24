@@ -21,7 +21,7 @@ The Yeti portal is on it too (`YetiMap.vue`): OpenLayers is no longer used.
   the reader of each, and the writer of GPX and KML; loaded when such a file comes); kept on the device by
   `src/stores/gps-files.ts` for the map of /map (`MapTracksPanel.vue`).
 - The overlays of points (`default-overlays.ts`; their code is in `src/components/yeti/maplibre/`): ROMMA, FlowCapt and
-  FF Vol Libre on every map; the airspaces of openAIP (`airspaces-overlay.ts`: vector tiles of the API, a card of those
+  FFVL beacons on every map; the airspaces of openAIP (`airspaces-overlay.ts`: vector tiles of the API, a card of those
   under a click, in the sheet of the map as that of a sensitive area) on the maps that say so (`airspacesOverlay`:
   paragliding, the outings, /map); Data-Avalanche, the Nivose beacons, the avalanche bulletins and the winter hiking
   routes (ski routes) on the maps of winter only, those with `snowOverlays`. A page says so with `hasWinterActivity`

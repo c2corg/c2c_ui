@@ -1,5 +1,6 @@
 // The page scrolled so that the map stays in sight beside what was opened on it.
-// The sheet of a document hangs below a low map, where it may be under the window. The page scrolls to show it whole,
+// The sheet of a document hangs below a low map, or is at the bottom of a larger one: either may be under the window, or
+// under the tab bar of a phone. The page scrolls to show it whole,
 // but never so far that the map leaves the top of the window: the map is what the sheet is about.
 // The layer panel of a low map on a phone covers the bottom of the window: the page scrolls to show the map above it.
 

@@ -71,7 +71,7 @@
             <span v-else class="muted">{{ $gettext('Not provided') }}</span>
           </dd>
 
-          <dt>{{ $gettext('Snow line') }}</dt>
+          <dt>{{ $gettext('Snow line', 'lower limit of the snow cover') }}</dt>
           <dd data-test="snow-line">
             <template v-if="row.line">
               {{ shortDay(row.line.date, $language.current) }}:

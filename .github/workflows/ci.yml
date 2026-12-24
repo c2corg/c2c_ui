@@ -26,7 +26,7 @@ permissions:
 
 jobs:
   build:
-    # not on a draft pull request; every other job needs this one, so they are skipped too
+    # not on a draft pull request; every other job needs this one or the test job, so they are skipped too
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -55,41 +55,34 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
           cache: 'npm'
-      - name: npm install, lint, test and build
+      - name: npm install, lint and build
+        # the unit tests run in the test job, at the same time
         run: |
           npm ci
           npm run lint:no-fix
-          npm test
           npm run build
         env:
           CI: ${{ true }}
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # The layers come from the GitHub Actions cache (the nginx Brotli module above all, compiled from source). No
+      # manual reset is needed: a changed Dockerfile, package-lock.json or base image builds new layers, and GitHub
+      # drops the entries unused for 7 days. The image pushed by the docker job always rebuilds its last stage, so its
+      # system packages are never older than the build. To empty it anyway: delete the `buildkit-*` and
+      # `index-buildkit-*` caches (Actions > Caches, or `gh cache delete`), or rename the scope
+      - name: Build the image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          tags: c2c_ui:test
+          load: true
+          cache-from: type=gha,scope=c2c_ui
+          cache-to: type=gha,scope=c2c_ui,mode=max
       - name: Test the image
         # the Lua tests of the head tags of the document pages, and a smoke test of the image serving them
         run: |
-          docker build -t c2c_ui:test .
           docker run --rm -v "$PWD:/src" -w /src -e 'LUA_CPATH=/usr/local/openresty/lualib/?.so;;' c2c_ui:test \
             /usr/local/openresty/luajit/bin/luajit docker/lua/c2c_head_spec.lua
           docker/test-head.sh c2c_ui:test
-      - name: Docker meta
-        id: docker_meta
-        if: "contains(github.ref, 'refs/tags/') || github.ref == 'refs/heads/master'"
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
-        with:
-          # list of Docker images to use as base name for tags
-          images: c2corg/c2c_ui
-      - name: Login to DockerHub
-        if: "contains(github.ref, 'refs/tags/') || github.ref == 'refs/heads/master'"
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_PASSWORD }}
-      - name: Build and push Docker images
-        if: "contains(github.ref, 'refs/tags/') || github.ref == 'refs/heads/master'"
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          push: true
-          tags: ${{ steps.docker_meta.outputs.tags }}
-          labels: ${{ steps.docker_meta.outputs.labels }}
       # Releases are not previewed (see the github-pages job): no GitHub Pages build for tags
       - name: Get branch name
         if: "!startsWith(github.ref, 'refs/tags/')"
@@ -102,9 +95,14 @@ jobs:
       - name: Create clean branch name
         if: "!startsWith(github.ref, 'refs/tags/')"
         id: clean_branch
-        run: echo "CLEAN_BRANCH=${BRANCH/\//-}" >> $GITHUB_OUTPUT
+        # a fork's branch names could take another's folder (e.g. its master): its pull request number instead, the
+        # folder gh-pages-fork-preview.yml publishes it to
+        run: |
+          if [ "$FORK" = true ]; then echo "CLEAN_BRANCH=pr-$PR"; else echo "CLEAN_BRANCH=${BRANCH//\//-}"; fi >> "$GITHUB_OUTPUT"
         env:
           BRANCH: ${{ steps.branch-name.outputs.current_branch }}
+          FORK: ${{ github.event.pull_request.head.repo.fork }}
+          PR: ${{ github.event.pull_request.number }}
       - name: Build for github pages
         if: "!startsWith(github.ref, 'refs/tags/')"
         run: npm run build:github
@@ -117,8 +115,66 @@ jobs:
           name: github-pages
           path: dist/*
 
+  test:
+    # not on a draft pull request, as the build job
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Use Node.js lts/*
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+          cache: 'npm'
+      - name: npm install and test
+        run: |
+          npm ci
+          npm test
+        env:
+          CI: ${{ true }}
+
+  docker:
+    # once the build (lint, image tests) and the unit tests passed
+    needs: [build, test]
+    if: "contains(github.ref, 'refs/tags/') || github.ref == 'refs/heads/master'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Docker meta
+        id: docker_meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          # list of Docker images to use as base name for tags
+          images: c2corg/c2c_ui
+      - name: Login to DockerHub
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build and push Docker images
+        # the layers of the build job (see its cache), but for the last stage: built again, with the current system
+        # packages
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.docker_meta.outputs.tags }}
+          labels: ${{ steps.docker_meta.outputs.labels }}
+          cache-from: type=gha,scope=c2c_ui
+          no-cache-filters: production-stage
+
   github-pages:
-    needs: build
+    needs: [build, test]
+    # Forks get a read-only token here: gh-pages-fork-preview.yml publishes their build.
     # Dependabot PRs are never previewed: checking the branch name too, since
     # github.actor is whoever triggered the run (e.g. a maintainer re-running it).
     # Releases are not previewed either: nothing removes a tag's folder, and one per release took the site over the
@@ -139,14 +195,8 @@ jobs:
       contents: write
       # write: to comment the preview URL on the pull request
       pull-requests: write
-    # Une PR ouvre un environnement public (URL c2corg.github.io/c2c_ui/<branche>)
-    # à partir de code non encore relu. On distingue donc :
-    # - pull_request -> environnement "pr-preview", protégé par des reviewers
-    #   requis (à configurer une fois dans Settings > Environments - cf.
-    #   ../../README.md, section "Previews de PR"). Le déploiement attend
-    #   qu'un mainteneur clique "Approve" avant de s'exécuter.
-    # - push (master, donc déjà relu et mergé) -> "github-pages-deploy",
-    #   sans règle de protection : pas de friction pour du code déjà validé.
+    # pull_request -> "pr-preview", push (master) -> "github-pages-deploy": neither has required reviewers, the authors
+    # of the repository's branches can already write to gh-pages. Forks: gh-pages-fork-preview.yml, which does
     environment: ${{ github.event_name == 'pull_request' && 'pr-preview' || 'github-pages-deploy' }}
     steps:
       - name: Check the pull request is still open
@@ -168,14 +218,21 @@ jobs:
       - name: Create clean branch name
         if: steps.branch-name.outcome == 'success'
         id: clean_branch
-        run: echo CLEAN_BRANCH=${BRANCH/\//-} >> $GITHUB_OUTPUT
+        run: echo "CLEAN_BRANCH=${BRANCH//\//-}" >> "$GITHUB_OUTPUT"
         env:
           BRANCH: ${{ steps.branch-name.outputs.current_branch }}
-      - name: Checkout repository
+      - name: Checkout the scripts
+        if: steps.branch-name.outcome == 'success'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: ci
+          sparse-checkout: .github/scripts
+      - name: Checkout gh-pages
         if: steps.branch-name.outcome == 'success'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: gh-pages
+          path: pages
       - name: Retrieve github pages artifact
         if: steps.branch-name.outcome == 'success'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -184,65 +241,20 @@ jobs:
           path: ${{ runner.temp }}/site
       - name: Commit and push files
         if: steps.branch-name.outcome == 'success'
-        run: |
-          git config --global user.email "action@github.com"
-          git config --global user.name "GitHub Action"
-          # gh-pages is kept as a single parentless commit holding the current site: one commit per deploy made the
-          # repository ~1 GB to clone (#5084). It is force-pushed with a lease on the commit we started from, so
-          # another deploy or clean-up pushed meanwhile (each in its own folder) is never overwritten: start again
-          # from it and redo this folder only. No rebase: two deploys of the same folder rewrite the same hashed assets
-          publish() { # $1: commit message, $2: "remove" to delete the folder instead of deploying the build
-            for attempt in 1 2 3 4 5; do
-              BASE=$(git rev-parse HEAD)
-              rm -rf -- "$FOLDER"
-              [ "$2" = remove ] || cp -r "$SITE" "$FOLDER"
-              # no Jekyll: it hides the files starting with "_", like Vite's _plugin-vue_export-helper chunk
-              touch .nojekyll
-              git add -A .
-              # Nothing to commit when the build output is unchanged (e.g. a PR
-              # touching only CI config): skip instead of failing the job.
-              git diff --cached --quiet && return 0
-              COMMIT=$(git commit-tree "$(git write-tree)" -m "$1")
-              if git push --force-with-lease=gh-pages:"$BASE" origin "$COMMIT:refs/heads/gh-pages"; then
-                git reset -q --hard "$COMMIT"
-                return 0
-              fi
-              sleep $((attempt * 5))
-              git fetch origin gh-pages
-              git reset -q --hard origin/gh-pages
-            done
-            return 1
-          }
-          publish "Deploy $BRANCH branch"
-          # the pull request closed since the check above: its clean-up may have run before this push, found no
-          # folder, and left this one behind. Remove it
-          if [ -n "$PR" ] && [ "$(gh pr view "$PR" --repo "$REPO" --json state --jq .state)" != OPEN ]; then
-            publish "Remove $BRANCH branch preview (pull request closed during the deploy)" remove
-          fi
+        working-directory: pages
+        run: ../ci/.github/scripts/gh-pages.sh deploy "$FOLDER" "$RUNNER_TEMP/site" "Deploy $BRANCH branch"
         env:
           BRANCH: ${{ steps.branch-name.outputs.current_branch }}
           FOLDER: ${{ steps.clean_branch.outputs.CLEAN_BRANCH }}
-          SITE: ${{ runner.temp }}/site
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
       - name: Comment the preview URL on the pull request
-        # A single comment per pull request, found by its marker and updated on later deploys. Best effort: a failure
-        # here must not fail a deploy that went through
+        # best effort: a failure here must not fail a deploy that went through
         if: github.event_name == 'pull_request' && steps.branch-name.outcome == 'success'
         continue-on-error: true
-        run: |
-          [ "$(gh pr view "$PR" --repo "$REPO" --json state --jq .state)" = OPEN ] || exit 0
-          MARKER='<!-- gh-pages-preview -->'
-          BODY="$MARKER
-          :rocket: Preview deployed: https://c2corg.github.io/c2c_ui/$FOLDER/ (commit $SHA, may take a minute to be served)"
-          ID=$(gh api --paginate "repos/$REPO/issues/$PR/comments" \
-            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$MARKER\"))) | .id" | head -n 1)
-          if [ -n "$ID" ]; then
-            gh api --method PATCH "repos/$REPO/issues/comments/$ID" -f body="$BODY" > /dev/null
-          else
-            gh api --method POST "repos/$REPO/issues/$PR/comments" -f body="$BODY" > /dev/null
-          fi
+        working-directory: pages
+        run: ../ci/.github/scripts/gh-pages.sh comment "$FOLDER" "$SHA"
         env:
           FOLDER: ${{ steps.clean_branch.outputs.CLEAN_BRANCH }}
           SHA: ${{ github.event.pull_request.head.sha }}
@@ -251,7 +263,7 @@ jobs:
           REPO: ${{ github.repository }}
 
   create-release:
-    needs: build
+    needs: docker
     if: "startsWith(github.ref, 'refs/tags/v')"
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -269,7 +281,7 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
 
   push-i18n:
-    needs: build
+    needs: [build, test]
     if: "github.ref == 'refs/heads/master' && github.repository == 'c2corg/c2c_ui'"
     runs-on: ubuntu-latest
     timeout-minutes: 10

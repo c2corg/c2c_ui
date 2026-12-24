@@ -8,6 +8,8 @@ export default mergeConfig(
   viteConfig,
   defineConfig({
     test: {
+      // a spec that needs no DOM starts with `// @vitest-environment node`: setting up jsdom took most of the time of
+      // those specs
       environment: 'jsdom',
       // Skip CSS processing: specs don't need styles
       css: false,
