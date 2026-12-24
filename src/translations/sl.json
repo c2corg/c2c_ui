@@ -1578,7 +1578,10 @@
     "Sorry, euskara lang has been frozen. We're looking for a moderator, if you're interested, please contact board@camptocamp.org": "Žal je jezikovna različica v baskovščini (euskara) zamrznjena. Iščemo moderatorja; če vas to zanima, se obrnite na board@camptocamp.org.",
     "Sort by": "Razvrsti po",
     "Source unavailable": "Vir ni na voljo",
-    "Source:": "Dokument, ki ga je treba združiti (vir): ",
+    "Source:": {
+      "$$noContext": "Dokument, ki ga je treba združiti (vir): ",
+      "data": "Dokument, ki ga je treba združiti (vir): "
+    },
     "Spam": "Neželena pošta",
     "Speed": {
       "$$noContext": "Hitrost",
