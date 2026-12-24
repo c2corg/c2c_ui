@@ -28,4 +28,16 @@ describe('DocumentService', () => {
     await expect(routes.get(11)).resolves.toMatchObject({ data: merged });
     await expect(routes.getCooked(11, 'fr')).resolves.toMatchObject({ data: merged });
   });
+
+  it('counts a read in the views of the document only when it is its page', async () => {
+    const get = answer(routeCooked);
+    await routes.getCooked(11, 'fr', { view: true });
+    expect(get.mock.calls[0]![0]).toBe('/routes/11?cook=fr');
+    // favourites, offline copies, prints, statistics...
+    await routes.getCooked(11, 'fr');
+    expect(get.mock.calls[1]![0]).toBe('/routes/11?cook=fr&view=0');
+    // the editor, the map sheets...
+    await routes.get(11, 'fr');
+    expect(get.mock.calls[2]![1]).toMatchObject({ params: { l: 'fr', view: 0 } });
+  });
 });

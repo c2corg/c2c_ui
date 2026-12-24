@@ -89,7 +89,7 @@ describe('EditionContainer', () => {
     const wrapper = await mountEditionContainer();
     await flush();
 
-    expect(get).toHaveBeenCalledExactlyOnceWith('/articles/1110927?cook=fr', undefined);
+    expect(get).toHaveBeenCalledExactlyOnceWith('/articles/1110927?cook=fr&view=0', undefined);
     expect(wrapper.find('.edition-banner').text()).toBe('Waypoint banner');
 
     const nextWrapper = await mountEditionContainer();

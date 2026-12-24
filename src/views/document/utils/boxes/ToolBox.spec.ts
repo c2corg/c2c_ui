@@ -223,4 +223,34 @@ describe('ToolBox', () => {
     expect((document as unknown as { filename: string }).filename).toBe('1764000000_123.jpg');
     expect(button(wrapper, 'Rotate image right').classes()).not.toContain('is-disabled');
   });
+
+  it.each([
+    [
+      'private: its users only',
+      { view_count: 1, public_view_count: false },
+      '1 view (visible to the participants only)',
+    ],
+    ['public', { view_count: 42, public_view_count: true }, '42 views'],
+    ['private, to another reader', { view_count: null, public_view_count: false }, null],
+    ['an older API', {}, null],
+  ])('shows the views of an outing: %s', async (_, views, expected) => {
+    const outing = reactive({
+      ...route(),
+      type: 'o',
+      associations: { users: [], routes: [] },
+      ...views,
+    }) as unknown as CookedDocument;
+    const viewCount = (await mountToolBox(outing)).find('.view-count');
+
+    if (expected === null) {
+      expect(viewCount.exists()).toBe(false);
+    } else {
+      expect(viewCount.text().replace(/\s+/g, ' ')).toBe(expected);
+    }
+  });
+
+  it('shows no views on another document', async () => {
+    const document = reactive({ ...route(), view_count: 3 }) as unknown as CookedDocument;
+    expect((await mountToolBox(document)).find('.view-count').exists()).toBe(false);
+  });
 });

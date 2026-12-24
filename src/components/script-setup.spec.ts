@@ -138,7 +138,7 @@ describe('ImageInfo', () => {
 
     info.toggle(12);
     await flushPromises();
-    expect(getCooked).toHaveBeenCalledWith(12, 'fr');
+    expect(getCooked).toHaveBeenCalledWith(12, 'fr', { view: true });
     expect(wrapper.text()).toContain('Aiguille Verte');
     expect(wrapper.text()).toContain('Lionel');
 

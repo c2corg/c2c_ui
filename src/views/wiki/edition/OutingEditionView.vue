@@ -291,6 +291,14 @@
           />
           <form-field :document="document" :field="fields.disable_comments" />
         </div>
+        <!-- unticked: only the users of the outing see its number of views -->
+        <div class="columns">
+          <form-field
+            :document="document"
+            :field="fields.public_view_count"
+            :label="$gettext('Show the number of views to everyone')"
+          />
+        </div>
       </form-section>
 
       <form-section
