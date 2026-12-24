@@ -3,7 +3,7 @@
     <span class="itinevert-stat">
       {{
         $gettext('%{count} outings without a car shared', {
-          count: total.toLocaleString($language.current ?? undefined),
+          count: total.toLocaleString($language.current?.replace('_', '-') ?? undefined),
         })
       }}
     </span>
@@ -32,7 +32,8 @@ const total = computed<number>(() => promise.data?.total ?? 0);
   gap: 0.5rem;
   padding: 0.3rem 0.9rem;
   border-radius: 999px;
-  background: var(--c2c-white);
+  background: var(--app-surface);
+  color: var(--c2c-text);
   box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
   font-weight: 600;
 }
