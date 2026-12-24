@@ -14,7 +14,11 @@
 
     <div v-if="document" class="columns">
       <div class="column is-3 no-print">
-        <map-box :document="document" />
+        <map-box
+          :document="document"
+          @has-protection-area="hasProtectionArea = true"
+          @protection-areas-crossed="crossedAreas = $event"
+        />
         <is-reachable-by-public-transports-box v-if="showTransportBox && !isPrintingView" :document="document" />
         <tool-box :document="document" v-if="!$screen.isMobile" />
       </div>
@@ -118,6 +122,12 @@
         <div class="box" v-if="showMainBox">
           <markdown-section :document="document" :field="fields.summary" />
           <markdown-section :document="document" :field="fields.access_period" :title="accessPeriodTitle" />
+          <protection-areas-notice
+            v-if="hasProtectionArea"
+            document-type="w"
+            :areas="crossedAreas"
+            :swiss="!crossedAreas.length"
+          />
           <template v-if="document.waypoint_type == 'access'">
             <!-- order is different for access -->
             <markdown-section :document="document" :field="fields.access" :title="accessTitle" />
@@ -146,12 +156,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 
 import DocumentPrintLicense from './utils/DocumentPrintLicense.vue';
 import DocumentViewHeader from './utils/DocumentViewHeader.vue';
 import FundraiserBanner from './utils/FundraiserBanner.vue';
 import MaskedDocumentVersionInfo from './utils/MaskedDocumentVersionInfo.vue';
+import ProtectionAreasNotice from './utils/ProtectionAreasNotice.vue';
 import CommentsBox from './utils/boxes/CommentsBox.vue';
 import ImagesBox from './utils/boxes/ImagesBox.vue';
 import IsReachableByPublicTransportsBox from './utils/boxes/IsReachableByPublicTransportsBox.vue';
@@ -166,6 +177,7 @@ import DoubleNumericField from './utils/field-viewers/DoubleNumericField.vue';
 import FieldView from './utils/field-viewers/FieldView.vue';
 import MarkdownSection from './utils/field-viewers/MarkdownSection.vue';
 
+import type { CrossedArea } from '@/components/map/protection-crossing';
 import type { Waypoint } from '@/js/apis/c2c/schemas';
 import { useWaypointLabels } from '@/js/composables/waypoint-labels';
 
@@ -173,6 +185,10 @@ const props = defineProps(documentViewProps);
 
 const { isDraftView, isPrintingView, promise, documentType, fields, document, version, locale } =
   useDocumentView<Waypoint>(props);
+
+// the sensitive areas around the waypoint, as its map tells them (Swiss ones without detail)
+const hasProtectionArea = ref(false);
+const crossedAreas = ref<CrossedArea[]>([]);
 const { descriptionTitle, accessTitle, accessPeriodTitle } = useWaypointLabels(
   () => document.value as { waypoint_type?: string } | undefined
 );
@@ -183,7 +199,8 @@ const capacityContext = computed(() =>
 
 const showMainBox = computed(() => {
   const { summary, access_period, description, access, external_resources } = locale.value!;
-  return summary || access_period || description || access || external_resources;
+  // the notice of the sensitive areas too: a waypoint without text is still in them
+  return summary || access_period || description || access || external_resources || hasProtectionArea.value;
 });
 
 const showTransportBox = computed(() => {

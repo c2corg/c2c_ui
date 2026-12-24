@@ -131,6 +131,12 @@
       "%{n} metri",
       "%{n} metrov"
     ],
+    "%{n} month": [
+      "%{n} mesec",
+      "%{n} meseca",
+      "%{n} meseci",
+      "%{n} mesecev"
+    ],
     "%{n} not saved": [
       "%{n} neshranjena",
       "%{n} neshranjeni",
@@ -216,6 +222,12 @@
     ],
     "(frees %{size})": "(sprosti %{size})",
     "(temporary redirection)": "(začasna preusmeritev)",
+    "+ %{n} more airspace here": [
+      "+ še %{n} zračni prostor tukaj",
+      "+ še %{n} zračna prostora tukaj",
+      "+ še %{n} zračni prostori tukaj",
+      "+ še %{n} zračnih prostorov tukaj"
+    ],
     "/ %{n} route": [
       "/ %{n} smer",
       "/ %{n} smeri",
@@ -1011,7 +1023,6 @@
     "Loading access points...": "Nalaganje izhodišč...",
     "Loading the bulletin": "Nalaganje biltena",
     "Loading...": "Nalaganje...",
-    "Loading…": "Nalaganje…",
     "Local file": "Lokalna datoteka",
     "Locate": "Položaj",
     "Locate all": "Lokaliziraj vse",
@@ -1199,7 +1210,6 @@
     "Offline copies of other people on this device": "Offline kopije drugih oseb v tej napravi",
     "Offline copy removed. The topo stays in your favourites.": "Offline kopija je bila odstranjena. Smer ostane med Priljubljenimi.",
     "Offline: open Favourites": "Offline: odpri Priljubljene",
-    "Ok": "OK",
     "Old copy": "Stara kopija",
     "On a point": "Na točki",
     "On a route, tap Add my outing: the form opens even without a network.": "Na dokumentu Smer, tapni »Dodaj moj vzpon«: obrazec se odpre tudi brez omrežja.",
@@ -1336,6 +1346,7 @@
     "Precise localisation of the shooting": "Od kod ste fotografirali? (natančna lokacija)",
     "Precise location of the event.": "Natančna lokacija dogodka",
     "Precision": "Natančnost",
+    "Precision: the suggestions applied as suggested, of those the moderators decided.": "Natančnost: delež predlogov, uporabljenih tako, kot so bili predlagani, med tistimi, o katerih so odločili moderatorji.",
     "Preference": "Izberi!",
     "Preferences": "Nastavitve",
     "Press enter to select": "Enter - da izberete",
@@ -1665,7 +1676,12 @@
     "The change failed.": "Sprememba ni uspela.",
     "The current criteria will be retained": "Trenutna merila bodo ohranjena",
     "The date of the copy shows on each topo: orange after a week, red after a month. Conditions change: download it again before leaving. Incomplete means the network cut the download: download it again.": "Na vsakem opisu je razviden datum kopiranja: po enem tednu je oranžen, po enem mesecu pa rdeč. Razmere se spreminjajo: pred odhodom ga znova prenesite. »Prekinjeno« pomeni, da je omrežje prekinilo prenos: prenesite datoteko znova.",
-    "The decisions of the last %{days} days. Precision: the suggestions applied as suggested, of those the moderators decided.": "Odločitve zadnjih %{days} dni. Natančnost: delež predlogov, uporabljenih tako, kot so bili predlagani, med tistimi, o katerih so odločili moderatorji.",
+    "The decisions of the last %{n} day.": [
+      "Odločitve zadnjega %{n} dne.",
+      "Odločitve zadnjih %{n} dni.",
+      "Odločitve zadnjih %{n} dni.",
+      "Odločitve zadnjih %{n} dni."
+    ],
     "The destination can be a mountain range or a maximum travel time from your starting point.": "Destinacija je lahko gorska skupina ali pa največji dovoljeni čas potovanja.",
     "The document changed on Camptocamp since: restoring replaces those changes.": "Dokument se je na Camptocampu od takrat spremenil: obnovitev te spremembe nadomesti.",
     "The document exists": {
@@ -1902,11 +1918,11 @@
     "Welcome to Itinévert, the tool for planning your outing using public transport.": "Dobrodošli v Itinévertu, orodju za načrtovanje vzponov z uporabo javnega prevoza.",
     "Wet snow": "Moker sneg",
     "Wet snow: orientation not taken into account": "Moker sneg: orientacija se ne upošteva",
-    "What activity(ies) would you like to do?": "Katere dejavnosti vas zanimajo? ",
     "What date and time would you like to leave?": "Kdaj (datum in ura) želite kreniti na pot ?",
     "What is your starting point?": "Od kod začnete?",
     "What the app gives you": "Kaj vam ponuja aplikacija",
     "What they are used for": "Za kaj se uporabljajo",
+    "Which activities would you like to do?": "Katere dejavnosti vas zanimajo?",
     "Why did you choose this outing? When did you decide to engage. What influenced your decision (holiday time, long journey, hotel/hut bookings, time spent already in preparation, limited possibilities, etc.)?": "Zakaj ste izbrali to turo? Koliko ste bili navezani na zastavljene cilje? Kaj je vplivalo na izbiro (prosti dnevi, dolgo potovanje, rezervacije za nočitev, čas, ki ste ga že porabili za priprave, malo priložnosti itd)?",
     "Why install it?": "Zakaj jo namestiti?",
     "Wide and constant": "Široko in konstantno",
@@ -2269,7 +2285,6 @@
     "date_end": "Datum konca",
     "date_start": "Datum",
     "date_time": "datum/ura",
-    "day(s)": "dan(dni)",
     "days": "dnevi",
     "de": {
       "langs": "nemščina"
@@ -2407,7 +2422,6 @@
     },
     "gender": "Spol",
     "generic word: %{word}": "splošna beseda: %{word}",
-    "geolocation": "Geolokacija",
     "geology": {
       "image_categories": "geologija"
     },
@@ -2607,7 +2621,6 @@
     "mollasse_calcaire": {
       "rock_types": "melasa"
     },
-    "months": "meseci",
     "more context": "več sobesedila",
     "more_than_3m": {
       "severities": "več kot 3 mesece"

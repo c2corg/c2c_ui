@@ -93,6 +93,10 @@
       "%{n} méter",
       "%{n} méter"
     ],
+    "%{n} month": [
+      "%{n} hónap",
+      "%{n} hónap"
+    ],
     "%{n} not saved": [
       "%{n} nincs mentve",
       "%{n} nincs mentve"
@@ -159,6 +163,10 @@
       "(%{n} hiányzó mező)"
     ],
     "(frees %{size})": "(felszabadul: %{size})",
+    "+ %{n} more airspace here": [
+      "+ még %{n} légtér itt",
+      "+ még %{n} légtér itt"
+    ],
     "/ %{n} route": [
       "/ %{n} útvonal",
       "/ %{n} útvonal"
@@ -578,7 +586,7 @@
     "Load it again": "Újratöltés",
     "Load my preferences": "Beállításaim betöltése",
     "Load the list again": "Lista újratöltése",
-    "Loading…": "Betöltés…",
+    "Loading...": "Betöltés…",
     "Location / elevation / orientation": "Hely/magasság/tájolás",
     "Log in to post a comment": "Jelentkezz be a kommenteléshez",
     "Login": "Bejelentkezés",
@@ -675,7 +683,7 @@
     "Not useful": "Nem hasznos",
     "Note that comments have to be transferred manually in Discourse before merging.": "Tudd, hogy a megjegyzéseket először kézzel át kell tenni a \"Beszélgetés\"-be, mielőtt össze lehet őket vonni.",
     "Numbers": "Számok",
-    "Ok": "Rendben",
+    "OK": "Rendben",
     "One link per document: choose where it goes.": "Dokumentumonként egy hivatkozás: válaszd ki, hova kerüljön.",
     "Ooops": "Hoppácska",
     "Open fields to deeply explain the event circumstances.": "Szabad mező az esemény körülményeinek igen részletes leírására",
@@ -738,6 +746,7 @@
     "Precise localisation of the shooting": "A felvétel pontos helyszíne",
     "Precise location of the event.": "Az esemény pontos helyszíne",
     "Precision": "Pontosság",
+    "Precision: the suggestions applied as suggested, of those the moderators decided.": "Pontosság: a moderátorok által eldöntött javaslatok közül a javasolt módon alkalmazottak.",
     "Press enter to select": "Nyomj Entert a kiválasztáshoz",
     "Preview": "Előnézet",
     "Printed on %{date}": "Nyomtatva: %{date}",
@@ -874,7 +883,10 @@
     ],
     "The Sophie Picture Contests": "A Sophie fotópályázatok",
     "The change failed.": "A módosítás nem sikerült.",
-    "The decisions of the last %{days} days. Precision: the suggestions applied as suggested, of those the moderators decided.": "Az elmúlt %{days} nap döntései. Pontosság: a moderátorok által eldöntött javaslatok közül a javasolt módon alkalmazottak.",
+    "The decisions of the last %{n} day.": [
+      "Az elmúlt %{n} nap döntései.",
+      "Az elmúlt %{n} nap döntései."
+    ],
     "The filters wait for the changes being saved.": "A szűrők a mentés alatt álló módosításokra várnak.",
     "The hazard potential is calculated from the danger level of the avalanche bulletin. It can be fine-tuned by selecting a potential within the danger level’s corresponding range. For example: the avalanche bulletin evokes a danger 3 just after a period in danger 4. We can then indicate a hazard potential of 12 instead of 8.": "A kockázat mértékét a lavinajelentés szerinti veszély-szint alapján számoljuk. Ez módosulhat a veszély-szinthez tartozó tartományon belül. Például: a lavinajelentés 3-as lavinaveszélyt jelez egy 4-es lavinaveszélyű időszak után. Ebben az esetben 12-es kockázati szintet tüntethetünk fel a 8-as kockázati szint helyett.",
     "The list is loaded again once the changes being saved are answered.": "A lista újratöltődik, amint a mentés alatt álló módosításokra válasz érkezik.",
@@ -1252,7 +1264,6 @@
       "children_proof_types": "veszélyes"
     },
     "date": "dátum",
-    "day(s)": "nap(ok)",
     "decathlon": "Decathlon",
     "descending sort": "csökkenő rendezés",
     "descent": {
@@ -1354,7 +1365,6 @@
     },
     "gender": "nem",
     "generic word: %{word}": "általános szó: %{word}",
-    "geolocation": "geolokáció",
     "geology": {
       "image_categories": "geológia"
     },

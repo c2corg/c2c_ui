@@ -126,6 +126,11 @@
       "%{n} de metros",
       "%{n} metros"
     ],
+    "%{n} month": [
+      "%{n} mes",
+      "%{n} de meses",
+      "%{n} meses"
+    ],
     "%{n} more…": "%{n} más…",
     "%{n} not saved": [
       "%{n} sin guardar",
@@ -234,6 +239,11 @@
     ],
     "(frees %{size})": "(libera %{size})",
     "(temporary redirection)": "(redirección temporal)",
+    "+ %{n} more airspace here": [
+      "+ %{n} espacio aéreo más aquí",
+      "+ %{n} de espacios aéreos más aquí",
+      "+ %{n} espacios aéreos más aquí"
+    ],
     "/ %{n} route": [
       "/ %{n} ruta",
       "/ %{n} de rutas",
@@ -1180,7 +1190,6 @@
     "Loading the bulletin": "Cargando el boletín",
     "Loading the outings": "Cargando las salidas",
     "Loading...": "Cargando...",
-    "Loading…": "Cargando…",
     "Local file": "Archivo local",
     "Locate": "Localizar",
     "Locate all": "Localizar todas",
@@ -1357,7 +1366,6 @@
     "No deleted document to restore, nor merge to undo.": "Ningún documento eliminado que restaurar, ni fusión que deshacer.",
     "No deleted or merged document matches these filters.": "Ningún documento eliminado o fusionado coincide con estos filtros.",
     "No distinct avalanche problem": "Ningún problema de aludes destacado",
-    "No document": "Ningún documento",
     "No document found": "No se encontró ningún documento",
     "No document found for “%{query}”.": "No se encontró ningún documento para «%{query}».",
     "No document.": "Ningún documento.",
@@ -1593,6 +1601,7 @@
     "Precise localisation of the shooting": "Localización precisa de la toma",
     "Precise location of the event.": "Localización precisa del evento.",
     "Precision": "Precisión",
+    "Precision: the suggestions applied as suggested, of those the moderators decided.": "Precisión: las sugerencias aplicadas tal como se sugirieron, entre las que decidieron los moderadores.",
     "Preference": "Preferencia",
     "Preferences": "Preferencias",
     "Press enter to select": "Pulsa Intro para seleccionar",
@@ -2001,7 +2010,11 @@
       "También se restauran las %{n} de imágenes eliminadas con él.",
       "También se restauran las %{n} imágenes eliminadas con él."
     ],
-    "The %{n} latest of %{total} outings": "Las %{n} últimas de %{total} salidas",
+    "The %{n} latest of %{total} outing": [
+      "Las %{n} últimas de %{total} salida",
+      "Las %{n} últimas de %{total} salidas",
+      "Las %{n} últimas de %{total} salidas"
+    ],
     "The %{n} merge into it before is listed again.": [
       "%{n} fusión anterior con él vuelve a aparecer en la lista.",
       "Las %{n} de fusiones anteriores con él vuelven a aparecer en la lista.",
@@ -2035,7 +2048,11 @@
     "The current criteria will be retained": "Se mantendrán los criterios actuales.",
     "The date of the copy shows on each topo: orange after a week, red after a month. Conditions change: download it again before leaving. Incomplete means the network cut the download: download it again.": "La fecha de la copia se muestra en cada topo: naranja después de una semana, rojo después de un mes. Las condiciones cambian: descárgalo de nuevo antes de partir. Incompleto significa que la red cortó la descarga: descárgalo de nuevo.",
     "The days in italics are forecasts": "Los días en cursiva son previsiones",
-    "The decisions of the last %{days} days. Precision: the suggestions applied as suggested, of those the moderators decided.": "Las decisiones de los últimos %{days} días. Precisión: las sugerencias aplicadas tal como se sugirieron, entre las que decidieron los moderadores.",
+    "The decisions of the last %{n} day.": [
+      "Las decisiones del último día.",
+      "Las decisiones de los últimos %{n} días.",
+      "Las decisiones de los últimos %{n} días."
+    ],
     "The deleted documents could not be loaded.": "No se han podido cargar los documentos eliminados.",
     "The destination can be a mountain range or a maximum travel time from your starting point.": "El destino puede ser una cadena montañosa o un tiempo máximo de viaje desde tu punto de partida.",
     "The details could not be loaded.": "No se han podido cargar los detalles.",
@@ -2427,13 +2444,13 @@
     "Welcome to Itinévert, the tool for planning your outing using public transport.": "Bienvenido a Itinévert, la herramienta para planificar tu salida en transporte público.",
     "Wet snow": "Nieve húmeda",
     "Wet snow: orientation not taken into account": "Nieve mojada: no se tiene en cuenta la orientación",
-    "What activity(ies) would you like to do?": "¿Qué actividad(es) te gustaría hacer?",
     "What date and time would you like to leave?": "¿En qué fecha y hora te gustaría salir?",
     "What do the statuses and the reviews mean?": "¿Qué significan los estados y las revisiones?",
     "What is your starting point?": "¿Cuál es tu punto de partida?",
     "What the app gives you": "Lo que ofrece la aplicación",
     "What they are used for": "Para qué sirven",
     "When the user asked for it": "Fecha de la solicitud del usuario",
+    "Which activities would you like to do?": "¿Qué actividades te gustaría hacer?",
     "Why did you choose this outing? When did you decide to engage. What influenced your decision (holiday time, long journey, hotel/hut bookings, time spent already in preparation, limited possibilities, etc.)?": "¿Por qué elegiste esta salida? ¿Cuándo decidiste comprometerte? ¿Qué influyó en tu decisión (tiempo de vacaciones, viaje largo, reservas de hotel/refugio, tiempo dedicado a la preparación, posibilidades limitadas, etc.)?",
     "Why install it?": "¿Por qué instalarla?",
     "Wide and constant": "Amplio y regular",
@@ -2805,7 +2822,6 @@
     "date_end": "Fecha final",
     "date_start": "Fecha de inicio",
     "date_time": "Fecha/hora",
-    "day(s)": "día(s)",
     "days": "días",
     "de": {
       "langs": "alemán"
@@ -2948,7 +2964,6 @@
     },
     "gender": "sexo",
     "generic word: %{word}": "palabra genérica: %{word}",
-    "geolocation": "Geolocalización",
     "geology": {
       "image_categories": "geología"
     },
@@ -3154,7 +3169,6 @@
     "mollasse_calcaire": {
       "rock_types": "molasa calcárea"
     },
-    "months": "meses",
     "more context": "más contexto",
     "more than a year ago: to check again": "hace más de un año: volver a verificar",
     "more_than_3m": {

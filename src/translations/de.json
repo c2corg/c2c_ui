@@ -105,6 +105,10 @@
       "%{n} Meter",
       "%{n} Meter"
     ],
+    "%{n} month": [
+      "%{n} Monat",
+      "%{n} Monate"
+    ],
     "%{n} more…": "%{n} mehr...",
     "%{n} not saved": [
       "%{n} nicht gespeichert",
@@ -198,6 +202,10 @@
     ],
     "(frees %{size})": "(gibt %{size} frei)",
     "(temporary redirection)": "(vorübergehende Weiterleitung)",
+    "+ %{n} more airspace here": [
+      "+ %{n} weiterer Luftraum hier",
+      "+ %{n} weitere Lufträume hier"
+    ],
     "/ %{n} route": [
       "/ %{n} Route",
       "/ %{n} Routen"
@@ -1183,7 +1191,6 @@
     "Loading the bulletin": "Lagebericht wird geladen",
     "Loading the outings": "Touren werden geladen",
     "Loading...": "Laden...",
-    "Loading…": "Wird geladen…",
     "Local file": "Lokale Datei",
     "Locate": "lokalisieren",
     "Locate all": "Alle lokalisieren",
@@ -1357,7 +1364,6 @@
     "No deleted document to restore, nor merge to undo.": "Kein gelöschtes Dokument zum Wiederherstellen und keine Vereinigung zum Rückgängigmachen.",
     "No deleted or merged document matches these filters.": "Kein gelöschtes oder vereinigtes Dokument entspricht diesen Filtern.",
     "No distinct avalanche problem": "Kein ausgeprägtes Lawinenproblem",
-    "No document": "Kein Dokument",
     "No document found": "Kein Dokument gefunden",
     "No document found for “%{query}”.": "Kein Dokument gefunden für „%{query}“.",
     "No document.": "Kein Dokument.",
@@ -1440,7 +1446,6 @@
     "Offline copies of other people on this device": "Offline-Kopien anderer Personen auf diesem Gerät",
     "Offline copy removed. The topo stays in your favourites.": "Offline-Kopie gelöscht. Das Topo bleibt in Ihren Favoriten.",
     "Offline: open Favourites": "Offline: Favoriten öffnen",
-    "Ok": "OK",
     "Old copy": "Veraltete Kopie",
     "On a point": "Auf einem Punkt",
     "On a route, tap Add my outing: the form opens even without a network.": "Tippen Sie bei einer Route auf „Tourenbericht hinzufügen“: Das Formular öffnet sich auch ohne Netzwerkverbindung.",
@@ -1590,6 +1595,7 @@
     "Precise localisation of the shooting": "Genauer Aufnahmeort",
     "Precise location of the event.": "Genauer Ort des Ereignisses.",
     "Precision": "Genauigkeit",
+    "Precision: the suggestions applied as suggested, of those the moderators decided.": "Genauigkeit: die wie vorgeschlagen angewendeten Vorschläge unter denen, über die die Moderatoren entschieden haben.",
     "Preference": "Präferenz",
     "Preferences": "Einstellungen",
     "Press enter to select": "Drücken Sie die Eingabetaste, um auszuwählen",
@@ -1995,7 +2001,10 @@
       "Das %{n} mit diesem Dokument gelöschte Bild wird ebenfalls wiederhergestellt.",
       "Die %{n} mit diesem Dokument gelöschten Bilder werden ebenfalls wiederhergestellt."
     ],
-    "The %{n} latest of %{total} outings": "Die %{n} neuesten von %{total} Touren",
+    "The %{n} latest of %{total} outing": [
+      "Die %{n} neuesten von %{total} Tour",
+      "Die %{n} neuesten von %{total} Touren"
+    ],
     "The %{n} merge into it before is listed again.": [
       "Die %{n} frühere Vereinigung damit wird wieder aufgeführt.",
       "Die %{n} früheren Vereinigungen damit werden wieder aufgeführt."
@@ -2028,7 +2037,10 @@
     "The current criteria will be retained": "Die aktuellen Suchkriterien werden beibehalten",
     "The date of the copy shows on each topo: orange after a week, red after a month. Conditions change: download it again before leaving. Incomplete means the network cut the download: download it again.": "Das Datum der Kopie wird auf jedem Topo angezeigt: nach einer Woche orange, nach einem Monat rot. Die Bedingungen ändern sich: Laden Sie es vor dem Aufbruch erneut herunter. „Unvollständig“ bedeutet, dass die Netzwerkverbindung den Download unterbrochen hat. Laden Sie es erneut herunter.",
     "The days in italics are forecasts": "Die kursiven Tage sind Prognosen",
-    "The decisions of the last %{days} days. Precision: the suggestions applied as suggested, of those the moderators decided.": "Die Entscheidungen der letzten %{days} Tage. Genauigkeit: die wie vorgeschlagen angewendeten Vorschläge unter denen, über die die Moderatoren entschieden haben.",
+    "The decisions of the last %{n} day.": [
+      "Die Entscheidungen des letzten Tages.",
+      "Die Entscheidungen der letzten %{n} Tage."
+    ],
     "The deleted documents could not be loaded.": "Die gelöschten Dokumente konnten nicht geladen werden.",
     "The destination can be a mountain range or a maximum travel time from your starting point.": "Als Zielort können Sie eine Bergkette oder die maximale Reisezeit von Ihrem Startpunkt angeben.",
     "The details could not be loaded.": "Die Details konnten nicht geladen werden.",
@@ -2420,13 +2432,13 @@
     "Welcome to Itinévert, the tool for planning your outing using public transport.": "Willkommen bei Itinévert, dem Tool zur Planung Ihrer Tour mit öffentlichen Verkehrsmitteln.",
     "Wet snow": "Nassschnee",
     "Wet snow: orientation not taken into account": "Nasser Schnee: Ausrichtungen werden nicht berücksichtigt",
-    "What activity(ies) would you like to do?": "Welche Aktivität(en) möchten Sie ausüben?",
     "What date and time would you like to leave?": "An welchem Datum und zu welcher Uhrzeit möchten Sie abreisen?",
     "What do the statuses and the reviews mean?": "Was bedeuten die Status und die Überprüfungen?",
     "What is your starting point?": "Was ist Ihr Ausgangspunkt?",
     "What the app gives you": "Was die App bietet",
     "What they are used for": "Wofür sie dienen",
     "When the user asked for it": "Wann der Benutzer es beantragt hat",
+    "Which activities would you like to do?": "Welche Aktivitäten möchten Sie ausüben?",
     "Why did you choose this outing? When did you decide to engage. What influenced your decision (holiday time, long journey, hotel/hut bookings, time spent already in preparation, limited possibilities, etc.)?": "Erklären Sie bitte, warum Sie gerade diese Tour ausgewählt haben und wie wichtig das Erreichen des Zieles für Sie war. Berücksichtigen Sie dabei den Einfluss der verschiedenen Optionen vorher (Urlaubstage, lange Anreise, Unterkunftsbuchungen...), der bisher dazu nötigen Bemühungen, der Seltenheit der Gelegenheit usw.",
     "Why install it?": "Warum installieren?",
     "Wide and constant": "Breit und konstant",
@@ -2820,7 +2832,6 @@
     "date_end": "Enddatum",
     "date_start": "Startdatum",
     "date_time": "Datum/Uhrzeit",
-    "day(s)": "Tag(e)",
     "days": "Tage",
     "de": {
       "langs": "Deutsch"
@@ -2969,7 +2980,6 @@
     },
     "gender": "Geschlecht",
     "generic word: %{word}": "allgemeines Wort: %{word}",
-    "geolocation": "Geolokalisierung",
     "geology": {
       "image_categories": "Geologie"
     },
@@ -3184,7 +3194,6 @@
     "mollasse_calcaire": {
       "rock_types": "Kalksandstein"
     },
-    "months": "Monate",
     "more context": "mehr Kontext",
     "more than a year ago: to check again": "Von mehr als einem Jahr: Erneut überprüfen",
     "more_than_3m": {

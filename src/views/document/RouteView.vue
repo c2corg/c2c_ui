@@ -9,7 +9,11 @@
     <document-view-header v-if="document" :document="document" :version="version" />
     <div v-if="document" class="columns is-block-print">
       <div class="column is-3 no-print">
-        <map-box :document="document" @has-protection-area="hasProtectionArea = true" />
+        <map-box
+          :document="document"
+          @has-protection-area="hasProtectionArea = true"
+          @protection-areas-crossed="crossedAreas = $event"
+        />
         <avalanche-box :document="document" v-if="!$screen.isMobile" />
         <is-reachable-by-public-transports-box v-if="!isPrintingView" :document="document" />
 
@@ -103,12 +107,16 @@
 
           <markdown-section :document="document" :field="fields.remarks">
             <template v-if="hasProtectionArea" #after>
-              <div class="notification is-info protection-area-info no-print">
-                <strong v-translate>Sensitive areas</strong>
-                <p v-translate>There are sensitive areas on this route. Please refer to the map.</p>
-              </div>
+              <protection-areas-notice
+                :areas="crossedAreas"
+                :activities="document.activities"
+                :swiss="!crossedAreas.length"
+              />
             </template>
           </markdown-section>
+
+          <!-- when to go, under the remarks: how crowded the route is by month -->
+          <when-to-go-box v-if="!version && document.document_id" :document="document" />
 
           <fundraiser-banner :document="document" />
 
@@ -158,6 +166,7 @@ import DocumentViewHeader from './utils/DocumentViewHeader.vue';
 import FundraiserBanner from './utils/FundraiserBanner.vue';
 import LowDocumentQualityBanner from './utils/LowDocumentQualityBanner.vue';
 import MaskedDocumentVersionInfo from './utils/MaskedDocumentVersionInfo.vue';
+import ProtectionAreasNotice from './utils/ProtectionAreasNotice.vue';
 import AvalancheBox from './utils/boxes/AvalancheBox.vue';
 import CommentsBox from './utils/boxes/CommentsBox.vue';
 import ImagesBox from './utils/boxes/ImagesBox.vue';
@@ -167,6 +176,7 @@ import RecentOutingsBox from './utils/boxes/RecentOutingsBox.vue';
 import RoutesBox from './utils/boxes/RoutesBox.vue';
 import ToolBox from './utils/boxes/ToolBox.vue';
 import TransportsBox from './utils/boxes/TransportsBox.vue';
+import WhenToGoBox from './utils/boxes/WhenToGoBox.vue';
 import { documentViewProps, useDocumentView } from './utils/document-view';
 import ActivitiesField from './utils/field-viewers/ActivitiesField.vue';
 import DoubleNumericField from './utils/field-viewers/DoubleNumericField.vue';
@@ -175,6 +185,7 @@ import LabelValue from './utils/field-viewers/LabelValue.vue';
 import MarkdownSection from './utils/field-viewers/MarkdownSection.vue';
 import { getGearArticles } from './utils/gear-articles';
 
+import type { CrossedArea } from '@/components/map/protection-crossing';
 import type { Route } from '@/js/apis/c2c/schemas';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 
@@ -194,6 +205,8 @@ const { isPrintingView, promise, documentType, fields, document, version, locale
   useDocumentView<Route>(props);
 
 const hasProtectionArea = ref(false);
+// the Biodiv'Sports areas that the route crosses, as its map tells them
+const crossedAreas = ref<CrossedArea[]>([]);
 
 // '1, 2 days', '10+ days': the plural form is the one of the last number
 const durationsText = computed(() => {

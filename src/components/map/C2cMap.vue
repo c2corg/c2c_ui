@@ -724,6 +724,7 @@ import {
   biodivStatus,
   biodivStatusOf,
   isAerialArea,
+  isAerialRule,
   isLargeArea,
   PROTECTION_OUTLINE_COLOR,
   type BiodivRule,
@@ -833,6 +834,13 @@ import {
 } from './map-url-state';
 import { dotGlyph, lineGlyph } from './overlay-glyphs';
 import type { Waypoint as CameraWaypoint } from './panorama-peaks';
+import {
+  crossedAreas,
+  documentFlights,
+  documentPoints,
+  segmentCrossedAreas,
+  type CrossedArea,
+} from './protection-crossing';
 import { scrollPassthrough } from './scroll-passthrough';
 import { dockedSheetHeight, sheetPlacement } from './sheet-placement';
 import { barHeight, followSheet, revealMap } from './sheet-scroll';
@@ -1210,6 +1218,8 @@ const emit = defineEmits<{
   // the Done button of the edition (editClosable)
   'edit-end': [];
   'has-protection-area': [];
+  // the Biodiv'Sports areas that the document crosses (checkProtectionAreas), for the warning of its page
+  'protection-areas-crossed': [areas: CrossedArea[]];
   'highlight-document': [document: C2cDocument | null];
   // the protection areas shown or not, at once and after each click
   'protection-areas': [visible: boolean];
@@ -4117,18 +4127,50 @@ function notifyProtectionAreas() {
 const contains = (outer: Extent, inner: Extent) =>
   outer[0] <= inner[0] && outer[1] <= inner[1] && outer[2] >= inner[2] && outer[3] >= inner[3];
 
+// the extent (EPSG:3857) of points in longitude and latitude, widened by about 300 m
+function pointsExtent(points: number[][]): Extent {
+  const lons = points.map(([lon]) => lon!);
+  const lats = points.map(([, lat]) => lat!);
+  const [west, south] = fromLonLat([Math.min(...lons) - 0.004, Math.min(...lats) - 0.003]);
+  const [east, north] = fromLonLat([Math.max(...lons) + 0.004, Math.max(...lats) + 0.003]);
+  return [west!, south!, east!, north!];
+}
+
 // the areas of the view and half a view around it: small moves and zooming in reuse them
 function loadProtectionAreas() {
   // offline, the request fails, and its extent would never be asked again
   if (!map || !online.value) return;
   // hidden, they are loaded only for the page to be told about those of its first view
-  if (!protectionAreasVisible.value && (!props.checkProtectionAreas || biodivSportsAreasChecked)) return;
-  // zoomed out, the areas are hidden: nothing to load
-  if (map.getZoom() < PROTECTION_AREAS_MIN_ZOOM) return;
+  const checking = !!props.checkProtectionAreas && !biodivSportsAreasChecked;
+  if (!protectionAreasVisible.value && !checking) return;
   const view = getExtent();
-  if (protectionAreasExtents.some((loaded) => contains(loaded, view))) return;
-  const margin = (view[2] - view[0]) / 2;
-  const extent: Extent = [view[0] - margin, view[1] - margin, view[2] + margin, view[3] + margin];
+
+  if (!swissProtectionAreasChecked) {
+    swissProtectionAreasChecked = true;
+    if (intersects(view, swissExtent)) {
+      respecterCestProtegerService.hasArea(view).then(
+        (hasArea) => hasArea && notifyProtectionAreas(),
+        () => {}
+      );
+    }
+  }
+
+  // the page of a located document is told about the areas it crosses whatever the zoom: a long route is first seen
+  // zoomed out, where the areas are hidden. Those around its points are asked, not those of the view
+  const points = checking ? documentPoints(props.documents?.[0]) : [];
+  let extent: Extent;
+  if (map.getZoom() >= PROTECTION_AREAS_MIN_ZOOM) {
+    if (protectionAreasExtents.some((loaded) => contains(loaded, view))) return;
+    const margin = (view[2] - view[0]) / 2;
+    extent = [view[0] - margin, view[1] - margin, view[2] + margin, view[3] + margin];
+  } else if (points.length) {
+    extent = pointsExtent(points);
+    // asked already: the map loads and moves at once
+    if (protectionAreasExtents.some((loaded) => contains(loaded, extent))) return;
+  } else {
+    // zoomed out, the areas are hidden: nothing to load
+    return;
+  }
   protectionAreasExtents.push(extent);
 
   const areas = biodivSportsService
@@ -4177,23 +4219,41 @@ function loadProtectionAreas() {
       throw error;
     });
 
-  if (!swissProtectionAreasChecked) {
-    swissProtectionAreasChecked = true;
-    if (intersects(view, swissExtent)) {
-      respecterCestProtegerService.hasArea(view).then(
-        (hasArea) => hasArea && notifyProtectionAreas(),
-        () => {}
-      );
-    }
-  }
-
   if (!biodivSportsAreasChecked) {
     const viewLonLat = extentToLonLat(view);
     areas.then(
       (results) => {
         biodivSportsAreasChecked = true;
-        if (results.some((result) => intersects(geometryExtent(result.geometry), viewLonLat))) {
+        // the areas that the document really crosses (its track, or its points); without a located document, those of
+        // the view
+        const located = props.documents?.[0];
+        const points = documentPoints(located);
+        const flying = !!props.biodivSportsActivities?.includes('paragliding');
+        const aerial = (result: BiodivResult) =>
+          isAerialArea(result.practices) || !!result.rules?.some((rule) => isAerialRule(rule));
+        let crossed = points.length
+          ? crossedAreas(results, points)
+          : results.filter((result) => intersects(geometryExtent(result.geometry), viewLonLat));
+        // the areas for flights that a flight without track passes over, between its take-off and its landing
+        if (flying && points.length) {
+          const flown = segmentCrossedAreas(results.filter(aerial), documentFlights(located));
+          crossed = results.filter((result) => crossed.includes(result) || flown.includes(result));
+        }
+        if (crossed.length) {
           notifyProtectionAreas();
+          emit(
+            'protection-areas-crossed',
+            crossed.map((result) => ({
+              id: result.id,
+              title: result.name,
+              kind: biodivKind(result.name),
+              infoUrl: result.info_url || null,
+              description: result.description || null,
+              period: result.period ?? null,
+              rules: result.rules ?? [],
+              aerial: flying && aerial(result),
+            }))
+          );
         }
       },
       () => {}

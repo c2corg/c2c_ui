@@ -27,7 +27,7 @@
           :documents="new Array(document)"
           :snow-overlays="snowOverlays"
           :airspaces-overlay="airspacesOverlay"
-          :check-protection-areas="['r', 'w'].includes(document.type!)"
+          :check-protection-areas="['r', 'w', 'o', 'x', 'i'].includes(document.type!)"
           :protection-areas-by-default="['r', 'w', 'o'].includes(document.type!)"
           :tracks-filters="overlayFilters.outing"
           :routes-filters="overlayFilters.route"
@@ -43,13 +43,19 @@
           :pinned-side="pinnedSide"
           :show3d="show3d"
           :show-panorama="document.type === 'w'"
-          @has-protection-area="$emit('has-protection-area')"
+          @has-protection-area="onProtectionArea"
+          @protection-areas-crossed="$emit('protection-areas-crossed', $event)"
           @pin-to-top-clicked="onPinClicked"
         />
       </div>
 
       <elevation-profile :document="document" v-if="showElevationProfile" @has-data="elevationProfileHasData = true" />
     </div>
+
+    <!-- the page warns about sensitive areas: a link to its notice (ProtectionAreasNotice) -->
+    <p v-if="hasProtectionArea" class="has-text-centered protection-areas-link">
+      <a href="#sensitive-areas" @click.prevent="scrollToProtectionAreas" v-translate>Sensitive areas</a>
+    </p>
 
     <div class="buttons is-centered">
       <button v-if="showDownloadTraceButtons" class="button is-primary is-small" @click="downloadGpx">GPX</button>
@@ -89,6 +95,7 @@ import type C2cMap from '@/components/map/C2cMap.vue';
 import { documentOverlayFilters } from '@/components/map/density-overlays';
 import { LazyMapView } from '@/components/map/lazy-map-view';
 import { parseMapUrl } from '@/components/map/map-url-state';
+import type { CrossedArea } from '@/components/map/protection-crossing';
 import { documentOverlayScope } from '@/components/map/waypoints-overlay';
 import { useEscapeLayer } from '@/js/composables/escape-layer';
 import { useGlobalProperties } from '@/js/composables/global-properties';
@@ -103,9 +110,21 @@ import { TABLET_BREAKPOINT } from '@/stores/screen';
 
 const props = defineProps({ ...documentProperty });
 
-defineEmits(['has-protection-area']);
+const emit = defineEmits<{
+  'has-protection-area': [];
+  'protection-areas-crossed': [areas: CrossedArea[]];
+}>();
 
 const route = useRoute();
+
+// the map found sensitive areas, which the page warns about: a link under the map to its notice
+const hasProtectionArea = ref(false);
+function onProtectionArea() {
+  hasProtectionArea.value = true;
+  emit('has-protection-area');
+}
+const scrollToProtectionAreas = () =>
+  document.getElementById('sensitive-areas')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
 // the 3D view for routes, outings and waypoints: around their waypoints (an outing: those of its routes) or their point
 // when they have no track
@@ -261,6 +280,14 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.protection-areas-link {
+  margin: 0.5rem 0;
+}
+
+.protection-areas-link a {
+  text-decoration: underline;
+}
+
 .buttons .button span + span,
 .buttons .button .fa-icon + span {
   margin-left: 0.4rem;

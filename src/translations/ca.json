@@ -105,6 +105,10 @@
       "%{n} metre",
       "%{n} metres"
     ],
+    "%{n} month": [
+      "%{n} mes",
+      "%{n} mesos"
+    ],
     "%{n} more…": "%{n} més…",
     "%{n} not saved": [
       "%{n} sense desar",
@@ -198,6 +202,10 @@
     ],
     "(frees %{size})": "(allibera %{size})",
     "(temporary redirection)": "(redirecció temporal)",
+    "+ %{n} more airspace here": [
+      "+ %{n} espai aeri més aquí",
+      "+ %{n} espais aeris més aquí"
+    ],
     "/ %{n} route": [
       "/ %{n} itinerari",
       "/ %{n} itineraris"
@@ -1149,7 +1157,6 @@
     "Loading the bulletin": "Carregant el butlletí",
     "Loading the outings": "Carregant les sortides",
     "Loading...": "Carregant...",
-    "Loading…": "Carregant…",
     "Local file": "Document local",
     "Locate": "Localitza",
     "Locate all": "Localitza-les totes",
@@ -1324,7 +1331,6 @@
     "No deleted document to restore, nor merge to undo.": "No hi ha cap document suprimit per restaurar, ni cap fusió per desfer.",
     "No deleted or merged document matches these filters.": "Cap document suprimit o fusionat no coincideix amb aquests filtres.",
     "No distinct avalanche problem": "Cap problema d'allaus destacat",
-    "No document": "Cap document",
     "No document found": "No s’ha trobat cap document",
     "No document found for “%{query}”.": "No s’ha trobat cap document per a «%{query}».",
     "No document.": "Cap document.",
@@ -1408,7 +1414,6 @@
     "Offline copies of other people on this device": "Còpies fora de línia d'altres persones en aquest dispositiu",
     "Offline copy removed. The topo stays in your favourites.": "S'ha eliminat la còpia fora de línia. La ressenya continua als vostres preferits.",
     "Offline: open Favourites": "Fora de línia: obre Preferits",
-    "Ok": "D'acord",
     "Old copy": "Còpia antiga",
     "On a point": "Sobre un punt",
     "On a route, tap Add my outing: the form opens even without a network.": "En un itinerari, toqueu «Afegeix la meva sortida»: el formulari s'obre fins i tot sense xarxa.",
@@ -1558,6 +1563,7 @@
     "Precise localisation of the shooting": "Localització precisa del punt de captura de la imatge",
     "Precise location of the event.": "Localització precisa de l'esdeveniment",
     "Precision": "Precisió",
+    "Precision: the suggestions applied as suggested, of those the moderators decided.": "Precisió: els suggeriments aplicats tal com s’han suggerit, d’entre els que han decidit els moderadors.",
     "Preference": "Preferència",
     "Preferences": "Preferències",
     "Press enter to select": "Premeu Enter per seleccionar",
@@ -1962,7 +1968,10 @@
       "També es restaura la %{n} imatge suprimida amb ell.",
       "També es restauren les %{n} imatges suprimides amb ell."
     ],
-    "The %{n} latest of %{total} outings": "Les %{n} darreres de %{total} sortides",
+    "The %{n} latest of %{total} outing": [
+      "Les %{n} darreres de %{total} sortida",
+      "Les %{n} darreres de %{total} sortides"
+    ],
     "The %{n} merge into it before is listed again.": [
       "La %{n} fusió anterior amb ell torna a aparèixer a la llista.",
       "Les %{n} fusions anteriors amb ell tornen a aparèixer a la llista."
@@ -1995,7 +2004,10 @@
     "The current criteria will be retained": "Es mantindran els criteris actuals",
     "The date of the copy shows on each topo: orange after a week, red after a month. Conditions change: download it again before leaving. Incomplete means the network cut the download: download it again.": "La data de la còpia es mostra a cada ressenya: taronja al cap d'una setmana, vermella al cap d'un mes. Les condicions canvien: torneu-la a descarregar abans de sortir. Incompleta vol dir que la xarxa va tallar la descàrrega: torneu-la a descarregar.",
     "The days in italics are forecasts": "Els dies en cursiva són previsions",
-    "The decisions of the last %{days} days. Precision: the suggestions applied as suggested, of those the moderators decided.": "Les decisions dels darrers %{days} dies. Precisió: els suggeriments aplicats tal com s’han suggerit, d’entre els que han decidit els moderadors.",
+    "The decisions of the last %{n} day.": [
+      "Les decisions del darrer dia.",
+      "Les decisions dels darrers %{n} dies."
+    ],
     "The deleted documents could not be loaded.": "No s'han pogut carregar els documents suprimits.",
     "The destination can be a mountain range or a maximum travel time from your starting point.": "La destinació pot ser un massís o un temps màxim de trajecte des del vostre punt de sortida.",
     "The details could not be loaded.": "No s'han pogut carregar els detalls.",
@@ -2387,13 +2399,13 @@
     "Welcome to Itinévert, the tool for planning your outing using public transport.": "Benvinguts a Itinévert, l'eina per planificar la vostra sortida amb transport públic.",
     "Wet snow": "Neu humida",
     "Wet snow: orientation not taken into account": "Neu humida: no es té en compte l'orientació",
-    "What activity(ies) would you like to do?": "Quina activitat (o activitats) voleu fer?",
     "What date and time would you like to leave?": "Quin dia i a quina hora voleu sortir?",
     "What do the statuses and the reviews mean?": "Què volen dir els estats i les revisions?",
     "What is your starting point?": "Quin és el vostre punt de sortida?",
     "What the app gives you": "El que us ofereix l'aplicació",
     "What they are used for": "Per a què serveixen",
     "When the user asked for it": "Quan ho va sol·licitar l'usuari",
+    "Which activities would you like to do?": "Quines activitats voleu fer?",
     "Why did you choose this outing? When did you decide to engage. What influenced your decision (holiday time, long journey, hotel/hut bookings, time spent already in preparation, limited possibilities, etc.)?": "Why did you choose this outing? When did you decide to commit to it. What influenced your decision, (holiday time, long journey, hotel/hut bookings, time spent already in preparation, limited possibilities, etc.)",
     "Why install it?": "Per què instal·lar-la?",
     "Wide and constant": "Ample i regular",
@@ -2766,7 +2778,6 @@
     "date_end": "Data final",
     "date_start": "Data d'inici",
     "date_time": "data/hora",
-    "day(s)": "Dia/dies",
     "days": "dies",
     "de": {
       "langs": "alemany"
@@ -2906,7 +2917,6 @@
     },
     "gender": "gènere",
     "generic word: %{word}": "paraula genèrica: %{word}",
-    "geolocation": "Geolocalització",
     "geology": {
       "image_categories": "geologia"
     },
@@ -3107,7 +3117,6 @@
     "mollasse_calcaire": {
       "rock_types": "melassa"
     },
-    "months": "mesos",
     "more context": "més context",
     "more than a year ago: to check again": "fa més d'un any: cal tornar a verificar",
     "more_than_3m": {

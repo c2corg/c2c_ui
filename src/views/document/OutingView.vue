@@ -12,7 +12,11 @@
 
     <div v-if="document" class="columns is-multiline is-block-print">
       <div class="column is-3 no-print">
-        <map-box :document="document" />
+        <map-box
+          :document="document"
+          @has-protection-area="hasProtectionArea = true"
+          @protection-areas-crossed="crossedAreas = $event"
+        />
         <avalanche-box :document="document" v-if="!$screen.isMobile" />
         <tool-box :document="document" v-if="!$screen.isMobile" />
       </div>
@@ -101,6 +105,13 @@
           <markdown-section :document="document" :field="fields.access_comment" />
           <markdown-section :document="document" :field="fields.hut_comment" />
           <markdown-section :document="document" :field="fields.description" :title="$gettext('personal comments')" />
+          <protection-areas-notice
+            v-if="hasProtectionArea"
+            :document-type="document.type"
+            :areas="crossedAreas"
+            :activities="document.activities"
+            :swiss="!crossedAreas.length"
+          />
 
           <div style="clear: both" />
         </div>
@@ -117,9 +128,12 @@
 </template>
 
 <script setup lang="ts">
+import { ref } from 'vue';
+
 import DocumentPrintLicense from './utils/DocumentPrintLicense.vue';
 import DocumentViewHeader from './utils/DocumentViewHeader.vue';
 import MaskedDocumentVersionInfo from './utils/MaskedDocumentVersionInfo.vue';
+import ProtectionAreasNotice from './utils/ProtectionAreasNotice.vue';
 import AvalancheBox from './utils/boxes/AvalancheBox.vue';
 import CommentsBox from './utils/boxes/CommentsBox.vue';
 import ImagesBox from './utils/boxes/ImagesBox.vue';
@@ -134,9 +148,14 @@ import LabelValue from './utils/field-viewers/LabelValue.vue';
 import MarkdownSection from './utils/field-viewers/MarkdownSection.vue';
 import ProfilesLinks from './utils/field-viewers/ProfilesLinks.vue';
 
+import type { CrossedArea } from '@/components/map/protection-crossing';
 import type { Outing } from '@/js/apis/c2c/schemas';
 
 const props = defineProps(documentViewProps);
 
 const { promise, documentType, fields, document, version, locale } = useDocumentView<Outing>(props);
+
+// the sensitive areas the map found where the document is
+const hasProtectionArea = ref(false);
+const crossedAreas = ref<CrossedArea[]>([]);
 </script>
