@@ -40,6 +40,7 @@ export function releasedSize(height: number, speed: number, from: SheetSize, hei
 export function useSheetDrag(
   sheet: Ref<HTMLElement | null>,
   top: Ref<HTMLElement | null>,
+  body: Ref<HTMLElement | null>,
   handle: Ref<HTMLElement | null>,
   close: () => void
 ) {
@@ -74,12 +75,13 @@ export function useSheetDrag(
     element.style.transition = 'none';
     element.style.removeProperty('--sheet-height');
     const normal = element.offsetHeight;
-    const full = Math.max(normal, Math.min(element.scrollHeight, room(element)));
+    const title = top.value?.offsetHeight ?? 0;
+    const full = Math.max(normal, Math.min(title + (body.value?.scrollHeight ?? 0), room(element)));
     if (height) element.style.setProperty('--sheet-height', height);
     // applied before the transition is back
     void element.offsetHeight;
     element.style.transition = transition;
-    return { title: Math.min(top.value?.offsetHeight ?? 0, normal), normal, full };
+    return { title: Math.min(title, normal), normal, full };
   }
 
   function setSize(value: SheetSize, heights?: Heights) {
@@ -90,7 +92,7 @@ export function useSheetDrag(
       return;
     }
     if (value === 'title') {
-      element.scrollTop = 0;
+      if (body.value) body.value.scrollTop = 0;
       limit.value = (heights ?? measure(element)).title;
     } else {
       // not the height of the content, which may still be loading

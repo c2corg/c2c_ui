@@ -12,7 +12,7 @@
     @pointerdown.stop
     @wheel.stop
   >
-    <!-- stays in sight when the sheet scrolls, and sizes it (sheet-drag.ts) -->
+    <!-- above what scrolls, and sizes the sheet (sheet-drag.ts) -->
     <div
       ref="topEl"
       class="document-sheet-top"
@@ -61,21 +61,23 @@
       </div>
     </div>
 
-    <dl v-if="tiles?.length" class="document-sheet-facts">
-      <div v-for="tile of tiles" :key="tile.key">
-        <dt>{{ tile.label }}</dt>
-        <dd>
-          <slot name="tile-value" :tile="tile">{{ tile.value }}</slot>
-        </dd>
-      </div>
-    </dl>
+    <div ref="bodyEl" class="document-sheet-body">
+      <dl v-if="tiles?.length" class="document-sheet-facts">
+        <div v-for="tile of tiles" :key="tile.key">
+          <dt>{{ tile.label }}</dt>
+          <dd>
+            <slot name="tile-value" :tile="tile">{{ tile.value }}</slot>
+          </dd>
+        </div>
+      </dl>
 
-    <div v-if="$slots.meta" class="document-sheet-meta"><slot name="meta" /></div>
-    <p v-if="summary" class="document-sheet-summary">{{ summary }}</p>
+      <div v-if="$slots.meta" class="document-sheet-meta"><slot name="meta" /></div>
+      <p v-if="summary" class="document-sheet-summary">{{ summary }}</p>
 
-    <slot />
+      <slot />
 
-    <div v-if="$slots.actions" class="document-sheet-buttons"><slot name="actions" /></div>
+      <div v-if="$slots.actions" class="document-sheet-buttons"><slot name="actions" /></div>
+    </div>
   </section>
 </template>
 
@@ -111,6 +113,7 @@ const { size, dragging, style, onPointerdown, onPointermove, onPointerup, onClic
   useSheetDrag(
     useTemplateRef<HTMLElement>('sheetEl'),
     useTemplateRef<HTMLElement>('topEl'),
+    useTemplateRef<HTMLElement>('bodyEl'),
     useTemplateRef<HTMLElement>('handleEl'),
     () => emit('close')
   );
@@ -124,7 +127,7 @@ function onLinkClick(event: MouseEvent) {
 </script>
 
 <style scoped>
-/* from the bottom of the view, as high as its content up to most of the view: the sheet scrolls, nothing in it does */
+/* from the bottom of the view, as high as its content up to most of the view: what is under its title scrolls */
 .document-sheet {
   position: absolute;
   right: 0;
@@ -132,14 +135,11 @@ function onLinkClick(event: MouseEvent) {
   left: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
   max-width: 30rem;
   /* the size the user gave it, or the one of the map (placeSheet) */
   max-height: var(--sheet-height, var(--sheet-max-height, min(75vh, calc(100% - 1.5rem))));
   margin: 0 auto;
-  padding: 0 1rem calc(env(safe-area-inset-bottom) + 0.9rem);
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  overflow: hidden;
   border-radius: 16px 16px 0 0;
   background: var(--app-surface, white);
   box-shadow: 0 -2px 20px rgba(0, 0, 0, 0.25);
@@ -155,29 +155,20 @@ function onLinkClick(event: MouseEvent) {
     transition: none;
   }
 
-  &.is-dragging,
-  &.is-title-only {
-    overflow: hidden;
-  }
-
   @media (prefers-reduced-motion: reduce) {
     transition: none;
   }
 }
 
 /* no light track over a dark sheet */
-.document-sheet::-webkit-scrollbar-track {
+.document-sheet-body::-webkit-scrollbar-track {
   background: transparent;
 }
 
-/* over what scrolls under it, from side to side */
 .document-sheet-top {
-  position: sticky;
-  z-index: 1;
-  top: 0;
-  margin: 0 -1rem -0.4rem;
+  position: relative;
+  flex: none;
   padding: 1.1rem 1rem 0.4rem;
-  background: var(--app-surface, white);
   /* a finger sizes the sheet with it */
   touch-action: none;
 }
@@ -212,9 +203,25 @@ function onLinkClick(event: MouseEvent) {
   }
 }
 
-/* the sheet scrolls: its parts keep their height */
-.document-sheet > * {
+.document-sheet-body {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-height: 0;
+  padding: 0.35rem 1rem var(--sheet-padding-bottom, calc(env(safe-area-inset-bottom) + 0.9rem));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* it scrolls: its parts keep their height */
+.document-sheet-body > * {
   flex-shrink: 0;
+}
+
+/* nothing of it shows, for the keyboard either */
+.document-sheet.is-title-only:not(.is-dragging) > .document-sheet-body {
+  visibility: hidden;
 }
 
 /* a narrow sheet (a phone): smaller icon and thumbnail leave their room to the title */
