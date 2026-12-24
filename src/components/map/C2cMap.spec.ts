@@ -1343,7 +1343,16 @@ describe('C2cMap', () => {
       (wrapper.vm as unknown as { addPointerHandler: (h: MapPointerHandler) => void }).addPointerHandler(station);
       clickAt(map);
       answer({
-        data: { results: [{ featureId: 1, layerBodId: 'ch.bafu.wrz-wildruhezonen_portal', attributes: {} }] },
+        data: {
+          results: [
+            {
+              featureId: 1,
+              layerBodId: 'ch.bafu.wrz-wildruhezonen_portal',
+              attributes: {},
+              geometry: { type: 'MultiPolygon' },
+            },
+          ],
+        },
       });
       await flushPromises();
       expect(wrapper.find('.protection-sheet').exists()).toBe(false);
