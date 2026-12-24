@@ -81,6 +81,10 @@
       "%{n} metro",
       "%{n} metro"
     ],
+    "%{n} month": [
+      "%{n} hilabete",
+      "%{n} hilabete"
+    ],
     "%{n} not saved": [
       "%{n} gorde gabe",
       "%{n} gorde gabe"
@@ -284,6 +288,7 @@
     "From %{start} to %{end}": "%{start} – %{end}",
     "Fullname": "Izena",
     "General": "Orokorra",
+    "Geolocation": "Geolokalizazioa",
     "Go to the previous page": "Aurreko orrira itzuli",
     "Have an account?": "Kontua ba al duzu ?",
     "History": {
@@ -327,7 +332,7 @@
     "List of versions for language:": "Hizkuntzaren araberako bertsio zerrenda",
     "Load it again": "Kargatu berriro",
     "Load the list again": "Kargatu zerrenda berriro",
-    "Loading…": "Kargatzen…",
+    "Loading...": "Kargatzen…",
     "Login": "Konektatu",
     "Logout": "Deskonektatu",
     "Looking for the names to link…": "Estekatzeko izenak bilatzen…",
@@ -408,6 +413,7 @@
     },
     "Post the first comment": "Lehen iruzkina eman",
     "Precision": "Zehaztasuna",
+    "Precision: the suggestions applied as suggested, of those the moderators decided.": "Zehaztasuna: moderatzaileek erabakitakoen artean, iradoki bezala aplikatutako iradokizunak.",
     "Preview": "Aurreikusi",
     "Printed on %{date}": "Inprimatze data: %{date}",
     "Prix Spécial du Jury": {
@@ -493,7 +499,10 @@
     ],
     "The Sophie Picture Contests": "Sophie argazki lehiaketak",
     "The change failed.": "Aldaketak huts egin du.",
-    "The decisions of the last %{days} days. Precision: the suggestions applied as suggested, of those the moderators decided.": "Azken %{days} egunetako erabakiak. Zehaztasuna: moderatzaileek erabakitakoen artean, iradoki bezala aplikatutako iradokizunak.",
+    "The decisions of the last %{n} day.": [
+      "Azken egunaren erabakiak.",
+      "Azken %{n} egunetako erabakiak."
+    ],
     "The filters wait for the changes being saved.": "Iragazkiak gordetzen ari diren aldaketen zain daude.",
     "The list is loaded again once the changes being saved are answered.": "Zerrenda berriro kargatuko da gordetzen ari diren aldaketek erantzuna jasotzen dutenean.",
     "The measures could not be loaded.": "Ezin izan dira neurketak kargatu.",
@@ -779,7 +788,6 @@
     "date": "data",
     "date_end": "amaiera data",
     "date_start": "hasiera data",
-    "day(s)": "eguna(k)",
     "days": "egunak",
     "de": {
       "langs": "alemana"
@@ -881,7 +889,6 @@
       "article_categories": "materiala"
     },
     "generic word: %{word}": "hitz generikoa: %{word}",
-    "geolocation": "geolokalizazioa",
     "geology": {
       "image_categories": "geologia"
     },

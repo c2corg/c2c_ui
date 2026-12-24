@@ -75,6 +75,9 @@
     "%{n} meter": [
       "%{n}米"
     ],
+    "%{n} month": [
+      "%{n}个月"
+    ],
     "%{n} not saved": [
       "%{n} 项未保存"
     ],
@@ -132,6 +135,9 @@
       "（缺少%{n}个字段）"
     ],
     "(frees %{size})": "（释放%{size}）",
+    "+ %{n} more airspace here": [
+      "+ 此处还有%{n}个空域"
+    ],
     "/ %{n} route": [
       "/ %{n}条路线"
     ],
@@ -614,7 +620,6 @@
     "Load shedding distance": "降低雪层负载的距离",
     "Load the list again": "重新加载列表",
     "Loading...": "加载中...",
-    "Loading…": "加载中…",
     "Local file": "本地文件",
     "Location / elevation / orientation": "位置/海拔/朝向",
     "Log in to post a comment": "登录以发表评论",
@@ -718,7 +723,6 @@
     "Note that comments have to be transferred manually in Discourse before merging.": "请注意，合并评论之前，请将它们在Discourse里手动转移。",
     "Number of documents": "文档数量",
     "Numbers": "数据",
-    "Ok": "OK",
     "One link per document: choose where it goes.": "每个文档一个链接：请选择放在哪里。",
     "Ooops": "哎呀",
     "Open fields to deeply explain the event circumstances.": "展开以深入解释事件情况。",
@@ -788,6 +792,7 @@
     "Precise localisation of the shooting": "拍摄的精确位置",
     "Precise location of the event.": "事件的精确位置",
     "Precision": "精确率",
+    "Precision: the suggestions applied as suggested, of those the moderators decided.": "精确率：在版主已作出决定的建议中，按建议原样应用的比例。",
     "Press enter to select": "按Enter来选择",
     "Preview": "预览",
     "Print": "打印",
@@ -944,7 +949,9 @@
     "The MRD method (beginner) is allowed when danger is 3 maximum. Choose another method: MRE or MRP.": "当危险等级最大为3时，允许使用MRD方法（初学者）。选择另一种方法：MRE或MRP。",
     "The Sophie Picture Contests": "Sophie 摄影比赛",
     "The change failed.": "修改失败。",
-    "The decisions of the last %{days} days. Precision: the suggestions applied as suggested, of those the moderators decided.": "最近 %{days} 天的决定。精确率：在版主已作出决定的建议中，按建议原样应用的比例。",
+    "The decisions of the last %{n} day.": [
+      "最近%{n}天的决定。"
+    ],
     "The filters wait for the changes being saved.": "筛选条件将等待正在保存的修改完成。",
     "The hazard potential is calculated from the danger level of the avalanche bulletin. It can be fine-tuned by selecting a potential within the danger level’s corresponding range. For example: the avalanche bulletin evokes a danger 3 just after a period in danger 4. We can then indicate a hazard potential of 12 instead of 8.": "潜在危险是根据雪崩公告的危险等级计算出来的。可以通过选择危险等级对应范围内的危险高低进行微调。例如：雪崩公告在危险等级4后立即变为危险等级3。然后我们可以表明潜在危险为12而不是8。",
     "The list is loaded again once the changes being saved are answered.": "正在保存的修改得到响应后，将重新加载列表。",
@@ -1375,7 +1382,6 @@
     "date_end": "结束日期",
     "date_start": "开始日期",
     "date_time": "日期和时间",
-    "day(s)": "天",
     "de": {
       "langs": "Deutsch"
     },
@@ -1510,7 +1516,6 @@
     },
     "gender": "性别",
     "generic word: %{word}": "通用词：%{word}",
-    "geolocation": "地理坐标",
     "geology": {
       "image_categories": "地质"
     },
