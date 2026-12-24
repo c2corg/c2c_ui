@@ -277,14 +277,23 @@ watch(
 const creditsByOwner = ref<Record<string, string[]>>({});
 const credits = computed(() => Object.values(creditsByOwner.value).flat());
 
+// in the Bulletin tab of the panel (YetiView), which the map in fullscreen would hide: left first, for the tab to be
+// scrolled to in the page
+async function openBulletin(bulletin: SelectedBulletin) {
+  if (document.getElementById(fullscreenId)?.contains(document.fullscreenElement)) {
+    await document.exitFullscreen().catch(() => undefined);
+  }
+  Yetix.setSelectedBulletin(bulletin);
+}
+
 function onLoaded({ map, anchors, popup, sheet, context }: MapLoaded) {
   const host = {
     ...context,
     addPointerHandler: (handler: MapPointerHandler) => mapElement.value!.addPointerHandler(handler),
     popup,
     sheet,
-    // the Bulletin tab of the panel (YetiView)
-    openBulletin: (bulletin: SelectedBulletin) => Yetix.setSelectedBulletin(bulletin),
+    openBulletin,
+    directBulletin: true,
     setAttributions(owner: string, list: string[]) {
       const others = Object.entries(creditsByOwner.value).filter(([name]) => name !== owner);
       creditsByOwner.value = Object.fromEntries(list.length ? [...others, [owner, list]] : others);

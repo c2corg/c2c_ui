@@ -20,6 +20,9 @@ export interface OverlayHost extends MapContext {
   sheet: OverlaySheet;
   setAttributions(owner: string, credits: string[]): void;
   openBulletin(bulletin: SelectedBulletin): void;
+  // a click on a region opens its bulletin at once, where it does not cover the map (the panel of Yeti), without the card
+  // that leads to it on the other maps
+  directBulletin?: boolean;
 }
 
 export interface YetiOverlay {
