@@ -23,6 +23,15 @@
         <fa-icon icon="pen" />
       </button>
       <button
+        v-if="modes.length"
+        type="button"
+        :aria-expanded="modesShown"
+        :aria-label="`${titles.mode}: ${modeTexts[state.mode][1]}`"
+        @click="modesShown = !modesShown"
+      >
+        <fa-icon :icon="modeTexts[state.mode][0]" />
+      </button>
+      <button
         v-if="linesEditable"
         type="button"
         :class="{ 'is-active': state.rectangle }"
@@ -174,6 +183,24 @@
       </button>
     </div>
 
+    <!-- how the line goes from a point to the next one -->
+    <div v-if="modes.length && modesShown" class="ol-control map-edit-modes" role="group" :aria-label="titles.mode">
+      <button
+        v-for="mode of modes"
+        :key="mode"
+        type="button"
+        :class="{ 'is-chosen': mode === state.mode }"
+        :aria-pressed="mode === state.mode"
+        @click="chooseMode(mode)"
+      >
+        <fa-icon :icon="modeTexts[mode][0]" fixed-width />
+        <span>
+          <strong>{{ modeTexts[mode][1] }}</strong>
+          <small>{{ modeTexts[mode][2] }}</small>
+        </span>
+      </button>
+    </div>
+
     <div v-if="label || hint" class="map-edit-hint" role="status">{{ label || hint }}</div>
 
     <map-edit-help
@@ -182,6 +209,7 @@
       :closed="state.closed"
       :point-editable="pointEditable"
       :lines-editable="linesEditable"
+      :modes="modes"
       :target="helpTarget"
       :map-element="root?.parentElement"
       @close="help = false"
@@ -193,8 +221,8 @@
 import { computed, onBeforeUnmount, ref, useTemplateRef, watch, type PropType } from 'vue';
 
 import MapEditHelp from './MapEditHelp.vue';
-import { deleteTitle, EDIT_KEYS, editButtons, editHints } from './map-edit-texts';
-import type { TrackEditorState } from './track-editor';
+import { deleteTitle, drawingModes, EDIT_KEYS, editButtons, editHints } from './map-edit-texts';
+import type { DrawingMode, TrackEditorState } from './track-editor';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { formatNumber } from '@/js/length-format';
@@ -225,11 +253,13 @@ const props = defineProps({
   resettable: { type: Boolean, default: false },
   // the button of a new line with the main ones, not under "more" (MapEdit.newLineShown)
   newLineShown: { type: Boolean, default: false },
+  // the drawing modes to choose from (MapEdit.modes)
+  modes: { type: Array as PropType<DrawingMode[]>, default: () => [] },
   // where the help opens (MapEdit.helpTarget)
   helpTarget: { type: String, default: undefined },
 });
 
-defineEmits<{ action: [action: MapEditAction] }>();
+const emit = defineEmits<{ action: [action: MapEditAction]; mode: [mode: DrawingMode] }>();
 
 const { $gettext, $ngettext, $language } = useGlobalProperties();
 
@@ -257,6 +287,18 @@ watch(
 onBeforeUnmount(() => rowObserver?.disconnect());
 const more = ref(false);
 const help = ref(false);
+
+// the modes: shown when there is nothing yet, until the first point
+const modeTexts = computed(() => drawingModes($gettext));
+const modesShown = ref(props.state.empty && props.state.drawing);
+watch(
+  () => props.state.positions,
+  () => (modesShown.value = false)
+);
+function chooseMode(mode: DrawingMode) {
+  modesShown.value = false;
+  emit('mode', mode);
+}
 
 // the titles, with their keys
 const titles = computed(() => {
@@ -294,6 +336,7 @@ function onMouseOver(event: MouseEvent) {
 
 // what a click (or a tap) does where the pointer is
 const hint = computed(() => {
+  if (props.state.following) return $gettext('Looking for the path…');
   const action = props.state.action;
   return action && editHints($gettext, props.state.touch)[action];
 });
@@ -361,6 +404,65 @@ const hint = computed(() => {
 .map-edit-rail button.is-done {
   background-color: #2ca02c;
   color: white;
+}
+
+/* on the left of the rail */
+.map-edit-modes {
+  top: calc(1em + var(--map-inset-top, 0px) + max(var(--map-button-size) + 4px, var(--map-edit-selection-height, 0px)));
+  right: calc(1.2em + var(--map-button-size));
+  z-index: 3;
+  display: grid;
+  gap: 2px;
+  max-width: calc(100% - 2.5em - var(--map-button-size));
+  padding: 4px;
+  border-radius: var(--c2c-floating-radius);
+  background: var(--app-surface);
+  box-shadow: var(--c2c-floating-shadow);
+}
+
+.map-edit-modes button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.7em;
+  width: 100%;
+  height: auto;
+  padding: 0.45em 0.8em 0.45em 0.6em;
+  border-radius: calc(var(--c2c-floating-radius) - 4px);
+  background: none;
+  color: var(--c2c-text);
+  line-height: 1.25;
+  text-align: left;
+
+  strong,
+  small {
+    display: block;
+    color: inherit;
+  }
+
+  /* not on the button: on a touch screen, its own size is the one of the icons (map-controls.css) */
+  strong {
+    font-size: 0.9rem;
+  }
+
+  small {
+    color: var(--app-text-muted);
+    font-size: 0.78rem;
+    font-weight: normal;
+  }
+
+  &:hover {
+    background: var(--c2c-white-ter);
+  }
+
+  &.is-chosen {
+    background: var(--c2c-primary);
+    color: white;
+
+    small {
+      color: inherit;
+    }
+  }
 }
 
 .map-edit-text {
