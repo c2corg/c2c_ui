@@ -15,13 +15,7 @@
     >
       <header class="map-popover-header">
         <h2 :id="titleId" class="map-popover-title">{{ title }}</h2>
-        <button
-          type="button"
-          class="delete is-small"
-          :title="$gettext('Close')"
-          :aria-label="$gettext('Close')"
-          @click="close"
-        />
+        <close-button class="map-popover-close" @click="close" />
       </header>
       <slot />
     </div>
@@ -34,6 +28,7 @@
 // it (the anchor excepted: it toggles the popover itself) and on its close button.
 import { nextTick, onBeforeUnmount, onMounted, type PropType, ref, shallowRef, useTemplateRef } from 'vue';
 
+import CloseButton from '@/components/generics/buttons/CloseButton.vue';
 import { useUid } from '@/js/uid';
 
 const props = defineProps({
@@ -141,8 +136,8 @@ onBeforeUnmount(() => {
   color: var(--c2c-text);
   background: var(--app-surface);
   border: 1px solid var(--app-border);
-  border-radius: 10px;
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.4);
+  border-radius: var(--c2c-floating-radius);
+  box-shadow: var(--c2c-floating-shadow);
 
   &:focus {
     outline: none;
@@ -159,7 +154,7 @@ onBeforeUnmount(() => {
     max-height: 70%;
     padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
     border-width: 1px 0 0;
-    border-radius: 14px 14px 0 0;
+    border-radius: var(--c2c-floating-radius) var(--c2c-floating-radius) 0 0;
   }
 }
 
@@ -173,6 +168,11 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 0.5rem;
   margin-bottom: 0.6rem;
+}
+
+/* the height of the title, the cross in line with the content */
+.map-popover-close {
+  margin: -0.5rem -0.6rem -0.5rem 0;
 }
 
 .map-popover-title {

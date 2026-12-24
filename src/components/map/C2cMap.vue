@@ -510,7 +510,7 @@
     <!-- the "Waypoints" overlay, too far out or with too many waypoints in the view -->
     <div v-if="zoomHint" class="c2c-map-hint" role="status">{{ zoomHint }}</div>
 
-    <div v-if="showDensityOverlays" ref="trackTooltip" class="ol-track-tooltip" v-show="trackTooltip">
+    <div v-if="showDensityOverlays" ref="trackTooltip" class="ol-track-tooltip floating-tooltip" v-show="trackTooltip">
       <template v-if="trackTooltip">
         <strong>{{ trackTooltip.document.title }}</strong>
         <span v-if="trackTooltip.document.date_end" class="track-meta">
@@ -527,7 +527,11 @@
     </div>
 
     <!-- the sensitive area under the pointer: its name, its status and its kind; its card on a click -->
-    <div ref="protectionTooltip" v-show="protectionTooltip" class="ol-track-tooltip protection-tooltip">
+    <div
+      ref="protectionTooltip"
+      v-show="protectionTooltip"
+      class="ol-track-tooltip floating-tooltip protection-tooltip"
+    >
       <template v-if="protectionTooltip">
         <strong>{{ protectionTooltip.title }}</strong>
         <span class="track-meta">
@@ -5757,8 +5761,8 @@ defineExpose({
   width: var(--layer-panel-width);
   max-width: calc(100% - 2rem);
   max-height: calc(100% - 2rem);
-  border-radius: 6px;
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.5);
+  border-radius: var(--c2c-floating-radius);
+  box-shadow: var(--c2c-floating-shadow);
 
   /* wider rather than scrolled in a low window */
   @media (max-height: 760px) {
@@ -6126,9 +6130,9 @@ button.ol-control-layer-switcher-close {
 .ol-control-use-map-as-filter.ol-control-use-map-as-filter--call {
   padding: 0.3em 0.7em 0.3em 0.4em;
   border: 2px solid #f93;
-  border-radius: 6px;
+  border-radius: var(--c2c-floating-radius);
   background: #fff;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--c2c-floating-shadow);
   height: var(--map-filter-switch-height);
   box-sizing: border-box;
   display: flex;
@@ -6164,7 +6168,6 @@ button.ol-control-layer-switcher-close {
   html[data-theme='dark'] .ol-control-use-map-as-filter.ol-control-use-map-as-filter--call {
     border-color: #f93;
     background: rgb(34, 34, 34);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
 
     label {
       color: #ffb366;
@@ -6233,7 +6236,7 @@ button.ol-control-layer-switcher-close {
   border-radius: 4px;
   background: var(--app-surface);
   color: var(--c2c-text);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--c2c-tooltip-shadow);
   font-size: 0.9rem;
   text-align: center;
   pointer-events: none;
@@ -6262,14 +6265,8 @@ button.ol-control-layer-switcher-close {
   z-index: 3;
   display: flex;
   flex-direction: column;
-  background: var(--app-surface);
-  color: var(--c2c-text);
-  border-radius: 4px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
-  padding: 4px 8px;
   width: max-content;
   max-width: 320px;
-  pointer-events: none;
 
   .track-meta {
     color: var(--app-text-muted);
@@ -6351,8 +6348,8 @@ button.ol-control-layer-switcher-close {
   bottom: auto;
   max-height: none;
   --sheet-padding-bottom: 0.9rem;
-  border-radius: 0 0 16px 16px;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+  border-radius: 0 0 var(--c2c-floating-radius) var(--c2c-floating-radius);
+  box-shadow: var(--c2c-floating-shadow);
 
   :deep(.document-sheet-handle) {
     display: none;
@@ -6440,13 +6437,8 @@ button.ol-control-layer-switcher-close {
     display: none;
     position: absolute;
     bottom: calc(100% + 6px);
-    padding: 4px 8px;
-    border-radius: 4px;
-    background: var(--app-surface, white);
-    box-shadow: 0 1px 4px rgb(0 0 0 / 40%);
-    color: var(--c2c-grey-darker);
-    font-size: 12px;
     white-space: nowrap;
+    pointer-events: auto;
     cursor: auto;
 
     &::after {

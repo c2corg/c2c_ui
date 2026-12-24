@@ -725,9 +725,9 @@ onBeforeUnmount(() => {
   flex-direction: column;
   min-width: 7rem;
   padding: 0.25rem;
-  border-radius: 8px;
+  border-radius: var(--c2c-floating-radius);
   background: var(--app-surface, white);
-  box-shadow: 0 2px 10px rgb(0 0 0 / 25%);
+  box-shadow: var(--c2c-floating-shadow);
 
   button {
     display: flex;

@@ -57,7 +57,11 @@ describe('PeakSheet', () => {
     // a pass under the eye
     const lower = mountSheet({ peak: { ...peak, type: 'pass', elevation: 2400 } });
     expect(lower.find('.document-sheet-subtitle').text()).toBe('Pass · 2400 m');
-    expect(factsOf(lower)[1]).toEqual(['Above the point', '−127 m']);
+    expect(factsOf(lower)[1]).toEqual(['Below the point', '127 m']);
+    expect(factsOf(mountSheet({ peak: { ...peak, elevation: 2400 }, fromDevice: true }))[1]).toEqual([
+      'Below you',
+      '127 m',
+    ]);
     // no elevation, or no eye
     expect(factsOf(mountSheet({ peak: { ...peak, elevation: null } })).map(([label]) => label)).toEqual([
       'Distance',

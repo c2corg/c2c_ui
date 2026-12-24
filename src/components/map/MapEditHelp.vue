@@ -15,7 +15,7 @@
       <header>
         <fa-icon icon="question-circle" />
         <strong>{{ buttons.help }}</strong>
-        <button type="button" class="delete" :aria-label="buttons.done" @click="$emit('close')" />
+        <close-button class="map-edit-help-close" @click="$emit('close')" />
       </header>
 
       <!-- what a click or a tap does, by where it is -->
@@ -60,6 +60,7 @@ import { computed, onBeforeUnmount, onMounted, useTemplateRef, type PropType } f
 
 import { EDIT_KEYS, editButtons, editHints } from './map-edit-texts';
 
+import CloseButton from '@/components/generics/buttons/CloseButton.vue';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 
 const props = defineProps({
@@ -152,7 +153,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onPointerDown,
   padding: 0.75em 1em;
   background: var(--app-surface);
   color: var(--c2c-text);
-  box-shadow: 2px 0 8px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--c2c-floating-shadow);
   font-size: 0.9rem;
 }
 
@@ -171,8 +172,8 @@ header {
   margin-bottom: 0.5em;
 }
 
-header .delete {
-  margin-left: auto;
+.map-edit-help-close {
+  margin: -0.5rem -0.6rem -0.5rem auto;
 }
 
 h4:first-of-type {

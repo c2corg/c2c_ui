@@ -58,9 +58,7 @@
           <span class="document-sheet-thumbnail-open" aria-hidden="true"><fa-icon icon="external-link-alt" /></span>
         </router-link>
         <slot name="head-actions" />
-        <button type="button" class="document-sheet-close" :aria-label="$gettext('Close')" @click="$emit('close')">
-          <fa-icon icon="xmark" />
-        </button>
+        <close-button class="document-sheet-close" @click="$emit('close')" />
       </div>
     </div>
 
@@ -91,6 +89,7 @@ import type { RouteLocationRaw } from 'vue-router';
 import { useSheetDrag } from './sheet-drag';
 
 import Thumbnail from '@/components/generics/Thumbnail.vue';
+import CloseButton from '@/components/generics/buttons/CloseButton.vue';
 import type { Image } from '@/js/image-urls';
 import { opensInNewTab } from '@/js/new-tab';
 
@@ -145,9 +144,9 @@ function onLinkClick(event: MouseEvent) {
   max-height: var(--sheet-height, var(--sheet-max-height, min(75vh, calc(100% - 1.5rem))));
   margin: 0 auto;
   overflow: hidden;
-  border-radius: 16px 16px 0 0;
+  border-radius: var(--c2c-floating-radius) var(--c2c-floating-radius) 0 0;
   background: var(--app-surface, white);
-  box-shadow: 0 -2px 20px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--c2c-floating-shadow);
   color: var(--c2c-text);
   /* over views that take the pointers and forbid selecting */
   touch-action: auto;
@@ -374,16 +373,8 @@ function onLinkClick(event: MouseEvent) {
 }
 
 .document-sheet-close {
-  flex: none;
   align-self: flex-start;
-  width: 2.5rem;
-  height: 2.5rem;
   margin: -0.4rem -0.5rem 0 -0.3rem;
-  border: 0;
-  background: none;
-  color: var(--c2c-grey);
-  font-size: 1.1rem;
-  cursor: pointer;
 }
 
 /* the facts, side by side: the value first, what it is under it */

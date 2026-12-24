@@ -64,19 +64,26 @@ const facts = computed(() => {
   const degrees = ((Math.round(props.peak.azimuth / RAD) % 360) + 360) % 360;
   return {
     distance: `${value} ${unit}`,
-    above: above === null ? '' : `${above > 0 ? '+' : above < 0 ? '−' : ''}${Math.abs(above)} m`,
+    height: above === null ? '' : `${above > 0 ? '+' : ''}${Math.abs(above)} m`,
+    below: above !== null && above < 0,
     direction: `${compassName(degrees)} ${degrees}°`,
   };
 });
 
+// a height without a sign under the eye: its label says it
+const heightLabel = computed(() => {
+  if (facts.value.below) return props.fromDevice ? $gettext('Below you') : $gettext('Below the point');
+  return props.fromDevice ? $gettext('Above you') : $gettext('Above the point');
+});
+
 const tiles = computed(() => [
   { key: 'distance', label: $gettext('Distance'), value: facts.value.distance },
-  ...(facts.value.above
+  ...(facts.value.height
     ? [
         {
-          key: 'above',
-          label: props.fromDevice ? $gettext('Above you') : $gettext('Above the point'),
-          value: facts.value.above,
+          key: 'height',
+          label: heightLabel.value,
+          value: facts.value.height,
         },
       ]
     : []),

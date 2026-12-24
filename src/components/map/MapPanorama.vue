@@ -212,6 +212,7 @@ const COLORS = {
     crest: '40, 40, 40',
     text: '#222',
     pass: '#555',
+    chosen: '#b85c00',
     halo: 'rgba(255, 255, 255, 0.9)',
     sun: '#e09400',
     moon: '#1a8fc4',
@@ -224,6 +225,7 @@ const COLORS = {
     crest: '255, 255, 255',
     text: 'white',
     pass: '#cfd8dc',
+    chosen: '#ff9933',
     halo: 'rgba(0, 0, 0, 0.8)',
     sun: '#f2b705',
     moon: '#19b5e6',
@@ -525,21 +527,35 @@ let placed: DrawnLabel[] = [];
 const LABEL_SLANT = 60 * RAD;
 const LABEL_SIZE = 13;
 const LABEL_MARGIN = 6;
+const CHOSEN_RADIUS = 11;
+// on a halo: seen on the terrain and on the sky
+function circleSummit(context: CanvasRenderingContext2D, x: number, y: number) {
+  context.beginPath();
+  context.arc(x, y, px(CHOSEN_RADIUS), 0, 2 * Math.PI);
+  context.lineWidth = px(5);
+  context.strokeStyle = colors.value.halo;
+  context.stroke();
+  context.lineWidth = px(2.5);
+  context.strokeStyle = colors.value.chosen;
+  context.stroke();
+}
 function drawPeaks(context: CanvasRenderingContext2D) {
-  const peaks = placePeaks(seen.value, view, px(LABEL_GAP));
+  const peaks = placePeaks(seen.value, view, px(LABEL_GAP), selected.value?.id);
   const highest = Math.min(...peaks.map((peak) => peak.y), view.height);
   const baseline = Math.max(px(LABEL_ROOM), Math.min(highest - px(30), view.height * 0.6));
-  context.font = `${px(LABEL_SIZE)}px sans-serif`;
   context.textAlign = 'left';
   placed = [];
   for (const peak of peaks) {
     // on the skyline when it is a little above it (its elevation and the terrain differ by a few tens of metres)
     peak.y = Math.max(peak.y, yOf(view, panorama.value!.skyline[columnOf(panorama.value!, peak.azimuth)]));
     const top = Math.min(baseline, peak.y - px(12));
-    context.strokeStyle = `rgba(${colors.value.crest}, 0.6)`;
-    context.lineWidth = px(1);
+    // the one of the sheet: its summit circled, as in the camera view, and its name in bold
+    const chosen = peak.id === selected.value?.id;
+    if (chosen) circleSummit(context, peak.x, peak.y);
+    context.strokeStyle = chosen ? colors.value.chosen : `rgba(${colors.value.crest}, 0.6)`;
+    context.lineWidth = px(chosen ? 2 : 1);
     context.beginPath();
-    context.moveTo(peak.x, peak.y - px(4));
+    context.moveTo(peak.x, peak.y - px(chosen ? CHOSEN_RADIUS : 4));
     context.lineTo(peak.x, top);
     context.stroke();
     context.save();
@@ -548,9 +564,11 @@ function drawPeaks(context: CanvasRenderingContext2D) {
     const elevation = peak.elevation ? ` ${peak.elevation} m` : '';
     const title = peak.title.length > LABEL_LENGTH ? `${peak.title.slice(0, LABEL_LENGTH - 1)}…` : peak.title;
     const label = `${title}${elevation}`;
-    text(context, label, 0, 0, peak.type === 'summit' ? colors.value.text : colors.value.pass);
-    context.restore();
+    context.font = `${chosen ? 'bold ' : ''}${px(LABEL_SIZE)}px sans-serif`;
+    const color = peak.type === 'summit' ? colors.value.text : colors.value.pass;
+    text(context, label, 0, 0, chosen ? colors.value.chosen : color);
     placed.push({ id: peak.id, x: peak.x, top, width: context.measureText(label).width });
+    context.restore();
   }
 }
 
@@ -769,6 +787,7 @@ function onPointerUp(event: PointerEvent) {
 // --- a name clicked ---
 
 const selected = shallowRef<SeenPeak | null>(null);
+watch(selected, scheduleDraw);
 // closes what is open over the view, true if there was something: what C2cMap asks when Escape leaves the full screen,
 // which the page is not told of otherwise
 function stepBack() {
@@ -1018,8 +1037,8 @@ onBeforeUnmount(() => {
   height: 12em;
   overflow: hidden;
   border: 2px solid var(--app-surface);
-  border-radius: 6px;
-  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.3);
+  border-radius: var(--c2c-floating-radius);
+  box-shadow: var(--c2c-floating-shadow);
 }
 
 /* on the top right corner of the small map, the map button alone when it is folded */
@@ -1053,7 +1072,7 @@ onBeforeUnmount(() => {
   padding: 0.3em 0.8em;
   border-radius: 1em;
   background: var(--app-surface);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--c2c-tooltip-shadow);
   font-size: 0.85rem;
   text-align: center;
 }
@@ -1099,9 +1118,9 @@ onBeforeUnmount(() => {
   max-width: 40em;
   margin: 0 auto;
   padding: 0.4em 0.6em;
-  border-radius: 6px;
+  border-radius: var(--c2c-floating-radius);
   background: var(--app-surface);
-  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--c2c-floating-shadow);
   font-size: 0.85rem;
 }
 

@@ -1,16 +1,16 @@
 <template>
   <div class="modal" :class="{ 'is-active': visible, 'is-wide': wide }">
     <div class="modal-background" @click="hide" />
-    <div class="modal-card">
+    <div class="modal-card" role="dialog" :aria-labelledby="$slots.title ? titleId : undefined">
       <header v-if="$slots.title" class="modal-card-head" :class="{ 'has-actions': $slots.actions }">
-        <p class="modal-card-title">
+        <p :id="titleId" class="modal-card-title">
           <slot name="title">Modal title</slot>
         </p>
         <!-- links or buttons next to the title, for a modal that needs no footer -->
         <div v-if="$slots.actions" class="modal-card-actions">
           <slot name="actions" />
         </div>
-        <button class="delete" aria-label="close" @click="hide" />
+        <close-button class="modal-close-button" @click="hide" />
       </header>
       <section class="modal-card-body">
         <slot> Modal content </slot>
@@ -23,7 +23,9 @@
 </template>
 
 <script setup lang="ts">
+import CloseButton from '@/components/generics/buttons/CloseButton.vue';
 import { useModal } from '@/js/composables/modal';
+import { useUid } from '@/js/uid';
 
 defineProps({
   wide: {
@@ -31,6 +33,9 @@ defineProps({
     default: false,
   },
 });
+
+const { uid } = useUid();
+const titleId = `modal-title-${uid}`;
 
 const emit = defineEmits<{ show: []; hide: [] }>();
 
@@ -52,8 +57,9 @@ defineExpose({ visible, show, hide });
   min-width: 0;
 }
 
-.has-actions .delete {
-  margin-left: auto;
+/* the header keeps the height of its title */
+.modal-close-button {
+  margin: -0.6rem -0.6rem -0.6rem auto;
 }
 
 .modal-card-actions {

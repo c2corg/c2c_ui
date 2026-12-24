@@ -1,5 +1,5 @@
 <template>
-  <modal-window ref="modal" small has-transparent-shader is-danger>
+  <modal-window ref="modal" :label="$gettext('Error')" small has-transparent-shader is-danger>
     <ul>
       <li v-for="(message, i) of messages" :key="i">
         {{ message }}

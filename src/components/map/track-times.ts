@@ -163,7 +163,7 @@ const hoursMinutes = (seconds: number) =>
  */
 export function trackTimeElement(point: TrackTimePoint, start: number, texts: TrackTimeTexts): HTMLElement {
   const root = element('div', `track-time track-time-${point.kind}`);
-  const callout = element('div', 'track-time-callout');
+  const callout = element('div', 'track-time-callout floating-tooltip');
   if (point.kind === 'high' || point.kind === 'low') {
     callout.append(element('strong', '', point.kind === 'high' ? texts.high : texts.low));
   }

@@ -39,6 +39,8 @@
 }
 
 .modal-card {
+  border-radius: var(--c2c-floating-radius);
+  box-shadow: var(--c2c-floating-shadow);
   display: flex;
   flex-direction: column;
   max-height: calc(100vh - 40px);
@@ -58,8 +60,6 @@
 
 .modal-card-head {
   border-bottom: 1px solid hsl(0, 0%, 86%);
-  border-top-left-radius: 6px;
-  border-top-right-radius: 6px;
 }
 
 .modal-card-title {
@@ -71,8 +71,6 @@
 }
 
 .modal-card-foot {
-  border-bottom-left-radius: 6px;
-  border-bottom-right-radius: 6px;
   border-top: 1px solid hsl(0, 0%, 86%);
 
   .button:not(:last-child) {
