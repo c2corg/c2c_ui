@@ -529,6 +529,31 @@ describe('CameraView', () => {
       wrapper.unmount();
     });
 
+    it('hints at the telephoto lens for its last opening only, tapped again while it opens', async () => {
+      const getUserMedia = camera({ main: { stop: vi.fn() } }, [
+        { kind: 'videoinput', label: 'Back Telephoto Camera', deviceId: 'tele' },
+      ]);
+      const wrapper = mountView();
+      await flushPromises();
+      const media = { getTracks: () => [{ stop: vi.fn() }] };
+      const answers: (() => void)[] = [];
+      getUserMedia.mockImplementation(() => new Promise((resolve) => answers.push(() => resolve(media))));
+      for (const index of [1, 0, 1]) await wrapper.findAll('.camera-view-zoom-stop')[index].trigger('click');
+      const hint = () => wrapper.find('.camera-view-hint').exists();
+      // the last lens opened, its video not played yet: the first opening answers
+      let played = () => {};
+      vi.mocked(HTMLMediaElement.prototype.play).mockReturnValueOnce(new Promise((resolve) => (played = resolve)));
+      answers[2]();
+      await flushPromises();
+      answers[0]();
+      await flushPromises();
+      expect(hint()).toBe(false);
+      played();
+      await flushPromises();
+      expect(hint()).toBe(true);
+      wrapper.unmount();
+    });
+
     it('writes the half of the zoom of a telephoto lens', async () => {
       localStorage.setItem('camera-view-field-tele', String((26 * Math.PI) / 180));
       camera({ main: { stop: vi.fn() } }, [{ kind: 'videoinput', label: 'Back Telephoto Camera', deviceId: 'tele' }]);

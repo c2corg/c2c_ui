@@ -336,25 +336,28 @@ function fitTele() {
   openHelp();
 }
 
+// the button tapped last: what a tap before it still waits for is dropped, even a tap on the same button
+let picking = 0;
 async function pickStop(index: number) {
   const stop = stops.value[index];
   if (!stop || index === stopIndex.value) return;
   const wasTele = onTele();
   stopIndex.value = index;
   showTeleHint(false);
-  // (another stop picked meanwhile: nothing more to do for this one)
+  const picked = ++picking;
+  const dropped = () => closed || picked !== picking;
   if (stop.kind === 'tele') {
     zoom = 1;
     await startCamera(stop.deviceId);
-    if (closed || stopIndex.value !== index) return;
+    if (dropped()) return;
     // once the lens is open
     showTeleHint(!!stream && !teleField);
   } else {
     // back from the telephoto lens: the main camera opened again
     if (wasTele) await startCamera();
-    if (closed || stopIndex.value !== index) return;
+    if (dropped()) return;
     await setZoom(stop.zoom);
-    if (closed || stopIndex.value !== index) return;
+    if (dropped()) return;
     pressAppliedZoom();
   }
   scheduleMiniMap();
