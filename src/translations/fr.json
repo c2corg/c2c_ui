@@ -479,6 +479,8 @@
     "Be mindful of the departure time for your return trip!": "Soyez vigilant à l'heure de départ pour votre trajet retour !",
     "Beginner": "Débutant",
     "Beginner Reduction Method": "méthode de réduction pour débutant",
+    "Below the point": "Au-dessous du point",
+    "Below you": "Au-dessous de vous",
     "Best score:": "Record :",
     "Beware of case-sensitive login and password": "Attention, identifiant et mot de passe sont sensibles à la casse (majuscule et minuscule).",
     "Biotope protection order": "Arrêté de protection de biotope",
@@ -855,6 +857,7 @@
     "Enter a destination address": "Entrez une adresse de destination ",
     "Enter a massif name": "Entrez un nom de massif ",
     "Enter an address": "Entrez une adresse ",
+    "Error": "Erreur",
     "Error while loading data": "Erreur lors du chargement des données",
     "Error, please retry": {
       "API message": "Erreur, veuillez réessayer"

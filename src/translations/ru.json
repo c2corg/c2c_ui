@@ -361,6 +361,8 @@
     },
     "Beginner": "Начинающий",
     "Beginner Reduction Method": "Метод редукции для начинаюших",
+    "Below the point": "Ниже точки",
+    "Below you": "Ниже вас",
     "Beware of case-sensitive login and password": "Внимание,  логин и пароль чувствительны к регистру.",
     "Block account": "Заблокировать этого пользователя",
     "Bolted rock climbing gear": "Оборудованные мультипитчи",
@@ -488,6 +490,7 @@
       "Высоты исправлены по модели рельефа: заменено %{n} точки, убрано смещение: %{offset} м"
     ],
     "Email": "электронный адрес",
+    "Error": "Ошибка",
     "Esc to close": "Esc — закрыть",
     "Expand": "Развернуть ",
     "Export to CSV": "Экспортировать в CSV",

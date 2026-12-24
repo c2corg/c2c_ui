@@ -409,6 +409,8 @@
     "Be mindful of the departure time for your return trip!": "Bodite pozorni na čas odhoda za povratno potovanje!",
     "Beginner": "Začetnik",
     "Beginner Reduction Method": "zmanjševalno metodo za začetnike",
+    "Below the point": "Pod točko",
+    "Below you": "Pod vami",
     "Beware of case-sensitive login and password": "Upoštevajte, da sta uporabniško ime in geslo občutljiva na velike in male črke.",
     "Biotope protection order": "Odločba o varstvu biotopa",
     "Birds of prey and cliff birds": "Ptice ujednice in ptice pečinarke",
@@ -725,6 +727,7 @@
     "Enter a destination address": "Vnesite ciljni naslov",
     "Enter a massif name": "Vnesi ime gorske skupine",
     "Enter an address": "Vnesite naslov",
+    "Error": "Napaka",
     "Error while loading data": "Napaka pri nalaganju podatkov",
     "Error, please retry": {
       "API message": "Napaka, poskusi znova"
