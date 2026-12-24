@@ -12,10 +12,8 @@
  * markdown-modules.ts (readModules).
  */
 
-/** What a card leads to, for its label and its colour */
+/** What a card leads to, for the icon of its thumbnail */
 export type CardKind = 'video' | 'forum' | 'article' | 'outing' | 'route' | 'document' | 'link' | 'text';
-
-export type CardLabels = Record<CardKind, string>;
 
 // the documents of the internal links ([[articles/12|…]]) with a kind of their own
 const DOCUMENT_KINDS: Record<string, CardKind> = { articles: 'article', outings: 'outing', routes: 'route' };
@@ -52,15 +50,32 @@ function hasVisibleContent(node: Node): boolean {
   );
 }
 
-/** The lines of a cards block: the nodes between its line breaks and paragraphs, without the blank ones */
+/** Whether a node is an image of the wiki (`[img=123/]`), which the API cooks as a figure */
+function isFigure(node: Node): node is HTMLElement {
+  return node instanceof HTMLElement && node.tagName === 'FIGURE';
+}
+
+/**
+ * The lines of a cards block: the nodes between its line breaks and paragraphs, without the blank ones. An image alone
+ * on its line just before a line is the picture of that line's card: it comes first in the line.
+ */
 function cardLines(block: Element): Node[][] {
   const lines: Node[][] = [];
   let line: Node[] = [];
+  let picture: HTMLElement | null = null;
   const end = () => {
     if (line.some(hasVisibleContent)) {
-      lines.push(line);
+      lines.push(picture ? [picture, ...line] : line);
+      picture = null;
     }
     line = [];
+  };
+  const endPicture = () => {
+    // an image with no line after it: a card of its own
+    if (picture) {
+      lines.push([picture]);
+      picture = null;
+    }
   };
   for (const child of Array.from(block.childNodes)) {
     // a paragraph: its lines; any other element (a list, an image): a card of its own
@@ -73,6 +88,10 @@ function cardLines(block: Element): Node[][] {
         }
       }
       end();
+    } else if (isFigure(child)) {
+      end();
+      endPicture();
+      picture = child;
     } else if (child instanceof HTMLUListElement || child instanceof HTMLOListElement) {
       for (const item of Array.from(child.children)) {
         line.push(...Array.from(item.childNodes));
@@ -86,6 +105,7 @@ function cardLines(block: Element): Node[][] {
     }
   }
   end();
+  endPicture();
   return lines;
 }
 
@@ -135,13 +155,15 @@ function thumbnailOf(kind: CardKind, link: HTMLAnchorElement | null, options: Ca
  * still plays and an internal link still opens in the page), and the rest of the line as its description.
  *
  * A block holding a video or a topic of the forum (the films and events to look at) shows a thumbnail on each card: the
- * image of the video, else the icon of the kind of the card. The others (towns, articles) keep a thin strip.
+ * image of the video, else the icon of the kind of the card. The others (towns, articles) show their text only.
  */
-export function layoutCards(container: HTMLElement, labels: CardLabels, options: CardOptions = {}) {
+export function layoutCards(container: HTMLElement, options: CardOptions = {}) {
   for (const block of container.querySelectorAll<HTMLElement>('div[c2c\\:role=cards]')) {
     const parts = cardLines(block).map((line) => {
       const card = document.createElement('div');
-      const nodes = line;
+      // the image written before the line: the picture of the card
+      const picture = line.length > 1 && isFigure(line[0]) ? line[0] : null;
+      const nodes = picture ? line.slice(1) : line;
       // the first link in document order, whether it is a node of the line or inside one (bold, italic)
       let titleNode: Node | undefined;
       let link: HTMLAnchorElement | null = null;
@@ -159,10 +181,6 @@ export function layoutCards(container: HTMLElement, labels: CardLabels, options:
 
       const body = document.createElement('div');
       body.className = 'markdown-card-body';
-      const label = document.createElement('span');
-      label.className = 'markdown-card-kind';
-      label.textContent = labels[kind];
-      body.append(label);
 
       if (titleNode) {
         const title = document.createElement('span');
@@ -188,19 +206,21 @@ export function layoutCards(container: HTMLElement, labels: CardLabels, options:
         body.append(text);
       }
       card.append(body);
-      return { card, kind, link };
+      return { card, kind, link, picture };
     });
-    const withThumbnails = parts.some(({ kind }) => MEDIA_KINDS.has(kind));
+    const withThumbnails = parts.some(({ kind, picture }) => picture || MEDIA_KINDS.has(kind));
     block.classList.toggle('has-thumbnails', withThumbnails);
-    for (const { card, kind, link } of parts) {
+    for (const { card, kind, link, picture } of parts) {
       let band: HTMLElement;
-      if (withThumbnails) {
+      if (picture) {
+        band = document.createElement('div');
+        band.className = 'markdown-card-picture';
+        band.append(picture);
+      } else if (withThumbnails) {
         band = thumbnailOf(kind, link, options);
       } else {
-        band = document.createElement('div');
-        band.setAttribute('aria-hidden', 'true');
+        continue;
       }
-      band.classList.add('markdown-card-band');
       card.prepend(band);
     }
     block.replaceChildren(...parts.map(({ card }) => card));

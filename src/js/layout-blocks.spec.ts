@@ -1,17 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { type CardLabels, cardKind, layoutCards, layoutTabs, readModules } from './layout-blocks';
-
-const labels: CardLabels = {
-  video: 'Video',
-  forum: 'Forum',
-  article: 'Article',
-  outing: 'Outing',
-  route: 'Route',
-  document: 'Document',
-  link: 'Link',
-  text: '',
-};
+import { cardKind, layoutCards, layoutTabs, readModules } from './layout-blocks';
 
 const containerOf = (html: string) => {
   const container = document.createElement('div');
@@ -33,7 +22,7 @@ describe('layoutCards', () => {
 
   it('makes a card of each line, in the order written, with its kind', () => {
     const container = containerOf(html);
-    layoutCards(container, labels);
+    layoutCards(container);
     const cards = Array.from(container.querySelectorAll('.markdown-card'));
 
     expect(cards.map((card) => card.className)).toEqual([
@@ -44,20 +33,12 @@ describe('layoutCards', () => {
       'markdown-card is-link',
       'markdown-card is-text',
     ]);
-    expect(cards.map((card) => card.querySelector('.markdown-card-kind')?.textContent)).toEqual([
-      'Video',
-      'Forum',
-      'Article',
-      'Outing',
-      'Link',
-      '',
-    ]);
   });
 
   it('keeps the link itself in the title, and the description without the dash or colon', () => {
     const container = containerOf(html);
     const forum = container.querySelector('a[href="https://forum.camptocamp.org/t/1"]');
-    layoutCards(container, labels);
+    layoutCards(container);
     const cards = container.querySelectorAll('.markdown-card');
 
     expect(cards[1].querySelector('.markdown-card-title a')).toBe(forum);
@@ -74,7 +55,7 @@ describe('layoutCards', () => {
     const container = containerOf(
       '<div c2c:role="cards"><ul><li><a href="https://example.org/">A</a> first</li><li>B</li></ul><p><br></p></div>'
     );
-    layoutCards(container, labels);
+    layoutCards(container);
 
     expect(container.querySelectorAll('.markdown-card')).toHaveLength(2);
   });
@@ -83,7 +64,7 @@ describe('layoutCards', () => {
     const container = containerOf(
       '<div c2c:role="cards"><p><strong><a href="/a">A</a></strong> description <a href="/b">B</a></p></div>'
     );
-    layoutCards(container, labels);
+    layoutCards(container);
 
     expect(container.querySelector('.markdown-card-title')?.innerHTML).toBe('<strong><a href="/a">A</a></strong>');
     expect(container.querySelector('.markdown-card-description')?.innerHTML).toContain('<a href="/b">B</a>');
@@ -93,7 +74,7 @@ describe('layoutCards', () => {
     const container = containerOf(
       '<div c2c:role="cards"><p><img src="/a.png"><br><a href="/b">B</a> <img src="/c.png"><br><br> </p></div>'
     );
-    layoutCards(container, labels);
+    layoutCards(container);
     const cards = Array.from(container.querySelectorAll('.markdown-card'));
 
     expect(cards).toHaveLength(2);
@@ -104,7 +85,7 @@ describe('layoutCards', () => {
   it('shows a thumbnail on each card of a block holding a video or a topic of the forum', () => {
     const container = containerOf(html);
     const play = vi.fn();
-    layoutCards(container, labels, {
+    layoutCards(container, {
       thumbnailUrl: () => '/videos/thumbnail?id=youtube:abc',
       icons: { forum: '<svg class="forum-icon"></svg>' },
       play,
@@ -123,14 +104,41 @@ describe('layoutCards', () => {
     expect(video.querySelector('img')).toBeNull();
   });
 
-  it('keeps a thin strip on the cards of a block without video nor forum', () => {
+  it('shows no thumbnail on the cards of a block without video nor forum', () => {
     const container = containerOf(
       '<div c2c:role="cards"><p><a c2c:role="internal-link" c2c:document-type="articles">Town</a></p></div>'
     );
-    layoutCards(container, labels, { icons: { article: '<svg></svg>' } });
+    layoutCards(container, { icons: { article: '<svg></svg>' } });
 
     expect(container.querySelector('.markdown-card-thumbnail')).toBeNull();
-    expect(container.querySelector('.markdown-card-band')).not.toBeNull();
+    expect(container.querySelector('.markdown-card')?.children).toHaveLength(1);
+  });
+
+  it('takes an image alone on its line as the picture of the card of the next line', () => {
+    const figure = (id: number) => `<figure c2c:role="embedded-figure"><img c2c:document-id="${id}"></figure>`;
+    const container = containerOf(
+      '<div c2c:role="cards">' +
+        figure(1) +
+        '<p><a href="https://www.ffcam.fr">FFCAM</a></p>' +
+        figure(2) +
+        '<p><a href="https://alpes-la.org">Alpes-là</a><br><a href="https://example.org">No logo</a></p>' +
+        figure(3) +
+        '</div>'
+    );
+    layoutCards(container);
+    const cards = Array.from(container.querySelectorAll('.markdown-card'));
+
+    expect(
+      cards.map((card) => card.querySelector('.markdown-card-picture img')?.getAttribute('c2c:document-id'))
+    ).toEqual(['1', '2', undefined, undefined]);
+    expect(cards.map((card) => card.querySelector('.markdown-card-title')?.textContent)).toEqual([
+      'FFCAM',
+      'Alpes-là',
+      'No logo',
+      '',
+    ]);
+    // the last image, with no line after it: a card of its own
+    expect(cards[3].querySelector('.markdown-card-title img')?.getAttribute('c2c:document-id')).toBe('3');
   });
 
   it('knows the kind of a link', () => {

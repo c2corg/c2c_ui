@@ -16,7 +16,7 @@
           <span>{{ $gettext(item, 'activities') }}</span>
         </button>
       </div>
-      <div class="itinevert-ideas-levels" role="group" :aria-label="$gettext('My level')">
+      <div v-if="hasLevels(activity)" class="itinevert-ideas-levels" role="group" :aria-label="$gettext('My level')">
         <button
           v-for="item of levels"
           :key="item"
@@ -88,6 +88,7 @@ import {
   ITINEVERT_ACTIVITIES,
   type ItinevertActivity,
   type ItinevertLevelId,
+  hasLevels,
   levelToQuery,
 } from '@/js/itinevert-levels';
 import { getHubsOfPage, type Hub, todayInFrance, toSearchQuery } from '@/js/itinevert-search';

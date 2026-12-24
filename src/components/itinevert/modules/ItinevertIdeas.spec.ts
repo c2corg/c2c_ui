@@ -2,6 +2,8 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
+import { ITINEVERT_ACTIVITIES } from '@/js/itinevert-levels';
+
 const getHubsOfPage = vi.fn();
 const ensureItinevertSearch = vi.fn();
 const getAll = vi.fn();
@@ -115,7 +117,7 @@ describe('ItinevertIdeas', () => {
 
   it('reads the routes of another activity', async () => {
     const wrapper = await mountIdeas();
-    await wrapper.findAll('.itinevert-ideas-activity')[1].trigger('click');
+    await wrapper.findAll('.itinevert-ideas-activity')[ITINEVERT_ACTIVITIES.indexOf('snowshoeing')].trigger('click');
     await flushPromises();
 
     expect(getAll).toHaveBeenLastCalledWith(expect.objectContaining({ act: 'snowshoeing' }));

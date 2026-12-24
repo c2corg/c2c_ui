@@ -149,7 +149,6 @@ function loadAllImages() {
   }
 }
 
-// the last content asked: a content changed while DOMPurify loads is not shown
 /** The icons of the thumbnails of the cards (layout-blocks.ts), by the kind of the card */
 function cardIcons(): Partial<Record<CardKind, string>> {
   return {
@@ -163,6 +162,7 @@ function cardIcons(): Partial<Record<CardKind, string>> {
   };
 }
 
+// the last content asked: a content changed while DOMPurify loads is not shown
 let computing = 0;
 
 async function compute() {
@@ -207,27 +207,14 @@ async function compute() {
     addClasses('table[c2c\\:role=ltag]', ['table']);
 
     // the layout blocks (layout-blocks.ts): before the play buttons, which go with the links of the cards
-    layoutCards(
-      container,
-      {
-        video: $gettext('Video'),
-        forum: $gettext('Forum'),
-        article: $gettext('Article'),
-        outing: $gettext('Outing'),
-        route: $gettext('Route'),
-        document: $gettext('Document'),
-        link: $gettext('Link'),
-        text: '',
+    layoutCards(container, {
+      thumbnailUrl: (link) => {
+        const ref = readVideoLink(link);
+        return ref ? c2c.videoThumbnailUrl(videoKey(ref)) : null;
       },
-      {
-        thumbnailUrl: (link) => {
-          const ref = readVideoLink(link);
-          return ref ? c2c.videoThumbnailUrl(videoKey(ref)) : null;
-        },
-        icons: cardIcons(),
-        play: (link) => playButtonOf(link)?.click(),
-      }
-    );
+      icons: cardIcons(),
+      play: (link) => playButtonOf(link)?.click(),
+    });
     layoutTabs(container, { tabs: $gettext('Tabs') });
     moduleSlots.value = readModules(container).flatMap((slot, key) => {
       const module = moduleOf(slot.name);
@@ -577,27 +564,6 @@ div[c2c\:role='cards'] {
   }
 }
 
-/* a strip of the colour of the kind (the events of the forum in orange, the videos in blue...), or a thumbnail */
-.markdown-card-band {
-  height: 0.4rem;
-  background: var(--c2c-grey-light);
-
-  .is-forum > & {
-    background: var(--c2c-secondary);
-  }
-  .is-video > & {
-    background: var(--c2c-primary);
-  }
-  .is-article > &,
-  .is-document > & {
-    background: var(--c2c-green);
-  }
-  .is-outing > &,
-  .is-route > & {
-    background: var(--c2c-info);
-  }
-}
-
 /* the cards of the films and events to look at: the image of the video, else the icon of the kind */
 .markdown-card-thumbnail {
   display: flex;
@@ -605,7 +571,8 @@ div[c2c\:role='cards'] {
   justify-content: center;
   height: auto;
   aspect-ratio: 16 / 9;
-  color: var(--c2c-white);
+  background: var(--c2c-primary-light);
+  color: var(--c2c-primary);
   font-size: 2.5rem;
 
   svg {
@@ -650,6 +617,38 @@ div[c2c\:role='cards'] {
   }
 }
 
+/* the image written before the line of a card (the logo of a partner...): whole, on white */
+.markdown-card-picture {
+  aspect-ratio: 16 / 9;
+  padding: 0.75rem;
+  background: white;
+
+  figure[c2c\:role='embedded-figure'] {
+    display: block;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0 !important;
+    border: 0;
+    padding: 0;
+    background: none;
+  }
+
+  /* over the size the image keeps while it loads (reserveImageSpace) */
+  img {
+    width: 100% !important;
+    max-width: none !important;
+    height: 100% !important;
+    max-height: none !important;
+    object-fit: contain;
+  }
+
+  figcaption {
+    display: none;
+  }
+}
+
 /* the video plays in the card, in place of its image */
 .markdown-card:has(.video-player) .markdown-card-thumbnail {
   display: none;
@@ -664,17 +663,6 @@ div[c2c\:role='cards'] {
   flex-direction: column;
   gap: 0.2rem;
   padding: 0.75rem 1rem;
-}
-
-.markdown-card-kind {
-  color: var(--c2c-grey-darker);
-  font-size: 0.75rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-
-  &:empty {
-    display: none;
-  }
 }
 
 .markdown-card-title {

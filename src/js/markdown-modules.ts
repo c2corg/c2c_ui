@@ -52,11 +52,6 @@ const MODULES: Record<string, MarkdownModule> = {
     component: defineAsyncComponent(() => import('@/components/itinevert/modules/ItinevertIdeas.vue')),
     props: (options, documentId) => ({ page: documentId, count: countOf(options.count, 6) }),
   },
-  // the logos of the partners of Itinévert, to their sites
-  partners: {
-    component: defineAsyncComponent(() => import('@/components/itinevert/modules/ItinevertPartners.vue')),
-    props: () => ({}),
-  },
 };
 
 export function moduleOf(name: string): MarkdownModule | undefined {
