@@ -57,6 +57,7 @@ import {
   formatTime,
   formatWindSpeed,
   isStale,
+  kmh,
 } from './weather-stations';
 
 import c2c from '@/js/apis/c2c';
@@ -157,8 +158,11 @@ const readings = computed(() => {
     ...item('wind_speed', 'wind', $gettext('Wind'), ({ value, time }) => {
       const speed = formatWindSpeed(value, language);
       const direction = latest.wind_direction;
-      // the direction of the same measure only
-      return direction?.time === time ? `${speed} ${directions.value[compassPoint(direction.value)]}` : speed;
+      // the direction of the same measure only, and none for a calm: Météo-France writes it 0 (north is 360), which a
+      // speed shown as 0 must not turn into a north wind
+      return direction?.time === time && Math.round(kmh(value)) > 0
+        ? `${speed} ${directions.value[compassPoint(direction.value)]}`
+        : speed;
     }),
     // no row for gusts the station does not give
     ...(latest.wind_gust

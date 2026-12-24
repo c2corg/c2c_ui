@@ -124,6 +124,34 @@ describe('WeatherStationReport', () => {
     expect(reading(other, 'wind_speed').find('strong').text()).toBe('18\u00a0km/h');
   });
 
+  it('gives no direction to a calm (speed 0, direction 0), and names north the wind of 360°', async () => {
+    const time = '2026-12-24T04:00:00Z';
+    const wind = async (speed: number, direction: number) => {
+      const latest = { wind_speed: { value: speed, time }, wind_direction: { value: direction, time } };
+      const station = { ...STATION, sensors: ['wind'], latest };
+      answer({ station, times: [time], series: { wind_speed: [speed], wind_direction: [direction] } });
+      const wrapper = mountReport({ station });
+      await flushPromises();
+      return wrapper;
+    };
+
+    const calm = await wind(0, 0);
+    expect(reading(calm, 'wind_speed').find('strong').text()).toBe('0\u00a0km/h');
+    // nor anywhere else in what is read out
+    expect(calm.text()).not.toMatch(/km\/h N/);
+    // a breath of air shown as 0 km/h
+    expect(
+      reading(await wind(0.1, 0), 'wind_speed')
+        .find('strong')
+        .text()
+    ).toBe('0\u00a0km/h');
+    expect(
+      reading(await wind(5, 360), 'wind_speed')
+        .find('strong')
+        .text()
+    ).toBe('18\u00a0km/h N');
+  });
+
   it('credits the provider and links its page and the charts of Météo-France', async () => {
     answer(observations());
     const wrapper = mountReport();
