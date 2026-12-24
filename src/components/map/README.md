@@ -61,3 +61,6 @@ anchors.lines)`) and the sheet of the map (`OverlaySheet`: the cards of the over
   one step (from a sheet to the "Tracks here" list it was opened from, from a summit to the panorama). On a low map, the
   sheet hangs below the map, where the page scrolls to it; on a page that fills the window (`.fills-window`), it is docked
   at the bottom of the window, above the tab bar of a phone.
+- The top of a `DocumentSheet` stays in sight, and sizes it (`sheet-drag.ts`): dragged up, the sheet takes the height of
+  its content; dragged down, it shrinks to its title, then closes. A finger drags the bar or the title, a mouse the bar;
+  a click on the bar does it too.

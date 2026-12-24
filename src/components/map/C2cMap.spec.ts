@@ -379,7 +379,9 @@ describe('C2cMap', () => {
         await flushPromises();
         expect(wrapper.find('.document-sheet').classes()).toContain('is-docked');
         expect(wrapper.find('.document-sheet').classes()).not.toContain('is-below');
-        expect(wrapper.find<HTMLElement>('.document-sheet').element.style.maxHeight).toMatch(/px$/);
+        expect(
+          wrapper.find<HTMLElement>('.document-sheet').element.style.getPropertyValue('--sheet-max-height')
+        ).toMatch(/px$/);
         document.body.classList.remove('fills-window');
         resizeMap(300, 300);
         await flushPromises();

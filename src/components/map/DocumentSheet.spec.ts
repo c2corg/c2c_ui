@@ -32,7 +32,7 @@ describe('DocumentSheet', () => {
     expect(wrapper.find('h2 a').attributes('href')).toBe('/routes/7');
     expect(wrapper.find('h2 a').text()).toBe('Éperon de la Brenva');
     expect(wrapper.find('.document-sheet-subtitle').text()).toBe('Route · Mont-Blanc');
-    expect(wrapper.find('button:not(.document-sheet-close)').exists()).toBe(false);
+    expect(wrapper.find('button:not(.document-sheet-close, .document-sheet-handle)').exists()).toBe(false);
   });
 
   it('has a title without a link for what has no page', () => {
@@ -103,5 +103,92 @@ describe('DocumentSheet', () => {
   it('ignores the pointer just after a tap opened it', () => {
     expect(mountSheet({ opening: true }).classes()).toContain('is-opening');
     expect(mountSheet().classes()).not.toContain('is-opening');
+  });
+
+  describe('sized by its top', () => {
+    // a title of 80px, a sheet of 300px by its style, a content of 900px, in a window that has room for it
+    function mountSized() {
+      const wrapper = mountSheet();
+      const sheet = wrapper.element as HTMLElement;
+      const define = (element: Element, values: Record<string, () => unknown>) =>
+        Object.entries(values).forEach(([key, get]) =>
+          Object.defineProperty(element, key, { get, configurable: true })
+        );
+      define(sheet, {
+        offsetHeight: () => Math.min(parseFloat(sheet.style.getPropertyValue('--sheet-height')) || 300, 900),
+        scrollHeight: () => 900,
+      });
+      sheet.getBoundingClientRect = () => ({ bottom: 708 }) as DOMRect;
+      const top = wrapper.find('.document-sheet-top');
+      define(top.element, { offsetHeight: () => 80 });
+      // the sheet is not in the document
+      (wrapper.find('.document-sheet-handle').element as HTMLElement).setPointerCapture = () => {};
+      const height = () => sheet.style.getPropertyValue('--sheet-height');
+      // slowly, but for a flick: the finger stops before it leaves
+      async function drag(by: number, target = '.document-sheet-title', pointerType = 'touch') {
+        const fire = (type: string, clientY: number, time: number) => {
+          const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientY });
+          Object.entries({ pointerId: 1, isPrimary: true, pointerType, timeStamp: time }).forEach(([key, value]) =>
+            Object.defineProperty(event, key, { value })
+          );
+          wrapper.find(target).element.dispatchEvent(event);
+        };
+        fire('pointerdown', 500, 1000);
+        fire('pointermove', 500 - by, 2000);
+        fire('pointerup', 500 - by, 3000);
+        await wrapper.vm.$nextTick();
+      }
+      return { wrapper, height, drag };
+    }
+
+    it('takes the room of the view when dragged up, and its own height back when dragged down', async () => {
+      const { wrapper, height, drag } = mountSized();
+      await drag(350);
+      expect(height()).toBe('700px');
+      await drag(-380);
+      expect(height()).toBe('');
+      expect(wrapper.emitted('close')).toBeUndefined();
+    });
+
+    it('shrinks to its title, then closes, when dragged down', async () => {
+      const { wrapper, height, drag } = mountSized();
+      await drag(-200);
+      expect(height()).toBe('80px');
+      expect(wrapper.classes()).toContain('is-title-only');
+      await drag(-60);
+      expect(wrapper.emitted('close')).toHaveLength(1);
+    });
+
+    it('leaves a tap to the link of the title, not the click that ends a drag', async () => {
+      const { wrapper, height, drag } = mountSized();
+      await drag(3);
+      expect(height()).toBe('');
+      await wrapper.find('h2 a').trigger('click');
+      expect(wrapper.emitted('open')).toHaveLength(1);
+      await drag(350);
+      await wrapper.find('h2 a').trigger('click');
+      expect(wrapper.emitted('open')).toHaveLength(1);
+    });
+
+    it('is dragged by its handle only with a mouse, which selects the title', async () => {
+      const { height, drag } = mountSized();
+      await drag(350, '.document-sheet-title', 'mouse');
+      expect(height()).toBe('');
+      await drag(350, '.document-sheet-handle', 'mouse');
+      expect(height()).toBe('700px');
+    });
+
+    it('is larger, or back, on a click on the handle, and for another document', async () => {
+      const { wrapper, height } = mountSized();
+      const handle = wrapper.find('.document-sheet-handle');
+      await handle.trigger('click');
+      expect(height()).toBe('700px');
+      await handle.trigger('click');
+      expect(height()).toBe('');
+      await handle.trigger('click');
+      await wrapper.setProps({ title: 'Another' });
+      await wrapper.vm.$nextTick();
+      expect(height()).toBe('');
+    });
   });
 });

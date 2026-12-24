@@ -2620,7 +2620,7 @@ function placeSheet() {
   if (!sheetDocked.value) return;
   const windowBottom = window.innerHeight - barHeight(map, '--c2c-bottom-bar-height');
   sheetStyle.value.left = `${mapBox.left + left}px`;
-  sheetStyle.value.maxHeight = `${dockedSheetHeight(
+  sheetStyle.value['--sheet-max-height'] = `${dockedSheetHeight(
     mapBox.bottom,
     barHeight(map, '--c2c-navbar-height'),
     windowBottom,
@@ -6349,8 +6349,12 @@ button.ol-control-layer-switcher-close {
   border-radius: 0 0 16px 16px;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
 
-  &::before {
+  :deep(.document-sheet-handle) {
     display: none;
+  }
+
+  :deep(.document-sheet-top) {
+    touch-action: auto;
   }
 }
 
