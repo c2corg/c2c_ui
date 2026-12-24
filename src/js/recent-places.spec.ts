@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   forgetPlace,
@@ -95,5 +95,16 @@ describe('recent places', () => {
 
     expect(recent.value).toEqual([]);
     expect(favourites.value).toEqual([]);
+  });
+
+  it('does not fail when the browser storage is full', () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    try {
+      expect(() => rememberPlace(grenoble)).not.toThrow();
+    } finally {
+      setItem.mockRestore();
+    }
   });
 });

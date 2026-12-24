@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { isFavouriteHub, MAX_RECENT_HUBS, rememberHub, toggleFavouriteHub, useRecentHubs } from './recent-hubs';
 
@@ -45,5 +45,16 @@ describe('recent hubs', () => {
     getPreferences('hubs').set('recent', [grenoble, { id: 'stop_area:3', name: 'no town' }, 'x']);
 
     expect(useRecentHubs().recent.value).toEqual([grenoble]);
+  });
+
+  it('does not fail when the browser storage is full', () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    try {
+      expect(() => rememberHub(grenoble)).not.toThrow();
+    } finally {
+      setItem.mockRestore();
+    }
   });
 });
