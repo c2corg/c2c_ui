@@ -24,7 +24,9 @@
           <p>{{ $gettext('Ceiling: %{limit}', { limit: ceilingOf(airspace) }) }}</p>
         </li>
       </ul>
-      <p v-if="hidden" class="airspace-more">{{ $gettext('+ %{count} more airspaces here', { count: hidden }) }}</p>
+      <p v-if="hidden" class="airspace-more">
+        {{ $ngettext('+ %{n} more airspace here', '+ %{n} more airspaces here', hidden) }}
+      </p>
       <p class="airspace-source">
         <a href="https://www.openaip.net" target="_blank" rel="noopener">{{ source }}</a>
       </p>

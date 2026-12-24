@@ -837,7 +837,10 @@
     "Small group with load shedding distance": "Kis csoport terheléscsökkentő távolságtartással",
     "Small group without distance": "Kis csoport távolságtartás nélkül",
     "Sort by": "Rendezés",
-    "Source:": "Forrás:",
+    "Source:": {
+      "$$noContext": "Forrás:",
+      "data": "Forrás:"
+    },
     "Speed": {
       "$$noContext": "Sebesség",
       "Map controls": "Sebesség"

@@ -77,7 +77,7 @@
 
             <div class="is-size-7 mt-2">
               <p class="has-text-weight-semibold" v-translate>Linked to</p>
-              <p v-if="image.documents.length === 0" class="has-text-grey" v-translate>No document</p>
+              <p v-if="image.documents.length === 0" class="has-text-grey" v-translate>No document.</p>
               <p v-for="doc of image.documents" :key="doc.document_id" class="is-clipped">
                 <icon-document :document-type="letterToDocumentType[doc.document_type]" fixed-width />
                 <router-link :to="documentRoute(doc.document_type, doc.document_id)">
@@ -228,7 +228,7 @@ const TYPE_CLASSES: Record<string, string> = {
 type ShownSet = DuplicateImageSet & { key: string; kept: number };
 
 const { letterToDocumentType } = constants;
-const { $gettext, $dateUtils, $documentUtils } = useGlobalProperties();
+const { $gettext, $ngettext, $dateUtils, $documentUtils } = useGlobalProperties();
 
 const titleOf = (doc: ListedDocument) => documentTitle($documentUtils, doc);
 
@@ -279,8 +279,10 @@ function loadMore() {
 
 function spanText(minutes: number): string {
   const { count, unit } = spanParts(minutes);
-  const units = { minutes: $gettext('min'), hours: $gettext('h'), days: $gettext('days') };
-  return `${count} ${units[unit]}`;
+  if (unit === 'days') {
+    return $ngettext('%{n} day', '%{n} days', count);
+  }
+  return `${count} ${unit === 'hours' ? $gettext('h') : $gettext('min')}`;
 }
 
 // dimensions, size, date of the photo and camera, those known

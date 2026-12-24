@@ -1918,7 +1918,10 @@
     "Sorry, euskara lang has been frozen. We're looking for a moderator, if you're interested, please contact board@camptocamp.org": "Lo sentimos, el idioma euskera ha sido congelado. Estamos buscando un moderador; si te interesa, escribe a board@camptocamp.org",
     "Sort by": "Ordenar por",
     "Source unavailable": "Fuente no disponible",
-    "Source:": "Fuente:",
+    "Source:": {
+      "$$noContext": "Fuente:",
+      "data": "Fuente:"
+    },
     "South side: %{elevation}": "Vertiente sur: %{elevation}",
     "Spam word in the title": "Palabra de spam en el título",
     "Spam: its contributions are deleted, its forum account too": "Spam: se eliminan sus contribuciones, y también su cuenta del foro",
