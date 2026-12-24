@@ -45,7 +45,7 @@ export type MapAnchors = Record<MapAnchor, string | undefined>;
 
 // What an overlay asks of the map it is on
 export interface MapContext {
-  // whether the map offers Data-Avalanche, the Nivose beacons, the avalanche bulletins and the ski routes (reactive)
+  // whether the map offers Data-Avalanche, the weather stations, the avalanche bulletins and the ski routes (reactive)
   snowOverlays(): boolean;
   // whether the map offers the airspaces of openAIP: paragliding, the outings, /map (reactive)
   airspacesOverlay(): boolean;
