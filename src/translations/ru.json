@@ -132,6 +132,12 @@
       "%{n} метров",
       "%{n} метра"
     ],
+    "%{n} month": [
+      "%{n} месяц",
+      "%{n} месяца",
+      "%{n} месяцев",
+      "%{n} месяца"
+    ],
     "%{n} not saved": [
       "%{n} не сохранено",
       "%{n} не сохранены",
@@ -216,6 +222,12 @@
       "(%{n} поля не заполнено)"
     ],
     "(frees %{size})": "(освободит %{size})",
+    "+ %{n} more airspace here": [
+      "+ ещё %{n} воздушное пространство здесь",
+      "+ ещё %{n} воздушных пространства здесь",
+      "+ ещё %{n} воздушных пространств здесь",
+      "+ ещё %{n} воздушного пространства здесь"
+    ],
     "/ %{n} route": [
       "/ %{n} маршрут",
       "/ %{n} маршрута",
@@ -582,7 +594,7 @@
     "Load my preferences": "Загрузить мои настройки",
     "Load shedding distance": "Безопасная дистанция",
     "Load the list again": "Загрузить список заново",
-    "Loading…": "Загрузка…",
+    "Loading...": "Загрузка…",
     "Location / elevation / orientation": "Место / Высота / Ориентация",
     "Log in to post a comment": "Войдите чтобы комментировать",
     "Login failed": {
@@ -730,6 +742,7 @@
     "Precise localisation of the shooting": "Место съемки",
     "Precise location of the event.": "Точная локализация события",
     "Precision": "Точность",
+    "Precision: the suggestions applied as suggested, of those the moderators decided.": "Точность: доля предложений, применённых в предложенном виде, среди тех, по которым модераторы приняли решение.",
     "Press enter to select": "Нажмите \"Ввод\" чтобы выбрать",
     "Preview": "Предпросмотр",
     "Printed on %{date}": "Напечатано %{date}",
@@ -824,7 +837,12 @@
     ],
     "The Sophie Picture Contests": "Фотоконкурсы имени Софи",
     "The change failed.": "Изменение не удалось.",
-    "The decisions of the last %{days} days. Precision: the suggestions applied as suggested, of those the moderators decided.": "Решения за последние %{days} дн. Точность: доля предложений, применённых в предложенном виде, среди тех, по которым модераторы приняли решение.",
+    "The decisions of the last %{n} day.": [
+      "Решения за последний %{n} день.",
+      "Решения за последние %{n} дня.",
+      "Решения за последние %{n} дней.",
+      "Решения за последние %{n} дня."
+    ],
     "The filters wait for the changes being saved.": "Фильтры ждут, пока сохраняются изменения.",
     "The list is loaded again once the changes being saved are answered.": "Список будет загружен заново, когда сервер ответит на сохраняемые изменения.",
     "The measures could not be loaded.": "Не удалось загрузить показатели.",
@@ -1170,7 +1188,6 @@
     "date_end": "Дата окончания",
     "date_start": "Дата начала",
     "date_time": "дата / время",
-    "day(s)": "день(ы)",
     "de": {
       "langs": "Немецкий"
     },
@@ -1257,7 +1274,6 @@
     },
     "gender": "Пол",
     "generic word: %{word}": "общее слово: %{word}",
-    "geolocation": "Геолокация",
     "glacier": {
       "route_configuration_types": "ледник"
     },
