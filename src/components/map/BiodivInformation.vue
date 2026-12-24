@@ -1,7 +1,7 @@
 <template>
   <!-- a sensitive area clicked or tapped in the map, in the sheet of the documents (DocumentSheet.vue): below a low map
        (the box of a document page), from the bottom of a large one; it hides neither the area nor the map. Biodiv'Sports
-       has no name for some areas in English or Italian: their kind instead -->
+       has no name for some areas in English or Italian: their kind instead, not told twice -->
   <document-sheet
     class="map-document-sheet protection-sheet"
     :title="data.title || $gettext(kind.label)"
@@ -15,7 +15,7 @@
     <template #subtitle>
       <!-- $gettext('Regulated area') $gettext('Recommended area') -->
       <span class="area-header">{{ $gettext(status.label) }}</span>
-      <span class="biodiv-kind">{{ $gettext(kind.label) }}</span>
+      <span v-if="data.title" class="biodiv-kind">{{ $gettext(kind.label) }}</span>
     </template>
     <div class="area-card">
       <!-- the months of the year, those of the sensitive period marked -->
@@ -184,6 +184,8 @@ const period = computed(() => {
 
   &.is-sensitive {
     background: var(--c2c-yellow);
+    /* dark on the yellow, in the dark theme too */
+    color: var(--c2c-black);
   }
 }
 

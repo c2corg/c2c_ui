@@ -3,12 +3,12 @@
     <div class="tabs">
       <ul>
         <li :class="{ 'is-active': activeTab === 'tracking-devices' }">
-          <a @click="activeTab = 'tracking-devices'"
+          <a href="#" @click.prevent="activeTab = 'tracking-devices'"
             ><fa-icon icon="location-crosshairs"></fa-icon>&nbsp;<span v-translate>Tracking devices</span></a
           >
         </li>
         <li :class="{ 'is-active': activeTab === 'file' }">
-          <a @click="activeTab = 'file'"
+          <a href="#" @click.prevent="activeTab = 'file'"
             ><fa-icon icon="file-download"></fa-icon>&nbsp;<span v-translate>Local file</span></a
           >
         </li>

@@ -2,9 +2,12 @@
   <div class="modal" :class="{ 'is-active': visible, 'is-wide': wide, 'is-small': small }">
     <div class="modal-background" @click="hide" :class="{ 'is-transparent': hasTransparentShader }" />
     <div
+      ref="dialog"
       class="modal-content"
       :class="{ 'has-background-danger has-text-white-bis': isDanger }"
       :role="isDanger ? 'alertdialog' : 'dialog'"
+      aria-modal="true"
+      tabindex="-1"
       :aria-labelledby="$slots.header ? titleId : undefined"
       :aria-label="$slots.header ? undefined : label"
     >
@@ -22,6 +25,8 @@
 </template>
 
 <script setup lang="ts">
+import { useTemplateRef } from 'vue';
+
 import CloseButton from '@/components/generics/buttons/CloseButton.vue';
 import { useModal } from '@/js/composables/modal';
 import { useUid } from '@/js/uid';
@@ -55,13 +60,19 @@ const titleId = `modal-title-${uid}`;
 
 const emit = defineEmits<{ show: []; hide: [] }>();
 
-const { visible, show, hide } = useModal(emit);
+const dialog = useTemplateRef<HTMLElement>('dialog');
+const { visible, show, hide } = useModal(emit, dialog);
 
 // the parents show and hide it through a template ref
 defineExpose({ visible, show, hide });
 </script>
 
 <style scoped>
+/* it takes the focus when it opens, with no ring around the whole dialog */
+.modal-content:focus {
+  outline: none;
+}
+
 /* the surface of the theme (App.vue): white, or dark in the dark theme, where the text turns light */
 .modal-content {
   background: var(--app-surface);
@@ -81,7 +92,8 @@ defineExpose({ visible, show, hide });
 
 .is-wide .modal-content {
   width: 95%;
-  padding: 2%;
+  /* at least the room its close button takes back */
+  padding: max(2%, 0.75rem);
 }
 
 .is-small .modal-content {

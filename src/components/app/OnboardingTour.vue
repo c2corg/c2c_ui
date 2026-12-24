@@ -5,7 +5,7 @@
     role="dialog"
     aria-modal="true"
     :aria-label="current.title"
-    @keydown="keepFocusIn"
+    @keydown.esc="finishOnboarding"
   >
     <div ref="card" class="onboarding-card" tabindex="-1">
       <button type="button" class="onboarding-skip" :aria-label="$gettext('Skip')" @click="finishOnboarding">
@@ -72,11 +72,12 @@
 // The tour of the first launch, in the middle of the screen. Its second slide asks to add the app to the home screen:
 // that is what makes it an app, and on iPhone what keeps the offline data, which Safari clears for a site not on the
 // home screen after seven days without a visit. Skipped once installed
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
+import { computed, ref, useTemplateRef, watch } from 'vue';
 
 import AppInstallSteps from './AppInstallSteps.vue';
 import { finishOnboarding, offerOnboarding, onboardingVisible } from './onboarding';
 
+import { useDialogFocus } from '@/js/composables/dialog-focus';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { useIsHomePage } from '@/js/composables/home-page';
 import install from '@/pwa/install';
@@ -99,44 +100,9 @@ const step = ref(0);
 // the page the app opens on, read from the history before the first navigation resolves
 offerOnboarding(useIsHomePage().value);
 
-// a modal dialog: the focus goes into it, Tab stays in it, Escape skips it, and the focus goes back where it was
-const card = useTemplateRef<HTMLElement>('card');
-let focusedBefore: HTMLElement | null = null;
-watch(
-  onboardingVisible,
-  async (visible) => {
-    if (!visible) {
-      focusedBefore?.focus();
-      focusedBefore = null;
-      return;
-    }
-    step.value = 0;
-    focusedBefore = document.activeElement as HTMLElement | null;
-    await nextTick();
-    card.value?.focus();
-  },
-  { immediate: true }
-);
-
-function keepFocusIn(event: KeyboardEvent) {
-  if (event.key === 'Escape') {
-    finishOnboarding();
-    return;
-  }
-  if (event.key !== 'Tab' || !card.value) {
-    return;
-  }
-  const focusable = [...card.value.querySelectorAll<HTMLElement>('button, a[href]')];
-  const first = focusable[0];
-  const last = focusable[focusable.length - 1];
-  const leaving = event.shiftKey
-    ? document.activeElement === first || document.activeElement === card.value
-    : document.activeElement === last;
-  if (leaving) {
-    event.preventDefault();
-    (event.shiftKey ? last : first).focus();
-  }
-}
+// a modal dialog: the keyboard stays in it, Escape skips it
+useDialogFocus(onboardingVisible, useTemplateRef<HTMLElement>('card'));
+watch(onboardingVisible, () => (step.value = 0));
 
 const slides = computed<Slide[]>(() => [
   {

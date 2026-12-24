@@ -5596,7 +5596,7 @@ defineExpose({
     padding: 0 0.6em;
     gap: 0.35em;
     background: var(--c2c-yellow);
-    color: var(--c2c-text);
+    color: var(--c2c-black);
     font-size: 0.8rem;
     white-space: nowrap;
   }
@@ -5608,11 +5608,12 @@ defineExpose({
   padding: 0.4em 0.5em;
   border-radius: 4px;
   background: var(--c2c-yellow);
-  color: var(--c2c-text);
+  color: var(--c2c-black);
   font-size: 0.8rem;
 
-  header {
-    font-weight: bold;
+  /* its bold names too, in the dark theme */
+  strong {
+    color: inherit;
   }
 
   p {
@@ -5972,6 +5973,13 @@ defineExpose({
   top: 0;
   z-index: 1;
   background-color: var(--layer-panel-background);
+}
+
+/* but that of the offline status: on its yellow, not on the blue of the panel */
+.c2c-map-offline-status header {
+  position: static;
+  background: none;
+  font-weight: bold;
 }
 
 /* at the place of the layers button, big enough for a finger */

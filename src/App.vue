@@ -229,9 +229,10 @@ button.dropdown-item {
   gap: 0.5rem;
   padding: 0.5rem 0.75rem;
   background: var(--c2c-yellow);
+  color: var(--c2c-black);
 
   a {
-    color: var(--c2c-black);
+    color: inherit;
     font-weight: 600;
   }
 }
