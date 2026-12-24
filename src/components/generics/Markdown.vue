@@ -671,38 +671,6 @@ div[c2c\:role='cards'] {
   }
 }
 
-/* the image written before the line of a card (the logo of a partner...): whole, on white */
-.markdown-card-picture {
-  aspect-ratio: 16 / 9;
-  padding: 0.75rem;
-  background: white;
-
-  figure[c2c\:role='embedded-figure'] {
-    display: block;
-    width: 100%;
-    max-width: none;
-    height: 100%;
-    max-height: none;
-    margin: 0 !important;
-    border: 0;
-    padding: 0;
-    background: none;
-  }
-
-  /* over the size the image keeps while it loads (reserveImageSpace) */
-  img {
-    width: 100% !important;
-    max-width: none !important;
-    height: 100% !important;
-    max-height: none !important;
-    object-fit: contain;
-  }
-
-  figcaption {
-    display: none;
-  }
-}
-
 /* the video plays in the card, in place of its image */
 .markdown-card:has(.video-player) .markdown-card-thumbnail {
   display: none;

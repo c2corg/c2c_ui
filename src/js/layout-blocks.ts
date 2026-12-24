@@ -50,32 +50,15 @@ function hasVisibleContent(node: Node): boolean {
   );
 }
 
-/** Whether a node is an image of the wiki (`[img=123/]`), which the API cooks as a figure */
-function isFigure(node: Node): node is HTMLElement {
-  return node instanceof HTMLElement && node.tagName === 'FIGURE';
-}
-
-/**
- * The lines of a cards block: the nodes between its line breaks and paragraphs, without the blank ones. An image alone
- * on its line just before a line is the picture of that line's card: it comes first in the line.
- */
+/** The lines of a cards block: the nodes between its line breaks and paragraphs, without the blank ones */
 function cardLines(block: Element): Node[][] {
   const lines: Node[][] = [];
   let line: Node[] = [];
-  let picture: HTMLElement | null = null;
   const end = () => {
     if (line.some(hasVisibleContent)) {
-      lines.push(picture ? [picture, ...line] : line);
-      picture = null;
+      lines.push(line);
     }
     line = [];
-  };
-  const endPicture = () => {
-    // an image with no line after it: a card of its own
-    if (picture) {
-      lines.push([picture]);
-      picture = null;
-    }
   };
   for (const child of Array.from(block.childNodes)) {
     // a paragraph: its lines; any other element (a list, an image): a card of its own
@@ -88,10 +71,6 @@ function cardLines(block: Element): Node[][] {
         }
       }
       end();
-    } else if (isFigure(child)) {
-      end();
-      endPicture();
-      picture = child;
     } else if (child instanceof HTMLUListElement || child instanceof HTMLOListElement) {
       for (const item of Array.from(child.children)) {
         line.push(...Array.from(item.childNodes));
@@ -105,7 +84,6 @@ function cardLines(block: Element): Node[][] {
     }
   }
   end();
-  endPicture();
   return lines;
 }
 
@@ -163,9 +141,7 @@ export function layoutCards(container: HTMLElement, options: CardOptions = {}) {
   for (const block of container.querySelectorAll<HTMLElement>('div[c2c\\:role=cards]')) {
     const parts = cardLines(block).map((line) => {
       const card = document.createElement('div');
-      // the image written before the line: the picture of the card
-      const picture = line.length > 1 && isFigure(line[0]) ? line[0] : null;
-      const nodes = picture ? line.slice(1) : line;
+      const nodes = line;
       // the first link in document order, whether it is a node of the line or inside one (bold, italic)
       let titleNode: Node | undefined;
       let link: HTMLAnchorElement | null = null;
@@ -208,22 +184,18 @@ export function layoutCards(container: HTMLElement, options: CardOptions = {}) {
         body.append(text);
       }
       card.append(body);
-      return { card, kind, link, picture };
+      return { card, kind, link };
     });
     const previewed = (link: HTMLAnchorElement | null) => !!link && !!options.preview?.(link);
-    const withThumbnails = parts.some(({ kind, link, picture }) => picture || MEDIA_KINDS.has(kind) || previewed(link));
+    const withThumbnails = parts.some(({ kind, link }) => MEDIA_KINDS.has(kind) || previewed(link));
     block.classList.toggle('has-thumbnails', withThumbnails);
-    for (const { card, kind, link, picture } of parts) {
+    for (const { card, kind, link } of parts) {
       let band: HTMLElement;
-      if (!picture && previewed(link)) {
+      if (previewed(link)) {
         card.classList.add('has-preview');
         band = document.createElement('div');
         band.className = 'markdown-card-photo';
         band.setAttribute('aria-hidden', 'true');
-      } else if (picture) {
-        band = document.createElement('div');
-        band.className = 'markdown-card-picture';
-        band.append(picture);
       } else if (withThumbnails) {
         band = thumbnailOf(kind, link, options);
       } else {
