@@ -78,6 +78,7 @@ import {
   ITINEVERT_QUERY_KEY,
   parsePositionValue,
   parseQueryValue,
+  toPositionValue,
   toSearchQuery,
 } from '@/js/itinevert-search';
 
@@ -119,6 +120,9 @@ if (activeSearch.value) {
 }
 
 const searching = ref(false);
+// the last submission or removal of the search: a search still computed when another starts, or when the search is
+// removed, no longer changes the url
+let submission = 0;
 
 // The town field shows the town of the search of the url, which a link or a reload gives with the hub only: it is
 // built again (the key) when the search is known
@@ -141,10 +145,14 @@ const townProposition = computed(() => {
 });
 
 // the form follows the search of the url: its town, hub and date, to change any of them
+// (the address alone can change: back to the search of another address, with the same hub and date)
 watch(
-  itinevert,
-  (answer) => {
-    const inForm = answer?.origin === origin.value && answer?.date === date.value && town.value !== null;
+  [itinevert, urlPosition],
+  ([answer]) => {
+    const positionInForm =
+      !urlPosition.value || (town.value !== null && toPositionValue(town.value) === toPositionValue(urlPosition.value));
+    const inForm =
+      answer?.origin === origin.value && answer?.date === date.value && town.value !== null && positionInForm;
     if (!answer || answer.origin !== activeSearch.value?.origin || inForm) {
       return;
     }
@@ -166,12 +174,16 @@ async function search() {
   if (!origin.value || !date.value) {
     return;
   }
+  const current = ++submission;
   searching.value = true;
   errorMessage.value = null;
   const searchQuery = toSearchQuery({ origin: origin.value, date: date.value }, town.value);
   try {
     // computed before the listing reads it
     await ensureItinevertSearch(searchQuery);
+    if (current !== submission) {
+      return;
+    }
     rememberSelectedHub();
     const query: LocationQuery = { ...route.query, ...searchQuery };
     if (!(ITINEVERT_POSITION_QUERY_KEY in searchQuery)) {
@@ -180,13 +192,19 @@ async function search() {
     delete query.offset;
     await router.push({ query });
   } catch (error) {
-    errorMessage.value = errorMessageOf(error);
+    if (current === submission) {
+      errorMessage.value = errorMessageOf(error);
+    }
   } finally {
-    searching.value = false;
+    if (current === submission) {
+      searching.value = false;
+    }
   }
 }
 
 function clearSearch() {
+  submission += 1;
+  searching.value = false;
   const query = { ...route.query };
   delete query[ITINEVERT_QUERY_KEY];
   delete query[ITINEVERT_POSITION_QUERY_KEY];

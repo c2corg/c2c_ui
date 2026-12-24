@@ -99,7 +99,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, useId } from 'vue';
+import { ref, useId, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
 import HubSelect from '@/components/itinevert/HubSelect.vue';
@@ -135,6 +135,7 @@ const {
   notComputedTitle,
   hubLabel,
   errorMessageOf,
+  loadHubs,
   selectTown,
   townKey,
   savedTown,
@@ -149,6 +150,9 @@ const activity = ref<ItinevertActivity>('hiking');
 // the level of the mockup chosen first
 const level = ref<ItinevertLevelId>('family');
 const searching = ref(false);
+
+// whether each hub has its search of the new date in cache
+watch(date, () => void loadHubs());
 
 function levelTitle(levelId: ItinevertLevelId): string {
   switch (levelId) {

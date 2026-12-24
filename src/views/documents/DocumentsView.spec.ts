@@ -154,6 +154,41 @@ describe('DocumentsView', () => {
     expect(wrapper.findComponent(PageNavigation).props('documents')).toMatchObject({ total: 100 });
   });
 
+  it('asks the listing of a search with the query of that search, not the one of a later search', async () => {
+    const computed: Record<string, (value: null) => void> = {};
+    vi.spyOn(itinevertSearch, 'ensureItinevertSearch').mockImplementation(
+      (query) => new Promise((resolve) => (computed[String(query.itv)] = resolve))
+    );
+    const { router, getAll } = await mountView('/routes?itv=stop_area:1,2026-12-05', 100);
+    await router.replace({ query: { itv: 'stop_area:2,2026-12-05' } });
+    await flushPromises();
+    computed['stop_area:1,2026-12-05'](null);
+    await flushPromises();
+
+    expect(getAll).toHaveBeenCalledTimes(1);
+    expect(getAll).toHaveBeenCalledWith({ itv: 'stop_area:1,2026-12-05' });
+  });
+
+  it('follows the address of the search alone, without reading the listing again', async () => {
+    const ensure = vi.spyOn(itinevertSearch, 'ensureItinevertSearch').mockResolvedValue(null);
+    const { router, getAll } = await mountView('/routes?itv=stop_area:1,2026-12-05&itvp=5.715,45.191', 100);
+    ensure.mockClear();
+    await router.replace({ query: { itv: 'stop_area:1,2026-12-05', itvp: '6.000,45.000' } });
+    await flushPromises();
+
+    expect(ensure).toHaveBeenCalledWith(expect.objectContaining({ itvp: '6.000,45.000' }));
+    expect(getAll).toHaveBeenCalledTimes(1);
+  });
+
+  it('forgets the search when it is left', async () => {
+    vi.spyOn(itinevertSearch, 'ensureItinevertSearch').mockResolvedValue(null);
+    const reset = vi.spyOn(itinevertSearch, 'resetItinevertSearch');
+    const { wrapper } = await mountView('/routes', 100);
+    wrapper.unmount();
+
+    expect(reset).toHaveBeenCalled();
+  });
+
   it('gives the map the layers of winter when the list is filtered on an activity of winter', async () => {
     const snowOverlays = async (url: string) =>
       (await mountView(url)).wrapper.findComponent({ ref: 'mapInstance' }).vm.$attrs['snow-overlays'];

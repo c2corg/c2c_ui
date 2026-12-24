@@ -174,7 +174,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, ref, useTemplateRef, watch } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onUnmounted, ref, useTemplateRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import DisplayModeSwitch from './utils/DisplayModeSwitch.vue';
@@ -197,11 +197,11 @@ import { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { useGlobalProperties } from '@/js/composables/global-properties';
-import { ensureItinevertSearch } from '@/js/composables/itinevert-search';
+import { ensureItinevertSearch, resetItinevertSearch } from '@/js/composables/itinevert-search';
 import { usePullRefresh } from '@/js/composables/pull-refresh';
 import constants from '@/js/constants';
 import bus from '@/js/event-bus';
-import { ITINEVERT_QUERY_KEY, parseQueryValue } from '@/js/itinevert-search';
+import { ITINEVERT_POSITION_QUERY_KEY, ITINEVERT_QUERY_KEY, parseQueryValue } from '@/js/itinevert-search';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
 import { hasWinterActivity } from '@/js/winter-activities';
@@ -332,7 +332,9 @@ function load() {
 
   const requested = searchKey.value;
   const service = (c2c as unknown as Record<string, DocumentService>)[documentType.value];
-  const getAll = () => service.getAll(searchQuery.value);
+  // the query of this load: a search started meanwhile has its own, and its search is not computed yet
+  const query = searchQuery.value;
+  const getAll = () => service.getAll(query);
   type ListResponse = NonNullable<ReturnType<typeof getAll>['response']>;
 
   // the routes reachable by public transport (itv=): the listing reads their search, computed first (up to half a
@@ -405,6 +407,18 @@ function onQueryDocumentsLoad(documents: C2cDocument[]) {
 }
 
 watch(searchKey, load, { immediate: true });
+// only the address of the search changed (back or forward): its checks are those of the new one, the listing is the same
+// (the address is no search filter of the API)
+watch(
+  () => route.query[ITINEVERT_POSITION_QUERY_KEY],
+  () => {
+    if (documentType.value === 'route') {
+      void ensureItinevertSearch(route.query);
+    }
+  }
+);
+// the times of the search are not those of the routes shown after it
+onUnmounted(resetItinevertSearch);
 watch(displayMode, updateMapSize);
 watch(() => route.query[VIEW_URL_KEY], readDisplayMode);
 watch(() => [route.query.offset, route.query.limit], scrollResultsToTop);

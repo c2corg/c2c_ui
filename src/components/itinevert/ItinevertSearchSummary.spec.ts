@@ -46,6 +46,13 @@ describe('ItinevertSearchSummary', () => {
     expect(wrapper.find('.itinevert-summary-back').text()).toBe('Back to Itinévert');
   });
 
+  it('shows nothing while the search of another date of the same hub is still shown', async () => {
+    search.value = { origin: 'stop_area:1', origin_name: 'Gare de Grenoble', date: '2026-12-26' };
+    const wrapper = await mountSummary('/routes?itv=stop_area:1,2027-01-02', 42);
+
+    expect(wrapper.find('.itinevert-summary').exists()).toBe(false);
+  });
+
   it('shows nothing without a search in the url', async () => {
     search.value = { origin: 'stop_area:1', origin_name: 'Gare de Grenoble', date: '2026-12-26' };
     const wrapper = await mountSummary('/routes');

@@ -1,6 +1,9 @@
 <template>
   <!-- under the title of the routes listing, while it shows a search by public transport: not to get lost -->
-  <p v-if="search && search.origin === activeOrigin" class="itinevert-summary">
+  <p
+    v-if="search && search.origin === activeSearch?.origin && search.date === activeSearch?.date"
+    class="itinevert-summary"
+  >
     <fa-icon icon="bus" aria-hidden="true" />
     <span>{{ summary }}</span>
     <router-link :to="{ name: 'itinevert' }" class="itinevert-summary-back">
@@ -27,19 +30,23 @@ const { $gettext, $ngettext, $language } = useGlobalProperties();
 const route = useRoute();
 const { search } = useItinevertSearch();
 
-const activeOrigin = computed(() => parseQueryValue(route.query[ITINEVERT_QUERY_KEY])?.origin);
+// the summary is that of the search of the url: not of the previous one, still shown while the next one loads
+const activeSearch = computed(() => parseQueryValue(route.query[ITINEVERT_QUERY_KEY]));
 
 const summary = computed(() => {
   const answer = search.value;
   if (!answer) {
     return '';
   }
-  const day = new Date(`${answer.date}T12:00:00Z`).toLocaleDateString($language.current ?? undefined, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    timeZone: 'UTC',
-  });
+  const day = new Date(`${answer.date}T12:00:00Z`).toLocaleDateString(
+    $language.current?.replace('_', '-') ?? undefined,
+    {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      timeZone: 'UTC',
+    }
+  );
   const from = $gettext('From %{hub}, on %{day}', { hub: answer.origin_name ?? '', day });
   if (props.total === undefined) {
     return from;
