@@ -13,6 +13,7 @@ import {
   seenTrack as seenTrackIn,
 } from './panorama';
 import { type CameraTerrain, cameraTerrainOf } from './panorama-draw';
+import { type ShadeTheme, terrainSheet, type TerrainSheet } from './panorama-shade';
 import type { WorkerRequest } from './panorama.worker';
 
 type Pending = {
@@ -104,4 +105,11 @@ export async function requestSeenTrack(points: Float64Array): Promise<SeenTrack 
   const target = getWorker();
   if (target) return ask<SeenTrack | null>(target, { type: 'track', points });
   return last ? seenTrackIn(last, points) : null;
+}
+
+/** The last panorama shaded in the colours of `theme` (the drawing of the camera view), null without one */
+export async function requestTerrainSheet(theme: ShadeTheme): Promise<TerrainSheet | null> {
+  const target = getWorker();
+  if (target) return ask<TerrainSheet | null>(target, { type: 'sheet', theme });
+  return last && terrainSheet(last, theme);
 }

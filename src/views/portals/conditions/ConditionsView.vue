@@ -2,7 +2,7 @@
   <div class="section conditions">
     <html-header :title="title" />
     <h1 class="title is-3 mb-2">
-      <fa-icon icon="mountain" />
+      <fa-icon icon="snowflake" />
       {{ title }}
     </h1>
 
