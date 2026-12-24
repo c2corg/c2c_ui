@@ -54,6 +54,18 @@
   border-radius: var(--c2c-radius);
 }
 
+/* the tooltips: of the maps, of the charts */
+.floating-tooltip {
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--app-border);
+  border-radius: var(--c2c-radius);
+  background: var(--app-surface);
+  box-shadow: var(--c2c-tooltip-shadow);
+  color: var(--c2c-text);
+  font-size: 0.85rem;
+  pointer-events: none;
+}
+
 .is-disabled {
   cursor: not-allowed;
   opacity: 0.5;

@@ -1,12 +1,18 @@
 <template>
   <div class="modal" :class="{ 'is-active': visible, 'is-wide': wide, 'is-small': small }">
     <div class="modal-background" @click="hide" :class="{ 'is-transparent': hasTransparentShader }" />
-    <div class="modal-content" :class="{ 'has-background-danger has-text-white-bis': isDanger }">
+    <div
+      class="modal-content"
+      :class="{ 'has-background-danger has-text-white-bis': isDanger }"
+      :role="isDanger ? 'alertdialog' : 'dialog'"
+      :aria-labelledby="$slots.header ? titleId : undefined"
+      :aria-label="$slots.header ? undefined : label"
+    >
       <header v-if="$slots.header" class="title is-3">
-        <button class="delete is-pulled-right" aria-label="close" @click="hide" />
-        <slot name="header" />
+        <close-button class="modal-close-button is-pulled-right" @click="hide" />
+        <div :id="titleId"><slot name="header" /></div>
       </header>
-      <button v-else class="delete is-pulled-right" aria-label="close" @click="hide" />
+      <close-button v-else class="modal-close-button is-pulled-right" @click="hide" />
       <slot> Modal content </slot>
       <footer v-if="$slots.footer" class="is-3">
         <slot name="footer"></slot>
@@ -16,9 +22,16 @@
 </template>
 
 <script setup lang="ts">
+import CloseButton from '@/components/generics/buttons/CloseButton.vue';
 import { useModal } from '@/js/composables/modal';
+import { useUid } from '@/js/uid';
 
 defineProps({
+  // its name for a screen reader, without a header
+  label: {
+    type: String,
+    default: undefined,
+  },
   wide: {
     type: Boolean,
     default: false,
@@ -37,6 +50,9 @@ defineProps({
   },
 });
 
+const { uid } = useUid();
+const titleId = `modal-title-${uid}`;
+
 const emit = defineEmits<{ show: []; hide: [] }>();
 
 const { visible, show, hide } = useModal(emit);
@@ -49,8 +65,14 @@ defineExpose({ visible, show, hide });
 /* the surface of the theme (App.vue): white, or dark in the dark theme, where the text turns light */
 .modal-content {
   background: var(--app-surface);
-  border-radius: 4px;
+  border-radius: var(--c2c-floating-radius);
+  box-shadow: var(--c2c-floating-shadow);
   padding: 1.5rem;
+}
+
+/* in the corner, in the room of the padding */
+.modal-close-button {
+  margin: -0.75rem -0.75rem 0 0.5rem;
 }
 
 .is-transparent {

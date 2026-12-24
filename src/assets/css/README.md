@@ -66,6 +66,9 @@ Pick the token by what the color is for, never by how it looks in the light them
   surface that keeps its color in both themes: `--c2c-blue-on-light` or `--c2c-blue-on-dark`.
 - **A fill, a border or a background in the blue**: `--c2c-link`, `--c2c-primary`. White text goes on them, so they stay
   the same blue on both themes (`--c2c-link-text` under white text is 2.3:1).
+- **What floats over the page or a map** (a sheet, a popover, a panel, a modal): `--c2c-floating-radius` and
+  `--c2c-floating-shadow`, closed by `<close-button>` (`generics/buttons/CloseButton.vue`). A tooltip: the class
+  `.floating-tooltip` (`helpers.css`).
 
 - A text token is not a fill: `--c2c-grey-darker` is near white on the dark theme, `--c2c-grey-dark` is its light text.
   `--c2c-white` stays white on purpose (the text on the colored buttons): a surface is `--app-surface`.

@@ -492,6 +492,8 @@ html[data-shell='mobile'] {
     --c2c-primary-light: #1e3a5f;
     --c2c-card-border: 1px solid var(--app-dark-border-light);
     /* and the roles of the components of the app */
+    --c2c-floating-shadow: 0 2px 16px rgba(0, 0, 0, 0.6);
+    --c2c-tooltip-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
     --app-surface: var(--app-dark-surface);
     --app-bar: var(--app-dark-surface-sunken);
     --app-border: rgba(255, 255, 255, 0.12);

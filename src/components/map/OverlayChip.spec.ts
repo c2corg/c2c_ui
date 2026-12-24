@@ -151,7 +151,7 @@ describe('OverlayChip', () => {
       expect(document.querySelector('.map-popover')).toBeNull();
 
       await open();
-      (document.querySelector('.map-popover .delete') as HTMLElement).click();
+      (document.querySelector('.map-popover .close-button') as HTMLElement).click();
       await wrapper.vm.$nextTick();
       expect(document.querySelector('.map-popover')).toBeNull();
       wrapper.unmount();

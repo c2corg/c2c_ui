@@ -324,11 +324,14 @@ export type PlacedPeak = SeenPeak & { x: number; y: number };
 
 /**
  * The peaks named in the view: the summits first, then the passes, the highest first, none closer than `gap` pixels
- * across to a name already placed
+ * across to a name already placed. The one of `chosen` before all: it stays when its neighbours come closer
  */
-export function placePeaks(seen: SeenPeak[], view: View, gap: number): PlacedPeak[] {
+export function placePeaks(seen: SeenPeak[], view: View, gap: number, chosen?: number): PlacedPeak[] {
   const ordered = [...seen].sort(
-    (a, b) => Number(a.type !== 'summit') - Number(b.type !== 'summit') || (b.elevation ?? 0) - (a.elevation ?? 0)
+    (a, b) =>
+      Number(b.id === chosen) - Number(a.id === chosen) ||
+      Number(a.type !== 'summit') - Number(b.type !== 'summit') ||
+      (b.elevation ?? 0) - (a.elevation ?? 0)
   );
   const placed: PlacedPeak[] = [];
   for (const peak of ordered) {

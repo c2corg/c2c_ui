@@ -144,6 +144,11 @@ describe('peak names', () => {
     );
     expect(placed.map((p) => p.title)).toEqual(['high', 'pass']);
   });
+
+  it('keeps the name of the peak chosen when a higher one comes closer', () => {
+    const placed = placePeaks([peak('low', 180, 2000), peak('high', 180.5, 3000)], view, 20, 180);
+    expect(placed.map((p) => p.title)).toEqual(['low']);
+  });
 });
 
 describe('name hit', () => {

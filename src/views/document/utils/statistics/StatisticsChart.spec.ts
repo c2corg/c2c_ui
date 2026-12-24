@@ -12,6 +12,7 @@ describe('StatisticsChart', () => {
   afterEach(() => {
     bus.all.clear();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   // three points 100 m apart (EPSG:3857), 10 minutes apart
@@ -47,6 +48,21 @@ describe('StatisticsChart', () => {
       global: { config: { globalProperties: { $gettext: (text: string) => text } as never } },
     });
   };
+
+  it('keeps the tooltip within a chart as narrow as a phone', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(354);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(250);
+    const wrapper = mountChart();
+    await vi.waitFor(() => expect(wrapper.find('rect.overlay').exists()).toBe(true), { timeout: 10000 });
+
+    for (const coord of coords) {
+      emitMapTrackCursor({ coord: coord.slice(0, 2) });
+      await nextTick();
+      const left = parseFloat(wrapper.find<HTMLElement>('.statistics-chart-tooltip').element.style.left);
+      expect(left).toBeGreaterThanOrEqual(0);
+      expect(left).toBeLessThanOrEqual(354 - 200);
+    }
+  });
 
   it('shows the point the pointer is at on the track of the map, or of the time of a label of the map', async () => {
     const wrapper = mountChart();

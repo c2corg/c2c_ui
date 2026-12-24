@@ -439,7 +439,7 @@ export class StackedHistogram<T> extends Histogram<T, StackedBar> {
   protected _bindTooltip() {
     const container = this._htmlElement;
     const tooltip = document.createElement('div');
-    tooltip.className = 'stats-tooltip';
+    tooltip.className = 'stats-tooltip floating-tooltip';
     tooltip.setAttribute('aria-hidden', 'true'); // the labels of the parts give it
     tooltip.hidden = true;
     container.style.position = 'relative';

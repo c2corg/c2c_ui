@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils';
+import { mount as mountComponent } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 
 import ModalCard from './ModalCard.vue';
@@ -10,6 +10,11 @@ const parent = (template: string) => ({
   template,
   components: { ModalCard, ModalWindow },
 });
+
+const mount = (component: ReturnType<typeof parent>) =>
+  mountComponent(component, {
+    global: { config: { globalProperties: { $gettext: (text: string) => text } as never }, stubs: { FaIcon: true } },
+  });
 
 describe('ModalWindow slots', () => {
   it('renders the header and footer passed with v-slot', () => {
@@ -31,7 +36,7 @@ describe('ModalWindow slots', () => {
 
     expect(wrapper.find('header').exists()).toBe(false);
     expect(wrapper.find('footer').exists()).toBe(false);
-    expect(wrapper.find('.modal-content > button.delete').exists()).toBe(true);
+    expect(wrapper.find('.modal-content > button.close-button').exists()).toBe(true);
   });
 
   it('renders no header when its v-slot template is not rendered', () => {
@@ -58,8 +63,10 @@ describe('ModalCard slots', () => {
     expect(wrapper.find('.modal-card-foot').text()).toBe('Save');
   });
 
-  it('renders no header without a title', () => {
-    const wrapper = mount(parent(`<modal-card><p>Body</p></modal-card>`));
+  it('renders no header without a title, but a name for the screen readers', () => {
+    const wrapper = mount(parent(`<modal-card label="Add images"><p>Body</p></modal-card>`));
+
+    expect(wrapper.find('[role=dialog]').attributes('aria-label')).toBe('Add images');
 
     expect(wrapper.find('.modal-card-head').exists()).toBe(false);
     expect(wrapper.find('.modal-card-body').text()).toBe('Body');
@@ -84,5 +91,21 @@ describe('ModalCard slots', () => {
     const wrapper = mount(parent(`<modal-card><template #title>T</template><p>Body</p></modal-card>`));
 
     expect(wrapper.find('.modal-card-actions').exists()).toBe(false);
+  });
+});
+
+describe('the modals, for a screen reader', () => {
+  it('are dialogs named by their title, or by their label without one', () => {
+    const card = mount(parent(`<modal-card><template #title>Merge</template></modal-card>`)).get('[role="dialog"]');
+    expect(card.get(`#${card.attributes('aria-labelledby')}`).text()).toBe('Merge');
+    expect(card.get('button').attributes('aria-label')).toBe('Close');
+
+    const titled = mount(parent(`<modal-window><template #header>Cookies</template></modal-window>`));
+    const dialog = titled.get('[role="dialog"]');
+    expect(dialog.get(`#${dialog.attributes('aria-labelledby')}`).text()).toBe('Cookies');
+
+    const plain = mount(parent(`<modal-window label="Error" is-danger />`)).get('[role="alertdialog"]');
+    expect(plain.attributes('aria-label')).toBe('Error');
+    expect(plain.attributes('aria-labelledby')).toBeUndefined();
   });
 });

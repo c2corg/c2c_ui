@@ -1,5 +1,5 @@
 <template>
-  <modal-window ref="modal" wide>
+  <modal-window ref="modal" :label="$gettext('Import a track')" wide>
     <div class="tabs">
       <ul>
         <li :class="{ 'is-active': activeTab === 'tracking-devices' }">

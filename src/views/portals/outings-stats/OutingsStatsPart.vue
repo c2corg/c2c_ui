@@ -463,15 +463,7 @@ onMounted(createGraphs);
 :deep(.stats-tooltip) {
   position: absolute;
   z-index: 1;
-  padding: 0.25rem 0.5rem;
-  border: 1px solid var(--app-border);
-  border-radius: 4px;
-  background: var(--app-surface);
-  box-shadow: 0 2px 6px rgba(10, 10, 10, 0.2);
-  color: var(--c2c-text);
-  font-size: 0.75rem;
   white-space: nowrap;
-  pointer-events: none;
 }
 
 :deep(.bar.is-active) {

@@ -1,7 +1,7 @@
 <template>
   <!-- no title bar: Cancel is the one way out (no close button besides it) -->
-  <modal-card ref="modal" @hide="emit('cancel')">
-    <h2 class="title is-4">{{ $gettext('Correct « %{words} »', { words: suggestion.matched }) }}</h2>
+  <modal-card ref="modal" :label="title" @hide="emit('cancel')">
+    <h2 class="title is-4">{{ title }}</h2>
 
     <h3 class="title is-6 mb-2" v-translate>Another document</h3>
     <p class="mb-2">
@@ -84,7 +84,9 @@ const props = defineProps<{
 
 const emit = defineEmits<{ cancel: []; apply: [item: LinkSuggestionApplyItem, target: SuggestedDocument] }>();
 
-const { $documentUtils } = useGlobalProperties();
+const { $documentUtils, $gettext } = useGlobalProperties();
+
+const title = computed(() => $gettext('Correct « %{words} »', { words: props.suggestion.matched }));
 
 const modal = useTemplateRef<{ show: () => void; hide: () => void }>('modal');
 onMounted(() => modal.value?.show());

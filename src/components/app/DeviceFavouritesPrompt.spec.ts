@@ -104,7 +104,7 @@ describe('DeviceFavouritesPrompt', () => {
     state.favourites.deviceOffer = [entry(1)];
     const wrapper = mountPrompt();
     await flushPromises();
-    await wrapper.find('.delete').trigger('click');
+    await wrapper.find('.close-button').trigger('click');
     state.favourites.deviceOffer = [entry(1), entry(2)];
     await flushPromises();
     expect(isOpen(wrapper)).toBe(false);

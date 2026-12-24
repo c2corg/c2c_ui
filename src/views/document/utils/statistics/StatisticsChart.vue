@@ -4,7 +4,7 @@
     <!-- after a touch, a tap on the tooltip hides it (it would otherwise move the cursor to the point under it) -->
     <div
       v-if="tooltip"
-      class="statistics-chart-tooltip"
+      class="statistics-chart-tooltip floating-tooltip"
       :class="{ 'is-touch': tooltip.touch }"
       :style="{ left: tooltip.left + 'px' }"
       role="status"
@@ -107,6 +107,8 @@ function axes(): Axis[] {
 }
 
 const AXIS_WIDTH = 48;
+// the one of its style, below
+const TOOLTIP_WIDTH = 200;
 // the chart is never higher than this times its width (a phone held upright would stretch it)
 const MAX_ASPECT_RATIO = 1.2;
 
@@ -280,9 +282,10 @@ function draw() {
           color: SERIES_COLORS[line.key],
         })),
     ];
-    // the tooltip on the side of the cursor with the most room
-    const left = margin.left + cx;
-    tooltip.value = { left: left > width / 2 ? left - 190 : left + 12, rows, touch };
+    // the tooltip on the side of the cursor with the most room, within the chart: on a phone, neither side has enough
+    const at = margin.left + cx;
+    const beside = at > width / 2 ? at - TOOLTIP_WIDTH - 12 : at + 12;
+    tooltip.value = { left: Math.max(0, Math.min(beside, width - TOOLTIP_WIDTH)), rows, touch };
 
     emitCursorMoveEvent(props.coords[index]);
   }
@@ -389,18 +392,11 @@ onBeforeUnmount(() => {
 .statistics-chart-tooltip {
   position: absolute;
   top: 0;
-  width: 180px;
-  padding: 0.25rem 0.5rem;
-  font-size: 0.75rem;
-  pointer-events: none;
-  background: var(--app-surface, white);
+  width: 200px;
 
   &.is-touch {
     pointer-events: auto;
   }
-  border: 1px solid var(--c2c-grey-lighter, #ddd);
-  border-radius: 4px;
-  box-shadow: 0 1px 4px rgb(0 0 0 / 20%);
 }
 
 .statistics-chart-swatch {

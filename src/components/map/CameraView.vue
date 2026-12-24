@@ -2049,7 +2049,7 @@ onBeforeUnmount(() => {
   gap: 0.75rem;
   width: min(20rem, calc(100% - 4rem));
   padding: 1.1rem;
-  border-radius: 12px;
+  border-radius: var(--c2c-floating-radius);
   background: var(--camera-surface);
   text-align: center;
 }

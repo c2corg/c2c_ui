@@ -73,6 +73,12 @@
   --c2c-radius: 4px;
   --c2c-card-border: 1px solid rgba(4%, 4%, 4%, 0.15);
   --c2c-card-hover-shadow: 1px 3px 4px rgba(4%, 4%, 4%, 0.1);
+  /* what floats over the page or a map (a sheet, a popover, a panel, a modal), all around it: a sheet hangs from either
+     side; a stronger shadow in the dark theme (App.vue) */
+  --c2c-floating-radius: 12px;
+  --c2c-floating-shadow: 0 2px 16px rgba(0, 0, 0, 0.3);
+  /* a tooltip, a hint: closer to what it is about */
+  --c2c-tooltip-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
 
   /* layout */
   /* the height of the bars: the navigation (the top bar of the phone layout, App.vue), with the large ad (Navigation.vue) */
