@@ -3,16 +3,28 @@
 import type { Map as MapLibreMap, MapGeoJSONFeature, MapMouseEvent } from 'maplibre-gl';
 import type { Component } from 'vue';
 
-import type { OverlayPopup } from './overlay-popup';
-
-// The sheet of the documents of C2cMap, for a card that hides neither what was clicked nor the map (a sensitive area,
-// the airspaces): one at a time, closed by any click in the map, Escape or its button. The component is a
-// DocumentSheet with a `close` event; after a tap (the event of the click), the click a phone sends does not follow its
-// links. close() takes away the card of that component only, not that of another
+// The sheet of the documents of C2cMap, for the card of what is clicked (a station, the region of a bulletin, a sensitive
+// area, the airspaces): one at a time, closed by any click in the map, Escape or its button. The component is a
+// DocumentSheet with the class `map-document-sheet` and a `close` event; after a tap (the event of the click), the click a
+// phone sends does not follow its links. A click with Shift opens nothing in place of the ski routes selected. Opened
+// again by its owner without an event, it only takes the new props.
 export interface OverlaySheet {
-  open(component: Component, props: Record<string, unknown>, event: MapMouseEvent): void;
-  close(component: Component): void;
+  open(
+    component: Component,
+    props: Record<string, unknown>,
+    event?: MapMouseEvent,
+    options?: {
+      // what close() and isOpen() know it by, the component when absent
+      owner?: SheetOwner;
+      // a ski route found under the same click takes its place
+      underRoutes?: boolean;
+    }
+  ): void;
+  // takes away the card of that owner only, not that of another
+  close(owner: SheetOwner): void;
+  isOpen(owner: SheetOwner): boolean;
 }
+export type SheetOwner = Component | symbol;
 
 // The places of the layer stack where an owner adds its layers (`map.addLayer(layer, anchors.lines)`), from the bottom:
 // over the slopes and the protection areas; under the lines of the documents; under their markers; over everything
@@ -29,8 +41,6 @@ export interface MapContext {
   airspacesOverlay(): boolean;
   // whether ski routes can be selected on it (reactive)
   skiRoutesSelectable(): boolean;
-  // the clicks of the map, counted, whichever handler has them
-  clickCount(): number;
   // grows with each click without Shift and each sheet opened: what was asked before is no longer wanted
   resetCount(): number;
   // whether a click there is for a document or a track, which wins over what an overlay has under it
@@ -42,10 +52,7 @@ export interface MapContext {
 export interface MapLoaded {
   map: MapLibreMap;
   anchors: MapAnchors;
-  // the popup of the map: one card at a time, for its overlays, the sensitive areas and its owner's. It moves the map to show
-  // the card whole
-  popup: OverlayPopup;
-  // the sheet of the map, for the cards that hide neither what was clicked nor the map (a sensitive area, the airspaces)
+  // the sheet of the map, for the cards of its overlays and of its owner's
   sheet: OverlaySheet;
   // for the overlays of the owner
   context: MapContext;

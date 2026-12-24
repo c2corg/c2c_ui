@@ -101,7 +101,7 @@ describe('ratedColor', () => {
 
 // the data of the nth card opened
 const cardOf = (host: ReturnType<typeof fakeHost>, n: number) =>
-  (host.popup.open.mock.calls[n][2] as { data: { regionId: string; rating: { level: number } | null } }).data;
+  (host.sheet.open.mock.calls[n][1] as { data: { regionId: string; rating: { level: number } | null } }).data;
 
 describe('bulletinsOverlay', () => {
   it('adds the regions under the overlays anchor and the diamonds over the documents, hidden, with its button first', () => {
@@ -177,7 +177,7 @@ describe('bulletinsOverlay', () => {
     const diamonds = (map.data['yeti-bulletins-diamonds'] as GeoJSON.FeatureCollection).features;
     expect((diamonds[0].geometry as GeoJSON.Point).coordinates).toEqual([6.5, 45.5]);
   });
-  it('opens the popup of the region clicked, with its rating, and the bulletin from it', async () => {
+  it('opens the card of the region clicked, with its rating, and the bulletin from it', async () => {
     const map = colouredMap();
     const host = fakeHost();
     const Yetix = useYetixStore();
@@ -190,8 +190,9 @@ describe('bulletinsOverlay', () => {
     const hit = { properties: { id: 'FR-03', name: 'Mont Blanc', country: 'FR' }, geometry: {}, layer: RATED };
     expect(handler.onClick!({ lngLat: { lng: 6.5, lat: 45.5 } } as never, [hit] as never)).toBe(true);
 
-    const [lngLat, , props = {}] = host.popup.open.mock.calls[0];
-    expect(lngLat).toEqual([6.5, 45.5]);
+    const [, props, , options] = host.sheet.open.mock.calls[0];
+    // a ski route found under the click takes its place
+    expect(options).toMatchObject({ underRoutes: true });
     expect(props.data).toMatchObject({
       regionId: 'FR-03',
       name: 'Mont Blanc',
@@ -199,9 +200,9 @@ describe('bulletinsOverlay', () => {
     });
     (props['onOpen-bulletin'] as () => void)();
     expect(host.openBulletin).toHaveBeenCalledWith({ regionId: 'FR-03', name: 'Mont Blanc' });
-    expect(host.popup.close).toHaveBeenCalled();
+    expect(host.sheet.card).toBeNull();
   });
-  it('opens the bulletin at once, without a popup, on a host that asks for it', async () => {
+  it('opens the bulletin at once, without a card, on a host that asks for it', async () => {
     const host = Object.assign(fakeHost(), { directBulletin: true });
     const Yetix = useYetixStore();
     bulletinsOverlay((text) => text).add(colouredMap() as never, anchors, host);
@@ -214,13 +215,13 @@ describe('bulletinsOverlay', () => {
       );
     expect(click()).toBe(true);
     expect(host.openBulletin).toHaveBeenCalledExactlyOnceWith({ regionId: 'FR-03', name: 'Mont Blanc' });
-    expect(host.popup.open).not.toHaveBeenCalled();
+    expect(host.sheet.open).not.toHaveBeenCalled();
     // a document over the region has the click
     host.hasDocumentAt.mockReturnValueOnce(true);
     expect(click()).toBe(false);
     expect(host.openBulletin).toHaveBeenCalledOnce();
   });
-  it('closes the popup on a click elsewhere, and does not take the clicks while hidden', async () => {
+  it('closes the card on a click elsewhere, and does not take the clicks while hidden', async () => {
     const host = fakeHost();
     const Yetix = useYetixStore();
     bulletinsOverlay((text) => text).add(colouredMap() as never, anchors, host);
@@ -233,7 +234,7 @@ describe('bulletinsOverlay', () => {
     await flushPromises();
     expect(click([hit])).toBe(true);
     expect(click([])).toBe(false);
-    expect(host.popup.close).toHaveBeenCalledOnce();
+    expect(host.sheet.card).toBeNull();
   });
   it('does not close the card of another overlay when it is hidden', async () => {
     const host = fakeHost();
@@ -245,13 +246,13 @@ describe('bulletinsOverlay', () => {
       { lngLat: { lng: 6, lat: 45 } } as never,
       [{ properties: { id: 'FR-03' }, geometry: {}, layer: RATED }] as never
     );
-    expect(host.popup.isOpen()).toBe(true);
-    // a station took the popup since
+    expect(host.sheet.card).not.toBeNull();
+    // a station took the sheet since
     const station = Symbol('station');
-    host.popup.open([6, 46], {}, {}, station);
+    host.sheet.open({}, {}, undefined, { owner: station });
     Yetix.setShowAvalancheBulletins(false);
     await nextTick();
-    expect(host.popup.isOpen(station)).toBe(true);
+    expect(host.sheet.isOpen(station)).toBe(true);
   });
   it('shows the refreshed ratings on the card of the region clicked, not over the one clicked after', async () => {
     const host = fakeHost();
@@ -273,12 +274,11 @@ describe('bulletinsOverlay', () => {
         );
       click('FR-03');
       click('FR-04');
-      expect(host.popup.open).toHaveBeenCalledTimes(2);
+      expect(host.sheet.open).toHaveBeenCalledTimes(2);
       answer([rating('FR-03', 3), rating('FR-04', 2)]);
       await flushPromises();
       // FR-03 does not replace FR-04
-      expect(host.popup.open).toHaveBeenCalledTimes(2);
-      expect(host.popup.open.mock.calls[1][3]).toBeDefined();
+      expect(host.sheet.open).toHaveBeenCalledTimes(2);
       expect(cardOf(host, 1).regionId).toBe('FR-04');
     } finally {
       vi.useRealTimers();
@@ -298,13 +298,13 @@ describe('bulletinsOverlay', () => {
         [{ properties: { id: 'FR-03' }, geometry: {}, layer: RATED }] as never
       );
       await flushPromises();
-      expect(host.popup.open).toHaveBeenCalledTimes(2);
+      expect(host.sheet.open).toHaveBeenCalledTimes(2);
       expect(cardOf(host, 1).rating).toMatchObject({ level: 4 });
     } finally {
       vi.useRealTimers();
     }
   });
-  it('opens the popup on the diamond only, once the colour of the regions is gone', async () => {
+  it('opens the card on the diamond only, once the colour of the regions is gone', async () => {
     const map = newMap();
     map.zoom = 9;
     // the diamond is at (100, 100) on the screen
@@ -326,13 +326,13 @@ describe('bulletinsOverlay', () => {
     expect(click(300, 300, [fill])).toBe(false);
     // in the image of the diamond, where it is empty
     expect(click(65, 100, [diamond, fill])).toBe(false);
-    expect(host.popup.open).not.toHaveBeenCalled();
+    expect(host.sheet.open).not.toHaveBeenCalled();
     expect(click(110, 95, [diamond, fill])).toBe(true);
     // the name comes from the region, the diamond has none
     expect(cardOf(host, 0)).toMatchObject({ regionId: 'FR-03', name: 'Region FR-03', rating: { level: 3 } });
     // beside it: closes the card
     expect(click(300, 300, [fill])).toBe(false);
-    expect(host.popup.isOpen()).toBe(false);
+    expect(host.sheet.card).toBeNull();
   });
   it('has the pointer cursor on the diamond, unless a document is there', async () => {
     const map = newMap();
@@ -490,7 +490,7 @@ describe('bulletinsOverlay', () => {
     await flushPromises();
     expect(JSON.stringify(map.filters['yeti-bulletins-neutral'])).not.toContain('IT-MeteoMont-1');
   });
-  it('takes its layers, its handler and its popup away', async () => {
+  it('takes its layers, its handler and its card away', async () => {
     const map = newMap();
     const host = fakeHost();
     const overlay = bulletinsOverlay((text) => text);

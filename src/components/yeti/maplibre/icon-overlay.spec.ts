@@ -125,25 +125,21 @@ describe('iconOverlay', () => {
     const click = (hits: unknown[]) => handler.onClick!({} as never, hits as never);
 
     expect(click([hit])).toBe(false);
-    expect(host.popup.open).not.toHaveBeenCalled();
+    expect(host.sheet.open).not.toHaveBeenCalled();
 
     Yetix.setShowRomma(true);
     await flushPromises();
     expect(click([hit])).toBe(true);
-    expect(host.popup.open).toHaveBeenCalledWith(
-      [6.5, 45.9],
+    expect(host.sheet.open).toHaveBeenCalledWith(
       expect.anything(),
-      {
-        kind: 'romma',
-        properties: hit.properties,
-        color: 'hsl(185, 45%, 40%)',
-        title: 'Col',
-      },
-      expect.any(Symbol)
+      // with the icon of the map
+      { kind: 'romma', properties: hit.properties, icon: expect.stringMatching(/^data:image\/svg/), title: 'Col' },
+      expect.anything(),
+      { owner: expect.any(Symbol) }
     );
 
     expect(click([])).toBe(false);
-    expect(host.popup.close).toHaveBeenCalledOnce();
+    expect(host.sheet.card).toBeNull();
   });
   it('closes its card when it is hidden', async () => {
     vi.spyOn(http, 'get').mockResolvedValue(httpResponse({ data: collection() }));
@@ -158,7 +154,7 @@ describe('iconOverlay', () => {
     );
     Yetix.setShowFfvl(false);
     await nextTick();
-    expect(host.popup.close).toHaveBeenCalled();
+    expect(host.sheet.card).toBeNull();
   });
   it('does not close the card of another overlay when it is hidden', async () => {
     vi.spyOn(http, 'get').mockResolvedValue(httpResponse({ data: collection() }));
@@ -171,12 +167,12 @@ describe('iconOverlay', () => {
       {} as never,
       [{ id: 0, properties: { name: 'Beacon' }, geometry: { type: 'Point', coordinates: [6, 45] } }] as never
     );
-    // another overlay took the popup since
+    // another overlay took the sheet since
     const other = Symbol('other');
-    host.popup.open([6, 46], {}, {}, other);
+    host.sheet.open({}, {}, undefined, { owner: other });
     Yetix.setShowFfvl(false);
     await nextTick();
-    expect(host.popup.isOpen(other)).toBe(true);
+    expect(host.sheet.isOpen(other)).toBe(true);
   });
   it('raises the icon under the pointer, with the pointer cursor, and takes the hover from the layers under it', async () => {
     vi.spyOn(http, 'get').mockResolvedValue(httpResponse({ data: collection() }));

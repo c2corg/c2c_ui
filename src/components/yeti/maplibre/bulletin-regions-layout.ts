@@ -14,7 +14,7 @@ export const HIDDEN_PREFIX = 'IT-MeteoMont-';
 
 export type RatedRow = AvalancheDangerDay & { danger: AvalancheDanger & { max: number } };
 
-// the current rows with a danger: what the polygons are coloured with, the diamonds, the popup (a row with no `max` is
+// the current rows with a danger: what the polygons are coloured with, the diamonds, the card (a row with no `max` is
 // a region the service covers with no distinct rating: covered, but not coloured)
 export function ratedRows(days: AvalancheDangerDay[], now = Date.now()): Map<string, RatedRow> {
   return new Map(

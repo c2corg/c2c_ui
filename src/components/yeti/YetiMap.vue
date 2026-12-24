@@ -286,11 +286,10 @@ async function openBulletin(bulletin: SelectedBulletin) {
   Yetix.setSelectedBulletin(bulletin);
 }
 
-function onLoaded({ map, anchors, popup, sheet, context }: MapLoaded) {
+function onLoaded({ map, anchors, sheet, context }: MapLoaded) {
   const host = {
     ...context,
     addPointerHandler: (handler: MapPointerHandler) => mapElement.value!.addPointerHandler(handler),
-    popup,
     sheet,
     openBulletin,
     directBulletin: true,

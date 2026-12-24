@@ -105,8 +105,6 @@ describe('airspacesOverlay', () => {
       { airspaces: [expect.objectContaining({ openaip_id: 'ctr' }), expect.objectContaining({ openaip_id: 'tma' })] },
       event
     );
-    // in the sheet, not in a popup over the map
-    expect(host.popup.open).not.toHaveBeenCalled();
 
     // nothing there, or a document over it: the click is not for it
     expect(click([])).toBe(false);

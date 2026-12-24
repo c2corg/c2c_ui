@@ -5,18 +5,16 @@ import type { Map as MapLibreMap } from 'maplibre-gl';
 import { effectScope, type EffectScope } from 'vue';
 
 import type { MapAnchors, MapContext, MapPointerHandler, OverlaySheet } from '@/components/map/map-extension';
-import type { OverlayPopup } from '@/components/map/overlay-popup';
 import type { SelectedBulletin } from '@/components/yeti/yetix-types';
 
 // the $gettext of the app, given by the component that builds the overlays
 export type Translate = (text: string, context?: string) => string;
 
 // What the page gives the overlays besides the map: what they ask of it (MapContext), the chain of the clicks and hovers
-// of C2cMap, a popup, the sheet of the map, the credits of the data they show (an empty list takes the ones of the owner
+// of C2cMap, the sheet of the map, the credits of the data they show (an empty list takes the ones of the owner
 // away), and where the detail of a bulletin goes
 export interface OverlayHost extends MapContext {
   addPointerHandler(handler: MapPointerHandler): () => void;
-  popup: OverlayPopup;
   sheet: OverlaySheet;
   setAttributions(owner: string, credits: string[]): void;
   openBulletin(bulletin: SelectedBulletin): void;

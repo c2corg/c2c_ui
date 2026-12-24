@@ -4,10 +4,10 @@ import type { FilterSpecification } from 'maplibre-gl';
 import { type IconOverlayConfig, iconOverlay } from './icon-overlay';
 import type { Translate } from './overlay';
 import { dataAvalancheIcon, ffvlIcon, letterIcon } from './overlay-icons';
-import DataAvalanchePopup from './popups/DataAvalanchePopup.vue';
-import FfvlPopup from './popups/FfvlPopup.vue';
-import LinkPopup from './popups/LinkPopup.vue';
-import NivosePopup from './popups/NivosePopup.vue';
+import DataAvalancheSheet from './sheets/DataAvalancheSheet.vue';
+import FfvlSheet from './sheets/FfvlSheet.vue';
+import NetworkStationSheet from './sheets/NetworkStationSheet.vue';
+import NivoseSheet from './sheets/NivoseSheet.vue';
 
 import DataAvalancheLayerContent from '@/components/yeti/layers/DataAvalancheLayerContent.vue';
 import { useYetixStore } from '@/components/yeti/yetix';
@@ -49,7 +49,6 @@ const configs = (): IconOverlayConfig[] => {
       priority: 40,
       index: 3,
       snow: true,
-      color: DATA_AVALANCHE_COLOR,
       images: () => ({
         recent: dataAvalancheIcon(COLOR_RECENT),
         season: dataAvalancheIcon(COLOR_SEASON),
@@ -66,10 +65,9 @@ const configs = (): IconOverlayConfig[] => {
         contentComponent: DataAvalancheLayerContent,
       }),
       card: (properties) => ({
-        component: DataAvalanchePopup,
+        component: DataAvalancheSheet,
         props: {
           properties,
-          color: DATA_AVALANCHE_COLOR,
           days: daysSince(String(properties.date)),
         },
       }),
@@ -80,22 +78,20 @@ const configs = (): IconOverlayConfig[] => {
       priority: 41,
       index: 4,
       snow: true,
-      color: NIVOSES_COLOR,
       images: letterImages('nivoses', NIVOSES_COLOR),
       selector: ($t) => ({ title: $t('Nivose beacons'), image: 'nivose.png', small: true }),
-      card: (properties) => ({ component: NivosePopup, props: { properties, color: NIVOSES_COLOR } }),
+      card: (properties) => ({ component: NivoseSheet, props: { properties } }),
     },
     {
       name: 'romma',
       id: 'yeti-romma',
       priority: 42,
       index: 5,
-      color: ROMMA_COLOR,
       images: letterImages('romma', ROMMA_COLOR),
       selector: ($t) => ({ title: $t('ROMMA stations'), image: 'romma.png', small: true }),
       card: (properties) => ({
-        component: LinkPopup,
-        props: { kind: 'romma', properties, color: ROMMA_COLOR, title: String(properties.name ?? '') },
+        component: NetworkStationSheet,
+        props: { kind: 'romma', properties, title: String(properties.name ?? '') },
       }),
     },
     {
@@ -103,15 +99,13 @@ const configs = (): IconOverlayConfig[] => {
       id: 'yeti-flowcapt',
       priority: 43,
       index: 6,
-      color: FLOWCAPT_COLOR,
       images: letterImages('flowcapt', FLOWCAPT_COLOR),
       selector: ($t) => ({ title: $t('FlowCapt sensors'), image: 'flowcapt.png', small: true }),
       card: (properties) => ({
-        component: LinkPopup,
+        component: NetworkStationSheet,
         props: {
           kind: 'flowcapt',
           properties,
-          color: FLOWCAPT_COLOR,
           title: `${properties.name} - ${properties.city}`,
         },
       }),
@@ -121,13 +115,11 @@ const configs = (): IconOverlayConfig[] => {
       id: 'yeti-ffvl',
       priority: 44,
       index: 7,
-      color: FFVL_COLOR,
       images: () => ({ default: ffvlIcon() }),
       selector: ($t) => ({ title: $t('FFVL beacons'), image: 'ffvl.png', small: true }),
-      card: (properties) => ({ component: FfvlPopup, props: { properties, color: FFVL_COLOR } }),
+      card: (properties) => ({ component: FfvlSheet, props: { properties } }),
     },
   ];
 };
 
-// the card headers of the nivoses, ROMMA and FlowCapt are their names (the translations are in the popups)
 export const iconOverlays = ($gettext: Translate) => configs().map((config) => iconOverlay(config, $gettext));

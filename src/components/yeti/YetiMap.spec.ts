@@ -337,7 +337,7 @@ describe('YetiMap', () => {
       map.fire('click', { point: { x: 10, y: 10 }, lngLat: { lng: 6.8, lat: 45.9 }, originalEvent: {} });
       await flushPromises();
       expect(Yetix.selectedBulletin).toEqual({ regionId: 'FR-03', name: 'Mont Blanc' });
-      expect(state.popups.some((popup) => popup.isOpen())).toBe(false);
+      expect(wrapper.find('.document-sheet').exists()).toBe(false);
 
       // the map in fullscreen hides the panel: left before the bulletin opens
       Yetix.setSelectedBulletin(null);

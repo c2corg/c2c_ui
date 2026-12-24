@@ -194,7 +194,8 @@ export function winterRoutesOverlay($gettext: Translate): YetiOverlay {
           Yetix.setWinterRoutes([]);
         });
 
-        // the selection is in the store: the sheet of the map shows it, the page adds it and clears it
+        // the selection is in the store: the sheet of the map shows it, in the place of the card another layer opened under
+        // the click, the page adds it and clears it
         watch(
           () => Yetix.winterRoutes,
           (routes) =>
@@ -217,8 +218,6 @@ export function winterRoutesOverlay($gettext: Translate): YetiOverlay {
           const shift = (event.originalEvent as MouseEvent).shiftKey;
           const { bounds, size, pixel } = questionAt(map, event.point);
           const asked = host.resetCount();
-          // all the clicks of the map: the card that a click opened after this one asked is not for this answer to close
-          const click = host.clickCount();
           const answer = fetch(featureInfoUrl(bounds, size, pixel))
             .then(async (response) => {
               if (!response.ok) throw new Error(`Winter route lookup failed: HTTP ${response.status}`);
@@ -251,8 +250,6 @@ export function winterRoutesOverlay($gettext: Translate): YetiOverlay {
                 // shift on a route selected takes it from the selection
                 if (same >= 0) next.splice(same, 1);
                 else next.push(found);
-                // what another layer opened under this click goes: the route is what was meant
-                if (click === host.clickCount()) host.popup.close();
               }
               Yetix.setWinterRoutes(next);
             })

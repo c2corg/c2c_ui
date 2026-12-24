@@ -5,48 +5,31 @@ import { ref, type Component } from 'vue';
 import type { OverlayHost } from './overlay';
 
 import type { MapPointerHandler, OverlaySheet } from '@/components/map/map-extension';
-import type { OverlayPopup, PopupOwner } from '@/components/map/overlay-popup';
 
-// handlers added, and a popup and a sheet that record what they are asked. The map of the host offers all, has no
-// document, and counts the clicks given to the handlers as C2cMap counts those of the map
+// handlers added, and a sheet that records what it is asked. The map of the host offers all, has no
+// document, and counts the clicks without Shift given to the handlers as C2cMap does those of the map
 export function fakeHost() {
   const handlers: MapPointerHandler[] = [];
-  // as the real one: one card at a time, closed only by its owner
-  let owner: PopupOwner | undefined;
-  let shown = false;
-  const popup = {
-    open: vi.fn<OverlayPopup['open']>((_lngLat, _component, _props, by) => {
-      shown = true;
-      owner = by;
-    }),
-    close: vi.fn<OverlayPopup['close']>((by) => {
-      if (by !== undefined && by !== owner) return;
-      shown = false;
-      owner = undefined;
-    }),
-    isOpen: vi.fn<OverlayPopup['isOpen']>((by) => shown && (by === undefined || by === owner)),
-  };
-  // the sheet of the map, as the real one: one card at a time, close() takes away that of its component only
+  // the sheet of the map, as the real one: one card at a time, closed only by its owner (its component when it has none)
   const sheet = {
-    card: null as { component: Component; props: Record<string, unknown> } | null,
-    open: vi.fn<OverlaySheet['open']>((component, props) => {
-      sheet.card = { component, props };
+    card: null as { component: Component; props: Record<string, unknown>; owner: Component | symbol } | null,
+    open: vi.fn<OverlaySheet['open']>((component, props, _event, { owner = component } = {}) => {
+      sheet.card = { component, props, owner };
     }),
-    close: vi.fn<OverlaySheet['close']>((component) => {
-      if (sheet.card?.component === component) sheet.card = null;
+    close: vi.fn<OverlaySheet['close']>((owner) => {
+      if (sheet.card?.owner === owner) sheet.card = null;
     }),
+    isOpen: vi.fn<OverlaySheet['isOpen']>((owner): boolean => sheet.card?.owner === owner),
   };
   // what a spec may change
   const state = {
     snowOverlays: ref(true),
     airspacesOverlay: ref(true),
     skiRoutesSelectable: true,
-    clicks: 0,
     resets: 0,
   };
   const host = {
     handlers,
-    popup,
     sheet,
     state,
     setAttributions: vi.fn<OverlayHost['setAttributions']>(),
@@ -54,12 +37,10 @@ export function fakeHost() {
     snowOverlays: () => state.snowOverlays.value,
     airspacesOverlay: () => state.airspacesOverlay.value,
     skiRoutesSelectable: () => state.skiRoutesSelectable,
-    clickCount: () => state.clicks,
     resetCount: () => state.resets,
     hasDocumentAt: vi.fn<OverlayHost['hasDocumentAt']>(() => false),
     // a click of the map that no handler of these had
     click(shiftKey = false) {
-      state.clicks++;
       if (!shiftKey) state.resets++;
     },
     addPointerHandler(handler: MapPointerHandler) {

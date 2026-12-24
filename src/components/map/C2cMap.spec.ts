@@ -1212,9 +1212,9 @@ describe('C2cMap', () => {
       };
       await links[1].trigger('click');
       await flushPromises();
-      expect(wrapper.find('.document-sheet').exists()).toBe(true);
+      expect(wrapper.find('.document-sheet:not(.ol-track-panel)').exists()).toBe(true);
       await escape();
-      expect(wrapper.find('.document-sheet').exists()).toBe(false);
+      expect(wrapper.find('.document-sheet:not(.ol-track-panel)').exists()).toBe(false);
       expect(wrapper.find('.ol-track-panel').isVisible()).toBe(true);
       expect(wrapper.findAll('.ol-track-panel li a')).toHaveLength(2);
       await escape();
@@ -1335,6 +1335,16 @@ describe('C2cMap', () => {
 
       expect(wrapper.find('.ol-track-panel').text()).toContain('Recent hike');
       expect(identify).toHaveBeenCalledTimes(1);
+
+      // its answer does not take the sheet of the tracks listed under the click
+      const area = { featureId: 1, layerBodId: 'ch.bafu.wrz-wildruhezonen_portal', properties: {} };
+      identify.mockResolvedValueOnce({
+        data: { results: [{ ...area, geometry: { type: 'MultiPolygon' } }] },
+      } as never);
+      clickAt(map);
+      await flushPromises();
+      expect(wrapper.findAll('.map-document-sheet')).toHaveLength(1);
+      expect(wrapper.find('.ol-track-panel').exists()).toBe(true);
 
       // the answer of a click followed by another, which a station takes: not wanted any more
       let answer!: (value: unknown) => void;
@@ -2614,8 +2624,6 @@ describe('C2cMap', () => {
       ];
       click();
       await flushPromises();
-      // not in the popup of the map, which hid the map and the airspace
-      expect(state.popups.every((popup) => !popup.isOpen())).toBe(true);
       expect(sheet().exists()).toBe(true);
       expect(sheet().find('h2').text()).toBe('Airspaces');
       expect(sheet().text()).toContain('CTR Annecy');
@@ -3173,8 +3181,6 @@ describe('C2cMap', () => {
       click(map);
       await flushPromises();
       const sheet = () => wrapper.find('.c2c-map > .protection-sheet');
-      // not in the popup of the map, which hid the map and the area
-      expect(state.popups.every((popup) => !popup.isOpen())).toBe(true);
       expect(sheet().exists()).toBe(true);
       expect(sheet().find('h2').text()).toBe('Réserve des Bauges');
       const card = sheet().text();
@@ -3202,7 +3208,7 @@ describe('C2cMap', () => {
       await flushPromises();
       expect(sheet().exists()).toBe(false);
 
-      // and one an overlay takes before the documents (a station, whose card opens in the popup)
+      // and one an overlay takes before the documents (a station)
       map.rendered = [area];
       click(map);
       await flushPromises();
@@ -3434,7 +3440,7 @@ describe('C2cMap', () => {
 
         expect(wrapper.find('.ol-track-panel').isVisible()).toBe(true);
         expect(wrapper.find('.ol-track-panel').text()).toContain('Hike');
-        expect(wrapper.find('.map-document-sheet').exists()).toBe(false);
+        expect(wrapper.find('.map-document-sheet:not(.ol-track-panel)').exists()).toBe(false);
         wrapper.unmount();
       });
 
@@ -3463,12 +3469,12 @@ describe('C2cMap', () => {
         await flushPromises();
         done.click();
         await flushPromises();
-        expect(wrapper.find('.map-document-sheet').exists()).toBe(true);
+        expect(wrapper.find('.map-document-sheet:not(.ol-track-panel)').exists()).toBe(true);
 
         await list();
         await wrapper.get('.ol-track-panel .done').trigger('click');
-        expect(wrapper.find('.ol-track-panel').isVisible()).toBe(false);
-        expect(wrapper.find('.map-document-sheet').exists()).toBe(false);
+        expect(wrapper.find('.ol-track-panel').exists()).toBe(false);
+        expect(wrapper.find('.map-document-sheet:not(.ol-track-panel)').exists()).toBe(false);
         vi.useRealTimers();
         wrapper.unmount();
       });
@@ -3481,8 +3487,8 @@ describe('C2cMap', () => {
         map.rendered = [];
         clickOn(map);
         await flushPromises();
-        expect(wrapper.find('.map-document-sheet').exists()).toBe(false);
-        expect(wrapper.find('.ol-track-panel').isVisible()).toBe(false);
+        expect(wrapper.find('.map-document-sheet:not(.ol-track-panel)').exists()).toBe(false);
+        expect(wrapper.find('.ol-track-panel').exists()).toBe(false);
         expect(identify).not.toHaveBeenCalled();
 
         // a marker over the track: its own click, not that of the track
@@ -3491,7 +3497,7 @@ describe('C2cMap', () => {
         map.rendered = [trackHit];
         clickOn(map, { pointerType: 'mouse', target: marker });
         await flushPromises();
-        expect(wrapper.find('.map-document-sheet').exists()).toBe(false);
+        expect(wrapper.find('.map-document-sheet:not(.ol-track-panel)').exists()).toBe(false);
         wrapper.unmount();
       });
     });

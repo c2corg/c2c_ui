@@ -5,7 +5,7 @@ import type { FeatureCollection, Point } from 'geojson';
 import type { FilterSpecification, GeoJSONSource, Map as MapLibreMap, MapGeoJSONFeature } from 'maplibre-gl';
 import { computed, type Component, watch } from 'vue';
 
-import { addSvgImage } from './icon-images';
+import { addSvgImage, svgDataUrl } from './icon-images';
 import { overlayScope, type OverlayHost, type Translate, visibility, type YetiOverlay } from './overlay';
 
 import type { MapAnchors } from '@/components/map/map-extension';
@@ -33,8 +33,6 @@ export interface IconOverlayConfig {
   index: number;
   // only on the maps that offer the overlays of winter (the `snow-overlays` of C2cMap)
   snow?: boolean;
-  // the colour of the header of its card
-  color: string;
   // its icons, SVG by image name
   images: (translate: Translate) => Record<string, string>;
   // the image of a feature, 'default' for all if absent
@@ -43,7 +41,7 @@ export interface IconOverlayConfig {
   filter?: () => FilterSpecification | undefined;
   // its button, without what the store gives it
   selector: (translate: Translate) => Pick<SelectorLayer, 'title' | 'image' | 'small' | 'contentComponent'>;
-  // its card
+  // its card in the sheet of the map, given the image of its icon (`icon`) besides these props
   card: (properties: Record<string, unknown>) => { component: Component; props: Record<string, unknown> };
 }
 
@@ -141,7 +139,7 @@ export function iconOverlay(config: IconOverlayConfig, $gettext: Translate): Yet
             .finally(() => (loading = null));
         };
 
-        // the owner of the popup: hiding this overlay closes its card, not that of another
+        // the owner of the card in the sheet: hiding this overlay closes its card, not that of another
         const owner = Symbol(config.id);
         let hovered: number | string | null = null;
         const unhover = () => {
@@ -151,7 +149,7 @@ export function iconOverlay(config: IconOverlayConfig, $gettext: Translate): Yet
           map.getCanvas().style.cursor = '';
         };
         const close = () => {
-          if (host.popup.isOpen(owner)) host.popup.close(owner);
+          host.sheet.close(owner);
         };
 
         watch(
@@ -183,7 +181,8 @@ export function iconOverlay(config: IconOverlayConfig, $gettext: Translate): Yet
               return false;
             }
             const { component, props } = config.card(hit.properties);
-            host.popup.open((hit.geometry as Point).coordinates as [number, number], component, props, owner);
+            const icon = svgDataUrl(config.images($gettext)[config.imageOf?.(hit.properties) ?? 'default']);
+            host.sheet.open(component, { ...props, icon }, event, { owner });
             return true;
           },
           onHover(_event, hits: MapGeoJSONFeature[]) {
