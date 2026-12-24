@@ -43,12 +43,21 @@ export function cardKind(link: HTMLAnchorElement | null): CardKind {
   return 'link';
 }
 
+/** Whether a node shows something: some text, or an image (itself or inside it) */
+function hasVisibleContent(node: Node): boolean {
+  return (
+    !!node.textContent?.trim() ||
+    node instanceof HTMLImageElement ||
+    (node instanceof Element && !!node.querySelector('img'))
+  );
+}
+
 /** The lines of a cards block: the nodes between its line breaks and paragraphs, without the blank ones */
 function cardLines(block: Element): Node[][] {
   const lines: Node[][] = [];
   let line: Node[] = [];
   const end = () => {
-    if (line.some((node) => node.textContent?.trim() || (node instanceof Element && node.querySelector('img')))) {
+    if (line.some(hasVisibleContent)) {
       lines.push(line);
     }
     line = [];
@@ -89,11 +98,18 @@ export function layoutCards(container: HTMLElement, labels: CardLabels) {
     const cards = cardLines(block).map((line) => {
       const card = document.createElement('div');
       const nodes = line;
-      const link =
-        (nodes.find((node) => node instanceof HTMLAnchorElement) as HTMLAnchorElement | undefined) ??
-        (nodes.map((node) => (node instanceof Element ? node.querySelector('a') : null)).find((found) => found) as
-          HTMLAnchorElement | undefined) ??
-        null;
+      // the first link in document order, whether it is a node of the line or inside one (bold, italic)
+      let titleNode: Node | undefined;
+      let link: HTMLAnchorElement | null = null;
+      for (const node of nodes) {
+        const found =
+          node instanceof HTMLAnchorElement ? node : node instanceof Element ? node.querySelector('a') : null;
+        if (found) {
+          titleNode = node;
+          link = found;
+          break;
+        }
+      }
       const kind = cardKind(link);
       card.className = `markdown-card is-${kind}`;
 
@@ -107,13 +123,14 @@ export function layoutCards(container: HTMLElement, labels: CardLabels) {
       label.textContent = labels[kind];
       body.append(label);
 
-      if (link && nodes.includes(link)) {
+      if (titleNode) {
         const title = document.createElement('span');
         title.className = 'markdown-card-title';
-        title.append(link);
+        // the link with its formatting
+        title.append(titleNode);
         body.append(title);
-        const description = nodes.filter((node) => node !== link);
-        if (description.some((node) => node.textContent?.trim())) {
+        const description = nodes.filter((node) => node !== titleNode);
+        if (description.some(hasVisibleContent)) {
           const text = document.createElement('span');
           text.className = 'markdown-card-description';
           text.append(...description);
