@@ -116,7 +116,9 @@ const periodLabel = computed(() => {
         ? [$dateUtils.month(start), $dateUtils.month(end)]
         : [$gettext('%{start} to %{end}', 'period', { start: $dateUtils.month(start), end: $dateUtils.month(end) })]
   );
-  return words.length ? new Intl.ListFormat($language.current, { type: 'conjunction' }).format(words) : '';
+  // Intl wants zh-CN, the UI language is zh_CN
+  const locale = $language.current.replace('_', '-');
+  return words.length ? new Intl.ListFormat(locale, { type: 'conjunction' }).format(words) : '';
 });
 
 const chartLabel = computed(() =>
