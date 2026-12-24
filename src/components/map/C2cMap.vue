@@ -6344,13 +6344,16 @@ button.ol-control-layer-switcher-close {
   top: 100%;
   bottom: auto;
   max-height: none;
-  padding-bottom: 0.9rem;
-  overscroll-behavior: auto;
+  --sheet-padding-bottom: 0.9rem;
   border-radius: 0 0 16px 16px;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
 
   :deep(.document-sheet-handle) {
     display: none;
+  }
+
+  :deep(.document-sheet-body) {
+    overflow: visible;
   }
 
   :deep(.document-sheet-top) {
@@ -6363,7 +6366,7 @@ button.ol-control-layer-switcher-close {
   position: fixed;
   bottom: var(--c2c-bottom-bar-height);
   /* the tab bar of a phone has the safe area already */
-  padding-bottom: calc(max(0px, env(safe-area-inset-bottom) - var(--c2c-bottom-bar-height)) + 0.9rem);
+  --sheet-padding-bottom: calc(max(0px, env(safe-area-inset-bottom) - var(--c2c-bottom-bar-height)) + 0.9rem);
 }
 
 /* the name of a highlighted document, on its right, as the labels of the map before (black with a 3px white halo),

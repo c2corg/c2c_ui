@@ -116,11 +116,11 @@ describe('DocumentSheet', () => {
         );
       define(sheet, {
         offsetHeight: () => Math.min(parseFloat(sheet.style.getPropertyValue('--sheet-height')) || 300, 900),
-        scrollHeight: () => 900,
       });
       sheet.getBoundingClientRect = () => ({ bottom: 708 }) as DOMRect;
       const top = wrapper.find('.document-sheet-top');
       define(top.element, { offsetHeight: () => 80 });
+      define(wrapper.find('.document-sheet-body').element, { scrollHeight: () => 820 });
       // the sheet is not in the document
       (wrapper.find('.document-sheet-handle').element as HTMLElement).setPointerCapture = () => {};
       const height = () => sheet.style.getPropertyValue('--sheet-height');
