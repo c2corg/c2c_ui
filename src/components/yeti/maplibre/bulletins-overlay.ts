@@ -1,7 +1,7 @@
 // The avalanche bulletins: the EAWS micro-regions of the c2c API (GeoJSON, polygons in degrees), the ones with no current
 // rating in grey below, the rated ones over them in the colour of their danger (a `match` expression on the id of the
 // region, as the ratings arrive), a diamond with the danger at the heart of each from zoom 11 (of OpenLayers), and the
-// popup of a region on a click (on its diamond only, once the colour is gone), or its bulletin at once on Yeti. On the
+// card of a region on a click (on its diamond only, once the colour is gone), or its bulletin at once on Yeti. On the
 // maps that offer it (the `snow-overlays` of C2cMap): Yeti adds it, the other maps load it when they first offer it
 import type {
   ExpressionSpecification,
@@ -26,7 +26,7 @@ import {
 import { diamondSvg, ICON_SIZE } from './diamond-icon';
 import { addSvgImage } from './icon-images';
 import { overlayScope, type OverlayHost, type Translate, visibility, type YetiOverlay } from './overlay';
-import BulletinPopup, { type BulletinPopupData } from './popups/BulletinPopup.vue';
+import BulletinSheet, { type BulletinSheetData } from './sheets/BulletinSheet.vue';
 
 import type { MapAnchors } from '@/components/map/map-extension';
 import { useYetixStore } from '@/components/yeti/yetix';
@@ -331,7 +331,7 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
             if (shown()) void loadRatings();
           }, delay);
         }
-        // true once the ratings are fetched again (the popup of a region then reads them anew)
+        // true once the ratings are fetched again (the card of a region then reads them anew)
         function loadRatings(): Promise<boolean> {
           const now = Date.now();
           if (ratingsLoading || (ratingsLoadedAt && now - ratingsLoadedAt < RATINGS_MAX_AGE && now < ratingsExpireAt)) {
@@ -403,13 +403,13 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
           deep: true,
         });
 
-        // the owner of the popup: hiding the overlay closes its card, not that of another overlay
+        // the owner of the card in the sheet: hiding the overlay closes its card, not that of another overlay
         const owner = Symbol(REGIONS);
         // the region of the card, to show a refreshed rating only on the card of that region
         let selected: string | null = null;
         const close = () => {
           selected = null;
-          if (host.popup.isOpen(owner)) host.popup.close(owner);
+          host.sheet.close(owner);
         };
         // only the cursor set here is taken away, not that of another overlay
         let hovering = false;
@@ -435,7 +435,7 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
           { immediate: true }
         );
 
-        // --- the popup of a region
+        // --- the card of a region
         const country = (code: string | null | undefined) => {
           if (!code) return null;
           try {
@@ -444,7 +444,7 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
             return code;
           }
         };
-        const ratingOf = (regionId: string): BulletinPopupData['rating'] => {
+        const ratingOf = (regionId: string): BulletinSheetData['rating'] => {
           const row: RatedRow | undefined = ratedRows(ratings).get(regionId);
           return row
             ? {
@@ -455,10 +455,9 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
               }
             : null;
         };
-        const show = (lngLat: [number, number], data: BulletinPopupData) => {
-          host.popup.open(
-            lngLat,
-            BulletinPopup,
+        const show = (data: BulletinSheetData, event?: MapMouseEvent) => {
+          host.sheet.open(
+            BulletinSheet,
             {
               data,
               'onOpen-bulletin': () => {
@@ -466,7 +465,9 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
                 close();
               },
             },
-            owner
+            event,
+            // a ski route under the click may still answer: it takes the place of the card
+            { owner, underRoutes: true }
           );
           selected = data.regionId;
         };
@@ -510,8 +511,7 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
               host.openBulletin({ regionId, name: region.name ?? regionId });
               return true;
             }
-            const lngLat: [number, number] = [event.lngLat.lng, event.lngLat.lat];
-            const data: BulletinPopupData = {
+            const data: BulletinSheetData = {
               regionId,
               name: region.name ?? null,
               country: country(region.country),
@@ -519,13 +519,13 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
             };
             // a long session: the ratings may be over by now, asked again for the next click
             void loadRatings().then((refreshed) => {
-              // the popup of the same region, still open (not closed, nor the one of another region or overlay since): shows
+              // the card of the same region, still open (not closed, nor the one of another region or overlay since): shows
               // the new rating
-              if (refreshed && selected === regionId && host.popup.isOpen(owner)) {
-                show(lngLat, { ...data, rating: ratingOf(regionId) });
+              if (refreshed && selected === regionId && host.sheet.isOpen(owner)) {
+                show({ ...data, rating: ratingOf(regionId) });
               }
             });
-            show(lngLat, data);
+            show(data, event);
             return true;
           },
         });

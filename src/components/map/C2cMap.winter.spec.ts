@@ -428,7 +428,7 @@ describe('C2cMap, the layers of winter', () => {
       await click(map);
       map.rendered = [];
       // the button of its card
-      (state.popups.at(-1)!.content as HTMLElement).querySelector<HTMLElement>('.button.is-primary')!.click();
+      document.querySelector<HTMLElement>('.bulletin-sheet .button.is-primary')!.click();
       await flushPromises();
     };
 
@@ -440,7 +440,7 @@ describe('C2cMap, the layers of winter', () => {
       map.rendered = [
         { layer: { id: 'yeti-bulletins-neutral' }, properties: { id: 'FR-03', name: 'Mont Blanc' }, geometry: {} },
       ];
-      const cardOpen = () => state.popups.some((popup) => popup.isOpen());
+      const cardOpen = () => wrapper.find('.bulletin-sheet').exists();
       await click(map);
       expect(cardOpen()).toBe(true);
       await escape();
@@ -451,11 +451,33 @@ describe('C2cMap, the layers of winter', () => {
       wrapper.vm.openSheet({ document_id: 1, type: 'r', locales: [{ title: 'A route' }] } as never);
       await flushPromises();
       expect(cardOpen()).toBe(false);
-      expect(wrapper.find('.document-sheet').exists()).toBe(true);
+      expect(wrapper.find('.document-sheet:not(.bulletin-sheet)').exists()).toBe(true);
 
       await click(map);
       expect(cardOpen()).toBe(true);
-      expect(wrapper.find('.document-sheet').exists()).toBe(false);
+      expect(wrapper.find('.document-sheet:not(.bulletin-sheet)').exists()).toBe(false);
+
+      // a ski route found under the click takes its place, and a click with Shift leaves the selection its sheet
+      await showRoutes();
+      map.zoom = 12;
+      // the regions have their diamond only there
+      vi.spyOn(map, 'project').mockReturnValue({ x: 10, y: 10 } as never);
+      map.rendered = [
+        {
+          layer: { id: 'yeti-bulletins-diamonds' },
+          properties: { id: 'FR-03', level: 3 },
+          geometry: { type: 'Point', coordinates: [6.8, 45.9] },
+        },
+      ];
+      await click(map);
+      expect(cardOpen()).toBe(true);
+      answers = [[route(1)]];
+      await click(map);
+      expect(cardOpen()).toBe(false);
+      expect(sheet(wrapper).exists()).toBe(true);
+      await click(map, { shiftKey: true });
+      expect(cardOpen()).toBe(false);
+      expect(sheet(wrapper).exists()).toBe(true);
       wrapper.unmount();
     });
     it('opens over the map, closed by its button or Escape', async () => {

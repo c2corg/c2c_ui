@@ -36,7 +36,7 @@ export const dataAvalancheIcon = (
     <circle cx="13" cy="19" r="1.5"></circle>
     </svg>`;
 
-// in the popups: the graphs of a nivose beacon and of the history of an FFVL beacon
+// in the sheets: the graphs of a nivose beacon and of the history of an FFVL beacon
 export const nivoseGraph =
   svgDataUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 37" width="50" height="37">
   <path d="m2 2h34v2h-34z" fill-opacity="0.5" />

@@ -14,6 +14,9 @@
           <router-link v-if="to" :to="to" :target="openInNewTab ? '_blank' : undefined" @click="onLinkClick">{{
             title
           }}</router-link>
+          <a v-else-if="href" :href="href" target="_blank" rel="noopener"
+            >{{ title }} <fa-icon class="document-sheet-external" icon="external-link-alt"
+          /></a>
           <template v-else>{{ title }}</template>
         </h2>
         <span v-if="$slots.subtitle" class="document-sheet-subtitle"><slot name="subtitle" /></span>
@@ -66,6 +69,8 @@ const props = defineProps<{
   title: string;
   /** Where the document is; none for what has no page (a ski route) */
   to?: RouteLocationRaw;
+  /** Its page on another site, for what has none here (a station) */
+  href?: string;
   /** Up to 3 facts, shown as tiles; the `tile-value` slot draws a value that is more than text */
   tiles?: SheetTile[];
   summary?: string;
@@ -216,6 +221,11 @@ function onLinkClick(event: MouseEvent) {
   a {
     color: var(--c2c-link-text, inherit);
   }
+}
+
+/* the title leads to another site */
+.document-sheet-external {
+  font-size: 0.7em;
 }
 
 /* the type, the range or the date, and small facts after it: one line if it fits */

@@ -42,6 +42,12 @@ describe('DocumentSheet', () => {
     expect(wrapper.find('a').exists()).toBe(false);
   });
 
+  it('links the title to another site for what has its page there', () => {
+    const link = mountSheet({ to: undefined, href: 'https://romma.example/1' }).find('h2 a');
+
+    expect(link.attributes()).toMatchObject({ href: 'https://romma.example/1', target: '_blank', rel: 'noopener' });
+  });
+
   it('links a thumbnail of the first image to the document, with a small open icon', () => {
     expect(mountSheet().find('.document-sheet-thumbnail').exists()).toBe(false);
 

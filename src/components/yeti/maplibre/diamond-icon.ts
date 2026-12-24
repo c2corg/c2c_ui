@@ -1,4 +1,4 @@
-// The diamond of IconBra (one source for the popup, the map and the chip of the layer panel), as the SVG of an image.
+// The diamond of IconBra (one source for the card, the map and the chip of the layer panel), as the SVG of an image.
 // A module of its own: the bulletins overlay (and turf with it) is only loaded where the bulletins are offered
 import { h, render } from 'vue';
 

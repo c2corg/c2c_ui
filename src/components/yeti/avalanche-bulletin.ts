@@ -10,7 +10,7 @@ export const isCurrent = ({ danger }: Pick<AvalancheDay, 'danger'>, now = Date.n
   !danger?.validEnd || Date.parse(danger.validEnd) > now;
 
 // The problems of a bulletin (EAWS avalancheProblems, and Météo-France's situations avalancheuses typiques, the same
-// ids): labels for ProblemIcon.vue (BulletinDetail.vue, the map layer's popup)
+// ids): labels for ProblemIcon.vue (BulletinDetail.vue, the card of a region)
 export function problemLabel($gettext: (text: string) => string, type: string): string {
   const labels: Record<string, string> = {
     new_snow: $gettext('New snow'),

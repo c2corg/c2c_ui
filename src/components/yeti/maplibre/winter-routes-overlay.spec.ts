@@ -162,24 +162,6 @@ describe('winterRoutesOverlay', () => {
     await flushPromises();
     expect(Yetix.winterRoutes).toEqual([]);
   });
-  it('does not close the card that a later click opened, when its answer comes', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch');
-    const host = fakeHost();
-    const Yetix = useYetixStore();
-    Yetix.setShowWinterRoute(true);
-    winterRoutesOverlay((text) => text).add(newMap() as never, anchors, host);
-    const [handler] = host.handlers;
-    let reply!: (value: Response) => void;
-    fetchSpy.mockImplementationOnce(() => new Promise<Response>((resolve) => (reply = resolve)));
-    click(undefined as never, handler);
-    // another overlay takes the next click and opens its card: with shift, which keeps the selection asked
-    host.click(true);
-    reply(routeResponse(route(1)));
-    await flushPromises();
-    expect(host.popup.close).not.toHaveBeenCalled();
-    // the selection is still the answer to its click
-    expect(Yetix.winterRoutes.map((r) => r.properties.id)).toEqual([1]);
-  });
   it('drops the answer when a later click that it did not get came, or another sheet, or the layer hidden', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
     const host = fakeHost();
@@ -201,7 +183,6 @@ describe('winterRoutesOverlay', () => {
     await ask(() => host.state.resets++);
     await ask(() => Yetix.setShowWinterRoute(false));
     expect(Yetix.winterRoutes).toEqual([]);
-    expect(host.popup.close).not.toHaveBeenCalled();
   });
   it('leaves the click to a document or a track under the pointer, and selects nothing on a map without selection', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => answer(route(1)));
@@ -243,16 +224,6 @@ describe('winterRoutesOverlay', () => {
     Yetix.setWinterRoutes([route(1)]);
     overlay.remove();
     expect(Yetix.winterRoutes).toEqual([]);
-  });
-  it('closes the card another layer opened under the click that found the route', async () => {
-    vi.spyOn(globalThis, 'fetch').mockImplementation(() => answer(route(1)));
-    const host = fakeHost();
-    const Yetix = useYetixStore();
-    Yetix.setShowWinterRoute(true);
-    winterRoutesOverlay((text) => text).add(newMap() as never, anchors, host);
-    click(undefined as never, host.handlers[0]);
-    await flushPromises();
-    expect(host.popup.close).toHaveBeenCalledOnce();
   });
   it('asks for the clicked ground point in the WMS window when the map is tilted', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => answer(route(1)));

@@ -537,21 +537,27 @@
       </template>
     </div>
 
-    <!-- the tracks under a click or a tap, in the map: the most recent outings first -->
-    <div
-      v-if="showDensityOverlays"
-      v-show="trackPanelEntries.length && !sheetFromChooser"
-      class="ol-track-panel"
-      :class="{ 'is-opening': !trackPanelReady }"
+    <!-- the tracks under a click or a tap, in the sheet of the map: the most recent outings first. Kept, hidden, behind the
+         sheet of one of them -->
+    <document-sheet
+      v-if="showDensityOverlays && trackPanelEntries.length"
+      v-show="!sheetFromChooser"
+      class="map-document-sheet ol-track-panel"
+      :class="sheetClass"
+      :style="sheetBelow ? sheetStyle : undefined"
+      :title="$gettext('Tracks here')"
+      :opening="!trackPanelReady"
+      @close="closeTrackPanel"
     >
-      <header>
-        <strong>{{ $gettext('Tracks here') }}</strong>
-        <button type="button" class="delete" :aria-label="$gettext('Close')" @click="closeTrackPanel" />
-      </header>
-      <p v-if="trackPanelTruncated" class="track-panel-note">
-        {{ $gettext('Only the most recent ones are listed') }}
-        <template v-if="trackPanelCount">({{ trackPanelCount.count }}{{ trackPanelCount.capped ? '+' : '' }})</template>
-      </p>
+      <template #icon><fa-icon icon="route" /></template>
+      <template v-if="trackPanelTruncated" #meta>
+        <span>
+          {{ $gettext('Only the most recent ones are listed') }}
+          <template v-if="trackPanelCount"
+            >({{ trackPanelCount.count }}{{ trackPanelCount.capped ? '+' : '' }})</template
+          >
+        </span>
+      </template>
       <ul>
         <li
           v-for="entry of trackPanelEntries"
@@ -600,7 +606,7 @@
           />
         </li>
       </ul>
-    </div>
+    </document-sheet>
 
     <!-- the document clicked or tapped: what it is, its first image, links to its page -->
     <map-document-sheet
@@ -685,7 +691,6 @@ import {
   computed,
   defineAsyncComponent,
   nextTick,
-  getCurrentInstance,
   markRaw,
   onBeforeUnmount,
   onMounted,
@@ -700,6 +705,7 @@ import { useRoute, useRouter, type LocationQueryRaw, type RouteLocationRaw } fro
 
 import './map-controls.css';
 import BiodivInformation from './BiodivInformation.vue';
+import DocumentSheet from './DocumentSheet.vue';
 import LayerButton from './LayerButton.vue';
 import MapDocumentSheet from './MapDocumentSheet.vue';
 import MapEditToolbar, { type MapEditAction } from './MapEditToolbar.vue';
@@ -780,6 +786,7 @@ import {
   type MapLoaded,
   type MapPointerHandler,
   type OverlaySheet,
+  type SheetOwner,
   POINTER_PRIORITY,
   layerPanelOrder,
   pointerHandlers,
@@ -821,7 +828,6 @@ import {
   withMapUrl,
 } from './map-url-state';
 import { dotGlyph, lineGlyph } from './overlay-glyphs';
-import { createPopup, type OverlayPopup } from './overlay-popup';
 import type { Waypoint as CameraWaypoint } from './panorama-peaks';
 import { scrollPassthrough } from './scroll-passthrough';
 import { dockedSheetHeight, sheetPlacement } from './sheet-placement';
@@ -2574,7 +2580,13 @@ function openDocument(document: C2cDocument, newTab: boolean) {
 
 const sheetDocument = shallowRef<C2cDocument | null>(null);
 // a sensitive area clicked or tapped, in its place (openProtectionCard)
-const protectionSheet = shallowRef<{ component: Component; props: Record<string, unknown> } | null>(null);
+const protectionSheet = shallowRef<{
+  component: Component;
+  props: Record<string, unknown>;
+  owner: SheetOwner;
+} | null>(null);
+// the tracks under a click or a tap, to choose from ("Tracks here")
+const trackPanelEntries = shallowRef<TrackEntry[]>([]);
 // a map too low for the sheet (the box of a document page): it hangs below it, over what follows (the elevation
 // profile), and the map stays in sight
 const SHEET_BELOW_MAX_HEIGHT = 450;
@@ -2596,7 +2608,9 @@ const sheetClass = computed(() => ({
 const sheetStyle = shallowRef<Record<string, string> | undefined>();
 function placeSheet() {
   const map = rootElementEl.value;
-  if (!map || !(sheetDocument.value || routeSheetShown.value || protectionSheet.value) || !sheetBelow.value) return;
+  const open =
+    sheetDocument.value || routeSheetShown.value || protectionSheet.value || trackPanelEntries.value.length > 0;
+  if (!map || !open || !sheetBelow.value) return;
   // the side menu covers the page at its left: the room it leaves is where the page starts
   const pageLeft = window.document.querySelector('.page-content')?.getBoundingClientRect().left ?? 0;
   const mapBox = map.getBoundingClientRect();
@@ -2614,7 +2628,9 @@ const selectedRoutes = computed(() =>
   props.skiRoutesSelectable && props.snowOverlays && Yetix.showWinterRoute ? Yetix.winterRoutes : []
 );
 const routeSheetShown = computed(() => selectedRoutes.value.length > 0);
-watch([sheetDocument, routeSheetShown, protectionSheet, sheetBelow, mapSize], placeSheet, { flush: 'post' });
+watch([sheetDocument, routeSheetShown, protectionSheet, trackPanelEntries, sheetBelow, mapSize], placeSheet, {
+  flush: 'post',
+});
 // false just after a tap opened the sheet: the click that follows it would land on its links
 const sheetReady = ref(true);
 let sheetTimeout: ReturnType<typeof setTimeout> | undefined;
@@ -2622,21 +2638,22 @@ let stopFollowSheet: (() => void) | undefined;
 
 // below a low map, or at the bottom of a map that goes under the window (or the tab bar of a phone), the sheet may be
 // out of sight: the page follows it as it grows. Nothing moves when it shows whole
-function followShownSheet(selector = '.map-document-sheet') {
+function followShownSheet() {
   stopFollowSheet?.();
   stopFollowSheet = undefined;
   nextTick(() => {
-    const sheet = rootElementEl.value?.querySelector<HTMLElement>(selector);
+    const sheet = rootElementEl.value?.querySelector<HTMLElement>(
+      sheetFromChooser.value ? '.map-document-sheet:not(.ol-track-panel)' : '.map-document-sheet'
+    );
     // docked: in the window already
-    if (sheet?.classList.contains('map-document-sheet') && sheetBelow.value && sheetDocked.value) return;
+    if (sheetBelow.value && sheetDocked.value) return;
     if (sheet && rootElementEl.value) stopFollowSheet = followSheet(sheet, rootElementEl.value);
   });
 }
 
 function openSheet(document: C2cDocument, key: string | null, touch: boolean) {
   hideTrackTooltip();
-  // one sheet or card at a time, and no more answer for the ski routes asked before
-  overlayPopup?.close();
+  // one sheet at a time, and no more answer for the ski routes asked before
   resetCount++;
   clearRoutes();
   closeProtectionSheet();
@@ -2688,6 +2705,7 @@ useEscapeLayer(
 function onSheetOutsideClick(event: MouseEvent) {
   if (!sheetBelow.value || rootElementEl.value?.contains(event.target as Node)) return;
   if (sheetDocument.value) closeSheet();
+  else closeTrackPanel();
   if (routeSheetShown.value) closeRouteSheet();
   closeProtectionSheet();
 }
@@ -2815,15 +2833,20 @@ function hasDocumentAt(event: MapMouseEvent) {
 // button. The clicks are counted: an answer of the Swiss federal map that comes after another click is not wanted. The
 // airspaces have their card there too (the `sheet` of the overlays)
 let protectionClicks = 0;
-function openProtectionCard(component: Component, props: Record<string, unknown>, touch = false) {
+function openProtectionCard(
+  component: Component,
+  props: Record<string, unknown>,
+  touch = false,
+  owner: SheetOwner = component
+) {
   closeSheet();
+  closeTrackPanel();
   if (routeSheetShown.value) closeRouteSheet();
-  overlayPopup?.close();
   // after a tap, the click a phone sends must not follow its links
   sheetReady.value = !touch;
   if (touch) sheetTimeout = setTimeout(() => (sheetReady.value = true), 500);
   hideProtectionTooltip();
-  protectionSheet.value = { component: markRaw(component), props };
+  protectionSheet.value = { component: markRaw(component), props, owner };
   followShownSheet();
 }
 function closeProtectionSheet() {
@@ -2967,12 +2990,10 @@ function anchors(): MapAnchors {
 
 // --- the overlays of the map (default-overlays.ts), removed with it ---
 
-const appContext = getCurrentInstance()!.appContext;
 const mapOverlays: YetiOverlay[] = [...defaultOverlays($gettext), newAirspacesOverlay()];
 onBeforeUnmount(() => mapOverlays.forEach((overlay) => overlay.remove()));
 
 // the clicks of the map, counted for the answers that come after them (MapContext)
-let clickCount = 0;
 let resetCount = 0;
 // whether the last one was with Shift
 let shiftClick = false;
@@ -2981,7 +3002,6 @@ const mapContext: MapContext = {
   // hidden while the flyover plays (the choice is kept: they are back after it)
   airspacesOverlay: () => props.airspacesOverlay && !flyover.value,
   skiRoutesSelectable: () => props.skiRoutesSelectable,
-  clickCount: () => clickCount,
   resetCount: () => resetCount,
   hasDocumentAt,
 };
@@ -3031,35 +3051,26 @@ watch(
   }
 );
 
-// The popup of the overlays (a station, the region of a bulletin): one card or sheet at a time, closed by Escape as the
-// sheets are
-let overlayPopup: OverlayPopup | undefined;
-const popupOpen = ref(false);
-useEscapeLayer(popupOpen, () => overlayPopup?.close());
-function onPopupToggle(open: boolean) {
-  popupOpen.value = open;
-  if (!open) return;
-  closeTrackPanel();
-  closeSheet();
-  closeProtectionSheet();
-  // not what a click with Shift adds to; the answer still asked for a ski route under the click comes after
-  if (!shiftClick) clearRoutes();
-}
-
 function notifyLoaded(created: MapLibreMap) {
-  const popup = createPopup(created, appContext, onPopupToggle);
-  overlayPopup = popup;
   const sheet: OverlaySheet = {
-    open: (component, cardProps, event) => openProtectionCard(component, cardProps, isTouch(event)),
-    close: (component) => {
-      if (protectionSheet.value?.component === component) closeProtectionSheet();
+    open(component, cardProps, event, { owner, underRoutes = false } = {}) {
+      if (underRoutes && routeSheetShown.value) {
+        // the click with Shift is for the selection of the ski routes, whose sheet stays
+        if (shiftClick) return;
+        // without: only the selection goes, the answer for a route under this click is still wanted
+        clearRoutes();
+      }
+      openProtectionCard(component, cardProps, !!event && isTouch(event), owner);
     },
+    close: (owner) => {
+      if (protectionSheet.value?.owner === owner) closeProtectionSheet();
+    },
+    isOpen: (owner) => protectionSheet.value?.owner === owner,
   };
-  const loaded: MapLoaded = { map: created, anchors: anchors(), popup, sheet, context: mapContext };
+  const loaded: MapLoaded = { map: created, anchors: anchors(), sheet, context: mapContext };
   const host: OverlayHost = {
     ...mapContext,
     addPointerHandler,
-    popup,
     sheet,
     setAttributions,
     openBulletin: (bulletin) => (openedBulletin.value = bulletin),
@@ -3088,7 +3099,6 @@ function hitsFor(handler: MapPointerHandler, event: MapMouseEvent) {
 }
 
 function dispatchClick(event: MapMouseEvent) {
-  clickCount++;
   shiftClick = !!(event.originalEvent as MouseEvent | undefined)?.shiftKey;
   if (!shiftClick) resetCount++;
   // the card of a sensitive area goes with any click in the map, even one a handler before the documents takes (a
@@ -3325,8 +3335,7 @@ const densityUnavailable = ref(false);
 const densityOn = computed(() => DENSITY_TYPES.some((type) => densityEnabled[type]));
 // the tracks drawn, by key, with the ones of the panel
 const tracks = new Map<string, TrackEntry>();
-// the tracks under a click or a tap, to choose from; only the most recent ones (a place too busy to draw its tracks)
-const trackPanelEntries = shallowRef<TrackEntry[]>([]);
+// only the most recent tracks are in the list (a place too busy to draw its tracks)
 const trackPanelTruncated = ref(false);
 // how many documents there are in all, when the API knows, and whether there are even more
 const trackPanelCount = ref<{ count: number; capped: boolean } | null>(null);
@@ -3674,7 +3683,6 @@ let trackPanelTimeout: ReturnType<typeof setTimeout> | undefined;
 let recentRequest: AbortController | undefined;
 
 function openTrackPanel(entries: TrackEntry[], touch: boolean) {
-  overlayPopup?.close();
   // one of them at a time, and no more answer for the ski routes asked before
   closeRouteSheet();
   closeSheet();
@@ -3686,7 +3694,7 @@ function openTrackPanel(entries: TrackEntry[], touch: boolean) {
   clearTimeout(trackPanelTimeout);
   trackPanelReady.value = !touch;
   if (touch) trackPanelTimeout = setTimeout(() => (trackPanelReady.value = true), 500);
-  followShownSheet('.ol-track-panel');
+  followShownSheet();
 }
 
 function closeTrackPanel() {
@@ -6262,44 +6270,9 @@ button.ol-control-layer-switcher-close {
 }
 
 .ol-track-panel {
-  position: absolute;
-  /* over the credits of the map, under the drawer of the layers */
-  z-index: 4;
-  right: 0.5em;
-  bottom: calc(0.5em + var(--map-inset-bottom));
-  left: 0.5em;
-  max-width: 380px;
-  margin-left: auto;
-  max-height: 70%;
-  display: flex;
-  flex-direction: column;
-  background: var(--app-surface);
-  color: var(--c2c-text);
-  border-radius: 4px;
-  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
-
-  header {
-    display: flex;
-    flex: none;
-    align-items: center;
-    justify-content: space-between;
-    padding: 6px 10px;
-    border-bottom: 1px solid var(--c2c-grey-lighter);
-  }
-
-  .track-panel-note {
-    flex: none;
-    margin: 0;
-    padding: 4px 10px;
-    font-size: 0.85em;
-    color: var(--c2c-grey-dark);
-    border-bottom: 1px solid var(--c2c-grey-lighter);
-  }
-
   ul {
-    margin: 0;
+    margin: 0 -1rem;
     padding: 0;
-    overflow-y: auto;
     list-style: none;
   }
 
@@ -6307,7 +6280,7 @@ button.ol-control-layer-switcher-close {
     display: flex;
     align-items: center;
     gap: 0.6em;
-    padding: 6px 10px;
+    padding: 6px 1rem;
 
     &:hover {
       background: var(--c2c-hover-background);
@@ -6375,10 +6348,6 @@ button.ol-control-layer-switcher-close {
   bottom: var(--c2c-bottom-bar-height);
   /* the tab bar of a phone has the safe area already */
   padding-bottom: calc(max(0px, env(safe-area-inset-bottom) - var(--c2c-bottom-bar-height)) + 0.9rem);
-}
-
-.ol-track-panel.is-opening {
-  pointer-events: none;
 }
 
 /* the name of a highlighted document, on its right, as the labels of the map before (black with a 3px white halo),

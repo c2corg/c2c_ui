@@ -56,8 +56,8 @@ describe('C2cMap, for its owner', () => {
       expect(stack.indexOf(anchors.lines!)).toBeGreaterThan(stack.indexOf(anchors.overlays!));
       expect(stack.indexOf(anchors.points!)).toBeGreaterThan(stack.indexOf(anchors.lines!));
       expect(anchors.top).toBeUndefined();
-      // the popup of the map: its owner's cards and its own share it
-      expect(events[0][0].popup).toMatchObject({ open: expect.any(Function), close: expect.any(Function) });
+      // the sheet of the map: its owner's cards and its own share it
+      expect(events[0][0].sheet).toMatchObject({ open: expect.any(Function), close: expect.any(Function) });
       wrapper.unmount();
     });
     it('keeps the layers added at the anchors where they are when the base layer, the slopes or 2D and 3D change', async () => {
