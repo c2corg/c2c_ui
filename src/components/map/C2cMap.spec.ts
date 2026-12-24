@@ -2799,7 +2799,11 @@ describe('C2cMap', () => {
       // zoomed out: the areas are hidden, those of the view are not loaded
       state.zoom = 9;
       const { wrapper, map } = await mountMap({ checkProtectionAreas: true, documents: [route] });
-      await moveTo(map, viewAround(6.8, 45.9, 40000));
+      // two moves before the answer (the map loads and fits the route at once): asked once
+      map.extent = viewAround(6.8, 45.9, 40000);
+      map.fire('moveend');
+      map.fire('moveend');
+      await flushPromises();
       expect(fetchData).toHaveBeenCalledTimes(1);
       // a few hundred metres around the point of the route, not the view
       const [west, south, east, north] = fetchData.mock.calls[0]![0];

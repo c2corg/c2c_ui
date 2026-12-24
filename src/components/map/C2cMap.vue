@@ -4049,6 +4049,8 @@ function loadProtectionAreas() {
     extent = [view[0] - margin, view[1] - margin, view[2] + margin, view[3] + margin];
   } else if (points.length) {
     extent = pointsExtent(points);
+    // asked already: the map loads and moves at once
+    if (protectionAreasExtents.some((loaded) => contains(loaded, extent))) return;
   } else {
     // zoomed out, the areas are hidden: nothing to load
     return;
