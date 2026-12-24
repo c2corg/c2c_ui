@@ -3,36 +3,62 @@
        what it is, a few facts, its first image; from the bottom. The title and the thumbnail are real links (long press:
        the menu of the system; Ctrl, Cmd, middle click: another tab). Its own pointers and wheel, not those of the view
        under it -->
-  <section class="document-sheet" :class="{ 'is-opening': opening }" :aria-label="title" @pointerdown.stop @wheel.stop>
-    <div v-if="$slots.back" class="document-sheet-back"><slot name="back" /></div>
-    <div class="document-sheet-head">
-      <span class="document-sheet-icon" aria-hidden="true">
-        <slot name="icon" />
-      </span>
-      <div class="document-sheet-title">
-        <h2>
-          <router-link v-if="to" :to="to" :target="openInNewTab ? '_blank' : undefined" @click="onLinkClick">{{
-            title
-          }}</router-link>
-          <template v-else>{{ title }}</template>
-        </h2>
-        <span v-if="$slots.subtitle" class="document-sheet-subtitle"><slot name="subtitle" /></span>
+  <section
+    ref="sheetEl"
+    class="document-sheet"
+    :class="{ 'is-opening': opening, 'is-dragging': dragging, 'is-title-only': size === 'title' }"
+    :style="style"
+    :aria-label="title"
+    @pointerdown.stop
+    @wheel.stop
+  >
+    <!-- stays in sight when the sheet scrolls, and sizes it (sheet-drag.ts) -->
+    <div
+      ref="topEl"
+      class="document-sheet-top"
+      @pointerdown="onPointerdown"
+      @pointermove="onPointermove"
+      @pointerup="onPointerup"
+      @pointercancel="onPointerup"
+      @click.capture="onClickCapture"
+    >
+      <button
+        ref="handleEl"
+        type="button"
+        class="document-sheet-handle"
+        :aria-label="$gettext('Resize the panel')"
+        @click="toggle"
+      />
+      <div v-if="$slots.back" class="document-sheet-back"><slot name="back" /></div>
+      <div class="document-sheet-head">
+        <span class="document-sheet-icon" aria-hidden="true">
+          <slot name="icon" />
+        </span>
+        <div class="document-sheet-title">
+          <h2>
+            <router-link v-if="to" :to="to" :target="openInNewTab ? '_blank' : undefined" @click="onLinkClick">{{
+              title
+            }}</router-link>
+            <template v-else>{{ title }}</template>
+          </h2>
+          <span v-if="$slots.subtitle" class="document-sheet-subtitle"><slot name="subtitle" /></span>
+        </div>
+        <router-link
+          v-if="thumbnail && to"
+          :to="to"
+          :target="openInNewTab ? '_blank' : undefined"
+          class="document-sheet-thumbnail"
+          :aria-label="$gettext('Open the document')"
+          @click="onLinkClick"
+        >
+          <thumbnail :img="thumbnail" size="SI" alt="" />
+          <span class="document-sheet-thumbnail-open" aria-hidden="true"><fa-icon icon="external-link-alt" /></span>
+        </router-link>
+        <slot name="head-actions" />
+        <button type="button" class="document-sheet-close" :aria-label="$gettext('Close')" @click="$emit('close')">
+          <fa-icon icon="xmark" />
+        </button>
       </div>
-      <router-link
-        v-if="thumbnail && to"
-        :to="to"
-        :target="openInNewTab ? '_blank' : undefined"
-        class="document-sheet-thumbnail"
-        :aria-label="$gettext('Open the document')"
-        @click="onLinkClick"
-      >
-        <thumbnail :img="thumbnail" size="SI" alt="" />
-        <span class="document-sheet-thumbnail-open" aria-hidden="true"><fa-icon icon="external-link-alt" /></span>
-      </router-link>
-      <slot name="head-actions" />
-      <button type="button" class="document-sheet-close" :aria-label="$gettext('Close')" @click="$emit('close')">
-        <fa-icon icon="xmark" />
-      </button>
     </div>
 
     <dl v-if="tiles?.length" class="document-sheet-facts">
@@ -54,7 +80,10 @@
 </template>
 
 <script setup lang="ts">
+import { useTemplateRef, watch } from 'vue';
 import type { RouteLocationRaw } from 'vue-router';
+
+import { useSheetDrag } from './sheet-drag';
 
 import Thumbnail from '@/components/generics/Thumbnail.vue';
 import type { Image } from '@/js/image-urls';
@@ -78,6 +107,16 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ close: []; open: [] }>();
 
+const { size, dragging, style, onPointerdown, onPointermove, onPointerup, onClickCapture, toggle, reset } =
+  useSheetDrag(
+    useTemplateRef<HTMLElement>('sheetEl'),
+    useTemplateRef<HTMLElement>('topEl'),
+    useTemplateRef<HTMLElement>('handleEl'),
+    () => emit('close')
+  );
+// another summit, another area in the same sheet
+watch(() => props.title, reset);
+
 // the router follows the link itself; the parents are told when it leaves the view (the panorama closes)
 function onLinkClick(event: MouseEvent) {
   if (!props.openInNewTab && !opensInNewTab(event)) emit('open');
@@ -95,9 +134,10 @@ function onLinkClick(event: MouseEvent) {
   flex-direction: column;
   gap: 0.75rem;
   max-width: 30rem;
-  max-height: min(75vh, calc(100% - 1.5rem));
+  /* the size the user gave it, or the one of the map (placeSheet) */
+  max-height: var(--sheet-height, var(--sheet-max-height, min(75vh, calc(100% - 1.5rem))));
   margin: 0 auto;
-  padding: 1.1rem 1rem calc(env(safe-area-inset-bottom) + 0.9rem);
+  padding: 0 1rem calc(env(safe-area-inset-bottom) + 0.9rem);
   overflow-y: auto;
   overscroll-behavior: contain;
   border-radius: 16px 16px 0 0;
@@ -108,8 +148,53 @@ function onLinkClick(event: MouseEvent) {
   touch-action: auto;
   user-select: text;
   container-type: inline-size;
+  transition: max-height 0.2s ease-out;
 
-  /* the handle of a bottom sheet */
+  /* follows the finger as it is */
+  &.is-dragging {
+    transition: none;
+  }
+
+  &.is-dragging,
+  &.is-title-only {
+    overflow: hidden;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+/* no light track over a dark sheet */
+.document-sheet::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* over what scrolls under it, from side to side */
+.document-sheet-top {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  margin: 0 -1rem -0.4rem;
+  padding: 1.1rem 1rem 0.4rem;
+  background: var(--app-surface, white);
+  /* a finger sizes the sheet with it */
+  touch-action: none;
+}
+
+/* the handle of a bottom sheet: the bar, and the room around it */
+.document-sheet-handle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  width: 100%;
+  height: 1.1rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: ns-resize;
+
   &::before {
     content: '';
     position: absolute;
@@ -120,6 +205,10 @@ function onLinkClick(event: MouseEvent) {
     transform: translateX(-50%);
     border-radius: 2px;
     background: var(--c2c-grey-lighter);
+  }
+
+  &:hover::before {
+    background: var(--c2c-grey);
   }
 }
 
