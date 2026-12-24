@@ -134,6 +134,16 @@ describe('ItinevertLandingSearch', () => {
     expect(wrapper.find('.landing-search-new').exists()).toBe(true);
   });
 
+  it('reads the hubs again when the date changes (their cache is that of a date)', async () => {
+    const { wrapper } = await mountForm();
+    getHubs.mockClear();
+    await wrapper.find('input[type=date]').setValue('2026-12-19');
+    await flushPromises();
+
+    expect(getHubs).toHaveBeenCalledTimes(1);
+    expect(getHubs).toHaveBeenCalledWith(expect.any(Number), expect.any(Number), '2026-12-19', '38185');
+  });
+
   it('stays on the page with a message when the search fails', async () => {
     getReachable.mockRejectedValue({ response: { data: { errors: [{ description: 'date_out_of_range' }] } } });
     const { wrapper, router } = await mountForm();
