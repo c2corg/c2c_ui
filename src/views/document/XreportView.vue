@@ -63,6 +63,7 @@
             v-if="hasProtectionArea"
             :document-type="document.type"
             :areas="crossedAreas"
+            :activities="[document.event_activity]"
             :swiss="!crossedAreas.length"
           />
           <div style="clear: both" />

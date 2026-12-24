@@ -129,6 +129,7 @@ import {
   ruleFallbackIcon,
   rulePictogram,
   ruleTip,
+  sortRules,
 } from '@/components/map/biodiv-advice';
 import { biodivKindOf, biodivRuleName, type BiodivRule } from '@/components/map/biodiv-areas';
 import type { CrossedArea } from '@/components/map/protection-crossing';
@@ -144,6 +145,11 @@ const props = defineProps({
     type: Array as PropType<CrossedArea[]>,
     default: () => [],
   },
+  // the activities of the document: the regulations that matter most to them first
+  activities: {
+    type: Array as PropType<string[] | null>,
+    default: null,
+  },
   // a Swiss area, which comes without detail: the generic sentence
   swiss: {
     type: Boolean,
@@ -155,11 +161,34 @@ const { $gettext, $ngettext, $dateUtils } = useGlobalProperties();
 
 const MONTHS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 
-const several = computed(() => props.areas.length > 1);
+// the areas, one polygon cut in several by Biodiv'Sports once (same name, kind, months and regulations: the grouse
+// areas of a valley), their regulations those that matter most to the practice first
+const shownAreas = computed(() => {
+  const areas = new Map<string, CrossedArea>();
+  for (const area of props.areas) {
+    const key = JSON.stringify([
+      area.title,
+      area.kind,
+      area.period,
+      area.aerial,
+      area.rules.map(({ code }) => code).sort(),
+    ]);
+    const same = areas.get(key);
+    if (same) {
+      same.description ||= area.description;
+      same.infoUrl ||= area.infoUrl;
+    } else {
+      areas.set(key, { ...area, rules: sortRules(area.rules, props.activities) });
+    }
+  }
+  return [...areas.values()];
+});
+
+const several = computed(() => shownAreas.value.length > 1);
 
 // one area: where the document is; several: how many, how many by law, how many this month
 const intro = computed(() => {
-  const count = props.areas.length;
+  const count = shownAreas.value.length;
   if (count === 1) {
     switch (props.documentType) {
       case 'r':
@@ -173,11 +202,11 @@ const intro = computed(() => {
     }
   }
   const parts = [countLabel(count)];
-  const regulated = props.areas.filter((area) => isRegulatedArea(area.kind, area.rules)).length;
+  const regulated = shownAreas.value.filter((area) => isRegulatedArea(area.kind, area.rules)).length;
   if (regulated) {
     parts.push($ngettext('%{n} regulated', '%{n} regulated', regulated));
   }
-  const now = props.areas.filter((area) => inForce(area.period)).length;
+  const now = shownAreas.value.filter((area) => inForce(area.period)).length;
   if (now) {
     parts.push($ngettext('%{n} in force this month', '%{n} in force this month', now));
   }
@@ -212,7 +241,7 @@ const genericLabel = computed(() => {
 
 // those in force this month first, then those set by law
 const sortedAreas = computed(() =>
-  props.areas
+  shownAreas.value
     .map((area, index) => ({ area, index }))
     .sort(
       (a, b) =>
@@ -223,7 +252,7 @@ const sortedAreas = computed(() =>
     .map(({ area }) => area)
 );
 
-// the rules of all the areas, each once
+// the rules of all the areas, each once, those that matter most to the practice first
 const allRules = computed(() => {
   const rules = new Map<string, BiodivRule>();
   for (const area of sortedAreas.value) {
@@ -231,12 +260,12 @@ const allRules = computed(() => {
       if (!rules.has(rule.code)) rules.set(rule.code, rule);
     }
   }
-  return [...rules.values()];
+  return sortRules([...rules.values()], props.activities);
 });
 
 // "2 areas": how many areas set a rule
 const ruleAreasLabel = (rule: BiodivRule) => {
-  const count = props.areas.filter((area) => area.rules.some(({ code }) => code === rule.code)).length;
+  const count = shownAreas.value.filter((area) => area.rules.some(({ code }) => code === rule.code)).length;
   return $ngettext('%{n} area', '%{n} areas', count);
 };
 

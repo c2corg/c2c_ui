@@ -77,6 +77,76 @@ const ruleTips = ($gettext: Gettext): Record<string, string | undefined> => ({
 
 export const ruleTip = (rule: BiodivRule, $gettext: Gettext) => ruleTips($gettext)[rule.code];
 
+// the regulations of a practice, by the activities of c2c (and the activity of an incident): those that forbid it,
+// those that limit it
+const PRACTICE_RULES: { activities: string[]; forbidden: string[]; regulated: string[] }[] = [
+  {
+    activities: ['skitouring'],
+    forbidden: ['SKI-TOURING-FORBIDDEN', 'SKIING-FORBIDDEN'],
+    regulated: ['SKIING-REGULATED'],
+  },
+  {
+    activities: [
+      'rock_climbing',
+      'mountain_climbing',
+      'ice_climbing',
+      'snow_ice_mixed',
+      'sport_climbing',
+      'multipitch_climbing',
+      'alpine_climbing',
+    ],
+    forbidden: ['CLIMBING-FORBIDDEN'],
+    regulated: ['CLIMBING-REGULATED', 'BOLTING-FORBIDDEN'],
+  },
+  { activities: ['mountain_biking'], forbidden: ['BIKES-FORBIDDEN'], regulated: [] },
+  {
+    activities: ['paragliding'],
+    forbidden: ['PARAGLIDING-FORBIDDEN', 'HANGGLIDER-FORBIDDEN'],
+    regulated: ['NON-MOTORIZED-AIRCRAFT-REGULATED'],
+  },
+];
+
+// on foot, everyone: to the take-off, to the foot of the cliff
+const ON_FOOT_FORBIDDEN = ['PEDESTRIAN-FORBIDDEN'];
+const ON_FOOT_REGULATED = ['PEDESTRIAN-REGULATED', 'OUTOFTRAIL-FORBIDDEN'];
+
+// what one does during the outing, whatever the practice
+const CONDUCT = [
+  'BIVOUAC-FORBIDDEN',
+  'BIVOUAC-REGULATED',
+  'CAMPING-FORBIDDEN',
+  'DOGS-FORBIDDEN',
+  'DOGS-LEASH',
+  'NOISE-FORBIDDEN',
+  'FIRE-FORBIDDEN',
+  'WASTE-FORBIDDEN',
+  'DRONE-FORBIDDEN',
+  'FEEDINGWILDLIFE-FORBIDDEN',
+  'SMOKING-FORBIDDEN',
+];
+
+// how much a regulation matters to the practice of the document: 0 it forbids it, 1 it limits it, 2 what to do on the
+// way, 3 the rest (picking, cars, hunting, the other practices). Without activities (a waypoint), every practice counts
+function ruleImportance(code: string, activities: readonly string[] | null | undefined): number {
+  const practices = PRACTICE_RULES.filter(
+    (practice) => !activities?.length || practice.activities.some((activity) => activities.includes(activity))
+  );
+  if (ON_FOOT_FORBIDDEN.includes(code) || practices.some(({ forbidden }) => forbidden.includes(code))) {
+    return 0;
+  }
+  if (ON_FOOT_REGULATED.includes(code) || practices.some(({ regulated }) => regulated.includes(code))) {
+    return 1;
+  }
+  return CONDUCT.includes(code) ? 2 : 3;
+}
+
+// the regulations, those that matter most to the practice first; the order of Biodiv'Sports otherwise
+export const sortRules = (rules: BiodivRule[], activities?: readonly string[] | null): BiodivRule[] =>
+  rules
+    .map((rule, index) => ({ rule, index, importance: ruleImportance(rule.code, activities) }))
+    .sort((a, b) => a.importance - b.importance || a.index - b.index)
+    .map(({ rule }) => rule);
+
 // the pictogram of a regulation, or null: some have none ("NONE.svg")
 export const rulePictogram = (rule: BiodivRule) =>
   rule.pictogram && !/\/NONE\.svg$/i.test(rule.pictogram) ? rule.pictogram : null;

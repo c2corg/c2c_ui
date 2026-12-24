@@ -59,19 +59,22 @@ describe('ProtectionAreasNotice', () => {
   });
 
   it('shows the pictograms of the rules with their meaning, and marks the area as regulated', async () => {
-    const wrapper = mountNotice([
-      area({
-        kind: 'nature-reserve',
-        rules: [
-          {
-            code: 'DOGS-LEASH',
-            name: 'Chiens autorisés, tenus en laisse',
-            pictogram: 'https://biodiv-sports.fr/media/upload/rules/DOGS-LEASH_111.svg',
-          },
-          { code: 'CLIMBING-REGULATED', name: 'Escalade réglementée', pictogram: 'https://x/NONE.svg' },
-        ],
-      }),
-    ]);
+    const wrapper = mountNotice(
+      [
+        area({
+          kind: 'nature-reserve',
+          rules: [
+            {
+              code: 'DOGS-LEASH',
+              name: 'Chiens autorisés, tenus en laisse',
+              pictogram: 'https://biodiv-sports.fr/media/upload/rules/DOGS-LEASH_111.svg',
+            },
+            { code: 'CLIMBING-REGULATED', name: 'Escalade réglementée', pictogram: 'https://x/NONE.svg' },
+          ],
+        }),
+      ],
+      { activities: ['hiking'] }
+    );
     expect(wrapper.find('.protection-area-header .tag').text()).toBe('Regulated');
     const rules = wrapper.findAll('.protection-area-rule');
     expect(rules[0]!.find('img').attributes('src')).toContain('DOGS-LEASH_111.svg');
@@ -112,6 +115,40 @@ describe('ProtectionAreasNotice', () => {
     expect(lines[0]!.find('.protection-area-more').text()).toContain('Zone de tranquillité');
   });
 
+  it('shows one line for one area cut in several polygons', () => {
+    const wrapper = mountNotice([
+      area({ id: 1, description: null }),
+      area({ id: 2 }),
+      area({ id: 3, title: 'Aigle royal' }),
+    ]);
+    expect(wrapper.find('p').text()).toMatch(/^This route crosses 2 sensitive areas/);
+    const lines = wrapper.findAll('details.protection-area');
+    expect(lines.map((line) => line.find('summary strong').text())).toEqual(['Tétras-lyre - hiver', 'Aigle royal']);
+    // the description of the polygon that has one
+    expect(lines[0]!.find('.protection-area-more').text()).toContain('Zone de tranquillité');
+  });
+
+  it('puts the signs that matter most to the practice first', () => {
+    const rule = (code: string) => ({ code, name: code, pictogram: `https://x/${code}.svg` });
+    const rules = ['PICKING-FORBIDDEN', 'DOGS-LEASH', 'CLIMBING-REGULATED', 'SKI-TOURING-FORBIDDEN'].map(rule);
+    const labels = (activities: string[]) =>
+      mountNotice([area({ rules })], { activities })
+        .findAll('.protection-area-rule')
+        .map((sign) => sign.attributes('aria-label'));
+    expect(labels(['skitouring'])).toEqual([
+      'SKI-TOURING-FORBIDDEN',
+      'DOGS-LEASH',
+      'PICKING-FORBIDDEN',
+      'CLIMBING-REGULATED',
+    ]);
+    expect(labels(['rock_climbing'])).toEqual([
+      'CLIMBING-REGULATED',
+      'DOGS-LEASH',
+      'PICKING-FORBIDDEN',
+      'SKI-TOURING-FORBIDDEN',
+    ]);
+  });
+
   it('keeps one area unfolded, without summary', () => {
     const wrapper = mountNotice([area()]);
     expect(wrapper.find('details.protection-area').exists()).toBe(false);
@@ -121,7 +158,7 @@ describe('ProtectionAreasNotice', () => {
   it('speaks of the document: an outing crosses the areas, an image or an incident is in them', () => {
     expect(mountNotice([area()], { documentType: 'o' }).find('p').text()).toBe('This outing crosses a sensitive area:');
     expect(
-      mountNotice([area(), area({ id: 2 })], { documentType: 'i' })
+      mountNotice([area(), area({ id: 2, title: 'Aigle royal' })], { documentType: 'i' })
         .find('p')
         .text()
     ).toMatch(/^This place is in 2 sensitive areas/);

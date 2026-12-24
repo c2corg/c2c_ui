@@ -107,7 +107,11 @@
 
           <markdown-section :document="document" :field="fields.remarks">
             <template v-if="hasProtectionArea" #after>
-              <protection-areas-notice :areas="crossedAreas" :swiss="!crossedAreas.length" />
+              <protection-areas-notice
+                :areas="crossedAreas"
+                :activities="document.activities"
+                :swiss="!crossedAreas.length"
+              />
             </template>
           </markdown-section>
 

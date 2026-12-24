@@ -109,6 +109,7 @@
             v-if="hasProtectionArea"
             :document-type="document.type"
             :areas="crossedAreas"
+            :activities="document.activities"
             :swiss="!crossedAreas.length"
           />
 
