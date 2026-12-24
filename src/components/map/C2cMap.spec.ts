@@ -1334,6 +1334,16 @@ describe('C2cMap', () => {
       expect(wrapper.find('.ol-track-panel').text()).toContain('Recent hike');
       expect(identify).toHaveBeenCalledTimes(1);
 
+      // its answer does not take the sheet of the tracks listed under the click
+      const area = { featureId: 1, layerBodId: 'ch.bafu.wrz-wildruhezonen_portal', properties: {} };
+      identify.mockResolvedValueOnce({
+        data: { results: [{ ...area, geometry: { type: 'MultiPolygon' } }] },
+      } as never);
+      clickAt(map);
+      await flushPromises();
+      expect(wrapper.findAll('.map-document-sheet')).toHaveLength(1);
+      expect(wrapper.find('.ol-track-panel').exists()).toBe(true);
+
       // the answer of a click followed by another, which a station takes: not wanted any more
       let answer!: (value: unknown) => void;
       identify.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)) as never);

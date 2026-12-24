@@ -35,8 +35,8 @@ The Yeti portal is on it too (`YetiMap.vue`): OpenLayers is no longer used.
   Only the choices made on Yeti are stored.
 - For the page that owns the map (`map-extension.ts`; nothing in `C2cMap` is named after an owner): the `loaded` event
   gives the map, the anchors of the layer stack (`overlays`, `lines`, `points`, `top`: `map.addLayer(layer,
-anchors.lines)`) and the sheet of the map (`OverlaySheet`: its cards, those of the overlays of points and of the bulletins, are
-  `DocumentSheet`s).
+anchors.lines)`) and the sheet of the map (`OverlaySheet`: the cards of the overlays of points and of the bulletins
+  are `DocumentSheet`s).
   The style is made once and changed in place, so the layers added then stay. `addPointerHandler` adds a handler to the
   ordered chain of the clicks and hovers (the first that returns `true` has the event: editor 0, 3D view 10, the icon
   overlays 40 to 44, ski routes 45, protection areas 48, bulletins 50, documents 100, airspaces 110; the 3D view lets
@@ -57,7 +57,7 @@ anchors.lines)`) and the sheet of the map (`OverlaySheet`: its cards, those of t
 - Shift+click: MapLibre's box zoom takes Shift+press and suppresses the click after it, so the map makes the click itself
   when the pointer did not move (`onShiftClick`); a drag zooms to the box as before.
 - Specs: `maplibre-mock.ts` stands for MapLibre (no WebGL in jsdom), `test-utils.ts` mounts the map.
-- What a click opens is a `DocumentSheet`, one at a time: opening one closes the others. Escape closes it, or goes back one step (from a
-  sheet to the "Tracks here" list it was opened from, from a summit to the panorama). On a low map, the sheet hangs below
-  the map, where the page scrolls to it; on a page that fills the window (`.fills-window`), it is docked at the bottom of
-  the window, above the tab bar of a phone.
+- What a click opens is a `DocumentSheet`, one at a time: opening one closes the others. Escape closes it, or goes back
+  one step (from a sheet to the "Tracks here" list it was opened from, from a summit to the panorama). On a low map, the
+  sheet hangs below the map, where the page scrolls to it; on a page that fills the window (`.fills-window`), it is docked
+  at the bottom of the window, above the tab bar of a phone.

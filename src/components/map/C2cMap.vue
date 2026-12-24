@@ -2845,7 +2845,8 @@ function openProtectionCard(
   owner: SheetOwner = component
 ) {
   closeSheet();
-  closeTrackPanel();
+  // a list still looked up for the same click is not dropped: it takes the sheet when it comes
+  if (trackPanelEntries.value.length) closeTrackPanel();
   if (routeSheetShown.value) closeRouteSheet();
   // after a tap, the click a phone sends must not follow its links
   sheetReady.value = !touch;
@@ -3105,8 +3106,10 @@ function hitsFor(handler: MapPointerHandler, event: MapMouseEvent) {
 }
 
 function dispatchClick(event: MapMouseEvent) {
-  // an answer still asked for a sensitive area is for an older click, whichever handler has this one
+  // an answer still asked for a sensitive area, or for the tracks to list, is for an older click, whichever handler has
+  // this one
   protectionClicks++;
+  recentRequest?.abort();
   shiftClick = !!(event.originalEvent as MouseEvent | undefined)?.shiftKey;
   if (!shiftClick) resetCount++;
   // the card of a sensitive area goes with any click in the map, even one a handler before the documents takes (a
