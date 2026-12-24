@@ -75,7 +75,8 @@
           <p>
             {{
               $gettext(
-                'Snow figures are published for France (new snow, depth, snow line) and Switzerland (new snow) only.'
+                'Snow figures are published for France (new snow, depth, snow line) and Switzerland (new snow) only.',
+                'lower limit of the snow cover'
               )
             }}
           </p>
