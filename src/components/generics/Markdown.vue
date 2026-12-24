@@ -760,6 +760,11 @@ div[c2c\:role='cards'] {
   }
 }
 
+/* the image of a video plays it: no button of its own */
+.markdown-card:has(.markdown-card-thumbnail.has-image) .video-play {
+  display: none;
+}
+
 /* the video plays in the card, in place of its image */
 .markdown-card:has(.video-player) .markdown-card-thumbnail {
   display: none;
@@ -772,12 +777,21 @@ div[c2c\:role='cards'] {
 .markdown-card-body {
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  gap: 0.25rem;
   padding: 0.75rem 1rem;
 }
 
 .markdown-card-title {
   font-weight: 600;
+
+  /* two lines at most: the cards of a row keep close heights */
+  > a {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
 
   /* the whole card leads where its link does; a video plays with its own button, over it */
   > a:not([c2c\:role='video'])::before {
