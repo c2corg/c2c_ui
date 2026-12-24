@@ -79,6 +79,28 @@ describe('layoutCards', () => {
     expect(container.querySelectorAll('.markdown-card')).toHaveLength(2);
   });
 
+  it('takes the first link in document order as the title, with its formatting', () => {
+    const container = containerOf(
+      '<div c2c:role="cards"><p><strong><a href="/a">A</a></strong> description <a href="/b">B</a></p></div>'
+    );
+    layoutCards(container, labels);
+
+    expect(container.querySelector('.markdown-card-title')?.innerHTML).toBe('<strong><a href="/a">A</a></strong>');
+    expect(container.querySelector('.markdown-card-description')?.innerHTML).toContain('<a href="/b">B</a>');
+  });
+
+  it('keeps the lines with an image only, and the image after a link', () => {
+    const container = containerOf(
+      '<div c2c:role="cards"><p><img src="/a.png"><br><a href="/b">B</a> <img src="/c.png"><br><br> </p></div>'
+    );
+    layoutCards(container, labels);
+    const cards = Array.from(container.querySelectorAll('.markdown-card'));
+
+    expect(cards).toHaveLength(2);
+    expect(cards[0].querySelector('img')).not.toBeNull();
+    expect(cards[1].querySelector('.markdown-card-description img')).not.toBeNull();
+  });
+
   it('knows the kind of a link', () => {
     expect(cardKind(null)).toBe('text');
     const link = (attributes: string) => {
