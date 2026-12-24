@@ -3,6 +3,7 @@
 
 import { computePanorama, type Panorama, type PanoramaOptions, type Peak, seenPeaks, seenTrack } from './panorama';
 import { cameraTerrainOf } from './panorama-draw';
+import { type ShadeTheme, terrainSheet } from './panorama-shade';
 
 export type WorkerRequest =
   // skyline: its skyline and its ridge lines only (the camera view), not the terrain seen to shade it, many times
@@ -10,7 +11,9 @@ export type WorkerRequest =
   | { id: number; type: 'panorama'; options: PanoramaOptions; skyline?: boolean }
   // hidden: those that nearer terrain hides too, said so
   | { id: number; type: 'peaks'; peaks: Peak[]; hidden?: boolean }
-  | { id: number; type: 'track'; points: Float64Array };
+  | { id: number; type: 'track'; points: Float64Array }
+  // the last panorama shaded, for the drawing of the camera view
+  | { id: number; type: 'sheet'; theme: ShadeTheme };
 
 let last: Panorama | null = null;
 // the newest panorama asked: an older one can finish later, it does not replace it
@@ -37,6 +40,10 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         id: request.id,
         result: last ? await seenPeaks(last, request.peaks, undefined, request.hidden) : [],
       });
+    } else if (request.type === 'sheet') {
+      const sheet = last && terrainSheet(last, request.theme);
+      // handed over: several megabytes the worker does not need
+      self.postMessage({ id: request.id, result: sheet }, { transfer: sheet ? [sheet.greys.buffer] : [] });
     } else {
       const track = last ? await seenTrack(last, request.points) : null;
       self.postMessage({ id: request.id, result: track });

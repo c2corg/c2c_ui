@@ -96,6 +96,34 @@ export function terrainGreys(
 }
 
 /**
+ * The greys of the column `c` of a panorama into `rows`, row by row from the top (a direction on the row `rowOf` its
+ * angle above the horizontal): between two points seen, between their greys, but not across a crest (the terrain behind
+ * it is further). Above its last point, the grey of that point
+ */
+export function columnGreys(
+  { offsets, angles, crests }: Panorama,
+  greys: Uint8Array,
+  c: number,
+  rowOf: (angle: number) => number,
+  rows: Float32Array
+) {
+  const [from, to] = [offsets[c], offsets[c + 1]];
+  let below = rows.length;
+  let [lowY, lowGrey] = [Infinity, greys[from]];
+  for (let k = from; k < to && below > 0; k++) {
+    const y = rowOf(angles[k]);
+    const value = greys[k];
+    const row = Math.max(0, Math.ceil(y));
+    // from this point down to the one before: between their greys, but across a crest
+    const graded = k > from && !crests[k - 1] && lowY - y > 1e-6;
+    for (let r = row; r < below; r++) rows[r] = graded ? value + ((lowGrey - value) * (r - y)) / (lowY - y) : value;
+    below = Math.min(below, row);
+    [lowY, lowGrey] = [y, value];
+  }
+  rows.fill(lowGrey, 0, below);
+}
+
+/**
  * Draws the terrain in view into `image` (its size is that of the view): the sky, and the terrain in `greys`. Smooth:
  * each pixel between the two columns on each side of it, and in a column, between the two points seen on each side (not
  * across a crest: the terrain behind it is further), so that neither the columns nor the steps along them show
@@ -108,7 +136,7 @@ export function drawTerrain(
   greys: Uint8Array = terrainGreys(panorama, palette)
 ) {
   const { width, height } = view;
-  const { offsets, angles, crests } = panorama;
+  const { offsets } = panorama;
   // a pixel in one write (RGBA in the order of the memory: little endian, as all the platforms of the site)
   const pixels = new Uint32Array(image.data.buffer, image.data.byteOffset, width * height);
   const grey = (value: number) => (255 << 24) | (value << 16) | (value << 8) | value;
@@ -117,6 +145,7 @@ export function drawTerrain(
   // kept, a column being a few pixels wide
   const rows = [new Float32Array(height), new Float32Array(height)];
   const rowsOf = [-1, -1];
+  const rowOf = (angle: number) => yOf(view, angle);
   let next = 0;
   const columnRows = (c: number): Float32Array => {
     const found = rowsOf.indexOf(c);
@@ -124,20 +153,8 @@ export function drawTerrain(
     const buffer = rows[next];
     rowsOf[next] = c;
     next = 1 - next;
-    const [from, to] = [offsets[c], offsets[c + 1]];
-    let below = height;
-    let [lowY, lowGrey] = [Infinity, to > from ? greys[from] : palette.sky];
-    for (let k = from; k < to && below > 0; k++) {
-      const y = yOf(view, angles[k]);
-      const value = greys[k];
-      const row = Math.max(0, Math.ceil(y));
-      // from this point down to the one before: between their greys, but across a crest
-      const graded = k > from && !crests[k - 1] && lowY - y > 1e-6;
-      for (let r = row; r < below; r++) buffer[r] = graded ? value + ((lowGrey - value) * (r - y)) / (lowY - y) : value;
-      below = Math.min(below, row);
-      [lowY, lowGrey] = [y, value];
-    }
-    buffer.fill(lowGrey, 0, below);
+    if (offsets[c] === offsets[c + 1]) buffer.fill(palette.sky);
+    else columnGreys(panorama, greys, c, rowOf, buffer);
     return buffer;
   };
   for (let x = 0; x < width; x++) {

@@ -86,6 +86,13 @@ export function cameraFrame(rotation: Quaternion, screenAngle: number, offset = 
   };
 }
 
+/** The frame of a camera held level, looking towards `azimuth`, `angle` above the horizontal (radians) */
+export const levelFrame = (azimuth: number, angle: number): CameraFrame => ({
+  forward: directionOf(azimuth, angle),
+  right: [Math.cos(azimuth), -Math.sin(azimuth), 0],
+  up: directionOf(azimuth, angle + Math.PI / 2),
+});
+
 /**
  * The frame of the camera tilted up by `angle` (radians) about the right of the screen: the tilt measured by the
  * sensors corrected by hand (the height of the eye, the lens a little off the axis of the device)

@@ -5,8 +5,15 @@ import CameraView from './CameraView.vue';
 import { cameraFrame, orientationQuaternion } from './panorama-camera';
 import type { Waypoint } from './panorama-peaks';
 
+import { useAppSettingsStore } from '@/stores/app-settings';
+
 const { client, peaks } = vi.hoisted(() => ({
-  client: { requestSkyline: vi.fn(), requestSeenTrack: vi.fn(), requestSeenPeaks: vi.fn() },
+  client: {
+    requestSkyline: vi.fn(),
+    requestSeenTrack: vi.fn(),
+    requestSeenPeaks: vi.fn(),
+    requestTerrainSheet: vi.fn(),
+  },
   peaks: { fetchPeaks: vi.fn() },
 }));
 vi.mock('./panorama-client', () => client);
@@ -65,6 +72,7 @@ describe('CameraView', () => {
     );
     client.requestSeenTrack.mockResolvedValue(null);
     client.requestSeenPeaks.mockResolvedValue([]);
+    client.requestTerrainSheet.mockResolvedValue(null);
     peaks.fetchPeaks.mockResolvedValue([]);
   });
   afterEach(() => {
@@ -1134,6 +1142,141 @@ describe('CameraView', () => {
       pointer('pointerup', 3, 200, 400);
       wrapper.unmount();
       expect(await keptFurther()).toBe(false);
+    });
+  });
+
+  describe('draws the terrain in place of the camera', () => {
+    type Drawing = Lined & {
+      drawingField: number;
+      look: { azimuth: number; angle: number } | null;
+      currentField: () => number;
+      sheetShown: boolean;
+    };
+    const drawingOf = (wrapper: ReturnType<typeof mountView>) => wrapper.vm as unknown as Drawing;
+    const switchView = async (wrapper: ReturnType<typeof mountView>) => {
+      await wrapper.find('.camera-view-switch').trigger('click');
+      await flushPromises();
+    };
+    const turnDevice = (alpha: number, beta: number, gamma: number) =>
+      window.dispatchEvent(Object.assign(new Event('deviceorientationabsolute'), { alpha, beta, gamma }));
+    beforeEach(() => vi.stubGlobal('DeviceOrientationEvent', class {}));
+    afterEach(() => useAppSettingsStore().setTheme('light'));
+
+    it('lets the camera go, then opens the same lens again', async () => {
+      const [main, tele] = [{ stop: vi.fn() }, { stop: vi.fn() }];
+      const getUserMedia = vi.fn(({ video }: { video: { deviceId?: { exact: string } } }) =>
+        Promise.resolve({ getTracks: () => [video.deviceId?.exact ? tele : main] })
+      );
+      const devices = [{ kind: 'videoinput', label: 'Back Telephoto Camera', deviceId: 'tele' }];
+      vi.stubGlobal('navigator', {
+        ...navigator,
+        mediaDevices: { getUserMedia, enumerateDevices: () => Promise.resolve(devices) },
+      });
+      vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+      const wrapper = mountView();
+      await flushPromises();
+      await wrapper.findAll('.camera-view-zoom-stop')[1].trigger('click');
+      await flushPromises();
+      const field = drawingOf(wrapper).currentField();
+
+      await switchView(wrapper);
+      expect(tele.stop).toHaveBeenCalled();
+      expect(wrapper.find('.camera-view-zoom').exists()).toBe(false);
+      // as large as it was
+      expect(drawingOf(wrapper).currentField()).toBe(field);
+      expect(getUserMedia).toHaveBeenCalledTimes(2);
+
+      await switchView(wrapper);
+      expect(getUserMedia).toHaveBeenCalledTimes(3);
+      expect(getUserMedia).toHaveBeenLastCalledWith(
+        expect.objectContaining({ video: expect.objectContaining({ deviceId: { exact: 'tele' } }) })
+      );
+      wrapper.unmount();
+    });
+
+    it('lets go a camera that opens once the drawing is there', async () => {
+      const stop = vi.fn();
+      let open: (media: object) => void = () => undefined;
+      vi.stubGlobal('navigator', {
+        ...navigator,
+        mediaDevices: { getUserMedia: () => new Promise((resolve) => (open = resolve)) },
+      });
+      const wrapper = mountView();
+      await switchView(wrapper);
+      open({ getTracks: () => [{ stop }] });
+      await flushPromises();
+      expect(stop).toHaveBeenCalled();
+      wrapper.unmount();
+    });
+
+    it('looks around by a drag and zooms by a pinch, the alignment of the camera kept', async () => {
+      const wrapper = mountView();
+      await flushPromises();
+      turnDevice(0, 90, 0);
+      await switchView(wrapper);
+      const vm = drawingOf(wrapper);
+      const pointer = pointerOn(wrapper);
+      expect(vm.look).toBeNull();
+      expect(wrapper.find('.camera-view-recentre').exists()).toBe(false);
+      pointer('pointerdown', 1, 200, 400);
+      pointer('pointermove', 1, 140, 430);
+      pointer('pointerup', 1, 140, 430);
+      await flushPromises();
+      // dragged to the left and down from the north, level: to the right and up
+      expect(vm.look!.azimuth % (2 * Math.PI)).toBeGreaterThan(0);
+      expect(vm.look!.azimuth % (2 * Math.PI)).toBeLessThan(0.5);
+      expect(vm.look!.angle).toBeGreaterThan(0);
+
+      const field = vm.drawingField;
+      pointer('pointerdown', 1, 200, 400);
+      pointer('pointerdown', 2, 200, 500);
+      pointer('pointermove', 2, 200, 510);
+      pointer('pointermove', 2, 200, 600);
+      pointer('pointerup', 2, 200, 600);
+      pointer('pointerup', 1, 200, 400);
+      expect(vm.drawingField).toBeLessThan(field);
+      expect(vm).toMatchObject({ handTurn: 0, handTilt: 0, kept: null });
+      expect(localStorage.getItem('camera-view-field')).toBeNull();
+
+      await wrapper.find('.camera-view-recentre').trigger('click');
+      expect(vm.look).toBeNull();
+      wrapper.unmount();
+    });
+
+    it('goes without the camera nor the sensors, looked around by hand', async () => {
+      const wrapper = mountView();
+      await flushPromises();
+      expect(wrapper.text()).toContain('This browser cannot use the camera.');
+      await switchView(wrapper);
+      expect(wrapper.find('.camera-view-message').exists()).toBe(false);
+      expect(drawingOf(wrapper).look).toEqual({ azimuth: Math.PI, angle: 0 });
+      // no device to follow
+      expect(wrapper.find('.camera-view-recentre').exists()).toBe(false);
+      wrapper.unmount();
+    });
+
+    it('asks for the shading once drawn, then for that of another theme, not that of another terrain', async () => {
+      const [lon, lat] = HERE;
+      const sheet = (theme: string, east = 0) => ({ lon: lon + east, lat, theme, columns: 1, rows: 1 });
+      client.requestTerrainSheet.mockImplementation((theme: string) => Promise.resolve(sheet(theme)));
+      client.requestTerrainSheet.mockClear();
+      const wrapper = mountView();
+      await flushPromises();
+      expect(client.requestTerrainSheet).not.toHaveBeenCalled();
+      await switchView(wrapper);
+      expect(client.requestTerrainSheet.mock.calls).toEqual([['light']]);
+      expect(drawingOf(wrapper).sheetShown).toBe(true);
+      // back and again: kept
+      await switchView(wrapper);
+      await switchView(wrapper);
+      expect(client.requestTerrainSheet).toHaveBeenCalledTimes(1);
+
+      client.requestTerrainSheet.mockImplementation((theme: string) => Promise.resolve(sheet(theme, 1)));
+      useAppSettingsStore().setTheme('dark');
+      await flushPromises();
+      expect(client.requestTerrainSheet).toHaveBeenLastCalledWith('dark');
+      expect(drawingOf(wrapper).sheetShown).toBe(false);
+      wrapper.unmount();
     });
   });
 });
