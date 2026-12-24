@@ -148,8 +148,8 @@ describe('layoutCards', () => {
   it.each([
     // a phone: one card and a part of the next, never a card wider than the row
     [360, '1.35'],
-    // three cards of 14rem fit: two and a part of the third
-    [720, '2.65'],
+    // four cards of 16rem fit: four, as wide as the cards of the outings
+    [1100, '4'],
   ])('shows the cards of a row %ipx wide that scrolls %s at a time', (width, shown) => {
     const clientWidth = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
     const container = containerOf(html);

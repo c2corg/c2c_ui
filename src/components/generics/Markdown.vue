@@ -591,7 +591,7 @@ div[c2c\:role='columns'] {
 
 div[c2c\:role='cards'] {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
   gap: 0.75rem;
 
   &.is-scrolling {
@@ -683,9 +683,11 @@ div[c2c\:role='cards'] {
   }
 }
 
-/* the cards of the films and events to look at: the image of the video, else the icon of the kind */
+/* the cards of the films and events to look at: the image of the video, else the icon of the kind. 16/9 as the photos
+   of the other cards: the image of a video (4/3, black bands) is cut, not the box stretched to it */
 .markdown-card-thumbnail {
   display: flex;
+  overflow: hidden;
   align-items: center;
   justify-content: center;
   height: auto;
@@ -787,6 +789,11 @@ div[c2c\:role='cards'] {
 
 .markdown-card-description {
   font-size: 0.9rem;
+}
+
+/* the lines of a card are spaced by its body: not the margin of the paragraphs of a text (.content p), an empty line */
+.markdown-card .markdown-card-body > p:not(:last-child) {
+  margin-bottom: 0;
 }
 
 /* over the link of the whole card: the other links of the line, the marks of the moderators, the play button */

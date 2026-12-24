@@ -100,10 +100,10 @@ export interface CardOptions {
   scroll?: { previous: string; next: string; previousIcon: string; nextIcon: string };
 }
 
-// the narrowest card, in rem, and the gap between two (Markdown.vue)
-const CARD_MIN_WIDTH = 14;
+// the narrowest card, in rem, and the gap between two (Markdown.vue): as the cards of the outings of the modules
+const CARD_MIN_WIDTH = 16;
 const CARD_GAP = 0.75;
-// of a row that scrolls, the part of the next card shown: there are more
+// of a row that scrolls on a phone, the part of the next card shown: there are more
 const NEXT_CARD_PART = 0.35;
 
 /**
@@ -151,9 +151,9 @@ function scrollingRow(block: HTMLElement, options: CardOptions, observer: Resize
     const fit = Math.max(1, Math.floor((width + CARD_GAP * rem) / ((CARD_MIN_WIDTH + CARD_GAP) * rem)));
     const scrolls = width > 0 && block.children.length > fit;
     block.classList.toggle('is-scrolling', scrolls);
-    // the cards it shows at once, the next one cut: wider than the narrowest, and never wider than the row (a phone:
-    // one card and a part of the next)
-    block.style.setProperty('--markdown-cards-shown', String(fit > 1 ? fit - NEXT_CARD_PART : 1 + NEXT_CARD_PART));
+    // the cards it shows at once: as many as a grid has columns, so as wide as the cards of the other blocks and modules;
+    // on a phone, one card and a part of the next, the sign there are more
+    block.style.setProperty('--markdown-cards-shown', String(fit > 1 ? fit : 1 + NEXT_CARD_PART));
     update();
   });
   rows.get(row)!();
