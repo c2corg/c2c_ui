@@ -31,6 +31,11 @@
       "%{n} de filtres actifs",
       "%{n} filtres actifs"
     ],
+    "%{n} airspace here": [
+      "%{n} espace aérien ici",
+      "%{n} espaces aériens ici",
+      "%{n} espaces aériens ici"
+    ],
     "%{n} copy": [
       "%{n} copie",
       "%{n} de copies",
@@ -234,6 +239,7 @@
     ],
     "(frees %{size})": "(libère %{size})",
     "(temporary redirection)": "(redirection temporaire)",
+    "+ %{count} more airspaces here": "+ %{count} autres espaces aériens ici",
     "/ %{n} route": [
       "/ %{n} itinéraire",
       "/ %{n} d’itinéraires",
@@ -322,6 +328,9 @@
     "Address replaced, documents changed:": "Adresse remplacée, documents modifiés :",
     "Advertisement cookies": "Cookies publicitaires",
     "After %{date}: %{trend}": "Après le %{date} : %{trend}",
+    "Air sports or recreational activity": "Activité aérienne sportive ou de loisir",
+    "Airspace": "Espace aérien",
+    "Airspaces": "Espaces aériens",
     "All": "Tout",
     "All handled": "Tout est traité",
     "All in store for you:": "Vous trouverez ici :",
@@ -470,6 +479,7 @@
     "Cannot rewrite automatically.": "Réécriture automatique impossible.",
     "Cannot rewrite automatically:": "Réécriture automatique impossible :",
     "Cards mode": "Vue en cards",
+    "Ceiling: %{limit}": "Plafond : %{limit}",
     "Change account parameters": "Modifier les paramètres du compte",
     "Change its title": "Changer son titre",
     "Change my preferred areas": "Modifier mes zones préférées",
@@ -499,6 +509,7 @@
       "Choisir les %{n} suggestions sûres",
       "Choisir les %{n} suggestions sûres"
     ],
+    "Class %{letter}": "Classe %{letter}",
     "Clear": "Effacer",
     "Clear the filters": "Supprimer les filtres",
     "Clear the geometry": "Effacer la géométrie",
@@ -612,6 +623,7 @@
     "Current map view is too large. Please zoom to level %{zoom}.": "La zone de carte est trop grande. Zoomez au niveau %{zoom}.",
     "Current password": "Mot de passe actuel",
     "Danger %{level} of 5": "Danger %{level} sur 5",
+    "Danger area": "Zone dangereuse",
     "Danger at the highest point of the outing": "Danger au point le plus haut de la sortie",
     "Danger at the highest point of the route": "Danger au point le plus haut de l'itinéraire",
     "Danger for %{date}": "Danger pour le %{date}",
@@ -842,6 +854,7 @@
       "API message": "Le premier caractère doit être un caractère alphanumérique de l'alphabet latin, y compris le tiret bas"
     },
     "Fit map to route": "Ajuster la carte à l'itinéraire",
+    "Floor: %{limit}": "Plancher : %{limit}",
     "FlowCapt sensor": "Capteur FlowCapt",
     "FlowCapt sensors": "Capteurs FlowCapt",
     "Fold section": "Replier la section",
@@ -894,6 +907,7 @@
     "Geolocation is not supported by your browser.": "La géolocalisation n'est pas activée dans votre navigateur",
     "Get ready for your climb": "Préparer sa course",
     "Getting around": "Se repérer",
+    "Gliding sector": "Secteur de vol à voile",
     "Gliding snow": "Avalanches de glissement",
     "Go back to YETI": "Retour YETI",
     "Go to the previous page": "Retourner à la page précédente",
@@ -904,6 +918,7 @@
       "API message": "Valeur trop grande, maximum :"
     },
     "Grey map": "Fond de carte gris",
+    "Ground": "Sol",
     "Group": "Groupe",
     "Group regions sharing a bulletin": "Regrouper les régions partageant un bulletin",
     "Group size": "Taille du groupe",
@@ -1172,6 +1187,7 @@
     "Longitude: a number from -180 to 180": "Longitude : un nombre de -180 à 180",
     "Look outside: maybe the sun is back.": "Regarde dehors : le soleil est peut-être revenu.",
     "Looking for the names to link…": "Recherche des noms à lier…",
+    "Low altitude overflight restriction": "Restriction de survol à basse altitude",
     "Low danger level from the avalanche bulletin": "Niveau de danger bas du bulletin d'avalanche",
     "Low point": {
       "Track times": "Point bas"
@@ -1385,6 +1401,7 @@
     "Not checked yet": "Pas encore vérifié",
     "Not checked yet, or the site gave only answers telling nothing (refused, overloaded...). Followed only once said still the right page, or of a trusted site.": "Pas encore vérifié, ou le site n'a donné que des réponses qui ne disent rien (refus, surcharge...). Suivi seulement une fois dit toujours la bonne page, ou s'il est d'un site de confiance.",
     "Not duplicates": "Pas des doublons",
+    "Not for operational use: check the official aeronautical information (AIP) and the NOTAMs before flying.": "Ne pas utiliser pour la navigation : vérifiez l'information aéronautique officielle (AIP) et les NOTAM avant de voler.",
     "Not logged in": "Non connecté",
     "Not provided": "Non renseigné",
     "Not removed before": "Pas supprimé avant le",
@@ -1560,6 +1577,7 @@
     "Progress": {
       "Map controls": "Progression"
     },
+    "Prohibited area": "Zone interdite",
     "Protect document": "Protéger ce document",
     "Protection area:": "Zone de protection :",
     "Protection status": "Status de la protection",
@@ -1662,6 +1680,7 @@
     "Restore this document": "Restaurer ce document",
     "Restore this version": "Restaurer cette version",
     "Restored:": "Restauré :",
+    "Restricted area": "Zone réglementée",
     "Results shown alone": "Résultats affichés seuls",
     "Resume": "Reprendre",
     "Retarget": "Changer de cible",
@@ -1855,7 +1874,10 @@
     "Sorry, euskara lang has been frozen. We're looking for a moderator, if you're interested, please contact board@camptocamp.org": "Désolé, le basque a été gelé. Nous sommes à la recherche d'un modérateur. Si vous êtes intéressés, merci de contacter board@camptocamp.org",
     "Sort by": "Trier par",
     "Source unavailable": "Source indisponible",
-    "Source:": "Document à fusionner (source) :",
+    "Source:": {
+      "$$noContext": "Document à fusionner (source) :",
+      "data": "Document à fusionner (source) :"
+    },
     "South side: %{elevation}": "Versant sud : %{elevation}",
     "Spam word in the title": "Mot de spam dans le titre",
     "Spam: its contributions are deleted, its forum account too": "Spam : ses contributions sont supprimées, son compte du forum aussi",

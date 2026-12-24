@@ -1880,7 +1880,10 @@
     "Sorry, euskara lang has been frozen. We're looking for a moderator, if you're interested, please contact board@camptocamp.org": "Ho sentim, el basc s'ha congelat. Busquem un moderador; si us interessa, contacteu amb board@camptocamp.org",
     "Sort by": "Ordena per",
     "Source unavailable": "Font no disponible",
-    "Source:": "Document a fusionar (font):",
+    "Source:": {
+      "$$noContext": "Document a fusionar (font):",
+      "data": "Document a fusionar (font):"
+    },
     "South side: %{elevation}": "Vessant sud: %{elevation}",
     "Spam word in the title": "Paraula de correu brossa al títol",
     "Spam: its contributions are deleted, its forum account too": "Spam: se n'eliminen les contribucions i també el compte del fòrum",
