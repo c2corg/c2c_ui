@@ -6,9 +6,10 @@
     </template>
 
     <div v-if="data.rating" class="bulletin-sheet-rating">
-      <!-- the level is drawn as a path, not text: named for assistive technology -->
+      <!-- first, in the middle: what the card is for. Drawn as a path, not text: named for assistive technology -->
       <icon-bra
-        :size="64"
+        class="bulletin-sheet-level"
+        :size="120"
         :level="data.rating.level"
         role="img"
         :aria-label="$gettext('Danger level %{level}', { level: data.rating.level })"
@@ -70,15 +71,22 @@ const formatDate = (date: string) => $dateUtils.toLocalizedString(new Date(date)
 <style scoped>
 .bulletin-sheet-rating {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   align-items: center;
-  gap: 0.5rem 1rem;
+  gap: 0.6rem;
+  text-align: center;
 
   ul {
     display: flex;
     flex-wrap: wrap;
+    justify-content: center;
     gap: 0.5rem;
   }
+}
+
+/* the drawing has some empty room above and under it */
+.bulletin-sheet-level {
+  margin: -1.4rem 0;
 }
 
 .bulletin-sheet-facts {
