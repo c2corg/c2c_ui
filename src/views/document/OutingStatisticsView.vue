@@ -87,7 +87,7 @@ import type { Outing } from '@/js/apis/c2c/schemas';
 import { isEditable } from '@/js/composables/editable';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { useNoRobots } from '@/js/composables/head';
-import { DEM_ELEVATION_MESSAGE, DEM_ZOOM, fixGeometryElevations } from '@/js/geo/elevation';
+import { DEM_ELEVATION_MESSAGE, DEM_ZOOM, fixGeometryElevations, lacksMostElevations } from '@/js/geo/elevation';
 import { lineCoordinates } from '@/js/geo/geometry';
 import {
   computeKeyFigures,
@@ -147,8 +147,8 @@ function load() {
     const lines = linesOf(geometry);
     if (lines.flat().length < 2) return;
     showProfile(lines);
-    // a track without elevation: those of the terrain model, kept with the outing when the user may edit it
-    if (profile.value!.elevations.every((elevation) => !elevation)) void backfillElevations(geometry);
+    // a track with few elevations or none: those of the terrain model, kept with the outing when the user may edit it
+    if (lacksMostElevations(lines)) void backfillElevations(geometry, geomDetail);
   });
 }
 
@@ -172,7 +172,7 @@ function showProfile(rawLines: number[][][]) {
  * The elevations of the terrain model under the track, as the edition form fills them (fixGeometryElevations, at
  * DEM_ZOOM): shown, and saved if the user may edit the outing, with DEM_ELEVATION_MESSAGE in its history
  */
-async function backfillElevations(geometry: Track) {
+async function backfillElevations(geometry: Track, loaded: string) {
   const outing = document.value!;
   try {
     const { coordinates } = await fixGeometryElevations(geometry.coordinates, (points) =>
@@ -187,6 +187,8 @@ async function backfillElevations(geometry: Track) {
     // the outing as the edition form gets it: it is saved as it is
     const { data } = await service.get(outing.document_id!, lang.value);
     const saved = data as Outing & { document_id: number };
+    // the track changed since the page read it: it is not replaced by the former one
+    if (saved.geometry!.geom_detail !== loaded) return;
     saved.geometry!.geom_detail = JSON.stringify(filled);
     await service.save(saved, DEM_ELEVATION_MESSAGE);
   } catch (error) {
