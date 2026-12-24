@@ -44,7 +44,8 @@ export interface IconOverlayConfig {
   snow?: boolean;
   // for a crowded overlay, the scale of its icons zoomed out
   zoomedOut?: number;
-  // what to tell the user when its data cannot be read; only logged if absent
+  // what to tell the user when its data cannot be read, or has no point at all (all of them are asked for: none is no
+  // answer); if absent, a failure is only logged
   unavailable?: (translate: Translate) => string;
   // its icons, SVG by image name
   images: (translate: Translate) => Record<string, string>;
@@ -54,8 +55,12 @@ export interface IconOverlayConfig {
   filter?: () => FilterSpecification | undefined;
   // its button, without what the store gives it
   selector: (translate: Translate) => Pick<SelectorLayer, 'title' | 'image' | 'small' | 'contentComponent'>;
-  // its card in the sheet of the map, given the image of its icon (`icon`) besides these props
-  card: (properties: Record<string, unknown>) => { component: Component; props: Record<string, unknown> };
+  // its card in the sheet of the map, given the image of its icon (`icon`) besides these props. `together`: the
+  // properties of every feature under the click, the first included, for a card that lets the user choose among them
+  card: (
+    properties: Record<string, unknown>,
+    together: Record<string, unknown>[]
+  ) => { component: Component; props: Record<string, unknown> };
 }
 
 const capitalized = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
@@ -141,6 +146,7 @@ export function iconOverlay(config: IconOverlayConfig, $gettext: Translate): Yet
             .then(() => fetchData())
             .then(({ data }) => {
               if (removed) return;
+              if (config.unavailable && !data.features.length) throw new Error(`No data for ${config.id}`);
               // what the panels read from the store: the properties
               setData(data.features.map((feature) => feature.properties ?? {}));
               (map.getSource(config.id) as GeoJSONSource).setData({
@@ -203,7 +209,10 @@ export function iconOverlay(config: IconOverlayConfig, $gettext: Translate): Yet
               close();
               return false;
             }
-            const { component, props } = config.card(hit.properties);
+            const { component, props } = config.card(
+              hit.properties,
+              hits.map(({ properties }) => properties)
+            );
             const icon = svgDataUrl(config.images($gettext)[config.imageOf?.(hit.properties) ?? 'default']);
             host.sheet.open(component, { ...props, icon }, event, { owner });
             return true;

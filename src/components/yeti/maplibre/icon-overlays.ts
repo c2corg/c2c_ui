@@ -83,15 +83,29 @@ const configs = (): IconOverlayConfig[] => {
       // several hundred stations: smaller on a map of the Alps, whole from zoom 10
       zoomedOut: 0.55,
       selector: ($t) => ({ title: $t('Weather stations'), image: 'nivose.png', small: true }),
-      // the properties of a feature of the map lose their objects (latest, sensors): those of the store have them
-      card: (properties) => ({
-        component: WeatherStationSheet,
-        props: {
-          stationId: String(properties.id),
-          name: String(properties.name ?? ''),
-          station: (Yetix.nivoses as unknown as WeatherStation[]).find(({ id }) => id === properties.id),
-        },
-      }),
+      // some stations are at the same place (an automatic one and the observer's): the card then lets the user choose,
+      // the one heard of last first
+      card: (_properties, together) => {
+        const stations = Yetix.nivoses as unknown as WeatherStation[];
+        // the properties of a feature of the map lose their objects (latest, sensors): those of the store have them.
+        // By id: the map may give a feature twice
+        const choices = new Map(
+          together.map((properties) => {
+            const stationId = String(properties.id);
+            const station = stations.find(({ id }) => id === stationId);
+            return [stationId, { stationId, name: String(properties.name ?? ''), station }];
+          })
+        );
+        const sorted = [...choices.values()].sort(
+          (a, b) =>
+            (b.station?.last_observation ?? '').localeCompare(a.station?.last_observation ?? '') ||
+            a.name.localeCompare(b.name)
+        );
+        return {
+          component: WeatherStationSheet,
+          props: { ...sorted[0], choices: sorted.length > 1 ? sorted : undefined },
+        };
+      },
       unavailable: ($t) => $t('The weather stations are not available for now.'),
     },
     {

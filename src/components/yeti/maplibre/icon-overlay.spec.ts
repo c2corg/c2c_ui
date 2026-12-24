@@ -156,6 +156,53 @@ describe('iconOverlay', () => {
       icon: expect.stringMatching(/^data:image\/svg/),
     });
   });
+  it('lets the user choose among the weather stations under a click, the one heard of last first', async () => {
+    const observer = {
+      ...WEATHER_STATION,
+      id: 'meteofrance:06073400',
+      name: 'ISOLA_NIVO',
+      last_observation: '2026-12-23T07:00:00Z',
+    };
+    const automatic = { ...WEATHER_STATION, last_observation: '2026-12-24T03:00:00Z' };
+    weatherStations(
+      { ...station('ISOLA_NIVO', 7.15), properties: observer },
+      { ...station('ISOLA 2000', 7.15), properties: automatic }
+    );
+    const map = newMap();
+    const host = fakeHost();
+    overlayNamed('yeti-nivoses').add(map as never, anchors, host);
+    useYetixStore().setShowNivoses(true);
+    await flushPromises();
+    const hit = (id: number, properties: Record<string, unknown>) => ({ id, properties });
+    // the second one twice, as the map may give it
+    host.handlers[0].onClick!({} as never, [hit(0, observer), hit(1, automatic), hit(1, automatic)] as never);
+
+    expect(host.sheet.card!.props).toMatchObject({
+      stationId: 'meteofrance:06073005',
+      name: 'ISOLA 2000',
+      choices: [
+        { stationId: 'meteofrance:06073005', name: 'ISOLA 2000', station: automatic },
+        { stationId: 'meteofrance:06073400', name: 'ISOLA_NIVO', station: observer },
+      ],
+    });
+  });
+  it('says the weather stations are unavailable when the API has none yet', async () => {
+    const get = weatherStations();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const notify = vi.spyOn(toasts, 'notify').mockImplementation(() => {});
+    const map = newMap();
+    const Yetix = useYetixStore();
+    overlayNamed('yeti-nivoses').add(map as never, anchors, fakeHost());
+    Yetix.setShowNivoses(true);
+    await flushPromises();
+
+    expect(notify).toHaveBeenCalledWith('The weather stations are not available for now.', 'is-warning');
+    Yetix.setShowNivoses(false);
+    await nextTick();
+    Yetix.setShowNivoses(true);
+    await flushPromises();
+    expect(get).toHaveBeenCalledTimes(2);
+  });
   it('says the weather stations are unavailable when the API fails, and asks again when shown again', async () => {
     const get = vi.spyOn(c2c, 'getWeatherStations').mockImplementation(() => Promise.reject(new Error('404')) as never);
     vi.spyOn(console, 'warn').mockImplementation(() => {});
