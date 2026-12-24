@@ -411,6 +411,9 @@ button.dropdown-item {
   /* the shell of the site (navigation, side menu, mobile menu and its entries) and the hover of its entries */
   --app-nav-background: var(--c2c-white);
   --app-nav-hover: var(--c2c-light);
+  /* the series of the weather charts: the snow depth, and the temperature above 0 °C (below it, the text colour) */
+  --app-chart-snow: #2a6fb0;
+  --app-chart-warm: #c2620a;
   /* the fill of the buttons of the Yeti map controls, under white text: the same dark grey on both themes (--c2c-grey-dark
      is the light text of the dark theme) */
   --app-map-button: hsl(0, 0%, 29%);
@@ -512,6 +515,8 @@ html[data-shell='mobile'] {
     --app-switch-off-border: var(--c2c-grey);
     --app-nav-background: var(--app-dark-field);
     --app-nav-hover: var(--app-dark-surface);
+    --app-chart-snow: #3987e5;
+    --app-chart-warm: #d97a1a;
     --app-highlight: #5a4a1f;
     --app-highlight-text: #f5e8c8;
     /* a muted amber: the yellow glares on a dark surface */
