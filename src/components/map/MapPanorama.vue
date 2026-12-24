@@ -769,17 +769,25 @@ function onPointerUp(event: PointerEvent) {
 // --- a name clicked ---
 
 const selected = shallowRef<SeenPeak | null>(null);
-// the sheet closed, true if it was open: what C2cMap asks when Escape leaves the full screen, which the page is not told
-// of otherwise
-function closeSheet() {
+// closes what is open over the view, true if there was something: what C2cMap asks when Escape leaves the full screen,
+// which the page is not told of otherwise
+function stepBack() {
+  // over the sheet
+  if (picking.value) {
+    closePicker();
+    return true;
+  }
   const open = !!selected.value;
   selected.value = null;
   return open;
 }
-defineExpose({ closeSheet });
+defineExpose({ stepBack });
 // over the whole window, without the full screen: Escape closes the sheet, then the view
 useEscapeLayer(true, () => emit('close'));
-useEscapeLayer(() => !!selected.value, closeSheet);
+useEscapeLayer(
+  () => !!selected.value,
+  () => (selected.value = null)
+);
 useEscapeLayer(picking, closePicker);
 // the peaks seen again (the point moved): no longer the one of another point
 watch(seen, (peaks) => {

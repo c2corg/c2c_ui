@@ -440,7 +440,8 @@ function clear() {
 }
 
 function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape') {
+  // not the Escape that a modal over the viewer took
+  if (event.key === 'Escape' && !event.defaultPrevented) {
     close();
   }
 }

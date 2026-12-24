@@ -2606,7 +2606,12 @@ function placeSheet() {
   if (!sheetDocked.value) return;
   const windowBottom = window.innerHeight - barHeight(map, '--c2c-bottom-bar-height');
   sheetStyle.value.left = `${mapBox.left + left}px`;
-  sheetStyle.value.maxHeight = `${dockedSheetHeight(mapBox.bottom, windowBottom, window.innerHeight)}px`;
+  sheetStyle.value.maxHeight = `${dockedSheetHeight(
+    mapBox.bottom,
+    barHeight(map, '--c2c-navbar-height'),
+    windowBottom,
+    window.innerHeight
+  )}px`;
 }
 // the ski routes selected (the store, shared by the maps), where the map selects them and shows them
 const Yetix = useYetixStore();
@@ -2668,6 +2673,7 @@ watch(selectedRoutes, (routes) => {
   closeTrackPanel();
   closeSheet();
   closeProtectionSheet();
+  overlayPopup?.close();
 });
 // after the one above, which closes the sheet of a document and stops following it
 watch(
@@ -3039,11 +3045,16 @@ useEscapeLayer(popupOpen, () => overlayPopup?.close());
 function onPopupToggle(open: boolean) {
   popupOpen.value = open;
   if (!open) return;
+  // a click with Shift is for the selection of the ski routes, whose sheet stays
+  if (shiftClick && routeSheetShown.value) {
+    overlayPopup?.close();
+    return;
+  }
   closeTrackPanel();
   closeSheet();
   closeProtectionSheet();
-  // not what a click with Shift adds to; the answer still asked for a ski route under the click comes after
-  if (!shiftClick) clearRoutes();
+  // the answer still asked for a ski route under the click comes after
+  clearRoutes();
 }
 
 function notifyLoaded(created: MapLibreMap) {
@@ -3089,6 +3100,8 @@ function hitsFor(handler: MapPointerHandler, event: MapMouseEvent) {
 
 function dispatchClick(event: MapMouseEvent) {
   clickCount++;
+  // an answer still asked for a sensitive area is for an older click, whichever handler has this one
+  protectionClicks++;
   shiftClick = !!(event.originalEvent as MouseEvent | undefined)?.shiftKey;
   if (!shiftClick) resetCount++;
   // the card of a sensitive area goes with any click in the map, even one a handler before the documents takes (a
@@ -4188,8 +4201,8 @@ function onFullscreenChange() {
   // the full screen of the panorama left (Esc, the system), its own or that of the map before it: the panorama with it
   const root = rootElementEl.value;
   if ((panoramaFullscreen || panoramaKeptFullscreen) && !(root && document.fullscreenElement?.contains(root))) {
-    // one step back at a time: the sheet of a summit first, the view then stays over the whole window
-    if (panoramaEl.value?.closeSheet?.() || cameraEl.value?.closeSheet?.()) {
+    // one step back at a time: the sheet of a summit, the picker of a point first, the view then stays over the whole window
+    if (panoramaEl.value?.stepBack?.() || cameraEl.value?.stepBack?.()) {
       panoramaFullscreen = false;
       panoramaKeptFullscreen = false;
       panoramaWindow.value = true;
@@ -4601,8 +4614,8 @@ const MapFlyover = defineAsyncComponent(loadFlyover);
 
 // --- the panorama (MapPanorama.vue) ---
 
-// the views loaded when opened: closeSheet() closes the sheet of a summit, true if there was one
-type SummitView = { closeSheet?: () => boolean };
+// the views loaded when opened: stepBack() closes what is open over them (the sheet of a summit), true if there was
+type SummitView = { stepBack?: () => boolean };
 const panoramaEl = useTemplateRef<SummitView>('panorama');
 const cameraEl = useTemplateRef<SummitView>('camera');
 

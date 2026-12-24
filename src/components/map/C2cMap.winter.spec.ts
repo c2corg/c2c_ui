@@ -456,6 +456,16 @@ describe('C2cMap, the layers of winter', () => {
       await click(map);
       expect(cardOpen()).toBe(true);
       expect(wrapper.find('.document-sheet').exists()).toBe(false);
+
+      // the ski routes selected take its place, and a click with Shift leaves them their sheet
+      await showRoutes();
+      useYetixStore().setWinterRoutes([route(1)] as never);
+      await flushPromises();
+      expect(cardOpen()).toBe(false);
+      expect(sheet(wrapper).exists()).toBe(true);
+      await click(map, { shiftKey: true });
+      expect(cardOpen()).toBe(false);
+      expect(sheet(wrapper).exists()).toBe(true);
       wrapper.unmount();
     });
     it('opens over the map, closed by its button or Escape', async () => {
