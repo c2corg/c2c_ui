@@ -151,8 +151,9 @@ function scrollingRow(block: HTMLElement, options: CardOptions, observer: Resize
     const fit = Math.max(1, Math.floor((width + CARD_GAP * rem) / ((CARD_MIN_WIDTH + CARD_GAP) * rem)));
     const scrolls = width > 0 && block.children.length > fit;
     block.classList.toggle('is-scrolling', scrolls);
-    // the cards it shows at once, the next one cut: wider than the narrowest
-    block.style.setProperty('--markdown-cards-shown', String(fit > 1 ? fit - NEXT_CARD_PART : 1 - NEXT_CARD_PART / 2));
+    // the cards it shows at once, the next one cut: wider than the narrowest, and never wider than the row (a phone:
+    // one card and a part of the next)
+    block.style.setProperty('--markdown-cards-shown', String(fit > 1 ? fit - NEXT_CARD_PART : 1 + NEXT_CARD_PART));
     update();
   });
   rows.get(row)!();
