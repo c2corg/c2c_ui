@@ -55,3 +55,30 @@ export function drawAtRandom<T>(items: readonly T[], count: number, random: () =
   }
   return pool.slice(0, count);
 }
+
+/**
+ * Draws at random items of different kinds: one of each kind in turn (the kinds in a random order), then a second of
+ * each... The ideas of every activity: a few of each, not the hikes alone because they are the most.
+ */
+export function drawDiverse<T extends { activities?: readonly string[] | null }>(
+  items: readonly T[],
+  count: number,
+  random: () => number = Math.random
+): T[] {
+  const groups = new Map<string, T[]>();
+  for (const item of drawAtRandom(items, items.length, random)) {
+    const kind = item.activities?.[0] ?? '';
+    groups.set(kind, [...(groups.get(kind) ?? []), item]);
+  }
+  const queues = drawAtRandom([...groups.values()], groups.size, random);
+  const drawn: T[] = [];
+  while (drawn.length < count && queues.some((queue) => queue.length)) {
+    for (const queue of queues) {
+      const item = queue.shift();
+      if (item && drawn.length < count) {
+        drawn.push(item);
+      }
+    }
+  }
+  return drawn;
+}

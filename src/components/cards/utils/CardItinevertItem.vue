@@ -19,7 +19,7 @@
     </span>
     <fa-icon v-else-if="checked?.loading" icon="circle-notch" spin :aria-label="$gettext('Checking')" />
     <button
-      v-else-if="!checked?.answer"
+      v-else-if="checkable && !checked?.answer"
       type="button"
       class="button is-small is-info card-itinevert-check"
       :title="$gettext('Check the times with the real timetables, from your address, on this date')"
@@ -32,16 +32,17 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, inject } from 'vue';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
-import { useItinevertSearch } from '@/js/composables/itinevert-search';
+import { ITINEVERT_CHECKABLE, useItinevertSearch } from '@/js/composables/itinevert-search';
 import { formatDuration, formatMinutes } from '@/js/itinevert-search';
 
 const props = defineProps<{ documentId?: number }>();
 
 const { $gettext } = useGlobalProperties();
 const { routeAccess, routeCheck, checkRoute } = useItinevertSearch();
+const checkable = inject(ITINEVERT_CHECKABLE, true);
 
 /** The access of the route in the search of the url, from the cache of the API */
 const access = computed(() => routeAccess(props.documentId));

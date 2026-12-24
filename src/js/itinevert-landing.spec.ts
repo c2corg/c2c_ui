@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildListingQuery, drawAtRandom, outingDays } from './itinevert-landing';
+import { buildListingQuery, drawAtRandom, drawDiverse, outingDays } from './itinevert-landing';
 import { toSearchQuery } from './itinevert-search';
 
 describe('the query of the routes listing of the landing page', () => {
@@ -62,5 +62,23 @@ describe('drawAtRandom', () => {
     drawAtRandom(items, 2, () => 0);
 
     expect(items).toEqual([1, 2, 3]);
+  });
+});
+
+describe('drawDiverse', () => {
+  it('draws every activity before a second of one', () => {
+    const items = [
+      ...Array.from({ length: 8 }, (_, i) => ({ id: i, activities: ['hiking'] })),
+      { id: 10, activities: ['skitouring', 'hiking'] },
+      { id: 11, activities: ['rock_climbing'] },
+    ];
+    const drawn = drawDiverse(items, 4);
+
+    expect(drawn).toHaveLength(4);
+    expect(drawn.map((item) => item.id)).toEqual(expect.arrayContaining([10, 11]));
+  });
+
+  it('draws all the items when there are fewer than asked', () => {
+    expect(drawDiverse([{ activities: ['hiking'] }, { activities: null }], 5)).toHaveLength(2);
   });
 });
