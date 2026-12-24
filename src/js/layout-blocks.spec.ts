@@ -129,6 +129,22 @@ describe('layoutCards', () => {
     expect(cards[1].classList.contains('has-preview')).toBe(false);
   });
 
+  it('wraps each block in a row with the buttons to scroll it, hidden while its cards fit', () => {
+    const container = containerOf(html);
+    const stop = layoutCards(container, {
+      scroll: { previous: 'Previous', next: 'Next', previousIcon: '<svg></svg>', nextIcon: '<svg></svg>' },
+    });
+    const row = container.querySelector('.markdown-cards')!;
+
+    expect(row.firstElementChild?.getAttribute('c2c:role')).toBe('cards');
+    const buttons = Array.from(row.querySelectorAll('button'));
+    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual(['Previous', 'Next']);
+    // jsdom lays nothing out: no width, so a grid
+    expect(buttons.every((button) => button.hidden)).toBe(true);
+    expect(row.firstElementChild?.classList.contains('is-scrolling')).toBe(false);
+    stop();
+  });
+
   it('knows the kind of a link', () => {
     expect(cardKind(null)).toBe('text');
     const link = (attributes: string) => {
