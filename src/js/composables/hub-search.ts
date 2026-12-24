@@ -71,19 +71,28 @@ export function useHubSearch(initialDate?: string) {
     }
   }
 
+  // the last request of hubs: the answer of an earlier one (another town, date), or of a town since cleared, is obsolete
+  let loadGeneration = 0;
+
   async function loadHubs() {
-    if (!town.value) {
+    const generation = ++loadGeneration;
+    const requested = town.value;
+    if (!requested) {
+      hubsLoading.value = false;
       return;
     }
     hubsLoading.value = true;
     errorMessage.value = null;
     try {
-      const { data } = await getHubs(town.value.lon, town.value.lat, date.value, insee.value ?? undefined);
+      const { data } = await getHubs(requested.lon, requested.lat, date.value, insee.value ?? undefined);
+      if (generation !== loadGeneration) {
+        return;
+      }
       insee.value = data.insee;
       hubs.value = data.hubs;
       // the town of a place kept in this browser: its hubs are then read from the cache of the API, no Navitia call
-      if (data.insee && town.value) {
-        updatePlace(town.value, { insee: data.insee });
+      if (data.insee) {
+        updatePlace(requested, { insee: data.insee });
       }
       // the hub chosen stays chosen; else the first: the API puts first the best for the address (a gate already
       // computed when it is nearly as good)
@@ -94,10 +103,14 @@ export function useHubSearch(initialDate?: string) {
         errorMessage.value = $gettext('No public transport stop found in this town.');
       }
     } catch (error) {
-      hubs.value = [];
-      errorMessage.value = errorMessageOf(error);
+      if (generation === loadGeneration) {
+        hubs.value = [];
+        errorMessage.value = errorMessageOf(error);
+      }
     } finally {
-      hubsLoading.value = false;
+      if (generation === loadGeneration) {
+        hubsLoading.value = false;
+      }
     }
   }
 
