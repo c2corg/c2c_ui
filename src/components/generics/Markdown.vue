@@ -711,6 +711,11 @@ div[c2c\:role='cards'] {
     z-index: 1;
     cursor: pointer;
 
+    /* a YouTube image is 4/3 with black bands as high as the 16/9 cuts: their blurred edge showed as a dark line */
+    img {
+      transform: scale(1.04);
+    }
+
     /* the play mark over the image */
     &::after {
       content: '';
@@ -807,8 +812,10 @@ div[c2c\:role='cards'] {
   line-clamp: 1;
 }
 
+/* the description the author wrote: under the facts of the document, where its summary would be */
 .markdown-card-description {
   display: -webkit-box;
+  order: 1;
   overflow: hidden;
   font-size: 0.9rem;
   -webkit-box-orient: vertical;
