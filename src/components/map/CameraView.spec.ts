@@ -37,6 +37,15 @@ const pointerOn = (wrapper: ReturnType<typeof mountView>) => {
   };
 };
 
+// what the hand lined up (radians), and what is kept of it for the next openings
+type Lined = { handTurn: number; handTilt: number; kept: object | null };
+const lined = (wrapper: ReturnType<typeof mountView>) => wrapper.vm as unknown as Lined;
+const forget = () => {
+  const wrapper = mountView();
+  lined(wrapper).kept = null;
+  wrapper.unmount();
+};
+
 describe('CameraView', () => {
   beforeEach(() => {
     // no camera, no sensors (jsdom): what the view does with the terrain is what is tested
@@ -59,11 +68,13 @@ describe('CameraView', () => {
     peaks.fetchPeaks.mockResolvedValue([]);
   });
   afterEach(() => {
+    forget();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     Reflect.deleteProperty(HTMLElement.prototype, 'setPointerCapture');
     // the field fitted by a pinch: not for the next test
     localStorage.removeItem('camera-view-field');
+    localStorage.removeItem('camera-view-help');
     document.body.innerHTML = '';
   });
 
@@ -365,50 +376,55 @@ describe('CameraView', () => {
     wrapper.unmount();
   });
 
-  it('lines up the tilt by a drag up or down, the compass by a drag across, not both at once', async () => {
+  it('lines up the compass and the tilt at once by a drag, without a card nor a button', async () => {
     const wrapper = mountView();
     await flushPromises();
-    const canvas = wrapper.find('.camera-view-canvas').element;
-    const drag = (points: [number, number][]) => {
-      points.forEach(([clientX, clientY], i) => {
-        const type = i === 0 ? 'pointerdown' : i === points.length - 1 ? 'pointerup' : 'pointermove';
-        const event = new MouseEvent(type, { clientX, clientY, bubbles: true });
-        Object.defineProperty(event, 'pointerId', { value: 1 });
-        canvas.dispatchEvent(event);
-      });
-    };
-    // down, a little to the right: the tilt only (the names down, as if the camera looked up)
-    drag([
-      [200, 400],
-      [202, 420],
-      [204, 440],
-      [204, 440],
-    ]);
+    const pointer = pointerOn(wrapper);
+    const vm = wrapper.vm as unknown as Lined & { aligning: boolean };
+    // to the right and down in one drag: the names follow both ways, as if the camera looked to the left and up
+    pointer('pointerdown', 1, 200, 400);
+    pointer('pointermove', 1, 230, 420);
     await flushPromises();
-    const card = () => wrapper.find('.camera-view-align').text();
-    expect(card()).toContain('Tilt corrected upwards:');
-    expect(card()).not.toContain('Compass corrected');
-
-    // across: the compass, the tilt as it was
-    drag([
-      [200, 400],
-      [260, 404],
-      [300, 404],
-    ]);
+    expect(vm.aligning).toBe(true);
+    pointer('pointermove', 1, 260, 440);
+    pointer('pointerup', 1, 260, 440);
     await flushPromises();
-    expect(card()).toContain('Compass corrected to the left:');
-    expect(card()).toContain('Tilt corrected upwards:');
+    const { handTurn, handTilt } = vm;
+    expect(handTurn).toBeLessThan(0);
+    expect(handTilt).toBeGreaterThan(0);
+    expect(-handTurn / handTilt).toBeCloseTo(60 / 40, 5);
+    // the finger lifted: over, nothing to confirm
+    expect(vm.aligning).toBe(false);
+    expect(wrapper.find('.button').exists()).toBe(false);
     wrapper.unmount();
 
-    // kept for the next opening, until back to the compass
+    // kept for the next opening
     const again = mountView();
     await flushPromises();
-    await again.find('.camera-view-chip').trigger('click');
-    expect(again.find('.camera-view-align').text()).toContain('Tilt corrected upwards:');
-    await again.find('.camera-view-align .button:not(.is-primary)').trigger('click');
-    await again.find('.camera-view-chip').trigger('click');
-    expect(again.find('.camera-view-align').text()).not.toContain('corrected');
+    expect(lined(again)).toMatchObject({ handTurn, handTilt });
     again.unmount();
+  });
+
+  it('tilts nothing by the small drift of a drag across, but follows one that goes on up or down', async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    const pointer = pointerOn(wrapper);
+    // 200 px across, 30 px down on the way
+    pointer('pointerdown', 1, 100, 400);
+    for (let i = 1; i <= 10; i++) pointer('pointermove', 1, 100 + 20 * i, 400 + 3 * i);
+    expect(lined(wrapper).handTurn).toBeLessThan(0);
+    expect(lined(wrapper).handTilt).toBe(0);
+    // then down in the same drag: tilted from there, without the drift before
+    pointer('pointermove', 1, 300, 445);
+    const { handTurn, handTilt } = lined(wrapper);
+    expect(handTilt / -handTurn).toBeCloseTo(15 / 200, 5);
+    pointer('pointerup', 1, 300, 445);
+    // the next one across: the drift again ignored
+    pointer('pointerdown', 1, 300, 400);
+    for (let i = 1; i <= 5; i++) pointer('pointermove', 1, 300 - 20 * i, 400 + 3 * i);
+    pointer('pointerup', 1, 200, 415);
+    expect(lined(wrapper).handTilt).toBe(handTilt);
+    wrapper.unmount();
   });
 
   it('lines up nothing with the finger left after a pinch', async () => {
@@ -425,8 +441,7 @@ describe('CameraView', () => {
     pointer('pointermove', 1, 200, 440);
     pointer('pointerup', 1, 200, 440);
     await flushPromises();
-    await wrapper.find('.camera-view-chip').trigger('click');
-    expect(wrapper.find('.camera-view-align').text()).not.toContain('Tilt corrected');
+    expect(lined(wrapper).handTilt).toBe(0);
 
     // a second finger put down and lifted at once, then the first one moved down: nothing either
     pointer('pointerdown', 4, 200, 400);
@@ -436,7 +451,7 @@ describe('CameraView', () => {
     pointer('pointermove', 4, 200, 470);
     pointer('pointerup', 4, 200, 470);
     await flushPromises();
-    expect(wrapper.find('.camera-view-align').text()).not.toContain('Tilt corrected');
+    expect(lined(wrapper).handTilt).toBe(0);
 
     // a new drag with one finger lines up the tilt again
     pointer('pointerdown', 3, 200, 400);
@@ -444,8 +459,7 @@ describe('CameraView', () => {
     pointer('pointermove', 3, 200, 460);
     pointer('pointerup', 3, 200, 460);
     await flushPromises();
-    expect(wrapper.find('.camera-view-align').text()).toContain('Tilt corrected upwards:');
-    await wrapper.find('.camera-view-align .button:not(.is-primary)').trigger('click');
+    expect(lined(wrapper).handTilt).toBeGreaterThan(0);
     wrapper.unmount();
   });
 
@@ -458,21 +472,19 @@ describe('CameraView', () => {
     pointer('pointerup', 1, 200, 400);
     await flushPromises();
     // dragged to the right: the camera as if turned to the left
-    expect(wrapper.find('.camera-view-align').text()).toContain('Compass corrected to the left:');
+    expect(lined(wrapper).handTurn).toBeLessThan(0);
     wrapper.unmount();
 
     // opened again 1 km away: lined up as before
     const again = mountView([HERE[0], HERE[1] + north(1000)]);
     await flushPromises();
-    await again.find('.camera-view-chip').trigger('click');
-    expect(again.find('.camera-view-align').text()).toContain('Compass corrected to the left:');
+    expect(lined(again).handTurn).toBeLessThan(0);
     again.unmount();
 
     // 10 km away: the compass as it is
     const far = mountView([HERE[0], HERE[1] + north(10_000)]);
     await flushPromises();
-    await far.find('.camera-view-chip').trigger('click');
-    expect(far.find('.camera-view-align').text()).not.toContain('Compass corrected');
+    expect(lined(far).handTurn).toBe(0);
     far.unmount();
   });
 
@@ -524,6 +536,91 @@ describe('CameraView', () => {
       Reflect.deleteProperty(screen, 'orientation');
       Reflect.deleteProperty(document, 'fullscreenElement');
     }
+  });
+
+  describe('tells how to line up the view', () => {
+    const setUp = async () => {
+      vi.stubGlobal('DeviceOrientationEvent', class {});
+      vi.stubGlobal('requestAnimationFrame', () => 1);
+      const wrapper = mountView();
+      await flushPromises();
+      const vm = wrapper.vm as unknown as {
+        followHelp: (view: object) => void;
+        currentView: () => object;
+        sensed: boolean;
+      };
+      // upright, turned to this direction
+      const face = async (alpha: number) => {
+        const event = Object.assign(new Event('deviceorientationabsolute'), {
+          alpha,
+          beta: 90,
+          gamma: 0,
+          absolute: true,
+        });
+        for (let i = 0; i < 40; i++) window.dispatchEvent(event);
+        await flushPromises();
+        vm.followHelp(vm.currentView());
+        await flushPromises();
+      };
+      const drawing = () => wrapper.find('.camera-help').exists();
+      const button = () => wrapper.find('.camera-view-help');
+      return { wrapper, face, drawing, button, pointer: pointerOn(wrapper) };
+    };
+
+    it('by itself the first time, then with its button until lined up', async () => {
+      const { wrapper, face, drawing, button, pointer } = await setUp();
+      // no line to line up before the orientation is known
+      expect(drawing()).toBe(false);
+      expect(button().exists()).toBe(false);
+      await face(0);
+      expect(drawing()).toBe(true);
+      expect(button().exists()).toBe(false);
+
+      // a tap hides it, the button shows it again
+      pointer('pointerdown', 1, 200, 400);
+      pointer('pointerup', 1, 200, 400);
+      await flushPromises();
+      expect(drawing()).toBe(false);
+      await button().trigger('click');
+      expect(drawing()).toBe(true);
+
+      // a drag hides it and lines up at once: no longer offered
+      pointer('pointerdown', 1, 200, 400);
+      pointer('pointermove', 1, 240, 400);
+      pointer('pointerup', 1, 240, 400);
+      await flushPromises();
+      expect(lined(wrapper).handTurn).toBeLessThan(0);
+      expect(drawing()).toBe(false);
+      expect(button().exists()).toBe(false);
+      wrapper.unmount();
+
+      // the next opening: the button only
+      const again = await setUp();
+      await again.face(0);
+      expect(again.drawing()).toBe(false);
+      expect(again.button().exists()).toBe(true);
+      // a pinch lines up too
+      again.pointer('pointerdown', 1, 200, 400);
+      again.pointer('pointerdown', 2, 200, 500);
+      again.pointer('pointermove', 2, 200, 540);
+      again.pointer('pointermove', 2, 200, 560);
+      again.pointer('pointerup', 2, 200, 560);
+      again.pointer('pointerup', 1, 200, 400);
+      await flushPromises();
+      expect(again.button().exists()).toBe(false);
+      again.wrapper.unmount();
+    });
+
+    it('until the device is turned far away, its button still there', async () => {
+      const { wrapper, face, drawing, button } = await setUp();
+      await face(350);
+      await face(30);
+      expect(drawing()).toBe(true);
+      await face(85);
+      expect(drawing()).toBe(false);
+      expect(button().exists()).toBe(true);
+      wrapper.unmount();
+    });
   });
 
   describe('turns with the device held sideways on a screen that did not turn', () => {
@@ -601,7 +698,7 @@ describe('CameraView', () => {
         pointer('pointermove', 1, 201, 400);
         pointer('pointerup', 1, 201, 400);
         await flushPromises();
-        expect(wrapper.text()).not.toContain('corrected');
+        expect(lined(wrapper)).toMatchObject({ handTurn: 0, handTilt: 0 });
         wrapper.unmount();
       } finally {
         vi.useRealTimers();
@@ -644,10 +741,8 @@ describe('CameraView', () => {
         for (let y = 1; y <= 10; y++) pointer('pointermove', 1, 200, 400 + y * 10);
         pointer('pointerup', 1, 200, 500);
         await flushPromises();
-        expect(wrapper.text()).toContain(
-          along > 0 ? 'Compass corrected to the left:' : 'Compass corrected to the right:'
-        );
-        expect(wrapper.text()).not.toContain('Tilt corrected');
+        expect(Math.sign(lined(wrapper).handTurn)).toBe(-along);
+        expect(lined(wrapper).handTilt).toBeCloseTo(0, 10);
         wrapper.unmount();
       } finally {
         vi.useRealTimers();
@@ -666,23 +761,16 @@ describe('CameraView', () => {
       pointer('pointermove', 1, 200, 4000);
       pointer('pointerup', 1, 200, 4000);
       await flushPromises();
-      expect(wrapper.find('.camera-view-align').text()).toContain('Tilt corrected upwards:');
+      expect(lined(wrapper).handTilt).toBeGreaterThan(0);
       wrapper.unmount();
     };
     // 3 km from here, 1.5 km from where the gesture was: lined up only if the gesture kept it there
     const keptFurther = async () => {
       const far = mountView([HERE[0], HERE[1] + north(3000)]);
       await flushPromises();
-      await far.find('.camera-view-chip').trigger('click');
-      const text = far.find('.camera-view-align').text();
+      const { handTurn, handTilt } = lined(far);
       far.unmount();
-      // back to the compass for the next tests
-      const here = mountView();
-      await flushPromises();
-      await here.find('.camera-view-chip').trigger('click');
-      await here.find('.camera-view-align .button:not(.is-primary)').trigger('click');
-      here.unmount();
-      return text.includes('corrected');
+      return handTurn !== 0 || handTilt !== 0;
     };
 
     it('a drag against the limit of the tilt', async () => {
