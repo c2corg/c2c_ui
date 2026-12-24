@@ -258,9 +258,11 @@ aside:not(.is-expanded) :deep(.menu-item.router-link-active) {
 /* the dark theme of the app (src/stores/app-settings.ts, App.vue): a dark menu */
 
 /* a shadow does not show on the dark page: an edge too */
-html[data-theme='dark'] aside.is-expanded:not(.is-pinned) {
-  box-shadow:
-    1px 0 0 var(--app-dark-border),
-    8px 0 24px -4px rgba(0, 0, 0, 0.6);
+@media screen {
+  html[data-theme='dark'] aside.is-expanded:not(.is-pinned) {
+    box-shadow:
+      1px 0 0 var(--app-dark-border),
+      8px 0 24px -4px rgba(0, 0, 0, 0.6);
+  }
 }
 </style>

@@ -73,6 +73,9 @@ Pick the token by what the color is for, never by how it looks in the light them
 - A `html[data-theme='dark']` rule is for what a token cannot do: a third-party stylesheet (`vue-multiselect`), a
   different property (a thin outline for a glow), a surface with an exception. When only a color differs, add a role
   token in `App.vue` (its value in both themes) rather than a rule in the component.
+- Every `html[data-theme='dark']` rule goes in `@media screen`: a page prints in the light theme, whatever the theme on
+  screen (browsers print the text colors but not the backgrounds). For the same reason, a script does not choose what
+  is printed from the theme (`effectiveTheme`): render both variants, and let the CSS show one.
 - Contrast: text 4.5:1, a control or an icon 3:1, on every dark surface (`#1a1a1a` to `#3a3a3a`).
 
 ## Browsers
@@ -113,4 +116,5 @@ of `bulma/`.
   - it uses a token or a breakpoint that does not exist;
   - it uses Sass;
   - a scoped style imports another file than `media.css`;
+  - a dark rule is not in `@media screen`;
   - the global CSS has a class the code does not use.

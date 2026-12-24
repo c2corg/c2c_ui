@@ -908,8 +908,10 @@ onBeforeUnmount(() => {
   user-select: none;
 }
 
-html[data-theme='dark'] .map-panorama {
-  background: rgb(34, 34, 34);
+@media screen {
+  html[data-theme='dark'] .map-panorama {
+    background: rgb(34, 34, 34);
+  }
 }
 
 .map-panorama-canvas {

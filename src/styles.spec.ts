@@ -175,6 +175,28 @@ describe('styles', () => {
     expect(css).not.toMatch(/fill='/);
   });
 
+  // browsers print the colors of the text but not the backgrounds: a dark rule that applies to the print too gives light
+  // text on white paper
+  it('has the dark rules on screen only', () => {
+    const offenders: string[] = [];
+    for (const { name, content } of cssBlocks) {
+      // the open blocks around the current position, by their selector or at-rule
+      const blocks: string[] = [];
+      for (const [, prelude, sign] of content.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{};]*)([{};])/g)) {
+        if (sign === '{') {
+          const block = prelude.trim();
+          if (/data-theme=['"]?dark/.test(block) && !blocks.some((outer) => /^@media screen\b/.test(outer))) {
+            offenders.push(`${name}: ${block}`);
+          }
+          blocks.push(block);
+        } else if (sign === '}') {
+          blocks.pop();
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
   it('uses only tokens that exist', () => {
     expect(tokens.size).toBeGreaterThan(30);
     const used = new Set(allCss().flatMap((css) => [...css.matchAll(/var\(--c2c-([\w-]+)/g)].map((m) => m[1])));

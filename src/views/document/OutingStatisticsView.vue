@@ -347,8 +347,10 @@ const ChartSettingsFields = defineComponent({
   background: beige;
 }
 
-html[data-theme='dark'] .outing-statistics-map {
-  background: var(--app-dark-surface);
+@media screen {
+  html[data-theme='dark'] .outing-statistics-map {
+    background: var(--app-dark-surface);
+  }
 }
 
 .outing-statistics-panel {
