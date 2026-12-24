@@ -5596,7 +5596,7 @@ defineExpose({
     padding: 0 0.6em;
     gap: 0.35em;
     background: var(--c2c-yellow);
-    color: var(--c2c-text);
+    color: var(--c2c-black);
     font-size: 0.8rem;
     white-space: nowrap;
   }
@@ -5608,8 +5608,13 @@ defineExpose({
   padding: 0.4em 0.5em;
   border-radius: 4px;
   background: var(--c2c-yellow);
-  color: var(--c2c-text);
+  color: var(--c2c-black);
   font-size: 0.8rem;
+
+  /* its bold names too, in the dark theme */
+  strong {
+    color: inherit;
+  }
 
   header {
     font-weight: bold;

@@ -175,7 +175,7 @@ describe('BiodivInformation', () => {
     ];
 
     it('shows the kind of the area, and its status in its colour on the map', () => {
-      const wrapper = mountArea({ kind: 'grouse' });
+      const wrapper = mountArea({ title: 'Zone', kind: 'grouse' });
       expect(wrapper.find('.biodiv-kind').text()).toBe('Grouse and ptarmigan');
       // the area of a species: a recommendation, yellow
       expect(wrapper.find('.area-header').text()).toBe('Recommended area');
@@ -184,7 +184,7 @@ describe('BiodivInformation', () => {
       const reserve = mountArea({ kind: 'nature-reserve', status: 'regulated' });
       expect(reserve.find('.area-header').text()).toBe('Regulated area');
       expect(reserve.find('.biodiv-kind-color').attributes('style')).toContain('rgb(251, 52, 24)');
-      expect(mountArea({}).find('.biodiv-kind').text()).toBe('Other sensitive area');
+      expect(mountArea({ title: 'Zone' }).find('.biodiv-kind').text()).toBe('Other sensitive area');
     });
 
     it("titles an area by its name, or by its kind when Biodiv'Sports has no name for it", () => {
@@ -193,6 +193,8 @@ describe('BiodivInformation', () => {
       );
       const unnamed = mountArea({ title: null, kind: 'hunting-reserve' });
       expect(unnamed.find('h2').text()).toBe('Hunting reserve or research area');
+      // once
+      expect(unnamed.find('.biodiv-kind').exists()).toBe(false);
     });
 
     it('tells an area concerns flying, with its minimum overflight height', () => {
