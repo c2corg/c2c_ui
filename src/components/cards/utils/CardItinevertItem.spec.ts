@@ -77,4 +77,14 @@ describe('CardItinevertItem', () => {
     expect(wrapper.find('button').text()).toBe('Try again');
     expect(wrapper.text()).toContain('08:20 → 16:40');
   });
+
+  it('has no button left once the check answered there is no public transport', async () => {
+    getCheck.mockResolvedValue({ data: { arrival: null, departure: null, time_on_site: null } });
+    const wrapper = mountItem();
+    await wrapper.find('button').trigger('click');
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('No public transport that day');
+    expect(wrapper.find('button').exists()).toBe(false);
+  });
 });

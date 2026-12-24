@@ -43,6 +43,18 @@ describe('ItinevertEvents', () => {
     expect(links[0].attributes('href')).toBe('https://forum/t/event-1/1');
   });
 
+  it('formats the date in Chinese (zh_CN is not a locale identifier)', async () => {
+    getTaggedTopics.mockResolvedValue([topic(1)]);
+    const wrapper = mount(ItinevertEvents, {
+      global: {
+        config: { globalProperties: { $gettext: (text: string) => text, $language: { current: 'zh_CN' } } as never },
+      },
+    });
+    await flushPromises();
+
+    expect(wrapper.find('.itinevert-event-date').text()).toContain('2026');
+  });
+
   it('uses the soft mobility tag by default', async () => {
     getTaggedTopics.mockResolvedValue([]);
     const wrapper = await mountEvents();

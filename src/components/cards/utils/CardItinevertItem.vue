@@ -19,7 +19,7 @@
     </span>
     <fa-icon v-else-if="checked?.loading" icon="circle-notch" spin :aria-label="$gettext('Checking')" />
     <button
-      v-else
+      v-else-if="!checked?.answer"
       type="button"
       class="button is-small is-info card-itinevert-check"
       :title="$gettext('Check the times with the real timetables, from your address, on this date')"

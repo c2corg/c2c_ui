@@ -30,7 +30,7 @@ const topics = shallowRef<TaggedTopic[]>([]);
 const loaded = ref(false);
 
 function formatDay(day: string): string {
-  return new Date(day).toLocaleDateString($language.current ?? undefined, {
+  return new Date(day).toLocaleDateString($language.current?.replace('_', '-') ?? undefined, {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
