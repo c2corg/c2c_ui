@@ -10,6 +10,7 @@ import PageNavigation from './utils/PageNavigation.vue';
 import { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
+import * as itinevertSearch from '@/js/composables/itinevert-search';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
 
 const mountView = async (
@@ -18,11 +19,12 @@ const mountView = async (
   documents: object[] = [],
   $screen = { isMobile: false, isTablet: false }
 ) => {
-  // what the API service returns: the response once loaded, and then(), which gives the object back, to be told when
+  // what the API service returns: the response once loaded, and then(), which gives the response to its callback and
+  // the object back, as ApiData
   const apiData = {
     data: { documents, total },
     then(callback: (loaded: { data: { total: number } }) => void) {
-      callback(apiData);
+      callback({ data: apiData.data });
       return apiData;
     },
   };
@@ -131,6 +133,60 @@ describe('DocumentsView', () => {
     await flushPromises();
 
     expect(seen).toEqual(['map', undefined]);
+  });
+
+  it('reads the routes reachable by public transport once their search is computed', async () => {
+    let computed: (value: null) => void = () => {};
+    const ensure = vi
+      .spyOn(itinevertSearch, 'ensureItinevertSearch')
+      .mockImplementation((query) =>
+        query.itv ? new Promise((resolve) => (computed = resolve)) : Promise.resolve(null)
+      );
+    const { wrapper, getAll } = await mountView('/routes?itv=stop_area:1,2026-12-05&itvp=5.715,45.191', 100);
+
+    expect(ensure).toHaveBeenCalledWith(expect.objectContaining({ itv: 'stop_area:1,2026-12-05' }));
+    // the listing waits for the search
+    expect(getAll).not.toHaveBeenCalled();
+    computed(null);
+    await flushPromises();
+    // the address of the search is for the UI only: not sent to the listing
+    expect(getAll).toHaveBeenCalledWith({ itv: 'stop_area:1,2026-12-05' });
+    expect(wrapper.findComponent(PageNavigation).props('documents')).toMatchObject({ total: 100 });
+  });
+
+  it('asks the listing of a search with the query of that search, not the one of a later search', async () => {
+    const computed: Record<string, (value: null) => void> = {};
+    vi.spyOn(itinevertSearch, 'ensureItinevertSearch').mockImplementation(
+      (query) => new Promise((resolve) => (computed[String(query.itv)] = resolve))
+    );
+    const { router, getAll } = await mountView('/routes?itv=stop_area:1,2026-12-05', 100);
+    await router.replace({ query: { itv: 'stop_area:2,2026-12-05' } });
+    await flushPromises();
+    computed['stop_area:1,2026-12-05'](null);
+    await flushPromises();
+
+    expect(getAll).toHaveBeenCalledTimes(1);
+    expect(getAll).toHaveBeenCalledWith({ itv: 'stop_area:1,2026-12-05' });
+  });
+
+  it('follows the address of the search alone, without reading the listing again', async () => {
+    const ensure = vi.spyOn(itinevertSearch, 'ensureItinevertSearch').mockResolvedValue(null);
+    const { router, getAll } = await mountView('/routes?itv=stop_area:1,2026-12-05&itvp=5.715,45.191', 100);
+    ensure.mockClear();
+    await router.replace({ query: { itv: 'stop_area:1,2026-12-05', itvp: '6.000,45.000' } });
+    await flushPromises();
+
+    expect(ensure).toHaveBeenCalledWith(expect.objectContaining({ itvp: '6.000,45.000' }));
+    expect(getAll).toHaveBeenCalledTimes(1);
+  });
+
+  it('forgets the search when it is left', async () => {
+    vi.spyOn(itinevertSearch, 'ensureItinevertSearch').mockResolvedValue(null);
+    const reset = vi.spyOn(itinevertSearch, 'resetItinevertSearch');
+    const { wrapper } = await mountView('/routes', 100);
+    wrapper.unmount();
+
+    expect(reset).toHaveBeenCalled();
   });
 
   it('gives the map the layers of winter when the list is filtered on an activity of winter', async () => {

@@ -17,6 +17,20 @@ const config = vi.hoisted(() => ({
 vi.mock('@/js/config', () => ({ default: config }));
 
 // the content is shown once DOMPurify is loaded (sanitizer.ts)
+// the modules of the texts: a stub for `stats`, none for the others
+vi.mock('@/js/markdown-modules', () => ({
+  moduleOf: (name: string) =>
+    name === 'stats'
+      ? {
+          component: { props: ['count'], render: () => h('p', { class: 'stats-module' }, 'stats') },
+          props: (options: Record<string, string>, documentId?: number) => ({
+            count: Number(options.count),
+            documentId,
+          }),
+        }
+      : undefined,
+}));
+
 const rendered = async () => {
   await loadSanitizer();
   await flushPromises();
@@ -323,5 +337,36 @@ describe('Markdown', () => {
     await wrapper.setProps({ content: '<p>Third</p>' });
     await rendered();
     expect(wrapper.text()).toBe('Third');
+  });
+
+  it('mounts the modules of the text in their place, and shows nothing for an unknown one', async () => {
+    const { wrapper } = await mountMarkdown(
+      '<p>Before</p><div c2c:role="module" c2c:module="stats" c2c:options="count=4"></div>' +
+        '<div c2c:role="module" c2c:module="unknown"></div><p>After</p>'
+    );
+    await flushPromises();
+
+    const slots = wrapper.find('.markdown-content').element.querySelectorAll('div[c2c\\:role=module]');
+    expect(slots).toHaveLength(2);
+    expect(slots[0].querySelector('.stats-module')).not.toBeNull();
+    expect(slots[1].children).toHaveLength(0);
+  });
+
+  it('lays out the cards and the tabs', async () => {
+    const { wrapper } = await mountMarkdown(
+      '<div c2c:role="cards"><p><a href="https://forum.camptocamp.org/t/1">Challenge</a> — soon<br>Plain</p></div>' +
+        '<div c2c:role="tabs"><div c2c:label="One" c2c:role="tab"><p>A</p></div>' +
+        '<div c2c:label="Two" c2c:role="tab"><p>B</p></div></div>'
+    );
+
+    expect(wrapper.findAll('.markdown-card')).toHaveLength(2);
+    expect(wrapper.find('.markdown-card').classes()).toContain('is-forum');
+    const tabs = wrapper.findAll('button[role=tab]');
+    expect(tabs.map((tab) => tab.text())).toEqual(['One', 'Two']);
+    await tabs[1].trigger('click');
+    expect(wrapper.findAll('[role=tabpanel]').map((panel) => panel.attributes('hidden') !== undefined)).toEqual([
+      true,
+      false,
+    ]);
   });
 });

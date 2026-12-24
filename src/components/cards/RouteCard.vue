@@ -46,6 +46,10 @@
 
       <marker-quality :quality="document.quality" />
     </card-row>
+
+    <card-row v-if="routeAccess(document.document_id)">
+      <card-itinevert-item :document-id="document.document_id" />
+    </card-row>
   </card-container>
 </template>
 
@@ -53,12 +57,17 @@
 import CardActivitiesItem from './utils/CardActivitiesItem.vue';
 import CardContainer from './utils/CardContainer.vue';
 import CardElevationItem from './utils/CardElevationItem.vue';
+import CardItinevertItem from './utils/CardItinevertItem.vue';
 import CardRegionItem from './utils/CardRegionItem.vue';
 import CardRow from './utils/CardRow.vue';
 import CardTitle from './utils/CardTitle.vue';
 import { cardProps } from './utils/card';
 
+import { useItinevertSearch } from '@/js/composables/itinevert-search';
 import { documentProperty } from '@/js/properties';
 
 defineProps({ ...cardProps, ...documentProperty });
+
+// the access by public transport, in the search of the url
+const { routeAccess } = useItinevertSearch();
 </script>

@@ -1,20 +1,52 @@
 <template>
   <div :class="['control', { fullwidth: fullwidth }]">
     <div class="from-container">
-      <div class="autocomplete-container">
+      <div class="autocomplete-container" @focusout="handleBlur">
         <input
           class="from-address"
           :class="[{ 'prevent-zoom-on-ios': isIos }]"
           v-model="localData.address"
-          @input="searchAddressPropositions"
-          @focus="localData.showAddressPropositions = true"
-          @blur="handleBlur"
+          @input="onInput"
+          @focus="onFocus"
           :placeholder="placeholder"
           autocomplete="address-line1"
         />
+        <!-- the places chosen before, in this browser: the favourites first -->
+        <div v-if="showSavedPlaces" class="autocomplete-results saved-places">
+          <ul>
+            <li v-for="place in savedPlaces" :key="placeKey(place)" @mousedown="selectPlace(place)">
+              <span class="saved-place-text">
+                <span>{{ place.label }}</span>
+                <span v-if="place.hubName" class="saved-place-hub">{{ place.hubName }}</span>
+              </span>
+              <button
+                type="button"
+                class="saved-place-action"
+                :class="{ 'is-favourite': isFavourite(place) }"
+                :aria-label="isFavourite(place) ? $gettext('Remove from favourites') : $gettext('Add to favourites')"
+                :title="isFavourite(place) ? $gettext('Remove from favourites') : $gettext('Add to favourites')"
+                @mousedown.stop.prevent
+                @click.stop="toggleFavourite(place)"
+              >
+                <fa-icon :icon="isFavourite(place) ? 'star' : ['far', 'star']" aria-hidden="true" />
+              </button>
+              <button
+                v-if="!isFavourite(place)"
+                type="button"
+                class="saved-place-action"
+                :aria-label="$gettext('Forget')"
+                :title="$gettext('Forget')"
+                @mousedown.stop.prevent
+                @click.stop="forgetPlace(place)"
+              >
+                <fa-icon icon="xmark" aria-hidden="true" />
+              </button>
+            </li>
+          </ul>
+        </div>
         <div
           class="autocomplete-results"
-          v-if="localData.showAddressPropositions && localData.addressPropositions?.length > 0"
+          v-else-if="localData.showAddressPropositions && localData.addressPropositions?.length > 0"
         >
           <ul>
             <li
@@ -28,6 +60,17 @@
         </div>
       </div>
       <button
+        v-if="selectedPlace"
+        type="button"
+        class="geolocalisation favourite"
+        :class="{ 'is-favourite': isFavourite(selectedPlace) }"
+        :aria-label="isFavourite(selectedPlace) ? $gettext('Remove from favourites') : $gettext('Add to favourites')"
+        :title="isFavourite(selectedPlace) ? $gettext('Remove from favourites') : $gettext('Add to favourites')"
+        @click="toggleFavourite(selectedPlace)"
+      >
+        <fa-icon :icon="isFavourite(selectedPlace) ? 'star' : ['far', 'star']" aria-hidden="true" />
+      </button>
+      <button
         type="button"
         class="geolocalisation"
         @click="useCurrentLocation"
@@ -40,7 +83,7 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, reactive, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 
 import { default as c2c } from '@/js/apis/c2c';
 import photon from '@/js/apis/photon';
@@ -48,6 +91,15 @@ import { useGlobalProperties } from '@/js/composables/global-properties';
 import { toLonLat } from '@/js/geo/projection';
 import { getPosition } from '@/js/geolocation';
 import isIosDevice from '@/js/is-ios';
+import {
+  forgetPlace,
+  isFavourite,
+  type Place,
+  placeKey,
+  rememberPlace,
+  toggleFavourite,
+  useRecentPlaces,
+} from '@/js/recent-places';
 import { toast } from '@/js/toast';
 
 type Proposition = {
@@ -55,6 +107,8 @@ type Proposition = {
   geometry: { type?: string; coordinates: number[] };
   properties?: Record<string, string | undefined>;
   address?: string;
+  // chosen among the places kept in this browser: what is known of it (its town, its transport hub)
+  place?: Place;
 };
 
 const props = defineProps({
@@ -127,6 +181,38 @@ let searchTimeout: ReturnType<typeof setTimeout> | undefined;
 
 const isIos = isIosDevice();
 
+const { recent, favourites, reload: reloadPlaces } = useRecentPlaces();
+const savedPlaces = computed(() => [...favourites.value, ...recent.value.filter((place) => !isFavourite(place))]);
+// the field has the focus, and what it shows was not typed since (a short text either): the places kept are proposed
+const focused = ref(false);
+const typed = ref(false);
+const showSavedPlaces = computed(
+  () => focused.value && (!typed.value || (localData.address?.length ?? 0) < 3) && savedPlaces.value.length > 0
+);
+
+// the address chosen, as a place to add to the favourites
+const selectedPlace = computed<Place | null>(() => {
+  const selected = localData.selectedAddress || undefined;
+  const coordinates = selected?.geometry?.coordinates;
+  // the text edited since is no longer the address of the coordinates
+  if (!coordinates || coordinates.length < 2 || !localData.address || selected?.address !== localData.address) {
+    return null;
+  }
+  return { label: localData.address, lon: coordinates[0], lat: coordinates[1] };
+});
+
+function onFocus() {
+  reloadPlaces();
+  focused.value = true;
+  typed.value = false;
+  localData.showAddressPropositions = true;
+}
+
+function onInput() {
+  typed.value = true;
+  searchAddressPropositions();
+}
+
 function notifyParent() {
   emit('update:props', localData.selectedAddress);
 }
@@ -150,15 +236,15 @@ function buildFeatureFromCoords(coords: number[]): Proposition {
 }
 
 /** Transforms a point's coordinates (longitude and latitude) into an address with photon */
-async function reverseGeocode(lon: number, lat: number) {
+async function reverseGeocode(lon: number, lat: number, remember: boolean) {
   try {
     const response = await photon.reverseGeocodeUserLocation(lon, lat, $language.current!);
     const data = await response.json();
 
-    selectAddress(data.features?.[0] ?? buildFeatureFromCoords([lon, lat]));
+    selectAddress(data.features?.[0] ?? buildFeatureFromCoords([lon, lat]), remember);
   } catch (error) {
     console.warn('Error during reverse geolocation:', error);
-    selectAddress(buildFeatureFromCoords([lon, lat]));
+    selectAddress(buildFeatureFromCoords([lon, lat]), remember);
   }
 }
 
@@ -172,7 +258,7 @@ async function useCurrentLocation() {
     return;
   }
   localData.coordinates = [position.longitude, position.latitude];
-  await reverseGeocode(position.longitude, position.latitude);
+  await reverseGeocode(position.longitude, position.latitude, true);
 }
 
 /** If the user is authenticated and has entered their address in their profile, it is put in the address field */
@@ -191,7 +277,8 @@ async function loadUserAddressIfLoggedIn() {
     const [lon, lat] = toLonLat([x, y]);
 
     localData.coordinates = [lon, lat];
-    await reverseGeocode(lon, lat);
+    // filled in, not chosen: not kept as a recent place
+    await reverseGeocode(lon, lat, false);
   } catch (error) {
     console.warn('Error loading user location:', error);
   }
@@ -220,20 +307,40 @@ function searchAddressPropositions() {
   }, 600);
 }
 
-/** Short delay to allow selection before hiding suggestions */
-function handleBlur() {
+/** Short delay to allow selection before hiding suggestions, but for a focus staying in the field (its buttons) */
+function handleBlur(event: FocusEvent) {
+  const container = event.currentTarget as Node | null;
+  if (event.relatedTarget instanceof Node && container?.contains(event.relatedTarget)) {
+    return;
+  }
   setTimeout(() => {
     localData.showAddressPropositions = false;
+    focused.value = false;
   }, 200);
 }
 
-/** Takes selected address proposition */
-function selectAddress(proposition: Proposition) {
+/** Takes selected address proposition; a place chosen by the user is kept among the recent ones */
+function selectAddress(proposition: Proposition, remember = true) {
   localData.address = formatProposition(proposition);
   localData.selectedAddress = proposition;
   localData.selectedAddress.address = localData.address;
   localData.coordinates = proposition.geometry.coordinates;
   localData.showAddressPropositions = false;
+  focused.value = false;
+  const [lon, lat] = proposition.geometry.coordinates ?? [];
+  if (remember && Number.isFinite(lon) && Number.isFinite(lat)) {
+    rememberPlace({ ...proposition.place, label: localData.address, lon, lat });
+  }
+}
+
+/** Takes a place kept in this browser */
+function selectPlace(place: Place) {
+  selectAddress({
+    type: 'Feature',
+    geometry: { type: 'Point', coordinates: [place.lon, place.lat] },
+    properties: { name: place.label },
+    place,
+  });
 }
 
 onMounted(async () => {
@@ -354,6 +461,46 @@ onBeforeUnmount(() => {
   }
 }
 
+.saved-places ul li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+
+  .saved-place-text {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .saved-place-hub {
+    font-size: 12px;
+    color: var(--c2c-grey-dark);
+  }
+}
+
+.saved-place-action {
+  border: 0;
+  background: none;
+  padding: 2px 4px;
+  cursor: pointer;
+  color: var(--c2c-grey);
+
+  &:hover {
+    color: var(--c2c-grey-darker);
+  }
+}
+
+.saved-place-action.is-favourite,
+.geolocalisation.favourite.is-favourite {
+  color: var(--c2c-secondary);
+}
+
+.geolocalisation.favourite {
+  color: var(--c2c-grey);
+  margin-left: 0;
+}
+
 .fullwidth {
   width: 100%;
 }
@@ -375,6 +522,10 @@ html[data-theme='dark'] .from-container {
 
       ul li {
         color: var(--app-dark-text);
+
+        .saved-place-hub {
+          color: var(--app-text-muted);
+        }
 
         &:hover {
           background-color: var(--app-dark-surface-hover);

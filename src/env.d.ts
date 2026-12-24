@@ -23,6 +23,8 @@ interface UrlsConfiguration {
   polarClientId?: string;
   corosConnectAuthUrl?: string;
   corosClientId?: string;
+  // the collaborative article of the Itinévert page, created in each environment (its id differs from one to another)
+  itinevertArticleId?: number;
 }
 
 interface BuildConfiguration {
@@ -30,6 +32,8 @@ interface BuildConfiguration {
   ordnanceSurveyApiKey: string;
   isBackendSelectable: boolean;
   googleAnalyticsKey: string;
+  /** Itinevert: the last day of a search, in days from today. Keep it aligned with ITINEVERT_MAX_DAYS_AHEAD of the API */
+  itinevertMaxDaysAhead?: number;
   urlsConfigurations: Record<string, UrlsConfiguration>;
   urls: UrlsConfiguration;
   // GitHub Pages previews only

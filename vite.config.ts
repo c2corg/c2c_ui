@@ -42,6 +42,8 @@ const urlsConfigurations: Record<string, UrlsConfiguration> = {
     polarClientId: '5a9f9ddd-fc15-48d2-bc56-86b43d491cc9',
     corosConnectAuthUrl: 'https://open.coros.com/oauth2/authorize',
     corosClientId: 'f263ed9257c74e808befaf548a27852c',
+    // the article of the Itinévert page (/itinevert): to set once created, see the pull request c2corg/c2c_ui#5381
+    itinevertArticleId: undefined,
   },
   localhost: {
     name: 'localhost',
@@ -66,6 +68,9 @@ urlsConfigurations.preprod = {
   forum: 'https://forum.preprod.camptocamp.org',
   // Google's public test key: the production one is tied to the production domain
   recaptchaKey: '6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI', // gitleaks:allow
+  // the article of the Itinévert page created in the preprod; once the preprod is a copy of the production made after
+  // it was created there, remove this line: the production's id is then the right one
+  itinevertArticleId: 1964319,
 };
 
 const config: BuildConfiguration = {
@@ -74,6 +79,9 @@ const config: BuildConfiguration = {
   isBackendSelectable: true,
   // Google Analytics 4 measurement ID (G-...). Universal Analytics (UA-2814179-1) stopped collecting in July 2024
   googleAnalyticsKey: '',
+  // Itinevert: the last day a public transport search can ask for, in days from today (the data of the transport API
+  // cover about three months). Keep it aligned with ITINEVERT_MAX_DAYS_AHEAD of the API
+  itinevertMaxDaysAhead: 90,
   urlsConfigurations,
   urls: urlsConfigurations.prod, // default: prod
   publicPath: '/', // set below
