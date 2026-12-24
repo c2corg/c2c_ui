@@ -100,6 +100,17 @@ function choose(event: Event) {
   min-width: 0;
 }
 
+/* the whole width, whatever the names of the hubs: the field does not grow once the hubs of the town come */
+.select.is-fullwidth {
+  flex: 1;
+  min-width: 0;
+
+  select {
+    width: 100%;
+    text-overflow: ellipsis;
+  }
+}
+
 .hub-select-favourite {
   border: none;
   background: none;
