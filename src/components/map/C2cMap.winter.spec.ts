@@ -432,6 +432,32 @@ describe('C2cMap, the layers of winter', () => {
       await flushPromises();
     };
 
+    it('has a card closed by Escape, or by the sheet that takes its place, which it closes in turn', async () => {
+      const { wrapper, map } = await mountWinter();
+      useYetixStore().setShowAvalancheBulletins(true, false);
+      await flushPromises();
+      map.zoom = 8;
+      map.rendered = [
+        { layer: { id: 'yeti-bulletins-neutral' }, properties: { id: 'FR-03', name: 'Mont Blanc' }, geometry: {} },
+      ];
+      const cardOpen = () => state.popups.some((popup) => popup.isOpen());
+      await click(map);
+      expect(cardOpen()).toBe(true);
+      await escape();
+      expect(cardOpen()).toBe(false);
+
+      await click(map);
+      vi.spyOn(c2c.route as DocumentService, 'get').mockReturnValue(new ApiData(new Promise(() => {})));
+      wrapper.vm.openSheet({ document_id: 1, type: 'r', locales: [{ title: 'A route' }] } as never);
+      await flushPromises();
+      expect(cardOpen()).toBe(false);
+      expect(wrapper.find('.document-sheet').exists()).toBe(true);
+
+      await click(map);
+      expect(cardOpen()).toBe(true);
+      expect(wrapper.find('.document-sheet').exists()).toBe(false);
+      wrapper.unmount();
+    });
     it('opens over the map, closed by its button or Escape', async () => {
       const { wrapper, map } = await mountWinter();
       await openBulletin(map);

@@ -32,7 +32,7 @@ export function panelScrollDelta(mapTop: number, mapBottom: number, panelTop: nu
 }
 
 // a CSS variable of the app that is a length (the fixed bars of the navigation), in px
-function barHeight(reference: HTMLElement, variable: string) {
+export function barHeight(reference: HTMLElement, variable: string) {
   const probe = document.createElement('div');
   probe.style.cssText = `position:absolute;visibility:hidden;pointer-events:none;height:var(${variable}, 0px)`;
   reference.append(probe);

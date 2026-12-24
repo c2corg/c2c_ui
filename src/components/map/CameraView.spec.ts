@@ -1,5 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
 
 import CameraView from './CameraView.vue';
 import { cameraFrame, orientationQuaternion } from './panorama-camera';
@@ -104,6 +105,27 @@ describe('CameraView', () => {
     } finally {
       visibility.mockRestore();
     }
+  });
+
+  it('closes the sheet of a summit first on Escape, then the view', async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    const vm = wrapper.vm as unknown as { selected: object | null; closeSheet: () => boolean };
+    const peak = { id: 7, title: 'Peak', type: 'summit', elevation: 3000, azimuth: 0, angle: 0, distance: 900 };
+    const escape = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    vm.selected = peak;
+    await nextTick();
+    escape();
+    expect(vm.selected).toBeNull();
+    expect(wrapper.emitted('close')).toBeUndefined();
+    await nextTick();
+    escape();
+    expect(wrapper.emitted('close')).toHaveLength(1);
+    // what the map asks when Escape leaves the full screen
+    vm.selected = peak;
+    expect(vm.closeSheet()).toBe(true);
+    expect(vm.closeSheet()).toBe(false);
+    wrapper.unmount();
   });
 
   it('names the peaks even when the line of the document could not be placed', async () => {

@@ -23,6 +23,8 @@ import { useAppSettingsStore } from '@/stores/app-settings';
 import { useOfflineStore } from '@/stores/offline';
 
 vi.mock('maplibre-gl', () => import('./maplibre-mock'));
+// whether the camera view had the sheet of a summit to close
+const { closeSummitSheet } = vi.hoisted(() => ({ closeSummitSheet: vi.fn(() => false) }));
 // the camera view (its own specs: panorama-camera.spec.ts, panorama.spec.ts): what it is given, its events
 vi.mock('./CameraView.vue', async () => {
   const { defineComponent, h } = await import('vue');
@@ -37,13 +39,16 @@ vi.mock('./CameraView.vue', async () => {
         waypoints: { type: Array, default: () => [] },
       },
       emits: ['close', 'show', 'open'],
-      setup: (props) => () =>
-        h('div', {
-          class: 'camera-view-stub',
-          'data-position': JSON.stringify(props.position),
-          'data-lines': JSON.stringify(props.lines),
-          'data-waypoints': JSON.stringify((props.waypoints as { document_id: number }[]).map((w) => w.document_id)),
-        }),
+      setup: (props, { expose }) => {
+        expose({ closeSheet: () => closeSummitSheet() });
+        return () =>
+          h('div', {
+            class: 'camera-view-stub',
+            'data-position': JSON.stringify(props.position),
+            'data-lines': JSON.stringify(props.lines),
+            'data-waypoints': JSON.stringify((props.waypoints as { document_id: number }[]).map((w) => w.document_id)),
+          });
+      },
     }),
   };
 });
@@ -358,11 +363,25 @@ describe('C2cMap', () => {
       try {
         const { wrapper, map } = await mountMap({ documents: [route, { ...route, document_id: 2 }] });
         vi.spyOn(c2c.route as DocumentService, 'get').mockReturnValue(new ApiData(new Promise(() => {})));
-        resized(300, 300);
+        // the observer of the map: the sheet has its own after
+        const resizeMap = resized;
+        resizeMap(300, 300);
         map.rendered = [
           { layer: { id: 'documents-icon' }, geometry: { type: 'Point' }, properties: { key: 'documents:r:2:point' } },
         ];
         click(map);
+        await flushPromises();
+        expect(wrapper.find('.document-sheet').classes()).toContain('is-below');
+
+        // on a page that fills the window, nothing scrolls to it: docked at the bottom of the window
+        document.body.classList.add('fills-window');
+        resizeMap(301, 300);
+        await flushPromises();
+        expect(wrapper.find('.document-sheet').classes()).toContain('is-docked');
+        expect(wrapper.find('.document-sheet').classes()).not.toContain('is-below');
+        expect(wrapper.find<HTMLElement>('.document-sheet').element.style.maxHeight).toMatch(/px$/);
+        document.body.classList.remove('fills-window');
+        resizeMap(300, 300);
         await flushPromises();
         expect(wrapper.find('.document-sheet').classes()).toContain('is-below');
 
@@ -1182,6 +1201,22 @@ describe('C2cMap', () => {
         ['Hike', '/outings/1'],
       ]);
       expect(links[0].attributes('target')).toBe('_blank');
+
+      // Escape goes back from the sheet of a track to the list, then closes the list
+      vi.spyOn(c2c.outing as DocumentService, 'get').mockReturnValue(new ApiData(new Promise(() => {})));
+      const escape = async () => {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        await flushPromises();
+      };
+      await links[1].trigger('click');
+      await flushPromises();
+      expect(wrapper.find('.document-sheet').exists()).toBe(true);
+      await escape();
+      expect(wrapper.find('.document-sheet').exists()).toBe(false);
+      expect(wrapper.find('.ol-track-panel').isVisible()).toBe(true);
+      expect(wrapper.findAll('.ol-track-panel li a')).toHaveLength(2);
+      await escape();
+      expect(wrapper.findAll('.ol-track-panel li a')).toHaveLength(0);
       wrapper.unmount();
     });
   });
@@ -4753,6 +4788,13 @@ describe('C2cMap', () => {
           await cameraButton(wrapper).trigger('click');
           await flushPromises();
           expect(fullscreenElement).toBe(root);
+
+          // Escape leaves the full screen: the sheet of a summit closed first, the view kept over the window
+          closeSummitSheet.mockReturnValueOnce(true);
+          await change(null);
+          await flushPromises();
+          expect(wrapper.find('.camera-view-stub').exists()).toBe(true);
+          expect(wrapper.classes()).toContain('c2c-map--flyover-window');
 
           wrapper.findComponent({ name: 'CameraView' }).vm.$emit('show', [6.9, 46]);
           await flushPromises();

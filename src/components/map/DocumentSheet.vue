@@ -123,30 +123,16 @@ function onLinkClick(event: MouseEvent) {
   }
 }
 
+/* the sheet scrolls: its parts keep their height */
+.document-sheet > * {
+  flex-shrink: 0;
+}
+
 /* a narrow sheet (a phone): smaller icon and thumbnail leave their room to the title */
 @container (max-width: 22rem) {
   /* the 4th fact needs room: three are enough for a phone */
   .document-sheet-facts > :nth-child(n + 4) {
     display: none;
-  }
-
-  /* the way back to the list the sheet was opened from */
-  .document-sheet-back {
-    margin-bottom: 0.25rem;
-    font-size: 0.85rem;
-  }
-
-  .document-sheet-back :deep(button) {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--c2c-primary-text);
-    font: inherit;
-    cursor: pointer;
-  }
-
-  .document-sheet-back :deep(button:hover) {
-    text-decoration: underline;
   }
 
   .document-sheet-head {
@@ -163,6 +149,25 @@ function onLinkClick(event: MouseEvent) {
     width: 2.75rem;
     height: 2.75rem;
   }
+}
+
+/* the way back to the list the sheet was opened from */
+.document-sheet-back {
+  margin-bottom: 0.25rem;
+  font-size: 0.85rem;
+}
+
+.document-sheet-back :deep(button) {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c2c-primary-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.document-sheet-back :deep(button:hover) {
+  text-decoration: underline;
 }
 
 .document-sheet.is-opening {
