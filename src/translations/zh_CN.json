@@ -275,6 +275,8 @@
     "Be careful, in wet snow, no factor to reduce orientation or attendance can be applied.": "注意，在湿雪中，不能应用任何减少朝向或发生率的因素。",
     "Beginner": "初学者",
     "Beginner Reduction Method": "初学者风险降低方法",
+    "Below the point": "低于该点",
+    "Below you": "低于您",
     "Beware of case-sensitive login and password": "请注意用户名和密码的大小写",
     "Block account": "冻结该用户",
     "Bolted rock climbing gear": "多段运动攀岩装备",
@@ -460,6 +462,7 @@
     "Ended by confusing suffix": {
       "API message": "以令人困惑的后缀结尾"
     },
+    "Error": "错误",
     "Esc to close": "按 Esc 关闭",
     "Everything about ratings : difficulties, exposition...": "所有定级有关的：难度、暴露感...",
     "Expand": "展开",

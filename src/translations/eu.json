@@ -195,6 +195,8 @@
     "Association": "Camptocamp Elkartea",
     "Attribution — You must give appropriate credit, provide a link to the license, and indicate if changes were made.": "Atribuzioa — Lanaren egilea zein den esan, lizentziara bideratzen duen lotura bat eman eta aldaketarik egin den esan behar da",
     "Author": "Egilea",
+    "Below the point": "Puntuaren azpitik",
+    "Below you": "Zure azpitik",
     "Camptocamp.org aims to facilitate information sharing between mountain addicts and contribute to the safety of mountain activities.": "Camptocamp.org elkartearen helburuak mendiko kirolarien artean informazioa banatzea eta mendiko aktibitateen ziurtasuna hobetzen parte hartzea da. ",
     "Cancel": "Ezeztatu",
     "Cancelled by %{user}, %{date}": "Bertan behera utzia: %{user}, %{date}",
@@ -270,6 +272,7 @@
       "Altitudeak lursail-ereduarekin zuzenduta: %{n} puntu ordezkatu dira, desplazamendua kenduta: %{offset} m"
     ],
     "Email": "email helbidea",
+    "Error": "Errorea",
     "Esc to close": "Esc ixteko",
     "Faune / Flore": {
       "Sophie picture context": "Fauna / Flora"

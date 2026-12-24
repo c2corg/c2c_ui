@@ -298,6 +298,8 @@
     "Be careful, in wet snow, no factor to reduce orientation or attendance can be applied.": "Figyelem, nedves hóban nem vehetők figyelembe a tájolásból vagy a gyakori bejárásból származó rizikócsökkentő faktorok.",
     "Beginner": "Kezdő",
     "Beginner Reduction Method": "rizikócsökkentési módszer kezdők számára",
+    "Below the point": "A pont alatt",
+    "Below you": "Ön alatt",
     "Beware of case-sensitive login and password": "Figyelj a kis- és nagybetűkre a jelszónál és bejelentkezési azonosítónál.",
     "Block account": "Fiók blokkolása",
     "Bolted rock climbing gear": "nittelt biztosítás",
@@ -459,6 +461,7 @@
       "Magasságok javítva a terepmodell alapján: %{n} pont cserélve, eltávolított eltolás: %{offset} m",
       "Magasságok javítva a terepmodell alapján: %{n} pont cserélve, eltávolított eltolás: %{offset} m"
     ],
+    "Error": "Hiba",
     "Esc to close": "Esc a bezáráshoz",
     "Everything about ratings : difficulties, exposition...": "Minden ami besorolás: nehézségek, kitettség...",
     "Expand": "Kibont",
