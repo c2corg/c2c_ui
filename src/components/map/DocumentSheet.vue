@@ -219,8 +219,8 @@ function onLinkClick(event: MouseEvent) {
   flex-shrink: 0;
 }
 
-/* nothing of it shows, for the keyboard either */
-.document-sheet.is-title-only:not(.is-dragging) > .document-sheet-body {
+/* nothing of it shows, for the keyboard either; but below a low map (C2cMap.vue), where the sheet is always whole */
+.document-sheet.is-title-only:not(.is-dragging, .is-below) > .document-sheet-body {
   visibility: hidden;
 }
 
