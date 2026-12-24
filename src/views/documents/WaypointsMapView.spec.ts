@@ -8,6 +8,7 @@ import WaypointsMapView from './WaypointsMapView.vue';
 import { EUROPE_BBOX, WIDE_BBOX } from '@/components/map/default-extents';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
+import { fromLonLat } from '@/js/geo/projection';
 import { useGpsFilesStore } from '@/stores/gps-files';
 import { useOfflineStore } from '@/stores/offline';
 
@@ -40,7 +41,7 @@ let selectedRoutes: unknown[] = [];
 const added: unknown[] = [];
 const MapTracksPanelStub = {
   name: 'MapTracksPanel',
-  props: { showWaypoints: Boolean },
+  props: { showWaypoints: Boolean, waypoints: Array, near: Object, along: Boolean, reach: Number },
   methods: {
     async addGpsFile(file: { source: string }) {
       added.push(file.source);
@@ -82,6 +83,7 @@ const mountView = async (url: string, isMobile = false) => {
             edit: Object,
             overlayScope: String,
             tracksFilters: Object,
+            nearTrack: Object,
             routesFilters: Object,
             densityFilterCount: Number,
             densitySettingsTitle: String,
@@ -290,6 +292,74 @@ describe('WaypointsMapView', () => {
     await flushPromises();
     expect(added).toEqual(['winter-route-1', 'winter-route-2', 'winter-route-1', 'winter-route-2']);
     selectedRoutes = [];
+  });
+
+  describe('along the track selected', () => {
+    const at = (id: number, lon: number, lat: number) => ({
+      ...waypoint(id),
+      geometry: { geom: JSON.stringify({ type: 'Point', coordinates: fromLonLat([lon, lat]) }) },
+    });
+    const track = (id: string, lon: number) => ({
+      id,
+      name: id,
+      color: '#ff0000',
+      visible: true,
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [lon, 45, 0, 0],
+          [lon, 45.03, 0, 0],
+        ],
+      },
+    });
+    const settle = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 450));
+      await flushPromises();
+    };
+
+    it('shows the waypoints near it, in its order, wherever the view is, then those of the view again', async () => {
+      const { getAll } = mockRequests();
+      const { wrapper, map, zoomTo, hint } = await mountView('/map?bbox=1,2,3,4&wtyp=summit');
+      // zoomed out: no waypoint of the view
+      await zoomTo(8);
+      getAll.mockReset();
+      getAll.mockResolvedValue({
+        data: { documents: [at(1, 6.001, 45.02), at(2, 6.1, 45.01), at(3, 6, 45.01), at(4, 6.005, 45.01)], total: 4 },
+      } as never);
+      useGpsFilesStore().files.push({
+        id: 'f',
+        name: 'f',
+        visible: true,
+        tracks: [track('a', 6)],
+        waypoints: [],
+      } as never);
+      const panel = () => wrapper.findComponent({ name: 'MapTracksPanel' });
+      panel().vm.$emit('update:selected', ['a']);
+      await flushPromises();
+      expect(panel().props('near')).toBeNull();
+
+      panel().vm.$emit('update:along', true);
+      await settle();
+      expect(getAll).toHaveBeenCalledTimes(1);
+      const params = getAll.mock.calls[0][0] as Record<string, unknown>;
+      expect(params).toMatchObject({ wtyp: 'summit', limit: 500 });
+      expect(params.bbox).not.toBe('1,2,3,4');
+      expect((map().props('documents') as { document_id: number }[]).map((w) => w.document_id)).toEqual([3, 1]);
+      expect(panel().props('waypoints')).toHaveLength(2);
+      expect(map().props('nearTrack')).toBe(panel().props('near'));
+      expect(hint()).toBeNull();
+
+      // further from it
+      panel().vm.$emit('update:reach', 500);
+      await settle();
+      expect((map().props('documents') as { document_id: number }[]).map((w) => w.document_id)).toEqual([3, 4, 1]);
+
+      panel().vm.$emit('update:along', false);
+      await settle();
+      expect(map().props('documents')).toEqual([]);
+      expect(map().props('nearTrack')).toBeNull();
+      expect(hint()).toBe('Zoom in to show more data');
+    });
   });
 
   describe('a track drawn on the map', () => {

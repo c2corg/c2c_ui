@@ -4,7 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
 import MapTracksPanel from './MapTracksPanel.vue';
+import { nearTrack } from './near-track';
 
+import { fromLonLat } from '@/js/geo/projection';
 import { useGpsFilesStore } from '@/stores/gps-files';
 
 // the GPS files are kept in IndexedDB, which jsdom has not
@@ -23,11 +25,14 @@ const mountPanel = async (props: Record<string, unknown>) => {
   setActivePinia(pinia);
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: ['route', 'outing', 'waypoint'].map((name) => ({
-      path: `/${name}/:id`,
-      name,
-      component: { render: () => null },
-    })),
+    routes: [
+      ...['route', 'outing', 'waypoint'].map((name) => ({
+        path: `/${name}/:id`,
+        name,
+        component: { render: () => null },
+      })),
+      { path: '/outings/add/:lang', name: 'outing-add', component: { render: () => null } },
+    ],
   });
   await router.push('/route/1');
   const wrapper = mount(MapTracksPanel, {
@@ -109,6 +114,69 @@ describe('MapTracksPanel', () => {
     // under the map, the header stays as it was
     await wrapper.setProps({ bottom: true });
     expect(wrapper.find('.panel-counts').exists()).toBe(false);
+  });
+
+  describe('along the track selected', () => {
+    const line = (...positions: number[][]) => ({
+      type: 'LineString',
+      coordinates: positions.map((position) => fromLonLat(position)),
+    });
+    const near = nearTrack(line([6, 45], [6, 45.03]));
+    const gpsTrack = {
+      id: 'mine',
+      name: 'Mine',
+      color: '#ff0000',
+      visible: true,
+      geometry: {
+        type: 'LineString' as const,
+        coordinates: [
+          [6, 45, 0, 0],
+          [6, 45.03, 0, 0],
+        ],
+      },
+    };
+    const along = (id: number, latitude: number) => ({
+      ...track(id),
+      geometry: { geom_detail: JSON.stringify(line([6, 45], [6, latitude])) },
+    });
+
+    it('offers to keep to it once a track is selected', async () => {
+      const wrapper = await mountPanel({});
+      expect(wrapper.find('.panel-scope').exists()).toBe(false);
+      useGpsFilesStore().add({
+        id: 'f',
+        name: 'f',
+        tracks: [gpsTrack],
+        waypoints: [],
+        visible: true,
+        added: 0,
+      } as never);
+      await wrapper.setProps({ selected: ['mine'] });
+      const buttons = wrapper.findAll('.panel-scope button');
+      expect(buttons.map((button) => button.attributes('aria-pressed'))).toEqual(['true', 'false']);
+      await buttons[1].trigger('click');
+      expect(wrapper.emitted('update:along')).toEqual([[true]]);
+    });
+
+    it('lists the routes that follow it the most first, and where the waypoints are on it', async () => {
+      const wrapper = await mountPanel({
+        along: true,
+        near,
+        reach: 250,
+        overlayTracks: [along(1, 45.01), along(2, 45.03)],
+        waypoints: [{ ...waypoint(5), geometry: { geom: JSON.stringify({ coordinates: fromLonLat([6, 45.02]) }) } }],
+      });
+      const [routes, waypoints] = wrapper.findAll('.panel-list');
+      expect(routes.findAll('a').map((link) => link.text())).toEqual(['Track 2', 'Track 1']);
+      expect(routes.findAll('.panel-along').map((text) => text.text())).toEqual([
+        '3,4 km in common',
+        '1,2 km in common',
+      ]);
+      expect(waypoints.find('.panel-along').text()).toBe('km 2,2');
+
+      await wrapper.find('.panel-reach select').setValue('500');
+      expect(wrapper.emitted('update:reach')).toEqual([[500]]);
+    });
   });
 
   describe('on the side of the map', () => {
