@@ -310,6 +310,186 @@ describe('CameraView', () => {
     wrapper.unmount();
   });
 
+  describe('offers the zooms the device has', () => {
+    type Track = { stop: () => void } & Record<string, unknown>;
+    const camera = (tracks: Record<string, Track>, devices: object[] = []) => {
+      const getUserMedia = vi.fn(({ video }: { video: { deviceId?: { exact: string } } }) =>
+        Promise.resolve({ getTracks: () => [tracks[video.deviceId?.exact ?? 'main']] })
+      );
+      vi.stubGlobal('navigator', {
+        ...navigator,
+        mediaDevices: { getUserMedia, enumerateDevices: () => Promise.resolve(devices) },
+      });
+      vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+      return getUserMedia;
+    };
+    const stops = (wrapper: ReturnType<typeof mountView>) =>
+      wrapper.findAll('.camera-view-zoom-stop').map((button) => button.text());
+    const pressed = (wrapper: ReturnType<typeof mountView>) =>
+      wrapper.find('.camera-view-zoom-stop[aria-pressed="true"]').text();
+
+    it('zooms the track of the camera, up to its most', async () => {
+      let zoom = 1;
+      const applyConstraints = vi.fn(({ advanced }: { advanced: { zoom: number }[] }) => {
+        zoom = advanced[0].zoom;
+        return Promise.resolve();
+      });
+      const main = {
+        stop: vi.fn(),
+        getCapabilities: () => ({ zoom: { min: 1, max: 8 } }),
+        getSettings: () => ({ zoom }),
+        applyConstraints,
+      };
+      const getUserMedia = camera({ main });
+      const wrapper = mountView();
+      await flushPromises();
+      expect(stops(wrapper)).toEqual(['1×', '2×', '5×']);
+      expect(pressed(wrapper)).toBe('1×');
+
+      await wrapper.findAll('.camera-view-zoom-stop')[2].trigger('click');
+      await flushPromises();
+      expect(applyConstraints).toHaveBeenLastCalledWith({ advanced: [{ zoom: 5 }] });
+      expect(pressed(wrapper)).toBe('5×');
+      // the same camera, zoomed: not opened again
+      expect(getUserMedia).toHaveBeenCalledTimes(1);
+      wrapper.unmount();
+    });
+
+    it('opens the telephoto lens, and the main camera again', async () => {
+      const [main, tele] = [{ stop: vi.fn() }, { stop: vi.fn() }];
+      const getUserMedia = camera({ main, tele }, [
+        { kind: 'videoinput', label: 'Back Camera', deviceId: 'main' },
+        { kind: 'videoinput', label: 'Back Telephoto Camera', deviceId: 'tele' },
+      ]);
+      const wrapper = mountView();
+      await flushPromises();
+      expect(stops(wrapper)).toEqual(['1×', 'Tele']);
+
+      await wrapper.findAll('.camera-view-zoom-stop')[1].trigger('click');
+      await flushPromises();
+      expect(main.stop).toHaveBeenCalled();
+      expect(getUserMedia).toHaveBeenLastCalledWith(
+        expect.objectContaining({ video: expect.objectContaining({ deviceId: { exact: 'tele' } }) })
+      );
+      expect(pressed(wrapper)).toBe('Tele');
+
+      await wrapper.findAll('.camera-view-zoom-stop')[0].trigger('click');
+      await flushPromises();
+      expect(tele.stop).toHaveBeenCalled();
+      expect(getUserMedia).toHaveBeenLastCalledWith(
+        expect.objectContaining({ video: expect.objectContaining({ facingMode: { ideal: 'environment' } }) })
+      );
+      expect(pressed(wrapper)).toBe('1×');
+      wrapper.unmount();
+    });
+
+    it('tells for a while how to fit the telephoto lens, while its field is not fitted', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      camera({ main: { stop: vi.fn() }, tele: { stop: vi.fn() } }, [
+        { kind: 'videoinput', label: 'Back Telephoto Camera', deviceId: 'tele' },
+      ]);
+      const wrapper = mountView();
+      await flushPromises();
+      const tele = () => wrapper.findAll('.camera-view-zoom-stop')[1].trigger('click');
+      expect(wrapper.find('.camera-view-hint').exists()).toBe(false);
+      await tele();
+      await flushPromises();
+      expect(wrapper.find('.camera-view-hint').exists()).toBe(true);
+      vi.advanceTimersByTime(6_000);
+      await flushPromises();
+      expect(wrapper.find('.camera-view-hint').exists()).toBe(false);
+
+      // again at the next opening of the lens; a tap opens the drawing of the gestures
+      await wrapper.findAll('.camera-view-zoom-stop')[0].trigger('click');
+      await flushPromises();
+      expect(wrapper.find('.camera-view-hint').exists()).toBe(false);
+      await tele();
+      await flushPromises();
+      await wrapper.find('.camera-view-hint').trigger('click');
+      expect(wrapper.find('.camera-view-hint').exists()).toBe(false);
+      expect(wrapper.find('.camera-help').exists()).toBe(true);
+
+      // a pinch fits it: no more hint
+      const pointer = pointerOn(wrapper);
+      pointer('pointerdown', 1, 200, 400);
+      pointer('pointerdown', 2, 200, 500);
+      pointer('pointermove', 2, 200, 530);
+      pointer('pointermove', 2, 200, 560);
+      pointer('pointerup', 2, 200, 560);
+      pointer('pointerup', 1, 200, 400);
+      expect(localStorage.getItem('camera-view-field-tele')).not.toBeNull();
+      await flushPromises();
+      // its button says its zoom at once
+      expect(stops(wrapper)[1]).toMatch(/^[\d.]+×$/);
+      await wrapper.findAll('.camera-view-zoom-stop')[0].trigger('click');
+      await flushPromises();
+      await wrapper.findAll('.camera-view-zoom-stop')[1].trigger('click');
+      await flushPromises();
+      expect(wrapper.find('.camera-view-hint').exists()).toBe(false);
+      localStorage.removeItem('camera-view-field-tele');
+      vi.useRealTimers();
+      wrapper.unmount();
+    });
+
+    it('names the telephoto lens by its zoom once its field is fitted', async () => {
+      // a field of 24° against the 62° of the main camera: a lens of 3×
+      localStorage.setItem('camera-view-field-tele', String((24 * Math.PI) / 180));
+      camera({ main: { stop: vi.fn() } }, [{ kind: 'videoinput', label: 'Back Telephoto Camera', deviceId: 'tele' }]);
+      const wrapper = mountView();
+      await flushPromises();
+      expect(stops(wrapper)).toEqual(['1×', '3×']);
+      localStorage.removeItem('camera-view-field-tele');
+      wrapper.unmount();
+    });
+
+    it('fits a telephoto lens of 5×, narrower than the main camera goes', async () => {
+      camera({ main: { stop: vi.fn() }, tele: { stop: vi.fn() } }, [
+        { kind: 'videoinput', label: 'Back Telephoto Camera', deviceId: 'tele' },
+      ]);
+      const wrapper = mountView();
+      await flushPromises();
+      await wrapper.findAll('.camera-view-zoom-stop')[1].trigger('click');
+      await flushPromises();
+      const pointer = pointerOn(wrapper);
+      pointer('pointerdown', 1, 200, 200);
+      pointer('pointerdown', 2, 200, 500);
+      pointer('pointermove', 2, 200, 500);
+      // from the 3× it is taken for to 5×
+      pointer('pointermove', 2, 200, 700);
+      expect(stops(wrapper)).toEqual(['1×', 'Tele']);
+      await flushPromises();
+      expect(stops(wrapper)).toEqual(['1×', '5×']);
+      localStorage.removeItem('camera-view-field-tele');
+      wrapper.unmount();
+    });
+
+    it('no longer tells that a lens failed once another one is open', async () => {
+      const getUserMedia = camera({ main: { stop: vi.fn() } }, [
+        { kind: 'videoinput', label: 'Back Telephoto Camera', deviceId: 'tele' },
+      ]);
+      const wrapper = mountView();
+      await flushPromises();
+      getUserMedia.mockRejectedValueOnce(new Error('busy'));
+      await wrapper.findAll('.camera-view-zoom-stop')[1].trigger('click');
+      await flushPromises();
+      expect(wrapper.text()).toContain('The camera could not be started.');
+      await wrapper.findAll('.camera-view-zoom-stop')[0].trigger('click');
+      await flushPromises();
+      expect(wrapper.text()).not.toContain('The camera could not be started.');
+      wrapper.unmount();
+    });
+
+    it('offers no button without a zoom or a telephoto lens', async () => {
+      camera({ main: { stop: vi.fn(), getCapabilities: () => ({}) } }, [
+        { kind: 'videoinput', label: 'camera2 0, facing back', deviceId: 'main' },
+      ]);
+      const wrapper = mountView();
+      await flushPromises();
+      expect(wrapper.find('.camera-view-zoom').exists()).toBe(false);
+      wrapper.unmount();
+    });
+  });
+
   it('marks no waypoint, and offers no button, without a route', async () => {
     const wrapper = mountView();
     await flushPromises();
@@ -566,6 +746,29 @@ describe('CameraView', () => {
       const button = () => wrapper.find('.camera-view-help');
       return { wrapper, face, drawing, button, pointer: pointerOn(wrapper) };
     };
+
+    it('without the buttons of the zoom over the drawing', async () => {
+      const track = { stop: vi.fn(), getCapabilities: () => ({ zoom: { min: 1, max: 8 } }) };
+      vi.stubGlobal('navigator', {
+        ...navigator,
+        mediaDevices: { getUserMedia: () => Promise.resolve({ getTracks: () => [track] }) },
+      });
+      vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+      const { wrapper, face, drawing, button, pointer } = await setUp();
+      const zoom = () => wrapper.find('.camera-view-zoom').exists();
+      expect(zoom()).toBe(true);
+      await face(0);
+      expect(drawing()).toBe(true);
+      expect(zoom()).toBe(false);
+      pointer('pointerdown', 1, 200, 400);
+      pointer('pointerup', 1, 200, 400);
+      await flushPromises();
+      expect(zoom()).toBe(true);
+      // shown again with its button
+      await button().trigger('click');
+      expect(zoom()).toBe(false);
+      wrapper.unmount();
+    });
 
     it('by itself the first time, then with its button until lined up', async () => {
       const { wrapper, face, drawing, button, pointer } = await setUp();

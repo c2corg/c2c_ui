@@ -235,13 +235,14 @@ export type CompassMark = { degrees: number; label: string | null; name: boolean
 
 /**
  * The marks of the compass strip from `from` to `to` degrees (`to` > `from`, beyond 360 or under 0 as they come): a
- * tick every 5°, the degrees as far apart as `perDegree` pixels for a degree leaves `gap` pixels between them, and not
- * next to a name
+ * tick every 5° (every degree when the degrees are written closer: zoomed), the degrees as far apart as `perDegree`
+ * pixels for a degree leaves `gap` pixels between them, and not next to a name
  */
 export function compassMarks(from: number, to: number, perDegree: number, gap: number): CompassMark[] {
-  const step = [5, 10, 15, 30, 45].find((s) => s * perDegree >= gap) ?? 90;
+  const step = [1, 2, 5, 10, 15, 30, 45].find((s) => s * perDegree >= gap) ?? 90;
+  const tick = step < 5 ? 1 : 5;
   const marks: CompassMark[] = [];
-  for (let degrees = Math.ceil(from / 5) * 5; degrees <= to; degrees += 5) {
+  for (let degrees = Math.ceil(from / tick) * tick; degrees <= to; degrees += tick) {
     const turn = ((degrees % 360) + 360) % 360;
     const name = turn % 45 === 0;
     const nearName = Math.abs(((turn + 22.5) % 45) - 22.5) * perDegree < gap * 0.75;

@@ -85,6 +85,29 @@
         <fa-icon icon="route" />
       </button>
 
+      <!-- the telephoto lens, its zoom not known yet (the browser does not tell it): for a while, the way to fit its
+           field; a tap opens the drawing of the gestures, the pinch that fits it among them -->
+      <button v-if="teleHint && !aligning && !helpShown" type="button" class="camera-view-hint" @click="fitTele">
+        <fa-icon icon="search" />
+        <span>{{ $gettext('Zoom of this lens unknown. Names too close or too far apart? Tap, then pinch.') }}</span>
+      </button>
+
+      <!-- the zooms the device has (none: no buttons), between the small map and the button of the waypoints; not over
+           the drawing of the gestures -->
+      <div v-if="stopButtons.length && !helpShown" class="camera-view-zoom" role="group" :aria-label="$gettext('Zoom')">
+        <button
+          v-for="stop in stopButtons"
+          :key="stop.index"
+          type="button"
+          class="camera-view-zoom-stop"
+          :class="{ 'camera-view-zoom-stop--on': stop.pressed }"
+          :aria-pressed="stop.pressed"
+          @click="pickStop(stop.index)"
+        >
+          {{ stop.text }}
+        </button>
+      </div>
+
       <!-- a name tapped -->
       <peak-sheet
         v-if="selected"
@@ -110,6 +133,7 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vu
 
 import CameraHelp from './CameraHelp.vue';
 import PeakSheet from './PeakSheet.vue';
+import { lensZoom, telephotoLens, zoomedField, zoomRange, zoomStops, type ZoomStop } from './camera-zoom';
 import { columnOf, type Peak, type SeenPeak, type SeenTrack, type Skyline } from './panorama';
 import {
   askOrientationPermission,
@@ -142,7 +166,7 @@ import { type CameraTerrain, crestAlpha, type DrawnLabel, labelHit } from './pan
 import { fetchPeaks, peakOf, type Waypoint } from './panorama-peaks';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
-import { formatLength } from '@/js/length-format';
+import { formatLength, formatNumber } from '@/js/length-format';
 
 const props = defineProps<{
   /** The position followed, [lon, lat] */
@@ -160,8 +184,14 @@ const RAD = Math.PI / 180;
 // the field of view of the main camera of a phone along the long side of its picture (as measured on a phone in the
 // field, under the 67° of a lens of 26 mm in 24 × 36: the picture cropped): fitted by a pinch, kept on the device
 const FIELD = 62 * RAD;
+// the zoom of a telephoto lens until a pinch fits its field (iPhones have 2×, 3× or 5×)
+const TELE_GUESS = 3;
 const [FIELD_MIN, FIELD_MAX] = [20 * RAD, 120 * RAD];
+// that of a telephoto lens goes narrower (14° for a lens of 5×)
+const TELE_FIELD_MIN = 8 * RAD;
 const FIELD_KEY = 'camera-view-field';
+// that of the telephoto lens, its zoom unknown: first taken for a lens of 3×, then fitted by a pinch on it
+const TELE_FIELD_KEY = 'camera-view-field-tele';
 // the sensors: each new orientation this much of the way from the last one (shake and noise smoothed), all of it once
 // it is FAST away (turned quickly: no lag behind the camera); the compass of iOS, slower (it jumps by a few degrees)
 const SMOOTHING = 0.3;
@@ -229,21 +259,32 @@ const rootElement = ref<HTMLDivElement>();
 const canvasElement = ref<HTMLCanvasElement>();
 const miniMapElement = ref<HTMLCanvasElement>();
 
-function readField(): number {
+// the field kept for a lens, if any
+function readField(key: string, min: number): number | null {
   try {
-    const value = Number(localStorage.getItem(FIELD_KEY));
-    return value >= FIELD_MIN && value <= FIELD_MAX ? value : FIELD;
+    const value = Number(localStorage.getItem(key));
+    return value >= min && value <= FIELD_MAX ? value : null;
   } catch {
-    return FIELD;
+    return null;
   }
 }
-let field = readField();
+// the field of each lens without zoom: the main camera, the telephoto lens
+let field = readField(FIELD_KEY, FIELD_MIN) ?? FIELD;
+let teleField = readField(TELE_FIELD_KEY, TELE_FIELD_MIN);
+// the zoom of the telephoto lens, written on its button: null until its field is fitted
+const teleZoom = ref(teleField && lensZoom(field, teleField));
 function saveField() {
+  teleZoom.value = teleField && lensZoom(field, teleField);
   try {
-    localStorage.setItem(FIELD_KEY, String(field));
+    if (onTele()) localStorage.setItem(TELE_FIELD_KEY, String(teleField));
+    else localStorage.setItem(FIELD_KEY, String(field));
   } catch {
     // not kept: the default next time
   }
+}
+// the field of the picture now: that of the lens, zoomed
+function currentField(): number {
+  return onTele() ? (teleField ?? zoomedField(field, TELE_GUESS)) : zoomedField(field, zoom);
 }
 
 const distanceTo = (a: [number, number], b: [number, number]) => Math.hypot(...offsetMetres(a, b));
@@ -253,19 +294,108 @@ const distanceTo = (a: [number, number], b: [number, number]) => Math.hypot(...o
 const cameraFailed = ref('');
 let stream: MediaStream | null = null;
 let closed = false;
+// the camera opened last: one opened before it, answered after it, is let go
+let opening = 0;
 
-async function startCamera() {
+// --- the zoom: the buttons of the zooms the device has (camera-zoom.ts), the one pressed ---
+
+const stops = shallowRef<ZoomStop[]>([]);
+const stopIndex = ref(0);
+// the zoom of the track of the main camera, as the browser set it (it may round it)
+let zoom = 1;
+// the track of the camera (the stream has no other: no sound)
+const videoTrack = () => stream?.getTracks()[0];
+const onTele = () => stops.value[stopIndex.value]?.kind === 'tele';
+
+const stopButtons = computed(() =>
+  stops.value.map((stop, index) => ({
+    index,
+    pressed: index === stopIndex.value,
+    text:
+      stop.kind === 'zoom'
+        ? `${formatNumber(stop.zoom, $language.current)}×`
+        : teleZoom.value
+          ? `${formatNumber(teleZoom.value, $language.current)}×`
+          : $gettext('Tele', 'Camera lens'),
+  }))
+);
+
+// the hint of the telephoto lens not fitted yet: shown at each opening of it until a pinch fits it
+const TELE_HINT_TIME = 6_000;
+const teleHint = ref(false);
+let teleHintTimer = 0;
+function showTeleHint(shown: boolean) {
+  clearTimeout(teleHintTimer);
+  teleHint.value = shown;
+  if (shown) teleHintTimer = window.setTimeout(() => (teleHint.value = false), TELE_HINT_TIME);
+}
+function fitTele() {
+  showTeleHint(false);
+  openHelp();
+}
+
+async function pickStop(index: number) {
+  const stop = stops.value[index];
+  if (!stop || index === stopIndex.value) return;
+  const wasTele = onTele();
+  stopIndex.value = index;
+  showTeleHint(stop.kind === 'tele' && !teleField);
+  if (stop.kind === 'tele') {
+    zoom = 1;
+    await startCamera(stop.deviceId);
+  } else {
+    // back from the telephoto lens: the main camera opened again
+    if (wasTele) await startCamera();
+    await setZoom(stop.zoom);
+  }
+  scheduleMiniMap();
+  redraw();
+}
+
+async function setZoom(value: number) {
+  const track = videoTrack();
+  if (!track || !zoomRange(track)) {
+    zoom = 1;
+    return;
+  }
+  try {
+    await track.applyConstraints({ advanced: [{ zoom: value }] } as unknown as Parameters<
+      MediaStreamTrack['applyConstraints']
+    >[0]);
+    zoom = (track.getSettings() as { zoom?: number }).zoom ?? value;
+  } catch {
+    // refused: as it was
+    zoom = (track.getSettings() as { zoom?: number }).zoom ?? 1;
+  }
+}
+
+// the buttons, from what the browser tells of the camera opened (the names of the cameras: once it is allowed)
+async function readStops() {
+  const devices = await navigator.mediaDevices.enumerateDevices?.().catch(() => []);
+  if (closed) return;
+  stops.value = zoomStops(zoomRange(videoTrack()), telephotoLens(devices ?? []));
+}
+
+async function startCamera(deviceId?: string) {
   if (!navigator.mediaDevices?.getUserMedia) {
     cameraFailed.value = $gettext('This browser cannot use the camera.');
     return;
   }
+  const opened = ++opening;
+  // another lens: the one open let go first (some phones open one camera at a time)
+  stream?.getTracks().forEach((track) => track.stop());
+  stream = null;
   try {
     const media = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+      video: {
+        ...(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: { ideal: 'environment' } }),
+        width: { ideal: 1920 },
+        height: { ideal: 1080 },
+      },
       audio: false,
     });
-    // closed meanwhile
-    if (closed) {
+    // closed meanwhile, or another lens asked for meanwhile
+    if (closed || opened !== opening) {
       media.getTracks().forEach((track) => track.stop());
       return;
     }
@@ -274,11 +404,15 @@ async function startCamera() {
     video.srcObject = media;
     video.onresize = redraw;
     await video.play().catch((error: Error) => {
-      // closed meanwhile (the play aborted): nothing to say
-      if (closed) return;
+      // closed meanwhile (the play aborted), or another lens asked for: nothing to say
+      if (closed || opened !== opening) return;
       throw error;
     });
+    // a lens that failed before this one: no longer said
+    cameraFailed.value = '';
+    if (!stops.value.length) await readStops();
   } catch (error) {
+    if (opened !== opening) return;
     // the stream opened but not played: let go
     stream?.getTracks().forEach((track) => track.stop());
     stream = null;
@@ -574,7 +708,7 @@ function currentScreen(canvas: HTMLCanvasElement): Screen {
       ? { width: video.videoHeight, height: video.videoWidth }
       : { width: video.videoWidth, height: video.videoHeight }
     : size;
-  return { ...size, focal: focalLength(picture, size, field) };
+  return { ...size, focal: focalLength(picture, size, currentField()) };
 }
 
 function resize() {
@@ -1261,10 +1395,17 @@ function onPointerMove(event: PointerEvent) {
     const [a, b] = [...pointers.values()];
     const distance = Math.hypot(a.x - b.x, a.y - b.y);
     // spread apart: the names spread too, the field narrower
+    // (the field of the lens fitted, its zoom kept: the narrower field of a zoom follows)
     if (pinch) {
-      const fitted = Math.max(FIELD_MIN, Math.min(FIELD_MAX, 2 * Math.atan(Math.tan(field / 2) * (pinch / distance))));
-      if (fitted !== field) {
-        field = fitted;
+      const tele = onTele();
+      const from = tele ? currentField() : field;
+      const min = tele ? TELE_FIELD_MIN : FIELD_MIN;
+      const fitted = Math.max(min, Math.min(FIELD_MAX, 2 * Math.atan(Math.tan(from / 2) * (pinch / distance))));
+      if (fitted !== from) {
+        if (tele) {
+          teleField = fitted;
+          showTeleHint(false);
+        } else field = fitted;
         saveField();
         aligning.value = true;
         adjusted.value = true;
@@ -1502,6 +1643,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('deviceorientationabsolute', onAbsolute);
   window.removeEventListener('deviceorientation', onOrientation);
   clearTimeout(sensorTimer);
+  clearTimeout(teleHintTimer);
   if (frame) cancelAnimationFrame(frame);
   stream?.getTracks().forEach((track) => track.stop());
 });
@@ -1567,6 +1709,33 @@ onBeforeUnmount(() => {
 
 .camera-view-message--error {
   background: rgba(160, 20, 20, 0.85);
+}
+
+/* the hint of the telephoto lens: above the buttons of the zoom, and the small map with its badge */
+.camera-view-hint {
+  position: absolute;
+  bottom: calc(env(safe-area-inset-bottom) + 58px + 92px + 6px + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: max-content;
+  max-width: calc(100% - 2 * 12px);
+  min-height: 2rem;
+  padding: 0.35rem 0.8rem;
+  border: 0;
+  border-radius: 1rem;
+  background: var(--camera-surface);
+  color: white;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+
+  @container (orientation: landscape) {
+    bottom: calc(env(safe-area-inset-bottom) + 52px + 76px + 6px + 8px);
+  }
 }
 
 .camera-view-loading {
@@ -1647,6 +1816,42 @@ onBeforeUnmount(() => {
   @container (orientation: landscape) {
     bottom: calc(env(safe-area-inset-bottom) + 52px);
   }
+}
+
+.camera-view-zoom {
+  position: absolute;
+  bottom: calc(env(safe-area-inset-bottom) + 58px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 26px;
+  background: rgba(20, 28, 36, 0.6);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+
+  @container (orientation: landscape) {
+    bottom: calc(env(safe-area-inset-bottom) + 52px);
+  }
+}
+
+.camera-view-zoom-stop {
+  min-width: 44px;
+  height: 44px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 22px;
+  background: none;
+  color: white;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.camera-view-zoom-stop--on {
+  background: white;
+  color: #18212b;
+  font-size: 0.9rem;
 }
 
 .camera-view-waypoints--on {

@@ -206,6 +206,11 @@ describe('what is drawn over the camera', () => {
     // across the north, and under it
     expect(compassMarks(350, 370, 6, 50).find(({ degrees }) => degrees === 360)?.label).toBe('N');
     expect(compassMarks(-10, 10, 6, 50).find(({ degrees }) => degrees === -10)?.label).toBe('350°');
+    // zoomed: a tick every degree, the degrees every 1° or 2°
+    const zoomed = compassMarks(218.5, 222.5, 60, 50);
+    expect(zoomed.map(({ degrees }) => degrees)).toEqual([219, 220, 221, 222]);
+    expect(zoomed.map(({ label }) => label)).toEqual(['219°', '220°', '221°', '222°']);
+    expect(compassMarks(218.5, 222.5, 30, 50).map(({ label }) => label)).toEqual([null, '220°', null, '222°']);
     expect(compassName(213)).toBe('SW');
     expect(compassName(-10)).toBe('N');
   });
