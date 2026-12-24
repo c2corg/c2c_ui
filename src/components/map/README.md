@@ -57,3 +57,10 @@ anchors.lines)`) and the popup of the map (`overlay-popup.ts`: one card at a tim
 - Shift+click: MapLibre's box zoom takes Shift+press and suppresses the click after it, so the map makes the click itself
   when the pointer did not move (`onShiftClick`); a drag zooms to the box as before.
 - Specs: `maplibre-mock.ts` stands for MapLibre (no WebGL in jsdom), `test-utils.ts` mounts the map.
+- One card or sheet is open at a time: opening one closes the others. Escape closes it, or goes back one step (from a
+  sheet to the "Tracks here" list it was opened from, from a summit to the panorama). On a low map, the sheet hangs below
+  the map, where the page scrolls to it; on a page that fills the window (`.fills-window`), it is docked at the bottom of
+  the window, above the tab bar of a phone.
+- The top of a `DocumentSheet` stays in sight, and sizes it (`sheet-drag.ts`): dragged up, the sheet takes the height of
+  its content; dragged down, it shrinks to its title, then closes. A finger drags the bar or the title, a mouse the bar;
+  a click on the bar does it too.

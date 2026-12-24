@@ -1,11 +1,12 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { register } from 'swiper/element';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createApp } from 'vue';
+import { createApp, effectScope, ref } from 'vue';
 import { createRouter, createWebHistory } from 'vue-router';
 
 import ImageViewer from './ImageViewer.vue';
 
+import { useEscapeLayer } from '@/js/composables/escape-layer';
 import {
   registerImageViewer,
   type ImageViewer as ImageViewerApi,
@@ -65,6 +66,9 @@ const router = createRouter({
 createApp({ render: () => null })
   .use(router)
   .mount(document.createElement('div'));
+
+const escape = () =>
+  document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
 
 // the popstate of history.back() comes in a task of its own
 const popstate = () => new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
@@ -231,8 +235,18 @@ describe('ImageViewer', () => {
     const afterEach = vi.fn();
     const removeAfterEach = router.afterEach(afterEach);
 
+    // a modal over it is closed first, and the sheet of a map under it stays
+    const modalOpen = ref(true);
+    const scope = effectScope();
+    scope.run(() => useEscapeLayer(modalOpen, () => (modalOpen.value = false)));
+    escape();
+    await flushPromises();
+    expect(modalOpen.value).toBe(false);
+    expect(wrapper.find('.image-viewer').exists()).toBe(true);
+    scope.stop();
+
     const back = popstate();
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    escape();
     await back;
     await flushPromises();
 
@@ -248,7 +262,7 @@ describe('ImageViewer', () => {
   it('goes back to the page on forward to the entry of a closed viewer', async () => {
     const { wrapper } = await showViewer();
     const back = popstate();
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    escape();
     await back;
     await flushPromises();
 
@@ -659,5 +673,20 @@ describe('ImageViewer', () => {
       expect(wrapper.find('.image-viewer').exists()).toBe(true);
       wrapper.unmount();
     });
+  });
+
+  it('is closed by Escape before what was open under it', async () => {
+    const closeSheet = vi.fn();
+    const scope = effectScope();
+    scope.run(() => useEscapeLayer(true, closeSheet));
+    const { wrapper } = await showViewer();
+    const back = popstate();
+    escape();
+    await back;
+    await flushPromises();
+    expect(wrapper.find('.image-viewer').exists()).toBe(false);
+    expect(closeSheet).not.toHaveBeenCalled();
+    scope.stop();
+    wrapper.unmount();
   });
 });

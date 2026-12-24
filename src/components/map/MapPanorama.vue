@@ -184,6 +184,7 @@ import { type DragSample, inertiaStep, keepRecent, releaseVelocity, type Velocit
 import { fetchPeaks } from './panorama-peaks';
 import { apparentPosition, dayPath, moonPhase, type PathSample } from './sun-position';
 
+import { useEscapeLayer } from '@/js/composables/escape-layer';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { getPosition } from '@/js/geolocation';
 import { useAppSettingsStore } from '@/stores/app-settings';
@@ -768,6 +769,26 @@ function onPointerUp(event: PointerEvent) {
 // --- a name clicked ---
 
 const selected = shallowRef<SeenPeak | null>(null);
+// closes what is open over the view, true if there was something: what C2cMap asks when Escape leaves the full screen,
+// which the page is not told of otherwise
+function stepBack() {
+  // over the sheet
+  if (picking.value) {
+    closePicker();
+    return true;
+  }
+  const open = !!selected.value;
+  selected.value = null;
+  return open;
+}
+defineExpose({ stepBack });
+// over the whole window, without the full screen: Escape closes the sheet, then the view
+useEscapeLayer(true, () => emit('close'));
+useEscapeLayer(
+  () => !!selected.value,
+  () => (selected.value = null)
+);
+useEscapeLayer(picking, closePicker);
 // the peaks seen again (the point moved): no longer the one of another point
 watch(seen, (peaks) => {
   if (selected.value && !peaks.some((peak) => peak.id === selected.value!.id)) selected.value = null;

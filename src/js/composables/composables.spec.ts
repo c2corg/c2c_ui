@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it } from 'vitest';
-import { h, nextTick, reactive, ref } from 'vue';
+import { effectScope, h, nextTick, reactive, ref } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
 import { type HeadTags, useHead, useNoRobots } from './head';
@@ -125,15 +125,23 @@ const withRouter = async <T>(url: string, composable: () => T) => {
 };
 
 describe('useModal', () => {
-  it('shows and hides, telling its parent', () => {
+  const scope = effectScope();
+  afterEach(() => scope.stop());
+
+  it('shows and hides, telling its parent, and hides on Escape', async () => {
     const events: string[] = [];
-    const modal = useModal((event) => events.push(event));
+    const modal = scope.run(() => useModal((event: string) => events.push(event)))!;
 
     modal.show();
     expect(modal.visible.value).toBe(true);
     modal.hide();
     expect(modal.visible.value).toBe(false);
     expect(events).toEqual(['show', 'hide']);
+
+    modal.show();
+    await nextTick();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(modal.visible.value).toBe(false);
   });
 });
 

@@ -217,6 +217,7 @@ import { type CameraTerrain, crestAlpha, type DrawnLabel, labelHit } from './pan
 import { fetchPeaks, peakOf, type Waypoint } from './panorama-peaks';
 import { type TerrainRenderer, terrainRenderer, type TerrainSheet } from './panorama-shade';
 
+import { useEscapeLayer } from '@/js/composables/escape-layer';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { formatLength, formatNumber } from '@/js/length-format';
 import { useAppSettingsStore } from '@/stores/app-settings';
@@ -1579,6 +1580,17 @@ function drawMiniMap(heading: number, halfField: number) {
 // a drag or a pinch under way: the white line and the ridges stand out, the rest fades
 const aligning = ref(false);
 const selected = shallowRef<SeenPeak | null>(null);
+// closes what is open over the view, true if there was something: what C2cMap asks when Escape leaves the full screen,
+// which the page is not told of otherwise
+function stepBack() {
+  const open = !!selected.value;
+  selected.value = null;
+  return open;
+}
+defineExpose({ stepBack });
+// over the whole window, without the full screen: Escape closes the sheet, then the view
+useEscapeLayer(true, () => emit('close'));
+useEscapeLayer(() => !!selected.value, stepBack);
 const pointers = new Map<number, { x: number; y: number }>();
 let pinch = 0;
 let moved = 0;

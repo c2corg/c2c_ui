@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
-import { sheetPlacement } from './sheet-placement';
+import { dockedSheetHeight, sheetPlacement } from './sheet-placement';
 
 // a window of 1000px
 describe('sheetPlacement', () => {
@@ -33,5 +33,20 @@ describe('sheetPlacement', () => {
 
   it('fits a window narrower than the minimum', () => {
     expect(sheetPlacement(0, 300, 0, 300)).toEqual({ left: 8, width: 284 });
+  });
+});
+
+describe('dockedSheetHeight', () => {
+  it('takes the room under the map', () => {
+    expect(dockedSheetHeight(300, 52, 713, 780)).toBe(413);
+  });
+  it('covers the bottom of the map when there is less than about half of the window', () => {
+    expect(dockedSheetHeight(700, 52, 713, 780)).toBe(351);
+  });
+  it('keeps the height of a title and facts in a low window', () => {
+    expect(dockedSheetHeight(390, 46, 390, 390)).toBe(220);
+  });
+  it('stays under the navigation bar of a very low window, its close button in sight', () => {
+    expect(dockedSheetHeight(180, 46, 134, 200)).toBe(88);
   });
 });
