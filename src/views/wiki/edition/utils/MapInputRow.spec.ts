@@ -101,14 +101,26 @@ describe('MapInputRow', () => {
     vi.spyOn(trackingService, 'getStatus').mockResolvedValue({ data: {} } as never);
     const before = JSON.stringify({
       type: 'LineString',
-      coordinates: [fromLonLat([6, 45]), fromLonLat([6.01, 45.01])],
+      coordinates: [
+        [...fromLonLat([6, 45]), 2000],
+        [...fromLonLat([6.01, 45.01]), 2600],
+        [...fromLonLat([6.02, 45.02]), 2000],
+      ],
     });
     const document = { type: 'o', geometry: { geom: null, geom_detail: before } };
     const wrapper = shallowMount(MapInputRow, {
       props: { document: document as never, geomDetailEditable: true },
       global: {
         directives: { translate: {} },
-        config: { globalProperties: { $gettext: (text: string) => text, $user: { id: 42 } } as never },
+        config: {
+          globalProperties: {
+            $gettext: (text: string, values: Record<string, string> = {}) =>
+              text.replace(/%\{(\w+)\}/g, (match, key) => values[key] ?? match),
+            $ngettext: (text: string) => text,
+            $language: { current: 'en' },
+            $user: { id: 42 },
+          } as never,
+        },
       },
     });
     await flushPromises();
@@ -119,7 +131,12 @@ describe('MapInputRow', () => {
     expect(from).toBe(before);
     expect(document.geometry.geom_detail).toBe(to);
     const corrected = JSON.parse(to) as { coordinates: number[][] };
-    expect(corrected.coordinates.map((coordinate) => coordinate[2])).toEqual([2000, 2000]);
+    expect(corrected.coordinates.map((coordinate) => coordinate[2])).toEqual([2000, 2000, 2000]);
+    // the figures before and after stay under the buttons, until the track is changed again
+    const summary = () => wrapper.find('[role="status"]');
+    expect(summary().text()).toContain('+600 / −600 m before, +0 / −0 m after');
+    await wrapper.setProps({ document: { type: 'o', geometry: { geom: null, geom_detail: before } } as never });
+    expect(summary().exists()).toBe(false);
   });
 
   describe('the geometry on the map', () => {
@@ -129,7 +146,14 @@ describe('MapInputRow', () => {
         props: { document: document as never, geomDetailEditable: true },
         global: {
           directives: { translate: {} },
-          config: { globalProperties: { $gettext: (text: string) => text, $user: { id: 42 } } as never },
+          config: {
+            globalProperties: {
+              $gettext: (text: string) => text,
+              $ngettext: (text: string) => text,
+              $language: { current: 'en' },
+              $user: { id: 42 },
+            } as never,
+          },
         },
       });
       await flushPromises();
@@ -245,6 +269,27 @@ describe('MapInputRow', () => {
       expect(wrapper.emitted('track')).toEqual([
         [{ start: Date.parse('2024-05-01T08:00:00Z'), end: Date.parse('2024-05-01T09:00:00Z'), activity: null }],
       ]);
+    });
+
+    it('corrects a track with most elevations missing before telling of it, not one with few missing', async () => {
+      vi.spyOn(toastModule, 'notify').mockImplementation(() => undefined);
+      const importElevations = async (...elevations: number[]) => {
+        const document = { type: 'o', geometry: { geom: null, geom_detail: null } as Record<string, string | null> };
+        const wrapper = await mountEdited(document);
+        const points = elevations.map((ele, i) => trkpt(45 + i / 100, 6, ele, `2024-05-01T0${i}:00:00Z`));
+        // the track of the document when the page hears of it
+        let told: string | null = null;
+        await wrapper.setProps({ onTrack: () => (told = document.geometry.geom_detail) } as never);
+        await (wrapper.vm as unknown as { setGeometry(input: { text: string }): Promise<void> }).setGeometry({
+          text: gpx(...points),
+        });
+        await flushPromises();
+        expect(told).toBe(document.geometry.geom_detail);
+        return (JSON.parse(told!) as { coordinates: number[][] }).coordinates.map((coordinate) => coordinate[2]);
+      };
+
+      expect(await importElevations(0, 2000, 0)).toEqual([2000, 2000, 2000]);
+      expect(await importElevations(1000, 0, 1100)).toEqual([1000, 0, 1100]);
     });
 
     it('does not take a file without data', async () => {

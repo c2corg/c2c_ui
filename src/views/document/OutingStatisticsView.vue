@@ -87,7 +87,7 @@ import type { Outing } from '@/js/apis/c2c/schemas';
 import { isEditable } from '@/js/composables/editable';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { useNoRobots } from '@/js/composables/head';
-import { DEM_ELEVATION_MESSAGE, DEM_ZOOM, fixGeometryElevations } from '@/js/geo/elevation';
+import { DEM_ELEVATION_MESSAGE, DEM_ZOOM, fixGeometryElevations, lacksMostElevations } from '@/js/geo/elevation';
 import { lineCoordinates } from '@/js/geo/geometry';
 import {
   computeKeyFigures,
@@ -147,8 +147,8 @@ function load() {
     const lines = linesOf(geometry);
     if (lines.flat().length < 2) return;
     showProfile(lines);
-    // a track without elevation: those of the terrain model, kept with the outing when the user may edit it
-    if (profile.value!.elevations.every((elevation) => !elevation)) void backfillElevations(geometry);
+    // a track with few elevations or none: those of the terrain model, kept with the outing when the user may edit it
+    if (lacksMostElevations(lines)) void backfillElevations(geometry);
   });
 }
 

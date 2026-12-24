@@ -5,10 +5,28 @@ import {
   DEM_ELEVATION_MESSAGE,
   fixElevations,
   fixGeometryElevations,
+  lacksMostElevations,
   markDemElevation,
   withDemElevationMessage,
 } from './elevation';
 import { fromLonLat } from './projection';
+
+describe('lacksMostElevations', () => {
+  it('counts the points without elevation, of all the lines', () => {
+    const line = (...elevations: number[]) => elevations.map((elevation) => [0, 0, elevation]);
+    expect(lacksMostElevations([line(0, 1000), line(0, 0)])).toBe(true);
+    expect(lacksMostElevations([line(0, 1000)])).toBe(false);
+    expect(
+      lacksMostElevations([
+        [
+          [0, 0],
+          [1, 1],
+        ],
+      ])
+    ).toBe(true);
+    expect(lacksMostElevations([])).toBe(false);
+  });
+});
 
 describe('fixElevations', () => {
   it('takes all the elevations from the DEM when the track has none', () => {

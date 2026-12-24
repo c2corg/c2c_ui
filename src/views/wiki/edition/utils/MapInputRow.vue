@@ -13,7 +13,7 @@
       <div class="column is-narrow" v-if="canFixElevation">
         <button
           class="button is-small"
-          :class="{ 'is-loading': fixingElevation }"
+          :class="{ 'is-loading': correcting.length }"
           :title="
             $gettext('Fill the missing elevations, remove the offset and the spikes, with a digital elevation model')
           "
@@ -27,6 +27,8 @@
       </div>
     </div>
     <tracking-invite v-if="geomDetailEditable && trackingLinked === false" class="mb-3"></tracking-invite>
+    <!-- stays, unlike the toast: the correction hardly shows on the map -->
+    <p v-if="correctionSummary" class="notification is-info is-light mb-3" role="status">{{ correctionSummary }}</p>
 
     <div class="columns is-multiline">
       <!-- a GPS file dropped on the map is read as one uploaded -->
@@ -67,7 +69,8 @@ import trackingService, { type Activity } from '@/js/apis/tracking-service';
 import { useFileDrop } from '@/js/composables/file-drop';
 import { useFormField } from '@/js/composables/form-registration';
 import { useGlobalProperties } from '@/js/composables/global-properties';
-import { DEM_ZOOM, fixGeometryElevations, markDemElevation } from '@/js/geo/elevation';
+import { DEM_ZOOM, fixGeometryElevations, lacksMostElevations, markDemElevation } from '@/js/geo/elevation';
+import { lineCoordinates } from '@/js/geo/geometry';
 import { trackLines } from '@/js/geo/gps-file';
 import { type GpsInput, readGpsInput } from '@/js/geo/gps-file-input';
 import { fromLonLat, toLonLat } from '@/js/geo/projection';
@@ -79,6 +82,8 @@ import {
   positionAlong,
 } from '@/js/geo/track-edit/document-geometry';
 import type { EditGeometry } from '@/js/geo/track-edit/track-ops';
+import { computeKeyFigures, computeProfile, elevationOf, SMOOTHING_RADIUS } from '@/js/geo/track-statistics';
+import { formatNumber } from '@/js/length-format';
 import { documentProperty } from '@/js/properties';
 import { notify, toast } from '@/js/toast';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
@@ -109,7 +114,7 @@ const emit = defineEmits<{
   elevation: [change: { from: string; to: string }];
 }>();
 
-const { $user, $gettext, $ngettext } = useGlobalProperties();
+const { $user, $gettext, $ngettext, $language } = useGlobalProperties();
 
 // registered with the FormSection containing it: always visible, never in error
 useFormField('formSection', reactive({ visible: true, hasError: false }));
@@ -241,6 +246,15 @@ async function setGeometry(input: GpsInput) {
   onEdit(geometry);
   // a new track: its elevations are its own, until corrected
   markDemElevation(props.document, false);
+  const imported = ++imports;
+  // one with few elevations or none is corrected unasked (a step of its own, to undo), before the page hears of it: the
+  // elevation gain it fills is then the corrected one
+  const detail = props.document.geometry?.geom_detail;
+  if (detail && target.type !== 'a' && lacksMostElevations(lineCoordinates(JSON.parse(detail)))) {
+    await fixElevation();
+    // another track or document came meanwhile
+    if (props.document !== target || imported !== imports) return;
+  }
   emit('track', { ...times, activity: ('activity' in input && input.activity) || null });
 }
 
@@ -254,15 +268,40 @@ const { listeners: dropListeners } = useFileDrop(
 const canFixElevation = computed(
   () => props.document.type !== 'a' && /LineString/.test(props.document.geometry?.geom_detail ?? '')
 );
-const fixingElevation = ref(false);
+// the geom_detail being corrected: a new track is corrected even while the former one still is
+const correcting = ref<string[]>([]);
+// the tracks imported so far
+let imports = 0;
+
+// the elevation gain and loss of a geom_detail, as the statistics page of the outing counts them; – without elevations
+function heightDiffs(detail: string) {
+  const lines = lineCoordinates(JSON.parse(detail));
+  if (!lines.some((line) => line.some((position) => elevationOf(position) !== null))) return '–';
+  const { heightDiffUp, heightDiffDown } = computeKeyFigures(
+    computeProfile(lines, SMOOTHING_RADIUS, { pauses: false })
+  );
+  const format = (value: number) => formatNumber(Math.round(value), $language.current);
+  return `+${format(heightDiffUp)} / −${format(heightDiffDown)} m`;
+}
+
+// the last correction: shown while the track is the corrected one (not undone, edited or replaced since)
+const correction = shallowRef<{ from: string; to: string } | null>(null);
+const correctionSummary = computed(() => {
+  const change = correction.value;
+  if (!change || props.document.geometry?.geom_detail !== change.to) return null;
+  return $gettext('Elevation gain / loss: %{before} before, %{after} after. Save to keep the correction.', {
+    before: heightDiffs(change.from),
+    after: heightDiffs(change.to),
+  });
+});
 
 async function fixElevation() {
   const edited = props.document;
   const detail = edited.geometry?.geom_detail;
-  if (!detail || fixingElevation.value) {
+  if (!detail || correcting.value.includes(detail)) {
     return;
   }
-  fixingElevation.value = true;
+  correcting.value.push(detail);
   try {
     const { sampleTerrain } = await import('@/components/map/map-3d-terrain');
     const geometry = JSON.parse(detail) as { type: string; coordinates: number[][] };
@@ -280,7 +319,8 @@ async function fixElevation() {
       geometry: { ...edited.geometry, geom_detail: JSON.stringify({ ...geometry, coordinates }) },
     });
     onEdit({ ...editGeometry.value, lines: fixed.lines });
-    emit('elevation', { from: detail, to: edited.geometry?.geom_detail ?? '' });
+    correction.value = { from: detail, to: edited.geometry?.geom_detail ?? '' };
+    emit('elevation', correction.value);
     // the history of the document tells where the elevations came from
     markDemElevation(edited);
     notify(
@@ -298,7 +338,7 @@ async function fixElevation() {
     console.error('Elevation correction failed:', error);
     notify($gettext('The terrain model could not be loaded'), 'is-warning');
   } finally {
-    fixingElevation.value = false;
+    correcting.value.splice(correcting.value.indexOf(detail), 1);
   }
 }
 
