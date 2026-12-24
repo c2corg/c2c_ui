@@ -27,6 +27,8 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef, watch } from 'vue';
 
+import { onboardingVisible } from './onboarding';
+
 import ModalCard from '@/components/generics/modals/ModalCard.vue';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { toast } from '@/js/toast';
@@ -51,8 +53,9 @@ const busy = ref(false);
 const shown = computed(() => favourites.deviceOffer.slice(0, MAX_SHOWN));
 const more = computed(() => Math.max(favourites.deviceOffer.length - MAX_SHOWN, 0));
 
+// after the tour of the first launch, which would cover it
 watch(
-  () => favourites.deviceOffer.length > 0 && !dismissed.value,
+  () => favourites.deviceOffer.length > 0 && !dismissed.value && !onboardingVisible.value,
   (ask) => {
     if (ask) {
       dialog.value?.show();

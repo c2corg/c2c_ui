@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
 
 import DeviceFavouritesPrompt from './DeviceFavouritesPrompt.vue';
+import { onboardingVisible } from './onboarding';
 
 const state = vi.hoisted(() => ({
   favourites: null as unknown as {
@@ -55,6 +56,17 @@ describe('DeviceFavouritesPrompt', () => {
     expect(isOpen(wrapper)).toBe(true);
     expect(wrapper.findAll('.device-favourites li').map((item) => item.text())).toEqual(['Voie 1', 'Voie 2']);
     expect(wrapper.findAll('.device-favourites li')[1].find('fa-icon-stub').exists()).toBe(true);
+  });
+
+  it('waits for the end of the welcome tour, which would cover it', async () => {
+    onboardingVisible.value = true;
+    state.favourites.deviceOffer = [entry(1)];
+    const wrapper = mountPrompt();
+    await flushPromises();
+    expect(isOpen(wrapper)).toBe(false);
+    onboardingVisible.value = false;
+    await flushPromises();
+    expect(isOpen(wrapper)).toBe(true);
   });
 
   it('shows a few titles, and how many more', async () => {
