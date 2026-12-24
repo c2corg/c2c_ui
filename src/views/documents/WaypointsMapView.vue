@@ -7,7 +7,8 @@
         v-if="route.query.bbox"
         ref="map"
         :key="mapKey"
-        :documents="waypoints"
+        :documents="shownWaypoints"
+        :near-track="near"
         :highlighted-document="highlightedWaypoint"
         :user-tracks="userTracks"
         :highlighted-user-tracks="highlightedUserTracks"
@@ -79,8 +80,11 @@
     <map-tracks-panel
       ref="panel"
       v-model:selected="selectedTracks"
+      v-model:along="along"
+      v-model:reach="reach"
       class="waypoints-map-view-panel"
-      :waypoints="waypoints"
+      :waypoints="shownWaypoints"
+      :near="near"
       :show-waypoints="waypointsShown"
       :overlay-tracks="overlayTracks"
       :highlighted-document="highlightedDocument"
@@ -101,7 +105,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import C2cMap, { type MapEdit } from '@/components/map/C2cMap.vue';
@@ -111,7 +115,8 @@ import OverlayActivityTags from '@/components/map/OverlayActivityTags.vue';
 import { EUROPE_BBOX, WIDE_BBOX } from '@/components/map/default-extents';
 import type { DensityTrack } from '@/components/map/density-overlays';
 import { PROTECTION_AREAS_MIN_ZOOM } from '@/components/map/map-layers';
-import { MONOCHROME_URL_KEY, withoutDisplaySettings } from '@/components/map/map-url-keys';
+import { BBOX_URL_KEY, MONOCHROME_URL_KEY, withoutDisplaySettings } from '@/components/map/map-url-keys';
+import { DEFAULT_REACH, fetchAlong, nearTrack, waypointPosition } from '@/components/map/near-track';
 import { overlayActivities, overlayActivityFilters } from '@/components/map/overlay-activities';
 import { WAYPOINTS_LIMIT, waypointsZoomedIn } from '@/components/map/waypoints-overlay';
 import { winterRouteTitle } from '@/components/map/winter-route';
@@ -120,6 +125,7 @@ import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { useFileDrop } from '@/js/composables/file-drop';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import debounce from '@/js/debounce';
 import {
   documentGpsFile,
   documentSource,
@@ -127,7 +133,7 @@ import {
   winterRouteGpsFile,
   winterRouteSource,
 } from '@/js/geo/document-gps-file';
-import { type GpsFile, type GpsTrack, newId, nextColor } from '@/js/geo/gps-file';
+import { type GpsFile, type GpsTrack, newId, nextColor, trackGeometry3857 } from '@/js/geo/gps-file';
 import { gpsTrackEditGeometry, gpsTrackGeometry } from '@/js/geo/track-edit/document-geometry';
 import type { EditGeometry } from '@/js/geo/track-edit/track-ops';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
@@ -285,6 +291,61 @@ const edit = computed<MapEdit | null>(() =>
     : null
 );
 
+// --- along my track: the lists and the map keep to what is along the track selected, wherever the view is ---
+
+const along = ref(false);
+// how far from the track the waypoints are shown, in metres
+const reach = ref(DEFAULT_REACH);
+// the geometry of the track is replaced when it is edited: its index follows
+const nearGeometry = computed(() =>
+  along.value ? findTrack(selectedTracks.value.at(-1) ?? null)?.geometry : undefined
+);
+const near = computed(() =>
+  nearGeometry.value ? nearTrack(trackGeometry3857({ geometry: nearGeometry.value })) : null
+);
+const waypointsAlong = shallowRef<C2cDocument[]>([]);
+
+let alongRequest: AbortController | undefined;
+async function loadAlong() {
+  alongRequest?.abort();
+  const track = near.value;
+  if (!track || !waypointsShown.value) {
+    waypointsAlong.value = [];
+    return;
+  }
+  const { signal } = (alongRequest = new AbortController());
+  const distance = reach.value;
+  const filters = { ...searchQuery.value, limit: WAYPOINTS_LIMIT, pl: $language.current };
+  try {
+    const { items } = await fetchAlong(
+      track,
+      distance,
+      async (bbox) => {
+        const { data } = await (c2c.waypoint as DocumentService).getAll({ ...filters, [BBOX_URL_KEY]: bbox }, signal);
+        const documents = data.documents as C2cDocument[];
+        return { items: documents, truncated: data.total > documents.length };
+      },
+      (waypoint) => waypoint.document_id
+    );
+    if (signal.aborted) return;
+    waypointsAlong.value = items
+      .map((waypoint) => ({ waypoint, place: track.nearest(waypointPosition(waypoint), distance) }))
+      .filter(({ place }) => place)
+      .sort((a, b) => a.place!.along - b.place!.along)
+      .map(({ waypoint }) => waypoint);
+  } catch {
+    // given up for a newer one, or no network: the waypoints shown stay
+  }
+}
+// a track being drawn changes at each click
+const loadAlongSoon = debounce(loadAlong, 400);
+// the filters of the page: the extent, which moves with the map, is not one of them here
+const alongFilters = computed(() => JSON.stringify({ ...searchQuery.value, [BBOX_URL_KEY]: undefined }));
+watch([near, reach, waypointsShown, alongFilters], loadAlongSoon);
+onBeforeUnmount(() => alongRequest?.abort());
+
+const shownWaypoints = computed(() => (near.value ? waypointsAlong.value : waypoints.value));
+
 function editTrack(id: string | null) {
   const track = findTrack(id);
   if (!track) {
@@ -364,7 +425,8 @@ function highlightFromPanel(document: { type?: string; document_id?: number } | 
 const { dragging, listeners: dropListeners } = useFileDrop((files) => void panelEl.value?.importFiles(files));
 
 const hint = computed(() => {
-  if (zoom.value === null) return null;
+  // along a track, the zoom does not matter
+  if (zoom.value === null || near.value) return null;
   // one hint for all that needs a closer view
   if (
     (waypointsShown.value && !zoomedIn.value) ||

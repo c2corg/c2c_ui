@@ -7,6 +7,7 @@ import type { LocationQueryRaw, Router } from 'vue-router';
 import C2cMap from './C2cMap.vue';
 import type { MapPointerHandler } from './map-extension';
 import { FakeMap, resetMocks, state } from './maplibre-mock';
+import { nearTrack } from './near-track';
 import { mountMap as mount } from './test-utils';
 import { storeWaypointsOverlay } from './waypoints-overlay';
 
@@ -1219,6 +1220,49 @@ describe('C2cMap', () => {
       expect(wrapper.findAll('.ol-track-panel li a')).toHaveLength(2);
       await escape();
       expect(wrapper.findAll('.ol-track-panel li a')).toHaveLength(0);
+      wrapper.unmount();
+    });
+  });
+
+  describe('the tracks of the overlays along a track of the user', () => {
+    const near = nearTrack(JSON.parse(line([6, 45], [6, 45.03])));
+    const documentOf = (id: number, ...positions: [number, number][]) => ({
+      document_id: id,
+      type: 'r',
+      title: `Route ${id}`,
+      geometry: { geom_detail: line(...positions) },
+    });
+    // the first follows the track then leaves it, the second only crosses it
+    const documents = [documentOf(1, [6, 45], [6, 45.02], [6.1, 45.02]), documentOf(2, [5.9, 45.01], [6.1, 45.01])];
+    const wait = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      await flushPromises();
+    };
+
+    it('keeps the ones that follow it, near it, whatever the view, and comes back to the view', async () => {
+      const heatmap = vi.spyOn(c2c, 'getRoutesHeatmap').mockResolvedValue({ data: { buckets: [] } } as never);
+      const getTracks = vi
+        .spyOn(c2c, 'getRoutesTracks')
+        .mockResolvedValue({ data: { documents, truncated: false } } as never);
+      const { wrapper, map } = await mountMap({ nearTrack: near, syncUrl: true }, '/?overlays=route');
+      // far too wide for the tracks of the view
+      map.zoom = 6;
+      map.fire('moveend');
+      await wait();
+
+      expect(getTracks.mock.calls[0][0]).toMatchObject({ bbox: near!.boxes(1, 50)[0].join(',') });
+      expect(getTracks).toHaveBeenCalledTimes(1);
+      expect(wrapper.emitted('overlay-tracks')!.at(-1)).toEqual([[documents[0]]]);
+      const features = (map.data['tracks-route'] as FeatureCollection).features;
+      expect(features).toHaveLength(1);
+      // 250 m of the 8 km that leave the track
+      const longitudes = (features[0].geometry as { coordinates: number[][][] }).coordinates.flat().map(([lon]) => lon);
+      expect(Math.max(...longitudes)).toBeLessThan(6.004);
+
+      await wrapper.setProps({ nearTrack: null });
+      await wait();
+      expect(heatmap).toHaveBeenCalled();
+      expect(wrapper.emitted('overlay-tracks')!.at(-1)).toEqual([[]]);
       wrapper.unmount();
     });
   });
