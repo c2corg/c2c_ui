@@ -75,7 +75,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from 'vue';
+import { computed, onUnmounted, ref, shallowRef, watch } from 'vue';
 
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
@@ -124,6 +124,14 @@ const ideas = shallowRef<C2cDocument[]>([]);
 const loading = ref(false);
 const errorMessage = ref<string | null>(null);
 
+// the module is gone: a search it was still waiting for must not replace the shared one of the page that took over
+let unmounted = false;
+onUnmounted(() => {
+  unmounted = true;
+});
+// the last request of the routes: the answer of an earlier one (another activity or level) is obsolete
+let ideasGeneration = 0;
+
 const listingQuery = computed(() =>
   searchQuery.value ? buildListingQuery(searchQuery.value, level.value, activity.value) : {}
 );
@@ -147,6 +155,7 @@ function draw() {
 
 /** The main hub of the page and its search on the next Saturday: computed by the first visitor, then in cache */
 async function loadSearch() {
+  ideasGeneration += 1;
   hub.value = null;
   noHub.value = false;
   searchQuery.value = null;
@@ -161,7 +170,7 @@ async function loadSearch() {
   try {
     const date = nextSaturday(todayInFrance());
     const { data } = await getHubsOfPage(page, date);
-    if (props.page !== page) {
+    if (unmounted || props.page !== page) {
       return;
     }
     hub.value = data.hubs[0] ?? null;
@@ -171,6 +180,9 @@ async function loadSearch() {
     }
     const query = toSearchQuery({ origin: hub.value.id, date });
     await ensureItinevertSearch(query);
+    if (unmounted || props.page !== page) {
+      return;
+    }
     searchQuery.value = query;
     await loadIdeas();
   } catch (error) {
@@ -186,16 +198,25 @@ async function loadIdeas() {
     return;
   }
   const query = searchQuery.value;
-  const { data } = await (c2c.route as DocumentService).getAll({
-    ...levelToQuery(level.value, activity.value),
-    ...query,
-    limit: POOL,
-  });
-  if (searchQuery.value !== query) {
-    return;
+  const generation = ++ideasGeneration;
+  try {
+    const { data } = await (c2c.route as DocumentService).getAll({
+      ...levelToQuery(level.value, activity.value),
+      ...query,
+      limit: POOL,
+    });
+    if (generation !== ideasGeneration || searchQuery.value !== query) {
+      return;
+    }
+    pool.value = data.documents as C2cDocument[];
+    errorMessage.value = null;
+    draw();
+  } catch (error) {
+    // the failure of an obsolete request is not the one of the routes shown
+    if (generation === ideasGeneration) {
+      throw error;
+    }
   }
-  pool.value = data.documents as C2cDocument[];
-  draw();
 }
 
 watch(() => props.page, loadSearch, { immediate: true });

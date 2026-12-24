@@ -126,6 +126,45 @@ describe('ItinevertIdeas', () => {
     expect(ensureItinevertSearch).toHaveBeenCalledTimes(1);
   });
 
+  it('ignores the routes of an activity chosen before the last one', async () => {
+    const wrapper = await mountIdeas();
+    let resolveHiking!: (value: unknown) => void;
+    getAll
+      .mockReturnValueOnce(new Promise((resolve) => (resolveHiking = resolve)))
+      .mockResolvedValueOnce({ data: { documents: [{ document_id: 99, type: 'r', locales: [] }], total: 1 } });
+    await wrapper.findAll('.itinevert-ideas-activity')[1].trigger('click');
+    await wrapper.findAll('.itinevert-ideas-activity')[2].trigger('click');
+    await flushPromises();
+    resolveHiking({ data: { documents: routes, total: 10 } });
+    await flushPromises();
+
+    expect(wrapper.findAll('.idea').map((idea) => idea.text())).toEqual(['99']);
+  });
+
+  it('shows the routes again when a request succeeds after a failure', async () => {
+    const wrapper = await mountIdeas();
+    getAll.mockRejectedValueOnce('boom');
+    await wrapper.findAll('.itinevert-ideas-activity')[1].trigger('click');
+    await flushPromises();
+    expect(wrapper.find('.itinevert-ideas-error').text()).toBe('error: boom');
+    await wrapper.findAll('.itinevert-ideas-activity')[2].trigger('click');
+    await flushPromises();
+
+    expect(wrapper.find('.itinevert-ideas-error').exists()).toBe(false);
+    expect(wrapper.findAll('.idea')).toHaveLength(6);
+  });
+
+  it('does not start a search once unmounted', async () => {
+    let resolveHubs!: (value: unknown) => void;
+    getHubsOfPage.mockReturnValueOnce(new Promise((resolve) => (resolveHubs = resolve)));
+    const wrapper = await mountIdeas();
+    wrapper.unmount();
+    resolveHubs({ data: { insee: '38185', hubs: [hub] } });
+    await flushPromises();
+
+    expect(ensureItinevertSearch).not.toHaveBeenCalled();
+  });
+
   it('reads the routes of another level', async () => {
     const wrapper = await mountIdeas();
     await wrapper.findAll('.itinevert-ideas-levels button')[3].trigger('click');
