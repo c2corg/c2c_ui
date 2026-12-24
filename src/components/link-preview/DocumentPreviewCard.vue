@@ -98,8 +98,10 @@ function onImageError(event: Event) {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem 0.75rem;
-  margin: 0.25rem 0 0;
+  /* the lines of the card are spaced by its body (Markdown.vue) */
+  margin: 0;
   font-size: 0.85rem;
+  line-height: 1.4;
 
   /* the icons, as on the cards of the documents */
   :deep(.card-icon) {
@@ -110,7 +112,7 @@ function onImageError(event: Event) {
 .document-preview-card-summary {
   display: -webkit-box;
   overflow: hidden;
-  margin: 0.35rem 0 0;
+  margin: 0;
   font-size: 0.9rem;
   line-height: 1.4;
   -webkit-box-orient: vertical;
