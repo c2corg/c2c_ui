@@ -82,6 +82,8 @@ mapterhorn.com
 
 # place search (photon), emojis of the Markdown
 photon.komoot.io
+# the paths followed by the lines drawn on /map (BRouter)
+brouter.de
 cdn.jsdelivr.net
 ```
 

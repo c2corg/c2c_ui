@@ -130,7 +130,9 @@
       :resettable="!!initialEditGeometry"
       :help-target="isFullscreen ? undefined : edit.helpTarget"
       :new-line-shown="edit.newLineShown"
+      :modes="edit.modes"
       @action="onEditAction"
+      @mode="editor?.setMode($event)"
     />
 
     <!-- 3D view: the same map, tilted on the terrain -->
@@ -608,7 +610,7 @@ import type { Waypoint as CameraWaypoint } from './panorama-peaks';
 import { useProtectionAreas } from './protection-areas';
 import { documentPoints, documentTrack, meetingPoint, type CrossedArea } from './protection-crossing';
 import { scrollPassthrough } from './scroll-passthrough';
-import { TrackEditor, type TrackEditorState } from './track-editor';
+import { type DrawingMode, TrackEditor, type TrackEditorState } from './track-editor';
 import { useTrackTimeMarkers } from './track-time-markers';
 import { trackpadRotation } from './trackpad-rotation';
 import {
@@ -626,6 +628,7 @@ import type { SelectedBulletin } from '@/components/yeti/yetix-types';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import respecterCestProtegerService from '@/js/apis/respectercestproteger-service';
+import routingService from '@/js/apis/routing-service';
 import { isAutomatedBrowser } from '@/js/automated-browser';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { emitMapTrackCursor } from '@/js/composables/map-track-cursor';
@@ -710,6 +713,8 @@ export type MapEdit = {
    * several parts
    */
   newLineShown?: boolean;
+  /** The drawing modes to choose from, the first one at first; without them, straight lines */
+  modes?: DrawingMode[];
 };
 
 const props = defineProps({
@@ -2801,6 +2806,8 @@ function updateEditor() {
       ...options,
       linesBefore: NAMES_FLOOR,
       elevations: editElevations,
+      mode: edit.modes?.[0],
+      follow: { paths: routingService.findPath },
       language: $language.current ?? undefined,
       onChange: (geometry) => {
         // the line drawn is not a document the map fits once it comes
@@ -2811,6 +2818,7 @@ function updateEditor() {
       texts: {
         drawHere: $gettext('Draw here'),
         tooManyPositions: $gettext('Too many points: select a shorter part, or use a wider spacing'),
+        noPath: $gettext('No path found here: a straight line is drawn'),
       },
       onNotice: (message) => notify(message, 'is-warning'),
     });
