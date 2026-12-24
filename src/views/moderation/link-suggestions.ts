@@ -90,6 +90,21 @@ export function excerptParts(suggestion: Pick<LinkSuggestion, 'excerpt' | 'start
   return { before: excerpt.slice(0, at), words: excerpt.slice(at, to), after: excerpt.slice(to) };
 }
 
+/**
+ * The excerpt of other words of a text than the suggested ones (a correction), cut as the API cuts those of the list.
+ * The positions in characters, as the API counts them
+ */
+export function excerptAt(text: string, start: number, end: number): TextParts {
+  const from = toUnits(text, Math.max(0, start - EXCERPT_CHARS));
+  const to = toUnits(text, end + EXCERPT_CHARS);
+  const flat = (part: string) => part.replace(/\n/g, ' ');
+  return {
+    before: (from > 0 ? '…' : '') + flat(text.slice(from, toUnits(text, start))),
+    words: flat(text.slice(toUnits(text, start), toUnits(text, end))),
+    after: flat(text.slice(toUnits(text, end), to)) + (to < text.length ? '…' : ''),
+  };
+}
+
 /** The characters of a paragraph kept at most on each side of the words ("more context" of a long paragraph) */
 export const PARAGRAPH_CHARS = 600;
 

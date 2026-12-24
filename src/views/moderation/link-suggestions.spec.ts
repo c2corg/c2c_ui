@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  excerptAt,
   excerptParts,
   FIELD_ORDER,
   fieldOrder,
@@ -41,6 +42,18 @@ describe('excerptParts', () => {
 
   it('shows the words alone without an excerpt', () => {
     expect(excerptParts({ excerpt: null, start: 3, end: 9, matched: 'Galise' }).words).toBe('Galise');
+  });
+});
+
+describe('excerptAt', () => {
+  it('cuts a text around the words as the API does, its positions in characters', () => {
+    const text = '🏔' + 'x'.repeat(99) + ' la\nGalise ' + 'y'.repeat(100);
+    expect(excerptAt(text, 101, 110)).toEqual({
+      before: '…' + 'x'.repeat(59) + ' ',
+      words: 'la Galise',
+      after: ' ' + 'y'.repeat(59) + '…',
+    });
+    expect(excerptAt('🏔 la Galise.', 2, 11)).toEqual({ before: '🏔 ', words: 'la Galise', after: '.' });
   });
 });
 

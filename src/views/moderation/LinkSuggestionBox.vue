@@ -54,7 +54,7 @@
         :class="{ 'is-draft': drafts.has(suggestion.id) }"
       >
         <p class="excerpt is-size-7">
-          <span class="field-name">{{ fieldLabel(suggestion.field) }}</span>
+          <span class="field-name">{{ fieldLabel(placeOf(suggestion)?.field ?? suggestion.field) }}</span>
           <link-suggestion-excerpt :parts="partsOf(suggestion)" />
           <button
             v-if="canExpand(suggestion)"
@@ -191,7 +191,7 @@
       </div>
 
       <div v-for="item of done" :key="item.suggestion.id" class="suggestion-line is-done is-size-7">
-        <span class="has-text-weight-semibold">{{ item.suggestion.matched }}</span>
+        <span class="has-text-weight-semibold">{{ item.words }}</span>
         <template v-if="item.outcome === 'dismissed'">
           · <span class="has-text-grey">{{ $gettext('Dismissed') }}</span>
         </template>
@@ -284,7 +284,15 @@ import LinkSuggestionCorrect from './LinkSuggestionCorrect.vue';
 import LinkSuggestionExcerpt from './LinkSuggestionExcerpt.vue';
 import LinkSuggestionTarget from './LinkSuggestionTarget.vue';
 import { documentRoute } from './deleted-documents';
-import { excerptParts, inTextOrder, mainArea, mayHaveSaved, paragraphParts, type TextParts } from './link-suggestions';
+import {
+  excerptAt,
+  excerptParts,
+  inTextOrder,
+  mainArea,
+  mayHaveSaved,
+  paragraphParts,
+  type TextParts,
+} from './link-suggestions';
 
 import type { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';
@@ -307,6 +315,8 @@ const emit = defineEmits<{ changed: []; asked: [Promise<boolean>]; drafts: [numb
 
 type Done = {
   suggestion: LinkSuggestion;
+  // the words linked: those of the correction, if any
+  words: string;
   outcome: 'applied' | 'corrected' | 'dismissed';
   target: SuggestedDocument;
   versions?: { from: number | null; to: number | null };
@@ -316,9 +326,13 @@ type Done = {
   refused?: boolean;
 };
 
+// the place of the text a correction links instead of the suggested one, with its text: shown even once the texts loaded
+// are dropped
+type Place = { field: string; text: string; start: number; end: number };
+
 // a suggestion marked: to apply (as suggested, or corrected), or to dismiss
 type Draft =
-  | { dismiss: false; item: LinkSuggestionApplyItem; target: SuggestedDocument }
+  | { dismiss: false; item: LinkSuggestionApplyItem; target: SuggestedDocument; place?: Place }
   | { dismiss: true; reason?: LinkSuggestionDismissReason };
 
 const { $gettext, $ngettext, $documentUtils } = useGlobalProperties();
@@ -408,7 +422,18 @@ function fieldLabel(field: string): string {
   return $gettext(field);
 }
 
+/** The place marked for a suggestion, when not the suggested one (other words, another mention) */
+function placeOf(suggestion: LinkSuggestion): Place | undefined {
+  const draft = drafts.get(suggestion.id);
+  return draft?.dismiss === false ? draft.place : undefined;
+}
+
 function partsOf(suggestion: LinkSuggestion): TextParts {
+  const place = placeOf(suggestion);
+  if (place) {
+    const parts = expanded.has(suggestion.id) ? paragraphParts : excerptAt;
+    return parts(place.text, place.start, place.end);
+  }
   const text = fields[suggestion.field];
   if (expanded.has(suggestion.id) && typeof text === 'string') {
     return paragraphParts(text, suggestion.start, suggestion.end);
@@ -424,8 +449,13 @@ function mentionParts(field: string, start: number, end: number): TextParts {
 }
 
 // the excerpt is cut, or it is the whole paragraph now
-const canExpand = (suggestion: LinkSuggestion) =>
-  expanded.has(suggestion.id) || (suggestion.excerpt ?? '').startsWith('…') || (suggestion.excerpt ?? '').endsWith('…');
+function canExpand(suggestion: LinkSuggestion): boolean {
+  if (expanded.has(suggestion.id)) {
+    return true;
+  }
+  const { before, after } = partsOf(suggestion);
+  return before.startsWith('…') || after.endsWith('…');
+}
 
 // the load the texts in fields come from: an answer to an older load is not used
 let textsGeneration = 0;
@@ -562,7 +592,13 @@ function mark(item: LinkSuggestionApplyItem, target?: SuggestedDocument) {
   if (locked.value || !suggestion || suggestion.stale) {
     return;
   }
-  drafts.set(item.id, { dismiss: false, item, target: target ?? suggestion.target });
+  const { field, start, end } = item;
+  const text = field === undefined ? null : fields[field];
+  const place =
+    field !== undefined && start !== undefined && end !== undefined && typeof text === 'string'
+      ? { field, text, start, end }
+      : undefined;
+  drafts.set(item.id, { dismiss: false, item, target: target ?? suggestion.target, place });
 }
 
 function markDismissed(suggestion: LinkSuggestion, reason?: LinkSuggestionDismissReason) {
@@ -681,8 +717,10 @@ async function applyItems(
   );
   const decisions = new Map(data.decisions.map(({ suggestion, decision }) => [suggestion, decision]));
   for (const suggestion of suggestions.value.filter((s) => ids.has(s.id))) {
+    const place = placeOf(suggestion);
     done.value.push({
       suggestion,
+      words: place ? excerptAt(place.text, place.start, place.end).words : suggestion.matched,
       outcome: corrected.has(suggestion.id) ? 'corrected' : 'applied',
       target: targets[suggestion.id] ?? suggestion.target,
       versions: data.versions,
@@ -705,7 +743,13 @@ async function dismissOne(suggestion: LinkSuggestion, reason?: LinkSuggestionDis
   if (correcting.value?.id === suggestion.id) {
     correcting.value = null;
   }
-  done.value.push({ suggestion, outcome: 'dismissed', target: suggestion.target, decision: data.decision });
+  done.value.push({
+    suggestion,
+    words: suggestion.matched,
+    outcome: 'dismissed',
+    target: suggestion.target,
+    decision: data.decision,
+  });
   drafts.delete(suggestion.id);
 }
 
