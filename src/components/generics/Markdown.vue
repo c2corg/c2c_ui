@@ -4,6 +4,8 @@
   <teleport v-for="slot of moduleSlots" :key="slot.key" :to="slot.element">
     <component :is="slot.component" v-bind="slot.props" />
   </teleport>
+  <!-- the previews of the documents of the cards (layout-blocks.ts): each teleports into its card -->
+  <document-preview-card v-for="slot of previewSlots" :key="slot.key" v-bind="slot.props" />
   <!-- TODO find a way without aditionnal element
     <div style="clear:both"/> -->
 </template>
@@ -21,6 +23,7 @@ import {
 } from 'vue';
 import { useRouter } from 'vue-router';
 
+import DocumentPreviewCard from '@/components/link-preview/DocumentPreviewCard.vue';
 import c2c from '@/js/apis/c2c';
 import { markArchiveLinks } from '@/js/archive-links';
 import { useGlobalProperties } from '@/js/composables/global-properties';
@@ -35,7 +38,8 @@ import {
 } from '@/js/image-urls';
 import { type CardKind, layoutCards, layoutTabs, readModules } from '@/js/layout-blocks';
 import { injectLinkMarks, linkMarkRoute, markLinks } from '@/js/link-marks';
-import { addLinkPreview, closeGoneLinkPreview } from '@/js/link-preview-loader';
+import type { LinkTarget } from '@/js/link-preview';
+import { addLinkPreview, closeGoneLinkPreview, PREVIEWED_TYPES } from '@/js/link-preview-loader';
 import { moduleOf } from '@/js/markdown-modules';
 import { loadSanitizer } from '@/js/sanitizer';
 import {
@@ -115,6 +119,7 @@ defineOptions({ inheritAttrs: false });
 
 type MountedModule = { key: number; element: HTMLElement; component: Component; props: Record<string, unknown> };
 const moduleSlots = shallowRef<MountedModule[]>([]);
+const previewSlots = shallowRef<{ key: number; props: InstanceType<typeof DocumentPreviewCard>['$props'] }[]>([]);
 
 const router = useRouter();
 const { $imageViewer, $language, $gettext, $dateUtils } = useGlobalProperties();
@@ -182,6 +187,9 @@ async function compute() {
   };
 
   // the modules leave the elements that are replaced
+  if (previewSlots.value.length) {
+    previewSlots.value = [];
+  }
   if (moduleSlots.value.length) {
     moduleSlots.value = [];
     await nextTick();
@@ -199,7 +207,7 @@ async function compute() {
     computeFigures(container.querySelectorAll('figure[c2c\\:role=embedded-figure]'));
     computeImages(container.querySelectorAll<EmbeddedImage>('img[c2c\\:role=embedded-image]'));
     computeEmojis(container.querySelectorAll<HTMLImageElement>('img[c2c\\:role=emoji]'));
-    computeAnchors(container.querySelectorAll<HTMLAnchorElement>('a[c2c\\:role=internal-link]'));
+    const targets = computeAnchors(container.querySelectorAll<HTMLAnchorElement>('a[c2c\\:role=internal-link]'));
 
     addClasses('div[c2c\\:role=info]', ['notification', 'is-info']);
     addClasses('div[c2c\\:role=warning]', ['notification', 'is-warning']);
@@ -214,7 +222,28 @@ async function compute() {
       },
       icons: cardIcons(),
       play: (link) => playButtonOf(link)?.click(),
+      preview: (link) => PREVIEWED_TYPES.includes(targets.get(link)?.documentType ?? ''),
     });
+    previewSlots.value = Array.from(container.querySelectorAll<HTMLElement>('.markdown-card.has-preview')).flatMap(
+      (card, key) => {
+        const link = card.querySelector<HTMLAnchorElement>('.markdown-card-title a');
+        const target = link && targets.get(link);
+        const photo = card.querySelector<HTMLElement>('.markdown-card-photo');
+        const body = card.querySelector<HTMLElement>('.markdown-card-body');
+        if (!target || !photo || !body) {
+          return [];
+        }
+        const { documentType, id, lang } = target;
+        const hasDescription = !!card.querySelector('.markdown-card-description');
+        return [{ key, props: { photo, body, target: { documentType, id, lang }, hasDescription } }];
+      }
+    );
+    // the popup of the links, but on the cards that show the preview of their document already
+    for (const [anchor, target] of targets) {
+      if (!anchor.closest('.markdown-card.has-preview .markdown-card-title')) {
+        addLinkPreview(anchor, target);
+      }
+    }
     layoutTabs(container, { tabs: $gettext('Tabs') });
     moduleSlots.value = readModules(container).flatMap((slot, key) => {
       const module = moduleOf(slot.name);
@@ -409,7 +438,9 @@ function computeImages(images: Iterable<EmbeddedImage>) {
   }
 }
 
-function computeAnchors(anchors: Iterable<HTMLAnchorElement>) {
+/** Gives the links to documents their address; the documents they lead to, for their previews */
+function computeAnchors(anchors: Iterable<HTMLAnchorElement>): Map<HTMLAnchorElement, LinkTarget> {
+  const targets = new Map<HTMLAnchorElement, LinkTarget>();
   for (const anchor of anchors) {
     const attribute = (name: string) => anchor.attributes.getNamedItem(name)?.value;
 
@@ -437,13 +468,14 @@ function computeAnchors(anchors: Iterable<HTMLAnchorElement>) {
         router.push(fullPath);
       }
     });
-    addLinkPreview(anchor, {
+    targets.set(anchor, {
       documentType: resolved.name as string,
       id: Number(resolved.params.id),
       lang: attribute('c2c:lang') ?? $language.current!,
       path: fullPath,
     });
   }
+  return targets;
 }
 
 watch(
@@ -614,6 +646,23 @@ div[c2c\:role='cards'] {
       border-color: transparent transparent transparent var(--c2c-white);
       transform: translate(-35%, -50%);
     }
+  }
+}
+
+/* the photo of the document of a card (DocumentPreviewCard.vue), else the icon of its type */
+.markdown-card-photo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  background: var(--c2c-grey-lightest);
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
 }
 

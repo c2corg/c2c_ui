@@ -116,6 +116,8 @@ export interface CardOptions {
   icons?: Partial<Record<CardKind, string>>;
   /** Plays the video of a link (its play button), from a click on its thumbnail */
   play?: (link: HTMLAnchorElement) => void;
+  /** Whether the card of a link shows the preview of its document (a photo band, filled by Markdown.vue) */
+  preview?: (link: HTMLAnchorElement) => boolean;
 }
 
 // the kinds of the cards to look at: a block holding one of them shows a thumbnail on each of its cards
@@ -208,11 +210,17 @@ export function layoutCards(container: HTMLElement, options: CardOptions = {}) {
       card.append(body);
       return { card, kind, link, picture };
     });
-    const withThumbnails = parts.some(({ kind, picture }) => picture || MEDIA_KINDS.has(kind));
+    const previewed = (link: HTMLAnchorElement | null) => !!link && !!options.preview?.(link);
+    const withThumbnails = parts.some(({ kind, link, picture }) => picture || MEDIA_KINDS.has(kind) || previewed(link));
     block.classList.toggle('has-thumbnails', withThumbnails);
     for (const { card, kind, link, picture } of parts) {
       let band: HTMLElement;
-      if (picture) {
+      if (!picture && previewed(link)) {
+        card.classList.add('has-preview');
+        band = document.createElement('div');
+        band.className = 'markdown-card-photo';
+        band.setAttribute('aria-hidden', 'true');
+      } else if (picture) {
         band = document.createElement('div');
         band.className = 'markdown-card-picture';
         band.append(picture);
