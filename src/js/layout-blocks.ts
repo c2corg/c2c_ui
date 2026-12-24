@@ -96,7 +96,71 @@ export interface CardOptions {
   play?: (link: HTMLAnchorElement) => void;
   /** Whether the card of a link shows the preview of its document (a photo band, filled by Markdown.vue) */
   preview?: (link: HTMLAnchorElement) => boolean;
+  /** The buttons of a row of cards too long for the page: their names and icons (SVG) */
+  scroll?: { previous: string; next: string; previousIcon: string; nextIcon: string };
 }
+
+// the narrowest card, in rem, and the gap between two (Markdown.vue)
+const CARD_MIN_WIDTH = 14;
+const CARD_GAP = 0.75;
+// of a row that scrolls, the part of the next card shown: there are more
+const NEXT_CARD_PART = 0.35;
+
+/**
+ * Turns a cards block whose cards do not fit on one line into a row that scrolls (to the side, by a swipe, the
+ * trackpad, the keyboard or the buttons on its sides), else leaves it a grid. Done again when its width changes.
+ */
+function scrollingRow(block: HTMLElement, options: CardOptions, observer: ResizeObserver | null) {
+  const row = document.createElement('div');
+  row.className = 'markdown-cards';
+  block.replaceWith(row);
+  row.append(block);
+  if (!options.scroll) {
+    return;
+  }
+  const button = (side: 'previous' | 'next') => {
+    const element = document.createElement('button');
+    element.type = 'button';
+    element.className = `markdown-cards-${side}`;
+    element.setAttribute('aria-label', options.scroll![side]);
+    element.title = options.scroll![side];
+    element.innerHTML = options.scroll![`${side}Icon`];
+    element.hidden = true;
+    element.addEventListener('click', () => {
+      const smooth = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      block.scrollBy({
+        left: (side === 'next' ? 1 : -1) * block.clientWidth * 0.9,
+        behavior: smooth ? 'smooth' : 'auto',
+      });
+    });
+    return element;
+  };
+  const previous = button('previous');
+  const next = button('next');
+  row.append(previous, next);
+  // the buttons of the sides with cards left to see only
+  const update = () => {
+    const scrolls = block.classList.contains('is-scrolling');
+    previous.hidden = !scrolls || block.scrollLeft <= 1;
+    next.hidden = !scrolls || block.scrollLeft + block.clientWidth >= block.scrollWidth - 1;
+  };
+  block.addEventListener('scroll', update, { passive: true });
+  rows.set(row, () => {
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const width = row.clientWidth;
+    const fit = Math.max(1, Math.floor((width + CARD_GAP * rem) / ((CARD_MIN_WIDTH + CARD_GAP) * rem)));
+    const scrolls = width > 0 && block.children.length > fit;
+    block.classList.toggle('is-scrolling', scrolls);
+    // the cards it shows at once, the next one cut: wider than the narrowest
+    block.style.setProperty('--markdown-cards-shown', String(fit > 1 ? fit - NEXT_CARD_PART : 1 - NEXT_CARD_PART / 2));
+    update();
+  });
+  rows.get(row)!();
+  observer?.observe(row);
+}
+
+// how each row of cards lays itself out again, when its width changes
+const rows = new WeakMap<Element, () => void>();
 
 // the kinds of the cards to look at: a block holding one of them shows a thumbnail on each of its cards
 const MEDIA_KINDS: ReadonlySet<CardKind> = new Set(['video', 'forum']);
@@ -137,7 +201,12 @@ function thumbnailOf(kind: CardKind, link: HTMLAnchorElement | null, options: Ca
  * A block holding a video or a topic of the forum (the films and events to look at) shows a thumbnail on each card: the
  * image of the video, else the icon of the kind of the card. The others (towns, articles) show their text only.
  */
-export function layoutCards(container: HTMLElement, options: CardOptions = {}) {
+export function layoutCards(container: HTMLElement, options: CardOptions = {}): () => void {
+  // jsdom has none
+  const observer =
+    typeof ResizeObserver === 'undefined'
+      ? null
+      : new ResizeObserver((entries) => entries.forEach(({ target }) => rows.get(target)?.()));
   for (const block of container.querySelectorAll<HTMLElement>('div[c2c\\:role=cards]')) {
     const parts = cardLines(block).map((line) => {
       const card = document.createElement('div');
@@ -204,7 +273,9 @@ export function layoutCards(container: HTMLElement, options: CardOptions = {}) {
       card.prepend(band);
     }
     block.replaceChildren(...parts.map(({ card }) => card));
+    scrollingRow(block, options, observer);
   }
+  return () => observer?.disconnect();
 }
 
 export type TabLabels = { tabs: string };

@@ -169,6 +169,8 @@ function cardIcons(): Partial<Record<CardKind, string>> {
 
 // the last content asked: a content changed while DOMPurify loads is not shown
 let computing = 0;
+// stops following the width of the rows of cards of the last content (layoutCards)
+let stopCardRows = () => {};
 
 async function compute() {
   const asked = ++computing;
@@ -215,7 +217,8 @@ async function compute() {
     addClasses('table[c2c\\:role=ltag]', ['table']);
 
     // the layout blocks (layout-blocks.ts): before the play buttons, which go with the links of the cards
-    layoutCards(container, {
+    stopCardRows();
+    stopCardRows = layoutCards(container, {
       thumbnailUrl: (link) => {
         const ref = readVideoLink(link);
         return ref ? c2c.videoThumbnailUrl(videoKey(ref)) : null;
@@ -223,6 +226,12 @@ async function compute() {
       icons: cardIcons(),
       play: (link) => playButtonOf(link)?.click(),
       preview: (link) => PREVIEWED_TYPES.includes(targets.get(link)?.documentType ?? ''),
+      scroll: {
+        previous: $gettext('Previous'),
+        next: $gettext('Next'),
+        previousIcon: iconSvg('chevron-left'),
+        nextIcon: iconSvg('chevron-right'),
+      },
     });
     previewSlots.value = Array.from(container.querySelectorAll<HTMLElement>('.markdown-card.has-preview')).flatMap(
       (card, key) => {
@@ -495,6 +504,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('beforeprint', loadAllImages);
+  stopCardRows();
 });
 
 // its links are out of the page then
@@ -573,11 +583,88 @@ div[c2c\:role='columns'] {
   margin-bottom: 1rem;
 }
 
+/* the cards: a grid, or a row that scrolls when they do not fit on one line (layout-blocks.ts) */
+.markdown-cards {
+  position: relative;
+  margin-bottom: 1rem;
+}
+
 div[c2c\:role='cards'] {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr));
   gap: 0.75rem;
-  margin-bottom: 1rem;
+
+  &.is-scrolling {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: calc((100% - (var(--markdown-cards-shown) - 1) * 0.75rem) / var(--markdown-cards-shown));
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    /* the room of the shadows of the cards, which the scrolling would cut */
+    margin: -0.5rem;
+    padding: 0.5rem;
+    scroll-padding: 0.5rem;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+
+    > .markdown-card {
+      scroll-snap-align: start;
+    }
+  }
+}
+
+/* round, white and shadowed, as the icons of the activities: blue under the mouse */
+.markdown-cards-previous,
+.markdown-cards-next {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--app-surface);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
+  color: var(--c2c-grey-darker);
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+
+  svg {
+    height: 1.1rem;
+  }
+
+  &:hover,
+  &:focus-visible {
+    background: var(--c2c-primary);
+    color: var(--c2c-white);
+  }
+
+  &[hidden] {
+    display: none;
+  }
+
+  @media print {
+    display: none;
+  }
+}
+
+.markdown-cards-previous {
+  left: -0.5rem;
+}
+
+.markdown-cards-next {
+  right: -0.5rem;
 }
 
 .markdown-card {
