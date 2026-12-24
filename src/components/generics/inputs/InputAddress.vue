@@ -1,14 +1,13 @@
 <template>
   <div :class="['control', { fullwidth: fullwidth }]">
     <div class="from-container">
-      <div class="autocomplete-container">
+      <div class="autocomplete-container" @focusout="handleBlur">
         <input
           class="from-address"
           :class="[{ 'prevent-zoom-on-ios': isIos }]"
           v-model="localData.address"
           @input="onInput"
           @focus="onFocus"
-          @blur="handleBlur"
           :placeholder="placeholder"
           autocomplete="address-line1"
         />
@@ -26,7 +25,8 @@
                 :class="{ 'is-favourite': isFavourite(place) }"
                 :aria-label="isFavourite(place) ? $gettext('Remove from favourites') : $gettext('Add to favourites')"
                 :title="isFavourite(place) ? $gettext('Remove from favourites') : $gettext('Add to favourites')"
-                @mousedown.stop.prevent="toggleFavourite(place)"
+                @mousedown.stop.prevent
+                @click.stop="toggleFavourite(place)"
               >
                 <fa-icon :icon="isFavourite(place) ? 'star' : ['far', 'star']" aria-hidden="true" />
               </button>
@@ -36,7 +36,8 @@
                 class="saved-place-action"
                 :aria-label="$gettext('Forget')"
                 :title="$gettext('Forget')"
-                @mousedown.stop.prevent="forgetPlace(place)"
+                @mousedown.stop.prevent
+                @click.stop="forgetPlace(place)"
               >
                 <fa-icon icon="xmark" aria-hidden="true" />
               </button>
@@ -191,8 +192,10 @@ const showSavedPlaces = computed(
 
 // the address chosen, as a place to add to the favourites
 const selectedPlace = computed<Place | null>(() => {
-  const coordinates = localData.selectedAddress ? localData.selectedAddress.geometry?.coordinates : undefined;
-  if (!coordinates || coordinates.length < 2 || !localData.address) {
+  const selected = localData.selectedAddress || undefined;
+  const coordinates = selected?.geometry?.coordinates;
+  // the text edited since is no longer the address of the coordinates
+  if (!coordinates || coordinates.length < 2 || !localData.address || selected?.address !== localData.address) {
     return null;
   }
   return { label: localData.address, lon: coordinates[0], lat: coordinates[1] };
@@ -304,8 +307,12 @@ function searchAddressPropositions() {
   }, 600);
 }
 
-/** Short delay to allow selection before hiding suggestions */
-function handleBlur() {
+/** Short delay to allow selection before hiding suggestions, but for a focus staying in the field (its buttons) */
+function handleBlur(event: FocusEvent) {
+  const container = event.currentTarget as Node | null;
+  if (event.relatedTarget instanceof Node && container?.contains(event.relatedTarget)) {
+    return;
+  }
   setTimeout(() => {
     localData.showAddressPropositions = false;
     focused.value = false;

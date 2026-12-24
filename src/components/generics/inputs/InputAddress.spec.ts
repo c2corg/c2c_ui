@@ -79,6 +79,52 @@ describe('InputAddress', () => {
     expect(isFavourite(voiron)).toBe(true);
   });
 
+  it('acts on the buttons of a place kept with a click, which the keyboard activates too', async () => {
+    rememberPlace(grenoble);
+    rememberPlace(voiron);
+    const wrapper = mountInput();
+    await wrapper.find('input').trigger('focus');
+    const buttons = wrapper.findAll('.saved-places li')[0].findAll('.saved-place-action');
+    await buttons[0].trigger('click');
+    expect(isFavourite(voiron)).toBe(true);
+    const forget = wrapper.findAll('.saved-places li')[1].findAll('.saved-place-action')[1];
+    await forget.trigger('click');
+
+    expect(useRecentPlaces().recent.value.map((place) => place.label)).toEqual(['Voiron']);
+  });
+
+  it('keeps the places while the focus moves to one of their buttons, and closes them when it leaves', async () => {
+    rememberPlace(grenoble);
+    const wrapper = mountInput();
+    const input = wrapper.find('input');
+    await input.trigger('focus');
+    const button = wrapper.find('.saved-place-action').element;
+    await input.trigger('focusout', { relatedTarget: button });
+    await vi.advanceTimersByTimeAsync(300);
+    expect(wrapper.find('.saved-places').exists()).toBe(true);
+
+    await wrapper.find('.saved-place-action').trigger('focusout', { relatedTarget: document.body });
+    await vi.advanceTimersByTimeAsync(300);
+    expect(wrapper.find('.saved-places').exists()).toBe(false);
+  });
+
+  it('does not offer to keep the text edited after an address was chosen', async () => {
+    getPropositions.mockResolvedValue({
+      data: { features: [{ geometry: { coordinates: [5.5916, 45.3642] }, properties: { name: 'Voiron' } }] },
+    });
+    const wrapper = mountInput();
+    const input = wrapper.find('input');
+    await input.trigger('focus');
+    await input.setValue('Voir');
+    await vi.runAllTimersAsync();
+    await wrapper.find('.autocomplete-results li').trigger('mousedown');
+    await flushPromises();
+    expect(wrapper.find('.geolocalisation.favourite').exists()).toBe(true);
+    await input.setValue('Lyon');
+
+    expect(wrapper.find('.geolocalisation.favourite').exists()).toBe(false);
+  });
+
   it('proposes the places again when the text is erased', async () => {
     rememberPlace(grenoble);
     const wrapper = mountInput();
