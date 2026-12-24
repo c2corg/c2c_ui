@@ -123,7 +123,9 @@ const platform = devicePlatform();
 </style>
 
 <style>
-html[data-theme='dark'] .install-key {
-  border-color: rgba(255, 255, 255, 0.2);
+@media screen {
+  html[data-theme='dark'] .install-key {
+    border-color: rgba(255, 255, 255, 0.2);
+  }
 }
 </style>

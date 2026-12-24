@@ -88,15 +88,16 @@
             <div class="columns is-mobile is-vcentered">
               <div class="column has-text-centered">
                 <a href="http://www.geodata-paris.fr">
-                  <!-- the white version of the logo, from the graphic charter of the school -->
-                  <picture v-if="appSettings.effectiveTheme === 'dark'" key="dark">
-                    <source srcset="@/assets/img/yeti/logo-geodataparis-white.webp" type="image/webp" />
-                    <img src="@/assets/img/yeti/logo-geodataparis-white.png" alt="Logo Géodata Paris" loading="lazy" />
-                  </picture>
-                  <picture v-else key="light">
+                  <picture class="yeti-logo-geodata-light">
                     <source srcset="@/assets/img/yeti/logo-geodataparis.webp" type="image/webp" />
                     <source srcset="@/assets/img/yeti/logo-geodataparis.avif" type="image/avif" />
-                    <img src="@/assets/img/yeti/logo-geodataparis.jpg" alt="Logo Géodata Paris" loading="lazy" />
+                    <img src="@/assets/img/yeti/logo-geodataparis.jpg" alt="Logo Géodata Paris" />
+                  </picture>
+                  <!-- the white version of the logo, from the graphic charter of the school. The style shows one of them,
+                  not the script: the page prints in the light theme (hence no lazy loading of the other one) -->
+                  <picture class="yeti-logo-geodata-dark">
+                    <source srcset="@/assets/img/yeti/logo-geodataparis-white.webp" type="image/webp" />
+                    <img src="@/assets/img/yeti/logo-geodataparis-white.png" alt="Logo Géodata Paris" />
                   </picture>
                 </a>
               </div>
@@ -156,10 +157,8 @@ import { useGlobalProperties } from '@/js/composables/global-properties';
 import { type Extent, extentToLonLat } from '@/js/geo/projection';
 import { scrollBehavior } from '@/js/reduced-motion';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
-import { useAppSettingsStore } from '@/stores/app-settings';
 import { useSyncedPreferencesStore } from '@/stores/synced-preferences';
 
-const appSettings = useAppSettingsStore();
 const Yetix = useYetixStore();
 
 defineOptions({ name: 'Yeti' });
@@ -561,15 +560,29 @@ function onSubmitDisclaimer() {
   mix-blend-mode: multiply;
 }
 
+.yeti-logo-geodata-dark {
+  display: none;
+}
+
 /* the logos on the dark page: the black one of Petzl is a picture on white, inverted, and its background, then black,
    disappears once screened; the one of Géodata Paris has its own white version */
-html[data-theme='dark'] .yeti-logos {
-  background: none;
-  box-shadow: none;
-  mix-blend-mode: screen;
+@media screen {
+  html[data-theme='dark'] .yeti-logos {
+    background: none;
+    box-shadow: none;
+    mix-blend-mode: screen;
 
-  .yeti-logo-petzl {
-    filter: invert(1);
+    .yeti-logo-petzl {
+      filter: invert(1);
+    }
+
+    .yeti-logo-geodata-light {
+      display: none;
+    }
+
+    .yeti-logo-geodata-dark {
+      display: inline;
+    }
   }
 }
 

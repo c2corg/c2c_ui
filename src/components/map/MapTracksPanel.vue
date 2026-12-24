@@ -705,8 +705,10 @@ defineExpose({ importFiles, addGpsFile });
 }
 
 /* the grey of the light theme is too dark on the dark surface */
-html[data-theme='dark'] .map-tracks-panel {
-  --panel-muted: var(--app-text-muted);
+@media screen {
+  html[data-theme='dark'] .map-tracks-panel {
+    --panel-muted: var(--app-text-muted);
+  }
 }
 
 .panel-header {
