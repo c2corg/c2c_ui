@@ -273,6 +273,18 @@ const correcting = ref<string[]>([]);
 // the tracks imported so far
 let imports = 0;
 
+// a terrain model still not there after this long is given up: on a bad network, a tile is tried at each zoom in turn,
+// for minutes, and a new track waits for its correction to fill the form
+const CORRECTION_TIMEOUT = 30_000;
+
+function withTimeout<T>(promise: Promise<T>) {
+  let timer: number | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = window.setTimeout(() => reject(new Error('The terrain model took too long')), CORRECTION_TIMEOUT);
+  });
+  return Promise.race([promise, timeout]).finally(() => window.clearTimeout(timer));
+}
+
 // the elevation gain and loss of a geom_detail, as the statistics page of the outing counts them; – without elevations
 function heightDiffs(detail: string) {
   const lines = lineCoordinates(JSON.parse(detail));
@@ -305,8 +317,8 @@ async function fixElevation() {
   try {
     const { sampleTerrain } = await import('@/components/map/map-3d-terrain');
     const geometry = JSON.parse(detail) as { type: string; coordinates: number[][] };
-    const { coordinates, offset, replaced, filled } = await fixGeometryElevations(geometry.coordinates, (points) =>
-      sampleTerrain(points, DEM_ZOOM)
+    const { coordinates, offset, replaced, filled } = await withTimeout(
+      fixGeometryElevations(geometry.coordinates, (points) => sampleTerrain(points, DEM_ZOOM))
     );
     // another track came meanwhile (a file, the map, another document): the correction of the former one is dropped
     if (props.document !== edited || edited.geometry?.geom_detail !== detail) {

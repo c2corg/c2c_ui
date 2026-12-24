@@ -7,9 +7,10 @@ import trackingService from '@/js/apis/tracking-service';
 import { fromLonLat } from '@/js/geo/projection';
 import * as toastModule from '@/js/toast';
 
-vi.mock('@/components/map/map-3d-terrain', () => ({
-  sampleTerrain: async (points: unknown[]) => points.map(() => 2000),
+const { sampleTerrain } = vi.hoisted(() => ({
+  sampleTerrain: vi.fn(async (points: unknown[]) => points.map(() => 2000)),
 }));
+vi.mock('@/components/map/map-3d-terrain', () => ({ sampleTerrain }));
 
 const mountRow = async (status: () => Promise<unknown>, geomDetailEditable = true) => {
   vi.spyOn(trackingService, 'getStatus').mockImplementation(status as never);
@@ -290,6 +291,28 @@ describe('MapInputRow', () => {
 
       expect(await importElevations(0, 2000, 0)).toEqual([2000, 2000, 2000]);
       expect(await importElevations(1000, 0, 1100)).toEqual([1000, 0, 1100]);
+    });
+
+    it('tells of a new track when the terrain model does not come, its elevations as they are', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const notify = vi.spyOn(toastModule, 'notify').mockImplementation(() => undefined);
+      const document = { type: 'o', geometry: { geom: null, geom_detail: null } as Record<string, string | null> };
+      const wrapper = await mountEdited(document);
+      sampleTerrain.mockImplementationOnce(() => new Promise(() => undefined));
+      vi.useFakeTimers();
+      try {
+        const done = (wrapper.vm as unknown as { setGeometry(input: { text: string }): Promise<void> }).setGeometry({
+          text: gpx(trkpt(45, 6, 0, '2024-05-01T08:00:00Z'), trkpt(45.01, 6.01, 0, '2024-05-01T09:00:00Z')),
+        });
+        await vi.advanceTimersByTimeAsync(30_000);
+        await done;
+      } finally {
+        vi.useRealTimers();
+      }
+
+      expect(wrapper.emitted('track')).toHaveLength(1);
+      expect(wrapper.emitted('elevation')).toBeUndefined();
+      expect(notify).toHaveBeenCalledWith('The terrain model could not be loaded', 'is-warning');
     });
 
     it('does not take a file without data', async () => {
