@@ -303,6 +303,8 @@ const stops = shallowRef<ZoomStop[]>([]);
 const stopIndex = ref(0);
 // the zoom of the track of the main camera, as the browser set it (it may round it)
 let zoom = 1;
+// the main camera, as the browser chose it at the opening: the same one asked for when back from the telephoto lens
+let mainDevice: string | undefined;
 // the track of the camera (the stream has no other: no sound)
 const videoTrack = () => stream?.getTracks()[0];
 const onTele = () => stops.value[stopIndex.value]?.kind === 'tele';
@@ -315,7 +317,7 @@ const stopButtons = computed(() =>
       stop.kind === 'zoom'
         ? `${formatNumber(stop.zoom, $language.current)}×`
         : teleZoom.value
-          ? `${formatNumber(teleZoom.value, $language.current)}×`
+          ? `${formatNumber(teleZoom.value, $language.current, { maximumFractionDigits: 1 })}×`
           : $gettext('Tele', 'Camera lens'),
   }))
 );
@@ -339,17 +341,30 @@ async function pickStop(index: number) {
   if (!stop || index === stopIndex.value) return;
   const wasTele = onTele();
   stopIndex.value = index;
-  showTeleHint(stop.kind === 'tele' && !teleField);
+  showTeleHint(false);
+  // (another stop picked meanwhile: nothing more to do for this one)
   if (stop.kind === 'tele') {
     zoom = 1;
     await startCamera(stop.deviceId);
+    if (closed || stopIndex.value !== index) return;
+    // once the lens is open
+    showTeleHint(!!stream && !teleField);
   } else {
     // back from the telephoto lens: the main camera opened again
     if (wasTele) await startCamera();
+    if (closed || stopIndex.value !== index) return;
     await setZoom(stop.zoom);
+    if (closed || stopIndex.value !== index) return;
+    pressAppliedZoom();
   }
   scheduleMiniMap();
   redraw();
+}
+
+// the button of the zoom the camera really has (the one asked for may be refused): the nearest
+function pressAppliedZoom() {
+  const away = (stop: ZoomStop) => (stop.kind === 'zoom' ? Math.abs(stop.zoom - zoom) : Infinity);
+  stopIndex.value = stops.value.reduce((best, stop, i, all) => (away(stop) < away(all[best]) ? i : best), 0);
 }
 
 async function setZoom(value: number) {
@@ -373,7 +388,13 @@ async function setZoom(value: number) {
 async function readStops() {
   const devices = await navigator.mediaDevices.enumerateDevices?.().catch(() => []);
   if (closed) return;
+  mainDevice = videoTrack()?.getSettings?.().deviceId;
   stops.value = zoomStops(zoomRange(videoTrack()), telephotoLens(devices ?? []));
+  // the zoom of the button pressed (the least of the camera may be over 1×)
+  const first = stops.value[0];
+  if (first?.kind !== 'zoom') return;
+  await setZoom(first.zoom);
+  redraw();
 }
 
 async function startCamera(deviceId?: string) {
@@ -388,7 +409,9 @@ async function startCamera(deviceId?: string) {
   try {
     const media = await navigator.mediaDevices.getUserMedia({
       video: {
-        ...(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: { ideal: 'environment' } }),
+        ...(deviceId
+          ? { deviceId: { exact: deviceId } }
+          : { facingMode: { ideal: 'environment' }, ...(mainDevice && { deviceId: { ideal: mainDevice } }) }),
         width: { ideal: 1920 },
         height: { ideal: 1080 },
       },
@@ -408,6 +431,7 @@ async function startCamera(deviceId?: string) {
       if (closed || opened !== opening) return;
       throw error;
     });
+    if (closed || opened !== opening) return;
     // a lens that failed before this one: no longer said
     cameraFailed.value = '';
     if (!stops.value.length) await readStops();

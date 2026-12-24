@@ -463,6 +463,82 @@ describe('CameraView', () => {
       wrapper.unmount();
     });
 
+    it('applies the least zoom of the camera at its opening, and presses the zoom it has when one is refused', async () => {
+      let zoom = 3;
+      const applyConstraints = vi.fn(({ advanced }: { advanced: { zoom: number }[] }) => {
+        if (advanced[0].zoom === 5) return Promise.reject(new Error('refused'));
+        zoom = advanced[0].zoom;
+        return Promise.resolve();
+      });
+      camera({
+        main: {
+          stop: vi.fn(),
+          getCapabilities: () => ({ zoom: { min: 2, max: 8 } }),
+          getSettings: () => ({ zoom }),
+          applyConstraints,
+        },
+      });
+      const wrapper = mountView();
+      await flushPromises();
+      expect(stops(wrapper)).toEqual(['2×', '5×']);
+      expect(applyConstraints).toHaveBeenLastCalledWith({ advanced: [{ zoom: 2 }] });
+      const asked = applyConstraints.mock.calls.length;
+      // refused: 2× still pressed, and 5× asked again at the next tap
+      for (const taps of [1, 2]) {
+        await wrapper.findAll('.camera-view-zoom-stop')[1].trigger('click');
+        await flushPromises();
+        expect(applyConstraints).toHaveBeenCalledTimes(asked + taps);
+        expect(pressed(wrapper)).toBe('2×');
+      }
+      wrapper.unmount();
+    });
+
+    it('asks for the same main camera again, and hints at the telephoto lens only once open', async () => {
+      const main = { stop: vi.fn(), getSettings: () => ({ deviceId: 'main' }) };
+      const getUserMedia = camera({ main, tele: { stop: vi.fn() } }, [
+        { kind: 'videoinput', label: 'Back Telephoto Camera', deviceId: 'tele' },
+      ]);
+      const wrapper = mountView();
+      await flushPromises();
+      const tap = async (index: number) => {
+        await wrapper.findAll('.camera-view-zoom-stop')[index].trigger('click');
+        await flushPromises();
+      };
+      const hint = () => wrapper.find('.camera-view-hint').exists();
+      let open = () => {};
+      getUserMedia.mockImplementationOnce(
+        () => new Promise((resolve) => (open = () => resolve({ getTracks: () => [{ stop: vi.fn() }] })))
+      );
+      await tap(1);
+      expect(hint()).toBe(false);
+      open();
+      await flushPromises();
+      expect(hint()).toBe(true);
+
+      getUserMedia.mockResolvedValueOnce({ getTracks: () => [main] });
+      await tap(0);
+      expect(getUserMedia).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          video: expect.objectContaining({ facingMode: { ideal: 'environment' }, deviceId: { ideal: 'main' } }),
+        })
+      );
+      // a lens that does not open: no hint
+      getUserMedia.mockRejectedValueOnce(new Error('busy'));
+      await tap(1);
+      expect(hint()).toBe(false);
+      wrapper.unmount();
+    });
+
+    it('writes the half of the zoom of a telephoto lens', async () => {
+      localStorage.setItem('camera-view-field-tele', String((26 * Math.PI) / 180));
+      camera({ main: { stop: vi.fn() } }, [{ kind: 'videoinput', label: 'Back Telephoto Camera', deviceId: 'tele' }]);
+      const wrapper = mountView();
+      await flushPromises();
+      expect(stops(wrapper)).toEqual(['1×', '2.5×']);
+      localStorage.removeItem('camera-view-field-tele');
+      wrapper.unmount();
+    });
+
     it('no longer tells that a lens failed once another one is open', async () => {
       const getUserMedia = camera({ main: { stop: vi.fn() } }, [
         { kind: 'videoinput', label: 'Back Telephoto Camera', deviceId: 'tele' },
@@ -748,7 +824,12 @@ describe('CameraView', () => {
     };
 
     it('without the buttons of the zoom over the drawing', async () => {
-      const track = { stop: vi.fn(), getCapabilities: () => ({ zoom: { min: 1, max: 8 } }) };
+      const track = {
+        stop: vi.fn(),
+        getCapabilities: () => ({ zoom: { min: 1, max: 8 } }),
+        getSettings: () => ({ zoom: 1 }),
+        applyConstraints: () => Promise.resolve(),
+      };
       vi.stubGlobal('navigator', {
         ...navigator,
         mediaDevices: { getUserMedia: () => Promise.resolve({ getTracks: () => [track] }) },
