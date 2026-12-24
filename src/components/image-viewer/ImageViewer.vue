@@ -131,6 +131,7 @@ import ImageInfo from './ImageInfo.vue';
 import '@/js/swiper-element';
 
 import { useBackCloses } from '@/js/composables/back-closes';
+import { useEscapeLayer } from '@/js/composables/escape-layer';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { editableFromListing, loadEditableImage, saveImageTitle, titleLang } from '@/js/image-title';
 import { fallBackToBasicImage, getImageUrl } from '@/js/image-urls';
@@ -439,12 +440,8 @@ function clear() {
   close();
 }
 
-function onKeydown(event: KeyboardEvent) {
-  // not the Escape that a modal over the viewer took
-  if (event.key === 'Escape' && !event.defaultPrevented) {
-    close();
-  }
-}
+// over the sheet of a map of the page, under a modal opened over it
+useEscapeLayer(visible, () => close());
 
 function toggleImageInfo(image: ShownImage) {
   infoPanel.value!.toggle(image.document_id);
@@ -475,7 +472,6 @@ function onFullscreenChange() {
 // in setup, not mounted(): pages call it while they are created, before the app tree is mounted
 registerImageViewer({ push, show, clear });
 // this component is never destroyed, don't need a call to removeListener
-window.addEventListener('keydown', onKeydown);
 document.addEventListener('fullscreenchange', onFullscreenChange);
 document.addEventListener('webkitfullscreenchange', onFullscreenChange);
 
