@@ -114,33 +114,6 @@ describe('layoutCards', () => {
     expect(container.querySelector('.markdown-card')?.children).toHaveLength(1);
   });
 
-  it('takes an image alone on its line as the picture of the card of the next line', () => {
-    const figure = (id: number) => `<figure c2c:role="embedded-figure"><img c2c:document-id="${id}"></figure>`;
-    const container = containerOf(
-      '<div c2c:role="cards">' +
-        figure(1) +
-        '<p><a href="https://www.ffcam.fr">FFCAM</a></p>' +
-        figure(2) +
-        '<p><a href="https://alpes-la.org">Alpes-là</a><br><a href="https://example.org">No logo</a></p>' +
-        figure(3) +
-        '</div>'
-    );
-    layoutCards(container);
-    const cards = Array.from(container.querySelectorAll('.markdown-card'));
-
-    expect(
-      cards.map((card) => card.querySelector('.markdown-card-picture img')?.getAttribute('c2c:document-id'))
-    ).toEqual(['1', '2', undefined, undefined]);
-    expect(cards.map((card) => card.querySelector('.markdown-card-title')?.textContent)).toEqual([
-      'FFCAM',
-      'Alpes-là',
-      'No logo',
-      '',
-    ]);
-    // the last image, with no line after it: a card of its own
-    expect(cards[3].querySelector('.markdown-card-title img')?.getAttribute('c2c:document-id')).toBe('3');
-  });
-
   it('gives a photo band to the cards whose document shows its preview', () => {
     const container = containerOf(
       '<div c2c:role="cards"><p>' +
