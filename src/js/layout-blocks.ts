@@ -89,13 +89,57 @@ function cardLines(block: Element): Node[][] {
   return lines;
 }
 
+export interface CardOptions {
+  /** The thumbnail of the video of a link, if any (through the API) */
+  thumbnailUrl?: (link: HTMLAnchorElement) => string | null;
+  /** The icon (an SVG) of the thumbnail of each kind of card */
+  icons?: Partial<Record<CardKind, string>>;
+  /** Plays the video of a link (its play button), from a click on its thumbnail */
+  play?: (link: HTMLAnchorElement) => void;
+}
+
+// the kinds of the cards to look at: a block holding one of them shows a thumbnail on each of its cards
+const MEDIA_KINDS: ReadonlySet<CardKind> = new Set(['video', 'forum']);
+
+/** The thumbnail of a card: the image of its video, else the icon of its kind on its colour */
+function thumbnailOf(kind: CardKind, link: HTMLAnchorElement | null, options: CardOptions): HTMLElement {
+  const thumbnail = document.createElement('div');
+  thumbnail.className = 'markdown-card-thumbnail';
+  thumbnail.setAttribute('aria-hidden', 'true');
+  const showIcon = () => {
+    thumbnail.innerHTML = options.icons?.[kind] ?? '';
+  };
+  const url = kind === 'video' && link ? options.thumbnailUrl?.(link) : null;
+  if (!url || !link) {
+    showIcon();
+    return thumbnail;
+  }
+  const image = document.createElement('img');
+  image.src = url;
+  image.alt = '';
+  image.loading = 'lazy';
+  // a video without a thumbnail (removed, private): the icon
+  image.addEventListener('error', () => {
+    thumbnail.classList.remove('has-image');
+    showIcon();
+  });
+  thumbnail.classList.add('has-image');
+  thumbnail.append(image);
+  // the play button is the one of the link, for the keyboard and the screen readers: the image only helps the mouse
+  thumbnail.addEventListener('click', () => options.play?.(link));
+  return thumbnail;
+}
+
 /**
  * Turns each line of the cards blocks into a card: its first link (title of the card, kept as it is, so that a video
  * still plays and an internal link still opens in the page), and the rest of the line as its description.
+ *
+ * A block holding a video or a topic of the forum (the films and events to look at) shows a thumbnail on each card: the
+ * image of the video, else the icon of the kind of the card. The others (towns, articles) keep a thin strip.
  */
-export function layoutCards(container: HTMLElement, labels: CardLabels) {
+export function layoutCards(container: HTMLElement, labels: CardLabels, options: CardOptions = {}) {
   for (const block of container.querySelectorAll<HTMLElement>('div[c2c\\:role=cards]')) {
-    const cards = cardLines(block).map((line) => {
+    const parts = cardLines(block).map((line) => {
       const card = document.createElement('div');
       const nodes = line;
       // the first link in document order, whether it is a node of the line or inside one (bold, italic)
@@ -113,9 +157,6 @@ export function layoutCards(container: HTMLElement, labels: CardLabels) {
       const kind = cardKind(link);
       card.className = `markdown-card is-${kind}`;
 
-      const band = document.createElement('div');
-      band.className = 'markdown-card-band';
-      band.setAttribute('aria-hidden', 'true');
       const body = document.createElement('div');
       body.className = 'markdown-card-body';
       const label = document.createElement('span');
@@ -146,10 +187,23 @@ export function layoutCards(container: HTMLElement, labels: CardLabels) {
         text.append(...nodes);
         body.append(text);
       }
-      card.append(band, body);
-      return card;
+      card.append(body);
+      return { card, kind, link };
     });
-    block.replaceChildren(...cards);
+    const withThumbnails = parts.some(({ kind }) => MEDIA_KINDS.has(kind));
+    block.classList.toggle('has-thumbnails', withThumbnails);
+    for (const { card, kind, link } of parts) {
+      let band: HTMLElement;
+      if (withThumbnails) {
+        band = thumbnailOf(kind, link, options);
+      } else {
+        band = document.createElement('div');
+        band.setAttribute('aria-hidden', 'true');
+      }
+      band.classList.add('markdown-card-band');
+      card.prepend(band);
+    }
+    block.replaceChildren(...parts.map(({ card }) => card));
   }
 }
 

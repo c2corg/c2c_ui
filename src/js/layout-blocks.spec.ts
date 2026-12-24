@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { type CardLabels, cardKind, layoutCards, layoutTabs, readModules } from './layout-blocks';
 
@@ -99,6 +99,38 @@ describe('layoutCards', () => {
     expect(cards).toHaveLength(2);
     expect(cards[0].querySelector('img')).not.toBeNull();
     expect(cards[1].querySelector('.markdown-card-description img')).not.toBeNull();
+  });
+
+  it('shows a thumbnail on each card of a block holding a video or a topic of the forum', () => {
+    const container = containerOf(html);
+    const play = vi.fn();
+    layoutCards(container, labels, {
+      thumbnailUrl: () => '/videos/thumbnail?id=youtube:abc',
+      icons: { forum: '<svg class="forum-icon"></svg>' },
+      play,
+    });
+    const cards = Array.from(container.querySelectorAll<HTMLElement>('.markdown-card'));
+
+    expect(container.querySelector('div[c2c\\:role=cards]')?.classList.contains('has-thumbnails')).toBe(true);
+    const video = cards[0].querySelector<HTMLElement>('.markdown-card-thumbnail')!;
+    expect(video.querySelector('img')?.getAttribute('src')).toBe('/videos/thumbnail?id=youtube:abc');
+    expect(video.getAttribute('aria-hidden')).toBe('true');
+    video.click();
+    expect(play).toHaveBeenCalledWith(cards[0].querySelector('a[c2c\\:role=video]'));
+    expect(cards[1].querySelector('.markdown-card-thumbnail .forum-icon')).not.toBeNull();
+    // the icon of its kind, once the image of the video fails
+    video.querySelector('img')!.dispatchEvent(new Event('error'));
+    expect(video.querySelector('img')).toBeNull();
+  });
+
+  it('keeps a thin strip on the cards of a block without video nor forum', () => {
+    const container = containerOf(
+      '<div c2c:role="cards"><p><a c2c:role="internal-link" c2c:document-type="articles">Town</a></p></div>'
+    );
+    layoutCards(container, labels, { icons: { article: '<svg></svg>' } });
+
+    expect(container.querySelector('.markdown-card-thumbnail')).toBeNull();
+    expect(container.querySelector('.markdown-card-band')).not.toBeNull();
   });
 
   it('knows the kind of a link', () => {
