@@ -14,8 +14,9 @@ The Yeti portal is on it too (`YetiMap.vue`): OpenLayers is no longer used.
   documents (`map-documents.ts`), the overlays (`density-overlays.ts`), the editor (`track-editor.ts`, its operations in
   `src/js/geo/track-edit/`), the times of a track (`track-times.ts`), the settings in the URL (`map-url-state.ts`).
 - Loaded when used: the flyover (`MapFlyover.vue`, `map-3d-flyover.ts`), the panorama (`MapPanorama.vue`,
-  `panorama*.ts`), the camera view (`CameraView.vue`), deck.gl for the paragliding flights (`map-3d-flight-layers.ts`),
-  the avalanche bulletins and the ski routes (below) and the detail of a bulletin.
+  `panorama*.ts`), the camera view (`CameraView.vue`, its drawing of the terrain in `panorama-shade.ts`), deck.gl for
+  the paragliding flights (`map-3d-flight-layers.ts`), the avalanche bulletins and the ski routes (below) and the detail
+  of a bulletin.
 - The GPS files: read by `src/js/geo/gps-file-input.ts` (inputs, drops, tracker activities), `gps-file.ts` (GeoJSON,
   the tracks) and `gps-file-read.ts` with the formats of `src/js/geo/formats/` (`gpx.ts`, `kml.ts`, `tcx.ts`, `fit.ts`:
   the reader of each, and the writer of GPX and KML; loaded when such a file comes); kept on the device by

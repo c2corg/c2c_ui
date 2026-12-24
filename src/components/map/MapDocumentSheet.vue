@@ -201,7 +201,7 @@ defineSlots<{
   back?: () => unknown;
 }>();
 
-const { $gettext, $documentUtils, $dateUtils, $filters, $language } = useGlobalProperties();
+const { $gettext, $ngettext, $documentUtils, $dateUtils, $filters, $language } = useGlobalProperties();
 const route = useRoute();
 
 // the first routes and outings; the others in their list
@@ -327,6 +327,10 @@ const kilometres = (value: unknown) =>
 const range = (min: unknown, max: unknown, unit = '') =>
   min && max && min !== max ? `${min}–${max}${unit}` : min || max ? `${min || max}${unit}` : undefined;
 
+// '2–3 days', '10+ days': the plural form is the one of the last number
+const days = (text: string | undefined, last: string | undefined) =>
+  text && $ngettext('%{n} day', '%{n} days', parseInt(last ?? text, 10), { n: text });
+
 type Candidate = [string, string, string | undefined];
 
 // what a reader of each kind of route looks for first, most important first; a fact the document does not have is
@@ -369,7 +373,7 @@ const tiles = computed<SheetTile[]>(() => {
         durations: [
           'durations',
           $gettext('durations'),
-          range(d.durations?.[0], d.durations?.at(-1), ` ${$gettext('day(s)')}`),
+          days(range(d.durations?.[0], d.durations?.at(-1)), d.durations?.at(-1)),
         ],
         orientations,
       };

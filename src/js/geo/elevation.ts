@@ -2,6 +2,7 @@
 // The DEM is sampled in the browser (src/components/map/map-3d-terrain.ts): no API is needed, the track is saved as it
 // is in geom_detail, with its new elevations.
 import { mapPositions, toLonLat } from './projection';
+import { elevationOf } from './track-statistics';
 
 /** Below this median difference with the DEM (m), the GPS has no offset worth correcting: the DEM itself is that rough */
 export const OFFSET_THRESHOLD = 10;
@@ -33,6 +34,12 @@ const isGood = (elevation: number | undefined): elevation is number => elevation
 
 // x, y and a time in seconds since 1970 (XYM): no elevation, which no GPS gives that high
 const hasTimeOnly = (position: number[]) => position.length === 3 && position[2] > 1e8;
+
+/** True when most points of the lines have no elevation: they are then filled from the terrain model, unasked */
+export function lacksMostElevations(lines: number[][][]) {
+  const positions = lines.flat();
+  return positions.filter((position) => elevationOf(position) === null).length > positions.length / 2;
+}
 
 function median(values: number[]) {
   const sorted = [...values].sort((a, b) => a - b);

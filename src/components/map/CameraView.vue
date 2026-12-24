@@ -2,11 +2,19 @@
   <!-- over the map (C2cMap.vue, in full screen or over the whole window): the camera, and over it what is drawn of the
        terrain seen from the position followed. Everything that moves with the device is drawn on the canvases, never
        in the page: a text of the page changed at each move restyles the whole page (its :has() selectors) -->
-  <div ref="rootElement" class="camera-view" @click.stop @wheel.stop.prevent>
+  <!-- (in the drawing: the terrain shaded in place of the picture, the rest over it alike) -->
+  <div
+    ref="rootElement"
+    class="camera-view"
+    :class="drawing && `camera-view--${theme}`"
+    @click.stop
+    @wheel.stop.prevent
+  >
     <!-- the picture of the camera, turned with the device by the browser, always as the screen -->
     <!-- never in a small window (Chrome on Android puts a video playing in full screen in one when the home screen is
          shown, the page still visible): closed instead, the camera with it -->
     <video
+      v-show="!drawing"
       ref="videoElement"
       class="camera-view-video"
       autoplay
@@ -17,6 +25,15 @@
     />
     <!-- the rest, turned a quarter when the device is held sideways on a screen that did not turn -->
     <div class="camera-view-layer" :class="{ 'camera-view-layer--turned': turn }" :style="layerStyle">
+      <!-- the drawing: the terrain (another canvas when the graphics card gives up, see drawTerrain) -->
+      <canvas
+        v-if="drawnOnce"
+        v-show="drawing && sheetShown"
+        :key="software ? 'software' : 'webgl'"
+        ref="terrainElement"
+        class="camera-view-terrain"
+        @webglcontextlost="software = true"
+      />
       <canvas
         ref="canvasElement"
         class="camera-view-canvas"
@@ -44,7 +61,7 @@
 
       <!-- the same drawing again, until the view is lined up -->
       <button
-        v-if="helpReady && !helpShown && !adjusted"
+        v-if="helpReady && !helpShown && !adjusted && !drawing"
         type="button"
         class="camera-view-help"
         :title="$gettext('Line up the white line with the ridges')"
@@ -63,6 +80,29 @@
         @click="$emit('close')"
       >
         <fa-icon icon="xmark" />
+      </button>
+
+      <!-- the drawing of the terrain in place of the camera, and back: under the button to close -->
+      <button
+        type="button"
+        class="camera-view-switch"
+        :title="drawing ? $gettext('Show the camera') : $gettext('Show the drawing of the terrain')"
+        :aria-label="drawing ? $gettext('Show the camera') : $gettext('Show the drawing of the terrain')"
+        @click="switchView"
+      >
+        <fa-icon :icon="drawing ? 'camera' : 'mountain'" />
+      </button>
+
+      <!-- the drawing turned by hand: back to where the device looks -->
+      <button
+        v-if="drawing && lookingAround && sensed"
+        type="button"
+        class="camera-view-recentre"
+        :title="$gettext('Follow the device again')"
+        :aria-label="$gettext('Follow the device again')"
+        @click="followDevice"
+      >
+        <fa-icon icon="location-crosshairs" />
       </button>
 
       <!-- the map, small, turned with the device: a compass, and the way back to the map -->
@@ -87,14 +127,24 @@
 
       <!-- the telephoto lens, its zoom not known yet (the browser does not tell it): for a while, the way to fit its
            field; a tap opens the drawing of the gestures, the pinch that fits it among them -->
-      <button v-if="teleHint && !aligning && !helpShown" type="button" class="camera-view-hint" @click="fitTele">
+      <button
+        v-if="teleHint && !aligning && !helpShown && !drawing"
+        type="button"
+        class="camera-view-hint"
+        @click="fitTele"
+      >
         <fa-icon icon="search" />
         <span>{{ $gettext('Zoom of this lens unknown. Names too close or too far apart? Tap, then pinch.') }}</span>
       </button>
 
       <!-- the zooms the device has (none: no buttons), between the small map and the button of the waypoints; not over
-           the drawing of the gestures -->
-      <div v-if="stopButtons.length && !helpShown" class="camera-view-zoom" role="group" :aria-label="$gettext('Zoom')">
+           the drawing of the gestures, nor in the drawing of the terrain, which a pinch zooms -->
+      <div
+        v-if="stopButtons.length && !helpShown && !drawing"
+        class="camera-view-zoom"
+        role="group"
+        :aria-label="$gettext('Zoom')"
+      >
         <button
           v-for="stop in stopButtons"
           :key="stop.index"
@@ -146,6 +196,7 @@ import {
   densifyLines,
   elevationOfVector,
   focalLength,
+  levelFrame,
   offsetMetres,
   orientationQuaternion,
   project,
@@ -161,13 +212,15 @@ import {
   type Vector,
   wayOut,
 } from './panorama-camera';
-import { requestSeenPeaks, requestSeenTrack, requestSkyline } from './panorama-client';
+import { requestSeenPeaks, requestSeenTrack, requestSkyline, requestTerrainSheet } from './panorama-client';
 import { type CameraTerrain, crestAlpha, type DrawnLabel, labelHit } from './panorama-draw';
 import { fetchPeaks, peakOf, type Waypoint } from './panorama-peaks';
+import { type TerrainRenderer, terrainRenderer, type TerrainSheet } from './panorama-shade';
 
 import { useEscapeLayer } from '@/js/composables/escape-layer';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { formatLength, formatNumber } from '@/js/length-format';
+import { useAppSettingsStore } from '@/stores/app-settings';
 
 const props = defineProps<{
   /** The position followed, [lon, lat] */
@@ -180,6 +233,7 @@ const props = defineProps<{
 const emit = defineEmits<{ close: []; show: [lonLat: [number, number]]; open: [id: number] }>();
 
 const { $gettext, $language } = useGlobalProperties();
+const appSettings = useAppSettingsStore();
 
 const RAD = Math.PI / 180;
 // the field of view of the main camera of a phone along the long side of its picture (as measured on a phone in the
@@ -246,7 +300,9 @@ const WAYPOINT_DISTANCE_COLOR = '#ffc58f';
 const WAYPOINT_HEIGHT = 20;
 const WAYPOINT_LENGTH = 14;
 const WAYPOINT_SIDE_LENGTH = 10;
-const WAYPOINT_SIDE_TOP = 96;
+// (on the right, under the button of the drawing too)
+const WAYPOINT_LEFT_TOP = 96;
+const WAYPOINT_RIGHT_TOP = 122;
 const WAYPOINT_TEXT = 11;
 const WAYPOINT_LEFT_CLEAR = 160;
 const WAYPOINT_RIGHT_CLEAR = 112;
@@ -255,10 +311,40 @@ const WAYPOINTS_KEY = 'camera-view-waypoints';
 const HELP_KEY = 'camera-view-help';
 const HELP_TURN = 90 * RAD;
 
+// the colours of the lines and of the names: white over the picture of the camera and the dark drawing, dark over the
+// light one (as those of the panorama)
+type Ink = Record<'line' | 'casing' | 'text' | 'pass' | 'halo', string> & { ridges: string };
+const WHITE_INK: Ink = {
+  ridges: '255, 255, 255',
+  line: 'rgba(255, 255, 255, 0.85)',
+  casing: 'rgba(0, 0, 0, 0.35)',
+  text: 'white',
+  pass: '#d6e8ff',
+  halo: 'rgba(0, 0, 0, 0.7)',
+};
+const DARK_INK: Ink = {
+  ridges: '40, 40, 40',
+  line: 'rgba(40, 40, 40, 0.85)',
+  casing: 'rgba(255, 255, 255, 0.5)',
+  text: '#222',
+  pass: '#1d4f91',
+  halo: 'rgba(255, 255, 255, 0.9)',
+};
+// the drawing looked around by hand: this far up or down at most (radians)
+const MAX_LOOK = 80 * RAD;
+
 const videoElement = ref<HTMLVideoElement>();
 const rootElement = ref<HTMLDivElement>();
 const canvasElement = ref<HTMLCanvasElement>();
 const miniMapElement = ref<HTMLCanvasElement>();
+const terrainElement = ref<HTMLCanvasElement>();
+
+// the drawing of the terrain in place of the picture of the camera (see "the drawing of the terrain" below)
+const drawing = ref(false);
+// its canvas: made at the first drawing, then kept (a browser only keeps a few WebGL contexts)
+const drawnOnce = ref(false);
+// its field, zoomed by a pinch: never kept, those of the lenses are not touched
+let drawingField = FIELD;
 
 // the field kept for a lens, if any
 function readField(key: string, min: number): number | null {
@@ -285,6 +371,7 @@ function saveField() {
 }
 // the field of the picture now: that of the lens, zoomed
 function currentField(): number {
+  if (drawing.value) return drawingField;
   return onTele() ? (teleField ?? zoomedField(field, TELE_GUESS)) : zoomedField(field, zoom);
 }
 
@@ -344,6 +431,11 @@ async function pickStop(index: number) {
   if (!stop || index === stopIndex.value) return;
   const wasTele = onTele();
   stopIndex.value = index;
+  await openStop(stop, wasTele);
+}
+
+// the zoom or the lens of a button; `reopen`: the main camera is not the one open
+async function openStop(stop: ZoomStop, reopen: boolean) {
   showTeleHint(false);
   const picked = ++picking;
   const dropped = () => closed || picked !== picking;
@@ -354,8 +446,8 @@ async function pickStop(index: number) {
     // once the lens is open
     showTeleHint(!!stream && !teleField);
   } else {
-    // back from the telephoto lens: the main camera opened again
-    if (wasTele) await startCamera();
+    // back from the telephoto lens or from the drawing: the main camera opened again
+    if (reopen) await startCamera();
     if (dropped()) return;
     await setZoom(stop.zoom);
     if (dropped()) return;
@@ -390,8 +482,10 @@ async function setZoom(value: number) {
 
 // the buttons, from what the browser tells of the camera opened (the names of the cameras: once it is allowed)
 async function readStops() {
+  const opened = opening;
   const devices = await navigator.mediaDevices.enumerateDevices?.().catch(() => []);
-  if (closed) return;
+  // closed, or the camera let go for the drawing meanwhile: read at its next opening
+  if (closed || opened !== opening) return;
   mainDevice = videoTrack()?.getSettings?.().deviceId;
   stops.value = zoomStops(zoomRange(videoTrack()), telephotoLens(devices ?? []));
   // the zoom of the button pressed (the least of the camera may be over 1×)
@@ -401,6 +495,11 @@ async function readStops() {
   redraw();
 }
 
+function letCameraGo() {
+  stream?.getTracks().forEach((track) => track.stop());
+  stream = null;
+}
+
 async function startCamera(deviceId?: string) {
   if (!navigator.mediaDevices?.getUserMedia) {
     cameraFailed.value = $gettext('This browser cannot use the camera.');
@@ -408,8 +507,7 @@ async function startCamera(deviceId?: string) {
   }
   const opened = ++opening;
   // another lens: the one open let go first (some phones open one camera at a time)
-  stream?.getTracks().forEach((track) => track.stop());
-  stream = null;
+  letCameraGo();
   try {
     const media = await navigator.mediaDevices.getUserMedia({
       video: {
@@ -442,8 +540,7 @@ async function startCamera(deviceId?: string) {
   } catch (error) {
     if (opened !== opening) return;
     // the stream opened but not played: let go
-    stream?.getTracks().forEach((track) => track.stop());
-    stream = null;
+    letCameraGo();
     if (videoElement.value) videoElement.value.srcObject = null;
     cameraFailed.value =
       (error as Error).name === 'NotAllowedError'
@@ -521,6 +618,92 @@ async function startSensors() {
   sensorTimer = window.setTimeout(() => {
     if (!sensed.value) sensorFailed.value = $gettext('This device does not tell its orientation.');
   }, SENSOR_WAIT);
+}
+
+// --- the drawing of the terrain, in place of the picture of the camera ---
+
+const theme = computed(() => appSettings.effectiveTheme);
+const ink = computed(() => (drawing.value && theme.value === 'light' ? DARK_INK : WHITE_INK));
+// looked around by hand: level, towards there, whatever the device does; null: as the device looks. Its ref for the
+// page only (its button), not changed at each move
+let look: { azimuth: number; angle: number } | null = null;
+const lookingAround = ref(false);
+function lookTo(next: typeof look) {
+  look = next;
+  lookingAround.value = !!next;
+}
+function followDevice() {
+  lookTo(null);
+  scheduleMiniMap();
+  redraw();
+}
+
+function switchView() {
+  closeHelp();
+  selected.value = null;
+  endPointers();
+  if (drawing.value) {
+    drawing.value = false;
+    lookTo(null);
+    // the same lens, the same zoom
+    const stop = stops.value[stopIndex.value];
+    void (stop ? openStop(stop, true) : startCamera());
+  } else {
+    // as large as the picture was: only its background changes
+    drawingField = currentField();
+    drawing.value = true;
+    drawnOnce.value = true;
+    // the camera let go (the battery), also one being opened, or a zoom being set
+    opening++;
+    picking++;
+    showTeleHint(false);
+    letCameraGo();
+    if (videoElement.value) videoElement.value.srcObject = null;
+    cameraFailed.value = '';
+    // no sensor: looked around by hand, from the south
+    if (!rotation) lookTo({ azimuth: Math.PI, angle: 0 });
+  }
+  scheduleMiniMap();
+  redraw();
+}
+
+// the terrain shaded, asked for at the first drawing, then kept to switch at once; again for another terrain or theme
+const sheet = shallowRef<TerrainSheet | null>(null);
+const sheetFits = (candidate: TerrainSheet | null) =>
+  !!candidate &&
+  candidate.lon === skyline.value?.lon &&
+  candidate.lat === skyline.value.lat &&
+  candidate.theme === theme.value;
+// (not that of the terrain before under the lines of the next one: nothing meanwhile)
+const sheetShown = computed(() => sheetFits(sheet.value));
+async function readSheet() {
+  if (!drawing.value || !skyline.value || sheetShown.value) return;
+  const result = await requestTerrainSheet(theme.value).catch(() => null);
+  // another terrain or theme meanwhile: asked for it by its own change
+  if (closed || !sheetFits(result)) return;
+  sheet.value = result;
+  redraw();
+}
+
+// what draws it, on its canvas; by the processor, on another one, once the graphics card failed
+const software = ref(false);
+let renderer: TerrainRenderer | null = null;
+let rendererSheet: TerrainSheet | null = null;
+watch(
+  terrainElement,
+  (canvas) => {
+    renderer?.dispose();
+    renderer = canvas ? terrainRenderer(canvas, software.value) : null;
+    rendererSheet = null;
+    if (canvas && !renderer) software.value = true;
+    redraw();
+  },
+  { flush: 'post' }
+);
+function drawTerrain(view: CameraFrame, size: Screen) {
+  if (!renderer || !sheetShown.value) return;
+  if (rendererSheet !== sheet.value) renderer.setSheet((rendererSheet = sheet.value!));
+  renderer.draw(view, size, ratio);
 }
 
 // --- the terrain, the names and the lines, from the position followed ---
@@ -637,6 +820,10 @@ async function load([lon, lat]: [number, number]) {
     void load(props.position);
 }
 
+watch([skyline, theme, drawing], () => void readSheet());
+// the lines and the names in the colours of the theme
+watch(theme, () => redraw());
+
 // the document shown: its lines and its waypoints answered for another one, or on another terrain, dropped
 let documents = 0;
 const answers = (current: number) => {
@@ -726,16 +913,26 @@ function screenAngle(): number {
   return ((angle % 360) + 360) % 360;
 }
 
+// the last picture of the camera, and whether the view was wider than high: the drawing as large as it was
+let lastPicture: { width: number; height: number; wide: boolean } | null = null;
+
 function currentScreen(canvas: HTMLCanvasElement): Screen {
   const video = videoElement.value;
   const size = { width: canvas.width, height: canvas.height };
-  // the video not there yet: as large as the screen
-  // the layer turned a quarter: the picture, as the screen, across it
-  const picture = video?.videoWidth
-    ? turn.value
+  const wide = size.width > size.height;
+  // no picture yet: as large as the screen
+  let picture = size;
+  if (drawing.value) {
+    // the view turned since: the picture would have turned with it
+    if (lastPicture)
+      picture = lastPicture.wide === wide ? lastPicture : { width: lastPicture.height, height: lastPicture.width };
+  } else if (video?.videoWidth) {
+    // the layer turned a quarter: the picture, as the screen, across it
+    picture = turn.value
       ? { width: video.videoHeight, height: video.videoWidth }
-      : { width: video.videoWidth, height: video.videoHeight }
-    : size;
+      : { width: video.videoWidth, height: video.videoHeight };
+    lastPicture = { ...picture, wide };
+  }
   return { ...size, focal: focalLength(picture, size, currentField()) };
 }
 
@@ -753,10 +950,16 @@ function resize() {
 }
 
 const currentView = () =>
-  tiltFrame(
-    cameraFrame(rotation!, (screenAngle() + turn.value) % 360, (compass === 'ios' ? (compassTurn ?? 0) : 0) + handTurn),
-    handTilt
-  );
+  look
+    ? levelFrame(look.azimuth, look.angle)
+    : tiltFrame(
+        cameraFrame(
+          rotation!,
+          (screenAngle() + turn.value) % 360,
+          (compass === 'ios' ? (compassTurn ?? 0) : 0) + handTurn
+        ),
+        handTilt
+      );
 
 // the smoothed orientation a step further towards the last reading: true while it is not there yet
 function settle(): boolean {
@@ -770,12 +973,24 @@ function settle(): boolean {
   return true;
 }
 
+// nowhere to look (no sensor, the drawing left): nothing of it stays over the camera, to see nor to tap
+function clearDrawn() {
+  placed = [];
+  drawn = null;
+  for (const canvas of [canvasElement.value, miniMapElement.value])
+    canvas?.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
+}
+
 function draw() {
   frame = 0;
   const canvas = canvasElement.value;
-  if (!canvas || !canvas.width || !rotation) return;
+  if (!canvas || !canvas.width) return;
+  if (!rotation && !look) {
+    clearDrawn();
+    return;
+  }
   if (settle()) scheduleDraw();
-  checkTurn(cameraFrame(rotation, screenAngle()));
+  if (rotation) checkTurn(cameraFrame(rotation, screenAngle()));
   const view = currentView();
   followHelp(view);
   const still = !changed && drawn && dot(view.forward, drawn.forward) > STILL && dot(view.up, drawn.up) > STILL;
@@ -789,6 +1004,7 @@ function draw() {
   context.clearRect(0, 0, canvas.width, canvas.height);
   placed = [];
   const size = currentScreen(canvas);
+  if (drawing.value) drawTerrain(view, size);
   if (skyline.value) {
     drawRidges(context, skyline.value, view, size);
     drawTrack(context, view, size);
@@ -907,7 +1123,7 @@ function drawRidges(context: CanvasRenderingContext2D, data: CameraTerrain, view
   context.lineWidth = px(1.2);
   const strength = aligning.value ? 0.95 : RIDGE_STRENGTH;
   for (const [alpha, path] of batches) {
-    context.strokeStyle = `rgba(255, 255, 255, ${(alpha / 10) * strength})`;
+    context.strokeStyle = `rgba(${ink.value.ridges}, ${(alpha / 10) * strength})`;
     context.stroke(path);
   }
 }
@@ -932,7 +1148,7 @@ function drawSkyline(context: CanvasRenderingContext2D, data: Skyline, view: Cam
   context.lineJoin = 'round';
   context.lineCap = 'round';
   if (aligning.value) cased(context, path, 4, 'white', 'rgba(0, 0, 0, 0.5)');
-  else cased(context, path, 1.5, 'rgba(255, 255, 255, 0.85)', 'rgba(0, 0, 0, 0.35)');
+  else cased(context, path, 1.5, ink.value.line, ink.value.casing);
 }
 
 // the lines of the document on the terrain, as on the map (yellow on dark grey); dotted where nearer terrain hides
@@ -973,9 +1189,13 @@ function drawTrack(context: CanvasRenderingContext2D, view: CameraFrame, size: S
   context.lineCap = 'round';
   context.globalAlpha = aligning.value ? 0.35 : 1;
   context.setLineDash([px(2), px(7)]);
-  context.lineWidth = px(3);
-  context.strokeStyle = LINE_COLOR;
-  context.stroke(hiddenPath);
+  // yellow dots on light grey: not seen without an edge
+  if (ink.value === DARK_INK) cased(context, hiddenPath, 3, LINE_COLOR, LINE_CASING);
+  else {
+    context.lineWidth = px(3);
+    context.strokeStyle = LINE_COLOR;
+    context.stroke(hiddenPath);
+  }
   context.setLineDash([]);
   cased(context, seenPath, 4, LINE_COLOR, LINE_CASING);
   context.globalAlpha = 1;
@@ -983,7 +1203,7 @@ function drawTrack(context: CanvasRenderingContext2D, view: CameraFrame, size: S
 
 function text(context: CanvasRenderingContext2D, value: string, color: string, x = 0, y = 0) {
   context.lineWidth = px(3);
-  context.strokeStyle = 'rgba(0, 0, 0, 0.7)';
+  context.strokeStyle = ink.value.halo;
   context.strokeText(value, x, y);
   context.fillStyle = color;
   context.fillText(value, x, y);
@@ -993,7 +1213,7 @@ function text(context: CanvasRenderingContext2D, value: string, color: string, x
 type Placed = { peak: SeenPeak; hit: (x: number, y: number) => boolean };
 let placed: Placed[] = [];
 
-// the names: all alike, the summits white, the passes light blue; slanted over a line down to their peak, or upright
+// the names: all alike, the summits white, the passes light blue (dark over the light drawing); slanted over a line down to their peak, or upright
 // on rows when the screen is wider than high (slanted, they would leave its top)
 function drawPeaks(context: CanvasRenderingContext2D, data: Skyline, view: CameraFrame, size: Screen) {
   const shown: { peak: SeenPeak; x: number; y: number; label: string }[] = [];
@@ -1010,17 +1230,17 @@ function drawPeaks(context: CanvasRenderingContext2D, data: Skyline, view: Camer
   }
   context.font = `bold ${px(LABEL_SIZE)}px sans-serif`;
   context.globalAlpha = aligning.value ? 0.35 : 1;
-  const color = (peak: SeenPeak) => (peak.type === 'pass' ? '#d6e8ff' : 'white');
+  const color = (peak: SeenPeak) => (peak.type === 'pass' ? ink.value.pass : ink.value.text);
   const stem = (x: number, from: number, to: number, peak: SeenPeak) => {
     const path = new Path2D();
     path.moveTo(x, from);
     path.lineTo(x, to);
-    cased(context, path, 1, 'rgba(255, 255, 255, 0.85)', 'rgba(0, 0, 0, 0.3)');
+    cased(context, path, 1, ink.value.line, ink.value.casing);
     if (selected.value?.id !== peak.id) return;
     context.beginPath();
     context.arc(x, from + px(3), px(14), 0, 2 * Math.PI);
     context.lineWidth = px(3);
-    context.strokeStyle = 'white';
+    context.strokeStyle = ink.value.text;
     context.stroke();
   };
   if (size.width > size.height) {
@@ -1165,7 +1385,7 @@ function drawWaypoints(context: CanvasRenderingContext2D, view: CameraFrame, siz
       waypoints.map(({ wanted }) => wanted),
       waypoints.map(({ waypoint }) => waypoint.distance),
       height + px(4),
-      px(WAYPOINT_SIDE_TOP),
+      px(side < 0 ? WAYPOINT_LEFT_TOP : WAYPOINT_RIGHT_TOP),
       size.height - px(side < 0 ? WAYPOINT_LEFT_CLEAR : WAYPOINT_RIGHT_CLEAR)
     );
     waypoints.forEach(({ waypoint, slope }, i) => {
@@ -1355,7 +1575,7 @@ function drawMiniMap(heading: number, halfField: number) {
   context.textBaseline = 'alphabetic';
 }
 
-// --- the hand: a drag lines up the compass and the tilt, a pinch fits the field of view, a tap on a name tells of it ---
+// --- the hand (in the drawing, a drag looks around and a pinch zooms, see turnDrawing and zoomDrawing): a drag lines up the compass and the tilt, a pinch fits the field of view, a tap on a name tells of it ---
 
 // a drag or a pinch under way: the white line and the ridges stand out, the rest fades
 const aligning = ref(false);
@@ -1423,6 +1643,32 @@ function onPointerCancel(event: PointerEvent) {
   if (!pointers.size) endGesture();
 }
 
+// the gesture under way ended there, what it lined up kept
+function endPointers() {
+  if (!pointers.size) return;
+  if (aligned) keepTurn();
+  pointers.clear();
+  pinch = 0;
+  tap = false;
+  endGesture();
+}
+
+// the drawing dragged (CSS pixels): from where the device looks at the first drag, then level
+function turnDrawing(dx: number, dy: number, canvas: HTMLCanvasElement) {
+  if (!rotation && !look) return;
+  const { forward } = currentView();
+  const from = look ?? { azimuth: azimuthOfVector(forward), angle: elevationOfVector(forward) };
+  const perPixel = ratio / currentScreen(canvas).focal;
+  const angle = Math.max(-MAX_LOOK, Math.min(MAX_LOOK, from.angle + dy * perPixel));
+  // the terrain under the finger follows it: a wider turn looking up or down
+  lookTo({ azimuth: from.azimuth - (dx * perPixel) / Math.cos(angle), angle });
+  selected.value = null;
+}
+
+function zoomDrawing(by: number) {
+  drawingField = Math.max(TELE_FIELD_MIN, Math.min(FIELD_MAX, 2 * Math.atan(Math.tan(drawingField / 2) * by)));
+}
+
 function onPointerMove(event: PointerEvent) {
   const last = pointers.get(event.pointerId);
   const canvas = canvasElement.value;
@@ -1435,7 +1681,8 @@ function onPointerMove(event: PointerEvent) {
     const distance = Math.hypot(a.x - b.x, a.y - b.y);
     // spread apart: the names spread too, the field narrower
     // (the field of the lens fitted, its zoom kept: the narrower field of a zoom follows)
-    if (pinch) {
+    if (pinch && drawing.value) zoomDrawing(pinch / distance);
+    else if (pinch) {
       const tele = onTele();
       const from = tele ? currentField() : field;
       const min = tele ? TELE_FIELD_MIN : FIELD_MIN;
@@ -1461,6 +1708,12 @@ function onPointerMove(event: PointerEvent) {
     const rise = Math.abs(dragY);
     tilting ||= rise > TILT_START && (rise > TILT_SLOPE * Math.abs(dragX) || rise > TILT_FAR);
     if (moved <= 5) return;
+    if (drawing.value) {
+      turnDrawing(dx, dy, canvas);
+      scheduleMiniMap();
+      redraw();
+      return;
+    }
     const focal = currentScreen(canvas).focal;
     // dragged to the right: the names follow, the camera as if turned to the left; dragged down: as if tilted up;
     // both at once, but for the drift of a drag across
@@ -1537,7 +1790,8 @@ function followHelp(view: CameraFrame) {
   if (Math.cos(azimuth - helpFrom) <= Math.cos(HELP_TURN)) closeHelp();
 }
 // the white line there to line up: the terrain read, the orientation known
-const helpReady = computed(() => !!skyline.value && !loading.value && sensed.value);
+// (not in the drawing: there is nothing to line up)
+const helpReady = computed(() => !!skyline.value && !loading.value && sensed.value && !drawing.value);
 const stopFirstHelp = watch(helpReady, (ready) => {
   if (!ready) return;
   stopFirstHelp();
@@ -1548,10 +1802,12 @@ const stopFirstHelp = watch(helpReady, (ready) => {
 
 const message = computed<{ text: string; error?: boolean } | null>(() => {
   if (failed.value) return { text: $gettext('The terrain around you could not be read'), error: true };
-  if (sensorFailed.value) return { text: sensorFailed.value, error: true };
+  // (the drawing goes without the camera, and without the sensors: looked around by hand)
+  if (sensorFailed.value && !drawing.value) return { text: sensorFailed.value, error: true };
   if (cameraFailed.value) return { text: cameraFailed.value, error: true };
   if (namesFailed.value) return { text: $gettext('The names of the summits could not be loaded'), error: true };
-  if (!sensed.value && !loading.value) return { text: $gettext('Waiting for the orientation of the device') };
+  if (!sensed.value && !loading.value && !drawing.value)
+    return { text: $gettext('Waiting for the orientation of the device') };
   return null;
 });
 
@@ -1632,13 +1888,7 @@ function checkTurn(screen: CameraFrame) {
 // the layer turned: the canvases resized (the observer), and drawn again. A gesture under way ends there, its points
 // in the frame of before (what it lined up kept)
 watch(turn, () => {
-  if (pointers.size) {
-    if (aligned) keepTurn();
-    pointers.clear();
-    pinch = 0;
-    tap = false;
-    endGesture();
-  }
+  endPointers();
   miniMapChanged = true;
   redraw();
 });
@@ -1684,7 +1934,8 @@ onBeforeUnmount(() => {
   clearTimeout(sensorTimer);
   clearTimeout(teleHintTimer);
   if (frame) cancelAnimationFrame(frame);
-  stream?.getTracks().forEach((track) => track.stop());
+  letCameraGo();
+  renderer?.dispose();
 });
 </script>
 
@@ -1702,7 +1953,17 @@ onBeforeUnmount(() => {
   user-select: none;
 }
 
+/* the sky of the drawing (SHADE_PALETTES), until the terrain is shaded */
+.camera-view--light {
+  background: rgb(255, 255, 255);
+}
+
+.camera-view--dark {
+  background: rgb(34, 34, 34);
+}
+
 .camera-view-video,
+.camera-view-terrain,
 .camera-view-canvas {
   position: absolute;
   inset: 0;
@@ -1822,6 +2083,8 @@ onBeforeUnmount(() => {
    while they are */
 .camera-view-close,
 .camera-view-help,
+.camera-view-switch,
+.camera-view-recentre,
 .camera-view-waypoints {
   position: absolute;
   right: 12px;
@@ -1841,6 +2104,18 @@ onBeforeUnmount(() => {
 .camera-view-close,
 .camera-view-help {
   top: calc(env(safe-area-inset-top) + 12px);
+}
+
+/* under the button to close */
+.camera-view-switch {
+  top: calc(env(safe-area-inset-top) + 12px + 44px + 10px);
+}
+
+/* where the help is over the camera */
+.camera-view-recentre {
+  top: calc(env(safe-area-inset-top) + 12px);
+  right: auto;
+  left: 12px;
 }
 
 /* on the other side of the button to close */

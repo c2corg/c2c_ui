@@ -24,7 +24,7 @@
             <div class="column is-4">
               <activities-field :document="document" />
               <field-view :document="document" :field="fields.route_types" />
-              <field-view :document="document" :field="fields.durations" :unit="$gettext('day(s)')" />
+              <label-value v-if="durationsText" :label="$gettext('durations')">{{ durationsText }}</label-value>
               <field-view :document="document" :field="fields.rock_types" />
               <field-view :document="document" :field="fields.climbing_outdoor_type" />
               <field-view :document="document" :field="fields.configuration" />
@@ -189,11 +189,19 @@ const historyWorthActivities = [
 
 const props = defineProps(documentViewProps);
 
-const { $gettext } = useGlobalProperties();
+const { $gettext, $ngettext } = useGlobalProperties();
 const { isPrintingView, promise, documentType, fields, document, version, locale, lang, isEditable } =
   useDocumentView<Route>(props);
 
 const hasProtectionArea = ref(false);
+
+// '1, 2 days', '10+ days': the plural form is the one of the last number
+const durationsText = computed(() => {
+  const durations = document.value?.durations;
+  return durations?.length && fields.value.durations.isVisibleFor(document.value!)
+    ? $ngettext('%{n} day', '%{n} days', parseInt(durations.at(-1)!, 10), { n: durations.join(', ') })
+    : null;
+});
 
 const gearArticles = computed(() => getGearArticles(document.value!, $gettext));
 

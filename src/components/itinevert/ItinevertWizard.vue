@@ -18,7 +18,7 @@
           </div>
           <div v-if="formData.searchKind.selected === 'route'" class="form-input">
             <!-- input for activities (only for routes) -->
-            <p class="input-label" v-translate>What activity(ies) would you like to do?</p>
+            <p class="input-label" v-translate>Which activities would you like to do?</p>
             <input-activity :document-type="'r'" :show-labels="false" v-model="formData.activities"></input-activity>
           </div>
           <div class="form-input">

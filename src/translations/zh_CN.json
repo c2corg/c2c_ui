@@ -902,7 +902,10 @@
     "Soft mobility outing": "软交通出行",
     "Sophie Picture Contest": "Sophie 摄影比赛",
     "Sort by": "排序方式",
-    "Source:": "来源：",
+    "Source:": {
+      "$$noContext": "来源：",
+      "data": "来源："
+    },
     "Speed": {
       "$$noContext": "速度",
       "Map controls": "速度"

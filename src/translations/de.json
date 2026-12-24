@@ -1910,7 +1910,10 @@
     "Sorry, euskara lang has been frozen. We're looking for a moderator, if you're interested, please contact board@camptocamp.org": "Leider wurde Baskisch eingefroren. Wir suchen einen Moderator. Bei Interesse wenden Sie sich bitte an board@camptocamp.org",
     "Sort by": "Sortieren nach",
     "Source unavailable": "Quelle nicht verfügbar",
-    "Source:": "Quelle:",
+    "Source:": {
+      "$$noContext": "Quelle:",
+      "data": "Quelle:"
+    },
     "South side: %{elevation}": "Südseite: %{elevation}",
     "Spam word in the title": "Spam-Wort im Titel",
     "Spam: its contributions are deleted, its forum account too": "Spam: Die Beiträge werden gelöscht, ebenso das Forumskonto.",

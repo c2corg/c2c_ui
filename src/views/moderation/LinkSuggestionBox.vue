@@ -101,7 +101,7 @@
               )
             }}
           </summary>
-          <p v-if="texts?.loading" class="has-text-grey" v-translate>Loading…</p>
+          <p v-if="texts?.loading" class="has-text-grey" v-translate>Loading...</p>
           <div v-for="([field, start, end], i) of suggestion.mentions" :key="i" class="mention">
             <p class="excerpt">
               <span class="field-name">{{ fieldLabel(field) }}</span>
