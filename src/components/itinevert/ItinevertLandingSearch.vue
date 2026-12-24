@@ -1,5 +1,41 @@
 <template>
   <form class="landing-search" @submit.prevent="search">
+    <fieldset class="landing-search-activities">
+      <legend>{{ $gettext('Activity') }}</legend>
+      <div class="landing-activities">
+        <button
+          v-for="item of activities"
+          :key="item"
+          type="button"
+          class="landing-activity"
+          :class="{ 'is-selected': activity === item }"
+          :aria-pressed="activity === item"
+          @click="activity = item"
+        >
+          <icon-activity :activity="item" class="landing-activity-icon" />
+          <span class="landing-activity-label">{{ $gettext(item, 'activities') }}</span>
+        </button>
+      </div>
+    </fieldset>
+
+    <fieldset class="landing-search-levels">
+      <legend>{{ $gettext('My level') }}</legend>
+      <div class="landing-levels">
+        <button
+          v-for="item of levels"
+          :key="item"
+          type="button"
+          class="landing-level"
+          :class="{ 'is-selected': level === item, 'is-dangerous': item === dangerousLevel }"
+          :aria-pressed="level === item"
+          @click="level = item"
+        >
+          <strong class="landing-level-title">{{ levelTitle(item) }}</strong>
+          <span class="landing-level-summary">{{ summaryOf(item) }}</span>
+        </button>
+      </div>
+    </fieldset>
+
     <div class="landing-search-fields">
       <div class="landing-search-field">
         <!-- the input of input-address takes no id: a caption, not a label -->
@@ -43,57 +79,18 @@
       <div class="landing-search-field">
         <label :for="`${id}-date`">{{ $gettext('On') }}</label>
         <input :id="`${id}-date`" v-model="date" type="date" class="input" :min="today" :max="maxDate" required />
-        <span class="landing-search-note">
-          {{
-            $gettext('The public transport timetables are only known for the current season, about three months ahead.')
-          }}
-        </span>
       </div>
-    </div>
-
-    <fieldset class="landing-search-activities">
-      <legend>{{ $gettext('Activity') }}</legend>
-      <div class="landing-activities">
-        <button
-          v-for="item of activities"
-          :key="item"
-          type="button"
-          class="landing-activity"
-          :class="{ 'is-selected': activity === item }"
-          :aria-pressed="activity === item"
-          @click="activity = item"
-        >
-          <icon-activity :activity="item" />
-          <span>{{ $gettext(item, 'activities') }}</span>
+      <div class="landing-search-actions">
+        <button type="submit" class="button is-primary is-medium" :disabled="!origin || !date || searching">
+          <fa-icon v-if="searching" icon="circle-notch" spin aria-hidden="true" />
+          <fa-icon v-else icon="search" aria-hidden="true" />
+          <span>{{ $gettext('See the reachable routes') }}</span>
         </button>
       </div>
-    </fieldset>
-
-    <fieldset class="landing-search-levels">
-      <legend>{{ $gettext('My level') }}</legend>
-      <div class="landing-levels">
-        <button
-          v-for="item of levels"
-          :key="item"
-          type="button"
-          class="landing-level"
-          :class="{ 'is-selected': level === item, 'is-dangerous': item === dangerousLevel }"
-          :aria-pressed="level === item"
-          @click="level = item"
-        >
-          <strong class="landing-level-title">{{ levelTitle(item) }}</strong>
-          <span class="landing-level-summary">{{ summaryOf(item) }}</span>
-        </button>
-      </div>
-    </fieldset>
-
-    <div class="landing-search-actions">
-      <button type="submit" class="button is-primary is-medium" :disabled="!origin || !date || searching">
-        <fa-icon v-if="searching" icon="circle-notch" spin aria-hidden="true" />
-        <fa-icon v-else icon="search" aria-hidden="true" />
-        <span>{{ $gettext('See the reachable routes') }}</span>
-      </button>
     </div>
+    <p class="landing-search-note">
+      {{ $gettext('The public transport timetables are only known for the current season, about three months ahead.') }}
+    </p>
     <p v-if="errorMessage" class="landing-search-error">{{ errorMessage }}</p>
   </form>
 </template>
@@ -211,34 +208,20 @@ async function search() {
 <style scoped>
 @import '@/assets/css/media.css';
 
-.landing-search-fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: 1rem;
-  align-items: start;
-}
-
-.landing-search-field {
+/* a box of its own, as in the mockup: activity, level, then where and when */
+.landing-search {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
-
-  label,
-  legend,
-  .landing-search-caption {
-    font-weight: bold;
-  }
-}
-
-.landing-search-note {
-  color: var(--c2c-grey-dark);
-  font-size: 0.85rem;
-  font-style: italic;
+  gap: 1.5rem;
+  padding: 1.5rem;
+  border-radius: var(--c2c-radius);
+  background: var(--app-surface);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
 }
 
 .landing-search-activities,
 .landing-search-levels {
-  margin-top: 1.5rem;
+  margin: 0;
   border: 0;
   padding: 0;
   min-width: 0;
@@ -249,10 +232,11 @@ async function search() {
   }
 }
 
+/* the round icons of the activity filter of the topoguide */
 .landing-activities {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 0.25rem;
 }
 
 .landing-activity {
@@ -260,20 +244,40 @@ async function search() {
   flex-direction: column;
   align-items: center;
   gap: 0.25rem;
-  min-width: 5.5rem;
-  padding: 0.5rem 0.75rem;
-  border: 2px solid var(--c2c-grey-light);
-  border-radius: 0.5rem;
-  background: var(--c2c-white);
+  width: 6.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c2c-grey-dark);
   font: inherit;
   font-size: 0.85rem;
+  text-align: center;
   cursor: pointer;
 
+  &:hover .landing-activity-icon {
+    box-shadow: 2px 2px 6px var(--c2c-grey-darker);
+  }
+
   &.is-selected {
-    border-color: var(--c2c-primary);
-    background: var(--c2c-primary-light);
+    color: var(--c2c-primary);
     font-weight: bold;
   }
+}
+
+.landing-activity-icon {
+  font-size: 40px;
+  border-radius: 100%;
+  background: var(--c2c-white);
+  box-shadow: 2px 2px 4px var(--c2c-grey);
+}
+
+.landing-activity-label {
+  color: var(--c2c-text);
+}
+
+/* the round icons draw no edge on a dark surface: a thin outline instead */
+html[data-theme='dark'] .landing-activity-icon {
+  box-shadow: 0 0 0 1px var(--app-dark-border);
 }
 
 .landing-levels {
@@ -291,7 +295,8 @@ async function search() {
   padding: 1rem;
   border: 2px solid var(--c2c-grey-light);
   border-radius: 0.5rem;
-  background: var(--c2c-white);
+  background: var(--app-surface);
+  color: var(--c2c-text);
   text-align: left;
   cursor: pointer;
 
@@ -321,6 +326,26 @@ async function search() {
   font-size: 0.9rem;
 }
 
+/* the town, the hub, the date and the button on one row */
+.landing-search-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 1rem;
+  align-items: end;
+}
+
+.landing-search-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+
+  label,
+  .landing-search-caption {
+    font-weight: bold;
+  }
+}
+
 .landing-search-hub {
   display: flex;
   align-items: center;
@@ -333,12 +358,18 @@ async function search() {
   cursor: help;
 }
 
-.landing-search-actions {
-  margin-top: 1.5rem;
+.landing-search-actions .button {
+  width: 100%;
+}
+
+.landing-search-note {
+  margin-top: -0.75rem;
+  color: var(--c2c-grey-dark);
+  font-size: 0.85rem;
+  font-style: italic;
 }
 
 .landing-search-error {
-  margin-top: 0.5rem;
   color: var(--c2c-danger);
 }
 </style>

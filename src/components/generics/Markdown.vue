@@ -33,12 +33,20 @@ import {
   getThumbnailSize,
   type ImageSize,
 } from '@/js/image-urls';
-import { layoutCards, layoutTabs, readModules } from '@/js/layout-blocks';
+import { type CardKind, layoutCards, layoutTabs, readModules } from '@/js/layout-blocks';
 import { injectLinkMarks, linkMarkRoute, markLinks } from '@/js/link-marks';
 import { addLinkPreview, closeGoneLinkPreview } from '@/js/link-preview-loader';
 import { moduleOf } from '@/js/markdown-modules';
 import { loadSanitizer } from '@/js/sanitizer';
-import { addPlayButtons, addThumbnails, applyCredits, videoKeys } from '@/js/video-links';
+import {
+  addPlayButtons,
+  addThumbnails,
+  applyCredits,
+  playButtonOf,
+  readVideoLink,
+  videoKey,
+  videoKeys,
+} from '@/js/video-links';
 import type { ViewerImage } from '@/js/vue-plugins/image-viewer';
 
 // copied from vue router : https://github.com/vuejs/vue-router/blob/dev/src/components/link.js
@@ -142,6 +150,19 @@ function loadAllImages() {
 }
 
 // the last content asked: a content changed while DOMPurify loads is not shown
+/** The icons of the thumbnails of the cards (layout-blocks.ts), by the kind of the card */
+function cardIcons(): Partial<Record<CardKind, string>> {
+  return {
+    video: iconSvg('play'),
+    forum: iconSvg('comments'),
+    article: iconSvg('newspaper'),
+    document: iconSvg('file-lines'),
+    outing: iconSvg('flag-checkered'),
+    route: iconSvg('route'),
+    link: iconSvg('link'),
+  };
+}
+
 let computing = 0;
 
 async function compute() {
@@ -186,16 +207,27 @@ async function compute() {
     addClasses('table[c2c\\:role=ltag]', ['table']);
 
     // the layout blocks (layout-blocks.ts): before the play buttons, which go with the links of the cards
-    layoutCards(container, {
-      video: $gettext('Video'),
-      forum: $gettext('Forum'),
-      article: $gettext('Article'),
-      outing: $gettext('Outing'),
-      route: $gettext('Route'),
-      document: $gettext('Document'),
-      link: $gettext('Link'),
-      text: '',
-    });
+    layoutCards(
+      container,
+      {
+        video: $gettext('Video'),
+        forum: $gettext('Forum'),
+        article: $gettext('Article'),
+        outing: $gettext('Outing'),
+        route: $gettext('Route'),
+        document: $gettext('Document'),
+        link: $gettext('Link'),
+        text: '',
+      },
+      {
+        thumbnailUrl: (link) => {
+          const ref = readVideoLink(link);
+          return ref ? c2c.videoThumbnailUrl(videoKey(ref)) : null;
+        },
+        icons: cardIcons(),
+        play: (link) => playButtonOf(link)?.click(),
+      }
+    );
     layoutTabs(container, { tabs: $gettext('Tabs') });
     moduleSlots.value = readModules(container).flatMap((slot, key) => {
       const module = moduleOf(slot.name);
@@ -545,7 +577,7 @@ div[c2c\:role='cards'] {
   }
 }
 
-/* a strip of the colour of the kind: the events of the forum in orange, the videos in blue... */
+/* a strip of the colour of the kind (the events of the forum in orange, the videos in blue...), or a thumbnail */
 .markdown-card-band {
   height: 0.4rem;
   background: var(--c2c-grey-light);
@@ -564,6 +596,67 @@ div[c2c\:role='cards'] {
   .is-route > & {
     background: var(--c2c-info);
   }
+}
+
+/* the cards of the films and events to look at: the image of the video, else the icon of the kind */
+.markdown-card-thumbnail {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  color: var(--c2c-white);
+  font-size: 2.5rem;
+
+  svg {
+    height: 1em;
+  }
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  &.has-image {
+    position: relative;
+    z-index: 1;
+    cursor: pointer;
+
+    /* the play mark over the image */
+    &::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 3.5rem;
+      height: 3.5rem;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      background: rgb(0 0 0 / 60%);
+    }
+
+    &::before {
+      content: '';
+      position: absolute;
+      z-index: 1;
+      top: 50%;
+      left: 50%;
+      border-style: solid;
+      border-width: 0.7rem 0 0.7rem 1.2rem;
+      border-color: transparent transparent transparent var(--c2c-white);
+      transform: translate(-35%, -50%);
+    }
+  }
+}
+
+/* the video plays in the card, in place of its image */
+.markdown-card:has(.video-player) .markdown-card-thumbnail {
+  display: none;
+}
+
+.markdown-card-title .video-player {
+  margin-top: 0.5rem;
 }
 
 .markdown-card-body {

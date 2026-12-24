@@ -4,7 +4,7 @@ import { moduleOf } from './markdown-modules';
 
 describe('moduleOf', () => {
   it('knows the modules of the texts', () => {
-    for (const name of ['search', 'stats', 'outings', 'trips', 'events', 'ideas']) {
+    for (const name of ['search', 'stats', 'outings', 'trips', 'events', 'ideas', 'partners']) {
       expect(moduleOf(name)?.component).toBeTruthy();
     }
   });
