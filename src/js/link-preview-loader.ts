@@ -7,7 +7,7 @@ import { ref } from 'vue';
 import type { LinkTarget } from '@/js/link-preview';
 
 // the documents with a preview (v6_api GET /<type>s/:id/:lang/preview)
-const PREVIEWED_TYPES = ['route', 'waypoint', 'outing', 'article', 'book', 'image'];
+export const PREVIEWED_TYPES = ['route', 'waypoint', 'outing', 'article', 'book', 'image'];
 
 /** True once a preview opens: App.vue then renders (and loads) LinkPreview */
 export const linkPreviewRequested = ref(false);

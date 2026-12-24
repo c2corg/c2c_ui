@@ -141,6 +141,21 @@ describe('layoutCards', () => {
     expect(cards[3].querySelector('.markdown-card-title img')?.getAttribute('c2c:document-id')).toBe('3');
   });
 
+  it('gives a photo band to the cards whose document shows its preview', () => {
+    const container = containerOf(
+      '<div c2c:role="cards"><p>' +
+        '<a c2c:role="internal-link" c2c:document-type="articles" c2c:document-id="1">Grenoble</a><br>' +
+        '<a href="https://example.org/">Elsewhere</a>' +
+        '</p></div>'
+    );
+    layoutCards(container, { preview: (link) => link.getAttribute('c2c:role') === 'internal-link' });
+    const cards = Array.from(container.querySelectorAll('.markdown-card'));
+
+    expect(cards[0].classList.contains('has-preview')).toBe(true);
+    expect(cards[0].firstElementChild?.className).toBe('markdown-card-photo');
+    expect(cards[1].classList.contains('has-preview')).toBe(false);
+  });
+
   it('knows the kind of a link', () => {
     expect(cardKind(null)).toBe('text');
     const link = (attributes: string) => {

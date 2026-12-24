@@ -9,12 +9,9 @@
  */
 import { shallowRef } from 'vue';
 
-import c2c from '@/js/apis/c2c';
-import type DocumentService from '@/js/apis/c2c/DocumentService';
-import { isHttpError } from '@/js/apis/http';
+import { type DocumentPreview, loadPreview } from '@/js/document-preview';
 import { getImageUrl, type Image } from '@/js/image-urls';
 import { canHover, linkPreviewRequested } from '@/js/link-preview-loader';
-import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
 // how long the mouse stays on a link before its popup opens: long enough not to open it when the mouse only passes
 const OPEN_DELAY = 300;
@@ -26,10 +23,8 @@ const NEXT_OPEN_DELAY = 120;
 const CLOSE_DELAY = 250;
 // an answer slower than this: the popup opens without waiting for it, with grey lines
 const SLOW_DELAY = 200;
-// how long a preview is kept, in case the document changes
-const CACHE_AGE = 5 * 60 * 1000;
-
-export type DocumentPreview = C2cDocument & { image?: Image | null };
+// the documents and their cache: document-preview.ts, shared with the cards of the texts
+export type { DocumentPreview } from '@/js/document-preview';
 
 export type PreviewedLink = {
   anchor: HTMLElement;
@@ -59,35 +54,6 @@ let asked: PreviewedLink | null = null;
 let mouseOn: HTMLElement | null = null;
 // the last link asked for, by the mouse or the keyboard: its popup is open or about to
 let wanted: HTMLElement | null = null;
-
-const cache = new Map<string, { time: number; preview: Promise<DocumentPreview | null> }>();
-
-async function fetchPreview(documentType: string, id: number, lang: string): Promise<DocumentPreview | null> {
-  const service = c2c[documentType as 'route'] as DocumentService;
-  let { data } = await service.getPreview(id, lang);
-  if ('redirects_to' in data && data.redirects_to) {
-    // a merged document: the one it was merged into
-    ({ data } = await service.getPreview(data.redirects_to, lang));
-  }
-  return 'document_id' in data ? (data as DocumentPreview) : null;
-}
-
-function loadPreview({ documentType, id, lang }: LinkTarget): Promise<DocumentPreview | null> {
-  const key = `${documentType}/${id}/${lang}`;
-  const cached = cache.get(key);
-  if (cached && Date.now() - cached.time < CACHE_AGE) {
-    return cached.preview;
-  }
-  const preview = fetchPreview(documentType, id, lang).catch((error: unknown) => {
-    // no such document: not asked again. Another error (network...) may not last
-    if (!isHttpError(error) || error.response?.status !== 404) {
-      cache.delete(key);
-    }
-    return null;
-  });
-  cache.set(key, { time: Date.now(), preview });
-  return preview;
-}
 
 /** Loads what the popup of a link shows, before it opens */
 async function loadEarly(anchor: HTMLElement, target: LinkTarget) {
