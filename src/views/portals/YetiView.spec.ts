@@ -112,6 +112,20 @@ describe('YetiView tabs', () => {
     expect((Yetix.tabs as { id: string }[]).map((tab) => tab.id)).toContain('bulletin');
   });
 
+  it('shows the tab of the bulletin again when the same region is clicked from another tab', async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    mountView();
+    const bulletin = { regionId: 'FR-03', name: 'Mont Blanc' };
+    Yetix.setSelectedBulletin({ ...bulletin });
+    await flushPromises();
+    expect(Yetix.activeTab).toBe(4);
+
+    Yetix.setActiveTab(1);
+    Yetix.setSelectedBulletin({ ...bulletin });
+    await flushPromises();
+    expect(Yetix.activeTab).toBe(4);
+  });
+
   it('ignores a bulletin that is no region id', () => {
     routeQuery.value = { bulletin: '<script>' };
     mountView();

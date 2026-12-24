@@ -77,7 +77,7 @@
       <fieldset class="group-fields">
         <legend class="is-sr-only">{{ $gettext('Snow figures') }}</legend>
         <label class="control-field">
-          <span class="control-label">{{ $gettext('New snow over') }}</span>
+          <span class="control-label">{{ $gettext('New snow over', 'number of days') }}</span>
           <span class="select is-small">
             <select data-test="window" :value="state.window" @change="set({ window: Number(value($event)) })">
               <option v-for="n of MAX_WINDOW" :key="n" :value="n">{{ $ngettext('%{n} day', '%{n} days', n) }}</option>

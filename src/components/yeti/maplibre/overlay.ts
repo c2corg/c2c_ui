@@ -4,7 +4,7 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { effectScope, type EffectScope } from 'vue';
 
-import type { MapAnchors, MapContext, MapPointerHandler } from '@/components/map/map-extension';
+import type { MapAnchors, MapContext, MapPointerHandler, OverlaySheet } from '@/components/map/map-extension';
 import type { OverlayPopup } from '@/components/map/overlay-popup';
 import type { SelectedBulletin } from '@/components/yeti/yetix-types';
 
@@ -12,13 +12,17 @@ import type { SelectedBulletin } from '@/components/yeti/yetix-types';
 export type Translate = (text: string, context?: string) => string;
 
 // What the page gives the overlays besides the map: what they ask of it (MapContext), the chain of the clicks and hovers
-// of C2cMap, a popup, the credits of the data they show (an empty list takes the ones of the owner away), and where the
-// detail of a bulletin goes
+// of C2cMap, a popup, the sheet of the map, the credits of the data they show (an empty list takes the ones of the owner
+// away), and where the detail of a bulletin goes
 export interface OverlayHost extends MapContext {
   addPointerHandler(handler: MapPointerHandler): () => void;
   popup: OverlayPopup;
+  sheet: OverlaySheet;
   setAttributions(owner: string, credits: string[]): void;
   openBulletin(bulletin: SelectedBulletin): void;
+  // a click on a region opens its bulletin at once, where it does not cover the map (the panel of Yeti), without the card
+  // that leads to it on the other maps
+  directBulletin?: boolean;
 }
 
 export interface YetiOverlay {

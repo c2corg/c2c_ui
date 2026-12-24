@@ -131,7 +131,8 @@
           <div style="clear: both" />
         </div>
 
-        <transports-box :document="document" />
+        <!-- useless on paper: not printed, and not loaded at all (stops, map) in the printing view -->
+        <transports-box v-if="!isPrintingView" class="no-print" :document="document" />
 
         <routes-box :document="document" hide-buttons disable-activity-split />
         <images-box :document="document" />

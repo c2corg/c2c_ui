@@ -35,7 +35,7 @@
           {{ $gettext('Snow depth') }} <span class="unit">(cm)</span>
         </th>
         <th v-if="columns.line" scope="colgroup" colspan="2" class="col-group">
-          {{ $gettext('Snow line') }} <span class="unit">(m)</span>
+          {{ $gettext('Snow line', 'lower limit of the snow cover') }} <span class="unit">(m)</span>
         </th>
         <sort-header v-if="columns.distance" v-bind="header('distance')" rowspan="2" class="col-distance">
           {{ labels.distance }}
