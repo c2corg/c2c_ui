@@ -1,7 +1,12 @@
 <template>
   <div class="modal" :class="{ 'is-active': visible, 'is-wide': wide }">
     <div class="modal-background" @click="hide" />
-    <div class="modal-card" role="dialog" :aria-labelledby="$slots.title ? titleId : undefined">
+    <div
+      class="modal-card"
+      role="dialog"
+      :aria-labelledby="$slots.title ? titleId : undefined"
+      :aria-label="$slots.title ? undefined : label"
+    >
       <header v-if="$slots.title" class="modal-card-head" :class="{ 'has-actions': $slots.actions }">
         <p :id="titleId" class="modal-card-title">
           <slot name="title">Modal title</slot>
@@ -28,6 +33,11 @@ import { useModal } from '@/js/composables/modal';
 import { useUid } from '@/js/uid';
 
 defineProps({
+  // names the dialog without a title for the screen readers
+  label: {
+    type: String,
+    default: undefined,
+  },
   wide: {
     type: Boolean,
     default: false,

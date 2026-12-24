@@ -1,5 +1,5 @@
 <template>
-  <modal-card ref="modal" class="images-uploader" wide>
+  <modal-card ref="modal" class="images-uploader" :label="$gettext('Add images')" wide>
     <div class="columns is-multiline images-uploader-files">
       <div
         v-for="(image, key) of images"

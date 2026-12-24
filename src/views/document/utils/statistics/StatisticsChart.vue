@@ -107,6 +107,8 @@ function axes(): Axis[] {
 }
 
 const AXIS_WIDTH = 48;
+// the one of its style, below
+const TOOLTIP_WIDTH = 200;
 // the chart is never higher than this times its width (a phone held upright would stretch it)
 const MAX_ASPECT_RATIO = 1.2;
 
@@ -280,9 +282,10 @@ function draw() {
           color: SERIES_COLORS[line.key],
         })),
     ];
-    // the tooltip on the side of the cursor with the most room
-    const left = margin.left + cx;
-    tooltip.value = { left: left > width / 2 ? left - 212 : left + 12, rows, touch };
+    // the tooltip on the side of the cursor with the most room, within the chart: on a phone, neither side has enough
+    const at = margin.left + cx;
+    const beside = at > width / 2 ? at - TOOLTIP_WIDTH - 12 : at + 12;
+    tooltip.value = { left: Math.max(0, Math.min(beside, width - TOOLTIP_WIDTH)), rows, touch };
 
     emitCursorMoveEvent(props.coords[index]);
   }

@@ -663,7 +663,12 @@
     <!-- the bulletin of a region, over the page: what is being edited or read there stays. Over the whole page, but in
          full screen, which only shows what is in its element -->
     <teleport to="body" :disabled="isFullscreen">
-      <modal-card v-if="openedBulletin" ref="bulletinModal" @hide="openedBulletin = null">
+      <modal-card
+        v-if="openedBulletin"
+        ref="bulletinModal"
+        :label="$gettext('Avalanche bulletin')"
+        @hide="openedBulletin = null"
+      >
         <bulletin-detail :selected="openedBulletin" @close="openedBulletin = null" />
       </modal-card>
     </teleport>

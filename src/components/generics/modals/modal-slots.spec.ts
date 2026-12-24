@@ -63,8 +63,10 @@ describe('ModalCard slots', () => {
     expect(wrapper.find('.modal-card-foot').text()).toBe('Save');
   });
 
-  it('renders no header without a title', () => {
-    const wrapper = mount(parent(`<modal-card><p>Body</p></modal-card>`));
+  it('renders no header without a title, but a name for the screen readers', () => {
+    const wrapper = mount(parent(`<modal-card label="Add images"><p>Body</p></modal-card>`));
+
+    expect(wrapper.find('[role=dialog]').attributes('aria-label')).toBe('Add images');
 
     expect(wrapper.find('.modal-card-head').exists()).toBe(false);
     expect(wrapper.find('.modal-card-body').text()).toBe('Body');
