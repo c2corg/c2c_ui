@@ -110,7 +110,7 @@ describe('CameraView', () => {
   it('closes the sheet of a summit first on Escape, then the view', async () => {
     const wrapper = mountView();
     await flushPromises();
-    const vm = wrapper.vm as unknown as { selected: object | null; closeSheet: () => boolean };
+    const vm = wrapper.vm as unknown as { selected: object | null; stepBack: () => boolean };
     const peak = { id: 7, title: 'Peak', type: 'summit', elevation: 3000, azimuth: 0, angle: 0, distance: 900 };
     const escape = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     vm.selected = peak;
@@ -123,8 +123,8 @@ describe('CameraView', () => {
     expect(wrapper.emitted('close')).toHaveLength(1);
     // what the map asks when Escape leaves the full screen
     vm.selected = peak;
-    expect(vm.closeSheet()).toBe(true);
-    expect(vm.closeSheet()).toBe(false);
+    expect(vm.stepBack()).toBe(true);
+    expect(vm.stepBack()).toBe(false);
     wrapper.unmount();
   });
 

@@ -24,7 +24,7 @@ import { useOfflineStore } from '@/stores/offline';
 
 vi.mock('maplibre-gl', () => import('./maplibre-mock'));
 // whether the camera view had the sheet of a summit to close
-const { closeSummitSheet } = vi.hoisted(() => ({ closeSummitSheet: vi.fn(() => false) }));
+const { stepBack } = vi.hoisted(() => ({ stepBack: vi.fn(() => false) }));
 // the camera view (its own specs: panorama-camera.spec.ts, panorama.spec.ts): what it is given, its events
 vi.mock('./CameraView.vue', async () => {
   const { defineComponent, h } = await import('vue');
@@ -40,7 +40,7 @@ vi.mock('./CameraView.vue', async () => {
       },
       emits: ['close', 'show', 'open'],
       setup: (props, { expose }) => {
-        expose({ closeSheet: () => closeSummitSheet() });
+        expose({ stepBack: () => stepBack() });
         return () =>
           h('div', {
             class: 'camera-view-stub',
@@ -1333,6 +1333,20 @@ describe('C2cMap', () => {
 
       expect(wrapper.find('.ol-track-panel').text()).toContain('Recent hike');
       expect(identify).toHaveBeenCalledTimes(1);
+
+      // the answer of a click followed by another, which a station takes: not wanted any more
+      let answer!: (value: unknown) => void;
+      identify.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)) as never);
+      clickAt(map);
+      await flushPromises();
+      const station: MapPointerHandler = { priority: 40, onClick: () => true };
+      (wrapper.vm as unknown as { addPointerHandler: (h: MapPointerHandler) => void }).addPointerHandler(station);
+      clickAt(map);
+      answer({
+        data: { results: [{ featureId: 1, layerBodId: 'ch.bafu.wrz-wildruhezonen_portal', attributes: {} }] },
+      });
+      await flushPromises();
+      expect(wrapper.find('.protection-sheet').exists()).toBe(false);
       wrapper.unmount();
     });
   });
@@ -4786,7 +4800,7 @@ describe('C2cMap', () => {
           expect(fullscreenElement).toBe(root);
 
           // Escape leaves the full screen: the sheet of a summit closed first, the view kept over the window
-          closeSummitSheet.mockReturnValueOnce(true);
+          stepBack.mockReturnValueOnce(true);
           await change(null);
           await flushPromises();
           expect(wrapper.find('.camera-view-stub').exists()).toBe(true);

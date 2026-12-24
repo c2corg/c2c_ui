@@ -231,6 +231,13 @@ describe('ImageViewer', () => {
     const afterEach = vi.fn();
     const removeAfterEach = router.afterEach(afterEach);
 
+    // an Escape that a modal over it took is not for the viewer
+    const taken = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+    taken.preventDefault();
+    window.dispatchEvent(taken);
+    await flushPromises();
+    expect(wrapper.find('.image-viewer').exists()).toBe(true);
+
     const back = popstate();
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     await back;
