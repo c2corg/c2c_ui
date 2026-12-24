@@ -130,7 +130,7 @@ describe('useModal', () => {
 
   it('shows and hides, telling its parent, and hides on Escape', async () => {
     const events: string[] = [];
-    const modal = scope.run(() => useModal((event: string) => events.push(event)))!;
+    const modal = scope.run(() => useModal((event: string) => events.push(event), ref(null)))!;
 
     modal.show();
     expect(modal.visible.value).toBe(true);

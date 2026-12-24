@@ -2,8 +2,11 @@
   <div class="modal" :class="{ 'is-active': visible, 'is-wide': wide }">
     <div class="modal-background" @click="hide" />
     <div
+      ref="dialog"
       class="modal-card"
       role="dialog"
+      aria-modal="true"
+      tabindex="-1"
       :aria-labelledby="$slots.title ? titleId : undefined"
       :aria-label="$slots.title ? undefined : label"
     >
@@ -28,6 +31,8 @@
 </template>
 
 <script setup lang="ts">
+import { useTemplateRef } from 'vue';
+
 import CloseButton from '@/components/generics/buttons/CloseButton.vue';
 import { useModal } from '@/js/composables/modal';
 import { useUid } from '@/js/uid';
@@ -49,13 +54,19 @@ const titleId = `modal-title-${uid}`;
 
 const emit = defineEmits<{ show: []; hide: [] }>();
 
-const { visible, show, hide } = useModal(emit);
+const dialog = useTemplateRef<HTMLElement>('dialog');
+const { visible, show, hide } = useModal(emit, dialog);
 
 // the parents show and hide it through a template ref
 defineExpose({ visible, show, hide });
 </script>
 
 <style scoped>
+/* it takes the focus when it opens, with no ring around the whole dialog */
+.modal-card:focus {
+  outline: none;
+}
+
 /* the title, the links and the close button wrap on a narrow screen, rather than push the button out of the card */
 .has-actions {
   flex-wrap: wrap;
