@@ -52,6 +52,18 @@ describe('MobileMenu', () => {
     expect(wrapper.findComponent({ name: 'MenuFooter' }).exists()).toBe(true);
   });
 
+  it('leaves out the entries of the bottom bar', async () => {
+    const { wrapper } = await mountMenu();
+    useMobileMenuStore().toggle();
+    await flushPromises();
+
+    const items = wrapper.findComponent({ name: 'MenuEntries' }).props('items') as { key: string }[];
+    const keys = items.map((item) => item.key);
+    expect(keys).toContain('outings');
+    expect(keys).not.toContain('topoguide');
+    expect(keys).not.toContain('forum');
+  });
+
   it('closes with the page and with Escape', async () => {
     const { wrapper, router } = await mountMenu();
     const menu = useMobileMenuStore();

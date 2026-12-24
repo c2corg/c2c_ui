@@ -18,7 +18,7 @@
           </div>
           <div v-if="formData.searchKind.selected === 'route'" class="form-input">
             <!-- input for activities (only for routes) -->
-            <p class="input-label" v-translate>What activity(ies) would you like to do?</p>
+            <p class="input-label" v-translate>Which activities would you like to do?</p>
             <input-activity :document-type="'r'" :show-labels="false" v-model="formData.activities"></input-activity>
           </div>
           <div class="form-input">
@@ -943,23 +943,25 @@ onMounted(() => {
 }
 
 /* the dark theme of the app (src/stores/app-settings.ts, App.vue): dark date and hour fields */
-html[data-theme='dark'] .form-input .select-date-container .date-picker-container {
-  label {
-    color: var(--app-dark-text);
-    background-color: var(--app-dark-background);
-  }
-
-  .input-container {
-    border-color: var(--app-dark-border);
-
-    .date-input,
-    .hour-input {
+@media screen {
+  html[data-theme='dark'] .form-input .select-date-container .date-picker-container {
+    label {
       color: var(--app-dark-text);
-      background-color: var(--app-dark-field);
+      background-color: var(--app-dark-background);
     }
 
-    .calendar-icon {
-      color: var(--c2c-grey-light);
+    .input-container {
+      border-color: var(--app-dark-border);
+
+      .date-input,
+      .hour-input {
+        color: var(--app-dark-text);
+        background-color: var(--app-dark-field);
+      }
+
+      .calendar-icon {
+        color: var(--c2c-grey-light);
+      }
     }
   }
 }

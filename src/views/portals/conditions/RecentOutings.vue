@@ -28,7 +28,12 @@
           <partner-outing-row v-for="outing of ofDay" :key="outing.id" :outing="outing" />
         </template>
         <p v-if="total > outings.length" class="is-size-7 is-italic">
-          {{ $gettext('The %{n} latest of %{total} outings', { n: outings.length, total }) }}
+          {{
+            $ngettext('The %{n} latest of %{total} outing', 'The %{n} latest of %{total} outings', total, {
+              n: outings.length,
+              total,
+            })
+          }}
         </p>
       </template>
     </div>

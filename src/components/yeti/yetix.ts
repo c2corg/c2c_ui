@@ -45,7 +45,8 @@ type Overlays = Partial<
     | 'romma'
     | 'flowcapt'
     | 'ffvl'
-    | 'areas',
+    | 'areas'
+    | 'airspaces',
     boolean
   >
 >;
@@ -130,6 +131,9 @@ const defaultState = () => ({
 
   ffvl: [] as FeatureProperties[],
   showFfvl: false,
+
+  // the airspaces of openAIP: vector tiles of the API, nothing in the store but whether they are shown
+  showAirspaces: false,
 
   mapZoom: 0,
   editMode: false,
@@ -245,6 +249,7 @@ export const useYetixStore = defineStore('yetix', () => {
   const dataAvalancheAll = computed(() => state.dataAvalancheAll);
   const ffvl = computed(() => state.ffvl);
   const showFfvl = computed(() => state.showFfvl);
+  const showAirspaces = computed(() => state.showAirspaces);
   const mapZoom = computed(() => state.mapZoom);
   const editMode = computed(() => state.editMode);
 
@@ -382,6 +387,10 @@ export const useYetixStore = defineStore('yetix', () => {
     state.showFfvl = showFfvl;
     if (persist) setOverlaysToLocalStorage({ ffvl: showFfvl });
   }
+  function setShowAirspaces(showAirspaces: boolean, persist = true) {
+    state.showAirspaces = showAirspaces;
+    if (persist) setOverlaysToLocalStorage({ airspaces: showAirspaces });
+  }
   function setMapZoom(mapZoom: number) {
     state.mapZoom = mapZoom;
   }
@@ -408,6 +417,7 @@ export const useYetixStore = defineStore('yetix', () => {
       romma: showRomma.value,
       flowcapt: showFlowcapt.value,
       ffvl: showFfvl.value,
+      airspaces: showAirspaces.value,
     }) as Overlays;
     setShowAvalancheBulletins(mapOverlays.avalanche!);
     setShowWinterRoute(mapOverlays.winterRoute!);
@@ -419,6 +429,8 @@ export const useYetixStore = defineStore('yetix', () => {
     setShowFfvl(mapOverlays.ffvl!, false);
     setShowAreas(!!mapOverlays.areas, false);
     state.dataAvalancheAll = !!mapOverlays.dataAvalancheAll;
+    // absent from what the devices stored before it: off
+    setShowAirspaces(mapOverlays.airspaces ?? false, false);
     // features (routeLayer)
     // first, get saved features
     const savedFeatures = (preferences.get('yeti-map-features', []) as number[][][]).map((line) =>
@@ -519,6 +531,7 @@ export const useYetixStore = defineStore('yetix', () => {
     dataAvalancheAll,
     ffvl,
     showFfvl,
+    showAirspaces,
     mapZoom,
     editMode,
     setTabs,
@@ -557,6 +570,7 @@ export const useYetixStore = defineStore('yetix', () => {
     setDataAvalancheAll,
     setFfvl,
     setShowFfvl,
+    setShowAirspaces,
     setMapZoom,
     setEditMode,
     setDefault,

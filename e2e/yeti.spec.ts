@@ -26,7 +26,7 @@ test('Yeti shows its map, and the down arrow on a tab moves the focus to its pan
 });
 
 // The regions of the bulletins cover the map: with them shown, a click on the map while the Météo tab is open must still
-// give the forecast of the place, not the popup of the region under it
+// give the forecast of the place, not the bulletin of the region under it
 test('Yeti: a click on the map gives the forecast, over the regions of the bulletins', async ({ page }) => {
   await page.addInitScript(() =>
     localStorage.setItem(
@@ -78,6 +78,7 @@ test('Yeti: a click on the map gives the forecast, over the regions of the bulle
 
   await expect(page.locator('iframe[src*="meteoblue.com"]')).toBeVisible();
   await expect(page.locator('.maplibregl-popup')).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Bulletin' })).toHaveCount(0);
 });
 
 // The site is served with a Content-Security-Policy that the server of these tests does not send: with it, the image of

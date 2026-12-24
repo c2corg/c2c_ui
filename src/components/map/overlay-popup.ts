@@ -38,7 +38,12 @@ export function panToShow(box: DOMRect, container: DOMRect, padding = VIEW_PADDI
   ];
 }
 
-export function createPopup(map: MapLibreMap, appContext: AppContext): OverlayPopup {
+// `onToggle` is told when a card opens (true) and when it goes (false), a card that replaces another included
+export function createPopup(
+  map: MapLibreMap,
+  appContext: AppContext,
+  onToggle?: (open: boolean) => void
+): OverlayPopup {
   const element = document.createElement('div');
   const popup = new Popup({
     closeButton: false,
@@ -68,6 +73,7 @@ export function createPopup(map: MapLibreMap, appContext: AppContext): OverlayPo
     current = undefined;
     resizes?.disconnect();
     render(null, element);
+    onToggle?.(false);
   });
   const owns = (owner?: PopupOwner) => owner === undefined || owner === current;
   const close = (owner?: PopupOwner) => {
@@ -84,6 +90,7 @@ export function createPopup(map: MapLibreMap, appContext: AppContext): OverlayPo
       render(vnode, element);
       current = owner;
       popup.setLngLat(lngLat).addTo(map);
+      onToggle?.(true);
       // observed once opened: it tells the size at once, the first time the map moves
       if (typeof ResizeObserver !== 'undefined') (resizes ??= new ResizeObserver(showWhole)).observe(element);
     },

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { describe, expect, it } from 'vitest';
 

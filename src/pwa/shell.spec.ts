@@ -1,3 +1,4 @@
+// @vitest-environment node
 // The page of the app kept for the offline starts
 import { afterEach, describe, expect, it, vi } from 'vitest';
 

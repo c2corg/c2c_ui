@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h } from 'vue';
 import { createMemoryHistory, createRouter as createVueRouter } from 'vue-router';

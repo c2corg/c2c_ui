@@ -123,7 +123,7 @@ const configs = (): IconOverlayConfig[] => {
       index: 7,
       color: FFVL_COLOR,
       images: () => ({ default: ffvlIcon() }),
-      selector: ($t) => ({ title: $t('FF Vol Libre'), image: 'ffvl.png', small: true }),
+      selector: ($t) => ({ title: $t('FFVL beacons'), image: 'ffvl.png', small: true }),
       card: (properties) => ({ component: FfvlPopup, props: { properties, color: FFVL_COLOR } }),
     },
   ];

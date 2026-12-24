@@ -99,8 +99,10 @@ onBeforeUnmount(() => {
 }
 
 /* the dark theme of the app (src/stores/app-settings.ts, App.vue): a dark window */
-html[data-theme='dark'] .gdpr-content {
-  background-color: var(--app-dark-surface);
-  color: var(--app-dark-text);
+@media screen {
+  html[data-theme='dark'] .gdpr-content {
+    background-color: var(--app-dark-surface);
+    color: var(--app-dark-text);
+  }
 }
 </style>

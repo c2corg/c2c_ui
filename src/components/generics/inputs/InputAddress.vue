@@ -359,40 +359,42 @@ onBeforeUnmount(() => {
 }
 
 /* the dark theme of the app (src/stores/app-settings.ts, App.vue): a dark field and list, as the inputs of Bulma */
-html[data-theme='dark'] .from-container {
-  background-color: var(--app-dark-field);
-  border-color: var(--app-dark-border);
+@media screen {
+  html[data-theme='dark'] .from-container {
+    background-color: var(--app-dark-field);
+    border-color: var(--app-dark-border);
 
-  .autocomplete-container {
-    .from-address {
-      color: var(--app-dark-text);
-    }
-
-    .autocomplete-results {
-      background-color: var(--app-dark-surface);
-      border-color: var(--app-dark-border);
-      scrollbar-color: var(--app-text-muted) var(--app-dark-surface);
-
-      ul li {
+    .autocomplete-container {
+      .from-address {
         color: var(--app-dark-text);
+      }
 
-        &:hover {
-          background-color: var(--app-dark-surface-hover);
-          color: var(--c2c-white);
-        }
+      .autocomplete-results {
+        background-color: var(--app-dark-surface);
+        border-color: var(--app-dark-border);
+        scrollbar-color: var(--app-text-muted) var(--app-dark-surface);
 
-        &:not(:last-child) {
-          border-bottom-color: var(--app-dark-border-light);
+        ul li {
+          color: var(--app-dark-text);
+
+          &:hover {
+            background-color: var(--app-dark-surface-hover);
+            color: var(--c2c-white);
+          }
+
+          &:not(:last-child) {
+            border-bottom-color: var(--app-dark-border-light);
+          }
         }
       }
     }
-  }
 
-  .geolocalisation {
-    background-color: var(--app-dark-field);
+    .geolocalisation {
+      background-color: var(--app-dark-field);
 
-    &:hover {
-      background-color: var(--app-dark-surface-hover);
+      &:hover {
+        background-color: var(--app-dark-surface-hover);
+      }
     }
   }
 }

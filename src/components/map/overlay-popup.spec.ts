@@ -54,6 +54,19 @@ describe('createPopup', () => {
     expect(content().querySelector('.card')).toBeNull();
     expect(popup.isOpen()).toBe(false);
   });
+  it('tells when a card opens and goes', () => {
+    const toggled: boolean[] = [];
+    const map = new FakeMap({
+      container: document.createElement('div'),
+      style: { version: 8, sources: {}, layers: [] },
+    } as never);
+    const popup = createPopup(map as never, createApp({})._context, (open) => toggled.push(open));
+    popup.open([6, 45], Card, { title: 'A' });
+    popup.open([6, 46], Card, { title: 'B' });
+    expect(toggled.at(-1)).toBe(true);
+    popup.close();
+    expect(toggled.at(-1)).toBe(false);
+  });
   it('is closed only by its owner, when there is one', () => {
     const { popup, fake } = newPopup();
     const mine = Symbol('mine');

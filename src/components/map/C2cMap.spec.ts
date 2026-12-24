@@ -1,7 +1,7 @@
 import { flushPromises } from '@vue/test-utils';
 import type { FeatureCollection } from 'geojson';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { defineComponent, h, reactive } from 'vue';
+import { type Component, defineComponent, h, reactive } from 'vue';
 import type { LocationQueryRaw, Router } from 'vue-router';
 
 import C2cMap from './C2cMap.vue';
@@ -23,6 +23,8 @@ import { useAppSettingsStore } from '@/stores/app-settings';
 import { useOfflineStore } from '@/stores/offline';
 
 vi.mock('maplibre-gl', () => import('./maplibre-mock'));
+// whether the camera view had the sheet of a summit to close
+const { stepBack } = vi.hoisted(() => ({ stepBack: vi.fn(() => false) }));
 // the camera view (its own specs: panorama-camera.spec.ts, panorama.spec.ts): what it is given, its events
 vi.mock('./CameraView.vue', async () => {
   const { defineComponent, h } = await import('vue');
@@ -37,13 +39,16 @@ vi.mock('./CameraView.vue', async () => {
         waypoints: { type: Array, default: () => [] },
       },
       emits: ['close', 'show', 'open'],
-      setup: (props) => () =>
-        h('div', {
-          class: 'camera-view-stub',
-          'data-position': JSON.stringify(props.position),
-          'data-lines': JSON.stringify(props.lines),
-          'data-waypoints': JSON.stringify((props.waypoints as { document_id: number }[]).map((w) => w.document_id)),
-        }),
+      setup: (props, { expose }) => {
+        expose({ stepBack: () => stepBack() });
+        return () =>
+          h('div', {
+            class: 'camera-view-stub',
+            'data-position': JSON.stringify(props.position),
+            'data-lines': JSON.stringify(props.lines),
+            'data-waypoints': JSON.stringify((props.waypoints as { document_id: number }[]).map((w) => w.document_id)),
+          });
+      },
     }),
   };
 });
@@ -358,11 +363,27 @@ describe('C2cMap', () => {
       try {
         const { wrapper, map } = await mountMap({ documents: [route, { ...route, document_id: 2 }] });
         vi.spyOn(c2c.route as DocumentService, 'get').mockReturnValue(new ApiData(new Promise(() => {})));
-        resized(300, 300);
+        // the observer of the map: the sheet has its own after
+        const resizeMap = resized;
+        resizeMap(300, 300);
         map.rendered = [
           { layer: { id: 'documents-icon' }, geometry: { type: 'Point' }, properties: { key: 'documents:r:2:point' } },
         ];
         click(map);
+        await flushPromises();
+        expect(wrapper.find('.document-sheet').classes()).toContain('is-below');
+
+        // on a page that fills the window, nothing scrolls to it: docked at the bottom of the window
+        document.body.classList.add('fills-window');
+        resizeMap(301, 300);
+        await flushPromises();
+        expect(wrapper.find('.document-sheet').classes()).toContain('is-docked');
+        expect(wrapper.find('.document-sheet').classes()).not.toContain('is-below');
+        expect(
+          wrapper.find<HTMLElement>('.document-sheet').element.style.getPropertyValue('--sheet-max-height')
+        ).toMatch(/px$/);
+        document.body.classList.remove('fills-window');
+        resizeMap(300, 300);
         await flushPromises();
         expect(wrapper.find('.document-sheet').classes()).toContain('is-below');
 
@@ -378,6 +399,21 @@ describe('C2cMap', () => {
       } finally {
         vi.stubGlobal('ResizeObserver', observer);
       }
+    });
+    it('scrolls the page to the sheet at the bottom of a map that goes under the window', async () => {
+      const { wrapper } = await mountMap({ documents: [] });
+      const scrollBy = vi.spyOn(window, 'scrollBy').mockReturnValue(undefined);
+      const rect = vi
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockReturnValue({ top: 200, bottom: window.innerHeight + 60 } as DOMRect);
+      wrapper.vm.openSheet(route as never);
+      await flushPromises();
+      expect(wrapper.find('.document-sheet').classes()).not.toContain('is-below');
+      // 60px out of sight, and the room kept under the sheet
+      expect(scrollBy).toHaveBeenCalledWith(expect.objectContaining({ top: 72 }));
+      rect.mockRestore();
+      scrollBy.mockRestore();
+      wrapper.unmount();
     });
     it('opens an outing of another site on its page there, in a new tab', async () => {
       const outing = {
@@ -732,7 +768,7 @@ describe('C2cMap', () => {
     await flushPromises();
     expect(map.layout['IGN maps'].visibility).toBe('visible');
     expect(map.layout['IGN Slopes'].visibility).toBe('visible');
-    expect(map.reloaded).toEqual(['IGN maps']);
+    expect(map.reloaded).toEqual(['IGN maps', 'IGN maps detail']);
     expect(wrapper.find('.c2c-map-offline-chip').exists()).toBe(false);
     wrapper.unmount();
   });
@@ -1167,6 +1203,22 @@ describe('C2cMap', () => {
         ['Hike', '/outings/1'],
       ]);
       expect(links[0].attributes('target')).toBe('_blank');
+
+      // Escape goes back from the sheet of a track to the list, then closes the list
+      vi.spyOn(c2c.outing as DocumentService, 'get').mockReturnValue(new ApiData(new Promise(() => {})));
+      const escape = async () => {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        await flushPromises();
+      };
+      await links[1].trigger('click');
+      await flushPromises();
+      expect(wrapper.find('.document-sheet').exists()).toBe(true);
+      await escape();
+      expect(wrapper.find('.document-sheet').exists()).toBe(false);
+      expect(wrapper.find('.ol-track-panel').isVisible()).toBe(true);
+      expect(wrapper.findAll('.ol-track-panel li a')).toHaveLength(2);
+      await escape();
+      expect(wrapper.findAll('.ol-track-panel li a')).toHaveLength(0);
       wrapper.unmount();
     });
   });
@@ -1283,6 +1335,29 @@ describe('C2cMap', () => {
 
       expect(wrapper.find('.ol-track-panel').text()).toContain('Recent hike');
       expect(identify).toHaveBeenCalledTimes(1);
+
+      // the answer of a click followed by another, which a station takes: not wanted any more
+      let answer!: (value: unknown) => void;
+      identify.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)) as never);
+      clickAt(map);
+      await flushPromises();
+      const station: MapPointerHandler = { priority: 40, onClick: () => true };
+      (wrapper.vm as unknown as { addPointerHandler: (h: MapPointerHandler) => void }).addPointerHandler(station);
+      clickAt(map);
+      answer({
+        data: {
+          results: [
+            {
+              featureId: 1,
+              layerBodId: 'ch.bafu.wrz-wildruhezonen_portal',
+              attributes: {},
+              geometry: { type: 'MultiPolygon' },
+            },
+          ],
+        },
+      });
+      await flushPromises();
+      expect(wrapper.find('.protection-sheet').exists()).toBe(false);
       wrapper.unmount();
     });
   });
@@ -2425,7 +2500,7 @@ describe('C2cMap', () => {
           'Nivose beacons',
           'ROMMA stations',
           'FlowCapt sensors',
-          'FF Vol Libre',
+          'FFVL beacons',
         ])
       );
       const yetix = useYetixStore();
@@ -2464,7 +2539,7 @@ describe('C2cMap', () => {
         'Nivose beacons',
         'ROMMA stations',
         'FlowCapt sensors',
-        'FF Vol Libre',
+        'FFVL beacons',
       ]);
       offered.wrapper.unmount();
 
@@ -2496,6 +2571,75 @@ describe('C2cMap', () => {
       expect([yetix.showAvalancheBulletins, yetix.showWinterRoute, yetix.showDataAvalanche, yetix.showNivoses]).toEqual(
         [true, true, true, true]
       );
+      wrapper.unmount();
+    });
+
+    it('offers the airspaces only where the page says so, off, then drawn, credited and in the URL', async () => {
+      const elsewhere = await mountMap({ documents: [] });
+      expect(chips(elsewhere.wrapper)).not.toContain('Airspaces');
+      elsewhere.wrapper.unmount();
+
+      const { wrapper, map, router } = await mountMap({ documents: [], airspacesOverlay: true, syncUrl: true }, '/map');
+      const titles = chips(wrapper);
+      expect(titles.indexOf('Airspaces')).toBe(titles.indexOf('FFVL beacons') + 1);
+      expect(map.layout['airspaces-fill'].visibility).toBe('none');
+      expect(wrapper.find('.ol-attribution').text()).not.toContain('openAIP');
+
+      await wrapper
+        .findAll('.overlay-chip')
+        .find((chip) => chip.find('.overlay-chip-title').text() === 'Airspaces')!
+        .trigger('click');
+      await flushPromises();
+      expect(useYetixStore().showAirspaces).toBe(true);
+      expect(map.layout['airspaces-fill'].visibility).toBe('visible');
+      expect(wrapper.find('.ol-attribution').text()).toContain('openAIP');
+      expect(router.currentRoute.value.query.overlays).toBe('airspaces');
+      useYetixStore().setShowAirspaces(false);
+      wrapper.unmount();
+    });
+
+    it('opens the card of the airspaces in the sheet of the map, as that of a sensitive area', async () => {
+      const { wrapper, map } = await mountMap({ documents: [], airspacesOverlay: true });
+      useYetixStore().setShowAirspaces(true, false);
+      await flushPromises();
+      const click = () =>
+        map.fire('click', { point: { x: 10, y: 10 }, lngLat: { lng: 6.1, lat: 45.9 }, originalEvent: {} });
+      const sheet = () => wrapper.find('.c2c-map > .airspace-sheet');
+      map.rendered = [
+        {
+          layer: { id: 'airspaces-fill' },
+          geometry: { type: 'Polygon' },
+          properties: { openaip_id: 'ctr', name: 'CTR Annecy', type: 4, lower_value: 0, lower_unit: 1, lower_datum: 0 },
+        },
+      ];
+      click();
+      await flushPromises();
+      // not in the popup of the map, which hid the map and the airspace
+      expect(state.popups.every((popup) => !popup.isOpen())).toBe(true);
+      expect(sheet().exists()).toBe(true);
+      expect(sheet().find('h2').text()).toBe('Airspaces');
+      expect(sheet().text()).toContain('CTR Annecy');
+      expect(sheet().text()).toContain('openAIP');
+
+      await sheet().find('button[aria-label="Close"]').trigger('click');
+      expect(sheet().exists()).toBe(false);
+      click();
+      await flushPromises();
+      expect(sheet().exists()).toBe(true);
+      // a click where there is none closes it, and so does hiding them
+      map.rendered = [];
+      click();
+      await flushPromises();
+      expect(sheet().exists()).toBe(false);
+      map.rendered = [
+        { layer: { id: 'airspaces-fill' }, geometry: { type: 'Polygon' }, properties: { openaip_id: 'ctr', type: 4 } },
+      ];
+      click();
+      await flushPromises();
+      expect(sheet().exists()).toBe(true);
+      useYetixStore().setShowAirspaces(false, false);
+      await flushPromises();
+      expect(sheet().exists()).toBe(false);
       wrapper.unmount();
     });
   });
@@ -3250,10 +3394,12 @@ describe('C2cMap', () => {
       const clickOn = (map: FakeMap, originalEvent: Record<string, unknown> = { pointerType: 'mouse' }) =>
         map.fire('click', { point: { x: 10, y: 10 }, lngLat: { lng: 6.8, lat: 45.9 }, originalEvent });
       // the Outings overlay with its tracks drawn, then the view in 3D
-      const show3dTracks = async () => {
+      const show3dTracks = async (component: Component = C2cMap) => {
         vi.spyOn(c2c, 'getOutingsTracks').mockResolvedValue({ data: { documents: [hike], truncated: false } } as never);
         vi.spyOn(c2c, 'getOutingsHeatmap').mockResolvedValue({ data: { buckets: [] } } as never);
-        const mounted = await mountMap({ show3d: true });
+        const { wrapper } = await mount({ show3d: true }, component, '/');
+        await flushPromises();
+        const mounted = { wrapper, map: state.maps[state.maps.length - 1] };
         mounted.map.zoom = 15;
         await mounted.wrapper
           .findAll('.layer-button, .overlay-chip')
@@ -3289,6 +3435,41 @@ describe('C2cMap', () => {
         expect(wrapper.find('.ol-track-panel').isVisible()).toBe(true);
         expect(wrapper.find('.ol-track-panel').text()).toContain('Hike');
         expect(wrapper.find('.map-document-sheet').exists()).toBe(false);
+        wrapper.unmount();
+      });
+
+      it('closes the list for a track the page is done with, not the sheet opened since', async () => {
+        const Owner = defineComponent({
+          setup: () => () =>
+            h(
+              C2cMap,
+              { show3d: true },
+              {
+                'track-actions': ({ close }: { close: () => void }) => h('button', { class: 'done', onClick: close }),
+              }
+            ),
+        });
+        const { wrapper, map } = await show3dTracks(Owner);
+        map.rendered = [trackHit];
+        // one clock to the end: Vue drops the events older than their listener
+        vi.useFakeTimers();
+        const list = async () => {
+          clickOn(map, { pointerType: 'touch' });
+          await vi.advanceTimersByTimeAsync(250);
+        };
+        await list();
+        const done = wrapper.get('.ol-track-panel .done').element as HTMLButtonElement;
+        wrapper.findComponent(C2cMap).vm.openSheet({ ...route, document_id: 99 } as never);
+        await flushPromises();
+        done.click();
+        await flushPromises();
+        expect(wrapper.find('.map-document-sheet').exists()).toBe(true);
+
+        await list();
+        await wrapper.get('.ol-track-panel .done').trigger('click');
+        expect(wrapper.find('.ol-track-panel').isVisible()).toBe(false);
+        expect(wrapper.find('.map-document-sheet').exists()).toBe(false);
+        vi.useRealTimers();
         wrapper.unmount();
       });
 
@@ -3645,6 +3826,25 @@ describe('C2cMap', () => {
         await flushPromises();
         expect(heatmap.mock.calls.length).toBeGreaterThan(asked);
         expect(map.layout['heatmap-outing'].visibility).toBe('visible');
+        wrapper.unmount();
+      });
+
+      it('hides the airspaces during the flyover, and keeps the choice of the user', async () => {
+        const { wrapper, map } = await mountMap({ documents: [outing], show3d: true, airspacesOverlay: true });
+        const yetix = useYetixStore();
+        yetix.setShowAirspaces(true, false);
+        await flushPromises();
+        expect(map.layout['airspaces-fill'].visibility).toBe('visible');
+
+        await play(wrapper);
+        expect(map.layout['airspaces-fill'].visibility).toBe('none');
+        expect(map.layout['airspaces-line'].visibility).toBe('none');
+        expect(yetix.showAirspaces).toBe(true);
+
+        await wrapper.find('.map-flyover-close button').trigger('click');
+        await flushPromises();
+        expect(map.layout['airspaces-fill'].visibility).toBe('visible');
+        yetix.setShowAirspaces(false, false);
         wrapper.unmount();
       });
 
@@ -4052,12 +4252,13 @@ describe('C2cMap', () => {
       await open3d(wrapper);
       // the TOP 25 at every zoom, also far from the camera (small zooms)
       expect(map.layout['IGN maps'].visibility).toBe('none');
-      expect(map.layout['IGN maps 3D'].visibility).toBe('visible');
-      expect(map.style.sources['IGN maps 3D']).toMatchObject({ minzoom: 6, maxzoom: 16 });
-      expect((map.style.sources['IGN maps 3D'] as { tiles: string[] }).tiles[0]).toMatch(
+      expect(map.layout['IGN maps detail'].visibility).toBe('visible');
+      expect(map.zoomRanges['IGN maps detail']).toEqual([0, 24]);
+      expect(map.style.sources['IGN maps detail']).toMatchObject({ minzoom: 6, maxzoom: 16 });
+      expect((map.style.sources['IGN maps detail'] as { tiles: string[] }).tiles[0]).toMatch(
         /^https:\/\/data\.geopf\.fr\/private\/wmts\?apikey=/
       );
-      expect((map.style.sources['IGN maps 3D'] as { tiles: string[] }).tiles[0]).toContain(
+      expect((map.style.sources['IGN maps detail'] as { tiles: string[] }).tiles[0]).toContain(
         'LAYER=GEOGRAPHICALGRIDSYSTEMS.MAPS.SCAN25TOUR&'
       );
       // a raster map with its own relief: our shading stays off
@@ -4066,7 +4267,29 @@ describe('C2cMap', () => {
       await wrapper.find('.ol-control-3d button').trigger('click');
       await flushPromises();
       expect(map.layout['IGN maps'].visibility).toBe('visible');
-      expect(map.layout['IGN maps 3D'].visibility).toBe('none');
+      expect(map.zoomRanges['IGN maps detail']).toEqual([12.5, 24]);
+      wrapper.unmount();
+    });
+
+    it('shows the TOP 25 in 2D from z14 on and never the Plan IGN, which has no contour lines', async () => {
+      const { wrapper, map } = await mountMap({ documents: [route], rememberSettings: true }, '/routes/1/fr?layer=ign');
+
+      expect(map.layout['IGN maps'].visibility).toBe('visible');
+      expect(map.layout['IGN maps detail'].visibility).toBe('visible');
+      expect(map.zoomRanges['IGN maps detail']).toEqual([12.5, 24]);
+      expect(map.style.sources['IGN maps detail']).toMatchObject({ maxzoom: 16 });
+      // the SCAN 100 stays under it, enlarged from its tiles of z13: no blank while the TOP 25 loads, or offline
+      expect(map.zoomRanges['IGN maps']).toBeUndefined();
+      expect(map.style.layers.find((layer) => layer.id === 'IGN maps')).not.toHaveProperty('maxzoom');
+      expect(map.style.sources['IGN maps']).toMatchObject({ maxzoom: 13 });
+
+      // another base layer: neither is left
+      await wrapper
+        .findAll('.layer-button')
+        .find((button) => button.text() === 'OpenTopoMap')!
+        .trigger('click');
+      expect(map.layout['IGN maps'].visibility).toBe('none');
+      expect(map.layout['IGN maps detail'].visibility).toBe('none');
       wrapper.unmount();
     });
 
@@ -4635,6 +4858,13 @@ describe('C2cMap', () => {
           await cameraButton(wrapper).trigger('click');
           await flushPromises();
           expect(fullscreenElement).toBe(root);
+
+          // Escape leaves the full screen: the sheet of a summit closed first, the view kept over the window
+          stepBack.mockReturnValueOnce(true);
+          await change(null);
+          await flushPromises();
+          expect(wrapper.find('.camera-view-stub').exists()).toBe(true);
+          expect(wrapper.classes()).toContain('c2c-map--flyover-window');
 
           wrapper.findComponent({ name: 'CameraView' }).vm.$emit('show', [6.9, 46]);
           await flushPromises();

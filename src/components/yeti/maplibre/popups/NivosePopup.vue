@@ -10,14 +10,14 @@
           <img :src="nivoseGraph" alt="" />
           <fa-icon icon="external-link-alt" class="overlay-link-icon" />
         </div>
-        <p>3 <span v-translate>months</span></p>
+        <p>{{ $ngettext('%{n} month', '%{n} months', 3) }}</p>
       </a>
       <a :href="httpUrl(properties.url2 as string)" target="_blank" rel="noopener">
         <div class="popup-graph">
           <img :src="nivoseGraph" alt="" />
           <fa-icon icon="external-link-alt" class="overlay-link-icon" />
         </div>
-        <p>7 <span v-translate>days</span></p>
+        <p>{{ $ngettext('%{n} day', '%{n} days', 7) }}</p>
       </a>
     </div>
   </icon-popup>

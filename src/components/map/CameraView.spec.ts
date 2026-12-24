@@ -1,12 +1,20 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
 
 import CameraView from './CameraView.vue';
 import { cameraFrame, orientationQuaternion } from './panorama-camera';
 import type { Waypoint } from './panorama-peaks';
 
+import { useAppSettingsStore } from '@/stores/app-settings';
+
 const { client, peaks } = vi.hoisted(() => ({
-  client: { requestSkyline: vi.fn(), requestSeenTrack: vi.fn(), requestSeenPeaks: vi.fn() },
+  client: {
+    requestSkyline: vi.fn(),
+    requestSeenTrack: vi.fn(),
+    requestSeenPeaks: vi.fn(),
+    requestTerrainSheet: vi.fn(),
+  },
   peaks: { fetchPeaks: vi.fn() },
 }));
 vi.mock('./panorama-client', () => client);
@@ -37,6 +45,15 @@ const pointerOn = (wrapper: ReturnType<typeof mountView>) => {
   };
 };
 
+// what the hand lined up (radians), and what is kept of it for the next openings
+type Lined = { handTurn: number; handTilt: number; kept: object | null };
+const lined = (wrapper: ReturnType<typeof mountView>) => wrapper.vm as unknown as Lined;
+const forget = () => {
+  const wrapper = mountView();
+  lined(wrapper).kept = null;
+  wrapper.unmount();
+};
+
 describe('CameraView', () => {
   beforeEach(() => {
     // no camera, no sensors (jsdom): what the view does with the terrain is what is tested
@@ -56,14 +73,17 @@ describe('CameraView', () => {
     );
     client.requestSeenTrack.mockResolvedValue(null);
     client.requestSeenPeaks.mockResolvedValue([]);
+    client.requestTerrainSheet.mockResolvedValue(null);
     peaks.fetchPeaks.mockResolvedValue([]);
   });
   afterEach(() => {
+    forget();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     Reflect.deleteProperty(HTMLElement.prototype, 'setPointerCapture');
     // the field fitted by a pinch: not for the next test
     localStorage.removeItem('camera-view-field');
+    localStorage.removeItem('camera-view-help');
     document.body.innerHTML = '';
   });
 
@@ -93,6 +113,27 @@ describe('CameraView', () => {
     } finally {
       visibility.mockRestore();
     }
+  });
+
+  it('closes the sheet of a summit first on Escape, then the view', async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    const vm = wrapper.vm as unknown as { selected: object | null; stepBack: () => boolean };
+    const peak = { id: 7, title: 'Peak', type: 'summit', elevation: 3000, azimuth: 0, angle: 0, distance: 900 };
+    const escape = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    vm.selected = peak;
+    await nextTick();
+    escape();
+    expect(vm.selected).toBeNull();
+    expect(wrapper.emitted('close')).toBeUndefined();
+    await nextTick();
+    escape();
+    expect(wrapper.emitted('close')).toHaveLength(1);
+    // what the map asks when Escape leaves the full screen
+    vm.selected = peak;
+    expect(vm.stepBack()).toBe(true);
+    expect(vm.stepBack()).toBe(false);
+    wrapper.unmount();
   });
 
   it('names the peaks even when the line of the document could not be placed', async () => {
@@ -299,6 +340,287 @@ describe('CameraView', () => {
     wrapper.unmount();
   });
 
+  describe('offers the zooms the device has', () => {
+    type Track = { stop: () => void } & Record<string, unknown>;
+    const camera = (tracks: Record<string, Track>, devices: object[] = []) => {
+      const getUserMedia = vi.fn(({ video }: { video: { deviceId?: { exact: string } } }) =>
+        Promise.resolve({ getTracks: () => [tracks[video.deviceId?.exact ?? 'main']] })
+      );
+      vi.stubGlobal('navigator', {
+        ...navigator,
+        mediaDevices: { getUserMedia, enumerateDevices: () => Promise.resolve(devices) },
+      });
+      vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+      return getUserMedia;
+    };
+    const stops = (wrapper: ReturnType<typeof mountView>) =>
+      wrapper.findAll('.camera-view-zoom-stop').map((button) => button.text());
+    const pressed = (wrapper: ReturnType<typeof mountView>) =>
+      wrapper.find('.camera-view-zoom-stop[aria-pressed="true"]').text();
+
+    it('zooms the track of the camera, up to its most', async () => {
+      let zoom = 1;
+      const applyConstraints = vi.fn(({ advanced }: { advanced: { zoom: number }[] }) => {
+        zoom = advanced[0].zoom;
+        return Promise.resolve();
+      });
+      const main = {
+        stop: vi.fn(),
+        getCapabilities: () => ({ zoom: { min: 1, max: 8 } }),
+        getSettings: () => ({ zoom }),
+        applyConstraints,
+      };
+      const getUserMedia = camera({ main });
+      const wrapper = mountView();
+      await flushPromises();
+      expect(stops(wrapper)).toEqual(['1×', '2×', '5×']);
+      expect(pressed(wrapper)).toBe('1×');
+
+      await wrapper.findAll('.camera-view-zoom-stop')[2].trigger('click');
+      await flushPromises();
+      expect(applyConstraints).toHaveBeenLastCalledWith({ advanced: [{ zoom: 5 }] });
+      expect(pressed(wrapper)).toBe('5×');
+      // the same camera, zoomed: not opened again
+      expect(getUserMedia).toHaveBeenCalledTimes(1);
+      wrapper.unmount();
+    });
+
+    it('opens the telephoto lens, and the main camera again', async () => {
+      const [main, tele] = [{ stop: vi.fn() }, { stop: vi.fn() }];
+      const getUserMedia = camera({ main, tele }, [
+        { kind: 'videoinput', label: 'Back Camera', deviceId: 'main' },
+        { kind: 'videoinput', label: 'Back Telephoto Camera', deviceId: 'tele' },
+      ]);
+      const wrapper = mountView();
+      await flushPromises();
+      expect(stops(wrapper)).toEqual(['1×', 'Tele']);
+
+      await wrapper.findAll('.camera-view-zoom-stop')[1].trigger('click');
+      await flushPromises();
+      expect(main.stop).toHaveBeenCalled();
+      expect(getUserMedia).toHaveBeenLastCalledWith(
+        expect.objectContaining({ video: expect.objectContaining({ deviceId: { exact: 'tele' } }) })
+      );
+      expect(pressed(wrapper)).toBe('Tele');
+
+      await wrapper.findAll('.camera-view-zoom-stop')[0].trigger('click');
+      await flushPromises();
+      expect(tele.stop).toHaveBeenCalled();
+      expect(getUserMedia).toHaveBeenLastCalledWith(
+        expect.objectContaining({ video: expect.objectContaining({ facingMode: { ideal: 'environment' } }) })
+      );
+      expect(pressed(wrapper)).toBe('1×');
+      wrapper.unmount();
+    });
+
+    it('tells for a while how to fit the telephoto lens, while its field is not fitted', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      camera({ main: { stop: vi.fn() }, tele: { stop: vi.fn() } }, [
+        { kind: 'videoinput', label: 'Back Telephoto Camera', deviceId: 'tele' },
+      ]);
+      const wrapper = mountView();
+      await flushPromises();
+      const tele = () => wrapper.findAll('.camera-view-zoom-stop')[1].trigger('click');
+      expect(wrapper.find('.camera-view-hint').exists()).toBe(false);
+      await tele();
+      await flushPromises();
+      expect(wrapper.find('.camera-view-hint').exists()).toBe(true);
+      vi.advanceTimersByTime(6_000);
+      await flushPromises();
+      expect(wrapper.find('.camera-view-hint').exists()).toBe(false);
+
+      // again at the next opening of the lens; a tap opens the drawing of the gestures
+      await wrapper.findAll('.camera-view-zoom-stop')[0].trigger('click');
+      await flushPromises();
+      expect(wrapper.find('.camera-view-hint').exists()).toBe(false);
+      await tele();
+      await flushPromises();
+      await wrapper.find('.camera-view-hint').trigger('click');
+      expect(wrapper.find('.camera-view-hint').exists()).toBe(false);
+      expect(wrapper.find('.camera-help').exists()).toBe(true);
+
+      // a pinch fits it: no more hint
+      const pointer = pointerOn(wrapper);
+      pointer('pointerdown', 1, 200, 400);
+      pointer('pointerdown', 2, 200, 500);
+      pointer('pointermove', 2, 200, 530);
+      pointer('pointermove', 2, 200, 560);
+      pointer('pointerup', 2, 200, 560);
+      pointer('pointerup', 1, 200, 400);
+      expect(localStorage.getItem('camera-view-field-tele')).not.toBeNull();
+      await flushPromises();
+      // its button says its zoom at once
+      expect(stops(wrapper)[1]).toMatch(/^[\d.]+×$/);
+      await wrapper.findAll('.camera-view-zoom-stop')[0].trigger('click');
+      await flushPromises();
+      await wrapper.findAll('.camera-view-zoom-stop')[1].trigger('click');
+      await flushPromises();
+      expect(wrapper.find('.camera-view-hint').exists()).toBe(false);
+      localStorage.removeItem('camera-view-field-tele');
+      vi.useRealTimers();
+      wrapper.unmount();
+    });
+
+    it('names the telephoto lens by its zoom once its field is fitted', async () => {
+      // a field of 24° against the 62° of the main camera: a lens of 3×
+      localStorage.setItem('camera-view-field-tele', String((24 * Math.PI) / 180));
+      camera({ main: { stop: vi.fn() } }, [{ kind: 'videoinput', label: 'Back Telephoto Camera', deviceId: 'tele' }]);
+      const wrapper = mountView();
+      await flushPromises();
+      expect(stops(wrapper)).toEqual(['1×', '3×']);
+      localStorage.removeItem('camera-view-field-tele');
+      wrapper.unmount();
+    });
+
+    it('fits a telephoto lens of 5×, narrower than the main camera goes', async () => {
+      camera({ main: { stop: vi.fn() }, tele: { stop: vi.fn() } }, [
+        { kind: 'videoinput', label: 'Back Telephoto Camera', deviceId: 'tele' },
+      ]);
+      const wrapper = mountView();
+      await flushPromises();
+      await wrapper.findAll('.camera-view-zoom-stop')[1].trigger('click');
+      await flushPromises();
+      const pointer = pointerOn(wrapper);
+      pointer('pointerdown', 1, 200, 200);
+      pointer('pointerdown', 2, 200, 500);
+      pointer('pointermove', 2, 200, 500);
+      // from the 3× it is taken for to 5×
+      pointer('pointermove', 2, 200, 700);
+      expect(stops(wrapper)).toEqual(['1×', 'Tele']);
+      await flushPromises();
+      expect(stops(wrapper)).toEqual(['1×', '5×']);
+      localStorage.removeItem('camera-view-field-tele');
+      wrapper.unmount();
+    });
+
+    it('applies the least zoom of the camera at its opening, and presses the zoom it has when one is refused', async () => {
+      let zoom = 3;
+      const applyConstraints = vi.fn(({ advanced }: { advanced: { zoom: number }[] }) => {
+        if (advanced[0].zoom === 5) return Promise.reject(new Error('refused'));
+        zoom = advanced[0].zoom;
+        return Promise.resolve();
+      });
+      camera({
+        main: {
+          stop: vi.fn(),
+          getCapabilities: () => ({ zoom: { min: 2, max: 8 } }),
+          getSettings: () => ({ zoom }),
+          applyConstraints,
+        },
+      });
+      const wrapper = mountView();
+      await flushPromises();
+      expect(stops(wrapper)).toEqual(['2×', '5×']);
+      expect(applyConstraints).toHaveBeenLastCalledWith({ advanced: [{ zoom: 2 }] });
+      const asked = applyConstraints.mock.calls.length;
+      // refused: 2× still pressed, and 5× asked again at the next tap
+      for (const taps of [1, 2]) {
+        await wrapper.findAll('.camera-view-zoom-stop')[1].trigger('click');
+        await flushPromises();
+        expect(applyConstraints).toHaveBeenCalledTimes(asked + taps);
+        expect(pressed(wrapper)).toBe('2×');
+      }
+      wrapper.unmount();
+    });
+
+    it('asks for the same main camera again, and hints at the telephoto lens only once open', async () => {
+      const main = { stop: vi.fn(), getSettings: () => ({ deviceId: 'main' }) };
+      const getUserMedia = camera({ main, tele: { stop: vi.fn() } }, [
+        { kind: 'videoinput', label: 'Back Telephoto Camera', deviceId: 'tele' },
+      ]);
+      const wrapper = mountView();
+      await flushPromises();
+      const tap = async (index: number) => {
+        await wrapper.findAll('.camera-view-zoom-stop')[index].trigger('click');
+        await flushPromises();
+      };
+      const hint = () => wrapper.find('.camera-view-hint').exists();
+      let open = () => {};
+      getUserMedia.mockImplementationOnce(
+        () => new Promise((resolve) => (open = () => resolve({ getTracks: () => [{ stop: vi.fn() }] })))
+      );
+      await tap(1);
+      expect(hint()).toBe(false);
+      open();
+      await flushPromises();
+      expect(hint()).toBe(true);
+
+      getUserMedia.mockResolvedValueOnce({ getTracks: () => [main] });
+      await tap(0);
+      expect(getUserMedia).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          video: expect.objectContaining({ facingMode: { ideal: 'environment' }, deviceId: { ideal: 'main' } }),
+        })
+      );
+      // a lens that does not open: no hint
+      getUserMedia.mockRejectedValueOnce(new Error('busy'));
+      await tap(1);
+      expect(hint()).toBe(false);
+      wrapper.unmount();
+    });
+
+    it('hints at the telephoto lens for its last opening only, tapped again while it opens', async () => {
+      const getUserMedia = camera({ main: { stop: vi.fn() } }, [
+        { kind: 'videoinput', label: 'Back Telephoto Camera', deviceId: 'tele' },
+      ]);
+      const wrapper = mountView();
+      await flushPromises();
+      const media = { getTracks: () => [{ stop: vi.fn() }] };
+      const answers: (() => void)[] = [];
+      getUserMedia.mockImplementation(() => new Promise((resolve) => answers.push(() => resolve(media))));
+      for (const index of [1, 0, 1]) await wrapper.findAll('.camera-view-zoom-stop')[index].trigger('click');
+      const hint = () => wrapper.find('.camera-view-hint').exists();
+      // the last lens opened, its video not played yet: the first opening answers
+      let played = () => {};
+      vi.mocked(HTMLMediaElement.prototype.play).mockReturnValueOnce(new Promise((resolve) => (played = resolve)));
+      answers[2]();
+      await flushPromises();
+      answers[0]();
+      await flushPromises();
+      expect(hint()).toBe(false);
+      played();
+      await flushPromises();
+      expect(hint()).toBe(true);
+      wrapper.unmount();
+    });
+
+    it('writes the half of the zoom of a telephoto lens', async () => {
+      localStorage.setItem('camera-view-field-tele', String((26 * Math.PI) / 180));
+      camera({ main: { stop: vi.fn() } }, [{ kind: 'videoinput', label: 'Back Telephoto Camera', deviceId: 'tele' }]);
+      const wrapper = mountView();
+      await flushPromises();
+      expect(stops(wrapper)).toEqual(['1×', '2.5×']);
+      localStorage.removeItem('camera-view-field-tele');
+      wrapper.unmount();
+    });
+
+    it('no longer tells that a lens failed once another one is open', async () => {
+      const getUserMedia = camera({ main: { stop: vi.fn() } }, [
+        { kind: 'videoinput', label: 'Back Telephoto Camera', deviceId: 'tele' },
+      ]);
+      const wrapper = mountView();
+      await flushPromises();
+      getUserMedia.mockRejectedValueOnce(new Error('busy'));
+      await wrapper.findAll('.camera-view-zoom-stop')[1].trigger('click');
+      await flushPromises();
+      expect(wrapper.text()).toContain('The camera could not be started.');
+      await wrapper.findAll('.camera-view-zoom-stop')[0].trigger('click');
+      await flushPromises();
+      expect(wrapper.text()).not.toContain('The camera could not be started.');
+      wrapper.unmount();
+    });
+
+    it('offers no button without a zoom or a telephoto lens', async () => {
+      camera({ main: { stop: vi.fn(), getCapabilities: () => ({}) } }, [
+        { kind: 'videoinput', label: 'camera2 0, facing back', deviceId: 'main' },
+      ]);
+      const wrapper = mountView();
+      await flushPromises();
+      expect(wrapper.find('.camera-view-zoom').exists()).toBe(false);
+      wrapper.unmount();
+    });
+  });
+
   it('marks no waypoint, and offers no button, without a route', async () => {
     const wrapper = mountView();
     await flushPromises();
@@ -365,50 +687,55 @@ describe('CameraView', () => {
     wrapper.unmount();
   });
 
-  it('lines up the tilt by a drag up or down, the compass by a drag across, not both at once', async () => {
+  it('lines up the compass and the tilt at once by a drag, without a card nor a button', async () => {
     const wrapper = mountView();
     await flushPromises();
-    const canvas = wrapper.find('.camera-view-canvas').element;
-    const drag = (points: [number, number][]) => {
-      points.forEach(([clientX, clientY], i) => {
-        const type = i === 0 ? 'pointerdown' : i === points.length - 1 ? 'pointerup' : 'pointermove';
-        const event = new MouseEvent(type, { clientX, clientY, bubbles: true });
-        Object.defineProperty(event, 'pointerId', { value: 1 });
-        canvas.dispatchEvent(event);
-      });
-    };
-    // down, a little to the right: the tilt only (the names down, as if the camera looked up)
-    drag([
-      [200, 400],
-      [202, 420],
-      [204, 440],
-      [204, 440],
-    ]);
+    const pointer = pointerOn(wrapper);
+    const vm = wrapper.vm as unknown as Lined & { aligning: boolean };
+    // to the right and down in one drag: the names follow both ways, as if the camera looked to the left and up
+    pointer('pointerdown', 1, 200, 400);
+    pointer('pointermove', 1, 230, 420);
     await flushPromises();
-    const card = () => wrapper.find('.camera-view-align').text();
-    expect(card()).toContain('Tilt corrected upwards:');
-    expect(card()).not.toContain('Compass corrected');
-
-    // across: the compass, the tilt as it was
-    drag([
-      [200, 400],
-      [260, 404],
-      [300, 404],
-    ]);
+    expect(vm.aligning).toBe(true);
+    pointer('pointermove', 1, 260, 440);
+    pointer('pointerup', 1, 260, 440);
     await flushPromises();
-    expect(card()).toContain('Compass corrected to the left:');
-    expect(card()).toContain('Tilt corrected upwards:');
+    const { handTurn, handTilt } = vm;
+    expect(handTurn).toBeLessThan(0);
+    expect(handTilt).toBeGreaterThan(0);
+    expect(-handTurn / handTilt).toBeCloseTo(60 / 40, 5);
+    // the finger lifted: over, nothing to confirm
+    expect(vm.aligning).toBe(false);
+    expect(wrapper.find('.button').exists()).toBe(false);
     wrapper.unmount();
 
-    // kept for the next opening, until back to the compass
+    // kept for the next opening
     const again = mountView();
     await flushPromises();
-    await again.find('.camera-view-chip').trigger('click');
-    expect(again.find('.camera-view-align').text()).toContain('Tilt corrected upwards:');
-    await again.find('.camera-view-align .button:not(.is-primary)').trigger('click');
-    await again.find('.camera-view-chip').trigger('click');
-    expect(again.find('.camera-view-align').text()).not.toContain('corrected');
+    expect(lined(again)).toMatchObject({ handTurn, handTilt });
     again.unmount();
+  });
+
+  it('tilts nothing by the small drift of a drag across, but follows one that goes on up or down', async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    const pointer = pointerOn(wrapper);
+    // 200 px across, 30 px down on the way
+    pointer('pointerdown', 1, 100, 400);
+    for (let i = 1; i <= 10; i++) pointer('pointermove', 1, 100 + 20 * i, 400 + 3 * i);
+    expect(lined(wrapper).handTurn).toBeLessThan(0);
+    expect(lined(wrapper).handTilt).toBe(0);
+    // then down in the same drag: tilted from there, without the drift before
+    pointer('pointermove', 1, 300, 445);
+    const { handTurn, handTilt } = lined(wrapper);
+    expect(handTilt / -handTurn).toBeCloseTo(15 / 200, 5);
+    pointer('pointerup', 1, 300, 445);
+    // the next one across: the drift again ignored
+    pointer('pointerdown', 1, 300, 400);
+    for (let i = 1; i <= 5; i++) pointer('pointermove', 1, 300 - 20 * i, 400 + 3 * i);
+    pointer('pointerup', 1, 200, 415);
+    expect(lined(wrapper).handTilt).toBe(handTilt);
+    wrapper.unmount();
   });
 
   it('lines up nothing with the finger left after a pinch', async () => {
@@ -425,8 +752,7 @@ describe('CameraView', () => {
     pointer('pointermove', 1, 200, 440);
     pointer('pointerup', 1, 200, 440);
     await flushPromises();
-    await wrapper.find('.camera-view-chip').trigger('click');
-    expect(wrapper.find('.camera-view-align').text()).not.toContain('Tilt corrected');
+    expect(lined(wrapper).handTilt).toBe(0);
 
     // a second finger put down and lifted at once, then the first one moved down: nothing either
     pointer('pointerdown', 4, 200, 400);
@@ -436,7 +762,7 @@ describe('CameraView', () => {
     pointer('pointermove', 4, 200, 470);
     pointer('pointerup', 4, 200, 470);
     await flushPromises();
-    expect(wrapper.find('.camera-view-align').text()).not.toContain('Tilt corrected');
+    expect(lined(wrapper).handTilt).toBe(0);
 
     // a new drag with one finger lines up the tilt again
     pointer('pointerdown', 3, 200, 400);
@@ -444,8 +770,7 @@ describe('CameraView', () => {
     pointer('pointermove', 3, 200, 460);
     pointer('pointerup', 3, 200, 460);
     await flushPromises();
-    expect(wrapper.find('.camera-view-align').text()).toContain('Tilt corrected upwards:');
-    await wrapper.find('.camera-view-align .button:not(.is-primary)').trigger('click');
+    expect(lined(wrapper).handTilt).toBeGreaterThan(0);
     wrapper.unmount();
   });
 
@@ -458,21 +783,19 @@ describe('CameraView', () => {
     pointer('pointerup', 1, 200, 400);
     await flushPromises();
     // dragged to the right: the camera as if turned to the left
-    expect(wrapper.find('.camera-view-align').text()).toContain('Compass corrected to the left:');
+    expect(lined(wrapper).handTurn).toBeLessThan(0);
     wrapper.unmount();
 
     // opened again 1 km away: lined up as before
     const again = mountView([HERE[0], HERE[1] + north(1000)]);
     await flushPromises();
-    await again.find('.camera-view-chip').trigger('click');
-    expect(again.find('.camera-view-align').text()).toContain('Compass corrected to the left:');
+    expect(lined(again).handTurn).toBeLessThan(0);
     again.unmount();
 
     // 10 km away: the compass as it is
     const far = mountView([HERE[0], HERE[1] + north(10_000)]);
     await flushPromises();
-    await far.find('.camera-view-chip').trigger('click');
-    expect(far.find('.camera-view-align').text()).not.toContain('Compass corrected');
+    expect(lined(far).handTurn).toBe(0);
     far.unmount();
   });
 
@@ -524,6 +847,119 @@ describe('CameraView', () => {
       Reflect.deleteProperty(screen, 'orientation');
       Reflect.deleteProperty(document, 'fullscreenElement');
     }
+  });
+
+  describe('tells how to line up the view', () => {
+    const setUp = async () => {
+      vi.stubGlobal('DeviceOrientationEvent', class {});
+      vi.stubGlobal('requestAnimationFrame', () => 1);
+      const wrapper = mountView();
+      await flushPromises();
+      const vm = wrapper.vm as unknown as {
+        followHelp: (view: object) => void;
+        currentView: () => object;
+        sensed: boolean;
+      };
+      // upright, turned to this direction
+      const face = async (alpha: number) => {
+        const event = Object.assign(new Event('deviceorientationabsolute'), {
+          alpha,
+          beta: 90,
+          gamma: 0,
+          absolute: true,
+        });
+        for (let i = 0; i < 40; i++) window.dispatchEvent(event);
+        await flushPromises();
+        vm.followHelp(vm.currentView());
+        await flushPromises();
+      };
+      const drawing = () => wrapper.find('.camera-help').exists();
+      const button = () => wrapper.find('.camera-view-help');
+      return { wrapper, face, drawing, button, pointer: pointerOn(wrapper) };
+    };
+
+    it('without the buttons of the zoom over the drawing', async () => {
+      const track = {
+        stop: vi.fn(),
+        getCapabilities: () => ({ zoom: { min: 1, max: 8 } }),
+        getSettings: () => ({ zoom: 1 }),
+        applyConstraints: () => Promise.resolve(),
+      };
+      vi.stubGlobal('navigator', {
+        ...navigator,
+        mediaDevices: { getUserMedia: () => Promise.resolve({ getTracks: () => [track] }) },
+      });
+      vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+      const { wrapper, face, drawing, button, pointer } = await setUp();
+      const zoom = () => wrapper.find('.camera-view-zoom').exists();
+      expect(zoom()).toBe(true);
+      await face(0);
+      expect(drawing()).toBe(true);
+      expect(zoom()).toBe(false);
+      pointer('pointerdown', 1, 200, 400);
+      pointer('pointerup', 1, 200, 400);
+      await flushPromises();
+      expect(zoom()).toBe(true);
+      // shown again with its button
+      await button().trigger('click');
+      expect(zoom()).toBe(false);
+      wrapper.unmount();
+    });
+
+    it('by itself the first time, then with its button until lined up', async () => {
+      const { wrapper, face, drawing, button, pointer } = await setUp();
+      // no line to line up before the orientation is known
+      expect(drawing()).toBe(false);
+      expect(button().exists()).toBe(false);
+      await face(0);
+      expect(drawing()).toBe(true);
+      expect(button().exists()).toBe(false);
+
+      // a tap hides it, the button shows it again
+      pointer('pointerdown', 1, 200, 400);
+      pointer('pointerup', 1, 200, 400);
+      await flushPromises();
+      expect(drawing()).toBe(false);
+      await button().trigger('click');
+      expect(drawing()).toBe(true);
+
+      // a drag hides it and lines up at once: no longer offered
+      pointer('pointerdown', 1, 200, 400);
+      pointer('pointermove', 1, 240, 400);
+      pointer('pointerup', 1, 240, 400);
+      await flushPromises();
+      expect(lined(wrapper).handTurn).toBeLessThan(0);
+      expect(drawing()).toBe(false);
+      expect(button().exists()).toBe(false);
+      wrapper.unmount();
+
+      // the next opening: the button only
+      const again = await setUp();
+      await again.face(0);
+      expect(again.drawing()).toBe(false);
+      expect(again.button().exists()).toBe(true);
+      // a pinch lines up too
+      again.pointer('pointerdown', 1, 200, 400);
+      again.pointer('pointerdown', 2, 200, 500);
+      again.pointer('pointermove', 2, 200, 540);
+      again.pointer('pointermove', 2, 200, 560);
+      again.pointer('pointerup', 2, 200, 560);
+      again.pointer('pointerup', 1, 200, 400);
+      await flushPromises();
+      expect(again.button().exists()).toBe(false);
+      again.wrapper.unmount();
+    });
+
+    it('until the device is turned far away, its button still there', async () => {
+      const { wrapper, face, drawing, button } = await setUp();
+      await face(350);
+      await face(30);
+      expect(drawing()).toBe(true);
+      await face(85);
+      expect(drawing()).toBe(false);
+      expect(button().exists()).toBe(true);
+      wrapper.unmount();
+    });
   });
 
   describe('turns with the device held sideways on a screen that did not turn', () => {
@@ -601,7 +1037,7 @@ describe('CameraView', () => {
         pointer('pointermove', 1, 201, 400);
         pointer('pointerup', 1, 201, 400);
         await flushPromises();
-        expect(wrapper.text()).not.toContain('corrected');
+        expect(lined(wrapper)).toMatchObject({ handTurn: 0, handTilt: 0 });
         wrapper.unmount();
       } finally {
         vi.useRealTimers();
@@ -644,10 +1080,8 @@ describe('CameraView', () => {
         for (let y = 1; y <= 10; y++) pointer('pointermove', 1, 200, 400 + y * 10);
         pointer('pointerup', 1, 200, 500);
         await flushPromises();
-        expect(wrapper.text()).toContain(
-          along > 0 ? 'Compass corrected to the left:' : 'Compass corrected to the right:'
-        );
-        expect(wrapper.text()).not.toContain('Tilt corrected');
+        expect(Math.sign(lined(wrapper).handTurn)).toBe(-along);
+        expect(lined(wrapper).handTilt).toBeCloseTo(0, 10);
         wrapper.unmount();
       } finally {
         vi.useRealTimers();
@@ -666,23 +1100,16 @@ describe('CameraView', () => {
       pointer('pointermove', 1, 200, 4000);
       pointer('pointerup', 1, 200, 4000);
       await flushPromises();
-      expect(wrapper.find('.camera-view-align').text()).toContain('Tilt corrected upwards:');
+      expect(lined(wrapper).handTilt).toBeGreaterThan(0);
       wrapper.unmount();
     };
     // 3 km from here, 1.5 km from where the gesture was: lined up only if the gesture kept it there
     const keptFurther = async () => {
       const far = mountView([HERE[0], HERE[1] + north(3000)]);
       await flushPromises();
-      await far.find('.camera-view-chip').trigger('click');
-      const text = far.find('.camera-view-align').text();
+      const { handTurn, handTilt } = lined(far);
       far.unmount();
-      // back to the compass for the next tests
-      const here = mountView();
-      await flushPromises();
-      await here.find('.camera-view-chip').trigger('click');
-      await here.find('.camera-view-align .button:not(.is-primary)').trigger('click');
-      here.unmount();
-      return text.includes('corrected');
+      return handTurn !== 0 || handTilt !== 0;
     };
 
     it('a drag against the limit of the tilt', async () => {
@@ -737,6 +1164,162 @@ describe('CameraView', () => {
       pointer('pointerup', 3, 200, 400);
       wrapper.unmount();
       expect(await keptFurther()).toBe(false);
+    });
+  });
+
+  describe('draws the terrain in place of the camera', () => {
+    type Drawing = Lined & {
+      drawingField: number;
+      look: { azimuth: number; angle: number } | null;
+      currentField: () => number;
+      sheetShown: boolean;
+    };
+    const drawingOf = (wrapper: ReturnType<typeof mountView>) => wrapper.vm as unknown as Drawing;
+    const switchView = async (wrapper: ReturnType<typeof mountView>) => {
+      await wrapper.find('.camera-view-switch').trigger('click');
+      await flushPromises();
+    };
+    const turnDevice = (alpha: number, beta: number, gamma: number) =>
+      window.dispatchEvent(Object.assign(new Event('deviceorientationabsolute'), { alpha, beta, gamma }));
+    beforeEach(() => vi.stubGlobal('DeviceOrientationEvent', class {}));
+    afterEach(() => useAppSettingsStore().setTheme('light'));
+
+    it('lets the camera go, then opens the same lens again', async () => {
+      const [main, tele] = [{ stop: vi.fn() }, { stop: vi.fn() }];
+      const getUserMedia = vi.fn(({ video }: { video: { deviceId?: { exact: string } } }) =>
+        Promise.resolve({ getTracks: () => [video.deviceId?.exact ? tele : main] })
+      );
+      const devices = [{ kind: 'videoinput', label: 'Back Telephoto Camera', deviceId: 'tele' }];
+      vi.stubGlobal('navigator', {
+        ...navigator,
+        mediaDevices: { getUserMedia, enumerateDevices: () => Promise.resolve(devices) },
+      });
+      vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+      const wrapper = mountView();
+      await flushPromises();
+      await wrapper.findAll('.camera-view-zoom-stop')[1].trigger('click');
+      await flushPromises();
+      const field = drawingOf(wrapper).currentField();
+
+      await switchView(wrapper);
+      expect(tele.stop).toHaveBeenCalled();
+      expect(wrapper.find('.camera-view-zoom').exists()).toBe(false);
+      // as large as it was
+      expect(drawingOf(wrapper).currentField()).toBe(field);
+      expect(getUserMedia).toHaveBeenCalledTimes(2);
+
+      await switchView(wrapper);
+      expect(getUserMedia).toHaveBeenCalledTimes(3);
+      expect(getUserMedia).toHaveBeenLastCalledWith(
+        expect.objectContaining({ video: expect.objectContaining({ deviceId: { exact: 'tele' } }) })
+      );
+      wrapper.unmount();
+    });
+
+    it('lets go a camera that opens once the drawing is there', async () => {
+      const stop = vi.fn();
+      let open: (media: object) => void = () => undefined;
+      vi.stubGlobal('navigator', {
+        ...navigator,
+        mediaDevices: { getUserMedia: () => new Promise((resolve) => (open = resolve)) },
+      });
+      const wrapper = mountView();
+      await switchView(wrapper);
+      open({ getTracks: () => [{ stop }] });
+      await flushPromises();
+      expect(stop).toHaveBeenCalled();
+      wrapper.unmount();
+    });
+
+    it('looks around by a drag and zooms by a pinch, the alignment of the camera kept', async () => {
+      const wrapper = mountView();
+      await flushPromises();
+      turnDevice(0, 90, 0);
+      await switchView(wrapper);
+      const vm = drawingOf(wrapper);
+      const pointer = pointerOn(wrapper);
+      expect(vm.look).toBeNull();
+      expect(wrapper.find('.camera-view-recentre').exists()).toBe(false);
+      pointer('pointerdown', 1, 200, 400);
+      pointer('pointermove', 1, 140, 430);
+      pointer('pointerup', 1, 140, 430);
+      await flushPromises();
+      // dragged to the left and down from the north, level: to the right and up
+      expect(vm.look!.azimuth % (2 * Math.PI)).toBeGreaterThan(0);
+      expect(vm.look!.azimuth % (2 * Math.PI)).toBeLessThan(0.5);
+      expect(vm.look!.angle).toBeGreaterThan(0);
+
+      const field = vm.drawingField;
+      pointer('pointerdown', 1, 200, 400);
+      pointer('pointerdown', 2, 200, 500);
+      pointer('pointermove', 2, 200, 510);
+      pointer('pointermove', 2, 200, 600);
+      pointer('pointerup', 2, 200, 600);
+      pointer('pointerup', 1, 200, 400);
+      expect(vm.drawingField).toBeLessThan(field);
+      expect(vm).toMatchObject({ handTurn: 0, handTilt: 0, kept: null });
+      expect(localStorage.getItem('camera-view-field')).toBeNull();
+
+      await wrapper.find('.camera-view-recentre').trigger('click');
+      expect(vm.look).toBeNull();
+      wrapper.unmount();
+    });
+
+    it('goes without the camera nor the sensors, looked around by hand', async () => {
+      const wrapper = mountView();
+      await flushPromises();
+      expect(wrapper.text()).toContain('This browser cannot use the camera.');
+      await switchView(wrapper);
+      expect(wrapper.find('.camera-view-message').exists()).toBe(false);
+      expect(drawingOf(wrapper).look).toEqual({ azimuth: Math.PI, angle: 0 });
+      // no device to follow
+      expect(wrapper.find('.camera-view-recentre').exists()).toBe(false);
+      wrapper.unmount();
+    });
+
+    it('leaves nothing of the drawing over the camera without sensors', async () => {
+      vi.stubGlobal('DeviceOrientationEvent', undefined);
+      const frames: FrameRequestCallback[] = [];
+      vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback));
+      const clearRect = vi.fn();
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ clearRect } as never);
+      const wrapper = mountView();
+      await flushPromises();
+      const vm = wrapper.vm as unknown as { placed: object[]; drawing: boolean };
+      // a name of the drawing, then back to the camera
+      vm.drawing = true;
+      vm.placed = [{}];
+      clearRect.mockClear();
+      await switchView(wrapper);
+      frames.splice(0).forEach((frame) => frame(0));
+      expect(vm.placed).toEqual([]);
+      // the lines and the names, and the small map
+      expect(clearRect).toHaveBeenCalledTimes(2);
+      wrapper.unmount();
+    });
+
+    it('asks for the shading once drawn, then for that of another theme, not that of another terrain', async () => {
+      const [lon, lat] = HERE;
+      const sheet = (theme: string, east = 0) => ({ lon: lon + east, lat, theme, columns: 1, rows: 1 });
+      client.requestTerrainSheet.mockImplementation((theme: string) => Promise.resolve(sheet(theme)));
+      client.requestTerrainSheet.mockClear();
+      const wrapper = mountView();
+      await flushPromises();
+      expect(client.requestTerrainSheet).not.toHaveBeenCalled();
+      await switchView(wrapper);
+      expect(client.requestTerrainSheet.mock.calls).toEqual([['light']]);
+      expect(drawingOf(wrapper).sheetShown).toBe(true);
+      // back and again: kept
+      await switchView(wrapper);
+      await switchView(wrapper);
+      expect(client.requestTerrainSheet).toHaveBeenCalledTimes(1);
+
+      client.requestTerrainSheet.mockImplementation((theme: string) => Promise.resolve(sheet(theme, 1)));
+      useAppSettingsStore().setTheme('dark');
+      await flushPromises();
+      expect(client.requestTerrainSheet).toHaveBeenLastCalledWith('dark');
+      expect(drawingOf(wrapper).sheetShown).toBe(false);
+      wrapper.unmount();
     });
   });
 });

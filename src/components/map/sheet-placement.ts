@@ -18,3 +18,19 @@ export function sheetPlacement(mapLeft: number, mapWidth: number, windowLeft: nu
   const left = Math.min(Math.max(centred, min), max - width);
   return { left: Math.round(left - mapLeft), width: Math.round(width) };
 }
+
+// in px: what a docked sheet has at least, enough for its title and its facts
+const DOCKED_MIN_HEIGHT = 220;
+// and as a share of the window
+const DOCKED_SHARE = 0.45;
+
+/**
+ * The height, in px, a sheet docked at the bottom of the window may take, on a page that fills the window (/map) and
+ * does not scroll to what is below its map: the room under the map, or a bit less than half of the window when there is
+ * less. `windowTop` and `windowBottom` are where the window starts and ends for the page: under the navigation bar,
+ * which the sheet never goes over, and above the tab bar of a phone.
+ */
+export function dockedSheetHeight(mapBottom: number, windowTop: number, windowBottom: number, windowHeight: number) {
+  const height = Math.max(windowBottom - mapBottom, windowHeight * DOCKED_SHARE, DOCKED_MIN_HEIGHT);
+  return Math.round(Math.min(height, windowBottom - windowTop));
+}

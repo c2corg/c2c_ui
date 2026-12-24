@@ -2,7 +2,7 @@
   <div class="section conditions">
     <html-header :title="title" />
     <h1 class="title is-3 mb-2">
-      <fa-icon icon="mountain" />
+      <fa-icon icon="snowflake" />
       {{ title }}
     </h1>
 
@@ -75,7 +75,8 @@
           <p>
             {{
               $gettext(
-                'Snow figures are published for France (new snow, depth, snow line) and Switzerland (new snow) only.'
+                'Snow figures are published for France (new snow, depth, snow line) and Switzerland (new snow) only.',
+                'lower limit of the snow cover'
               )
             }}
           </p>

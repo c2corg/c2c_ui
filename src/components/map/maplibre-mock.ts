@@ -80,6 +80,7 @@ export class FakeMap {
   removed = false;
   // the raster sources whose tiles were asked again (setTiles)
   reloaded: string[] = [];
+  zoomRanges: Record<string, [number, number]> = {};
   listeners = new Map<string, Listener[]>();
   dragPan = handler();
   dragRotate = handler();
@@ -168,6 +169,9 @@ export class FakeMap {
   }
   setLayoutProperty(id: string, name: string, value: unknown) {
     (this.layout[id] ??= {})[name] = value;
+  }
+  setLayerZoomRange(id: string, minzoom: number, maxzoom: number) {
+    this.zoomRanges[id] = [minzoom, maxzoom];
   }
   getLayoutProperty(id: string, name: string) {
     return this.layout[id]?.[name];

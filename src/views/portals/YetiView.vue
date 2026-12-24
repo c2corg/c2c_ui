@@ -88,10 +88,16 @@
             <div class="columns is-mobile is-vcentered">
               <div class="column has-text-centered">
                 <a href="http://www.geodata-paris.fr">
-                  <picture>
+                  <picture class="yeti-logo-geodata-light">
                     <source srcset="@/assets/img/yeti/logo-geodataparis.webp" type="image/webp" />
                     <source srcset="@/assets/img/yeti/logo-geodataparis.avif" type="image/avif" />
-                    <img src="@/assets/img/yeti/logo-geodataparis.jpg" alt="Logo Géodata Paris" loading="lazy" />
+                    <img src="@/assets/img/yeti/logo-geodataparis.jpg" alt="Logo Géodata Paris" />
+                  </picture>
+                  <!-- the white version of the logo, from the graphic charter of the school. The style shows one of them,
+                  not the script: the page prints in the light theme (hence no lazy loading of the other one) -->
+                  <picture class="yeti-logo-geodata-dark">
+                    <source srcset="@/assets/img/yeti/logo-geodataparis-white.webp" type="image/webp" />
+                    <img src="@/assets/img/yeti/logo-geodataparis-white.png" alt="Logo Géodata Paris" />
                   </picture>
                 </a>
               </div>
@@ -101,6 +107,7 @@
                     <source srcset="@/assets/img/yeti/logo-fondation-petzl.webp" type="image/webp" />
                     <source srcset="@/assets/img/yeti/logo-fondation-petzl.avif" type="image/avif" />
                     <img
+                      class="yeti-logo-petzl"
                       src="@/assets/img/yeti/logo-fondation-petzl.jpg"
                       alt="Logo Fondation Petzl"
                       width="90"
@@ -321,11 +328,11 @@ watch(
 );
 watch(localTabs, (tabs) => Yetix.setTabs(tabs), { deep: true });
 
-// a bulletin opened from the map: show its tab, above the map on small screens
+// a bulletin opened from the map, the one already in the tab included: show its tab, above the map on small screens
 watch(
   selectedBulletin,
-  (bulletin, previous) => {
-    if (bulletin && bulletin.regionId !== previous?.regionId) {
+  (bulletin) => {
+    if (bulletin) {
       Yetix.setActiveTab(bulletinTabIndex.value);
       (yetiTabsElement.value?.$el as HTMLElement | undefined)?.scrollIntoView({
         behavior: scrollBehavior(),
@@ -551,6 +558,32 @@ function onSubmitDisclaimer() {
   box-shadow: none;
   background: none;
   mix-blend-mode: multiply;
+}
+
+.yeti-logo-geodata-dark {
+  display: none;
+}
+
+/* the logos on the dark page: the black one of Petzl is a picture on white, inverted, and its background, then black,
+   disappears once screened; the one of Géodata Paris has its own white version */
+@media screen {
+  html[data-theme='dark'] .yeti-logos {
+    background: none;
+    box-shadow: none;
+    mix-blend-mode: screen;
+
+    .yeti-logo-petzl {
+      filter: invert(1);
+    }
+
+    .yeti-logo-geodata-light {
+      display: none;
+    }
+
+    .yeti-logo-geodata-dark {
+      display: inline;
+    }
+  }
 }
 
 .yeti-overlay {

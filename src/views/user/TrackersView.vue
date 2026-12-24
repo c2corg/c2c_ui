@@ -28,8 +28,9 @@
     <div class="columns">
       <div class="column is-3">
         <a href="https://outdoorvision.fr/" rel="noreferrer noopener">
-          <!-- the logo of the French Republic is black text, and a white Marianne: white text on the dark theme -->
-          <img src="@/assets/img/outdoorvision.svg" class="outdoorvision-light" loading="lazy" />
+          <!-- the logo of the French Republic is black text, and a white Marianne: white text on the dark theme.
+          The light one is printed from both themes: not lazy, or it would be missing on the paper -->
+          <img src="@/assets/img/outdoorvision.svg" class="outdoorvision-light" />
           <img src="@/assets/img/outdoorvision-dark.svg" class="outdoorvision-dark" loading="lazy" />
         </a>
       </div>
@@ -296,12 +297,14 @@ onMounted(load);
   display: none;
 }
 
-html[data-theme='dark'] .outdoorvision-light {
-  display: none;
-}
+@media screen {
+  html[data-theme='dark'] .outdoorvision-light {
+    display: none;
+  }
 
-html[data-theme='dark'] .outdoorvision-dark {
-  display: inline;
+  html[data-theme='dark'] .outdoorvision-dark {
+    display: inline;
+  }
 }
 
 .title.is-2 {

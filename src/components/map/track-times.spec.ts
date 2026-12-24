@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
 import { prominences, shownTime, trackTimePoints, type TrackTimePoint } from './track-times';

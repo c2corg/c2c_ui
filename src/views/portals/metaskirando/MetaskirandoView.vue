@@ -1,6 +1,8 @@
 <template>
   <div class="section metaskirando">
     <html-header :title="$gettext('Metaskirando')" />
+    <snow-links-bar />
+
     <div class="search-infos">
       <div class="header-section">
         <div class="title-row">
@@ -11,15 +13,6 @@
           <input-activity v-model="activities" @update:model-value="onFilter" />
         </div>
         <span class="is-flex header-right">
-          <!-- the Nivo page of the former metaskirando site -->
-          <router-link
-            :to="{ name: 'snow-stations' }"
-            class="button is-small header-item"
-            :title="$gettext('Automatic snow stations')"
-          >
-            <span class="icon is-small"><fa-icon icon="chart-bar" class="has-text-primary" /></span>
-            <span class="is-hidden-mobile">{{ $gettext('Automatic snow stations') }}</span>
-          </router-link>
           <display-mode-switch
             class="header-item is-hidden-mobile"
             :model-value="displayMode"
@@ -232,6 +225,7 @@ import { useRoute, useRouter } from 'vue-router';
 
 import PartnerOutingRow from './PartnerOutingRow.vue';
 import PartnerOutingsMap from './PartnerOutingsMap.vue';
+import SnowLinksBar from './SnowLinksBar.vue';
 import SourceBadge from './SourceBadge.vue';
 import { grantedPosition } from './browser-position';
 import { loadDefaultAreas } from './default-areas';
@@ -633,6 +627,29 @@ onBeforeUnmount(() => {
 
 .sources > li {
   color: var(--c2c-grey-light);
+}
+
+@media screen and (--c2c-mobile) {
+  /* the toggle of the map on the line of the title, the activities across the whole width under them */
+  .header-section {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    row-gap: 0.5rem;
+  }
+
+  .title-row {
+    display: contents;
+  }
+
+  .title-row > :not(.title) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .header-right {
+    grid-column: 2;
+    grid-row: 1;
+  }
 }
 
 @media screen and (--c2c-max-tablet) {

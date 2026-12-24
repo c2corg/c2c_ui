@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { BACKEND_SESSION_KEY, selectBackend, urlWithBackend } from './backend-selection';

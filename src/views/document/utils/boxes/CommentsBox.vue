@@ -534,11 +534,13 @@ getComments();
 }
 
 /* the dark theme of the app (src/stores/app-settings.ts, App.vue): the header of each comment */
-html[data-theme='dark'] .discourse-post-header {
-  background: var(--app-dark-surface-hover);
+@media screen {
+  html[data-theme='dark'] .discourse-post-header {
+    background: var(--app-dark-surface-hover);
 
-  a {
-    color: var(--c2c-blue-on-dark);
+    a {
+      color: var(--c2c-blue-on-dark);
+    }
   }
 }
 </style>

@@ -1,5 +1,6 @@
 // The page scrolled so that the map stays in sight beside what was opened on it.
-// The sheet of a document hangs below a low map, where it may be under the window. The page scrolls to show it whole,
+// The sheet of a document hangs below a low map, or is at the bottom of a larger one: either may be under the window, or
+// under the tab bar of a phone. The page scrolls to show it whole,
 // but never so far that the map leaves the top of the window: the map is what the sheet is about.
 // The layer panel of a low map on a phone covers the bottom of the window: the page scrolls to show the map above it.
 
@@ -31,7 +32,7 @@ export function panelScrollDelta(mapTop: number, mapBottom: number, panelTop: nu
 }
 
 // a CSS variable of the app that is a length (the fixed bars of the navigation), in px
-function barHeight(reference: HTMLElement, variable: string) {
+export function barHeight(reference: HTMLElement, variable: string) {
   const probe = document.createElement('div');
   probe.style.cssText = `position:absolute;visibility:hidden;pointer-events:none;height:var(${variable}, 0px)`;
   reference.append(probe);

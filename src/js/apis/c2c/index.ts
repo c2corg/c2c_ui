@@ -12,6 +12,7 @@ import {
   documentsPage,
   mapPeaks,
   rotatedImage,
+  routeCrowding,
   searchResults,
   documentLink,
   linkSuggestionsMatched,
@@ -129,6 +130,11 @@ export class CamptocampApi extends BaseApi {
   // the routes a GPS track most likely followed, best first; track: an encoded polyline (see encodeTrack)
   suggestRoutes(track: string, params?: Params) {
     return this.getValidated('/routes/suggest', documentsPage, { params: { ...params, track } });
+  }
+
+  // by month, the outings of a route and how crowded they say it was (the box "When to go")
+  getRouteCrowding(id: number) {
+    return this.getValidated(`/routes/${id}/crowding`, routeCrowding);
   }
 
   // the credit of videos (title, author, duration), `provider:id` each: read from the database of the API, nothing is

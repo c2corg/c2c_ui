@@ -1,3 +1,4 @@
+// @vitest-environment node
 import 'fake-indexeddb/auto';
 import { clear, get, set } from 'idb-keyval';
 import { createPinia, setActivePinia } from 'pinia';

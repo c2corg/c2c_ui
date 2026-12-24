@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
 import { getLimit, getOffset, normalizedPageQuery, pageQuery, pageRange, pageStartFor } from './page-query';

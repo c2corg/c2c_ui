@@ -28,7 +28,7 @@
             <div class="column is-4">
               <activities-field :document="document" />
               <field-view :document="document" :field="fields.route_types" />
-              <field-view :document="document" :field="fields.durations" :unit="$gettext('day(s)')" />
+              <label-value v-if="durationsText" :label="$gettext('durations')">{{ durationsText }}</label-value>
               <field-view :document="document" :field="fields.rock_types" />
               <field-view :document="document" :field="fields.climbing_outdoor_type" />
               <field-view :document="document" :field="fields.configuration" />
@@ -115,6 +115,9 @@
             </template>
           </markdown-section>
 
+          <!-- when to go, under the remarks: how crowded the route is by month -->
+          <when-to-go-box v-if="!version && document.document_id" :document="document" />
+
           <fundraiser-banner :document="document" />
 
           <markdown-section :document="document" :field="fields.gear">
@@ -136,7 +139,8 @@
           <div style="clear: both" />
         </div>
 
-        <transports-box :document="document" />
+        <!-- useless on paper: not printed, and not loaded at all (stops, map) in the printing view -->
+        <transports-box v-if="!isPrintingView" class="no-print" :document="document" />
 
         <routes-box :document="document" hide-buttons disable-activity-split />
         <images-box :document="document" />
@@ -172,6 +176,7 @@ import RecentOutingsBox from './utils/boxes/RecentOutingsBox.vue';
 import RoutesBox from './utils/boxes/RoutesBox.vue';
 import ToolBox from './utils/boxes/ToolBox.vue';
 import TransportsBox from './utils/boxes/TransportsBox.vue';
+import WhenToGoBox from './utils/boxes/WhenToGoBox.vue';
 import { documentViewProps, useDocumentView } from './utils/document-view';
 import ActivitiesField from './utils/field-viewers/ActivitiesField.vue';
 import DoubleNumericField from './utils/field-viewers/DoubleNumericField.vue';
@@ -195,13 +200,21 @@ const historyWorthActivities = [
 
 const props = defineProps(documentViewProps);
 
-const { $gettext } = useGlobalProperties();
+const { $gettext, $ngettext } = useGlobalProperties();
 const { isPrintingView, promise, documentType, fields, document, version, locale, lang, isEditable } =
   useDocumentView<Route>(props);
 
 const hasProtectionArea = ref(false);
 // the Biodiv'Sports areas that the route crosses, as its map tells them
 const crossedAreas = ref<CrossedArea[]>([]);
+
+// '1, 2 days', '10+ days': the plural form is the one of the last number
+const durationsText = computed(() => {
+  const durations = document.value?.durations;
+  return durations?.length && fields.value.durations.isVisibleFor(document.value!)
+    ? $ngettext('%{n} day', '%{n} days', parseInt(durations.at(-1)!, 10), { n: durations.join(', ') })
+    : null;
+});
 
 const gearArticles = computed(() => getGearArticles(document.value!, $gettext));
 
