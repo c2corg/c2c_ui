@@ -432,7 +432,6 @@
     "Back": "Indietro",
     "Back to code": "Tornare al codice",
     "Back to edit mode": "Torna alla modifica",
-    "Back to the compass": "Torna alla bussola",
     "Back to the map": "Torna alla mappa",
     "Back to the top": "Torna all'inizio",
     "Back with a network, open My drafts (in your account menu) and publish: nothing is sent without you. A new outing form also offers to continue your drafts.": "Tornato in rete, apri Le mie bozze (nel menu del tuo account) e pubblica: nulla viene inviato senza di te. Anche un nuovo modulo di gita propone di continuare le tue bozze.",
@@ -549,8 +548,6 @@
     "Communication of the individual objectives and expectations, the thoughts and observations during the outing, discussions on new strategies, the way the group conducted itself and divided responsibilities, was the group used to working together, core aspirations, etc.": "Comunicazione degli obiettivi e aspirazioni di ognuno, delle paure e osservazioni durante la gita. Briefing per le nuove strategie, elementi di gestione del gruppo e di responsabilità, gruppo di persone che si conoscono, emulazione, etc.",
     "Compare selected versions": "Comparare le versioni selezionate",
     "Comparison altitude": "Quota di confronto",
-    "Compass corrected to the left:": "Bussola corretta verso sinistra:",
-    "Compass corrected to the right:": "Bussola corretta verso destra:",
     "Compute one for a specific zone from the “Risk” tab": "Calcolane uno per una zona specifica dalla scheda «Rischio»",
     "Compute risk": "Calcolare il rischio",
     "Computer: open camptocamp.org on your phone and follow the steps above.": "Da un computer: apri camptocamp.org sul telefono e segui i passaggi precedenti.",
@@ -767,7 +764,7 @@
     "Draft saved on this device, not published. Find it in My drafts.": "Bozza salvata su questo dispositivo, non pubblicata. La trovi in Le mie bozze.",
     "Draft saved on this device. Link its route from My drafts to publish it.": "Bozza salvata su questo dispositivo. Collega il suo itinerario da Le mie bozze per pubblicarla.",
     "Drag a rectangle over the points to select": "Trascina un rettangolo sui punti da selezionare",
-    "Drag to move it. Summits too close together or too far apart? Pinch to fit them.": "Trascina per spostarla. Cime troppo vicine o troppo distanti? Pizzica per adattarle.",
+    "Drag to move the white line in any direction, pinch to widen or narrow it": "Trascina per spostare la linea bianca in ogni direzione, pizzica per allargarla o restringerla",
     "Drag to resize the map, double-click to reset": "Trascina per ridimensionare la mappa, doppio clic per ripristinarla",
     "Draw": "Disegna",
     "Draw a new track on the map": "Disegna una nuova traccia sulla mappa",
@@ -1086,7 +1083,6 @@
     "Keep the menu open": "Mantieni il menu aperto",
     "Kept": "Tenuta",
     "Kept on this device, they stay visible to anyone logged out.": "Se li tieni su questo dispositivo, restano visibili a chiunque non abbia effettuato l'accesso.",
-    "Kept while you stay around here.": "Mantenuta finché resti nei dintorni.",
     "Kind": "Tipo",
     "Know more about SERAC": "Saperne di più su SERAC",
     "LV95 easting: from 2480000 to 2840000 m": "Coordinata est MN95: da 2480000 a 2840000 m",
@@ -1328,7 +1324,9 @@
     "New route": "Nuovo itinerario",
     "New since last visit": "Nuovo dall’ultima visita",
     "New snow": "Neve fresca",
-    "New snow over": "Neve fresca superiore a",
+    "New snow over": {
+      "number of days": "Neve fresca in"
+    },
     "New title of the photo already on this page": "Nuovo titolo della foto già presente in questa pagina",
     "New waypoint": "Nuovo punto di passaggio",
     "Next": "Successivo",
@@ -1434,7 +1432,6 @@
     "Number of documents": "Numero di documenti",
     "Numbers": "Dati",
     "Off-piste snow depth": "Altezza della neve fuori pista",
-    "Off? Drag to line up the white line": "Sfasata? Trascina per allineare la linea bianca",
     "Official bulletin": "Bollettino ufficiale",
     "Offline copies of other people on this device": "Copie offline di altre persone su questo dispositivo",
     "Offline copy removed. The topo stays in your favourites.": "Copia offline rimossa. L'itinerario resta nei tuoi preferiti.",
@@ -1893,10 +1890,18 @@
     "Snow depth, north side": "Altezza neve, versante nord",
     "Snow depth, south side": "Altezza neve, versante sud",
     "Snow figures": "Dati nivologici",
-    "Snow figures are published for France (new snow, depth, snow line) and Switzerland (new snow) only.": "I dati nivologici sono pubblicati solo per la Francia (neve fresca, altezza, limite neve) e la Svizzera (neve fresca).",
-    "Snow line": "Limite neve",
-    "Snow line, north side": "Limite neve, versante nord",
-    "Snow line, south side": "Limite neve, versante sud",
+    "Snow figures are published for France (new snow, depth, snow line) and Switzerland (new snow) only.": {
+      "lower limit of the snow cover": "I dati nivologici sono pubblicati solo per la Francia (neve fresca, altezza, limite neve) e la Svizzera (neve fresca)."
+    },
+    "Snow line": {
+      "lower limit of the snow cover": "Limite neve"
+    },
+    "Snow line, north side": {
+      "lower limit of the snow cover": "Limite neve, versante nord"
+    },
+    "Snow line, south side": {
+      "lower limit of the snow cover": "Limite neve, versante sud"
+    },
     "Snow quality and snow cover": "Qualità della neve e innevamento",
     "Snowpack stability": "Stabilità del manto nevoso",
     "Soft mobility outing": "Gita a mobilità dolce",
@@ -2252,8 +2257,6 @@
       "API message": "Questo punto di passaggio non può essere eliminato perché è l'unico punto di passaggio associato ad alcuni itinerari."
     },
     "This waypoint is partially accessible by public transport.": "Questo punto di passaggio è parzialmente accessibile con i mezzi pubblici.",
-    "Tilt corrected downwards:": "Inclinazione corretta verso il basso:",
-    "Tilt corrected upwards:": "Inclinazione corretta verso l'alto:",
     "Time": "Ora",
     "Title at the first check:": "Titolo al primo controllo:",
     "Title changed completely": "Titolo cambiato del tutto",
