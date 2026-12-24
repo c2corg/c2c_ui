@@ -19,7 +19,12 @@ import {
 const current = shallowRef<ReachableAnswer | null>(null);
 /** The address of the search (`itvp` of the url), the checks are made from it */
 let position: Position | null = null;
-let pending: { key: string; promise: Promise<ReachableAnswer | null> } | null = null;
+/** The search being computed, with the address to commit when it succeeds (the pair is changed together) */
+let pending: { key: string; promise: Promise<ReachableAnswer | null>; position: Position | null } | null = null;
+/** Changed when the search changes or is removed: the answer of an obsolete search is not committed */
+let searchGeneration = 0;
+/** Changed when the checks are cleared: the answer of a check asked before is not committed */
+let checksGeneration = 0;
 
 /** Whether the form of the search is unfolded: shared by its button (in the filters) and the form (below them) */
 const panelOpen = ref(false);
@@ -27,6 +32,28 @@ const panelOpen = ref(false);
 /** The checks of the routes of the search, by route: loading, answered or failed */
 export type RouteCheck = { loading: boolean; answer: CheckAnswer | null; failed: boolean };
 const checks = ref<Record<number, RouteCheck>>({});
+
+function resetChecks() {
+  checksGeneration += 1;
+  checks.value = {};
+}
+
+function setPosition(newPosition: Position | null) {
+  // the checks are those of another address
+  if ((newPosition && toPositionValue(newPosition)) !== (position && toPositionValue(position))) {
+    resetChecks();
+  }
+  position = newPosition;
+}
+
+/** Forget the search of the url: the cards no longer show times of a search left, nor an answer still awaited */
+export function resetItinevertSearch() {
+  searchGeneration += 1;
+  pending = null;
+  current.value = null;
+  position = null;
+  resetChecks();
+}
 
 const routes = computed(() => new Map((current.value?.routes ?? []).map((access) => [access.id, access])));
 
@@ -36,28 +63,35 @@ const routes = computed(() => new Map((current.value?.routes ?? []).map((access)
  */
 export function ensureItinevertSearch(query: Record<string, unknown>): Promise<ReachableAnswer | null> {
   const search = parseQueryValue(query[ITINEVERT_QUERY_KEY]);
-  // the checks are those of another address
   const newPosition = parsePositionValue(query[ITINEVERT_POSITION_QUERY_KEY]);
-  if ((newPosition && toPositionValue(newPosition)) !== (position && toPositionValue(position))) {
-    checks.value = {};
-  }
-  position = newPosition;
   if (!search) {
-    current.value = null;
+    resetItinevertSearch();
+    setPosition(newPosition);
     return Promise.resolve(null);
   }
   const key = toQueryValue(search);
   if (current.value && toQueryValue(current.value) === key) {
+    // back to the search shown: a search asked meanwhile is obsolete
+    searchGeneration += 1;
+    pending = null;
+    setPosition(newPosition);
     return Promise.resolve(current.value);
   }
   if (pending?.key === key) {
+    // the same search, from another address maybe: the last one is committed with it
+    pending.position = newPosition;
     return pending.promise;
   }
+  const generation = ++searchGeneration;
   const promise = getReachable(search)
     .then(({ data }) => {
-      current.value = data;
-      // the checks are those of another search
-      checks.value = {};
+      // the address stays the one of the search shown until this one succeeds, then both change together
+      if (generation === searchGeneration) {
+        current.value = data;
+        // the checks are those of another search
+        resetChecks();
+        setPosition(pending?.promise === promise ? pending.position : newPosition);
+      }
       return data;
     })
     .finally(() => {
@@ -65,7 +99,7 @@ export function ensureItinevertSearch(query: Record<string, unknown>): Promise<R
         pending = null;
       }
     });
-  pending = { key, promise };
+  pending = { key, promise, position: newPosition };
   return promise;
 }
 
@@ -80,12 +114,18 @@ async function checkRoute(access: RouteAccess) {
     return;
   }
   const from = position ?? { lon: search.origin_lon, lat: search.origin_lat };
+  const generation = checksGeneration;
   checks.value[access.id] = { loading: true, answer: null, failed: false };
   try {
     const { data } = await getCheck(search.date, from, access.arrival_waypoint_id, access.departure_waypoint_id);
-    checks.value[access.id] = { loading: false, answer: data, failed: false };
+    // the search or its address changed meanwhile: the answer is not the one of the checks shown
+    if (generation === checksGeneration) {
+      checks.value[access.id] = { loading: false, answer: data, failed: false };
+    }
   } catch {
-    checks.value[access.id] = { loading: false, answer: null, failed: true };
+    if (generation === checksGeneration) {
+      checks.value[access.id] = { loading: false, answer: null, failed: true };
+    }
   }
 }
 
