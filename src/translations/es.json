@@ -432,7 +432,6 @@
     "Back": "Atrás",
     "Back to code": "Volver al código",
     "Back to edit mode": "Volver al modo de edición",
-    "Back to the compass": "Volver a la brújula",
     "Back to the map": "Volver al mapa",
     "Back to the top": "Volver arriba",
     "Back with a network, open My drafts (in your account menu) and publish: nothing is sent without you. A new outing form also offers to continue your drafts.": "De vuelta con red, abre Mis borradores (en el menú de tu cuenta) y publica: no se envía nada sin ti. Un nuevo formulario de salida también te propone continuar tus borradores.",
@@ -555,8 +554,6 @@
     "Communication of the individual objectives and expectations, the thoughts and observations during the outing, discussions on new strategies, the way the group conducted itself and divided responsibilities, was the group used to working together, core aspirations, etc.": "Comunicación de los objetivos y expectativas, pensamientos y observaciones durante la salida, discusiones sobre nuevas estrategias, la forma en que el grupo se condujo y dividió las responsabilidades, estaba el grupo acostumbrado a trabajar en conjunto, aspiraciones centrales, etc.",
     "Compare selected versions": "Comparar versiones seleccionadas",
     "Comparison altitude": "Altitud de comparación",
-    "Compass corrected to the left:": "Brújula corregida hacia la izquierda:",
-    "Compass corrected to the right:": "Brújula corregida hacia la derecha:",
     "Compute one for a specific zone from the “Risk” tab": "Calcula uno para una zona específica desde la pestaña «Riesgo»",
     "Compute risk": "Calcular el riesgo",
     "Computer: open camptocamp.org on your phone and follow the steps above.": "Computadora: abre camptocamp.org en tu teléfono y sigue los pasos anteriores.",
@@ -773,7 +770,7 @@
     "Draft saved on this device, not published. Find it in My drafts.": "Borrador guardado en este dispositivo, sin publicar. Lo encontrarás en Mis borradores.",
     "Draft saved on this device. Link its route from My drafts to publish it.": "Borrador guardado en este dispositivo. Vincula su ruta desde Mis borradores para publicarlo.",
     "Drag a rectangle over the points to select": "Arrastra un rectángulo sobre los puntos que quieras seleccionar",
-    "Drag to move it. Summits too close together or too far apart? Pinch to fit them.": "Arrastra para moverla. ¿Cumbres demasiado juntas o demasiado separadas? Pellizca para ajustarlas.",
+    "Drag to move the white line in any direction, pinch to widen or narrow it": "Arrastra para mover la línea blanca en cualquier dirección, pellizca para ensancharla o estrecharla",
     "Drag to resize the map, double-click to reset": "Arrastra para redimensionar el mapa, haz doble clic para restablecerlo",
     "Draw": "Dibujar",
     "Draw a new track on the map": "Dibujar una nueva traza en el mapa",
@@ -1089,7 +1086,6 @@
     "Keep the menu open": "Mantener el menú abierto",
     "Kept": "Conservada",
     "Kept on this device, they stay visible to anyone logged out.": "Si los conservas en este dispositivo, quedan visibles para cualquiera que no haya iniciado sesión.",
-    "Kept while you stay around here.": "Se mantiene mientras sigas por aquí.",
     "Kind": "Tipo",
     "Know more about SERAC": "Más información sobre SERAC",
     "LV95 easting: from 2480000 to 2840000 m": "Coordenada este LV95: de 2480000 a 2840000 m",
@@ -1333,7 +1329,9 @@
     "New route": "Nueva ruta",
     "New since last visit": "Nuevo desde la última visita",
     "New snow": "Nieve reciente",
-    "New snow over": "Nieve nueva superior a",
+    "New snow over": {
+      "number of days": "Nieve nueva en"
+    },
     "New title of the photo already on this page": "Nuevo título de la foto que ya está en esta página",
     "New waypoint": "Nuevo punto de ruta",
     "Next": "Siguiente",
@@ -1438,7 +1436,6 @@
     "Number of documents": "Número de documentos",
     "Numbers": "Números",
     "Off-piste snow depth": "Espesor de nieve fuera de pista",
-    "Off? Drag to line up the white line": "¿Desplazada? Arrastra para alinear la línea blanca",
     "Official bulletin": "Boletín oficial",
     "Offline": "Sin conexión",
     "Offline copies of other people on this device": "Copias sin conexión de otras personas en este dispositivo",
@@ -1896,10 +1893,18 @@
     "Snow depth, north side": "Altura de nieve, cara norte",
     "Snow depth, south side": "Altura de nieve, cara sur",
     "Snow figures": "Datos de nieve",
-    "Snow figures are published for France (new snow, depth, snow line) and Switzerland (new snow) only.": "Los datos de nieve solo se publican para Francia (nieve nueva, altura, límite de nieve) y Suiza (nieve nueva).",
-    "Snow line": "Límite de nieve",
-    "Snow line, north side": "Límite de nieve, cara norte",
-    "Snow line, south side": "Límite de nieve, cara sur",
+    "Snow figures are published for France (new snow, depth, snow line) and Switzerland (new snow) only.": {
+      "lower limit of the snow cover": "Los datos de nieve solo se publican para Francia (nieve nueva, altura, límite de nieve) y Suiza (nieve nueva)."
+    },
+    "Snow line": {
+      "lower limit of the snow cover": "Límite de nieve"
+    },
+    "Snow line, north side": {
+      "lower limit of the snow cover": "Límite de nieve, cara norte"
+    },
+    "Snow line, south side": {
+      "lower limit of the snow cover": "Límite de nieve, cara sur"
+    },
     "Snow quality and snow cover": "Calidad de la nieve y manto nivoso",
     "Snowpack stability": "Estabilidad del manto nivoso",
     "Soft mobility outing": "Salida de movilidad suave",
@@ -2255,8 +2260,6 @@
       "API message": "Este punto de ruta no se puede eliminar porque es el único punto de ruta asociado a algunas rutas."
     },
     "This waypoint is partially accessible by public transport.": "Este punto de ruta es parcialmente accesible en transporte público.",
-    "Tilt corrected downwards:": "Inclinación corregida hacia abajo:",
-    "Tilt corrected upwards:": "Inclinación corregida hacia arriba:",
     "Time": "Hora",
     "Title at the first check:": "Título en la primera comprobación:",
     "Title changed completely": "Título cambiado por completo",

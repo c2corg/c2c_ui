@@ -416,7 +416,6 @@
     "Back": "Retour",
     "Back to code": "Retour au code",
     "Back to edit mode": "Retour en mode édition",
-    "Back to the compass": "Revenir à la boussole",
     "Back to the map": "Retour à la carte",
     "Back to the top": "Haut de page",
     "Back with a network, open My drafts (in your account menu) and publish: nothing is sent without you. A new outing form also offers to continue your drafts.": "De retour avec du réseau, ouvrez Mes brouillons (dans le menu de votre compte) et publiez : rien n'est envoyé sans vous. Un nouveau formulaire de sortie propose aussi de continuer vos brouillons.",
@@ -537,8 +536,6 @@
     "Communication of the individual objectives and expectations, the thoughts and observations during the outing, discussions on new strategies, the way the group conducted itself and divided responsibilities, was the group used to working together, core aspirations, etc.": "Communication des objectifs et attentes de chacun, des craintes et observations en cours de sortie, briefing pour établir de nouvelles stratégies, éléments de conduite de groupe et de responsabilités, groupe habitué à fonctionner ensemble ou non, émulation, etc.",
     "Compare selected versions": "Comparer les versions sélectionnées",
     "Comparison altitude": "Altitude de comparaison",
-    "Compass corrected to the left:": "Boussole corrigée vers la gauche :",
-    "Compass corrected to the right:": "Boussole corrigée vers la droite :",
     "Compute one for a specific zone from the “Risk” tab": "Calculez un risque pour une zone spécifique depuis l’onglet « Risque »",
     "Compute risk": "Calculer le risque",
     "Computer: open camptocamp.org on your phone and follow the steps above.": "Ordinateur : ouvrez camptocamp.org sur votre téléphone et suivez les étapes ci-dessus.",
@@ -741,7 +738,7 @@
     "Draft saved on this device, not published. Find it in My drafts.": "Brouillon enregistré sur cet appareil, non publié. Retrouvez-le dans Mes brouillons.",
     "Draft saved on this device. Link its route from My drafts to publish it.": "Brouillon enregistré sur cet appareil. Liez son itinéraire depuis Mes brouillons pour le publier.",
     "Drag a rectangle over the points to select": "Faites glisser un rectangle sur les points à sélectionner",
-    "Drag to move it. Summits too close together or too far apart? Pinch to fit them.": "Faites glisser pour la déplacer. Sommets trop serrés ou trop écartés ? Pincez pour les ajuster.",
+    "Drag to move the white line in any direction, pinch to widen or narrow it": "Faites glisser pour déplacer la ligne blanche dans tous les sens, pincez pour l’élargir ou la resserrer",
     "Drag to resize the map, double-click to reset": "Faites glisser pour redimensionner la carte, double-cliquez pour la réinitialiser",
     "Draw": "Dessiner",
     "Draw a new track on the map": "Dessiner une nouvelle trace sur la carte",
@@ -1059,7 +1056,6 @@
     "Keep the menu open": "Garder le menu ouvert",
     "Kept": "Gardée",
     "Kept on this device, they stay visible to anyone logged out.": "Gardés sur cet appareil, ils restent visibles par toute personne non connectée.",
-    "Kept while you stay around here.": "Conservée tant que vous restez dans les parages.",
     "Kind": "Type",
     "Know more about SERAC": "En savoir plus sur SERAC",
     "LV95 easting: from 2480000 to 2840000 m": "Coordonnée est MN95 : de 2480000 à 2840000 m",
@@ -1297,7 +1293,9 @@
     "New route": "Nouvel itinéraire",
     "New since last visit": "Nouveau depuis la dernière visite",
     "New snow": "Neige fraîche",
-    "New snow over": "Neige fraîche supérieure à",
+    "New snow over": {
+      "number of days": "Neige fraîche sur"
+    },
     "New title of the photo already on this page": "Nouveau titre de la photo déjà sur cette page",
     "New waypoint": "Nouveau point de passage",
     "Next": "Suivant",
@@ -1402,7 +1400,6 @@
     "Number of documents": "Nombre de documents",
     "Numbers": "Données",
     "Off-piste snow depth": "Hauteur de neige hors-piste",
-    "Off? Drag to line up the white line": "Décalé ? Faites glisser pour aligner la ligne blanche",
     "Official bulletin": "Bulletin officiel",
     "Offline": "Hors ligne",
     "Offline copies of other people on this device": "Copies hors ligne d'autres personnes sur cet appareil",
@@ -1833,10 +1830,18 @@
     "Snow depth, north side": "Hauteur de neige, versant nord",
     "Snow depth, south side": "Hauteur de neige, versant sud",
     "Snow figures": "Données neige",
-    "Snow figures are published for France (new snow, depth, snow line) and Switzerland (new snow) only.": "Les données de neige ne sont publiées que pour la France (neige fraîche, hauteur, limite pluie-neige) et la Suisse (neige fraîche).",
-    "Snow line": "Limite pluie-neige",
-    "Snow line, north side": "Limite pluie-neige, versant nord",
-    "Snow line, south side": "Limite pluie-neige, versant sud",
+    "Snow figures are published for France (new snow, depth, snow line) and Switzerland (new snow) only.": {
+      "lower limit of the snow cover": "Les données de neige ne sont publiées que pour la France (neige fraîche, hauteur, limite d’enneigement) et la Suisse (neige fraîche)."
+    },
+    "Snow line": {
+      "lower limit of the snow cover": "Limite d’enneigement"
+    },
+    "Snow line, north side": {
+      "lower limit of the snow cover": "Limite d’enneigement, versant nord"
+    },
+    "Snow line, south side": {
+      "lower limit of the snow cover": "Limite d’enneigement, versant sud"
+    },
     "Snow quality and snow cover": "Qualité de la neige et enneigement",
     "Snowpack stability": "Stabilité du manteau neigeux",
     "Soft mobility outing": "Sortie en mobilité douce",
@@ -2191,8 +2196,6 @@
       "API message": "Ce point de passage ne peut pas être supprimé car c'est le seul point de passage associé à certains itinéraires."
     },
     "This waypoint is partially accessible by public transport.": "Ce point de passage est partiellement accessible en transport en commun.",
-    "Tilt corrected downwards:": "Inclinaison corrigée vers le bas :",
-    "Tilt corrected upwards:": "Inclinaison corrigée vers le haut :",
     "Time": "Heure",
     "Title at the first check:": "Titre à la première vérification :",
     "Title changed completely": "Titre entièrement modifié",
