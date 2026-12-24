@@ -10,7 +10,7 @@ vi.mock('@/js/itinevert-search', async (importOriginal) => ({
   getCheck: (...args: unknown[]) => getCheck(...args),
 }));
 
-const { ensureItinevertSearch } = await import('@/js/composables/itinevert-search');
+const { ensureItinevertSearch, ITINEVERT_CHECKABLE } = await import('@/js/composables/itinevert-search');
 const { default: CardItinevertItem } = await import('./CardItinevertItem.vue');
 
 const access = {
@@ -23,10 +23,11 @@ const access = {
   duration: 300,
 };
 
-const mountItem = () =>
+const mountItem = (provide: Record<symbol, unknown> = {}) =>
   mount(CardItinevertItem, {
     props: { documentId: 10 },
     global: {
+      provide,
       config: { globalProperties: { $gettext: (text: string) => text } as never },
       stubs: { FaIcon: true },
     },
@@ -54,6 +55,12 @@ describe('CardItinevertItem', () => {
     const wrapper = mountItem();
     expect(wrapper.text()).toContain('08:20 → 16:40');
     expect(wrapper.find('button').text()).toBe('Check accessibility');
+  });
+
+  it('offers no check where the user entered no address nor date', () => {
+    const wrapper = mountItem({ [ITINEVERT_CHECKABLE]: false });
+    expect(wrapper.text()).toContain('08:20 → 16:40');
+    expect(wrapper.find('button').exists()).toBe(false);
   });
 
   it('shows the checked times, from the access waypoints of the route', async () => {

@@ -1,4 +1,4 @@
-import { computed, ref, shallowRef } from 'vue';
+import { computed, type InjectionKey, ref, shallowRef } from 'vue';
 
 import {
   getCheck,
@@ -30,6 +30,12 @@ let checksGeneration = 0;
 const panelOpen = ref(false);
 
 /** The checks of the routes of the search, by route: loading, answered or failed */
+/**
+ * Whether the route cards below offer to check their times: not where the user entered neither an address nor a date
+ * (the ideas of a town page, searched from its hubs on a Saturday chosen for them).
+ */
+export const ITINEVERT_CHECKABLE: InjectionKey<boolean> = Symbol('itinevert-checkable');
+
 export type RouteCheck = { loading: boolean; answer: CheckAnswer | null; failed: boolean };
 const checks = ref<Record<number, RouteCheck>>({});
 
