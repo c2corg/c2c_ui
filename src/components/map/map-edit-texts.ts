@@ -1,6 +1,6 @@
 // The texts of the geometry editor, shared by its buttons and its hints (MapEditToolbar.vue) and its help
 // (MapEditHelp.vue): one message to translate for each.
-import type { EditAction } from './track-editor';
+import type { DrawingMode, EditAction } from './track-editor';
 
 type Gettext = (msgid: string, msgctxt?: string) => string;
 
@@ -11,6 +11,7 @@ export const EDIT_KEYS: Partial<Record<string, string>> = { undo: 'Ctrl+Z', redo
 export const editButtons = ($gettext: Gettext, closed = false) => ({
   help: $gettext('Help'),
   draw: closed ? $gettext('Draw the area: click to add a point') : $gettext('Draw: click to add a point'),
+  mode: $gettext('Drawing mode'),
   rectangle: $gettext('Select the points in a rectangle'),
   undo: $gettext('Undo'),
   redo: $gettext('Redo'),
@@ -32,6 +33,13 @@ export const editButtons = ($gettext: Gettext, closed = false) => ({
   escape: $gettext('Deselect, stop drawing'),
 });
 
+/** The drawing modes, in the order of their menu: [icon, name, what the line does] */
+export const drawingModes = ($gettext: Gettext): Record<DrawingMode, [string, string, string]> => ({
+  paths: ['route', $gettext('Paths'), $gettext('The line follows the paths of the map')],
+  straight: ['ruler', $gettext('Off-trail'), $gettext('A straight line between two points')],
+  freehand: ['pen', $gettext('Freehand'), $gettext('The line follows the finger or the mouse')],
+});
+
 type Ngettext = (msgid: string, msgidPlural: string, n: number) => string;
 
 /** The title of the button that deletes the selection */
@@ -44,6 +52,7 @@ export const deleteTitle = ($gettext: Gettext, $ngettext: Ngettext, count: numbe
 export const editHints = ($gettext: Gettext, touch: boolean): Record<EditAction, string> =>
   touch
     ? {
+        freehand: $gettext('Draw with one finger, move the map with two'),
         add: $gettext('Tap anywhere to add a point at the ✛ cross'),
         'add-after': $gettext('Tap anywhere to add a point at the ✛ cross'),
         insert: $gettext('Tap anywhere to add a point at the ✛ cross'),
@@ -56,6 +65,7 @@ export const editHints = ($gettext: Gettext, touch: boolean): Record<EditAction,
         idle: $gettext('Tap a point to select it and move it'),
       }
     : {
+        freehand: $gettext('Hold the button and draw, click to add a point'),
         add: $gettext('Click to add a point, double-click to stop drawing'),
         'add-after': $gettext('Click to add a point after the selected one'),
         insert: $gettext('Click or drag to add a point on the track'),

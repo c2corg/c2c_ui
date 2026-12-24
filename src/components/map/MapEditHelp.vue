@@ -30,6 +30,18 @@
         </ul>
       </section>
 
+      <section v-if="modes.length">
+        <h4>{{ buttons.mode }}</h4>
+        <ul>
+          <li v-for="mode of modes" :key="mode">
+            <span class="map-edit-help-icon"><fa-icon :icon="modeTexts[mode][0]" /></span>
+            <span>
+              <strong>{{ modeTexts[mode][1] }}</strong><br />{{ modeTexts[mode][2] }}
+            </span>
+          </li>
+        </ul>
+      </section>
+
       <p v-if="linesEditable" class="map-edit-help-legend">
         <span><span class="map-edit-help-dot is-start" />{{ $gettext('start') }}</span>
         <span><span class="map-edit-help-dot is-end" />{{ $gettext('end') }}</span>
@@ -58,7 +70,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, useTemplateRef, type PropType } from 'vue';
 
-import { EDIT_KEYS, editButtons, editHints } from './map-edit-texts';
+import { drawingModes, EDIT_KEYS, editButtons, editHints } from './map-edit-texts';
+import type { DrawingMode } from './track-editor';
 
 import CloseButton from '@/components/generics/buttons/CloseButton.vue';
 import { useGlobalProperties } from '@/js/composables/global-properties';
@@ -69,6 +82,8 @@ const props = defineProps({
   closed: { type: Boolean, default: false },
   pointEditable: { type: Boolean, default: false },
   linesEditable: { type: Boolean, default: true },
+  // the drawing modes to choose from, if any
+  modes: { type: Array as PropType<DrawingMode[]>, default: () => [] },
   // a selector: where it opens, else on the left of the map
   target: { type: String, default: undefined },
   // a click in it does not close the help
@@ -82,6 +97,7 @@ const { $gettext } = useGlobalProperties();
 const panel = useTemplateRef<HTMLElement>('panel');
 
 const buttons = computed<Record<string, string>>(() => editButtons($gettext, props.closed));
+const modeTexts = computed(() => drawingModes($gettext));
 const keys: Record<string, string | undefined> = { ...EDIT_KEYS, escape: 'Esc' };
 
 // [the button, its icon (a Font Awesome name or [prefix, name], or a character)]
@@ -275,7 +291,7 @@ summary {
   align-items: center;
   justify-content: center;
   border-radius: 4px;
-  background: #f0f0f0;
+  background: var(--c2c-white-ter);
   font-weight: bold;
 }
 </style>

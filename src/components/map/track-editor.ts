@@ -5,6 +5,8 @@
 //
 // - click on the map: adds a position at the end of the line drawn (when drawing, or after the position selected when
 //   inserting), or places the point of the document when it has none;
+// - how the line goes from a position drawn to the next one (`mode`): straight, along the paths (`follow`: a straight
+//   line at once, bent when the answer comes), or freehand, where a drag draws and two fingers move the map;
 // - drag a position or the point to move it; near a line, between two positions, a dot: drag it to insert one;
 // - click a position to select it; Shift, Ctrl or Cmd + click deletes it; Delete or Backspace deletes the selection;
 // - rectangle selection: the positions of a line in a rectangle drawn, to delete, split, simplify or densify;
@@ -63,9 +65,25 @@ import {
 import { createUndoStack } from '@/js/geo/track-edit/undo-stack';
 import { formatDistance, formatNumber } from '@/js/length-format';
 
+/** How the line goes from a position drawn to the next one */
+export type DrawingMode = 'paths' | 'straight' | 'freehand';
+
+/** The way from a place to another ([longitude, latitude] positions, both ends included), or null when there is none */
+export type Follow = (from: number[], to: number[], signal: AbortSignal) => Promise<number[][] | null>;
+
 /** What a click (or a tap, in the touch mode) does where the pointer is: the hint of the page */
 export type EditAction =
-  'add' | 'add-after' | 'insert' | 'select' | 'unselect' | 'delete' | 'move' | 'place' | 'rectangle' | 'idle';
+  | 'freehand'
+  | 'add'
+  | 'add-after'
+  | 'insert'
+  | 'select'
+  | 'unselect'
+  | 'delete'
+  | 'move'
+  | 'place'
+  | 'rectangle'
+  | 'idle';
 
 export type Selection = { kind: 'vertex'; vertex: VertexRef } | { kind: 'span'; span: Span } | { kind: 'point' } | null;
 
@@ -74,6 +92,10 @@ export type TrackEditorState = {
   canRedo: boolean;
   /** A click adds a position at the end of the line */
   drawing: boolean;
+  /** How the line goes to the next position drawn */
+  mode: DrawingMode;
+  /** The way to a position drawn is being looked for */
+  following: boolean;
   /** A click adds a position after the one selected */
   inserting: boolean;
   rectangle: boolean;
@@ -118,13 +140,17 @@ export type TrackEditorOptions = {
   color?: string;
   /** The elevations of positions (NaN where unknown), from the terrain model */
   elevations?: (lngLats: [number, number][]) => Promise<ArrayLike<number>>;
-  /** After each change (not during a drag), and when elevations come */
+  /** How the line goes to the next position drawn, at first (straight by default) */
+  mode?: DrawingMode;
+  /** The modes that look for a way, and how */
+  follow?: Partial<Record<DrawingMode, Follow>>;
+  /** After each change (not during a drag), and when elevations or a way come */
   onChange?: (geometry: EditGeometry) => void;
   onState?: (state: TrackEditorState) => void;
   /** The language of the numbers of the label drawn near the preview (distance, bearing, elevation) */
   language?: string;
   /** The titles of what the editor shows on the map */
-  texts?: { drawHere?: string; tooManyPositions?: string };
+  texts?: { drawHere?: string; tooManyPositions?: string; noPath?: string };
   /** Something the user must be told (an action that was not done) */
   onNotice?: (message: string) => void;
 };
@@ -139,7 +165,11 @@ const inBox = ([lon, lat]: number[], [west, south, east, north]: Box) =>
 const boxContains = (outer: Box, inner: Box) =>
   inner[0] >= outer[0] && inner[1] >= outer[1] && inner[2] <= outer[2] && inner[3] <= outer[3];
 
-type Snapshot = { geometry: EditGeometry; selection: Selection };
+// a way looked for, between two positions next to each other. `path`: undefined until the answer, null without a way
+type Leg = { from: number[]; to: number[]; request: { path?: number[][] | null } };
+
+// the ways looked for are those of the geometry: an undo or a redo gives them back to it, whose answer may have come since
+type Snapshot = { geometry: EditGeometry; selection: Selection; legs: Leg[] };
 
 const SOURCES = [
   'edit-areas',
@@ -167,6 +197,13 @@ const TOUCH_VERTEX_TOLERANCE = 20;
 const SEGMENT_TOLERANCE = 12;
 // in a tilted view, how far a point of the screen may come back from the ground it was taken for: further, it is the sky
 const GROUND_TOLERANCE = 20;
+// closer than this, two positions are joined by a straight line (metres)
+const MIN_FOLLOWED = 10;
+// a position drawn goes to the end of the way found, unless it is further than this from it (metres): it is off the path
+const SNAP_DISTANCE = 100;
+// how far the pointer goes before a press is a freehand line and not a click, and the detail kept of that line, in pixels
+const FREEHAND_START = 5;
+const FREEHAND_DETAIL = 2;
 const CASING_COLOR = '#2c3e50';
 const SELECTION_COLOR = '#3e8ed0';
 
@@ -192,6 +229,17 @@ export class TrackEditor {
   private inserting = false;
   private rectangle = false;
   private touch: boolean;
+  private mode: DrawingMode;
+  private legs: Leg[] = [];
+  private abort = new AbortController();
+  // a freehand line, from pointerdown to pointerup
+  private stroke: {
+    pointer: number;
+    start: ScreenPoint;
+    before: EditGeometry;
+    points: number[][];
+    moved: boolean;
+  } | null = null;
   private destroyed = false;
   // the keys act on the editor after a click in the map, until a click elsewhere
   private focused = false;
@@ -240,6 +288,7 @@ export class TrackEditor {
     this.map = map;
     this.options = { pointEditable: false, linesEditable: true, ...options };
     this.touch = options.touch ?? isTouchDevice();
+    this.mode = options.mode ?? 'straight';
     const container = map.getContainer();
     this.rectangleElement = document.createElement('div');
     this.rectangleElement.className = 'track-editor-rectangle';
@@ -263,6 +312,10 @@ export class TrackEditor {
     document.addEventListener('keyup', this.onKeyUp);
     document.addEventListener('pointerdown', this.onDocumentPointerDown, true);
     container.addEventListener('pointerdown', this.onRectanglePointerDown, true);
+    container.addEventListener('pointerdown', this.onFreehandPointerDown, true);
+    window.addEventListener('pointermove', this.onFreehandPointerMove);
+    window.addEventListener('pointerup', this.onFreehandPointerUp);
+    window.addEventListener('pointercancel', this.onFreehandPointerCancel);
     window.addEventListener('pointermove', this.onRectanglePointerMove);
     window.addEventListener('pointerup', this.onRectanglePointerUp);
     window.addEventListener('pointercancel', this.onRectanglePointerCancel);
@@ -282,6 +335,7 @@ export class TrackEditor {
   setGeometry(geometry: EditGeometry, { undoable = false } = {}) {
     // a drag in progress has a target of the geometry replaced
     this.cancelDrag();
+    this.cancelStroke();
     if (undoable) this.history.push(this.snapshot());
     else {
       this.history.clear();
@@ -290,6 +344,7 @@ export class TrackEditor {
     }
     const hadLines = this.geometry.lines.some((line) => line.length);
     this.geometry = geometry;
+    this.legs = [];
     this.selection = null;
     this.inserting = false;
     this.stopMoving(false);
@@ -326,6 +381,8 @@ export class TrackEditor {
       canUndo: this.history.canUndo,
       canRedo: this.history.canRedo,
       drawing: this.drawing,
+      mode: this.mode,
+      following: this.legs.length > 0,
       inserting: this.inserting,
       rectangle: this.rectangle,
       touch: this.touch,
@@ -354,6 +411,8 @@ export class TrackEditor {
   private action(): EditAction | null {
     // the mouse out of the map: no hint
     if (this.rectangle) return this.touch || this.pointed ? 'rectangle' : null;
+    // whatever is under the pointer, even with a finger
+    if (this.freehand) return this.touch || this.pointed ? 'freehand' : null;
     const placing = this.placingPoint;
     const idle = this.geometry.lines.some((line) => line.length) ? 'idle' : null;
     if (this.touch) {
@@ -394,6 +453,18 @@ export class TrackEditor {
     this.emitState();
   }
 
+  /** How the line goes to the next positions drawn: it is to draw them */
+  setMode(mode: DrawingMode) {
+    this.mode = mode;
+    this.cancelStroke();
+    this.setDrawing(true);
+  }
+
+  // a drag draws the line
+  private get freehand() {
+    return this.mode === 'freehand' && this.drawing && !this.placingPoint;
+  }
+
   setTouchMode(touch: boolean) {
     this.touch = touch;
     this.stopMoving(true);
@@ -431,6 +502,7 @@ export class TrackEditor {
   interrupt() {
     this.stopMoving(true);
     this.cancelRectangle();
+    this.cancelStroke();
     this.clearHover();
     this.pointer = null;
     this.pointerPoint = null;
@@ -549,6 +621,7 @@ export class TrackEditor {
   destroy() {
     if (this.destroyed) return;
     this.destroyed = true;
+    this.abort.abort();
     const map = this.map;
     map.off('click', this.onClick);
     map.off('dblclick', this.onDoubleClick);
@@ -566,6 +639,10 @@ export class TrackEditor {
     document.removeEventListener('pointerdown', this.onDocumentPointerDown, true);
     const container = map.getContainer();
     container.removeEventListener('pointerdown', this.onRectanglePointerDown, true);
+    container.removeEventListener('pointerdown', this.onFreehandPointerDown, true);
+    window.removeEventListener('pointermove', this.onFreehandPointerMove);
+    window.removeEventListener('pointerup', this.onFreehandPointerUp);
+    window.removeEventListener('pointercancel', this.onFreehandPointerCancel);
     window.removeEventListener('pointermove', this.onRectanglePointerMove);
     window.removeEventListener('pointerup', this.onRectanglePointerUp);
     window.removeEventListener('pointercancel', this.onRectanglePointerCancel);
@@ -591,17 +668,21 @@ export class TrackEditor {
   // --- changes ---
 
   private snapshot(): Snapshot {
-    return { geometry: this.geometry, selection: this.selection };
+    return { geometry: this.geometry, selection: this.selection, legs: this.legs };
   }
 
-  private restore({ geometry, selection }: Snapshot) {
+  private restore({ geometry, selection, legs }: Snapshot) {
     this.cancelDrag();
+    this.cancelStroke();
     this.clearHover();
     this.elevationsWaiting.forEach((elevation, position) => this.elevationsFound.set(position, elevation));
     this.elevationsWaiting.clear();
     // the elevations found since: the same geometry, completed (not a step of the history)
     this.geometry = withElevations(geometry, this.elevationsFound);
+    this.legs = legs;
     this.selection = selection;
+    // the ways found since, as well
+    this.applyLegs();
     this.inserting = this.inserting && selection?.kind === 'vertex';
     this.stopMoving(false);
     this.locate();
@@ -629,6 +710,7 @@ export class TrackEditor {
     this.askElevations();
     // those found while a position was dragged, if the drag was given up for this change
     this.applyElevations();
+    this.publishLegs();
   }
 
   /**
@@ -717,7 +799,7 @@ export class TrackEditor {
 
   // the elevations found, but not while a position is dragged: its preview would be published with them
   private applyElevations() {
-    if (this.drag?.moved || this.moving?.moved || !this.elevationsWaiting.size) return;
+    if (this.drag?.moved || this.moving?.moved || this.stroke || !this.elevationsWaiting.size) return;
     const found = this.elevationsWaiting;
     this.elevationsWaiting = new Map();
     found.forEach((elevation, position) => this.elevationsFound.set(position, elevation));
@@ -816,7 +898,156 @@ export class TrackEditor {
     let geometry = this.geometry;
     if (!geometry.lines.length) geometry = addLine(geometry);
     const line = geometry.lines.length - 1;
+    const last = geometry.lines[line].at(-1);
     this.change(insertVertex(geometry, line, geometry.lines[line].length, lngLat), null);
+    if (last) this.follow(last, lngLat);
+  }
+
+  // --- the ways ---
+
+  /** Looks for the way between the two last positions drawn, in the modes that have one */
+  private follow(from: number[], to: number[]) {
+    const follow = this.options.follow?.[this.mode];
+    if (!follow || this.geometry.polygons || distance(from, to) < MIN_FOLLOWED) return;
+    const request: Leg['request'] = {};
+    this.legs = [...this.legs, { from: from.slice(0, 2), to: to.slice(0, 2), request }];
+    this.emitState();
+    follow(from.slice(0, 2), to.slice(0, 2), this.abort.signal)
+      .catch(() => null)
+      .then((path) => {
+        if (this.destroyed) return;
+        request.path = path && path.length > 1 ? path : null;
+        // undone since: the way waits for a redo
+        if (!this.legs.some((leg) => leg.request === request)) return;
+        if (!request.path && this.options.texts?.noPath) this.options.onNotice?.(this.options.texts.noPath);
+        this.publishLegs();
+      });
+  }
+
+  // the ways found, and the page told: not a step of the history, the geometry completed as with the elevations
+  private publishLegs() {
+    // not while a position is moved: its preview would be published, and its index changed. It is called again after it
+    if (this.drag || this.moving || this.stroke) return;
+    if (!this.legs.some((leg) => leg.request.path !== undefined)) return;
+    const geometry = this.geometry;
+    this.applyLegs();
+    this.locate();
+    this.render();
+    this.emitState();
+    if (this.geometry === geometry) return;
+    this.options.onChange?.(this.geometry);
+    this.askElevations();
+  }
+
+  // the line bent along the ways whose answer came. A way whose ends are no longer next to each other (one was moved or
+  // deleted, a position was put between them) is dropped
+  private applyLegs() {
+    const same = (a: number[] | undefined, b: number[]) => !!a && a[0] === b[0] && a[1] === b[1];
+    while (true) {
+      const leg = this.legs.find(({ request }) => request.path !== undefined);
+      if (!leg) return;
+      this.legs = this.legs.filter((other) => other !== leg);
+      const path = leg.request.path;
+      if (!path) continue;
+      for (const [line, positions] of this.geometry.lines.entries()) {
+        const index = positions.findIndex((position, i) => same(position, leg.from) && same(positions[i + 1], leg.to));
+        if (index < 0) continue;
+        const added = path.map(([lon, lat]) => [lon, lat, NaN, NaN]);
+        // the ends go on the path: the first position drawn, and each last one. The ones between are already there
+        const [first, last] = [added[0], added.at(-1)!];
+        const start = index === 0 && distance(first, leg.from) <= SNAP_DISTANCE ? [] : [positions[index]];
+        const snapped = distance(last, leg.to) <= SNAP_DISTANCE;
+        if (start.length && distance(first, leg.from) < 1) added.shift();
+        const end = snapped ? [] : [positions[index + 1]];
+        const lines = [...this.geometry.lines];
+        lines[line] = [...positions.slice(0, index), ...start, ...added, ...end, ...positions.slice(index + 2)];
+        this.geometry = this.withMiddlePoint(this.geometry, { ...this.geometry, lines });
+        // the next way starts from where the position went
+        if (snapped) {
+          this.legs = this.legs.map((other) =>
+            same(other.from, leg.to) ? { ...other, from: last.slice(0, 2) } : other
+          );
+        }
+        // the indexes changed
+        this.selection = this.selection?.kind === 'point' ? this.selection : null;
+        this.inserting = false;
+        break;
+      }
+    }
+  }
+
+  // --- freehand ---
+
+  private onFreehandPointerDown = (event: PointerEvent) => {
+    // a second finger: the map is moved, not drawn on
+    if (this.stroke) {
+      this.cancelStroke();
+      return;
+    }
+    if (!this.freehand || this.destroyed || event.button !== 0 || !event.isPrimary) return;
+    if (event.shiftKey || event.ctrlKey || event.metaKey || (event.target as Element).closest('button')) return;
+    const start = this.containerPoint(event);
+    this.stroke = { pointer: event.pointerId, start, before: this.geometry, points: [], moved: false };
+    // before MapLibre has the press
+    this.map.dragPan?.disable();
+  };
+
+  private containerPoint(event: PointerEvent): ScreenPoint {
+    const rect = this.map.getContainer().getBoundingClientRect();
+    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  }
+
+  private onFreehandPointerMove = (event: PointerEvent) => {
+    const stroke = this.stroke;
+    if (!stroke || event.pointerId !== stroke.pointer) return;
+    const point = this.containerPoint(event);
+    if (!stroke.moved && Math.hypot(point.x - stroke.start.x, point.y - stroke.start.y) < FREEHAND_START) return;
+    for (const at of stroke.moved ? [point] : [stroke.start, point]) {
+      const lngLat = this.map.unproject([at.x, at.y]);
+      if (this.onGround(at, lngLat)) stroke.points.push([lngLat.lng, lngLat.lat, NaN, NaN]);
+    }
+    stroke.moved = true;
+    this.geometry = this.withStroke(stroke.before, stroke.points);
+    this.scheduleRender();
+  };
+
+  // the line drawn at the end of the last one
+  private withStroke(geometry: EditGeometry, points: number[][]): EditGeometry {
+    const lines = geometry.lines.length ? geometry.lines : addLine(geometry).lines;
+    return { ...geometry, lines: [...lines.slice(0, -1), [...lines.at(-1)!, ...points]] };
+  }
+
+  private onFreehandPointerUp = (event: PointerEvent) => {
+    const stroke = this.stroke;
+    if (!stroke || event.pointerId !== stroke.pointer) return;
+    this.cancelStroke();
+    // a click: it adds a position (the click that follows does it)
+    if (!stroke.moved) return;
+    this.suppressClick = true;
+    setTimeout(() => (this.suppressClick = false), 0);
+    if (!stroke.points.length) return;
+    const drawn = this.withStroke(this.geometry, stroke.points);
+    const line = drawn.lines.length - 1;
+    const end = drawn.lines[line].length - 1;
+    const { x, y } = stroke.start;
+    const [a, b] = [this.map.unproject([x, y]), this.map.unproject([x + FREEHAND_DETAIL, y])];
+    const detail = Math.max(1, distance([a.lng, a.lat], [b.lng, b.lat]));
+    const span = { line, start: end - stroke.points.length + 1, end };
+    this.change(simplify(drawn, span, detail), null);
+  };
+
+  private onFreehandPointerCancel = () => this.cancelStroke();
+
+  // the line being drawn, given up: the geometry as it was before it, and the map pans again
+  private cancelStroke() {
+    if (!this.stroke) return;
+    this.geometry = this.stroke.before;
+    this.stroke = null;
+    this.map.dragPan?.enable();
+    this.scheduleRender();
+    // the answers that came meanwhile
+    this.applyElevations();
+    this.publishLegs();
   }
 
   private inactive() {
@@ -835,6 +1066,11 @@ export class TrackEditor {
     if (original && (original.shiftKey || original.ctrlKey || original.metaKey)) {
       if (vertex) this.deleteVertex(vertex);
       else if (this.pointAt(event.point)) this.deletePoint();
+      return;
+    }
+    // where the finger is: there is no crosshair
+    if (this.freehand) {
+      if (this.onGround(event.point, event.lngLat)) this.addAt([event.lngLat.lng, event.lngLat.lat]);
       return;
     }
     if (this.touch) {
@@ -922,6 +1158,7 @@ export class TrackEditor {
       this.emitState();
     }
     this.applyElevations();
+    this.publishLegs();
   }
 
   private onMove = () => {
@@ -1003,6 +1240,7 @@ export class TrackEditor {
     if (!drag.moved) {
       // a click: it selects (the click that follows does it)
       this.applyElevations();
+      this.publishLegs();
       return;
     }
     // the click that may follow the drag (a short one) does nothing else; MapLibre sends none after a longer one
@@ -1016,7 +1254,7 @@ export class TrackEditor {
   }
 
   private onMouseDown = (event: MapMouseEvent) => {
-    if (this.inactive() || this.touch || (event.originalEvent as MouseEvent).button !== 0) return;
+    if (this.inactive() || this.touch || this.freehand || (event.originalEvent as MouseEvent).button !== 0) return;
     const original = event.originalEvent as MouseEvent;
     if (original.shiftKey || original.ctrlKey || original.metaKey) return;
     const vertex = this.vertexAt(event.point);
@@ -1070,6 +1308,11 @@ export class TrackEditor {
   private locate() {
     const point = this.pointerPoint;
     if (!point || this.touch) return;
+    if (this.freehand) {
+      this.hover = null;
+      this.pointed = { on: 'map' };
+      return;
+    }
     const vertex = this.vertexAt(point);
     if (vertex) {
       this.hover = null;
@@ -1109,7 +1352,7 @@ export class TrackEditor {
 
   // without the touch mode, a finger drags a position as a mouse
   private onTouchStart = (event: MapTouchEvent) => {
-    if (this.inactive() || this.touch || event.points.length !== 1) return;
+    if (this.inactive() || this.touch || this.freehand || event.points.length !== 1) return;
     const vertex = this.vertexAt(event.point, TOUCH_VERTEX_TOLERANCE);
     if (vertex) this.startDrag(vertex, event);
     else if (this.pointAt(event.point, TOUCH_VERTEX_TOLERANCE)) this.startDrag('point', event);
@@ -1458,7 +1701,7 @@ export class TrackEditor {
 
     this.crosshairElement.classList.toggle(
       'is-visible',
-      this.touch && (this.drawing || this.inserting || !!this.moving || this.placingPoint)
+      this.touch && !this.freehand && (this.drawing || this.inserting || !!this.moving || this.placingPoint)
     );
     this.updateInsertMarker();
     this.setCursor();
@@ -1485,7 +1728,7 @@ export class TrackEditor {
 
   // where the next position would go: from the end of the line drawn, or between the selected one and the next
   private previewLines(): number[][][] {
-    if (!(this.drawing || this.inserting) || this.moving || this.drag) return [];
+    if (!(this.drawing || this.inserting) || this.moving || this.drag || this.freehand) return [];
     let target: number[] | null = null;
     if (this.touch) {
       const center = this.screenCenter();
