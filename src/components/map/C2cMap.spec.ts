@@ -2513,6 +2513,75 @@ describe('C2cMap', () => {
       );
       wrapper.unmount();
     });
+
+    it('offers the airspaces only where the page says so, off, then drawn, credited and in the URL', async () => {
+      const elsewhere = await mountMap({ documents: [] });
+      expect(chips(elsewhere.wrapper)).not.toContain('Airspaces');
+      elsewhere.wrapper.unmount();
+
+      const { wrapper, map, router } = await mountMap({ documents: [], airspacesOverlay: true, syncUrl: true }, '/map');
+      const titles = chips(wrapper);
+      expect(titles.indexOf('Airspaces')).toBe(titles.indexOf('FFVL beacons') + 1);
+      expect(map.layout['airspaces-fill'].visibility).toBe('none');
+      expect(wrapper.find('.ol-attribution').text()).not.toContain('openAIP');
+
+      await wrapper
+        .findAll('.overlay-chip')
+        .find((chip) => chip.find('.overlay-chip-title').text() === 'Airspaces')!
+        .trigger('click');
+      await flushPromises();
+      expect(useYetixStore().showAirspaces).toBe(true);
+      expect(map.layout['airspaces-fill'].visibility).toBe('visible');
+      expect(wrapper.find('.ol-attribution').text()).toContain('openAIP');
+      expect(router.currentRoute.value.query.overlays).toBe('airspaces');
+      useYetixStore().setShowAirspaces(false);
+      wrapper.unmount();
+    });
+
+    it('opens the card of the airspaces in the sheet of the map, as that of a sensitive area', async () => {
+      const { wrapper, map } = await mountMap({ documents: [], airspacesOverlay: true });
+      useYetixStore().setShowAirspaces(true, false);
+      await flushPromises();
+      const click = () =>
+        map.fire('click', { point: { x: 10, y: 10 }, lngLat: { lng: 6.1, lat: 45.9 }, originalEvent: {} });
+      const sheet = () => wrapper.find('.c2c-map > .airspace-sheet');
+      map.rendered = [
+        {
+          layer: { id: 'airspaces-fill' },
+          geometry: { type: 'Polygon' },
+          properties: { openaip_id: 'ctr', name: 'CTR Annecy', type: 4, lower_value: 0, lower_unit: 1, lower_datum: 0 },
+        },
+      ];
+      click();
+      await flushPromises();
+      // not in the popup of the map, which hid the map and the airspace
+      expect(state.popups.every((popup) => !popup.isOpen())).toBe(true);
+      expect(sheet().exists()).toBe(true);
+      expect(sheet().find('h2').text()).toBe('Airspaces');
+      expect(sheet().text()).toContain('CTR Annecy');
+      expect(sheet().text()).toContain('openAIP');
+
+      await sheet().find('button[aria-label="Close"]').trigger('click');
+      expect(sheet().exists()).toBe(false);
+      click();
+      await flushPromises();
+      expect(sheet().exists()).toBe(true);
+      // a click where there is none closes it, and so does hiding them
+      map.rendered = [];
+      click();
+      await flushPromises();
+      expect(sheet().exists()).toBe(false);
+      map.rendered = [
+        { layer: { id: 'airspaces-fill' }, geometry: { type: 'Polygon' }, properties: { openaip_id: 'ctr', type: 4 } },
+      ];
+      click();
+      await flushPromises();
+      expect(sheet().exists()).toBe(true);
+      useYetixStore().setShowAirspaces(false, false);
+      await flushPromises();
+      expect(sheet().exists()).toBe(false);
+      wrapper.unmount();
+    });
   });
 
   describe('the "Waypoints" button of /map', () => {
@@ -3652,6 +3721,25 @@ describe('C2cMap', () => {
         await flushPromises();
         expect(heatmap.mock.calls.length).toBeGreaterThan(asked);
         expect(map.layout['heatmap-outing'].visibility).toBe('visible');
+        wrapper.unmount();
+      });
+
+      it('hides the airspaces during the flyover, and keeps the choice of the user', async () => {
+        const { wrapper, map } = await mountMap({ documents: [outing], show3d: true, airspacesOverlay: true });
+        const yetix = useYetixStore();
+        yetix.setShowAirspaces(true, false);
+        await flushPromises();
+        expect(map.layout['airspaces-fill'].visibility).toBe('visible');
+
+        await play(wrapper);
+        expect(map.layout['airspaces-fill'].visibility).toBe('none');
+        expect(map.layout['airspaces-line'].visibility).toBe('none');
+        expect(yetix.showAirspaces).toBe(true);
+
+        await wrapper.find('.map-flyover-close button').trigger('click');
+        await flushPromises();
+        expect(map.layout['airspaces-fill'].visibility).toBe('visible');
+        yetix.setShowAirspaces(false, false);
         wrapper.unmount();
       });
 

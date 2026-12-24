@@ -332,7 +332,7 @@
                   v-model:opacity="protectionAreasOpacity"
                   @click="protectionAreasVisible = !protectionAreasVisible"
                 />
-                <!-- $gettext('Avalanche bulletins') $gettext('Data-Avalanche') $gettext('Winter hiking routes') $gettext('Nivose beacons') $gettext('ROMMA stations') $gettext('FlowCapt sensors') $gettext('FFVL beacons') -->
+                <!-- $gettext('Avalanche bulletins') $gettext('Data-Avalanche') $gettext('Winter hiking routes') $gettext('Nivose beacons') $gettext('ROMMA stations') $gettext('FlowCapt sensors') $gettext('FFVL beacons') $gettext('Airspaces') -->
                 <overlay-chip
                   v-for="overlay of overlayButtons"
                   :key="overlay.name"
@@ -704,6 +704,7 @@ import MapEditToolbar, { type MapEditAction } from './MapEditToolbar.vue';
 import OverlayChip from './OverlayChip.vue';
 import SwissProtectionAreaInformation from './SwissProtectionAreaInformation.vue';
 import WinterRouteSheet from './WinterRouteSheet.vue';
+import { airspacesOverlay as newAirspacesOverlay } from './airspaces-overlay';
 import {
   BIODIV_STATUSES,
   biodivKind,
@@ -776,6 +777,7 @@ import {
   type MapContext,
   type MapLoaded,
   type MapPointerHandler,
+  type OverlaySheet,
   POINTER_PRIORITY,
   layerPanelOrder,
   pointerHandlers,
@@ -978,6 +980,12 @@ const props = defineProps({
   // on: a map of winter, which offers Data-Avalanche, the Nivose beacons, the avalanche bulletins and the ski routes. A
   // layer switched on but not offered is neither drawn, fetched, clickable nor written in the URL; the choice is kept
   snowOverlays: {
+    type: Boolean,
+    default: false,
+  },
+  // on: a map of paragliding, of the outings or /map, which offers the airspaces of openAIP (airspaces-overlay.ts), off
+  // until the user shows them. Not offered, they are neither drawn, fetched, clickable nor written in the URL
+  airspacesOverlay: {
     type: Boolean,
     default: false,
   },
@@ -1463,6 +1471,7 @@ const baseLayers3d = [...orthoLayers, ...vectorLayers, worldLayer];
 // the biodiv-sports areas (species and regulatory: nature reserves, biotope orders...) and the Swiss ones
 const pointOverlays = useDefaultOverlayButtons({
   snow: () => props.snowOverlays,
+  airspaces: () => props.airspacesOverlay,
   onYeti: () => props.ownerDrawsBulletinsAndRoutes,
 });
 const overlayButtons = pointOverlays.buttons;
@@ -2782,7 +2791,8 @@ function hasDocumentAt(event: MapMouseEvent) {
 
 // The card of a sensitive area is in the sheet of the documents (one sheet at a time): below a low map, from the bottom
 // of a large one, it hides neither the area nor the map, on a phone either. Closed by a click elsewhere, Escape or its
-// button. The clicks are counted: an answer of the Swiss federal map that comes after another click is not wanted
+// button. The clicks are counted: an answer of the Swiss federal map that comes after another click is not wanted. The
+// airspaces have their card there too (the `sheet` of the overlays)
 let protectionClicks = 0;
 function openProtectionCard(component: Component, props: Record<string, unknown>, touch = false) {
   closeSheet();
@@ -2936,7 +2946,7 @@ function anchors(): MapAnchors {
 // --- the overlays of the map (default-overlays.ts), removed with it ---
 
 const appContext = getCurrentInstance()!.appContext;
-const mapOverlays: YetiOverlay[] = defaultOverlays($gettext);
+const mapOverlays: YetiOverlay[] = [...defaultOverlays($gettext), newAirspacesOverlay()];
 onBeforeUnmount(() => mapOverlays.forEach((overlay) => overlay.remove()));
 
 // the clicks of the map, counted for the answers that come after them (MapContext)
@@ -2944,6 +2954,8 @@ let clickCount = 0;
 let resetCount = 0;
 const mapContext: MapContext = {
   snowOverlays: () => props.snowOverlays,
+  // hidden while the flyover plays (the choice is kept: they are back after it)
+  airspacesOverlay: () => props.airspacesOverlay && !flyover.value,
   skiRoutesSelectable: () => props.skiRoutesSelectable,
   clickCount: () => clickCount,
   resetCount: () => resetCount,
@@ -3001,11 +3013,18 @@ watch(
 
 function notifyLoaded(created: MapLibreMap) {
   const popup = createPopup(created, appContext);
-  const loaded: MapLoaded = { map: created, anchors: anchors(), popup, context: mapContext };
+  const sheet: OverlaySheet = {
+    open: (component, cardProps, event) => openProtectionCard(component, cardProps, isTouch(event)),
+    close: (component) => {
+      if (protectionSheet.value?.component === component) closeProtectionSheet();
+    },
+  };
+  const loaded: MapLoaded = { map: created, anchors: anchors(), popup, sheet, context: mapContext };
   const host: OverlayHost = {
     ...mapContext,
     addPointerHandler,
     popup,
+    sheet,
     setAttributions,
     openBulletin: (bulletin) => (openedBulletin.value = bulletin),
   };
