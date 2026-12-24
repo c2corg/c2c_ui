@@ -658,10 +658,15 @@ div[c2c\:role='cards'] {
   aspect-ratio: 16 / 9;
   background: var(--c2c-grey-lightest);
 
+  /* the thumbnail is a picture around its image: both fill the band */
+  picture,
   img {
     display: block;
     width: 100%;
     height: 100%;
+  }
+
+  img {
     object-fit: cover;
   }
 }
