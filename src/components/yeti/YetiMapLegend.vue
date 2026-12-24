@@ -39,8 +39,8 @@ const atLeastOneLegend = computed(() => yetiLegend.value || winterRouteLegend.va
 @import '@/assets/css/media.css';
 
 /* as the controls of the other maps (map-controls.css): a blue button on a translucent grey, 0.5em from the edges of the
-   map (.yeti-map, which holds it); and its content as their attribution, white and a little transparent. The content
-   scrolls when the map is not tall enough for it (a phone) */
+   map (.yeti-map, which holds it); and its content on the surface of the theme, opaque: it covers the
+   controls of the map on a phone. The content scrolls when the map is not tall enough for it (a phone) */
 .legend {
   position: absolute;
   z-index: 6;
@@ -87,7 +87,7 @@ const atLeastOneLegend = computed(() => yetiLegend.value || winterRouteLegend.va
     padding: 0.5rem 0.75rem;
     text-align: left;
     color: var(--c2c-text);
-    background: rgba(255, 255, 255, 0.9);
+    background: var(--app-surface);
     border-radius: 4px;
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
   }
