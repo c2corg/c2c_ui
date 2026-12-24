@@ -47,15 +47,24 @@ class BiodivSportsService {
     return this.fetchPages(this.http.get<BiodivPage>('/sensitivearea/', { params }));
   }
 
-  // the areas of every page, following the link to the next one, as one answer: { data: { results } }
+  // the areas of every page as one answer: { data: { results } }. The first page tells how many areas there are, the
+  // others are asked at once (one after the other, the 5 pages of a wide view took 6 s)
   private async fetchPages(first: Promise<HttpResponse<BiodivPage>>) {
     const response = await first;
     const results = [...(response.data?.results ?? [])];
-    let next = response.data?.next;
-    for (let pages = 1; next && pages < MAX_PAGES; pages++) {
-      const page = await this.http.get<BiodivPage>(next);
-      results.push(...(page.data?.results ?? []));
-      next = page.data?.next;
+    const next = response.data?.next;
+    if (next) {
+      const count = Math.min(Math.ceil((response.data?.count ?? 0) / PAGE_SIZE), MAX_PAGES);
+      const pages = await Promise.all(
+        Array.from({ length: Math.max(count, 2) - 1 }, (_, i) => {
+          const url = new URL(next);
+          url.searchParams.set('page', String(i + 2));
+          return this.http.get<BiodivPage>(url.toString());
+        })
+      );
+      for (const page of pages) {
+        results.push(...(page.data?.results ?? []));
+      }
     }
     return { ...response, data: { ...response.data, results, next: null } };
   }

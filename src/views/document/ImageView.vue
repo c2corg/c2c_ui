@@ -36,7 +36,11 @@
           <field-view :document="document" :field="fields.elevation" />
         </div>
 
-        <map-box :document="document" />
+        <map-box
+          :document="document"
+          @has-protection-area="hasProtectionArea = true"
+          @protection-areas-crossed="crossedAreas = $event"
+        />
 
         <tool-box :document="document" v-if="!$screen.isMobile" />
       </div>
@@ -54,6 +58,14 @@
           <div style="clear: both" />
         </div>
 
+        <protection-areas-notice
+          v-if="hasProtectionArea"
+          :document-type="document.type"
+          :areas="crossedAreas"
+          :activities="document.activities"
+          :swiss="!crossedAreas.length"
+        />
+
         <routes-box :document="document" hide-buttons />
         <recent-outings-box :document="document" hide-see-all-results-button include-empty-outings />
         <images-box v-if="document" :document="document" />
@@ -66,9 +78,12 @@
 </template>
 
 <script setup lang="ts">
+import { ref } from 'vue';
+
 import DocumentPrintLicense from './utils/DocumentPrintLicense.vue';
 import DocumentViewHeader from './utils/DocumentViewHeader.vue';
 import MaskedDocumentVersionInfo from './utils/MaskedDocumentVersionInfo.vue';
+import ProtectionAreasNotice from './utils/ProtectionAreasNotice.vue';
 import CommentsBox from './utils/boxes/CommentsBox.vue';
 import ImagesBox from './utils/boxes/ImagesBox.vue';
 import MapBox from './utils/boxes/MapBox.vue';
@@ -81,6 +96,7 @@ import FieldView from './utils/field-viewers/FieldView.vue';
 import LabelValue from './utils/field-viewers/LabelValue.vue';
 import MarkdownSection from './utils/field-viewers/MarkdownSection.vue';
 
+import type { CrossedArea } from '@/components/map/protection-crossing';
 import type { Image as ImageDocument } from '@/js/apis/c2c/schemas';
 import { formatExposureTime } from '@/js/exposure-time';
 import { getImageUrl, type Image } from '@/js/image-urls';
@@ -88,6 +104,10 @@ import { getImageUrl, type Image } from '@/js/image-urls';
 const props = defineProps(documentViewProps);
 
 const { promise, documentType, fields, document, version, locale } = useDocumentView<ImageDocument>(props);
+
+// the sensitive areas the map found where the document is
+const hasProtectionArea = ref(false);
+const crossedAreas = ref<CrossedArea[]>([]);
 
 const getOriginalImageUrl = getImageUrl;
 </script>

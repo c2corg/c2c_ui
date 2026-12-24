@@ -34,7 +34,11 @@
           <field-view :document="document" :field="fields.qualification" />
         </div>
 
-        <map-box :document="document" />
+        <map-box
+          :document="document"
+          @has-protection-area="hasProtectionArea = true"
+          @protection-areas-crossed="crossedAreas = $event"
+        />
         <tool-box :document="document" v-if="!$screen.isMobile" />
       </div>
 
@@ -55,6 +59,13 @@
           <markdown-section :document="document" :field="fields.reduce_impact" />
           <markdown-section :document="document" :field="fields.modifications" />
           <markdown-section :document="document" :field="fields.other_comments" />
+          <protection-areas-notice
+            v-if="hasProtectionArea"
+            :document-type="document.type"
+            :areas="crossedAreas"
+            :activities="[document.event_activity]"
+            :swiss="!crossedAreas.length"
+          />
           <div style="clear: both" />
 
           <div v-for="route of document.associations!.routes" :key="route.document_id">
@@ -74,9 +85,12 @@
 </template>
 
 <script setup lang="ts">
+import { ref } from 'vue';
+
 import DocumentPrintLicense from './utils/DocumentPrintLicense.vue';
 import DocumentViewHeader from './utils/DocumentViewHeader.vue';
 import MaskedDocumentVersionInfo from './utils/MaskedDocumentVersionInfo.vue';
+import ProtectionAreasNotice from './utils/ProtectionAreasNotice.vue';
 import CommentsBox from './utils/boxes/CommentsBox.vue';
 import ImagesBox from './utils/boxes/ImagesBox.vue';
 import MapBox from './utils/boxes/MapBox.vue';
@@ -88,9 +102,14 @@ import LabelValue from './utils/field-viewers/LabelValue.vue';
 import MarkdownSection from './utils/field-viewers/MarkdownSection.vue';
 import ProfilesLinks from './utils/field-viewers/ProfilesLinks.vue';
 
+import type { CrossedArea } from '@/components/map/protection-crossing';
 import type { Xreport } from '@/js/apis/c2c/schemas';
 
 const props = defineProps(documentViewProps);
 
 const { promise, documentType, fields, document, version } = useDocumentView<Xreport>(props);
+
+// the sensitive areas the map found where the document is
+const hasProtectionArea = ref(false);
+const crossedAreas = ref<CrossedArea[]>([]);
 </script>
