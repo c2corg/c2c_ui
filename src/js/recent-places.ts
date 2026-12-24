@@ -55,7 +55,11 @@ function reload() {
 }
 
 function write(name: string, places: Place[]) {
-  storage().set(name, places);
+  try {
+    storage().set(name, places);
+  } catch {
+    // the history is optional (storage full or blocked): the search it comes from must not fail for it
+  }
   reload();
 }
 

@@ -15,11 +15,11 @@
       </router-link>
     </header>
 
-    <p v-if="!articleId" class="notification is-info">
+    <p v-if="!articleId || (loaded && !content && !failed)" class="notification is-info">
       {{ $gettext('This page is not written yet.') }}
     </p>
     <p v-else-if="failed" class="notification is-danger">{{ $gettext('The page could not be loaded.') }}</p>
-    <p v-else-if="!content" class="itinevert-loading">
+    <p v-else-if="!loaded" class="itinevert-loading">
       <fa-icon icon="circle-notch" spin aria-hidden="true" />
     </p>
     <markdown v-else class="itinevert-content" :content="content" :document-id="articleId" />
@@ -27,7 +27,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
@@ -44,19 +44,42 @@ const { $language } = useGlobalProperties();
 const articleId = config.urls.itinevertArticleId;
 const title = ref('');
 const content = ref('');
+// the request is over, whether the article has a content or not
+const loaded = ref(false);
 const failed = ref(false);
+// the last request: the answer of one asked for another language no longer replaces the article
+let requests = 0;
 
-if (articleId) {
+function load() {
+  if (!articleId) {
+    return;
+  }
+  const request = ++requests;
+  loaded.value = false;
+  failed.value = false;
   (c2c.article as DocumentService)
     .getCooked(articleId, $language.current!)
     .then(({ data }) => {
+      if (request !== requests) {
+        return;
+      }
       // the locale cooked in the language asked (getCooked)
       const { cooked } = data as { cooked?: { title?: string | null; description?: string | null } };
       title.value = cooked?.title ?? '';
       content.value = cooked?.description ?? '';
+      loaded.value = true;
     })
-    .catch(() => (failed.value = true));
+    .catch(() => {
+      if (request === requests) {
+        failed.value = true;
+        loaded.value = true;
+      }
+    });
 }
+
+load();
+// the language changes in place (the language selector)
+watch(() => $language.current, load);
 </script>
 
 <style scoped>

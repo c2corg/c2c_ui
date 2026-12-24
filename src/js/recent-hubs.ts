@@ -53,7 +53,11 @@ function reload() {
 }
 
 function write(name: string, hubs: SavedHub[]) {
-  storage().set(name, hubs);
+  try {
+    storage().set(name, hubs);
+  } catch {
+    // the history is optional (storage full or blocked): the search it comes from must not fail for it
+  }
   reload();
 }
 
