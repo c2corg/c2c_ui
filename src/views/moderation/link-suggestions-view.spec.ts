@@ -1265,6 +1265,50 @@ describe('LinkSuggestionBox', () => {
     ]);
   });
 
+  it('shows the words corrected in the list, once marked then once saved', async () => {
+    api.applyLinkSuggestions.mockReturnValue(
+      answer({
+        document_id: 1,
+        lang: 'fr',
+        version: 4,
+        versions: { from: 10, to: 12 },
+        comment: '',
+        applied: 0,
+        corrected: 1,
+        decisions: [{ suggestion: 11, decision: 90 }],
+        suggestions: [],
+      })
+    );
+    const wrapper = await opened(mount(LinkSuggestionBox, { props: { locale: locale() }, global: global() }));
+    const correctFirstWord = async () => {
+      await wrapper
+        .findAll('.suggestion-line .buttons .button')
+        .find((b) => b.text() === 'Correct')!
+        .trigger('click');
+      await flushPromises();
+      const dialog = wrapper.findComponent(LinkSuggestionCorrect);
+      const words = dialog.findAll('.word');
+      await words[words.findIndex((w) => w.classes('is-selected')) - 1]!.trigger('click');
+      await dialog.findAll('button').at(-1)!.trigger('click');
+    };
+    await correctFirstWord();
+    expect(wrapper.find('mark').text()).toBe('la Galise');
+    expect(wrapper.find('.excerpt').text()).toContain('Monter à la Galise par le col');
+    await wrapper.find('.more-context').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('mark').text()).toBe('la Galise');
+    expect(wrapper.find('.excerpt').text()).toContain('sans aucune difficulté.');
+
+    // the suggested words again once cancelled
+    await wrapper.find('.draft-state button').trigger('click');
+    expect(wrapper.find('mark').text()).toBe('Galise');
+
+    await correctFirstWord();
+    await save(wrapper);
+    await flushPromises();
+    expect(wrapper.find('.is-done .has-text-weight-semibold').text()).toBe('la Galise');
+  });
+
   describe('marks, saved together, and undo', () => {
     const second = () => suggestion(12, { start: AGAIN, end: AGAIN + 6, mentions: [], level: 'check' });
     const applied = (extra: object = {}) =>
