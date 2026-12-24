@@ -201,6 +201,25 @@ describe('bulletinsOverlay', () => {
     expect(host.openBulletin).toHaveBeenCalledWith({ regionId: 'FR-03', name: 'Mont Blanc' });
     expect(host.popup.close).toHaveBeenCalled();
   });
+  it('opens the bulletin at once, without a popup, on a host that asks for it', async () => {
+    const host = Object.assign(fakeHost(), { directBulletin: true });
+    const Yetix = useYetixStore();
+    bulletinsOverlay((text) => text).add(colouredMap() as never, anchors, host);
+    Yetix.setShowAvalancheBulletins(true);
+    await flushPromises();
+    const click = () =>
+      host.handlers[0].onClick!(
+        { lngLat: { lng: 6, lat: 45 } } as never,
+        [{ properties: { id: 'FR-03', name: 'Mont Blanc' }, geometry: {}, layer: RATED }] as never
+      );
+    expect(click()).toBe(true);
+    expect(host.openBulletin).toHaveBeenCalledExactlyOnceWith({ regionId: 'FR-03', name: 'Mont Blanc' });
+    expect(host.popup.open).not.toHaveBeenCalled();
+    // a document over the region has the click
+    host.hasDocumentAt.mockReturnValueOnce(true);
+    expect(click()).toBe(false);
+    expect(host.openBulletin).toHaveBeenCalledOnce();
+  });
   it('closes the popup on a click elsewhere, and does not take the clicks while hidden', async () => {
     const host = fakeHost();
     const Yetix = useYetixStore();

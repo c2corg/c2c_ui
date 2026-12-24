@@ -284,6 +284,7 @@ function onLoaded({ map, anchors, popup, context }: MapLoaded) {
     popup,
     // the Bulletin tab of the panel (YetiView)
     openBulletin: (bulletin: SelectedBulletin) => Yetix.setSelectedBulletin(bulletin),
+    directBulletin: true,
     setAttributions(owner: string, list: string[]) {
       const others = Object.entries(creditsByOwner.value).filter(([name]) => name !== owner);
       creditsByOwner.value = Object.fromEntries(list.length ? [...others, [owner, list]] : others);

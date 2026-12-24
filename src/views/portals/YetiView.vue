@@ -329,11 +329,11 @@ watch(
 );
 watch(localTabs, (tabs) => Yetix.setTabs(tabs), { deep: true });
 
-// a bulletin opened from the map: show its tab, above the map on small screens
+// a bulletin opened from the map, the one already in the tab included: show its tab, above the map on small screens
 watch(
   selectedBulletin,
-  (bulletin, previous) => {
-    if (bulletin && bulletin.regionId !== previous?.regionId) {
+  (bulletin) => {
+    if (bulletin) {
       Yetix.setActiveTab(bulletinTabIndex.value);
       (yetiTabsElement.value?.$el as HTMLElement | undefined)?.scrollIntoView({
         behavior: scrollBehavior(),
