@@ -7,12 +7,8 @@
     <template v-else>
       <h3 class="title is-5" v-translate>Rules</h3>
       <p class="mb-2 is-size-7 has-text-grey">
-        {{
-          $gettext(
-            'The decisions of the last %{days} days. Precision: the suggestions applied as suggested, of those the moderators decided.',
-            { days: stats.days }
-          )
-        }}
+        {{ $ngettext('The decisions of the last %{n} day.', 'The decisions of the last %{n} days.', stats.days) }}
+        {{ $gettext('Precision: the suggestions applied as suggested, of those the moderators decided.') }}
       </p>
       <div class="table-container mb-5">
         <table class="table is-narrow is-striped is-fullwidth is-size-7 rules">

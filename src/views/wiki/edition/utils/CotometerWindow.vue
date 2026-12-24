@@ -70,7 +70,7 @@
 
     <template #footer>
       <footer>
-        <button class="button is-success" type="button" @click="setResult" :disabled="!rating" v-translate>Ok</button>
+        <button class="button is-success" type="button" @click="setResult" :disabled="!rating" v-translate>OK</button>
         <button class="button is-default" type="button" @click="modalWindow!.hide()" v-translate>Cancel</button>
       </footer>
     </template>
