@@ -25,19 +25,21 @@ import { useMobileMenuStore } from '@/stores/mobile-menu';
 
 defineOptions({ name: 'MobileMenu' });
 
-// the same entries as the side menu of the site
+// the entries of the side menu of the site, but those the bottom bar (BottomNav.vue) already shows under this menu
+const BOTTOM_BAR_KEYS = ['topoguide', 'forum'];
 const mainItems = useMainMenuItems();
 const { $gettext, $user } = useGlobalProperties();
 
 // logged out, the phone layout has no gear menu (the navigation of the site) nor Me page: Settings, with the language, is here
-const items = computed(() =>
-  $user.isLogged
-    ? mainItems.value
+const items = computed(() => {
+  const entries = mainItems.value.filter((item) => !BOTTOM_BAR_KEYS.includes(item.key));
+  return $user.isLogged
+    ? entries
     : [
-        ...mainItems.value,
+        ...entries,
         { key: 'settings', label: $gettext('Settings'), to: { name: 'settings' }, match: ['settings'], icon: 'gears' },
-      ]
-);
+      ];
+});
 const menu = useMobileMenuStore();
 const route = useRoute();
 

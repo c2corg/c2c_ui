@@ -106,7 +106,7 @@ export function useMainMenuItems() {
       label: label($gettext('conditions')),
       to: { name: 'conditions' },
       match: ['conditions'],
-      icon: 'mountain',
+      icon: 'snowflake',
     },
     // the outings of the other sites, next to those of c2c
     {
