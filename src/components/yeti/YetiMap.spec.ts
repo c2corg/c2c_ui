@@ -324,6 +324,44 @@ describe('YetiMap', () => {
       expect(Yetix.featuresTitle).toBe('Col du Joly');
       wrapper.unmount();
     });
+    it('opens the bulletin of the region clicked in the panel, without a card on the map', async () => {
+      const { wrapper, map } = await mountYeti();
+      const Yetix = useYetixStore();
+      Yetix.setShowAvalancheBulletins(true, false);
+      await flushPromises();
+      // the regions have their colour: a click anywhere in them
+      map.zoom = 8;
+      map.rendered = [
+        { layer: { id: 'yeti-bulletins-neutral' }, properties: { id: 'FR-03', name: 'Mont Blanc' }, geometry: {} },
+      ];
+      map.fire('click', { point: { x: 10, y: 10 }, lngLat: { lng: 6.8, lat: 45.9 }, originalEvent: {} });
+      await flushPromises();
+      expect(Yetix.selectedBulletin).toEqual({ regionId: 'FR-03', name: 'Mont Blanc' });
+      expect(state.popups.some((popup) => popup.isOpen())).toBe(false);
+
+      // the map in fullscreen hides the panel: left before the bulletin opens
+      Yetix.setSelectedBulletin(null);
+      let left!: () => void;
+      const exitFullscreen = vi.fn(() => new Promise<void>((resolve) => (left = resolve)));
+      Object.defineProperty(document, 'fullscreenElement', {
+        value: wrapper.get('.yeti-map').element,
+        configurable: true,
+      });
+      Object.defineProperty(document, 'exitFullscreen', { value: exitFullscreen, configurable: true });
+      try {
+        map.fire('click', { point: { x: 10, y: 10 }, lngLat: { lng: 6.8, lat: 45.9 }, originalEvent: {} });
+        await flushPromises();
+        expect(exitFullscreen).toHaveBeenCalledOnce();
+        expect(Yetix.selectedBulletin).toBeNull();
+        left();
+        await flushPromises();
+        expect(Yetix.selectedBulletin).toEqual({ regionId: 'FR-03', name: 'Mont Blanc' });
+      } finally {
+        Reflect.deleteProperty(document, 'fullscreenElement');
+        Reflect.deleteProperty(document, 'exitFullscreen');
+      }
+      wrapper.unmount();
+    });
     it('shows what a link says, the coverage too, without keeping the choice, and writes what is shown', async () => {
       const { wrapper, map, router } = await mountYeti('/yeti?overlays=coverage,bulletins,winter-routes');
       const Yetix = useYetixStore();

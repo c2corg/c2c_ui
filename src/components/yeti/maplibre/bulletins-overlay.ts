@@ -1,8 +1,8 @@
 // The avalanche bulletins: the EAWS micro-regions of the c2c API (GeoJSON, polygons in degrees), the ones with no current
 // rating in grey below, the rated ones over them in the colour of their danger (a `match` expression on the id of the
 // region, as the ratings arrive), a diamond with the danger at the heart of each from zoom 11 (of OpenLayers), and the
-// popup of a region on a click (on its diamond only, once the colour is gone). On the maps that offer it (the
-// `snow-overlays` of C2cMap): Yeti adds it, the other maps load it when they first offer it
+// popup of a region on a click (on its diamond only, once the colour is gone), or its bulletin at once on Yeti. On the
+// maps that offer it (the `snow-overlays` of C2cMap): Yeti adds it, the other maps load it when they first offer it
 import type {
   ExpressionSpecification,
   GeoJSONSource,
@@ -503,6 +503,12 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
             if (!region || !regionId || host.hasDocumentAt(event)) {
               close();
               return false;
+            }
+            if (host.directBulletin) {
+              // a long session: the colours of the map may be over by now
+              void loadRatings();
+              host.openBulletin({ regionId, name: region.name ?? regionId });
+              return true;
             }
             const lngLat: [number, number] = [event.lngLat.lng, event.lngLat.lat];
             const data: BulletinPopupData = {
