@@ -7,6 +7,7 @@ import MarkdownEditor from './MarkdownEditor.vue';
 import { ApiData } from '@/js/apis/BaseApi';
 import { LINK_SUGGESTIONS } from '@/js/composables/link-suggestions';
 import cooker from '@/js/cooker';
+import type { NameElsewhere } from '@/js/link-suggestions';
 
 const api = vi.hoisted(() => ({ getDocumentLink: vi.fn(), search: vi.fn(), outing: { getAll: vi.fn() } }));
 vi.mock('@/js/apis/c2c', () => ({ default: api }));
@@ -285,12 +286,14 @@ describe('MarkdownEditor, Missing links', () => {
       field?: string | null;
       provided?: boolean;
       underlines?: boolean;
+      elsewhere?: NameElsewhere[];
     } = {}
   ) {
     const list = ref(options.list ?? [suggestion]);
     const provided = {
       status: ref(options.status ?? 'ready'),
       forField: (field: string) => list.value.filter((s) => s.field === field),
+      elsewhere: vi.fn(() => options.elsewhere ?? []),
       drop: vi.fn((s: typeof suggestion) => (list.value = list.value.filter((x) => x !== s))),
       retry: vi.fn(),
       underlines: ref(options.underlines ?? true),
@@ -370,6 +373,27 @@ describe('MarkdownEditor, Missing links', () => {
     expect(wrapper.find('[aria-live]').text()).toBe('Linked to Refuge des Écrins. 0 left.');
     expect(wrapper.find('.missing-links .note').text()).toBe('No missing link found in this text.');
     wrapper.unmount();
+  });
+
+  it('tells where the names of the field are linked or suggested, when it has no suggestion', async () => {
+    const elsewhere = [
+      { name: 'Taoudeni', field: 'description', linked: true },
+      { name: 'singes en hiver', field: 'remarks', linked: false },
+    ];
+    const { wrapper } = mountWithSuggestions({ list: [], field: 'summary', elsewhere });
+    await button(wrapper).trigger('click');
+    expect(wrapper.findAll('.elsewhere li').map((li) => li.text())).toEqual([
+      '“Taoudeni” is already linked in “description”',
+      '“singes en hiver” is suggested in “remarks”',
+    ]);
+    wrapper.unmount();
+
+    for (const options of [{ elsewhere }, { list: [], elsewhere, status: 'loading' }, { list: [] }]) {
+      const other = mountWithSuggestions(options).wrapper;
+      await button(other).trigger('click');
+      expect(other.find('.elsewhere').exists()).toBe(false);
+      other.unmount();
+    }
   });
 
   it('shows the words in the text', async () => {
@@ -754,6 +778,7 @@ describe('MarkdownEditor, [[ autocomplete', () => {
     const provided = {
       status: ref('skipped'),
       forField: () => [],
+      elsewhere: () => [],
       drop: vi.fn(),
       retry: vi.fn(),
       underlines: ref(true),
@@ -848,6 +873,19 @@ describe('MarkdownEditor, [[ autocomplete', () => {
     await nextTick();
     expect(wrapper.find('[aria-live]').text()).toBe('Linked to Aiguille du Midi.');
     wrapper.unmount();
+  });
+
+  it('writes the title of a route without its prefix when the words typed are all in it', async () => {
+    for (const [typed, label] of [
+      ['eperon', 'Éperon des Cosmiques'],
+      ['midi eperon', 'Aiguille du Midi : Éperon des Cosmiques'],
+    ]) {
+      const wrapper = mountAutocomplete({ edited: { lang: 'fr', type: 'r', id: 1 } });
+      await type(wrapper, `[[${typed}`);
+      await key(wrapper, 'Enter');
+      expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([`[[routes/53872|${label}]]`]);
+      wrapper.unmount();
+    }
   });
 
   it('replaces a ]] already after the words, and links with a tap on an option', async () => {

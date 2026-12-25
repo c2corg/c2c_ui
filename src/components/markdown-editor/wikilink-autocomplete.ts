@@ -1,6 +1,6 @@
 // The autocomplete of `[[` in a text field of the editor (MarkdownEditor.vue): typing `[[` opens a list of documents
 // at the caret, the documents associated in the editor first (no call), then the site search in the language edited;
-// picking one writes [[type/id|title]]. docs/link-suggestions.md of v6_api, step 4.
+// picking one writes [[type/id|title]] (without the prefix of a route when the words typed are all in its title). docs/link-suggestions.md of v6_api, step 4.
 //
 // It opens on typing only (not on a caret moved back into an unfinished `[[`), or on Ctrl+Space. `]`, `|`, a link
 // written by hand (`routes/123`), a newline, a query too long, the caret leaving it, Esc, and a space typed after no

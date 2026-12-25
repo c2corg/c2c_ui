@@ -120,13 +120,22 @@
           {{ $gettext('Retry') }}
         </button>
       </p>
-      <p v-else-if="!fieldSuggestions.length" class="note">
-        {{
-          suggestionsStatus === 'loading'
-            ? $gettext('Looking for the names to link…')
-            : $gettext('No missing link found in this text.')
-        }}
-      </p>
+      <template v-else-if="!fieldSuggestions.length">
+        <p class="note">
+          {{
+            suggestionsStatus === 'loading'
+              ? $gettext('Looking for the names to link…')
+              : $gettext('No missing link found in this text.')
+          }}
+        </p>
+        <!-- one link by document for all the fields: where that of a name written here is -->
+        <template v-if="suggestionsStatus === 'ready' && elsewhere.length">
+          <p class="note">{{ $gettext('One link per document is enough:') }}</p>
+          <ul class="note elsewhere">
+            <li v-for="name of elsewhere" :key="`${name.field}-${name.name}`">{{ elsewhereText(name) }}</li>
+          </ul>
+        </template>
+      </template>
       <ul v-else class="suggestion-list">
         <li v-for="suggestion of fieldSuggestions" :key="suggestionKey(suggestion)" class="suggestion">
           <p class="excerpt">
@@ -323,7 +332,7 @@ import { activities, smileys, toCharacter } from './emojis';
 import type { PendingDocumentLink } from './link-helper';
 import Selection from './selection';
 import { mirrorStyle, overlayParts } from './underline-overlay';
-import { caretBox, useWikilinkAutocomplete } from './wikilink-autocomplete';
+import { caretBox, titleMatches, useWikilinkAutocomplete } from './wikilink-autocomplete';
 
 import c2c from '@/js/apis/c2c';
 import { useGlobalProperties } from '@/js/composables/global-properties';
@@ -331,7 +340,7 @@ import { LINK_SUGGESTIONS } from '@/js/composables/link-suggestions';
 import { readVisibleArea, useVisibleArea } from '@/js/composables/visible-area';
 import cooker from '@/js/cooker';
 import type { Image } from '@/js/image-urls';
-import { excerptParts, remap, wikiLinkFor, type EditorSuggestion } from '@/js/link-suggestions';
+import { excerptParts, remap, wikiLinkFor, type EditorSuggestion, type NameElsewhere } from '@/js/link-suggestions';
 import { parseSiteDocumentAddress, wikilink, type SiteDocumentAddress } from '@/js/site-links';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
@@ -366,7 +375,7 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue']);
 
-const { $gettext, $ngettext, $documentUtils, $language, $user } = useGlobalProperties();
+const { $gettext, $ngettext, $documentUtils, $filters, $language, $user } = useGlobalProperties();
 
 const focus = ref(false);
 const preview = ref(false);
@@ -601,6 +610,16 @@ const hasLinkSuggestions = computed(
 const fieldSuggestions = computed(() =>
   linkSuggestions && props.suggestionField ? linkSuggestions.forField(props.suggestionField) : []
 );
+const elsewhere = computed(() =>
+  linkSuggestions && props.suggestionField ? linkSuggestions.elsewhere(props.suggestionField) : []
+);
+function elsewhereText({ name, field, linked }: NameElsewhere): string {
+  // the label of the field in the form (FormField.vue)
+  const params = { name, field: $filters.uppercaseFirstLetter($gettext(field)) };
+  return linked
+    ? $gettext('“%{name}” is already linked in “%{field}”', params)
+    : $gettext('“%{name}” is suggested in “%{field}”', params);
+}
 const missingLinksLabel = computed(() =>
   suggestionsStatus.value === 'error'
     ? $gettext('Missing links: unavailable')
@@ -1135,6 +1154,14 @@ function onListKeydown(event: KeyboardEvent): boolean {
   return false;
 }
 
+// the words of the link: the title of a route without its prefix (its summit, its crag) when the words typed are all in
+// it ("[[ula" gives "ULA"); the full title when they are not ("[[verdon ula"), or without any
+function pickedLabel(document: C2cDocument, query: string): string {
+  const locale = document.locales ? $documentUtils.getLocaleSmart(document, listLang()) : document;
+  const title = locale?.title;
+  return title && query.trim() && titleMatches(title, query) ? title : listTitle(document);
+}
+
 // the [[ and the words typed become [[type/id|title]] (a ]] already after them too), the caret after it
 function pickFromList(document: C2cDocument) {
   const area = textarea.value;
@@ -1152,8 +1179,9 @@ function pickFromList(document: C2cDocument) {
     end += 2;
   }
   const title = listTitle(document);
+  const label = pickedLabel(document, listQuery.value);
   closeList();
-  replaceText(start, end, wikiLinkFor({ document_id: document.document_id!, document_type: document.type }, title));
+  replaceText(start, end, wikiLinkFor({ document_id: document.document_id!, document_type: document.type }, label));
   announce($gettext('Linked to %{title}.', { title }));
 }
 
@@ -1485,6 +1513,12 @@ function handleQuote() {
   }
 
   .missing-links {
+    .elsewhere {
+      padding-left: 1.25rem;
+      list-style: disc;
+      overflow-wrap: anywhere;
+    }
+
     .suggestion-list {
       display: grid;
       gap: 0.375rem;
