@@ -204,19 +204,18 @@ describe('C2cMap, CampTopo', () => {
     const { release } = styleHeld();
     const { wrapper, map } = await mountMap();
     const esri = baseLayers[1]!.title;
-    const credit = baseLayers[1]!.attribution.replace(/<[^>]+>/g, '');
 
     await choose(wrapper, 'ESRI World Imagery');
     await choose(wrapper, 'CampTopo');
     expect(map.layout[esri]!.visibility).toBe('visible');
     expect(map.layout.OpenTopoMap!.visibility).toBe('none');
-    expect(wrapper.find('.ol-attribution').text()).toContain(credit);
+    expect(wrapper.find('.ol-attribution').text()).toContain('Esri');
 
     release();
     await flushPromises();
     expect(campTopoIds(map)).toEqual(LAYERS);
     expect(map.layout[esri]!.visibility).toBe('none');
-    expect(wrapper.find('.ol-attribution').text()).not.toContain(credit);
+    expect(wrapper.find('.ol-attribution').text()).not.toContain('Esri');
     wrapper.unmount();
   });
 
