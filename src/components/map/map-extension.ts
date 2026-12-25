@@ -26,8 +26,18 @@ export interface OverlaySheet {
 }
 export type SheetOwner = Component | symbol;
 
+// Empty layers at the top of the style, so that what is added later keeps its place. The names of CampTopo go between the
+// first two, over the lines and markers; under the third, what they must not hide (OVER_NAMES). The points of the track
+// editor, added last, are over all of them
+export const NAMES_FLOOR = 'names-floor';
+export const NAMES_CEILING = 'names-ceiling';
+export const OVER_NAMES_CEILING = 'over-names-ceiling';
+// in the metadata of a layer: over the names while CampTopo is shown, in its own place on the other maps
+export const OVER_NAMES = 'c2c:over-names';
+
 // The places of the layer stack where an owner adds its layers (`map.addLayer(layer, anchors.lines)`), from the bottom:
-// over the slopes and the protection areas; under the lines of the documents; under their markers; over everything
+// over the slopes and the protection areas; under the lines of the documents; under their markers; over everything but the
+// names of CampTopo
 export const MAP_ANCHORS = ['overlays', 'lines', 'points', 'top'] as const;
 export type MapAnchor = (typeof MAP_ANCHORS)[number];
 // the id of the layer to add before, undefined for the top of the stack (what `addLayer` takes)

@@ -28,7 +28,7 @@ import { addSvgImage } from './icon-images';
 import { overlayScope, type OverlayHost, type Translate, visibility, type YetiOverlay } from './overlay';
 import BulletinSheet, { type BulletinSheetData } from './sheets/BulletinSheet.vue';
 
-import type { MapAnchors } from '@/components/map/map-extension';
+import { OVER_NAMES, type MapAnchors } from '@/components/map/map-extension';
 import { useYetixStore } from '@/components/yeti/yetix';
 import avalancheBulletins, {
   type AvalancheDangerDay,
@@ -196,6 +196,8 @@ export function bulletinsOverlay($gettext: Translate): YetiOverlay {
           {
             id: DIAMONDS,
             type: 'symbol',
+            // the danger ratings are not to be hidden by the names of the map
+            metadata: { [OVER_NAMES]: true },
             source: DIAMONDS,
             minzoom: DIAMOND_MIN_ZOOM_MAPLIBRE,
             layout: {

@@ -135,7 +135,7 @@ describe('C2cMap, CampTopo', () => {
 
     expect(fetch.mock.calls.map(([url]) => url)).toEqual([config.urls.campTopoStyle]);
     expect(campTopoIds(map)).toEqual(LAYERS);
-    expect(ids(map).indexOf('camptopo:label-peak')).toBe(ids(map).indexOf('grey-map') - 1);
+    expect(ids(map).indexOf('camptopo:route-ski')).toBeLessThan(ids(map).indexOf('grey-map'));
     expect(map.getLayer('camptopo:c2c-relief')).toMatchObject({ source: 'camptopo:c2c-anchors' });
     expect(campTopoSources(map)).toEqual(['camptopo:planet', 'camptopo:c2c-anchors']);
     expect(map.glyphs).toBe(style.glyphs);
@@ -144,6 +144,64 @@ describe('C2cMap, CampTopo', () => {
     expect(selectedBase(wrapper)).toBe('CampTopo');
     expect(router.currentRoute.value.query.layer).toBe('camptopo');
     expect(wrapper.find('.camptopo-modes').exists()).toBe(true);
+    wrapper.unmount();
+  });
+
+  it('puts its names over the lines and the markers, the other layers staying in their order', async () => {
+    styleFetched();
+    const { wrapper, map } = await mountMap();
+    const before = ids(map);
+    await choose(wrapper, 'CampTopo');
+
+    const stack = ids(map);
+    const name = stack.indexOf('camptopo:label-peak');
+    expect(name).toBe(stack.indexOf('names-ceiling') - 1);
+    expect(name).toBeGreaterThan(stack.indexOf('highlighted-stroke'));
+    expect(name).toBeGreaterThan(stack.indexOf('documents-3d'));
+    // a symbol layer with no text is no name
+    expect(stack.indexOf('camptopo:label-path-sac')).toBeLessThan(stack.indexOf('grey-map'));
+    // the others, but the relief which goes inside the style, as before
+    const relief = ['grey-map', 'shading', 'Expert slopes', 'IGN Slopes', 'SwissTopo Slopes'];
+    const others = (list: string[]) => list.filter((id) => !id.startsWith('camptopo') && !relief.includes(id));
+    expect(others(stack)).toEqual(others(before));
+
+    // still set as the other layers of the style: the language, the settings
+    await chooseMode(wrapper, 'Ski');
+    expect(ids(map).indexOf('camptopo:label-peak')).toBe(ids(map).indexOf('names-ceiling') - 1);
+    wrapper.unmount();
+  });
+
+  const DIAMONDS = 'yeti-bulletins-diamonds';
+  const loaded = (map: Mounted['map']) => vi.waitFor(() => expect(map.getLayer(DIAMONDS)).toBeDefined());
+  const overNames = (map: Mounted['map']) => ids(map).indexOf(DIAMONDS) > ids(map).indexOf('camptopo:label-peak');
+
+  it('has the danger ratings over its names, and back in their place on another map', async () => {
+    styleFetched();
+    const { wrapper, map } = await mountMap({ snowOverlays: true });
+    await loaded(map);
+    const before = ids(map);
+    expect(before.indexOf(DIAMONDS)).toBeLessThan(before.indexOf('waypoints-circle'));
+
+    await choose(wrapper, 'CampTopo');
+    expect(overNames(map)).toBe(true);
+
+    await choose(wrapper, 'OpenTopoMap');
+    expect(ids(map)).toEqual(before);
+    wrapper.unmount();
+  });
+
+  it('has the danger ratings over its names when they come after it', async () => {
+    styleFetched();
+    const { wrapper, map } = await mountMap({}, '/?layer=camptopo');
+    expect(map.getLayer(DIAMONDS)).toBeUndefined();
+
+    await wrapper.setProps({ snowOverlays: true });
+    await loaded(map);
+    await flushPromises();
+    expect(overNames(map)).toBe(true);
+
+    await choose(wrapper, 'OpenTopoMap');
+    expect(ids(map).indexOf(DIAMONDS)).toBeLessThan(ids(map).indexOf('waypoints-circle'));
     wrapper.unmount();
   });
 
@@ -502,8 +560,8 @@ describe('C2cMap, CampTopo', () => {
       ...DEFAULT_ORDER,
       'camptopo:c2c-relief',
       'camptopo:water-lake',
-      'camptopo:label-peak',
       'Swiss tranquility zones',
+      'camptopo:label-peak',
     ];
     // and without: the grey of the whole map over all of it
     const GREY_OVER = [
@@ -511,9 +569,9 @@ describe('C2cMap, CampTopo', () => {
       ...DEFAULT_ORDER.slice(1),
       'camptopo:c2c-relief',
       'camptopo:water-lake',
-      'camptopo:label-peak',
       'grey-map',
       'Swiss tranquility zones',
+      'camptopo:label-peak',
     ];
     const toggleSlope = async (wrapper: Mounted['wrapper'], title: string) => {
       await wrapper
@@ -633,7 +691,7 @@ describe('C2cMap, CampTopo', () => {
       const { wrapper, map } = await mountMap({}, '/?layer=camptopo');
       await toggleSlope(wrapper, 'IGN Slopes');
 
-      expect(stack(map).slice(-6)).toEqual([...DEFAULT_ORDER, 'Swiss tranquility zones']);
+      expect(stack(map).slice(-7)).toEqual([...DEFAULT_ORDER, 'Swiss tranquility zones', 'camptopo:label-peak']);
       expect(warn).toHaveBeenCalledTimes(1);
       wrapper.unmount();
     });
