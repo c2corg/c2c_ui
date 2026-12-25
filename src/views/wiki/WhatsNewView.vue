@@ -94,7 +94,7 @@
       {{ $gettext('No change matches these filters.') }}
     </p>
 
-    <loading-notification :promise="promise" />
+    <loading-notification :promise="promise" :small="feed.length > 0" />
   </div>
 </template>
 

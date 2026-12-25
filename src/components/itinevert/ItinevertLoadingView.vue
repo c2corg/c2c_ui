@@ -1,7 +1,7 @@
 <template>
   <div class="centered loading-wrapper">
     <div class="loading-box">
-      <div class="spinner" v-show="isSpinner"></div>
+      <loading-animation v-if="isSpinner" />
       <div class="progress" v-show="!isSpinner">
         <div
           class="progress__track"
@@ -15,7 +15,7 @@
       </div>
       <div class="progress__label" v-show="!isSpinner">{{ computedPercent + '%' }}</div>
 
-      <p class="loading-text">{{ $gettext('Loading...') }}</p>
+      <p v-if="!isSpinner" class="loading-text">{{ $gettext('Loading...') }}</p>
     </div>
   </div>
 </template>
@@ -62,30 +62,11 @@ const computedPercent = computed(() => {
   min-width: 220px;
 }
 
-/* larger spinner with smooth animation */
-.spinner {
-  width: 100px;
-  height: 100px;
-  border-radius: 50%;
-  border: 6px solid rgba(0, 0, 0, 0.1);
-  border-top-color: var(--c2c-color-base-c2c);
-  animation: spin 0.8s linear infinite;
-  box-sizing: border-box;
-}
-
 .loading-text {
   margin: 0;
   color: var(--c2c-text);
 }
 
-@keyframes spin {
-  0% {
-    transform: rotate(0deg);
-  }
-  100% {
-    transform: rotate(360deg);
-  }
-}
 .progress {
   height: 100%;
   width: 320px;

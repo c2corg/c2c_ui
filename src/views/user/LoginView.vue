@@ -1,10 +1,7 @@
 <template>
   <div class="login-view is-flex">
     <html-header :title="$gettext('Login')" />
-    <div v-if="mode == 'forum'" class="forum-sso has-text-centered">
-      <span class="button is-white is-large is-loading" aria-hidden="true" />
-      <p v-translate>Loading...</p>
-    </div>
+    <loading-animation v-if="mode == 'forum'" class="forum-sso" />
     <base-form v-show="mode == 'signin'" :promise="promise" @submit="signin">
       <form-field
         ref="signinMainInput"
@@ -503,12 +500,5 @@ onMounted(load);
 
 .forum-sso {
   width: 100%;
-  padding: 1.5rem;
-
-  .button {
-    border: none;
-    background: transparent;
-    pointer-events: none;
-  }
 }
 </style>

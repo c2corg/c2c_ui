@@ -32,8 +32,8 @@ describe('TrackersExchangeTokenView', () => {
     mount(TrackersExchangeTokenView, {
       global: {
         plugins: [router],
-        stubs: { SpinnerIcon: true },
-        config: { globalProperties: { $user: { id: 42 } } as never },
+        stubs: { LoadingAnimation: true },
+        config: { globalProperties: { $user: { id: 42 }, $gettext: (text: string) => text } as never },
         directives: { translate: {} },
       },
     });
@@ -51,8 +51,8 @@ describe('TrackersExchangeTokenView', () => {
     mount(TrackersExchangeTokenView, {
       global: {
         plugins: [router],
-        stubs: { SpinnerIcon: true },
-        config: { globalProperties: { $user: { id: 42 } } as never },
+        stubs: { LoadingAnimation: true },
+        config: { globalProperties: { $user: { id: 42 }, $gettext: (text: string) => text } as never },
         directives: { translate: {} },
       },
     });

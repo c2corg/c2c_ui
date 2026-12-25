@@ -6,9 +6,7 @@
       {{ title }}
     </h1>
 
-    <div v-if="loading && !latest" class="has-text-centered py-5" data-test="loading">
-      <spinner-icon />
-    </div>
+    <loading-animation v-if="loading && !latest" data-test="loading" />
 
     <div v-else-if="!latest" class="notification is-danger is-light" role="alert" data-test="error">
       {{ $gettext('The conditions could not be loaded') }}

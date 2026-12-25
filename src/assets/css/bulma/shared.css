@@ -224,6 +224,15 @@ fieldset[disabled] .button {
   width: 1em;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .control.is-loading::after,
+  .select.is-loading::after,
+  .loader,
+  .button.is-loading::after {
+    animation: spinner-fade 2s infinite ease-in-out;
+  }
+}
+
 .modal,
 .modal-background {
   bottom: 0;

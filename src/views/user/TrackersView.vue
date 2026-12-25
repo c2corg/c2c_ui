@@ -76,7 +76,7 @@
         ></template>
       </div>
     </template>
-    <div v-else-if="activitiesLoading"><spinner-icon /></div>
+    <loading-animation v-else-if="activitiesLoading" />
     <div v-else-if="activitiesError">
       <span v-translate>An error occurred, could not retrieve activities</span>
     </div>

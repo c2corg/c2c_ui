@@ -6,6 +6,7 @@ import MarkdownEditor from './MarkdownEditor.vue';
 
 import { ApiData } from '@/js/apis/BaseApi';
 import { LINK_SUGGESTIONS } from '@/js/composables/link-suggestions';
+import cooker from '@/js/cooker';
 
 const api = vi.hoisted(() => ({ getDocumentLink: vi.fn(), search: vi.fn(), outing: { getAll: vi.fn() } }));
 vi.mock('@/js/apis/c2c', () => ({ default: api }));
@@ -71,6 +72,16 @@ describe('MarkdownEditor', () => {
     // v-model: the same text back
     await wrapper.setProps({ modelValue: 'Avant, tapé' });
     expect(textarea.selectionStart).toBe(3);
+    wrapper.unmount();
+  });
+
+  it('covers the text while its preview loads', async () => {
+    vi.spyOn(cooker, 'cook').mockReturnValue(new ApiData(new Promise<never>(() => {})) as never);
+    const wrapper = mountEditor('Text');
+
+    await wrapper.find('button.eye').trigger('click');
+
+    expect(wrapper.find('.preview loading-animation').exists()).toBe(true);
     wrapper.unmount();
   });
 

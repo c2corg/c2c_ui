@@ -15,7 +15,7 @@
         {{ $filters.uppercaseFirstLetter($gettext('outings')) }}
       </router-link>
     </h4>
-    <loading-notification :promise="outingsPromise" />
+    <loading-notification :promise="outingsPromise" small />
     <div v-if="outingsByDate">
       <div v-for="(sortedOutings, date) of outingsByDate" :key="date">
         <p class="outing-date-header is-4 is-italic has-text-weight-bold">

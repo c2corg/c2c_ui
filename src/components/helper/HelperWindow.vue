@@ -9,8 +9,9 @@
       </div>
     </template>
 
+    <loading-animation v-if="html === null" />
     <!-- eslint-disable-next-line vue/no-v-html -->
-    <section class="content" v-html="html" />
+    <section v-else class="content" v-html="html" />
 
     <template #footer>
       <div>
@@ -38,7 +39,7 @@ import { useGlobalProperties } from '@/js/composables/global-properties';
 import { loadSanitizer } from '@/js/sanitizer';
 import { registerHelperWindow } from '@/js/vue-plugins/helper-window';
 
-const { $gettext, $language } = useGlobalProperties();
+const { $language } = useGlobalProperties();
 
 const title = ref<string | null>(null);
 const html = ref<string | null>(null);
@@ -111,7 +112,7 @@ function load(newLang?: string) {
   // otherwise, use the previously used lang
   lang = newLang ?? lang;
 
-  html.value = $gettext('Loading...');
+  html.value = null;
   (c2c.article as DocumentService)
     .getCooked(Number(helper.value.documentId), c2c.getApiLang(lang ?? undefined)!)
     .then((response) => computeHtml(response.data as unknown as CookedArticle));

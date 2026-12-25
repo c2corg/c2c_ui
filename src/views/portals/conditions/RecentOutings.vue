@@ -13,10 +13,7 @@
     </button>
 
     <div v-if="open" :id="panelId" class="outings-panel" aria-live="polite">
-      <p v-if="loading" class="py-2">
-        <fa-icon icon="spinner" spin />
-        <span class="ml-2">{{ $gettext('Loading the outings') }}</span>
-      </p>
+      <loading-animation v-if="loading" small :label="$gettext('Loading the outings')" />
       <p v-else-if="failed" class="py-2">
         <span class="has-text-danger mr-2">{{ $gettext('The outings could not be loaded') }}</span>
         <button type="button" class="button is-small" @click="load">{{ $gettext('Retry') }}</button>
