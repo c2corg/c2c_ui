@@ -150,5 +150,12 @@ a {
   :slotted(button) {
     pointer-events: auto;
   }
+
+  /* over the photo: the logo and its text need a surface of their own */
+  :slotted(.loading-animation) {
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--c2c-radius);
+    background: var(--app-surface);
+  }
 }
 </style>

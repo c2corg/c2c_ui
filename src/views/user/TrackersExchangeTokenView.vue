@@ -1,5 +1,5 @@
 <template>
-  <p class="m-4"><spinner-icon /><span v-translate>Please wait. Requesting authorization...</span></p>
+  <loading-animation class="m-4" :label="$gettext('Please wait. Requesting authorization...')" />
 </template>
 
 <script setup lang="ts">

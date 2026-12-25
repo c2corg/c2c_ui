@@ -111,6 +111,12 @@
     animation: none !important;
     transition: none !important;
   }
+
+  /* a loading icon: it fades instead, a still one would look stuck */
+  .fa-spinner.fa-spin,
+  .fa-circle-notch.fa-spin {
+    animation: spinner-fade 2s infinite ease-in-out !important;
+  }
 }
 
 @keyframes fa-spin {

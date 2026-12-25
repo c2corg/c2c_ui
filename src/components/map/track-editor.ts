@@ -116,6 +116,8 @@ export type TrackEditorOptions = {
   touch?: boolean;
   /** The colour of the lines */
   color?: string;
+  /** A layer of the map its lines go under; its points are added on top of all */
+  linesBefore?: string;
   /** The elevations of positions (NaN where unknown), from the terrain model */
   elevations?: (lngLats: [number, number][]) => Promise<ArrayLike<number>>;
   /** After each change (not during a drag), and when elevations come */
@@ -1332,7 +1334,11 @@ export class TrackEditor {
         },
       },
     ] as const;
-    layers.forEach((layer) => map.getLayer(layer.id) || map.addLayer(layer as never));
+    layers.forEach(
+      (layer) =>
+        map.getLayer(layer.id) ||
+        map.addLayer(layer as never, layer.type === 'circle' ? undefined : this.options.linesBefore)
+    );
   }
 
   // the source set again when what it shows changed

@@ -1,6 +1,7 @@
 import { shallowMount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 
+import LoadingAnimation from './LoadingAnimation.vue';
 import LoadingNotification from './LoadingNotification.vue';
 
 import NotFoundView from '@/views/static-views/NotFoundView.vue';
@@ -9,14 +10,15 @@ const mountWith = (promise: { data?: unknown; error?: { message?: string; respon
   shallowMount(LoadingNotification, { props: { promise } });
 
 describe('LoadingNotification', () => {
-  it('shows the loading message until the data or an error comes', () => {
-    expect(mountWith({}).text()).toContain('Loading');
+  it('shows the loading animation until the data or an error comes', () => {
+    expect(mountWith({}).findComponent(LoadingAnimation).exists()).toBe(true);
   });
 
   it('shows nothing once the data is there', () => {
     const wrapper = mountWith({ data: {} });
 
     expect(wrapper.text()).toBe('');
+    expect(wrapper.findComponent(LoadingAnimation).exists()).toBe(false);
     expect(wrapper.findComponent(NotFoundView).exists()).toBe(false);
   });
 

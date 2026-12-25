@@ -9,10 +9,7 @@
       </div>
     </template>
 
-    <p v-if="loading" class="py-3">
-      <fa-icon icon="spinner" spin />
-      <span class="ml-2" v-translate>Loading the bulletin</span>
-    </p>
+    <loading-animation v-if="loading" small :label="$gettext('Loading the bulletin')" />
     <p v-else-if="failed" class="py-3 has-text-danger" v-translate>The bulletin could not be loaded</p>
     <p v-else-if="!bulletin" class="py-3" v-translate>No avalanche bulletin right now</p>
 

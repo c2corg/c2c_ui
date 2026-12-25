@@ -5,7 +5,7 @@
       <span class="skeleton-block skeleton-icon" />
       <span class="skeleton-block skeleton-title" />
     </div>
-    <span class="skeleton-block skeleton-image" />
+    <span v-if="image" class="skeleton-block skeleton-image" />
     <span class="skeleton-block skeleton-line" />
     <span class="skeleton-block skeleton-line is-short" />
   </div>
@@ -13,11 +13,21 @@
 
 <script setup lang="ts">
 defineOptions({ name: 'SkeletonCard' });
+
+defineProps({
+  // the cards of the feed have photos, those of the lists do not
+  image: {
+    type: Boolean,
+    default: true,
+  },
+});
 </script>
 
 <style scoped>
 .skeleton-card {
   padding: 0.4rem 0.8rem 0.8rem;
+  /* nothing for a fast answer, as LoadingAnimation */
+  animation: skeleton-appear 0.2s 0.3s both;
 }
 
 .skeleton-row {
@@ -59,6 +69,12 @@ defineOptions({ name: 'SkeletonCard' });
 
   &.is-short {
     width: 55%;
+  }
+}
+
+@keyframes skeleton-appear {
+  from {
+    opacity: 0;
   }
 }
 

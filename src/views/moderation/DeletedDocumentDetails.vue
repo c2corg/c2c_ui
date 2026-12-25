@@ -1,6 +1,6 @@
 <template>
   <div class="content is-small">
-    <div v-if="!details || details.loading" class="button is-loading is-white" />
+    <loading-animation v-if="!details || details.loading" small />
     <div v-else-if="details.error" class="notification is-danger" v-translate>The details could not be loaded.</div>
     <div v-else-if="details.data" class="columns is-multiline">
       <div class="column is-6">

@@ -44,7 +44,7 @@ const globalProperties = {
 const global = {
   config: { globalProperties },
   components: { ModalWindow, ModalCard },
-  stubs: { FaIcon: true, SpinnerIcon: true },
+  stubs: { FaIcon: true, LoadingAnimation: true },
 };
 
 afterEach(() => {

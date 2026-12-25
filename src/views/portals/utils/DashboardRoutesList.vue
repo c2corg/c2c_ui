@@ -6,7 +6,7 @@
         {{ $filters.uppercaseFirstLetter($gettext('routes')) }}
       </router-link>
     </h4>
-    <loading-notification :promise="routesPromise" />
+    <loading-notification :promise="routesPromise" small />
     <div v-if="routes" class="dashboard-list">
       <dashboard-route-link v-for="route of routes.documents" :key="route.document_id" :route="route" />
     </div>

@@ -447,7 +447,7 @@
           </small>
         </li>
       </ul>
-      <div v-else v-translate>Loading...</div>
+      <loading-animation v-else small />
     </div>
 
     <!-- without a network: said next to the layer switcher, which tells what each layer shows (offlineStatus) -->
@@ -794,6 +794,7 @@ import {
   campTopoLayer,
   type CampTopoMode,
   fetchCampTopo,
+  isCampTopoName,
 } from './map-camptopo';
 import {
   CAMPTOPO_LINE_NAMES,
@@ -837,6 +838,10 @@ import {
   type MapPointerHandler,
   type OverlaySheet,
   type SheetOwner,
+  NAMES_CEILING,
+  NAMES_FLOOR,
+  OVER_NAMES,
+  OVER_NAMES_CEILING,
   POINTER_PRIORITY,
   layerPanelOrder,
   pointerHandlers,
@@ -896,6 +901,7 @@ import { TrackEditor, type TrackEditorState } from './track-editor';
 import { trackTimeElement, trackTimePoints } from './track-times';
 import {
   defaultWaypointsOverlay,
+  isResultsScope,
   overlayWaypoints,
   storedWaypointsOverlay,
   storeWaypointsOverlay,
@@ -2299,6 +2305,24 @@ function moveLayersUnder(ids: string[], before: string) {
   ids.forEach((id) => map!.moveLayer(id, before));
 }
 
+// Under CampTopo, what its names must not hide goes over them; then back where it was, under the layer it was under
+const movedOverNames = new Map<string, string>();
+function arrangeOverNames(over: boolean) {
+  if (!map) return;
+  if (over) {
+    const order = map.getLayersOrder();
+    order.forEach((id, index) => {
+      const metadata = map!.getLayer(id)?.metadata as Record<string, unknown> | undefined;
+      if (!metadata?.[OVER_NAMES] || movedOverNames.has(id)) return;
+      movedOverNames.set(id, order[index + 1]!);
+      map!.moveLayer(id, OVER_NAMES_CEILING);
+    });
+  } else {
+    movedOverNames.forEach((before, id) => map!.moveLayer(id, before));
+    movedOverNames.clear();
+  }
+}
+
 function removeVectorMap(from: MapLibreMap) {
   if (protectionSheet.value?.owner === CAMPTOPO_CARD) closeProtectionSheet();
   unhoverCampTopo();
@@ -2306,7 +2330,10 @@ function removeVectorMap(from: MapLibreMap) {
   if (!vectorShown) return;
   // the default order back before the layers it was arranged in go (only once they are there: before the style is loaded,
   // MapLibre moves no layer)
-  if (vectorShown.campTopo) arrangeRelief(false);
+  if (vectorShown.campTopo) {
+    arrangeRelief(false);
+    arrangeOverNames(false);
+  }
   vectorShown.layers.forEach((id) => from.removeLayer(id));
   vectorShown.sources.forEach((id) => from.removeSource(id));
   vectorShown.sprites.forEach((id) => from.removeSprite(id));
@@ -2381,8 +2408,8 @@ async function showVectorMap() {
   const campTopo =
     title === CAMPTOPO_TITLE ? { style: content.ground, drawn: content.ground.map(drawCampTopo) } : undefined;
   for (const layer of campTopo?.drawn ?? content.ground) {
-    // under the grey of the slopes (showLayers)
-    created.addLayer(layer, 'grey-map');
+    // its names over the tracks and the markers; the rest under the grey of the slopes (showLayers)
+    created.addLayer(layer, campTopo && isCampTopoName(layer) ? NAMES_CEILING : 'grey-map');
     shown.layers.push(layer.id);
   }
   for (const layer of content.labels) {
@@ -2395,6 +2422,7 @@ async function showVectorMap() {
     shown.layers.push(layer.id);
   }
   shown.campTopo = campTopo;
+  if (campTopo) arrangeOverNames(true);
   showLayers();
 }
 
@@ -2520,6 +2548,7 @@ function style() {
       ])
     ),
   };
+  const hidden = { visibility: 'none' as const };
   const layers: LayerSpecification[] = [
     { id: 'background', type: 'background', paint: { 'background-color': backgroundColor.value } },
     raster(worldLayer, 'world'),
@@ -2617,6 +2646,12 @@ function style() {
       layout: { visibility: 'none', 'line-join': 'round', 'line-cap': 'round' },
       paint: { 'line-color': '#222', 'line-opacity': 0.6, 'line-width': 2.5, 'line-dasharray': [2, 2] },
     },
+    // the places of the names of CampTopo and of what goes over them (map-extension.ts)
+    ...[NAMES_FLOOR, NAMES_CEILING, OVER_NAMES_CEILING].map((id) => ({
+      id,
+      type: 'background' as const,
+      layout: hidden,
+    })),
   ];
   return { version: 8 as const, sources, layers };
 }
@@ -2704,8 +2739,7 @@ function onPointerMove(event: MapMouseEvent) {
     !!key && !!outing && featuresByKey.get(key)?.document === outing && documentHit?.geometry.type !== 'Point';
   moveTrackCursor(onOutingTrack ? event.lngLat : null);
   // a click opens a document, but the one of the page; the tracks of the overlays
-  const opens =
-    !!track || (!!key && !(props.documents?.length === 1 && featuresByKey.get(key)?.document === props.documents[0]));
+  const opens = !!track || (!!key && featuresByKey.get(key)?.document !== pageDocument());
   pointerCursor.value = onOutingTrack ? 'crosshair' : opens || userTrack ? 'pointer' : null;
   // not over the panel of the tracks, which tells it all
   if (track && !trackPanelEntries.value.length) {
@@ -2992,13 +3026,18 @@ function closeSheet() {
 }
 
 // whether a click on this document goes to its page (not a lookup in the page, a stop, the document shown)
+// the document of the page the map is on: a click does not open it
+function pageDocument() {
+  return props.documents?.length === 1 && !isResultsScope(props.overlayScope) ? props.documents[0] : null;
+}
+
 function isNavigable(document: C2cDocument) {
   const properties = document.properties as { nonInteractive?: boolean } | undefined;
   return (
     !properties?.nonInteractive &&
     (document.type as string) !== 'z' &&
     document.type !== 's' &&
-    !(props.documents?.length === 1 && document.document_id === props.documents[0].document_id)
+    !(pageDocument() && document.document_id === pageDocument()!.document_id)
   );
 }
 
@@ -3372,7 +3411,7 @@ function anchors(): MapAnchors {
     overlays: 'filter-outline',
     lines: documentsLayers[0].id,
     points: waypointsLayers[0].id,
-    top: undefined,
+    top: NAMES_FLOOR,
   };
 }
 
@@ -3420,6 +3459,8 @@ async function addSnowOverlays() {
       mapOverlays.push(overlay);
       overlay.add(target.map, target.anchors, target.host);
     }
+    // added with CampTopo already drawn
+    if (vectorShown?.campTopo) arrangeOverNames(true);
   } catch (error) {
     // no network, or the chunk of a former version of the app: asked again the next time they are offered or clicked
     snowOverlaysAdded = false;
@@ -3803,6 +3844,7 @@ function updateEditor() {
   if (!editor) {
     editor = new TrackEditor(map, {
       ...options,
+      linesBefore: NAMES_FLOOR,
       elevations: editElevations,
       language: $language.current ?? undefined,
       onChange: (geometry) => {

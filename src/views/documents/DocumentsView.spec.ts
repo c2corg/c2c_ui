@@ -227,12 +227,13 @@ describe('DocumentsView', () => {
       await flushPromises();
 
       // loading: the results show it, the map does not blink
-      expect(wrapper.findComponent({ name: 'LoadingNotification' }).exists()).toBe(true);
+      expect(wrapper.findComponent({ name: 'SkeletonCard' }).exists()).toBe(true);
       expect(ids(wrapper)).toEqual([1, 2]);
 
       next.respond([{ document_id: 3 }]);
       await flushPromises();
       expect(ids(wrapper)).toEqual([3]);
+      expect(wrapper.findComponent({ name: 'SkeletonCard' }).exists()).toBe(false);
     });
 
     it('ignores the response of a search replaced by another one', async () => {

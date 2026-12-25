@@ -44,6 +44,13 @@ export const documentOverlayScope = (type: string | undefined): WaypointsOverlay
 /** The scope of the map of a list, from the type of its documents */
 export const listOverlayScope = (documentType: string): WaypointsOverlayScope => `list-${documentType}`;
 
+/**
+ * Whether the documents of a map of this scope are results (/map, the lists): one alone is still a result, not the
+ * document of a page. The maps of the stops have the document of their page among theirs
+ */
+export const isResultsScope = (scope: WaypointsOverlayScope | null) =>
+  scope === 'map' || scope === 'itinevert' || scope === 'partner-outings' || !!scope?.startsWith('list-');
+
 // on where the waypoints are the page (/map), or where the places around a document matter: on the form of a new
 // waypoint, the one there already is seen
 const DEFAULT_ON: WaypointsOverlayScope[] = ['map', 'waypoint', 'waypoint-add'];

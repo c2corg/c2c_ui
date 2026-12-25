@@ -9,7 +9,7 @@
               <button class="button" @click="fetch(activity)" v-if="!fetching">
                 <fa-icon icon="download"></fa-icon>&hairsp;<span v-translate>Use track</span>
               </button>
-              <spinner-icon v-else-if="fetching === activity.id" />
+              <loading-animation v-else-if="fetching === activity.id" small />
             </tracking-device-activity>
           </div>
         </div>
@@ -20,7 +20,7 @@
       </p>
     </div>
   </div>
-  <div v-else-if="loading"><span v-translate>Loading...</span></div>
+  <loading-animation v-else-if="loading" />
   <div v-else>
     <span v-translate>No activity found</span>
   </div>

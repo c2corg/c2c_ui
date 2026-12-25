@@ -7,7 +7,7 @@
       </router-link>
     </h4>
     <div class="images-container">
-      <loading-notification :promise="imagesPromise" />
+      <loading-notification :promise="imagesPromise" small />
       <gallery v-if="images" :images="images" />
     </div>
     <hr />

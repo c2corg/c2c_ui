@@ -308,6 +308,21 @@ describe('C2cMap, the features of CampTopo', () => {
       mounted.wrapper.unmount();
     });
 
+    it('leaves the only result of a map of results its click, as among others', async () => {
+      // /map, zoomed in until one waypoint is left in view
+      for (const overlayScope of ['map', 'list-route', 'itinevert', 'partner-outings']) {
+        const mounted = await mountMap({ documents: [route], overlayScope });
+        mounted.under(documentHit, peak);
+
+        await click(mounted.map);
+
+        expect(card(mounted).exists(), overlayScope).toBe(false);
+        expect(mounted.wrapper.find('.map-document-sheet').text()).toContain('Route');
+        await escape();
+        mounted.wrapper.unmount();
+      }
+    });
+
     it('leaves the track of the outing of the page its tap over a line, not over a point', async () => {
       const outing = {
         document_id: 3,

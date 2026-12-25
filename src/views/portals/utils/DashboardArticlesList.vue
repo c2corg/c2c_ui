@@ -6,7 +6,7 @@
         {{ $filters.uppercaseFirstLetter($gettext('articles')) }}
       </router-link>
     </h4>
-    <loading-notification :promise="articlesPromise" />
+    <loading-notification :promise="articlesPromise" small />
     <ul class="dashboard-list">
       <li>
         <router-link :to="{ name: 'article', params: { id: 108793 } }" v-translate>

@@ -82,8 +82,17 @@ const cssClasses = (css: string): string[] => {
 };
 
 // classes of the global CSS that no source names: set at run time by a library, or by <fa-icon> from its size and
-// rotation props (src/js/icons.ts)
-const runTimeClasses = ['fa-2x', 'fa-2xl', 'fa-3x', 'fa-rotate-180', 'fa-xl', 'swiper-wrapper'];
+// rotation props, and its icon name (src/js/icons.ts)
+const runTimeClasses = [
+  'fa-2x',
+  'fa-2xl',
+  'fa-3x',
+  'fa-circle-notch',
+  'fa-rotate-180',
+  'fa-spinner',
+  'fa-xl',
+  'swiper-wrapper',
+];
 
 // the custom properties of assets/css/tokens.css: name (without --c2c-) and value
 const tokens = new Map(

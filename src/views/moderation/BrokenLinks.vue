@@ -86,7 +86,7 @@
       >
         More
       </button>
-      <span v-else-if="page.loading" class="button is-loading is-white" />
+      <loading-animation v-else-if="page.loading" small />
     </div>
 
     <!-- a restore destroys nothing: not the red and green of the deletions -->
