@@ -52,7 +52,7 @@
       </div>
     </section>
     <p class="source has-text-centered is-size-7">
-      {{ $gettext('Source:') }}
+      {{ $gettext('Source:', 'data') }}
       <a href="https://meteofrance.com/meteo-montagne" target="_blank" rel="noopener">Météo-France</a>
     </p>
   </div>
