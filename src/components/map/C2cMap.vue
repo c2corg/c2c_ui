@@ -261,31 +261,30 @@
                 </label>
               </header>
               <div class="layer-group layer-group--row">
-                <layer-button
-                  v-for="layer of is3d ? baseLayers3d : online ? panelBaseLayers : offlineBaseLayers"
-                  :key="layer.title"
-                  :layer="layer"
-                  :selected="layer.title === (is3d ? base3d : shownBase)"
-                  :outside="!appliesHere(layer)"
-                  :grey="greyShown"
-                  title-context="Map layer"
-                  @click="chooseBase(layer.title)"
-                />
-              </div>
-              <fieldset v-if="campTopoSelected" class="camptopo-modes">
-                <legend class="is-sr-only">{{ $gettext('CampTopo setting') }}</legend>
-                <label v-for="mode of CAMPTOPO_MODES" :key="mode">
-                  <input
-                    type="radio"
-                    class="is-sr-only"
-                    :name="campTopoModeName"
-                    :value="mode"
-                    :checked="mode === shownCampTopoMode"
-                    @change="chooseCampTopoMode(mode)"
+                <template v-for="layer of is3d ? baseLayers3d : online ? panelBaseLayers : offlineBaseLayers">
+                  <camp-topo-tile
+                    v-if="layer.title === CAMPTOPO_TITLE"
+                    :key="layer.title"
+                    :layer="layer"
+                    :selected="campTopoSelected"
+                    :mode="shownCampTopoMode"
+                    :outside="!appliesHere(layer)"
+                    :grey="greyShown"
+                    @click="chooseBase(layer.title)"
+                    @choose="chooseCampTopo"
                   />
-                  <span>{{ campTopoModeTitle(mode) }}</span>
-                </label>
-              </fieldset>
+                  <layer-button
+                    v-else
+                    :key="layer.title"
+                    :layer="layer"
+                    :selected="layer.title === (is3d ? base3d : shownBase)"
+                    :outside="!appliesHere(layer)"
+                    :grey="greyShown"
+                    title-context="Map layer"
+                    @click="chooseBase(layer.title)"
+                  />
+                </template>
+              </div>
             </template>
             <!-- no tiles without a network for the other layers, nor for the overlays: not offered -->
             <template v-else-if="section === 'slopes' && shownSlopeButtons.length">
@@ -730,7 +729,6 @@ import {
   reactive,
   ref,
   shallowRef,
-  useId,
   useTemplateRef,
   watch,
 } from 'vue';
@@ -740,6 +738,7 @@ import './map-controls.css';
 import AirspaceInformation from './AirspaceInformation.vue';
 import BiodivInformation from './BiodivInformation.vue';
 import CampTopoFeatureSheet from './CampTopoFeatureSheet.vue';
+import CampTopoTile from './CampTopoTile.vue';
 import DocumentSheet from './DocumentSheet.vue';
 import LayerButton from './LayerButton.vue';
 import MapDocumentSheet from './MapDocumentSheet.vue';
@@ -796,7 +795,6 @@ import { sampleTerrain, terrainSource } from './map-3d-terrain';
 import { fetchStyle, prepareVectorMap, vectorMaps } from './map-3d-vector';
 import {
   CAMPTOPO_BACKGROUND,
-  CAMPTOPO_MODES,
   CAMPTOPO_RELIEF,
   campTopoChanges,
   campTopoLayer,
@@ -934,7 +932,6 @@ import { emitMapTrackCursor } from '@/js/composables/map-track-cursor';
 import { viewMode } from '@/js/composables/view-mode';
 import config from '@/js/config';
 import debounce from '@/js/debounce';
-import { isTestEnvironment } from '@/js/environment-label';
 import bus from '@/js/event-bus';
 import { DEM_ZOOM } from '@/js/geo/elevation';
 import { distance, lineCoordinates } from '@/js/geo/geometry';
@@ -1410,7 +1407,7 @@ const underBase = computed(() =>
 );
 // offline, the downloaded layers and the one chosen when the map had the network
 // the order of the 2D layer panel: baseLayers[0] stays the default, whatever is listed first
-const panelBaseLayers = inPanelOrder(baseLayers, isTestEnvironment);
+const panelBaseLayers = inPanelOrder(baseLayers);
 const offlineBaseLayers = computed(() =>
   panelBaseLayers.filter(
     (layer) =>
@@ -1572,28 +1569,25 @@ const viewExtent = shallowRef<Extent | null>(null);
 // the point of the ground at the center of the view: what the tilted 3D view is about, its extent reaches the horizon
 const viewCenter = shallowRef<[number, number] | null>(null);
 
-// the settings of CampTopo, shown with it
-const campTopoModeName = useId();
+// CampTopo and its setting (CampTopoTile.vue)
 const campTopoSelected = computed(() => (is3d.value ? base3d.value : shownBase.value) === CAMPTOPO_TITLE);
 // in 3D, CampTopo is drawn over the whole world layer, which is then hidden
 const coversWorld = ref(false);
 // the raster map shown while CampTopo comes (its style, its sprite): the last one shown, OpenTopoMap at first
 const standIn = ref<string | null>(null);
 let lastRaster = baseLayers[0].title;
-const campTopoModeTitle = (mode: CampTopoMode) =>
-  ({
-    base: $gettext('Base', 'CampTopo setting'),
-    ski: $gettext('Ski', 'CampTopo setting'),
-    hike: $gettext('Hike', 'CampTopo setting'),
-    mtb: $gettext('MTB', 'CampTopo setting'),
-  })[mode];
+// an icon of the setting chooses the map too
+function chooseCampTopo(mode: CampTopoMode) {
+  if (!campTopoSelected.value) chooseBase(CAMPTOPO_TITLE);
+  chooseCampTopoMode(mode);
+}
 
 // $gettext('Shading', 'Map layer')
 const shadingButton = { title: 'Shading', image: 'shading.jpg' };
 // the maps drawn from vector tiles in 3D: CampTopo, and the national ones (map-3d-vector.ts) where the 2D map shows
 // their raster maps
 const vectorLayers = baseLayers.filter((layer) => (layer.vector || layer.title in vectorMaps) && !layer.in3d);
-const baseLayers3d = inPanelOrder([...orthoLayers, ...vectorLayers, worldLayer], isTestEnvironment);
+const baseLayers3d = inPanelOrder([...orthoLayers, ...vectorLayers, worldLayer]);
 
 // the button of the protection areas
 // the biodiv-sports areas (species and regulatory: nature reserves, biotope orders...) and the Swiss ones
@@ -6332,6 +6326,11 @@ defineExpose({
     grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
     justify-items: center;
   }
+
+  /* the tile of CampTopo is as wide as two */
+  .ol-control-layer-switcher-layers .camptopo-tile {
+    grid-column: span 2;
+  }
 }
 
 /* in the page of its owner (layerPanelTarget): its colours and its width, no drawer; the page scrolls it */
@@ -6484,47 +6483,6 @@ button.ol-control-layer-switcher-close {
     font-size: 0.85em;
     white-space: nowrap;
     cursor: pointer;
-  }
-}
-
-/* the settings of CampTopo, one choice under the base layers: with the colours of the chips of the overlays */
-.camptopo-modes {
-  display: flex;
-  gap: 2px;
-  margin: 8px 0 0;
-  padding: 0;
-  border: 0;
-
-  label {
-    flex: 1;
-    cursor: pointer;
-  }
-
-  span {
-    display: block;
-    height: 100%;
-    padding: 5px 6px;
-    font-size: 0.85em;
-    line-height: 1.15;
-    text-align: center;
-    border: 1.5px solid transparent;
-    border-radius: 8px;
-    background-color: var(--overlay-chip-background, rgba(255, 255, 255, 0.1));
-  }
-
-  label:hover span {
-    background-color: var(--overlay-chip-background-hover, rgba(255, 255, 255, 0.2));
-  }
-
-  input:checked + span {
-    font-weight: bold;
-    border-color: var(--layer-button-selected-color, var(--c2c-white));
-    background-color: var(--overlay-chip-background-selected, rgba(255, 255, 255, 0.25));
-  }
-
-  input:focus-visible + span {
-    outline: 2px solid var(--layer-button-selected-color, var(--c2c-white));
-    outline-offset: 2px;
   }
 }
 
