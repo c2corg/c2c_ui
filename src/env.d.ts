@@ -6,6 +6,10 @@ interface UrlsConfiguration {
   media: string;
   imageBackend: string;
   forum: string;
+  // the CampTopo base layer: its style, without which it is not offered, and the server of its tiles (that of the style
+  // when not given)
+  campTopoStyle?: string;
+  campTopoTiles?: string;
   tracking?: string;
   miniatures?: string;
   recaptchaKey?: string;

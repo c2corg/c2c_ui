@@ -134,6 +134,16 @@ if (process.env.BUILD_ENV === 'local' || process.env.BUILD_ENV === undefined) {
   throw new Error('Unknown BUILD_ENV');
 }
 
+// The CampTopo base layer (src/components/map/map-camptopo.ts): on the dev server and the previews, on the published
+// style and the tile server of cartes.app (used with their agreement). Not in production until its tiles are cached:
+// there, C2C_CAMPTOPO_STYLE_URL and C2C_CAMPTOPO_TILES_URL enable it when the container starts (docker/runtime-config.sh)
+if (config.isBackendSelectable) {
+  for (const urls of Object.values(config.urlsConfigurations)) {
+    urls.campTopoStyle = process.env.C2C_CAMPTOPO_STYLE_URL ?? 'https://c2corg.github.io/camptopo/style/base.json';
+    urls.campTopoTiles = process.env.C2C_CAMPTOPO_TILES_URL ?? 'https://serveur.cartes.app/zxy';
+  }
+}
+
 // Selectable builds: the default backend of the dev server or of the build (e.g. C2C_BACKEND=localhost npm run serve),
 // which ?backend= or the selector of the navigation bar override in one tab (src/js/backend-selection.ts). Other
 // builds read C2C_BACKEND when the container starts (src/js/runtime-config.ts)

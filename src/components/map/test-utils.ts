@@ -2,7 +2,7 @@
 import { mount } from '@vue/test-utils';
 import { createPinia } from 'pinia';
 import { vi } from 'vitest';
-import type { Component } from 'vue';
+import { type Component, reactive } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
 import C2cMap from './C2cMap.vue';
@@ -50,7 +50,8 @@ export const mountMap = async (props: Record<string, unknown> = {}, component: C
               : text,
           $ngettext: (one: string, many: string, n: number) => (n === 1 ? one : many).replace('%{n}', String(n)),
           $user: { isLogged: false },
-          $language: { current: 'fr' },
+          // reactive as the store: the specs change it
+          $language: reactive({ current: 'fr' }),
           $documentUtils: {
             getDocumentTitle: (document: { title?: string }) => document.title ?? '',
             getSortedAreaList: () => '',

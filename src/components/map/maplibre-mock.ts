@@ -16,6 +16,9 @@ export const state = {
   extent: [6.7, 45.8, 6.9, 46.0] as Bounds,
   // the zoom of the maps created
   zoom: 10,
+  // true: the sprites do not come until releaseSprites() is called
+  holdSprites: false,
+  heldSprites: [] as (() => void)[],
 };
 
 export function resetMocks() {
@@ -24,6 +27,14 @@ export function resetMocks() {
   state.webgl = true;
   state.extent = [6.7, 45.8, 6.9, 46.0];
   state.zoom = 10;
+  state.holdSprites = false;
+  state.heldSprites = [];
+}
+
+/** The sprites held (state.holdSprites) come now */
+export function releaseSprites() {
+  state.holdSprites = false;
+  state.heldSprites.splice(0).forEach((completion) => completion());
 }
 
 const handler = () => ({
@@ -94,8 +105,10 @@ export class FakeMap {
       layers: [...options.style.layers],
       sources: { ...options.style.sources },
       addSprite: (id, url, _options, completion) => {
+        if (this.sprites.has(id)) throw new Error(`sprite ${id} already added`);
         this.sprites.set(id, url);
-        completion();
+        if (state.holdSprites) state.heldSprites.push(completion);
+        else completion();
       },
     };
     this.container = options.container;
@@ -159,16 +172,24 @@ export class FakeMap {
       };
     }
     if (id in this.data) return { setData: (data: unknown) => (this.data[id] = data) };
-    // a raster source: its tiles asked again
-    return id in this.style.sources ? { setTiles: () => this.reloaded.push(id) } : undefined;
+    // a source of tiles, raster or vector: its tiles asked again
+    return source
+      ? { tiles: (source as { tiles?: string[] }).tiles, setTiles: () => this.reloaded.push(id) }
+      : undefined;
   }
   getLayer(id: string) {
     return this.style.layers.find((layer) => layer.id === id);
   }
+  // MapLibre reports a layer it does not have in an error event, and does nothing: the specs fail on it
+  private checkLayer(id: string) {
+    if (!this.getLayer(id)) throw new Error(`no layer ${id}`);
+  }
   setLayoutProperty(id: string, name: string, value: unknown) {
+    this.checkLayer(id);
     (this.layout[id] ??= {})[name] = value;
   }
   setLayerZoomRange(id: string, minzoom: number, maxzoom: number) {
+    this.checkLayer(id);
     this.zoomRanges[id] = [minzoom, maxzoom];
   }
   getLayoutProperty(id: string, name: string) {
@@ -182,6 +203,7 @@ export class FakeMap {
     return { x: lng * 1000, y: lat * 1000 };
   }
   setPaintProperty(id: string, name: string, value: unknown) {
+    this.checkLayer(id);
     (this.paint[id] ??= {})[name] = value;
   }
   getBounds() {
@@ -304,17 +326,33 @@ export class FakeMap {
       ({ message }) => !/glyphs|sprite/.test(message)
     );
     if (errors.length) throw new Error(errors.map(({ message }) => message).join('\n'));
-    const index = before ? this.style.layers.findIndex((l) => l.id === before) : -1;
-    this.style.layers.splice(index < 0 ? this.style.layers.length : index, 0, layer);
+    if (before) this.checkLayer(before);
+    const index = before ? this.style.layers.findIndex((l) => l.id === before) : this.style.layers.length;
+    this.style.layers.splice(index, 0, layer);
+  }
+  moveLayer(id: string, before?: string) {
+    this.checkLayer(id);
+    if (before) this.checkLayer(before);
+    if (id === before) return;
+    const layer = this.getLayer(id)!;
+    this.style.layers = this.style.layers.filter((l) => l !== layer);
+    const index = before ? this.style.layers.findIndex((l) => l.id === before) : this.style.layers.length;
+    this.style.layers.splice(index, 0, layer);
   }
   removeLayer(id: string) {
+    this.checkLayer(id);
     this.style.layers = this.style.layers.filter((layer) => layer.id !== id);
+    // what was set on it goes with it
+    delete this.layout[id];
+    delete this.paint[id];
+    delete this.filters[id];
+    delete this.zoomRanges[id];
   }
   setGlyphs(glyphs: string | null) {
     this.glyphs = glyphs;
   }
   removeSprite(id: string) {
-    this.sprites.delete(id);
+    if (!this.sprites.delete(id)) throw new Error(`no sprite ${id}`);
   }
   setTerrain(terrain: unknown) {
     this.terrain = terrain;
@@ -358,6 +396,7 @@ export class FakeMap {
     else delete this.featureStates[source]?.[id];
   }
   setFilter(id: string, filter: unknown) {
+    this.checkLayer(id);
     this.filters[id] = filter;
   }
   filters: Record<string, unknown> = {};

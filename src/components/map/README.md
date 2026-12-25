@@ -55,6 +55,14 @@ anchors.lines)`) and the sheet of the map (`OverlaySheet`: the cards of the over
   grey map of its own, apart from the account. The "Waypoints" overlay is kept per `overlayScope`
   (`waypoints-overlay.ts`): the type of document on a document page, `map`, `list-<type>`, and one scope for each other
   map (`yeti`, `editor`, `partner-outings`, `itinevert`, `trip-planner`, `nearby-stops`, `outing-statistics`).
+- CampTopo (`map-camptopo.ts`) is the vector base layer of the 2D map: the style of
+  [camptopo](https://github.com/c2corg/camptopo) on the vector tiles of cartes.app, offered only where `campTopoStyle`
+  is configured (`vite.config.ts`; in production, `docker/runtime-config.sh`). Its layers go under the grey map, ids
+  prefixed `camptopo:`; one vector map is on the map at a time, that one or the one of the 3D view. The relief is the
+  app's: the slopes, moved to the `c2c-relief` anchor of the style (`arrangeRelief()`); with slopes, the
+  grey map stops there too, but the published style draws the sea under that anchor, so the sea is greyed (lakes are
+  not). While the style loads, the raster map shown before stays (OpenTopoMap at first), and OpenTopoMap is shown if it
+  does not come. Its settings (Base, Ski, Hike, MTB) are part of the id in the URL (`?layer=camptopo-ski`).
 - Shift+click: MapLibre's box zoom takes Shift+press and suppresses the click after it, so the map makes the click itself
   when the pointer did not move (`onShiftClick`); a drag zooms to the box as before.
 - Specs: `maplibre-mock.ts` stands for MapLibre (no WebGL in jsdom), `test-utils.ts` mounts the map.

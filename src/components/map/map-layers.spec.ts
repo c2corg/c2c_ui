@@ -10,6 +10,7 @@ import {
   countryOfAreas,
   layerCovers,
   orthoLayers,
+  rasterBaseLayers,
   slopeLayers,
   swissExtent,
   swissProtectionLayers,
@@ -48,6 +49,14 @@ describe('map-layers', () => {
     for (const link of links) {
       expect([link.textContent, link.target, link.rel]).toEqual([link.textContent, '_blank', 'noreferrer noopener']);
     }
+  });
+
+  it('offers CampTopo, the vector base layer, last, apart from the raster ones', () => {
+    expect(baseLayers.at(-1)).toMatchObject({ title: 'CampTopo', category: 'camptopo', vector: true });
+    expect(rasterBaseLayers).toEqual(baseLayers.slice(0, -1));
+    expect(categoryOf('CampTopo')).toBe('camptopo');
+    // a document page keeps the category, and no other map is in it
+    expect(baseLayerOf('camptopo', 'ch')).toBe('CampTopo');
   });
 
   it('offers the public transport map as a base layer, after the first two', () => {

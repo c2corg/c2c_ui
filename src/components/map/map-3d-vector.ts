@@ -61,7 +61,8 @@ export type PreparedVectorMap = {
   sprites: { id: string; url: string }[];
 };
 
-const sprites = (sprite: SpriteSpecification | undefined) =>
+/** The sprites of a style, one without an id being the default one */
+export const sprites = (sprite: SpriteSpecification | undefined) =>
   !sprite ? [] : typeof sprite === 'string' ? [{ id: 'default', url: sprite }] : sprite;
 
 /** The sources and layers of a style, under the prefix: what the 3D view adds to its map */
