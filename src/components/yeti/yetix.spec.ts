@@ -122,6 +122,18 @@ describe('Yetix store', () => {
     expect(Yetix.showFlowcapt).toBeFalsy();
   });
 
+  it('gives the airspaces back to the other maps after a visit to Yeti', async () => {
+    const { Yetix } = await loadYetix();
+    // on a map of paragliding
+    Yetix.setShowAirspaces(true);
+
+    Yetix.setDefault();
+    expect(Yetix.showAirspaces).toBe(false);
+
+    Yetix.leave();
+    expect(Yetix.showAirspaces).toBe(true);
+  });
+
   it('shows the bulletins and the ski routes of a link without keeping the choice', async () => {
     window.localStorage.clear();
     const { Yetix } = await loadYetix();

@@ -154,7 +154,8 @@ function addLayerToSelector(selector: SelectorLayer[], layer: SelectorLayer, ind
   selector.splice(index, 1, layer);
 }
 
-// the overlays every map offers (default-overlays.ts): their switches are in this store, for all the maps
+// the overlays the other maps offer too (default-overlays.ts): their switches are in this store, for all the maps, and
+// a visit to Yeti gives them back as they were
 const SHARED_OVERLAYS = [
   'showAvalancheBulletins',
   'showWinterRoute',
@@ -164,6 +165,7 @@ const SHARED_OVERLAYS = [
   'showRomma',
   'showFlowcapt',
   'showFfvl',
+  'showAirspaces',
 ] as const;
 
 /**
