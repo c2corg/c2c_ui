@@ -180,7 +180,8 @@
       @open="openFromCamera"
     />
 
-    <!-- the flyover of the track of an outing: in 3D, in full screen (MapFlyover.vue, loaded on the first play) -->
+    <!-- the flyover of the track of an outing or a route: in 3D, in full screen (MapFlyover.vue, loaded on the first
+         play) -->
     <div v-if="canPlay" class="ol-control ol-control-play" :title="$gettext('Play the track', 'Map controls')">
       <button
         :aria-label="$gettext('Play the track', 'Map controls')"
@@ -5072,14 +5073,16 @@ function openFromCamera(id: number) {
   void router.push({ name: 'waypoint', params: { id } });
 }
 
-// the track of an outing (a single document), with the 3D view
+// the track of an outing or a route (a single document), with the 3D view; not while a geometry is edited (the route of
+// the outing edited)
 const canPlay = computed(
   () =>
     props.show3d &&
     online.value &&
+    !props.edit &&
     !isList.value &&
-    props.documents?.[0]?.type === 'o' &&
-    !!props.documents[0].geometry?.geom_detail
+    ['r', 'o'].includes(props.documents?.[0]?.type ?? '') &&
+    !!props.documents![0].geometry?.geom_detail
 );
 
 function currentCamera(): CameraOptions | null {
@@ -5146,9 +5149,9 @@ async function startFlyover() {
       : Promise.resolve(false);
   const fullscreen = Promise.race([entered, new Promise<boolean>((resolve) => setTimeout(resolve, 1500, false))]);
   if (!is3d.value) open3d();
-  // over the ground as it is, whatever map the 3D view showed: the orthophoto of the country of the outing (its areas:
-  // the boxes of the countries overlap, Chamonix is in that of Switzerland), else of the place of its track, else the
-  // world one
+  // over the ground as it is, whatever map the 3D view showed: the orthophoto of the country of the document (its
+  // areas: the boxes of the countries overlap, Chamonix is in that of Switzerland), else of the place of its track, else
+  // the world one
   const parts = lineCoordinates(line.geometry);
   const points = parts.flat();
   const country = documentsCountry();
