@@ -1,10 +1,29 @@
 <template>
   <!-- the documents of the `[[` being typed (wikilink-autocomplete.ts): under the caret, or on a phone a bar above the
-       keyboard. The focus stays in the text: a press here does not take it (the keyboard of a phone stays open) -->
-  <div class="wikilink-list" :class="{ 'is-bar': phone }" @mousedown.prevent>
+       keyboard. The focus stays in the text: a press here does not take it (the keyboard of a phone stays open).
+       On selected words, the focus is in the search field: the text keeps its words -->
+  <div class="wikilink-list" :class="{ 'is-bar': phone }" @mousedown="keepTheFocus">
     <div v-if="phone" class="bar-header">
       <span>{{ $gettext('Link to') }}</span>
       <button type="button" class="close" :aria-label="$gettext('Close')" @click="$emit('close')">×</button>
+    </div>
+
+    <div v-if="searchable" class="search">
+      <input
+        ref="searchInput"
+        type="text"
+        class="input is-small"
+        role="combobox"
+        autocomplete="off"
+        aria-autocomplete="list"
+        aria-expanded="true"
+        :aria-controls="id"
+        :aria-activedescendant="activeId"
+        :aria-label="$gettext('Search a document')"
+        :maxlength="MAX_QUERY"
+        :value="query"
+        @input="$emit('search', ($event.target as HTMLInputElement).value)"
+      />
     </div>
 
     <div ref="scroller" class="options">
@@ -49,7 +68,9 @@
     <p v-if="!phone" class="hint">
       {{
         status === 'none'
-          ? $gettext('A space closes the list, Esc too')
+          ? searchable
+            ? $gettext('Esc to close')
+            : $gettext('A space closes the list, Esc too')
           : status === 'results'
             ? $gettext('↑ ↓ to choose, Enter to link, Esc to close')
             : $gettext('Esc to close')
@@ -59,9 +80,9 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, useTemplateRef, watch, type PropType } from 'vue';
+import { nextTick, onMounted, useTemplateRef, watch, type PropType } from 'vue';
 
-import type { AutocompleteGroup, AutocompleteStatus } from './wikilink-autocomplete';
+import { MAX_QUERY, type AutocompleteGroup, type AutocompleteStatus } from './wikilink-autocomplete';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { shortRating } from '@/js/ratings';
@@ -74,16 +95,32 @@ const props = defineProps({
   activeId: { type: String, default: undefined },
   status: { type: String as PropType<AutocompleteStatus>, required: true },
   query: { type: String, default: '' },
+  // opened on selected words: a field to search others
+  searchable: { type: Boolean, default: false },
   // a phone: a bar above the keyboard
   phone: { type: Boolean, default: false },
   title: { type: Function as PropType<(document: C2cDocument) => string>, required: true },
 });
 
-defineEmits<{ pick: [document: C2cDocument]; close: [] }>();
+defineEmits<{ pick: [document: C2cDocument]; close: []; search: [words: string] }>();
 
 const { $gettext, $filters } = useGlobalProperties();
 
 const scroller = useTemplateRef<HTMLElement>('scroller');
+
+const searchInput = useTemplateRef<HTMLInputElement>('searchInput');
+
+// its words selected: typing replaces them. The list has no place yet: the page does not scroll to it
+onMounted(() => {
+  searchInput.value?.focus({ preventScroll: true });
+  searchInput.value?.select();
+});
+
+function keepTheFocus(event: MouseEvent) {
+  if (event.target !== searchInput.value) {
+    event.preventDefault();
+  }
+}
 
 function groupLabel(key: string): string {
   switch (key) {
@@ -171,6 +208,17 @@ watch(
       min-height: 48px;
     }
   }
+}
+
+/* the padding leaves room to the outline of the focus */
+.search {
+  flex: none;
+  padding: 0.25rem 0.5rem;
+}
+
+.is-bar .search .input {
+  /* under 16px, iOS zooms in on a field focused */
+  font-size: 1rem;
 }
 
 .options {

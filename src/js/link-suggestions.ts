@@ -211,7 +211,8 @@ export function excerptParts(
 export type Token = { text: string; start: number; end: number; word: boolean; inLink: boolean };
 
 const WORD_RE = /[\p{L}\p{N}]+(?:[-‑'’][\p{L}\p{N}]+)*/gu;
-const LINK_RE = /\[\[[^\]]*\]\]|\[[^\]]*\]\([^)]*\)/g;
+/** The links of a text: [[type/id|label]] and [label](url) */
+export const LINK_RE = /\[\[[^\]]*\]\]|\[[^\]]*\]\([^)]*\)/g;
 
 /** The line of some words, in tokens: the words of a link already there cannot be picked */
 export function lineTokens(text: string, start: number, end: number): Token[] {

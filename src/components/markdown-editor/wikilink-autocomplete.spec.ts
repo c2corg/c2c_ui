@@ -6,6 +6,7 @@ import {
   SEARCH_DELAY_MS,
   inCode,
   queryAt,
+  selectedWords,
   titleMatches,
   useWikilinkAutocomplete,
 } from './wikilink-autocomplete';
@@ -50,6 +51,34 @@ describe('inCode', () => {
     expect(inCode('text\n\n    [[', 12)).toBe(true);
     expect(inCode('\t[[', 1)).toBe(true);
     expect(inCode('* a\n    * [[', 10)).toBe(false);
+  });
+});
+
+describe('selectedWords', () => {
+  const select = (text: string, words: string) => {
+    const start = text.indexOf(words);
+    return selectedWords(text, start, start + words.length);
+  };
+
+  it('gives the words selected, without the spaces around them', () => {
+    expect(select('Par la voie Absolue puis', ' la voie Absolue ')).toEqual({
+      start: 4,
+      end: 19,
+      words: 'la voie Absolue',
+    });
+  });
+
+  it('gives nothing where no link can be written', () => {
+    expect(selectedWords('Voir', 2, 2)).toBeNull();
+    expect(select('Voir   ici', '  ')).toBeNull();
+    expect(select('une\ndeux', 'une\ndeux')).toBeNull();
+    expect(select('a'.repeat(81), 'a'.repeat(81))).toBeNull();
+    expect(select('Voir `Absolue`', 'Absolue')).toBeNull();
+    // a link, or a part of one
+    expect(select('Voir [[routes/1|la voie]] ici', 'voie')).toBeNull();
+    expect(select('Voir [[routes/1|la voie]] ici', 'Voir [[routes/1|la voie]]')).toBeNull();
+    expect(select('Voir [le site](https://a.org/voie)', 'voie')).toBeNull();
+    expect(select('Voir [[routes/1|la voie]] ici', 'ici')).not.toBeNull();
   });
 });
 
@@ -123,6 +152,27 @@ describe('useWikilinkAutocomplete', () => {
     expect(list.activeId.value).toBe('list-37614');
     vi.advanceTimersByTime(SEARCH_DELAY_MS * 2);
     expect(api.search).not.toHaveBeenCalled();
+  });
+
+  it('opens on selected words, then searches others, the words kept', async () => {
+    const list = setup();
+    expect(list.openOn('Au refuge ici', 0, 13)).toBe(true);
+    expect(list.openOn('Au refuge\nici', 0, 13)).toBe(false);
+    list.close();
+    expect(list.openOn('Au refuge ici', 3, 10)).toBe(true);
+    expect(list.query.value).toBe('refuge');
+    expect(list.activeId.value).toBe('list-37614');
+    list.searchFor('cosmiques');
+    await vi.advanceTimersByTimeAsync(SEARCH_DELAY_MS);
+    expect(api.search).toHaveBeenCalledTimes(1);
+    expect(api.search).toHaveBeenCalledWith(expect.objectContaining({ q: 'cosmiques' }));
+    expect(list.selected.value).toEqual({ start: 3, end: 9, words: 'refuge' });
+
+    list.close();
+    expect(list.selected.value).toBeNull();
+    // closed: nothing to search for
+    list.searchFor('blanc');
+    expect(list.query.value).toBe('');
   });
 
   it('does not open on a caret moved into an unfinished [[', () => {
