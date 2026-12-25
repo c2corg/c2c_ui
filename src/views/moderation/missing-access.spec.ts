@@ -1,0 +1,312 @@
+// The routes and huts without access, of the moderation page: the list and its filters, an access linked, a dismissal
+import { flushPromises, mount, type DOMWrapper, type VueWrapper } from '@vue/test-utils';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createMemoryHistory, createRouter, type Router } from 'vue-router';
+
+import MissingAccessItem from './MissingAccessItem.vue';
+import MissingAccesses from './MissingAccesses.vue';
+
+import TranslatedParts from '@/components/generics/TranslatedParts.vue';
+import { ApiData } from '@/js/apis/BaseApi';
+import type { DocumentWithoutAccess, SuggestedAccess } from '@/js/apis/c2c/schemas';
+import { missingAccessesPage } from '@/js/apis/c2c/schemas';
+import { fakeGettext, fakeNgettext } from '@/js/gettext-test-utils';
+import documentUtils from '@/js/vue-plugins/document-utils';
+
+const api = vi.hoisted(() => ({
+  moderator: { getMissingAccesses: vi.fn(), dismissMissingAccess: vi.fn(), restoreMissingAccess: vi.fn() },
+  association: { create: vi.fn(), remove: vi.fn() },
+  // the titles in the language of the user
+  getApiLang: (lang: string) => lang,
+}));
+
+vi.mock('@/js/apis/c2c', () => ({ default: api }));
+
+const answer = (data: unknown) => new ApiData(Promise.resolve({ data } as never));
+const failure = () => new ApiData(Promise.reject(new Error('refused')));
+
+const geometry = { geom: '{"type": "Point", "coordinates": [635956, 5723604]}' };
+
+const access = (id: number, extra: Partial<SuggestedAccess> = {}): SuggestedAccess => ({
+  document_id: id,
+  title: 'Access ' + id,
+  elevation: 1200,
+  public_transportation_rating: 'good service',
+  geometry,
+  distance_km: 1.23,
+  access_of: null,
+  ...extra,
+});
+
+const missing = (id: number, extra: Partial<DocumentWithoutAccess> = {}): DocumentWithoutAccess => ({
+  document_id: id,
+  document_type: 'r',
+  title: 'Route ' + id,
+  title_prefix: 'Summit',
+  waypoint_type: null,
+  areas: [{ document_id: 14, title: 'Vanoise', area_type: 'range' }],
+  activities: ['hiking'],
+  uses: 3,
+  geometry,
+  suggestions: [
+    access(101, { access_of: { document_id: 50, title: 'Refuge', waypoint_type: 'hut' }, distance_km: null }),
+    access(102),
+  ],
+  dismissed: null,
+  ...extra,
+});
+
+const Empty = { render: () => null };
+
+let router: Router;
+
+beforeEach(async () => {
+  vi.resetAllMocks();
+  router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/moderation/:tab?', name: 'moderation', component: Empty },
+      { path: '/routes/:id/:lang?', name: 'route', component: Empty },
+      { path: '/waypoints/:id/:lang?', name: 'waypoint', component: Empty },
+    ],
+  });
+  await router.push('/moderation/missing-access');
+});
+
+const global = () => ({
+  plugins: [router, documentUtils],
+  components: { TranslatedParts },
+  stubs: {
+    FaIcon: true,
+    IconDocument: true,
+    IconWaypointType: true,
+    ActivitiesIcons: true,
+    LazyMapView: { name: 'LazyMapView', props: ['documents'], template: '<div class="map-stub" />' },
+    InputDocument: {
+      name: 'InputDocument',
+      props: ['documentType'],
+      emits: ['update:modelValue'],
+      template: '<input class="input-document" />',
+    },
+    ContributorLink: { props: ['contributor'], template: '<a>{{ contributor.name }}</a>' },
+  },
+  directives: { translate: {} },
+  config: {
+    globalProperties: {
+      $gettext: fakeGettext,
+      $ngettext: fakeNgettext,
+      $user: { lang: 'fr' },
+      $filters: { uppercaseFirstLetter: (s: string) => s },
+      $dateUtils: { toLocalizedString: (value: string) => 'date:' + value },
+    } as never,
+  },
+});
+
+const button = (wrapper: VueWrapper | DOMWrapper<Element>, text: string) =>
+  wrapper.findAll('button').find((b) => b.text() === text);
+
+describe('MissingAccesses', () => {
+  const list = async (documents: DocumentWithoutAccess[], total = documents.length) => {
+    api.moderator.getMissingAccesses.mockReturnValue(answer({ total, documents }));
+    const wrapper = mount(MissingAccesses, { global: global() });
+    await flushPromises();
+    return wrapper;
+  };
+  const lastCall = () => api.moderator.getMissingAccesses.mock.lastCall;
+
+  it('has the format of the API', () => {
+    const page = { total: 1, documents: [missing(1), missing(2, { activities: null, geometry: null, title: null })] };
+    expect(missingAccessesPage.safeParse(page).success).toBe(true);
+  });
+
+  it('lists the routes, then the huts, with the filters in the address', async () => {
+    const wrapper = await list([missing(1), missing(2)]);
+    expect(lastCall()).toEqual([0, 30, { kind: 'routes', activity: '', area: undefined, dismissed: false }]);
+    expect(wrapper.findAll('.missing-access')).toHaveLength(2);
+    expect(wrapper.find('.found').text()).toBe('Found: 2');
+
+    await wrapper.find('#missing-access-activity').setValue('hiking');
+    await wrapper.find('#missing-access-status').setValue('1');
+    wrapper
+      .findComponent({ name: 'InputDocument' })
+      .vm.$emit('update:modelValue', { document_id: 14, locales: [{ title: 'Vanoise' }] });
+    await flushPromises();
+    expect(lastCall()).toEqual([0, 30, { kind: 'routes', activity: 'hiking', area: 14, dismissed: true }]);
+    expect(router.currentRoute.value.query).toEqual({ activity: 'hiking', area: '14', dismissed: '1' });
+    expect(wrapper.find('.area-filter .tag').text()).toBe('Vanoise');
+
+    // the huts have no activity
+    await wrapper.find('.kind-huts').trigger('click');
+    await flushPromises();
+    expect(lastCall()![2]).toEqual({ kind: 'huts', activity: '', area: 14, dismissed: true });
+    expect(router.currentRoute.value.query).toEqual({ kind: 'huts', area: '14', dismissed: '1' });
+    expect(wrapper.find('#missing-access-activity').exists()).toBe(false);
+  });
+
+  it('takes the filters of the address, the unknown ones left out', async () => {
+    await router.push('/moderation/missing-access?activity=slacklining&area=14&kind=nope');
+    const wrapper = await list([missing(1)]);
+    expect(lastCall()![2]).toEqual({ kind: 'routes', activity: '', area: 14, dismissed: false });
+    // named by the documents of the list
+    expect(wrapper.find('.area-filter .tag').text()).toBe('Vanoise');
+
+    await router.push('/moderation/missing-access');
+    await flushPromises();
+    expect(lastCall()![2].area).toBeUndefined();
+  });
+
+  it('drops the answer of the former filters', async () => {
+    let first: (value: unknown) => void = () => undefined;
+    api.moderator.getMissingAccesses.mockReturnValueOnce(
+      new ApiData(new Promise<never>((resolve) => (first = resolve as never)))
+    );
+    const wrapper = mount(MissingAccesses, { global: global() });
+    api.moderator.getMissingAccesses.mockReturnValue(answer({ total: 1, documents: [missing(2)] }));
+    await wrapper.find('.kind-huts').trigger('click');
+    await flushPromises();
+    first({ data: { total: 1, documents: [missing(1)] } });
+    await flushPromises();
+    expect(wrapper.findAll('.missing-access').map((item) => item.text().includes('Route 2'))).toEqual([true]);
+  });
+
+  it('starts the next page earlier by the documents done, which stay shown', async () => {
+    const wrapper = await list([missing(1), missing(2)], 4);
+    api.association.create.mockReturnValue(answer({}));
+    await wrapper.find('.link').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('.found').text()).toBe('Found: 3');
+    expect(wrapper.findAll('.missing-access')).toHaveLength(2);
+
+    api.moderator.getMissingAccesses.mockReturnValue(answer({ total: 3, documents: [missing(3), missing(4)] }));
+    await button(wrapper, 'More')!.trigger('click');
+    await flushPromises();
+    expect(lastCall()![0]).toBe(1);
+    expect(wrapper.findAll('.missing-access')).toHaveLength(4);
+    expect(wrapper.find('.found').text()).toBe('Found: 3');
+    expect(button(wrapper, 'More')).toBeUndefined();
+  });
+
+  it('tries again after an error', async () => {
+    api.moderator.getMissingAccesses.mockReturnValue(failure());
+    const wrapper = mount(MissingAccesses, { global: global() });
+    await flushPromises();
+    expect(wrapper.find('.notification.is-danger').exists()).toBe(true);
+    api.moderator.getMissingAccesses.mockReturnValue(answer({ total: 1, documents: [missing(1)] }));
+    await button(wrapper, 'Try again')!.trigger('click');
+    await flushPromises();
+    expect(wrapper.findAll('.missing-access')).toHaveLength(1);
+  });
+});
+
+describe('MissingAccessItem', () => {
+  const item = (extra: Partial<DocumentWithoutAccess> = {}) =>
+    mount(MissingAccessItem, { props: { document: missing(1, extra) }, global: global() });
+
+  it('shows the suggested accesses, with the hut they come from', () => {
+    const wrapper = item();
+    expect(wrapper.text()).toContain('Summit : Route 1');
+    expect(wrapper.text()).toContain('3 outings');
+    const [first, second] = wrapper.findAll('.access');
+    expect(first!.find('.access-of').text()).toMatch(/Access of\s+Refuge/);
+    expect(first!.text()).not.toContain('km');
+    expect(second!.text()).toContain('1200 m · 1.2 km · good service');
+    expect(second!.find('.access-of').exists()).toBe(false);
+  });
+
+  it('links several accesses, and undoes it', async () => {
+    api.association.create.mockReturnValue(answer({}));
+    api.association.remove.mockReturnValue(answer({}));
+    const wrapper = item();
+    for (let i = 0; i < 2; i++) {
+      await wrapper.find('.link').trigger('click');
+      await flushPromises();
+    }
+    const route = { document_id: 1, type: 'r' };
+    expect(api.association.create.mock.calls).toEqual([
+      [{ document_id: 101, type: 'w' }, route],
+      [{ document_id: 102, type: 'w' }, route],
+    ]);
+    expect(wrapper.emitted('done')).toHaveLength(1);
+    // it has an access now
+    expect(wrapper.find('.dismiss').exists()).toBe(false);
+
+    await wrapper.find('.unlink').trigger('click');
+    await flushPromises();
+    expect(api.association.remove).toHaveBeenCalledWith({ document_id: 101, type: 'w' }, route);
+    expect(wrapper.emitted('undone')).toBeUndefined();
+    await wrapper.find('.unlink').trigger('click');
+    await flushPromises();
+    expect(wrapper.emitted('undone')).toHaveLength(1);
+  });
+
+  it('tells a refused change, and keeps the access to link', async () => {
+    api.association.create.mockReturnValue(failure());
+    const wrapper = item();
+    await wrapper.find('.link').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('.failed').exists()).toBe(true);
+    expect(wrapper.findAll('.link')).toHaveLength(2);
+    expect(wrapper.emitted('done')).toBeUndefined();
+  });
+
+  it('proposes another access, only an access', async () => {
+    const wrapper = item({ suggestions: [] });
+    expect(wrapper.text()).toContain('No access within 20 km.');
+    await wrapper.find('.search-access').trigger('click');
+    const input = wrapper.findComponent({ name: 'InputDocument' });
+    const waypoint = { document_id: 7, type: 'w', waypoint_type: 'hut', locales: [{ lang: 'fr', title: 'Prarion' }] };
+    input.vm.$emit('update:modelValue', waypoint);
+    await flushPromises();
+    expect(wrapper.text()).toContain('This waypoint is not an access.');
+    expect(wrapper.find('.access').exists()).toBe(false);
+
+    input.vm.$emit('update:modelValue', { ...waypoint, waypoint_type: 'access' });
+    await flushPromises();
+    expect(wrapper.find('.access').text()).toContain('Prarion');
+    expect(wrapper.text()).not.toContain('This waypoint is not an access.');
+  });
+
+  it('dismisses with a reason, and undoes it', async () => {
+    api.moderator.dismissMissingAccess.mockReturnValue(answer({}));
+    api.moderator.restoreMissingAccess.mockReturnValue(answer({}));
+    const wrapper = item();
+    await wrapper.find('.dismiss').trigger('click');
+    await wrapper.find('.dismissal-form input').setValue(' By boat ');
+    await wrapper.find('.dismissal-form').trigger('submit');
+    await flushPromises();
+    expect(api.moderator.dismissMissingAccess).toHaveBeenCalledWith(1, 'By boat');
+    expect(wrapper.find('.dismissal').text()).toContain('By boat');
+    expect(wrapper.find('.access').exists()).toBe(false);
+    expect(wrapper.emitted('done')).toHaveLength(1);
+
+    await wrapper.find('.restore').trigger('click');
+    await flushPromises();
+    expect(api.moderator.restoreMissingAccess).toHaveBeenCalledWith(1);
+    expect(wrapper.findAll('.access')).toHaveLength(2);
+    expect(wrapper.emitted('undone')).toHaveLength(1);
+  });
+
+  it('leaves the list of the dismissed ones once restored, linked or not', async () => {
+    api.moderator.restoreMissingAccess.mockReturnValue(answer({}));
+    api.association.create.mockReturnValue(answer({}));
+    api.association.remove.mockReturnValue(answer({}));
+    const wrapper = item({
+      dismissed: { reason: null, by: { user_id: 3, name: 'alice', forum_username: 'alice' }, at: '2026-12-01' },
+    });
+    expect(wrapper.find('.dismissal').text()).toContain('alice, date:2026-12-01');
+    for (const action of ['.restore', '.link', '.unlink']) {
+      await wrapper.find(action).trigger('click');
+      await flushPromises();
+    }
+    expect(wrapper.emitted('done')).toHaveLength(1);
+    expect(wrapper.emitted('undone')).toBeUndefined();
+  });
+
+  it('shows the document and its accesses on a map when asked', async () => {
+    const wrapper = item();
+    expect(wrapper.find('.map-stub').exists()).toBe(false);
+    await wrapper.find('.show-map').trigger('click');
+    const documents = wrapper.findComponent({ name: 'LazyMapView' }).props('documents') as { type: string }[];
+    expect(documents.map(({ type }) => type)).toEqual(['r', 'w', 'w']);
+  });
+});

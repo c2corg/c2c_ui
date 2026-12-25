@@ -66,6 +66,7 @@
         <broken-links v-else />
       </template>
       <link-suggestions v-else-if="activeTab === 'missing-links'" />
+      <missing-accesses v-else-if="activeTab === 'missing-access'" />
       <image-duplicates v-else-if="activeTab === 'duplicates'" />
       <account-removals v-else-if="activeTab === 'accounts'" />
 
@@ -86,6 +87,7 @@ import DeletedDocuments from './DeletedDocuments.vue';
 import ExternalLinks from './ExternalLinks.vue';
 import ImageDuplicates from './ImageDuplicates.vue';
 import LinkSuggestions from './LinkSuggestions.vue';
+import MissingAccesses from './MissingAccesses.vue';
 import OrphanImages from './OrphanImages.vue';
 import SiteAddresses from './SiteAddresses.vue';
 
@@ -129,6 +131,13 @@ const tabs = computed(() => [
     name: 'missing-links',
     title: $gettext('Missing links'),
     icon: 'link',
+    available: isTopoguideModerator.value,
+    unavailable: $gettext('For the moderators of the topoguide'),
+  },
+  {
+    name: 'missing-access',
+    title: $gettext('Missing accesses'),
+    icon: 'square-parking',
     available: isTopoguideModerator.value,
     unavailable: $gettext('For the moderators of the topoguide'),
   },

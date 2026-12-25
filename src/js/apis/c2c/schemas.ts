@@ -724,6 +724,53 @@ const embeddingDocument = z.object({
 
 export type EmbeddingDocument = z.input<typeof embeddingDocument>;
 
+// GET /documents/missing-access: the routes or the huts without access, the most used first (moderators)
+const accessPoint = z.object({ geom: z.string() });
+
+const suggestedAccess = z.object({
+  document_id: z.number(),
+  title: z.nullable(z.string()),
+  elevation: z.nullable(z.number()),
+  public_transportation_rating: z.nullable(z.string()),
+  geometry: accessPoint,
+  // from the start of the track of the document, or from its point
+  distance_km: z.nullable(z.number()),
+  // the waypoint of the route this access is linked to (its hut...); null: suggested for its distance only
+  access_of: z.nullable(
+    z.object({ document_id: z.number(), title: z.nullable(z.string()), waypoint_type: z.string() })
+  ),
+});
+
+export type SuggestedAccess = z.input<typeof suggestedAccess>;
+
+const documentWithoutAccess = z.object({
+  document_id: z.number(),
+  document_type: z.string(),
+  title: z.nullable(z.string()),
+  title_prefix: z.nullable(z.string()),
+  waypoint_type: z.nullable(z.string()),
+  areas: z.array(
+    z.object({ document_id: z.number(), title: z.nullable(z.string()), area_type: z.nullable(z.string()) })
+  ),
+  // null for a hut
+  activities: z.nullable(z.array(z.string())),
+  // the outings of the route, the routes of the hut
+  uses: z.number(),
+  geometry: z.nullable(accessPoint),
+  suggestions: z.array(suggestedAccess),
+  // told to need no access
+  dismissed: z.nullable(
+    z.object({ reason: z.nullable(z.string()), by: z.nullable(deletedDocumentUser), at: z.string() })
+  ),
+});
+
+export type DocumentWithoutAccess = z.input<typeof documentWithoutAccess>;
+
+export const missingAccessesPage = z.object({
+  total: z.number(),
+  documents: z.array(documentWithoutAccess),
+});
+
 // GET /images/orphans: the images linked to no document, the last created first (moderators)
 export const ORPHAN_IMAGE_TYPES = ['collaborative', 'personal', 'copyright'] as const;
 
