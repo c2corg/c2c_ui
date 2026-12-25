@@ -54,14 +54,17 @@ describe('the hit layers of CampTopo', () => {
     expect(campTopoHitLayerIds('points')).toContain('camptopo-hit:mountain-peak');
     expect(campTopoHitLayerIds('lines')).toContain('camptopo-hit:path');
   });
-  it('takes the kind that comes first, the nearest of it', () => {
+  it('takes the nearest point, the kind that comes first of those at the same place', () => {
     const near = hit('mountain-peak', {}, { id: 1, geometry: { type: 'Point', coordinates: [1, 1] } });
     const far = hit('mountain-peak', {}, { id: 2, geometry: { type: 'Point', coordinates: [5, 5] } });
     const hut = hit('poi-hut', {}, { id: 3, geometry: { type: 'Point', coordinates: [9, 9] } });
     const distance = ([x]: [number, number]) => x;
 
-    expect(pickCampTopoHit([far, near, hut], 'points', distance)).toEqual({ hit: hut, kind: 'hut' });
-    expect(pickCampTopoHit([far, near], 'points', distance)).toEqual({ hit: near, kind: 'peak' });
+    // the hut far from the peak under the pointer
+    expect(pickCampTopoHit([hut, far, near], 'points', distance)).toEqual({ hit: near, kind: 'peak' });
+    // at the same place as the peak, within a few pixels
+    const beside = hit('poi-hut', {}, { id: 4, geometry: { type: 'Point', coordinates: [3, 3] } });
+    expect(pickCampTopoHit([near, beside], 'points', distance)).toEqual({ hit: beside, kind: 'hut' });
     expect(pickCampTopoHit([near], 'lines', distance)).toBeNull();
     // a layer that is not a hit layer
     expect(pickCampTopoHit([{ ...near, layer: { id: 'documents-icon' } }], 'points', distance)).toBeNull();

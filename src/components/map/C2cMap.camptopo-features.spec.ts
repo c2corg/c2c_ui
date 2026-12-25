@@ -223,6 +223,17 @@ describe('C2cMap, the features of CampTopo', () => {
     mounted.wrapper.unmount();
   });
 
+  it('writes a name in another script as the map does, in English', async () => {
+    const mounted = await mountMap();
+    const kazbek = { ...peak, properties: { class: 'peak', name: 'Казбек', 'name:en': 'Kazbek' } };
+    mounted.under(kazbek);
+
+    await click(mounted.map);
+
+    expect(title(mounted)).toBe('Kazbek');
+    mounted.wrapper.unmount();
+  });
+
   it('opens the card of a path, its name from the tiles of names', async () => {
     const mounted = await mountMap();
     mounted.map.sourceFeatures.transportation_name = [{ id: 201, properties: { name: 'Grand Balcon', nwr: 'w' } }];
@@ -285,7 +296,7 @@ describe('C2cMap, the features of CampTopo', () => {
       mounted.wrapper.unmount();
     });
 
-    it('leaves the track of the outing of the page its tap, which shows the point on the profile', async () => {
+    it('leaves the track of the outing of the page its tap over a line, not over a point', async () => {
       const outing = {
         document_id: 3,
         type: 'o',
@@ -297,19 +308,22 @@ describe('C2cMap, the features of CampTopo', () => {
         },
       };
       const mounted = await mountMap({ documents: [outing], protectionAreasByDefault: true });
-      mounted.under(
-        {
-          layer: { id: 'documents-stroke' },
-          geometry: { type: 'LineString' },
-          properties: { key: lineKey(mounted.map) },
-        } as never,
-        path,
-        area
-      );
+      const track = {
+        layer: { id: 'documents-stroke' },
+        geometry: { type: 'LineString' },
+        properties: { key: lineKey(mounted.map) },
+      } as never;
+      mounted.under(track, path, area);
 
       await click(mounted.map);
 
       expect(mounted.wrapper.findAll('.map-document-sheet')).toHaveLength(0);
+
+      // the summit at the end of the track
+      mounted.under(track, peak);
+      await click(mounted.map);
+
+      expect(title(mounted)).toBe('Aiguille (fr)');
       mounted.wrapper.unmount();
     });
 
@@ -393,12 +407,11 @@ describe('C2cMap, the features of CampTopo', () => {
       mounted.wrapper.unmount();
     });
 
-    it('still lists the recent outings of a density under a line, in the place of its card', async () => {
-      let answer!: (value: unknown) => void;
+    it('lists the recent outings of a density only away from the features', async () => {
       const getTracks = vi.spyOn(c2c, 'getOutingsTracks').mockImplementation(((params: Record<string, unknown>) => {
         // too many tracks to draw them: the density
         if (!params.recent) return Promise.resolve({ data: { documents: [], truncated: true } });
-        return new Promise((resolve) => (answer = resolve));
+        return new Promise(() => {});
       }) as never);
       vi.spyOn(c2c, 'getOutingsHeatmap').mockResolvedValue({ data: { buckets: [] } } as never);
       const mounted = await mountMap();
@@ -410,32 +423,54 @@ describe('C2cMap, the features of CampTopo', () => {
       await flushPromises();
       const lookups = () => getTracks.mock.calls.filter(([params]) => (params as { recent?: number }).recent).length;
 
-      // a point has the click for itself
-      mounted.under(peak);
-      await click(mounted.map);
+      for (const hit of [peak, path]) {
+        mounted.under(hit);
+        await click(mounted.map);
+        expect(card(mounted).exists()).toBe(true);
+      }
       expect(lookups()).toBe(0);
 
+      mounted.under();
+      await click(mounted.map);
+      expect(lookups()).toBe(1);
+      mounted.wrapper.unmount();
+    });
+
+    it('drops what is asked for a ski route when the user closes its card', async () => {
+      const mounted = await mountMap();
+      const { resetCount } =
+        mounted.wrapper.emitted<[{ context: { resetCount: () => number } }]>('loaded')![0][0].context;
+      mounted.under(peak);
+
+      for (const close of [escape, () => card(mounted).find('.document-sheet-close').trigger('click')]) {
+        await click(mounted.map);
+        const asked = resetCount();
+        await close();
+        expect(card(mounted).exists()).toBe(false);
+        expect(resetCount()).not.toBe(asked);
+      }
+      mounted.wrapper.unmount();
+    });
+
+    it('offers nothing under a handler that takes every click, as the point of the forecast', async () => {
+      mouse(true);
+      const mounted = await mountMap({ protectionAreasByDefault: true });
+      let takes = true;
+      addHandler(mounted, { priority: 49, takesAllClicks: () => takes, onClick: () => takes });
+
+      mounted.under(path);
+      await hover(mounted.map);
+      expect(states(mounted.map)).toEqual({});
+      expect(mounted.map.canvas.style.cursor).toBe('');
+      // the areas, which have the click before it, keep theirs
+      mounted.under(area, path);
+      await click(mounted.map);
+      expect(mounted.wrapper.find('.protection-sheet').text()).toContain('Réserve');
+
+      takes = false;
       mounted.under(path);
       await click(mounted.map);
       expect(card(mounted).exists()).toBe(true);
-      expect(lookups()).toBe(1);
-      answer({
-        data: {
-          documents: [
-            {
-              document_id: 2,
-              type: 'o',
-              title: 'Recent hike',
-              geometry: { geom_detail: route.geometry.geom },
-            },
-          ],
-          truncated: true,
-        },
-      });
-      await flushPromises();
-      expect(mounted.wrapper.find('.ol-track-panel').text()).toContain('Recent hike');
-      expect(card(mounted).exists()).toBe(false);
-      expect(states(mounted.map)).toEqual({});
       mounted.wrapper.unmount();
     });
 
@@ -556,7 +591,7 @@ describe('C2cMap, the features of CampTopo', () => {
 
     it('leaves the documents and the icons of the overlays the pointer', async () => {
       mouse(true);
-      const mounted = await mountMap({ documents: [route] });
+      const mounted = await mountMap({ documents: [route, { ...route, document_id: 2 }] });
 
       mounted.under(peak);
       await hover(mounted.map);
@@ -574,6 +609,35 @@ describe('C2cMap, the features of CampTopo', () => {
       addHandler(mounted, { priority: 40, onHover: () => true });
       await hover(mounted.map);
       expect(states(mounted.map)).toEqual({});
+      mounted.wrapper.unmount();
+    });
+
+    it('highlights under the document of the page what a click there opens', async () => {
+      mouse(true);
+      const mounted = await mountMap({ documents: [route] });
+
+      for (const [hit, id] of [
+        [peak, 101],
+        [path, 201],
+      ] as const) {
+        mounted.under(documentHit, hit);
+        await hover(mounted.map);
+        expect(states(mounted.map)).toEqual({ [id]: { hover: true } });
+        expect(cursor(mounted.map)).toBe('pointer');
+      }
+      mounted.wrapper.unmount();
+    });
+
+    it('does not draw the map again while the pointer stays on a feature', async () => {
+      mouse(true);
+      const mounted = await mountMap();
+      const set = vi.spyOn(mounted.map, 'setFeatureState');
+      mounted.under(path);
+
+      await hover(mounted.map);
+      await hover(mounted.map);
+
+      expect(set).toHaveBeenCalledTimes(1);
       mounted.wrapper.unmount();
     });
 

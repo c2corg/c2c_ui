@@ -69,12 +69,14 @@ anchors.lines)`) and the sheet of the map (`OverlaySheet`: the cards of the over
   the pointer first, from the top (`map-extension.ts`, lower priorities first):
   - the editor, the icons of Yeti's overlays, the point of the forecast, the diamonds of the bulletins;
   - the points of CampTopo (51), not over a document or a track (`hasDocumentAt()`; the page's own document takes no
-    click, but the track of its outing, a tap on which shows the profile);
-  - the documents (100), then the lines of CampTopo (105), then the airspaces.
+    click);
+  - the documents (100), then the lines of CampTopo (105, not over the track of the outing of the page, a tap on which
+    shows the profile), then the airspaces.
 
-  The protection areas and their tooltip give way to the features of CampTopo (`campTopoAt()`), as large surfaces. A
-  click on a path still lists the most recent documents of a density, in the place of its card. A ski route found under
-  the click takes the place of the card too.
+  The protection areas and their tooltip give way to the features of CampTopo (`campTopoAt()`), as large surfaces, and
+  so does the list of the most recent documents of a density: it is asked beside them. A handler which takes every click
+  (`takesAllClicks`, the forecast) leaves CampTopo nothing. A ski route found under the click takes the place of the
+  card, unless the user closed it first.
 
 - Shift+click: MapLibre's box zoom takes Shift+press and suppresses the click after it, so the map makes the click itself
   when the pointer did not move (`onShiftClick`); a drag zooms to the box as before.

@@ -124,23 +124,34 @@ export type CampTopoHit = {
   geometry: { type: string; coordinates?: unknown };
 };
 
+// points this close to the nearest, in pixels, are at the same place: the order of their kinds decides
+const SAME_PLACE = 3;
+
 /**
- * The feature to take among those under the pointer, and its kind: that of the first kind above, the nearest point of a
- * same kind (`distance`, in pixels)
+ * The feature to take among those under the pointer, and its kind: the nearest point (`distance`, in pixels), the first
+ * kind above for those at the same place and for the lines
  */
 export function pickCampTopoHit(
   hits: CampTopoHit[],
   target: CampTopoTarget,
   distance: (lonLat: [number, number]) => number
 ): { hit: CampTopoHit; kind: CampTopoKind } | null {
-  for (const [name, kind] of CLICKABLE[target]) {
-    const found = hits.filter((hit) => hit.layer.id === `${CAMPTOPO_HIT_PREFIX}${name}`);
-    if (!found.length) continue;
-    const away = (hit: CampTopoHit) =>
-      hit.geometry.type === 'Point' ? distance(hit.geometry.coordinates as [number, number]) : 0;
-    return { hit: found.reduce((best, hit) => (away(hit) < away(best) ? hit : best)), kind };
-  }
-  return null;
+  const found = CLICKABLE[target].flatMap(([name, kind], rank) =>
+    hits
+      .filter((hit) => hit.layer.id === `${CAMPTOPO_HIT_PREFIX}${name}`)
+      .map((hit) => ({
+        hit,
+        kind,
+        rank,
+        away: hit.geometry.type === 'Point' ? distance(hit.geometry.coordinates as [number, number]) : 0,
+      }))
+  );
+  if (!found.length) return null;
+  const nearest = Math.min(...found.map(({ away }) => away));
+  const [{ hit, kind }] = found
+    .filter(({ away }) => away <= nearest + SAME_PLACE)
+    .sort((a, b) => a.rank - b.rank || a.away - b.away);
+  return { hit, kind };
 }
 
 // --- the highlight ---

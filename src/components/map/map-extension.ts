@@ -89,6 +89,8 @@ export interface MapPointerHandler {
   onClick?: (event: MapMouseEvent, hits: MapGeoJSONFeature[]) => boolean | void;
   // The hover owner also receives no hits when the pointer leaves the map or the handler is removed.
   onHover?: (event: MapMouseEvent, hits: MapGeoJSONFeature[]) => boolean | void;
+  // `true` while it takes every click: the map then offers nothing of its own under the pointer to those after it
+  takesAllClicks?: () => boolean;
 }
 
 // the handlers in their order of running, and how to add one: it returns the function that removes it

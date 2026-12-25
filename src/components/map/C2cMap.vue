@@ -671,7 +671,7 @@
       :opening="!sheetReady"
       :class="sheetClass"
       :style="sheetBelow ? sheetStyle : undefined"
-      @close="closeProtectionSheet"
+      @close="dismissProtectionSheet"
     />
 
     <!-- the bulletin of a region, over the page: what is being edited or read there stays. Over the whole page, but in
@@ -2915,7 +2915,7 @@ function onSheetOutsideClick(event: MouseEvent) {
   if (sheetDocument.value) closeSheet();
   else closeTrackPanel();
   if (routeSheetShown.value) closeRouteSheet();
-  closeProtectionSheet();
+  dismissProtectionSheet();
 }
 
 // the sheet was opened from a row of the "Tracks here" list, which waits behind it
@@ -3066,7 +3066,12 @@ function closeProtectionSheet() {
   sheetReady.value = true;
   protectionSheet.value = null;
 }
-useEscapeLayer(() => !!protectionSheet.value, closeProtectionSheet);
+// closed by the user. That of CampTopo takes with it what was asked for a ski route under the same click
+function dismissProtectionSheet() {
+  if (protectionSheet.value?.owner === CAMPTOPO_CARD) resetCount++;
+  closeProtectionSheet();
+}
+useEscapeLayer(() => !!protectionSheet.value, dismissProtectionSheet);
 // the highlight of a feature of CampTopo goes with its card
 watch(protectionSheet, (shown) => {
   if (shown?.owner !== CAMPTOPO_CARD && campTopoStates.selected) setCampTopoState('selected', null);
@@ -3122,15 +3127,15 @@ function onDocumentsClick(event: MapMouseEvent) {
       else openSheet(document as C2cDocument, (hit?.properties?.key as string | undefined) ?? null, touch);
     }
   } else if (hit?.layer.id === 'protection-fill') {
-    // the areas give way to a feature of CampTopo (onCampTopoClick)
+    // the areas give way to a feature of CampTopo (campTopoAt)
     if (!campTopoAt(event)) {
       openProtectionCard(BiodivInformation, { data: JSON.parse(hit.properties.biodivData as string) }, touch);
     }
-  } else if (!hit) {
+  } else if (!hit && !campTopoAt(event)) {
     // a click on the density of an overlay: the most recent documents there
     // (the identification of the protection areas goes on: they may be at the same place)
     if (showDensityOverlays.value) listRecentTracks(event, touch);
-    if (!protectionAreasVisible.value || campTopoAt(event)) return;
+    if (!protectionAreasVisible.value) return;
     // asked already by the handler of the protection areas, that has the answer wait for this click
     if (earlyIdentify?.event === event) earlyIdentify.state.click = click;
     else identifySwissProtection(event, { click });
@@ -3200,23 +3205,28 @@ function onProtectionClick(event: MapMouseEvent) {
 // the owner of their card in the sheet
 const CAMPTOPO_CARD = Symbol('camptopo');
 
-// none while the editor of the map has the clicks
+// none while the editor of the map, or a handler of its owner (the point of the forecast), takes every click
 const shownHitLayers = (target: CampTopoTarget) =>
-  map && campTopoDrawn() && !editor ? campTopoHitLayerIds(target).filter((id) => map!.getLayer(id)) : [];
+  map && campTopoDrawn() && !editor && !handlers.list().some((handler) => handler.takesAllClicks?.())
+    ? campTopoHitLayerIds(target).filter((id) => map!.getLayer(id))
+    : [];
 
-const pickCampTopo = (event: MapMouseEvent, target: CampTopoTarget, hits: MapGeoJSONFeature[]) =>
-  pickCampTopoHit(hits as unknown as CampTopoHit[], target, (lonLat) => {
+function pickCampTopo(event: MapMouseEvent, target: CampTopoTarget, hits: MapGeoJSONFeature[]) {
+  // the lines under the pointer itself before those only within reach
+  const under = target === 'lines' && hits.length > 1 ? hitsAt(event.point, 1, shownHitLayers(target)) : [];
+  return pickCampTopoHit((under.length ? under : hits) as unknown as CampTopoHit[], target, (lonLat) => {
     const { x, y } = map!.project(lonLat);
     return Math.hypot(x - event.point.x, y - event.point.y);
   });
+}
 
 // What has a click before CampTopo: a document or a track (not the document of the page, which a click does nothing on),
-// but the track of the outing of the page, a tap on which shows the point on the elevation profile, under the card. And,
+// but, before its lines, the track of the outing of the page, a tap on which shows the point on the elevation profile. And,
 // with Shift while ski routes are selected, the selection of more of them
-function keptFromCampTopo(event: MapMouseEvent, tolerance: number) {
+function keptFromCampTopo(event: MapMouseEvent, tolerance: number, target: CampTopoTarget) {
   if (hasDocumentAt(event)) return true;
   if (routeSheetShown.value && (event.originalEvent as MouseEvent).shiftKey) return true;
-  const outing = pageOuting();
+  const outing = target === 'lines' ? pageOuting() : undefined;
   if (!outing) return false;
   const { hit, document } = pickAt(event.point, tolerance);
   return document === outing && hit?.geometry.type !== 'Point';
@@ -3225,16 +3235,25 @@ function keptFromCampTopo(event: MapMouseEvent, tolerance: number) {
 // whether a click there is for a feature of CampTopo, which the protection areas then leave to its handlers
 function campTopoAt(event: MapMouseEvent) {
   const tolerance = isTouch(event) ? TOUCH_HIT_TOLERANCE : HIT_TOLERANCE;
-  const layers = [...shownHitLayers('points'), ...shownHitLayers('lines')];
-  if (!layers.length || keptFromCampTopo(event, tolerance)) return false;
-  const hits = hitsAt(event.point, tolerance, layers);
-  return (['points', 'lines'] as const).some((target) => !!pickCampTopo(event, target, hits));
+  return (['points', 'lines'] as const).some((target) => {
+    const layers = shownHitLayers(target);
+    if (!layers.length || keptFromCampTopo(event, tolerance, target)) return false;
+    return !!pickCampTopo(event, target, hitsAt(event.point, tolerance, layers));
+  });
 }
 
 // the feature highlighted under the pointer, and the one whose card is open
 const campTopoStates: Partial<Record<'hover' | 'selected', CampTopoStateTarget>> = {};
 function setCampTopoState(state: 'hover' | 'selected', target: CampTopoStateTarget | null) {
   const previous = campTopoStates[state];
+  // the pointer moving over the same feature: the map is not drawn again
+  if (
+    previous?.source === target?.source &&
+    previous?.sourceLayer === target?.sourceLayer &&
+    previous?.id === target?.id
+  ) {
+    return;
+  }
   if (previous && map!.getSource(previous.source)) map!.removeFeatureState(previous, state);
   if (target) map!.setFeatureState(target, { [state]: true });
   campTopoStates[state] = target ?? undefined;
@@ -3259,7 +3278,7 @@ function openCampTopoCard(event: MapMouseEvent, { hit, kind }: { hit: CampTopoHi
 
 function onCampTopoClick(target: CampTopoTarget, event: MapMouseEvent, hits: MapGeoJSONFeature[]) {
   const found = pickCampTopo(event, target, hits);
-  if (!found || keptFromCampTopo(event, isTouch(event) ? TOUCH_HIT_TOLERANCE : HIT_TOLERANCE)) return false;
+  if (!found || keptFromCampTopo(event, isTouch(event) ? TOUCH_HIT_TOLERANCE : HIT_TOLERANCE, target)) return false;
   openCampTopoCard(event, found);
   return true;
 }
@@ -3275,14 +3294,13 @@ function unhoverCampTopo(target?: CampTopoTarget) {
 
 function onCampTopoHover(target: CampTopoTarget, event: MapMouseEvent, hits: MapGeoJSONFeature[]) {
   const originalEvent = event.originalEvent as MouseEvent;
-  // a document or a track under the pointer has it, that of the page too; so do the time labels of its track
+  // what would keep a click there has the pointer too, and so do the time labels of a track
   const found =
     hits.length &&
     canHover() &&
     !originalEvent.buttons &&
     !(originalEvent.target as Element | null)?.closest?.('.track-time') &&
-    !hitsAt(event.point, HIT_TOLERANCE, [...hoverableLayerIds, ...trackLayerIds]).length &&
-    !userTrackAt(event.point, HIT_TOLERANCE)
+    !keptFromCampTopo(event, HIT_TOLERANCE, target)
       ? pickCampTopo(event, target, hits)
       : null;
   if (!found) {

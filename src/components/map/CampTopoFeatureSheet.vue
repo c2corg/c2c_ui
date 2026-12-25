@@ -41,7 +41,9 @@ const { $gettext, $language } = useGlobalProperties();
 const name = computed(() => {
   const language = $language.current ?? 'en';
   const { names } = props.feature;
-  return names[`name:${language === 'zh_CN' ? 'zh' : language}`] ?? names.name ?? null;
+  // as the map writes it (the style): the English name for one in another script
+  const local = names.name && !/\p{Script=Latin}/u.test(names.name) ? (names['name:en'] ?? names.name) : names.name;
+  return names[`name:${language === 'zh_CN' ? 'zh' : language}`] ?? local ?? null;
 });
 
 // the types of waypoints of the site where they say it
