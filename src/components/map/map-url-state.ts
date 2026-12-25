@@ -14,7 +14,15 @@
 import type { LocationQuery, LocationQueryRaw } from 'vue-router';
 
 import { DENSITY_TYPES, type DensityType } from './density-overlays';
-import { baseLayers, categoryOf, LAYER_CATEGORIES, mapSlopeLayers, type LayerCategory } from './map-layers';
+import { CAMPTOPO_MODES, type CampTopoMode } from './map-camptopo';
+import {
+  baseLayers,
+  CAMPTOPO_TITLE,
+  categoryOf,
+  LAYER_CATEGORIES,
+  mapSlopeLayers,
+  type LayerCategory,
+} from './map-layers';
 import { MAP_URL_KEYS } from './map-url-keys';
 
 import { getPreferences } from '@/js/vue-plugins/local-storage';
@@ -40,6 +48,8 @@ export const PARTNER_TRACKS_TOKEN = 'partners';
 
 export type MapUrlState = {
   base: string;
+  // the setting of the CampTopo map (map-camptopo.ts), part of the id of the layer (?layer=camptopo-ski)
+  campTopo?: CampTopoMode;
   slopes: string[];
   overlays: DensityType[];
   // the tracks of the partner outings are in the "Tracks" overlay (off when it is)
@@ -72,7 +82,14 @@ const BASE_IDS: Record<string, string> = {
   'Basemap (at)': 'at',
   'Basemap ortho (at)': 'at-ortho',
   'Ordnance Survey (uk)': 'uk',
+  // with its setting after it (campTopoId)
+  CampTopo: 'camptopo',
 };
+// ?layer=camptopo, camptopo-ski...: no key of its own, the unknown ones end up in the filters of a list
+const campTopoId = (mode: CampTopoMode = 'base') =>
+  mode === 'base' ? BASE_IDS[CAMPTOPO_TITLE] : `${BASE_IDS[CAMPTOPO_TITLE]}-${mode}`;
+const layerId = (base: string, campTopo?: CampTopoMode) =>
+  base === CAMPTOPO_TITLE ? campTopoId(campTopo) : BASE_IDS[base];
 const SLOPE_IDS: Record<string, string> = {
   'Expert slopes': 'expert',
   'IGN Slopes': 'ign',
@@ -98,8 +115,13 @@ const list = (value: unknown) =>
 export function parseMapUrl(query: LocationQuery): Partial<MapUrlState> {
   const state: Partial<MapUrlState> = {};
 
-  const base = baseTitles[first(query.layer)];
-  if (base && baseLayers.some((layer) => layer.title === base)) state.base = base;
+  const layer = first(query.layer);
+  const campTopo = CAMPTOPO_MODES.find((mode) => layer === campTopoId(mode));
+  const base = campTopo ? CAMPTOPO_TITLE : baseTitles[layer];
+  if (base && baseLayers.some((item) => item.title === base)) {
+    state.base = base;
+    if (campTopo) state.campTopo = campTopo;
+  }
 
   if (query.slopes !== undefined) {
     const known = new Set(mapSlopeLayers.map((layer) => layer.title));
@@ -138,7 +160,7 @@ export function withMapUrl(
   const result: LocationQueryRaw = { ...query };
   for (const key of MAP_URL_KEYS) delete result[key];
 
-  if (state.base !== defaultBase && BASE_IDS[state.base]) result.layer = BASE_IDS[state.base];
+  if (state.base !== defaultBase && BASE_IDS[state.base]) result.layer = layerId(state.base, state.campTopo);
   const slopes = state.slopes.map((title) => SLOPE_IDS[title]).filter(Boolean);
   if (slopes.length) result.slopes = slopes.join(',');
   const partners = state.partnerTracks && state.overlays.includes('outing') ? [PARTNER_TRACKS_TOKEN] : [];
@@ -168,8 +190,15 @@ function storedQuery(key = ''): LocationQuery {
 export function storedMapSettings(
   key = ''
 ): Partial<Omit<MapUrlState, 'base' | 'overlays' | 'partnerTracks' | 'points' | 'pin'>> {
-  const { slopes, protection } = parseMapUrl(storedQuery(key));
-  return { ...(slopes && { slopes }), ...(protection !== undefined && { protection }) };
+  const query = storedQuery(key);
+  const { slopes, protection } = parseMapUrl(query);
+  // next to the category
+  const campTopo = CAMPTOPO_MODES.find((mode) => mode === first(query.campTopo));
+  return {
+    ...(slopes && { slopes }),
+    ...(protection !== undefined && { protection }),
+    ...(campTopo && { campTopo }),
+  };
 }
 
 // the category of base layer chosen on this device; the devices that stored a layer (before the categories) keep its one
@@ -202,6 +231,7 @@ export function storeMapSettings(
     // the choice of the user, shown or hidden: the pages have different defaults
     if (protection !== undefined) query.protection = protection ? '1' : '0';
     if (category && category !== categoryOf(defaultBase)) query.category = category;
+    if (state.campTopo && state.campTopo !== 'base') query.campTopo = state.campTopo;
     preferences().set(`${key}settings`, query);
   } catch {
     // no storage (private window, full or blocked): the settings last as long as the page
@@ -213,6 +243,8 @@ export function storeMapSettings(
 // "Routes" overlays, the opacities, and a grey map of its own, apart from the setting of the account the others follow
 export type MapDisplay = {
   base: string;
+  // the setting of CampTopo, kept with the layer (and only while it is the one kept)
+  campTopo: CampTopoMode;
   overlays: DensityType[];
   partnerTracks: boolean;
   // by title of layer
@@ -237,8 +269,9 @@ function storedDisplay(key: string): Record<string, unknown> {
 export function storedMapDisplay(key: string): Partial<MapDisplay> {
   const { layer, overlays, slopesOpacity, protectionOpacity, grey, greyWithSlopes } = storedDisplay(key);
   const display: Partial<MapDisplay> = {};
-  const { base } = parseMapUrl({ layer: first(layer) });
+  const { base, campTopo } = parseMapUrl({ layer: first(layer) });
   if (base) display.base = base;
+  if (campTopo) display.campTopo = campTopo;
   if (overlays !== undefined) {
     display.overlays = DENSITY_TYPES.filter((type) => list(overlays).includes(type));
     display.partnerTracks = list(overlays).includes(PARTNER_TRACKS_TOKEN);
@@ -258,10 +291,10 @@ export function storedMapDisplay(key: string): Partial<MapDisplay> {
 
 /** What the user changed, kept with the rest: with the ids of the URL, as the settings */
 export function storeMapDisplay(change: Partial<MapDisplay>, key: string) {
-  const { base, overlays, partnerTracks, slopesOpacity, ...others } = change;
+  const { base, campTopo, overlays, partnerTracks, slopesOpacity, ...others } = change;
   const kept = storedMapDisplay(key);
   const stored: Record<string, unknown> = { ...storedDisplay(key), ...others };
-  if (base && BASE_IDS[base]) stored.layer = BASE_IDS[base];
+  if (base && BASE_IDS[base]) stored.layer = layerId(base, campTopo ?? kept.campTopo);
   if (overlays || partnerTracks !== undefined) {
     const partners = partnerTracks ?? kept.partnerTracks;
     stored.overlays = [...(overlays ?? kept.overlays ?? []), ...(partners ? [PARTNER_TRACKS_TOKEN] : [])].join(',');

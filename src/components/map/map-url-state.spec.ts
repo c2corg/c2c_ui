@@ -164,6 +164,46 @@ describe('withMapUrl', () => {
   });
 });
 
+describe('the CampTopo map and its setting', () => {
+  afterEach(() => window.localStorage.clear());
+
+  it('are one id of the layer, without a key of their own', () => {
+    for (const [campTopo, layer] of [
+      ['base', 'camptopo'],
+      ['ski', 'camptopo-ski'],
+      ['hike', 'camptopo-hike'],
+      ['mtb', 'camptopo-mtb'],
+    ] as const) {
+      expect(withMapUrl({}, state({ base: 'CampTopo', campTopo }), DEFAULT)).toEqual({ layer });
+      expect(parseMapUrl({ layer })).toEqual({ base: 'CampTopo', campTopo });
+    }
+    expect(parseMapUrl({ layer: 'camptopo-run' })).toEqual({});
+    // the setting of a map which is not shown is not written
+    expect(withMapUrl({}, state({ campTopo: 'ski' }), DEFAULT)).toEqual({});
+  });
+
+  it('are stored as the category and the setting next to it', () => {
+    storeMapSettings({ category: 'camptopo' }, DEFAULT);
+    storeMapSettings({ campTopo: 'ski' }, DEFAULT);
+
+    expect(storedLayerCategory()).toBe('camptopo');
+    expect(storedMapSettings()).toEqual({ campTopo: 'ski' });
+
+    storeMapSettings({ campTopo: 'base' }, DEFAULT);
+    expect(JSON.parse(window.localStorage.getItem('DocumentMap.preferences')!).settings).toEqual({
+      category: 'camptopo',
+    });
+  });
+
+  it('are kept as the layer by the maps which remember what they show', () => {
+    storeMapDisplay({ base: 'CampTopo', campTopo: 'mtb' }, 'own-');
+    expect(storedMapDisplay('own-')).toEqual({ base: 'CampTopo', campTopo: 'mtb' });
+    // the setting stays when the layer is stored alone
+    storeMapDisplay({ base: 'CampTopo' }, 'own-');
+    expect(storedMapDisplay('own-')).toEqual({ base: 'CampTopo', campTopo: 'mtb' });
+  });
+});
+
 describe('settings stored on this device', () => {
   afterEach(() => window.localStorage.removeItem('DocumentMap.preferences'));
 

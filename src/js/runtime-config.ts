@@ -8,7 +8,8 @@
  * { backend: 'preprod', urls: { api: 'https://api.example.org', ... } }
  *
  * - `backend` picks one of the `urlsConfigurations` of the build as the starting point;
- * - `urls` then overrides single entries of it (api, media, imageBackend, tracking, miniatures, forum, recaptchaKey...).
+ * - `urls` then overrides single entries of it (api, media, imageBackend, tracking, miniatures, forum, recaptchaKey,
+ *   campTopoStyle...).
  *
  * Builds where the user chooses the backend in the interface (`isBackendSelectable`: local development, GitHub Pages
  * previews) ignore it: the choice made there wins.

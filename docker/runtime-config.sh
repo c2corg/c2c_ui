@@ -9,6 +9,8 @@
 #   C2C_TRACKING_URL       https://tracking.example.org
 #   C2C_MINIATURES_URL     https://media.example.org/tracking
 #   C2C_FORUM_URL          https://forum.example.org
+#   C2C_CAMPTOPO_STYLE_URL https://example.org/style/base.json: the CampTopo base layer is offered with it only
+#   C2C_CAMPTOPO_TILES_URL https://tiles.example.org/zxy: the server of its tiles (a cache), else that of the style
 #   C2C_RECAPTCHA_KEY      public reCAPTCHA site key of the domain the app is served from
 #   C2C_ENV_LABEL          preprod: names a non-production environment (banner + tab title); unset in production
 #   TRACKS_OVERLAY_ENABLED false, 0, no or off (any case): the Outings and Routes map overlays are not offered. The same
@@ -67,7 +69,8 @@ check_id() {
   echo '  urls: {'
   for pair in \
     api:C2C_API_URL media:C2C_MEDIA_URL imageBackend:C2C_IMAGE_BACKEND_URL tracking:C2C_TRACKING_URL \
-    miniatures:C2C_MINIATURES_URL forum:C2C_FORUM_URL; do
+    miniatures:C2C_MINIATURES_URL forum:C2C_FORUM_URL campTopoStyle:C2C_CAMPTOPO_STYLE_URL \
+    campTopoTiles:C2C_CAMPTOPO_TILES_URL; do
     key="${pair%%:*}"
     var="${pair#*:}"
     eval "value=\${$var:-}"

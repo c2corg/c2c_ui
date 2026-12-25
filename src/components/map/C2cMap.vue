@@ -271,6 +271,20 @@
                   @click="chooseBase(layer.title)"
                 />
               </div>
+              <fieldset v-if="campTopoSelected" class="camptopo-modes">
+                <legend class="is-sr-only">{{ $gettext('CampTopo setting') }}</legend>
+                <label v-for="mode of CAMPTOPO_MODES" :key="mode">
+                  <input
+                    type="radio"
+                    class="is-sr-only"
+                    :name="campTopoModeName"
+                    :value="mode"
+                    :checked="mode === campTopoMode"
+                    @change="chooseCampTopoMode(mode)"
+                  />
+                  <span>{{ campTopoModeTitle(mode) }}</span>
+                </label>
+              </fieldset>
             </template>
             <!-- no tiles without a network for the other layers, nor for the overlays: not offered -->
             <template v-else-if="section === 'slopes' && shownSlopeButtons.length">
@@ -692,6 +706,7 @@ import {
   ScaleControl,
   setWorkerUrl,
   type SourceSpecification,
+  type VectorTileSource,
 } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -707,6 +722,7 @@ import {
   reactive,
   ref,
   shallowRef,
+  useId,
   useTemplateRef,
   watch,
 } from 'vue';
@@ -768,6 +784,15 @@ import { type Marker3d, markerElement } from './map-3d-markers';
 import { sampleTerrain, terrainSource } from './map-3d-terrain';
 import { fetchStyle, prepareVectorMap, vectorMaps } from './map-3d-vector';
 import {
+  CAMPTOPO_BACKGROUND,
+  CAMPTOPO_MODES,
+  CAMPTOPO_RELIEF,
+  campTopoChanges,
+  campTopoLayer,
+  type CampTopoMode,
+  fetchCampTopo,
+} from './map-camptopo';
+import {
   type Diff,
   type DocumentFeature,
   documentFeatures,
@@ -804,11 +829,13 @@ import {
 import {
   baseLayerOf,
   baseLayers,
+  CAMPTOPO_TITLE,
   categoryOf,
   countryOfAreas,
   expertSlopesLayer,
   layerCovers,
   OFFLINE_BASE_LAYER,
+  rasterBaseLayers,
   type MapLayer,
   nationalOrthoLayers,
   orthoLayers,
@@ -875,6 +902,7 @@ import { useEscapeLayer } from '@/js/composables/escape-layer';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { emitMapTrackCursor } from '@/js/composables/map-track-cursor';
 import { viewMode } from '@/js/composables/view-mode';
+import config from '@/js/config';
 import debounce from '@/js/debounce';
 import bus from '@/js/event-bus';
 import { DEM_ZOOM } from '@/js/geo/elevation';
@@ -1254,6 +1282,7 @@ const initialDisplay = props.rememberDisplay ? storedMapDisplay(props.settingsKe
 const initialSettings: ReturnType<typeof parseMapUrl> = {
   ...(props.rememberSettings && storedMapSettings(props.settingsKey)),
   ...(initialDisplay.base && { base: initialDisplay.base }),
+  ...(initialDisplay.campTopo && { campTopo: initialDisplay.campTopo }),
   // a link with overlays says them all, the partner tracks included
   ...(!linkSettings.overlays && { overlays: initialDisplay.overlays, partnerTracks: initialDisplay.partnerTracks }),
   ...linkSettings,
@@ -1278,6 +1307,8 @@ const base = ref(
       : baseLayers[0].title)
 );
 const base3d = ref(worldLayer.title);
+// the setting of the CampTopo map (map-camptopo.ts)
+const campTopoMode = ref<CampTopoMode>(initialSettings.campTopo ?? 'base');
 const slopes = ref<string[]>(initialSettings.slopes ?? []);
 const slopesOpacity = ref<Record<string, number>>({
   ...Object.fromEntries(mapSlopeLayers.map((layer) => [layer.title, layer.opacity ?? 1])),
@@ -1291,6 +1322,8 @@ const protectionAreasOpacity = ref(initialDisplay.protectionOpacity ?? swissProt
 const shading = ref(false);
 // our shading: its strength (hillshade-exaggeration), set by the slider of its button
 const shadingStrength = ref(0.4);
+// the shading under CampTopo, not the user's to set
+const CAMPTOPO_SHADING = 0.35;
 
 const is3d = ref(false);
 // where the 3D view drew the flights of its paragliding tracks, once found: in the air, or draped on the ground
@@ -1320,12 +1353,20 @@ const downloadedLayers = computed(() => {
 // the map had the network since it was opened: its tiles in memory
 const seenOnline = ref(online.value);
 const offlineBase = ref<string | null>(null);
-const shownBase = computed(() => {
+// the base layer asked for: the one chosen, or without a network a downloaded one
+const wantedBase = computed(() => {
   if (online.value) return base.value;
   if (offlineBase.value) return offlineBase.value;
   const fallback = !seenOnline.value && !downloadedLayers.value.has(base.value);
   return fallback && downloadedLayers.value.has(OFFLINE_BASE_LAYER) ? OFFLINE_BASE_LAYER : base.value;
 });
+// the CampTopo style did not come: OpenTopoMap is shown instead, `base` unchanged (it is written to the URL). Tried again
+// on the next choice, and when the network comes back
+const campTopoFailed = ref(false);
+const shownBase = computed(() =>
+  campTopoFailed.value && wantedBase.value === CAMPTOPO_TITLE ? baseLayers[0].title : wantedBase.value
+);
+watch(base, () => (campTopoFailed.value = false));
 // under a base layer without downloaded tiles: the downloaded OpenTopoMap, seen where the other one has no tile
 const underBase = computed(() =>
   !online.value &&
@@ -1488,6 +1529,20 @@ const viewExtent = shallowRef<Extent | null>(null);
 // the point of the ground at the center of the view: what the tilted 3D view is about, its extent reaches the horizon
 const viewCenter = shallowRef<[number, number] | null>(null);
 
+// the settings of CampTopo, shown with it
+const campTopoModeName = useId();
+const campTopoSelected = computed(() => !is3d.value && shownBase.value === CAMPTOPO_TITLE);
+// the raster map shown while CampTopo comes (its style, its sprite): the last one shown, OpenTopoMap at first
+const standIn = ref<string | null>(null);
+let lastRaster = baseLayers[0].title;
+const campTopoModeTitle = (mode: CampTopoMode) =>
+  ({
+    base: $gettext('Base', 'CampTopo setting'),
+    ski: $gettext('Ski', 'CampTopo setting'),
+    hike: $gettext('Hike', 'CampTopo setting'),
+    mtb: $gettext('MTB', 'CampTopo setting'),
+  })[mode];
+
 // $gettext('Shading', 'Map layer')
 const shadingButton = { title: 'Shading', image: 'shading.jpg' };
 // the national maps drawn from their vector tiles in 3D (map-3d-vector.ts), where the 2D map shows their raster maps
@@ -1533,14 +1588,15 @@ function setAttributions(owner: string, credits: string[]) {
 const attributions = computed(() => {
   const shown = is3d.value
     ? [...[...orthoLayers, ...vectorLayers].filter((layer) => layer.title === base3d.value), worldLayer]
-    : baseLayers.filter((layer) => layer.title === shownBase.value);
+    : baseLayers.filter((layer) => layer.title === shownBase.value || layer.title === standIn.value);
   // the flyover shows no overlay (showLayers)
   if (!flyover.value) {
     shown.push(...mapSlopeLayers.filter((layer) => shownSlopes.value.includes(layer.title)));
     if (protectionAreasVisible.value && online.value) shown.push(...swissProtectionLayers);
   }
   const credits = shown.filter(inView).map((layer) => layer.attribution);
-  if (is3d.value) credits.push(terrainSource.attribution);
+  // the relief: of the 3D terrain, and shaded under CampTopo
+  if (is3d.value || campTopoSelected.value) credits.push(terrainSource.attribution);
   // the tracks of the partner outings drawn
   if (partnerSources.value.length && !flyover.value) {
     credits.push($gettext('%{sources} contributors', { sources: partnerSources.value.join(', ') }));
@@ -2062,10 +2118,14 @@ const backgroundColor = computed(() => {
 function showLayers() {
   if (!map) return;
   const set = (id: string, visible: boolean) => map!.setLayoutProperty(id, 'visibility', visibility(visible));
-  const visibleBase = is3d.value ? base3d.value : shownBase.value;
+  let visibleBase = is3d.value ? base3d.value : shownBase.value;
+  const awaited = !is3d.value && visibleBase === CAMPTOPO_TITLE && !vectorShown?.campTopo;
+  if (awaited) visibleBase = lastRaster;
+  else if (!is3d.value && visibleBase !== CAMPTOPO_TITLE) lastRaster = visibleBase;
+  standIn.value = awaited ? visibleBase : null;
   // in 3D, the raster maps not allowed there are drawn from their vector tiles instead (showVectorMap). No base layer
   // for the scrapers (automated-browser.ts): their providers count each tile
-  for (const layer of baseLayers) {
+  for (const layer of rasterBaseLayers) {
     const shown =
       !AUTOMATED && (layer.title === visibleBase || layer.title === underBase.value) && (!is3d.value || !!layer.in3d);
     set(layer.title, shown && !(is3d.value && layer.detailTiles));
@@ -2075,10 +2135,14 @@ function showLayers() {
     map.setLayerZoomRange(detailLayerId(layer), is3d.value ? 0 : (layer.detailTilesFrom ?? 0), LAST_LAYER_ZOOM);
   }
   set('world', is3d.value && !AUTOMATED);
+  // without a network, the downloaded OpenTopoMap under CampTopo is seen where it has no tile
+  if (map.getLayer(CAMPTOPO_BACKGROUND)) set(CAMPTOPO_BACKGROUND, !underBase.value);
   // the flyover over the orthophoto alone: no shading, slopes, protection areas nor names over it
   const overlays = !flyover.value;
-  set('shading', is3d.value && shading.value && overlays);
-  map.setPaintProperty('shading', 'hillshade-exaggeration', shadingStrength.value);
+  // and under the slopes of CampTopo, whose style is flat without a relief: at a strength of its own, the setting is 3D's
+  const campTopo = campTopoDrawn();
+  set('shading', (campTopo && !AUTOMATED) || (is3d.value && shading.value && overlays));
+  map.setPaintProperty('shading', 'hillshade-exaggeration', campTopo ? CAMPTOPO_SHADING : shadingStrength.value);
   for (const layer of mapSlopeLayers) {
     set(layer.title, overlays && shownSlopes.value.includes(layer.title));
     map.setPaintProperty(layer.title, 'raster-opacity', slopesOpacity.value[layer.title]);
@@ -2117,6 +2181,7 @@ function showLayers() {
   set('documents-3d-casing', is3d.value && !flyover.value);
   set('flight-shadows', is3d.value && !flyover.value);
   map.setPaintProperty('background', 'background-color', backgroundColor.value);
+  arrangeRelief();
 }
 
 // offline, the slopes downloaded only
@@ -2141,65 +2206,159 @@ watch([is3d, base3d], () => {
   }
 });
 
-// the vector map on the map, in 3D: its title and what it added
-let vectorShown: { title: string; layers: string[]; sources: string[]; sprites: string[] } | null = null;
+// the vector map on the map, one at a time (the glyphs and the default sprite of the map are its own): that of the base
+// layer of the 3D view (map-3d-vector.ts), or CampTopo in 2D (map-camptopo.ts). Its title and what it added
+type VectorShown = {
+  title: string;
+  layers: string[];
+  sources: string[];
+  sprites: string[];
+  // CampTopo: the layers of its style, and as they are drawn (setting, language)
+  campTopo?: { style: LayerSpecification[]; drawn: LayerSpecification[] };
+};
+let vectorShown: VectorShown | null = null;
+// sprites still loading when their map is removed come all the same, under their id: the next map waits for them
+let spritesLoaded: Promise<unknown> = Promise.resolve();
+// but not forever: a request which stalls would hold every next map back
+const SPRITE_TIMEOUT = 10000;
 const VECTOR_PREFIX = 'vector-';
 // their names and icons: over the slopes and the protection areas, under the documents
 const LABELS_BEFORE = DENSITY_TYPES.flatMap(densityLayers)[0].id;
 
+// CampTopo in 2D, its layers on the map
+const campTopoDrawn = () => !is3d.value && shownBase.value === CAMPTOPO_TITLE && !!vectorShown?.campTopo;
+
+// The order of what greys and shades the map. Under CampTopo, the shading and the slopes go inside its style, at its
+// anchor (over the land cover, under the water, the paths and the names), and with slopes the grey under them, which then
+// greys the land cover only. Else, and without the anchor, over the base layers: the grey, the shading, the slopes. The
+// protection areas stay above. Idempotent: from the state of the map alone
+let anchorMissed = false;
+function arrangeRelief(inStyle = campTopoDrawn()) {
+  if (!map) return;
+  const above = swissProtectionLayers[0].title;
+  let anchor = above;
+  if (inStyle) {
+    if (map.getLayer(CAMPTOPO_RELIEF)) anchor = CAMPTOPO_RELIEF;
+    else if (!anchorMissed) {
+      anchorMissed = true;
+      console.warn('CampTopo: no anchor for the relief in its style');
+    }
+  }
+  const relief = ['shading', ...mapSlopeLayers.map((layer) => layer.title)];
+  // the grey of the whole map stays over everything it greys
+  if (anchor === above || slopesVisible.value) moveLayersUnder(['grey-map', ...relief], anchor);
+  else {
+    moveLayersUnder(relief, anchor);
+    moveLayersUnder(['grey-map'], above);
+  }
+}
+
+// the layers, in this order, just under another one
+function moveLayersUnder(ids: string[], before: string) {
+  const order = map!.getLayersOrder();
+  const start = order.indexOf(before) - ids.length;
+  if (ids.every((id, index) => order[start + index] === id)) return;
+  ids.forEach((id) => map!.moveLayer(id, before));
+}
+
 function removeVectorMap(from: MapLibreMap) {
   if (!vectorShown) return;
+  // the default order back before the layers it was arranged in go (only once they are there: before the style is loaded,
+  // MapLibre moves no layer)
+  if (vectorShown.campTopo) arrangeRelief(false);
   vectorShown.layers.forEach((id) => from.removeLayer(id));
   vectorShown.sources.forEach((id) => from.removeSource(id));
   vectorShown.sprites.forEach((id) => from.removeSprite(id));
   vectorShown = null;
 }
 
-// the vector map of the base layer of the 3D view, if it has one; none in 2D
+function wantedVectorMap(): string | null {
+  // none for the scrapers, whose tiles the providers count (automated-browser.ts)
+  if (AUTOMATED) return null;
+  // the names of swisstopo over its orthophoto: not in the flyover
+  if (is3d.value) return !flyover.value && base3d.value in vectorMaps ? base3d.value : null;
+  return shownBase.value === CAMPTOPO_TITLE ? CAMPTOPO_TITLE : null;
+}
+
+// what a vector map adds: its ground (the whole of CampTopo) under 'grey-map', its names (in 3D) under LABELS_BEFORE
+async function vectorContent(title: string) {
+  if (title !== CAMPTOPO_TITLE) {
+    const vector = vectorMaps[title];
+    return prepareVectorMap(vector, await fetchStyle(vector.styleUrl), VECTOR_PREFIX);
+  }
+  const { layers, ...campTopo } = await fetchCampTopo(config.urls.campTopoStyle!, config.urls.campTopoTiles);
+  return { ...campTopo, ground: layers, labels: [] as LayerSpecification[] };
+}
+
+const drawCampTopo = (layer: LayerSpecification) => campTopoLayer(layer, campTopoMode.value, $language.current ?? 'en');
+
 async function showVectorMap() {
   const created = map;
   if (!created) return;
-  // the names of swisstopo over its orthophoto: not in the flyover
-  const title = !AUTOMATED && is3d.value && !flyover.value && base3d.value in vectorMaps ? base3d.value : null;
+  const title = wantedVectorMap();
   if (vectorShown?.title === title) return;
   removeVectorMap(created);
   if (!title) return;
-  const vector = vectorMaps[title];
   // claimed now: another choice while the style loads replaces it
-  const shown = { title, layers: [] as string[], sources: [] as string[], sprites: [] as string[] };
+  const shown: VectorShown = { title, layers: [], sources: [], sprites: [] };
   vectorShown = shown;
-  let prepared;
+  let content: Awaited<ReturnType<typeof vectorContent>> | undefined;
   try {
-    prepared = prepareVectorMap(vector, await fetchStyle(vector.styleUrl), VECTOR_PREFIX);
-    await loaded;
+    content = await vectorContent(title);
   } catch (error) {
-    // the world layer stays alone under the documents
     console.warn(error);
-    if (vectorShown === shown) vectorShown = null;
+  }
+  // MapLibre takes no change before its style is loaded
+  await loaded;
+  if (map !== created || vectorShown !== shown) return;
+  if (!content) {
+    // in 3D, the world layer stays alone under the documents; in 2D, OpenTopoMap instead of CampTopo
+    vectorShown = null;
+    if (title === CAMPTOPO_TITLE) campTopoFailed.value = true;
     return;
   }
+  await spritesLoaded;
   if (map !== created || vectorShown !== shown) return;
-  if (prepared.glyphs) created.setGlyphs(prepared.glyphs);
+  if (content.glyphs) created.setGlyphs(content.glyphs);
   // the layers wait for their sprites: an icon missing when a tile is laid out stays missing in that tile
-  const sprites = prepared.sprites.map((sprite) => {
+  const sprites = content.sprites.map((sprite) => {
     shown.sprites.push(sprite.id);
     return new Promise<void>((resolve) => created.style.addSprite(sprite.id, sprite.url, {}, () => resolve()));
   });
-  await Promise.all(sprites);
+  spritesLoaded = Promise.race([Promise.all(sprites), new Promise((resolve) => setTimeout(resolve, SPRITE_TIMEOUT))]);
+  await spritesLoaded;
   if (map !== created || vectorShown !== shown) return;
-  for (const [id, source] of Object.entries(prepared.sources)) {
+  for (const [id, source] of Object.entries(content.sources)) {
     created.addSource(id, source);
     shown.sources.push(id);
   }
-  for (const layer of prepared.ground) {
+  const campTopo =
+    title === CAMPTOPO_TITLE ? { style: content.ground, drawn: content.ground.map(drawCampTopo) } : undefined;
+  for (const layer of campTopo?.drawn ?? content.ground) {
     // under the grey of the slopes (showLayers)
     created.addLayer(layer, 'grey-map');
     shown.layers.push(layer.id);
   }
-  for (const layer of prepared.labels) {
+  for (const layer of content.labels) {
     created.addLayer(layer, LABELS_BEFORE);
     shown.layers.push(layer.id);
   }
+  shown.campTopo = campTopo;
+  showLayers();
+}
+
+// the setting or the language changed: what differs is set on the layers of CampTopo
+function updateCampTopo() {
+  const campTopo = vectorShown?.campTopo;
+  if (!map || !campTopo) return;
+  campTopo.style.forEach((layer, index) => {
+    const drawn = drawCampTopo(layer);
+    const { layout, paint } = campTopoChanges(campTopo.drawn[index], drawn);
+    // values of the style, checked by MapLibre
+    layout.forEach(([name, value]) => map!.setLayoutProperty(layer.id, name, value as never));
+    paint.forEach(([name, value]) => map!.setPaintProperty(layer.id, name, value as never));
+    campTopo.drawn[index] = drawn;
+  });
 }
 
 function toggleSlope(title: string) {
@@ -2285,7 +2444,10 @@ function style() {
     shading: terrainSource,
     world: rasterSource(worldLayer),
     ...Object.fromEntries(
-      [...baseLayers, ...mapSlopeLayers, ...swissProtectionLayers].map((layer) => [layer.title, baseSource(layer)])
+      [...rasterBaseLayers, ...mapSlopeLayers, ...swissProtectionLayers].map((layer) => [
+        layer.title,
+        baseSource(layer),
+      ])
     ),
     ...Object.fromEntries(
       detailedBaseLayers.map((layer) => [detailLayerId(layer), rasterSource({ ...layer, ...layer.detailTiles! })])
@@ -2309,7 +2471,7 @@ function style() {
   const layers: LayerSpecification[] = [
     { id: 'background', type: 'background', paint: { 'background-color': backgroundColor.value } },
     raster(worldLayer, 'world'),
-    ...baseLayers.map((layer) => raster(layer)),
+    ...rasterBaseLayers.map((layer) => raster(layer)),
     ...detailedBaseLayers.map((layer) => raster(layer, detailLayerId(layer))),
     // over the base map (raster or vector, map-3d-vector.ts), white in 'color' blending: its luminosity, no colour
     {
@@ -4713,8 +4875,11 @@ const MapPanorama = defineAsyncComponent({
     closePanorama();
   },
 });
-// the map under the panorama: the base layer shown (the 2D one in 3D), OpenTopoMap where there is none
-const panoramaLayer = computed(() => baseLayers.find((layer) => layer.title === shownBase.value) ?? baseLayers[0]);
+// the map under the panorama: the base layer shown (the 2D one in 3D), OpenTopoMap where there is none or it is a vector
+// one (PanoramaMiniMap.vue draws raster tiles)
+const panoramaLayer = computed(
+  () => rasterBaseLayers.find((layer) => layer.title === shownBase.value) ?? baseLayers[0]
+);
 
 // from the point of a single document (a summit, a hut...), else from the centre of the map
 function openPanorama() {
@@ -5092,6 +5257,7 @@ watch(
     slopes,
     slopesOpacity,
     greyShown,
+    slopesVisible,
     protectionAreasVisible,
     protectionAreasOpacity,
     shading,
@@ -5106,7 +5272,8 @@ watch(
     loadProtectionAreas();
   }
 );
-watch([is3d, base3d, flyover], () => showVectorMap());
+watch([is3d, base3d, flyover, shownBase, online], () => showVectorMap());
+watch([campTopoMode, () => $language.current], updateCampTopo);
 // the background follows the theme, once the style is loaded: the system may change it at any time
 watch(
   () => appSettings.effectiveTheme,
@@ -5123,7 +5290,13 @@ watch(online, (isOnline) => {
   if (!isOnline) return;
   seenOnline.value = true;
   offlineBase.value = null;
-  const layer = baseLayers.find((item) => item.title === base.value);
+  campTopoFailed.value = false;
+  // the tiles of the vector map that failed, asked again as the raster ones
+  vectorShown?.sources.forEach((id) => {
+    const source = map?.getSource(id) as VectorTileSource | undefined;
+    if (source?.tiles) source.setTiles(source.tiles);
+  });
+  const layer = rasterBaseLayers.find((item) => item.title === base.value);
   if (!layer) return;
   const reloadTiles = (id: string, tiles: string[]) =>
     (map?.getSource(id) as RasterTileSource | undefined)?.setTiles?.(tiles);
@@ -5244,6 +5417,8 @@ watch(protectionAreasOpacity, (value) => storeDisplay({ protectionOpacity: value
 // a click on a base layer, in 2D or in 3D: its category is kept. A layer chosen in 3D that 2D has not (Sentinel-2) gives
 // 2D the layer of its category
 function chooseBase(title: string) {
+  // a CampTopo whose style did not come is tried again
+  campTopoFailed.value = false;
   // offline: for now only (offlineBase)
   if (!online.value && !is3d.value) {
     offlineBase.value = title;
@@ -5254,15 +5429,25 @@ function chooseBase(title: string) {
   if (baseLayers.some((layer) => layer.title === title)) base.value = title;
   else if (category) base.value = baseLayerOf(category, documentsCountry());
   storeSetting({ category });
-  storeDisplay({ base: base.value });
+  storeDisplay({ base: base.value, campTopo: campTopoMode.value });
+}
+
+function chooseCampTopoMode(mode: CampTopoMode) {
+  campTopoMode.value = mode;
+  storeSetting({ campTopo: mode });
+  // with the layer on the maps which keep it, only where CampTopo is that one: not the CampTopo of a link
+  if (storedMapDisplay(props.settingsKey).base === CAMPTOPO_TITLE)
+    storeDisplay({ base: CAMPTOPO_TITLE, campTopo: mode });
 }
 
 // the document whose link asked for a base layer (?layer=ign): the layer stays on its page, even in the URL the map writes
 const linkedDocument = linkSettings.base ? route.params.id : undefined;
 // another document in the same map (the page of a document followed by another one): the layer of its country
 watch(documentsCountry, (country) => {
-  if (props.rememberSettings && (linkedDocument === undefined || route.params.id !== linkedDocument))
+  if (props.rememberSettings && (linkedDocument === undefined || route.params.id !== linkedDocument)) {
     base.value = baseLayerOf(storedLayerCategory(props.settingsKey) ?? 'topo', country);
+    campTopoMode.value = storedMapSettings(props.settingsKey).campTopo ?? 'base';
+  }
 });
 watch(slopes, (value) => storeSetting({ slopes: value }));
 watch(protectionAreasVisible, (value) => storeSetting({ protection: value }));
@@ -5281,6 +5466,7 @@ function writeSettingsToUrl() {
     route.query,
     {
       base: base.value,
+      campTopo: campTopoMode.value,
       slopes: slopes.value,
       overlays: DENSITY_TYPES.filter((type) => densityEnabled[type]),
       partnerTracks: partnerTracksEnabled.value,
@@ -5303,6 +5489,7 @@ function writeSettingsToUrl() {
 watch(
   [
     base,
+    campTopoMode,
     slopes,
     protectionAreasVisible,
     partnerTracksEnabled,
@@ -5334,6 +5521,7 @@ watch(settingsInUrl, () => {
     ...parseMapUrl(route.query),
   };
   base.value = settings.base;
+  if (settings.campTopo) campTopoMode.value = settings.campTopo;
   partnerTracksEnabled.value = showDensityOverlays.value && settings.partnerTracks;
   if (settings.slopes.join() !== slopes.value.join()) slopes.value = settings.slopes;
   protectionAreasVisible.value = settings.protection;
@@ -5396,6 +5584,8 @@ onMounted(() => {
   vectorShown = null;
   loaded = new Promise((resolve) => created.once('load', () => resolve()));
   setRotation(false);
+  // a CampTopo asked for by the URL or kept on this device: its style fetched while the map loads
+  showVectorMap();
 
   // a bottom corner of MapLibre stacks its controls upwards, in the order they are added: the legend of the slopes at the
   // bottom, then the scale
@@ -6011,6 +6201,47 @@ button.ol-control-layer-switcher-close {
     font-size: 0.85em;
     white-space: nowrap;
     cursor: pointer;
+  }
+}
+
+/* the settings of CampTopo, one choice under the base layers: with the colours of the chips of the overlays */
+.camptopo-modes {
+  display: flex;
+  gap: 2px;
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
+
+  label {
+    flex: 1;
+    cursor: pointer;
+  }
+
+  span {
+    display: block;
+    height: 100%;
+    padding: 5px 6px;
+    font-size: 0.85em;
+    line-height: 1.15;
+    text-align: center;
+    border: 1.5px solid transparent;
+    border-radius: 8px;
+    background-color: var(--overlay-chip-background, rgba(255, 255, 255, 0.1));
+  }
+
+  label:hover span {
+    background-color: var(--overlay-chip-background-hover, rgba(255, 255, 255, 0.2));
+  }
+
+  input:checked + span {
+    font-weight: bold;
+    border-color: var(--layer-button-selected-color, var(--c2c-white));
+    background-color: var(--overlay-chip-background-selected, rgba(255, 255, 255, 0.25));
+  }
+
+  input:focus-visible + span {
+    outline: 2px solid var(--layer-button-selected-color, var(--c2c-white));
+    outline-offset: 2px;
   }
 }
 

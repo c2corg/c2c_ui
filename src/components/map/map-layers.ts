@@ -1,6 +1,7 @@
 // The layers of the maps, as data: the 2D and 3D views and the Yeti portal build their layers from these entries
 // (rasterSource() for MapLibre). Web Mercator tiles only, given by URL templates:
-// {z}/{x}/{y} for XYZ and WMTS, {bbox-epsg-3857} for WMS.
+// {z}/{x}/{y} for XYZ and WMTS, {bbox-epsg-3857} for WMS. But the vector ones, drawn from their own style (CampTopo,
+// map-camptopo.ts): no tiles here.
 import type { RasterSourceSpecification } from 'maplibre-gl';
 
 import config from '@/js/config';
@@ -9,7 +10,7 @@ import { OPENTOPOMAP_TILES } from '@/pwa/tile-key';
 
 // the kinds of base layer: what a document map keeps from a document to the next one, rather than a layer, which may not
 // cover the next document (a national map, a national orthophoto)
-export const LAYER_CATEGORIES = ['topo', 'national', 'ortho', 'transport'] as const;
+export const LAYER_CATEGORIES = ['topo', 'national', 'ortho', 'transport', 'camptopo'] as const;
 export type LayerCategory = (typeof LAYER_CATEGORIES)[number];
 
 export type MapLayer = {
@@ -20,6 +21,8 @@ export type MapLayer = {
   country?: string;
   // the kind of a base layer
   category?: LayerCategory;
+  // drawn from a vector style, not from the raster tiles of `tiles`: not one of rasterBaseLayers
+  vector?: boolean;
   tiles: string[];
   // 128: tiles of the next zoom shown at half their size, for a sharper text (swisstopo maps); 512: the expert slopes
   tileSize?: 128 | 256 | 512;
@@ -78,6 +81,22 @@ const basemapAt = (layer: string, format: string) => [
   `https://mapsneu.wien.gv.at/basemap/${layer}/normal/google3857/{z}/{y}/{x}.${format}`,
 ];
 const BASEMAP_AT = `© ${link('https://www.basemap.at', 'www.basemap.at')}`;
+
+// the same name in every language: no $gettext() marker
+export const CAMPTOPO_TITLE = 'CampTopo';
+
+// the CampTopo map of camptocamp.org, on the vector tiles of cartes.app (map-camptopo.ts)
+const campTopoLayer: MapLayer = {
+  title: CAMPTOPO_TITLE,
+  category: 'camptopo',
+  image: 'camptopo.jpg',
+  vector: true,
+  tiles: [],
+  maxzoom: 14,
+  attribution:
+    `${link('https://cartes.app/verso', 'Cartes.app')} | ` +
+    `© ${link('//openstreetmap.org/copyright', 'OpenStreetMap')}`,
+};
 
 // the base layers of the 2D map, one of them shown: OpenTopoMap first, the default
 export const baseLayers: MapLayer[] = [
@@ -242,7 +261,12 @@ export const baseLayers: MapLayer[] = [
     maxzoom: 16,
     attribution: `© ${link('//www.ordnancesurvey.co.uk/', 'Ordnance Survey')}`,
   },
+  // where its style is configured only (not in production until its tiles are cached: vite.config.ts)
+  ...(config.urls.campTopoStyle ? [campTopoLayer] : []),
 ];
+
+// the base layers drawn from raster tiles
+export const rasterBaseLayers = baseLayers.filter((layer) => !layer.vector);
 
 type Box = [number, number, number, number];
 
