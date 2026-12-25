@@ -11,6 +11,7 @@ import {
   directionOf,
   elevationOfVector,
   focalLength,
+  northOffset,
   offsetMetres,
   orientationQuaternion,
   project,
@@ -148,6 +149,24 @@ describe('panorama camera', () => {
     expect(compassOffset(flat, -40 * RAD) / RAD).toBeCloseTo(-40);
     const frame = cameraFrame(upright, 0, compassOffset(upright, 350 * RAD));
     expect(azimuthOfVector(frame.forward) / RAD).toBeCloseTo(350);
+  });
+
+  it('brings a relative orientation on the absolute one, however the device is held', () => {
+    for (const [beta, gamma] of [
+      [90, 0],
+      [20, 0],
+      [80, 60],
+      [0, -88],
+      [130, 10],
+    ]) {
+      const relative = orientationQuaternion(40, beta, gamma);
+      const absolute = orientationQuaternion(300, beta, gamma);
+      const offset = northOffset(relative, absolute);
+      expect(offset / RAD).toBeCloseTo(100);
+      // the opposite quaternion, the same rotation
+      expect(northOffset(relative, absolute.map((value) => -value) as typeof absolute)).toBeCloseTo(offset);
+      close(cameraFrame(relative, 0, offset).forward, cameraFrame(absolute, 0).forward);
+    }
   });
 
   it('smooths the rotations and the angles the short way', () => {

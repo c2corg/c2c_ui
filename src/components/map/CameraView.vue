@@ -197,6 +197,7 @@ import {
   elevationOfVector,
   focalLength,
   levelFrame,
+  northOffset,
   offsetMetres,
   orientationQuaternion,
   project,
@@ -248,7 +249,7 @@ const FIELD_KEY = 'camera-view-field';
 // that of the telephoto lens, its zoom unknown: first taken for a lens of 3×, then fitted by a pinch on it
 const TELE_FIELD_KEY = 'camera-view-field-tele';
 // the sensors: each new orientation this much of the way from the last one (shake and noise smoothed), all of it once
-// it is FAST away (turned quickly: no lag behind the camera); the compass of iOS, slower (it jumps by a few degrees)
+// it is FAST away (turned quickly: no lag behind the camera); the compass, slower (it jumps by a few degrees)
 const SMOOTHING = 0.3;
 const FAST = 3 * RAD;
 // close enough to the last reading: no longer drawn again for it
@@ -555,11 +556,14 @@ async function startCamera(deviceId?: string) {
 // one goes on towards at each frame (Chrome sends no event while the device is still: it would stop short of it)
 let rotation: Quaternion | null = null;
 let rotationRead: Quaternion | null = null;
-// the source of the north: the sensors themselves (absolute), the compass of iOS, or none (lined up by hand)
-let compass: 'absolute' | 'ios' | null = null;
-// the turn that brings the camera of iOS on its compass; that of the hand of the user, over the compass
+// the turn that brings an orientation relative to where the device was at the start on the compass, smoothed, and the
+// last reading of it; that of the hand of the user, over the compass
 let compassTurn: number | null = null;
+let compassRead: number | null = null;
 let handTurn = 0;
+// lined up by hand since the view is open: the compass no longer followed. Its error changes by several degrees as the
+// device turns, and would undo what was lined up; the gyroscope alone comes back to where it was
+let held = false;
 // the tilt lined up by hand, up (radians): the height of the eye a little off, the lens a little off the axis
 let handTilt = 0;
 const sensorFailed = ref('');
@@ -571,38 +575,57 @@ function keepTurn() {
 
 type OrientationEvent = DeviceOrientationEvent & { webkitCompassHeading?: number };
 
-function orient(event: OrientationEvent, source: 'absolute' | 'ios' | null) {
-  if (event.alpha === null || event.beta === null || event.gamma === null) return;
-  compass = source;
-  rotationRead = orientationQuaternion(event.alpha, event.beta, event.gamma);
+const readingOf = ({ alpha, beta, gamma }: OrientationEvent): Quaternion | null =>
+  alpha === null || beta === null || gamma === null ? null : orientationQuaternion(alpha, beta, gamma);
+
+function orient(read: Quaternion) {
+  rotationRead = read;
   rotation = smoothQuaternion(rotation, rotationRead, followAmount(rotation, rotationRead, SMOOTHING, FAST));
-  if (source === 'ios')
-    compassTurn = smoothAngle(
-      compassTurn,
-      compassOffset(rotation, event.webkitCompassHeading! * RAD),
-      COMPASS_SMOOTHING
-    );
   sensed.value = true;
   // a device slow to start its sensors: no longer said to have none
   sensorFailed.value = '';
   scheduleDraw();
 }
 
-// Chrome on Android: towards the north in an event of its own
+function followCompass(read: number) {
+  compassRead = read;
+  // the first one at once, the next ones at each frame (see settle)
+  compassTurn ??= read;
+  scheduleDraw();
+}
+
+// Chrome on Android sends both: towards the north in an event of its own (with the compass), and relative to where the
+// device was at the start (without it). The relative one is followed, the other one tells it the north
 let absoluteSeen = false;
+let relativeSeen = false;
 // (from its first complete reading: one without its angles, absolute orientation unknown, leaves the relative one)
 function onAbsolute(event: Event) {
-  const orientation = event as OrientationEvent;
-  if (orientation.alpha === null || orientation.beta === null || orientation.gamma === null) return;
+  const read = readingOf(event as OrientationEvent);
+  if (!read) return;
   absoluteSeen = true;
-  orient(orientation, 'absolute');
+  if (relativeSeen) followCompass(northOffset(rotationRead!, read));
+  else orient(read);
 }
-// Safari (its compass beside), Firefox (absolute itself), else relative to where the device was at the start
+// Safari (its compass beside), Firefox (absolute itself), else relative
 function onOrientation(event: Event) {
   const orientation = event as OrientationEvent;
-  if (absoluteSeen) return;
-  if (Number.isFinite(orientation.webkitCompassHeading)) orient(orientation, 'ios');
-  else orient(orientation, orientation.absolute ? 'absolute' : null);
+  const read = readingOf(orientation);
+  if (!read) return;
+  if (Number.isFinite(orientation.webkitCompassHeading)) {
+    orient(read);
+    followCompass(compassOffset(rotation!, orientation.webkitCompassHeading! * RAD));
+  } else if (orientation.absolute) {
+    // no gyroscope: the same as the other event
+    if (!absoluteSeen) orient(read);
+  } else {
+    // the first one after absolute ones: from there on instead of them, the view where it was
+    if (!relativeSeen && rotation) {
+      followCompass(northOffset(read, rotation));
+      rotation = null;
+    }
+    relativeSeen = true;
+    orient(read);
+  }
 }
 
 let sensorTimer = 0;
@@ -952,17 +975,23 @@ function resize() {
 const currentView = () =>
   look
     ? levelFrame(look.azimuth, look.angle)
-    : tiltFrame(
-        cameraFrame(
-          rotation!,
-          (screenAngle() + turn.value) % 360,
-          (compass === 'ios' ? (compassTurn ?? 0) : 0) + handTurn
-        ),
-        handTilt
-      );
+    : tiltFrame(cameraFrame(rotation!, (screenAngle() + turn.value) % 360, (compassTurn ?? 0) + handTurn), handTilt);
+
+// the smoothed compass a step further towards its last reading, unless lined up by hand: true while not there yet
+function settleCompass(): boolean {
+  if (held || compassTurn === null || compassRead === null) return false;
+  const next = smoothAngle(compassTurn, compassRead, COMPASS_SMOOTHING);
+  // under SETTLED apart: there
+  if (Math.abs(next - compassTurn) < SETTLED * COMPASS_SMOOTHING) {
+    compassTurn = compassRead;
+    return false;
+  }
+  compassTurn = next;
+  return true;
+}
 
 // the smoothed orientation a step further towards the last reading: true while it is not there yet
-function settle(): boolean {
+function settleRotation(): boolean {
   if (!rotation || !rotationRead) return false;
   // under SETTLED apart: there
   if (followAmount(rotation, rotationRead, 0, SETTLED) < 1) {
@@ -971,6 +1000,12 @@ function settle(): boolean {
   }
   rotation = smoothQuaternion(rotation, rotationRead, followAmount(rotation, rotationRead, SMOOTHING, FAST));
   return true;
+}
+
+// both a step further, each frame
+function settle(): boolean {
+  const compassMoves = settleCompass();
+  return settleRotation() || compassMoves;
 }
 
 // nowhere to look (no sensor, the drawing left): nothing of it stays over the camera, to see nor to tap
@@ -1723,6 +1758,7 @@ function onPointerMove(event: PointerEvent) {
     // against the tilt limit: nothing lined up
     if (handTurn !== turn || handTilt !== tilt) {
       aligned = true;
+      held = true;
       adjusted.value = true;
     }
     aligning.value = true;
