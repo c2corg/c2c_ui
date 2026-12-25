@@ -63,6 +63,19 @@ anchors.lines)`) and the sheet of the map (`OverlaySheet`: the cards of the over
   grey map stops there too, but the published style draws the sea under that anchor, so the sea is greyed (lakes are
   not). While the style loads, the raster map shown before stays (OpenTopoMap at first), and OpenTopoMap is shown if it
   does not come. Its settings (Base, Ski, Hike, MTB) are part of the id in the URL (`?layer=camptopo-ski`).
+- A click on a peak, a pass, a hut, a spring, a path, a lift... of CampTopo opens its card (`map-camptopo-features.ts`,
+  `CampTopoFeatureSheet.vue`): invisible `camptopo-hit:` layers with the source and filter of the symbols and lines of
+  the style, whose feature states highlight the feature under the pointer and the one of the card. What has a click or
+  the pointer first, from the top (`map-extension.ts`, lower priorities first):
+  - the editor, the icons of Yeti's overlays, the point of the forecast, the diamonds of the bulletins;
+  - the points of CampTopo (51), not over a document or a track (`hasDocumentAt()`; the page's own document takes no
+    click, but the track of its outing, a tap on which shows the profile);
+  - the documents (100), then the lines of CampTopo (105), then the airspaces.
+
+  The protection areas and their tooltip give way to the features of CampTopo (`campTopoAt()`), as large surfaces. A
+  click on a path still lists the most recent documents of a density, in the place of its card. A ski route found under
+  the click takes the place of the card too.
+
 - Shift+click: MapLibre's box zoom takes Shift+press and suppresses the click after it, so the map makes the click itself
   when the pointer did not move (`onShiftClick`); a drag zooms to the box as before.
 - Specs: `maplibre-mock.ts` stands for MapLibre (no WebGL in jsdom), `test-utils.ts` mounts the map.

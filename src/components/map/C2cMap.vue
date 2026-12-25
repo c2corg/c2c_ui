@@ -699,6 +699,7 @@ import {
   type GeoJSONSource,
   type LayerSpecification,
   Map as MapLibreMap,
+  type MapGeoJSONFeature,
   MapMouseEvent,
   Marker,
   type Point as Point2D,
@@ -730,6 +731,7 @@ import { useRoute, useRouter, type LocationQueryRaw, type RouteLocationRaw } fro
 
 import './map-controls.css';
 import BiodivInformation from './BiodivInformation.vue';
+import CampTopoFeatureSheet from './CampTopoFeatureSheet.vue';
 import DocumentSheet from './DocumentSheet.vue';
 import LayerButton from './LayerButton.vue';
 import MapDocumentSheet from './MapDocumentSheet.vue';
@@ -792,6 +794,18 @@ import {
   type CampTopoMode,
   fetchCampTopo,
 } from './map-camptopo';
+import {
+  CAMPTOPO_LINE_NAMES,
+  campTopoHitLayerIds,
+  campTopoHitLayers,
+  campTopoStateTarget,
+  type CampTopoHit,
+  type CampTopoKind,
+  type CampTopoStateTarget,
+  type CampTopoTarget,
+  describeCampTopoFeature,
+  pickCampTopoHit,
+} from './map-camptopo-features';
 import {
   type Diff,
   type DocumentFeature,
@@ -2262,6 +2276,9 @@ function moveLayersUnder(ids: string[], before: string) {
 }
 
 function removeVectorMap(from: MapLibreMap) {
+  if (protectionSheet.value?.owner === CAMPTOPO_CARD) closeProtectionSheet();
+  unhoverCampTopo();
+  setCampTopoState('selected', null);
   if (!vectorShown) return;
   // the default order back before the layers it was arranged in go (only once they are there: before the style is loaded,
   // MapLibre moves no layer)
@@ -2340,6 +2357,11 @@ async function showVectorMap() {
     shown.layers.push(layer.id);
   }
   for (const layer of content.labels) {
+    created.addLayer(layer, LABELS_BEFORE);
+    shown.layers.push(layer.id);
+  }
+  // what can be clicked on it, above the grey map, under the documents
+  for (const layer of campTopo ? campTopoHitLayers(campTopo.drawn) : []) {
     created.addLayer(layer, LABELS_BEFORE);
     shown.layers.push(layer.id);
   }
@@ -2665,7 +2687,7 @@ function onPointerMove(event: MapMouseEvent) {
   // a sensitive area, where there is neither a document nor a track: what it is, its card on a click. Not after a tap
   // (a phone sends a mousemove with it): the tooltip would stay over the map
   const area = !track && !key && !userTrack && canHover() ? protectionAreaAt(event.point) : null;
-  if (area) {
+  if (area && !campTopoAt(event)) {
     protectionTooltip.value = area;
     if (protectionTooltipMarker) {
       void placeTooltip(protectionTooltipMarker.setLngLat(event.lngLat).addTo(map!), event.point);
@@ -3045,6 +3067,10 @@ function closeProtectionSheet() {
   protectionSheet.value = null;
 }
 useEscapeLayer(() => !!protectionSheet.value, closeProtectionSheet);
+// the highlight of a feature of CampTopo goes with its card
+watch(protectionSheet, (shown) => {
+  if (shown?.owner !== CAMPTOPO_CARD && campTopoStates.selected) setCampTopoState('selected', null);
+});
 
 function onDocumentsClick(event: MapMouseEvent) {
   // in 3D, the documents have their markers (their own clicks) and nothing of the other 2D layers is under the pointer:
@@ -3096,12 +3122,15 @@ function onDocumentsClick(event: MapMouseEvent) {
       else openSheet(document as C2cDocument, (hit?.properties?.key as string | undefined) ?? null, touch);
     }
   } else if (hit?.layer.id === 'protection-fill') {
-    openProtectionCard(BiodivInformation, { data: JSON.parse(hit.properties.biodivData as string) }, touch);
+    // the areas give way to a feature of CampTopo (onCampTopoClick)
+    if (!campTopoAt(event)) {
+      openProtectionCard(BiodivInformation, { data: JSON.parse(hit.properties.biodivData as string) }, touch);
+    }
   } else if (!hit) {
     // a click on the density of an overlay: the most recent documents there
     // (the identification of the protection areas goes on: they may be at the same place)
     if (showDensityOverlays.value) listRecentTracks(event, touch);
-    if (!protectionAreasVisible.value) return;
+    if (!protectionAreasVisible.value || campTopoAt(event)) return;
     // asked already by the handler of the protection areas, that has the answer wait for this click
     if (earlyIdentify?.event === event) earlyIdentify.state.click = click;
     else identifySwissProtection(event, { click });
@@ -3153,6 +3182,8 @@ function onProtectionClick(event: MapMouseEvent) {
     'protection-fill',
   ]);
   if (document || clickedTracks.length) return false;
+  // a feature of CampTopo under the pointer wins over the areas, which cover large surfaces
+  if (campTopoAt(event)) return false;
   const click = ++protectionClicks;
   if (hit?.layer.id === 'protection-fill') {
     openProtectionCard(BiodivInformation, { data: JSON.parse(hit.properties.biodivData as string) }, touch);
@@ -3163,6 +3194,116 @@ function onProtectionClick(event: MapMouseEvent) {
   identifySwissProtection(event, earlyIdentify.state);
   return false;
 }
+
+// --- the features of CampTopo clicked or hovered (map-camptopo-features.ts) ---
+
+// the owner of their card in the sheet
+const CAMPTOPO_CARD = Symbol('camptopo');
+
+// none while the editor of the map has the clicks
+const shownHitLayers = (target: CampTopoTarget) =>
+  map && campTopoDrawn() && !editor ? campTopoHitLayerIds(target).filter((id) => map!.getLayer(id)) : [];
+
+const pickCampTopo = (event: MapMouseEvent, target: CampTopoTarget, hits: MapGeoJSONFeature[]) =>
+  pickCampTopoHit(hits as unknown as CampTopoHit[], target, (lonLat) => {
+    const { x, y } = map!.project(lonLat);
+    return Math.hypot(x - event.point.x, y - event.point.y);
+  });
+
+// What has a click before CampTopo: a document or a track (not the document of the page, which a click does nothing on),
+// but the track of the outing of the page, a tap on which shows the point on the elevation profile, under the card. And,
+// with Shift while ski routes are selected, the selection of more of them
+function keptFromCampTopo(event: MapMouseEvent, tolerance: number) {
+  if (hasDocumentAt(event)) return true;
+  if (routeSheetShown.value && (event.originalEvent as MouseEvent).shiftKey) return true;
+  const outing = pageOuting();
+  if (!outing) return false;
+  const { hit, document } = pickAt(event.point, tolerance);
+  return document === outing && hit?.geometry.type !== 'Point';
+}
+
+// whether a click there is for a feature of CampTopo, which the protection areas then leave to its handlers
+function campTopoAt(event: MapMouseEvent) {
+  const tolerance = isTouch(event) ? TOUCH_HIT_TOLERANCE : HIT_TOLERANCE;
+  const layers = [...shownHitLayers('points'), ...shownHitLayers('lines')];
+  if (!layers.length || keptFromCampTopo(event, tolerance)) return false;
+  const hits = hitsAt(event.point, tolerance, layers);
+  return (['points', 'lines'] as const).some((target) => !!pickCampTopo(event, target, hits));
+}
+
+// the feature highlighted under the pointer, and the one whose card is open
+const campTopoStates: Partial<Record<'hover' | 'selected', CampTopoStateTarget>> = {};
+function setCampTopoState(state: 'hover' | 'selected', target: CampTopoStateTarget | null) {
+  const previous = campTopoStates[state];
+  if (previous && map!.getSource(previous.source)) map!.removeFeatureState(previous, state);
+  if (target) map!.setFeatureState(target, { [state]: true });
+  campTopoStates[state] = target ?? undefined;
+}
+
+function openCampTopoCard(event: MapMouseEvent, { hit, kind }: { hit: CampTopoHit; kind: CampTopoKind }) {
+  // the line of a path, a track or a lift has no name: it is in the tiles apart, under the same id
+  const named =
+    !hit.properties.name && typeof hit.id === 'number'
+      ? map!.querySourceFeatures(hit.source, { sourceLayer: CAMPTOPO_LINE_NAMES, filter: ['==', ['id'], hit.id] })[0]
+      : undefined;
+  // only the selection of ski routes goes: a route under this click may still answer, and takes the place of the card
+  if (routeSheetShown.value) clearRoutes();
+  openProtectionCard(
+    CampTopoFeatureSheet,
+    { feature: describeCampTopoFeature(hit, kind, named?.properties) },
+    isTouch(event),
+    CAMPTOPO_CARD
+  );
+  setCampTopoState('selected', campTopoStateTarget(hit));
+}
+
+function onCampTopoClick(target: CampTopoTarget, event: MapMouseEvent, hits: MapGeoJSONFeature[]) {
+  const found = pickCampTopo(event, target, hits);
+  if (!found || keptFromCampTopo(event, isTouch(event) ? TOUCH_HIT_TOLERANCE : HIT_TOLERANCE)) return false;
+  openCampTopoCard(event, found);
+  return true;
+}
+
+// whose feature is hovered: the handler of the points and that of the lines each take away their own only
+let campTopoHovered: CampTopoTarget | null = null;
+function unhoverCampTopo(target?: CampTopoTarget) {
+  if (!campTopoHovered || (target && campTopoHovered !== target)) return;
+  campTopoHovered = null;
+  setCampTopoState('hover', null);
+  map!.getCanvas().style.cursor = '';
+}
+
+function onCampTopoHover(target: CampTopoTarget, event: MapMouseEvent, hits: MapGeoJSONFeature[]) {
+  const originalEvent = event.originalEvent as MouseEvent;
+  // a document or a track under the pointer has it, that of the page too; so do the time labels of its track
+  const found =
+    hits.length &&
+    canHover() &&
+    !originalEvent.buttons &&
+    !(originalEvent.target as Element | null)?.closest?.('.track-time') &&
+    !hitsAt(event.point, HIT_TOLERANCE, [...hoverableLayerIds, ...trackLayerIds]).length &&
+    !userTrackAt(event.point, HIT_TOLERANCE)
+      ? pickCampTopo(event, target, hits)
+      : null;
+  if (!found) {
+    unhoverCampTopo(target);
+    return false;
+  }
+  campTopoHovered = target;
+  setCampTopoState('hover', campTopoStateTarget(found.hit));
+  map!.getCanvas().style.cursor = 'pointer';
+  return true;
+}
+
+const campTopoHandler = (priority: number, target: CampTopoTarget): MapPointerHandler => ({
+  priority,
+  // no layer (and no query) without CampTopo
+  get layers() {
+    return shownHitLayers(target);
+  },
+  onClick: (event, hits) => onCampTopoClick(target, event, hits),
+  onHover: (event, hits) => onCampTopoHover(target, event, hits),
+});
 
 // The owner of the map adds its layers when the style is loaded, once: the style is made once and then changed in place.
 // The base layer, 2D and 3D, the slopes and the overlays show and hide layers, and the vector map of the 3D view adds its
@@ -3283,7 +3424,11 @@ handlers.add({ priority: POINTER_PRIORITY.editor, onClick: () => !!editor });
 handlers.add({ priority: POINTER_PRIORITY.view3d, onClick: onClick3d });
 // after the icons of the overlays, before their regions (the bulletins)
 handlers.add({ priority: 48, onClick: onProtectionClick });
+// CampTopo: its points after the diamonds of the bulletins and the point of the forecast (the areas give way to them,
+// onProtectionClick); its lines after the documents, before the airspaces
+handlers.add(campTopoHandler(POINTER_PRIORITY.campTopoPoints, 'points'));
 handlers.add({ priority: POINTER_PRIORITY.documents, onClick: onDocumentsClick, onHover: onPointerMove });
+handlers.add(campTopoHandler(POINTER_PRIORITY.campTopoLines, 'lines'));
 
 // the features of the layers a handler asks for, under the pointer
 function hitsFor(handler: MapPointerHandler, event: MapMouseEvent) {
