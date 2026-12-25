@@ -109,6 +109,26 @@ describe('$language / $gettext', () => {
     expect(globals.$gettext('Not &quot;known&quot;')).toBe('Not "known"');
   });
 
+  it('finds the translation of a message with quotes, escaped in the source files', async () => {
+    const { globals, $language, settle } = await installLanguage();
+    window.c2cTranslations!.first = {
+      lang: 'fr',
+      dictionary: Promise.resolve({
+        views: {},
+        messages: toDictionary({
+          'The &quot;hut&quot;': 'Le &quot;refuge&quot;',
+          '%{n} &quot;hut&quot;': ['%{n} &quot;refuge&quot;', '%{n} &quot;refuges&quot;', '%{n} &quot;refuges&quot;'],
+        }),
+      }),
+    };
+    $language.firstLoad();
+    await settle();
+
+    expect(globals.$gettext('The "hut"')).toBe('Le "refuge"');
+    expect(globals.$gettext('The &quot;hut&quot;')).toBe('Le "refuge"');
+    expect(globals.$ngettext('%{n} "hut"', '%{n} "huts"', 2)).toBe('2 "refuges"');
+  });
+
   it('replaces the placeholders of a message, and chooses the plural form of the language', async () => {
     window.localStorage.setItem('Language.preferences', JSON.stringify({ current: 'ru' }));
     const { globals, $language, settle } = await installLanguage();

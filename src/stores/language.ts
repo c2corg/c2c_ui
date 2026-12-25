@@ -19,6 +19,7 @@ export type Lang = 'ca' | 'es' | 'eu' | 'de' | 'fr' | 'hu' | 'it' | 'sl' | 'zh_C
 
 const TEXT_NODE = 3;
 
+// a message as the extraction writes it (clean() in tools/extract-messages.ts), so as the translations are keyed
 function cleanMessageId(msgid: string): string {
   if (!msgid) {
     return msgid;
@@ -217,7 +218,7 @@ export const useLanguageStore = defineStore('language', () => {
     return loaded[view];
   }
 
-  // quotes and backslashes are escaped in the messages of v-translate elements (cleanMessageId) and in translations
+  // quotes and backslashes are escaped in the keys of the messages (cleanMessageId) and in translations
   const unescape = (text: string) => text.replace(/&quot;/g, '"').replace(/&#x5C;/gi, '\\');
 
   // the translation of a message, with its %{placeholders} replaced by params: $gettext('Printed on %{date}', { date })
@@ -229,7 +230,7 @@ export const useLanguageStore = defineStore('language', () => {
     }
     // read for the reactivity only: the texts translated before their translations were loaded
     void state.loaded;
-    const translation = translations[current.value]?.[messageKey(msgid, msgctxt)];
+    const translation = translations[current.value]?.[messageKey(cleanMessageId(msgid), msgctxt)];
     return interpolate(unescape(typeof translation === 'string' ? translation : msgid), params);
   }
 
@@ -237,7 +238,7 @@ export const useLanguageStore = defineStore('language', () => {
   // is chosen by the plural rules of the language; without translation (or one with a single form), the English one
   function ngettext(msgid: string, msgidPlural: string, n: number, params?: MessageParams): string {
     void state.loaded;
-    const translation = translations[current.value]?.[messageKey(msgid)];
+    const translation = translations[current.value]?.[messageKey(cleanMessageId(msgid))];
     const forms = Array.isArray(translation) ? translation : [msgid, msgidPlural];
     const lang = Array.isArray(translation) ? current.value : 'en';
     const form = forms[pluralIndex(lang, n)] ?? forms[forms.length - 1];
