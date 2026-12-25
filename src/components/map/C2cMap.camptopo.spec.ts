@@ -113,8 +113,20 @@ const paint = (map: Mounted['map'], id: string, property: string) => {
   const changed = map.paint[`camptopo:${id}`] ?? {};
   return property in changed ? changed[property] : layer(map, id).paint[property];
 };
+// the icons of the setting are always there: muted, none chosen, while another map is shown
+const expectSettingMuted = (wrapper: Mounted['wrapper']) => {
+  expect(wrapper.find('.camptopo-tile--selected').exists()).toBe(false);
+  expect(wrapper.find('.camptopo-modes input:checked').exists()).toBe(false);
+};
+const expectSettingShown = (wrapper: Mounted['wrapper']) => {
+  expect(wrapper.find('.camptopo-tile--selected').exists()).toBe(true);
+  expect(wrapper.find('.camptopo-modes input:checked').exists()).toBe(true);
+};
 const selectedBase = (wrapper: Mounted['wrapper']) =>
-  wrapper.find('.ol-control-layer-switcher .layer-group').find(':scope > .selected').text();
+  wrapper
+    .find('.ol-control-layer-switcher .layer-group')
+    .find(':scope > .selected, :scope > .camptopo-tile > .selected')
+    .text();
 const stored = (name = 'settings') => JSON.parse(window.localStorage.getItem('DocumentMap.preferences') ?? '{}')[name];
 
 beforeEach(() => {
@@ -143,7 +155,7 @@ describe('C2cMap, CampTopo', () => {
     expect(map.layout.OpenTopoMap!.visibility).toBe('none');
     expect(selectedBase(wrapper)).toBe('CampTopo');
     expect(router.currentRoute.value.query.layer).toBe('camptopo');
-    expect(wrapper.find('.camptopo-modes').exists()).toBe(true);
+    expectSettingShown(wrapper);
     wrapper.unmount();
   });
 
@@ -205,11 +217,24 @@ describe('C2cMap, CampTopo', () => {
     wrapper.unmount();
   });
 
+  it('is chosen with its setting by one click on an icon, another map shown', async () => {
+    styleFetched();
+    const { wrapper, map, router } = await mountMap();
+    expectSettingMuted(wrapper);
+
+    await chooseMode(wrapper, 'hiking');
+    expectSettingShown(wrapper);
+    expect(selectedBase(wrapper)).toBe('CampTopo');
+    expect(layer(map, 'route-hiking').layout.visibility).toBe('visible');
+    expect(router.currentRoute.value.query.layer).toBe('camptopo-hike');
+    wrapper.unmount();
+  });
+
   it('is chosen and left from the panel, the map left as it was', async () => {
     styleFetched();
     const { wrapper, map, router } = await mountMap();
     const before = ids(map);
-    expect(wrapper.find('.camptopo-modes').exists()).toBe(false);
+    expectSettingMuted(wrapper);
 
     await choose(wrapper, 'CampTopo');
     expect(campTopoIds(map)).toEqual(LAYERS);
@@ -220,7 +245,7 @@ describe('C2cMap, CampTopo', () => {
     expect(campTopoSources(map)).toEqual([]);
     expect(map.sprites.size).toBe(0);
     expect(map.layout.OpenTopoMap!.visibility).toBe('visible');
-    expect(wrapper.find('.camptopo-modes').exists()).toBe(false);
+    expectSettingMuted(wrapper);
     wrapper.unmount();
   });
 
@@ -351,7 +376,7 @@ describe('C2cMap, CampTopo', () => {
     expect(campTopoSources(map)).toEqual([]);
     expect(ids(map)).toContain('vector-water');
     expect([...map.sprites]).toEqual([['default', 'https://swiss.example/sprite']]);
-    expect(wrapper.find('.camptopo-modes').exists()).toBe(false);
+    expectSettingMuted(wrapper);
 
     // the layer chosen in 3D stays in 2D
     await toggle3d();
@@ -363,7 +388,7 @@ describe('C2cMap, CampTopo', () => {
     await toggle3d();
     expectCampTopo();
     expect(selectedBase(wrapper)).toBe('CampTopo');
-    expect(wrapper.find('.camptopo-modes').exists()).toBe(true);
+    expectSettingShown(wrapper);
     expect(map.layout.world!.visibility).toBe('none');
     expect(wrapper.find('.ol-attribution').text()).toContain('Cartes.app');
     expect(wrapper.find('.ol-attribution').text()).not.toContain('Sentinel-2');
