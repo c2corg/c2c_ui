@@ -146,6 +146,8 @@ const identify = () => vi.mocked(respecterCestProtegerService.identify);
 beforeEach(() => {
   resetMocks();
   window.localStorage.clear();
+  // the card of a point asks for the waypoint of the site there
+  vi.spyOn(c2c.waypoint as DocumentService, 'getAll').mockResolvedValue({ data: { documents: [], total: 0 } } as never);
   config.urls.campTopoStyle = `${STYLE_URL}?features=${++styles}`;
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
     if (!String(url).includes('features=')) throw new Error('no network in tests');
@@ -541,11 +543,22 @@ describe('C2cMap, the features of CampTopo', () => {
     });
   });
 
-  it('offers a new waypoint to a signed in user, and shows the one there already in place of its card', async () => {
+  it('gives the place of the card of a point to the sheet of its waypoint, a ski route still to come', async () => {
     const mounted = await mountMap();
-    (mounted.wrapper.vm as unknown as { $user: { isLogged: boolean } }).$user.isLogged = true;
+    const { resetCount } =
+      mounted.wrapper.emitted<[{ context: { resetCount: () => number } }]>('loaded')![0][0].context;
     const [x, y] = fromLonLat(geometry.coordinates);
-    vi.spyOn(c2c.waypoint as DocumentService, 'getAll').mockResolvedValue({
+    let answer: (value: unknown) => void = () => {};
+    vi.spyOn(c2c.waypoint as DocumentService, 'getAll').mockReturnValue(
+      new Promise((resolve) => (answer = resolve)) as never
+    );
+    vi.spyOn(c2c.waypoint as DocumentService, 'get').mockReturnValue(new Promise(() => {}) as never);
+    mounted.under(peak);
+    await click(mounted.map);
+    expect(card(mounted).exists()).toBe(true);
+    const asked = resetCount();
+
+    answer({
       data: {
         documents: [
           {
@@ -558,17 +571,13 @@ describe('C2cMap, the features of CampTopo', () => {
         ],
         total: 1,
       },
-    } as never);
-    vi.spyOn(c2c.waypoint as DocumentService, 'get').mockReturnValue(new Promise(() => {}) as never);
-    mounted.under(peak);
-    await click(mounted.map);
-
-    await mounted.wrapper.find('.camptopo-feature-existing').trigger('click');
+    });
     await flushPromises();
 
     expect(card(mounted).exists()).toBe(false);
     expect(mounted.wrapper.find('.map-document-sheet').exists()).toBe(true);
-    expect(mounted.router.currentRoute.value.name).not.toBe('waypoint-add');
+    // not a click: what is asked for a ski route under the same one is not dropped
+    expect(resetCount()).toBe(asked);
     mounted.wrapper.unmount();
   });
 

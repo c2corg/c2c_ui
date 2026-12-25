@@ -2924,10 +2924,16 @@ function followShownSheet() {
 }
 
 function openSheet(document: C2cDocument, key: string | null, touch: boolean) {
-  hideTrackTooltip();
-  // one sheet at a time, and no more answer for the ski routes asked before
+  // no more answer for the ski routes asked before
   resetCount++;
   clearRoutes();
+  showSheet(document, key, touch);
+}
+
+// the sheet of a document in the place of the one shown
+function showSheet(document: C2cDocument, key: string | null, touch: boolean) {
+  hideTrackTooltip();
+  // one sheet at a time
   closeProtectionSheet();
   sheetDocument.value = document;
   sheetKey.value = key;
@@ -3347,8 +3353,10 @@ function openCampTopoCard(event: MapMouseEvent, { hit, kind }: { hit: CampTopoHi
     {
       feature: describeCampTopoFeature(hit, kind, named?.properties),
       openInNewTab: props.openInNewTab,
-      // the waypoint there already, in the place of the form of a new one
-      onExistingWaypoint: openDocumentSheet,
+      // the waypoint of the point takes the place of the card. Not a click: a ski route still asked for under the one
+      // which opened the card comes all the same
+      onWaypointFound: (waypoint: C2cDocument) => showSheet(waypoint, null, false),
+      onOpenWaypoint: openDocumentSheet,
     },
     isTouch(event),
     CAMPTOPO_CARD
