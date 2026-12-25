@@ -3558,6 +3558,8 @@ function fitLonLat(extent: number[]) {
 // what each overlay shows (as a heatmap or as its tracks), its request, and the request that runs
 const shownDensity: Partial<Record<DensityType, string>> = {};
 const densityRequests: Partial<Record<DensityType, AbortController>> = {};
+// what was asked along a track
+const requestedAlong: Partial<Record<DensityType, string>> = {};
 // only the answer to the latest request of an overlay is displayed: they can arrive out of order
 const densityRequestIds: Record<DensityType, number> = { outing: 0, route: 0 };
 
@@ -3612,6 +3614,7 @@ function hideDensity(type: DensityType) {
 
 function cancelDensityRequest(type: DensityType) {
   delete shownDensity[type];
+  delete requestedAlong[type];
   densityRequests[type]?.abort();
   delete densityRequests[type];
 }
@@ -3689,11 +3692,14 @@ async function updateDensityOverlay(type: DensityType) {
     ? JSON.stringify([densityFilters(type), $language.current, 'along'])
     : JSON.stringify([tracksShown ? trackParams : params, $language.current, tracksShown]);
   if (key === shownDensity[type]) return;
+  // asked already, in several requests: a move of the map does not start them again
+  if (near && key === requestedAlong[type]) return;
   const requestId = ++densityRequestIds[type];
   const isCurrent = () => requestId === densityRequestIds[type] && densityEnabled[type] && !!map;
 
   cancelDensityRequest(type);
   const { signal } = (densityRequests[type] = new AbortController());
+  if (near) requestedAlong[type] = key;
   try {
     if (near) {
       const drawn = await fetchTracksAlong(type, near, signal);
@@ -3736,6 +3742,8 @@ async function updateDensityOverlay(type: DensityType) {
   } catch (error) {
     // a request replaced by a newer one, or given up: nothing to tell
     if (signal.aborted) return;
+    // the next move of the map asks again
+    delete requestedAlong[type];
     // the API turns the overlays off when they load the servers too much (TRACKS_OVERLAY_ENABLED): so does the map
     if ((error as { response?: { status?: number } } | null)?.response?.status === 503) {
       densityUnavailable.value = true;

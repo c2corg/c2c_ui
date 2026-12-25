@@ -1265,6 +1265,32 @@ describe('C2cMap', () => {
       expect(wrapper.emitted('overlay-tracks')!.at(-1)).toEqual([[]]);
       wrapper.unmount();
     });
+
+    it('does not start again when the map moves before the answer, and does after an error', async () => {
+      const answers: PromiseWithResolvers<unknown>[] = [];
+      const getTracks = vi.spyOn(c2c, 'getRoutesTracks').mockImplementation((() => {
+        answers.push(Promise.withResolvers());
+        return answers.at(-1)!.promise;
+      }) as never);
+      const { wrapper, map } = await mountMap({ nearTrack: near, syncUrl: true }, '/?overlays=route');
+      const move = async () => {
+        map.fire('moveend');
+        await wait();
+      };
+      await move();
+      const asked = getTracks.mock.calls.length;
+      await move();
+      expect(getTracks).toHaveBeenCalledTimes(asked);
+
+      answers.at(-1)!.reject(new Error('no network'));
+      await flushPromises();
+      await move();
+      expect(getTracks).toHaveBeenCalledTimes(asked + 1);
+      answers.at(-1)!.resolve({ data: { documents, truncated: false } });
+      await flushPromises();
+      expect(wrapper.emitted('overlay-tracks')!.at(-1)).toEqual([[documents[0]]]);
+      wrapper.unmount();
+    });
   });
 
   describe('a click on the density of an overlay', () => {

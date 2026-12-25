@@ -41,7 +41,14 @@ let selectedRoutes: unknown[] = [];
 const added: unknown[] = [];
 const MapTracksPanelStub = {
   name: 'MapTracksPanel',
-  props: { showWaypoints: Boolean, waypoints: Array, near: Object, along: Boolean, reach: Number },
+  props: {
+    showWaypoints: Boolean,
+    waypoints: Array,
+    waypointsMissing: Boolean,
+    near: Object,
+    along: Boolean,
+    reach: Number,
+  },
   methods: {
     async addGpsFile(file: { source: string }) {
       added.push(file.source);
@@ -359,6 +366,58 @@ describe('WaypointsMapView', () => {
       expect(map().props('documents')).toEqual([]);
       expect(map().props('nearTrack')).toBeNull();
       expect(hint()).toBe('Zoom in to show more data');
+    });
+
+    // the view along a track, its first request sent
+    const mountAlong = async () => {
+      const requests = mockRequests();
+      const view = await mountView('/map?bbox=1,2,3,4');
+      useGpsFilesStore().files.push({
+        id: 'f',
+        name: 'f',
+        visible: true,
+        tracks: [track('a', 6)],
+        waypoints: [],
+      } as never);
+      const panel = () => view.wrapper.findComponent({ name: 'MapTracksPanel' });
+      panel().vm.$emit('update:selected', ['a']);
+      panel().vm.$emit('update:along', true);
+      await settle();
+      expect(requests.getAll).toHaveBeenCalledTimes(1);
+      return { ...requests, ...view, panel };
+    };
+
+    it('ignores the answer for the previous distance as soon as another one is chosen', async () => {
+      const { answers, panel } = await mountAlong();
+      panel().vm.$emit('update:reach', 500);
+      await flushPromises();
+      answers[0]([at(1, 6, 45.01)] as never, 1);
+      await flushPromises();
+      expect(panel().props('waypoints')).toEqual([]);
+
+      await settle();
+      answers[1]([at(2, 6, 45.01)] as never, 1);
+      await flushPromises();
+      expect(panel().props('waypoints')).toHaveLength(1);
+      expect(panel().props('waypointsMissing')).toBe(false);
+    });
+
+    it('says when the API did not give all the waypoints', async () => {
+      const { answers, getAll, panel } = await mountAlong();
+      getAll.mockResolvedValue({ data: { documents: [at(1, 6, 45.01)], total: 900 } } as never);
+      answers[0]([at(1, 6, 45.01)] as never, 900);
+      await flushPromises();
+      expect(panel().props('waypoints')).toHaveLength(1);
+      expect(panel().props('waypointsMissing')).toBe(true);
+    });
+
+    it('asks nothing more once the page is left', async () => {
+      const { getAll, wrapper, panel } = await mountAlong();
+      panel().vm.$emit('update:reach', 500);
+      await flushPromises();
+      wrapper.unmount();
+      await settle();
+      expect(getAll).toHaveBeenCalledTimes(1);
     });
   });
 
