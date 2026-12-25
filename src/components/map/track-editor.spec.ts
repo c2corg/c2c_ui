@@ -49,6 +49,26 @@ describe('TrackEditor', () => {
     expect(Object.keys(map.style.sources)).toContain('edit-lines');
   });
 
+  it('adds its lines under the layer given, its points on top', () => {
+    map = new FakeMap({
+      style: { version: 8, sources: {}, layers: [{ id: 'names', type: 'background' }] },
+      container,
+    });
+    editor = new TrackEditor(map as unknown as MapLibreMap, { touch: false, linesBefore: 'names' });
+
+    expect(map.getLayersOrder()).toEqual([
+      'edit-areas',
+      'edit-casing',
+      'edit-lines',
+      'edit-preview',
+      'edit-selection',
+      'names',
+      'edit-vertices',
+      'edit-point',
+      'edit-hover',
+    ]);
+  });
+
   it('draws the geometry it is given', () => {
     const editor = create();
 

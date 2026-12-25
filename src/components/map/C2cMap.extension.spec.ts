@@ -50,12 +50,12 @@ describe('C2cMap, for its owner', () => {
       expect(events).toHaveLength(1);
       expect(events[0][0].map).toBe(map);
       const { anchors } = events[0][0];
-      // from the bottom: the protection areas, the lines of the documents, their markers, the top of the stack
+      // from the bottom: the protection areas, the lines of the documents, their markers, the top, under the names
       const stack = order(map);
       expect(stack.indexOf(anchors.overlays!)).toBeGreaterThan(stack.indexOf('protection-fill'));
       expect(stack.indexOf(anchors.lines!)).toBeGreaterThan(stack.indexOf(anchors.overlays!));
       expect(stack.indexOf(anchors.points!)).toBeGreaterThan(stack.indexOf(anchors.lines!));
-      expect(anchors.top).toBeUndefined();
+      expect(stack.indexOf(anchors.top!)).toBeGreaterThan(stack.indexOf(anchors.points!));
       // the sheet of the map: its owner's cards and its own share it
       expect(events[0][0].sheet).toMatchObject({ open: expect.any(Function), close: expect.any(Function) });
       wrapper.unmount();
@@ -73,7 +73,7 @@ describe('C2cMap, for its owner', () => {
           overlays: stack.indexOf('owner-overlays') + 1 === stack.indexOf(anchors.overlays!),
           lines: stack.indexOf('owner-lines') + 1 === stack.indexOf(anchors.lines!),
           points: stack.indexOf('owner-points') + 1 === stack.indexOf(anchors.points!),
-          top: stack.indexOf('owner-top') === stack.length - 1,
+          top: stack.indexOf('owner-top') + 1 === stack.indexOf(anchors.top!),
         };
       };
       const everywhere = { overlays: true, lines: true, points: true, top: true };
