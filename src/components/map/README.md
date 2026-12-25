@@ -55,14 +55,33 @@ anchors.lines)`) and the sheet of the map (`OverlaySheet`: the cards of the over
   grey map of its own, apart from the account. The "Waypoints" overlay is kept per `overlayScope`
   (`waypoints-overlay.ts`): the type of document on a document page, `map`, `list-<type>`, and one scope for each other
   map (`yeti`, `editor`, `partner-outings`, `itinevert`, `trip-planner`, `nearby-stops`, `outing-statistics`).
-- CampTopo (`map-camptopo.ts`) is the vector base layer of the 2D map: the style of
-  [camptopo](https://github.com/c2corg/camptopo) on the vector tiles of cartes.app, offered only where `campTopoStyle`
-  is configured (`vite.config.ts`; in production, `docker/runtime-config.sh`). Its layers go under the grey map, ids
-  prefixed `camptopo:`; one vector map is on the map at a time, that one or the one of the 3D view. The relief is the
-  app's: a hillshade and the slopes, moved to the `c2c-relief` anchor of the style (`arrangeRelief()`); with slopes, the
-  grey map stops there too, but the published style draws the sea under that anchor, so the sea is greyed (lakes are
-  not). While the style loads, the raster map shown before stays (OpenTopoMap at first), and OpenTopoMap is shown if it
-  does not come. Its settings (Base, Ski, Hike, MTB) are part of the id in the URL (`?layer=camptopo-ski`).
+- CampTopo (`map-camptopo.ts`) is the vector base layer of the map, in 2D and in 3D: the style of
+  [camptopo](https://github.com/c2corg/camptopo) on the vector tiles of cartes.app, offered where `campTopoStyle` is
+  configured (every build: `vite.config.ts`, replaced by `docker/runtime-config.sh`). Its layers go under the grey map,
+  ids prefixed `camptopo:`; one vector map is on the map at a time, that one or a national one of the 3D view. The
+  relief is the app's: a hillshade and the slopes, moved to the `c2c-relief` anchor of the style (`arrangeRelief()`);
+  with slopes, the grey map stops there too, but the published style draws the sea under that anchor, so the sea is
+  greyed (lakes are not). While the style loads, the raster map shown before stays (OpenTopoMap at first), and
+  OpenTopoMap is shown if it does not come. Its settings (Base, Ski, Hike, MTB) are part of the id in the URL
+  (`?layer=camptopo-ski`). While slopes are shown it is on Ski, unless the user chooses another setting for that time;
+  the URL and the device keep the user's own. In 3D, it covers the world layer and the shading is that of the 3D view.
+  The layer panel lists it first where the app is tried (`isTestEnvironment`), second on camptocamp.org
+  (`inPanelOrder()`); OpenTopoMap stays the default.
+- A click on a peak, a pass, a hut, a spring, a path, a lift... of CampTopo opens its card (`map-camptopo-features.ts`,
+  `CampTopoFeatureSheet.vue`): invisible `camptopo-hit:` layers with the source and filter of the symbols and lines of
+  the style, whose feature states highlight the feature under the pointer and the one of the card (those the tiles give
+  an id). What has a click or the pointer first, from the top (`map-extension.ts`, lower priorities first):
+  - the editor, the icons of Yeti's overlays, the point of the forecast, the diamonds of the bulletins;
+  - the points of CampTopo (51), not over a document or a track (`hasDocumentAt()`; the page's own document takes no
+    click);
+  - the documents (100), then the lines of CampTopo (105, not over the track of the outing of the page, a tap on which
+    shows the profile), then the airspaces.
+
+  The protection areas and their tooltip give way to the features of CampTopo (`campTopoAt()`), as large surfaces, and
+  so does the list of the most recent documents of a density: it is asked beside them. A handler which takes every click
+  (`takesAllClicks`, the forecast) leaves CampTopo nothing. A ski route found under the click takes the place of the
+  card, unless the user closed it first.
+
 - Shift+click: MapLibre's box zoom takes Shift+press and suppresses the click after it, so the map makes the click itself
   when the pointer did not move (`onShiftClick`); a drag zooms to the box as before.
 - Specs: `maplibre-mock.ts` stands for MapLibre (no WebGL in jsdom), `test-utils.ts` mounts the map.

@@ -10,7 +10,7 @@ import { useYetixStore } from './yetix';
 import yetixEvents from './yetix-events';
 
 import C2cMap from '@/components/map/C2cMap.vue';
-import { baseLayers } from '@/components/map/map-layers';
+import { baseLayers, inPanelOrder } from '@/components/map/map-layers';
 import { storedMapDisplay, storedMapSettings } from '@/components/map/map-url-state';
 import { resetMocks, state } from '@/components/map/maplibre-mock';
 import { mountMap as mount } from '@/components/map/test-utils';
@@ -125,7 +125,7 @@ describe('YetiMap', () => {
     const group = (title: string) =>
       [...panel().querySelectorAll('header')].find((header) => header.textContent?.includes(title))!
         .nextElementSibling!;
-    const ign = baseLayers.findIndex((layer) => layer.title === 'IGN maps');
+    const ign = inPanelOrder(baseLayers, true).findIndex((layer) => layer.title === 'IGN maps');
     group('Base layer').children[ign].dispatchEvent(new MouseEvent('click', { bubbles: true }));
     const grey = () => panel().querySelector<HTMLInputElement>('.grey-map-toggle input')!;
     grey().click();
@@ -191,7 +191,7 @@ describe('YetiMap', () => {
     const baseHeader = [...panel.querySelectorAll('header')].find(
       (header) => header.querySelector('span')?.textContent?.trim() === 'Base layer'
     )!;
-    baseHeader.nextElementSibling!.children[1].dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    baseHeader.nextElementSibling!.children[2].dispatchEvent(new MouseEvent('click', { bubbles: true }));
     await flushPromises();
     const stored = JSON.parse(window.localStorage.getItem('DocumentMap.preferences') ?? '{}');
     expect(stored['yeti-map-settings']).toEqual({ category: 'ortho' });

@@ -31,6 +31,7 @@ describe('meteoOverlay', () => {
 
     expect(map.layout['yeti-meteo-marker'].visibility).toBe('none');
     expect(handler.onClick!(event, [] as never)).toBe(false);
+    expect(handler.takesAllClicks!()).toBe(false);
     expect(emitted).not.toHaveBeenCalled();
 
     Yetix.setTabs([
@@ -41,6 +42,7 @@ describe('meteoOverlay', () => {
     await nextTick();
     expect(map.layout['yeti-meteo-marker'].visibility).toBe('visible');
     expect(handler.onClick!(event, [] as never)).toBe(true);
+    expect(handler.takesAllClicks!()).toBe(true);
     expect(emitted).toHaveBeenCalledWith('lon-lat', { lon: 6.12346, lat: 45.98765 });
     expect((map.data['yeti-meteo-marker'] as GeoJSON.FeatureCollection).features[0].geometry).toEqual({
       type: 'Point',

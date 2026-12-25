@@ -11,3 +11,6 @@ export const environmentLabel: string = window.CAMPTOCAMP_RUNTIME_CONFIG?.enviro
  * prod, or the container names its environment (the preprod container keeps the `prod` urls entry, overridden)
  */
 export const isNonProductionBackend: boolean = config.urls.name !== 'prod' || Boolean(environmentLabel);
+
+/** A deployment to try things on, not camptocamp.org: the dev server, the GitHub Pages previews, preprod */
+export const isTestEnvironment: boolean = isNonProductionBackend || config.isBackendSelectable;

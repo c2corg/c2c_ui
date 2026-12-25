@@ -391,9 +391,18 @@ export class FakeMap {
     const states = (this.featureStates[source] ??= {});
     states[id] = { ...states[id], ...change };
   }
-  removeFeatureState({ source, id }: { source: string; id?: string | number }) {
+  removeFeatureState({ source, id }: { source: string; id?: string | number }, key?: string) {
     if (id === undefined) delete this.featureStates[source];
-    else delete this.featureStates[source]?.[id];
+    else if (key === undefined) delete this.featureStates[source]?.[id];
+    else delete this.featureStates[source]?.[id]?.[key];
+  }
+  // the features querySourceFeatures finds, by source layer
+  sourceFeatures: Record<string, { id: number; properties: Record<string, unknown> }[]> = {};
+  querySourceFeatures(
+    _source: string,
+    { sourceLayer, filter }: { sourceLayer: string; filter: [string, unknown, number] }
+  ) {
+    return (this.sourceFeatures[sourceLayer] ?? []).filter((feature) => feature.id === filter[2]);
   }
   setFilter(id: string, filter: unknown) {
     this.checkLayer(id);

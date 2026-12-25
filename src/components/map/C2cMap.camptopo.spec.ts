@@ -301,9 +301,22 @@ describe('C2cMap, CampTopo', () => {
     await choose(wrapper, 'CampTopo');
     expectCampTopo();
 
-    // 3D choosing its layer by itself gives CampTopo back
+    // 3D choosing its layer by itself keeps CampTopo and its settings, over the world layer, which is not credited
     await toggle3d();
+    expectCampTopo();
+    expect(selectedBase(wrapper)).toBe('CampTopo');
+    expect(wrapper.find('.camptopo-modes').exists()).toBe(true);
+    expect(map.layout.world!.visibility).toBe('none');
+    expect(wrapper.find('.ol-attribution').text()).toContain('Cartes.app');
+    expect(wrapper.find('.ol-attribution').text()).not.toContain('Sentinel-2');
+    await chooseMode(wrapper, 'MTB');
+    expect(layout(map, 'route-mtb', 'visibility')).toBe('visible');
+
+    await choose(wrapper, 'Sentinel-2');
     expect(campTopoIds(map)).toEqual([]);
+    expect(map.layout.world!.visibility).toBe('visible');
+    expect(wrapper.find('.ol-attribution').text()).toContain('Sentinel-2');
+    await choose(wrapper, 'CampTopo');
     await toggle3d();
     expectCampTopo();
     wrapper.unmount();
@@ -517,6 +530,42 @@ describe('C2cMap, CampTopo', () => {
 
     beforeEach(() => styleFetched());
 
+    it('turns CampTopo to its ski setting while slopes are shown, another one chosen over it for that time', async () => {
+      const { wrapper, map, router } = await mountMap({}, '/?layer=camptopo-mtb');
+      const checked = () => wrapper.find('.camptopo-modes input:checked').element.parentElement!.textContent!.trim();
+      const shown = (group: string) => layout(map, `route-${group}`, 'visibility');
+
+      await toggleSlope(wrapper, 'IGN Slopes');
+      expect(checked()).toBe('Ski');
+      expect(shown('ski')).toBe('visible');
+      expect(shown('mtb')).toBe('none');
+      // the link keeps the user's own setting
+      expect(router.currentRoute.value.query.layer).toBe('camptopo-mtb');
+
+      await chooseMode(wrapper, 'Hike');
+      await toggleSlope(wrapper, 'SwissTopo Slopes');
+      expect(checked()).toBe('Hike');
+      expect(shown('hiking')).toBe('visible');
+
+      await toggleSlope(wrapper, 'IGN Slopes');
+      await toggleSlope(wrapper, 'SwissTopo Slopes');
+      expect(checked()).toBe('MTB');
+      expect(shown('mtb')).toBe('visible');
+      expect(router.currentRoute.value.query.layer).toBe('camptopo-mtb');
+
+      // ski again with the next slopes
+      await toggleSlope(wrapper, 'Expert slopes');
+      expect(checked()).toBe('Ski');
+      wrapper.unmount();
+    });
+
+    it('opens on its ski setting with the slopes of a link', async () => {
+      const { wrapper, map } = await mountMap({}, '/?layer=camptopo&slopes=ign');
+
+      expect(layout(map, 'route-ski', 'visibility')).toBe('visible');
+      wrapper.unmount();
+    });
+
     it('goes at the anchor of the style with the slopes, the grey under them', async () => {
       const { wrapper, map } = await mountMap({}, '/?layer=camptopo');
       expect(stack(map)).toEqual(GREY_OVER);
@@ -567,8 +616,11 @@ describe('C2cMap, CampTopo', () => {
 
       await wrapper.find('.ol-control-3d button').trigger('click');
       await flushPromises();
+      expect(stack(map)).toEqual(IN_STYLE);
+      await choose(wrapper, 'Sentinel-2');
       // the vector map of 3D apart
       expect(ids(map).filter((id) => !id.startsWith('vector-'))).toEqual(order);
+      await choose(wrapper, 'CampTopo');
       await wrapper.find('.ol-control-3d button').trigger('click');
       await flushPromises();
       expect(stack(map)).toEqual(IN_STYLE);
@@ -587,7 +639,7 @@ describe('C2cMap, CampTopo', () => {
       wrapper.unmount();
     });
 
-    it('is shaded at a strength of its own, the relief credited, in 2D only', async () => {
+    it('is shaded at a strength of its own in 2D, the relief credited, and as set in 3D', async () => {
       const { wrapper, map } = await mountMap({ documents: [route], show3d: true });
       const credits = () => wrapper.find('.ol-attribution').text();
       expect(map.layout.shading!.visibility).toBe('none');
@@ -599,11 +651,13 @@ describe('C2cMap, CampTopo', () => {
       expect(credits()).toContain('Mapterhorn');
       expect(credits()).toContain('Cartes.app');
 
-      // 3D has its own settings: its shading off, and the strength of its slider
+      // 3D has its own settings: its shading, on with a map without a relief, at the strength of its slider
       await wrapper.find('.ol-control-3d button').trigger('click');
       await flushPromises();
-      expect(map.layout.shading!.visibility).toBe('none');
+      expect(map.layout.shading!.visibility).toBe('visible');
       expect(map.paint.shading!['hillshade-exaggeration']).toBe(0.4);
+      await choose(wrapper, 'Sentinel-2');
+      expect(map.layout.shading!.visibility).toBe('none');
       await wrapper.find('.ol-control-3d button').trigger('click');
       await flushPromises();
       await choose(wrapper, 'OpenTopoMap');

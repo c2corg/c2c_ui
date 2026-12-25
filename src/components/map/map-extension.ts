@@ -58,9 +58,16 @@ export interface MapLoaded {
   context: MapContext;
 }
 
-// The built-in priorities: the editor has the clicks first, then the 3D view, then the documents. An owner picks a number
-// among them
-export const POINTER_PRIORITY = { editor: 0, view3d: 10, documents: 100 } as const;
+// The built-in priorities: the editor has the clicks first, then the 3D view, then the documents; on the CampTopo map, its
+// points come just before the documents and its lines just after, both leaving a document or a track its click. An owner
+// picks a number among them
+export const POINTER_PRIORITY = {
+  editor: 0,
+  view3d: 10,
+  campTopoPoints: 51,
+  documents: 100,
+  campTopoLines: 105,
+} as const;
 
 // The sections of the layer panel: what its owner puts in the `layer-sections` slot, the base maps, the slopes, the
 // overlays and, in 3D, the terrain. The panel shows them in this order unless its owner gives another (`layerSections`)
@@ -82,6 +89,8 @@ export interface MapPointerHandler {
   onClick?: (event: MapMouseEvent, hits: MapGeoJSONFeature[]) => boolean | void;
   // The hover owner also receives no hits when the pointer leaves the map or the handler is removed.
   onHover?: (event: MapMouseEvent, hits: MapGeoJSONFeature[]) => boolean | void;
+  // `true` while it takes every click: the map then offers nothing of its own under the pointer to those after it
+  takesAllClicks?: () => boolean;
 }
 
 // the handlers in their order of running, and how to add one: it returns the function that removes it
