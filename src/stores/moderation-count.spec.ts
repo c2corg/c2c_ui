@@ -14,6 +14,18 @@ import c2c from '@/js/apis/c2c';
 
 vi.mock('@/js/apis/c2c', () => ({ default: { moderator: { countAccountRemovals: vi.fn() } } }));
 
+// Node has no sessionStorage global before version 26: the spec runs in the node environment, so give it an in-memory
+// one there (CI runs Node 26, local Node 22 and 24 do not have it)
+if (typeof sessionStorage === 'undefined') {
+  const items = new Map<string, string>();
+  vi.stubGlobal('sessionStorage', {
+    getItem: (key: string) => items.get(key) ?? null,
+    setItem: (key: string, value: string) => void items.set(key, String(value)),
+    removeItem: (key: string) => void items.delete(key),
+    clear: () => items.clear(),
+  });
+}
+
 const count = vi.mocked(c2c.moderator.countAccountRemovals);
 const answer = (data: unknown) => new ApiData(Promise.resolve({ data } as never)) as never;
 
