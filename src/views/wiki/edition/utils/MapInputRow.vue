@@ -38,7 +38,7 @@
           :initial-extent="initialExtent ?? undefined"
           :documents="mapDocuments"
           :edit="edit"
-          overlay-scope="editor"
+          :overlay-scope="overlayScope"
           :snow-overlays="snowOverlays"
           show-center-on-geolocation
           show-recenter-on
@@ -132,6 +132,11 @@ function openGPSModal() {
 }
 
 // --- the geometry on the map (C2cMap, track-editor.ts) ---
+
+// the form of a new waypoint shows the waypoints around (waypoints-overlay.ts)
+const overlayScope = computed(() =>
+  props.document.type === 'w' && !props.document.document_id ? 'waypoint-add' : 'editor'
+);
 
 // the avalanches, the bulletins and the ski routes: for a route or an outing of winter, as the form says
 const snowOverlays = computed(

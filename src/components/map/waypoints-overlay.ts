@@ -1,7 +1,7 @@
 // The "Waypoints" map overlay: every waypoint of the view, under the documents of the page, on the maps of the documents
 // and of the lists. On /map, the waypoints are the page itself: its button shows or hides them, the page fetches them.
-// Its on/off state is kept on this device for each type of page: on for /map and the pages of the waypoints, where the
-// places around matter, off elsewhere. The URL holds it (`waypoints=1` or `waypoints=0`) only when it differs from the
+// Its on/off state is kept on this device for each type of page: on for /map, the pages of the waypoints and the form of
+// a new one, where the places around matter, off elsewhere. The URL holds it (`waypoints=1` or `waypoints=0`) only when it differs from the
 // default of the page: a link with it shows it so on its page, without changing what the device keeps.
 
 import { getPreferences } from '@/js/vue-plugins/local-storage';
@@ -15,14 +15,15 @@ export const WAYPOINTS_LIMIT = 500;
 export const waypointsZoomedIn = (mapLibreZoom: number | null) =>
   mapLibreZoom !== null && Math.round(mapLibreZoom + 1) >= WAYPOINTS_MIN_ZOOM;
 
-// The type of page a map is on, for its on/off state: /map, a route, a waypoint, an outing, another document, or a list
-// of a type of documents; and the maps that are not the map of a document: each keeps its own state, off by default
+// The type of page a map is on, for its on/off state: /map, a route, a waypoint, the form of a new one, an outing,
+// another document, or a list of a type of documents; and the maps that are not the map of a document: each keeps its own state, off by default
 // (Yeti, the editor of a geometry, the partner outings, Itinevert, the trip planner, the stops nearby, the statistics
 // of an outing)
 export type WaypointsOverlayScope =
   | 'map'
   | 'route'
   | 'waypoint'
+  | 'waypoint-add'
   | 'outing'
   | 'document'
   | 'yeti'
@@ -43,8 +44,9 @@ export const documentOverlayScope = (type: string | undefined): WaypointsOverlay
 /** The scope of the map of a list, from the type of its documents */
 export const listOverlayScope = (documentType: string): WaypointsOverlayScope => `list-${documentType}`;
 
-// on where the waypoints are the page (/map), or where the places around a document matter
-const DEFAULT_ON: WaypointsOverlayScope[] = ['map', 'waypoint'];
+// on where the waypoints are the page (/map), or where the places around a document matter: on the form of a new
+// waypoint, the one there already is seen
+const DEFAULT_ON: WaypointsOverlayScope[] = ['map', 'waypoint', 'waypoint-add'];
 
 export const defaultWaypointsOverlay = (scope: WaypointsOverlayScope) => DEFAULT_ON.includes(scope);
 
