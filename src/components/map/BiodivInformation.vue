@@ -181,11 +181,11 @@ const period = computed(() => {
 .biodiv-month {
   display: inline-block;
   padding: 0 0.2em;
+  color: var(--app-period-off-text);
 
   &.is-sensitive {
-    background: var(--c2c-yellow);
-    /* dark on the yellow, in the dark theme too */
-    color: var(--c2c-black);
+    background: var(--app-period);
+    color: var(--app-period-text);
   }
 }
 

@@ -420,6 +420,10 @@ button.dropdown-item {
   /* the words a text highlights (<mark>: the names of the suggested links), and their text: the browser's highlight */
   --app-highlight: Mark;
   --app-highlight-text: MarkText;
+  /* the months of the period of a sensitive area, their text, and the text of the other months */
+  --app-period: var(--c2c-yellow);
+  --app-period-text: var(--c2c-black);
+  --app-period-off-text: var(--c2c-text);
   --app-dark-background: #1a1a1a;
   --app-dark-field: #1f1f1f;
   --app-dark-surface-sunken: #232323;
@@ -510,6 +514,10 @@ html[data-shell='mobile'] {
     --app-nav-hover: var(--app-dark-surface);
     --app-highlight: #5a4a1f;
     --app-highlight-text: #f5e8c8;
+    /* a muted amber: the yellow glares on a dark surface */
+    --app-period: var(--app-highlight);
+    --app-period-text: var(--app-highlight-text);
+    --app-period-off-text: var(--app-text-muted);
 
     /* the orange buttons of the site (c2c-color, "Join" in the navigation): their text stays dark, as on the light theme */
     .button.c2c-color,
