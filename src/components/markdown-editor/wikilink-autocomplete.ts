@@ -67,12 +67,15 @@ export function inCode(text: string, position: number): boolean {
   return fences % 2 === 1 || ticks % 2 === 1;
 }
 
+// an address in the text, not to search nor to cut
+const ADDRESS_RE = /(?:https?:\/\/|www\.)\S+/gi;
+
 /** Selected words, where they are in the text */
 export type SelectedWords = { start: number; end: number; words: string };
 
 /**
  * The selected words a link can be written on, without the spaces around them (a double click takes the one after a
- * word); null when none can: nothing, several lines, too long, code, or a link (whole or in part)
+ * word); null when none can: nothing, several lines, too long, code, a link or an address (whole or in part)
  */
 export function selectedWords(text: string, from: number, to: number): SelectedWords | null {
   const selected = text.slice(from, to);
@@ -82,7 +85,9 @@ export function selectedWords(text: string, from: number, to: number): SelectedW
   if (!words || words.length > MAX_QUERY || /[\n[\]|`]/.test(words) || inCode(text, start)) {
     return null;
   }
-  const inLink = [...text.matchAll(LINK_RE)].some((link) => start < link.index + link[0].length && end > link.index);
+  const inLink = [...text.matchAll(LINK_RE), ...text.matchAll(ADDRESS_RE)].some(
+    (link) => start < link.index + link[0].length && end > link.index
+  );
   return inLink ? null : { start, end, words };
 }
 

@@ -78,6 +78,10 @@ describe('selectedWords', () => {
     expect(select('Voir [[routes/1|la voie]] ici', 'voie')).toBeNull();
     expect(select('Voir [[routes/1|la voie]] ici', 'Voir [[routes/1|la voie]]')).toBeNull();
     expect(select('Voir [le site](https://a.org/voie)', 'voie')).toBeNull();
+    expect(select('Voir [le site](/a/(b)/voie)', 'voie')).toBeNull();
+    // an address: neither searched nor cut
+    expect(select('Voir https://a.org/?token=1 ici', 'https://a.org/?token=1')).toBeNull();
+    expect(select('Voir www.a.org/voie ici', 'voie')).toBeNull();
     expect(select('Voir [[routes/1|la voie]] ici', 'ici')).not.toBeNull();
   });
 });

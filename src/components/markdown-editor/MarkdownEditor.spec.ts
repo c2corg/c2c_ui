@@ -1037,6 +1037,28 @@ describe('MarkdownEditor, [[ autocomplete', () => {
     wrapper.unmount();
   });
 
+  it('closes when the text changes under it, the same word now at the place of the selected one', async () => {
+    const wrapper = mountAutocomplete({ text: 'Long. refuge refuge' });
+    await openOnSelection(wrapper, 'refuge');
+    await wrapper.setProps({ modelValue: 'refuge refuge' });
+    expect(wrapper.find('.wikilink-list').exists()).toBe(false);
+    expect(document.activeElement).toBe(area(wrapper));
+    wrapper.unmount();
+  });
+
+  it('closes on Esc from its close button on a phone', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('max-width'), media: query }));
+    const wrapper = mountAutocomplete({ text: 'Dormir au refuge' });
+    await openOnSelection(wrapper, 'refuge');
+    const close = wrapper.get('.wikilink-list button.close');
+    (close.element as HTMLElement).focus();
+    await close.trigger('keydown', { key: 'Escape' });
+    expect(wrapper.find('.wikilink-list').exists()).toBe(false);
+    expect(document.activeElement).toBe(area(wrapper));
+    wrapper.unmount();
+    vi.unstubAllGlobals();
+  });
+
   it('does not send the form on Enter without a document, and closes when the search loses the focus', async () => {
     const wrapper = mountAutocomplete({ text: 'La voie xyz' });
     await openOnSelection(wrapper, 'xyz');

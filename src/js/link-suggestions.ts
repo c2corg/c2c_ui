@@ -132,6 +132,15 @@ export function wikiLinkFor(target: { document_id: number; document_type?: strin
 /** A name of a field which gets no suggestion there: a link of another field is enough, or is suggested there */
 export type NameElsewhere = { name: string; field: string; linked: boolean };
 
+// a document linked by its address, which the API counts as linked too: [label](https://www.camptocamp.org/routes/1)
+const ADDRESS_LINK_RE = /\[([^[\]]+)\]\([^()\s]*camptocamp\.org\/(?:waypoints|routes)\/(\d+)[^()]*\)/gi;
+const ADDRESS_RE = /camptocamp\.org\/(?:waypoints|routes)\/(\d+)/gi;
+
+const linksTo = (text: string): [id: number, label: string][] => [
+  ...[...text.matchAll(TARGET_LINK_RE)].map((m): [number, string] => [Number(m[1]), m[2]!]),
+  ...[...text.matchAll(ADDRESS_LINK_RE)].map((m): [number, string] => [Number(m[2]), m[1]!]),
+];
+
 const MAX_ELSEWHERE = 5;
 // the documents suggested: waypoints and routes
 const TARGET_LINK_RE = /\[\[(?:waypoints|routes)\/(\d+)[^|[\]]*\|([^[\]]+)\]\]/g;
@@ -156,7 +165,7 @@ export function namesElsewhere(
   suggestions: EditorSuggestion[]
 ): NameElsewhere[] {
   const text = texts[field] ?? '';
-  const here = new Set([...text.matchAll(TARGET_LINK_RE)].map((m) => Number(m[1])));
+  const here = new Set([...text.matchAll(TARGET_LINK_RE), ...text.matchAll(ADDRESS_RE)].map((m) => Number(m[1])));
   // the words of a link do not touch those around it
   const words = ` ${text.split(LINK_RE).map(wordsOf).join(' | ')} `;
   const found = new Map<number, NameElsewhere>();
@@ -169,8 +178,9 @@ export function namesElsewhere(
   };
   for (const [other, otherText] of Object.entries(texts)) {
     if (other !== field) {
-      for (const match of otherText.matchAll(TARGET_LINK_RE)) {
-        add(Number(match[1]), match[2]!.trim(), other, true);
+      // in code too: the API counts them as links, and does not suggest their names
+      for (const [id, label] of linksTo(otherText)) {
+        add(id, label.trim(), other, true);
       }
     }
   }
@@ -211,8 +221,8 @@ export function excerptParts(
 export type Token = { text: string; start: number; end: number; word: boolean; inLink: boolean };
 
 const WORD_RE = /[\p{L}\p{N}]+(?:[-‑'’][\p{L}\p{N}]+)*/gu;
-/** The links of a text: [[type/id|label]] and [label](url) */
-export const LINK_RE = /\[\[[^\]]*\]\]|\[[^\]]*\]\([^)]*\)/g;
+/** The links of a text: [[type/id|label]] and [label](url), a url(with parentheses) too, as the API reads them */
+export const LINK_RE = /\[\[[^\]]*\]\]|\[[^\]]*\]\((?:[^()]|\([^()]*\))*\)/g;
 
 /** The line of some words, in tokens: the words of a link already there cannot be picked */
 export function lineTokens(text: string, start: number, end: number): Token[] {

@@ -1121,7 +1121,10 @@ function listFollows(how: 'typed' | 'moved' | 'forced') {
 
 // a click, an arrow: the list closes when the caret leaves the [[ being typed
 function caretMoved() {
-  if (listOpen.value) {
+  if (listSelected.value) {
+    // the text changed, the focus in the search field: back to the text
+    closeListToText();
+  } else if (listOpen.value) {
     listFollows('moved');
   }
 }
@@ -1152,17 +1155,32 @@ function onSearchBlur(event: FocusEvent) {
   }
 }
 
-// the keys of the list in its search field, whose Enter never sends the form of the document
+// the text changed under the list of selected words (a pasted address became a link): their place is no longer sure
+watch(
+  text,
+  () => {
+    if (listSelected.value) {
+      closeListToText();
+    }
+  },
+  { flush: 'sync' }
+);
+
+// the keys of the list of selected words: Esc anywhere in it, the others in its search field, whose Enter never sends
+// the form of the document
 function onSearchKeydown(event: KeyboardEvent) {
-  if (event.target instanceof HTMLInputElement && !event.isComposing && event.keyCode !== 229) {
+  if (event.isComposing || event.keyCode === 229) {
+    return;
+  }
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    event.stopPropagation();
+    closeListToText();
+  } else if (event.target instanceof HTMLInputElement) {
     if (event.key === 'Enter') {
       event.preventDefault();
     }
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopPropagation();
-      closeListToText();
-    } else if (event.key !== 'Enter' || listOptions.value.length) {
+    if (event.key !== 'Enter' || listOptions.value.length) {
       onListKeydown(event);
     }
   }

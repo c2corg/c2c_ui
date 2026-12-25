@@ -139,6 +139,15 @@ describe('namesElsewhere', () => {
     expect(namesElsewhere('summary', { summary: 'Un autre parking', description: parking }, [])).toEqual([]);
   });
 
+  it('counts the links by address, as the API', () => {
+    const address = 'https://www.camptocamp.org/routes/57196';
+    const linked = `Taoudeni [voir](${address})`;
+    expect(namesElsewhere('summary', { summary: linked, description }, [])).toEqual([]);
+    expect(namesElsewhere('summary', { summary: 'Taoudeni', description: `[Taoudeni](${address}/fr)` }, [])).toEqual([
+      { name: 'Taoudeni', field: 'description', linked: true },
+    ]);
+  });
+
   it('ignores accents and case, and does not find a name in the words of a link', () => {
     const texts = { summary: 'Rappels de Torquemada', description: '[[routes/54879|Torquémada]]' };
     expect(namesElsewhere('summary', texts, [])).toHaveLength(1);
