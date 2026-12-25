@@ -138,9 +138,7 @@
       :class="['mobile-mode-' + displayMode, displayMode === 'map' ? 'fills-window' : 'fills-window-from-tablet']"
     >
       <div v-if="showResults" class="column documents-container" :class="showMap ? 'is-8 is-7-widescreen' : 'is-12'">
-        <div v-if="store.loading || starting" class="loading has-text-centered" data-test="loading">
-          <spinner-icon />
-        </div>
+        <loading-animation v-if="store.loading || starting" data-test="loading" />
         <div v-else-if="store.error" class="notification is-danger is-light" data-test="error">
           {{ $gettext('An error occurred, please try again') }}
         </div>
@@ -609,10 +607,6 @@ onBeforeUnmount(() => {
 }
 
 .empty,
-.loading {
-  margin: var(--c2c-size-6) 0;
-}
-
 .without-location {
   color: var(--c2c-grey-light);
 }

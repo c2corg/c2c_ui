@@ -283,7 +283,8 @@
         @close="closeListToText"
       />
 
-      <markdown class="preview" v-if="preview && !cookerPromise.error" :content="cooked" />
+      <loading-animation v-if="preview && cookerPromise.loading" small />
+      <markdown class="preview" v-else-if="preview && !cookerPromise.error" :content="cooked" />
 
       <div
         v-if="preview && cookerPromise.error"
@@ -392,7 +393,7 @@ const cooked = computed(() => {
     return null;
   }
 
-  return cookerPromise.value.loading ? '<em>Loading...</em>' : (cookerPromise.value.response?.data.value as string);
+  return cookerPromise.value.response?.data.value as string;
 });
 
 // the textarea may be gone: a focused one removed with its form (back button) still fires change

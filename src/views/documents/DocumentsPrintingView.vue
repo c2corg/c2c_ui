@@ -18,7 +18,7 @@
     <div :class="['documents-container', includeImages ? 'print-image' : '']">
       <div v-for="(doc, index) in promises" :key="index" class="column">
         <div v-if="pageBreaks && (index > 0 || summaryVisibility)" class="page-break" />
-        <loading-notification :promise="doc.promise" />
+        <loading-notification :promise="doc.promise" small />
         <component
           v-if="doc.promise.data"
           :is="documentViews[documentType]"

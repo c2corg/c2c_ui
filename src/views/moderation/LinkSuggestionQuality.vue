@@ -3,7 +3,7 @@
     <template #title>{{ $gettext('Quality of the suggestions') }}</template>
 
     <div v-if="error" class="notification is-danger" v-translate>The measures could not be loaded.</div>
-    <div v-else-if="!stats" class="has-text-centered"><span class="button is-loading is-white" /></div>
+    <loading-animation v-else-if="!stats" small />
     <template v-else>
       <h3 class="title is-5" v-translate>Rules</h3>
       <p class="mb-2 is-size-7 has-text-grey">

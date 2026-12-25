@@ -29,9 +29,7 @@
 
       <outings-stats-part v-if="outings[activeTab]" :outings="outings[activeTab]" :activity="activeTab" />
     </div>
-    <div v-else-if="promise !== null">
-      <span v-translate>Loading...</span>
-    </div>
+    <loading-animation v-else-if="promise !== null" />
     <div v-else>
       <div>
         <span v-translate>No result found</span>

@@ -55,7 +55,13 @@ describe('TrackersView', () => {
   it('shows device names without the vendor names in the latest activity summary', async () => {
     const wrapper = mount(TrackersView, {
       global: {
-        stubs: { ApplicationCard: true, FaIcon: true, HtmlHeader: true, IconHeightDiffUp: true, SpinnerIcon: true },
+        stubs: {
+          ApplicationCard: true,
+          FaIcon: true,
+          HtmlHeader: true,
+          IconHeightDiffUp: true,
+          LoadingAnimation: true,
+        },
         directives: { translate: {} },
         config: {
           globalProperties: {

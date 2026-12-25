@@ -7,7 +7,7 @@
       </router-link>
     </h4>
     <div :class="{ wide: wide }">
-      <loading-notification :promise="promise" />
+      <loading-notification :promise="promise" small />
       <div v-if="topics">
         <a
           class="forum-row"

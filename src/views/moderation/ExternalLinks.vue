@@ -523,7 +523,7 @@
         >
           More
         </button>
-        <span v-else-if="page.loading" class="button is-loading is-white" />
+        <loading-animation v-else-if="page.loading" small />
       </div>
     </div>
   </div>

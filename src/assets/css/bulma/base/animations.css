@@ -2,6 +2,13 @@
 
 /* Bulma Base */
 
+/* the ring of a button for a user who asked for less motion: a still one would look stuck */
+@keyframes spinner-fade {
+  50% {
+    opacity: 0.3;
+  }
+}
+
 @keyframes spinAround {
   from {
     transform: rotate(0deg);

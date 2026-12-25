@@ -447,7 +447,7 @@
           </small>
         </li>
       </ul>
-      <div v-else v-translate>Loading...</div>
+      <loading-animation v-else small />
     </div>
 
     <!-- without a network: said next to the layer switcher, which tells what each layer shows (offlineStatus) -->

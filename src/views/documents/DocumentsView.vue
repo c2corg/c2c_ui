@@ -94,7 +94,15 @@
         }"
         :style="hasCustomWidth ? { '--results-width': `${splitter.width.value}%` } : undefined"
       >
-        <loading-notification :promise="promise" />
+        <template v-if="showSkeletons">
+          <p class="is-sr-only" role="status">{{ $gettext('Loading...') }}</p>
+          <div class="columns is-multiline is-variable is-1 cards-list">
+            <div v-for="n in 6" :key="n" class="column card-container" :class="cardColumnClass">
+              <skeleton-card :image="false" />
+            </div>
+          </div>
+        </template>
+        <loading-notification v-else :promise="promise" />
 
         <image-cards
           v-if="documents && !listMode && documentType === 'image'"
@@ -109,11 +117,7 @@
           <div
             v-for="(document, index) in documents.documents"
             :key="index"
-            :class="{
-              'is-full': showMap && cardsSingleColumn,
-              'is-full-mobile is-half-tablet': showMap && !cardsSingleColumn,
-              'is-full-mobile is-one-third-tablet is-one-quarter-widescreen': !showMap,
-            }"
+            :class="cardColumnClass"
             class="column card-container"
             @mouseenter="highlightedDocument = document"
             @mouseleave="highlightedDocument = undefined"
@@ -185,6 +189,7 @@ import QueryItems from './utils/QueryItems.vue';
 import { normalizedPageQuery } from './utils/page-query';
 import { MAX_RESULTS_WIDTH, MIN_RESULTS_WIDTH, useResultsSplitter } from './utils/results-splitter';
 
+import SkeletonCard from '@/components/cards/SkeletonCard.vue';
 import type C2cMap from '@/components/map/C2cMap.vue';
 import { searchOverlayFilters } from '@/components/map/density-overlays';
 import { LazyMapView } from '@/components/map/lazy-map-view';
@@ -245,7 +250,17 @@ const CARDS_SINGLE_COLUMN_BELOW = 640;
 const cardsSingleColumn = computed(
   () => hasCustomWidth.value && (splitter.pixelWidth.value ?? Infinity) < CARDS_SINGLE_COLUMN_BELOW
 );
+// the width of a card, with or without the map beside
+const cardColumnClass = computed(() => ({
+  'is-full': showMap.value && cardsSingleColumn.value,
+  'is-full-mobile is-half-tablet': showMap.value && !cardsSingleColumn.value,
+  'is-full-mobile is-one-third-tablet is-one-quarter-widescreen': !showMap.value,
+}));
 const documents = computed(() => promise.value.data);
+// grey cards while the documents load; the images have no card shape, the list has its table
+const showSkeletons = computed(
+  () => !promise.value.data && !promise.value.error && !listMode.value && documentType.value !== 'image'
+);
 const documentType = computed(() => String(route.name).slice(0, -1));
 const documentAreGeoLocalized = computed(() => constants.objectDefinitions[documentType.value].geoLocalized === true);
 

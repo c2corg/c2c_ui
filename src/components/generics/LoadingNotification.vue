@@ -1,6 +1,6 @@
 <template>
   <div>
-    <div v-if="!promise.data && !promise.error" class="notification is-primary">Loading</div>
+    <loading-animation v-if="!promise.data && !promise.error" :small="small" />
 
     <not-found v-else-if="isNotFound || isDeleted" :deleted="isDeleted" />
 
@@ -13,6 +13,8 @@
 <script setup lang="ts">
 import { computed, type PropType } from 'vue';
 
+import LoadingAnimation from './LoadingAnimation.vue';
+
 import NotFound from '@/views/static-views/NotFoundView.vue';
 
 const props = defineProps({
@@ -22,6 +24,11 @@ const props = defineProps({
       error?: { message?: string; response?: { status?: number } };
     }>,
     required: true,
+  },
+  // the small loading animation: a panel, a list with items already
+  small: {
+    type: Boolean,
+    default: false,
   },
 });
 
