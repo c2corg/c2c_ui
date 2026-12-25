@@ -326,7 +326,7 @@ import { caretBox, useWikilinkAutocomplete } from './wikilink-autocomplete';
 import c2c from '@/js/apis/c2c';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { LINK_SUGGESTIONS } from '@/js/composables/link-suggestions';
-import { useVisibleArea } from '@/js/composables/visible-area';
+import { readVisibleArea, useVisibleArea } from '@/js/composables/visible-area';
 import cooker from '@/js/cooker';
 import type { Image } from '@/js/image-urls';
 import { excerptParts, remap, wikiLinkFor, type EditorSuggestion } from '@/js/link-suggestions';
@@ -445,6 +445,7 @@ onMounted(() => {
     resizeObserver = new ResizeObserver(() => placeOverlay());
     resizeObserver.observe(textarea.value!);
   }
+  placeBar();
   window.visualViewport?.addEventListener('resize', placeBar);
   window.visualViewport?.addEventListener('scroll', placeBar);
   // a browser which shrinks the page above the keyboard may only say so to the window
@@ -797,8 +798,9 @@ function placeCard() {
 
 // the bar of a phone: at the bottom of what the keyboard leaves visible
 function placeBar() {
-  const viewport = window.visualViewport;
-  if (!(card.value || listOpen.value) || !isPhone.value || !viewport) {
+  // read even without a bar: it notes the sizes without a keyboard
+  const visible = readVisibleArea();
+  if (!(card.value || listOpen.value) || !isPhone.value || !visible) {
     return;
   }
   // with a keyboard, its top is the bottom of the visual viewport: the bar ends there, over the bottom bar of the app
@@ -807,10 +809,9 @@ function placeBar() {
   // page over the keyboard (the visual viewport shorter) or shrinks the page above it (the app's bottom bar then
   // above the keyboard): the text focused tells the keyboard in both cases. Without one, above the bottom bar of the
   // app (the CSS)
-  const keyboard =
-    document.activeElement === textarea.value || window.innerHeight - viewport.height - viewport.offsetTop > 1;
+  const keyboard = document.activeElement === textarea.value || window.innerHeight - visible.height - visible.top > 1;
   barStyle.value = keyboard
-    ? { top: `${viewport.offsetTop + viewport.height}px`, bottom: 'auto', transform: 'translateY(-100%)' }
+    ? { top: `${visible.top + visible.height}px`, bottom: 'auto', transform: 'translateY(-100%)' }
     : {};
 }
 

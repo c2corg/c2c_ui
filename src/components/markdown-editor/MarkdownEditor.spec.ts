@@ -614,6 +614,43 @@ describe('MarkdownEditor, Missing links', () => {
     vi.unstubAllGlobals();
   });
 
+  // the sizes given by Chrome 159 on Android, the address bar (56px) hidden before the tap
+  it('on a phone, keeps the bar above the keyboard when the address bar comes back with it', async () => {
+    const viewport = Object.assign(new EventTarget(), { height: 842, offsetTop: 0, width: 411, scale: 1 });
+    vi.stubGlobal('visualViewport', viewport);
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('max-width'), media: query }));
+    vi.stubGlobal('innerHeight', 841);
+    const pageHeight = vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(785);
+    const { wrapper } = mountWithSuggestions();
+    await wrapper.find('.expand').trigger('click');
+    (wrapper.get('textarea').element as HTMLTextAreaElement).focus();
+    await clickAt(wrapper, 15);
+    const bar = wrapper.get('.link-card');
+    expect(bar.attributes('style')).toContain('top: 842px');
+
+    // 490px said visible, 434px really
+    pageHeight.mockReturnValue(841);
+    Object.assign(viewport, { height: 490, offsetTop: 28 });
+    viewport.dispatchEvent(new Event('resize'));
+    await flushPromises();
+    expect(bar.attributes('style')).toContain('top: 462px');
+    expect((wrapper.element as HTMLElement).style.height).toBe('434px');
+
+    // closed and opened again, the address bar shown: the right sizes
+    pageHeight.mockReturnValue(785);
+    vi.stubGlobal('innerHeight', 785);
+    for (const height of [786, 434]) {
+      Object.assign(viewport, { height, offsetTop: 0 });
+      viewport.dispatchEvent(new Event('resize'));
+      await flushPromises();
+      expect(bar.attributes('style')).toContain(`top: ${height}px`);
+      expect((wrapper.element as HTMLElement).style.height).toBe(`${height}px`);
+    }
+    wrapper.unmount();
+    pageHeight.mockRestore();
+    vi.unstubAllGlobals();
+  });
+
   it('on a phone, a tap on the bar out of its buttons keeps the focus (and the keyboard) in the text', async () => {
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('max-width'), media: query }));
     const { wrapper } = mountWithSuggestions();
