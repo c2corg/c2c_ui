@@ -11,18 +11,19 @@ const SIZE = 512;
 /** The colours of a slope layer: [from this slope in degrees, colour], each up to the next one */
 export type SlopePalette = [number, string][];
 
-// eslo14, from 20° to 65°+ (CC0, https://github.com/eslopemap/eslope)
+// the colours of eslo14 (CC0, https://github.com/eslopemap/eslope), from 20° to 65°+ in steps of our own: whole
+// degrees only (paletteTable)
 export const ESLOPE_PALETTE: SlopePalette = [
   [20, '#c0ffff'],
   [24, '#57ffff'],
-  [28, '#00d3db'],
-  [31, '#fffa32'],
-  [34, '#ffc256'],
-  [37, '#fd7100'],
-  [40, '#ff0000'],
-  [43, '#e958ff'],
-  [47, '#a650ff'],
-  [52, '#5e1eff'],
+  [27, '#00d3db'],
+  [30, '#fffa32'],
+  [33, '#ffc256'],
+  [36, '#fd7100'],
+  [39, '#ff0000'],
+  [42, '#e958ff'],
+  [46, '#a650ff'],
+  [51, '#5e1eff'],
   [57, '#0000ff'],
   [65, '#aaaaaa'],
 ];

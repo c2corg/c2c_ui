@@ -125,9 +125,11 @@ export function parseMapUrl(query: LocationQuery): Partial<MapUrlState> {
 
   if (query.slopes !== undefined) {
     const known = new Set(mapSlopeLayers.map((layer) => layer.title));
+    // one at a time: of the several of an older link or stored setting, the last one chosen
     state.slopes = list(query.slopes)
       .map((id) => slopeTitles[id])
-      .filter((title) => title && known.has(title));
+      .filter((title) => title && known.has(title))
+      .slice(-1);
   }
 
   if (query.overlays !== undefined) {

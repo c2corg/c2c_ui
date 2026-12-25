@@ -547,7 +547,6 @@ describe('C2cMap, CampTopo', () => {
       expect(checked()).toBe('Hike');
       expect(shown('hiking')).toBe('visible');
 
-      await toggleSlope(wrapper, 'IGN Slopes');
       await toggleSlope(wrapper, 'SwissTopo Slopes');
       expect(checked()).toBe('MTB');
       expect(shown('mtb')).toBe('visible');
@@ -570,15 +569,15 @@ describe('C2cMap, CampTopo', () => {
       const { wrapper, map } = await mountMap({}, '/?layer=camptopo');
       expect(stack(map)).toEqual(GREY_OVER);
 
-      // one slope layer, then several: they keep their order in the same slot
+      // one slope layer, then another: in the same slot
       await toggleSlope(wrapper, 'IGN Slopes');
       expect(stack(map)).toEqual(IN_STYLE);
       expect(map.layout['grey-map']!.visibility).toBe('visible');
       expect(map.layout['IGN Slopes']!.visibility).toBe('visible');
       await toggleSlope(wrapper, 'SwissTopo Slopes');
       expect(stack(map)).toEqual(IN_STYLE);
+      expect(map.layout['IGN Slopes']!.visibility).toBe('none');
 
-      await toggleSlope(wrapper, 'IGN Slopes');
       await toggleSlope(wrapper, 'SwissTopo Slopes');
       expect(stack(map)).toEqual(GREY_OVER);
       // the grey map without slopes greys everything, as the raster maps
