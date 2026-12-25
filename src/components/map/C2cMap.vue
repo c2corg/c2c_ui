@@ -1322,6 +1322,8 @@ const protectionAreasOpacity = ref(initialDisplay.protectionOpacity ?? swissProt
 const shading = ref(false);
 // our shading: its strength (hillshade-exaggeration), set by the slider of its button
 const shadingStrength = ref(0.4);
+// the shading under CampTopo, not the user's to set
+const CAMPTOPO_SHADING = 0.35;
 
 const is3d = ref(false);
 // where the 3D view drew the flights of its paragliding tracks, once found: in the air, or draped on the ground
@@ -1593,7 +1595,8 @@ const attributions = computed(() => {
     if (protectionAreasVisible.value && online.value) shown.push(...swissProtectionLayers);
   }
   const credits = shown.filter(inView).map((layer) => layer.attribution);
-  if (is3d.value) credits.push(terrainSource.attribution);
+  // the relief: of the 3D terrain, and shaded under CampTopo
+  if (is3d.value || campTopoSelected.value) credits.push(terrainSource.attribution);
   // the tracks of the partner outings drawn
   if (partnerSources.value.length && !flyover.value) {
     credits.push($gettext('%{sources} contributors', { sources: partnerSources.value.join(', ') }));
@@ -2136,8 +2139,10 @@ function showLayers() {
   if (map.getLayer(CAMPTOPO_BACKGROUND)) set(CAMPTOPO_BACKGROUND, !underBase.value);
   // the flyover over the orthophoto alone: no shading, slopes, protection areas nor names over it
   const overlays = !flyover.value;
-  set('shading', is3d.value && shading.value && overlays);
-  map.setPaintProperty('shading', 'hillshade-exaggeration', shadingStrength.value);
+  // and under the slopes of CampTopo, whose style is flat without a relief: at a strength of its own, the setting is 3D's
+  const campTopo = campTopoDrawn();
+  set('shading', (campTopo && !AUTOMATED) || (is3d.value && shading.value && overlays));
+  map.setPaintProperty('shading', 'hillshade-exaggeration', campTopo ? CAMPTOPO_SHADING : shadingStrength.value);
   for (const layer of mapSlopeLayers) {
     set(layer.title, overlays && shownSlopes.value.includes(layer.title));
     map.setPaintProperty(layer.title, 'raster-opacity', slopesOpacity.value[layer.title]);

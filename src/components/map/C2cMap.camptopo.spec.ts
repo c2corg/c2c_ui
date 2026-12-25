@@ -587,5 +587,29 @@ describe('C2cMap, CampTopo', () => {
       expect(warn).toHaveBeenCalledTimes(1);
       wrapper.unmount();
     });
+
+    it('is shaded at a strength of its own, the relief credited, in 2D only', async () => {
+      const { wrapper, map } = await mountMap({ documents: [route], show3d: true });
+      const credits = () => wrapper.find('.ol-attribution').text();
+      expect(map.layout.shading!.visibility).toBe('none');
+      expect(credits()).not.toContain('Mapterhorn');
+
+      await choose(wrapper, 'CampTopo');
+      expect(map.layout.shading!.visibility).toBe('visible');
+      expect(map.paint.shading!['hillshade-exaggeration']).toBe(0.35);
+      expect(credits()).toContain('Mapterhorn');
+      expect(credits()).toContain('Cartes.app');
+
+      // 3D has its own settings: its shading off, and the strength of its slider
+      await wrapper.find('.ol-control-3d button').trigger('click');
+      await flushPromises();
+      expect(map.layout.shading!.visibility).toBe('none');
+      expect(map.paint.shading!['hillshade-exaggeration']).toBe(0.4);
+      await wrapper.find('.ol-control-3d button').trigger('click');
+      await flushPromises();
+      await choose(wrapper, 'OpenTopoMap');
+      expect(map.layout.shading!.visibility).toBe('none');
+      wrapper.unmount();
+    });
   });
 });

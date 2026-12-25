@@ -59,7 +59,7 @@ anchors.lines)`) and the sheet of the map (`OverlaySheet`: the cards of the over
   [camptopo](https://github.com/c2corg/camptopo) on the vector tiles of cartes.app, offered only where `campTopoStyle`
   is configured (`vite.config.ts`; in production, `docker/runtime-config.sh`). Its layers go under the grey map, ids
   prefixed `camptopo:`; one vector map is on the map at a time, that one or the one of the 3D view. The relief is the
-  app's: the slopes, moved to the `c2c-relief` anchor of the style (`arrangeRelief()`); with slopes, the
+  app's: a hillshade and the slopes, moved to the `c2c-relief` anchor of the style (`arrangeRelief()`); with slopes, the
   grey map stops there too, but the published style draws the sea under that anchor, so the sea is greyed (lakes are
   not). While the style loads, the raster map shown before stays (OpenTopoMap at first), and OpenTopoMap is shown if it
   does not come. Its settings (Base, Ski, Hike, MTB) are part of the id in the URL (`?layer=camptopo-ski`).
