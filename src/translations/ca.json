@@ -1973,7 +1973,7 @@
     "Source unavailable": "Font no disponible",
     "Source:": {
       "$$noContext": "Document a fusionar (font):",
-      "data": "Document a fusionar (font):"
+      "data": "Font:"
     },
     "South side: %{elevation}": "Vessant sud: %{elevation}",
     "Spam word in the title": "Paraula de correu brossa al títol",
@@ -2396,6 +2396,9 @@
     "Total time": "Temps total",
     "Touch mode: a tap adds a point at the centre of the map; a tapped point follows the map": "Mode tàctil: un toc afegeix un punt al centre del mapa; un punt tocat segueix el mapa",
     "Trace": "Traça GPS",
+    "Track": {
+      "Map feature": "Traça"
+    },
     "Track shown on the map": "Traça mostrada al mapa",
     "Track slope": "Pendent de la traça",
     "Track used": "Traça utilitzada",
