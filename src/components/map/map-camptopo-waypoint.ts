@@ -7,9 +7,33 @@ import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { fromLonLat } from '@/js/geo/projection';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
-// a waypoint this close to the point, in meters on the ground, is taken for it: OpenStreetMap and the site do not put a
-// summit or a hut at quite the same place
-export const SAME_WAYPOINT_METERS = 50;
+// How far the waypoint of a point may be, in meters on the ground. OpenStreetMap and the site do not put a summit or a hut
+// at quite the same place: one of its kind and name is taken for it much further than one of another name, which may as
+// well be a neighbouring summit
+export const SAME_NAME_METERS = 300;
+export const NEARBY_METERS = 100;
+
+// the types of waypoints one place may have been given, in OpenStreetMap or on the site
+const HUT_TYPES = ['hut', 'gite', 'shelter', 'bivouac'];
+const kinTypes = (type: string) => (HUT_TYPES.includes(type) ? HUT_TYPES : [type]);
+
+// the words two writings of a name often differ by
+const ARTICLES = new Set(['le', 'la', 'les', 'l', 'de', 'du', 'des', 'd']);
+// without capitals, accents, punctuation and articles
+const simplified = (name: string) =>
+  name
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word && !ARTICLES.has(word))
+    .join(' ');
+
+export interface WaypointAround {
+  waypoint: C2cDocument;
+  /** It has the name of the point too: it is that place. If not, it is only close to it */
+  samePlace: boolean;
+}
 
 /** The form of a new waypoint of the type of a point, with its name, elevation and place */
 export function newWaypointLocation(feature: CampTopoFeature, title: string | null, lang: string) {
@@ -28,30 +52,43 @@ export function newWaypointLocation(feature: CampTopoFeature, title: string | nu
   };
 }
 
-/** The waypoint nearest to a place, if one is within SAME_WAYPOINT_METERS of it, of any type */
-export async function findWaypointAt(
-  lonLat: [number, number],
+/**
+ * The waypoint of the site for a point, among those of its kind: the nearest of its name within SAME_NAME_METERS, else
+ * the nearest of any name within NEARBY_METERS
+ */
+export async function findWaypointAround(
+  feature: CampTopoFeature,
   lang: string,
   signal?: AbortSignal
-): Promise<C2cDocument | null> {
+): Promise<WaypointAround | null> {
+  const lonLat = feature.lonLat!;
   const [x, y] = fromLonLat(lonLat) as [number, number];
   // a meter of Web Mercator is shorter on the ground, away from the equator
-  const reach = SAME_WAYPOINT_METERS / Math.cos((lonLat[1] * Math.PI) / 180);
-  const bbox = [x - reach, y - reach, x + reach, y + reach].map(Math.round).join(',');
-  const { data } = await (c2c.waypoint as DocumentService).getAll({ bbox, limit: 30, pl: lang }, signal);
+  const scale = 1 / Math.cos((lonLat[1] * Math.PI) / 180);
+  const bbox = [-1, -1, 1, 1].map((side, i) => Math.round((i % 2 ? y : x) + side * SAME_NAME_METERS * scale)).join(',');
+  const types = kinTypes(feature.waypointType);
+  const { data } = await (c2c.waypoint as DocumentService).getAll(
+    { bbox, wtyp: types.join(','), limit: 100, pl: lang },
+    signal
+  );
+  // in any of its languages
+  const names = new Set(Object.values(feature.names).map(simplified).filter(Boolean));
 
-  let nearest: C2cDocument | null = null;
-  let shortest = reach;
-  for (const waypoint of data.documents as C2cDocument[]) {
-    // a virtual waypoint is not a place
-    if (waypoint.waypoint_type === 'virtual' || !waypoint.geometry?.geom) continue;
-    const [waypointX, waypointY] = (JSON.parse(waypoint.geometry.geom) as { coordinates: [number, number] })
-      .coordinates;
-    const away = Math.hypot(waypointX - x, waypointY - y);
-    if (away <= shortest) {
-      nearest = waypoint;
-      shortest = away;
-    }
-  }
-  return nearest;
+  const around = (data.documents as C2cDocument[])
+    .filter((waypoint) => types.includes(waypoint.waypoint_type!) && waypoint.geometry?.geom)
+    .map((waypoint) => {
+      const [waypointX, waypointY] = (JSON.parse(waypoint.geometry!.geom!) as { coordinates: [number, number] })
+        .coordinates;
+      return {
+        waypoint,
+        meters: Math.hypot(waypointX - x, waypointY - y) / scale,
+        samePlace: !!waypoint.locales?.some((locale) => names.has(simplified(locale.title ?? ''))),
+      };
+    })
+    .sort((a, b) => a.meters - b.meters);
+
+  const found =
+    around.find((item) => item.samePlace && item.meters <= SAME_NAME_METERS) ??
+    around.find((item) => item.meters <= NEARBY_METERS);
+  return found ? { waypoint: found.waypoint, samePlace: found.samePlace } : null;
 }

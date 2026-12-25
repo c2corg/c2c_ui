@@ -15,18 +15,43 @@
     <template v-if="name || feature.ref || feature.private" #subtitle>
       <span class="camptopo-feature-kind">{{ subtitle }}</span>
     </template>
+    <!-- close to it, but not known to be it -->
+    <p v-if="found && !found.samePlace" class="camptopo-feature-nearby">
+      <translated-parts :message="$gettext('Nearby waypoint: %{name}')">
+        <template #name>
+          <!-- its sheet here; the page, in another tab -->
+          <a
+            :href="router.resolve({ name: 'waypoint', params: { id: found.waypoint.document_id } }).href"
+            @click.exact.prevent="$emit('existing-waypoint', found.waypoint)"
+            >{{ $documentUtils.getDocumentTitle(found.waypoint, language) }}</a
+          >
+        </template>
+      </translated-parts>
+    </p>
     <template v-if="canCreate || feature.osmUrl" #actions>
+      <!-- holds the place of the button until it is known whether the waypoint exists -->
+      <span v-if="looking" class="button camptopo-feature-looking">
+        <span role="status" :aria-label="$gettext('Loading...')">
+          <fa-icon icon="hourglass-half" />
+        </span>
+      </span>
       <button
-        v-if="canCreate"
+        v-else-if="found?.samePlace"
         type="button"
+        class="button is-primary camptopo-feature-existing"
+        @click="$emit('existing-waypoint', found.waypoint)"
+      >
+        {{ $gettext('See waypoint') }}
+      </button>
+      <router-link
+        v-else-if="location"
         class="button is-primary camptopo-feature-create"
-        :class="{ 'is-loading': looking }"
-        :disabled="looking"
-        @click="createWaypoint"
+        :to="location"
+        :target="openInNewTab ? '_blank' : undefined"
       >
         <fa-icon class="mr-2" icon="plus" />
         {{ $gettext('Create waypoint') }}
-      </button>
+      </router-link>
       <a v-if="feature.osmUrl" class="button" :href="feature.osmUrl" target="_blank" rel="noopener">
         {{ $gettext('See on OpenStreetMap') }}
         <fa-icon class="ml-2" icon="external-link-alt" />
@@ -36,29 +61,31 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
 import DocumentSheet from './DocumentSheet.vue';
 import type { CampTopoFeature, CampTopoKind } from './map-camptopo-features';
-import { findWaypointAt, newWaypointLocation } from './map-camptopo-waypoint';
+import { findWaypointAround, newWaypointLocation, type WaypointAround } from './map-camptopo-waypoint';
 
+import TranslatedParts from '@/components/generics/TranslatedParts.vue';
 import IconWaypointType from '@/components/generics/icons/IconWaypointType.vue';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
 const props = defineProps<{ feature: CampTopoFeature; openInNewTab?: boolean }>();
-const emit = defineEmits<{ close: []; 'existing-waypoint': [waypoint: C2cDocument] }>();
+defineEmits<{ close: []; 'existing-waypoint': [waypoint: C2cDocument] }>();
 
-const { $gettext, $language, $user } = useGlobalProperties();
+const { $gettext, $language, $user, $documentUtils } = useGlobalProperties();
 const router = useRouter();
 
+const language = computed(() => $language.current ?? 'en');
+
 const name = computed(() => {
-  const language = $language.current ?? 'en';
   const { names } = props.feature;
   // as the map writes it (the style): the English name for one in another script
   const local = names.name && !/\p{Script=Latin}/u.test(names.name) ? (names['name:en'] ?? names.name) : names.name;
-  return names[`name:${language === 'zh_CN' ? 'zh' : language}`] ?? local ?? null;
+  return names[`name:${language.value === 'zh_CN' ? 'zh' : language.value}`] ?? local ?? null;
 });
 
 // the types of waypoints of the site where they say it
@@ -116,42 +143,49 @@ const tiles = computed(() => [
 
 // a point has a place for one, and the form of a new one asks to be signed in
 const canCreate = computed(() => !!props.feature.lonLat && $user.isLogged);
-// whether there is one already is being asked
+const location = computed(() =>
+  canCreate.value ? newWaypointLocation(props.feature, name.value, language.value) : null
+);
+
+// whether there is one already is asked as soon as the card opens
 const looking = ref(false);
+const found = shallowRef<WaypointAround | null>(null);
 let request: AbortController | null = null;
 
-function stopLooking() {
+async function lookUp() {
   request?.abort();
   request = null;
+  found.value = null;
+  looking.value = canCreate.value;
+  if (!canCreate.value) return;
+  const current = (request = new AbortController());
+  // without an answer, the form is offered all the same: its map shows the waypoints around
+  const answer = await findWaypointAround(props.feature, language.value, current.signal).catch(() => null);
+  // the card closed, or showing another feature
+  if (current !== request) return;
+  found.value = answer;
   looking.value = false;
 }
-// the card closed, or showing another feature: the answer is no longer wanted
-watch(() => props.feature, stopLooking);
-onBeforeUnmount(stopLooking);
+watch([() => props.feature, canCreate], lookUp, { immediate: true });
+onBeforeUnmount(() => {
+  request?.abort();
+  request = null;
+});
+</script>
 
-// the form of a new waypoint, filled with the feature; or, where there is one already, its sheet
-async function createWaypoint() {
-  const { feature, openInNewTab } = props;
-  const language = $language.current ?? 'en';
-  const location = newWaypointLocation(feature, name.value, language);
-  // opened with the click: a browser blocks a tab opened after an answer of the API
-  const tab = openInNewTab ? window.open('', '_blank') : null;
-  const current = (request = new AbortController());
-  looking.value = true;
-  // without an answer, the form opens all the same: its map shows the waypoints around
-  const existing = await findWaypointAt(feature.lonLat!, language, current.signal).catch(() => null);
-  if (current !== request) {
-    tab?.close();
-    return;
-  }
-  stopLooking();
-  if (existing) {
-    tab?.close();
-    emit('existing-waypoint', existing);
-  } else if (tab) {
-    tab.location.href = window.location.origin + router.resolve(location).href;
-  } else {
-    router.push(location);
+<style scoped>
+.camptopo-feature-nearby {
+  font-size: 0.9rem;
+}
+
+/* a button not seen, for the size of the one to come: only the hourglass in it is */
+.camptopo-feature-looking.button {
+  visibility: hidden;
+
+  > span {
+    visibility: visible;
+    color: var(--c2c-grey);
+    opacity: 0.6;
   }
 }
-</script>
+</style>

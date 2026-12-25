@@ -526,7 +526,7 @@ describe('C2cMap, the features of CampTopo', () => {
     });
   });
 
-  it('offers a new waypoint to a signed in user, and shows the one there already in its place', async () => {
+  it('offers a new waypoint to a signed in user, and shows the one there already in place of its card', async () => {
     const mounted = await mountMap();
     (mounted.wrapper.vm as unknown as { $user: { isLogged: boolean } }).$user.isLogged = true;
     const [x, y] = fromLonLat(geometry.coordinates);
@@ -537,6 +537,7 @@ describe('C2cMap, the features of CampTopo', () => {
             document_id: 7,
             type: 'w',
             waypoint_type: 'summit',
+            locales: [{ lang: 'fr', title: 'Aiguille' }],
             geometry: { geom: JSON.stringify({ type: 'Point', coordinates: [x, y] }) },
           },
         ],
@@ -547,13 +548,49 @@ describe('C2cMap, the features of CampTopo', () => {
     mounted.under(peak);
     await click(mounted.map);
 
-    await mounted.wrapper.find('.camptopo-feature-create').trigger('click');
+    await mounted.wrapper.find('.camptopo-feature-existing').trigger('click');
     await flushPromises();
 
     expect(card(mounted).exists()).toBe(false);
     expect(mounted.wrapper.find('.map-document-sheet').exists()).toBe(true);
     expect(mounted.router.currentRoute.value.name).not.toBe('waypoint-add');
     mounted.wrapper.unmount();
+  });
+
+  it('keeps the sheet a button of the card opens below a low map, the card gone by then', async () => {
+    let resized: (width: number, height: number) => void = () => {};
+    const observer = globalThis.ResizeObserver;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: ResizeObserverCallback) {
+          resized = (width, height) =>
+            callback([{ contentRect: { width, height }, target: document.body } as never], this as never);
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      }
+    );
+    const mounted = await mountMap();
+    resized(390, 300);
+    await flushPromises();
+    mounted.under(peak);
+    await click(mounted.map);
+    // the click of such a button: the browser has redrawn the page by the time it gets to the document
+    const button = document.body.appendChild(document.createElement('button'));
+    button.addEventListener('click', () => button.remove());
+    const sheet = () => mounted.wrapper.find('.document-sheet');
+    button.click();
+    await flushPromises();
+
+    expect(sheet().exists()).toBe(true);
+    // a click elsewhere in the page still closes it
+    document.body.click();
+    await flushPromises();
+    expect(sheet().exists()).toBe(false);
+    mounted.wrapper.unmount();
+    vi.stubGlobal('ResizeObserver', observer);
   });
 
   it('waits for a second tap, which zooms, and keeps the links of the card off the click a phone sends', async () => {

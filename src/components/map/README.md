@@ -83,9 +83,11 @@ anchors.lines)`) and the sheet of the map (`OverlaySheet`: the cards of the over
   (`takesAllClicks`, the forecast) leaves CampTopo nothing. A ski route found under the click takes the place of the
   card, unless the user closed it first.
 
-- The card of a point offers a signed-in user to create a waypoint there (`map-camptopo-waypoint.ts`): the form of a new
-  one, filled from its URL (`prefill-from-query.ts`: type, name, elevation, `lon` and `lat`), or, where a waypoint is
-  within 50 m, the sheet of that one.
+- For a signed-in user, the card of a point asks the site, as it opens, for a waypoint of its kind there
+  (`map-camptopo-waypoint.ts`; huts, gîtes, shelters and bivouacs are one kind). One with the same name within 300 m is
+  taken for it, and the card opens its sheet. Else the card offers to create one: the form of a new waypoint, filled
+  from its URL (`prefill-from-query.ts`: type, name, elevation, `lon` and `lat`), beside a link to the nearest one
+  within 100 m, if any.
 
 - Shift+click: MapLibre's box zoom takes Shift+press and suppresses the click after it, so the map makes the click itself
   when the pointer did not move (`onShiftClick`); a drag zooms to the box as before.

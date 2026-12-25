@@ -2941,7 +2941,10 @@ useEscapeLayer(
   () => (sheetFromChooser.value ? backToTrackPanel() : closeSheet())
 );
 function onSheetOutsideClick(event: MouseEvent) {
-  if (!sheetBelow.value || rootElementEl.value?.contains(event.target as Node)) return;
+  const target = event.target as Node;
+  // gone from the page with its own click: a button of a sheet which opens another one. A click of the user is heard here
+  // after the page is drawn again
+  if (!sheetBelow.value || !target.isConnected || rootElementEl.value?.contains(target)) return;
   if (sheetDocument.value) closeSheet();
   else closeTrackPanel();
   if (routeSheetShown.value) closeRouteSheet();
