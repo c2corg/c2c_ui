@@ -3,7 +3,7 @@
     <h2 class="title is-2">
       <span>{{ $gettext('Associated routes') }}</span>
     </h2>
-    <div v-if="disableActivitySplit">
+    <search-results v-if="disableActivitySplit" :results="resultsOf(source)">
       <div
         v-for="route of source"
         :key="route.document_id"
@@ -12,7 +12,7 @@
         <pretty-route-link :route="route" hide-area />
         <partner-route-badge v-for="partner of partnerRoutesOf(route)" :key="partner.id" :route="partner" />
       </div>
-    </div>
+    </search-results>
     <template v-else>
       <div v-for="activity of Object.keys(routes)" :key="activity">
         <accordion-item>
@@ -23,14 +23,16 @@
             </h3>
           </template>
           <template #content>
-            <div
-              v-for="(route, i) of routes[activity]"
-              :key="i"
-              :class="{ 'with-other-sites': partnerRoutesOf(route).length }"
-            >
-              <pretty-route-link :route="route" hide-activities hide-area />
-              <partner-route-badge v-for="partner of partnerRoutesOf(route)" :key="partner.id" :route="partner" />
-            </div>
+            <search-results :results="resultsOf(routes[activity], activity)">
+              <div
+                v-for="(route, i) of routes[activity]"
+                :key="i"
+                :class="{ 'with-other-sites': partnerRoutesOf(route).length }"
+              >
+                <pretty-route-link :route="route" hide-activities hide-area />
+                <partner-route-badge v-for="partner of partnerRoutesOf(route)" :key="partner.id" :route="partner" />
+              </div>
+            </search-results>
           </template>
         </accordion-item>
       </div>
@@ -72,9 +74,11 @@
 import { computed, ref, toRef } from 'vue';
 import { useRoute } from 'vue-router';
 
+import SearchResults from '@/components/SearchResults.vue';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import config from '@/js/config';
 import { documentProperty } from '@/js/properties';
+import { completeResults } from '@/js/search-context';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import PrintButton from '@/views/documents/utils/PrintButton.vue';
 import PartnerRouteBadge from '@/views/portals/metaskirando/PartnerRouteBadge.vue';
@@ -138,6 +142,13 @@ const routes = computed(() => {
 
   return result;
 });
+
+// what the page of a route opened from the box goes through: the routes of the box, in its order (by title, which no
+// search of the API gives), of the activity it was opened from. Only the routes of a waypoint have a search
+function resultsOf(routes: C2cDocument[], activity?: string) {
+  const search = activity ? { ...query.value, act: activity } : query.value;
+  return completeResults('route', routes, props.document.type === 'w' ? search : null);
+}
 
 // the same routes on other sites, for a waypoint: next to the route of c2c each matches, or in a group of their own
 const { routes: partnerRoutes } = useOtherSites(

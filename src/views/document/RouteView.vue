@@ -151,6 +151,7 @@
 
         <tool-box :document="document" v-if="$screen.isMobile" />
 
+        <search-navigation-box />
         <comments-box :document="document" />
       </div>
       <document-print-license :document="document" />
@@ -174,6 +175,7 @@ import IsReachableByPublicTransportsBox from './utils/boxes/IsReachableByPublicT
 import MapBox from './utils/boxes/MapBox.vue';
 import RecentOutingsBox from './utils/boxes/RecentOutingsBox.vue';
 import RoutesBox from './utils/boxes/RoutesBox.vue';
+import SearchNavigationBox from './utils/boxes/SearchNavigationBox.vue';
 import ToolBox from './utils/boxes/ToolBox.vue';
 import TransportsBox from './utils/boxes/TransportsBox.vue';
 import WhenToGoBox from './utils/boxes/WhenToGoBox.vue';

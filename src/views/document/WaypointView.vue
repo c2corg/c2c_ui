@@ -148,6 +148,7 @@
         <recent-outings-box v-if="!isDraftView" :document="document" />
         <images-box v-if="!isDraftView" :document="document" />
         <tool-box :document="document" v-if="$screen.isMobile" />
+        <search-navigation-box />
         <comments-box v-if="!isDraftView" :document="document" />
         <document-print-license :document="document" />
       </div>
@@ -169,6 +170,7 @@ import IsReachableByPublicTransportsBox from './utils/boxes/IsReachableByPublicT
 import MapBox from './utils/boxes/MapBox.vue';
 import RecentOutingsBox from './utils/boxes/RecentOutingsBox.vue';
 import RoutesBox from './utils/boxes/RoutesBox.vue';
+import SearchNavigationBox from './utils/boxes/SearchNavigationBox.vue';
 import ToolBox from './utils/boxes/ToolBox.vue';
 import TransportsBox from './utils/boxes/TransportsBox.vue';
 import WaypointRestrictionsBox from './utils/boxes/WaypointRestrictionsBox.vue';

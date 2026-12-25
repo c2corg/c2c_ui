@@ -48,6 +48,8 @@
           <edit-link v-if="isEditable" :document="document" :lang="lang" :title="$gettext('Edit')">
             <icon-edit />
           </edit-link>
+
+          <search-navigation-arrows class="header-arrows" />
         </span>
         <h1 class="title is-1">
           <slot name="icon-document">
@@ -73,6 +75,7 @@ import DocumentVersionBanner from './DocumentVersionBanner.vue';
 import FavouriteButton from './FavouriteButton.vue';
 import FollowButton from './FollowButton.vue';
 import GotopButton from './GotopButton.vue';
+import SearchNavigationArrows from './SearchNavigationArrows.vue';
 import SocialNetworkSharing from './SocialNetworkSharing.vue';
 
 import ImagesUploader from '@/components/images-uploader/ImagesUploader.vue';
@@ -147,6 +150,13 @@ const title = computed(() => $documentUtils.getDocumentTitle(props.document, lan
 .button-bar > span,
 .button-bar > a {
   cursor: pointer;
+}
+
+/* set apart from the actions on the document */
+.button-bar > .header-arrows {
+  margin-left: 0.4rem;
+  padding-left: 0.6rem;
+  border-left: var(--c2c-card-border);
 }
 
 /* a button with nothing to show (no sharing on this browser) leaves no double gap */
