@@ -84,7 +84,7 @@ const global = () => ({
     LazyMapView: { name: 'LazyMapView', props: ['documents'], template: '<div class="map-stub" />' },
     InputDocument: {
       name: 'InputDocument',
-      props: ['documentType'],
+      props: ['documentType', 'waypointType', 'inputId'],
       emits: ['update:modelValue'],
       template: '<input class="input-document" />',
     },
@@ -186,6 +186,61 @@ describe('MissingAccesses', () => {
     expect(button(wrapper, 'More')).toBeUndefined();
   });
 
+  /** An answer given later */
+  const pending = () => {
+    let resolve: (value: unknown) => void = () => undefined;
+    const data = new ApiData(new Promise<never>((r) => (resolve = r as never)));
+    return { data, answer: (value: unknown) => resolve({ data: value }) };
+  };
+
+  it('asks the next page once the change being saved is saved', async () => {
+    const wrapper = await list([missing(1), missing(2)], 4);
+    const link = pending();
+    api.association.create.mockReturnValue(link.data);
+    await wrapper.find('.link').trigger('click');
+    api.moderator.getMissingAccesses.mockClear();
+    api.moderator.getMissingAccesses.mockReturnValue(answer({ total: 3, documents: [missing(3), missing(4)] }));
+    await button(wrapper, 'More')!.trigger('click');
+    await flushPromises();
+    expect(api.moderator.getMissingAccesses).not.toHaveBeenCalled();
+
+    link.answer({});
+    await flushPromises();
+    expect(api.moderator.getMissingAccesses).toHaveBeenCalledTimes(1);
+    expect(lastCall()![0]).toBe(1);
+    expect(wrapper.findAll('.missing-access')).toHaveLength(4);
+  });
+
+  it('asks the next page again when a change was undone meanwhile', async () => {
+    const wrapper = await list([missing(1), missing(2)], 5);
+    api.association.create.mockReturnValue(answer({}));
+    api.association.remove.mockReturnValue(answer({}));
+    await wrapper.find('.link').trigger('click');
+    await flushPromises();
+
+    const page = pending();
+    api.moderator.getMissingAccesses.mockReturnValueOnce(page.data);
+    await button(wrapper, 'More')!.trigger('click');
+    await flushPromises();
+    expect(lastCall()![0]).toBe(1);
+    await wrapper.find('.unlink').trigger('click');
+    await flushPromises();
+    api.moderator.getMissingAccesses.mockReturnValue(answer({ total: 5, documents: [missing(3), missing(4)] }));
+    page.answer({ total: 4, documents: [missing(3), missing(4)] });
+    await flushPromises();
+    expect(lastCall()![0]).toBe(2);
+    expect(wrapper.findAll('.missing-access')).toHaveLength(4);
+    expect(wrapper.find('.found').text()).toBe('Found: 5');
+    // the fifth one is still to come
+    expect(button(wrapper, 'More')).toBeDefined();
+  });
+
+  it('names the search of the area by its label', async () => {
+    const wrapper = await list([missing(1)]);
+    const id = wrapper.findComponent({ name: 'InputDocument' }).props('inputId');
+    expect(wrapper.find('.area-filter label').attributes('for')).toBe(id);
+  });
+
   it('tries again after an error', async () => {
     api.moderator.getMissingAccesses.mockReturnValue(failure());
     const wrapper = mount(MissingAccesses, { global: global() });
@@ -254,6 +309,7 @@ describe('MissingAccessItem', () => {
     expect(wrapper.text()).toContain('No access within 20 km.');
     await wrapper.find('.search-access').trigger('click');
     const input = wrapper.findComponent({ name: 'InputDocument' });
+    expect(input.props('waypointType')).toBe('access');
     const waypoint = { document_id: 7, type: 'w', waypoint_type: 'hut', locales: [{ lang: 'fr', title: 'Prarion' }] };
     input.vm.$emit('update:modelValue', waypoint);
     await flushPromises();
@@ -284,6 +340,22 @@ describe('MissingAccessItem', () => {
     expect(api.moderator.restoreMissingAccess).toHaveBeenCalledWith(1);
     expect(wrapper.findAll('.access')).toHaveLength(2);
     expect(wrapper.emitted('undone')).toHaveLength(1);
+  });
+
+  it('shows the reason sent, not the one typed meanwhile', async () => {
+    let saved: (value: unknown) => void = () => undefined;
+    api.moderator.dismissMissingAccess.mockReturnValue(
+      new ApiData(new Promise<never>((resolve) => (saved = resolve as never)))
+    );
+    const wrapper = item();
+    await wrapper.find('.dismiss').trigger('click');
+    await wrapper.find('.dismissal-form input').setValue('By boat');
+    await wrapper.find('.dismissal-form').trigger('submit');
+    await wrapper.find('.dismissal-form input').setValue('By lift');
+    saved({ data: {} });
+    await flushPromises();
+    expect(wrapper.find('.dismissal').text()).toContain('By boat');
+    expect(wrapper.find('.dismissal').text()).not.toContain('By lift');
   });
 
   it('leaves the list of the dismissed ones once restored, linked or not', async () => {

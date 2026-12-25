@@ -44,12 +44,18 @@
         </div>
       </div>
       <div class="column is-narrow area-filter">
-        <label class="label" v-translate>Area</label>
+        <label class="label" for="missing-access-area" v-translate>Area</label>
         <span v-if="filters.area" class="tag is-medium">
           {{ areaTitle }}
           <button type="button" class="delete is-small" :aria-label="$gettext('Remove')" @click="setArea(null)" />
         </span>
-        <input-document v-else document-type="area" :model-value="null" @update:model-value="setArea" />
+        <input-document
+          v-else
+          input-id="missing-access-area"
+          document-type="area"
+          :model-value="null"
+          @update:model-value="setArea"
+        />
       </div>
       <div class="column is-narrow">
         <label class="label" for="missing-access-status" v-translate>Status</label>
@@ -70,6 +76,7 @@
       v-for="document of documents"
       :key="`${generation}-${document.document_id}`"
       :document="document"
+      @saving="onSaving"
       @done="done.add(document.document_id)"
       @undone="done.delete(document.document_id)"
     />
@@ -101,12 +108,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, reactive, ref, shallowRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import MissingAccessItem from './MissingAccessItem.vue';
 
-import type { ApiData } from '@/js/apis/BaseApi';
+import { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';
 import type { DocumentWithoutAccess } from '@/js/apis/c2c/schemas';
 import constants from '@/js/constants';
@@ -143,29 +150,57 @@ const total = ref(0);
 // the documents linked or dismissed (or listed again) here: they stay shown, to undo it, but have left the list of the
 // API, so the next page starts that many documents earlier
 const done = reactive(new Set<number>());
+// the changes sent so far, and when they are all saved
+let changes = 0;
+let saved: Promise<unknown> = Promise.resolve();
 // a page answered after the filters changed is dropped
 const generation = ref(0);
 const page = shallowRef<ApiData>(load());
 
+function onSaving(change: Promise<unknown>) {
+  changes += 1;
+  saved = Promise.allSettled([saved, change]);
+}
+
+/** Waits for the changes being saved, and gives how many were sent */
+async function changesSaved() {
+  let count: number;
+  do {
+    count = changes;
+    await saved;
+    // `done` is up to date: the items tell it before the next render
+    await nextTick();
+  } while (count !== changes);
+  return count;
+}
+
 function load(): ApiData {
+  return new ApiData(loadPage());
+}
+
+async function loadPage() {
   const asked = generation.value;
-  const left = documents.value.length - done.size;
-  return c2c.moderator
-    .getMissingAccesses(left, PAGE_SIZE, {
+  for (;;) {
+    // a change saved while the page is asked moves the documents of the list, and some would be missed: the page is
+    // asked once the changes are saved, and again if there was another one meanwhile
+    const changesBefore = await changesSaved();
+    const response = await c2c.moderator.getMissingAccesses(documents.value.length - done.size, PAGE_SIZE, {
       kind: filters.kind,
       activity: filters.activity,
       area: filters.area ? Number(filters.area) : undefined,
       dismissed: !!filters.dismissed,
-    })
-    .then((response) => {
-      if (asked !== generation.value) {
-        return;
-      }
+    });
+    if (asked !== generation.value) {
+      return response;
+    }
+    if (changesBefore === changes) {
       const known = new Set(documents.value.map((document) => document.document_id));
       documents.value.push(...response.data.documents.filter((document) => !known.has(document.document_id)));
       // with those done here, that the API counts no more
       total.value = response.data.total + done.size;
-    });
+      return response;
+    }
+  }
 }
 
 function loadMore() {

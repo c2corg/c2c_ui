@@ -142,6 +142,7 @@
         <input-document
           v-if="searching"
           document-type="waypoint"
+          waypoint-type="access"
           is-small
           :placeholder="$gettext('Search for an access')"
           :model-value="null"
@@ -178,8 +179,9 @@ import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 const REASON_MAX_LENGTH = 250;
 
 const props = defineProps<{ document: DocumentWithoutAccess }>();
-// done: it has left the list it was in; undone: it is in it again
-const emit = defineEmits<{ done: []; undone: [] }>();
+// saving: a change is being saved, until the promise settles; done: it has left the list it was in; undone: it is in it
+// again
+const emit = defineEmits<{ saving: [saved: Promise<unknown>]; done: []; undone: [] }>();
 
 const { $documentUtils, $gettext, $ngettext } = useGlobalProperties();
 const { letterToDocumentType } = constants;
@@ -218,35 +220,44 @@ function describe(access: Access) {
 const busy = ref<number | 'dismissal' | null>(null);
 const failed = ref(false);
 
-async function save(what: number | 'dismissal', request: () => ApiData) {
-  busy.value = what;
-  failed.value = false;
-  try {
-    await request();
-    return true;
-  } catch {
-    failed.value = true;
-    return false;
-  } finally {
-    busy.value = null;
-  }
+/** Sends the change, then shows it with `apply`, once saved */
+function save(what: number | 'dismissal', request: () => ApiData, apply: () => void) {
+  const send = async () => {
+    busy.value = what;
+    failed.value = false;
+    try {
+      await request();
+      apply();
+    } catch {
+      failed.value = true;
+    } finally {
+      busy.value = null;
+    }
+  };
+  emit('saving', send());
 }
 
 const accessRef = (access: Access) => ({ document_id: access.document_id, type: 'w' });
 const documentRef = () => ({ document_id: props.document.document_id, type: props.document.document_type });
 
 // the document stays, once linked: a traverse has an access at each end
-async function link(access: Access) {
-  if (await save(access.document_id, () => c2c.association.create(accessRef(access), documentRef()))) {
-    dismissing.value = false;
-    linked.add(access.document_id);
-  }
+function link(access: Access) {
+  save(
+    access.document_id,
+    () => c2c.association.create(accessRef(access), documentRef()),
+    () => {
+      dismissing.value = false;
+      linked.add(access.document_id);
+    }
+  );
 }
 
-async function unlink(access: Access) {
-  if (await save(access.document_id, () => c2c.association.remove(accessRef(access), documentRef()))) {
-    linked.delete(access.document_id);
-  }
+function unlink(access: Access) {
+  save(
+    access.document_id,
+    () => c2c.association.remove(accessRef(access), documentRef()),
+    () => linked.delete(access.document_id)
+  );
 }
 
 // another access than the suggested ones
@@ -283,17 +294,25 @@ const dismissal = shallowRef<Dismissal | null>(props.document.dismissed);
 const dismissing = ref(false);
 const reason = ref('');
 
-async function dismiss() {
-  if (await save('dismissal', () => c2c.moderator.dismissMissingAccess(props.document.document_id, reason.value))) {
-    dismissal.value = { reason: reason.value || null, by: null, at: null };
-    dismissing.value = false;
-  }
+function dismiss() {
+  // the one sent: the input can change meanwhile
+  const sent = reason.value;
+  save(
+    'dismissal',
+    () => c2c.moderator.dismissMissingAccess(props.document.document_id, sent),
+    () => {
+      dismissal.value = { reason: sent || null, by: null, at: null };
+      dismissing.value = false;
+    }
+  );
 }
 
-async function restore() {
-  if (await save('dismissal', () => c2c.moderator.restoreMissingAccess(props.document.document_id))) {
-    dismissal.value = null;
-  }
+function restore() {
+  save(
+    'dismissal',
+    () => c2c.moderator.restoreMissingAccess(props.document.document_id),
+    () => (dismissal.value = null)
+  );
 }
 
 // the list it was in: those told to need no access, or the others

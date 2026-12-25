@@ -20,6 +20,7 @@
         </button>
         <div class="control has-icons-left input-container">
           <input
+            :id="inputId ?? undefined"
             ref="input"
             class="input"
             :class="{ 'is-danger': hasError, 'is-small': isSmall }"
@@ -165,6 +166,10 @@ import { isSearchable } from '@/js/search-text';
 import { documentLocation, type C2cDocument } from '@/js/vue-plugins/document-utils';
 import { useAppSettingsStore } from '@/stores/app-settings';
 
+const MAX_RESULTS = 7;
+// the API has no filter by waypoint type: as many results as it gives, then those of the type are kept
+const API_MAX_RESULTS = 50;
+
 type SearchResults = Record<string, { documents: C2cDocument[] } | undefined>;
 
 const props = defineProps({
@@ -222,6 +227,16 @@ const props = defineProps({
   sheetOnPhone: {
     type: Boolean,
     default: true,
+  },
+  // the id of the input, for its label
+  inputId: {
+    type: String,
+    default: null,
+  },
+  // only the waypoints of this type are proposed
+  waypointType: {
+    type: String,
+    default: null,
   },
   // the results are links to the documents (the search of the top bar), not only options to pick
   linkOptions: {
@@ -349,7 +364,10 @@ const groups = computed<Group[]>(() => {
 
   const data = promise.value.data;
   for (const type of data ? documentTypes_.value : []) {
-    const documents = (data![type + 's']?.documents ?? []).filter((document) => !suggested.has(document.document_id));
+    const documents = (data![type + 's']?.documents ?? [])
+      .filter((document) => !props.waypointType || document.waypoint_type === props.waypointType)
+      .slice(0, MAX_RESULTS)
+      .filter((document) => !suggested.has(document.document_id));
     if (documents.length) {
       result.push({ key: type, type, header, searched: true, documents });
     }
@@ -427,7 +445,7 @@ function loadOptions() {
     .search({
       q: searchText.value,
       t: letterTypes.value.join(','),
-      limit: 7,
+      limit: props.waypointType ? API_MAX_RESULTS : MAX_RESULTS,
       l: $language.current,
       pl: $language.current,
     })
