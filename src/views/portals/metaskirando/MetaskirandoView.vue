@@ -606,7 +606,10 @@ onBeforeUnmount(() => {
   border-bottom: solid var(--c2c-color-base-c2c) 2px;
 }
 
-.empty,
+.empty {
+  margin: var(--c2c-size-6) 0;
+}
+
 .without-location {
   color: var(--c2c-grey-light);
 }

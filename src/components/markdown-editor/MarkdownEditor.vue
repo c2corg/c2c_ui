@@ -283,7 +283,8 @@
         @close="closeListToText"
       />
 
-      <loading-animation v-if="preview && cookerPromise.loading" small />
+      <!-- over the text at once, before the animation appears: a change made meanwhile would not be in the preview -->
+      <div v-if="preview && cookerPromise.loading" class="preview"><loading-animation small /></div>
       <markdown class="preview" v-else-if="preview && !cookerPromise.error" :content="cooked" />
 
       <div

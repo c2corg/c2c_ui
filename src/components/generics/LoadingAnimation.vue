@@ -90,8 +90,8 @@ defineProps({
   }
 }
 
-/* the small one moves: enough to tell it is loading. Read by the screen readers all the same */
-@media (prefers-reduced-motion: no-preference) {
+/* the small one moves: enough to tell it is loading. Read by the screen readers all the same; printed with its text */
+@media screen and (prefers-reduced-motion: no-preference) {
   .is-small .is-default-label {
     position: absolute;
     width: 1px;
