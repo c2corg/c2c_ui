@@ -212,6 +212,16 @@
         </div>
       </map-panel-section>
 
+      <!-- what the two lists below, and the map, show: what is in the view, or what is along the track selected -->
+      <div v-if="selectedTrack" class="panel-scope" role="group" :aria-label="$gettext('Show on the map')">
+        <button type="button" :aria-pressed="!along" @click="$emit('update:along', false)">
+          {{ $gettext('The whole map') }}
+        </button>
+        <button type="button" :aria-pressed="along" @click="$emit('update:along', true)">
+          {{ $gettext('Along my track') }}
+        </button>
+      </div>
+
       <!-- the routes and outings the overlays draw -->
       <map-panel-section
         class="is-list"
@@ -225,7 +235,11 @@
           <span v-if="overlayTracks.length" class="panel-meta">({{ overlayTracks.length }})</span>
         </template>
         <p v-if="!overlayTracks.length" class="panel-hint">
-          {{ $gettext('Turn on the Routes or Outings layer and zoom in to list their tracks') }}
+          {{
+            near
+              ? $gettext('Turn on the Routes or Outings layer to list those that go along your track')
+              : $gettext('Turn on the Routes or Outings layer and zoom in to list their tracks')
+          }}
         </p>
         <ul class="panel-list">
           <li
@@ -247,6 +261,9 @@
               <span v-if="track.date_end" class="panel-meta">
                 {{ $dateUtils.toLocalizedString(track.date_end, 'll') }}</span
               >
+            </span>
+            <span v-if="near" class="panel-meta panel-along">
+              {{ $gettext('%{distance} in common', { distance: sharedText(track) }) }}
             </span>
           </li>
         </ul>
@@ -275,7 +292,17 @@
           {{ $gettext('Waypoints') }}
           <span v-if="waypoints.length" class="panel-meta">({{ waypoints.length }})</span>
         </template>
-        <p v-if="!waypoints.length" class="panel-hint">{{ $gettext('Zoom in to see the waypoints') }}</p>
+        <label v-if="near" class="panel-hint panel-reach">
+          {{ $gettext('Distance to the track, at most') }}
+          <select :value="reach" @change="$emit('update:reach', Number(($event.target as HTMLSelectElement).value))">
+            <option v-for="distance of REACHES" :key="distance" :value="distance">
+              {{ formatDistance(distance, $language.current) }}
+            </option>
+          </select>
+        </label>
+        <p v-if="!waypoints.length && !waypointsMissing" class="panel-hint">
+          {{ near ? $gettext('No waypoint this close to the track') : $gettext('Zoom in to see the waypoints') }}
+        </p>
         <ul class="panel-list">
           <li
             v-for="waypoint of listedWaypoints"
@@ -296,6 +323,7 @@
               </router-link>
               <span v-if="waypoint.elevation" class="panel-meta">{{ waypoint.elevation }} m</span>
             </span>
+            <span v-if="near" class="panel-meta panel-along">{{ alongText(waypoint) }}</span>
           </li>
         </ul>
         <template v-if="shownWaypoints.length > ROWS" #footer>
@@ -310,8 +338,12 @@
             </button>
           </div>
         </template>
-        <p v-if="waypoints.length > shownWaypoints.length" class="panel-hint">
-          {{ $gettext('Zoom in to see all the waypoints') }}
+        <p v-if="waypointsMissing || waypoints.length > shownWaypoints.length" class="panel-hint">
+          {{
+            near
+              ? $gettext('Choose a shorter distance to see all the waypoints')
+              : $gettext('Zoom in to see all the waypoints')
+          }}
         </p>
       </map-panel-section>
     </div>
@@ -324,6 +356,7 @@ import { useRouter } from 'vue-router';
 
 import MapPanelSection from '@/components/map/MapPanelSection.vue';
 import type { DensityTrack } from '@/components/map/density-overlays';
+import { type NearTrack, REACHES, waypointPosition } from '@/components/map/near-track';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { GPX_MIME } from '@/js/geo/formats/gpx';
 import { lineCoordinates } from '@/js/geo/geometry';
@@ -337,7 +370,7 @@ import {
   tracksToGpx,
 } from '@/js/geo/gps-file';
 import { gpsFileAccept, loadGpsFile } from '@/js/geo/gps-file-input';
-import { formatDistance } from '@/js/length-format';
+import { formatDistance, formatNumber } from '@/js/length-format';
 import { opensInNewTab } from '@/js/new-tab';
 import { toast } from '@/js/toast';
 import utils from '@/js/utils';
@@ -356,6 +389,8 @@ type Highlightable = { type?: string; document_id?: number };
 
 const props = defineProps({
   waypoints: { type: Array as PropType<C2cDocument[]>, default: () => [] },
+  // along a track: the API has more of them than what it gave
+  waypointsMissing: { type: Boolean, default: false },
   // false: the waypoints are hidden on the map, their section too
   showWaypoints: { type: Boolean, default: true },
   overlayTracks: { type: Array as PropType<DensityTrack[]>, default: () => [] },
@@ -368,6 +403,10 @@ const props = defineProps({
   // the track edited on the map, and whether a new one is drawn
   editedTrack: { type: String as PropType<string | null>, default: null },
   drawing: { type: Boolean, default: false },
+  // the lists keep to what is along the track selected: its index then, and how far from it the waypoints are
+  along: { type: Boolean, default: false },
+  near: { type: Object as PropType<NearTrack | null>, default: null },
+  reach: { type: Number, default: 0 },
 });
 
 const emit = defineEmits<{
@@ -375,6 +414,8 @@ const emit = defineEmits<{
   'highlight-user-track': [id: string | null];
   fit: [extent: number[] | null];
   'update:selected': [ids: string[]];
+  'update:along': [along: boolean];
+  'update:reach': [metres: number];
   // a track to edit on the map, or none
   'edit-track': [id: string | null];
   // a new track to draw on the map
@@ -433,7 +474,29 @@ function toggleExpanded(key: 'tracks' | 'waypoints') {
     folded.value = new Set([...folded.value].filter((other) => other !== key));
   }
 }
-const shownOverlayTracks = computed(() => (expanded.tracks ? props.overlayTracks : props.overlayTracks.slice(0, ROWS)));
+// along a track: how much of it each route follows, those that follow it the most first
+const shared = computed(
+  () =>
+    new Map(
+      props.near
+        ? props.overlayTracks.map((track) => [track, props.near!.shared(JSON.parse(track.geometry.geom_detail))])
+        : []
+    )
+);
+const orderedTracks = computed(() =>
+  props.near
+    ? [...props.overlayTracks].sort((a, b) => shared.value.get(b)! - shared.value.get(a)!)
+    : props.overlayTracks
+);
+const sharedText = (track: DensityTrack) => formatDistance(shared.value.get(track) ?? 0, $language.current);
+
+// the place of a waypoint on the track, from its start
+function alongText(waypoint: C2cDocument) {
+  const place = props.near?.nearest(waypointPosition(waypoint), props.reach);
+  return place ? `km ${formatNumber(place.along / 1000, $language.current, { maximumFractionDigits: 1 })}` : '';
+}
+
+const shownOverlayTracks = computed(() => (expanded.tracks ? orderedTracks.value : orderedTracks.value.slice(0, ROWS)));
 const listedWaypoints = computed(() =>
   expanded.waypoints ? shownWaypoints.value : shownWaypoints.value.slice(0, ROWS)
 );
@@ -709,6 +772,40 @@ defineExpose({ importFiles, addGpsFile });
   html[data-theme='dark'] .map-tracks-panel {
     --panel-muted: var(--app-text-muted);
   }
+}
+
+.panel-scope {
+  display: flex;
+  flex: none;
+  margin: 0.75rem 0 0.25rem;
+  border: 1px solid var(--c2c-primary);
+  border-radius: var(--c2c-radius);
+  overflow: hidden;
+
+  button {
+    flex: 1;
+    padding: 0.35rem;
+    border: 0;
+    background: none;
+    color: var(--c2c-primary-text);
+    font: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+
+    &[aria-pressed='true'] {
+      background: var(--c2c-primary);
+      color: white;
+    }
+
+    &:focus-visible {
+      outline-offset: -3px;
+    }
+  }
+}
+
+.panel-along {
+  flex: none;
+  white-space: nowrap;
 }
 
 .panel-header {

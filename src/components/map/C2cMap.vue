@@ -893,6 +893,7 @@ import {
   storeMapSettings,
   withMapUrl,
 } from './map-url-state';
+import { fetchAlong, type NearTrack } from './near-track';
 import { dotGlyph, lineGlyph } from './overlay-glyphs';
 import type { Waypoint as CameraWaypoint } from './panorama-peaks';
 import {
@@ -1191,6 +1192,12 @@ const props = defineProps({
   },
   routesFilters: {
     type: Object as PropType<DensityFilters>,
+    default: null,
+  },
+  // the track the two overlays keep to (near-track.ts): what goes along it, wherever the view is, and only the part near
+  // it. `null`: what is in the view
+  nearTrack: {
+    type: Object as PropType<NearTrack | null>,
     default: null,
   },
   // the page lets the user filter the two overlays (slots `density-settings`, under a gear on each overlay, and
@@ -3985,6 +3992,8 @@ function fitLonLat(extent: number[]) {
 // what each overlay shows (as a heatmap or as its tracks), its request, and the request that runs
 const shownDensity: Partial<Record<DensityType, string>> = {};
 const densityRequests: Partial<Record<DensityType, AbortController>> = {};
+// what was asked along a track
+const requestedAlong: Partial<Record<DensityType, string>> = {};
 // only the answer to the latest request of an overlay is displayed: they can arrive out of order
 const densityRequestIds: Record<DensityType, number> = { outing: 0, route: 0 };
 
@@ -4039,6 +4048,7 @@ function hideDensity(type: DensityType) {
 
 function cancelDensityRequest(type: DensityType) {
   delete shownDensity[type];
+  delete requestedAlong[type];
   densityRequests[type]?.abort();
   delete densityRequests[type];
 }
@@ -4063,10 +4073,47 @@ function toggleDensityOverlay(type: DensityType) {
   writeSettingsToUrl();
 }
 
+// the margin of the boxes asked around a track: what follows it is on it, give or take the precision of the GPS
+const ALONG_MARGIN = 50;
+
+/** The tracks of an overlay that go along a track, the whole of each */
+async function fetchTracksAlong(type: DensityType, near: NearTrack, signal: AbortSignal) {
+  const { items } = await fetchAlong(
+    near,
+    ALONG_MARGIN,
+    async (bbox, last) => {
+      const params = { ...densityFilters(type), bbox, pl: $language.current };
+      // the most recent ones, where even a short piece of the track has too many
+      const { data } = await DENSITY_OVERLAYS[type].getTracks(last ? { ...params, recent: 100 } : params, signal);
+      return { items: overlayTracksOf(data.documents), truncated: data.truncated };
+    },
+    overlayTrackId
+  );
+  return items.filter((track) => near.follows(JSON.parse(track.geometry.geom_detail)));
+}
+
+/** Draws the tracks of an overlay, in place of its density */
+function drawOverlayTracks(type: DensityType, drawn: OverlayTrack[], entries: TrackEntry[]) {
+  closeTrackPanel();
+  [...tracks.keys()].filter((k) => k.startsWith(`track:${type}:`)).forEach((k) => tracks.delete(k));
+  entries.forEach((entry) => tracks.set(trackKey(entry), entry));
+  (map!.getSource(`tracks-${type}`) as GeoJSONSource).setData({
+    type: 'FeatureCollection',
+    features: entries.map((entry) => ({
+      type: 'Feature',
+      geometry: entry.geometry,
+      properties: { key: trackKey(entry), ...trackSource(entry) },
+    })),
+  });
+  showDensity(type, false);
+  setOverlayTracks(type, drawn);
+}
+
 async function updateDensityOverlay(type: DensityType) {
   // the flyover moves the camera at each frame: its overlays hidden, read again on close
   if (!densityEnabled[type] || !map || flyoverFrom) return;
   const overlay = DENSITY_OVERLAYS[type];
+  const near = props.nearTrack;
   // the zooms of OpenLayers, which the API knows
   const tracksShown = Math.round(map.getZoom() + 1) >= DENSITY_TRACKS_MIN_ZOOM;
   // a box on a grid, so that small moves of the map ask for the same thing: the answer is already there (and the
@@ -4074,33 +4121,37 @@ async function updateDensityOverlay(type: DensityType) {
   const params = { ...densityFilters(type), bbox: snapExtent(getExtent()).join(',') };
   // the partner tracks are drawn with the tracks only: the density and the lists of the most recent ones are of c2c
   const trackParams = type === 'outing' && partnerTracksEnabled.value ? { ...params, partners: 1 } : params;
-  const key = JSON.stringify([tracksShown ? trackParams : params, $language.current, tracksShown]);
+  // along a track, the view does not matter
+  const key = near
+    ? JSON.stringify([densityFilters(type), $language.current, 'along'])
+    : JSON.stringify([tracksShown ? trackParams : params, $language.current, tracksShown]);
   if (key === shownDensity[type]) return;
+  // asked already, in several requests: a move of the map does not start them again
+  if (near && key === requestedAlong[type]) return;
   const requestId = ++densityRequestIds[type];
   const isCurrent = () => requestId === densityRequestIds[type] && densityEnabled[type] && !!map;
 
   cancelDensityRequest(type);
   const { signal } = (densityRequests[type] = new AbortController());
+  if (near) requestedAlong[type] = key;
   try {
+    if (near) {
+      const drawn = await fetchTracksAlong(type, near, signal);
+      if (!isCurrent()) return;
+      const nearPart = (track: OverlayTrack) => ({
+        ...track,
+        geometry: { geom_detail: JSON.stringify(near.nearParts(JSON.parse(track.geometry.geom_detail))) },
+      });
+      drawOverlayTracks(type, drawn, trackEntries(type, drawn.map(nearPart)));
+      shownDensity[type] = key;
+      return;
+    }
     if (tracksShown) {
       const { data } = await overlay.getTracks({ ...trackParams, pl: $language.current }, signal);
       if (!isCurrent()) return;
       if (!data.truncated) {
-        closeTrackPanel();
-        [...tracks.keys()].filter((k) => k.startsWith(`track:${type}:`)).forEach((k) => tracks.delete(k));
         const drawn = overlayTracksOf(data.documents);
-        const entries = trackEntries(type, drawn);
-        entries.forEach((entry) => tracks.set(trackKey(entry), entry));
-        (map!.getSource(`tracks-${type}`) as GeoJSONSource).setData({
-          type: 'FeatureCollection',
-          features: entries.map((entry) => ({
-            type: 'Feature',
-            geometry: entry.geometry,
-            properties: { key: trackKey(entry), ...trackSource(entry) },
-          })),
-        });
-        showDensity(type, false);
-        setOverlayTracks(type, drawn);
+        drawOverlayTracks(type, drawn, trackEntries(type, drawn));
         shownDensity[type] = key;
         return;
       }
@@ -4125,6 +4176,8 @@ async function updateDensityOverlay(type: DensityType) {
   } catch (error) {
     // a request replaced by a newer one, or given up: nothing to tell
     if (signal.aborted) return;
+    // the next move of the map asks again
+    delete requestedAlong[type];
     // the API turns the overlays off when they load the servers too much (TRACKS_OVERLAY_ENABLED): so does the map
     if ((error as { response?: { status?: number } } | null)?.response?.status === 503) {
       densityUnavailable.value = true;
@@ -5821,6 +5874,15 @@ const refreshDensity = Object.fromEntries(
 );
 watch(() => JSON.stringify(props.tracksFilters), refreshDensity.outing);
 watch(() => JSON.stringify(props.routesFilters), refreshDensity.route);
+watch(
+  () => props.nearTrack,
+  () =>
+    DENSITY_TYPES.forEach((type) => {
+      // the same request does not mean the same track
+      cancelDensityRequest(type);
+      refreshDensity[type]();
+    })
+);
 
 watch([() => props.userTracks, () => props.highlightedUserTracks], () => void loaded.then(drawUserTracks), {
   deep: true,
