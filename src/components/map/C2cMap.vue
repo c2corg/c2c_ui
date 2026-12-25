@@ -1574,9 +1574,9 @@ let lastRaster = baseLayers[0].title;
 const campTopoModeTitle = (mode: CampTopoMode) =>
   ({
     base: $gettext('Base', 'CampTopo setting'),
-    ski: $gettext('Ski', 'CampTopo setting'),
-    hike: $gettext('Hike', 'CampTopo setting'),
-    mtb: $gettext('MTB', 'CampTopo setting'),
+    ski: $gettext('skitouring', 'activities'),
+    hike: $gettext('hiking', 'activities'),
+    mtb: $gettext('mountain_biking', 'activities'),
   })[mode];
 
 // $gettext('Shading', 'Map layer')

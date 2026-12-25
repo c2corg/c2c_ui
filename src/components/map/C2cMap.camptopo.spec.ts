@@ -166,7 +166,7 @@ describe('C2cMap, CampTopo', () => {
     expect(others(stack)).toEqual(others(before));
 
     // still set as the other layers of the style: the language, the settings
-    await chooseMode(wrapper, 'Ski');
+    await chooseMode(wrapper, 'skitouring');
     expect(ids(map).indexOf('camptopo:label-peak')).toBe(ids(map).indexOf('names-ceiling') - 1);
     wrapper.unmount();
   });
@@ -367,7 +367,7 @@ describe('C2cMap, CampTopo', () => {
     expect(map.layout.world!.visibility).toBe('none');
     expect(wrapper.find('.ol-attribution').text()).toContain('Cartes.app');
     expect(wrapper.find('.ol-attribution').text()).not.toContain('Sentinel-2');
-    await chooseMode(wrapper, 'MTB');
+    await chooseMode(wrapper, 'mountain_biking');
     expect(layout(map, 'route-mtb', 'visibility')).toBe('visible');
 
     await choose(wrapper, 'Sentinel-2');
@@ -448,12 +448,12 @@ describe('C2cMap, CampTopo', () => {
       ['hiking', 'mtb', 'ski'].filter((id) => layout(map, `route-${id}`, 'visibility') === 'visible');
     expect(shownRoutes()).toEqual([]);
 
-    await chooseMode(wrapper, 'Hike');
+    await chooseMode(wrapper, 'hiking');
     expect(shownRoutes()).toEqual(['hiking']);
-    await chooseMode(wrapper, 'MTB');
+    await chooseMode(wrapper, 'mountain_biking');
     expect(shownRoutes()).toEqual(['mtb']);
 
-    await chooseMode(wrapper, 'Ski');
+    await chooseMode(wrapper, 'skitouring');
     expect(shownRoutes()).toEqual(['ski']);
     expect(layout(map, 'landcover-rock', 'visibility')).toBe('none');
     expect(layout(map, 'label-path-sac', 'visibility')).toBe('none');
@@ -497,7 +497,7 @@ describe('C2cMap, CampTopo', () => {
     styleFetched();
     const first = await mountMap({ documents: [route], rememberSettings: true }, '/routes/1');
     await choose(first.wrapper, 'CampTopo');
-    await chooseMode(first.wrapper, 'MTB');
+    await chooseMode(first.wrapper, 'mountain_biking');
     expect(stored()).toEqual({ category: 'camptopo', campTopo: 'mtb' });
     first.wrapper.unmount();
 
@@ -513,7 +513,7 @@ describe('C2cMap, CampTopo', () => {
     const props = { rememberSettings: true, rememberDisplay: true };
     const first = await mountMap(props);
     await choose(first.wrapper, 'CampTopo');
-    await chooseMode(first.wrapper, 'Hike');
+    await chooseMode(first.wrapper, 'hiking');
     expect(stored('display')).toEqual({ layer: 'camptopo-hike' });
     first.wrapper.unmount();
 
@@ -532,7 +532,7 @@ describe('C2cMap, CampTopo', () => {
     first.wrapper.unmount();
 
     const { wrapper } = await mountMap(props, '/?layer=camptopo-ski');
-    await chooseMode(wrapper, 'Hike');
+    await chooseMode(wrapper, 'hiking');
     expect(stored('display')).toEqual(kept);
     expect(stored()).toMatchObject({ campTopo: 'hike' });
     wrapper.unmount();
@@ -594,25 +594,25 @@ describe('C2cMap, CampTopo', () => {
       const shown = (group: string) => layout(map, `route-${group}`, 'visibility');
 
       await toggleSlope(wrapper, 'IGN Slopes');
-      expect(checked()).toBe('Ski');
+      expect(checked()).toBe('skitouring');
       expect(shown('ski')).toBe('visible');
       expect(shown('mtb')).toBe('none');
       // the link keeps the user's own setting
       expect(router.currentRoute.value.query.layer).toBe('camptopo-mtb');
 
-      await chooseMode(wrapper, 'Hike');
+      await chooseMode(wrapper, 'hiking');
       await toggleSlope(wrapper, 'SwissTopo Slopes');
-      expect(checked()).toBe('Hike');
+      expect(checked()).toBe('hiking');
       expect(shown('hiking')).toBe('visible');
 
       await toggleSlope(wrapper, 'SwissTopo Slopes');
-      expect(checked()).toBe('MTB');
+      expect(checked()).toBe('mountain_biking');
       expect(shown('mtb')).toBe('visible');
       expect(router.currentRoute.value.query.layer).toBe('camptopo-mtb');
 
       // ski again with the next slopes
       await toggleSlope(wrapper, 'Expert slopes');
-      expect(checked()).toBe('Ski');
+      expect(checked()).toBe('skitouring');
       wrapper.unmount();
     });
 
